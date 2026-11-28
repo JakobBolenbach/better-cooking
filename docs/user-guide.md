@@ -1,0 +1,379 @@
+# User guide
+
+This guide is for people who use Better Cooking. You do not need to know anything about programming. Developers: see the [developer guide](developer-guide.md).
+
+Better Cooking turns Markdown notes in your Obsidian vault into a recipe collection: overview, search, a recipe page with a servings calculator, a step-by-step cooking mode with timers, a shopping list and a meal plan. Your recipes stay plain notes in your vault. Without the plugin they are still readable.
+
+Where this guide says "Settings", it means Obsidian's Settings → Better Cooking.
+
+## Contents
+
+1. [Install](#install)
+2. [First start](#first-start)
+3. [Your recipe notes](#your-recipe-notes)
+4. [Overview and search](#overview-and-search)
+5. [The recipe page](#the-recipe-page)
+6. [Cooking mode and timers](#cooking-mode-and-timers)
+7. [Adding recipes (import)](#adding-recipes-import)
+8. [Improvements, review and feedback](#improvements-review-and-feedback)
+9. [Ingredients per step](#ingredients-per-step)
+10. [Shopping list](#shopping-list)
+11. [Meal plan](#meal-plan)
+12. [Share and print](#share-and-print)
+13. [Translate](#translate)
+14. [Settings](#settings)
+15. [Privacy, network and costs](#privacy-network-and-costs)
+16. [Troubleshooting and FAQ](#troubleshooting-and-faq)
+
+## Install
+
+You need Obsidian 1.11.4 or later. Better Cooking works on desktop and on phones and tablets.
+
+**Community Directory (recommended, as soon as the plugin is listed).** In Obsidian open Settings → Community plugins → Browse, search for **Better Cooking**, then Install and Enable. Updates come through Obsidian. Until the listing is live, use one of the two ways below.
+
+**BRAT (beta versions, automatic updates).** BRAT is a community plugin that installs plugins from GitHub.
+
+1. Install and enable **BRAT** from Community plugins → Browse.
+2. Command palette: **BRAT: Add a beta plugin for testing**, enter `JakobBolenbach/better-cooking`, confirm.
+3. Enable **Better Cooking** under Settings → Community plugins.
+
+BRAT installs the newest _published_ release. A release that is still a draft on GitHub is not visible to it. Details and the steps for a private repository: [beta-testing.md](beta-testing.md).
+
+**Manual.**
+
+1. Download `main.js`, `manifest.json` and `styles.css` from the [latest release](https://github.com/JakobBolenbach/better-cooking/releases).
+2. Copy them into `<your vault>/.obsidian/plugins/better-cooking/`.
+3. Restart Obsidian and enable **Better Cooking** under Settings → Community plugins.
+
+Repeat on every device. Your recipe notes sync with whatever syncs your vault (Obsidian Sync, Git, iCloud and so on). Tokens and keys are stored per device, see [Privacy, network and costs](#privacy-network-and-costs).
+
+## First start
+
+1. Open the chef's hat icon in the left sidebar, or run the command **Open recipes**.
+2. Settings → **Recipe folder**: choose the folder with your recipe notes. The default is `Recipes`. An empty or missing folder is fine; the first import creates it.
+3. Optional: set **Language** (the interface) and **Language of new notes** (what the plugin writes into notes). Both default to Obsidian's language.
+
+Better Cooking only reads notes directly in the recipe folder (not in its subfolders `Bilder`, `Vorversionen` and `Verbesserungen`, which the plugin uses itself). If the overview is empty although you have recipes, check the folder in the settings.
+
+## Your recipe notes
+
+A recipe is a Markdown note with a few fields at the top (frontmatter) and sections for ingredients, steps and tips:
+
+```markdown
+---
+type: recipe
+status: to-try
+yield: 4 servings
+---
+
+# Tomato Soup
+
+## Ingredients
+
+- 800 g tomatoes
+- 1 onion
+
+## Steps
+
+1. **Simmer (20 min):** Cook everything until soft.
+```
+
+English and German names are both understood, also mixed. You do not have to write notes by hand: the import and the recipe editor do that for you. The full list of fields, sections and the exact line formats is in [recipe-format.md](recipe-format.md).
+
+What the plugin writes into your notes is limited on purpose: status, rating, last made, attempts, and the parts you change in the editor or accept from an import. Everything else in a note stays as you wrote it.
+
+## Overview and search
+
+The overview shows recipe cards with photo, time, category, status and rating. On a wide window the sidebar holds the lists and the search; on a narrow one open **Lists and view**.
+
+- **Lists:** All recipes, Tried and tested, To try, Recently cooked, Discarded, and one list per category.
+- **Search:** type in the search field, or press `/` anywhere in the view. It searches title, ingredients, category, author, description, steps, tips and notes, instantly and offline. It forgives typos, treats "ä" like "ae" and finds parts of compound words (`mehl` finds `Dinkelmehl`).
+- **Imports:** recipes that are still being fetched show as cards at the top, with their state. Failed imports are listed under **Failed imports** with **Open** and **Remove**.
+- **Appearance:** Light, Dark or Automatic, in the sidebar and in Settings. Colors (Settings → Colors): Better Cooking (default), Calm, or the colors and fonts of your Obsidian theme.
+
+Press `Esc` to close the topmost layer: a dialog, then the recipe page, then cooking mode.
+
+## The recipe page
+
+Tap a card to open the recipe.
+
+- **Status and rating:** To try, Tried and tested or Discarded, and 1 to 5 stars. Discarded recipes leave the normal lists but stay in your vault.
+- **Servings:** use **Less**, **More** or **Original** to change the number of servings. Amounts in the ingredients and in the steps are converted and rounded sensibly (grams, millilitres, fractions for spoons). Under the ingredients you choose whether amounts in the steps follow your servings or stay the original amounts.
+- **Ingredients:** tap an ingredient to tick it off, for example when you already have it. Ticked ingredients stay off the shopping list when you tap **Add to shopping list** (the button then says **Add unchecked to shopping list**).
+- **Steps:** every duration in a step is a timer button. A small line **Ingredients:** under a step shows what that step uses (see [Ingredients per step](#ingredients-per-step)).
+- **Source line:** shows author and source, and below it how the recipe was read: "Read without AI (recipe data of the page)", "Read without AI (recognised from the text)", "Read with your AI", "Translated with your AI" or "Read by Claude or GitHub". Use it to judge how far to trust a recipe: a recipe read by rules from a caption deserves a second look.
+- **Made today / Note an attempt:** records that you cooked it (sets "last made") and lets you write down what you changed and how it turned out. Attempts are listed in the note, newest first. **Undo** is offered for a short time.
+- **Plan** adds the recipe to the [meal plan](#meal-plan).
+- **Share** in the top bar: see [Share and print](#share-and-print).
+- **Cook** in the top bar starts [cooking mode](#cooking-mode-and-timers).
+
+### The ⋯ menu
+
+The **⋯** button in the top bar holds the less frequent actions:
+
+| Item                                           | What it does                                                                                                                                                                                                                                                                                      |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Edit**                                       | Opens the recipe editor: title, yield, times, category, ingredients per group, steps (with title, text and ingredients) and tips. Only what you change is written. A notice with **Undo** follows for 10 seconds. If the note changed meanwhile (sync), you choose per part which version counts. |
+| **Fetch again**                                | Reads the source of an imported recipe once more and lists what would change. Nothing is written until you tap **Update**. The old version is saved in `Vorversionen`.                                                                                                                            |
+| **Something wrong? Fetch again with feedback** | Say what is wrong (for example "the oven must be at 200 °C") and the recipe is read again with that hint. See [Feedback](#feedback).                                                                                                                                                              |
+| **Translate**                                  | Writes a translated copy with your own AI, see [Translate](#translate).                                                                                                                                                                                                                           |
+| **Open in Obsidian**                           | Opens the plain note.                                                                                                                                                                                                                                                                             |
+| **Delete recipe**                              | A dialog first lists everything that goes: the note, images no other note uses, older versions, translations and meal plan entries from today on. Nothing happens before you confirm. It also offers to set the recipe to **Discarded** instead.                                                  |
+
+Which items you see depends on the recipe: for example **Fetch again** needs an imported recipe with a source.
+
+**Your edits are protected.** When you edit a part of an imported recipe by hand, **Fetch again** and improvements mark it "edited by you" and keep it unless you tick **Replace your edit**.
+
+## Cooking mode and timers
+
+Tap **Cook** on a recipe page. Cooking mode shows one step per screen in large type, with the ingredients of that step ("In this step"), scaled to your servings. The screen stays on.
+
+- **Change step:** on a touch screen tap the left side (back) or the right side (forward) of the step area. On the desktop use the **Back** and **Next** buttons or the arrow keys. Buttons, links and timer buttons keep their own tap.
+- **Continue later:** if you leave cooking mode and start it again for the same recipe within 12 hours, it continues at that step ("Continuing at step N", with **Start over**).
+- **Leave:** **Exit cooking mode**, `Esc`, or open another page.
+
+### Timers
+
+Tap a duration in a step to start a timer. Several timers can run at once.
+
+- **The timer bubble** is a small round button with the time left of the next timer, a ring for progress and a badge for further timers. **Drag** it anywhere; it snaps to a side edge and remembers its place on this device.
+- **Tap the bubble** to open the list: pause, resume, **+1 min**, remove, **Stop**. Close it with the bubble, the close button, `Esc` or a tap outside.
+- **When a timer ends**, the bubble pulses and a gong repeats until you tap **Stop** (for at most two minutes). A tap on the pulsing bubble stops the alarm and opens the list. On the desktop you can also allow a system notification; a click on it opens the recipe.
+- Timers keep running when you close the view and after a restart. They are stored on the device and write nothing into your vault. Volume: Settings → Timer volume.
+
+**On a phone the timer rings only while Obsidian is open.** Plugins cannot send notifications on a phone, and the phone stops the app when the screen is locked. Better Cooking keeps the screen on while a timer runs. For anything that must ring with a locked screen, use the clock app of your phone as well.
+
+## Adding recipes (import)
+
+Press **Fetch recipe** in the sidebar (or run the command **Fetch recipe from link or text**) and paste a link or the recipe text. The dialog tells you what it detected and how the recipe will be read, before you start. If the same source is already in your collection, it says so and offers **Open** or **Fetch again anyway**.
+
+### Which way is used
+
+| You paste                                           | What happens                                                                                                                                                                                                                                                                                               | Needs                   |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| **Link to a recipe website** with recipe data       | Better Cooking reads the page's recipe data (schema.org, most large recipe sites have it) and its cover image itself, within seconds. No AI.                                                                                                                                                               | nothing                 |
+| **Link to a website without recipe data**           | Goes to your processor if one is set up (own AI, Claude or GitHub). Without one the dialog tells you to paste the recipe text instead.                                                                                                                                                                     | a processor             |
+| **Recipe text** (copied from anywhere)              | Without a processor, or with the processor **None (import without AI)**, simple rules split it into title, yield, ingredients, steps and tips. Headings like "Ingredients" and "Steps" help. With your own AI set up, the AI extracts the recipe; the plugin checks the answer and writes the note itself. | nothing, or your own AI |
+| **Link to Instagram, TikTok, YouTube or Pinterest** | See [Social media](#social-media).                                                                                                                                                                                                                                                                         | nothing, or a processor |
+| **Link to Facebook**                                | Facebook shows posts only to logged-in users. Paste the text instead.                                                                                                                                                                                                                                      | -                       |
+
+After a plain text import the notice says "Split up without AI, please check ingredients and steps". Do check: rules are good, not perfect.
+
+### Processors
+
+A **processor** is a service outside the plugin that reads a recipe for you. Choose one under Settings → **Processor**:
+
+- **Automatic:** Claude if it is set up, otherwise GitHub, otherwise your own AI.
+- **None (import without AI):** websites are read directly, pasted text by rules. Translating still needs your own AI.
+- **Claude:** sends the link or text to your own scheduled task at Anthropic. Needs your Anthropic account, a **Claude token** and the **Routine ID**.
+- **GitHub Action:** starts a workflow in your own vault repository. Needs a **GitHub token** and the **Repository**.
+- **Own AI:** your own Anthropic key or any OpenAI-compatible server (also a local model such as Ollama), set up under **Own AI** in the settings. The plugin sends the text and writes the note itself, no Git needed.
+
+Claude and GitHub deliver the note through Git, so it appears after a sync. How to set up the routine or the workflow is described in [import-contract.md](import-contract.md); it is a task for people who are comfortable with Git.
+
+**Without any processor everything in the first two table rows of "Recipe website" and "Recipe text" still works.** A processor is only needed for pages without recipe data, for better results from text, and for recipes that exist only in a video.
+
+### Social media
+
+Better Cooking reads the public page of the one post you pasted, like a browser without login: caption or description, cover image and author. If the caption holds a recipe, it is handled like pasted text. If the post links to a recipe website, that page is read (up to three links are tried; short links and bio pages are never followed). A recipe that sits only in the video, or behind the profile link, needs you to paste the text or a processor.
+
+Things to know:
+
+- Instagram only answers a request that looks like a mobile browser. Sometimes it still gives nothing; then paste the caption.
+- Platforms can change their pages without notice. When reading stops working, pasting the text always does.
+- The platforms' terms forbid automated collection. Better Cooking makes a single request that you start, never a crawl.
+- With **Claude** or **GitHub**, the plugin first writes a **first version** from the post at once, then asks the processor for a better one, see [Improvements](#improvements-review-and-feedback).
+
+### What you see while it runs
+
+A recipe fetched by Claude or GitHub shows as an import card with **Fetching …** and the start time. A run takes 2 to 5 minutes. After 8 minutes the card says **Taking longer**; **View run** shows why. After 20 minutes without a result it is marked failed.
+
+- **Pull now:** if the community plugin **Obsidian Git** is installed, this button fetches new files from your Git repository right away. Otherwise the card says the recipe arrives with your own sync. After the button you wait up to a minute; the card says honestly when nothing has arrived yet.
+- **Sync during an import** (Settings, on by default): while an import that this device started waits, Better Cooking asks Obsidian Git to pull on a regular schedule, so you do not have to press anything. It applies to all your devices.
+- **Retry** starts the same import again. A failed import can be retried at once. A running one can be retried after two minutes and after a question, because the first run cannot be stopped and a second one can mean double cost and duplicate notes.
+- **Remove import** drops the card. A failed import also leaves a small note about the failure; **Remove** deletes it after a question.
+
+## Improvements, review and feedback
+
+> **Target behavior with 1.0.** This section describes how improvements work after [issue #171](https://github.com/JakobBolenbach/better-cooking/issues/171) is merged. Until then the plugin asks for an improvement after a first version only in some cases and has no **Improve with …** button. Terms may change slightly; this guide is checked again after that change.
+
+### First version and improvement
+
+When you import a social media post and Claude or GitHub is set up, the plugin does not make you wait:
+
+1. It reads the post itself and saves a **first version** at once. The recipe appears in the overview with the badge **Being improved** and a line "Claude is improving this recipe right now. You can already use and edit it." Cook from it, edit it, plan it.
+2. The first version is always only a preview. The processor is asked for a better one in the background, for example because it can watch a video or read the comments. The setting **Instant first version from the post** (on by default) controls this; with it off, the processor gets the link without any reading by the plugin. Each improvement is a run that can use up quota or cost money at the processor.
+3. When the improved version arrives, it is applied to the note.
+
+An improvement is never a rewrite behind your back:
+
+- **Your hand edits stay.** The same rules as **Fetch again** apply: parts you edited are kept.
+- **Applied at once** on the device that started the import, if nothing you edited would change. A notice "Improved: …" offers **Undo**.
+- **Otherwise review:** the recipe page shows the banner **Improved version ready** with **Review**. The review lists what would change, with **Replace your edit** per part, and **Apply**.
+- The old version is always saved in `Vorversionen` first.
+- If no improvement arrives within 20 minutes, the first version stays and the page says so. If the request to the processor could not be started, the recipe page keeps saying so until the next try.
+
+**Improve with Claude / Improve with GitHub.** A recipe that was read without a processor (rules, your own AI or the page data) offers the button **Improve with Claude** (or **Improve with GitHub**, depending on your processor) on the recipe page and in the **⋯** menu. It sends an improvement job without a hint. Use it when a recipe came out thin.
+
+### Feedback
+
+**⋯ → Something wrong? Fetch again with feedback** lets you write what is wrong, up to 1000 characters, for example "The oven must be at 200 °C, not 180 °C." What happens depends on your setup:
+
+- **Your own AI is set up:** the AI reads the page (or the post's caption, or the note's own text) again together with your feedback. You see the usual change list and nothing is written until you tap **Update**.
+- **Only Claude or GitHub:** the button **Send to Claude** (or GitHub) starts an improvement with your feedback. The result arrives as an improvement as described above. Until then the recipe says "open".
+- **Nothing set up:** the dialog offers **Edit by hand**.
+
+Your feedback is information for the reader, not a command: it may correct facts, it cannot change the reader's task. Feedback is not available for translations and old versions, and not while an improvement of that recipe is running or waits for your review.
+
+### "Waiting for another device"
+
+Improvements arrive as a small file in the folder `Verbesserungen`. If you started the import on your phone and your computer pulls the file first, the computer does not yet know the recipe it belongs to. It shows a card **Waiting for another device** (and does not create a duplicate recipe). That is normal and usually clears by itself once the other device has synced.
+
+What to do:
+
+1. Make sure the device that started the import has synced (open Obsidian there, let Obsidian Git or your sync run).
+2. Wait. The card keeps checking for up to 24 hours.
+3. If the recipe's note already exists but carries a different import ID, for example after two devices edited the same note, the card offers **Review and apply**: it opens the usual review for the improvement. Hand edits are protected, the old version is saved, and you can undo.
+4. **Open recipe** opens the recipe the card belongs to. **Discard** removes the improvement on all devices, including the one that expects it. Only discard if you do not want it.
+
+After 24 hours a proposal that no recipe expects any more is shown as **Not expected any more** or **Recipe not found**. The latter can be saved as a new recipe with **Save as a new recipe**.
+
+## Ingredients per step
+
+Cooking mode shows the ingredients of the current step. There are two ways it knows them:
+
+- **Explicit (best).** Write them in the note: an indented line right below the step.
+
+  ```markdown
+  1. **Beat the egg whites:** Beat egg whites with the salt until stiff.
+     - Ingredients: Egg whites (Dough), Salt (Dough), Icing sugar (Dough)
+  2. **Glaze:** Mix egg white and salt of the glaze.
+     - Ingredients: Egg white (Glaze), Salt (Glaze), 285 g Water
+  ```
+
+  - Names as in the ingredient list, without amounts, separated by commas.
+  - Put an amount in front only for a part of an ingredient ("285 g Water").
+  - Put the group in brackets when the same ingredient is in several groups ("Salt (Glaze)").
+  - `Ingredients: none` says explicitly that the step uses nothing.
+  - German notes use `Zutaten:`. Both words are read in every note.
+  - Once one step of a recipe has such a line, steps without one show no ingredients. The recipe editor has a field for it per step, and imports and your own AI write it for you.
+
+- **Guessed.** For recipes without any such line, the plugin guesses from the words of each step. This works well for simple recipes and can be wrong for recipes where the same ingredient appears in several groups (a dough and a glaze). The editor tells you before you save which mode applies.
+
+The recipe page shows the line in small type below the step. See [ADR 0009](adr/0009-ingredients-per-step.md) for the reasons.
+
+## Shopping list
+
+- **Add:** on a recipe page tap **Add to shopping list**. The ingredients go onto the list for the servings you see, without equipment and without the ingredients you ticked off.
+- **Merged lines:** the same ingredient from several recipes becomes one line when the amounts can be added up: 500 g + 1 kg flour becomes 1.5 kg. Different products are never merged ("Dinkelmehl" is not "Weizenmehl"); when in doubt you get two lines. Details: [shopping-identity.md](shopping-identity.md).
+- **Per recipe:** tap a line that several recipes share to see **Needed for** with the amount per recipe. Removing a recipe from the list takes exactly its amount off.
+- **Stores:** Settings → **Stores**, one line per store: `Market: flour, milk`. New items then go under a heading `## Market`. Words also match at the end of compounds ("Weizenmehl" goes where "Mehl" goes). Items you move under a store yourself go there next time.
+- **On the page:** tick items, add your own with **Add** (for example "2 onions"), **Remove done items**, **Open note**. Items you write yourself and recipes added through the meal plan work the same way.
+- **A plain note:** the list is an ordinary Markdown checklist (`- [ ] 1.5 kg flour · Bread, Rolls`) at the top of your vault, by default `Einkaufsliste.md` or `Shopping list.md`. It works without the plugin, in any checklist app. Settings → **Shopping list** changes the file.
+
+## Meal plan
+
+Open **Meal plan** from the sidebar (**Shopping & planning**).
+
+- **Plan a recipe:** **Plan** on a recipe page, or the add button of a day on the plan page. Choose the day and the servings.
+- **On the page:** a week with a card per planned recipe. Change servings, move to another day, remove, or cook from the card. Arrows switch weeks; **This week** comes back.
+- **Shopping:** **Add these days to the shopping list** adds the shown days. The command **Meal plan: next 7 days to the shopping list** does it for the next week.
+- **Calendar:** **As calendar file** (or the command **Export meal plan as calendar file (.ics)**) writes an `.ics` file next to the plan note. Import it into your calendar app or share it. It is a snapshot, not a live link.
+- **A plain note:** the plan is a Markdown note (`Wochenplan.md` or `Meal plan.md` by default, Settings → **Meal plan**).
+
+The shopping list and the meal plan keep their file: once a note exists, changing a language never switches to another file.
+
+## Share and print
+
+**Share** on the recipe page offers **Copy as text** (for messengers and email), **Print or save as PDF** (desktop, opens the print dialog, choose "Save as PDF" there) and **Share via …** (the share menu of your device). All of them use the servings you set, for people without Obsidian.
+
+## Translate
+
+**⋯ → Translate** asks your own AI to translate the recipe into a language you choose. The result is a new note linked to the original; amounts and times stay. Switch between languages with the language buttons on the recipe page. Translations are not changed by edits of the original or by improvements: open and edit them one by one. Deleting a recipe offers to delete its translations too. This needs the **Own AI** setting and sends the whole recipe to that AI after your click.
+
+## Settings
+
+Settings → Better Cooking. Some rows only appear when they matter: **Instant first version from the post** when Claude or GitHub is set up, **Sync during an import** when one of them is set up or an import is open, **Open imports** when imports are remembered.
+
+| Setting                                 | What it does                                                                                                                                                                    |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Language**                            | Language of the view and settings: Automatic (like Obsidian), Deutsch, English. Command names change after a restart.                                                           |
+| **Recipe folder**                       | Folder with your recipe notes (default `Recipes`).                                                                                                                              |
+| **Appearance**                          | Automatic, Light or Dark.                                                                                                                                                       |
+| **Colors**                              | Better Cooking (default, adjustable with the Style Settings plugin), Calm, or Obsidian theme.                                                                                   |
+| **Open on startup**                     | Opens the recipe view when Obsidian starts.                                                                                                                                     |
+| **Language of new notes**               | Language of field names, status values and headings that the plugin writes, and of the shopping list and the plan: like the interface, German or English. Both are always read. |
+| **Own field names**                     | Maps a field to a name you already use, one `fieldId: name` per line, for example `category: tags`.                                                                             |
+| **Shopping list**                       | Path of the shopping list note. Empty: automatic (an existing default note is kept).                                                                                            |
+| **Stores**                              | One line per store with words, to sort new shopping list items into sections.                                                                                                   |
+| **Meal plan**                           | Path of the meal plan note. Empty: automatic.                                                                                                                                   |
+| **Read recipe websites in the plugin**  | On (default): websites with recipe data are read by the plugin, without AI or account. Off: they go to your processor if one is set up. Always on with the processor None.      |
+| **Extra properties**                    | Lines `name: value` added to the frontmatter of every note the plugin creates, for example `context: private`.                                                                  |
+| **Processor**                           | Which service reads imports: Automatic, None (import without AI), Claude, GitHub Action, Own AI. See [Processors](#processors).                                                 |
+| **Instant first version from the post** | Write a first version from a social media post at once, then improve it with Claude or GitHub. Only shown when one of them is set up.                                           |
+| **Claude token**                        | API token of your scheduled task. May only start that task. Stored in the device's secret storage.                                                                              |
+| **Routine ID**                          | ID of your scheduled task (`trig_…`), not a secret.                                                                                                                             |
+| **GitHub token**                        | Fine-grained token for your vault repository only, permission "Actions: Read and write". Stored in the device's secret storage.                                                 |
+| **Repository**                          | `owner/name` of your vault repository.                                                                                                                                          |
+| **Open imports**                        | Shown when imports are remembered; **Remove all** forgets them.                                                                                                                 |
+| **Sync during an import**               | Lets Better Cooking ask Obsidian Git to pull while an import by Claude or GitHub waits. Applies to all devices.                                                                 |
+| **Timer volume**                        | Off, Quiet, Normal or Loud, per device. **Play the gong** tries it.                                                                                                             |
+| **Provider**                            | Own AI: Anthropic or OpenAI-compatible (also local, for example Ollama).                                                                                                        |
+| **Address**                             | Own AI: empty means the provider's default; for your own server for example `http://localhost:11434/v1`.                                                                        |
+| **Model**                               | Own AI: name of the model at the provider.                                                                                                                                      |
+| **AI key**                              | Own AI: your key, stored on this device only. Leave empty for your own server without a key.                                                                                    |
+
+Tokens and keys are entered once per device and never leave it.
+
+## Privacy, network and costs
+
+Better Cooking works fully offline. It uses the network only after an action from you (import, fetch again, translate, improve) and only with services you set up. There is no telemetry and no tracking. Keys and tokens live in Obsidian's secret storage, never in your vault. The complete list of what is loaded or sent and when is in the README section [Network use, accounts and privacy](../README.md#network-use-accounts-and-privacy).
+
+Everything in the core (overview, search, recipe page, cooking mode, timers, shopping list, meal plan, editing, importing recipe websites and pasted text by rules) needs **no account and no payment**. Paid services are optional and always your own: Anthropic (Claude and its API), the GitHub Actions and Apify use of your routine or workflow, and any AI provider you connect can charge you. A run of an improvement can use up quota. The plugin never calls them on its own.
+
+## Troubleshooting and FAQ
+
+**The recipe does not arrive after an import with Claude or GitHub.**
+It travels through Git, so it needs your sync. Press **Pull now** on the card (needs Obsidian Git), or sync your vault. Look at **View run** to see whether the run itself failed. A run takes 2 to 5 minutes. After 20 minutes the import is marked failed; **Retry** starts it again. If Claude says the routine is turned off, turn it on in Claude Code; if the server turns it off again, usage credit is missing.
+
+**"Update your workflow to the 0.9 contract."**
+Your GitHub workflow is older than the plugin and does not know the inputs for improvements and feedback. Update the workflow file as described in [import-contract.md](import-contract.md).
+
+**An Instagram post cannot be read.**
+Instagram answers only requests that look like a mobile browser, and not always. The plugin then says the post gave no readable text. Copy the caption and paste it into the import dialog. If the recipe is in the video or behind a link in the profile, the dialog says so; open that link and import the page, or use a processor.
+
+**"No recipe data found" for a website.**
+The page has no recipe data or blocks automated requests. Paste the recipe text instead, or set up a processor (Settings → Processor).
+
+**A card says "Waiting for another device".**
+See ["Waiting for another device"](#waiting-for-another-device). Usually: sync the device that started the import.
+
+**The recipe says "still open" or "Being improved" for a long time.**
+The improvement did not arrive in 20 minutes. The first version stays and is fully usable. Check **View run**, then **Retry**, or work on the recipe by hand.
+
+**"The note changed in the meantime."**
+Two things changed the same note, for example sync and the editor. Nothing was written. Open the dialog again; the editor lets you choose per part.
+
+**My recipe has a number added to its file name ("Focaccia 2").**
+A note with that name already existed. Better Cooking compares names without regard to case and Unicode form, because that is how Windows, macOS and iOS see them, and creates the note under a free name instead of overwriting. A recipe with the same source is reported as already saved before anything is created.
+
+**The timer did not ring on my phone.**
+On a phone it rings only while Obsidian is open and the screen is on. See [Timers](#timers). Check **Timer volume** and the silent switch.
+
+**No sound on the desktop.**
+Check **Timer volume** and try **Play the gong**. Click once in the view first: browsers only play sound after an interaction.
+
+**BRAT shows an older version than the newest release.**
+BRAT installs the newest _published_ release. A draft release is invisible to it. Wait for the release to be published, then run **BRAT: Check for updates to all beta plugins**. To stay on a certain version, add the plugin with a frozen version in BRAT.
+
+**Hand edits were overwritten.**
+Notes imported before 0.9, or written by Claude or GitHub, have no fingerprint, so everything counts as imported and is replaced; the old version is in `Vorversionen`. Once the plugin has written the fingerprint (after the first **Fetch again** or the first edit in the editor) your hand edits are protected.
+
+**Which field names does the plugin use if my notes are in English or German?**
+Both are read. New notes follow **Language of new notes**. See [recipe-format.md](recipe-format.md).
+
+**How do I leave the beta or remove the plugin?**
+Disable and uninstall it in Community plugins (with BRAT: remove it from the beta list first). Your recipe notes stay in your vault.
+
+**Where do I report a problem?**
+As an [issue](https://github.com/JakobBolenbach/better-cooking/issues) without private data (no tokens, no personal paths, no other people's recipes). Security problems: [SECURITY.md](../SECURITY.md).

@@ -2,6 +2,8 @@
 
 Thanks for your interest in Better Cooking.
 
+New here? The [developer guide](docs/developer-guide.md) explains the project, the architecture, the development environment and the release process.
+
 ## Issues first
 
 - **Bugs:** use the bug report template. Include your Obsidian version, platform (desktop or mobile) and, if possible, a recipe note that shows the problem (remove anything private).

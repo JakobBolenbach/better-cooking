@@ -23,6 +23,8 @@ Browse, search and cook your recipe notes in [Obsidian](https://obsidian.md): a 
   <img src="docs/images/feedback.webp" alt="Dialog Fetch again with feedback with a text field What is wrong? and the button Read again with my AI" width="49%">
 </p>
 
+**Documentation:** [User guide](docs/user-guide.md) (install, import, cooking mode, shopping list, settings, troubleshooting) · [Developer guide](docs/developer-guide.md) · [Roadmap](docs/roadmap.md)
+
 ## Features
 
 - **Overview:** recipe cards with photo, time, category, status and rating; lists for tried and tested, to try, recently cooked, by category.
@@ -54,6 +56,8 @@ Not yet in the Community Directory (submission is planned for 1.0, see the [Road
 
 Requires Obsidian 1.11.4 or later.
 
+First steps and everything else: [user guide](docs/user-guide.md).
+
 ## Recipe notes
 
 Better Cooking reads Markdown notes with a fixed structure (frontmatter plus sections such as `## Ingredients` and `## Steps`). The recipe folder is configurable; notes can be written with English or German field names and headings, single fields can be mapped to your own names, and both languages are always read. The format is described in [docs/recipe-format.md](docs/recipe-format.md).
@@ -82,6 +86,8 @@ Better Cooking works fully offline. It only uses the network after an action fro
 - **Claude (Anthropic):** sends the link or text to your own scheduled task through Anthropic's API. Needs your own Anthropic account and token.
 - **GitHub:** starts a workflow in your own repository through the GitHub API. Needs your own GitHub token.
 - **Obsidian Git (optional):** if the community plugin Obsidian Git is installed, Better Cooking runs its pull command while an import by Claude or GitHub that **this device** started waits for its note, so the recipe appears without waiting for Obsidian Git's interval. It starts 90 seconds after the import, repeats every 30 to 60 seconds until the note has arrived (at most about 23 times, never twice within 25 seconds) and when Obsidian returns to the foreground, and only while the device is online. The "Pull now" button on an import card runs the pull on request, also with the setting off, and then waits up to a minute for the note; without Obsidian Git the card says that the recipe comes with your own sync. Obsidian has no public API to run another plugin's command, so this uses Obsidian's internal command registry (`app.commands`), which can change without notice; if it is gone, nothing happens. No other command of another plugin is ever run. The setting "Sync during an import" turns off the automatic pulls (not the button); it applies to all devices of the vault.
+
+**Accounts and costs:** the core features need no account and no payment. Claude (Anthropic API, and Apify through your routine), the GitHub Actions of your workflow and your own AI provider are optional paid services that can cost money or use up quota; Better Cooking only calls them after you start an import, an improvement or a translation, with your own token or key.
 
 Keys and tokens are stored in Obsidian's secret storage (the device keychain), never in the vault or in `data.json`. There is no telemetry and no tracking. Details of what a processor receives and must return: [docs/import-contract.md](docs/import-contract.md).
 
