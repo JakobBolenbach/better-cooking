@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-11-28
+
+First stable version, for the Obsidian Community Directory. The note format is stable from here on. A first version from a post is now always improved by Claude or GitHub when one is set up, any recipe can be improved with one click, and a proposal that lost its note can be reviewed and applied.
+
 ### Added
 
 - "Improve with Claude" (or GitHub) in the "⋯" menu and next to the line "Read without AI …" for a recipe that the processor did not read (#171). It sends one improvement run without a hint, only on your click; for a note without a link a short question says first that the recipe text goes to the processor. The feedback dialog also accepts an empty hint when it sends to Claude or GitHub.
