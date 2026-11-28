@@ -2,6 +2,8 @@
 
 Thanks for your interest in Better Cooking.
 
+New here? The [developer guide](docs/developer-guide.md) explains the project, the architecture, the development environment and the release process.
+
 ## Issues first
 
 - **Bugs:** use the bug report template. Include your Obsidian version, platform (desktop or mobile) and, if possible, a recipe note that shows the problem (remove anything private).
@@ -25,7 +27,7 @@ Better Cooking is licensed under the PolyForm Noncommercial License, and the mai
 
 - TypeScript in strict mode; logic as pure functions in `src/*.ts` with Vitest tests, UI in `src/ui/`.
 - Keep files and functions small. Files should stay under about 400 lines; split before they grow.
-- Follow Obsidian's [plugin guidelines](https://docs.obsidian.md/Plugins/Releasing/Plugin+guidelines); `pnpm lint` enforces Obsidian's own ESLint rules.
+- Follow Obsidian's [plugin guidelines](https://docs.obsidian.md/Plugins/Releasing/Plugin+guidelines), [developer policies](https://docs.obsidian.md/community-directory/developer-policies) and [submission requirements](https://docs.obsidian.md/community-directory/submission-requirements-for-plugins); `pnpm lint` enforces Obsidian's own ESLint rules.
 - No network access without the user starting it, no telemetry, no secrets in `data.json`.
 - Never commit build output (`main.js`, `styles.css`); releases are built by CI.
 
