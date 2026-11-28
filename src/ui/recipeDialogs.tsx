@@ -10,7 +10,7 @@ import type { FeedbackApi } from "./feedbackPanel";
 import { DeleteModal, type DeleteApi } from "./deleteModal";
 import { RecipeEditor } from "./recipeEditor";
 import type { EditApi, Saved } from "./editApi";
-import type { ImproveApi } from "./improveBanner";
+import type { ImproveApi, ProposalView } from "./improveBanner";
 import type { MutableRef } from "preact/hooks";
 import type { RecipeView, Status } from "../types";
 
@@ -29,6 +29,8 @@ export function RecipeDialogs(p: {
   refetch?: RefetchApi;
   feedback?: FeedbackApi;
   improve?: ImproveApi;
+  /** The proposal the review was opened for from a card (#171); none for the proposal a job holds. */
+  improveView?: ProposalView;
   deleteRecipe?: DeleteApi;
   /** The recipe editor, with what the App needs to know of it (see RecipeEditor). */
   edit?: { api: EditApi; categories: string[]; translations: boolean; guard: MutableRef<(() => boolean) | null> };
@@ -96,9 +98,9 @@ export function RecipeDialogs(p: {
       <RefetchModal
         r={r}
         improve
-        onDiscard={() => api.discard(r.path)}
-        onPreview={() => api.preview(r.path)}
-        onApply={(replace) => api.apply(r.path, replace)}
+        onDiscard={() => api.discard(r.path, p.improveView)}
+        onPreview={() => api.preview(r.path, p.improveView)}
+        onApply={(replace) => api.apply(r.path, replace, p.improveView)}
         onCancel={() => api.cancel(r.path)}
         onCloseView={p.onClose}
       />

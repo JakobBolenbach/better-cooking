@@ -18,6 +18,8 @@ import type { Orphan, Proposal } from "./improve";
 import { bindable, closeUnimproved, improvementBusy } from "./improve";
 import { writeIfChanged } from "./improveTarget";
 import type { Preview } from "./refetch";
+import { noticeWithAction } from "./notice";
+import type { ProposalView, ReviewTarget } from "./ui/improveBanner";
 import type { Part } from "./fingerprint";
 import { tr } from "./i18n";
 import type { Job } from "./types";
@@ -28,8 +30,6 @@ export interface ReviewHost {
   /** The job whose proposal waits for review on this note (src/improve.ts `reviewJobOf`). */
   reviewOf: (targetPath: string) => Job | undefined;
   orphanAt: (path: string) => Orphan | undefined;
-  /** The "diverged" card whose note is at this path (#171): the proposal that is looked at against it. */
-  cardFor: (targetPath: string) => Orphan | undefined;
   /** The proposal is dealt with: forget it. */
   forget: (path: string) => void;
   dropJob: (id: string) => Promise<void>;
@@ -46,20 +46,24 @@ type Done = { ok: boolean; message?: string };
 function proposalOf(
   h: ReviewHost,
   targetPath: string,
+  view?: ProposalView,
 ): { proposal: TFile; target: TFile; job: string; bind?: Bind } | undefined {
   const target = fileAt(h.plugin, targetPath);
+  if (view) {
+    // Opened from a card: exactly that proposal for that note, with the `auftrag` the note had when it was looked at.
+    const card = h.orphanAt(view.proposal);
+    const proposal = card && fileAt(h.plugin, card.path);
+    if (!card || card.kind !== "diverged" || card.note?.path !== targetPath || !target || !proposal) return undefined;
+    return { proposal, target, job: card.job, bind: { from: view.from, busy: busyOn(h) } };
+  }
   const job = h.reviewOf(targetPath);
   const proposal = job?.review ? fileAt(h.plugin, job.review.proposal) : null;
-  if (job && target && proposal) return { proposal, target, job: job.id };
-  const card = h.cardFor(targetPath);
-  const cardProposal = card && fileAt(h.plugin, card.path);
-  if (!card || !target || !cardProposal) return undefined;
-  return { proposal: cardProposal, target, job: card.job, bind: { from: card.note?.job, busy: busyOn(h) } };
+  return job && target && proposal ? { proposal, target, job: job.id } : undefined;
 }
 
 /** What the review dialog shows: the changes the proposal would make, hand edits marked. Writes nothing. */
-export async function previewProposal(h: ReviewHost, targetPath: string): Promise<Preview> {
-  const at = proposalOf(h, targetPath);
+export async function previewProposal(h: ReviewHost, targetPath: string, view?: ProposalView): Promise<Preview> {
+  const at = proposalOf(h, targetPath, view);
   const plan = at && (await planProposal(h.plugin, at.proposal, at.target));
   if (!plan) return { ok: false, message: tr("improveGone") };
   return { ok: true, changes: plan.changes, via: "proposal", edited: plan.plan.edited, details: plan.details };
@@ -70,8 +74,9 @@ export async function applyReview(
   h: ReviewHost,
   targetPath: string,
   replace: Part[],
+  view?: ProposalView,
 ): Promise<Done & { stale?: boolean }> {
-  const at = proposalOf(h, targetPath);
+  const at = proposalOf(h, targetPath, view);
   if (!at) return { ok: false, message: tr("improveGone") };
   try {
     const r = await mergeProposal(h.plugin, at.proposal, at.target, replace, at.bind);
@@ -86,6 +91,17 @@ export async function applyReview(
     // The improvement is done on every device, whoever started the job.
     await h.dropJob(r.job);
     h.forget(at.proposal.path);
+    if (at.bind && r.kind === "written") {
+      // Applied from a card (#171): the note got the proposal's job ID and state with the merge, so Undo is offered like
+      // after an automatic merge; it puts the note back as it was, `auftrag` and state included.
+      const { target } = at;
+      noticeWithAction(
+        tr("improved", { title: r.title }),
+        { label: tr("undo"), run: () => void undoImproved(h.plugin, target, r) },
+        10_000,
+      );
+      return { ok: true };
+    }
     return {
       ok: true,
       message: r.kind === "written" ? tr("refetched", { title: r.title, backup: r.backup }) : tr("refetchNothing"),
@@ -96,8 +112,8 @@ export async function applyReview(
 }
 
 /** "Discard" in the review dialog: the proposal and its images go to the trash, the job is closed. */
-export async function discardReview(h: ReviewHost, targetPath: string): Promise<Done> {
-  const at = proposalOf(h, targetPath);
+export async function discardReview(h: ReviewHost, targetPath: string, view?: ProposalView): Promise<Done> {
+  const at = proposalOf(h, targetPath, view);
   if (!at) return { ok: false, message: tr("improveGone") };
   await trashProposal(h.plugin, at.proposal, at.job);
   // The first version is not improved any more: it stays as "teilweise", like after an undo (only if it still waits).
@@ -114,7 +130,7 @@ export async function discardReview(h: ReviewHost, targetPath: string): Promise<
  * proposal against the note like any other review. Only "Apply" in the dialog writes (`applyReview`, one merge that binds
  * the note to the proposal's job with a compare-and-set in the same write); cancelling changes nothing.
  */
-async function viewDiverged(h: ReviewHost, proposal: TFile, o: Orphan): Promise<Done & { review?: string }> {
+async function viewDiverged(h: ReviewHost, proposal: TFile, o: Orphan): Promise<Done & Partial<ReviewTarget>> {
   const note = o.note && fileAt(h.plugin, o.note.path);
   if (!o.note || !note) return { ok: false, message: tr("improveGone") };
   const text = await h.plugin.app.vault.cachedRead(note);
@@ -122,7 +138,7 @@ async function viewDiverged(h: ReviewHost, proposal: TFile, o: Orphan): Promise<
     h.recheck(proposal.path);
     return { ok: false, message: tr("improveApplyChanged") };
   }
-  return { ok: true, review: note.path };
+  return { ok: true, review: note.path, view: { proposal: proposal.path, from: o.note.job } };
 }
 
 /** Is something running for the note, or does a review wait on it (`improvementBusy`, by the `auftrag` it carries)? */
@@ -134,7 +150,7 @@ export async function orphanAction(
   h: ReviewHost,
   path: string,
   what: "save" | "discard" | "view",
-): Promise<Done & { review?: string }> {
+): Promise<Done & Partial<ReviewTarget>> {
   const file = fileAt(h.plugin, path);
   const o = h.orphanAt(path);
   if (!file || !o) return { ok: false, message: tr("improveGone") };

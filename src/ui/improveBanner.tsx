@@ -6,18 +6,38 @@ import { useTick } from "./shared";
 import { tr } from "../i18n";
 import { failedText } from "../failedText";
 import { Icon } from "./icons";
-import type { RefetchApi } from "./refetchModal";
+import type { Preview } from "../refetch";
+import type { Part } from "../fingerprint";
 import type { Orphan } from "../improve";
+import type { Done } from "./useChanges";
 
-/** The review dialog's calls: the same as "Fetch again", fed with the proposal, plus "Discard". */
-export type ImproveApi = RefetchApi & { discard: (path: string) => Promise<{ ok: boolean; message?: string }> };
+/**
+ * The proposal a review dialog was opened for from a card (#171): its file and the `auftrag` the note had when the user
+ * looked at it. The dialog hands it back with every call, so what is applied is what was looked at, not whatever the card
+ * says by then. Without it the proposal is the one a job holds for review.
+ */
+export interface ProposalView {
+  proposal: string;
+  from?: string;
+}
+
+/** The review dialog's calls: what a proposal would change, applying it, "Discard". */
+export interface ImproveApi {
+  preview: (path: string, view?: ProposalView) => Promise<Preview>;
+  cancel: (path: string) => void;
+  apply: (path: string, replace: Part[], view?: ProposalView) => Promise<Done>;
+  discard: (path: string, view?: ProposalView) => Promise<{ ok: boolean; message?: string }>;
+}
+
+/** What "View and apply" gives back: the note to open and the proposal to show against it. */
+export type ReviewTarget = { review: string; view: ProposalView };
 
 /** What the host gives the App for improvement proposals. */
 export interface ImproveHost {
   api: ImproveApi;
   orphans: Orphan[];
-  /** `review`: the note whose review the user should be taken to (after "View and apply", #171). */
-  onOrphan: (path: string, what: OrphanAction) => void | { review?: string } | Promise<void | { review?: string }>;
+  /** After "View and apply" (#171): the note and the proposal whose review the user should be taken to. */
+  onOrphan: (path: string, what: OrphanAction) => void | ReviewTarget | Promise<void | ReviewTarget>;
 }
 
 export type OrphanAction = "save" | "discard" | "view";

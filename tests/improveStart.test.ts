@@ -41,7 +41,7 @@ function host(text: string, jobs: Job[] = [], ready = { ai: false, claude: true,
       return { ok: true, message: "gesendet", job: j.id };
     },
   );
-  Object.assign(s.plugin, { processorInfo: () => ({ ready }), sendJob, secret: () => null });
+  Object.assign(s.plugin, { processorInfo: () => ({ ready }), sendJob, secret: () => null, improve: s.service });
   return {
     s,
     sendJob,
@@ -395,5 +395,43 @@ describe("the job remembers its note, and ended jobs go after a week (#171)", ()
     expect(input).toContain("# Linsensuppe");
     expect(input).not.toContain("alter Text");
     expect(t.sendJob.mock.calls[0][0]).toMatchObject({ kind: expect.not.stringMatching(/webseite/) as string });
+  });
+});
+
+describe("a proposal that is here blocks Retry, and the line does not show (R4)", () => {
+  it("Retry is refused while a proposal of the run was seen or waits for a look; nothing is sent", async () => {
+    const t = host(firstVersion(), [job({ device: "d2", errorKey: "noImprovementArrived" })]);
+    t.s.store.set(PROPOSAL, proposalText());
+    await t.s.service.handle(PROPOSAL);
+    expect(t.s.service.proposals()).toHaveLength(1);
+    const before = structuredClone(t.s.plugin.settings.jobs);
+    expect(await t.retry("rz-m1-0001")).toEqual({
+      ok: false,
+      message:
+        "Für dieses Rezept liegt schon eine Verbesserung bereit. Sieh sie dir an, bevor du es noch einmal versuchst.",
+    });
+    expect(t.sendJob).not.toHaveBeenCalled();
+    expect(t.s.plugin.settings.jobs).toEqual(before);
+  });
+
+  it("a note with a banner or a seen proposal shows no line of an ended improvement", async () => {
+    const t = host(firstVersion(), [job({ device: "d2", errorKey: "noImprovementArrived", timedOut: true })]);
+    const view = { ...read(t.s.text(NOTE)), imageSrcs: [] };
+    expect(t.s.service.mark([view])[0].improveFailed).toMatchObject({ kind: "timedOut" });
+    t.s.store.set(PROPOSAL, proposalText());
+    await t.s.service.handle(PROPOSAL);
+    expect(t.s.service.mark([view])[0].improveFailed).toBeUndefined();
+  });
+
+  it("the 7-day tidy-up keeps a job whose proposal is seen here", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-10T10:00:00Z"));
+    const old = Date.now() - 8 * 24 * 3_600_000;
+    const s = host(done(), [
+      job({ id: "rz-a-0001", since: old, error: "x" }),
+      job({ id: "rz-a-0002", since: old, error: "x" }),
+    ]).s;
+    await tidyJobs(s.plugin as never, (id) => id === "rz-a-0002");
+    expect(s.plugin.settings.jobs.map((j) => j.id)).toEqual(["rz-a-0002"]);
   });
 });

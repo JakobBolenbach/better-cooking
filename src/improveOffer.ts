@@ -28,14 +28,13 @@ export function canImprove(r: Candidate, jobs: readonly Job[], processor: "claud
 }
 
 /** An improvement job that ended without a result: its start failed (`error`), or no proposal came in time. */
-export const improveEnded = (j: Job, now: number): "notStarted" | "timedOut" | undefined =>
-  !j.improve || j.dropped || j.review || j.starting
-    ? undefined
-    : jobFailed(j)
-      ? "notStarted"
-      : j.timedOut || jobTimedOut(j, now)
-        ? "timedOut"
-        : undefined;
+export const improveEnded = (j: Job, now: number): "notStarted" | "timedOut" | undefined => {
+  if (!j.improve || j.dropped || j.review || j.starting) return undefined;
+  // The timeout comes first: the real one carries the flag and the key (`noImprovementArrived`), and the key alone
+  // would read as a failed start. `notStarted` is only a job with an error of its own.
+  if (j.timedOut || j.errorKey === "noImprovementArrived") return "timedOut";
+  return jobFailed(j) ? "notStarted" : jobTimedOut(j, now) ? "timedOut" : undefined;
+};
 
 /**
  * The improvement of this recipe ended without a result (#171; first version, feedback and "Improve with …" alike): the
@@ -46,10 +45,12 @@ export function failedStart(
   jobs: readonly Job[],
   r: { job?: string },
   now = Date.now(),
+  /** A proposal of this job was seen here (or waits on the note): the improvement has not ended without a result. */
+  proposalSeen: (jobId: string) => boolean = () => false,
 ): NonNullable<RecipeView["improveFailed"]> | undefined {
   const id = r.job?.trim();
   const j = id ? jobs.find((x) => x.id === id) : undefined;
-  const kind = j && improveEnded(j, now);
+  const kind = j && !proposalSeen(j.id) ? improveEnded(j, now) : undefined;
   return j && kind
     ? { job: j.id, processor: j.processor, kind, why: kind === "notStarted" ? (jobError(j) ?? "") : "" }
     : undefined;
@@ -70,13 +71,15 @@ export function shownError(r: {
 }
 
 /** The recipes with the line of an improvement that ended without a result, where there is one (`failedStart`). */
-export const withFailedStart = <R extends { job?: string }>(
+export const withFailedStart = <R extends { job?: string; improvement?: unknown }>(
   recipes: R[],
   jobs: readonly Job[],
+  seen: (jobId: string) => boolean,
   now = Date.now(),
 ): (R & { improveFailed?: NonNullable<RecipeView["improveFailed"]> })[] =>
   recipes.map((r) => {
-    const improveFailed = failedStart(jobs, r, now);
+    // A note with a banner has a proposal that waits for a look: not an improvement that ended without a result.
+    const improveFailed = r.improvement ? undefined : failedStart(jobs, r, now, seen);
     return improveFailed ? { ...r, improveFailed } : r;
   });
 
@@ -90,8 +93,10 @@ export function markPage<R extends RecipeView>(
   recipes: R[],
   jobs: readonly Job[],
   waiting: (path: string) => string | undefined,
+  /** A proposal of this job was seen on this device (src/improveService.ts `proposals`). */
+  seen: (jobId: string) => boolean = () => false,
 ) {
   const open = new Map<string, Job | undefined>(jobs.filter(isOpenImprove).map((j) => [j.id, j]));
   const banner = (r: R) => bannerFor(r.job, reviewJobOf(jobs, r.path)?.id, waiting(r.path));
-  return withFailedStart(markRecipes(recipes, { banner, open, reason: tr("improveStale") }), jobs);
+  return withFailedStart(markRecipes(recipes, { banner, open, reason: tr("improveStale") }), jobs, seen);
 }

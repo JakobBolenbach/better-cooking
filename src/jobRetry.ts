@@ -4,6 +4,7 @@
 // (`retryOf`, so a late proposal of the old ID is dropped).
 import type BetterCookingPlugin from "./main";
 import { replaceJob } from "./importFailure";
+import { improvementBusy } from "./improve";
 import { startOnNote } from "./improveStart";
 import { findTarget } from "./improveTarget";
 import { processorName } from "./processor";
@@ -29,6 +30,9 @@ export async function retryJob(p: BetterCookingPlugin, id: string): Promise<{ ok
       // The note has to carry the job ID still, otherwise the new run would improve nothing.
       const target = await findTarget(p, old.id, true);
       if (!target) return { ok: false, message: tr("retryNoNote") };
+      // A proposal of this run is here or waits for a look: a new run would replace it, and the proposal would be lost (#171).
+      if (p.improve.proposals().some((x) => x.job === old.id) || improvementBusy(p.settings.jobs, target) === "review")
+        return { ok: false, message: tr("retryProposalWaiting") };
       // A note without a link goes as its text, as it is now (the text of the first try may be outdated).
       const note = parseRecipe(target.path, await p.app.vault.read(target.file), 0, p.noteFormat().fields);
       const input = safeSource(old.input) ?? noteText(note);

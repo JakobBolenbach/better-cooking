@@ -89,8 +89,18 @@ describe("failedStart: an improvement that ended without a result", () => {
     expect(failedStart([{ ...failed, improve: undefined }], note, NOW)).toBeUndefined();
     expect(failedStart([failed], {}, NOW)).toBeUndefined();
   });
-  it("a known error key is translated", () => {
-    expect(failedStart([at({ errorKey: "noImprovementArrived" })], note, NOW)?.why).toBe(tr("noImprovementArrived"));
+  it("the real timeout (flag and key together, or the key alone) is a timeout, not a failed start (R1)", () => {
+    for (const o of [
+      { errorKey: "noImprovementArrived" as const, timedOut: true as const },
+      { errorKey: "noImprovementArrived" as const },
+    ])
+      expect(failedStart([at(o)], note, NOW)).toMatchObject({ kind: "timedOut", why: "" });
+    // Another known key is a failure with its own text.
+    expect(failedStart([at({ errorKey: "importFailedNoReason" })], note, NOW)).toMatchObject({ kind: "notStarted" });
+  });
+  it("a proposal that was seen for the job means nothing ended without a result (R4)", () => {
+    expect(failedStart([at({ error: "x" })], note, NOW, (id) => id === "rz-m1-0001")).toBeUndefined();
+    expect(failedStart([at({ error: "x" })], note, NOW, () => false)).toMatchObject({ kind: "notStarted" });
   });
 });
 
@@ -107,6 +117,13 @@ describe("shownError: no reason twice on the page (M6)", () => {
     expect(shownError({ importError: "Es fehlen Schritte." })).toBe("Es fehlen Schritte.");
     expect(shownError({ importError: "Es fehlen Schritte.", improveFailed: notStarted })).toBe("Es fehlen Schritte.");
     expect(shownError({})).toBeUndefined();
+  });
+  it("the timeout reason goes whichever way the job ended (real timeout: flag and key)", () => {
+    const f = failedStart([job({ since: Date.now() - 60_000, errorKey: "noImprovementArrived", timedOut: true })], {
+      job: "rz-m1-0001",
+    });
+    const importError = `Es fehlen Schritte. ${tr("noImprovementArrived")}`;
+    expect(shownError({ importError, improveFailed: f })).toBe("Es fehlen Schritte.");
   });
   it("timed out: the sentence of the time limit goes", () => {
     const f = { ...notStarted, kind: "timedOut" as const, why: "" };

@@ -80,6 +80,8 @@ export const improveDe = {
   improveAskText:
     "Diese Notiz hat keinen Link. Der Rezepttext geht an {processor}, die Verbesserung kommt später als Vorschlag.",
   improveAskGithub: "Der Text steht danach im Actions-Lauf deines Repos.",
+  retryProposalWaiting:
+    "Für dieses Rezept liegt schon eine Verbesserung bereit. Sieh sie dir an, bevor du es noch einmal versuchst.",
   improveNowRead: "Dieses Rezept hat Claude oder GitHub schon gelesen.",
   improveNowSent: "{processor} verbessert „{title}“, das dauert ein paar Minuten.",
   improveNowSentGithub: "{processor} verbessert „{title}“. Das Ergebnis kommt nach dem nächsten Git-Sync.",

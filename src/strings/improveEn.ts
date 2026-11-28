@@ -78,6 +78,7 @@ export const improveEn: Record<keyof typeof improveDe, string> = {
   improveAskText:
     "This note has no link. The recipe text goes to {processor}, and the improvement arrives later as a proposal.",
   improveAskGithub: "The text is then visible in the Actions run of your repository.",
+  retryProposalWaiting: "An improvement for this recipe is already here. Look at it before you try again.",
   improveNowRead: "Claude or GitHub has already read this recipe.",
   improveNowSent: "{processor} is improving “{title}”, this takes a few minutes.",
   improveNowSentGithub: "{processor} is improving “{title}”. The result arrives after the next Git sync.",

@@ -41,7 +41,7 @@ import {
 import { watchVault } from "./improveEvents";
 import type { Part } from "./fingerprint";
 import { tr } from "./i18n";
-import type { ImproveHost } from "./ui/improveBanner";
+import type { ImproveHost, ProposalView } from "./ui/improveBanner";
 import type { Job, RecipeView } from "./types";
 
 /** A proposal may reach the vault before its images do (a pull writes files one after the other). */
@@ -163,7 +163,12 @@ export class ImproveService {
 
   /** What the page shows for a recipe (src/improveOffer.ts `markPage`). */
   mark(recipes: RecipeView[]): RecipeView[] {
-    return markPage(recipes, this.jobs, (path) => this.waiting.get(path));
+    return markPage(
+      recipes,
+      this.jobs,
+      (path) => this.waiting.get(path),
+      (id) => this.seenJob(id),
+    );
   }
 
   /** After the jobs were checked: timeouts are written into their notes, jobs of deleted notes are tidied up. */
@@ -340,20 +345,20 @@ export class ImproveService {
   // ------------------------------------------------------------------ What the recipe page and the import area use
   // The dialog's and the cards' calls are in src/improveReview.ts; they work on the state of this service.
 
-  preview(targetPath: string) {
-    return previewProposal(this.reviewHost(), targetPath);
+  preview(targetPath: string, view?: ProposalView) {
+    return previewProposal(this.reviewHost(), targetPath, view);
   }
 
   cancel(_path: string) {
     // Nothing runs in the background of a preview.
   }
 
-  apply(targetPath: string, replace: Part[]) {
-    return applyReview(this.reviewHost(), targetPath, replace);
+  apply(targetPath: string, replace: Part[], view?: ProposalView) {
+    return applyReview(this.reviewHost(), targetPath, replace, view);
   }
 
-  discard(targetPath: string) {
-    return discardReview(this.reviewHost(), targetPath);
+  discard(targetPath: string, view?: ProposalView) {
+    return discardReview(this.reviewHost(), targetPath, view);
   }
 
   /** "Save as a new recipe", "Discard" or "View and apply" on a card. */
@@ -366,7 +371,6 @@ export class ImproveService {
       plugin: this.plugin,
       reviewOf: (target) => reviewJobOf(this.jobs, target),
       orphanAt: (path) => this.orphans.get(path),
-      cardFor: (target) => [...this.orphans.values()].find((o) => o.kind === "diverged" && o.note?.path === target),
       forget: (path) => this.forget(path),
       dropJob: (id) => this.dropJob(id),
       recheck: (path) => this.schedule(path, SETTLE_MS),

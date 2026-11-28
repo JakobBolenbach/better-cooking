@@ -94,11 +94,13 @@ export const FAILED_KEEP_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
  * Jobs of a deleted note (`dropped`) whose proposal never came go once their time is over, and so do failed or
- * timed-out improvement jobs after `FAILED_KEEP_MS`.
+ * timed-out improvement jobs after `FAILED_KEEP_MS` unless a proposal of theirs is seen here (`hasProposal`).
  */
 export async function tidyJobs(p: BetterCookingPlugin, hasProposal: (id: string) => boolean) {
   const now = Date.now();
-  const stale = (j: Job) => j.improve && !j.review && (jobFailed(j) || j.timedOut) && now - j.since > FAILED_KEEP_MS;
+  // A job whose proposal is on a card here is not tidied up: the card needs it to say what happened.
+  const stale = (j: Job) =>
+    j.improve && !j.review && (jobFailed(j) || j.timedOut) && now - j.since > FAILED_KEEP_MS && !hasProposal(j.id);
   const jobs = p.settings.jobs.filter((j) => !(j.dropped && jobTimedOut(j, now) && !hasProposal(j.id)) && !stale(j));
   if (jobs.length !== p.settings.jobs.length) await p.save({ jobs });
 }
