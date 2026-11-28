@@ -2,6 +2,7 @@
 import { Icon } from "./icons";
 import { RecipeMenu, type MenuItem } from "./recipeMenu";
 import { tr } from "../i18n";
+import { processorName } from "../processor";
 import type { RecipeView } from "../types";
 
 export function RecipeToolbar(p: {
@@ -13,6 +14,8 @@ export function RecipeToolbar(p: {
   refetch?: { onClick: () => void };
   /** Say what is wrong and fetch again with that feedback (issue #120); unset where it is not offered. */
   feedback?: { onClick: () => void };
+  /** "Improve with Claude" (#171): an improvement job without a hint; unset where it is not offered. */
+  improveNow?: { processor: "claude" | "github"; onClick: () => void };
   onShare: () => void;
   onOpenNote: () => void;
   onCook: () => void;
@@ -29,6 +32,16 @@ export function RecipeToolbar(p: {
     ...(p.refetch ? [{ id: "refetch", label: tr("refetch"), icon: "nochmal" as const, run: p.refetch.onClick }] : []),
     ...(p.feedback
       ? [{ id: "feedback", label: tr("feedbackMenu"), icon: "daumen" as const, run: p.feedback.onClick }]
+      : []),
+    ...(p.improveNow
+      ? [
+          {
+            id: "improve",
+            label: tr("improveNowMenu", { processor: processorName(p.improveNow.processor) }),
+            icon: "funken" as const,
+            run: p.improveNow.onClick,
+          },
+        ]
       : []),
     ...(p.onTranslate
       ? [{ id: "translate", label: tr("translate"), icon: "sprache" as const, run: p.onTranslate }]

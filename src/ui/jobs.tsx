@@ -187,11 +187,7 @@ export function ImportModal(p: {
                     : e.processor}
             </p>
             {local?.run && local.fallback && (
-              <p class="rz-leise">
-                {tr(local.run === "always" ? "procRunAlways" : "procRunPartial", {
-                  processor: processorName(local.fallback),
-                })}
-              </p>
+              <p class="rz-leise">{tr("procRunAlways", { processor: processorName(local.fallback) })}</p>
             )}
             <p class="rz-erkennung-braucht">
               {(offlineText || local || facebook ? [] : e.needs).map((b) => (
@@ -202,7 +198,7 @@ export function ImportModal(p: {
               ))}
               <span class="rz-pille rz-pille-weg">
                 {direct
-                  ? `${local?.ai ? tr("viaPluginAi") : tr("viaPlugin")}${local?.fallback ? tr(local.run === "always" ? "viaThen" : "viaFallback", { processor: processorName(local.fallback) }) : ""}`
+                  ? `${local?.ai ? tr("viaPluginAi") : tr("viaPlugin")}${local?.fallback ? tr("viaThen", { processor: processorName(local.fallback) }) : ""}`
                   : via === "claude"
                     ? tr("viaClaude")
                     : via === "github"

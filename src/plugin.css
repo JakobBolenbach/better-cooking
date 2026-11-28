@@ -3473,6 +3473,11 @@ settings:
   background: var(--k-kraut-zart);
   color: var(--k-kraut-tinte);
 }
+/* The line of a failed start (#171) is a warning, not the green of a running improvement. */
+.rz-verbessert.rz-hinweis-warn {
+  background: var(--k-warn-zart);
+  color: var(--k-warn-tinte);
+}
 .rz-verbessert-text {
   display: flex;
   flex-direction: column;

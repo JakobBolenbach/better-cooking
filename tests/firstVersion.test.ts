@@ -119,7 +119,7 @@ function plugin(sent: { ok: boolean; message?: string }) {
 const info = (fallback: "claude" | "github" | null, chosen?: true) =>
   ({
     active: fallback,
-    route: () => ({ via: "local", ai: false, fallback, ...(chosen ? { chosen } : {}), run: "always" }),
+    route: () => ({ via: "local", ai: false, fallback, ...(chosen ? { chosen } : {}), run: true }),
   }) as never;
 
 const e = detectSource("https://www.instagram.com/p/ABC123/");
@@ -169,11 +169,14 @@ describe("the first version with its job", () => {
     });
   });
 
-  it("removes the reservation and closes the note as teilweise (what is missing plus the reason) if the request fails", async () => {
+  it("closes the note as teilweise (what is missing plus the reason) and keeps the job as a failed one if the request fails (#171)", async () => {
     const { p, note } = plugin({ ok: false, message: "Keine Verbindung." });
     vi.mocked(importSocial).mockImplementation((c) => firstVersion(c, note));
     const r = await importSocialPost(p as never, e, info("github"), format, []);
-    expect(p.settings.jobs).toEqual([]);
+    // The failed job stays with the reason (the recipe page says so with "Retry"); it is no reservation any more.
+    expect(p.settings.jobs).toHaveLength(1);
+    expect(p.settings.jobs[0]).toMatchObject({ improve: true, error: "Keine Verbindung." });
+    expect(p.settings.jobs[0]).not.toHaveProperty("starting");
     expect(note.text).toContain("import: teilweise");
     expect(note.text).toContain("Die Verbesserung wurde nicht gestartet: Keine Verbindung.");
     expect(note.text).toContain("Schritte");
@@ -241,7 +244,9 @@ describe("the first version with its job", () => {
       throw new Error("disk full");
     });
     await expect(importSocialPost(p as never, e, info("claude"), format, [])).rejects.toThrow("disk full");
-    expect(p.settings.jobs).toEqual([]);
+    // The note exists, so the job stays as a failed one and the page says why (#171).
+    expect(p.settings.jobs).toMatchObject([{ improve: true, error: "disk full" }]);
+    expect(p.settings.jobs[0]).not.toHaveProperty("starting");
     expect(note.text).toContain("import: teilweise");
     expect(note.text).toContain("disk full");
   });
@@ -282,7 +287,9 @@ describe("Retry after a failed start", () => {
     expect(newId).not.toBe(oldId);
     expect(p.sendJob.mock.calls[1][4]).toEqual({ id: newId });
     expect(note.text).toContain("import: offen");
+    // The new run replaces the failed one.
     expect(p.settings.jobs.map((j) => j.id)).toEqual([newId]);
+    expect(p.settings.jobs[0].retryOf?.map((o) => o.job)).toEqual([oldId]);
   });
 
   it("sends nothing if the note was changed meanwhile, and says so", async () => {
@@ -291,7 +298,8 @@ describe("Retry after a failed start", () => {
     notices.actions[0].run();
     await vi.waitFor(() => expect(notices.texts.some((t) => t.includes("nichts neu gestartet"))).toBe(true));
     expect(p.sendJob).toHaveBeenCalledTimes(1);
-    expect(p.settings.jobs).toEqual([]);
+    // Nothing was started, so the failed job of the first try is still the one the page shows.
+    expect(p.settings.jobs).toMatchObject([{ error: "offline" }]);
   });
 
   it("says so when the retry itself throws", async () => {

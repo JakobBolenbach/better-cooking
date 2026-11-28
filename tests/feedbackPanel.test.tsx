@@ -105,14 +105,20 @@ describe("feedback dialog with the own AI", () => {
 });
 
 describe("feedback dialog with a processor", () => {
-  it("sends instead of updating, locked while empty", async () => {
+  it("sends instead of updating, also without a hint (#171)", async () => {
     const t = open({ via: "processor", processor: "claude", input: "link" });
     expect(t.button("Aktualisieren")).toBeUndefined();
-    expect(t.button("An Claude senden")!.disabled).toBe(true);
+    expect(t.button("An Claude senden")!.disabled).toBe(false);
+    expect(t.root.textContent).toContain("kann leer bleiben");
     await type(t.q("textarea"), "weniger Salz");
     await click(t.button("An Claude senden"));
     expect(t.api.send).toHaveBeenCalledWith("Recipes/A.md", "weniger Salz");
     expect(t.onCloseView).toHaveBeenCalled();
+  });
+  it("sends an empty hint to a processor", async () => {
+    const t = open({ via: "processor", processor: "claude", input: "link" });
+    await click(t.button("An Claude senden"));
+    expect(t.api.send).toHaveBeenCalledWith("Recipes/A.md", "");
   });
   it("stays open and says why when sending fails", async () => {
     const t = open(

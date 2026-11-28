@@ -186,3 +186,19 @@ describe("local of a job (#156)", () => {
       expect("local" in jobsOf(bad)).toBe(false);
   });
 });
+
+describe("the note of a job (#171)", () => {
+  it("is kept as a path and dropped when it is anything else", () => {
+    const s = migrateSettings({
+      jobs: [
+        { id: "a", note: "Rezepte/A.md" },
+        { id: "b", note: 5 },
+        { id: "c", note: "" },
+        { id: "d", note: { path: "x" } },
+        { id: "e" },
+      ],
+    });
+    expect(s.jobs?.map((j) => j.note)).toEqual(["Rezepte/A.md", undefined, undefined, undefined, undefined]);
+    expect(s.jobs?.map((j) => "note" in j)).toEqual([true, false, false, false, false]);
+  });
+});
