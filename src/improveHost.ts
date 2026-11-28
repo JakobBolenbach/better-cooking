@@ -18,6 +18,7 @@ export function improveHost(service: ImproveService, notify: (message: string) =
     onOrphan: async (path, what) => {
       const r = await service.orphan(path, what);
       if (r.message) notify(r.message);
+      return r.review ? { review: r.review } : undefined;
     },
   };
 }

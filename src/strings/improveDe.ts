@@ -19,8 +19,6 @@ export const improveDe = {
     "Erste Fassung von „{title}“ gespeichert. {processor} konnte nicht beauftragt werden: {why} Es bleibt bei dieser Fassung.",
   procRunAlways:
     "Liest das Plugin ein Rezept aus dem Beitrag, verbessert {processor} es danach (ein Lauf, der Kontingent oder Kosten verbrauchen kann). Steht das Rezept auf einer verlinkten Rezeptseite, wird diese ohne Lauf gespeichert. Lässt sich der Beitrag nicht lesen, geht er an {processor}.",
-  procRunPartial:
-    "Ist das Ergebnis unvollständig (nur Zutaten oder nur Schritte), verbessert {processor} es danach (ein Lauf, der Kontingent oder Kosten verbrauchen kann). Ein vollständiges wird ohne Lauf gespeichert. Lässt sich der Beitrag nicht lesen oder steht kein Rezept darin, geht er an {processor}.",
   translateFirstVersion:
     "Dieses Rezept wird gerade verbessert. Die Übersetzung zeigt die erste Fassung und ändert sich mit der Verbesserung nicht.",
   improveUnsure:
@@ -56,12 +54,22 @@ export const improveDe = {
   improveOrphanDiscard: "Verwerfen",
   improveOrphanSaved: "Gespeichert: {title}",
   improveOrphanDiscarded: "Verbesserung verworfen.",
-  improveSyncingTitle: "Wartet auf ein anderes Gerät",
+  improveSyncingTitle: "Wartet seit {since}, höchstens bis {until}",
   improveSyncingHint:
-    "Die Notiz zu dieser verbesserten Fassung ist hier noch nicht angekommen, vermutlich wegen der Synchronisierung eines anderen Geräts. Verwerfen entfernt den Vorschlag auf allen Geräten, auch auf dem, das ihn erwartet.",
-  improveUnexpectedTitle: "Nicht mehr erwartet",
-  improveUnexpectedHint:
-    "Gehört zu „{note}“, das ihn nicht mehr erwartet. Verwerfen entfernt den Vorschlag auf allen Geräten.",
+    "Die Notiz zu dieser verbesserten Fassung ist hier noch nicht angekommen, vermutlich weil ein anderes Gerät noch nicht synchronisiert hat. Verwerfen entfernt den Vorschlag auf allen Geräten, auch auf dem, das ihn erwartet.",
+  improveDivergedTitle: "Verbesserung für „{title}“",
+  improveDivergedHint:
+    "Die Notiz trägt eine andere Auftrags-ID, vermutlich weil eine Synchronisierung die Änderung überschrieben hat. Du kannst die Verbesserung ansehen und übernehmen. Verwerfen entfernt den Vorschlag auf allen Geräten.",
+  improveApplyLook: "Ansehen und übernehmen",
+  improveApplyChanged:
+    "Die Notiz wurde inzwischen geändert, deshalb wurde nichts übernommen. Die Karte wird neu geprüft.",
+  waitMinutes: "{n} Min.",
+  waitHours: "{h} Std. {m} Min.",
+  improveFailedLine: "Verbesserung durch {processor} nicht gestartet: {why}",
+  improveNowMenu: "Mit {processor} verbessern",
+  improveNowRead: "Dieses Rezept hat Claude oder GitHub schon gelesen.",
+  improveNowSent: "{processor} verbessert „{title}“, das dauert ein paar Minuten.",
+  improveNowSentGithub: "{processor} verbessert „{title}“. Das Ergebnis kommt nach dem nächsten Git-Sync.",
   improveNoSave: "Dieser Vorschlag wird nicht als neues Rezept gespeichert.",
   improveSyncingOpen: "Rezept „{title}“ öffnen",
   noImprovementArrived:

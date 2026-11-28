@@ -50,7 +50,7 @@ const sameSource = () =>
 const view = (text: string) => ({ ...parseRecipe(NOTE, text), imageSrcs: [] });
 
 describe("the timers of the service", () => {
-  it("a waiting card looks at the proposal again at least every ten minutes, an unexpected one sets no timer", async () => {
+  it("a waiting card looks at the proposal again at least every ten minutes, a diverged one sets no timer", async () => {
     const s = setup({ [PROPOSAL]: withSource(), [NOTE]: sameSource() }, []);
     await s.service.handle(PROPOSAL);
     later(3);
@@ -61,11 +61,11 @@ describe("the timers of the service", () => {
     later(24 * 60);
     timers = [];
     await s.service.handle(PROPOSAL);
-    expect(s.service.orphanList()).toMatchObject([{ kind: "unexpected" }]);
+    expect(s.service.orphanList()).toMatchObject([{ kind: "diverged" }]);
     expect(timers.filter((t) => t.live)).toEqual([]);
   });
 
-  it("a note event looks at the unexpected card again: path and delay, and the note with the job ID ends the card", async () => {
+  it("a note event looks at the diverged card again: path and delay, and the note with the job ID ends the card", async () => {
     const s = setup({ [PROPOSAL]: withSource(), [NOTE]: sameSource() }, []);
     s.service.start();
     await s.service.handle(PROPOSAL);
@@ -199,14 +199,14 @@ describe("the note arrives during the grace period and the job is unknown here (
   });
 });
 
-describe("an unexpected card", () => {
+describe("a diverged card", () => {
   it("looks again when the note it links to is deleted, and is an orphan then", async () => {
     const s = setup({ [PROPOSAL]: withSource(), [NOTE]: sameSource() }, []);
     s.service.start();
     await s.service.handle(PROPOSAL);
     later(25 * 60);
     await s.service.handle(PROPOSAL);
-    expect(s.service.orphanList()).toMatchObject([{ kind: "unexpected" }]);
+    expect(s.service.orphanList()).toMatchObject([{ kind: "diverged" }]);
     timers = [];
     s.store.delete(NOTE);
     s.fire("delete", { path: NOTE });

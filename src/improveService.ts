@@ -30,6 +30,7 @@ import { noticeWithAction } from "./notice";
 import { jobFailed } from "./processor";
 import { carriesJob, cleanupStarting, findTarget, markTimedOut, rebind, tidyJobs } from "./improveTarget";
 import { cardWithoutNote } from "./improveNoNote";
+import { withFailedStart } from "./improveOffer";
 import { improveHost } from "./improveHost";
 import { ARRIVED_KEY, SeenStore } from "./improveSeen";
 import {
@@ -108,14 +109,14 @@ export class ImproveService {
   /**
    * A note of the recipe folder appeared, was renamed or changed its `auftrag` or `import`: proposals that found no
    * note yet look again. An orphan card only looks again for a new or renamed note (or a deleted one: a waiting card
-   * or an "unexpected" one may link to it).
+   * or a diverged one may link to it).
    */
   private notesChanged(kind: "added" | "changed") {
     for (const path of this.unresolved) {
       const card = this.orphans.get(path)?.kind;
       if (kind === "changed" && card === "orphan") continue;
-      // A waiting card has a long timer and an unexpected one none: the note they wait for may be what just arrived.
-      if (card === "waiting" || card === "unexpected" || !this.timers.has(path)) this.schedule(path, SETTLE_MS * 2);
+      // A waiting card has a long timer and a diverged one none: the note they wait for may be what just arrived.
+      if (card === "waiting" || card === "diverged" || !this.timers.has(path)) this.schedule(path, SETTLE_MS * 2);
     }
   }
 
@@ -171,11 +172,8 @@ export class ImproveService {
    */
   mark(recipes: RecipeView[]): RecipeView[] {
     const open = new Map<string, Job | undefined>(this.jobs.filter(isOpenImprove).map((j) => [j.id, j]));
-    return markRecipes(recipes, {
-      banner: (r) => bannerFor(r.job, reviewJobOf(this.jobs, r.path)?.id, this.waiting.get(r.path)),
-      open,
-      reason: tr("improveStale"),
-    });
+    const banner = (r: RecipeView) => bannerFor(r.job, reviewJobOf(this.jobs, r.path)?.id, this.waiting.get(r.path));
+    return withFailedStart(markRecipes(recipes, { banner, open, reason: tr("improveStale") }), this.jobs);
   }
 
   /** After the jobs were checked: timeouts are written into their notes, jobs of deleted notes are tidied up. */
@@ -198,7 +196,7 @@ export class ImproveService {
     for (const path of this.unresolved) {
       const card = this.orphans.get(path)?.kind;
       if (card === "orphan" || card === "invalid") continue;
-      const wait = card === "waiting" || card === "unexpected";
+      const wait = card === "waiting" || card === "diverged";
       if (known.has(this.seen.get(path)?.job ?? "") && (wait || !this.timers.has(path))) this.schedule(path, SETTLE_MS);
     }
   }
@@ -254,13 +252,15 @@ export class ImproveService {
     }
     const target = await findTarget(p, read.job, job?.improve === true);
     if (this.stopped) return;
-    if (!target) return this.noTarget(file, read, title, first, startedHere(job, deviceId(this.app)));
+    if (!target) return this.noTarget(file, read, title, first, job);
     // The note came after the proposal waited: its device may still apply it (`toReview`); kept over a restart.
     if (this.unresolved.has(path)) this.arrived.first(path);
     this.orphans.delete(path);
     if (read.state === "fehler")
       return failedProposal(this.reviewHost(), file, read, target.file, startedHere(job, deviceId(this.app)));
     this.unresolved.delete(path);
+    // A proposal that the user was handed over to look at (applied from a card, #171) is not decided again here.
+    if (job?.review?.proposal === path && job.review.target === target.path) return this.changed();
     const plan = await planProposal(p, file, target.file);
     if (!plan || this.stopped) return;
     const decision = improveDecision({
@@ -303,7 +303,8 @@ export class ImproveService {
   }
 
   /** No note: wait (it may sync later), then show the card; a failed proposal of an own job has nothing to report to. */
-  private async noTarget(file: TFile, read: Proposal, title: string, first: number, mine: boolean) {
+  private async noTarget(file: TFile, read: Proposal, title: string, first: number, job: Job | undefined) {
+    const mine = startedHere(job, deviceId(this.app));
     this.unresolved.add(file.path);
     if (Date.now() - first < GRACE_MS) return this.schedule(file.path, LATER_MS);
     // A note that carries the job ID but is no target (not "offen", job unknown here): never a recipe of its own.
@@ -322,6 +323,7 @@ export class ImproveService {
         title,
         source: read.recipe.source,
         firstSeen: first,
+        known: job,
       });
       this.orphans.set(file.path, card);
       if (recheck !== undefined) this.schedule(file.path, recheck);
@@ -378,8 +380,8 @@ export class ImproveService {
     return discardReview(this.reviewHost(), targetPath);
   }
 
-  /** "Save as a new recipe" or "Discard" on a card. */
-  orphan(path: string, what: "save" | "discard") {
+  /** "Save as a new recipe", "Discard" or "View and apply" on a card. */
+  orphan(path: string, what: "save" | "discard" | "apply") {
     return orphanAction(this.reviewHost(), path, what);
   }
 
@@ -390,6 +392,7 @@ export class ImproveService {
       orphanAt: (path) => this.orphans.get(path),
       forget: (path) => this.forget(path),
       dropJob: (id) => this.dropJob(id),
+      recheck: (path) => this.schedule(path, SETTLE_MS),
     };
   }
 

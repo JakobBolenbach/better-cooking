@@ -239,6 +239,10 @@ export function App(p: AppProps) {
             orphans={p.improve?.orphans}
             onOrphan={p.improve?.onOrphan}
             onOpenNote={p.onOpenNote}
+            onReview={(path) => {
+              setOpenPath(path);
+              setDialog({ kind: "improve", path });
+            }}
             onView={() => setViewOpen(true)}
             total={visible.length}
             folder={p.folder}

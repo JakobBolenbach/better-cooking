@@ -104,6 +104,8 @@ export interface RecipeView extends Recipe {
   improvement?: "ready" | "waiting";
   /** A first version that a processor still improves (ADR 0007, #133): its job, if this device knows it. */
   improving?: { job?: Job };
+  /** The improvement could not be started (#171): its failed job stays until a new run replaces it or the user closes the line. */
+  improveFailed?: { job: string; processor: "claude" | "github"; why: string };
   imageSrc?: string;
   imageSrcs: string[];
   /** SVG text of the timeline graphic for embedding (so it follows the plugin's light/dark mode). */

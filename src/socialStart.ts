@@ -133,6 +133,8 @@ async function retryStart(
   const r = await startOnNote(p, {
     file,
     expected: o.job,
+    // The failed run stays as a failed job (#171); the new one replaces it.
+    earlier: p.settings.jobs.find((j) => j.id === o.job && j.improve),
     e,
     input: e.url ?? "",
     processor: o.processor,

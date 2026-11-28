@@ -1,6 +1,8 @@
 // Improvement proposals in the UI (ADR 0007): the banner on a recipe page that has a proposal waiting for a look, and the
 // cards for proposals whose recipe is gone. Part of the UI from src/ui/App.tsx (Preact), without Obsidian.
 import { useState } from "preact/hooks";
+import { waitSpan } from "../improveWait";
+import { useTick } from "./shared";
 import { tr } from "../i18n";
 import { failedText } from "../failedText";
 import { Icon } from "./icons";
@@ -14,8 +16,11 @@ export type ImproveApi = RefetchApi & { discard: (path: string) => Promise<{ ok:
 export interface ImproveHost {
   api: ImproveApi;
   orphans: Orphan[];
-  onOrphan: (path: string, what: "save" | "discard") => void | Promise<void>;
+  /** `review`: the note whose review the user should be taken to (after "View and apply", #171). */
+  onOrphan: (path: string, what: OrphanAction) => void | { review?: string } | Promise<void | { review?: string }>;
 }
+
+export type OrphanAction = "save" | "discard" | "apply";
 
 /** "Verbesserte Fassung bereit [Ansehen]" under the title of a recipe whose proposal needs a look. */
 export function ImproveBanner(p: { onView?: () => void }) {
@@ -38,22 +43,22 @@ const CARD = {
   invalid: { title: "improveInvalidTitle", hint: "improveInvalidHint" },
   claimed: { title: "improveClaimedTitle", hint: "improveClaimedHint" },
   waiting: { title: "improveSyncingTitle", hint: "improveSyncingHint" },
-  unexpected: { title: "improveUnexpectedTitle", hint: "improveUnexpectedHint" },
+  diverged: { title: "improveDivergedTitle", hint: "improveDivergedHint" },
 } as const;
 
 /**
  * A proposal without a recipe: save it as a new recipe or discard it; an invalid one, one whose job ID a note carries
- * and one that waits for another device or that its recipe does not expect any more (#156, with a link to the note of
- * the same source) can only be discarded.
+ * and one that waits for another device (#156, with a link to the note of the same source and since when it waits)
+ * can only be discarded. A "diverged" one (#171) can be applied to the note of the same source after a look.
  */
 export function OrphanCard(p: {
   o: Orphan;
-  onAct: (what: "save" | "discard") => void | Promise<void>;
+  onAct: (what: OrphanAction) => void | Promise<void>;
   onOpen?: (path: string) => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  const act = async (what: "save" | "discard") => {
+  const act = async (what: OrphanAction) => {
     setBusy(true);
     setError(undefined);
     try {
@@ -64,25 +69,38 @@ export function OrphanCard(p: {
       setBusy(false);
     }
   };
-  // A proposal that waits for another device, or that its recipe does not expect any more, is no error: a neutral card.
-  const calm = p.o.kind === "waiting" || p.o.kind === "unexpected";
+  // A proposal that waits for another device, or that can be applied to its recipe, is no error: a neutral card.
+  const calm = p.o.kind === "waiting" || p.o.kind === "diverged";
+  const now = useTick();
+  const span = p.o.since !== undefined ? waitSpan(now, p.o.since) : { since: "", until: "" };
+  const note = p.o.note?.title ?? p.o.title;
   return (
     <div class={`rz-karte rz-karte-auftrag${calm ? " rz-karte-ruhig" : " fehler"}`}>
       <span class="rz-karte-bild rz-auftrag-bild">
         <Icon n={calm ? "uhr" : "warnung"} large={28} />
       </span>
       <span class="rz-karte-text">
-        <span class="rz-karte-titel">{tr(CARD[p.o.kind].title)}</span>
+        <span class="rz-karte-titel">{tr(CARD[p.o.kind].title, { title: note, ...span })}</span>
         <span class="rz-karte-meta">
           <span>{p.o.title}</span>
         </span>
-        <span class="rz-karte-grund">{tr(CARD[p.o.kind].hint, { note: p.o.note?.title ?? p.o.title })}</span>
+        <span class="rz-karte-grund">{tr(CARD[p.o.kind].hint, { note })}</span>
         {error && (
           <span class="rz-karte-grund" role="alert">
             {error}
           </span>
         )}
         <span class="rz-auftrag-knoepfe">
+          {p.o.kind === "diverged" && (
+            <button
+              type="button"
+              class="rz-knopf rz-knopf-klein rz-knopf-haupt"
+              disabled={busy}
+              onClick={() => void act("apply")}
+            >
+              {tr("improveApplyLook")}
+            </button>
+          )}
           {p.o.note && p.onOpen && (
             <button type="button" class="rz-knopf rz-knopf-klein" onClick={() => p.onOpen?.(p.o.note!.path)}>
               {tr("improveSyncingOpen", { title: p.o.note.title })}

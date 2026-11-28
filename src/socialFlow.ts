@@ -29,11 +29,11 @@ export type SocialRoute =
   | { via: "facebook" };
 
 /**
- * When a first version is followed by an improvement job (ADR 0007, #133): `always` with Claude or GitHub chosen on
- * purpose; `partial` with "Automatic" only if the local result is incomplete (only ingredients or only steps), so a
- * complete one costs no run. Absent: no first version (the setting "Erste Fassung sofort" is off, or no processor).
+ * When a first version is followed by an improvement job (ADR 0007, #133, #171): `always`, with Claude or GitHub chosen
+ * on purpose and with "Automatic" alike. A first version is only a preview, so it is improved whether or not the local
+ * result looks complete. Absent: no first version (the setting "Erste Fassung sofort" is off, or no processor).
  */
-export type RunRule = "always" | "partial";
+export type RunRule = "always";
 
 /**
  * Route for a social media kind; null for anything else (websites, pasted text). `instant` is the setting "Erste Fassung
@@ -49,7 +49,7 @@ export function socialRoute(kind: Kind, chosen: Processor, ready: Ready, instant
   const fallback = chosen === "auto" ? (ready.claude ? "claude" : ready.github ? "github" : null) : null;
   if (kind === "facebook") return fallback ? { via: "processor", processor: fallback } : { via: "facebook" };
   const ai = ready.ai && (chosen === "ai" || chosen === "auto");
-  return { via: "local", ai, fallback, ...(fallback && instant ? { run: "partial" as const } : {}) };
+  return { via: "local", ai, fallback, ...(fallback && instant ? { run: "always" as const } : {}) };
 }
 
 /** Why a local import failed: no recipe in it, the page could not be read, the own AI failed technically, or the recipe is saved already. */

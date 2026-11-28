@@ -17,14 +17,16 @@ import {
 } from "./feedback";
 import { loadPage } from "./localImport";
 import { improvementBusy } from "./improve";
+import { canImprove, improveProcessor } from "./improveOffer";
 import { startOnNote } from "./improveStart";
 import { readSocialPage } from "./socialImport";
 import { socialText } from "./socialFlow";
 import { processorName } from "./processor";
 import { parseRecipe } from "./parse";
+import { wayOfNote } from "./readWay";
 import { detectSource, safeSource } from "./source";
 import type { SchemaRecipe } from "./schemaorg";
-import type { Recipe } from "./types";
+import type { Recipe, RecipeView } from "./types";
 import type { Refetcher } from "./refetchService";
 import type { FeedbackApi } from "./ui/feedbackPanel";
 import { tr } from "./i18n";
@@ -94,12 +96,22 @@ export async function sendFeedback(
 async function send(p: BetterCookingPlugin, path: string, text: string): Promise<{ ok: boolean; message?: string }> {
   const file = p.app.vault.getAbstractFileByPath(path);
   if (!(file instanceof TFile)) return { ok: false, message: tr("refetchGone") };
+  // A processor takes an empty hint too (#171): the run then only improves.
   const feedback = cleanFeedback(text);
-  if (!feedback) return { ok: false, message: tr("feedbackEmpty") };
-  const format = p.noteFormat();
-  const old = parseRecipe(path, await p.app.vault.read(file), 0, format.fields);
+  const old = parseRecipe(path, await p.app.vault.read(file), 0, p.noteFormat().fields);
   const way = feedbackWays(old, feedbackCtx(p));
   if (way.via !== "processor") return { ok: false, message: tr("feedbackNone") };
+  return run(p, file, old, way.processor, feedback);
+}
+
+/** The run itself, for feedback and for "Improve with …": the note's source goes along, or its text if it has none. */
+async function run(
+  p: BetterCookingPlugin,
+  file: TFile,
+  old: Recipe,
+  processor: "claude" | "github",
+  feedback: string,
+): Promise<{ ok: boolean; message?: string }> {
   const busy = busyMessage(p, old);
   if (busy) return { ok: false, message: busy };
   // Only a real link goes as a link; anything else (and a note without a source) goes as the recipe text.
@@ -110,12 +122,48 @@ async function send(p: BetterCookingPlugin, path: string, text: string): Promise
     earlier: p.settings.jobs.find((j) => j.id === old.job && j.improve),
     e: detectSource(input),
     input,
-    processor: way.processor,
-    feedback,
-    format,
+    processor,
+    feedback: feedback || undefined,
+    format: p.noteFormat(),
   });
   if (!r.ok || r.unsure) return { ok: r.ok, message: r.message };
-  return { ok: true, message: tr("feedbackSent", { name: processorName(way.processor) }) };
+  return {
+    ok: true,
+    message: feedback
+      ? tr("feedbackSent", { name: processorName(processor) })
+      : tr(processor === "github" ? "improveNowSentGithub" : "improveNowSent", {
+          processor: processorName(processor),
+          title: old.title,
+        }),
+  };
+}
+
+/** The processor "Improve with …" would go to for this recipe, or undefined when it is not offered (src/improveOffer.ts). */
+export function improveWith(p: BetterCookingPlugin, r: RecipeView): "claude" | "github" | undefined {
+  const info = p.processorInfo();
+  const processor = improveProcessor(p.settings.processor, info.ready);
+  return processor && canImprove(r, p.settings.jobs, processor) ? processor : undefined;
+}
+
+/**
+ * "Improve with Claude" (#171): an improvement job without a hint for a recipe that the processor did not read. The same
+ * start as feedback (src/improveStart.ts), on the user's click only; a second click while it is on its way does nothing.
+ */
+export async function improveNow(p: BetterCookingPlugin, path: string): Promise<{ ok: boolean; message?: string }> {
+  if (sending.has(path)) return { ok: true };
+  sending.add(path);
+  try {
+    const file = p.app.vault.getAbstractFileByPath(path);
+    if (!(file instanceof TFile)) return { ok: false, message: tr("refetchGone") };
+    const old = parseRecipe(path, await p.app.vault.read(file), 0, p.noteFormat().fields);
+    const processor = improveProcessor(p.settings.processor, p.processorInfo().ready);
+    const way = feedbackWays(old, { ownAi: false, claude: processor === "claude", github: processor === "github" });
+    if (way.via !== "processor") return { ok: false, message: tr(way.via === "off" ? "feedbackOff" : "feedbackNone") };
+    if (wayOfNote(old) === "processor") return { ok: false, message: tr("improveNowRead") };
+    return await run(p, file, old, way.processor, "");
+  } finally {
+    sending.delete(path);
+  }
 }
 
 /** What the recipe page's dialog calls (src/ui/feedbackPanel.tsx). */
@@ -129,6 +177,12 @@ export function feedbackApi(
     preview: (path, text) => refetcher.previewFeedback(path, text),
     send: async (path, text) => {
       const r = await sendFeedback(p, path, text);
+      if (r.ok && r.message) notify(r.message);
+      return r;
+    },
+    improveWith: (r) => improveWith(p, r),
+    improve: async (path) => {
+      const r = await improveNow(p, path);
       if (r.ok && r.message) notify(r.message);
       return r;
     },

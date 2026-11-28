@@ -4,6 +4,7 @@ export const feedbackDe = {
   feedbackMenu: "Etwas falsch? Mit Hinweis neu holen",
   feedbackTitle: "Mit Hinweis neu holen",
   feedbackLabel: "Was ist falsch?",
+  feedbackLabelOptional: "Was ist falsch? (kann leer bleiben)",
   feedbackPlaceholder: "z. B. „Der Ofen muss auf 200 °C, nicht auf 180 °C.“",
   feedbackCounter: "{n} von {max} Zeichen",
   feedbackAi: "Mit meiner KI neu lesen",

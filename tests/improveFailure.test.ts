@@ -127,7 +127,7 @@ describe("a proposal without a note that another device may still sync (#156)", 
     later(3);
     await s.service.handle(PROPOSAL);
     expect(s.service.orphanList()).toEqual([
-      { path: PROPOSAL, job: "rz-m1-0001", title: "Rote Linsensuppe", kind: "waiting" },
+      { path: PROPOSAL, job: "rz-m1-0001", title: "Rote Linsensuppe", kind: "waiting", since: Date.now() - 3 * 60_000 },
     ]);
     const r = await s.service.orphan(PROPOSAL, "save");
     expect(r.ok).toBe(false);
@@ -147,7 +147,7 @@ describe("a proposal without a note that another device may still sync (#156)", 
     expect(await s.service.orphan(PROPOSAL, "save")).toMatchObject({ ok: true });
   });
 
-  it("ends as an unexpected card after the waiting time when a note with the same source exists, and links to it", async () => {
+  it("ends as a card that can be applied after the waiting time when a note with the same source exists, and links to it", async () => {
     const s = setup({ [PROPOSAL]: withSource(), [NOTE]: sameSource() }, []);
     await s.service.handle(PROPOSAL);
     later(3);
@@ -159,8 +159,8 @@ describe("a proposal without a note that another device may still sync (#156)", 
         path: PROPOSAL,
         job: "rz-m1-0001",
         title: "Rote Linsensuppe",
-        kind: "unexpected",
-        note: { path: NOTE, title: "Linsensuppe" },
+        kind: "diverged",
+        note: { path: NOTE, title: "Linsensuppe", job: "rz-alt-0000" },
       },
     ]);
     expect(await s.service.orphan(PROPOSAL, "save")).toMatchObject({ ok: false });
@@ -178,7 +178,8 @@ describe("a proposal without a note that another device may still sync (#156)", 
   });
 
   it("takes the normal way when the note with the job ID arrives meanwhile (applied on the device that started the job)", async () => {
-    const s = setup({ [PROPOSAL]: withSource(), [NOTE]: sameSource() });
+    // The job is known here and still open (started just now).
+    const s = setup({ [PROPOSAL]: withSource(), [NOTE]: sameSource() }, [job({ since: Date.now() })]);
     await s.service.handle(PROPOSAL);
     later(3);
     await s.service.handle(PROPOSAL);

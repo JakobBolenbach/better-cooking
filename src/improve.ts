@@ -40,16 +40,22 @@ export const proposalJobId = (path: string): string => (path.split("/").pop() ??
  * discarded, and nothing else is touched. "claimed": a note carries its job ID but is no target (not "offen", job
  * unknown here): never a recipe of its own; it is checked again when the job becomes known. "waiting": no note has the
  * job ID, but one has the same source or the proposal is young: another device may not have synced the rebound note
- * yet (#156, src/improveWait.ts); "unexpected": the waiting time is over and a note with the same source exists, which does
- * not expect it any more. Both offer only "discard", never "save as a new recipe".
+ * yet (#156, src/improveWait.ts); it offers only "discard". "diverged" (#171): a note with the same source exists and the
+ * job is over or the waiting time is; the note carries another `auftrag` (a sync probably overwrote the rebinding), and
+ * the card offers to apply the proposal to it after a look, or to discard it. Neither is ever "save as a new recipe".
  */
 export interface Orphan {
   path: string;
   job: string;
   title: string;
-  kind: "orphan" | "invalid" | "claimed" | "waiting" | "unexpected";
-  /** "waiting" and "unexpected": the note with the same source, if there is one (the card links to it). */
-  note?: { path: string; title: string };
+  kind: "orphan" | "invalid" | "claimed" | "waiting" | "diverged";
+  /**
+   * "waiting" and "diverged": the note with the same source, if there is one (the card links to it). `job`: the
+   * `auftrag` it carried when the card was built (none: it carried none), what "diverged" binds by compare-and-set.
+   */
+  note?: { path: string; title: string; job?: string };
+  /** "waiting": when this device first saw the proposal (the card says since when it waits, until when at most). */
+  since?: number;
 }
 
 /** What a proposal says. `state` is what the processor reports; "offen" has no meaning in a proposal and is read as "teilweise". */

@@ -37,6 +37,8 @@ export function Overview(p: {
   orphans?: ImproveHost["orphans"];
   onOrphan?: ImproveHost["onOrphan"];
   onOpenNote?: (path: string) => void;
+  /** After "View and apply" on a card: open this recipe with its review (#171). */
+  onReview?: (path: string) => void;
   onView: () => void;
   total: number;
   folder?: string;
@@ -153,7 +155,14 @@ export function Overview(p: {
               <ul class="rz-raster" aria-label={tr("improveOrphansHeading")}>
                 {p.orphans.map((o) => (
                   <li key={o.path}>
-                    <OrphanCard o={o} onAct={(what) => p.onOrphan?.(o.path, what)} onOpen={p.onOpenNote} />
+                    <OrphanCard
+                      o={o}
+                      onAct={async (what) => {
+                        const r = await p.onOrphan?.(o.path, what);
+                        if (r?.review) p.onReview?.(r.review);
+                      }}
+                      onOpen={p.onOpenNote}
+                    />
                   </li>
                 ))}
               </ul>

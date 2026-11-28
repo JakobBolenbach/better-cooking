@@ -14,7 +14,7 @@ import {
 } from "./improveApply";
 import { failureReason } from "./importFailure";
 import type { Orphan, Proposal } from "./improve";
-import { closeUnimproved } from "./improve";
+import { closeUnimproved, rebindJob, withReview } from "./improve";
 import { writeIfChanged } from "./improveTarget";
 import type { Preview } from "./refetch";
 import type { Part } from "./fingerprint";
@@ -30,6 +30,8 @@ export interface ReviewHost {
   /** The proposal is dealt with: forget it. */
   forget: (path: string) => void;
   dropJob: (id: string) => Promise<void>;
+  /** Look at the proposal again soon (its note changed under a card). */
+  recheck: (path: string) => void;
 }
 
 type Done = { ok: boolean; message?: string };
@@ -87,14 +89,57 @@ export async function discardReview(h: ReviewHost, targetPath: string): Promise<
   return { ok: true, message: tr("improveOrphanDiscarded") };
 }
 
-/** "Save as a new recipe" or "Discard" on a card. An invalid file is only discarded, and nothing else is touched. */
-export async function orphanAction(h: ReviewHost, path: string, what: "save" | "discard"): Promise<Done> {
+const withoutEnd = (j: Job): Job => {
+  const { error: _error, errorKey: _errorKey, timedOut: _timedOut, ...open } = j;
+  return open;
+};
+
+/**
+ * "View and apply" on a "diverged" card (#171): the note of the same source gets the proposal's job ID and "offen"
+ * (compare-and-set on the `auftrag` it had when the card was built, none included; if it changed, nothing is written and
+ * the card is looked at again), and the proposal goes to the normal review of this device: hand edits are protected,
+ * the apply makes a backup and can be undone. Cancelling the dialog keeps the review; discarding it closes the note
+ * (`closeUnimproved`) in the state its content has. `review` is the note to look at.
+ */
+async function applyDiverged(h: ReviewHost, proposal: TFile, o: Orphan): Promise<Done & { review?: string }> {
+  const target = o.note && fileAt(h.plugin, o.note.path);
+  if (!o.note || !target) return { ok: false, message: tr("improveGone") };
+  const p = h.plugin;
+  const format = p.noteFormat();
+  const bound = await writeIfChanged(p, target, (t) => rebindJob(t, format, o.note?.job, o.job));
+  if (!bound) {
+    h.recheck(proposal.path);
+    return { ok: false, message: tr("improveApplyChanged") };
+  }
+  try {
+    // The job of the proposal may be known here (failed, timed out): its end is not true any more, the review is.
+    const jobs = p.settings.jobs.map((j) => (j.id === o.job ? withoutEnd(j) : j));
+    const chosen = p.settings.processor === "github" ? "github" : "claude";
+    await p.save({
+      jobs: withReview(jobs, o.job, { proposal: proposal.path, target: target.path }, Date.now(), chosen),
+    });
+  } catch (e) {
+    await writeIfChanged(p, target, (t) => closeUnimproved(t, o.job, tr("improveStale"), format));
+    return { ok: false, message: applyFailed(e) };
+  }
+  h.forget(proposal.path);
+  return { ok: true, review: target.path };
+}
+
+/** "Save as a new recipe", "Discard" or "View and apply" on a card. An invalid file is only discarded, and nothing else is touched. */
+export async function orphanAction(
+  h: ReviewHost,
+  path: string,
+  what: "save" | "discard" | "apply",
+): Promise<Done & { review?: string }> {
   const file = fileAt(h.plugin, path);
   const o = h.orphanAt(path);
   if (!file || !o) return { ok: false, message: tr("improveGone") };
   try {
     // A file with a job ID of its own is cleaned up with its images; an invalid one is only discarded.
     const valid = o.kind !== "invalid";
+    if (what === "apply")
+      return o.kind === "diverged" ? await applyDiverged(h, file, o) : { ok: false, message: tr("improveNoSave") };
     // Only a proposal without any note is saved as a recipe: an invalid file and one whose job ID a note carries never are.
     if (what === "save" && o.kind !== "orphan")
       return {
@@ -102,7 +147,7 @@ export async function orphanAction(h: ReviewHost, path: string, what: "save" | "
         message: tr(
           !valid
             ? "improveInvalidHint"
-            : o.kind === "waiting" || o.kind === "unexpected"
+            : o.kind === "waiting" || o.kind === "diverged"
               ? "improveNoSave"
               : "improveClaimedHint",
         ),

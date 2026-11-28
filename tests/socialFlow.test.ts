@@ -56,8 +56,9 @@ describe("socialRoute", () => {
       run: "always",
     });
   });
-  it("with Automatic and a processor a first version follows only for an incomplete result (run partial)", () => {
-    expect(route("instagram", "auto", { claude: true })).toMatchObject({ fallback: "claude", run: "partial" });
+  it("with Automatic and a processor a first version is always improved afterwards (run always, #171)", () => {
+    expect(route("instagram", "auto", { claude: true })).toMatchObject({ fallback: "claude", run: "always" });
+    expect(route("tiktok", "auto", { github: true })).toMatchObject({ fallback: "github", run: "always" });
     expect(route("instagram", "auto")).not.toHaveProperty("run");
     expect(route("instagram", "ai", { claude: true, ai: true })).not.toHaveProperty("run");
   });

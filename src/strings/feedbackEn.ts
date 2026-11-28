@@ -5,6 +5,7 @@ export const feedbackEn: Record<keyof typeof feedbackDe, string> = {
   feedbackMenu: "Something wrong? Fetch again with feedback",
   feedbackTitle: "Fetch again with feedback",
   feedbackLabel: "What is wrong?",
+  feedbackLabelOptional: "What is wrong? (may stay empty)",
   feedbackPlaceholder: "e.g. “The oven must be at 200 °C, not 180 °C.”",
   feedbackCounter: "{n} of {max} characters",
   feedbackAi: "Read again with my AI",

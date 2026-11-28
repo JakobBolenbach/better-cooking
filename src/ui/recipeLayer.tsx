@@ -6,6 +6,7 @@ import type { RecipeDialog } from "./recipeDialogs";
 import type { RecipeInputs } from "./recipeInputs";
 import type { RecipeView } from "../types";
 import type { SyncRun } from "../importSync";
+import { tr } from "../i18n";
 
 export function RecipeLayer(p: {
   r: RecipeView;
@@ -25,6 +26,8 @@ export function RecipeLayer(p: {
     | "improve"
     | "deleteRecipe"
     | "edit"
+    | "onHint"
+    | "jobActions"
   >;
   inputs: RecipeInputs;
   languages?: { path: string; label: string }[];
@@ -40,6 +43,9 @@ export function RecipeLayer(p: {
   onMenu: (open: boolean) => void;
 }) {
   const { r, host, inputs } = p;
+  const processor = host.feedback?.improveWith?.(r);
+  const improve = host.feedback?.improve;
+  const failed = r.improveFailed;
   return (
     <RecipePage
       key={r.path}
@@ -71,6 +77,28 @@ export function RecipeLayer(p: {
       improve={
         r.improvement && host.improve
           ? { onClick: r.improvement === "ready" ? () => p.onDialog("improve") : undefined }
+          : undefined
+      }
+      improveNow={
+        processor && improve
+          ? {
+              processor,
+              onClick: () =>
+                void improve(r.path).then((res) => {
+                  if (!res.ok) host.onHint(res.message ?? tr("failed"));
+                }),
+            }
+          : undefined
+      }
+      onFailed={
+        failed
+          ? {
+              retry: async () => {
+                const res = await host.jobActions.onRetry(failed.job);
+                if (!res.ok) host.onHint(res.message ?? tr("failed"));
+              },
+              close: () => host.jobActions.onJobGone(failed.job),
+            }
           : undefined
       }
       languages={p.languages}

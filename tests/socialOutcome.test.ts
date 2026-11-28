@@ -91,12 +91,10 @@ describe("textOutcome", () => {
   it("always a first version when a processor was chosen on purpose (run always)", () => {
     for (const r of any) expect(textOutcome(r, { run: "always", fallback: true, ai: false })).toBe("firstVersion");
   });
-  it("with Automatic a first version only for an incomplete result, a complete one is saved without a job (cost)", () => {
-    const o = { run: "partial" as const, fallback: true };
-    expect(textOutcome(complete, { ...o, ai: false })).toBe("saved");
-    expect(textOutcome(complete, { ...o, ai: true })).toBe("saved");
-    for (const r of [partial, onlySteps])
-      for (const ai of [false, true]) expect(textOutcome(r, { ...o, ai })).toBe("firstVersion");
+  it("a first version for every result, with the rules and with the own AI, also a complete one (#171)", () => {
+    for (const r of any)
+      for (const ai of [false, true])
+        expect(textOutcome(r, { run: "always", fallback: true, ai })).toBe("firstVersion");
   });
   it("without a first version: a partial result of the rules goes to a processor that can take over, as before", () => {
     expect(textOutcome(partial, { fallback: true, ai: false })).toBe("none");
@@ -107,7 +105,7 @@ describe("textOutcome", () => {
     for (const r of any) expect(textOutcome(r, { fallback: false, ai: false })).toBe("saved");
   });
   it("has nothing for no result and for a recipe without ingredients and steps", () => {
-    for (const run of [undefined, "always", "partial"] as const) {
+    for (const run of [undefined, "always"] as const) {
       expect(textOutcome(undefined, { run, fallback: true, ai: false })).toBe("none");
       expect(textOutcome(empty, { run, fallback: true, ai: false })).toBe("none");
     }

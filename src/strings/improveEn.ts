@@ -19,8 +19,6 @@ export const improveEn: Record<keyof typeof improveDe, string> = {
     "First version of “{title}” saved. {processor} could not be asked to improve it: {why} The recipe stays as it is.",
   procRunAlways:
     "If the plugin reads a recipe from the post, {processor} improves it afterwards (a run that can use up quota or cost money). If the recipe is on a linked recipe website, that page is saved without a run. If the post cannot be read, it goes to {processor}.",
-  procRunPartial:
-    "If the result is incomplete (only ingredients or only steps), {processor} improves it afterwards (a run that can use up quota or cost money). A complete one is saved without a run. If the post cannot be read or holds no recipe, it goes to {processor}.",
   translateFirstVersion:
     "This recipe is being improved right now. The translation shows the first version and does not change with the improvement.",
   improveUnsure:
@@ -56,12 +54,21 @@ export const improveEn: Record<keyof typeof improveDe, string> = {
   improveOrphanDiscard: "Discard",
   improveOrphanSaved: "Saved: {title}",
   improveOrphanDiscarded: "Improvement discarded.",
-  improveSyncingTitle: "Waiting for another device",
+  improveSyncingTitle: "Waiting for {since}, at most until {until}",
   improveSyncingHint:
     "The note for this improved version has not arrived here yet, probably because another device has not synced. Discarding removes the proposal on all devices, including the one that expects it.",
-  improveUnexpectedTitle: "Not expected any more",
-  improveUnexpectedHint:
-    "Belongs to “{note}”, which does not expect it any more. Discarding removes the proposal on all devices.",
+  improveDivergedTitle: "Improvement for “{title}”",
+  improveDivergedHint:
+    "The note carries another job ID, probably because a sync overwrote the change. You can look at the improvement and apply it. Discarding removes the proposal on all devices.",
+  improveApplyLook: "View and apply",
+  improveApplyChanged: "The note was changed meanwhile, so nothing was applied. The card is checked again.",
+  waitMinutes: "{n} min",
+  waitHours: "{h} h {m} min",
+  improveFailedLine: "Improvement by {processor} not started: {why}",
+  improveNowMenu: "Improve with {processor}",
+  improveNowRead: "Claude or GitHub has already read this recipe.",
+  improveNowSent: "{processor} is improving “{title}”, this takes a few minutes.",
+  improveNowSentGithub: "{processor} is improving “{title}”. The result arrives after the next Git sync.",
   improveNoSave: "This proposal is not saved as a new recipe.",
   improveSyncingOpen: "Open recipe “{title}”",
   noImprovementArrived: "No improvement arrived. Does your processor follow the 0.9 contract? The first version stays.",

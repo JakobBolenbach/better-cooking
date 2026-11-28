@@ -1,9 +1,10 @@
 // The one way an improvement job starts (ADR 0007): for a first version (#133), for feedback on a finished note (#120)
 // and for "Retry" of an improvement. The job is reserved first (`Job.starting`, so a note that says "offen" is never
 // without a job), the note gets the job ID and "offen" (compare-and-set; a first version is written with them), then
-// the request is sent. Accepted: the real job takes the reservation's place. Clearly refused: the reservation goes and
-// the note is closed (`closeUnimproved`). No answer at all (it may have arrived): the reservation becomes a normal job
-// marked `unsure`, so the time limit and "Retry" apply. Depends on Obsidian through the plugin.
+// the request is sent. Accepted: the real job takes the reservation's place. Clearly refused: the note is closed
+// (`closeUnimproved`) and the job stays as a failed one with the reason (#171: the recipe page shows it with "Retry").
+// No answer at all (it may have arrived): the reservation becomes a normal job marked `unsure`, so the time limit and
+// "Retry" apply. Depends on Obsidian through the plugin.
 import type { TFile } from "obsidian";
 import type BetterCookingPlugin from "./main";
 import type { Detection } from "./source";
@@ -54,11 +55,16 @@ export async function reserve(p: BetterCookingPlugin, r: Omit<StartRequest, "for
   await p.save({ jobs: upsertJob(p.settings.jobs, job) });
 }
 
-/** The reservation goes, and the note (at `path`, or found by the job ID) is closed in the state it has without a job. */
-export async function release(p: BetterCookingPlugin, id: string, format: NoteFormat, reason: string, path?: string) {
-  await p.save({ jobs: p.settings.jobs.filter((j) => j.id !== id) });
+/** The note (at `path`, or found by the job ID) is closed in the state it has without a job. */
+async function closeNote(p: BetterCookingPlugin, id: string, format: NoteFormat, reason: string, path?: string) {
   const file = path ? p.app.vault.getFileByPath(path) : (await findTarget(p, id, true))?.file;
   if (file) await writeIfChanged(p, file, (t) => closeUnimproved(t, id, reason, format));
+}
+
+/** The reservation goes, and the note is closed in the state it has without a job. */
+export async function release(p: BetterCookingPlugin, id: string, format: NoteFormat, reason: string, path?: string) {
+  await p.save({ jobs: p.settings.jobs.filter((j) => j.id !== id) });
+  await closeNote(p, id, format, reason, path);
 }
 
 /**
@@ -82,7 +88,12 @@ export async function sendReserved(
     await p.save({ jobs: swap(jobs) });
     return { ok: true, unsure: true, message: tr("improveUnsure", { processor, why }), job: r.id };
   }
-  await release(p, r.id, r.format, tr("improveNotStarted", { why }), r.path);
+  // Clearly refused (#171): the note is closed, but the job stays as a failed one with the reason, so the recipe page
+  // keeps saying so and offers "Retry" until a new run replaces it or the user closes the line. A run that this one
+  // replaces goes the same way as after an accepted start.
+  const failed = p.settings.jobs.map((j) => (j.id === r.id ? { ...withoutStarting(j), error: why } : j));
+  await p.save({ jobs: swap(failed) });
+  await closeNote(p, r.id, r.format, tr("improveNotStarted", { why }), r.path);
   return { ok: false, message: why };
 }
 
