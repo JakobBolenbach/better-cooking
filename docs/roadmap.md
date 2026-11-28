@@ -46,4 +46,4 @@ Ideas, one line each. The number is the place to discuss.
 - A review whose note lost its job ID no longer stays hidden and blocks feedback (#146).
 - List notes use the shared name helper, so a name that differs only in case or Unicode form no longer fails (#150).
 - One helper for the message of an exception instead of several copies (#151).
-- Known technical debt: German section names and identifiers in places, settings without the declarative settings API (see the end of [architecture.md](architecture.md)).
+- Known technical debt: German section names and identifiers in places (see the end of [architecture.md](architecture.md)).

@@ -53,7 +53,7 @@ Repeat on every device. Your recipe notes sync with whatever syncs your vault (O
 2. Settings → **Recipe folder**: choose the folder with your recipe notes. The default is `Recipes`. An empty or missing folder is fine; the first import creates it.
 3. Optional: set **Language** (the interface) and **Language of new notes** (what the plugin writes into notes). Both default to Obsidian's language.
 
-Better Cooking only reads notes directly in the recipe folder (not in its subfolders `Bilder`, `Vorversionen` and `Verbesserungen`, which the plugin uses itself). If the overview is empty although you have recipes, check the folder in the settings.
+Better Cooking only reads notes directly in the recipe folder. Notes in other subfolders of it (for example `Recipes/Bread/`) are not read, and neither are `Bilder`, `Vorversionen` and `Verbesserungen`, which the plugin uses itself. If the overview is empty although you have recipes, check the folder in the settings.
 
 ## Your recipe notes
 
@@ -80,7 +80,9 @@ yield: 4 servings
 
 English and German names are both understood, also mixed. You do not have to write notes by hand: the import and the recipe editor do that for you. The full list of fields, sections and the exact line formats is in [recipe-format.md](recipe-format.md).
 
-What the plugin writes into your notes is limited on purpose: status, rating, last made, attempts, and the parts you change in the editor or accept from an import. Everything else in a note stays as you wrote it.
+The main fields (English names; the German ones are in the format document): `type`, `status`, `category`, `source`, `author`, `image`, `yield`, `servings`, `time_active`, `time_total`, `rating`, `last_made`, `created`, `updated`. Imports add `import`, `import_via`, `import_hash` and a job `job`; translations add `translation_of` and `language`.
+
+What the plugin writes into your notes is limited on purpose: status, rating, last made, attempts, and the parts you change in the editor or accept from an import (the plugin lists what it writes in [architecture.md](architecture.md)). Parts that you do not touch keep their exact text, including your formatting and line endings; sections and fields of your own stay as they are. What an import, **Fetch again** or an applied improvement replaces is only the imported parts (title, description, yield, times, ingredients, steps, tips and the cover image), and only after you confirmed or when none of them was edited by you.
 
 ## Overview and search
 
@@ -98,7 +100,7 @@ Press `Esc` to close the topmost layer: a dialog, then the recipe page, then coo
 Tap a card to open the recipe.
 
 - **Status and rating:** To try, Tried and tested or Discarded, and 1 to 5 stars. Discarded recipes leave the normal lists but stay in your vault.
-- **Servings:** use **Less**, **More** or **Original** to change the number of servings. Amounts in the ingredients and in the steps are converted and rounded sensibly (grams, millilitres, fractions for spoons). Under the ingredients you choose whether amounts in the steps follow your servings or stay the original amounts.
+- **Servings:** the minus and plus buttons next to the servings change the number; the back button returns to the original. A recipe without a servings number has the buttons ½×, 1×, 2× and 3× instead. The **ingredient list** is converted and rounded sensibly (grams, millilitres, fractions for spoons). The text of the **steps** keeps the original amounts: when you changed the servings, a note under the ingredients says so. The ingredients shown in cooking mode and in a written `Ingredients:` line of a step (including an own amount for a part) are converted too.
 - **Ingredients:** tap an ingredient to tick it off, for example when you already have it. Ticked ingredients stay off the shopping list when you tap **Add to shopping list** (the button then says **Add unchecked to shopping list**).
 - **Steps:** every duration in a step is a timer button. A small line **Ingredients:** under a step shows what that step uses (see [Ingredients per step](#ingredients-per-step)).
 - **Source line:** shows author and source, and below it how the recipe was read: "Read without AI (recipe data of the page)", "Read without AI (recognised from the text)", "Read with your AI", "Translated with your AI" or "Read by Claude or GitHub". Use it to judge how far to trust a recipe: a recipe read by rules from a caption deserves a second look.
@@ -149,29 +151,36 @@ Press **Fetch recipe** in the sidebar (or run the command **Fetch recipe from li
 
 ### Which way is used
 
-| You paste                                           | What happens                                                                                                                                                                                                                                                                                               | Needs                   |
-| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
-| **Link to a recipe website** with recipe data       | Better Cooking reads the page's recipe data (schema.org, most large recipe sites have it) and its cover image itself, within seconds. No AI.                                                                                                                                                               | nothing                 |
-| **Link to a website without recipe data**           | Goes to your processor if one is set up (own AI, Claude or GitHub). Without one the dialog tells you to paste the recipe text instead.                                                                                                                                                                     | a processor             |
-| **Recipe text** (copied from anywhere)              | Without a processor, or with the processor **None (import without AI)**, simple rules split it into title, yield, ingredients, steps and tips. Headings like "Ingredients" and "Steps" help. With your own AI set up, the AI extracts the recipe; the plugin checks the answer and writes the note itself. | nothing, or your own AI |
-| **Link to Instagram, TikTok, YouTube or Pinterest** | See [Social media](#social-media).                                                                                                                                                                                                                                                                         | nothing, or a processor |
-| **Link to Facebook**                                | Facebook shows posts only to logged-in users. Paste the text instead.                                                                                                                                                                                                                                      | -                       |
+What happens depends on what you paste and on the setting Settings → **Processor** (see [Processors](#processors) below). Without any account, the left column of the table is what you get.
+
+| You paste                                             | **None** (or nothing set up)                                                               | **Own AI**                                                          | **Claude** or **GitHub Action** (chosen)                                                                                                                 |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Recipe website with recipe data**                   | Read by the plugin in seconds, no AI.                                                      | Same.                                                               | Same, unless you turned off **Read recipe websites in the plugin**: then the processor reads it.                                                         |
+| **Website without recipe data**                       | Message: paste the recipe text instead.                                                    | The page text goes to your AI provider; the plugin writes the note. | Sent to the processor as a job: minutes, arrives through Git.                                                                                            |
+| **Recipe text**                                       | Split by simple rules. Headings like "Ingredients" help.                                   | Your AI extracts the recipe; the plugin checks the answer.          | Sent to the processor as a job: minutes, arrives through Git.                                                                                            |
+| **Instagram, TikTok, YouTube, Pinterest** (see below) | The plugin reads the public page, then rules on the caption, or the linked recipe website. | Same, but your AI reads the caption.                                | The plugin reads the page and saves a first version at once; the processor then improves it. If the post cannot be read, the processor gets it as a job. |
+| **Recipe that exists only in the video**              | Paste the text.                                                                            | Paste the text.                                                     | The post goes to the processor as a job, which may watch the video.                                                                                      |
+| **Facebook**                                          | Not read (login needed): paste the text.                                                   | Not read: paste the text.                                           | Sent to the processor as a job.                                                                                                                          |
+
+**Automatic** behaves like the first of Claude, GitHub Action or Own AI that is set up, and like None if nothing is. A small difference: with Automatic a processor takes over a social media post only when the plugin found no recipe in it.
+
+**When text leaves your device, and what it costs.** The left column never sends your text anywhere (a website you paste is loaded, as in a browser). With **Own AI**, the text (or the page text) goes to the AI provider you configured, after your click. With **Claude** or **GitHub Action**, the link or text goes to your own routine or workflow, the result takes 2 to 5 minutes and comes back through Git, and every run uses quota or can cost money at that service. For GitHub the text is visible in the Actions run of your repository. The import dialog tells you the way before you start.
 
 After a plain text import the notice says "Split up without AI, please check ingredients and steps". Do check: rules are good, not perfect.
 
 ### Processors
 
-A **processor** is a service outside the plugin that reads a recipe for you. Choose one under Settings → **Processor**:
+Settings → **Processor** chooses who reads imports:
 
-- **Automatic:** Claude if it is set up, otherwise GitHub, otherwise your own AI.
+- **Automatic:** Claude if it is set up, otherwise GitHub Action, otherwise your own AI, otherwise none.
 - **None (import without AI):** websites are read directly, pasted text by rules. Translating still needs your own AI.
 - **Claude:** sends the link or text to your own scheduled task at Anthropic. Needs your Anthropic account, a **Claude token** and the **Routine ID**.
 - **GitHub Action:** starts a workflow in your own vault repository. Needs a **GitHub token** and the **Repository**.
-- **Own AI:** your own Anthropic key or any OpenAI-compatible server (also a local model such as Ollama), set up under **Own AI** in the settings. The plugin sends the text and writes the note itself, no Git needed.
+- **Own AI:** your own Anthropic key or any OpenAI-compatible server (also a local model such as Ollama), set up under **Own AI** in the settings. It is an option of this setting but not a processor in the sense of the [import contract](import-contract.md): the plugin itself sends the text to the AI, checks the answer and writes the note, so no Git is needed.
 
-Claude and GitHub deliver the note through Git, so it appears after a sync. How to set up the routine or the workflow is described in [import-contract.md](import-contract.md); it is a task for people who are comfortable with Git.
+In this guide **processor** means Claude or the GitHub Action: a service outside the plugin that writes a note into your Git repository. Setting up the routine or the workflow is described in [import-contract.md](import-contract.md); it is a task for people who are comfortable with Git.
 
-**Without any processor everything in the first two table rows of "Recipe website" and "Recipe text" still works.** A processor is only needed for pages without recipe data, for better results from text, and for recipes that exist only in a video.
+A processor is only needed for pages without recipe data, for better results from text, and for recipes that exist only in a video.
 
 ### Social media
 
@@ -199,18 +208,18 @@ A recipe fetched by Claude or GitHub shows as an import card with **Fetching …
 
 When you import a social media post and Claude or GitHub is set up, the plugin does not make you wait:
 
-1. It reads the post itself and saves a **first version** at once. The recipe appears in the overview with the badge **Being improved** and a line "Claude is improving this recipe right now. You can already use and edit it." Cook from it, edit it, plan it.
+1. It reads the post itself and saves a **first version** at once. The recipe appears in the overview with the badge **Being improved** and, below the source line on the recipe page, a line "Claude is improving this recipe right now. You can already use and edit it." (with **Pull now** and **View run**) Cook from it, edit it, plan it.
 2. A first version is only a preview. The processor is always asked for a better one in the background, for example because it can watch a video or read the comments, also with the processor set to Automatic and also when the first version looks complete. The import dialog says so before it sends. Each improvement is a run that can use up quota or cost money at the processor. The setting **Instant first version from the post** (on by default) controls this; with it off, the processor gets the link without any reading by the plugin.
 3. When the improved version arrives, it is applied to the note.
 
 An improvement is never a rewrite behind your back:
 
 - **Your hand edits stay.** The same rules as **Fetch again** apply: parts you edited are kept.
-- **Applied at once** on the device that started the import, if nothing you edited would change. A notice "Improved: …" offers **Undo** (only while the note is exactly as the improvement left it).
+- **Applied at once** on the device that started the import, if none of the parts you edited by hand would change and the improvement contains nothing suspicious (for example commands for other plugins). Other devices show it for review after a short wait. A notice "Improved: …" offers **Undo** (only while the note is exactly as the improvement left it).
 - **Otherwise review:** the recipe page shows the banner **Improved version ready** with **Review**. The review lists what would change, with **Replace your edit** per part, and **Apply**. An **Undo** follows after applying here too.
 - The old version is always saved in `Vorversionen` first.
 
-**Improve with Claude / Improve with GitHub.** A recipe that the processor did not read (read from the page data, by rules or by your own AI) offers **Improve with Claude** (or **Improve with GitHub**) in the **⋯** menu and next to the line "Read without AI …". One click sends one improvement run without a hint. For a note without a source link a short question comes first: the recipe text then goes to the processor (with GitHub it is visible in the Actions run of your repository), and you confirm with **Send to Claude**. The button is not offered for translations, for recipes that Claude or GitHub already read, or while an improvement is running or waits for your look.
+**Improve with Claude / Improve with GitHub Action.** A recipe that the processor did not read (read from the page data, by rules or by your own AI) offers **Improve with Claude** (or **Improve with GitHub Action**) in the **⋯** menu and as a button in the source line, next to "Read without AI …". One click sends one improvement run without a hint. For a note without a source link a short question comes first: the recipe text then goes to the processor (with GitHub it is visible in the Actions run of your repository), and you confirm with **Send to Claude** (**Send to GitHub Action**). The button is not offered for translations, for recipes that Claude or GitHub already read, or while an improvement is running or waits for your look.
 
 **When an improvement does not come.** The recipe page keeps a line: "Improvement by Claude not started: reason" (the request could not be sent) or "No improvement arrived" (nothing came within 20 minutes). The first version stays and is fully usable. **Retry** starts a new run, **Close** hides the line. It also goes away when a new run starts, and after 7 days.
 
@@ -219,7 +228,7 @@ An improvement is never a rewrite behind your back:
 **⋯ → Something wrong? Fetch again with feedback** lets you write what is wrong, up to 1000 characters, for example "The oven must be at 200 °C, not 180 °C." What happens depends on your setup:
 
 - **Your own AI is set up:** the AI reads the page (or the post's caption, or the note's own text) again together with your feedback. You see the usual change list and nothing is written until you tap **Update**.
-- **Only Claude or GitHub:** the button **Send to Claude** (or GitHub) starts an improvement with your feedback. The result arrives as an improvement as described above. Until then the recipe says "open".
+- **Only Claude or GitHub:** the button **Send to Claude** (or **Send to GitHub Action**) starts an improvement with your feedback. The result arrives as an improvement as described above. Until then the recipe says "open".
 - **Nothing set up:** the dialog offers **Edit by hand**.
 
 Your feedback is information for the reader, not a command: it may correct facts, it cannot change the reader's task. Feedback is not available for translations and old versions, and not while an improvement of that recipe is running or waits for your review.
@@ -229,7 +238,7 @@ Your feedback is information for the reader, not a command: it may correct facts
 Improvements arrive as a small file in the folder `Verbesserungen`. If you started the import on your phone and your computer pulls the file first, the computer may not yet know which recipe it belongs to. It then shows a card in the overview instead of creating a duplicate. Which card, and what to do:
 
 - **Waiting for … , at most until …:** the note that expects the improvement has not arrived here yet, usually because the device that started the import has not synced. The card says since when it waits and until when at most (24 hours). What to do: open Obsidian on the other device and let it sync (Obsidian Git or your sync). **Open recipe** opens the recipe if it exists. **Discard** removes the improvement on all devices, including the one that expects it.
-- **Improvement for "Recipe"** with **View and apply** and **Discard**: the recipe exists but carries another job ID, usually because a sync overwrote the change (for example two devices edited the same note at once). **View and apply** changes nothing until you press **Apply** in the review: then the improvement is merged in one step with a backup, hand edits protected and **Undo**. If the note changed meanwhile, nothing is applied and the card is checked again.
+- **Improvement for "Recipe"** with **View and apply** and **Discard**: the recipe exists but carries another job ID (the number that ties a note to an import or improvement run), usually because a sync overwrote the change (for example two devices edited the same note at once). **View and apply** changes nothing until you press **Apply** in the review: then the improvement is merged in one step with a backup, hand edits protected and **Undo**. If the note changed meanwhile, nothing is applied and the card is checked again.
 - **Failed improvement:** the processor reports that the improvement failed. It is not applied; you can discard it. The first version stays.
 - **Recipe not found:** no recipe for this improvement exists any more. If the card offers **Save as a new recipe**, you can keep the improved version as a recipe of its own. If the hint says the recipe is gone, the improvement is not saved as a recipe and can only be discarded.
 
@@ -246,7 +255,7 @@ Cooking mode shows the ingredients of the current step. There are two ways it kn
      - Ingredients: Egg white (Glaze), Salt (Glaze), 285 g Water
   ```
 
-  - Names as in the ingredient list, without amounts, separated by commas.
+  - Names as in the ingredient list, without amounts, separated by commas. A comma between two digits ("1,5 l") or inside brackets belongs to the item and does not separate.
   - Put an amount in front only for a part of an ingredient ("285 g Water").
   - Put the group in brackets when the same ingredient is in several groups ("Salt (Glaze)").
   - `Ingredients: none` says explicitly that the step uses nothing.
@@ -261,7 +270,7 @@ The recipe page shows the line in small type below the step. See [ADR 0009](adr/
 
 - **Add:** on a recipe page tap **Add to shopping list**. The ingredients go onto the list for the servings you see, without equipment and without the ingredients you ticked off.
 - **Merged lines:** the same ingredient from several recipes becomes one line when the amounts can be added up: 500 g + 1 kg flour becomes 1.5 kg. Different products are never merged ("Dinkelmehl" is not "Weizenmehl"); when in doubt you get two lines. Details: [shopping-identity.md](shopping-identity.md).
-- **Per recipe:** tap a line that several recipes share to see **Needed for** with the amount per recipe. Removing a recipe from the list takes exactly its amount off.
+- **Per recipe:** tap a line that several recipes share to see **Needed for** with the amount per recipe. Removing a recipe from the list takes exactly its amount off where its share is known; where it is not (for example an item you changed by hand), the item stays with its full amount.
 - **Stores:** Settings → **Stores**, one line per store: `Market: flour, milk`. New items then go under a heading `## Market`. Words also match at the end of compounds ("Weizenmehl" goes where "Mehl" goes). Items you move under a store yourself go there next time.
 - **On the page:** tick items, add your own with **Add** (for example "2 onions"), **Remove done items**, **Open note**. Items you write yourself and recipes added through the meal plan work the same way.
 - **A plain note:** the list is an ordinary Markdown checklist (`- [ ] 1.5 kg flour · Bread, Rolls`) at the top of your vault, by default `Einkaufsliste.md` or `Shopping list.md`. It works without the plugin, in any checklist app. Settings → **Shopping list** changes the file.
@@ -322,7 +331,7 @@ Tokens and keys are entered once per device and never leave it.
 
 ## Privacy, network and costs
 
-Better Cooking works fully offline. It uses the network only after an action from you (import, fetch again, translate, improve) and only with services you set up. There is no telemetry and no tracking. Keys and tokens live in Obsidian's secret storage, never in your vault. The complete list of what is loaded or sent and when is in the README section [Network use, accounts and privacy](../README.md#network-use-accounts-and-privacy).
+Better Cooking works fully offline. It uses the network only after an action from you: an import (loading the page or post you pasted and its cover image, or sending the text to your AI, Claude or GitHub), **Fetch again**, feedback, **Translate**, **Improve with …**, and **Pull now** (which runs the pull of Obsidian Git), plus the optional automatic pulls of **Sync during an import** while an import you started waits. It talks only to the addresses you gave or services you set up. There is no telemetry and no tracking. Keys and tokens live in Obsidian's secret storage, never in your vault. The complete list of what is loaded or sent and when is in the README section [Network use, accounts and privacy](../README.md#network-use-accounts-and-privacy).
 
 Everything in the core (overview, search, recipe page, cooking mode, timers, shopping list, meal plan, editing, importing recipe websites and pasted text by rules) needs **no account and no payment**. Paid services are optional and always your own: Anthropic (Claude and its API), the GitHub Actions and Apify use of your routine or workflow, and any AI provider you connect can charge you. A run of an improvement can use up quota. The plugin never calls them on its own.
 
@@ -362,7 +371,7 @@ Check **Timer volume** and try **Play the gong**. Click once in the view first: 
 BRAT installs the newest _published_ release. A draft release is invisible to it. Wait for the release to be published, then run **BRAT: Check for updates to all beta plugins**. To stay on a certain version, add the plugin with a frozen version in BRAT.
 
 **Hand edits were overwritten.**
-Notes imported before 0.9, or written by Claude or GitHub, have no fingerprint, so everything counts as imported and is replaced; the old version is in `Vorversionen`. Once the plugin has written the fingerprint (after the first **Fetch again** or the first edit in the editor) your hand edits are protected.
+Notes imported before 0.9, or written by Claude or GitHub, have no fingerprint (a short code in the note that records what the import wrote, so the plugin can tell your edits from imported text), so everything counts as imported and is replaced; the old version is in `Vorversionen`. Once the plugin has written the fingerprint (after the first **Fetch again** or the first edit in the editor) your hand edits are protected.
 
 **Which field names does the plugin use if my notes are in English or German?**
 Both are read. New notes follow **Language of new notes**. See [recipe-format.md](recipe-format.md).

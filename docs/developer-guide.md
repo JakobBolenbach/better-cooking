@@ -64,15 +64,15 @@ The shape in short:
 
 Where to look for what:
 
-| Area                 | Start with                                                                                                                                          |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Note format          | `noteFormat.ts`, `parse.ts`, `recipeNote.ts`, [recipe-format.md](recipe-format.md)                                                                  |
-| Import               | `source.ts`, `localImport.ts`, `textRecipe.ts`, `aiImport.ts`, `socialStart.ts`, `socialImport.ts`, `processor.ts`, `jobStart.ts`                   |
-| Improvements         | `improve.ts`, `improveStart.ts`, `improveService.ts`, `improveApply.ts`, `improveWait.ts`, [ADR 0007](adr/0007-improvements-arrive-as-proposals.md) |
-| Hand edits           | `fingerprint.ts`, `refetch.ts`, `recipeEdit.ts`, [ADR 0006](adr/0006-hand-edits-and-the-import-fingerprint.md)                                      |
-| Cooking mode, timers | `ui/cookingMode.tsx`, `cooking.ts`, `timers.ts`, `timerStore.ts`, `timerService.ts`                                                                 |
-| Shopping list, plan  | `shopping.ts`, `shoppingEdit.ts`, `listRecipes.ts`, `mealPlan.ts`, `planEdit.ts`, [shopping-identity.md](shopping-identity.md)                      |
-| Settings             | `settings.ts`, `settingsTab.ts` and its helpers, `settingsMerge.ts` for `data.json` changed by another device                                       |
+| Area                 | Start with                                                                                                                                                                                     |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Note format          | `noteFormat.ts`, `parse.ts`, `recipeNote.ts`, [recipe-format.md](recipe-format.md)                                                                                                             |
+| Import               | `main.ts` (`importRecipe`, the dispatcher), `source.ts`, `localImport.ts`, `pastedText.ts`, `textRecipe.ts`, `aiImport.ts`, `socialStart.ts`, `socialImport.ts`, `processor.ts`, `jobStart.ts` |
+| Improvements         | `improve.ts`, `improveStart.ts`, `improveService.ts`, `improveApply.ts`, `improveWait.ts`, [ADR 0007](adr/0007-improvements-arrive-as-proposals.md)                                            |
+| Hand edits           | `fingerprint.ts`, `refetch.ts`, `recipeEdit.ts`, [ADR 0006](adr/0006-hand-edits-and-the-import-fingerprint.md)                                                                                 |
+| Cooking mode, timers | `ui/cookingMode.tsx`, `cooking.ts`, `timers.ts`, `timerStore.ts`, `timerService.ts`                                                                                                            |
+| Shopping list, plan  | `shopping.ts`, `shoppingEdit.ts`, `listRecipes.ts`, `mealPlan.ts`, `planEdit.ts`, [shopping-identity.md](shopping-identity.md)                                                                 |
+| Settings             | `settings.ts`, `settingsTab.ts` and its helpers, `settingsMerge.ts` for `data.json` changed by another device                                                                                  |
 
 ## Main data flows
 
@@ -80,25 +80,32 @@ Each flow is described in detail in the document named at its end. The point her
 
 ### Import: which way a source takes
 
+One function decides: `importRecipe` in `src/main.ts`. It tries the ways in this order and stops at the first that finishes:
+
 ```mermaid
 flowchart TD
-  In[Link or text in the import dialog] --> Src[source.ts: kind of source and duplicate key]
-  Src -->|duplicate| Dup[Offer Open or Fetch again anyway]
-  Src -->|website| Web{Recipe data in the page?}
-  Web -->|yes| Page[localImport.ts: JSON-LD or microdata, no AI]
-  Web -->|no| Proc[Processor]
-  Src -->|text| Text{Processor set up?}
-  Text -->|none or None| Rules[textRecipe.ts: offline rules]
-  Text -->|own AI| Ai[aiImport.ts: AI extracts, plugin checks and writes]
-  Text -->|Claude or GitHub| Proc
-  Src -->|Instagram, TikTok, YouTube, Pinterest| Soc[socialStart.ts: read the public page]
-  Soc -->|caption holds a recipe| Rules
-  Soc -->|links to a recipe site| Page
-  Soc -->|nothing readable| Proc
-  Proc --> Job[jobStart.ts: one job to Claude or GitHub]
+  In[Link or text in the import dialog] --> Src[source.ts: detectSource, kind and duplicate key]
+  Src --> Soc{Social media link?}
+  Soc -->|yes| SI[socialStart.ts and socialImport.ts: read the public page]
+  SI -->|caption holds a recipe| Rules
+  SI -->|links to a recipe site| Page
+  SI -->|saved, or first version plus job| Done[Note saved]
+  SI -->|nothing usable| Next
+  Soc -->|no| Web
+  Web{Website, and reading sites in the plugin allowed?} -->|yes| Page[localImport.ts: JSON-LD or microdata, no AI]
+  Page -->|recipe data| Done
+  Page -->|no data, no processor| Msg[Message: paste the text]
+  Page -->|no data, processor set| Next
+  Web -->|no| Next
+  Next[pastedText.ts: pasted text with no processor or None, or a caption that says recipe in the bio] -->|handled| Rules[textRecipe.ts: offline rules]
+  Rules --> Done
+  Next -->|not handled| Ai{Own AI is the processor?}
+  Ai -->|yes| AI[aiImport.ts: AI extracts, plugin checks and writes]
+  AI --> Done
+  Ai -->|no| Job[jobStart.ts: one job to Claude or GitHub, note arrives through Git]
 ```
 
-The decisions are made in pure functions (`source.ts`, `socialFlow.ts`, `socialOutcome.ts`, `processor.ts`); the Obsidian layers only act on the result. Details: the "New notes only come from an import the user started" list in [architecture.md](architecture.md) and [ADR 0005](adr/0005-imports-without-an-ai-vendor.md).
+The decisions are made in pure functions (`source.ts`, `socialFlow.ts`, `socialOutcome.ts`, `processor.ts`); the Obsidian layers only act on the result. "Which processor" is the setting `processor` (Automatic, None, Claude, GitHub Action, Own AI); Own AI is an option of that setting but not a processor in the sense of the import contract: the plugin calls it itself and writes the note. Details: the "New notes only come from an import the user started" list in [architecture.md](architecture.md) and [ADR 0005](adr/0005-imports-without-an-ai-vendor.md).
 
 ### The processor contract
 
@@ -133,7 +140,7 @@ pnpm dev        # watch build; in Obsidian the plugin reloads itself after each 
 pnpm preview    # builds dev/preview.js; open dev/preview.html in a browser
 ```
 
-**Try the build in Obsidian.** Run `pnpm dev` in a test vault's `.obsidian/plugins/better-cooking/` (or link it there). Development builds reload themselves; release builds never do, as Obsidian's developer policies require.
+**Try the build in Obsidian.** `pnpm dev` writes `main.js` and `styles.css` into the repository root, next to `manifest.json`. Make the repository folder show up as `<test vault>/.obsidian/plugins/better-cooking/` (a symbolic link, or copy the three files after each build), enable the plugin in a throwaway vault, and keep `pnpm dev` running: development builds reload the plugin after each rebuild, release builds never do, as Obsidian's developer policies require. Never test with your real recipe vault.
 
 **Preview without Obsidian.** `pnpm preview`, then open `dev/preview.html` with URL parameters. The most useful:
 
@@ -164,7 +171,7 @@ The rules are in [AGENTS.md](../AGENTS.md); the short version:
 4. **Before the pull request:** `pnpm check` and `pnpm build` pass; the template is filled in; user-visible changes are in `CHANGELOG.md` under "Unreleased"; UI changes come with screenshots (1400 px and 390 px, light and dark).
 5. **Review and merge.** CI runs the same checks. Squash-merge when green. Code from outside contributors waits for a contributor license agreement ([CONTRIBUTING.md](../CONTRIBUTING.md)).
 
-**Keeping the code healthy.** Logic in pure functions with tests; new files under about 400 lines and functions under about 60 (split first, in its own commit, if a change would break the budget); `App.tsx` stays state and layout, new components get their own file; no duplicated logic (search the module table first); no inline lint disables. Update `docs/architecture.md` in the same pull request as the behavior it describes, including a module table row for every new file.
+**Keeping the code healthy.** Logic in pure functions with tests; new files under about 400 lines and functions under about 60 (split first, in its own commit, if a change would break the budget); `App.tsx` stays state and layout, new components get their own file; no duplicated logic (search the module table first); no inline lint disables. The documentation duties (architecture, README network list) are in AGENTS.md.
 
 **Decisions.** A decision with lasting impact becomes an ADR in `docs/adr/` (context, options, decision, consequences; later changes as dated amendments).
 
@@ -172,15 +179,19 @@ The rules are in [AGENTS.md](../AGENTS.md); the short version:
 
 ## Releases
 
-Releases are built by CI from a version tag; build output is never committed.
+Releases are built by CI from a version tag; build output is never committed. Nothing is pushed to `main` directly, also not for a release.
 
-1. Collect the user-visible changes under "Unreleased" in `CHANGELOG.md`, then move them under a new version heading with the date. Update the README status and `docs/roadmap.md` if the release changes them. Do this in a pull request (`chore(release): x.y.z`).
-2. After the merge, on `main`: `pnpm version <patch|minor|major>` (or an explicit version). The `version` script copies the version into `manifest.json` and adds it with `minAppVersion` to `versions.json`. CI checks that `manifest.json`, `package.json` and `versions.json` agree.
-3. Push the commit and the tag: `git push --follow-tags`. **The tag has no `v`** (`0.9.3`, not `v0.9.3`), because Obsidian requires the tag to equal the manifest version.
-4. The **Release** workflow runs `pnpm check` and `pnpm build`, verifies that the tag matches the manifest and creates a **draft** GitHub release with `main.js`, `manifest.json` and `styles.css`. Check the draft and **publish** it by hand. Tags like `1.1.0-beta.1` (with a hyphen) are created as pre-releases.
-5. **BRAT** testers get the newest published release; a draft is invisible to them. Obsidian's directory also reads the published release. A pre-release is how a build goes to testers before a stable version.
+1. **Release pull request** `chore(release): x.y.z` from a branch. It
+   - moves the entries under "Unreleased" in `CHANGELOG.md` into a section for the new version with the date;
+   - raises the version in `manifest.json`, `package.json` and `versions.json` (the new version maps to `minAppVersion`), without creating a tag: by hand, or `pnpm version x.y.z --no-git-tag-version` followed by a look at all three files (the `version` script copies the number into the manifest and `versions.json`);
+   - updates README status and `docs/roadmap.md` if the release changes them.
+2. **CI** checks `pnpm check`, `pnpm build` and that `manifest.json`, `package.json` and `versions.json` agree. **Squash-merge** the pull request when it is green.
+3. **Tag the merge commit** on `main` (the tag has no `v`: `0.9.3`, not `v0.9.3`, because the tag must equal the manifest version) and push **only the tag**: `git tag x.y.z <sha> && git push origin x.y.z`.
+4. The **Release** workflow runs `pnpm check` and `pnpm build`, verifies that the tag equals the manifest version and creates a **draft** GitHub release with `main.js`, `manifest.json` and `styles.css`. Check the draft and **publish** it by hand.
 
-Raise `minAppVersion` only when the code needs it, and then also in `versions.json`.
+**What Obsidian reads.** The directory reads `manifest.json` at the head of the default branch, and a user's Obsidian downloads `main.js`, `manifest.json` and `styles.css` from the GitHub release whose tag equals that version ([Submit your plugin](https://docs.obsidian.md/plugins/releasing/submit-plugin)). So `main` always carries the public version, and the release for it must be published. Raise `minAppVersion` only when the code needs it.
+
+**Betas.** Before the listing, the 0.x versions were beta versions that went out straight from `main` (BRAT installs the newest published release of the repository). After 1.0 `main` carries only the public version. For testers a beta lives in a `manifest-beta.json` on `main` with the beta version, plus a pre-release whose tag equals that version (a tag with a hyphen, `1.1.0-beta.1`, becomes a pre-release in the workflow). BRAT reads `manifest-beta.json` if it is present, see the [BRAT documentation](https://github.com/TfTHacker/obsidian42-brat). Not done yet: the release workflow compares the tag with `manifest.json`, so a beta tag needs it to compare with `manifest-beta.json` instead; that is a separate chore pull request before the first beta after 1.0.
 
 ## Community Directory duties
 
@@ -196,7 +207,7 @@ Plugins in the Community Directory follow Obsidian's [Developer policies](https:
 **Developer policies: allowed only if the README says so**
 
 - Payment or an account required for full access. Neither is required here; the optional paid services are named in the README.
-- **Network use:** which remote services are used and why. The README section "Network use, accounts and privacy" lists every request. Keep it true: a new request is documented in the same pull request.
+- **Network use:** which remote services are used and why. The README section "Network use, accounts and privacy" lists every request. Keep it true; AGENTS.md says when to update it.
 - Access to files outside the vault, static ads inside the plugin, server-side telemetry (needs a privacy policy link), closed-source code. None of these apply.
 
 **Developer policies: copyright and licensing**
