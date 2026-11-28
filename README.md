@@ -23,18 +23,20 @@ Browse, search and cook your recipe notes in [Obsidian](https://obsidian.md): a 
   <img src="docs/images/feedback.webp" alt="Dialog Fetch again with feedback with a text field What is wrong? and the button Read again with my AI" width="49%">
 </p>
 
+**Documentation:** [User guide](docs/user-guide.md) (install, import, cooking mode, shopping list, settings, troubleshooting) · [Developer guide](docs/developer-guide.md) · [Roadmap](docs/roadmap.md)
+
 ## Features
 
 - **Overview:** recipe cards with photo, time, category, status and rating; lists for tried and tested, to try, recently cooked, by category.
 - **Search:** instant, offline full-text search with prefix matching, typo tolerance, German normalization (ä = ae) and compound words (`mehl` finds `Dinkelmehl`).
 - **Recipe page:** servings calculator with sensible rounding, checkable ingredients, timeline graphic, numbered steps where every duration is a timer button, tips, attempts log, photos.
 - **Cooking mode:** one step per screen in large type, ingredients used in that step, on touch screens tap the left or right side to change the step, screen stays on, multiple timers that keep running outside the cooking mode and after a restart (see below).
-- **Shopping list:** add a recipe's ingredients for the servings you need; equal items are merged (500 g + 1 kg flour = 1,5 kg) into a plain Markdown checklist that works without the plugin. New items are sorted into sections per store (setting "Stores"), and a tap on a line shared by several recipes shows how much each one needs (removing a recipe takes exactly its amount off).
+- **Shopping list:** add a recipe's ingredients for the servings you need; equal items are merged (500 g + 1 kg flour = 1.5 kg) into a plain Markdown checklist that works without the plugin. New items are sorted into sections per store (setting "Stores"), and a tap on a line shared by several recipes shows how much each one needs (removing a recipe takes exactly its amount off).
 - **Meal plan:** a page with the days of the week; plan recipes with their servings, move or remove them, start cooking from a day, put the whole week on the shopping list, export it as a calendar file. The plan is a Markdown note.
 - **Your corrections:** edit a recipe in a form (hand edits survive "Fetch again"), delete a recipe with everything that belongs to it after a dialog lists what goes, or say what is wrong and fetch it again with that hint. A social media post shows up at once as a first version that Claude or GitHub can improve.
 - **Share:** copy a recipe as text, print it or save it as PDF, scaled to the servings you need.
 - **Track your cooking:** status, star rating, "made today" and an attempts log, written to the note's frontmatter.
-- **Import:** paste a link to a recipe website and Better Cooking reads its recipe data itself (schema.org, no AI). Pasted text is split up by simple rules without AI (always with the processor "None (without AI)"), or goes, like pages without recipe data, to your own AI (Anthropic or any OpenAI-compatible server, also a local model), social media posts (Instagram, TikTok, YouTube, Pinterest) are read by the plugin itself from their public page and then handled like pasted text, or like the recipe website they link to; only recipes that exist only in a video, and Facebook (login needed), need pasting or a processor you set up yourself. Duplicate sources are detected before anything is sent.
+- **Import:** paste a link to a recipe website and Better Cooking reads its recipe data itself (schema.org, no AI). Pasted text is split up by simple rules without AI (always with the processor "None (import without AI)"), or goes, like pages without recipe data, to your own AI (Anthropic or any OpenAI-compatible server, also a local model), social media posts (Instagram, TikTok, YouTube, Pinterest) are read by the plugin itself from their public page and then handled like pasted text, or like the recipe website they link to; only recipes that exist only in a video, and Facebook (login needed), need pasting or a processor you set up yourself. Duplicate sources are detected before anything is sent.
 - **Timers:** several at once, with a repeating gong and a notice when one ends (see Timers below).
 - **Colors:** light and dark, three palettes under Settings → Colors: Better Cooking (default, adjustable with the [Style Settings](https://github.com/mgmeyers/obsidian-style-settings) plugin), Calm, or the colors and fonts of your Obsidian theme (Obsidian). Works on desktop and mobile.
 
@@ -53,6 +55,8 @@ Not yet in the Community Directory (submission is planned for 1.0, see the [Road
 3. Reload Obsidian and enable **Better Cooking** under Settings → Community plugins.
 
 Requires Obsidian 1.11.4 or later.
+
+First steps and everything else: [user guide](docs/user-guide.md).
 
 ## Recipe notes
 
@@ -82,6 +86,8 @@ Better Cooking works fully offline. It only uses the network after an action fro
 - **Claude (Anthropic):** sends the link or text to your own scheduled task through Anthropic's API. Needs your own Anthropic account and token.
 - **GitHub:** starts a workflow in your own repository through the GitHub API. Needs your own GitHub token.
 - **Obsidian Git (optional):** if the community plugin Obsidian Git is installed, Better Cooking runs its pull command while an import by Claude or GitHub that **this device** started waits for its note, so the recipe appears without waiting for Obsidian Git's interval. It starts 90 seconds after the import, repeats every 30 to 60 seconds until the note has arrived (at most about 23 times, never twice within 25 seconds) and when Obsidian returns to the foreground, and only while the device is online. The "Pull now" button on an import card runs the pull on request, also with the setting off, and then waits up to a minute for the note; without Obsidian Git the card says that the recipe comes with your own sync. Obsidian has no public API to run another plugin's command, so this uses Obsidian's internal command registry (`app.commands`), which can change without notice; if it is gone, nothing happens. No other command of another plugin is ever run. The setting "Sync during an import" turns off the automatic pulls (not the button); it applies to all devices of the vault.
+
+**Accounts and costs:** the core features need no account and no payment. Claude (Anthropic API, and Apify through your routine), the GitHub Actions of your workflow and your own AI provider are optional paid services that can cost money or use up quota; Better Cooking only calls them after you start an import, an improvement or a translation, with your own token or key.
 
 Keys and tokens are stored in Obsidian's secret storage (the device keychain), never in the vault or in `data.json`. There is no telemetry and no tracking. Details of what a processor receives and must return: [docs/import-contract.md](docs/import-contract.md).
 

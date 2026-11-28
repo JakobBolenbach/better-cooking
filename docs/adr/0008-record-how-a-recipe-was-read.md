@@ -1,8 +1,8 @@
 # 0008: Record how a recipe was read
 
-- Status: Proposed (Jakob Bolenbach asked for the feature in #155; to be confirmed)
+- Status: Accepted
 - Date: 2026-11-28
-- Decided by: open
+- Decided by: Jakob Bolenbach (asked for it in #155 and uses it)
 
 ## Context
 

@@ -4,7 +4,7 @@ Rules for AI agents (Claude Code, Codex, Copilot and others) working in this rep
 
 ## Before you change anything
 
-1. Read [docs/architecture.md](docs/architecture.md) and the ADRs in [docs/adr/](docs/adr/).
+1. Read [docs/developer-guide.md](docs/developer-guide.md) (overview), [docs/architecture.md](docs/architecture.md) and the ADRs in [docs/adr/](docs/adr/).
 2. Find or create the GitHub issue for the work. One branch and one pull request per issue.
 3. If the task would cross an ADR, stop and propose a new ADR instead of working around it.
 
@@ -23,6 +23,7 @@ Rules for AI agents (Claude Code, Codex, Copilot and others) working in this rep
 - New files stay under about 400 lines, functions under about 60. If a change would push a file over the budget, split first in its own commit.
 - `src/ui/App.tsx` holds only the state and the layout. New components go into their own files under `src/ui/`, or into the file of the area they belong to.
 - No duplicated logic: search for an existing helper before writing one.
+- Keep the documents true in the same pull request: [docs/architecture.md](docs/architecture.md) for behavior you change (a row in its module table for every new file), and the list under "Network use, accounts and privacy" in the README for every new or changed request, account or paid service.
 - Do not disable lint rules inline. If a rule is wrong for a case, explain it in the pull request and discuss.
 - No new runtime dependency without a reason in the pull request (bundle size matters on mobile).
 
