@@ -7,6 +7,7 @@ import type { RecipeInputs } from "./recipeInputs";
 import type { RecipeView } from "../types";
 import type { SyncRun } from "../importSync";
 import { tr } from "../i18n";
+import { safeSource } from "../source";
 
 export function RecipeLayer(p: {
   r: RecipeView;
@@ -83,10 +84,13 @@ export function RecipeLayer(p: {
         processor && improve
           ? {
               processor,
+              // A note without a link sends its text: the user is told first (src/ui/improveAskModal.tsx).
               onClick: () =>
-                void improve(r.path).then((res) => {
-                  if (!res.ok) host.onHint(res.message ?? tr("failed"));
-                }),
+                safeSource(r.source)
+                  ? void improve(r.path).then((res) => {
+                      if (!res.ok) host.onHint(res.message ?? tr("failed"));
+                    })
+                  : p.onDialog("improveAsk"),
             }
           : undefined
       }

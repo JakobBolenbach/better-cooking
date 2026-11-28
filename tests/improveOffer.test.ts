@@ -1,6 +1,7 @@
 // The rules around "Improve with …" and the line for a failed start (#171, src/improveOffer.ts).
 import { describe, expect, it } from "vitest";
-import { canImprove, failedStart, improveProcessor } from "../src/improveOffer";
+import { canImprove, failedStart, shownError } from "../src/improveOffer";
+import { chooseImproveProcessor, feedbackWays } from "../src/feedback";
 import { tr } from "../src/i18n";
 import type { Job } from "../src/types";
 
@@ -8,15 +9,15 @@ const job = (o: Partial<Job> = {}): Job => ({
   id: "rz-m1-0001",
   input: "https://example.org/r",
   kind: "webseite",
-  since: 1,
+  since: Date.now(),
   processor: "claude",
   improve: true,
   ...o,
 });
 
-describe("improveProcessor", () => {
+describe("chooseImproveProcessor", () => {
   const both = { claude: true, github: true };
-  const cases: [string, Parameters<typeof improveProcessor>, "claude" | "github" | null][] = [
+  const cases: [string, Parameters<typeof chooseImproveProcessor>, "claude" | "github" | null][] = [
     ["Claude when both are set up and nothing is chosen", ["auto", both], "claude"],
     ["the chosen GitHub when both are set up", ["github", both], "github"],
     ["the chosen Claude", ["claude", both], "claude"],
@@ -25,7 +26,7 @@ describe("improveProcessor", () => {
     ["the own AI chosen: still the processor, the button needs none of the AI", ["ai", both], "claude"],
     ["none set up", ["auto", { claude: false, github: false }], null],
   ];
-  it.each(cases)("%s", (_n, args, expected) => expect(improveProcessor(...args)).toBe(expected));
+  it.each(cases)("%s", (_n, args, expected) => expect(chooseImproveProcessor(...args)).toBe(expected));
 });
 
 describe("canImprove", () => {
@@ -61,26 +62,66 @@ describe("canImprove", () => {
   });
 });
 
-describe("failedStart", () => {
-  it("the failed improvement job of the note, with the reason", () => {
-    expect(failedStart([job({ error: "Abgelehnt", processor: "github" })], { job: " rz-m1-0001 " })).toEqual({
+describe("failedStart: an improvement that ended without a result", () => {
+  const NOW = 1_000_000_000_000;
+  const at = (o: Partial<Job>) => job({ since: NOW - 60_000, ...o });
+  const note = { job: "rz-m1-0001" };
+  it("not started: the failed job of the note, with the reason", () => {
+    expect(failedStart([at({ error: "Abgelehnt", processor: "github" })], { job: " rz-m1-0001 " }, NOW)).toEqual({
       job: "rz-m1-0001",
       processor: "github",
+      kind: "notStarted",
       why: "Abgelehnt",
     });
   });
-  it("nothing for a job that runs, that is another note's, dropped, in review, no improvement or without a note job", () => {
-    const failed = job({ error: "x" });
-    expect(failedStart([job()], { job: "rz-m1-0001" })).toBeUndefined();
-    expect(failedStart([failed], { job: "rz-other-0001" })).toBeUndefined();
-    expect(failedStart([{ ...failed, dropped: true }], { job: "rz-m1-0001" })).toBeUndefined();
-    expect(failedStart([{ ...failed, review: { proposal: "a", target: "b" } }], { job: "rz-m1-0001" })).toBeUndefined();
-    expect(failedStart([{ ...failed, improve: undefined }], { job: "rz-m1-0001" })).toBeUndefined();
-    expect(failedStart([failed], {})).toBeUndefined();
+  it("timed out: the flag the starting device wrote, or the time limit that has passed (M4)", () => {
+    const timedOut = { job: "rz-m1-0001", processor: "claude", kind: "timedOut", why: "" };
+    expect(failedStart([at({ timedOut: true })], note, NOW)).toEqual(timedOut);
+    expect(failedStart([at({ since: NOW - 3 * 3_600_000 })], note, NOW)).toEqual(timedOut);
+  });
+  it("nothing for a job that runs, that is another note's, dropped, in review, reserved, no improvement or without a note job", () => {
+    const failed = at({ error: "x" });
+    expect(failedStart([at({})], note, NOW)).toBeUndefined();
+    expect(failedStart([failed], { job: "rz-other-0001" }, NOW)).toBeUndefined();
+    expect(failedStart([{ ...failed, dropped: true }], note, NOW)).toBeUndefined();
+    expect(failedStart([{ ...failed, review: { proposal: "a", target: "b" } }], note, NOW)).toBeUndefined();
+    expect(failedStart([{ ...failed, starting: "s" }], note, NOW)).toBeUndefined();
+    expect(failedStart([{ ...failed, improve: undefined }], note, NOW)).toBeUndefined();
+    expect(failedStart([failed], {}, NOW)).toBeUndefined();
   });
   it("a known error key is translated", () => {
-    expect(failedStart([job({ errorKey: "noImprovementArrived" })], { job: "rz-m1-0001" })?.why).toBe(
-      tr("noImprovementArrived"),
+    expect(failedStart([at({ errorKey: "noImprovementArrived" })], note, NOW)?.why).toBe(tr("noImprovementArrived"));
+  });
+});
+
+describe("shownError: no reason twice on the page (M6)", () => {
+  const notStarted = { job: "j", processor: "claude" as const, kind: "notStarted" as const, why: "Abgelehnt" };
+  it("takes the reason that the line says out of the note's error", () => {
+    const said = tr("improveNotStarted", { why: "Abgelehnt" });
+    expect(shownError({ importError: `Es fehlen Schritte. ${said}`, improveFailed: notStarted })).toBe(
+      "Es fehlen Schritte.",
     );
+    expect(shownError({ importError: said, improveFailed: notStarted })).toBeUndefined();
+  });
+  it("leaves the error alone without the line or when it says something else", () => {
+    expect(shownError({ importError: "Es fehlen Schritte." })).toBe("Es fehlen Schritte.");
+    expect(shownError({ importError: "Es fehlen Schritte.", improveFailed: notStarted })).toBe("Es fehlen Schritte.");
+    expect(shownError({})).toBeUndefined();
+  });
+  it("timed out: the sentence of the time limit goes", () => {
+    const f = { ...notStarted, kind: "timedOut" as const, why: "" };
+    expect(shownError({ importError: `Es fehlen Schritte. ${tr("noImprovementArrived")}`, improveFailed: f })).toBe(
+      "Es fehlen Schritte.",
+    );
+  });
+});
+
+describe("one choice of the processor for feedback and for 'Improve with …' (N3)", () => {
+  const r = { path: "R/A.md", source: "https://example.org/r" };
+  it("feedbackWays uses the same choice: the chosen GitHub wins over Claude", () => {
+    const both = { ownAi: false, claude: true, github: true };
+    expect(feedbackWays(r, both)).toMatchObject({ via: "processor", processor: "claude" });
+    expect(feedbackWays(r, { ...both, chosen: "github" })).toMatchObject({ via: "processor", processor: "github" });
+    expect(feedbackWays(r, { ...both, chosen: "none" })).toMatchObject({ via: "processor", processor: "claude" });
   });
 });

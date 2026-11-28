@@ -60,6 +60,16 @@ export const improveDe = {
   improveDivergedTitle: "Verbesserung für „{title}“",
   improveDivergedHint:
     "Die Notiz trägt eine andere Auftrags-ID, vermutlich weil eine Synchronisierung die Änderung überschrieben hat. Du kannst die Verbesserung ansehen und übernehmen. Verwerfen entfernt den Vorschlag auf allen Geräten.",
+  improveSyncingTitleLong: "Wartet seit {since}",
+  improveSyncingHintHere:
+    "Dieses Gerät hat die Verbesserung gestartet, aber die Notiz trägt die Auftrags-ID noch nicht. Vermutlich hat eine Synchronisierung die Änderung überschrieben oder sie ist noch nicht angekommen. Verwerfen entfernt den Vorschlag auf allen Geräten.",
+  improveDivergedHintNoJob:
+    "Die Notiz trägt keine Auftrags-ID mehr, vermutlich weil eine Synchronisierung die Änderung überschrieben hat. Du kannst die Verbesserung ansehen und übernehmen. Verwerfen entfernt den Vorschlag auf allen Geräten.",
+  improveFailedCardTitle: "Fehlgeschlagene Verbesserung",
+  improveFailedCardHint:
+    "Der Verarbeiter meldet, dass die Verbesserung gescheitert ist. Sie wird nicht übernommen und nicht als neues Rezept gespeichert. Du kannst sie verwerfen.",
+  improveGoneCardHint:
+    "Das Rezept zu dieser Verbesserung gibt es nicht mehr. Sie wird nicht als neues Rezept gespeichert. Du kannst sie verwerfen.",
   improveApplyLook: "Ansehen und übernehmen",
   improveApplyChanged:
     "Die Notiz wurde inzwischen geändert, deshalb wurde nichts übernommen. Die Karte wird neu geprüft.",
@@ -67,6 +77,9 @@ export const improveDe = {
   waitHours: "{h} Std. {m} Min.",
   improveFailedLine: "Verbesserung durch {processor} nicht gestartet: {why}",
   improveNowMenu: "Mit {processor} verbessern",
+  improveAskText:
+    "Diese Notiz hat keinen Link. Der Rezepttext geht an {processor}, die Verbesserung kommt später als Vorschlag.",
+  improveAskGithub: "Der Text steht danach im Actions-Lauf deines Repos.",
   improveNowRead: "Dieses Rezept hat Claude oder GitHub schon gelesen.",
   improveNowSent: "{processor} verbessert „{title}“, das dauert ein paar Minuten.",
   improveNowSentGithub: "{processor} verbessert „{title}“. Das Ergebnis kommt nach dem nächsten Git-Sync.",

@@ -110,7 +110,7 @@ export class ImproveService {
   private notesChanged(kind: "added" | "changed") {
     for (const path of this.unresolved) {
       const card = this.orphans.get(path)?.kind;
-      if (kind === "changed" && card === "orphan") continue;
+      if (kind === "changed" && (card === "orphan" || card === "failed" || card === "gone")) continue;
       // A waiting card has a long timer and a diverged one none: the note they wait for may be what just arrived.
       if (card === "waiting" || card === "diverged" || !this.timers.has(path)) this.schedule(path, SETTLE_MS * 2);
     }
@@ -185,7 +185,7 @@ export class ImproveService {
     const known = new Set(this.jobs.map((j) => j.id));
     for (const path of this.unresolved) {
       const card = this.orphans.get(path)?.kind;
-      if (card === "orphan" || card === "invalid") continue;
+      if (card === "orphan" || card === "invalid" || card === "failed" || card === "gone") continue;
       const wait = card === "waiting" || card === "diverged";
       if (known.has(this.seen.get(path)?.job ?? "") && (wait || !this.timers.has(path))) this.schedule(path, SETTLE_MS);
     }
@@ -249,8 +249,6 @@ export class ImproveService {
     if (read.state === "fehler")
       return failedProposal(this.reviewHost(), file, read, target.file, startedHere(job, deviceId(this.app)));
     this.unresolved.delete(path);
-    // A proposal that the user was handed over to look at (applied from a card, #171) is not decided again here.
-    if (job?.review?.proposal === path && job.review.target === target.path) return this.changed();
     const plan = await planProposal(p, file, target.file);
     if (!plan || this.stopped) return;
     const decision = improveDecision({
@@ -359,7 +357,7 @@ export class ImproveService {
   }
 
   /** "Save as a new recipe", "Discard" or "View and apply" on a card. */
-  orphan(path: string, what: "save" | "discard" | "apply") {
+  orphan(path: string, what: "save" | "discard" | "view") {
     return orphanAction(this.reviewHost(), path, what);
   }
 
@@ -368,6 +366,7 @@ export class ImproveService {
       plugin: this.plugin,
       reviewOf: (target) => reviewJobOf(this.jobs, target),
       orphanAt: (path) => this.orphans.get(path),
+      cardFor: (target) => [...this.orphans.values()].find((o) => o.kind === "diverged" && o.note?.path === target),
       forget: (path) => this.forget(path),
       dropJob: (id) => this.dropJob(id),
       recheck: (path) => this.schedule(path, SETTLE_MS),

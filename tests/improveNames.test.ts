@@ -47,11 +47,14 @@ describe("a proposal saved as a new recipe", () => {
   };
 
   it("takes the next number when the name exists in another case, and its images get the same number", async () => {
-    const s = setup({
-      [PROPOSAL]: proposalText(),
-      [`${FOLDER}/rote linsensuppe.md`]: "x",
-      [COVER]: "img",
-    });
+    const s = setup(
+      {
+        [PROPOSAL]: proposalText(),
+        [`${FOLDER}/rote linsensuppe.md`]: "x",
+        [COVER]: "img",
+      },
+      [],
+    );
     const r = await orphan(s);
     expect(r).toMatchObject({ ok: true });
     expect(s.store.has(`${FOLDER}/Rote Linsensuppe 2.md`)).toBe(true);

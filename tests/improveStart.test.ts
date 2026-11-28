@@ -7,7 +7,7 @@ vi.mock("../src/notice", () => import("./stubs/obsidianFake"));
 
 import { improveNow, improveWith, sendFeedback } from "../src/feedbackService";
 import { retryJob } from "../src/jobRetry";
-import { SESSION_ID } from "../src/improveTarget";
+import { SESSION_ID, tidyJobs } from "../src/improveTarget";
 import { parseRecipe } from "../src/parse";
 import { setLanguage } from "../src/i18n";
 import { FOLDER, NOTE, PROPOSAL, firstVersion, job, proposalText, setup } from "./improveFake";
@@ -27,7 +27,15 @@ function host(text: string, jobs: Job[] = [], ready = { ai: false, claude: true,
   const sendJob = vi.fn(
     async (_e: unknown, input: string, p: string, _l?: string, improve?: Improve): Promise<Sent> => {
       seen.push({ reserved: s.plugin.settings.jobs.find((j) => j.id === improve?.id), note: s.text(NOTE) });
-      const j: Job = { id: improve!.id!, input, kind: "x", since: 1, processor: p as "claude", improve: true, device };
+      const j: Job = {
+        id: improve!.id!,
+        input,
+        kind: "x",
+        since: Date.now(),
+        processor: p as "claude",
+        improve: true,
+        device,
+      };
       if (improve?.feedback) j.feedback = improve.feedback;
       s.plugin.settings.jobs = s.plugin.settings.jobs.map((x) => (x.id === j.id ? j : x));
       return { ok: true, message: "gesendet", job: j.id };
@@ -108,6 +116,7 @@ describe("feedback to a processor", () => {
     expect(t.s.service.mark([{ ...read(t.s.text(NOTE)), imageSrcs: [] }])[0].improveFailed).toEqual({
       job: jobs[0].id,
       processor: "claude",
+      kind: "notStarted",
       why: "Abgelehnt",
     });
   });
@@ -335,5 +344,56 @@ describe("an empty hint and 'Improve with …' (#171)", () => {
     expect(improveWith(t.s.plugin as never, { ...view, improving: {} })).toBeUndefined();
     const none = host(done(), [], { ai: true, claude: false, github: false });
     expect(improveWith(none.s.plugin as never, view)).toBeUndefined();
+  });
+});
+
+describe("the job remembers its note, and ended jobs go after a week (#171)", () => {
+  it("a run for a note remembers the note's path, whether it is accepted or refused", async () => {
+    const ok = host(done());
+    await improveNow(ok.s.plugin as never, NOTE);
+    expect(ok.s.plugin.settings.jobs).toMatchObject([{ note: NOTE }]);
+    const refused = host(done());
+    refused.refuse();
+    await improveNow(refused.s.plugin as never, NOTE);
+    expect(refused.s.plugin.settings.jobs).toMatchObject([{ note: NOTE, error: "Abgelehnt" }]);
+  });
+
+  it("follows a rename of the note, like the target of a review", async () => {
+    const t = host(done());
+    await improveNow(t.s.plugin as never, NOTE);
+    t.s.service.start();
+    const to = `${FOLDER}/Neu.md`;
+    t.s.store.set(to, t.s.text(NOTE));
+    t.s.fire("rename", { path: to }, NOTE);
+    await vi.waitFor(() => expect(t.s.plugin.settings.jobs[0].note).toBe(to));
+  });
+
+  it("a failed or timed-out improvement job is tidied up after 7 days, a younger one and one in review stay", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-10T10:00:00Z"));
+    const day = 24 * 3_600_000;
+    const old = Date.now() - 8 * day;
+    const young = Date.now() - 6 * day;
+    const review = { proposal: "p", target: "t" };
+    const jobs = [
+      job({ id: "rz-a-0001", since: old, error: "x" }),
+      job({ id: "rz-a-0002", since: old, timedOut: true }),
+      job({ id: "rz-a-0003", since: young, error: "x" }),
+      job({ id: "rz-a-0004", since: old, error: "x", review }),
+      job({ id: "rz-a-0005", since: old, error: "x", improve: undefined }),
+    ];
+    const s = host(done(), jobs).s;
+    await tidyJobs(s.plugin as never, () => false);
+    expect(s.plugin.settings.jobs.map((j) => j.id)).toEqual(["rz-a-0003", "rz-a-0004", "rz-a-0005"]);
+  });
+
+  it("Retry of a note without a link sends the text of the note as it is now, not the text of the first try (N5)", async () => {
+    const noLink = done().replace(/^quelle:.*\n/m, "");
+    const t = host(noLink, [job({ errorKey: "noImprovementArrived", input: "alter Text der ersten Fassung" })]);
+    expect((await t.retry("rz-m1-0001")).ok).toBe(true);
+    const input = t.sendJob.mock.calls[0][1];
+    expect(input).toContain("# Linsensuppe");
+    expect(input).not.toContain("alter Text");
+    expect(t.sendJob.mock.calls[0][0]).toMatchObject({ kind: expect.not.stringMatching(/webseite/) as string });
   });
 });

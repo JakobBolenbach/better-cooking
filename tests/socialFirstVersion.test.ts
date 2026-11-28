@@ -51,7 +51,7 @@ beforeEach(() => {
 
 describe("the rules' result", () => {
   it("run always: a complete caption becomes a first version, with the job reserved before it is written", async () => {
-    const c = withJob("always");
+    const c = withJob(true);
     const r = await importSocial(c, e);
     expect(r).toMatchObject({ ok: true, how: "rules", firstVersion: true });
     expect(saved[0].o.job).toBe("rz-abc-0001");
@@ -59,22 +59,22 @@ describe("the rules' result", () => {
   });
   it("run always: a partial one too", async () => {
     state.text = ONLY_INGREDIENTS;
-    expect(await importSocial(withJob("always"), e)).toMatchObject({ ok: true, firstVersion: true });
+    expect(await importSocial(withJob(true), e)).toMatchObject({ ok: true, firstVersion: true });
   });
   it("Automatic (#171) has the same rule: a complete result is a first version with a job too", async () => {
-    // The route gives Automatic `run: "always"` now, so there is nothing left that saves a complete result without a job.
+    // The route gives Automatic `run: true` now, so there is nothing left that saves a complete result without a job.
     state.text = COMPLETE;
-    const c = withJob("always");
+    const c = withJob(true);
     expect(await importSocial(c, e)).toMatchObject({ ok: true, how: "rules", firstVersion: true });
     expect(c.reserve).toHaveBeenCalledWith("rz-abc-0001");
   });
   it("records the way of reading: rules for a caption, also in a first version, ai for the own AI", async () => {
-    await importSocial(withJob("always"), e);
+    await importSocial(withJob(true), e);
     expect(saved[0].o.via).toBe("rules");
     await importSocial(ctx(), e);
     expect(saved[1].o.via).toBe("rules");
     ai.result = { recipe: { title: "Reis", ingredients: ["200 g Reis"], steps: [{ text: "Kochen." }], images: [] } };
-    await importSocial(withJob("always", { ai: { settings: {} as never, key: null } }), e);
+    await importSocial(withJob(true, { ai: { settings: {} as never, key: null } }), e);
     expect(saved[2].o.via).toBe("ai");
   });
   it("without a first version (setting off): a partial one goes to the processor, a complete one is saved", async () => {
@@ -93,7 +93,7 @@ describe("the rules' result", () => {
   });
   it("nothing usable: a failure, no note, no reservation", async () => {
     state.text = "Heute war ein schöner Tag #sonne";
-    const c = withJob("always");
+    const c = withJob(true);
     expect(await importSocial(c, e)).toMatchObject({ ok: false });
     expect(saved).toHaveLength(0);
     expect(c.reserve).not.toHaveBeenCalled();
@@ -107,9 +107,9 @@ describe("the own AI's result", () => {
   const aiCtx = (run: SocialContext["run"], o = {}) => withJob(run, { ai: { settings: {} as never, key: null }, ...o });
   it("a first version for a complete and for an incomplete result (#171)", async () => {
     ai.result = recipe(["200 g Reis"], ["Kochen."]);
-    expect(await importSocial(aiCtx("always"), e)).toMatchObject({ ok: true, how: "ai", firstVersion: true });
+    expect(await importSocial(aiCtx(true), e)).toMatchObject({ ok: true, how: "ai", firstVersion: true });
     ai.result = recipe(["200 g Reis"], []);
-    expect(await importSocial(aiCtx("always"), e)).toMatchObject({ ok: true, how: "ai", firstVersion: true });
+    expect(await importSocial(aiCtx(true), e)).toMatchObject({ ok: true, how: "ai", firstVersion: true });
   });
   it("a partial result is saved as before when the first version is off", async () => {
     ai.result = recipe(["200 g Reis"], []);
@@ -119,7 +119,7 @@ describe("the own AI's result", () => {
   });
   it("a failure of the AI is a failure and writes nothing", async () => {
     ai.result = { error: "Der Schlüssel wurde abgelehnt.", technical: true };
-    const c = aiCtx("always");
+    const c = aiCtx(true);
     expect(await importSocial(c, e)).toMatchObject({ ok: false, why: "technical" });
     expect(saved).toHaveLength(0);
     expect(c.reserve).not.toHaveBeenCalled();
@@ -130,7 +130,7 @@ describe("a recipe website in the post", () => {
   it("is saved as a normal recipe without a first version and without a job", async () => {
     state.text = "Rezept bei uns im Link";
     state.links = ["https://rezepte.example/reis"];
-    const c = withJob("always");
+    const c = withJob(true);
     const r = await importSocial(c, e);
     expect(r).toMatchObject({ ok: true, how: "website" });
     expect(r).not.toHaveProperty("firstVersion");
@@ -141,6 +141,6 @@ describe("a recipe website in the post", () => {
     state.text = ONLY_INGREDIENTS;
     state.links = ["https://rezepte.example/reis"];
     state.website = "none";
-    expect(await importSocial(withJob("always"), e)).toMatchObject({ ok: true, how: "rules", firstVersion: true });
+    expect(await importSocial(withJob(true), e)).toMatchObject({ ok: true, how: "rules", firstVersion: true });
   });
 });

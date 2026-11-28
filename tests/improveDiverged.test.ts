@@ -1,5 +1,5 @@
 // "View and apply" on the card of a proposal whose job no note carries (#171, ADR 0007): the decision for the card, the
-// compare-and-set of the note to the proposal's job, and the way on through the normal review of this device.
+// view that writes nothing, and the one write of "Apply" (a merge that binds the note to the proposal's job).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("obsidian", () => import("./stubs/obsidianFake"));
@@ -8,7 +8,7 @@ vi.mock("../src/notice", () => import("./stubs/obsidianFake"));
 import { notices } from "./stubs/obsidianFake";
 import { parseRecipe } from "../src/parse";
 import { setLanguage } from "../src/i18n";
-import { NOTE, PROPOSAL, backups, firstVersion, job, proposalText, setup } from "./improveFake";
+import { FOLDER, NOTE, PROPOSAL, backups, firstVersion, job, proposalText, setup } from "./improveFake";
 import type { Job } from "../src/types";
 
 const MIN = 60_000;
@@ -60,71 +60,155 @@ describe("which card a proposal gets", () => {
     expect(card).toMatchObject({ kind: "diverged", note: { path: NOTE } });
     expect(card.note?.job).toBeUndefined();
   });
-  it("a job that is open here keeps the waiting card", async () => {
+  it("a job that is open here keeps the waiting card, and one started on this device says so", async () => {
     const s = await onCard(overwritten(), [job({ since: Date.now() })]);
+    expect(s.service.orphanList()).toMatchObject([{ kind: "waiting", here: true }]);
+  });
+  it("a note that an open job J2 runs for is not offered: the card waits, also after the waiting time (H1)", async () => {
+    const j2 = job({ id: "rz-j2-0002", since: Date.now() });
+    const busy = overwritten().replace("rz-alt-0000", "rz-j2-0002").replace("fertig", "offen");
+    const s = await onCard(busy, [job({ timedOut: true }), j2]);
     expect(s.service.orphanList()).toMatchObject([{ kind: "waiting" }]);
+    later(24 * 60);
+    await s.service.handle(PROPOSAL);
+    expect(s.service.orphanList()).toMatchObject([{ kind: "waiting", note: { path: NOTE } }]);
+    expect(await s.service.orphan(PROPOSAL, "view")).toMatchObject({ ok: false });
+  });
+  it("a note with a review waiting on it is not offered either (H1)", async () => {
+    const review = { proposal: `${FOLDER}/Verbesserungen/rz-j2-0002.md`, target: NOTE };
+    const s = await onCard(overwritten(), [job({ timedOut: true }), job({ id: "rz-j2-0002", review })]);
+    expect(s.service.orphanList()).toMatchObject([{ kind: "waiting" }]);
+  });
+  it("a failed proposal is never offered: only discarding, no view, no new recipe (H2)", async () => {
+    const failed = withSource()
+      .replace(/import: \w+/, "import: fehler")
+      .replace(/import_fehler:.*/, "import_fehler: kaputt");
+    const s = setup({ [PROPOSAL]: failed, [NOTE]: overwritten() }, [job({ timedOut: true, device: "d2" })]);
+    await s.service.handle(PROPOSAL);
+    later(3);
+    await s.service.handle(PROPOSAL);
+    expect(s.service.orphanList()).toMatchObject([{ kind: "failed" }]);
+    expect(await s.service.orphan(PROPOSAL, "view")).toMatchObject({ ok: false });
+    expect(await s.service.orphan(PROPOSAL, "save")).toMatchObject({ ok: false });
+    expect(s.store.has(PROPOSAL)).toBe(true);
+    expect(await s.service.orphan(PROPOSAL, "discard")).toMatchObject({ ok: true });
+    expect(s.text(NOTE)).toBe(overwritten());
+  });
+  it("a note without a source is found by the path its job remembers (M3), and the proposal is never saved as a recipe", async () => {
+    const noSource = overwritten().replace(/^quelle:.*\n/m, "");
+    expect(noSource).not.toContain("quelle:");
+    const s = setup({ [PROPOSAL]: proposalText().replace(/^quelle:.*\n/m, ""), [NOTE]: noSource }, [
+      job({ timedOut: true, note: NOTE }),
+    ]);
+    await s.service.handle(PROPOSAL);
+    later(3);
+    await s.service.handle(PROPOSAL);
+    expect(s.service.orphanList()).toMatchObject([{ kind: "diverged", note: { path: NOTE } }]);
+    // The same job without a note path finds nothing: no source, no tie.
+    const lost = setup({ [PROPOSAL]: proposalText().replace(/^quelle:.*\n/m, ""), [NOTE]: noSource }, [
+      job({ timedOut: true }),
+    ]);
+    await lost.service.handle(PROPOSAL);
+    later(24 * 60);
+    await lost.service.handle(PROPOSAL);
+    expect(lost.service.orphanList()).toMatchObject([{ kind: "gone" }]);
+    expect(await lost.service.orphan(PROPOSAL, "save")).toMatchObject({ ok: false });
+    expect([...lost.store.keys()].filter((k) => !k.includes("Verbesserungen"))).toEqual([NOTE]);
   });
 });
 
 describe("'View and apply'", () => {
-  it("binds the note to the job of the proposal as 'offen' and hands it to the review: a view, backup and undo like any other", async () => {
-    const s = await onCard(overwritten(), [job({ since: Date.now(), error: "Abgelehnt" })]);
-    const r = await s.service.orphan(PROPOSAL, "apply");
+  const diverged = () => onCard(overwritten(), [job({ since: Date.now(), error: "Abgelehnt" })]);
+
+  it("viewing writes nothing: not the note, not the jobs; it only names the note to look at", async () => {
+    const s = await diverged();
+    const jobs = structuredClone(s.plugin.settings.jobs);
+    const r = await s.service.orphan(PROPOSAL, "view");
     expect(r).toEqual({ ok: true, review: NOTE });
+    expect(s.text(NOTE)).toBe(overwritten());
+    expect(s.plugin.settings.jobs).toEqual(jobs);
+    expect(s.store.has(PROPOSAL)).toBe(true);
+    expect(s.service.orphanList()).toMatchObject([{ kind: "diverged" }]);
+    // The dialog shows the proposal against the note like any review.
+    expect(await s.service.preview(NOTE)).toMatchObject({ ok: true, via: "proposal" });
+    // Closing the dialog is cancelling: still nothing changed, the card stays.
+    s.service.cancel(NOTE);
+    expect(s.text(NOTE)).toBe(overwritten());
+    expect(s.service.orphanList()).toMatchObject([{ kind: "diverged" }]);
+  });
+
+  it("the proposal is not decided again while the dialog is open: handle applies nothing", async () => {
+    const s = await diverged();
+    await s.service.orphan(PROPOSAL, "view");
+    await s.service.handle(PROPOSAL);
+    await s.service.handle(PROPOSAL);
+    expect(s.text(NOTE)).toBe(overwritten());
+    expect(s.store.has(PROPOSAL)).toBe(true);
+    expect(await s.service.preview(NOTE)).toMatchObject({ ok: true });
+  });
+
+  it("'Apply' writes once: the merge with the proposal's job ID and state, a backup, the proposal cleaned up, the job closed", async () => {
+    const s = await diverged();
+    await s.service.orphan(PROPOSAL, "view");
+    const process = vi.spyOn(s.plugin.app.vault, "process");
+    const r = await s.service.apply(NOTE, []);
+    expect(r.ok).toBe(true);
+    expect(process.mock.calls.filter(([f]) => f.path === NOTE)).toHaveLength(1);
     expect(parseRecipe("x", s.text(NOTE))).toMatchObject({
       job: "rz-m1-0001",
-      importState: "offen",
-      title: "Linsensuppe",
+      title: "Rote Linsensuppe",
+      importState: "fertig",
     });
-    // The card is gone, the failed end of the job is not true any more, the review waits.
-    expect(s.service.orphanList()).toEqual([]);
-    const [j] = s.plugin.settings.jobs;
-    expect(j).toMatchObject({ id: "rz-m1-0001", review: { proposal: PROPOSAL, target: NOTE } });
-    expect(j).not.toHaveProperty("error");
-    expect(s.service.mark([{ ...parseRecipe(NOTE, s.text(NOTE)), imageSrcs: [] }])[0].improvement).toBe("ready");
-    // Not decided again by the event that the write causes, even on the device that started the job.
-    await s.service.handle(PROPOSAL);
-    expect(parseRecipe("x", s.text(NOTE)).title).toBe("Linsensuppe");
-    expect(s.store.has(PROPOSAL)).toBe(true);
-    // The normal review: what changes, then apply with a backup of the version before.
-    const pre = await s.service.preview(NOTE);
-    expect(pre).toMatchObject({ ok: true, via: "proposal" });
-    expect((await s.service.apply(NOTE, [])).ok).toBe(true);
-    expect(parseRecipe("x", s.text(NOTE))).toMatchObject({ title: "Rote Linsensuppe", importState: "fertig" });
     expect(backups(s)).toHaveLength(1);
     expect(s.store.has(PROPOSAL)).toBe(false);
     expect(s.plugin.settings.jobs).toEqual([]);
+    expect(s.service.orphanList()).toEqual([]);
   });
 
-  it("an unknown job gets a hidden record that holds the review; a note without auftrag is bound too", async () => {
+  it("an unknown job and a note without auftrag: bound and applied the same way", async () => {
     const s = await onCard(noJobNote(), []);
     later(24 * 60);
     await s.service.handle(PROPOSAL);
-    expect(await s.service.orphan(PROPOSAL, "apply")).toEqual({ ok: true, review: NOTE });
-    expect(parseRecipe("x", s.text(NOTE))).toMatchObject({ job: "rz-m1-0001", importState: "offen" });
-    expect(s.plugin.settings.jobs).toMatchObject([{ id: "rz-m1-0001", improve: true, review: { target: NOTE } }]);
+    expect(await s.service.orphan(PROPOSAL, "view")).toEqual({ ok: true, review: NOTE });
     expect((await s.service.apply(NOTE, [])).ok).toBe(true);
+    expect(parseRecipe("x", s.text(NOTE))).toMatchObject({ job: "rz-m1-0001", title: "Rote Linsensuppe" });
     expect(s.plugin.settings.jobs).toEqual([]);
   });
 
-  it("changes nothing if the note carries another auftrag than when the card was built, says so and looks again", async () => {
-    const s = await onCard(overwritten(), [job({ timedOut: true })]);
+  it("a conflict: the note carries another auftrag than when the card was built; nothing is written, the card is looked at again", async () => {
+    const s = await diverged();
+    await s.service.orphan(PROPOSAL, "view");
     const changed = overwritten().replace("rz-alt-0000", "rz-neu-1111");
     s.store.set(NOTE, changed);
     timers.length = 0;
-    const r = await s.service.orphan(PROPOSAL, "apply");
+    const r = await s.service.apply(NOTE, []);
     expect(r).toEqual({
       ok: false,
       message: "Die Notiz wurde inzwischen geändert, deshalb wurde nichts übernommen. Die Karte wird neu geprüft.",
     });
     expect(s.text(NOTE)).toBe(changed);
     expect(s.store.has(PROPOSAL)).toBe(true);
-    expect(s.plugin.settings.jobs).toEqual([job({ timedOut: true })]);
+    expect(backups(s)).toEqual([]);
     expect(timers).toHaveLength(1);
-    // Looked at again, the card names the new auftrag.
     await s.service.handle(PROPOSAL);
     expect(s.service.orphanList()).toMatchObject([{ kind: "diverged", note: { job: "rz-neu-1111" } }]);
-    expect(await s.service.orphan(PROPOSAL, "apply")).toMatchObject({ ok: true });
+    expect(await s.service.apply(NOTE, [])).toMatchObject({ ok: true });
+  });
+
+  it("a conflict when a review has been entered for the note meanwhile (busy is checked again at apply)", async () => {
+    const s = await diverged();
+    await s.service.orphan(PROPOSAL, "view");
+    const review = { proposal: `${FOLDER}/Verbesserungen/rz-j2-0002.md`, target: NOTE };
+    s.plugin.settings.jobs = [...s.plugin.settings.jobs, job({ id: "rz-j2-0002", review })];
+    expect(await s.service.apply(NOTE, [])).toMatchObject({ ok: false });
+    expect(s.text(NOTE)).toBe(overwritten());
+    expect(backups(s)).toEqual([]);
+  });
+
+  it("viewing is refused if the note changed after the card was built", async () => {
+    const s = await diverged();
+    s.store.set(NOTE, overwritten().replace("rz-alt-0000", "rz-neu-1111"));
+    expect(await s.service.orphan(PROPOSAL, "view")).toMatchObject({ ok: false });
   });
 
   it("is refused for any other card", async () => {
@@ -133,25 +217,23 @@ describe("'View and apply'", () => {
     later(3);
     await s.service.handle(PROPOSAL);
     expect(s.service.orphanList()).toMatchObject([{ kind: "waiting" }]);
-    expect(await s.service.orphan(PROPOSAL, "apply")).toMatchObject({ ok: false });
+    expect(await s.service.orphan(PROPOSAL, "view")).toMatchObject({ ok: false });
     expect(s.store.has(PROPOSAL)).toBe(true);
   });
 
-  it("discarding in the review leaves the note usable: closed in the state its content has", async () => {
-    const s = await onCard(overwritten(), [job({ timedOut: true })]);
-    await s.service.orphan(PROPOSAL, "apply");
-    expect(parseRecipe("x", s.text(NOTE)).importState).toBe("offen");
+  it("discarding in the dialog removes the proposal and the job and leaves the note as it is", async () => {
+    const s = await diverged();
+    await s.service.orphan(PROPOSAL, "view");
     expect(await s.service.discard(NOTE)).toMatchObject({ ok: true });
-    expect(parseRecipe("x", s.text(NOTE))).toMatchObject({ importState: "fertig", title: "Linsensuppe" });
+    expect(s.text(NOTE)).toBe(overwritten());
     expect(s.store.has(PROPOSAL)).toBe(false);
     expect(s.plugin.settings.jobs).toEqual([]);
   });
 
-  it("discard on the card itself removes the proposal and the job, and touches no note", async () => {
-    const s = await onCard(overwritten(), [job({ timedOut: true })]);
+  it("discard on the card itself does the same", async () => {
+    const s = await diverged();
     expect(await s.service.orphan(PROPOSAL, "discard")).toMatchObject({ ok: true });
     expect(s.text(NOTE)).toBe(overwritten());
     expect(s.store.has(PROPOSAL)).toBe(false);
-    expect(s.plugin.settings.jobs).toEqual([]);
   });
 });

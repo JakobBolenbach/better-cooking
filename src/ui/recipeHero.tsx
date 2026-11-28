@@ -10,6 +10,7 @@ import { findingsText } from "../importCheck";
 import { ImproveBanner } from "./improveBanner";
 import { ImprovingLine } from "./improvingLine";
 import { ImproveFailedLine } from "./improveFailedLine";
+import { shownError } from "../improveOffer";
 import { processorName } from "../processor";
 import type { SyncRun } from "../importSync";
 import { readWayKey, wayOfNote } from "../readWay";
@@ -101,7 +102,7 @@ export function RecipeHero(p: {
           <p class="rz-hinweis rz-hinweis-warn">
             <Icon n="warnung" large={16} />
             {tr("importState", { state: importStateLabel(r.importState) })}
-            {r.importError ? `: ${r.importError}` : ""}
+            {shownError(r) ? `: ${shownError(r)}` : ""}
           </p>
         )}
         {p.improve && <ImproveBanner onView={p.improve.onClick} />}

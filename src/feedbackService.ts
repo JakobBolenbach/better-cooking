@@ -7,6 +7,7 @@ import type BetterCookingPlugin from "./main";
 import { AI_KEY_ID } from "./ai";
 import { type AiSource, recipeWithAi } from "./aiImport";
 import {
+  chooseImproveProcessor,
   cleanFeedback,
   currentRecipe,
   feedbackWays,
@@ -17,7 +18,7 @@ import {
 } from "./feedback";
 import { loadPage } from "./localImport";
 import { improvementBusy } from "./improve";
-import { canImprove, improveProcessor } from "./improveOffer";
+import { canImprove } from "./improveOffer";
 import { startOnNote } from "./improveStart";
 import { readSocialPage } from "./socialImport";
 import { socialText } from "./socialFlow";
@@ -34,7 +35,7 @@ import { tr } from "./i18n";
 /** What is set up, as the ways need it. */
 export function feedbackCtx(p: BetterCookingPlugin): FeedbackCtx {
   const ready = p.processorInfo().ready;
-  return { ownAi: ready.ai, claude: ready.claude, github: ready.github };
+  return { ownAi: ready.ai, claude: ready.claude, github: ready.github, chosen: p.settings.processor };
 }
 
 /** What the own AI reads for this note; a source that cannot be read gives the note's own text instead. */
@@ -141,7 +142,7 @@ async function run(
 /** The processor "Improve with …" would go to for this recipe, or undefined when it is not offered (src/improveOffer.ts). */
 export function improveWith(p: BetterCookingPlugin, r: RecipeView): "claude" | "github" | undefined {
   const info = p.processorInfo();
-  const processor = improveProcessor(p.settings.processor, info.ready);
+  const processor = chooseImproveProcessor(p.settings.processor, info.ready);
   return processor && canImprove(r, p.settings.jobs, processor) ? processor : undefined;
 }
 
@@ -156,11 +157,13 @@ export async function improveNow(p: BetterCookingPlugin, path: string): Promise<
     const file = p.app.vault.getAbstractFileByPath(path);
     if (!(file instanceof TFile)) return { ok: false, message: tr("refetchGone") };
     const old = parseRecipe(path, await p.app.vault.read(file), 0, p.noteFormat().fields);
-    const processor = improveProcessor(p.settings.processor, p.processorInfo().ready);
-    const way = feedbackWays(old, { ownAi: false, claude: processor === "claude", github: processor === "github" });
-    if (way.via !== "processor") return { ok: false, message: tr(way.via === "off" ? "feedbackOff" : "feedbackNone") };
+    const processor = chooseImproveProcessor(p.settings.processor, p.processorInfo().ready);
+    if (!processor) return { ok: false, message: tr("feedbackNone") };
     if (wayOfNote(old) === "processor") return { ok: false, message: tr("improveNowRead") };
-    return await run(p, file, old, way.processor, "");
+    // The same rule as the button (src/improveOffer.ts), so a click that the page should not have offered is refused.
+    if (!canImprove(old, p.settings.jobs, processor))
+      return { ok: false, message: busyMessage(p, old) ?? tr("feedbackOff") };
+    return await run(p, file, old, processor, "");
   } finally {
     sending.delete(path);
   }

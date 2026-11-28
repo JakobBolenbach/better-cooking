@@ -51,7 +51,7 @@ export const job = (o: Partial<Job> = {}): Job => ({
   id: "rz-m1-0001",
   input: "https://example.org/r",
   kind: "webseite",
-  since: 1,
+  since: Date.now(),
   processor: "claude",
   device: "d1",
   improve: true,

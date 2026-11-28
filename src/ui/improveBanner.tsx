@@ -20,7 +20,7 @@ export interface ImproveHost {
   onOrphan: (path: string, what: OrphanAction) => void | { review?: string } | Promise<void | { review?: string }>;
 }
 
-export type OrphanAction = "save" | "discard" | "apply";
+export type OrphanAction = "save" | "discard" | "view";
 
 /** "Verbesserte Fassung bereit [Ansehen]" under the title of a recipe whose proposal needs a look. */
 export function ImproveBanner(p: { onView?: () => void }) {
@@ -44,6 +44,8 @@ const CARD = {
   claimed: { title: "improveClaimedTitle", hint: "improveClaimedHint" },
   waiting: { title: "improveSyncingTitle", hint: "improveSyncingHint" },
   diverged: { title: "improveDivergedTitle", hint: "improveDivergedHint" },
+  failed: { title: "improveFailedCardTitle", hint: "improveFailedCardHint" },
+  gone: { title: "improveOrphanTitle", hint: "improveGoneCardHint" },
 } as const;
 
 /**
@@ -74,17 +76,29 @@ export function OrphanCard(p: {
   const now = useTick();
   const span = p.o.since !== undefined ? waitSpan(now, p.o.since) : { since: "", until: "" };
   const note = p.o.note?.title ?? p.o.title;
+  // The text tells what is true of this card: the note has no job ID at all, or this device started the job.
+  const hint =
+    p.o.kind === "diverged" && p.o.note && !p.o.note.job
+      ? "improveDivergedHintNoJob"
+      : p.o.kind === "waiting" && p.o.here
+        ? "improveSyncingHintHere"
+        : CARD[p.o.kind].hint;
   return (
     <div class={`rz-karte rz-karte-auftrag${calm ? " rz-karte-ruhig" : " fehler"}`}>
       <span class="rz-karte-bild rz-auftrag-bild">
         <Icon n={calm ? "uhr" : "warnung"} large={28} />
       </span>
       <span class="rz-karte-text">
-        <span class="rz-karte-titel">{tr(CARD[p.o.kind].title, { title: note, ...span })}</span>
+        <span class="rz-karte-titel">
+          {tr(p.o.kind === "waiting" && !span.until ? "improveSyncingTitleLong" : CARD[p.o.kind].title, {
+            title: note,
+            ...span,
+          })}
+        </span>
         <span class="rz-karte-meta">
           <span>{p.o.title}</span>
         </span>
-        <span class="rz-karte-grund">{tr(CARD[p.o.kind].hint, { note })}</span>
+        <span class="rz-karte-grund">{tr(hint, { note })}</span>
         {error && (
           <span class="rz-karte-grund" role="alert">
             {error}
@@ -96,7 +110,7 @@ export function OrphanCard(p: {
               type="button"
               class="rz-knopf rz-knopf-klein rz-knopf-haupt"
               disabled={busy}
-              onClick={() => void act("apply")}
+              onClick={() => void act("view")}
             >
               {tr("improveApplyLook")}
             </button>

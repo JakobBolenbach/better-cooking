@@ -7,7 +7,7 @@ import { closeUnimproved, rebindJob, startedHere, targetOf } from "./improve";
 import { deviceId } from "./importSyncService";
 import { parseRecipe, readFrontmatter } from "./parse";
 import { recipeStubs, stubFields } from "./recipeStubs";
-import { jobTimedOut } from "./processor";
+import { jobFailed, jobTimedOut } from "./processor";
 import { tr } from "./i18n";
 import type { Job } from "./types";
 
@@ -86,10 +86,20 @@ export async function rebind(p: BetterCookingPlugin, from: string, to: string) {
   if (target) await writeIfChanged(p, target.file, (t) => rebindJob(t, format, from, to));
 }
 
-/** Jobs of a deleted note (`dropped`) whose proposal never came go once their time is over. */
+/**
+ * A failed or timed-out improvement job stays for the line on its recipe page (#171). 7 days: long enough to be seen
+ * after a week away, short enough that jobs of recipes nobody looks at again do not pile up in `data.json`.
+ */
+export const FAILED_KEEP_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * Jobs of a deleted note (`dropped`) whose proposal never came go once their time is over, and so do failed or
+ * timed-out improvement jobs after `FAILED_KEEP_MS`.
+ */
 export async function tidyJobs(p: BetterCookingPlugin, hasProposal: (id: string) => boolean) {
   const now = Date.now();
-  const jobs = p.settings.jobs.filter((j) => !(j.dropped && jobTimedOut(j, now) && !hasProposal(j.id)));
+  const stale = (j: Job) => j.improve && !j.review && (jobFailed(j) || j.timedOut) && now - j.since > FAILED_KEEP_MS;
+  const jobs = p.settings.jobs.filter((j) => !(j.dropped && jobTimedOut(j, now) && !hasProposal(j.id)) && !stale(j));
   if (jobs.length !== p.settings.jobs.length) await p.save({ jobs });
 }
 

@@ -21,19 +21,15 @@ export const isSocial = (kind: Kind) => SOCIAL_KINDS.includes(kind);
  *    first version that it improves (ADR 0007, #133), and it takes over if nothing was found. `chosen`: Claude or
  *    GitHub were chosen on purpose, so every failure of the local reading goes to the processor, the own AI is not
  *    asked;
+ *    `run`: the first version is followed by an improvement job (ADR 0007, #133, #171), with a processor chosen on purpose
+ *    and with "Automatic" alike, whether or not the local result looks complete: a first version is only a preview.
+ *    Absent: no first version (the setting "Erste Fassung sofort" is off, or no processor).
  *  - `facebook`: Facebook shows posts only to logged-in users, nothing to read here; the user pastes the text.
  */
 export type SocialRoute =
   | { via: "processor"; processor: ActiveProcessor | null }
-  | { via: "local"; ai: boolean; fallback: "claude" | "github" | null; chosen?: true; run?: RunRule }
+  | { via: "local"; ai: boolean; fallback: "claude" | "github" | null; chosen?: true; run?: true }
   | { via: "facebook" };
-
-/**
- * When a first version is followed by an improvement job (ADR 0007, #133, #171): `always`, with Claude or GitHub chosen
- * on purpose and with "Automatic" alike. A first version is only a preview, so it is improved whether or not the local
- * result looks complete. Absent: no first version (the setting "Erste Fassung sofort" is off, or no processor).
- */
-export type RunRule = "always";
 
 /**
  * Route for a social media kind; null for anything else (websites, pasted text). `instant` is the setting "Erste Fassung
@@ -44,12 +40,12 @@ export function socialRoute(kind: Kind, chosen: Processor, ready: Ready, instant
   if (chosen === "claude" || chosen === "github") {
     if (!ready[chosen] || kind === "facebook" || !instant)
       return { via: "processor", processor: ready[chosen] ? chosen : null };
-    return { via: "local", ai: false, fallback: chosen, chosen: true, run: "always" };
+    return { via: "local", ai: false, fallback: chosen, chosen: true, run: true };
   }
   const fallback = chosen === "auto" ? (ready.claude ? "claude" : ready.github ? "github" : null) : null;
   if (kind === "facebook") return fallback ? { via: "processor", processor: fallback } : { via: "facebook" };
   const ai = ready.ai && (chosen === "ai" || chosen === "auto");
-  return { via: "local", ai, fallback, ...(fallback && instant ? { run: "always" as const } : {}) };
+  return { via: "local", ai, fallback, ...(fallback && instant ? { run: true as const } : {}) };
 }
 
 /** Why a local import failed: no recipe in it, the page could not be read, the own AI failed technically, or the recipe is saved already. */

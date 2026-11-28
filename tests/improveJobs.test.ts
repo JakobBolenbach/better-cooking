@@ -112,8 +112,21 @@ describe("first versions in the overview (#133)", () => {
     const normal = [job({})];
     expect(withoutFirstVersions(normal, [note({})], 2)).toEqual(normal);
     const failed = [job({ improve: true, errorKey: "noImprovementArrived" })];
-    expect(withoutFirstVersions(failed, [note({})], 2)).toEqual(failed);
-    expect(withoutFirstVersions(run, [note({})], 60 * 60_000)).toEqual(run);
+    expect(withoutFirstVersions(failed, [], 2)).toEqual(failed);
+  });
+  it("hides an improvement that ended once a note carries its job ID: the line on its page says so (#171)", () => {
+    const failed = [job({ improve: true, error: "Abgelehnt" })];
+    expect(withoutFirstVersions(failed, [note({})], 2)).toEqual([]);
+    expect(withoutFirstVersions(failed, [note({ importState: "fertig" })], 2)).toEqual([]);
+    const flagged = [job({ improve: true, timedOut: true })];
+    expect(withoutFirstVersions(flagged, [note({ importState: "fertig" })], 2)).toEqual([]);
+    const run = [job({ improve: true })];
+    expect(withoutFirstVersions(run, [note({})], 60 * 60_000)).toEqual([]);
+    // Not while a review waits, and not a normal job.
+    const review = [job({ improve: true, error: "x", review: { proposal: "p", target: "t" } })];
+    expect(withoutFirstVersions(review, [note({})], 2)).toEqual(review);
+    const normal = [job({ error: "x" })];
+    expect(withoutFirstVersions(normal, [note({})], 2)).toEqual(normal);
   });
   const r = { path: "R/Brot.md", job: "rz-m-0001", importState: "offen", importError: undefined };
   const open = (jobs: Job[]) => ({

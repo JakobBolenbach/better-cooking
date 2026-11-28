@@ -1,4 +1,4 @@
-// The line on the recipe page that says an improvement could not be started (#171), with "Retry" and a way to close it.
+// The line on the recipe page that says an improvement ended without a result (#171: not started, or nothing arrived), with "Retry" and a way to close it.
 // It stays until a new run replaces the failed job or the user closes it. Part of the UI from src/ui/App.tsx (Preact).
 import { useState } from "preact/hooks";
 import { tr } from "../i18n";
@@ -25,7 +25,9 @@ export function ImproveFailedLine(p: {
       <Icon n="warnung" large={16} />
       <span class="rz-verbessert-text">
         <span role="status">
-          {tr("improveFailedLine", { processor: processorName(p.failed.processor), why: p.failed.why })}
+          {p.failed.kind === "timedOut"
+            ? tr("noImprovementArrived")
+            : tr("improveFailedLine", { processor: processorName(p.failed.processor), why: p.failed.why })}
         </span>
         <span class="rz-auftrag-knoepfe">
           <button type="button" class="rz-knopf rz-knopf-klein" disabled={busy} onClick={() => void retry()}>

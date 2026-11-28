@@ -83,6 +83,11 @@ export interface RefetchOptions {
   /** Merging an improvement proposal (ADR 0007): the import state and error to set, and a timeline graphic to add. */
   improve?: ImproveOptions;
   /**
+   * Checked against the text that is replaced, in the same write (compare-and-set, `writeMerged`): false is a conflict,
+   * nothing is written. For the merge that also binds the note to a job (`ImproveOptions.job`).
+   */
+  guard?: (text: string) => boolean;
+  /**
    * The way the new text was read (ADR 0008). `planRefetch` writes it into the note's field only when it takes at least
    * one recipe part (or the image) from that reading, so the field names the last reading that wrote content; a run that
    * changes nothing, or whose parts are all kept, leaves it as it is. It is no part of the fingerprint.
@@ -97,6 +102,8 @@ export interface ImproveOptions {
   error?: string;
   /** Link target of the timeline SVG; added only if the note has no `## Ablauf` section. */
   timeline?: string;
+  /** Written as the note's `auftrag` (#171: a proposal applied to a note that carries another job ID). */
+  job?: string;
 }
 
 /** What `updatedNote` is given: the parts to keep, as `planRefetch` worked them out (never `replace`). */
@@ -193,7 +200,8 @@ function setImportState(
   imp: ImproveOptions,
 ): string[] {
   const f = o.format.fields;
-  const out = setValue(fm, keyFor(oldParsed, f, "importState"), importValue(o.format, imp.state));
+  const stated = setValue(fm, keyFor(oldParsed, f, "importState"), importValue(o.format, imp.state));
+  const out = imp.job ? setValue(stated, keyFor(oldParsed, f, "job"), imp.job) : stated;
   const errorKey = keyFor(oldParsed, f, "importError");
   if (imp.error) return setValue(out, errorKey, yaml(imp.error));
   return errorKey in oldParsed ? setValue(out, errorKey, '""') : out;

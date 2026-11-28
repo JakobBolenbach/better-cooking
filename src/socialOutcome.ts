@@ -3,7 +3,7 @@
 // Pure functions, tested as a table in tests/socialOutcome.test.ts. The sequence of requests is in src/socialImport.ts.
 
 import type { SchemaRecipe } from "./schemaorg";
-import { captionIsRecipe, type FailReason, type RunRule } from "./socialFlow";
+import { captionIsRecipe, type FailReason } from "./socialFlow";
 import { processorName } from "./processor";
 import type { Job, LocalMiss } from "./types";
 import { tr } from "./i18n";
@@ -74,13 +74,13 @@ export const hasRecipeParts = (r: SchemaRecipe | undefined): r is SchemaRecipe =
  *  - `none`: nothing usable; the processor gets the post (or the user the failure);
  *  - `saved`: the recipe is saved as it is, no job;
  *  - `firstVersion`: it is written at once as `import: offen` and the improvement job follows, whenever `run` is set
- *    (src/socialFlow.ts `RunRule`, #171: also with "Automatic", also for a complete result).
+ *    (src/socialFlow.ts `run`, #171: also with "Automatic", also for a complete result).
  * Without a first version (`run` absent) a partial result of the rules goes to a processor that can take over
  * (`fallback`), as before #133; a partial result of the own AI is saved.
  */
 export function textOutcome(
   recipe: SchemaRecipe | undefined,
-  o: { run?: RunRule; fallback: boolean; ai: boolean },
+  o: { run?: boolean; fallback: boolean; ai: boolean },
 ): "none" | "saved" | "firstVersion" {
   if (!hasRecipeParts(recipe)) return "none";
   if (o.run) return "firstVersion";

@@ -45,10 +45,14 @@ export function orphanWait(i: {
   firstSeen: number;
   /** The proposal's job as this device knows it, if it does. */
   job: Pick<Job, "since" | "error" | "errorKey" | "timedOut"> | undefined;
+  /** A note of the proposal exists: the job's own note, or one with the same source. */
   sameSource: boolean;
+  /** That note is taken (an open job of another run, or a review waits on it): nothing may be applied to it now. */
+  busy?: boolean;
 }): "waiting" | "diverged" | "orphan" {
   const over = !!i.job && jobOver(i.job, i.now);
   const young = i.now - i.firstSeen < SYNC_WAIT_MS;
+  if (i.sameSource && i.busy) return "waiting";
   if (i.sameSource && over) return "diverged";
   if (young) return "waiting";
   if (!i.sameSource) return "orphan";
@@ -62,10 +66,14 @@ export function waitSpan(now: number, firstSeen: number): { since: string; until
   const since = min < 60 ? tr("waitMinutes", { n: min }) : tr("waitHours", { h: Math.floor(min / 60), m: min % 60 });
   const end = new Date(firstSeen + SYNC_WAIT_MS);
   const day = end.toDateString() === new Date(now).toDateString() ? {} : { weekday: "short" as const };
-  const until = end.toLocaleString(locale(), { ...day, hour: "2-digit", minute: "2-digit" });
+  // Past the end (the note is busy, the card waits for it): no time to name.
+  const until =
+    end.getTime() <= now ? "" : end.toLocaleString(locale(), { ...day, hour: "2-digit", minute: "2-digit" });
   return { since, until };
 }
 
 /** When to look again at a waiting proposal: when the waiting time ends, but at least every 10 minutes (a note may arrive). */
-export const recheckIn = (now: number, firstSeen: number): number =>
-  Math.min(Math.max(firstSeen + SYNC_WAIT_MS - now, 0) + 1000, 10 * 60_000);
+export const recheckIn = (now: number, firstSeen: number): number => {
+  const left = firstSeen + SYNC_WAIT_MS - now;
+  return left > 0 ? Math.min(left + 1000, 10 * 60_000) : 10 * 60_000;
+};

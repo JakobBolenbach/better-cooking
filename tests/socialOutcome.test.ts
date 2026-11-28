@@ -89,12 +89,11 @@ describe("textOutcome", () => {
     expect(onlySteps?.ingredients).toHaveLength(0);
   });
   it("always a first version when a processor was chosen on purpose (run always)", () => {
-    for (const r of any) expect(textOutcome(r, { run: "always", fallback: true, ai: false })).toBe("firstVersion");
+    for (const r of any) expect(textOutcome(r, { run: true, fallback: true, ai: false })).toBe("firstVersion");
   });
   it("a first version for every result, with the rules and with the own AI, also a complete one (#171)", () => {
     for (const r of any)
-      for (const ai of [false, true])
-        expect(textOutcome(r, { run: "always", fallback: true, ai })).toBe("firstVersion");
+      for (const ai of [false, true]) expect(textOutcome(r, { run: true, fallback: true, ai })).toBe("firstVersion");
   });
   it("without a first version: a partial result of the rules goes to a processor that can take over, as before", () => {
     expect(textOutcome(partial, { fallback: true, ai: false })).toBe("none");
@@ -105,7 +104,7 @@ describe("textOutcome", () => {
     for (const r of any) expect(textOutcome(r, { fallback: false, ai: false })).toBe("saved");
   });
   it("has nothing for no result and for a recipe without ingredients and steps", () => {
-    for (const run of [undefined, "always"] as const) {
+    for (const run of [undefined, true] as const) {
       expect(textOutcome(undefined, { run, fallback: true, ai: false })).toBe("none");
       expect(textOutcome(empty, { run, fallback: true, ai: false })).toBe("none");
     }

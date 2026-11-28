@@ -7,7 +7,10 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { App, type AppProps } from "../src/ui/App";
 import { OrphanCard } from "../src/ui/improveBanner";
-import { setLanguage } from "../src/i18n";
+import { ImportModal } from "../src/ui/jobs";
+import { socialRoute } from "../src/socialFlow";
+import type { Kind } from "../src/source";
+import { setLanguage, tr } from "../src/i18n";
 import { parseRecipe } from "../src/parse";
 import type { Orphan } from "../src/improve";
 import type { RecipeView } from "../src/types";
@@ -41,7 +44,7 @@ describe("the card of a proposal without a recipe", () => {
     expect(root.textContent).toContain("Du kannst die Verbesserung ansehen und übernehmen");
     expect(button(root, "Als neues Rezept speichern")).toBeUndefined();
     await act(() => button(root, "Ansehen und übernehmen")!.click());
-    expect(onAct).toHaveBeenCalledWith("apply");
+    expect(onAct).toHaveBeenCalledWith("view");
     await act(() => new Promise((r) => setTimeout(r, 0)));
     await act(() => button(root, "Verwerfen")!.click());
     expect(onAct).toHaveBeenLastCalledWith("discard");
@@ -57,6 +60,30 @@ describe("the card of a proposal without a recipe", () => {
     expect(button(root, "Ansehen und übernehmen")).toBeUndefined();
     expect(button(root, "Als neues Rezept speichern")).toBeUndefined();
     expect(button(root, "Verwerfen")).toBeDefined();
+  });
+  it("diverged without any job ID on the note says so", async () => {
+    const root = mount();
+    const o: Orphan = { ...base, kind: "diverged", note: { path: "R/L.md", title: "Linsensuppe" } };
+    await act(() => render(h(OrphanCard, { o, onAct: vi.fn() }), root));
+    expect(root.textContent).toContain("Die Notiz trägt keine Auftrags-ID mehr");
+  });
+  it("waiting on this device's own job says that, and a card past its end names no time", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 10, 30, 12, 0));
+    const root = mount();
+    const o: Orphan = { ...base, kind: "waiting", here: true, since: new Date(2026, 10, 28, 9, 0).getTime() };
+    await act(() => render(h(OrphanCard, { o, onAct: vi.fn() }), root));
+    expect(root.textContent).toContain("Dieses Gerät hat die Verbesserung gestartet");
+    expect(root.querySelector(".rz-karte-titel")?.textContent).toBe("Wartet seit 51 Std. 0 Min.");
+  });
+  it("a failed proposal and one whose recipe is gone can only be discarded", async () => {
+    for (const kind of ["failed", "gone"] as const) {
+      const root = mount();
+      await act(() => render(h(OrphanCard, { o: { ...base, kind }, onAct: vi.fn() }), root));
+      expect(button(root, "Verwerfen")).toBeDefined();
+      expect(button(root, "Als neues Rezept speichern")).toBeUndefined();
+      expect(button(root, "Ansehen und übernehmen")).toBeUndefined();
+    }
   });
   it("an orphan still can be saved as a new recipe", async () => {
     const root = mount();
@@ -112,7 +139,12 @@ const props = (recipes: RecipeView[], over: Partial<AppProps> = {}): AppProps =>
   }) as unknown as AppProps;
 
 describe("the line of a failed start on the recipe page", () => {
-  const failed = { job: "rz-a-0001", processor: "claude" as const, why: "Token abgelehnt." };
+  const failed = {
+    job: "rz-a-0001",
+    processor: "claude" as const,
+    kind: "notStarted" as const,
+    why: "Token abgelehnt.",
+  };
   it("says what failed, retries with the job and closes", async () => {
     const root = mount();
     const onRetry = vi.fn(() => Promise.resolve({ ok: true }));
@@ -139,6 +171,19 @@ describe("the line of a failed start on the recipe page", () => {
     );
     await act(() => button(root, "Nochmal")!.click());
     expect(onHint).toHaveBeenCalledWith("Die Notiz wurde geändert.");
+  });
+  it("timed out: says that nothing arrived, with Retry; the note's own reason is not said twice", async () => {
+    const root = mount();
+    const timedOut = { job: "rz-a-0001", processor: "claude" as const, kind: "timedOut" as const, why: "" };
+    const importError = `Es fehlen Schritte. ${tr("noImprovementArrived")}`;
+    await act(() =>
+      render(h(App, props([recipe({ improveFailed: timedOut, importState: "teilweise", importError })])), root),
+    );
+    expect(root.textContent).toContain("Es ist keine Verbesserung angekommen");
+    expect(root.textContent).not.toContain("nicht gestartet");
+    expect(button(root, "Nochmal")).toBeDefined();
+    expect((root.textContent ?? "").split("keine Verbesserung angekommen")).toHaveLength(2);
+    expect(root.textContent).toContain("teilweise: Es fehlen Schritte.");
   });
   it("is not there without a failed start", async () => {
     const root = mount();
@@ -189,10 +234,73 @@ describe("'Mit Claude verbessern'", () => {
     expect(button(root, "verbessern")).toBeUndefined();
     expect((await menu(root)).map((i) => i.textContent).join("|")).not.toContain("verbessern");
   });
+  it("for a note without a link a short question comes first: the text goes to the processor", async () => {
+    const root = mount();
+    const f = feedback();
+    await act(() => render(h(App, props([recipe({ importVia: "rules", source: undefined })], { feedback: f })), root));
+    await act(() => button(root, "Mit Claude verbessern")!.click());
+    expect(f.improve).not.toHaveBeenCalled();
+    const dialog = root.querySelector('[role="dialog"]')!;
+    expect(dialog.textContent).toContain("Der Rezepttext geht an Claude");
+    expect(dialog.textContent).not.toContain("Actions-Lauf");
+    await act(() => button(root, "An Claude senden")!.click());
+    await act(() => new Promise((r) => setTimeout(r, 0)));
+    expect(f.improve).toHaveBeenCalledWith("Recipes/Brot.md");
+    expect(root.querySelector('[role="dialog"]')).toBeNull();
+  });
+  it("the question names the Actions run for GitHub and shows a refusal", async () => {
+    const root = mount();
+    const f = feedback({
+      improveWith: () => "github",
+      improve: () => Promise.resolve({ ok: false, message: "Abgelehnt" }),
+    });
+    await act(() => render(h(App, props([recipe({ importVia: "ai", source: undefined })], { feedback: f })), root));
+    await act(() => button(root, "Mit GitHub-Action verbessern")!.click());
+    expect(root.querySelector('[role="dialog"]')!.textContent).toContain("Actions-Lauf deines Repos");
+    await act(() => button(root, "An GitHub-Action senden")!.click());
+    await act(() => new Promise((r) => setTimeout(r, 0)));
+    expect(root.querySelector('[role="dialog"]')!.textContent).toContain("Abgelehnt");
+  });
   it("says GitHub when GitHub is the processor", async () => {
     const root = mount();
     const f = feedback({ improveWith: () => "github" });
     await act(() => render(h(App, props([recipe({ importVia: "ai" })], { feedback: f })), root));
     expect(button(root, "Mit GitHub-Action verbessern")).toBeDefined();
+  });
+});
+
+describe("the import dialog says before sending that a run follows (N6)", () => {
+  const ready = { claude: true, github: false, ai: false };
+  const shown = async (chosen: "auto" | "claude") => {
+    const root = mount();
+    await act(() =>
+      render(
+        h(ImportModal, {
+          recipes: [],
+          jobs: [],
+          processor: "claude",
+          route: (kind: Kind) => socialRoute(kind, chosen, ready, true),
+          onImport: () => Promise.resolve({ ok: true }),
+          onCloseView: noop,
+          onOpenNote: noop,
+          actions: {} as never,
+        }),
+        root,
+      ),
+    );
+    const area = root.querySelector("textarea")!;
+    await act(() => {
+      area.value = "https://www.instagram.com/p/ABC123/";
+      area.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    return root.textContent ?? "";
+  };
+  it("with Automatic as with Claude chosen: the result is improved afterwards, also a complete one", async () => {
+    for (const chosen of ["auto", "claude"] as const) {
+      const text = await shown(chosen);
+      expect(text).toContain("verbessert Claude es danach");
+      expect(text).not.toContain("unvollständig");
+      expect(text).toContain(", danach Claude");
+    }
   });
 });

@@ -4,21 +4,9 @@
 import { feedbackWays } from "./feedback";
 import { bannerFor, improvementBusy, isOpenImprove, markRecipes, reviewJobOf } from "./improve";
 import { tr } from "./i18n";
-import { jobError, jobFailed, type Processor } from "./processor";
+import { jobError, jobFailed, jobTimedOut } from "./processor";
 import { wayOfNote } from "./readWay";
 import type { Job, RecipeView } from "./types";
-
-/**
- * The processor a click on "Improve with …" goes to: the chosen one if it is set up, otherwise Claude, then GitHub;
- * null if none is set up. The own AI is no processor here: it needs a hint, which is what the feedback dialog is for.
- */
-export function improveProcessor(
-  chosen: Processor,
-  ready: { claude: boolean; github: boolean },
-): "claude" | "github" | null {
-  if (chosen === "github" && ready.github) return "github";
-  return ready.claude ? "claude" : ready.github ? "github" : null;
-}
 
 type Candidate = Pick<RecipeView, "path" | "source" | "translationOf" | "job" | "importHash" | "importVia"> &
   Pick<RecipeView, "importState" | "improving" | "improvement">;
@@ -32,34 +20,63 @@ export function canImprove(r: Candidate, jobs: readonly Job[], processor: "claud
   if (!processor || r.improving || r.improvement || r.importState === "offen") return false;
   if (wayOfNote(r) === "processor") return false;
   if (
-    feedbackWays(r, { ownAi: false, claude: processor === "claude", github: processor === "github" }).via !==
-    "processor"
+    feedbackWays(r, { ownAi: false, claude: processor === "claude", github: processor === "github", chosen: processor })
+      .via !== "processor"
   )
     return false;
   return improvementBusy(jobs, r) === undefined;
 }
 
+/** An improvement job that ended without a result: its start failed (`error`), or no proposal came in time. */
+export const improveEnded = (j: Job, now: number): "notStarted" | "timedOut" | undefined =>
+  !j.improve || j.dropped || j.review || j.starting
+    ? undefined
+    : jobFailed(j)
+      ? "notStarted"
+      : j.timedOut || jobTimedOut(j, now)
+        ? "timedOut"
+        : undefined;
+
 /**
- * The improvement of this recipe could not be started (#171): its job stays in data.json as failed, with the reason,
- * until a new run replaces it or the user closes the line. Only the job the note carries counts.
+ * The improvement of this recipe ended without a result (#171; first version, feedback and "Improve with …" alike): the
+ * start failed (`notStarted`, with the reason) or no proposal came in time (`timedOut`). The job stays in data.json
+ * until a new run replaces it, the user closes the line, or 7 days pass (`FAILED_KEEP_MS`). Only the job the note carries counts.
  */
 export function failedStart(
   jobs: readonly Job[],
   r: { job?: string },
-): { job: string; processor: "claude" | "github"; why: string } | undefined {
+  now = Date.now(),
+): NonNullable<RecipeView["improveFailed"]> | undefined {
   const id = r.job?.trim();
   const j = id ? jobs.find((x) => x.id === id) : undefined;
-  if (!j || !j.improve || j.dropped || j.review || !jobFailed(j)) return undefined;
-  return { job: j.id, processor: j.processor, why: jobError(j) ?? "" };
+  const kind = j && improveEnded(j, now);
+  return j && kind
+    ? { job: j.id, processor: j.processor, kind, why: kind === "notStarted" ? (jobError(j) ?? "") : "" }
+    : undefined;
 }
 
-/** The recipes with the line of a failed start where there is one (`failedStart`). */
+/**
+ * The note's error line without the reason that the line "not started" or "no improvement arrived" says already
+ * (`closeUnimproved` wrote it into the note): no reason twice on the page.
+ */
+export function shownError(r: {
+  importError?: string;
+  improveFailed?: RecipeView["improveFailed"];
+}): string | undefined {
+  const f = r.improveFailed;
+  if (!r.importError || !f) return r.importError;
+  const said = f.kind === "timedOut" ? tr("noImprovementArrived") : tr("improveNotStarted", { why: f.why });
+  return r.importError.replace(said, "").replace(/\s+/g, " ").trim() || undefined;
+}
+
+/** The recipes with the line of an improvement that ended without a result, where there is one (`failedStart`). */
 export const withFailedStart = <R extends { job?: string }>(
   recipes: R[],
   jobs: readonly Job[],
+  now = Date.now(),
 ): (R & { improveFailed?: NonNullable<RecipeView["improveFailed"]> })[] =>
   recipes.map((r) => {
-    const improveFailed = failedStart(jobs, r);
+    const improveFailed = failedStart(jobs, r, now);
     return improveFailed ? { ...r, improveFailed } : r;
   });
 

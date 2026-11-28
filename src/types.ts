@@ -104,8 +104,8 @@ export interface RecipeView extends Recipe {
   improvement?: "ready" | "waiting";
   /** A first version that a processor still improves (ADR 0007, #133): its job, if this device knows it. */
   improving?: { job?: Job };
-  /** The improvement could not be started (#171): its failed job stays until a new run replaces it or the user closes the line. */
-  improveFailed?: { job: string; processor: "claude" | "github"; why: string };
+  /** The improvement ended without a result (#171): its job stays until a new run replaces it, the user closes the line or 7 days pass. */
+  improveFailed?: { job: string; processor: "claude" | "github"; kind: "notStarted" | "timedOut"; why: string };
   imageSrc?: string;
   imageSrcs: string[];
   /** SVG text of the timeline graphic for embedding (so it follows the plugin's light/dark mode). */
@@ -162,6 +162,11 @@ export interface Job {
    * with a proposal file, never with a note, and the plugin merges it (src/improveService.ts).
    */
   improve?: true;
+  /**
+   * The note of an improvement job (#171): its path when the job was started (follows a rename, like `review.target`), so a
+   * proposal is matched to its note by the job and not only by the source: a note without a source has no other tie.
+   */
+  note?: string;
   /** A hint of the user for an improvement run (#120), sent as `hinweis`. */
   feedback?: string;
   /** The note of this improvement job was deleted: a proposal that arrives is dropped (src/improve.ts). */

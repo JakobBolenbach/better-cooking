@@ -77,8 +77,8 @@ describe("waitSpan: since when and until when at most", () => {
     expect(waitSpan(first, first).until).toMatch(/^\p{L}+\.?,? /u);
     const late = new Date(2026, 10, 28, 0, 30).getTime();
     expect(waitSpan(late, late).until).toMatch(/^\p{L}/u);
-    const sameDay = new Date(2026, 10, 28, 10, 0).getTime();
-    expect(waitSpan(sameDay + SYNC_WAIT_MS, sameDay).until).toBe(time(sameDay + SYNC_WAIT_MS));
+    // Past the end (a card that waits for a busy note): no time to name.
+    expect(waitSpan(first + SYNC_WAIT_MS + 1, first).until).toBe("");
   });
 });
 
@@ -112,6 +112,6 @@ describe("recheckIn", () => {
   it("looks again when the waiting time ends, but at least every ten minutes", () => {
     expect(recheckIn(0, 0)).toBe(10 * 60_000);
     expect(recheckIn(SYNC_WAIT_MS - 5000, 0)).toBe(6000);
-    expect(recheckIn(SYNC_WAIT_MS + HOUR, 0)).toBe(1000);
+    expect(recheckIn(SYNC_WAIT_MS + HOUR, 0)).toBe(10 * 60_000);
   });
 });

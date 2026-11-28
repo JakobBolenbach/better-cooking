@@ -119,7 +119,7 @@ function plugin(sent: { ok: boolean; message?: string }) {
 const info = (fallback: "claude" | "github" | null, chosen?: true) =>
   ({
     active: fallback,
-    route: () => ({ via: "local", ai: false, fallback, ...(chosen ? { chosen } : {}), run: "always" }),
+    route: () => ({ via: "local", ai: false, fallback, ...(chosen ? { chosen } : {}), run: true }),
   }) as never;
 
 const e = detectSource("https://www.instagram.com/p/ABC123/");
@@ -244,7 +244,9 @@ describe("the first version with its job", () => {
       throw new Error("disk full");
     });
     await expect(importSocialPost(p as never, e, info("claude"), format, [])).rejects.toThrow("disk full");
-    expect(p.settings.jobs).toEqual([]);
+    // The note exists, so the job stays as a failed one and the page says why (#171).
+    expect(p.settings.jobs).toMatchObject([{ improve: true, error: "disk full" }]);
+    expect(p.settings.jobs[0]).not.toHaveProperty("starting");
     expect(note.text).toContain("import: teilweise");
     expect(note.text).toContain("disk full");
   });

@@ -5,6 +5,7 @@ import { ShareModal } from "./shareModal";
 import { TranslateModal } from "./translateModal";
 import { RefetchModal, type RefetchApi } from "./refetchModal";
 import { FeedbackModal } from "./feedbackModal";
+import { ImproveAskModal } from "./improveAskModal";
 import type { FeedbackApi } from "./feedbackPanel";
 import { DeleteModal, type DeleteApi } from "./deleteModal";
 import { RecipeEditor } from "./recipeEditor";
@@ -15,7 +16,7 @@ import type { RecipeView, Status } from "../types";
 
 /** "menu" is the menu of the toolbar (it draws nothing here, the toolbar does). */
 export type RecipeDialog =
-  "plan" | "translate" | "share" | "refetch" | "delete" | "edit" | "menu" | "improve" | "feedback";
+  "plan" | "translate" | "share" | "refetch" | "delete" | "edit" | "menu" | "improve" | "feedback" | "improveAsk";
 
 export function RecipeDialogs(p: {
   dialog: RecipeDialog | null;
@@ -82,6 +83,12 @@ export function RecipeDialogs(p: {
         onCloseView={p.onClose}
       />
     );
+  }
+  if (p.dialog === "improveAsk" && p.feedback?.improve) {
+    const { improve, improveWith } = p.feedback;
+    const processor = improveWith?.(r);
+    if (processor)
+      return <ImproveAskModal processor={processor} onSend={() => improve(r.path)} onCloseView={p.onClose} />;
   }
   if (p.dialog === "improve" && p.improve) {
     const api = p.improve;

@@ -7,7 +7,9 @@ import { replaceJob } from "./importFailure";
 import { startOnNote } from "./improveStart";
 import { findTarget } from "./improveTarget";
 import { processorName } from "./processor";
-import { detectSource } from "./source";
+import { detectSource, safeSource } from "./source";
+import { noteText } from "./feedback";
+import { parseRecipe } from "./parse";
 import { tr } from "./i18n";
 
 /** Jobs whose retry is on its way: a second tap while the first request is on its way does nothing. */
@@ -27,12 +29,15 @@ export async function retryJob(p: BetterCookingPlugin, id: string): Promise<{ ok
       // The note has to carry the job ID still, otherwise the new run would improve nothing.
       const target = await findTarget(p, old.id, true);
       if (!target) return { ok: false, message: tr("retryNoNote") };
+      // A note without a link goes as its text, as it is now (the text of the first try may be outdated).
+      const note = parseRecipe(target.path, await p.app.vault.read(target.file), 0, p.noteFormat().fields);
+      const input = safeSource(old.input) ?? noteText(note);
       const r = await startOnNote(p, {
         file: target.file,
         expected: old.id,
         earlier: old,
-        e,
-        input: old.input,
+        e: detectSource(input),
+        input,
         processor: old.processor,
         feedback: old.feedback,
         format: p.noteFormat(),

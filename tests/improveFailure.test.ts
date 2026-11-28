@@ -207,7 +207,8 @@ describe("a proposal without a note that another device may still sync (#156)", 
 
 describe("a proposal without a note", () => {
   it("waits for the note to sync before it is a card, and the proposal is untouched meanwhile", async () => {
-    const s = setup({ [PROPOSAL]: proposalText(), [COVER]: "img" });
+    // No job is known here (the job of a known improvement is never saved as a recipe, #171).
+    const s = setup({ [PROPOSAL]: proposalText(), [COVER]: "img" }, []);
     await s.service.handle(PROPOSAL);
     expect(s.service.orphanList()).toEqual([]);
     later(1);
@@ -257,7 +258,7 @@ describe("a proposal without a note", () => {
   });
 
   it("can be saved as a new recipe, with its images and the extra properties of the settings", async () => {
-    const s = setup({ [PROPOSAL]: proposalText(), [COVER]: "img", [TIMELINE]: "<svg/>" });
+    const s = setup({ [PROPOSAL]: proposalText(), [COVER]: "img", [TIMELINE]: "<svg/>" }, []);
     s.plugin.extraProperties = () => [["kontext", "privat"]];
     await s.service.handle(PROPOSAL);
     later(WAIT);
@@ -275,7 +276,7 @@ describe("a proposal without a note", () => {
   });
 
   it("warns about findings of the proposal when it is saved, like a normal import", async () => {
-    const s = setup({ [PROPOSAL]: proposalText().replace("Linsen und Brühe", "<% tp.x %> Linsen") });
+    const s = setup({ [PROPOSAL]: proposalText().replace("Linsen und Brühe", "<% tp.x %> Linsen") }, []);
     await s.service.handle(PROPOSAL);
     later(WAIT);
     await s.service.handle(PROPOSAL);

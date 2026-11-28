@@ -8,7 +8,7 @@ import type { Detection } from "./source";
 import type { NoteFormat } from "./noteFormat";
 import { newJobId, processorName, type ActiveProcessor } from "./processor";
 import type { ImportResult, LocalMiss } from "./types";
-import { release, reserve, sendReserved, startOnNote } from "./improveStart";
+import { failStart, reserve, sendReserved, startOnNote } from "./improveStart";
 import { noticeWithAction } from "./notice";
 import { AI_KEY_ID } from "./ai";
 import { readPageLocally } from "./extraProperties";
@@ -73,7 +73,7 @@ export async function importSocialPost(
     return { done: { ok: true, message } };
   } catch (err) {
     // Reserved, then something threw (the note could not be written, the request): nobody will improve the note.
-    if (reserved) await release(p, reserved, format, tr("improveNotStarted", { why: errorText(err) }));
+    if (reserved) await failStart(p, reserved, format, errorText(err));
     throw err;
   }
 }
@@ -82,8 +82,8 @@ const errorText = (err: unknown) => (err instanceof Error ? err.message.slice(0,
 
 /**
  * The first version is written; now the improvement job is sent with the ID that the note carries. If the request
- * fails, nobody improves the note: the reservation goes, the note is closed at once (src/improve.ts `closeUnimproved`),
- * the answer is a warning, and a notice offers "Retry".
+ * fails, nobody improves the note: it is closed at once (src/improve.ts `closeUnimproved`) and the job stays as a failed one
+ * (#171: the recipe page says so with "Retry"), the answer is a warning, and a notice offers "Retry" as well.
  */
 async function startImprovement(
   p: BetterCookingPlugin,

@@ -45,7 +45,7 @@ describe("socialRoute", () => {
       ai: false,
       fallback: "claude",
       chosen: true,
-      run: "always",
+      run: true,
     });
     // The own AI is not asked when another processor was chosen, even if it is set up.
     expect(route("tiktok", "github", { github: true, ai: true })).toEqual({
@@ -53,12 +53,12 @@ describe("socialRoute", () => {
       ai: false,
       fallback: "github",
       chosen: true,
-      run: "always",
+      run: true,
     });
   });
   it("with Automatic and a processor a first version is always improved afterwards (run always, #171)", () => {
-    expect(route("instagram", "auto", { claude: true })).toMatchObject({ fallback: "claude", run: "always" });
-    expect(route("tiktok", "auto", { github: true })).toMatchObject({ fallback: "github", run: "always" });
+    expect(route("instagram", "auto", { claude: true })).toMatchObject({ fallback: "claude", run: true });
+    expect(route("tiktok", "auto", { github: true })).toMatchObject({ fallback: "github", run: true });
     expect(route("instagram", "auto")).not.toHaveProperty("run");
     expect(route("instagram", "ai", { claude: true, ai: true })).not.toHaveProperty("run");
   });

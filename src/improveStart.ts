@@ -41,7 +41,7 @@ const withoutStarting = (j: Job): Job => {
  * is never without an open job, and a crash in between leaves a reservation of this session that the next start cleans
  * up (`cleanupStarting`, src/improveTarget.ts).
  */
-export async function reserve(p: BetterCookingPlugin, r: Omit<StartRequest, "format">) {
+export async function reserve(p: BetterCookingPlugin, r: Omit<StartRequest, "format"> & { note?: string }) {
   const job = {
     ...newJob(
       { id: r.id, input: r.e.url ?? r.input, improve: true, feedback: r.feedback },
@@ -51,6 +51,7 @@ export async function reserve(p: BetterCookingPlugin, r: Omit<StartRequest, "for
       undefined,
     ),
     starting: SESSION_ID,
+    ...(r.note ? { note: r.note } : {}),
   };
   await p.save({ jobs: upsertJob(p.settings.jobs, job) });
 }
@@ -68,6 +69,18 @@ export async function release(p: BetterCookingPlugin, id: string, format: NoteFo
 }
 
 /**
+ * Something threw after the job was reserved (#171): if the note was written it is closed and the job stays as a failed
+ * one with `why`, so the recipe page says so; without a note nobody has a page to show it on, the reservation goes.
+ */
+export async function failStart(p: BetterCookingPlugin, id: string, format: NoteFormat, why: string) {
+  const file = (await findTarget(p, id, true))?.file;
+  if (!file) return release(p, id, format, why);
+  const failed = p.settings.jobs.map((j) => (j.id === id ? { ...withoutStarting(j), error: why, note: file.path } : j));
+  await p.save({ jobs: failed });
+  await closeNote(p, id, format, tr("improveNotStarted", { why }), file.path);
+}
+
+/**
  * Sends the reserved job and settles it (see the top of the file). `earlier`: a failed or timed-out run that this one
  * replaces like a retry (the old job goes, `retryOf` remembers it). `path`: the note, for the close after a refusal.
  */
@@ -77,9 +90,11 @@ export async function sendReserved(
 ): Promise<Started> {
   const processor = processorName(r.processor);
   const sent = await p.sendJob(r.e, r.input, r.processor, undefined, { id: r.id, feedback: r.feedback });
-  const swap = (jobs: Job[]) => (r.earlier ? replaceJob(jobs, r.earlier, r.id) : jobs);
+  // The job remembers its note (`Job.note`), and a run that this one replaces goes like after a retry.
+  const noted = (jobs: Job[]) => (r.path ? jobs.map((j) => (j.id === r.id ? { ...j, note: r.path } : j)) : jobs);
+  const swap = (jobs: Job[]) => (r.earlier ? replaceJob(noted(jobs), r.earlier, r.id) : noted(jobs));
   if (sent.ok) {
-    if (r.earlier) await p.save({ jobs: swap(p.settings.jobs) });
+    await p.save({ jobs: swap(p.settings.jobs) });
     return { ok: true, message: sent.message ?? "", job: r.id };
   }
   const why = sent.message ?? tr("unknown");
@@ -106,7 +121,7 @@ export async function startOnNote(
   o: Omit<StartRequest, "id"> & { file: TFile; expected?: string; earlier?: Job },
 ): Promise<Started> {
   const id = newJobId();
-  await reserve(p, { ...o, id });
+  await reserve(p, { ...o, id, note: o.file.path });
   const bound = await writeIfChanged(p, o.file, (t) => rebindJob(t, o.format, o.expected, id));
   if (!bound) {
     await p.save({ jobs: p.settings.jobs.filter((j) => j.id !== id) });

@@ -35,20 +35,24 @@ export function isProposalPath(path: string, folder: string): boolean {
 export const proposalJobId = (path: string): string => (path.split("/").pop() ?? path).replace(/\.md$/i, "");
 
 /**
- * A proposal that waits in the import area: "orphan" (no note for it, or a failed one that has no note to report to)
+ * A proposal that waits in the import area: "orphan" (no note for it, and no known improvement job)
  * can be saved as a recipe or discarded; "invalid" (file name and job ID do not match, or no valid job ID) can only be
  * discarded, and nothing else is touched. "claimed": a note carries its job ID but is no target (not "offen", job
  * unknown here): never a recipe of its own; it is checked again when the job becomes known. "waiting": no note has the
  * job ID, but one has the same source or the proposal is young: another device may not have synced the rebound note
- * yet (#156, src/improveWait.ts); it offers only "discard". "diverged" (#171): a note with the same source exists and the
- * job is over or the waiting time is; the note carries another `auftrag` (a sync probably overwrote the rebinding), and
- * the card offers to apply the proposal to it after a look, or to discard it. Neither is ever "save as a new recipe".
+ * yet (#156, src/improveWait.ts); it offers only "discard". "diverged" (#171): a note of the proposal exists (its job's
+ * note by path, or the same source), nothing runs for it, and the job is over or the waiting time is; the note carries
+ * another `auftrag` (a sync probably overwrote the rebinding), and the card offers to look at the proposal and apply it
+ * (nothing is written until "Apply" in the review) or to discard it. "failed" (a proposal that reports a failure) and
+ * "gone" (the recipe of a known improvement job is gone) offer only "discard". None of these is ever "save as a new recipe".
  */
 export interface Orphan {
   path: string;
   job: string;
   title: string;
-  kind: "orphan" | "invalid" | "claimed" | "waiting" | "diverged";
+  kind: "orphan" | "invalid" | "claimed" | "waiting" | "diverged" | "failed" | "gone";
+  /** "waiting": the job is known here and was started on this device (the card says what that means). */
+  here?: true;
   /**
    * "waiting" and "diverged": the note with the same source, if there is one (the card links to it). `job`: the
    * `auftrag` it carried when the card was built (none: it carried none), what "diverged" binds by compare-and-set.
@@ -281,6 +285,22 @@ export function bannerFor(
   return waitingJob === id ? "waiting" : undefined;
 }
 
+/**
+ * May a proposal bind this note to its job (#171)? Only while the note still carries the `auftrag` it had when the card was
+ * built (`from`, none for a note without one) and nothing is running for it or waits for a look (`busy`, by the `auftrag` it
+ * carries now). Checked in the write itself, so nothing slips in between.
+ */
+export function bindable(
+  text: string,
+  format: NoteFormat,
+  from: string | undefined,
+  busy: (current: string | undefined) => boolean,
+): boolean {
+  const job = readField(readFrontmatter(text).fm, format.fields, "job");
+  const current = typeof job === "string" && job.trim() ? job.trim() : undefined;
+  return current === from?.trim() && !busy(current);
+}
+
 /** A proposal of a run that a retry replaced: some job lists its ID in `retryOf`. It is dropped without a card. */
 export const replacedRun = (jobs: readonly Job[], id: string): boolean =>
   jobs.some((j) => j.retryOf?.some((o) => o.job === id));
@@ -329,7 +349,8 @@ export function markRecipes<R extends { path: string; job?: string; importState?
 /**
  * The cards of jobs for the overview without those of first versions (#133): an improvement job that is still running
  * and whose note exists shows on that note (badge, line on its page), not as a card of its own. One that failed or ran
- * out of time keeps its card, which has "Retry".
+ * out of time shows on its note too once a note carries its job ID (#171: the line with "Retry"); without a note it keeps
+ * its card.
  */
 export function withoutFirstVersions(
   jobs: Job[],
@@ -337,7 +358,18 @@ export function withoutFirstVersions(
   now: number,
 ): Job[] {
   const notes = new Set(recipes.filter((r) => r.importState === "offen" && r.job).map((r) => r.job));
-  return jobs.filter((j) => !(j.improve && (j.starting || notes.has(j.id)) && !jobFailed(j) && !jobTimedOut(j, now)));
+  const carried = new Set(recipes.map((r) => r.job?.trim()));
+  return jobs.filter(
+    (j) =>
+      // One that ended and whose note says so on its page (#171) has no card of its own either.
+      !(
+        j.improve &&
+        !j.review &&
+        !j.starting &&
+        carried.has(j.id) &&
+        (jobFailed(j) || j.timedOut || jobTimedOut(j, now))
+      ) && !(j.improve && (j.starting || notes.has(j.id)) && !jobFailed(j) && !jobTimedOut(j, now)),
+  );
 }
 
 /** The jobs with this one in place of the reserved job of its ID (#133), or added if there was none. */

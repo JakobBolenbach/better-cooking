@@ -60,12 +60,24 @@ export const improveEn: Record<keyof typeof improveDe, string> = {
   improveDivergedTitle: "Improvement for “{title}”",
   improveDivergedHint:
     "The note carries another job ID, probably because a sync overwrote the change. You can look at the improvement and apply it. Discarding removes the proposal on all devices.",
+  improveSyncingTitleLong: "Waiting for {since}",
+  improveSyncingHintHere:
+    "This device started the improvement, but the note does not carry the job ID yet. Probably a sync overwrote the change or it has not arrived yet. Discarding removes the proposal on all devices.",
+  improveDivergedHintNoJob:
+    "The note carries no job ID any more, probably because a sync overwrote the change. You can look at the improvement and apply it. Discarding removes the proposal on all devices.",
+  improveFailedCardTitle: "Failed improvement",
+  improveFailedCardHint:
+    "The processor reports that the improvement failed. It is not applied and not saved as a new recipe. You can discard it.",
+  improveGoneCardHint: "The recipe for this improvement is gone. It is not saved as a new recipe. You can discard it.",
   improveApplyLook: "View and apply",
   improveApplyChanged: "The note was changed meanwhile, so nothing was applied. The card is checked again.",
   waitMinutes: "{n} min",
   waitHours: "{h} h {m} min",
   improveFailedLine: "Improvement by {processor} not started: {why}",
   improveNowMenu: "Improve with {processor}",
+  improveAskText:
+    "This note has no link. The recipe text goes to {processor}, and the improvement arrives later as a proposal.",
+  improveAskGithub: "The text is then visible in the Actions run of your repository.",
   improveNowRead: "Claude or GitHub has already read this recipe.",
   improveNowSent: "{processor} is improving “{title}”, this takes a few minutes.",
   improveNowSentGithub: "{processor} is improving “{title}”. The result arrives after the next Git sync.",
