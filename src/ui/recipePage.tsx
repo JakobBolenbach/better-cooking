@@ -45,6 +45,10 @@ export function RecipePage(p: {
   improve?: { onClick?: () => void };
   /** "Pull now" for the improvement job of a first version (#133). */
   onSyncNow?: SyncRun;
+  /** The improvement could not be started (#171). */
+  onFailed?: { retry: () => Promise<void>; close: () => void };
+  /** "Improve with …" for a recipe that the processor did not read (#171). */
+  improveNow?: { processor: "claude" | "github"; onClick: () => void };
   /** The original and its translations, when there are any (issue #10). */
   languages?: { path: string; label: string }[];
   onOpen: (path: string) => void;
@@ -71,6 +75,7 @@ export function RecipePage(p: {
         onTranslate={p.onTranslate}
         refetch={p.refetch}
         feedback={p.feedback}
+        improveNow={p.improveNow}
         onShare={p.onShare}
         onOpenNote={p.onOpenNote}
         onCook={p.onCook}
@@ -87,6 +92,8 @@ export function RecipePage(p: {
         onOpen={p.onOpen}
         improve={p.improve}
         onSyncNow={p.onSyncNow}
+        onFailed={p.onFailed}
+        improveNow={p.improveNow}
       />
 
       <section class="rz-pflege" aria-label={tr("stateAndRating")}>

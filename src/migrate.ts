@@ -66,6 +66,13 @@ function cleanLocal(job: Record<string, unknown>): Record<string, unknown> {
   return ok ? { ...rest, local: { why: local.why, ...(local.instant === true ? { instant: true } : {}) } } : rest;
 }
 
+/** `note` of a job (#171): the path of its note, a string; anything else (data.json is edited and synced) is dropped. */
+function cleanNote(job: Record<string, unknown>): Record<string, unknown> {
+  if (!("note" in job) || (typeof job.note === "string" && job.note)) return job;
+  const { note: _dropped, ...rest } = job;
+  return rest;
+}
+
 function renameKeys(o: Record<string, unknown>, keys: Record<string, string>): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(o)) {
@@ -122,7 +129,9 @@ export function migrateSettings(raw: unknown): Partial<Settings> {
   if (!isObject(raw)) return {};
   const s = renameKeys(raw, SETTINGS_KEYS);
   if (Array.isArray(s.jobs))
-    s.jobs = s.jobs.filter(isObject).map((j) => cleanLocal(cleanRetryOf(legacyError(renameKeys(j, JOB_KEYS)))));
+    s.jobs = s.jobs
+      .filter(isObject)
+      .map((j) => cleanNote(cleanLocal(cleanRetryOf(legacyError(renameKeys(j, JOB_KEYS))))));
   if ("coverUrls" in s) s.coverUrls = cleanCoverUrls(s.coverUrls);
   if ("listRecipes" in s) s.listRecipes = cleanListRecipes(s.listRecipes);
   // Installations from before the note format setting keep writing German notes (issue #1).

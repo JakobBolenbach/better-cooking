@@ -5,7 +5,7 @@ import { fieldName, type Hit } from "../search";
 import type { Job, RecipeView } from "../types";
 import { JobCard, syncProp } from "./jobs";
 import { FailureCard } from "./failureCard";
-import { OrphanCard, type ImproveHost } from "./improveBanner";
+import { OrphanCard, type ImproveHost, type ReviewTarget } from "./improveBanner";
 import type { JobActions } from "./jobActions";
 import { Image, type List, StatusBadge, Stars, timeShort, importStateLabel } from "./shared";
 import { Icon } from "./icons";
@@ -37,6 +37,8 @@ export function Overview(p: {
   orphans?: ImproveHost["orphans"];
   onOrphan?: ImproveHost["onOrphan"];
   onOpenNote?: (path: string) => void;
+  /** After "View and apply" on a card: open this recipe with its review of this proposal (#171). */
+  onReview?: (target: ReviewTarget) => void;
   onView: () => void;
   total: number;
   folder?: string;
@@ -153,7 +155,14 @@ export function Overview(p: {
               <ul class="rz-raster" aria-label={tr("improveOrphansHeading")}>
                 {p.orphans.map((o) => (
                   <li key={o.path}>
-                    <OrphanCard o={o} onAct={(what) => p.onOrphan?.(o.path, what)} onOpen={p.onOpenNote} />
+                    <OrphanCard
+                      o={o}
+                      onAct={async (what) => {
+                        const r = await p.onOrphan?.(o.path, what);
+                        if (r) p.onReview?.(r);
+                      }}
+                      onOpen={p.onOpenNote}
+                    />
                   </li>
                 ))}
               </ul>

@@ -25,6 +25,7 @@ import { RecipeDialogs, type RecipeDialog } from "./recipeDialogs";
 import { nextStep } from "../tapZones";
 import { language, tr } from "../i18n";
 import type { AppProps } from "./appProps";
+import type { ProposalView } from "./improveBanner";
 import type { JobActions } from "./jobActions";
 
 export type { AppProps };
@@ -44,7 +45,7 @@ export function App(p: AppProps) {
   const [importOpen, setImportOpen] = useState(!!p.start?.importRecipe);
   const [timersOpen, setTimersOpen] = useState(false); // the list of the timer bubble (src/ui/timerBar.tsx)
   const [viewOpen, setViewOpen] = useState(!!p.start?.view);
-  const [dialog, setDialog] = useState<{ kind: RecipeDialog; path: string } | null>(null);
+  const [dialog, setDialog] = useState<{ kind: RecipeDialog; path: string; view?: ProposalView } | null>(null);
   const [attemptFor, setAttemptFor] = useState<string | null>(
     p.start?.attempt && p.start.recipe ? p.start.recipe : null,
   );
@@ -239,6 +240,10 @@ export function App(p: AppProps) {
             orphans={p.improve?.orphans}
             onOrphan={p.improve?.onOrphan}
             onOpenNote={p.onOpenNote}
+            onReview={({ review, view }) => {
+              setOpenPath(review);
+              setDialog({ kind: "improve", path: review, view });
+            }}
             onView={() => setViewOpen(true)}
             total={visible.length}
             folder={p.folder}
@@ -350,6 +355,7 @@ export function App(p: AppProps) {
           refetch={p.refetch}
           feedback={p.feedback}
           improve={p.improve?.api}
+          improveView={dialog?.view}
           deleteRecipe={p.deleteRecipe}
           edit={
             p.edit && {

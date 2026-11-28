@@ -127,7 +127,7 @@ describe("a proposal without a note that another device may still sync (#156)", 
     later(3);
     await s.service.handle(PROPOSAL);
     expect(s.service.orphanList()).toEqual([
-      { path: PROPOSAL, job: "rz-m1-0001", title: "Rote Linsensuppe", kind: "waiting" },
+      { path: PROPOSAL, job: "rz-m1-0001", title: "Rote Linsensuppe", kind: "waiting", since: Date.now() - 3 * 60_000 },
     ]);
     const r = await s.service.orphan(PROPOSAL, "save");
     expect(r.ok).toBe(false);
@@ -147,7 +147,7 @@ describe("a proposal without a note that another device may still sync (#156)", 
     expect(await s.service.orphan(PROPOSAL, "save")).toMatchObject({ ok: true });
   });
 
-  it("ends as an unexpected card after the waiting time when a note with the same source exists, and links to it", async () => {
+  it("ends as a card that can be applied after the waiting time when a note with the same source exists, and links to it", async () => {
     const s = setup({ [PROPOSAL]: withSource(), [NOTE]: sameSource() }, []);
     await s.service.handle(PROPOSAL);
     later(3);
@@ -159,8 +159,8 @@ describe("a proposal without a note that another device may still sync (#156)", 
         path: PROPOSAL,
         job: "rz-m1-0001",
         title: "Rote Linsensuppe",
-        kind: "unexpected",
-        note: { path: NOTE, title: "Linsensuppe" },
+        kind: "diverged",
+        note: { path: NOTE, title: "Linsensuppe", job: "rz-alt-0000" },
       },
     ]);
     expect(await s.service.orphan(PROPOSAL, "save")).toMatchObject({ ok: false });
@@ -178,7 +178,8 @@ describe("a proposal without a note that another device may still sync (#156)", 
   });
 
   it("takes the normal way when the note with the job ID arrives meanwhile (applied on the device that started the job)", async () => {
-    const s = setup({ [PROPOSAL]: withSource(), [NOTE]: sameSource() });
+    // The job is known here and still open (started just now).
+    const s = setup({ [PROPOSAL]: withSource(), [NOTE]: sameSource() }, [job({ since: Date.now() })]);
     await s.service.handle(PROPOSAL);
     later(3);
     await s.service.handle(PROPOSAL);
@@ -206,7 +207,8 @@ describe("a proposal without a note that another device may still sync (#156)", 
 
 describe("a proposal without a note", () => {
   it("waits for the note to sync before it is a card, and the proposal is untouched meanwhile", async () => {
-    const s = setup({ [PROPOSAL]: proposalText(), [COVER]: "img" });
+    // No job is known here (the job of a known improvement is never saved as a recipe, #171).
+    const s = setup({ [PROPOSAL]: proposalText(), [COVER]: "img" }, []);
     await s.service.handle(PROPOSAL);
     expect(s.service.orphanList()).toEqual([]);
     later(1);
@@ -256,7 +258,7 @@ describe("a proposal without a note", () => {
   });
 
   it("can be saved as a new recipe, with its images and the extra properties of the settings", async () => {
-    const s = setup({ [PROPOSAL]: proposalText(), [COVER]: "img", [TIMELINE]: "<svg/>" });
+    const s = setup({ [PROPOSAL]: proposalText(), [COVER]: "img", [TIMELINE]: "<svg/>" }, []);
     s.plugin.extraProperties = () => [["kontext", "privat"]];
     await s.service.handle(PROPOSAL);
     later(WAIT);
@@ -274,7 +276,7 @@ describe("a proposal without a note", () => {
   });
 
   it("warns about findings of the proposal when it is saved, like a normal import", async () => {
-    const s = setup({ [PROPOSAL]: proposalText().replace("Linsen und Brühe", "<% tp.x %> Linsen") });
+    const s = setup({ [PROPOSAL]: proposalText().replace("Linsen und Brühe", "<% tp.x %> Linsen") }, []);
     await s.service.handle(PROPOSAL);
     later(WAIT);
     await s.service.handle(PROPOSAL);

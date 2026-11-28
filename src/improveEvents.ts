@@ -32,13 +32,16 @@ export function watchVault(p: BetterCookingPlugin, w: Watched) {
   const scan = () => {
     for (const f of app.vault.getMarkdownFiles()) if (isProposalPath(f.path, folder())) w.schedule(f.path);
   };
-  /** A note was renamed: the review of its job follows it. */
+  /** A note was renamed: the review of its job and the path the job remembers (`Job.note`) follow it. */
   const renamed = async (from: string, to: string) => {
     const jobs = p.settings.jobs;
-    if (jobs.some((j) => j.review?.target === from))
-      await p.save({
-        jobs: jobs.map((j) => (j.review?.target === from ? { ...j, review: { ...j.review, target: to } } : j)),
-      });
+    if (!jobs.some((j) => j.review?.target === from || j.note === from)) return;
+    const move = (j: (typeof jobs)[number]) => ({
+      ...j,
+      ...(j.note === from ? { note: to } : {}),
+      ...(j.review?.target === from ? { review: { ...j.review, target: to } } : {}),
+    });
+    await p.save({ jobs: jobs.map((j) => (j.review?.target === from || j.note === from ? move(j) : j)) });
   };
 
   p.registerEvent(

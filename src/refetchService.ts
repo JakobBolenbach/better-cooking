@@ -240,12 +240,13 @@ export async function writeMerged(
 ): Promise<MergeResult> {
   const vault = plugin.app.vault;
   const before = await vault.read(file);
+  if (o.guard && !o.guard(before)) return { kind: "conflict" };
   const plan = planRefetch(before, fresh, o);
   if (plan.text === before) return { kind: plan.changes.length ? "allKept" : "unchanged" };
   const backup = await saveBackup(plugin, file, before, o.today);
   try {
     await vault.process(file, (cur) => {
-      if (cur !== before) throw new ChangedMeanwhile();
+      if (cur !== before || (o.guard && !o.guard(cur))) throw new ChangedMeanwhile();
       return plan.text;
     });
   } catch (e) {

@@ -17,7 +17,6 @@ import {
   socialPlan,
   socialText,
   type FailReason,
-  type RunRule,
 } from "./socialFlow";
 import { pageFailure, socialFailure, stopsAfter, textOutcome, type Failure, type LinkTry } from "./socialOutcome";
 import { recipeWithAi } from "./aiImport";
@@ -42,7 +41,7 @@ export interface SocialContext {
   /** A processor is set up and can take over after a failure (src/socialFlow.ts, `fallback`). */
   fallback: boolean;
   /** When the recipe found is written as a first version (`import: offen`) that the processor improves (ADR 0007, #133). */
-  run?: RunRule;
+  run?: boolean;
   /** The ID of that improvement job, made before; the caller starts the job with it after the note is written. */
   job?: string;
   /** Called with the job ID before the first version is written: the caller remembers the job first (M4). */
