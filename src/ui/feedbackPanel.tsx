@@ -14,9 +14,13 @@ export interface FeedbackApi {
   preview: (path: string, text: string) => Promise<Preview>;
   /** Claude or GitHub: an improvement job with the feedback. */
   send: (path: string, text: string) => Promise<{ ok: boolean; message?: string }>;
+  /** The processor "Improve with …" goes to for this recipe (#171), if the button is offered. */
+  improveWith?: (r: RecipeView) => "claude" | "github" | undefined;
+  /** "Improve with …": an improvement job without a hint (#171). Runs on the user's click only. */
+  improve?: (path: string) => Promise<{ ok: boolean; message?: string }>;
 }
 
-/** Something to send: the feedback is not empty once it is cleaned. */
+/** Something to send: the feedback is not empty once it is cleaned. A processor takes an empty hint too (#171). */
 export const hasFeedback = (text: string) => cleanFeedback(text) !== "";
 
 type Offered = Exclude<FeedbackWay, { via: "off" }>;
@@ -65,7 +69,7 @@ export function FeedbackPanel(p: {
       <p class="rz-leise">{introOf(way, p.host)}</p>
       <div class="rz-feld">
         <label class="rz-feld-name" for="rz-hinweis-feld">
-          {tr("feedbackLabel")}
+          {tr(way.via === "processor" ? "feedbackLabelOptional" : "feedbackLabel")}
         </label>
         <textarea
           id="rz-hinweis-feld"

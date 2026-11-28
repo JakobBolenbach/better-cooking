@@ -4,6 +4,17 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added
+
+- "Improve with Claude" (or GitHub) in the "⋯" menu and next to the line "Read without AI …" for a recipe that the processor did not read (#171). It sends one improvement run without a hint, only on your click; for a note without a link a short question says first that the recipe text goes to the processor. The feedback dialog also accepts an empty hint when it sends to Claude or GitHub.
+- A proposal that cannot find its note because a sync overwrote the rebinding now gets a card “Improvement for recipe” with "View and apply" and "Discard" instead of waiting forever (#171). "View and apply" changes nothing until you press "Apply" in the review: then the proposal is merged in one step (backup, hand edits protected, Undo). The waiting card says since when it waits and until when at most.
+- The recipe page keeps saying when an improvement ended without a result, whether it was a first version, feedback or "Improve with …" (#171): "Improvement by Claude not started: reason" or "No improvement arrived", with "Retry" and "Close". The line goes away when a new run starts, when you close it, or after 7 days.
+
+### Changed
+
+- With Claude or GitHub set up, every first version from a post is improved afterwards, also with "Automatic" and also when it looks complete (#171). A run can use quota or cost money at the processor; the import dialog says so before sending.
+- A failed or timed-out improvement no longer shows as a second card "Import failed" in the overview once its recipe shows the line (#171).
+
 ## [0.9.3] - 2026-11-28
 
 The ingredients of a step can now be written into the note, so cooking mode shows exactly those, and AI or Claude can correct them; the guessing for older notes is much better. The recipe page says how a recipe was read, and the pull button says what it does.

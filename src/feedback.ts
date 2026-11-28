@@ -5,6 +5,7 @@
 import { INSTRUCTIONS, MAX_MATERIAL } from "./ai";
 import { detectSource, safeSource } from "./source";
 import { BACKUP_FOLDER } from "./folder";
+import type { Processor } from "./processor";
 import type { Recipe } from "./types";
 
 /** At most this many characters of feedback (the dialog counts them). */
@@ -152,6 +153,20 @@ export interface FeedbackCtx {
   ownAi: boolean;
   claude: boolean;
   github: boolean;
+  /** The processor setting: GitHub chosen and set up wins over Claude. */
+  chosen?: Processor;
+}
+
+/**
+ * The processor a feedback hint or "Improve with …" goes to (the one place that chooses, #171): the chosen one if it is
+ * set up, otherwise Claude, then GitHub; null if none is. The own AI is no processor.
+ */
+export function chooseImproveProcessor(
+  chosen: Processor | undefined,
+  ready: { claude: boolean; github: boolean },
+): "claude" | "github" | null {
+  if (chosen === "github" && ready.github) return "github";
+  return ready.claude ? "claude" : ready.github ? "github" : null;
 }
 
 /** What the own AI reads: the page's text, the post's caption (read again), or the note's own text. */
@@ -187,9 +202,8 @@ export function feedbackWays(
   const facebook = material === "note" && !!r.source && detectSource(r.source).kind === "facebook";
   if (ctx.ownAi) return { via: "ai", material, ...(facebook ? { unread: "facebook" as const } : {}) };
   const input = safeSource(r.source) ? ("link" as const) : ("text" as const);
-  if (ctx.claude) return { via: "processor", processor: "claude", input };
-  if (ctx.github) return { via: "processor", processor: "github", input };
-  return { via: "none" };
+  const processor = chooseImproveProcessor(ctx.chosen, ctx);
+  return processor ? { via: "processor", processor, input } : { via: "none" };
 }
 
 /** The recipe as plain text, for a processor that has no source to read (a note without a link). */

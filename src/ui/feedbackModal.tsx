@@ -5,7 +5,7 @@ import { useState } from "preact/hooks";
 import { Modal } from "./shared";
 import { Icon } from "./icons";
 import { ApplyButton, ChangeList, Loading, Warning } from "./changeList";
-import { FeedbackPanel, hasFeedback, type FeedbackApi } from "./feedbackPanel";
+import { FeedbackPanel, type FeedbackApi } from "./feedbackPanel";
 import { useChanges, type Done } from "./useChanges";
 import { tr } from "../i18n";
 import { processorName } from "../processor";
@@ -51,7 +51,7 @@ export function FeedbackModal(p: {
           {offered?.via === "processor" && (
             <SendButton
               processor={offered.processor}
-              disabled={!hasFeedback(text) || s.acting}
+              disabled={s.acting}
               sending={s.acting}
               onClick={() => void s.act(() => p.api.send(p.r.path, text))}
             />

@@ -6,6 +6,7 @@ import type BetterCookingPlugin from "./main";
 import { createNote, ensureFolder, findFolder, freeNoteName, pathTaken } from "./vaultNames";
 import { IMAGE_FOLDER, firstFree, imageNameFor, joinPath } from "./folder";
 import {
+  bindable,
   fingerprintKnown,
   proposalImages,
   readProposal,
@@ -85,6 +86,13 @@ async function take(plugin: BetterCookingPlugin, file: TFile | null, name: strin
   }
 }
 
+/** The merge also binds the note to the proposal's job (#171): `from` is the `auftrag` the note had when the card was built. */
+export interface Bind {
+  from: string | undefined;
+  /** Is something running for the note, or does a review wait on it? (by the `auftrag` it carries now) */
+  busy: (path: string, current: string | undefined) => boolean;
+}
+
 export type MergeOutcome =
   | { kind: "gone" }
   | { kind: "conflict" }
@@ -109,6 +117,7 @@ export async function mergeProposal(
   proposal: TFile,
   target: TFile,
   replace: Part[],
+  bind?: Bind,
 ): Promise<MergeOutcome> {
   if (!fileAt(plugin, proposal.path) || !fileAt(plugin, target.path)) return { kind: "gone" };
   const format = plugin.noteFormat();
@@ -133,7 +142,8 @@ export async function mergeProposal(
     replace,
     unknownEdits: !fingerprintKnown(old),
     via: "processor",
-    improve: { state: read.state, error: read.error, timeline: link },
+    improve: { state: read.state, error: read.error, timeline: link, ...(bind ? { job: read.job } : {}) },
+    guard: bind && ((text) => bindable(text, format, bind.from, (current) => bind.busy(target.path, current))),
   });
   if (result.kind !== "written") for (const m of moves) await m.back();
   if (result.kind === "conflict" || result.kind === "allKept") return { kind: result.kind };

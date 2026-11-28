@@ -5,9 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("obsidian", () => import("./stubs/obsidianFake"));
 vi.mock("../src/notice", () => import("./stubs/obsidianFake"));
 
-import { sendFeedback } from "../src/feedbackService";
+import { improveNow, improveWith, sendFeedback } from "../src/feedbackService";
 import { retryJob } from "../src/jobRetry";
-import { SESSION_ID } from "../src/improveTarget";
+import { SESSION_ID, tidyJobs } from "../src/improveTarget";
 import { parseRecipe } from "../src/parse";
 import { setLanguage } from "../src/i18n";
 import { FOLDER, NOTE, PROPOSAL, firstVersion, job, proposalText, setup } from "./improveFake";
@@ -27,13 +27,21 @@ function host(text: string, jobs: Job[] = [], ready = { ai: false, claude: true,
   const sendJob = vi.fn(
     async (_e: unknown, input: string, p: string, _l?: string, improve?: Improve): Promise<Sent> => {
       seen.push({ reserved: s.plugin.settings.jobs.find((j) => j.id === improve?.id), note: s.text(NOTE) });
-      const j: Job = { id: improve!.id!, input, kind: "x", since: 1, processor: p as "claude", improve: true, device };
+      const j: Job = {
+        id: improve!.id!,
+        input,
+        kind: "x",
+        since: Date.now(),
+        processor: p as "claude",
+        improve: true,
+        device,
+      };
       if (improve?.feedback) j.feedback = improve.feedback;
       s.plugin.settings.jobs = s.plugin.settings.jobs.map((x) => (x.id === j.id ? j : x));
       return { ok: true, message: "gesendet", job: j.id };
     },
   );
-  Object.assign(s.plugin, { processorInfo: () => ({ ready }), sendJob, secret: () => null });
+  Object.assign(s.plugin, { processorInfo: () => ({ ready }), sendJob, secret: () => null, improve: s.service });
   return {
     s,
     sendJob,
@@ -95,12 +103,34 @@ describe("feedback to a processor", () => {
       expect(t.sendJob.mock.calls[0][1]).toContain("- 250 g Linsen");
     }
   });
-  it("a clear refusal removes the reservation and closes the note in the state its content has", async () => {
+  it("a clear refusal closes the note in the state its content has and keeps the job as a failed one with the reason (#171)", async () => {
     const t = host(noJob());
     t.refuse();
     expect(await t.send()).toEqual({ ok: false, message: "Abgelehnt" });
-    expect(t.s.plugin.settings.jobs).toEqual([]);
-    expect(read(t.s.text(NOTE)).importState).toBe("fertig");
+    const jobs = t.s.plugin.settings.jobs;
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0]).toMatchObject({ improve: true, error: "Abgelehnt" });
+    expect(jobs[0]).not.toHaveProperty("starting");
+    expect(read(t.s.text(NOTE))).toMatchObject({ importState: "fertig", job: jobs[0].id });
+    // The page says so (and offers "Retry") until a new run replaces it.
+    expect(t.s.service.mark([{ ...read(t.s.text(NOTE)), imageSrcs: [] }])[0].improveFailed).toEqual({
+      job: jobs[0].id,
+      processor: "claude",
+      kind: "notStarted",
+      why: "Abgelehnt",
+    });
+  });
+  it("a new run replaces the failed one and the line goes away (#171)", async () => {
+    const t = host(noJob());
+    t.refuse();
+    await t.send();
+    const first = t.s.plugin.settings.jobs[0].id;
+    expect((await t.send("neuer Versuch")).ok).toBe(true);
+    const jobs = t.s.plugin.settings.jobs;
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0].id).not.toBe(first);
+    expect(jobs[0].retryOf?.map((o) => o.job)).toEqual([first]);
+    expect(t.s.service.mark([{ ...read(t.s.text(NOTE)), imageSrcs: [] }])[0].improveFailed).toBeUndefined();
   });
   it("no answer at all: the reservation becomes a normal job marked unsure, the note stays 'offen'", async () => {
     const t = host(done());
@@ -138,8 +168,8 @@ describe("feedback to a processor", () => {
     expect(read(t.s.text(NOTE))).toMatchObject({ importState: "offen", job: next[0].id });
   });
   it("refuses without feedback, without a processor, and while an improvement runs or waits", async () => {
-    const a = host(done());
-    expect((await a.send(" \n ")).ok).toBe(false);
+    const a = host(done(), [], { ai: true, claude: false, github: false });
+    expect((await a.send("Ofen")).ok).toBe(false);
     const b = host(done(), [], { ai: false, claude: false, github: false });
     expect(await b.send()).toMatchObject({ message: "Ein Hinweis braucht deine eigene KI oder einen Verarbeiter." });
     const running = host(done(), [job()]);
@@ -214,12 +244,14 @@ describe("Retry of an improvement job", () => {
     expect(t.s.plugin.settings.jobs[0]).toMatchObject({ unsure: true, retryOf: [{ job: "rz-m1-0001" }] });
     expect(t.s.plugin.settings.jobs[0]).not.toHaveProperty("starting");
   });
-  it("a clear refusal keeps the old job and closes the note again", async () => {
+  it("a clear refusal closes the note again and the new failed run replaces the old one (#171)", async () => {
     const t = host(firstVersion(), [failed()]);
     t.refuse();
     expect(await t.retry("rz-m1-0001")).toMatchObject({ ok: false, message: "Abgelehnt" });
-    expect(t.s.plugin.settings.jobs).toEqual([failed()]);
-    expect(read(t.s.text(NOTE)).importState).toBe("fertig");
+    const jobs = t.s.plugin.settings.jobs;
+    expect(jobs).toMatchObject([{ error: "Abgelehnt", retryOf: [{ job: "rz-m1-0001" }] }]);
+    expect(jobs[0].id).not.toBe("rz-m1-0001");
+    expect(read(t.s.text(NOTE))).toMatchObject({ importState: "fertig", job: jobs[0].id });
   });
   it("a late proposal of the first ID is dropped once the new run replaced it", async () => {
     const t = host(firstVersion(), [failed()]);
@@ -240,5 +272,166 @@ describe("Retry of an improvement job", () => {
     expect(await t.retry("rz-n-0001")).toMatchObject({ ok: true });
     expect(t.s.plugin.settings.jobs.map((j) => j.id)).toEqual(["rz-n-0002"]);
     expect(t.s.plugin.settings.jobs[0]).toMatchObject({ retryOf: [{ job: "rz-n-0001" }] });
+  });
+});
+
+describe("an empty hint and 'Improve with …' (#171)", () => {
+  const both = { ai: true, claude: true, github: false };
+  it("feedback to a processor may be empty: a run without a hint", async () => {
+    const t = host(done());
+    expect((await t.send("  \n ")).ok).toBe(true);
+    const [, , , , improve] = t.sendJob.mock.calls[0];
+    expect(improve!.feedback).toBeUndefined();
+    expect(t.s.plugin.settings.jobs[0]).not.toHaveProperty("feedback");
+    expect(read(t.s.text(NOTE))).toMatchObject({ importState: "offen", job: t.s.plugin.settings.jobs[0].id });
+  });
+  it("sends an improvement job without a hint to Claude, also when the own AI is set up", async () => {
+    const t = host(done().replace(/import_weg:.*\n/, ""), [], both);
+    const r = await improveNow(t.s.plugin as never, NOTE);
+    expect(r).toEqual({ ok: true, message: "Claude verbessert „Linsensuppe“, das dauert ein paar Minuten." });
+    const [e, input, processor, , improve] = t.sendJob.mock.calls[0];
+    expect(e).toMatchObject({ kind: "webseite" });
+    expect(input).toBe("https://example.org/r");
+    expect(processor).toBe("claude");
+    expect(improve!.feedback).toBeUndefined();
+    expect(t.s.plugin.settings.jobs).toMatchObject([{ improve: true, processor: "claude", id: improve!.id }]);
+    expect(read(t.s.text(NOTE))).toMatchObject({ importState: "offen", job: improve!.id });
+  });
+  it("goes to GitHub with the words for it when only GitHub is set up", async () => {
+    const t = host(done(), [], { ai: false, claude: false, github: true });
+    expect(await improveNow(t.s.plugin as never, NOTE)).toMatchObject({
+      ok: true,
+      message: expect.stringContaining("nach dem nächsten Git-Sync") as string,
+    });
+    expect(t.sendJob.mock.calls[0][2]).toBe("github");
+  });
+  it("a clear refusal closes the note and leaves the failed job for the line on the page", async () => {
+    const t = host(done());
+    t.refuse("Token abgelehnt");
+    expect(await improveNow(t.s.plugin as never, NOTE)).toEqual({ ok: false, message: "Token abgelehnt" });
+    expect(t.s.plugin.settings.jobs).toMatchObject([{ error: "Token abgelehnt" }]);
+    expect(read(t.s.text(NOTE)).importState).toBe("fertig");
+  });
+  it("refuses a note that the processor read, while something runs or waits, and without a processor", async () => {
+    const byProcessor = host(
+      done()
+        .replace(/import_hash:.*\n/, "")
+        .replace(/import_weg:.*\n/, ""),
+    );
+    expect(await improveNow(byProcessor.s.plugin as never, NOTE)).toEqual({
+      ok: false,
+      message: "Dieses Rezept hat Claude oder GitHub schon gelesen.",
+    });
+    const running = host(done(), [job()]);
+    expect(await improveNow(running.s.plugin as never, NOTE)).toMatchObject({
+      ok: false,
+      message: expect.stringContaining("läuft schon eine Verbesserung") as string,
+    });
+    const none = host(done(), [], { ai: true, claude: false, github: false });
+    expect(await improveNow(none.s.plugin as never, NOTE)).toMatchObject({ ok: false });
+    for (const t of [byProcessor, running, none]) expect(t.sendJob).not.toHaveBeenCalled();
+  });
+  it("a second click while the first is on its way does nothing", async () => {
+    const t = host(done());
+    await Promise.all([improveNow(t.s.plugin as never, NOTE), improveNow(t.s.plugin as never, NOTE)]);
+    expect(t.sendJob).toHaveBeenCalledTimes(1);
+  });
+  it("improveWith: the processor for a recipe that is offered the button, nothing for others", () => {
+    const t = host(done(), [], both);
+    const view = { ...read(t.s.text(NOTE)), imageSrcs: [] };
+    expect(improveWith(t.s.plugin as never, view)).toBe("claude");
+    expect(improveWith(t.s.plugin as never, { ...view, translationOf: "X" })).toBeUndefined();
+    expect(improveWith(t.s.plugin as never, { ...view, improving: {} })).toBeUndefined();
+    const none = host(done(), [], { ai: true, claude: false, github: false });
+    expect(improveWith(none.s.plugin as never, view)).toBeUndefined();
+  });
+});
+
+describe("the job remembers its note, and ended jobs go after a week (#171)", () => {
+  it("a run for a note remembers the note's path, whether it is accepted or refused", async () => {
+    const ok = host(done());
+    await improveNow(ok.s.plugin as never, NOTE);
+    expect(ok.s.plugin.settings.jobs).toMatchObject([{ note: NOTE }]);
+    const refused = host(done());
+    refused.refuse();
+    await improveNow(refused.s.plugin as never, NOTE);
+    expect(refused.s.plugin.settings.jobs).toMatchObject([{ note: NOTE, error: "Abgelehnt" }]);
+  });
+
+  it("follows a rename of the note, like the target of a review", async () => {
+    const t = host(done());
+    await improveNow(t.s.plugin as never, NOTE);
+    t.s.service.start();
+    const to = `${FOLDER}/Neu.md`;
+    t.s.store.set(to, t.s.text(NOTE));
+    t.s.fire("rename", { path: to }, NOTE);
+    await vi.waitFor(() => expect(t.s.plugin.settings.jobs[0].note).toBe(to));
+  });
+
+  it("a failed or timed-out improvement job is tidied up after 7 days, a younger one and one in review stay", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-10T10:00:00Z"));
+    const day = 24 * 3_600_000;
+    const old = Date.now() - 8 * day;
+    const young = Date.now() - 6 * day;
+    const review = { proposal: "p", target: "t" };
+    const jobs = [
+      job({ id: "rz-a-0001", since: old, error: "x" }),
+      job({ id: "rz-a-0002", since: old, timedOut: true }),
+      job({ id: "rz-a-0003", since: young, error: "x" }),
+      job({ id: "rz-a-0004", since: old, error: "x", review }),
+      job({ id: "rz-a-0005", since: old, error: "x", improve: undefined }),
+    ];
+    const s = host(done(), jobs).s;
+    await tidyJobs(s.plugin as never, () => false);
+    expect(s.plugin.settings.jobs.map((j) => j.id)).toEqual(["rz-a-0003", "rz-a-0004", "rz-a-0005"]);
+  });
+
+  it("Retry of a note without a link sends the text of the note as it is now, not the text of the first try (N5)", async () => {
+    const noLink = done().replace(/^quelle:.*\n/m, "");
+    const t = host(noLink, [job({ errorKey: "noImprovementArrived", input: "alter Text der ersten Fassung" })]);
+    expect((await t.retry("rz-m1-0001")).ok).toBe(true);
+    const input = t.sendJob.mock.calls[0][1];
+    expect(input).toContain("# Linsensuppe");
+    expect(input).not.toContain("alter Text");
+    expect(t.sendJob.mock.calls[0][0]).toMatchObject({ kind: expect.not.stringMatching(/webseite/) as string });
+  });
+});
+
+describe("a proposal that is here blocks Retry, and the line does not show (R4)", () => {
+  it("Retry is refused while a proposal of the run was seen or waits for a look; nothing is sent", async () => {
+    const t = host(firstVersion(), [job({ device: "d2", errorKey: "noImprovementArrived" })]);
+    t.s.store.set(PROPOSAL, proposalText());
+    await t.s.service.handle(PROPOSAL);
+    expect(t.s.service.proposals()).toHaveLength(1);
+    const before = structuredClone(t.s.plugin.settings.jobs);
+    expect(await t.retry("rz-m1-0001")).toEqual({
+      ok: false,
+      message:
+        "Für dieses Rezept liegt schon eine Verbesserung bereit. Sieh sie dir an, bevor du es noch einmal versuchst.",
+    });
+    expect(t.sendJob).not.toHaveBeenCalled();
+    expect(t.s.plugin.settings.jobs).toEqual(before);
+  });
+
+  it("a note with a banner or a seen proposal shows no line of an ended improvement", async () => {
+    const t = host(firstVersion(), [job({ device: "d2", errorKey: "noImprovementArrived", timedOut: true })]);
+    const view = { ...read(t.s.text(NOTE)), imageSrcs: [] };
+    expect(t.s.service.mark([view])[0].improveFailed).toMatchObject({ kind: "timedOut" });
+    t.s.store.set(PROPOSAL, proposalText());
+    await t.s.service.handle(PROPOSAL);
+    expect(t.s.service.mark([view])[0].improveFailed).toBeUndefined();
+  });
+
+  it("the 7-day tidy-up keeps a job whose proposal is seen here", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-10T10:00:00Z"));
+    const old = Date.now() - 8 * 24 * 3_600_000;
+    const s = host(done(), [
+      job({ id: "rz-a-0001", since: old, error: "x" }),
+      job({ id: "rz-a-0002", since: old, error: "x" }),
+    ]).s;
+    await tidyJobs(s.plugin as never, (id) => id === "rz-a-0002");
+    expect(s.plugin.settings.jobs.map((j) => j.id)).toEqual(["rz-a-0002"]);
   });
 });

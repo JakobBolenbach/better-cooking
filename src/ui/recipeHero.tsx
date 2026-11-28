@@ -9,6 +9,9 @@ import { tr } from "../i18n";
 import { findingsText } from "../importCheck";
 import { ImproveBanner } from "./improveBanner";
 import { ImprovingLine } from "./improvingLine";
+import { ImproveFailedLine } from "./improveFailedLine";
+import { shownError } from "../improveOffer";
+import { processorName } from "../processor";
 import type { SyncRun } from "../importSync";
 import { readWayKey, wayOfNote } from "../readWay";
 
@@ -21,6 +24,10 @@ export function RecipeHero(p: {
   improve?: { onClick?: () => void };
   /** "Pull now" for the improvement job of a first version (#133). */
   onSyncNow?: SyncRun;
+  /** The improvement could not be started (#171): "Retry" and closing the line. */
+  onFailed?: { retry: () => Promise<void>; close: () => void };
+  /** "Improve with …" next to the line that says how the recipe was read (#171). */
+  improveNow?: { processor: "claude" | "github"; onClick: () => void };
 }) {
   const { r } = p;
   const host = r.source ? hostOf(r.source) : undefined;
@@ -79,14 +86,23 @@ export function RecipeHero(p: {
             {way && (
               <span class="rz-weg">{tr(r.translationOf && way === "ai" ? "readTranslated" : readWayKey(way))}</span>
             )}
+            {way && p.improveNow && (
+              <button type="button" class="rz-knopf rz-knopf-klein" onClick={p.improveNow.onClick}>
+                <Icon n="funken" large={14} />
+                {tr("improveNowMenu", { processor: processorName(p.improveNow.processor) })}
+              </button>
+            )}
           </p>
+        )}
+        {r.improveFailed && !r.improving && p.onFailed && (
+          <ImproveFailedLine failed={r.improveFailed} onRetry={p.onFailed.retry} onClose={p.onFailed.close} />
         )}
         {r.improving && <ImprovingLine improving={r.improving} onSyncNow={p.onSyncNow} />}
         {!r.improving && r.importState && r.importState !== "fertig" && (
           <p class="rz-hinweis rz-hinweis-warn">
             <Icon n="warnung" large={16} />
             {tr("importState", { state: importStateLabel(r.importState) })}
-            {r.importError ? `: ${r.importError}` : ""}
+            {shownError(r) ? `: ${shownError(r)}` : ""}
           </p>
         )}
         {p.improve && <ImproveBanner onView={p.improve.onClick} />}

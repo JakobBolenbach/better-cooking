@@ -5,6 +5,7 @@ import { Notice, type TFile } from "obsidian";
 import type BetterCookingPlugin from "./main";
 import {
   applyFailed,
+  type Bind,
   fileAt,
   mergeProposal,
   planProposal,
@@ -14,9 +15,11 @@ import {
 } from "./improveApply";
 import { failureReason } from "./importFailure";
 import type { Orphan, Proposal } from "./improve";
-import { closeUnimproved } from "./improve";
+import { bindable, closeUnimproved, improvementBusy } from "./improve";
 import { writeIfChanged } from "./improveTarget";
 import type { Preview } from "./refetch";
+import { noticeWithAction } from "./notice";
+import type { ProposalView, ReviewTarget } from "./ui/improveBanner";
 import type { Part } from "./fingerprint";
 import { tr } from "./i18n";
 import type { Job } from "./types";
@@ -30,20 +33,37 @@ export interface ReviewHost {
   /** The proposal is dealt with: forget it. */
   forget: (path: string) => void;
   dropJob: (id: string) => Promise<void>;
+  /** Look at the proposal again soon (its note changed under a card). */
+  recheck: (path: string) => void;
 }
 
 type Done = { ok: boolean; message?: string };
 
-function proposalOf(h: ReviewHost, targetPath: string): { proposal: TFile; target: TFile; job: string } | undefined {
-  const job = h.reviewOf(targetPath);
+/**
+ * The proposal for a note: the one a job holds for review or, without a review, the one on a "diverged" card (#171).
+ * `bind` is set for the latter: applying it also binds the note to the proposal's job.
+ */
+function proposalOf(
+  h: ReviewHost,
+  targetPath: string,
+  view?: ProposalView,
+): { proposal: TFile; target: TFile; job: string; bind?: Bind } | undefined {
   const target = fileAt(h.plugin, targetPath);
+  if (view) {
+    // Opened from a card: exactly that proposal for that note, with the `auftrag` the note had when it was looked at.
+    const card = h.orphanAt(view.proposal);
+    const proposal = card && fileAt(h.plugin, card.path);
+    if (!card || card.kind !== "diverged" || card.note?.path !== targetPath || !target || !proposal) return undefined;
+    return { proposal, target, job: card.job, bind: { from: view.from, busy: busyOn(h) } };
+  }
+  const job = h.reviewOf(targetPath);
   const proposal = job?.review ? fileAt(h.plugin, job.review.proposal) : null;
   return job && target && proposal ? { proposal, target, job: job.id } : undefined;
 }
 
 /** What the review dialog shows: the changes the proposal would make, hand edits marked. Writes nothing. */
-export async function previewProposal(h: ReviewHost, targetPath: string): Promise<Preview> {
-  const at = proposalOf(h, targetPath);
+export async function previewProposal(h: ReviewHost, targetPath: string, view?: ProposalView): Promise<Preview> {
+  const at = proposalOf(h, targetPath, view);
   const plan = at && (await planProposal(h.plugin, at.proposal, at.target));
   if (!plan) return { ok: false, message: tr("improveGone") };
   return { ok: true, changes: plan.changes, via: "proposal", edited: plan.plan.edited, details: plan.details };
@@ -54,17 +74,34 @@ export async function applyReview(
   h: ReviewHost,
   targetPath: string,
   replace: Part[],
+  view?: ProposalView,
 ): Promise<Done & { stale?: boolean }> {
-  const at = proposalOf(h, targetPath);
+  const at = proposalOf(h, targetPath, view);
   if (!at) return { ok: false, message: tr("improveGone") };
   try {
-    const r = await mergeProposal(h.plugin, at.proposal, at.target, replace);
+    const r = await mergeProposal(h.plugin, at.proposal, at.target, replace, at.bind);
     if (r.kind === "gone") return { ok: false, message: tr("improveGone") };
+    if (r.kind === "conflict" && at.bind) {
+      // The note changed or is taken now: nothing was written, the card is looked at again.
+      h.recheck(at.proposal.path);
+      return { ok: false, message: tr("improveApplyChanged") };
+    }
     if (r.kind === "conflict") return { ok: false, message: tr("improveChangedMeanwhile"), stale: true };
     if (r.kind === "allKept") return { ok: false, message: tr("refetchAllKept") };
     // The improvement is done on every device, whoever started the job.
     await h.dropJob(r.job);
     h.forget(at.proposal.path);
+    if (at.bind && r.kind === "written") {
+      // Applied from a card (#171): the note got the proposal's job ID and state with the merge, so Undo is offered like
+      // after an automatic merge; it puts the note back as it was, `auftrag` and state included.
+      const { target } = at;
+      noticeWithAction(
+        tr("improved", { title: r.title }),
+        { label: tr("undo"), run: () => void undoImproved(h.plugin, target, r) },
+        10_000,
+      );
+      return { ok: true };
+    }
     return {
       ok: true,
       message: r.kind === "written" ? tr("refetched", { title: r.title, backup: r.backup }) : tr("refetchNothing"),
@@ -75,8 +112,8 @@ export async function applyReview(
 }
 
 /** "Discard" in the review dialog: the proposal and its images go to the trash, the job is closed. */
-export async function discardReview(h: ReviewHost, targetPath: string): Promise<Done> {
-  const at = proposalOf(h, targetPath);
+export async function discardReview(h: ReviewHost, targetPath: string, view?: ProposalView): Promise<Done> {
+  const at = proposalOf(h, targetPath, view);
   if (!at) return { ok: false, message: tr("improveGone") };
   await trashProposal(h.plugin, at.proposal, at.job);
   // The first version is not improved any more: it stays as "teilweise", like after an undo (only if it still waits).
@@ -87,25 +124,47 @@ export async function discardReview(h: ReviewHost, targetPath: string): Promise<
   return { ok: true, message: tr("improveOrphanDiscarded") };
 }
 
-/** "Save as a new recipe" or "Discard" on a card. An invalid file is only discarded, and nothing else is touched. */
-export async function orphanAction(h: ReviewHost, path: string, what: "save" | "discard"): Promise<Done> {
+/**
+ * "View and apply" on a "diverged" card (#171): nothing is written. It checks that the card still holds (the note carries
+ * the `auftrag` the card saw and nothing is running for it) and hands the note over to the review dialog, which shows the
+ * proposal against the note like any other review. Only "Apply" in the dialog writes (`applyReview`, one merge that binds
+ * the note to the proposal's job with a compare-and-set in the same write); cancelling changes nothing.
+ */
+async function viewDiverged(h: ReviewHost, proposal: TFile, o: Orphan): Promise<Done & Partial<ReviewTarget>> {
+  const note = o.note && fileAt(h.plugin, o.note.path);
+  if (!o.note || !note) return { ok: false, message: tr("improveGone") };
+  const text = await h.plugin.app.vault.cachedRead(note);
+  if (!bindable(text, h.plugin.noteFormat(), o.note.job, (current) => busyOn(h)(note.path, current))) {
+    h.recheck(proposal.path);
+    return { ok: false, message: tr("improveApplyChanged") };
+  }
+  return { ok: true, review: note.path, view: { proposal: proposal.path, from: o.note.job } };
+}
+
+/** Is something running for the note, or does a review wait on it (`improvementBusy`, by the `auftrag` it carries)? */
+const busyOn = (h: ReviewHost) => (path: string, current?: string) =>
+  improvementBusy(h.plugin.settings.jobs, { path, job: current }) !== undefined;
+
+/** "Save as a new recipe", "Discard" or "View and apply" on a card. An invalid file is only discarded, and nothing else is touched. */
+export async function orphanAction(
+  h: ReviewHost,
+  path: string,
+  what: "save" | "discard" | "view",
+): Promise<Done & Partial<ReviewTarget>> {
   const file = fileAt(h.plugin, path);
   const o = h.orphanAt(path);
   if (!file || !o) return { ok: false, message: tr("improveGone") };
   try {
     // A file with a job ID of its own is cleaned up with its images; an invalid one is only discarded.
     const valid = o.kind !== "invalid";
+    if (what === "view")
+      return o.kind === "diverged" ? await viewDiverged(h, file, o) : { ok: false, message: tr("improveNoSave") };
     // Only a proposal without any note is saved as a recipe: an invalid file and one whose job ID a note carries never are.
-    if (what === "save" && o.kind !== "orphan")
+    const ownJob = h.plugin.settings.jobs.some((j) => j.id === o.job && j.improve);
+    if (what === "save" && (o.kind !== "orphan" || ownJob))
       return {
         ok: false,
-        message: tr(
-          !valid
-            ? "improveInvalidHint"
-            : o.kind === "waiting" || o.kind === "unexpected"
-              ? "improveNoSave"
-              : "improveClaimedHint",
-        ),
+        message: tr(!valid ? "improveInvalidHint" : o.kind === "claimed" ? "improveClaimedHint" : "improveNoSave"),
       };
     let message = tr("improveOrphanDiscarded");
     if (what === "save") {

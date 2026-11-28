@@ -1,5 +1,6 @@
 // Preview without Obsidian: example recipes from tests/fixtures (or REZEPTE_ORDNER) plus examples without an image.
 // Recipe editor: konflikt=1 (the first save answers "changed on another device"). "Fetch again" mock: keinedaten=1 (page without recipe data, AI button).
+// ?startfehler=1 (line of a failed improvement start), ?verbessern=1 ("Improve with Claude"), ?verwaist=abweichend (card to apply), ?quellenlos=1 (recipes without a link: the question before "Improve with …").
 // URL parameters: ?lang=en&notizen=de&theme=dunkel&palette=obsidian|calm&rezept=<Name>&kochen=1&import=1&suche=…&versuch=1&leer=1&ordnerfehlt=1&auftrag=1&erstefassung=1
 // Obsidian mobile: ?mobil=1 (header, navigation bar over the view), &sicher=47,34,0,0 (safe areas top, bottom, left, right),
 // ?einkauf=1 opens the shopping list page with an example list (einkauf=leer: empty list), ?plan=1 the meal plan page (plan=leer: empty plan).
@@ -268,9 +269,17 @@ const orphans = () =>
               ? ("invalid" as const)
               : q.get("verwaist") === "wartet"
                 ? ("waiting" as const)
-                : ("orphan" as const),
+                : q.get("verwaist") === "abweichend"
+                  ? ("diverged" as const)
+                  : ("orphan" as const),
           // ?verwaist=wartet: another device may still sync the note (#156); a note with the same source is linked.
-          ...(q.get("verwaist") === "wartet" ? { note: { path: "Recipes/Focaccia.md", title: "Focaccia" } } : {}),
+          // ?verwaist=abweichend: the note carries another job ID, the proposal can be applied to it (#171).
+          ...(q.get("verwaist") === "wartet"
+            ? { note: { path: "Recipes/Focaccia.md", title: "Focaccia" }, since: Date.now() - 12 * 60_000 }
+            : {}),
+          ...(q.get("verwaist") === "abweichend"
+            ? { note: { path: "Recipes/Focaccia.md", title: "Focaccia", job: "rz-alt" } }
+            : {}),
         },
       ]
     : [];
@@ -293,7 +302,19 @@ function views(): RecipeView[] {
       ...(q.has("erstefassung") && i === 0
         ? { importState: "offen", job: firstVersionJob.id, improving: { job: firstVersionJob } }
         : {}),
+      // ?startfehler=1: the first recipe says that its improvement could not be started (#171).
+      ...(q.has("startfehler")
+        ? {
+            improveFailed: {
+              job: "rz-fehl",
+              processor: "claude" as const,
+              kind: "notStarted" as const,
+              why: "Der Token wurde abgelehnt (401).",
+            },
+          }
+        : {}),
       ...(path === improvePath() ? { improvement: q.has("wartend") ? ("waiting" as const) : ("ready" as const) } : {}),
+      ...(q.has("quellenlos") ? { source: undefined } : {}),
       imageSrc: imageUrl(r.image),
       imageSrcs: r.images.map(imageUrl).filter((x): x is string => !!x),
       timelineSvg: r.timeline ? (fixture.svg as Record<string, string>)[r.timeline] : undefined,
@@ -446,7 +467,7 @@ function renderPreview() {
           return { ok: true };
         },
       },
-      feedback: previewFeedback({ texts, page: mockPage, mode: q.get("feedback") }),
+      feedback: previewFeedback({ texts, page: mockPage, mode: q.get("feedback"), improve: q.has("verbessern") }),
       improve: {
         api: {
           cancel: () => undefined,
