@@ -25,7 +25,7 @@ BRAT then needs a GitHub token to read the repository:
 ## First steps
 
 - Settings → Better Cooking: choose the recipe folder (default `Recipes`). An empty folder is fine.
-- Open the chef's hat in the left sidebar, then **+**: paste the link of a recipe website. Sites with schema.org recipe data (most large recipe sites) are imported without AI or account.
+- Open the chef's hat in the left sidebar, then **Fetch recipe**: paste the link of a recipe website. Sites with schema.org recipe data (most large recipe sites) are imported without AI or account.
 - Recipe notes you write yourself follow [docs/recipe-format.md](recipe-format.md).
 
 ## What to look at

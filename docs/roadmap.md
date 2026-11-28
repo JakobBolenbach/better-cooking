@@ -21,7 +21,7 @@ Same functions as 0.9.3, with documentation and the listing.
 
 - Tested on desktop and phone, beta testers via BRAT (#4, done).
 - README and listing screenshots (done), [user guide](user-guide.md) and [developer guide](developer-guide.md).
-- Improvements after a first version: always ask the processor, an "Improve with …" button, and a way out of "Waiting for another device" (#171, in progress).
+- Improvements after a first version: always asked from the processor, an "Improve with …" button, and a way out of a waiting proposal (#171, done, merged for 1.0).
 - Release 1.0.0, preview scan and submission at community.obsidian.md; before going public: public repository, branch protection, private vulnerability reporting, contributor license agreement (#8).
 
 ## After 1.0

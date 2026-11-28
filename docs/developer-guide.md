@@ -184,26 +184,39 @@ Raise `minAppVersion` only when the code needs it, and then also in `versions.js
 
 ## Community Directory duties
 
-The plugin is submitted at community.obsidian.md. Obsidian reviews against its developer policies and submission requirements. Read the current texts at [docs.obsidian.md](https://docs.obsidian.md) before each submission; this is what they mean for this project.
+Plugins in the Community Directory follow Obsidian's [Developer policies](https://docs.obsidian.md/community-directory/developer-policies) and [Submission requirements for plugins](https://docs.obsidian.md/community-directory/submission-requirements-for-plugins). Plugins that break them are removed. The summary below follows those pages (read 28.11.2026); check them again before each submission, because they can change.
 
-**Developer policies**
+**Developer policies: not allowed**
 
-- **No hidden telemetry.** None at all in this plugin.
-- **Disclose network use, accounts and payments.** The README section "Network use, accounts and privacy" lists every request, what is sent, which accounts are needed and that paid services are optional. Keep it true: a new request is documented in the same pull request.
-- **No self-updating and no remote code.** The plugin never downloads or runs code, and does not update itself. Releases only through GitHub. Development builds that reload the plugin exist only with `pnpm dev`.
-- **License.** The repository carries the license ([PolyForm Noncommercial](../LICENSE), [ADR 0001](adr/0001-license.md)); third-party notices are in `THIRD_PARTY_NOTICES.md`. Do not change them in other work.
-- **No ads, no obfuscated code, no collection of vault content** without the user's action.
+- Obfuscated code that hides its purpose.
+- Dynamic ads loaded over the internet, and static ads outside the plugin's own interface.
+- Client-side telemetry. This plugin has none.
+- Installing or updating itself or its dependencies. Development builds reload the plugin only with `pnpm dev`; release builds never do.
 
-**Submission requirements**
+**Developer policies: allowed only if the README says so**
 
-- A README that says what the plugin does and how to use it, and a manifest `description` of at most 250 characters (CI checks the length), written as a plain description of what the plugin does.
-- A manifest `id` without "obsidian", matching the plugin folder name, and a plugin name without "Obsidian".
-- `minAppVersion` that is true: the lowest version the plugin works with (1.11.4 here, because secret storage needs it), kept in `versions.json`.
-- No Node or Electron APIs (this plugin runs on mobile, `isDesktopOnly` is false). Use Obsidian's APIs (`requestUrl`, `Vault`, `FileManager`) instead.
-- A release with `main.js`, `manifest.json` and `styles.css` whose tag equals the manifest version.
-- Passing the automated review: the `eslint-plugin-obsidianmd` rules, which `pnpm lint` already runs.
+- Payment or an account required for full access. Neither is required here; the optional paid services are named in the README.
+- **Network use:** which remote services are used and why. The README section "Network use, accounts and privacy" lists every request. Keep it true: a new request is documented in the same pull request.
+- Access to files outside the vault, static ads inside the plugin, server-side telemetry (needs a privacy policy link), closed-source code. None of these apply.
 
-The remaining pre-listing tasks (public repository, branch protection, private vulnerability reporting, CLA) are tracked in issue #8 and in the [roadmap](roadmap.md).
+**Developer policies: copyright and licensing**
+
+- A `LICENSE` file that states the license ([PolyForm Noncommercial](../LICENSE), [ADR 0001](adr/0001-license.md)).
+- Comply with the licenses of used code and give the attribution they require (`THIRD_PARTY_NOTICES.md`, `licenses/`).
+- Do not use the "Obsidian" trademark so that the plugin looks first-party. Plugin id and name do not contain it.
+- Forks are only allowed with the original author's approval; this project is not a fork.
+
+**Submission requirements for plugins**
+
+- `fundingUrl` only if the plugin accepts financial support; otherwise it stays out of the manifest (it is not in ours).
+- `minAppVersion` is the lowest version the plugin works with: 1.11.4, because secret storage needs it. Keep it in `versions.json` too.
+- The `description` in the manifest is short (at most 250 characters, checked by CI), starts with an action statement (not "This is a plugin"), ends with a period, has no emoji or special characters and uses correct capitalization ("Markdown", "PDF").
+- Node.js and Electron APIs only on desktop. This plugin runs on mobile (`isDesktopOnly` is false), so it uses Obsidian's and Web APIs (`requestUrl`, `Vault`, `FileManager`, `navigator.clipboard`) and none of `fs`, `crypto` or `os`.
+- Command IDs do not contain the plugin ID; Obsidian adds it.
+- No sample code left from the sample plugin.
+- Beyond the pages: a release with `main.js`, `manifest.json` and `styles.css` whose tag equals the manifest version (the release workflow checks it), and a green automated review, which the `eslint-plugin-obsidianmd` rules in `pnpm lint` anticipate.
+
+The remaining pre-listing tasks (public repository, branch protection, private vulnerability reporting, contributor license agreement) are tracked in issue #8 and in the [roadmap](roadmap.md).
 
 ## Glossary
 

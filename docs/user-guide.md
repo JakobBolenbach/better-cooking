@@ -195,25 +195,24 @@ A recipe fetched by Claude or GitHub shows as an import card with **Fetching …
 
 ## Improvements, review and feedback
 
-> **Target behavior with 1.0.** This section describes how improvements work after [issue #171](https://github.com/JakobBolenbach/better-cooking/issues/171) is merged. Until then the plugin asks for an improvement after a first version only in some cases and has no **Improve with …** button. Terms may change slightly; this guide is checked again after that change.
-
 ### First version and improvement
 
 When you import a social media post and Claude or GitHub is set up, the plugin does not make you wait:
 
 1. It reads the post itself and saves a **first version** at once. The recipe appears in the overview with the badge **Being improved** and a line "Claude is improving this recipe right now. You can already use and edit it." Cook from it, edit it, plan it.
-2. The first version is always only a preview. The processor is asked for a better one in the background, for example because it can watch a video or read the comments. The setting **Instant first version from the post** (on by default) controls this; with it off, the processor gets the link without any reading by the plugin. Each improvement is a run that can use up quota or cost money at the processor.
+2. A first version is only a preview. The processor is always asked for a better one in the background, for example because it can watch a video or read the comments, also with the processor set to Automatic and also when the first version looks complete. The import dialog says so before it sends. Each improvement is a run that can use up quota or cost money at the processor. The setting **Instant first version from the post** (on by default) controls this; with it off, the processor gets the link without any reading by the plugin.
 3. When the improved version arrives, it is applied to the note.
 
 An improvement is never a rewrite behind your back:
 
 - **Your hand edits stay.** The same rules as **Fetch again** apply: parts you edited are kept.
-- **Applied at once** on the device that started the import, if nothing you edited would change. A notice "Improved: …" offers **Undo**.
-- **Otherwise review:** the recipe page shows the banner **Improved version ready** with **Review**. The review lists what would change, with **Replace your edit** per part, and **Apply**.
+- **Applied at once** on the device that started the import, if nothing you edited would change. A notice "Improved: …" offers **Undo** (only while the note is exactly as the improvement left it).
+- **Otherwise review:** the recipe page shows the banner **Improved version ready** with **Review**. The review lists what would change, with **Replace your edit** per part, and **Apply**. An **Undo** follows after applying here too.
 - The old version is always saved in `Vorversionen` first.
-- If no improvement arrives within 20 minutes, the first version stays and the page says so. If the request to the processor could not be started, the recipe page keeps saying so until the next try.
 
-**Improve with Claude / Improve with GitHub.** A recipe that was read without a processor (rules, your own AI or the page data) offers the button **Improve with Claude** (or **Improve with GitHub**, depending on your processor) on the recipe page and in the **⋯** menu. It sends an improvement job without a hint. Use it when a recipe came out thin.
+**Improve with Claude / Improve with GitHub.** A recipe that the processor did not read (read from the page data, by rules or by your own AI) offers **Improve with Claude** (or **Improve with GitHub**) in the **⋯** menu and next to the line "Read without AI …". One click sends one improvement run without a hint. For a note without a source link a short question comes first: the recipe text then goes to the processor (with GitHub it is visible in the Actions run of your repository), and you confirm with **Send to Claude**. The button is not offered for translations, for recipes that Claude or GitHub already read, or while an improvement is running or waits for your look.
+
+**When an improvement does not come.** The recipe page keeps a line: "Improvement by Claude not started: reason" (the request could not be sent) or "No improvement arrived" (nothing came within 20 minutes). The first version stays and is fully usable. **Retry** starts a new run, **Close** hides the line. It also goes away when a new run starts, and after 7 days.
 
 ### Feedback
 
@@ -225,18 +224,14 @@ An improvement is never a rewrite behind your back:
 
 Your feedback is information for the reader, not a command: it may correct facts, it cannot change the reader's task. Feedback is not available for translations and old versions, and not while an improvement of that recipe is running or waits for your review.
 
-### "Waiting for another device"
+### Cards for an improvement without a recipe
 
-Improvements arrive as a small file in the folder `Verbesserungen`. If you started the import on your phone and your computer pulls the file first, the computer does not yet know the recipe it belongs to. It shows a card **Waiting for another device** (and does not create a duplicate recipe). That is normal and usually clears by itself once the other device has synced.
+Improvements arrive as a small file in the folder `Verbesserungen`. If you started the import on your phone and your computer pulls the file first, the computer may not yet know which recipe it belongs to. It then shows a card in the overview instead of creating a duplicate. Which card, and what to do:
 
-What to do:
-
-1. Make sure the device that started the import has synced (open Obsidian there, let Obsidian Git or your sync run).
-2. Wait. The card keeps checking for up to 24 hours.
-3. If the recipe's note already exists but carries a different import ID, for example after two devices edited the same note, the card offers **Review and apply**: it opens the usual review for the improvement. Hand edits are protected, the old version is saved, and you can undo.
-4. **Open recipe** opens the recipe the card belongs to. **Discard** removes the improvement on all devices, including the one that expects it. Only discard if you do not want it.
-
-After 24 hours a proposal that no recipe expects any more is shown as **Not expected any more** or **Recipe not found**. The latter can be saved as a new recipe with **Save as a new recipe**.
+- **Waiting for … , at most until …:** the note that expects the improvement has not arrived here yet, usually because the device that started the import has not synced. The card says since when it waits and until when at most (24 hours). What to do: open Obsidian on the other device and let it sync (Obsidian Git or your sync). **Open recipe** opens the recipe if it exists. **Discard** removes the improvement on all devices, including the one that expects it.
+- **Improvement for "Recipe"** with **View and apply** and **Discard**: the recipe exists but carries another job ID, usually because a sync overwrote the change (for example two devices edited the same note at once). **View and apply** changes nothing until you press **Apply** in the review: then the improvement is merged in one step with a backup, hand edits protected and **Undo**. If the note changed meanwhile, nothing is applied and the card is checked again.
+- **Failed improvement:** the processor reports that the improvement failed. It is not applied; you can discard it. The first version stays.
+- **Recipe not found:** no recipe for this improvement exists any more. If the card offers **Save as a new recipe**, you can keep the improved version as a recipe of its own. If the hint says the recipe is gone, the improvement is not saved as a recipe and can only be discarded.
 
 ## Ingredients per step
 
@@ -345,11 +340,11 @@ Instagram answers only requests that look like a mobile browser, and not always.
 **"No recipe data found" for a website.**
 The page has no recipe data or blocks automated requests. Paste the recipe text instead, or set up a processor (Settings → Processor).
 
-**A card says "Waiting for another device".**
-See ["Waiting for another device"](#waiting-for-another-device). Usually: sync the device that started the import.
+**A card says "Waiting for …" or "Improvement for …".**
+See [Cards for an improvement without a recipe](#cards-for-an-improvement-without-a-recipe). Usually: sync the device that started the import, or use **View and apply**.
 
 **The recipe says "still open" or "Being improved" for a long time.**
-The improvement did not arrive in 20 minutes. The first version stays and is fully usable. Check **View run**, then **Retry**, or work on the recipe by hand.
+The improvement did not arrive in 20 minutes. The first version stays and is fully usable. The recipe page says "No improvement arrived" with **Retry**; **View run** (on the card or line while it runs) shows what the processor did.
 
 **"The note changed in the meantime."**
 Two things changed the same note, for example sync and the editor. Nothing was written. Open the dialog again; the editor lets you choose per part.
