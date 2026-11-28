@@ -2,7 +2,8 @@
 // the processor did not read, and the line that keeps saying that an improvement could not be started. Pure rules,
 // tested in tests/improveOffer.test.ts.
 import { feedbackWays } from "./feedback";
-import { improvementBusy } from "./improve";
+import { bannerFor, improvementBusy, isOpenImprove, markRecipes, reviewJobOf } from "./improve";
+import { tr } from "./i18n";
 import { jobError, jobFailed, type Processor } from "./processor";
 import { wayOfNote } from "./readWay";
 import type { Job, RecipeView } from "./types";
@@ -61,3 +62,19 @@ export const withFailedStart = <R extends { job?: string }>(
     const improveFailed = failedStart(jobs, r);
     return improveFailed ? { ...r, improveFailed } : r;
   });
+
+/**
+ * What the page shows for recipes: the banner for the note a job's review is for (only that note: a copy that carries
+ * the same `auftrag` shows none), "waiting" while another device's job has time to apply its proposal (`waiting`, by
+ * path), a first version that says "offen" without an open job as "teilweise" (no one improves it any more), and the
+ * line of a failed start.
+ */
+export function markPage<R extends RecipeView>(
+  recipes: R[],
+  jobs: readonly Job[],
+  waiting: (path: string) => string | undefined,
+) {
+  const open = new Map<string, Job | undefined>(jobs.filter(isOpenImprove).map((j) => [j.id, j]));
+  const banner = (r: R) => bannerFor(r.job, reviewJobOf(jobs, r.path)?.id, waiting(r.path));
+  return withFailedStart(markRecipes(recipes, { banner, open, reason: tr("improveStale") }), jobs);
+}
