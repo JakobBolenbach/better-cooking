@@ -17,7 +17,7 @@ Beta releases through BRAT.
 
 ## 1.0: Community Directory
 
-Same functions as 0.9.3, with documentation and the listing.
+Same functions as 0.9.3 plus the improvements work of #171, with documentation and the listing.
 
 - Tested on desktop and phone, beta testers via BRAT (#4, done).
 - README and listing screenshots (done), [user guide](user-guide.md) and [developer guide](developer-guide.md).

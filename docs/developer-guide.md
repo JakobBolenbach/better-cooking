@@ -121,7 +121,7 @@ Every plugin import writes `import_hash`, a short hash per imported part (title,
 
 ### Ingredients per step
 
-A step may carry an indented line `Zutaten:` / `Ingredients:` below it. `stepIngredients.ts` reads and writes it and resolves each item to an ingredient line; cooking mode shows exactly those, scaled. Only for a recipe without any such line the plugin guesses from the step's words (`cooking.ts` with `stepWords.ts`, `stepContext.ts`, `stepFilter.ts`). Imports, the own AI, feedback, translations and the editor write the line; the import contract recommends it to processors. Source: [ADR 0009](adr/0009-ingredients-per-step.md).
+A step may carry an indented line `Zutaten:` / `Ingredients:` below it. `stepIngredients.ts` reads and writes it and resolves each item to an ingredient line; cooking mode shows exactly those, scaled. Only for a recipe without any such line the plugin guesses from the step's words (`cooking.ts` with `stepWords.ts`, `stepContext.ts`, `stepFilter.ts`). The own-AI import, feedback with the own AI, translations and the editor write the line, and processors that follow the contract; website (schema.org) and rule-based imports never write it, because it is never read from a web page. Source: [ADR 0009](adr/0009-ingredients-per-step.md).
 
 ### Shopping list and meal plan
 
@@ -191,7 +191,7 @@ Releases are built by CI from a version tag; build output is never committed. No
 
 **What Obsidian reads.** The directory reads `manifest.json` at the head of the default branch, and a user's Obsidian downloads `main.js`, `manifest.json` and `styles.css` from the GitHub release whose tag equals that version ([Submit your plugin](https://docs.obsidian.md/plugins/releasing/submit-plugin)). So `main` always carries the public version, and the release for it must be published. Raise `minAppVersion` only when the code needs it.
 
-**Betas.** Before the listing, the 0.x versions were beta versions that went out straight from `main` (BRAT installs the newest published release of the repository). After 1.0 `main` carries only the public version. For testers a beta lives in a `manifest-beta.json` on `main` with the beta version, plus a pre-release whose tag equals that version (a tag with a hyphen, `1.1.0-beta.1`, becomes a pre-release in the workflow). BRAT reads `manifest-beta.json` if it is present, see the [BRAT documentation](https://github.com/TfTHacker/obsidian42-brat). Not done yet: the release workflow compares the tag with `manifest.json`, so a beta tag needs it to compare with `manifest-beta.json` instead; that is a separate chore pull request before the first beta after 1.0.
+**Betas.** Before the listing, the 0.x versions were beta versions that went out straight from `main` (BRAT installs the newest published release of the repository). After 1.0 `main` carries only the public version. For testers a beta lives in a `manifest-beta.json` on `main` with the beta version, plus a pre-release whose tag equals that version (a tag with a hyphen, `1.1.0-beta.1`, becomes a pre-release in the workflow). BRAT reads `manifest-beta.json` if it is present, see the [BRAT documentation](https://github.com/TfTHacker/obsidian42-brat). Not done yet: the release workflow compares the tag with `manifest.json`, so a beta tag needs it to compare with `manifest-beta.json` instead; that is a separate chore pull request before the first beta after 1.0 ([#175](https://github.com/JakobBolenbach/better-cooking/issues/175)).
 
 ## Community Directory duties
 

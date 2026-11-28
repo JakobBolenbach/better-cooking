@@ -93,7 +93,7 @@ The overview shows recipe cards with photo, time, category, status and rating. O
 - **Imports:** recipes that are still being fetched show as cards at the top, with their state. Failed imports are listed under **Failed imports** with **Open** and **Remove**.
 - **Appearance:** Light, Dark or Automatic, in the sidebar and in Settings. Colors (Settings → Colors): Better Cooking (default), Calm, or the colors and fonts of your Obsidian theme.
 
-Press `Esc` to close the topmost layer: a dialog, then the recipe page, then cooking mode.
+Press `Esc` to close the topmost layer: a dialog, then cooking mode, then the recipe page (cooking mode lies on top of it).
 
 ## The recipe page
 
@@ -113,16 +113,17 @@ Tap a card to open the recipe.
 
 The **⋯** button in the top bar holds the less frequent actions:
 
-| Item                                           | What it does                                                                                                                                                                                                                                                                                      |
-| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Edit**                                       | Opens the recipe editor: title, yield, times, category, ingredients per group, steps (with title, text and ingredients) and tips. Only what you change is written. A notice with **Undo** follows for 10 seconds. If the note changed meanwhile (sync), you choose per part which version counts. |
-| **Fetch again**                                | Reads the source of an imported recipe once more and lists what would change. Nothing is written until you tap **Update**. The old version is saved in `Vorversionen`.                                                                                                                            |
-| **Something wrong? Fetch again with feedback** | Say what is wrong (for example "the oven must be at 200 °C") and the recipe is read again with that hint. See [Feedback](#feedback).                                                                                                                                                              |
-| **Translate**                                  | Writes a translated copy with your own AI, see [Translate](#translate).                                                                                                                                                                                                                           |
-| **Open in Obsidian**                           | Opens the plain note.                                                                                                                                                                                                                                                                             |
-| **Delete recipe**                              | A dialog first lists everything that goes: the note, images no other note uses, older versions, translations and meal plan entries from today on. Nothing happens before you confirm. It also offers to set the recipe to **Discarded** instead.                                                  |
+| Item                                                     | What it does                                                                                                                                                                                                                                                                                      |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Edit**                                                 | Opens the recipe editor: title, yield, times, category, ingredients per group, steps (with title, text and ingredients) and tips. Only what you change is written. A notice with **Undo** follows for 10 seconds. If the note changed meanwhile (sync), you choose per part which version counts. |
+| **Fetch again**                                          | Reads the source of a recipe imported from a recipe website once more (not for social media posts, pasted text or translations) and lists what would change. Nothing is written until you tap **Update**. The old version is saved in `Vorversionen`.                                             |
+| **Something wrong? Fetch again with feedback**           | Say what is wrong (for example "the oven must be at 200 °C") and the recipe is read again with that hint. See [Feedback](#feedback).                                                                                                                                                              |
+| **Improve with Claude** / **Improve with GitHub Action** | Sends one improvement run to your processor, see [Improvements](#improvements-review-and-feedback). Only for a recipe the processor did not read.                                                                                                                                                 |
+| **Translate**                                            | Writes a translated copy with your own AI, see [Translate](#translate).                                                                                                                                                                                                                           |
+| **Open in Obsidian**                                     | Opens the plain note.                                                                                                                                                                                                                                                                             |
+| **Delete recipe**                                        | A dialog first lists everything that goes: the note, images no other note uses, older versions, translations and meal plan entries from today on. Nothing happens before you confirm. It also offers to set the recipe to **Discarded** instead.                                                  |
 
-Which items you see depends on the recipe: for example **Fetch again** needs an imported recipe with a source.
+Which items you see depends on the recipe.
 
 **Your edits are protected.** When you edit a part of an imported recipe by hand, **Fetch again** and improvements mark it "edited by you" and keep it unless you tick **Replace your edit**.
 
@@ -209,7 +210,7 @@ A recipe fetched by Claude or GitHub shows as an import card with **Fetching …
 When you import a social media post and Claude or GitHub is set up, the plugin does not make you wait:
 
 1. It reads the post itself and saves a **first version** at once. The recipe appears in the overview with the badge **Being improved** and, below the source line on the recipe page, a line "Claude is improving this recipe right now. You can already use and edit it." (with **Pull now** and **View run**) Cook from it, edit it, plan it.
-2. A first version is only a preview. The processor is always asked for a better one in the background, for example because it can watch a video or read the comments, also with the processor set to Automatic and also when the first version looks complete. The import dialog says so before it sends. Each improvement is a run that can use up quota or cost money at the processor. The setting **Instant first version from the post** (on by default) controls this; with it off, the processor gets the link without any reading by the plugin.
+2. A first version is only a preview. The processor is always asked for a better one in the background, for example because it can watch a video or read the comments, also with the processor set to Automatic and also when the first version looks complete. The import dialog says so before it sends. Each improvement is a run that can use up quota or cost money at the processor. The setting **Instant first version from the post** (on by default) controls this; with it off, a processor you chose on purpose gets the link without any reading by the plugin, while with Automatic the plugin still reads the post, saves the result and sends only an incomplete one to the processor (without a first version). The setting appears when the processor is Automatic, Claude or GitHub Action and one of them is set up; with None or Own AI a social post is read and saved without a first version.
 3. When the improved version arrives, it is applied to the note.
 
 An improvement is never a rewrite behind your back:
@@ -260,7 +261,7 @@ Cooking mode shows the ingredients of the current step. There are two ways it kn
   - Put the group in brackets when the same ingredient is in several groups ("Salt (Glaze)").
   - `Ingredients: none` says explicitly that the step uses nothing.
   - German notes use `Zutaten:`. Both words are read in every note.
-  - Once one step of a recipe has such a line, steps without one show no ingredients. The recipe editor has a field for it per step, and imports and your own AI write it for you.
+  - Once one step of a recipe has such a line, steps without one show no ingredients. The recipe editor has a field for it per step, and the line is written by the own-AI import, feedback with your AI, translations, the editor and processors that follow the contract. Imports of websites and imports by rules do not write it; for those, cooking mode guesses.
 
 - **Guessed.** For recipes without any such line, the plugin guesses from the words of each step. This works well for simple recipes and can be wrong for recipes where the same ingredient appears in several groups (a dough and a glaze). The editor tells you before you save which mode applies.
 
@@ -327,7 +328,7 @@ Settings → Better Cooking. Some rows only appear when they matter: **Instant f
 | **Model**                               | Own AI: name of the model at the provider.                                                                                                                                      |
 | **AI key**                              | Own AI: your key, stored on this device only. Leave empty for your own server without a key.                                                                                    |
 
-Tokens and keys are entered once per device and never leave it.
+Tokens and keys are entered once per device. They are not synced and are only sent to the service they belong to.
 
 ## Privacy, network and costs
 
