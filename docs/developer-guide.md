@@ -159,6 +159,15 @@ The complete list is in the "Preview without Obsidian" section of [architecture.
 
 **Lint.** `eslint-plugin-obsidianmd` (recommended) is the same rule set the Community Directory uses in its automated review, so a green `pnpm lint` is the best early signal for the submission. Do not disable a rule inline; if a rule is wrong for a case, explain it in the pull request.
 
+**Checking an AI preset (#197).** Presets are data in `src/aiPresets.ts`; model names and addresses age, so check them by hand when you add or change one (tests never use the network). With a throwaway key (never commit it, never paste it into a test or an issue):
+
+1. Settings → Better Cooking → Own AI: choose the provider. Address and model must be filled in as in the table; for LM Studio enter the loaded model's name.
+2. Paste the key (not for Ollama or LM Studio) and click **Test connection**. Expected: "Works: the AI answered with JSON."
+3. Break one thing at a time and read the answer: a wrong key (key rejected), a wrong model name (model unknown), an address with a typo or `/v1` missing (address not found, or not reachable), a local server that is stopped (not reachable).
+4. Import a short pasted recipe text with the processor "Own AI": the note must have ingredients and steps. This is the real proof that the model answers the JSON of the import.
+5. If a provider rejects a request field, do not add a special case to the import: fix `aiRequest` for everyone, or add a flag to the preset in `src/aiPresets.ts`.
+6. Add a recorded answer for a new kind of error to `tests/aiConnectionTest.test.ts` (written by hand, without keys).
+
 **Strings.** All user-visible text lives in `src/strings/`. Add a key to the German dictionary first; the English dictionary is typed against it, so the compiler tells you what is missing. Use sentence case and Obsidian's wording ("Settings", "Community plugins").
 
 ## How we work

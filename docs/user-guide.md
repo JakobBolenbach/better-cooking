@@ -177,7 +177,7 @@ Settings → **Processor** chooses who reads imports:
 - **None (import without AI):** websites are read directly, pasted text by rules. Translating still needs your own AI.
 - **Claude:** sends the link or text to your own scheduled task at Anthropic. Needs your Anthropic account, a **Claude token** and the **Routine ID**.
 - **GitHub Action:** starts a workflow in your own vault repository. Needs a **GitHub token** and the **Repository**.
-- **Own AI:** your own Anthropic key or any OpenAI-compatible server (also a local model such as Ollama), set up under **Own AI** in the settings. It is an option of this setting but not a processor in the sense of the [import contract](import-contract.md): the plugin itself sends the text to the AI, checks the answer and writes the note, so no Git is needed.
+- **Own AI:** your own key at an AI provider or any OpenAI-compatible server (also a local model such as Ollama), set up under **Own AI** in the settings, see [Setting up your own AI](#setting-up-your-own-ai). It is an option of this setting but not a processor in the sense of the [import contract](import-contract.md): the plugin itself sends the text to the AI, checks the answer and writes the note, so no Git is needed.
 
 In this guide **processor** means Claude or the GitHub Action: a service outside the plugin that writes a note into your Git repository. Setting up the routine or the workflow is described in [import-contract.md](import-contract.md); it is a task for people who are comfortable with Git.
 
@@ -324,12 +324,26 @@ Settings → Better Cooking. Some rows only appear when they matter: **Instant f
 | **Open imports**                        | Shown when imports are remembered; **Remove all** forgets them.                                                                                                                 |
 | **Sync during an import**               | Lets Better Cooking ask Obsidian Git to pull while an import by Claude or GitHub waits. Applies to all devices.                                                                 |
 | **Timer volume**                        | Off, Quiet, Normal or Loud, per device. **Play the gong** tries it.                                                                                                             |
-| **Provider**                            | Own AI: Anthropic or OpenAI-compatible (also local, for example Ollama).                                                                                                        |
+| **Provider**                            | Own AI: a preset (OpenAI, Anthropic, Google Gemini, Mistral, OpenRouter, Groq, Ollama, LM Studio) or Other; fills in address and model.                                         |
 | **Address**                             | Own AI: empty means the provider's default; for your own server for example `http://localhost:11434/v1`.                                                                        |
 | **Model**                               | Own AI: name of the model at the provider.                                                                                                                                      |
 | **AI key**                              | Own AI: your key, stored on this device only. Leave empty for your own server without a key.                                                                                    |
+| **Test connection**                     | Own AI: sends one tiny request to the address above, only when you click, and says whether it works.                                                                            |
 
 Tokens and keys are entered once per device. They are not synced and are only sent to the service they belong to.
+
+## Setting up your own AI
+
+Settings → Better Cooking → **Own AI**:
+
+1. Choose your **Provider**. Better Cooking fills in the address and suggests a model; both stay editable below. Under the list it says whether the provider needs a key, with a link to where you get one (the link opens only when you click it). Providers with a local server (Ollama, LM Studio) need no key and no account, only the program running on your computer.
+2. Paste your **AI key** (not for a local server). It is stored on this device only.
+3. Click **Test connection**. It sends one tiny request, no recipe, and answers in plain words: works; key rejected; model unknown at this provider; address not found or not reachable; the AI answered but not with JSON (try another model). Nothing is sent before you click.
+4. Choose **Own AI** under **Processor** (or leave **Automatic**, which uses it if nothing else is set up).
+
+The suggested models are cheap, current models that answer JSON reliably; providers rename them from time to time, so if the test says the model is unknown, look up the current name at your provider. The provider "Other" is for any server with an OpenAI-compatible interface; with "Other" you also see the kind of interface (Anthropic or OpenAI-compatible). With LM Studio, enter the name of the model you loaded. Small local models may chat instead of answering with JSON; the test tells you.
+
+Settings saved before presets existed keep working: the provider is recognised from the interface type and the address, or shown as Other.
 
 ## Privacy, network and costs
 
