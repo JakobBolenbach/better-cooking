@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
+import { versionNotice } from "./notice.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
@@ -32,6 +33,7 @@ for (const [family, pkg, short, weights] of FONTS) {
 }
 const own = fs.readFileSync(path.join(root, "src/plugin.css"), "utf8");
 const header = [
+  `/* ${versionNotice.replaceAll("*/", "* /")} */`,
   "/* Better Cooking. Erzeugt von scripts/build-styles.mjs, nicht von Hand ändern.",
   "   Eingebettete Schriften: Source Serif 4 und IBM Plex Sans, beide unter der SIL Open Font License 1.1;",
   "   Hinweise und Lizenztexte: https://github.com/JakobBolenbach/better-cooking/blob/main/THIRD_PARTY_NOTICES.md */",

@@ -6,7 +6,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ### Changed
 
-- License: from the next version Better Cooking is licensed under the AGPL-3.0-or-later, with commercial licenses on request (#178, [ADR 0010](docs/adr/0010-agpl-with-a-commercial-license-option.md)). Versions up to 1.0.0 stay under the PolyForm Noncommercial License 1.0.0.
+- License: from the next release, and on `main` from this change on, Better Cooking is licensed under the AGPL-3.0-or-later, with commercial licenses on request (#178, [ADR 0010](docs/adr/0010-agpl-with-a-commercial-license-option.md)). Versions up to 1.0.0 stay under the PolyForm Noncommercial License 1.0.0.
 
 ## [1.0.0] - 2026-11-28
 
