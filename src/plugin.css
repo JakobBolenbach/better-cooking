@@ -406,13 +406,36 @@ settings:
 }
 /* Obsidian's tablet rule `.is-tablet button:not(.clickable-icon)` (0,2,1) sets padding on every button and beats the
    reset above (0,1,1) and every own rule of one class plus one element or two classes (#185). So the own button rules
-   do not set `padding` but `--rz-pad` (the reset gives it 0), and this rule, later and as specific as Obsidian's,
-   applies it. The same goes for the links that look like buttons and the static `.rz-zutat` span, which share the
-   classes. tests/css.test.ts keeps a plain `padding` out of the rules of buttons. The other Obsidian rules that reach
-   buttons (height, font-size, `.is-phone .modal ...`) are less specific than the reset or sit in Obsidian's own dialogs. */
-.rz-root button:not(.clickable-icon),
-.rz-root a.rz-knopf,
-.rz-root span.rz-zutat {
+   do not set `padding` but `--rz-pad` (the reset gives it 0), and this rule applies it. Its specificity is (0,3,1):
+   `:is()` takes the highest of its list, which is the button with `:not()`, so also a class in the list counts as
+   (0,1,1). Own rules set no padding any more, so the height costs nothing, and a theme rule as specific as Obsidian's
+   that loads after the plugin does not win either. The list holds the class of every rule that sets `--rz-pad`, because
+   a link or a span with such a class needs it as well (`a.rz-knopf`, `span.rz-zutat`). tests/css.test.ts keeps the list
+   complete and a plain `padding` out of the rules of buttons. The other Obsidian rules that reach buttons (height,
+   font-size, `.is-phone .modal ...`) are less specific than the reset or sit in Obsidian's own dialogs. */
+.rz-root.rz-root
+  :is(
+    button:not(.clickable-icon),
+    .rz-nav-zeile,
+    .rz-knopf,
+    .rz-knopf-klein,
+    .rz-knopf-gross,
+    .rz-chip,
+    .rz-zurueck,
+    .rz-zutat,
+    .rz-zeit,
+    .rz-kugel,
+    .rz-uhr-knopf,
+    .rz-teilen-option,
+    .rz-plan-tag,
+    .rz-sprache,
+    .rz-ek-chip,
+    .rz-ek-text,
+    .rz-ek-erledigt-knopf,
+    .rz-plan-titel,
+    .rz-plan-wahl-zeile,
+    .rz-menue-punkt
+  ) {
   padding: var(--rz-pad);
 }
 /* Obsidian styles `button:not(.clickable-icon):hover` (specificity 0,2,1) and `button:focus-visible` with a grey

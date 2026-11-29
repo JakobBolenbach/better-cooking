@@ -148,42 +148,75 @@ describe("reduced motion", () => {
 });
 
 // Obsidian's `.is-tablet button:not(.clickable-icon)` (0,2,1) sets a padding on every button (#185). It beats the reset
-// (0,1,1) and own rules of one or two classes, so own button rules name their padding in --rz-pad and one rule
-// (0,2,1, after the reset) applies it.
+// (0,1,1) and own rules of one or two classes, so own rules of buttons name their padding in --rz-pad and one rule
+// (at least 0,3,1, after the reset) applies it to all buttons and to the classes that set --rz-pad.
+// Limit: the button classes are the literal ones on <button> tags in src/ui/**/*.tsx.
 describe("button padding against Obsidian's tablet rule", () => {
   const apply = rules.find((r) => /(^|\n)\s*padding:\s*var\(--rz-pad\)/.test(r.body));
   const reset = rules.find((r) => r.selector.replace(/\s+/g, " ") === RESET_SELECTOR);
+  const list = /^([^:]*?)\s*:is\((.*)\)$/s.exec(apply?.selector.replace(/\s+/g, " ") ?? "");
+  // Split the :is() list at the commas outside parentheses.
+  const alternatives: string[] = [];
+  let depth = 0;
+  let from = 0;
+  const inner = list?.[2] ?? "";
+  for (let i = 0; i <= inner.length; i++) {
+    if (inner[i] === "(") depth++;
+    else if (inner[i] === ")") depth--;
+    else if (i === inner.length || (inner[i] === "," && depth === 0)) {
+      alternatives.push(inner.slice(from, i).trim());
+      from = i + 1;
+    }
+  }
 
-  it("has the rule that applies --rz-pad, after the reset, at least as specific as Obsidian's (0,2,1)", () => {
+  it("has the rule that applies --rz-pad, after the reset, with a specificity of at least (0,3,1)", () => {
     expect(buttonClasses.has("rz-knopf")).toBe(true);
     expect(apply).toBeDefined();
     expect(reset).toBeDefined();
+    expect(list).not.toBeNull();
     expect(apply!.at).toBeGreaterThan(reset!.at);
-    for (const one of apply!.selector.split(",")) {
-      const [ids, classes, elements] = specificity(one.trim());
-      expect(ids === 0 && (classes > 2 || (classes === 2 && elements >= 1))).toBe(true);
-    }
-    expect(apply!.selector).toContain("button:not(.clickable-icon)");
+    expect(alternatives).toContain("button:not(.clickable-icon)");
+    // :is() counts as its most specific alternative.
+    const prefix = specificity(list![1]);
+    const top = alternatives
+      .map((a) => specificity(a))
+      .reduce((a, b) => (b[1] > a[1] || (b[1] === a[1] && b[2] > a[2]) ? b : a));
+    const total = [prefix[0] + top[0], prefix[1] + top[1], prefix[2] + top[2]];
+    expect(total[0]).toBe(0);
+    expect(total[1] > 3 || (total[1] === 3 && total[2] >= 1)).toBe(true);
   });
 
   it("gives the buttons --rz-pad: 0 in the reset", () => {
     expect(reset!.body).toMatch(/--rz-pad:\s*0;/);
   });
 
+  it("lists every class of a rule that sets --rz-pad", () => {
+    const missing: string[] = [];
+    let named = 0;
+    for (const r of rules) {
+      if (!/--rz-pad:/.test(r.body)) continue;
+      named++;
+      for (const one of r.selector.split(",")) {
+        const last = one.trim().split(/\s+/).pop()!;
+        if (/^button\b/.test(last)) continue;
+        for (const c of last.matchAll(/\.(rz-[\w-]+)/g))
+          if (!alternatives.includes(`.${c[1]}`)) missing.push(`.${c[1]}`);
+      }
+    }
+    expect(named).toBeGreaterThanOrEqual(20);
+    expect(missing).toEqual([]);
+  });
+
   it("no rule of a button class sets padding directly (use --rz-pad)", () => {
     const bad: string[] = [];
-    let named = 0;
     for (const r of rules) {
       if (r === reset || r === apply) continue;
       const last = r.selector.split(",").map((s) => s.trim().split(/\s+/).pop()!);
       const onButton = last.some(
         (s) => /(^|\W)button\b/.test(s) || [...s.matchAll(/\.(rz-[\w-]+)/g)].some((c) => buttonClasses.has(c[1])),
       );
-      if (!onButton) continue;
-      if (/--rz-pad:/.test(r.body)) named++;
-      if (/(^|[\s;])padding(-[a-z]+)*\s*:/.test(r.body)) bad.push(r.selector.replace(/\s+/g, " "));
+      if (onButton && /(^|[\s;])padding(-[a-z]+)*\s*:/.test(r.body)) bad.push(r.selector.replace(/\s+/g, " "));
     }
-    expect(named).toBeGreaterThanOrEqual(20);
     expect(bad).toEqual([]);
   });
 });
