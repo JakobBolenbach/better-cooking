@@ -25,7 +25,7 @@ export interface ProposalView {
 export interface ImproveApi {
   preview: (path: string, view?: ProposalView) => Promise<Preview>;
   cancel: (path: string) => void;
-  apply: (path: string, replace: Part[], view?: ProposalView) => Promise<Done>;
+  apply: (path: string, replace: Part[], view?: ProposalView, skip?: Part[]) => Promise<Done>;
   discard: (path: string, view?: ProposalView) => Promise<{ ok: boolean; message?: string }>;
 }
 

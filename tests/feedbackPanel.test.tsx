@@ -164,7 +164,7 @@ describe("feedback dialog texts and details", () => {
     expect(t.root.querySelector("label[for=rz-hinweis-feld]")).not.toBeNull();
     expect(document.activeElement).toBe(t.q("textarea"));
   });
-  it("unfolds the new text of a changed part", async () => {
+  it("shows before and after of a changed part", async () => {
     const t = open(
       { via: "ai", material: "page" },
       {
@@ -173,13 +173,19 @@ describe("feedback dialog texts and details", () => {
           changes: [{ part: "steps" as const }],
           via: "ai" as const,
           edited: [],
-          details: { steps: "1. Bei 200 °C backen." },
+          compare: {
+            steps: {
+              before: { kind: "steps" as const, steps: [{ text: "Backen." }] },
+              after: { kind: "steps" as const, steps: [{ title: "Backen", text: "Bei 200 °C backen." }] },
+            },
+          },
         })),
       },
     );
     await type(t.q("textarea"), "Ofen auf 200 °C");
     await click(t.button("Mit meiner KI neu lesen"));
-    expect(t.root.querySelector("details pre")?.textContent).toBe("1. Bei 200 °C backen.");
+    const after = t.root.querySelector(".rz-vn-nachher");
+    expect(after?.querySelector("ol li")?.textContent).toBe("Backen: Bei 200 °C backen.");
   });
   it("reads nothing again when the note changed meanwhile: the list is locked until the next click", async () => {
     const t = open({ via: "ai", material: "page" }, {}, undefined, async () => ({

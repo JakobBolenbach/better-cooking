@@ -66,7 +66,9 @@ export async function previewProposal(h: ReviewHost, targetPath: string, view?: 
   const at = proposalOf(h, targetPath, view);
   const plan = at && (await planProposal(h.plugin, at.proposal, at.target));
   if (!plan) return { ok: false, message: tr("improveGone") };
-  return { ok: true, changes: plan.changes, via: "proposal", edited: plan.plan.edited, details: plan.details };
+  const { changes, compare, unknown, read } = plan;
+  const processor = h.plugin.settings.jobs.find((j) => j.id === read.job)?.processor;
+  return { ok: true, changes, via: "proposal", edited: plan.plan.edited, unknown, processor, compare };
 }
 
 /** Applying from the review dialog: parts edited by hand are replaced only if listed in `replace`. */
@@ -75,11 +77,12 @@ export async function applyReview(
   targetPath: string,
   replace: Part[],
   view?: ProposalView,
+  skip: Part[] = [],
 ): Promise<Done & { stale?: boolean }> {
   const at = proposalOf(h, targetPath, view);
   if (!at) return { ok: false, message: tr("improveGone") };
   try {
-    const r = await mergeProposal(h.plugin, at.proposal, at.target, replace, at.bind);
+    const r = await mergeProposal(h.plugin, at.proposal, at.target, replace, at.bind, skip);
     if (r.kind === "gone") return { ok: false, message: tr("improveGone") };
     if (r.kind === "conflict" && at.bind) {
       // The note changed or is taken now: nothing was written, the card is looked at again.
@@ -87,13 +90,13 @@ export async function applyReview(
       return { ok: false, message: tr("improveApplyChanged") };
     }
     if (r.kind === "conflict") return { ok: false, message: tr("improveChangedMeanwhile"), stale: true };
-    if (r.kind === "allKept") return { ok: false, message: tr("refetchAllKept") };
+    if (r.kind === "allKept") return { ok: false, message: tr(r.noneChosen ? "refetchAllKept" : "refetchAllEdited") };
     // The improvement is done on every device, whoever started the job.
     await h.dropJob(r.job);
     h.forget(at.proposal.path);
-    if (at.bind && r.kind === "written") {
-      // Applied from a card (#171): the note got the proposal's job ID and state with the merge, so Undo is offered like
-      // after an automatic merge; it puts the note back as it was, `auftrag` and state included.
+    if (r.kind === "written") {
+      // Every way of applying offers Undo, like the automatic merge (#176). From a card (#171) the note also got the
+      // proposal's job ID and state with the merge; Undo puts the note back as it was, `auftrag` and state included.
       const { target } = at;
       noticeWithAction(
         tr("improved", { title: r.title }),
@@ -102,10 +105,7 @@ export async function applyReview(
       );
       return { ok: true };
     }
-    return {
-      ok: true,
-      message: r.kind === "written" ? tr("refetched", { title: r.title, backup: r.backup }) : tr("refetchNothing"),
-    };
+    return { ok: true, message: tr("refetchNothing") };
   } catch (e) {
     return { ok: false, message: applyFailed(e) };
   }

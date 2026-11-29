@@ -8,8 +8,8 @@ export function improveHost(service: ImproveService, notify: (message: string) =
     api: {
       preview: (path, view) => service.preview(path, view),
       cancel: (path) => service.cancel(path),
-      apply: async (path, replace, view) => {
-        const r = await service.apply(path, replace, view);
+      apply: async (path, replace, view, skip) => {
+        const r = await service.apply(path, replace, view, skip);
         if (r.ok && r.message) notify(r.message);
         return r;
       },

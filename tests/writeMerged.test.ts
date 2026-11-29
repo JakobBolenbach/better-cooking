@@ -76,8 +76,13 @@ describe("writeMerged", () => {
   it("says allKept, writing nothing, when only your own edits differ", async () => {
     const s = setup(edited);
     const same = { ...first, ingredients: ["4 Eier", "100 g Zucker", "200 g Mehl"] };
-    expect((await writeMerged(s.plugin, s.file, same, { ...o })).kind).toBe("allKept");
+    expect(await writeMerged(s.plugin, s.file, same, { ...o })).toEqual({ kind: "allKept", noneChosen: false });
     expect(s.files.size).toBe(1);
+    // the user chose no part at all: said apart from "the chosen parts were edited"
+    expect(await writeMerged(s.plugin, s.file, same, { ...o, skip: ["ingredients"] })).toEqual({
+      kind: "allKept",
+      noneChosen: true,
+    });
     expect((await writeMerged(s.plugin, s.file, same, { ...o, replace: ["ingredients"] })).kind).toBe("written");
   });
 

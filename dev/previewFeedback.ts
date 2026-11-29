@@ -1,9 +1,8 @@
 // Feedback on a recipe (issue #120) of the preview without Obsidian: the pretend AI answers with the example page
 // (the merge is the real one). ?feedback=ki (default), claude or keine picks the way that is "set up".
 import { feedbackWays, materialOf } from "../src/feedback";
-import { planRefetch } from "../src/refetch";
-import { DEFAULT_FORMAT } from "../src/noteFormat";
-import { parseRecipe, todayIso } from "../src/parse";
+import { reviewPreview } from "./previewReview";
+import { parseRecipe } from "../src/parse";
 import { wayOfNote } from "../src/readWay";
 import type { SchemaRecipe } from "../src/schemaorg";
 import type { FeedbackApi } from "../src/ui/feedbackPanel";
@@ -22,9 +21,8 @@ export function previewFeedback(o: {
     preview: async (path) => {
       await pause(500);
       const text = o.texts.get(path)!;
-      const plan = planRefetch(text, o.page(path), { format: DEFAULT_FORMAT, today: todayIso(), replace: [] });
       const feedback = materialOf(parseRecipe(path, text));
-      return { ok: true as const, changes: plan.changes, via: "ai" as const, feedback, edited: plan.edited };
+      return reviewPreview(text, o.page(path), "ai", {}, { feedback });
     },
     send: async () => {
       await pause(400);
