@@ -32,6 +32,8 @@ describe("button styles in plugin.css", () => {
       const selector = m[2].trim();
       const body = m[3];
       if (/:(hover|active|focus|focus-visible|focus-within)\b/.test(selector)) continue;
+      // The reset rule itself takes Obsidian's background and shadow away from every button (no background at all).
+      if (selector.includes("rz-root-reset")) continue;
       const last = selector.split(",").map((s) => s.trim().split(/\s+/).pop()!);
       const onButton = last.some(
         (s) => /(^|\W)button\b/.test(s) || [...s.matchAll(/\.(rz-[\w-]+)/g)].some((c) => buttonClasses.has(c[1])),

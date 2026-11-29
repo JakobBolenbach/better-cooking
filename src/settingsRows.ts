@@ -4,13 +4,14 @@ import type BetterCookingPlugin from "./main";
 import { DEFAULT_FOLDER, cleanFolder, folderMissing } from "./folder";
 import { tr } from "./i18n";
 
-/** One row: name and description for rendering and search, `render` adds the controls. */
+/** One row: name and description for rendering and search, `render` adds the controls (what it returns is ignored: a
+ * `Setting` is thenable, so it must not stand where `void` is expected). */
 export interface Row {
   name: string;
   desc?: string;
   aliases?: string[];
   visible?: () => boolean;
-  render: (s: Setting) => void;
+  render: (s: Setting) => unknown;
 }
 
 export interface Group {

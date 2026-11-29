@@ -140,8 +140,8 @@ settings:
 */
 
 /* Obsidian sets padding on .view-content; the view needs the full area. */
-.rz-root.view-content {
-  padding: 0 !important;
+.workspace-leaf-content .view-content.rz-root.rz-root {
+  padding: 0;
 }
 
 .rz-root {
@@ -344,10 +344,46 @@ settings:
   color-scheme: dark;
 }
 
-/* ---------- Neutralize Obsidian styles (button and h1–h3 would otherwise get theme colors and centering) ---------- */
+/* ---------- Neutralize Obsidian styles (button and h1–h3 would otherwise get theme colors and centering) ----------
+   The reset lists the properties itself (no `all`), the same ones Obsidian styles on buttons and inputs. */
 .rz-root button.rz-root-reset,
 .rz-root button {
-  all: unset;
+  appearance: none;
+  display: inline;
+  position: static;
+  inset: auto;
+  float: none;
+  z-index: auto;
+  width: auto;
+  height: auto;
+  min-width: auto;
+  min-height: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0 none;
+  border-radius: 0;
+  outline: none;
+  box-shadow: none;
+  background: none;
+  opacity: 1;
+  overflow: visible;
+  transform: none;
+  transition: all 0s ease 0s;
+  animation: none;
+  flex: 0 1 auto;
+  align-items: normal;
+  justify-content: normal;
+  align-self: auto;
+  gap: normal;
+  vertical-align: baseline;
+  text-decoration: none;
+  text-align: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  white-space: inherit;
+  user-select: auto;
   box-sizing: border-box;
   cursor: pointer;
   font: inherit;
@@ -463,8 +499,8 @@ settings:
   .rz-seite {
     display: flex;
   }
-  .rz-app .rz-nur-schmal {
-    display: none !important;
+  .rz-root .rz-app .rz-nur-schmal {
+    display: none;
   }
 }
 @container rz (min-width: 1500px) {
@@ -795,7 +831,44 @@ settings:
   font-size: 16px;
 }
 .rz-root .rz-suche input {
-  all: unset;
+  appearance: none;
+  display: inline;
+  position: static;
+  inset: auto;
+  float: none;
+  z-index: auto;
+  width: auto;
+  height: auto;
+  min-width: auto;
+  min-height: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0 none;
+  border-radius: 0;
+  outline: none;
+  box-shadow: none;
+  background: none;
+  opacity: 1;
+  overflow: visible;
+  transform: none;
+  transition: all 0s ease 0s;
+  animation: none;
+  flex: 0 1 auto;
+  align-items: normal;
+  justify-content: normal;
+  align-self: auto;
+  gap: normal;
+  vertical-align: baseline;
+  text-decoration: none;
+  text-align: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  white-space: inherit;
+  user-select: auto;
+  box-sizing: content-box;
+  cursor: inherit;
   flex: 1;
   min-width: 0;
   color: var(--k-tinte);
@@ -1619,7 +1692,7 @@ settings:
 }
 .rz-zutat.an .rz-zutat-text {
   color: var(--k-leise);
-  text-decoration: line-through;
+  text-decoration-line: line-through;
   text-decoration-color: var(--k-linie-stark);
 }
 .rz-zutat-text {
@@ -2600,9 +2673,9 @@ settings:
   border-color: var(--k-safran);
   background: var(--k-safran-zart);
 }
-.rz-dublette-bild {
+.rz-root .rz-dublette-bild {
   flex: none;
-  width: 64px !important;
+  width: 64px;
   height: 64px;
   border-radius: 10px;
   object-fit: cover;
@@ -2652,12 +2725,13 @@ settings:
   .rz-root .rz-kugel.fertig {
     animation: none; /* the alarm stays visible in colour and text */
   }
-  .rz-root *,
-  .rz-root *::before,
-  .rz-root *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+  /* The root class is repeated to beat every own rule that sets a duration, by specificity alone. */
+  .rz-root.rz-root.rz-root.rz-root *,
+  .rz-root.rz-root.rz-root.rz-root *::before,
+  .rz-root.rz-root.rz-root.rz-root *::after {
+    animation-duration: 0.01ms;
+    animation-iteration-count: 1;
+    transition-duration: 0.01ms;
   }
   .rz-dreht {
     animation: none;
@@ -2803,7 +2877,8 @@ settings:
     width: 1px;
     height: 1px;
     overflow: hidden;
-    clip-path: inset(50%);
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
   }
 }
 .rz-root .rz-ek-notiz {
@@ -2850,7 +2925,44 @@ settings:
   box-shadow: 0 0 0 3px var(--k-akzent-zart);
 }
 .rz-root .rz-ek-feld input {
-  all: unset;
+  appearance: none;
+  display: inline;
+  position: static;
+  inset: auto;
+  float: none;
+  z-index: auto;
+  width: auto;
+  height: auto;
+  min-width: auto;
+  min-height: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0 none;
+  border-radius: 0;
+  outline: none;
+  box-shadow: none;
+  background: none;
+  opacity: 1;
+  overflow: visible;
+  transform: none;
+  transition: all 0s ease 0s;
+  animation: none;
+  flex: 0 1 auto;
+  align-items: normal;
+  justify-content: normal;
+  align-self: auto;
+  gap: normal;
+  vertical-align: baseline;
+  text-decoration: none;
+  text-align: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  white-space: inherit;
+  user-select: auto;
+  box-sizing: content-box;
+  cursor: inherit;
   flex: 1;
   min-width: 0;
   color: var(--k-tinte);
@@ -2990,7 +3102,7 @@ settings:
 }
 .rz-ek-zeile.erledigt .rz-ek-text {
   color: var(--k-leise);
-  text-decoration: line-through;
+  text-decoration-line: line-through;
   text-decoration-color: var(--k-linie-stark);
 }
 .rz-ek-detail {

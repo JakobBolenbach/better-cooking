@@ -57,7 +57,7 @@ export function previewDelete(o: {
   };
   return {
     preview: async (path, translations) => {
-      await new Promise((r) => setTimeout(r, 250));
+      await new Promise((r) => window.setTimeout(r, 250));
       const s = scan(path, translations);
       return {
         ok: true as const,
@@ -83,7 +83,6 @@ export function previewDelete(o: {
           o.lang,
         ),
       );
-      console.log("Gelöscht:", opts.title);
       o.done();
       return { ok: true, deleted };
     },

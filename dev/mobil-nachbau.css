@@ -16,7 +16,7 @@ body.mobil-nachbau {
   right: 0;
   bottom: 0; /* the view reaches under the navigation bar, as in Obsidian */
   top: calc(var(--sim-top) + var(--sim-kopf));
-  height: auto !important;
+  height: auto;
 }
 .mobil-nachbau #root {
   height: 100%;

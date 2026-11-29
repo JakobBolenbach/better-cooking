@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Changed
+
+- Cleaned up the findings of the Community Directory scan of 1.0.0 (#177): no `!important` and no `all: unset` in the styles, no `clip-path`, no promise-returning callbacks in the settings, elements created with `createEl`/`createDiv`. Nothing changes in how Better Cooking looks or behaves. The README now explains why the vault is listed and when the clipboard is used.
+
 ## [1.0.0] - 2026-11-28
 
 First stable version, for the Obsidian Community Directory. The note format is stable from here on. A first version from a post is now always improved by Claude or GitHub when one is set up, any recipe can be improved with one click, and a proposal that lost its note can be reviewed and applied.

@@ -123,7 +123,9 @@ export class BetterCookingSettingTab extends PluginSettingTab {
               await p.save({ [kind]: v.trim() });
               s.setDesc(inUse());
             });
-          this.ctx.onRefresh(() => s.setDesc(inUse()));
+          this.ctx.onRefresh(() => {
+            s.setDesc(inUse());
+          });
         }),
     };
   }
@@ -314,7 +316,9 @@ export class BetterCookingSettingTab extends PluginSettingTab {
       aliases: ["Claude", "GitHub"],
       render: (s) => {
         describe(s);
-        this.ctx.onRefresh(() => describe(s));
+        this.ctx.onRefresh(() => {
+          describe(s);
+        });
         s.addDropdown((d) =>
           d
             .addOptions({
