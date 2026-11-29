@@ -40,6 +40,7 @@ if (mode === "preview") {
   await esbuild.build({
     ...shared,
     entryPoints: ["dev/preview.tsx"],
+    alias: { "bc-fixture": "./dev/fixture.json" },
     outfile: "dev/preview.js",
     format: "iife",
     sourcemap: false,

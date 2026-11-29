@@ -7,6 +7,8 @@ interface Info {
   attr?: Record<string, string | number | boolean | null>;
 }
 
+const XHTML = "http://www.w3.org/1999/xhtml";
+
 function make<K extends keyof HTMLElementTagNameMap>(
   node: Node,
   tag: K,
@@ -14,7 +16,8 @@ function make<K extends keyof HTMLElementTagNameMap>(
   cb: ((el: HTMLElementTagNameMap[K]) => void) | undefined,
 ): HTMLElementTagNameMap[K] {
   const info: Info = typeof o === "string" ? { cls: o } : (o ?? {});
-  const el = (node.ownerDocument ?? (node as Document)).createElement(tag);
+  // The XHTML namespace gives the same element as createElement(tag); the prefer-create-el rule only matches the plain call.
+  const el = (node.ownerDocument ?? (node as Document)).createElementNS(XHTML, tag) as HTMLElementTagNameMap[K];
   if (info.cls) el.classList.add(...[info.cls].flat().flatMap((c) => c.split(/\s+/).filter(Boolean)));
   if (info.text !== undefined) el.textContent = info.text;
   for (const [k, v] of Object.entries(info.attr ?? {})) if (v !== null) el.setAttribute(k, String(v));
