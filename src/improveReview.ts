@@ -16,7 +16,7 @@ import {
 import { failureReason } from "./importFailure";
 import type { Orphan, Proposal } from "./improve";
 import { bindable, closeUnimproved } from "./improve";
-import { improvementBusy } from "./improveBusy";
+import { noteTaken } from "./improveBusy";
 import { writeIfChanged } from "./improveTarget";
 import type { Preview } from "./refetch";
 import { noticeWithAction } from "./notice";
@@ -28,7 +28,7 @@ import type { Job } from "./types";
 /** What the service gives these functions: its plugin and the little state they read or end. */
 export interface ReviewHost {
   plugin: BetterCookingPlugin;
-  /** The job whose proposal waits for review on this note (src/improve.ts `reviewJobOf`). */
+  /** The job whose proposal waits for review on this note (src/improveBusy.ts `reviewFor`: its path and the job ID the note carries). */
   reviewOf: (targetPath: string) => Job | undefined;
   orphanAt: (path: string) => Orphan | undefined;
   /** The proposal is dealt with: forget it. */
@@ -142,9 +142,9 @@ async function viewDiverged(h: ReviewHost, proposal: TFile, o: Orphan): Promise<
   return { ok: true, review: note.path, view: { proposal: proposal.path, from: o.note.job } };
 }
 
-/** Is something running for the note, or does a review wait on it (`improvementBusy`, by the `auftrag` it carries)? */
+/** Is something running for the note, or does a review wait on its path (`noteTaken`)? */
 const busyOn = (h: ReviewHost) => (path: string, current?: string) =>
-  improvementBusy(h.plugin.settings.jobs, { path, job: current }) !== undefined;
+  noteTaken(h.plugin.settings.jobs, { path, job: current });
 
 /** "Save as a new recipe", "Discard" or "View and apply" on a card. An invalid file is only discarded, and nothing else is touched. */
 export async function orphanAction(

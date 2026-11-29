@@ -9,7 +9,7 @@ import {
   withoutFirstVersions,
   withReview,
 } from "../src/improve";
-import { dropImprovement, reviewJobOf } from "../src/improveBusy";
+import { dropForNote, dropImprovement, improvementBusy, reviewFor, reviewJobOf } from "../src/improveBusy";
 import { DEFAULT_FORMAT, makeNoteFormat } from "../src/noteFormat";
 import type { Job } from "../src/types";
 import { syncOpen } from "../src/importSync";
@@ -51,6 +51,30 @@ describe("jobs of improvements", () => {
     const jobs = [job({ improve: true, review: { proposal: "P.md", target: "R/Brot.md" } })];
     expect(reviewJobOf(jobs, "R/Brot.md")?.id).toBe("rz-m-0001");
     expect(reviewJobOf(jobs, "R/Brot 2.md")).toBeUndefined();
+  });
+  it("review: counts for a note only while the note still carries the job ID (#146)", () => {
+    const jobs = [job({ improve: true, review: { proposal: "P.md", target: "R/Brot.md" } })];
+    expect(reviewFor(jobs, { path: "R/Brot.md", job: " rz-m-0001 " })?.id).toBe("rz-m-0001");
+    expect(reviewFor(jobs, { path: "R/Brot.md" })).toBeUndefined();
+    expect(reviewFor(jobs, { path: "R/Brot.md", job: "rz-m-0002" })).toBeUndefined();
+    expect(reviewFor(jobs, { path: "R/Brot 2.md", job: "rz-m-0001" })).toBeUndefined();
+  });
+  it("busy: a review whose note lost its job ID does not block (#146)", () => {
+    const jobs = [job({ improve: true, review: { proposal: "P.md", target: "R/Brot.md" } })];
+    expect(improvementBusy(jobs, { path: "R/Brot.md", job: "rz-m-0001" })).toBe("review");
+    expect(improvementBusy(jobs, { path: "R/Brot.md" })).toBeUndefined();
+    expect(improvementBusy(jobs, { path: "R/Brot.md", job: "rz-m-0002" })).toBeUndefined();
+  });
+  it("delete: a review found by the path goes too, whatever job ID the note had (#146)", () => {
+    const rev = { proposal: "P.md", target: "R/Brot.md" };
+    const jobs = [job({ improve: true, review: rev }), job({ id: "rz-m-0002", improve: true })];
+    const r = dropForNote(jobs, { path: "R/Brot.md", job: "rz-m-0002" });
+    expect(r.jobs).toEqual([expect.objectContaining({ id: "rz-m-0002", dropped: true })]);
+    expect(r.reviews).toEqual([{ ...rev, job: "rz-m-0001" }]);
+    expect(dropForNote(jobs, { path: "R/Brot.md" }).jobs).toHaveLength(1);
+    const same = dropForNote(jobs, { path: "R/Brot.md", job: "rz-m-0001" });
+    expect(same.jobs).toHaveLength(1);
+    expect(same.reviews).toEqual([{ ...rev, job: "rz-m-0001" }]);
   });
   it("retry: a run that a retry replaced is found by retryOf", () => {
     const jobs = [job({ id: "rz-m-0002", retryOf: [{ job: "rz-m-0001" }] })];

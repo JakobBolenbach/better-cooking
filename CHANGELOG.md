@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Fixed
+
+- A waiting improvement whose recipe lost its job ID no longer blocks feedback with a hint to a banner that is not there; it is closed and the proposal stays as a card, and deleting a recipe also removes such a waiting improvement (#146).
+
 ## [1.0.3] - 2026-11-29
 
 The last warning of the community directory scan is gone.

@@ -38,7 +38,8 @@ import {
   type ReviewHost,
 } from "./improveReview";
 import { watchVault } from "./improveEvents";
-import { reviewJobOf } from "./improveBusy";
+import { reviewFor } from "./improveBusy";
+import { stubOf } from "./recipeStubs";
 import type { Part } from "./fingerprint";
 import { tr } from "./i18n";
 import type { ImproveHost, ProposalView } from "./ui/improveBanner";
@@ -108,6 +109,8 @@ export class ImproveService {
    * or a diverged one may link to it).
    */
   private notesChanged(kind: "added" | "changed") {
+    // A note that waits for a review may have lost its `auftrag` (#146): its proposal is looked at again.
+    if (kind === "changed") for (const j of this.jobs) if (j.review) this.schedule(j.review.proposal, SETTLE_MS * 2);
     for (const path of this.unresolved) {
       const card = this.orphans.get(path)?.kind;
       if (kind === "changed" && (card === "orphan" || card === "failed" || card === "gone")) continue;
@@ -299,6 +302,10 @@ export class ImproveService {
   private async noTarget(file: TFile, read: Proposal, title: string, first: number, job: Job | undefined) {
     this.unresolved.add(file.path);
     if (Date.now() - first < GRACE_MS) return this.schedule(file.path, LATER_MS);
+    // A review whose note lost its `auftrag` is closed (#146): the job goes, the proposal stays as a card of its own.
+    const closed = job?.review?.proposal === file.path;
+    if (job && closed) await this.dropJob(job.id);
+    if (closed) job = undefined;
     const mine = startedHere(job, deviceId(this.app));
     const r = await judgeNoNote(this.plugin, { path: file.path, read, title, first, job, mine });
     if (this.stopped) return;
@@ -369,7 +376,10 @@ export class ImproveService {
   private reviewHost(): ReviewHost {
     return {
       plugin: this.plugin,
-      reviewOf: (target) => reviewJobOf(this.jobs, target),
+      reviewOf: (target) => {
+        const note = fileAt(this.plugin, target);
+        return reviewFor(this.jobs, { path: target, job: note ? stubOf(this.plugin, note).job : undefined });
+      },
       orphanAt: (path) => this.orphans.get(path),
       forget: (path) => this.forget(path),
       dropJob: (id) => this.dropJob(id),

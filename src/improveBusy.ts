@@ -30,7 +30,43 @@ export function improvementBusy(
   jobs: readonly Job[],
   note: { path: string; job?: string },
 ): "running" | "review" | undefined {
-  if (jobs.some((j) => j.review?.target === note.path)) return "review";
+  if (reviewFor(jobs, note)) return "review";
   const own = note.job?.trim();
   return own && jobs.some((j) => j.id === own && isOpenImprove(j) && !j.review) ? "running" : undefined;
+}
+
+/**
+ * The one rule for "a valid review of this note" (#146): a review belongs to the path AND the job ID it was made for. A
+ * note that lost or changed its `auftrag` has none (the banner, the busy check and the dialog all ask here), so an old
+ * proposal is never merged into a note that is not its own.
+ */
+export const reviewFor = (jobs: readonly Job[], note: { path: string; job?: string }): Job | undefined => {
+  const own = note.job?.trim();
+  return own ? jobs.find((j) => j.id === own && j.review?.target === note.path) : undefined;
+};
+
+/**
+ * May nothing be applied to this note now (binding it to a proposal's job, #171)? Anything that runs for it counts, and
+ * any review that waits on its path, whatever job ID the note carries: that review may still be looked at (#146).
+ */
+export const noteTaken = (jobs: readonly Job[], note: { path: string; job?: string }): boolean =>
+  reviewJobOf(jobs, note.path) !== undefined || improvementBusy(jobs, note) !== undefined;
+
+/**
+ * The jobs after a note was deleted: its own open improvement job as `dropImprovement` does, and a review that waits on
+ * its path whatever job ID the note carried (#146). `reviews` are the proposals to delete.
+ */
+export function dropForNote(
+  jobs: Job[],
+  note: { path: string; job?: string },
+): { jobs: Job[]; reviews: { proposal: string; target: string; job: string }[] } {
+  const ids = [note.job?.trim(), reviewJobOf(jobs, note.path)?.id].filter((x): x is string => !!x);
+  let left = jobs;
+  const reviews: { proposal: string; target: string; job: string }[] = [];
+  for (const id of new Set(ids)) {
+    const r = dropImprovement(left, id);
+    left = r.jobs;
+    if (r.review) reviews.push({ ...r.review, job: id });
+  }
+  return { jobs: left, reviews };
 }

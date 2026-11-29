@@ -3,7 +3,7 @@
 // tested in tests/improveOffer.test.ts.
 import { feedbackWays } from "./feedback";
 import { bannerFor, markRecipes } from "./improve";
-import { improvementBusy, isOpenImprove, reviewJobOf } from "./improveBusy";
+import { improvementBusy, isOpenImprove, reviewFor } from "./improveBusy";
 import { tr } from "./i18n";
 import { jobError, jobFailed, jobTimedOut } from "./processor";
 import { wayOfNote } from "./readWay";
@@ -98,6 +98,6 @@ export function markPage<R extends RecipeView>(
   seen: (jobId: string) => boolean = () => false,
 ) {
   const open = new Map<string, Job | undefined>(jobs.filter(isOpenImprove).map((j) => [j.id, j]));
-  const banner = (r: R) => bannerFor(r.job, reviewJobOf(jobs, r.path)?.id, waiting(r.path));
+  const banner = (r: R) => bannerFor(r.job, reviewFor(jobs, r)?.id, waiting(r.path));
   return withFailedStart(markRecipes(recipes, { banner, open, reason: tr("improveStale") }), jobs, seen);
 }

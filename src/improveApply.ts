@@ -147,7 +147,10 @@ export async function mergeProposal(
     unknownEdits: !fingerprintKnown(old),
     via: "processor",
     improve: { state: read.state, error: read.error, timeline: link, ...(bind ? { job: read.job } : {}) },
-    guard: bind && ((text) => bindable(text, format, bind.from, (current) => bind.busy(target.path, current))),
+    // Without a bind the note must still carry the proposal's job ID when it is written (#146); with one, `bindable` decides.
+    guard: bind
+      ? (text) => bindable(text, format, bind.from, (current) => bind.busy(target.path, current))
+      : (text) => bindable(text, format, read.job, () => false),
   });
   if (result.kind !== "written") for (const m of moves) await m.back();
   if (result.kind === "conflict") return { kind: "conflict" };

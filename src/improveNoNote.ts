@@ -2,7 +2,7 @@
 // a note of the same source that the proposal can be applied to, or a real orphan. Reads the notes of the recipe
 // folder for a note with the same source; the decision itself is pure (src/improveWait.ts). Used by src/improveService.ts.
 import type BetterCookingPlugin from "./main";
-import { improvementBusy } from "./improveBusy";
+import { noteTaken } from "./improveBusy";
 import type { Orphan, Proposal } from "./improve";
 import { deviceId } from "./importSyncService";
 import { carriesJob } from "./improveTarget";
@@ -31,7 +31,7 @@ export function cardWithoutNote(
 ): { card: Orphan; recheck?: number } {
   const now = Date.now();
   const same = noteOf(recipeStubs(p), o.known, o.source);
-  const busy = !!same && improvementBusy(p.settings.jobs, { path: same.path, job: same.job }) !== undefined;
+  const busy = !!same && noteTaken(p.settings.jobs, { path: same.path, job: same.job });
   const wait = orphanWait({ now, firstSeen: o.firstSeen, job: o.known, sameSource: !!same, busy });
   const base = { path: o.path, job: o.job, title: o.title };
   // Only a proposal that nothing waits for ends here. A failed one is only discarded, never applied or saved; the
