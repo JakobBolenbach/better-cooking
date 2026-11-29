@@ -24,10 +24,9 @@ import { applyPlanEdit, type PlanEdit } from "./planEdit";
 import { planServings } from "./planServings";
 import { parseRecipe, todayIso } from "./parse";
 import { tr } from "./i18n";
+import { errorText } from "./failedText";
 import { joinPath, nameKey } from "./folder";
 import { ensureFolder, findFile } from "./vaultNames";
-
-const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export class ListNotes {
   constructor(private plugin: BetterCookingPlugin) {}
