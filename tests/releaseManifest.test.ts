@@ -13,6 +13,7 @@ import {
   parseVersion,
   planRelease,
 } from "../scripts/release-manifest.mjs";
+import { makeNotice } from "../scripts/notice.mjs";
 
 const manifest = { id: "x", version: "1.0.3", minAppVersion: "1.11.4", description: "Short.", isDesktopOnly: false };
 const beta1 = { ...manifest, version: "1.1.0-beta.1" };
@@ -157,8 +158,9 @@ describe("release plan for a tag", () => {
 
 describe("regular release and manifest-beta.json", () => {
   it("ends a running beta of that version or an earlier one", () => {
-    const next = afterRelease(manifest, beta1, "1.1.0");
+    const next = afterRelease(manifest, beta1, "1.1.0", { "1.0.3": "1.11.4" });
     expect(next.manifest).toEqual({ ...manifest, version: "1.1.0" });
+    expect(next.versions).toEqual({ "1.0.3": "1.11.4", "1.1.0": "1.11.4" });
     expect(next.beta).toEqual(next.manifest);
     expect(afterRelease(manifest, { ...manifest }, "1.0.4").beta.version).toBe("1.0.4");
     expect(afterRelease(manifest, null, "1.0.4").beta.version).toBe("1.0.4");
@@ -167,11 +169,62 @@ describe("regular release and manifest-beta.json", () => {
     const next = afterRelease(manifest, { ...beta1, minAppVersion: "1.12.0" }, "1.1.0");
     expect(next.manifest.minAppVersion).toBe("1.12.0");
     expect(next.beta.minAppVersion).toBe("1.12.0");
+    expect(next.versions["1.1.0"]).toBe("1.12.0");
+  });
+  it("refuses a beta version for a regular release", () => {
+    expect(() => afterRelease(manifest, null, "1.1.0-beta.1")).toThrow(/pnpm version:beta/);
   });
   it("keeps a beta of a later version (hotfix next to a beta)", () => {
     const running = { ...beta1, version: "1.1.0-beta.2", minAppVersion: "1.12.0" };
     const next = afterRelease(manifest, running, "1.0.4");
     expect(next.manifest).toEqual({ ...manifest, version: "1.0.4" });
     expect(next.beta).toEqual({ ...manifest, version: "1.1.0-beta.2", minAppVersion: "1.12.0" });
+  });
+});
+
+describe("betas only through version:beta", () => {
+  const repo = { manifest, pkg: { version: "1.0.3" }, versions: { "1.0.3": "1.11.4" }, beta: { ...manifest } };
+  it("a hyphen in manifest.json, package.json or versions.json is a problem", () => {
+    const m = { ...manifest, version: "1.1.0-beta.1" };
+    expect(
+      checkRepository({
+        ...repo,
+        manifest: m,
+        pkg: { version: "1.1.0-beta.1" },
+        versions: { "1.1.0-beta.1": "1.11.4" },
+        beta: m,
+      }).filter((p) => /version:beta/.test(p)),
+    ).toHaveLength(3);
+    expect(checkRepository({ ...repo, pkg: { version: "1.0.3-beta.1" } }).join()).toMatch(
+      /package\.json.*version:beta/,
+    );
+    expect(checkRepository({ ...repo, versions: { ...repo.versions, "1.1.0-beta.1": "1.11.4" } }).join()).toMatch(
+      /versions\.json.*version:beta/,
+    );
+  });
+});
+
+describe("minAppVersion", () => {
+  it("must be a dotted number, an error instead of NaN", () => {
+    expect(() => compareDotted("1.x", "1.0")).toThrow(/not a version number/);
+    expect(checkBetaManifest(manifest, { ...beta1, minAppVersion: "latest" }).join()).toMatch(/minAppVersion/);
+    expect(() => buildBetaManifest({ ...manifest, minAppVersion: "abc" }, "1.1.0-beta.1")).toThrow(/version number/);
+    expect(
+      checkRepository({
+        manifest: { ...manifest, minAppVersion: "abc" },
+        pkg: { version: "1.0.3" },
+        versions: { "1.0.3": "abc" },
+        beta: { ...manifest, minAppVersion: "abc" },
+      }).join(),
+    ).toMatch(/minAppVersion/);
+  });
+});
+
+describe("licence notice", () => {
+  it("names the given version in the title and the source link", () => {
+    const n = makeNotice("1.1.0-beta.1");
+    expect(n).toContain("Better Cooking 1.1.0-beta.1 |");
+    expect(n).toContain("/tree/1.1.0-beta.1");
+    expect(n).toContain("SPDX-License-Identifier: AGPL-3.0-or-later");
   });
 });

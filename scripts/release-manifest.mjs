@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 
 const VERSION = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*))?$/;
 const BETA = /^(\d+)\.(\d+)\.(\d+)-beta\.(0|[1-9]\d*)$/;
+const DOTTED = /^\d+(\.\d+)*$/;
 const NO_BETA_FILE =
   "manifest-beta.json is missing; create it with `pnpm version:beta` (without a version: same as manifest.json)";
 
@@ -45,6 +46,7 @@ export function compareCore(a, b) {
 
 /** Compares two dotted numbers such as minAppVersion ("1.11.4"). */
 export function compareDotted(a, b) {
+  for (const v of [a, b]) if (!DOTTED.test(String(v))) throw new Error(`"${v}" is not a version number like 1.11.4`);
   return compareNumbers(String(a).split(".").map(Number), String(b).split(".").map(Number));
 }
 
@@ -99,8 +101,12 @@ export function checkBetaManifest(manifest, beta) {
   for (const key of new Set([...Object.keys(manifest), ...Object.keys(beta)])) {
     if (key === "version") continue;
     if (key === "minAppVersion") {
-      if (compareDotted(beta.minAppVersion, manifest.minAppVersion) < 0)
-        problems.push("manifest-beta.json: minAppVersion is lower than in manifest.json");
+      try {
+        if (compareDotted(beta.minAppVersion, manifest.minAppVersion) < 0)
+          problems.push("manifest-beta.json: minAppVersion is lower than in manifest.json");
+      } catch (e) {
+        problems.push(`manifest-beta.json: minAppVersion: ${e.message}`);
+      }
     } else if (!sameValue(manifest[key], beta[key])) {
       problems.push(`manifest-beta.json: "${key}" differs from manifest.json`);
     }
@@ -123,6 +129,13 @@ export function checkBetaManifest(manifest, beta) {
  * manifest-beta.json fits manifest.json. `beta` is null if the file is missing. */
 export function checkRepository({ manifest, pkg, versions, beta }) {
   const problems = [];
+  const NO_BETA_HERE =
+    "is a beta version; set betas with `pnpm version:beta`, never in manifest.json, package.json or versions.json";
+  if (isBeta(manifest.version)) problems.push(`manifest.json ${manifest.version} ${NO_BETA_HERE}`);
+  if (isBeta(pkg.version)) problems.push(`package.json ${pkg.version} ${NO_BETA_HERE}`);
+  for (const key of Object.keys(versions)) if (key.includes("-")) problems.push(`versions.json ${key} ${NO_BETA_HERE}`);
+  if (!DOTTED.test(String(manifest.minAppVersion)))
+    problems.push(`manifest.json: minAppVersion "${manifest.minAppVersion}" is not a version number`);
   if (manifest.version !== pkg.version) problems.push(`manifest ${manifest.version} != package ${pkg.version}`);
   if (versions[manifest.version] !== manifest.minAppVersion)
     problems.push("versions.json is missing the current version");
@@ -149,18 +162,21 @@ export function planRelease(tag, { manifest, beta }) {
 }
 
 /** A regular release ends a running beta unless the beta belongs to a later version (hotfix next to a beta). The
- * minAppVersion of an ended beta goes into the public manifest. Returns the new manifest.json and manifest-beta.json
- * for the new version `version` (without its version bump applied to anything else). */
-export function afterRelease(manifest, beta, version) {
+ * minAppVersion of an ended beta goes into the public manifest and versions.json. Returns the new manifest.json,
+ * versions.json and manifest-beta.json for `version`, which must not be a beta (`pnpm version:beta` sets those). */
+export function afterRelease(manifest, beta, version, versions = {}) {
+  if (isBeta(version))
+    throw new Error(`${version} is a beta version; set betas with \`pnpm version:beta\`, not \`pnpm version\``);
   const running = beta !== null && isBeta(beta.version) && compareCore(beta.version, version) > 0;
   const minApp =
     beta !== null && !running && compareDotted(beta.minAppVersion, manifest.minAppVersion) > 0
       ? beta.minAppVersion
       : manifest.minAppVersion;
   const next = { ...manifest, version, minAppVersion: minApp };
-  if (!running) return { manifest: next, beta: next };
+  const nextVersions = { ...versions, [version]: minApp };
+  if (!running) return { manifest: next, versions: nextVersions, beta: next };
   const betaMin = compareDotted(beta.minAppVersion, minApp) > 0 ? beta.minAppVersion : minApp;
-  return { manifest: next, beta: { ...next, version: beta.version, minAppVersion: betaMin } };
+  return { manifest: next, versions: nextVersions, beta: { ...next, version: beta.version, minAppVersion: betaMin } };
 }
 
 const readJson = (file) => JSON.parse(readFileSync(file, "utf8"));
@@ -192,12 +208,10 @@ function main([command, arg]) {
     writeFileSync("manifest-beta.json", json(beta));
     console.log(`manifest-beta.json: ${beta.version}`);
   } else if (command === "release") {
-    // pnpm version hook (scripts/version-bump.mjs): manifest.json, versions.json and manifest-beta.json for `arg`
-    const next = afterRelease(readJson("manifest.json"), readBeta(), arg);
-    const versions = readJson("versions.json");
-    versions[arg] = next.manifest.minAppVersion;
+    // `version` script of package.json: manifest.json, versions.json and manifest-beta.json for `arg`
+    const next = afterRelease(readJson("manifest.json"), readBeta(), arg, readJson("versions.json"));
     writeFileSync("manifest.json", json(next.manifest));
-    writeFileSync("versions.json", json(versions));
+    writeFileSync("versions.json", json(next.versions));
     writeFileSync("manifest-beta.json", json(next.beta));
   } else {
     throw new Error("usage: release-manifest.mjs prepare <tag> | check | beta [version] | release <version>");

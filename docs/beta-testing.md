@@ -2,7 +2,7 @@
 
 Better Cooking is in the Obsidian Community Directory. You install the public version in Obsidian under Settings → Community plugins → Browse, and Obsidian keeps it up to date. You do not need anything on this page for that.
 
-This page is for testers who want upcoming versions before they are public. Those versions are betas (version numbers like `1.1.0-beta.1`). Testers install them with [BRAT](https://github.com/TfTHacker/obsidian42-brat) (Beta Reviewers Auto-update Tester), which installs the newest release or pre-release of the repository and keeps it up to date. BRAT can also stay on one version (freeze). No account or token is needed. A beta can be unfinished; keep a backup of your vault if the recipes matter to you.
+This page is for testers who want upcoming versions before they are public. Those versions are betas (version numbers like `1.1.0-beta.1`). Testers install them with [BRAT](https://github.com/TfTHacker/obsidian42-brat) (Beta Reviewers Auto-update Tester), which installs the newest release or pre-release of the repository and keeps it up to date. BRAT can also stay on one version (freeze). No account or token is needed. A beta can be unfinished and can require a newer Obsidian version than the public one (BRAT or Obsidian tells you when it does); keep a backup of your vault if the recipes matter to you.
 
 ## Install a beta
 

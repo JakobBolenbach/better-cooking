@@ -28,4 +28,5 @@ export function afterRelease(
   manifest: Manifest,
   beta: Manifest | null,
   version: string,
-): { manifest: Manifest; beta: Manifest };
+  versions?: Record<string, string>,
+): { manifest: Manifest; versions: Record<string, string>; beta: Manifest };

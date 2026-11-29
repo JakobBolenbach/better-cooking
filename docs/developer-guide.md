@@ -37,18 +37,18 @@ If a task would cross an [ADR](adr/README.md), stop and propose a new ADR instea
 
 ## Repository layout
 
-| Path                             | What is in it                                                                                                                                                        |
-| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/*.ts`                       | The logic. Most files are pure functions without Obsidian; a few thin layers talk to the vault, the metadata cache or the network.                                   |
-| `src/ui/`                        | Preact components and hooks. `App.tsx` holds state and layout only.                                                                                                  |
-| `src/strings/`                   | Interface strings, one dictionary per language and area (`en.ts` and `de.ts` plus `edit`, `delete`, `feedback`, `improve` files).                                    |
-| `src/plugin.css`                 | All styles, three palettes. `scripts/build-styles.mjs` adds the fonts and writes `styles.css` (not committed).                                                       |
-| `tests/`                         | Vitest tests, one file per module; `tests/fixtures/` holds self-written example recipes (German, `en/`, `lists/`, `social/`).                                        |
-| `dev/`                           | The browser preview (`preview.tsx`, `preview.html`, imitations of Obsidian and of mobile). Not part of the plugin.                                                   |
-| `docs/`                          | Architecture, recipe format, import contract, shopping identity, ADRs, beta testing, roadmap and these guides; `docs/listing/` holds the directory images.           |
-| `scripts/`                       | `build-styles.mjs`, `notice.mjs` (licence header), `version-bump.mjs` and `release-manifest.mjs` (tag and manifest rules, tests in `tests/releaseManifest.test.ts`). |
-| `.github/`                       | CI and release workflows, issue and pull request templates, Dependabot, CODEOWNERS.                                                                                  |
-| `manifest.json`, `versions.json` | Plugin manifest (public version) and the version to minimum Obsidian version map. `manifest-beta.json`: manifest of the running beta, see Releases.                  |
+| Path                             | What is in it                                                                                                                                                                                                                        |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `src/*.ts`                       | The logic. Most files are pure functions without Obsidian; a few thin layers talk to the vault, the metadata cache or the network.                                                                                                   |
+| `src/ui/`                        | Preact components and hooks. `App.tsx` holds state and layout only.                                                                                                                                                                  |
+| `src/strings/`                   | Interface strings, one dictionary per language and area (`en.ts` and `de.ts` plus `edit`, `delete`, `feedback`, `improve` files).                                                                                                    |
+| `src/plugin.css`                 | All styles, three palettes. `scripts/build-styles.mjs` adds the fonts and writes `styles.css` (not committed).                                                                                                                       |
+| `tests/`                         | Vitest tests, one file per module; `tests/fixtures/` holds self-written example recipes (German, `en/`, `lists/`, `social/`).                                                                                                        |
+| `dev/`                           | The browser preview (`preview.tsx`, `preview.html`, imitations of Obsidian and of mobile). Not part of the plugin.                                                                                                                   |
+| `docs/`                          | Architecture, recipe format, import contract, shopping identity, ADRs, beta testing, roadmap and these guides; `docs/listing/` holds the directory images.                                                                           |
+| `scripts/`                       | `build-styles.mjs`, `notice.mjs` (licence header; version from `manifest.json`, so a beta names its own tag) and `release-manifest.mjs` (tag and manifest rules and the `version` script, tests in `tests/releaseManifest.test.ts`). |
+| `.github/`                       | CI and release workflows, issue and pull request templates, Dependabot, CODEOWNERS.                                                                                                                                                  |
+| `manifest.json`, `versions.json` | Plugin manifest (public version) and the version to minimum Obsidian version map. `manifest-beta.json`: manifest of the running beta, see Releases.                                                                                  |
 
 Names in the code and the docs are English ([ADR 0004](adr/0004-code-language.md)). Some note-level names are still German (`Vorversionen/`, `Verbesserungen/`, field ids of the job such as `auftrag`, section names); that is a known and tracked debt, see the end of [architecture.md](architecture.md).
 
@@ -183,7 +183,7 @@ Releases are built by CI from a version tag; build output is never committed. No
 
 1. **Release pull request** `chore(release): x.y.z` from a branch. It
    - moves the entries under "Unreleased" in `CHANGELOG.md` into a section for the new version with the date;
-   - raises the version in `manifest.json`, `package.json` and `versions.json` (the new version maps to `minAppVersion`), without creating a tag: by hand, or `pnpm version x.y.z --no-git-tag-version` followed by a look at all three files (the `version` script copies the number into `manifest.json` and `versions.json`; it also sets `manifest-beta.json`, see Betas);
+   - raises the version in `manifest.json`, `package.json` and `versions.json` (the new version maps to `minAppVersion`), without creating a tag: by hand, or `pnpm version x.y.z --no-git-tag-version` followed by a look at all three files (the `version` script copies the number into `manifest.json` and `versions.json`; it also sets `manifest-beta.json`, see Betas). Never put a beta version (with a hyphen) there: `pnpm version:beta` is the only way; CI and the script refuse a hyphen in `manifest.json`, `package.json` and `versions.json`;
    - updates README status and `docs/roadmap.md` if the release changes them.
 2. **CI** checks `pnpm check`, `pnpm build` and (`scripts/release-manifest.mjs check`) that `manifest.json`, `package.json` and `versions.json` agree and that `manifest-beta.json` fits `manifest.json`. **Squash-merge** the pull request when it is green.
 3. **Tag the merge commit** on `main` (the tag has no `v`: `0.9.3`, not `v0.9.3`, because the tag must equal the manifest version) and push **only the tag**: `git tag x.y.z <sha> && git push origin x.y.z`.
