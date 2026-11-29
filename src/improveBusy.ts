@@ -8,9 +8,15 @@ import type { Job } from "./types";
  * marked `dropped` (a proposal that arrives later is dropped quietly, no card shows it, the sync stops waiting); one
  * that has a proposal waiting for review is removed, and its `review` is returned so the caller can delete the proposal.
  */
-export function dropImprovement(jobs: Job[], jobId: string): { jobs: Job[]; review?: Job["review"] } {
+export function dropImprovement(
+  jobs: Job[],
+  jobId: string,
+  /** The deleted note: a job that remembers another note (`Job.note`) is the one of a copy and stays (#146). */
+  path?: string,
+): { jobs: Job[]; review?: Job["review"] } {
   const j = jobs.find((a) => a.id === jobId && a.improve);
   if (!j) return { jobs };
+  if (path && j.note && j.note !== path && !j.review) return { jobs };
   if (j.review) return { jobs: jobs.filter((a) => a !== j), review: j.review };
   return { jobs: jobs.map((a) => (a === j ? { ...a, dropped: true as const } : a)) };
 }
@@ -18,6 +24,10 @@ export function dropImprovement(jobs: Job[], jobId: string): { jobs: Job[]; revi
 /** The job whose proposal waits for review on this note (by its path), if any. */
 export const reviewJobOf = (jobs: readonly Job[], targetPath: string): Job | undefined =>
   jobs.find((j) => j.review?.target === targetPath);
+
+/** All jobs with a review on this path: sync can bring more than one, only the one that fits the note counts. */
+export const reviewJobsOf = (jobs: readonly Job[], targetPath: string): Job[] =>
+  jobs.filter((j) => j.review?.target === targetPath);
 
 /** Is the job an improvement job that is still open (not dropped, no error)? The one definition (`mark`, busy check). */
 export const isOpenImprove = (j: Job): boolean => j.improve === true && !j.dropped && !jobFailed(j);
@@ -55,14 +65,13 @@ export function dropForNote(
 ): { jobs: Job[]; reviews: { proposal: string; target: string; job: string }[] } {
   const own = note.job?.trim();
   // A review goes with the note only if it is the note's: a copy with the same `auftrag` leaves the original's review alone.
-  const byPath = reviewJobOf(jobs, note.path)?.id;
-  const ids = [own && !jobs.find((j) => j.id === own)?.review ? own : undefined, byPath].filter(
-    (x): x is string => !!x,
-  );
+  const ids = [own, ...reviewJobsOf(jobs, note.path).map((j) => j.id)].filter((x): x is string => !!x);
   let left = jobs;
   const reviews: { proposal: string; target: string; job: string }[] = [];
   for (const id of new Set(ids)) {
-    const r = dropImprovement(left, id);
+    const mine = left.find((j) => j.id === id);
+    if (mine?.review && mine.review.target !== note.path) continue;
+    const r = dropImprovement(left, id, note.path);
     left = r.jobs;
     if (r.review) reviews.push({ ...r.review, job: id });
   }

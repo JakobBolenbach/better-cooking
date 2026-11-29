@@ -82,6 +82,24 @@ describe("jobs of improvements", () => {
     expect(r.jobs).toBe(jobs);
     expect(r.reviews).toEqual([]);
   });
+  it("delete: a copy whose job runs for another note does not drop that job (#146)", () => {
+    const jobs = [job({ improve: true, note: "R/Brot.md" })];
+    expect(dropForNote(jobs, { path: "R/Brot Kopie.md", job: "rz-m-0001" }).jobs).toBe(jobs);
+    expect(dropForNote(jobs, { path: "R/Brot.md", job: "rz-m-0001" }).jobs[0]).toMatchObject({ dropped: true });
+    const old = [job({ improve: true })];
+    expect(dropForNote(old, { path: "R/Brot Kopie.md", job: "rz-m-0001" }).jobs[0]).toMatchObject({ dropped: true });
+  });
+  it("delete: every review on the path goes, not only the first (#146)", () => {
+    const rev = (target: string) => ({ proposal: `P ${target}.md`, target });
+    const jobs = [
+      job({ id: "a", improve: true, review: rev("R/Brot.md") }),
+      job({ id: "b", improve: true, review: rev("R/Brot.md") }),
+      job({ id: "c", improve: true, review: rev("R/Anders.md") }),
+    ];
+    const r = dropForNote(jobs, { path: "R/Brot.md" });
+    expect(r.jobs.map((j) => j.id)).toEqual(["c"]);
+    expect(r.reviews.map((x) => x.job)).toEqual(["a", "b"]);
+  });
   it("retry: a run that a retry replaced is found by retryOf", () => {
     const jobs = [job({ id: "rz-m-0002", retryOf: [{ job: "rz-m-0001" }] })];
     expect(replacedRun(jobs, "rz-m-0001")).toBe(true);

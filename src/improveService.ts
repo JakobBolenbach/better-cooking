@@ -179,6 +179,11 @@ export class ImproveService {
     await tidyJobs(this.plugin, (id) => this.seenJob(id));
   }
 
+  /** Look at a proposal again soon (its job gave up the review, #146). */
+  look(path: string) {
+    this.schedule(path, SETTLE_MS);
+  }
+
   /** A retry started a new run (src/improveTarget.ts). */
   rebind(from: string, to: string) {
     return rebind(this.plugin, from, to);

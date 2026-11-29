@@ -6,7 +6,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ### Fixed
 
-- A waiting improvement whose recipe lost its job ID no longer blocks feedback with a hint to a banner that is not there; it stays where it is and counts again when the job ID is back, a new feedback or improvement replaces it, and deleting a recipe also removes it (#146).
+- A waiting improvement whose recipe lost its job ID no longer blocks feedback with a hint to a banner that is not there; it stays where it is and counts again when the job ID is back, a new feedback or improvement turns it into a card, and deleting a recipe also removes it (#146).
 
 ## [1.0.3] - 2026-11-29
 

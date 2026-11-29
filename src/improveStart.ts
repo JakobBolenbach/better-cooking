@@ -12,8 +12,7 @@ import type { NoteFormat } from "./noteFormat";
 import { newJob, newJobId, processorName } from "./processor";
 import { replaceJob } from "./importFailure";
 import { closeUnimproved, rebindJob, upsertJob } from "./improve";
-import { reviewJobOf } from "./improveBusy";
-import { trashProposal } from "./improveApply";
+import { reviewJobsOf } from "./improveBusy";
 import { SESSION_ID, findTarget, writeIfChanged } from "./improveTarget";
 import { deviceId } from "./importSyncService";
 import { tr } from "./i18n";
@@ -115,16 +114,20 @@ export async function sendReserved(
 }
 
 /**
- * A review waiting on this note that does not belong to its new job (it lost the `auftrag` it was made for, #146) is
- * discarded as "Discard" in the review dialog does: the proposal and its images go, the job is closed. The new run
- * replaces it, so a path never has two reviews.
+ * Reviews waiting on this note that do not belong to its new run (they lost the `auftrag` they were made for, #146): once
+ * the new run is on its way, the old jobs give up their `review` and keep the rest, so their proposals are looked at
+ * again and wait or show as a card (never as a new recipe, ADR 0007). Nothing is deleted.
  */
-async function replaceStaleReview(p: BetterCookingPlugin, path: string, id: string) {
-  const old = reviewJobOf(p.settings.jobs, path);
-  if (!old || old.id === id || !old.review) return;
-  const proposal = p.app.vault.getFileByPath(old.review.proposal);
-  if (proposal) await trashProposal(p, proposal, old.id);
-  await p.save({ jobs: p.settings.jobs.filter((j) => j !== old) });
+async function releaseStaleReviews(p: BetterCookingPlugin, path: string, id: string) {
+  const stale = reviewJobsOf(p.settings.jobs, path).filter((j) => j.id !== id);
+  if (!stale.length) return;
+  const jobs = p.settings.jobs.map((j) => {
+    if (!stale.includes(j)) return j;
+    const { review: _gone, ...rest } = j;
+    return rest;
+  });
+  await p.save({ jobs });
+  for (const j of stale) if (j.review) p.improve.look(j.review.proposal);
 }
 
 /**
@@ -142,6 +145,8 @@ export async function startOnNote(
     await p.save({ jobs: p.settings.jobs.filter((j) => j.id !== id) });
     return { ok: false, message: tr("improveRetryChanged") };
   }
-  await replaceStaleReview(p, o.file.path, id);
-  return sendReserved(p, { ...o, id, path: o.file.path });
+  const sent = await sendReserved(p, { ...o, id, path: o.file.path });
+  // Only a run that is on its way (accepted, or no answer at all) replaces the review that did not fit; a refusal leaves everything.
+  if (sent.ok) await releaseStaleReviews(p, o.file.path, id);
+  return sent;
 }

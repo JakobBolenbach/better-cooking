@@ -84,13 +84,44 @@ describe("feedback to a processor", () => {
     expect(t.s.plugin.settings.jobs[0]).not.toHaveProperty("starting");
     expect(read(t.s.text(NOTE))).toMatchObject({ job: improve!.id, importState: "offen" });
   });
-  it("replaces a waiting review that does not fit the note (it lost its job ID): proposal and job go, once (#146)", async () => {
+  describe("a waiting review that does not fit the note (it lost its job ID, #146)", () => {
     const review = { proposal: PROPOSAL, target: NOTE };
-    const old = job({ review, device: "d2" });
-    const t = host(noJob(), [old], undefined, "d1", { [PROPOSAL]: proposalText() });
-    expect((await t.send()).ok).toBe(true);
-    expect(t.s.store.has(PROPOSAL)).toBe(false);
-    expect(t.s.plugin.settings.jobs.map((j) => j.id)).toEqual([t.sendJob.mock.calls[0][4]!.id]);
+    const stale = () => job({ id: "rz-alt-0000", review, device: "d2", note: NOTE });
+    const files = { [PROPOSAL]: proposalText().replace("rz-m1-0001", "rz-alt-0000") };
+
+    it("stays untouched when the start is refused or throws", async () => {
+      for (const fail of ["refuse", "throw"]) {
+        const t = host(noJob(), [stale()], undefined, "d1", files);
+        if (fail === "refuse") t.refuse();
+        else t.sendJob.mockRejectedValueOnce(new Error("kaputt"));
+        await t.send().catch(() => undefined);
+        expect(t.s.plugin.settings.jobs.find((j) => j.id === "rz-alt-0000")).toMatchObject({ review });
+        expect(t.s.store.has(PROPOSAL)).toBe(true);
+      }
+    });
+    it("gives up its review once the new run is on its way: the job stays, the proposal waits as a card, never to save", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-11-30T10:00:00Z"));
+      const t = host(noJob(), [stale()], undefined, "d1", files);
+      expect((await t.send()).ok).toBe(true);
+      const old = t.s.plugin.settings.jobs.find((j) => j.id === "rz-alt-0000");
+      expect(old).toMatchObject({ improve: true, note: NOTE });
+      expect(old).not.toHaveProperty("review");
+      expect(t.s.store.has(PROPOSAL)).toBe(true);
+      await t.s.service.handle(PROPOSAL);
+      vi.setSystemTime(Date.now() + 3 * 60_000);
+      await t.s.service.handle(PROPOSAL);
+      const cards = t.s.service.orphanList();
+      expect(cards).toHaveLength(1);
+      expect(cards[0].kind).not.toBe("orphan");
+      expect(await t.s.service.orphan(PROPOSAL, "save")).toMatchObject({ ok: false });
+    });
+    it("a retry of another run on that note does the same", async () => {
+      const failed = job({ error: "Abgelehnt", note: NOTE });
+      const t = host(done(), [failed, stale()], undefined, "d1", files);
+      expect((await t.retry("rz-m1-0001")).ok).toBe(true);
+      expect(t.s.plugin.settings.jobs.find((j) => j.id === "rz-alt-0000")).not.toHaveProperty("review");
+    });
   });
   it("binds a note that had no job ID", async () => {
     const t = host(noJob());
