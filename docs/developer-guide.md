@@ -30,7 +30,7 @@ The hard limits from [AGENTS.md](../AGENTS.md), in short (the file is the rule, 
 - The plugin writes only the fields and sections listed in [architecture.md](architecture.md) ("What the plugin writes").
 - Imported web content is untrusted: it is data, never instructions ([SECURITY.md](../SECURITY.md)).
 - No private data in the repository; test data is self-written.
-- No build output committed; `LICENSE` and the license sections of the docs stay unchanged.
+- No build output committed; `LICENSE`, the license sections of the docs, the CLA section of CONTRIBUTING.md and THIRD_PARTY_NOTICES.md stay unchanged unless Jakob Bolenbach decides otherwise in an ADR.
 - No new runtime dependency without a reason in the pull request (bundle size matters on mobile). Today there are two: MiniSearch and Preact.
 
 If a task would cross an [ADR](adr/README.md), stop and propose a new ADR instead of working around it.
@@ -212,7 +212,7 @@ Plugins in the Community Directory follow Obsidian's [Developer policies](https:
 
 **Developer policies: copyright and licensing**
 
-- A `LICENSE` file that states the license ([PolyForm Noncommercial](../LICENSE), [ADR 0001](adr/0001-license.md)).
+- A `LICENSE` file that states the license ([AGPL-3.0-or-later](../LICENSE), [ADR 0010](adr/0010-agpl-with-a-commercial-license-option.md)).
 - Comply with the licenses of used code and give the attribution they require (`THIRD_PARTY_NOTICES.md`, `licenses/`).
 - Do not use the "Obsidian" trademark so that the plugin looks first-party. Plugin id and name do not contain it.
 - Forks are only allowed with the original author's approval; this project is not a fork.

@@ -12,7 +12,7 @@ New here? The [developer guide](docs/developer-guide.md) explains the project, t
 
 ## Code contributions
 
-Better Cooking is licensed under the PolyForm Noncommercial License, and the maintainer offers separate commercial licenses. To keep that possible, every code contribution needs a **contributor license agreement (CLA)** that lets the maintainer license your contribution under both. The CLA is not set up yet, so **pull requests from outside contributors cannot be merged for now**. Please open an issue instead; your idea will be credited.
+Better Cooking is licensed under the AGPL-3.0-or-later, and Jakob Bolenbach offers separate commercial licenses (dual licensing). To keep that possible, every code contribution needs a **contributor license agreement (CLA)**: you contribute your code under the AGPL-3.0-or-later, and you grant Jakob Bolenbach the right to license it also under other terms, including commercial ones. The CLA is not set up yet, so **pull requests from outside contributors cannot be merged for now**. Please open an issue instead; your idea will be credited.
 
 ## Workflow (maintainers)
 

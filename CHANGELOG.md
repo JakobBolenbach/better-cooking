@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Changed
+
+- License: from the next release, and on `main` from this change on, Better Cooking is licensed under the AGPL-3.0-or-later, with commercial licenses on request (#178, [ADR 0010](docs/adr/0010-agpl-with-a-commercial-license-option.md)). Versions up to 1.0.0 stay under the PolyForm Noncommercial License 1.0.0.
+
 ## [1.0.0] - 2026-11-28
 
 First stable version, for the Obsidian Community Directory. The note format is stable from here on. A first version from a post is now always improved by Claude or GitHub when one is set up, any recipe can be improved with one click, and a proposal that lost its note can be reviewed and applied.
