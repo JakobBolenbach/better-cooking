@@ -1,6 +1,6 @@
 # 0001: PolyForm Noncommercial license
 
-- Status: Accepted
+- Status: Superseded by [ADR 0010](0010-agpl-with-a-commercial-license-option.md)
 - Date: 2026-11-24
 - Decided by: Jakob Bolenbach
 

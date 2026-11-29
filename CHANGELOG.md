@@ -7,6 +7,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 ### Changed
 
 - Cleaned up the findings of the Community Directory scan of 1.0.0 (#177): no `!important` and no `all: unset` in the styles, no `clip-path`, no promise-returning callbacks in the settings, elements created with `createEl`/`createDiv`. Nothing changes in how Better Cooking looks or behaves. The README now explains why the vault is listed and when the clipboard is used.
+- License: from the next release, and on `main` from this change on, Better Cooking is licensed under the AGPL-3.0-or-later, with commercial licenses on request (#178, [ADR 0010](docs/adr/0010-agpl-with-a-commercial-license-option.md)). Versions up to 1.0.0 stay under the PolyForm Noncommercial License 1.0.0.
 
 ## [1.0.0] - 2026-11-28
 

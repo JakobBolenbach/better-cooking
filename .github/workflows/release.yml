@@ -1,7 +1,8 @@
 name: Release
 
-# Version erhöhen mit `pnpm version patch|minor|major` (setzt manifest.json und versions.json),
-# dann `git push --follow-tags`. Tag ohne "v", wie Obsidian es verlangt (z. B. 0.5.0).
+# Ablauf (docs/developer-guide.md, Release): Release-PR „chore(release): x.y.z“ setzt manifest.json, package.json und
+# versions.json; nach dem Squash-Merge den Merge-Commit auf main taggen und nur den Tag pushen.
+# Tag ohne "v", wie Obsidian es verlangt (z. B. 1.0.1). Nie direkt auf main pushen.
 on:
   push:
     tags:
@@ -10,6 +11,8 @@ on:
 
 permissions:
   contents: write
+  id-token: write # signing the build provenance
+  attestations: write
 
 jobs:
   release:
@@ -27,6 +30,12 @@ jobs:
       - run: pnpm build
       - name: Tag must match manifest
         run: test "$(node -p 'require("./manifest.json").version')" = "${GITHUB_REF_NAME}"
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            main.js
+            styles.css
       - name: Create draft release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

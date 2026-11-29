@@ -95,12 +95,16 @@ Keys and tokens are stored in Obsidian's secret storage (the device keychain), n
 
 ## License
 
-Better Cooking is **source-available** under the [PolyForm Noncommercial License 1.0.0](LICENSE).
+Copyright (c) 2026 Jakob Bolenbach. Better Cooking is free and open source software under the [GNU Affero General Public License v3.0 or later](LICENSE) (AGPL-3.0-or-later). It applies from the next release, and on `main` from this change on.
 
-- You may use, copy, modify and share it for any **noncommercial** purpose: personal use, hobby projects, research, education, charities and similar.
-- **Commercial use** (selling it, bundling it with a paid product or service, using it in a business) needs a separate license. Ask via [GitHub](https://github.com/JakobBolenbach).
+- You may use and change it, also for business purposes.
+- If you pass it on, changed or not, you may only do so under the AGPL, with the license text, the copyright notice and the source code for the recipients.
+- If you offer a changed version to users over a network (for example as a web app), you must offer those users the source code of that version (section 13 of the AGPL).
+- If you do not want that, you can get a **commercial license** from Jakob Bolenbach on request: open an issue with the label [`commercial-license`](https://github.com/JakobBolenbach/better-cooking/issues?q=label%3Acommercial-license) (no private data in it, he answers there).
 
-Because it restricts commercial use, this is not an "open source" license in the sense of the [Open Source Definition](https://opensource.org/osd). The reasoning is recorded in [ADR 0001](docs/adr/0001-license.md). Third-party components and their licenses: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+This program is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Affero General Public License for more details.
+
+Versions up to 1.0.0 were released under the PolyForm Noncommercial License 1.0.0. The reasoning for the change is recorded in [ADR 0010](docs/adr/0010-agpl-with-a-commercial-license-option.md). Third-party components and their licenses: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Contributing
 
