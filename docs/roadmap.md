@@ -25,6 +25,24 @@ Same functions as 0.9.3 plus the improvements work of #171, with documentation a
 - Improvements after a first version: always asked from the processor, an "Improve with …" button, and a way out of a waiting proposal (#171, done, merged for 1.0).
 - Release 1.0.0, preview scan and submission at community.obsidian.md, scan findings cleaned up in 1.0.1 to 1.0.3, public repository, private vulnerability reporting (#8, done). Before outside contributions are accepted: branch protection and contributor license agreement (#193).
 
+## 1.0.4: Quality after the listing
+
+Fixes users of the listed version can see now.
+
+- The "Fetch again" dialog no longer says that Claude and GitHub only create new notes (#186).
+- On tablets (iPad), Obsidian's button padding no longer overrides the plugin's buttons (#185).
+- A review whose note lost its job ID no longer stays hidden and blocks feedback (#146).
+- List notes use the shared name helper, so a name that differs only in case or Unicode form no longer fails (#150).
+- One helper for the message of an exception instead of several copies (#151).
+
+## 1.1: Beta channel, first start, more AI providers
+
+- Beta releases through `manifest-beta.json`, so betas reach testers only and never the listed version (#175).
+- A first-start guide for new users: recipe folder, language, how imports are read, and connecting an own AI in a few steps (#195).
+- What is new: after a larger update the view shows the highlights once, shipped inside the plugin (#196).
+- Presets and a connection test for other AI providers (Gemini, Mistral, OpenRouter, Groq, LM Studio and more), tested per provider (#197).
+- A discarded improvement on another device is announced to the device that waits for it (#160).
+
 ## After 1.0
 
 Ideas, one line each. The number is the place to discuss.
@@ -39,12 +57,9 @@ Ideas, one line each. The number is the place to discuss.
 - A model on the device as an optional companion plugin, desktop first, for imports without any vendor (#83).
 - Processors hand their result to the plugin without Git, so vaults without Git work (#13).
 - After sending a job, offer to push the changed note at once with Obsidian Git, so the note and the job travel together (#168).
+- Recipe suggestions from what is at home: a simple match against the own recipes without AI, and an optional ranking with the own AI (#198).
 - Web app and mobile app that reuse the pure modules (#16).
 
 ### Quality and technology
 
-- A discarded improvement on another device is announced to the device that waits for it (#160).
-- A review whose note lost its job ID no longer stays hidden and blocks feedback (#146).
-- List notes use the shared name helper, so a name that differs only in case or Unicode form no longer fails (#150).
-- One helper for the message of an exception instead of several copies (#151).
 - Known technical debt: German section names and identifiers in places (see the end of [architecture.md](architecture.md)).
