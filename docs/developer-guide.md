@@ -187,7 +187,7 @@ Releases are built by CI from a version tag; build output is never committed. No
    - updates README status and `docs/roadmap.md` if the release changes them.
 2. **CI** checks `pnpm check`, `pnpm build` and that `manifest.json`, `package.json` and `versions.json` agree. **Squash-merge** the pull request when it is green.
 3. **Tag the merge commit** on `main` (the tag has no `v`: `0.9.3`, not `v0.9.3`, because the tag must equal the manifest version) and push **only the tag**: `git tag x.y.z <sha> && git push origin x.y.z`.
-4. The **Release** workflow runs `pnpm check` and `pnpm build`, verifies that the tag equals the manifest version and creates a **draft** GitHub release with `main.js`, `manifest.json` and `styles.css`. Check the draft and **publish** it by hand.
+4. The **Release** workflow runs `pnpm check` and `pnpm build`, verifies that the tag equals the manifest version and signs a build provenance attestation for `main.js` and `styles.css` (GitHub artifact attestation, `actions/attest-build-provenance`, pinned to a commit; verify a download with `gh attestation verify main.js --repo JakobBolenbach/better-cooking`) and creates a **draft** GitHub release with `main.js`, `manifest.json` and `styles.css`. Check the draft and **publish** it by hand.
 
 **What Obsidian reads.** The directory reads `manifest.json` at the head of the default branch, and a user's Obsidian downloads `main.js`, `manifest.json` and `styles.css` from the GitHub release whose tag equals that version ([Submit your plugin](https://docs.obsidian.md/plugins/releasing/submit-plugin)). So `main` always carries the public version, and the release for it must be published. Raise `minAppVersion` only when the code needs it.
 
