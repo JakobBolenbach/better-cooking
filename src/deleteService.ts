@@ -20,7 +20,7 @@ import {
   type Shown,
 } from "./deletePlan";
 import { linkValue } from "./translations";
-import { dropImprovement } from "./improve";
+import { dropImprovement } from "./improveBusy";
 import { trashProposal } from "./improveApply";
 import { BACKUP_FOLDER, isRecipeFile, joinPath } from "./folder";
 import { readField } from "./noteFormat";

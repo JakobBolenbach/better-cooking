@@ -13,7 +13,6 @@ import {
   improveDecision,
   readProposal,
   replacedRun,
-  reviewJobOf,
   schemaFromRecipe,
   startedHere,
   withReview,
@@ -39,6 +38,7 @@ import {
   type ReviewHost,
 } from "./improveReview";
 import { watchVault } from "./improveEvents";
+import { reviewJobOf } from "./improveBusy";
 import type { Part } from "./fingerprint";
 import { tr } from "./i18n";
 import type { ImproveHost, ProposalView } from "./ui/improveBanner";

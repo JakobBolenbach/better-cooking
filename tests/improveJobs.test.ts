@@ -2,15 +2,14 @@
 import { describe, expect, it } from "vitest";
 import {
   closeUnimproved,
-  dropImprovement,
   markRecipes,
   rebindJob,
   upsertJob,
   replacedRun,
-  reviewJobOf,
   withoutFirstVersions,
   withReview,
 } from "../src/improve";
+import { dropImprovement, reviewJobOf } from "../src/improveBusy";
 import { DEFAULT_FORMAT, makeNoteFormat } from "../src/noteFormat";
 import type { Job } from "../src/types";
 import { syncOpen } from "../src/importSync";

@@ -15,7 +15,8 @@ import {
 } from "./improveApply";
 import { failureReason } from "./importFailure";
 import type { Orphan, Proposal } from "./improve";
-import { bindable, closeUnimproved, improvementBusy } from "./improve";
+import { bindable, closeUnimproved } from "./improve";
+import { improvementBusy } from "./improveBusy";
 import { writeIfChanged } from "./improveTarget";
 import type { Preview } from "./refetch";
 import { noticeWithAction } from "./notice";
