@@ -21,9 +21,10 @@ Where this guide says "Settings", it means Obsidian's Settings → Better Cookin
 11. [Meal plan](#meal-plan)
 12. [Share and print](#share-and-print)
 13. [Translate](#translate)
-14. [Settings](#settings)
-15. [Privacy, network and costs](#privacy-network-and-costs)
-16. [Troubleshooting and FAQ](#troubleshooting-and-faq)
+14. [What is new after an update](#what-is-new-after-an-update)
+15. [Settings](#settings)
+16. [Privacy, network and costs](#privacy-network-and-costs)
+17. [Troubleshooting and FAQ](#troubleshooting-and-faq)
 
 ## Install
 
@@ -297,37 +298,42 @@ The shopping list and the meal plan keep their file: once a note exists, changin
 
 **⋯ → Translate** asks your own AI to translate the recipe into a language you choose. The result is a new note linked to the original; amounts and times stay. Switch between languages with the language buttons on the recipe page. Translations are not changed by edits of the original or by improvements: open and edit them one by one. Deleting a recipe offers to delete its translations too. This needs the **Own AI** setting and sends the whole recipe to that AI after your click.
 
+## What is new after an update
+
+After an update with news, a short hint appears at the top of the overview: "Better Cooking 1.1.0: what's new". **Show** lists the highlights of every version since the last one you saw, with a link to the full changelog on GitHub (it opens only when you click it). Closing the hint or the list remembers the version on this device, so you see it once per device. A new installation shows no hint. The texts ship with the plugin; nothing is loaded from the internet. Turn the hint off under **Show what's new after updates** in the settings; the command **Show what's new** in the command palette always opens the list.
+
 ## Settings
 
 Settings → Better Cooking. Some rows only appear when they matter: **Instant first version from the post** when Claude or GitHub is set up, **Sync during an import** when one of them is set up or an import is open, **Open imports** when imports are remembered.
 
-| Setting                                 | What it does                                                                                                                                                                    |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Language**                            | Language of the view and settings: Automatic (like Obsidian), Deutsch, English. Command names change after a restart.                                                           |
-| **Recipe folder**                       | Folder with your recipe notes (default `Recipes`).                                                                                                                              |
-| **Appearance**                          | Automatic, Light or Dark.                                                                                                                                                       |
-| **Colors**                              | Better Cooking (default, adjustable with the Style Settings plugin), Calm, or Obsidian theme.                                                                                   |
-| **Open on startup**                     | Opens the recipe view when Obsidian starts.                                                                                                                                     |
-| **Language of new notes**               | Language of field names, status values and headings that the plugin writes, and of the shopping list and the plan: like the interface, German or English. Both are always read. |
-| **Own field names**                     | Maps a field to a name you already use, one `fieldId: name` per line, for example `category: tags`.                                                                             |
-| **Shopping list**                       | Path of the shopping list note. Empty: automatic (an existing default note is kept).                                                                                            |
-| **Stores**                              | One line per store with words, to sort new shopping list items into sections.                                                                                                   |
-| **Meal plan**                           | Path of the meal plan note. Empty: automatic.                                                                                                                                   |
-| **Read recipe websites in the plugin**  | On (default): websites with recipe data are read by the plugin, without AI or account. Off: they go to your processor if one is set up. Always on with the processor None.      |
-| **Extra properties**                    | Lines `name: value` added to the frontmatter of every note the plugin creates, for example `context: private`.                                                                  |
-| **Processor**                           | Which service reads imports: Automatic, None (import without AI), Claude, GitHub Action, Own AI. See [Processors](#processors).                                                 |
-| **Instant first version from the post** | Write a first version from a social media post at once, then improve it with Claude or GitHub. Only shown when one of them is set up.                                           |
-| **Claude token**                        | API token of your scheduled task. May only start that task. Stored in the device's secret storage.                                                                              |
-| **Routine ID**                          | ID of your scheduled task (`trig_…`), not a secret.                                                                                                                             |
-| **GitHub token**                        | Fine-grained token for your vault repository only, permission "Actions: Read and write". Stored in the device's secret storage.                                                 |
-| **Repository**                          | `owner/name` of your vault repository.                                                                                                                                          |
-| **Open imports**                        | Shown when imports are remembered; **Remove all** forgets them.                                                                                                                 |
-| **Sync during an import**               | Lets Better Cooking ask Obsidian Git to pull while an import by Claude or GitHub waits. Applies to all devices.                                                                 |
-| **Timer volume**                        | Off, Quiet, Normal or Loud, per device. **Play the gong** tries it.                                                                                                             |
-| **Provider**                            | Own AI: Anthropic or OpenAI-compatible (also local, for example Ollama).                                                                                                        |
-| **Address**                             | Own AI: empty means the provider's default; for your own server for example `http://localhost:11434/v1`.                                                                        |
-| **Model**                               | Own AI: name of the model at the provider.                                                                                                                                      |
-| **AI key**                              | Own AI: your key, stored on this device only. Leave empty for your own server without a key.                                                                                    |
+| Setting                                 | What it does                                                                                                                                                                                                           |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Language**                            | Language of the view and settings: Automatic (like Obsidian), Deutsch, English. Command names change after a restart.                                                                                                  |
+| **Recipe folder**                       | Folder with your recipe notes (default `Recipes`).                                                                                                                                                                     |
+| **Appearance**                          | Automatic, Light or Dark.                                                                                                                                                                                              |
+| **Colors**                              | Better Cooking (default, adjustable with the Style Settings plugin), Calm, or Obsidian theme.                                                                                                                          |
+| **Show what's new after updates**       | On (default): after an update with news, a hint at the top of the overview, once. **Show** opens the highlights, closing remembers the version on this device. The command **Show what's new** opens them at any time. |
+| **Open on startup**                     | Opens the recipe view when Obsidian starts.                                                                                                                                                                            |
+| **Language of new notes**               | Language of field names, status values and headings that the plugin writes, and of the shopping list and the plan: like the interface, German or English. Both are always read.                                        |
+| **Own field names**                     | Maps a field to a name you already use, one `fieldId: name` per line, for example `category: tags`.                                                                                                                    |
+| **Shopping list**                       | Path of the shopping list note. Empty: automatic (an existing default note is kept).                                                                                                                                   |
+| **Stores**                              | One line per store with words, to sort new shopping list items into sections.                                                                                                                                          |
+| **Meal plan**                           | Path of the meal plan note. Empty: automatic.                                                                                                                                                                          |
+| **Read recipe websites in the plugin**  | On (default): websites with recipe data are read by the plugin, without AI or account. Off: they go to your processor if one is set up. Always on with the processor None.                                             |
+| **Extra properties**                    | Lines `name: value` added to the frontmatter of every note the plugin creates, for example `context: private`.                                                                                                         |
+| **Processor**                           | Which service reads imports: Automatic, None (import without AI), Claude, GitHub Action, Own AI. See [Processors](#processors).                                                                                        |
+| **Instant first version from the post** | Write a first version from a social media post at once, then improve it with Claude or GitHub. Only shown when one of them is set up.                                                                                  |
+| **Claude token**                        | API token of your scheduled task. May only start that task. Stored in the device's secret storage.                                                                                                                     |
+| **Routine ID**                          | ID of your scheduled task (`trig_…`), not a secret.                                                                                                                                                                    |
+| **GitHub token**                        | Fine-grained token for your vault repository only, permission "Actions: Read and write". Stored in the device's secret storage.                                                                                        |
+| **Repository**                          | `owner/name` of your vault repository.                                                                                                                                                                                 |
+| **Open imports**                        | Shown when imports are remembered; **Remove all** forgets them.                                                                                                                                                        |
+| **Sync during an import**               | Lets Better Cooking ask Obsidian Git to pull while an import by Claude or GitHub waits. Applies to all devices.                                                                                                        |
+| **Timer volume**                        | Off, Quiet, Normal or Loud, per device. **Play the gong** tries it.                                                                                                                                                    |
+| **Provider**                            | Own AI: Anthropic or OpenAI-compatible (also local, for example Ollama).                                                                                                                                               |
+| **Address**                             | Own AI: empty means the provider's default; for your own server for example `http://localhost:11434/v1`.                                                                                                               |
+| **Model**                               | Own AI: name of the model at the provider.                                                                                                                                                                             |
+| **AI key**                              | Own AI: your key, stored on this device only. Leave empty for your own server without a key.                                                                                                                           |
 
 Tokens and keys are entered once per device. They are not synced and are only sent to the service they belong to.
 

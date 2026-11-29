@@ -13,6 +13,7 @@ import { Icon } from "./icons";
 import type { ListEntry } from "./lists";
 import { SearchField } from "./sidebar";
 import { tr } from "../i18n";
+import type { ComponentChildren } from "preact";
 
 // ---------------------------------------------------------------- Overview
 
@@ -41,6 +42,8 @@ export function Overview(p: {
   /** After "View and apply" on a card: open this recipe with its review of this proposal (#171). */
   onReview?: (target: ReviewTarget) => void;
   onView: () => void;
+  /** The hint on what is new after an update (#196), above the cards. */
+  banner?: ComponentChildren;
   total: number;
   folder?: string;
   folderMissing?: boolean;
@@ -113,6 +116,7 @@ export function Overview(p: {
         )}
       </header>
 
+      {p.banner}
       {p.folderMissing && p.folder !== undefined && (
         <p class="rz-ordner-hinweis" role="status">
           {tr("folderMissingHint", { folder: p.folder })}

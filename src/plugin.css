@@ -3601,3 +3601,52 @@ settings:
   gap: 8px;
   min-width: 0;
 }
+
+/* ---------- What is new after an update (#196) ---------- */
+.rz-root .rz-neu {
+  align-items: center;
+  margin: 0 0 16px;
+  padding-block: 6px;
+}
+.rz-neu .rz-icon {
+  margin-top: 0;
+  flex: none;
+}
+.rz-neu-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-weight: 500;
+}
+.rz-neu .rz-knopf {
+  flex: none;
+}
+.rz-root .rz-neu .rz-neu-zu {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  color: inherit;
+}
+.rz-neu-version {
+  margin-top: 16px;
+}
+.rz-neu-kopf {
+  margin: 0 0 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--k-tinte);
+}
+.rz-root .rz-neu-liste {
+  list-style: disc;
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--k-tinte-weich);
+}
+.rz-neu-leer {
+  margin: 16px 0 0;
+  color: var(--k-tinte-weich);
+}
