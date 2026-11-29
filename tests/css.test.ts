@@ -55,15 +55,16 @@ describe("button styles in plugin.css", () => {
 });
 
 // What the directory scan flags in CSS (#177) must not come back, in the plugin and in the preview's imitation of
-// Obsidian. The scan flagged text-decoration at the lines with text-decoration-color; the ban on the shorthand is a
-// precaution, not something the scan proved.
+// Obsidian. The scan of 1.0.1 flagged the text-decoration longhands (line, style, thickness, color) and text-indent;
+// the single-value shorthand text-decoration passed the scan of 1.0.0.
 describe("constructs the directory scan flags", () => {
   const files = ["../src/plugin.css", "../dev/obsidian-nachbau.css", "../dev/mobil-nachbau.css"];
   const forbidden: [string, RegExp][] = [
     ["!important", /!\s*important/],
     ["the property all", /(^|[;{\s])all\s*:/],
     ["clip-path", /clip-path\s*:/],
-    ["text-decoration shorthand (use text-decoration-line)", /(^|[;{\s])text-decoration\s*:/],
+    ["text-decoration longhands (use the shorthand text-decoration)", /text-decoration-(line|style|thickness|color)/],
+    ["text-indent", /text-indent\s*:/],
   ];
   for (const f of files) {
     const text = readFileSync(new URL(f, import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");

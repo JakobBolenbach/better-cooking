@@ -385,14 +385,13 @@ settings:
   align-self: auto;
   gap: normal;
   vertical-align: baseline;
-  text-decoration-line: none;
+  text-decoration: none;
   text-align: inherit;
   text-transform: inherit;
   letter-spacing: inherit;
   white-space: inherit;
   user-select: auto;
   text-shadow: inherit;
-  text-indent: inherit;
   word-spacing: inherit;
   text-rendering: inherit;
   outline-offset: 0;
@@ -461,13 +460,10 @@ settings:
 }
 .rz-root a {
   color: var(--k-akzent-tinte);
-  text-decoration-line: none;
+  text-decoration: none;
 }
 .rz-root a:hover {
-  text-decoration-line: underline;
-  text-decoration-style: solid;
-  text-decoration-thickness: auto;
-  text-decoration-color: currentcolor;
+  text-decoration: underline;
 }
 .rz-root img {
   display: block;
@@ -784,7 +780,7 @@ settings:
   font-size: 14px;
 }
 .rz-root .rz-link:hover {
-  text-decoration-line: underline;
+  text-decoration: underline;
 }
 .rz-root .rz-einkauf {
   margin-top: 14px;
@@ -1222,7 +1218,7 @@ settings:
   padding: 4px 10px;
   font-size: 12.5px;
   gap: 5px;
-  text-decoration-line: none;
+  text-decoration: none;
   max-width: 100%;
   min-width: 0;
   white-space: normal;
@@ -1679,8 +1675,7 @@ settings:
 }
 .rz-zutat.an .rz-zutat-text {
   color: var(--k-leise);
-  text-decoration-line: line-through;
-  text-decoration-color: var(--k-linie-stark);
+  text-decoration: line-through;
 }
 .rz-zutat-text {
   flex: 1;
@@ -3051,8 +3046,7 @@ settings:
 }
 .rz-ek-zeile.erledigt .rz-ek-text {
   color: var(--k-leise);
-  text-decoration-line: line-through;
-  text-decoration-color: var(--k-linie-stark);
+  text-decoration: line-through;
 }
 .rz-ek-detail {
   display: flex;
