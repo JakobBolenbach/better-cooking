@@ -17,8 +17,8 @@
   "scripts": {
     "styles": "node scripts/build-styles.mjs",
     "fixture": "node dev/fixture.mjs",
-    "typecheck": "pnpm fixture && tsc --noEmit",
-    "lint": "pnpm fixture && eslint .",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint . --max-warnings 0",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",

@@ -350,7 +350,7 @@ settings:
    One reset for buttons and the two bare text fields (search, shopping list), written out property by property
    (no `all`). It lists what Obsidian and themes set on buttons and inputs; a property of a theme that is not listed
    here stays, as it would with any other reset. The properties that all: unset would inherit are inherited, the others
-   get their initial value. The fields differ in the rule after the focus rings below. */
+   get their initial value (text-indent is left out on purpose because of the directory scan, #187). The fields differ in the rule after the focus rings below. */
 .rz-root button.rz-root-reset,
 .rz-root button,
 .rz-root .rz-suche input,
