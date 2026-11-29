@@ -9,6 +9,7 @@ import type { NoteFormat } from "./noteFormat";
 import type { Recipe } from "./types";
 import { TRANSLATE_INSTRUCTIONS, translationFromAnswer, translationMaterial } from "./translate";
 import { feedbackPrompt, type FeedbackRequest } from "./feedback";
+import { testOutcome, testPrecheck, testRequest, testUnreachable, type TestResult } from "./aiTest";
 import { tr } from "./i18n";
 
 export interface AiSource {
@@ -72,23 +73,37 @@ export async function recipeWithAi(
   return { recipe: r.recipe, coverUrl: source.url && html ? findPreviewImage(html, source.url) : undefined };
 }
 
-/** Sends one request to the AI; the answer's text or a message in the UI language. */
-async function ask(ai: AiSettings, key: string | null, content: string, system?: string) {
+/** Sends one request through Obsidian; status and JSON body (null: none), or the reason it did not arrive. */
+export async function sendAi(
+  req: ReturnType<typeof aiRequest>,
+): Promise<{ status: number; json: unknown } | { failed: string }> {
   try {
-    const res = await requestUrl(aiRequest(ai, key, content, system));
+    const res = await requestUrl(req);
     let json: unknown = null;
     try {
       json = res.json;
     } catch {
       /* no JSON body */
     }
-    return aiAnswer(ai.provider, res.status, json);
+    return { status: res.status, json };
   } catch (e) {
-    return {
-      ok: false as const,
-      message: tr("noConnection", { error: e instanceof Error ? e.message.slice(0, 80) : "" }),
-    };
+    return { failed: e instanceof Error ? e.message : "" };
   }
+}
+
+/** Sends one request to the AI; the answer's text or a message in the UI language. */
+async function ask(ai: AiSettings, key: string | null, content: string, system?: string) {
+  const r = await sendAi(aiRequest(ai, key, content, system));
+  if ("failed" in r) return { ok: false as const, message: tr("noConnection", { error: r.failed.slice(0, 80) }) };
+  return aiAnswer(ai.provider, r.status, r.json);
+}
+
+/** The connection test (#197): one tiny request through the same path as an import, only on the user's click. */
+export async function testConnection(ai: AiSettings, key: string | null, needsKey: boolean): Promise<TestResult> {
+  const missing = testPrecheck(ai, !!key, needsKey);
+  if (missing) return missing;
+  const r = await sendAi(testRequest(ai, key));
+  return "failed" in r ? testUnreachable(r.failed) : testOutcome(ai.provider, r.status, r.json);
 }
 
 /** Translates a recipe into `language` as a new note linked to the original (issue #10). */

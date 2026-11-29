@@ -39,6 +39,8 @@ export interface Settings {
   aiProvider: AiProvider;
   aiEndpoint: string;
   aiModel: string;
+  /** Which preset of src/aiPresets.ts was chosen; "": none chosen, the settings tab recognises it from provider and address (#197). */
+  aiPreset: string;
   /** The one-time hint on tapping left or right in cooking mode was shown (issue #57). */
   cookingTapHintSeen: boolean;
   /** The one-time hint that timers ring on a phone only while Obsidian is open was shown (issue #58). */
@@ -73,6 +75,7 @@ export const DEFAULTS: Settings = {
   aiProvider: "anthropic",
   aiEndpoint: "",
   aiModel: "",
+  aiPreset: "",
   cookingTapHintSeen: false,
   timerPhoneHintSeen: false,
   syncWhileImporting: true,

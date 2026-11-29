@@ -80,7 +80,14 @@ export function material(content: string, source?: string): string {
   return `${source ? `Source address: ${source}\n` : ""}<material>\n${body}\n</material>`;
 }
 
-export function aiRequest(s: AiSettings, key: string | null, content: string, system = INSTRUCTIONS) {
+export function aiRequest(
+  s: AiSettings,
+  key: string | null,
+  content: string,
+  system = INSTRUCTIONS,
+  /** Anthropic only; the connection test (#197) needs a few tokens. */
+  maxTokens = 8192,
+) {
   const headers: Record<string, string> = {};
   const base = endpointOf(s);
   if (s.provider === "anthropic")
@@ -91,7 +98,7 @@ export function aiRequest(s: AiSettings, key: string | null, content: string, sy
       headers: { ...headers, "x-api-key": (key ?? "").trim(), "anthropic-version": "2023-06-01" },
       body: JSON.stringify({
         model: s.model.trim(),
-        max_tokens: 8192,
+        max_tokens: maxTokens,
         system,
         messages: [{ role: "user", content }],
       }),
@@ -116,6 +123,19 @@ export function aiRequest(s: AiSettings, key: string | null, content: string, sy
 
 const obj = (x: unknown): Record<string, unknown> => (x && typeof x === "object" ? (x as Record<string, unknown>) : {});
 
+/** The text in a successful answer of the provider's interface; empty if there is none. */
+export function answerText(provider: AiProvider, json: unknown): string {
+  const o = obj(json);
+  if (provider === "anthropic")
+    return (Array.isArray(o.content) ? o.content : [])
+      .map((c) => obj(c))
+      .filter((c) => c.type === "text" && typeof c.text === "string")
+      .map((c) => c.text as string)
+      .join("");
+  const c = obj(obj((Array.isArray(o.choices) ? o.choices : [])[0]).message).content;
+  return typeof c === "string" ? c : "";
+}
+
 /** Text of the AI's answer, or a message in the UI language. */
 export function aiAnswer(
   provider: AiProvider,
@@ -124,17 +144,7 @@ export function aiAnswer(
 ): { ok: true; text: string } | { ok: false; message: string } {
   const o = obj(json);
   if (status >= 200 && status < 300) {
-    const text =
-      provider === "anthropic"
-        ? (Array.isArray(o.content) ? o.content : [])
-            .map((c) => obj(c))
-            .filter((c) => c.type === "text" && typeof c.text === "string")
-            .map((c) => c.text as string)
-            .join("")
-        : (() => {
-            const c = obj(obj((Array.isArray(o.choices) ? o.choices : [])[0]).message).content;
-            return typeof c === "string" ? c : "";
-          })();
+    const text = answerText(provider, json);
     return text.trim() ? { ok: true, text } : { ok: false, message: tr("aiEmpty") };
   }
   const err = obj(o.error);

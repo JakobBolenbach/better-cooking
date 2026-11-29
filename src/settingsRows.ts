@@ -29,6 +29,8 @@ export interface RowContext {
   refresh: () => void;
   /** Registers a function that refresh() calls. */
   onRefresh: (f: () => void) => void;
+  /** Draws the whole tab again (for rows whose fields change by another row, or that show or hide rows). */
+  redraw: () => void;
 }
 
 /** Recipe folder with suggestions from the vault; saved when leaving the field, not on every keystroke. */
