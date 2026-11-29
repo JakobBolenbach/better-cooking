@@ -1,5 +1,12 @@
 // Polyfill of Obsidian's createEl and createDiv for the preview and the tests, where a plain DOM has no such methods.
 // It covers what Better Cooking uses: class, text, attributes, a callback; the new element is appended to the node.
+const XHTML = "http://www.w3.org/1999/xhtml";
+
+// A new HTML element of the node's document (in an HTML document the same as createElement).
+function element<K extends keyof HTMLElementTagNameMap>(node: Node, tag: K): HTMLElementTagNameMap[K] {
+  return (node.ownerDocument ?? (node as Document)).createElementNS(XHTML, tag) as HTMLElementTagNameMap[K];
+}
+
 interface Info {
   cls?: string | string[];
   text?: string;
@@ -29,9 +36,9 @@ export function installDomPolyfill() {
     o?: Info | string,
     cb?: (el: HTMLElementTagNameMap[K]) => void,
   ) {
-    return fill(this, (this.ownerDocument ?? (this as Document)).createElement(tag), o, cb);
+    return fill(this, element(this, tag), o, cb);
   };
   proto.createDiv ??= function (this: Node, o?: Info | string, cb?: (el: HTMLDivElement) => void) {
-    return this.createEl("div", o, cb);
+    return fill(this, element(this, "div"), o, cb);
   };
 }
