@@ -296,6 +296,11 @@ describe("remembered adds", () => {
     expect(moveListRecipes(all, "L.md")).toEqual({});
     expect(moveListRecipes(all, "Other.md", "X.md")).toEqual(all);
   });
+  it("follow a list note renamed in another Unicode form", () => {
+    const nfd = recordAdds({}, "Ka\u0308se.md", [{ recipe: brot, factor: 1, skipped: [] }], 5, new Set());
+    expect(Object.keys(moveListRecipes(nfd, "K\u00e4SE.md", "Neu.md"))).toEqual(["Neu.md"]);
+    expect(Object.keys(expireListRecipes(nfd, "K\u00e4se.md", 5 + 400 * 24 * 3600 * 1000))).toEqual(["Ka\u0308se.md"]);
+  });
   it("are pruned when a note is gone", () => {
     expect(pruneListRecipes(all, () => true)).toEqual(all);
     expect(pruneListRecipes(all, (p) => p !== "Brot.md")).toEqual({});

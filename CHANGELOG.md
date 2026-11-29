@@ -6,7 +6,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ### Fixed
 
-- Shopping list, meal plan and calendar file: a note or folder that differs only in letter case or Unicode form (for example on macOS or iOS) is found and used instead of failing with "File already exists." (#150).
+- Shopping list, meal plan and calendar file: a note, calendar file or folder that differs only in letter case or Unicode form (for example on macOS, iOS or after a sync) is found and used instead of failing with "File already exists."; on Linux an existing file of another spelling is now used instead of a second one being created (#150).
 
 ## [1.0.3] - 2026-11-29
 

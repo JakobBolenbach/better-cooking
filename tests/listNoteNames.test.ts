@@ -16,64 +16,24 @@ vi.mock("obsidian", () => {
   return { TFile, Notice, normalizePath: (p: string) => p };
 });
 
-import { TFile } from "obsidian";
 import { ListNotes } from "../src/listNotes";
 import { DEFAULTS } from "../src/settings";
+import { fakeVault } from "./vaultFake";
 
-/** A vault on a case-insensitive file system (Windows, macOS): lookups are exact, `create` is not. */
-function fakeVault(existing: Record<string, string>) {
-  const texts = new Map<string, string>();
-  const files = new Map<string, TFile>();
-  const folders = new Set<string>();
-  const key = (p: string) => p.normalize("NFC").toLowerCase();
-  const parentOf = (p: string) => p.slice(0, Math.max(p.lastIndexOf("/"), 0));
-  const add = (p: string, text: string) => {
-    if ([...files.keys()].some((k) => key(k) === key(p))) throw new Error("File already exists.");
-    const f = new (TFile as unknown as new (p: string) => TFile)(p);
-    files.set(p, f);
-    texts.set(p, text);
-    return f;
-  };
-  for (const [p, t] of Object.entries(existing)) {
-    add(p, t);
-    for (let i = p.indexOf("/"); i > 0; i = p.indexOf("/", i + 1)) folders.add(p.slice(0, i));
-  }
-  const folder = (dir: string): { name: string; children: unknown[] } => ({
-    name: dir.split("/").pop()!,
-    get children() {
-      const subs = [...folders].filter((f) => parentOf(f) === dir && f !== dir).map(folder);
-      return [...[...files.values()].filter((f) => parentOf(f.path) === dir), ...subs];
-    },
-  });
-  const vault = {
-    getAbstractFileByPath: (p: string) => files.get(p) ?? null,
-    getFileByPath: (p: string) => files.get(p) ?? null,
-    getFolderByPath: (p: string) => (folders.has(p) ? folder(p) : null),
-    getRoot: () => folder(""),
-    createFolder: async (p: string) => {
-      if ([...folders].some((f) => key(f) === key(p))) throw new Error("Folder already exists.");
-      folders.add(p);
-    },
-    create: async (p: string, text: string) => add(p, text),
-    process: async (f: TFile, change: (t: string) => string) => {
-      const text = change(texts.get(f.path) ?? "");
-      texts.set(f.path, text);
-      return text;
-    },
-    cachedRead: async (f: TFile) => texts.get(f.path) ?? "",
-  };
-  return { vault, texts, files, folders };
-}
-
-function listNotes(existing: Record<string, string>, own: { mealPlan?: string; shoppingList?: string } = {}) {
-  const v = fakeVault(existing);
+function listNotes(
+  existing: Record<string, string>,
+  own: { mealPlan?: string; shoppingList?: string } = {},
+  race?: string[],
+) {
+  const v = fakeVault(existing, { race });
+  const save = vi.fn(async () => {});
   const plugin = {
     app: { vault: v.vault },
     settings: { ...DEFAULTS, ...own },
     noteLang: () => "de" as const,
-    save: async () => {},
+    save,
   };
-  return { ...v, notes: new ListNotes(plugin as never) };
+  return { ...v, save, notes: new ListNotes(plugin as never) };
 }
 
 const entry = "Recipes/Brot.md";
@@ -115,11 +75,40 @@ describe("list notes on case-insensitive file systems", () => {
     expect([...folders]).toEqual(["plan"]);
   });
 
-  it("overwrites a calendar file that exists in another spelling", async () => {
-    const { notes, texts, files } = listNotes({ "Wochenplan.md": "# Wochenplan\n", "WOCHENPLAN.ics": "old" });
+  it("overwrites a calendar file that exists in another spelling, next to a plan in a folder", async () => {
+    const { notes, texts, files } = listNotes(
+      { "plan/Wochenplan.md": "# Wochenplan\n", "plan/WOCHENPLAN.ics": "old" },
+      { mealPlan: "Plan/Wochenplan.md" },
+    );
     await notes.exportMealPlan();
-    expect([...files.keys()]).toEqual(["Wochenplan.md", "WOCHENPLAN.ics"]);
-    expect(texts.get("WOCHENPLAN.ics")).not.toBe("old");
+    expect([...files.keys()].sort()).toEqual(["plan/WOCHENPLAN.ics", "plan/Wochenplan.md"]);
+    expect(texts.get("plan/WOCHENPLAN.ics")).toContain("BEGIN:VCALENDAR");
+  });
+
+  it("writes the calendar file when none exists", async () => {
+    const { notes, texts } = listNotes({ "Wochenplan.md": "# Wochenplan\n" });
+    await notes.exportMealPlan();
+    expect(texts.get("Wochenplan.ics")).toContain("BEGIN:VCALENDAR");
+  });
+
+  it("writes a new note once when two adds arrive at the same time", async () => {
+    const { notes, texts } = listNotes({}, { shoppingList: "Liste.md" });
+    await Promise.all([
+      notes.editShoppingList({ kind: "add", text: "2 Zwiebeln" }),
+      notes.editShoppingList({ kind: "add", text: "Milch" }),
+    ]);
+    const text = texts.get("Liste.md") ?? "";
+    expect(text.match(/Zwiebeln/g)).toHaveLength(1);
+    expect(text.match(/Milch/g)).toHaveLength(1);
+  });
+
+  it("changes the note that appears while it is being created, keeping what is in it", async () => {
+    const { notes, texts, files } = listNotes({}, { shoppingList: "Liste.md" }, ["LISTE.md"]);
+    // The note appears at `create` with its own text (the fake gives it none, so only the add is there once).
+    const r = await notes.editShoppingList({ kind: "add", text: "2 Zwiebeln" });
+    expect(r?.changed).toBe(true);
+    expect([...files.keys()]).toEqual(["LISTE.md"]);
+    expect((texts.get("LISTE.md") ?? "").match(/Zwiebeln/g)).toHaveLength(1);
   });
 
   it("recognises a list note by its set path in any spelling", () => {
@@ -132,5 +121,15 @@ describe("list notes on case-insensitive file systems", () => {
   it("keeps the file when the note language changes", () => {
     const { notes } = listNotes({ "Meal plan.md": "- x\n" });
     expect(notes.mealPlanPath()).toBe("Meal plan.md");
+  });
+
+  it("follows a renamed list note only when no file is left under its path", () => {
+    const rename = (existing: Record<string, string>) => {
+      const t = listNotes(existing, { mealPlan: "Wochenplan.md" });
+      t.notes.follow("Wochenplan.md", "Neu.md");
+      return t.save;
+    };
+    expect(rename({ "Neu.md": "" })).toHaveBeenCalledWith({ mealPlan: "Neu.md" });
+    expect(rename({ "Neu.md": "", "wochenplan.md": "" })).not.toHaveBeenCalled();
   });
 });

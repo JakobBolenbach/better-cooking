@@ -104,35 +104,30 @@ export class ListNotes {
     return this.choice("mealPlan").path;
   }
 
-  /** The file at a path, also when its name or a folder differs only in case or Unicode form (`findFile`). */
-  private fileAt(path: string): TFile | null {
-    return findFile(this.app.vault, path);
-  }
-
   /** A note chosen automatically that the user renames: the new path is stored (the user's choice from now on). */
   follow(old: string, now: string) {
     const fresh: Partial<Settings> = {};
     for (const kind of ["shoppingList", "mealPlan"] as const) {
       const own = this.plugin.settings[kind].trim();
-      if (own && nameKey(normalizePath(withExtension(own))) === nameKey(old)) fresh[kind] = now;
-      else if (!own && nameKey(this.lastUsed[kind] ?? "") === nameKey(old)) fresh[kind] = now;
+      const was = own ? normalizePath(withExtension(own)) : this.lastUsed[kind];
+      // A file is still there under that path (another spelling): the path stays valid, nothing follows.
+      if (was !== undefined && nameKey(was) === nameKey(old) && !findFile(this.app.vault, was)) fresh[kind] = now;
     }
     if (Object.keys(fresh).length) void this.plugin.save(fresh);
   }
 
   /** Not recipes, even inside the recipe folder. */
   isListNote(path: string): boolean {
-    const key = nameKey(path);
     return (["shoppingList", "mealPlan"] as const).some((kind) => {
       const own = this.plugin.settings[kind].trim();
-      if (own) return key === nameKey(normalizePath(withExtension(own)));
+      if (own) return nameKey(path) === nameKey(normalizePath(withExtension(own)));
       return defaultMatches([path], kind).length > 0 && !path.includes("/");
     });
   }
 
   /** Changes a note with `change`, creating it (and its folder) from an empty text if missing; returns the new text. */
   private async change(path: string, change: (text: string) => string): Promise<string> {
-    const file = this.fileAt(path);
+    const file = findFile(this.app.vault, path);
     if (file) return this.app.vault.process(file, change);
     const cut = path.lastIndexOf("/");
     const dir = cut < 0 ? "" : await ensureFolder(this.app.vault, path.slice(0, cut));
@@ -141,28 +136,18 @@ export class ListNotes {
     try {
       await this.app.vault.create(real, text);
     } catch (e) {
-      // The index lagged behind the disk (sync, another device): the note is there now and is changed instead.
-      const now = this.fileAt(real);
+      // Two calls at once (a double tap) or a note the index has just learned about: it is there now and is changed
+      // instead. `create` does not fail after it wrote, so nothing is written twice.
+      const now = findFile(this.app.vault, real);
       if (!now) throw e;
       return this.app.vault.process(now, change);
     }
     return text;
   }
 
-  /** Creates the calendar file; if it appeared in the meantime (any spelling), it is overwritten instead. */
-  private async createIcs(path: string, ics: string) {
-    try {
-      await this.app.vault.create(path, ics);
-    } catch (e) {
-      const now = this.fileAt(path);
-      if (!now) throw e;
-      await this.app.vault.process(now, () => ics);
-    }
-  }
-
   private async open(path: string, create: () => Promise<void>) {
-    if (!this.fileAt(path)) await create();
-    const file = this.fileAt(path);
+    if (!findFile(this.app.vault, path)) await create();
+    const file = findFile(this.app.vault, path);
     if (file) await this.app.workspace.getLeaf("tab").openFile(file);
   }
 
@@ -170,7 +155,7 @@ export class ListNotes {
   readonly records = new ListRecords({
     get: () => this.plugin.settings.listRecipes,
     save: (listRecipes) => this.plugin.save({ listRecipes }),
-    exists: (path) => !!this.fileAt(path),
+    exists: (path) => !!findFile(this.app.vault, path),
     now: () => Date.now(),
   });
 
@@ -235,7 +220,7 @@ export class ListNotes {
   /** Text of the shopping list note for the page; empty without a note. */
   async readShoppingText(): Promise<string> {
     await this.settle();
-    const file = this.fileAt(this.shoppingListPath());
+    const file = findFile(this.app.vault, this.shoppingListPath());
     return file ? this.app.vault.cachedRead(file) : "";
   }
 
@@ -244,7 +229,7 @@ export class ListNotes {
     await this.settle();
     const path = this.shoppingListPath();
     // Only adding creates the note; every other change needs the note to exist.
-    if (edit.kind !== "add" && !this.fileAt(path)) return { text: "", changed: false };
+    if (edit.kind !== "add" && !findFile(this.app.vault, path)) return { text: "", changed: false };
     try {
       const stores = readStores(this.plugin.settings.stores);
       let changed = false;
@@ -311,7 +296,7 @@ export class ListNotes {
   /** Text of the meal plan note for the page; empty without a note. */
   async readPlanText(): Promise<string> {
     await this.settle();
-    const file = this.fileAt(this.mealPlanPath());
+    const file = findFile(this.app.vault, this.mealPlanPath());
     return file ? this.app.vault.cachedRead(file) : "";
   }
 
@@ -319,7 +304,7 @@ export class ListNotes {
   async editMealPlan(edit: PlanEdit): Promise<{ text: string; changed: boolean } | undefined> {
     await this.settle();
     const path = this.mealPlanPath();
-    if (!this.fileAt(path)) return { text: "", changed: false };
+    if (!findFile(this.app.vault, path)) return { text: "", changed: false };
     try {
       let changed = false;
       const text = await this.change(path, (before) => {
@@ -344,7 +329,7 @@ export class ListNotes {
   /** Puts the ingredients of the recipes planned for `start` and the next six days on the shopping list. */
   async planToShoppingList(start = todayIso()) {
     await this.settle();
-    const file = this.fileAt(this.mealPlanPath());
+    const file = findFile(this.app.vault, this.mealPlanPath());
     const entries = file ? plannedFrom(readPlan(await this.app.vault.cachedRead(file)), start) : [];
     const adds: RecipeAdd[] = [];
     let recipes = 0;
@@ -366,7 +351,7 @@ export class ListNotes {
   /** Writes the plan as a calendar file next to the plan note (for an optional calendar import). */
   async exportMealPlan() {
     await this.settle();
-    const file = this.fileAt(this.mealPlanPath());
+    const file = findFile(this.app.vault, this.mealPlanPath());
     if (!file) {
       new Notice(tr("planEmpty"));
       return;
@@ -378,9 +363,7 @@ export class ListNotes {
     const ics = planIcs(readPlan(await this.app.vault.cachedRead(file)), stamp);
     const path = file.path.replace(/\.md$/i, ".ics");
     try {
-      const existing = this.fileAt(path);
-      if (existing) await this.app.vault.process(existing, () => ics);
-      else await this.createIcs(path, ics);
+      await this.change(path, () => ics);
       new Notice(tr("planExported", { file: path }));
     } catch (e) {
       new Notice(tr("planFailed", { error: errorText(e) }));
