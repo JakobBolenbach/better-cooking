@@ -349,7 +349,8 @@ settings:
 /* ---------- Neutralize Obsidian styles (button and h1–h3 would otherwise get theme colors and centering) ----------
    One reset for buttons and the two bare text fields (search, shopping list), written out property by property
    (no `all`). It lists what Obsidian and themes set on buttons and inputs; a property of a theme that is not listed
-   here stays, as it would with any other reset. The fields differ in the rule after the focus rings below. */
+   here stays, as it would with any other reset. The properties that all: unset would inherit are inherited, the others
+   get their initial value. The fields differ in the rule after the focus rings below. */
 .rz-root button.rz-root-reset,
 .rz-root button,
 .rz-root .rz-suche input,
@@ -387,13 +388,13 @@ settings:
   text-decoration-line: none;
   text-align: inherit;
   text-transform: inherit;
-  letter-spacing: normal;
+  letter-spacing: inherit;
   white-space: inherit;
   user-select: auto;
-  text-shadow: none;
-  text-indent: 0;
-  word-spacing: normal;
-  text-rendering: auto;
+  text-shadow: inherit;
+  text-indent: inherit;
+  word-spacing: inherit;
+  text-rendering: inherit;
   outline-offset: 0;
   filter: none;
   backdrop-filter: none;
@@ -464,6 +465,9 @@ settings:
 }
 .rz-root a:hover {
   text-decoration-line: underline;
+  text-decoration-style: solid;
+  text-decoration-thickness: auto;
+  text-decoration-color: currentcolor;
 }
 .rz-root img {
   display: block;

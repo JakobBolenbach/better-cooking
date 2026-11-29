@@ -31,7 +31,7 @@ describe("button styles in plugin.css", () => {
   it("name background and shadow at rest in --rz-bg / --rz-shadow", () => {
     const bad: string[] = [];
     let withBackground = 0;
-    for (const m of css.matchAll(/(^|\})\s*([^{}@]+)\{([^{}]*)\}/g)) {
+    for (const m of css.matchAll(/(^|[{}])\s*([^{}@]+)\{([^{}]*)\}/g)) {
       const selector = m[2].trim();
       const body = m[3];
       if (/:(hover|active|focus|focus-visible|focus-within)\b/.test(selector)) continue;
@@ -54,7 +54,9 @@ describe("button styles in plugin.css", () => {
   });
 });
 
-// What the directory scan flags in CSS (#177) must not come back, in the plugin and in the preview's imitation of Obsidian.
+// What the directory scan flags in CSS (#177) must not come back, in the plugin and in the preview's imitation of
+// Obsidian. The scan flagged text-decoration at the lines with text-decoration-color; the ban on the shorthand is a
+// precaution, not something the scan proved.
 describe("constructs the directory scan flags", () => {
   const files = ["../src/plugin.css", "../dev/obsidian-nachbau.css", "../dev/mobil-nachbau.css"];
   const forbidden: [string, RegExp][] = [
@@ -96,14 +98,17 @@ describe("reduced motion", () => {
 
   it("no own rule with a duration is more specific", () => {
     const bad: string[] = [];
-    for (const m of all.matchAll(/(^|\})\s*([^{}@]+)\{([^{}]*)\}/g)) {
+    for (const m of all.matchAll(/(^|[{}])\s*([^{}@]+)\{([^{}]*)\}/g)) {
       const at = m.index + m[1].length;
       const selector = m[2].trim();
       if (!/(^|[\s;])(animation|transition)(-duration)?\s*:/.test(m[3])) continue;
       if (selector.startsWith(".rz-root.rz-root.rz-root.rz-root")) continue;
       for (const one of selector.split(",")) {
-        const [i, c] = specificity(one.trim());
-        if (i > 0 || c > 4 || (c === 4 && at > reduced)) bad.push(one.trim());
+        // Tuples compare from the left: ids, then classes, then elements. Equal is only fine for a rule before it.
+        const own = specificity(one.trim());
+        const order = own.findIndex((n, k) => n !== [0, 4, 0][k]);
+        const more = order >= 0 ? own[order] > [0, 4, 0][order] : at > reduced;
+        if (more) bad.push(one.trim());
       }
     }
     expect(bad).toEqual([]);

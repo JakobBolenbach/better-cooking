@@ -15,7 +15,7 @@ function make<K extends keyof HTMLElementTagNameMap>(
 ): HTMLElementTagNameMap[K] {
   const info: Info = typeof o === "string" ? { cls: o } : (o ?? {});
   const el = (node.ownerDocument ?? (node as Document)).createElement(tag);
-  if (info.cls) el.classList.add(...[info.cls].flat());
+  if (info.cls) el.classList.add(...[info.cls].flat().flatMap((c) => c.split(/\s+/).filter(Boolean)));
   if (info.text !== undefined) el.textContent = info.text;
   for (const [k, v] of Object.entries(info.attr ?? {})) if (v !== null) el.setAttribute(k, String(v));
   node.appendChild(el);
