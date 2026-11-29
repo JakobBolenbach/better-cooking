@@ -56,18 +56,20 @@ export function PartBody({ view }: { view?: PartView }) {
 }
 
 /** "Before and after" of a part: folded, the two versions one under the other (a phone has no room for two columns). */
-export function PartCompareView({ compare }: { compare: PartCompare }) {
+export function PartCompareView({ compare, name }: { compare: PartCompare; name: string }) {
+  // The two versions can scroll: they are reachable by keyboard and named for a screen reader.
   return (
     <details class="rz-vorher-nachher">
-      <summary>{tr("reviewLook")}</summary>
-      <section class="rz-vn-vorher">
+      <summary>{tr("reviewLook", { part: name })}</summary>
+      <section class="rz-vn-vorher" tabIndex={0} role="region" aria-label={`${tr("reviewBefore")}: ${name}`}>
         <h4 class="rz-vn-titel">{tr("reviewBefore")}</h4>
         <PartBody view={compare.before} />
       </section>
-      <section class="rz-vn-nachher">
+      <section class="rz-vn-nachher" tabIndex={0} role="region" aria-label={`${tr("reviewAfter")}: ${name}`}>
         <h4 class="rz-vn-titel">{tr("reviewAfter")}</h4>
         <PartBody view={compare.after} />
       </section>
+      {compare.stepItems && <p class="rz-leise">{tr("reviewStepItems")}</p>}
     </details>
   );
 }

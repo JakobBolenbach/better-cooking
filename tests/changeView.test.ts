@@ -4,7 +4,9 @@ import { setLanguage } from "../src/i18n";
 import { parseRecipe } from "../src/parse";
 import {
   choiceCall,
+  compareMerged,
   compareParts,
+  mergeChoice,
   defaultChosen,
   nothingChosen,
   partView,
@@ -12,6 +14,7 @@ import {
   timesText,
 } from "../src/changeView";
 import type { Change } from "../src/refetch";
+import { DEFAULT_FORMAT } from "../src/noteFormat";
 
 const NOTE = `---
 typ: rezept
@@ -77,10 +80,10 @@ describe("summaryText", () => {
 
 describe("readable parts", () => {
   beforeEach(() => setLanguage("de"));
-  it("times like the key facts line, not the internal format", () => {
-    expect(timesText(read())).toBe("Aktiv 55 Min. · Gesamt 6 Std. 45 Min.");
-    expect(timesText({ timeTotal: 60 })).toBe("Gesamt 1 Std.");
-    expect(partView("times", read())).toEqual({ kind: "text", text: "Aktiv 55 Min. · Gesamt 6 Std. 45 Min." });
+  it("times as the recipe page words them, not the internal format", () => {
+    expect(timesText(read())).toBe("55 Min. Arbeit · 6 Std. 45 Min. gesamt");
+    expect(timesText({ timeTotal: 60 })).toBe("1 Std. gesamt");
+    expect(partView("times", read())).toEqual({ kind: "text", text: "55 Min. Arbeit · 6 Std. 45 Min. gesamt" });
     expect(partView("times", { ...read(), timeActive: undefined, timeTotal: undefined })).toBeUndefined();
   });
   it("ingredients keep their groups as titles, with no Markdown of the group line", () => {
@@ -107,6 +110,41 @@ describe("readable parts", () => {
     const c = compareParts(read(), after, [{ part: "tips", from: 1, to: 0 }, { part: "image" }, { part: "state" }]);
     expect(Object.keys(c)).toEqual(["tips"]);
     expect(c.tips).toEqual({ before: { kind: "tips", items: ["Kalt servieren."] }, after: undefined });
+  });
+});
+
+describe("after, from the planned merge", () => {
+  beforeEach(() => setLanguage("de"));
+  it("takes times from the merged note, so a time the source did not give stays complete", () => {
+    const full = NOTE.replace("zeit_aktiv: 55", "zeit_aktiv: 30");
+    const c = compareMerged(read(), full, [{ part: "times" }], DEFAULT_FORMAT.fields);
+    expect(c.times?.after).toEqual({ kind: "text", text: "30 Min. Arbeit · 6 Std. 45 Min. gesamt" });
+  });
+  it("says when the lines of ingredients under the steps are dropped or assigned anew", () => {
+    const withItems = NOTE.replace(
+      "1. **Teig rühren:** Alles **gut** mischen.",
+      "1. **Teig rühren:** Alles **gut** mischen.\n   - Zutaten: 100 g Nutella",
+    );
+    const before = read(withItems);
+    expect(before.steps[0].ingredients).toBeDefined();
+    const dropped = compareMerged(before, NOTE, [{ part: "steps", from: 2, to: 2 }], DEFAULT_FORMAT.fields);
+    expect(dropped.steps?.stepItems).toBe(true);
+    const same = compareMerged(before, withItems, [{ part: "steps", from: 2, to: 2 }], DEFAULT_FORMAT.fields);
+    expect(same.steps?.stepItems).toBeUndefined();
+    const none = compareMerged(read(), NOTE, [{ part: "steps", from: 2, to: 2 }], DEFAULT_FORMAT.fields);
+    expect(none.steps?.stepItems).toBeUndefined();
+  });
+});
+
+describe("the choice after a new reading", () => {
+  const next = {
+    changes: [{ part: "title" }, { part: "steps" }, { part: "tips" }] as Change[],
+    edited: ["tips" as const],
+  };
+  it("keeps what was chosen for parts offered again, defaults new ones, drops gone ones", () => {
+    expect(mergeChoice({ offered: ["title", "steps", "yield"], chosen: ["title", "yield"] }, next)).toEqual(["title"]);
+    expect(mergeChoice({ offered: ["title"], chosen: [] }, next)).toEqual(["steps"]);
+    expect(mergeChoice({ offered: [], chosen: [] }, next)).toEqual(["title", "steps"]);
   });
 });
 

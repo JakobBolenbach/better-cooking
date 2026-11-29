@@ -327,7 +327,8 @@ export const de = {
   refetchPartTips: "Tipps",
   refetchPartImage: "Titelbild (falls anders)",
   refetchChanged: "geändert",
-  refetchAllKept: "Es ist nichts ausgewählt, deshalb wird nichts geschrieben.",
+  refetchAllKept:
+    "Es ist kein Teil ausgewählt, deshalb wurde nichts geschrieben. Wähle unter „Teile auswählen“ mindestens einen Teil.",
   // jobs and import
   jobFailed: "Import gescheitert",
   jobSlow: "Dauert länger",

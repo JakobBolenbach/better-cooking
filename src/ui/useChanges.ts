@@ -2,7 +2,7 @@
 // src/ui/refetchModal.tsx and src/ui/feedbackModal.tsx. A late answer after the dialog was closed is dropped, and
 // only one action runs at a time (a second tap does nothing).
 import { useEffect, useRef, useState } from "preact/hooks";
-import { choiceCall, defaultChosen, nothingChosen } from "../changeView";
+import { choiceCall, choosableParts, mergeChoice, nothingChosen } from "../changeView";
 import type { Preview } from "../refetch";
 import type { Part } from "../fingerprint";
 
@@ -15,6 +15,12 @@ export function useChanges(p: { path: string; startLoading: boolean; onCancel: (
   const [message, setMessage] = useState<string>();
   // The parts taken from the new reading: all that differ, except those known to be edited by hand (#176).
   const [chosen, setChosen] = useState<Part[]>([]);
+  // What was offered and chosen last: a new reading keeps the choice for the parts it offers again (#176).
+  const last = useRef<{ offered: Part[]; chosen: Part[] }>({ offered: [], chosen: [] });
+  const choose = (next: Part[]) => {
+    last.current.chosen = next;
+    setChosen(next);
+  };
   const alive = useRef(true);
   const running = useRef(false);
   useEffect(() => {
@@ -27,7 +33,6 @@ export function useChanges(p: { path: string; startLoading: boolean; onCancel: (
   /** Reads with `load`; the result replaces the list. */
   const read = (load: () => Promise<Preview>) => {
     setPreview(null);
-    setChosen([]);
     setLoading(true);
     // A request that is refused or throws ends as a message, never as a dialog that reads for ever.
     void load()
@@ -35,14 +40,17 @@ export function useChanges(p: { path: string; startLoading: boolean; onCancel: (
       .then((r) => {
         if (!alive.current) return;
         setPreview(r);
-        if (r.ok) setChosen(defaultChosen(r));
+        if (r.ok) {
+          const next = mergeChoice(last.current, r);
+          last.current = { offered: choosableParts(r), chosen: next };
+          setChosen(next);
+        }
         setLoading(false);
       });
   };
   /** Forgets what was read (the list is locked until the next read). */
   const clear = () => {
     setPreview(null);
-    setChosen([]);
   };
   /** Runs one action (write, send, discard): closes on success, shows the message otherwise. `stale`: what to do if the note changed meanwhile. */
   const act = async (run: () => Promise<Done>, stale?: () => void) => {
@@ -68,7 +76,7 @@ export function useChanges(p: { path: string; startLoading: boolean; onCancel: (
     acting,
     message,
     chosen,
-    setChosen,
+    setChosen: choose,
     read,
     clear,
     act,

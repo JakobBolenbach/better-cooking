@@ -37,6 +37,7 @@ export const improveEn: Record<keyof typeof improveDe, string> = {
   improveApply: "Apply",
   improveApplying: "Applying …",
   improved: "Improved: {title}",
+  refetchUndone: "Change undone.",
   improvedUndone: "Improvement undone.",
   improvedUndoStale: "The note changed in the meantime, so nothing was undone.",
   improveFailedNotice: "Improvement failed: {why}. The first version stays.",

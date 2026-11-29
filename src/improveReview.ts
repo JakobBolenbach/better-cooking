@@ -189,21 +189,6 @@ export async function undoImproved(p: BetterCookingPlugin, target: TFile, r: { b
   }
 }
 
-/** "Fetch again" and feedback wrote the note: the notice says so and offers Undo (#176), like after an improvement. */
-export function offerUndo(
-  p: BetterCookingPlugin,
-  path: string,
-  message: string,
-  merged: { before: string; after: string },
-) {
-  const file = fileAt(p, path);
-  noticeWithAction(
-    message,
-    file ? { label: tr("undo"), run: () => void undoImproved(p, file, merged) } : undefined,
-    10_000,
-  );
-}
-
 /**
  * The improvement failed: the first version stays. Every device writes the reason into a note that still carries
  * the job ID and says "offen" (compare-and-set, and only if that would change it) and deletes the proposal; the

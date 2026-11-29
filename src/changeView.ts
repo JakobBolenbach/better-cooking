@@ -2,14 +2,12 @@
 // and feedback (#120). The summary of the changes, a readable before and after of each part, and the choice per part.
 // Pure functions without Obsidian; the dialog is src/ui/changeList.tsx.
 import { parseRecipe } from "./parse";
-import { recipeNote } from "./recipeNote";
 import { tr, type Key } from "./i18n";
 import { timeShort } from "./timeShort";
 import { processorName } from "./processor";
 import { PARTS, type Part } from "./fingerprint";
 import { isEditablePart, type Change, type ChangePart } from "./refetch";
 import type { NoteFormat } from "./noteFormat";
-import type { SchemaRecipe } from "./schemaorg";
 import type { IngredientGroup, Recipe } from "./types";
 
 /** Name of each part of a change in the lists of the dialog. */
@@ -69,11 +67,11 @@ export type PartView =
   | { kind: "steps"; steps: { title?: string; text: string }[] }
   | { kind: "tips"; items: string[] };
 
-/** "Aktiv 55 Min. · Gesamt 6 Std. 45 Min.": the times like the key facts line, without the internal "55|405". */
+/** "55 Min. Arbeit · 6 Std. 45 Min. gesamt": the times as the recipe page words them, without the internal "55|405". */
 export const timesText = (r: Pick<Recipe, "timeActive" | "timeTotal">): string =>
   [
-    r.timeActive && `${tr("reviewActive")} ${timeShort(r.timeActive)}`,
-    r.timeTotal && `${tr("reviewTotal")} ${timeShort(r.timeTotal)}`,
+    r.timeActive && `${timeShort(r.timeActive)} ${tr("active")}`,
+    r.timeTotal && `${timeShort(r.timeTotal)} ${tr("total")}`,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -109,7 +107,15 @@ export function partView(part: Part, r: Recipe): PartView | undefined {
 export interface PartCompare {
   before?: PartView;
   after?: PartView;
+  /** Steps only: the lines of ingredients under the steps are dropped or assigned anew (ADR 0009). */
+  stepItems?: true;
 }
+
+const stepItems = (r: Recipe) => r.steps.map((s) => (s.ingredients ?? []).map((i) => i.text));
+/** The note's steps have ingredient lines, and the new steps do not have the same ones. */
+const itemsChange = (before: Recipe, after: Recipe): boolean =>
+  before.steps.some((s) => s.ingredients !== undefined) &&
+  JSON.stringify(stepItems(before)) !== JSON.stringify(stepItems(after));
 
 /** Before and after of every changed recipe part (the cover, the import state and the timeline have none). */
 export function compareParts(
@@ -119,21 +125,18 @@ export function compareParts(
 ): Partial<Record<Part, PartCompare>> {
   const out: Partial<Record<Part, PartCompare>> = {};
   for (const c of changes)
-    if (isEditablePart(c.part)) out[c.part] = { before: partView(c.part, before), after: partView(c.part, after) };
+    if (isEditablePart(c.part))
+      out[c.part] = {
+        before: partView(c.part, before),
+        after: partView(c.part, after),
+        ...(c.part === "steps" && itemsChange(before, after) ? { stepItems: true as const } : {}),
+      };
   return out;
 }
 
-/** `compareParts` with the reading's recipe written as a note first, so the same normalising as the merge applies. */
-export function compareTexts(
-  before: Recipe,
-  fresh: SchemaRecipe,
-  changes: readonly Change[],
-  format: NoteFormat,
-  today: string,
-): Partial<Record<Part, PartCompare>> {
-  const after = parseRecipe("", recipeNote(fresh, { today, format }), 0, format.fields);
-  return compareParts(before, after, changes);
-}
+/** `compareParts` with the note as the merge would write it with every part taken (`planRefetch(...).full`). */
+export const compareMerged = (before: Recipe, full: string, changes: readonly Change[], fields: NoteFormat["fields"]) =>
+  compareParts(before, parseRecipe("", full, 0, fields), changes);
 
 // ------------------------------------------------------------------ The choice per part
 
@@ -149,6 +152,17 @@ export interface Choosable {
 /** The parts of the recipe that differ; only these can be chosen. */
 export const choosableParts = (p: Pick<Choosable, "changes">): Part[] =>
   PARTS.filter((part) => p.changes.some((c) => c.part === part));
+
+/**
+ * The choice after a new reading: a part that was offered before keeps what the user chose, a part that is new gets the
+ * default, a part that is gone is gone.
+ */
+export function mergeChoice(before: { offered: readonly Part[]; chosen: readonly Part[] }, next: Choosable): Part[] {
+  const fallback = defaultChosen(next);
+  return choosableParts(next).filter((part) =>
+    before.offered.includes(part) ? before.chosen.includes(part) : fallback.includes(part),
+  );
+}
 
 /** A part edited by hand that the user can see is theirs: only with a readable fingerprint. */
 export const isMine = (p: Choosable, part: Part): boolean => !p.unknown && p.edited.includes(part);

@@ -20,10 +20,10 @@ import {
   importedSection,
   fingerprints,
   formatHash,
+  mergedHashes,
   partValues,
   storedField,
   storedHashes,
-  type Hashes,
   type Part,
 } from "./fingerprint";
 import type { ReadWay } from "./readWay";
@@ -302,18 +302,13 @@ export function updatedNote(oldText: string, fresh: SchemaRecipe, o: UpdateOptio
   const written = joinNote(fm, head, kept, eol);
   const stored = storedField(oldRecipe);
   if (!fm || stored.foreign) return written;
-  // The fingerprints (ADR 0006): the parts this run really replaced, hashed as the note has them now. The others keep
-  // what was stored, so a kept hand edit is still found next time, unless its value now equals the source's (then
-  // it is no edit any more). Entries of parts this version does not know are written back unchanged.
-  const hashes: Hashes = { ...stored.hashes };
-  const now = fingerprints(written, f.fields);
-  const given = fingerprints(freshText, f.fields);
-  for (const p of replaced) hashes[p] = now[p];
-  // A part that was kept but now holds what the source gave is the source's part too (also without a stored hash: a
-  // note without a fingerprint, #176). A kept part that differs gets none: nothing says it is imported.
-  for (const p of o.keep ?? []) if (given[p] === now[p]) hashes[p] = now[p];
-  // Never an empty "v1": without any part there is nothing to write, and the note stays "no fingerprint".
-  if (!Object.keys(hashes).length && !stored.extra.length) return written;
+  const hashes = mergedHashes({
+    stored,
+    replaced,
+    keep: o.keep ?? [],
+    now: fingerprints(written, f.fields),
+    given: fingerprints(freshText, f.fields),
+  });
   const field = keyFor(oldParsed, f.fields, "importHash");
   return joinNote(setValue(fm, field, formatHash(hashes, stored.extra)), head, kept, eol);
 }
@@ -352,14 +347,15 @@ const improveChanges = (old: Recipe, imp: ImproveOptions): Change[] => [
 
 /**
  * The new text of the note, what the source differs in, which parts were edited by hand since the import (`edited`;
- * none known without a stored fingerprint) and which of those are kept (`kept`: edited and not in `o.replace`).
+ * none known without a stored fingerprint) and which of those are kept (`kept`: edited and not in `o.replace`, or in
+ * `o.skip`). `full`: the note as it would be if every part were taken (what the dialog shows as "after").
  * Nothing to write (no changes, or only kept parts differ): the same text as before.
  */
 export function planRefetch(
   oldText: string,
   fresh: SchemaRecipe,
   o: RefetchOptions,
-): { text: string; changes: Change[]; edited: Part[]; kept: Part[] } {
+): { text: string; changes: Change[]; edited: Part[]; kept: Part[]; full: string } {
   const { replace, skip = [], unknownEdits: _all, via, ...base } = o;
   const fields = o.format.fields;
   const old = parseRecipe("", oldText, 0, fields);
@@ -371,11 +367,12 @@ export function planRefetch(
   // With kept parts the note may change in nothing but its fingerprints: that alone is not written.
   const applied = kept.length ? changesBetween(oldText, text, fields, old) : changes;
   const extra = o.improve ? improveChanges(old, o.improve) : [];
-  if (!applied.length && !extra.length) return { text: oldText, changes: [...changes, ...extra], edited, kept };
+  if (!applied.length && !extra.length)
+    return { text: oldText, changes: [...changes, ...extra], edited, kept, full: all };
   // The way (ADR 0008) is that of the last reading that wrote recipe content: set only if a part was really taken.
   const written =
     via && applied.length ? updatedNote(oldText, fresh, { ...base, keep: kept.length ? kept : undefined, via }) : text;
-  return { text: written, changes: [...changes, ...extra], edited, kept };
+  return { text: written, changes: [...changes, ...extra], edited, kept, full: all };
 }
 
 // Backup and remembered cover addresses live in src/refetchBackup.ts.

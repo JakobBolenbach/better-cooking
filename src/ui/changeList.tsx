@@ -17,6 +17,10 @@ export const changeText = (c: Change) =>
 
 type Read = Extract<Preview, { ok: true }>;
 
+/** What is written whatever the choice: the cover image, the timeline graphic, the import state. */
+const alwaysName = (c: Change) =>
+  tr(c.part === "image" ? "reviewPartImage" : c.part === "timeline" ? "reviewPartTimeline" : "reviewPartState");
+
 /** Where the reading came from, when the summary does not say it (feedback names its own source). */
 function viaText(preview: Read): string | undefined {
   if (preview.feedback) return tr(VIA_FEEDBACK[preview.feedback]);
@@ -45,7 +49,7 @@ function Item(p: { preview: Read; change: Change & { part: Part }; ticked: boole
           )}
         </span>
       </label>
-      {compare && <PartCompareView compare={compare} />}
+      {compare && <PartCompareView compare={compare} name={tr(PART_KEY[change.part])} />}
     </li>
   );
 }
@@ -54,7 +58,6 @@ function Item(p: { preview: Read; change: Change & { part: Part }; ticked: boole
 function Choice(p: { preview: Read; chosen: Part[]; onChosen: (next: Part[]) => void }) {
   const { preview, chosen } = p;
   const parts = choosableParts(preview);
-  const others = preview.changes.filter((c) => !isEditablePart(c.part) && c.part !== "state");
   return (
     <details class="rz-teile">
       <summary>{tr("reviewChoose")}</summary>
@@ -70,9 +73,6 @@ function Choice(p: { preview: Read; chosen: Part[]; onChosen: (next: Part[]) => 
               ticked={chosen.includes(part)}
               onTick={(on) => p.onChosen([...chosen.filter((x) => x !== part), ...(on ? [part] : [])])}
             />
-          ))}
-          {others.map((c) => (
-            <li key={c.part}>{changeText(c)}</li>
           ))}
         </ul>
       </fieldset>
@@ -94,6 +94,7 @@ export function ChangeList(p: {
   const { changes } = preview;
   const keptMine = choosableParts(preview).filter((part) => isMine(preview, part) && !chosen.includes(part));
   const via = viaText(preview);
+  const always = changes.filter((c) => !isEditablePart(c.part)).map(alwaysName);
   return (
     <>
       {changes.length ? (
@@ -102,9 +103,7 @@ export function ChangeList(p: {
           <p class="rz-zusammenfassung">{summaryText(preview)}</p>
           {via && <p class="rz-leise">{via}</p>}
           {preview.unknown ? (
-            <p class="rz-hinweis" role="status">
-              {tr("reviewUnknown")}
-            </p>
+            <p class="rz-hinweis">{tr("reviewUnknown")}</p>
           ) : (
             <p class="rz-leise">{tr("reviewBackup")}</p>
           )}
@@ -114,12 +113,9 @@ export function ChangeList(p: {
             </p>
           )}
           <Choice preview={preview} chosen={chosen} onChosen={p.onChosen} />
-          {p.nothing && (
-            <p class="rz-hinweis rz-hinweis-warn" role="status">
-              {tr("reviewNoneChosen")}
-            </p>
-          )}
-          {!p.improve && <p class="rz-leise">{tr("refetchCoverHint")}</p>}
+          {p.nothing && <p class="rz-hinweis rz-hinweis-warn">{tr("reviewNoneChosen")}</p>}
+          {always.length > 0 && <p class="rz-leise">{tr("reviewAlways", { parts: always.join(", ") })}</p>}
+          <p class="rz-leise">{tr(p.improve ? "improveCoverHint" : "refetchCoverHint")}</p>
         </>
       ) : (
         <p class="rz-hinweis rz-hinweis-ok">{tr("refetchNothing")}</p>

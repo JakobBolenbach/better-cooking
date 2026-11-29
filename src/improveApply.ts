@@ -21,7 +21,7 @@ import { fileName, recipeNote } from "./recipeNote";
 import { parseRecipe, todayIso } from "./parse";
 import type { Part } from "./fingerprint";
 import { isEditablePart, planRefetch } from "./refetch";
-import { compareTexts } from "./changeView";
+import { compareMerged } from "./changeView";
 import { writeMerged } from "./refetchService";
 import { tr } from "./i18n";
 
@@ -180,7 +180,7 @@ export async function planProposal(plugin: BetterCookingPlugin, proposal: TFile,
   });
   const changes = [...plan.changes];
   if (!old.image && cover && !changes.some((c) => c.part === "image")) changes.push({ part: "image" });
-  const compare = compareTexts(old, schema, changes, format, todayIso());
+  const compare = compareMerged(old, plan.full, changes, format.fields);
   const editedChanged =
     !fingerprintKnown(old) || changes.some((c) => isEditablePart(c.part) && plan.edited.includes(c.part));
   return { plan, read, changes, compare, editedChanged, unknown: !fingerprintKnown(old) };

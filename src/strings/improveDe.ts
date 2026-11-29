@@ -37,6 +37,7 @@ export const improveDe = {
   improveApply: "Übernehmen",
   improveApplying: "Wird übernommen …",
   improved: "Verbessert: {title}",
+  refetchUndone: "Änderung zurückgenommen.",
   improvedUndone: "Verbesserung zurückgenommen.",
   improvedUndoStale: "Die Notiz wurde inzwischen geändert, deshalb wurde nichts zurückgenommen.",
   improveFailedNotice: "Verbesserung gescheitert: {why}. Die erste Fassung bleibt.",

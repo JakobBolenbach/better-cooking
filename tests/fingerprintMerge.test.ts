@@ -65,14 +65,33 @@ describe("the fingerprint after merging a proposal", () => {
     complete(p.text);
   });
 
-  it("parts the user leaves out get no fingerprint (their content is not from the proposal), the others do", () => {
+  it("a part the user leaves out gets the hash of the proposal's version, so it counts as edited next time", () => {
     const text = processorNote();
     const take = PARTS.filter((x) => x !== "steps");
     const p = planRefetch(text, better, { ...o, replace: take, unknownEdits: true });
+    const given = fingerprints(recipeNote(better, { today: "2026-11-28", format: DEFAULT_FORMAT }), F);
     const stored = storedField(read(p.text)).hashes;
-    expect(stored.steps).toBeUndefined();
+    expect(stored.steps).toBe(given.steps);
     expect(stored.ingredients).toBe(fingerprints(p.text, F).ingredients);
     expect(read(p.text).steps).toEqual([{ text: "Alles kochen." }]);
+  });
+
+  it("two runs: a part left out is not taken by the next improvement on its own and is marked as edited", () => {
+    const first1 = planRefetch(processorNote(), better, {
+      ...o,
+      replace: PARTS.filter((x) => x !== "steps"),
+      unknownEdits: true,
+    });
+    const next: SchemaRecipe = { ...better, steps: [{ text: "Ganz neu." }], description: "Noch besser." };
+    const second = planRefetch(first1.text, next, {
+      ...o,
+      replace: [],
+      unknownEdits: !fingerprintKnown(read(first1.text)),
+    });
+    expect(second.edited).toEqual(["steps"]);
+    expect(second.kept).toEqual(["steps"]);
+    expect(read(second.text).steps).toEqual([{ text: "Alles kochen." }]);
+    expect(read(second.text).description).toBe("Noch besser.");
   });
 
   it("a part skipped on a note with a fingerprint keeps what was stored", () => {
@@ -84,7 +103,7 @@ describe("the fingerprint after merging a proposal", () => {
     expect(p.kept).toEqual(["ingredients"]);
   });
 
-  it("nothing is taken and nothing is equal: no field is written, never an empty 'v1'", () => {
+  it("nothing is taken: every part still gets the hash of the source's version, never an empty 'v1'", () => {
     const text = processorNote();
     const other: SchemaRecipe = {
       title: "Anders",
@@ -98,8 +117,9 @@ describe("the fingerprint after merging a proposal", () => {
       images: [],
     };
     const p = planRefetch(text, other, { ...o, replace: [], unknownEdits: true });
-    expect(p.text).not.toContain("import_hash");
-    expect(read(p.text).importState).toBe("fertig");
+    const stored = storedField(read(p.text)).hashes;
+    expect(Object.keys(stored).sort()).toEqual([...PARTS].sort());
+    expect(planRefetch(p.text, other, { ...o, replace: [] }).edited).toEqual([...PARTS]);
   });
 
   it("'Fetch again' on a note with an empty 'v1' replaces everything and writes the full fingerprint", () => {

@@ -25,7 +25,8 @@ import { parseRecipe, todayIso } from "./parse";
 import type { SchemaRecipe } from "./schemaorg";
 import { cleanFeedback, feedbackWays, type FeedbackMaterial } from "./feedback";
 import { fingerprintKnown } from "./improve";
-import { compareTexts } from "./changeView";
+import { compareMerged } from "./changeView";
+import type { Merged } from "./refetchUndo";
 import { busyMessage, feedbackCtx, freshWithFeedback } from "./feedbackService";
 import type { Recipe } from "./types";
 import { tr } from "./i18n";
@@ -40,12 +41,12 @@ interface Fresh {
   feedback?: true;
 }
 
-/** What `apply` answers; `merged` (the note before and after) lets the caller offer Undo (`undoMerge`). */
+/** What `apply` answers; `merged` (the note before and after, the cover) lets the caller offer Undo (`undoRefetch`). */
 export type ApplyResult = {
   ok: boolean;
   message?: string;
   stale?: boolean;
-  merged?: { before: string; after: string };
+  merged?: Merged;
 };
 
 /** The note changed between the backup and the write. */
@@ -152,7 +153,7 @@ export class Refetcher {
     const changes = plan.changes;
     if (coverChanged(old, this.plugin.settings.coverUrls[path], fresh.coverUrl)) changes.push({ part: "image" });
     // Before and after of each changed part, readable: the user checks what was read (#176).
-    const compare = compareTexts(old, fresh.recipe, changes, this.plugin.noteFormat(), todayIso());
+    const compare = compareMerged(old, plan.full, changes, this.plugin.noteFormat().fields);
     return {
       ok: true,
       changes,
@@ -208,11 +209,12 @@ export class Refetcher {
       }
       written = true;
       this.pending.delete(path);
+      const coverWas = this.plugin.settings.coverUrls[path];
       await rememberCoverUrl(this.plugin, path, fresh.coverUrl);
       return {
         ok: true,
         message: tr("refetched", { title: fresh.recipe.title, backup: result.backup.name }),
-        merged: { before: result.before, after: result.after },
+        merged: { before: result.before, after: result.after, cover: cover?.path, coverWas },
       };
     } catch (e) {
       // The new cover image is of no use without the write: take it away again. Once the note is written it

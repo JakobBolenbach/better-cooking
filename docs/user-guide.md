@@ -125,7 +125,7 @@ The **⋯** button in the top bar holds the less frequent actions:
 
 Which items you see depends on the recipe.
 
-**Your edits are protected.** When you edit a part of an imported recipe by hand, **Fetch again** and improvements know it (as long as the recipe has a fingerprint, see Troubleshooting) and do not choose that part by default: it says "edited by you, stays". Under **Choose parts** you can take it anyway. Every write saves the old version first and offers **Undo**.
+**Your edits are protected.** When you edit a part of an imported recipe by hand, **Fetch again** and improvements know it (as long as the recipe has a fingerprint, see Troubleshooting) and do not choose that part by default: it says "edited by you, stays". Under **Choose parts** you can take it anyway. Every write saves the old version first and offers **Undo**, directly afterwards; later the copy in `Vorversionen` is the way back.
 
 ## Cooking mode and timers
 

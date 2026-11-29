@@ -6,7 +6,7 @@ import type BetterCookingPlugin from "./main";
 import { folderMissing, inFolder, isRecipeFile } from "./folder";
 import { parseRecipe } from "./parse";
 import { refetchApi } from "./refetchApi";
-import { offerUndo } from "./improveReview";
+import { offerRefetchUndo } from "./refetchUndo";
 import { feedbackApi } from "./feedbackService";
 import { removeFailedJob, removeFailureNote } from "./failureService";
 import { isFailureNote, orphanFailures, withKnownNotes } from "./importFailure";
@@ -368,7 +368,7 @@ export class BetterCookingView extends ItemView {
         refetch: refetchApi(
           p.refetcher,
           (m) => new Notice(m),
-          (path, m, merged) => offerUndo(p, path, m, merged),
+          (path, m, merged) => offerRefetchUndo(p, path, m, merged),
         ),
         feedback: feedbackApi(p, p.refetcher, (m) => new Notice(m)),
         improve: p.improve.host((m) => new Notice(m)),

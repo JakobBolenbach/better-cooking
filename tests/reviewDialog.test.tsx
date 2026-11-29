@@ -46,7 +46,7 @@ const preview = (extra: Partial<Extract<Preview, { ok: true }>> = {}): Preview =
     description: { before: { kind: "text", text: "Alt." }, after: { kind: "text", text: "Neu mit **Nutella**." } },
     times: {
       before: undefined,
-      after: { kind: "text", text: "Aktiv 55 Min. · Gesamt 6 Std. 45 Min." },
+      after: { kind: "text", text: "55 Min. Arbeit · 6 Std. 45 Min. gesamt" },
     },
     ingredients: {
       before: { kind: "ingredients", groups: [{ ingredients: ["100 g Nutella"] }] },
@@ -138,7 +138,7 @@ describe("the review dialog of an improvement", () => {
     const t = open(preview());
     await settle();
     const text = (sel: string) => [...t.root.querySelectorAll(sel)].map((e) => e.textContent);
-    expect(text(".rz-vn-nachher p")).toContain("Aktiv 55 Min. · Gesamt 6 Std. 45 Min.");
+    expect(text(".rz-vn-nachher p")).toContain("55 Min. Arbeit · 6 Std. 45 Min. gesamt");
     expect(text(".rz-vn-nachher h5")).toEqual(["Nutella-Creme", "Teig"]);
     expect(text(".rz-vn-nachher ul li")).toContain("200 g Mehl");
     expect(text(".rz-vn-nachher ol li")).toEqual(["Rühren: Alles mischen.", "Backen."]);
@@ -198,6 +198,84 @@ describe("the review dialog of an improvement", () => {
     expect(t.root.querySelector("details.rz-teile summary")?.textContent).toBe("Teile auswählen");
     expect(t.root.querySelector("fieldset legend")).not.toBeNull();
     for (const b of t.boxes()) expect(b.closest("label")?.textContent?.length).toBeGreaterThan(3);
+  });
+});
+
+describe("what the dialog tells honestly and to whom", () => {
+  it("names what is written whatever the choice, outside the list of parts, and shows the cover hint", async () => {
+    const t = open(preview({ changes: [{ part: "title" }, { part: "image" }, { part: "state" }] }));
+    await settle();
+    const always = [...t.root.querySelectorAll("p.rz-leise")].find((p) =>
+      p.textContent?.startsWith("Wird immer mitgeschrieben"),
+    );
+    expect(always?.textContent).toBe("Wird immer mitgeschrieben: Titelbild, Importstatus.");
+    expect(always?.closest("fieldset")).toBeNull();
+    expect(t.root.textContent).toContain("Das Titelbild der Verbesserung wird nur übernommen");
+    expect(t.boxes()).toHaveLength(1);
+  });
+
+  it("names the part in the folded before and after, and makes the scroll areas reachable", async () => {
+    const t = open(preview());
+    await settle();
+    const names = [...t.root.querySelectorAll("details.rz-vorher-nachher > summary")].map((s) => s.textContent);
+    expect(names).toContain("Vorher und nachher: Zutaten");
+    const areas = [...t.root.querySelectorAll("section[aria-label]")];
+    expect(areas.length).toBeGreaterThan(0);
+    for (const a of areas) expect(a.getAttribute("tabindex")).toBe("0");
+    expect(t.root.querySelector("section[aria-label='Nachher: Schritte']")).not.toBeNull();
+    // no live region inside the live region
+    expect(t.root.querySelector("[aria-live] [role=status]")).toBeNull();
+  });
+
+  it("says that Undo works right afterwards and later through the backup", async () => {
+    const t = open(preview());
+    await settle();
+    expect(t.root.textContent).toContain("später über die Sicherung im Ordner Vorversionen");
+  });
+
+  it("warns about the lines of ingredients under the steps when they change", async () => {
+    const p = preview();
+    if (!p.ok || !p.compare?.steps) throw new Error("fixture");
+    const t = open({ ...p, compare: { ...p.compare, steps: { ...p.compare.steps, stepItems: true } } });
+    await settle();
+    expect(t.root.textContent).toContain("Die Zutatenzeilen unter den Schritten ändern sich oder entfallen.");
+  });
+});
+
+describe("the choice survives a new reading", () => {
+  it("keeps an unticked part when the note changed meanwhile and the dialog reads again", async () => {
+    const first = preview();
+    const second = preview({ changes: [...(first.ok ? first.changes : []), { part: "tips", from: 0, to: 1 }] });
+    const reads = [first, second];
+    const onApply = vi.fn(async () => ({ ok: false, stale: true, message: "Die Notiz wurde währenddessen geändert." }));
+    const root = document.createElement("div");
+    root.className = "rz-root";
+    document.body.appendChild(root);
+    void act(() =>
+      render(
+        h(RefetchModal, {
+          r,
+          improve: true,
+          onPreview: async () => reads.shift()!,
+          onApply,
+          onCancel: () => undefined,
+          onCloseView: () => undefined,
+        }),
+        root,
+      ),
+    );
+    await settle();
+    const boxes = () => [...root.querySelectorAll<HTMLInputElement>("details.rz-teile input[type=checkbox]")];
+    await act(() => boxes()[3].click());
+    expect(boxes().map((b) => b.checked)).toEqual([true, true, true, false]);
+    const apply = [...root.querySelectorAll("button")].find((b) =>
+      b.textContent?.includes("Übernehmen"),
+    ) as HTMLButtonElement;
+    await act(() => apply.click());
+    await settle();
+    expect(onApply).toHaveBeenCalledWith([], ["steps"]);
+    // the new reading offers "tips" in addition: new, so chosen; steps stays unchosen
+    expect(boxes().map((b) => b.checked)).toEqual([true, true, true, false, true]);
   });
 });
 
