@@ -208,13 +208,23 @@ function main([command, arg]) {
     writeFileSync("manifest-beta.json", json(beta));
     console.log(`manifest-beta.json: ${beta.version}`);
   } else if (command === "release") {
-    // `version` script of package.json: manifest.json, versions.json and manifest-beta.json for `arg`
-    const next = afterRelease(readJson("manifest.json"), readBeta(), arg, readJson("versions.json"));
+    // `version` script of package.json: manifest.json, versions.json and manifest-beta.json for the new version
+    // (from the argument, or from npm_package_version, which pnpm sets in every shell, also cmd.exe on Windows).
+    const version = arg ?? process.env.npm_package_version;
+    if (!version) throw new Error("release needs a version (or npm_package_version)");
+    let next;
+    try {
+      next = afterRelease(readJson("manifest.json"), readBeta(), version, readJson("versions.json"));
+    } catch (e) {
+      throw new Error(
+        `${e.message}\npackage.json may already carry ${version}: reset it with \`git checkout package.json\`.`,
+      );
+    }
     writeFileSync("manifest.json", json(next.manifest));
     writeFileSync("versions.json", json(next.versions));
     writeFileSync("manifest-beta.json", json(next.beta));
   } else {
-    throw new Error("usage: release-manifest.mjs prepare <tag> | check | beta [version] | release <version>");
+    throw new Error("usage: release-manifest.mjs prepare <tag> | check | beta [version] | release [version]");
   }
 }
 
