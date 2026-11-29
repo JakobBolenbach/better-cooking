@@ -37,24 +37,31 @@ async function lostId() {
 }
 
 describe("a review whose note lost its job ID", () => {
-  it("does not block feedback, with or without the service having looked again", async () => {
-    const s = await lostId();
-    expect(improvementBusy(s.plugin.settings.jobs, { path: NOTE })).toBeUndefined();
-  });
   it("shows nothing in the review dialog", async () => {
     const s = await lostId();
     expect(await s.service.preview(NOTE)).toMatchObject({ ok: false });
   });
-  it("is closed when the service looks again: the job is gone, the proposal stays as a card", async () => {
+  it("stays untouched in data.json, never becomes a card to save, and counts again when the job ID comes back", async () => {
     const s = await lostId();
-    later(3);
+    const before = s.plugin.settings.jobs;
+    // Past the waiting time of any card, for a note without a source.
+    later(25 * 60);
     await s.service.handle(PROPOSAL);
-    expect(s.plugin.settings.jobs).toEqual([]);
+    expect(s.plugin.settings.jobs).toBe(before);
     expect(s.store.has(PROPOSAL)).toBe(true);
-    expect(s.service.orphanList()).toHaveLength(1);
-    later(24 * 60);
-    await s.service.handle(PROPOSAL);
-    expect(s.service.orphanList()).toMatchObject([{ kind: "diverged", note: { path: NOTE } }]);
+    expect(s.service.orphanList().filter((c) => c.kind === "orphan")).toEqual([]);
+    expect(await s.service.orphan(PROPOSAL, "save")).toMatchObject({ ok: false });
+    expect(improvementBusy(s.plugin.settings.jobs, { path: NOTE })).toBeUndefined();
+    s.store.set(NOTE, firstVersion());
+    expect(improvementBusy(s.plugin.settings.jobs, { path: NOTE, job: "rz-m1-0001" })).toBe("review");
+    expect(await s.service.preview(NOTE)).toMatchObject({ ok: true });
+    expect(s.plugin.settings.jobs).toBe(before);
+  });
+  it("is found in the dialog for a note Obsidian has not indexed yet (the file is read, like the banner does)", async () => {
+    const s = await lostId();
+    s.store.set(NOTE, firstVersion());
+    s.uncached.add(NOTE);
+    expect(await s.service.preview(NOTE)).toMatchObject({ ok: true });
   });
   it("is not merged into a note that does not carry the proposal's job ID (compare-and-set in the write)", async () => {
     const lost = firstVersion().replace(/auftrag: .*\n/, "");

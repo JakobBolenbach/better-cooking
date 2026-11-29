@@ -12,6 +12,8 @@ import type { NoteFormat } from "./noteFormat";
 import { newJob, newJobId, processorName } from "./processor";
 import { replaceJob } from "./importFailure";
 import { closeUnimproved, rebindJob, upsertJob } from "./improve";
+import { reviewJobOf } from "./improveBusy";
+import { trashProposal } from "./improveApply";
 import { SESSION_ID, findTarget, writeIfChanged } from "./improveTarget";
 import { deviceId } from "./importSyncService";
 import { tr } from "./i18n";
@@ -113,6 +115,19 @@ export async function sendReserved(
 }
 
 /**
+ * A review waiting on this note that does not belong to its new job (it lost the `auftrag` it was made for, #146) is
+ * discarded as "Discard" in the review dialog does: the proposal and its images go, the job is closed. The new run
+ * replaces it, so a path never has two reviews.
+ */
+async function replaceStaleReview(p: BetterCookingPlugin, path: string, id: string) {
+  const old = reviewJobOf(p.settings.jobs, path);
+  if (!old || old.id === id || !old.review) return;
+  const proposal = p.app.vault.getFileByPath(old.review.proposal);
+  if (proposal) await trashProposal(p, proposal, old.id);
+  await p.save({ jobs: p.settings.jobs.filter((j) => j !== old) });
+}
+
+/**
  * A new run on a note that exists (feedback, "Retry"): reserve, bind the note by compare-and-set (`expected`: the job ID
  * it carries now, none for a note without one), send. If the note changed meanwhile nothing is started.
  */
@@ -127,5 +142,6 @@ export async function startOnNote(
     await p.save({ jobs: p.settings.jobs.filter((j) => j.id !== id) });
     return { ok: false, message: tr("improveRetryChanged") };
   }
+  await replaceStaleReview(p, o.file.path, id);
   return sendReserved(p, { ...o, id, path: o.file.path });
 }

@@ -1,6 +1,6 @@
 # 0007: Improvements arrive as proposals
 
-- Status: Accepted, amended 27.11.2026 (the first version, #133, and feedback, #120: see Consequences and the amendment; a proposal without a note waits, #156: see the second amendment; the review dialog and the fingerprint after a merge, #176: see the last amendment)
+- Status: Accepted, amended 27.11.2026 (the first version, #133, and feedback, #120: see Consequences and the amendment; a proposal without a note waits, #156: see the second amendment; the review dialog and the fingerprint after a merge, #176: see the amendment #176; a review belongs to a note by path and job ID, #146, proposed 30.11.2026)
 - Date: 2026-11-27
 - Decided by: Jakob Bolenbach
 
@@ -62,6 +62,13 @@ Feedback ("Something wrong? Fetch again with feedback") on a note that is not a 
 - **Why it is safe.** The write makes the backup in `Vorversionen/` and Undo is offered in every way of applying (automatic, review, card, "Fetch again", feedback). Hand edits that cannot be known cannot be protected by asking part by part either; asking only trained users to tick every part.
 - **The fingerprint after a merge.** A merge writes the fingerprint of every part the note has afterwards, also when the note had none (an empty `"v1"` is never written and counts as no fingerprint). If the note had no fingerprint, each part gets one by its origin: a part taken from the proposal gets the hash of the note as written; a part the proposal gave but that was not taken gets the hash of the proposal's version, so its difference counts as a hand edit at the next run and the next improvement does not take it on its own; a part the proposal did not give (a placeholder title, an empty description, yield or tips) gets the hash of the note, it is the starting point and no edit. With a fingerprint a kept part equal to the proposal gets its hash too. The cause of the report was a merge that wrote only the import state and thereby a `"v1"` without parts, after which every part counted as edited.
 - **The dialog.** A summary sentence, one main button ("Apply"), the choice per part behind "Choose parts" with a readable before and after, and the buttons "Apply", "Not now" (keeps the proposal) and "Discard improvement". "Fetch again" and feedback use the same list. What is written whatever the choice (cover image, timeline graphic, import state) is named; the choice survives a new reading. Undo works right afterwards; later the backup in `Vorversionen/` is the way back; "Fetch again" and feedback have an own Undo that also puts the remembered cover address back and trashes a downloaded cover nothing links to.
+
+## Amendment (#146): a review belongs to a note by its path and its job ID
+
+- Status: Proposed 30.11.2026, to be accepted by Jakob Bolenbach when the pull request is merged. Amends the review rule: "the job keeps the review until the user applies or discards". Cause: a note that lost its `auftrag` (a hand edit or a sync conflict) while a review waited hid the banner but still blocked feedback, and a new note under the same path inherited the block.
+- **One rule.** A review counts for a note only while the note carries the review's job ID and has its path (`reviewFor`). The banner, the check that blocks feedback and "Improve with …" (`improvementBusy`), the review dialog and the cards all ask this one rule. Otherwise nothing is blocked and nothing is shown for it.
+- **Nothing is resolved on its own.** A review that does not fit stays unchanged in `data.json` (the job ID may only be missing for a moment of a sync conflict) and counts again when the note carries the job ID again. Its proposal is still never offered as a new recipe (the rule of #171 stands). It goes when the note is deleted (the job by the note's job ID, and a review found by the note's path, but never a review of another note), or when a new improvement job starts for the note: that job replaces the unfitting review, which is discarded as "Discard" does (proposal and images deleted, job closed), so a path never has two reviews.
+- **A merge writes only for the proposal's own note.** Without a card, `mergeProposal` writes only if the note still carries the proposal's job ID, checked in the write itself (compare-and-set); for a card the check of #171 stays.
 
 ## Consequences
 

@@ -75,8 +75,9 @@ describe("which card a proposal gets", () => {
     expect(await s.service.orphan(PROPOSAL, "view")).toMatchObject({ ok: false });
   });
   it("a note with a review waiting on it is not offered either (H1)", async () => {
-    const review = { proposal: `${FOLDER}/Verbesserungen/rz-j2-0002.md`, target: NOTE };
-    const s = await onCard(overwritten(), [job({ timedOut: true }), job({ id: "rz-j2-0002", review })]);
+    // Valid: the note carries the job ID of the review (a review of another job ID does not count, #146).
+    const review = { proposal: `${FOLDER}/Verbesserungen/rz-alt-0000.md`, target: NOTE };
+    const s = await onCard(overwritten(), [job({ timedOut: true }), job({ id: "rz-alt-0000", review })]);
     expect(s.service.orphanList()).toMatchObject([{ kind: "waiting" }]);
   });
   it("a failed proposal is never offered: only discarding, no view, no new recipe (H2)", async () => {
@@ -203,8 +204,8 @@ describe("'View and apply'", () => {
   it("a conflict when a review has been entered for the note meanwhile (busy is checked again at apply)", async () => {
     const s = await diverged();
     const { view } = await s.service.orphan(PROPOSAL, "view");
-    const review = { proposal: `${FOLDER}/Verbesserungen/rz-j2-0002.md`, target: NOTE };
-    s.plugin.settings.jobs = [...s.plugin.settings.jobs, job({ id: "rz-j2-0002", review })];
+    const review = { proposal: `${FOLDER}/Verbesserungen/rz-alt-0000.md`, target: NOTE };
+    s.plugin.settings.jobs = [...s.plugin.settings.jobs, job({ id: "rz-alt-0000", review })];
     expect(await s.service.apply(NOTE, [], view)).toMatchObject({ ok: false });
     expect(s.text(NOTE)).toBe(overwritten());
     expect(backups(s)).toEqual([]);
@@ -305,8 +306,8 @@ describe("what is applied is what was looked at (R2), Undo (R3) and the check in
     const create = s.plugin.app.vault.create;
     // The backup is made after the pre-check and before the write: another run puts a review on the note right there.
     s.plugin.app.vault.create = async (path: string, text: string) => {
-      const review = { proposal: `${FOLDER}/Verbesserungen/rz-j2-0002.md`, target: NOTE };
-      s.plugin.settings.jobs = [...s.plugin.settings.jobs, job({ id: "rz-j2-0002", review })];
+      const review = { proposal: `${FOLDER}/Verbesserungen/rz-alt-0000.md`, target: NOTE };
+      s.plugin.settings.jobs = [...s.plugin.settings.jobs, job({ id: "rz-alt-0000", review })];
       return create(path, text);
     };
     expect(await s.service.apply(NOTE, [], view)).toMatchObject({ ok: false });

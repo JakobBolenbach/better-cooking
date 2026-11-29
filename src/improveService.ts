@@ -23,7 +23,7 @@ import { fileAt, imagesOf, mergeProposal, planProposal, trashProposal } from "./
 import { deviceId } from "./importSyncService";
 import { noticeWithAction } from "./notice";
 import { jobFailed } from "./processor";
-import { cleanupStarting, findTarget, markTimedOut, rebind, tidyJobs } from "./improveTarget";
+import { cleanupStarting, findTarget, jobOfNote, markTimedOut, rebind, tidyJobs } from "./improveTarget";
 import { judgeNoNote } from "./improveNoNote";
 import { markPage } from "./improveOffer";
 import { improveHost } from "./improveHost";
@@ -39,7 +39,6 @@ import {
 } from "./improveReview";
 import { watchVault } from "./improveEvents";
 import { reviewFor } from "./improveBusy";
-import { stubOf } from "./recipeStubs";
 import type { Part } from "./fingerprint";
 import { tr } from "./i18n";
 import type { ImproveHost, ProposalView } from "./ui/improveBanner";
@@ -302,10 +301,6 @@ export class ImproveService {
   private async noTarget(file: TFile, read: Proposal, title: string, first: number, job: Job | undefined) {
     this.unresolved.add(file.path);
     if (Date.now() - first < GRACE_MS) return this.schedule(file.path, LATER_MS);
-    // A review whose note lost its `auftrag` is closed (#146): the job goes, the proposal stays as a card of its own.
-    const closed = job?.review?.proposal === file.path;
-    if (job && closed) await this.dropJob(job.id);
-    if (closed) job = undefined;
     const mine = startedHere(job, deviceId(this.app));
     const r = await judgeNoNote(this.plugin, { path: file.path, read, title, first, job, mine });
     if (this.stopped) return;
@@ -376,9 +371,9 @@ export class ImproveService {
   private reviewHost(): ReviewHost {
     return {
       plugin: this.plugin,
-      reviewOf: (target) => {
+      reviewOf: async (target) => {
         const note = fileAt(this.plugin, target);
-        return reviewFor(this.jobs, { path: target, job: note ? stubOf(this.plugin, note).job : undefined });
+        return reviewFor(this.jobs, { path: target, job: note ? await jobOfNote(this.plugin, note) : undefined });
       },
       orphanAt: (path) => this.orphans.get(path),
       forget: (path) => this.forget(path),

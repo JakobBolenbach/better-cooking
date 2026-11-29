@@ -16,7 +16,7 @@ import {
 import { failureReason } from "./importFailure";
 import type { Orphan, Proposal } from "./improve";
 import { bindable, closeUnimproved } from "./improve";
-import { noteTaken } from "./improveBusy";
+import { improvementBusy } from "./improveBusy";
 import { writeIfChanged } from "./improveTarget";
 import type { Preview } from "./refetch";
 import { noticeWithAction } from "./notice";
@@ -29,7 +29,7 @@ import type { Job } from "./types";
 export interface ReviewHost {
   plugin: BetterCookingPlugin;
   /** The job whose proposal waits for review on this note (src/improveBusy.ts `reviewFor`: its path and the job ID the note carries). */
-  reviewOf: (targetPath: string) => Job | undefined;
+  reviewOf: (targetPath: string) => Promise<Job | undefined>;
   orphanAt: (path: string) => Orphan | undefined;
   /** The proposal is dealt with: forget it. */
   forget: (path: string) => void;
@@ -44,11 +44,11 @@ type Done = { ok: boolean; message?: string };
  * The proposal for a note: the one a job holds for review or, without a review, the one on a "diverged" card (#171).
  * `bind` is set for the latter: applying it also binds the note to the proposal's job.
  */
-function proposalOf(
+async function proposalOf(
   h: ReviewHost,
   targetPath: string,
   view?: ProposalView,
-): { proposal: TFile; target: TFile; job: string; bind?: Bind } | undefined {
+): Promise<{ proposal: TFile; target: TFile; job: string; bind?: Bind } | undefined> {
   const target = fileAt(h.plugin, targetPath);
   if (view) {
     // Opened from a card: exactly that proposal for that note, with the `auftrag` the note had when it was looked at.
@@ -57,14 +57,14 @@ function proposalOf(
     if (!card || card.kind !== "diverged" || card.note?.path !== targetPath || !target || !proposal) return undefined;
     return { proposal, target, job: card.job, bind: { from: view.from, busy: busyOn(h) } };
   }
-  const job = h.reviewOf(targetPath);
+  const job = await h.reviewOf(targetPath);
   const proposal = job?.review ? fileAt(h.plugin, job.review.proposal) : null;
   return job && target && proposal ? { proposal, target, job: job.id } : undefined;
 }
 
 /** What the review dialog shows: the changes the proposal would make, hand edits marked. Writes nothing. */
 export async function previewProposal(h: ReviewHost, targetPath: string, view?: ProposalView): Promise<Preview> {
-  const at = proposalOf(h, targetPath, view);
+  const at = await proposalOf(h, targetPath, view);
   const plan = at && (await planProposal(h.plugin, at.proposal, at.target));
   if (!plan) return { ok: false, message: tr("improveGone") };
   const { changes, compare, unknown, read } = plan;
@@ -80,7 +80,7 @@ export async function applyReview(
   view?: ProposalView,
   skip: Part[] = [],
 ): Promise<Done & { stale?: boolean }> {
-  const at = proposalOf(h, targetPath, view);
+  const at = await proposalOf(h, targetPath, view);
   if (!at) return { ok: false, message: tr("improveGone") };
   try {
     const r = await mergeProposal(h.plugin, at.proposal, at.target, replace, at.bind, skip);
@@ -114,7 +114,7 @@ export async function applyReview(
 
 /** "Discard" in the review dialog: the proposal and its images go to the trash, the job is closed. */
 export async function discardReview(h: ReviewHost, targetPath: string, view?: ProposalView): Promise<Done> {
-  const at = proposalOf(h, targetPath, view);
+  const at = await proposalOf(h, targetPath, view);
   if (!at) return { ok: false, message: tr("improveGone") };
   await trashProposal(h.plugin, at.proposal, at.job);
   // The first version is not improved any more: it stays as "teilweise", like after an undo (only if it still waits).
@@ -142,9 +142,9 @@ async function viewDiverged(h: ReviewHost, proposal: TFile, o: Orphan): Promise<
   return { ok: true, review: note.path, view: { proposal: proposal.path, from: o.note.job } };
 }
 
-/** Is something running for the note, or does a review wait on its path (`noteTaken`)? */
+/** Is something running for the note, or does a valid review wait on it (`improvementBusy`, by the `auftrag` it carries)? */
 const busyOn = (h: ReviewHost) => (path: string, current?: string) =>
-  noteTaken(h.plugin.settings.jobs, { path, job: current });
+  improvementBusy(h.plugin.settings.jobs, { path, job: current }) !== undefined;
 
 /** "Save as a new recipe", "Discard" or "View and apply" on a card. An invalid file is only discarded, and nothing else is touched. */
 export async function orphanAction(

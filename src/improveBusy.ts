@@ -46,13 +46,6 @@ export const reviewFor = (jobs: readonly Job[], note: { path: string; job?: stri
 };
 
 /**
- * May nothing be applied to this note now (binding it to a proposal's job, #171)? Anything that runs for it counts, and
- * any review that waits on its path, whatever job ID the note carries: that review may still be looked at (#146).
- */
-export const noteTaken = (jobs: readonly Job[], note: { path: string; job?: string }): boolean =>
-  reviewJobOf(jobs, note.path) !== undefined || improvementBusy(jobs, note) !== undefined;
-
-/**
  * The jobs after a note was deleted: its own open improvement job as `dropImprovement` does, and a review that waits on
  * its path whatever job ID the note carried (#146). `reviews` are the proposals to delete.
  */
@@ -60,7 +53,12 @@ export function dropForNote(
   jobs: Job[],
   note: { path: string; job?: string },
 ): { jobs: Job[]; reviews: { proposal: string; target: string; job: string }[] } {
-  const ids = [note.job?.trim(), reviewJobOf(jobs, note.path)?.id].filter((x): x is string => !!x);
+  const own = note.job?.trim();
+  // A review goes with the note only if it is the note's: a copy with the same `auftrag` leaves the original's review alone.
+  const byPath = reviewJobOf(jobs, note.path)?.id;
+  const ids = [own && !jobs.find((j) => j.id === own)?.review ? own : undefined, byPath].filter(
+    (x): x is string => !!x,
+  );
   let left = jobs;
   const reviews: { proposal: string; target: string; job: string }[] = [];
   for (const id of new Set(ids)) {

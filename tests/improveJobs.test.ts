@@ -76,6 +76,12 @@ describe("jobs of improvements", () => {
     expect(same.jobs).toHaveLength(1);
     expect(same.reviews).toEqual([{ ...rev, job: "rz-m-0001" }]);
   });
+  it("delete: a copy with the same auftrag leaves the review of the other note alone (#146)", () => {
+    const jobs = [job({ improve: true, review: { proposal: "P.md", target: "R/Brot.md" } })];
+    const r = dropForNote(jobs, { path: "R/Brot Kopie.md", job: "rz-m-0001" });
+    expect(r.jobs).toBe(jobs);
+    expect(r.reviews).toEqual([]);
+  });
   it("retry: a run that a retry replaced is found by retryOf", () => {
     const jobs = [job({ id: "rz-m-0002", retryOf: [{ job: "rz-m-0001" }] })];
     expect(replacedRun(jobs, "rz-m-0001")).toBe(true);

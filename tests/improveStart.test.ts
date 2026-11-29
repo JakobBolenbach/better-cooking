@@ -21,8 +21,14 @@ type Sent = { ok: boolean; message?: string; job?: string; unsure?: true };
 type Improve = { id?: string; feedback?: string };
 
 /** What `plugin.sendJob` does: on success the real job takes the reservation's place. */
-function host(text: string, jobs: Job[] = [], ready = { ai: false, claude: true, github: false }, device = "d1") {
-  const s = setup({ [NOTE]: text }, jobs, device);
+function host(
+  text: string,
+  jobs: Job[] = [],
+  ready = { ai: false, claude: true, github: false },
+  device = "d1",
+  files: Record<string, string> = {},
+) {
+  const s = setup({ [NOTE]: text, ...files }, jobs, device);
   const seen: { reserved?: Job; note?: string }[] = [];
   const sendJob = vi.fn(
     async (_e: unknown, input: string, p: string, _l?: string, improve?: Improve): Promise<Sent> => {
@@ -77,6 +83,14 @@ describe("feedback to a processor", () => {
     expect(t.s.plugin.settings.jobs).toHaveLength(1);
     expect(t.s.plugin.settings.jobs[0]).not.toHaveProperty("starting");
     expect(read(t.s.text(NOTE))).toMatchObject({ job: improve!.id, importState: "offen" });
+  });
+  it("replaces a waiting review that does not fit the note (it lost its job ID): proposal and job go, once (#146)", async () => {
+    const review = { proposal: PROPOSAL, target: NOTE };
+    const old = job({ review, device: "d2" });
+    const t = host(noJob(), [old], undefined, "d1", { [PROPOSAL]: proposalText() });
+    expect((await t.send()).ok).toBe(true);
+    expect(t.s.store.has(PROPOSAL)).toBe(false);
+    expect(t.s.plugin.settings.jobs.map((j) => j.id)).toEqual([t.sendJob.mock.calls[0][4]!.id]);
   });
   it("binds a note that had no job ID", async () => {
     const t = host(noJob());
