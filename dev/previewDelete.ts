@@ -1,6 +1,7 @@
 // "Delete recipe" of the preview without Obsidian: the same pure `planDelete` and `deletable` as src/deleteService.ts on
 // the example notes. Links are resolved by file name, the images lie in `Recipes/Bilder/`, and ?versionen=n pretends n
 // older versions per recipe (default 2) in `Recipes/Vorversionen/`.
+import { toast } from "./previewToast";
 import { noteName, parseRecipe, todayIso } from "../src/parse";
 import { deletable, entriesByDay, planDelete } from "../src/deletePlan";
 import { applyPlanEdit } from "../src/planEdit";
@@ -83,6 +84,7 @@ export function previewDelete(o: {
           o.lang,
         ),
       );
+      toast(`Gelöscht: ${opts.title}`);
       o.done();
       return { ok: true, deleted };
     },

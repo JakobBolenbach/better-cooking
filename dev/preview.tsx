@@ -34,9 +34,12 @@ import { createResume } from "../src/cookingResume";
 import { previewDelete } from "./previewDelete";
 import { previewEdit } from "./previewEdit";
 import { previewFeedback } from "./previewFeedback";
+import { installDomPolyfill } from "./domPolyfill";
+import { toast } from "./previewToast";
 
 // Obsidian's globals for popout windows; in the browser preview there is only one window.
 Object.assign(window, { activeDocument: window.document, activeWindow: window });
+installDomPolyfill();
 
 const q = new URLSearchParams(location.search);
 
@@ -386,8 +389,8 @@ function renderPreview() {
         renderPreview();
         return Promise.resolve(shopping !== before);
       },
-      onOpenShoppingNote: () => undefined,
-      onOpenPlanNote: () => undefined,
+      onOpenShoppingNote: () => toast("öffnen Einkaufsliste"),
+      onOpenPlanNote: () => toast("öffnen Wochenplan"),
       plan,
       onPlanEdit: (e: PlanEdit) => {
         const before = plan;
@@ -395,14 +398,14 @@ function renderPreview() {
         renderPreview();
         return Promise.resolve(plan !== before);
       },
-      onPlanShopping: () => undefined,
-      onPlanExport: () => undefined,
+      onPlanShopping: (start: string) => toast(`Woche auf die Einkaufsliste: ${start}`),
+      onPlanExport: () => toast("Kalenderdatei"),
       onList: () => {},
       onMode: (m: ColorMode) => {
         mode = m;
         renderPreview();
       },
-      onOpenNote: () => undefined,
+      onOpenNote: (p: string) => toast(`öffnen ${p}`),
       onStatus: (p: string, s: Status) => fm(p, "status", s),
       onRating: (p: string, n: number | null) => fm(p, "bewertung", n),
       onMade: (p: string) => {
@@ -435,7 +438,7 @@ function renderPreview() {
         );
         renderPreview();
       },
-      onShop: () => undefined,
+      onShop: (p: string, factor: number) => toast(`einkaufen ${p} (x${factor})`),
       onAttempt: async (p: string, v: { date: string; modified: string; result: string; rating?: number }) => {
         texts.set(p, insertAttempt(texts.get(p)!, v));
         renderPreview();
@@ -510,7 +513,7 @@ function renderPreview() {
           },
         },
         orphans: orphans(),
-        onOrphan: () => undefined,
+        onOrphan: (path: string, what: string) => toast(`verwaist ${path}: ${what}`),
       } satisfies ImproveHost,
       deleteRecipe: previewDelete({
         texts,
@@ -568,7 +571,7 @@ function renderPreview() {
               };
             },
       },
-      onHint: () => undefined,
+      onHint: (t: string) => toast(t),
       onKeepAwake: async () => true,
       timers,
       // The bubble's position stays in the browser, like the plugin keeps it on the device.
@@ -605,7 +608,7 @@ if (q.has("mobil") || q.has("statusleiste")) {
   const [top, bottom, left, right] = (q.get("sicher") ?? "47,34,0,0").split(",").map((n) => Number(n) || 0);
   const mobile = q.has("mobil");
   if (mobile) {
-    activeDocument.body.classList.add("mobil-nachbau");
+    activeDocument.body.classList.add("mobil-nachbau", "is-mobile");
     for (const [k, v] of Object.entries({ top, bottom, left, right }))
       activeDocument.body.style.setProperty(`--sim-${k}`, `${v}px`);
   }

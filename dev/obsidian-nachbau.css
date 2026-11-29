@@ -22,6 +22,15 @@ button {
   outline: none;
   user-select: none;
   white-space: nowrap;
+  position: relative;
+  margin: 0;
+  line-height: 1;
+  text-align: center;
+  letter-spacing: normal;
+  text-transform: none;
+  transition:
+    box-shadow 0.15s ease,
+    border 0.15s ease;
 }
 button:not(.clickable-icon) {
   background-color: #363636;
@@ -57,19 +66,62 @@ ol {
 }
 a {
   color: #8a5cf5;
-  text-decoration: underline;
+  text-decoration-line: underline;
 }
+input[type="text"],
 input[type="search"] {
   background: #1e1e1e;
   border: 1px solid #444;
   border-radius: 4px;
   height: 30px;
-  padding: 0 8px;
+  padding: 4px 8px;
+  color: #dadada;
+  font-size: 13px;
+  font-family: inherit;
+  outline: none;
+  transition:
+    box-shadow 0.15s ease,
+    border 0.15s ease;
+}
+input[type="text"]:hover,
+input[type="search"]:hover {
+  border-color: #3f3f3f;
+}
+input[type="text"]:focus,
+input[type="text"]:active,
+input[type="search"]:focus,
+input[type="search"]:active {
+  border-color: #5b4bb5;
+  box-shadow: 0 0 0 2px #5b4bb5;
 }
 
 /* Rezepte: Obsidian färbt .view-content (Theme-Hintergrund), wie im echten Fenster vom 24.11.2026 */
 .workspace-leaf-content .view-content {
   background-color: #2f3346;
+  padding: var(--size-4-3, 12px) 32px; /* Desktop: the margins of a note view */
+}
+/* Mobile: other margins, set with a selector that is more specific (what a theme or Obsidian itself may do). */
+.is-mobile .workspace-leaf-content[data-type] .view-content {
+  padding: var(--size-4-2, 8px) var(--size-4-4, 16px);
+}
+
+/* Notices of the preview (dev/previewToast.ts) */
+.dev-toasts {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.dev-toast {
+  background: #363636;
+  color: #dadada;
+  border-radius: 4px;
+  padding: 8px 12px;
+  font-size: 13px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
 }
 
 /* Variables of the Obsidian default theme for ?palette=obsidian; the dark ones apply with ?theme=dunkel (values after Obsidian 1.x; shadows, covers and some greys are approximations). */

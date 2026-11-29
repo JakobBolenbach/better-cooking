@@ -11,6 +11,9 @@ const source = readdirSync(dir)
   .map((f) => readFileSync(new URL(f, dir), "utf8"))
   .join("\n");
 
+const RESET_SELECTOR =
+  ".rz-root button.rz-root-reset, .rz-root button, .rz-root .rz-suche input, .rz-root .rz-ek-feld input";
+
 const buttonClasses = new Set<string>();
 for (const chunk of source.split("<button").slice(1)) {
   const end = chunk.indexOf("</button");
@@ -33,7 +36,7 @@ describe("button styles in plugin.css", () => {
       const body = m[3];
       if (/:(hover|active|focus|focus-visible|focus-within)\b/.test(selector)) continue;
       // The reset rule itself takes Obsidian's background and shadow away from every button (no background at all).
-      if (selector.includes("rz-root-reset")) continue;
+      if (selector.replace(/\s+/g, " ") === RESET_SELECTOR) continue;
       const last = selector.split(",").map((s) => s.trim().split(/\s+/).pop()!);
       const onButton = last.some(
         (s) => /(^|\W)button\b/.test(s) || [...s.matchAll(/\.(rz-[\w-]+)/g)].some((c) => buttonClasses.has(c[1])),
@@ -47,6 +50,62 @@ describe("button styles in plugin.css", () => {
       if (shadow && !/^var\(--rz-shadow\)$/.test(shadow[1].trim())) bad.push(`${selector}: box-shadow ${shadow[1]}`);
     }
     expect(withBackground).toBeGreaterThanOrEqual(8);
+    expect(bad).toEqual([]);
+  });
+});
+
+// What the directory scan flags in CSS (#177) must not come back, in the plugin and in the preview's imitation of Obsidian.
+describe("constructs the directory scan flags", () => {
+  const files = ["../src/plugin.css", "../dev/obsidian-nachbau.css", "../dev/mobil-nachbau.css"];
+  const forbidden: [string, RegExp][] = [
+    ["!important", /!\s*important/],
+    ["the property all", /(^|[;{\s])all\s*:/],
+    ["clip-path", /clip-path\s*:/],
+    ["text-decoration shorthand (use text-decoration-line)", /(^|[;{\s])text-decoration\s*:/],
+  ];
+  for (const f of files) {
+    const text = readFileSync(new URL(f, import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    for (const [what, re] of forbidden) {
+      it(`${f.split("/").pop()} has no ${what}`, () => {
+        expect(re.test(text)).toBe(false);
+      });
+    }
+  }
+});
+
+// Reduced motion shortens durations without !important, with a selector of four classes that comes late in the file.
+// So no rule that sets a transition or animation may be more specific than that (0,4,0), and a rule after it must be less.
+function specificity(selector: string): [number, number, number] {
+  let s = selector.replace(/:where\([^)]*\)/g, "");
+  s = s.replace(/:(is|not|has)\(([^)]*)\)/g, " $2 ");
+  const ids = (s.match(/#[\w-]+/g) ?? []).length;
+  const classes = (s.match(/\.[\w-]+|\[[^\]]*\]|(?<!:):(?!:)[\w-]+/g) ?? []).length;
+  const elements = (s.replace(/\[[^\]]*\]/g, "").match(/(^|[\s>+~])[a-z][\w-]*|::[\w-]+/g) ?? []).length;
+  return [ids, classes, elements];
+}
+
+describe("reduced motion", () => {
+  const all = readFileSync(new URL("../src/plugin.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const reduced = all.indexOf("@media (prefers-reduced-motion: reduce)");
+  const REDUCED = ".rz-root.rz-root.rz-root.rz-root *";
+
+  it("has the rule with four classes", () => {
+    expect(reduced).toBeGreaterThan(0);
+    expect(specificity(REDUCED)).toEqual([0, 4, 0]);
+  });
+
+  it("no own rule with a duration is more specific", () => {
+    const bad: string[] = [];
+    for (const m of all.matchAll(/(^|\})\s*([^{}@]+)\{([^{}]*)\}/g)) {
+      const at = m.index + m[1].length;
+      const selector = m[2].trim();
+      if (!/(^|[\s;])(animation|transition)(-duration)?\s*:/.test(m[3])) continue;
+      if (selector.startsWith(".rz-root.rz-root.rz-root.rz-root")) continue;
+      for (const one of selector.split(",")) {
+        const [i, c] = specificity(one.trim());
+        if (i > 0 || c > 4 || (c === 4 && at > reduced)) bad.push(one.trim());
+      }
+    }
     expect(bad).toEqual([]);
   });
 });
