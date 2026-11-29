@@ -4,17 +4,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("obsidian", () => import("./stubs/obsidianFake"));
 vi.mock("../src/notice", () => import("./stubs/obsidianFake"));
 
-import { notices } from "./stubs/obsidianFake";
+import { actions, notices } from "./stubs/obsidianFake";
 import { parseRecipe } from "../src/parse";
 import { recipeNote } from "../src/recipeNote";
 import { setLanguage } from "../src/i18n";
 import { DEFAULT_FORMAT } from "../src/noteFormat";
+import { fingerprints, storedHashes } from "../src/fingerprint";
+import { isEditablePart } from "../src/refetch";
 import { COVER, NOTE, PROPOSAL, TIMELINE, backups, first, firstVersion, job, proposalText, setup } from "./improveFake";
 
 const MIN = 60_000;
 
 beforeEach(() => {
   notices.length = 0;
+  actions.length = 0;
   setLanguage("de");
   vi.stubGlobal("window", { setTimeout: vi.fn(() => 1), clearTimeout: vi.fn() });
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -186,8 +189,8 @@ describe("a job that is not an improvement job", () => {
   });
 });
 
-describe("the dialog shows the proposal's texts", () => {
-  it("gives the new text of every changed part, as plain text", async () => {
+describe("the dialog shows the proposal against the note", () => {
+  it("gives the note's and the proposal's version of every changed part, as plain data", async () => {
     const s = setup(
       {
         [NOTE]: firstVersion().replace("- 1 Zwiebel", "- 2 Zwiebeln"),
@@ -198,11 +201,61 @@ describe("the dialog shows the proposal's texts", () => {
     await toReview(s);
     const pre = await s.service.preview(NOTE);
     if (!pre.ok) throw new Error("preview");
-    expect(pre.details?.ingredients).toContain("250 g rote Linsen");
-    expect(pre.details?.steps).toContain("Zwiebel glasig dünsten.");
-    expect(pre.details?.title).toBe("Rote Linsensuppe");
-    // Defused like what would be written; the state has no text.
-    expect(pre.details?.ingredients).not.toContain("<%");
-    expect(pre.details).not.toHaveProperty("state");
+    const c = pre.compare;
+    expect(c?.title).toEqual({
+      before: { kind: "text", text: "Linsensuppe" },
+      after: { kind: "text", text: "Rote Linsensuppe" },
+    });
+    expect(c?.ingredients?.before).toEqual({
+      kind: "ingredients",
+      groups: [{ ingredients: ["250 g Linsen", "2 Zwiebeln"] }],
+    });
+    const after = c?.ingredients?.after;
+    expect(after?.kind === "ingredients" && after.groups[0].ingredients[0]).toBe("250 g rote Linsen");
+    expect(JSON.stringify(c?.steps?.after)).toContain("Zwiebel glasig dünsten.");
+    // Defused like what would be written; the state has no part.
+    expect(JSON.stringify(c)).not.toContain("<%");
+    expect(c).not.toHaveProperty("state");
+    expect(pre.processor).toBe("claude");
+    expect(pre.unknown).toBe(false);
+  });
+
+  it("says that edits cannot be known for a note without a fingerprint", async () => {
+    const note = firstVersion().replace(/^import_hash:.*\n/m, "");
+    const s = setup({ [NOTE]: note, [PROPOSAL]: proposalText() }, [job({ device: "d2" })]);
+    await toReview(s);
+    const pre = await s.service.preview(NOTE);
+    expect(pre).toMatchObject({ ok: true, unknown: true });
+  });
+});
+
+describe("applying from the review dialog", () => {
+  it("takes every part the user chose, writes the full fingerprint and offers Undo", async () => {
+    const note = firstVersion().replace(/^import_hash:.*\n/m, "");
+    const s = setup({ [NOTE]: note, [PROPOSAL]: proposalText() }, [job({ device: "d2" })]);
+    await toReview(s);
+    const pre = await s.service.preview(NOTE);
+    if (!pre.ok) throw new Error("preview");
+    const all = pre.changes.map((c) => c.part).filter((p) => isEditablePart(p));
+    const done = await s.service.apply(NOTE, all, undefined, []);
+    expect(done.ok).toBe(true);
+    const r = parseRecipe("x", s.text(NOTE));
+    expect(r.title).toBe("Rote Linsensuppe");
+    expect(storedHashes(r)).toEqual(fingerprints(s.text(NOTE), DEFAULT_FORMAT.fields));
+    // Undo is offered, and it brings the note back as it was.
+    expect(notices).toContain("Verbessert: Rote Linsensuppe");
+    actions[0].run();
+    await vi.waitFor(() => expect(notices).toContain("Verbesserung zurückgenommen."));
+    expect(s.text(NOTE)).not.toContain("Rote Linsensuppe");
+  });
+
+  it("leaves a part out that the user did not choose", async () => {
+    const s = setup({ [NOTE]: firstVersion(), [PROPOSAL]: proposalText() }, [job({ device: "d2" })]);
+    await toReview(s);
+    const done = await s.service.apply(NOTE, [], undefined, ["steps"]);
+    expect(done.ok).toBe(true);
+    const r = parseRecipe("x", s.text(NOTE));
+    expect(r.title).toBe("Rote Linsensuppe");
+    expect(r.steps).toEqual([{ text: "Alles kochen." }]);
   });
 });

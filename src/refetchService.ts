@@ -12,8 +12,8 @@ import {
   backupName,
   backupText,
   canRefetch,
+  isEditablePart,
   coverChanged,
-  newTexts,
   planRefetch,
   type Preview,
   type RefetchOptions,
@@ -26,6 +26,8 @@ import { parseRecipe, todayIso } from "./parse";
 import type { SchemaRecipe } from "./schemaorg";
 import { cleanFeedback, feedbackWays, type FeedbackMaterial } from "./feedback";
 import { fingerprintKnown } from "./improve";
+import { compareMerged } from "./changeView";
+import type { Merged } from "./refetchUndo";
 import { busyMessage, feedbackCtx, freshWithFeedback } from "./feedbackService";
 import type { Recipe } from "./types";
 import { tr } from "./i18n";
@@ -39,6 +41,14 @@ interface Fresh {
   /** Read with the user's feedback: an improvement that started meanwhile stops the write. */
   feedback?: true;
 }
+
+/** What `apply` answers; `merged` (the note before and after, the cover) lets the caller offer Undo (`undoRefetch`). */
+export type ApplyResult = {
+  ok: boolean;
+  message?: string;
+  stale?: boolean;
+  merged?: Merged;
+};
 
 /** The note changed between the backup and the write. */
 class ChangedMeanwhile extends Error {}
@@ -143,13 +153,21 @@ export class Refetcher {
     });
     const changes = plan.changes;
     if (coverChanged(old, this.plugin.settings.coverUrls[path], fresh.coverUrl)) changes.push({ part: "image" });
-    // Feedback shows the new text of each changed part, like a proposal: the user checks what the AI wrote.
-    const details = feedback ? newTexts(fresh.recipe, changes, this.plugin.noteFormat(), todayIso()) : undefined;
-    return { ok: true, changes, via: fresh.via, edited: plan.edited, ...(feedback ? { feedback, details } : {}) };
+    // Before and after of each changed part, readable: the user checks what was read (#176).
+    const compare = compareMerged(old, plan.full, changes, this.plugin.noteFormat().fields);
+    return {
+      ok: true,
+      changes,
+      via: fresh.via,
+      edited: plan.edited,
+      unknown: !fingerprintKnown(old),
+      compare,
+      ...(feedback ? { feedback } : {}),
+    };
   }
 
   /** Writes what the last preview read: new cover image, backup of the old version, then the merged note. */
-  async apply(path: string, replace: Part[]): Promise<{ ok: boolean; message?: string; stale?: boolean }> {
+  async apply(path: string, replace: Part[], skip: Part[] = []): Promise<ApplyResult> {
     const file = this.file(path);
     const fresh = this.pending.get(path);
     if (!file || !fresh) return { ok: false, message: tr("refetchGone") };
@@ -172,12 +190,13 @@ export class Refetcher {
         today,
         image,
         replace,
+        skip,
         unknownEdits: fresh.unknownEdits,
         via: fresh.via,
       });
       if (result.kind === "allKept") {
         if (cover) await this.app.fileManager.trashFile(cover).catch(() => undefined);
-        return { ok: false, message: tr("refetchAllKept") };
+        return { ok: false, message: tr(result.noneChosen ? "refetchAllKept" : "refetchAllEdited") };
       }
       if (result.kind === "conflict") {
         if (cover) await this.app.fileManager.trashFile(cover).catch(() => undefined);
@@ -191,8 +210,13 @@ export class Refetcher {
       }
       written = true;
       this.pending.delete(path);
+      const coverWas = this.plugin.settings.coverUrls[path];
       await rememberCoverUrl(this.plugin, path, fresh.coverUrl);
-      return { ok: true, message: tr("refetched", { title: fresh.recipe.title, backup: result.backup.name }) };
+      return {
+        ok: true,
+        message: tr("refetched", { title: fresh.recipe.title, backup: result.backup.name }),
+        merged: { before: result.before, after: result.after, cover: cover?.path, coverWas },
+      };
     } catch (e) {
       // The new cover image is of no use without the write: take it away again. Once the note is written it
       // belongs to the result and stays, whatever fails afterwards.
@@ -223,7 +247,10 @@ export type MergeResult =
   /** The source has nothing the note does not have. */
   | { kind: "unchanged" }
   /** The source differs only in parts edited by hand that the caller did not ask to replace. */
-  | { kind: "allKept" }
+  | {
+      kind: "allKept";
+      /** The user chose no part (`skip`), as against: the chosen parts were edited by hand. */ noneChosen: boolean;
+    }
   /** The note changed between the backup and the write; nothing was written and the backup is gone again. */
   | { kind: "conflict" };
 
@@ -242,7 +269,11 @@ export async function writeMerged(
   const before = await vault.read(file);
   if (o.guard && !o.guard(before)) return { kind: "conflict" };
   const plan = planRefetch(before, fresh, o);
-  if (plan.text === before) return { kind: plan.changes.length ? "allKept" : "unchanged" };
+  if (plan.text === before) {
+    if (!plan.changes.length) return { kind: "unchanged" };
+    const chosen = plan.changes.filter((c) => isEditablePart(c.part) && !(o.skip ?? []).includes(c.part));
+    return { kind: "allKept", noneChosen: chosen.length === 0 };
+  }
   const backup = await saveBackup(plugin, file, before, o.today);
   try {
     await vault.process(file, (cur) => {

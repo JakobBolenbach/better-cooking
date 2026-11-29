@@ -20,13 +20,14 @@ import {
   importedSection,
   fingerprints,
   formatHash,
+  mergedHashes,
   partValues,
   storedField,
   storedHashes,
-  type Hashes,
   type Part,
 } from "./fingerprint";
 import type { ReadWay } from "./readWay";
+import type { PartCompare } from "./changeView";
 import type { Recipe } from "./types";
 
 export type ChangePart =
@@ -61,8 +62,12 @@ export type Preview =
       /** Read again with the user's feedback (#120): what the own AI read. */
       feedback?: FeedbackMaterial;
       edited: Part[];
-      /** Proposals only: the new text of each changed part, for the dialog to unfold. */
-      details?: Partial<Record<ChangePart, string>>;
+      /** The note has no fingerprint this version can read: nothing says what the user edited (#176). */
+      unknown?: boolean;
+      /** Proposals: the processor that wrote it, for the summary. */
+      processor?: "claude" | "github";
+      /** The note's and the new reading's version of each changed part, readable (src/changeView.ts). */
+      compare?: Partial<Record<Part, PartCompare>>;
     }
   /** `canUseAi`: the page has no recipe data, but the own AI could read it (only on the user's click). */
   | { ok: false; message: string; canUseAi?: boolean };
@@ -82,6 +87,11 @@ export interface RefetchOptions {
   unknownEdits?: boolean;
   /** Merging an improvement proposal (ADR 0007): the import state and error to set, and a timeline graphic to add. */
   improve?: ImproveOptions;
+  /**
+   * Parts the user does not want taken from the new reading, although no hand edit is known (#176: the choice per part
+   * in the dialog). They stay as they are, like parts edited by hand and not in `replace`.
+   */
+  skip?: Part[];
   /**
    * Checked against the text that is replaced, in the same write (compare-and-set, `writeMerged`): false is a conflict,
    * nothing is written. For the merge that also binds the note to a job (`ImproveOptions.job`).
@@ -292,14 +302,14 @@ export function updatedNote(oldText: string, fresh: SchemaRecipe, o: UpdateOptio
   const written = joinNote(fm, head, kept, eol);
   const stored = storedField(oldRecipe);
   if (!fm || stored.foreign) return written;
-  // The fingerprints (ADR 0006): the parts this run really replaced, hashed as the note has them now. The others keep
-  // what was stored, so a kept hand edit is still found next time, unless its value now equals the source's (then
-  // it is no edit any more). Entries of parts this version does not know are written back unchanged.
-  const hashes: Hashes = { ...stored.hashes };
-  const now = fingerprints(written, f.fields);
-  const given = fingerprints(freshText, f.fields);
-  for (const p of replaced) hashes[p] = now[p];
-  for (const p of o.keep ?? []) if (hashes[p] !== undefined && given[p] === now[p]) hashes[p] = now[p];
+  const hashes = mergedHashes({
+    stored,
+    replaced,
+    gives: replacedParts(fresh),
+    keep: o.keep ?? [],
+    now: fingerprints(written, f.fields),
+    given: fingerprints(freshText, f.fields),
+  });
   const field = keyFor(oldParsed, f.fields, "importHash");
   return joinNote(setValue(fm, field, formatHash(hashes, stored.extra)), head, kept, eol);
 }
@@ -328,19 +338,6 @@ export function changesBetween(oldText: string, newText: string, fields: NoteFor
   return out;
 }
 
-/** The new text of each changed recipe part (as the note would have it), for the dialog to unfold: proposals and feedback. */
-export function newTexts(
-  fresh: SchemaRecipe,
-  changes: readonly Change[],
-  format: NoteFormat,
-  today: string,
-): Partial<Record<ChangePart, string>> {
-  const shown = partValues(recipeNote(fresh, { today, format }), format.fields);
-  const out: Partial<Record<ChangePart, string>> = {};
-  for (const c of changes) if (isEditablePart(c.part) && shown[c.part]) out[c.part] = shown[c.part];
-  return out;
-}
-
 /** What a proposal changes besides the recipe parts: the import state or its reason, a timeline the note lacks. */
 const improveChanges = (old: Recipe, imp: ImproveOptions): Change[] => [
   ...(old.importState !== imp.state || (old.importError ?? "") !== (imp.error ?? "")
@@ -351,30 +348,32 @@ const improveChanges = (old: Recipe, imp: ImproveOptions): Change[] => [
 
 /**
  * The new text of the note, what the source differs in, which parts were edited by hand since the import (`edited`;
- * none known without a stored fingerprint) and which of those are kept (`kept`: edited and not in `o.replace`).
+ * none known without a stored fingerprint) and which of those are kept (`kept`: edited and not in `o.replace`, or in
+ * `o.skip`). `full`: the note as it would be if every part were taken (what the dialog shows as "after").
  * Nothing to write (no changes, or only kept parts differ): the same text as before.
  */
 export function planRefetch(
   oldText: string,
   fresh: SchemaRecipe,
   o: RefetchOptions,
-): { text: string; changes: Change[]; edited: Part[]; kept: Part[] } {
-  const { replace, unknownEdits: _all, via, ...base } = o;
+): { text: string; changes: Change[]; edited: Part[]; kept: Part[]; full: string } {
+  const { replace, skip = [], unknownEdits: _all, via, ...base } = o;
   const fields = o.format.fields;
   const old = parseRecipe("", oldText, 0, fields);
   const edited = o.unknownEdits ? [...PARTS] : editedParts(oldText, fields, storedHashes(old), old);
-  const kept = edited.filter((p) => !replace.includes(p));
+  const kept = PARTS.filter((p) => skip.includes(p) || (edited.includes(p) && !replace.includes(p)));
   const all = updatedNote(oldText, fresh, base);
   const changes = changesBetween(oldText, all, fields, old);
   const text = kept.length ? updatedNote(oldText, fresh, { ...base, keep: kept }) : all;
   // With kept parts the note may change in nothing but its fingerprints: that alone is not written.
   const applied = kept.length ? changesBetween(oldText, text, fields, old) : changes;
   const extra = o.improve ? improveChanges(old, o.improve) : [];
-  if (!applied.length && !extra.length) return { text: oldText, changes: [...changes, ...extra], edited, kept };
+  if (!applied.length && !extra.length)
+    return { text: oldText, changes: [...changes, ...extra], edited, kept, full: all };
   // The way (ADR 0008) is that of the last reading that wrote recipe content: set only if a part was really taken.
   const written =
     via && applied.length ? updatedNote(oldText, fresh, { ...base, keep: kept.length ? kept : undefined, via }) : text;
-  return { text: written, changes: [...changes, ...extra], edited, kept };
+  return { text: written, changes: [...changes, ...extra], edited, kept, full: all };
 }
 
 // Backup and remembered cover addresses live in src/refetchBackup.ts.

@@ -10,11 +10,14 @@ import { editDe } from "./strings/editDe";
 import { editEn } from "./strings/editEn";
 import { feedbackDe } from "./strings/feedbackDe";
 import { feedbackEn } from "./strings/feedbackEn";
+import { reviewDe } from "./strings/reviewDe";
+import { reviewEn } from "./strings/reviewEn";
 
 // Strings of larger features live in their own files and are merged here (src/strings/de.ts is over its budget).
-const de = { ...base, ...deleteDe, ...editDe, ...feedbackDe };
-const en: Record<Key, string> = { ...baseEn, ...deleteEn, ...editEn, ...feedbackEn };
-export type Key = BaseKey | keyof typeof deleteDe | keyof typeof editDe | keyof typeof feedbackDe;
+const de = { ...base, ...deleteDe, ...editDe, ...feedbackDe, ...reviewDe };
+const en: Record<Key, string> = { ...baseEn, ...deleteEn, ...editEn, ...feedbackEn, ...reviewEn };
+export type Key =
+  BaseKey | keyof typeof deleteDe | keyof typeof editDe | keyof typeof feedbackDe | keyof typeof reviewDe;
 
 export type Lang = "en" | "de";
 

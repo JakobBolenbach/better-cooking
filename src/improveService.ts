@@ -353,8 +353,8 @@ export class ImproveService {
     // Nothing runs in the background of a preview.
   }
 
-  apply(targetPath: string, replace: Part[], view?: ProposalView) {
-    return applyReview(this.reviewHost(), targetPath, replace, view);
+  apply(targetPath: string, replace: Part[], view?: ProposalView, skip?: Part[]) {
+    return applyReview(this.reviewHost(), targetPath, replace, view, skip);
   }
 
   discard(targetPath: string, view?: ProposalView) {

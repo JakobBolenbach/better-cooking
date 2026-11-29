@@ -6,6 +6,7 @@ import type BetterCookingPlugin from "./main";
 import { folderMissing, inFolder, isRecipeFile } from "./folder";
 import { parseRecipe } from "./parse";
 import { refetchApi } from "./refetchApi";
+import { offerRefetchUndo } from "./refetchUndo";
 import { feedbackApi } from "./feedbackService";
 import { removeFailedJob, removeFailureNote } from "./failureService";
 import { isFailureNote, orphanFailures, withKnownNotes } from "./importFailure";
@@ -364,7 +365,11 @@ export class BetterCookingView extends ItemView {
           const servings = r.servings && { ...r.servings, count: Math.round(r.servings.count * factor * 100) / 100 };
           void p.lists.addToMealPlan(path, r.title, date, servings, onPage);
         },
-        refetch: refetchApi(p.refetcher, (m) => new Notice(m)),
+        refetch: refetchApi(
+          p.refetcher,
+          (m) => new Notice(m),
+          (path, m, merged) => offerRefetchUndo(p, path, m, merged),
+        ),
         feedback: feedbackApi(p, p.refetcher, (m) => new Notice(m)),
         improve: p.improve.host((m) => new Notice(m)),
         deleteRecipe: p.deleter.api(),

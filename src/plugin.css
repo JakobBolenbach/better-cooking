@@ -3282,21 +3282,52 @@ settings:
   background: var(--k-akzent-zart);
   font-size: 14px;
 }
-/* "Fetch again" (issue #63): what would change */
+/* What a fresh reading changes (#63, #176): a summary, the choice per part folded away, before and after */
+.rz-root .rz-zusammenfassung {
+  margin: 4px 0 8px;
+  font-size: 1.05em;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.rz-root details.rz-teile {
+  margin: 10px 0;
+  border: 1px solid var(--k-linie);
+  border-radius: var(--k-r-m);
+  padding: 0 12px;
+}
+.rz-root details.rz-teile > summary {
+  cursor: pointer;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-weight: 600;
+}
+.rz-root fieldset.rz-teile-feld {
+  margin: 0 0 8px;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.rz-root fieldset.rz-teile-feld legend {
+  padding: 0;
+  margin-bottom: 4px;
+}
 .rz-root ul.rz-aenderungen {
   margin: 6px 0 12px;
-  padding-left: 20px;
-  list-style: disc;
+  padding-left: 0;
+  list-style: none;
 }
-.rz-root ul.rz-aenderungen li {
-  margin: 2px 0;
+.rz-root ul.rz-aenderungen > li {
+  margin: 4px 0 10px;
 }
 .rz-root ul.rz-aenderungen .rz-haken-zeile {
   display: flex;
-  margin: 6px 0 8px;
-  min-height: 32px;
+  align-items: center;
+  margin: 0;
+  min-height: 44px;
 }
 .rz-root .rz-bearbeitet {
+  display: inline-block;
   margin-left: 8px;
   padding: 1px 8px;
   border-radius: 999px;
@@ -3304,21 +3335,51 @@ settings:
   color: var(--k-warn-tinte);
   font-size: 0.85em;
 }
-.rz-root .rz-neu-text {
-  margin: 4px 0 6px;
-  font-size: 0.9em;
+.rz-root details.rz-vorher-nachher {
+  margin: 2px 0 0 26px;
+  font-size: 0.95em;
 }
-.rz-root .rz-neu-text summary {
+.rz-root details.rz-vorher-nachher > summary {
   cursor: pointer;
-  min-height: 28px;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  color: var(--k-leise);
 }
-.rz-root .rz-neu-text pre {
-  max-height: 14em;
-  margin: 4px 0 0;
+.rz-root .rz-vn-vorher,
+.rz-root .rz-vn-nachher {
+  margin: 6px 0;
+  padding: 6px 10px;
+  border-left: 3px solid var(--k-linie);
+  max-height: 20em;
   overflow: auto;
-  white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font: inherit;
+}
+.rz-root .rz-vn-nachher {
+  border-left-color: var(--k-akzent);
+}
+.rz-root h4.rz-vn-titel,
+.rz-root h5.rz-teil-zwischen {
+  margin: 0 0 2px;
+  font-size: 0.85em;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+.rz-root h5.rz-teil-zwischen {
+  margin-top: 6px;
+  font-size: 1em;
+}
+.rz-root .rz-vn-vorher p,
+.rz-root .rz-vn-nachher p {
+  margin: 2px 0;
+}
+.rz-root .rz-vn-vorher ul,
+.rz-root .rz-vn-nachher ul,
+.rz-root .rz-vn-vorher ol,
+.rz-root .rz-vn-nachher ol {
+  margin: 2px 0 6px;
+  padding-left: 20px;
 }
 /* Narrow screens: the back button shows only its arrow so that all actions of the recipe page fit. */
 @media (max-width: 430px) {

@@ -326,12 +326,10 @@ export const de = {
   refetchPartSteps: "Schritte",
   refetchPartTips: "Tipps",
   refetchPartImage: "Titelbild (falls anders)",
-  refetchEdited: "von dir bearbeitet",
   refetchChanged: "geändert",
-  refetchReplaceEdit: "Deine Änderung ersetzen",
-  refetchAllKept: "Nur deine eigenen Änderungen weichen ab. Hake an, was ersetzt werden soll.",
-  refetchKeepHint:
-    "Teile, die du selbst bearbeitet hast, bleiben, wie sie sind, solange du „Deine Änderung ersetzen“ nicht anhakst.",
+  refetchAllEdited: "Die ausgewählten Teile hast du inzwischen selbst geändert, deshalb wurde nichts geschrieben.",
+  refetchAllKept:
+    "Es ist kein Teil ausgewählt, deshalb wurde nichts geschrieben. Wähle unter „Teile auswählen“ mindestens einen Teil.",
   // jobs and import
   jobFailed: "Import gescheitert",
   jobSlow: "Dauert länger",

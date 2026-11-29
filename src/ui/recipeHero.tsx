@@ -1,7 +1,8 @@
 // Header of the recipe page: image, category, language switch, title, description, key facts, source and hints.
 import { scaledResult } from "../quantities";
 import type { RecipeView } from "../types";
-import { Image, Inline, timeShort, importStateLabel } from "./shared";
+import { Image, Inline, importStateLabel } from "./shared";
+import { timeShort } from "../timeShort";
 import { Icon } from "./icons";
 import { LanguageSwitch } from "./recipeToolbar";
 import { hostOf } from "../source";

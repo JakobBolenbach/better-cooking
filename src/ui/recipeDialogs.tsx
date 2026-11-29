@@ -66,7 +66,7 @@ export function RecipeDialogs(p: {
       <RefetchModal
         r={r}
         onPreview={(useAi) => api.preview(r.path, useAi)}
-        onApply={(replace) => api.apply(r.path, replace)}
+        onApply={(replace, skip) => api.apply(r.path, replace, skip)}
         onCancel={() => api.cancel(r.path)}
         onCloseView={p.onClose}
       />
@@ -80,7 +80,7 @@ export function RecipeDialogs(p: {
         r={r}
         api={p.feedback}
         onEdit={p.edit && onDialog ? () => onDialog("edit") : undefined}
-        onApply={(replace) => api.apply(r.path, replace)}
+        onApply={(replace, skip) => api.apply(r.path, replace, skip)}
         onCancel={() => api.cancel(r.path)}
         onCloseView={p.onClose}
       />
@@ -100,7 +100,7 @@ export function RecipeDialogs(p: {
         improve
         onDiscard={() => api.discard(r.path, p.improveView)}
         onPreview={() => api.preview(r.path, p.improveView)}
-        onApply={(replace) => api.apply(r.path, replace, p.improveView)}
+        onApply={(replace, skip) => api.apply(r.path, replace, p.improveView, skip)}
         onCancel={() => api.cancel(r.path)}
         onCloseView={p.onClose}
       />

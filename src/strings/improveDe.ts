@@ -4,8 +4,6 @@ export const improveDe = {
   refetchPartState: "Import-Status",
   refetchPartTimeline: "Ablauf-Grafik (fehlt in der Notiz)",
   improveWaiting: "Eine verbesserte Fassung ist da. Sie wird auf dem Gerät übernommen, das den Import gestartet hat.",
-  improveDiscard: "Verwerfen",
-  improveNewText: "Neuer Text",
   improveStale: "Die Verbesserung läuft nicht mehr. Es bleibt bei der ersten Fassung.",
   improveClaimedTitle: "Verbesserung nicht eingearbeitet",
   improveClaimedHint:
@@ -35,11 +33,11 @@ export const improveDe = {
   improveView: "Ansehen",
   improveTitle: "Verbesserte Fassung",
   improveIntro:
-    "Der Import hat eine verbesserte Fassung geliefert. Hier siehst du, was sich ändern würde. Status, Bewertung, Versuche, eigene Notizen und Abschnitte bleiben. Vor dem Schreiben wird die aktuelle Fassung im Unterordner Vorversionen gesichert.",
-  improveVia: "Verbesserte Fassung vom Import.",
+    "Status, Bewertung, Versuche, eigene Notizen und eigene Abschnitte bleiben, wie sie sind. Mit „Später“ bleibt der Vorschlag erhalten.",
   improveApply: "Übernehmen",
   improveApplying: "Wird übernommen …",
   improved: "Verbessert: {title}",
+  refetchUndone: "Änderung zurückgenommen.",
   improvedUndone: "Verbesserung zurückgenommen.",
   improvedUndoStale: "Die Notiz wurde inzwischen geändert, deshalb wurde nichts zurückgenommen.",
   improveFailedNotice: "Verbesserung gescheitert: {why}. Die erste Fassung bleibt.",

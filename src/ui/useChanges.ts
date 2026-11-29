@@ -2,7 +2,7 @@
 // src/ui/refetchModal.tsx and src/ui/feedbackModal.tsx. A late answer after the dialog was closed is dropped, and
 // only one action runs at a time (a second tap does nothing).
 import { useEffect, useRef, useState } from "preact/hooks";
-import { allKept } from "./changeList";
+import { choiceCall, choosableParts, isMine, mergeChoice, nothingChosen } from "../changeView";
 import type { Preview } from "../refetch";
 import type { Part } from "../fingerprint";
 
@@ -13,8 +13,14 @@ export function useChanges(p: { path: string; startLoading: boolean; onCancel: (
   const [loading, setLoading] = useState(p.startLoading);
   const [acting, setActing] = useState(false);
   const [message, setMessage] = useState<string>();
-  // Parts edited by hand that the user wants replaced anyway; the default is to keep them.
-  const [replace, setReplace] = useState<Part[]>([]);
+  // The parts taken from the new reading: all that differ, except those known to be edited by hand (#176).
+  const [chosen, setChosen] = useState<Part[]>([]);
+  // What was offered and chosen last: a new reading keeps the choice for the parts it offers again (#176).
+  const last = useRef<{ offered: Part[]; chosen: Part[]; mine: Part[] }>({ offered: [], chosen: [], mine: [] });
+  const choose = (next: Part[]) => {
+    last.current.chosen = next;
+    setChosen(next);
+  };
   const alive = useRef(true);
   const running = useRef(false);
   useEffect(() => {
@@ -27,7 +33,6 @@ export function useChanges(p: { path: string; startLoading: boolean; onCancel: (
   /** Reads with `load`; the result replaces the list. */
   const read = (load: () => Promise<Preview>) => {
     setPreview(null);
-    setReplace([]);
     setLoading(true);
     // A request that is refused or throws ends as a message, never as a dialog that reads for ever.
     void load()
@@ -35,13 +40,21 @@ export function useChanges(p: { path: string; startLoading: boolean; onCancel: (
       .then((r) => {
         if (!alive.current) return;
         setPreview(r);
+        if (r.ok) {
+          const next = mergeChoice(last.current, r);
+          last.current = {
+            offered: choosableParts(r),
+            chosen: next,
+            mine: choosableParts(r).filter((part) => isMine(r, part)),
+          };
+          setChosen(next);
+        }
         setLoading(false);
       });
   };
   /** Forgets what was read (the list is locked until the next read). */
   const clear = () => {
     setPreview(null);
-    setReplace([]);
   };
   /** Runs one action (write, send, discard): closes on success, shows the message otherwise. `stale`: what to do if the note changed meanwhile. */
   const act = async (run: () => Promise<Done>, stale?: () => void) => {
@@ -61,18 +74,20 @@ export function useChanges(p: { path: string; startLoading: boolean; onCancel: (
     }
   };
   const changes = preview?.ok ? preview.changes : [];
-  const edited = preview?.ok ? preview.edited : [];
   return {
     preview,
     loading,
     acting,
     message,
-    replace,
-    setReplace,
+    chosen,
+    setChosen: choose,
     read,
     clear,
     act,
     changes,
-    keptAll: allKept(changes, edited, replace),
+    /** The two lists the write takes (`replace`, `skip`), worked out from the choice. */
+    call: preview?.ok ? choiceCall(preview, chosen) : { replace: [] as Part[], skip: [] as Part[] },
+    /** Nothing would be written: the button stays locked. */
+    nothing: nothingChosen(changes, chosen),
   };
 }

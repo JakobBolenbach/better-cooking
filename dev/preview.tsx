@@ -18,6 +18,8 @@ import { processorStatus } from "../src/processor";
 import { socialRoute } from "../src/socialFlow";
 import type { Kind } from "../src/source";
 import { planRefetch } from "../src/refetch";
+import { fingerprintKnown } from "../src/improve";
+import { reviewPreview } from "./previewReview";
 import type { ImproveHost } from "../src/ui/improveBanner";
 import { fingerprints, formatHash, type Part } from "../src/fingerprint";
 import { DEFAULT_FORMAT } from "../src/noteFormat";
@@ -152,6 +154,8 @@ if (q.has("bearbeitet"))
         .replace(/^- (.+)$/m, "- $1, nach eigenem Geschmack"),
     );
   }
+// ?unbekannt=1: the notes carry no fingerprint, so no hand edit can be known (the review says so and chooses everything).
+if (q.has("unbekannt")) for (const [path, text] of texts) texts.set(path, text.replace(/^import_hash:.*\n/m, ""));
 // The shopping list note of the preview: the page changes it with the same function the plugin uses.
 let shopping = q.get("einkauf") === "leer" ? "" : english ? fixture.shoppingEn : fixture.shopping;
 // How the example recipes were added to the example list (amount per recipe, #68): recipes on the list get a record,
@@ -247,13 +251,22 @@ let failures: RecipeView[] = q.has("auftrag")
   ? [{ ...failureNote("rz-old", "Die Seite war nicht mehr erreichbar"), imageSrcs: [] }]
   : [];
 
-// ?verbesserung=1: the first recipe has an improvement proposal waiting (banner and review dialog; add ?bearbeitet=1 to
+// ?verbesserung=1: the first recipe has an improvement proposal waiting (banner and review dialog; without a fingerprint the dialog says that edits cannot be detected, add ?bearbeitet=1 to
 // see hand edits that would change). ?verwaist=1: a proposal without a recipe in the import area.
 let proposalDone = false;
 /** What the pretend proposal changes: a better title, one more step, import state "fertig". */
 const mockProposal = (path: string): SchemaRecipe => ({
   ...mockPage(path),
   title: `${parseRecipe(path, texts.get(path)!).title} (verbessert)`,
+  description: "Mit Mengen und Zeiten aus dem Video ergänzt, **ohne** Umwege.",
+  timeActive: 55,
+  timeTotal: 405,
+  ingredientGroups: [
+    { title: "Creme", ingredients: ["100 g Nutella", "50 g Sahne"] },
+    { title: "Teig", ingredients: ["200 g Mehl", "1 Prise Salz"] },
+  ],
+  ingredients: ["100 g Nutella", "50 g Sahne", "200 g Mehl", "1 Prise Salz"],
+  tips: ["Über Nacht ziehen lassen.", "Kalt servieren."],
 });
 const improveOptions = { state: "fertig" as const };
 const improvePath = () => (q.has("verbesserung") && !proposalDone ? [...texts.keys()][0] : undefined);
@@ -449,18 +462,14 @@ function renderPreview() {
           if (q.has("keinedaten") && !useAi)
             return { ok: false as const, message: "Die Seite enthält keine Rezeptdaten.", canUseAi: true };
           await new Promise((r) => setTimeout(r, 400));
-          const plan = planRefetch(texts.get(path)!, mockPage(path), {
-            format: DEFAULT_FORMAT,
-            today: todayIso(),
-            replace: [],
-          });
-          return { ok: true as const, changes: plan.changes, via: "page" as const, edited: plan.edited };
+          return reviewPreview(texts.get(path)!, mockPage(path), useAi ? "ai" : "page");
         },
-        apply: async (path: string, replace: Part[]) => {
+        apply: async (path: string, replace: Part[], skip?: Part[]) => {
           const plan = planRefetch(texts.get(path)!, mockPage(path), {
             format: DEFAULT_FORMAT,
             today: todayIso(),
             replace,
+            skip,
           });
           texts.set(path, plan.text);
           renderPreview();
@@ -478,29 +487,21 @@ function renderPreview() {
           },
           preview: async (path: string) => {
             await new Promise((r) => setTimeout(r, 300));
-            const plan = planRefetch(texts.get(path)!, mockProposal(path), {
-              format: DEFAULT_FORMAT,
-              today: todayIso(),
-              replace: [],
-              improve: improveOptions,
-            });
-            const mock = mockProposal(path);
-            return {
-              ok: true as const,
-              changes: plan.changes,
-              via: "proposal" as const,
-              edited: plan.edited,
-              details: {
-                ingredients: mock.ingredients.join("\n"),
-                steps: mock.steps.map((s, i) => `${i + 1}. ${s.title ? `${s.title}: ` : ""}${s.text}`).join("\n"),
-              },
-            };
+            return reviewPreview(
+              texts.get(path)!,
+              mockProposal(path),
+              "proposal",
+              { improve: improveOptions },
+              { processor: "claude" },
+            );
           },
-          apply: async (path: string, replace: Part[]) => {
+          apply: async (path: string, replace: Part[], _view?: unknown, skip?: Part[]) => {
             const plan = planRefetch(texts.get(path)!, mockProposal(path), {
               format: DEFAULT_FORMAT,
               today: todayIso(),
               replace,
+              skip,
+              unknownEdits: !fingerprintKnown(parseRecipe("", texts.get(path)!)),
               improve: improveOptions,
             });
             texts.set(path, plan.text);

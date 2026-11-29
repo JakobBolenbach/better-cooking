@@ -6,7 +6,13 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ### Changed
 
+- The review of an improved version is easier to understand (#176): it starts with one sentence ("Claude improved: description, times, ingredients, steps 7 → 10"), one main button **Apply** (the current version is backed up, you can undo), **Not now** and **Discard improvement**. The choice per part is only behind **Choose parts**, with a readable before and after (times like on the recipe page, ingredient groups as headings, numbered steps, lists). Parts you edited by hand are not chosen and say so. If the plugin cannot tell your edits (no fingerprint), every part is chosen and the dialog says so. **Fetch again** and feedback use the same list.
+- **Undo** is offered after every apply: review, **Fetch again** and feedback now too, not only after an automatic improvement.
 - License: from the next release, and on `main` from this change on, Better Cooking is licensed under the AGPL-3.0-or-later, with commercial licenses on request (#178, [ADR 0010](docs/adr/0010-agpl-with-a-commercial-license-option.md)). Versions up to 1.0.0 stay under the PolyForm Noncommercial License 1.0.0.
+
+### Fixed
+
+- Applying an improvement to a note without a fingerprint wrote an empty `import_hash: "v1"`, so afterwards every part counted as edited by you. A merge now writes the fingerprint of every part it takes, and an empty "v1" counts as no fingerprint (#176).
 
 ## [1.0.0] - 2026-11-28
 
