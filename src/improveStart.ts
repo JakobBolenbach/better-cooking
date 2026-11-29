@@ -123,8 +123,9 @@ async function releaseStaleReviews(p: BetterCookingPlugin, path: string, id: str
   if (!stale.length) return;
   const jobs = p.settings.jobs.map((j) => {
     if (!stale.includes(j)) return j;
+    // Keeps the path, also for a job only known from its review (#171 finds the note by it, so it is never "gone").
     const { review: _gone, ...rest } = j;
-    return rest;
+    return { ...rest, note: rest.note ?? path };
   });
   await p.save({ jobs });
   for (const j of stale) if (j.review) p.improve.look(j.review.proposal);

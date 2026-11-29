@@ -122,6 +122,12 @@ describe("feedback to a processor", () => {
       expect((await t.retry("rz-m1-0001")).ok).toBe(true);
       expect(t.s.plugin.settings.jobs.find((j) => j.id === "rz-alt-0000")).not.toHaveProperty("review");
     });
+    it("keeps the note's path for a job only known from its review", async () => {
+      const hidden = { ...stale(), note: undefined };
+      const t = host(noJob(), [hidden], undefined, "d1", files);
+      expect((await t.send()).ok).toBe(true);
+      expect(t.s.plugin.settings.jobs.find((j) => j.id === "rz-alt-0000")).toMatchObject({ note: NOTE });
+    });
   });
   it("binds a note that had no job ID", async () => {
     const t = host(noJob());
