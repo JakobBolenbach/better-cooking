@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Fixed
+
+- Directory scan: the last warning, in the preview's stand-in for `createEl`, is gone (#190).
+
 ## [1.0.2] - 2026-11-29
 
 The last warnings of the community directory scan are gone.
