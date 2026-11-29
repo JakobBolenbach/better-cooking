@@ -4,7 +4,7 @@ An overview of where Better Cooking stands and what may come. Versions map to [m
 
 ## Released
 
-Beta releases through BRAT.
+Up to 0.9.x beta releases through BRAT; since 1.0 listed in the Obsidian Community Directory (29.11.2026).
 
 | Version            | Theme                 | What it brought                                                                                                                                                                                                                                                                                                                |
 | ------------------ | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -14,15 +14,16 @@ Beta releases through BRAT.
 | **0.8**            | Timers and listing    | Timers that alert with sound and survive a restart, amount per recipe on the shopping list, safer graphics and page keys, license notices, English command IDs; cooking mode continues at the last step, recipe pages fit a phone.                                                                                             |
 | **0.9**            | Your corrections      | Edit a recipe by hand (hand edits survive "Fetch again", [ADR 0006](adr/0006-hand-edits-and-the-import-fingerprint.md)), delete a recipe completely, feedback and fetch again with it, an instant first version of a social post that the processor improves later ([ADR 0007](adr/0007-improvements-arrive-as-proposals.md)). |
 | **0.9.1 to 0.9.3** | Device tests          | Fixes from device tests, timers as a movable bubble, explicit ingredients per step ([ADR 0009](adr/0009-ingredients-per-step.md)) with much better guessing for older notes, how a recipe was read ([ADR 0008](adr/0008-record-how-a-recipe-was-read.md)), an honest "Pull now" button.                                        |
+| **1.0 to 1.0.3**   | Community Directory   | Listed in the Obsidian Community Directory (29.11.2026): clear review dialog for improvements, undo after every apply, AGPL-3.0-or-later with a commercial license option ([ADR 0010](adr/0010-agpl-with-a-commercial-license-option.md)), release files with build provenance, findings of the directory scan cleaned up.     |
 
-## 1.0: Community Directory
+## 1.0: Community Directory (done, listed 29.11.2026)
 
 Same functions as 0.9.3 plus the improvements work of #171, with documentation and the listing.
 
 - Tested on desktop and phone, beta testers via BRAT (#4, done).
 - README and listing screenshots (done), [user guide](user-guide.md) and [developer guide](developer-guide.md).
 - Improvements after a first version: always asked from the processor, an "Improve with …" button, and a way out of a waiting proposal (#171, done, merged for 1.0).
-- Release 1.0.0, preview scan and submission at community.obsidian.md; before going public: public repository, branch protection, private vulnerability reporting, contributor license agreement (#8).
+- Release 1.0.0, preview scan and submission at community.obsidian.md, scan findings cleaned up in 1.0.1 to 1.0.3, public repository, private vulnerability reporting (#8, done). Before outside contributions are accepted: branch protection and contributor license agreement (#193).
 
 ## After 1.0
 

@@ -48,7 +48,9 @@ On a phone the timer rings only while Obsidian is open: plugins cannot send noti
 
 ## Installation
 
-Not yet in the Community Directory (submitted with 1.0, see the [Roadmap](docs/roadmap.md)). Beta testers install it with BRAT and get updates automatically: [docs/beta-testing.md](docs/beta-testing.md). Or install a release manually:
+In Obsidian open Settings → Community plugins → Browse, search for **Better Cooking**, then Install and Enable. Updates come through Obsidian.
+
+Beta testers install it with BRAT and get beta versions automatically: [docs/beta-testing.md](docs/beta-testing.md). Or install a release manually:
 
 1. Download `main.js`, `manifest.json` and `styles.css` from the [latest release](https://github.com/JakobBolenbach/better-cooking/releases).
 2. Copy them to `<your vault>/.obsidian/plugins/better-cooking/`.

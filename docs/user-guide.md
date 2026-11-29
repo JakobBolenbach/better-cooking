@@ -29,7 +29,7 @@ Where this guide says "Settings", it means Obsidian's Settings → Better Cookin
 
 You need Obsidian 1.11.4 or later. Better Cooking works on desktop and on phones and tablets.
 
-**Community Directory (recommended, as soon as the plugin is listed).** In Obsidian open Settings → Community plugins → Browse, search for **Better Cooking**, then Install and Enable. Updates come through Obsidian. Until the listing is live, use one of the two ways below.
+**Community Directory (recommended).** In Obsidian open Settings → Community plugins → Browse, search for **Better Cooking**, then Install and Enable. Updates come through Obsidian. For beta versions or a manual install, use one of the two ways below.
 
 **BRAT (beta versions, automatic updates).** BRAT is a community plugin that installs plugins from GitHub.
 
