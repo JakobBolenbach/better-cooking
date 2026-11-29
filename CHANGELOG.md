@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Fixed
+
+- Shopping list, meal plan and calendar file: a note or folder that differs only in letter case or Unicode form (for example on macOS or iOS) is found and used instead of failing with "File already exists." (#150).
+
 ## [1.0.3] - 2026-11-29
 
 The last warning of the community directory scan is gone.

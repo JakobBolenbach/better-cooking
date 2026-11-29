@@ -24,6 +24,8 @@ import { applyPlanEdit, type PlanEdit } from "./planEdit";
 import { planServings } from "./planServings";
 import { parseRecipe, todayIso } from "./parse";
 import { tr } from "./i18n";
+import { joinPath, nameKey } from "./folder";
+import { ensureFolder, findFile } from "./vaultNames";
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -102,15 +104,9 @@ export class ListNotes {
     return this.choice("mealPlan").path;
   }
 
-  /** The file at a path; at the top of the vault whatever the case of the name (a note "wochenplan.md" is the one the setting names). */
+  /** The file at a path, also when its name or a folder differs only in case or Unicode form (`findFile`). */
   private fileAt(path: string): TFile | null {
-    const exact = this.app.vault.getFileByPath(path);
-    if (exact || path.includes("/")) return exact;
-    const lower = path.toLowerCase();
-    return (
-      this.app.vault.getRoot().children.find((f): f is TFile => f instanceof TFile && f.path.toLowerCase() === lower) ??
-      null
-    );
+    return findFile(this.app.vault, path);
   }
 
   /** A note chosen automatically that the user renames: the new path is stored (the user's choice from now on). */
@@ -118,18 +114,18 @@ export class ListNotes {
     const fresh: Partial<Settings> = {};
     for (const kind of ["shoppingList", "mealPlan"] as const) {
       const own = this.plugin.settings[kind].trim();
-      if (own && normalizePath(withExtension(own)).toLowerCase() === old.toLowerCase()) fresh[kind] = now;
-      else if (!own && this.lastUsed[kind]?.toLowerCase() === old.toLowerCase()) fresh[kind] = now;
+      if (own && nameKey(normalizePath(withExtension(own))) === nameKey(old)) fresh[kind] = now;
+      else if (!own && nameKey(this.lastUsed[kind] ?? "") === nameKey(old)) fresh[kind] = now;
     }
     if (Object.keys(fresh).length) void this.plugin.save(fresh);
   }
 
   /** Not recipes, even inside the recipe folder. */
   isListNote(path: string): boolean {
-    const lower = path.toLowerCase();
+    const key = nameKey(path);
     return (["shoppingList", "mealPlan"] as const).some((kind) => {
       const own = this.plugin.settings[kind].trim();
-      if (own) return lower === normalizePath(withExtension(own)).toLowerCase();
+      if (own) return key === nameKey(normalizePath(withExtension(own)));
       return defaultMatches([path], kind).length > 0 && !path.includes("/");
     });
   }
@@ -138,11 +134,30 @@ export class ListNotes {
   private async change(path: string, change: (text: string) => string): Promise<string> {
     const file = this.fileAt(path);
     if (file) return this.app.vault.process(file, change);
-    const parent = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
-    if (parent && !this.app.vault.getFolderByPath(parent)) await this.app.vault.createFolder(parent);
+    const cut = path.lastIndexOf("/");
+    const dir = cut < 0 ? "" : await ensureFolder(this.app.vault, path.slice(0, cut));
+    const real = normalizePath(joinPath(dir, path.slice(cut + 1)));
     const text = change("");
-    await this.app.vault.create(path, text);
+    try {
+      await this.app.vault.create(real, text);
+    } catch (e) {
+      // The index lagged behind the disk (sync, another device): the note is there now and is changed instead.
+      const now = this.fileAt(real);
+      if (!now) throw e;
+      return this.app.vault.process(now, change);
+    }
     return text;
+  }
+
+  /** Creates the calendar file; if it appeared in the meantime (any spelling), it is overwritten instead. */
+  private async createIcs(path: string, ics: string) {
+    try {
+      await this.app.vault.create(path, ics);
+    } catch (e) {
+      const now = this.fileAt(path);
+      if (!now) throw e;
+      await this.app.vault.process(now, () => ics);
+    }
   }
 
   private async open(path: string, create: () => Promise<void>) {
@@ -365,7 +380,7 @@ export class ListNotes {
     try {
       const existing = this.fileAt(path);
       if (existing) await this.app.vault.process(existing, () => ics);
-      else await this.app.vault.create(path, ics);
+      else await this.createIcs(path, ics);
       new Notice(tr("planExported", { file: path }));
     } catch (e) {
       new Notice(tr("planFailed", { error: errorText(e) }));

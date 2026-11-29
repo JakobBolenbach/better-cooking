@@ -8,6 +8,7 @@ type Lookup = Pick<Vault, "getAbstractFileByPath" | "getFolderByPath" | "getRoot
 type Writer = Lookup & Pick<Vault, "createFolder" | "create">;
 
 const isFolder = (f: TAbstractFile): f is TFolder => "children" in f;
+const isFile = (f: TAbstractFile): f is TFile => !isFolder(f);
 
 /**
  * The existing folder at `path` in the spelling it has in the vault (any case, any Unicode form; an exact name wins
@@ -73,6 +74,22 @@ export function pathTaken(vault: Lookup, rawPath: string): boolean {
       path.slice(cut + 1),
     )
   );
+}
+
+/**
+ * The existing file at `path` in the spelling it has in the vault (any case, any Unicode form in the name and in
+ * its folders; an exact path wins); null if none.
+ */
+export function findFile(vault: Lookup, rawPath: string): TFile | null {
+  const path = normalizePath(rawPath);
+  const exact = vault.getAbstractFileByPath(path);
+  if (exact) return isFile(exact) ? exact : null;
+  const cut = path.lastIndexOf("/");
+  const parentPath = cut < 0 ? "" : findFolder(vault, path.slice(0, cut));
+  if (parentPath === null) return null;
+  const parent = parentPath ? vault.getFolderByPath(parentPath) : vault.getRoot();
+  const key = nameKey(path.slice(cut + 1));
+  return parent?.children.find((c): c is TFile => isFile(c) && nameKey(c.name) === key) ?? null;
 }
 
 /** "Brot", otherwise "Brot 2", "Brot 3" … : the first note name in `dir` that is free. */
