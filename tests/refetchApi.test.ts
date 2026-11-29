@@ -6,10 +6,21 @@ describe("refetchApi", () => {
     const apply = vi.fn(async () => ({ ok: true, message: "Aktualisiert" }));
     const notify = vi.fn();
     const api = refetchApi({ preview: vi.fn(), cancel: vi.fn(), apply }, notify);
-    const r = await api.apply("Recipes/A.md", ["ingredients", "title"]);
-    expect(apply).toHaveBeenCalledWith("Recipes/A.md", ["ingredients", "title"]);
+    const r = await api.apply("Recipes/A.md", ["ingredients", "title"], ["steps"]);
+    expect(apply).toHaveBeenCalledWith("Recipes/A.md", ["ingredients", "title"], ["steps"]);
     expect(r.ok).toBe(true);
     expect(notify).toHaveBeenCalledWith("Aktualisiert");
+  });
+
+  it("offers Undo with what was written instead of a plain notice", async () => {
+    const merged = { before: "a", after: "b" };
+    const apply = vi.fn(async () => ({ ok: true, message: "Aktualisiert", merged }));
+    const notify = vi.fn();
+    const offerUndo = vi.fn();
+    const api = refetchApi({ preview: vi.fn(), cancel: vi.fn(), apply }, notify, offerUndo);
+    await api.apply("Recipes/A.md", []);
+    expect(offerUndo).toHaveBeenCalledWith("Recipes/A.md", "Aktualisiert", merged);
+    expect(notify).not.toHaveBeenCalled();
   });
 
   it("shows no notice for a failure and passes preview and cancel through", async () => {

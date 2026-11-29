@@ -125,7 +125,7 @@ The **⋯** button in the top bar holds the less frequent actions:
 
 Which items you see depends on the recipe.
 
-**Your edits are protected.** When you edit a part of an imported recipe by hand, **Fetch again** and improvements mark it "edited by you" and keep it unless you tick **Replace your edit**.
+**Your edits are protected.** When you edit a part of an imported recipe by hand, **Fetch again** and improvements know it (as long as the recipe has a fingerprint, see Troubleshooting) and do not choose that part by default: it says "edited by you, stays". Under **Choose parts** you can take it anyway. Every write saves the old version first and offers **Undo**.
 
 ## Cooking mode and timers
 
@@ -217,7 +217,8 @@ An improvement is never a rewrite behind your back:
 
 - **Your hand edits stay.** The same rules as **Fetch again** apply: parts you edited are kept.
 - **Applied at once** on the device that started the import, if none of the parts you edited by hand would change and the improvement contains nothing suspicious (for example commands for other plugins). Other devices show it for review after a short wait. A notice "Improved: …" offers **Undo** (only while the note is exactly as the improvement left it).
-- **Otherwise review:** the recipe page shows the banner **Improved version ready** with **Review**. The review lists what would change, with **Replace your edit** per part, and **Apply**. An **Undo** follows after applying here too.
+- **Otherwise review:** the recipe page shows the banner **Improved version ready** with **Review**. The review says in one sentence what the improvement changes ("Claude improved: description, times, ingredients, steps 7 → 10"). **Apply** takes everything; the current version is backed up and you can undo. Parts you edited yourself are not chosen and stay. **Choose parts** opens the list of parts with a before and after of each; tick what to take. **Not now** keeps the improvement for later, **Discard improvement** deletes it. An **Undo** follows after applying.
+- **No fingerprint, no way to tell your edits:** for such a recipe the review says that edits cannot be detected, selects every part, backs up the current version and offers **Undo**. **Fetch again** and feedback show the same list.
 - The old version is always saved in `Vorversionen` first.
 
 **Improve with Claude / Improve with GitHub Action.** A recipe that the processor did not read (read from the page data, by rules or by your own AI) offers **Improve with Claude** (or **Improve with GitHub Action**) in the **⋯** menu and as a button in the source line, next to "Read without AI …". One click sends one improvement run without a hint. For a note without a source link a short question comes first: the recipe text then goes to the processor (with GitHub it is visible in the Actions run of your repository), and you confirm with **Send to Claude** (**Send to GitHub Action**). The button is not offered for translations, for recipes that Claude or GitHub already read, or while an improvement is running or waits for your look.
@@ -372,7 +373,7 @@ Check **Timer volume** and try **Play the gong**. Click once in the view first: 
 BRAT installs the newest _published_ release. A draft release is invisible to it. Wait for the release to be published, then run **BRAT: Check for updates to all beta plugins**. To stay on a certain version, add the plugin with a frozen version in BRAT.
 
 **Hand edits were overwritten.**
-Notes imported before 0.9, or written by Claude or GitHub, have no fingerprint (a short code in the note that records what the import wrote, so the plugin can tell your edits from imported text), so everything counts as imported and is replaced; the old version is in `Vorversionen`. Once the plugin has written the fingerprint (after the first **Fetch again** or the first edit in the editor) your hand edits are protected.
+Notes imported before 0.9, or written by Claude or GitHub, have no fingerprint (a short code in the note that records what the import wrote, so the plugin can tell your edits from imported text), so the plugin cannot tell your edits from imported text. The review then selects everything and says so; the old version is in `Vorversionen` and **Undo** brings it back. Once the plugin has written the fingerprint (after the first applied improvement or **Fetch again**) your hand edits are protected.
 
 **Which field names does the plugin use if my notes are in English or German?**
 Both are read. New notes follow **Language of new notes**. See [recipe-format.md](recipe-format.md).

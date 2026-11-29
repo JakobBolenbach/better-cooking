@@ -5,8 +5,6 @@ export const improveEn: Record<keyof typeof improveDe, string> = {
   refetchPartState: "Import state",
   refetchPartTimeline: "Timeline graphic (missing in the note)",
   improveWaiting: "An improved version is here. It is applied on the device that started the import.",
-  improveDiscard: "Discard",
-  improveNewText: "New text",
   improveStale: "The improvement is no longer running. The first version stays.",
   improveClaimedTitle: "Improvement not merged",
   improveClaimedHint:
@@ -35,8 +33,7 @@ export const improveEn: Record<keyof typeof improveDe, string> = {
   improveView: "Review",
   improveTitle: "Improved version",
   improveIntro:
-    "The import delivered an improved version. Here you see what would change. Status, rating, attempts, your own notes and sections stay. Before writing, the current version is saved in the subfolder Vorversionen.",
-  improveVia: "Improved version from the import.",
+    "Status, rating, attempts, your own notes and your own sections stay as they are. With “Not now” the proposal is kept.",
   improveApply: "Apply",
   improveApplying: "Applying …",
   improved: "Improved: {title}",

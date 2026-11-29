@@ -13,7 +13,6 @@ import {
   backupText,
   canRefetch,
   coverChanged,
-  newTexts,
   planRefetch,
   type Preview,
   type RefetchOptions,
@@ -26,6 +25,7 @@ import { parseRecipe, todayIso } from "./parse";
 import type { SchemaRecipe } from "./schemaorg";
 import { cleanFeedback, feedbackWays, type FeedbackMaterial } from "./feedback";
 import { fingerprintKnown } from "./improve";
+import { compareTexts } from "./changeView";
 import { busyMessage, feedbackCtx, freshWithFeedback } from "./feedbackService";
 import type { Recipe } from "./types";
 import { tr } from "./i18n";
@@ -39,6 +39,14 @@ interface Fresh {
   /** Read with the user's feedback: an improvement that started meanwhile stops the write. */
   feedback?: true;
 }
+
+/** What `apply` answers; `merged` (the note before and after) lets the caller offer Undo (`undoMerge`). */
+export type ApplyResult = {
+  ok: boolean;
+  message?: string;
+  stale?: boolean;
+  merged?: { before: string; after: string };
+};
 
 /** The note changed between the backup and the write. */
 class ChangedMeanwhile extends Error {}
@@ -143,13 +151,21 @@ export class Refetcher {
     });
     const changes = plan.changes;
     if (coverChanged(old, this.plugin.settings.coverUrls[path], fresh.coverUrl)) changes.push({ part: "image" });
-    // Feedback shows the new text of each changed part, like a proposal: the user checks what the AI wrote.
-    const details = feedback ? newTexts(fresh.recipe, changes, this.plugin.noteFormat(), todayIso()) : undefined;
-    return { ok: true, changes, via: fresh.via, edited: plan.edited, ...(feedback ? { feedback, details } : {}) };
+    // Before and after of each changed part, readable: the user checks what was read (#176).
+    const compare = compareTexts(old, fresh.recipe, changes, this.plugin.noteFormat(), todayIso());
+    return {
+      ok: true,
+      changes,
+      via: fresh.via,
+      edited: plan.edited,
+      unknown: !fingerprintKnown(old),
+      compare,
+      ...(feedback ? { feedback } : {}),
+    };
   }
 
   /** Writes what the last preview read: new cover image, backup of the old version, then the merged note. */
-  async apply(path: string, replace: Part[]): Promise<{ ok: boolean; message?: string; stale?: boolean }> {
+  async apply(path: string, replace: Part[], skip: Part[] = []): Promise<ApplyResult> {
     const file = this.file(path);
     const fresh = this.pending.get(path);
     if (!file || !fresh) return { ok: false, message: tr("refetchGone") };
@@ -172,6 +188,7 @@ export class Refetcher {
         today,
         image,
         replace,
+        skip,
         unknownEdits: fresh.unknownEdits,
         via: fresh.via,
       });
@@ -192,7 +209,11 @@ export class Refetcher {
       written = true;
       this.pending.delete(path);
       await rememberCoverUrl(this.plugin, path, fresh.coverUrl);
-      return { ok: true, message: tr("refetched", { title: fresh.recipe.title, backup: result.backup.name }) };
+      return {
+        ok: true,
+        message: tr("refetched", { title: fresh.recipe.title, backup: result.backup.name }),
+        merged: { before: result.before, after: result.after },
+      };
     } catch (e) {
       // The new cover image is of no use without the write: take it away again. Once the note is written it
       // belongs to the result and stays, whatever fails afterwards.

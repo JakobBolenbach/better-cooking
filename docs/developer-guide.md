@@ -117,7 +117,7 @@ Social media posts become a **first version** the plugin writes itself (`import:
 
 ### Fingerprint and hand edits
 
-Every plugin import writes `import_hash`, a short hash per imported part (title, description, yield, times, ingredients, steps, tips). A part whose hash differs from the note's text is "edited by you" and survives Fetch again and improvements unless the user ticks "Replace your edit". Formatting changes do not count. The editor writes the fingerprint on the first edit of a note that has none. `import_weg` (`import_via`) records how the recipe was read and is no part of the fingerprint. Sources: [ADR 0006](adr/0006-hand-edits-and-the-import-fingerprint.md), [ADR 0008](adr/0008-record-how-a-recipe-was-read.md), `fingerprint.ts`, `readWay.ts`.
+Every plugin import writes `import_hash`, a short hash per imported part (title, description, yield, times, ingredients, steps, tips). A part whose hash differs from the note's text is "edited by you" and survives Fetch again and improvements unless the user chooses the part under "Choose parts". Formatting changes do not count. The editor writes the fingerprint on the first edit of a note that has none. `import_weg` (`import_via`) records how the recipe was read and is no part of the fingerprint. Sources: [ADR 0006](adr/0006-hand-edits-and-the-import-fingerprint.md), [ADR 0008](adr/0008-record-how-a-recipe-was-read.md), `fingerprint.ts`, `readWay.ts`.
 
 ### Ingredients per step
 

@@ -52,14 +52,6 @@ export function Inline({ text }: { text: string }) {
   return <>{parts}</>;
 }
 
-export function timeShort(min?: number): string | undefined {
-  if (!min) return undefined;
-  if (min < 60) return tr("minutes", { m: min });
-  const h = Math.floor(min / 60);
-  const r = min % 60;
-  return r ? tr("hoursMinutes", { h, m: r }) : tr("hours", { h });
-}
-
 export function Stars({
   value,
   onValue,

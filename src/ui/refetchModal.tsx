@@ -17,7 +17,7 @@ export { changeText } from "./changeList";
 export interface RefetchApi {
   preview: (path: string, useAi?: boolean) => Promise<Preview>;
   cancel: (path: string) => void;
-  apply: (path: string, replace: Part[]) => Promise<Done>;
+  apply: (path: string, replace: Part[], skip?: Part[]) => Promise<Done>;
 }
 
 /** The toolbar action: only where `canRefetch` allows it (imported note, source is a recipe page, no translation). */
@@ -26,12 +26,12 @@ export const refetchAction = (r: RecipeView, available: boolean, open: () => voi
 
 export function RefetchModal(p: {
   r: RecipeView;
-  /** The dialog for an improvement proposal (ADR 0007): the same changes and hand-edit choices, other texts. */
+  /** The dialog for an improvement proposal (ADR 0007): the same changes and choices, other texts and buttons. */
   improve?: boolean;
-  /** Proposal dialog: "Discard" deletes the proposal and closes the job. */
+  /** Proposal dialog: "Discard improvement" deletes the proposal and closes the job. */
   onDiscard?: () => Promise<{ ok: boolean; message?: string }>;
   onPreview: (useAi?: boolean) => Promise<Preview>;
-  onApply: (replace: Part[]) => Promise<Done>;
+  onApply: (replace: Part[], skip: Part[]) => Promise<Done>;
   onCancel: () => void;
   onCloseView: () => void;
 }) {
@@ -52,21 +52,21 @@ export function RefetchModal(p: {
       footer={
         <>
           <button type="button" class="rz-knopf" onClick={p.onCloseView}>
-            {tr("cancel")}
+            {tr(p.improve ? "reviewLater" : "cancel")}
           </button>
           {p.onDiscard && (
             <button type="button" class="rz-knopf" disabled={s.acting} onClick={() => void s.act(p.onDiscard!)}>
               <Icon n="x" large={16} />
-              {tr("improveDiscard")}
+              {tr("reviewDiscard")}
             </button>
           )}
           <ApplyButton
             label={tr(p.improve ? "improveApply" : "refetchApply")}
             busyLabel={tr(p.improve ? "improveApplying" : "refetchApplying")}
             acting={s.acting}
-            disabled={!s.changes.length || s.keptAll || s.acting}
+            disabled={!s.changes.length || s.nothing || s.acting}
             // The note changed since it was read: read it again; the button stays locked until then.
-            onClick={() => void s.act(() => p.onApply(s.replace), read)}
+            onClick={() => void s.act(() => p.onApply(s.call.replace, s.call.skip), read)}
           />
         </>
       }
@@ -77,7 +77,13 @@ export function RefetchModal(p: {
       <div aria-live="polite" class="rz-neu-holen-stand">
         {s.loading && <Loading />}
         {preview?.ok && (
-          <ChangeList preview={preview} replace={s.replace} onReplace={s.setReplace} improve={p.improve} />
+          <ChangeList
+            preview={preview}
+            chosen={s.chosen}
+            onChosen={s.setChosen}
+            improve={p.improve}
+            nothing={s.nothing}
+          />
         )}
       </div>
       {blocked && <Warning text={blocked} />}

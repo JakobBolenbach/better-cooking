@@ -28,7 +28,7 @@ export function FeedbackModal(p: {
   api: FeedbackApi;
   /** Opens the editor (nothing set up). */
   onEdit?: () => void;
-  onApply: (replace: Part[]) => Promise<Done>;
+  onApply: (replace: Part[], skip: Part[]) => Promise<Done>;
   onCancel: () => void;
   onCloseView: () => void;
 }) {
@@ -61,9 +61,9 @@ export function FeedbackModal(p: {
               label={tr("refetchApply")}
               busyLabel={tr("refetchApplying")}
               acting={s.acting}
-              disabled={!s.changes.length || s.keptAll || s.acting}
+              disabled={!s.changes.length || s.nothing || s.acting}
               // The note changed since it was read: nothing is read again without a click (it costs tokens).
-              onClick={() => void s.act(() => p.onApply(s.replace), s.clear)}
+              onClick={() => void s.act(() => p.onApply(s.call.replace, s.call.skip), s.clear)}
             />
           )}
         </>
@@ -83,7 +83,7 @@ export function FeedbackModal(p: {
       {/* One live region that stays in the page, so changes of state are announced. */}
       <div aria-live="polite" class="rz-neu-holen-stand">
         {s.loading && <Loading />}
-        {preview?.ok && <ChangeList preview={preview} replace={s.replace} onReplace={s.setReplace} />}
+        {preview?.ok && <ChangeList preview={preview} chosen={s.chosen} onChosen={s.setChosen} nothing={s.nothing} />}
       </div>
       {blocked && <Warning text={blocked} />}
       {s.message && <Warning text={s.message} />}

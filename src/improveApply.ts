@@ -20,7 +20,8 @@ import { safeSource } from "./source";
 import { fileName, recipeNote } from "./recipeNote";
 import { parseRecipe, todayIso } from "./parse";
 import type { Part } from "./fingerprint";
-import { isEditablePart, newTexts, planRefetch } from "./refetch";
+import { isEditablePart, planRefetch } from "./refetch";
+import { compareTexts } from "./changeView";
 import { writeMerged } from "./refetchService";
 import { tr } from "./i18n";
 
@@ -118,6 +119,8 @@ export async function mergeProposal(
   target: TFile,
   replace: Part[],
   bind?: Bind,
+  /** Parts the user chose not to take (#176). */
+  skip: Part[] = [],
 ): Promise<MergeOutcome> {
   if (!fileAt(plugin, proposal.path) || !fileAt(plugin, target.path)) return { kind: "gone" };
   const format = plugin.noteFormat();
@@ -140,6 +143,7 @@ export async function mergeProposal(
     today: todayIso(),
     image,
     replace,
+    skip,
     unknownEdits: !fingerprintKnown(old),
     via: "processor",
     improve: { state: read.state, error: read.error, timeline: link, ...(bind ? { job: read.job } : {}) },
@@ -156,7 +160,8 @@ export async function mergeProposal(
 /**
  * What a merge would change in the note, for the review dialog and the decision; writes nothing. `editedChanged`:
  * a part edited by hand would change, or the note has no fingerprint this version can read (then nothing says what
- * was edited, so the user decides). `details`: the proposal's text of each changed part, for the dialog.
+ * was edited, so the user decides). `compare`: the note's and the proposal's version of each
+ * changed part, for the dialog; `unknown`: no fingerprint to compare.
  */
 export async function planProposal(plugin: BetterCookingPlugin, proposal: TFile, target: TFile, replace: Part[] = []) {
   const format = plugin.noteFormat();
@@ -175,10 +180,10 @@ export async function planProposal(plugin: BetterCookingPlugin, proposal: TFile,
   });
   const changes = [...plan.changes];
   if (!old.image && cover && !changes.some((c) => c.part === "image")) changes.push({ part: "image" });
-  const details = newTexts(schema, changes, format, todayIso());
+  const compare = compareTexts(old, schema, changes, format, todayIso());
   const editedChanged =
     !fingerprintKnown(old) || changes.some((c) => isEditablePart(c.part) && plan.edited.includes(c.part));
-  return { plan, read, changes, details, editedChanged };
+  return { plan, read, changes, compare, editedChanged, unknown: !fingerprintKnown(old) };
 }
 
 /**

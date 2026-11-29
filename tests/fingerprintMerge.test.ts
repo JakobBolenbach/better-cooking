@@ -1,0 +1,110 @@
+// Issue #176: a merge writes the fingerprint of every part the note has from the proposal afterwards, also when the note
+// had none before, and never an empty "v1".
+import { describe, expect, it } from "vitest";
+import { planRefetch } from "../src/refetch";
+import { fingerprints, PARTS, storedField } from "../src/fingerprint";
+import { fingerprintKnown } from "../src/improve";
+import { recipeNote } from "../src/recipeNote";
+import { parseRecipe } from "../src/parse";
+import { DEFAULT_FORMAT } from "../src/noteFormat";
+import type { SchemaRecipe } from "../src/schemaorg";
+
+const F = DEFAULT_FORMAT.fields;
+const first: SchemaRecipe = {
+  title: "Linsensuppe",
+  description: "Alt.",
+  result: "4 Portionen",
+  timeActive: 20,
+  timeTotal: 60,
+  ingredients: ["250 g rote Linsen", "1 Zwiebel"],
+  steps: [{ text: "Alles kochen." }],
+  tips: ["Mit Zitrone servieren."],
+  images: [],
+};
+const better: SchemaRecipe = {
+  ...first,
+  description: "Neu und besser.",
+  ingredients: ["250 g rote Linsen", "1 Zwiebel", "1 Möhre"],
+  steps: [{ title: "Anschwitzen", text: "Zwiebel dünsten." }, { text: "Alles kochen." }],
+  tips: ["Mit Zitrone servieren.", "Hält sich drei Tage."],
+};
+/** The first version of a processor: written without a fingerprint, "offen". */
+const processorNote = (v = "") =>
+  recipeNote(first, { source: "https://example.org/x", today: "2026-11-27", format: DEFAULT_FORMAT })
+    .replace(/^import_hash:.*\n/m, v)
+    .replace(/import: \w+/, "import: offen");
+const read = (t: string) => parseRecipe("Rezepte/Linsensuppe.md", t, 0, F);
+const o = { format: DEFAULT_FORMAT, today: "2026-11-28", improve: { state: "fertig" as const } };
+const complete = (t: string) => {
+  const stored = storedField(read(t)).hashes;
+  expect(Object.keys(stored).sort()).toEqual([...PARTS].sort());
+  expect(stored).toEqual(fingerprints(t, F));
+};
+
+describe("the fingerprint after merging a proposal", () => {
+  it("a note without a fingerprint gets the fingerprint of every part when the user takes all parts", () => {
+    const text = processorNote();
+    expect(read(text).importHash).toBeUndefined();
+    const p = planRefetch(text, better, { ...o, replace: [...PARTS], unknownEdits: true });
+    complete(p.text);
+    expect(fingerprintKnown(read(p.text))).toBe(true);
+  });
+
+  it("a proposal that only changes the state (parts equal) still writes the full fingerprint, not an empty one", () => {
+    const text = processorNote();
+    const p = planRefetch(text, first, { ...o, replace: [], unknownEdits: true });
+    expect(p.text).not.toBe(text);
+    expect(read(p.text).importState).toBe("fertig");
+    complete(p.text);
+  });
+
+  it("an existing 'v1' without parts counts like no fingerprint and is replaced by the full one", () => {
+    const text = processorNote('import_hash: "v1"\n');
+    expect(fingerprintKnown(read(text))).toBe(false);
+    const p = planRefetch(text, better, { ...o, replace: [...PARTS], unknownEdits: true });
+    complete(p.text);
+  });
+
+  it("parts the user leaves out get no fingerprint (their content is not from the proposal), the others do", () => {
+    const text = processorNote();
+    const take = PARTS.filter((x) => x !== "steps");
+    const p = planRefetch(text, better, { ...o, replace: take, unknownEdits: true });
+    const stored = storedField(read(p.text)).hashes;
+    expect(stored.steps).toBeUndefined();
+    expect(stored.ingredients).toBe(fingerprints(p.text, F).ingredients);
+    expect(read(p.text).steps).toEqual([{ text: "Alles kochen." }]);
+  });
+
+  it("a part skipped on a note with a fingerprint keeps what was stored", () => {
+    const text = recipeNote(first, { source: "https://example.org/x", today: "2026-11-27", format: DEFAULT_FORMAT });
+    const p = planRefetch(text, better, { ...o, replace: [], skip: ["ingredients"] });
+    expect(read(p.text).ingredients[0].ingredients).toEqual(first.ingredients);
+    expect(read(p.text).steps).toHaveLength(2);
+    expect(storedField(read(p.text)).hashes.ingredients).toBe(fingerprints(text, F).ingredients);
+    expect(p.kept).toEqual(["ingredients"]);
+  });
+
+  it("nothing is taken and nothing is equal: no field is written, never an empty 'v1'", () => {
+    const text = processorNote();
+    const other: SchemaRecipe = {
+      title: "Anders",
+      description: "Ganz anders.",
+      result: "1 Topf",
+      timeActive: 5,
+      timeTotal: 6,
+      ingredients: ["1 Ei"],
+      steps: [{ text: "Braten." }],
+      tips: ["Salzen."],
+      images: [],
+    };
+    const p = planRefetch(text, other, { ...o, replace: [], unknownEdits: true });
+    expect(p.text).not.toContain("import_hash");
+    expect(read(p.text).importState).toBe("fertig");
+  });
+
+  it("'Fetch again' on a note with an empty 'v1' replaces everything and writes the full fingerprint", () => {
+    const text = processorNote('import_hash: "v1"\n');
+    const p = planRefetch(text, better, { format: DEFAULT_FORMAT, today: "2026-11-28", replace: [] });
+    complete(p.text);
+  });
+});

@@ -1,0 +1,30 @@
+// German strings of the dialog for what a fresh reading changes (#176): summary, choice per part, before and after.
+
+export const reviewDe = {
+  reviewSummaryBy: "{name} hat verbessert: {parts}.",
+  reviewSummaryImprove: "Die verbesserte Fassung ändert: {parts}.",
+  reviewSummaryRead: "Neu gelesen: {parts}.",
+  reviewSummaryFeedback: "Mit deinem Hinweis neu gelesen: {parts}.",
+  reviewOnlyState: "Am Text des Rezepts ändert sich nichts, nur der Importstatus.",
+  reviewPartImage: "Titelbild",
+  reviewPartTimeline: "Ablauf-Grafik",
+  reviewBackup: "Die aktuelle Fassung wird gesichert, du kannst rückgängig machen.",
+  reviewUnknown:
+    "Bei diesem Rezept lässt sich nicht erkennen, was du selbst bearbeitet hast. Darum ist alles ausgewählt. Die aktuelle Fassung wird gesichert, und mit „Rückgängig“ holst du sie zurück.",
+  reviewMineKept: "Von dir bearbeitet, bleibt: {parts}.",
+  reviewChoose: "Teile auswählen",
+  reviewChooseHint: "Nur angehakte Teile werden übernommen. Alles andere im Rezept bleibt, wie es ist.",
+  reviewChooseLegend: "Diese Teile übernehmen",
+  reviewMineTag: "von dir bearbeitet",
+  reviewMineKeptTag: "bleibt",
+  reviewMineReplacedTag: "wird ersetzt",
+  reviewLook: "Vorher und nachher",
+  reviewBefore: "Vorher",
+  reviewAfter: "Nachher",
+  reviewEmpty: "nichts",
+  reviewNoneChosen: "Es ist nichts ausgewählt. Hake mindestens einen Teil an.",
+  reviewLater: "Später",
+  reviewDiscard: "Verbesserung verwerfen",
+  reviewActive: "Aktiv",
+  reviewTotal: "Gesamt",
+} as const;

@@ -4,6 +4,15 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Changed
+
+- The review of an improved version is easier to understand (#176): it starts with one sentence ("Claude improved: description, times, ingredients, steps 7 → 10"), one main button **Apply** (the current version is backed up, you can undo), **Not now** and **Discard improvement**. The choice per part is only behind **Choose parts**, with a readable before and after (times like on the recipe page, ingredient groups as headings, numbered steps, lists). Parts you edited by hand are not chosen and say so. If the plugin cannot tell your edits (no fingerprint), every part is chosen and the dialog says so. **Fetch again** and feedback use the same list.
+- **Undo** is offered after every apply: review, **Fetch again** and feedback now too, not only after an automatic improvement.
+
+### Fixed
+
+- Applying an improvement to a note without a fingerprint wrote an empty `import_hash: "v1"`, so afterwards every part counted as edited by you. A merge now writes the fingerprint of every part it takes, and an empty "v1" counts as no fingerprint (#176).
+
 ## [1.0.0] - 2026-11-28
 
 First stable version, for the Obsidian Community Directory. The note format is stable from here on. A first version from a post is now always improved by Claude or GitHub when one is set up, any recipe can be improved with one click, and a proposal that lost its note can be reviewed and applied.
