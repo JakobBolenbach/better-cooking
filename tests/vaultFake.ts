@@ -1,12 +1,15 @@
 // A vault on a case-insensitive file system (Windows, macOS): lookups are exact, `create` is not. Shared by the tests
-// of the name helpers. The test file must replace "obsidian" with a mock that has a `TFile` class.
+// of the name helpers. Folders may appear in two spellings when the vault is built (the fake does not check them);
+// files only with `caseSensitive` (a Linux vault), otherwise a second spelling of a file is "File already exists.". The test file must replace "obsidian" with a mock that has a `TFile` class.
 import { TFile } from "obsidian";
 
 export interface VaultFakeOptions {
   /** Creating a note (.md) fails with "Disk full.". */
   failNote?: boolean;
-  /** Paths that appear after the first check, when `create` is called (another device wrote them in the meantime). */
-  race?: string[];
+  /** Paths (or paths with their text) that appear after the first check, when `create` is called (another device wrote them). */
+  race?: string[] | Record<string, string>;
+  /** Files whose names differ only in case or Unicode form may exist side by side (Linux). */
+  caseSensitive?: boolean;
   /** The second `create` fails with "File already exists.". */
   secondFails?: boolean;
 }
@@ -20,7 +23,7 @@ export function fakeVault(existing: string[] | Record<string, string>, o: VaultF
   const key = (p: string) => p.normalize("NFC").toLowerCase();
   const parentOf = (p: string) => p.slice(0, Math.max(p.lastIndexOf("/"), 0));
   const add = (p: string, text = "") => {
-    if ([...files.keys()].some((k) => key(k) === key(p))) throw new Error("File already exists.");
+    if (!o.caseSensitive && [...files.keys()].some((k) => key(k) === key(p))) throw new Error("File already exists.");
     if (o.failNote && p.endsWith(".md")) throw new Error("Disk full.");
     const f = new (TFile as unknown as new (p: string) => TFile)(p);
     files.set(p, f);
@@ -53,7 +56,9 @@ export function fakeVault(existing: string[] | Record<string, string>, o: VaultF
     create: async (p: string, text = "") => {
       await Promise.resolve(); // writing takes time: a second call can start meanwhile
       if (o.secondFails && ++creates === 2) throw new Error("File already exists.");
-      o.race?.splice(0).forEach((r) => add(r));
+      const race = Array.isArray(o.race) ? Object.fromEntries(o.race.map((r) => [r, ""])) : (o.race ?? {});
+      o.race = undefined;
+      Object.entries(race).forEach(([r, text]) => add(r, text));
       return add(p, text);
     },
     createBinary: async (p: string) => add(p),

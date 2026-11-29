@@ -18,14 +18,16 @@ vi.mock("obsidian", () => {
 
 import { ListNotes } from "../src/listNotes";
 import { DEFAULTS } from "../src/settings";
+import { moveListRecipes } from "../src/listRecipes";
 import { fakeVault } from "./vaultFake";
 
 function listNotes(
   existing: Record<string, string>,
   own: { mealPlan?: string; shoppingList?: string } = {},
-  race?: string[],
+  race?: string[] | Record<string, string>,
+  caseSensitive = false,
 ) {
-  const v = fakeVault(existing, { race });
+  const v = fakeVault(existing, { race, caseSensitive });
   const save = vi.fn(async () => {});
   const plugin = {
     app: { vault: v.vault },
@@ -103,12 +105,17 @@ describe("list notes on case-insensitive file systems", () => {
   });
 
   it("changes the note that appears while it is being created, keeping what is in it", async () => {
-    const { notes, texts, files } = listNotes({}, { shoppingList: "Liste.md" }, ["LISTE.md"]);
-    // The note appears at `create` with its own text (the fake gives it none, so only the add is there once).
+    const { notes, texts, files } = listNotes(
+      {},
+      { shoppingList: "Liste.md" },
+      { "LISTE.md": "# Einkaufsliste\n- [ ] Milch\n" },
+    );
     const r = await notes.editShoppingList({ kind: "add", text: "2 Zwiebeln" });
     expect(r?.changed).toBe(true);
     expect([...files.keys()]).toEqual(["LISTE.md"]);
-    expect((texts.get("LISTE.md") ?? "").match(/Zwiebeln/g)).toHaveLength(1);
+    const text = texts.get("LISTE.md") ?? "";
+    expect(text.match(/Zwiebeln/g)).toHaveLength(1);
+    expect(text.match(/Milch/g)).toHaveLength(1);
   });
 
   it("recognises a list note by its set path in any spelling", () => {
@@ -123,13 +130,32 @@ describe("list notes on case-insensitive file systems", () => {
     expect(notes.mealPlanPath()).toBe("Meal plan.md");
   });
 
-  it("follows a renamed list note only when no file is left under its path", () => {
-    const rename = (existing: Record<string, string>) => {
-      const t = listNotes(existing, { mealPlan: "Wochenplan.md" });
-      t.notes.follow("Wochenplan.md", "Neu.md");
+  describe("follow", () => {
+    const rename = (existing: Record<string, string>, old: string, now: string) => {
+      const t = listNotes(existing, { mealPlan: "Wochenplan.md" }, undefined, true);
+      t.notes.follow(old, now);
       return t.save;
     };
-    expect(rename({ "Neu.md": "" })).toHaveBeenCalledWith({ mealPlan: "Neu.md" });
-    expect(rename({ "Neu.md": "", "wochenplan.md": "" })).not.toHaveBeenCalled();
+    it("follows the exact file although another spelling is next to it", () => {
+      const save = rename({ "Neu.md": "", "wochenplan.md": "" }, "Wochenplan.md", "Neu.md");
+      expect(save).toHaveBeenCalledWith({ mealPlan: "Neu.md" });
+    });
+    it("does not follow the rename of another spelling that the path did not point to", () => {
+      expect(rename({ "Neu.md": "", "Wochenplan.md": "" }, "wochenplan.md", "Neu.md")).not.toHaveBeenCalled();
+    });
+    it("follows a rename that only changes the letter case", () => {
+      const save = rename({ "wochenplan.md": "" }, "Wochenplan.md", "wochenplan.md");
+      expect(save).toHaveBeenCalledWith({ mealPlan: "wochenplan.md" });
+    });
+    it("keeps the setting and the records under the same key after a letter case rename", async () => {
+      const t = listNotes({ "einkaufsliste.md": "" }, { shoppingList: "Einkaufsliste.md" });
+      const rec = { title: "Brot", at: 1 };
+      const all = { "Einkaufsliste.md": { "Brot.md": rec } };
+      t.notes.follow("Einkaufsliste.md", "einkaufsliste.md");
+      const [[saved]] = t.save.mock.calls as unknown as [[{ shoppingList: string }]];
+      expect(Object.keys(moveListRecipes(all as never, "Einkaufsliste.md", "einkaufsliste.md"))).toEqual([
+        saved.shoppingList,
+      ]);
+    });
   });
 });

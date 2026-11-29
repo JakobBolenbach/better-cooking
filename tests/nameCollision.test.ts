@@ -32,7 +32,7 @@ const recipe: SchemaRecipe = {
 
 function fakeApp(
   existing: string[],
-  o: { failNote?: boolean; trashFails?: boolean; race?: string[]; secondFails?: boolean } = {},
+  o: { failNote?: boolean; trashFails?: boolean; race?: string[]; secondFails?: boolean; caseSensitive?: boolean } = {},
 ) {
   const { vault, files, created } = fakeVault(existing, o);
   const trashed: string[] = [];
@@ -152,5 +152,13 @@ describe("free file names on case-insensitive file systems", () => {
     expect(findFile(v, "recipes/Brot.md")?.path).toBe("recipes/Brot.md");
     expect(findFile(v, "Recipes/BROT.md")?.path).toBe("recipes/Brot.md");
     expect(findFile(v, "recipes/bilder")).toBeNull();
+  });
+
+  it("findFile takes the exact file over another spelling, and the first by name among the others", () => {
+    const v = (a: ReturnType<typeof fakeApp>) => (a.app as unknown as { vault: Parameters<typeof findFile>[0] }).vault;
+    const both = fakeApp(["Recipes/Brot.md", "Recipes/BROT.md", "Recipes/brot.md"], { caseSensitive: true });
+    expect(findFile(v(both), "Recipes/brot.md")?.path).toBe("Recipes/brot.md");
+    expect(findFile(v(both), "Recipes/Brot.md")?.path).toBe("Recipes/Brot.md");
+    expect(findFile(v(both), "Recipes/bROT.md")?.path).toBe("Recipes/BROT.md");
   });
 });

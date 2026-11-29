@@ -110,10 +110,18 @@ export class ListNotes {
     for (const kind of ["shoppingList", "mealPlan"] as const) {
       const own = this.plugin.settings[kind].trim();
       const was = own ? normalizePath(withExtension(own)) : this.lastUsed[kind];
-      // A file is still there under that path (another spelling): the path stays valid, nothing follows.
-      if (was !== undefined && nameKey(was) === nameKey(old) && !findFile(this.app.vault, was)) fresh[kind] = now;
+      if (was !== undefined && nameKey(was) === nameKey(old) && this.wasUsed(was, old)) fresh[kind] = now;
     }
     if (Object.keys(fresh).length) void this.plugin.save(fresh);
+  }
+
+  /**
+   * Was the renamed file `old` the one the stored path `was` pointed to? Yes if it is that exact path or nothing is
+   * left under it; otherwise only if the file that is left is one the lookup would have taken after `old`.
+   */
+  private wasUsed(was: string, old: string): boolean {
+    const left = findFile(this.app.vault, was);
+    return old === was || !left || (left.path !== was && left.path > old);
   }
 
   /** Not recipes, even inside the recipe folder. */
@@ -137,7 +145,7 @@ export class ListNotes {
       await this.app.vault.create(real, text);
     } catch (e) {
       // Two calls at once (a double tap) or a note the index has just learned about: it is there now and is changed
-      // instead. `create` does not fail after it wrote, so nothing is written twice.
+      // instead. Assumed: Obsidian checks for an existing file before it writes, so a failed `create` wrote nothing.
       const now = findFile(this.app.vault, real);
       if (!now) throw e;
       return this.app.vault.process(now, change);
