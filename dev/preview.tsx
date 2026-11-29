@@ -370,7 +370,7 @@ Object.assign(window, {
   },
 });
 
-const news = previewNews(q.get("neu") ? q.get("neu") : null, () => renderPreview());
+const news = previewNews(q.get("neu"), () => renderPreview());
 function renderPreview() {
   const palette: Palette =
     q.get("palette") === "obsidian" ? "obsidian" : q.get("palette") === "calm" ? "calm" : "kitchen";

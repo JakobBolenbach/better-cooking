@@ -1,24 +1,28 @@
 // "What is new" of this start (#196): decides once with the pure rules of src/whatsNew.ts, keeps what is still to be
-// shown and stores the seen version per device. Without Obsidian: the storage is passed in, tests/whatsNewService.test.ts.
+// shown and stores the seen version per vault and device. Without Obsidian: the storage is passed in, tests in
+// tests/whatsNewService.test.ts.
 import type { LocalStore } from "./localStore";
-import { SEEN_KEY, releasesBetween, whatsNewPlan, type Release } from "./whatsNew";
-
-export { SEEN_KEY };
+import { coreVersion, releasesBetween, whatsNewPlan, type Release } from "./whatsNew";
+import type { WhatsNewHost } from "./ui/whatsNew";
 
 export class WhatsNewState {
   private shown: Release[];
+  /** The version that counts for the rules (a pre-release counts as its core), or null if it is no version. */
+  private core: string | null;
 
   constructor(
     private o: {
       store: LocalStore;
+      /** The installed version, as in the manifest. */
       current: string;
-      /** data.json existed at start: this device was used before. */
-      hasSettings: boolean;
-      /** Setting "Show what's new after updates". */
+      /** `isNewInstall` (src/installState.ts). */
+      newInstall: boolean;
+      /** Setting "Show what's new after updates" at start. */
       enabled: boolean;
       releases: readonly Release[];
     },
   ) {
+    this.core = coreVersion(o.current);
     const plan = whatsNewPlan({ ...o, seen: this.read() });
     this.shown = plan.show;
     if (plan.remember) this.write(plan.remember);
@@ -31,14 +35,31 @@ export class WhatsNewState {
 
   /** Everything with an entry up to this version, newest first, for the command. */
   all(): Release[] {
-    return releasesBetween(this.o.releases, "0.0.0", this.o.current);
+    return this.core ? releasesBetween(this.o.releases, "0.0.0", this.core) : [];
   }
 
-  /** The user saw it (closed the hint or the page): store this version, show nothing more. */
-  seen() {
-    if (!this.shown.length) return;
+  /** The user saw it (closed the hint or the page): store this version, show nothing more. True if that changed anything. */
+  seen(): boolean {
+    if (!this.shown.length || !this.core) return false;
     this.shown = [];
-    this.write(this.o.current);
+    this.write(this.core);
+    return true;
+  }
+
+  /**
+   * What the App gets. `enabled` is the setting now (turned off while the hint is up: the hint goes, nothing is stored),
+   * `request` counts the calls of the command, `rerender` draws the view again after something changed.
+   */
+  host(enabled: boolean, request: number, rerender: () => void): WhatsNewHost {
+    return {
+      version: this.o.current,
+      pending: enabled ? this.shown : [],
+      all: this.all(),
+      request,
+      onSeen: () => {
+        if (this.seen()) rerender();
+      },
+    };
   }
 
   // The storage must not throw (private mode, blocked data): news are a convenience, never an error.

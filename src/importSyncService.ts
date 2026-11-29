@@ -20,13 +20,14 @@ import { abortableSleep, PullWatch } from "./pullWatch";
 import { checkJobs } from "./processor";
 import { recipeStubs } from "./recipeStubs";
 import { keyOf } from "./source";
+import { LOCAL_KEYS } from "./localKeys";
 
 interface CommandApi {
   commands?: Record<string, unknown>;
   executeCommandById?(id: string): boolean;
 }
 
-const DEVICE_KEY = "better-cooking-device";
+const DEVICE_KEY: string = LOCAL_KEYS.device;
 
 /** Obsidian's command list is not public API: narrow cast, and "nothing there" instead of an error. */
 const commandApi = (app: App): CommandApi => (app as unknown as { commands?: CommandApi }).commands ?? {};

@@ -2,10 +2,11 @@
 // waiting times of src/improveService.ts survive a restart. File times are no help: a pull sets them as it likes. Small
 // and bounded: at most MAX paths (200: a card that waits a day must not lose its time), the oldest go first; storage that fails only means the times start again.
 import type { App } from "obsidian";
+import { LOCAL_KEYS } from "./localKeys";
 
-const KEY = "better-cooking-improve-seen";
+const KEY: string = LOCAL_KEYS.improveSeen;
 /** The second use: when the note of a proposal arrived after the proposal waited (#156), so a restart keeps the grace. */
-export const ARRIVED_KEY = "better-cooking-improve-arrived";
+export const ARRIVED_KEY: string = LOCAL_KEYS.improveArrived;
 const MAX = 200;
 
 export class SeenStore {

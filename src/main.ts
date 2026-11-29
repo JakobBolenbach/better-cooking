@@ -47,7 +47,8 @@ import { ImportSync, deviceId } from "./importSyncService";
 import { ImproveService } from "./improveService";
 import { TimerService } from "./timerService";
 import { WhatsNewState } from "./whatsNewService";
-import { SEEN_KEY } from "./whatsNew";
+import { isNewInstall } from "./installState";
+import { LOCAL_KEYS } from "./localKeys";
 import { RELEASES } from "./strings/whatsNew";
 import { localStore } from "./localStore";
 
@@ -79,18 +80,19 @@ export default class BetterCookingPlugin extends Plugin {
     // New installations write notes like the interface language; existing ones keep their stored value (migrateSettings).
     this.settings = { ...DEFAULTS, ...migrateSettings(saved) };
     this.applyLanguage();
-    // A device that never had a data.json is a new installation: no news, only the version is remembered (src/whatsNew.ts).
+    // A new installation has no data.json and no device-local value of an earlier version (src/installState.ts).
+    const hasSettings = saved != null;
     this.whatsNew = new WhatsNewState({
-      store: localStore(this.app, SEEN_KEY),
+      store: localStore(this.app, LOCAL_KEYS.whatsNewSeen),
       current: this.manifest.version,
-      hasSettings: saved != null,
-      enabled: this.settings.showWhatsNew !== false,
+      newInstall: isNewInstall(hasSettings, (k) => this.app.loadLocalStorage(k) as unknown),
+      enabled: this.settings.showWhatsNew,
       releases: RELEASES,
     });
     // A new installation writes notes in the language it is used in: the concrete language is set in memory (nothing is
     // written at load) and stored with the first real save, so the notes stay the same on every device; "like the
     // interface" is an explicit choice (and may differ per device).
-    if (saved == null) this.settings.noteFormat = language();
+    if (!hasSettings) this.settings.noteFormat = language();
     this.settingsSync.setBase(this.settings);
     addIcon(ICON, ICON_SVG);
     this.registerView(VIEW_TYPE, (leaf) => new BetterCookingView(leaf, this));

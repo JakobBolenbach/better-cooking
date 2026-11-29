@@ -7,8 +7,8 @@ export const RELEASES: Release[] = [
   {
     version: "1.1.0",
     en: [
-      "After an update, Better Cooking now shows what is new, once, in a short note at the top of the overview.",
-      "You can turn this off in the settings, and open the list at any time with the command “Show what’s new”.",
+      "After an update, Better Cooking now shows what is new, once, in a short hint at the top of the overview.",
+      'You can turn this off in the settings, and open the list at any time with the command "Show what\'s new".',
     ],
     de: [
       "Nach einem Update zeigt Better Cooking jetzt einmal in einem kurzen Hinweis oben in der Übersicht, was neu ist.",

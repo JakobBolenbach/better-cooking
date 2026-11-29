@@ -3606,7 +3606,7 @@ settings:
 .rz-root .rz-neu {
   align-items: center;
   margin: 0 0 16px;
-  padding-block: 6px;
+  padding-block: 4px;
 }
 .rz-neu .rz-icon {
   margin-top: 0;
@@ -3620,11 +3620,9 @@ settings:
 .rz-neu .rz-knopf {
   flex: none;
 }
-.rz-root .rz-neu .rz-neu-zu {
+.rz-neu .rz-symbol {
   flex: none;
-  width: 32px;
-  height: 32px;
-  color: inherit;
+  margin-block: -2px;
 }
 .rz-neu-version {
   margin-top: 16px;

@@ -1,19 +1,11 @@
 import { describe, expect, it } from "vitest";
-import {
-  BASELINE,
-  compareVersions,
-  readSeen,
-  releaseLines,
-  releasesBetween,
-  whatsNewPlan,
-  type Release,
-} from "../src/whatsNew";
+import { compareVersions, coreVersion, readSeen, releasesBetween, whatsNewPlan, type Release } from "../src/whatsNew";
 import { RELEASES } from "../src/strings/whatsNew";
 
 const rel = (version: string): Release => ({ version, en: [`en ${version}`], de: [`de ${version}`] });
 const RS = [rel("1.1.0"), rel("1.2.0"), rel("1.3.0")];
 const plan = (o: Partial<Parameters<typeof whatsNewPlan>[0]>) =>
-  whatsNewPlan({ seen: null, current: "1.1.0", hasSettings: true, enabled: true, releases: RS, ...o });
+  whatsNewPlan({ seen: null, current: "1.1.0", newInstall: false, enabled: true, releases: RS, ...o });
 const versions = (rs: Release[]) => rs.map((r) => r.version);
 
 describe("compareVersions", () => {
@@ -24,8 +16,12 @@ describe("compareVersions", () => {
     expect(compareVersions("2.0.0", "1.99.99")).toBeGreaterThan(0);
   });
   it("counts something that is no version as 0.0.0", () => {
-    expect(compareVersions("1.1.0-beta.1", "0.0.1")).toBeLessThan(0);
+    expect(compareVersions("banana", "0.0.1")).toBeLessThan(0);
     expect(compareVersions(undefined, "0.0.0")).toBe(0);
+  });
+  it("counts a pre-release like its core", () => {
+    expect(compareVersions("1.1.0-beta.1", "1.1.0")).toBe(0);
+    expect(compareVersions("1.1.0-beta.2", "1.0.9")).toBeGreaterThan(0);
   });
 });
 
@@ -37,6 +33,7 @@ describe("readSeen", () => {
     expect(readSeen(3)).toBeNull();
     expect(readSeen("1.0")).toBeNull();
     expect(readSeen("v1.0.3")).toBeNull();
+    expect(readSeen("1.1.0-beta.1")).toBe("1.1.0");
   });
 });
 
@@ -50,25 +47,26 @@ describe("releasesBetween", () => {
   });
 });
 
-describe("releaseLines", () => {
-  it("uses the language, and English when a language has no lines", () => {
-    expect(releaseLines(rel("1.1.0"), "de")).toEqual(["de 1.1.0"]);
-    expect(releaseLines({ version: "1.1.0", en: ["a"], de: [] }, "de")).toEqual(["a"]);
+describe("coreVersion", () => {
+  it("drops a pre-release suffix and rejects what is no version", () => {
+    expect(coreVersion("1.1.0-beta.1")).toBe("1.1.0");
+    expect(coreVersion("1.1.0")).toBe("1.1.0");
+    expect(coreVersion("1.1")).toBeNull();
+    expect(coreVersion(null)).toBeNull();
   });
 });
 
 describe("whatsNewPlan", () => {
   it("new installation (no data.json, nothing stored): shows nothing, remembers the current version", () => {
-    expect(plan({ hasSettings: false })).toEqual({ show: [], remember: "1.1.0" });
+    expect(plan({ newInstall: true })).toEqual({ show: [], remember: "1.1.0" });
   });
   it("existing user from 1.0.x without a stored version: shows everything since 1.0.0, remembers on close", () => {
     const r = plan({ current: "1.2.0" });
     expect(versions(r.show)).toEqual(["1.2.0", "1.1.0"]);
     expect(r.remember).toBeNull();
-    expect(BASELINE).toBe("1.0.0");
   });
   it("a stored version wins over the missing data.json", () => {
-    expect(versions(plan({ seen: "1.0.5", hasSettings: false }).show)).toEqual(["1.1.0"]);
+    expect(versions(plan({ seen: "1.0.5", newInstall: true }).show)).toEqual(["1.1.0"]);
   });
   it("shows only what is newer than the stored version", () => {
     expect(versions(plan({ seen: "1.1.0", current: "1.3.0" }).show)).toEqual(["1.3.0", "1.2.0"]);
@@ -90,10 +88,20 @@ describe("whatsNewPlan", () => {
   });
   it("garbage in the storage counts as nothing stored", () => {
     expect(versions(plan({ seen: "banana" }).show)).toEqual(["1.1.0"]);
-    expect(plan({ seen: "banana", hasSettings: false })).toEqual({ show: [], remember: "1.1.0" });
+    expect(plan({ seen: "banana", newInstall: true })).toEqual({ show: [], remember: "1.1.0" });
   });
   it("a current version that is no version shows and stores nothing", () => {
-    expect(plan({ current: "1.1.0-beta.1" })).toEqual({ show: [], remember: null });
+    expect(plan({ current: "banana" })).toEqual({ show: [], remember: null });
+  });
+  it("a beta counts as its core: it shows the news of that release, and stores the core", () => {
+    const r = plan({ current: "1.1.0-beta.1", seen: "1.0.3" });
+    expect(versions(r.show)).toEqual(["1.1.0"]);
+    expect(r.remember).toBeNull();
+    expect(plan({ current: "1.2.0-beta.3", seen: "1.0.3" }).show.map((x) => x.version)).toEqual(["1.2.0", "1.1.0"]);
+    expect(plan({ current: "1.1.0-beta.1", newInstall: true })).toEqual({ show: [], remember: "1.1.0" });
+  });
+  it("after a beta was seen, the final release shows nothing again", () => {
+    expect(plan({ current: "1.1.0", seen: "1.1.0" })).toEqual({ show: [], remember: null });
   });
 });
 

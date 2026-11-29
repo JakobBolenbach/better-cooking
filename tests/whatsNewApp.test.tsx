@@ -61,7 +61,13 @@ const props = (recipes: RecipeView[], over: Partial<AppProps> = {}): AppProps =>
   }) as unknown as AppProps;
 
 const releases = [{ version: "1.1.0", en: ["A new thing."], de: ["Etwas Neues."] }];
-const host = (onSeen = vi.fn(), pending = releases) => ({ version: "1.1.0", pending, all: releases, onSeen });
+const host = (onSeen = vi.fn(), pending = releases) => ({
+  version: "1.1.0",
+  pending,
+  all: releases,
+  request: 0,
+  onSeen,
+});
 const press = (root: HTMLElement, key: string) =>
   act(
     () =>
@@ -95,7 +101,7 @@ describe("what is new in the App (#196)", () => {
   it("closing the hint with its button stores the version without opening the page", async () => {
     const onSeen = vi.fn();
     const root = await mount({ whatsNew: host(onSeen) });
-    await act(() => (root.querySelector(".rz-neu button[aria-label='Dismiss']") as HTMLElement).click());
+    await act(() => (root.querySelector(".rz-neu button[aria-label='Dismiss hint']") as HTMLElement).click());
     expect(onSeen).toHaveBeenCalledTimes(1);
     expect(root.querySelector('[role="dialog"]')).toBeNull();
   });
@@ -106,5 +112,33 @@ describe("what is new in the App (#196)", () => {
     await press(root, "Escape");
     expect(root.querySelector('[role="dialog"]')).toBeNull();
     expect(onSeen).toHaveBeenCalledTimes(1);
+  });
+  it("choosing a list or typing in the search leaves the hint up and does not count as seen", async () => {
+    const onSeen = vi.fn();
+    const root = await mount({ whatsNew: host(onSeen) });
+    const rows = root.querySelectorAll<HTMLElement>(".rz-nav-zeile");
+    expect(rows.length).toBeGreaterThan(3);
+    await act(() => rows[rows.length - 1].click());
+    const field = root.querySelector<HTMLInputElement>(".rz-suche input")!;
+    field.value = "brot";
+    await act(() => void field.dispatchEvent(new Event("input", { bubbles: true })));
+    expect(root.querySelector(".rz-neu")).not.toBeNull();
+    expect(onSeen).not.toHaveBeenCalled();
+  });
+  it("a page change closes the page without counting it as seen", async () => {
+    const onSeen = vi.fn();
+    const w = host(onSeen);
+    const root = await mount({ whatsNew: w, start: { news: true } });
+    expect(root.querySelector('[role="dialog"]')).toBeTruthy();
+    await act(() => render(h(App, props([recipe()], { whatsNew: w, goto: { page: "shopping", id: 1 } })), root));
+    expect(root.querySelector('[role="dialog"]')).toBeNull();
+    expect(onSeen).not.toHaveBeenCalled();
+  });
+  it("the command opens the page without building the view anew: an open recipe stays", async () => {
+    const root = await mount({ whatsNew: host(vi.fn(), []), start: { recipe: "Recipes/Brot.md" } });
+    expect(root.querySelector(".rz-detail-ebene")!.classList.contains("offen")).toBe(true);
+    await act(() => render(h(App, props([recipe()], { whatsNew: { ...host(vi.fn(), []), request: 1 } })), root));
+    expect(root.querySelector('[role="dialog"]')).toBeTruthy();
+    expect(root.querySelector(".rz-detail-ebene")!.classList.contains("offen")).toBe(true);
   });
 });

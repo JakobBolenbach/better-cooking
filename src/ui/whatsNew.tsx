@@ -1,7 +1,9 @@
-// "What is new" after an update (#196): the hint at the top of the overview and the page with the highlights.
-// Part of the UI from src/ui/App.tsx (Preact), without Obsidian. Rules and texts: src/whatsNew.ts, src/strings/whatsNew.ts.
-import { Icon } from "./icons";
-import { Modal } from "./shared";
+// "What is new" after an update (#196): the hint at the top of the overview, the page with the highlights and the hook
+// that App uses for both. Part of the UI from src/ui/App.tsx (Preact), without Obsidian. Rules and texts:
+// src/whatsNew.ts, src/strings/whatsNew.ts.
+import type { ComponentChildren } from "preact";
+import { useEffect, useRef, useState } from "preact/hooks";
+import { HintLine, Modal } from "./shared";
 import { language, tr } from "../i18n";
 import { CHANGELOG_URL, releaseLines, type Release } from "../whatsNew";
 
@@ -13,35 +15,34 @@ export interface WhatsNewHost {
   pending: Release[];
   /** Everything with an entry up to this version, for the command. */
   all: Release[];
+  /** Counts up with each call of the command "Show what's new": the page opens when it grows (no remount, like `goto`). */
+  request: number;
   /** The user saw it: store the version, no hint any more. */
   onSeen: () => void;
 }
 
-/** The hint at the top of the overview while releases are pending; closing it counts as seen. */
-export function WhatsNewHint(p: { host: WhatsNewHost; onShow: () => void }) {
-  return p.host.pending.length ? (
-    <WhatsNewBanner version={p.host.version} onShow={p.onShow} onDismiss={p.host.onSeen} />
-  ) : null;
-}
-
-/** The unobtrusive line at the top of the overview. */
-export function WhatsNewBanner(p: { version: string; onShow: () => void; onDismiss: () => void }) {
+/** The unobtrusive line at the top of the overview. Closing it moves the focus to the app, so keyboard use goes on. */
+function WhatsNewBanner(p: { version: string; onShow: () => void; onDismiss: () => void }) {
   return (
-    <p class="rz-hinweis rz-hinweis-ok rz-neu" role="status">
-      <Icon n="funken" large={16} />
-      <span class="rz-neu-text">{tr("whatsNewBanner", { version: p.version })}</span>
-      <button type="button" class="rz-knopf rz-knopf-klein" onClick={p.onShow}>
-        {tr("whatsNewShow")}
-      </button>
-      <button type="button" class="rz-symbol rz-neu-zu" aria-label={tr("whatsNewDismiss")} onClick={p.onDismiss}>
-        <Icon n="x" large={16} />
-      </button>
-    </p>
+    <HintLine
+      className="rz-hinweis-ok rz-neu"
+      text={tr("whatsNewBanner", { version: p.version })}
+      textClass="rz-neu-text"
+      action={{ label: tr("whatsNewShow"), onClick: p.onShow }}
+      close={{
+        label: tr("whatsNewDismiss"),
+        onClick: (e) => {
+          const app = (e.currentTarget as HTMLElement).closest<HTMLElement>(".rz-app");
+          p.onDismiss();
+          app?.focus({ preventScroll: true });
+        },
+      }}
+    />
   );
 }
 
 /** The page: the lines of each release, newest first, and the link to the full changelog. */
-export function WhatsNewModal(p: { releases: Release[]; onCloseView: () => void }) {
+function WhatsNewModal(p: { releases: Release[]; onCloseView: () => void }) {
   const lang = language();
   return (
     <Modal
@@ -72,4 +73,34 @@ export function WhatsNewModal(p: { releases: Release[]; onCloseView: () => void 
       ))}
     </Modal>
   );
+}
+
+/**
+ * State of the hint and the page for App. `hint` goes into the overview, `modal` at the end of the view.
+ * - `open` and `close` are the Esc layer "news": closing by the user (Esc, X, Close) counts as seen.
+ * - `closeForPageChange` closes the page when another page, list or search is chosen: that is not "seen".
+ * - The command (`host.request` grows) opens the page with every release, without a remount.
+ * - `startOpen`: the preview opens the page at once.
+ */
+export function useWhatsNew(host: WhatsNewHost | undefined, startOpen?: boolean) {
+  const [news, setNews] = useState<"pending" | "all" | null>(startOpen ? "all" : null);
+  // A request counts once: a view built anew must not repeat it.
+  const handled = useRef(host?.request ?? 0);
+  useEffect(() => {
+    if (!host || host.request <= handled.current) return;
+    handled.current = host.request;
+    setNews("all");
+  }, [host?.request]);
+  const close = () => {
+    setNews(null);
+    host?.onSeen();
+  };
+  const hint: ComponentChildren = host?.pending.length ? (
+    <WhatsNewBanner version={host.version} onShow={() => setNews("pending")} onDismiss={host.onSeen} />
+  ) : undefined;
+  const modal: ComponentChildren =
+    news && host ? (
+      <WhatsNewModal releases={news === "all" ? host.all : host.pending} onCloseView={close} />
+    ) : undefined;
+  return { open: news !== null, close, closeForPageChange: () => setNews(null), hint, modal };
 }

@@ -21,14 +21,16 @@ const MORE: Release[] = [
 
 export function previewNews(mode: string | null, render: () => void): WhatsNewHost | undefined {
   if (!mode) return undefined;
-  const all = releasesBetween([...MORE, ...RELEASES], "0.0.0", mode.endsWith("viele") ? "1.3.0" : "1.1.0");
+  const version = mode.endsWith("viele") ? "1.3.0" : "1.1.0";
+  const all = releasesBetween([...MORE, ...RELEASES], "0.0.0", version);
   let seen = false;
   return {
-    version: mode.endsWith("viele") ? "1.3.0" : "1.1.0",
+    version,
     get pending() {
       return seen ? [] : all;
     },
     all,
+    request: 0,
     onSeen: () => {
       seen = true;
       render();

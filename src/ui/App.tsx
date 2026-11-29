@@ -21,7 +21,7 @@ import { useCookingResume } from "./useCookingResume";
 import { useShoppingUi } from "./shoppingUi";
 import { openCount, rowExists } from "../shoppingEdit";
 import { AttemptModal } from "./attempt";
-import { WhatsNewHint, WhatsNewModal } from "./whatsNew";
+import { useWhatsNew } from "./whatsNew";
 import { RecipeDialogs, type RecipeDialog } from "./recipeDialogs";
 import { nextStep } from "../tapZones";
 import { language, tr } from "../i18n";
@@ -46,12 +46,7 @@ export function App(p: AppProps) {
   const [importOpen, setImportOpen] = useState(!!p.start?.importRecipe);
   const [timersOpen, setTimersOpen] = useState(false); // the list of the timer bubble (src/ui/timerBar.tsx)
   const [viewOpen, setViewOpen] = useState(!!p.start?.view);
-  // The page of what is new: with the releases of the hint, or (the command) with every release.
-  const [news, setNews] = useState<"pending" | "all" | null>(p.start?.news ? "all" : null);
-  const closeNews = () => {
-    setNews(null);
-    p.whatsNew?.onSeen();
-  };
+  const whatsNew = useWhatsNew(p.whatsNew, p.start?.news);
   const [dialog, setDialog] = useState<{ kind: RecipeDialog; path: string; view?: ProposalView } | null>(null);
   const [attemptFor, setAttemptFor] = useState<string | null>(
     p.start?.attempt && p.start.recipe ? p.start.recipe : null,
@@ -92,7 +87,7 @@ export function App(p: AppProps) {
       }),
     close: {
       attempt: () => setAttemptFor(null),
-      news: closeNews,
+      news: whatsNew.closeForPageChange,
       view: () => setViewOpen(false),
       import: () => setImportOpen(false),
       timers: () => setTimersOpen(false),
@@ -146,7 +141,7 @@ export function App(p: AppProps) {
     layers: {
       attempt: [!!(attemptFor && byPath.get(attemptFor)), () => setAttemptFor(null)],
       dialog: [!!dialogKind, () => editGuard.current?.() || setDialog(null)],
-      news: [news !== null, closeNews],
+      news: [whatsNew.open, whatsNew.close],
       view: [viewOpen, () => setViewOpen(false)],
       import: [importOpen, () => setImportOpen(false)],
       timers: [timersOpen, () => setTimersOpen(false)],
@@ -254,7 +249,7 @@ export function App(p: AppProps) {
               setDialog({ kind: "improve", path: review, view });
             }}
             onView={() => setViewOpen(true)}
-            banner={p.whatsNew && <WhatsNewHint host={p.whatsNew} onShow={() => setNews("pending")} />}
+            banner={whatsNew.hint}
             total={visible.length}
             folder={p.folder}
             folderMissing={p.folderMissing}
@@ -388,9 +383,7 @@ export function App(p: AppProps) {
           onClose={() => setDialog(null)}
         />
       )}
-      {news && p.whatsNew && (
-        <WhatsNewModal releases={news === "all" ? p.whatsNew.all : p.whatsNew.pending} onCloseView={closeNews} />
-      )}
+      {whatsNew.modal}
       {attemptFor && byPath.get(attemptFor) && (
         <AttemptModal
           onDirty={(d) => (dirty.current.attempt = d)}

@@ -1,9 +1,10 @@
 // Where cooking mode stopped, per recipe and per device: closing it (X, Esc, another page) and starting it again for
 // the same recipe within RESUME_MS continues at that step. The list lives in Obsidian's local storage (like the
 // timers), never in data.json or in the note. Pure functions plus a small store; storage and clock are passed in.
+import { LOCAL_KEYS } from "./localKeys";
 
 /** Key in Obsidian's local storage: per device, not synchronised, not part of data.json. */
-export const RESUME_KEY = "better-cooking-cooking-resume";
+export const RESUME_KEY: string = LOCAL_KEYS.resume;
 
 /** A remembered step is offered again for this long (ms) after the last step change. */
 export const RESUME_MS = 12 * 60 * 60 * 1000;

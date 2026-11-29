@@ -300,7 +300,7 @@ The shopping list and the meal plan keep their file: once a note exists, changin
 
 ## What is new after an update
 
-After an update with news, a short hint appears at the top of the overview: "Better Cooking 1.1.0: what's new". **Show** lists the highlights of every version since the last one you saw, with a link to the full changelog on GitHub (it opens only when you click it). Closing the hint or the list remembers the version on this device, so you see it once per device. A new installation shows no hint. The texts ship with the plugin; nothing is loaded from the internet. Turn the hint off under **Show what's new after updates** in the settings; the command **Show what's new** in the command palette always opens the list.
+After an update with news, a short hint appears at the top of the overview: "Better Cooking 1.1.0: what's new". **Show** lists the highlights of every version since the last one you saw, with a link to the full changelog on GitHub (it opens only when you click it). Closing the hint or the list remembers the version on this device (per vault and device), so you see it once per device. A beta counts as its release, so the final release shows nothing again. A new installation shows no hint. The texts ship with the plugin; nothing is loaded from the internet. Turn the hint off under **Show what's new after updates** in the settings; the command **Show what's new** in the command palette always opens the list.
 
 ## Settings
 

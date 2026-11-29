@@ -47,7 +47,8 @@ export class BetterCookingView extends ItemView {
   /** Failure notes: no recipes (src/importFailure.ts). */
   private failures: RecipeView[] = [];
   private cache = new Map<string, { mtime: number; r: RecipeView }>();
-  private start: { importRecipe?: boolean; news?: boolean } | undefined;
+  private start: { importRecipe?: boolean } | undefined;
+  private newsRequest = 0;
   private frame = 0;
   /** Text of the shopping list note, for the shopping list page. */
   private shopping = "";
@@ -175,12 +176,10 @@ export class BetterCookingView extends ItemView {
     this.start = undefined;
   }
 
-  /** The command "Show what's new": the page with every release (#196). */
+  /** The command "Show what's new": the page with every release, no remount (#196). */
   openWhatsNew() {
-    this.start = { news: true };
-    render(null, this.contentEl);
+    this.newsRequest++;
     this.render();
-    this.start = undefined;
   }
 
   /** Shows a page of the view (from a notice button or a command). */
@@ -379,15 +378,7 @@ export class BetterCookingView extends ItemView {
           (path, m, merged) => offerRefetchUndo(p, path, m, merged),
         ),
         feedback: feedbackApi(p, p.refetcher, (m) => new Notice(m)),
-        whatsNew: {
-          version: p.manifest.version,
-          pending: p.settings.showWhatsNew !== false ? p.whatsNew.pending() : [],
-          all: p.whatsNew.all(),
-          onSeen: () => {
-            p.whatsNew.seen();
-            this.render();
-          },
-        },
+        whatsNew: p.whatsNew.host(p.settings.showWhatsNew, this.newsRequest, () => this.render()),
         improve: p.improve.host((m) => new Notice(m)),
         deleteRecipe: p.deleter.api(),
         edit: p.editor.api(),

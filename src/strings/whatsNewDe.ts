@@ -11,5 +11,5 @@ export const whatsNewDe = {
   whatsNewCommand: "Neuigkeiten anzeigen",
   setWhatsNew: "Neuigkeiten nach Updates anzeigen",
   setWhatsNewDesc:
-    "Zeigt nach einem Update einmal einen Hinweis in der Übersicht. Der Befehl „Neuigkeiten anzeigen“ funktioniert immer.",
+    "Zeigt nach einem Update einmal einen Hinweis in der Übersicht. Die Einstellung gilt für alle Geräte, die gesehene Version merkt sich jedes Gerät einzeln. Der Befehl „Neuigkeiten anzeigen“ funktioniert immer.",
 };
