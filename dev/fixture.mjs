@@ -1,5 +1,6 @@
 // Builds dev/fixture.json for the preview: recipes from tests/fixtures or from a folder of your own
 // (REZEPTE_ORDNER=/path/to/Recipes node dev/fixture.mjs). Images are read from <folder>/Bilder if present.
+// Keep the types of the output in sync with dev/fixture.d.ts.
 import fs from "node:fs";
 import path from "node:path";
 

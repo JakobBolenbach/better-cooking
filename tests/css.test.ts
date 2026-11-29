@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 // Obsidian's `button:hover` would turn buttons grey; src/plugin.css gives them back what they have at rest through
 // --rz-bg / --rz-shadow (comment above the reset rule). A pragmatic check: every rule of a class used on a <button>
@@ -55,20 +57,34 @@ describe("button styles in plugin.css", () => {
 });
 
 // What the directory scan flags in CSS (#177) must not come back, in the plugin and in the preview's imitation of
-// Obsidian. The scan flagged text-decoration at the lines with text-decoration-color; the ban on the shorthand is a
-// precaution, not something the scan proved.
+// Obsidian. The scan of 1.0.1 flagged the text-decoration longhands (line, style, thickness, color) and text-indent;
+// the single-value shorthand text-decoration passed the scan of 1.0.0.
 describe("constructs the directory scan flags", () => {
-  const files = ["../src/plugin.css", "../dev/obsidian-nachbau.css", "../dev/mobil-nachbau.css"];
+  const root = fileURLToPath(new URL("../", import.meta.url));
+  const skip = new Set(["node_modules", ".git", "coverage", "styles.css"]);
+  const find = (d: string): string[] =>
+    readdirSync(d, { withFileTypes: true }).flatMap((e) =>
+      skip.has(e.name)
+        ? []
+        : e.isDirectory()
+          ? find(join(d, e.name))
+          : e.name.endsWith(".css")
+            ? [join(d, e.name)]
+            : [],
+    );
+  const files = find(root);
   const forbidden: [string, RegExp][] = [
     ["!important", /!\s*important/],
     ["the property all", /(^|[;{\s])all\s*:/],
     ["clip-path", /clip-path\s*:/],
-    ["text-decoration shorthand (use text-decoration-line)", /(^|[;{\s])text-decoration\s*:/],
+    ["text-decoration longhands (use the shorthand text-decoration)", /text-decoration-[a-z]/],
+    ["text-underline-*", /text-underline-/],
+    ["text-indent", /text-indent\s*:/],
   ];
   for (const f of files) {
-    const text = readFileSync(new URL(f, import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    const text = readFileSync(f, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
     for (const [what, re] of forbidden) {
-      it(`${f.split("/").pop()} has no ${what}`, () => {
+      it(`${f.slice(root.length)} has no ${what}`, () => {
         expect(re.test(text)).toBe(false);
       });
     }

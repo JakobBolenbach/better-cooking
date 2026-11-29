@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Fixed
+
+- Directory scan: no more warnings for the preview code and CSS; the strike-through on ticked ingredients and done shopping items now has the text colour (#187).
+
 ## [1.0.1] - 2026-11-29
 
 A clear review dialog for improvements, the cleanup of the community directory scan, and a new license: AGPL-3.0-or-later with a commercial license option.
