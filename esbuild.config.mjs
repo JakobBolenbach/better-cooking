@@ -2,6 +2,7 @@
 // Usage: node esbuild.config.mjs [production|preview]   without an argument: watch mode
 import esbuild from "esbuild";
 import { readFileSync } from "node:fs";
+import { versionNotice } from "./scripts/notice.mjs";
 import { builtinModules } from "node:module";
 
 const mode = process.argv[2] ?? "watch";
@@ -10,6 +11,8 @@ const mode = process.argv[2] ?? "watch";
 // the libraries carry no legal comments of their own, so the banner is built from the verbatim license texts in licenses/.
 const text = (file) => readFileSync(new URL(`licenses/${file}`, import.meta.url), "utf8").trim();
 const NOTICES = [
+  versionNotice,
+  "",
   "Better Cooking bundles third-party components. Full list: THIRD_PARTY_NOTICES.md in the repository.",
   "",
   "Preact (MIT)",
