@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-11-29
+
+A clear review dialog for improvements, the cleanup of the community directory scan, and a new license: AGPL-3.0-or-later with a commercial license option.
+
 ### Changed
 
 - The review of an improved version is easier to understand (#176): it starts with one sentence ("Claude improved: description, times, ingredients, steps 7 → 10"), one main button **Apply** (the current version is backed up, you can undo), **Not now** and **Discard improvement**. The choice per part is only behind **Choose parts**, with a readable before and after (times like on the recipe page, ingredient groups as headings, numbered steps, lists). Parts you edited by hand are not chosen and say so. If the plugin cannot tell your edits (no fingerprint), every part is chosen and the dialog says so. **Fetch again** and feedback use the same list.

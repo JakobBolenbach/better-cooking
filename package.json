@@ -1,6 +1,6 @@
 {
   "name": "better-cooking",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Obsidian plugin: recipe collection with overview, search, recipe page with servings, cooking mode and import from a link.",
   "license": "AGPL-3.0-or-later",
