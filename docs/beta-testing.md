@@ -2,7 +2,7 @@
 
 Better Cooking is in the Obsidian Community Directory. You install the public version in Obsidian under Settings → Community plugins → Browse, and Obsidian keeps it up to date. You do not need anything on this page for that.
 
-This page is for testers who want upcoming versions before they are public. Those versions are betas (version numbers like `1.1.0-beta.1`). Testers install them with [BRAT](https://github.com/TfTHacker/obsidian42-brat) (Beta Reviewers Auto-update Tester), which also keeps them up to date. No account or token is needed. A beta can be unfinished; keep a backup of your vault if the recipes matter to you.
+This page is for testers who want upcoming versions before they are public. Those versions are betas (version numbers like `1.1.0-beta.1`). Testers install them with [BRAT](https://github.com/TfTHacker/obsidian42-brat) (Beta Reviewers Auto-update Tester), which installs the newest release or pre-release of the repository and keeps it up to date. BRAT can also stay on one version (freeze). No account or token is needed. A beta can be unfinished; keep a backup of your vault if the recipes matter to you.
 
 ## Install a beta
 
@@ -11,7 +11,7 @@ This page is for testers who want upcoming versions before they are public. Thos
 3. Command palette: **BRAT: Add a beta plugin for testing**, enter `JakobBolenbach/better-cooking`, confirm.
 4. Settings → Community plugins: enable **Better Cooking**. Obsidian 1.11.4 or later is required.
 
-If Better Cooking is already installed from the Community plugins list, BRAT replaces it with the beta; when a public version is newer, BRAT and Obsidian update it as usual.
+If Better Cooking is already installed from the Community plugins list, BRAT replaces it with the beta. Obsidian does not update a beta (`1.1.0-beta.n`) to the public `1.1.0` by itself; BRAT does, or you remove the plugin from the beta list and update it under Community plugins.
 
 On a phone or tablet repeat the steps there.
 

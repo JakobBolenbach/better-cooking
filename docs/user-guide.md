@@ -41,7 +41,7 @@ BRAT installs the newest _published_ release. A release that is still a draft on
 
 **Manual.**
 
-1. Download `main.js`, `manifest.json` and `styles.css` from the [latest release](https://github.com/JakobBolenbach/better-cooking/releases).
+1. Download `main.js`, `manifest.json` and `styles.css` from the [latest release](https://github.com/JakobBolenbach/better-cooking/releases/latest).
 2. Copy them into `<your vault>/.obsidian/plugins/better-cooking/`.
 3. Restart Obsidian and enable **Better Cooking** under Settings → Community plugins.
 
