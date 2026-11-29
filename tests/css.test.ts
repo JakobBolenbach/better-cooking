@@ -130,3 +130,66 @@ describe("reduced motion", () => {
     expect(bad).toEqual([]);
   });
 });
+
+// Obsidian's `.is-tablet button:not(.clickable-icon)` (0,2,1) sets a padding on every button (#185). It beats the reset
+// (0,1,1) and own rules of one or two classes, so own button rules name their padding in --rz-pad and one rule
+// (0,2,1, after the reset) applies it.
+describe("button padding against Obsidian's tablet rule", () => {
+  const rules = [...css.matchAll(/(?<=^|[{}])\s*([^{}@]+)\{([^{}]*)\}/g)].map((m) => ({
+    selector: m[1].trim(),
+    body: m[2],
+    at: m.index,
+  }));
+  const apply = rules.find((r) => /(^|\n)\s*padding:\s*var\(--rz-pad\)/.test(r.body));
+  const reset = rules.find((r) => r.selector.replace(/\s+/g, " ") === RESET_SELECTOR);
+
+  // Classes on the <button> tag itself (not on children): a class on a button can also sit on a span (.rz-zutat).
+  const onTag = new Set<string>();
+  for (const chunk of source.split("<button").slice(1)) {
+    let depth = 0;
+    let end = 0;
+    for (; end < chunk.length; end++) {
+      if (chunk[end] === "{") depth++;
+      else if (chunk[end] === "}") depth--;
+      else if (chunk[end] === ">" && depth === 0 && chunk[end - 1] !== "=") break;
+    }
+    const attr = /class=(\{[^\n]*|"[^"]*")/.exec(chunk.slice(0, end))?.[1] ?? "";
+    for (const c of attr.matchAll(/(?<![\w-])(rz-[\w-]+)/g)) onTag.add(c[1]);
+  }
+  const onSpan = new Set<string>(["rz-marke", "rz-zahl-klein", "rz-rund-zahl", "rz-karte-text", "rz-kugel-zahl"]);
+
+  it("has the rule that applies --rz-pad, after the reset, at least as specific as Obsidian's (0,2,1)", () => {
+    expect(onTag.has("rz-knopf")).toBe(true);
+    expect(apply).toBeDefined();
+    expect(reset).toBeDefined();
+    expect(apply!.at).toBeGreaterThan(reset!.at);
+    for (const one of apply!.selector.split(",")) {
+      const [ids, classes, elements] = specificity(one.trim());
+      expect(ids === 0 && (classes > 2 || (classes === 2 && elements >= 1))).toBe(true);
+    }
+    expect(apply!.selector).toContain("button:not(.clickable-icon)");
+  });
+
+  it("gives the buttons --rz-pad: 0 in the reset", () => {
+    expect(reset!.body).toMatch(/--rz-pad:\s*0;/);
+  });
+
+  it("no rule of a button class sets padding directly (use --rz-pad)", () => {
+    const bad: string[] = [];
+    let named = 0;
+    for (const r of rules) {
+      if (r === reset || r === apply) continue;
+      const last = r.selector.split(",").map((s) => s.trim().split(/\s+/).pop()!);
+      const onButton = last.some(
+        (s) =>
+          /(^|\W)button\b/.test(s) ||
+          [...s.matchAll(/\.(rz-[\w-]+)/g)].some((c) => onTag.has(c[1]) && !onSpan.has(c[1])),
+      );
+      if (!onButton) continue;
+      if (/--rz-pad:/.test(r.body)) named++;
+      if (/(^|[\s;])padding(-[a-z]+)*\s*:/.test(r.body)) bad.push(r.selector.replace(/\s+/g, " "));
+    }
+    expect(named).toBeGreaterThanOrEqual(20);
+    expect(bad).toEqual([]);
+  });
+});

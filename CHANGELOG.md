@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Fixed
+
+- Tablets: Obsidian's button padding no longer overrides the plugin's buttons, so recipe cards show their image edge to edge again (#185).
+
 ## [1.0.3] - 2026-11-29
 
 The last warning of the community directory scan is gone.
