@@ -94,6 +94,18 @@ describe("the fingerprint after merging a proposal", () => {
     expect(read(second.text).description).toBe("Noch besser.");
   });
 
+  it("a part the source does not give is the note's starting point: no edit at the next run, taken when a later proposal gives it", () => {
+    const text = processorNote();
+    const noTips: SchemaRecipe = { ...better, tips: undefined };
+    const run1 = planRefetch(text, noTips, { ...o, replace: PARTS.filter((x) => x !== "tips"), unknownEdits: true });
+    expect(read(run1.text).tips).toEqual(["Mit Zitrone servieren."]);
+    expect(storedField(read(run1.text)).hashes.tips).toBe(fingerprints(run1.text, F).tips);
+    const later: SchemaRecipe = { ...better, tips: ["Neu."], description: "Wieder neu." };
+    const run2 = planRefetch(run1.text, later, { ...o, replace: [] });
+    expect(run2.edited).not.toContain("tips");
+    expect(read(run2.text).tips).toEqual(["Neu."]);
+  });
+
   it("a part skipped on a note with a fingerprint keeps what was stored", () => {
     const text = recipeNote(first, { source: "https://example.org/x", today: "2026-11-27", format: DEFAULT_FORMAT });
     const p = planRefetch(text, better, { ...o, replace: [], skip: ["ingredients"] });

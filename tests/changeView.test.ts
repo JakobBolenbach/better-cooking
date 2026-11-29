@@ -142,9 +142,22 @@ describe("the choice after a new reading", () => {
     edited: ["tips" as const],
   };
   it("keeps what was chosen for parts offered again, defaults new ones, drops gone ones", () => {
-    expect(mergeChoice({ offered: ["title", "steps", "yield"], chosen: ["title", "yield"] }, next)).toEqual(["title"]);
-    expect(mergeChoice({ offered: ["title"], chosen: [] }, next)).toEqual(["steps"]);
-    expect(mergeChoice({ offered: [], chosen: [] }, next)).toEqual(["title", "steps"]);
+    expect(mergeChoice({ offered: ["title", "steps", "yield"], chosen: ["title", "yield"], mine: [] }, next)).toEqual([
+      "title",
+    ]);
+    expect(mergeChoice({ offered: ["title"], chosen: [], mine: [] }, next)).toEqual(["steps"]);
+    expect(mergeChoice({ offered: [], chosen: [], mine: [] }, next)).toEqual(["title", "steps"]);
+  });
+  it("a part that became the user's own meanwhile is not chosen, even if it was before", () => {
+    const edited = { ...next, edited: ["tips" as const, "steps" as const] };
+    expect(
+      mergeChoice({ offered: ["title", "steps", "tips"], chosen: ["title", "steps"], mine: ["tips"] }, edited),
+    ).toEqual(["title"]);
+    // one that was the user's own before keeps the user's choice
+    expect(mergeChoice({ offered: ["title", "tips"], chosen: ["title", "tips"], mine: ["tips"] }, edited)).toEqual([
+      "title",
+      "tips",
+    ]);
   });
 });
 

@@ -90,7 +90,7 @@ export async function applyReview(
       return { ok: false, message: tr("improveApplyChanged") };
     }
     if (r.kind === "conflict") return { ok: false, message: tr("improveChangedMeanwhile"), stale: true };
-    if (r.kind === "allKept") return { ok: false, message: tr("refetchAllKept") };
+    if (r.kind === "allKept") return { ok: false, message: tr(r.noneChosen ? "refetchAllKept" : "refetchAllEdited") };
     // The improvement is done on every device, whoever started the job.
     await h.dropJob(r.job);
     h.forget(at.proposal.path);

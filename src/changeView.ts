@@ -155,12 +155,18 @@ export const choosableParts = (p: Pick<Choosable, "changes">): Part[] =>
 
 /**
  * The choice after a new reading: a part that was offered before keeps what the user chose, a part that is new gets the
- * default, a part that is gone is gone.
+ * default, a part that is gone is gone. A part that became the user's own meanwhile (edited since) gets the default too:
+ * not chosen.
  */
-export function mergeChoice(before: { offered: readonly Part[]; chosen: readonly Part[] }, next: Choosable): Part[] {
+export function mergeChoice(
+  before: { offered: readonly Part[]; chosen: readonly Part[]; mine: readonly Part[] },
+  next: Choosable,
+): Part[] {
   const fallback = defaultChosen(next);
   return choosableParts(next).filter((part) =>
-    before.offered.includes(part) ? before.chosen.includes(part) : fallback.includes(part),
+    before.offered.includes(part) && !(isMine(next, part) && !before.mine.includes(part))
+      ? before.chosen.includes(part)
+      : fallback.includes(part),
   );
 }
 

@@ -101,7 +101,7 @@ describe("the review dialog of an improvement", () => {
     expect(t.root.querySelector(".rz-zusammenfassung")?.textContent).toBe(
       "Claude hat verbessert: Beschreibung, Zeiten, Zutaten 5 → 6, Schritte 7 → 10.",
     );
-    expect(t.root.textContent).toContain("Die aktuelle Fassung wird gesichert, du kannst rückgängig machen.");
+    expect(t.root.textContent).toContain("Die aktuelle Fassung wird gesichert, du kannst rückgängig machen:");
     expect(t.root.querySelector("h2")?.textContent).toBe("Verbesserte Fassung");
     expect(t.button("Übernehmen")).toBeDefined();
     expect(t.button("Später")).toBeDefined();
@@ -225,6 +225,14 @@ describe("what the dialog tells honestly and to whom", () => {
     expect(t.root.querySelector("section[aria-label='Nachher: Schritte']")).not.toBeNull();
     // no live region inside the live region
     expect(t.root.querySelector("[aria-live] [role=status]")).toBeNull();
+  });
+
+  it("shows the cover hint only when the cover changes, and calls a part left out 'behalten'", async () => {
+    const t = open(preview());
+    await settle();
+    expect(t.root.textContent).not.toContain("Titelbild der Verbesserung");
+    await act(() => t.boxes()[0].click());
+    expect(t.root.querySelector("details.rz-teile .rz-bearbeitet")?.textContent).toBe("behalten");
   });
 
   it("says that Undo works right afterwards and later through the backup", async () => {

@@ -305,6 +305,7 @@ export function updatedNote(oldText: string, fresh: SchemaRecipe, o: UpdateOptio
   const hashes = mergedHashes({
     stored,
     replaced,
+    gives: replacedParts(fresh),
     keep: o.keep ?? [],
     now: fingerprints(written, f.fields),
     given: fingerprints(freshText, f.fields),

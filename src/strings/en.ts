@@ -320,6 +320,7 @@ export const en: Record<Key, string> = {
   refetchPartTips: "Tips",
   refetchPartImage: "Cover image (if different)",
   refetchChanged: "changed",
+  refetchAllEdited: "You have changed the selected parts yourself in the meantime, so nothing was written.",
   refetchAllKept: "No part is selected, so nothing was written. Choose at least one part under “Choose parts”.",
   jobFailed: "Import failed",
   jobSlow: "Taking longer",

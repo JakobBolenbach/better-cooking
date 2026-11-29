@@ -9,15 +9,16 @@ export const reviewDe = {
   reviewPartImage: "Titelbild",
   reviewPartTimeline: "Ablauf-Grafik",
   reviewBackup:
-    "Die aktuelle Fassung wird gesichert, du kannst rückgängig machen. Rückgängig geht direkt danach, später über die Sicherung im Ordner Vorversionen.",
+    "Die aktuelle Fassung wird gesichert, du kannst rückgängig machen: direkt danach mit „Rückgängig“, später über die Sicherung im Ordner Vorversionen.",
   reviewUnknown:
     "Bei diesem Rezept lässt sich nicht erkennen, was du selbst bearbeitet hast. Darum ist alles ausgewählt. Die aktuelle Fassung wird gesichert. „Rückgängig“ holt sie direkt danach zurück, später geht es über die Sicherung im Ordner Vorversionen.",
   reviewMineKept: "Von dir bearbeitet, bleibt: {parts}.",
   reviewChoose: "Teile auswählen",
-  reviewChooseHint: "Nur angehakte Teile werden übernommen. Alles andere im Rezept bleibt, wie es ist.",
+  reviewChooseHint: "Von den Teilen hier wird nur Angehaktes übernommen.",
   reviewChooseLegend: "Diese Teile übernehmen",
   reviewMineTag: "von dir bearbeitet",
   reviewMineKeptTag: "bleibt",
+  reviewKeptTag: "behalten",
   reviewMineReplacedTag: "wird ersetzt",
   reviewLook: "Vorher und nachher: {part}",
   reviewAlways: "Wird immer mitgeschrieben: {parts}.",

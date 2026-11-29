@@ -138,14 +138,17 @@ export function editedParts(text: string, fields: Fields, stored: Hashes, recipe
 
 /**
  * The fingerprint a merge writes (ADR 0006, #176). `now`: the hashes of the note as written, `given`: of the source's
- * version of it. Parts the merge replaced get the note's hash. A part that was kept keeps what was stored; where
- * nothing was stored (a note without a fingerprint, or an empty "v1") it gets the hash of the source's version, so a
- * difference from it counts as an edit by hand at the next run. With a stored fingerprint a kept part that now holds
+ * version of it, `gives`: the parts the source gave at all. Parts the merge replaced get the note's hash. A part that
+ * was kept keeps what was stored; where nothing was stored (a note without a fingerprint, or an empty "v1"): a part the
+ * source gave gets the hash of the source's version, so a difference from it counts as an edit by hand at the next
+ * run; a part the source did not give (also a placeholder title, an empty description) gets the note's hash, it is the
+ * starting point and no edit. With a stored fingerprint a kept part that now holds
  * what the source gave is the source's part too.
  */
 export function mergedHashes(p: {
   stored: Stored;
   replaced: ReadonlySet<Part>;
+  gives: ReadonlySet<Part>;
   keep: readonly Part[];
   now: Hashes;
   given: Hashes;
@@ -154,7 +157,7 @@ export function mergedHashes(p: {
   const unknown = !Object.keys(p.stored.hashes).length;
   for (const part of PARTS) {
     if (p.replaced.has(part)) hashes[part] = p.now[part];
-    else if (unknown) hashes[part] = p.given[part];
+    else if (unknown) hashes[part] = p.gives.has(part) ? p.given[part] : p.now[part];
     else if (p.keep.includes(part) && p.given[part] === p.now[part]) hashes[part] = p.now[part];
   }
   return hashes;

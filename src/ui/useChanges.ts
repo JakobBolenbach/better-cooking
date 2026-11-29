@@ -2,7 +2,7 @@
 // src/ui/refetchModal.tsx and src/ui/feedbackModal.tsx. A late answer after the dialog was closed is dropped, and
 // only one action runs at a time (a second tap does nothing).
 import { useEffect, useRef, useState } from "preact/hooks";
-import { choiceCall, choosableParts, mergeChoice, nothingChosen } from "../changeView";
+import { choiceCall, choosableParts, isMine, mergeChoice, nothingChosen } from "../changeView";
 import type { Preview } from "../refetch";
 import type { Part } from "../fingerprint";
 
@@ -16,7 +16,7 @@ export function useChanges(p: { path: string; startLoading: boolean; onCancel: (
   // The parts taken from the new reading: all that differ, except those known to be edited by hand (#176).
   const [chosen, setChosen] = useState<Part[]>([]);
   // What was offered and chosen last: a new reading keeps the choice for the parts it offers again (#176).
-  const last = useRef<{ offered: Part[]; chosen: Part[] }>({ offered: [], chosen: [] });
+  const last = useRef<{ offered: Part[]; chosen: Part[]; mine: Part[] }>({ offered: [], chosen: [], mine: [] });
   const choose = (next: Part[]) => {
     last.current.chosen = next;
     setChosen(next);
@@ -42,7 +42,11 @@ export function useChanges(p: { path: string; startLoading: boolean; onCancel: (
         setPreview(r);
         if (r.ok) {
           const next = mergeChoice(last.current, r);
-          last.current = { offered: choosableParts(r), chosen: next };
+          last.current = {
+            offered: choosableParts(r),
+            chosen: next,
+            mine: choosableParts(r).filter((part) => isMine(r, part)),
+          };
           setChosen(next);
         }
         setLoading(false);

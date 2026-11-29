@@ -97,7 +97,7 @@ export interface Bind {
 export type MergeOutcome =
   | { kind: "gone" }
   | { kind: "conflict" }
-  | { kind: "allKept" }
+  | { kind: "allKept"; noneChosen: boolean }
   /** Nothing to write; the proposal is used up. */
   | { kind: "unchanged"; title: string; job: string }
   | { kind: "written"; title: string; job: string; backup: string; before: string; after: string };
@@ -150,7 +150,8 @@ export async function mergeProposal(
     guard: bind && ((text) => bindable(text, format, bind.from, (current) => bind.busy(target.path, current))),
   });
   if (result.kind !== "written") for (const m of moves) await m.back();
-  if (result.kind === "conflict" || result.kind === "allKept") return { kind: result.kind };
+  if (result.kind === "conflict") return { kind: "conflict" };
+  if (result.kind === "allKept") return result;
   await trashProposal(plugin, proposal, read.job, result.kind === "written" ? moves.flatMap((m) => m.keep) : []);
   const done = { title: schema.title, job: read.job };
   if (result.kind === "unchanged") return { kind: "unchanged", ...done };

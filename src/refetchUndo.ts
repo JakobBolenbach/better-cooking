@@ -17,10 +17,13 @@ export interface Merged {
   coverWas?: string;
 }
 
-/** Does anything link to the file, in the cache or in the text the note has now? */
-function linked(plugin: BetterCookingPlugin, cover: TFile, text: string): boolean {
+/**
+ * Does anything link to the file? Other notes by the cache; the note itself only by the text it has after the undo (its
+ * own cache entry may still be the one of the write).
+ */
+function linked(plugin: BetterCookingPlugin, cover: TFile, note: string, text: string): boolean {
   const links = plugin.app.metadataCache.resolvedLinks ?? {};
-  return Object.values(links).some((l) => cover.path in l) || text.includes(cover.name);
+  return Object.entries(links).some(([from, l]) => from !== note && cover.path in l) || text.includes(cover.name);
 }
 
 /** Takes the write back; false if the note changed since (then nothing is touched). */
@@ -37,7 +40,7 @@ export async function undoRefetch(plugin: BetterCookingPlugin, file: TFile, merg
   else coverUrls[file.path] = merged.coverWas;
   await plugin.save({ coverUrls }).catch((e: unknown) => console.error("Better Cooking: cover address", e));
   const cover = merged.cover ? plugin.app.vault.getAbstractFileByPath(merged.cover) : null;
-  if (cover instanceof TFile && !linked(plugin, cover, merged.before))
+  if (cover instanceof TFile && !linked(plugin, cover, file.path, merged.before))
     await plugin.app.fileManager.trashFile(cover).catch(() => undefined);
   return true;
 }

@@ -47,6 +47,7 @@ function Item(p: { preview: Read; change: Change & { part: Part }; ticked: boole
               {tr("reviewMineTag")}, {tr(p.ticked ? "reviewMineReplacedTag" : "reviewMineKeptTag")}
             </span>
           )}
+          {!mine && !p.ticked && <span class="rz-bearbeitet">{tr("reviewKeptTag")}</span>}
         </span>
       </label>
       {compare && <PartCompareView compare={compare} name={tr(PART_KEY[change.part])} />}
@@ -115,7 +116,9 @@ export function ChangeList(p: {
           <Choice preview={preview} chosen={chosen} onChosen={p.onChosen} />
           {p.nothing && <p class="rz-hinweis rz-hinweis-warn">{tr("reviewNoneChosen")}</p>}
           {always.length > 0 && <p class="rz-leise">{tr("reviewAlways", { parts: always.join(", ") })}</p>}
-          <p class="rz-leise">{tr(p.improve ? "improveCoverHint" : "refetchCoverHint")}</p>
+          {changes.some((c) => c.part === "image") && (
+            <p class="rz-leise">{tr(p.improve ? "improveCoverHint" : "refetchCoverHint")}</p>
+          )}
         </>
       ) : (
         <p class="rz-hinweis rz-hinweis-ok">{tr("refetchNothing")}</p>

@@ -64,6 +64,12 @@ describe("undoRefetch", () => {
     expect(s.state.trashed).toEqual([]);
   });
 
+  it("ignores the stale cache entry of the note itself: only the restored text counts", async () => {
+    const s = setup(after, { [NOTE]: { [COVER]: 1 } });
+    expect(await undoRefetch(s.plugin, s.note, { before, after, cover: COVER })).toBe(true);
+    expect(s.state.trashed).toEqual([COVER]);
+  });
+
   it("does nothing if the note changed since", async () => {
     const s = setup(after + "- Salz\n");
     expect(await undoRefetch(s.plugin, s.note, { before, after, cover: COVER })).toBe(false);

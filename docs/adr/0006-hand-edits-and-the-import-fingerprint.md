@@ -39,7 +39,7 @@ Rules for reading and writing, so the format can grow:
 
 - One more field in Properties; it is documented in docs/recipe-format.md and can be renamed. Processors do not write it and must not copy it from example notes (import contract).
 - Formatting differences never count as edits, and neither does ticking a checkbox in a list: that is a deliberate choice, not an oversight. Changes in the title, description, yield or times count only by value.
-- Notes imported before 0.9 and notes of processors (Claude, GitHub action), which do not write the field, are protected only after their first hand edit in the plugin or their first "Fetch again", and then only for the parts that run replaced.
+- Notes imported before 0.9 and notes of processors (Claude, GitHub action), which do not write the field, are protected from their first write by the plugin (first applied improvement, "Fetch again", feedback, editor): that write stores a fingerprint of every part, by origin (#176: taken parts the hash of the note, parts the source gave but that were not taken the hash of the source's version, parts the source did not give the hash of the note). Before that write nothing says what was edited.
 - Hash function, normalisation and field format are stored in users' notes and must stay stable. Changing one changes every hash and needs a migration. `tests/fingerprintFormat.test.ts` pins them against a hand-written note with fixed hashes; a failure there means a migration is needed, not that the constants should be updated.
 - A user who deletes the field switches the protection off for that note.
 

@@ -10,15 +10,16 @@ export const reviewEn: Record<keyof typeof reviewDe, string> = {
   reviewPartImage: "Cover image",
   reviewPartTimeline: "Timeline graphic",
   reviewBackup:
-    "The current version is backed up, you can undo. Undo works right afterwards, later through the backup in the folder Vorversionen.",
+    "The current version is backed up, you can undo: right afterwards with “Undo”, later through the backup in the folder Vorversionen.",
   reviewUnknown:
     "For this recipe there is no way to tell what you edited yourself. So everything is selected. The current version is backed up. “Undo” brings it back right afterwards, later it works through the backup in the folder Vorversionen.",
   reviewMineKept: "Edited by you, stays: {parts}.",
   reviewChoose: "Choose parts",
-  reviewChooseHint: "Only ticked parts are taken. Everything else in the recipe stays as it is.",
+  reviewChooseHint: "Of the parts listed here only the ticked ones are taken.",
   reviewChooseLegend: "Parts to take",
   reviewMineTag: "edited by you",
   reviewMineKeptTag: "stays",
+  reviewKeptTag: "kept",
   reviewMineReplacedTag: "will be replaced",
   reviewLook: "Before and after: {part}",
   reviewAlways: "Always written: {parts}.",

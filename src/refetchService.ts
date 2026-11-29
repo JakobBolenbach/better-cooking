@@ -12,6 +12,7 @@ import {
   backupName,
   backupText,
   canRefetch,
+  isEditablePart,
   coverChanged,
   planRefetch,
   type Preview,
@@ -195,7 +196,7 @@ export class Refetcher {
       });
       if (result.kind === "allKept") {
         if (cover) await this.app.fileManager.trashFile(cover).catch(() => undefined);
-        return { ok: false, message: tr("refetchAllKept") };
+        return { ok: false, message: tr(result.noneChosen ? "refetchAllKept" : "refetchAllEdited") };
       }
       if (result.kind === "conflict") {
         if (cover) await this.app.fileManager.trashFile(cover).catch(() => undefined);
@@ -246,7 +247,10 @@ export type MergeResult =
   /** The source has nothing the note does not have. */
   | { kind: "unchanged" }
   /** The source differs only in parts edited by hand that the caller did not ask to replace. */
-  | { kind: "allKept" }
+  | {
+      kind: "allKept";
+      /** The user chose no part (`skip`), as against: the chosen parts were edited by hand. */ noneChosen: boolean;
+    }
   /** The note changed between the backup and the write; nothing was written and the backup is gone again. */
   | { kind: "conflict" };
 
@@ -265,7 +269,11 @@ export async function writeMerged(
   const before = await vault.read(file);
   if (o.guard && !o.guard(before)) return { kind: "conflict" };
   const plan = planRefetch(before, fresh, o);
-  if (plan.text === before) return { kind: plan.changes.length ? "allKept" : "unchanged" };
+  if (plan.text === before) {
+    if (!plan.changes.length) return { kind: "unchanged" };
+    const chosen = plan.changes.filter((c) => isEditablePart(c.part) && !(o.skip ?? []).includes(c.part));
+    return { kind: "allKept", noneChosen: chosen.length === 0 };
+  }
   const backup = await saveBackup(plugin, file, before, o.today);
   try {
     await vault.process(file, (cur) => {
