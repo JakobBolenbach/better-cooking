@@ -10,6 +10,8 @@ const mode = process.argv[2] ?? "watch";
 // the libraries carry no legal comments of their own, so the banner is built from the verbatim license texts in licenses/.
 const text = (file) => readFileSync(new URL(`licenses/${file}`, import.meta.url), "utf8").trim();
 const NOTICES = [
+  "Better Cooking, AGPL-3.0-or-later, https://github.com/JakobBolenbach/better-cooking",
+  "",
   "Better Cooking bundles third-party components. Full list: THIRD_PARTY_NOTICES.md in the repository.",
   "",
   "Preact (MIT)",

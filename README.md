@@ -93,12 +93,13 @@ Keys and tokens are stored in Obsidian's secret storage (the device keychain), n
 
 ## License
 
-Better Cooking is **source-available** under the [PolyForm Noncommercial License 1.0.0](LICENSE).
+Copyright (c) 2026 Jakob Bolenbach. Better Cooking is free and open source software under the [GNU Affero General Public License v3.0 or later](LICENSE) (AGPL-3.0-or-later).
 
-- You may use, copy, modify and share it for any **noncommercial** purpose: personal use, hobby projects, research, education, charities and similar.
-- **Commercial use** (selling it, bundling it with a paid product or service, using it in a business) needs a separate license. Ask via [GitHub](https://github.com/JakobBolenbach).
+- You may use, change and share it, also for business purposes.
+- If you pass on a changed version, or offer it as a service (for example as a web app), you must publish the source code of your version under the AGPL as well.
+- If you do not want that, you can get a **commercial license** from the author on request. Ask via [GitHub](https://github.com/JakobBolenbach).
 
-Because it restricts commercial use, this is not an "open source" license in the sense of the [Open Source Definition](https://opensource.org/osd). The reasoning is recorded in [ADR 0001](docs/adr/0001-license.md). Third-party components and their licenses: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Versions up to 1.0.0 were released under the PolyForm Noncommercial License 1.0.0. The reasoning for the change is recorded in [ADR 0010](docs/adr/0010-agpl-with-a-commercial-license-option.md). Third-party components and their licenses: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Contributing
 

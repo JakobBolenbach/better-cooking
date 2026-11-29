@@ -212,7 +212,7 @@ Plugins in the Community Directory follow Obsidian's [Developer policies](https:
 
 **Developer policies: copyright and licensing**
 
-- A `LICENSE` file that states the license ([PolyForm Noncommercial](../LICENSE), [ADR 0001](adr/0001-license.md)).
+- A `LICENSE` file that states the license ([AGPL-3.0-or-later](../LICENSE), [ADR 0010](adr/0010-agpl-with-a-commercial-license-option.md)).
 - Comply with the licenses of used code and give the attribution they require (`THIRD_PARTY_NOTICES.md`, `licenses/`).
 - Do not use the "Obsidian" trademark so that the plugin looks first-party. Plugin id and name do not contain it.
 - Forks are only allowed with the original author's approval; this project is not a fork.
