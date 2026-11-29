@@ -21,7 +21,7 @@ import { useCookingResume } from "./useCookingResume";
 import { useShoppingUi } from "./shoppingUi";
 import { openCount, rowExists } from "../shoppingEdit";
 import { AttemptModal } from "./attempt";
-import { WhatsNewBanner, WhatsNewModal } from "./whatsNew";
+import { WhatsNewHint, WhatsNewModal } from "./whatsNew";
 import { RecipeDialogs, type RecipeDialog } from "./recipeDialogs";
 import { nextStep } from "../tapZones";
 import { language, tr } from "../i18n";
@@ -254,15 +254,7 @@ export function App(p: AppProps) {
               setDialog({ kind: "improve", path: review, view });
             }}
             onView={() => setViewOpen(true)}
-            banner={
-              p.whatsNew?.pending.length ? (
-                <WhatsNewBanner
-                  version={p.whatsNew.version}
-                  onShow={() => setNews("pending")}
-                  onDismiss={p.whatsNew.onSeen}
-                />
-              ) : undefined
-            }
+            banner={p.whatsNew && <WhatsNewHint host={p.whatsNew} onShow={() => setNews("pending")} />}
             total={visible.length}
             folder={p.folder}
             folderMissing={p.folderMissing}

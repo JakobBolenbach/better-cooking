@@ -17,6 +17,13 @@ export interface WhatsNewHost {
   onSeen: () => void;
 }
 
+/** The hint at the top of the overview while releases are pending; closing it counts as seen. */
+export function WhatsNewHint(p: { host: WhatsNewHost; onShow: () => void }) {
+  return p.host.pending.length ? (
+    <WhatsNewBanner version={p.host.version} onShow={p.onShow} onDismiss={p.host.onSeen} />
+  ) : null;
+}
+
 /** The unobtrusive line at the top of the overview. */
 export function WhatsNewBanner(p: { version: string; onShow: () => void; onDismiss: () => void }) {
   return (
