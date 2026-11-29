@@ -16,14 +16,14 @@ export function previewEdit(o: {
   let pretend = o.conflict;
   return {
     open: async (path) => {
-      await new Promise((r) => setTimeout(r, 150));
+      await new Promise((r) => window.setTimeout(r, 150));
       const text = o.texts.get(path);
       return text === undefined
         ? { ok: false, message: tr("editGone") }
         : { ok: true, base: draftOfText(text, format.fields, path) };
     },
     save: async (path, base, draft) => {
-      await new Promise((r) => setTimeout(r, 250));
+      await new Promise((r) => window.setTimeout(r, 250));
       if (pretend) {
         pretend = false;
         const current = draftOfText(o.texts.get(path) ?? "", format.fields, path);

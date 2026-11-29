@@ -3,7 +3,7 @@
 import type { Setting } from "obsidian";
 
 interface RenderRow {
-  render: (s: Setting) => void;
+  render: (s: Setting) => unknown;
 }
 
 export function definitionRender(row: RenderRow): (s: Setting) => void {

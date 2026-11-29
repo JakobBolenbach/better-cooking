@@ -7,11 +7,8 @@ import { tr } from "../i18n";
 import type { RecipeView } from "../types";
 
 /** Prints a page in a hidden frame, so only the recipe is printed and not the app around it. */
-function printPage(html: string) {
-  const frame = activeDocument.createElement("iframe");
-  frame.className = "rz-druckrahmen";
-  activeDocument.body.appendChild(frame);
-  frame.setAttribute("aria-hidden", "true");
+export function printPage(html: string) {
+  const frame = activeDocument.body.createEl("iframe", { cls: "rz-druckrahmen", attr: { "aria-hidden": "true" } });
   frame.addEventListener("load", () => {
     frame.contentWindow?.focus();
     frame.contentWindow?.print();

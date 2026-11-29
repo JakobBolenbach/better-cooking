@@ -14,7 +14,7 @@ export function previewFeedback(o: {
   /** ?verbessern=1: "Improve with Claude" is offered (#171). */
   improve?: boolean;
 }): FeedbackApi {
-  const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const pause = (ms: number) => new Promise((r) => window.setTimeout(r, ms));
   return {
     way: (r) =>
       feedbackWays(r, { ownAi: o.mode !== "claude" && o.mode !== "keine", claude: o.mode === "claude", github: false }),

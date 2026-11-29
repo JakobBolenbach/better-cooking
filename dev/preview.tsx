@@ -36,9 +36,12 @@ import { createResume } from "../src/cookingResume";
 import { previewDelete } from "./previewDelete";
 import { previewEdit } from "./previewEdit";
 import { previewFeedback } from "./previewFeedback";
+import { installDomPolyfill } from "./domPolyfill";
+import { toast } from "./previewToast";
 
 // Obsidian's globals for popout windows; in the browser preview there is only one window.
-Object.assign(window, { activeDocument: document, activeWindow: window });
+Object.assign(window, { activeDocument: window.document, activeWindow: window });
+installDomPolyfill();
 
 const q = new URLSearchParams(location.search);
 
@@ -73,7 +76,7 @@ for (const s of (q.get("uhren") ?? "")
 const proc = q.get("proc");
 // Language like Obsidian would set it; the preview defaults to German (?lang=en for English).
 setLanguage(q.get("lang") ?? "de");
-const root = document.getElementById("root")!;
+const root = activeDocument.getElementById("root")!;
 const imageUrl = (n?: string) =>
   n && (fixture.images as string[]).includes(n) ? `${fixture.imagesUrl}/${encodeURIComponent(n)}` : undefined;
 const examples = [
@@ -371,7 +374,7 @@ function renderPreview() {
   root.setAttribute("data-rz-theme", theme);
   // ?palette=obsidian: the colors of the (imitated) Obsidian theme; it follows light or dark like the real view does.
   if (palette === "obsidian") {
-    document.body.classList.toggle("theme-dark", theme === "dunkel");
+    activeDocument.body.classList.toggle("theme-dark", theme === "dunkel");
   }
   if (palette !== "kitchen") root.setAttribute("data-rz-palette", palette);
   const chosen = proc === "none" ? "none" : proc === "ai-nokey" ? "ai" : "auto";
@@ -399,8 +402,8 @@ function renderPreview() {
         renderPreview();
         return Promise.resolve(shopping !== before);
       },
-      onOpenShoppingNote: () => console.log("öffnen Einkaufsliste"),
-      onOpenPlanNote: () => console.log("öffnen Wochenplan"),
+      onOpenShoppingNote: () => toast("öffnen Einkaufsliste"),
+      onOpenPlanNote: () => toast("öffnen Wochenplan"),
       plan,
       onPlanEdit: (e: PlanEdit) => {
         const before = plan;
@@ -408,14 +411,14 @@ function renderPreview() {
         renderPreview();
         return Promise.resolve(plan !== before);
       },
-      onPlanShopping: (start: string) => console.log("Woche auf die Einkaufsliste", start),
-      onPlanExport: () => console.log("Kalenderdatei"),
+      onPlanShopping: (start: string) => toast(`Woche auf die Einkaufsliste: ${start}`),
+      onPlanExport: () => toast("Kalenderdatei"),
       onList: () => {},
       onMode: (m: ColorMode) => {
         mode = m;
         renderPreview();
       },
-      onOpenNote: (p: string) => console.log("öffnen", p),
+      onOpenNote: (p: string) => toast(`öffnen ${p}`),
       onStatus: (p: string, s: Status) => fm(p, "status", s),
       onRating: (p: string, n: number | null) => fm(p, "bewertung", n),
       onMade: (p: string) => {
@@ -448,7 +451,7 @@ function renderPreview() {
         );
         renderPreview();
       },
-      onShop: (p: string, factor: number, skip: string[]) => console.log("einkaufen", p, factor, skip),
+      onShop: (p: string, factor: number) => toast(`einkaufen ${p} (x${factor})`),
       onAttempt: async (p: string, v: { date: string; modified: string; result: string; rating?: number }) => {
         texts.set(p, insertAttempt(texts.get(p)!, v));
         renderPreview();
@@ -461,7 +464,7 @@ function renderPreview() {
           // ?keinedaten=1: the pretend page has no recipe data, so the dialog offers the AI button.
           if (q.has("keinedaten") && !useAi)
             return { ok: false as const, message: "Die Seite enthält keine Rezeptdaten.", canUseAi: true };
-          await new Promise((r) => setTimeout(r, 400));
+          await new Promise((r) => window.setTimeout(r, 400));
           return reviewPreview(texts.get(path)!, mockPage(path), useAi ? "ai" : "page");
         },
         apply: async (path: string, replace: Part[], skip?: Part[]) => {
@@ -486,7 +489,7 @@ function renderPreview() {
             return { ok: true };
           },
           preview: async (path: string) => {
-            await new Promise((r) => setTimeout(r, 300));
+            await new Promise((r) => window.setTimeout(r, 300));
             return reviewPreview(
               texts.get(path)!,
               mockProposal(path),
@@ -511,7 +514,7 @@ function renderPreview() {
           },
         },
         orphans: orphans(),
-        onOrphan: (path: string, what: string) => console.log("verwaist", path, what),
+        onOrphan: (path: string, what: string) => toast(`verwaist ${path}: ${what}`),
       } satisfies ImproveHost,
       deleteRecipe: previewDelete({
         texts,
@@ -543,7 +546,7 @@ function renderPreview() {
           renderPreview();
         },
         onRetry: async (id: string) => {
-          await new Promise((r) => setTimeout(r, 300));
+          await new Promise((r) => window.setTimeout(r, 300));
           jobs = jobs.map((a) =>
             a.id === id ? { ...a, id: id + "n", since: Date.now(), error: undefined, errorKey: undefined } : a,
           );
@@ -556,9 +559,9 @@ function renderPreview() {
           : async (phase?: (p: "pulling" | "waiting") => void) => {
               const how = q.get("sync");
               phase?.("pulling");
-              await new Promise((r) => setTimeout(r, 1500));
+              await new Promise((r) => window.setTimeout(r, 1500));
               phase?.("waiting");
-              if (how !== "notrun" && how !== "lock") await new Promise((r) => setTimeout(r, 2500));
+              if (how !== "notrun" && how !== "lock") await new Promise((r) => window.setTimeout(r, 2500));
               const id =
                 jobs.find((a) => !a.error && !a.errorKey)?.id ?? (q.has("erstefassung") ? firstVersionJob.id : "");
               return {
@@ -569,7 +572,7 @@ function renderPreview() {
               };
             },
       },
-      onHint: (t: string) => console.log("Hinweis", t),
+      onHint: (t: string) => toast(t),
       onKeepAwake: async () => true,
       timers,
       // The bubble's position stays in the browser, like the plugin keeps it on the device.
@@ -606,11 +609,11 @@ if (q.has("mobil") || q.has("statusleiste")) {
   const [top, bottom, left, right] = (q.get("sicher") ?? "47,34,0,0").split(",").map((n) => Number(n) || 0);
   const mobile = q.has("mobil");
   if (mobile) {
-    document.body.classList.add("mobil-nachbau");
+    activeDocument.body.classList.add("mobil-nachbau", "is-mobile");
     for (const [k, v] of Object.entries({ top, bottom, left, right }))
-      document.body.style.setProperty(`--sim-${k}`, `${v}px`);
+      activeDocument.body.style.setProperty(`--sim-${k}`, `${v}px`);
   }
-  const frame = document.getElementById("mobil")!;
+  const frame = activeDocument.getElementById("mobil")!;
   render(
     h(
       "div",
@@ -630,7 +633,7 @@ if (q.has("mobil") || q.has("statusleiste")) {
   );
   const keys = frame.querySelector<HTMLElement>(".sim-tastatur")!;
   const typing = () => {
-    const a = document.activeElement;
+    const a = activeDocument.activeElement;
     return (
       q.has("tastatur") &&
       !!a &&

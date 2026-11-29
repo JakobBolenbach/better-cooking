@@ -139,9 +139,11 @@ settings:
     default: ''
 */
 
-/* Obsidian sets padding on .view-content; the view needs the full area. */
-.rz-root.view-content {
-  padding: 0 !important;
+/* Obsidian sets padding on .view-content (more on desktop, other values with .is-mobile, themes and snippets add their
+   own); the view needs the full area. Without !important the rule wins by specificity alone (0,5,0): the class
+   repeated, the view type and .view-content, which is more than the selectors Obsidian uses for it. */
+.workspace-leaf-content[data-type="rezepte-view"] .view-content.rz-root.rz-root {
+  padding: 0;
 }
 
 .rz-root {
@@ -344,10 +346,58 @@ settings:
   color-scheme: dark;
 }
 
-/* ---------- Neutralize Obsidian styles (button and h1–h3 would otherwise get theme colors and centering) ---------- */
+/* ---------- Neutralize Obsidian styles (button and h1–h3 would otherwise get theme colors and centering) ----------
+   One reset for buttons and the two bare text fields (search, shopping list), written out property by property
+   (no `all`). It lists what Obsidian and themes set on buttons and inputs; a property of a theme that is not listed
+   here stays, as it would with any other reset. The properties that all: unset would inherit are inherited, the others
+   get their initial value. The fields differ in the rule after the focus rings below. */
 .rz-root button.rz-root-reset,
-.rz-root button {
-  all: unset;
+.rz-root button,
+.rz-root .rz-suche input,
+.rz-root .rz-ek-feld input {
+  appearance: none;
+  display: inline;
+  position: static;
+  inset: auto;
+  float: none;
+  z-index: auto;
+  width: auto;
+  height: auto;
+  min-width: auto;
+  min-height: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0 none;
+  border-radius: 0;
+  outline: none;
+  box-shadow: none;
+  background: none;
+  opacity: 1;
+  overflow: visible;
+  transform: none;
+  transition: all 0s ease 0s;
+  animation: none;
+  flex: 0 1 auto;
+  align-items: normal;
+  justify-content: normal;
+  align-self: auto;
+  gap: normal;
+  vertical-align: baseline;
+  text-decoration-line: none;
+  text-align: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  white-space: inherit;
+  user-select: auto;
+  text-shadow: inherit;
+  text-indent: inherit;
+  word-spacing: inherit;
+  text-rendering: inherit;
+  outline-offset: 0;
+  filter: none;
+  backdrop-filter: none;
   box-sizing: border-box;
   cursor: pointer;
   font: inherit;
@@ -379,6 +429,15 @@ settings:
 .rz-root textarea:focus-visible {
   border-radius: 8px;
 }
+/* The two bare fields keep no ring of their own (their frame has one) and no rounding, and behave like a text field. */
+.rz-root .rz-suche input,
+.rz-root .rz-ek-feld input {
+  outline: none;
+  border-radius: 0;
+  box-sizing: content-box;
+  cursor: inherit;
+  -webkit-tap-highlight-color: inherit;
+}
 .rz-root button:disabled {
   cursor: default;
   opacity: 0.45;
@@ -402,10 +461,13 @@ settings:
 }
 .rz-root a {
   color: var(--k-akzent-tinte);
-  text-decoration: none;
+  text-decoration-line: none;
 }
 .rz-root a:hover {
-  text-decoration: underline;
+  text-decoration-line: underline;
+  text-decoration-style: solid;
+  text-decoration-thickness: auto;
+  text-decoration-color: currentcolor;
 }
 .rz-root img {
   display: block;
@@ -431,7 +493,6 @@ settings:
 /* Obsidian and themes color .view-content with higher specificity; so the background is also set here and on .rz-app/.rz-haupt. */
 .workspace-leaf-content[data-type="rezepte-view"] .view-content.rz-root {
   background: var(--k-grund);
-  padding: 0;
   overflow: hidden;
 }
 .rz-app:focus {
@@ -463,8 +524,8 @@ settings:
   .rz-seite {
     display: flex;
   }
-  .rz-app .rz-nur-schmal {
-    display: none !important;
+  .rz-root .rz-app .rz-nur-schmal {
+    display: none;
   }
 }
 @container rz (min-width: 1500px) {
@@ -723,7 +784,7 @@ settings:
   font-size: 14px;
 }
 .rz-root .rz-link:hover {
-  text-decoration: underline;
+  text-decoration-line: underline;
 }
 .rz-root .rz-einkauf {
   margin-top: 14px;
@@ -795,7 +856,6 @@ settings:
   font-size: 16px;
 }
 .rz-root .rz-suche input {
-  all: unset;
   flex: 1;
   min-width: 0;
   color: var(--k-tinte);
@@ -1162,7 +1222,7 @@ settings:
   padding: 4px 10px;
   font-size: 12.5px;
   gap: 5px;
-  text-decoration: none;
+  text-decoration-line: none;
   max-width: 100%;
   min-width: 0;
   white-space: normal;
@@ -1619,7 +1679,7 @@ settings:
 }
 .rz-zutat.an .rz-zutat-text {
   color: var(--k-leise);
-  text-decoration: line-through;
+  text-decoration-line: line-through;
   text-decoration-color: var(--k-linie-stark);
 }
 .rz-zutat-text {
@@ -2600,9 +2660,9 @@ settings:
   border-color: var(--k-safran);
   background: var(--k-safran-zart);
 }
-.rz-dublette-bild {
+.rz-root .rz-dublette-bild {
   flex: none;
-  width: 64px !important;
+  width: 64px;
   height: 64px;
   border-radius: 10px;
   object-fit: cover;
@@ -2652,12 +2712,13 @@ settings:
   .rz-root .rz-kugel.fertig {
     animation: none; /* the alarm stays visible in colour and text */
   }
-  .rz-root *,
-  .rz-root *::before,
-  .rz-root *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+  /* The root class is repeated to beat every own rule that sets a duration, by specificity alone. */
+  .rz-root.rz-root.rz-root.rz-root *,
+  .rz-root.rz-root.rz-root.rz-root *::before,
+  .rz-root.rz-root.rz-root.rz-root *::after {
+    animation-duration: 0.01ms;
+    animation-iteration-count: 1;
+    transition-duration: 0.01ms;
   }
   .rz-dreht {
     animation: none;
@@ -2803,7 +2864,8 @@ settings:
     width: 1px;
     height: 1px;
     overflow: hidden;
-    clip-path: inset(50%);
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
   }
 }
 .rz-root .rz-ek-notiz {
@@ -2850,7 +2912,6 @@ settings:
   box-shadow: 0 0 0 3px var(--k-akzent-zart);
 }
 .rz-root .rz-ek-feld input {
-  all: unset;
   flex: 1;
   min-width: 0;
   color: var(--k-tinte);
@@ -2990,7 +3051,7 @@ settings:
 }
 .rz-ek-zeile.erledigt .rz-ek-text {
   color: var(--k-leise);
-  text-decoration: line-through;
+  text-decoration-line: line-through;
   text-decoration-color: var(--k-linie-stark);
 }
 .rz-ek-detail {

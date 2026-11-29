@@ -31,8 +31,7 @@ export function resetSafe(el: HTMLElement): void {
 function readSafe(el: HTMLElement): Safe {
   let c = cache.get(el);
   if (!c) {
-    c = { probe: el.ownerDocument.createElement("div") };
-    c.probe.className = "rz-sicher-probe";
+    c = { probe: (el.parentElement ?? el.ownerDocument.body).createDiv({ cls: "rz-sicher-probe" }) };
     cache.set(el, c);
   }
   if (c.safe) return c.safe;
