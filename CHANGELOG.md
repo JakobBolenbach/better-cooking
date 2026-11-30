@@ -6,7 +6,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ### Added
 
-- Own AI: presets for OpenAI, Anthropic, Google Gemini, Mistral, OpenRouter, Groq, Ollama and LM Studio fill in the address and a suggested model, say whether a key is needed and link to where you get one; and a **Test connection** button that tells you in plain words whether address, key and model work before your first import (#197).
+- Own AI: presets for OpenAI, Anthropic, Google Gemini, Mistral, OpenRouter, Groq, Ollama and LM Studio fill in the address and a suggested model, say whether a key is needed and link to where you get one; and a **Test connection** button that tells you in plain words whether address, key and model work before your first import (#197). The saved AI key is sent only to the address it was saved for, so switching the provider never sends it to another one. Update Better Cooking on all your devices: older versions send the key to the address in the settings.
 
 ## [1.0.3] - 2026-11-29
 

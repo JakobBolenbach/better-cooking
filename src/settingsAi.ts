@@ -17,14 +17,18 @@ import { tr } from "./i18n";
 const presetName = (p: AiPreset) => (p.id === OTHER_PRESET ? tr("setAiOther") : p.name);
 
 /** The hint under the provider list: whether a key is needed, with the link (opened only by a click). */
-function describePreset(el: HTMLElement, preset: AiPreset, use: KeyUse) {
+function describePreset(el: HTMLElement, preset: AiPreset, use: KeyUse, needsKey: boolean, confirm: () => void) {
   el.empty();
   el.createSpan({ text: `${tr("setAiPresetDesc")} ` });
   const other = preset.id === OTHER_PRESET;
   el.createDiv({ text: other ? tr("setAiOtherHint") : preset.needsKey ? tr("setAiNeedsKey") : tr("setAiNoKey") });
   if (!other && !preset.needsKey) el.createDiv({ text: tr("setAiLocalPhone") });
-  if (use.state === "foreign" && aiKeyNeeded({ aiProvider: preset.provider, aiEndpoint: preset.endpoint }))
+  if (needsKey && use.state === "foreign")
     el.createDiv({ cls: "mod-warning", text: tr("aiKeyForeign", { host: use.host, name: presetName(preset) }) });
+  if (needsKey && use.state === "unconfirmed") {
+    const box = el.createDiv({ cls: "mod-warning", text: `${tr("aiKeyUnconfirmed", { host: use.host })} ` });
+    box.createEl("button", { text: tr("setAiConfirm") }).addEventListener("click", confirm);
+  }
   if (preset.url)
     el.createEl("a", {
       text: preset.needsKey ? tr("setAiGetKey") : tr("setAiGetProgram"),
@@ -67,7 +71,11 @@ export function aiGroup(ctx: RowContext): Group {
         desc: tr("setAiPresetDesc"),
         aliases: ["Anthropic", "OpenAI", "Gemini", "Mistral", "OpenRouter", "Groq", "Ollama", "LM Studio"],
         render: (s) => {
-          const describe = () => describePreset(s.descEl, currentPreset(p.settings), p.aiKeyUse());
+          const describe = () =>
+            describePreset(s.descEl, currentPreset(p.settings), p.aiKeyUse(), aiKeyNeeded(p.settings), () => {
+              p.bindAiKey(true);
+              ctx.refresh();
+            });
           describe();
           ctx.onRefresh(describe);
           s.addDropdown((d) =>

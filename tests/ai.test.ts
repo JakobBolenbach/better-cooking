@@ -25,12 +25,13 @@ const local: AiSettings = { provider: "openai", endpoint: "http://localhost:1143
 
 describe("setup", () => {
   it("needs a model, a valid address and a key unless it is an own server", () => {
-    expect(aiReady(anthropic, true)).toBe(true);
-    expect(aiReady(anthropic, false)).toBe(false);
-    expect(aiReady({ ...anthropic, model: " " }, true)).toBe(false);
-    expect(aiReady(local, false)).toBe(true);
-    expect(aiReady({ ...local, endpoint: "" }, false)).toBe(false);
-    expect(aiReady({ ...local, endpoint: "ftp://x" }, true)).toBe(false);
+    const needs = (s: AiSettings) => aiKeyNeeded({ aiProvider: s.provider, aiEndpoint: s.endpoint });
+    expect(aiReady(anthropic, true, needs(anthropic))).toBe(true);
+    expect(aiReady(anthropic, false, needs(anthropic))).toBe(false);
+    expect(aiReady({ ...anthropic, model: " " }, true, true)).toBe(false);
+    expect(aiReady(local, false, needs(local))).toBe(true);
+    expect(aiReady({ ...local, endpoint: "" }, false, needs({ ...local, endpoint: "" }))).toBe(false);
+    expect(aiReady({ ...local, endpoint: "ftp://x" }, true, false)).toBe(false);
     expect(endpointValid("")).toBe(true);
     expect(endpointValid("https://user:pw@example.org")).toBe(false);
   });
@@ -50,7 +51,7 @@ describe("setup", () => {
 
   it("is not ready with a key that belongs to another provider (#197)", () => {
     const s = { provider: "openai" as const, endpoint: "https://api.mistral.ai/v1", model: "m" };
-    const use = keyUse("sk-openai", "api.openai.com", s);
+    const use = keyUse("sk-openai", "https://api.openai.com", s, "mistral");
     expect(aiReady(s, !!use.key, aiKeyNeeded({ aiProvider: s.provider, aiEndpoint: s.endpoint }))).toBe(false);
   });
 

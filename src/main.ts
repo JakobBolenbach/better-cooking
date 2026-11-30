@@ -35,7 +35,7 @@ import {
   type ActiveProcessor,
 } from "./processor";
 import { AI_KEY_ID, aiReady, type AiSettings } from "./ai";
-import { AI_KEY_HOST_STORAGE, keyHost, keyUse, type KeyUse } from "./aiKeyBinding";
+import { AI_KEY_HOST_STORAGE, keyOrigin, keyUse, type KeyUse } from "./aiKeyBinding";
 import { aiKeyNeeded } from "./aiPresets";
 import { importWithAi, translateWithAi } from "./aiImport";
 import { socialRoute } from "./socialFlow";
@@ -197,8 +197,13 @@ export default class BetterCookingPlugin extends Plugin {
 
   /** The saved AI key and whether it may go to the address now in the settings (bound to its host, #197). */
   aiKeyUse(): KeyUse {
-    const use = keyUse(this.secret(AI_KEY_ID), this.app.loadLocalStorage(AI_KEY_HOST_STORAGE), this.ai());
-    // A key from before the binding belongs to the address it was set up with: remember that.
+    const use = keyUse(
+      this.secret(AI_KEY_ID),
+      this.app.loadLocalStorage(AI_KEY_HOST_STORAGE),
+      this.ai(),
+      this.settings.aiPreset,
+    );
+    // A key from before the binding, with no provider chosen yet (settings from before presets): the address it was set up with.
     if (use.bindTo) this.app.saveLocalStorage(AI_KEY_HOST_STORAGE, use.bindTo);
     return use;
   }
@@ -208,9 +213,9 @@ export default class BetterCookingPlugin extends Plugin {
     return this.aiKeyUse().key;
   }
 
-  /** A new key was saved (or removed, `null`): it belongs to the address now in the settings. */
+  /** A new key was saved or confirmed (`true`), or removed (`false`): it belongs to the address now in the settings. */
   bindAiKey(saved: boolean) {
-    this.app.saveLocalStorage(AI_KEY_HOST_STORAGE, saved ? keyHost(this.ai()) || null : null);
+    this.app.saveLocalStorage(AI_KEY_HOST_STORAGE, saved ? keyOrigin(this.ai()) || null : null);
   }
 
   ai(): AiSettings {

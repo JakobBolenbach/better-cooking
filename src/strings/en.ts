@@ -412,6 +412,9 @@ export const en: Record<Key, string> = {
   aiTestOk: "Works: the AI answered with JSON.",
   aiTestNeedModel: "Enter a model first.",
   aiTestNeedKey: "Enter the AI key first.",
+  aiKeyUnconfirmed: "A key is saved, but it is not confirmed for {host}. Use it there?",
+  aiTestUnconfirmed: "The saved key is not confirmed for {host}. Confirm it under Provider, or enter the key again.",
+  setAiConfirm: "Confirm",
   aiKeyForeign: "The saved key belongs to {host}. Enter the key for {name}.",
   setAiLocalPhone:
     "On a phone or tablet, localhost is the device itself: use your computer's address instead (for example http://192.168.1.20:11434/v1).",

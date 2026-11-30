@@ -17,6 +17,7 @@ export type TestKind =
   | "needModel"
   | "needKey"
   | "foreignKey"
+  | "unconfirmedKey"
   | "key"
   | "model"
   | "address"
@@ -46,6 +47,8 @@ export function testPrecheck(s: AiSettings, use: KeyUse, needsKey: boolean, prov
   if (!s.model.trim()) return result("needModel", tr("aiTestNeedModel"));
   if (needsKey && use.state === "foreign")
     return result("foreignKey", tr("aiKeyForeign", { host: use.host, name: provider }));
+  if (needsKey && use.state === "unconfirmed")
+    return result("unconfirmedKey", tr("aiTestUnconfirmed", { host: use.host }));
   if (needsKey && use.state === "none") return result("needKey", tr("aiTestNeedKey"));
   return null;
 }

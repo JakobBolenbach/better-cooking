@@ -161,9 +161,7 @@ The complete list is in the "Preview without Obsidian" section of [architecture.
 
 **Checking an AI preset (#197).** Presets are data in `src/aiPresets.ts`; model names and addresses age, so check them by hand when you add or change one (tests never use the network). The suggestions were checked against the providers' documentation on 2026-11-30 (OpenAI deprecations page, Anthropic model deprecations page, Google Gemini deprecations, Mistral models; Ollama and LM Studio addresses). Not confirmed: OpenRouter's `google/gemini-3.5-flash-lite` and Groq's `llama-3.3-70b-versatile` (the Groq documentation could not be reached), and the Gemini error shape (a list of errors, handled as well as the plain object). The Anthropic request sends `anthropic-version: 2023-06-01` and no `temperature`; the API version 2026-10-21 removes `temperature`, `top_p` and `top_k`, which does not touch this request, but raising the version needs a look at it first. With a throwaway key (never commit it, never paste it into a test or an issue):
 
-The AI key is bound to the host it was saved for: after switching the provider, enter the key again (the test says so otherwise).
-
-1. Settings → Better Cooking → Own AI: choose the provider. Address and model must be filled in as in the table; for LM Studio enter the loaded model's name.
+1. Settings → Better Cooking → Own AI: choose the provider. The AI key is bound to the origin it was saved for, so after switching the provider enter the key again (the test says so otherwise). Address and model must be filled in as in the table; for LM Studio enter the loaded model's name.
 2. Paste the key (not for Ollama or LM Studio) and click **Test connection**. Expected: "Works: the AI answered with JSON."
 3. Break one thing at a time and read the answer: a wrong key (key rejected), a wrong model name (model unknown), an address with a typo or `/v1` missing (address not found, or not reachable), a local server that is stopped (not reachable).
 4. Import a short pasted recipe text with the processor "Own AI": the note must have ingredients and steps. This is the real proof that the model answers the JSON of the import.

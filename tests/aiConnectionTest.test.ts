@@ -190,6 +190,35 @@ const cases: Case[] = [
     json: error("Insufficient permissions for this operation"),
     kind: "http",
   },
+  {
+    name: "invalid max_tokens is no key problem",
+    provider: "openai",
+    status: 400,
+    json: error("Invalid 'max_tokens': integer above maximum value."),
+    kind: "http",
+  },
+  {
+    name: "context length is no key or model problem",
+    provider: "openai",
+    status: 400,
+    json: error("This model's maximum context length is 8192 tokens. However, your messages resulted in 9000 tokens."),
+    kind: "http",
+  },
+  {
+    name: "invalid schema for key is no key problem",
+    provider: "openai",
+    status: 400,
+    json: error("Invalid schema for key 'x'."),
+    kind: "http",
+  },
+  {
+    name: "bearer token rejected (400)",
+    provider: "openai",
+    status: 400,
+    json: error("Bearer token is malformed"),
+    kind: "key",
+  },
+  { name: "403 Unauthorized", provider: "openai", status: 403, json: { message: "Unauthorized" }, kind: "key" },
   { name: "overloaded", provider: "openai", status: 503, json: error("overloaded"), kind: "server" },
   {
     name: "temperature refused",
@@ -226,7 +255,7 @@ describe("reading the answer of the connection test (#197)", () => {
 describe("before any request", () => {
   const s: AiSettings = { provider: "openai", endpoint: "https://api.mistral.ai/v1", model: "mistral-small-latest" };
 
-  const use = (state: "none" | "ok" | "foreign"): KeyUse => ({
+  const use = (state: "none" | "ok" | "foreign" | "unconfirmed"): KeyUse => ({
     key: state === "ok" ? "k" : null,
     state,
     host: state === "foreign" ? "api.openai.com" : "",
@@ -245,6 +274,13 @@ describe("before any request", () => {
     expect(r?.message).toContain("api.openai.com");
     expect(r?.message).toContain("Mistral");
     expect(testPrecheck(s, use("foreign"), false, "Ollama")).toBeNull();
+  });
+
+  it("says when a saved key is not confirmed for this address", () => {
+    const r = testPrecheck(s, { ...use("unconfirmed"), host: "https://api.mistral.ai" }, true, "Mistral");
+    expect(r?.kind).toBe("unconfirmedKey");
+    expect(r?.message).toContain("https://api.mistral.ai");
+    expect(testPrecheck(s, use("unconfirmed"), false, "Ollama")).toBeNull();
   });
 
   it("builds the small request with the import's request code", () => {

@@ -41,14 +41,14 @@ export function endpointValid(url: string): boolean {
 }
 
 /**
- * Ready to use: a model, a valid address, and a key where one is needed. `needsKey` comes from the recognised preset
- * (aiKeyNeeded in src/aiPresets.ts); without it the old rule applies: a key is optional for an OpenAI-compatible
- * address of the user's own.
+ * Ready to use: a model, a valid address, and a key where one is needed. `needsKey` comes from the recognised address
+ * (aiKeyNeeded in src/aiPresets.ts): a key is optional only for a local preset or an OpenAI-compatible address of the
+ * user's own.
  */
-export function aiReady(s: AiSettings, hasKey: boolean, needsKey?: boolean): boolean {
+export function aiReady(s: AiSettings, hasKey: boolean, needsKey: boolean): boolean {
   if (!s.model.trim() || !endpointValid(s.endpoint)) return false;
   if (hasKey) return true;
-  return needsKey === undefined ? s.provider === "openai" && !!s.endpoint.trim() : !needsKey;
+  return !needsKey;
 }
 
 export const INSTRUCTIONS = [
@@ -160,10 +160,10 @@ export function errorDetail(json: unknown): string {
 
 const MODEL_WORDS =
   /(model.*(not found|not exist|does not exist|unknown|invalid|not supported|unavailable|decommissioned|not a valid|no longer))|((unknown|invalid|no such|unsupported|not a valid) model)|^model:/i;
-const KEY_WORDS = /api[ _-]?key|x-api-key|authenticat|unauthori[sz]ed|(invalid|incorrect|wrong).*(key|token)/i;
+const KEY_WORDS = /\b(api[ _-]?key|x-api-key|(auth|access|bearer)[ _-]?token|bearer)\b/i;
 const LIMIT_WORDS =
   /credit balance|exceeded.*quota|quota.*exceeded|insufficient[ _](quota|credit|funds|balance)|billing/i;
-const GENERIC = /^(forbidden|not found|404.*|bad request)?$/i;
+const GENERIC = /^(forbidden|unauthori[sz]ed|not found|404.*|bad request)?$/i;
 
 /** What an error answer means; one place for the import and the connection test. `detail`: the provider's words. */
 export function aiError(status: number, json: unknown): { kind: AiErrorKind; detail: string } {

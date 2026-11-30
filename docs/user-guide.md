@@ -330,13 +330,13 @@ Settings → Better Cooking. Some rows only appear when they matter: **Instant f
 | **AI key**                              | Own AI: your key, stored on this device only. Leave empty for your own server without a key.                                                                                    |
 | **Test connection**                     | Own AI: sends one tiny request to the address above, only when you click, and says whether it works.                                                                            |
 
-Tokens and keys are entered once per device. They are not synced and are only sent to the service they belong to (the AI key only to the host it was saved for).
+Tokens and keys are entered once per device. They are not synced and are only sent to the service they belong to (the AI key only to the address it was saved for).
 
 ## Setting up your own AI
 
 Settings → Better Cooking → **Own AI**:
 
-1. Choose your **Provider**. Better Cooking fills in the address and suggests a model; both stay editable below. Under the list it says whether the provider needs a key, with a link to where you get one (the link opens only when you click it). Choosing another provider replaces address and model with that provider's suggestion (your own entries are kept only under "Other / own server"). The key is bound to the provider it was saved for: after a switch, Better Cooking does not send the old key to the new provider; the settings and the test ask you for the new key. Providers with a local server (Ollama, LM Studio) need no key and no account, only the program running on your computer.
+1. Choose your **Provider**. Better Cooking fills in the address and suggests a model; both stay editable below. Under the list it says whether the provider needs a key, with a link to where you get one (the link opens only when you click it). Choosing another provider replaces address and model with that provider's suggestion (your own entries are kept only under "Other / own server"). The key is bound to the provider it was saved for (address and scheme; a key saved by an older version is bound to the address in your settings, or you are asked to confirm it with **Confirm** if a provider was already chosen or the key looks like another provider's; update Better Cooking on all your devices, because older versions send the key to whatever address is in the settings): after a switch, Better Cooking does not send the old key to the new provider; the settings and the test ask you for the new key. Providers with a local server (Ollama, LM Studio) need no key and no account, only the program running on your computer.
 2. Paste your **AI key** (not for a local server). It is stored on this device only.
 3. Click **Test connection**. It sends one tiny request, no recipe, and answers in plain words: works; key rejected; model unknown at this provider; address not found or not reachable; the AI answered but not with JSON (try another model). Nothing is sent before you click.
 4. Choose **Own AI** under **Processor** (or leave **Automatic**, which uses it if nothing else is set up).

@@ -2,6 +2,7 @@
 import { AbstractInputSuggest, App as ObsidianApp, Notice, normalizePath, Setting, TFolder } from "obsidian";
 import type BetterCookingPlugin from "./main";
 import { DEFAULT_FOLDER, cleanFolder, folderMissing } from "./folder";
+import { trySetSecret } from "./secretStore";
 import { tr } from "./i18n";
 
 /** One row: name and description for rendering and search, `render` adds the controls (what it returns is ignored: a
@@ -83,13 +84,9 @@ export function secretRow(
         remove?.toggle(stored);
       };
       const store = (value: string, notice?: string) => {
-        try {
-          st.setSecret(id, value);
+        if (trySetSecret(st, id, value, after)) {
           if (notice) new Notice(notice);
-        } catch {
-          if (value) new Notice(tr("setSecretFailed", { name }));
-        }
-        after?.(value);
+        } else if (value) new Notice(tr("setSecretFailed", { name }));
         void ctx.plugin.save({});
         describe();
         ctx.refresh();

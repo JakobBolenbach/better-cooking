@@ -427,6 +427,10 @@ export const de = {
   aiTestOk: "Funktioniert: Die KI hat mit JSON geantwortet.",
   aiTestNeedModel: "Trag zuerst ein Modell ein.",
   aiTestNeedKey: "Trag zuerst den KI-Schlüssel ein.",
+  aiKeyUnconfirmed: "Ein Schlüssel ist gespeichert, aber nicht für {host} bestätigt. Dort verwenden?",
+  aiTestUnconfirmed:
+    "Der gespeicherte Schlüssel ist für {host} nicht bestätigt. Bestätige ihn beim Anbieter oder gib den Schlüssel neu ein.",
+  setAiConfirm: "Bestätigen",
   aiKeyForeign: "Der gespeicherte Schlüssel gehört zu {host}. Gib den Schlüssel für {name} ein.",
   setAiLocalPhone:
     "Auf Handy oder Tablet ist localhost das Gerät selbst: Nimm stattdessen die Adresse deines Computers (z. B. http://192.168.1.20:11434/v1).",
