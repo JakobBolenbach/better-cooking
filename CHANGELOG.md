@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [1.0.4] - 2026-11-30
+
+Fixes after the listing: tablet buttons, list notes with another spelling, a hidden review that blocked feedback, and a clearer "Fetch again" dialog.
+
 ### Fixed
 
 - A waiting improvement whose recipe lost its job ID no longer blocks feedback with a hint to a banner that is not there; it stays where it is and counts again when the job ID is back, a new feedback or improvement turns it into a card, and deleting a recipe also removes it (#146).
