@@ -1,6 +1,6 @@
 // What the host (the plugin, or the preview) gives the first-start guide (#195): the settings it shows and what it
 // writes. The writing goes through the same functions as the settings tab (src/setupService.ts).
-import type { ImportWay, SetupStep } from "../setup";
+import type { AiDraft, ImportWay, SetupStep } from "../setup";
 import type { FolderCount } from "../setupFolders";
 import type { LanguageSetting, NoteLangSetting } from "../i18n";
 import type { KeyUse } from "../aiKeyBinding";
@@ -21,6 +21,8 @@ export interface AiSummary {
   host: string;
   /** The AI can be used now: key (if needed), model and address are there. */
   ready: boolean;
+  /** The model that is set (may be empty). */
+  model: string;
 }
 
 export interface SetupHost {
@@ -37,8 +39,11 @@ export interface SetupHost {
   way: ImportWay;
   /** The folders in the order the guide shows them; asked for while the folder step is shown. */
   folders: () => FolderChoice[];
-  /** The default folder `Recipes` does not exist yet, and the recipe folder is missing or another one: the guide offers to create this one. */
-  createOffer: () => string | null;
+  /**
+   * A folder the guide offers to create and use: the folder of the settings when it does not exist, else the default
+   * `Recipes` when the folder of the settings holds no recipes (`total`) and the default does not exist. Null: no offer.
+   */
+  createOffer: (total: number) => string | null;
   /** Asked for while the AI step is shown. */
   ai: () => AiSummary;
   setLanguage: (l: LanguageSetting) => void;
@@ -47,14 +52,15 @@ export interface SetupHost {
   setFolder: (path: string, create?: boolean) => Promise<boolean>;
   /** "Without AI" was chosen over another way: write the processor "none" (nothing when it already is that way). */
   useNone: () => void;
-  /** Applies the provider, the key typed in the step (stored on this device only) and, for a provider without a suggested model, the model. */
-  saveAi: (draft: { preset: string; key: string; model?: string }) => Promise<void>;
   /** The saved key is confirmed for the address now in the settings. */
   confirmKey: () => void;
-  /** The connection test: one tiny request, only when the user presses the button. */
-  testAi: () => Promise<TestResult>;
-  /** "Use this AI": writes the processor "ai" if the AI can be used; false if it cannot. */
-  useAi: () => boolean;
+  /** The connection test for what the draft stands for: one tiny request to its address, only on the button, nothing is saved. */
+  testAi: (draft: AiDraft) => Promise<TestResult>;
+  /**
+   * "Use this AI": saves provider, model and key and makes the own AI the way of importing, but only when it can be used
+   * (a model, and a key typed or saved for that address unless none is needed). False: nothing was written.
+   */
+  useAi: (draft: AiDraft) => Promise<boolean>;
   /** Creates the example recipe in the recipe folder and returns its path. */
   addExample: () => Promise<{ ok: true; path: string } | { ok: false; message: string }>;
   /** Opens Obsidian's settings on the Better Cooking tab. */

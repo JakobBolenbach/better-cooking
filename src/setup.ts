@@ -1,7 +1,7 @@
 // The first-start guide (#195), pure rules: when it is due, which way of importing the settings mean, which settings a
 // choice writes and which steps the guide has. Tests in tests/setup.test.ts. The page is src/ui/setupPage.tsx, what it
 // writes is src/setupService.ts.
-import { currentPreset, presetById, presetSettings, OTHER_PRESET } from "./aiPresets";
+import { currentPreset, presetById, OTHER_PRESET } from "./aiPresets";
 import type { AiProvider } from "./ai";
 import type { Processor, Ready } from "./processor";
 
@@ -45,9 +45,12 @@ export function processorForWay(way: ImportWay, current: Processor, ready: Ready
   return null;
 }
 
-/** Step "Your own AI" ends with "Use this AI": the setting is written only when the AI can be used. */
-export const aiUseWay = (current: Processor, aiReady: boolean): Processor | null =>
-  aiReady && current !== "ai" ? "ai" : null;
+/**
+ * "Use this AI" makes the own AI the way of importing, with the settings as they are after saving (`ready`). A way that
+ * already means the own AI stays as it is: "Automatic" with a ready AI is not changed to "ai".
+ */
+export const aiUseWay = (current: Processor, ready: Ready): Processor | null =>
+  importWay(current, ready) === "ai" ? null : "ai";
 
 /** The steps of the guide; "ai" only when the own AI was chosen. */
 export type SetupStep = "welcome" | "recipes" | "imports" | "ai" | "first";
@@ -63,19 +66,48 @@ export function stepPosition(step: SetupStep, way: ImportWay) {
   return { n: i + 1, of: steps.length, back: steps[i - 1], next: steps[i + 1] };
 }
 
-/**
- * The settings written when a provider was chosen in the guide (null: nothing). A preset fills address and model, but
- * only when the choice differs from what the settings show or no model is set yet, so a model the user typed stays.
- */
-export function aiPresetWrite(
-  s: { aiPreset?: string; aiProvider: AiProvider; aiEndpoint: string; aiModel: string },
-  chosen: string,
-): ReturnType<typeof presetSettings> | null {
-  const preset = presetById(chosen);
-  if (!preset || preset.id === OTHER_PRESET) return null;
-  if (currentPreset(s).id === preset.id && s.aiModel.trim()) return null;
-  return presetSettings(preset);
+/** The settings of the own AI the guide looks at. */
+export interface AiFields {
+  aiPreset: string;
+  aiProvider: AiProvider;
+  aiEndpoint: string;
+  aiModel: string;
 }
+
+/** What the AI step holds: the provider chosen, a key typed (never saved before "Use this AI") and a typed model. */
+export interface AiDraft {
+  preset: string;
+  key: string;
+  model?: string;
+}
+
+/**
+ * The settings the draft stands for, without writing anything. Like the settings tab: another provider brings its address
+ * and suggested model. The same provider keeps what is set (also a model typed in the settings); a missing model is the
+ * suggestion, or, for a provider without one (LM Studio), the model typed in the guide. "Other" and unknown ids change nothing.
+ */
+export function aiCandidate(s: AiFields, draft: Pick<AiDraft, "preset" | "model">): AiFields {
+  const preset = presetById(draft.preset);
+  if (!preset || preset.id === OTHER_PRESET) return { ...s };
+  const same = currentPreset(s).id === preset.id;
+  const typed = draft.model?.trim() ?? "";
+  const kept = same ? s.aiModel.trim() : "";
+  const model = preset.model ? kept || preset.model : typed || kept;
+  return same
+    ? { ...s, aiModel: model }
+    : { aiPreset: preset.id, aiProvider: preset.provider, aiEndpoint: preset.endpoint, aiModel: model };
+}
+
+/** What has to be written for the draft (null: nothing): a changed provider writes all four fields, the same one only a changed model. */
+export function aiPresetWrite(s: AiFields, draft: Pick<AiDraft, "preset" | "model">): Partial<AiFields> | null {
+  const c = aiCandidate(s, draft);
+  if (c.aiPreset !== s.aiPreset || c.aiProvider !== s.aiProvider || c.aiEndpoint !== s.aiEndpoint) return { ...c };
+  return c.aiModel === s.aiModel ? null : { aiModel: c.aiModel };
+}
+
+/** "Use this AI" needs a model, and a key typed or saved for this very address, unless the provider needs none. */
+export const aiUsable = (o: { needsKey: boolean; typedKey: boolean; keyState: string; model: string }): boolean =>
+  !!o.model.trim() && (!o.needsKey || o.typedKey || o.keyState === "ok");
 
 /** Where the guide links to; opened only when the user clicks. */
 export const USER_GUIDE_URL = "https://github.com/JakobBolenbach/better-cooking/blob/main/docs/user-guide.md";

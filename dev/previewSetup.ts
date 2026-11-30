@@ -11,6 +11,8 @@ import { stepsFor, type ImportWay, type SetupStep } from "../src/setup";
 import type { SetupHost } from "../src/ui/setupHost";
 import { toast } from "./previewToast";
 
+const LOCAL = ["ollama", "lmstudio"];
+
 export function previewSetup(o: {
   mode: string | null;
   existing: boolean;
@@ -61,13 +63,14 @@ export function previewSetup(o: {
       if (!all.some((f) => f.path === st.folder)) all.push({ path: st.folder, recipes: 0, exists: false });
       return rankFolders(all, st.folder).map((c) => ({ ...c, exists: all.find((f) => f.path === c.path)!.exists }));
     },
-    createOffer: () => (o.folderMissing && st.folder === "Recipes" ? "Recipes" : null),
+    createOffer: (total) => (o.folderMissing && st.folder === "Recipes" && total >= 0 ? "Recipes" : null),
     ai: () => ({
       preset: st.preset,
-      needsKey: !["ollama", "lmstudio"].includes(st.preset),
+      needsKey: !LOCAL.includes(st.preset),
       state: st.key === "ok" ? "ok" : "none",
       host: "",
       ready: st.key === "ok",
+      model: "",
     }),
     setLanguage: (l) => {
       st.language = l;
@@ -88,24 +91,21 @@ export function previewSetup(o: {
       st.way = "none";
       again();
     },
-    saveAi: ({ preset, key }) => {
-      if (preset !== st.preset) st.key = "none";
-      st.preset = preset;
-      if (key) st.key = "ok";
-      again();
-      return Promise.resolve();
-    },
     confirmKey: () => undefined,
-    testAi: async () => {
+    testAi: async (draft) => {
       await new Promise((r) => window.setTimeout(r, 700));
-      const ok = st.key === "ok" || ["ollama", "lmstudio"].includes(st.preset);
+      const ok = !!draft.key || (draft.preset === st.preset && st.key === "ok") || LOCAL.includes(draft.preset);
       return { ok, kind: ok ? "ok" : "needKey", message: ok ? tr("aiTestOk") : tr("aiTestNeedKey") };
     },
-    useAi: () => {
-      const ready = st.key === "ok" || ["ollama", "lmstudio"].includes(st.preset);
-      if (ready) st.way = "ai";
-      again();
-      return ready;
+    useAi: (draft) => {
+      const ok = !!draft.key || (draft.preset === st.preset && st.key === "ok") || LOCAL.includes(draft.preset);
+      if (ok) {
+        st.preset = draft.preset;
+        st.key = draft.key ? "ok" : st.key;
+        st.way = "ai";
+        again();
+      }
+      return Promise.resolve(ok);
     },
     addExample: () => {
       const recipe = exampleRecipe(o.noteLang);

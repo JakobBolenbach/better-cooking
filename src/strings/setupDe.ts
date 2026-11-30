@@ -5,19 +5,18 @@ export const setupDe = {
   setupSettingsName: "Einrichtung",
   setupSettingsDesc:
     "Führt dich noch einmal durch das Wichtigste: Sprache, Rezeptordner, Import und dein erstes Rezept. Die Einstellungen bleiben, wie sie sind, bis du etwas änderst.",
-  setupSettingsButton: "Einrichtung starten",
+  setupSettingsButton: "Einrichtung noch einmal starten",
   setupTitle: "Better Cooking einrichten",
   setupStep: "Schritt {n} von {of}",
   setupSkipAll: "Einrichtung überspringen",
   setupSkipStep: "Überspringen",
   setupDone: "Fertig",
   setupCurrent: "Aktuell",
-  setupSteps: "Schritte der Einrichtung",
   setupLater: "Später",
 
   setupWelcomeTitle: "Willkommen bei Better Cooking",
   setupWelcomeText:
-    "Better Cooking macht aus den Rezeptnotizen in deinem Tresor eine Küche: stöbern und suchen, Schritt für Schritt mit Timern kochen, die Woche planen und von einer Liste einkaufen. Ein paar kurze Entscheidungen, alle später in den Einstellungen änderbar.",
+    "Better Cooking macht aus den Rezeptnotizen in deinem Vault eine Küche: stöbern und suchen, Schritt für Schritt mit Timern kochen, die Woche planen und von einer Liste einkaufen. Ein paar kurze Entscheidungen, alle später in den Einstellungen änderbar.",
   setupWelcomeReturning:
     "Du nutzt Better Cooking schon. Hier siehst du, was eingerichtet ist und was noch möglich ist. Es ändert sich nichts, solange du nichts wählst.",
 
@@ -32,8 +31,8 @@ export const setupDe = {
   setupFolderOptionOne: "{path} (1 Rezept)",
   setupFolderOptionNone: "{path} (leer)",
   setupFolderOptionMissing: "{path} (noch nicht angelegt)",
-  setupFolderTop: "Oberste Ebene des Tresors",
-  setupCreateFolder: "Ordner {path} anlegen",
+  setupFolderTop: "Oberste Ebene des Vaults",
+  setupCreateFolder: "Ordner {path} anlegen und verwenden",
   setupFolderFailed: "Der Ordner konnte nicht angelegt werden.",
   setupNoteLanguageHint:
     "Was Better Cooking in neue Notizen schreibt: Feldnamen, Überschriften und Statuswörter. Gelesen werden immer beide Sprachen.",
@@ -46,7 +45,7 @@ export const setupDe = {
   setupWayAi: "Deine eigene KI",
   setupWayAiText:
     "Jeder KI-Anbieter mit deinem eigenen Schlüssel: OpenAI, Anthropic, Gemini, Mistral, ein lokales Modell und mehr. Du zahlst den Anbieter oder nutzt sein Gratis-Kontingent. Der Rezepttext geht beim Import an diesen Anbieter.",
-  setupWayProcessor: "Ein Verarbeiter",
+  setupWayProcessor: "Claude oder GitHub",
   setupWayProcessorText:
     "Eine Claude-Routine oder eine GitHub Action, die du schon nutzt. Sie liest das Rezept für dich und liefert die Notiz über Git. Dafür braucht es Tokens und etwas Einrichtung, deshalb geschieht das in den Einstellungen.",
   setupWayProcessorGuide: "So richtest du ihn ein",
@@ -55,18 +54,19 @@ export const setupDe = {
   setupWayKeeps: "Deine bisherige Einrichtung bleibt gespeichert, Importe nutzen sie dann aber nicht mehr.",
 
   setupAiTitle: "Deine eigene KI",
-  setupAiText: "Wähle deinen Anbieter, füge deinen Schlüssel ein und teste ihn. Vor dem Test wird nichts gesendet.",
+  setupAiText:
+    "Wähle deinen Anbieter und füge deinen Schlüssel ein. „Testen“ schickt eine winzige Anfrage an den Anbieter, ohne etwas zu speichern. Vor einem Klick wird nichts gesendet oder gespeichert.",
   setupAiCurrent: "Aktuell eingerichtet: {name}, {key}.",
   setupAiKeySaved: "Schlüssel gespeichert",
   setupAiKeyNone: "noch kein Schlüssel",
   setupAiKeyNotNeeded: "kein Schlüssel nötig",
   setupAiOwnServer: "Deinen eigenen Server richtest du in den Einstellungen ein.",
-  setupAiNotReady: "Trage zuerst den Schlüssel ein und teste ihn, oder wähle „Später“.",
+  setupAiNotReady: "Es fehlt noch der Schlüssel oder das Modell. Trage sie ein und teste, oder wähle „Später“.",
   setupAiUse: "Diese KI verwenden",
-  setupAiKeepsWay: "Mit „Später“ bleibt dein bisheriger Importweg, wie er ist.",
+  setupAiKeepsWay: "„Später“ und „Zurück“ speichern nichts, dein bisheriger Importweg bleibt, wie er ist.",
 
   setupFirstTitle: "Dein erstes Rezept",
-  setupFirstText: "Hol dir jetzt ein Rezept in den Tresor oder sieh dich erst einmal um.",
+  setupFirstText: "Hol dir jetzt ein Rezept in den Vault oder sieh dich erst einmal um.",
   setupFirstHaveMany: "Du hast schon {n} Rezepte.",
   setupFirstHaveOne: "Du hast schon 1 Rezept.",
   setupFirstImportTitle: "Ein Rezept aus dem Netz",
@@ -88,6 +88,6 @@ export const setupDe = {
   setupFindPlan: "Wochenplan: der Kalender in der Seitenleiste.",
   setupFindTimers: "Timer: im Kochmodus eine Zeit im Schritt antippen. Sie laufen in der Blase weiter.",
   setupFindSettings:
-    "Einstellungen: Obsidian, Einstellungen, Better Cooking. Der Befehl „Einrichtung noch einmal starten“ bringt diese Seite zurück.",
+    "Einstellungen: Einstellungen → Better Cooking. Der Befehl „Einrichtung noch einmal starten“ bringt diese Seite zurück.",
   setupFindGuide: "Benutzerhandbuch lesen",
 };

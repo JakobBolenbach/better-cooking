@@ -2,12 +2,26 @@
 // follows it (the import dialog, the example recipe). The guide counts as seen when it is left, however it was left.
 import { useEffect, useRef } from "preact/hooks";
 import type { Page } from "./pages";
+import type { AppProps } from "./appProps";
 import type { SetupHost } from "./setupHost";
 import type { SetupPageProps, SetupThen } from "./setupPage";
 
-/** The page the view opens on: the guide while it is due. */
-export const firstPage = (host: SetupHost | undefined, start?: Page): Page =>
-  start ?? (host?.due ? "setup" : "overview");
+/**
+ * The page the view opens on: the guide while it is due, unless something asked for another page (a command, a notice of a
+ * timer, the import command, a preview start). Then the guide is not shown and not counted as seen; it stays due.
+ */
+export function firstPage(host: SetupHost | undefined, start?: AppProps["start"], goto?: AppProps["goto"]): Page {
+  const asked = !!(
+    goto ||
+    start?.page ||
+    start?.recipe ||
+    start?.importRecipe ||
+    start?.search ||
+    start?.view ||
+    start?.news
+  );
+  return start?.page ?? (host?.due && !asked ? "setup" : "overview");
+}
 
 export function useSetup(o: {
   host?: SetupHost;

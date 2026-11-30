@@ -6,14 +6,13 @@ export const setupEn: Record<keyof typeof setupDe, string> = {
   setupSettingsName: "First-start guide",
   setupSettingsDesc:
     "Walks you through the essentials again: language, recipe folder, how imports work and your first recipe. Your settings stay as they are until you change something.",
-  setupSettingsButton: "Run the setup",
+  setupSettingsButton: "Run the setup again",
   setupTitle: "Set up Better Cooking",
   setupStep: "Step {n} of {of}",
   setupSkipAll: "Skip setup",
   setupSkipStep: "Skip",
   setupDone: "Done",
   setupCurrent: "Current",
-  setupSteps: "Steps of the setup",
   setupLater: "Later",
 
   setupWelcomeTitle: "Welcome to Better Cooking",
@@ -34,7 +33,7 @@ export const setupEn: Record<keyof typeof setupDe, string> = {
   setupFolderOptionNone: "{path} (empty)",
   setupFolderOptionMissing: "{path} (not created yet)",
   setupFolderTop: "Top level of the vault",
-  setupCreateFolder: "Create the folder {path}",
+  setupCreateFolder: "Create and use the folder {path}",
   setupFolderFailed: "The folder could not be created.",
   setupNoteLanguageHint:
     "What Better Cooking writes into new notes: field names, headings and status words. It reads both languages either way.",
@@ -47,7 +46,7 @@ export const setupEn: Record<keyof typeof setupDe, string> = {
   setupWayAi: "Your own AI",
   setupWayAiText:
     "Any AI provider with your own key: OpenAI, Anthropic, Gemini, Mistral, a local model and more. You pay the provider or use its free tier. The recipe text is sent to that provider when you import.",
-  setupWayProcessor: "A processor",
+  setupWayProcessor: "Claude or GitHub",
   setupWayProcessorText:
     "A Claude routine or a GitHub Action that you already use. It reads the recipe for you and delivers the note through Git. It needs tokens and a bit of setup, so it is done in the settings.",
   setupWayProcessorGuide: "How to set it up",
@@ -56,15 +55,16 @@ export const setupEn: Record<keyof typeof setupDe, string> = {
   setupWayKeeps: "Your current setup stays saved, but imports will no longer use it.",
 
   setupAiTitle: "Your own AI",
-  setupAiText: "Choose your provider, paste your key and test it. Nothing is sent before you press Test.",
+  setupAiText:
+    "Choose your provider and paste your key. Test sends one tiny request to the provider without saving anything. Nothing is sent or saved before you click.",
   setupAiCurrent: "Set up now: {name}, {key}.",
   setupAiKeySaved: "key saved",
   setupAiKeyNone: "no key yet",
   setupAiKeyNotNeeded: "no key needed",
   setupAiOwnServer: "You set up your own server in the settings.",
-  setupAiNotReady: "Enter the key and test it first, or choose Later.",
+  setupAiNotReady: "The key or the model is still missing. Enter it and test, or choose Later.",
   setupAiUse: "Use this AI",
-  setupAiKeepsWay: "With Later your current way of importing stays as it is.",
+  setupAiKeepsWay: "Later and Back save nothing; your current way of importing stays as it is.",
 
   setupFirstTitle: "Your first recipe",
   setupFirstText: "Bring a recipe into your vault now, or look around first.",
@@ -88,7 +88,6 @@ export const setupEn: Record<keyof typeof setupDe, string> = {
   setupFindShopping: "Shopping list: the cart in the sidebar. You add the ingredients from a recipe's page.",
   setupFindPlan: "Meal plan: the calendar in the sidebar.",
   setupFindTimers: "Timers: in cooking mode tap a time in a step. They keep running in the bubble.",
-  setupFindSettings:
-    'Settings: Obsidian, Settings, Better Cooking. The command "Run the setup again" brings this page back.',
+  setupFindSettings: 'Settings: Settings → Better Cooking. The command "Run the setup again" brings this page back.',
   setupFindGuide: "Read the user guide",
 };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countRecipes, looksLikeRecipe, rankFolders, type NoteInfo } from "../src/setupFolders";
+import { countRecipes, folderChoices, looksLikeRecipe, rankFolders, type NoteInfo } from "../src/setupFolders";
 import { FIELD_PRESETS, makeNoteFormat } from "../src/noteFormat";
 
 const recipe = (path: string, type = "recipe"): NoteInfo => ({ path, frontmatter: { type } });
@@ -100,5 +100,38 @@ describe("rankFolders", () => {
     const before = JSON.stringify(counts);
     rankFolders(counts, "Z");
     expect(JSON.stringify(counts)).toBe(before);
+  });
+});
+
+describe("folderChoices", () => {
+  const ranked = [
+    { path: "Cooking", recipes: 34 },
+    { path: "Soups", recipes: 2 },
+    { path: "Notes", recipes: 0 },
+    { path: "Zed", recipes: 0 },
+  ];
+  it("offers folders with recipes, the current folder and the default one, also when it does not exist", () => {
+    expect(folderChoices(ranked, "Notes", "Recipes").map((c) => c.path)).toEqual([
+      "Cooking",
+      "Soups",
+      "Notes",
+      "Recipes",
+    ]);
+  });
+  it("does not offer the default twice", () => {
+    expect(
+      folderChoices([...ranked, { path: "Recipes", recipes: 0 }], "Cooking", "Recipes").map((c) => c.path),
+    ).toEqual(["Cooking", "Soups", "Recipes"]);
+  });
+  it("is capped, and the current and the default folder always stay", () => {
+    const many = [
+      ...Array.from({ length: 80 }, (_, i) => ({ path: `F${String(i).padStart(2, "0")}`, recipes: 90 - i })),
+      { path: "Mine", recipes: 0 },
+    ];
+    const out = folderChoices(many, "Mine", "Recipes", 50);
+    expect(out).toHaveLength(50);
+    expect(out.map((c) => c.path)).toContain("Mine");
+    expect(out.map((c) => c.path)).toContain("Recipes");
+    expect(out[0].path).toBe("F00");
   });
 });

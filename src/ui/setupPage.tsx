@@ -22,6 +22,7 @@ export interface SetupPageProps {
 export function SetupPage(p: SetupPageProps) {
   const [step, setStep] = useState<SetupStep>(p.host.startStep ?? "welcome");
   const [way, setWay] = useState<ImportWay>(p.host.startStep === "ai" ? "ai" : p.host.way);
+  const [touched, setTouched] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const first = useRef(true);
   const pos = stepPosition(step, way);
@@ -64,7 +65,17 @@ export function SetupPage(p: SetupPageProps) {
       <section class="rz-setup-schritt" aria-labelledby="rz-setup-ueberschrift">
         {step === "welcome" && <WelcomeStep {...common} />}
         {step === "recipes" && <RecipesStep {...common} total={p.total} />}
-        {step === "imports" && <ImportsStep {...common} way={way} onWay={setWay} />}
+        {step === "imports" && (
+          <ImportsStep
+            {...common}
+            way={way}
+            touched={touched}
+            onWay={(w) => {
+              setTouched(true);
+              setWay(w);
+            }}
+          />
+        )}
         {step === "ai" && <AiStep {...common} />}
         {step === "first" && <FirstStep {...common} total={p.total} onDone={p.onDone} />}
       </section>

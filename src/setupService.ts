@@ -5,15 +5,24 @@
 import { Notice } from "obsidian";
 import type BetterCookingPlugin from "./main";
 import { AI_KEY_ID } from "./ai";
-import { testConnection } from "./aiImport";
-import { aiKeyNeeded, currentPreset, presetName } from "./aiPresets";
+import { keyOrigin } from "./aiKeyBinding";
+import { aiKeyNeeded, currentPreset } from "./aiPresets";
 import { exampleRecipe } from "./exampleRecipe";
 import { errorText } from "./failedText";
 import { DEFAULT_FOLDER, folderMissing } from "./folder";
 import { tr } from "./i18n";
 import { saveRecipe } from "./localImport";
-import { SETUP_VERSION, aiPresetWrite, aiUseWay, importWay, processorForWay, setupDue } from "./setup";
-import { countRecipes, rankFolders, type NoteInfo } from "./setupFolders";
+import {
+  SETUP_VERSION,
+  aiCandidate,
+  aiPresetWrite,
+  aiUsable,
+  aiUseWay,
+  importWay,
+  processorForWay,
+  setupDue,
+} from "./setup";
+import { countRecipes, folderChoices, rankFolders, type NoteInfo } from "./setupFolders";
 import { storeSecret } from "./secretSave";
 import { openSettingsTab } from "./settingsDialog";
 import type { SetupHost } from "./ui/setupHost";
@@ -25,6 +34,9 @@ export class SetupService {
     /** `isNewInstall` (src/installState.ts), decided once at start. */
     private newInstall: boolean,
   ) {}
+
+  /** A view that is being built for a request (src/main.ts `open`) does not start on the guide. */
+  quiet = false;
 
   /** The guide has not been seen (or only an older version of it): it opens by itself, and "what is new" waits. */
   due(): boolean {
@@ -41,7 +53,7 @@ export class SetupService {
     const vault = p.app.vault;
     const exists = (path: string) => !folderMissing(path, !!vault.getFolderByPath(path));
     return {
-      due: this.due(),
+      due: this.due() && !this.quiet,
       returning: !this.newInstall,
       language: p.settings.language,
       noteFormat: p.settings.noteFormat,
@@ -63,12 +75,13 @@ export class SetupService {
           .map((f) => f.path)
           .filter((path) => path !== "/");
         const counts = countRecipes(notes, folders, (path) => p.lists.isListNote(path), p.noteFormat().fields);
-        return rankFolders(counts, p.settings.folder).map((c) => ({ ...c, exists: exists(c.path) }));
+        const ranked = rankFolders(counts, p.settings.folder);
+        return folderChoices(ranked, p.settings.folder, DEFAULT_FOLDER).map((c) => ({ ...c, exists: exists(c.path) }));
       },
-      createOffer: () => {
+      createOffer: (total) => {
         const folder = p.settings.folder;
         if (!exists(folder)) return folder;
-        return folder !== DEFAULT_FOLDER && !exists(DEFAULT_FOLDER) ? DEFAULT_FOLDER : null;
+        return total === 0 && folder !== DEFAULT_FOLDER && !exists(DEFAULT_FOLDER) ? DEFAULT_FOLDER : null;
       },
       ai: () => {
         const use = p.aiKeyUse();
@@ -78,6 +91,7 @@ export class SetupService {
           state: use.state,
           host: use.host,
           ready: p.aiAvailable(),
+          model: p.settings.aiModel,
         };
       },
       setLanguage: (language) => void p.save({ language }),
@@ -96,33 +110,41 @@ export class SetupService {
         const next = processorForWay("none", p.settings.processor, p.processorInfo().ready);
         if (next) void p.save({ processor: next });
       },
-      saveAi: async ({ preset, key, model }) => {
-        const write = aiPresetWrite(p.settings, preset);
-        if (write) await p.save(write);
-        // A preset without a suggested model (LM Studio): the model the user typed.
-        if (model && !p.settings.aiModel.trim()) await p.save({ aiModel: model });
-        // After the provider is set, so the key is bound to the address it is saved for (src/aiKeyBinding.ts).
-        if (key)
-          storeSecret(
-            p,
-            AI_KEY_ID,
-            tr("setAiKey"),
-            key,
-            (v) => p.bindAiKey(!!v),
-            tr("setSecretStored", { name: tr("setAiKey") }),
-          );
-      },
       confirmKey: () => {
         p.bindAiKey(true);
         void p.save({});
       },
-      testAi: () =>
-        testConnection(p.ai(), p.aiKeyUse(), aiKeyNeeded(p.settings), presetName(currentPreset(p.settings))),
-      useAi: () => {
-        const ready = p.aiAvailable();
-        const next = aiUseWay(p.settings.processor, ready);
-        if (next) void p.save({ processor: next });
-        return ready;
+      testAi: (draft) => p.testAi({ fields: aiCandidate(p.settings, draft), key: draft.key }),
+      useAi: async (draft) => {
+        const fields = aiCandidate(p.settings, draft);
+        const ai = { provider: fields.aiProvider, endpoint: fields.aiEndpoint, model: fields.aiModel };
+        const usable = aiUsable({
+          needsKey: aiKeyNeeded(fields),
+          typedKey: !!draft.key,
+          keyState: p.aiKeyUse(ai, fields.aiPreset).state,
+          model: fields.aiModel,
+        });
+        if (!usable) return false;
+        const write = aiPresetWrite(p.settings, draft);
+        if (write) await p.save(write);
+        if (draft.key) {
+          const origin = keyOrigin(ai);
+          // The key is bound to the address of the chosen provider, and only if the settings are that address now.
+          const stored = storeSecret(
+            p,
+            AI_KEY_ID,
+            tr("setAiKey"),
+            draft.key,
+            () => {
+              if (origin && keyOrigin(p.ai()) === origin) p.bindAiKey(true);
+            },
+            tr("setSecretStored", { name: tr("setAiKey") }),
+          );
+          if (!stored) return false;
+        }
+        const next = aiUseWay(p.settings.processor, p.processorInfo().ready);
+        if (next) await p.save({ processor: next });
+        return true;
       },
       addExample: async () => {
         try {

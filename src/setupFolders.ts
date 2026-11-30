@@ -71,3 +71,21 @@ export function rankFolders(counts: readonly FolderCount[], current: string): Fo
       (nameKey(a.path) < nameKey(b.path) ? -1 : nameKey(a.path) > nameKey(b.path) ? 1 : 0),
   );
 }
+
+/**
+ * The folders the select offers: those with recipe notes, the folder of the settings and the default one (also when it
+ * does not exist yet), in the order of `ranked`, at most `max` like the settings tab's suggestions (these two always stay).
+ */
+export function folderChoices(
+  ranked: readonly FolderCount[],
+  current: string,
+  fallback: string,
+  max = 50,
+): FolderCount[] {
+  const must = (c: FolderCount) => c.path === current || c.path === fallback;
+  const base = ranked.filter((c) => c.recipes > 0 || must(c));
+  const all = base.some((c) => c.path === fallback) ? base : [...base, { path: fallback, recipes: 0 }];
+  const room = Math.max(0, max - all.filter(must).length);
+  let free = room;
+  return all.filter((c) => must(c) || free-- > 0);
+}

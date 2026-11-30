@@ -3800,10 +3800,8 @@ settings:
   font-weight: 600;
   overflow-wrap: anywhere;
 }
-.rz-setup-karte-kopf .rz-setup-karte-text {
-  grid-column: 2 / -1;
-}
-.rz-setup-karte-text {
+.rz-setup-schritt .rz-setup-karte-text {
+  margin: 0;
   font-size: 14px;
   line-height: 1.45;
   color: var(--k-tinte-weich);

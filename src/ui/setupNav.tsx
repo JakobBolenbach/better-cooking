@@ -9,18 +9,19 @@ export function StepNav(p: {
   skipLabel?: string;
   onNext: () => void;
   nextLabel?: string;
+  /** Something is being saved or tested: no button leaves the step meanwhile. */
   busy?: boolean;
 }) {
   return (
     <div class="rz-setup-fuss">
       {p.onBack && (
-        <button type="button" class="rz-knopf" onClick={p.onBack}>
+        <button type="button" class="rz-knopf" disabled={p.busy} onClick={p.onBack}>
           {tr("back")}
         </button>
       )}
       <span class="rz-setup-fuss-platz" />
       {p.onSkip && (
-        <button type="button" class="rz-knopf" onClick={p.onSkip}>
+        <button type="button" class="rz-knopf" disabled={p.busy} onClick={p.onSkip}>
           {p.skipLabel ?? tr("setupSkipStep")}
         </button>
       )}

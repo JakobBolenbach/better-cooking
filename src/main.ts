@@ -36,8 +36,10 @@ import {
 } from "./processor";
 import { AI_KEY_ID, aiReady, type AiSettings } from "./ai";
 import { AI_KEY_HOST_STORAGE, keyOrigin, keyUse, type KeyUse } from "./aiKeyBinding";
-import { aiKeyNeeded } from "./aiPresets";
-import { importWithAi, translateWithAi } from "./aiImport";
+import { aiKeyNeeded, currentPreset, presetName } from "./aiPresets";
+import type { TestResult } from "./aiTest";
+import type { AiFields } from "./setup";
+import { importWithAi, testConnection, translateWithAi } from "./aiImport";
 import { socialRoute } from "./socialFlow";
 import { startJob } from "./jobStart";
 import { upsertJob } from "./improve";
@@ -136,7 +138,13 @@ export default class BetterCookingPlugin extends Plugin {
   async open(start?: { importRecipe?: boolean; page?: Page; recipe?: string; whatsNew?: boolean; setup?: boolean }) {
     const existing = this.app.workspace.getLeavesOfType(VIEW_TYPE)[0];
     const leaf = existing ?? this.app.workspace.getLeaf("tab");
-    if (!existing) await leaf.setViewState({ type: VIEW_TYPE, active: true });
+    // A view built for a request (import, page, recipe, news) does not start on the first-start guide, which stays due.
+    this.setup.quiet = !!(start?.importRecipe || start?.page || start?.recipe || start?.whatsNew);
+    try {
+      if (!existing) await leaf.setViewState({ type: VIEW_TYPE, active: true });
+    } finally {
+      this.setup.quiet = false;
+    }
     await this.app.workspace.revealLeaf(leaf);
     if (!(leaf.view instanceof BetterCookingView)) return;
     if (start?.importRecipe) leaf.view.openImport();
@@ -218,17 +226,29 @@ export default class BetterCookingPlugin extends Plugin {
     };
   }
 
-  /** The saved AI key and whether it may go to the address now in the settings (bound to its host, #197). */
-  aiKeyUse(): KeyUse {
-    const use = keyUse(
-      this.secret(AI_KEY_ID),
-      this.app.loadLocalStorage(AI_KEY_HOST_STORAGE),
-      this.ai(),
-      this.settings.aiPreset,
-    );
+  /**
+   * The saved AI key and whether it may go to the address now in the settings (bound to its host, #197); or to another
+   * address (`ai`, `preset`: a candidate the first-start guide tests before it saves anything).
+   */
+  aiKeyUse(ai: AiSettings = this.ai(), preset: string = this.settings.aiPreset): KeyUse {
+    const use = keyUse(this.secret(AI_KEY_ID), this.app.loadLocalStorage(AI_KEY_HOST_STORAGE), ai, preset);
     // A key from before the binding, with no provider chosen yet (settings from before presets): the address it was set up with.
     if (use.bindTo) this.app.saveLocalStorage(AI_KEY_HOST_STORAGE, use.bindTo);
     return use;
+  }
+
+  /**
+   * The connection test (#197), one tiny request, only on the user's click: for the settings now, or for a candidate that
+   * is not saved (`key`: a key typed but not saved; without one the saved key goes only to the origin it is bound to).
+   * Used by the settings tab and the first-start guide.
+   */
+  testAi(candidate?: { fields: AiFields; key: string }): Promise<TestResult> {
+    const f = candidate?.fields ?? this.settings;
+    const ai = { provider: f.aiProvider, endpoint: f.aiEndpoint, model: f.aiModel };
+    const use: KeyUse = candidate?.key
+      ? { key: candidate.key, state: "ok", host: keyOrigin(ai) }
+      : this.aiKeyUse(ai, f.aiPreset);
+    return testConnection(ai, use, aiKeyNeeded(f), presetName(currentPreset(f)));
   }
 
   /** The key to send to the AI; null if there is none or it belongs to another provider. */

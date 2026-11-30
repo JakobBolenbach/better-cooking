@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  type AiFields,
   SETUP_VERSION,
+  aiCandidate,
   aiPresetWrite,
+  aiUsable,
   aiUseWay,
   importWay,
   newsMayShow,
@@ -83,11 +86,14 @@ describe("processorForWay: nothing is broken by looking at the guide", () => {
       expect(processorForWay("ai", current, none)).toBeNull();
     }
   });
-  it("writes ai only when the AI can be used and is not chosen already", () => {
-    expect(aiUseWay("auto", true)).toBe("ai");
-    expect(aiUseWay("none", true)).toBe("ai");
-    expect(aiUseWay("ai", true)).toBeNull();
-    expect(aiUseWay("auto", false)).toBeNull();
+  it("Use this AI writes ai unless the way already means the own AI", () => {
+    expect(aiUseWay("none", none)).toBe("ai");
+    expect(aiUseWay("claude", ready({ claude: true, ai: true }))).toBe("ai");
+    expect(aiUseWay("ai", ready({ ai: true }))).toBeNull();
+    // "Automatic" with a ready AI already is the own AI: an existing user keeps "auto".
+    expect(aiUseWay("auto", ready({ ai: true }))).toBeNull();
+    // "Automatic" with Claude set up is not: Use this AI is a choice, the user gets what they chose.
+    expect(aiUseWay("auto", ready({ claude: true, ai: true }))).toBe("ai");
   });
 });
 
@@ -109,20 +115,55 @@ describe("steps", () => {
   });
 });
 
-describe("aiPresetWrite", () => {
+describe("the AI draft", () => {
   const fresh = { aiPreset: "", aiProvider: DEFAULTS.aiProvider, aiEndpoint: "", aiModel: "" };
-  it("fills a preset that differs from the current one", () => {
-    expect(aiPresetWrite({ ...fresh, aiModel: "mine" }, "mistral")).toEqual(presetSettings(presetById("mistral")!));
+  const openai = {
+    aiPreset: "openai",
+    aiProvider: "openai" as const,
+    aiEndpoint: "https://api.openai.com/v1",
+    aiModel: "mine",
+  };
+  const mistral = presetSettings(presetById("mistral")!) as AiFields;
+
+  it("another provider brings its address and suggested model, like the settings tab", () => {
+    expect(aiCandidate(openai, { preset: "mistral" })).toEqual(mistral);
+    expect(aiPresetWrite(openai, { preset: "mistral" })).toEqual(mistral);
   });
-  it("fills the model of the current preset while none is set (a new install shows Anthropic without a model)", () => {
-    expect(aiPresetWrite(fresh, "anthropic")).toEqual(presetSettings(presetById("anthropic")!));
+  it("a typed model does not replace the suggestion of another provider", () => {
+    expect(aiCandidate(openai, { preset: "mistral", model: "typed" }).aiModel).toBe(mistral.aiModel);
   });
-  it("keeps a model the user typed for the same provider", () => {
-    expect(aiPresetWrite({ ...fresh, aiModel: "my-model" }, "anthropic")).toBeNull();
+  it("the same provider keeps its model, also one typed in the settings, and writes nothing", () => {
+    expect(aiCandidate(openai, { preset: "openai" })).toEqual(openai);
+    expect(aiPresetWrite(openai, { preset: "openai" })).toBeNull();
   });
-  it("writes nothing for Other or an unknown id", () => {
-    expect(aiPresetWrite(fresh, "other")).toBeNull();
-    expect(aiPresetWrite(fresh, "nope")).toBeNull();
+  it("a new install shows Anthropic without a model: the suggestion is filled in", () => {
+    const write = aiPresetWrite(fresh, { preset: "anthropic" });
+    expect(write).toEqual({ aiModel: presetById("anthropic")!.model });
+  });
+  it("a provider without a suggestion (LM Studio) takes the typed model; same provider and no typed model keeps its own", () => {
+    expect(aiCandidate(openai, { preset: "lmstudio", model: "local" })).toMatchObject({
+      aiPreset: "lmstudio",
+      aiModel: "local",
+    });
+    expect(aiCandidate(openai, { preset: "lmstudio" }).aiModel).toBe("");
+    const lm = { ...(presetSettings(presetById("lmstudio")!) as AiFields), aiModel: "loaded" };
+    expect(aiCandidate(lm, { preset: "lmstudio", model: "" }).aiModel).toBe("loaded");
+    expect(aiPresetWrite(lm, { preset: "lmstudio", model: "loaded" })).toBeNull();
+    expect(aiPresetWrite(lm, { preset: "lmstudio", model: "other" })).toEqual({ aiModel: "other" });
+  });
+  it("Other and unknown ids change nothing", () => {
+    expect(aiCandidate(openai, { preset: "other" })).toEqual(openai);
+    expect(aiPresetWrite(openai, { preset: "nope" })).toBeNull();
+  });
+  it("is usable with a model and a key typed or saved for this address, or no key needed", () => {
+    const u = { needsKey: true, typedKey: false, keyState: "ok", model: "m" };
+    expect(aiUsable(u)).toBe(true);
+    expect(aiUsable({ ...u, keyState: "none", typedKey: true })).toBe(true);
+    expect(aiUsable({ ...u, keyState: "foreign" })).toBe(false);
+    expect(aiUsable({ ...u, keyState: "unconfirmed" })).toBe(false);
+    expect(aiUsable({ ...u, keyState: "none" })).toBe(false);
+    expect(aiUsable({ ...u, model: " " })).toBe(false);
+    expect(aiUsable({ needsKey: false, typedKey: false, keyState: "none", model: "m" })).toBe(true);
   });
 });
 

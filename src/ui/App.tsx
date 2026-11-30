@@ -72,7 +72,7 @@ export function App(p: AppProps) {
   /** The recipe editor answers Esc itself while it has unsaved changes (it asks first). */
   const editGuard = useRef<(() => boolean) | null>(null);
   const { page, goPage, slash } = usePageNav({
-    initial: firstPage(p.setup, p.start?.page),
+    initial: firstPage(p.setup, p.start, p.goto),
     goto: p.goto,
     root: rootRef,
     onHint: p.onHint,

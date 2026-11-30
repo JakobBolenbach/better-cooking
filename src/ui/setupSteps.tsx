@@ -1,6 +1,6 @@
 // The first three steps of the first-start guide (#195): welcome, recipe folder and the way of importing. Each writes
 // the same settings the settings tab writes (through the host).
-import { useMemo } from "preact/hooks";
+import { useState } from "preact/hooks";
 import type { ImportWay } from "../setup";
 import { PROCESSOR_GUIDE_URL } from "../setup";
 import { tr, type Key, type LanguageSetting, type NoteLangSetting } from "../i18n";
@@ -47,19 +47,39 @@ export function WelcomeStep(p: StepProps) {
   );
 }
 
-/** "Your recipe folder: Recipes, 34 recipes" for the folder of the settings (`total`: what the view found in it). */
-function folderSummary(path: string, exists: boolean, total: number): string {
+/** "Your recipe folder: Recipes, 34 recipes" (`recipes`: how many it holds). */
+function folderSummary(path: string, exists: boolean, recipes: number): string {
   const name = folderName(path);
   if (!exists) return tr("setupFolderMissing", { path: name });
-  if (total === 0) return tr("setupFolderCountNone", { path: name });
-  return total === 1 ? tr("setupFolderCountOne", { path: name }) : tr("setupFolderCountMany", { path: name, n: total });
+  if (recipes === 0) return tr("setupFolderCountNone", { path: name });
+  return recipes === 1
+    ? tr("setupFolderCountOne", { path: name })
+    : tr("setupFolderCountMany", { path: name, n: recipes });
 }
 
+/** The recipe folder is a choice that is applied with Next (only if it changed); Skip and Back leave the settings alone. */
 export function RecipesStep(p: StepProps & { total: number }) {
   const h = p.host;
-  const folders = useMemo(() => h.folders(), [h.folder, p.total]);
-  const offer = h.createOffer();
-  const current = folders.find((f) => f.path === h.folder);
+  const [chosen, setChosen] = useState(h.folder);
+  const [busy, setBusy] = useState(false);
+  // Read at every draw: the vault changes (a folder is created, notes arrive) and a stored list would be wrong.
+  const folders = h.folders();
+  const offer = h.createOffer(p.total);
+  const current = folders.find((f) => f.path === chosen);
+  // The view counts the recipes of the folder of the settings; the others come from the list.
+  const recipes = chosen === h.folder ? p.total : (current?.recipes ?? 0);
+  const next = async () => {
+    setBusy(true);
+    if (chosen !== h.folder) await h.setFolder(chosen);
+    setBusy(false);
+    p.onNext();
+  };
+  const create = async () => {
+    if (offer === null) return;
+    setBusy(true);
+    if (await h.setFolder(offer, true)) setChosen(offer);
+    setBusy(false);
+  };
   return (
     <>
       <StepHead title={tr("setupRecipesTitle")}>
@@ -67,16 +87,16 @@ export function RecipesStep(p: StepProps & { total: number }) {
       </StepHead>
       <Select
         label={tr("setFolder")}
-        value={h.folder}
+        value={chosen}
         options={folders.map((f) => [f.path, folderLabel(f)])}
-        onChange={(v) => void h.setFolder(v)}
+        onChange={setChosen}
       />
       <p class="rz-ordner-hinweis" role="status">
-        {folderSummary(h.folder, current?.exists ?? false, p.total)}
+        {folderSummary(chosen, current?.exists ?? false, recipes)}
       </p>
       {offer !== null && (
         <div>
-          <button type="button" class="rz-knopf" onClick={() => void h.setFolder(offer, true)}>
+          <button type="button" class="rz-knopf" disabled={busy} onClick={() => void create()}>
             {tr("setupCreateFolder", { path: offer })}
           </button>
         </div>
@@ -92,7 +112,7 @@ export function RecipesStep(p: StepProps & { total: number }) {
         ]}
         onChange={(v) => h.setNoteFormat(v as NoteLangSetting)}
       />
-      <StepNav onBack={p.onBack} onNext={p.onNext} onSkip={p.onSkip} />
+      <StepNav onBack={p.onBack} onNext={() => void next()} onSkip={p.onSkip} busy={busy} />
     </>
   );
 }
@@ -103,11 +123,11 @@ const WAYS: { id: ImportWay; title: Key; text: Key }[] = [
   { id: "processor", title: "setupWayProcessor", text: "setupWayProcessorText" },
 ];
 
-export function ImportsStep(p: StepProps & { way: ImportWay; onWay: (way: ImportWay) => void }) {
+export function ImportsStep(p: StepProps & { way: ImportWay; touched: boolean; onWay: (way: ImportWay) => void }) {
   const h = p.host;
   const next = () => {
-    // "Without AI" over another way is written now; the own AI is written by its own step once it can be used.
-    if (p.way === "none") h.useNone();
+    // Only a choice the user made is written, and only "Without AI" over another way; the own AI is written by its step.
+    if (p.touched && p.way === "none") h.useNone();
     p.onNext();
   };
   return (
@@ -124,13 +144,16 @@ export function ImportsStep(p: StepProps & { way: ImportWay; onWay: (way: Import
                 name="rz-setup-weg"
                 value={w.id}
                 checked={p.way === w.id}
+                aria-describedby={`rz-setup-weg-${w.id}`}
                 onChange={() => p.onWay(w.id)}
               />
               <span class="rz-setup-karte-titel">{tr(w.title)}</span>
               {h.way === w.id && <span class="rz-setup-marke">{tr("setupCurrent")}</span>}
-              <span class="rz-setup-karte-text">{tr(w.text)}</span>
             </label>
-            {p.way === w.id && w.id === "none" && h.way !== "none" && (
+            <p id={`rz-setup-weg-${w.id}`} class="rz-setup-karte-text">
+              {tr(w.text)}
+            </p>
+            {p.touched && p.way === w.id && w.id === "none" && h.way !== "none" && (
               <p class="rz-leise rz-setup-hinweis">{tr("setupWayKeeps")}</p>
             )}
             {p.way === w.id && w.id === "processor" && (

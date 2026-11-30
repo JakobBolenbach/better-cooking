@@ -36,6 +36,28 @@ describe("the guide opens by itself", () => {
   });
 });
 
+describe("a view built for a request does not start on the guide", () => {
+  it.each([
+    ["an import", { start: { importRecipe: true } }],
+    ["a page", { start: { page: "plan" as const } }],
+    ["a recipe", { start: { recipe: "Recipes/R1.md" } }],
+    ["a goto request", { goto: { page: "shopping" as const, id: 1 } }],
+  ])("%s", async (_name, app) => {
+    const h2 = host();
+    await g.mount({ setup: h2, ...app });
+    expect(g.root.querySelector(".rz-setup")).toBeNull();
+    await act(() => render(null, g.root));
+    // It was never shown, so leaving it is not "seen": the guide stays due for the next normal opening.
+    expect(h2.seen).not.toHaveBeenCalled();
+  });
+  it("the host can build the view quietly (due false): overview, not seen", async () => {
+    const h2 = host({ due: false });
+    await g.mount({ setup: h2 });
+    await act(() => render(null, g.root));
+    expect(h2.seen).not.toHaveBeenCalled();
+  });
+});
+
 describe("steps and navigation", () => {
   it("Next, Skip and Back move between the steps; Back is missing on the first one", async () => {
     await g.mount({ setup: host() });
@@ -90,18 +112,42 @@ describe("welcome and recipe folder", () => {
     await act(() => void select.dispatchEvent(new Event("change", { bubbles: true })));
     expect(setLanguageSpy).toHaveBeenCalledWith("de");
   });
-  it("lists the folders with their recipes, says how many the folder has, and writes the choice", async () => {
-    const h2 = host();
-    await g.mount({ setup: h2 });
+  it("lists the folders with their recipes and says how many the folder has", async () => {
+    await g.mount({ setup: host() });
     await g.click("Next");
     const [folder] = [...g.root.querySelectorAll<HTMLSelectElement>("select")];
     expect([...folder.options].map((o) => o.textContent)).toEqual(["Kochen (34 recipes)", "Recipes (2 recipes)"]);
     expect(g.text()).toContain("Your recipe folder: Recipes, 2 recipes");
+  });
+  it("a folder that was chosen but not applied writes nothing when the step is left with Skip or Back", async () => {
+    const h2 = host();
+    await g.mount({ setup: h2 });
+    await g.click("Next");
+    const [folder] = [...g.root.querySelectorAll<HTMLSelectElement>("select")];
     folder.value = "Kochen";
     await act(() => void folder.dispatchEvent(new Event("change", { bubbles: true })));
-    expect(h2.setFolder).toHaveBeenCalledWith("Kochen");
+    expect(g.text()).toContain("Your recipe folder: Kochen, 34 recipes");
+    await g.click("Skip");
+    await g.click("Back");
+    // The step starts from the settings again; Next with no change writes nothing.
+    expect(g.text()).toContain("Your recipe folder: Recipes, 2 recipes");
+    await g.click("Next");
+    await g.click("Back");
+    await g.click("Back");
+    expect(h2.setFolder).not.toHaveBeenCalled();
   });
-  it("offers to create a folder that is missing and does it on request", async () => {
+  it("Next writes the folder that was chosen", async () => {
+    const h2 = host();
+    await g.mount({ setup: h2 });
+    await g.click("Next");
+    const [folder] = [...g.root.querySelectorAll<HTMLSelectElement>("select")];
+    folder.value = "Kochen";
+    await act(() => void folder.dispatchEvent(new Event("change", { bubbles: true })));
+    await g.click("Next");
+    expect(h2.setFolder).toHaveBeenCalledWith("Kochen");
+    expect(g.step()).toBe("Step 3 of 4");
+  });
+  it("offers to create a folder that is missing and uses it on request", async () => {
     const h2 = host({
       folders: () => [{ path: "Recipes", recipes: 0, exists: false }],
       createOffer: () => "Recipes",
@@ -109,8 +155,13 @@ describe("welcome and recipe folder", () => {
     await g.mount({ setup: h2, recipes: [] });
     await g.click("Next");
     expect(g.text()).toContain("The folder Recipes does not exist yet.");
-    await g.click("Create the folder Recipes");
+    await g.click("Create and use the folder Recipes");
     expect(h2.setFolder).toHaveBeenCalledWith("Recipes", true);
+  });
+  it("makes no offer when the host makes none", async () => {
+    await g.mount({ setup: host() });
+    await g.click("Next");
+    expect(g.button("Create and use the folder Recipes")).toBeUndefined();
   });
   it("writes the language of new notes", async () => {
     const h2 = host();
@@ -136,11 +187,11 @@ describe("the three ways of importing", () => {
     expect([...g.root.querySelectorAll(".rz-setup-karte-titel")].map((e) => e.textContent)).toEqual([
       "Without AI",
       "Your own AI",
-      "A processor",
+      "Claude or GitHub",
     ]);
     const current = [...g.root.querySelectorAll(".rz-setup-karte")].filter((c) => c.querySelector(".rz-setup-marke"));
     expect(current).toHaveLength(1);
-    expect(current[0].textContent).toContain("A processor");
+    expect(current[0].textContent).toContain("Claude or GitHub");
     expect(current[0].classList.contains("an")).toBe(true);
   });
   it("the processor card explains, links to the guide and opens the settings; it writes nothing itself", async () => {
@@ -159,6 +210,25 @@ describe("the three ways of importing", () => {
     expect(g.text()).toContain("stays saved");
     await g.click("Next");
     expect(h2.useNone).toHaveBeenCalledTimes(1);
+  });
+  it("Next without a choice writes nothing, whatever the settings are", async () => {
+    for (const way of ["none", "processor", "ai"] as const) {
+      const h2 = host({ way });
+      await g.mount({ setup: h2 });
+      await g.click("Next");
+      await g.click("Next");
+      await g.click("Next");
+      expect(h2.useNone).not.toHaveBeenCalled();
+      await act(() => render(null, g.root));
+    }
+  });
+  it("the title is the label of a card, its text the description", async () => {
+    await toImports();
+    const radio = g.root.querySelector<HTMLInputElement>('input[value="ai"]')!;
+    expect(radio.labels?.[0].textContent).toBe("Your own AI");
+    expect(g.root.querySelector(`#${radio.getAttribute("aria-describedby")}`)?.textContent).toContain(
+      "Any AI provider",
+    );
   });
   it("without a change there is no warning", async () => {
     await toImports({ way: "none" });

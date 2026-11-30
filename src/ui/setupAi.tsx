@@ -1,6 +1,9 @@
-// Step "Your own AI" of the first-start guide (#195): provider, key, test. The key goes to Obsidian's secret storage through
-// the host, bound to the address it is saved for (src/aiKeyBinding.ts). Nothing is sent before the user presses Test.
+// Step "Your own AI" of the first-start guide (#195): provider, key, test. Test and "Use this AI" work on a draft:
+// Test sends one tiny request to the address of the chosen provider and saves nothing; "Use this AI" saves provider,
+// model and key (the key is bound to the address it is saved for, src/aiKeyBinding.ts) and sets the way of importing, but
+// only when the AI can be used. Later and Back write nothing.
 import { useState } from "preact/hooks";
+import { presetHint } from "../aiPresetHint";
 import { AI_PRESETS, OTHER_PRESET, presetById, presetName } from "../aiPresets";
 import type { TestResult } from "../aiTest";
 import { tr } from "../i18n";
@@ -12,44 +15,38 @@ export function AiStep(p: StepProps) {
   const ai = h.ai();
   const [preset, setPreset] = useState(ai.preset);
   const [key, setKey] = useState("");
-  const [model, setModel] = useState("");
+  // For a provider without a suggested model (LM Studio): the model that is set now, which the user can change.
+  const [model, setModel] = useState(ai.model);
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<TestResult | { ok: false; message: string } | null>(null);
+  const [result, setResult] = useState<Pick<TestResult, "ok" | "message"> | null>(null);
   const chosen = presetById(preset) ?? presetById(ai.preset)!;
   const other = chosen.id === OTHER_PRESET;
-  // A key belongs to the provider it was saved for: until the choice is applied, the saved one is not this provider's.
+  // A key belongs to the provider it was saved for: for another provider the saved one does not count.
   const unchanged = preset === ai.preset;
   const keyState = unchanged ? ai.state : "none";
   const needsKey = unchanged ? ai.needsKey : chosen.needsKey;
   const current = presetById(ai.preset);
+  const draft = { preset, key: key.trim(), model: model.trim() };
+  const hint = presetHint(chosen, { key: null, state: keyState, host: ai.host }, needsKey);
 
-  const apply = async () => {
-    await h.saveAi({ preset, key: key.trim(), model: model.trim() });
-    setKey("");
-  };
   const test = async () => {
     setBusy(true);
     setResult(null);
-    await apply();
-    setResult(await h.testAi());
+    setResult(await h.testAi(draft));
     setBusy(false);
   };
   const use = async () => {
     setBusy(true);
-    await apply();
+    const ok = await h.useAi(draft);
     setBusy(false);
-    if (h.useAi()) p.onNext();
+    if (ok) p.onNext();
     else setResult({ ok: false, message: tr("setupAiNotReady") });
   };
   const options = AI_PRESETS.filter((x) => x.id !== OTHER_PRESET || ai.preset === OTHER_PRESET).map(
     (x) => [x.id, presetName(x)] as [string, string],
   );
   const keyWord =
-    ai.state === "ok" || ai.state === "unconfirmed" || ai.state === "foreign"
-      ? tr("setupAiKeySaved")
-      : ai.needsKey
-        ? tr("setupAiKeyNone")
-        : tr("setupAiKeyNotNeeded");
+    ai.state !== "none" ? tr("setupAiKeySaved") : ai.needsKey ? tr("setupAiKeyNone") : tr("setupAiKeyNotNeeded");
 
   return (
     <>
@@ -59,10 +56,22 @@ export function AiStep(p: StepProps) {
           <p class="rz-ordner-hinweis">{tr("setupAiCurrent", { name: presetName(current), key: keyWord })}</p>
         )}
       </StepHead>
-      <Select label={tr("setAiPreset")} value={preset} options={options} onChange={setPreset} />
+      <Select
+        label={tr("setAiPreset")}
+        value={preset}
+        options={options}
+        onChange={(v) => {
+          setPreset(v);
+          setModel(v === ai.preset ? ai.model : "");
+        }}
+      />
+      {hint.lines.map((line) => (
+        <p key={line} class="rz-leise">
+          {line}
+        </p>
+      ))}
       {other ? (
         <>
-          <p class="rz-leise">{tr("setAiOtherHint")}</p>
           <p>{tr("setupAiOwnServer")}</p>
           <div>
             <button type="button" class="rz-knopf rz-knopf-klein" onClick={h.openSettings}>
@@ -72,14 +81,10 @@ export function AiStep(p: StepProps) {
         </>
       ) : (
         <>
-          <p class="rz-leise">{needsKey ? tr("setAiNeedsKey") : tr("setAiNoKey")}</p>
-          {!needsKey && <p class="rz-leise">{tr("setAiLocalPhone")}</p>}
-          {needsKey && keyState === "foreign" && (
-            <p class="rz-setup-warnung">{tr("aiKeyForeign", { host: ai.host, name: presetName(chosen) })}</p>
-          )}
-          {needsKey && keyState === "unconfirmed" && (
+          {hint.warning && <p class="rz-setup-warnung">{hint.warning}</p>}
+          {hint.unconfirmed && (
             <p class="rz-setup-warnung">
-              {tr("aiKeyUnconfirmed", { host: ai.host })}{" "}
+              {hint.unconfirmed}{" "}
               <button type="button" class="rz-knopf rz-knopf-klein" onClick={h.confirmKey}>
                 {tr("setAiConfirm")}
               </button>
@@ -104,10 +109,10 @@ export function AiStep(p: StepProps) {
               <span class="rz-leise rz-setup-hinweis">{tr("setAiModelDesc")}</span>
             </label>
           )}
-          {chosen.url && (
+          {hint.link && (
             <p>
-              <a href={chosen.url} target="_blank" rel="noopener">
-                {needsKey ? tr("setAiGetKey") : tr("setAiGetProgram")}
+              <a href={hint.link.url} target="_blank" rel="noopener">
+                {hint.link.text}
               </a>
             </p>
           )}
