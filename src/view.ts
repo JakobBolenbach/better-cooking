@@ -17,6 +17,8 @@ import { deviceId } from "./importSyncService";
 import { keyOf } from "./source";
 import type { ColorMode, RecipeView, Status, Theme } from "./types";
 import { App } from "./ui/App";
+import type { AppProps } from "./ui/appProps";
+import { appStart, type OpenStart } from "./openRequest";
 import { localStore } from "./localStore";
 import type { GoTo, Page } from "./ui/pages";
 import type { ShoppingEdit } from "./shoppingEdit";
@@ -48,7 +50,7 @@ export class BetterCookingView extends ItemView {
   /** Failure notes: no recipes (src/importFailure.ts). */
   private failures: RecipeView[] = [];
   private reader = new RecipeReader(this.app, this.plugin);
-  private start: { importRecipe?: boolean } | undefined;
+  private start: AppProps["start"];
   private frame = 0;
   /** Text of the shopping list note, for the shopping list page. */
   private shopping = "";
@@ -148,7 +150,27 @@ export class BetterCookingView extends ItemView {
     });
     // Report job timeouts even when nothing changes in the recipe folder.
     this.registerInterval(window.setInterval(() => void this.plugin.reconcileJobs(this.all), 60_000));
+    // What opened the view comes first: the App starts on it, not on the first-start guide (src/openRequest.ts).
+    const asked = this.plugin.requests.take();
+    if (asked) this.start = appStart(asked, (path) => this.recipeExists(path));
     await this.reload();
+    this.start = undefined;
+  }
+
+  private recipeExists(path: string): boolean {
+    // A timer or notification of a deleted recipe: say so instead of showing nothing.
+    const there = !!this.app.vault.getAbstractFileByPath(path);
+    if (!there) new Notice(tr("deleteGone"));
+    return there;
+  }
+
+  /** A request for a view that is loaded already: show it (no remount except the import dialog). */
+  apply(s: OpenStart) {
+    if (s.importRecipe) this.openImport();
+    if (s.whatsNew) this.openWhatsNew();
+    if (s.setup) this.goTo("setup");
+    if (s.page) this.goTo(s.page);
+    if (s.recipe && this.recipeExists(s.recipe)) this.goTo("overview", s.recipe);
   }
 
   /** Bars of Obsidian lie over the bottom edge of the view: the floating bar of Obsidian mobile (iPhone, 24.11.2026)

@@ -70,7 +70,8 @@ export function RecipesStep(p: StepProps & { total: number }) {
   const recipes = chosen === h.folder ? p.total : (current?.recipes ?? 0);
   const next = async () => {
     setBusy(true);
-    if (chosen !== h.folder) await h.setFolder(chosen);
+    // A folder that does not exist yet is created, never switched to silently as a missing one.
+    if (chosen !== h.folder) await h.setFolder(chosen, !current?.exists);
     setBusy(false);
     p.onNext();
   };

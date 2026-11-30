@@ -105,10 +105,6 @@ export function aiPresetWrite(s: AiFields, draft: Pick<AiDraft, "preset" | "mode
   return c.aiModel === s.aiModel ? null : { aiModel: c.aiModel };
 }
 
-/** "Use this AI" needs a model, and a key typed or saved for this very address, unless the provider needs none. */
-export const aiUsable = (o: { needsKey: boolean; typedKey: boolean; keyState: string; model: string }): boolean =>
-  !!o.model.trim() && (!o.needsKey || o.typedKey || o.keyState === "ok");
-
 /** Where the guide links to; opened only when the user clicks. */
 export const USER_GUIDE_URL = "https://github.com/JakobBolenbach/better-cooking/blob/main/docs/user-guide.md";
 export const PROCESSOR_GUIDE_URL = `${USER_GUIDE_URL}#processors`;

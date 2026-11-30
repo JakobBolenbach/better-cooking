@@ -64,10 +64,10 @@ export function previewSetup(o: {
       return rankFolders(all, st.folder).map((c) => ({ ...c, exists: all.find((f) => f.path === c.path)!.exists }));
     },
     createOffer: (total) => (o.folderMissing && st.folder === "Recipes" && total >= 0 ? "Recipes" : null),
-    ai: () => ({
-      preset: st.preset,
-      needsKey: !LOCAL.includes(st.preset),
-      state: st.key === "ok" ? "ok" : "none",
+    ai: (preset) => ({
+      preset: preset ?? st.preset,
+      needsKey: !LOCAL.includes(preset ?? st.preset),
+      state: st.key === "ok" && (preset ?? st.preset) === st.preset ? "ok" : "none",
       host: "",
       ready: st.key === "ok",
       model: "",

@@ -4,7 +4,7 @@
 // src/setup.ts. Nothing is sent by the guide itself: the connection test runs only when the user presses its button.
 import { Notice } from "obsidian";
 import type BetterCookingPlugin from "./main";
-import { AI_KEY_ID } from "./ai";
+import { AI_KEY_ID, aiReady, type AiSettings } from "./ai";
 import { keyOrigin } from "./aiKeyBinding";
 import { aiKeyNeeded, currentPreset } from "./aiPresets";
 import { exampleRecipe } from "./exampleRecipe";
@@ -16,7 +16,7 @@ import {
   SETUP_VERSION,
   aiCandidate,
   aiPresetWrite,
-  aiUsable,
+  type AiFields,
   aiUseWay,
   importWay,
   processorForWay,
@@ -28,15 +28,15 @@ import { openSettingsTab } from "./settingsDialog";
 import type { SetupHost } from "./ui/setupHost";
 import { ensureFolder } from "./vaultNames";
 
+/** The address and model of the AI settings. */
+const aiOf = (f: AiFields): AiSettings => ({ provider: f.aiProvider, endpoint: f.aiEndpoint, model: f.aiModel });
+
 export class SetupService {
   constructor(
     private plugin: BetterCookingPlugin,
     /** `isNewInstall` (src/installState.ts), decided once at start. */
     private newInstall: boolean,
   ) {}
-
-  /** A view that is being built for a request (src/main.ts `open`) does not start on the guide. */
-  quiet = false;
 
   /** The guide has not been seen (or only an older version of it): it opens by itself, and "what is new" waits. */
   due(): boolean {
@@ -53,7 +53,7 @@ export class SetupService {
     const vault = p.app.vault;
     const exists = (path: string) => !folderMissing(path, !!vault.getFolderByPath(path));
     return {
-      due: this.due() && !this.quiet,
+      due: this.due(),
       returning: !this.newInstall,
       language: p.settings.language,
       noteFormat: p.settings.noteFormat,
@@ -83,11 +83,12 @@ export class SetupService {
         if (!exists(folder)) return folder;
         return total === 0 && folder !== DEFAULT_FOLDER && !exists(DEFAULT_FOLDER) ? DEFAULT_FOLDER : null;
       },
-      ai: () => {
-        const use = p.aiKeyUse();
+      ai: (preset) => {
+        const fields = preset ? aiCandidate(p.settings, { preset }) : p.settings;
+        const use = p.aiKeyUse(aiOf(fields), fields.aiPreset);
         return {
-          preset: currentPreset(p.settings).id,
-          needsKey: aiKeyNeeded(p.settings),
+          preset: currentPreset(fields).id,
+          needsKey: aiKeyNeeded(fields),
           state: use.state,
           host: use.host,
           ready: p.aiAvailable(),
@@ -117,30 +118,21 @@ export class SetupService {
       testAi: (draft) => p.testAi({ fields: aiCandidate(p.settings, draft), key: draft.key }),
       useAi: async (draft) => {
         const fields = aiCandidate(p.settings, draft);
-        const ai = { provider: fields.aiProvider, endpoint: fields.aiEndpoint, model: fields.aiModel };
-        const usable = aiUsable({
-          needsKey: aiKeyNeeded(fields),
-          typedKey: !!draft.key,
-          keyState: p.aiKeyUse(ai, fields.aiPreset).state,
-          model: fields.aiModel,
-        });
-        if (!usable) return false;
+        const ai = aiOf(fields);
+        const hasKey = !!draft.key || p.aiKeyUse(ai, fields.aiPreset).state === "ok";
+        if (!aiReady(ai, hasKey, aiKeyNeeded(fields))) return false;
+        // The key first: if the secret storage fails nothing else has been written.
+        if (draft.key) {
+          const name = tr("setAiKey");
+          if (!storeSecret(p, AI_KEY_ID, name, draft.key, undefined, tr("setSecretStored", { name }))) return false;
+        }
         const write = aiPresetWrite(p.settings, draft);
         if (write) await p.save(write);
         if (draft.key) {
+          // Bound to the address of the chosen provider, and only if the settings are that address now; otherwise the key is
+          // "unconfirmed" (no old binding stays with the new secret).
           const origin = keyOrigin(ai);
-          // The key is bound to the address of the chosen provider, and only if the settings are that address now.
-          const stored = storeSecret(
-            p,
-            AI_KEY_ID,
-            tr("setAiKey"),
-            draft.key,
-            () => {
-              if (origin && keyOrigin(p.ai()) === origin) p.bindAiKey(true);
-            },
-            tr("setSecretStored", { name: tr("setAiKey") }),
-          );
-          if (!stored) return false;
+          p.bindAiKey(!!origin && keyOrigin(p.ai()) === origin);
         }
         const next = aiUseWay(p.settings.processor, p.processorInfo().ready);
         if (next) await p.save({ processor: next });

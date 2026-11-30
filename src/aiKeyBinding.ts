@@ -71,3 +71,19 @@ export function keyUse(secret: string | null, bound: unknown, s: AiSettings, pre
     return { key: secret, state: "ok", host: here, bindTo: here };
   return { key: null, state: "unconfirmed", host: here };
 }
+
+/**
+ * The key for a candidate that is not saved yet (the connection test of the first-start guide): a key typed for it goes
+ * to its address; otherwise the saved key only if it is bound to that address (`keyUse`, `preset`: the candidate's id,
+ * so an unbound key is "unconfirmed" and is not sent).
+ */
+export function candidateKeyUse(
+  secret: string | null,
+  bound: unknown,
+  ai: AiSettings,
+  preset: string,
+  typedKey: string,
+): KeyUse {
+  const typed = typedKey.trim();
+  return typed ? { key: typed, state: "ok", host: keyOrigin(ai) } : keyUse(secret, bound, ai, preset);
+}

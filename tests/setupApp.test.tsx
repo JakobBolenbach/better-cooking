@@ -144,7 +144,7 @@ describe("welcome and recipe folder", () => {
     folder.value = "Kochen";
     await act(() => void folder.dispatchEvent(new Event("change", { bubbles: true })));
     await g.click("Next");
-    expect(h2.setFolder).toHaveBeenCalledWith("Kochen");
+    expect(h2.setFolder).toHaveBeenCalledWith("Kochen", false);
     expect(g.step()).toBe("Step 3 of 4");
   });
   it("offers to create a folder that is missing and uses it on request", async () => {
@@ -157,6 +157,32 @@ describe("welcome and recipe folder", () => {
     expect(g.text()).toContain("The folder Recipes does not exist yet.");
     await g.click("Create and use the folder Recipes");
     expect(h2.setFolder).toHaveBeenCalledWith("Recipes", true);
+  });
+  it("Next creates a folder that was chosen but does not exist yet; it never switches to a missing one silently", async () => {
+    const h2 = host({
+      folders: () => [
+        { path: "Recipes", recipes: 2, exists: true },
+        { path: "Baking", recipes: 0, exists: false },
+      ],
+    });
+    await g.mount({ setup: h2 });
+    await g.click("Next");
+    const [folder] = [...g.root.querySelectorAll<HTMLSelectElement>("select")];
+    folder.value = "Baking";
+    await act(() => void folder.dispatchEvent(new Event("change", { bubbles: true })));
+    expect(g.text()).toContain("The folder Baking does not exist yet.");
+    await g.click("Next");
+    expect(h2.setFolder).toHaveBeenCalledWith("Baking", true);
+  });
+  it("an existing folder is not created again", async () => {
+    const h2 = host();
+    await g.mount({ setup: h2 });
+    await g.click("Next");
+    const [folder] = [...g.root.querySelectorAll<HTMLSelectElement>("select")];
+    folder.value = "Kochen";
+    await act(() => void folder.dispatchEvent(new Event("change", { bubbles: true })));
+    await g.click("Next");
+    expect(h2.setFolder).toHaveBeenCalledWith("Kochen", false);
   });
   it("makes no offer when the host makes none", async () => {
     await g.mount({ setup: host() });

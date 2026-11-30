@@ -101,8 +101,30 @@ describe("Test", () => {
     await g.click("Test");
     expect(g.root.querySelector(".rz-setup-ergebnis.warn")?.textContent).toBe("Key rejected.");
   });
+  it("the hint for another provider shows the key state the host reports for it", async () => {
+    await toAi({
+      ai: (preset) =>
+        preset === "mistral"
+          ? { preset, needsKey: true, state: "foreign", host: "https://api.openai.com", ready: true, model: "gpt" }
+          : {
+              preset: "openai",
+              needsKey: true,
+              state: "ok",
+              host: "https://api.openai.com",
+              ready: true,
+              model: "gpt",
+            },
+    });
+    expect(g.text()).not.toContain("belongs to");
+    const select = g.root.querySelector<HTMLSelectElement>("select")!;
+    select.value = "mistral";
+    await act(() => void select.dispatchEvent(new Event("change", { bubbles: true })));
+    expect(g.text()).toContain("The saved key belongs to https://api.openai.com. Enter the key for Mistral.");
+  });
   it("a draft for another provider carries that provider and the key typed for it", async () => {
-    const h2 = await toAi({ ai: summary({ state: "ok", ready: true, host: "x" }) });
+    const h2 = await toAi({
+      ai: (preset) => summary({ state: preset && preset !== "openai" ? "none" : "ok", ready: true, host: "x" })(),
+    });
     const select = g.root.querySelector<HTMLSelectElement>("select")!;
     select.value = "mistral";
     await act(() => void select.dispatchEvent(new Event("change", { bubbles: true })));

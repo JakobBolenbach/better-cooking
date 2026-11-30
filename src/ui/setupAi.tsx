@@ -21,13 +21,13 @@ export function AiStep(p: StepProps) {
   const [result, setResult] = useState<Pick<TestResult, "ok" | "message"> | null>(null);
   const chosen = presetById(preset) ?? presetById(ai.preset)!;
   const other = chosen.id === OTHER_PRESET;
-  // A key belongs to the provider it was saved for: for another provider the saved one does not count.
-  const unchanged = preset === ai.preset;
-  const keyState = unchanged ? ai.state : "none";
-  const needsKey = unchanged ? ai.needsKey : chosen.needsKey;
+  // The key state of the chosen provider as the host knows it: a saved key counts only for the address it is bound to.
+  const cand = preset === ai.preset ? ai : h.ai(preset);
+  const keyState = cand.state;
+  const needsKey = cand.needsKey;
   const current = presetById(ai.preset);
   const draft = { preset, key: key.trim(), model: model.trim() };
-  const hint = presetHint(chosen, { key: null, state: keyState, host: ai.host }, needsKey);
+  const hint = presetHint(chosen, { key: null, state: keyState, host: cand.host }, needsKey);
 
   const test = async () => {
     setBusy(true);

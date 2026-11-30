@@ -4,7 +4,6 @@ import {
   SETUP_VERSION,
   aiCandidate,
   aiPresetWrite,
-  aiUsable,
   aiUseWay,
   importWay,
   newsMayShow,
@@ -154,16 +153,6 @@ describe("the AI draft", () => {
   it("Other and unknown ids change nothing", () => {
     expect(aiCandidate(openai, { preset: "other" })).toEqual(openai);
     expect(aiPresetWrite(openai, { preset: "nope" })).toBeNull();
-  });
-  it("is usable with a model and a key typed or saved for this address, or no key needed", () => {
-    const u = { needsKey: true, typedKey: false, keyState: "ok", model: "m" };
-    expect(aiUsable(u)).toBe(true);
-    expect(aiUsable({ ...u, keyState: "none", typedKey: true })).toBe(true);
-    expect(aiUsable({ ...u, keyState: "foreign" })).toBe(false);
-    expect(aiUsable({ ...u, keyState: "unconfirmed" })).toBe(false);
-    expect(aiUsable({ ...u, keyState: "none" })).toBe(false);
-    expect(aiUsable({ ...u, model: " " })).toBe(false);
-    expect(aiUsable({ needsKey: false, typedKey: false, keyState: "none", model: "m" })).toBe(true);
   });
 });
 

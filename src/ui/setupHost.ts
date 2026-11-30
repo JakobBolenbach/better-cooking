@@ -44,8 +44,11 @@ export interface SetupHost {
    * `Recipes` when the folder of the settings holds no recipes (`total`) and the default does not exist. Null: no offer.
    */
   createOffer: (total: number) => string | null;
-  /** Asked for while the AI step is shown. */
-  ai: () => AiSummary;
+  /**
+   * Asked for while the AI step is shown. Without `preset` the AI as the settings have it; with one the key state and whether
+   * a key is needed for that provider (a saved key counts only for the address it is bound to).
+   */
+  ai: (preset?: string) => AiSummary;
   setLanguage: (l: LanguageSetting) => void;
   setNoteFormat: (n: NoteLangSetting) => void;
   /** Another recipe folder, created first if `create` is set; false if that failed. */

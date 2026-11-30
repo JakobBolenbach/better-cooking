@@ -28,14 +28,6 @@ describe("when the guide is due and seen", () => {
     expect(saves).toEqual([{ setupSeen: SETUP_VERSION }]);
     expect(service.due()).toBe(false);
   });
-  it("a view built for a request does not start on the guide; the guide stays due", () => {
-    const { service } = fakePlugin();
-    service.quiet = true;
-    expect(service.host().due).toBe(false);
-    expect(service.due()).toBe(true);
-    service.quiet = false;
-    expect(service.host().due).toBe(true);
-  });
   it("tells the host whether this is an existing user", () => {
     expect(fakePlugin({ returning: true }).service.host().returning).toBe(true);
     expect(fakePlugin().service.host().returning).toBe(false);
@@ -163,7 +155,9 @@ describe("the own AI", () => {
   it("Use this AI saves provider, model and key, binds the key to that address and sets the way", async () => {
     const { service, plugin, saves, secretWrites, local } = fakePlugin();
     expect(await service.host().useAi({ preset: "mistral", key: "key-123" })).toBe(true);
-    expect(saves[0]).toMatchObject({ aiPreset: "mistral", aiEndpoint: "https://api.mistral.ai/v1" });
+    expect(saves).toContainEqual(
+      expect.objectContaining({ aiPreset: "mistral", aiEndpoint: "https://api.mistral.ai/v1" }),
+    );
     expect(secretWrites).toEqual([["better-cooking-ai-key", "key-123"]]);
     expect(local.get("better-cooking-ai-key-host")).toBe("https://api.mistral.ai");
     // "Automatic" with a ready AI already is the own AI: the setting stays as it is.
@@ -195,6 +189,39 @@ describe("the own AI", () => {
     const test = fakePlugin({ settings: openai, key: { value: "k", origin: "https://api.openai.com" } });
     await test.service.host().testAi({ preset: "mistral", key: "" });
     expect(test.plugin.testAi).toHaveBeenCalledWith(expect.objectContaining({ key: "" }));
+  });
+  it("a new key never keeps the old binding: if the settings are not the chosen address after saving, it is unconfirmed", async () => {
+    const t = fakePlugin({ settings: openai, key: { value: "old", origin: "https://api.openai.com" } });
+    // The write of the provider does not take (another device, a failed write): the settings stay at OpenAI.
+    t.plugin.save.mockImplementation(() => Promise.resolve());
+    expect(await t.service.host().useAi({ preset: "mistral", key: "new-key" })).toBe(true);
+    expect(t.secrets.get("better-cooking-ai-key")).toBe("new-key");
+    expect(t.local.get("better-cooking-ai-key-host")).toBeNull();
+    expect(t.plugin.aiKeyUse().state).not.toBe("ok");
+  });
+  it("when the secret storage fails nothing else is written and the answer is no", async () => {
+    const t = fakePlugin({ settings: { ...openai, processor: "none" } });
+    t.plugin.app.secretStorage.setSecret = () => {
+      throw new Error("locked");
+    };
+    expect(await t.service.host().useAi({ preset: "mistral", key: "k" })).toBe(false);
+    expect(t.saves.filter((x) => !Object.keys(x).length)).toHaveLength(1); // the refresh of storeSecret
+    expect(t.plugin.settings).toMatchObject({ ...openai, processor: "none" });
+    expect(notices.some((n) => n.includes("AI key"))).toBe(true);
+  });
+  it("an invalid address or a missing model is not usable (the readiness rule of the plugin)", async () => {
+    const t = fakePlugin({
+      settings: { aiProvider: "openai", aiEndpoint: "ftp://x", aiModel: "m", aiPreset: "other" },
+    });
+    expect(await t.service.host().useAi({ preset: "other", key: "k" })).toBe(false);
+  });
+  it("tells the key state for the chosen provider: a saved key is the other provider's", () => {
+    const t = fakePlugin({ settings: openai, key: { value: "k", origin: "https://api.openai.com" } });
+    const host = t.service.host();
+    expect(host.ai().state).toBe("ok");
+    expect(host.ai("openai").state).toBe("ok");
+    expect(host.ai("mistral")).toMatchObject({ state: "foreign", host: "https://api.openai.com", needsKey: true });
+    expect(host.ai("ollama").needsKey).toBe(false);
   });
   it("a provider without a suggested model (LM Studio) takes the typed model", async () => {
     const { service, plugin } = fakePlugin();
