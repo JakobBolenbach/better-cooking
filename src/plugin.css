@@ -2870,20 +2870,85 @@ settings:
   font-weight: 600;
 }
 
+/* ---------- What can I cook? (#198) ---------- */
+/* Width and title row as on the shopping list page (rules below). */
+.rz-da .rz-da-intro {
+  margin: 0 0 16px;
+  color: var(--k-tinte-weich);
+}
+.rz-da .rz-da-hinweis {
+  margin: 6px 0 0;
+}
+.rz-da .rz-da-zahl {
+  margin: 18px 0 10px;
+  font-weight: 600;
+}
+/* An empty count stays in the page (a live region must exist before it speaks), only without room. */
+.rz-da .rz-da-zahl:empty {
+  margin: 0;
+}
+.rz-da-liste {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.rz-da-karte {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 16px;
+  border: 1px solid var(--k-linie-stark);
+  border-radius: var(--k-r-m);
+  background: var(--k-flaeche);
+  min-width: 0;
+}
+.rz-root .rz-da-titel {
+  align-self: flex-start;
+  color: var(--k-tinte);
+  font-size: 17px;
+  font-weight: 600;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.rz-root .rz-da-titel:hover {
+  color: var(--k-akzent);
+}
+.rz-da-stand {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--k-akzent);
+}
+.rz-da-fehlt {
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--k-tinte-weich);
+  overflow-wrap: anywhere;
+}
+.rz-da-aktion {
+  margin-top: 6px;
+}
+.rz-da-aktion [aria-disabled="true"] {
+  cursor: default;
+  opacity: 0.75;
+}
+
 /* ---------- Shopping list page (issue #64) ---------- */
-.rz-uebersicht.rz-einkauf {
+.rz-uebersicht:is(.rz-einkauf, .rz-da) {
   max-width: 760px;
 }
-.rz-einkauf .rz-ue-titelzeile {
+:is(.rz-einkauf, .rz-da) .rz-ue-titelzeile {
   justify-content: flex-start;
 }
-.rz-einkauf .rz-ek-titel {
+:is(.rz-einkauf, .rz-da) .rz-ek-titel {
   flex: 1;
   min-width: 0;
   font-size: 30px;
 }
 @container rz (min-width: 860px) {
-  .rz-einkauf .rz-ek-titel {
+  :is(.rz-einkauf, .rz-da) .rz-ek-titel {
     font-size: 34px;
   }
 }

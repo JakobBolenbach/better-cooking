@@ -44,9 +44,8 @@ export function ShoppingPage(p: {
     <div class="rz-uebersicht rz-einkauf" ref={root}>
       <PageTitle
         title={tr("pageShopping")}
-        noteLabel={tr("shoppingOpenNote")}
+        note={{ label: tr("shoppingOpenNote"), onOpen: p.onOpenNote }}
         onBack={p.onBack}
-        onOpenNote={p.onOpenNote}
       />
       {p.conflict}
       <div class="rz-sr" role="status" aria-live="polite" aria-atomic="true">

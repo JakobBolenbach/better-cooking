@@ -59,7 +59,7 @@ export function Sidebar(p: {
   );
 }
 
-/** Shopping list and meal plan: in the sidebar (wide) and in the "Ansicht" modal (narrow). */
+/** The pages of "Shopping & planning" (SUBPAGES): in the sidebar (wide) and in the "Ansicht" modal (narrow). */
 export function PageNav(p: { page: Page; onPage: (page: Page) => void; shoppingOpen: number }) {
   return (
     <>

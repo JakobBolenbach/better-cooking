@@ -6,6 +6,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ### Added
 
+- **What can I cook?** A new page under Shopping & planning: type what you have at home, and your recipes are listed with the ones missing least first, with what is missing; one button puts the missing items on the shopping list. Salt, pepper, water and cooking oil count as there, optional lines never as missing, and a different kind stays different ("coconut milk" is no "milk"). No AI, nothing is stored or sent (#198).
 - The example recipe of the first-start guide comes with a picture: a small drawn bowl of tomato soup, shipped inside the plugin and saved as its cover (#228).
 
 ## [1.1.0] - 2026-11-30

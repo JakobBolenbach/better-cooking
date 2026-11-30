@@ -60,7 +60,6 @@ export interface AppProps extends SubPageProps {
   onMade: (path: string) => void;
   onUndoMade: (path: string) => void;
   onAttempt: (path: string, v: AttemptInput) => Promise<boolean>;
-  onShop: (path: string, factor: number, skip: string[]) => void;
   canTranslate?: boolean;
   onTranslate?: (path: string, language: string) => Promise<{ ok: boolean; message?: string; path?: string }>;
   /** "Fetch again" (issue #63): read the source and say what would change; then write it. Unset without a plugin. */

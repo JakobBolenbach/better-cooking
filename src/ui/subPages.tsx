@@ -1,4 +1,4 @@
-// The pages besides the overview and what the host gives them (shopping list, meal plan). App renders `SubPage` for
+// The pages besides the overview and what the host gives them (shopping list, meal plan, what can I cook). App renders `SubPage` for
 // them, so a new page adds its props here and a branch in `SubPage`, not in App.
 import type { ListFile } from "../listNoteResolve";
 import type { PlanEdit } from "../planEdit";
@@ -11,6 +11,7 @@ import { ShoppingPage } from "./shoppingPage";
 import type { Contributions } from "../listRecipes";
 import type { ShoppingUi } from "./shoppingUi";
 import { SetupPage, type SetupPageProps } from "./setupPage";
+import { CookPage } from "./cookPage";
 
 /** What the host (Obsidian view or preview) gives the pages: the notes' text, the changes and the notes themselves. */
 export interface SubPageProps {
@@ -33,6 +34,8 @@ export interface SubPageProps {
   /** The week starting on this day to the shopping list. */
   onPlanShopping: (start: string) => void;
   onPlanExport: () => void;
+  /** A recipe to the shopping list for a factor of its servings, without the lines in `skip` (keys "group-line"). */
+  onShop: (path: string, factor: number, skip: string[]) => void;
   /** Plans a recipe on a day for a factor of its servings; `onPage`: from the meal plan page. */
   onPlan: (path: string, date: string, factor: number, onPage?: boolean) => void;
 }
@@ -52,8 +55,10 @@ export interface SubPageState {
   setup?: SetupPageProps;
 }
 
-export function SubPage(p: { page: "shopping" | "plan" | "setup" } & SubPageProps & SubPageState) {
+export function SubPage(p: { page: "shopping" | "plan" | "cook" | "setup" } & SubPageProps & SubPageState) {
   if (p.page === "setup") return p.setup ? <SetupPage {...p.setup} /> : null;
+  if (p.page === "cook")
+    return <CookPage recipes={p.originals} onRecipe={p.onRecipe} onShop={p.onShop} onBack={p.onBack} />;
   if (p.page === "shopping")
     return (
       <ShoppingPage
