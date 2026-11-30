@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { choiceCall, choosableParts, isMine, mergeChoice, nothingChosen } from "../changeView";
 import type { Preview } from "../refetch";
 import type { Part } from "../fingerprint";
+import { errorText } from "../failedText";
 
 export type Done = { ok: boolean; message?: string; stale?: boolean };
 
@@ -36,7 +37,7 @@ export function useChanges(p: { path: string; startLoading: boolean; onCancel: (
     setLoading(true);
     // A request that is refused or throws ends as a message, never as a dialog that reads for ever.
     void load()
-      .catch((e: unknown): Preview => ({ ok: false, message: e instanceof Error ? e.message : String(e) }))
+      .catch((e: unknown): Preview => ({ ok: false, message: errorText(e) }))
       .then((r) => {
         if (!alive.current) return;
         setPreview(r);

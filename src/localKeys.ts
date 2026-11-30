@@ -1,0 +1,28 @@
+// The keys the plugin uses in Obsidian's local storage (app.loadLocalStorage / saveLocalStorage): per vault and device,
+// not synchronised, not in data.json. One list, so "this device used Better Cooking before" (src/installState.ts) and
+// the modules that own a key cannot drift apart. Pure, no Obsidian.
+
+export const LOCAL_KEYS = {
+  resume: "better-cooking-cooking-resume",
+  bubble: "better-cooking-timer-bubble",
+  timers: "better-cooking-timers",
+  volume: "better-cooking-timer-volume",
+  device: "better-cooking-device",
+  failedReported: "better-cooking-failed-reported",
+  improveSeen: "better-cooking-improve-seen",
+  improveArrived: "better-cooking-improve-arrived",
+  /** Added with "what is new" (#196); not a sign of an older version, so not in `LEGACY_KEYS`. */
+  whatsNewSeen: "better-cooking-whats-new-seen",
+} as const;
+
+/** Keys that versions before 1.1 write. A value under one of them means the device was used before. */
+export const LEGACY_KEYS: readonly string[] = [
+  LOCAL_KEYS.resume,
+  LOCAL_KEYS.bubble,
+  LOCAL_KEYS.timers,
+  LOCAL_KEYS.volume,
+  LOCAL_KEYS.device,
+  LOCAL_KEYS.failedReported,
+  LOCAL_KEYS.improveSeen,
+  LOCAL_KEYS.improveArrived,
+];

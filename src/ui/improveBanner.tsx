@@ -2,7 +2,7 @@
 // cards for proposals whose recipe is gone. Part of the UI from src/ui/App.tsx (Preact), without Obsidian.
 import { useState } from "preact/hooks";
 import { waitSpan } from "../improveWait";
-import { useTick } from "./shared";
+import { HintLine, useTick } from "./shared";
 import { tr } from "../i18n";
 import { failedText } from "../failedText";
 import { Icon } from "./icons";
@@ -46,15 +46,11 @@ export type OrphanAction = "save" | "discard" | "view";
 export function ImproveBanner(p: { onView?: () => void }) {
   // Without `onView` another device is to apply it: only a hint.
   return (
-    <p class="rz-hinweis rz-hinweis-ok rz-verbesserung" role="status">
-      <Icon n="funken" large={16} />
-      <span>{tr(p.onView ? "improveBanner" : "improveWaiting")}</span>
-      {p.onView && (
-        <button type="button" class="rz-knopf rz-knopf-klein" onClick={p.onView}>
-          {tr("improveView")}
-        </button>
-      )}
-    </p>
+    <HintLine
+      className="rz-hinweis-ok rz-verbesserung"
+      text={tr(p.onView ? "improveBanner" : "improveWaiting")}
+      action={p.onView && { label: tr("improveView"), onClick: p.onView }}
+    />
   );
 }
 

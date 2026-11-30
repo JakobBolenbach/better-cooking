@@ -21,6 +21,7 @@ import { useCookingResume } from "./useCookingResume";
 import { useShoppingUi } from "./shoppingUi";
 import { openCount, rowExists } from "../shoppingEdit";
 import { AttemptModal } from "./attempt";
+import { useWhatsNew } from "./whatsNew";
 import { RecipeDialogs, type RecipeDialog } from "./recipeDialogs";
 import { nextStep } from "../tapZones";
 import { language, tr } from "../i18n";
@@ -45,6 +46,7 @@ export function App(p: AppProps) {
   const [importOpen, setImportOpen] = useState(!!p.start?.importRecipe);
   const [timersOpen, setTimersOpen] = useState(false); // the list of the timer bubble (src/ui/timerBar.tsx)
   const [viewOpen, setViewOpen] = useState(!!p.start?.view);
+  const whatsNew = useWhatsNew(p.whatsNew, p.start?.news);
   const [dialog, setDialog] = useState<{ kind: RecipeDialog; path: string; view?: ProposalView } | null>(null);
   const [attemptFor, setAttemptFor] = useState<string | null>(
     p.start?.attempt && p.start.recipe ? p.start.recipe : null,
@@ -85,6 +87,7 @@ export function App(p: AppProps) {
       }),
     close: {
       attempt: () => setAttemptFor(null),
+      news: whatsNew.closeForPageChange,
       view: () => setViewOpen(false),
       import: () => setImportOpen(false),
       timers: () => setTimersOpen(false),
@@ -138,6 +141,7 @@ export function App(p: AppProps) {
     layers: {
       attempt: [!!(attemptFor && byPath.get(attemptFor)), () => setAttemptFor(null)],
       dialog: [!!dialogKind, () => editGuard.current?.() || setDialog(null)],
+      news: [whatsNew.open, whatsNew.close],
       view: [viewOpen, () => setViewOpen(false)],
       import: [importOpen, () => setImportOpen(false)],
       timers: [timersOpen, () => setTimersOpen(false)],
@@ -245,6 +249,7 @@ export function App(p: AppProps) {
               setDialog({ kind: "improve", path: review, view });
             }}
             onView={() => setViewOpen(true)}
+            banner={whatsNew.hint}
             total={visible.length}
             folder={p.folder}
             folderMissing={p.folderMissing}
@@ -378,6 +383,7 @@ export function App(p: AppProps) {
           onClose={() => setDialog(null)}
         />
       )}
+      {whatsNew.modal}
       {attemptFor && byPath.get(attemptFor) && (
         <AttemptModal
           onDirty={(d) => (dirty.current.attempt = d)}

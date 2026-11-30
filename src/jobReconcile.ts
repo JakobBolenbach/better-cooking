@@ -10,8 +10,9 @@ import { findingsText } from "./importCheck";
 import { keyOf } from "./source";
 import { tr } from "./i18n";
 import type { Recipe } from "./types";
+import { LOCAL_KEYS } from "./localKeys";
 
-const REPORTED_KEY = "better-cooking-failed-reported";
+const REPORTED_KEY: string = LOCAL_KEYS.failedReported;
 
 /** IDs of the jobs whose failure was announced on this device (Obsidian's local storage, not synchronised). */
 function reportedIds(p: BetterCookingPlugin): string[] {

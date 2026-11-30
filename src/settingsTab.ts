@@ -190,6 +190,12 @@ export class BetterCookingSettingTab extends PluginSettingTab {
               ),
           },
           {
+            name: tr("setWhatsNew"),
+            desc: tr("setWhatsNewDesc"),
+            render: (s) =>
+              s.addToggle((t) => t.setValue(p.settings.showWhatsNew).onChange((v) => void p.save({ showWhatsNew: v }))),
+          },
+          {
             name: tr("setNoteFormat"),
             desc: tr("setNoteFormatDesc"),
             render: (s) =>

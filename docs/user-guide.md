@@ -21,9 +21,10 @@ Where this guide says "Settings", it means Obsidian's Settings → Better Cookin
 11. [Meal plan](#meal-plan)
 12. [Share and print](#share-and-print)
 13. [Translate](#translate)
-14. [Settings](#settings)
-15. [Privacy, network and costs](#privacy-network-and-costs)
-16. [Troubleshooting and FAQ](#troubleshooting-and-faq)
+14. [What is new after an update](#what-is-new-after-an-update)
+15. [Settings](#settings)
+16. [Privacy, network and costs](#privacy-network-and-costs)
+17. [Troubleshooting and FAQ](#troubleshooting-and-faq)
 
 ## Install
 
@@ -37,11 +38,11 @@ You need Obsidian 1.11.4 or later. Better Cooking works on desktop and on phones
 2. Command palette: **BRAT: Add a beta plugin for testing**, enter `JakobBolenbach/better-cooking`, confirm.
 3. Enable **Better Cooking** under Settings → Community plugins.
 
-BRAT installs the newest _published_ release. A release that is still a draft on GitHub is not visible to it. Details and the steps for a private repository: [beta-testing.md](beta-testing.md).
+BRAT installs the newest published release or pre-release. A release that is still a draft on GitHub is not visible to it. Details and the steps for a private repository: [beta-testing.md](beta-testing.md).
 
 **Manual.**
 
-1. Download `main.js`, `manifest.json` and `styles.css` from the [latest release](https://github.com/JakobBolenbach/better-cooking/releases).
+1. Download `main.js`, `manifest.json` and `styles.css` from the [latest release](https://github.com/JakobBolenbach/better-cooking/releases/latest).
 2. Copy them into `<your vault>/.obsidian/plugins/better-cooking/`.
 3. Restart Obsidian and enable **Better Cooking** under Settings → Community plugins.
 
@@ -297,6 +298,10 @@ The shopping list and the meal plan keep their file: once a note exists, changin
 
 **⋯ → Translate** asks your own AI to translate the recipe into a language you choose. The result is a new note linked to the original; amounts and times stay. Switch between languages with the language buttons on the recipe page. Translations are not changed by edits of the original or by improvements: open and edit them one by one. Deleting a recipe offers to delete its translations too. This needs the **Own AI** setting and sends the whole recipe to that AI after your click.
 
+## What is new after an update
+
+After an update with news, a short hint appears at the top of the overview: "Better Cooking 1.1.0: what's new". **Show** lists the highlights of every version since the last one you saw, with a link to the full changelog on GitHub (it opens only when you click it). Closing the hint or the list remembers the version on this device (per vault and device), so you see it once per device. A beta counts as its release, so the final release shows nothing again. A new installation shows no hint. The texts ship with the plugin; nothing is loaded from the internet. Turn the hint off under **Show what's new after updates** in the settings; the command **Show what's new** in the command palette always opens the list.
+
 ## Settings
 
 Settings → Better Cooking. Some rows only appear when they matter: **Instant first version from the post** when Claude or GitHub is set up, **Sync during an import** when one of them is set up or an import is open, **Open imports** when imports are remembered.
@@ -307,6 +312,7 @@ Settings → Better Cooking. Some rows only appear when they matter: **Instant f
 | **Recipe folder**                       | Folder with your recipe notes (default `Recipes`).                                                                                                                              |
 | **Appearance**                          | Automatic, Light or Dark.                                                                                                                                                       |
 | **Colors**                              | Better Cooking (default, adjustable with the Style Settings plugin), Calm, or Obsidian theme.                                                                                   |
+| **Show what's new after updates**       | On (default): after an update with news, a hint at the top of the overview, once. The command **Show what's new** opens the list at any time.                                   |
 | **Open on startup**                     | Opens the recipe view when Obsidian starts.                                                                                                                                     |
 | **Language of new notes**               | Language of field names, status values and headings that the plugin writes, and of the shopping list and the plan: like the interface, German or English. Both are always read. |
 | **Own field names**                     | Maps a field to a name you already use, one `fieldId: name` per line, for example `category: tags`.                                                                             |
@@ -384,7 +390,7 @@ On a phone it rings only while Obsidian is open and the screen is on. See [Timer
 Check **Timer volume** and try **Play the gong**. Click once in the view first: browsers only play sound after an interaction.
 
 **BRAT shows an older version than the newest release.**
-BRAT installs the newest _published_ release. A draft release is invisible to it. Wait for the release to be published, then run **BRAT: Check for updates to all beta plugins**. To stay on a certain version, add the plugin with a frozen version in BRAT.
+BRAT installs the newest published release or pre-release. A draft release is invisible to it. Wait for the release to be published, then run **BRAT: Check for updates to all beta plugins**. To stay on a certain version, add the plugin with a frozen version in BRAT.
 
 **Hand edits were overwritten.**
 Notes imported before 0.9, or written by Claude or GitHub, have no fingerprint (a short code in the note that records what the import wrote, so the plugin can tell your edits from imported text), so the plugin cannot tell your edits from imported text. The review then selects everything and says so; the old version is in `Vorversionen` and **Undo** brings it back. Once the plugin has written the fingerprint (after the first applied improvement or **Fetch again**) your hand edits are protected.

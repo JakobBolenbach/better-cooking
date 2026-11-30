@@ -16,7 +16,7 @@ import {
   type FeedbackWay,
 } from "./feedback";
 import { loadPage } from "./localImport";
-import { improvementBusy } from "./improve";
+import { improvementBusy } from "./improveBusy";
 import { canImprove } from "./improveOffer";
 import { startOnNote } from "./improveStart";
 import { readSocialPage } from "./socialImport";

@@ -5,6 +5,7 @@ import type { Detection } from "./source";
 import type { Job } from "./types";
 import { evaluateResponse, fireRequest, githubRequest, jobText, newJob, newJobId } from "./processor";
 import { tr } from "./i18n";
+import { errorText } from "./failedText";
 
 export interface JobTarget {
   processor: "claude" | "github";
@@ -48,7 +49,7 @@ export async function startJob(
     return {
       ok: false,
       unsure: true,
-      message: tr("noConnection", { error: err instanceof Error ? err.message.slice(0, 80) : tr("unknown") }),
+      message: tr("noConnection", { error: errorText(err, 80) }),
     };
   }
 }

@@ -51,6 +51,7 @@ describe("keyboard", () => {
     const none: OpenLayers = {
       attempt: false,
       dialog: false,
+      news: false,
       view: false,
       import: false,
       timers: false,
@@ -69,6 +70,7 @@ describe("keyboard", () => {
       const all = {
         attempt: true,
         dialog: true,
+        news: true,
         view: true,
         import: true,
         timers: true,
@@ -89,6 +91,7 @@ describe("keyboard", () => {
       expect(seen).toEqual([
         "attempt",
         "dialog",
+        "news",
         "view",
         "import",
         "timers",
@@ -132,6 +135,7 @@ describe("keyboard", () => {
     const none: OpenLayers = {
       attempt: false,
       dialog: false,
+      news: false,
       view: false,
       import: false,
       timers: false,
@@ -200,6 +204,7 @@ describe("keyboard", () => {
     const none: OpenLayers = {
       attempt: false,
       dialog: false,
+      news: false,
       view: false,
       import: false,
       timers: false,

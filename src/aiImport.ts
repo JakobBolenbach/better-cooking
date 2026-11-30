@@ -12,6 +12,7 @@ import { feedbackPrompt, type FeedbackRequest } from "./feedback";
 import { testOutcome, testPrecheck, testRequest, testUnreachable, type TestResult } from "./aiTest";
 import type { KeyUse } from "./aiKeyBinding";
 import { tr } from "./i18n";
+import { errorText } from "./failedText";
 
 export interface AiSource {
   /** Address of a page; its HTML if it was already loaded. */
@@ -95,7 +96,7 @@ export async function sendAi(
 /** Sends one request to the AI; the answer's text or a message in the UI language. */
 async function ask(ai: AiSettings, key: string | null, content: string, system?: string) {
   const r = await sendAi(() => aiRequest(ai, key, content, system));
-  if ("failed" in r) return { ok: false as const, message: tr("noConnection", { error: r.failed.slice(0, 80) }) };
+  if ("failed" in r) return { ok: false as const, message: tr("noConnection", { error: errorText(r.failed, 80) }) };
   return aiAnswer(ai.provider, r.status, r.json);
 }
 

@@ -7,6 +7,18 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 ### Added
 
 - Own AI: presets for OpenAI, Anthropic, Google Gemini, Mistral, OpenRouter, Groq, Ollama and LM Studio fill in the address and a suggested model, say whether a key is needed and link to where you get one; and a **Test connection** button that tells you in plain words whether address, key and model work before your first import (#197). The saved AI key is sent only to the address it was saved for, so switching the provider never sends it to another one. Update Better Cooking on all your devices: older versions send the key to the address in the settings.
+- After an update, Better Cooking tells you once what is new (#196): a short hint at the top of the overview opens the highlights of every version since the last one you saw, with a link to the full changelog. The texts ship with the plugin, the last seen version is kept per device. A new installation shows nothing. Turn it off with the setting **Show what's new after updates**; the command **Show what's new** opens the list at any time.
+
+## [1.0.4] - 2026-11-30
+
+Fixes after the listing: tablet buttons, list notes with another spelling, a hidden review that blocked feedback, and a clearer "Fetch again" dialog.
+
+### Fixed
+
+- A waiting improvement whose recipe lost its job ID no longer blocks feedback with a hint to a banner that is not there; it stays where it is and counts again when the job ID is back, a new feedback or improvement turns it into a card, and deleting a recipe also removes it (#146).
+- Tablets: Obsidian's button padding no longer overrides the plugin's buttons, so recipe cards show their image edge to edge again (#185).
+- Shopping list, meal plan and calendar file: a note, calendar file or folder that differs only in letter case or Unicode form (for example on macOS, iOS or after a sync) is found and used instead of failing with "File already exists."; on Linux an existing file of another spelling is now used instead of a second one being created (#150).
+- The "Fetch again" dialog no longer says that Claude and GitHub only create new notes; it points to "Improve with …" and feedback instead (#186).
 
 ## [1.0.3] - 2026-11-29
 

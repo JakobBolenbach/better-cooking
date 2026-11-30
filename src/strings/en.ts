@@ -285,7 +285,7 @@ export const en: Record<Key, string> = {
   refetchIntro:
     "Better Cooking reads {host} once more and shows what would change. Status, rating, attempts, your notes and sections stay. Before writing, the old version is saved in the subfolder Vorversionen; you delete those yourself when you no longer need them.",
   refetchContract:
-    "This works in the plugin and with your own AI. Claude and the GitHub action only create new notes and cannot update an existing one.",
+    "Fetch again reads the source in the plugin or with your own AI. If Claude or the GitHub action is set up, they improve a recipe through “Improve with …” or “Something wrong? Fetch again with feedback” in the recipe's menu.",
   refetchLoading: "Reading the source …",
   refetchViaPage: "Read from the page's recipe data.",
   refetchViaAi: "The page has no recipe data, read with your AI.",

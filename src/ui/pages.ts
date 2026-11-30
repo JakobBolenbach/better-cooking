@@ -45,6 +45,7 @@ export interface PlanUndo {
  */
 export const CLOSED_BY_PAGE_CHANGE: readonly EscapeLayer[] = [
   "attempt",
+  "news",
   "view",
   "import",
   "timers",

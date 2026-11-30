@@ -30,6 +30,7 @@ import type { Merged } from "./refetchUndo";
 import { busyMessage, feedbackCtx, freshWithFeedback } from "./feedbackService";
 import type { Recipe } from "./types";
 import { tr } from "./i18n";
+import { errorText } from "./failedText";
 
 interface Fresh {
   recipe: SchemaRecipe;
@@ -51,8 +52,6 @@ export type ApplyResult = {
 
 /** The note changed between the backup and the write. */
 class ChangedMeanwhile extends Error {}
-
-const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export class Refetcher {
   /** What the last preview read, per note: "Update" writes exactly this, without loading the page again. */
@@ -220,7 +219,7 @@ export class Refetcher {
       // The new cover image is of no use without the write: take it away again. Once the note is written it
       // belongs to the result and stays, whatever fails afterwards.
       if (!written && cover) await this.app.fileManager.trashFile(cover).catch(() => undefined);
-      return { ok: false, message: tr("refetchFailed", { error: errorText(e).slice(0, 120) }) };
+      return { ok: false, message: tr("refetchFailed", { error: errorText(e) }) };
     }
   }
 }
