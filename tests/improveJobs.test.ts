@@ -6,7 +6,7 @@ import { dropForNote, dropImprovement, improvementBusy, reviewFor, reviewJobOf }
 import { DEFAULT_FORMAT, makeNoteFormat } from "../src/noteFormat";
 import type { Job } from "../src/types";
 import { syncOpen } from "../src/importSync";
-import { checkJobs } from "../src/processor";
+import { checkJobs } from "../src/jobCheck";
 import { recipeNote } from "../src/recipeNote";
 
 const DE = DEFAULT_FORMAT;

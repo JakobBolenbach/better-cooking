@@ -2,7 +2,7 @@
 // failure note arrived, and reports a failure once on this device (rules: src/processor.ts, src/importFailure.ts).
 import { Notice } from "obsidian";
 import type BetterCookingPlugin from "./main";
-import { checkJobs, settleJobs } from "./processor";
+import { checkJobs, settleJobs } from "./jobCheck";
 import { newlyReported } from "./importFailure";
 import { cleanFailureChain } from "./failureService";
 import { deviceId } from "./importSyncService";

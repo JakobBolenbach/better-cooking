@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { setLanguage } from "../src/i18n";
 import { keyOf } from "../src/source";
-import { checkJobs, FOREIGN_KEEP_MS, jobError, jobFailed, settleJobs, visibleJobs, WAIT_MIN } from "../src/processor";
+import { jobError, jobFailed, WAIT_MIN } from "../src/processor";
+import { checkJobs, FOREIGN_KEEP_MS, settleJobs, visibleJobs } from "../src/jobCheck";
 import {
   canDeleteFailure,
   failJob,

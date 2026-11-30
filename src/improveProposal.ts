@@ -6,7 +6,7 @@ import { stepsAsData, withKeptLines } from "./stepIngredients";
 import { checkImportedNote, type Finding } from "./importCheck";
 import { failureReason } from "./importFailure";
 import { IMAGE_FOLDER, IMPROVE_FOLDER, joinPath } from "./folder";
-import { isJobId } from "./processor";
+import { isJobId } from "./processorRequest";
 import { importReason } from "./recipeNote";
 import { filledSteps, hasPreparation, onlyPeripheralSteps } from "./prepCheck";
 import { importStateFrom, readField, type Fields, type ImportState, type NoteFormat } from "./noteFormat";

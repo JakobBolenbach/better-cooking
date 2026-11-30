@@ -105,7 +105,7 @@ flowchart TD
   Ai -->|no| Job[jobStart.ts: one job to Claude or GitHub, note arrives through Git]
 ```
 
-The decisions are made in pure functions (`source.ts`, `socialFlow.ts`, `socialOutcome.ts`, `processor.ts`); the Obsidian layers only act on the result. "Which processor" is the setting `processor` (Automatic, None, Claude, GitHub Action, Own AI); Own AI is an option of that setting but not a processor in the sense of the import contract: the plugin calls it itself and writes the note. Details: the "New notes only come from an import the user started" list in [architecture.md](architecture.md) and [ADR 0005](adr/0005-imports-without-an-ai-vendor.md).
+The decisions are made in pure functions (`source.ts`, `socialFlow.ts`, `socialOutcome.ts`, `processor.ts`, `processorRequest.ts`, `jobCheck.ts`); the Obsidian layers only act on the result. "Which processor" is the setting `processor` (Automatic, None, Claude, GitHub Action, Own AI); Own AI is an option of that setting but not a processor in the sense of the import contract: the plugin calls it itself and writes the note. Details: the "New notes only come from an import the user started" list in [architecture.md](architecture.md) and [ADR 0005](adr/0005-imports-without-an-ai-vendor.md).
 
 ### The processor contract
 

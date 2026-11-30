@@ -11,7 +11,7 @@ import { isProposalPath, proposalImages, readProposal, schemaFromRecipe } from "
 import { bannerFor } from "../src/improveJobs";
 import { safeSource } from "../src/source";
 import { IMPROVE_FOLDER, imageNameFor } from "../src/folder";
-import { newJobId } from "../src/processor";
+import { newJobId } from "../src/processorRequest";
 import { checkImportedNote } from "../src/importCheck";
 import { DEFAULT_FORMAT, makeNoteFormat } from "../src/noteFormat";
 import { parseRecipe } from "../src/parse";

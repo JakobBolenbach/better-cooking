@@ -11,7 +11,7 @@ import { setLanguage } from "../src/i18n";
 import { withDiscarded } from "../src/improveJobs";
 import { isOpenImprove } from "../src/improveBusy";
 import { syncOpen } from "../src/importSync";
-import { checkJobs } from "../src/processor";
+import { checkJobs } from "../src/jobCheck";
 import { DEFAULTS, type Settings } from "../src/settings";
 import { merge3 } from "../src/settingsMerge";
 import { NOTE, PROPOSAL, firstVersion, job, partialVersion, proposalText, setup } from "./improveFake";
