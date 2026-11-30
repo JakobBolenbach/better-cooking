@@ -24,6 +24,8 @@ import { applyPlanEdit, type PlanEdit } from "./planEdit";
 import { planServings } from "./planServings";
 import { parseRecipe, todayIso } from "./parse";
 import { tr } from "./i18n";
+import { joinPath, nameKey } from "./folder";
+import { ensureFolder, findFile } from "./vaultNames";
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -102,52 +104,58 @@ export class ListNotes {
     return this.choice("mealPlan").path;
   }
 
-  /** The file at a path; at the top of the vault whatever the case of the name (a note "wochenplan.md" is the one the setting names). */
-  private fileAt(path: string): TFile | null {
-    const exact = this.app.vault.getFileByPath(path);
-    if (exact || path.includes("/")) return exact;
-    const lower = path.toLowerCase();
-    return (
-      this.app.vault.getRoot().children.find((f): f is TFile => f instanceof TFile && f.path.toLowerCase() === lower) ??
-      null
-    );
-  }
-
   /** A note chosen automatically that the user renames: the new path is stored (the user's choice from now on). */
   follow(old: string, now: string) {
     const fresh: Partial<Settings> = {};
     for (const kind of ["shoppingList", "mealPlan"] as const) {
       const own = this.plugin.settings[kind].trim();
-      if (own && normalizePath(withExtension(own)).toLowerCase() === old.toLowerCase()) fresh[kind] = now;
-      else if (!own && this.lastUsed[kind]?.toLowerCase() === old.toLowerCase()) fresh[kind] = now;
+      const was = own ? normalizePath(withExtension(own)) : this.lastUsed[kind];
+      if (was !== undefined && nameKey(was) === nameKey(old) && this.wasUsed(was, old)) fresh[kind] = now;
     }
     if (Object.keys(fresh).length) void this.plugin.save(fresh);
   }
 
+  /**
+   * Was the renamed file `old` the one the stored path `was` pointed to? Yes if it is that exact path or nothing is
+   * left under it; otherwise only if the file that is left is one the lookup would have taken after `old`.
+   */
+  private wasUsed(was: string, old: string): boolean {
+    const left = findFile(this.app.vault, was);
+    return old === was || !left || (left.path !== was && left.path > old);
+  }
+
   /** Not recipes, even inside the recipe folder. */
   isListNote(path: string): boolean {
-    const lower = path.toLowerCase();
     return (["shoppingList", "mealPlan"] as const).some((kind) => {
       const own = this.plugin.settings[kind].trim();
-      if (own) return lower === normalizePath(withExtension(own)).toLowerCase();
+      if (own) return nameKey(path) === nameKey(normalizePath(withExtension(own)));
       return defaultMatches([path], kind).length > 0 && !path.includes("/");
     });
   }
 
   /** Changes a note with `change`, creating it (and its folder) from an empty text if missing; returns the new text. */
   private async change(path: string, change: (text: string) => string): Promise<string> {
-    const file = this.fileAt(path);
+    const file = findFile(this.app.vault, path);
     if (file) return this.app.vault.process(file, change);
-    const parent = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
-    if (parent && !this.app.vault.getFolderByPath(parent)) await this.app.vault.createFolder(parent);
+    const cut = path.lastIndexOf("/");
+    const dir = cut < 0 ? "" : await ensureFolder(this.app.vault, path.slice(0, cut));
+    const real = normalizePath(joinPath(dir, path.slice(cut + 1)));
     const text = change("");
-    await this.app.vault.create(path, text);
+    try {
+      await this.app.vault.create(real, text);
+    } catch (e) {
+      // Two calls at once (a double tap) or a note the index has just learned about: it is there now and is changed
+      // instead. Assumed: Obsidian checks for an existing file before it writes, so a failed `create` wrote nothing.
+      const now = findFile(this.app.vault, real);
+      if (!now) throw e;
+      return this.app.vault.process(now, change);
+    }
     return text;
   }
 
   private async open(path: string, create: () => Promise<void>) {
-    if (!this.fileAt(path)) await create();
-    const file = this.fileAt(path);
+    if (!findFile(this.app.vault, path)) await create();
+    const file = findFile(this.app.vault, path);
     if (file) await this.app.workspace.getLeaf("tab").openFile(file);
   }
 
@@ -155,7 +163,7 @@ export class ListNotes {
   readonly records = new ListRecords({
     get: () => this.plugin.settings.listRecipes,
     save: (listRecipes) => this.plugin.save({ listRecipes }),
-    exists: (path) => !!this.fileAt(path),
+    exists: (path) => !!findFile(this.app.vault, path),
     now: () => Date.now(),
   });
 
@@ -220,7 +228,7 @@ export class ListNotes {
   /** Text of the shopping list note for the page; empty without a note. */
   async readShoppingText(): Promise<string> {
     await this.settle();
-    const file = this.fileAt(this.shoppingListPath());
+    const file = findFile(this.app.vault, this.shoppingListPath());
     return file ? this.app.vault.cachedRead(file) : "";
   }
 
@@ -229,7 +237,7 @@ export class ListNotes {
     await this.settle();
     const path = this.shoppingListPath();
     // Only adding creates the note; every other change needs the note to exist.
-    if (edit.kind !== "add" && !this.fileAt(path)) return { text: "", changed: false };
+    if (edit.kind !== "add" && !findFile(this.app.vault, path)) return { text: "", changed: false };
     try {
       const stores = readStores(this.plugin.settings.stores);
       let changed = false;
@@ -296,7 +304,7 @@ export class ListNotes {
   /** Text of the meal plan note for the page; empty without a note. */
   async readPlanText(): Promise<string> {
     await this.settle();
-    const file = this.fileAt(this.mealPlanPath());
+    const file = findFile(this.app.vault, this.mealPlanPath());
     return file ? this.app.vault.cachedRead(file) : "";
   }
 
@@ -304,7 +312,7 @@ export class ListNotes {
   async editMealPlan(edit: PlanEdit): Promise<{ text: string; changed: boolean } | undefined> {
     await this.settle();
     const path = this.mealPlanPath();
-    if (!this.fileAt(path)) return { text: "", changed: false };
+    if (!findFile(this.app.vault, path)) return { text: "", changed: false };
     try {
       let changed = false;
       const text = await this.change(path, (before) => {
@@ -329,7 +337,7 @@ export class ListNotes {
   /** Puts the ingredients of the recipes planned for `start` and the next six days on the shopping list. */
   async planToShoppingList(start = todayIso()) {
     await this.settle();
-    const file = this.fileAt(this.mealPlanPath());
+    const file = findFile(this.app.vault, this.mealPlanPath());
     const entries = file ? plannedFrom(readPlan(await this.app.vault.cachedRead(file)), start) : [];
     const adds: RecipeAdd[] = [];
     let recipes = 0;
@@ -351,7 +359,7 @@ export class ListNotes {
   /** Writes the plan as a calendar file next to the plan note (for an optional calendar import). */
   async exportMealPlan() {
     await this.settle();
-    const file = this.fileAt(this.mealPlanPath());
+    const file = findFile(this.app.vault, this.mealPlanPath());
     if (!file) {
       new Notice(tr("planEmpty"));
       return;
@@ -363,9 +371,7 @@ export class ListNotes {
     const ics = planIcs(readPlan(await this.app.vault.cachedRead(file)), stamp);
     const path = file.path.replace(/\.md$/i, ".ics");
     try {
-      const existing = this.fileAt(path);
-      if (existing) await this.app.vault.process(existing, () => ics);
-      else await this.app.vault.create(path, ics);
+      await this.change(path, () => ics);
       new Notice(tr("planExported", { file: path }));
     } catch (e) {
       new Notice(tr("planFailed", { error: errorText(e) }));
