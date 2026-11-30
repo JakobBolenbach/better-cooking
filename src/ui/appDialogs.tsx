@@ -15,7 +15,7 @@ export function AppRecipeDialogs(o: {
   kind: RecipeDialog;
   dialog: OpenDialog;
   factor: number;
-  categories: string[];
+  categories: [string, number][];
   editGuard: MutableRef<(() => boolean) | null>;
   onEditDirty: (dirty: boolean) => void;
   /** Also changes the dialog by function (a deleted note closes only the dialog of that note). */
@@ -41,7 +41,7 @@ export function AppRecipeDialogs(o: {
       edit={
         p.edit && {
           api: p.edit,
-          categories: o.categories,
+          categories: o.categories.map(([name]) => name),
           translations: !r.translationOf && (languagesOf(o.recipes, r)?.length ?? 0) > 1,
           guard: o.editGuard,
         }

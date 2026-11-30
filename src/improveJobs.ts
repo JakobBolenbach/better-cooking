@@ -1,6 +1,7 @@
 // The jobs and cards around improvement proposals (ADR 0007, #133, #160): which jobs hold a review or were discarded,
 // the banner and badges of recipes, the job cards of the overview without those of first versions. Pure, tested in
-// tests/improve.test.ts. Used by src/improveService.ts, src/improveOffer.ts, src/view.ts and the files that start jobs.
+// tests/improve.test.ts, tests/improveJobs.test.ts and tests/improveDiscarded.test.ts. Used by src/viewProps.ts, src/improveReview.ts,
+// src/improveOffer.ts, src/improveService.ts and the files that start jobs.
 import { jobFailed, jobTimedOut } from "./processor";
 import type { Job } from "./types";
 

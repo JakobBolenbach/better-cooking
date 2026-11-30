@@ -1,17 +1,14 @@
 import { useMemo, useRef } from "preact/hooks";
 import { jobFailed } from "../processor";
-import { ImportModal } from "./jobs";
 import type { List } from "./shared";
 import { languagesOf } from "./lists";
 import { useLibrary } from "./useLibrary";
 import { useAppKeyboard } from "./appKeyboard";
-import { AppRecipeDialogs } from "./appDialogs";
-import { AppCooking } from "./appCooking";
-import { TimerBar } from "./timerBar";
+import { AppOverlays } from "./appOverlays";
 import { RecipeLayer } from "./recipeLayer";
 import type { ReviewTarget } from "./improveBanner";
 import { useRecipeInputs } from "./recipeInputs";
-import { ViewModal, Sidebar } from "./sidebar";
+import { Sidebar } from "./sidebar";
 import { dialogFor } from "./keyboard";
 import { AppOverview } from "./appOverview";
 import { SubPage } from "./subPages";
@@ -21,7 +18,6 @@ import { usePageNav } from "./usePageNav";
 import { useCookingResume } from "./useCookingResume";
 import { useShoppingUi } from "./shoppingUi";
 import { openCount, rowExists } from "../shoppingEdit";
-import { AttemptModal } from "./attempt";
 import { useLayers } from "./useLayers";
 import { useOpenRecipe } from "./useOpenRecipe";
 import { firstPage, useSetup } from "./useSetup";
@@ -225,93 +221,24 @@ export function App(p: AppProps) {
         )}
       </div>
 
-      {cookingRecipe && cooking && (
-        <AppCooking
-          p={p}
-          recipe={cookingRecipe}
-          cooking={cooking}
-          factor={faktorVon(cookingRecipe)}
-          stepTo={stepTo}
-          close={() => setCooking(null)}
-          onAttempt={() => {
-            setCooking(null);
-            setOpenPath(cookingRecipe.path);
-            setAttemptFor(cookingRecipe.path);
-          }}
-        />
-      )}
-
-      <TimerBar
-        api={p.timers}
-        open={timersOpen}
-        onOpen={setTimersOpen}
-        store={p.timerBubble}
-        cooking={!!(cooking && cookingRecipe)}
+      <AppOverlays
+        p={p}
+        layers={layers}
+        cooking={{ state: cooking, recipe: cookingRecipe, set: setCooking, stepTo }}
+        openRecipe={openRecipe}
+        recipes={visible}
+        byPath={byPath}
+        categories={categories}
+        nav={nav}
+        running={running}
+        actions={actions}
+        imported={setup.imported}
+        dialog={{ state: dialog, kind: dialogKind, set: setDialog }}
+        faktorVon={faktorVon}
+        choose={choose}
+        setOpenPath={setOpenPath}
+        setOpenPathRaw={setOpenPathRaw}
       />
-
-      {importOpen && (
-        <ImportModal
-          onDirty={(d) => (dirty.current.import = d)}
-          recipes={visible}
-          jobs={p.jobs}
-          processor={p.processor}
-          status={p.status}
-          route={p.route}
-          onImport={p.onImport}
-          onImported={setup.imported}
-          onCloseView={() => setImportOpen(false)}
-          onOpenNote={(path) => {
-            setImportOpen(false);
-            setOpenPath(path);
-          }}
-          actions={actions}
-        />
-      )}
-
-      {viewOpen && (
-        <ViewModal
-          {...nav}
-          onList={(l) => {
-            choose(l);
-            setViewOpen(false);
-          }}
-          onImport={() => {
-            setViewOpen(false);
-            setImportOpen(true);
-          }}
-          running={running}
-          onCloseView={() => setViewOpen(false)}
-        />
-      )}
-
-      {dialogKind && openRecipe && (
-        <AppRecipeDialogs
-          p={p}
-          recipe={openRecipe}
-          recipes={visible}
-          kind={dialogKind}
-          dialog={dialog}
-          factor={faktorVon(openRecipe)}
-          categories={categories.map(([name]) => name)}
-          editGuard={editGuard}
-          onEditDirty={(d) => (dirty.current.edit = d)}
-          setDialog={setDialog}
-          setOpenPath={setOpenPath}
-          updateOpenPath={setOpenPathRaw}
-        />
-      )}
-      {whatsNew.modal}
-      {attemptFor && byPath.get(attemptFor) && (
-        <AttemptModal
-          onDirty={(d) => (dirty.current.attempt = d)}
-          r={byPath.get(attemptFor)!}
-          onCloseView={() => setAttemptFor(null)}
-          onSave={async (v) => {
-            const ok = await p.onAttempt(attemptFor, v);
-            if (ok) setAttemptFor(null);
-          }}
-        />
-      )}
     </div>
   );
 }

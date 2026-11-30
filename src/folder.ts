@@ -6,7 +6,7 @@ export const DEFAULT_FOLDER = "Recipes";
 /** Subfolders of the recipe folder: images (src/localImport.ts) and older versions (src/refetch.ts). */
 export const IMAGE_FOLDER = "Bilder";
 export const BACKUP_FOLDER = "Vorversionen";
-/** Where processors put improvement proposals (ADR 0007, src/improve.ts). */
+/** Where processors put improvement proposals (ADR 0007, src/improveProposal.ts). */
 export const IMPROVE_FOLDER = "Verbesserungen";
 
 /** File name of an image of a note: `<note> Titelbild.webp`, `<note> Titelbild 2.webp`; `<note> Ablauf.svg` for the timeline. */

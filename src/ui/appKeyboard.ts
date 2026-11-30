@@ -3,7 +3,7 @@
 import type { RefObject } from "preact";
 import type { MutableRef } from "preact/hooks";
 import type { RecipeView } from "../types";
-import { nextStep } from "../tapZones";
+import { nextStep, type Direction } from "../tapZones";
 import type { CookingState } from "./useCookingResume";
 import type { PlanUi } from "./planUi";
 import type { ShoppingUi } from "./shoppingUi";
@@ -40,6 +40,9 @@ export interface AppKeyboard {
 
 export function useAppKeyboard(k: AppKeyboard) {
   const { cooking, shoppingUi, planUi, page } = k;
+  const { state, recipe } = cooking;
+  const stepper =
+    state && recipe ? (d: Direction) => cooking.stepTo(nextStep(d, state.step, recipe.steps.length)) : undefined;
   useKeyboard({
     root: k.root,
     searchRef: k.searchRef,
@@ -60,10 +63,7 @@ export function useAppKeyboard(k: AppKeyboard) {
     },
     onClearSearch: k.onClearSearch,
     onSlash: k.slash,
-    onStep:
-      cooking.state && cooking.recipe
-        ? (d) => cooking.stepTo(nextStep(d, cooking.state!.step, cooking.recipe!.steps.length))
-        : undefined,
+    onStep: stepper,
     registerEscape: k.registerEscape,
   });
 }

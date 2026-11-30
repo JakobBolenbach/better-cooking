@@ -1,7 +1,8 @@
 // The props of the App for the Obsidian view: what the view has read (recipes, notes of the lists, what opened it) and
 // what the plugin offers (settings, notes, jobs, services), put together as `AppProps` (src/ui/appProps.ts). Used by
-// src/view.ts on every render; it holds no state of its own.
-import { Notice, Platform } from "obsidian";
+// src/view.ts on every render; it holds no state of its own. `recipes` and the other state of the view are captured per
+// render (like everything the UI sees), `settings` is read live: hand these closures to nothing that outlives a render.
+import { Notice, Platform, type App as ObsidianApp } from "obsidian";
 import type BetterCookingPlugin from "./main";
 import { folderMissing } from "./folder";
 import { newsMayShow } from "./setup";
@@ -21,7 +22,6 @@ import { LOCAL_KEYS } from "./localKeys";
 import type { GoTo } from "./ui/pages";
 import type { ShoppingEdit } from "./shoppingEdit";
 import type { PlanEdit } from "./planEdit";
-import type { SyncPhase } from "./importSync";
 import type { EscapeHandler } from "./ui/useKeyboard";
 import type { AttemptInput } from "./ui/attempt";
 import type { NoteActions } from "./noteActions";
@@ -30,7 +30,6 @@ import { noticeWithAction } from "./notice";
 import { BUBBLE_KEY } from "./timerBubble";
 import { RESUME_KEY, createResume } from "./cookingResume";
 import { keyFor, statusValueFor } from "./noteFormat";
-import type { App as ObsidianApp } from "obsidian";
 
 /** What the view has read and what opened it. */
 export interface ViewState {
@@ -88,7 +87,7 @@ function dataProps({ v, s, p }: Ctx, theme: Theme) {
     renamed: s.renamed,
     onList: (list: string) => void p.save({ list }),
     onMode: (mode: ColorMode) => void p.save({ mode }),
-  };
+  } satisfies Partial<AppProps>;
 }
 
 /** The shopping list and the meal plan. */
@@ -106,7 +105,7 @@ function listProps({ v, s, p }: Ctx) {
     onPlanEdit: (edit: PlanEdit) => v.editPlan(edit),
     onPlanShopping: (start: string) => void p.lists.planToShoppingList(start),
     onPlanExport: () => void p.lists.exportMealPlan(),
-  };
+  } satisfies Partial<AppProps>;
 }
 
 /** What happens to a recipe note and the services that work on a recipe. */
@@ -145,7 +144,7 @@ function recipeProps({ v, s, p }: Ctx) {
     deleteRecipe: p.deleter.api(),
     edit: p.editor.api(),
     onImport: (input: string) => p.importRecipe(input, s.recipes),
-  };
+  } satisfies Partial<AppProps>;
 }
 
 /** Hints, jobs, timers, cooking mode and the other services of the plugin. */
@@ -160,7 +159,7 @@ function serviceProps({ v, p }: Ctx) {
       onRemoveFailed: (id: string) => removeFailedJob(p, id),
       onRemoveFailure: (path: string, job: string) => removeFailureNote(p, path, job),
       onRetry: (id: string) => p.retry(id),
-      onSyncNow: p.importSync.command() ? (phase?: (p: SyncPhase) => void) => p.importSync.now(phase) : undefined,
+      onSyncNow: p.importSync.command() ? (phase) => p.importSync.now(phase) : undefined,
     },
     onHint: (text: string, action?: { label: string; run: () => void }) => void noticeWithAction(text, action, 10_000),
     onKeepAwake: (an: boolean) => p.keepAwake(an),
@@ -174,7 +173,7 @@ function serviceProps({ v, p }: Ctx) {
     registerEscape: (handle: EscapeHandler | null) => {
       v.setEscape(handle);
     },
-  };
+  } satisfies Partial<AppProps>;
 }
 
 export function appProps(v: ViewHost, s: ViewState, theme: Theme): AppProps {
