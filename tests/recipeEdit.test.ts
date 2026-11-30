@@ -1,15 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  applyDraft,
-  categoryListOf,
-  draftChanges,
-  draftOfText,
-  linesOf,
-  normalizeDraft,
-  undoEdit,
-  validateDraft,
-  type RecipeDraft,
-} from "../src/recipeEdit";
+import { applyDraft, draftChanges, undoEdit, validateDraft } from "../src/recipeEdit";
+import { categoryListOf, draftOfText, linesOf, normalizeDraft, type RecipeDraft } from "../src/recipeDraft";
 import { DEFAULT_FORMAT, makeNoteFormat } from "../src/noteFormat";
 import { fingerprints, formatHash, readStored } from "../src/fingerprint";
 import { parseRecipe } from "../src/parse";

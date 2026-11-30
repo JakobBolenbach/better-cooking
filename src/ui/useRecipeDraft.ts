@@ -2,17 +2,8 @@
 // typed number is kept), the draft made of it (src/recipeEdit.ts), what changed and what is wrong. A new base (Reload)
 // is a new editor: the component is mounted again with it.
 import { useMemo, useRef, useState } from "preact/hooks";
-import {
-  draftChanges,
-  linesOf,
-  normalizeDraft,
-  partText,
-  typedNumber,
-  validateDraft,
-  type EditPart,
-  type Issue,
-  type RecipeDraft,
-} from "../recipeEdit";
+import { draftChanges, partText, validateDraft, type EditPart, type Issue } from "../recipeEdit";
+import { linesOf, normalizeDraft, typedNumber, type RecipeDraft } from "../recipeDraft";
 
 export interface GroupState {
   id: number;

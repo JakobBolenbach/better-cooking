@@ -1,6 +1,7 @@
 // The recipe editor of the preview without Obsidian: the real `applyDraft` of src/recipeEdit.ts on the example notes.
 // ?konflikt=1 pretends another device changed the note: the first save answers "changed on another device".
-import { applyDraft, draftChanges, draftOfText } from "../src/recipeEdit";
+import { applyDraft, draftChanges } from "../src/recipeEdit";
+import { draftOfText } from "../src/recipeDraft";
 import { makeNoteFormat } from "../src/noteFormat";
 import { todayIso } from "../src/parse";
 import { tr, type Lang } from "../src/i18n";

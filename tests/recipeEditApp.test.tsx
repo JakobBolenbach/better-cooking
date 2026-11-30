@@ -8,7 +8,7 @@ import { App, type AppProps } from "../src/ui/App";
 import type { EditApi } from "../src/ui/editApi";
 import { setLanguage } from "../src/i18n";
 import { FIELD_PRESETS } from "../src/noteFormat";
-import { draftOfText } from "../src/recipeEdit";
+import { draftOfText } from "../src/recipeDraft";
 import { parseRecipe } from "../src/parse";
 import type { RecipeView } from "../src/types";
 
