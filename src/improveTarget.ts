@@ -1,7 +1,7 @@
 // Finding what an improvement proposal belongs to, and the writes into notes that go with a job (ADR 0007): the timeout
 // of a job, a retry's new job ID. Depends on Obsidian; the rules are in src/improve.ts. Used by src/improveService.ts.
 // Every write is checked against the text read from the cache first: nothing is written that would not change.
-import type { TFile } from "obsidian";
+import { Notice, type TFile } from "obsidian";
 import type BetterCookingPlugin from "./main";
 import { closeUnimproved, rebindJob, startedHere, targetOf } from "./improve";
 import { deviceId } from "./importSyncService";
@@ -86,6 +86,27 @@ export async function markTimedOut(p: BetterCookingPlugin, jobs: readonly Job[])
     await p.save({ jobs: p.settings.jobs.map((j) => (done.has(j.id) ? { ...j, timedOut: true as const } : j)) });
 }
 
+/**
+ * Jobs of this device whose proposal was discarded on another device (#160): the first version is closed with the
+ * reason (compare-and-set on the job ID and "offen"), the user is told if it was, and the job goes. Jobs of other
+ * devices are left to them (or to `tidyJobs`).
+ */
+export async function settleDiscarded(p: BetterCookingPlugin) {
+  const thisDevice = deviceId(p.app);
+  const mine = p.settings.jobs.filter((j) => j.discarded && startedHere(j, thisDevice));
+  if (!mine.length) return;
+  const format = p.noteFormat();
+  for (const j of mine) {
+    const target = await findTarget(p, j.id, true);
+    const close = (t: string) => closeUnimproved(t, j.id, tr("improveDiscardedElsewhere"), format);
+    // Told once: a stale data.json from the other device can bring the job back, but the note is closed by then.
+    if (target && (await writeIfChanged(p, target.file, close)))
+      new Notice(tr("improveDiscardedNotice", { title: target.file.basename }), 8000);
+  }
+  const ids = new Set(mine.map((j) => j.id));
+  await p.save({ jobs: p.settings.jobs.filter((j) => !ids.has(j.id)) });
+}
+
 /** A retry started a new run: the note's `auftrag` becomes the new job ID, if it still carries the old one. */
 export async function rebind(p: BetterCookingPlugin, from: string, to: string) {
   const target = await findTarget(p, from, true);
@@ -101,15 +122,27 @@ export const FAILED_KEEP_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
  * Jobs of a deleted note (`dropped`) whose proposal never came go once their time is over, and so do failed or
- * timed-out improvement jobs after `FAILED_KEEP_MS` unless a proposal of theirs is seen here (`hasProposal`).
+ * timed-out improvement jobs after `FAILED_KEEP_MS` unless a proposal of theirs is seen here (`hasProposal`), and
+ * discarded ones (#160) that the device that started them never settled.
  */
 export async function tidyJobs(p: BetterCookingPlugin, hasProposal: (id: string) => boolean) {
   const now = Date.now();
   // A job whose proposal is on a card here is not tidied up: the card needs it to say what happened.
   const stale = (j: Job) =>
-    j.improve && !j.review && (jobFailed(j) || j.timedOut) && now - j.since > FAILED_KEEP_MS && !hasProposal(j.id);
+    j.improve &&
+    !j.review &&
+    (jobFailed(j) || j.timedOut || j.discarded) &&
+    now - j.since > FAILED_KEEP_MS &&
+    !hasProposal(j.id);
   const jobs = p.settings.jobs.filter((j) => !(j.dropped && jobTimedOut(j, now) && !hasProposal(j.id)) && !stale(j));
   if (jobs.length !== p.settings.jobs.length) await p.save({ jobs });
+}
+
+/** After the jobs were checked (src/jobReconcile.ts): discards and timeouts go into their notes, old jobs are tidied up. */
+export async function afterJobs(p: BetterCookingPlugin, pending: readonly Job[], hasProposal: (id: string) => boolean) {
+  await settleDiscarded(p);
+  await markTimedOut(p, pending);
+  await tidyJobs(p, hasProposal);
 }
 
 /**

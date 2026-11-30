@@ -1,6 +1,6 @@
 // Which improvement jobs are open, which of them holds a proposal for review of which note, and what a deleted note
 // takes along (ADR 0007), pure. The one place that decides what blocks a note while an improvement is on its way.
-import { jobFailed } from "./processor";
+import { jobFailed, letGo } from "./processor";
 import type { Job } from "./types";
 
 /**
@@ -29,8 +29,8 @@ export const reviewJobOf = (jobs: readonly Job[], targetPath: string): Job | und
 export const reviewJobsOf = (jobs: readonly Job[], targetPath: string): Job[] =>
   jobs.filter((j) => j.review?.target === targetPath);
 
-/** Is the job an improvement job that is still open (not dropped, no error)? The one definition (`mark`, busy check). */
-export const isOpenImprove = (j: Job): boolean => j.improve === true && !j.dropped && !jobFailed(j);
+/** Is the job an improvement job that is still open (not let go, no error)? The one definition (`mark`, busy check). */
+export const isOpenImprove = (j: Job): boolean => j.improve === true && !letGo(j) && !jobFailed(j);
 
 /**
  * Is an improvement running for this note ("running": its job is open and the proposal has not come), or does a

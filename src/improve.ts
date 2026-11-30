@@ -257,6 +257,19 @@ export function withReview(
 }
 
 /**
+ * The jobs after the proposal of job `id` was discarded on a device that did not start it (#160): the job is kept and
+ * marked `discarded` (its review given up), so data.json tells the starting device. A job unknown here gets a hidden
+ * record like `withReview` does. Unchanged if it is marked already.
+ */
+export function withDiscarded(jobs: Job[], id: string, now: number, processor: Job["processor"] = "claude"): Job[] {
+  const j = jobs.find((a) => a.id === id);
+  if (j?.discarded) return jobs;
+  if (!j) return [...jobs, { id, input: "", kind: "improve", since: now, processor, improve: true, discarded: true }];
+  const { review: _review, ...rest } = j;
+  return jobs.map((a) => (a === j ? { ...rest, discarded: true as const } : a));
+}
+
+/**
  * The banner of a recipe page: "ready" when the review job is this note's job, "waiting" when another device's job of
  * this note may still apply its proposal. A note without a job ID never has one (#144: `undefined === undefined`).
  */

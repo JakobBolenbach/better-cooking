@@ -6,6 +6,8 @@ export const improveEn: Record<keyof typeof improveDe, string> = {
   refetchPartTimeline: "Timeline graphic (missing in the note)",
   improveWaiting: "An improved version is here. It is applied on the device that started the import.",
   improveStale: "The improvement is no longer running. The first version stays.",
+  improveDiscardedElsewhere: "The improvement was discarded on another device. The first version stays.",
+  improveDiscardedNotice: "Improvement of “{title}” discarded on another device. The first version stays.",
   improveClaimedTitle: "Improvement not merged",
   improveClaimedHint:
     "A recipe carries the job ID of this improvement but is not waiting for it. It is not merged and not saved as a new recipe. You can discard it.",
