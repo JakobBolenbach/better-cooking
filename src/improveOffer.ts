@@ -5,6 +5,7 @@ import { feedbackWays } from "./feedback";
 import { bannerFor, markRecipes } from "./improve";
 import { improvementBusy, isOpenImprove, reviewFor } from "./improveBusy";
 import { tr } from "./i18n";
+import type { Orphan } from "./improve";
 import { jobError, jobFailed, jobTimedOut, letGo } from "./processor";
 import { wayOfNote } from "./readWay";
 import type { Job, RecipeView } from "./types";
@@ -27,6 +28,14 @@ export function canImprove(r: Candidate, jobs: readonly Job[], processor: "claud
     return false;
   return improvementBusy(jobs, r) === undefined;
 }
+
+/**
+ * The card in the import area that holds a proposal for the note at this path (#221): "waiting" (the sync may still bring
+ * the rebinding) or "diverged" (the note carries another `auftrag`; "View and apply"). The card's note is the job's note
+ * by path (`Job.note`) or the one of the same source. Only the card's own rules decide what may be applied.
+ */
+export const cardFor = (orphans: Iterable<Orphan>, path: string): Orphan | undefined =>
+  [...orphans].find((o) => (o.kind === "diverged" || o.kind === "waiting") && o.note?.path === path);
 
 /** An improvement job that ended without a result: its start failed (`error`), or no proposal came in time. */
 export const improveEnded = (j: Job, now: number): "notStarted" | "timedOut" | undefined => {
@@ -96,8 +105,16 @@ export function markPage<R extends RecipeView>(
   waiting: (path: string) => string | undefined,
   /** A proposal of this job was seen on this device (src/improveService.ts `proposals`). */
   seen: (jobId: string) => boolean = () => false,
+  /** The card that holds a proposal for a note path (`cardFor`). */
+  card: (path: string) => Orphan | undefined = () => undefined,
 ) {
   const open = new Map<string, Job | undefined>(jobs.filter(isOpenImprove).map((j) => [j.id, j]));
   const banner = (r: R) => bannerFor(r.job, reviewFor(jobs, r)?.id, waiting(r.path));
-  return withFailedStart(markRecipes(recipes, { banner, open, reason: tr("improveStale") }), jobs, seen);
+  const marked = markRecipes(recipes, { banner, open, reason: tr("improveStale"), card: (r) => !!card(r.path) });
+  // A note with a valid review of its own has its banner: the card is for a note whose `auftrag` does not fit (#146, #221).
+  const withCard = marked.map((r) => {
+    const c = r.improvement ? undefined : card(r.path);
+    return c ? { ...r, improveCard: { proposal: c.path, viewable: c.kind === "diverged" } } : r;
+  });
+  return withFailedStart(withCard, jobs, seen);
 }

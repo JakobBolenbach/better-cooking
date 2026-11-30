@@ -2,6 +2,7 @@
 import { RecipePage } from "./recipePage";
 import { refetchAction } from "./refetchModal";
 import type { AppProps } from "./appProps";
+import type { ReviewTarget } from "./improveBanner";
 import type { RecipeDialog } from "./recipeDialogs";
 import type { RecipeInputs } from "./recipeInputs";
 import type { RecipeView } from "../types";
@@ -38,6 +39,8 @@ export function RecipeLayer(p: {
   onTimer: (title: string, sec: number) => void;
   onAttempt: () => void;
   onDialog: (kind: RecipeDialog) => void;
+  /** The review of a proposal from a card, opened for its note (#221). */
+  onReview: (target: ReviewTarget) => void;
   onOpen: (path: string) => void;
   /** The menu of the toolbar is one of the recipe's dialogs, so Esc and the dialog's rules apply to it. */
   menuOpen: boolean;
@@ -47,6 +50,11 @@ export function RecipeLayer(p: {
   const processor = host.feedback?.improveWith?.(r);
   const improve = host.feedback?.improve;
   const failed = r.improveFailed;
+  // The card's own "View and apply" (#221): the same call, the same review with its compare-and-set.
+  const viewCard = async (proposal: string) => {
+    const res = await host.improve?.onOrphan(proposal, "view");
+    if (res) p.onReview(res);
+  };
   return (
     <RecipePage
       key={r.path}
@@ -78,7 +86,12 @@ export function RecipeLayer(p: {
       improve={
         r.improvement && host.improve
           ? { onClick: r.improvement === "ready" ? () => p.onDialog("improve") : undefined }
-          : undefined
+          : r.improveCard && host.improve
+            ? {
+                other: true,
+                onClick: r.improveCard.viewable ? () => void viewCard(r.improveCard!.proposal) : undefined,
+              }
+            : undefined
       }
       improveNow={
         processor && improve

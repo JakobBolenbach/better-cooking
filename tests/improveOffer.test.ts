@@ -1,9 +1,10 @@
 // The rules around "Improve with …" and the line for a failed start (#171, src/improveOffer.ts).
 import { describe, expect, it } from "vitest";
-import { canImprove, failedStart, shownError } from "../src/improveOffer";
+import { canImprove, cardFor, failedStart, markPage, shownError } from "../src/improveOffer";
+import type { Orphan } from "../src/improve";
 import { chooseImproveProcessor, feedbackWays } from "../src/feedback";
 import { tr } from "../src/i18n";
-import type { Job } from "../src/types";
+import type { Job, RecipeView } from "../src/types";
 
 const job = (o: Partial<Job> = {}): Job => ({
   id: "rz-m1-0001",
@@ -140,5 +141,55 @@ describe("one choice of the processor for feedback and for 'Improve with …' (N
     expect(feedbackWays(r, both)).toMatchObject({ via: "processor", processor: "claude" });
     expect(feedbackWays(r, { ...both, chosen: "github" })).toMatchObject({ via: "processor", processor: "github" });
     expect(feedbackWays(r, { ...both, chosen: "none" })).toMatchObject({ via: "processor", processor: "claude" });
+  });
+});
+
+describe("the page agrees with the card (#221)", () => {
+  const PATH = "Rezepte/Linsensuppe.md";
+  const card = (o: Partial<Orphan> = {}): Orphan => ({
+    path: "Rezepte/Verbesserungen/rz-neu-0001.md",
+    job: "rz-neu-0001",
+    title: "Linsensuppe",
+    kind: "diverged",
+    note: { path: PATH, title: "Linsensuppe", job: "rz-alt-0000" },
+    ...o,
+  });
+  const recipe = (o: object = {}) =>
+    ({ path: PATH, job: "rz-alt-0000", importState: "offen", ...o }) as unknown as RecipeView;
+  const mark = (orphans: Orphan[], jobs: Job[] = [], r = recipe()) =>
+    markPage(
+      [r],
+      jobs,
+      () => undefined,
+      () => false,
+      (path) => cardFor(orphans, path),
+    )[0];
+
+  it("cardFor finds a waiting or diverged card of this note path only", () => {
+    expect(cardFor([card()], PATH)?.job).toBe("rz-neu-0001");
+    expect(cardFor([card({ kind: "waiting" })], PATH)).toBeDefined();
+    expect(cardFor([card()], "Rezepte/Anderes.md")).toBeUndefined();
+    for (const kind of ["orphan", "invalid", "claimed", "failed", "gone"] as const)
+      expect(cardFor([card({ kind })], PATH)).toBeUndefined();
+    expect(cardFor([card({ note: undefined })], PATH)).toBeUndefined();
+  });
+  it("the page does not say 'no longer running' and points to the card's proposal", () => {
+    const r = mark([card()]);
+    expect(r.importError).toBeUndefined();
+    expect(r.improveCard).toEqual({ proposal: card().path, viewable: true });
+  });
+  it("a waiting card is shown, but cannot be viewed yet", () => {
+    expect(mark([card({ kind: "waiting" })]).improveCard).toEqual({ proposal: card().path, viewable: false });
+  });
+  it("without a card the page says it as before", () => {
+    const r = mark([]);
+    expect(r.importError).toBe(tr("improveStale"));
+    expect(r.improveCard).toBeUndefined();
+  });
+  it("a valid review of the note's own job keeps its banner and ignores the card (#146)", () => {
+    const own = job({ id: "rz-alt-0000", review: { proposal: "p.md", target: PATH } });
+    const r = mark([card()], [own]);
+    expect(r.improvement).toBe("ready");
+    expect(r.improveCard).toBeUndefined();
   });
 });

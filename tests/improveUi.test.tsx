@@ -304,3 +304,45 @@ describe("the import dialog says before sending that a run follows (N6)", () => 
     }
   });
 });
+
+describe("the recipe page agrees with the card of its proposal (#221)", () => {
+  const card = { proposal: "Recipes/Verbesserungen/rz-neu-0001.md", viewable: true };
+  const stale = { importState: "teilweise" as const, improveCard: card };
+  const preview = vi.fn(() => Promise.resolve({ ok: false, message: "weg" }));
+  const withHost = (onOrphan = vi.fn(() => Promise.resolve(undefined))) =>
+    props([recipe(stale)], {
+      improve: { api: { preview, cancel: noop }, orphans: [], onOrphan } as unknown as AppProps["improve"],
+    });
+
+  it("says an improvement is ready under another job ID and not 'läuft nicht mehr'", async () => {
+    const root = mount();
+    await act(() => render(h(App, withHost()), root));
+    expect(root.textContent).toContain("Die Notiz trägt eine andere Auftrags-ID");
+    expect(root.textContent).not.toContain("läuft nicht mehr");
+    expect(button(root, "Ansehen und übernehmen")).toBeDefined();
+  });
+  it("'Ansehen und übernehmen' makes the same call as the card and opens the review for the note", async () => {
+    const root = mount();
+    const onOrphan = vi.fn(() =>
+      Promise.resolve({ review: "Recipes/Brot.md", view: { proposal: card.proposal, from: "rz-alt-0000" } }),
+    );
+    await act(() => render(h(App, withHost(onOrphan as never)), root));
+    await act(() => button(root, "Ansehen und übernehmen")!.click());
+    expect(onOrphan).toHaveBeenCalledWith(card.proposal, "view");
+    await act(() => new Promise((r) => setTimeout(r, 0)));
+    // The review dialog asks for the proposal against the note, with the view the card handed back.
+    expect(preview).toHaveBeenCalledWith("Recipes/Brot.md", { proposal: card.proposal, from: "rz-alt-0000" });
+  });
+  it("a waiting card says so and offers no action", async () => {
+    const root = mount();
+    const r = recipe({ ...stale, improveCard: { ...card, viewable: false } });
+    await act(() =>
+      render(
+        h(App, props([r], { improve: { api: {}, orphans: [], onOrphan: noop } as unknown as AppProps["improve"] })),
+        root,
+      ),
+    );
+    expect(root.textContent).toContain("wartet noch");
+    expect(button(root, "Ansehen und übernehmen")).toBeUndefined();
+  });
+});

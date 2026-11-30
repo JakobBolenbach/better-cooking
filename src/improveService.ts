@@ -25,7 +25,7 @@ import { noticeWithAction } from "./notice";
 import { jobFailed, letGo } from "./processor";
 import { afterJobs, cleanupStarting, findTarget, jobOfNote, rebind, settleDiscarded } from "./improveTarget";
 import { judgeNoNote } from "./improveNoNote";
-import { markPage } from "./improveOffer";
+import { cardFor, markPage } from "./improveOffer";
 import { improveHost } from "./improveHost";
 import { ARRIVED_KEY, SeenStore } from "./improveSeen";
 import {
@@ -170,6 +170,7 @@ export class ImproveService {
       this.jobs,
       (path) => this.waiting.get(path),
       (id) => this.seenJob(id),
+      (path) => cardFor(this.orphans.values(), path),
     );
   }
 
