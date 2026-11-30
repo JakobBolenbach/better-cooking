@@ -83,6 +83,10 @@ export const setupDe = {
   setupExampleAdded: "Beispielrezept angelegt: {title}",
   setupExampleFailed: "Das Beispielrezept konnte nicht angelegt werden: {error}",
 
+  setupDoneTitle: "Fertig eingerichtet",
+  setupDoneText:
+    "Better Cooking ist bereit. Alles, was du hier gewählt hast, kannst du später in den Einstellungen ändern.",
+  setupDoneOpenExample: "Beispielrezept öffnen",
   setupFindTitle: "Wo du was findest",
   setupFindShopping: "Einkaufsliste: der Wagen in der Seitenleiste. Die Zutaten holst du von der Rezeptseite.",
   setupFindPlan: "Wochenplan: der Kalender in der Seitenleiste.",

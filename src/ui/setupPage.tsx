@@ -1,10 +1,11 @@
 // The first-start guide (#195): a page of the view (not a dialog), so it works on a phone, can be left and comes back with the
-// command or the settings button. Five steps, each skippable, with Back; the steps write the settings the settings tab writes.
+// command or the settings button. Five steps, each skippable, with Back, and a closing page (#218); the steps write the
+// settings the settings tab writes.
 import { useEffect, useRef, useState } from "preact/hooks";
 import { stepPosition, type ImportWay, type SetupStep } from "../setup";
 import { tr } from "../i18n";
 import { AiStep } from "./setupAi";
-import { FirstStep } from "./setupFirst";
+import { DoneStep, FirstStep } from "./setupFirst";
 import { ImportsStep, RecipesStep, WelcomeStep } from "./setupSteps";
 import type { SetupHost } from "./setupHost";
 
@@ -23,6 +24,8 @@ export function SetupPage(p: SetupPageProps) {
   const [step, setStep] = useState<SetupStep>(p.host.startStep ?? "welcome");
   const [way, setWay] = useState<ImportWay>(p.host.startStep === "ai" ? "ai" : p.host.way);
   const [touched, setTouched] = useState(false);
+  // What the closing page carries out: the choice of the first recipe.
+  const [then, setThen] = useState<SetupThen>(undefined);
   const root = useRef<HTMLDivElement>(null);
   const first = useRef(true);
   const pos = stepPosition(step, way);
@@ -49,9 +52,11 @@ export function SetupPage(p: SetupPageProps) {
           <h1 id="rz-titel" class="rz-ue-titel rz-setup-titel" tabIndex={-1}>
             {tr("setupTitle")}
           </h1>
-          <button type="button" class="rz-knopf rz-knopf-klein" onClick={() => p.onDone()}>
-            {tr("setupSkipAll")}
-          </button>
+          {step !== "done" && (
+            <button type="button" class="rz-knopf rz-knopf-klein" onClick={() => p.onDone()}>
+              {tr("setupSkipAll")}
+            </button>
+          )}
         </div>
         <p class="rz-ue-info rz-setup-schritt-nr" role="status">
           {tr("setupStep", { n: pos.n, of: pos.of })}
@@ -77,7 +82,17 @@ export function SetupPage(p: SetupPageProps) {
           />
         )}
         {step === "ai" && <AiStep {...common} />}
-        {step === "first" && <FirstStep {...common} total={p.total} onDone={p.onDone} />}
+        {step === "first" && (
+          <FirstStep
+            {...common}
+            total={p.total}
+            onChoose={(t) => {
+              setThen(t);
+              setStep("done");
+            }}
+          />
+        )}
+        {step === "done" && <DoneStep then={then} onBack={() => setStep("first")} onDone={p.onDone} />}
       </section>
     </div>
   );

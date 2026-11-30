@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { act } from "preact/test-utils";
 import { host, useGuide } from "./setupHarness";
 import type { AiSummary, SetupHost } from "../src/ui/setupHost";
+import { presetById } from "../src/aiPresets";
 
 const g = useGuide();
 const summary =
@@ -76,13 +77,20 @@ describe("the model field", () => {
     await g.click("Test");
     expect(h2.testAi).toHaveBeenCalledWith({ preset: "lmstudio", key: "", model: "my-model" });
   });
-  it("a provider with a suggestion has no model field; switching to one without starts with an empty field", async () => {
-    await toAi();
-    expect(g.root.querySelector('input[type="text"]')).toBeNull();
+  it("every provider has the field (#218): another provider fills in its suggestion, one without starts empty", async () => {
+    const h2 = await toAi();
+    const field = () => g.root.querySelector<HTMLInputElement>('input[type="text"]')!;
+    expect(field().value).toBe("gpt");
     const select = g.root.querySelector<HTMLSelectElement>("select")!;
+    select.value = "gemini";
+    await act(() => void select.dispatchEvent(new Event("change", { bubbles: true })));
+    expect(field().value).toBe(presetById("gemini")!.model);
+    await type('input[type="text"]', "gemini-other");
+    await g.click("Test");
+    expect(h2.testAi).toHaveBeenCalledWith({ preset: "gemini", key: "", model: "gemini-other" });
     select.value = "lmstudio";
     await act(() => void select.dispatchEvent(new Event("change", { bubbles: true })));
-    expect(g.root.querySelector<HTMLInputElement>('input[type="text"]')!.value).toBe("");
+    expect(field().value).toBe("");
   });
 });
 
@@ -132,7 +140,7 @@ describe("Test", () => {
     expect(g.root.querySelector<HTMLInputElement>('input[type="password"]')!.placeholder).toBe("sk-…");
     await typeKey("m-key");
     await g.click("Test");
-    expect(h2.testAi).toHaveBeenCalledWith({ preset: "mistral", key: "m-key", model: "" });
+    expect(h2.testAi).toHaveBeenCalledWith({ preset: "mistral", key: "m-key", model: presetById("mistral")!.model });
   });
 });
 

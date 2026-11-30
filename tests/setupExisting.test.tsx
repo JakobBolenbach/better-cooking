@@ -45,6 +45,7 @@ describe("an existing user who only presses Next and the main buttons", () => {
       "Next",
       "Next",
       "Next",
+      "Next",
       "Done",
     ]);
     expect(t.saves).toEqual([{ setupSeen: SETUP_VERSION }]);
@@ -58,6 +59,7 @@ describe("an existing user who only presses Next and the main buttons", () => {
       "Next",
       "Next",
       "Use this AI",
+      "Next",
       "Done",
     ]);
     expect(done.saves).toEqual([{ setupSeen: SETUP_VERSION }]);
@@ -71,11 +73,18 @@ describe("an existing user who only presses Next and the main buttons", () => {
       "Next",
       "Use this AI",
       "Go to my recipes",
+      "Done",
     ]);
     expect(t.saves).toEqual([{ setupSeen: SETUP_VERSION }]);
   });
   it("without a processor keeps the settings too", async () => {
-    const t = await clickThrough(existing({ settings: { processor: "none" } }), ["Next", "Next", "Next", "Done"]);
+    const t = await clickThrough(existing({ settings: { processor: "none" } }), [
+      "Next",
+      "Next",
+      "Next",
+      "Next",
+      "Done",
+    ]);
     expect(t.saves).toEqual([{ setupSeen: SETUP_VERSION }]);
   });
   it("sees what they have: the folder with its recipes and the current way", async () => {
