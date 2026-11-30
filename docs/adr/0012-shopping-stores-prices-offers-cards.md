@@ -34,7 +34,7 @@ Research on 30.11.2026 (sources in issue #238):
   - REWE Bonus, PENNY, the Netto app and Rossmann are app only or use changing codes; there the honest entry is "open the REWE app".
   - DeutschlandCard ended on 30.11.2026.
   - Which barcode type each card uses is not documented anywhere reliable.
-- **Algorithm.** Once the set of stores is fixed, each item goes to its cheapest store in the set. With at most 8 candidate stores, all store sets and their round trips (Held–Karp) can be enumerated exactly in milliseconds: about 16k steps for the tours and about 123k for 60 items.
+- **Algorithm.** Once the set of stores is fixed, each item goes to its cheapest store in the set. With at most 8 candidate stores, all store sets and their round trips (Held–Karp) can be enumerated exactly in milliseconds: about 16k steps for the tours and about 61k for 60 items over all store sets (about 14k with at most 3 stores).
 - **Store locations.** OpenStreetMap (Nominatim and Overpass) needs a request with attribution, and its public servers are not very reliable. A straight-line distance × 1.3 is good enough to rank 2–4 stops in a town.
 
 ## Decision (proposed)
@@ -48,14 +48,16 @@ Phase 1 works fully offline and is useful without any offers data. Offers come l
    - product images from flyers.
 2. **Stores, prices and tips in one note** in the vault (setting "Stores note", default `Läden.md` / `Stores.md` next to the shopping list):
    - one `## <Store>` section per store, with the lines `- Ort: <map link or coordinates>` and `- Reihenfolge: <categories in aisle order>`;
-   - a small table `| Artikel | Preis | Menge | Stand |` as the price book;
+   - a small table `| Artikel | Marke | Preis | Menge | Stand |` as the price book;
    - free `- Tipp: …` lines, for example "Lidl Plus: activate the fruit coupon".
 
    The note is readable and editable by hand and syncs like the shopping list. The plugin writes only the lines it owns there; architecture.md lists them. The existing "Stores" setting (words per store) moves into this note and keeps working.
 
 3. **Categories (#233):** a view-only grouping on the shopping page, default order of a German supermarket, per store the order from the note.
 4. **Planner (`src/shopPlan.ts`, pure):** exact enumeration as above, with:
-   - cost per km (default 0.30 €), cost per extra store (default 2 €), at most 3 stores, detour factor 1.3;
+   - cost per km (default 0.30 €), cost per extra store (default 2 €, the first store is free), at most 3 stores, detour factor 1.3;
+   - plans are ranked by their total; an item that no chosen store has costs its cheapest known price elsewhere (it is bought later), and the plan names it as missing;
+   - a store without a known position counts the average distance of the known stores, and the plan says that the route is an estimate;
    - brand "any" or "same";
    - optionally without app-only offers.
 
