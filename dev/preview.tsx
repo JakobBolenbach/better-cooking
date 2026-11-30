@@ -1,6 +1,6 @@
 // Preview without Obsidian: example recipes from tests/fixtures (or REZEPTE_ORDNER) plus examples without an image.
 // Recipe editor: konflikt=1 (the first save answers "changed on another device"). "Fetch again" mock: keinedaten=1 (page without recipe data, AI button).
-// ?einrichtung=1 (first-start guide; =welcome|recipes|imports|ai|first for a step, &bestehend=1 for an existing user).
+// ?einrichtung=1 (first-start guide; =welcome|recipes|imports|ai|first for a step, &bestehend=1 for an existing user), ?einrichtung=aendern the page "Setup" (#219).
 // ?neu=1 (hint on what is new after an update), ?neu=modal (and its page), ?neu=viele (longer page).
 // ?startfehler=1 (line of a failed improvement start), ?verbessern=1 ("Improve with Claude"), ?verwaist=abweichend|wartet (card, and with &rezept=Focaccia the page agrees with it, #221), ?quellenlos=1 (recipes without a link: the question before "Improve with …").
 // URL parameters: ?lang=en&notizen=de&theme=dunkel&palette=obsidian|calm&rezept=<Name>&kochen=1&import=1&suche=…&versuch=1&leer=1&ordnerfehlt=1&auftrag=1&erstefassung=1
@@ -381,7 +381,9 @@ const start = (() => {
         ? ("plan" as const)
         : q.has("zuhause")
           ? ("cook" as const)
-          : undefined,
+          : q.get("einrichtung") === "aendern"
+            ? ("change" as const)
+            : undefined,
   };
 })();
 let tapHintSeen = false;

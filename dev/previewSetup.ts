@@ -1,4 +1,4 @@
-// Preview of the first-start guide (#195): ?einrichtung=1 opens it (also ?einrichtung=welcome|recipes|imports|ai|first for a step),
+// Preview of the first-start guide (#195): ?einrichtung=1 opens it (also ?einrichtung=welcome|recipes|imports|ai|first for a step; ?einrichtung=aendern the page "Setup" of #219, one step at a time),
 // &bestehend=1 pretends an existing user (a processor, an AI key, recipes in a folder), &ordnerfehlt=1 a recipe folder that
 // does not exist yet. Writes nothing; the example recipe is added to the notes of the preview, so it can be opened.
 import { exampleRecipe } from "../src/exampleRecipe";
@@ -55,6 +55,9 @@ export function previewSetup(o: {
     get folder() {
       return st.folder;
     },
+    get folderExists() {
+      return [...st.folders, ...extra].some((f) => f.path === st.folder);
+    },
     get way() {
       return st.way;
     },
@@ -97,12 +100,12 @@ export function previewSetup(o: {
       const ok = !!draft.key || (draft.preset === st.preset && st.key === "ok") || LOCAL.includes(draft.preset);
       return { ok, kind: ok ? "ok" : "needKey", message: ok ? tr("aiTestOk") : tr("aiTestNeedKey") };
     },
-    useAi: (draft) => {
+    useAi: (draft, o) => {
       const ok = !!draft.key || (draft.preset === st.preset && st.key === "ok") || LOCAL.includes(draft.preset);
       if (ok) {
         st.preset = draft.preset;
         st.key = draft.key ? "ok" : st.key;
-        st.way = "ai";
+        if (!o?.keepWay) st.way = "ai";
         again();
       }
       return Promise.resolve(ok);

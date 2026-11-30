@@ -28,6 +28,8 @@ export function Sidebar(p: {
   onPage: (page: Page) => void;
   /** Open items on the shopping list. */
   shoppingOpen: number;
+  /** The row "Setup" below the lists (#219); not set without the guide's host. */
+  setupRow?: boolean;
 }) {
   const running = p.jobs.filter((a) => !jobFailed(a)).length;
   return (
@@ -54,6 +56,7 @@ export function Sidebar(p: {
         active={p.page === "overview" ? p.active : null}
         onList={p.onList}
       />
+      {p.setupRow && <SetupNav page={p.page} onPage={p.onPage} />}
       <div class="rz-seite-fuss">{p.onMode && <Appearance mode={p.mode} onMode={p.onMode} />}</div>
     </nav>
   );
@@ -83,6 +86,28 @@ export function PageNav(p: { page: Page; onPage: (page: Page) => void; shoppingO
             </button>
           </li>
         ))}
+      </ul>
+    </>
+  );
+}
+
+/** The row "Setup" (#219): below the lists, in the sidebar (wide) and in the "Ansicht" modal (narrow, where it is the way to it on a phone). */
+export function SetupNav(p: { page: Page; onPage: (page: Page) => void }) {
+  return (
+    <>
+      <div class="rz-nav-kopf">{tr("navSettings")}</div>
+      <ul class="rz-nav">
+        <li>
+          <button
+            type="button"
+            class={`rz-nav-zeile${p.page === "change" ? " aktiv" : ""}`}
+            aria-current={p.page === "change" ? "page" : undefined}
+            onClick={() => p.onPage("change")}
+          >
+            <Icon n="zahnrad" />
+            <span class="rz-nav-name">{tr("setupChangeTitle")}</span>
+          </button>
+        </li>
       </ul>
     </>
   );
@@ -248,6 +273,7 @@ export function ViewModal(p: {
   page: Page;
   onPage: (page: Page) => void;
   shoppingOpen: number;
+  setupRow?: boolean;
   onCloseView: () => void;
 }) {
   return (
@@ -261,6 +287,7 @@ export function ViewModal(p: {
           active={p.page === "overview" ? p.active : null}
           onList={p.onList}
         />
+        {p.setupRow && <SetupNav page={p.page} onPage={p.onPage} />}
       </div>
       {p.onMode && (
         <div class="rz-feld">

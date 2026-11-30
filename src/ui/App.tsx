@@ -197,6 +197,7 @@ export function App(p: AppProps) {
         page={page}
         onPage={goPage}
         shoppingOpen={shoppingOpen}
+        setupRow={!!p.setup}
       />
       <main class="rz-haupt" aria-labelledby="rz-titel">
         {page !== "overview" ? (
@@ -336,6 +337,7 @@ export function App(p: AppProps) {
           page={page}
           onPage={goPage}
           shoppingOpen={shoppingOpen}
+          setupRow={!!p.setup}
           onCloseView={() => setViewOpen(false)}
         />
       )}

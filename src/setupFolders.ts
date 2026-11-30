@@ -1,5 +1,6 @@
 // Folders for the guide (#195): which notes look like recipes, how many each folder holds, and the list in the order the
 // guide shows it. Pure, tests in tests/setupFolders.test.ts.
+import { tr } from "./i18n";
 import { isRecipeFile, nameKey } from "./folder";
 import { FIELD_PRESETS, NOTE_WORDS, type Fields } from "./noteFormat";
 
@@ -88,4 +89,14 @@ export function folderChoices(
   const room = Math.max(0, max - all.filter(must).length);
   let free = room;
   return all.filter((c) => must(c) || free-- > 0);
+}
+
+export const folderName = (path: string) => path || tr("setupFolderTop");
+
+/** The option text of a folder: its name and how many recipes it holds. */
+export function folderLabel(f: FolderCount & { exists: boolean }): string {
+  const path = folderName(f.path);
+  if (!f.exists) return tr("setupFolderOptionMissing", { path });
+  if (f.recipes === 0) return tr("setupFolderOptionNone", { path });
+  return f.recipes === 1 ? tr("setupFolderOptionOne", { path }) : tr("setupFolderOptionMany", { path, n: f.recipes });
 }

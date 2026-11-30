@@ -37,10 +37,10 @@ export function AiStep(p: StepProps) {
   };
   const use = async () => {
     setBusy(true);
-    const ok = await h.useAi(draft);
+    const ok = await (p.keepWay ? h.useAi(draft, { keepWay: true }) : h.useAi(draft));
     setBusy(false);
     if (ok) p.onNext();
-    else setResult({ ok: false, message: tr("setupAiNotReady") });
+    else setResult({ ok: false, message: tr(p.alone ? "setupAiNotReadyAlone" : "setupAiNotReady") });
   };
   const options = AI_PRESETS.filter((x) => x.id !== OTHER_PRESET || ai.preset === OTHER_PRESET).map(
     (x) => [x.id, presetName(x)] as [string, string],
@@ -129,7 +129,7 @@ export function AiStep(p: StepProps) {
           {result?.message ?? ""}
         </p>
       </div>
-      <p class="rz-leise rz-setup-hinweis">{tr("setupAiKeepsWay")}</p>
+      <p class="rz-leise rz-setup-hinweis">{tr(p.alone ? "setupAiBackKeeps" : "setupAiKeepsWay")}</p>
       <StepNav
         onBack={p.onBack}
         onSkip={p.onSkip}
