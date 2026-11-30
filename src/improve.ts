@@ -9,6 +9,7 @@ import { storedField } from "./fingerprint";
 import { IMAGE_FOLDER, IMPROVE_FOLDER, joinPath } from "./folder";
 import { isJobId, jobFailed, jobTimedOut } from "./processor";
 import { missingReason, yaml } from "./recipeNote";
+import { onlyPeripheralSteps } from "./prepCheck";
 import {
   importStateFrom,
   importValue,
@@ -231,7 +232,7 @@ export function closeUnimproved(text: string, jobId: string, reason: string, for
   // A note without steps has the empty placeholder "1. ", which reads as a step without text.
   const has = {
     ingredients: r.ingredients.some((g) => g.ingredients.some((i) => i.trim())),
-    steps: r.steps.some((s) => s.text.trim()),
+    steps: r.steps.some((s) => s.text.trim()) && !onlyPeripheralSteps(r.steps),
   };
   if (has.ingredients && has.steps) return withImportState(text, format, "fertig");
   return withImportState(

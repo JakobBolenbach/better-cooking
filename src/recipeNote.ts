@@ -3,6 +3,7 @@
 // The data comes from a third-party page: every line is defused so that it appears as text only
 // (no embeds, links to notes, headings or frontmatter from the page).
 import { hostOf } from "./source";
+import { onlyPeripheralSteps } from "./prepCheck";
 import { cleanTitle, escapeStart, noStepList, unescapeLead } from "./lineEscape";
 import type { SchemaRecipe } from "./schemaorg";
 import type { ReadWay } from "./readWay";
@@ -27,6 +28,8 @@ export interface NoteOptions {
   language?: string;
   /** The recipe comes from pasted text or a caption, not from a page: the hint about missing parts says "text". */
   fromText?: boolean;
+  /** The recipe comes from a social media post: if only its video shows the preparation, the reason says so (#220). */
+  post?: boolean;
   /** A first version that a processor still improves (ADR 0007, #133): import state "offen" and this job ID in `auftrag`. */
   job?: string;
   /** How the recipe was read (ADR 0008): written as the field `import_weg` / `import_via`; none writes no field. */
@@ -81,9 +84,11 @@ const ATTEMPTS_HINT: Record<NoteLang, string> = {
   en: "> Newest first: `### DD.MM.YYYY`, what changed, result, rating 1 to 5.",
 };
 
-/** "fertig" if ingredients and steps are present; "teilweise" if one of them is missing. */
+/** "fertig" if ingredients and steps are present (and the steps are more than oven and serving lines, #220); "teilweise" otherwise. */
 export function importState(r: SchemaRecipe): "fertig" | "teilweise" {
-  return r.ingredients.length && r.steps.length && !r.truncated?.length ? "fertig" : "teilweise";
+  return r.ingredients.length && r.steps.length && !onlyPeripheralSteps(r.steps) && !r.truncated?.length
+    ? "fertig"
+    : "teilweise";
 }
 
 /** Title or group name for a bold prefix: defused like text, without the protective backslash, `*` and colon. */
@@ -141,8 +146,14 @@ export function recipeNote(r: SchemaRecipe, o: NoteOptions): string {
   const w = NOTE_WORDS[f.lang];
   const state = o.job ? "offen" : importState(r);
   const cut = (r.truncated ?? []).map((p) => w[p]).join(", ");
+  const peripheral = onlyPeripheralSteps(r.steps);
   const reason =
-    missingReason(f, { ingredients: r.ingredients.length > 0, steps: r.steps.length > 0 }, !!o.fromText) ||
+    missingReason(
+      f,
+      { ingredients: r.ingredients.length > 0, steps: r.steps.length > 0 && !(peripheral && !o.post) },
+      !!o.fromText,
+    ) ||
+    (peripheral ? w.video : "") ||
     w.cut.replace("{what}", cut);
   const fm = [
     "---",
