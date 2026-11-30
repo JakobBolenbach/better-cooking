@@ -17,6 +17,7 @@ import { fallbackAfter } from "./socialFlow";
 import { localMiss } from "./socialOutcome";
 import { importSocial } from "./socialImport";
 import { tr } from "./i18n";
+import { errorText } from "./failedText";
 
 /**
  * Social media link (src/socialFlow.ts): the plugin reads the post itself unless Claude or GitHub were chosen on
@@ -73,12 +74,10 @@ export async function importSocialPost(
     return { done: { ok: true, message } };
   } catch (err) {
     // Reserved, then something threw (the note could not be written, the request): nobody will improve the note.
-    if (reserved) await failStart(p, reserved, format, errorText(err));
+    if (reserved) await failStart(p, reserved, format, errorText(err, 80));
     throw err;
   }
 }
-
-const errorText = (err: unknown) => (err instanceof Error ? err.message.slice(0, 80) : tr("unknown"));
 
 /**
  * The first version is written; now the improvement job is sent with the ID that the note carries. If the request
