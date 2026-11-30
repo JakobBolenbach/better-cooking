@@ -2,19 +2,34 @@
 // German supermarket is walked, and the items of a section grouped that way. The page only shows this; the note is
 // not changed. The words come from src/aisleWords.ts. Pure functions without Obsidian, tested in tests/aisles.test.ts.
 //
-// How a name is matched (rule of thumb: when in doubt "Other", an unknown item is better on its own than on a wrong shelf):
+// How an item is matched (rule of thumb: when in doubt "Other", an unknown item is better on its own than on a wrong shelf):
 // - The name is folded like ingredient names (src/ingredientWords.ts: case, umlauts, ß) and cut into words; hyphens
-//   separate words ("TK-Erbsen"), numbers fall away.
+//   separate words ("TK-Erbsen"). Numbers are words that match nothing.
+// - The name ends at the first preposition or use word ("Thunfisch in Öl" is tuna, "Öl zum Anbraten" is oil), like
+//   an ingredient name in src/cookFromHome.ts (PREPOSITIONS, USE_WORDS); frozen and tin words are still read behind it.
 // - A word matches a list entry when it ends in it (German compounds: the last part decides, the longest ending wins:
 //   "Tomatenmark" is Konserven, "Kirschtomaten" are Gemüse), also with the usual plural endings; short entries
 //   match whole words only. Entries of several words ("peanut butter", "bell pepper") match words in a row.
 // - Of all matches the rightmost wins ("olive oil" is oil, "Hühnerbrühe" is broth), and a match before the first comma
 //   or bracket beats one after it ("Butter, Margarine ..."). English heads come last, German qualifiers after a comma.
-// - Frozen ("TK", "tiefgekühlt", "frozen") and tin or jar ("Dose", "canned", "Glas") override the shelf of the thing.
+// - Frozen ("TK", "tiefgekühlt", "frozen") overrides the shelf. So do tin and jar: the words "Dose", "canned", "Glas",
+//   "Dosen-…" in the name and the unit of the line ("1 Dose Tomaten", "2 cans corn"), except for drinks and household.
+//   A cube of yeast is fresh yeast. A herb or spice in teaspoons or pinches is the dried one ("1 TL Paprika").
 // - Nothing known: a few animal words at the start of a compound ("Putenstreifen") count as meat, else Other.
 
-import { normalize } from "./ingredientWords";
-import { AISLE_WORDS, FROZEN_BEGINNINGS, FROZEN_WORDS, MEAT_BEGINNINGS, TIN_WORDS } from "./aisleWords";
+import { normalize, PREPOSITIONS, USE_WORDS } from "./ingredientWords";
+import {
+  AISLE_WORDS,
+  DRIED_WHEN_SPOONED,
+  FROZEN_BEGINNINGS,
+  FROZEN_WORDS,
+  MEAT_BEGINNINGS,
+  SPOON_UNITS,
+  TIN_BEGINNINGS,
+  TIN_UNITS,
+  TIN_WORDS,
+  TOMATO_TIN_PHRASES,
+} from "./aisleWords";
 
 /** In the order of the walk through the store; "other" is last. */
 export const AISLES = [
@@ -48,11 +63,17 @@ const fold = (s: string) =>
     .trim();
 
 /** Word forms (whole words and word ends) and phrases of the lists, built once. */
-const { forms, phrases, keywords } = (() => {
+const { forms, phrases, keywords, conflicts } = (() => {
   const forms = new Map<string, Entry>();
   const phrases = new Map<string, AisleId>();
-  const derived: [string, Entry][] = [];
+  const derived = new Map<string, Entry>();
+  const conflicts: string[] = [];
   let keywords = 0;
+  const note = (map: Map<string, Entry>, word: string, e: Entry) => {
+    const old = map.get(word);
+    if (old && old.aisle !== e.aisle) conflicts.push(`${word}: ${old.aisle} / ${e.aisle}`);
+    else if (!old) map.set(word, e);
+  };
   for (const [aisle, list] of Object.entries(AISLE_WORDS) as [AisleId, string][]) {
     for (const raw of list.split(/[,\n]/)) {
       const flag = /^[=+]/.exec(raw.trim())?.[0];
@@ -62,18 +83,30 @@ const { forms, phrases, keywords } = (() => {
       if (word.includes(" ")) phrases.set(word, aisle);
       else {
         const compound = flag === "+" || (flag !== "=" && word.length >= 4);
-        forms.set(word, { aisle, compound });
-        if (compound && flag !== "+") for (const e of ENDINGS) derived.push([word + e, { aisle, compound }]);
+        note(forms, word, { aisle, compound });
+        if (compound && flag !== "+") for (const e of ENDINGS) note(derived, word + e, { aisle, compound });
       }
     }
   }
-  // An entry of its own wins over a form made from another entry.
+  for (const p of TOMATO_TIN_PHRASES) phrases.set(fold(p), "cans");
+  // An entry of its own wins over a form made from another entry; two forms made from different entries must agree.
   for (const [w, e] of derived) if (!forms.has(w)) forms.set(w, e);
-  return { forms, phrases, keywords };
+  return { forms, phrases, keywords, conflicts };
 })();
 
-/** Number of entries of the word lists (words and phrases, both languages). */
+/** Number of entries of the word lists (words and phrases, both languages; not the generated tin phrases for tomatoes). */
 export const KEYWORD_COUNT = keywords;
+/** Forms that two entries of different shelves both make (listed so a test can say there are none). */
+export const FORM_CONFLICTS: readonly string[] = conflicts;
+
+const set = (words: string[]) => new Set(words.map(fold));
+const FROZEN = set(FROZEN_WORDS);
+const TIN = set(TIN_WORDS);
+const TIN_UNIT = set(TIN_UNITS);
+const SPOONS = set(SPOON_UNITS);
+const DRIED = set(DRIED_WHEN_SPOONED);
+const ENDS = set([...PREPOSITIONS, ...USE_WORDS]);
+const startsWithAny = (word: string, list: string[]) => list.some((b) => word.startsWith(b));
 
 interface Word {
   text: string;
@@ -144,19 +177,42 @@ function bestMatch(words: Word[]): AisleId | undefined {
 
 const CACHE = new Map<string, AisleId>();
 
-/** The category of an item by its name (see the top of this file for the rules). */
-export function aisleOf(name: string): AisleId {
-  const hit = CACHE.get(name);
+/** The shelf of a thing by its name alone, before frozen, tin and unit are looked at. */
+function shelfOf(words: Word[], unit: string): AisleId {
+  // The name ends at the first preposition ("Thunfisch in Öl"), a word in front of it never does.
+  const cut = words.findIndex((w, i) => i > 0 && ENDS.has(w.text));
+  const name = cut < 0 ? words : words.slice(0, cut);
+  const texts = name.map((w) => w.text);
+  let aisle = bestMatch(name) ?? "other";
+  if (aisle === "other" && texts.some((t) => startsWithAny(t, MEAT_BEGINNINGS))) aisle = "meat";
+  if (SPOONS.has(unit) && aisle === "produce" && texts.some((t) => DRIED.has(t))) aisle = "spices";
+  if (unit === "wurfel" && texts.some((t) => t === "hefe" || t === "yeast")) aisle = "dairy";
+  return aisle;
+}
+
+/**
+ * The category of an item by its name and the unit of its line (see the top of this file for the rules). The unit
+ * matters because the list puts "1 Dose" and "1 Glas" into the amount: "1 Dose Erbsen" is a tin, "1 Würfel Hefe" is fresh.
+ */
+export function aisleOf(name: string, unit?: string): AisleId {
+  const key = `${unit ?? ""}\n${name}`;
+  const hit = CACHE.get(key);
   if (hit) return hit;
   const words = wordsOf(name);
   const texts = words.map((w) => w.text);
-  let aisle: AisleId = bestMatch(words) ?? "other";
-  if (aisle === "other" && texts.some((t) => MEAT_BEGINNINGS.some((b) => t.startsWith(b)))) aisle = "meat";
-  if (texts.some((t) => FROZEN_WORDS.includes(t) || FROZEN_BEGINNINGS.some((b) => t.startsWith(b)))) aisle = "frozen";
-  else if (texts.some((t) => TIN_WORDS.includes(t)) && !["drinks", "household", "frozen"].includes(aisle))
+  const u = fold(unit ?? "");
+  let aisle = shelfOf(words, u);
+  // Frozen wins; a "Tiefkühlbeutel" is a bag.
+  if (texts.some((t) => !t.endsWith("beutel") && (FROZEN.has(t) || startsWithAny(t, FROZEN_BEGINNINGS))))
+    aisle = "frozen";
+  else if (
+    aisle !== "drinks" &&
+    aisle !== "household" &&
+    (TIN_UNIT.has(u) || texts.some((t) => TIN.has(t) || startsWithAny(t, TIN_BEGINNINGS)))
+  )
     aisle = "cans";
   if (CACHE.size > 2000) CACHE.clear();
-  CACHE.set(name, aisle);
+  CACHE.set(key, aisle);
   return aisle;
 }
 
@@ -166,10 +222,10 @@ export interface AisleGroup<T> {
 }
 
 /** The rows by category in the order of the walk, without empty categories; the rows keep their objects and their order. */
-export function groupByAisle<T extends { name: string }>(rows: readonly T[]): AisleGroup<T>[] {
+export function groupByAisle<T extends { name: string; unit?: string }>(rows: readonly T[]): AisleGroup<T>[] {
   const groups = new Map<AisleId, T[]>();
   for (const r of rows) {
-    const a = aisleOf(r.name);
+    const a = aisleOf(r.name, r.unit);
     const list = groups.get(a);
     if (list) list.push(r);
     else groups.set(a, [r]);

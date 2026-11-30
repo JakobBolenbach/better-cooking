@@ -14,5 +14,5 @@ export const aisleEn: Record<keyof typeof aisleDe, string> = {
   aisleFrozen: "Frozen",
   aisleDrinks: "Drinks",
   aisleHousehold: "Household",
-  aisleOther: "Other",
+  aisleOther: "More",
 };

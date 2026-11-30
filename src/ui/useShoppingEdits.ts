@@ -2,6 +2,7 @@
 // Each edit says where the focus goes and what is announced (src/ui/useEditFollow.ts).
 import type { RefObject } from "preact";
 import { useRef } from "preact/hooks";
+import { groupByAisle } from "../aisles";
 import { rowKey, type ShoppingEdit, type ShoppingRow, type ShoppingView } from "../shoppingEdit";
 import { useEditFollow, type Follow } from "./useEditFollow";
 import type { ShoppingUi } from "./shoppingUi";
@@ -42,7 +43,9 @@ export function useShoppingEdits(o: {
     target: ".rz-ek-haken",
     onEdit: o.onEdit,
   });
-  const listOf = (r: ShoppingRow) => (r.checked ? view.done : view.groups.flatMap((g) => g.rows));
+  // The rows in the order the page shows them: by category when that is on.
+  const open = () => view.groups.flatMap((g) => (ui.byAisle ? groupByAisle(g.rows).flatMap((x) => x.rows) : g.rows));
+  const listOf = (r: ShoppingRow) => (r.checked ? view.done : open());
 
   return {
     said,

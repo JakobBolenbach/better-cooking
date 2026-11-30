@@ -3093,6 +3093,9 @@ settings:
   display: flex;
   margin-bottom: 14px;
 }
+.rz-root .rz-ek-regalschalter .rz-ek-chip {
+  --rz-pad: 6px 16px;
+}
 .rz-ek-regale {
   display: flex;
   flex-direction: column;

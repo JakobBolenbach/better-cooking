@@ -6,6 +6,8 @@ import { describe, expect, it, vi } from "vitest";
 import { act } from "preact/test-utils";
 import { h, render } from "preact";
 import { ShoppingPage } from "../src/ui/shoppingPage";
+import { useState } from "preact/hooks";
+import { applyShoppingEdit, type ShoppingEdit } from "../src/shoppingEdit";
 import { useShoppingUi, readAisleSwitch } from "../src/ui/shoppingUi";
 import type { LocalStore } from "../src/localStore";
 import { setLanguage } from "../src/i18n";
@@ -57,6 +59,17 @@ function Page(p: { text: string; store?: LocalStore; onEdit?: (e: unknown) => Pr
 }
 const mount = (p: Parameters<typeof Page>[0]) => act(() => render(h(Page, p), g.root));
 const headings = (sel = ".rz-ek-regal-titel") => [...g.root.querySelectorAll(sel)].map((e) => e.textContent);
+function Stateful(p: { text: string }) {
+  const [text, setText] = useState(p.text);
+  return h(Page, {
+    text,
+    onEdit: (e: unknown) => {
+      const next = applyShoppingEdit(text, e as ShoppingEdit, "Shopping list", [], "en");
+      setText(next);
+      return Promise.resolve(next !== text);
+    },
+  });
+}
 const names = (scope: ParentNode) => [...scope.querySelectorAll(".rz-ek-name")].map((e) => e.textContent);
 const toggle = () => g.click("By category");
 
@@ -85,7 +98,7 @@ describe("shopping list by category", () => {
       "Dairy & chilled",
       "Dry goods & baking",
       "Household",
-      "Other",
+      "More",
     ]);
     const sections = [...g.root.querySelectorAll(".rz-ek-regal")];
     expect(sections.map((s) => names(s))).toEqual([
@@ -124,14 +137,10 @@ describe("shopping list by category", () => {
     expect(names(sections[1])).toEqual(["Tomaten", "Gurke", "Brot", "Butter"]);
   });
 
-  it("makes the headings real headings one level below the section heading, and each list is labelled by its heading", async () => {
+  it("makes the headings real headings one level below the section heading", async () => {
     await mount({ text: STORES });
     await toggle();
     expect(g.root.querySelectorAll("h3.rz-ek-regal-titel").length).toBe(6);
-    const first = g.root.querySelector(".rz-ek-regal")!;
-    const id = first.querySelector(".rz-ek-regal-titel")!.id;
-    expect(first.getAttribute("aria-labelledby")).toBe(id);
-    expect(new Set([...g.root.querySelectorAll(".rz-ek-regal-titel")].map((e) => e.id)).size).toBe(6);
   });
 
   it("uses the page level for the headings when no section has a name", async () => {
@@ -154,6 +163,23 @@ describe("shopping list by category", () => {
       [...milk.querySelectorAll<HTMLElement>("button")].find((b) => b.textContent === "Remove item")!.click(),
     );
     expect(onEdit).toHaveBeenLastCalledWith({ kind: "remove", raw: "- [ ] 1 l Milch", nth: 0 });
+  });
+
+  it("moves the focus to the next row as shown, not as written, after ticking or removing", async () => {
+    await act(() => render(h(Stateful, { text: PLAIN }), g.root));
+    await toggle();
+    const row = (label: string) =>
+      [...g.root.querySelectorAll<HTMLElement>(".rz-ek-zeile")].find(
+        (r) => r.querySelector(".rz-ek-name")?.textContent === label,
+      )!;
+    // Shown: Äpfel, Brötchen, Milch, Spaghetti ...; written: Spaghetti, Äpfel, Milch, Brötchen ...
+    await act(async () => {
+      row("Milch").querySelector<HTMLElement>(".rz-ek-haken")!.click();
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(document.activeElement?.closest(".rz-ek-zeile")?.querySelector(".rz-ek-name")?.textContent).toBe(
+      "Spaghetti",
+    );
   });
 
   it("does not change the note: only the view differs", async () => {

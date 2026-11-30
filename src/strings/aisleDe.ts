@@ -12,5 +12,5 @@ export const aisleDe = {
   aisleFrozen: "Tiefkühl",
   aisleDrinks: "Getränke",
   aisleHousehold: "Drogerie & Haushalt",
-  aisleOther: "Sonstiges",
+  aisleOther: "Weiteres",
 };

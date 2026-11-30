@@ -237,12 +237,12 @@ export function ShoppingList(p: {
         </p>
       )}
       {view.open > 0 && <AisleSwitch on={ui.byAisle} onToggle={ui.setByAisle} />}
-      {view.groups.map((g, n) => {
+      {view.groups.map((g) => {
         const titled = g.name !== undefined || named;
         return (
           <section key={g.name ?? ""} class="rz-ek-gruppe">
             {titled && <h2 class="rz-raster-titel">{g.name ?? tr("shoppingOther")}</h2>}
-            <SectionRows id={String(n)} rows={g.rows} byAisle={ui.byAisle} level={titled ? "h3" : "h2"} row={row} />
+            <SectionRows rows={g.rows} byAisle={ui.byAisle} level={titled ? "h3" : "h2"} row={row} />
           </section>
         );
       })}

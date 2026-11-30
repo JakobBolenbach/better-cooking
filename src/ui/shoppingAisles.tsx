@@ -36,9 +36,8 @@ export function AisleSwitch(p: { on: boolean; onToggle: (on: boolean) => void })
   );
 }
 
-/** The open rows of one section: a plain list, or one list per category under a heading. `id` keeps heading ids apart. */
+/** The open rows of one section: a plain list, or one list per category under a heading. */
 export function SectionRows(p: {
-  id: string;
   rows: ShoppingRow[];
   byAisle: boolean;
   /** Heading level: one below the section's own heading, or the page's first level when the section has none. */
@@ -50,17 +49,12 @@ export function SectionRows(p: {
   const Heading = p.level;
   return (
     <div class="rz-ek-regale">
-      {groups.map((g) => {
-        const id = `rz-ek-regal-${p.id}-${g.aisle}`;
-        return (
-          <section key={g.aisle} class="rz-ek-regal" aria-labelledby={id}>
-            <Heading id={id} class="rz-ek-regal-titel">
-              {tr(LABEL[g.aisle])}
-            </Heading>
-            <ul class="rz-ek-liste">{g.rows.map(p.row)}</ul>
-          </section>
-        );
-      })}
+      {groups.map((g) => (
+        <section key={g.aisle} class="rz-ek-regal">
+          <Heading class="rz-ek-regal-titel">{tr(LABEL[g.aisle])}</Heading>
+          <ul class="rz-ek-liste">{g.rows.map(p.row)}</ul>
+        </section>
+      ))}
     </div>
   );
 }
