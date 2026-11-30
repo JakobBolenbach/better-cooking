@@ -12,7 +12,7 @@ import { socialRoute } from "../src/socialFlow";
 import type { Kind } from "../src/source";
 import { setLanguage, tr } from "../src/i18n";
 import { parseRecipe } from "../src/parse";
-import type { Orphan } from "../src/improve";
+import type { Orphan } from "../src/improveProposal";
 import { cardFor, markPage } from "../src/improveOffer";
 import type { RecipeView } from "../src/types";
 

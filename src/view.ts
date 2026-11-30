@@ -12,7 +12,7 @@ import { feedbackApi } from "./feedbackService";
 import { removeFailedJob, removeFailureNote } from "./failureService";
 import { isFailureNote, orphanFailures, withKnownNotes } from "./importFailure";
 import { visibleJobs } from "./processor";
-import { withoutFirstVersions } from "./improve";
+import { withoutFirstVersions } from "./improveJobs";
 import { deviceId } from "./importSyncService";
 import { keyOf } from "./source";
 import type { ColorMode, RecipeView, Status, Theme } from "./types";

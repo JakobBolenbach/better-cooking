@@ -8,7 +8,7 @@ import { failedText } from "../failedText";
 import { Icon } from "./icons";
 import type { Preview } from "../refetch";
 import type { Part } from "../fingerprint";
-import type { Orphan } from "../improve";
+import type { Orphan } from "../improveProposal";
 import type { Done } from "./useChanges";
 
 /**

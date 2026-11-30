@@ -9,16 +9,9 @@
 // what the service writes does not lead back into itself: a proposal that is dealt with is forgotten first.
 import type { TFile } from "obsidian";
 import type BetterCookingPlugin from "./main";
-import {
-  improveDecision,
-  readProposal,
-  replacedRun,
-  schemaFromRecipe,
-  startedHere,
-  withReview,
-  type Orphan,
-  type Proposal,
-} from "./improve";
+import { improveDecision, startedHere } from "./improve";
+import { readProposal, schemaFromRecipe, type Orphan, type Proposal } from "./improveProposal";
+import { replacedRun, withReview } from "./improveJobs";
 import { fileAt, imagesOf, mergeProposal, planProposal, trashProposal } from "./improveApply";
 import { deviceId } from "./importSyncService";
 import { noticeWithAction } from "./notice";
