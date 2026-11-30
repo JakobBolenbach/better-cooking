@@ -47,6 +47,7 @@ export const AISLE_WORDS: Record<Exclude<AisleId, "other">, string> = {
     haferdrink, sojadrink, mandeldrink, reisdrink, pudding, griechischer joghurt,
   `,
   meat: `
+    rucken, hirsch, =reh, =rehe, rehkeule,
     fleisch, meat, meatballs, hack, mince, minced meat, ground meat, ground beef, ground pork, ground turkey,
     gehacktes, beef, pork, chicken, turkey, lamb, veal, duck, goose, =ente, =gans, =hase, =wild, =pute, =puten,
     =hahnchen, huhn, huhnchen, schwein, =rind, =rinder, =kalb, =lamm, brust, breast, schenkel, thigh, drumstick,
@@ -58,6 +59,7 @@ export const AISLE_WORDS: Record<Exclude<AisleId, "other">, string> = {
     reh, hirsch, venison, gyros, doner,
   `,
   dry: `
+    weinstein, weinsteinbackpulver,
     hulsenfrucht, milchpulver, milk powder, trockenmilch, rose water, orange blossom water,
     nudel, noodle, noodles, pasta, spaghetti, penne, fusilli, tagliatelle, farfalle, rigatoni, makkaroni, macaroni,
     lasagne, lasagna, vermicelli, couscous, bulgur, quinoa, hirse, millet, polenta, gries, semolina, reis, rice,
@@ -75,6 +77,7 @@ export const AISLE_WORDS: Record<Exclude<AisleId, "other">, string> = {
     sojagranulat, rostzwiebel,
   `,
   cans: `
+    paprikamark, ajvar,
     =corn, jalapeno, kondensmilch, condensed milk, evaporated milk, bratensaft, almond butter, mandelbutter, erdnussmus,
     dosentomate, passata, tomatenmark, tomato paste, tomato puree, tomato sauce, sugo, puree, sauce, sosse, gravy,
     ketchup, senf, mustard, mayonnaise, mayo, remoulade, dressing, pesto, salsa, relish, paste, sambal, harissa,
@@ -87,6 +90,7 @@ export const AISLE_WORDS: Record<Exclude<AisleId, "other">, string> = {
     artichoke hearts, chutney,
   `,
   spices: `
+    pimentkorner, nelkenpfeffer, wacholderkorner,
     ground ginger, gemahlener ingwer,
     salz, salt, pfeffer, pepper, peppercorn, pfefferkorner, cayenne, chiliflocken, chili flakes, chilli flakes,
     chili powder, pepper flakes, paprika edelsuss, paprika rosenscharf, edelsuss, rosenscharf, smoked paprika,

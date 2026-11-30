@@ -226,6 +226,42 @@ describe("single words that used to go wrong", () => {
   });
 });
 
+describe("game, cuts and a few spices", () => {
+  it("puts them on the right shelf", () => {
+    const want: Record<string, string> = {
+      "Wildschweinrücken, ausgelöst": "meat",
+      Wild: "meat",
+      Wildschwein: "meat",
+      Reh: "meat",
+      Hirsch: "meat",
+      Rehrücken: "meat",
+      Rehkeule: "meat",
+      Rinderfilet: "meat",
+      Schweinefilet: "meat",
+      Lammkeule: "meat",
+      Schweineschulter: "meat",
+      Lachsrücken: "meat",
+      Lachsfilet: "meat",
+      Hirschkeule: "meat",
+      Pimentkörner: "spices",
+      Piment: "spices",
+      Pfefferkörner: "spices",
+      Senfkörner: "spices",
+      Paprikamark: "cans",
+      Ajvar: "cans",
+      "cream of tartar": "dry",
+      Weinstein: "dry",
+      Weinsteinbackpulver: "dry",
+      "Sahne zum Kochen": "dairy",
+      "cream cheese": "dairy",
+    };
+    const wrong = Object.entries(want)
+      .filter(([n, a]) => aisleOf(n) !== a)
+      .map(([n]) => `${n} → ${aisleOf(n)}`);
+    expect(wrong).toEqual([]);
+  });
+});
+
 describe("the word lists", () => {
   it("never make one form two shelves, whatever the order of the lists", () => {
     expect(FORM_CONFLICTS).toEqual([]);

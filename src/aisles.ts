@@ -179,6 +179,14 @@ const CACHE = new Map<string, AisleId>();
 
 /** The shelf of a thing by its name alone, before frozen, tin and unit are looked at. */
 function shelfOf(words: Word[], unit: string): AisleId {
+  // "of" ends a name, but "cream of tartar" is a baking ingredient, not cream.
+  if (
+    words
+      .map((w) => w.text)
+      .join(" ")
+      .includes("cream of tartar")
+  )
+    return "dry";
   // The name ends at the first preposition ("Thunfisch in Öl"), a word in front of it never does.
   const cut = words.findIndex((w, i) => i > 0 && ENDS.has(w.text));
   const name = cut < 0 ? words : words.slice(0, cut);
