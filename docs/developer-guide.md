@@ -159,7 +159,9 @@ The complete list is in the "Preview without Obsidian" section of [architecture.
 
 **Lint.** `eslint-plugin-obsidianmd` (recommended) is the same rule set the Community Directory uses in its automated review, so a green `pnpm lint` is the best early signal for the submission. Do not disable a rule inline; if a rule is wrong for a case, explain it in the pull request.
 
-**Checking an AI preset (#197).** Presets are data in `src/aiPresets.ts`; model names and addresses age, so check them by hand when you add or change one (tests never use the network). With a throwaway key (never commit it, never paste it into a test or an issue):
+**Checking an AI preset (#197).** Presets are data in `src/aiPresets.ts`; model names and addresses age, so check them by hand when you add or change one (tests never use the network). The suggestions were checked against the providers' documentation on 2026-11-30 (OpenAI deprecations page, Anthropic model deprecations page, Google Gemini deprecations, Mistral models; Ollama and LM Studio addresses). Not confirmed: OpenRouter's `google/gemini-3.5-flash-lite` and Groq's `llama-3.3-70b-versatile` (the Groq documentation could not be reached), and the Gemini error shape (a list of errors, handled as well as the plain object). The Anthropic request sends `anthropic-version: 2023-06-01` and no `temperature`; the API version 2026-10-21 removes `temperature`, `top_p` and `top_k`, which does not touch this request, but raising the version needs a look at it first. With a throwaway key (never commit it, never paste it into a test or an issue):
+
+The AI key is bound to the host it was saved for: after switching the provider, enter the key again (the test says so otherwise).
 
 1. Settings → Better Cooking → Own AI: choose the provider. Address and model must be filled in as in the table; for LM Studio enter the loaded model's name.
 2. Paste the key (not for Ollama or LM Studio) and click **Test connection**. Expected: "Works: the AI answered with JSON."

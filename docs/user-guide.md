@@ -330,18 +330,18 @@ Settings → Better Cooking. Some rows only appear when they matter: **Instant f
 | **AI key**                              | Own AI: your key, stored on this device only. Leave empty for your own server without a key.                                                                                    |
 | **Test connection**                     | Own AI: sends one tiny request to the address above, only when you click, and says whether it works.                                                                            |
 
-Tokens and keys are entered once per device. They are not synced and are only sent to the service they belong to.
+Tokens and keys are entered once per device. They are not synced and are only sent to the service they belong to (the AI key only to the host it was saved for).
 
 ## Setting up your own AI
 
 Settings → Better Cooking → **Own AI**:
 
-1. Choose your **Provider**. Better Cooking fills in the address and suggests a model; both stay editable below. Under the list it says whether the provider needs a key, with a link to where you get one (the link opens only when you click it). Providers with a local server (Ollama, LM Studio) need no key and no account, only the program running on your computer.
+1. Choose your **Provider**. Better Cooking fills in the address and suggests a model; both stay editable below. Under the list it says whether the provider needs a key, with a link to where you get one (the link opens only when you click it). Choosing another provider replaces address and model with that provider's suggestion (your own entries are kept only under "Other / own server"). The key is bound to the provider it was saved for: after a switch, Better Cooking does not send the old key to the new provider; the settings and the test ask you for the new key. Providers with a local server (Ollama, LM Studio) need no key and no account, only the program running on your computer.
 2. Paste your **AI key** (not for a local server). It is stored on this device only.
 3. Click **Test connection**. It sends one tiny request, no recipe, and answers in plain words: works; key rejected; model unknown at this provider; address not found or not reachable; the AI answered but not with JSON (try another model). Nothing is sent before you click.
 4. Choose **Own AI** under **Processor** (or leave **Automatic**, which uses it if nothing else is set up).
 
-The suggested models are cheap, current models that answer JSON reliably; providers rename them from time to time, so if the test says the model is unknown, look up the current name at your provider. The provider "Other" is for any server with an OpenAI-compatible interface; with "Other" you also see the kind of interface (Anthropic or OpenAI-compatible). With LM Studio, enter the name of the model you loaded. Small local models may chat instead of answering with JSON; the test tells you.
+The suggested models are cheap, current models that answer JSON reliably; providers rename them from time to time, so if the test says the model is unknown, look up the current name at your provider. "Other / own server" is for any server or proxy with an Anthropic or OpenAI-compatible interface; with it you also see the kind of interface. On a phone or tablet, `localhost` is the device itself, so a local server there needs your computer's address. With LM Studio, enter the name of the model you loaded. Small local models may chat instead of answering with JSON; the test tells you.
 
 Settings saved before presets existed keep working: the provider is recognised from the interface type and the address, or shown as Other.
 
