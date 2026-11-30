@@ -160,9 +160,15 @@ export function errorDetail(json: unknown): string {
   return raw.replace(/\s+/g, " ").trim().slice(0, 160);
 }
 
-/** The provider refused the request because of `temperature` (reasoning models accept only their default, #211). */
-export const rejectsTemperature = (status: number, json: unknown): boolean =>
-  status === 400 && /\btemperature\b/i.test(errorDetail(json));
+/** The provider refused the request because of `temperature` (reasoning models accept only their default, #211):
+ * a 400 or 422 whose error names it in the message or as the parameter (the full text, not the shortened detail). */
+export function rejectsTemperature(status: number, json: unknown): boolean {
+  if (status !== 400 && status !== 422) return false;
+  const o = obj(Array.isArray(json) ? json[0] : json);
+  const err = obj(o.error);
+  const words = [err.message, err.param, o.message, o.param].filter((w) => typeof w === "string").join(" ");
+  return /\btemperature\b/i.test(words);
+}
 
 const MODEL_WORDS =
   /(model.*(not found|not exist|does not exist|unknown|invalid|not supported|unavailable|decommissioned|not a valid|no longer))|((unknown|invalid|no such|unsupported|not a valid) model)|^model:/i;

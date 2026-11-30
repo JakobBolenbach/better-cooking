@@ -69,7 +69,7 @@ export function aiGroup(ctx: RowContext): Group {
       {
         name: tr("setAiPreset"),
         desc: tr("setAiPresetDesc"),
-        aliases: ["Anthropic", "OpenAI", "Gemini", "Mistral", "OpenRouter", "Groq", "Ollama", "LM Studio"],
+        aliases: AI_PRESETS.filter((x) => x.name).map((x) => x.name),
         render: (s) => {
           const describe = () =>
             describePreset(s.descEl, currentPreset(p.settings), p.aiKeyUse(), aiKeyNeeded(p.settings), () => {
