@@ -5,7 +5,7 @@
 // ?startfehler=1 (line of a failed improvement start), ?verbessern=1 ("Improve with Claude"), ?verwaist=abweichend|wartet (card, and with &rezept=Focaccia the page agrees with it, #221), ?quellenlos=1 (recipes without a link: the question before "Improve with …").
 // URL parameters: ?lang=en&notizen=de&theme=dunkel&palette=obsidian|calm&rezept=<Name>&kochen=1&import=1&suche=…&versuch=1&leer=1&ordnerfehlt=1&auftrag=1&erstefassung=1
 // Obsidian mobile: ?mobil=1 (header, navigation bar over the view), &sicher=47,34,0,0 (safe areas top, bottom, left, right),
-// ?einkauf=1 opens the shopping list page with an example list (einkauf=leer: empty list), ?plan=1 the meal plan page (plan=leer: empty plan).
+// ?einkauf=1 opens the shopping list page with an example list (einkauf=leer: empty list; add kategorie=1 for the list by category), ?plan=1 the meal plan page (plan=leer: empty plan).
 // ?zuhause=1 opens "What can I cook?" (#198).
 // &tastatur=1 (on-screen keyboard while a text field has focus); ?statusleiste=1 (status bar of the desktop).
 import { h, render } from "preact";
@@ -433,6 +433,8 @@ function renderPreview() {
       whatsNew: news,
       setup,
       shopping,
+      // ?kategorie=1: the shopping list starts grouped by category (the switch is remembered per device in Obsidian).
+      aisleStore: q.has("kategorie") ? { load: () => true, save: () => undefined } : undefined,
       listRecipes: () => contributionsOf(listRecipes(), views()),
       onShoppingEdit: (e: ShoppingEdit) => {
         const before = shopping;
