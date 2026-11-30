@@ -7,7 +7,7 @@ export function StepNav(p: {
   onBack?: () => void;
   onSkip?: () => void;
   skipLabel?: string;
-  onNext: () => void;
+  onNext?: () => void;
   nextLabel?: string;
   /** Something is being saved or tested: no button leaves the step meanwhile. */
   busy?: boolean;
@@ -25,9 +25,11 @@ export function StepNav(p: {
           {p.skipLabel ?? tr("setupSkipStep")}
         </button>
       )}
-      <button type="button" class="rz-knopf rz-knopf-haupt" disabled={p.busy} onClick={p.onNext}>
-        {p.nextLabel ?? tr("next")}
-      </button>
+      {p.onNext && (
+        <button type="button" class="rz-knopf rz-knopf-haupt" disabled={p.busy} onClick={p.onNext}>
+          {p.nextLabel ?? tr("next")}
+        </button>
+      )}
     </div>
   );
 }

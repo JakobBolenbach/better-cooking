@@ -75,6 +75,8 @@ export function ImportModal(p: {
   /** The way for a social media link; without it social media counts as needing the processor. */
   route?: (kind: Kind) => SocialRoute | null;
   onImport: (input: string) => Promise<ImportResult>;
+  /** A send went through (the first-start guide waits for it, #225). */
+  onImported?: (r: ImportResult) => void;
   onCloseView: () => void;
   onOpenNote: (path: string) => void;
   actions: JobActions;
@@ -132,6 +134,7 @@ export function ImportModal(p: {
       });
       setInput("");
       setAnyway(false);
+      p.onImported?.(r);
     } else setMessage({ ok: false, text: r.message ?? tr("failed") });
   };
   return (

@@ -45,7 +45,7 @@ describe("an existing user who only presses Next and the main buttons", () => {
       "Next",
       "Next",
       "Next",
-      "Next",
+      "Go to my recipes",
       "Done",
     ]);
     expect(t.saves).toEqual([{ setupSeen: SETUP_VERSION }]);
@@ -59,7 +59,7 @@ describe("an existing user who only presses Next and the main buttons", () => {
       "Next",
       "Next",
       "Use this AI",
-      "Next",
+      "Go to my recipes",
       "Done",
     ]);
     expect(done.saves).toEqual([{ setupSeen: SETUP_VERSION }]);
@@ -82,7 +82,7 @@ describe("an existing user who only presses Next and the main buttons", () => {
       "Next",
       "Next",
       "Next",
-      "Next",
+      "Go to my recipes",
       "Done",
     ]);
     expect(t.saves).toEqual([{ setupSeen: SETUP_VERSION }]);
