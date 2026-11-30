@@ -92,6 +92,8 @@ export function aiRequest(
   system = INSTRUCTIONS,
   /** Anthropic only; the connection test (#197) needs a few tokens. */
   maxTokens = 8192,
+  /** OpenAI-compatible only: false leaves `temperature` out, for a model that rejects 0 (#211, see rejectsTemperature). */
+  withTemperature = true,
 ) {
   const headers: Record<string, string> = {};
   const base = endpointOf(s);
@@ -116,7 +118,7 @@ export function aiRequest(
     headers: key ? { ...headers, Authorization: `Bearer ${key.trim()}` } : headers,
     body: JSON.stringify({
       model: s.model.trim(),
-      temperature: 0,
+      ...(withTemperature ? { temperature: 0 } : {}),
       messages: [
         { role: "system", content: system },
         { role: "user", content },
@@ -156,6 +158,16 @@ export function errorDetail(json: unknown): string {
   const err = obj(o.error);
   const raw = typeof err.message === "string" ? err.message : typeof o.message === "string" ? o.message : "";
   return raw.replace(/\s+/g, " ").trim().slice(0, 160);
+}
+
+/** The provider refused the request because of `temperature` (reasoning models accept only their default, #211):
+ * a 400 or 422 whose error names it in the message or as the parameter (the full text, not the shortened detail). */
+export function rejectsTemperature(status: number, json: unknown): boolean {
+  if (status !== 400 && status !== 422) return false;
+  const o = obj(Array.isArray(json) ? json[0] : json);
+  const err = obj(o.error);
+  const words = [err.message, err.param, o.message, o.param].filter((w) => typeof w === "string").join(" ");
+  return /\btemperature\b/i.test(words);
 }
 
 const MODEL_WORDS =

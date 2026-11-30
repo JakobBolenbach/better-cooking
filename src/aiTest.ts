@@ -40,7 +40,8 @@ export const TEST_SYSTEM = 'Answer with exactly this JSON object and nothing els
 export const TEST_CONTENT = "Connection test.";
 
 /** The test's request: tiny, no recipe, no personal data. */
-export const testRequest = (s: AiSettings, key: string | null) => aiRequest(s, key, TEST_CONTENT, TEST_SYSTEM, 64);
+export const testRequest = (s: AiSettings, key: string | null, withTemperature = true) =>
+  aiRequest(s, key, TEST_CONTENT, TEST_SYSTEM, 64, withTemperature);
 
 /** What is missing before a request makes sense; null: go ahead. `provider`: name of the chosen provider, for the message. */
 export function testPrecheck(s: AiSettings, use: KeyUse, needsKey: boolean, provider: string): TestResult | null {
