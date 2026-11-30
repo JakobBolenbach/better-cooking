@@ -35,9 +35,9 @@ export const improveDe = {
   improvingLine: "{processor} verbessert dieses Rezept gerade. Du kannst es schon nutzen und bearbeiten.",
   improveBanner: "Verbesserte Fassung bereit",
   improveView: "Ansehen",
-  improveOtherId: "Eine verbesserte Fassung für dieses Rezept ist bereit. Die Notiz trägt eine andere Auftrags-ID.",
+  improveOtherId: "Eine verbesserte Fassung dieses Rezepts ist da.",
   improveOtherIdWaiting:
-    "Eine verbesserte Fassung für dieses Rezept ist angekommen. Sie wartet noch, ob die Notiz ihre Auftrags-ID zurückbekommt (Sync).",
+    "Eine verbesserte Fassung dieses Rezepts ist angekommen. Sie wird hier angeboten, sobald die Notiz fertig synchronisiert ist.",
   improveTitle: "Verbesserte Fassung",
   improveIntro:
     "Status, Bewertung, Versuche, eigene Notizen und eigene Abschnitte bleiben, wie sie sind. Mit „Später“ bleibt der Vorschlag erhalten.",

@@ -99,7 +99,7 @@ export function RecipeHero(p: {
           <ImproveFailedLine failed={r.improveFailed} onRetry={p.onFailed.retry} onClose={p.onFailed.close} />
         )}
         {r.improving && <ImprovingLine improving={r.improving} onSyncNow={p.onSyncNow} />}
-        {!r.improving && r.importState && r.importState !== "fertig" && (
+        {!r.improving && !r.improveCard && r.importState && r.importState !== "fertig" && (
           <p class="rz-hinweis rz-hinweis-warn">
             <Icon n="warnung" large={16} />
             {tr("importState", { state: importStateLabel(r.importState) })}

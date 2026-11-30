@@ -25,7 +25,7 @@ import { noticeWithAction } from "./notice";
 import { jobFailed, letGo } from "./processor";
 import { afterJobs, cleanupStarting, findTarget, jobOfNote, rebind, settleDiscarded } from "./improveTarget";
 import { judgeNoNote } from "./improveNoNote";
-import { cardFor, markPage } from "./improveOffer";
+import { cardMap, markPage } from "./improveOffer";
 import { improveHost } from "./improveHost";
 import { ARRIVED_KEY, SeenStore } from "./improveSeen";
 import {
@@ -165,12 +165,13 @@ export class ImproveService {
 
   /** What the page shows for a recipe (src/improveOffer.ts `markPage`). */
   mark(recipes: RecipeView[]): RecipeView[] {
+    const cards = cardMap(this.orphans.values());
     return markPage(
       recipes,
       this.jobs,
       (path) => this.waiting.get(path),
       (id) => this.seenJob(id),
-      (path) => cardFor(this.orphans.values(), path),
+      (path) => cards.get(path),
     );
   }
 
@@ -263,7 +264,8 @@ export class ImproveService {
       return failedProposal(this.reviewHost(), file, read, target.file, startedHere(job, deviceId(this.app)));
     this.unresolved.delete(path);
     const plan = await planProposal(p, file, target.file);
-    if (!plan || this.stopped) return;
+    if (!plan) return this.changed();
+    if (this.stopped) return;
     const decision = improveDecision({
       job,
       thisDevice: deviceId(this.app),

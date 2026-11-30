@@ -1,4 +1,6 @@
 // The recipe page as the layer over the lists: gives RecipePage what the App and the host hold for the open recipe.
+import { useRef } from "preact/hooks";
+import { failedText } from "../failedText";
 import { RecipePage } from "./recipePage";
 import { refetchAction } from "./refetchModal";
 import type { AppProps } from "./appProps";
@@ -51,9 +53,18 @@ export function RecipeLayer(p: {
   const improve = host.feedback?.improve;
   const failed = r.improveFailed;
   // The card's own "View and apply" (#221): the same call, the same review with its compare-and-set.
+  const viewing = useRef(false);
   const viewCard = async (proposal: string) => {
-    const res = await host.improve?.onOrphan(proposal, "view");
-    if (res) p.onReview(res);
+    if (viewing.current) return;
+    viewing.current = true;
+    try {
+      const res = await host.improve?.onOrphan(proposal, "view");
+      if (res) p.onReview(res);
+    } catch (e) {
+      host.onHint(failedText(e));
+    } finally {
+      viewing.current = false;
+    }
   };
   return (
     <RecipePage

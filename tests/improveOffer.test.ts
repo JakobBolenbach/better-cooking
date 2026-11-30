@@ -186,6 +186,31 @@ describe("the page agrees with the card (#221)", () => {
     expect(r.importError).toBe(tr("improveStale"));
     expect(r.improveCard).toBeUndefined();
   });
+  it("a card the note has moved on from (another auftrag than the card saw) is not attached", () => {
+    expect(mark([card()], [], recipe({ job: "rz-hand-0002" })).improveCard).toBeUndefined();
+    expect(mark([card()], [], recipe({ job: undefined })).improveCard).toBeUndefined();
+  });
+  it("a note without any auftrag gets the card of a note that had none", () => {
+    const c = card({ note: { path: PATH, title: "Linsensuppe" } });
+    expect(mark([c], [], recipe({ job: undefined, importState: "fertig" })).improveCard).toBeDefined();
+    expect(mark([c], [], recipe({ job: "  ", importState: "fertig" })).improveCard).toBeDefined();
+  });
+  it("a note with an improvement running gets no card", () => {
+    const run = job({ id: "rz-alt-0000" });
+    const r = mark([card()], [run]);
+    expect(r.improving).toBeDefined();
+    expect(r.improveCard).toBeUndefined();
+  });
+  it("two cards for one note: diverged wins over waiting, whatever the order", () => {
+    const w = card({ kind: "waiting", path: "w.md" });
+    const d = card({ path: "d.md" });
+    expect(cardFor([w, d], PATH)?.path).toBe("d.md");
+    expect(cardFor([d, w], PATH)?.path).toBe("d.md");
+  });
+  it("'Improve with …' is not offered next to a card", () => {
+    const r = { ...recipe({ source: "https://example.org/r" }), improveCard: { proposal: "p.md", viewable: true } };
+    expect(canImprove({ ...r, importState: "fertig" }, [], "claude")).toBe(false);
+  });
   it("a valid review of the note's own job keeps its banner and ignores the card (#146)", () => {
     const own = job({ id: "rz-alt-0000", review: { proposal: "p.md", target: PATH } });
     const r = mark([card()], [own]);
