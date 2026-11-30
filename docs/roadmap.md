@@ -35,13 +35,16 @@ Fixes users of the listed version can see now.
 - List notes use the shared name helper, so a name that differs only in case or Unicode form no longer fails (#150).
 - One helper for the message of an exception instead of several copies (#151).
 
-## 1.1: Beta channel, first start, more AI providers
+## 1.1: Beta channel, first start, more AI providers (in beta: 1.1.0-beta.2, 30.11.2026)
+
+Everything below is built; 1.1.0 follows after the test of the beta.
 
 - Beta releases through `manifest-beta.json`, so betas reach testers only and never the listed version (#175).
 - A first-start guide for new users: recipe folder, language, how imports are read, and connecting an own AI in a few steps (#195).
 - What is new: after a larger update the view shows the highlights once, shipped inside the plugin (#196).
 - Presets and a connection test for other AI providers (Gemini, Mistral, OpenRouter, Groq, LM Studio and more), tested per provider (#197).
 - A discarded improvement on another device is announced to the device that waits for it (#160).
+- A proposal that waits for review is never applied without a click, also after a restart (#201).
 
 ## After 1.0
 
