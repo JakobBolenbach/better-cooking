@@ -291,7 +291,7 @@ export const de = {
   refetchIntro:
     "Better Cooking liest {host} noch einmal und zeigt, was sich ändern würde. Status, Bewertung, Versuche, eigene Notizen und Abschnitte bleiben. Vor dem Schreiben wird die alte Fassung im Unterordner Vorversionen gesichert; die löschst du selbst, wenn du sie nicht mehr brauchst.",
   refetchContract:
-    "Das geht im Plugin und mit deiner eigenen KI. Claude und die GitHub-Aktion legen nur neue Notizen an und können eine bestehende nicht aktualisieren.",
+    "„Neu holen“ liest die Quelle im Plugin oder mit deiner eigenen KI. Ist Claude oder die GitHub-Aktion eingerichtet, verbessern sie ein Rezept über „Mit … verbessern“ oder „Etwas falsch? Mit Hinweis neu holen“ im Menü des Rezepts.",
   refetchLoading: "Quelle wird gelesen …",
   refetchViaPage: "Gelesen aus den Rezeptdaten der Seite.",
   refetchViaAi: "Die Seite hat keine Rezeptdaten, gelesen mit deiner KI.",

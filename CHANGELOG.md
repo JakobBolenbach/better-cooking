@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Fixed
+
+- The "Fetch again" dialog no longer says that Claude and GitHub only create new notes; it points to "Improve with …" and feedback instead (#186).
+
 ## [1.0.3] - 2026-11-29
 
 The last warning of the community directory scan is gone.
