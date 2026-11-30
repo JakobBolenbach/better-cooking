@@ -3,6 +3,7 @@
 // The data comes from a third-party page: every line is defused so that it appears as text only
 // (no embeds, links to notes, headings or frontmatter from the page).
 import { hostOf } from "./source";
+import { filledSteps, hasPreparation, onlyPeripheralSteps } from "./prepCheck";
 import { cleanTitle, escapeStart, noStepList, unescapeLead } from "./lineEscape";
 import type { SchemaRecipe } from "./schemaorg";
 import type { ReadWay } from "./readWay";
@@ -81,9 +82,11 @@ const ATTEMPTS_HINT: Record<NoteLang, string> = {
   en: "> Newest first: `### DD.MM.YYYY`, what changed, result, rating 1 to 5.",
 };
 
-/** "fertig" if ingredients and steps are present; "teilweise" if one of them is missing. */
+/** "fertig" if ingredients and steps are present (and the steps are more than oven and serving lines, #220); "teilweise" otherwise. */
 export function importState(r: SchemaRecipe): "fertig" | "teilweise" {
-  return r.ingredients.length && r.steps.length && !r.truncated?.length ? "fertig" : "teilweise";
+  return r.ingredients.length && hasPreparation(r.steps, r.ingredients) && !r.truncated?.length
+    ? "fertig"
+    : "teilweise";
 }
 
 /** Title or group name for a bold prefix: defused like text, without the protective backslash, `*` and colon. */
@@ -135,15 +138,39 @@ export function missingReason(f: NoteFormat, has: { ingredients: boolean; steps:
     : "";
 }
 
+/**
+ * The one reason for "teilweise" on every path (import, first version closed, proposal): what is missing, else that the
+ * steps only cover oven, tin or serving (#220, `peripheral`), else what was cut; empty if nothing is.
+ */
+export function importReason(
+  f: NoteFormat,
+  has: { ingredients: boolean; steps: boolean; peripheral: boolean },
+  fromText: boolean,
+  cut = "",
+): string {
+  const w = NOTE_WORDS[f.lang];
+  return (
+    missingReason(f, has, fromText) ||
+    (has.peripheral ? w.noPreparation : "") ||
+    (cut ? w.cut.replace("{what}", cut) : "")
+  );
+}
+
 export function recipeNote(r: SchemaRecipe, o: NoteOptions): string {
   const f = o.format ?? DEFAULT_FORMAT;
   const k = f.fields;
   const w = NOTE_WORDS[f.lang];
   const state = o.job ? "offen" : importState(r);
-  const cut = (r.truncated ?? []).map((p) => w[p]).join(", ");
-  const reason =
-    missingReason(f, { ingredients: r.ingredients.length > 0, steps: r.steps.length > 0 }, !!o.fromText) ||
-    w.cut.replace("{what}", cut);
+  const reason = importReason(
+    f,
+    {
+      ingredients: r.ingredients.length > 0,
+      steps: filledSteps(r.steps).length > 0,
+      peripheral: onlyPeripheralSteps(r.steps, r.ingredients),
+    },
+    !!o.fromText,
+    (r.truncated ?? []).map((p) => w[p]).join(", "),
+  );
   const fm = [
     "---",
     `${k.type}: ${w.type}`,

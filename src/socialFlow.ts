@@ -5,6 +5,7 @@
 import { SOCIAL_KINDS, type Detection, type Kind } from "./source";
 import { isPublicAddress } from "./network";
 import type { ActiveProcessor, Processor, Ready } from "./processor";
+import { hasPreparation } from "./prepCheck";
 import type { SchemaRecipe } from "./schemaorg";
 import type { SocialPage } from "./socialPage";
 import { MAX_LINKS } from "./socialText";
@@ -61,8 +62,9 @@ export type FailReason = "noRecipe" | "unreadable" | "technical" | "duplicate";
 export const fallbackAfter = (fallback: "claude" | "github" | null, why: FailReason, chosen = false) =>
   why === "noRecipe" || why === "unreadable" || (chosen && why === "technical") ? fallback : null;
 
-/** A caption with ingredients and steps is a recipe in itself: no link is followed then. */
-export const captionIsRecipe = (r: SchemaRecipe | undefined) => !!r && r.ingredients.length > 0 && r.steps.length > 0;
+/** A caption with ingredients and a preparation is a recipe in itself: no link is followed then. Steps that only set the oven or serve are no preparation (#220). */
+export const captionIsRecipe = (r: SchemaRecipe | undefined) =>
+  !!r && r.ingredients.length > 0 && hasPreparation(r.steps, r.ingredients);
 
 /**
  * What to try after the page was read, in this order: the links in the post (up to MAX_LINKS, only public addresses
