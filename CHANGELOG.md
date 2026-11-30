@@ -7,6 +7,8 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 ### Fixed
 
 - Tablets: Obsidian's button padding no longer overrides the plugin's buttons, so recipe cards show their image edge to edge again (#185).
+- Shopping list, meal plan and calendar file: a note, calendar file or folder that differs only in letter case or Unicode form (for example on macOS, iOS or after a sync) is found and used instead of failing with "File already exists."; on Linux an existing file of another spelling is now used instead of a second one being created (#150).
+- The "Fetch again" dialog no longer says that Claude and GitHub only create new notes; it points to "Improve with …" and feedback instead (#186).
 
 ## [1.0.3] - 2026-11-29
 

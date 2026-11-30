@@ -18,9 +18,9 @@ vi.mock("obsidian", () => {
   };
 });
 
-import { TFile } from "obsidian";
 import { saveRecipe } from "../src/localImport";
-import { ensureFolder, findFolder, pathTaken } from "../src/vaultNames";
+import { ensureFolder, findFile, findFolder, pathTaken } from "../src/vaultNames";
+import { fakeVault } from "./vaultFake";
 import type { SchemaRecipe } from "../src/schemaorg";
 
 const recipe: SchemaRecipe = {
@@ -30,54 +30,11 @@ const recipe: SchemaRecipe = {
   images: [],
 };
 
-/**
- * A vault on a case-insensitive file system (Windows, macOS): lookups are exact, `create` is not.
- * `race` paths appear only after the first check (another device wrote them in the meantime).
- */
 function fakeApp(
   existing: string[],
-  o: { failNote?: boolean; trashFails?: boolean; race?: string[]; secondFails?: boolean } = {},
+  o: { failNote?: boolean; trashFails?: boolean; race?: string[]; secondFails?: boolean; caseSensitive?: boolean } = {},
 ) {
-  const files = new Map<string, TFile>();
-  const folders = new Set<string>();
-  const key = (p: string) => p.normalize("NFC").toLowerCase();
-  const add = (p: string) => {
-    if ([...files.keys()].some((k) => key(k) === key(p))) throw new Error("File already exists.");
-    if (o.failNote && p.endsWith(".md")) throw new Error("Disk full.");
-    const f = new (TFile as unknown as new (p: string) => TFile)(p);
-    files.set(p, f);
-    return f;
-  };
-  existing.forEach((p) => {
-    add(p);
-    for (let i = p.indexOf("/"); i > 0; i = p.indexOf("/", i + 1)) folders.add(p.slice(0, i));
-  });
-  const parentOf = (p: string) => p.slice(0, Math.max(p.lastIndexOf("/"), 0));
-  const folder = (dir: string): { name: string; children: unknown[] } => ({
-    name: dir.split("/").pop()!,
-    get children() {
-      const subs = [...folders].filter((f) => parentOf(f) === dir && f !== dir).map(folder);
-      return [...[...files.values()].filter((f) => parentOf(f.path) === dir), ...subs];
-    },
-  });
-  const created: string[] = [];
-  let notes = 0;
-  const vault = {
-    getAbstractFileByPath: (p: string) => files.get(p) ?? null,
-    getFolderByPath: (p: string) => (folders.has(p) ? folder(p) : null),
-    getRoot: () => folder(""),
-    createFolder: async (p: string) => {
-      if ([...folders].some((f) => key(f) === key(p))) throw new Error("Folder already exists.");
-      folders.add(p);
-      created.push(p);
-    },
-    create: async (p: string) => {
-      if (o.secondFails && ++notes === 2) throw new Error("File already exists.");
-      o.race?.splice(0).forEach(add);
-      return add(p);
-    },
-    createBinary: async (p: string) => add(p),
-  };
+  const { vault, files, created } = fakeVault(existing, o);
   const trashed: string[] = [];
   const fileManager = {
     trashFile: async (f: { path: string }) => {
@@ -178,5 +135,30 @@ describe("free file names on case-insensitive file systems", () => {
       throw new Error("Folder already exists.");
     };
     expect(await ensureFolder(vault, "Recipes/Bilder")).toBe("Recipes/Bilder");
+  });
+
+  it("takes the exact folder over another spelling, and the first by name among the others", () => {
+    const exact = fakeApp(["Recipes/Bilder/A.jpg", "Recipes/bilder/B.jpg", "Recipes/BILDER/C.jpg"]);
+    const v = (a: typeof exact) => (a.app as unknown as { vault: Parameters<typeof findFolder>[0] }).vault;
+    expect(findFolder(v(exact), "Recipes/Bilder")).toBe("Recipes/Bilder");
+    expect(findFolder(v(exact), "Recipes/bilder")).toBe("Recipes/bilder");
+    const tie = fakeApp(["Recipes/bilder/B.jpg", "Recipes/BILDER/C.jpg"]);
+    expect(findFolder(v(tie), "Recipes/Bilder")).toBe("Recipes/BILDER");
+  });
+
+  it("findFile takes the exact file, a file in another spelling, and nothing for a folder", () => {
+    const { app } = fakeApp(["recipes/Brot.md", "recipes/Bilder/A.jpg"]);
+    const v = (app as unknown as { vault: Parameters<typeof findFile>[0] }).vault;
+    expect(findFile(v, "recipes/Brot.md")?.path).toBe("recipes/Brot.md");
+    expect(findFile(v, "Recipes/BROT.md")?.path).toBe("recipes/Brot.md");
+    expect(findFile(v, "recipes/bilder")).toBeNull();
+  });
+
+  it("findFile takes the exact file over another spelling, and the first by name among the others", () => {
+    const v = (a: ReturnType<typeof fakeApp>) => (a.app as unknown as { vault: Parameters<typeof findFile>[0] }).vault;
+    const both = fakeApp(["Recipes/Brot.md", "Recipes/BROT.md", "Recipes/brot.md"], { caseSensitive: true });
+    expect(findFile(v(both), "Recipes/brot.md")?.path).toBe("Recipes/brot.md");
+    expect(findFile(v(both), "Recipes/Brot.md")?.path).toBe("Recipes/Brot.md");
+    expect(findFile(v(both), "Recipes/bROT.md")?.path).toBe("Recipes/BROT.md");
   });
 });
