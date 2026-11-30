@@ -109,6 +109,10 @@ describe("steps", () => {
     expect(stepPosition("first", "ai")).toEqual({ n: 5, of: 5, back: "ai", next: undefined });
     expect(stepPosition("first", "none").back).toBe("imports");
   });
+  it("the closing page counts as the last step and goes back to the first recipe (#218)", () => {
+    expect(stepPosition("done", "none")).toEqual({ n: 4, of: 4, back: "first", next: undefined });
+    expect(stepPosition("done", "ai")).toMatchObject({ n: 5, of: 5 });
+  });
   it("a step that is no longer part of the steps counts as the one before it", () => {
     expect(stepPosition("ai", "none").n).toBe(1);
   });
@@ -128,8 +132,10 @@ describe("the AI draft", () => {
     expect(aiCandidate(openai, { preset: "mistral" })).toEqual(mistral);
     expect(aiPresetWrite(openai, { preset: "mistral" })).toEqual(mistral);
   });
-  it("a typed model does not replace the suggestion of another provider", () => {
-    expect(aiCandidate(openai, { preset: "mistral", model: "typed" }).aiModel).toBe(mistral.aiModel);
+  it("a typed model wins for every provider (#218: the guide fills the field with the suggestion)", () => {
+    expect(aiCandidate(openai, { preset: "mistral", model: "typed" }).aiModel).toBe("typed");
+    expect(aiCandidate(openai, { preset: "mistral", model: " " }).aiModel).toBe(mistral.aiModel);
+    expect(aiPresetWrite(openai, { preset: "openai", model: "other" })).toEqual({ aiModel: "other" });
   });
   it("the same provider keeps its model, also one typed in the settings, and writes nothing", () => {
     expect(aiCandidate(openai, { preset: "openai" })).toEqual(openai);

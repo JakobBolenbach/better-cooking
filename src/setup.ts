@@ -52,8 +52,8 @@ export function processorForWay(way: ImportWay, current: Processor, ready: Ready
 export const aiUseWay = (current: Processor, ready: Ready): Processor | null =>
   importWay(current, ready) === "ai" ? null : "ai";
 
-/** The steps of the guide; "ai" only when the own AI was chosen. */
-export type SetupStep = "welcome" | "recipes" | "imports" | "ai" | "first";
+/** The steps of the guide; "ai" only when the own AI was chosen. "done" is the closing page after them (#218), not counted. */
+export type SetupStep = "welcome" | "recipes" | "imports" | "ai" | "first" | "done";
 
 export function stepsFor(way: ImportWay): SetupStep[] {
   return way === "ai" ? ["welcome", "recipes", "imports", "ai", "first"] : ["welcome", "recipes", "imports", "first"];
@@ -62,6 +62,8 @@ export function stepsFor(way: ImportWay): SetupStep[] {
 /** "Step 2 of 5" and the neighbours of a step; a step that is not part of the steps (the AI step after a change of mind) counts as the one before it. */
 export function stepPosition(step: SetupStep, way: ImportWay) {
   const steps = stepsFor(way);
+  // The closing page: every step is done, Back goes to the first recipe.
+  if (step === "done") return { n: steps.length, of: steps.length, back: "first" as SetupStep, next: undefined };
   const i = Math.max(0, steps.indexOf(step));
   return { n: i + 1, of: steps.length, back: steps[i - 1], next: steps[i + 1] };
 }
@@ -83,8 +85,9 @@ export interface AiDraft {
 
 /**
  * The settings the draft stands for, without writing anything. Like the settings tab: another provider brings its address
- * and suggested model. The same provider keeps what is set (also a model typed in the settings); a missing model is the
- * suggestion, or, for a provider without one (LM Studio), the model typed in the guide. "Other" and unknown ids change nothing.
+ * and suggested model. A model typed in the guide wins for every provider (#218: the field is filled with the suggestion
+ * when the provider changes); without one the same provider keeps what is set (also a model typed in the settings), and
+ * otherwise the suggestion counts. "Other" and unknown ids change nothing.
  */
 export function aiCandidate(s: AiFields, draft: Pick<AiDraft, "preset" | "model">): AiFields {
   const preset = presetById(draft.preset);
@@ -92,7 +95,7 @@ export function aiCandidate(s: AiFields, draft: Pick<AiDraft, "preset" | "model"
   const same = currentPreset(s).id === preset.id;
   const typed = draft.model?.trim() ?? "";
   const kept = same ? s.aiModel.trim() : "";
-  const model = preset.model ? kept || preset.model : typed || kept;
+  const model = typed || kept || preset.model;
   return same
     ? { ...s, aiModel: model }
     : { aiPreset: preset.id, aiProvider: preset.provider, aiEndpoint: preset.endpoint, aiModel: model };

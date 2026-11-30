@@ -15,6 +15,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - Own AI: a model that refuses `temperature: 0` (reasoning models such as OpenAI's `gpt-6-luna`, the OpenAI preset's model) no longer fails the import and the connection test; the request is sent once more without it (#211).
 - An improvement that already waits for your review is no longer applied without a click after a restart or a change to the recipe; only **Apply** or **Discard** ends it (#201).
 - An improvement discarded on another device is no longer reported as "No improvement arrived" on the device that started it: once the plugin settings have synced, that device closes the first version with the reason, tells you once and stops waiting (#160). Needs Better Cooking 1.1 on both devices.
+- First-start guide: a tap anywhere on a card's title or text chooses the way of importing, not only on its title row; the guide ends on a page "All set" that says the setup is done and then opens the import, the example recipe or your recipes; and the model can be chosen for every AI provider, filled in with the suggestion (#218).
 
 ## [1.0.4] - 2026-11-30
 

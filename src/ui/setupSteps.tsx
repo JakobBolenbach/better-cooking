@@ -139,21 +139,24 @@ export function ImportsStep(p: StepProps & { way: ImportWay; touched: boolean; o
       <div class="rz-setup-wege" role="radiogroup" aria-labelledby="rz-setup-ueberschrift">
         {WAYS.map((w) => (
           <div key={w.id} class={`rz-setup-karte${p.way === w.id ? " an" : ""}`}>
-            <label class="rz-setup-karte-kopf">
-              <input
-                type="radio"
-                name="rz-setup-weg"
-                value={w.id}
-                checked={p.way === w.id}
-                aria-describedby={`rz-setup-weg-${w.id}`}
-                onChange={() => p.onWay(w.id)}
-              />
-              <span class="rz-setup-karte-titel">{tr(w.title)}</span>
-              {h.way === w.id && <span class="rz-setup-marke">{tr("setupCurrent")}</span>}
+            {/* Title and text are one label: a tap anywhere on them chooses the way (#218, a phone's finger lands on the text). */}
+            <label class="rz-setup-karte-wahl">
+              <span class="rz-setup-karte-kopf">
+                <input
+                  type="radio"
+                  name="rz-setup-weg"
+                  value={w.id}
+                  checked={p.way === w.id}
+                  aria-describedby={`rz-setup-weg-${w.id}`}
+                  onChange={() => p.onWay(w.id)}
+                />
+                <span class="rz-setup-karte-titel">{tr(w.title)}</span>
+                {h.way === w.id && <span class="rz-setup-marke">{tr("setupCurrent")}</span>}
+              </span>
+              <span id={`rz-setup-weg-${w.id}`} class="rz-setup-karte-text">
+                {tr(w.text)}
+              </span>
             </label>
-            <p id={`rz-setup-weg-${w.id}`} class="rz-setup-karte-text">
-              {tr(w.text)}
-            </p>
             {p.touched && p.way === w.id && w.id === "none" && h.way !== "none" && (
               <p class="rz-leise rz-setup-hinweis">{tr("setupWayKeeps")}</p>
             )}

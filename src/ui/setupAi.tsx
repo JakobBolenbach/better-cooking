@@ -15,7 +15,7 @@ export function AiStep(p: StepProps) {
   const ai = h.ai();
   const [preset, setPreset] = useState(ai.preset);
   const [key, setKey] = useState("");
-  // For a provider without a suggested model (LM Studio): the model that is set now, which the user can change.
+  // The model that is set now; another provider fills in its suggestion (#218). Empty: the suggestion counts.
   const [model, setModel] = useState(ai.model);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Pick<TestResult, "ok" | "message"> | null>(null);
@@ -62,7 +62,7 @@ export function AiStep(p: StepProps) {
         options={options}
         onChange={(v) => {
           setPreset(v);
-          setModel(v === ai.preset ? ai.model : "");
+          setModel(v === ai.preset ? ai.model : (presetById(v)?.model ?? ""));
         }}
       />
       {hint.lines.map((line) => (
@@ -102,13 +102,16 @@ export function AiStep(p: StepProps) {
               />
             </label>
           )}
-          {!chosen.model && (
-            <label class="rz-feld">
-              <span class="rz-feld-name">{tr("setAiModel")}</span>
-              <input type="text" value={model} onInput={(e) => setModel((e.target as HTMLInputElement).value)} />
-              <span class="rz-leise rz-setup-hinweis">{tr("setAiModelDesc")}</span>
-            </label>
-          )}
+          <label class="rz-feld">
+            <span class="rz-feld-name">{tr("setAiModel")}</span>
+            <input
+              type="text"
+              value={model}
+              placeholder={chosen.model}
+              onInput={(e) => setModel((e.target as HTMLInputElement).value)}
+            />
+            <span class="rz-leise rz-setup-hinweis">{tr("setAiModelDesc")}</span>
+          </label>
           {hint.link && (
             <p>
               <a href={hint.link.url} target="_blank" rel="noopener">

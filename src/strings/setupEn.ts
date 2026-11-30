@@ -84,6 +84,9 @@ export const setupEn: Record<keyof typeof setupDe, string> = {
   setupExampleAdded: "Example recipe added: {title}",
   setupExampleFailed: "The example recipe could not be created: {error}",
 
+  setupDoneTitle: "All set",
+  setupDoneText: "Better Cooking is ready. Everything you chose here can be changed later in the settings.",
+  setupDoneOpenExample: "Open the example recipe",
   setupFindTitle: "Where to find what",
   setupFindShopping: "Shopping list: the cart in the sidebar. You add the ingredients from a recipe's page.",
   setupFindPlan: "Meal plan: the calendar in the sidebar.",

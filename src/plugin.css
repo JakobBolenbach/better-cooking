@@ -3785,6 +3785,12 @@ settings:
   border-color: var(--k-akzent);
   box-shadow: 0 0 0 3px var(--k-akzent-zart);
 }
+.rz-setup-karte-wahl {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  cursor: pointer;
+}
 .rz-setup-karte-kopf {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;

@@ -87,13 +87,21 @@ describe("steps and navigation", () => {
     expect(g.step()).toBe("Step 5 of 5");
     expect(g.heading()).toBe("Your first recipe");
   });
-  it("the last step has Done instead of Next", async () => {
-    await g.mount({ setup: host() });
+  it("the first recipe leads to a closing page with Done and Back, without Skip (#218)", async () => {
+    const h2 = host();
+    await g.mount({ setup: h2 });
     await g.click("Skip");
     await g.click("Skip");
     await g.click("Skip");
-    expect(g.button("Next")).toBeUndefined();
+    await g.click("Next");
+    expect(g.heading()).toBe("All set");
+    expect(g.step()).toBe("Step 4 of 4");
+    expect(g.button("Skip")).toBeUndefined();
+    expect(g.button("Skip setup")).toBeUndefined();
     expect(g.button("Done")).toBeTruthy();
+    expect(h2.seen).not.toHaveBeenCalled();
+    await g.click("Back");
+    expect(g.heading()).toBe("Your first recipe");
   });
   it("shows the heading of the step to the keyboard", async () => {
     await g.mount({ setup: host() });
@@ -248,13 +256,16 @@ describe("the three ways of importing", () => {
       await act(() => render(null, g.root));
     }
   });
-  it("the title is the label of a card, its text the description", async () => {
-    await toImports();
+  it("title and text of a card are its label: a tap on the text chooses it (#218), the text is the description", async () => {
+    await toImports({ way: "none" });
     const radio = g.root.querySelector<HTMLInputElement>('input[value="ai"]')!;
-    expect(radio.labels?.[0].textContent).toBe("Your own AI");
-    expect(g.root.querySelector(`#${radio.getAttribute("aria-describedby")}`)?.textContent).toContain(
-      "Any AI provider",
-    );
+    const text = g.root.querySelector<HTMLElement>(`#${radio.getAttribute("aria-describedby")}`)!;
+    expect(text.textContent).toContain("Any AI provider");
+    expect(radio.labels?.[0].contains(text)).toBe(true);
+    expect(radio.checked).toBe(false);
+    await act(() => text.click());
+    expect(radio.checked).toBe(true);
+    expect(radio.closest(".rz-setup-karte")?.classList.contains("an")).toBe(true);
   });
   it("without a change there is no warning", async () => {
     await toImports({ way: "none" });
@@ -280,25 +291,35 @@ describe("the first recipe", () => {
     expect(g.text()).not.toContain("You already have");
     expect(g.button("Start with an empty folder")).toBeTruthy();
   });
-  it("lists where to find what and links to the user guide", async () => {
+  it("the closing page lists where to find what and links to the user guide", async () => {
     await toFirst();
+    expect(g.text()).not.toContain("Where to find what");
+    await g.click("Go to my recipes");
+    expect(g.heading()).toBe("All set");
     expect(g.text()).toContain("Where to find what");
     expect(g.text()).toContain("Shopping list");
     expect(g.root.querySelector<HTMLAnchorElement>("a[href$='docs/user-guide.md']")?.textContent).toBe(
       "Read the user guide",
     );
   });
-  it("Paste a link closes the guide, counts it as seen and opens the normal import", async () => {
+  it("Paste a link ends on the closing page, whose main button closes the guide and opens the normal import", async () => {
     const h2 = await toFirst();
+    await g.click("Paste a link");
+    expect(g.heading()).toBe("All set");
+    expect(h2.seen).not.toHaveBeenCalled();
     await g.click("Paste a link");
     expect(h2.seen).toHaveBeenCalledTimes(1);
     expect(g.root.querySelector(".rz-setup")).toBeNull();
     expect(g.root.querySelector('[role="dialog"]')).toBeTruthy();
   });
-  it("the example recipe is created, then the guide closes and the recipe opens", async () => {
+  it("the example recipe is created, the closing page says so, and its main button opens the recipe (#218)", async () => {
     const h2 = await toFirst();
     await g.click("Add an example recipe");
     expect(h2.addExample).toHaveBeenCalledTimes(1);
+    expect(g.heading()).toBe("All set");
+    expect(g.text()).toContain("Example recipe added: Simple Tomato Soup");
+    expect(h2.seen).not.toHaveBeenCalled();
+    await g.click("Open the example recipe");
     expect(h2.seen).toHaveBeenCalledTimes(1);
     expect(g.root.querySelector(".rz-setup")).toBeNull();
   });
@@ -311,9 +332,11 @@ describe("the first recipe", () => {
     expect(g.root.querySelector(".rz-setup")).toBeTruthy();
     expect(h2.seen).not.toHaveBeenCalled();
   });
-  it("Done and Start with an empty folder close the guide", async () => {
+  it("Start with an empty folder, then Done closes the guide", async () => {
     const h2 = await toFirst({}, { recipes: [] });
     await g.click("Start with an empty folder");
+    expect(g.heading()).toBe("All set");
+    await g.click("Done");
     expect(g.root.querySelector(".rz-setup")).toBeNull();
     expect(h2.seen).toHaveBeenCalledTimes(1);
   });
