@@ -6,7 +6,7 @@ import type BetterCookingPlugin from "./main";
 import { closeUnimproved, rebindJob, startedHere, targetOf } from "./improve";
 import { deviceId } from "./importSyncService";
 import { parseRecipe, readFrontmatter } from "./parse";
-import { recipeStubs, stubFields } from "./recipeStubs";
+import { recipeStubs, stubFields, stubOf } from "./recipeStubs";
 import { jobFailed, jobTimedOut } from "./processor";
 import { tr } from "./i18n";
 import type { Job } from "./types";
@@ -21,6 +21,13 @@ export async function findTarget(
   known: boolean,
 ): Promise<{ path: string; file: TFile } | undefined> {
   return targetOf(jobId, await notesWithJob(p, jobId), known);
+}
+
+/** The job ID a note carries now: from the metadata cache, or by reading the file where the cache has no entry yet. */
+export async function jobOfNote(p: BetterCookingPlugin, file: TFile): Promise<string | undefined> {
+  const s = stubOf(p, file);
+  if (!s.uncached) return s.job;
+  return stubFields(readFrontmatter(await p.app.vault.cachedRead(file)).fm, p.noteFormat().fields).job;
 }
 
 /** Does any note carry this job ID? Then a proposal of it must never become a recipe of its own (ADR 0007). */

@@ -2,7 +2,8 @@
 // a note of the same source that the proposal can be applied to, or a real orphan. Reads the notes of the recipe
 // folder for a note with the same source; the decision itself is pure (src/improveWait.ts). Used by src/improveService.ts.
 import type BetterCookingPlugin from "./main";
-import { improvementBusy, type Orphan, type Proposal } from "./improve";
+import { improvementBusy } from "./improveBusy";
+import type { Orphan, Proposal } from "./improve";
 import { deviceId } from "./importSyncService";
 import { carriesJob } from "./improveTarget";
 import { orphanWait, recheckIn, sameSourceNote } from "./improveWait";

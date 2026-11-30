@@ -13,7 +13,6 @@ import {
   improveDecision,
   readProposal,
   replacedRun,
-  reviewJobOf,
   schemaFromRecipe,
   startedHere,
   withReview,
@@ -24,7 +23,7 @@ import { fileAt, imagesOf, mergeProposal, planProposal, trashProposal } from "./
 import { deviceId } from "./importSyncService";
 import { noticeWithAction } from "./notice";
 import { jobFailed } from "./processor";
-import { cleanupStarting, findTarget, markTimedOut, rebind, tidyJobs } from "./improveTarget";
+import { cleanupStarting, findTarget, jobOfNote, markTimedOut, rebind, tidyJobs } from "./improveTarget";
 import { judgeNoNote } from "./improveNoNote";
 import { markPage } from "./improveOffer";
 import { improveHost } from "./improveHost";
@@ -39,6 +38,7 @@ import {
   type ReviewHost,
 } from "./improveReview";
 import { watchVault } from "./improveEvents";
+import { reviewFor } from "./improveBusy";
 import type { Part } from "./fingerprint";
 import { tr } from "./i18n";
 import type { ImproveHost, ProposalView } from "./ui/improveBanner";
@@ -108,6 +108,8 @@ export class ImproveService {
    * or a diverged one may link to it).
    */
   private notesChanged(kind: "added" | "changed") {
+    // A note that waits for a review may have lost its `auftrag` (#146): its proposal is looked at again.
+    if (kind === "changed") for (const j of this.jobs) if (j.review) this.schedule(j.review.proposal, SETTLE_MS * 2);
     for (const path of this.unresolved) {
       const card = this.orphans.get(path)?.kind;
       if (kind === "changed" && (card === "orphan" || card === "failed" || card === "gone")) continue;
@@ -175,6 +177,11 @@ export class ImproveService {
   async afterReconcile(pending: readonly Job[]) {
     await markTimedOut(this.plugin, pending);
     await tidyJobs(this.plugin, (id) => this.seenJob(id));
+  }
+
+  /** Look at a proposal again soon (its job gave up the review, #146). */
+  look(path: string) {
+    this.schedule(path, SETTLE_MS);
   }
 
   /** A retry started a new run (src/improveTarget.ts). */
@@ -369,7 +376,10 @@ export class ImproveService {
   private reviewHost(): ReviewHost {
     return {
       plugin: this.plugin,
-      reviewOf: (target) => reviewJobOf(this.jobs, target),
+      reviewOf: async (target) => {
+        const note = fileAt(this.plugin, target);
+        return reviewFor(this.jobs, { path: target, job: note ? await jobOfNote(this.plugin, note) : undefined });
+      },
       orphanAt: (path) => this.orphans.get(path),
       forget: (path) => this.forget(path),
       dropJob: (id) => this.dropJob(id),

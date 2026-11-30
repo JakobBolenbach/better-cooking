@@ -20,7 +20,7 @@ import {
   type Shown,
 } from "./deletePlan";
 import { linkValue } from "./translations";
-import { dropImprovement } from "./improve";
+import { dropForNote } from "./improveBusy";
 import { trashProposal } from "./improveApply";
 import { BACKUP_FOLDER, isRecipeFile, joinPath } from "./folder";
 import { readField } from "./noteFormat";
@@ -185,12 +185,13 @@ export class RecipeDeleter {
       new Notice(message);
       return { ok: false, message, deleted: [] };
     }
-    if (jobId) {
-      const dropped = dropImprovement(this.plugin.settings.jobs, jobId);
-      if (dropped.jobs !== this.plugin.settings.jobs) await this.plugin.save({ jobs: dropped.jobs });
-      // A proposal that waited for review goes with the note, with its images.
-      const waiting = dropped.review && this.file(dropped.review.proposal);
-      if (waiting) await trashProposal(this.plugin, waiting, jobId).catch(() => undefined);
+    // Jobs of the note by its job ID and a review waiting on its path (a note that lost its ID, #146).
+    const dropped = dropForNote(this.plugin.settings.jobs, { path, job: jobId });
+    if (dropped.jobs !== this.plugin.settings.jobs) await this.plugin.save({ jobs: dropped.jobs });
+    // A proposal that waited for review goes with the note, with its images.
+    for (const review of dropped.reviews) {
+      const waiting = this.file(review.proposal);
+      if (waiting) await trashProposal(this.plugin, waiting, review.job).catch(() => undefined);
     }
     const { files, targets } = deletable(s.found, o.shown);
     const deleted = [path];
