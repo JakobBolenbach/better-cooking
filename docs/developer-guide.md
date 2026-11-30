@@ -64,15 +64,15 @@ The shape in short:
 
 Where to look for what:
 
-| Area                 | Start with                                                                                                                                                                                                                  |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Note format          | `noteFormat.ts`, `parse.ts`, `recipeNote.ts`, [recipe-format.md](recipe-format.md)                                                                                                                                          |
-| Import               | `recipeImport.ts` (`importRecipe`, the dispatcher; `main.ts` delegates), `source.ts`, `localImport.ts`, `pastedText.ts`, `textRecipe.ts`, `aiImport.ts`, `socialStart.ts`, `socialImport.ts`, `processor.ts`, `jobStart.ts` |
-| Improvements         | `improve.ts`, `improveProposal.ts`, `improveJobs.ts`, `improveStart.ts`, `improveService.ts`, `improveDeal.ts`, `improveApply.ts`, `improveWait.ts`, [ADR 0007](adr/0007-improvements-arrive-as-proposals.md)               |
-| Hand edits           | `fingerprint.ts`, `refetch.ts`, `recipeEdit.ts`, `recipeDraft.ts`, [ADR 0006](adr/0006-hand-edits-and-the-import-fingerprint.md)                                                                                            |
-| Cooking mode, timers | `ui/cookingMode.tsx`, `cooking.ts`, `timers.ts`, `timerStore.ts`, `timerService.ts`                                                                                                                                         |
-| Shopping list, plan  | `shopping.ts`, `shoppingEdit.ts`, `listRecipes.ts`, `mealPlan.ts`, `planEdit.ts`, [shopping-identity.md](shopping-identity.md)                                                                                              |
-| Settings             | `settings.ts`, `settingsTab.ts` and its helpers, `settingsMerge.ts` for `data.json` changed by another device                                                                                                               |
+| Area                 | Start with                                                                                                                                                                                                                                                        |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Note format          | `noteFormat.ts`, `parse.ts`, `recipeNote.ts`, [recipe-format.md](recipe-format.md)                                                                                                                                                                                |
+| Import               | `recipeImport.ts` (`importRecipe`, the dispatcher; `main.ts` delegates), `source.ts`, `localImport.ts`, `pastedText.ts`, `textRecipe.ts`, `aiImport.ts`, `socialStart.ts`, `socialImport.ts`, `processor.ts`, `processorRequest.ts`, `jobCheck.ts`, `jobStart.ts` |
+| Improvements         | `improve.ts`, `improveProposal.ts`, `improveJobs.ts`, `improveStart.ts`, `improveService.ts`, `improveDeal.ts`, `improveApply.ts`, `improveWait.ts`, [ADR 0007](adr/0007-improvements-arrive-as-proposals.md)                                                     |
+| Hand edits           | `fingerprint.ts`, `refetch.ts`, `recipeEdit.ts`, `recipeDraft.ts`, [ADR 0006](adr/0006-hand-edits-and-the-import-fingerprint.md)                                                                                                                                  |
+| Cooking mode, timers | `ui/cookingMode.tsx`, `cooking.ts`, `timers.ts`, `timerStore.ts`, `timerService.ts`                                                                                                                                                                               |
+| Shopping list, plan  | `shopping.ts`, `shoppingEdit.ts`, `listRecipes.ts`, `mealPlan.ts`, `planEdit.ts`, [shopping-identity.md](shopping-identity.md)                                                                                                                                    |
+| Settings             | `settings.ts`, `settingsTab.ts` and its helpers, `settingsMerge.ts` for `data.json` changed by another device                                                                                                                                                     |
 
 ## Main data flows
 

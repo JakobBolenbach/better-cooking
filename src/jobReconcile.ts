@@ -1,5 +1,5 @@
 // Closes the open jobs against the notes in the recipe folder: announces a recipe that arrived, marks a job whose
-// failure note arrived, and reports a failure once on this device (rules: src/processor.ts, src/importFailure.ts).
+// failure note arrived, and reports a failure once on this device (rules: src/jobCheck.ts, src/importFailure.ts).
 import { Notice } from "obsidian";
 import type BetterCookingPlugin from "./main";
 import { checkJobs, settleJobs } from "./jobCheck";
