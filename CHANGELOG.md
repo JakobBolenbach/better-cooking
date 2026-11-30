@@ -4,13 +4,16 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added
+
+- **What can I cook?** A new page under Shopping & planning: type what you have at home, and your recipes are listed with the ones missing least first, with what is missing; one button puts the missing items on the shopping list. Salt, pepper, water and cooking oil count as there, optional lines never as missing, and a different kind stays different ("coconut milk" is no "milk"). No AI, nothing is stored or sent (#198).
+
 ## [1.1.0] - 2026-11-30
 
 A setup guide for the first start, presets and a connection test for your own AI, a hint on what is new after an update, and fixes for improvement proposals.
 
 ### Added
 
-- **What can I cook?** A new page under Shopping & planning: type what you have at home, and your recipes are listed with the ones missing least first, with what is missing; one button puts the missing items on the shopping list. Salt, pepper, water and cooking oil count as there, optional lines never as missing, and a different kind stays different ("coconut milk" is no "milk"). No AI, nothing is stored or sent (#198).
 - A first-start guide inside the Better Cooking view (#195): language, recipe folder (existing folders listed with their recipe count, the fullest first), how recipes are added (without AI, your own AI with provider, key and connection test, or Claude or GitHub), and your first recipe (paste a link, add a small example recipe, or start empty). Every step can be skipped. It opens once for new installations and for existing users after the update, shows what is already set up, is stored per vault (`setupSeen`) and waits for the hint on what is new. Run it again with the command **Run the setup again** or the button in the settings (**Run the setup again**).
 - Own AI: presets for OpenAI, Anthropic, Google Gemini, Mistral, OpenRouter, Groq, Cohere, Ollama and LM Studio fill in the address and a suggested model, say whether a key is needed and link to where you get one; and a **Test connection** button that tells you in plain words whether address, key and model work before your first import (#197). The saved AI key is sent only to the address it was saved for, so switching the provider never sends it to another one. Update Better Cooking on all your devices: older versions send the key to the address in the settings.
 - After an update, Better Cooking tells you once what is new (#196): a short hint at the top of the overview opens the highlights of every version since the last one you saw, with a link to the full changelog. The texts ship with the plugin, the last seen version is kept per device. A new installation shows nothing. Turn it off with the setting **Show what's new after updates**; the command **Show what's new** opens the list at any time.
