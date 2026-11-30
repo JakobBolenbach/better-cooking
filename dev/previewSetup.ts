@@ -88,7 +88,7 @@ export function previewSetup(o: {
       st.way = "none";
       again();
     },
-    saveAi: (preset, key) => {
+    saveAi: ({ preset, key }) => {
       if (preset !== st.preset) st.key = "none";
       st.preset = preset;
       if (key) st.key = "ok";

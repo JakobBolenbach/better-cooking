@@ -12,6 +12,7 @@ export function AiStep(p: StepProps) {
   const ai = h.ai();
   const [preset, setPreset] = useState(ai.preset);
   const [key, setKey] = useState("");
+  const [model, setModel] = useState("");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<TestResult | { ok: false; message: string } | null>(null);
   const chosen = presetById(preset) ?? presetById(ai.preset)!;
@@ -23,7 +24,7 @@ export function AiStep(p: StepProps) {
   const current = presetById(ai.preset);
 
   const apply = async () => {
-    await h.saveAi(preset, key.trim());
+    await h.saveAi({ preset, key: key.trim(), model: model.trim() });
     setKey("");
   };
   const test = async () => {
@@ -94,6 +95,13 @@ export function AiStep(p: StepProps) {
                 placeholder={keyState === "ok" ? tr("setSecretReplace") : "sk-…"}
                 onInput={(e) => setKey((e.target as HTMLInputElement).value)}
               />
+            </label>
+          )}
+          {!chosen.model && (
+            <label class="rz-feld">
+              <span class="rz-feld-name">{tr("setAiModel")}</span>
+              <input type="text" value={model} onInput={(e) => setModel((e.target as HTMLInputElement).value)} />
+              <span class="rz-leise rz-setup-hinweis">{tr("setAiModelDesc")}</span>
             </label>
           )}
           {chosen.url && (

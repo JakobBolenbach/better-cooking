@@ -38,17 +38,16 @@ export class SetupService {
 
   host(): SetupHost {
     const p = this.plugin;
-    const s = p.settings;
     const vault = p.app.vault;
     const exists = (path: string) => !folderMissing(path, !!vault.getFolderByPath(path));
     return {
       due: this.due(),
       returning: !this.newInstall,
-      language: s.language,
-      noteFormat: s.noteFormat,
-      folder: s.folder,
+      language: p.settings.language,
+      noteFormat: p.settings.noteFormat,
+      folder: p.settings.folder,
       get way() {
-        return importWay(s.processor, p.processorInfo().ready);
+        return importWay(p.settings.processor, p.processorInfo().ready);
       },
       folders: () => {
         const notes: NoteInfo[] = vault.getMarkdownFiles().map((f) => {
@@ -64,17 +63,18 @@ export class SetupService {
           .map((f) => f.path)
           .filter((path) => path !== "/");
         const counts = countRecipes(notes, folders, (path) => p.lists.isListNote(path), p.noteFormat().fields);
-        return rankFolders(counts, s.folder).map((c) => ({ ...c, exists: exists(c.path) }));
+        return rankFolders(counts, p.settings.folder).map((c) => ({ ...c, exists: exists(c.path) }));
       },
       createOffer: () => {
-        if (!exists(s.folder)) return s.folder;
-        return s.folder !== DEFAULT_FOLDER && !exists(DEFAULT_FOLDER) ? DEFAULT_FOLDER : null;
+        const folder = p.settings.folder;
+        if (!exists(folder)) return folder;
+        return folder !== DEFAULT_FOLDER && !exists(DEFAULT_FOLDER) ? DEFAULT_FOLDER : null;
       },
       ai: () => {
         const use = p.aiKeyUse();
         return {
-          preset: currentPreset(s).id,
-          needsKey: aiKeyNeeded(s),
+          preset: currentPreset(p.settings).id,
+          needsKey: aiKeyNeeded(p.settings),
           state: use.state,
           host: use.host,
           ready: p.aiAvailable(),
@@ -93,12 +93,14 @@ export class SetupService {
         return true;
       },
       useNone: () => {
-        const next = processorForWay("none", s.processor, p.processorInfo().ready);
+        const next = processorForWay("none", p.settings.processor, p.processorInfo().ready);
         if (next) void p.save({ processor: next });
       },
-      saveAi: async (preset, key) => {
+      saveAi: async ({ preset, key, model }) => {
         const write = aiPresetWrite(p.settings, preset);
         if (write) await p.save(write);
+        // A preset without a suggested model (LM Studio): the model the user typed.
+        if (model && !p.settings.aiModel.trim()) await p.save({ aiModel: model });
         // After the provider is set, so the key is bound to the address it is saved for (src/aiKeyBinding.ts).
         if (key)
           storeSecret(

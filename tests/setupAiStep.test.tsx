@@ -49,7 +49,7 @@ describe("the step of the own AI", () => {
     const h2 = await toAi();
     await typeKey("sk-test");
     await g.click("Test");
-    expect(h2.saveAi).toHaveBeenCalledWith("openai", "sk-test");
+    expect(h2.saveAi).toHaveBeenCalledWith({ preset: "openai", key: "sk-test", model: "" });
     expect(h2.testAi).toHaveBeenCalledTimes(1);
     expect(g.root.querySelector<HTMLInputElement>('input[type="password"]')!.value).toBe("");
     expect(g.root.querySelector(".rz-setup-ergebnis.ok")?.textContent).toBe("Works: the AI answered with JSON.");
@@ -63,7 +63,7 @@ describe("the step of the own AI", () => {
     const h2 = await toAi();
     await typeKey("sk-test");
     await g.click("Use this AI");
-    expect(h2.saveAi).toHaveBeenCalledWith("openai", "sk-test");
+    expect(h2.saveAi).toHaveBeenCalledWith({ preset: "openai", key: "sk-test", model: "" });
     expect(h2.useAi).toHaveBeenCalled();
     expect(g.heading()).toBe("Your first recipe");
   });
@@ -90,7 +90,7 @@ describe("the step of the own AI", () => {
     expect(h2.saveAi).not.toHaveBeenCalled();
     await typeKey("m-key");
     await g.click("Test");
-    expect(h2.saveAi).toHaveBeenCalledWith("mistral", "m-key");
+    expect(h2.saveAi).toHaveBeenCalledWith({ preset: "mistral", key: "m-key", model: "" });
   });
   it("asks to confirm a key that is not confirmed for the address", async () => {
     const h2 = await toAi({
@@ -109,6 +109,22 @@ describe("the step of the own AI", () => {
     await toAi({ ai: () => ({ preset: "ollama", needsKey: false, state: "none", host: "", ready: true }) });
     expect(g.root.querySelector('input[type="password"]')).toBeNull();
     expect(g.text()).toContain("No key needed");
+  });
+  it("a provider without a suggested model asks for the model", async () => {
+    const h2 = await toAi({
+      ai: () => ({ preset: "lmstudio", needsKey: false, state: "none", host: "", ready: false }),
+    });
+    const model = g.root.querySelector<HTMLInputElement>('input[type="text"]')!;
+    await act(() => {
+      model.value = "my-model";
+      model.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await g.click("Test");
+    expect(h2.saveAi).toHaveBeenCalledWith({ preset: "lmstudio", key: "", model: "my-model" });
+  });
+  it("a provider with a suggested model has no model field", async () => {
+    await toAi();
+    expect(g.root.querySelector('input[type="text"]')).toBeNull();
   });
   it("a server of one's own is set up in the settings", async () => {
     const h2 = await toAi({ ai: () => ({ preset: "other", needsKey: false, state: "none", host: "", ready: true }) });

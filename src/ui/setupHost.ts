@@ -47,8 +47,8 @@ export interface SetupHost {
   setFolder: (path: string, create?: boolean) => Promise<boolean>;
   /** "Without AI" was chosen over another way: write the processor "none" (nothing when it already is that way). */
   useNone: () => void;
-  /** Applies the provider and the key typed in the step (the key, if any, is stored on this device only). */
-  saveAi: (preset: string, key: string) => Promise<void>;
+  /** Applies the provider, the key typed in the step (stored on this device only) and, for a provider without a suggested model, the model. */
+  saveAi: (draft: { preset: string; key: string; model?: string }) => Promise<void>;
   /** The saved key is confirmed for the address now in the settings. */
   confirmKey: () => void;
   /** The connection test: one tiny request, only when the user presses the button. */

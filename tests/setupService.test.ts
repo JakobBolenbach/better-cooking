@@ -173,15 +173,33 @@ describe("SetupService: how recipes are imported", () => {
   });
   it("saves the provider first and then the key, which is bound to the address of that provider", async () => {
     const { service, plugin, secrets, saved } = fake();
-    await service.host().saveAi("mistral", "key-123");
+    await service.host().saveAi({ preset: "mistral", key: "key-123" });
     expect(saved[0]).toMatchObject({ aiPreset: "mistral", aiEndpoint: "https://api.mistral.ai/v1" });
     expect(secrets.get("better-cooking-ai-key")).toBe("key-123");
     expect(plugin.bindAiKey).toHaveBeenCalledWith(true);
     expect(plugin.settings.aiEndpoint).toBe("https://api.mistral.ai/v1");
   });
+  it("a provider without a suggested model (LM Studio) takes the model the user typed", async () => {
+    const { service, plugin } = fake();
+    await service.host().saveAi({ preset: "lmstudio", key: "", model: "my-local-model" });
+    expect(plugin.settings).toMatchObject({
+      aiPreset: "lmstudio",
+      aiEndpoint: "http://localhost:1234/v1",
+      aiModel: "my-local-model",
+    });
+  });
+  it("a typed model does not replace one that is set", async () => {
+    const { service, plugin } = fake([], {
+      aiProvider: "openai",
+      aiEndpoint: "https://api.openai.com/v1",
+      aiModel: "mine",
+    });
+    await service.host().saveAi({ preset: "openai", key: "", model: "other" });
+    expect(plugin.settings.aiModel).toBe("mine");
+  });
   it("without a typed key nothing is stored", async () => {
     const { service, secrets } = fake();
-    await service.host().saveAi("mistral", "");
+    await service.host().saveAi({ preset: "mistral", key: "" });
     expect(secrets.size).toBe(0);
   });
   it("a model the user typed stays when the provider stays", async () => {
@@ -190,7 +208,7 @@ describe("SetupService: how recipes are imported", () => {
       aiEndpoint: "https://api.openai.com/v1",
       aiModel: "mine",
     });
-    await service.host().saveAi("openai", "");
+    await service.host().saveAi({ preset: "openai", key: "" });
     expect(saved).toEqual([]);
   });
 });
