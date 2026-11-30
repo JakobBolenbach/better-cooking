@@ -8,7 +8,7 @@ vi.mock("../src/notice", () => import("./stubs/obsidianFake"));
 import { notices } from "./stubs/obsidianFake";
 import { parseRecipe } from "../src/parse";
 import { setLanguage } from "../src/i18n";
-import { withDiscarded } from "../src/improve";
+import { withDiscarded } from "../src/improveJobs";
 import { isOpenImprove } from "../src/improveBusy";
 import { syncOpen } from "../src/importSync";
 import { checkJobs } from "../src/processor";

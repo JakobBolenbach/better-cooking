@@ -1,41 +1,26 @@
 // The Better Cooking view in Obsidian: reads the recipe folder, renders the Preact UI and
 // writes status, rating and attempts into existing recipe notes (docs/architecture.md).
-import { ItemView, Notice, Scope, debounce, type WorkspaceLeaf, Platform } from "obsidian";
+import { ItemView, Notice, Scope, debounce, type WorkspaceLeaf } from "obsidian";
 import { h, render } from "preact";
 import type BetterCookingPlugin from "./main";
-import { folderMissing, inFolder } from "./folder";
+import { inFolder } from "./folder";
 import { RecipeReader } from "./recipeReader";
-import { newsMayShow } from "./setup";
-import { refetchApi } from "./refetchApi";
-import { offerRefetchUndo } from "./refetchUndo";
-import { feedbackApi } from "./feedbackService";
-import { removeFailedJob, removeFailureNote } from "./failureService";
-import { isFailureNote, orphanFailures, withKnownNotes } from "./importFailure";
-import { visibleJobs } from "./processor";
-import { withoutFirstVersions } from "./improve";
-import { deviceId } from "./importSyncService";
-import { keyOf } from "./source";
-import type { ColorMode, RecipeView, Status, Theme } from "./types";
+import { isFailureNote } from "./importFailure";
+import type { RecipeView, Theme } from "./types";
 import { App } from "./ui/App";
 import type { AppProps } from "./ui/appProps";
 import { appStart, type OpenStart } from "./openRequest";
-import { localStore } from "./localStore";
-import { LOCAL_KEYS } from "./localKeys";
 import type { GoTo, Page } from "./ui/pages";
 import type { ShoppingEdit } from "./shoppingEdit";
 import type { PlanEdit } from "./planEdit";
 import { NoteSync } from "./noteSync";
 import { escapeHandling, keyForView } from "./ui/keyboard";
 import type { EscapeHandler } from "./ui/useKeyboard";
-import type { AttemptInput } from "./ui/attempt";
 import { language, tr } from "./i18n";
 import { contributionsMemo } from "./listRecords";
 import { applyInsets, resetSafe } from "./insets";
 import { NoteActions } from "./noteActions";
-import { noticeWithAction } from "./notice";
-import { BUBBLE_KEY } from "./timerBubble";
-import { RESUME_KEY, createResume } from "./cookingResume";
-import { keyFor, statusValueFor } from "./noteFormat";
+import { appProps } from "./viewProps";
 
 export const VIEW_TYPE = "rezepte-view";
 export const ICON = "rezepte-kochmuetze";
@@ -282,105 +267,35 @@ export class BetterCookingView extends ItemView {
 
   render() {
     const theme = this.applyTheme();
-    const p = this.plugin;
-    const info = p.processorInfo();
     render(
-      h(App, {
-        recipes: p.improve.mark(this.recipes),
-        theme,
-        mode: p.settings.mode,
-        palette: p.settings.palette,
-        canPrint: Platform.isDesktopApp,
-        jobs: withKnownNotes(
-          withoutFirstVersions(
-            visibleJobs(p.settings.jobs, this.all, keyOf, deviceId(this.app), Date.now(), p.improve.proposals()),
-            this.all,
-            Date.now(),
-          ),
-          this.failures,
+      h(
+        App,
+        appProps(
+          {
+            app: this.app,
+            plugin: this.plugin,
+            notes: this.notes,
+            known: this.known,
+            editShopping: (e) => this.editShopping(e),
+            editPlan: (e) => this.editPlan(e),
+            render: () => this.render(),
+            setEscape: (handle) => {
+              this.handleEscape = handle;
+            },
+          },
+          {
+            recipes: this.recipes,
+            all: this.all,
+            failures: this.failures,
+            shopping: this.shopping,
+            plan: this.plan,
+            start: this.start,
+            goto: this.goto,
+            renamed: this.renamed,
+          },
+          theme,
         ),
-        failures: orphanFailures(this.failures, p.settings.jobs, this.recipes),
-        processor: info.active,
-        status: info.status,
-        route: info.route,
-        list: p.settings.list,
-        folder: p.settings.folder,
-        folderMissing: folderMissing(p.settings.folder, !!this.app.vault.getFolderByPath(p.settings.folder)),
-        start: this.start,
-        goto: this.goto,
-        renamed: this.renamed,
-        shopping: this.shopping,
-        listRecipes: () => this.known(p.settings.listRecipes[p.lists.shoppingListPath()], this.recipes),
-        onShoppingEdit: (edit: ShoppingEdit) => this.editShopping(edit),
-        onOpenShoppingNote: () => void p.lists.openShoppingList(),
-        conflict: { shopping: p.lists.choice("shoppingList").conflict, plan: p.lists.choice("mealPlan").conflict },
-        onChooseList: (kind: "shopping" | "plan", path: string) =>
-          void p.save(kind === "shopping" ? { shoppingList: path } : { mealPlan: path }),
-        onOpenPlanNote: () => void p.lists.openMealPlan(),
-        plan: this.plan,
-        onPlanEdit: (edit: PlanEdit) => this.editPlan(edit),
-        onPlanShopping: (start: string) => void p.lists.planToShoppingList(start),
-        onPlanExport: () => void p.lists.exportMealPlan(),
-        onList: (list: string) => void p.save({ list }),
-        onMode: (mode: ColorMode) => void p.save({ mode }),
-        onOpenNote: (path: string) => void this.notes.openNote(path),
-        onStatus: (path: string, s: Status) =>
-          void this.notes.fm(path, (fm, set) => {
-            set("status", statusValueFor(fm[keyFor(fm, p.noteFormat().fields, "status")], p.noteFormat(), s));
-          }),
-        onRating: (path: string, n: number | null) => void this.notes.fm(path, (_fm, set) => set("rating", n)),
-        onMade: (path: string) => void this.notes.madeToday(path),
-        onUndoMade: (path: string) => void this.notes.undoMadeToday(path),
-        onAttempt: (path: string, v: AttemptInput) => this.notes.attempt(path, v),
-        onShop: (path: string, factor: number, skip: string[]) => {
-          const r = this.recipes.find((x) => x.path === path);
-          if (r) void p.lists.addToShoppingList([{ recipe: r, factor, skipped: skip }], this.recipes);
-        },
-        canTranslate: p.aiAvailable(),
-        onTranslate: async (path: string, language: string) => {
-          const r = this.recipes.find((x) => x.path === path);
-          return r ? p.translateRecipe(r, language) : { ok: false };
-        },
-        onPlan: (path: string, date: string, factor: number, onPage?: boolean) => {
-          const r = this.recipes.find((x) => x.path === path);
-          if (!r) return;
-          const servings = r.servings && { ...r.servings, count: Math.round(r.servings.count * factor * 100) / 100 };
-          void p.lists.addToMealPlan(path, r.title, date, servings, onPage);
-        },
-        refetch: refetchApi(
-          p.refetcher,
-          (m) => new Notice(m),
-          (path, m, merged) => offerRefetchUndo(p, path, m, merged),
-        ),
-        feedback: feedbackApi(p, p.refetcher, (m) => new Notice(m)),
-        // The hint waits while the first-start guide is due; it shows once the guide is left (#195).
-        whatsNew: p.whatsNew.host(newsMayShow(p.settings.showWhatsNew, p.setup.due()), () => this.render()),
-        setup: p.setup.host(),
-        improve: p.improve.host((m) => new Notice(m)),
-        deleteRecipe: p.deleter.api(),
-        edit: p.editor.api(),
-        onImport: (input: string) => p.importRecipe(input, this.recipes),
-        jobActions: {
-          onJobGone: (id: string) => void p.save({ jobs: p.settings.jobs.filter((a) => a.id !== id) }),
-          onRemoveFailed: (id: string) => removeFailedJob(p, id),
-          onRemoveFailure: (path: string, job: string) => removeFailureNote(p, path, job),
-          onRetry: (id: string) => p.retry(id),
-          onSyncNow: p.importSync.command() ? (phase) => p.importSync.now(phase) : undefined,
-        },
-        onHint: (text: string, action?: { label: string; run: () => void }) =>
-          void noticeWithAction(text, action, 10_000),
-        onKeepAwake: (an: boolean) => p.keepAwake(an),
-        timers: p.timers.store,
-        timerBubble: localStore(p.app, BUBBLE_KEY),
-        aisleStore: localStore(p.app, LOCAL_KEYS.shoppingAisles),
-        resume: createResume({ now: () => Date.now(), ...localStore(p.app, RESUME_KEY) }),
-        tapHintSeen: p.settings.cookingTapHintSeen,
-        touch: Platform.isMobileApp || undefined,
-        onTapHintSeen: () => void p.save({ cookingTapHintSeen: true }),
-        registerEscape: (handle: EscapeHandler | null) => {
-          this.handleEscape = handle;
-        },
-      }),
+      ),
       this.contentEl,
     );
   }

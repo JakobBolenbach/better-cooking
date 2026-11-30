@@ -1,17 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
-  bannerFor,
   fingerprintKnown,
   improveDecision,
-  isProposalPath,
   closeUnimproved,
-  proposalImages,
-  readProposal,
-  schemaFromRecipe,
   startedHere,
   targetOf,
   withTimeline,
 } from "../src/improve";
+import { isProposalPath, proposalImages, readProposal, schemaFromRecipe } from "../src/improveProposal";
+import { bannerFor } from "../src/improveJobs";
 import { safeSource } from "../src/source";
 import { IMPROVE_FOLDER, imageNameFor } from "../src/folder";
 import { newJobId } from "../src/processor";

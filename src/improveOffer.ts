@@ -2,10 +2,10 @@
 // the processor did not read, and the line that keeps saying that an improvement could not be started. Pure rules,
 // tested in tests/improveOffer.test.ts.
 import { feedbackWays } from "./feedback";
-import { bannerFor, markRecipes } from "./improve";
+import { bannerFor, markRecipes } from "./improveJobs";
 import { improvementBusy, isOpenImprove, reviewFor } from "./improveBusy";
 import { tr } from "./i18n";
-import type { Orphan } from "./improve";
+import type { Orphan } from "./improveProposal";
 import { jobError, jobFailed, jobTimedOut, letGo } from "./processor";
 import { wayOfNote } from "./readWay";
 import type { Job, RecipeView } from "./types";
