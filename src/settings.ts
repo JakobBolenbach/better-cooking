@@ -15,6 +15,8 @@ export interface Settings {
   /** Tell once what is new after an update (#196). The seen version is per device in the local storage, not here. */
   showWhatsNew: boolean;
   list?: string;
+  /** Version of the first-start guide (src/setup.ts) that the user finished or skipped; 0: never. In data.json, so a second device does not show it again (#195). */
+  setupSeen: number;
   processor: Processor;
   /** Read recipe websites in the plugin (schema.org); off: prefer the processor if one is set up. */
   readWebsitesLocally: boolean;
@@ -63,6 +65,7 @@ export const DEFAULTS: Settings = {
   palette: "kitchen",
   openOnStartup: false,
   showWhatsNew: true,
+  setupSeen: 0,
   processor: "auto",
   readWebsitesLocally: true,
   instantFirstVersion: true,

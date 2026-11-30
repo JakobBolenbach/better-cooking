@@ -32,6 +32,17 @@ describe("merge3: settings", () => {
   });
 });
 
+describe("merge3: setupSeen (#195)", () => {
+  it("the highest version seen on any device counts", () => {
+    expect(merge3(s(), s({ setupSeen: 1 }), s()).setupSeen).toBe(1);
+    expect(merge3(s(), s(), s({ setupSeen: 1 })).setupSeen).toBe(1);
+    expect(merge3(s({ setupSeen: 1 }), s({ setupSeen: 1 }), s({ setupSeen: 2 })).setupSeen).toBe(2);
+  });
+  it("a damaged value counts as never", () => {
+    expect(merge3(s(), s(), s({ setupSeen: "x" as unknown as number })).setupSeen).toBe(0);
+  });
+});
+
 describe("merge3: jobs", () => {
   it("a job from another device comes in", () => {
     expect(ids(merge3(s(), s(), s({ jobs: [job("a")] })))).toEqual(["a"]);
