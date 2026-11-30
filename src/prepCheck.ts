@@ -1,61 +1,118 @@
 // Does a recipe have a preparation at all? A caption that lists the ingredients and says "preheat the oven" has steps
-// on paper, but the actual preparation is shown only in the video (#220). A step only sets the oven, lines a tray or
-// serves; a recipe whose steps are all like this counts as having no preparation. When in doubt the recipe counts as
-// complete: a step with any cooking action (mix, bake, add, rühren, backen …) is preparation, whatever else it says,
-// and a step is never judged by whether it names an ingredient ("Mix everything, bake 20 minutes" names none).
-// Pure function without Obsidian, tested in tests/prepCheck.test.ts.
+// on paper, but the actual preparation is not in the text (#220). A recipe whose steps only set the oven, prepare the
+// tin or serve counts as having none. The rule is an allowlist per clause: a sentence is only peripheral if EVERY
+// clause of it (split at commas, "and"/"und", "then"/"dann" with `clausesOf` of src/stepTitle.ts) is a whole oven,
+// tin or serving clause; any other clause (a cooking verb, a food word, a time) is preparation. So unknown text,
+// other languages and short real steps ("Mix everything, bake 20 minutes.") always count as complete.
+// Pure functions without Obsidian, tested in tests/prepCheck.test.ts.
+import { clausesOf } from "./stepTitle";
 
-/** A sentence starts like this (after a connecting word): setting the oven, preparing the tin, serving. */
-const PERIPHERAL = new RegExp(
-  `^(?:(?:then|now|first|finally|lastly|and|zuerst|dann|danach|zum schluss|am ende|und)\\s+)?(?:${[
-    "pre-?heat",
-    "(?:heat|set|turn on|switch on)\\s+(?:the|your)\\s+(?:oven|grill|broiler|air fryer)",
-    "(?:the|your)?\\s*oven\\b",
-    "(?:serve|garnish|decorate|plate|enjoy|dig in)\\b",
-    "top (?:with|it)\\b",
-    "(?:grease|line)\\b[^.]*\\b(?:tray|sheet|tin|pan|dish|mould|mold)\\b",
-    "(?:den|dem|das)?\\s*(?:back)?ofen\\b",
-    "(?:heißluft|umluft|ober-?/?unterhitze)",
-    "(?:servieren|anrichten|garnieren|dekorieren|genießen|guten appetit)",
-    "(?:das|ein|den|die|eine)\\s+(?:back)?(?:blech|form|backform)\\b[^.]*\\b(?:auslegen|einfetten|fetten)",
-    "(?:backblech|form)\\b[^.]*\\b(?:auslegen|einfetten|fetten)",
-    "(?:warm|heiß|kalt|sofort)\\s+(?:servieren|genießen)",
-  ].join("|")})`,
-  "iu",
+const set = (s: string) => new Set(s.split(" "));
+
+/** Words that may stand in a clause that sets the oven, besides a key word below. */
+const OVEN_WORDS = set(
+  "oven grill broiler backofen ofen backrohr heißluftfritteuse heissluftfritteuse airfryer fritteuse herd",
+);
+const OVEN_VERBS = set(
+  "preheat pre-heat heat set turn switch on vorheizen vorheize heize heizen aufheizen einstellen stellen schalte einschalten anschalten vor ein",
+);
+const OVEN_FILL = set(
+  [
+    "the your den dem das der die euren deinen to at in auf bei about ca etwa approx circa degrees degree grad celsius fahrenheit",
+    "fan gas mark umluft heißluft heissluft ober unterhitze oberunterhitze convection top bottom and und c f lower higher on",
+  ].join(" "),
+);
+const TEMPERATURE = /^\d[\d.,\-–]*(?:[°º][cf]?|[cf])?$|^[°º][cf]?$/u;
+const OVEN_KEYS = set("fan gas umluft heißluft heissluft ober unterhitze oberunterhitze convection");
+
+const TIN_VERBS = set(
+  "grease line butter oil flour einfetten fetten ausfetten auslegen auskleiden bemehlen fette lege bestreiche aus ein",
+);
+const TIN_THINGS = set(
+  "tray sheet tin pan dish mould mold trays tins backblech blech form backform kastenform springform auflaufform muffinform kuchenform",
+);
+const TIN_FILL = set(
+  [
+    "a an the your some little bit of with using and or mit und das die den dem der ein eine einer etwas dein",
+    "baking loaf cake muffin springform round square large small deep shallow nonstick non-stick lined greased",
+    "parchment greaseproof wax foil paper spray cooking butter oil flour silicone mat liner",
+    "backpapier butter fett mehl pergamentpapier dauerbackfolie backmatte alufolie und cm inch in ø",
+  ].join(" "),
 );
 
-/** Cooking actions: a sentence with one of them is preparation (explicit forms, so "baking tray" and "Backblech" stay out). */
-const ACTION = new RegExp(
-  `\\b(?:${[
-    "(?:bake|cook|roast|mix|stir|fry|boil|simmer|knead|whisk|blend|chop|cut|slice|dice|add|pour|put|place|spread|fold",
-    "combine|season|drain|marinate|rest|rise|leave|cool|mash|grate|peel|beat|toss|sprinkle|sauté|saute|steam|melt)(?:e|es|ed|d|s)?",
-    "back(?:e|en|t)?|gebacken|koch(?:e|en|t)?|gekocht|brat(?:e|en|et)?|gebraten|röst(?:e|en|et)?|misch(?:e|en|t)?",
-    "rühr(?:e|en|t)?|verrühr(?:e|en|t)?|knet(?:e|en|et)?|schneid(?:e|en|et)?|hack(?:e|en|t)?|geb(?:e|en|t)",
-    "gieß(?:e|en|t)?|leg(?:e|en|t)?|stell(?:e|en|t)?|schieb(?:e|en|t)?|verteil(?:e|en|t)?|vermeng(?:e|en|t)?",
-    "würz(?:e|en|t)?|abgieß(?:e|en|t)?|marinier(?:e|en|t)?|ruh(?:en|t)?|geh(?:en|t)|lass(?:e|en|t)?|schmelz(?:e|en|t)?",
-    "hinein\\w+|(?:ein|rein)(?:schieb|leg|füll|geb|stell)(?:e|en|t)?|(?:in|into) (?:the|den|dem|das) (?:back)?(?:oven|ofen)",
-    "dünst(?:e|en|et)?|köchel(?:n|e|t)?|vermisch(?:e|en|t)?|unterheb(?:e|en|t)?|streu(?:e|en|t)?|reib(?:e|en|t)?",
-  ].join("|")})\\b`,
-  "iu",
+const SERVE_START = set(
+  "serve garnish decorate plate enjoy serviere servier garniere dekoriere genieße genießt richte richt",
+);
+const SERVE_END = set("servieren anrichten garnieren dekorieren genießen");
+const CONNECTORS = set(
+  "then and now first finally lastly afterwards dann danach zuerst und jetzt anschließend zum schluss am ende",
 );
 
-/** True for a sentence that only sets the oven, prepares the tin or serves. */
-const peripheral = (sentence: string) => PERIPHERAL.test(sentence.trim()) && !ACTION.test(sentence);
+/** The words of a clause: lower case, without punctuation, emoji and symbols. */
+function tokens(clause: string): string[] {
+  return clause
+    .toLowerCase()
+    .split(/[\s/()]+/u)
+    .map((w) => w.replace(/^[^\p{L}\p{N}°º]+|[.,;:!?…-]+$/gu, ""))
+    .filter((w) => /[\p{L}\p{N}°º]/u.test(w));
+}
 
-/** A step without a cooking action in which every sentence is peripheral; an empty text counts as none. */
-const peripheralStep = (text: string) => {
-  const sentences = text
-    .split(/[.!?;\n]+/u)
-    .map((s) => s.replace(/^[\s\-–•*\d)]+/u, ""))
-    .filter((s) => /\p{L}/u.test(s));
-  return sentences.length > 0 && sentences.every(peripheral);
+const isNumber = (w: string) => TEMPERATURE.test(w);
+const allIn = (words: string[], ...sets: Set<string>[]) =>
+  words.every((w) => isNumber(w) || sets.some((s) => s.has(w)));
+const hasAny = (words: string[], s: Set<string>) => words.some((w) => s.has(w));
+
+/** "Preheat the oven to 180 °C", "Heize den Ofen auf 180 Grad vor", "Oven 200 °C", "fan 160 °C". */
+function ovenClause(w: string[]): boolean {
+  if (!allIn(w, OVEN_WORDS, OVEN_VERBS, OVEN_FILL)) return false;
+  return hasAny(w, OVEN_WORDS) || hasAny(w, OVEN_KEYS) || w.includes("preheat") || w.includes("vorheizen");
+}
+
+/** "Line a baking tray with parchment", "Die Form einfetten": a tin and a verb for it, nothing that goes into it. */
+const tinClause = (w: string[]) =>
+  allIn(w, TIN_VERBS, TIN_THINGS, TIN_FILL) && hasAny(w, TIN_THINGS) && hasAny(w, TIN_VERBS);
+
+/** "Serve with rice", "Mit Reis servieren", "Lasst es euch schmecken", "Enjoy!". */
+function serveClause(w: string[]): boolean {
+  if (SERVE_START.has(w[0]) || SERVE_END.has(w.at(-1) ?? "")) return true;
+  const text = w.join(" ");
+  return /^(?:guten appetit|bon app[eé]tit|mahlzeit|lasst es euch schmecken|lass es dir schmecken|dig in)$/u.test(text);
+}
+
+const peripheralClause = (clause: string): boolean => {
+  const w = tokens(clause);
+  while (w.length && CONNECTORS.has(w[0])) w.shift();
+  return w.length === 0 || ovenClause(w) || tinClause(w) || serveClause(w);
 };
+
+/** The clauses of a step text: sentences, then commas, "and"/"und", "then"/"dann" and the like. */
+function clauses(text: string): string[] {
+  const t = text
+    .replace(/^[^\p{L}\p{N}]+/u, "")
+    .replace(/^(?:step|schritt)\s*\d+\s*[:.)-]*\s*/iu, "")
+    .replace(/^\d+\s*[.):]\s+/u, "")
+    .replace(/(^|[^\p{L}])(ca|approx|etc)\./giu, "$1$2");
+  return t
+    .split(/[.!?;\n]+(?=\s|$)/u)
+    .flatMap((s) => clausesOf(s).map((c) => c.text))
+    .flatMap((c) => c.split(/\s+(?:then|dann|danach|anschließend|afterwards)\s+/iu));
+}
+
+/** A step only sets the oven, prepares the tin or serves: every clause of it is one of those; an empty text is not. */
+function peripheralStep(text: string): boolean {
+  const parts = clauses(text).filter((c) => tokens(c).length);
+  return parts.length > 0 && parts.every(peripheralClause);
+}
 
 /**
  * True if the recipe has steps but all of them only set the oven, prepare the tin or serve: the preparation is
- * missing (#220). False for a recipe with no steps (that is another case) and for any step with real preparation.
+ * missing (#220). False for a recipe with no steps (another case) and for any step with real preparation.
  */
 export function onlyPeripheralSteps(steps: { text: string }[]): boolean {
   const filled = steps.filter((s) => /\p{L}/u.test(s.text));
   return filled.length > 0 && filled.every((s) => peripheralStep(s.text));
 }
+
+/** The one question of completeness for the steps: some text, and more than oven, tin and serving lines. */
+export const hasPreparation = (steps: { text: string }[]) =>
+  steps.some((s) => /\p{L}/u.test(s.text)) && !onlyPeripheralSteps(steps);

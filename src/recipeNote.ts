@@ -3,7 +3,7 @@
 // The data comes from a third-party page: every line is defused so that it appears as text only
 // (no embeds, links to notes, headings or frontmatter from the page).
 import { hostOf } from "./source";
-import { onlyPeripheralSteps } from "./prepCheck";
+import { hasPreparation, onlyPeripheralSteps } from "./prepCheck";
 import { cleanTitle, escapeStart, noStepList, unescapeLead } from "./lineEscape";
 import type { SchemaRecipe } from "./schemaorg";
 import type { ReadWay } from "./readWay";
@@ -28,8 +28,6 @@ export interface NoteOptions {
   language?: string;
   /** The recipe comes from pasted text or a caption, not from a page: the hint about missing parts says "text". */
   fromText?: boolean;
-  /** The recipe comes from a social media post: if only its video shows the preparation, the reason says so (#220). */
-  post?: boolean;
   /** A first version that a processor still improves (ADR 0007, #133): import state "offen" and this job ID in `auftrag`. */
   job?: string;
   /** How the recipe was read (ADR 0008): written as the field `import_weg` / `import_via`; none writes no field. */
@@ -86,9 +84,7 @@ const ATTEMPTS_HINT: Record<NoteLang, string> = {
 
 /** "fertig" if ingredients and steps are present (and the steps are more than oven and serving lines, #220); "teilweise" otherwise. */
 export function importState(r: SchemaRecipe): "fertig" | "teilweise" {
-  return r.ingredients.length && r.steps.length && !onlyPeripheralSteps(r.steps) && !r.truncated?.length
-    ? "fertig"
-    : "teilweise";
+  return r.ingredients.length && hasPreparation(r.steps) && !r.truncated?.length ? "fertig" : "teilweise";
 }
 
 /** Title or group name for a bold prefix: defused like text, without the protective backslash, `*` and colon. */
@@ -140,21 +136,35 @@ export function missingReason(f: NoteFormat, has: { ingredients: boolean; steps:
     : "";
 }
 
+/**
+ * The one reason for "teilweise" on every path (import, first version closed, proposal): what is missing, else that the
+ * steps only cover oven, tin or serving (#220, `peripheral`), else what was cut; empty if nothing is.
+ */
+export function importReason(
+  f: NoteFormat,
+  has: { ingredients: boolean; steps: boolean; peripheral: boolean },
+  fromText: boolean,
+  cut = "",
+): string {
+  const w = NOTE_WORDS[f.lang];
+  return (
+    missingReason(f, has, fromText) ||
+    (has.peripheral ? w.noPreparation : "") ||
+    (cut ? w.cut.replace("{what}", cut) : "")
+  );
+}
+
 export function recipeNote(r: SchemaRecipe, o: NoteOptions): string {
   const f = o.format ?? DEFAULT_FORMAT;
   const k = f.fields;
   const w = NOTE_WORDS[f.lang];
   const state = o.job ? "offen" : importState(r);
-  const cut = (r.truncated ?? []).map((p) => w[p]).join(", ");
-  const peripheral = onlyPeripheralSteps(r.steps);
-  const reason =
-    missingReason(
-      f,
-      { ingredients: r.ingredients.length > 0, steps: r.steps.length > 0 && !(peripheral && !o.post) },
-      !!o.fromText,
-    ) ||
-    (peripheral ? w.video : "") ||
-    w.cut.replace("{what}", cut);
+  const reason = importReason(
+    f,
+    { ingredients: r.ingredients.length > 0, steps: r.steps.length > 0, peripheral: onlyPeripheralSteps(r.steps) },
+    !!o.fromText,
+    (r.truncated ?? []).map((p) => w[p]).join(", "),
+  );
   const fm = [
     "---",
     `${k.type}: ${w.type}`,

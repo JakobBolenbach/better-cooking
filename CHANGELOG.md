@@ -11,7 +11,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ### Fixed
 
-- A recipe whose caption only lists the ingredients and says "preheat the oven" is no longer marked as finished: when every step only sets the oven, prepares the tin or serves, the note says `partial`, so the page offers **Improve with …**. For a social media post the reason reads "The preparation is shown only in the video." (#220).
+- A recipe whose caption only lists the ingredients and says "preheat the oven" is no longer marked as finished: when every step only sets the oven, prepares the tin or serves, the note says `partial` with the reason "The steps only cover oven, tin or serving; the preparation is missing (in posts often only in the video)." Such a caption is also no longer taken as a complete recipe, so links in the post are followed first (#220).
 
 ## [1.1.0] - 2026-11-30
 

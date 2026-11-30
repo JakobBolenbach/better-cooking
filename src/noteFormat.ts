@@ -119,7 +119,8 @@ export const NOTE_WORDS = {
     none: "keine",
     missing: "Die Seite enthält keine {what}.",
     missingText: "Der Text enthält keine {what}.",
-    video: "Die Zubereitung steht nur im Video.",
+    noPreparation:
+      "Die Schritte nennen nur Ofen, Form oder Servieren, die Zubereitung fehlt (bei Beiträgen oft nur im Video).",
     cut: "Zu lang, gekürzt: {what}.",
     shoppingList: "Einkaufsliste",
     mealPlan: "Wochenplan",
@@ -145,7 +146,8 @@ export const NOTE_WORDS = {
     none: "none",
     missing: "The page contains no {what}.",
     missingText: "The text contains no {what}.",
-    video: "The preparation is shown only in the video.",
+    noPreparation:
+      "The steps only cover oven, tin or serving; the preparation is missing (in posts often only in the video).",
     cut: "Too long, shortened: {what}.",
     shoppingList: "Shopping list",
     mealPlan: "Meal plan",

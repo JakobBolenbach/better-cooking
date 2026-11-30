@@ -148,7 +148,6 @@ export async function importSocial(c: SocialContext, e: Detection): Promise<Soci
       extraProperties: c.extraProperties,
       format: c.format,
       fromText: true,
-      post: true,
       job,
       via: r.how,
     },

@@ -8,8 +8,8 @@ import { failureReason, isFailureNote } from "./importFailure";
 import { storedField } from "./fingerprint";
 import { IMAGE_FOLDER, IMPROVE_FOLDER, joinPath } from "./folder";
 import { isJobId, jobFailed, jobTimedOut } from "./processor";
-import { missingReason, yaml } from "./recipeNote";
-import { onlyPeripheralSteps } from "./prepCheck";
+import { importReason, yaml } from "./recipeNote";
+import { hasPreparation, onlyPeripheralSteps } from "./prepCheck";
 import {
   importStateFrom,
   importValue,
@@ -84,7 +84,7 @@ export function readProposal(text: string, fields: Fields, path = ""): Proposal 
   const job = proposalJobId(path);
   const valid = isJobId(job) && recipe.job?.trim() === job;
   const given = importStateFrom(readField(readFrontmatter(text).fm, fields, "importState"));
-  const complete = recipe.ingredients.length > 0 && recipe.steps.length > 0;
+  const complete = recipe.ingredients.length > 0 && hasPreparation(recipe.steps);
   const state: Proposal["state"] =
     given === "fehler" ? "fehler" : given === "teilweise" ? "teilweise" : complete ? "fertig" : "teilweise";
   const error = failureReason(recipe);
@@ -219,8 +219,8 @@ export function withImportState(text: string, format: NoteFormat, state: ImportS
 
 /**
  * The one way a first version ends when no improvement comes (the request failed, time ran out, the processor's proposal
- * failed, the proposal was discarded, a merge was undone; #133): the state the note would have without a job, "fertig" if it has ingredients and steps, otherwise "teilweise" with what is
- * missing, and `reason` ("The improvement was not started: …") appended to that. Only if the note still carries exactly
+ * failed, the proposal was discarded, a merge was undone; #133): the state the note would have without a job, "fertig" if it has ingredients and a preparation (steps that only set the
+ * oven, prepare the tin or serve are none, #220), otherwise "teilweise" with what is missing, and `reason` ("The improvement was not started: …") appended to that. Only if the note still carries exactly
  * this job ID and says "offen" (compare-and-set); null otherwise. A complete note keeps no error line.
  */
 export function closeUnimproved(text: string, jobId: string, reason: string, format: NoteFormat): string | null {
@@ -232,14 +232,15 @@ export function closeUnimproved(text: string, jobId: string, reason: string, for
   // A note without steps has the empty placeholder "1. ", which reads as a step without text.
   const has = {
     ingredients: r.ingredients.some((g) => g.ingredients.some((i) => i.trim())),
-    steps: r.steps.some((s) => s.text.trim()) && !onlyPeripheralSteps(r.steps),
+    steps: r.steps.some((s) => s.text.trim()),
+    peripheral: onlyPeripheralSteps(r.steps),
   };
-  if (has.ingredients && has.steps) return withImportState(text, format, "fertig");
+  if (has.ingredients && has.steps && !has.peripheral) return withImportState(text, format, "fertig");
   return withImportState(
     text,
     format,
     "teilweise",
-    [missingReason(format, has, true), reason].filter(Boolean).join(" "),
+    [importReason(format, has, true), reason].filter(Boolean).join(" "),
   );
 }
 

@@ -47,8 +47,6 @@ export interface SaveOptions {
   language?: string;
   /** The recipe comes from pasted text or a caption (wording of the hint about missing parts). */
   fromText?: boolean;
-  /** The recipe comes from a social media post (the reason for a missing preparation hints at the video, #220). */
-  post?: boolean;
   /** A first version for a processor's improvement job (ADR 0007, #133): the note says "offen" and carries the job ID. */
   job?: string;
   /** How the recipe was read (ADR 0008); written into the note's field. */
@@ -111,7 +109,6 @@ export async function saveRecipe(app: App, folder: string, r: SchemaRecipe, o: S
     translationOf: o.translationOf,
     language: o.language,
     fromText: o.fromText,
-    post: o.post,
     job: o.job,
     via: o.via,
   });
