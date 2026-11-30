@@ -36,6 +36,8 @@ export interface SaveOptions {
   source?: string;
   /** Address of the cover image; fetched only from public hosts. */
   coverUrl?: string;
+  /** A cover image the plugin brings itself (the example recipe's picture, #228); saved like a fetched one. */
+  coverFile?: { extension: string; data: ArrayBuffer };
   /** Link target of an image already in the vault (translations reuse the original's cover). */
   image?: string;
   extraProperties?: [string, string][];
@@ -92,8 +94,11 @@ export async function saveRecipe(app: App, folder: string, r: SchemaRecipe, o: S
   const base = fileName(r.title);
   const name = freeNoteName(app.vault, dir, base);
   // Image addresses come from the page: do not fetch addresses on the local network (SECURITY.md).
-  const cover =
-    o.coverUrl && isPublicAddress(o.coverUrl) ? await saveCoverImage(app, dir, name, o.coverUrl) : undefined;
+  const cover = o.coverFile
+    ? await storeImage(app, dir, name, o.coverFile)
+    : o.coverUrl && isPublicAddress(o.coverUrl)
+      ? await saveCoverImage(app, dir, name, o.coverUrl)
+      : undefined;
   const image = cover ? cover.name : o.image;
   const note = recipeNote(r, {
     source: o.source,
@@ -112,8 +117,13 @@ export async function saveRecipe(app: App, folder: string, r: SchemaRecipe, o: S
     // The image keeps the name it got, even if the note has to take the next number (name taken in the meantime).
     path = (await createNote(app.vault, dir, name, base, note)).path;
   } catch (e) {
-    // No note, so the image just saved would be an orphan.
-    if (cover) await app.fileManager.trashFile(cover).catch(() => undefined);
+    // No note, so the image just saved would be an orphan. A failed cleanup never hides why the note failed.
+    if (cover)
+      try {
+        await app.fileManager.trashFile(cover);
+      } catch {
+        /* the image stays; the note's error is what the user needs */
+      }
     throw e;
   }
   const saved = image && image !== o.image ? o.coverUrl : undefined;

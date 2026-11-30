@@ -8,6 +8,7 @@ import { AI_KEY_ID, aiReady, type AiSettings } from "./ai";
 import { keyOrigin } from "./aiKeyBinding";
 import { aiKeyNeeded, currentPreset } from "./aiPresets";
 import { exampleRecipe } from "./exampleRecipe";
+import { exampleCover } from "./exampleCover";
 import { errorText } from "./failedText";
 import { DEFAULT_FOLDER, folderMissing } from "./folder";
 import { tr } from "./i18n";
@@ -144,6 +145,7 @@ export class SetupService {
           const saved = await saveRecipe(p.app, p.settings.folder, exampleRecipe(format.lang), {
             extraProperties: p.extraProperties(format),
             format,
+            coverFile: exampleCover(),
           });
           new Notice(tr("setupExampleAdded", { title: saved.title }));
           return { ok: true, path: saved.path };
