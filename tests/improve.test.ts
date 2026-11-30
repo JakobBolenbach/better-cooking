@@ -271,7 +271,11 @@ describe("fingerprintKnown", () => {
 
 describe("improveDecision", () => {
   const base = {
-    job: { device: "d1", improve: true as const } as { device?: string; improve?: true },
+    job: { device: "d1", improve: true as const } as {
+      device?: string;
+      improve?: true;
+      review?: { proposal: string; target: string };
+    },
     thisDevice: "d1" as string | null,
     editedChanged: false,
     findings: [] as never[],
@@ -295,6 +299,10 @@ describe("improveDecision", () => {
     expect(improveDecision({ ...base, job: { device: "d1" } })).toBe("review");
     expect(startedHere({ device: "d1" }, "d1")).toBe(false);
     expect(startedHere({ device: "d1", improve: true }, "d1")).toBe(true);
+  });
+  it("never turns a review back into apply: only the user ends it (#201)", () => {
+    const review = { proposal: "Rezepte/Verbesserungen/rz-1.md", target: "Rezepte/Suppe.md" };
+    expect(improveDecision({ ...base, job: { device: "d1", improve: true, review } })).toBe("review");
   });
 });
 
