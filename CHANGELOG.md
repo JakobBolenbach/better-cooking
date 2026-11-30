@@ -12,6 +12,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 ### Fixed
 
 - The recipe page no longer says "The improvement is no longer running" while the proposal of that recipe waits as a card in the import area (the note carries another job ID, for example after a sync conflict). The page now says that an improved version is ready and offers "View and apply" like the card (#221).
+- A recipe whose caption only lists the ingredients and says "preheat the oven" is no longer marked as finished: when every step only sets the oven, prepares the tin or serves, the note says `partial` with the reason "The steps only cover oven, tin or serving; the preparation is missing (in posts often only in the video)." Such a caption is also no longer taken as a complete recipe, so links in the post are followed first, and with "Automatic", Claude or GitHub set up and the first version at once switched off, such a post now goes to the processor, as the rule for incomplete captions says (#220).
 
 ## [1.1.0] - 2026-11-30
 

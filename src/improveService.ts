@@ -234,7 +234,7 @@ export class ImproveService {
     const file = fileAt(this.plugin, path);
     if (!file) return this.forget(path);
     const p = this.plugin;
-    const read = readProposal(await this.app.vault.read(file), p.noteFormat().fields, path);
+    const read = readProposal(await this.app.vault.read(file), p.noteFormat().fields, path, p.noteFormat());
     const first = this.firstSeen.first(path);
     const title = schemaFromRecipe(read.recipe).title;
     this.seen.set(path, {
