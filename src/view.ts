@@ -1,10 +1,10 @@
 // The Better Cooking view in Obsidian: reads the recipe folder, renders the Preact UI and
 // writes status, rating and attempts into existing recipe notes (docs/architecture.md).
-import { ItemView, Notice, Scope, TFile, debounce, type WorkspaceLeaf, Platform } from "obsidian";
+import { ItemView, Notice, Scope, debounce, type WorkspaceLeaf, Platform } from "obsidian";
 import { h, render } from "preact";
 import type BetterCookingPlugin from "./main";
-import { folderMissing, inFolder, isRecipeFile } from "./folder";
-import { parseRecipe } from "./parse";
+import { folderMissing, inFolder } from "./folder";
+import { RecipeReader } from "./recipeReader";
 import { refetchApi } from "./refetchApi";
 import { offerRefetchUndo } from "./refetchUndo";
 import { feedbackApi } from "./feedbackService";
@@ -14,7 +14,7 @@ import { visibleJobs } from "./processor";
 import { withoutFirstVersions } from "./improve";
 import { deviceId } from "./importSyncService";
 import { keyOf } from "./source";
-import type { ColorMode, Recipe, RecipeView, Status, Theme } from "./types";
+import type { ColorMode, RecipeView, Status, Theme } from "./types";
 import { App } from "./ui/App";
 import { localStore } from "./localStore";
 import type { GoTo, Page } from "./ui/pages";
@@ -46,7 +46,7 @@ export class BetterCookingView extends ItemView {
   private all: RecipeView[] = [];
   /** Failure notes: no recipes (src/importFailure.ts). */
   private failures: RecipeView[] = [];
-  private cache = new Map<string, { mtime: number; r: RecipeView }>();
+  private reader = new RecipeReader(this.app, this.plugin);
   private start: { importRecipe?: boolean } | undefined;
   private frame = 0;
   /** Text of the shopping list note, for the shopping list page. */
@@ -231,31 +231,7 @@ export class BetterCookingView extends ItemView {
   }
 
   async reload() {
-    const files = this.app.vault
-      .getMarkdownFiles()
-      .filter((f) => !this.plugin.lists.isListNote(f.path) && isRecipeFile(f.path, this.plugin.settings.folder));
-    const fresh: RecipeView[] = [];
-    for (const f of files) {
-      const c = this.cache.get(f.path);
-      if (c && c.mtime === f.stat.mtime) {
-        fresh.push(c.r);
-        continue;
-      }
-      try {
-        const r = parseRecipe(
-          f.path,
-          await this.app.vault.cachedRead(f),
-          f.stat.mtime,
-          this.plugin.noteFormat().fields,
-        );
-        const view = await this.resolve(r, f);
-        this.cache.set(f.path, { mtime: f.stat.mtime, r: view });
-        fresh.push(view);
-      } catch (e) {
-        console.error("Better Cooking: could not read", f.path, e);
-      }
-    }
-    for (const k of [...this.cache.keys()]) if (!files.some((f) => f.path === k)) this.cache.delete(k);
+    const fresh = await this.reader.read();
     // A failure note is no recipe: not in the grid, the search, the categories or the counts (src/importFailure.ts).
     this.all = fresh;
     this.recipes = fresh.filter((r) => !isFailureNote(r));
@@ -263,30 +239,6 @@ export class BetterCookingView extends ItemView {
     await this.refreshLists();
     await this.plugin.reconcileJobs(fresh);
     this.render();
-  }
-
-  /** Resolve images and timeline graphic to resource paths or SVG text. */
-  private async resolve(r: Recipe, f: TFile): Promise<RecipeView> {
-    const file = (target?: string) => (target ? this.app.metadataCache.getFirstLinkpathDest(target, f.path) : null);
-    const src = (target?: string) => {
-      const d = file(target);
-      return d ? this.app.vault.getResourcePath(d) : undefined;
-    };
-    let timelineSvg: string | undefined;
-    const svg = file(r.timeline);
-    if (svg && svg.stat.size < 400_000) {
-      try {
-        timelineSvg = await this.app.vault.cachedRead(svg);
-      } catch {
-        /* ohne Grafik */
-      }
-    }
-    return {
-      ...r,
-      imageSrc: src(r.image),
-      imageSrcs: r.images.map((b) => src(b)).filter((x): x is string => !!x),
-      timelineSvg,
-    };
   }
 
   private theme(): Theme {
