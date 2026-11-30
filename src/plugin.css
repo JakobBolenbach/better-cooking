@@ -369,6 +369,7 @@ settings:
   max-height: none;
   margin: 0;
   padding: 0;
+  --rz-pad: 0;
   border: 0 none;
   border-radius: 0;
   outline: none;
@@ -402,6 +403,40 @@ settings:
   font: inherit;
   color: inherit;
   -webkit-tap-highlight-color: transparent;
+}
+/* Obsidian's tablet rule `.is-tablet button:not(.clickable-icon)` (0,2,1) sets padding on every button and beats the
+   reset above (0,1,1) and every own rule of one class plus one element or two classes (#185). So the own button rules
+   do not set `padding` but `--rz-pad` (the reset gives it 0), and this rule applies it. Its specificity is (0,3,1):
+   `:is()` takes the highest of its list, which is the button with `:not()`, so also a class in the list counts as
+   (0,1,1). Own rules set no padding any more, so the height costs nothing, and a theme rule as specific as Obsidian's
+   that loads after the plugin does not win either. The list holds the class of every rule that sets `--rz-pad`, because
+   a link or a span with such a class needs it as well (`a.rz-knopf`, `span.rz-zutat`). tests/css.test.ts keeps the list
+   complete and a plain `padding` out of the rules of buttons. The other Obsidian rules that reach buttons (height,
+   font-size, `.is-phone .modal ...`) are less specific than the reset or sit in Obsidian's own dialogs. */
+.rz-root.rz-root
+  :is(
+    button:not(.clickable-icon),
+    .rz-nav-zeile,
+    .rz-knopf,
+    .rz-knopf-klein,
+    .rz-knopf-gross,
+    .rz-chip,
+    .rz-zurueck,
+    .rz-zutat,
+    .rz-zeit,
+    .rz-kugel,
+    .rz-uhr-knopf,
+    .rz-teilen-option,
+    .rz-plan-tag,
+    .rz-sprache,
+    .rz-ek-chip,
+    .rz-ek-text,
+    .rz-ek-erledigt-knopf,
+    .rz-plan-titel,
+    .rz-plan-wahl-zeile,
+    .rz-menue-punkt
+  ) {
+  padding: var(--rz-pad);
 }
 /* Obsidian styles `button:not(.clickable-icon):hover` (specificity 0,2,1) and `button:focus-visible` with a grey
    background and a ring. That beats the reset above (0,1,1) and every own rule of one class plus one element, so
@@ -581,7 +616,7 @@ settings:
   align-items: center;
   gap: 10px;
   width: 100%;
-  padding: 8px 10px;
+  --rz-pad: 8px 10px;
   border-radius: var(--k-r-s);
   color: var(--k-tinte-weich);
   font-weight: 500;
@@ -631,7 +666,7 @@ settings:
   justify-content: center;
   gap: 8px;
   min-height: 40px;
-  padding: 8px 16px;
+  --rz-pad: 8px 16px;
   border-radius: 999px;
   --rz-bg: var(--k-flaeche);
   background: var(--rz-bg);
@@ -685,12 +720,12 @@ settings:
 }
 .rz-root .rz-knopf-klein {
   min-height: 34px;
-  padding: 6px 12px;
+  --rz-pad: 6px 12px;
   font-size: 13px;
 }
 .rz-root .rz-knopf-gross {
   min-height: 56px;
-  padding: 12px 24px;
+  --rz-pad: 12px 24px;
   font-size: 17px;
   flex: 1;
 }
@@ -800,7 +835,7 @@ settings:
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 7px 14px;
+  --rz-pad: 7px 14px;
   border-radius: 999px;
   font-size: 13px;
   font-weight: 600;
@@ -826,7 +861,7 @@ settings:
   color: var(--k-leise);
 }
 .rz-root .rz-segment-klein button {
-  padding: 6px 10px;
+  --rz-pad: 6px 10px;
 }
 
 .rz-suche {
@@ -891,7 +926,7 @@ settings:
 }
 .rz-root .rz-chip {
   flex: none;
-  padding: 7px 14px;
+  --rz-pad: 7px 14px;
   border-radius: 999px;
   font-size: 14px;
   font-weight: 600;
@@ -1215,7 +1250,7 @@ settings:
 }
 .rz-root .rz-auftrag-knoepfe .rz-knopf {
   min-height: 32px;
-  padding: 4px 10px;
+  --rz-pad: 4px 10px;
   font-size: 12.5px;
   gap: 5px;
   text-decoration: none;
@@ -1236,7 +1271,7 @@ settings:
   margin-top: 0;
 }
 .rz-root .rz-ansicht-listen .rz-nav-zeile {
-  padding: 11px 10px;
+  --rz-pad: 11px 10px;
 }
 .rz-root .rz-segment-beschriftet {
   display: flex;
@@ -1247,7 +1282,7 @@ settings:
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 8px 10px;
+  --rz-pad: 8px 10px;
   font-size: 13px;
   font-weight: 600;
 }
@@ -1366,7 +1401,7 @@ settings:
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  padding: 8px 10px 8px 4px;
+  --rz-pad: 8px 10px 8px 4px;
   border-radius: 999px;
   color: var(--k-akzent-tinte);
   font-weight: 600;
@@ -1643,7 +1678,7 @@ settings:
   align-items: flex-start;
   gap: 12px;
   width: 100%;
-  padding: 9px 4px;
+  --rz-pad: 9px 4px;
   border-radius: 10px;
   border-bottom: 1px solid var(--k-linie);
   line-height: 1.4;
@@ -1837,7 +1872,7 @@ settings:
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 0 8px;
+  --rz-pad: 0 8px;
   margin: 0 1px;
   border-radius: 999px;
   --rz-bg: var(--k-safran-zart);
@@ -2205,7 +2240,7 @@ settings:
   place-items: center;
   width: 56px;
   height: 56px;
-  padding: 0;
+  --rz-pad: 0;
   border: 0;
   border-radius: 50%;
   --rz-bg: var(--k-tinte);
@@ -2349,7 +2384,7 @@ settings:
   --rz-bg: color-mix(in srgb, currentColor 16%, transparent);
   flex: none;
   height: 34px;
-  padding: 0 12px;
+  --rz-pad: 0 12px;
   border: 0;
   border-radius: 999px;
   background: var(--rz-bg);
@@ -2755,7 +2790,7 @@ settings:
   gap: 12px;
   width: 100%;
   height: auto;
-  padding: 12px 14px;
+  --rz-pad: 12px 14px;
   text-align: left;
   --rz-bg: var(--k-flaeche);
   background: var(--rz-bg);
@@ -2792,7 +2827,7 @@ settings:
   display: grid;
   gap: 2px;
   height: auto;
-  padding: 10px 12px;
+  --rz-pad: 10px 12px;
   text-align: left;
   --rz-bg: var(--k-flaeche);
   background: var(--rz-bg);
@@ -2816,7 +2851,7 @@ settings:
 }
 .rz-root .rz-sprache {
   height: auto;
-  padding: 3px 10px;
+  --rz-pad: 3px 10px;
   border-radius: 999px;
   border: 1px solid var(--k-linie);
   --rz-bg: transparent;
@@ -2952,7 +2987,7 @@ settings:
   align-items: center;
   gap: 6px;
   min-height: 44px;
-  padding: 6px 12px 6px 16px;
+  --rz-pad: 6px 12px 6px 16px;
 }
 .rz-ek-chip .rz-icon {
   color: var(--k-leise);
@@ -3033,7 +3068,7 @@ settings:
   flex: 1;
   min-width: 0;
   display: block;
-  padding: 16px 16px 16px 0;
+  --rz-pad: 16px 16px 16px 0;
   text-align: left;
   font-size: 16px;
   line-height: 1.35;
@@ -3086,7 +3121,7 @@ settings:
   align-items: center;
   gap: 6px;
   min-height: 44px;
-  padding: 0 8px 0 4px;
+  --rz-pad: 0 8px 0 4px;
   font-size: 13.5px;
   font-weight: 600;
   letter-spacing: 0.03em;
@@ -3223,7 +3258,7 @@ settings:
 }
 .rz-root .rz-plan-titel {
   max-width: 100%;
-  padding: 2px 0;
+  --rz-pad: 2px 0;
   text-align: left;
   font-size: 15.5px;
   font-weight: 600;
@@ -3272,7 +3307,7 @@ settings:
   gap: 12px;
   width: 100%;
   min-height: 56px;
-  padding: 4px 8px 4px 4px;
+  --rz-pad: 4px 8px 4px 4px;
   border-radius: var(--k-r-s);
   text-align: left;
   color: var(--k-tinte);
@@ -3489,7 +3524,7 @@ settings:
   gap: 12px;
   width: 100%;
   min-height: 44px;
-  padding: 8px 12px;
+  --rz-pad: 8px 12px;
   border: 0;
   border-radius: var(--k-r-s);
   --rz-bg: transparent;

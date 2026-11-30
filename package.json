@@ -1,6 +1,6 @@
 {
   "name": "better-cooking",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "private": true,
   "description": "Obsidian plugin: recipe collection with overview, search, recipe page with servings, cooking mode and import from a link.",
   "license": "AGPL-3.0-or-later",
@@ -26,7 +26,8 @@
     "dev": "pnpm styles && node esbuild.config.mjs",
     "preview": "pnpm fixture && pnpm styles && node esbuild.config.mjs preview",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test",
-    "version": "node scripts/version-bump.mjs && git add manifest.json versions.json"
+    "version": "node scripts/release-manifest.mjs release && git add manifest.json manifest-beta.json versions.json",
+    "version:beta": "node scripts/release-manifest.mjs beta"
   },
   "dependencies": {
     "minisearch": "7.2.0",

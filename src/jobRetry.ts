@@ -4,7 +4,7 @@
 // (`retryOf`, so a late proposal of the old ID is dropped).
 import type BetterCookingPlugin from "./main";
 import { replaceJob } from "./importFailure";
-import { improvementBusy } from "./improve";
+import { improvementBusy } from "./improveBusy";
 import { startOnNote } from "./improveStart";
 import { findTarget } from "./improveTarget";
 import { processorName } from "./processor";

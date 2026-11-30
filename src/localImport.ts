@@ -11,6 +11,7 @@ import { fileName, importState, recipeNote } from "./recipeNote";
 import { findRecipeMicrodata } from "./microdata";
 import { findRecipeJsonLd, findPreviewImage, recipeFromSchema, type SchemaRecipe } from "./schemaorg";
 import { tr } from "./i18n";
+import { errorText } from "./failedText";
 import type { NoteFormat, NoteLang } from "./noteFormat";
 import type { ReadWay } from "./readWay";
 
@@ -79,7 +80,7 @@ export async function loadPage(
     return { html: res.text.slice(0, MAX_PAGE) };
   } catch (e) {
     return {
-      error: tr("pageUnreachable", { error: e instanceof Error ? e.message.slice(0, 80) : tr("unknown") }),
+      error: tr("pageUnreachable", { error: errorText(e, 80) }),
       unreachable: true,
     };
   }

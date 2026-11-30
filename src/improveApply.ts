@@ -24,6 +24,7 @@ import { isEditablePart, planRefetch } from "./refetch";
 import { compareMerged } from "./changeView";
 import { writeMerged } from "./refetchService";
 import { tr } from "./i18n";
+import { errorText } from "./failedText";
 
 /** The file at a path, or null (also for a folder). */
 export const fileAt = (plugin: BetterCookingPlugin, path: string): TFile | null => {
@@ -147,7 +148,10 @@ export async function mergeProposal(
     unknownEdits: !fingerprintKnown(old),
     via: "processor",
     improve: { state: read.state, error: read.error, timeline: link, ...(bind ? { job: read.job } : {}) },
-    guard: bind && ((text) => bindable(text, format, bind.from, (current) => bind.busy(target.path, current))),
+    // Without a bind the note must still carry the proposal's job ID when it is written (#146); with one, `bindable` decides.
+    guard: bind
+      ? (text) => bindable(text, format, bind.from, (current) => bind.busy(target.path, current))
+      : (text) => bindable(text, format, read.job, () => false),
   });
   if (result.kind !== "written") for (const m of moves) await m.back();
   if (result.kind === "conflict") return { kind: "conflict" };
@@ -257,5 +261,4 @@ export async function saveProposalAsRecipe(plugin: BetterCookingPlugin, proposal
 }
 
 /** Message for a failed write in the user's language. */
-export const applyFailed = (e: unknown) =>
-  tr("improveApplyFailed", { error: (e instanceof Error ? e.message : String(e)).slice(0, 120) });
+export const applyFailed = (e: unknown) => tr("improveApplyFailed", { error: errorText(e) });

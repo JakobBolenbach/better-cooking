@@ -12,6 +12,7 @@ import type { NoteFormat } from "./noteFormat";
 import { newJob, newJobId, processorName } from "./processor";
 import { replaceJob } from "./importFailure";
 import { closeUnimproved, rebindJob, upsertJob } from "./improve";
+import { reviewJobsOf } from "./improveBusy";
 import { SESSION_ID, findTarget, writeIfChanged } from "./improveTarget";
 import { deviceId } from "./importSyncService";
 import { tr } from "./i18n";
@@ -113,6 +114,24 @@ export async function sendReserved(
 }
 
 /**
+ * Reviews waiting on this note that do not belong to its new run (they lost the `auftrag` they were made for, #146): once
+ * the new run is on its way, the old jobs give up their `review` and keep the rest, so their proposals are looked at
+ * again and wait or show as a card (never as a new recipe, ADR 0007). Nothing is deleted.
+ */
+async function releaseStaleReviews(p: BetterCookingPlugin, path: string, id: string) {
+  const stale = reviewJobsOf(p.settings.jobs, path).filter((j) => j.id !== id);
+  if (!stale.length) return;
+  const jobs = p.settings.jobs.map((j) => {
+    if (!stale.includes(j)) return j;
+    // Keeps the path, also for a job only known from its review (#171 finds the note by it, so it is never "gone").
+    const { review: _gone, ...rest } = j;
+    return { ...rest, note: rest.note ?? path };
+  });
+  await p.save({ jobs });
+  for (const j of stale) if (j.review) p.improve.look(j.review.proposal);
+}
+
+/**
  * A new run on a note that exists (feedback, "Retry"): reserve, bind the note by compare-and-set (`expected`: the job ID
  * it carries now, none for a note without one), send. If the note changed meanwhile nothing is started.
  */
@@ -127,5 +146,8 @@ export async function startOnNote(
     await p.save({ jobs: p.settings.jobs.filter((j) => j.id !== id) });
     return { ok: false, message: tr("improveRetryChanged") };
   }
-  return sendReserved(p, { ...o, id, path: o.file.path });
+  const sent = await sendReserved(p, { ...o, id, path: o.file.path });
+  // Only a run that is on its way (accepted, or no answer at all) replaces the review that did not fit; a refusal leaves everything.
+  if (sent.ok) await releaseStaleReviews(p, o.file.path, id);
+  return sent;
 }

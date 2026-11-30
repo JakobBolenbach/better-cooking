@@ -16,9 +16,8 @@ import {
 } from "./recipeEdit";
 import { todayIso } from "./parse";
 import { tr } from "./i18n";
+import { errorText } from "./failedText";
 import type { EditApi, SaveResult } from "./ui/editApi";
-
-const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /** Thrown inside `vault.process` to leave the note as it is. */
 class Stop extends Error {
@@ -51,7 +50,7 @@ export class RecipeEditor {
       const text = await this.app.vault.read(file);
       return { ok: true, base: draftOfText(text, this.plugin.noteFormat().fields, file.path) };
     } catch (e) {
-      return { ok: false, message: tr("editLoadFailed", { error: errorText(e).slice(0, 120) }) };
+      return { ok: false, message: tr("editLoadFailed", { error: errorText(e) }) };
     }
   }
 
@@ -87,7 +86,7 @@ export class RecipeEditor {
       return { ok: true, parts };
     } catch (e) {
       if (e instanceof Stop) return e.result;
-      return { ok: false, conflict: false, message: tr("editFailed", { error: errorText(e).slice(0, 120) }) };
+      return { ok: false, conflict: false, message: tr("editFailed", { error: errorText(e) }) };
     }
   }
 
@@ -104,7 +103,7 @@ export class RecipeEditor {
       });
       new Notice(tr(undone ? "editUndone" : "undoStale"));
     } catch (e) {
-      new Notice(tr("changeFailed", { file: file.basename, error: errorText(e).slice(0, 120) }));
+      new Notice(tr("changeFailed", { file: file.basename, error: errorText(e) }));
     }
   }
 }

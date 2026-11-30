@@ -235,6 +235,16 @@ describe("RecipeDeleter.run", () => {
     );
   });
 
+  it("takes a review found by the path along when the note lost its job ID, so a new note under the path inherits nothing (#146)", async () => {
+    const review = { proposal: "Rezepte/Verbesserungen/rz-m-0001.md", target: "Rezepte/Brot.md" };
+    const f = fake({ ...setup, jobs: [{ id: "rz-m-0001", improve: true, review }] });
+    await ask(f, false);
+    expect(f.jobs()).toEqual([]);
+    expect(f.trashed).toEqual(
+      expect.arrayContaining([review.proposal, "Rezepte/Bilder/rz-m-0001 Titelbild.webp", "Rezepte/Brot.md"]),
+    );
+  });
+
   it("leaves the jobs alone when the note itself cannot be trashed", async () => {
     const jobs = [{ id: "rz-m-0001", improve: true as const }];
     const f = fake({

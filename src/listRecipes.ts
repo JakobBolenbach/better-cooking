@@ -6,6 +6,7 @@
 // Pure functions without Obsidian, tested in tests/listRecipes.test.ts.
 
 import { amountText, itemsFromRecipe, merge, type Item } from "./shopping";
+import { nameKey } from "./folder";
 import { baseUnit } from "./units";
 import type { Lang } from "./i18n";
 import { isSafeKey } from "./ownKeys";
@@ -127,7 +128,7 @@ export function markUnsure(all: ListRecipes, list: string, paths: readonly strin
 export function moveListRecipes(all: ListRecipes, from: string, to?: string): ListRecipes {
   return buildListRecipes(
     Object.entries(all).flatMap(([list, records]): [string, [string, RecipeRecord][]][] => {
-      const target = list.toLowerCase() === from.toLowerCase() ? to : list;
+      const target = nameKey(list) === nameKey(from) ? to : list;
       const moved = Object.entries(records).flatMap(([path, rec]): [string, RecipeRecord][] =>
         path !== from ? [[path, rec]] : to ? [[to, rec]] : [],
       );
@@ -159,12 +160,12 @@ export function dropOffList(all: ListRecipes, list: string, titles: ReadonlySet<
 
 const MONTH = 30 * 24 * 3600 * 1000;
 
-/** Records of lists that are not the one in use (`active`, any letter case) and were last added to more than 30 days ago are dropped. */
+/** Records of lists that are not the one in use (`active`, any letter case or Unicode form) and were last added to more than 30 days ago are dropped. */
 export function expireListRecipes(all: ListRecipes, active: string, now: number): ListRecipes {
   return buildListRecipes(
     Object.entries(all).map(([list, rs]): [string, [string, RecipeRecord][]] => [
       list,
-      Object.entries(rs).filter(([, r]) => list.toLowerCase() === active.toLowerCase() || now - r.at <= MONTH),
+      Object.entries(rs).filter(([, r]) => nameKey(list) === nameKey(active) || now - r.at <= MONTH),
     ]),
   );
 }
