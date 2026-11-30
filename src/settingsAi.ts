@@ -6,6 +6,7 @@ import {
   aiKeyNeeded,
   currentPreset,
   presetById,
+  presetName,
   presetSettings,
   type AiPreset,
 } from "./aiPresets";
@@ -13,8 +14,6 @@ import type { KeyUse } from "./aiKeyBinding";
 import { testConnection } from "./aiImport";
 import { secretRow, type Group, type Row, type RowContext } from "./settingsRows";
 import { tr } from "./i18n";
-
-const presetName = (p: AiPreset) => (p.id === OTHER_PRESET ? tr("setAiOther") : p.name);
 
 /** The hint under the provider list: whether a key is needed, with the link (opened only by a click). */
 function describePreset(el: HTMLElement, preset: AiPreset, use: KeyUse, needsKey: boolean, confirm: () => void) {
