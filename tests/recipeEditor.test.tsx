@@ -4,7 +4,7 @@ import { h, render } from "preact";
 import { act } from "preact/test-utils";
 import { RecipeEditor } from "../src/ui/recipeEditor";
 import type { EditApi, SaveResult, Saved } from "../src/ui/editApi";
-import { draftOfText, type RecipeDraft } from "../src/recipeEdit";
+import { draftOfText, type RecipeDraft } from "../src/recipeDraft";
 import { FIELD_PRESETS } from "../src/noteFormat";
 import { moved, stateOf } from "../src/ui/useRecipeDraft";
 import { parseRecipe } from "../src/parse";

@@ -1,5 +1,6 @@
 // What the recipe editor (src/ui/recipeEditor.tsx) and the host (the plugin, the preview) say to each other (issue #131).
-import type { EditPart, Issue, RecipeDraft } from "../recipeEdit";
+import type { EditPart, Issue } from "../recipeEdit";
+import type { RecipeDraft } from "../recipeDraft";
 
 export type SaveResult =
   | { ok: true; parts: EditPart[] }

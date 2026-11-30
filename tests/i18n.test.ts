@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { formatDate, language, setLanguage, toLang, tr } from "../src/i18n";
 import { detectSource } from "../src/source";
-import { evaluateResponse } from "../src/processor";
+import { evaluateResponse } from "../src/processorRequest";
 import { fieldName } from "../src/search";
 
 afterEach(() => setLanguage("en"));

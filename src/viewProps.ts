@@ -11,7 +11,7 @@ import { offerRefetchUndo } from "./refetchUndo";
 import { feedbackApi } from "./feedbackService";
 import { removeFailedJob, removeFailureNote } from "./failureService";
 import { orphanFailures, withKnownNotes } from "./importFailure";
-import { visibleJobs } from "./processor";
+import { visibleJobs } from "./jobCheck";
 import { withoutFirstVersions } from "./improveJobs";
 import { deviceId } from "./importSyncService";
 import { keyOf } from "./source";
