@@ -10,6 +10,8 @@ import {
   recipeFromAnswer,
   type AiSettings,
 } from "../src/ai";
+import { AI_PRESETS, aiKeyNeeded, presetById } from "../src/aiPresets";
+import { keyUse } from "../src/aiKeyBinding";
 import { chooseProcessor } from "../src/processor";
 import { pageText } from "../src/schemaorg";
 import { recipeNote } from "../src/recipeNote";
@@ -23,14 +25,39 @@ const local: AiSettings = { provider: "openai", endpoint: "http://localhost:1143
 
 describe("setup", () => {
   it("needs a model, a valid address and a key unless it is an own server", () => {
-    expect(aiReady(anthropic, true)).toBe(true);
-    expect(aiReady(anthropic, false)).toBe(false);
-    expect(aiReady({ ...anthropic, model: " " }, true)).toBe(false);
-    expect(aiReady(local, false)).toBe(true);
-    expect(aiReady({ ...local, endpoint: "" }, false)).toBe(false);
-    expect(aiReady({ ...local, endpoint: "ftp://x" }, true)).toBe(false);
+    const needs = (s: AiSettings) => aiKeyNeeded({ aiProvider: s.provider, aiEndpoint: s.endpoint });
+    expect(aiReady(anthropic, true, needs(anthropic))).toBe(true);
+    expect(aiReady(anthropic, false, needs(anthropic))).toBe(false);
+    expect(aiReady({ ...anthropic, model: " " }, true, true)).toBe(false);
+    expect(aiReady(local, false, needs(local))).toBe(true);
+    expect(aiReady({ ...local, endpoint: "" }, false, needs({ ...local, endpoint: "" }))).toBe(false);
+    expect(aiReady({ ...local, endpoint: "ftp://x" }, true, false)).toBe(false);
     expect(endpointValid("")).toBe(true);
     expect(endpointValid("https://user:pw@example.org")).toBe(false);
+  });
+
+  it("needs a key for every cloud preset, also with a prefilled address (#197)", () => {
+    for (const p of AI_PRESETS.filter((x) => x.needsKey)) {
+      const s = { aiProvider: p.provider, aiEndpoint: p.endpoint };
+      expect(aiReady({ provider: p.provider, endpoint: p.endpoint, model: "m" }, false, aiKeyNeeded(s))).toBe(false);
+      expect(aiReady({ provider: p.provider, endpoint: p.endpoint, model: "m" }, true, aiKeyNeeded(s))).toBe(true);
+    }
+    for (const id of ["ollama", "lmstudio"]) {
+      const p = presetById(id)!;
+      const s = { aiProvider: p.provider, aiEndpoint: p.endpoint };
+      expect(aiReady({ provider: p.provider, endpoint: p.endpoint, model: "m" }, false, aiKeyNeeded(s))).toBe(true);
+    }
+  });
+
+  it("is not ready with a key that belongs to another provider (#197)", () => {
+    const s = { provider: "openai" as const, endpoint: "https://api.mistral.ai/v1", model: "m" };
+    const use = keyUse("sk-openai", "https://api.openai.com", s, "mistral");
+    expect(aiReady(s, !!use.key, aiKeyNeeded({ aiProvider: s.provider, aiEndpoint: s.endpoint }))).toBe(false);
+  });
+
+  it("keeps the old rule for an address of the user's own, and asks for a key for a proxy of the Anthropic interface", () => {
+    expect(aiKeyNeeded({ aiProvider: "openai", aiEndpoint: "http://nas.local:8080/v1" })).toBe(false);
+    expect(aiKeyNeeded({ aiProvider: "anthropic", aiEndpoint: "https://proxy.example" })).toBe(true);
   });
 
   it("chooses the own AI after Claude and GitHub, and only for text and web pages", () => {
@@ -80,7 +107,7 @@ describe("answer", () => {
       message: "The AI key is rejected.",
     });
     expect(aiAnswer("openai", 404, { error: { message: "model not found" } })).toMatchObject({
-      message: "AI model or address not found. (model not found)",
+      message: "Model unknown at this provider. (model not found)",
     });
     expect(aiAnswer("openai", 429, null)).toMatchObject({ ok: false });
     expect(aiAnswer("openai", 503, null)).toMatchObject({ ok: false });

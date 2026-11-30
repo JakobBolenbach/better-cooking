@@ -5,6 +5,7 @@
 
 import type { Recipe } from "./types";
 import type { SchemaRecipe } from "./schemaorg";
+import { findJsonObject } from "./ai";
 import { tr } from "./i18n";
 import { STEP_ITEMS, stepsAsData } from "./stepIngredients";
 
@@ -58,15 +59,8 @@ const str = (x: unknown, max: number): string | undefined =>
 /** The translated recipe, or a message if the answer does not match the original's structure. */
 export function translationFromAnswer(text: string, original: Recipe): { recipe: SchemaRecipe } | { error: string } {
   const bad = { error: tr("translateBadAnswer") };
-  const start = text.indexOf("{");
-  const end = text.lastIndexOf("}");
-  if (start < 0 || end <= start) return bad;
-  let t: Record<string, unknown>;
-  try {
-    t = JSON.parse(text.slice(start, end + 1)) as Record<string, unknown>;
-  } catch {
-    return bad;
-  }
+  const t = findJsonObject(text);
+  if (!t) return bad;
   const src = texts(original);
   const title = str(t.title, 200);
   const groups = Array.isArray(t.groups) ? (t.groups as unknown[]) : [];

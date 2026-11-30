@@ -10,7 +10,6 @@ import { newJobId, processorName, type ActiveProcessor } from "./processor";
 import type { ImportResult, LocalMiss } from "./types";
 import { failStart, reserve, sendReserved, startOnNote } from "./improveStart";
 import { noticeWithAction } from "./notice";
-import { AI_KEY_ID } from "./ai";
 import { readPageLocally } from "./extraProperties";
 import { savedMessage, type Saved } from "./localImport";
 import { fallbackAfter } from "./socialFlow";
@@ -48,7 +47,7 @@ export async function importSocialPost(
         folder: p.settings.folder,
         format,
         extraProperties: p.extraProperties(format),
-        ai: route.ai ? { settings: p.ai(), key: p.secret(AI_KEY_ID) } : undefined,
+        ai: route.ai ? { settings: p.ai(), key: p.aiKey() } : undefined,
         recipes,
         followLinks: readPageLocally(p.settings.readWebsitesLocally, !!info.active),
         fallback: !!route.fallback,

@@ -28,7 +28,7 @@ export const DEFAULT_ENDPOINT: Record<AiProvider, string> = {
 /** At most this much material goes to the AI (characters). */
 export const MAX_MATERIAL = 30_000;
 
-const endpointOf = (s: AiSettings) => (s.endpoint.trim() || DEFAULT_ENDPOINT[s.provider]).replace(/\/+$/, "");
+export const endpointOf = (s: AiSettings) => (s.endpoint.trim() || DEFAULT_ENDPOINT[s.provider]).replace(/\/+$/, "");
 
 export function endpointValid(url: string): boolean {
   if (!url.trim()) return true;
@@ -40,10 +40,15 @@ export function endpointValid(url: string): boolean {
   }
 }
 
-/** Ready to use: a model, a valid address, and a key unless it is an OpenAI-compatible server of the user's own. */
-export function aiReady(s: AiSettings, hasKey: boolean): boolean {
+/**
+ * Ready to use: a model, a valid address, and a key where one is needed. `needsKey` comes from the recognised address
+ * (aiKeyNeeded in src/aiPresets.ts): a key is optional only for a local preset or an OpenAI-compatible address of the
+ * user's own.
+ */
+export function aiReady(s: AiSettings, hasKey: boolean, needsKey: boolean): boolean {
   if (!s.model.trim() || !endpointValid(s.endpoint)) return false;
-  return hasKey || (s.provider === "openai" && !!s.endpoint.trim());
+  if (hasKey) return true;
+  return !needsKey;
 }
 
 export const INSTRUCTIONS = [
@@ -80,7 +85,14 @@ export function material(content: string, source?: string): string {
   return `${source ? `Source address: ${source}\n` : ""}<material>\n${body}\n</material>`;
 }
 
-export function aiRequest(s: AiSettings, key: string | null, content: string, system = INSTRUCTIONS) {
+export function aiRequest(
+  s: AiSettings,
+  key: string | null,
+  content: string,
+  system = INSTRUCTIONS,
+  /** Anthropic only; the connection test (#197) needs a few tokens. */
+  maxTokens = 8192,
+) {
   const headers: Record<string, string> = {};
   const base = endpointOf(s);
   if (s.provider === "anthropic")
@@ -91,7 +103,7 @@ export function aiRequest(s: AiSettings, key: string | null, content: string, sy
       headers: { ...headers, "x-api-key": (key ?? "").trim(), "anthropic-version": "2023-06-01" },
       body: JSON.stringify({
         model: s.model.trim(),
-        max_tokens: 8192,
+        max_tokens: maxTokens,
         system,
         messages: [{ role: "user", content }],
       }),
@@ -116,42 +128,95 @@ export function aiRequest(s: AiSettings, key: string | null, content: string, sy
 
 const obj = (x: unknown): Record<string, unknown> => (x && typeof x === "object" ? (x as Record<string, unknown>) : {});
 
+/** The text in a successful answer of the provider's interface; empty if there is none. */
+export function answerText(provider: AiProvider, json: unknown): string {
+  const o = obj(json);
+  if (provider === "anthropic")
+    return (Array.isArray(o.content) ? o.content : [])
+      .map((c) => obj(c))
+      .filter((c) => c.type === "text" && typeof c.text === "string")
+      .map((c) => c.text as string)
+      .join("");
+  const c = obj(obj((Array.isArray(o.choices) ? o.choices : [])[0]).message).content;
+  return typeof c === "string" ? c : "";
+}
+
+/** Whether a 2xx answer has the shape of the provider's interface at all (else the address is not an AI interface). */
+export function looksLikeAi(provider: AiProvider, json: unknown): boolean {
+  const o = obj(json);
+  return Array.isArray(provider === "anthropic" ? o.content : o.choices);
+}
+
+export type AiErrorKind = "key" | "model" | "address" | "limit" | "server" | "http";
+
+/** The provider's own error text: `error.message` (also Anthropic), `message` (Mistral), or the first of a list (Gemini). */
+export function errorDetail(json: unknown): string {
+  if (Array.isArray(json)) return errorDetail(json[0]);
+  const o = obj(json);
+  const err = obj(o.error);
+  const raw = typeof err.message === "string" ? err.message : typeof o.message === "string" ? o.message : "";
+  return raw.replace(/\s+/g, " ").trim().slice(0, 160);
+}
+
+const MODEL_WORDS =
+  /(model.*(not found|not exist|does not exist|unknown|invalid|not supported|unavailable|decommissioned|not a valid|no longer))|((unknown|invalid|no such|unsupported|not a valid) model)|^model:/i;
+const KEY_WORDS = /\b(api[ _-]?key|x-api-key|(auth|access|bearer)[ _-]?token|bearer)\b/i;
+const LIMIT_WORDS =
+  /credit balance|exceeded.*quota|quota.*exceeded|insufficient[ _](quota|credit|funds|balance)|billing/i;
+const GENERIC = /^(forbidden|unauthori[sz]ed|not found|404.*|bad request)?$/i;
+
+/** What an error answer means; one place for the import and the connection test. `detail`: the provider's words. */
+export function aiError(status: number, json: unknown): { kind: AiErrorKind; detail: string } {
+  const detail = errorDetail(json);
+  const kind = ((): AiErrorKind => {
+    if ([400, 404, 422].includes(status) && MODEL_WORDS.test(detail)) return "model";
+    if (status === 401) return "key";
+    if (status === 403 && (GENERIC.test(detail) || KEY_WORDS.test(detail))) return "key";
+    if (status === 400 && KEY_WORDS.test(detail)) return "key";
+    if (status === 429 || LIMIT_WORDS.test(detail)) return "limit";
+    if (status === 404 && GENERIC.test(detail)) return "address";
+    return status >= 500 ? "server" : "http";
+  })();
+  return { kind, detail };
+}
+
+/** The message for an error answer in the UI language; the provider's words are added except for a rejected key. */
+export function aiErrorMessage(status: number, json: unknown): { kind: AiErrorKind; message: string } {
+  const { kind, detail } = aiError(status, json);
+  const base = {
+    key: tr("aiKey"),
+    model: tr("aiModelUnknown"),
+    address: tr("aiAddressNotFound"),
+    limit: tr("aiLimit"),
+    server: tr("serviceDown"),
+    http: tr("httpError", { status }),
+  }[kind];
+  return { kind, message: detail && status !== 401 && kind !== "address" ? `${base} (${detail})` : base };
+}
+
 /** Text of the AI's answer, or a message in the UI language. */
 export function aiAnswer(
   provider: AiProvider,
   status: number,
   json: unknown,
 ): { ok: true; text: string } | { ok: false; message: string } {
-  const o = obj(json);
   if (status >= 200 && status < 300) {
-    const text =
-      provider === "anthropic"
-        ? (Array.isArray(o.content) ? o.content : [])
-            .map((c) => obj(c))
-            .filter((c) => c.type === "text" && typeof c.text === "string")
-            .map((c) => c.text as string)
-            .join("")
-        : (() => {
-            const c = obj(obj((Array.isArray(o.choices) ? o.choices : [])[0]).message).content;
-            return typeof c === "string" ? c : "";
-          })();
+    const text = answerText(provider, json);
     return text.trim() ? { ok: true, text } : { ok: false, message: tr("aiEmpty") };
   }
-  const err = obj(o.error);
-  const detail = (typeof err.message === "string" ? err.message : typeof o.message === "string" ? o.message : "")
-    .replace(/\s+/g, " ")
-    .slice(0, 160);
-  const base =
-    status === 401 || status === 403
-      ? tr("aiKey")
-      : status === 404
-        ? tr("aiNotFound")
-        : status === 429
-          ? tr("aiLimit")
-          : status >= 500
-            ? tr("serviceDown")
-            : tr("httpError", { status });
-  return { ok: false, message: detail && status !== 401 ? `${base} (${detail})` : base };
+  return { ok: false, message: aiErrorMessage(status, json).message };
+}
+
+/** The first JSON object in an answer (first "{" to last "}", the AI may wrap it in text or a code fence), or null. */
+export function findJsonObject(text: string): Record<string, unknown> | null {
+  const start = text.indexOf("{");
+  const end = text.lastIndexOf("}");
+  if (start < 0 || end <= start) return null;
+  try {
+    return obj(JSON.parse(text.slice(start, end + 1)));
+  } catch {
+    return null;
+  }
 }
 
 /** Ingredient groups of the answer as plain lines; groups without items are dropped. */
@@ -182,16 +247,8 @@ export function recipeFromAnswer(
   page?: string,
   lang: NoteLang = "de",
 ): { recipe: SchemaRecipe } | { error: string } {
-  const start = text.indexOf("{");
-  const end = text.lastIndexOf("}");
-  if (start < 0 || end <= start) return { error: tr("aiNoJson") };
-  let data: unknown;
-  try {
-    data = JSON.parse(text.slice(start, end + 1));
-  } catch {
-    return { error: tr("aiNoJson") };
-  }
-  const o = obj(data);
+  const o = findJsonObject(text);
+  if (!o) return { error: tr("aiNoJson") };
   if (typeof o.error === "string" && !o.recipeIngredient && !o.ingredientGroups && !o.recipeInstructions)
     return { error: tr("aiNoRecipe", { reason: o.error.replace(/\s+/g, " ").slice(0, 200) }) };
   const r = recipeFromSchema({ ...o, image: undefined }, page ?? "https://invalid.example/", lang, true);

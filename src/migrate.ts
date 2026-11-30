@@ -138,6 +138,8 @@ export function migrateSettings(raw: unknown): Partial<Settings> {
   if (!("noteFormat" in s)) s.noteFormat = "de";
   // Stored values stay (de, en); a value that is not a choice falls back to the default ("like the interface").
   if (!NOTE_LANG_SETTINGS.includes(s.noteFormat as NoteLangSetting)) delete s.noteFormat;
+  // The chosen AI preset is only a name; anything else is dropped and the preset is recognised again (#197).
+  if (typeof s.aiPreset !== "string") delete s.aiPreset;
   if (!LANGUAGE_SETTINGS.includes(s.language as LanguageSetting)) delete s.language;
   return s;
 }

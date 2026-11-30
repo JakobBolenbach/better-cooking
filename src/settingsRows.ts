@@ -2,6 +2,7 @@
 import { AbstractInputSuggest, App as ObsidianApp, Notice, normalizePath, Setting, TFolder } from "obsidian";
 import type BetterCookingPlugin from "./main";
 import { DEFAULT_FOLDER, cleanFolder, folderMissing } from "./folder";
+import { trySetSecret } from "./secretStore";
 import { tr } from "./i18n";
 
 /** One row: name and description for rendering and search, `render` adds the controls (what it returns is ignored: a
@@ -29,6 +30,8 @@ export interface RowContext {
   refresh: () => void;
   /** Registers a function that refresh() calls. */
   onRefresh: (f: () => void) => void;
+  /** Draws the whole tab again (for rows whose fields change by another row, or that show or hide rows). */
+  redraw: () => void;
 }
 
 /** Recipe folder with suggestions from the vault; saved when leaving the field, not on every keystroke. */
@@ -58,7 +61,15 @@ export function folderRow(ctx: RowContext): Row {
 }
 
 /** Input for a secret in Obsidian's secret storage: never shown, only replaced or removed. */
-export function secretRow(ctx: RowContext, id: string, name: string, description: string, placeholder: string): Row {
+export function secretRow(
+  ctx: RowContext,
+  id: string,
+  name: string,
+  description: string,
+  placeholder: string,
+  /** Called after a value was saved or removed (`""`). */
+  after?: (value: string) => void,
+): Row {
   const st = ctx.app.secretStorage;
   return {
     name,
@@ -73,12 +84,9 @@ export function secretRow(ctx: RowContext, id: string, name: string, description
         remove?.toggle(stored);
       };
       const store = (value: string, notice?: string) => {
-        try {
-          st.setSecret(id, value);
+        if (trySetSecret(st, id, value, after)) {
           if (notice) new Notice(notice);
-        } catch {
-          if (value) new Notice(tr("setSecretFailed", { name }));
-        }
+        } else if (value) new Notice(tr("setSecretFailed", { name }));
         void ctx.plugin.save({});
         describe();
         ctx.refresh();

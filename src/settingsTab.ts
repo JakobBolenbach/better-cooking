@@ -39,6 +39,10 @@ export class BetterCookingSettingTab extends PluginSettingTab {
       plugin,
       refresh: () => this.refresh(),
       onRefresh: (f) => this.refreshers.push(f),
+      redraw: () => {
+        if (requireApiVersion("1.13.0")) this.update();
+        this.display();
+      },
     };
   }
 

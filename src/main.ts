@@ -35,6 +35,8 @@ import {
   type ActiveProcessor,
 } from "./processor";
 import { AI_KEY_ID, aiReady, type AiSettings } from "./ai";
+import { AI_KEY_HOST_STORAGE, keyOrigin, keyUse, type KeyUse } from "./aiKeyBinding";
+import { aiKeyNeeded } from "./aiPresets";
 import { importWithAi, translateWithAi } from "./aiImport";
 import { socialRoute } from "./socialFlow";
 import { startJob } from "./jobStart";
@@ -206,8 +208,31 @@ export default class BetterCookingPlugin extends Plugin {
     return {
       claude: !!this.secret(CLAUDE_TOKEN_ID) && routineValid(e.routine),
       github: !!this.secret(GITHUB_TOKEN_ID) && repoValid(e.repo),
-      ai: aiReady(this.ai(), !!this.secret(AI_KEY_ID)),
+      ai: aiReady(this.ai(), !!this.aiKey(), aiKeyNeeded(this.settings)),
     };
+  }
+
+  /** The saved AI key and whether it may go to the address now in the settings (bound to its host, #197). */
+  aiKeyUse(): KeyUse {
+    const use = keyUse(
+      this.secret(AI_KEY_ID),
+      this.app.loadLocalStorage(AI_KEY_HOST_STORAGE),
+      this.ai(),
+      this.settings.aiPreset,
+    );
+    // A key from before the binding, with no provider chosen yet (settings from before presets): the address it was set up with.
+    if (use.bindTo) this.app.saveLocalStorage(AI_KEY_HOST_STORAGE, use.bindTo);
+    return use;
+  }
+
+  /** The key to send to the AI; null if there is none or it belongs to another provider. */
+  aiKey(): string | null {
+    return this.aiKeyUse().key;
+  }
+
+  /** A new key was saved or confirmed (`true`), or removed (`false`): it belongs to the address now in the settings. */
+  bindAiKey(saved: boolean) {
+    this.app.saveLocalStorage(AI_KEY_HOST_STORAGE, saved ? keyOrigin(this.ai()) || null : null);
   }
 
   ai(): AiSettings {
@@ -221,7 +246,7 @@ export default class BetterCookingPlugin extends Plugin {
   /** Start a new recipe: read a recipe website itself, ask the own AI, or send a job to Claude or GitHub. */
   /** The own AI can be used, whatever the processor setting says (translations, #10). */
   aiAvailable(): boolean {
-    return aiReady(this.ai(), !!this.secret(AI_KEY_ID));
+    return aiReady(this.ai(), !!this.aiKey(), aiKeyNeeded(this.settings));
   }
 
   /** Translates a recipe note with the own AI into a new note; returns its path. */
@@ -231,7 +256,7 @@ export default class BetterCookingPlugin extends Plugin {
       this.app,
       this.settings.folder,
       this.ai(),
-      this.secret(AI_KEY_ID),
+      this.aiKey(),
       original,
       language,
       this.extraProperties(format),
@@ -285,7 +310,7 @@ export default class BetterCookingPlugin extends Plugin {
         this.app,
         this.settings.folder,
         this.ai(),
-        this.secret(AI_KEY_ID),
+        this.aiKey(),
         source,
         this.extraProperties(format),
         format,
