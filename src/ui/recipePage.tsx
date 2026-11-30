@@ -42,7 +42,7 @@ export function RecipePage(p: {
   /** "Something wrong? Fetch again with feedback" (issue #120). */
   feedback?: { onClick: () => void };
   /** A proposal for an improved version waits for a look (ADR 0007): the banner opens the review dialog. */
-  improve?: { onClick?: () => void };
+  improve?: { onClick?: () => void; other?: boolean };
   /** "Pull now" for the improvement job of a first version (#133). */
   onSyncNow?: SyncRun;
   /** The improvement could not be started (#171). */

@@ -22,7 +22,7 @@ export function RecipeHero(p: {
   languages?: { path: string; label: string }[];
   onOpen: (path: string) => void;
   /** A proposal for an improved version waits for a look (ADR 0007). */
-  improve?: { onClick?: () => void };
+  improve?: { onClick?: () => void; other?: boolean };
   /** "Pull now" for the improvement job of a first version (#133). */
   onSyncNow?: SyncRun;
   /** The improvement could not be started (#171): "Retry" and closing the line. */
@@ -99,14 +99,14 @@ export function RecipeHero(p: {
           <ImproveFailedLine failed={r.improveFailed} onRetry={p.onFailed.retry} onClose={p.onFailed.close} />
         )}
         {r.improving && <ImprovingLine improving={r.improving} onSyncNow={p.onSyncNow} />}
-        {!r.improving && r.importState && r.importState !== "fertig" && (
+        {!r.improving && !r.improveCard && r.importState && r.importState !== "fertig" && (
           <p class="rz-hinweis rz-hinweis-warn">
             <Icon n="warnung" large={16} />
             {tr("importState", { state: importStateLabel(r.importState) })}
             {shownError(r) ? `: ${shownError(r)}` : ""}
           </p>
         )}
-        {p.improve && <ImproveBanner onView={p.improve.onClick} />}
+        {p.improve && <ImproveBanner onView={p.improve.onClick} other={p.improve.other} />}
         {r.findings && (
           <p class="rz-hinweis rz-hinweis-warn">
             <Icon n="warnung" large={16} />
