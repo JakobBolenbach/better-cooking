@@ -35,7 +35,7 @@ Fixes users of the listed version can see now.
 - List notes use the shared name helper, so a name that differs only in case or Unicode form no longer fails (#150).
 - One helper for the message of an exception instead of several copies (#151).
 
-## 1.1: Beta channel, first start, more AI providers (in beta: 1.1.0-beta.2, 30.11.2026)
+## 1.1: Beta channel, first start, more AI providers (in beta: 1.1.0-beta.3, 30.11.2026)
 
 Everything below is built; 1.1.0 follows after the test of the beta.
 
