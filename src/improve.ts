@@ -9,7 +9,7 @@ import { storedField } from "./fingerprint";
 import { IMAGE_FOLDER, IMPROVE_FOLDER, joinPath } from "./folder";
 import { isJobId, jobFailed, jobTimedOut } from "./processor";
 import { importReason, yaml } from "./recipeNote";
-import { hasPreparation, onlyPeripheralSteps } from "./prepCheck";
+import { filledSteps, hasPreparation, onlyPeripheralSteps } from "./prepCheck";
 import {
   importStateFrom,
   importValue,
@@ -79,15 +79,24 @@ export interface Proposal {
 }
 
 /** Reads the text of a proposal file. Everything in it is untrusted: it is only ever used through `schemaFromRecipe`. */
-export function readProposal(text: string, fields: Fields, path = ""): Proposal {
+export function readProposal(text: string, fields: Fields, path = "", format?: NoteFormat): Proposal {
   const recipe = parseRecipe("", text, 0, fields);
   const job = proposalJobId(path);
   const valid = isJobId(job) && recipe.job?.trim() === job;
   const given = importStateFrom(readField(readFrontmatter(text).fm, fields, "importState"));
-  const complete = recipe.ingredients.length > 0 && hasPreparation(recipe.steps);
+  const lines = recipe.ingredients.flatMap((g) => g.ingredients).filter((i) => i.trim());
+  const complete = lines.length > 0 && hasPreparation(recipe.steps, lines);
   const state: Proposal["state"] =
     given === "fehler" ? "fehler" : given === "teilweise" ? "teilweise" : complete ? "fertig" : "teilweise";
-  const error = failureReason(recipe);
+  // A reason the processor gave comes first; without one (also for "fertig" turned partial) the plugin names what is missing.
+  const has = {
+    ingredients: lines.length > 0,
+    steps: filledSteps(recipe.steps).length > 0,
+    peripheral: onlyPeripheralSteps(recipe.steps, lines),
+  };
+  const error =
+    failureReason(recipe) ??
+    (state === "teilweise" && format ? importReason(format, has, true) || undefined : undefined);
   return {
     job,
     valid,
@@ -230,10 +239,11 @@ export function closeUnimproved(text: string, jobId: string, reason: string, for
   if (importStateFrom(readField(parsed, format.fields, "importState")) !== "offen") return null;
   const r = parseRecipe("", text, 0, format.fields);
   // A note without steps has the empty placeholder "1. ", which reads as a step without text.
+  const lines = r.ingredients.flatMap((g) => g.ingredients).filter((i) => i.trim());
   const has = {
-    ingredients: r.ingredients.some((g) => g.ingredients.some((i) => i.trim())),
-    steps: r.steps.some((s) => s.text.trim()),
-    peripheral: onlyPeripheralSteps(r.steps),
+    ingredients: lines.length > 0,
+    steps: filledSteps(r.steps).length > 0,
+    peripheral: onlyPeripheralSteps(r.steps, lines),
   };
   if (has.ingredients && has.steps && !has.peripheral) return withImportState(text, format, "fertig");
   return withImportState(

@@ -3,7 +3,7 @@
 // The data comes from a third-party page: every line is defused so that it appears as text only
 // (no embeds, links to notes, headings or frontmatter from the page).
 import { hostOf } from "./source";
-import { hasPreparation, onlyPeripheralSteps } from "./prepCheck";
+import { filledSteps, hasPreparation, onlyPeripheralSteps } from "./prepCheck";
 import { cleanTitle, escapeStart, noStepList, unescapeLead } from "./lineEscape";
 import type { SchemaRecipe } from "./schemaorg";
 import type { ReadWay } from "./readWay";
@@ -84,7 +84,9 @@ const ATTEMPTS_HINT: Record<NoteLang, string> = {
 
 /** "fertig" if ingredients and steps are present (and the steps are more than oven and serving lines, #220); "teilweise" otherwise. */
 export function importState(r: SchemaRecipe): "fertig" | "teilweise" {
-  return r.ingredients.length && hasPreparation(r.steps) && !r.truncated?.length ? "fertig" : "teilweise";
+  return r.ingredients.length && hasPreparation(r.steps, r.ingredients) && !r.truncated?.length
+    ? "fertig"
+    : "teilweise";
 }
 
 /** Title or group name for a bold prefix: defused like text, without the protective backslash, `*` and colon. */
@@ -161,7 +163,11 @@ export function recipeNote(r: SchemaRecipe, o: NoteOptions): string {
   const state = o.job ? "offen" : importState(r);
   const reason = importReason(
     f,
-    { ingredients: r.ingredients.length > 0, steps: r.steps.length > 0, peripheral: onlyPeripheralSteps(r.steps) },
+    {
+      ingredients: r.ingredients.length > 0,
+      steps: filledSteps(r.steps).length > 0,
+      peripheral: onlyPeripheralSteps(r.steps, r.ingredients),
+    },
     !!o.fromText,
     (r.truncated ?? []).map((p) => w[p]).join(", "),
   );

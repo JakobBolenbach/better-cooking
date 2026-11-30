@@ -104,7 +104,12 @@ export type MergeOutcome =
   | { kind: "written"; title: string; job: string; backup: string; before: string; after: string };
 
 const readValid = async (plugin: BetterCookingPlugin, proposal: TFile): Promise<Proposal | undefined> => {
-  const read = readProposal(await plugin.app.vault.read(proposal), plugin.noteFormat().fields, proposal.path);
+  const read = readProposal(
+    await plugin.app.vault.read(proposal),
+    plugin.noteFormat().fields,
+    proposal.path,
+    plugin.noteFormat(),
+  );
   return read.valid ? read : undefined;
 };
 

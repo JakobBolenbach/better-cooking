@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { onlyPeripheralSteps } from "../src/prepCheck";
+import { hasPreparation, onlyPeripheralSteps } from "../src/prepCheck";
 import { recipeFromText } from "../src/textRecipe";
-import { captionIsRecipe } from "../src/socialFlow";
+import { captionIsRecipe, socialPlan } from "../src/socialFlow";
 import { textOutcome } from "../src/socialOutcome";
 import { importState, recipeNote } from "../src/recipeNote";
 import { makeNoteFormat } from "../src/noteFormat";
-import { closeUnimproved } from "../src/improve";
+import { closeUnimproved, readProposal } from "../src/improve";
 import { parseRecipe } from "../src/parse";
 import type { SchemaRecipe } from "../src/schemaorg";
 
@@ -36,6 +36,13 @@ const REAL = [
   "Heat the oil in a pan.",
   "Den Kuchen überbacken.",
   "Verwöhne dich: Crème fraîche verrühren.",
+  "Alles in einer Bowl anrichten.",
+  "Burrata auf den Tomaten anrichten.",
+  "Richte alles auf einem Brett an.",
+  "Plate everything up.",
+  "Serve over ice with a lime wedge.",
+  "Den gekochten Reis mit dem Lachs in einer Schale anrichten.",
+  "Form mit Löffelbiskuits belegen.",
 ];
 const PERIPHERAL = [
   "Preheat the oven to 180 °C.",
@@ -52,7 +59,20 @@ const PERIPHERAL = [
   "Lasst es euch schmecken!",
   "Warm servieren und mit Minze garnieren. Guten Appetit!",
   "🔥 Schritt 1: Backofen auf 200 Grad vorheizen 👩‍🍳",
+  "Preheat the air fryer to 200°C. #airfryer #yum",
+  "Grease and line a 20 cm tin.",
+  "Form fetten und bemehlen.",
+  "Line a 23cm tin. Line a 9x13 inch pan. Line a 30 x 40 cm tray with baking paper.",
+  "Grease a 900g loaf tin.",
+  "Das Backblech mit Backpapier belegen.",
+  "Serviert mit Reis.",
+  "Zum Schluss warm servieren.",
+  "Den Rest seht ihr im Video.",
+  "Full recipe in the video!",
+  "Zubereitung im Video",
 ];
+
+const FLOUR = ["200 g flour", "2 eggs", "100 g sugar"];
 
 const caption = (step: string) => `Zutaten:\n- 200 g Mehl\n- 2 Eier\n- 100 g Zucker\n\nZubereitung:\n1. ${step}`;
 const read = (step: string) => recipeFromText(caption(step), { caption: true });
@@ -67,10 +87,31 @@ describe("onlyPeripheralSteps", () => {
     expect(onlyPeripheralSteps(steps("Preheat oven to 200°C", "Line a baking tray with parchment."))).toBe(true);
   });
 
+  it("is false for a clause that names an ingredient of the recipe", () => {
+    expect(onlyPeripheralSteps(steps("Serve with rice."), ["200 g rice"])).toBe(false);
+    expect(onlyPeripheralSteps(steps("Serve with rice."), FLOUR)).toBe(true);
+    expect(onlyPeripheralSteps(steps("Mit Reis servieren."), ["200 g Reis"])).toBe(false);
+  });
+
   it("is false without steps (another case) and for unknown text", () => {
     expect(onlyPeripheralSteps([])).toBe(false);
     expect(onlyPeripheralSteps(steps("  "))).toBe(false);
     expect(onlyPeripheralSteps(steps("Voorverwarmen en mengen."))).toBe(false);
+  });
+});
+
+describe("hasPreparation", () => {
+  it("is the one question: text, and more than oven, tin and serving", () => {
+    expect(hasPreparation([])).toBe(false);
+    expect(hasPreparation(steps("👍", "3"))).toBe(false);
+    expect(hasPreparation(steps("Preheat the oven."))).toBe(false);
+    expect(hasPreparation(steps("Preheat the oven.", "Mix and bake."))).toBe(true);
+    expect(hasPreparation(steps("Serve with rice."), ["rice"])).toBe(true);
+  });
+
+  it("does not turn a recipe with an empty step into partial with an empty reason", () => {
+    const r = recipe("Mix everything, bake 20 minutes.", "🔥");
+    expect(importState(r)).toBe("fertig");
   });
 });
 
@@ -90,6 +131,12 @@ describe("through the caption reading (the real path)", () => {
       expect(importState(r!), t).toBe("teilweise");
       expect(captionIsRecipe(r), t).toBe(false);
     }
+  });
+
+  it("follows the links of the post for an oven-only caption, not for a real one", () => {
+    const page = { text: "x", links: ["https://example.org/rezept"] };
+    expect(socialPlan(page, read("Preheat the oven to 180 °C.")).links).toEqual(["https://example.org/rezept"]);
+    expect(socialPlan(page, read("Mix everything, bake 20 minutes.")).links).toEqual([]);
   });
 
   it("goes on to the links of the post, and a first version is still written", () => {
@@ -126,5 +173,28 @@ describe("a recipe whose preparation is not in the text (#220)", () => {
     expect(closed).toContain("import: partial");
     expect(closed).toContain("the preparation is missing");
     expect(parseRecipe("x.md", closed ?? "").importState).toBe("teilweise");
+  });
+});
+
+describe("readProposal (#220)", () => {
+  const job = "rz-abc123-wxyz";
+  const text = (state: string, steps: string, error = "") =>
+    `---\ntyp: recipe\nimport: ${state}\nimport_error: ${error}\nauftrag: ${job}\n---\n# T\n\n## Ingredients\n- 200 g flour\n\n## Steps\n${steps}\n`;
+  const read = (t: string) => readProposal(t, en.fields, `Verbesserungen/${job}.md`, en);
+
+  it("marks a proposal with only oven steps as partial and gives the reason", () => {
+    const p = read(text("done", "1. Preheat the oven to 180 °C."));
+    expect(p.state).toBe("teilweise");
+    expect(p.error).toContain("the preparation is missing");
+  });
+
+  it("gives a reason when the processor says partial without one, and keeps its own reason", () => {
+    expect(read(text("partial", "1. Mix and bake.")).error).toBeUndefined();
+    expect(read(text("partial", "")).error).toContain("no steps");
+    expect(read(text("partial", "1. Mix.", "Only a caption")).error).toBe("Only a caption");
+  });
+
+  it("keeps a real proposal finished", () => {
+    expect(read(text("done", "1. Mix everything, bake 20 minutes.")).state).toBe("fertig");
   });
 });

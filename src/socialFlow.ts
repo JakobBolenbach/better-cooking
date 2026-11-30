@@ -64,7 +64,7 @@ export const fallbackAfter = (fallback: "claude" | "github" | null, why: FailRea
 
 /** A caption with ingredients and a preparation is a recipe in itself: no link is followed then. Steps that only set the oven or serve are no preparation (#220). */
 export const captionIsRecipe = (r: SchemaRecipe | undefined) =>
-  !!r && r.ingredients.length > 0 && hasPreparation(r.steps);
+  !!r && r.ingredients.length > 0 && hasPreparation(r.steps, r.ingredients);
 
 /**
  * What to try after the page was read, in this order: the links in the post (up to MAX_LINKS, only public addresses
