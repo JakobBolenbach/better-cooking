@@ -66,6 +66,9 @@ export class SetupService {
       get folder() {
         return p.settings.folder;
       },
+      get folderExists() {
+        return exists(p.settings.folder);
+      },
       get way() {
         return importWay(p.settings.processor, p.processorInfo().ready);
       },
@@ -124,7 +127,7 @@ export class SetupService {
         void p.save({});
       },
       testAi: (draft) => p.testAi({ fields: aiCandidate(p.settings, draft), key: draft.key }),
-      useAi: async (draft) => {
+      useAi: async (draft, o) => {
         const fields = aiCandidate(p.settings, draft);
         const ai = aiOf(fields);
         const hasKey = !!draft.key || p.aiKeyUse(ai, fields.aiPreset).state === "ok";
@@ -142,7 +145,7 @@ export class SetupService {
           const origin = keyOrigin(ai);
           p.bindAiKey(!!origin && keyOrigin(p.ai()) === origin);
         }
-        const next = aiUseWay(p.settings.processor, p.processorInfo().ready);
+        const next = o?.keepWay ? null : aiUseWay(p.settings.processor, p.processorInfo().ready);
         if (next) await p.save({ processor: next });
         return true;
       },

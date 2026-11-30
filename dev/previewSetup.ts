@@ -55,6 +55,9 @@ export function previewSetup(o: {
     get folder() {
       return st.folder;
     },
+    get folderExists() {
+      return [...st.folders, ...extra].some((f) => f.path === st.folder);
+    },
     get way() {
       return st.way;
     },
@@ -97,12 +100,12 @@ export function previewSetup(o: {
       const ok = !!draft.key || (draft.preset === st.preset && st.key === "ok") || LOCAL.includes(draft.preset);
       return { ok, kind: ok ? "ok" : "needKey", message: ok ? tr("aiTestOk") : tr("aiTestNeedKey") };
     },
-    useAi: (draft) => {
+    useAi: (draft, o) => {
       const ok = !!draft.key || (draft.preset === st.preset && st.key === "ok") || LOCAL.includes(draft.preset);
       if (ok) {
         st.preset = draft.preset;
         st.key = draft.key ? "ok" : st.key;
-        st.way = "ai";
+        if (!o?.keepWay) st.way = "ai";
         again();
       }
       return Promise.resolve(ok);

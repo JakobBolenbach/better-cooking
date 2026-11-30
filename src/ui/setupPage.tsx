@@ -46,10 +46,12 @@ export function SetupPage(p: SetupPageProps & { only?: SingleStep }) {
 
   // A new step: the keyboard and screen readers follow to its heading, and a long step starts at its top.
   useEffect(() => {
-    if (first.current) {
+    // Alone (#219) the step is opened by a tap on a row: its heading gets the focus at once.
+    if (first.current && !p.only) {
       first.current = false;
       return;
     }
+    first.current = false;
     root.current?.querySelector<HTMLElement>("#rz-setup-ueberschrift")?.focus();
   }, [step]);
 
@@ -60,8 +62,10 @@ export function SetupPage(p: SetupPageProps & { only?: SingleStep }) {
         host: p.host,
         alone: true,
         onBack: () => (step === only.step ? only.leave(false) : setStep(only.step)),
-        onNext: () => (step === "imports" && way === "ai" ? setStep("ai") : only.leave(true)),
-        nextLabel: step === "imports" && way === "ai" ? tr("next") : step === "ai" ? undefined : tr("setupSave"),
+        keepWay: only.step === "ai",
+        // `saved` false: nothing was written (the step says so), back to the page without "Saved".
+        onNext: (saved?: boolean) => (step === "imports" && way === "ai" ? setStep("ai") : only.leave(saved !== false)),
+        nextLabel: step === "ai" ? undefined : tr("setupSave"),
       }
     : {
         host: p.host,
@@ -71,30 +75,33 @@ export function SetupPage(p: SetupPageProps & { only?: SingleStep }) {
       };
   return (
     <div class="rz-uebersicht rz-setup" ref={root}>
-      <header class="rz-ue-kopf">
-        <div class="rz-ue-titelzeile">
-          <h1 id="rz-titel" class="rz-ue-titel rz-setup-titel" tabIndex={-1}>
-            {only?.title ?? tr("setupTitle")}
-          </h1>
-          {step !== "done" && !only && (
-            <button type="button" class="rz-knopf rz-knopf-klein" onClick={() => p.onDone()}>
-              {tr("setupSkipAll")}
-            </button>
-          )}
-        </div>
-        {!only && (
-          <>
-            <p class="rz-ue-info rz-setup-schritt-nr" role="status">
-              {tr("setupStep", { n: pos.n, of: pos.of })}
-            </p>
-            <div class="rz-setup-punkte" aria-hidden="true">
-              {Array.from({ length: pos.of }, (_, i) => (
-                <span key={i} class={i < pos.n ? "an" : ""} />
-              ))}
-            </div>
-          </>
-        )}
-      </header>
+      {only ? (
+        // Alone: the step's own heading is the one that shows; this one is for the page landmark only.
+        <h1 id="rz-titel" class="rz-sr" tabIndex={-1}>
+          {only.title}
+        </h1>
+      ) : (
+        <header class="rz-ue-kopf">
+          <div class="rz-ue-titelzeile">
+            <h1 id="rz-titel" class="rz-ue-titel rz-setup-titel" tabIndex={-1}>
+              {tr("setupTitle")}
+            </h1>
+            {step !== "done" && (
+              <button type="button" class="rz-knopf rz-knopf-klein" onClick={() => p.onDone()}>
+                {tr("setupSkipAll")}
+              </button>
+            )}
+          </div>
+          <p class="rz-ue-info rz-setup-schritt-nr" role="status">
+            {tr("setupStep", { n: pos.n, of: pos.of })}
+          </p>
+          <div class="rz-setup-punkte" aria-hidden="true">
+            {Array.from({ length: pos.of }, (_, i) => (
+              <span key={i} class={i < pos.n ? "an" : ""} />
+            ))}
+          </div>
+        </header>
+      )}
       <section class="rz-setup-schritt" aria-labelledby="rz-setup-ueberschrift">
         {step === "welcome" && <WelcomeStep {...common} />}
         {step === "recipes" && <RecipesStep {...common} total={p.total} />}

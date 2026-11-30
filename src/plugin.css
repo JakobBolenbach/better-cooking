@@ -3957,9 +3957,6 @@ settings:
   margin-left: auto;
 }
 /* The page "Setup" (#219): the row below the lists, and the rows that open one step of the guide. */
-.rz-nav-setup {
-  margin-top: 8px;
-}
 .rz-root .rz-setup-aendern .rz-nav-zeile {
   --rz-pad: 12px 10px;
 }

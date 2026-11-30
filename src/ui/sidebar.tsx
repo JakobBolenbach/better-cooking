@@ -94,19 +94,22 @@ export function PageNav(p: { page: Page; onPage: (page: Page) => void; shoppingO
 /** The row "Setup" (#219): below the lists, in the sidebar (wide) and in the "Ansicht" modal (narrow, where it is the way to it on a phone). */
 export function SetupNav(p: { page: Page; onPage: (page: Page) => void }) {
   return (
-    <ul class="rz-nav rz-nav-setup">
-      <li>
-        <button
-          type="button"
-          class={`rz-nav-zeile${p.page === "change" ? " aktiv" : ""}`}
-          aria-current={p.page === "change" ? "page" : undefined}
-          onClick={() => p.onPage("change")}
-        >
-          <Icon n="regler" />
-          <span class="rz-nav-name">{tr("setupChangeTitle")}</span>
-        </button>
-      </li>
-    </ul>
+    <>
+      <div class="rz-nav-kopf">{tr("navSettings")}</div>
+      <ul class="rz-nav">
+        <li>
+          <button
+            type="button"
+            class={`rz-nav-zeile${p.page === "change" ? " aktiv" : ""}`}
+            aria-current={p.page === "change" ? "page" : undefined}
+            onClick={() => p.onPage("change")}
+          >
+            <Icon n="zahnrad" />
+            <span class="rz-nav-name">{tr("setupChangeTitle")}</span>
+          </button>
+        </li>
+      </ul>
+    </>
   );
 }
 

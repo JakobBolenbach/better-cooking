@@ -21,6 +21,7 @@ export interface ChangeFacts {
   ai: { preset: string; model: string; ready: boolean; keySaved: boolean };
   way: ImportWay;
   folder: string;
+  folderExists: boolean;
   /** Recipes the view found in the recipe folder. */
   total: number;
 }
@@ -43,7 +44,7 @@ export function aiLine(a: ChangeFacts["ai"]): string {
 export function changeLine(step: ChangeStep, f: ChangeFacts): string {
   if (step === "ai") return aiLine(f.ai);
   if (step === "imports") return tr(WAY_NAMES[f.way]);
-  return folderLabel({ path: f.folder, recipes: f.total, exists: true });
+  return folderLabel({ path: f.folder, recipes: f.total, exists: f.folderExists });
 }
 
 /** The facts the page shows, read from the host (asked at every draw: a step that saved changes them). */
@@ -53,6 +54,7 @@ export function changeFacts(host: SetupHost, total: number): ChangeFacts {
     ai: { preset: ai.preset, model: ai.model, ready: ai.ready, keySaved: ai.state !== "none" },
     way: host.way,
     folder: host.folder,
+    folderExists: host.folderExists,
     total,
   };
 }

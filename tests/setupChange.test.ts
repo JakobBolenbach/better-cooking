@@ -7,6 +7,7 @@ const facts = (over: Partial<ChangeFacts> = {}): ChangeFacts => ({
   ai: { preset: "gemini", model: "gemini-3.5-flash-lite", ready: true, keySaved: true },
   way: "ai",
   folder: "Recipes",
+  folderExists: true,
   total: 21,
   ...over,
 });
