@@ -8,7 +8,8 @@ import { failureReason, isFailureNote } from "./importFailure";
 import { storedField } from "./fingerprint";
 import { IMAGE_FOLDER, IMPROVE_FOLDER, joinPath } from "./folder";
 import { isJobId, jobFailed, jobTimedOut } from "./processor";
-import { missingReason, yaml } from "./recipeNote";
+import { importReason, yaml } from "./recipeNote";
+import { filledSteps, hasPreparation, onlyPeripheralSteps } from "./prepCheck";
 import {
   importStateFrom,
   importValue,
@@ -78,15 +79,24 @@ export interface Proposal {
 }
 
 /** Reads the text of a proposal file. Everything in it is untrusted: it is only ever used through `schemaFromRecipe`. */
-export function readProposal(text: string, fields: Fields, path = ""): Proposal {
+export function readProposal(text: string, fields: Fields, path = "", format?: NoteFormat): Proposal {
   const recipe = parseRecipe("", text, 0, fields);
   const job = proposalJobId(path);
   const valid = isJobId(job) && recipe.job?.trim() === job;
   const given = importStateFrom(readField(readFrontmatter(text).fm, fields, "importState"));
-  const complete = recipe.ingredients.length > 0 && recipe.steps.length > 0;
+  const lines = recipe.ingredients.flatMap((g) => g.ingredients).filter((i) => i.trim());
+  const complete = lines.length > 0 && hasPreparation(recipe.steps, lines);
   const state: Proposal["state"] =
     given === "fehler" ? "fehler" : given === "teilweise" ? "teilweise" : complete ? "fertig" : "teilweise";
-  const error = failureReason(recipe);
+  // A reason the processor gave comes first; without one (also for "fertig" turned partial) the plugin names what is missing.
+  const has = {
+    ingredients: lines.length > 0,
+    steps: filledSteps(recipe.steps).length > 0,
+    peripheral: onlyPeripheralSteps(recipe.steps, lines),
+  };
+  const error =
+    failureReason(recipe) ??
+    (state === "teilweise" && format ? importReason(format, has, true) || undefined : undefined);
   return {
     job,
     valid,
@@ -218,8 +228,8 @@ export function withImportState(text: string, format: NoteFormat, state: ImportS
 
 /**
  * The one way a first version ends when no improvement comes (the request failed, time ran out, the processor's proposal
- * failed, the proposal was discarded, a merge was undone; #133): the state the note would have without a job, "fertig" if it has ingredients and steps, otherwise "teilweise" with what is
- * missing, and `reason` ("The improvement was not started: …") appended to that. Only if the note still carries exactly
+ * failed, the proposal was discarded, a merge was undone; #133): the state the note would have without a job, "fertig" if it has ingredients and a preparation (steps that only set the
+ * oven, prepare the tin or serve are none, #220), otherwise "teilweise" with what is missing, and `reason` ("The improvement was not started: …") appended to that. Only if the note still carries exactly
  * this job ID and says "offen" (compare-and-set); null otherwise. A complete note keeps no error line.
  */
 export function closeUnimproved(text: string, jobId: string, reason: string, format: NoteFormat): string | null {
@@ -229,16 +239,18 @@ export function closeUnimproved(text: string, jobId: string, reason: string, for
   if (importStateFrom(readField(parsed, format.fields, "importState")) !== "offen") return null;
   const r = parseRecipe("", text, 0, format.fields);
   // A note without steps has the empty placeholder "1. ", which reads as a step without text.
+  const lines = r.ingredients.flatMap((g) => g.ingredients).filter((i) => i.trim());
   const has = {
-    ingredients: r.ingredients.some((g) => g.ingredients.some((i) => i.trim())),
-    steps: r.steps.some((s) => s.text.trim()),
+    ingredients: lines.length > 0,
+    steps: filledSteps(r.steps).length > 0,
+    peripheral: onlyPeripheralSteps(r.steps, lines),
   };
-  if (has.ingredients && has.steps) return withImportState(text, format, "fertig");
+  if (has.ingredients && has.steps && !has.peripheral) return withImportState(text, format, "fertig");
   return withImportState(
     text,
     format,
     "teilweise",
-    [missingReason(format, has, true), reason].filter(Boolean).join(" "),
+    [importReason(format, has, true), reason].filter(Boolean).join(" "),
   );
 }
 
@@ -330,7 +342,13 @@ export function rebindJob(text: string, format: NoteFormat, from: string | undef
  */
 export function markRecipes<R extends { path: string; job?: string; importState?: string; importError?: string }>(
   recipes: R[],
-  o: { banner: (r: R) => "ready" | "waiting" | undefined; open: ReadonlyMap<string, Job | undefined>; reason: string },
+  o: {
+    banner: (r: R) => "ready" | "waiting" | undefined;
+    open: ReadonlyMap<string, Job | undefined>;
+    reason: string;
+    /** A card in the import area holds a proposal for this recipe (#221): the page does not say "no longer running". */
+    card?: (r: R) => boolean;
+  },
 ): (R & { improvement?: "ready" | "waiting"; improving?: { job?: Job } })[] {
   return recipes.map((r) => {
     let out: R & { improvement?: "ready" | "waiting"; improving?: { job?: Job } } = r;
@@ -339,7 +357,8 @@ export function markRecipes<R extends { path: string; job?: string; importState?
     if (r.importState === "offen") {
       // With a proposal waiting (or on its way to another device) the banner speaks, not "is being improved".
       if (r.job && o.open.has(r.job)) out = banner ? out : { ...out, improving: { job: o.open.get(r.job) } };
-      else out = { ...out, importState: "teilweise", importError: r.importError ?? o.reason };
+      else
+        out = { ...out, importState: "teilweise", importError: r.importError ?? (o.card?.(r) ? undefined : o.reason) };
     }
     return out;
   });

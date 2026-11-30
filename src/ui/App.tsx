@@ -8,6 +8,7 @@ import { categoriesOf, inList, jobsFor, languagesOf, listEntries, listName, orig
 import { CookingMode } from "./cookingMode";
 import { TimerBar } from "./timerBar";
 import { RecipeLayer } from "./recipeLayer";
+import type { ReviewTarget } from "./improveBanner";
 import { useRecipeInputs } from "./recipeInputs";
 import { ViewModal, Sidebar } from "./sidebar";
 import { useKeyboard } from "./useKeyboard";
@@ -146,6 +147,10 @@ export function App(p: AppProps) {
     registerEscape: p.registerEscape,
   });
 
+  const openReview = ({ review, view }: ReviewTarget) => {
+    setOpenPath(review);
+    setDialog({ kind: "improve", path: review, view });
+  };
   const choose = (l: List) => {
     setList(l);
     setSearch("");
@@ -232,10 +237,7 @@ export function App(p: AppProps) {
             orphans={p.improve?.orphans}
             onOrphan={p.improve?.onOrphan}
             onOpenNote={p.onOpenNote}
-            onReview={({ review, view }) => {
-              setOpenPath(review);
-              setDialog({ kind: "improve", path: review, view });
-            }}
+            onReview={openReview}
             onView={() => setViewOpen(true)}
             banner={whatsNew.hint}
             total={visible.length}
@@ -258,6 +260,7 @@ export function App(p: AppProps) {
             onTimer={(t, s) => p.timers.start(t, openRecipe.path, s, openRecipe.title)}
             onAttempt={() => setAttemptFor(openRecipe.path)}
             onDialog={(kind) => setDialog({ kind, path: openRecipe.path })}
+            onReview={openReview}
             onOpen={setOpenPath}
             menuOpen={dialogKind === "menu"}
             onMenu={(open) => setDialog(open ? { kind: "menu", path: openRecipe.path } : null)}

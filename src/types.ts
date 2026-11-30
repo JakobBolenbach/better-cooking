@@ -102,6 +102,8 @@ export interface Recipe {
 export interface RecipeView extends Recipe {
   /** A proposal for an improved version waits for this recipe: "ready" needs a look, "waiting" is left to the device that started the import (src/improveService.ts). */
   improvement?: "ready" | "waiting";
+  /** A proposal for this recipe waits as a card in the import area, under another job ID than the note carries (#221). */
+  improveCard?: { proposal: string; viewable: boolean };
   /** A first version that a processor still improves (ADR 0007, #133): its job, if this device knows it. */
   improving?: { job?: Job };
   /** The improvement ended without a result (#171): its job stays until a new run replaces it, the user closes the line or 7 days pass. */
