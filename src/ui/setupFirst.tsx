@@ -1,5 +1,6 @@
 // The last two pages of the first-start guide (#195): the first recipe (paste a link, an example recipe or an empty
-// folder), then a closing page (#218) that says the setup is done, lists where to find what and carries out the choice.
+// folder), then a closing page (#218) that says the setup is done and what happens next, and lists where to find what.
+// The link is tried at once (#225): the import dialog opens over the guide and a successful send comes back here.
 import { useState } from "preact/hooks";
 import { USER_GUIDE_URL } from "../setup";
 import { noteName } from "../parse";
@@ -10,10 +11,19 @@ import type { SetupThen } from "./setupPage";
 
 const FIND = ["setupFindShopping", "setupFindPlan", "setupFindTimers", "setupFindSettings"] as const;
 
-/** The first recipe: each choice leads to the closing page, which then opens the import or the example. */
-export function FirstStep(p: StepProps & { total: number; onChoose: (then?: SetupThen) => void }) {
+/** The first recipe: each choice is tried here and leads to the closing page; the cards are the only ways on. */
+export function FirstStep(
+  p: StepProps & { total: number; onChoose: (then?: SetupThen) => void; tryImport: () => Promise<string | null> },
+) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const link = async () => {
+    setBusy(true);
+    const message = await p.tryImport();
+    setBusy(false);
+    // Closed without a send: the step stays, nothing is chosen.
+    if (message !== null) p.onChoose({ imported: message });
+  };
   const example = async () => {
     setBusy(true);
     setError("");
@@ -37,7 +47,7 @@ export function FirstStep(p: StepProps & { total: number; onChoose: (then?: Setu
           <span class="rz-setup-karte-titel">{tr("setupFirstImportTitle")}</span>
           <span class="rz-setup-karte-text">{tr("setupFirstImportText")}</span>
           <div class="rz-setup-karte-aktionen">
-            <button type="button" class="rz-knopf rz-knopf-haupt" onClick={() => p.onChoose({ import: true })}>
+            <button type="button" class="rz-knopf rz-knopf-haupt" disabled={busy} onClick={() => void link()}>
               {tr("setupFirstImport")}
             </button>
           </div>
@@ -64,21 +74,21 @@ export function FirstStep(p: StepProps & { total: number; onChoose: (then?: Setu
           </div>
         </div>
       </div>
-      <StepNav onBack={p.onBack} onNext={() => p.onChoose()} />
+      <StepNav onBack={p.onBack} busy={busy} />
     </>
   );
 }
 
-/** The closing page: the setup is done; its main button carries out the choice of the first recipe. */
+/** The closing page: the setup is done, with what happens next; its main button opens the example or the recipes. */
 export function DoneStep(p: { then?: SetupThen; onBack: () => void; onDone: (then?: SetupThen) => void }) {
   const t = p.then;
-  const main = t && "open" in t ? tr("setupDoneOpenExample") : t && "import" in t ? tr("setupFirstImport") : undefined;
+  const main = t && "open" in t ? tr("setupDoneOpenExample") : t && "imported" in t ? tr("setupFirstOwn") : undefined;
   return (
     <>
       <StepHead title={tr("setupDoneTitle")}>
-        {t && "open" in t && (
+        {t && (
           <p class="rz-ordner-hinweis" role="status">
-            {tr("setupExampleAdded", { title: noteName(t.open) })}
+            {"open" in t ? tr("setupExampleAdded", { title: noteName(t.open) }) : t.imported}
           </p>
         )}
         <p>{tr("setupDoneText")}</p>

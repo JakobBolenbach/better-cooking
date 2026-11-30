@@ -93,7 +93,10 @@ describe("steps and navigation", () => {
     await g.click("Skip");
     await g.click("Skip");
     await g.click("Skip");
-    await g.click("Next");
+    // The cards are the only ways on (#225): no Next or Skip under them.
+    expect(g.button("Next")).toBeUndefined();
+    expect(g.button("Skip")).toBeUndefined();
+    await g.click("Go to my recipes");
     expect(g.heading()).toBe("All set");
     expect(g.step()).toBe("Step 4 of 4");
     expect(g.button("Skip")).toBeUndefined();
@@ -302,15 +305,44 @@ describe("the first recipe", () => {
       "Read the user guide",
     );
   });
-  it("Paste a link ends on the closing page, whose main button closes the guide and opens the normal import", async () => {
-    const h2 = await toFirst();
+  const send = async (link: string) => {
+    await act(() => {
+      const box = g.root.querySelector<HTMLTextAreaElement>('[role="dialog"] textarea')!;
+      box.value = link;
+      box.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await g.click("Fetch");
+  };
+  it("Paste a link opens the import over the guide; a send comes back to the closing page with what happens next (#225)", async () => {
+    const onImport = vi.fn(() => Promise.resolve({ ok: true, message: "On its way, arrives in a few minutes." }));
+    const h2 = await toFirst({}, { onImport });
     await g.click("Paste a link");
-    expect(g.heading()).toBe("All set");
-    expect(h2.seen).not.toHaveBeenCalled();
-    await g.click("Paste a link");
-    expect(h2.seen).toHaveBeenCalledTimes(1);
-    expect(g.root.querySelector(".rz-setup")).toBeNull();
     expect(g.root.querySelector('[role="dialog"]')).toBeTruthy();
+    expect(g.root.querySelector(".rz-setup")).toBeTruthy();
+    await send("https://example.org/soup");
+    expect(onImport).toHaveBeenCalledWith("https://example.org/soup");
+    expect(g.root.querySelector('[role="dialog"]')).toBeNull();
+    expect(g.heading()).toBe("All set");
+    expect(g.text()).toContain("On its way, arrives in a few minutes.");
+    expect(h2.seen).not.toHaveBeenCalled();
+    await g.click("Go to my recipes");
+    expect(g.root.querySelector(".rz-setup")).toBeNull();
+    expect(h2.seen).toHaveBeenCalledTimes(1);
+  });
+  it("closing the import without a send stays on the first recipe; a failed send keeps the dialog open", async () => {
+    const onImport = vi.fn(() => Promise.resolve({ ok: false, message: "Page not reachable." }));
+    const h2 = await toFirst({}, { onImport });
+    await g.click("Paste a link");
+    await send("https://example.org/soup");
+    expect(g.root.querySelector('[role="dialog"]')?.textContent).toContain("Page not reachable.");
+    expect(g.heading()).toBe("Your first recipe");
+    await g.click("Close");
+    // The guide hears of the closed dialog after the render (an effect), then frees its button.
+    await act(() => new Promise((r) => setTimeout(r, 0)));
+    expect(g.root.querySelector('[role="dialog"]')).toBeNull();
+    expect(g.heading()).toBe("Your first recipe");
+    expect(g.button("Paste a link").hasAttribute("disabled")).toBe(false);
+    expect(h2.seen).not.toHaveBeenCalled();
   });
   it("the example recipe is created, the closing page says so, and its main button opens the recipe (#218)", async () => {
     const h2 = await toFirst();

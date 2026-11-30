@@ -1,6 +1,9 @@
 // The first-start guide inside the App (#195): the page it opens on, "left" (finished, skipped or closed by going elsewhere) and what
-// follows it (the import dialog, the example recipe). The guide counts as seen when it is left, however it was left.
+// follows it (the example recipe). The guide counts as seen when it is left, however it was left. "Paste a link" tries the
+// import over the guide (#225): the normal import dialog opens, and its first successful send goes back to the guide.
 import { useEffect, useRef } from "preact/hooks";
+import { tr } from "../i18n";
+import type { ImportResult } from "../types";
 import type { Page } from "./pages";
 import type { AppProps } from "./appProps";
 import type { SetupHost } from "./setupHost";
@@ -29,6 +32,8 @@ export function useSetup(o: {
   total: number;
   goPage: (page: Page) => boolean;
   openImport: () => void;
+  importOpen: boolean;
+  closeImport: () => void;
   openRecipe: (path: string) => void;
 }) {
   const { host } = o;
@@ -47,14 +52,35 @@ export function useSetup(o: {
     [],
   );
 
-  const props: SetupPageProps | undefined = host && {
+  // The guide waits for the import it opened: the message of its first successful send, or null when it closed without one.
+  const waiting = useRef<((message: string | null) => void) | null>(null);
+  const settle = (message: string | null) => {
+    const w = waiting.current;
+    waiting.current = null;
+    w?.(message);
+  };
+  useEffect(() => {
+    if (!o.importOpen) settle(null);
+  }, [o.importOpen]);
+
+  const page: SetupPageProps | undefined = host && {
     host,
     total: o.total,
     onDone: (then?: SetupThen) => {
-      if (!o.goPage("overview")) return;
-      if (then && "import" in then) o.openImport();
-      else if (then) o.openRecipe(then.open);
+      if (o.goPage("overview") && then && "open" in then) o.openRecipe(then.open);
     },
+    tryImport: () =>
+      new Promise<string | null>((resolve) => {
+        settle(null);
+        waiting.current = resolve;
+        o.openImport();
+      }),
   };
-  return props;
+  /** The import dialog sent successfully: a guide that waits for it gets the message and the dialog closes. */
+  const imported = (r: ImportResult) => {
+    if (!waiting.current) return;
+    settle(r.message ?? tr("jobOnItsWay"));
+    o.closeImport();
+  };
+  return { page, imported };
 }

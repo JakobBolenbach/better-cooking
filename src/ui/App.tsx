@@ -107,6 +107,8 @@ export function App(p: AppProps) {
     total: p.recipes.length,
     goPage,
     openImport: () => setImportOpen(true),
+    importOpen,
+    closeImport: () => setImportOpen(false),
     openRecipe: setOpenPath,
   });
 
@@ -204,7 +206,7 @@ export function App(p: AppProps) {
             onRecipe={setOpenPath}
             onCook={startCooking}
             onBack={() => goPage("overview")}
-            setup={setup}
+            setup={setup.page}
           />
         ) : (
           <Overview
@@ -301,6 +303,7 @@ export function App(p: AppProps) {
           status={p.status}
           route={p.route}
           onImport={p.onImport}
+          onImported={setup.imported}
           onCloseView={() => setImportOpen(false)}
           onOpenNote={(path) => {
             setImportOpen(false);

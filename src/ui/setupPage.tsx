@@ -9,15 +9,17 @@ import { DoneStep, FirstStep } from "./setupFirst";
 import { ImportsStep, RecipesStep, WelcomeStep } from "./setupSteps";
 import type { SetupHost } from "./setupHost";
 
-/** What the guide does after it is closed: open the import dialog, or open a recipe (the example). */
-export type SetupThen = { import: true } | { open: string } | undefined;
+/** What the closing page says and does: the example recipe to open, or what happens with the import that was sent (#225). */
+export type SetupThen = { open: string } | { imported: string } | undefined;
 
 export interface SetupPageProps {
   host: SetupHost;
   /** Recipes the view found in the recipe folder. */
   total: number;
-  /** The guide was finished or left (`seen` is told by the hook of the App). */
+  /** The guide was finished or left (`seen` is told by the hook of the App); with the example, it opens. */
   onDone: (then?: SetupThen) => void;
+  /** Opens the import dialog over the guide: the message of a successful send, or null when it closed without one. */
+  tryImport: () => Promise<string | null>;
 }
 
 export function SetupPage(p: SetupPageProps) {
@@ -90,6 +92,7 @@ export function SetupPage(p: SetupPageProps) {
               setThen(t);
               setStep("done");
             }}
+            tryImport={p.tryImport}
           />
         )}
         {step === "done" && <DoneStep then={then} onBack={() => setStep("first")} onDone={p.onDone} />}
