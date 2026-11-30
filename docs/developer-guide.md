@@ -64,15 +64,15 @@ The shape in short:
 
 Where to look for what:
 
-| Area                 | Start with                                                                                                                                                                                     |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Note format          | `noteFormat.ts`, `parse.ts`, `recipeNote.ts`, [recipe-format.md](recipe-format.md)                                                                                                             |
-| Import               | `main.ts` (`importRecipe`, the dispatcher), `source.ts`, `localImport.ts`, `pastedText.ts`, `textRecipe.ts`, `aiImport.ts`, `socialStart.ts`, `socialImport.ts`, `processor.ts`, `jobStart.ts` |
-| Improvements         | `improve.ts`, `improveStart.ts`, `improveService.ts`, `improveApply.ts`, `improveWait.ts`, [ADR 0007](adr/0007-improvements-arrive-as-proposals.md)                                            |
-| Hand edits           | `fingerprint.ts`, `refetch.ts`, `recipeEdit.ts`, [ADR 0006](adr/0006-hand-edits-and-the-import-fingerprint.md)                                                                                 |
-| Cooking mode, timers | `ui/cookingMode.tsx`, `cooking.ts`, `timers.ts`, `timerStore.ts`, `timerService.ts`                                                                                                            |
-| Shopping list, plan  | `shopping.ts`, `shoppingEdit.ts`, `listRecipes.ts`, `mealPlan.ts`, `planEdit.ts`, [shopping-identity.md](shopping-identity.md)                                                                 |
-| Settings             | `settings.ts`, `settingsTab.ts` and its helpers, `settingsMerge.ts` for `data.json` changed by another device                                                                                  |
+| Area                 | Start with                                                                                                                                                                                                                  |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Note format          | `noteFormat.ts`, `parse.ts`, `recipeNote.ts`, [recipe-format.md](recipe-format.md)                                                                                                                                          |
+| Import               | `recipeImport.ts` (`importRecipe`, the dispatcher; `main.ts` delegates), `source.ts`, `localImport.ts`, `pastedText.ts`, `textRecipe.ts`, `aiImport.ts`, `socialStart.ts`, `socialImport.ts`, `processor.ts`, `jobStart.ts` |
+| Improvements         | `improve.ts`, `improveStart.ts`, `improveService.ts`, `improveApply.ts`, `improveWait.ts`, [ADR 0007](adr/0007-improvements-arrive-as-proposals.md)                                                                         |
+| Hand edits           | `fingerprint.ts`, `refetch.ts`, `recipeEdit.ts`, [ADR 0006](adr/0006-hand-edits-and-the-import-fingerprint.md)                                                                                                              |
+| Cooking mode, timers | `ui/cookingMode.tsx`, `cooking.ts`, `timers.ts`, `timerStore.ts`, `timerService.ts`                                                                                                                                         |
+| Shopping list, plan  | `shopping.ts`, `shoppingEdit.ts`, `listRecipes.ts`, `mealPlan.ts`, `planEdit.ts`, [shopping-identity.md](shopping-identity.md)                                                                                              |
+| Settings             | `settings.ts`, `settingsTab.ts` and its helpers, `settingsMerge.ts` for `data.json` changed by another device                                                                                                               |
 
 ## Main data flows
 
@@ -80,7 +80,7 @@ Each flow is described in detail in the document named at its end. The point her
 
 ### Import: which way a source takes
 
-One function decides: `importRecipe` in `src/main.ts`. It tries the ways in this order and stops at the first that finishes:
+One function decides: `importRecipe` in `src/recipeImport.ts` (called by the plugin method of the same name in `src/main.ts`). It tries the ways in this order and stops at the first that finishes:
 
 ```mermaid
 flowchart TD

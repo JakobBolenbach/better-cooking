@@ -135,3 +135,33 @@ class FolderSuggest extends AbstractInputSuggest<TFolder> {
     this.chosen();
   }
 }
+
+/** Text area with one entry per line and a warning for lines that are skipped. */
+export function linesRow(
+  ctx: RowContext,
+  name: string,
+  desc: string,
+  placeholder: string,
+  key: "fieldNames" | "extraProperties" | "stores",
+  hints: (text: string) => string[],
+): Row {
+  const p = ctx.plugin;
+  return {
+    name,
+    desc,
+    render: (s) => {
+      const hint = s.descEl.createDiv({ cls: "mod-warning" });
+      const show = (text: string) => hint.setText(hints(text).join(" "));
+      s.addTextArea((t) => {
+        t.setPlaceholder(placeholder)
+          .setValue(p.settings[key])
+          .onChange((v) => {
+            show(v);
+            void p.save({ [key]: v });
+          });
+        t.inputEl.rows = 3;
+      });
+      show(p.settings[key]);
+    },
+  };
+}

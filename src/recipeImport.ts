@@ -1,0 +1,131 @@
+// Starting a new recipe: reads a recipe website itself, asks the own AI, or sends a job to Claude or GitHub; also the
+// translation with the own AI and the job request. Called by the plugin (src/main.ts), which keeps the methods.
+import { Notice } from "obsidian";
+import type BetterCookingPlugin from "./main";
+import { importLocally, savedMessage } from "./localImport";
+import { readPageLocally } from "./extraProperties";
+import { detectSource, type Detection } from "./source";
+import type { ImportResult, LocalMiss, Recipe } from "./types";
+import { CLAUDE_TOKEN_ID, GITHUB_TOKEN_ID, noRecipeDataMessage } from "./processor";
+import { importWithAi, translateWithAi } from "./aiImport";
+import { startJob } from "./jobStart";
+import { upsertJob } from "./improve";
+import { importSocialPost } from "./socialStart";
+import { sentJob } from "./socialOutcome";
+import { importPastedText } from "./pastedText";
+import { deviceId } from "./importSyncService";
+import { tr } from "./i18n";
+
+/** The answer of a job request: `job` is the ID of the new job. */
+export type SentJob = { ok: boolean; warning?: boolean; message?: string; job?: string; unsure?: true };
+
+/** Translates a recipe note with the own AI into a new note; returns its path. */
+export async function translateRecipe(
+  p: BetterCookingPlugin,
+  original: Recipe,
+  language: string,
+): Promise<{ ok: boolean; message?: string; path?: string }> {
+  const format = p.noteFormat();
+  const r = await translateWithAi(
+    p.app,
+    p.settings.folder,
+    p.ai(),
+    p.aiKey(),
+    original,
+    language,
+    p.extraProperties(format),
+    format,
+  );
+  if (r.status === "fehler") return { ok: false, message: r.message };
+  new Notice(tr("translated", { title: r.title }));
+  return { ok: true, path: r.path };
+}
+
+export async function importRecipe(
+  p: BetterCookingPlugin,
+  input: string,
+  recipes: { source?: string }[] = [],
+): Promise<ImportResult> {
+  const e = detectSource(input);
+  if (e.kind === "leer") return { ok: false, message: tr("pasteLinkOrRecipe") };
+  const info = p.processorInfo();
+  let { active: processor } = info;
+  const { ready, status } = info;
+  const format = p.noteFormat();
+  const social = await importSocialPost(p, e, info, format, recipes);
+  if (social && "done" in social) return social.done;
+  let local: (LocalMiss & { detail?: string }) | undefined;
+  if (social) {
+    processor = social.processor;
+    local = social.local;
+  }
+  let html: string | undefined;
+  // Read recipe websites directly (schema.org, no AI), unless the setting prefers the processor;
+  // without recipe data the page goes to the processor.
+  if (e.kind === "webseite" && e.url && readPageLocally(p.settings.readWebsitesLocally, !!processor)) {
+    const l = await importLocally(p.app, p.settings.folder, e.url, p.extraProperties(format), format);
+    if (l.status === "gespeichert") {
+      await p.rememberCover(l.path, l.coverUrl);
+      return { ok: true, message: savedMessage(l) };
+    }
+    if (!processor)
+      return {
+        ok: false,
+        message: l.status === "fehler" ? l.message : noRecipeDataMessage(p.settings.processor, ready),
+      };
+    if (l.status === "keinSchema") html = l.html;
+  }
+  const pasted = await importPastedText(
+    { app: p.app, folder: p.settings.folder, extraProperties: p.extraProperties(format), format },
+    e,
+    input,
+    processor,
+  );
+  if (pasted) return pasted;
+  if (processor === "ai") {
+    const source = e.kind === "text" ? { text: input } : { url: e.url, html };
+    const r = await importWithAi(
+      p.app,
+      p.settings.folder,
+      p.ai(),
+      p.aiKey(),
+      source,
+      p.extraProperties(format),
+      format,
+    );
+    if (r.status === "fehler") return { ok: false, message: r.message };
+    await p.rememberCover(r.path, r.coverUrl);
+    return { ok: true, message: savedMessage(r) };
+  }
+  if (!processor) return { ok: false, message: status.long };
+  return sendJob(p, e, input, processor, local);
+}
+
+/** Sends a job to Claude or GitHub and remembers it until its note arrives. */
+export async function sendJob(
+  p: BetterCookingPlugin,
+  e: Detection,
+  input: string,
+  processor: "claude" | "github",
+  local?: LocalMiss & { detail?: string },
+  improve?: { id?: string; feedback?: string },
+): Promise<SentJob> {
+  const token = p.secret(processor === "claude" ? CLAUDE_TOKEN_ID : GITHUB_TOKEN_ID);
+  const r = await startJob(
+    {
+      processor,
+      routine: p.settings.routine,
+      repo: p.settings.repo,
+      token: token ?? "",
+      device: deviceId(p.app),
+    },
+    e,
+    input,
+    improve,
+  );
+  if (!r.ok) return r;
+  // A job after a failed local reading (src/socialFlow.ts, fallbackAfter): the dialog and the card say why (#156).
+  const sent = sentJob(r, local);
+  await p.save({ jobs: upsertJob(p.settings.jobs, sent.job) });
+  return sent.answer;
+}
