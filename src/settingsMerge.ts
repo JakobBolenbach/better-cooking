@@ -5,6 +5,7 @@ import { DEFAULTS, type Settings } from "./settings";
 import { migrateSettings } from "./migrate";
 import { isSafeKey } from "./ownKeys";
 import { buildListRecipes } from "./listRecipes";
+import { seenVersion } from "./setup";
 
 /** Same value whatever the order of the keys; `undefined` fields count as missing (JSON roundtrip). */
 function stable(v: unknown): string {
@@ -51,7 +52,7 @@ const byId = <T extends { id: string }>(items: T[]) => new Map(items.map((i) => 
  * - Plain settings: changed only here since the base: here (and written back); changed in the file, or on both sides:
  *   the file (the other device saved later).
  * - `jobs` by ID, `coverUrls` by note path and `listRecipes` by list and recipe note path: see `mergeItems`.
- * - `cookingTapHintSeen` and `timerPhoneHintSeen`: seen on any device counts as seen.
+ * - `cookingTapHintSeen` and `timerPhoneHintSeen`: seen on any device counts as seen; `setupSeen`: the highest version seen.
  */
 export function merge3(base: Settings, local: Settings, file: Settings): Settings {
   const out: Record<string, unknown> = {};
@@ -78,6 +79,7 @@ export function merge3(base: Settings, local: Settings, file: Settings): Setting
   );
   out.cookingTapHintSeen = local.cookingTapHintSeen || file.cookingTapHintSeen;
   out.timerPhoneHintSeen = local.timerPhoneHintSeen || file.timerPhoneHintSeen;
+  out.setupSeen = Math.max(seenVersion(local.setupSeen), seenVersion(file.setupSeen));
   return out as unknown as Settings;
 }
 

@@ -1,0 +1,60 @@
+// The first-start guide inside the App (#195): the page it opens on, "left" (finished, skipped or closed by going elsewhere) and what
+// follows it (the import dialog, the example recipe). The guide counts as seen when it is left, however it was left.
+import { useEffect, useRef } from "preact/hooks";
+import type { Page } from "./pages";
+import type { AppProps } from "./appProps";
+import type { SetupHost } from "./setupHost";
+import type { SetupPageProps, SetupThen } from "./setupPage";
+
+/**
+ * The page the view opens on: the guide while it is due, unless something asked for another page (a command, a notice of a
+ * timer, the import command, a preview start). Then the guide is not shown and not counted as seen; it stays due.
+ */
+export function firstPage(host: SetupHost | undefined, start?: AppProps["start"], goto?: AppProps["goto"]): Page {
+  const asked = !!(
+    goto ||
+    start?.page ||
+    start?.recipe ||
+    start?.importRecipe ||
+    start?.search ||
+    start?.view ||
+    start?.news
+  );
+  return start?.page ?? (host?.due && !asked ? "setup" : "overview");
+}
+
+export function useSetup(o: {
+  host?: SetupHost;
+  page: Page;
+  total: number;
+  goPage: (page: Page) => boolean;
+  openImport: () => void;
+  openRecipe: (path: string) => void;
+}) {
+  const { host } = o;
+  // Leaving the page counts, and so does the view closing while the guide is shown.
+  const shown = useRef(o.page === "setup");
+  const hostRef = useRef(host);
+  hostRef.current = host;
+  useEffect(() => {
+    if (shown.current && o.page !== "setup") hostRef.current?.seen();
+    shown.current = o.page === "setup";
+  }, [o.page]);
+  useEffect(
+    () => () => {
+      if (shown.current) hostRef.current?.seen();
+    },
+    [],
+  );
+
+  const props: SetupPageProps | undefined = host && {
+    host,
+    total: o.total,
+    onDone: (then?: SetupThen) => {
+      if (!o.goPage("overview")) return;
+      if (then && "import" in then) o.openImport();
+      else if (then) o.openRecipe(then.open);
+    },
+  };
+  return props;
+}

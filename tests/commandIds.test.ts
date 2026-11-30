@@ -8,7 +8,7 @@ describe("registerCommands", () => {
     expect(ids.length).toBeGreaterThan(5);
     expect(new Set(ids).size).toBe(ids.length);
     for (const id of ids) expect(id).toMatch(/^[a-z]+(-[a-z]+)*$/);
-    expect(ids).toEqual(expect.arrayContaining(["open-recipes", "import-recipe"]));
+    expect(ids).toEqual(expect.arrayContaining(["open-recipes", "import-recipe", "run-setup"]));
     expect(ids.some((id) => id.includes("better-cooking"))).toBe(false);
   });
 });

@@ -1,12 +1,12 @@
 // Commands of the plugin (command palette); each one opens a page or a note, or starts a list action.
 import type { Plugin } from "obsidian";
 import type { ListNotes } from "./listNotes";
-import type { Page } from "./ui/pages";
+import type { OpenStart } from "./openRequest";
 import { tr } from "./i18n";
 
 type Host = Plugin & {
   lists: ListNotes;
-  open(start?: { importRecipe?: boolean; page?: Page; whatsNew?: boolean }): Promise<void>;
+  open(start?: OpenStart): Promise<void>;
 };
 
 export function registerCommands(p: Host) {
@@ -20,6 +20,11 @@ export function registerCommands(p: Host) {
     id: "whats-new",
     name: tr("whatsNewCommand"),
     callback: () => void p.open({ whatsNew: true }),
+  });
+  p.addCommand({
+    id: "run-setup",
+    name: tr("setupCommand"),
+    callback: () => void p.open({ setup: true }),
   });
   p.addCommand({
     id: "shopping-list",

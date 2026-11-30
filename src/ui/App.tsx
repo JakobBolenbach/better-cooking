@@ -22,11 +22,12 @@ import { useShoppingUi } from "./shoppingUi";
 import { openCount, rowExists } from "../shoppingEdit";
 import { AttemptModal } from "./attempt";
 import { useWhatsNew } from "./whatsNew";
-import { RecipeDialogs, type RecipeDialog } from "./recipeDialogs";
+import { RecipeDialogs } from "./recipeDialogs";
+import { useOpenRecipe } from "./useOpenRecipe";
+import { firstPage, useSetup } from "./useSetup";
 import { nextStep } from "../tapZones";
 import { language, tr } from "../i18n";
 import type { AppProps } from "./appProps";
-import type { ProposalView } from "./improveBanner";
 import type { JobActions } from "./jobActions";
 
 export type { AppProps };
@@ -37,7 +38,6 @@ export function App(p: AppProps) {
   const [list, setList] = useState<List>((p.list as List) || "alle");
   const planUi = usePlanUi();
   const [search, setSearch] = useState(p.start?.search ?? "");
-  const [openPath, setOpenPathRaw] = useState<string | null>(p.start?.recipe ?? null);
   const { cooking, setCooking, startCooking, stepTo } = useCookingResume({
     resume: p.resume,
     recipes: p.recipes,
@@ -47,7 +47,6 @@ export function App(p: AppProps) {
   const [timersOpen, setTimersOpen] = useState(false); // the list of the timer bubble (src/ui/timerBar.tsx)
   const [viewOpen, setViewOpen] = useState(!!p.start?.view);
   const whatsNew = useWhatsNew(p.whatsNew, p.start?.news);
-  const [dialog, setDialog] = useState<{ kind: RecipeDialog; path: string; view?: ProposalView } | null>(null);
   const [attemptFor, setAttemptFor] = useState<string | null>(
     p.start?.attempt && p.start.recipe ? p.start.recipe : null,
   );
@@ -57,11 +56,14 @@ export function App(p: AppProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const searchIndex = useRef(new RecipeSearch());
 
-  /** The one way to change the open recipe: a dialog belongs to the recipe page, so it goes with it. */
-  const setOpenPath = (path: string | null) => {
-    setOpenPathRaw(path);
-    setDialog(null);
-  };
+  const visible = useMemo(() => p.recipes, [p.recipes]);
+  useMemo(() => searchIndex.current.reconcile(visible), [visible]);
+  const byPath = useMemo(() => new Map(visible.map((r) => [r.path, r])), [visible]);
+  const { openPath, setOpenPath, setOpenPathRaw, dialog, setDialog } = useOpenRecipe({
+    initial: p.start?.recipe,
+    byPath,
+    renamed: p.renamed,
+  });
   const shoppingUi = useShoppingUi();
   // An opened item whose line is gone (the note changed) is no layer any more.
   const openRowShown = useMemo(() => rowExists(p.shopping, shoppingUi.openRow), [p.shopping, shoppingUi.openRow]);
@@ -70,7 +72,7 @@ export function App(p: AppProps) {
   /** The recipe editor answers Esc itself while it has unsaved changes (it asks first). */
   const editGuard = useRef<(() => boolean) | null>(null);
   const { page, goPage, slash } = usePageNav({
-    initial: p.start?.page ?? "overview",
+    initial: firstPage(p.setup, p.start, p.goto),
     goto: p.goto,
     root: rootRef,
     onHint: p.onHint,
@@ -99,36 +101,19 @@ export function App(p: AppProps) {
       details: () => shoppingUi.setOpenRow(null),
     },
   });
+  const setup = useSetup({
+    host: p.setup,
+    page,
+    total: p.recipes.length,
+    goPage,
+    openImport: () => setImportOpen(true),
+    openRecipe: setOpenPath,
+  });
 
-  const visible = useMemo(() => p.recipes, [p.recipes]);
-  useMemo(() => searchIndex.current.reconcile(visible), [visible]);
-  const byPath = useMemo(() => new Map(visible.map((r) => [r.path, r])), [visible]);
   // An attempt dialog whose recipe is gone is no longer shown: forget it, so it blocks nothing.
   useEffect(() => {
     if (attemptFor && !byPath.has(attemptFor)) setAttemptFor(null);
   }, [attemptFor, byPath]);
-  // An open recipe that is gone (deleted) takes its page and dialog with it; a new note under the same path does not
-  // bring them back. A recipe that was never there (opened by a link before the list was read) stays.
-  const seenOpen = useRef<string | null>(null);
-  useEffect(() => {
-    if (!openPath) seenOpen.current = null;
-    else if (byPath.has(openPath)) seenOpen.current = openPath;
-    else if (seenOpen.current === openPath) {
-      seenOpen.current = null;
-      setOpenPath(null);
-    }
-  }, [openPath, byPath]);
-  // The open recipe is renamed (the host says so): the page follows it to its new path instead of closing.
-  const handledRename = useRef(p.renamed?.id ?? 0);
-  useEffect(() => {
-    const r = p.renamed;
-    if (!r || r.id === handledRename.current) return;
-    handledRename.current = r.id;
-    // Not seen under the new path yet: until the list is read again the page waits for it instead of closing.
-    if (seenOpen.current === r.from) seenOpen.current = null;
-    setOpenPathRaw((now) => (now === r.from ? r.to : now));
-    setDialog((d) => (d?.path === r.from ? { ...d, path: r.to } : d));
-  }, [p.renamed?.id]);
   const openRecipe = openPath ? byPath.get(openPath) : undefined;
   /** The original and its translations (issue #10); translations are not listed in the overview, unless the original is gone (#119). */
   const originals = useMemo(() => originalsOf(visible), [visible]);
@@ -219,6 +204,7 @@ export function App(p: AppProps) {
             onRecipe={setOpenPath}
             onCook={startCooking}
             onBack={() => goPage("overview")}
+            setup={setup}
           />
         ) : (
           <Overview

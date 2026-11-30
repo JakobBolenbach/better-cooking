@@ -12,6 +12,7 @@ import type { FeedbackApi } from "./feedbackPanel";
 import type { DeleteApi } from "./deleteModal";
 import type { ImproveHost } from "./improveBanner";
 import type { WhatsNewHost } from "./whatsNew";
+import type { SetupHost } from "./setupHost";
 import type { EditApi } from "./editApi";
 import type { TimerApi } from "../timerStore";
 import type { LocalStore } from "../localStore";
@@ -70,6 +71,8 @@ export interface AppProps extends SubPageProps {
   improve?: ImproveHost;
   /** What is new after an update (#196): the hint in the overview and the page. Unset without a plugin. */
   whatsNew?: WhatsNewHost;
+  /** The first-start guide (#195): what it shows and writes. Unset without a plugin (then there is no guide). */
+  setup?: SetupHost;
   /** "Delete recipe" (issue #119): what goes with it, and the deleting. Unset without a plugin. */
   deleteRecipe?: DeleteApi;
   /** The recipe editor (issue #131): reads the note for the dialog and writes the changed parts. Unset without a plugin. */

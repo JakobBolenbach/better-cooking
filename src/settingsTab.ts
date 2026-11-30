@@ -5,6 +5,7 @@ import type BetterCookingPlugin from "./main";
 import { folderRow, secretRow, type Group, type Row, type RowContext } from "./settingsRows";
 import { definitionRender } from "./settingsDefinition";
 import { aiGroup } from "./settingsAi";
+import { setupRow } from "./settingsSetup";
 import { timerGroup } from "./settingsTimer";
 import { readExtraProperties } from "./extraProperties";
 import { FIELD_IDS, makeNoteFormat, ownFieldNames } from "./noteFormat";
@@ -189,6 +190,7 @@ export class BetterCookingSettingTab extends PluginSettingTab {
                 t.setValue(p.settings.openOnStartup).onChange((v) => void p.save({ openOnStartup: v })),
               ),
           },
+          setupRow(this.ctx),
           {
             name: tr("setWhatsNew"),
             desc: tr("setWhatsNewDesc"),

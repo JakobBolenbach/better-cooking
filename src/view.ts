@@ -1,10 +1,11 @@
 // The Better Cooking view in Obsidian: reads the recipe folder, renders the Preact UI and
 // writes status, rating and attempts into existing recipe notes (docs/architecture.md).
-import { ItemView, Notice, Scope, TFile, debounce, type WorkspaceLeaf, Platform } from "obsidian";
+import { ItemView, Notice, Scope, debounce, type WorkspaceLeaf, Platform } from "obsidian";
 import { h, render } from "preact";
 import type BetterCookingPlugin from "./main";
-import { folderMissing, inFolder, isRecipeFile } from "./folder";
-import { parseRecipe } from "./parse";
+import { folderMissing, inFolder } from "./folder";
+import { RecipeReader } from "./recipeReader";
+import { newsMayShow } from "./setup";
 import { refetchApi } from "./refetchApi";
 import { offerRefetchUndo } from "./refetchUndo";
 import { feedbackApi } from "./feedbackService";
@@ -14,8 +15,10 @@ import { visibleJobs } from "./processor";
 import { withoutFirstVersions } from "./improve";
 import { deviceId } from "./importSyncService";
 import { keyOf } from "./source";
-import type { ColorMode, Recipe, RecipeView, Status, Theme } from "./types";
+import type { ColorMode, RecipeView, Status, Theme } from "./types";
 import { App } from "./ui/App";
+import type { AppProps } from "./ui/appProps";
+import { appStart, type OpenStart } from "./openRequest";
 import { localStore } from "./localStore";
 import type { GoTo, Page } from "./ui/pages";
 import type { ShoppingEdit } from "./shoppingEdit";
@@ -46,8 +49,8 @@ export class BetterCookingView extends ItemView {
   private all: RecipeView[] = [];
   /** Failure notes: no recipes (src/importFailure.ts). */
   private failures: RecipeView[] = [];
-  private cache = new Map<string, { mtime: number; r: RecipeView }>();
-  private start: { importRecipe?: boolean } | undefined;
+  private reader = new RecipeReader(this.app, this.plugin);
+  private start: AppProps["start"];
   private frame = 0;
   /** Text of the shopping list note, for the shopping list page. */
   private shopping = "";
@@ -147,7 +150,27 @@ export class BetterCookingView extends ItemView {
     });
     // Report job timeouts even when nothing changes in the recipe folder.
     this.registerInterval(window.setInterval(() => void this.plugin.reconcileJobs(this.all), 60_000));
+    // What opened the view comes first: the App starts on it, not on the first-start guide (src/openRequest.ts).
+    const asked = this.plugin.requests.take();
+    if (asked) this.start = appStart(asked, (path) => this.recipeExists(path));
     await this.reload();
+    this.start = undefined;
+  }
+
+  private recipeExists(path: string): boolean {
+    // A timer or notification of a deleted recipe: say so instead of showing nothing.
+    const there = !!this.app.vault.getAbstractFileByPath(path);
+    if (!there) new Notice(tr("deleteGone"));
+    return there;
+  }
+
+  /** A request for a view that is loaded already: show it (no remount except the import dialog). */
+  apply(s: OpenStart) {
+    if (s.importRecipe) this.openImport();
+    if (s.whatsNew) this.openWhatsNew();
+    if (s.setup) this.goTo("setup");
+    if (s.page) this.goTo(s.page);
+    if (s.recipe && this.recipeExists(s.recipe)) this.goTo("overview", s.recipe);
   }
 
   /** Bars of Obsidian lie over the bottom edge of the view: the floating bar of Obsidian mobile (iPhone, 24.11.2026)
@@ -231,31 +254,7 @@ export class BetterCookingView extends ItemView {
   }
 
   async reload() {
-    const files = this.app.vault
-      .getMarkdownFiles()
-      .filter((f) => !this.plugin.lists.isListNote(f.path) && isRecipeFile(f.path, this.plugin.settings.folder));
-    const fresh: RecipeView[] = [];
-    for (const f of files) {
-      const c = this.cache.get(f.path);
-      if (c && c.mtime === f.stat.mtime) {
-        fresh.push(c.r);
-        continue;
-      }
-      try {
-        const r = parseRecipe(
-          f.path,
-          await this.app.vault.cachedRead(f),
-          f.stat.mtime,
-          this.plugin.noteFormat().fields,
-        );
-        const view = await this.resolve(r, f);
-        this.cache.set(f.path, { mtime: f.stat.mtime, r: view });
-        fresh.push(view);
-      } catch (e) {
-        console.error("Better Cooking: could not read", f.path, e);
-      }
-    }
-    for (const k of [...this.cache.keys()]) if (!files.some((f) => f.path === k)) this.cache.delete(k);
+    const fresh = await this.reader.read();
     // A failure note is no recipe: not in the grid, the search, the categories or the counts (src/importFailure.ts).
     this.all = fresh;
     this.recipes = fresh.filter((r) => !isFailureNote(r));
@@ -263,30 +262,6 @@ export class BetterCookingView extends ItemView {
     await this.refreshLists();
     await this.plugin.reconcileJobs(fresh);
     this.render();
-  }
-
-  /** Resolve images and timeline graphic to resource paths or SVG text. */
-  private async resolve(r: Recipe, f: TFile): Promise<RecipeView> {
-    const file = (target?: string) => (target ? this.app.metadataCache.getFirstLinkpathDest(target, f.path) : null);
-    const src = (target?: string) => {
-      const d = file(target);
-      return d ? this.app.vault.getResourcePath(d) : undefined;
-    };
-    let timelineSvg: string | undefined;
-    const svg = file(r.timeline);
-    if (svg && svg.stat.size < 400_000) {
-      try {
-        timelineSvg = await this.app.vault.cachedRead(svg);
-      } catch {
-        /* ohne Grafik */
-      }
-    }
-    return {
-      ...r,
-      imageSrc: src(r.image),
-      imageSrcs: r.images.map((b) => src(b)).filter((x): x is string => !!x),
-      timelineSvg,
-    };
   }
 
   private theme(): Theme {
@@ -377,7 +352,9 @@ export class BetterCookingView extends ItemView {
           (path, m, merged) => offerRefetchUndo(p, path, m, merged),
         ),
         feedback: feedbackApi(p, p.refetcher, (m) => new Notice(m)),
-        whatsNew: p.whatsNew.host(p.settings.showWhatsNew, () => this.render()),
+        // The hint waits while the first-start guide is due; it shows once the guide is left (#195).
+        whatsNew: p.whatsNew.host(newsMayShow(p.settings.showWhatsNew, p.setup.due()), () => this.render()),
+        setup: p.setup.host(),
         improve: p.improve.host((m) => new Notice(m)),
         deleteRecipe: p.deleter.api(),
         edit: p.editor.api(),

@@ -10,6 +10,7 @@ import { PlanPage } from "./planPage";
 import { ShoppingPage } from "./shoppingPage";
 import type { Contributions } from "../listRecipes";
 import type { ShoppingUi } from "./shoppingUi";
+import { SetupPage, type SetupPageProps } from "./setupPage";
 
 /** What the host (Obsidian view or preview) gives the pages: the notes' text, the changes and the notes themselves. */
 export interface SubPageProps {
@@ -47,9 +48,12 @@ export interface SubPageState {
   onRecipe: (path: string) => void;
   onCook: (path: string) => void;
   onBack: () => void;
+  /** The first-start guide (page "setup"): the host's functions, the number of recipes and what happens when it is closed. */
+  setup?: SetupPageProps;
 }
 
-export function SubPage(p: { page: "shopping" | "plan" } & SubPageProps & SubPageState) {
+export function SubPage(p: { page: "shopping" | "plan" | "setup" } & SubPageProps & SubPageState) {
+  if (p.page === "setup") return p.setup ? <SetupPage {...p.setup} /> : null;
   if (p.page === "shopping")
     return (
       <ShoppingPage

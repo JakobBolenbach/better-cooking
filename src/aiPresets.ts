@@ -1,8 +1,9 @@
-// Presets for the own AI (#197): pure data. A preset only fills the existing settings (provider, address, model);
+// Presets for the own AI (#197): pure data (and the translated name of "Other"). A preset only fills the existing settings (provider, address, model);
 // the one thing saved besides is which preset was chosen (`aiPreset`), so the settings tab can show it again.
 // The request is the same for all of them (src/ai.ts): no response_format is sent, the answer's JSON comes from
 // the instructions, so no preset needs a flag for a provider that cannot do a JSON mode.
 import { DEFAULT_ENDPOINT, type AiProvider } from "./ai";
+import { tr } from "./i18n";
 
 export interface AiPreset {
   id: string;
@@ -104,6 +105,9 @@ export const AI_PRESETS: AiPreset[] = [
   },
   { id: OTHER_PRESET, name: "", provider: "openai", endpoint: "", model: "", needsKey: false },
 ];
+
+/** The name in the list: the product name, only "Other / own server" is translated. */
+export const presetName = (p: AiPreset): string => (p.id === OTHER_PRESET ? tr("setAiOther") : p.name);
 
 export const presetById = (id: string): AiPreset | undefined => AI_PRESETS.find((p) => p.id === id);
 

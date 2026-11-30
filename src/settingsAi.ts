@@ -6,35 +6,28 @@ import {
   aiKeyNeeded,
   currentPreset,
   presetById,
+  presetName,
   presetSettings,
   type AiPreset,
 } from "./aiPresets";
 import type { KeyUse } from "./aiKeyBinding";
-import { testConnection } from "./aiImport";
+import { presetHint } from "./aiPresetHint";
 import { secretRow, type Group, type Row, type RowContext } from "./settingsRows";
 import { tr } from "./i18n";
 
-const presetName = (p: AiPreset) => (p.id === OTHER_PRESET ? tr("setAiOther") : p.name);
-
-/** The hint under the provider list: whether a key is needed, with the link (opened only by a click). */
+/** The hint under the provider list, drawn from `presetHint` (src/aiPresetHint.ts). */
 function describePreset(el: HTMLElement, preset: AiPreset, use: KeyUse, needsKey: boolean, confirm: () => void) {
   el.empty();
   el.createSpan({ text: `${tr("setAiPresetDesc")} ` });
-  const other = preset.id === OTHER_PRESET;
-  el.createDiv({ text: other ? tr("setAiOtherHint") : preset.needsKey ? tr("setAiNeedsKey") : tr("setAiNoKey") });
-  if (!other && !preset.needsKey) el.createDiv({ text: tr("setAiLocalPhone") });
-  if (needsKey && use.state === "foreign")
-    el.createDiv({ cls: "mod-warning", text: tr("aiKeyForeign", { host: use.host, name: presetName(preset) }) });
-  if (needsKey && use.state === "unconfirmed") {
-    const box = el.createDiv({ cls: "mod-warning", text: `${tr("aiKeyUnconfirmed", { host: use.host })} ` });
+  const hint = presetHint(preset, use, needsKey);
+  for (const line of hint.lines) el.createDiv({ text: line });
+  if (hint.warning) el.createDiv({ cls: "mod-warning", text: hint.warning });
+  if (hint.unconfirmed) {
+    const box = el.createDiv({ cls: "mod-warning", text: `${hint.unconfirmed} ` });
     box.createEl("button", { text: tr("setAiConfirm") }).addEventListener("click", confirm);
   }
-  if (preset.url)
-    el.createEl("a", {
-      text: preset.needsKey ? tr("setAiGetKey") : tr("setAiGetProgram"),
-      href: preset.url,
-      attr: { target: "_blank", rel: "noopener" },
-    });
+  if (hint.link)
+    el.createEl("a", { text: hint.link.text, href: hint.link.url, attr: { target: "_blank", rel: "noopener" } });
 }
 
 function testRow(ctx: RowContext): Row {
@@ -48,8 +41,7 @@ function testRow(ctx: RowContext): Row {
         b.setButtonText(tr("setAiTestButton")).onClick(async () => {
           b.setDisabled(true).setButtonText(tr("setAiTestRunning"));
           out.setText("");
-          const preset = currentPreset(p.settings);
-          const r = await testConnection(p.ai(), p.aiKeyUse(), aiKeyNeeded(p.settings), presetName(preset));
+          const r = await p.testAi();
           out.setText(r.message);
           out.toggleClass("mod-warning", !r.ok);
           out.toggleClass("mod-success", r.ok);

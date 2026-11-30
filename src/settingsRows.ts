@@ -1,8 +1,8 @@
 // Building blocks of the settings tab (src/settingsTab.ts): row types, recipe folder, secrets, folder suggestions.
-import { AbstractInputSuggest, App as ObsidianApp, Notice, normalizePath, Setting, TFolder } from "obsidian";
+import { AbstractInputSuggest, App as ObsidianApp, normalizePath, Setting, TFolder } from "obsidian";
 import type BetterCookingPlugin from "./main";
 import { DEFAULT_FOLDER, cleanFolder, folderMissing } from "./folder";
-import { trySetSecret } from "./secretStore";
+import { storeSecret } from "./secretSave";
 import { tr } from "./i18n";
 
 /** One row: name and description for rendering and search, `render` adds the controls (what it returns is ignored: a
@@ -70,7 +70,6 @@ export function secretRow(
   /** Called after a value was saved or removed (`""`). */
   after?: (value: string) => void,
 ): Row {
-  const st = ctx.app.secretStorage;
   return {
     name,
     desc: description,
@@ -84,10 +83,7 @@ export function secretRow(
         remove?.toggle(stored);
       };
       const store = (value: string, notice?: string) => {
-        if (trySetSecret(st, id, value, after)) {
-          if (notice) new Notice(notice);
-        } else if (value) new Notice(tr("setSecretFailed", { name }));
-        void ctx.plugin.save({});
+        storeSecret(ctx.plugin, id, name, value, after, notice);
         describe();
         ctx.refresh();
       };

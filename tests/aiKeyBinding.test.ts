@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { aiRequest, type AiSettings } from "../src/ai";
-import { keyOrigin, keyUse, prefixContradicts } from "../src/aiKeyBinding";
+import { candidateKeyUse, keyOrigin, keyUse, prefixContradicts } from "../src/aiKeyBinding";
 import { trySetSecret } from "../src/secretStore";
 
 const mistral: AiSettings = { provider: "openai", endpoint: "https://api.mistral.ai/v1", model: "m" };
@@ -109,5 +109,50 @@ describe("saving a secret", () => {
     expect(trySetSecret(broken, "id", "v", () => calls.push("after"))).toBe(false);
     expect(trySetSecret(broken, "id", "", () => calls.push("after"))).toBe(false);
     expect(calls).toEqual([]);
+  });
+});
+
+describe("candidateKeyUse: the key for a provider that is not saved yet (first-start guide)", () => {
+  const ai = (endpoint: string, provider: "openai" | "anthropic" = "openai") => ({ provider, endpoint, model: "m" });
+  const OPENAI = "https://api.openai.com/v1";
+  it("a typed key goes to the candidate's address, whatever is saved", () => {
+    expect(candidateKeyUse("old", "https://api.mistral.ai", ai(OPENAI), "openai", " typed ")).toEqual({
+      key: "typed",
+      state: "ok",
+      host: "https://api.openai.com",
+    });
+  });
+  it("the saved key counts when it is bound to the same origin, also with another case or the default port", () => {
+    for (const bound of ["https://api.openai.com", "HTTPS://API.OpenAI.com"])
+      expect(candidateKeyUse("k", bound, ai(OPENAI), "openai", "").state).toBe("ok");
+    expect(
+      candidateKeyUse("k", "https://api.openai.com", ai("https://API.openai.com:443/v1"), "openai", "").state,
+    ).toBe("ok");
+  });
+  it("a key bound to another origin is foreign and not sent", () => {
+    const use = candidateKeyUse("k", "https://api.mistral.ai", ai(OPENAI), "openai", "");
+    expect(use).toMatchObject({ key: null, state: "foreign", host: "https://api.mistral.ai" });
+  });
+  it("http is not https", () => {
+    expect(candidateKeyUse("k", "https://localhost:1234", ai("http://localhost:1234/v1"), "lmstudio", "").state).toBe(
+      "foreign",
+    );
+    expect(candidateKeyUse("k", "http://localhost:1234", ai("https://localhost:1234/v1"), "lmstudio", "").state).toBe(
+      "foreign",
+    );
+  });
+  it("an unbound key with a chosen provider is unconfirmed and not sent", () => {
+    expect(candidateKeyUse("k", null, ai(OPENAI), "openai", "")).toMatchObject({ key: null, state: "unconfirmed" });
+  });
+  it("an unbound key without a chosen provider is bound silently, unless its prefix names another provider", () => {
+    expect(candidateKeyUse("k", null, ai(OPENAI), "", "")).toMatchObject({
+      key: "k",
+      state: "ok",
+      bindTo: "https://api.openai.com",
+    });
+    expect(candidateKeyUse("sk-ant-x", null, ai(OPENAI), "", "").state).toBe("unconfirmed");
+  });
+  it("no saved key and nothing typed", () => {
+    expect(candidateKeyUse(null, null, ai(OPENAI), "openai", "").state).toBe("none");
   });
 });

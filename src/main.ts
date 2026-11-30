@@ -16,7 +16,7 @@ import { rememberCoverUrl } from "./coverMemory";
 import { RecipeDeleter } from "./deleteService";
 import { RecipeEditor } from "./recipeEditService";
 import { moveCover, pruneCovers } from "./refetch";
-import type { Page } from "./ui/pages";
+import { OpenRequests, openView, type OpenStart } from "./openRequest";
 import { importLocally, savedMessage } from "./localImport";
 import { readPageLocally, readExtraProperties } from "./extraProperties";
 import { detectSource, type Detection, type Kind } from "./source";
@@ -35,9 +35,11 @@ import {
   type ActiveProcessor,
 } from "./processor";
 import { AI_KEY_ID, aiReady, type AiSettings } from "./ai";
-import { AI_KEY_HOST_STORAGE, keyOrigin, keyUse, type KeyUse } from "./aiKeyBinding";
-import { aiKeyNeeded } from "./aiPresets";
-import { importWithAi, translateWithAi } from "./aiImport";
+import { AI_KEY_HOST_STORAGE, candidateKeyUse, keyOrigin, keyUse, type KeyUse } from "./aiKeyBinding";
+import { aiKeyNeeded, currentPreset, presetName } from "./aiPresets";
+import type { TestResult } from "./aiTest";
+import type { AiFields } from "./setup";
+import { importWithAi, testConnection, translateWithAi } from "./aiImport";
 import { socialRoute } from "./socialFlow";
 import { startJob } from "./jobStart";
 import { upsertJob } from "./improve";
@@ -49,6 +51,7 @@ import { ImportSync, deviceId } from "./importSyncService";
 import { ImproveService } from "./improveService";
 import { TimerService } from "./timerService";
 import { WhatsNewState } from "./whatsNewService";
+import { SetupService } from "./setupService";
 import { isNewInstall } from "./installState";
 import { LOCAL_KEYS } from "./localKeys";
 import { RELEASES } from "./strings/whatsNew";
@@ -72,6 +75,10 @@ export default class BetterCookingPlugin extends Plugin {
   timers = new TimerService(this);
   /** What is new after an update (#196), decided at start. */
   whatsNew!: WhatsNewState;
+  /** The first-start guide (#195). */
+  setup!: SetupService;
+  /** What the view that opens next is asked to show (#195). */
+  requests = new OpenRequests();
   settings: Settings = { ...DEFAULTS };
   /** Merges an externally changed data.json and refreshes the views (#90). */
   settingsViews = new SettingsViews(this);
@@ -84,10 +91,12 @@ export default class BetterCookingPlugin extends Plugin {
     this.applyLanguage();
     // A new installation has no data.json and no device-local value of an earlier version (src/installState.ts).
     const hasSettings = saved != null;
+    const newInstall = isNewInstall(hasSettings, (k) => this.app.loadLocalStorage(k) as unknown);
+    this.setup = new SetupService(this, newInstall);
     this.whatsNew = new WhatsNewState({
       store: localStore(this.app, LOCAL_KEYS.whatsNewSeen),
       current: this.manifest.version,
-      newInstall: isNewInstall(hasSettings, (k) => this.app.loadLocalStorage(k) as unknown),
+      newInstall,
       enabled: this.settings.showWhatsNew,
       releases: RELEASES,
     });
@@ -128,18 +137,17 @@ export default class BetterCookingPlugin extends Plugin {
     this.improve.stop();
   }
 
-  async open(start?: { importRecipe?: boolean; page?: Page; recipe?: string; whatsNew?: boolean }) {
-    const existing = this.app.workspace.getLeavesOfType(VIEW_TYPE)[0];
-    const leaf = existing ?? this.app.workspace.getLeaf("tab");
-    if (!existing) await leaf.setViewState({ type: VIEW_TYPE, active: true });
-    await this.app.workspace.revealLeaf(leaf);
-    if (!(leaf.view instanceof BetterCookingView)) return;
-    if (start?.importRecipe) leaf.view.openImport();
-    if (start?.whatsNew) leaf.view.openWhatsNew();
-    if (start?.page) leaf.view.goTo(start.page);
-    // A timer or notification of a deleted recipe: say so instead of showing nothing.
-    if (start?.recipe && !this.app.vault.getAbstractFileByPath(start.recipe)) new Notice(tr("deleteGone"));
-    else if (start?.recipe) leaf.view.goTo("overview", start.recipe);
+  /** Opens the view; `start` is what to show (it reaches the view before it loads, see src/openRequest.ts). */
+  async open(start?: OpenStart) {
+    const ws = this.app.workspace;
+    const existing = ws.getLeavesOfType(VIEW_TYPE)[0];
+    await openView(this.requests, start, {
+      existing,
+      create: () => ws.getLeaf("tab"),
+      setViewState: (leaf) => leaf.setViewState({ type: VIEW_TYPE, active: true }),
+      reveal: (leaf) => ws.revealLeaf(leaf),
+      loaded: (leaf) => (leaf.view instanceof BetterCookingView ? leaf.view : null),
+    });
   }
 
   async save(fresh: Partial<Settings>) {
@@ -212,17 +220,35 @@ export default class BetterCookingPlugin extends Plugin {
     };
   }
 
-  /** The saved AI key and whether it may go to the address now in the settings (bound to its host, #197). */
-  aiKeyUse(): KeyUse {
-    const use = keyUse(
-      this.secret(AI_KEY_ID),
-      this.app.loadLocalStorage(AI_KEY_HOST_STORAGE),
-      this.ai(),
-      this.settings.aiPreset,
-    );
+  /**
+   * The saved AI key and whether it may go to the address now in the settings (bound to its host, #197); or to another
+   * address (`ai`, `preset`: a candidate the first-start guide tests before it saves anything).
+   */
+  aiKeyUse(ai: AiSettings = this.ai(), preset: string = this.settings.aiPreset): KeyUse {
+    const use = keyUse(this.secret(AI_KEY_ID), this.app.loadLocalStorage(AI_KEY_HOST_STORAGE), ai, preset);
     // A key from before the binding, with no provider chosen yet (settings from before presets): the address it was set up with.
     if (use.bindTo) this.app.saveLocalStorage(AI_KEY_HOST_STORAGE, use.bindTo);
     return use;
+  }
+
+  /**
+   * The connection test (#197), one tiny request, only on the user's click: for the settings now, or for a candidate that
+   * is not saved (`key`: a key typed but not saved; without one the saved key goes only to the origin it is bound to).
+   * Used by the settings tab and the first-start guide.
+   */
+  testAi(candidate?: { fields: AiFields; key: string }): Promise<TestResult> {
+    const f = candidate?.fields ?? this.settings;
+    const ai = { provider: f.aiProvider, endpoint: f.aiEndpoint, model: f.aiModel };
+    const use = candidate
+      ? candidateKeyUse(
+          this.secret(AI_KEY_ID),
+          this.app.loadLocalStorage(AI_KEY_HOST_STORAGE),
+          ai,
+          f.aiPreset,
+          candidate.key,
+        )
+      : this.aiKeyUse();
+    return testConnection(ai, use, aiKeyNeeded(f), presetName(currentPreset(f)));
   }
 
   /** The key to send to the AI; null if there is none or it belongs to another provider. */

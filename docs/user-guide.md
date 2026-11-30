@@ -50,6 +50,18 @@ Repeat on every device. Your recipe notes sync with whatever syncs your vault (O
 
 ## First start
 
+The first time you open the recipe view, a guide opens instead of the empty overview (existing users see it once after the update that brought it). It takes a minute and every step can be skipped:
+
+1. **Welcome:** a sentence on what Better Cooking does and the **Language** of the interface.
+2. **Your recipes:** the **Recipe folder**. The folders of your vault are listed with the number of recipe notes in them, the one with the most first; the folder that is set now says how many recipes it holds ("Your recipe folder: Recipes, 34 recipes"). The folder you pick is applied with **Next**. If the folder does not exist yet, **Create and use the folder** creates it. Here you also choose the **Language of new notes**.
+3. **How should recipes be added?** Three cards, in plain words. **Without AI:** recipe websites with recipe data are read by the plugin, captions and pasted text by simple rules; free, nothing leaves your device except loading the page. **Your own AI:** any provider with your own key; you pay the provider or use its free tier, and the recipe text goes there. **Claude or GitHub:** a processor, a Claude routine or a GitHub Action you already use; it needs tokens, so the card links to [Processors](#processors) and opens the settings. The card that matches your current settings says **Current**. Choosing **Without AI** yourself while another way is set up writes the processor "None": your tokens and key stay saved, but imports no longer use them.
+4. **Your own AI** (only if you chose it): pick the provider, paste the key (it is stored on this device only and never shown again), and press **Test**. Test sends one tiny request to the provider you chose and saves nothing; nothing is sent or saved before you click. **Use this AI** saves provider, model and key and makes it the way of importing, only if a key (unless none is needed) and a model are there; **Later** and **Back** save nothing. If the way you use already means your own AI (for example Automatic with an AI set up), it stays as it is. An existing setup is shown ("Set up now: OpenAI, key saved.").
+5. **Your first recipe:** **Paste a link** opens the normal import, **Add an example recipe** creates a small tomato soup in your recipe folder in the language of new notes (it never overwrites a note, and you can delete it any time) and opens it, or **Start with an empty folder**. A short list says where to find the shopping list, the meal plan, timers and settings.
+
+**Skip** moves on to the next step, **Back** returns, **Skip setup** or **Done** (or leaving the page in any other way) closes the guide; it does not open by itself again. It stays per vault, so your other devices do not show it again. To see it again, run the command **Run the setup again** or press **Run the setup again** in Settings → Better Cooking. The guide writes only the settings you see in it, the example recipe and, when you press the button, the recipe folder.
+
+Without the guide, the same steps by hand:
+
 1. Open the chef's hat icon in the left sidebar, or run the command **Open recipes**.
 2. Settings → **Recipe folder**: choose the folder with your recipe notes. The default is `Recipes`. An empty or missing folder is fine; the first import creates it.
 3. Optional: set **Language** (the interface) and **Language of new notes** (what the plugin writes into notes). Both default to Obsidian's language.
@@ -300,7 +312,7 @@ The shopping list and the meal plan keep their file: once a note exists, changin
 
 ## What is new after an update
 
-After an update with news, a short hint appears at the top of the overview: "Better Cooking 1.1.0: what's new". **Show** lists the highlights of every version since the last one you saw, with a link to the full changelog on GitHub (it opens only when you click it). Closing the hint or the list remembers the version on this device (per vault and device), so you see it once per device. A beta counts as its release, so the final release shows nothing again. A new installation shows no hint. The texts ship with the plugin; nothing is loaded from the internet. Turn the hint off under **Show what's new after updates** in the settings; the command **Show what's new** in the command palette always opens the list.
+After an update with news, a short hint appears at the top of the overview: "Better Cooking 1.1.0: what's new". **Show** lists the highlights of every version since the last one you saw, with a link to the full changelog on GitHub (it opens only when you click it). Closing the hint or the list remembers the version on this device (per vault and device), so you see it once per device. A beta counts as its release, so the final release shows nothing again. A new installation shows no hint. While the [first-start guide](#first-start) is due, the hint waits and comes once you have left the guide. The texts ship with the plugin; nothing is loaded from the internet. Turn the hint off under **Show what's new after updates** in the settings; the command **Show what's new** in the command palette always opens the list.
 
 ## Settings
 
@@ -314,6 +326,7 @@ Settings → Better Cooking. Some rows only appear when they matter: **Instant f
 | **Colors**                              | Better Cooking (default, adjustable with the Style Settings plugin), Calm, or Obsidian theme.                                                                                   |
 | **Show what's new after updates**       | On (default): after an update with news, a hint at the top of the overview, once. The command **Show what's new** opens the list at any time.                                   |
 | **Open on startup**                     | Opens the recipe view when Obsidian starts.                                                                                                                                     |
+| **First-start guide**                   | The button **Run the setup again** opens the first-start guide again (also the command **Run the setup again**). See [First start](#first-start).                               |
 | **Language of new notes**               | Language of field names, status values and headings that the plugin writes, and of the shopping list and the plan: like the interface, German or English. Both are always read. |
 | **Own field names**                     | Maps a field to a name you already use, one `fieldId: name` per line, for example `category: tags`.                                                                             |
 | **Shopping list**                       | Path of the shopping list note. Empty: automatic (an existing default note is kept).                                                                                            |
