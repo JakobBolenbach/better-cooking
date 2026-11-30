@@ -2871,27 +2871,21 @@ settings:
 }
 
 /* ---------- What can I cook? (#198) ---------- */
-.rz-uebersicht.rz-da {
-  max-width: 760px;
-}
-.rz-da .rz-ue-titelzeile {
-  justify-content: flex-start;
-}
-.rz-da .rz-ek-titel {
-  flex: 1;
-  min-width: 0;
-  font-size: 30px;
-}
+/* Width and title row as on the shopping list page (rules below). */
 .rz-da .rz-da-intro {
   margin: 0 0 16px;
   color: var(--k-tinte-weich);
+}
+.rz-da .rz-da-hinweis {
+  margin: 6px 0 0;
 }
 .rz-da .rz-da-zahl {
   margin: 18px 0 10px;
   font-weight: 600;
 }
-.rz-da-zahl:empty {
-  display: none;
+/* An empty count stays in the page (a live region must exist before it speaks), only without room. */
+.rz-da .rz-da-zahl:empty {
+  margin: 0;
 }
 .rz-da-liste {
   list-style: none;
@@ -2913,14 +2907,10 @@ settings:
 }
 .rz-root .rz-da-titel {
   align-self: flex-start;
-  border: none;
-  height: auto;
   color: var(--k-tinte);
-  font: inherit;
   font-size: 17px;
   font-weight: 600;
   text-align: left;
-  cursor: pointer;
   overflow-wrap: anywhere;
 }
 .rz-root .rz-da-titel:hover {
@@ -2937,30 +2927,28 @@ settings:
   color: var(--k-tinte-weich);
   overflow-wrap: anywhere;
 }
-.rz-da-karte > div {
+.rz-da-aktion {
   margin-top: 6px;
 }
-.rz-da-erledigt {
-  margin-top: 6px;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--k-tinte-weich);
+.rz-da-aktion [aria-disabled="true"] {
+  cursor: default;
+  opacity: 0.75;
 }
 
 /* ---------- Shopping list page (issue #64) ---------- */
-.rz-uebersicht.rz-einkauf {
+.rz-uebersicht:is(.rz-einkauf, .rz-da) {
   max-width: 760px;
 }
-.rz-einkauf .rz-ue-titelzeile {
+:is(.rz-einkauf, .rz-da) .rz-ue-titelzeile {
   justify-content: flex-start;
 }
-.rz-einkauf .rz-ek-titel {
+:is(.rz-einkauf, .rz-da) .rz-ek-titel {
   flex: 1;
   min-width: 0;
   font-size: 30px;
 }
 @container rz (min-width: 860px) {
-  .rz-einkauf .rz-ek-titel {
+  :is(.rz-einkauf, .rz-da) .rz-ek-titel {
     font-size: 34px;
   }
 }

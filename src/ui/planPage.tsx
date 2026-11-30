@@ -77,7 +77,7 @@ export function PlanPage(p: {
   const { dialog, undo } = p.ui;
   return (
     <div class="rz-uebersicht rz-einkauf rz-plan" ref={root}>
-      <PageTitle title={tr("pagePlan")} noteLabel={tr("planOpenNote")} onBack={p.onBack} onOpenNote={p.onOpenNote} />
+      <PageTitle title={tr("pagePlan")} note={{ label: tr("planOpenNote"), onOpen: p.onOpenNote }} onBack={p.onBack} />
       {p.conflict}
       <div class="rz-sr" role="status" aria-live="polite" aria-atomic="true">
         {said}

@@ -1,91 +1,222 @@
 // "What can I cook with what I have at home?" (#198): the user types what is there right now, and the own recipes are
-// ranked by how much of them is covered, with what is missing. No pantry to keep, no AI, nothing leaves the device.
-// Ingredients are compared by their key (src/ingredientKey.ts, the one of the shopping list): a word typed matches a
-// word of the recipe's line, or the end of a compound ("Mehl" covers "Weizenmehl", "Dinkelmehl" does not). Salt, pepper,
-// water and cooking oil count as there; an optional line is never missing; a line with alternatives ("frische Hefe oder
-// Trockenhefe") is there when one of them is. Pure, tests in tests/cookFromHome.test.ts.
+// ranked by how little is missing, with what is missing. No pantry to keep, no AI, nothing leaves the device.
+//
+// The rule is the one of the shopping list (src/ingredientKey.ts): when in doubt, two names are different, because a
+// line counted as "there" is not bought. Words are compared one by one in their order, each as `ingredientKey` writes a
+// single word (lower case, no umlauts, endings cut). A typed item covers a line when its last word (the ingredient) is a
+// word of the line and nothing around it changes the kind: "sour cream" is no cream, "tomato paste" no tomatoes. A German
+// compound is the same ingredient only when its first part is a known sort ("Weizenmehl" is "Mehl", "Kirschtomaten" are
+// "Tomaten"); otherwise it is another one ("Knoblauch" is no "Lauch", "Kokosmilch" no "Milch", "Dinkelmehl" no "Mehl").
+// Salt, pepper, water and cooking oil count as there, by their whole name ("sesame oil" and "bell peppers" do not). A
+// line can hold several ingredients ("Butter und Salz": both needed) or alternatives ("frische Hefe oder Trockenhefe":
+// one is enough); optional lines and groups are never needed. Pure, tests in tests/cookFromHome.test.ts.
 import { isEquipment } from "./cooking";
 import { ingredientKey } from "./ingredientKey";
 import { itemFromLine } from "./shopping";
 import type { IngredientGroup } from "./types";
 
-/** Words a key may carry that say nothing about the ingredient ("Salz und Pfeffer"). */
-const FILLER = new Set(["und", "and", "oder", "or", "etwas", "some", "frisch", "fresh", "gemahlen", "ground"]);
+/** One word as `ingredientKey` writes it. */
+const norm = (w: string): string => ingredientKey(w).trim();
+const normSet = (words: string[]) => new Set(words.map(norm).filter(Boolean));
 
-/** Ingredients everybody has: salt, pepper, water and cooking oil (keys as `ingredientKey` makes them). Special oils are not. */
-const BASIC = new Set([
-  "salz",
-  "pfeffer",
-  "wasser",
-  "ol",
-  "olivenol",
-  "rapsol",
-  "sonnenblumenol",
-  "pflanzenol",
-  "speiseol",
-  "salt",
-  "pepper",
-  "water",
-  "oil",
+/** Words that say nothing about the ingredient. */
+const FILLER = normSet(["etwas", "some", "ca", "about", "type", "typ"]);
+
+/** Where the name of an ingredient ends ("Tomaten aus der Dose", "tomatoes in juice"). */
+const PREPOSITIONS = normSet([
+  "aus",
+  "von",
+  "vom",
+  "mit",
+  "im",
+  "für",
+  "zum",
+  "zur",
+  "of",
+  "from",
+  "with",
+  "for",
+  "in",
 ]);
 
-/** A line that is not needed to cook the recipe. */
-const OPTIONAL = /\b(optional|nach belieben|nach geschmack|to taste|if desired|falls vorhanden)\b/i;
+/** A word before the ingredient that makes another one of it: "sour cream", "coconut milk", "saure Sahne". */
+const KIND_CHANGERS = normSet([
+  ...["sour", "coconut", "peanut", "almond", "oat", "soy", "rice", "sesame", "truffle", "tonic", "condensed"],
+  ...["evaporated", "powdered", "icing", "cream", "cottage", "goat", "saure", "kondensierte"],
+]);
 
-/** The alternatives of a line: "frische Hefe oder 0,8 g Trockenhefe" is two. */
-const alternatives = (line: string): string[] => line.split(/\s(?:oder|or)\s/i);
+/** A word after the ingredient that makes a product of it: "tomato paste", "chicken stock", "chili flakes". */
+const PRODUCTS = normSet([
+  ...["paste", "stock", "broth", "sauce", "juice", "powder", "flakes", "puree", "extract", "ketchup", "soup", "syrup"],
+  ...["vinegar", "jam", "mark", "saft", "pulver", "brühe", "soße"],
+]);
 
-/** The name of an ingredient without amount and without what follows a comma or a bracket ("Mehl Type 00, bis 15 % Eiweiß"). */
-const nameOf = (part: string): string =>
-  itemFromLine(part, "")
+/** The first parts of a German compound that keep the ingredient: "Weizenmehl" is "Mehl", "Schlagsahne" is "Sahne". */
+const SORTS: [string, string[]][] = [
+  ["Mehl", ["weizen"]],
+  ["Tomate", ["kirsch", "cocktail", "rispen", "strauch", "fleisch", "dosen", "roma"]],
+  ["Zwiebel", ["gemüse", "haushalts", "speise"]],
+  ["Sahne", ["schlag", "koch"]],
+  ["Milch", ["voll", "frisch"]],
+  ["Käse", ["reibe"]],
+  ["Hefe", ["trocken"]],
+  ["Zucker", ["kristall"]],
+  ["Kartoffel", ["speise"]],
+  ["Paprika", ["spitz", "gemüse"]],
+  ["Hackfleisch", ["rinder", "schweine"]],
+];
+
+/** A word without the endings `ingredientKey` cuts only off longer words ("hefe", but "trockenhef"). */
+const tail = (w: string) => w.replace(/(?:en|e|n)$/, "");
+
+const SORT_HEADS = SORTS.map(([head, firsts]) => ({
+  head: tail(norm(head)),
+  firsts: firsts.map((f) => f.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()),
+}));
+
+/** The ingredient a word stands for: a known sort of a compound is its base ("weizenmehl" → "mehl"). */
+function base(word: string): string {
+  const w = tail(word);
+  for (const s of SORT_HEADS) if (s.firsts.some((f) => w === f + s.head)) return s.head;
+  return w;
+}
+
+const same = (a: string, b: string) => {
+  const x = base(a);
+  return x.length > 0 && x === base(b);
+};
+
+/** The words of an ingredient's name, in order: up to a preposition, without numbers and filler. */
+function wordsOf(name: string): string[] {
+  const out: string[] = [];
+  for (const raw of name.split(/\s+/)) {
+    const w = norm(raw);
+    if (!w) continue;
+    if (PREPOSITIONS.has(w)) break;
+    if (!/^\d/.test(w) && !FILLER.has(w)) out.push(w);
+  }
+  return out;
+}
+
+/** The name of an ingredient without amount, and without what follows a comma or a bracket ("Mehl Type 00, bis 15 %"). */
+const nameOf = (text: string): string =>
+  itemFromLine(text, "")
     .name.split(/,\s|\s\(/)[0]
     .trim();
 
-/** Words of an ingredient's key without filler: what is compared. */
-const wordsOf = (part: string): string[] =>
-  ingredientKey(nameOf(part))
-    .split(" ")
-    .filter((w) => w && !FILLER.has(w));
+/** Salt, pepper, water and cooking oil, as whole names, and the words that may stand with them. */
+const BASIC_NAMES = [
+  ...["Salz", "Meersalz", "Jodsalz", "Pfeffer", "Wasser", "Öl", "Olivenöl", "Rapsöl", "Sonnenblumenöl"],
+  ...["Pflanzenöl", "Speiseöl", "neutrales Öl", "salt", "sea salt", "kosher salt", "pepper", "black pepper"],
+  ...["white pepper", "water", "oil", "olive oil", "vegetable oil", "neutral oil", "canola oil", "sunflower oil"],
+  "cooking oil",
+];
+const BASIC_WITH = normSet([
+  ...["schwarz", "weiß", "frisch", "gemahlen", "grob", "fein", "lauwarm", "warm", "kalt", "heiß", "extra", "vergine"],
+  ...["nativ", "black", "white", "ground", "freshly", "fresh", "coarse", "fine", "lukewarm", "cold", "hot", "virgin"],
+]);
+const basicKey = (words: string[]) =>
+  words
+    .filter((w) => !BASIC_WITH.has(w))
+    .sort()
+    .join(" ");
+const BASICS = new Set(BASIC_NAMES.map((n) => basicKey(wordsOf(n))));
 
-/** How a missing line is named: its alternatives' names, each once ("frische Hefe / Trockenhefe"). */
-const shownName = (line: string): string => [...new Set(alternatives(line).map(nameOf).filter(Boolean))].join(" / ");
-
-/**
- * Is the line one of the basics: an alternative of at most three words with a basic among them ("lauwarmes Wasser",
- * "Salz und Pfeffer", "Olivenöl extra vergine", "Wasser, nach Bedarf")?
- */
-export function isBasic(line: string): boolean {
-  return alternatives(line).some((part) => {
-    const words = wordsOf(part);
-    return words.length > 0 && words.length <= 3 && words.some((w) => BASIC.has(w));
-  });
+/** One ingredient of a line: its name as shown and its words. */
+interface Ingredient {
+  name: string;
+  words: string[];
+  basic: boolean;
 }
 
-/** What the user typed, as the words of each ingredient: split at commas, semicolons, new lines, "und", "and", "+" and "/". */
+/** One ingredient a line needs, with its alternatives ("frische Hefe oder Trockenhefe"). */
+interface Part {
+  alts: Ingredient[];
+  basic: boolean;
+}
+
+const ingredient = (text: string): Ingredient => {
+  const name = nameOf(text);
+  const words = wordsOf(name);
+  return { name, words, basic: words.length > 0 && BASICS.has(basicKey(words)) };
+};
+
+/** Does the text name a thing: a capital word (a German noun), or, in a line without capitals, any word? */
+const namesThing = (text: string, capitals: boolean) =>
+  !capitals || /(?:^|\s)\p{Lu}/u.test(text.replace(/^[\d\s.,/½¼¾-]+/, ""));
+
+/**
+ * Pieces of a line split at "und"/"and"/"&": a piece that names no thing ("rote und gelbe Paprika", "Kirschtomaten,
+ * rote und gelbe") belongs to its neighbour, so only ingredients of their own are split off.
+ */
+function joinedPieces(text: string): string[] {
+  const capitals = /\p{Lu}/u.test(text);
+  const tokens = text.split(/(\s(?:und|and|&)\s)/u);
+  const out: string[] = [];
+  let pending = "";
+  for (let k = 0; k < tokens.length; k += 2) {
+    const sep = k > 0 ? tokens[k - 1] : "";
+    const piece = tokens[k];
+    if (namesThing(piece, capitals)) {
+      out.push(pending + piece);
+      pending = "";
+    } else if (out.length && !pending) out[out.length - 1] += sep + piece;
+    else pending += piece + (tokens[k + 1] ?? "");
+  }
+  if (pending) out.push(pending.replace(/\s(?:und|and|&)\s$/u, ""));
+  return out;
+}
+
+/**
+ * The ingredients of a line. With "oder"/"or" every item is an alternative ("Spaghetti, Penne oder Fusilli"); otherwise
+ * "und", "and", "&" and a comma before a capital join ingredients that are all needed ("Butter und Salz").
+ */
+function partsOf(line: string): Part[] {
+  const text = line.replace(/\s*\([^)]*\)/g, "");
+  const groups = /\s(?:oder|or)\s/u.test(text)
+    ? [text.split(/\s(?:oder|or)\s|,\s(?=\p{Lu})/u)]
+    : text
+        .split(/,\s(?=\p{Lu})/u)
+        .flatMap(joinedPieces)
+        .map((p) => [p]);
+  return groups
+    .map((g) => g.map(ingredient).filter((i) => i.words.length > 0))
+    .filter((alts) => alts.length > 0)
+    .map((alts) => ({ alts, basic: alts.some((a) => a.basic) }));
+}
+
+/** Is the line nothing but basics ("Salz und Pfeffer", "lauwarmes Wasser")? */
+export function isBasic(line: string): boolean {
+  const parts = partsOf(line);
+  return parts.length > 0 && parts.every((p) => p.basic);
+}
+
+/** What the user typed, as the words of each item: split at commas, semicolons, new lines, and/und, or/oder, "+" and "/". */
 export function haveFrom(input: string): string[][] {
   return input
-    .split(/[,;\n/+]|\s(?:und|and)\s/i)
+    .split(/[,;\n/+]|\s(?:und|and|oder|or)\s/i)
     .map((part) => part.trim())
     .filter(Boolean)
-    .map(wordsOf)
+    .map((part) => wordsOf(nameOf(part)))
     .filter((w) => w.length > 0);
 }
 
 /**
- * The word without a last ending: `ingredientKey` cuts endings only off longer words ("hefe", but "trockenhef"; "sahn",
- * but "schlagsah"), so the end of a compound is compared without them on both sides.
+ * Does the item at home cover the ingredient? Its last word is a word of the ingredient, and no word that changes the
+ * kind stands before it on one side only, and no word after it makes a product of it.
  */
-const stem = (w: string) => w.replace(/(?:en|e|n|s)$/, "");
-
-/** Is `h` the word `l`, or the end of the compound `l` (three letters at least)? */
-const sameOrEnd = (h: string, l: string): boolean => {
-  if (l === h) return true;
-  const a = stem(h);
-  return a.length >= 3 && l.length > a.length && (l.endsWith(a) || stem(l).endsWith(a));
-};
-
-/** Does one thing at home cover the line: every word typed is a word of the line, or the end of one of its compounds? */
-const covers = (have: string[], line: string[]): boolean => have.every((h) => line.some((l) => sameOrEnd(h, l)));
+function covers(have: readonly string[], words: readonly string[]): boolean {
+  const head = have[have.length - 1];
+  const before = have.length > 1 ? have[have.length - 2] : undefined;
+  return words.some((w, i) => {
+    if (!same(head, w)) return false;
+    const prev = i > 0 ? words[i - 1] : undefined;
+    const next = words[i + 1];
+    if (prev && KIND_CHANGERS.has(prev) && prev !== before) return false;
+    if (before && KIND_CHANGERS.has(before) && before !== prev) return false;
+    return !(next && PRODUCTS.has(next));
+  });
+}
 
 export interface CookMatch {
   path: string;
@@ -93,7 +224,7 @@ export interface CookMatch {
   /** Lines of the recipe that are needed (not basic, not optional) and how many of them are at home. */
   need: number;
   have: number;
-  /** Names of the needed lines that are missing, as the shopping list writes them, each once. */
+  /** Names of the needed ingredients that are missing, each once. */
   missing: string[];
   /** Keys "group-line" of the lines not to buy (at home, basic or optional): `skip` of the shopping list. */
   skip: string[];
@@ -104,16 +235,18 @@ export interface CookRecipe {
   title: string;
   ingredients: IngredientGroup[];
   importState?: string;
+  status?: string;
 }
 
-/** A needed line of a recipe, worked out once: its key, the words of its alternatives, and its name when missing. */
+/** A needed line of a recipe, worked out once: its key and the ingredients it needs (basics left out). */
 interface NeededLine {
   key: string;
-  parts: string[][];
-  name: string;
+  parts: Part[];
+  /** Shown when the line has no name of its own to show. */
+  raw: string;
 }
 
-/** A recipe prepared for matching: the keys work out once per list of recipes, not at every key typed. */
+/** A recipe prepared for matching: the words are worked out once per list of recipes, not at every key typed. */
 export interface PreparedRecipe {
   path: string;
   title: string;
@@ -122,54 +255,89 @@ export interface PreparedRecipe {
   free: string[];
 }
 
-/** The recipes prepared for `cookFromHome`; failure notes are left out. */
+/** A line that is not needed to cook the recipe, or a group of such lines. */
+const OPTIONAL = /\b(optional|nach belieben|nach geschmack|to taste|if desired|falls vorhanden)\b/i;
+
+/** The recipes prepared for `cookFromHome`; failure notes and discarded recipes are left out. */
 export function prepareRecipes(recipes: readonly CookRecipe[]): PreparedRecipe[] {
   return recipes
-    .filter((r) => r.importState !== "fehler")
+    .filter((r) => r.importState !== "fehler" && r.status !== "verworfen")
     .map((r) => {
       const needed: NeededLine[] = [];
       const free: string[] = [];
       r.ingredients.forEach((g, gi) => {
         if (isEquipment(g.title)) return;
+        const optionalGroup = OPTIONAL.test(g.title ?? "");
         g.ingredients.forEach((line, zi) => {
           const key = `${gi}-${zi}`;
-          if (OPTIONAL.test(line) || isBasic(line)) free.push(key);
-          else needed.push({ key, parts: alternatives(line).map(wordsOf), name: shownName(line) });
+          const all = partsOf(line);
+          const basic = all.length > 0 && all.every((p) => p.basic);
+          if (optionalGroup || OPTIONAL.test(line) || basic) free.push(key);
+          else needed.push({ key, parts: all.filter((p) => !p.basic), raw: line.trim() });
         });
       });
       return { path: r.path, title: r.title, needed, free };
     });
 }
 
-/** One recipe against what is at home; undefined when nothing typed is in it or it needs nothing but basics. */
+const coveredBy = (have: readonly string[][], part: Part) =>
+  part.alts.some((a) => have.some((h) => covers(h, a.words)));
+
+/** One recipe against what is at home; undefined when no line of it is there. */
 export function matchRecipe(r: PreparedRecipe, have: readonly string[][]): CookMatch | undefined {
   const missing: string[] = [];
+  // The same ingredient in two lines ("Ei", "Eier") is named once.
+  const seen = new Set<string>();
   const skip = [...r.free];
   let got = 0;
   for (const line of r.needed) {
-    if (have.some((h) => line.parts.some((words) => covers(h, words)))) {
+    const open = line.parts.filter((p) => !coveredBy(have, p));
+    if (line.parts.length > 0 && open.length === 0) {
       got++;
       skip.push(line.key);
-    } else if (line.name && !missing.includes(line.name)) missing.push(line.name);
+      continue;
+    }
+    const names = open.map((p) => ({
+      name: [...new Set(p.alts.map((a) => a.name))].join(" / "),
+      key: p.alts.map((a) => a.words.map(base).join(" ")).join("|"),
+    }));
+    for (const n of names.length ? names : [{ name: line.raw, key: line.raw }])
+      if (n.name && !seen.has(n.key)) {
+        seen.add(n.key);
+        missing.push(n.name);
+      }
   }
   return got > 0 ? { path: r.path, title: r.title, need: r.needed.length, have: got, missing, skip } : undefined;
 }
 
 /**
- * The recipes that use something at home: the largest share of the recipe at home first (a small recipe that uses one
- * thing does not beat a large one that uses three), then the one missing least, then by title.
+ * Items typed with spaces only ("tomaten zwiebeln eier") are also taken word by word, except a word whose kind the
+ * word before changes or the word after makes a product ("sour cream" is no "cream", "chicken stock" no "chicken").
  */
-export function cookFromHome(recipes: readonly PreparedRecipe[], input: string, limit = 30): CookMatch[] {
-  const have = haveFrom(input);
-  if (!have.length) return [];
+function withSingleWords(have: string[][]): string[][] {
+  const singles = have.flatMap((h) =>
+    h.length < 2
+      ? []
+      : h.filter((_, i) => !(i > 0 && KIND_CHANGERS.has(h[i - 1])) && !PRODUCTS.has(h[i + 1] ?? "")).map((w) => [w]),
+  );
+  return [...have, ...singles];
+}
+
+/**
+ * The recipes that use something at home: the ones missing least first (what can be cooked now comes first), then the
+ * ones using most of what is there, then by title. All of them; the page shows the first ones.
+ */
+export function cookFromHome(recipes: readonly PreparedRecipe[], input: string): CookMatch[] {
+  const typed = haveFrom(input);
+  if (!typed.length) return [];
+  const have = withSingleWords(typed);
   return recipes
     .map((r) => matchRecipe(r, have))
     .filter((m): m is CookMatch => !!m)
     .sort(
       (a, b) =>
-        b.have / b.need - a.have / a.need ||
         a.missing.length - b.missing.length ||
+        b.have - a.have ||
         a.title.localeCompare(b.title, undefined, { sensitivity: "base" }),
-    )
-    .slice(0, limit);
+    );
 }

@@ -72,6 +72,52 @@ describe("What can I cook?", () => {
   });
 });
 
+describe("after shopping", () => {
+  it("the same button keeps the focus, says it is done, and the page announces it", async () => {
+    const p = await mount();
+    await type("eggs");
+    const button = g.button("Put what is missing on the shopping list");
+    button.focus();
+    await g.click("Put what is missing on the shopping list");
+    expect(document.activeElement).toBe(button);
+    expect(button.textContent).toBe("On the shopping list");
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    expect(g.root.querySelector(".rz-sr")?.textContent).toBe(
+      "What is missing for “Omelette” is on the shopping list now.",
+    );
+    await act(() => button.click());
+    expect(p.onShop).toHaveBeenCalledTimes(1);
+  });
+  it("other input that changes what is missing offers shopping again", async () => {
+    const p = await mount();
+    await type("eggs");
+    await g.click("Put what is missing on the shopping list");
+    await type("eggs, butter");
+    await g.click("Put what is missing on the shopping list");
+    expect(p.onShop).toHaveBeenLastCalledWith("Recipes/Omelette.md", 1, ["0-0", "0-2"]);
+  });
+  it("names the recipe of each button and describes the field with the hint", async () => {
+    await mount();
+    await type("eggs");
+    const button = g.button("Put what is missing on the shopping list");
+    expect(g.root.querySelector(`#${button.getAttribute("aria-describedby")}`)?.textContent).toBe("Omelette");
+    const field = g.root.querySelector<HTMLTextAreaElement>(".rz-da-feld textarea")!;
+    expect(g.root.querySelector(`#${field.getAttribute("aria-describedby")}`)?.textContent).toContain("Salt, pepper");
+    expect(field.labels?.[0].textContent).toBe("What I have");
+  });
+});
+
+describe("counts", () => {
+  it("one ingredient in the singular, and more results than shown are said", async () => {
+    const many = Array.from({ length: 32 }, (_, i) => recipe(`R${String(i).padStart(2, "0")}`, ["eggs"]));
+    await mount({ recipes: many });
+    await type("eggs");
+    expect(cards()).toHaveLength(30);
+    expect(g.root.querySelector(".rz-da-zahl")?.textContent).toBe("32 recipes fit, the first 30 are shown");
+    expect(cards()[0].textContent).toContain("1 of 1 ingredient there");
+  });
+});
+
 describe("in the App", () => {
   it("the navigation has the page under shopping list and meal plan, and it opens", async () => {
     await g.mount({ recipes: [soup, omelette] });

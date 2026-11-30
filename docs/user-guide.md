@@ -306,11 +306,12 @@ The shopping list and the meal plan keep their file: once a note exists, changin
 
 ## What can I cook?
 
-You are about to cook and do not want to go shopping first? Open **What can I cook?** from the sidebar (**Shopping & planning**) and type what you have at the moment, for example "tomatoes, onions, pasta, cream" (commas, new lines, "and" or "und" separate the items).
+You are about to cook and do not want to go shopping first? Open **What can I cook?** from the sidebar (**Shopping & planning**) and type what you have at the moment, for example "tomatoes, onions, pasta, cream" (commas, new lines, "and", "or" or spaces separate the items).
 
-- **Results:** your recipes that use something of it, the largest share already there first, with "3 of 5 ingredients there" and what is missing. A tap on the title opens the recipe.
-- **What counts:** salt, pepper, water and cooking oil are taken as there; optional lines ("optional", "to taste") never count as missing; a line with alternatives ("fresh yeast or dry yeast") is there when one of them is. A general word covers the specific ones ("flour" covers "wheat flour" and "spelt flour"), but two kinds stay apart ("spelt flour" does not cover "wheat flour"). Ingredients are compared like the shopping list compares them, German with German and English with English.
-- **Shopping:** **Put what is missing on the shopping list** adds the recipe's ingredients without what you have, the basics and the optional lines.
+- **Results:** your recipes that have something you have, the ones missing least first (what you can cook now comes first), with "3 of 5 ingredients there" and what is missing. A tap on the title opens the recipe. The first 30 are shown.
+- **What counts as there:** salt, pepper, water and cooking oil (olive oil, rapeseed oil and the like, not sesame or coconut oil); lines marked optional ("optional", "nach Belieben", "to taste") and optional groups never count as missing. A line with alternatives ("fresh yeast or dry yeast") is there when one of them is; a line with two ingredients ("butter and sugar") only when both are.
+- **When in doubt, not there:** a line counted as there is not bought, so the page compares carefully, like the shopping list. "Tomatoes" covers "chopped tomatoes" and "cherry tomatoes", "flour" covers "wheat flour" and the other way round, "cream" covers "whipping cream". But a different kind stays different: "flour" is no "spelt flour", "milk" no "coconut milk", "cream" no "sour cream", "tomatoes" no "tomato paste", "Lauch" no "Knoblauch". German is compared with German and English with English.
+- **Shopping:** **Put what is missing on the shopping list** adds the recipe's ingredients for the servings it is written for, without what you have, the basics and the optional lines. Changing what you typed offers it again.
 - **Private:** nothing is saved and nothing leaves your device; no AI is used.
 
 ## Share and print

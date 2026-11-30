@@ -6,6 +6,7 @@
 // URL parameters: ?lang=en&notizen=de&theme=dunkel&palette=obsidian|calm&rezept=<Name>&kochen=1&import=1&suche=…&versuch=1&leer=1&ordnerfehlt=1&auftrag=1&erstefassung=1
 // Obsidian mobile: ?mobil=1 (header, navigation bar over the view), &sicher=47,34,0,0 (safe areas top, bottom, left, right),
 // ?einkauf=1 opens the shopping list page with an example list (einkauf=leer: empty list), ?plan=1 the meal plan page (plan=leer: empty plan).
+// ?zuhause=1 opens "What can I cook?" (#198).
 // &tastatur=1 (on-screen keyboard while a text field has focus); ?statusleiste=1 (status bar of the desktop).
 import { h, render } from "preact";
 import fixture from "bc-fixture";
@@ -360,7 +361,13 @@ const start = (() => {
     attempt: q.has("versuch"),
     view: q.has("ansicht"),
     news: q.get("neu")?.startsWith("modal"),
-    page: q.has("einkauf") ? ("shopping" as const) : q.has("plan") ? ("plan" as const) : undefined,
+    page: q.has("einkauf")
+      ? ("shopping" as const)
+      : q.has("plan")
+        ? ("plan" as const)
+        : q.has("zuhause")
+          ? ("cook" as const)
+          : undefined,
   };
 })();
 let tapHintSeen = false;
