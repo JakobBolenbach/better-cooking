@@ -151,6 +151,7 @@ pnpm preview    # builds dev/preview.js; open dev/preview.html in a browser
 | `mobil=1`                                    | Imitates Obsidian mobile (header, navigation bar, safe areas); `tastatur=1` adds the on-screen keyboard. |
 | `rezept=<name>`                              | Opens a recipe; `kochen=1` starts cooking mode.                                                          |
 | `neu=1`, `neu=modal`                         | Hint on what is new after an update, and its page.                                                       |
+| `einrichtung=1`, `bestehend=1`               | First-start guide (`=imports`, `=ai` … for a step); `bestehend=1`: an existing user.                     |
 | `einkauf=1`, `plan=1`                        | Shopping list page and meal plan page with example data (`=leer` for an empty one).                      |
 | `import=1`, `auftrag=1`, `leer=1`, `suche=…` | Import dialog, an open job, an empty collection, a search.                                               |
 
