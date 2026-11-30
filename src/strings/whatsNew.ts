@@ -7,12 +7,16 @@ export const RELEASES: Release[] = [
   {
     version: "1.1.0",
     en: [
-      "After an update, Better Cooking now shows what is new, once, in a short hint at the top of the overview.",
-      'You can turn this off in the settings, and open the list at any time with the command "Show what\'s new".',
+      'A setup guide helps you start: recipe folder, languages, how recipes come in and your first recipe. Run it again any time with the command "Run the setup again".',
+      'Your own AI is easier to connect: pick a provider (OpenAI, Anthropic, Google Gemini, Mistral, OpenRouter, Groq, Cohere, Ollama, LM Studio), paste your key and press "Test connection".',
+      "Your key is only ever sent to the provider it was saved for.",
+      "After an update, a short hint at the top of the overview shows what is new. You can turn it off in the settings.",
     ],
     de: [
-      "Nach einem Update zeigt Better Cooking jetzt einmal in einem kurzen Hinweis oben in der Übersicht, was neu ist.",
-      "In den Einstellungen lässt sich das abschalten; die Liste öffnest du jederzeit mit dem Befehl „Neuigkeiten anzeigen“.",
+      "Ein Einrichtungsassistent hilft beim Start: Rezeptordner, Sprachen, wie Rezepte hinzukommen und dein erstes Rezept. Mit dem Befehl „Einrichtung noch einmal starten“ jederzeit wieder.",
+      "Die eigene KI ist leichter anzubinden: Anbieter wählen (OpenAI, Anthropic, Google Gemini, Mistral, OpenRouter, Groq, Cohere, Ollama, LM Studio), Schlüssel einfügen und „Verbindung testen“ drücken.",
+      "Dein Schlüssel geht nur an den Anbieter, für den er gespeichert wurde.",
+      "Nach einem Update zeigt ein kurzer Hinweis oben in der Übersicht, was neu ist. Abschalten lässt er sich in den Einstellungen.",
     ],
   },
 ];
