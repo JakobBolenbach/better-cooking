@@ -37,11 +37,11 @@ You need Obsidian 1.11.4 or later. Better Cooking works on desktop and on phones
 2. Command palette: **BRAT: Add a beta plugin for testing**, enter `JakobBolenbach/better-cooking`, confirm.
 3. Enable **Better Cooking** under Settings → Community plugins.
 
-BRAT installs the newest _published_ release. A release that is still a draft on GitHub is not visible to it. Details and the steps for a private repository: [beta-testing.md](beta-testing.md).
+BRAT installs the newest published release or pre-release. A release that is still a draft on GitHub is not visible to it. Details and the steps for a private repository: [beta-testing.md](beta-testing.md).
 
 **Manual.**
 
-1. Download `main.js`, `manifest.json` and `styles.css` from the [latest release](https://github.com/JakobBolenbach/better-cooking/releases).
+1. Download `main.js`, `manifest.json` and `styles.css` from the [latest release](https://github.com/JakobBolenbach/better-cooking/releases/latest).
 2. Copy them into `<your vault>/.obsidian/plugins/better-cooking/`.
 3. Restart Obsidian and enable **Better Cooking** under Settings → Community plugins.
 
@@ -370,7 +370,7 @@ On a phone it rings only while Obsidian is open and the screen is on. See [Timer
 Check **Timer volume** and try **Play the gong**. Click once in the view first: browsers only play sound after an interaction.
 
 **BRAT shows an older version than the newest release.**
-BRAT installs the newest _published_ release. A draft release is invisible to it. Wait for the release to be published, then run **BRAT: Check for updates to all beta plugins**. To stay on a certain version, add the plugin with a frozen version in BRAT.
+BRAT installs the newest published release or pre-release. A draft release is invisible to it. Wait for the release to be published, then run **BRAT: Check for updates to all beta plugins**. To stay on a certain version, add the plugin with a frozen version in BRAT.
 
 **Hand edits were overwritten.**
 Notes imported before 0.9, or written by Claude or GitHub, have no fingerprint (a short code in the note that records what the import wrote, so the plugin can tell your edits from imported text), so the plugin cannot tell your edits from imported text. The review then selects everything and says so; the old version is in `Vorversionen` and **Undo** brings it back. Once the plugin has written the fingerprint (after the first applied improvement or **Fetch again**) your hand edits are protected.

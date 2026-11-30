@@ -52,7 +52,7 @@ In Obsidian open Settings → Community plugins → Browse, search for **Better 
 
 Beta testers install it with BRAT and get beta versions automatically: [docs/beta-testing.md](docs/beta-testing.md). Or install a release manually:
 
-1. Download `main.js`, `manifest.json` and `styles.css` from the [latest release](https://github.com/JakobBolenbach/better-cooking/releases).
+1. Download `main.js`, `manifest.json` and `styles.css` from the [latest release](https://github.com/JakobBolenbach/better-cooking/releases/latest).
 2. Copy them to `<your vault>/.obsidian/plugins/better-cooking/`.
 3. Reload Obsidian and enable **Better Cooking** under Settings → Community plugins.
 
