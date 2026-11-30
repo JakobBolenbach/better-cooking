@@ -22,8 +22,8 @@ import {
 import { fileAt, imagesOf, mergeProposal, planProposal, trashProposal } from "./improveApply";
 import { deviceId } from "./importSyncService";
 import { noticeWithAction } from "./notice";
-import { jobFailed } from "./processor";
-import { cleanupStarting, findTarget, jobOfNote, markTimedOut, rebind, tidyJobs } from "./improveTarget";
+import { jobFailed, letGo } from "./processor";
+import { afterJobs, cleanupStarting, findTarget, jobOfNote, rebind, settleDiscarded } from "./improveTarget";
 import { judgeNoNote } from "./improveNoNote";
 import { markPage } from "./improveOffer";
 import { improveHost } from "./improveHost";
@@ -173,10 +173,9 @@ export class ImproveService {
     );
   }
 
-  /** After the jobs were checked: timeouts are written into their notes, jobs of deleted notes are tidied up. */
-  async afterReconcile(pending: readonly Job[]) {
-    await markTimedOut(this.plugin, pending);
-    await tidyJobs(this.plugin, (id) => this.seenJob(id));
+  /** After the jobs were checked: discards and timeouts are written into their notes, old jobs are tidied up. */
+  afterReconcile(pending: readonly Job[]) {
+    return afterJobs(this.plugin, pending, (id) => this.seenJob(id));
   }
 
   /** Look at a proposal again soon (its job gave up the review, #146). */
@@ -191,9 +190,10 @@ export class ImproveService {
 
   /**
    * The jobs changed on another device: a proposal that waited for its job (still within its waiting time, or a card
-   * "claimed" by a note) is looked at again once its job is known. Nothing is read here; the proposal's own handling does.
+   * "claimed" by a note) is looked at again once its job is known; a job of this device discarded there is settled.
    */
   jobsChanged() {
+    void settleDiscarded(this.plugin);
     const known = new Set(this.jobs.map((j) => j.id));
     for (const path of this.unresolved) {
       const card = this.orphans.get(path)?.kind;
@@ -246,8 +246,8 @@ export class ImproveService {
       return this.changed();
     }
     const job = this.jobs.find((j) => j.id === read.job);
-    if (job?.dropped || replacedRun(this.jobs, read.job)) {
-      // The note was deleted on purpose, or a retry replaced this run: nothing to show.
+    if ((job && letGo(job)) || replacedRun(this.jobs, read.job)) {
+      // The note was deleted on purpose, the proposal was discarded elsewhere (#160), or a retry replaced this run.
       await trashProposal(p, file, read.job);
       if (job?.dropped) await this.dropJob(read.job);
       return this.forget(path);

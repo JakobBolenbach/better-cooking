@@ -5,7 +5,7 @@ import { feedbackWays } from "./feedback";
 import { bannerFor, markRecipes } from "./improve";
 import { improvementBusy, isOpenImprove, reviewFor } from "./improveBusy";
 import { tr } from "./i18n";
-import { jobError, jobFailed, jobTimedOut } from "./processor";
+import { jobError, jobFailed, jobTimedOut, letGo } from "./processor";
 import { wayOfNote } from "./readWay";
 import type { Job, RecipeView } from "./types";
 
@@ -30,7 +30,7 @@ export function canImprove(r: Candidate, jobs: readonly Job[], processor: "claud
 
 /** An improvement job that ended without a result: its start failed (`error`), or no proposal came in time. */
 export const improveEnded = (j: Job, now: number): "notStarted" | "timedOut" | undefined => {
-  if (!j.improve || j.dropped || j.review || j.starting) return undefined;
+  if (!j.improve || letGo(j) || j.review || j.starting) return undefined;
   // The timeout comes first: the real one carries the flag and the key (`noImprovementArrived`), and the key alone
   // would read as a failed start. `notStarted` is only a job with an error of its own.
   if (j.timedOut || j.errorKey === "noImprovementArrived") return "timedOut";

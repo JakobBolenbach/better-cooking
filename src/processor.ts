@@ -60,6 +60,9 @@ export const jobTimedOut = (a: { since: number }, now: number) => now - a.since 
 
 export const jobFailed = (a: { error?: string; errorKey?: JobErrorKey }) => !!(a.error || a.errorKey);
 
+/** Nothing more is expected for this job: its note was deleted (`dropped`) or its proposal discarded elsewhere (#160). */
+export const letGo = (j: Pick<Job, "dropped" | "discarded">): boolean => !!(j.dropped || j.discarded);
+
 /** Error text of a job in the current language: known errors from their key, free messages as they are. */
 export function jobError(a: { error?: string; errorKey?: JobErrorKey }): string | undefined {
   return a.errorKey ? tr(a.errorKey, { n: WAIT_MIN }) : a.error;
@@ -317,8 +320,8 @@ export function visibleJobs<
       .done.filter((d) => isForeign(d.job, device) || d.job.improve)
       .map((d) => d.job.id),
   );
-  // A job whose note was deleted on purpose has nothing to show (#119, ADR 0007).
-  return jobs.filter((j) => !gone.has(j.id) && !j.dropped && !j.review);
+  // A job whose note was deleted on purpose, or whose proposal was discarded, has nothing to show (#119, #160).
+  return jobs.filter((j) => !gone.has(j.id) && !letGo(j) && !j.review);
 }
 
 /**
@@ -358,8 +361,8 @@ export function checkJobs<
   const bad = recipes.filter(isFailureNote);
   for (const a of jobs) {
     if (a.improve) {
-      // A proposal waits for review (kept in the job): nothing to wait for any more, whether or not its file is known yet.
-      if (a.review) {
+      // A proposal waits for review (kept in the job), or was discarded elsewhere (#160): nothing to wait for any more.
+      if (a.review || a.discarded) {
         pending.push(a);
         continue;
       }

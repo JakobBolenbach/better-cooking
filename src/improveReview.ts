@@ -15,7 +15,8 @@ import {
 } from "./improveApply";
 import { failureReason } from "./importFailure";
 import type { Orphan, Proposal } from "./improve";
-import { bindable, closeUnimproved } from "./improve";
+import { bindable, closeUnimproved, startedHere, withDiscarded } from "./improve";
+import { deviceId } from "./importSyncService";
 import { improvementBusy } from "./improveBusy";
 import { writeIfChanged } from "./improveTarget";
 import type { Preview } from "./refetch";
@@ -146,6 +147,19 @@ async function viewDiverged(h: ReviewHost, proposal: TFile, o: Orphan): Promise<
 const busyOn = (h: ReviewHost) => (path: string, current?: string) =>
   improvementBusy(h.plugin.settings.jobs, { path, job: current }) !== undefined;
 
+/**
+ * The job of a card that was dealt with: closed here if this device started it; a proposal discarded on another device
+ * marks the job instead (#160), so data.json tells the device that waits for it.
+ */
+async function endJob(h: ReviewHost, id: string, discarded: boolean) {
+  const p = h.plugin;
+  const job = p.settings.jobs.find((j) => j.id === id);
+  if (!discarded || startedHere(job, deviceId(p.app))) return h.dropJob(id);
+  await p.save({
+    jobs: withDiscarded(p.settings.jobs, id, Date.now(), p.settings.processor === "github" ? "github" : "claude"),
+  });
+}
+
 /** "Save as a new recipe", "Discard" or "View and apply" on a card. An invalid file is only discarded, and nothing else is touched. */
 export async function orphanAction(
   h: ReviewHost,
@@ -173,7 +187,7 @@ export async function orphanAction(
       if (!title) return { ok: false, message: tr("improveGone") };
       message = tr("improveOrphanSaved", { title });
     } else await trashProposal(h.plugin, file, valid ? o.job : undefined);
-    if (valid) await h.dropJob(o.job);
+    if (valid) await endJob(h, o.job, what === "discard");
     h.forget(path);
     return { ok: true, message };
   } catch (e) {

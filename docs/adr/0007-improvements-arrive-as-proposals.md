@@ -1,6 +1,6 @@
 # 0007: Improvements arrive as proposals
 
-- Status: Accepted, amended 27.11.2026 (the first version, #133, and feedback, #120: see Consequences and the amendment; a proposal without a note waits, #156: see the second amendment; the review dialog and the fingerprint after a merge, #176: see the amendment #176; a review belongs to a note by path and job ID, #146: see the amendment #146)
+- Status: Accepted, amended 27.11.2026 (the first version, #133, and feedback, #120: see Consequences and the amendment; a proposal without a note waits, #156: see the second amendment; the review dialog and the fingerprint after a merge, #176: see the amendment #176; a review belongs to a note by path and job ID, #146: see the amendment #146; a proposal discarded on another device, #160: see the amendment #160)
 - Date: 2026-11-27
 - Decided by: Jakob Bolenbach
 
@@ -42,7 +42,7 @@ Feedback ("Something wrong? Fetch again with feedback") on a note that is not a 
 - **A proposal without a note is not offered as a new recipe at once.** Feedback rebinds the note on one device (new job ID, `import: offen`); until that device has pushed, another device pulls the proposal and finds no note for it. A copy made then would be a duplicate. After the grace period the proposal therefore waits for at least 24 hours, counted from its first sight on this device (not from a file time: a pull sets those as it likes, and the processor's time says nothing about when this device received the proposal). Afterwards it is an end state: if a recipe with the same source exists (the key of the duplicate check), the proposal belongs to a recipe that does not expect it any more; otherwise it is a real orphan as before. Waiting and unexpected proposals can only be discarded, never saved as a recipe; discarding removes the proposal on all devices, including the one that expects it.
 - **If the note arrives later** while its job is unknown here, the proposal is treated like the job of another device: the device that started the job gets the ten minutes (counted from the arrival of the note, also if it arrives during the grace period, and kept over a restart) to apply it before this device shows it for review.
 - **A post that could not be read in the plugin** and therefore goes to the processor as a normal job is explained to the user: why it could not be read, that the processor fetches the recipe completely, and, if a first version was expected, that there is none right away. The reason is remembered with the job. Nothing changes in how posts are read.
-- Not solved: the device that waits for the proposal does not learn that it was discarded elsewhere; its job times out as usual. A follow-up issue tracks this.
+- Not solved here: the device that waits for the proposal does not learn that it was discarded elsewhere; its job times out as usual. Solved by the amendment #160.
 
 ## Amendment (#171): always improve a first version, a button to improve, a way out of waiting
 
@@ -69,6 +69,15 @@ Feedback ("Something wrong? Fetch again with feedback") on a note that is not a 
 - **One rule.** A review counts for a note only while the note carries the review's job ID and has its path (`reviewFor`). The banner, the check that blocks feedback and "Improve with …" (`improvementBusy`), the review dialog and the cards all ask this one rule. Otherwise nothing is blocked and nothing is shown for it.
 - **Nothing is resolved on its own.** A review that does not fit stays unchanged in `data.json` (the job ID may only be missing for a moment of a sync conflict) and counts again when the note carries the job ID again. Its proposal is still never offered as a new recipe (the rule of #171 stands). It goes when the note is deleted (the job by the note's job ID, and a review found by the note's path, but never a review of another note), or when a new improvement job for the note is on its way: the old job then gives up its `review` (the job and the proposal file stay), so the proposal is looked at again and waits or shows as a card like any proposal without a note, never as a new recipe. A refused or failed start changes nothing. Sync can still bring a second review for a path; only the one that fits the note counts. Deleting a note whose job runs for another note (a copy with the same `auftrag`) leaves that job alone.
 - **A merge writes only for the proposal's own note.** Without a card, `mergeProposal` writes only if the note still carries the proposal's job ID, checked in the write itself (compare-and-set); for a card the check of #171 stays.
+
+## Amendment (#160): a proposal discarded on another device tells the device that waits for it
+
+- Status: Accepted 30.11.2026. Decided by: Jakob Bolenbach. Solves the open point of the amendment #156. Cause: a proposal discarded on a card of another device left the job of the starting device open, which then timed out with "No improvement arrived. Does your processor follow the 0.9 contract?", a wrong hint.
+- **data.json carries the news, not the file.** The proposal file is no signal: the starting device is usually off while the other device pulls, discards and pushes, so a later pull adds and deletes the file in one go and the vault never sees it. The jobs in `data.json` do reach the starting device (#90).
+- **Discarding on a card of a device that did not start the job marks the job `discarded`** (its review given up) instead of removing it; a job unknown there gets a hidden record. A card of an own job is closed as before. The review dialog keeps removing the job: it closes the note itself.
+- **The mark sticks.** When `data.json` is merged, a job marked on either side stays marked, and keeps the device and note path of the other side (`mergeJobs`), so the starting device still knows the job as its own.
+- **The starting device settles it** when its jobs change or are checked: it closes the first version like every improvement that does not come (`closeUnimproved` with the reason "discarded on another device", compare-and-set), says so once (only if it closed the note), and removes the job. A discarded job is let go everywhere (`letGo`, like a dropped one): it is not open, does not keep the sync waiting, never times out, and a copy of its proposal that arrives is deleted quietly. A mark that no device settles goes with the failed jobs after seven days.
+- Without a synced `data.json` nothing changes: the job times out as before.
 
 ## Consequences
 

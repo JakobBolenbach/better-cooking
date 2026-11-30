@@ -172,6 +172,12 @@ export interface Job {
   /** The note of this improvement job was deleted: a proposal that arrives is dropped (src/improve.ts). */
   dropped?: true;
   /**
+   * The proposal of this improvement job was discarded on a device that did not start it (#160, ADR 0007): data.json
+   * tells the starting device, which closes the first version with the reason and removes the job. Like `dropped`
+   * otherwise: a copy of the proposal that arrives is dropped, and nothing waits for it any more.
+   */
+  discarded?: true;
+  /**
    * A proposal waits for the user's look (ADR 0007): the proposal file and the note it is for. Kept in data.json, so it
    * survives a restart and reaches the other devices; applying or discarding the proposal closes the job.
    */

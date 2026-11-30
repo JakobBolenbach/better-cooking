@@ -47,18 +47,38 @@ function mergeItems<T>(base: Map<string, T>, local: Map<string, T>, file: Map<st
 const byId = <T extends { id: string }>(items: T[]) => new Map(items.map((i) => [i.id, i]));
 
 /**
+ * Jobs by ID (`mergeItems`), with one rule on top (#160): `discarded` sticks. Marked on either side, the merged job keeps
+ * the mark, and a hidden record of the device that discarded (no `device`, no `note`) takes them from the other side,
+ * so the device that started the job still knows it as its own.
+ */
+function mergeJobs(base: Settings["jobs"], local: Settings["jobs"], file: Settings["jobs"]): Settings["jobs"] {
+  const l = byId(local);
+  const f = byId(file);
+  return mergeItems(byId(base), l, f).map(([id, j]) => {
+    const a = l.get(id);
+    const b = f.get(id);
+    if (!a?.discarded && !b?.discarded) return j;
+    const device = j.device ?? a?.device ?? b?.device;
+    const note = j.note ?? a?.note ?? b?.note;
+    const { review: _review, ...rest } = j;
+    return { ...rest, ...(device ? { device } : {}), ...(note ? { note } : {}), discarded: true as const };
+  });
+}
+
+/**
  * The settings after data.json changed on disk (`file`: as read, migrated, with defaults), against `base`, the state
  * of the file this device last read or wrote.
  * - Plain settings: changed only here since the base: here (and written back); changed in the file, or on both sides:
  *   the file (the other device saved later).
- * - `jobs` by ID, `coverUrls` by note path and `listRecipes` by list and recipe note path: see `mergeItems`.
+ * - `jobs` by ID, `coverUrls` by note path and `listRecipes` by list and recipe note path: see `mergeItems`; a job
+ *   marked `discarded` on either side stays marked (`mergeJobs`, #160).
  * - `cookingTapHintSeen` and `timerPhoneHintSeen`: seen on any device counts as seen; `setupSeen`: the highest version seen.
  */
 export function merge3(base: Settings, local: Settings, file: Settings): Settings {
   const out: Record<string, unknown> = {};
   const keys = new Set([...Object.keys(base), ...Object.keys(local), ...Object.keys(file)]) as Set<keyof Settings>;
   for (const k of keys) if (isSafeKey(k)) out[k] = pick(base[k], local[k], file[k]);
-  out.jobs = mergeItems(byId(base.jobs), byId(local.jobs), byId(file.jobs)).map(([, j]) => j);
+  out.jobs = mergeJobs(base.jobs, local.jobs, file.jobs);
   out.coverUrls = Object.fromEntries(
     mergeItems(
       new Map(Object.entries(base.coverUrls)),

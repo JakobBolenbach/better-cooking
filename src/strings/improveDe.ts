@@ -5,6 +5,10 @@ export const improveDe = {
   refetchPartTimeline: "Ablauf-Grafik (fehlt in der Notiz)",
   improveWaiting: "Eine verbesserte Fassung ist da. Sie wird auf dem Gerät übernommen, das den Import gestartet hat.",
   improveStale: "Die Verbesserung läuft nicht mehr. Es bleibt bei der ersten Fassung.",
+  improveDiscardedElsewhere:
+    "Die Verbesserung wurde auf einem anderen Gerät verworfen. Es bleibt bei der ersten Fassung.",
+  improveDiscardedNotice:
+    "Verbesserung von „{title}“ auf einem anderen Gerät verworfen. Es bleibt bei der ersten Fassung.",
   improveClaimedTitle: "Verbesserung nicht eingearbeitet",
   improveClaimedHint:
     "Ein Rezept trägt die Auftrags-ID dieser Verbesserung, wartet aber nicht auf sie. Sie wird nicht eingearbeitet und nicht als neues Rezept gespeichert. Du kannst sie verwerfen.",

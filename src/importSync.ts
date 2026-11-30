@@ -1,7 +1,7 @@
 // While a processor job waits for its note, the plugin can ask the vault's Git plugin to sync, so the recipe shows up
 // without waiting for the Git plugin's own interval. Pure rules, tested in tests/importSync.test.ts; the part that
 // talks to Obsidian is src/importSyncService.ts.
-import { jobFailed, jobTimedOut, WAIT_MIN } from "./processor";
+import { jobFailed, jobTimedOut, letGo, WAIT_MIN } from "./processor";
 import type { Job } from "./types";
 
 /** Commands the plugin may run, and nothing else (a command of another plugin is run only from this list). */
@@ -31,7 +31,7 @@ export const SYNC_HINT_MIN = 3;
 export type SyncTrigger = "interval" | "foreground" | "manual";
 type SyncJob = Pick<
   Job,
-  "id" | "since" | "processor" | "error" | "errorKey" | "device" | "dropped" | "review" | "starting"
+  "id" | "since" | "processor" | "error" | "errorKey" | "device" | "dropped" | "discarded" | "review" | "starting"
 >;
 
 export interface SyncInput {
@@ -68,7 +68,7 @@ export function syncOpen(a: SyncJob, now: number): boolean {
   // The processor test is a safeguard: today every job has Claude or GitHub as processor.
   return (
     (a.processor === "claude" || a.processor === "github") &&
-    !a.dropped &&
+    !letGo(a) &&
     !a.starting &&
     !a.review &&
     !jobFailed(a) &&
