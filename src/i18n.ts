@@ -16,9 +16,11 @@ import { whatsNewDe } from "./strings/whatsNewDe";
 import { whatsNewEn } from "./strings/whatsNewEn";
 import { setupDe } from "./strings/setupDe";
 import { setupEn } from "./strings/setupEn";
+import { cookDe } from "./strings/cookDe";
+import { cookEn } from "./strings/cookEn";
 
 // Strings of larger features live in their own files and are merged here (src/strings/de.ts is over its budget).
-const de = { ...base, ...deleteDe, ...editDe, ...feedbackDe, ...reviewDe, ...whatsNewDe, ...setupDe };
+const de = { ...base, ...deleteDe, ...editDe, ...feedbackDe, ...reviewDe, ...whatsNewDe, ...setupDe, ...cookDe };
 const en: Record<Key, string> = {
   ...baseEn,
   ...deleteEn,
@@ -27,6 +29,7 @@ const en: Record<Key, string> = {
   ...reviewEn,
   ...whatsNewEn,
   ...setupEn,
+  ...cookEn,
 };
 export type Key =
   | BaseKey
@@ -35,7 +38,8 @@ export type Key =
   | keyof typeof feedbackDe
   | keyof typeof reviewDe
   | keyof typeof whatsNewDe
-  | keyof typeof setupDe;
+  | keyof typeof setupDe
+  | keyof typeof cookDe;
 
 export type Lang = "en" | "de";
 

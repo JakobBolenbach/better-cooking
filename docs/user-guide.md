@@ -19,12 +19,13 @@ Where this guide says "Settings", it means Obsidian's Settings → Better Cookin
 9. [Ingredients per step](#ingredients-per-step)
 10. [Shopping list](#shopping-list)
 11. [Meal plan](#meal-plan)
-12. [Share and print](#share-and-print)
-13. [Translate](#translate)
-14. [What is new after an update](#what-is-new-after-an-update)
-15. [Settings](#settings)
-16. [Privacy, network and costs](#privacy-network-and-costs)
-17. [Troubleshooting and FAQ](#troubleshooting-and-faq)
+12. [What can I cook?](#what-can-i-cook)
+13. [Share and print](#share-and-print)
+14. [Translate](#translate)
+15. [What is new after an update](#what-is-new-after-an-update)
+16. [Settings](#settings)
+17. [Privacy, network and costs](#privacy-network-and-costs)
+18. [Troubleshooting and FAQ](#troubleshooting-and-faq)
 
 ## Install
 
@@ -302,6 +303,15 @@ Open **Meal plan** from the sidebar (**Shopping & planning**).
 - **A plain note:** the plan is a Markdown note (`Wochenplan.md` or `Meal plan.md` by default, Settings → **Meal plan**).
 
 The shopping list and the meal plan keep their file: once a note exists, changing a language never switches to another file.
+
+## What can I cook?
+
+You are about to cook and do not want to go shopping first? Open **What can I cook?** from the sidebar (**Shopping & planning**) and type what you have at the moment, for example "tomatoes, onions, pasta, cream" (commas, new lines, "and" or "und" separate the items).
+
+- **Results:** your recipes that use something of it, the largest share already there first, with "3 of 5 ingredients there" and what is missing. A tap on the title opens the recipe.
+- **What counts:** salt, pepper, water and cooking oil are taken as there; optional lines ("optional", "to taste") never count as missing; a line with alternatives ("fresh yeast or dry yeast") is there when one of them is. A general word covers the specific ones ("flour" covers "wheat flour" and "spelt flour"), but two kinds stay apart ("spelt flour" does not cover "wheat flour"). Ingredients are compared like the shopping list compares them, German with German and English with English.
+- **Shopping:** **Put what is missing on the shopping list** adds the recipe's ingredients without what you have, the basics and the optional lines.
+- **Private:** nothing is saved and nothing leaves your device; no AI is used.
 
 ## Share and print
 

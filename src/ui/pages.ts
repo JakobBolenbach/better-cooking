@@ -5,7 +5,7 @@ import type { IconName } from "./icons";
 import type { Key } from "../i18n";
 import type { EscapeLayer } from "./keyboard";
 
-export type Page = "overview" | "shopping" | "plan" | "setup";
+export type Page = "overview" | "shopping" | "plan" | "cook" | "setup";
 
 export interface SubPage {
   id: Exclude<Page, "overview" | "setup">;
@@ -16,6 +16,7 @@ export interface SubPage {
 export const SUBPAGES: SubPage[] = [
   { id: "shopping", icon: "wagen", label: "pageShopping" },
   { id: "plan", icon: "kalender", label: "pagePlan" },
+  { id: "cook", icon: "kuehlschrank", label: "pageCook" },
 ];
 
 /** Ask the view to show a page (a notice button, a command). A new `id` is a new request. */

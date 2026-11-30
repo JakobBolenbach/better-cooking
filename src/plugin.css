@@ -2870,6 +2870,83 @@ settings:
   font-weight: 600;
 }
 
+/* ---------- What can I cook? (#198) ---------- */
+.rz-uebersicht.rz-da {
+  max-width: 760px;
+}
+.rz-da .rz-ue-titelzeile {
+  justify-content: flex-start;
+}
+.rz-da .rz-ek-titel {
+  flex: 1;
+  min-width: 0;
+  font-size: 30px;
+}
+.rz-da .rz-da-intro {
+  margin: 0 0 16px;
+  color: var(--k-tinte-weich);
+}
+.rz-da .rz-da-zahl {
+  margin: 18px 0 10px;
+  font-weight: 600;
+}
+.rz-da-zahl:empty {
+  display: none;
+}
+.rz-da-liste {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.rz-da-karte {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 16px;
+  border: 1px solid var(--k-linie-stark);
+  border-radius: var(--k-r-m);
+  background: var(--k-flaeche);
+  min-width: 0;
+}
+.rz-root .rz-da-titel {
+  align-self: flex-start;
+  border: none;
+  height: auto;
+  color: var(--k-tinte);
+  font: inherit;
+  font-size: 17px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.rz-root .rz-da-titel:hover {
+  color: var(--k-akzent);
+}
+.rz-da-stand {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--k-akzent);
+}
+.rz-da-fehlt {
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--k-tinte-weich);
+  overflow-wrap: anywhere;
+}
+.rz-da-karte > div {
+  margin-top: 6px;
+}
+.rz-da-erledigt {
+  margin-top: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--k-tinte-weich);
+}
+
 /* ---------- Shopping list page (issue #64) ---------- */
 .rz-uebersicht.rz-einkauf {
   max-width: 760px;
