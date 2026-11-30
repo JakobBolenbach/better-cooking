@@ -6,8 +6,12 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ### Added
 
-- Own AI: presets for OpenAI, Anthropic, Google Gemini, Mistral, OpenRouter, Groq, Ollama and LM Studio fill in the address and a suggested model, say whether a key is needed and link to where you get one; and a **Test connection** button that tells you in plain words whether address, key and model work before your first import (#197). The saved AI key is sent only to the address it was saved for, so switching the provider never sends it to another one. Update Better Cooking on all your devices: older versions send the key to the address in the settings.
+- Own AI: presets for OpenAI, Anthropic, Google Gemini, Mistral, OpenRouter, Groq, Cohere, Ollama and LM Studio fill in the address and a suggested model, say whether a key is needed and link to where you get one; and a **Test connection** button that tells you in plain words whether address, key and model work before your first import (#197). The saved AI key is sent only to the address it was saved for, so switching the provider never sends it to another one. Update Better Cooking on all your devices: older versions send the key to the address in the settings.
 - After an update, Better Cooking tells you once what is new (#196): a short hint at the top of the overview opens the highlights of every version since the last one you saw, with a link to the full changelog. The texts ship with the plugin, the last seen version is kept per device. A new installation shows nothing. Turn it off with the setting **Show what's new after updates**; the command **Show what's new** opens the list at any time.
+
+### Fixed
+
+- Own AI: a model that refuses `temperature: 0` (reasoning models such as OpenAI's `gpt-6-luna`, the OpenAI preset's model) no longer fails the import and the connection test; the request is sent once more without it. (#211)
 
 ## [1.0.4] - 2026-11-30
 
