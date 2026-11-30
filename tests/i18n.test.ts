@@ -43,3 +43,14 @@ describe("i18n", () => {
     expect(formatDate("gestern")).toBe("gestern");
   });
 });
+
+describe("fetch again dialog (#186)", () => {
+  it("points to the processor's actions instead of saying it only creates new notes", () => {
+    for (const lang of ["en", "de"] as const) {
+      setLanguage(lang);
+      const text = tr("refetchContract");
+      expect(text).toContain(tr("feedbackMenu"));
+      expect(text).toContain(tr("improveNowMenu", { processor: "…" }));
+    }
+  });
+});

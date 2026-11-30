@@ -10,6 +10,7 @@ import type { Recipe } from "./types";
 import { TRANSLATE_INSTRUCTIONS, translationFromAnswer, translationMaterial } from "./translate";
 import { feedbackPrompt, type FeedbackRequest } from "./feedback";
 import { tr } from "./i18n";
+import { errorText } from "./failedText";
 
 export interface AiSource {
   /** Address of a page; its HTML if it was already loaded. */
@@ -86,7 +87,7 @@ async function ask(ai: AiSettings, key: string | null, content: string, system?:
   } catch (e) {
     return {
       ok: false as const,
-      message: tr("noConnection", { error: e instanceof Error ? e.message.slice(0, 80) : "" }),
+      message: tr("noConnection", { error: errorText(e, 80) }),
     };
   }
 }

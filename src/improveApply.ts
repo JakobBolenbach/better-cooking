@@ -24,6 +24,7 @@ import { isEditablePart, planRefetch } from "./refetch";
 import { compareMerged } from "./changeView";
 import { writeMerged } from "./refetchService";
 import { tr } from "./i18n";
+import { errorText } from "./failedText";
 
 /** The file at a path, or null (also for a folder). */
 export const fileAt = (plugin: BetterCookingPlugin, path: string): TFile | null => {
@@ -260,5 +261,4 @@ export async function saveProposalAsRecipe(plugin: BetterCookingPlugin, proposal
 }
 
 /** Message for a failed write in the user's language. */
-export const applyFailed = (e: unknown) =>
-  tr("improveApplyFailed", { error: (e instanceof Error ? e.message : String(e)).slice(0, 120) });
+export const applyFailed = (e: unknown) => tr("improveApplyFailed", { error: errorText(e) });

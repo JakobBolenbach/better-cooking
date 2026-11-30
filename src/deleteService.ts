@@ -26,6 +26,7 @@ import { BACKUP_FOLDER, isRecipeFile, joinPath } from "./folder";
 import { readField } from "./noteFormat";
 import { noteName, todayIso } from "./parse";
 import { tr } from "./i18n";
+import { errorText } from "./failedText";
 import type { DeleteApi } from "./ui/deleteModal";
 
 /** `deleted`: the paths that were moved or deleted, the note first (empty when the note itself failed). */
@@ -41,7 +42,6 @@ interface Scan {
   languages: Map<string, string>;
 }
 
-const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const text = (v: unknown) => (typeof v === "string" ? v : undefined);
 
 export class RecipeDeleter {

@@ -7,20 +7,41 @@ import { fileURLToPath } from "node:url";
 // --rz-bg / --rz-shadow (comment above the reset rule). A pragmatic check: every rule of a class used on a <button>
 // that sets a background or shadow at rest follows the pattern.
 const css = readFileSync(new URL("../src/plugin.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-const dir = new URL("../src/ui/", import.meta.url);
-const source = readdirSync(dir)
-  .filter((f) => f.endsWith(".tsx"))
-  .map((f) => readFileSync(new URL(f, dir), "utf8"))
+// Limit: the button classes come from literal class attributes on <button> tags in src/ui/**/*.tsx. A class built from
+// a variable, or a button outside src/ui, is not seen.
+const sourceFiles = (d: URL): string[] =>
+  readdirSync(d, { withFileTypes: true }).flatMap((e) =>
+    e.isDirectory()
+      ? sourceFiles(new URL(`${e.name}/`, d))
+      : e.name.endsWith(".tsx")
+        ? [fileURLToPath(new URL(e.name, d))]
+        : [],
+  );
+const source = sourceFiles(new URL("../src/ui/", import.meta.url))
+  .map((f) => readFileSync(f, "utf8"))
   .join("\n");
 
 const RESET_SELECTOR =
   ".rz-root button.rz-root-reset, .rz-root button, .rz-root .rz-suche input, .rz-root .rz-ek-feld input";
 
+/** Every rule of plugin.css (also inside @media), comments removed; `at` is the offset in `css`. */
+const rules = [...css.matchAll(/(?<=^|[{}])\s*([^{}@]+)\{([^{}]*)\}/g)].map((m) => ({
+  selector: m[1].trim(),
+  body: m[2],
+  at: m.index,
+}));
+
+/** Classes in the class attribute of the <button> tag itself, not of its children. */
 const buttonClasses = new Set<string>();
 for (const chunk of source.split("<button").slice(1)) {
-  const end = chunk.indexOf("</button");
-  const part = chunk.slice(0, end < 0 ? 600 : end);
-  const attr = /class=(\{[^\n]*|"[^"]*")/.exec(part)?.[1] ?? "";
+  let depth = 0;
+  let end = 0;
+  for (; end < chunk.length; end++) {
+    if (chunk[end] === "{") depth++;
+    else if (chunk[end] === "}") depth--;
+    else if (chunk[end] === ">" && depth === 0 && chunk[end - 1] !== "=") break;
+  }
+  const attr = /class=(\{[^\n]*|"[^"]*")/.exec(chunk.slice(0, end))?.[1] ?? "";
   for (const c of attr.matchAll(/(?<![\w-])(rz-[\w-]+)/g)) buttonClasses.add(c[1]);
 }
 
@@ -33,10 +54,8 @@ describe("button styles in plugin.css", () => {
   it("name background and shadow at rest in --rz-bg / --rz-shadow", () => {
     const bad: string[] = [];
     let withBackground = 0;
-    for (const m of css.matchAll(/(^|[{}])\s*([^{}@]+)\{([^{}]*)\}/g)) {
-      const selector = m[2].trim();
-      const body = m[3];
-      if (/:(hover|active|focus|focus-visible|focus-within)\b/.test(selector)) continue;
+    for (const { selector, body } of rules) {
+      if (/:(hover|active|focus|focus-visible|focus-within|disabled)\b/.test(selector)) continue;
       // The reset rule itself takes Obsidian's background and shadow away from every button (no background at all).
       if (selector.replace(/\s+/g, " ") === RESET_SELECTOR) continue;
       const last = selector.split(",").map((s) => s.trim().split(/\s+/).pop()!);
@@ -103,8 +122,7 @@ function specificity(selector: string): [number, number, number] {
 }
 
 describe("reduced motion", () => {
-  const all = readFileSync(new URL("../src/plugin.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-  const reduced = all.indexOf("@media (prefers-reduced-motion: reduce)");
+  const reduced = css.indexOf("@media (prefers-reduced-motion: reduce)");
   const REDUCED = ".rz-root.rz-root.rz-root.rz-root *";
 
   it("has the rule with four classes", () => {
@@ -114,10 +132,8 @@ describe("reduced motion", () => {
 
   it("no own rule with a duration is more specific", () => {
     const bad: string[] = [];
-    for (const m of all.matchAll(/(^|[{}])\s*([^{}@]+)\{([^{}]*)\}/g)) {
-      const at = m.index + m[1].length;
-      const selector = m[2].trim();
-      if (!/(^|[\s;])(animation|transition)(-duration)?\s*:/.test(m[3])) continue;
+    for (const { selector, body, at } of rules) {
+      if (!/(^|[\s;])(animation|transition)(-duration)?\s*:/.test(body)) continue;
       if (selector.startsWith(".rz-root.rz-root.rz-root.rz-root")) continue;
       for (const one of selector.split(",")) {
         // Tuples compare from the left: ids, then classes, then elements. Equal is only fine for a rule before it.
@@ -126,6 +142,80 @@ describe("reduced motion", () => {
         const more = order >= 0 ? own[order] > [0, 4, 0][order] : at > reduced;
         if (more) bad.push(one.trim());
       }
+    }
+    expect(bad).toEqual([]);
+  });
+});
+
+// Obsidian's `.is-tablet button:not(.clickable-icon)` (0,2,1) sets a padding on every button (#185). It beats the reset
+// (0,1,1) and own rules of one or two classes, so own rules of buttons name their padding in --rz-pad and one rule
+// (at least 0,3,1, after the reset) applies it to all buttons and to the classes that set --rz-pad.
+// Limit: the button classes are the literal ones on <button> tags in src/ui/**/*.tsx.
+describe("button padding against Obsidian's tablet rule", () => {
+  const apply = rules.find((r) => /(^|\n)\s*padding:\s*var\(--rz-pad\)/.test(r.body));
+  const reset = rules.find((r) => r.selector.replace(/\s+/g, " ") === RESET_SELECTOR);
+  const list = /^([^:]*?)\s*:is\((.*)\)$/s.exec(apply?.selector.replace(/\s+/g, " ") ?? "");
+  // Split the :is() list at the commas outside parentheses.
+  const alternatives: string[] = [];
+  let depth = 0;
+  let from = 0;
+  const inner = list?.[2] ?? "";
+  for (let i = 0; i <= inner.length; i++) {
+    if (inner[i] === "(") depth++;
+    else if (inner[i] === ")") depth--;
+    else if (i === inner.length || (inner[i] === "," && depth === 0)) {
+      alternatives.push(inner.slice(from, i).trim());
+      from = i + 1;
+    }
+  }
+
+  it("has the rule that applies --rz-pad, after the reset, with a specificity of at least (0,3,1)", () => {
+    expect(buttonClasses.has("rz-knopf")).toBe(true);
+    expect(apply).toBeDefined();
+    expect(reset).toBeDefined();
+    expect(list).not.toBeNull();
+    expect(apply!.at).toBeGreaterThan(reset!.at);
+    expect(alternatives).toContain("button:not(.clickable-icon)");
+    // :is() counts as its most specific alternative.
+    const prefix = specificity(list![1]);
+    const top = alternatives
+      .map((a) => specificity(a))
+      .reduce((a, b) => (b[1] > a[1] || (b[1] === a[1] && b[2] > a[2]) ? b : a));
+    const total = [prefix[0] + top[0], prefix[1] + top[1], prefix[2] + top[2]];
+    expect(total[0]).toBe(0);
+    expect(total[1] > 3 || (total[1] === 3 && total[2] >= 1)).toBe(true);
+  });
+
+  it("gives the buttons --rz-pad: 0 in the reset", () => {
+    expect(reset!.body).toMatch(/--rz-pad:\s*0;/);
+  });
+
+  it("lists every class of a rule that sets --rz-pad", () => {
+    const missing: string[] = [];
+    let named = 0;
+    for (const r of rules) {
+      if (!/--rz-pad:/.test(r.body)) continue;
+      named++;
+      for (const one of r.selector.split(",")) {
+        const last = one.trim().split(/\s+/).pop()!;
+        if (/^button\b/.test(last)) continue;
+        for (const c of last.matchAll(/\.(rz-[\w-]+)/g))
+          if (!alternatives.includes(`.${c[1]}`)) missing.push(`.${c[1]}`);
+      }
+    }
+    expect(named).toBeGreaterThanOrEqual(20);
+    expect(missing).toEqual([]);
+  });
+
+  it("no rule of a button class sets padding directly (use --rz-pad)", () => {
+    const bad: string[] = [];
+    for (const r of rules) {
+      if (r === reset || r === apply) continue;
+      const last = r.selector.split(",").map((s) => s.trim().split(/\s+/).pop()!);
+      const onButton = last.some(
+        (s) => /(^|\W)button\b/.test(s) || [...s.matchAll(/\.(rz-[\w-]+)/g)].some((c) => buttonClasses.has(c[1])),
+      );
+      if (onButton && /(^|[\s;])padding(-[a-z]+)*\s*:/.test(r.body)) bad.push(r.selector.replace(/\s+/g, " "));
     }
     expect(bad).toEqual([]);
   });

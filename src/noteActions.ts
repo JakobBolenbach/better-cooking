@@ -5,6 +5,7 @@ import type BetterCookingPlugin from "./main";
 import { todayIso, insertAttempt } from "./parse";
 import type { AttemptInput } from "./ui/attempt";
 import { tr } from "./i18n";
+import { errorText } from "./failedText";
 import { markMade, undoMade, type MadeToken } from "./madeUndo";
 import { keyFor, type FieldId } from "./noteFormat";
 
@@ -42,7 +43,7 @@ export class NoteActions {
       });
       if (hint) new Notice(hint);
     } catch (e) {
-      new Notice(tr("changeFailed", { file: d.basename, error: e instanceof Error ? e.message : String(e) }));
+      new Notice(tr("changeFailed", { file: d.basename, error: errorText(e) }));
     }
   }
 
@@ -59,7 +60,7 @@ export class NoteActions {
       });
       new Notice(tr("madeTodaySaved"));
     } catch (e) {
-      new Notice(tr("changeFailed", { file: d.basename, error: e instanceof Error ? e.message : String(e) }));
+      new Notice(tr("changeFailed", { file: d.basename, error: errorText(e) }));
     }
   }
 
@@ -75,7 +76,7 @@ export class NoteActions {
       });
       new Notice(undone ? tr("madeUndone") : tr("undoStale"));
     } catch (e) {
-      new Notice(tr("changeFailed", { file: d.basename, error: e instanceof Error ? e.message : String(e) }));
+      new Notice(tr("changeFailed", { file: d.basename, error: errorText(e) }));
     }
   }
 
@@ -102,7 +103,7 @@ export class NoteActions {
       new Notice(tr("attemptSaved"));
       return true;
     } catch (e) {
-      new Notice(tr("attemptFailed", { error: e instanceof Error ? e.message : String(e) }));
+      new Notice(tr("attemptFailed", { error: errorText(e) }));
       return false;
     }
   }

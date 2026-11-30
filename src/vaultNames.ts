@@ -1,6 +1,7 @@
 // "Is this path taken?" and "where is this folder?" for every place that picks a new file name. The file systems of
 // Windows, macOS and iOS ignore case and Unicode form, while `getAbstractFileByPath` does not, so names are compared
-// among the children of the parent folder. Folders in another spelling are used as they are, never created twice.
+// among the children of the parent folder. Folders and files in another spelling are used as they are, never created
+// twice; with several spellings the exact name wins, otherwise the first by name (the same answer every time).
 import { normalizePath, type TAbstractFile, type TFile, type TFolder, type Vault } from "obsidian";
 import { firstFree, joinPath, nameKey, nameTaken } from "./folder";
 
@@ -8,6 +9,25 @@ type Lookup = Pick<Vault, "getAbstractFileByPath" | "getFolderByPath" | "getRoot
 type Writer = Lookup & Pick<Vault, "createFolder" | "create">;
 
 const isFolder = (f: TAbstractFile): f is TFolder => "children" in f;
+const isFile = (f: TAbstractFile): f is TFile => !isFolder(f);
+
+/** The item named `name`: the exact name, otherwise the first of the other spellings in name order. */
+function bySpelling<T extends { name: string }>(items: readonly T[], name: string, exactOnly = false): T | undefined {
+  const exact = items.find((c) => c.name === name);
+  if (exact || exactOnly) return exact;
+  const key = nameKey(name);
+  return items
+    .filter((c) => nameKey(c.name) === key)
+    .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))[0];
+}
+
+/** The folder that holds `path` (any spelling of its folders); undefined if there is none. */
+function parentFolder(vault: Lookup, path: string): TFolder | undefined {
+  const cut = path.lastIndexOf("/");
+  const parentPath = cut < 0 ? "" : findFolder(vault, path.slice(0, cut));
+  if (parentPath === null) return undefined;
+  return (parentPath ? vault.getFolderByPath(parentPath) : vault.getRoot()) ?? undefined;
+}
 
 /**
  * The existing folder at `path` in the spelling it has in the vault (any case, any Unicode form; an exact name wins
@@ -23,9 +43,7 @@ export function findFolder(vault: Lookup, path: string, exact = ""): string | nu
   let real = "";
   for (const [i, part] of clean.split("/").entries()) {
     const folders = folder.children.filter(isFolder);
-    const next =
-      folders.find((c) => c.name === part) ??
-      (i < strict ? undefined : folders.find((c) => nameKey(c.name) === nameKey(part)));
+    const next = bySpelling(folders, part, i < strict);
     if (!next) return null;
     folder = next;
     real = joinPath(real, next.name);
@@ -62,17 +80,26 @@ export async function ensureFolder(
 export function pathTaken(vault: Lookup, rawPath: string): boolean {
   const path = normalizePath(rawPath);
   if (vault.getAbstractFileByPath(path)) return true;
-  const cut = path.lastIndexOf("/");
-  const parentPath = cut < 0 ? "" : findFolder(vault, path.slice(0, cut));
-  if (parentPath === null) return false;
-  const parent = parentPath ? vault.getFolderByPath(parentPath) : vault.getRoot();
+  const parent = parentFolder(vault, path);
   return (
     !!parent &&
     nameTaken(
       parent.children.map((c) => c.name),
-      path.slice(cut + 1),
+      path.slice(path.lastIndexOf("/") + 1),
     )
   );
+}
+
+/**
+ * The existing file at `path` in the spelling it has in the vault (any case, any Unicode form in the name and in
+ * its folders; an exact path wins); null if none.
+ */
+export function findFile(vault: Lookup, rawPath: string): TFile | null {
+  const path = normalizePath(rawPath);
+  const exact = vault.getAbstractFileByPath(path);
+  if (exact) return isFile(exact) ? exact : null;
+  const files = parentFolder(vault, path)?.children.filter(isFile) ?? [];
+  return bySpelling(files, path.slice(path.lastIndexOf("/") + 1)) ?? null;
 }
 
 /** "Brot", otherwise "Brot 2", "Brot 3" … : the first note name in `dir` that is free. */
