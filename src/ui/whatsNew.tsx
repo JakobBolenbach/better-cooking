@@ -15,8 +15,10 @@ export interface WhatsNewHost {
   pending: Release[];
   /** Everything with an entry up to this version, for the command. */
   all: Release[];
-  /** Counts up with each call of the command "Show what's new": the page opens when it grows (no remount, like `goto`). */
+  /** Counts up with each call of the command "Show what's new", 0 when none is waiting: the page opens when it grows (no remount, like `goto`). */
   request: number;
+  /** The view took the request up: it is not repeated by a view built anew. */
+  onRequest: (request: number) => void;
   /** The user saw it: store the version, no hint any more. */
   onSeen: () => void;
 }
@@ -84,11 +86,12 @@ function WhatsNewModal(p: { releases: Release[]; onCloseView: () => void }) {
  */
 export function useWhatsNew(host: WhatsNewHost | undefined, startOpen?: boolean) {
   const [news, setNews] = useState<"pending" | "all" | null>(startOpen ? "all" : null);
-  // A request counts once: a view built anew must not repeat it.
-  const handled = useRef(host?.request ?? 0);
+  // A request counts once; the host forgets it when told, so a view built anew does not repeat it.
+  const handled = useRef(0);
   useEffect(() => {
     if (!host || host.request <= handled.current) return;
     handled.current = host.request;
+    host.onRequest(host.request);
     setNews("all");
   }, [host?.request]);
   const close = () => {

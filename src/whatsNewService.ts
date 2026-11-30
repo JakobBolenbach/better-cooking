@@ -7,6 +7,9 @@ import type { WhatsNewHost } from "./ui/whatsNew";
 
 export class WhatsNewState {
   private shown: Release[];
+  /** Calls of the command, and how many of them a view has taken up (a view built anew must not repeat one). */
+  private asked = 0;
+  private handled = 0;
   /** The version that counts for the rules (a pre-release counts as its core), or null if it is no version. */
   private core: string | null;
 
@@ -46,16 +49,22 @@ export class WhatsNewState {
     return true;
   }
 
+  /** The command "Show what's new" was called: the next host carries a request until a view took it up. */
+  ask() {
+    this.asked++;
+  }
+
   /**
    * What the App gets. `enabled` is the setting now (turned off while the hint is up: the hint goes, nothing is stored),
-   * `request` counts the calls of the command, `rerender` draws the view again after something changed.
+   * `rerender` draws the view again after something changed.
    */
-  host(enabled: boolean, request: number, rerender: () => void): WhatsNewHost {
+  host(enabled: boolean, rerender: () => void): WhatsNewHost {
     return {
       version: this.o.current,
       pending: enabled ? this.shown : [],
       all: this.all(),
-      request,
+      request: this.asked > this.handled ? this.asked : 0,
+      onRequest: (n) => (this.handled = Math.max(this.handled, n)),
       onSeen: () => {
         if (this.seen()) rerender();
       },

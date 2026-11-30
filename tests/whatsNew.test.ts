@@ -100,6 +100,15 @@ describe("whatsNewPlan", () => {
     expect(plan({ current: "1.2.0-beta.3", seen: "1.0.3" }).show.map((x) => x.version)).toEqual(["1.2.0", "1.1.0"]);
     expect(plan({ current: "1.1.0-beta.1", newInstall: true })).toEqual({ show: [], remember: "1.1.0" });
   });
+  it("a beta without an entry yet stores nothing, so the final release still tells", () => {
+    expect(plan({ current: "1.2.0-beta.1", seen: "1.1.0", releases: [rel("1.1.0")] })).toEqual({
+      show: [],
+      remember: null,
+    });
+    expect(plan({ current: "1.2.0-beta.1", seen: "1.1.0", releases: [rel("1.1.0")], enabled: false }).remember).toBe(
+      "1.2.0",
+    );
+  });
   it("after a beta was seen, the final release shows nothing again", () => {
     expect(plan({ current: "1.1.0", seen: "1.1.0" })).toEqual({ show: [], remember: null });
   });

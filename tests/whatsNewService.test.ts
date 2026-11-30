@@ -71,17 +71,28 @@ describe("WhatsNewState", () => {
     it("tells about the pending releases and the request, and draws again only when seeing changed something", () => {
       const rerender = vi.fn();
       const s = make(device("1.0.3"), { current: "1.1.0" });
-      const h = s.host(true, 3, rerender);
+      const h = s.host(true, rerender);
       expect(h.pending).toHaveLength(1);
-      expect(h.request).toBe(3);
+      expect(h.request).toBe(0);
       expect(h.version).toBe("1.1.0");
       h.onSeen();
       h.onSeen();
       expect(rerender).toHaveBeenCalledTimes(1);
     });
+    it("a request of the command waits until a view takes it up, then a view built anew does not get it again", () => {
+      const s = make(device("1.1.0"), { current: "1.1.0" });
+      s.ask();
+      const h = s.host(true, () => undefined);
+      expect(h.request).toBe(1);
+      expect(s.host(true, () => undefined).request).toBe(1);
+      h.onRequest(1);
+      expect(s.host(true, () => undefined).request).toBe(0);
+      s.ask();
+      expect(s.host(true, () => undefined).request).toBe(2);
+    });
     it("setting off: no hint, nothing stored, and the command still lists everything", () => {
       const d = device("1.0.3");
-      const h = make(d, { current: "1.1.0" }).host(false, 0, () => undefined);
+      const h = make(d, { current: "1.1.0" }).host(false, () => undefined);
       expect(h.pending).toEqual([]);
       expect(h.all).toHaveLength(1);
       expect(d.box.value).toBe("1.0.3");

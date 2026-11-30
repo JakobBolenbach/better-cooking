@@ -66,6 +66,7 @@ const host = (onSeen = vi.fn(), pending = releases) => ({
   pending,
   all: releases,
   request: 0,
+  onRequest: () => undefined,
   onSeen,
 });
 const press = (root: HTMLElement, key: string) =>

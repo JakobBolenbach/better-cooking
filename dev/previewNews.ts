@@ -31,6 +31,7 @@ export function previewNews(mode: string | null, render: () => void): WhatsNewHo
     },
     all,
     request: 0,
+    onRequest: () => undefined,
     onSeen: () => {
       seen = true;
       render();

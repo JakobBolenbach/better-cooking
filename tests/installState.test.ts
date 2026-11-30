@@ -15,6 +15,13 @@ describe("isNewInstall", () => {
   it("is not new when an earlier version left a device-local value, even without a data.json", () => {
     for (const key of LEGACY_KEYS) expect(isNewInstall(false, (k) => (k === key ? "x" : undefined))).toBe(false);
   });
+  it("a storage that throws counts as used before", () => {
+    expect(
+      isNewInstall(false, () => {
+        throw new Error("blocked");
+      }),
+    ).toBe(false);
+  });
   it("an empty string counts as nothing", () => {
     expect(isNewInstall(false, () => "")).toBe(true);
   });

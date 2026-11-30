@@ -15,6 +15,7 @@ const host = (over: Partial<WhatsNewHost> = {}): WhatsNewHost => ({
   pending: R,
   all: R,
   request: 0,
+  onRequest: () => undefined,
   onSeen: () => undefined,
   ...over,
 });
@@ -93,8 +94,10 @@ describe("the page", () => {
     await mount(host({ pending: [], request: 1 }));
     expect(root.querySelector("[role=dialog]")).toBeNull();
   });
-  it("a view built anew does not repeat a request it already has", async () => {
-    await mount(host({ request: 2 }));
-    expect(root.querySelector("[role=dialog]")).toBeNull();
+  it("a request that is there at the first mount is not swallowed, and is reported as taken up", async () => {
+    const onRequest = vi.fn();
+    await mount(host({ pending: [], request: 2, onRequest }));
+    expect(root.querySelector("[role=dialog]")).not.toBeNull();
+    expect(onRequest).toHaveBeenCalledWith(2);
   });
 });

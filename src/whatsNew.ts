@@ -90,5 +90,7 @@ export function whatsNewPlan(o: {
   const from = seen ?? BASELINE;
   if (compareVersions(current, from) <= 0) return { show: [], remember: null };
   const show = o.enabled ? releasesBetween(o.releases, from, current) : [];
-  return { show, remember: show.length ? null : current };
+  // A pre-release without an entry yet (1.2.0-beta.1 before the entry of 1.2.0): store nothing, so the final release still tells.
+  const waits = o.enabled && coreVersion(o.current) !== o.current;
+  return { show, remember: show.length || waits ? null : current };
 }
