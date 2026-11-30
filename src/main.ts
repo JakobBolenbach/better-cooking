@@ -49,6 +49,7 @@ import { ImportSync, deviceId } from "./importSyncService";
 import { ImproveService } from "./improveService";
 import { TimerService } from "./timerService";
 import { WhatsNewState } from "./whatsNewService";
+import { SetupService } from "./setupService";
 import { isNewInstall } from "./installState";
 import { LOCAL_KEYS } from "./localKeys";
 import { RELEASES } from "./strings/whatsNew";
@@ -72,6 +73,8 @@ export default class BetterCookingPlugin extends Plugin {
   timers = new TimerService(this);
   /** What is new after an update (#196), decided at start. */
   whatsNew!: WhatsNewState;
+  /** The first-start guide (#195). */
+  setup!: SetupService;
   settings: Settings = { ...DEFAULTS };
   /** Merges an externally changed data.json and refreshes the views (#90). */
   settingsViews = new SettingsViews(this);
@@ -84,10 +87,12 @@ export default class BetterCookingPlugin extends Plugin {
     this.applyLanguage();
     // A new installation has no data.json and no device-local value of an earlier version (src/installState.ts).
     const hasSettings = saved != null;
+    const newInstall = isNewInstall(hasSettings, (k) => this.app.loadLocalStorage(k) as unknown);
+    this.setup = new SetupService(this, newInstall);
     this.whatsNew = new WhatsNewState({
       store: localStore(this.app, LOCAL_KEYS.whatsNewSeen),
       current: this.manifest.version,
-      newInstall: isNewInstall(hasSettings, (k) => this.app.loadLocalStorage(k) as unknown),
+      newInstall,
       enabled: this.settings.showWhatsNew,
       releases: RELEASES,
     });
@@ -128,7 +133,7 @@ export default class BetterCookingPlugin extends Plugin {
     this.improve.stop();
   }
 
-  async open(start?: { importRecipe?: boolean; page?: Page; recipe?: string; whatsNew?: boolean }) {
+  async open(start?: { importRecipe?: boolean; page?: Page; recipe?: string; whatsNew?: boolean; setup?: boolean }) {
     const existing = this.app.workspace.getLeavesOfType(VIEW_TYPE)[0];
     const leaf = existing ?? this.app.workspace.getLeaf("tab");
     if (!existing) await leaf.setViewState({ type: VIEW_TYPE, active: true });
@@ -136,6 +141,7 @@ export default class BetterCookingPlugin extends Plugin {
     if (!(leaf.view instanceof BetterCookingView)) return;
     if (start?.importRecipe) leaf.view.openImport();
     if (start?.whatsNew) leaf.view.openWhatsNew();
+    if (start?.setup) leaf.view.goTo("setup");
     if (start?.page) leaf.view.goTo(start.page);
     // A timer or notification of a deleted recipe: say so instead of showing nothing.
     if (start?.recipe && !this.app.vault.getAbstractFileByPath(start.recipe)) new Notice(tr("deleteGone"));

@@ -14,6 +14,12 @@ export const seenVersion = (v: unknown): number => (typeof v === "number" && Num
 /** Does the guide open by itself? Not seen yet, or only an older version of it. */
 export const setupDue = (seen: unknown): boolean => seenVersion(seen) < SETUP_VERSION;
 
+/**
+ * May the hint "what is new" show? Not while the guide is due: it comes first, and the hint shows once the guide is left.
+ * What is new is not marked as seen by the guide.
+ */
+export const newsMayShow = (enabled: boolean, guideDue: boolean): boolean => enabled && !guideDue;
+
 /** The three ways of importing the guide offers (step "imports"). */
 export type ImportWay = "none" | "ai" | "processor";
 
@@ -70,3 +76,7 @@ export function aiPresetWrite(
   if (currentPreset(s).id === preset.id && s.aiModel.trim()) return null;
   return presetSettings(preset);
 }
+
+/** Where the guide links to; opened only when the user clicks. */
+export const USER_GUIDE_URL = "https://github.com/JakobBolenbach/better-cooking/blob/main/docs/user-guide.md";
+export const PROCESSOR_GUIDE_URL = `${USER_GUIDE_URL}#processors`;

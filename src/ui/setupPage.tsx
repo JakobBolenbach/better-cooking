@@ -1,0 +1,73 @@
+// The first-start guide (#195): a page of the view (not a dialog), so it works on a phone, can be left and comes back with the
+// command or the settings button. Five steps, each skippable, with Back; the steps write the settings the settings tab writes.
+import { useEffect, useRef, useState } from "preact/hooks";
+import { stepPosition, type ImportWay, type SetupStep } from "../setup";
+import { tr } from "../i18n";
+import { AiStep } from "./setupAi";
+import { FirstStep } from "./setupFirst";
+import { ImportsStep, RecipesStep, WelcomeStep } from "./setupSteps";
+import type { SetupHost } from "./setupHost";
+
+/** What the guide does after it is closed: open the import dialog, or open a recipe (the example). */
+export type SetupThen = { import: true } | { open: string } | undefined;
+
+export interface SetupPageProps {
+  host: SetupHost;
+  /** Recipes the view found in the recipe folder. */
+  total: number;
+  /** The guide was finished or left (`seen` is told by the hook of the App). */
+  onDone: (then?: SetupThen) => void;
+}
+
+export function SetupPage(p: SetupPageProps) {
+  const [step, setStep] = useState<SetupStep>(p.host.startStep ?? "welcome");
+  const [way, setWay] = useState<ImportWay>(p.host.startStep === "ai" ? "ai" : p.host.way);
+  const root = useRef<HTMLDivElement>(null);
+  const first = useRef(true);
+  const pos = stepPosition(step, way);
+
+  // A new step: the keyboard and screen readers follow to its heading, and a long step starts at its top.
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    root.current?.querySelector<HTMLElement>("#rz-setup-ueberschrift")?.focus();
+  }, [step]);
+
+  const common = {
+    host: p.host,
+    onBack: pos.back ? () => setStep(pos.back) : undefined,
+    onNext: () => pos.next && setStep(pos.next),
+    onSkip: () => pos.next && setStep(pos.next),
+  };
+  return (
+    <div class="rz-uebersicht rz-setup" ref={root}>
+      <header class="rz-ue-kopf">
+        <div class="rz-ue-titelzeile">
+          <h1 id="rz-titel" class="rz-ue-titel rz-setup-titel" tabIndex={-1}>
+            {tr("setupTitle")}
+          </h1>
+          <button type="button" class="rz-knopf rz-knopf-klein" onClick={() => p.onDone()}>
+            {tr("setupSkipAll")}
+          </button>
+        </div>
+        <p class="rz-ue-info rz-setup-schritt-nr" role="status">
+          {tr("setupStep", { n: pos.n, of: pos.of })}
+        </p>
+        <div class="rz-setup-punkte" aria-hidden="true">
+          {Array.from({ length: pos.of }, (_, i) => (
+            <span key={i} class={i < pos.n ? "an" : ""} />
+          ))}
+        </div>
+      </header>
+      <section class="rz-setup-schritt" aria-labelledby="rz-setup-ueberschrift">
+        {step === "welcome" && <WelcomeStep {...common} />}
+        {step === "recipes" && <RecipesStep {...common} total={p.total} />}
+        {step === "imports" && <ImportsStep {...common} way={way} onWay={setWay} />}
+        {step === "ai" && <AiStep {...common} />}
+        {step === "first" && <FirstStep {...common} total={p.total} onDone={p.onDone} />}
+      </section>
+    </div>
+  );
+}

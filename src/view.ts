@@ -5,6 +5,7 @@ import { h, render } from "preact";
 import type BetterCookingPlugin from "./main";
 import { folderMissing, inFolder } from "./folder";
 import { RecipeReader } from "./recipeReader";
+import { newsMayShow } from "./setup";
 import { refetchApi } from "./refetchApi";
 import { offerRefetchUndo } from "./refetchUndo";
 import { feedbackApi } from "./feedbackService";
@@ -329,7 +330,9 @@ export class BetterCookingView extends ItemView {
           (path, m, merged) => offerRefetchUndo(p, path, m, merged),
         ),
         feedback: feedbackApi(p, p.refetcher, (m) => new Notice(m)),
-        whatsNew: p.whatsNew.host(p.settings.showWhatsNew, () => this.render()),
+        // The hint waits while the first-start guide is due; it shows once the guide is left (#195).
+        whatsNew: p.whatsNew.host(newsMayShow(p.settings.showWhatsNew, p.setup.due()), () => this.render()),
+        setup: p.setup.host(),
         improve: p.improve.host((m) => new Notice(m)),
         deleteRecipe: p.deleter.api(),
         edit: p.editor.api(),

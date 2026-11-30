@@ -24,6 +24,7 @@ import { AttemptModal } from "./attempt";
 import { useWhatsNew } from "./whatsNew";
 import { RecipeDialogs } from "./recipeDialogs";
 import { useOpenRecipe } from "./useOpenRecipe";
+import { firstPage, useSetup } from "./useSetup";
 import { nextStep } from "../tapZones";
 import { language, tr } from "../i18n";
 import type { AppProps } from "./appProps";
@@ -71,7 +72,7 @@ export function App(p: AppProps) {
   /** The recipe editor answers Esc itself while it has unsaved changes (it asks first). */
   const editGuard = useRef<(() => boolean) | null>(null);
   const { page, goPage, slash } = usePageNav({
-    initial: p.start?.page ?? "overview",
+    initial: firstPage(p.setup, p.start?.page),
     goto: p.goto,
     root: rootRef,
     onHint: p.onHint,
@@ -99,6 +100,14 @@ export function App(p: AppProps) {
       ask: () => shoppingUi.setAsk(null),
       details: () => shoppingUi.setOpenRow(null),
     },
+  });
+  const setup = useSetup({
+    host: p.setup,
+    page,
+    total: p.recipes.length,
+    goPage,
+    openImport: () => setImportOpen(true),
+    openRecipe: setOpenPath,
   });
 
   // An attempt dialog whose recipe is gone is no longer shown: forget it, so it blocks nothing.
@@ -195,6 +204,7 @@ export function App(p: AppProps) {
             onRecipe={setOpenPath}
             onCook={startCooking}
             onBack={() => goPage("overview")}
+            setup={setup}
           />
         ) : (
           <Overview

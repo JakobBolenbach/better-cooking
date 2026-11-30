@@ -3683,3 +3683,188 @@ settings:
   margin: 16px 0 0;
   color: var(--k-tinte-weich);
 }
+
+/* ---------- First-start guide (#195) ---------- */
+.rz-uebersicht.rz-setup {
+  max-width: 720px;
+}
+.rz-setup .rz-ue-kopf {
+  gap: 8px;
+}
+.rz-setup .rz-setup-titel {
+  flex: 1;
+  min-width: 0;
+  font-size: 24px;
+}
+@container rz (min-width: 860px) {
+  .rz-setup .rz-setup-titel {
+    font-size: 34px;
+  }
+}
+.rz-setup-schritt-nr {
+  margin: 0;
+  font-size: 14px;
+}
+.rz-setup-punkte {
+  display: flex;
+  gap: 6px;
+}
+.rz-setup-punkte span {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--k-linie-stark);
+}
+.rz-setup-punkte span.an {
+  background: var(--k-akzent);
+}
+.rz-setup-schritt {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.rz-setup-schritt p {
+  margin: 0;
+  line-height: 1.5;
+}
+.rz-setup-schritt .rz-ordner-hinweis {
+  margin: 0;
+}
+.rz-setup-ueberschrift {
+  margin: 0;
+  font-family: var(--k-serif);
+  font-size: 24px;
+  line-height: 1.2;
+  font-weight: 700;
+}
+.rz-setup-unter {
+  margin: 8px 0 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+.rz-setup-hinweis {
+  font-size: 13px;
+  line-height: 1.45;
+}
+.rz-root .rz-setup .rz-feld select,
+.rz-root .rz-setup .rz-feld input[type="password"] {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--k-linie-stark);
+  background: var(--k-flaeche);
+  color: var(--k-tinte);
+  font: inherit;
+  font-size: 16px;
+  box-shadow: none;
+}
+.rz-root .rz-setup .rz-feld select:focus,
+.rz-root .rz-setup .rz-feld input[type="password"]:focus {
+  border-color: var(--k-akzent);
+  box-shadow: 0 0 0 3px var(--k-akzent-zart);
+  outline: none;
+}
+.rz-setup-wege {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.rz-setup-karte {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px solid var(--k-linie-stark);
+  border-radius: var(--k-r-m);
+  background: var(--k-flaeche);
+  min-width: 0;
+}
+.rz-setup-karte.an {
+  border-color: var(--k-akzent);
+  box-shadow: 0 0 0 3px var(--k-akzent-zart);
+}
+.rz-setup-karte-kopf {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 10px;
+  cursor: pointer;
+}
+.rz-setup-karte-kopf input {
+  margin: 0;
+  accent-color: var(--k-akzent);
+}
+.rz-setup-karte-titel {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.rz-setup-karte-kopf .rz-setup-karte-text {
+  grid-column: 2 / -1;
+}
+.rz-setup-karte-text {
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--k-tinte-weich);
+}
+.rz-setup-marke {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--k-akzent-zart);
+  color: var(--k-tinte);
+  font-size: 12px;
+  font-weight: 600;
+}
+.rz-setup-karte-aktionen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.rz-setup-warnung {
+  color: var(--k-warn-tinte);
+}
+.rz-setup-warnung:empty {
+  display: none;
+}
+.rz-setup-test {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.rz-setup-ergebnis:empty {
+  display: none;
+}
+.rz-setup-ergebnis.ok {
+  color: var(--k-kraut-tinte);
+}
+.rz-setup-ergebnis.warn {
+  color: var(--k-warn-tinte);
+}
+.rz-root .rz-setup-liste {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  list-style: disc;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--k-tinte-weich);
+}
+.rz-setup-fuss {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--k-linie);
+}
+.rz-setup-fuss-platz {
+  flex: 1;
+}
+.rz-root .rz-setup-fuss .rz-knopf-haupt {
+  margin-left: auto;
+}

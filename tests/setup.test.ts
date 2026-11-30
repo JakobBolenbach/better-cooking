@@ -4,6 +4,7 @@ import {
   aiPresetWrite,
   aiUseWay,
   importWay,
+  newsMayShow,
   processorForWay,
   seenVersion,
   setupDue,
@@ -14,6 +15,7 @@ import { DEFAULTS } from "../src/settings";
 import { migrateSettings } from "../src/migrate";
 import { presetById, presetSettings } from "../src/aiPresets";
 import type { Processor, Ready } from "../src/processor";
+import { WhatsNewState } from "../src/whatsNewService";
 
 const none: Ready = { claude: false, github: false, ai: false };
 const ready = (o: Partial<Ready>): Ready => ({ ...none, ...o });
@@ -121,5 +123,34 @@ describe("aiPresetWrite", () => {
   it("writes nothing for Other or an unknown id", () => {
     expect(aiPresetWrite(fresh, "other")).toBeNull();
     expect(aiPresetWrite(fresh, "nope")).toBeNull();
+  });
+});
+
+describe("what is new waits for the guide", () => {
+  const releases = [{ version: "1.1.0", en: ["a"], de: ["a"] }];
+  const state = (stored: string) => {
+    const box = { value: stored as unknown };
+    return {
+      box,
+      news: new WhatsNewState({
+        store: { load: () => box.value, save: (v) => (box.value = v) },
+        current: "1.1.0",
+        newInstall: false,
+        enabled: true,
+        releases,
+      }),
+    };
+  };
+  it("the rule: only when the setting allows it and the guide is not due", () => {
+    expect(newsMayShow(true, false)).toBe(true);
+    expect(newsMayShow(true, true)).toBe(false);
+    expect(newsMayShow(false, false)).toBe(false);
+  });
+  it("shows no hint while the guide is due, and the hint comes after the guide, still not marked as seen", () => {
+    const { news, box } = state("1.0.0");
+    expect(news.host(newsMayShow(true, true), () => undefined).pending).toEqual([]);
+    expect(box.value).toBe("1.0.0");
+    expect(news.host(newsMayShow(true, false), () => undefined).pending).toHaveLength(1);
+    expect(box.value).toBe("1.0.0");
   });
 });

@@ -1,13 +1,14 @@
 // Pages of the view besides the overview (the start page). The navigation (sidebar, list sheet) is built from
-// SUBPAGES, so a new page only needs an entry here and a branch where App renders the page.
+// SUBPAGES, so a new page only needs an entry here and a branch where App renders the page. The first-start guide
+// ("setup") is a page too, but has no entry in the navigation: it opens by itself, by a command and by a button in the settings.
 import type { IconName } from "./icons";
 import type { Key } from "../i18n";
 import type { EscapeLayer } from "./keyboard";
 
-export type Page = "overview" | "shopping" | "plan";
+export type Page = "overview" | "shopping" | "plan" | "setup";
 
 export interface SubPage {
-  id: Exclude<Page, "overview">;
+  id: Exclude<Page, "overview" | "setup">;
   icon: IconName;
   label: Key;
 }
