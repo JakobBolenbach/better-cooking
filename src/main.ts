@@ -1,6 +1,6 @@
 // Obsidian plugin "Better Cooking": its own view of the recipe folder (setting) with overview, search, recipe page,
 // cooking mode and import by link. Docs: docs/architecture.md
-import { Notice, Plugin, addIcon, getLanguage } from "obsidian";
+import { Plugin, addIcon, getLanguage } from "obsidian";
 import { ICON, ICON_SVG, BetterCookingView, VIEW_TYPE } from "./view";
 import { SelfReload } from "./development";
 import { DEFAULTS, type Settings } from "./settings";
@@ -17,9 +17,8 @@ import { RecipeDeleter } from "./deleteService";
 import { RecipeEditor } from "./recipeEditService";
 import { moveCover, pruneCovers } from "./refetch";
 import { OpenRequests, openView, type OpenStart } from "./openRequest";
-import { importLocally, savedMessage } from "./localImport";
-import { readPageLocally, readExtraProperties } from "./extraProperties";
-import { detectSource, type Detection, type Kind } from "./source";
+import { readExtraProperties } from "./extraProperties";
+import type { Detection, Kind } from "./source";
 import { retryJob } from "./jobRetry";
 import { reconcileJobs } from "./jobReconcile";
 import type { ImportResult, LocalMiss, Recipe } from "./types";
@@ -31,7 +30,6 @@ import {
   chooseProcessor,
   processorStatus,
   type Ready,
-  noRecipeDataMessage,
   type ActiveProcessor,
 } from "./processor";
 import { AI_KEY_ID, aiReady, type AiSettings } from "./ai";
@@ -39,15 +37,11 @@ import { AI_KEY_HOST_STORAGE, candidateKeyUse, keyOrigin, keyUse, type KeyUse } 
 import { aiKeyNeeded, currentPreset, presetName } from "./aiPresets";
 import type { TestResult } from "./aiTest";
 import type { AiFields } from "./setup";
-import { importWithAi, testConnection, translateWithAi } from "./aiImport";
+import { testConnection } from "./aiImport";
 import { socialRoute } from "./socialFlow";
-import { startJob } from "./jobStart";
-import { upsertJob } from "./improve";
-import { importSocialPost } from "./socialStart";
-import { sentJob } from "./socialOutcome";
-import { importPastedText } from "./pastedText";
+import { importRecipe, sendJob, translateRecipe, type SentJob } from "./recipeImport";
 import { registerCommands } from "./commands";
-import { ImportSync, deviceId } from "./importSyncService";
+import { ImportSync } from "./importSyncService";
 import { ImproveService } from "./improveService";
 import { TimerService } from "./timerService";
 import { WhatsNewState } from "./whatsNewService";
@@ -56,9 +50,6 @@ import { isNewInstall } from "./installState";
 import { LOCAL_KEYS } from "./localKeys";
 import { RELEASES } from "./strings/whatsNew";
 import { localStore } from "./localStore";
-
-/** The answer of a job request: `job` is the ID of the new job. */
-export type SentJob = { ok: boolean; warning?: boolean; message?: string; job?: string; unsure?: true };
 
 export default class BetterCookingPlugin extends Plugin {
   /** Shopping list and meal plan notes. */
@@ -269,112 +260,30 @@ export default class BetterCookingPlugin extends Plugin {
     return readExtraProperties(this.settings.extraProperties, ownFieldNames(format)).properties;
   }
 
-  /** Start a new recipe: read a recipe website itself, ask the own AI, or send a job to Claude or GitHub. */
   /** The own AI can be used, whatever the processor setting says (translations, #10). */
   aiAvailable(): boolean {
     return aiReady(this.ai(), !!this.aiKey(), aiKeyNeeded(this.settings));
   }
 
   /** Translates a recipe note with the own AI into a new note; returns its path. */
-  async translateRecipe(original: Recipe, language: string): Promise<{ ok: boolean; message?: string; path?: string }> {
-    const format = this.noteFormat();
-    const r = await translateWithAi(
-      this.app,
-      this.settings.folder,
-      this.ai(),
-      this.aiKey(),
-      original,
-      language,
-      this.extraProperties(format),
-      format,
-    );
-    if (r.status === "fehler") return { ok: false, message: r.message };
-    new Notice(tr("translated", { title: r.title }));
-    return { ok: true, path: r.path };
+  translateRecipe(original: Recipe, language: string) {
+    return translateRecipe(this, original, language);
   }
 
-  async importRecipe(input: string, recipes: { source?: string }[] = []): Promise<ImportResult> {
-    const e = detectSource(input);
-    if (e.kind === "leer") return { ok: false, message: tr("pasteLinkOrRecipe") };
-    const info = this.processorInfo();
-    let { active: processor } = info;
-    const { ready, status } = info;
-    const format = this.noteFormat();
-    const social = await importSocialPost(this, e, info, format, recipes);
-    if (social && "done" in social) return social.done;
-    let local: (LocalMiss & { detail?: string }) | undefined;
-    if (social) {
-      processor = social.processor;
-      local = social.local;
-    }
-    let html: string | undefined;
-    // Read recipe websites directly (schema.org, no AI), unless the setting prefers the processor;
-    // without recipe data the page goes to the processor.
-    if (e.kind === "webseite" && e.url && readPageLocally(this.settings.readWebsitesLocally, !!processor)) {
-      const l = await importLocally(this.app, this.settings.folder, e.url, this.extraProperties(format), format);
-      if (l.status === "gespeichert") {
-        await this.rememberCover(l.path, l.coverUrl);
-        return { ok: true, message: savedMessage(l) };
-      }
-      if (!processor)
-        return {
-          ok: false,
-          message: l.status === "fehler" ? l.message : noRecipeDataMessage(this.settings.processor, ready),
-        };
-      if (l.status === "keinSchema") html = l.html;
-    }
-    const pasted = await importPastedText(
-      { app: this.app, folder: this.settings.folder, extraProperties: this.extraProperties(format), format },
-      e,
-      input,
-      processor,
-    );
-    if (pasted) return pasted;
-    if (processor === "ai") {
-      const source = e.kind === "text" ? { text: input } : { url: e.url, html };
-      const r = await importWithAi(
-        this.app,
-        this.settings.folder,
-        this.ai(),
-        this.aiKey(),
-        source,
-        this.extraProperties(format),
-        format,
-      );
-      if (r.status === "fehler") return { ok: false, message: r.message };
-      await this.rememberCover(r.path, r.coverUrl);
-      return { ok: true, message: savedMessage(r) };
-    }
-    if (!processor) return { ok: false, message: status.long };
-    return this.sendJob(e, input, processor, local);
+  /** Start a new recipe: read a recipe website itself, ask the own AI, or send a job to Claude or GitHub (src/recipeImport.ts). */
+  importRecipe(input: string, recipes: { source?: string }[] = []): Promise<ImportResult> {
+    return importRecipe(this, input, recipes);
   }
 
   /** Sends a job to Claude or GitHub and remembers it until its note arrives. */
-  async sendJob(
+  sendJob(
     e: Detection,
     input: string,
     processor: "claude" | "github",
     local?: LocalMiss & { detail?: string },
     improve?: { id?: string; feedback?: string },
   ): Promise<SentJob> {
-    const token = this.secret(processor === "claude" ? CLAUDE_TOKEN_ID : GITHUB_TOKEN_ID);
-    const r = await startJob(
-      {
-        processor,
-        routine: this.settings.routine,
-        repo: this.settings.repo,
-        token: token ?? "",
-        device: deviceId(this.app),
-      },
-      e,
-      input,
-      improve,
-    );
-    if (!r.ok) return r;
-    // A job after a failed local reading (src/socialFlow.ts, fallbackAfter): the dialog and the card say why (#156).
-    const sent = sentJob(r, local);
-    await this.save({ jobs: upsertJob(this.settings.jobs, sent.job) });
-    return sent.answer;
+    return sendJob(this, e, input, processor, local, improve);
   }
 
   /** Remember the cover address of a new note, so "Fetch again" loads a new image only when it changed (#63). */
