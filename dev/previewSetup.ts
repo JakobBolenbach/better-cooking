@@ -1,4 +1,4 @@
-// Preview of the first-start guide (#195): ?einrichtung=1 opens it (also ?einrichtung=welcome|recipes|imports|ai|first for a step),
+// Preview of the first-start guide (#195): ?einrichtung=1 opens it (also ?einrichtung=welcome|recipes|imports|ai|first for a step; ?einrichtung=aendern the page "Setup" of #219, one step at a time),
 // &bestehend=1 pretends an existing user (a processor, an AI key, recipes in a folder), &ordnerfehlt=1 a recipe folder that
 // does not exist yet. Writes nothing; the example recipe is added to the notes of the preview, so it can be opened.
 import { exampleRecipe } from "../src/exampleRecipe";

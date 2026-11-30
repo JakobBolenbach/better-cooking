@@ -56,9 +56,16 @@ export class SetupService {
     return {
       due: this.due(),
       returning: !this.newInstall,
-      language: p.settings.language,
-      noteFormat: p.settings.noteFormat,
-      folder: p.settings.folder,
+      // Read live: the page "Setup" (#219) shows the new value after a step saved.
+      get language() {
+        return p.settings.language;
+      },
+      get noteFormat() {
+        return p.settings.noteFormat;
+      },
+      get folder() {
+        return p.settings.folder;
+      },
       get way() {
         return importWay(p.settings.processor, p.processorInfo().ready);
       },

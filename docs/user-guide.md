@@ -62,6 +62,8 @@ The first time you open the recipe view, a guide opens instead of the empty over
 
 **Skip** moves on to the next step, **Back** returns, **Skip setup** or **Done** (or leaving the page in any other way) closes the guide; it does not open by itself again. It stays per vault, so your other devices do not show it again. To see it again, run the command **Run the setup again** or press **Run the setup again** in Settings → Better Cooking. The guide writes only the settings you see in it, the example recipe and, when you press the button, the recipe folder.
 
+**Change something later:** open **Setup** in the navigation of the view, below the lists (on a phone: the menu button, then **Setup**). **Change AI**, **How recipes come in** and **Recipe folder** each show what is set now and open just that step of the guide, with the same **Test** for your AI. **Back** leaves it without saving anything; the step's own button (**Use this AI**, **Save**) saves it, and the page says **Saved.** **Run the setup again** starts the whole guide, like the command.
+
 Without the guide, the same steps by hand:
 
 1. Open the chef's hat icon in the left sidebar, or run the command **Open recipes**.

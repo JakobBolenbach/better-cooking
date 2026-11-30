@@ -3956,3 +3956,21 @@ settings:
 .rz-root .rz-setup-fuss .rz-knopf-haupt {
   margin-left: auto;
 }
+/* The page "Setup" (#219): the row below the lists, and the rows that open one step of the guide. */
+.rz-nav-setup {
+  margin-top: 8px;
+}
+.rz-root .rz-setup-aendern .rz-nav-zeile {
+  --rz-pad: 12px 10px;
+}
+.rz-setup-zeile-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  text-align: left;
+}
+.rz-setup-zeile-wert {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}

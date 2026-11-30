@@ -66,6 +66,7 @@ export function useSetup(o: {
   const page: SetupPageProps | undefined = host && {
     host,
     total: o.total,
+    onWhole: () => void o.goPage("setup"),
     onDone: (then?: SetupThen) => {
       if (o.goPage("overview") && then && "open" in then) o.openRecipe(then.open);
     },

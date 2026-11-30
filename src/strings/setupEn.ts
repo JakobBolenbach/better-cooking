@@ -63,8 +63,11 @@ export const setupEn: Record<keyof typeof setupDe, string> = {
   setupAiKeyNotNeeded: "no key needed",
   setupAiOwnServer: "You set up your own server in the settings.",
   setupAiNotReady: "The key or the model is still missing. Enter it and test, or choose Later.",
+  setupAiNotReadyAlone: "The key or the model is still missing. Enter it and test, or go back.",
   setupAiUse: "Use this AI",
   setupAiKeepsWay: "Later and Back save nothing; your current way of importing stays as it is.",
+
+  setupAiBackKeeps: "Back saves nothing, your way of importing stays as it is.",
 
   setupFirstTitle: "Your first recipe",
   setupFirstText: "Bring a recipe into your vault now, or look around first.",
@@ -93,4 +96,15 @@ export const setupEn: Record<keyof typeof setupDe, string> = {
   setupFindTimers: "Timers: in cooking mode tap a time in a step. They keep running in the bubble.",
   setupFindSettings: 'Settings: Settings → Better Cooking. The command "Run the setup again" brings this page back.',
   setupFindGuide: "Read the user guide",
+
+  setupChangeTitle: "Setup",
+  setupChangeText:
+    "Change here how Better Cooking works. Only the step you choose opens; nothing is saved until you choose to.",
+  setupChangeAi: "Change AI",
+  setupChangeImports: "How recipes come in",
+  setupChangeFolder: "Recipe folder",
+  setupChangeWholeLine: "All steps, one after the other",
+  setupChangeAiNone: "No own AI set up",
+  setupChangeSaved: "Saved.",
+  setupSave: "Save",
 };

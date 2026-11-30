@@ -3,25 +3,21 @@
 import { useState } from "preact/hooks";
 import type { ImportWay } from "../setup";
 import { PROCESSOR_GUIDE_URL } from "../setup";
+import { folderLabel, folderName } from "../setupFolders";
 import { tr, type Key, type LanguageSetting, type NoteLangSetting } from "../i18n";
 import { Select, StepHead, StepNav } from "./setupNav";
-import type { FolderChoice, SetupHost } from "./setupHost";
+import type { SetupHost } from "./setupHost";
 
 export interface StepProps {
   host: SetupHost;
   onBack?: () => void;
   onNext: () => void;
-  onSkip: () => void;
-}
-
-const folderName = (path: string) => path || tr("setupFolderTop");
-
-/** The option text of a folder: its name and how many recipes it holds. */
-export function folderLabel(f: FolderChoice): string {
-  const path = folderName(f.path);
-  if (!f.exists) return tr("setupFolderOptionMissing", { path });
-  if (f.recipes === 0) return tr("setupFolderOptionNone", { path });
-  return f.recipes === 1 ? tr("setupFolderOptionOne", { path }) : tr("setupFolderOptionMany", { path, n: f.recipes });
+  /** Not given in the single-step mode (#219): a step that is changed from the view cannot be skipped. */
+  onSkip?: () => void;
+  /** A step opened alone from the page "Setup" (#219): it holds only what is saved with its own button. */
+  alone?: boolean;
+  /** The text of the main button; without it "Next". */
+  nextLabel?: string;
 }
 
 export function WelcomeStep(p: StepProps) {
@@ -42,7 +38,7 @@ export function WelcomeStep(p: StepProps) {
         ]}
         onChange={(v) => h.setLanguage(v as LanguageSetting)}
       />
-      <StepNav onNext={p.onNext} onSkip={p.onSkip} />
+      <StepNav onNext={p.onNext} onSkip={p.onSkip} nextLabel={p.nextLabel} />
     </>
   );
 }
@@ -102,18 +98,20 @@ export function RecipesStep(p: StepProps & { total: number }) {
           </button>
         </div>
       )}
-      <Select
-        label={tr("setNoteFormat")}
-        hint={tr("setupNoteLanguageHint")}
-        value={h.noteFormat}
-        options={[
-          ["ui", tr("setNoteFormatUi")],
-          ["de", tr("setNoteFormatDe")],
-          ["en", tr("setNoteFormatEn")],
-        ]}
-        onChange={(v) => h.setNoteFormat(v as NoteLangSetting)}
-      />
-      <StepNav onBack={p.onBack} onNext={() => void next()} onSkip={p.onSkip} busy={busy} />
+      {!p.alone && (
+        <Select
+          label={tr("setNoteFormat")}
+          hint={tr("setupNoteLanguageHint")}
+          value={h.noteFormat}
+          options={[
+            ["ui", tr("setNoteFormatUi")],
+            ["de", tr("setNoteFormatDe")],
+            ["en", tr("setNoteFormatEn")],
+          ]}
+          onChange={(v) => h.setNoteFormat(v as NoteLangSetting)}
+        />
+      )}
+      <StepNav onBack={p.onBack} onNext={() => void next()} onSkip={p.onSkip} nextLabel={p.nextLabel} busy={busy} />
     </>
   );
 }
@@ -173,7 +171,7 @@ export function ImportsStep(p: StepProps & { way: ImportWay; touched: boolean; o
           </div>
         ))}
       </div>
-      <StepNav onBack={p.onBack} onNext={next} onSkip={p.onSkip} />
+      <StepNav onBack={p.onBack} onNext={next} onSkip={p.onSkip} nextLabel={p.nextLabel} />
     </>
   );
 }
