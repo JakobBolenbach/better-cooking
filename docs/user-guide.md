@@ -343,7 +343,7 @@ Settings → Better Cooking. Some rows only appear when they matter: **Instant f
 | **Open imports**                        | Shown when imports are remembered; **Remove all** forgets them.                                                                                                                 |
 | **Sync during an import**               | Lets Better Cooking ask Obsidian Git to pull while an import by Claude or GitHub waits. Applies to all devices.                                                                 |
 | **Timer volume**                        | Off, Quiet, Normal or Loud, per device. **Play the gong** tries it.                                                                                                             |
-| **Provider**                            | Own AI: a preset (OpenAI, Anthropic, Google Gemini, Mistral, OpenRouter, Groq, Ollama, LM Studio) or Other; fills in address and model.                                         |
+| **Provider**                            | Own AI: a preset (OpenAI, Anthropic, Google Gemini, Mistral, OpenRouter, Groq, Cohere, Ollama, LM Studio) or Other; fills in address and model.                                 |
 | **Address**                             | Own AI: empty means the provider's default; for your own server for example `http://localhost:11434/v1`.                                                                        |
 | **Model**                               | Own AI: name of the model at the provider.                                                                                                                                      |
 | **AI key**                              | Own AI: your key, stored on this device only. Leave empty for your own server without a key.                                                                                    |
@@ -361,6 +361,8 @@ Settings → Better Cooking → **Own AI**:
 4. Choose **Own AI** under **Processor** (or leave **Automatic**, which uses it if nothing else is set up).
 
 The suggested models are cheap, current models that answer JSON reliably; providers rename them from time to time, so if the test says the model is unknown, look up the current name at your provider. "Other / own server" is for any server or proxy with an Anthropic or OpenAI-compatible interface; with it you also see the kind of interface. On a phone or tablet, `localhost` is the device itself, so a local server there needs your computer's address. With LM Studio, enter the name of the model you loaded. Small local models may chat instead of answering with JSON; the test tells you.
+
+Free use depends on the provider and changes often; check its terms. The OpenRouter preset suggests a free model (ending in `:free`): free models allow few requests (at the time of writing 50 a day), OpenRouter replaces them now and then, and depending on your OpenRouter privacy settings a free model may need you to allow providers that keep or train on prompts; if the test reports an error about a data policy, change that setting or pick a paid model. Cohere's trial key is free with a monthly limit. Models that only accept their default temperature (reasoning models) work: Better Cooking sends the request once more without it.
 
 Settings saved before presets existed keep working: the provider is recognised from the interface type and the address, or shown as Other.
 

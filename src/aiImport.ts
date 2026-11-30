@@ -2,7 +2,7 @@
 // configured AI, checks the answer (src/ai.ts) and writes the note itself, so it works without Git (issue #13).
 // Runs only when the user submits a recipe. Writes only one new note and its cover image in the recipe folder.
 import { requestUrl, type App } from "obsidian";
-import { aiAnswer, aiRequest, material, recipeFromAnswer, type AiSettings } from "./ai";
+import { aiAnswer, aiRequest, material, recipeFromAnswer, rejectsTemperature, type AiSettings } from "./ai";
 import { loadPage, saveRecipe, type Saved } from "./localImport";
 import { findPreviewImage, pageText, type SchemaRecipe } from "./schemaorg";
 import type { NoteFormat } from "./noteFormat";
@@ -75,12 +75,31 @@ export async function recipeWithAi(
   return { recipe: r.recipe, coverUrl: source.url && html ? findPreviewImage(html, source.url) : undefined };
 }
 
-/** Sends one request through Obsidian; status and JSON body (null: none), or the reason it did not arrive. */
+type Sent = { status: number; json: unknown } | { failed: string };
+
+/** Address and model that refused `temperature: 0` in this session (#211): in memory only, gone after a restart. */
+const noTemperature = new Set<string>();
+const modelKey = (ai: AiSettings) => `${ai.endpoint.trim()}\n${ai.model.trim()}`;
+
+/** Sends one request through Obsidian; status and JSON body (null: none), or the reason it did not arrive. An
+ * OpenAI-compatible model that refuses `temperature: 0` gets the request once more without it, and later requests in
+ * this session go without it at once (#211). The retry is the same request to the same address with the same key. */
 export async function sendAi(
-  build: () => ReturnType<typeof aiRequest>,
-): Promise<{ status: number; json: unknown } | { failed: string }> {
+  ai: AiSettings,
+  build: (withTemperature: boolean) => ReturnType<typeof aiRequest>,
+): Promise<Sent> {
+  const known = noTemperature.has(modelKey(ai));
+  const first = await sendOnce(build(!known));
+  if (known || ai.provider !== "openai" || "failed" in first || !rejectsTemperature(first.status, first.json))
+    return first;
+  const second = await sendOnce(build(false));
+  if (!("failed" in second) && !rejectsTemperature(second.status, second.json)) noTemperature.add(modelKey(ai));
+  return second;
+}
+
+async function sendOnce(request: ReturnType<typeof aiRequest>): Promise<Sent> {
   try {
-    const res = await requestUrl(build());
+    const res = await requestUrl(request);
     let json: unknown = null;
     try {
       json = res.json;
@@ -95,7 +114,7 @@ export async function sendAi(
 
 /** Sends one request to the AI; the answer's text or a message in the UI language. */
 async function ask(ai: AiSettings, key: string | null, content: string, system?: string) {
-  const r = await sendAi(() => aiRequest(ai, key, content, system));
+  const r = await sendAi(ai, (t) => aiRequest(ai, key, content, system, undefined, t));
   if ("failed" in r) return { ok: false as const, message: tr("noConnection", { error: errorText(r.failed, 80) }) };
   return aiAnswer(ai.provider, r.status, r.json);
 }
@@ -109,7 +128,7 @@ export async function testConnection(
 ): Promise<TestResult> {
   const missing = testPrecheck(ai, use, needsKey, provider);
   if (missing) return missing;
-  const r = await sendAi(() => testRequest(ai, use.key));
+  const r = await sendAi(ai, (t) => testRequest(ai, use.key, t));
   return "failed" in r ? testUnreachable(r.failed) : testOutcome(ai.provider, r.status, r.json);
 }
 
