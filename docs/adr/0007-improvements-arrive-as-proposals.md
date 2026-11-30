@@ -1,6 +1,6 @@
 # 0007: Improvements arrive as proposals
 
-- Status: Accepted, amended 27.11.2026 (the first version, #133, and feedback, #120: see Consequences and the amendment; a proposal without a note waits, #156: see the second amendment; the review dialog and the fingerprint after a merge, #176: see the amendment #176; a review belongs to a note by path and job ID, #146, proposed 30.11.2026)
+- Status: Accepted, amended 27.11.2026 (the first version, #133, and feedback, #120: see Consequences and the amendment; a proposal without a note waits, #156: see the second amendment; the review dialog and the fingerprint after a merge, #176: see the amendment #176; a review belongs to a note by path and job ID, #146: see the amendment #146)
 - Date: 2026-11-27
 - Decided by: Jakob Bolenbach
 
@@ -65,7 +65,7 @@ Feedback ("Something wrong? Fetch again with feedback") on a note that is not a 
 
 ## Amendment (#146): a review belongs to a note by its path and its job ID
 
-- Status: Proposed 30.11.2026, to be accepted by Jakob Bolenbach when the pull request is merged. Amends the review rule: "the job keeps the review until the user applies or discards". Cause: a note that lost its `auftrag` (a hand edit or a sync conflict) while a review waited hid the banner but still blocked feedback, and a new note under the same path inherited the block.
+- Status: Accepted 30.11.2026. Decided by: Jakob Bolenbach. Amends the review rule: "the job keeps the review until the user applies or discards". Cause: a note that lost its `auftrag` (a hand edit or a sync conflict) while a review waited hid the banner but still blocked feedback, and a new note under the same path inherited the block.
 - **One rule.** A review counts for a note only while the note carries the review's job ID and has its path (`reviewFor`). The banner, the check that blocks feedback and "Improve with …" (`improvementBusy`), the review dialog and the cards all ask this one rule. Otherwise nothing is blocked and nothing is shown for it.
 - **Nothing is resolved on its own.** A review that does not fit stays unchanged in `data.json` (the job ID may only be missing for a moment of a sync conflict) and counts again when the note carries the job ID again. Its proposal is still never offered as a new recipe (the rule of #171 stands). It goes when the note is deleted (the job by the note's job ID, and a review found by the note's path, but never a review of another note), or when a new improvement job for the note is on its way: the old job then gives up its `review` (the job and the proposal file stay), so the proposal is looked at again and waits or shows as a card like any proposal without a note, never as a new recipe. A refused or failed start changes nothing. Sync can still bring a second review for a path; only the one that fits the note counts. Deleting a note whose job runs for another note (a copy with the same `auftrag`) leaves that job alone.
 - **A merge writes only for the proposal's own note.** Without a card, `mergeProposal` writes only if the note still carries the proposal's job ID, checked in the write itself (compare-and-set); for a card the check of #171 stays.
