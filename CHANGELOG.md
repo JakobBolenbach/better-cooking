@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-11-30
+
+A setup guide for the first start, presets and a connection test for your own AI, a hint on what is new after an update, and fixes for improvement proposals.
+
 ### Added
 
 - A first-start guide inside the Better Cooking view (#195): language, recipe folder (existing folders listed with their recipe count, the fullest first), how recipes are added (without AI, your own AI with provider, key and connection test, or Claude or GitHub), and your first recipe (paste a link, add a small example recipe, or start empty). Every step can be skipped. It opens once for new installations and for existing users after the update, shows what is already set up, is stored per vault (`setupSeen`) and waits for the hint on what is new. Run it again with the command **Run the setup again** or the button in the settings (**Run the setup again**).
@@ -14,7 +18,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 - Own AI: a model that refuses `temperature: 0` (reasoning models such as OpenAI's `gpt-6-luna`, the OpenAI preset's model) no longer fails the import and the connection test; the request is sent once more without it (#211).
 - An improvement that already waits for your review is no longer applied without a click after a restart or a change to the recipe; only **Apply** or **Discard** ends it (#201).
-- An improvement discarded on another device is no longer reported as "No improvement arrived" on the device that started it: once the plugin settings have synced, that device closes the first version with the reason, tells you once and stops waiting (#160). Needs Better Cooking 1.1 on both devices.
+- An improvement discarded on another device is no longer reported as "No improvement arrived" on the device that started it: once the plugin settings have synced, that device closes the first version with the reason, tells you once and stops waiting (#160). Needs Better Cooking 1.1 on both devices and a sync that copies whole files (Obsidian Sync, iCloud and similar); with Obsidian Git the plugin settings of both devices conflict in this case and the job still times out as before (#231).
 - First-start guide: a tap anywhere on a card's title or text chooses the way of importing, not only on its title row; the guide ends on a page "All set" that says the setup is done and then opens the import, the example recipe or your recipes; and the model can be chosen for every AI provider, filled in with the suggestion (#218).
 - First-start guide: **Paste a link** opens the import over the guide, and after sending you come back to "All set", which says what happens next (you do not wait for Claude or GitHub); the first-recipe step no longer has a second "Next" that did the same as "Go to my recipes" (#225).
 
