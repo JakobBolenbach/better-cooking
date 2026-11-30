@@ -150,6 +150,7 @@ pnpm preview    # builds dev/preview.js; open dev/preview.html in a browser
 | `theme=dunkel`                               | Dark mode. `palette=calm` or `palette=obsidian` for the other palettes.                                  |
 | `mobil=1`                                    | Imitates Obsidian mobile (header, navigation bar, safe areas); `tastatur=1` adds the on-screen keyboard. |
 | `rezept=<name>`                              | Opens a recipe; `kochen=1` starts cooking mode.                                                          |
+| `neu=1`, `neu=modal`                         | Hint on what is new after an update, and its page.                                                       |
 | `einkauf=1`, `plan=1`                        | Shopping list page and meal plan page with example data (`=leer` for an empty one).                      |
 | `import=1`, `auftrag=1`, `leer=1`, `suche=…` | Import dialog, an open job, an empty collection, a search.                                               |
 
@@ -184,6 +185,7 @@ Releases are built by CI from a version tag; build output is never committed. No
 1. **Release pull request** `chore(release): x.y.z` from a branch. It
    - moves the entries under "Unreleased" in `CHANGELOG.md` into a section for the new version with the date;
    - raises the version in `manifest.json`, `package.json` and `versions.json` (the new version maps to `minAppVersion`), without creating a tag: by hand, or `pnpm version x.y.z --no-git-tag-version` followed by a look at all three files (the `version` script copies the number into `manifest.json` and `versions.json`; it also sets `manifest-beta.json`, see Betas). Never put a beta version (with a hyphen) there: `pnpm version:beta` is the only way; CI and the script refuse a hyphen in `manifest.json`, `package.json` and `versions.json`;
+   - adds the "what is new" lines for users in `src/strings/whatsNew.ts`: one entry for the new version (`version`, `en` and `de` with a few short lines each, the same highlights as the changelog in plain words, newest entry first). A release with nothing users see, and a patch release, gets no entry and shows nothing after the update. A beta (`1.1.0-beta.1`) counts as its core `1.1.0`, so the entry belongs to the release and the beta already shows it (#196);
    - updates README status and `docs/roadmap.md` if the release changes them.
 2. **CI** checks `pnpm check`, `pnpm build` and (`scripts/release-manifest.mjs check`) that `manifest.json`, `package.json` and `versions.json` agree and that `manifest-beta.json` fits `manifest.json`. **Squash-merge** the pull request when it is green.
 3. **Tag the merge commit** on `main` (the tag has no `v`: `0.9.3`, not `v0.9.3`, because the tag must equal the manifest version) and push **only the tag**: `git tag x.y.z <sha> && git push origin x.y.z`.

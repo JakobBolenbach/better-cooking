@@ -4,6 +4,7 @@
 
 import { durationText, timer as clock } from "./cooking";
 import { MINUTE } from "./timers";
+import { LOCAL_KEYS } from "./localKeys";
 
 export interface Point {
   x: number;
@@ -27,7 +28,7 @@ export interface Anchor {
 }
 
 /** Key in the device storage (Obsidian's local storage), next to the timers themselves. */
-export const BUBBLE_KEY = "better-cooking-timer-bubble";
+export const BUBBLE_KEY: string = LOCAL_KEYS.bubble;
 
 export const BUBBLE_SIZE = 56;
 /** Space between the bubble and the edge of the view. */

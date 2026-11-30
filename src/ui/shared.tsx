@@ -129,6 +129,37 @@ export function Image({ src, alt, className }: { src?: string; alt: string; clas
   return <img class={className} src={src} alt={alt} loading="lazy" decoding="async" onError={() => setBroken(true)} />;
 }
 
+// ---------------------------------------------------------------- Hint line
+
+/**
+ * A line with a hint: icon, text, an optional action button and an optional close button (a round icon button with
+ * a label). `className` adds to the look (`rz-hinweis-ok`, a name for tests and styles); `textClass` to the text.
+ */
+export function HintLine(p: {
+  className: string;
+  text: string;
+  textClass?: string;
+  action?: { label: string; onClick: () => void };
+  close?: { label: string; onClick: (e: MouseEvent) => void };
+}) {
+  return (
+    <p class={`rz-hinweis ${p.className}`} role="status">
+      <Icon n="funken" large={16} />
+      <span class={p.textClass}>{p.text}</span>
+      {p.action && (
+        <button type="button" class="rz-knopf rz-knopf-klein" onClick={p.action.onClick}>
+          {p.action.label}
+        </button>
+      )}
+      {p.close && (
+        <button type="button" class="rz-symbol" aria-label={p.close.label} onClick={p.close.onClick}>
+          <Icon n="x" large={16} />
+        </button>
+      )}
+    </p>
+  );
+}
+
 // ---------------------------------------------------------------- Modals
 
 /** Dialog (bottom sheet on narrow views). `footer` holds the action buttons; it is rendered outside the scrolling part,

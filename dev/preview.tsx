@@ -1,5 +1,6 @@
 // Preview without Obsidian: example recipes from tests/fixtures (or REZEPTE_ORDNER) plus examples without an image.
 // Recipe editor: konflikt=1 (the first save answers "changed on another device"). "Fetch again" mock: keinedaten=1 (page without recipe data, AI button).
+// ?neu=1 (hint on what is new after an update), ?neu=modal (and its page), ?neu=viele (longer page).
 // ?startfehler=1 (line of a failed improvement start), ?verbessern=1 ("Improve with Claude"), ?verwaist=abweichend (card to apply), ?quellenlos=1 (recipes without a link: the question before "Improve with …").
 // URL parameters: ?lang=en&notizen=de&theme=dunkel&palette=obsidian|calm&rezept=<Name>&kochen=1&import=1&suche=…&versuch=1&leer=1&ordnerfehlt=1&auftrag=1&erstefassung=1
 // Obsidian mobile: ?mobil=1 (header, navigation bar over the view), &sicher=47,34,0,0 (safe areas top, bottom, left, right),
@@ -36,6 +37,7 @@ import { createResume } from "../src/cookingResume";
 import { previewDelete } from "./previewDelete";
 import { previewEdit } from "./previewEdit";
 import { previewFeedback } from "./previewFeedback";
+import { previewNews } from "./previewNews";
 import { installDomPolyfill } from "./domPolyfill";
 import { toast } from "./previewToast";
 
@@ -355,6 +357,7 @@ const start = (() => {
     search: q.get("suche") ?? undefined,
     attempt: q.has("versuch"),
     view: q.has("ansicht"),
+    news: q.get("neu")?.startsWith("modal"),
     page: q.has("einkauf") ? ("shopping" as const) : q.has("plan") ? ("plan" as const) : undefined,
   };
 })();
@@ -367,6 +370,7 @@ Object.assign(window, {
   },
 });
 
+const news = previewNews(q.get("neu"), () => renderPreview());
 function renderPreview() {
   const palette: Palette =
     q.get("palette") === "obsidian" ? "obsidian" : q.get("palette") === "calm" ? "calm" : "kitchen";
@@ -394,6 +398,7 @@ function renderPreview() {
       folder: "Recipes",
       folderMissing: q.has("ordnerfehlt"),
       start,
+      whatsNew: news,
       shopping,
       listRecipes: () => contributionsOf(listRecipes(), views()),
       onShoppingEdit: (e: ShoppingEdit) => {

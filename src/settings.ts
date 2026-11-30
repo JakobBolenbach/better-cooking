@@ -12,6 +12,8 @@ export interface Settings {
   mode: ColorMode;
   palette: Palette;
   openOnStartup: boolean;
+  /** Tell once what is new after an update (#196). The seen version is per device in the local storage, not here. */
+  showWhatsNew: boolean;
   list?: string;
   processor: Processor;
   /** Read recipe websites in the plugin (schema.org); off: prefer the processor if one is set up. */
@@ -58,6 +60,7 @@ export const DEFAULTS: Settings = {
   mode: "system",
   palette: "kitchen",
   openOnStartup: false,
+  showWhatsNew: true,
   processor: "auto",
   readWebsitesLocally: true,
   instantFirstVersion: true,

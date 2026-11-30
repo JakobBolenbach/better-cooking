@@ -11,6 +11,7 @@ import type { RefetchApi } from "./refetchModal";
 import type { FeedbackApi } from "./feedbackPanel";
 import type { DeleteApi } from "./deleteModal";
 import type { ImproveHost } from "./improveBanner";
+import type { WhatsNewHost } from "./whatsNew";
 import type { EditApi } from "./editApi";
 import type { TimerApi } from "../timerStore";
 import type { LocalStore } from "../localStore";
@@ -41,6 +42,7 @@ export interface AppProps extends SubPageProps {
     search?: string;
     attempt?: boolean;
     view?: boolean;
+    news?: boolean;
     page?: Page;
   };
   /** A note was renamed (`id` counts them): the open recipe, if it is `from`, moves to `to`. */
@@ -66,6 +68,8 @@ export interface AppProps extends SubPageProps {
   feedback?: FeedbackApi;
   /** Improvement proposals of processors (ADR 0007): review dialog, proposals without a recipe. */
   improve?: ImproveHost;
+  /** What is new after an update (#196): the hint in the overview and the page. Unset without a plugin. */
+  whatsNew?: WhatsNewHost;
   /** "Delete recipe" (issue #119): what goes with it, and the deleting. Unset without a plugin. */
   deleteRecipe?: DeleteApi;
   /** The recipe editor (issue #131): reads the note for the dialog and writes the changed parts. Unset without a plugin. */

@@ -25,6 +25,7 @@ export function keyForView(target: HTMLElement | null, root: HTMLElement | null)
 export type EscapeLayer =
   | "attempt"
   | "dialog"
+  | "news"
   | "view"
   | "import"
   | "timers"
@@ -43,6 +44,7 @@ export type OpenLayers = Record<EscapeLayer, boolean>;
 export const ESCAPE_ORDER: readonly EscapeLayer[] = [
   "attempt",
   "dialog",
+  "news",
   "view",
   "import",
   "timers",

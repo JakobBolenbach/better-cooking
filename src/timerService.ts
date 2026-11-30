@@ -21,10 +21,11 @@ import {
   type Timer,
 } from "./timers";
 import { WakeLock } from "./wakeLock";
+import { LOCAL_KEYS } from "./localKeys";
 
 /** Keys in Obsidian's local storage: per device, not synchronised, not part of data.json. */
-const STORAGE_KEY = "better-cooking-timers";
-const VOLUME_KEY = "better-cooking-timer-volume";
+const STORAGE_KEY: string = LOCAL_KEYS.timers;
+const VOLUME_KEY: string = LOCAL_KEYS.volume;
 
 const notificationApi = (): typeof Notification | undefined =>
   typeof Notification === "undefined" ? undefined : Notification;

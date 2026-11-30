@@ -6,7 +6,7 @@ import { tr } from "./i18n";
 
 type Host = Plugin & {
   lists: ListNotes;
-  open(start?: { importRecipe?: boolean; page?: Page }): Promise<void>;
+  open(start?: { importRecipe?: boolean; page?: Page; whatsNew?: boolean }): Promise<void>;
 };
 
 export function registerCommands(p: Host) {
@@ -15,6 +15,11 @@ export function registerCommands(p: Host) {
     id: "import-recipe",
     name: tr("fetchRecipeCommand"),
     callback: () => void p.open({ importRecipe: true }),
+  });
+  p.addCommand({
+    id: "whats-new",
+    name: tr("whatsNewCommand"),
+    callback: () => void p.open({ whatsNew: true }),
   });
   p.addCommand({
     id: "shopping-list",

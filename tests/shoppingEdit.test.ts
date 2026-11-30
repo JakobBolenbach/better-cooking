@@ -215,6 +215,7 @@ describe("an opened item", () => {
   const none = {
     attempt: false,
     dialog: false,
+    news: false,
     view: false,
     import: false,
     timers: false,
