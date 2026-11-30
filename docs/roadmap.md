@@ -15,6 +15,7 @@ Up to 0.9.x beta releases through BRAT; since 1.0 listed in the Obsidian Communi
 | **0.9**            | Your corrections      | Edit a recipe by hand (hand edits survive "Fetch again", [ADR 0006](adr/0006-hand-edits-and-the-import-fingerprint.md)), delete a recipe completely, feedback and fetch again with it, an instant first version of a social post that the processor improves later ([ADR 0007](adr/0007-improvements-arrive-as-proposals.md)). |
 | **0.9.1 to 0.9.3** | Device tests          | Fixes from device tests, timers as a movable bubble, explicit ingredients per step ([ADR 0009](adr/0009-ingredients-per-step.md)) with much better guessing for older notes, how a recipe was read ([ADR 0008](adr/0008-record-how-a-recipe-was-read.md)), an honest "Pull now" button.                                        |
 | **1.0 to 1.0.4**   | Community Directory   | Listed in the Obsidian Community Directory (29.11.2026): clear review dialog for improvements, undo after every apply, AGPL-3.0-or-later with a commercial license option ([ADR 0010](adr/0010-agpl-with-a-commercial-license-option.md)), release files with build provenance, findings of the directory scan cleaned up.     |
+| **1.1**            | First start           | A setup guide for the first start, presets and a connection test for your own AI, what is new after an update, betas only for testers (`manifest-beta.json`), improvement proposals that never apply without a click.                                                                                                          |
 
 ## 1.0: Community Directory (done, listed 29.11.2026)
 
@@ -35,15 +36,15 @@ Fixes users of the listed version can see now.
 - List notes use the shared name helper, so a name that differs only in case or Unicode form no longer fails (#150).
 - One helper for the message of an exception instead of several copies (#151).
 
-## 1.1: Beta channel, first start, more AI providers (in beta: 1.1.0-beta.4, 30.11.2026)
+## 1.1: Beta channel, first start, more AI providers (done, 30.11.2026)
 
-Everything below is built; 1.1.0 follows after the test of the beta.
+Released as 1.1.0 after four betas.
 
 - Beta releases through `manifest-beta.json`, so betas reach testers only and never the listed version (#175).
 - A first-start guide for new users: recipe folder, language, how imports are read, and connecting an own AI in a few steps (#195).
 - What is new: after a larger update the view shows the highlights once, shipped inside the plugin (#196).
 - Presets and a connection test for other AI providers (Gemini, Mistral, OpenRouter, Groq, LM Studio and more), tested per provider (#197).
-- A discarded improvement on another device is announced to the device that waits for it (#160).
+- A discarded improvement on another device is announced to the device that waits for it (#160); with Obsidian Git not yet, because the plugin settings of both devices conflict (#231).
 - A proposal that waits for review is never applied without a click, also after a restart (#201).
 
 ## After 1.0
