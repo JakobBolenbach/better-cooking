@@ -401,7 +401,6 @@ export const de = {
   viaAi: "verarbeitet von deiner KI",
   aiEmpty: "Die KI hat nichts geantwortet.",
   aiKey: "Der KI-Schlüssel wird abgelehnt.",
-  aiNotFound: "Modell oder Adresse der KI nicht gefunden.",
   aiLimit: "Die KI meldet zu viele Anfragen oder kein Guthaben.",
   aiNoJson: "Die Antwort der KI war kein lesbares Rezept.",
   aiNoRecipe: "Die KI hat kein Rezept gefunden. {reason}",
@@ -412,9 +411,9 @@ export const de = {
   setAiProvider: "Art der Schnittstelle",
   setAiPreset: "Anbieter",
   setAiPresetDesc: "Trägt Adresse und ein Modell als Vorschlag ein. Beides kannst du unten ändern.",
-  setAiOther: "Anderer (OpenAI-kompatibel)",
+  setAiOther: "Anderer / eigener Server",
   setAiOtherHint:
-    "Jeder Server mit OpenAI-kompatibler Schnittstelle. Ein Schlüssel nur, wenn der Server einen verlangt.",
+    "Jeder Server mit Anthropic- oder OpenAI-kompatibler Schnittstelle, auch ein Proxy. Ein Schlüssel nur, wenn der Server einen verlangt.",
   setAiNeedsKey:
     "Braucht einen API-Schlüssel dieses Anbieters (die Nutzung kann Geld kosten oder ein Gratis-Kontingent verbrauchen).",
   setAiNoKey: "Kein Schlüssel nötig: Das Modell läuft auf deinem eigenen Gerät.",
@@ -428,12 +427,15 @@ export const de = {
   aiTestOk: "Funktioniert: Die KI hat mit JSON geantwortet.",
   aiTestNeedModel: "Trag zuerst ein Modell ein.",
   aiTestNeedKey: "Trag zuerst den KI-Schlüssel ein.",
+  aiKeyForeign: "Der gespeicherte Schlüssel gehört zu {host}. Gib den Schlüssel für {name} ein.",
+  setAiLocalPhone:
+    "Auf Handy oder Tablet ist localhost das Gerät selbst: Nimm stattdessen die Adresse deines Computers (z. B. http://192.168.1.20:11434/v1).",
   aiTestUnreachable: "Adresse nicht erreichbar ({error}). Prüfe Adresse und Verbindung.",
   aiTestAddress:
     "Die Adresse antwortet, aber nicht wie eine KI-Schnittstelle. Prüfe die Adresse (oft endet sie auf /v1).",
-  aiTestAddress404: "Unter dieser Adresse wurde nichts gefunden. Prüfe sie (oft endet sie auf /v1).",
+  aiAddressNotFound: "Unter dieser Adresse wurde nichts gefunden. Prüfe sie (oft endet sie auf /v1).",
   aiTestNoJson: "Die KI hat geantwortet, aber nicht mit JSON. Probiere ein anderes Modell.",
-  aiTestModel: "Modell beim Anbieter unbekannt.",
+  aiModelUnknown: "Modell beim Anbieter unbekannt.",
   setAiAnthropic: "Anthropic",
   setAiOpenai: "OpenAI-kompatibel",
   setAiEndpoint: "Adresse",

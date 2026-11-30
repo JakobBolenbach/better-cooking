@@ -2,11 +2,11 @@
 // the one thing saved besides is which preset was chosen (`aiPreset`), so the settings tab can show it again.
 // The request is the same for all of them (src/ai.ts): no response_format is sent, the answer's JSON comes from
 // the instructions, so no preset needs a flag for a provider that cannot do a JSON mode.
-import type { AiProvider } from "./ai";
+import { DEFAULT_ENDPOINT, type AiProvider } from "./ai";
 
 export interface AiPreset {
   id: string;
-  /** Name in the list; not translated (a product name), except "Other". */
+  /** Name in the list; not translated (a product name), except "Other / own server". */
   name: string;
   provider: AiProvider;
   /** Base address as the settings hold it. Empty for "other": the user's own. */
@@ -26,7 +26,7 @@ export const AI_PRESETS: AiPreset[] = [
     name: "OpenAI",
     provider: "openai",
     endpoint: "https://api.openai.com/v1",
-    model: "gpt-4.1-mini",
+    model: "gpt-6-luna",
     needsKey: true,
     url: "https://platform.openai.com/api-keys",
   },
@@ -35,16 +35,16 @@ export const AI_PRESETS: AiPreset[] = [
     name: "Anthropic",
     provider: "anthropic",
     endpoint: "https://api.anthropic.com",
-    model: "claude-haiku-4-5",
+    model: "claude-haiku-5-5",
     needsKey: true,
-    url: "https://console.anthropic.com/settings/keys",
+    url: "https://platform.claude.com/settings/keys",
   },
   {
     id: "gemini",
     name: "Google Gemini",
     provider: "openai",
     endpoint: "https://generativelanguage.googleapis.com/v1beta/openai",
-    model: "gemini-2.5-flash",
+    model: "gemini-3.5-flash-lite",
     needsKey: true,
     url: "https://aistudio.google.com/apikey",
   },
@@ -62,7 +62,7 @@ export const AI_PRESETS: AiPreset[] = [
     name: "OpenRouter",
     provider: "openai",
     endpoint: "https://openrouter.ai/api/v1",
-    model: "google/gemini-2.5-flash",
+    model: "google/gemini-3.5-flash-lite",
     needsKey: true,
     url: "https://openrouter.ai/keys",
   },
@@ -102,20 +102,31 @@ const sameAddress = (a: string, b: string) => a.trim().replace(/\/+$/, "").toLow
 
 /** The preset that fits provider and address (an empty address is the provider's default), else "other". */
 export function detectPreset(provider: AiProvider, endpoint: string): AiPreset {
-  const fixed = AI_PRESETS.filter((p) => p.id !== OTHER_PRESET && p.provider === provider);
-  const found = endpoint.trim()
-    ? fixed.find((p) => sameAddress(endpoint, p.endpoint))
-    : fixed.find((p) => p.id === provider);
-  return found ?? (presetById(OTHER_PRESET) as AiPreset);
+  const address = endpoint.trim() || DEFAULT_ENDPOINT[provider];
+  return (
+    AI_PRESETS.find((p) => p.id !== OTHER_PRESET && p.provider === provider && sameAddress(address, p.endpoint)) ??
+    (presetById(OTHER_PRESET) as AiPreset)
+  );
 }
 
 /**
- * The preset the settings show: the chosen one if it exists and still matches the interface type (the settings can
- * come from different devices), else the one that fits provider and address.
+ * The preset the settings show: "other" if chosen (any interface type); a chosen preset only while the address still
+ * fits it (a changed address, also from another device, makes the choice obsolete); else the one that fits.
  */
 export function currentPreset(s: { aiPreset?: string; aiProvider: AiProvider; aiEndpoint: string }): AiPreset {
   const chosen = s.aiPreset ? presetById(s.aiPreset) : undefined;
-  return chosen && chosen.provider === s.aiProvider ? chosen : detectPreset(s.aiProvider, s.aiEndpoint);
+  if (chosen?.id === OTHER_PRESET) return chosen;
+  const found = detectPreset(s.aiProvider, s.aiEndpoint);
+  return chosen && chosen.id === found.id ? chosen : found;
+}
+
+/**
+ * Whether a key is needed, from the address (not from the choice): a known cloud address needs one, a local preset
+ * does not; an address of the user's own only needs one for the Anthropic interface.
+ */
+export function aiKeyNeeded(s: { aiProvider: AiProvider; aiEndpoint: string }): boolean {
+  const p = detectPreset(s.aiProvider, s.aiEndpoint);
+  return p.id === OTHER_PRESET ? !(s.aiProvider === "openai" && !!s.aiEndpoint.trim()) : p.needsKey;
 }
 
 /** The settings a preset fills. "Other" changes nothing but the choice (the user's own values stay). */

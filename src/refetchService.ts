@@ -7,7 +7,6 @@ import { TFile } from "obsidian";
 import type BetterCookingPlugin from "./main";
 import { loadPage, recipeFromHtml, refreshCover } from "./localImport";
 import { recipeWithAi } from "./aiImport";
-import { AI_KEY_ID } from "./ai";
 import {
   backupName,
   backupText,
@@ -103,7 +102,7 @@ export class Refetcher {
     const local = recipeFromHtml(html, old.source!, format.lang);
     if (local) fresh = { ...local, via: "page" };
     else if (useAi && this.plugin.aiAvailable()) {
-      const r = await recipeWithAi(this.plugin.ai(), this.plugin.secret(AI_KEY_ID), { url: old.source, html }, format);
+      const r = await recipeWithAi(this.plugin.ai(), this.plugin.aiKey(), { url: old.source, html }, format);
       if ("error" in r) return { ok: false, message: r.error };
       fresh = { ...r, via: "ai" };
     }

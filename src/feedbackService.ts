@@ -4,7 +4,6 @@
 // Runs only on the user's click. The rules are in src/feedback.ts.
 import { TFile } from "obsidian";
 import type BetterCookingPlugin from "./main";
-import { AI_KEY_ID } from "./ai";
 import { type AiSource, recipeWithAi } from "./aiImport";
 import {
   chooseImproveProcessor,
@@ -58,7 +57,7 @@ export async function freshWithFeedback(
   way: Extract<FeedbackWay, { via: "ai" }>,
 ): Promise<{ recipe: SchemaRecipe; coverUrl?: string; used: FeedbackMaterial } | { error: string }> {
   const { source, used } = await sourceFor(old, way.material);
-  const r = await recipeWithAi(p.ai(), p.secret(AI_KEY_ID), source, p.noteFormat(), {
+  const r = await recipeWithAi(p.ai(), p.aiKey(), source, p.noteFormat(), {
     text: feedback,
     current: currentRecipe(old),
   });

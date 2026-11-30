@@ -9,6 +9,7 @@ import {
   presetById,
 } from "../src/aiPresets";
 import { endpointValid } from "../src/ai";
+import { readFileSync } from "node:fs";
 import { migrateSettings } from "../src/migrate";
 import { DEFAULTS } from "../src/settings";
 
@@ -28,9 +29,11 @@ describe("presets (#197)", () => {
     expect(presetById("lmstudio")?.endpoint).toBe("http://localhost:1234/v1");
   });
 
-  it("list every address they can reach", () => {
+  it("list every address they can reach, and the README names each one (network use)", () => {
     expect(presetAddresses()).toContain("https://generativelanguage.googleapis.com/v1beta/openai");
     expect(presetAddresses()).toHaveLength(AI_PRESETS.length - 1);
+    const readme = readFileSync("README.md", "utf8");
+    for (const a of presetAddresses()) expect(readme).toContain(a);
   });
 
   it("fill only the existing settings and the choice; other keeps the user's values", () => {
@@ -58,12 +61,23 @@ describe("recognising existing settings (#197)", () => {
     expect(detectPreset("anthropic", "https://proxy.example/").id).toBe("other");
   });
 
-  it("prefers the chosen preset if it fits the interface type, else recognises", () => {
-    const base = { aiProvider: "openai" as const, aiEndpoint: "http://localhost:11434/v1" };
-    expect(currentPreset({ ...base, aiPreset: "other" }).id).toBe("other");
-    expect(currentPreset({ ...base, aiPreset: "" }).id).toBe("ollama");
-    expect(currentPreset({ ...base, aiPreset: "gone" }).id).toBe("ollama");
-    expect(currentPreset({ ...base, aiPreset: "anthropic" }).id).toBe("ollama");
+  it("shows the chosen preset only while the address fits it; other counts for every interface type (#197)", () => {
+    const ollama = { aiProvider: "openai" as const, aiEndpoint: "http://localhost:11434/v1" };
+    expect(currentPreset({ ...ollama, aiPreset: "other" }).id).toBe("other");
+    expect(currentPreset({ ...ollama, aiPreset: "ollama" }).id).toBe("ollama");
+    expect(currentPreset({ ...ollama, aiPreset: "" }).id).toBe("ollama");
+    expect(currentPreset({ ...ollama, aiPreset: "gone" }).id).toBe("ollama");
+    expect(currentPreset({ ...ollama, aiPreset: "anthropic" }).id).toBe("ollama");
+    expect(currentPreset({ aiProvider: "anthropic", aiEndpoint: "https://proxy.example", aiPreset: "other" }).id).toBe(
+      "other",
+    );
+  });
+
+  it("ignores a stale choice after the address changed, also by a merge of fields from two devices", () => {
+    // Device A chose Gemini; device B changed the address to its own server; the merge takes each field from where it changed.
+    const merged = { aiPreset: "gemini", aiProvider: "openai" as const, aiEndpoint: "http://nas.local:8080/v1" };
+    expect(currentPreset(merged).id).toBe("other");
+    expect(currentPreset({ ...merged, aiEndpoint: "https://api.groq.com/openai/v1" }).id).toBe("groq");
   });
 
   it("needs no migration: old settings have no aiPreset, a damaged value is dropped", () => {

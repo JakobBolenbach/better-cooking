@@ -1,6 +1,15 @@
 // Settings for the user's own AI (issue #5, presets and connection test #197), part of the settings tab (src/settingsTab.ts).
 import { AI_KEY_ID, endpointValid, type AiProvider } from "./ai";
-import { AI_PRESETS, OTHER_PRESET, currentPreset, presetById, presetSettings, type AiPreset } from "./aiPresets";
+import {
+  AI_PRESETS,
+  OTHER_PRESET,
+  aiKeyNeeded,
+  currentPreset,
+  presetById,
+  presetSettings,
+  type AiPreset,
+} from "./aiPresets";
+import type { KeyUse } from "./aiKeyBinding";
 import { testConnection } from "./aiImport";
 import { secretRow, type Group, type Row, type RowContext } from "./settingsRows";
 import { tr } from "./i18n";
@@ -8,12 +17,14 @@ import { tr } from "./i18n";
 const presetName = (p: AiPreset) => (p.id === OTHER_PRESET ? tr("setAiOther") : p.name);
 
 /** The hint under the provider list: whether a key is needed, with the link (opened only by a click). */
-function describePreset(el: HTMLElement, preset: AiPreset) {
+function describePreset(el: HTMLElement, preset: AiPreset, use: KeyUse) {
   el.empty();
   el.createSpan({ text: `${tr("setAiPresetDesc")} ` });
-  el.createDiv({
-    text: preset.id === OTHER_PRESET ? tr("setAiOtherHint") : preset.needsKey ? tr("setAiNeedsKey") : tr("setAiNoKey"),
-  });
+  const other = preset.id === OTHER_PRESET;
+  el.createDiv({ text: other ? tr("setAiOtherHint") : preset.needsKey ? tr("setAiNeedsKey") : tr("setAiNoKey") });
+  if (!other && !preset.needsKey) el.createDiv({ text: tr("setAiLocalPhone") });
+  if (use.state === "foreign" && aiKeyNeeded({ aiProvider: preset.provider, aiEndpoint: preset.endpoint }))
+    el.createDiv({ cls: "mod-warning", text: tr("aiKeyForeign", { host: use.host, name: presetName(preset) }) });
   if (preset.url)
     el.createEl("a", {
       text: preset.needsKey ? tr("setAiGetKey") : tr("setAiGetProgram"),
@@ -33,7 +44,8 @@ function testRow(ctx: RowContext): Row {
         b.setButtonText(tr("setAiTestButton")).onClick(async () => {
           b.setDisabled(true).setButtonText(tr("setAiTestRunning"));
           out.setText("");
-          const r = await testConnection(p.ai(), p.secret(AI_KEY_ID), currentPreset(p.settings).needsKey);
+          const preset = currentPreset(p.settings);
+          const r = await testConnection(p.ai(), p.aiKeyUse(), aiKeyNeeded(p.settings), presetName(preset));
           out.setText(r.message);
           out.toggleClass("mod-warning", !r.ok);
           out.toggleClass("mod-success", r.ok);
@@ -55,7 +67,9 @@ export function aiGroup(ctx: RowContext): Group {
         desc: tr("setAiPresetDesc"),
         aliases: ["Anthropic", "OpenAI", "Gemini", "Mistral", "OpenRouter", "Groq", "Ollama", "LM Studio"],
         render: (s) => {
-          describePreset(s.descEl, currentPreset(p.settings));
+          const describe = () => describePreset(s.descEl, currentPreset(p.settings), p.aiKeyUse());
+          describe();
+          ctx.onRefresh(describe);
           s.addDropdown((d) =>
             d
               .addOptions(Object.fromEntries(AI_PRESETS.map((x) => [x.id, presetName(x)])))
@@ -113,7 +127,7 @@ export function aiGroup(ctx: RowContext): Group {
             }),
           ),
       },
-      secretRow(ctx, AI_KEY_ID, tr("setAiKey"), tr("setAiKeyDesc"), "sk-…"),
+      secretRow(ctx, AI_KEY_ID, tr("setAiKey"), tr("setAiKeyDesc"), "sk-…", (v) => p.bindAiKey(!!v)),
       testRow(ctx),
     ],
   };

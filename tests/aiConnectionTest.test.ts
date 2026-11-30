@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { testOutcome, testPrecheck, testRequest, testUnreachable, type TestKind } from "../src/aiTest";
 import type { AiProvider, AiSettings } from "../src/ai";
+import type { KeyUse } from "../src/aiKeyBinding";
 import { setLanguage } from "../src/i18n";
 
 beforeEach(() => setLanguage("en"));
@@ -133,6 +134,62 @@ const cases: Case[] = [
     json: error("Your credit balance is too low to access the Anthropic API."),
     kind: "limit",
   },
+  {
+    name: "Gemini 403 for the region",
+    provider: "openai",
+    status: 403,
+    json: [{ error: { code: 403, message: "User location is not supported for the API use." } }],
+    kind: "http",
+  },
+  {
+    name: "403 API switched off",
+    provider: "openai",
+    status: 403,
+    json: error("Generative Language API has not been used in project 1 before or it is disabled."),
+    kind: "http",
+  },
+  {
+    name: "403 with a clear key reference",
+    provider: "openai",
+    status: 403,
+    json: error("The API key lacks permission"),
+    kind: "key",
+  },
+  {
+    name: "model words win over key words",
+    provider: "openai",
+    status: 400,
+    json: error("The model `x` does not exist or your API key has no access to it."),
+    kind: "model",
+  },
+  {
+    name: "structured 404 without a model",
+    provider: "openai",
+    status: 404,
+    json: error("Resource not found: /v1/chat"),
+    kind: "http",
+  },
+  {
+    name: "200 JSON of another service",
+    provider: "openai",
+    status: 200,
+    json: { status: "ok", version: "1" },
+    kind: "address",
+  },
+  {
+    name: "200 JSON of another service (Anthropic)",
+    provider: "anthropic",
+    status: 200,
+    json: { choices: [] },
+    kind: "address",
+  },
+  {
+    name: "insufficient permissions are no quota",
+    provider: "openai",
+    status: 400,
+    json: error("Insufficient permissions for this operation"),
+    kind: "http",
+  },
   { name: "overloaded", provider: "openai", status: 503, json: error("overloaded"), kind: "server" },
   {
     name: "temperature refused",
@@ -169,11 +226,25 @@ describe("reading the answer of the connection test (#197)", () => {
 describe("before any request", () => {
   const s: AiSettings = { provider: "openai", endpoint: "https://api.mistral.ai/v1", model: "mistral-small-latest" };
 
+  const use = (state: "none" | "ok" | "foreign"): KeyUse => ({
+    key: state === "ok" ? "k" : null,
+    state,
+    host: state === "foreign" ? "api.openai.com" : "",
+  });
+
   it("asks for a model and for a key without touching the network", () => {
-    expect(testPrecheck({ ...s, model: " " }, true, true)?.kind).toBe("needModel");
-    expect(testPrecheck(s, false, true)?.kind).toBe("needKey");
-    expect(testPrecheck(s, false, false)).toBeNull();
-    expect(testPrecheck(s, true, true)).toBeNull();
+    expect(testPrecheck({ ...s, model: " " }, use("ok"), true, "Mistral")?.kind).toBe("needModel");
+    expect(testPrecheck(s, use("none"), true, "Mistral")?.kind).toBe("needKey");
+    expect(testPrecheck(s, use("none"), false, "Ollama")).toBeNull();
+    expect(testPrecheck(s, use("ok"), true, "Mistral")).toBeNull();
+  });
+
+  it("says that a saved key belongs to another provider, and does not mind for a server without a key", () => {
+    const r = testPrecheck(s, use("foreign"), true, "Mistral");
+    expect(r?.kind).toBe("foreignKey");
+    expect(r?.message).toContain("api.openai.com");
+    expect(r?.message).toContain("Mistral");
+    expect(testPrecheck(s, use("foreign"), false, "Ollama")).toBeNull();
   });
 
   it("builds the small request with the import's request code", () => {

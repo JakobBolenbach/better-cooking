@@ -60,7 +60,15 @@ export function folderRow(ctx: RowContext): Row {
 }
 
 /** Input for a secret in Obsidian's secret storage: never shown, only replaced or removed. */
-export function secretRow(ctx: RowContext, id: string, name: string, description: string, placeholder: string): Row {
+export function secretRow(
+  ctx: RowContext,
+  id: string,
+  name: string,
+  description: string,
+  placeholder: string,
+  /** Called after a value was saved or removed (`""`). */
+  after?: (value: string) => void,
+): Row {
   const st = ctx.app.secretStorage;
   return {
     name,
@@ -81,6 +89,7 @@ export function secretRow(ctx: RowContext, id: string, name: string, description
         } catch {
           if (value) new Notice(tr("setSecretFailed", { name }));
         }
+        after?.(value);
         void ctx.plugin.save({});
         describe();
         ctx.refresh();
