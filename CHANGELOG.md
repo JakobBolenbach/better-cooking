@@ -13,6 +13,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 ### Fixed
 
 - Own AI: a model that refuses `temperature: 0` (reasoning models such as OpenAI's `gpt-6-luna`, the OpenAI preset's model) no longer fails the import and the connection test; the request is sent once more without it (#211).
+- An improvement that already waits for your review is no longer applied without a click after a restart or a change to the recipe; only **Apply** or **Discard** ends it (#201).
 
 ## [1.0.4] - 2026-11-30
 

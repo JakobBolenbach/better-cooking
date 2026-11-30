@@ -137,6 +137,18 @@ describe("a proposal on the device that started the job", () => {
   });
 });
 
+describe("a proposal that already waits for review (#201)", () => {
+  it("stays a review on the starting device after a restart: the note is unchanged and the banner stays", async () => {
+    const review = { proposal: PROPOSAL, target: NOTE };
+    const s = setup({ [NOTE]: firstVersion(), [PROPOSAL]: proposalText() }, [job({ review })]);
+    await s.service.handle(PROPOSAL);
+    expect(parseRecipe("x", s.text(NOTE)).title).toBe("Linsensuppe");
+    expect(s.store.has(PROPOSAL)).toBe(true);
+    expect(notices).toEqual([]);
+    expect(s.plugin.settings.jobs).toEqual([job({ review, since: s.plugin.settings.jobs[0].since })]);
+  });
+});
+
 describe("Undo", () => {
   it("brings back the first version if the note is still what the merge wrote", async () => {
     const before = firstVersion();

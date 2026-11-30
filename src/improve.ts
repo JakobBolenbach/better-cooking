@@ -158,14 +158,16 @@ export type ImproveDecision = "apply" | "review";
  * What happens with a proposal that has a note: "apply" on the device that started the job when no part edited by hand
  * would change (or the note has no fingerprint to compare, which the caller counts as a change) and the proposal has no
  * import-check findings; otherwise "review": the user looks at it first, also on every other device and when the job
- * is not known here. Orphans and dropped jobs are settled before (src/improveService.ts).
+ * is not known here. A job that already holds a review stays one: the user was asked, so only Apply or Discard ends it
+ * (#201). Orphans and dropped jobs are settled before (src/improveService.ts).
  */
 export function improveDecision(i: {
-  job: Pick<Job, "device" | "improve"> | undefined;
+  job: Pick<Job, "device" | "improve" | "review"> | undefined;
   thisDevice: string | null;
   editedChanged: boolean;
   findings: readonly Finding[];
 }): ImproveDecision {
+  if (i.job?.review) return "review";
   return startedHere(i.job, i.thisDevice) && !i.editedChanged && !i.findings.length ? "apply" : "review";
 }
 
