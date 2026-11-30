@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added
+
+- The example recipe of the first-start guide comes with a picture: a small drawn bowl of tomato soup, shipped inside the plugin and saved as its cover (#228).
+
 ## [1.1.0] - 2026-11-30
 
 A setup guide for the first start, presets and a connection test for your own AI, a hint on what is new after an update, and fixes for improvement proposals.

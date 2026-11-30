@@ -44,6 +44,13 @@ describe("example recipe", () => {
     expect(recipe.ingredients[0].ingredients).toContain("1 Zwiebel");
     expect(notices.some((n) => n.includes("Einfache Tomatensuppe"))).toBe(true);
   });
+  it("comes with its picture as the cover, saved next to imported covers (#228)", async () => {
+    const { service, files, texts } = fakePlugin({ settings: { folder: "Recipes", noteFormat: "de" } });
+    await service.host().addExample();
+    expect(files.has("Recipes/Bilder/Einfache Tomatensuppe Titelbild.svg")).toBe(true);
+    const recipe = parseRecipe("Recipes/Einfache Tomatensuppe.md", texts.get("Recipes/Einfache Tomatensuppe.md")!);
+    expect(recipe.image).toBe("Einfache Tomatensuppe Titelbild.svg");
+  });
   it("is English for English notes", async () => {
     const { service } = fakePlugin({ settings: { noteFormat: "en" } });
     expect(await service.host().addExample()).toEqual({ ok: true, path: "Recipes/Simple Tomato Soup.md" });
@@ -62,6 +69,17 @@ describe("example recipe", () => {
     const r = await new SetupService(broken.plugin as never, false).host().addExample();
     expect(r.ok).toBe(false);
     expect(!r.ok && r.message).toContain("Disk full.");
+  });
+  it("takes its picture away again when the note cannot be created", async () => {
+    const broken = fakePlugin({ settings: { noteFormat: "en" } });
+    const trashed: string[] = [];
+    broken.plugin.app.vault.create = () => Promise.reject(new Error("Disk full."));
+    (broken.plugin.app as { fileManager: unknown }).fileManager = {
+      trashFile: (f: { path: string }) => Promise.resolve(void trashed.push(f.path)),
+    };
+    const r = await new SetupService(broken.plugin as never, false).host().addExample();
+    expect(!r.ok && r.message).toContain("Disk full.");
+    expect(trashed).toEqual(["Recipes/Bilder/Simple Tomato Soup Titelbild.svg"]);
   });
 });
 
