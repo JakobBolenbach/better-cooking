@@ -78,6 +78,7 @@ Feedback ("Something wrong? Fetch again with feedback") on a note that is not a 
 - **The mark sticks.** When `data.json` is merged, a job marked on either side stays marked, and keeps the device and note path of the other side (`mergeJobs`), so the starting device still knows the job as its own.
 - **The starting device settles it** when its jobs change or are checked: it closes the first version like every improvement that does not come (`closeUnimproved` with the reason "discarded on another device", compare-and-set), says so once (only if it closed the note), and removes the job. A discarded job is let go everywhere (`letGo`, like a dropped one): it is not open, does not keep the sync waiting, never times out, and a copy of its proposal that arrives is deleted quietly. A mark that no device settles goes with the failed jobs after seven days.
 - Without a synced `data.json` nothing changes: the job times out as before.
+- Known limit (found in the test of 1.1.0-beta.4): with Obsidian Git both devices append a job at the same place of `data.json`, Git stops with a merge conflict before the plugin can merge, and the job times out as before. A marker per job in the vault is proposed in #231.
 
 ## Consequences
 
