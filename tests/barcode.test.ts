@@ -44,6 +44,44 @@ function decode128(m: BarcodeModel): number[] {
   return [...out, 106];
 }
 
+/** Reads a Code 128 symbol sequence back to text (sets B and C), checking start, switches and the check symbol. */
+function text128(syms: number[]): string {
+  const [start, ...rest] = syms;
+  let set: "B" | "C" = start === 105 ? "C" : "B";
+  expect([104, 105]).toContain(start);
+  const stop = rest.pop();
+  const check = rest.pop() as number;
+  expect(stop).toBe(106);
+  expect(syms.slice(0, -2).reduce((sum, v, i) => sum + (i === 0 ? v : v * i), 0) % 103).toBe(check);
+  let out = "";
+  for (const v of rest) {
+    if (set === "B" && v === 99) set = "C";
+    else if (set === "C" && v === 100) set = "B";
+    else out += set === "B" ? String.fromCharCode(v + 32) : String(v).padStart(2, "0");
+  }
+  return out;
+}
+
+describe("Code 128 round trip", () => {
+  it("every printable ASCII character, alone and in a run", () => {
+    const all = Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i));
+    for (const c of all) expect(text128(decode128(ok(encodeCode128(c))))).toBe(c);
+    const text = all.join("");
+    expect(text128(decode128(ok(encodeCode128(text))))).toBe(text);
+  });
+
+  it("every digit pair 00 to 99, as a run and mixed with text", () => {
+    const pairs = Array.from({ length: 100 }, (_, i) => String(i).padStart(2, "0"));
+    for (const p of pairs) {
+      expect(text128(decode128(ok(encodeCode128(p + p))))).toBe(p + p);
+      expect(text128(decode128(ok(encodeCode128("x" + p + p + "y"))))).toBe("x" + p + p + "y");
+    }
+    const all = pairs.join("");
+    expect(text128(decode128(ok(encodeCode128(all))))).toBe(all);
+    expect(text128(decode128(ok(encodeCode128(all + "7"))))).toBe(all + "7");
+  });
+});
+
 describe("check digits", () => {
   it("computes and appends", () => {
     expect(checkDigit("400638133393")).toBe("1");
@@ -81,11 +119,19 @@ describe("EAN-13", () => {
     expect(m.bars.at(-1)).toEqual([94, 1]);
   });
 
+  it("takes UPC-A (12 digits) as EAN-13 with a leading 0", () => {
+    const upc = ok(encodeEan13("036000291452"));
+    expect(bitsOf(upc)).toBe(bitsOf(ok(encodeEan13("0036000291452"))));
+    expect(upc.text).toBe("0036000291452");
+    expect(encodeEan13("036000291453")).toMatchObject({ ok: false, reason: "check-digit" });
+  });
+
   it("ignores spaces and rejects invalid input without throwing", () => {
     expect(encodeEan13("4006381 333931").ok).toBe(true);
     expect(encodeEan13("")).toMatchObject({ ok: false, reason: "empty" });
     expect(encodeEan13("40063813339x1")).toMatchObject({ ok: false, reason: "digits" });
-    expect(encodeEan13("400638133393")).toMatchObject({ ok: false, reason: "length" });
+    expect(encodeEan13("40063813339")).toMatchObject({ ok: false, reason: "length" });
+    expect(encodeEan13("400638133392")).toMatchObject({ ok: false, reason: "check-digit" });
     expect(encodeEan13("4006381333932")).toMatchObject({ ok: false, reason: "check-digit" });
     expect(encodeEan13("55123457")).toMatchObject({ ok: false, reason: "length" });
   });
@@ -149,20 +195,71 @@ describe("Code 128", () => {
 });
 
 describe("barcodeSvg", () => {
+  const attr = (svg: string, name: string) => Number(new RegExp(` ${name}="([\\d.]+)"`).exec(svg)?.[1]);
+  const box = (svg: string) => /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(svg)!.slice(1).map(Number);
+
   it("renders bars, quiet zone and size", () => {
     const m = ok(encodeEan8("55123457"));
-    const svg = barcodeSvg(m, { height: 40, quiet: 5, moduleWidth: 3 });
-    expect(svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 77 40" width="231" height="40"')).toBe(
-      true,
-    );
-    expect(svg).toContain("M5 0h1v40h-1z");
+    const svg = barcodeSvg(m, { height: 40, quiet: 9, moduleWidth: 3 });
+    expect(
+      svg.startsWith(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 85 13.333333333333334" width="255" height="40"',
+      ),
+    ).toBe(true);
+    expect(svg).toContain("M9 0h1v13.333333333333334h-1z");
     expect(svg.match(/M/g)).toHaveLength(m.bars.length);
+    expect(svg).toContain('shape-rendering="crispEdges"');
     expect(svg.endsWith("</svg>")).toBe(true);
   });
 
-  it("has sane defaults", () => {
-    const svg = barcodeSvg({ width: 3, bars: [[0, 1]] });
-    expect(svg).toContain('viewBox="0 0 23 60"');
+  it("keeps the aspect ratio of viewBox and size, so moduleWidth really widens the bars", () => {
+    const m = ok(encodeEan13("4006381333931"));
+    for (const [moduleWidth, height] of [
+      [1, 50],
+      [2, 60],
+      [3, 45],
+      [1.5, 30],
+    ]) {
+      const svg = barcodeSvg(m, { moduleWidth, height });
+      const [vw, vh] = box(svg);
+      expect(attr(svg, "width") / attr(svg, "height")).toBeCloseTo(vw / vh, 6);
+      expect(attr(svg, "width")).toBeCloseTo(vw * moduleWidth, 6);
+      expect(attr(svg, "height")).toBeCloseTo(height, 6);
+    }
+  });
+
+  it("uses the quiet zone of the symbology as a minimum", () => {
+    const e13 = ok(encodeEan13("4006381333931"));
+    expect(e13.quiet).toEqual({ left: 11, right: 7 });
+    expect(box(barcodeSvg(e13, { quiet: 0 }))[0]).toBe(95 + 18);
+    expect(box(barcodeSvg(e13, { quiet: 12 }))[0]).toBe(95 + 24);
+    expect(ok(encodeEan8("55123457")).quiet).toEqual({ left: 7, right: 7 });
+    const c128 = ok(encodeCode128("AB"));
+    expect(c128.quiet).toEqual({ left: 10, right: 10 });
+    expect(box(barcodeSvg(c128))[0]).toBe(c128.width + 20);
+  });
+
+  it("has sane defaults and ignores unsafe colours", () => {
+    const m = { width: 3, bars: [[0, 1]] as [number, number][], quiet: { left: 1, right: 1 }, text: "x" };
+    const svg = barcodeSvg(m);
+    expect(svg).toContain('viewBox="0 0 5 30"');
     expect(svg).toContain('fill="#000"');
+    const odd = barcodeSvg(m, { color: 'red" onload="x', background: "url(#a)" });
+    expect(odd).toContain('fill="#000"');
+    expect(odd).toContain('fill="#fff"');
+    const themed = barcodeSvg(m, { color: "var(--text-normal)", background: "#FFFFFF" });
+    expect(themed).toContain('fill="var(--text-normal)"');
+    expect(themed).toContain('fill="#FFFFFF"');
+  });
+
+  it("adds an escaped title and the text below the bars", () => {
+    const m = ok(encodeCode128("a<b&c"));
+    const svg = barcodeSvg(m, { title: 'Code "x" <1>', showText: true });
+    expect(svg).toContain("<title>Code &quot;x&quot; &lt;1&gt;</title>");
+    expect(svg).toContain('aria-label="Code &quot;x&quot; &lt;1&gt;"');
+    expect(svg).toContain(">a&lt;b&amp;c</text>");
+    expect(box(svg)[1]).toBeGreaterThan(box(barcodeSvg(m))[1]);
+    expect(barcodeSvg(m)).not.toContain("<text");
+    expect(barcodeSvg(m)).not.toContain("<title>");
   });
 });

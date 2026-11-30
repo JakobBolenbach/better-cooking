@@ -7,6 +7,10 @@
 export interface BarcodeModel {
   width: number;
   bars: [number, number][];
+  /** Minimum quiet zone left and right in modules for this symbology (EAN-13 11 and 7, EAN-8 7 and 7, Code 128 10 and 10). */
+  quiet: { left: number; right: number };
+  /** Human-readable text of the symbol (the digits, or the text of Code 128). */
+  text: string;
 }
 
 export type BarcodeReason = "empty" | "digits" | "length" | "check-digit" | "charset";
@@ -15,18 +19,26 @@ export type BarcodeResult = { ok: true; model: BarcodeModel } | { ok: false; rea
 export interface SvgOptions {
   /** Height of the bars in px (default 60). */
   height?: number;
-  /** Quiet zone left and right in modules (default 10, the minimum for EAN-13 is 11 on the left, 7 on the right; 10 is a safe common value). */
+  /** Quiet zone in modules on both sides; the minimum of the symbology (model.quiet) always applies. Default: that minimum. */
   quiet?: number;
   /** Width of one module in px (default 2). */
   moduleWidth?: number;
+  /** "#hex" or "var(--name)"; anything else falls back to black. */
   color?: string;
+  /** Same rules as color; default white. */
   background?: string;
+  /** Accessible name: added as <title> and aria-label. */
+  title?: string;
+  /** Print the human-readable text below the bars. */
+  showText?: boolean;
+  /** Text size in px when showText is set (default 12). */
+  fontSize?: number;
 }
 
 const fail = (reason: BarcodeReason, message: string): BarcodeResult => ({ ok: false, reason, message });
 
 /** Bit string of modules ("1" = bar) → bars with run lengths. */
-function fromBits(bits: string): BarcodeModel {
+function fromBits(bits: string, text: string, quiet: { left: number; right: number }): BarcodeModel {
   const bars: [number, number][] = [];
   let i = 0;
   while (i < bits.length) {
@@ -35,7 +47,7 @@ function fromBits(bits: string): BarcodeModel {
     if (bits[i] === "1") bars.push([i, j - i]);
     i = j;
   }
-  return { width: bits.length, bars };
+  return { width: bits.length, bars, text, quiet };
 }
 
 /** Element widths ("212222": bar, space, bar, ...) → bit string. */
@@ -88,7 +100,8 @@ export function withCheckDigit(digits: string): string | null {
 }
 
 function checkEan(input: string, length: 8 | 13): BarcodeResult | string {
-  const text = input.replace(/\s+/g, "");
+  let text = input.replace(/\s+/g, "");
+  if (length === 13 && /^\d{12}$/.test(text)) text = "0" + text; // UPC-A is an EAN-13 with a leading 0 (same check digit)
   if (!text) return fail("empty", "No digits given.");
   if (!/^\d+$/.test(text)) return fail("digits", "An EAN contains digits only.");
   if (text.length !== length) return fail("length", `An EAN-${length} has ${length} digits, not ${text.length}.`);
@@ -98,7 +111,7 @@ function checkEan(input: string, length: 8 | 13): BarcodeResult | string {
 
 const ean = (s: string, i: number, table: string[]) => table[Number(s[i])];
 
-/** EAN-13 (13 digits with a valid check digit; spaces are ignored). 95 modules. */
+/** EAN-13 (13 digits with a valid check digit; spaces are ignored; 12 digits are taken as UPC-A and get a leading 0, the text shows 13 digits). 95 modules. */
 export function encodeEan13(input: string): BarcodeResult {
   const text = checkEan(input, 13);
   if (typeof text !== "string") return text;
@@ -107,7 +120,7 @@ export function encodeEan13(input: string): BarcodeResult {
   for (let i = 0; i < 6; i++) bits += ean(text, i + 1, parity[i] === "L" ? EAN_L : EAN_G);
   bits += "01010";
   for (let i = 7; i < 13; i++) bits += ean(text, i, EAN_R);
-  return { ok: true, model: fromBits(bits + "101") };
+  return { ok: true, model: fromBits(bits + "101", text, { left: 11, right: 7 }) };
 }
 
 /** EAN-8 (8 digits with a valid check digit; spaces are ignored). 67 modules. */
@@ -118,7 +131,7 @@ export function encodeEan8(input: string): BarcodeResult {
   for (let i = 0; i < 4; i++) bits += ean(text, i, EAN_L);
   bits += "01010";
   for (let i = 4; i < 8; i++) bits += ean(text, i, EAN_R);
-  return { ok: true, model: fromBits(bits + "101") };
+  return { ok: true, model: fromBits(bits + "101", text, { left: 7, right: 7 }) };
 }
 
 // ---- Code 128 --------------------------------------------------------------------------------------------------------------
@@ -176,18 +189,39 @@ export function encodeCode128(text: string): BarcodeResult {
   for (let i = 1; i < syms.length; i++) check += i * syms[i];
   syms.push(check % 103);
   const bits = syms.map((s) => widthsToBits(C128[s])).join("") + widthsToBits(C128_STOP);
-  return { ok: true, model: fromBits(bits) };
+  return { ok: true, model: fromBits(bits, text, { left: 10, right: 10 }) };
 }
 
 // ---- SVG -------------------------------------------------------------------------------------------------------------------
 
-/** SVG string for a barcode model: one path with all bars on an opaque background (quiet zone included), scalable via viewBox. */
+const SAFE_COLOR = /^(?:#[0-9a-f]{3,8}|var\(--[\w-]+\))$/i;
+const safeColor = (c: string | undefined, def: string) => (c && SAFE_COLOR.test(c) ? c : def);
+const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+/**
+ * SVG string for a barcode model: one path with all bars on a background (quiet zone included). The viewBox is in modules, so the
+ * bars scale with moduleWidth: width = modules x moduleWidth px, bar height = height px. With showText the text sits below the bars.
+ */
 export function barcodeSvg(model: BarcodeModel, options: SvgOptions = {}): string {
-  const { height = 60, quiet = 10, moduleWidth = 2, color = "#000", background = "#fff" } = options;
-  const totalModules = model.width + 2 * quiet;
-  const path = model.bars.map(([x, w]) => `M${x + quiet} 0h${w}v${height}h-${w}z`).join("");
+  const mw = options.moduleWidth && options.moduleWidth > 0 ? options.moduleWidth : 2;
+  const px = options.height && options.height > 0 ? options.height : 60;
+  const fontPx = options.fontSize && options.fontSize > 0 ? options.fontSize : 12;
+  const left = Math.max(options.quiet ?? 0, model.quiet.left);
+  const right = Math.max(options.quiet ?? 0, model.quiet.right);
+  const color = safeColor(options.color, "#000");
+  const background = safeColor(options.background, "#fff");
+  const barH = px / mw;
+  const textH = options.showText ? (fontPx * 1.4) / mw : 0;
+  const w = model.width + left + right;
+  const h = barH + textH;
+  const path = model.bars.map(([x, bw]) => `M${x + left} 0h${bw}v${barH}h-${bw}z`).join("");
+  const title = options.title ? `<title>${esc(options.title)}</title>` : "";
+  const label = options.title ? ` aria-label="${esc(options.title)}"` : "";
+  const text = options.showText
+    ? `<text x="${w / 2}" y="${barH + (fontPx * 1.1) / mw}" font-family="monospace" font-size="${fontPx / mw}" text-anchor="middle" fill="${color}">${esc(model.text)}</text>`
+    : "";
   return (
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${totalModules} ${height}" width="${totalModules * moduleWidth}" height="${height}" role="img">` +
-    `<rect width="${totalModules}" height="${height}" fill="${background}"/><path d="${path}" fill="${color}"/></svg>`
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w * mw}" height="${h * mw}" role="img"${label} shape-rendering="crispEdges">` +
+    `${title}<rect width="${w}" height="${h}" fill="${background}"/><path d="${path}" fill="${color}"/>${text}</svg>`
   );
 }
