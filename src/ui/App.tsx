@@ -64,7 +64,7 @@ export function App(p: AppProps) {
     byPath,
     renamed: p.renamed,
   });
-  const shoppingUi = useShoppingUi();
+  const shoppingUi = useShoppingUi(p.aisleStore);
   // An opened item whose line is gone (the note changed) is no layer any more.
   const openRowShown = useMemo(() => rowExists(p.shopping, shoppingUi.openRow), [p.shopping, shoppingUi.openRow]);
   /** Whether the attempt and import dialogs hold text of the user's (they report it). */

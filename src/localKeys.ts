@@ -13,6 +13,8 @@ export const LOCAL_KEYS = {
   improveArrived: "better-cooking-improve-arrived",
   /** Added with "what is new" (#196); not a sign of an older version, so not in `LEGACY_KEYS`. */
   whatsNewSeen: "better-cooking-whats-new-seen",
+  /** Shopping list shown by category (#233): "true" or unset. Also new in 1.2, so not in `LEGACY_KEYS`. */
+  shoppingAisles: "better-cooking-shopping-aisles",
 } as const;
 
 /** Keys that versions before 1.1 write. A value under one of them means the device was used before. */

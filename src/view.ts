@@ -20,6 +20,7 @@ import { App } from "./ui/App";
 import type { AppProps } from "./ui/appProps";
 import { appStart, type OpenStart } from "./openRequest";
 import { localStore } from "./localStore";
+import { LOCAL_KEYS } from "./localKeys";
 import type { GoTo, Page } from "./ui/pages";
 import type { ShoppingEdit } from "./shoppingEdit";
 import type { PlanEdit } from "./planEdit";
@@ -371,6 +372,7 @@ export class BetterCookingView extends ItemView {
         onKeepAwake: (an: boolean) => p.keepAwake(an),
         timers: p.timers.store,
         timerBubble: localStore(p.app, BUBBLE_KEY),
+        aisleStore: localStore(p.app, LOCAL_KEYS.shoppingAisles),
         resume: createResume({ now: () => Date.now(), ...localStore(p.app, RESUME_KEY) }),
         tapHintSeen: p.settings.cookingTapHintSeen,
         touch: Platform.isMobileApp || undefined,

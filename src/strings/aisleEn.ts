@@ -1,0 +1,18 @@
+// English interface strings of the shopping list's categories (#233); added to src/strings/en.ts by src/i18n.ts.
+import type { aisleDe } from "./aisleDe";
+
+export const aisleEn: Record<keyof typeof aisleDe, string> = {
+  shoppingByAisle: "By category",
+  aisleProduce: "Produce",
+  aisleBakery: "Bread & bakery",
+  aisleDairy: "Dairy & chilled",
+  aisleMeat: "Meat & fish",
+  aisleDry: "Dry goods & baking",
+  aisleCans: "Cans & jars",
+  aisleSpices: "Spices, oil & vinegar",
+  aisleSweets: "Sweets & snacks",
+  aisleFrozen: "Frozen",
+  aisleDrinks: "Drinks",
+  aisleHousehold: "Household",
+  aisleOther: "Other",
+};
