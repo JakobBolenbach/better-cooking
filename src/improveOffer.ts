@@ -5,12 +5,13 @@ import { feedbackWays } from "./feedback";
 import { bannerFor, markRecipes } from "./improve";
 import { improvementBusy, isOpenImprove, reviewFor } from "./improveBusy";
 import { tr } from "./i18n";
+import type { Orphan } from "./improve";
 import { jobError, jobFailed, jobTimedOut, letGo } from "./processor";
 import { wayOfNote } from "./readWay";
 import type { Job, RecipeView } from "./types";
 
 type Candidate = Pick<RecipeView, "path" | "source" | "translationOf" | "job" | "importHash" | "importVia"> &
-  Pick<RecipeView, "importState" | "improving" | "improvement">;
+  Pick<RecipeView, "importState" | "improving" | "improvement" | "improveCard">;
 
 /**
  * May "Improve with …" be offered for this recipe? Only for a note that the processor did not read (`import_weg` page,
@@ -18,7 +19,7 @@ type Candidate = Pick<RecipeView, "path" | "source" | "translationOf" | "job" | 
  * running or waiting for a look. A failed start does not hide it: the new run replaces the failed one.
  */
 export function canImprove(r: Candidate, jobs: readonly Job[], processor: "claude" | "github" | null): boolean {
-  if (!processor || r.improving || r.improvement || r.importState === "offen") return false;
+  if (!processor || r.improving || r.improvement || r.improveCard || r.importState === "offen") return false;
   if (wayOfNote(r) === "processor") return false;
   if (
     feedbackWays(r, { ownAi: false, claude: processor === "claude", github: processor === "github", chosen: processor })
@@ -27,6 +28,25 @@ export function canImprove(r: Candidate, jobs: readonly Job[], processor: "claud
     return false;
   return improvementBusy(jobs, r) === undefined;
 }
+
+/**
+ * The cards in the import area that hold a proposal for a note, by the note's path (#221): "waiting" (the sync may still
+ * bring the rebinding) or "diverged" ("View and apply"). The card's note is the job's note by path (`Job.note`) or the
+ * one of the same source. With two cards for one note, "diverged" wins, then the first.
+ */
+export function cardMap(orphans: Iterable<Orphan>): Map<string, Orphan> {
+  const map = new Map<string, Orphan>();
+  for (const o of orphans) {
+    const at = o.note?.path;
+    if (!at || (o.kind !== "diverged" && o.kind !== "waiting")) continue;
+    const have = map.get(at);
+    if (!have || (have.kind === "waiting" && o.kind === "diverged")) map.set(at, o);
+  }
+  return map;
+}
+
+/** The card for the note at this path (`cardMap`). */
+export const cardFor = (orphans: Iterable<Orphan>, path: string): Orphan | undefined => cardMap(orphans).get(path);
 
 /** An improvement job that ended without a result: its start failed (`error`), or no proposal came in time. */
 export const improveEnded = (j: Job, now: number): "notStarted" | "timedOut" | undefined => {
@@ -96,8 +116,24 @@ export function markPage<R extends RecipeView>(
   waiting: (path: string) => string | undefined,
   /** A proposal of this job was seen on this device (src/improveService.ts `proposals`). */
   seen: (jobId: string) => boolean = () => false,
+  /** The card that holds a proposal for a note path (`cardFor`). */
+  card: (path: string) => Orphan | undefined = () => undefined,
 ) {
   const open = new Map<string, Job | undefined>(jobs.filter(isOpenImprove).map((j) => [j.id, j]));
   const banner = (r: R) => bannerFor(r.job, reviewFor(jobs, r)?.id, waiting(r.path));
-  return withFailedStart(markRecipes(recipes, { banner, open, reason: tr("improveStale") }), jobs, seen);
+  // The card counts only for the note as the card saw it (same `auftrag`, none and none are equal), and not for a note
+  // that has a banner of its own (#146) or an improvement running (#221).
+  const cards = new Map<string, Orphan>();
+  for (const r of recipes) {
+    const c = card(r.path);
+    const running = r.importState === "offen" && !!r.job && open.has(r.job);
+    if (c && !banner(r) && !running && (c.note?.job?.trim() || undefined) === (r.job?.trim() || undefined))
+      cards.set(r.path, c);
+  }
+  const marked = markRecipes(recipes, { banner, open, reason: tr("improveStale"), card: (r) => cards.has(r.path) });
+  const withCard = marked.map((r) => {
+    const c = cards.get(r.path);
+    return c ? { ...r, improveCard: { proposal: c.path, viewable: c.kind === "diverged" } } : r;
+  });
+  return withFailedStart(withCard, jobs, seen);
 }

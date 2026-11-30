@@ -332,7 +332,13 @@ export function rebindJob(text: string, format: NoteFormat, from: string | undef
  */
 export function markRecipes<R extends { path: string; job?: string; importState?: string; importError?: string }>(
   recipes: R[],
-  o: { banner: (r: R) => "ready" | "waiting" | undefined; open: ReadonlyMap<string, Job | undefined>; reason: string },
+  o: {
+    banner: (r: R) => "ready" | "waiting" | undefined;
+    open: ReadonlyMap<string, Job | undefined>;
+    reason: string;
+    /** A card in the import area holds a proposal for this recipe (#221): the page does not say "no longer running". */
+    card?: (r: R) => boolean;
+  },
 ): (R & { improvement?: "ready" | "waiting"; improving?: { job?: Job } })[] {
   return recipes.map((r) => {
     let out: R & { improvement?: "ready" | "waiting"; improving?: { job?: Job } } = r;
@@ -341,7 +347,8 @@ export function markRecipes<R extends { path: string; job?: string; importState?
     if (r.importState === "offen") {
       // With a proposal waiting (or on its way to another device) the banner speaks, not "is being improved".
       if (r.job && o.open.has(r.job)) out = banner ? out : { ...out, improving: { job: o.open.get(r.job) } };
-      else out = { ...out, importState: "teilweise", importError: r.importError ?? o.reason };
+      else
+        out = { ...out, importState: "teilweise", importError: r.importError ?? (o.card?.(r) ? undefined : o.reason) };
     }
     return out;
   });

@@ -43,13 +43,21 @@ export interface ImproveHost {
 export type OrphanAction = "save" | "discard" | "view";
 
 /** "Verbesserte Fassung bereit [Ansehen]" under the title of a recipe whose proposal needs a look. */
-export function ImproveBanner(p: { onView?: () => void }) {
-  // Without `onView` another device is to apply it: only a hint.
+export function ImproveBanner(p: { onView?: () => void; other?: boolean }) {
+  // Without `onView` another device is to apply it: only a hint. `other` (#221): the proposal is a card's, the note
+  // carries another job ID; the action is the card's "View and apply".
+  const text = p.other
+    ? p.onView
+      ? "improveOtherId"
+      : "improveOtherIdWaiting"
+    : p.onView
+      ? "improveBanner"
+      : "improveWaiting";
   return (
     <HintLine
       className="rz-hinweis-ok rz-verbesserung"
-      text={tr(p.onView ? "improveBanner" : "improveWaiting")}
-      action={p.onView && { label: tr("improveView"), onClick: p.onView }}
+      text={tr(text)}
+      action={p.onView && { label: tr(p.other ? "improveApplyLook" : "improveView"), onClick: p.onView }}
     />
   );
 }
