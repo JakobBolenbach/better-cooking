@@ -5,6 +5,7 @@ import { act } from "preact/test-utils";
 import { h, render } from "preact";
 import { CardsPage } from "../src/ui/cardsPage";
 import { useCardsUi, type CardsApi } from "../src/ui/cardsUi";
+import { mergeAfterConflict } from "../src/ui/cardForm";
 import { applyCardEdit, type CardEdit } from "../src/cardsNote";
 import { useGuide } from "./setupHarness";
 
@@ -97,6 +98,15 @@ describe("page Cards", () => {
     expect(document.activeElement).toBe(trigger);
   });
 
+  it("lets the focus go into an Obsidian dialog opened over the view", async () => {
+    await mount(api());
+    await tap(show("Shop"));
+    const modal = document.body.appendChild(document.createElement("button"));
+    await act(() => modal.focus());
+    expect(document.activeElement).toBe(modal);
+    modal.remove();
+  });
+
   it("adds a card, and refuses a name that is taken", async () => {
     const a = api();
     await mount(a);
@@ -109,20 +119,32 @@ describe("page Cards", () => {
     expect(a.text).toContain("## Fresh");
   });
 
-  it("loads the card again after a conflict, and saving works the second time", async () => {
+  it("after a conflict keeps what was typed, takes the note's value for what was not touched, and saving works again", async () => {
     const a = api();
     await mount(a);
     await tap(edit("Bad"));
     a.text = a.text.replace("4006381333932", "4006381333948");
-    await type(field(1), "5");
+    await type(field(0), "Bad2");
     await tap(g.button("Save"));
-    expect(a.text).toContain("4006381333948");
+    expect(a.text).toContain("## Bad\n");
     expect(dialog().textContent).toContain("changed in the note meanwhile");
+    expect(field(0).value).toBe("Bad2");
     expect(field(1).value).toBe("4006381333948");
+    await tap(g.button("Save"));
+    expect(a.text).toContain("## Bad2\n- Number: 4006381333948");
+    expect(g.root.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it("keeps a number typed before a conflict", async () => {
+    const a = api();
+    await mount(a);
+    await tap(edit("Bad"));
+    a.text = a.text.replace("4006381333932", "4006381333948");
     await type(field(1), "73513537");
     await tap(g.button("Save"));
+    expect(field(1).value).toBe("73513537");
+    await tap(g.button("Save"));
     expect(a.text).toContain("- Number: 73513537");
-    expect(g.root.querySelector('[role="dialog"]')).toBeNull();
   });
 
   it("names the lines of the user's own before a card is deleted, and deletes the section", async () => {
@@ -165,5 +187,63 @@ describe("page Cards", () => {
     await tap(g.button("Save"));
     await tap(g.button("Cancel"));
     expect(a.onPhotoDrop).toHaveBeenCalledWith("y.png");
+  });
+
+  it("keeps the photo while a save runs, and removes it only if the save fails after the dialog was closed", async () => {
+    const a = api();
+    let finish: (r: "ok" | "conflict") => void = () => undefined;
+    a.onEdit.mockImplementationOnce(() => new Promise((r) => (finish = r)));
+    await mount(a);
+    await tap(edit("Bad"));
+    const input = dialog().querySelector<HTMLInputElement>('input[type="file"]')!;
+    const file = new File(["x"], "p.png", { type: "image/png" });
+    await act(() => {
+      Object.defineProperty(input, "files", { value: [file], configurable: true });
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await tap(g.button("Save")); // the save is running (not answered yet)
+    await act(() => render(h("div", {}), g.root)); // the dialog goes away meanwhile
+    expect(a.onPhotoDrop).not.toHaveBeenCalled();
+    await act(async () => {
+      finish("conflict");
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(a.onPhotoDrop).toHaveBeenCalledWith("x.png");
+  });
+
+  it("does not remove the photo when the save that was running goes through", async () => {
+    const a = api();
+    let finish: (r: "ok" | "conflict") => void = () => undefined;
+    a.onEdit.mockImplementationOnce(() => new Promise((r) => (finish = r)));
+    await mount(a);
+    await tap(edit("Bad"));
+    const input = dialog().querySelector<HTMLInputElement>('input[type="file"]')!;
+    await act(() => {
+      Object.defineProperty(input, "files", {
+        value: [new File(["x"], "p.png", { type: "image/png" })],
+        configurable: true,
+      });
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await tap(g.button("Save"));
+    await act(() => render(h("div", {}), g.root));
+    await act(async () => {
+      finish("ok");
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(a.onPhotoDrop).not.toHaveBeenCalled();
+  });
+});
+
+describe("mergeAfterConflict", () => {
+  const was = { name: "A", number: "1", type: "ean13" as const, photo: "" };
+  it("keeps typed fields and takes the note's value for the others", () => {
+    const now = { name: "A", number: "2", type: "ean8" as const, photo: "p.png" };
+    expect(mergeAfterConflict({ ...was, name: "B" }, was, now)).toEqual({
+      name: "B",
+      number: "2",
+      type: "ean8",
+      photo: "p.png",
+    });
   });
 });

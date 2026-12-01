@@ -52,7 +52,7 @@ export class ListFiles {
    * A change of the shopping list's path moves the default place of an automatically chosen Stores or cards note: if it exists, its
    * current path is pinned in the same save, so the note does not seem to vanish.
    */
-  pinStores(fresh: Partial<Settings>): Partial<Settings> {
+  pinBeside(fresh: Partial<Settings>): Partial<Settings> {
     const s = this.plugin.settings;
     if (!("shoppingList" in fresh)) return fresh;
     // Only a move to another folder takes the default place away.
@@ -64,9 +64,16 @@ export class ListFiles {
     for (const kind of BESIDE) {
       if (kind in fresh || s[kind].trim()) continue;
       const path = [this.lastUsed[kind], this.peek(kind)].find((p) => p !== undefined && findFile(vault, p));
-      if (path) out = { ...out, [kind]: path };
+      // A cards note that was found (not made by the plugin, which pins its own) is pinned only if it has cards: the name alone proves nothing.
+      if (path && (kind !== "cardsNote" || this.hasEntries(path))) out = { ...out, [kind]: path };
     }
     return out;
+  }
+
+  /** Was the note counted at its present change time, and does it have entries? */
+  private hasEntries(path: string): boolean {
+    const c = this.counted.get(path);
+    return !!c && c.entries > 0 && c.mtime === findFile(this.plugin.app.vault, path)?.stat.mtime;
   }
 
   /** The folder a kind's default notes are looked for in: the top of the vault; the Stores note: next to the shopping list. */

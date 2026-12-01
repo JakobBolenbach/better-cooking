@@ -4,7 +4,6 @@
 import { Notice, TFile, normalizePath, type App } from "obsidian";
 import { NOTE_WORDS, type NoteLang } from "./noteFormat";
 import type { ListFiles } from "./listFiles";
-import { defaultMatches } from "./listNoteResolve";
 import { applyCardEdit, imageTarget, type CardEdit, type CardResult } from "./cardsNote";
 import { errorText } from "./failedText";
 import { tr } from "./i18n";
@@ -84,12 +83,8 @@ export class CardsService {
     // Only saving creates the note; removing from a note that is not there has nothing to do.
     if (edit.kind === "remove" && !findFile(this.app.vault, path)) return { text: "", result: "ok" };
     try {
-      // A name that is no default name (the default is held by another file) is stored with the first write, so it is found again.
-      if (
-        !findFile(this.app.vault, path) &&
-        !defaultMatches([path.slice(path.lastIndexOf("/") + 1)], "cardsNote").length
-      )
-        await this.host.pin(path);
+      // The plugin pins the note it creates, so it is found again whatever its content (counting only governs adopting other files).
+      if (!findFile(this.app.vault, path)) await this.host.pin(path);
       let result: CardResult = "ok";
       const text = await changeNote(this.app.vault, path, (before) => {
         const r = applyCardEdit(before, edit, lang, NOTE_WORDS[lang].cardsNote);
@@ -159,7 +154,9 @@ export class CardsService {
   async openNote(): Promise<void> {
     await this.host.lists.settle();
     const path = this.path();
-    // Created only if it is still missing when the write happens: a note that appeared meanwhile is never overwritten.
+    // Created only if it is still missing when the write happens: a note that appeared meanwhile is never overwritten. A new note is
+    // pinned at once, so another click opens it again instead of making one more.
+    if (!findFile(this.app.vault, path)) await this.host.pin(path);
     await changeNote(this.app.vault, path, (t) => t || this.heading);
     const file = findFile(this.app.vault, path);
     if (file) await this.app.workspace.getLeaf("tab").openFile(file);

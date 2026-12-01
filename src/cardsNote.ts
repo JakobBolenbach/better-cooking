@@ -9,7 +9,7 @@
 import { withEndings } from "./lineEndings";
 import { cutText, unescapeLead } from "./lineEscape";
 import type { NoteLang } from "./noteFormat";
-import { fenced, linesOf, sectionsOf } from "./noteSections";
+import { fenced, linesOf, sectionId, sectionsOf } from "./noteSections";
 import { defuse } from "./recipeNote";
 
 export type CardType = "ean13" | "ean8" | "code128" | "app";
@@ -67,7 +67,8 @@ export function imageTarget(raw: string): string {
   return IMAGE_EXT.test(t) ? t : "";
 }
 
-const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+/** Two names are one name when they fold to the same text (case, accents, punctuation), like every name of the shared notes. */
+const sameName = (a: string, b: string) => sectionId(a) === sectionId(b);
 const BOM = "\uFEFF";
 /** The lines of a note (without a byte order mark at its start). */
 const lineList = (text: string): string[] => linesOf(text.startsWith(BOM) ? text.slice(1) : text);
@@ -88,7 +89,7 @@ const ANY_HEADING = /^ {0,3}#{1,6}(?:[ \t]|$)/;
  * any level, not only at the next `##`, so text under a following `#` or `###` heading never counts as the card's own.
  */
 function cardSections(lines: string[]): Sec[] {
-  const skip = fenced(lines);
+  const skip = codeLines(lines);
   const heads = lines.map((l, i) => (!skip[i] && ANY_HEADING.test(l) ? i : -1)).filter((i) => i >= 0);
   return sectionsOf(lines, skip).map((sp, index) => ({
     start: sp.start,
@@ -104,10 +105,20 @@ interface Found {
   photo?: number;
 }
 
-/** The lines of a section the plugin owns (the first of each kind). */
+const fencedMemo = new WeakMap<string[], boolean[]>();
+/** Which lines are code (a line array is read once). */
+function codeLines(lines: string[]): boolean[] {
+  let skip = fencedMemo.get(lines);
+  if (!skip) fencedMemo.set(lines, (skip = fenced(lines)));
+  return skip;
+}
+
+/** The lines of a section the plugin owns (the first of each kind); a line inside a code fence is nobody's. */
 function ownLines(lines: string[], s: Sec): Found {
   const f: Found = {};
+  const code = codeLines(lines);
   for (let i = s.start + 1; i < s.end; i++) {
+    if (code[i]) continue;
     if (f.number === undefined && NUMBER_LINE.test(lines[i])) f.number = i;
     else if (f.type === undefined && TYPE_LINE.test(lines[i])) f.type = i;
     else if (f.photo === undefined && imageTarget(EMBED_LINE.exec(lines[i])?.[1] ?? "")) f.photo = i;
@@ -161,12 +172,12 @@ export function readCards(text: string): CardEntry[] {
     .map((s) => entryOf(lines, s));
 }
 
-/** How many sections have a number or type line: a note with none of them is no cards note (a default name alone proves nothing). */
+/** How many sections have a number, type or photo line: a note with none of them is no cards note (a default name alone proves nothing). */
 export function countCards(text: string): number {
   const lines = lineList(text);
   return cardSections(lines).filter((s) => {
     const f = ownLines(lines, s);
-    return f.number !== undefined || f.type !== undefined;
+    return f.number !== undefined || f.type !== undefined || f.photo !== undefined;
   }).length;
 }
 

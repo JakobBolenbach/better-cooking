@@ -76,11 +76,9 @@ export interface SubPageState {
   storesUi: StoresUi;
   /** Shows another page. */
   onPage: (page: Page) => void;
-  /** The page the page "Stores & prices" returns to: where it was opened from. */
-  storesBack: Page;
   cardsUi: CardsUi;
-  /** Back from the page Cards to the page it was opened from. */
-  onLeaveCards: () => void;
+  /** Back from the page "Stores & prices" or "Cards" to the page it was opened from. */
+  onLeave: () => void;
   onRecipe: (path: string) => void;
   onCook: (path: string) => void;
   onBack: () => void;
@@ -113,10 +111,10 @@ export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & 
             <ListConflict kind="stores" files={p.conflict.stores} onChoose={(f) => p.onChooseList?.("stores", f)} />
           )
         }
-        onBack={() => p.onPage(p.storesBack)}
+        onBack={p.onLeave}
       />
     );
-  if (p.page === "cards") return p.cards ? <CardsPage api={p.cards} ui={p.cardsUi} onBack={p.onLeaveCards} /> : null;
+  if (p.page === "cards") return p.cards ? <CardsPage api={p.cards} ui={p.cardsUi} onBack={p.onLeave} /> : null;
   if (p.page === "cook")
     return (
       <CookPage

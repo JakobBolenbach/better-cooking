@@ -1,9 +1,8 @@
 // What the cards page needs from the host and what is open on it (issue #238). The open card and the dialog live in the App
 // because they are a layer for Esc (src/ui/keyboard.ts, "cards"). Pure state, no Obsidian.
-import { useRef, useState } from "preact/hooks";
+import { useState } from "preact/hooks";
 import type { CardEdit, CardEntry, CardResult } from "../cardsNote";
 import type { ListFile } from "../listNoteResolve";
-import type { Page } from "./pages";
 
 /** What the host (Obsidian view or preview) gives the cards page. */
 export interface CardsApi {
@@ -30,8 +29,6 @@ export function useCardsUi() {
   /** The card shown full screen: its place in the note and its name. */
   const [shown, setShown] = useState<{ index: number; name: string } | null>(null);
   const [dialog, setDialog] = useState<CardDialog | null>(null);
-  /** The page the cards page was opened from; Back and Esc lead there. */
-  const from = useRef<Page>("shopping");
-  return { shown, setShown, dialog, setDialog, from, close: () => (shown ? setShown(null) : setDialog(null)) };
+  return { shown, setShown, dialog, setDialog, close: () => (shown ? setShown(null) : setDialog(null)) };
 }
 export type CardsUi = ReturnType<typeof useCardsUi>;

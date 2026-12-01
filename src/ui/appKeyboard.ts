@@ -37,15 +37,13 @@ export interface AppKeyboard {
   openRowShown: boolean;
   planUi: PlanUi;
   cardsUi: CardsUi;
-  /** Back from the page Cards to the page it was opened from. */
-  leaveCards: () => void;
+  /** Back from the page "Stores & prices" or "Cards" to the page it was opened from. */
+  leave: () => void;
   onClearSearch: () => void;
   registerEscape?: (handle: EscapeHandler | null) => void;
   /** The way back one level on the page Settings; null when it is on its list. */
   settingsBack: (() => void) | null;
   storesUi: StoresUi;
-  /** Where Esc on the page "Stores & prices" leads. */
-  storesBack: Page;
 }
 
 export function useAppKeyboard(k: AppKeyboard) {
@@ -72,10 +70,7 @@ export function useAppKeyboard(k: AppKeyboard) {
       storesForm: [page === "stores" && !!k.storesUi.form, () => k.storesUi.setForm(null)],
       cards: [page === "cards" && !!(cardsUi.shown || cardsUi.dialog), cardsUi.close],
       settingsBack: [page === "settings" && !!k.settingsBack, () => k.settingsBack?.()],
-      page: [
-        page !== "overview",
-        () => (page === "cards" ? k.leaveCards() : k.goPage(page === "stores" ? k.storesBack : "overview")),
-      ],
+      page: [page !== "overview", () => (page === "cards" || page === "stores" ? k.leave() : k.goPage("overview"))],
     },
     onClearSearch: k.onClearSearch,
     onSlash: k.slash,

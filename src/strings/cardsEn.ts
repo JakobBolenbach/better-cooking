@@ -65,6 +65,6 @@ export const cardsEn: Record<keyof typeof cardsDe, string> = {
   setCards: "Cards note",
   briefCards: "The note with your loyalty cards. It syncs like every note. Empty: automatic.",
   setCardsDesc:
-    "Note for the loyalty cards, e.g. “My cards.md”. Empty: automatic, an existing “Kundenkarten.md” or “Loyalty cards.md” at the top of the vault keeps being used if it has Number or Type lines; otherwise one is created in the language of new notes. Careful: the note and the card photos sync like every note. If your vault is in a public git repository or a shared folder, others can see the numbers.",
+    "Note for the loyalty cards, e.g. “My cards.md”. Empty: automatic, an existing “Kundenkarten.md” or “Loyalty cards.md” next to the shopping list keeps being used if it has cards (Number, Type or photo lines); otherwise one is created in the language of new notes. Careful: the note and the card photos sync like every note. If your vault is in a public git repository or a shared folder, others can see the numbers.",
   cardsSettingsOpen: "View loyalty cards",
 };

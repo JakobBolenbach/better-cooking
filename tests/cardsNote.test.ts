@@ -75,6 +75,18 @@ describe("readCards", () => {
     expect(readCards(text).map((c) => c.name)).toEqual(["A", "B"]);
   });
 
+  it("opens a fence with an info string and ignores headings inside it", () => {
+    const text = "## A\n```js\n## in code\n- Number: 9\n```\n- Number: 1\n~~~md\n## also code\n~~~\n## B\n";
+    expect(readCards(text).map((c) => [c.name, c.number])).toEqual([
+      ["A", "1"],
+      ["B", ""],
+    ]);
+  });
+
+  it("reads a name with backticks or a hash inside it as written", () => {
+    expect(readCards("## `Code` Karte\n## C# Laden\n").map((c) => c.name)).toEqual(["`Code` Karte", "C# Laden"]);
+  });
+
   it("reads CRLF notes and an unknown type as no type", () => {
     const c = readCards("## A\r\n- Number: 5\r\n- Type: QR\r\n")[0];
     expect(c).toMatchObject({ number: "5", type: "" });
@@ -90,10 +102,11 @@ describe("readCards", () => {
 });
 
 describe("countCards", () => {
-  it("counts sections with a number or type line only", () => {
+  it("counts sections with a number, type or photo line only", () => {
     expect(countCards(NOTE)).toBe(3);
     expect(countCards("# Kundenkarten\n\n## Ideen\nirgendwas\n")).toBe(0);
-    expect(countCards("## Nur Foto\n![[a.png]]\n")).toBe(0);
+    expect(countCards("## Nur Foto\n![[a.png]]\n")).toBe(1);
+    expect(countCards("## Notiz\n![[Andere Notiz]]\n")).toBe(0);
   });
 });
 
@@ -178,6 +191,13 @@ describe("saving a card", () => {
     expect(save(changed, { ...before, number: "5" }, before)).toEqual({ text: changed, result: "conflict" });
     const gone = NOTE.replace(/## Testpost[\s\S]*?\n\n/, "");
     expect(save(gone, { ...before, number: "5" }, before).result).toBe("conflict");
+  });
+
+  it("takes names as one when they fold alike (case, accents, punctuation)", () => {
+    const text = "## Café Müller\n- Number: 1\n";
+    expect(save(text, card({ name: "CAFE MULLER" })).result).toBe("exists");
+    expect(save(text, card({ name: "Café-Müller!" })).result).toBe("exists");
+    expect(save(text, card({ name: "Café Bäcker" })).result).toBe("ok");
   });
 
   it("refuses a name that is taken and an empty name; a duplicate that is already there can be edited", () => {

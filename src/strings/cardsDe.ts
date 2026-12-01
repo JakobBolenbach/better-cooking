@@ -63,6 +63,6 @@ export const cardsDe = {
   setCards: "Kartennotiz",
   briefCards: "Die Notiz mit deinen Kundenkarten. Sie synchronisiert wie jede Notiz. Leer: automatisch.",
   setCardsDesc:
-    "Notiz für die Kundenkarten, z. B. „Meine Karten.md“. Leer: automatisch, eine vorhandene „Kundenkarten.md“ oder „Loyalty cards.md“ im obersten Ordner des Vaults wird weiter benutzt, wenn sie Nummer- oder Typ-Zeilen hat; sonst wird eine in der Sprache neuer Notizen angelegt. Achtung: Die Notiz und die Kartenfotos werden synchronisiert wie jede Notiz. Liegt dein Vault in einem öffentlichen Git-Repository oder einem geteilten Ordner, sehen andere die Nummern.",
+    "Notiz für die Kundenkarten, z. B. „Meine Karten.md“. Leer: automatisch, eine vorhandene „Kundenkarten.md“ oder „Loyalty cards.md“ neben der Einkaufsliste wird weiter benutzt, wenn sie Karten enthält (Nummer-, Typ- oder Bildzeilen); sonst wird eine in der Sprache neuer Notizen angelegt. Achtung: Die Notiz und die Kartenfotos werden synchronisiert wie jede Notiz. Liegt dein Vault in einem öffentlichen Git-Repository oder einem geteilten Ordner, sehen andere die Nummern.",
   cardsSettingsOpen: "Kundenkarten ansehen",
 } as const;

@@ -164,7 +164,7 @@ export default class BetterCookingPlugin extends Plugin {
 
   async save(change: Partial<Settings>) {
     // A Stores note found next to the shopping list stays where it is when the list moves.
-    const fresh = this.lists.pinStores(change);
+    const fresh = this.lists.pinBeside(change);
     this.settings = { ...this.settings, ...fresh };
     if ("language" in fresh) this.applyLanguage();
     await this.settingsSync.write();

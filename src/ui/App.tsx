@@ -101,12 +101,16 @@ export function App(p: AppProps) {
   useEffect(() => {
     if (page !== "settings") setSettingsCat(undefined);
   }, [page]);
-  // The page "Stores & prices" goes back to the page it was opened from (shopping list or settings).
-  const storesFrom = useRef<Page>("shopping");
+  // The pages "Stores & prices" and "Cards" go back to the page they were opened from (shopping list or settings): one place.
+  const origin = useRef<Partial<Record<Page, Page>>>({});
   const goTracked = (pg: Page) => {
-    if (pg === "stores" && page !== "stores") storesFrom.current = page;
-    if (pg === "cards" && page !== "cards") cardsUi.from.current = page;
+    if ((pg === "stores" || pg === "cards") && page !== pg) origin.current[pg] = page;
     return goPage(pg);
+  };
+  const leave = () => {
+    const back = origin.current[page] ?? "shopping";
+    if (back === "settings") setSettingsCat("shopping");
+    goPage(back);
   };
   const setup = useSetup({
     host: p.setup,
@@ -119,12 +123,6 @@ export function App(p: AppProps) {
     openRecipe: setOpenPath,
     setCategory: setSettingsCat,
   });
-
-  const leaveCards = () => {
-    const back = cardsUi.from.current;
-    if (back === "settings") setSettingsCat("shopping");
-    goPage(back);
-  };
 
   const openRecipe = openPath ? byPath.get(openPath) : undefined;
   const cookingRecipe = cooking ? byPath.get(cooking.path) : undefined;
@@ -147,11 +145,10 @@ export function App(p: AppProps) {
     recipe: { open: !!openRecipe, close: () => setOpenPath(null) },
     shoppingUi,
     storesUi,
-    storesBack: storesFrom.current,
     openRowShown,
     planUi,
     cardsUi,
-    leaveCards,
+    leave,
     onClearSearch: () => setSearch(""),
     registerEscape: p.registerEscape,
   });
@@ -215,10 +212,9 @@ export function App(p: AppProps) {
             shoppingUi={shoppingUi}
             storesUi={storesUi}
             onPage={goTracked}
-            storesBack={storesFrom.current}
             planUi={planUi}
             cardsUi={cardsUi}
-            onLeaveCards={leaveCards}
+            onLeave={leave}
             onRecipe={setOpenPath}
             onCook={startCooking}
             onBack={() => goPage("overview")}

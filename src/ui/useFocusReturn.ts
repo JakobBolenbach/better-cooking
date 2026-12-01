@@ -29,7 +29,7 @@ export function useFocusReturn(ref: RefObject<HTMLElement>) {
   }, []);
 }
 
-/** Tab and Shift+Tab go round inside the layer, and a focus that lands outside it is brought back. */
+/** Tab and Shift+Tab go round inside the layer, and a focus that lands elsewhere in the view is brought back (not one in an Obsidian dialog). */
 export function useFocusTrap(ref: RefObject<HTMLElement>) {
   useEffect(() => {
     const el = ref.current;
@@ -55,8 +55,11 @@ export function useFocusTrap(ref: RefObject<HTMLElement>) {
       }
     };
     const onFocusIn = (e: FocusEvent) => {
+      // Only a focus that lands elsewhere in the plugin's own view is brought back; one that goes into an Obsidian dialog or the
+      // outside of the view (a modal opened over it) is left alone.
       const target = e.target as Node | null;
-      if (target && !el.contains(target)) (inside()[0] ?? el).focus({ preventScroll: true });
+      const view = el.closest(".rz-app");
+      if (target && view?.contains(target) && !el.contains(target)) (inside()[0] ?? el).focus({ preventScroll: true });
     };
     el.addEventListener("keydown", onKey);
     el.ownerDocument.addEventListener("focusin", onFocusIn);
