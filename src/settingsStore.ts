@@ -2,6 +2,7 @@
 // view both read and write through this one interface, so a value changed in one place is what the other shows. The plugin's
 // implementation is src/settingsStorePlugin.ts; tests and the preview bring their own.
 import type { Settings } from "./settings";
+import type { ListKind } from "./listNoteResolve";
 import type { NoteFormat, NoteLang } from "./noteFormat";
 import type { TimerVolume } from "./timerSound";
 
@@ -22,8 +23,8 @@ export interface SettingsStore {
   ready(): { claude: boolean; github: boolean };
   /** Name of the processor imports go to now; null: none. */
   processorName(): string | null;
-  /** The note file in use for the shopping list, the meal plan or the Stores note. */
-  listPath(kind: "shoppingList" | "mealPlan" | "storesNote"): string;
+  /** The note file in use for the shopping list, the meal plan, the Stores note or the cards note. */
+  listPath(kind: ListKind): string;
   /** A warning about the saved AI key for the address now set (another address, or not confirmed yet); null: none. */
   aiKeyNotice(): { text: string; confirmable: boolean } | null;
   /** The saved AI key is confirmed for the address now set. */

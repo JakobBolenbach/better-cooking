@@ -168,21 +168,21 @@ describe("is the Stores note", () => {
 describe("the shopping list moves", () => {
   it("pins the Stores note that was found next to it, in the same save", () => {
     const r = service({ "K/Stores.md": "## A\n" }, { list: "K/Liste.md" });
-    expect(r.lists.pinStores({ shoppingList: "Other/Liste.md" })).toEqual({
+    expect(r.lists.pinBeside({ shoppingList: "Other/Liste.md" })).toEqual({
       shoppingList: "Other/Liste.md",
       storesNote: "K/Stores.md",
     });
   });
   it("pins only when the list goes to another folder", () => {
     const r = service({ "K/Stores.md": "## A\n" }, { list: "K/Liste.md" });
-    expect(r.lists.pinStores({ shoppingList: "K/Renamed.md" })).toEqual({ shoppingList: "K/Renamed.md" });
+    expect(r.lists.pinBeside({ shoppingList: "K/Renamed.md" })).toEqual({ shoppingList: "K/Renamed.md" });
   });
   it("pins nothing for a set path, without a note, or when the save is about something else", () => {
     expect(
-      service({ "K/Stores.md": "" }, { list: "K/L.md", own: "S.md" }).lists.pinStores({ shoppingList: "X.md" }),
+      service({ "K/Stores.md": "" }, { list: "K/L.md", own: "S.md" }).lists.pinBeside({ shoppingList: "X.md" }),
     ).toEqual({ shoppingList: "X.md" });
-    expect(service({}, { list: "K/L.md" }).lists.pinStores({ shoppingList: "X.md" })).toEqual({ shoppingList: "X.md" });
-    expect(service({ "K/Stores.md": "" }, { list: "K/L.md" }).lists.pinStores({ mealPlan: "Y.md" })).toEqual({
+    expect(service({}, { list: "K/L.md" }).lists.pinBeside({ shoppingList: "X.md" })).toEqual({ shoppingList: "X.md" });
+    expect(service({ "K/Stores.md": "" }, { list: "K/L.md" }).lists.pinBeside({ mealPlan: "Y.md" })).toEqual({
       mealPlan: "Y.md",
     });
   });

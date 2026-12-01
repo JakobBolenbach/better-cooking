@@ -1,4 +1,4 @@
-// Barcodes as pure data (issue #238, ADR 0012). EAN-13, EAN-8 and Code 128 are turned into a list of
+// Barcodes as pure data (issue #238, ADR 0012; shown full screen on the page "Cards", src/ui/cardScreen.tsx). EAN-13, EAN-8 and Code 128 are turned into a list of
 // bars (position and width in modules) and rendered as an SVG string. No DOM, no Obsidian, no dependency. Tested in tests/barcode.test.ts.
 // QR code is deliberately not part of this file: it is deferred (ADR 0012, stage 1 shows barcode, typed number and photo).
 // Invalid input never throws; the encoders return { ok: false, reason, message }.
@@ -198,6 +198,16 @@ const SAFE_COLOR = /^(?:#[0-9a-f]{3,8}|var\(--[\w-]+\))$/i;
 const safeColor = (c: string | undefined, def: string) => (c && SAFE_COLOR.test(c) ? c : def);
 const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
+/** The bars as one path in module units with the quiet zones around them; `width` is the total in modules. Used by `barcodeSvg` and by the UI, which draws the same path as an element instead of a string. */
+export function barcodeGeometry(model: BarcodeModel, quiet = 0, barHeight = 1): { width: number; path: string } {
+  const left = Math.max(quiet, model.quiet.left);
+  const right = Math.max(quiet, model.quiet.right);
+  return {
+    width: model.width + left + right,
+    path: model.bars.map(([x, bw]) => `M${x + left} 0h${bw}v${barHeight}h-${bw}z`).join(""),
+  };
+}
+
 /**
  * SVG string for a barcode model: one path with all bars on a background (quiet zone included). The viewBox is in modules, so the
  * bars scale with moduleWidth: width = modules x moduleWidth px, bar height = height px. With showText the text sits below the bars.
@@ -206,15 +216,12 @@ export function barcodeSvg(model: BarcodeModel, options: SvgOptions = {}): strin
   const mw = options.moduleWidth && options.moduleWidth > 0 ? options.moduleWidth : 2;
   const px = options.height && options.height > 0 ? options.height : 60;
   const fontPx = options.fontSize && options.fontSize > 0 ? options.fontSize : 12;
-  const left = Math.max(options.quiet ?? 0, model.quiet.left);
-  const right = Math.max(options.quiet ?? 0, model.quiet.right);
   const color = safeColor(options.color, "#000");
   const background = safeColor(options.background, "#fff");
   const barH = px / mw;
   const textH = options.showText ? (fontPx * 1.4) / mw : 0;
-  const w = model.width + left + right;
+  const { width: w, path } = barcodeGeometry(model, options.quiet ?? 0, barH);
   const h = barH + textH;
-  const path = model.bars.map(([x, bw]) => `M${x + left} 0h${bw}v${barH}h-${bw}z`).join("");
   const title = options.title ? `<title>${esc(options.title)}</title>` : "";
   const label = options.title ? ` aria-label="${esc(options.title)}"` : "";
   const text = options.showText

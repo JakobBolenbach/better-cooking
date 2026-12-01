@@ -61,6 +61,7 @@ describe("keyboard", () => {
       planDialog: false,
       undo: false,
       storesForm: false,
+      cards: false,
       settingsBack: false,
       ask: false,
       details: false,
@@ -83,6 +84,7 @@ describe("keyboard", () => {
         planDialog: true,
         undo: true,
         storesForm: true,
+        cards: true,
         settingsBack: true,
         page: true,
       };
@@ -106,9 +108,14 @@ describe("keyboard", () => {
         "planDialog",
         "undo",
         "storesForm",
+        "cards",
         "settingsBack",
         "page",
       ]);
+    });
+    it("closes a card or its dialog before the page Cards", () => {
+      expect(escapeTarget({ ...none, page: true, cards: true })).toBe("cards");
+      expect(escapeTarget({ ...none, page: true, cards: true, recipe: true })).toBe("recipe");
     });
     it("closes the open timer list before cooking mode and the page behind it", () => {
       expect(escapeTarget({ ...none, cooking: true, timers: true })).toBe("timers");
@@ -151,6 +158,7 @@ describe("keyboard", () => {
       planDialog: false,
       undo: false,
       storesForm: false,
+      cards: false,
       settingsBack: false,
       ask: false,
       details: false,
@@ -222,6 +230,7 @@ describe("keyboard", () => {
       planDialog: false,
       undo: false,
       storesForm: false,
+      cards: false,
       settingsBack: false,
       ask: false,
       details: false,

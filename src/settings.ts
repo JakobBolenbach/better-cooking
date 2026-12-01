@@ -41,6 +41,8 @@ export interface Settings {
   shopKmCost: number;
   shopAppPrices: boolean;
   shopOldDays: number;
+  /** Path of the cards note (loyalty cards, ADR 0012); "" = "Kundenkarten.md" / "Loyalty cards.md" next to the shopping list. Synced like every note. */
+  cardsNote: string;
   /** Path of the meal plan note; "" = "<Meal plan>.md" at the top of the vault (issue #11). */
   mealPlan: string;
   /** Lines "name: value" for the frontmatter of new notes (readExtraProperties). */
@@ -89,6 +91,7 @@ export const DEFAULTS: Settings = {
   shopAppPrices: DEFAULT_SHOP_SETTINGS.includeAppOnly,
   shopOldDays: DEFAULT_SHOP_SETTINGS.oldAfterDays,
   storesNote: "",
+  cardsNote: "",
   stores: "",
   extraProperties: "",
   routine: DEFAULT_ROUTINE,

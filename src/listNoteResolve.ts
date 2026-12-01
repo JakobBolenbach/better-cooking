@@ -7,10 +7,11 @@ import type { NoteLang } from "./noteFormat";
 import { NOTE_WORDS } from "./noteFormat";
 import { LINE } from "./shopping";
 import { readPlanRows } from "./mealPlan";
+import { countCards } from "./cardsNote";
 import { parseStoresNote } from "./storesNote";
 
 /** The plugin's notes found by their default names; the kind is also the key of the setting that holds the user's path. */
-export type ListKind = "shoppingList" | "mealPlan" | "storesNote";
+export type ListKind = "shoppingList" | "mealPlan" | "storesNote" | "cardsNote";
 
 /** Path of a name set in the settings or a default name: ".md" added, surrounding blanks removed. */
 export function withExtension(name: string): string {
@@ -21,8 +22,9 @@ export function withExtension(name: string): string {
 /** The default file name of a list note in a note language ("Wochenplan.md"). */
 export const defaultListPath = (lang: NoteLang, kind: ListKind): string => withExtension(NOTE_WORDS[lang][kind]);
 
-/** Number of entries of a note: checkbox lines on the shopping list, entries in the plan, stores and price rows in the Stores note. */
+/** Number of entries of a note: checkbox lines on the shopping list, entries in the plan, stores and price rows in the Stores note, sections with a number or type line in the cards note (a default-named note without any is not taken for it). */
 export function countListEntries(kind: ListKind, text: string): number {
+  if (kind === "cardsNote") return countCards(text);
   if (kind === "storesNote") {
     const n = parseStoresNote(text);
     return n.stores.length + n.prices.length;

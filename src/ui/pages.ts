@@ -10,12 +10,13 @@ import type { Key } from "../i18n";
 import type { EscapeLayer } from "./keyboard";
 
 /** "change" is the old name of "settings" (#219, #250); a request for it shows the page "settings". */
-export type Page = "overview" | "shopping" | "plan" | "cook" | "setup" | "settings" | "stores" | "shopPlan" | "change";
+export type Page =
+  "overview" | "shopping" | "plan" | "cook" | "cards" | "setup" | "settings" | "stores" | "shopPlan" | "change";
 
 export const canonicalPage = (p: Page): Page => (p === "change" ? "settings" : p);
 
 export interface SubPage {
-  id: Exclude<Page, "overview" | "setup" | "settings" | "stores" | "shopPlan" | "change">;
+  id: Exclude<Page, "overview" | "cards" | "setup" | "settings" | "stores" | "shopPlan" | "change">;
   icon: IconName;
   label: Key;
 }
@@ -49,7 +50,7 @@ export interface PlanUndo {
 /**
  * Layers a page change closes: everything that lies above a page, because the page has to be visible afterwards
  * (a recipe, cooking mode, the attempt dialog, the lists sheet, the import dialog, the dialog of the meal plan page, and
- * the question and opened item of the shopping list, the open timer list). "dialog" belongs to the recipe and goes with it. The timers
+ * the question and opened item of the shopping list, the open timer list, the open card and its dialog on the page Cards). "dialog" belongs to the recipe and goes with it. The timers
  * themselves are no layer: they run on and stay in their bubble.
  */
 export const CLOSED_BY_PAGE_CHANGE: readonly EscapeLayer[] = [
@@ -65,6 +66,7 @@ export const CLOSED_BY_PAGE_CHANGE: readonly EscapeLayer[] = [
   "planDialog",
   "undo",
   "storesForm",
+  "cards",
 ];
 
 /**

@@ -435,7 +435,9 @@ settings:
     .rz-ek-erledigt-knopf,
     .rz-plan-titel,
     .rz-plan-wahl-zeile,
-    .rz-menue-punkt
+    .rz-menue-punkt,
+    .rz-kk-knopf,
+    .rz-kk-voll-knopf
   ) {
   padding: var(--rz-pad);
 }
@@ -4356,4 +4358,188 @@ settings:
 }
 .rz-annahmen {
   margin: 8px 0;
+}
+
+/* ---------- Loyalty cards (issue #238, ADR 0012) ---------- */
+.rz-kk {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.rz-kk-liste {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rz-kk-zeile {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.rz-root .rz-kk-knopf {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  min-width: 0;
+  --rz-pad: 10px 14px;
+  border: 1px solid var(--k-linie);
+  border-radius: var(--k-r-s);
+  --rz-bg: var(--k-flaeche);
+  background: var(--rz-bg);
+  color: var(--k-tinte);
+  text-align: left;
+}
+.rz-root .rz-kk-knopf:hover {
+  border-color: var(--k-linie-stark);
+}
+.rz-kk-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.rz-kk-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.rz-kk-felder {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.rz-root .rz-kk-felder .rz-feld select {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--k-linie-stark);
+  background: var(--k-flaeche);
+  color: var(--k-tinte);
+  font: inherit;
+  font-size: 16px;
+}
+.rz-root .rz-kk-felder .rz-feld input[type="text"] {
+  min-height: 44px;
+}
+.rz-kk-datei {
+  display: none;
+}
+.rz-kk-vorschau {
+  max-width: 100%;
+  max-height: 160px;
+  object-fit: contain;
+  align-self: flex-start;
+  border-radius: 8px;
+  border: 1px solid var(--k-linie);
+}
+.rz-kk-fotoknoepfe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.rz-root .rz-kk-loeschen {
+  margin-right: auto;
+  color: var(--k-gefahr-tinte);
+}
+/* Full screen at the till: black on white whatever the theme, a scanner needs the contrast. */
+.rz-kk-voll {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+    max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  background: #fff;
+  color: #000;
+}
+.rz-kk-voll-kopf {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.rz-root .rz-kk-voll-name {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  color: #000;
+  overflow-wrap: anywhere;
+}
+.rz-root .rz-kk-voll-zu {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 999px;
+  --rz-bg: #f0f0f0;
+  background: var(--rz-bg);
+  color: #000;
+}
+.rz-kk-voll-mitte {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  text-align: center;
+}
+.rz-kk-voll-code {
+  display: block;
+  width: min(100%, 640px);
+  height: auto;
+  background: #fff;
+}
+.rz-root .rz-kk-voll-nummer {
+  margin: 0;
+  font-family: var(--font-monospace, monospace);
+  font-size: clamp(22px, 7vw, 36px);
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  user-select: all;
+  color: #000;
+}
+.rz-root .rz-kk-voll-nummer.gross {
+  font-size: clamp(30px, 10vw, 56px);
+}
+.rz-kk-voll-foto {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+.rz-root .rz-kk-voll-text {
+  margin: 0;
+  font-size: 16px;
+  color: #333;
+  overflow-wrap: anywhere;
+}
+.rz-root .rz-kk-voll-text.gross {
+  font-size: clamp(26px, 8vw, 40px);
+  font-weight: 700;
+  color: #000;
+}
+.rz-kk-voll-fuss {
+  flex: none;
+  display: flex;
+  justify-content: center;
+}
+.rz-root .rz-kk-voll-knopf {
+  min-height: 48px;
+  --rz-pad: 0 22px;
+  border-radius: 999px;
+  border: 2px solid #000;
+  --rz-bg: #fff;
+  background: var(--rz-bg);
+  color: #000;
+  font-weight: 600;
+  font-size: 16px;
 }

@@ -1,0 +1,249 @@
+// @vitest-environment jsdom
+// The page "Cards" (#238): list, full screen at the till, the dialog with compare and set. Invented card numbers only.
+import { describe, expect, it, vi } from "vitest";
+import { act } from "preact/test-utils";
+import { h, render } from "preact";
+import { CardsPage } from "../src/ui/cardsPage";
+import { useCardsUi, type CardsApi } from "../src/ui/cardsUi";
+import { mergeAfterConflict } from "../src/ui/cardForm";
+import { applyCardEdit, type CardEdit } from "../src/cardsNote";
+import { useGuide } from "./setupHarness";
+
+const g = useGuide();
+
+const NOTE =
+  "# Cards\n\n## Shop\n- Number: 4006381333931\n- Type: EAN-13\nMy own line.\n\n## Bad\n- Number: 4006381333932\n- Type: EAN-13\n";
+
+function Page(p: { api: CardsApi }) {
+  const ui = useCardsUi();
+  return h(CardsPage, { api: p.api, ui, onBack: () => undefined });
+}
+const api = (text = NOTE) => {
+  const a = {
+    text,
+    onEdit: vi.fn((edit: CardEdit) => {
+      const r = applyCardEdit(a.text, edit, "en", "Cards");
+      a.text = r.text;
+      if (r.result === "ok") render(h(Page, { api: a }), g.root);
+      return Promise.resolve(r.result);
+    }),
+    onPhoto: vi.fn((_card: string, _file: File) => Promise.resolve("x.png")),
+    onPhotoDrop: vi.fn((_target: string) => undefined),
+    photoUrl: () => null,
+    onOpenNote: () => undefined,
+  };
+  return a satisfies CardsApi;
+};
+const mount = (a: CardsApi) => {
+  g.root.classList.add("rz-app");
+  return act(() => render(h(Page, { api: a }), g.root));
+};
+const tap = (el: Element | null) =>
+  act(async () => {
+    (el as HTMLElement).click();
+    await new Promise((r) => setTimeout(r, 0));
+  });
+const type = (input: HTMLInputElement, value: string) =>
+  act(() => {
+    input.value = value;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+const dialog = () => g.root.querySelector<HTMLElement>('[role="dialog"]')!;
+const field = (i: number) => dialog().querySelectorAll<HTMLInputElement>('input[type="text"]')[i];
+const show = (name: string) => g.root.querySelector(`button[aria-label="Show ${name} at the till"]`);
+const edit = (name: string) => g.root.querySelector(`button[aria-label="Edit ${name}"]`);
+
+describe("page Cards", () => {
+  it("lists the cards and the sync warning", async () => {
+    await mount(api());
+    expect([...g.root.querySelectorAll(".rz-kk-name")].map((e) => e.textContent)).toEqual(["Shop", "Bad"]);
+    expect(g.root.textContent).toContain("sync like every note");
+  });
+
+  it("shows a card full screen with barcode and number, the cross closes", async () => {
+    await mount(api());
+    await tap(show("Shop"));
+    const full = g.root.querySelector(".rz-kk-voll")!;
+    expect(full.querySelector("svg path")).not.toBeNull();
+    expect(full.textContent).toContain("4006381333931");
+    await tap(full.querySelector(".rz-kk-voll-zu"));
+    expect(g.root.querySelector(".rz-kk-voll")).toBeNull();
+  });
+
+  it("shows a number that does not fit large at once, with the reason, no extra tap", async () => {
+    await mount(api());
+    await tap(show("Bad"));
+    const full = g.root.querySelector(".rz-kk-voll")!;
+    expect(full.querySelector(".rz-kk-voll-code")).toBeNull();
+    expect(full.querySelector(".rz-kk-voll-nummer")!.textContent).toBe("4006381333932");
+    expect(full.textContent).toContain("check digit");
+  });
+
+  it("keeps the focus in the full screen and gives it back to the tapped card", async () => {
+    await mount(api());
+    const trigger = show("Shop") as HTMLElement;
+    trigger.focus();
+    await tap(trigger);
+    const full = g.root.querySelector<HTMLElement>(".rz-kk-voll")!;
+    const close = full.querySelector<HTMLElement>(".rz-kk-voll-zu")!;
+    expect(document.activeElement).toBe(close);
+    // The close button is the only one: Tab and Shift+Tab stay on it.
+    await act(() => {
+      close.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true }));
+    });
+    expect(document.activeElement).toBe(close);
+    await act(() => trigger.focus());
+    expect(full.contains(document.activeElement)).toBe(true);
+    await tap(close);
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it("lets the focus go into an Obsidian dialog opened over the view", async () => {
+    await mount(api());
+    await tap(show("Shop"));
+    const modal = document.body.appendChild(document.createElement("button"));
+    await act(() => modal.focus());
+    expect(document.activeElement).toBe(modal);
+    modal.remove();
+  });
+
+  it("adds a card, and refuses a name that is taken", async () => {
+    const a = api();
+    await mount(a);
+    await tap(g.button("Add card"));
+    await type(field(0), "shop");
+    expect(g.button("Save").hasAttribute("disabled")).toBe(true);
+    await type(field(0), "Fresh");
+    await tap(g.button("Save"));
+    expect(a.onEdit).toHaveBeenCalledTimes(1);
+    expect(a.text).toContain("## Fresh");
+  });
+
+  it("after a conflict keeps what was typed, takes the note's value for what was not touched, and saving works again", async () => {
+    const a = api();
+    await mount(a);
+    await tap(edit("Bad"));
+    a.text = a.text.replace("4006381333932", "4006381333948");
+    await type(field(0), "Bad2");
+    await tap(g.button("Save"));
+    expect(a.text).toContain("## Bad\n");
+    expect(dialog().textContent).toContain("changed in the note meanwhile");
+    expect(field(0).value).toBe("Bad2");
+    expect(field(1).value).toBe("4006381333948");
+    await tap(g.button("Save"));
+    expect(a.text).toContain("## Bad2\n- Number: 4006381333948");
+    expect(g.root.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it("keeps a number typed before a conflict", async () => {
+    const a = api();
+    await mount(a);
+    await tap(edit("Bad"));
+    a.text = a.text.replace("4006381333932", "4006381333948");
+    await type(field(1), "73513537");
+    await tap(g.button("Save"));
+    expect(field(1).value).toBe("73513537");
+    await tap(g.button("Save"));
+    expect(a.text).toContain("- Number: 73513537");
+  });
+
+  it("names the lines of the user's own before a card is deleted, and deletes the section", async () => {
+    const a = api();
+    await mount(a);
+    await tap(edit("Shop"));
+    await tap(g.button("Delete card"));
+    expect(dialog().textContent).toContain("1 other line of yours");
+    await tap(g.button("Yes, delete"));
+    expect(a.text).not.toContain("My own line.");
+    expect(a.text).toContain("## Bad");
+  });
+
+  it("saves a picked photo once, and gives it back when the dialog is closed without saving", async () => {
+    const a = api();
+    await mount(a);
+    await tap(edit("Bad"));
+    const file = new File(["x"], "p.png", { type: "image/png" });
+    const input = dialog().querySelector<HTMLInputElement>('input[type="file"]')!;
+    await act(() => {
+      Object.defineProperty(input, "files", { value: [file], configurable: true });
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    // Saving fails once (the card changed meanwhile), then works: the photo is saved only once.
+    a.text = a.text.replace("4006381333932", "4006381333948");
+    await tap(g.button("Save"));
+    await tap(g.button("Save"));
+    expect(a.onPhoto).toHaveBeenCalledTimes(1);
+    expect(a.onPhotoDrop).not.toHaveBeenCalled();
+    expect(a.text).toContain("![[x.png]]");
+
+    await tap(edit("Shop"));
+    const other = dialog().querySelector<HTMLInputElement>('input[type="file"]')!;
+    await act(() => {
+      Object.defineProperty(other, "files", { value: [file], configurable: true });
+      other.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    a.onPhoto.mockResolvedValueOnce("y.png");
+    a.text = a.text.replace("4006381333931", "4006381333948");
+    await tap(g.button("Save"));
+    await tap(g.button("Cancel"));
+    expect(a.onPhotoDrop).toHaveBeenCalledWith("y.png");
+  });
+
+  it("keeps the photo while a save runs, and removes it only if the save fails after the dialog was closed", async () => {
+    const a = api();
+    let finish: (r: "ok" | "conflict") => void = () => undefined;
+    a.onEdit.mockImplementationOnce(() => new Promise((r) => (finish = r)));
+    await mount(a);
+    await tap(edit("Bad"));
+    const input = dialog().querySelector<HTMLInputElement>('input[type="file"]')!;
+    const file = new File(["x"], "p.png", { type: "image/png" });
+    await act(() => {
+      Object.defineProperty(input, "files", { value: [file], configurable: true });
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await tap(g.button("Save")); // the save is running (not answered yet)
+    await act(() => render(h("div", {}), g.root)); // the dialog goes away meanwhile
+    expect(a.onPhotoDrop).not.toHaveBeenCalled();
+    await act(async () => {
+      finish("conflict");
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(a.onPhotoDrop).toHaveBeenCalledWith("x.png");
+  });
+
+  it("does not remove the photo when the save that was running goes through", async () => {
+    const a = api();
+    let finish: (r: "ok" | "conflict") => void = () => undefined;
+    a.onEdit.mockImplementationOnce(() => new Promise((r) => (finish = r)));
+    await mount(a);
+    await tap(edit("Bad"));
+    const input = dialog().querySelector<HTMLInputElement>('input[type="file"]')!;
+    await act(() => {
+      Object.defineProperty(input, "files", {
+        value: [new File(["x"], "p.png", { type: "image/png" })],
+        configurable: true,
+      });
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await tap(g.button("Save"));
+    await act(() => render(h("div", {}), g.root));
+    await act(async () => {
+      finish("ok");
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(a.onPhotoDrop).not.toHaveBeenCalled();
+  });
+});
+
+describe("mergeAfterConflict", () => {
+  const was = { name: "A", number: "1", type: "ean13" as const, photo: "" };
+  it("keeps typed fields and takes the note's value for the others", () => {
+    const now = { name: "A", number: "2", type: "ean8" as const, photo: "p.png" };
+    expect(mergeAfterConflict({ ...was, name: "B" }, was, now)).toEqual({
+      name: "B",
+      number: "2",
+      type: "ean8",
+      photo: "p.png",
+    });
+  });
+});

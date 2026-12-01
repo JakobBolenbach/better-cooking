@@ -12,6 +12,7 @@ import type { AppProps } from "./ui/appProps";
 import { appStart, type OpenStart } from "./openRequest";
 import type { GoTo, Page } from "./ui/pages";
 import type { ShoppingEdit } from "./shoppingEdit";
+import type { CardEdit, CardResult } from "./cardsNote";
 import type { PlanEdit } from "./planEdit";
 import type { StoresEdit } from "./storesEdit";
 import type { StoresResult } from "./ui/storesUi";
@@ -55,6 +56,9 @@ export class BetterCookingView extends ItemView {
   private shoppingSync = new NoteSync();
   private planSync = new NoteSync();
   private storesSync = new NoteSync();
+  /** Text of the cards note, for the cards page. */
+  private cards = "";
+  private cardsSync = new NoteSync();
   /** Esc of the App (set by the App while it is mounted). */
   private handleEscape: EscapeHandler | null = null;
 
@@ -206,14 +210,17 @@ export class BetterCookingView extends ItemView {
     const shoppingCurrent = this.shoppingSync.startRead();
     const planCurrent = this.planSync.startRead();
     const storesCurrent = this.storesSync.startRead();
-    const [shopping, plan, stores] = await Promise.all([
+    const cardsCurrent = this.cardsSync.startRead();
+    const [shopping, plan, stores, cards] = await Promise.all([
       this.plugin.lists.readShoppingText(),
       this.plugin.lists.readPlanText(),
       this.plugin.stores.read(),
+      this.plugin.cards.readText(),
     ]);
     if (storesCurrent()) this.stores = stores;
     if (shoppingCurrent()) this.shopping = shopping;
     if (planCurrent()) this.plan = plan;
+    if (cardsCurrent()) this.cards = cards;
     this.render();
   }
 
@@ -245,6 +252,21 @@ export class BetterCookingView extends ItemView {
       (t) => (this.plan = t),
     );
     return !!done?.changed;
+  }
+
+  /** What happened to the card (undefined: not written). */
+  private async editCards(edit: CardEdit): Promise<CardResult | undefined> {
+    const latest = this.cardsSync.startEdit();
+    const done = await this.plugin.cards.edit(edit);
+    const mine = latest();
+    // After a conflict the dialog loads the card again, so the page must show the note as it is now before the answer is given.
+    if (done?.result === "conflict") await this.refreshLists();
+    else if (!done || !mine || done.result !== "ok") void this.refreshLists();
+    if (done && mine && done.result !== "conflict") {
+      this.cards = done.text;
+      this.render();
+    }
+    return done?.result;
   }
 
   /** True when the note changed. */
@@ -309,6 +331,7 @@ export class BetterCookingView extends ItemView {
             editShopping: (e) => this.editShopping(e),
             editPlan: (e) => this.editPlan(e),
             editStores: (e) => this.editStores(e),
+            editCards: (e) => this.editCards(e),
             render: () => this.render(),
             setEscape: (handle) => {
               this.handleEscape = handle;
@@ -321,6 +344,7 @@ export class BetterCookingView extends ItemView {
             shopping: this.shopping,
             plan: this.plan,
             stores: this.stores,
+            cards: this.cards,
             start: this.start,
             goto: this.goto,
             renamed: this.renamed,

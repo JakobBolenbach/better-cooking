@@ -26,6 +26,8 @@ import { shopPlanDe } from "./strings/shopPlanDe";
 import { shopPlanEn } from "./strings/shopPlanEn";
 import { settingsPageDe } from "./strings/settingsPageDe";
 import { settingsPageEn } from "./strings/settingsPageEn";
+import { cardsDe } from "./strings/cardsDe";
+import { cardsEn } from "./strings/cardsEn";
 import { videoDe } from "./strings/videoDe";
 import { videoEn } from "./strings/videoEn";
 
@@ -43,6 +45,7 @@ const de = {
   ...storesDe,
   ...shopPlanDe,
   ...settingsPageDe,
+  ...cardsDe,
   ...videoDe,
 };
 const en: Record<Key, string> = {
@@ -58,6 +61,7 @@ const en: Record<Key, string> = {
   ...storesEn,
   ...shopPlanEn,
   ...settingsPageEn,
+  ...cardsEn,
   ...videoEn,
 };
 export type Key =
@@ -73,7 +77,8 @@ export type Key =
   | keyof typeof storesDe
   | keyof typeof shopPlanDe
   | keyof typeof settingsPageDe
-  | keyof typeof videoDe;
+  | keyof typeof videoDe
+  | keyof typeof cardsDe;
 
 export type Lang = "en" | "de";
 

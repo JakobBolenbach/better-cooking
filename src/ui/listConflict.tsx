@@ -4,13 +4,20 @@ import type { ListFile } from "../listNoteResolve";
 import { tr } from "../i18n";
 
 export function ListConflict(p: {
-  kind: "shopping" | "plan" | "stores";
+  kind: "shopping" | "plan" | "stores" | "cards";
   /** The notes, the one used now first. */
   files: ListFile[];
   onChoose: (path: string) => void;
 }) {
   const title = tr(
-    ({ shopping: "listConflictShopping", plan: "listConflictPlan", stores: "listConflictStores" } as const)[p.kind],
+    (
+      {
+        shopping: "listConflictShopping",
+        plan: "listConflictPlan",
+        stores: "listConflictStores",
+        cards: "listConflictCards",
+      } as const
+    )[p.kind],
   );
   const entries = (n: number) => (n === 1 ? tr("listEntriesOne") : tr("listEntriesMany", { n }));
   return (
