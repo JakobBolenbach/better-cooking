@@ -10,6 +10,7 @@ import { parseRecipe, readFrontmatter } from "./parse";
 import { joinNote, noteLangOf, readHead, rawValue, setValue, splitNote, type Section } from "./noteText";
 import { FIELD_PRESETS, importValue, keyFor, type FieldId, type ImportState, type NoteFormat } from "./noteFormat";
 import { timelineSection } from "./improve";
+import { changesBetween, improveChanges } from "./refetchChanges";
 import { detectSource } from "./source";
 import type { FeedbackMaterial } from "./feedback";
 import type { Key } from "./i18n";
@@ -21,7 +22,6 @@ import {
   fingerprints,
   formatHash,
   mergedHashes,
-  partValues,
   storedField,
   storedHashes,
   type Part,
@@ -320,38 +320,6 @@ export function updatedNote(oldText: string, fresh: SchemaRecipe, o: UpdateOptio
   return joinNote(setValue(fm, field, formatHash(hashes, stored.extra)), head, kept, eol);
 }
 
-const count = (r: Recipe) => r.ingredients.reduce((n, g) => n + g.ingredients.length, 0);
-const LISTS: Partial<Record<Part, (r: Recipe) => number>> = {
-  ingredients: count,
-  steps: (r) => r.steps.length,
-  tips: (r) => r.tips.length,
-};
-
-/**
- * What differs between two notes, as short parts for the confirmation dialog: the same normalised values that the
- * fingerprint hashes (so a changed bullet or placeholder is no change), counts for lists as before.
- */
-export function changesBetween(oldText: string, newText: string, fields: NoteFormat["fields"], old?: Recipe): Change[] {
-  const ra = old ?? parseRecipe("", oldText, 0, fields);
-  const rb = parseRecipe("", newText, 0, fields);
-  const a = partValues(oldText, fields, ra);
-  const b = partValues(newText, fields, rb);
-  const out: Change[] = PARTS.filter((p) => a[p] !== b[p]).map((part) => {
-    const n = LISTS[part];
-    return n ? { part, from: n(ra), to: n(rb) } : { part };
-  });
-  if ((ra.image ?? "") !== (rb.image ?? "")) out.push({ part: "image" });
-  return out;
-}
-
-/** What a proposal changes besides the recipe parts: the import state or its reason, a timeline the note lacks. */
-const improveChanges = (old: Recipe, imp: ImproveOptions): Change[] => [
-  ...(old.importState !== imp.state || (old.importError ?? "") !== (imp.error ?? "")
-    ? [{ part: "state" as const }]
-    : []),
-  ...(imp.timeline && !old.timeline ? [{ part: "timeline" as const }] : []),
-];
-
 /**
  * The new text of the note, what the source differs in, which parts were edited by hand since the import (`edited`;
  * none known without a stored fingerprint) and which of those are kept (`kept`: edited and not in `o.replace`, or in
@@ -383,6 +351,8 @@ export function planRefetch(
       : text;
   return { text: written, changes: [...changes, ...extra], edited, kept, full: all };
 }
+
+export { changesBetween } from "./refetchChanges";
 
 // Backup and remembered cover addresses live in src/refetchBackup.ts.
 export * from "./refetchBackup";
