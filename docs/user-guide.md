@@ -4,7 +4,7 @@ This guide is for people who use Better Cooking. You do not need to know anythin
 
 Better Cooking turns Markdown notes in your Obsidian vault into a recipe collection: overview, search, a recipe page with a servings calculator, a step-by-step cooking mode with timers, a shopping list and a meal plan. Your recipes stay plain notes in your vault. Without the plugin they are still readable.
 
-Where this guide says "Settings", it means Obsidian's Settings → Better Cooking.
+Where this guide says "Settings", it means the page **Settings** in the Better Cooking view (below the lists in the navigation; on a phone in the menu). The same options are also in Obsidian's Settings → Better Cooking.
 
 ## Contents
 
@@ -62,7 +62,7 @@ The first time you open the recipe view, a guide opens instead of the empty over
 
 **Skip** moves on to the next step, **Back** returns, **Skip setup** or **Done** (or leaving the page in any other way) closes the guide; it does not open by itself again. It stays per vault, so your other devices do not show it again. To see it again, run the command **Run the setup again** or press **Run the setup again** in Settings → Better Cooking. The guide writes only the settings you see in it, the example recipe and, when you press the button, the recipe folder.
 
-**Change something later:** open **Setup** below the lists in the navigation of the view (gear icon; on a phone: the menu button, then **Setup**). **Change AI**, **Change how recipes come in** and **Change recipe folder** each show what is set now and open just that step of the guide, with the same **Test** for your AI. **Back** leaves it without saving anything; the step's own button (**Use this AI**, **Save**) saves it, and the page says **Saved.** **Change AI** changes only provider, model and key, not how recipes come in; choose **Your own AI** under **Change how recipes come in** to use it for imports. **Claude or GitHub** is set up in the settings, the step links there. Pressing **Confirm** on a key warning saves at once. **Run the setup again** starts the whole guide, like the command.
+**Change something later:** open **Settings** below the lists in the navigation of the view (gear icon; on a phone: the menu button, then **Settings**), then **AI and import** or **Recipe folder and notes**. **Change AI**, **Change how recipes come in** and **Change recipe folder** each show what is set now and open just that step of the guide, with the same **Test** for your AI. **Back** leaves it without saving anything; the step's own button (**Use this AI**, **Save**) saves it, and the page says **Saved.** **Change AI** changes only provider, model and key, not how recipes come in; choose **Your own AI** under **Change how recipes come in** to use it for imports. **Claude or GitHub** is set up in the settings, the step links there. Pressing **Confirm** on a key warning saves at once. **Run the setup again** starts the whole guide, like the command.
 
 Without the guide, the same steps by hand:
 
@@ -332,7 +332,17 @@ After an update with news, a short hint appears at the top of the overview: "Bet
 
 ## Settings
 
-Settings → Better Cooking. Some rows only appear when they matter: **Instant first version from the post** when Claude or GitHub is set up, **Sync during an import** when one of them is set up or an import is open, **Open imports** when imports are remembered.
+All options are on the page **Settings** in the view, sorted into categories, each with a line in plain words; on a phone tap a category to open it and the arrow to go back. Changes apply at once (a text is saved when you leave the field). Obsidian's Settings → Better Cooking shows the same options and the same values, so you can use either. Secrets (Claude token, GitHub token, AI key) are typed once and never shown again; the page only says whether one is saved. Some rows only appear when they matter: **Instant first version from the post** when Claude or GitHub is set up, **Sync during an import** when one of them is set up or an import is open, **Open imports** when imports are remembered.
+
+| Category                     | Settings in it                                                                                                                                                                                                                                                   |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **AI and import**            | Change AI, Change how recipes come in (guided); Read recipe websites in the plugin, Processor, Instant first version, Claude token, Routine ID, GitHub token, Repository, Open imports, Sync during an import, Provider, Address, Model, AI key, Test connection |
+| **Recipe folder and notes**  | Change recipe folder (guided); Language of new notes, Own field names, Extra properties                                                                                                                                                                          |
+| **Shopping list and stores** | Shopping list, Stores                                                                                                                                                                                                                                            |
+| **Meal plan**                | Meal plan                                                                                                                                                                                                                                                        |
+| **Cooking mode and timers**  | Timer volume                                                                                                                                                                                                                                                     |
+| **Look and language**        | Language, Appearance, Colors                                                                                                                                                                                                                                     |
+| **Advanced**                 | Open on startup, Show what's new after updates, First-start guide (Run the setup again)                                                                                                                                                                          |
 
 | Setting                                 | What it does                                                                                                                                                                    |
 | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

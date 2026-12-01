@@ -72,7 +72,7 @@ Where to look for what:
 | Hand edits           | `fingerprint.ts`, `refetch.ts`, `recipeEdit.ts`, `recipeDraft.ts`, [ADR 0006](adr/0006-hand-edits-and-the-import-fingerprint.md)                                                                                                                                  |
 | Cooking mode, timers | `ui/cookingMode.tsx`, `cooking.ts`, `timers.ts`, `timerStore.ts`, `timerService.ts`                                                                                                                                                                               |
 | Shopping list, plan  | `shopping.ts`, `shoppingEdit.ts`, `listRecipes.ts`, `mealPlan.ts`, `planEdit.ts`, [shopping-identity.md](shopping-identity.md)                                                                                                                                    |
-| Settings             | `settings.ts`, `settingsTab.ts` and its helpers, `settingsMerge.ts` for `data.json` changed by another device                                                                                                                                                     |
+| Settings             | `settings.ts`, `settingsSpec*.ts` (the one definition of all options), `settingsTab.ts` and its helpers, `settingsMerge.ts` for `data.json` changed by another device                                                                                             |
 
 ## Main data flows
 
