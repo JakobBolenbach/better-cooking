@@ -80,7 +80,7 @@ describe("read with my AI", () => {
   it("sends nothing before the click, and the button waits for a text", async () => {
     const read = vi.fn<CookRead>();
     await mount(read);
-    expect((g.button("Read with my AI") as HTMLButtonElement).disabled).toBe(true);
+    expect(g.button("Read with my AI").getAttribute("aria-disabled")).toBe("true");
     await type(sentence);
     expect(read).not.toHaveBeenCalled();
     expect(g.text()).toContain("Sends the text to the AI you set up, when you click.");
@@ -121,15 +121,61 @@ describe("read with my AI", () => {
     await mount(read);
     await type(sentence);
     await g.click("Read with my AI");
-    expect((g.button("AI is reading …") as HTMLButtonElement).disabled).toBe(true);
+    expect(g.button("AI is reading …").getAttribute("aria-disabled")).toBe("true");
     await type("eggs");
-    await act(() => answer({ ok: true, items: ["ham"] }));
+    await act(async () => {
+      answer({ ok: true, items: ["ham"] });
+      await new Promise((r) => setTimeout(r, 0));
+    });
     expect(chips()).toEqual(["eggs"]);
+    expect(g.root.querySelector(".rz-da-verstanden-name")?.textContent).toBe("Understood:");
+  });
+  it("announces the result, and a click while it reads or without text does nothing", async () => {
+    const read = vi.fn<CookRead>().mockResolvedValue({ ok: true, items: ["spaghetti", "ham"] });
+    await mount(read);
+    await g.click("Read with my AI");
+    expect(read).not.toHaveBeenCalled();
+    await type(sentence);
+    await g.click("Read with my AI");
+    expect(g.root.querySelector(".rz-sr")?.textContent).toBe("Your AI read 2 ingredients.");
   });
   it("shows an error when the request itself fails", async () => {
     await mount(() => Promise.reject(new Error("boom")));
     await type(sentence);
     await g.click("Read with my AI");
-    expect(g.root.querySelector('[role="alert"]')?.textContent).toContain("no list of ingredients");
+    expect(g.root.querySelector('[role="alert"]')?.textContent).toBe("The AI could not be asked. Try again.");
+  });
+});
+
+describe("chips", () => {
+  const cross = (name: string) => g.root.querySelector<HTMLButtonElement>(`button[aria-label="Remove ${name}"]`)!;
+  it("moves the focus to the cross of the next chip, and to the field after the last one", async () => {
+    await mount();
+    await type(sentence);
+    await act(() => cross("spaghetti").click());
+    expect(document.activeElement).toBe(cross("cream"));
+    await act(() => cross("cream").click());
+    expect(document.activeElement).toBe(g.root.querySelector(".rz-da-feld textarea"));
+  });
+  it("forgets a removed chip once its word is no longer in the text", async () => {
+    await mount();
+    await type(sentence);
+    await act(() => cross("cream").click());
+    await type("I still have some tomatoes and spaghetti");
+    await type(sentence);
+    expect(chips()).toEqual(["tomatoes", "spaghetti", "cream"]);
+  });
+  it("keeps a removed chip away while the text still has the word", async () => {
+    await mount();
+    await type(sentence);
+    await act(() => cross("cream").click());
+    await type(`${sentence} and ham`);
+    expect(chips()).toEqual(["tomatoes", "spaghetti", "ham"]);
+  });
+  it("names the list by the label", async () => {
+    await mount();
+    await type(sentence);
+    const list = g.root.querySelector(".rz-da-chips")!;
+    expect(g.root.querySelector(`#${list.getAttribute("aria-labelledby")}`)?.textContent).toBe("Understood:");
   });
 });

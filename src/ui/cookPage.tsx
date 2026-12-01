@@ -4,7 +4,7 @@
 // The user types or dictates free text (#249); what was understood is shown as chips that can be removed. With an own AI
 // set up, "Read with my AI" sends the text to it on a click and its list replaces the chips (src/haveAi.ts). Nothing is
 // stored; the text leaves the device only on that click. Part of the UI from src/ui/App.tsx (Preact), without Obsidian.
-import { useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { cookWithItems, prepareRecipes, type CookMatch } from "../cookFromHome";
 import { haveItems } from "../haveText";
 import { tr } from "../i18n";
@@ -38,6 +38,12 @@ export function CookPage(p: {
   const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // The text as it is now, for an answer that arrives later; and where the focus goes after a chip was taken away.
+  const current = useRef(input);
+  current.current = input;
+  const field = useRef<HTMLTextAreaElement>(null);
+  const chipList = useRef<HTMLUListElement>(null);
+  const focusChip = useRef<number | null>(null);
   const prepared = useMemo(() => prepareRecipes(p.recipes), [p.recipes]);
   const read = useMemo(() => aiItems ?? haveItems(input), [aiItems, input]);
   const items = useMemo(() => read.filter((i) => !removed.has(i.toLowerCase())), [read, removed]);
@@ -59,13 +65,24 @@ export function CookPage(p: {
     setShopped((s) => new Set(s).add(shopKey(m)));
     setSaid(tr("cookShoppedSaid", { title: m.title }));
   };
+  // After a chip went: the focus is on the cross of the next chip, or on the field when it was the last one.
+  useEffect(() => {
+    const at = focusChip.current;
+    if (at === null) return;
+    focusChip.current = null;
+    const crosses = chipList.current?.querySelectorAll<HTMLButtonElement>("button");
+    (crosses?.[at] ?? field.current)?.focus();
+  }, [items]);
   const change = (text: string) => {
     setInput(text);
     setAiItems(null);
     setError("");
-    if (!text.trim()) setRemoved(new Set());
+    // A chip taken away is forgotten once its word is no longer in the reading.
+    const now = new Set(haveItems(text).map((i) => i.toLowerCase()));
+    setRemoved((r) => new Set([...r].filter((k) => now.has(k))));
   };
-  const remove = (item: string) => {
+  const remove = (item: string, index: number) => {
+    focusChip.current = index;
     setRemoved((r) => new Set(r).add(item.toLowerCase()));
     setSaid(tr("cookRemoved", { name: item }));
   };
@@ -74,13 +91,14 @@ export function CookPage(p: {
     setBusy(true);
     setError("");
     const asked = input;
-    const r = await p.read(asked).catch(() => ({ ok: false as const, message: tr("cookAiBad") }));
+    const r = await p.read(asked).catch(() => ({ ok: false as const, message: tr("cookAiFailed") }));
     setBusy(false);
     // The text changed while the AI was reading: its answer belongs to the old text.
-    if (asked !== input) return;
+    if (asked !== current.current) return;
     if (r.ok) {
       setAiItems(r.items);
       setRemoved(new Set());
+      setSaid(tr("cookAiDone", { n: r.items.length }));
     } else setError(r.message);
   };
   return (
@@ -95,6 +113,7 @@ export function CookPage(p: {
           placeholder={tr("cookPlaceholder")}
           aria-describedby="rz-da-hinweis"
           autocomplete="off"
+          ref={field}
           onInput={(e) => change((e.target as HTMLTextAreaElement).value)}
         />
       </label>
@@ -103,15 +122,17 @@ export function CookPage(p: {
       </p>
       {typed && (
         <div class="rz-da-verstanden">
-          <span class="rz-da-verstanden-name">{aiItems ? tr("cookUnderstoodAi") : tr("cookUnderstood")}</span>
+          <span id="rz-da-verstanden" class="rz-da-verstanden-name">
+            {aiItems ? tr("cookUnderstoodAi") : tr("cookUnderstood")}
+          </span>
           {items.length === 0 ? (
             <span class="rz-leise">{tr("cookUnderstoodNone")}</span>
           ) : (
-            <ul class="rz-da-chips">
-              {items.map((i) => (
+            <ul class="rz-da-chips" ref={chipList} aria-labelledby="rz-da-verstanden">
+              {items.map((i, n) => (
                 <li key={i} class="rz-da-chip">
                   <span>{i}</span>
-                  <button type="button" aria-label={tr("cookRemove", { name: i })} onClick={() => remove(i)}>
+                  <button type="button" aria-label={tr("cookRemove", { name: i })} onClick={() => remove(i, n)}>
                     <Icon n="x" large={14} />
                   </button>
                 </li>
@@ -125,7 +146,7 @@ export function CookPage(p: {
           <button
             type="button"
             class="rz-knopf rz-knopf-klein"
-            disabled={busy || !typed}
+            aria-disabled={busy || !typed}
             aria-describedby="rz-da-ki-hinweis"
             onClick={() => void readWithAi()}
           >

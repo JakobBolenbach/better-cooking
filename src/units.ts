@@ -152,6 +152,10 @@ export const UNIT_FORMS: Record<string, string> = {
   handful: "handfuls",
 };
 
+/** Abbreviations of units that are not in `UNITS`: "500 g", "2 EL", "3 Stk.", "1 tbsp". */
+export const SHORT_UNITS = ["g", "kg", "mg", "ml", "cl", "dl", "l", "el", "tl", "tbsp", "tsp", "oz", "lb", "lbs"];
+export const COUNT_ABBREVIATIONS = ["stk", "stck", "pck", "pkg", "pcs"];
+
 /** Written in two forms, but after a number always the singular, like "Stück": "6 Blatt Gelatine", "2 Glas". */
 export const FIXED_PAIRS: [string, string][] = [
   ["Stück", "Stücke"],

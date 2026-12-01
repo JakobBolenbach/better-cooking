@@ -11,7 +11,7 @@ import { TRANSLATE_INSTRUCTIONS, translationFromAnswer, translationMaterial } fr
 import { feedbackPrompt, type FeedbackRequest } from "./feedback";
 import { testOutcome, testPrecheck, testRequest, testUnreachable, type TestResult } from "./aiTest";
 import type { KeyUse } from "./aiKeyBinding";
-import { tr, type Lang } from "./i18n";
+import { tr } from "./i18n";
 import { HAVE_INSTRUCTIONS, haveFromAnswer, haveMaterial } from "./haveAi";
 import { errorText } from "./failedText";
 
@@ -164,9 +164,8 @@ export async function haveWithAi(
   ai: AiSettings,
   key: string | null,
   text: string,
-  lang: Lang,
 ): Promise<{ ok: true; items: string[] } | { ok: false; message: string }> {
-  const answer = await ask(ai, key, haveMaterial(text, lang), HAVE_INSTRUCTIONS);
+  const answer = await ask(ai, key, haveMaterial(text), HAVE_INSTRUCTIONS);
   if (!answer.ok) return answer;
   const r = haveFromAnswer(answer.text);
   return "error" in r ? { ok: false, message: r.error } : { ok: true, items: r.items };

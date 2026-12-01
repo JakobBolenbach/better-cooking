@@ -11,9 +11,9 @@
 // line can hold several ingredients ("Butter und Salz": both needed) or alternatives ("frische Hefe oder Trockenhefe":
 // one is enough); optional lines and groups are never needed. Pure, tests in tests/cookFromHome.test.ts.
 import { isEquipment } from "./cooking";
-import { correctTypos, haveItems } from "./haveText";
+import { correctTypos, haveItems, makeVocabulary, type Vocabulary } from "./haveText";
 import { ingredientKey } from "./ingredientKey";
-import { PREPOSITIONS } from "./ingredientWords";
+import { FILLER_WORDS, PREPOSITIONS } from "./ingredientWords";
 import { itemFromLine } from "./shopping";
 import type { IngredientGroup } from "./types";
 
@@ -22,7 +22,7 @@ const norm = (w: string): string => ingredientKey(w).trim();
 const normSet = (words: string[]) => new Set(words.map(norm).filter(Boolean));
 
 /** Words that say nothing about the ingredient. */
-const FILLER = normSet(["etwas", "some", "ca", "about", "type", "typ"]);
+const FILLER = normSet(FILLER_WORDS);
 
 const PREPOSITION_SET = normSet(PREPOSITIONS);
 
@@ -178,19 +178,15 @@ export function isBasic(line: string): boolean {
   return parts.length > 0 && parts.every((p) => p.basic);
 }
 
-/**
- * What the user typed or said, as the words of each item (free text, see src/haveText.ts). `known`: the words of the
- * user's recipes; with it a typo in a longer word is corrected to the one word it can only be.
- */
-export function haveFrom(input: string, known?: ReadonlySet<string>): string[][] {
-  return fromItems(haveItems(input), known);
+/** What the user typed or said, as the words of each item (free text, see src/haveText.ts). */
+export function haveFrom(input: string): string[][] {
+  return wordsOfItems(haveItems(input));
 }
 
-/** The words of items already read (by `haveItems`, or by the AI, #249). */
-export function fromItems(items: readonly string[], known?: ReadonlySet<string>): string[][] {
-  const have = items.map((part) => wordsOf(nameOf(part))).filter((w) => w.length > 0);
-  return known ? correctTypos(have, known, new Set([...KIND_CHANGERS, ...PRODUCTS, ...FILLER])) : have;
-}
+const wordsOfItems = (items: readonly string[]): string[][] =>
+  items.map((part) => wordsOf(nameOf(part))).filter((w) => w.length > 0);
+
+const KEEP = new Set([...KIND_CHANGERS, ...PRODUCTS, ...FILLER]);
 
 /**
  * Does the item at home cover the ingredient? Its last word is a word of the ingredient, and no word that changes the
@@ -314,14 +310,15 @@ function withSingleWords(have: string[][]): string[][] {
   return [...have, ...singles];
 }
 
-/** The words of the ingredients of the recipes: what a typo may be corrected to (cached per list of recipes). */
-const VOCABULARY = new WeakMap<readonly PreparedRecipe[], Set<string>>();
-function vocabulary(recipes: readonly PreparedRecipe[]): Set<string> {
+/** The words of the ingredients of the recipes, prepared for typos (cached per list of recipes). */
+const VOCABULARY = new WeakMap<readonly PreparedRecipe[], Vocabulary>();
+function vocabulary(recipes: readonly PreparedRecipe[]): Vocabulary {
   let v = VOCABULARY.get(recipes);
   if (!v) {
-    v = new Set(
-      recipes.flatMap((r) => r.needed.flatMap((l) => l.parts.flatMap((p) => p.alts.flatMap((a) => a.words)))),
+    const words = recipes.flatMap((r) =>
+      r.needed.flatMap((l) => l.parts.flatMap((p) => p.alts.flatMap((a) => a.words))),
     );
+    v = makeVocabulary(new Set(words));
     VOCABULARY.set(recipes, v);
   }
   return v;
@@ -337,7 +334,7 @@ export function cookFromHome(recipes: readonly PreparedRecipe[], input: string):
 
 /** `cookFromHome` for items already read (#249: from the text, with chips removed, or from the AI). */
 export function cookWithItems(recipes: readonly PreparedRecipe[], items: readonly string[]): CookMatch[] {
-  const typed = fromItems(items, vocabulary(recipes));
+  const typed = correctTypos(wordsOfItems(items), vocabulary(recipes), KEEP);
   if (!typed.length) return [];
   const have = withSingleWords(typed);
   return recipes

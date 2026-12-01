@@ -27,5 +27,7 @@ export const cookDe = {
   cookAiReading: "KI liest …",
   cookAiNote: "Schickt den Text auf deinen Klick an die KI, die du eingerichtet hast.",
   cookAiBad: "Die Antwort der KI war keine Zutatenliste. Versuch es noch einmal.",
+  cookAiFailed: "Die KI konnte nicht gefragt werden. Versuch es noch einmal.",
+  cookAiDone: "Deine KI hat {n} Zutaten gelesen.",
   cookAiNone: "Die KI hat keine Zutat im Text gefunden.",
 };

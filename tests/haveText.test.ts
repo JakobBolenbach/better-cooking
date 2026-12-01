@@ -2,7 +2,7 @@
 // packaging and sentence words fall away, negations are never "there", typos are corrected only to words of the
 // user's own recipes and only where that is safe. Self-written sentences.
 import { describe, expect, it } from "vitest";
-import { correctTypos, haveItems } from "../src/haveText";
+import { correctTypos, haveItems, makeVocabulary } from "../src/haveText";
 import { cookFromHome, haveFrom, prepareRecipes, type CookRecipe } from "../src/cookFromHome";
 
 const lower = (xs: string[]) => xs.map((x) => x.toLowerCase());
@@ -17,7 +17,7 @@ describe("haveItems, German", () => {
     ["Ich möchte heute etwas kochen. Ich habe Nudeln, Pesto", ["Nudeln", "Pesto"]],
     ["Tomaten\nZwiebeln\nKnoblauch", ["Tomaten", "Zwiebeln", "Knoblauch"]],
     ["ca. 2 EL Mehl; 1,5 kg Kartoffeln", ["Mehl", "Kartoffeln"]],
-    ["Nudeln mit Sahne und Schinken", ["Nudeln", "Sahne", "Schinken"]],
+    ["Nudeln und Schinken", ["Nudeln", "Schinken"]],
     ["Tomaten aus der Dose und Zucchini", ["Tomaten", "Zucchini"]],
     ["ein bisschen Butter, viel Milch, ganz wenig Mehl", ["Butter", "Milch", "Mehl"]],
   ])("%s", (text, items) => {
@@ -43,7 +43,7 @@ describe("haveItems, English", () => {
     ["There is a can of chickpeas, two onions and a bit of garlic.", ["chickpeas", "onions", "garlic"]],
     ["I've got 200 g of rice, a jar of salsa & some cheese", ["rice", "salsa", "cheese"]],
     ["in the fridge I have a couple of eggs, a bunch of parsley and leftover chicken", ["eggs", "parsley", "chicken"]],
-    ["A few potatoes with carrots and a pinch of chili", ["potatoes", "carrots", "chili"]],
+    ["A few potatoes and carrots and a pinch of chili", ["potatoes", "carrots", "chili"]],
     ["What can I cook? I have pasta and cloves", ["pasta", "cloves"]],
     ["2 cloves garlic, 3 tbsp olive oil", ["garlic", "olive oil"]],
     ["half a loaf of bread plus a slice of ham", ["bread", "ham"]],
@@ -56,6 +56,87 @@ describe("haveItems, English", () => {
     expect(haveItems("We're out of butter, but there is cheese")).toEqual(["cheese"]);
     expect(haveItems("pasta without cheese")).toEqual(["pasta"]);
     expect(haveItems("no milk and no eggs")).toEqual([]);
+  });
+});
+
+describe("with and mit cut the piece like any preposition", () => {
+  it("keeps only what stands before it", () => {
+    expect(haveItems("Tortellini mit Spinat")).toEqual(["Tortellini"]);
+    expect(haveItems("Nudeln mit Sahne")).toEqual(["Nudeln"]);
+    expect(haveItems("pasta with cream")).toEqual(["pasta"]);
+    expect(haveItems("Ich habe Reis mit Gemüse und Eier")).toEqual(["Reis", "Eier"]);
+  });
+});
+
+describe("what is needed, to buy or wanted is not there", () => {
+  it.each([
+    ["Ich habe Nudeln, aber ich brauche noch Eier", ["Nudeln"]],
+    ["Ich habe Nudeln aber ich brauche noch Eier und Milch", ["Nudeln"]],
+    ["Ich muss noch Milch kaufen", []],
+    ["Ich muss Milch und Eier besorgen, Butter habe ich", []],
+    ["Mir fehlt noch Mehl und Zucker", []],
+    ["Mehl und Zucker fehlen", []],
+    ["Ich bräuchte noch Hefe", []],
+    ["Ich suche ein Rezept mit Hackfleisch", []],
+    ["Ich habe Reis und brauche Zwiebeln", ["Reis"]],
+    ["I need eggs and milk but I have pasta", ["pasta"]],
+    ["I have pasta, I need to buy cheese", ["pasta"]],
+    ["I'm looking for cream, I have butter", []],
+    ["I have rice, I should get more milk", ["rice"]],
+    ["Ich möchte Lasagne machen. Ich habe Nudeln", ["Nudeln"]],
+    ["Ich würde gern Pizza backen und habe Mehl", ["Mehl"]],
+    ["I want to make lasagna", []],
+    ["I would like to cook something with eggs", []],
+    ["Ich habe Nudeln und möchte Tomatensoße kochen", ["Nudeln"]],
+  ])("%s", (text, items) => {
+    expect(haveItems(text)).toEqual(items);
+  });
+});
+
+describe("what is gone negates the pieces before it", () => {
+  it.each([
+    ["Eier und Milch sind alle", []],
+    ["Eggs and milk are gone", []],
+    ["Ich habe Nudeln, Eier und Milch sind alle", []],
+    ["Nudeln habe ich, Eier und Milch sind aufgebraucht", []],
+    ["Nudeln habe ich. Eier und Milch sind aufgebraucht", ["Nudeln"]],
+    ["Ich habe Nudeln, aber Eier und Milch sind leer", ["Nudeln"]],
+    ["Butter ist alle, Reis habe ich noch", ["Reis"]],
+    ["I have rice but the eggs and the milk are used up", ["rice"]],
+    ["Cream is finished. I have butter", ["butter"]],
+    ["Eier\nMilch ist alle", ["Eier"]],
+  ])("%s", (text, items) => {
+    expect(haveItems(text)).toEqual(items);
+  });
+});
+
+describe("a negation goes on only while it covers a name", () => {
+  it.each([
+    ["Ich weiß nicht, was ich kochen soll, ich habe Nudeln", ["Nudeln"]],
+    ["Ich habe nicht viel, Eier und Mehl", ["Eier", "Mehl"]],
+    ["I'm not sure what to cook, I have pasta and cheese", ["pasta", "cheese"]],
+    ["I took chicken out of the freezer and I have rice", ["chicken", "rice"]],
+    ["keine Eier, Milch und Mehl", []],
+    ["We're out of milk and eggs, but we have butter", ["butter"]],
+    ["We ran out of milk, we have rice", []],
+    ["I have no eggs, only rice", ["rice"]],
+  ])("%s", (text, items) => {
+    expect(haveItems(text)).toEqual(items);
+  });
+});
+
+describe("abbreviations with a period", () => {
+  it("do not end the sentence", () => {
+    expect(haveItems("2 EL. Mehl, 3 Stk. Eier und ca. 200 g Reis.")).toEqual(["Mehl", "Eier", "Reis"]);
+    expect(haveItems("Ich habe 2 EL. Honig. Dazu Butter")).toEqual(["Honig", "Butter"]);
+    expect(haveItems("Dr. Oetker Backpulver und Mehl")).toEqual(["Dr Oetker Backpulver", "Mehl"]);
+  });
+  it("keeps a unit at the end only where it is a thing: cloves, Zehen", () => {
+    expect(haveItems("I have 3 cloves")).toEqual(["cloves"]);
+    expect(haveItems("Ich habe Zehen")).toEqual(["Zehen"]);
+    expect(haveItems("Ich habe noch 2 EL")).toEqual([]);
+    expect(haveItems("I have 500 g")).toEqual([]);
+    expect(haveItems("I have a can")).toEqual([]);
   });
 });
 
@@ -85,7 +166,9 @@ describe("haveItems, general", () => {
 });
 
 describe("correctTypos", () => {
-  const known = new Set(["zucchin", "spaghetti", "schlagsahn", "butter", "lauch", "lachs", "kichererbs"]);
+  const known = makeVocabulary(
+    new Set(["zucchin", "spaghetti", "schlagsahn", "butter", "lauch", "lachs", "kichererbs"]),
+  );
   const keep = new Set(["sour"]);
   const fix = (...w: string[]) => correctTypos([w], known, keep)[0];
   it("corrects one wrong, missing, extra or swapped letter in a longer word", () => {
@@ -107,10 +190,10 @@ describe("correctTypos", () => {
   });
   it("does not guess between two known words", () => {
     const two = new Set(["kartoffel", "kartoffeln"]);
-    expect(correctTypos([["kartoffell"]], two, keep)).toEqual([["kartoffell"]]);
+    expect(correctTypos([["kartoffell"]], makeVocabulary(two), keep)).toEqual([["kartoffell"]]);
   });
   it("leaves words that must stay as they are", () => {
-    expect(correctTypos([["sourr"]], new Set(["source"]), new Set(["sourr"]))).toEqual([["sourr"]]);
+    expect(correctTypos([["sourr"]], makeVocabulary(new Set(["source"])), new Set(["sourr"]))).toEqual([["sourr"]]);
   });
 });
 
@@ -127,6 +210,21 @@ const prepared = prepareRecipes([
 const titles = (text: string) => cookFromHome(prepared, text).map((m) => m.title);
 
 describe("what can I cook from a dictated sentence", () => {
+  it("finds a recipe from cloves, and not from a bare unit", () => {
+    const spice = prepareRecipes([recipe("Mulled wine", ["1 bottle red wine", "4 cloves", "1 cinnamon stick"])]);
+    expect(cookFromHome(spice, "I have 3 cloves")).toHaveLength(1);
+    expect(cookFromHome(spice, "I have 3 g")).toEqual([]);
+  });
+  it("does not count what is needed or gone as there", () => {
+    expect(titles("Ich habe Spaghetti, aber ich brauche noch Eier")).toContain("Carbonara");
+    expect(
+      cookFromHome(prepared, "Ich habe Spaghetti, aber ich brauche noch Eier").find((m) => m.title === "Carbonara")
+        ?.missing,
+    ).toContain("Eier");
+    expect(titles("Ich muss noch Zwiebeln kaufen")).toEqual([]);
+    expect(titles("Tomaten und Zwiebeln sind alle")).toEqual([]);
+    expect(titles("Ich möchte Spaghetti al pomodoro kochen")).toEqual([]);
+  });
   it("finds recipes from a sentence", () => {
     expect(titles("Ich hab noch ein paar Tomaten, eine halbe Packung Spaghetti und eine Zwiebel")[0]).toBe(
       "Spaghetti al pomodoro",
@@ -145,7 +243,7 @@ describe("what can I cook from a dictated sentence", () => {
     expect(m.find((x) => x.title === "Carbonara")?.missing).toContain("Eier");
     expect(titles("keine Tomaten")).toEqual([]);
   });
-  it("does not take a similar word for the same ingredient", () => {
+  it("reads an extra ending letter as the same word, but a compound stays another ingredient", () => {
     expect(titles("Sahnee")).toEqual(["Zucchinipfanne"]);
     expect(titles("Zwiebelsuppe")).toEqual([]);
   });
