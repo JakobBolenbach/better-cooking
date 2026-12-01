@@ -6,7 +6,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ### Changed
 
-- **Shopping, less typing (#238).** The store form on **Stores & prices** has no distance field any more and Settings has no "cost per km" (a `- Distance:` line you wrote in the note is still read and kept, and the trip still counts when every store has one). "Cost per extra store" sits under **More** at the end of its settings page. The price form is behind a secondary button **Price by hand**, and the empty texts of Stores & prices and of the plan say that Better Cooking will fetch prices itself later instead of telling you to type them.
+- **Shopping, less typing (#238).** The store form on **Stores & prices** has no distance field any more and Settings has no "cost per km" (a `- Distance:` line you wrote in the note is still read and kept, and the trip still counts when every store has one). A "cost per km" you set in 1.2.0-beta.4 keeps counting; the plan only mentions missing distances when some stores have one and others not. "Cost per extra store" sits under **More settings** at the end of its settings page. The price form is behind a secondary button **Price by hand**, and the empty texts of Stores & prices and of the plan say that Better Cooking will fetch prices itself later instead of telling you to type them.
 
 ### Added
 

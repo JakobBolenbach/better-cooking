@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 // The page "Shopping plan" (#238): plan per store with subtotals and total, the switch to chosen stores, the empty states and the writes it
 // does not do. Self-written notes.
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { act } from "preact/test-utils";
 import { h, render } from "preact";
 import { ShopPlanPage } from "../src/ui/shopPlanPage";
 import { useShopPlanUi } from "../src/ui/shopPlanUi";
 import { DEFAULTS } from "../src/settings";
+import { setLanguage } from "../src/i18n";
 import { useGuide } from "./setupHarness";
 
 const g = useGuide();
@@ -90,7 +91,31 @@ describe("page Shopping plan", () => {
   });
 });
 
+describe("page Shopping plan, empty texts", () => {
+  afterEach(() => setLanguage("en"));
+  it("says the prices will be fetched when nothing on the list has a usable price", () => {
+    mount("- [ ] Kaviar\n", STORES);
+    expect(text()).toContain("Prices that fit the amounts will come with the fetched prices");
+    expect(text()).not.toMatch(/Enter prices that fit/);
+  });
+  it("has German texts for no stores, no prices and no match", () => {
+    setLanguage("de");
+    mount(LIST, "");
+    expect(text()).toContain("Noch keine Läden. Trag auf „Läden & Preise“ die Läden ein");
+    mount(LIST, "## Lidl\n- Distance: 1 km\n");
+    expect(text()).toContain("Noch keine Preise. Bald holt Better Cooking sie selbst");
+    mount("- [ ] Kaviar\n", STORES);
+    expect(text()).toContain("Passende Preise kommen mit dem Preisabruf");
+  });
+});
+
 describe("page Shopping plan, notes", () => {
+  it("says nothing about distances when no store has one", () => {
+    mount(LIST, STORES.replace(/- Distance: \d km\n/g, ""));
+    expect(text()).not.toContain("No distances");
+    expect(text()).toContain("Total");
+  });
+
   it("says which distances are missing, what is cheaper elsewhere and asks for a store when none is picked", async () => {
     mount(LIST, STORES.replace("- Distance: 3 km\n", ""));
     expect(text()).toContain("No distances: ranked by prices and per-store cost. No distance for: Aldi.");

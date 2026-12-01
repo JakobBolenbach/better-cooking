@@ -22,7 +22,7 @@ export type SettingsStart = Category | "video";
 
 /**
  * The category of every key of `Settings`, or "internal" for state of the plugin that no one sets by hand (seen hints, remembered
- * addresses). Exhaustive on purpose: a new key does not compile until it has a category here, and tests/settingsSpec.test.ts
+ * addresses) and for a value that is no longer offered in the settings but still read (shopKmCost, 1.2.0-beta.4). Exhaustive on purpose: a new key does not compile until it has a category here, and tests/settingsSpec.test.ts
  * checks that the definitions in src/settingsSpecs*.ts agree with it.
  */
 export const SETTING_CATEGORY: Record<keyof Settings, Category | "internal"> = {

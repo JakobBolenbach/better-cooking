@@ -129,8 +129,8 @@ function CategoryPage(
           .map(field)}
       </div>
       {specsIn(p.category).some((s) => s.more) && (
-        <details class="rz-set-mehr">
-          <summary>{tr("settingsMore")}</summary>
+        <details class="rz-set-weitere">
+          <summary aria-label={tr("settingsMoreGroup")}>{tr("settingsMoreGroup")}</summary>
           <div class="rz-set-felder">
             {specsIn(p.category)
               .filter((s) => s.more)

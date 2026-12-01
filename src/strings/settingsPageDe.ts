@@ -48,5 +48,6 @@ export const settingsPageDe = {
   briefWhatsNew: "Nach einem Update einen kurzen Hinweis auf Neues zeigen.",
   briefSetup: "Die Einrichtung noch einmal Schritt für Schritt durchgehen.",
   settingsMore: "Mehr",
+  settingsMoreGroup: "Weitere Einstellungen",
   settingsMoreAbout: "Mehr zu {name}",
 } as const;

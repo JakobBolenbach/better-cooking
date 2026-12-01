@@ -162,12 +162,22 @@ describe("one store with the settings tab", () => {
 
   it("puts the cost per extra store behind More in Shopping and offers no cost per km", async () => {
     await mount(fakeStore(), { page: "settings" }, { settingsStart: "shopping" });
-    const group = g.root.querySelector(".rz-setup-aendern > details.rz-set-mehr")!;
-    expect(group.querySelector("summary")?.textContent).toBe("More");
+    const group = g.root.querySelector(".rz-setup-aendern > details.rz-set-weitere")!;
+    expect(group.querySelector("summary")?.textContent).toBe("More settings");
     expect(group.querySelector("#rz-set-shopStoreCost")).not.toBeNull();
     expect(g.root.querySelector(".rz-setup-aendern > .rz-set-felder #rz-set-shopStoreCost")).toBeNull();
     expect(field("shopMaxStores")).not.toBeNull();
     expect(g.root.querySelector("#rz-set-shopKmCost")).toBeNull();
+  });
+
+  it("names the More group differently from the More of a single setting", async () => {
+    await mount(fakeStore(), { page: "settings" }, { settingsStart: "shopping" });
+    const group = g.root.querySelector(".rz-set-weitere > summary")!;
+    const names = [...g.root.querySelectorAll(".rz-set-feld summary")].map((s) => s.getAttribute("aria-label"));
+    expect(group.getAttribute("aria-label")).toBe("More settings");
+    expect(names.length).toBeGreaterThan(0);
+    expect(names.every((n) => n?.startsWith("More about "))).toBe(true);
+    expect(names).not.toContain(group.getAttribute("aria-label"));
   });
 
   it("a change from another device (the store) is shown when the page draws again", async () => {

@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
 // The page "Stores & prices" (#238): stores with place and distance, the price book grouped by item; add, edit and remove through the
 // same function the plugin uses (src/storesEdit.ts). Self-written note.
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { act } from "preact/test-utils";
 import { h, render } from "preact";
 import { useState } from "preact/hooks";
 import { StoresPage } from "../src/ui/storesPage";
 import { useStoresUi } from "../src/ui/storesUi";
 import { editStoresNote, type StoresEdit } from "../src/storesEdit";
+import { setLanguage } from "../src/i18n";
 import { useGuide } from "./setupHarness";
 
 const g = useGuide();
@@ -245,5 +246,21 @@ describe("page Stores & prices", () => {
     expect(g.root.querySelector(".rz-la-frage")?.textContent).toContain("Remove Lidl and its prices (1)?");
     await g.click("Yes, remove");
     expect(text).not.toContain("Lidl");
+  });
+});
+
+describe("empty states", () => {
+  afterEach(() => setLanguage("en"));
+  it("says Better Cooking will fetch prices, in English and German, without telling to type them", async () => {
+    await mount("## Lidl\n- Place: Berlin\n");
+    expect(g.root.textContent).toContain("No prices yet. Better Cooking will fetch them itself soon");
+    await act(() => render(null, g.root));
+    setLanguage("de");
+    await mount("## Lidl\n- Place: Berlin\n");
+    expect(g.root.textContent).toContain("Noch keine Preise. Bald holt Better Cooking sie selbst");
+    await act(() => render(null, g.root));
+    await mount("");
+    expect(g.root.textContent).toContain("Noch keine Läden. Trag die Läden ein, in denen du einkaufst");
+    expect(g.root.textContent).toContain("Preis von Hand");
   });
 });
