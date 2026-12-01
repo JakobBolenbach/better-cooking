@@ -62,7 +62,7 @@ export interface AppProps extends SubPageProps {
   onMade: (path: string) => void;
   onUndoMade: (path: string) => void;
   /** "Assumptions are right" (ADR 0011): confirms the assumed steps of a note; unset without a plugin. */
-  onConfirmAssumptions?: (path: string) => void;
+  onConfirmAssumptions?: (path: string, stepsHash?: string) => Promise<boolean>;
   onAttempt: (path: string, v: AttemptInput) => Promise<boolean>;
   canTranslate?: boolean;
   onTranslate?: (path: string, language: string) => Promise<{ ok: boolean; message?: string; path?: string }>;

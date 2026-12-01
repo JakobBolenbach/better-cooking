@@ -34,7 +34,8 @@ async function settleArrived(p: BetterCookingPlugin, path: string) {
   if (!(file instanceof TFile)) return;
   const format = p.noteFormat();
   try {
-    const text = await p.app.vault.cachedRead(file);
+    // Read from the disk, not the cache: a stale copy must not decide that nothing is to drop. The write decides again on the text it gets.
+    const text = await p.app.vault.read(file);
     if (arrivedNote(text, format) === text) return;
     await p.app.vault.process(file, (cur) => arrivedNote(cur, format));
   } catch (e) {

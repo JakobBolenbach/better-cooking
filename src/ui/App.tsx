@@ -250,10 +250,15 @@ export function App(p: AppProps) {
         setOpenPath={setOpenPath}
         setOpenPathRaw={setOpenPathRaw}
         videoHelp={() => {
-          // The user chose to leave the dialog: what they typed there is not kept.
+          // The user chose to leave the dialog: what they typed there is not kept; if the page cannot change, nothing happens.
+          const typed = dirty.current.import;
           dirty.current.import = false;
+          if (!goPage("settings")) {
+            dirty.current.import = typed;
+            return;
+          }
           setImportOpen(false);
-          if (goPage("settings")) setSettingsCat("video");
+          setSettingsCat("video");
         }}
       />
     </div>

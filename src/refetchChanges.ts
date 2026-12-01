@@ -37,4 +37,3 @@ export const improveChanges = (old: Recipe, imp: ImproveOptions): Change[] => [
     : []),
   ...(imp.timeline && !old.timeline ? [{ part: "timeline" as const }] : []),
 ];
-

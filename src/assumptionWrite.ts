@@ -11,8 +11,10 @@ import {
 } from "./assumptionState";
 import { withImportState } from "./importStateText";
 import { importStateFrom, readField, type ImportState, type NoteFormat } from "./noteFormat";
-import { joinNote, setValue, splitNote } from "./noteText";
+import { joinNote, readersAgree, setValue, splitNote } from "./noteText";
 import { readFrontmatter } from "./parse";
+import { fingerprints, readStored } from "./fingerprint";
+import { withEndings } from "./lineEndings";
 
 const STATES: readonly ImportState[] = ["offen", "fertig", "teilweise", "fehler"];
 
@@ -28,41 +30,68 @@ function settled(text: string, format: NoteFormat) {
   return { state, error, info, result: assumptionResult(state, error, info) };
 }
 
+/** `next` (lines joined with "\n", no byte order mark) in the form of `old`: its byte order mark and its line endings. */
+const keepForm = (old: string, next: string): string =>
+  (old.startsWith("\uFEFF") ? "\uFEFF" : "") +
+  withEndings(old.replace(/^\uFEFF/, ""), next.replace(/^\uFEFF/, "").replace(/\r\n/g, "\n"));
+
 /** The note with its import state and reason line as the assumption rule gives them; the text itself if nothing changes. */
 export function withAssumptionPart(text: string, format: NoteFormat): string {
   const { state, error, result } = settled(text, format);
   if (result.state === state && result.error === error) return text;
-  return result.state ? (withImportState(text, format, result.state, result.error) ?? text) : text;
+  const next = result.state ? withImportState(text, format, result.state, result.error) : null;
+  return next === null ? text : keepForm(text, next);
 }
 
 /**
  * A note from a processor arrives: a confirmation or fingerprint it carries is dropped (the plugin trusts them only
- * if it wrote them itself), then the assumption part is applied.
+ * if it wrote them itself), then the assumption part is applied. A note that has just arrived cannot hold a
+ * confirmation the plugin wrote; the rare note that was confirmed before its arrival was announced loses it and is
+ * confirmed again (ADR 0011).
  */
 export const arrivedNote = (text: string, format: NoteFormat): string =>
-  withAssumptionPart(dropForeignConfirmation(text, format.fields.importHash), format);
+  keepForm(text, withAssumptionPart(dropForeignConfirmation(text, format.fields.importHash), format));
 
-/** Does the note offer the confirmation, and are other reasons left that keep it partial? */
-export function confirmOffer(text: string, format: NoteFormat): { pending: boolean; othersRemain: boolean } {
+/**
+ * Does the note offer the confirmation? `imported`: the note has an import state (the line and the button are only for
+ * those; ADR 0011), `othersRemain`: reasons are left that keep it partial, `stepsHash`: the hash of the steps as shown.
+ */
+export function confirmOffer(text: string, format: NoteFormat) {
   const { state, error, info } = settled(text, format);
   const after = assumptionResult(state, error, { ...info, pending: false });
-  return { pending: info.pending, othersRemain: after.state !== undefined && after.state !== "fertig" };
+  return {
+    imported: state !== undefined,
+    pending: info.pending,
+    othersRemain: after.state !== undefined && after.state !== "fertig",
+    stepsHash: fingerprints(text, format.fields).steps,
+  };
 }
+
+export type Confirmed =
+  | { ok: true; text: string }
+  /** `nothing`: no assumptions or already confirmed; `running`: state "offen"; `changed`: the steps are not those the user saw; `foreign`: a field of another version; `format`: the frontmatter is read in two ways. */
+  | { ok: false; why: "nothing" | "running" | "changed" | "foreign" | "format" };
 
 /**
  * The note with the assumptions confirmed: the field in the note's own language (or the name it already uses) gets the
- * steps hash of the current text, then state and reason line follow the rule. Null if there is nothing to confirm, the
- * note is running ("offen") or has no frontmatter.
+ * steps hash of the current text, then state and reason line follow the rule. Writes only if the steps still hash to
+ * `seen` (what the page showed); a field of another version is never overwritten.
  */
-export function confirmAssumptions(text: string, format: NoteFormat): string | null {
+export function confirmAssumptions(text: string, format: NoteFormat, seen?: string): Confirmed {
   const info = assumptionInfo(text, format);
+  const { state } = settled(text, format);
+  if (!info.pending || state === undefined) return { ok: false, why: "nothing" };
+  if (state === "offen") return { ok: false, why: "running" };
+  if (seen !== undefined && seen !== fingerprints(text, format.fields).steps) return { ok: false, why: "changed" };
   const note = splitNote(text);
-  if (!info.pending || !note.fm || settled(text, format).state === "offen") return null;
+  if (!note.fm || !readersAgree(text)) return { ok: false, why: "format" };
   const fm = readFrontmatter(text).fm;
-  const used = [CONFIRM_FIELDS.de, CONFIRM_FIELDS.en].find((k) => k in fm);
-  const key = used ?? CONFIRM_FIELDS[format.lang];
+  const names = [CONFIRM_FIELDS.de, CONFIRM_FIELDS.en];
+  if (names.some((k) => readStored(fm[k]).foreign)) return { ok: false, why: "foreign" };
+  const key = names.find((k) => k in fm) ?? CONFIRM_FIELDS[format.lang];
   const eol = text.includes("\r\n") ? "\r\n" : "\n";
   const lines = setValue(note.fm, key, confirmationFieldValue(text, format));
   const next = withAssumptionPart(joinNote(lines, note.head, note.sections, eol), format);
-  return assumptionInfo(next, format).confirmed ? next : null;
+  if (!assumptionInfo(next, format).confirmed) return { ok: false, why: "format" };
+  return { ok: true, text: keepForm(text, next) };
 }

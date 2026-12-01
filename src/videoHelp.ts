@@ -1,5 +1,5 @@
 // What the explanation "How video reading works" says (ADR 0011, requirement of stage 1): sections of a heading and
-// short texts, as keys. The list is the checklist of the ADR; tests/videoHelp.test.ts checks that every key has a text
+// short texts, as keys. The list is the checklist of the ADR; tests/videoUi.test.tsx checks that every key has a text
 // in both languages. Pure, shown by src/ui/videoHelp.tsx.
 import type { Key } from "./i18n";
 

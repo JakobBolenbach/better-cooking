@@ -179,7 +179,10 @@ if (q.has("annahmen")) {
     const marked = text.replace(/^(\d+\. .+)$/gm, (l) => (n++ < 2 ? `${l} (${n === 1 ? "Video 0:12" : word})` : l));
     const withState = marked.replace(/^---\n/, `---\n${noteLang === "en" ? "import: partial" : "import: teilweise"}\n`);
     texts.set(path, withAssumptionPart(withState, DEFAULT_FORMAT));
-    if (q.has("bestaetigt")) texts.set(path, confirmAssumptions(texts.get(path)!, DEFAULT_FORMAT) ?? texts.get(path)!);
+    if (q.has("bestaetigt")) {
+      const r = confirmAssumptions(texts.get(path)!, DEFAULT_FORMAT);
+      if (r.ok) texts.set(path, r.text);
+    }
   }
 }
 // ?unbekannt=1: the notes carry no fingerprint, so no hand edit can be known (the review says so and chooses everything).
@@ -598,11 +601,12 @@ function renderPreview() {
         orphans: orphans(),
         onOrphan: (path: string, what: string) => toast(`verwaist ${path}: ${what}`),
       } satisfies ImproveHost,
-      onConfirmAssumptions: (path: string) => {
-        const next = confirmAssumptions(texts.get(path)!, DEFAULT_FORMAT);
-        if (next) texts.set(path, next);
-        toast(next ? "Annahmen bestätigt" : "Nicht bestätigt");
+      onConfirmAssumptions: async (path: string, seen?: string) => {
+        const r = confirmAssumptions(texts.get(path)!, DEFAULT_FORMAT, seen);
+        if (r.ok) texts.set(path, r.text);
+        toast(r.ok ? "Annahmen bestätigt" : "Nicht bestätigt");
         renderPreview();
+        return r.ok;
       },
       deleteRecipe: previewDelete({
         texts,

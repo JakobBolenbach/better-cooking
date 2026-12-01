@@ -222,9 +222,10 @@ function useSettingsNav(p: SettingsPageProps, root: { current: HTMLElement | nul
       setStep(null);
     },
     /** A step points to the options of a category. */
-    showCategory: (c: Category) => {
+    showCategory: (c: SettingsStart) => {
       setStep(null);
-      setCategory(c);
+      setCategory(c === "video" ? "ai" : c);
+      setVideo(c === "video");
     },
   };
 }

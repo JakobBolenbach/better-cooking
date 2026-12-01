@@ -7,7 +7,7 @@ import { folderLabel, folderName } from "../setupFolders";
 import { tr, type Key, type LanguageSetting, type NoteLangSetting } from "../i18n";
 import { Select, StepHead, StepNav } from "./setupNav";
 import type { SetupHost } from "./setupHost";
-import type { Category } from "../settingsCategories";
+import type { SettingsStart } from "../settingsCategories";
 import { specName, specOptions } from "../settingsSpecs";
 
 export interface StepProps {
@@ -22,7 +22,7 @@ export interface StepProps {
   /** The AI step opened alone from "Change AI": it must not change the way of importing. */
   keepWay?: boolean;
   /** Goes to a category of the page "Settings" (the options the step only points to). */
-  onSettings: (category: Category) => void;
+  onSettings: (category: SettingsStart) => void;
   /** The text of the main button; without it "Next". */
   nextLabel?: string;
 }
@@ -181,6 +181,9 @@ export function ImportsStep(p: StepProps & { way: ImportWay; touched: boolean; o
                 </a>
                 <button type="button" class="rz-knopf rz-knopf-klein" onClick={() => p.onSettings("ai")}>
                   {tr("setupWayProcessorSettings")}
+                </button>
+                <button type="button" class="rz-knopf rz-knopf-klein" onClick={() => p.onSettings("video")}>
+                  {tr("videoHelpImportLink")}
                 </button>
               </div>
             )}

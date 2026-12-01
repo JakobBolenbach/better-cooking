@@ -20,25 +20,48 @@ function improving(plugin: BetterCookingPlugin, text: string): boolean {
   return !!id && plugin.settings.jobs.some((j) => j.id === id && j.improve === true && !letGo(j));
 }
 
-/** Confirms the assumptions of the note at `path`. Tells the user what happened; true if it wrote. */
-export async function confirmNoteAssumptions(plugin: BetterCookingPlugin, path: string): Promise<boolean> {
+const WHY = {
+  nothing: "assumptionsNotConfirmed",
+  running: "assumptionsNotConfirmed",
+  changed: "assumptionsChanged",
+  foreign: "assumptionsForeign",
+  format: "assumptionsFormat",
+} as const;
+
+/**
+ * Confirms the assumptions of the note at `path`, if its steps still are those the page showed (`seen`, their hash).
+ * Tells the user what happened; true if it wrote.
+ */
+export async function confirmNoteAssumptions(
+  plugin: BetterCookingPlugin,
+  path: string,
+  seen?: string,
+): Promise<boolean> {
   const file = plugin.app.vault.getAbstractFileByPath(path);
   if (!(file instanceof TFile)) return false;
   const format = plugin.noteFormat();
   let token: { before: string; after: string } | undefined;
+  let why: keyof typeof WHY = "nothing";
   try {
     await plugin.app.vault.process(file, (cur) => {
-      const next = improving(plugin, cur) ? null : confirmAssumptions(cur, format);
-      if (next === null || next === cur) return cur;
-      token = { before: cur, after: next };
-      return next;
+      if (improving(plugin, cur)) {
+        why = "running";
+        return cur;
+      }
+      const r = confirmAssumptions(cur, format, seen);
+      if (!r.ok) {
+        why = r.why;
+        return cur;
+      }
+      token = { before: cur, after: r.text };
+      return r.text;
     });
   } catch (e) {
     new Notice(tr("changeFailed", { file: file.basename, error: errorText(e) }));
     return false;
   }
   if (!token) {
-    new Notice(tr("assumptionsNotConfirmed"));
+    new Notice(tr(WHY[why]));
     return false;
   }
   const written = token;

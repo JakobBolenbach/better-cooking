@@ -7,6 +7,7 @@ import { filledSteps, hasPreparation, onlyPeripheralSteps } from "./prepCheck";
 import { cleanTitle, defuse, unescapeLead } from "./lineEscape";
 import type { SchemaRecipe } from "./schemaorg";
 import type { ReadWay } from "./readWay";
+import { withAssumptionPart } from "./assumptionWrite";
 import { extraPropertyLines } from "./extraProperties";
 import { fingerprints, formatHash } from "./fingerprint";
 import { STEP_INGREDIENTS_WORD, STEP_ITEMS, capItem, ingredientLine } from "./stepIngredients";
@@ -223,5 +224,6 @@ export function recipeNote(r: SchemaRecipe, o: NoteOptions): string {
   const hashes = fingerprints(parts.join("\n"), f.fields);
   const at = parts.findIndex((l) => l.startsWith(`${k.importError}:`));
   if (at > 0) parts.splice(at + 1, 0, `${k.importHash}: ${formatHash(hashes)}`);
-  return parts.join("\n");
+  // Assumed steps (ADR 0011) make any note built here at least partial, with the plugin's own sentence.
+  return withAssumptionPart(parts.join("\n"), f);
 }

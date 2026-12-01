@@ -194,7 +194,7 @@ export function ImportModal(p: {
                         .join(" ")
                     : e.processor}
             </p>
-            {p.onVideoHelp && !!p.processor && VIDEO_KINDS.includes(e.kind) && (
+            {p.onVideoHelp && p.processor === "claude" && VIDEO_KINDS.includes(e.kind) && (
               <p class="rz-leise">
                 {tr("videoHelpImportLine")}{" "}
                 <button type="button" class="rz-link" onClick={p.onVideoHelp}>

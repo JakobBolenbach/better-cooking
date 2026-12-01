@@ -12,9 +12,18 @@ import type { Recipe, RecipeView } from "./types";
 /** What the recipe page needs for the assumption line (ADR 0011), derived from the markers each time; nothing stored. */
 export function assumptionsOf(text: string, format: NoteFormat): Pick<RecipeView, "assumptions"> {
   const info = assumptionInfo(text, format);
-  if (!info.present) return {};
-  const { othersRemain } = confirmOffer(text, format);
-  return { assumptions: { assumed: info.assumed, total: info.total, confirmed: info.confirmed, others: othersRemain } };
+  const offer = confirmOffer(text, format);
+  // Only notes with an import state show the line and the button; a note without one is no import (ADR 0011).
+  if (!info.present || !offer.imported) return {};
+  return {
+    assumptions: {
+      assumed: info.assumed,
+      total: info.total,
+      confirmed: info.confirmed,
+      others: offer.othersRemain,
+      stepsHash: offer.stepsHash,
+    },
+  };
 }
 
 export class RecipeReader {

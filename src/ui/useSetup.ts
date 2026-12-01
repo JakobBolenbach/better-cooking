@@ -7,7 +7,7 @@ import type { ImportResult } from "../types";
 import type { Page } from "./pages";
 import type { AppProps } from "./appProps";
 import type { SetupHost } from "./setupHost";
-import type { Category, SettingsStart } from "../settingsCategories";
+import type { SettingsStart } from "../settingsCategories";
 import type { SetupPageProps, SetupThen } from "./setupPage";
 
 /**
@@ -70,7 +70,7 @@ export function useSetup(o: {
     host,
     total: o.total,
     onWhole: () => void o.goPage("setup"),
-    onSettings: (category: Category) => {
+    onSettings: (category: SettingsStart) => {
       if (o.goPage("settings")) o.setCategory(category);
     },
     onDone: (then?: SetupThen) => {

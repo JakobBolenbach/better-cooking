@@ -8,7 +8,7 @@ import { AiStep } from "./setupAi";
 import { DoneStep, FirstStep } from "./setupFirst";
 import { ImportsStep, RecipesStep, WelcomeStep } from "./setupSteps";
 import type { SetupHost } from "./setupHost";
-import type { Category } from "../settingsCategories";
+import type { SettingsStart } from "../settingsCategories";
 
 /** What the closing page says and does: the example recipe to open, or what happens with the import that was sent (#225). */
 export type SetupThen = { open: string } | { imported: string } | undefined;
@@ -24,7 +24,7 @@ export interface SetupPageProps {
   /** The row "Run the setup again" of the page "Setup" (#219): the whole guide, like the command. */
   onWhole: () => void;
   /** The step points to options of the page "Settings" (#250): go to that category. */
-  onSettings: (category: Category) => void;
+  onSettings: (category: SettingsStart) => void;
 }
 
 /**

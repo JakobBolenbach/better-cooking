@@ -11,7 +11,9 @@ import { fingerprints, formatHash } from "../src/fingerprint";
 import { DEFAULT_FORMAT } from "../src/noteFormat";
 import { confirmNoteAssumptions } from "../src/assumptionService";
 import { reconcileJobs } from "../src/jobReconcile";
-import { NOTE, PROPOSAL, firstVersion, job, proposalText, setup } from "./improveFake";
+import { NOTE, PROPOSAL, firstVersion, job, proposalText, setup, backups } from "./improveFake";
+import { saveProposalAsRecipe } from "../src/improveApply";
+import { recipeNote } from "../src/recipeNote";
 
 beforeEach(() => {
   notices.length = 0;
@@ -79,6 +81,51 @@ describe("a proposal with assumed steps is merged", () => {
   });
 });
 
+describe("a merge that ends where the note already is", () => {
+  it("is unchanged, not 'all kept': no backup, the proposal is used up", async () => {
+    const s = setup({ [NOTE]: firstVersion(), [PROPOSAL]: assumed() });
+    await s.service.handle(PROPOSAL);
+    const merged = s.text(NOTE);
+    const before = backups(s).length;
+    s.plugin.settings.jobs = [job()];
+    s.store.set(PROPOSAL, assumed());
+    await s.service.handle(PROPOSAL);
+    expect(s.text(NOTE)).toBe(merged);
+    expect(backups(s)).toHaveLength(before);
+    expect(s.store.has(PROPOSAL)).toBe(false);
+  });
+});
+
+describe("every note the plugin builds", () => {
+  const schema = {
+    title: "Pizza",
+    ingredients: ["500 g Mehl"],
+    steps: [{ text: "Kneten. (Video 0:05)" }, { text: "Backen. (Annahme: Zeit fehlt)" }],
+    images: [],
+  };
+
+  it("with an assumed step is partial with the plugin's sentence", () => {
+    const text = recipeNote(schema, { today: "2026-12-01", format: DEFAULT_FORMAT });
+    expect(read(text)).toMatchObject({ importState: "teilweise", importError: "1 von 2 Schritten angenommen." });
+    expect(text).toContain("import_hash:");
+  });
+
+  it("a note without assumptions stays as it was", () => {
+    const text = recipeNote(
+      { ...schema, steps: [{ text: "Kneten." }] },
+      { today: "2026-12-01", format: DEFAULT_FORMAT },
+    );
+    expect(read(text).importState).toBe("fertig");
+  });
+
+  it("a proposal saved as a recipe carries the assumption part", async () => {
+    const s = setup({ [PROPOSAL]: assumed() }, []);
+    await saveProposalAsRecipe(s.plugin as never, s.file(PROPOSAL)!);
+    const created = [...s.store.entries()].find(([k]) => k !== PROPOSAL && k.endsWith(".md"))!;
+    expect(read(created[1])).toMatchObject({ importState: "teilweise", importError: "1 von 2 Schritten angenommen." });
+  });
+});
+
 describe("confirming on the recipe page", () => {
   const merged = async () => {
     const s = setup({ [NOTE]: firstVersion(), [PROPOSAL]: assumed() });
@@ -119,6 +166,35 @@ describe("confirming on the recipe page", () => {
     expect(await confirmNoteAssumptions(s.plugin as never, NOTE)).toBe(false);
     expect(s.text(NOTE)).not.toContain(CONFIRM_FIELDS.de);
     expect(notices[0]).toContain("konnten nicht bestätigt werden");
+  });
+
+  it("writes nothing when the steps changed since the page showed them, and says so", async () => {
+    const s = await merged();
+    const shown = fingerprints(s.text(NOTE), DEFAULT_FORMAT.fields).steps;
+    s.store.set(NOTE, s.text(NOTE).replace("Zwiebel glasig dünsten.", "Zwiebel anbraten."));
+    const before = s.text(NOTE);
+    expect(await confirmNoteAssumptions(s.plugin as never, NOTE, shown)).toBe(false);
+    expect(s.text(NOTE)).toBe(before);
+    expect(notices).toEqual(["Die Schritte haben sich geändert. Bitte sieh sie dir noch einmal an."]);
+  });
+
+  it("never overwrites a confirmation of another version, and says so", async () => {
+    const s = await merged();
+    s.store.set(
+      NOTE,
+      s.text(NOTE).replace("import: teilweise", `import: teilweise\n${CONFIRM_FIELDS.de}: "v2;steps:abc"`),
+    );
+    const before = s.text(NOTE);
+    expect(await confirmNoteAssumptions(s.plugin as never, NOTE)).toBe(false);
+    expect(s.text(NOTE)).toBe(before);
+    expect(notices[0]).toContain("neueren Version");
+  });
+
+  it("refuses a note whose header two readers read differently, with its own message", async () => {
+    const s = await merged();
+    s.store.set(NOTE, s.text(NOTE).replace(/\n---\n# /, "\n--- x\n# "));
+    expect(await confirmNoteAssumptions(s.plugin as never, NOTE)).toBe(false);
+    expect(notices[0]).toContain("zwei Arten gelesen");
   });
 
   it("refuses a note that is still offen and one without assumptions", async () => {

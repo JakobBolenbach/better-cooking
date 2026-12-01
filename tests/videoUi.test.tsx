@@ -28,9 +28,9 @@ const button = (label: string) =>
   [...root.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.includes(label));
 
 describe("the assumption line", () => {
-  const a = { assumed: 1, total: 3, confirmed: false, others: false };
+  const a = { assumed: 1, total: 3, confirmed: false, others: false, stepsHash: "h" };
   it("says n of m steps are assumptions and offers the button", async () => {
-    const onConfirm = vi.fn();
+    const onConfirm = vi.fn(() => Promise.resolve(true));
     await act(() => void render(<AssumptionLine a={a} busy={false} onConfirm={onConfirm} />, root));
     expect(root.textContent).toContain("1 of 3 steps are assumptions.");
     await act(() => button("Assumptions are right")!.click());
@@ -38,20 +38,30 @@ describe("the assumption line", () => {
   });
 
   it("the button waits while an improvement runs and is absent where the host cannot write", async () => {
-    await act(() => void render(<AssumptionLine a={a} busy onConfirm={() => undefined} />, root));
+    await act(() => void render(<AssumptionLine a={a} busy onConfirm={() => Promise.resolve(true)} />, root));
     expect(button("Assumptions are right")!.disabled).toBe(true);
     await act(() => void render(<AssumptionLine a={a} busy={false} />, root));
     expect(button("Assumptions are right")).toBeUndefined();
   });
 
   it("says when other reasons keep the recipe partial", async () => {
-    await act(() => void render(<AssumptionLine a={{ ...a, others: true }} busy={false} onConfirm={vi.fn()} />, root));
+    await act(
+      () =>
+        void render(
+          <AssumptionLine a={{ ...a, others: true }} busy={false} onConfirm={() => Promise.resolve(true)} />,
+          root,
+        ),
+    );
     expect(root.textContent).toContain("stays “partial” for other reasons");
   });
 
   it("confirmed: a quiet note and no button", async () => {
     await act(
-      () => void render(<AssumptionLine a={{ ...a, confirmed: true }} busy={false} onConfirm={vi.fn()} />, root),
+      () =>
+        void render(
+          <AssumptionLine a={{ ...a, confirmed: true }} busy={false} onConfirm={() => Promise.resolve(true)} />,
+          root,
+        ),
     );
     expect(root.textContent).toContain("Assumptions confirmed.");
     expect(root.querySelector("button")).toBeNull();
@@ -59,39 +69,89 @@ describe("the assumption line", () => {
 
   it("German", async () => {
     setLanguage("de");
-    await act(() => void render(<AssumptionLine a={a} busy={false} onConfirm={vi.fn()} />, root));
+    await act(() => void render(<AssumptionLine a={a} busy={false} onConfirm={() => Promise.resolve(true)} />, root));
     expect(root.textContent).toContain("1 von 3 Schritten sind Annahmen.");
     expect(button("Annahmen stimmen")).toBeDefined();
   });
 });
 
 describe("the recipe page header", () => {
-  const view = (assumptions?: RecipeView["assumptions"]): RecipeView => ({
+  const A = { assumed: 1, total: 3, confirmed: false, others: false, stepsHash: "h" };
+  const view = (assumptions?: RecipeView["assumptions"], error = ""): RecipeView => ({
     ...parseRecipe(
       "R/P.md",
-      "---\ntyp: rezept\nimport: teilweise\n---\n# Pizza\n\n## Schritte\n1. Backen. (Annahme)\n",
+      `---\ntyp: rezept\nimport: teilweise\nimport_fehler: ${error}\n---\n# Pizza\n\n## Schritte\n1. Backen. (Annahme)\n`,
       1,
     ),
     imageSrcs: [],
     assumptions,
   });
-  const show = (r: RecipeView, onConfirm?: () => void) =>
+  const ok = () => Promise.resolve(true);
+  const show = (r: RecipeView, onConfirm?: () => Promise<unknown>) =>
     act(
       () =>
         void render(<RecipeHero r={r} faktor={1} onOpen={() => undefined} onConfirmAssumptions={onConfirm} />, root),
     );
+  const box = () => root.querySelector(".rz-hinweis-warn")!;
 
-  it("shows the line only when assumptions are present", async () => {
+  it("shows nothing about assumptions when there are none", async () => {
     await show(view());
     expect(root.querySelector(".rz-annahmen")).toBeNull();
-    await show(view({ assumed: 1, total: 1, confirmed: false, others: false }), vi.fn());
-    expect(root.querySelector(".rz-annahmen")).not.toBeNull();
+    expect(button("Assumptions are right")).toBeUndefined();
   });
 
-  it("an improvement that is running blocks the button", async () => {
-    const r = { ...view({ assumed: 1, total: 1, confirmed: false, others: false }), improving: {} };
-    await show(r, vi.fn());
+  it("the sentence and the button are in the warning box, once", async () => {
+    await show(view(A, "1 von 3 Schritten angenommen."), ok);
+    expect(root.querySelectorAll(".rz-hinweis-warn")).toHaveLength(1);
+    expect(box().textContent).toContain("1 of 3 steps are assumptions.");
+    expect(box().querySelector("button")?.textContent).toBe("Assumptions are right");
+    // The stored sentence is not shown a second time, the line below is gone.
+    expect(root.textContent).not.toContain("1 von 3 Schritten angenommen.");
+    expect(root.querySelector(".rz-annahmen")).toBeNull();
+  });
+
+  it("other reasons stay in the box text, the stored sentence of the plugin goes", async () => {
+    await show(view({ ...A, others: true }, "Zutaten fehlen 1 von 3 Schritten angenommen."), ok);
+    expect(box().textContent).toContain("Zutaten fehlen 1 of 3 steps are assumptions.");
+    expect(box().textContent).not.toContain("angenommen");
+  });
+
+  it("confirmed: the box keeps only the other reasons and a quiet note follows", async () => {
+    await show(view({ ...A, confirmed: true, others: true }, "Zutaten fehlen"), ok);
+    expect(box().textContent).toContain("Zutaten fehlen");
+    expect(box().querySelector("button")).toBeNull();
+    expect(root.querySelector(".rz-annahmen")?.textContent).toBe("Assumptions confirmed.");
+  });
+
+  it("a note that says fertig meanwhile still offers the button, outside a box", async () => {
+    const r = { ...view(A), importState: "fertig" };
+    await show(r, ok);
+    expect(root.querySelector(".rz-hinweis-warn")).toBeNull();
+    expect(root.querySelector(".rz-annahmen button")).not.toBeNull();
+  });
+
+  it("the button waits, and says why, while an improvement runs, waits as a proposal or a card", async () => {
+    for (const extra of [
+      { improving: {} },
+      { improvement: "ready" as const },
+      { improveCard: { proposal: "p", viewable: true } },
+    ]) {
+      await show({ ...view(A), ...extra }, ok);
+      expect(button("Assumptions are right")!.disabled).toBe(true);
+      expect(root.textContent).toContain("The improvement is running or waits for you");
+    }
+  });
+
+  it("the button is locked while the write is on its way", async () => {
+    let done: (v: boolean) => void = () => undefined;
+    await show(view(A), () => new Promise<boolean>((r) => (done = r)));
+    await act(() => button("Assumptions are right")!.click());
     expect(button("Assumptions are right")!.disabled).toBe(true);
+    await act(async () => {
+      done(true);
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(button("Assumptions are right")!.disabled).toBe(false);
   });
 });
 
@@ -115,12 +175,18 @@ describe("the link in the import dialog", () => {
       area.dispatchEvent(new Event("input", { bubbles: true }));
     });
 
-  it("appears for a video post when a processor is set up and opens the explanation", async () => {
+  it("appears for a video post when Claude is set up and opens the explanation", async () => {
     const open = vi.fn();
     await act(() => void render(modal("claude", open), root));
     await type("https://www.instagram.com/reel/ABC123/");
     await act(() => button("How video reading works")!.click());
     expect(open).toHaveBeenCalledOnce();
+  });
+
+  it("does not appear for GitHub (its workflow does not watch videos yet)", async () => {
+    await act(() => void render(modal("github", vi.fn()), root));
+    await type("https://www.instagram.com/reel/ABC123/");
+    expect(button("How video reading works")).toBeUndefined();
   });
 
   it("does not appear without a processor or for a recipe website", async () => {
@@ -147,7 +213,7 @@ const CHECKLIST: Record<Lang, [string, RegExp][]> = {
     ["without Apify", /No Apify/],
     ["without domains", /Domains not allowed/],
     ["without Gemini", /No Gemini key/],
-    ["where the result shows up", /recipe page, as a proposal/],
+    ["where the result shows up", /recipe page, as a proposal.*applied at once.*undo it.*waits.*new recipe/],
     ["how to confirm", /Assumptions are right/],
   ],
   de: [
@@ -162,7 +228,7 @@ const CHECKLIST: Record<Lang, [string, RegExp][]> = {
     ["without Apify", /Kein Apify/],
     ["without domains", /Domains nicht erlaubt/],
     ["without Gemini", /Kein Gemini-Schlüssel/],
-    ["where the result shows up", /Rezeptseite, als Vorschlag/],
+    ["where the result shows up", /Rezeptseite, als Vorschlag.*sofort übernommen.*rückgängig.*wartet.*neues Rezept/],
     ["how to confirm", /Annahmen stimmen/],
   ],
 };
@@ -194,5 +260,29 @@ describe("the explanation page", () => {
     await act(() => void render(<VideoHelpPage onBack={back} />, root));
     await act(() => root.querySelector<HTMLButtonElement>(".rz-zurueck, button")!.click());
     expect(back).toHaveBeenCalled();
+  });
+});
+
+describe("the processor card of the setup", () => {
+  it("has the link to the explanation", async () => {
+    const { ImportsStep } = await import("../src/ui/setupSteps");
+    const { host } = await import("./setupHarness");
+    const go = vi.fn();
+    await act(
+      () =>
+        void render(
+          <ImportsStep
+            host={host({ due: false, way: "processor" })}
+            way="processor"
+            touched={false}
+            onWay={() => undefined}
+            onNext={() => undefined}
+            onSettings={go}
+          />,
+          root,
+        ),
+    );
+    await act(() => button("How video reading works")!.click());
+    expect(go).toHaveBeenCalledWith("video");
   });
 });
