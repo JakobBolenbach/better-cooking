@@ -4,13 +4,15 @@
 // (no embeds, links to notes, headings or frontmatter from the page).
 import { hostOf } from "./source";
 import { filledSteps, hasPreparation, onlyPeripheralSteps } from "./prepCheck";
-import { cleanTitle, escapeStart, noStepList, unescapeLead } from "./lineEscape";
+import { cleanTitle, defuse, unescapeLead } from "./lineEscape";
 import type { SchemaRecipe } from "./schemaorg";
 import type { ReadWay } from "./readWay";
 import { extraPropertyLines } from "./extraProperties";
 import { fingerprints, formatHash } from "./fingerprint";
 import { STEP_INGREDIENTS_WORD, STEP_ITEMS, capItem, ingredientLine } from "./stepIngredients";
 import { DEFAULT_FORMAT, NOTE_WORDS, importValue, statusValue, type NoteFormat, type NoteLang } from "./noteFormat";
+
+export { defuse };
 
 export interface NoteOptions {
   /** Address of the page without tracking (from detectSource); none for pasted text. */
@@ -43,27 +45,6 @@ export function fileName(title: string): string {
     .slice(0, 100)
     .trim();
   return n || "Rezept";
-}
-
-/** Text from the page as a harmless Markdown line: no embeds, wikilinks, HTML or block markers at the start. */
-export function defuse(s: string): string {
-  let t = s
-    .replace(/\s*[\r\n\t\u2028\u2029]+\s*/g, " ")
-    .replace(/\[\[/g, "[​[")
-    .replace(/\]\]/g, "]​]")
-    // No Markdown links (they could point to obsidian:// or javascript:) and no inline code (Dataview queries).
-    .replace(/\]\(/g, "]\\(")
-    .replace(/`/g, "\\`")
-    // Addresses that trigger actions (obsidian://, javascript: …) stay text, even where Obsidian would link them.
-    .replace(/\b(obsidian|javascript|vbscript|data|file):/gi, "$1\u200b:")
-    // No Dataview inline fields (`key:: value`, also in [] and ()) and no Obsidian comments (`%% … %%`).
-    .replace(/::/g, ":\u200b:")
-    .replace(/%%/g, "%\u200b%")
-    // No "<" right before a letter (HTML tag) or "%" (Templater command).
-    .replace(/<(?=[a-z!/?%])/gi, "< ")
-    .trim();
-  // At the start of a line these characters would begin a heading, quote, list, table or code.
-  return escapeStart(noStepList(t));
 }
 
 /** Quoted value for YAML (JSON strings are valid YAML). */
