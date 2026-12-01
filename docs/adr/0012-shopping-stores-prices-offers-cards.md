@@ -17,7 +17,7 @@ The owner's decisions of 01.12.2026 (issue #238):
 5. **Planner:** with only some stores chosen, a breakdown of what to buy where; or a plan with as few stores as possible, because every store costs travel, time at the till and fuel. Default at most 3 stores; everything adjustable.
 6. **Loyalty cards** live in a synced note, not in per-device secret storage, and can carry a photo (some places, such as DHL stations, take only the barcode or the typed number, not a QR code).
 7. **One note "Stores"** for stores, prices and tips.
-8. **QR code:** use the dependency `qrcode-generator` if that is the usual way.
+8. **QR code:** use the dependency `qrcode-generator` (MIT, ~20 KB) if that is the usual way, else an own generator. Decide in the ADR with a reason.
 9. **Legal:** build as in "Where prices can come from" below.
 
 Research on 30.11.2026 (sources in issue #238):
@@ -69,7 +69,7 @@ Stages. Stage 1 works fully offline. Prices arrive in stage 2 and 3, always on t
 
 What the plugin writes in this note: the store sections and their two lines when the user edits a store in the view, and price book rows (added, changed, removed) when the user saves them; stage 3 adds offer rows (below), and removes them as described there. It does not change other lines. The existing "Stores" setting (assignment words per store in `data.json`, used by `readStores` and `addToList` to sort items into `## <Store>` sections) stays where it is; the note adds place, distance, price book and tips and does not replace it. If a later stage moves the words, they get an own `Words:` line and the setting is used until they are migrated. architecture.md lists the lines the plugin owns.
 
-**Stores** are entered by the user: names, optionally place and distance. No store list is built in, and no chain has a priority. Aisle order per store is optional and later.
+**Stores** are entered by the user. The planner's candidate stores are the store sections of the Stores note plus the stores named in the price book, matched with the existing name folding; a store without a section has no distance, and since travel is all or nothing it is then ignored for all stores, and the view names that store. Stores are entered as follows: names, optionally place and distance. No store list is built in, and no chain has a priority. Aisle order per store is optional and later.
 
 **Planner** (`src/shopPlan.ts`, pure), two modes:
 
@@ -93,7 +93,7 @@ Settings, all adjustable: maximum number of stores (default 3), cost per extra s
 ### Stage 3: offers from the retailers' own pages, on click
 
 - A button "Load offers" per chain makes one request to the chain's own public offer page, **only for items on the shopping list**. Penny first (machine readable), then Aldi Nord. Each chain is parsed behind an `OfferSource` interface (pure parser with fixtures, thin fetch layer), keeping name, price, unit price, validity and the app-only mark, with no images. A chain that refuses is shown as "not available", never worked around.
-- The plugin writes these rows with source `retailer page`. At the next "Load offers" for that source it removes the rows with that source whose Until has passed, and only those; architecture.md lists this write when it is implemented.
+- The plugin writes these rows with source `retailer page`. At the next "Load offers" for that source it removes the plugin-written retailer rows (source `retailer page`, with or without the `(app)` suffix) whose Until has passed, all of them deliberately, and only those; architecture.md lists this write when it is implemented.
 - **Checklist for every parser PR:** read the retailer's terms of use and robots rules first and note the result in the PR. When stage 3 ships, README ("Network use, accounts and privacy") and SECURITY.md name the addresses and the grey area. If a request sends the postcode or a market id of a store to that retailer, the README says so.
 - **Open Prices (Open Food Facts): to evaluate** as a source for regular prices by barcode, decided in an addendum after a trial.
 
