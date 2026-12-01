@@ -9,7 +9,7 @@ import { migrateSettings } from "./migrate";
 import { SettingsSync } from "./settingsSync";
 import { SettingsViews } from "./settingsViews";
 import { resolveLanguage, resolveNoteLang, setLanguage, language, tr, type Lang } from "./i18n";
-import { makeNoteFormat, ownFieldNames, type NoteFormat } from "./noteFormat";
+import { makeNoteFormat, ownFieldNames, type NoteFormat, type NoteLang } from "./noteFormat";
 import { ListNotes } from "./listNotes";
 import { StoresNotes } from "./storesService";
 import { CardsService } from "./cardsService";
@@ -290,8 +290,8 @@ export default class BetterCookingPlugin extends Plugin {
   }
 
   /** "What can I cook?" (#249): the ingredients named in a text, read by the own AI (only on the user's click). */
-  readHave(text: string) {
-    return haveWithAi(this.ai(), this.aiKey(), text);
+  readHave(text: string, lang: NoteLang) {
+    return haveWithAi(this.ai(), this.aiKey(), text, lang);
   }
 
   /** "What can I cook?" (#249, part 2): recipe ideas for what is at home, from the own AI (only on the user's click). */

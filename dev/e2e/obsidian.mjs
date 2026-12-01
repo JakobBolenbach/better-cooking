@@ -71,8 +71,17 @@ export function assertThrowaway(runDir, repo) {
   }
 }
 
+/** The fixture notes name days as "## +N" (days from today); the plugin reads "## 2026-12-01 · Tuesday", so a plan always lies in the current week. */
+export function datedPlan(text, lang, today = new Date()) {
+  return text.replace(/^## \+(\d+)\s*$/gm, (_, n) => {
+    const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + Number(n));
+    const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    return `## ${iso} · ${d.toLocaleDateString(lang === "de" ? "de-DE" : "en-US", { weekday: "long" })}`;
+  });
+}
+
 /** Builds <runDir>/vault and <runDir>/userdata from the self-written fixtures and the build in `repo`. */
-export function setupVault(repo, runDir) {
+export function setupVault(repo, runDir, lang = "en") {
   assertThrowaway(runDir, repo);
   const vault = path.join(runDir, "vault");
   const ud = path.join(runDir, "userdata");
@@ -83,20 +92,53 @@ export function setupVault(repo, runDir) {
   fs.mkdirSync(plugin, { recursive: true });
   fs.mkdirSync(path.join(ud, "obsidian"), { recursive: true });
 
+  // English: the English recipes and notes; German: the German ones (the plugin finds the notes by the UI language).
   const fx = path.join(repo, "tests", "fixtures");
-  for (const f of fs.readdirSync(fx).filter((n) => n.endsWith(".md")))
-    fs.copyFileSync(path.join(fx, f), path.join(vault, "Recipes", f));
+  const de = lang === "de";
+  const recipes = de ? fx : path.join(fx, "en");
+  for (const f of fs.readdirSync(recipes).filter((n) => n.endsWith(".md")))
+    fs.copyFileSync(path.join(recipes, f), path.join(vault, "Recipes", f));
   if (fs.existsSync(path.join(fx, "Bilder")))
     fs.cpSync(path.join(fx, "Bilder"), path.join(vault, "Recipes", "Bilder"), { recursive: true });
-  for (const f of ["Einkaufsliste.md", "Wochenplan.md"])
-    fs.copyFileSync(path.join(fx, "lists", f), path.join(vault, f));
+  const lists = de ? ["Einkaufsliste.md", "Wochenplan.md"] : ["Shopping list.md", "Meal plan.md"];
+  // dev/e2e/fixtures/lists/<name> replaces the shared note of the preview when the e2e run needs other contents
+  // (the German plan there names recipes that exist only as inline examples in the preview).
+  const own = path.join(repo, "dev", "e2e", "fixtures", "lists");
+  for (const f of lists) {
+    const src = fs.existsSync(path.join(own, f)) ? path.join(own, f) : path.join(fx, "lists", f);
+    fs.writeFileSync(path.join(vault, f), datedPlan(fs.readFileSync(src, "utf8"), lang));
+  }
+  // The Stores note is the same file the preview shows (tests/fixtures/lists); its items match the shopping list.
+  const stores = de ? "Läden.md" : "Stores.md";
+  fs.copyFileSync(path.join(fx, "lists", stores), path.join(vault, stores));
+  // Recipes only the e2e run needs (a recipe with titled ingredient groups in German).
+  const extra = path.join(repo, "dev", "e2e", "fixtures", `recipes-${lang}`);
+  if (fs.existsSync(extra))
+    for (const f of fs.readdirSync(extra)) fs.copyFileSync(path.join(extra, f), path.join(vault, "Recipes", f));
 
   for (const f of ["main.js", "styles.css"]) fs.copyFileSync(path.join(repo, f), path.join(plugin, f));
   const beta = path.join(repo, "manifest-beta.json"); // BRAT users get the beta manifest
   fs.copyFileSync(fs.existsSync(beta) ? beta : path.join(repo, "manifest.json"), path.join(plugin, "manifest.json"));
   fs.writeFileSync(path.join(vault, ".obsidian", "community-plugins.json"), '["better-cooking"]');
   // Skip the first-start guide and the "what's new" sheet; everything else stays default.
-  fs.writeFileSync(path.join(plugin, "data.json"), '{"setupSeen":1,"showWhatsNew":false}');
+  // Two open imports (one failed) so the start page shows its "Imports" section; processor "claude" means the plugin only
+  // waits for a note, it starts no request.
+  const job = (id, input, extra = {}) => ({
+    id,
+    input,
+    kind: "webseite",
+    since: Date.now() - 20_000,
+    processor: "claude",
+    ...extra,
+  });
+  const jobs = [
+    job("e2ejob0001", "https://example.org/rezepte/gemuese-eintopf.html"),
+    job("e2ejob0002", "https://example.org/rezepte/kuerbissuppe.html", {
+      since: Date.now() - 3_600_000,
+      errorKey: "noRecipeArrived",
+    }),
+  ];
+  fs.writeFileSync(path.join(plugin, "data.json"), JSON.stringify({ setupSeen: 1, showWhatsNew: false, jobs }));
   fs.writeFileSync(path.join(vault, ".obsidian", "app.json"), "{}");
   // Register the vault as the open one, so Obsidian starts without the vault picker.
   const reg = { vaults: { e2etestvault0001: { path: vault, ts: Date.now(), open: true } }, updateDisabled: true };
