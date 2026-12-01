@@ -32,7 +32,9 @@ const type = (text: string) =>
     box.value = text;
     box.dispatchEvent(new Event("input", { bubbles: true }));
   });
-const chips = () => [...g.root.querySelectorAll(".rz-da-chip span")].map((e) => e.textContent);
+const chips = () => [...g.root.querySelectorAll(".rz-da-chip > span:not(.rz-da-chip-marke)")].map((e) => e.textContent);
+/** The visible result line under the button (never the clipped screen-reader region). */
+const note = () => g.root.querySelector(".rz-da-ki-ergebnis")?.textContent;
 const titles = () => [...g.root.querySelectorAll(".rz-da-titel")].map((e) => e.textContent);
 const sentence = "I still have some tomatoes, half a pack of spaghetti and cream";
 
@@ -77,11 +79,15 @@ describe("read with my AI", () => {
     await type(sentence);
     expect(g.button("Read with my AI")).toBeUndefined();
   });
-  it("sends nothing before the click, and the button waits for a text", async () => {
+  it("sends nothing before the click, and a click on an empty field says so visibly", async () => {
     const read = vi.fn<CookRead>();
     await mount(read);
-    expect(g.button("Read with my AI").getAttribute("aria-disabled")).toBe("true");
+    await g.click("Read with my AI");
+    expect(read).not.toHaveBeenCalled();
+    expect(note()).toBe("Write down what you have first, then your AI can read it.");
+    expect(g.root.querySelector(".rz-ki-ergebnis, .rz-sr")?.textContent ?? "").toBe("");
     await type(sentence);
+    expect(note()).toBe("");
     expect(read).not.toHaveBeenCalled();
     expect(g.text()).toContain("Sends the text to the AI you set up, when you click.");
   });
@@ -129,6 +135,7 @@ describe("read with my AI", () => {
     });
     expect(chips()).toEqual(["eggs"]);
     expect(g.root.querySelector(".rz-da-verstanden-name")?.textContent).toBe("Understood:");
+    expect(note()).toContain("The text changed while your AI was reading");
   });
   it("announces the result, and a click while it reads or without text does nothing", async () => {
     const read = vi.fn<CookRead>().mockResolvedValue({ ok: true, items: ["spaghetti", "ham"] });
@@ -137,13 +144,72 @@ describe("read with my AI", () => {
     expect(read).not.toHaveBeenCalled();
     await type(sentence);
     await g.click("Read with my AI");
-    expect(g.root.querySelector(".rz-sr")?.textContent).toBe("Your AI read 2 ingredients.");
+    expect(note()).toBe("Your AI found 1 more ingredient: ham. It left out: tomatoes, cream.");
+    expect(g.root.querySelector(".rz-sr")?.textContent).toBe("");
   });
   it("shows an error when the request itself fails", async () => {
     await mount(() => Promise.reject(new Error("boom")));
     await type(sentence);
     await g.click("Read with my AI");
     expect(g.root.querySelector('[role="alert"]')?.textContent).toBe("The AI could not be asked. Try again.");
+  });
+});
+
+describe("the visible result of the AI (#264)", () => {
+  const ok = (items: string[]) => vi.fn<CookRead>().mockResolvedValue({ ok: true, items });
+  it("says what the AI added, in a line the user sees, and marks the added chips", async () => {
+    await mount(ok(["tomatoes", "spaghetti", "cream", "ham", "Eggs"]));
+    await type(sentence);
+    await g.click("Read with my AI");
+    expect(note()).toBe("Your AI found 2 more ingredients: ham, Eggs.");
+    expect(g.root.querySelector('.rz-da-ki-ergebnis[role="status"]')).not.toBeNull();
+    expect(g.root.querySelector(".rz-da-ki-ergebnis")?.closest(".rz-sr")).toBeNull();
+    const marked = [...g.root.querySelectorAll(".rz-da-chip-ki")].map((e) => e.querySelector("span")?.textContent);
+    expect(marked).toEqual(["ham", "Eggs"]);
+    expect(g.root.querySelector(".rz-da-chip-marke")?.textContent).toBe("+ AI");
+  });
+  it("says that the AI reads the same when only the spelling differs", async () => {
+    await mount(ok(["Tomato", "Spaghetti", "Cream"]));
+    await type("tomatoes, spaghetti, cream");
+    await g.click("Read with my AI");
+    expect(note()).toBe("Your AI reads the same as the plugin.");
+    expect(g.root.querySelector(".rz-da-chip-ki")).toBeNull();
+    expect(g.root.querySelector(".rz-da-verstanden-name")?.textContent).toBe("Read by your AI:");
+  });
+  it("names what the AI left out when it adds nothing", async () => {
+    await mount(ok(["spaghetti"]));
+    await type("tomatoes, spaghetti");
+    await g.click("Read with my AI");
+    expect(note()).toBe("Your AI found no more ingredients and left out: tomatoes.");
+  });
+  it("keeps the AI's reading when an input event leaves the text as it is", async () => {
+    await mount(ok(["spaghetti", "ham"]));
+    await type(sentence);
+    await g.click("Read with my AI");
+    await type(sentence);
+    expect(chips()).toEqual(["spaghetti", "ham"]);
+    expect(g.root.querySelector(".rz-da-verstanden-name")?.textContent).toBe("Read by your AI:");
+    expect(note()).toContain("more ingredient");
+  });
+  it("says visibly that the reading is back to without AI when the text really changes", async () => {
+    await mount(ok(["ham"]));
+    await type(sentence);
+    await g.click("Read with my AI");
+    await type(`${sentence} and ham`);
+    expect(note()).toContain("back to without AI");
+    expect(g.root.querySelector(".rz-da-verstanden-name")?.textContent).toBe("Understood:");
+    await type(`${sentence} and ham, eggs`);
+    expect(note()).toBe("");
+  });
+  it("is the main button when the own reading finds nothing or looks weak, otherwise a quiet link", async () => {
+    await mount(ok(["ham"]));
+    await type("hmm what could i possibly cook tonight");
+    expect(g.button("Read with my AI").className).toContain("rz-knopf-haupt");
+    await type("I still have some tomatoes, half a pack of spaghetti and cream");
+    expect(g.button("Read with my AI").className).toBe("rz-link");
+    expect(g.button("Read with my AI").className).not.toContain("rz-knopf");
+    await type("hmm i think there is possibly one tomato");
+    expect(g.button("Read with my AI").className).toContain("rz-knopf-haupt");
   });
 });
 

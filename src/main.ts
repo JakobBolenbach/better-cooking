@@ -291,7 +291,7 @@ export default class BetterCookingPlugin extends Plugin {
 
   /** "What can I cook?" (#249): the ingredients named in a text, read by the own AI (only on the user's click). */
   readHave(text: string) {
-    return haveWithAi(this.ai(), this.aiKey(), text);
+    return haveWithAi(this.ai(), this.aiKey(), text, language());
   }
 
   /** "What can I cook?" (#249, part 2): recipe ideas for what is at home, from the own AI (only on the user's click). */

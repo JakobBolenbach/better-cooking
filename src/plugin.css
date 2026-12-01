@@ -2947,6 +2947,24 @@ settings:
   margin: 14px 0 0;
   font-size: 13px;
 }
+.rz-da .rz-da-ki-ergebnis {
+  margin: 8px 0 0;
+  font-size: 14px;
+  color: var(--k-tinte);
+}
+.rz-da .rz-da-ki-ergebnis:empty {
+  margin: 0;
+}
+.rz-da-chip-ki {
+  border-color: var(--k-akzent);
+  background: var(--k-akzent-zart, var(--k-flaeche));
+}
+.rz-da-chip-marke {
+  margin-left: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--k-akzent-tinte);
+}
 .rz-da .rz-da-fehler {
   margin: 10px 0 0;
   padding: 8px 12px;

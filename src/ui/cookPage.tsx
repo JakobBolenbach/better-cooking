@@ -7,6 +7,7 @@
 // stored; the text leaves the device only on that click. Part of the UI from src/ui/App.tsx (Preact), without Obsidian.
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { cookWithItems, prepareRecipes, type CookMatch } from "../cookFromHome";
+import { compareReadings, isWeakReading, readingKey, readingLine } from "../haveCompare";
 import { haveItems, isLoose } from "../haveText";
 import { tr } from "../i18n";
 import type { RecipeView } from "../types";
@@ -40,6 +41,10 @@ export function CookPage(p: {
   // What the AI read (replaces the reading of the text until the text changes) and the chips the user took away.
   const [aiItems, setAiItems] = useState<string[] | null>(null);
   const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set());
+  // The visible line under the button: what the AI read differently, or why nothing happened (also for screen readers).
+  const [aiNote, setAiNote] = useState("");
+  // The keys of the chips the AI added to the plugin's reading, to mark them.
+  const [aiAdded, setAiAdded] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   // The text as it is now, for an answer that arrives later; and where the focus goes after a chip was taken away.
@@ -50,7 +55,10 @@ export function CookPage(p: {
   const chipList = useRef<HTMLUListElement>(null);
   const focusChip = useRef<number | null>(null);
   const prepared = useMemo(() => prepareRecipes(p.recipes), [p.recipes]);
-  const read = useMemo(() => aiItems ?? haveItems(input), [aiItems, input]);
+  const local = useMemo(() => haveItems(input), [input]);
+  const read = aiItems ?? local;
+  // The button is the main one only where the plugin's own reading looks weak; otherwise a quiet link.
+  const weak = isWeakReading(input, local);
   const items = useMemo(() => read.filter((i) => !removed.has(i.toLowerCase())), [read, removed]);
   // Words typed without a separator are also tried one by one (only for the reading of the text, never for the AI's list).
   const loose = !aiItems && removed.size === 0 && isLoose(input, read);
@@ -81,7 +89,10 @@ export function CookPage(p: {
     (crosses?.[at] ?? field.current)?.focus();
   }, [items]);
   const change = (text: string) => {
+    // An input event without a change (the same text pasted over itself) keeps the AI's reading.
+    if (text === input) return;
     setInput(text);
+    setAiNote(aiItems ? tr("cookAiReset") : "");
     setAiItems(null);
     setError("");
   };
@@ -104,18 +115,28 @@ export function CookPage(p: {
     title?.focus();
   };
   const readWithAi = async () => {
-    if (!p.read || busy || !typed) return;
+    if (!p.read || busy) return;
+    if (!typed) {
+      setAiNote(tr("cookAiEmpty"));
+      return;
+    }
     setBusy(true);
+    setAiNote("");
     setError("");
     const asked = input;
     const r = await p.read(asked).catch(() => ({ ok: false as const, message: tr("cookAiFailed") }));
     setBusy(false);
     // The text changed while the AI was reading: its answer belongs to the old text.
-    if (asked !== current.current) return;
+    if (asked !== current.current) {
+      setAiNote(tr("cookAiStale"));
+      return;
+    }
     if (r.ok) {
+      const diff = compareReadings(haveItems(asked), r.items);
       setAiItems(r.items);
+      setAiAdded(new Set(diff.added.map(readingKey)));
       setRemoved(new Set());
-      setSaid(tr("cookAiDone", { n: r.items.length }));
+      setAiNote(readingLine(diff));
     } else setError(r.message);
   };
   return (
@@ -147,8 +168,13 @@ export function CookPage(p: {
           ) : (
             <ul class="rz-da-chips" ref={chipList} aria-labelledby="rz-da-verstanden">
               {items.map((i, n) => (
-                <li key={i} class="rz-da-chip">
+                <li key={i} class={aiItems && aiAdded.has(readingKey(i)) ? "rz-da-chip rz-da-chip-ki" : "rz-da-chip"}>
                   <span>{i}</span>
+                  {aiItems && aiAdded.has(readingKey(i)) && (
+                    <span class="rz-da-chip-marke" title={tr("cookAiMarkTitle")}>
+                      {tr("cookAiMark")}
+                    </span>
+                  )}
                   <button type="button" aria-label={tr("cookRemove", { name: i })} onClick={() => remove(i, n)}>
                     <Icon n="x" large={14} />
                   </button>
@@ -162,8 +188,8 @@ export function CookPage(p: {
         <div class="rz-da-ki">
           <button
             type="button"
-            class="rz-knopf rz-knopf-klein"
-            aria-disabled={busy || !typed}
+            class={weak && !aiItems ? "rz-knopf rz-knopf-haupt rz-knopf-klein" : "rz-link"}
+            aria-disabled={busy}
             aria-describedby="rz-da-ki-hinweis"
             onClick={() => void readWithAi()}
           >
@@ -173,6 +199,11 @@ export function CookPage(p: {
             {tr("cookAiNote")}
           </span>
         </div>
+      )}
+      {p.read && (
+        <p class="rz-da-ki-ergebnis" role="status">
+          {aiNote}
+        </p>
       )}
       {error && (
         <p class="rz-da-fehler" role="alert">

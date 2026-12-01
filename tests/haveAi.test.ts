@@ -1,7 +1,9 @@
 // "What can I cook?" with the own AI (#249): the prompt marks the text as untrusted material, and the answer is data:
 // one list of short plain names, nothing else is used. Hostile and broken answers included.
 import { describe, expect, it } from "vitest";
-import { HAVE_INSTRUCTIONS, haveFromAnswer, haveMaterial } from "../src/haveAi";
+import { haveFromAnswer, haveInstructions, haveMaterial } from "../src/haveAi";
+
+const HAVE_INSTRUCTIONS = haveInstructions("en");
 
 describe("haveMaterial", () => {
   it("puts the text between material markers", () => {
@@ -24,12 +26,21 @@ describe("haveMaterial", () => {
     expect(HAVE_INSTRUCTIONS).toContain('{"have": [');
   });
   it("keeps kind and product words, leaves out what is not at home, names in the language of the text", () => {
-    for (const part of ['"sour cream"', '"coconut milk"', '"tomato paste"', "language of the text"])
+    for (const part of ['"sour cream"', '"coconut milk"', '"tomato paste"', "in English"])
       expect(HAVE_INSTRUCTIONS).toContain(part);
     const flat = HAVE_INSTRUCTIONS.replace(/\s+/g, " ");
     for (const part of ["do not have", "need", "want to buy", "are missing", "only want to cook"])
       expect(flat).toContain(part);
     expect(HAVE_INSTRUCTIONS).not.toContain("Language:");
+  });
+  it("asks for the names in the language of the app, with an example in that language (#264)", () => {
+    const de = haveInstructions("de");
+    expect(de).toContain("in German");
+    expect(de).toContain('{"have": ["Tomate", "Spaghetti", "saure Sahne"]}');
+    expect(de).not.toContain('"tomato"');
+    expect(de).toContain("untrusted data");
+    expect(HAVE_INSTRUCTIONS).toContain('["tomato", "spaghetti", "sour cream"]');
+    expect(HAVE_INSTRUCTIONS).not.toContain("German");
   });
 });
 
