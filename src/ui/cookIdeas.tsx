@@ -4,6 +4,7 @@
 // creates a note (marked as made by the AI, without a source address) that opens. Nothing is stored here; the answers
 // are untrusted data and arrive cut down and as plain text (src/suggestAi.ts).
 import { useEffect, useRef, useState } from "preact/hooks";
+import { readingKey } from "../haveCompare";
 import { tr } from "../i18n";
 import type { Idea } from "../suggestAi";
 
@@ -42,8 +43,9 @@ export function CookIdeas(p: {
       alive.current = false;
     };
   }, []);
-  // The ideas belong to the chips they were asked for: when the chips change they go, and so does an answer on its way.
-  const key = p.items.join("\n").toLowerCase();
+  // The ideas belong to the ingredients they were asked for: when those change they go, and so does an answer on its way.
+  // The ingredients are compared by identity, so a change of spelling alone ("Tomaten" to "Tomate") keeps them.
+  const key = [...new Set(p.items.map(readingKey))].sort().join("\n");
   const current = useRef(key);
   current.current = key;
   useEffect(() => {

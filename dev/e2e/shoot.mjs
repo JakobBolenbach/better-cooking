@@ -2,6 +2,7 @@
 import { chromium } from "playwright-core";
 import fs from "node:fs";
 import path from "node:path";
+import { pagesFor, recipesFor, requireNotes, shootEditor } from "./pages.mjs";
 import { isIgnoredError, isPluginError } from "./errors.mjs";
 
 const ID = "better-cooking";
@@ -28,7 +29,10 @@ async function enablePlugin(page) {
   const status = await page.evaluate(async (id) => {
     const p = app.plugins;
     if (!p.isEnabled()) await p.setEnable(true);
-    if (!p.plugins[id]) await p.enablePluginAndSave(id);
+    // The vault lists the plugin as enabled, so Obsidian loads it by itself once plugins are trusted. Loading it a second
+    // time fails ("Attempting to register an existing view type") and leaves a dead instance, so wait before enabling.
+    for (let i = 0; i < 40 && !p.plugins[id]?._loaded; i++) await new Promise((r) => setTimeout(r, 250));
+    if (!p.plugins[id]?._loaded) await p.enablePluginAndSave(id);
     const pl = p.plugins[id];
     return {
       obsidian: navigator.userAgent.match(/obsidian\/([\d.]+)/)?.[1],
@@ -52,7 +56,7 @@ async function shootObsidianSettings(page, shot, out, tag) {
   }, ID);
   if (!win) {
     await page.waitForTimeout(800);
-    await shot(`${tag}-obsidian-settings-tab`);
+    await shot("obsidian-settings-tab");
     return;
   }
   const w = await win;
@@ -66,34 +70,37 @@ async function shootObsidianSettings(page, shot, out, tag) {
   console.log("shot", file, "(popout window)");
 }
 
-/** One round of pages in the current size and theme. Extend the list here to cover a screen you changed. */
-async function round(page, out, tag) {
+/** One round of pages in the current size and theme. The screens themselves are listed in pages.mjs. */
+async function round(page, out, tag, lang) {
+  const ctx = {
+    page,
+    view: VIEW,
+    shot: async (name) => {
+      const file = path.join(out, `${tag}-${name}.png`);
+      await page.screenshot({ path: file });
+      console.log("shot", file);
+    },
+  };
   const openPage = async (start) => {
     await page.evaluate(([id, s]) => app.plugins.plugins[id].open(s), [ID, start]);
     await page.waitForSelector(VIEW, { state: "visible" });
     await page.waitForTimeout(800);
   };
-  const shot = async (name) => {
-    const file = path.join(out, `${name}.png`);
-    await page.screenshot({ path: file });
-    console.log("shot", file);
-  };
   await page.evaluate(() => {
     app.workspace.leftSplit?.collapse?.();
     app.workspace.rightSplit?.collapse?.();
   });
-  const pages = [
-    ["overview", { page: "overview" }],
-    ["recipe", { recipe: "Recipes/focaccia.md" }],
-    ["shopping", { page: "shopping" }],
-    ["what-to-cook", { page: "cook" }],
-    ["plugin-settings-page", { page: "settings" }],
-  ];
-  for (const [name, start] of pages) {
+  await requireNotes(page, Object.values(recipesFor(lang)));
+  for (const { name, start, after } of pagesFor(lang)) {
     await openPage(start);
-    await shot(`${tag}-${name}`);
+    await ctx.shot(name);
+    await after?.(ctx);
+    // Close what stays open on top (the import dialog), so the next page is seen clean.
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(200);
   }
-  await shootObsidianSettings(page, shot, out, tag);
+  await shootEditor(ctx, openPage, recipesFor(lang).groups);
+  await shootObsidianSettings(page, ctx.shot, out, tag);
   await page.evaluate(() => app.setting?.close());
   await page.waitForTimeout(800);
 }
@@ -123,9 +130,9 @@ export async function shoot({ port, outDir, lang }) {
   // Desktop, light and dark.
   await page.setViewportSize({ width: 1400, height: 900 });
   await page.evaluate(() => app.changeTheme("moonstone"));
-  await round(page, out, "desktop-light");
+  await round(page, out, "desktop-light", lang);
   await page.evaluate(() => app.changeTheme("obsidian"));
-  await round(page, out, "desktop-dark");
+  await round(page, out, "desktop-dark", lang);
 
   // Phone-like: Obsidian's own mobile emulation (mobile CSS classes, Platform.isMobile = true after reload) at 390 px.
   await page.setViewportSize({ width: 390, height: 844 });
@@ -143,9 +150,9 @@ export async function shoot({ port, outDir, lang }) {
   );
   console.log("mobile", JSON.stringify(mobile));
   await page.waitForTimeout(1500);
-  await round(page, out, "phone-light");
+  await round(page, out, "phone-light", lang);
   await page.evaluate(() => app.changeTheme("obsidian"));
-  await round(page, out, "phone-dark");
+  await round(page, out, "phone-dark", lang);
   await page.evaluate(() => app.emulateMobile(false)); // leave the user data clean
 
   const failures = errors.filter((e) => !isIgnoredError(e));
