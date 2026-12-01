@@ -16,6 +16,8 @@ declare module "bc-fixture" {
     shoppingEn: string;
     plan: string;
     planEn: string;
+    stores: string;
+    storesEn: string;
   };
   export default fixture;
 }

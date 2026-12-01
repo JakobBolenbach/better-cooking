@@ -140,6 +140,16 @@ describe("ideas from your AI", () => {
     expect(titles()).toEqual([]);
     expect(g.root.querySelector(".rz-sr")?.textContent).not.toContain("3 ideas");
   });
+  it("keeps the ideas when only the spelling of the chips changes (#264)", async () => {
+    const suggest = vi.fn<CookIdeasApi["suggest"]>(async () => ({ ok: true, ideas: [idea("One")] }));
+    await mount({ suggest });
+    await type("Tomaten, Eier");
+    await g.click("Suggest recipes");
+    await type("Tomate, Ei");
+    expect(titles()).toEqual(["One"]);
+    await type("Tomate, Ei, Butter");
+    expect(titles()).toEqual([]);
+  });
   it("says 1 idea in the singular", async () => {
     await mount({ suggest: async () => ({ ok: true, ideas: [idea("One")] }) });
     await type("cream");
