@@ -48,7 +48,24 @@ const TRAILING = folded([
 /** Words of a sentence about the speaker, not about food: pronouns, verbs, small words. */
 const SENTENCE = folded(
   ["ich", "wir", "du", "hab", "habe", "haben", "hatte", "hätte", "hatten", "noch", "da", "hier", "dazu", "daheim"],
-  ["übrig", "hat", "herum", "liegen", "liegt", "gibt", "es", "ist", "sind", "war", "wäre", "gerade", "grad", "jetzt"],
+  [
+    "übrig",
+    "hat",
+    "herum",
+    "liegen",
+    "liegt",
+    "stehen",
+    "steht",
+    "gibt",
+    "es",
+    "ist",
+    "sind",
+    "war",
+    "wäre",
+    "gerade",
+    "grad",
+    "jetzt",
+  ],
   ["aktuell", "momentan", "auch", "außerdem", "dann", "also", "ähm", "äh", "halt", "eben", "mal", "bitte", "kann"],
   ["rezept", "rezepte", "idee", "ideen", "vorschlag", "heute", "abend", "mittag", "nur", "sonst", "soll", "up"],
   ["vielleicht", "eigentlich", "ja", "genau", "ok", "okay", "so", "was", "irgendwas", "zuhause", "kühlschrank"],
@@ -77,8 +94,8 @@ const NEGATORS = folded(
   ["nothing", "neither", "dont", "doesnt", "havent", "hasnt", "isnt", "arent", "cant", "wont", "nonemore"],
 );
 
-/** "Alles ist alle", "all of it is gone": a summing-up word covers every piece before it, also with "ist"/"is". */
-const SUMMARY = folded(["alles", "beides", "beide", "all", "both", "everything"]);
+/** "Alles ist alle", "everything is gone": a summing-up word covers every piece before it, also with "ist"/"is". */
+const SUMMARY = folded(["alles", "beides", "beide", "both", "everything"]);
 /** Words that follow what they cover ("Eier und Milch sind alle", "the eggs are gone"): they cover the pieces before. */
 const AFTER = folded(["aufgebraucht", "verbraucht", "gone", "empty", "finished", "used"]);
 /** The same, but only at the end of a piece, where only small words follow: "Die Milch ist aus", "Eier sind alle", "Milk is out". */
@@ -96,6 +113,8 @@ const WITHOUT = folded(["ohne", "without"]);
 const POSSESSION = folded(["habe", "hab", "haben", "hat", "gibt", "da", "have", "has", "got"]);
 /** "sind"/"are": a piece with one is a statement of its own ("Im Kühlschrank sind noch Eier"), and "gone" does not reach over it. */
 const BEING_PLURAL = folded(["sind", "waren"], ["are", "were"]);
+/** Words that make a piece a statement of its own although it has no verb of having ("ist noch Käse", "there's rice", "liegen Eier"). */
+const STATING = folded(["noch", "übrig", "liegen", "liegt", "stehen", "steht"], ["still", "left", "there", "theres"]);
 /** "ist"/"is": a "gone" with one is about the one name before it ("Milch ist alle"), not about a list ("Eier und Milch sind alle"). */
 const BEING_SINGULAR = folded(["ist", "war"], ["is", "was"]);
 /** Words of an amount that make a negation say nothing about a name ("nicht viel", "not much"). */
@@ -147,7 +166,9 @@ const ABBREVIATION = new RegExp(
 const LATIN = /\b(?:z\.\s?b\.|e\.\s?g\.|i\.\s?e\.)/giu;
 
 /** What ends a piece: comma, semicolon, "&", "+", "/", "und"/"and", also "sowie", "oder"/"or". */
-const JOIN = /\s*[,;&+/]\s*|\s+(?:und|and|sowie|plus|oder|or|dann|then)\s+/iu;
+const JOIN = /(\s*[,;&+/]\s*|\s+(?:und|and|sowie|plus|oder|or|dann|then)\s+)/iu;
+/** The joins that add to a list ("Eier und Butter"), unlike a comma, which may start a new subject. */
+const ADDS = new Set(["&", "+", "und", "and", "sowie", "plus"]);
 /** What ends a clause, and with it a negation. */
 const RESET = /\s+(?:aber|but|jedoch|however|sondern|dafür|nur|only|instead|stattdessen|though|although|obwohl)\s+/iu;
 
@@ -167,7 +188,7 @@ function kindOf(text: string): {
   at: number;
   possession: boolean;
   much: boolean;
-  plural: boolean;
+  stated: boolean;
   singular: boolean;
   summary: boolean;
 } {
@@ -175,10 +196,11 @@ function kindOf(text: string): {
   const at = words.findIndex((w, i) => MARKERS.has(w) && (!AFTER_END.has(w) || atEnd(words, i)));
   const possession = words.some((w) => POSSESSION.has(w));
   const much = words.some((w) => MUCH.has(w));
-  const plural = words.some((w) => BEING_PLURAL.has(w));
+  const stated = words.some((w) => BEING_PLURAL.has(w) || STATING.has(w));
   const singular = words.some((w) => BEING_SINGULAR.has(w) || w === "fehlt");
-  const summary = words.some((w) => SUMMARY.has(w));
-  if (at < 0) return { kind: "plain", at, possession, much, plural, singular, summary };
+  // "All" sums up only in front ("all of it", "all gone"); in "the milk is all gone" it only strengthens.
+  const summary = words.some((w, i) => SUMMARY.has(w) || (w === "all" && (i === 0 || words[i + 1] === "of")));
+  if (at < 0) return { kind: "plain", at, possession, much, stated, singular, summary };
   const w = words[at];
   const kind: Kind = WANT.has(w)
     ? "want"
@@ -189,7 +211,7 @@ function kindOf(text: string): {
         : MISSING.has(w)
           ? "missing"
           : "not";
-  return { kind, at, possession, much, plural, singular, summary };
+  return { kind, at, possession, much, stated, singular, summary };
 }
 
 const trimmed = (t: string) => t.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
@@ -231,25 +253,46 @@ interface Piece {
   out: boolean;
   /** The piece has a verb of having of its own. */
   possession: boolean;
-  /** The piece says "sind"/"are": a statement of its own that "gone" does not reach over. */
-  plural: boolean;
+  /** The piece says "sind"/"are", "noch"/"still" or "there's": a statement of its own that "gone" does not reach over. */
+  stated: boolean;
+  /** The piece was added to the one before with "und"/"and", "&" or "+", not with a comma: it belongs to that list. */
+  joined: boolean;
+}
+
+/** Is piece `j` a statement of its own, or an addition to one with "und", that a "gone" at piece `t` does not reach over? */
+function standsApart(pieces: Piece[], j: number, t: number, start: number, joinedT: boolean): boolean {
+  // The "und" list the "gone" piece belongs to ("Milch und Mehl sind alle") is no addition to a statement before it.
+  let head = t;
+  if (joinedT) for (head = t - 1; head > start && pieces[head].joined; head--);
+  for (let k = j; k >= start; k--) {
+    if (pieces[k].possession || pieces[k].stated) return true;
+    if (!pieces[k].joined || k >= head) return false;
+  }
+  return false;
 }
 
 /**
  * The pieces of one clause. A negation or need goes on over the pieces after it, and "gone" reaches back over the pieces
- * before it; both stop at a piece with a verb of having of its own ("Nudeln habe ich, Eier sind alle"). A piece without
- * a name does not end it ("äh", "um"); one that says "I do not have" without a name goes on ("Was ich nicht habe, sind
- * Eier"), "nicht viel" does not. "Gone" without a name ("das ist alle", "it's gone") is about the last named piece
- * before it, also in an earlier clause. In a question ("Was kann ich mit Eiern kochen?") what "mit"/"with" names, and
- * the plain pieces and wishes after it, are at home, until a negation, a need or a "gone" ends it.
+ * before it; both stop at a piece with a verb of having of its own ("Nudeln habe ich, Eier sind alle"). For "gone" a
+ * statement without such a verb counts too ("sind"/"are", "noch"/"still", "there's", "liegen"), together with what
+ * "und" adds to it ("sind noch Eier und Butter, Milch und Mehl fehlen" keeps both). "Milch ist alle", "Milch fehlt" in
+ * the singular drop only their own piece after a statement that is not gone itself, a bare list ("Eier und Milch ist
+ * alle") and a summing-up word ("beides", "everything") still reach all the way. A piece without a name does not end it
+ * ("äh", "um"); one that says "I do not have" without a name goes on ("Was ich nicht habe, sind Eier"), "nicht viel"
+ * does not. "Gone" without a name ("das ist alle", "it's gone") is about the last named piece before it, also in an
+ * earlier clause. In a question ("Was kann ich mit Eiern kochen?") what "mit"/"with" names, and the plain pieces and
+ * wishes after it, are at home, until a negation, a need or a "gone" ends it.
  */
 function clausePieces(clause: string, out: Piece[]): void {
   const start = out.length;
   const asking = QUESTION.test(clause);
   let carry = false;
   let withOpen = false;
-  for (const text of clause.split(JOIN)) {
-    const { kind, at, possession, much, plural, singular, summary } = kindOf(text);
+  const parts = clause.split(JOIN);
+  for (let n = 0; n < parts.length; n += 2) {
+    const text = parts[n];
+    const joined = n > 0 && ADDS.has(parts[n - 1].trim().toLowerCase());
+    const { kind, at, possession, much, stated, singular, summary } = kindOf(text);
     const named = nameIn(text) !== "";
     if (kind === "after" && !named && !summary) {
       for (let j = out.length - 1; j >= 0; j--)
@@ -259,32 +302,34 @@ function clausePieces(clause: string, out: Piece[]): void {
         }
     } else if (kind === "after" || kind === "missing") {
       // "Milch ist alle", "Milch fehlt" are about that one name, but only after a statement of its own in the clause
-      // ("sind noch Eier und Butter, Milch ist alle"); a bare list stays one ("Eier und Milch ist alle", as spoken) and
-      // so does a summing-up word ("beides ist alle"). "Sind alle" and "fehlen" always reach back, up to such a statement.
-      const anchored = out.slice(start).some((p) => p.possession || p.plural);
+      // that is still true ("sind noch Eier und Butter, Milch ist alle"); a bare list stays one ("Eier und Milch ist
+      // alle", as spoken) and so does a summing-up word ("beides ist alle"). "Sind alle" and "fehlen" always reach back.
+      const anchored = out.slice(start).some((p) => (p.possession || p.stated) && !p.out);
       const reach = !(singular && anchored && !summary);
-      for (let j = out.length - 1; reach && j >= start && !out[j].possession && !out[j].plural; j--) out[j].out = true;
+      for (let j = out.length - 1; reach && j >= start && !standsApart(out, j, out.length, start, joined); j--)
+        out[j].out = true;
       // The same thing named in an earlier clause ("... mit Milch kochen, aber Milch ist alle") is gone too.
       if (named) for (const p of out) if (fold(nameIn(p.text)) === fold(nameIn(text))) p.out = true;
     }
     const withAt = asking && WITH_WORD.test(` ${text} `) && (kind === "want" || kind === "plain");
     if (withAt) withOpen = true;
+    const piece = { possession, stated, joined };
     if (withAt && kind === "want") {
       // Only what stands after "mit"/"with", up to a negation, a need or "if".
       const tail = text.replace(/^.*?(?:^|\s)(?:mit|with)\s/iu, "");
-      out.push({ text: nameIn(tail, true), out: false, possession, plural });
+      out.push({ text: nameIn(tail, true), out: false, ...piece });
     } else if (kind === "want") {
-      out.push({ text, out: !withOpen, possession, plural });
+      out.push({ text, out: !withOpen, ...piece });
     } else if (kind === "without") {
       // "Nudeln ohne Ei": the noodles are there, the egg is not, and what follows stays under it.
-      out.push({ text: tokensOf(text).slice(0, at).join(" "), out: carry, possession, plural });
+      out.push({ text: tokensOf(text).slice(0, at).join(" "), out: carry, ...piece });
       carry = true;
     } else if (kind === "plain") {
       if (possession) carry = false;
-      out.push({ text, out: carry, possession, plural });
+      out.push({ text, out: carry, ...piece });
     } else {
       withOpen = false;
-      out.push({ text, out: true, possession, plural });
+      out.push({ text, out: true, ...piece });
       if (kind !== "after") carry = named || (possession && !much);
     }
   }
