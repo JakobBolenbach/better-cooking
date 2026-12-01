@@ -2,7 +2,7 @@
 import { AbstractInputSuggest, App as ObsidianApp, normalizePath, Setting, TFolder } from "obsidian";
 import type BetterCookingPlugin from "./main";
 import { DEFAULT_FOLDER, cleanFolder, folderMissing } from "./folder";
-import { storeSecret } from "./secretSave";
+import type { SettingsStore } from "./settingsStore";
 import { tr } from "./i18n";
 
 /** One row: name and description for rendering and search, `render` adds the controls (what it returns is ignored: a
@@ -26,6 +26,8 @@ export interface Group {
 export interface RowContext {
   app: ObsidianApp;
   plugin: BetterCookingPlugin;
+  /** The same store the page "Settings" of the view uses (#250). */
+  store: SettingsStore;
   /** Brings all registered descriptions up to date. */
   refresh: () => void;
   /** Registers a function that refresh() calls. */
@@ -61,15 +63,7 @@ export function folderRow(ctx: RowContext): Row {
 }
 
 /** Input for a secret in Obsidian's secret storage: never shown, only replaced or removed. */
-export function secretRow(
-  ctx: RowContext,
-  id: string,
-  name: string,
-  description: string,
-  placeholder: string,
-  /** Called after a value was saved or removed (`""`). */
-  after?: (value: string) => void,
-): Row {
+export function secretRow(ctx: RowContext, id: string, name: string, description: string, placeholder: string): Row {
   return {
     name,
     desc: description,
@@ -77,13 +71,13 @@ export function secretRow(
       let input: HTMLInputElement | undefined;
       let remove: HTMLElement | undefined;
       const describe = () => {
-        const stored = !!ctx.plugin.secret(id);
+        const stored = ctx.store.secretSaved(id);
         s.setDesc(`${description} ${stored ? tr("setSecretSaved") : tr("setSecretNone")}`);
         if (input) input.placeholder = stored ? tr("setSecretReplace") : placeholder;
         remove?.toggle(stored);
       };
-      const store = (value: string, notice?: string) => {
-        storeSecret(ctx.plugin, id, name, value, after, notice);
+      const store = (value: string) => {
+        ctx.store.setSecret(id, name, value);
         describe();
         ctx.refresh();
       };
@@ -94,7 +88,7 @@ export function secretRow(
         t.inputEl.addEventListener("change", () => {
           const v = t.getValue().trim();
           t.setValue("");
-          if (v) store(v, tr("setSecretStored", { name }));
+          if (v) store(v);
         });
       });
       s.addButton((b) => {
@@ -134,34 +128,4 @@ class FolderSuggest extends AbstractInputSuggest<TFolder> {
     this.close();
     this.chosen();
   }
-}
-
-/** Text area with one entry per line and a warning for lines that are skipped. */
-export function linesRow(
-  ctx: RowContext,
-  name: string,
-  desc: string,
-  placeholder: string,
-  key: "fieldNames" | "extraProperties" | "stores",
-  hints: (text: string) => string[],
-): Row {
-  const p = ctx.plugin;
-  return {
-    name,
-    desc,
-    render: (s) => {
-      const hint = s.descEl.createDiv({ cls: "mod-warning" });
-      const show = (text: string) => hint.setText(hints(text).join(" "));
-      s.addTextArea((t) => {
-        t.setPlaceholder(placeholder)
-          .setValue(p.settings[key])
-          .onChange((v) => {
-            show(v);
-            void p.save({ [key]: v });
-          });
-        t.inputEl.rows = 3;
-      });
-      show(p.settings[key]);
-    },
-  };
 }

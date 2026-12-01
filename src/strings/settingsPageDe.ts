@@ -1,0 +1,25 @@
+// German strings of the page "Settings" in the view (#250): the categories and the texts around them.
+
+export const settingsPageDe = {
+  settingsTitle: "Einstellungen",
+  settingsText: "Alle Optionen von Better Cooking, nach Themen geordnet. Änderungen gelten sofort.",
+  settingsGuided: "Geführt ändern",
+  settingsGuidedHint: "Tippe auf einen Punkt, um nur ihn zu ändern. Gespeichert wird erst, wenn du speicherst.",
+  settingsTabHint: "Alle Einstellungen gibt es auch in der Ansicht von Better Cooking (Menü „Einstellungen“).",
+  setInvalid: "Dieser Wert ist nicht gültig, deshalb wurde er nicht gespeichert.",
+  setOpenOnStartupDesc: "Öffnet die Ansicht von Better Cooking bei jedem Start von Obsidian.",
+  catAi: "KI und Import",
+  catAiDesc: "Wie Rezepte aus Links, Text und Beiträgen hereinkommen und welche KI dabei hilft.",
+  catRecipes: "Rezeptordner und Notizen",
+  catRecipesDesc: "Wo deine Rezepte liegen und wie die Notizen geschrieben werden.",
+  catShopping: "Einkaufsliste und Läden",
+  catShoppingDesc: "Welche Notiz die Einkaufsliste hält und welche Zutaten in welchen Laden gehören.",
+  catPlan: "Wochenplan",
+  catPlanDesc: "Welche Notiz den Wochenplan hält.",
+  catCook: "Kochmodus und Timer",
+  catCookDesc: "Der Gong, wenn ein Timer abläuft.",
+  catLook: "Aussehen und Sprache",
+  catLookDesc: "Sprache, hell oder dunkel und die Farben.",
+  catAdvanced: "Erweitert",
+  catAdvancedDesc: "Start, Neuigkeiten und die Einrichtung noch einmal.",
+} as const;
