@@ -145,6 +145,41 @@ describe("evidenceCheck", () => {
     }
   });
 
+  it("a marker as glue between pieces of text cannot be turned into what it kept apart", () => {
+    const glued: [string, RegExp][] = [
+      ["<(Video 0:01)iframe src=x>", /<iframe/],
+      ["%(Annahme)%", /%%/],
+      ["a:(Video 0:01): b", /::/],
+      ["obsidian(Annahme)://open", /obsidian:/],
+      ["[(Video 0:01)[x]( Annahme)]", /\[\[/],
+      ["`(Annahme)`dv", /``/],
+    ];
+    for (const [g, bad] of glued) {
+      for (const field of ["text", "title", "why"]) {
+        const e = { text: "Ofen", kind: "assumed", why: "x", [field]: g };
+        const [line] = check([e]).steps;
+        expect(line, `${field}: ${g}`).not.toMatch(bad);
+        expect(line.match(/\((?:Video|Annahme)/g), `${field}: ${g}`).toHaveLength(1);
+      }
+    }
+  });
+
+  it("a title that falls together into a marker once its stars are gone is cleaned again", () => {
+    const [line] = check([{ title: "(Vid*eo 0:01)", text: "Ofen", kind: "assumed", why: "x" }]).steps;
+    expect(line).toBe("Ofen (Annahme: x)");
+  });
+
+  it("a bold title at the start of the text becomes the title", () => {
+    expect(check([step({ text: "**Kneten (5 Min.):** Teig kneten." })]).steps[0]).toBe(
+      "**Kneten (5 Min.):** Teig kneten. (Video 0:12)",
+    );
+    expect(check([step({ text: "**Kneten**: Teig kneten." })]).steps[0]).toBe("**Kneten:** Teig kneten. (Video 0:12)");
+    expect(check([step({ title: "Eigener", text: "**Kneten:** Teig." })]).steps[0]).toBe(
+      "**Eigener:** **Kneten:** Teig. (Video 0:12)",
+    );
+    expect(check([step({ text: "**Nur fett**" })]).steps[0]).toBe("\\**Nur fett** (Video 0:12)");
+  });
+
   it("one marker per line, always at the end", () => {
     for (const s of check([step({}), step({ kind: "assumed", why: "a" })]).steps)
       expect(s.match(/\((?:Video|Annahme)/g)).toHaveLength(1);
@@ -247,13 +282,13 @@ describe("evidence-check bundle", () => {
     const version = (JSON.parse(readFileSync(join(__dirname, "../manifest.json"), "utf8")) as { version: string })
       .version;
     expect(code.split("\n")[0]).toMatch(
-      new RegExp(`^// evidence-check for Better Cooking ${version} \\((?:[0-9a-f]{7,}|src-[0-9a-f]{10})\\)$`),
+      new RegExp(`^// evidence-check for Better Cooking ${version} \\([0-9A-Za-z._-]+\\)$`),
     );
     expect(code).toContain("Generated, do not edit. Source: better-cooking src/videoEvidence.ts");
     const input: unknown = JSON.parse(readFileSync(fixture, "utf8"));
     const r = run(["--duration", "45", fixture]) as unknown as Record<string, unknown>;
     expect(r.version).toBe(version);
-    expect(r.source).toMatch(/^([0-9a-f]{7,}|src-[0-9a-f]{10})$/);
+    expect(r.source).toMatch(/^[0-9A-Za-z._-]+$/);
     expect(r).toMatchObject(evidenceCheck(input, { durationSec: 45 }));
     expect(r.counts).toEqual({ total: 6, assumed: 4, seen: 1, heard: 1, dropped: 0 });
     expect(run(["--lang", "en", "--duration", "45"], JSON.stringify(input))).toMatchObject(
@@ -261,10 +296,35 @@ describe("evidence-check bundle", () => {
     );
   });
 
+  it("without git the build names a hash of the sources, and says so", () => {
+    const noGit = join(dir, "no-git.mjs");
+    const script = join(__dirname, "../scripts/build-evidence-check.mjs");
+    // The switch skips git, like a checkout without it.
+    execFileSync(process.execPath, [script, noGit], {
+      env: { ...process.env, EVIDENCE_CHECK_NO_GIT: "1" },
+      stdio: "pipe",
+    });
+    expect(readFileSync(noGit, "utf8").split("\n")[0]).toMatch(/\(src-[0-9a-f]{10}\)$/);
+    const r = JSON.parse(
+      execFileSync("node", [noGit, "--no-duration"], {
+        encoding: "utf8",
+        input: JSON.stringify({ steps: [step({})] }),
+      }),
+    ) as { source: string };
+    expect(r.source).toMatch(/^src-[0-9a-f]{10}$/);
+  });
+
   it("takes the duration only from the argument, not from the JSON", () => {
     const input = JSON.stringify({ durationSec: 600, steps: [step({})] });
     expect(run(["--duration", "5"], input).counts).toMatchObject({ assumed: 1, seen: 0 });
     expect(run(["--duration", "60"], input).counts).toMatchObject({ assumed: 0, seen: 1 });
+  });
+
+  it("takes decimals and floors them", () => {
+    const input = JSON.stringify({ steps: [step({ at: "0:12" })] });
+    expect(run(["--duration", "12.9"], input).durationSec).toBe(12);
+    expect(run(["--duration", "12.9"], input).counts.seen).toBe(1);
+    expect(run(["--duration", "11.9"], input).counts.seen).toBe(0);
   });
 
   it("refuses without --duration unless --no-duration, which assumes every step", () => {
@@ -285,6 +345,8 @@ describe("evidence-check bundle", () => {
       ["--duration", "5", "--lang"],
       ["--duration", "abc"],
       ["--duration", "0"],
+      ["--duration", "0.9"],
+      ["--duration", "1e3"],
       ["--duration", "-3"],
       ["--duration"],
       ["--duration", "5", "a.json", "b.json"],

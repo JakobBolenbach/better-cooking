@@ -9,7 +9,7 @@
 import esbuild from "esbuild";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -36,8 +36,8 @@ for (let i = 0; i < args.length; i++) {
     if (lang !== "de" && lang !== "en") fail(2, "--lang must be de or en");
   } else if (a === "--duration") {
     const v = args[++i];
-    duration = /^\\d+$/.test(v ?? "") ? Number(v) : NaN;
-    if (!(duration > 0)) fail(2, "--duration needs the video length in whole seconds, above 0");
+    duration = /^\\d+(\\.\\d+)?$/.test(v ?? "") ? Math.floor(Number(v)) : NaN;
+    if (!(duration > 0)) fail(2, "--duration needs the video length in seconds (decimals are floored), at least 1");
   } else if (a === "--no-duration") noDuration = true;
   else if (a.startsWith("-")) fail(2, "unknown argument " + a);
   else if (file === undefined) file = a;
@@ -72,14 +72,28 @@ const build = (define, banner) =>
     banner: banner ? { js: banner } : undefined,
   });
 
-/** Short git SHA of the checkout, or a hash of the source files that went into the bundle (no git, e.g. a zip). */
+/**
+ * `git describe --always --dirty` of the checkout (a short SHA, or a tag description); with uncommitted changes, and
+ * without git (a zip, no git on the PATH, or EVIDENCE_CHECK_NO_GIT set, for the test) a hash of the source files that went into the bundle is added or used.
+ */
 function sourceId(inputs) {
+  const h = createHash("sha256");
+  for (const f of Object.keys(inputs).sort()) {
+    const path = resolve(root, f);
+    if (existsSync(path) && statSync(path).isFile()) h.update(f).update(readFileSync(path));
+  }
+  const hash = `src-${h.digest("hex").slice(0, 10)}`;
+  if (process.env.EVIDENCE_CHECK_NO_GIT) return hash;
   try {
-    return execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: root, encoding: "utf8", stdio: "pipe" }).trim();
+    const d = execFileSync("git", ["describe", "--always", "--dirty"], {
+      cwd: root,
+      encoding: "utf8",
+      stdio: "pipe",
+    }).trim();
+    if (!d) return hash;
+    return d.endsWith("-dirty") ? `${d}-${hash}` : d;
   } catch {
-    const h = createHash("sha256");
-    for (const f of Object.keys(inputs).sort()) h.update(f).update(readFileSync(resolve(root, f)));
-    return `src-${h.digest("hex").slice(0, 10)}`;
+    return hash;
   }
 }
 

@@ -10,6 +10,7 @@ import {
   withoutAssumptionSentence,
 } from "../src/assumptionState";
 import { fingerprints, formatHash } from "../src/fingerprint";
+import { readersAgree } from "../src/noteText";
 import { DEFAULT_FORMAT, FIELD_PRESETS, type NoteFormat } from "../src/noteFormat";
 
 const EN: NoteFormat = { lang: "en", fields: FIELD_PRESETS.en };
@@ -214,8 +215,8 @@ describe("assumptionResult", () => {
     expect(assumptionResult("fehler", "2 von 3 Schritten angenommen.", confirmed).state).toBe("fehler");
   });
 
-  it("a textless teilweise (a processor always gives a reason, so none means the assumptions) is lifted by a confirmation", () => {
-    expect(assumptionResult("teilweise", "", confirmed)).toEqual({ state: "fertig", error: "" });
+  it("a textless teilweise (an old note, other causes possible) is not lifted, not even by a confirmation", () => {
+    expect(assumptionResult("teilweise", "", confirmed)).toEqual({ state: "teilweise", error: "" });
     expect(assumptionResult("teilweise", "Zu lang.", confirmed)).toEqual({ state: "teilweise", error: "Zu lang." });
   });
 
@@ -256,5 +257,33 @@ describe("dropForeignConfirmation", () => {
     const crlf = note(FM).replace(/\n/g, "\r\n");
     expect(dropForeignConfirmation(crlf)).not.toMatch(/import_hash/);
     expect(dropForeignConfirmation(crlf)).toContain("\r\n");
+  });
+
+  it("keeps skipping a block value with blank lines, and keeps the blank line before the next key", () => {
+    const text = note("import_hash: |\n  v1;steps:abc\n\n  more\n\nimport: teilweise\nstatus: x");
+    const out = dropForeignConfirmation(text);
+    expect(out).not.toMatch(/import_hash|v1;steps|more/);
+    expect(out).toContain("\n\nimport: teilweise\nstatus: x");
+  });
+
+  it("serves the lenient reader too: a closing line like '--- ' hides nothing", () => {
+    const text = `---\ntyp: rezept\nimport: teilweise\nannahmen_bestaetigt: "v1;steps:abc"\n--- \nimport_hash: "v1;steps:abc"\n---\n# Pizza\n\n## Schritte\n1. A. (Annahme)\n`;
+    expect(readersAgree(text)).toBe(false);
+    const out = dropForeignConfirmation(text);
+    expect(out).not.toMatch(/annahmen_bestaetigt|import_hash/);
+    expect(out).toContain("import: teilweise");
+    expect(out).toContain("1. A. (Annahme)");
+  });
+});
+
+describe("readers that disagree", () => {
+  it("make a confirmation invalid", () => {
+    const base = note("import: teilweise");
+    const h = stepsHash(base);
+    const ok = note(`annahmen_bestaetigt: "v1;steps:${h}"`);
+    expect(assumptionInfo(ok, DE).confirmed).toBe(true);
+    const odd = ok.replace("\n---\n# Pizza", "\n--- \n# Pizza");
+    expect(readersAgree(odd)).toBe(false);
+    expect(assumptionInfo(odd, DE).confirmed).toBe(false);
   });
 });

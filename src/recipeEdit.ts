@@ -7,7 +7,7 @@ import { keyFor, NOTE_WORDS, type FieldId, type NoteFormat } from "./noteFormat"
 import { draftOfText, normalizeDraft, type RecipeDraft } from "./recipeDraft";
 import type { Key } from "./i18n";
 import { parseRecipe, readFrontmatter, sectionKey } from "./parse";
-import { joinNote, noteLangOf, readHead, setValue, splitNote, type Section } from "./noteText";
+import { joinNote, noteLangOf, readHead, readersAgree, setValue, splitNote, type Section } from "./noteText";
 import { keyFactsLine, yaml } from "./recipeNote";
 import { LIMITS } from "./schemaorg";
 import { diffSection, type Want } from "./sectionDiff";
@@ -183,13 +183,6 @@ const fmValue = (f: Field, d: RecipeDraft): string => {
   const v = d[f as "result" | "servings" | "timeActive" | "timeTotal" | "category"];
   return v === undefined ? "" : typeof v === "number" ? String(v) : yaml(v);
 };
-
-/** Do the frontmatter readers of the editor (splitNote and parse.ts) agree where the frontmatter ends? */
-function readersAgree(text: string): boolean {
-  const note = splitNote(text);
-  const body = joinNote(null, note.head, note.sections, "\n");
-  return body.replace(/^\n+/, "") === readFrontmatter(text).bodyText.replace(/^\n+/, "");
-}
 
 /** A new section goes in its place of Ingredients, Steps, Tips relative to the sections the note has. */
 function insertSection(sections: Section[], s: Section): void {

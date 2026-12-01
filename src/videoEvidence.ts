@@ -54,15 +54,16 @@ const FALLBACK_WHY: Record<NoteLang, { gone: string; none: string }> = {
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
 /**
- * One line of untrusted text: invisible characters out, all white space one space, defused, then the markers out
- * (in that order, so a marker split by a line break, a tab or a no-break space cannot survive), cut at `max`.
+ * One line of untrusted text: invisible characters out, all white space one space, then the markers out, then
+ * defused, cut at `max`. The markers go before the defusing: text around a marker can be glue that the defusing would
+ * only break after the removal (`<(Video 0:01)iframe>` must not become `<iframe>`).
  */
 function clean(v: unknown, max: number): string {
   if (typeof v !== "string") return "";
   const t = cutText(v, max * 4)
     .replace(/\p{Cf}+/gu, "")
     .replace(/\s+/g, " ");
-  return cutText(stripMarkers(defuseInline(t)), max).trim();
+  return cutText(defuseInline(stripMarkers(t)), max).trim();
 }
 
 /** A leading list number, marker or checkbox the AI added: the routine writes the number itself. */
@@ -76,15 +77,26 @@ function noLead(s: string): string {
 }
 
 /** A reason sits inside the marker's brackets, so no brackets of its own. */
-const cleanWhy = (v: unknown): string => clean(v, MAX_WHY).replace(/[()]/g, " ").replace(/\s+/g, " ").trim();
+const cleanWhy = (v: unknown): string =>
+  stripMarkers(clean(v, MAX_WHY).replace(/[()]/g, " ").replace(/\s+/g, " ")).trim();
 
 const kindOf = (v: unknown): EvidenceKind => (v === "seen" || v === "heard" ? v : "assumed");
 
+/** A bold title at the start of a text, `**Kneten (5 Min.):** …` or `**Kneten**: …`, with what follows it. */
+const BOLD_LEAD = /^\*\*([^*]+?)(?::\*\*|\*\*:)\s*(.+)$/;
+
 /** The step as the line it becomes: bold title if there is one, else the text made safe at the line start. */
 function lineOf(entry: Record<string, unknown>): string {
-  const text = noLead(clean(entry.text, MAX_TEXT));
+  let text = noLead(clean(entry.text, MAX_TEXT));
+  let title = noLead(clean(entry.title, MAX_TITLE));
+  const lead = title ? null : BOLD_LEAD.exec(text);
+  if (lead) {
+    title = lead[1];
+    text = noLead(lead[2]);
+  }
   if (!text) return "";
-  const title = cleanTitle(noLead(clean(entry.title, MAX_TITLE)));
+  // Cleaning the title takes characters out, which can join pieces of a marker: the markers go once more.
+  title = stripMarkers(cleanTitle(title));
   return title ? `**${title}:** ${text}` : escapeStart(text);
 }
 

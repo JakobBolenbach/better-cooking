@@ -10,7 +10,7 @@ import { readMarkers } from "./evidenceMarkers";
 import { readField, type ImportState, type NoteFormat, type NoteLang } from "./noteFormat";
 import { filledSteps } from "./prepCheck";
 import { parseRecipe, readFrontmatter } from "./parse";
-import { joinNote, splitNote } from "./noteText";
+import { joinNote, readersAgree, splitNote } from "./noteText";
 
 /** Names of the confirmation field; the value format is the one of `import_hash` (ADR 0006), only the `steps` entry. */
 export const CONFIRM_FIELDS = { de: "annahmen_bestaetigt", en: "assumptions_confirmed" } as const;
@@ -94,7 +94,8 @@ export function assumptionInfo(text: string, format: NoteFormat): AssumptionInfo
   const assumed = steps.filter((s) => readMarkers(s.text).assumed).length;
   const present = assumed > 0;
   const fm = readFrontmatter(text).fm;
-  const confirmed = present && isConfirmed(text, format, fm, recipe);
+  // Two readers of the frontmatter that disagree where it ends cannot vouch for the field: not confirmed.
+  const confirmed = present && readersAgree(text) && isConfirmed(text, format, fm, recipe);
   return {
     total: steps.length,
     assumed,
@@ -113,8 +114,8 @@ export const confirmationFieldValue = (text: string, format: NoteFormat): string
  * The import state and reason line a note gets for its assumption part. `state` and `error` are what the note has now.
  * - "offen" is never touched, an unknown state neither.
  * - Pending assumptions: "fertig" becomes "teilweise" ("fehler" stays), the plugin's sentence is last in the line.
- * - Otherwise the plugin's sentence goes; "teilweise" becomes "fertig" if no other reason remains and either the
- *   sentence was there or the assumptions are confirmed (a processor's "teilweise" without text came from them).
+ * - Otherwise the plugin's sentence goes; "teilweise" becomes "fertig" only if that sentence was there and no other
+ *   reason remains (a "teilweise" without text may have other causes, an old note for one).
  */
 export function assumptionResult(
   state: ImportState | undefined,
@@ -126,29 +127,49 @@ export function assumptionResult(
     return { state: state === "fehler" ? "fehler" : "teilweise", error: withAssumptionSentence(error, info.sentence) };
   }
   const rest = withoutAssumptionSentence(error);
-  // A "teilweise" of a processor always carries a reason (import contract): one without text has no other cause than
-  // the assumptions, so a confirmation lifts it like the plugin's own sentence.
-  const lifted = state === "teilweise" && rest === "" && (info.confirmed || hasAssumptionSentence(error));
+  const lifted = state === "teilweise" && rest === "" && hasAssumptionSentence(error);
   return { state: lifted ? "fertig" : state, error: hasAssumptionSentence(error) ? rest : error };
+}
+
+/** Lines of a frontmatter block without the keys in `keys` and their continuation lines (list items, indented lines, block values with blank lines). */
+function withoutKeys(lines: string[], keys: Set<string>): string[] {
+  const out: string[] = [];
+  const continuation = (l: string | undefined) => l !== undefined && /^(\s+\S|-\s)/.test(l);
+  let skipping = false;
+  lines.forEach((line, i) => {
+    const key = /^([A-Za-z_][\w-]*):/.exec(line)?.[1];
+    if (key !== undefined) skipping = keys.has(key);
+    else if (skipping && line.trim() === "") {
+      // A blank line belongs to a block value if the next line that has text is indented.
+      skipping = continuation(lines.slice(i + 1).find((l) => l.trim() !== ""));
+    } else if (skipping && !continuation(line)) skipping = false;
+    if (!skipping) out.push(line);
+  });
+  return out;
 }
 
 /**
  * A note or proposal that a processor wrote never carries a valid confirmation or fingerprint: the plugin trusts those
  * two fields only if it wrote them itself. Returns the text without the confirmation field (either name) and without
  * the fingerprint field (`importHashField`, the name in the settings, and `import_hash`), with their continuation
- * lines; the text itself if there is nothing to drop. Part B calls it when such a note arrives.
+ * lines; the text itself if there is nothing to drop. Both readers of the frontmatter are served: the strict one (the
+ * block ends at a line `---`) and the lenient one (it ends at the first line that starts with `---`, as `--- ` or
+ * `----`), so a field cannot hide from one of them. Part B calls it when such a note arrives.
  */
 export function dropForeignConfirmation(text: string, importHashField = "import_hash"): string {
-  const { fm, head, sections } = splitNote(text);
-  if (!fm) return text;
   const keys = new Set([CONFIRM_FIELDS.de, CONFIRM_FIELDS.en, importHashField, "import_hash"]);
-  const out: string[] = [];
-  let skipping = false;
-  for (const line of fm) {
-    const key = /^([A-Za-z_][\w-]*):/.exec(line)?.[1];
-    if (key !== undefined) skipping = keys.has(key);
-    else if (skipping && !/^(\s+\S|-\s)/.test(line)) skipping = false;
-    if (!skipping) out.push(line);
+  const bom = text.startsWith("\uFEFF") ? "\uFEFF" : "";
+  const lines = text.slice(bom.length).split("\n");
+  let next = text;
+  if (lines[0].replace(/\r$/, "") === "---") {
+    const end = lines.findIndex((l, i) => i > 0 && l.startsWith("---"));
+    if (end > 0) {
+      const kept = withoutKeys(lines.slice(1, end), keys);
+      if (kept.length !== end - 1) next = bom + [lines[0], ...kept, ...lines.slice(end)].join("\n");
+    }
   }
-  return out.length === fm.length ? text : joinNote(out, head, sections, text.includes("\r\n") ? "\r\n" : "\n");
+  const { fm, head, sections } = splitNote(next);
+  if (!fm) return next;
+  const out = withoutKeys(fm, keys);
+  return out.length === fm.length ? next : joinNote(out, head, sections, next.includes("\r\n") ? "\r\n" : "\n");
 }
