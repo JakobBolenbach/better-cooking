@@ -31,7 +31,14 @@ function lineFacts(l: LineView): string {
     : l.seen && !l.offer
       ? tr("priceSeenOn", { date: shortDate(l.seen) })
       : "";
-  return [l.brand, l.label ? tr("shopPlanFor", { item: l.label }) : "", offer, l.appOnly ? tr("priceApp") : "", age]
+  return [
+    l.need ? tr("shopPlanNeed", { amount: l.need }) : "",
+    l.brand,
+    l.label ? tr("shopPlanFor", { item: l.label }) : "",
+    offer,
+    l.appOnly ? tr("priceApp") : "",
+    age,
+  ]
     .filter(Boolean)
     .join(" · ");
 }

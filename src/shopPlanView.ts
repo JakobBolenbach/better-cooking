@@ -19,6 +19,8 @@ export interface LineView {
   brand?: string;
   /** For a priced pack: how many and which ("2 x 1 l"). */
   packs?: { count: number; pack: string };
+  /** The list's amount, when the title shows the packs instead and the amount differs. */
+  need?: string;
   /** The price is the one of a general item in the price book ("Mehl" for "Weizenmehl"). */
   label?: string;
   from?: string;
@@ -94,6 +96,7 @@ function lineView(l: PlanLine): LineView {
     price: l.price,
     ...(l.brand ? { brand: l.brand } : {}),
     ...(packs ? { packs } : {}),
+    ...(packs && amount && amount !== packs.pack ? { need: amount } : {}),
     ...(l.label ? { label: l.label } : {}),
     ...(l.from ? { from: l.from } : {}),
     ...(l.until ? { until: l.until } : {}),
