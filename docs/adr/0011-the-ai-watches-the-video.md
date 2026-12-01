@@ -52,26 +52,32 @@ The AI watches the video where it can do so reliably and within ADR 0005. Each w
    - a timestamp must lie within the video;
    - a "seen" step without a timestamp becomes an assumption.
 
-   Where this runs: in stage 1 the check is a small tested script shipped with the routine's skill, because only the routine knows the video's duration. The plugin checks marker syntax only and treats everything a processor writes as untrusted data. In the plugin's own stages the same check runs in the plugin as a pure function.
+   Where this runs: in stage 1 the check runs in the routine, because only the routine knows the video's duration. There is one source: the pure evidence-check module lives in the plugin repository, with its tests and fixtures. A build script emits a standalone copy (with a version note) that the routine's skill ships. The plugin checks marker syntax only and treats everything a processor writes as untrusted. In the plugin's own stages the same module runs in the plugin.
 
    The markers are part of the step text, so the fingerprint ([ADR 0006](0006-hand-edits-and-the-import-fingerprint.md)) covers them like any text. The video is never stored in the vault. Frames may be kept later as step images (#172).
 
-   **State from content.** One pure function, `stateFromContent` (name for the implementation), derives the import state of a note from its content:
-   - gaps as `closeUnimproved` (`src/improve.ts`) finds them today (missing ingredients or steps);
-   - plus assumed steps, found by the markers, with the reason "n of m steps assumed";
-   - minus the assumptions reason if a valid confirmation exists (below).
+   **The assumption part of the state.** Existing state logic and stored reasons stay as they are (processor reasons, "too long, cut", fetch-again reasons). Only the assumption part belongs to the plugin. One pure function, `assumptionState` (working name), finds the assumed steps by the markers and builds "n of m steps assumed" from its own fixed, localized sentence. The rule:
+   - assumptions present and no valid confirmation: the state is at least `teilweise` and the plugin's sentence is in `import_fehler`;
+   - valid confirmation: the plugin removes exactly its own sentence (a template match on text it generated), and the state becomes `fertig` only if no other reason remains.
 
-   Any other reason still makes the note `teilweise`. The decision is by content, never by the text of `import_fehler`.
+   Processors do not write the assumption reason; the plugin adds it ([import-contract.md](../import-contract.md) says so). The recipe page derives the assumption part only for display and for the button, and never overwrites the stored state of other notes.
 
-   **Confirming the assumptions.** The recipe page shows a button "Assumptions are right" when the derived state is `teilweise` and the assumptions are among the reasons. If other gaps exist too, the button still confirms the assumptions, and the state stays `teilweise` for the other reasons; the page says so. One click writes, in one compare-and-set that compares the steps hash and requires that no improvement is busy (Undo is offered like for other writes):
-   - the frontmatter field `annahmen_bestaetigt` in a German note, `assumptions_confirmed` in an English one (an own name is possible; the same value format in both). Its value is the steps hash of the current text, in the format of ADR 0006: `"v1;steps:0p7a"`;
-   - `import` and `import_fehler` follow from the derived state, written as `refetch.ts` writes them (an empty `import_fehler` stays as an empty value).
+   **Confirming the assumptions.** The recipe page shows a button "Assumptions are right" when assumptions are present and not confirmed. If other reasons remain, the button still confirms the assumptions, the state stays `teilweise` for the other reasons, and the page says so. One click writes, in one compare-and-set that compares the steps hash and requires that no improvement is busy (Undo is offered like for other writes):
+   - the frontmatter field `annahmen_bestaetigt` in a German note, `assumptions_confirmed` in an English one (an own name is possible; the same value format in both). Its value is the steps hash of the current text in the format of ADR 0006: `"v1;steps:0p7a"`;
+   - `import` and `import_fehler` as the rule above gives them, written as `refetch.ts` writes them (an emptied `import_fehler` stays as an empty value).
 
-   **Read rule.** A confirmation is valid if and only if the field is present and either its value equals the steps hash of the current text (`fingerprints(text).steps`) or the steps are hand-edited according to `import_hash`. So it does not depend on every writer keeping it in sync: a merge, `closeUnimproved`, Undo and the recipe page all call `stateFromContent`. A stale field is simply invalid and may be cleaned up on the next plugin write. The field joins the migration and pin obligations of ADR 0006 (`tests/fingerprintFormat.test.ts`).
+   **Read rule.** A confirmation is valid if and only if `readStored(field).hashes.steps` equals the steps hash of the current text (`fingerprints(text).steps`) or equals the `steps` entry of `import_hash`.
+   - Confirm without earlier edits: both are equal. Later hand edits keep it valid through `import_hash`. A merge that replaces the steps changes `import_hash.steps`, so the confirmation is permanently invalid and the user confirms again.
+   - If the user hand-edited the steps before confirming, the field stores the current text's hash, and a further edit then needs a new confirm. That is acceptable.
+   - An unknown version (`v2;…`) is invalid and never overwritten, as in ADR 0006.
+   - A stale field is harmless and is never cleaned up.
+   - The field joins the migration and pin obligations of ADR 0006 (`tests/fingerprintFormat.test.ts`).
 
-   The markers stay in the step text as the honest record. Confirmed does not mean seen: the marker still says `(Annahme: …)`, and the page shows a quiet "confirmed" note instead of the warning. Processors never write or copy the field ([import-contract.md](../import-contract.md) gets this line). A copied field is harmless: its hash does not match. A translation and "proposal saved as a recipe" do not carry the field.
+   Merge, `closeUnimproved`, Undo and the recipe page all use `assumptionState`, so validity never depends on every writer keeping the field in sync.
 
-   **This amends [ADR 0007](0007-improvements-arrive-as-proposals.md).** The state of a note after applying a proposal or closing a job is derived by `stateFromContent`; it is no longer copied blindly from the proposal's `import`.
+   The markers stay in the step text as the honest record. Confirmed does not mean seen: the marker still says `(Annahme: …)`, and the page shows a quiet "confirmed" note instead of the warning. Processors never write or copy the field. A copied field counts only if it matches these hashes, which a processor cannot know in advance for the note's own steps. A translation and "proposal saved as a recipe" do not carry the field.
+
+   **This amends [ADR 0007](0007-improvements-arrive-as-proposals.md), narrowly.** The state of a note after applying a proposal or closing a job is the proposal's state plus or minus the assumption part; everything else is taken as before.
 
 3. **Own AI in the plugin (stage 2), without downloading from platforms.** The order is fixed:
    - (a) **YouTube link to Gemini:** a second request path to Gemini's own API with the same key. Only the link goes to Google. The smallest step, no file handling, works on phones.
@@ -89,7 +95,7 @@ The AI watches the video where it can do so reliably and within ADR 0005. Each w
   - The cloud environment needs the CDN addresses of Instagram and TikTok on its list of allowed domains, plus the optional Gemini key as a network secret. The user sets both up once (guide in the user guide).
 - The evidence check, the markers and the request builders are pure functions with tests. The app (#16) can use them unchanged. Only the download and the request go through `requestUrl`.
 - The setup is a real hurdle: processor routine, Apify, allowed domains, Gemini key. Stage 1 therefore ships with the in-plugin explanation above. For the later app (#16) this complexity has to be taken away from normal users; that is decided anew when the app is designed, and nothing here prepares it beyond keeping the logic in pure functions.
-- The implementation pull request updates "What the plugin writes" in `docs/architecture.md` (the field `annahmen_bestaetigt` / `assumptions_confirmed` and the confirm write), `docs/import-contract.md` and `docs/recipe-format.md`.
+- Docs still to update in the implementation pull request: `docs/architecture.md` ("What the plugin writes"), `docs/recipe-format.md`.
 - Stage 2 adds a request path (Gemini's own API: `…/v1beta/models/{model}:generateContent`) and a new kind of import (video file). Both are listed in the README before they ship.
 - Music-only reels with fast cuts will still leave some steps assumed. That is honest, and the markers say so.
 - Risks:

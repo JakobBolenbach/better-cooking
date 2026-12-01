@@ -32,7 +32,7 @@ Exactly one note in the recipe folder in the [recipe note format](recipe-format.
   ```
 
 - no `import_hash` field: it belongs to the plugin (a fingerprint of what the plugin imported, see the [recipe format](recipe-format.md)). Do not write it and do not copy it from an example note; a wrong value would make the plugin read your note as edited by hand or not as edited at all,
-- no `annahmen_bestaetigt` / `assumptions_confirmed` field: it records that the owner confirmed the assumed steps of a video recipe ([ADR 0011](adr/0011-the-ai-watches-the-video.md)) and belongs to the plugin. Never write it and never copy it from another note; a copied field is harmless, because it counts only if its value equals the hash of the note's steps,
+- no `annahmen_bestaetigt` / `assumptions_confirmed` field and no reason about assumed steps in `import_fehler`: both belong to the plugin ([ADR 0011](adr/0011-the-ai-watches-the-video.md)). Mark assumed steps in the step text only. The field records that the owner confirmed them; never write it and never copy it from another note. A copied field counts only if its value matches the hash of the note's steps, which a processor cannot know in advance for the note's own steps,
 - optionally `import_weg: processor` (`import_via: processor`): how the recipe was read, shown on the recipe page as "Read by Claude or GitHub". Not needed: a note with `auftrag` and no such field is shown the same way, so a routine does not have to change. The plugin sets the field itself when it writes a note from your proposal ([ADR 0008](adr/0008-record-how-a-recipe-was-read.md)); other values (`page`, `rules`, `ai`) are the plugin's,
 - images in `Bilder/` (`<recipe> Titelbild.webp`, `<recipe> Bild N.webp`), optionally `<recipe> Ablauf.svg`.
 
