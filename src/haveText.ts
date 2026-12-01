@@ -12,11 +12,20 @@
 // the clause); a piece that says what the user wants to cook ("ich möchte Lasagne machen") is no item either. A negation
 // before a name goes on over the following pieces up to "aber"/"but" or the end of the sentence.
 // Typos are corrected only against the words of the user's own recipes (`correctTypos`).
-import { AMOUNT_WORDS, FILLER_WORDS, PACKAGING_WORDS, PREPOSITIONS, normalize } from "./ingredientWords";
+import {
+  AMOUNT_WORDS,
+  FILLER_WORDS,
+  MEASURE_ABBREVIATIONS,
+  MEASURE_WORDS,
+  PACKAGING_WORDS,
+  PREPOSITIONS,
+  USE_WORDS,
+  normalize,
+} from "./ingredientWords";
 import { TIN_UNITS } from "./aisleWords";
 import { CONTAINER_UNITS } from "./containerSize";
 import { UNIT_WORDS as KEY_UNITS } from "./ingredientKey";
-import { COUNT_ABBREVIATIONS, SHORT_UNITS, UNIT_FORMS } from "./units";
+import { EXTRA_UNITS, UNITS, UNIT_FORMS } from "./units";
 
 const fold = (w: string) => normalize(w.replace(/['’`´]/g, ""));
 const folded = (...lists: string[][]) => new Set(lists.flat().map(fold));
@@ -24,14 +33,14 @@ const folded = (...lists: string[][]) => new Set(lists.flat().map(fold));
 /** Words of a sentence about the speaker, not about food: pronouns, verbs, small words. */
 const SENTENCE = folded(
   ["ich", "wir", "du", "hab", "habe", "haben", "hatte", "hätte", "hatten", "noch", "da", "hier", "dazu", "daheim"],
-  ["übrig", "herum", "liegen", "liegt", "gibt", "es", "ist", "sind", "war", "wäre", "gerade", "grad", "jetzt"],
+  ["übrig", "hat", "herum", "liegen", "liegt", "gibt", "es", "ist", "sind", "war", "wäre", "gerade", "grad", "jetzt"],
   ["aktuell", "momentan", "auch", "außerdem", "dann", "also", "ähm", "äh", "halt", "eben", "mal", "bitte", "kann"],
   ["rezept", "rezepte", "idee", "ideen", "vorschlag", "heute", "abend", "mittag", "nur", "sonst", "soll", "up"],
   ["vielleicht", "eigentlich", "ja", "genau", "ok", "okay", "so", "was", "irgendwas", "zuhause", "kühlschrank"],
   ["i", "ive", "im", "we", "you", "have", "has", "had", "got", "still", "left", "leftover", "leftovers", "remaining"],
   ["over", "there", "theres", "is", "are", "was", "were", "it", "its", "just", "only", "maybe", "perhaps"],
   ["um", "uh", "well", "yes", "please", "recipe", "recipes", "idea", "ideas", "today", "tonight", "dinner", "lunch"],
-  ["something", "anything", "what", "to", "for", "home", "fridge", "pantry", "cupboard", "kitchen", "now", "right"],
+  ["something", "anything", "what", "home", "fridge", "pantry", "cupboard", "kitchen", "now", "right"],
   ["currently", "took", "take"],
 );
 
@@ -62,18 +71,35 @@ const MISSING = folded(["fehlt", "fehlen", "missing"]);
 /** "ohne"/"without": what comes before them still counts, what follows does not. */
 const WITHOUT = folded(["ohne", "without"]);
 
+/** A piece with its own verb of having stops a negation or "gone" that reaches over it ("Nudeln habe ich, Eier sind alle"). */
+const POSSESSION = folded(["habe", "hab", "haben", "hat", "gibt", "da", "have", "has", "got"]);
+/** Words of an amount that make a negation say nothing about a name ("nicht viel", "not much"). */
+const MUCH = folded(["viel", "viele", "much", "many", "mehr", "lot", "lots", "enough", "genug"]);
+/** "Was kann ich mit Eiern kochen?": the words after "mit" are what is at home. */
+const QUESTION = /\b(?:was\s+(?:kann|könnte|soll)\s+ich|what\s+(?:can|could|should)\s+i)\b/iu;
+const WITH_WORD = /\s(?:mit|with)\s/iu;
+
 /** Everything that decides a piece and is no part of a name. */
 const MARKERS = new Set([...WANT, ...NEED, ...NEGATORS, ...AFTER, ...MISSING, ...WITHOUT]);
 
 /** Articles, number words, filler and packaging: words of an amount. */
-const AMOUNT = folded(AMOUNT_WORDS, FILLER_WORDS, PACKAGING_WORDS, TIN_UNITS, CONTAINER_UNITS);
+const AMOUNT = folded(
+  AMOUNT_WORDS,
+  FILLER_WORDS,
+  MEASURE_WORDS,
+  MEASURE_ABBREVIATIONS,
+  PACKAGING_WORDS,
+  TIN_UNITS,
+  CONTAINER_UNITS,
+);
 
 /** Units of an amount; dropped in front of a name ("500 g Mehl", "2 cloves garlic"), at the end only for "cloves" and "Zehen". */
-const UNIT_WORDS = new Set([...KEY_UNITS, ...folded(Object.keys(UNIT_FORMS), SHORT_UNITS, COUNT_ABBREVIATIONS)]);
+const UNIT_WORDS = new Set([...KEY_UNITS, ...folded(Object.keys(UNIT_FORMS), EXTRA_UNITS)]);
 /** Units that are also a thing of their own when they stand last ("I have cloves"). */
 const NOUN_UNITS = folded(["clove", "cloves", "zehe", "zehen"]);
 
-const PREPOSITION_WORDS = folded(PREPOSITIONS);
+/** Where an ingredient name ends: prepositions and words of use ("Tomaten aus der Dose", "beef for the burgers"). */
+const PREPOSITION_WORDS = folded(PREPOSITIONS, USE_WORDS);
 
 const NUMBER = /^[\d½¼¾⅓⅔][\d.,/½¼¾⅓⅔-]*[\p{L}]{0,3}$/u;
 
@@ -83,10 +109,21 @@ const PLACE =
 
 /** Phrases without an item, taken out first ("ich weiß nicht", "not sure"), and phrases that are one word ("ran out of"). */
 const NO_ITEM = /\b(?:weiß\s+(?:ich\s+)?nicht|keine\s+ahnung|not\s+sure|no\s+idea|(?:do\s?n['’]?t|dont)\s+know)\b/giu;
+/** "Milch muss weg", "has to go", "need to use up": something that is there and must be used. */
+const MUST_GO =
+  /\b(?:muss|müssen|must|(?:has|have|needs?)\s+to)\s+(?:weg|(?:verbraucht|aufgebraucht|gegessen)\s+werden|(?:be\s+)?(?:used|eaten)(?:\s+up)?|use\s+(?:it\s+|them\s+)?up|go)\b/giu;
 const RAN_OUT = /\b(?:ran|run|running|are|is|am|i['’]?m|we['’]?re|have|has|had)\s+out\s+of\b/giu;
 const GET_MORE = /\b(?:get|pick\s+up|grab)\s+more\b/giu;
-/** Abbreviations with a period: it ends no sentence ("2 EL. Mehl", "3 Stk. Eier", "ca. 500 g", "z. B."). */
-const ABBREVIATION = /\b(ca|el|tl|stk|stck|pck|pkg|pcs|evtl|ggf|bzw|etc|dr|tbsp|tsp|oz|lb)\.(?=\s|$)/giu;
+/** Abbreviations with a period: it ends no sentence ("2 EL. Mehl", "3 Stk. Eier", "ca. 500 g", "gestr. TL"). */
+const ABBREVIATION = new RegExp(
+  `\\b(${[
+    ...UNITS.map((u) => u.replace(".", "")).filter((u) => u.length > 1 && u.length <= 4),
+    ...MEASURE_ABBREVIATIONS,
+    ...EXTRA_UNITS,
+    ...["ca", "evtl", "ggf", "bzw", "etc", "dr", "msp"],
+  ].join("|")})\\.(?=\\s|$)`,
+  "giu",
+);
 const LATIN = /\b(?:z\.\s?b\.|e\.\s?g\.|i\.\s?e\.)/giu;
 
 /** What ends a piece: comma, semicolon, "&", "+", "/", "und"/"and", also "sowie", "oder"/"or". */
@@ -98,11 +135,15 @@ const tokensOf = (text: string) => text.split(/\s+/).filter(Boolean);
 
 type Kind = "plain" | "want" | "not" | "after" | "missing" | "without";
 
-/** What a piece is: its first deciding word. */
-function kindOf(text: string): { kind: Kind; at: number } {
-  const words = tokensOf(text).map(fold);
-  const at = words.findIndex((w) => MARKERS.has(w));
-  if (at < 0) return { kind: "plain", at };
+const wordOf = (t: string) => fold(t.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ""));
+
+/** What a piece is: its first deciding word ("alle" only at the end of a piece: "alle Eier" is no "gone"). */
+function kindOf(text: string): { kind: Kind; at: number; possession: boolean; much: boolean } {
+  const words = tokensOf(text).map(wordOf);
+  const at = words.findIndex((w, i) => MARKERS.has(w) && (w !== "alle" || i === words.length - 1));
+  const possession = words.some((w) => POSSESSION.has(w));
+  const much = words.some((w) => MUCH.has(w));
+  if (at < 0) return { kind: "plain", at, possession, much };
   const w = words[at];
   const kind: Kind = WANT.has(w)
     ? "want"
@@ -113,68 +154,91 @@ function kindOf(text: string): { kind: Kind; at: number } {
         : MISSING.has(w)
           ? "missing"
           : "not";
-  return { kind, at };
+  return { kind, at, possession, much };
 }
 
-/** The ingredient name of a piece: its words without sentence, amount, packaging and deciding words. */
+/**
+ * The ingredient name of a piece: its words up to the first preposition or word of use ("Tomaten aus der Dose",
+ * "Tortellini mit Spinat", "beef for the burgers"; one in front is dropped), without sentence, amount, packaging and
+ * deciding words. The end is found on the words as they are, before any is dropped.
+ */
 function nameIn(text: string): string {
-  const tokens = tokensOf(text)
-    .map((t) => t.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ""))
-    .filter(Boolean);
   const kept: string[] = [];
   let measured = false;
-  tokens.forEach((t, i) => {
-    const w = fold(t);
-    const last = i === tokens.length - 1;
+  for (const t of tokensOf(text)) {
+    const w = wordOf(t);
+    if (!w) continue;
+    if ((w === "of" || w === "von") && measured) continue; // "a pack of spaghetti", "eine Packung von den Spaghetti"
+    if (PREPOSITION_WORDS.has(w)) {
+      if (kept.length) break;
+      continue;
+    }
+    const last = t === tokensOf(text).at(-1);
     const unit = UNIT_WORDS.has(w) && !(last && NOUN_UNITS.has(w));
-    if ((w === "of" || w === "von") && measured) {
-      // "a pack of spaghetti", "eine Packung von den Spaghetti"
-    } else if (MARKERS.has(w) || SENTENCE.has(w) || AMOUNT.has(w) || NUMBER.test(t) || unit) {
+    if (
+      MARKERS.has(w) ||
+      SENTENCE.has(w) ||
+      AMOUNT.has(w) ||
+      NUMBER.test(t.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "")) ||
+      unit
+    ) {
       measured = true;
     } else {
       measured = false;
-      kept.push(t);
+      kept.push(t.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ""));
     }
-  });
-  // The name ends at a preposition ("Tomaten aus der Dose", "Tortellini mit Spinat"), as in the shopping list.
-  const end = kept.findIndex((t, i) => i > 0 && PREPOSITION_WORDS.has(fold(t)));
-  return (end > 0 ? kept.slice(0, end) : kept).join(" ");
+  }
+  return kept.join(" ");
 }
 
 interface Piece {
   text: string;
   /** The piece is not "there": negated, needed, gone or wanted. */
   out: boolean;
+  /** The piece has a verb of having of its own. */
+  possession: boolean;
+}
+
+/**
+ * The pieces of one clause. A negation or need goes on over the pieces after it, and "gone" reaches back over the pieces
+ * before it; both stop at a piece with a verb of having of its own ("Nudeln habe ich, Eier sind alle"). A piece without
+ * a name does not end it ("äh", "um"); one that says "I do not have" without a name goes on ("Was ich nicht habe, sind
+ * Eier"), "nicht viel" does not.
+ */
+function clausePieces(clause: string, out: Piece[]): void {
+  const start = out.length;
+  const asking = QUESTION.test(clause);
+  let carry = false;
+  for (const text of clause.split(JOIN)) {
+    const { kind, at, possession, much } = kindOf(text);
+    if (kind === "after" || kind === "missing") {
+      for (let j = out.length - 1; j >= start && !out[j].possession; j--) out[j].out = true;
+    }
+    if (kind === "want") {
+      out.push({ text, out: true, possession });
+    } else if (kind === "without") {
+      // "Nudeln ohne Ei": the noodles are there, the egg is not, and what follows stays under it.
+      out.push({ text: tokensOf(text).slice(0, at).join(" "), out: carry, possession });
+      carry = true;
+    } else if (kind === "plain") {
+      if (possession) carry = false;
+      out.push({ text, out: carry, possession });
+    } else {
+      out.push({ text, out: true, possession });
+      if (kind !== "after") carry = nameIn(text) !== "" || (possession && !much);
+    }
+  }
+  // "Was kann ich mit Eiern und Milch kochen?": the words after "mit" are what is at home.
+  if (asking) {
+    const first = out.slice(start).findIndex((p) => WITH_WORD.test(` ${p.text} `));
+    if (first >= 0) for (let j = start + first; j < out.length; j++) out[j] = { ...out[j], out: false };
+  }
 }
 
 /** The pieces of a sentence in order, each marked as out or not. */
 function piecesOf(sentence: string): Piece[] {
   const all: Piece[] = [];
-  for (const clause of sentence.split(RESET)) {
-    const start = all.length;
-    let carry = false;
-    for (const text of clause.split(JOIN)) {
-      const { kind, at } = kindOf(text);
-      if (kind === "after" || kind === "missing") {
-        // What is gone: this piece and the pieces before it in the clause ("Eier und Milch sind alle").
-        for (let j = start; j < all.length; j++) all[j].out = true;
-      }
-      if (kind === "want") {
-        all.push({ text, out: true });
-      } else if (kind === "without") {
-        // "Nudeln ohne Ei": the noodles are there, the egg is not, and what follows stays under it.
-        const before = tokensOf(text).slice(0, at).join(" ");
-        all.push({ text: before, out: carry });
-        carry = true;
-      } else if (kind === "plain") {
-        all.push({ text, out: carry });
-      } else {
-        all.push({ text, out: true });
-        // A negation goes on over the next pieces only if it covered a name ("nicht viel" does not).
-        carry = kind === "after" ? carry : nameIn(text) !== "";
-      }
-    }
-  }
+  for (const clause of sentence.split(RESET)) clausePieces(clause, all);
   return all;
 }
 
@@ -195,9 +259,10 @@ export function haveItems(text: string): string[] {
     .replace(LATIN, " ")
     .replace(ABBREVIATION, "$1 ")
     .replace(NO_ITEM, " ")
+    .replace(PLACE, "$1 ")
+    .replace(MUST_GO, " ")
     .replace(RAN_OUT, " nonemore ")
-    .replace(GET_MORE, " buy ")
-    .replace(PLACE, "$1 ");
+    .replace(GET_MORE, " buy ");
   for (const sentence of prepared.split(/[.!?\n]+(?=\s|$)|\n+/u)) {
     for (const piece of piecesOf(sentence)) {
       if (piece.out) continue;
@@ -209,6 +274,14 @@ export function haveItems(text: string): string[] {
     }
   }
   return out.slice(0, MAX_ITEMS);
+}
+
+/**
+ * Is the text one run of words without any separator ("tomaten zwiebeln eier")? Only then its words may be taken one by
+ * one; a name of several words that stands between separators ("cream cheese, olive oil") is never split.
+ */
+export function isLoose(text: string, items: readonly string[]): boolean {
+  return items.length === 1 && !/[,;&+/\n]|\s(?:und|and|oder|or|sowie|plus|dann|then)\s/iu.test(text);
 }
 
 /** Damerau-Levenshtein distance is exactly one: one letter more, less, different, or two neighbours swapped. */

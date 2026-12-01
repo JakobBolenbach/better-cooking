@@ -73,15 +73,19 @@ describe("what is needed, to buy or wanted is not there", () => {
     ["Ich habe Nudeln, aber ich brauche noch Eier", ["Nudeln"]],
     ["Ich habe Nudeln aber ich brauche noch Eier und Milch", ["Nudeln"]],
     ["Ich muss noch Milch kaufen", []],
-    ["Ich muss Milch und Eier besorgen, Butter habe ich", []],
+    ["Ich muss Milch und Eier besorgen, Butter habe ich", ["Butter"]],
     ["Mir fehlt noch Mehl und Zucker", []],
     ["Mehl und Zucker fehlen", []],
     ["Ich bräuchte noch Hefe", []],
+    ["Milch muss weg, Eier brauche ich", ["Milch"]],
+    ["Die Milch muss verbraucht werden", ["Milch"]],
+    ["The yoghurt has to go and I need to use up the cheese", ["yoghurt", "cheese"]],
+    ["Ich habe Eier, die müssen weg", ["Eier"]],
     ["Ich suche ein Rezept mit Hackfleisch", []],
     ["Ich habe Reis und brauche Zwiebeln", ["Reis"]],
     ["I need eggs and milk but I have pasta", ["pasta"]],
     ["I have pasta, I need to buy cheese", ["pasta"]],
-    ["I'm looking for cream, I have butter", []],
+    ["I'm looking for cream, I have butter", ["butter"]],
     ["I have rice, I should get more milk", ["rice"]],
     ["Ich möchte Lasagne machen. Ich habe Nudeln", ["Nudeln"]],
     ["Ich würde gern Pizza backen und habe Mehl", ["Mehl"]],
@@ -97,8 +101,8 @@ describe("what is gone negates the pieces before it", () => {
   it.each([
     ["Eier und Milch sind alle", []],
     ["Eggs and milk are gone", []],
-    ["Ich habe Nudeln, Eier und Milch sind alle", []],
-    ["Nudeln habe ich, Eier und Milch sind aufgebraucht", []],
+    ["Ich habe Nudeln, Eier und Milch sind alle", ["Nudeln"]],
+    ["Nudeln habe ich, Eier und Milch sind aufgebraucht", ["Nudeln"]],
     ["Nudeln habe ich. Eier und Milch sind aufgebraucht", ["Nudeln"]],
     ["Ich habe Nudeln, aber Eier und Milch sind leer", ["Nudeln"]],
     ["Butter ist alle, Reis habe ich noch", ["Reis"]],
@@ -117,11 +121,49 @@ describe("a negation goes on only while it covers a name", () => {
     ["I'm not sure what to cook, I have pasta and cheese", ["pasta", "cheese"]],
     ["I took chicken out of the freezer and I have rice", ["chicken", "rice"]],
     ["keine Eier, Milch und Mehl", []],
+    ["Was ich nicht habe, sind Eier und Milch", []],
+    ["Was ich nicht habe, sind Eier und Milch, aber ich habe Mehl", ["Mehl"]],
+    ["I don't have, um, eggs or milk", []],
+    ["Ich habe keine, äh, Eier", []],
+    ["Ich habe keine Eier und habe Milch", ["Milch"]],
+    ["Ich habe nicht viel, aber Eier", ["Eier"]],
     ["We're out of milk and eggs, but we have butter", ["butter"]],
-    ["We ran out of milk, we have rice", []],
+    ["We ran out of milk, we have rice", ["rice"]],
     ["I have no eggs, only rice", ["rice"]],
   ])("%s", (text, items) => {
     expect(haveItems(text)).toEqual(items);
+  });
+});
+
+describe("a name ends at a preposition or word of use, found before small words are dropped", () => {
+  it.each([
+    ["ground beef for the burgers", ["ground beef"]],
+    ["spinach for the lasagna", ["spinach"]],
+    ["Hackfleisch für die Burger und Spinat zum Überbacken", ["Hackfleisch", "Spinat"]],
+    ["a pack of spaghetti for tonight", ["spaghetti"]],
+    ["something for dinner and eggs", ["eggs"]],
+    ["mit Eiern", ["Eiern"]],
+  ])("%s", (text, items) => {
+    expect(haveItems(text)).toEqual(items);
+  });
+});
+
+describe("a question names what is at home after mit/with", () => {
+  it.each([
+    ["Was kann ich mit Eiern und Milch kochen?", ["Eiern", "Milch"]],
+    ["What can I cook with eggs and milk?", ["eggs", "milk"]],
+    ["Was soll ich heute kochen? Ich habe Reis", ["Reis"]],
+    ["Ich möchte Lasagne mit Spinat machen", []],
+    ["I want to make lasagna with spinach", []],
+  ])("%s", (text, items) => {
+    expect(haveItems(text)).toEqual(items);
+  });
+});
+
+describe("alle is gone only at the end of a piece", () => {
+  it("is no negation in front of a name", () => {
+    expect(haveItems("Ich habe alle Zutaten für Pizza")).toEqual(["Zutaten"]);
+    expect(haveItems("Eier sind alle")).toEqual([]);
   });
 });
 
@@ -129,6 +171,7 @@ describe("abbreviations with a period", () => {
   it("do not end the sentence", () => {
     expect(haveItems("2 EL. Mehl, 3 Stk. Eier und ca. 200 g Reis.")).toEqual(["Mehl", "Eier", "Reis"]);
     expect(haveItems("Ich habe 2 EL. Honig. Dazu Butter")).toEqual(["Honig", "Butter"]);
+    expect(haveItems("1 gestr. TL. Salz und 1 Msp. Zimt")).toEqual(["Salz", "Zimt"]);
     expect(haveItems("Dr. Oetker Backpulver und Mehl")).toEqual(["Dr Oetker Backpulver", "Mehl"]);
   });
   it("keeps a unit at the end only where it is a thing: cloves, Zehen", () => {

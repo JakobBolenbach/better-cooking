@@ -46,6 +46,15 @@ describe("what is at home", () => {
     expect(cookFromHome([soup], "Tomaten Zwiebeln")[0]).toMatchObject({ have: 2 });
     expect(cookFromHome([recipe("R", ["200 ml cream"])], "sour cream")).toEqual([]);
     expect(cookFromHome([recipe("R", ["2 chicken breasts"])], "chicken stock")).toEqual([]);
+    expect(cookFromHome([recipe("R", ["200 g cream"])], "cream cheese")).toEqual([]);
+    expect(cookFromHome([recipe("R", ["100 g peanuts"])], "peanut butter")).toEqual([]);
+    expect(cookFromHome([recipe("R", ["200 g olives"])], "olive oil")).toEqual([]);
+    expect(cookFromHome([recipe("R", ["200 g olives"])], "extra virgin olive oil")).toEqual([]);
+  });
+  it("names between separators are never taken word by word", () => {
+    expect(cookFromHome([recipe("R", ["800 g Tomaten"])], "Tomaten Zwiebeln, Eier")).toEqual([]);
+    expect(cookFromHome([recipe("R", ["800 g Tomaten"])], "Tomaten Zwiebeln")).toHaveLength(1);
+    expect(cookFromHome([soup], "Tomaten Zwiebeln")).toHaveLength(1);
   });
 });
 

@@ -6,7 +6,7 @@
 // stored; the text leaves the device only on that click. Part of the UI from src/ui/App.tsx (Preact), without Obsidian.
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { cookWithItems, prepareRecipes, type CookMatch } from "../cookFromHome";
-import { haveItems } from "../haveText";
+import { haveItems, isLoose } from "../haveText";
 import { tr } from "../i18n";
 import type { RecipeView } from "../types";
 import { Icon } from "./icons";
@@ -47,7 +47,9 @@ export function CookPage(p: {
   const prepared = useMemo(() => prepareRecipes(p.recipes), [p.recipes]);
   const read = useMemo(() => aiItems ?? haveItems(input), [aiItems, input]);
   const items = useMemo(() => read.filter((i) => !removed.has(i.toLowerCase())), [read, removed]);
-  const all = useMemo(() => cookWithItems(prepared, items), [prepared, items]);
+  // Words typed without a separator are also tried one by one (only for the reading of the text, never for the AI's list).
+  const loose = !aiItems && removed.size === 0 && isLoose(input, read);
+  const all = useMemo(() => cookWithItems(prepared, items, loose), [prepared, items, loose]);
   const shown = all.slice(0, SHOWN);
   const typed = input.trim().length > 0;
   const count = !typed
@@ -77,10 +79,14 @@ export function CookPage(p: {
     setInput(text);
     setAiItems(null);
     setError("");
-    // A chip taken away is forgotten once its word is no longer in the reading.
-    const now = new Set(haveItems(text).map((i) => i.toLowerCase()));
-    setRemoved((r) => new Set([...r].filter((k) => now.has(k))));
   };
+  // A chip taken away is forgotten once its word is no longer in the reading.
+  useEffect(() => {
+    const now = new Set(read.map((i) => i.toLowerCase()));
+    setRemoved((r) =>
+      r.size === 0 || [...r].every((k) => now.has(k)) ? r : new Set([...r].filter((k) => now.has(k))),
+    );
+  }, [read]);
   const remove = (item: string, index: number) => {
     focusChip.current = index;
     setRemoved((r) => new Set(r).add(item.toLowerCase()));
