@@ -7,16 +7,18 @@ export const RELEASES: Release[] = [
   {
     version: "1.2.0",
     en: [
-      '"What can I cook?": write or dictate what you have in plain sentences. You see which of your recipes fit and what is missing.',
+      '"What can I cook?": write or dictate what you have in plain sentences. You see which of your recipes fit and what is missing, and your own AI suggests new recipes you can save.',
+      'New on the shopping list: "Plan" shows where to buy what for the best price, from your own prices in the note "Stores". Loyalty cards show their barcode full screen.',
       "The shopping list is sorted by category, or A to Z and Z to A. Tap a recipe at the top to see only its items.",
       'All settings are now in the view under "Settings", in clear groups, also on the phone.',
-      'Recipes that show the preparation only in the video are marked as "partial" instead of "done".',
+      'Recipes whose steps are partly assumptions are marked as "partial"; one tap on "Assumptions are right" confirms them.',
     ],
     de: [
-      "„Was koche ich?“: Schreib oder diktier in ganzen Sätzen, was du da hast. Du siehst, welche deiner Rezepte passen und was fehlt.",
+      "„Was koche ich?“: Schreib oder diktier in ganzen Sätzen, was du da hast. Du siehst, welche deiner Rezepte passen und was fehlt, und deine KI schlägt neue Rezepte vor, die du speichern kannst.",
+      "Neu auf der Einkaufsliste: „Plan“ zeigt, wo du was am günstigsten kaufst, aus deinen eigenen Preisen in der Notiz „Läden“. Kundenkarten zeigen ihren Barcode im Vollbild.",
       "Die Einkaufsliste ist nach Kategorie sortiert, oder von A bis Z und Z bis A. Ein Tipp auf ein Rezept oben zeigt nur dessen Zutaten.",
       "Alle Einstellungen stehen jetzt in der Ansicht unter „Einstellungen“, in klaren Gruppen, auch am Handy.",
-      "Rezepte, deren Zubereitung nur im Video steht, gelten als „teilweise“ statt „fertig“.",
+      "Rezepte, deren Schritte zum Teil Annahmen sind, gelten als „teilweise“; ein Tipp auf „Annahmen stimmen“ bestätigt sie.",
     ],
   },
   {
