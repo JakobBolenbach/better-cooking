@@ -38,7 +38,8 @@ export const shopPlanDe = {
   setShopStoreCost: "Kosten je weiterem Laden",
   briefShopStoreCost: "Was jeder Laden nach dem ersten an Zeit und Sprit kostet, in Euro.",
   setShopKmCost: "Kosten je km",
-  briefShopKmCost: "Was ein Kilometer kostet, in Euro; zählt nur, wenn jeder Laden eine Entfernung hat.",
+  briefShopKmCost:
+    "Was ein Kilometer kostet, in Euro. Zählt nur für Läden, die in der Läden-Notiz noch eine Entfernung haben.",
   setShopApp: "Preise nur mit App einbeziehen",
   briefShopApp: "Preise zählen, die nur mit der App des Ladens gelten.",
   setShopOld: "Regulären Preis als alt markieren nach (Tagen)",

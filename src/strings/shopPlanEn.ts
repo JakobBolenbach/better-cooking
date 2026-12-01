@@ -39,7 +39,8 @@ export const shopPlanEn: Record<keyof typeof shopPlanDe, string> = {
   setShopStoreCost: "Cost per extra store",
   briefShopStoreCost: "What each store after the first costs in time and fuel, in EUR.",
   setShopKmCost: "Cost per km",
-  briefShopKmCost: "What a kilometre costs, in EUR; counts only when every store has a distance.",
+  briefShopKmCost:
+    "What a kilometre costs, in EUR. Counts only for stores that still have a distance in the Stores note.",
   setShopApp: "Include app-only prices",
   briefShopApp: "Count prices that only apply with the store's app.",
   setShopOld: "Mark regular prices as old after (days)",

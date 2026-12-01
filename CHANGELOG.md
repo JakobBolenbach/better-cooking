@@ -6,7 +6,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ### Changed
 
-- **Shopping, less typing (#238).** Only for users of 1.2.0-beta.4: a "cost per km" you set there keeps counting and shows under **More settings** while it differs from the default, so you can still change it. A hand-written `- Distance:` line is still read. The entries below describe the stages as released.
+- **Shopping, less typing (#238).** The **cost per extra store** and the **cost per km** are now under **More settings** at the end of Shopping list and stores; the km cost counts only for stores that still have a distance. A hand-written `- Distance:` line is still read. The entries below describe the stages as released.
 
 ### Added
 
