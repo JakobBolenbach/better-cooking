@@ -203,6 +203,8 @@ export const de = {
   shoppingEmptyHint:
     "Öffne ein Rezept und tippe auf „Auf die Einkaufsliste“, plane Rezepte im Wochenplan oder schreib oben selbst etwas auf.",
   shoppingAllDone: "Alles erledigt",
+  shoppingRecipeDone: "Alles von {recipe} erledigt",
+  shoppingAnnounceRecipeDone: "{name} erledigt, alles von {recipe} erledigt",
   shoppingOpenNote: "Notiz öffnen",
   shoppingGoTo: "Zur Einkaufsliste",
   openShoppingNote: "Einkaufsliste als Notiz öffnen",

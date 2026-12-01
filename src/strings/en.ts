@@ -198,6 +198,8 @@ export const en: Record<Key, string> = {
   shoppingEmptyHint:
     "Open a recipe and tap “Add to shopping list”, plan recipes in the meal plan, or write something yourself above.",
   shoppingAllDone: "All done",
+  shoppingRecipeDone: "All of {recipe} done",
+  shoppingAnnounceRecipeDone: "{name} done, all of {recipe} done",
   shoppingOpenNote: "Open note",
   shoppingGoTo: "Go to shopping list",
   openShoppingNote: "Open shopping list as note",

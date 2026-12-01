@@ -35,6 +35,7 @@ export function ShoppingPage(p: {
   const edits = useShoppingEdits({
     text: p.text,
     shown,
+    filter,
     root,
     ui: p.ui,
     showDone,
@@ -66,7 +67,7 @@ export function ShoppingPage(p: {
       <ShoppingList
         view={shown}
         ui={p.ui}
-        filtered={filter !== null}
+        filter={filter}
         showDone={showDone}
         onShowDone={setShowDone}
         onCheck={edits.check}

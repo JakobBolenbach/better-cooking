@@ -62,6 +62,31 @@ const RemoveQuestion = (p: {
   </div>
 );
 
+/** Where the focus goes: into the question when it opens, back to its X when it closes, and after "Show all" to the chip that was pressed (the page title when that chip is gone). */
+function useBarFocus(ask: string | null, filter: string | null) {
+  const askRef = useRef<HTMLDivElement>(null);
+  const barRef = useRef<HTMLDivElement>(null);
+  const was = useRef<string | null>(null);
+  const back = useRef<string | null>(null);
+  const find = (attr: "recipe" | "chip", name: string) =>
+    Array.from(barRef.current?.querySelectorAll<HTMLElement>(`[data-${attr}]`) ?? []).find(
+      (c) => c.dataset[attr] === name,
+    );
+  useEffect(() => {
+    if (ask) askRef.current?.focus({ preventScroll: false });
+    // Cancelled or closed with Esc: back to the X it came from (after removing, the page takes the focus).
+    else if (was.current) find("recipe", was.current)?.focus({ preventScroll: true });
+    was.current = ask;
+  }, [ask]);
+  useEffect(() => {
+    const to = filter === null && back.current ? find("chip", back.current) : null;
+    if (filter === null && back.current)
+      (to ?? barRef.current?.closest(".rz-einkauf")?.querySelector<HTMLElement>("h1"))?.focus({ preventScroll: true });
+    back.current = null;
+  }, [filter]);
+  return { askRef, barRef, markShowAll: () => (back.current = filter) };
+}
+
 export function RecipeBar(p: {
   recipes: string[];
   /** The recipe whose lines are shown alone, null for all. */
@@ -71,26 +96,7 @@ export function RecipeBar(p: {
   onAsk: (recipe: string | null) => void;
   onRemove: (recipe: string) => void;
 }) {
-  // The question opens below the chips: the focus goes into it, so keyboard and screen reader land on it.
-  const askRef = useRef<HTMLDivElement>(null);
-  const barRef = useRef<HTMLDivElement>(null);
-  const was = useRef<string | null>(null);
-  const focusIn = (attr: "recipe" | "chip", name: string) =>
-    Array.from(barRef.current?.querySelectorAll<HTMLElement>(`[data-${attr}]`) ?? [])
-      .find((c) => c.dataset[attr] === name)
-      ?.focus({ preventScroll: true });
-  useEffect(() => {
-    if (p.ask) askRef.current?.focus({ preventScroll: false });
-    // Cancelled or closed with Esc: back to the X it came from (after removing, the page takes the focus).
-    else if (was.current) focusIn("recipe", was.current);
-    was.current = p.ask;
-  }, [p.ask]);
-  // "Show all" leaves the note, so the focus goes back to the chip that was pressed.
-  const back = useRef<string | null>(null);
-  useEffect(() => {
-    if (p.filter === null && back.current) focusIn("chip", back.current);
-    back.current = null;
-  }, [p.filter]);
+  const { askRef, barRef, markShowAll } = useBarFocus(p.ask, p.filter);
   return (
     <div class="rz-ek-oben" ref={barRef}>
       {p.recipes.length > 0 && (
@@ -114,7 +120,7 @@ export function RecipeBar(p: {
         <FilterNote
           recipe={p.filter}
           onShowAll={() => {
-            back.current = p.filter;
+            markShowAll();
             p.onFilter(null);
           }}
         />

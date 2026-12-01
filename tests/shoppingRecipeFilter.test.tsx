@@ -148,11 +148,14 @@ describe("filtering the shopping list by a recipe chip", () => {
         await new Promise((r) => setTimeout(r, 0));
       });
     expect(names()).toEqual([]);
-    expect(g.root.querySelector(".rz-ek-fertig")?.textContent).toContain("All done");
+    expect(g.root.querySelector(".rz-ek-fertig")?.textContent).toContain("All of Banana Bread done");
+    expect(g.root.querySelector('[role="status"]')?.textContent).toContain("all of Banana Bread done");
     expect(g.root.querySelector(".rz-ek-filter")?.textContent).toContain("Showing only: Banana Bread");
     expect(g.root.querySelector(".rz-ek-erledigt")?.textContent).toContain("Done (3)");
     await g.click("Show all");
     expect(names()).toEqual(["Hefe", "Spülmittel"]);
+    // The chip is gone: the focus goes to the page title.
+    expect(document.activeElement?.tagName).toBe("H1");
   });
 
   it("ends when the page is left", async () => {

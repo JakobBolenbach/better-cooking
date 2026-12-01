@@ -25,6 +25,8 @@ export function useShoppingEdits(o: {
   text: string;
   /** The view as shown: only one recipe's lines while filtered (#248). */
   shown: ShoppingView;
+  /** The recipe whose lines are shown alone. */
+  filter: string | null;
   root: RefObject<HTMLElement>;
   ui: ShoppingUi;
   showDone: boolean;
@@ -52,13 +54,12 @@ export function useShoppingEdits(o: {
     said,
     add: async () => {
       const sent = o.draft;
-      // A new line must be seen: adding ends a recipe filter.
-      if (sent.trim()) ui.setFilter(null);
       const changed = await run(
         { kind: "add", text: sent },
         { focus: "field", say: (n) => tr("shoppingAnnounceAdded", { name: sent.trim(), n }) },
       );
       // The text stays when writing failed, and when the user has typed on in the meantime.
+      if (changed) ui.setFilter(null); // the new line must be seen
       if (changed && draftNow.current === sent) o.setDraft("");
     },
     check: (r: ShoppingRow) => {
@@ -68,7 +69,10 @@ export function useShoppingEdits(o: {
         { kind: "check", raw: r.raw, nth: r.nth, checked: !r.checked },
         {
           focus: nextRow(o.showDone || !r.checked ? nextKey(listOf(r), r) : undefined),
-          say: (n) => tr(r.checked ? "shoppingAnnounceOpen" : "shoppingAnnounceDone", { name, n }),
+          say: (n) =>
+            !r.checked && n === 0 && o.filter !== null
+              ? tr("shoppingAnnounceRecipeDone", { name, recipe: o.filter })
+              : tr(r.checked ? "shoppingAnnounceOpen" : "shoppingAnnounceDone", { name, n }),
         },
       );
     },

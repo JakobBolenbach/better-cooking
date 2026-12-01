@@ -144,8 +144,8 @@ export function Row(p: {
 export function ShoppingList(p: {
   view: ShoppingView;
   ui: ShoppingUi;
-  /** Only one recipe's lines are shown. */
-  filtered: boolean;
+  /** The recipe whose lines are shown alone. */
+  filter: string | null;
   showDone: boolean;
   onShowDone: (open: boolean) => void;
   onCheck: (r: ShoppingRow) => void;
@@ -171,7 +171,7 @@ export function ShoppingList(p: {
       {!empty && view.open === 0 && (
         <p class="rz-ek-fertig">
           <Icon n="haken" large={18} />
-          {tr("shoppingAllDone")}
+          {p.filter === null ? tr("shoppingAllDone") : tr("shoppingRecipeDone", { recipe: p.filter })}
         </p>
       )}
       {view.open > 0 && <SortSwitch sort={ui.sort} onChange={ui.setSort} />}
@@ -189,7 +189,7 @@ export function ShoppingList(p: {
           rows={view.done}
           open={p.showDone}
           onToggle={() => p.onShowDone(!p.showDone)}
-          onClear={p.filtered ? undefined : p.onClear}
+          onClear={p.filter !== null ? undefined : p.onClear}
           row={row}
         />
       )}
