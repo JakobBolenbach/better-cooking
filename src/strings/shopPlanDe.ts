@@ -66,4 +66,5 @@ export const shopPlanDe = {
   shopPlanMissingApp: "{item}: nur Preise mit App, und die sind in den Einstellungen ausgeschaltet",
   shopPlanKindLoose: "nur lose, je kg oder l",
   shopPlanFixPack: "Trag einen Preis für die Packung ein.",
+  shopPlanOwnExpired: "eigener Preis heute nicht gültig",
 };

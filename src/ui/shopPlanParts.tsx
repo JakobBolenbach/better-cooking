@@ -35,6 +35,7 @@ function lineFacts(l: LineView): string {
     l.need ? tr("shopPlanNeed", { amount: l.need }) : "",
     l.brand,
     l.label ? tr("shopPlanFor", { item: l.label }) : "",
+    l.ownExpired ? tr("shopPlanOwnExpired") : "",
     offer,
     l.appOnly ? tr("priceApp") : "",
     age,

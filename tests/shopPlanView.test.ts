@@ -165,6 +165,18 @@ describe("a general item as a fallback", () => {
     expect(both.stores.find((s) => s.name === "Aldi")?.lines[0]).toMatchObject({ price: 0.89, label: "Mehl" });
     expect(both.stores.find((s) => s.name === "Lidl")?.lines).toHaveLength(0);
   });
+  it("is used when the store's own price is an offer that is over, and the line says so", () => {
+    const v = plan("- [ ] 1 kg Weizenmehl\n", [
+      "| Lidl | Weizenmehl |  | 0.99 | 1 kg | 2026-11-01 | 2026-11-10 | 2026-11-01 | flyer |",
+      "| Lidl | Mehl |  | 1.19 | 1 kg |  |  | 2026-11-20 | manual |",
+    ]);
+    expect(v.stores[0].lines[0]).toMatchObject({ price: 1.19, label: "Mehl", ownExpired: true });
+  });
+  it("is not taken from a row without a readable pack amount", () => {
+    const v = plan("- [ ] 1 kg Weizenmehl\n", ["| Lidl | Mehl |  | 1.19 |  |  |  | 2026-11-20 | manual |"]);
+    expect(v.missing[0].name).toBe("Weizenmehl");
+    expect(v.missing[0].why).toEqual({ kind: "none" });
+  });
   it("never takes a price per kg for a more specific item, only a pack", () => {
     const v = plan("- [ ] 1 kg Weizenmehl\n", ["| Lidl | Mehl |  | 1.19 | per kg |  |  | 2026-11-20 | manual |"]);
     expect(v.missing[0].name).toBe("Weizenmehl");

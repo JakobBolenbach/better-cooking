@@ -30,6 +30,8 @@ export interface LineView {
   /** Day the price was seen. */
   seen?: string;
   old: boolean;
+  /** A fallback price: the store has a price of its own for the item, but it is not valid today. */
+  ownExpired?: boolean;
 }
 export interface StoreView {
   name: string;
@@ -121,7 +123,7 @@ function haveKinds(rows: PriceRow[], packOnly: boolean): string[] {
 }
 
 function whyMissing(it: ShopItem, input: PlanInput, today: string, s: ShopSettings): MissingWhy {
-  const rows = input.prices.filter((r) => r.item === it.key);
+  const rows = input.prices.filter((r) => r.item === it.key && !r.fallback);
   if (rows.length === 0) return { kind: "none" };
   const dated = rows.filter((r) => priceUsable(r, today));
   if (dated.length === 0) return { kind: "expired" };
@@ -170,6 +172,13 @@ function hintView(h: ShopHint, input: PlanInput, req: ViewRequest, s: ShopSettin
   };
 }
 
+/** A fallback line (a general item's price) in a store whose own price for the item is not valid today. */
+function ownExpired(l: PlanLine, storeId: string, input: PlanInput, today: string): { ownExpired?: true } {
+  if (!l.label) return {};
+  const own = input.prices.filter((r) => r.item === l.key && r.store === storeId && !r.fallback);
+  return own.length > 0 && own.every((r) => !priceUsable(r, today)) ? { ownExpired: true } : {};
+}
+
 /** The empty state, or null when there is something to plan. */
 export function planEmpty(input: PlanInput): PlanEmpty | null {
   if (input.stores.length === 0) return "noStores";
@@ -189,7 +198,7 @@ export function planView(result: ShopResult, input: PlanInput, req: ViewRequest)
   return {
     stores: plan.stores.map((st) => ({
       name: st.name,
-      lines: st.items.map(lineView),
+      lines: st.items.map((l) => ({ ...lineView(l), ...ownExpired(l, st.id, input, req.today) })),
       sum: st.sum,
       nothingToBuy: st.nothingToBuy,
     })),

@@ -105,8 +105,9 @@ function generalPrices(items: ShopItem[], named: { name: string; row: PriceRow }
   const out: PriceRow[] = [];
   const checks = new Map<string, (name: string) => boolean>();
   for (const { name, row } of named) {
-    // Loose goods ("per kg") are the price of that item, not of a more specific one.
-    if (parseAmount(row.amount ?? "")?.loose) continue;
+    // Only a readable pack: loose goods ("per kg") are the price of that item, not of a more specific one.
+    const pack = parseAmount(row.amount ?? "");
+    if (!pack || pack.loose) continue;
     const covers = checks.get(name) ?? atHomeFrom([name]);
     checks.set(name, covers);
     for (const it of items)

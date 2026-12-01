@@ -67,4 +67,5 @@ export const shopPlanEn: Record<keyof typeof shopPlanDe, string> = {
   shopPlanMissingApp: "{item}: only app prices, and they are switched off in the settings",
   shopPlanKindLoose: "only loose, per kg or l",
   shopPlanFixPack: "Add a price for the pack.",
+  shopPlanOwnExpired: "own price not valid today",
 };
