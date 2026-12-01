@@ -1,6 +1,12 @@
 // German interface strings of the page "Stores & prices" (#238, ADR 0012); added to src/strings/de.ts by src/i18n.ts.
 export const storesDe = {
   storesPageTitle: "Läden & Preise",
+  setStoresNote: "Läden-Notiz",
+  setStoresNoteDesc:
+    "Notiz mit deinen Läden, dem Preisbuch und Tipps. Leer: Läden.md oder Stores.md neben der Einkaufsliste, sonst wird sie dort angelegt.",
+  briefStoresNote: "Notiz mit Läden und Preisen; leer lassen für Läden.md neben der Einkaufsliste.",
+  briefStoresPage: "Läden mit Ort und Entfernung und das Preisbuch bearbeiten.",
+  storesOpenPage: "Läden & Preise öffnen",
   storesLink: "Läden & Preise",
   storesOpenNote: "Notiz öffnen",
   storesFailed: "Läden-Notiz nicht geändert: {error}",
@@ -15,7 +21,7 @@ export const storesDe = {
   storeSave: "Speichern",
   storeCancel: "Abbrechen",
   storeRemove: "Laden entfernen",
-  storeRemoveAsk: "{name} und {n} Preise entfernen?",
+  storeRemoveAsk: "{name} und seine Preise ({n}) entfernen?",
   storeRemoveConfirm: "Ja, entfernen",
   storeOnlyInPrices: "nur im Preisbuch",
   storeNameMissing: "Gib einen Namen ein.",

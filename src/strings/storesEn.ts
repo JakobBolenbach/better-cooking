@@ -3,6 +3,12 @@ import type { storesDe } from "./storesDe";
 
 export const storesEn: Record<keyof typeof storesDe, string> = {
   storesPageTitle: "Stores & prices",
+  setStoresNote: "Stores note",
+  setStoresNoteDesc:
+    "Note with your stores, the price book and tips. Empty: Stores.md or Läden.md next to the shopping list, created there if missing.",
+  briefStoresNote: "Note with stores and prices; leave empty for Stores.md next to the shopping list.",
+  briefStoresPage: "Edit stores with place and distance, and the price book.",
+  storesOpenPage: "Open Stores & prices",
   storesLink: "Stores & prices",
   storesOpenNote: "Open note",
   storesFailed: "Stores note not changed: {error}",
@@ -17,7 +23,7 @@ export const storesEn: Record<keyof typeof storesDe, string> = {
   storeSave: "Save",
   storeCancel: "Cancel",
   storeRemove: "Remove store",
-  storeRemoveAsk: "Remove {name} and its {n} prices?",
+  storeRemoveAsk: "Remove {name} and its prices ({n})?",
   storeRemoveConfirm: "Yes, remove",
   storeOnlyInPrices: "only in the price book",
   storeNameMissing: "Enter a name.",

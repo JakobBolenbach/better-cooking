@@ -23,6 +23,7 @@ import { LOCAL_KEYS } from "./localKeys";
 import type { GoTo } from "./ui/pages";
 import type { ShoppingEdit } from "./shoppingEdit";
 import type { PlanEdit } from "./planEdit";
+import type { StoresEdit } from "./storesEdit";
 import type { EscapeHandler } from "./ui/useKeyboard";
 import type { AttemptInput } from "./ui/attempt";
 import type { NoteActions } from "./noteActions";
@@ -40,6 +41,7 @@ export interface ViewState {
   failures: RecipeView[];
   shopping: string;
   plan: string;
+  stores: string;
   start: AppProps["start"];
   goto: GoTo | undefined;
   renamed: { id: number; from: string; to: string } | undefined;
@@ -53,6 +55,7 @@ export interface ViewHost {
   known: ReturnType<typeof contributionsMemo>;
   editShopping: (edit: ShoppingEdit) => Promise<boolean>;
   editPlan: (edit: PlanEdit) => Promise<boolean>;
+  editStores: (edit: StoresEdit) => Promise<"changed" | "same" | "failed">;
   render: () => void;
   setEscape: (handle: EscapeHandler | null) => void;
 }
@@ -101,6 +104,9 @@ function listProps({ v, s, p }: Ctx) {
     conflict: { shopping: p.lists.choice("shoppingList").conflict, plan: p.lists.choice("mealPlan").conflict },
     onChooseList: (kind: "shopping" | "plan", path: string) =>
       void p.save(kind === "shopping" ? { shoppingList: path } : { mealPlan: path }),
+    stores: s.stores,
+    onStoresEdit: (edit: StoresEdit) => v.editStores(edit),
+    onOpenStoresNote: () => void p.stores.open(),
     onOpenPlanNote: () => void p.lists.openMealPlan(),
     plan: s.plan,
     onPlanEdit: (edit: PlanEdit) => v.editPlan(edit),

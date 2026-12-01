@@ -7,12 +7,12 @@ import type { Key } from "../i18n";
 import type { EscapeLayer } from "./keyboard";
 
 /** "change" is the old name of "settings" (#219, #250); a request for it shows the page "settings". */
-export type Page = "overview" | "shopping" | "plan" | "cook" | "setup" | "settings" | "change";
+export type Page = "overview" | "shopping" | "plan" | "cook" | "setup" | "settings" | "stores" | "change";
 
 export const canonicalPage = (p: Page): Page => (p === "change" ? "settings" : p);
 
 export interface SubPage {
-  id: Exclude<Page, "overview" | "setup" | "settings" | "change">;
+  id: Exclude<Page, "overview" | "setup" | "settings" | "stores" | "change">;
   icon: IconName;
   label: Key;
 }
@@ -61,6 +61,7 @@ export const CLOSED_BY_PAGE_CHANGE: readonly EscapeLayer[] = [
   "details",
   "planDialog",
   "undo",
+  "storesForm",
 ];
 
 /**

@@ -30,6 +30,7 @@ function Page(p: { text: string; onEdit?: (e: unknown) => Promise<boolean> }) {
     ui,
     onEdit: (p.onEdit ?? (() => Promise.resolve(true))) as never,
     onOpenNote: () => undefined,
+    onStores: () => undefined,
     onBack: () => undefined,
   });
 }
@@ -171,6 +172,7 @@ describe("filtering the shopping list by a recipe chip", () => {
             ui,
             onEdit: () => Promise.resolve(true),
             onOpenNote: () => undefined,
+            onStores: () => undefined,
             onBack: () => undefined,
           }),
       ]);

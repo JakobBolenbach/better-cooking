@@ -4130,3 +4130,78 @@ settings:
   font-size: 13px;
   overflow-wrap: anywhere;
 }
+
+/* Page "Stores & prices" (#238) */
+.rz-ek-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+.rz-la section + section {
+  margin-top: 28px;
+}
+.rz-la .rz-nav {
+  margin-bottom: 10px;
+}
+.rz-la-gruppe + .rz-la-gruppe {
+  margin-top: 6px;
+}
+.rz-la-artikel {
+  margin: 14px 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.rz-la-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 14px;
+  margin: 6px 0 12px;
+  border: 1px solid var(--k-linie);
+  border-radius: 14px;
+  background: var(--k-flaeche);
+  min-width: 0;
+}
+.rz-la-feld {
+  min-width: 0;
+}
+.rz-root .rz-la-feld input[type="text"],
+.rz-root .rz-la-feld select {
+  min-height: 44px;
+}
+.rz-root .rz-la-feld select {
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--k-linie-stark);
+  background: var(--k-flaeche);
+  color: var(--k-tinte);
+  font: inherit;
+  font-size: 16px;
+}
+.rz-la-paar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+@media (max-width: 420px) {
+  .rz-la-paar {
+    grid-template-columns: 1fr;
+  }
+}
+.rz-la-hinweis {
+  font-size: 12px;
+}
+.rz-la-fehler {
+  font-size: 13px;
+  color: var(--k-gefahr);
+}
+.rz-la-knoepfe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.rz-la-frage p {
+  margin: 0 0 8px;
+}

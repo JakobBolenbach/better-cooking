@@ -11,6 +11,7 @@ import { SettingsViews } from "./settingsViews";
 import { resolveLanguage, resolveNoteLang, setLanguage, language, tr, type Lang } from "./i18n";
 import { makeNoteFormat, ownFieldNames, type NoteFormat } from "./noteFormat";
 import { ListNotes } from "./listNotes";
+import { StoresNotes } from "./storesService";
 import { Refetcher } from "./refetchService";
 import { rememberCoverUrl } from "./coverMemory";
 import { RecipeDeleter } from "./deleteService";
@@ -54,6 +55,12 @@ import { localStore } from "./localStore";
 export default class BetterCookingPlugin extends Plugin {
   /** Shopping list and meal plan notes. */
   lists = new ListNotes(this);
+  stores = new StoresNotes({
+    app: this.app,
+    noteLang: () => this.noteLang(),
+    shoppingListPath: () => this.lists.shoppingListPath(),
+    own: () => this.settings.storesNote,
+  });
   /** "Fetch again" on the recipe page (issue #63). */
   refetcher = new Refetcher(this);
   deleter = new RecipeDeleter(this);

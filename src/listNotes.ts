@@ -125,6 +125,7 @@ export class ListNotes {
 
   /** Not recipes, even inside the recipe folder. */
   isListNote(path: string): boolean {
+    if (nameKey(path) === nameKey(this.plugin.stores.path())) return true;
     return (["shoppingList", "mealPlan"] as const).some((kind) => {
       const own = this.plugin.settings[kind].trim();
       if (own) return nameKey(path) === nameKey(normalizePath(withExtension(own)));

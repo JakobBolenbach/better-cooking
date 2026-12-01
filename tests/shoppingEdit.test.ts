@@ -225,6 +225,7 @@ describe("an opened item", () => {
     details: false,
     planDialog: false,
     undo: false,
+    storesForm: false,
     settingsBack: false,
     page: true,
   };

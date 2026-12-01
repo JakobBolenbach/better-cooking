@@ -7,6 +7,7 @@ import { AddField, ShoppingList } from "./shoppingParts";
 import { RecipeBar } from "./recipeBar";
 import { useRecipeFilter } from "./useRecipeFilter";
 import { PageTitle } from "./pageTitle";
+import { Icon } from "./icons";
 import type { ShoppingUi } from "./shoppingUi";
 import { useShoppingEdits } from "./useShoppingEdits";
 import { language, tr } from "../i18n";
@@ -21,6 +22,8 @@ export function ShoppingPage(p: {
   onEdit: (edit: ShoppingEdit) => Promise<boolean>;
   ui: ShoppingUi;
   onOpenNote: () => void;
+  /** Opens the page "Stores & prices". */
+  onStores: () => void;
   /** A notice about two notes for the list, shown under the title. */
   conflict?: ComponentChildren;
   onBack: () => void;
@@ -52,6 +55,11 @@ export function ShoppingPage(p: {
         onBack={p.onBack}
       />
       {p.conflict}
+      <div class="rz-ek-links">
+        <button type="button" class="rz-knopf rz-knopf-klein" onClick={p.onStores}>
+          <Icon n="wagen" large={15} /> {tr("storesLink")}
+        </button>
+      </div>
       <div class="rz-sr" role="status" aria-live="polite" aria-atomic="true">
         {edits.said}
       </div>

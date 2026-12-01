@@ -22,8 +22,8 @@ export interface SettingsStore {
   ready(): { claude: boolean; github: boolean };
   /** Name of the processor imports go to now; null: none. */
   processorName(): string | null;
-  /** The note file in use for the shopping list or the meal plan. */
-  listPath(kind: "shoppingList" | "mealPlan"): string;
+  /** The note file in use for the shopping list, the meal plan or the Stores note. */
+  listPath(kind: "shoppingList" | "mealPlan" | "storesNote"): string;
   /** A warning about the saved AI key for the address now set (another address, or not confirmed yet); null: none. */
   aiKeyNotice(): { text: string; confirmable: boolean } | null;
   /** The saved AI key is confirmed for the address now set. */

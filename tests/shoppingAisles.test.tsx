@@ -54,6 +54,7 @@ function Page(p: { text: string; store?: LocalStore; onEdit?: (e: unknown) => Pr
     ui,
     onEdit: (p.onEdit ?? (() => Promise.resolve(true))) as never,
     onOpenNote: () => undefined,
+    onStores: () => undefined,
     onBack: () => undefined,
   });
 }

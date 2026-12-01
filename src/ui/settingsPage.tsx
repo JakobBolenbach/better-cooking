@@ -19,6 +19,8 @@ const STEP_ICONS: Record<ChangeStep, IconName> = { ai: "funken", imports: "plus"
 export type SettingsPageProps = SetupPageProps & {
   store: SettingsStore;
   initial?: Category;
+  /** Opens the page "Stores & prices". */
+  onStores: () => void;
   /** Gives the App the way back one level while a category or a step is open (Esc), null when none is. */
   registerBack?: (back: (() => void) | null) => void;
 };
@@ -76,7 +78,14 @@ function CategoryPage(
       {steps && <GuidedRows {...p} steps={steps} />}
       <div class="rz-set-felder">
         {specsIn(p.category).map((s) => (
-          <SettingField key={s.id} spec={s} store={p.store} onSaved={() => again((n) => n + 1)} onSetup={p.onWhole} />
+          <SettingField
+            key={s.id}
+            spec={s}
+            store={p.store}
+            onSaved={() => again((n) => n + 1)}
+            onSetup={p.onWhole}
+            onStores={p.onStores}
+          />
         ))}
       </div>
     </div>
