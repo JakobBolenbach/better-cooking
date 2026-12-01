@@ -2,6 +2,7 @@
 // hand-written note: if one fails, stored hashes no longer match and every imported note would look edited.
 // A failure means: a migration is needed (ADR 0006), not "update the constants".
 import { describe, expect, it } from "vitest";
+import { CONFIRM_FIELDS, confirmationFieldValue } from "../src/assumptionState";
 import { fingerprints, fnv1a, formatHash, parseHash } from "../src/fingerprint";
 import { DEFAULT_FORMAT } from "../src/noteFormat";
 
@@ -67,5 +68,12 @@ describe("pinned fingerprint format (ADR 0006)", () => {
   it("the field value", () => {
     expect(parseHash("v1;title:abc;ingredients:def")).toEqual({ title: "abc", ingredients: "def" });
     expect(formatHash({ title: "abc", steps: "x1" })).toBe('"v1;title:abc;steps:x1"');
+  });
+});
+
+describe("pinned confirmation field (ADR 0011)", () => {
+  it("names and value format of the assumptions confirmation", () => {
+    expect(CONFIRM_FIELDS).toEqual({ de: "annahmen_bestaetigt", en: "assumptions_confirmed" });
+    expect(confirmationFieldValue(NOTE, DEFAULT_FORMAT)).toBe('"v1;steps:1ph2obe"');
   });
 });

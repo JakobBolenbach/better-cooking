@@ -1,0 +1,11 @@
+{
+  "durationSec": 45,
+  "steps": [
+    { "text": "**Teig kneten:** Mehl und Wasser verkneten.", "kind": "seen", "at": "0:05" },
+    { "text": "Ofen auf 250 Grad vorheizen.", "kind": "heard", "at": "0:12" },
+    { "text": "Teig ausrollen.", "kind": "seen", "at": "9:99" },
+    { "text": "Belegen und backen.", "kind": "seen", "at": "3:00" },
+    { "text": "Zehn Minuten backen.", "kind": "assumed", "why": "Zeit wird nicht genannt (Ofen)" },
+    { "text": "# Servieren (Video 0:01)", "kind": "assumed" }
+  ]
+}

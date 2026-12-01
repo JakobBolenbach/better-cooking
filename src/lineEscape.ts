@@ -37,3 +37,26 @@ export const cleanItem = (s: string | undefined): string =>
   oneLine(s)
     .replace(/^([-*•]\s+)?(\[[ xX/-]\]\s+)?/, "")
     .trim();
+
+/** Text from the page as harmless inline text: no embeds, wikilinks, HTML. Block markers at the start stay (see `defuse`). */
+export function defuseInline(s: string): string {
+  const t = s
+    .replace(/\s*[\r\n\t\u2028\u2029]+\s*/g, " ")
+    .replace(/\[\[/g, "[​[")
+    .replace(/\]\]/g, "]​]")
+    // No Markdown links (they could point to obsidian:// or javascript:) and no inline code (Dataview queries).
+    .replace(/\]\(/g, "]\\(")
+    .replace(/`/g, "\\`")
+    // Addresses that trigger actions (obsidian://, javascript: …) stay text, even where Obsidian would link them.
+    .replace(/\b(obsidian|javascript|vbscript|data|file):/gi, "$1\u200b:")
+    // No Dataview inline fields (`key:: value`, also in [] and ()) and no Obsidian comments (`%% … %%`).
+    .replace(/::/g, ":\u200b:")
+    .replace(/%%/g, "%\u200b%")
+    // No "<" right before a letter (HTML tag) or "%" (Templater command).
+    .replace(/<(?=[a-z!/?%])/gi, "< ")
+    .trim();
+  return noStepList(t);
+}
+
+/** `defuseInline` for a whole line: at its start these characters would begin a heading, quote, list, table or code. */
+export const defuse = (s: string): string => escapeStart(defuseInline(s));

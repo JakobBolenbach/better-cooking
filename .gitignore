@@ -5,6 +5,7 @@ styles.css
 dev/preview.js
 dev/fixture.json
 coverage/
+dist/
 *.tsbuildinfo
 
 # Obsidian und Editoren
