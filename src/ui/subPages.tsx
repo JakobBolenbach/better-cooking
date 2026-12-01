@@ -16,6 +16,8 @@ import type { ShoppingUi } from "./shoppingUi";
 import { SetupPage, type SetupPageProps } from "./setupPage";
 import { SettingsPage } from "./settingsPage";
 import { CookPage, type CookRead } from "./cookPage";
+import { CardsPage } from "./cardsPage";
+import type { CardsApi, CardsUi } from "./cardsUi";
 
 /** What the host (Obsidian view or preview) gives the pages: the notes' text, the changes and the notes themselves. */
 export interface SubPageProps {
@@ -45,6 +47,8 @@ export interface SubPageProps {
   onPlanExport: () => void;
   /** A recipe to the shopping list for a factor of its servings, without the lines in `skip` (keys "group-line"). */
   onShop: (path: string, factor: number, skip: string[]) => void;
+  /** The loyalty cards (page "Cards", #238). */
+  cards?: CardsApi;
   /** "Read with my AI" on the page "What can I cook?" (#249); unset without an own AI. */
   cookRead?: CookRead;
   /** Plans a recipe on a day for a factor of its servings; `onPage`: from the meal plan page. */
@@ -59,6 +63,9 @@ export interface SubPageState {
   searchPaths: (q: string) => string[];
   shoppingUi: ShoppingUi;
   planUi: PlanUi;
+  cardsUi: CardsUi;
+  /** Goes to a page (the links to the page Cards). */
+  onPage: (page: Page) => void;
   onRecipe: (path: string) => void;
   onCook: (path: string) => void;
   onBack: () => void;
@@ -70,8 +77,16 @@ export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & 
   if (p.page === "setup") return p.setup ? <SetupPage {...p.setup} /> : null;
   if (p.page === "settings")
     return p.setup && p.settings ? (
-      <SettingsPage {...p.setup} store={p.settings} initial={p.settingsStart} registerBack={p.registerSettingsBack} />
+      <SettingsPage
+        {...p.setup}
+        store={p.settings}
+        initial={p.settingsStart}
+        registerBack={p.registerSettingsBack}
+        onCards={p.cards ? () => p.onPage("cards") : undefined}
+      />
     ) : null;
+  if (p.page === "cards")
+    return p.cards ? <CardsPage api={p.cards} ui={p.cardsUi} onBack={() => p.onPage("shopping")} /> : null;
   if (p.page === "cook")
     return (
       <CookPage recipes={p.originals} onRecipe={p.onRecipe} onShop={p.onShop} read={p.cookRead} onBack={p.onBack} />
@@ -84,6 +99,7 @@ export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & 
         onEdit={p.onShoppingEdit}
         ui={p.shoppingUi}
         onOpenNote={p.onOpenShoppingNote}
+        onCards={p.cards ? () => p.onPage("cards") : undefined}
         conflict={
           p.conflict?.shopping && (
             <ListConflict

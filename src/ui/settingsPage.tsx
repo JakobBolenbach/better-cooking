@@ -21,6 +21,8 @@ export type SettingsPageProps = SetupPageProps & {
   initial?: Category;
   /** Gives the App the way back one level while a category or a step is open (Esc), null when none is. */
   registerBack?: (back: (() => void) | null) => void;
+  /** Goes to the page Cards (a link under the options of the shopping list); unset: no link. */
+  onCards?: () => void;
 };
 
 /** The guided changes of a category: rows that open one step each, with what is set now. */
@@ -79,6 +81,14 @@ function CategoryPage(
           <SettingField key={s.id} spec={s} store={p.store} onSaved={() => again((n) => n + 1)} onSetup={p.onWhole} />
         ))}
       </div>
+      {p.category === "shopping" && p.onCards && (
+        <div>
+          <button type="button" class="rz-knopf" onClick={p.onCards}>
+            <Icon n="etikett" large={16} />
+            {tr("cardsSettingsOpen")}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

@@ -7,6 +7,7 @@ import { nextStep, type Direction } from "../tapZones";
 import type { CookingState } from "./useCookingResume";
 import type { PlanUi } from "./planUi";
 import type { ShoppingUi } from "./shoppingUi";
+import type { CardsUi } from "./cardsUi";
 import type { Page } from "./pages";
 import { useKeyboard, type EscapeHandler } from "./useKeyboard";
 
@@ -34,6 +35,7 @@ export interface AppKeyboard {
   /** An opened item whose line is gone (the note changed) is no layer any more. */
   openRowShown: boolean;
   planUi: PlanUi;
+  cardsUi: CardsUi;
   onClearSearch: () => void;
   registerEscape?: (handle: EscapeHandler | null) => void;
   /** The way back one level on the page Settings; null when it is on its list. */
@@ -41,7 +43,7 @@ export interface AppKeyboard {
 }
 
 export function useAppKeyboard(k: AppKeyboard) {
-  const { cooking, shoppingUi, planUi, page } = k;
+  const { cooking, shoppingUi, planUi, cardsUi, page } = k;
   const { state, recipe } = cooking;
   const stepper =
     state && recipe ? (d: Direction) => cooking.stepTo(nextStep(d, state.step, recipe.steps.length)) : undefined;
@@ -61,8 +63,10 @@ export function useAppKeyboard(k: AppKeyboard) {
       details: [page === "shopping" && k.openRowShown, () => shoppingUi.setOpenRow(null)],
       planDialog: [!!planUi.dialog && page === "plan", () => planUi.setDialog(null)],
       undo: [!!planUi.undo && page === "plan", () => planUi.setUndo(null)],
+      cards: [page === "cards" && !!(cardsUi.shown || cardsUi.dialog), cardsUi.close],
       settingsBack: [page === "settings" && !!k.settingsBack, () => k.settingsBack?.()],
-      page: [page !== "overview", () => k.goPage("overview")],
+      // The page Cards is reached from the shopping list: back leads there.
+      page: [page !== "overview", () => k.goPage(page === "cards" ? "shopping" : "overview")],
     },
     onClearSearch: k.onClearSearch,
     onSlash: k.slash,

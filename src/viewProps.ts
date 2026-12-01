@@ -22,6 +22,7 @@ import { localStore } from "./localStore";
 import { LOCAL_KEYS } from "./localKeys";
 import type { GoTo } from "./ui/pages";
 import type { ShoppingEdit } from "./shoppingEdit";
+import type { CardEdit, CardResult } from "./cardsNote";
 import type { PlanEdit } from "./planEdit";
 import type { EscapeHandler } from "./ui/useKeyboard";
 import type { AttemptInput } from "./ui/attempt";
@@ -40,6 +41,7 @@ export interface ViewState {
   failures: RecipeView[];
   shopping: string;
   plan: string;
+  cards: string;
   start: AppProps["start"];
   goto: GoTo | undefined;
   renamed: { id: number; from: string; to: string } | undefined;
@@ -53,6 +55,7 @@ export interface ViewHost {
   known: ReturnType<typeof contributionsMemo>;
   editShopping: (edit: ShoppingEdit) => Promise<boolean>;
   editPlan: (edit: PlanEdit) => Promise<boolean>;
+  editCards: (edit: CardEdit) => Promise<CardResult | undefined>;
   render: () => void;
   setEscape: (handle: EscapeHandler | null) => void;
 }
@@ -106,6 +109,14 @@ function listProps({ v, s, p }: Ctx) {
     onPlanEdit: (edit: PlanEdit) => v.editPlan(edit),
     onPlanShopping: (start: string) => void p.lists.planToShoppingList(start),
     onPlanExport: () => void p.lists.exportMealPlan(),
+    cards: {
+      text: s.cards,
+      onEdit: (edit: CardEdit) => v.editCards(edit),
+      onPhoto: (card: string, file: File) =>
+        p.cards.savePhoto(card, { name: file.name, size: file.size, read: () => file.arrayBuffer() }),
+      photoUrl: (target: string) => p.cards.photoUrl(target),
+      onOpenNote: () => void p.cards.openNote(),
+    },
   } satisfies Partial<AppProps>;
 }
 

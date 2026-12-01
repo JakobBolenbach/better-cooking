@@ -14,6 +14,7 @@ import { AppOverview } from "./appOverview";
 import { SubPage } from "./subPages";
 import { blocksPageChange } from "./pages";
 import { usePlanUi } from "./planUi";
+import { useCardsUi } from "./cardsUi";
 import { usePageNav } from "./usePageNav";
 import { useCookingResume } from "./useCookingResume";
 import { useShoppingUi } from "./shoppingUi";
@@ -33,6 +34,7 @@ export function App(p: AppProps) {
   const lib = useLibrary({ recipes: p.recipes, list: p.list, search: p.start?.search });
   const { list, setList, search, setSearch, visible, byPath, originals, categories, lists, discarded } = lib;
   const planUi = usePlanUi();
+  const cardsUi = useCardsUi();
   const layers = useLayers(p, byPath);
   const { importOpen, setImportOpen, timersOpen, setTimersOpen, viewOpen, setViewOpen } = layers;
   const { whatsNew, attemptFor, setAttemptFor, dirty, editGuard } = layers;
@@ -82,6 +84,10 @@ export function App(p: AppProps) {
       undo: () => planUi.setUndo(null),
       ask: () => shoppingUi.setAsk(null),
       details: () => shoppingUi.setOpenRow(null),
+      cards: () => {
+        cardsUi.setShown(null);
+        cardsUi.setDialog(null);
+      },
     },
   });
   // The category the page "Settings" opens on: the preview's, or one a step of the guide pointed to; the list again after leaving.
@@ -124,6 +130,7 @@ export function App(p: AppProps) {
     shoppingUi,
     openRowShown,
     planUi,
+    cardsUi,
     onClearSearch: () => setSearch(""),
     registerEscape: p.registerEscape,
   });
@@ -186,6 +193,8 @@ export function App(p: AppProps) {
             searchPaths={lib.searchPaths}
             shoppingUi={shoppingUi}
             planUi={planUi}
+            cardsUi={cardsUi}
+            onPage={goPage}
             onRecipe={setOpenPath}
             onCook={startCooking}
             onBack={() => goPage("overview")}

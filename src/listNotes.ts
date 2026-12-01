@@ -28,6 +28,9 @@ import { errorText } from "./failedText";
 import { joinPath, nameKey } from "./folder";
 import { ensureFolder, findFile } from "./vaultNames";
 
+/** The plugin's own notes besides recipes (the cards note is not a list, but is found and kept the same way). */
+const LIST_KINDS = ["shoppingList", "mealPlan", "cards"] as const;
+
 export class ListNotes {
   constructor(private plugin: BetterCookingPlugin) {}
 
@@ -66,7 +69,7 @@ export class ListNotes {
    * competition and the user set no path. Cheap otherwise, and a note is counted again only after it changed.
    */
   async settle(): Promise<void> {
-    for (const kind of ["shoppingList", "mealPlan"] as const) {
+    for (const kind of LIST_KINDS) {
       if (this.plugin.settings[kind].trim()) continue;
       for (const f of this.foundDefaults(kind).length > 1 ? this.foundDefaults(kind) : []) {
         if (f.entries !== undefined) continue;
@@ -106,7 +109,7 @@ export class ListNotes {
   /** A note chosen automatically that the user renames: the new path is stored (the user's choice from now on). */
   follow(old: string, now: string) {
     const fresh: Partial<Settings> = {};
-    for (const kind of ["shoppingList", "mealPlan"] as const) {
+    for (const kind of LIST_KINDS) {
       const own = this.plugin.settings[kind].trim();
       const was = own ? normalizePath(withExtension(own)) : this.lastUsed[kind];
       if (was !== undefined && nameKey(was) === nameKey(old) && this.wasUsed(was, old)) fresh[kind] = now;
@@ -125,7 +128,7 @@ export class ListNotes {
 
   /** Not recipes, even inside the recipe folder. */
   isListNote(path: string): boolean {
-    return (["shoppingList", "mealPlan"] as const).some((kind) => {
+    return LIST_KINDS.some((kind) => {
       const own = this.plugin.settings[kind].trim();
       if (own) return nameKey(path) === nameKey(normalizePath(withExtension(own)));
       return defaultMatches([path], kind).length > 0 && !path.includes("/");
@@ -133,7 +136,7 @@ export class ListNotes {
   }
 
   /** Changes a note with `change`, creating it (and its folder) from an empty text if missing; returns the new text. */
-  private async change(path: string, change: (text: string) => string): Promise<string> {
+  async change(path: string, change: (text: string) => string): Promise<string> {
     const file = findFile(this.app.vault, path);
     if (file) return this.app.vault.process(file, change);
     const cut = path.lastIndexOf("/");

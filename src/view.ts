@@ -12,6 +12,7 @@ import type { AppProps } from "./ui/appProps";
 import { appStart, type OpenStart } from "./openRequest";
 import type { GoTo, Page } from "./ui/pages";
 import type { ShoppingEdit } from "./shoppingEdit";
+import type { CardEdit, CardResult } from "./cardsNote";
 import type { PlanEdit } from "./planEdit";
 import { NoteSync } from "./noteSync";
 import { escapeHandling, keyForView } from "./ui/keyboard";
@@ -50,6 +51,9 @@ export class BetterCookingView extends ItemView {
   /** Which read or write of the list note may still set the state (src/noteSync.ts). */
   private shoppingSync = new NoteSync();
   private planSync = new NoteSync();
+  /** Text of the cards note, for the cards page. */
+  private cards = "";
+  private cardsSync = new NoteSync();
   /** Esc of the App (set by the App while it is mounted). */
   private handleEscape: EscapeHandler | null = null;
 
@@ -200,12 +204,15 @@ export class BetterCookingView extends ItemView {
   async refreshLists() {
     const shoppingCurrent = this.shoppingSync.startRead();
     const planCurrent = this.planSync.startRead();
-    const [shopping, plan] = await Promise.all([
+    const cardsCurrent = this.cardsSync.startRead();
+    const [shopping, plan, cards] = await Promise.all([
       this.plugin.lists.readShoppingText(),
       this.plugin.lists.readPlanText(),
+      this.plugin.cards.readText(),
     ]);
     if (shoppingCurrent()) this.shopping = shopping;
     if (planCurrent()) this.plan = plan;
+    if (cardsCurrent()) this.cards = cards;
     this.render();
   }
 
@@ -222,6 +229,19 @@ export class BetterCookingView extends ItemView {
       this.render();
     }
     return done.changed;
+  }
+
+  /** What happened to the card (undefined: not written). */
+  private async editCards(edit: CardEdit): Promise<CardResult | undefined> {
+    const latest = this.cardsSync.startEdit();
+    const done = await this.plugin.cards.edit(edit);
+    const mine = latest();
+    if (!done || !mine || done.result !== "ok") void this.refreshLists();
+    if (done && mine) {
+      this.cards = done.text;
+      this.render();
+    }
+    return done?.result;
   }
 
   /** True when the note changed. */
@@ -278,6 +298,7 @@ export class BetterCookingView extends ItemView {
             known: this.known,
             editShopping: (e) => this.editShopping(e),
             editPlan: (e) => this.editPlan(e),
+            editCards: (e) => this.editCards(e),
             render: () => this.render(),
             setEscape: (handle) => {
               this.handleEscape = handle;
@@ -289,6 +310,7 @@ export class BetterCookingView extends ItemView {
             failures: this.failures,
             shopping: this.shopping,
             plan: this.plan,
+            cards: this.cards,
             start: this.start,
             goto: this.goto,
             renamed: this.renamed,
