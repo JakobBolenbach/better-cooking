@@ -8,6 +8,7 @@ import type { CookingState } from "./useCookingResume";
 import type { PlanUi } from "./planUi";
 import type { ShoppingUi } from "./shoppingUi";
 import type { CardsUi } from "./cardsUi";
+import type { StoresUi } from "./storesUi";
 import type { Page } from "./pages";
 import { useKeyboard, type EscapeHandler } from "./useKeyboard";
 
@@ -42,6 +43,9 @@ export interface AppKeyboard {
   registerEscape?: (handle: EscapeHandler | null) => void;
   /** The way back one level on the page Settings; null when it is on its list. */
   settingsBack: (() => void) | null;
+  storesUi: StoresUi;
+  /** Where Esc on the page "Stores & prices" leads. */
+  storesBack: Page;
 }
 
 export function useAppKeyboard(k: AppKeyboard) {
@@ -65,9 +69,13 @@ export function useAppKeyboard(k: AppKeyboard) {
       details: [page === "shopping" && k.openRowShown, () => shoppingUi.setOpenRow(null)],
       planDialog: [!!planUi.dialog && page === "plan", () => planUi.setDialog(null)],
       undo: [!!planUi.undo && page === "plan", () => planUi.setUndo(null)],
+      storesForm: [page === "stores" && !!k.storesUi.form, () => k.storesUi.setForm(null)],
       cards: [page === "cards" && !!(cardsUi.shown || cardsUi.dialog), cardsUi.close],
       settingsBack: [page === "settings" && !!k.settingsBack, () => k.settingsBack?.()],
-      page: [page !== "overview", () => (page === "cards" ? k.leaveCards() : k.goPage("overview"))],
+      page: [
+        page !== "overview",
+        () => (page === "cards" ? k.leaveCards() : k.goPage(page === "stores" ? k.storesBack : "overview")),
+      ],
     },
     onClearSearch: k.onClearSearch,
     onSlash: k.slash,

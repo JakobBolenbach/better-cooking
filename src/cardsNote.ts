@@ -9,6 +9,7 @@
 import { withEndings } from "./lineEndings";
 import { cutText, unescapeLead } from "./lineEscape";
 import type { NoteLang } from "./noteFormat";
+import { fenced, linesOf, sectionsOf } from "./noteSections";
 import { defuse } from "./recipeNote";
 
 export type CardType = "ean13" | "ean8" | "code128" | "app";
@@ -44,8 +45,6 @@ const NUMBER_LINE = /^\s*[-*]\s+(?:Number|Nummer)\s*:\s*(.*?)\s*$/i;
 const TYPE_LINE = /^\s*[-*]\s+(?:Type|Typ)\s*:\s*(.*?)\s*$/i;
 const EMBED_LINE = /^\s*!\[\[([^\]]*)\]\]\s*$/;
 const IMAGE_EXT = /\.(png|jpe?g|gif|webp|bmp|svg|avif)$/i;
-const HEADING = /^ {0,3}(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/;
-const FENCE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
 
 export const MAX_NAME = 80;
 export const MAX_NUMBER = 64;
@@ -69,7 +68,9 @@ export function imageTarget(raw: string): string {
 }
 
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
-const lineList = (text: string): string[] => text.split("\n").map((l) => l.replace(/\r$/, ""));
+const BOM = "\uFEFF";
+/** The lines of a note (without a byte order mark at its start). */
+const lineList = (text: string): string[] => linesOf(text.startsWith(BOM) ? text.slice(1) : text);
 
 interface Sec {
   /** Index of the heading line and of the line after the section. */
@@ -80,32 +81,21 @@ interface Sec {
   index: number;
 }
 
+const ANY_HEADING = /^ {0,3}#{1,6}(?:[ \t]|$)/;
+
 /**
- * The `## ` sections: a heading of any level ends one. Headings in a code fence do not count; a fence is closed only by the
- * same character, at least as long as the opening one, with nothing after it.
+ * The `## ` sections, read with the one reader of src/noteSections.ts (code fences, CRLF). A card's section ends at the next heading of
+ * any level, not only at the next `##`, so text under a following `#` or `###` heading never counts as the card's own.
  */
-function sectionsOf(lines: string[]): Sec[] {
-  const out: Sec[] = [];
-  let fence: { ch: string; len: number } | null = null;
-  let open: Sec | null = null;
-  lines.forEach((raw, i) => {
-    const line = i === 0 && raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw;
-    const f = FENCE.exec(line);
-    if (fence) {
-      if (f && f[1][0] === fence.ch && f[1].length >= fence.len && !f[2].trim()) fence = null;
-      return;
-    }
-    if (f && !(f[1][0] === "`" && f[2].includes("`"))) {
-      fence = { ch: f[1][0], len: f[1].length };
-      return;
-    }
-    const h = HEADING.exec(line);
-    if (!h) return;
-    if (open) open.end = i;
-    open = h[1] === "##" ? { start: i, end: lines.length, name: unescapeLead(h[2]), index: out.length } : null;
-    if (open) out.push(open);
-  });
-  return out;
+function cardSections(lines: string[]): Sec[] {
+  const skip = fenced(lines);
+  const heads = lines.map((l, i) => (!skip[i] && ANY_HEADING.test(l) ? i : -1)).filter((i) => i >= 0);
+  return sectionsOf(lines, skip).map((sp, index) => ({
+    start: sp.start,
+    end: heads.find((h) => h > sp.start) ?? lines.length,
+    name: unescapeLead(sp.name),
+    index,
+  }));
 }
 
 interface Found {
@@ -166,7 +156,7 @@ function entryOf(lines: string[], s: Sec): CardEntry {
 /** The cards of a note, in note order. A section with a name is a card, also without a number or photo. */
 export function readCards(text: string): CardEntry[] {
   const lines = lineList(text);
-  return sectionsOf(lines)
+  return cardSections(lines)
     .filter((s) => s.name)
     .map((s) => entryOf(lines, s));
 }
@@ -174,7 +164,7 @@ export function readCards(text: string): CardEntry[] {
 /** How many sections have a number or type line: a note with none of them is no cards note (a default name alone proves nothing). */
 export function countCards(text: string): number {
   const lines = lineList(text);
-  return sectionsOf(lines).filter((s) => {
+  return cardSections(lines).filter((s) => {
     const f = ownLines(lines, s);
     return f.number !== undefined || f.type !== undefined;
   }).length;
@@ -271,9 +261,11 @@ export function applyCardEdit(
   lang: NoteLang,
   title: string,
 ): { text: string; result: CardResult } {
+  const bom = text.startsWith(BOM) ? BOM : "";
+  const body = text.slice(bom.length);
   const lines = lineList(text);
-  const secs = sectionsOf(lines);
-  const done = (next: string[]) => ({ text: withEndings(text, next.join("\n")), result: "ok" as const });
+  const secs = cardSections(lines);
+  const done = (next: string[]) => ({ text: bom + withEndings(body, next.join("\n")), result: "ok" as const });
   const stop = (result: CardResult) => ({ text, result });
   const sec = edit.before ? locate(lines, secs, edit.before) : undefined;
   if (edit.before && sec && sigOf(lines, sec) !== edit.before.sig) return stop("conflict");

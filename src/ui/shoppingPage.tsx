@@ -22,6 +22,8 @@ export function ShoppingPage(p: {
   onEdit: (edit: ShoppingEdit) => Promise<boolean>;
   ui: ShoppingUi;
   onOpenNote: () => void;
+  /** Opens the page "Stores & prices". */
+  onStores: () => void;
   /** The link to the page Cards (unset: no link). */
   onCards?: () => void;
   /** A notice about two notes for the list, shown under the title. */
@@ -54,15 +56,17 @@ export function ShoppingPage(p: {
         note={{ label: tr("shoppingOpenNote"), onOpen: p.onOpenNote }}
         onBack={p.onBack}
       />
-      {p.onCards && (
-        <div class="rz-einkauf-links">
-          <button type="button" class="rz-knopf rz-knopf-klein" aria-label={tr("cardsLinkLabel")} onClick={p.onCards}>
-            <Icon n="etikett" large={15} />
-            {tr("cardsLink")}
-          </button>
-        </div>
-      )}
       {p.conflict}
+      <div class="rz-ek-links">
+        <button type="button" class="rz-knopf rz-knopf-klein" onClick={p.onStores}>
+          <Icon n="wagen" large={15} /> {tr("storesLink")}
+        </button>
+        {p.onCards && (
+          <button type="button" class="rz-knopf rz-knopf-klein" aria-label={tr("cardsLinkLabel")} onClick={p.onCards}>
+            <Icon n="etikett" large={15} /> {tr("cardsLink")}
+          </button>
+        )}
+      </div>
       <div class="rz-sr" role="status" aria-live="polite" aria-atomic="true">
         {edits.said}
       </div>

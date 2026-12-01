@@ -93,6 +93,9 @@ const CONTROLS: { [T in SettingSpec["type"]]?: Controls<T> } = {
           // The settings dialog covers the view: close it first, then open the guide.
           closeSettings(ctx.app);
           void ctx.plugin.open({ setup: true });
+        } else if (spec.ui === "stores") {
+          closeSettings(ctx.app);
+          void ctx.plugin.open({ page: "stores" });
         } else {
           await spec.run?.(ctx.store);
           ctx.redraw();

@@ -3,13 +3,14 @@
 // that one was typed. &bestehend=1 pretends Claude is set up, so the rows that depend on it show.
 import { makeNoteFormat } from "../src/noteFormat";
 import { DEFAULTS, type Settings } from "../src/settings";
-import { CATEGORIES, type Category } from "../src/settingsCategories";
+import { CATEGORIES, type SettingsStart } from "../src/settingsCategories";
 import type { SettingsStore } from "../src/settingsStore";
 import type { TimerVolume } from "../src/timerSound";
 import { toast } from "./previewToast";
 
-export const previewCategory = (param: string | null): Category | undefined =>
-  CATEGORIES.find((c) => c.id === param)?.id;
+/** ?einstellungen=<category> or ?einstellungen=video (the explanation "How video reading works"). */
+export const previewCategory = (param: string | null): SettingsStart | undefined =>
+  param === "video" ? "video" : CATEGORIES.find((c) => c.id === param)?.id;
 
 export function previewSettings(o: { existing: boolean; render: () => void }): SettingsStore {
   let settings: Settings = { ...DEFAULTS, folder: "Recipes", processor: o.existing ? "claude" : "auto" };
@@ -38,7 +39,12 @@ export function previewSettings(o: { existing: boolean; render: () => void }): S
     ready: () => ({ claude: o.existing, github: false }),
     processorName: () => (o.existing ? "Claude" : null),
     listPath: (kind) =>
-      ({ mealPlan: "Wochenplan.md", cards: "Kundenkarten.md", shoppingList: "Einkaufsliste.md" })[kind],
+      ({
+        mealPlan: "Wochenplan.md",
+        storesNote: "Läden.md",
+        cardsNote: "Kundenkarten.md",
+        shoppingList: "Einkaufsliste.md",
+      })[kind],
     aiKeyNotice: () => null,
     confirmAiKey: () => undefined,
     noteLang: () => "de",

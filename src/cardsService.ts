@@ -1,13 +1,14 @@
 // The loyalty cards in the vault (issue #238, ADR 0012): reads and changes the cards note and, only when the user picks a
 // photo in the card dialog, saves it in the vault's attachment folder and links it. The text work is src/cardsNote.ts.
 // Compare and set: an edit names the card as the dialog saw it, and nothing is written if the note has another by then.
-import { Notice, TFile, normalizePath } from "obsidian";
-import type BetterCookingPlugin from "./main";
-import { NOTE_WORDS } from "./noteFormat";
+import { Notice, TFile, normalizePath, type App } from "obsidian";
+import { NOTE_WORDS, type NoteLang } from "./noteFormat";
+import type { ListFiles } from "./listFiles";
+import { defaultMatches } from "./listNoteResolve";
 import { applyCardEdit, imageTarget, type CardEdit, type CardResult } from "./cardsNote";
 import { errorText } from "./failedText";
 import { tr } from "./i18n";
-import { findFile } from "./vaultNames";
+import { changeNote, findFile } from "./vaultNames";
 
 /** Largest photo taken (a phone photo is a few MB). */
 export const MAX_PHOTO_BYTES = 15 * 1024 * 1024;
@@ -40,39 +41,58 @@ export function photoName(card: string, extension: string): string {
   return `${slug || "card"}-card.${extension}`;
 }
 
+/** What the service needs from the plugin. */
+export interface CardsHost {
+  app: App;
+  noteLang: () => NoteLang;
+  lists: Pick<ListFiles, "settle" | "cardsPath">;
+  /** Stores the path of the note in the settings (a note under a name that is no default is only found that way). */
+  pin: (path: string) => Promise<void> | void;
+}
+
 export class CardsService {
   /** Photos this session saved, by link target: only these may be removed again if the dialog is not saved. */
   private fresh = new Map<string, TFile>();
 
-  constructor(private plugin: BetterCookingPlugin) {}
+  constructor(private host: CardsHost) {}
 
   private get app() {
-    return this.plugin.app;
+    return this.host.app;
+  }
+
+  private get heading() {
+    return `# ${NOTE_WORDS[this.host.noteLang()].cardsNote}\n`;
   }
 
   /** The file the cards note uses (the setting, an existing default note or the default of the note language). */
   path(): string {
-    return this.plugin.lists.choice("cards").path;
+    return this.host.lists.cardsPath();
   }
 
   /** Text of the cards note; empty without a note. */
   async readText(): Promise<string> {
-    await this.plugin.lists.settle();
+    await this.host.lists.settle();
     const file = findFile(this.app.vault, this.path());
     return file ? this.app.vault.cachedRead(file) : "";
   }
 
   /** One change of the card dialog: the new text and what happened (undefined: it could not be written, a notice says why). */
   async edit(edit: CardEdit): Promise<{ text: string; result: CardResult } | undefined> {
-    await this.plugin.lists.settle();
+    await this.host.lists.settle();
     const path = this.path();
-    const lang = this.plugin.noteLang();
+    const lang = this.host.noteLang();
     // Only saving creates the note; removing from a note that is not there has nothing to do.
     if (edit.kind === "remove" && !findFile(this.app.vault, path)) return { text: "", result: "ok" };
     try {
+      // A name that is no default name (the default is held by another file) is stored with the first write, so it is found again.
+      if (
+        !findFile(this.app.vault, path) &&
+        !defaultMatches([path.slice(path.lastIndexOf("/") + 1)], "cardsNote").length
+      )
+        await this.host.pin(path);
       let result: CardResult = "ok";
-      const text = await this.plugin.lists.change(path, (before) => {
-        const r = applyCardEdit(before, edit, lang, NOTE_WORDS[lang].cards);
+      const text = await changeNote(this.app.vault, path, (before) => {
+        const r = applyCardEdit(before, edit, lang, NOTE_WORDS[lang].cardsNote);
         result = r.result;
         return r.text;
       });
@@ -137,10 +157,10 @@ export class CardsService {
 
   /** The note itself, for power users (created with its title if missing). */
   async openNote(): Promise<void> {
-    await this.plugin.lists.settle();
+    await this.host.lists.settle();
     const path = this.path();
     // Created only if it is still missing when the write happens: a note that appeared meanwhile is never overwritten.
-    await this.plugin.lists.change(path, (t) => t || `# ${NOTE_WORDS[this.plugin.noteLang()].cards}\n`);
+    await changeNote(this.app.vault, path, (t) => t || this.heading);
     const file = findFile(this.app.vault, path);
     if (file) await this.app.workspace.getLeaf("tab").openFile(file);
   }

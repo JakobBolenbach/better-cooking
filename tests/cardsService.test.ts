@@ -27,12 +27,12 @@ describe("photo names", () => {
 
 describe("the cards note as a list note", () => {
   it("has a default name per language and counts sections with a number or type", () => {
-    expect(defaultListPath("de", "cards")).toBe("Kundenkarten.md");
-    expect(defaultListPath("en", "cards")).toBe("Loyalty cards.md");
-    expect(defaultMatches(["loyalty cards.MD", "Kundenkarten.md", "x/Loyalty cards.md", "Karten.md"], "cards")).toEqual(
-      ["loyalty cards.MD", "Kundenkarten.md"],
-    );
-    expect(countListEntries("cards", "# Kundenkarten\n\n## A\n- Nummer: 1\n\n## B\n### no\n")).toBe(1);
-    expect(countListEntries("cards", "# Kundenkarten\n\nIdeen\n")).toBe(0);
+    expect(defaultListPath("de", "cardsNote")).toBe("Kundenkarten.md");
+    expect(defaultListPath("en", "cardsNote")).toBe("Loyalty cards.md");
+    expect(
+      defaultMatches(["loyalty cards.MD", "Kundenkarten.md", "x/Loyalty cards.md", "Karten.md"], "cardsNote"),
+    ).toEqual(["loyalty cards.MD", "Kundenkarten.md"]);
+    expect(countListEntries("cardsNote", "# Kundenkarten\n\n## A\n- Nummer: 1\n\n## B\n### no\n")).toBe(1);
+    expect(countListEntries("cardsNote", "# Kundenkarten\n\nIdeen\n")).toBe(0);
   });
 });

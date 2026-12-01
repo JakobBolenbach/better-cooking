@@ -6,8 +6,8 @@
 // URL parameters: ?lang=en&notizen=de&theme=dunkel&palette=obsidian|calm&rezept=<Name>&kochen=1&import=1&suche=…&versuch=1&leer=1&ordnerfehlt=1&auftrag=1&erstefassung=1
 // Obsidian mobile: ?mobil=1 (header, navigation bar over the view), &sicher=47,34,0,0 (safe areas top, bottom, left, right),
 // ?karten=1 opens the page "Cards" with example cards (karten=leer: none).
-// ?einkauf=1 opens the shopping list page with an example list (einkauf=leer: empty list; add sort=az or sort=za for the sorted list; category is the default), ?plan=1 the meal plan page (plan=leer: empty plan).
-// ?zuhause=1 opens "What can I cook?" (#198); ?zuhause=1&ki=1 shows its button "Read with my AI" (#249).
+// ?einkauf=1 opens the shopping list page with an example list (einkauf=leer: empty list; add sort=az or sort=za for the sorted list; category is the default), ?laeden=1 the page "Stores & prices" (laeden=leer: empty note), ?plan=1 the meal plan page (plan=leer: empty plan).
+// ?zuhause=1 opens "What can I cook?" (#198); ?zuhause=1&ki=1 shows its button "Read with my AI" and "Ideas from your AI" (#249).
 // &tastatur=1 (on-screen keyboard while a text field has focus); ?statusleiste=1 (status bar of the desktop).
 import { h, render } from "preact";
 import fixture from "bc-fixture";
@@ -29,17 +29,21 @@ import { reviewPreview } from "./previewReview";
 import type { ImproveHost } from "../src/ui/improveBanner";
 import { fingerprints, formatHash, type Part } from "../src/fingerprint";
 import { DEFAULT_FORMAT } from "../src/noteFormat";
+import { confirmAssumptions, withAssumptionPart } from "../src/assumptionWrite";
+import { assumptionsOf } from "../src/recipeReader";
 import type { SchemaRecipe } from "../src/schemaorg";
 import { previewCards } from "./previewCards";
 import { applyShoppingEdit, type ShoppingEdit } from "../src/shoppingEdit";
 import { contributionsOf, recordAdds } from "../src/listRecipes";
 import { applyPlanEdit, type PlanEdit } from "../src/planEdit";
+import { previewStores } from "./previewStores";
 import { addToPlan, dayHeading, days, entryLine } from "../src/mealPlan";
 import { TimerStore } from "../src/timerStore";
 import { Chime } from "../src/timerSound";
 import { isRinging } from "../src/timers";
 import { BUBBLE_KEY } from "../src/timerBubble";
 import { createResume } from "../src/cookingResume";
+import { previewIdeas } from "./previewIdeas";
 import { haveItems } from "../src/haveText";
 import { previewDelete } from "./previewDelete";
 import { previewEdit } from "./previewEdit";
@@ -168,6 +172,26 @@ if (q.has("bearbeitet"))
         .replace(/^- (.+)$/m, "- $1, nach eigenem Geschmack"),
     );
   }
+// ?annahmen=1: the first recipe has two assumed steps from a video (state "teilweise" with the plugin's sentence, the line and the
+// button on its page); add ?bestaetigt=1 to see it confirmed.
+if (q.has("annahmen")) {
+  const [path, text] = [...texts.entries()][0] ?? [];
+  if (path && text) {
+    const word = noteLang === "en" ? "Assumption: oven temperature not shown" : "Annahme: Ofentemperatur nicht gezeigt";
+    let n = 0;
+    const marked = text.replace(/^(\d+\. .+)$/gm, (l) => (n++ < 2 ? `${l} (${n === 1 ? "Video 0:12" : word})` : l));
+    const withState = marked.replace(/^---\n/, `---\n${noteLang === "en" ? "import: partial" : "import: teilweise"}\n`);
+    texts.set(path, withAssumptionPart(withState, DEFAULT_FORMAT));
+    if (q.has("bestaetigt")) {
+      const r = confirmAssumptions(
+        texts.get(path)!,
+        DEFAULT_FORMAT,
+        fingerprints(texts.get(path)!, DEFAULT_FORMAT.fields).steps,
+      );
+      if (r.ok) texts.set(path, r.text);
+    }
+  }
+}
 // ?unbekannt=1: the notes carry no fingerprint, so no hand edit can be known (the review says so and chooses everything).
 if (q.has("unbekannt")) for (const [path, text] of texts) texts.set(path, text.replace(/^import_hash:.*\n/m, ""));
 // The shopping list note of the preview: the page changes it with the same function the plugin uses.
@@ -190,6 +214,7 @@ let plan = (q.get("plan") === "leer" ? "" : english ? fixture.planEn : fixture.p
   /^## \+(\d+)$/gm,
   (_m, n: string) => dayHeading(days(todayIso(), 7)[Number(n)], noteLang),
 );
+const storesNote = previewStores(noteLang, q.get("laeden") === "leer", () => renderPreview());
 let mode: ColorMode = q.get("theme") === "dunkel" ? "dunkel" : "hell";
 /** What the pretend page gives for a recipe: its own data plus one ingredient and one step. */
 function mockPage(path: string): SchemaRecipe {
@@ -355,6 +380,7 @@ function views(): RecipeView[] {
       // ?verwaist=abweichend|wartet: the Focaccia carries the job ID "rz-alt" that the card's note carried (#221).
       ...(q.has("verwaist") && path === focaccia() ? { job: "rz-alt" } : {}),
       ...(q.has("quellenlos") ? { source: undefined } : {}),
+      ...assumptionsOf(text, DEFAULT_FORMAT),
       imageSrc: imageUrl(r.image),
       imageSrcs: r.images.map(imageUrl).filter((x): x is string => !!x),
       timelineSvg: r.timeline ? fixture.svg[r.timeline] : undefined,
@@ -380,17 +406,19 @@ const start = (() => {
     attempt: q.has("versuch"),
     view: q.has("ansicht"),
     news: q.get("neu")?.startsWith("modal"),
-    page: q.has("einkauf")
-      ? ("shopping" as const)
+    page: q.has("laeden")
+      ? ("stores" as const)
       : q.has("karten")
         ? ("cards" as const)
-        : q.has("plan")
-          ? ("plan" as const)
-          : q.has("zuhause")
-            ? ("cook" as const)
-            : q.has("einstellungen") || q.get("einrichtung") === "aendern"
-              ? ("settings" as const)
-              : undefined,
+        : q.has("einkauf")
+          ? ("shopping" as const)
+          : q.has("plan")
+            ? ("plan" as const)
+            : q.has("zuhause")
+              ? ("cook" as const)
+              : q.has("einstellungen") || q.get("einrichtung") === "aendern"
+                ? ("settings" as const)
+                : undefined,
   };
 })();
 let tapHintSeen = false;
@@ -457,6 +485,9 @@ function renderPreview() {
         return Promise.resolve(shopping !== before);
       },
       onOpenShoppingNote: () => toast("öffnen Einkaufsliste"),
+      stores: storesNote.text(),
+      onStoresEdit: storesNote.edit,
+      onOpenStoresNote: () => toast("öffnen Läden"),
       onOpenPlanNote: () => toast("öffnen Wochenplan"),
       plan,
       onPlanEdit: (e: PlanEdit) => {
@@ -497,6 +528,8 @@ function renderPreview() {
               ),
             )
         : undefined,
+      // ?ki=1: "Ideas from your AI" too (fake ideas, three per click; "Save as recipe" adds a note; ?ki=fehler fails).
+      cookIdeas: q.has("ki") ? previewIdeas(q.get("ki") === "fehler", () => texts, renderPreview) : undefined,
       // No AI in the preview: copy the recipe as a "translation" so the language switch can be tried.
       onTranslate: (path: string, language: string) => {
         const name = path.replace(/^.*\//, "").replace(/\.md$/, "");
@@ -585,6 +618,13 @@ function renderPreview() {
         orphans: orphans(),
         onOrphan: (path: string, what: string) => toast(`verwaist ${path}: ${what}`),
       } satisfies ImproveHost,
+      onConfirmAssumptions: async (path: string, seen: string) => {
+        const r = confirmAssumptions(texts.get(path)!, DEFAULT_FORMAT, seen);
+        if (r.ok) texts.set(path, r.text);
+        toast(r.ok ? "Annahmen bestätigt" : "Nicht bestätigt");
+        renderPreview();
+        return r.ok;
+      },
       deleteRecipe: previewDelete({
         texts,
         plan: () => plan,

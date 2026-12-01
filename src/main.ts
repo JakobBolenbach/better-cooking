@@ -11,6 +11,7 @@ import { SettingsViews } from "./settingsViews";
 import { resolveLanguage, resolveNoteLang, setLanguage, language, tr, type Lang } from "./i18n";
 import { makeNoteFormat, ownFieldNames, type NoteFormat } from "./noteFormat";
 import { ListNotes } from "./listNotes";
+import { StoresNotes } from "./storesService";
 import { CardsService } from "./cardsService";
 import { Refetcher } from "./refetchService";
 import { rememberCoverUrl } from "./coverMemory";
@@ -38,9 +39,10 @@ import { AI_KEY_HOST_STORAGE, candidateKeyUse, keyOrigin, keyUse, type KeyUse } 
 import { aiKeyNeeded, currentPreset, presetName } from "./aiPresets";
 import type { TestResult } from "./aiTest";
 import type { AiFields } from "./setup";
-import { haveWithAi, testConnection } from "./aiImport";
+import { haveWithAi, suggestWithAi, testConnection } from "./aiImport";
+import type { Idea } from "./suggestAi";
 import { socialRoute } from "./socialFlow";
-import { importRecipe, sendJob, translateRecipe, type SentJob } from "./recipeImport";
+import { importRecipe, saveIdea, sendJob, translateRecipe, type SentJob } from "./recipeImport";
 import { registerCommands } from "./commands";
 import { ImportSync } from "./importSyncService";
 import { ImproveService } from "./improveService";
@@ -55,8 +57,19 @@ import { localStore } from "./localStore";
 export default class BetterCookingPlugin extends Plugin {
   /** Shopping list and meal plan notes. */
   lists = new ListNotes(this);
+  stores = new StoresNotes({
+    app: this.app,
+    noteLang: () => this.noteLang(),
+    lists: this.lists,
+    pin: (storesNote) => this.save({ storesNote }),
+  });
   /** Loyalty cards note and card photos (ADR 0012). */
-  cards = new CardsService(this);
+  cards = new CardsService({
+    app: this.app,
+    noteLang: () => this.noteLang(),
+    lists: this.lists,
+    pin: (cardsNote) => this.save({ cardsNote }),
+  });
   /** "Fetch again" on the recipe page (issue #63). */
   refetcher = new Refetcher(this);
   deleter = new RecipeDeleter(this);
@@ -117,6 +130,11 @@ export default class BetterCookingPlugin extends Plugin {
     this.lists.followRecords();
     // A stored path of a list note follows its note when it is renamed; a deleted note leaves the path (it is created there again).
     this.registerEvent(this.app.vault.on("rename", (f, old) => this.lists.follow(old, f.path)));
+    // A resolved path of a plugin note is worked out again when a note comes, goes or is renamed.
+    this.registerEvent(this.app.metadataCache.on("changed", (f) => this.lists.metadataChanged(f.path)));
+    this.registerEvent(this.app.vault.on("create", () => this.lists.forget()));
+    this.registerEvent(this.app.vault.on("delete", () => this.lists.forget()));
+    this.registerEvent(this.app.vault.on("rename", () => this.lists.forget()));
     this.app.workspace.onLayoutReady(async () => {
       covers(pruneCovers(this.settings.coverUrls, (p) => !!this.app.vault.getAbstractFileByPath(p)));
       void this.lists.cleanRecords();
@@ -144,7 +162,9 @@ export default class BetterCookingPlugin extends Plugin {
     });
   }
 
-  async save(fresh: Partial<Settings>) {
+  async save(change: Partial<Settings>) {
+    // A Stores note found next to the shopping list stays where it is when the list moves.
+    const fresh = this.lists.pinStores(change);
     this.settings = { ...this.settings, ...fresh };
     if ("language" in fresh) this.applyLanguage();
     await this.settingsSync.write();
@@ -271,6 +291,16 @@ export default class BetterCookingPlugin extends Plugin {
   /** "What can I cook?" (#249): the ingredients named in a text, read by the own AI (only on the user's click). */
   readHave(text: string) {
     return haveWithAi(this.ai(), this.aiKey(), text);
+  }
+
+  /** "What can I cook?" (#249, part 2): recipe ideas for what is at home, from the own AI (only on the user's click). */
+  suggestRecipes(items: string[], given: string[]) {
+    return suggestWithAi(this.ai(), this.aiKey(), items, this.noteFormat().lang, given);
+  }
+
+  /** Saves a recipe idea as a new note with the full recipe from the own AI; returns its path. */
+  saveIdea(idea: Idea) {
+    return saveIdea(this, idea);
   }
 
   /** Translates a recipe note with the own AI into a new note; returns its path. */

@@ -30,10 +30,12 @@ export interface Settings {
   fieldNames: string;
   /** Path of the shopping list note; "" = "<Shopping list>.md" at the top of the vault (issue #7). */
   shoppingList: string;
-  /** Path of the cards note (loyalty cards, ADR 0012); "" = "<Cards>.md" at the top of the vault. Synced like every note. */
-  cards: string;
   /** Stores for the shopping list, one "Store: word, word" per line (issue #12). */
   stores: string;
+  /** Path of the Stores note (stores, price book, tips; ADR 0012); "" = "<Stores>.md" next to the shopping list. */
+  storesNote: string;
+  /** Path of the cards note (loyalty cards, ADR 0012); "" = "Kundenkarten.md" / "Loyalty cards.md" next to the shopping list. Synced like every note. */
+  cardsNote: string;
   /** Path of the meal plan note; "" = "<Meal plan>.md" at the top of the vault (issue #11). */
   mealPlan: string;
   /** Lines "name: value" for the frontmatter of new notes (readExtraProperties). */
@@ -75,8 +77,9 @@ export const DEFAULTS: Settings = {
   noteFormat: "ui",
   fieldNames: "",
   shoppingList: "",
-  cards: "",
   mealPlan: "",
+  storesNote: "",
+  cardsNote: "",
   stores: "",
   extraProperties: "",
   routine: DEFAULT_ROUTINE,

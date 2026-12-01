@@ -3,7 +3,6 @@
 import { tr, type Key, type LanguageSetting, type NoteLangSetting } from "./i18n";
 import { readExtraProperties } from "./extraProperties";
 import { FIELD_IDS, makeNoteFormat, ownFieldNames } from "./noteFormat";
-import type { ListKind } from "./listNoteResolve";
 import { toggle, type SettingSpec } from "./settingsSpec";
 import { TIMER_VOLUMES, type TimerVolume } from "./timerSound";
 import type { ColorMode, Palette } from "./types";
@@ -16,7 +15,13 @@ const VOLUME_LABEL: Record<TimerVolume, Key> = {
 };
 
 /** Path of a list note: what the user chose (empty: automatic) and, below, the file in use (#76). */
-function listNote(kind: ListKind, category: "shopping" | "plan", name: Key, brief: Key, desc: Key): SettingSpec {
+function listNote(
+  kind: "shoppingList" | "mealPlan" | "storesNote" | "cardsNote",
+  category: "shopping" | "plan",
+  name: Key,
+  brief: Key,
+  desc: Key,
+): SettingSpec {
   return {
     id: kind,
     category,
@@ -148,7 +153,19 @@ export const APP_SPECS: SettingSpec[] = [
     set: (v) => ({ stores: v }),
     hints: () => [],
   },
-  listNote("cards", "shopping", "setCards", "briefCards", "setCardsDesc"),
+  listNote("storesNote", "shopping", "setStoresNote", "briefStoresNote", "setStoresNoteDesc"),
+  {
+    id: "storesPage",
+    category: "shopping",
+    name: "storesPageTitle",
+    brief: "briefStoresPage",
+    desc: () => tr("briefStoresPage"),
+    keys: [],
+    type: "button",
+    label: "storesOpenPage",
+    ui: "stores",
+  },
+  listNote("cardsNote", "shopping", "setCards", "briefCards", "setCardsDesc"),
   listNote("mealPlan", "plan", "setMealPlan", "briefMealPlan", "setMealPlanDesc"),
   {
     id: "timerVolume",

@@ -14,6 +14,8 @@ import type { GoTo, Page } from "./ui/pages";
 import type { ShoppingEdit } from "./shoppingEdit";
 import type { CardEdit, CardResult } from "./cardsNote";
 import type { PlanEdit } from "./planEdit";
+import type { StoresEdit } from "./storesEdit";
+import type { StoresResult } from "./ui/storesUi";
 import { NoteSync } from "./noteSync";
 import { escapeHandling, keyForView } from "./ui/keyboard";
 import type { EscapeHandler } from "./ui/useKeyboard";
@@ -46,11 +48,14 @@ export class BetterCookingView extends ItemView {
   private notes = new NoteActions(this.plugin);
   /** Text of the meal plan note, for the meal plan page. */
   private plan = "";
+  /** Text of the Stores note, for the page "Stores & prices". */
+  private stores = "";
   private goto: GoTo | undefined;
   private renamed: { id: number; from: string; to: string } | undefined;
   /** Which read or write of the list note may still set the state (src/noteSync.ts). */
   private shoppingSync = new NoteSync();
   private planSync = new NoteSync();
+  private storesSync = new NoteSync();
   /** Text of the cards note, for the cards page. */
   private cards = "";
   private cardsSync = new NoteSync();
@@ -204,31 +209,49 @@ export class BetterCookingView extends ItemView {
   async refreshLists() {
     const shoppingCurrent = this.shoppingSync.startRead();
     const planCurrent = this.planSync.startRead();
+    const storesCurrent = this.storesSync.startRead();
     const cardsCurrent = this.cardsSync.startRead();
-    const [shopping, plan, cards] = await Promise.all([
+    const [shopping, plan, stores, cards] = await Promise.all([
       this.plugin.lists.readShoppingText(),
       this.plugin.lists.readPlanText(),
+      this.plugin.stores.read(),
       this.plugin.cards.readText(),
     ]);
+    if (storesCurrent()) this.stores = stores;
     if (shoppingCurrent()) this.shopping = shopping;
     if (planCurrent()) this.plan = plan;
     if (cardsCurrent()) this.cards = cards;
     this.render();
   }
 
-  /** True when the note changed. */
-  private async editPlan(edit: PlanEdit): Promise<boolean> {
-    const latest = this.planSync.startEdit();
-    const done = await this.plugin.lists.editMealPlan(edit);
+  /**
+   * One change of a note of the pages: the page shows the text the write returned, unless another read or write overtook it; a failed
+   * or overtaken one reads the notes again, so the page shows what is there. Undefined when the write failed.
+   */
+  private async editNote<R extends { text: string }>(
+    sync: NoteSync,
+    write: () => Promise<R | undefined>,
+    show: (text: string) => void,
+  ): Promise<R | undefined> {
+    const latest = sync.startEdit();
+    const done = await write();
     const mine = latest();
-    // A failed write or one that another write overtook: read the notes once more.
     if (!done || !mine) void this.refreshLists();
-    if (!done) return false;
-    if (mine) {
-      this.plan = done.text;
+    if (done && mine) {
+      show(done.text);
       this.render();
     }
-    return done.changed;
+    return done;
+  }
+
+  /** True when the note changed. */
+  private async editPlan(edit: PlanEdit): Promise<boolean> {
+    const done = await this.editNote(
+      this.planSync,
+      () => this.plugin.lists.editMealPlan(edit),
+      (t) => (this.plan = t),
+    );
+    return !!done?.changed;
   }
 
   /** What happened to the card (undefined: not written). */
@@ -248,17 +271,24 @@ export class BetterCookingView extends ItemView {
 
   /** True when the note changed. */
   private async editShopping(edit: ShoppingEdit): Promise<boolean> {
-    const latest = this.shoppingSync.startEdit();
-    const done = await this.plugin.lists.editShoppingList(edit);
-    const mine = latest();
-    // A failed write or one that another write overtook: read the note once more, so the page shows what is there.
-    if (!done || !mine) void this.refreshLists();
-    if (!done) return false;
-    if (mine) {
-      this.shopping = done.text;
-      this.render();
-    }
-    return done.changed;
+    const done = await this.editNote(
+      this.shoppingSync,
+      () => this.plugin.lists.editShoppingList(edit),
+      (t) => (this.shopping = t),
+    );
+    return !!done?.changed;
+  }
+
+  /** Why the Stores note was or was not written; "failed": it could not be written. */
+  private async editStores(edit: StoresEdit): Promise<StoresResult> {
+    const done = await this.editNote(
+      this.storesSync,
+      () => this.plugin.stores.edit(edit),
+      (t) => (this.stores = t),
+    );
+    // A change the note had moved on from: the page reads it again and says so.
+    if (done && (done.reason === "notFound" || done.reason === "clash")) void this.refreshLists();
+    return done?.reason ?? "failed";
   }
 
   async reload() {
@@ -300,6 +330,7 @@ export class BetterCookingView extends ItemView {
             known: this.known,
             editShopping: (e) => this.editShopping(e),
             editPlan: (e) => this.editPlan(e),
+            editStores: (e) => this.editStores(e),
             editCards: (e) => this.editCards(e),
             render: () => this.render(),
             setEscape: (handle) => {
@@ -312,6 +343,7 @@ export class BetterCookingView extends ItemView {
             failures: this.failures,
             shopping: this.shopping,
             plan: this.plan,
+            stores: this.stores,
             cards: this.cards,
             start: this.start,
             goto: this.goto,

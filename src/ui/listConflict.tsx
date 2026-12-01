@@ -4,19 +4,26 @@ import type { ListFile } from "../listNoteResolve";
 import { tr } from "../i18n";
 
 export function ListConflict(p: {
-  kind: "shopping" | "plan" | "cards";
+  kind: "shopping" | "plan" | "stores" | "cards";
   /** The notes, the one used now first. */
   files: ListFile[];
   onChoose: (path: string) => void;
 }) {
-  const label = tr(
-    p.kind === "plan" ? "listConflictPlan" : p.kind === "cards" ? "listConflictCards" : "listConflictShopping",
+  const title = tr(
+    (
+      {
+        shopping: "listConflictShopping",
+        plan: "listConflictPlan",
+        stores: "listConflictStores",
+        cards: "listConflictCards",
+      } as const
+    )[p.kind],
   );
   const entries = (n: number) => (n === 1 ? tr("listEntriesOne") : tr("listEntriesMany", { n }));
   return (
-    <div class="rz-hinweis rz-hinweis-warn" role="group" aria-label={label}>
+    <div class="rz-hinweis rz-hinweis-warn" role="group" aria-label={title}>
       <p>
-        {label} {p.files.map((f) => `${f.path} (${entries(f.entries ?? 0)})`).join(", ")}. {tr("listConflictHint")}
+        {title} {p.files.map((f) => `${f.path} (${entries(f.entries ?? 0)})`).join(", ")}. {tr("listConflictHint")}
       </p>
       <p>
         {p.files.map((f) => (

@@ -8,8 +8,10 @@ import { NOTE_WORDS } from "./noteFormat";
 import { LINE } from "./shopping";
 import { readPlanRows } from "./mealPlan";
 import { countCards } from "./cardsNote";
+import { parseStoresNote } from "./storesNote";
 
-export type ListKind = "shoppingList" | "mealPlan" | "cards";
+/** The plugin's notes found by their default names; the kind is also the key of the setting that holds the user's path. */
+export type ListKind = "shoppingList" | "mealPlan" | "storesNote" | "cardsNote";
 
 /** Path of a name set in the settings or a default name: ".md" added, surrounding blanks removed. */
 export function withExtension(name: string): string {
@@ -20,9 +22,13 @@ export function withExtension(name: string): string {
 /** The default file name of a list note in a note language ("Wochenplan.md"). */
 export const defaultListPath = (lang: NoteLang, kind: ListKind): string => withExtension(NOTE_WORDS[lang][kind]);
 
-/** Number of entries of a list note: checkbox lines on the shopping list, entries in the plan, sections with a number or type line in the cards note (a default-named note without any is not taken for it). */
+/** Number of entries of a note: checkbox lines on the shopping list, entries in the plan, stores and price rows in the Stores note, sections with a number or type line in the cards note (a default-named note without any is not taken for it). */
 export function countListEntries(kind: ListKind, text: string): number {
-  if (kind === "cards") return countCards(text);
+  if (kind === "cardsNote") return countCards(text);
+  if (kind === "storesNote") {
+    const n = parseStoresNote(text);
+    return n.stores.length + n.prices.length;
+  }
   return kind === "shoppingList" ? text.split(/\r?\n/).filter((l) => LINE.test(l)).length : readPlanRows(text).length;
 }
 
@@ -58,7 +64,8 @@ export function resolveListNote(own: string, kind: ListKind, lang: NoteLang, fou
   if (own.trim()) return { path: withExtension(own) };
   if (!found.length) return { path: defaultListPath(lang, kind) };
   const mine = defaultListPath(lang, kind).toLowerCase();
-  const ofLang = () => found.find((f) => f.path.toLowerCase() === mine) ?? found[0];
+  const base = (p: string) => p.slice(p.lastIndexOf("/") + 1).toLowerCase();
+  const ofLang = () => found.find((f) => base(f.path) === mine) ?? found[0];
   if (found.length === 1) return { path: found[0].path };
   if (found.some((f) => f.entries === undefined)) return { path: ofLang().path };
   const full = found.filter((f) => f.entries! > 0).sort((a, b) => b.entries! - a.entries! || b.mtime - a.mtime);

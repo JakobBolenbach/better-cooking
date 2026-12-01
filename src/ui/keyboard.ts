@@ -35,6 +35,7 @@ export type EscapeLayer =
   | "details"
   | "planDialog"
   | "undo"
+  | "storesForm"
   | "cards"
   | "settingsBack"
   | "page";
@@ -56,6 +57,7 @@ export const ESCAPE_ORDER: readonly EscapeLayer[] = [
   "details",
   "planDialog",
   "undo",
+  "storesForm",
   "cards",
   "settingsBack",
   "page",

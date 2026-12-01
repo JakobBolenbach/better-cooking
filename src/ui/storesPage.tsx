@@ -1,0 +1,111 @@
+// The page "Stores & prices" (issue #238, ADR 0012): the stores of the Stores note (name, place, distance) and the price book as a list
+// grouped by item. The note stays the storage; every change goes through src/storesEdit.ts. Part of the UI from src/ui/App.tsx (Preact).
+import type { ComponentChildren } from "preact";
+import { useEffect, useMemo, useRef } from "preact/hooks";
+import { todayIso } from "../parse";
+import type { StoresEdit } from "../storesEdit";
+import { parseStoresNote, type PriceEntry, type StoreInfo, type StoresNote } from "../storesNote";
+import { blankPrice, entryId, groupPrices } from "../storesView";
+import { language, locale, tr } from "../i18n";
+import { PageTitle } from "./pageTitle";
+import { StoreForm } from "./storesForms";
+import { PriceForm } from "./storesPriceForm";
+import { retarget, startValues } from "./storesDraft";
+import { PricesSection, StoresSection } from "./storesSections";
+import type { StoresResult, StoresUi } from "./storesUi";
+import { useStoresEdits } from "./useStoresEdits";
+
+/** The form that is open, drawn where its row is; a form whose store or row is gone from the note is drawn below the list. */
+function formsFor(p: { note: StoresNote; ui: StoresUi; edits: ReturnType<typeof useStoresEdits> }) {
+  const { ui, edits, note } = p;
+  const d = ui.draft;
+  const close = () => ui.setForm(null);
+  const prices = (s: StoreInfo | null) => (s ? note.prices.filter((x) => x.row?.store === s.id).length : 0);
+  return {
+    store: () =>
+      d?.kind === "store" && (
+        <StoreForm
+          values={d.values}
+          onChange={(values) => ui.setDraft({ ...d, values })}
+          target={d.target}
+          stores={note.stores}
+          prices={prices(d.target)}
+          busy={edits.busy}
+          onSave={edits.saveStore}
+          lost={d.lost}
+          onCancel={close}
+          onRemove={d.target ? edits.removeStore : undefined}
+        />
+      ),
+    price: () =>
+      d?.kind === "price" && (
+        <PriceForm
+          fields={d.values}
+          onChange={(values) => ui.setDraft({ ...d, values })}
+          stores={note.stores}
+          busy={edits.busy}
+          onSave={edits.savePrice}
+          lost={d.lost}
+          onCancel={close}
+          onRemove={d.target ? edits.removePrice : undefined}
+        />
+      ),
+  };
+}
+
+export function StoresPage(p: {
+  /** Text of the Stores note ("" without a note). */
+  text: string;
+  /** Why the note was or was not written. */
+  onEdit: (edit: StoresEdit) => Promise<StoresResult>;
+  ui: StoresUi;
+  onOpenNote: () => void;
+  onBack: () => void;
+  /** A notice about two notes for the Stores note, shown under the title. */
+  conflict?: ComponentChildren;
+}) {
+  const note = useMemo(() => parseStoresNote(p.text), [p.text]);
+  const today = todayIso();
+  const groups = useMemo(() => groupPrices(note.prices, today, locale()), [note, today, language()]);
+  const root = useRef<HTMLDivElement>(null);
+  const { ui } = p;
+  const edits = useStoresEdits({ ui, onEdit: p.onEdit, root });
+  const forms = formsFor({ note, ui, edits });
+  // The note moved on while the form was open: the form is pointed at the note as it is now, with what was typed.
+  useEffect(() => {
+    if (ui.moved && ui.draft) {
+      const next = retarget(ui.draft, note);
+      if (next !== ui.draft) ui.setDraft(next);
+    }
+  }, [ui.moved, note]);
+  const openStore = (s: StoreInfo | null) => {
+    const values = startValues(s);
+    ui.open(s ? `store:${s.id}` : "store:new", { kind: "store", target: s, initial: values, values });
+  };
+  const openPrice = (e: PriceEntry | null) => {
+    const values = e?.fields ?? blankPrice("", today);
+    ui.open(e ? `price:${entryId(e)}` : "price:new", { kind: "price", target: e, initial: values, values });
+  };
+  return (
+    <div class="rz-uebersicht rz-la" ref={root}>
+      <PageTitle
+        title={tr("storesPageTitle")}
+        note={{ label: tr("storesOpenNote"), onOpen: p.onOpenNote }}
+        onBack={p.onBack}
+        backAlways
+      />
+      {p.conflict}
+      <div class="rz-sr" role="status" aria-live="polite" aria-atomic="true">
+        {edits.said}
+      </div>
+      {ui.moved && (
+        <p class="rz-hinweis rz-hinweis-warn" role="alert">
+          {tr("storesChanged")}
+          {ui.draft?.kind === "store" && ui.draft.existing ? ` ${tr("storesNowExists")}` : ""}
+        </p>
+      )}
+      <StoresSection note={note} ui={ui} form={forms.store} onOpen={openStore} />
+      <PricesSection note={note} groups={groups} today={today} ui={ui} form={forms.price} onOpen={openPrice} />
+    </div>
+  );
+}

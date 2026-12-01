@@ -43,7 +43,9 @@ export class SettingsViews {
   /** Shows changed settings in the open views (`external`: also another recipe folder). */
   refresh(keys: string[], external = false) {
     // Another note for the shopping list or meal plan: the pages read the new one.
-    const shopping = ["shoppingList", "mealPlan", "cards", "noteFormat", "language"].some((k) => keys.includes(k));
+    const shopping = ["shoppingList", "mealPlan", "storesNote", "cardsNote", "noteFormat", "language"].some((k) =>
+      keys.includes(k),
+    );
     const folder = external && keys.includes("folder");
     for (const leaf of this.plugin.app.workspace.getLeavesOfType(VIEW_TYPE)) {
       if (!(leaf.view instanceof BetterCookingView)) continue;

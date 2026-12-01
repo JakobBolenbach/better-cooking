@@ -42,7 +42,13 @@ export function fakeStore(over: Partial<Settings> = {}, ready = { claude: false,
     },
     ready: () => ready,
     processorName: () => null,
-    listPath: (kind) => (kind === "mealPlan" ? "Meal plan.md" : "Shopping list.md"),
+    listPath: (kind) =>
+      ({
+        mealPlan: "Meal plan.md",
+        storesNote: "Stores.md",
+        cardsNote: "Loyalty cards.md",
+        shoppingList: "Shopping list.md",
+      })[kind],
     aiKeyNotice: () => st.notice,
     confirmAiKey: () => {
       st.confirmed++;

@@ -8,6 +8,7 @@ import { tr } from "./i18n";
 import type { Orphan } from "./improveProposal";
 import { jobError, jobFailed, jobTimedOut, letGo } from "./processor";
 import { wayOfNote } from "./readWay";
+import { withoutAssumptionSentence } from "./assumptionState";
 import type { Job, RecipeView } from "./types";
 
 type Candidate = Pick<RecipeView, "path" | "source" | "translationOf" | "job" | "importHash" | "importVia"> &
@@ -84,11 +85,15 @@ export function failedStart(
 export function shownError(r: {
   importError?: string;
   improveFailed?: RecipeView["improveFailed"];
+  /** Set for a note with assumed steps: the plugin's own sentence in the line is left out, the page says it from the markers (ADR 0011). */
+  assumptions?: RecipeView["assumptions"];
 }): string | undefined {
   const f = r.improveFailed;
-  if (!r.importError || !f) return r.importError;
+  let line = r.importError;
+  if (line && r.assumptions) line = withoutAssumptionSentence(line) || undefined;
+  if (!line || !f) return line;
   const said = f.kind === "timedOut" ? tr("noImprovementArrived") : tr("improveNotStarted", { why: f.why });
-  return r.importError.replace(said, "").replace(/\s+/g, " ").trim() || undefined;
+  return line.replace(said, "").replace(/\s+/g, " ").trim() || undefined;
 }
 
 /** The recipes with the line of an improvement that ended without a result, where there is one (`failedStart`). */

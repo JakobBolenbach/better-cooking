@@ -16,6 +16,7 @@ import { withEndings } from "./lineEndings";
 import { setFactsLine, setTitleLine } from "./headEdit";
 import { LIST_PARTS, fingerprints, formatHash, importedSection, storedField } from "./fingerprint";
 import { splitItems } from "./stepIngredients";
+import { withAssumptionPart } from "./assumptionWrite";
 
 /** What the editor reports as changed, in the order the notice names them. */
 export type EditPart = "title" | "yield" | "servings" | "times" | "category" | "ingredients" | "steps" | "tips";
@@ -251,7 +252,9 @@ export function applyDraft(rawText: string, base: RecipeDraft, draft: RecipeDraf
       if (lines.length) insertSection(sections, { heading: `## ${heading}`, key: sectionKey(heading), lines });
     }
   }
-  const next = withEndings(text, joinNote(fm, head, sections, "\n"));
+  const joined = joinNote(fm, head, sections, "\n");
+  // Edited steps change the assumed ones (ADR 0011): the plugin's sentence and the state follow the markers.
+  const next = withEndings(text, fields.includes("steps") ? withAssumptionPart(joined, o.format) : joined);
   return { ok: true, text: bom + next, parts: partsOf(fields) };
 }
 

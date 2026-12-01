@@ -7,6 +7,7 @@ import type BetterCookingPlugin from "./main";
 import { folderMissing } from "./folder";
 import { newsMayShow } from "./setup";
 import { pluginStore } from "./settingsStorePlugin";
+import { confirmNoteAssumptions } from "./assumptionService";
 import { refetchApi } from "./refetchApi";
 import { offerRefetchUndo } from "./refetchUndo";
 import { feedbackApi } from "./feedbackService";
@@ -17,6 +18,7 @@ import { withoutFirstVersions } from "./improveJobs";
 import { deviceId } from "./importSyncService";
 import { keyOf } from "./source";
 import type { ColorMode, RecipeView, Status, Theme } from "./types";
+import type { Idea } from "./suggestAi";
 import type { AppProps } from "./ui/appProps";
 import { localStore } from "./localStore";
 import { LOCAL_KEYS } from "./localKeys";
@@ -24,6 +26,8 @@ import type { GoTo } from "./ui/pages";
 import type { ShoppingEdit } from "./shoppingEdit";
 import type { CardEdit, CardResult } from "./cardsNote";
 import type { PlanEdit } from "./planEdit";
+import type { StoresEdit } from "./storesEdit";
+import type { StoresResult } from "./ui/storesUi";
 import type { EscapeHandler } from "./ui/useKeyboard";
 import type { AttemptInput } from "./ui/attempt";
 import type { NoteActions } from "./noteActions";
@@ -41,6 +45,7 @@ export interface ViewState {
   failures: RecipeView[];
   shopping: string;
   plan: string;
+  stores: string;
   cards: string;
   start: AppProps["start"];
   goto: GoTo | undefined;
@@ -55,6 +60,7 @@ export interface ViewHost {
   known: ReturnType<typeof contributionsMemo>;
   editShopping: (edit: ShoppingEdit) => Promise<boolean>;
   editPlan: (edit: PlanEdit) => Promise<boolean>;
+  editStores: (edit: StoresEdit) => Promise<StoresResult>;
   editCards: (edit: CardEdit) => Promise<CardResult | undefined>;
   render: () => void;
   setEscape: (handle: EscapeHandler | null) => void;
@@ -101,9 +107,16 @@ function listProps({ v, s, p }: Ctx) {
     listRecipes: () => v.known(p.settings.listRecipes[p.lists.shoppingListPath()], s.recipes),
     onShoppingEdit: (edit: ShoppingEdit) => v.editShopping(edit),
     onOpenShoppingNote: () => void p.lists.openShoppingList(),
-    conflict: { shopping: p.lists.choice("shoppingList").conflict, plan: p.lists.choice("mealPlan").conflict },
-    onChooseList: (kind: "shopping" | "plan", path: string) =>
-      void p.save(kind === "shopping" ? { shoppingList: path } : { mealPlan: path }),
+    conflict: {
+      shopping: p.lists.choice("shoppingList").conflict,
+      plan: p.lists.choice("mealPlan").conflict,
+      stores: p.lists.choice("storesNote").conflict,
+    },
+    onChooseList: (kind: "shopping" | "plan" | "stores", path: string) =>
+      void p.save({ shopping: { shoppingList: path }, plan: { mealPlan: path }, stores: { storesNote: path } }[kind]),
+    stores: s.stores,
+    onStoresEdit: (edit: StoresEdit) => v.editStores(edit),
+    onOpenStoresNote: () => void p.stores.open(),
     onOpenPlanNote: () => void p.lists.openMealPlan(),
     plan: s.plan,
     onPlanEdit: (edit: PlanEdit) => v.editPlan(edit),
@@ -112,8 +125,8 @@ function listProps({ v, s, p }: Ctx) {
     cards: {
       text: s.cards,
       onEdit: (edit: CardEdit) => v.editCards(edit),
-      conflict: p.lists.choice("cards").conflict,
-      onChooseNote: (path: string) => void p.save({ cards: path }),
+      conflict: p.lists.choice("cardsNote").conflict,
+      onChooseNote: (path: string) => void p.save({ cardsNote: path }),
       onPhoto: (card: string, file: File) =>
         p.cards.savePhoto(card, { name: file.name, type: file.type, size: file.size, read: () => file.arrayBuffer() }),
       onPhotoDrop: (target: string) => p.cards.dropPhoto(target),
@@ -134,6 +147,7 @@ function recipeProps({ v, s, p }: Ctx) {
     onRating: (path: string, n: number | null) => void v.notes.fm(path, (_fm, set) => set("rating", n)),
     onMade: (path: string) => void v.notes.madeToday(path),
     onUndoMade: (path: string) => void v.notes.undoMadeToday(path),
+    onConfirmAssumptions: (path: string, stepsHash: string) => confirmNoteAssumptions(p, path, stepsHash),
     onAttempt: (path: string, input: AttemptInput) => v.notes.attempt(path, input),
     onShop: (path: string, factor: number, skip: string[]) => {
       const r = s.recipes.find((x) => x.path === path);
@@ -141,6 +155,12 @@ function recipeProps({ v, s, p }: Ctx) {
     },
     canTranslate: p.aiAvailable(),
     cookRead: p.aiAvailable() ? (text: string) => p.readHave(text) : undefined,
+    cookIdeas: p.aiAvailable()
+      ? {
+          suggest: (items: string[], given: string[]) => p.suggestRecipes(items, given),
+          save: (idea: Idea) => p.saveIdea(idea),
+        }
+      : undefined,
     onTranslate: async (path: string, language: string) => {
       const r = s.recipes.find((x) => x.path === path);
       return r ? p.translateRecipe(r, language) : { ok: false };

@@ -17,6 +17,9 @@ export const CATEGORIES = [
 
 export type Category = (typeof CATEGORIES)[number]["id"];
 
+/** What the page "Settings" can open on: a category, or the explanation of video reading inside "ai" (ADR 0011). */
+export type SettingsStart = Category | "video";
+
 /**
  * The category of every key of `Settings`, or "internal" for state of the plugin that no one sets by hand (seen hints, remembered
  * addresses). Exhaustive on purpose: a new key does not compile until it has a category here, and tests/settingsSpec.test.ts
@@ -38,7 +41,8 @@ export const SETTING_CATEGORY: Record<keyof Settings, Category | "internal"> = {
   fieldNames: "recipes",
   shoppingList: "shopping",
   stores: "shopping",
-  cards: "shopping",
+  storesNote: "shopping",
+  cardsNote: "shopping",
   mealPlan: "plan",
   extraProperties: "recipes",
   routine: "ai",

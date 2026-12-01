@@ -123,3 +123,29 @@ export async function createNote(vault: Writer, dir: string, name: string, base:
     return vault.create(normalizePath(joinPath(dir, `${freeNoteName(vault, dir, base)}.md`)), text);
   }
 }
+
+/**
+ * Changes a note with `change` in one step (`vault.process`), creating it (and its folder) from an empty text if missing; returns
+ * the new text. Two calls at once (a double tap) or a note the index has just learned about: the note is there now and is changed.
+ */
+export async function changeNote(
+  vault: Writer & Pick<Vault, "process">,
+  path: string,
+  change: (text: string) => string,
+): Promise<string> {
+  const file = findFile(vault, path);
+  if (file) return vault.process(file, change);
+  const cut = path.lastIndexOf("/");
+  const dir = cut < 0 ? "" : await ensureFolder(vault, path.slice(0, cut));
+  const real = normalizePath(joinPath(dir, path.slice(cut + 1)));
+  const text = change("");
+  try {
+    await vault.create(real, text);
+  } catch (e) {
+    // Assumed: Obsidian checks for an existing file before it writes, so a failed `create` wrote nothing.
+    const now = findFile(vault, real);
+    if (!now) throw e;
+    return vault.process(now, change);
+  }
+  return text;
+}
