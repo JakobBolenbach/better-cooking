@@ -1,6 +1,7 @@
 // Self-written product titles; no real retailer data. The rule: when in doubt, different (src/productMatch.ts).
 import { describe, expect, it } from "vitest";
 import {
+  MAX_PER_STORE,
   matchPerStore,
   matchPerStorePrepared,
   matchPrepared,
@@ -70,7 +71,26 @@ const MATCH: [string, string][] = [
 ];
 
 // [item, product title]
+const MATCH_MORE: [string, string][] = [
+  ["frische Hefe", "Frische Hefe 42 g"],
+  ["frische Hefe", "Frischhefe 42 g"],
+  ["frischer Ingwer", "Ingwer frisch 100 g"],
+  ["frischer Ingwer", "Ingwer"],
+  ["Mehl", "Weizenmehl Type 550 backstark"],
+  ["Mehl", "Mehl zum Backen 1 kg"],
+];
+
 const NO_MATCH: [string, string][] = [
+  ["Mehl", "Dinkelmehl Type 630"],
+  ["Mehl", "Roggenmehl Type 997"],
+  ["Mehl", "Vollkornmehl 1 kg"],
+  ["Mehl", "Buchweizenmehl 500 g"],
+  ["Mehl", "Paniermehl 400 g"],
+  ["Zucker", "Traubenzucker 100 g"],
+  ["Zucker", "Hagelzucker 250 g"],
+  ["Zucker", "Kandiszucker 500 g"],
+  ["Butter", "Bärlauchbutter 125 g"],
+  ["Trockenhefe", "Hefe 42 g"],
   ["Zwiebeln", "Röstzwiebeln 150 g"],
   ["Zwiebeln", "Zwiebelbrot 500 g"],
   ["Zwiebeln", "Zwiebelringe TK 400 g"],
@@ -139,6 +159,12 @@ const NO_MATCH: [string, string][] = [
 
 describe("matches", () => {
   it.each(MATCH)("%s meets %s", (item, title) => {
+    expect(hit(item, title)).toBe(true);
+  });
+});
+
+describe("marketing words and free adjectives", () => {
+  it.each(MATCH_MORE)("%s meets %s", (item, title) => {
     expect(hit(item, title)).toBe(true);
   });
 });
@@ -215,6 +241,23 @@ describe("score and top per store", () => {
       );
       expect(top.map((m) => m.product.title).sort()).toEqual([...titles].sort());
     }
+  });
+  it("cuts a level above the cap by the caller's compare, the cheapest survives at the end of the catalog", () => {
+    const list = Array.from({ length: 40 }, (_, i) => ({ title: `Zwiebeln ${i + 1} kg`, price: 100 - i }));
+    const cheapest = list[39];
+    const plain = matchProducts("Zwiebeln", list, 1);
+    expect(plain).toHaveLength(MAX_PER_STORE);
+    expect(plain.some((m) => m.product === cheapest)).toBe(false);
+    const sorted = matchProducts("Zwiebeln", list, 1, { compare: (a, b) => a.price - b.price });
+    expect(sorted).toHaveLength(MAX_PER_STORE);
+    expect(sorted[0].product).toBe(cheapest);
+    const per = matchPerStore(
+      "Zwiebeln",
+      list.map((p) => ({ ...p, store: "a" })),
+      1,
+      { compare: (a, b) => a.price - b.price },
+    );
+    expect(per.get("a")?.[0].product.price).toBe(61);
   });
   it("matches a prepared catalog like the plain products", () => {
     const catalog = prepareCatalog(products);

@@ -14,7 +14,22 @@ export const SIZE_WORDS = [
 
 /** Marketing and filler words of a title that never decide what the product is. */
 export const MARKETING_WORDS = [
-  ...["xxl", "xl", "aktion", "aktionsware", "sorten", "sorte", "verschiedene", "versch", "bio", "frisch", "frische"],
+  ...[
+    "xxl",
+    "xl",
+    "aktion",
+    "aktionsware",
+    "sorten",
+    "sorte",
+    "verschiedene",
+    "versch",
+    "bio",
+    "frisch",
+    "frische",
+    "frischer",
+    "frisches",
+    "frischen",
+  ],
   ...["regional", "neu", "angebot", "fett", "type", "typ", "klasse", "kl", "handelsklasse", "sparpack", "familienpack"],
   ...["vorteilspack", "vorratspack", "und", "mit", "in", "aus", "vom", "von", "oder", "original", "organic", "fresh"],
 ];
@@ -77,7 +92,23 @@ export const PROCESSED_PREFIXES = ["röst", "back", "würz", "trocken", "räuche
  */
 export const KIND_STEMS = [
   ...["hafer", "kokos", "erdnuss", "mandel", "soja", "sesam", "trüffel", "ziegen", "schaf", "cashew", "pflanz"],
-  ...["vegan", "kräuter", "knoblauch", "kakao", "schoko", "nuss", "hasel", "butter", "reis", "mais", "kichererbsen"],
+  ...[
+    "vegan",
+    "kräuter",
+    "knoblauch",
+    "bärlauch",
+    "trauben",
+    "hagel",
+    "kandis",
+    "kakao",
+    "schoko",
+    "nuss",
+    "hasel",
+    "butter",
+    "reis",
+    "mais",
+    "kichererbsen",
+  ],
 ];
 
 /** Kind words of an item ("rote Zwiebeln", "passierte Tomaten"): the product must have the very word, not a compound with it. */
