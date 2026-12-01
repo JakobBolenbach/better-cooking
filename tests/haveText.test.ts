@@ -193,6 +193,72 @@ describe("gone at the end of a piece", () => {
   });
 });
 
+describe("gone drops only the piece it is about (#265)", () => {
+  it.each([
+    ["Im Kühlschrank sind noch Eier und Butter, Milch ist leider alle", ["Eier", "Butter"]],
+    ["Es gibt noch Reis und Linsen, aber die Sahne ist leer", ["Reis", "Linsen"]],
+    ["Eier sind aus, Butter hab ich noch", ["Butter"]],
+    ["We still have rice, the milk is gone", ["rice"]],
+    ["There are still eggs and butter, the milk is gone", ["eggs", "butter"]],
+    ["Eier, Butter, Milch ist alle", []],
+    ["Eier und Milch ist alle", []],
+    ["Im Kühlschrank sind noch Eier, Milch und Butter ist leider alle", []],
+    ["Ich habe Eier, Butter und Milch ist auch alle", ["Eier"]],
+    ["Ich habe Nudeln und Eier und Milch ist alle", ["Nudeln"]],
+    ["Ich habe noch Eier, Mehl und Zucker fehlt", ["Eier"]],
+    ["Im Kühlschrank sind noch Eier, Milch, und Butter ist leider alle", []],
+    ["Ich habe Eier, Butter, und Milch ist auch alle", ["Eier"]],
+    ["Ich habe Eier, Butter, Milch ist alle", ["Eier"]],
+    ["Im Kühlschrank sind noch Eier, Butter, Milch ist alle", ["Eier"]],
+    ["Ich habe Eier, Butter, Milch fehlt", ["Eier"]],
+    ["Ich habe Eier, Butter, mir fehlt Mehl", ["Eier", "Butter"]],
+    ["There are still eggs, milk, and butter is gone", []],
+    ["Ich habe Nudeln und Milch ist alle", ["Nudeln"]],
+    ["I have pasta and the milk is gone", ["pasta"]],
+    ["Ich habe Eier und mir fehlt Mehl", ["Eier"]],
+    ["Im Kühlschrank sind noch Eier und Butter, Milch fehlt leider", ["Eier", "Butter"]],
+    ["Im Kühlschrank sind noch Eier und Butter, Milch und Mehl fehlen", ["Eier", "Butter"]],
+    ["Im Kühlschrank sind noch Eier und Butter, Milch und Sahne sind alle", ["Eier", "Butter"]],
+    ["Eier sind alle, Butter und Milch ist auch alle", []],
+    ["The eggs are gone, butter and milk is gone too", []],
+    ["We have rice and eggs, the milk is all gone", ["rice", "eggs"]],
+    ["We have rice and eggs, milk's all used up", ["rice", "eggs"]],
+    ["Im Kühlschrank ist noch Käse und Butter, Milch ist alle", ["Käse", "Butter"]],
+    ["Im Kühlschrank liegen noch Eier und Butter, Milch ist alle", ["Eier", "Butter"]],
+    ["There's rice and pasta, the milk is gone", ["rice", "pasta"]],
+    ["Ich habe Nudeln und Eier und Milch sind alle", ["Nudeln"]],
+    ["Eggs and milk, all gone", []],
+    ["Eier und Milch, beides ist alle", []],
+    ["Eier, Milch und Butter, alles ist alle", []],
+    ["Eggs, milk, butter, everything is gone", []],
+    ["Eggs, milk, butter, all of it is gone", []],
+    ["Eggs and milk, both are gone", []],
+    ["Im Vorrat sind noch Nudeln, Eier und Milch sind alle", ["Nudeln"]],
+    ["Butter ist alle", []],
+    ["Die Eier sind alle und Butter, Milch ist auch weg", []],
+    ["The eggs are gone and butter, the milk is gone", []],
+    // A closing word after the marker keeps it a statement of its own, as a person reads it.
+    ["Ich habe Eier, Butter, Milch fehlt mir", ["Eier", "Butter"]],
+    ["I have eggs, butter, the milk is gone too", ["eggs", "butter"]],
+    ["Ich habe Eier, Butter, Milch fehlt uns komplett", ["Eier", "Butter"]],
+    ["I have eggs, butter, milk is gone unfortunately", ["eggs", "butter"]],
+    ["Ich habe Eier, Butter, Milch fehlt", ["Eier"]],
+    // A closing word is no name: it neither makes a name nor lets a "gone" count something as there.
+    ["I had chicken but it's gone too", []],
+    ["Ich hatte noch Hackfleisch, aber das ist komplett alle", []],
+    ["Was kann ich mit Eiern und Milch kochen, aber Milch fehlt mir", ["Eiern"]],
+    ["Ich habe Mehl, mir fehlt Zucker", ["Mehl"]],
+    // Where the closing word stands decides how far "gone" reaches; a word in front of the marker keeps the
+    // cautious reading (an item too few, never one too many).
+    ["Ich habe Eier, Butter, Milch ist leider alle", ["Eier"]],
+    ["Ich habe Eier, Butter, Milch ist alle leider", ["Eier", "Butter"]],
+    ["I have eggs, butter, the milk is also gone", ["eggs"]],
+    ["Butter ist alle", []],
+  ])("%s", (text, items) => {
+    expect(haveItems(text)).toEqual(items);
+  });
+});
+
 describe("alle is gone only at the end of a piece", () => {
   it("is no negation in front of a name", () => {
     expect(haveItems("Ich habe alle Zutaten für Pizza")).toEqual(["Zutaten"]);
