@@ -3000,6 +3000,33 @@ settings:
   cursor: default;
   opacity: 0.75;
 }
+/* Ideas from the own AI (#249, part 2) */
+.rz-da .rz-da-ideen {
+  margin-top: 28px;
+  padding-top: 16px;
+  border-top: 1px solid var(--k-linie);
+}
+.rz-da .rz-da-ideen-titel {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--k-tinte);
+}
+.rz-da .rz-da-ideen .rz-da-liste {
+  margin-top: 14px;
+}
+.rz-da-titel-text {
+  color: var(--k-tinte);
+  font-size: 17px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.rz-da-beschr {
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--k-tinte);
+  overflow-wrap: anywhere;
+}
 
 /* ---------- Shopping list page (issue #64) ---------- */
 .rz-uebersicht:is(.rz-einkauf, .rz-da) {

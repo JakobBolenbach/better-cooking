@@ -181,6 +181,12 @@ export function isBasic(line: string): boolean {
   return parts.length > 0 && parts.every((p) => p.basic);
 }
 
+/** Does one of the items at home cover the ingredient `name` (the match rule of the results: when in doubt, different)? */
+export function atHome(items: readonly string[], name: string): boolean {
+  const words = wordsOf(nameOf(name));
+  return words.length > 0 && wordsOfItems(items).some((h) => covers(h, words));
+}
+
 /** What the user typed or said, as the words of each item (free text, see src/haveText.ts). */
 export function haveFrom(input: string): string[][] {
   return wordsOfItems(haveItems(input));

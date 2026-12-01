@@ -51,6 +51,7 @@ export const en: Record<Key, string> = {
   readAi: "Read with your AI",
   readTranslated: "Translated with your AI",
   readProcessor: "Read by Claude or GitHub",
+  readSuggested: "Suggested by your AI",
   fieldTitle: "title",
   fieldCategory: "category",
   fieldIngredients: "ingredients",
