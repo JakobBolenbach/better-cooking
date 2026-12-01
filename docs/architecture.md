@@ -404,6 +404,8 @@ Display always follows the interface language: `servingsText`, `formatQuantity`,
 
 `mobil=1` imitates Obsidian mobile (`dev/mobil-nachbau.css`): a header on top (48 px plus a 47 px notch), a floating navigation bar over the bottom of the view (64 px, as Obsidian draws it) and simulated safe areas (`sicher=47,34,0,0` sets top, bottom, left, right; landscape example `sicher=0,21,47,47`). `statusleiste=1` adds the desktop status bar. With `tastatur=1` an on-screen keyboard (290 px) appears while a text field has focus. The preview measures with the same code as the plugin (`src/insets.ts`, `src/bottomInset.ts`), so buttons that overlap the bars show up there. The sizes are assumptions; check on a device.
 
+`pnpm e2e` (`dev/e2e/`: `run.mjs` orchestrates, `obsidian.mjs` downloads and checks the pinned Obsidian build, builds the throwaway vault and refuses any other run folder, `errors.mjs` sorts the console errors (a plugin error fails the run), `shoot.mjs` drives it with `playwright-core` and takes the screenshots) runs the built plugin in a real, headless Obsidian. Local only, not in CI; the Obsidian binary is downloaded into a cache outside the repository and never committed. See the developer guide.
+
 ## Known technical debt
 
 Tracked as issues: German section names and German identifiers.

@@ -15,6 +15,7 @@ export default defineConfig([
     "scripts/**",
     "dist/**",
     "dev/fixture.mjs",
+    "dev/e2e/**",
   ]),
   ...obsidianmd.configs.recommended,
   {
