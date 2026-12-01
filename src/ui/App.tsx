@@ -1,4 +1,4 @@
-import { useMemo, useRef } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { jobFailed } from "../processor";
 import type { List } from "./shared";
 import { languagesOf } from "./lists";
@@ -84,6 +84,12 @@ export function App(p: AppProps) {
       details: () => shoppingUi.setOpenRow(null),
     },
   });
+  // The category the page "Settings" opens on: the preview's, or one a step of the guide pointed to; the list again after leaving.
+  const [settingsCat, setSettingsCat] = useState(p.settingsStart);
+  const [settingsBack, setSettingsBack] = useState<(() => void) | null>(null);
+  useEffect(() => {
+    if (page !== "settings") setSettingsCat(undefined);
+  }, [page]);
   const setup = useSetup({
     host: p.setup,
     page,
@@ -93,6 +99,7 @@ export function App(p: AppProps) {
     importOpen,
     closeImport: () => setImportOpen(false),
     openRecipe: setOpenPath,
+    setCategory: setSettingsCat,
   });
 
   const openRecipe = openPath ? byPath.get(openPath) : undefined;
@@ -100,6 +107,7 @@ export function App(p: AppProps) {
 
   const dialogKind = openRecipe ? dialogFor(dialog, openPath) : null;
   useAppKeyboard({
+    settingsBack,
     root: rootRef,
     searchRef,
     page,
@@ -150,7 +158,7 @@ export function App(p: AppProps) {
     page,
     onPage: goPage,
     shoppingOpen,
-    setupRow: !!p.setup,
+    setupRow: !!p.setup && !!p.settings,
   };
   const running = p.jobs.filter((a) => !jobFailed(a)).length;
 
@@ -182,6 +190,8 @@ export function App(p: AppProps) {
             onCook={startCooking}
             onBack={() => goPage("overview")}
             setup={setup.page}
+            settingsStart={settingsCat}
+            registerSettingsBack={(back) => setSettingsBack(() => back)}
           />
         ) : (
           <AppOverview

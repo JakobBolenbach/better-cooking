@@ -168,6 +168,8 @@ export function dropForeignConfirmation(text: string, importHashField = "import_
       if (kept.length !== end - 1) next = bom + [lines[0], ...kept, ...lines.slice(end)].join("\n");
     }
   }
+  // Where the readers disagree the strict one would cut the block elsewhere: only the lenient pass above counts.
+  if (!readersAgree(text)) return next;
   const { fm, head, sections } = splitNote(next);
   if (!fm) return next;
   const out = withoutKeys(fm, keys);

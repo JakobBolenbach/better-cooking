@@ -1,10 +1,11 @@
 // German interface strings of "What can I cook?" (#198); added to src/strings/de.ts by src/i18n.ts.
 export const cookDe = {
   pageCook: "Was koche ich?",
-  cookIntro: "Tipp ein, was du gerade da hast. Du siehst, welche deiner Rezepte passen und was dafür fehlt.",
+  cookIntro:
+    "Schreib oder diktier, was du gerade da hast, am besten als ganze Sätze. Du siehst, welche deiner Rezepte passen und was dafür fehlt.",
   cookField: "Das habe ich da",
-  cookPlaceholder: "z. B. Tomaten, Zwiebeln, Nudeln, Sahne",
-  cookBasics: "Salz, Pfeffer, Wasser und Öl setzen wir voraus. Alles bleibt auf diesem Gerät.",
+  cookPlaceholder: "z. B. Ich habe noch ein paar Tomaten, eine halbe Packung Spaghetti und Sahne",
+  cookBasics: "Salz, Pfeffer, Wasser und Öl setzen wir voraus. Ohne KI bleibt alles auf diesem Gerät.",
   cookNone:
     "Keins deiner Rezepte nutzt etwas davon. Prüf die Schreibweise oder nimm den Namen, der in deinen Rezepten steht.",
   cookFoundOne: "1 Rezept passt",
@@ -17,4 +18,16 @@ export const cookDe = {
   cookShop: "Fehlendes auf die Einkaufsliste",
   cookShopped: "Auf der Einkaufsliste",
   cookShoppedSaid: "Was für „{title}“ fehlt, steht jetzt auf der Einkaufsliste.",
+  cookUnderstood: "Verstanden:",
+  cookUnderstoodAi: "Von deiner KI gelesen:",
+  cookUnderstoodNone: "Noch keine Zutat erkannt.",
+  cookRemove: "{name} entfernen",
+  cookRemoved: "{name} entfernt.",
+  cookAiRead: "Mit meiner KI lesen",
+  cookAiReading: "KI liest …",
+  cookAiNote: "Schickt den Text auf deinen Klick an die KI, die du eingerichtet hast.",
+  cookAiBad: "Die Antwort der KI war keine Zutatenliste. Versuch es noch einmal.",
+  cookAiFailed: "Die KI konnte nicht gefragt werden. Versuch es noch einmal.",
+  cookAiDone: "Deine KI hat {n} Zutaten gelesen.",
+  cookAiNone: "Die KI hat keine Zutat im Text gefunden.",
 };

@@ -270,9 +270,11 @@ describe("dropForeignConfirmation", () => {
     const text = `---\ntyp: rezept\nimport: teilweise\nannahmen_bestaetigt: "v1;steps:abc"\n--- \nimport_hash: "v1;steps:abc"\n---\n# Pizza\n\n## Schritte\n1. A. (Annahme)\n`;
     expect(readersAgree(text)).toBe(false);
     const out = dropForeignConfirmation(text);
-    expect(out).not.toMatch(/annahmen_bestaetigt|import_hash/);
+    expect(out).not.toMatch(/annahmen_bestaetigt/);
     expect(out).toContain("import: teilweise");
     expect(out).toContain("1. A. (Annahme)");
+    // The strict reader's block is not cut a second time: the line after the lenient end stays.
+    expect(out).toContain("import_hash");
   });
 });
 

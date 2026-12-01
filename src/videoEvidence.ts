@@ -77,26 +77,30 @@ function noLead(s: string): string {
 }
 
 /** A reason sits inside the marker's brackets, so no brackets of its own. */
-const cleanWhy = (v: unknown): string =>
-  stripMarkers(clean(v, MAX_WHY).replace(/[()]/g, " ").replace(/\s+/g, " ")).trim();
+const cleanWhy = (v: unknown): string => clean(v, MAX_WHY).replace(/[()]/g, " ").replace(/\s+/g, " ").trim();
 
 const kindOf = (v: unknown): EvidenceKind => (v === "seen" || v === "heard" ? v : "assumed");
 
 /** A bold title at the start of a text, `**Kneten (5 Min.):** …` or `**Kneten**: …`, with what follows it. */
 const BOLD_LEAD = /^\*\*([^*]+?)(?::\*\*|\*\*:)\s*(.+)$/;
 
+/** The edges of a cleaned title: no list lead, no colon at the end (the line adds its own), nothing inside is touched. */
+const edgeTitle = (s: string): string => cutText(noLead(s).replace(/:+$/, "").trim(), MAX_TITLE).trim();
+
 /** The step as the line it becomes: bold title if there is one, else the text made safe at the line start. */
 function lineOf(entry: Record<string, unknown>): string {
-  let text = noLead(clean(entry.text, MAX_TEXT));
-  let title = noLead(clean(entry.title, MAX_TITLE));
-  const lead = title ? null : BOLD_LEAD.exec(text);
+  let rawText = typeof entry.text === "string" ? entry.text : "";
+  let rawTitle = typeof entry.title === "string" ? entry.title : "";
+  const lead = rawTitle.trim() ? null : BOLD_LEAD.exec(cutText(rawText, MAX_TEXT * 4).trimStart());
   if (lead) {
-    title = lead[1];
-    text = noLead(lead[2]);
+    rawTitle = lead[1];
+    rawText = lead[2];
   }
+  const text = noLead(clean(rawText, MAX_TEXT));
   if (!text) return "";
-  // Cleaning the title takes characters out, which can join pieces of a marker: the markers go once more.
-  title = stripMarkers(cleanTitle(title));
+  // The stars and the colon of a title go BEFORE the cleaning, so that the cleaning (which removes the markers, then
+  // defuses) is the last thing that touches the inside of the text; afterwards only the edges are trimmed.
+  const title = edgeTitle(clean(cleanTitle(rawTitle), MAX_TITLE));
   return title ? `**${title}:** ${text}` : escapeStart(text);
 }
 

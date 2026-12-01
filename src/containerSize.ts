@@ -4,9 +4,10 @@ import { SIZE_LEAD_WORDS } from "./ingredientWords";
 import { splitQuantity } from "./quantities";
 
 /** Units that come with a size of their own: "1 (14 oz) can tomatoes", "2 Dosen (à 400 g) Tomaten". Other units keep their bracket as a kind or note. */
-const CONTAINER = new Set([
+export const CONTAINER_UNITS = [
   ...["can", "cans", "dose", "dosen", "glas", "gläser", "package", "packages", "packung", "packungen"],
-]);
+];
+const CONTAINER = new Set(CONTAINER_UNITS);
 export const isContainer = (unit?: string) => !!unit && CONTAINER.has(unit.toLowerCase());
 
 /** A bracket with a number in it: the size ("(14 oz)", "(à 400 g)"), not a note ("(kleine)"). */

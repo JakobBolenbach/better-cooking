@@ -164,7 +164,6 @@ export const en: Record<Key, string> = {
   shoppingFailed: "Shopping list not changed: {error}",
   // shopping list page (issue #64)
   navPlanning: "Shopping & planning",
-  navSettings: "Settings",
   pageShopping: "Shopping list",
   pagePlan: "Meal plan",
   closeDialogFirst: "Close the open dialog first.",

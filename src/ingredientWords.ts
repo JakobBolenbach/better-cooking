@@ -27,6 +27,30 @@ export const MEASURE = `(?:${[
   ...MEASURE_WORDS.map((w) => `${either(w)}(?:e[rnms]?)?`),
 ].join("|")})(?!\\p{L})`;
 
+/** Words that say nothing about the ingredient ("etwas Mehl", "some salt", "Mehl Type 405"). */
+export const FILLER_WORDS = ["etwas", "some", "ca", "about", "type", "typ"];
+
+/** Articles and words of an amount, German and English: "ein paar", "eine halbe", "a couple of", "two". */
+export const AMOUNT_WORDS = [
+  ...["ein", "eine", "einen", "einem", "einer", "eines", "der", "die", "das", "den", "dem", "des", "a", "an", "the"],
+  ...["mein", "meine", "meinen", "meiner", "meinem", "my", "our", "any", "paar", "bisschen", "bissl", "bisserl"],
+  ...["wenig", "wenige", "einige", "mehrere", "viele", "viel", "ganz", "ganze", "ganzen", "ganzes", "dutzend"],
+  ...["halb", "halbe", "halber", "halbes", "halben", "viertel", "anderthalb", "eineinhalb", "rund", "ungefähr"],
+  ...["few", "couple", "several", "many", "lot", "lots", "plenty", "little", "bit", "half", "quarter", "dozen"],
+  ...["approximately", "roughly", "more", "less", "around", "circa", "etwa"],
+  ...["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"],
+  ...["zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun", "zehn", "elf", "zwölf"],
+];
+
+/** Packaging and portions that are never the ingredient ("eine Packung", "a bunch of", "a slice of"); tins and jars: `TIN_UNITS`. */
+export const PACKAGING_WORDS = [
+  ...["packung", "packungen", "pack", "packs", "packet", "packets", "päckchen", "becher", "bund", "bündel"],
+  ...["flasche", "flaschen", "tüte", "tüten", "beutel", "schachtel", "netz", "tube", "tuben", "kiste", "karton"],
+  ...["bottle", "bottles", "bag", "bags", "box", "boxes", "bunch", "bunches", "carton", "tub", "bowl", "handvoll"],
+  ...["handful", "scheibe", "scheiben", "slice", "slices", "stück", "stücke", "piece", "pieces", "rest", "reste"],
+  ...["restchen", "loaf", "loaves", "laib"],
+];
+
 /** Words that lead a size in brackets ("(à 400 g)", "(je 400 g)", "(each 14 oz)", "(ca. 400 g)"): not part of the size. */
 export const SIZE_LEAD_WORDS = ["à", "je", "each", "ca", "about"];
 

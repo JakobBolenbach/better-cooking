@@ -164,6 +164,28 @@ describe("evidenceCheck", () => {
     }
   });
 
+  it("stars inside a glued marker are taken out first, so nothing is left to join afterwards", () => {
+    const hostile = [
+      "<(Vid*eo 0:01)iframe src=x>",
+      "%(Annah*me)%",
+      "a:(Vid*eo 0:01): b",
+      "obsidian(Annah*me)://open",
+      "[(Vid*eo 0:01)[x]( Annahme)]",
+      "![(Annah*me)[x]]",
+      "javascript(Video 0:01):alert(1)",
+      "`(Annahme)`x",
+      "key(Vid*eo 0:01):: v",
+    ];
+    const forbidden = [/<[a-z!/?%]/i, /%%/, /::/, /\[\[/, /\b(obsidian|javascript|vbscript|data|file):/i];
+    for (const g of hostile)
+      for (const field of ["text", "title", "why"])
+        for (const kind of ["assumed", "seen"]) {
+          const [line] = check([{ text: "Ofen", kind, at: "9:00", why: "x", [field]: g }]).steps;
+          for (const bad of forbidden) expect(line, `${field}/${kind}: ${g}`).not.toMatch(bad);
+          expect(line.match(/\((?:Video|Annahme)/g), `${field}: ${g}`).toHaveLength(1);
+        }
+  });
+
   it("a title that falls together into a marker once its stars are gone is cleaned again", () => {
     const [line] = check([{ title: "(Vid*eo 0:01)", text: "Ofen", kind: "assumed", why: "x" }]).steps;
     expect(line).toBe("Ofen (Annahme: x)");

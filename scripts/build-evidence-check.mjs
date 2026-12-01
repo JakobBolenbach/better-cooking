@@ -77,7 +77,9 @@ const build = (define, banner) =>
  * without git (a zip, no git on the PATH, or EVIDENCE_CHECK_NO_GIT set, for the test) a hash of the source files that went into the bundle is added or used.
  */
 function sourceId(inputs) {
-  const h = createHash("sha256");
+  const h = createHash("sha256")
+    .update(CLI)
+    .update(readFileSync(fileURLToPath(import.meta.url)));
   for (const f of Object.keys(inputs).sort()) {
     const path = resolve(root, f);
     if (existsSync(path) && statSync(path).isFile()) h.update(f).update(readFileSync(path));

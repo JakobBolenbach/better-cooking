@@ -4,8 +4,8 @@ import { ESCAPE_ORDER } from "../src/ui/keyboard";
 
 describe("changing the page", () => {
   it("closes every layer that lies above a page, so a new layer must be listed", () => {
-    // "page" is the page itself; "dialog" belongs to the recipe and goes with it.
-    const above = ESCAPE_ORDER.filter((l) => l !== "page" && l !== "dialog");
+    // "page" is the page itself, "settingsBack" a level inside the page Settings; "dialog" belongs to the recipe and goes with it.
+    const above = ESCAPE_ORDER.filter((l) => l !== "page" && l !== "dialog" && l !== "settingsBack");
     expect([...CLOSED_BY_PAGE_CHANGE].sort()).toEqual([...above].sort());
   });
 });
