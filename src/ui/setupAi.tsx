@@ -74,7 +74,7 @@ export function AiStep(p: StepProps) {
         <>
           <p>{tr("setupAiOwnServer")}</p>
           <div>
-            <button type="button" class="rz-knopf rz-knopf-klein" onClick={h.openSettings}>
+            <button type="button" class="rz-knopf rz-knopf-klein" onClick={() => p.onSettings("ai")}>
               {tr("setupWayProcessorSettings")}
             </button>
           </div>

@@ -78,7 +78,6 @@ export const host = (over: Partial<SetupHost> = {}): SetupHost => ({
   testAi: vi.fn(() => Promise.resolve({ ok: true, kind: "ok" as const, message: "Works: the AI answered with JSON." })),
   useAi: vi.fn(() => Promise.resolve(true)),
   addExample: vi.fn(() => Promise.resolve({ ok: true as const, path: "Recipes/Simple Tomato Soup.md" })),
-  openSettings: vi.fn(),
   seen: vi.fn(),
   ...over,
 });

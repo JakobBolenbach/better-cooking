@@ -25,7 +25,6 @@ import {
 } from "./setup";
 import { countRecipes, folderChoices, rankFolders, type NoteInfo } from "./setupFolders";
 import { storeSecret } from "./secretSave";
-import { openSettingsTab } from "./settingsDialog";
 import type { SetupHost } from "./ui/setupHost";
 import { ensureFolder } from "./vaultNames";
 
@@ -163,7 +162,6 @@ export class SetupService {
           return { ok: false, message: tr("setupExampleFailed", { error: errorText(e, 80) }) };
         }
       },
-      openSettings: () => openSettingsTab(p.app, p.manifest.id),
       seen: () => this.seen(),
     };
   }

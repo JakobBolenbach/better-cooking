@@ -106,6 +106,10 @@ export function SettingsPage(p: SettingsPageProps) {
       {row ? (
         <SetupPage
           {...p}
+          onSettings={(c) => {
+            setStep(null);
+            setCategory(c);
+          }}
           only={{
             step: row.step,
             title: tr(row.label),

@@ -1,4 +1,4 @@
-import { useMemo, useRef } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { jobFailed } from "../processor";
 import type { List } from "./shared";
 import { languagesOf } from "./lists";
@@ -84,6 +84,11 @@ export function App(p: AppProps) {
       details: () => shoppingUi.setOpenRow(null),
     },
   });
+  // The category the page "Settings" opens on: the preview's, or one a step of the guide pointed to; the list again after leaving.
+  const [settingsCat, setSettingsCat] = useState(p.settingsStart);
+  useEffect(() => {
+    if (page !== "settings") setSettingsCat(undefined);
+  }, [page]);
   const setup = useSetup({
     host: p.setup,
     page,
@@ -93,6 +98,7 @@ export function App(p: AppProps) {
     importOpen,
     closeImport: () => setImportOpen(false),
     openRecipe: setOpenPath,
+    setCategory: setSettingsCat,
   });
 
   const openRecipe = openPath ? byPath.get(openPath) : undefined;
@@ -182,6 +188,7 @@ export function App(p: AppProps) {
             onCook={startCooking}
             onBack={() => goPage("overview")}
             setup={setup.page}
+            settingsStart={settingsCat}
           />
         ) : (
           <AppOverview

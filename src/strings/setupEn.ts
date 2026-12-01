@@ -51,7 +51,6 @@ export const setupEn: Record<keyof typeof setupDe, string> = {
     "A Claude routine or a GitHub Action that you already use. It reads the recipe for you and delivers the note through Git. It needs tokens and a bit of setup, so it is done in the settings.",
   setupWayProcessorGuide: "How to set it up",
   setupWayProcessorSettings: "Open the settings",
-  setupSettingsManual: "Open Obsidian's Settings and choose Better Cooking.",
   setupWayKeeps: "Your current setup stays saved, but imports will no longer use it.",
 
   setupAiTitle: "Your own AI",

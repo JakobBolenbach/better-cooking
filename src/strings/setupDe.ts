@@ -50,7 +50,6 @@ export const setupDe = {
     "Eine Claude-Routine oder eine GitHub Action, die du schon nutzt. Sie liest das Rezept für dich und liefert die Notiz über Git. Dafür braucht es Tokens und etwas Einrichtung, deshalb geschieht das in den Einstellungen.",
   setupWayProcessorGuide: "So richtest du das ein",
   setupWayProcessorSettings: "Einstellungen öffnen",
-  setupSettingsManual: "Öffne die Einstellungen von Obsidian und wähle Better Cooking.",
   setupWayKeeps: "Deine bisherige Einrichtung bleibt gespeichert, Importe nutzen sie dann aber nicht mehr.",
 
   setupAiTitle: "Deine eigene KI",
