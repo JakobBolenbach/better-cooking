@@ -1,6 +1,6 @@
 // "What can I cook?": the part of "Read with my AI" (#249, #264): the state of the AI's reading, the request on a click,
 // the button and the visible result line under it. The page (src/ui/cookPage.tsx) keeps the text and the chips.
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { compareReadings, isWeakReading, readingKey, readingLine } from "../haveCompare";
 import { haveItems } from "../haveText";
 import { tr } from "../i18n";
@@ -49,11 +49,17 @@ export function useCookAiRead(read: CookRead | undefined, input: string, onFresh
   current.current = input;
   const typed = input.trim().length > 0;
   const settled = useSettled(input, SETTLE_MS);
+  // The verdict is only made again when a new text has rested; clearing the field or showing the AI's reading drops it,
+  // so the button does not jump while typing goes on (also after a reading or after clearing).
+  const [weak, setWeak] = useState(false);
+  useEffect(() => {
+    setWeak(settled.trim().length > 0 && isWeakReading(settled, haveItems(settled)));
+  }, [settled]);
+  useEffect(() => {
+    if (!typed) setWeak(false);
+  }, [typed]);
   // Never for an empty field (a click there only gives a hint), and not while the AI's reading is shown.
-  const primary = useMemo(
-    () => typed && !aiItems && settled.trim().length > 0 && isWeakReading(settled, haveItems(settled)),
-    [typed, aiItems, settled],
-  );
+  const primary = typed && !aiItems && weak;
   const textChanged = (text: string) => {
     // The note stays until something new happens (a click, an empty field), so it can be read while typing goes on.
     setNote((n) => (!text.trim() ? "" : aiItems ? tr("cookAiReset") : n === tr("cookAiEmpty") ? "" : n));
@@ -82,6 +88,7 @@ export function useCookAiRead(read: CookRead | undefined, input: string, onFresh
       const diff = compareReadings(haveItems(asked), r.items);
       setAiItems(r.items);
       setAiAdded(new Set(diff.added.map(readingKey)));
+      setWeak(false);
       onFresh();
       setNote(readingLine(diff));
     } else setError(r.message);

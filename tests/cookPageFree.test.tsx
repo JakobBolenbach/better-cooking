@@ -245,4 +245,29 @@ describe("the visible result of the AI (#264)", () => {
       vi.useRealTimers();
     }
   });
+  it("stays a quiet link when typing goes on after a reading or after clearing the field", async () => {
+    vi.useFakeTimers();
+    try {
+      await mount(ok(["ham"]));
+      const weak = "hmm what could i possibly cook tonight";
+      await type(weak);
+      await act(() => void vi.advanceTimersByTime(SETTLE_MS + 10));
+      expect(g.button("Read with my AI").className).toContain("rz-knopf-haupt");
+      await act(async () => {
+        g.button("Read with my AI").click();
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      expect(g.button("Read with my AI").className).toBe("rz-link");
+      await type(`${weak}!`);
+      expect(g.button("Read with my AI").className).toBe("rz-link");
+      await type("");
+      await type("h");
+      expect(g.button("Read with my AI").className).toBe("rz-link");
+      await act(() => void vi.advanceTimersByTime(SETTLE_MS + 10));
+      expect(g.button("Read with my AI").className).toContain("rz-knopf-haupt");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
