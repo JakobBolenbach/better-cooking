@@ -25,8 +25,8 @@ import { planServings } from "./planServings";
 import { parseRecipe, todayIso } from "./parse";
 import { tr } from "./i18n";
 import { errorText } from "./failedText";
-import { joinPath, nameKey } from "./folder";
-import { ensureFolder, findFile } from "./vaultNames";
+import { nameKey } from "./folder";
+import { changeNote, findFile } from "./vaultNames";
 
 export class ListNotes {
   constructor(private plugin: BetterCookingPlugin) {}
@@ -133,23 +133,8 @@ export class ListNotes {
   }
 
   /** Changes a note with `change`, creating it (and its folder) from an empty text if missing; returns the new text. */
-  private async change(path: string, change: (text: string) => string): Promise<string> {
-    const file = findFile(this.app.vault, path);
-    if (file) return this.app.vault.process(file, change);
-    const cut = path.lastIndexOf("/");
-    const dir = cut < 0 ? "" : await ensureFolder(this.app.vault, path.slice(0, cut));
-    const real = normalizePath(joinPath(dir, path.slice(cut + 1)));
-    const text = change("");
-    try {
-      await this.app.vault.create(real, text);
-    } catch (e) {
-      // Two calls at once (a double tap) or a note the index has just learned about: it is there now and is changed
-      // instead. Assumed: Obsidian checks for an existing file before it writes, so a failed `create` wrote nothing.
-      const now = findFile(this.app.vault, real);
-      if (!now) throw e;
-      return this.app.vault.process(now, change);
-    }
-    return text;
+  private change(path: string, change: (text: string) => string): Promise<string> {
+    return changeNote(this.app.vault, path, change);
   }
 
   private async open(path: string, create: () => Promise<void>) {
