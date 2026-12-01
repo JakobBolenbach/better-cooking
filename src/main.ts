@@ -37,7 +37,7 @@ import { AI_KEY_HOST_STORAGE, candidateKeyUse, keyOrigin, keyUse, type KeyUse } 
 import { aiKeyNeeded, currentPreset, presetName } from "./aiPresets";
 import type { TestResult } from "./aiTest";
 import type { AiFields } from "./setup";
-import { testConnection } from "./aiImport";
+import { haveWithAi, testConnection } from "./aiImport";
 import { socialRoute } from "./socialFlow";
 import { importRecipe, sendJob, translateRecipe, type SentJob } from "./recipeImport";
 import { registerCommands } from "./commands";
@@ -263,6 +263,11 @@ export default class BetterCookingPlugin extends Plugin {
   /** The own AI can be used, whatever the processor setting says (translations, #10). */
   aiAvailable(): boolean {
     return aiReady(this.ai(), !!this.aiKey(), aiKeyNeeded(this.settings));
+  }
+
+  /** "What can I cook?" (#249): the ingredients named in a text, read by the own AI (only on the user's click). */
+  readHave(text: string) {
+    return haveWithAi(this.ai(), this.aiKey(), text, this.noteLang());
   }
 
   /** Translates a recipe note with the own AI into a new note; returns its path. */

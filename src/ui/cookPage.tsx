@@ -1,11 +1,15 @@
 // "What can I cook?" (#198): a page of the view. The user types what is there right now; the own recipes are ranked by
 // how little is missing (src/cookFromHome.ts), with what is missing and one button that puts the missing items on the
 // shopping list (the recipe page's `onShop`, for the servings the recipe is written for, without what is at home).
-// Nothing is stored and nothing leaves the device. Part of the UI from src/ui/App.tsx (Preact), without Obsidian.
+// The user types or dictates free text (#249); what was understood is shown as chips that can be removed. With an own AI
+// set up, "Read with my AI" sends the text to it on a click and its list replaces the chips (src/haveAi.ts). Nothing is
+// stored; the text leaves the device only on that click. Part of the UI from src/ui/App.tsx (Preact), without Obsidian.
 import { useMemo, useState } from "preact/hooks";
-import { cookFromHome, prepareRecipes, type CookMatch } from "../cookFromHome";
+import { cookWithItems, prepareRecipes, type CookMatch } from "../cookFromHome";
+import { haveItems } from "../haveText";
 import { tr } from "../i18n";
 import type { RecipeView } from "../types";
+import { Icon } from "./icons";
 import { PageTitle } from "./pageTitle";
 
 /** How many results the page shows; the count above them says when there are more. */
@@ -14,18 +18,30 @@ const SHOWN = 30;
 /** One shopping per recipe and what was missing: new input that changes what is missing offers it again. */
 const shopKey = (m: CookMatch) => `${m.path}\n${m.skip.join(",")}`;
 
+/** The own AI reads a text: the ingredients on hand, or a message in the UI language. */
+export type CookRead = (text: string) => Promise<{ ok: true; items: string[] } | { ok: false; message: string }>;
+
 export function CookPage(p: {
   /** The recipes to choose from: originals, no translations. */
   recipes: RecipeView[];
   onRecipe: (path: string) => void;
   onShop: (path: string, factor: number, skip: string[]) => void;
+  /** Reads the text with the own AI; unset without one (then there is no button). */
+  read?: CookRead;
   onBack: () => void;
 }) {
   const [input, setInput] = useState("");
   const [shopped, setShopped] = useState<ReadonlySet<string>>(new Set());
   const [said, setSaid] = useState("");
+  // What the AI read (replaces the reading of the text until the text changes) and the chips the user took away.
+  const [aiItems, setAiItems] = useState<string[] | null>(null);
+  const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set());
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
   const prepared = useMemo(() => prepareRecipes(p.recipes), [p.recipes]);
-  const all = useMemo(() => cookFromHome(prepared, input), [prepared, input]);
+  const read = useMemo(() => aiItems ?? haveItems(input), [aiItems, input]);
+  const items = useMemo(() => read.filter((i) => !removed.has(i.toLowerCase())), [read, removed]);
+  const all = useMemo(() => cookWithItems(prepared, items), [prepared, items]);
   const shown = all.slice(0, SHOWN);
   const typed = input.trim().length > 0;
   const count = !typed
@@ -43,6 +59,30 @@ export function CookPage(p: {
     setShopped((s) => new Set(s).add(shopKey(m)));
     setSaid(tr("cookShoppedSaid", { title: m.title }));
   };
+  const change = (text: string) => {
+    setInput(text);
+    setAiItems(null);
+    setError("");
+    if (!text.trim()) setRemoved(new Set());
+  };
+  const remove = (item: string) => {
+    setRemoved((r) => new Set(r).add(item.toLowerCase()));
+    setSaid(tr("cookRemoved", { name: item }));
+  };
+  const readWithAi = async () => {
+    if (!p.read || busy || !typed) return;
+    setBusy(true);
+    setError("");
+    const asked = input;
+    const r = await p.read(asked).catch(() => ({ ok: false as const, message: tr("cookAiBad") }));
+    setBusy(false);
+    // The text changed while the AI was reading: its answer belongs to the old text.
+    if (asked !== input) return;
+    if (r.ok) {
+      setAiItems(r.items);
+      setRemoved(new Set());
+    } else setError(r.message);
+  };
   return (
     <div class="rz-uebersicht rz-da">
       <PageTitle title={tr("pageCook")} onBack={p.onBack} />
@@ -50,16 +90,57 @@ export function CookPage(p: {
       <label class="rz-feld rz-da-feld">
         <span class="rz-feld-name">{tr("cookField")}</span>
         <textarea
-          rows={2}
+          rows={5}
           value={input}
           placeholder={tr("cookPlaceholder")}
           aria-describedby="rz-da-hinweis"
-          onInput={(e) => setInput((e.target as HTMLTextAreaElement).value)}
+          autocomplete="off"
+          onInput={(e) => change((e.target as HTMLTextAreaElement).value)}
         />
       </label>
       <p id="rz-da-hinweis" class="rz-leise rz-da-hinweis">
         {tr("cookBasics")}
       </p>
+      {typed && (
+        <div class="rz-da-verstanden">
+          <span class="rz-da-verstanden-name">{aiItems ? tr("cookUnderstoodAi") : tr("cookUnderstood")}</span>
+          {items.length === 0 ? (
+            <span class="rz-leise">{tr("cookUnderstoodNone")}</span>
+          ) : (
+            <ul class="rz-da-chips">
+              {items.map((i) => (
+                <li key={i} class="rz-da-chip">
+                  <span>{i}</span>
+                  <button type="button" aria-label={tr("cookRemove", { name: i })} onClick={() => remove(i)}>
+                    <Icon n="x" large={14} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+      {p.read && (
+        <div class="rz-da-ki">
+          <button
+            type="button"
+            class="rz-knopf rz-knopf-klein"
+            disabled={busy || !typed}
+            aria-describedby="rz-da-ki-hinweis"
+            onClick={() => void readWithAi()}
+          >
+            {busy ? tr("cookAiReading") : tr("cookAiRead")}
+          </button>
+          <span id="rz-da-ki-hinweis" class="rz-leise">
+            {tr("cookAiNote")}
+          </span>
+        </div>
+      )}
+      {error && (
+        <p class="rz-da-fehler" role="alert">
+          {error}
+        </p>
+      )}
       <p class="rz-da-zahl" role="status">
         {count}
       </p>
@@ -98,6 +179,7 @@ export function CookPage(p: {
           );
         })}
       </ul>
+      {/* Part 2 of #249: a section "Suggestions" with recipe ideas of the AI goes here, below the own recipes. */}
     </div>
   );
 }
