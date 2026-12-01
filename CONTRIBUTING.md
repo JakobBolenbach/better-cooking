@@ -18,7 +18,7 @@ Better Cooking is licensed under the AGPL-3.0-or-later, and Jakob Bolenbach offe
 
 1. Create a branch from `main`: `feat/…`, `fix/…`, `docs/…`, `chore/…`, `refactor/…`.
 2. Commit with [Conventional Commits](https://www.conventionalcommits.org/) (`feat: shopping list from selected recipes`).
-3. Run `pnpm check` before pushing. CI runs the same checks plus the build.
+3. Run `pnpm check` before pushing. CI runs the same checks plus the build. For a UI change also run `pnpm preview` and `pnpm e2e` (the plugin in a real Obsidian, headless, with screenshots; see the [developer guide](docs/developer-guide.md)). `pnpm e2e` is local only and not part of CI.
 4. Open a pull request, fill in the template, squash-merge when CI is green.
 5. Add a line to `CHANGELOG.md` under "Unreleased" for every user-visible change.
 6. Record decisions with lasting impact as an ADR in `docs/adr/`.
