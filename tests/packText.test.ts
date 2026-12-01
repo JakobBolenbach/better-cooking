@@ -176,6 +176,9 @@ describe("loose goods against a pack: produce", () => {
     expect(readPackText("Chiquita Bananen, 1 kg 1,99", "Bananen")).toEqual({ amount: "per kg" });
     expect(readPackText("je 1 kg", "Äpfel")).toEqual({ amount: "per kg" });
     expect(readPackText("Chiquita Bananen, 1 kg 1,99")).toEqual({ amount: "1 kg" });
+    expect(readPackText("Speisezwiebeln, 1-kg-Netz", "Zwiebeln")).toEqual({ amount: "1 kg" });
+    expect(readPackText("Möhren 1 kg Beutel", "Möhren")).toEqual({ amount: "1 kg" });
+    expect(readPackText("Tomaten 2 x 500 g Schale", "Tomaten")).toEqual({ amount: "1000 g" });
     expect(readPackText("1 kg", "Mehl")).toEqual({ amount: "1 kg" });
     expect(readPackText("1,5 kg", "Äpfel")).toEqual({ amount: "1.5 kg" });
   });

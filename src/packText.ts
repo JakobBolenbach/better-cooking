@@ -94,11 +94,14 @@ function piecesRead(t: string): (PackRead & { at: number }) | null {
   return m && amount ? { amount, at: m.index } : null;
 }
 
+/** Words of a pack ("1-kg-Netz", "Beutel") and multipacks ("2 x 500 g"): such a 1 kg is a pack, not loose goods. */
+const PACKAGED = /netz|beutel|packung|pack(?![\p{L}])|schale|sack|kiste|karton|tüte|\d\s*[x×]\s*\d/iu;
+
 /**
  * The size in a retailer text as Amount, or null when there is none. The first size in the text wins: "je 400/450 g Becher" is "400 g"
  * (guessed), "je 670 g, Abtr.-Gew. 360 g" is "670 g". Only the whole field "je 100 g", "per kg", "je l" means goods by weight; "je 350 g" is a pack.
  * With `item` (the product name), a size of exactly 1 kg for produce is a price per kg (loose goods: "Bananen, 1 kg 1,99"), as bananas are
- * sold by the kilo; other aisles keep it as a pack.
+ * sold by the kilo; other aisles and texts naming a pack ("1-kg-Netz", "2 x 500 g") keep it as a pack.
  */
 export function readPackText(text: string | undefined, item?: string): PackRead | null {
   const t = (text ?? "").replace(DRAINED, " ").replace(/\s+/g, " ").trim();
@@ -108,7 +111,13 @@ export function readPackText(text: string | undefined, item?: string): PackRead 
   const found = [measureRead(t), piecesRead(t)].filter((r): r is PackRead & { at: number } => r !== null);
   if (found.length > 0) {
     const best = found.sort((a, b) => a.at - b.at)[0];
-    if (item !== undefined && !best.guessed && /^(1 kg|1000 g)$/.test(best.amount) && aisleOf(item) === "produce")
+    if (
+      item !== undefined &&
+      !best.guessed &&
+      /^(1 kg|1000 g)$/.test(best.amount) &&
+      !PACKAGED.test(t) &&
+      aisleOf(item) === "produce"
+    )
       return { amount: "per kg" };
     return { amount: best.amount, ...(best.guessed ? { guessed: true } : {}) };
   }
