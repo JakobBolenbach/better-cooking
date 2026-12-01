@@ -7,7 +7,7 @@ import { h, render } from "preact";
 import { useState } from "preact/hooks";
 import { StoresPage } from "../src/ui/storesPage";
 import { useStoresUi } from "../src/ui/storesUi";
-import { applyStoresEdit, type StoresEdit } from "../src/storesEdit";
+import { editStoresNote, type StoresEdit } from "../src/storesEdit";
 import { useGuide } from "./setupHarness";
 
 const g = useGuide();
@@ -25,21 +25,31 @@ const NOTE = `# Stores
 | Lidl | Milk |  | 1.40 | 1 l |  |  | 2026-11-20 | receipt |
 | Aldi | Milk |  | 0.99 | 1 l | 2026-11-26 | 2026-12-06 |  | flyer (app) |
 | Aldi | Bread |  | 2 |  |  |  |  | manual |
+| Rewe | Milk |  | 0.50 | 1 l | 2019-12-01 | 2020-01-01 |  | flyer |
 `;
 
 let text = "";
+let external: (t: string) => void = () => undefined;
+let dirty = false;
 function Page() {
   const [t, setT] = useState(text);
   const ui = useStoresUi();
   text = t;
+  external = (n) => {
+    text = n;
+    return setT(n);
+  };
+  dirty = ui.dirty;
   return h(StoresPage, {
     text: t,
     ui,
     onEdit: (e: StoresEdit) => {
-      const next = applyStoresEdit(t, e, "en");
-      setT(next);
-      text = next;
-      return Promise.resolve(next === t ? ("same" as const) : ("changed" as const));
+      const r = editStoresNote(t, e, "en");
+      if (r.reason === "written") {
+        setT(r.text);
+        text = r.text;
+      }
+      return Promise.resolve(r.reason);
     },
     onOpenNote: () => undefined,
     onBack: () => undefined,
@@ -68,6 +78,65 @@ const press = (label: string) =>
 const rows = () => [...g.root.querySelectorAll(".rz-nav-zeile")].map((b) => b.textContent);
 
 describe("page Stores & prices", () => {
+  it("keeps the form with its text and says so when the row changed in the meantime", async () => {
+    await mount(NOTE);
+    await press("Edit price: Bread at Aldi");
+    await input("rz-pr-brand", "Golden");
+    expect(dirty).toBe(true);
+    await act(() => external(NOTE.replace("| Aldi | Bread |  | 2 |", "| Aldi | Bread |  | 3 |")));
+    await submit();
+    expect(g.root.querySelector(".rz-hinweis-warn")?.textContent).toContain("changed in the meantime");
+    expect(g.root.querySelector<HTMLInputElement>("#rz-pr-brand")?.value).toBe("Golden");
+    expect(text).not.toContain("Golden");
+    expect(g.root.querySelector("[role=status]")?.textContent).toBe("");
+  });
+
+  it("keeps a store form open when the store was removed from the note meanwhile", async () => {
+    await mount(NOTE);
+    await press("Edit Lidl");
+    await input("rz-la-ort", "Köln");
+    await act(() => external("# Stores\n"));
+    expect(g.root.querySelector<HTMLInputElement>("#rz-la-ort")?.value).toBe("Köln");
+    await submit();
+    expect(g.root.querySelector(".rz-hinweis-warn")).not.toBeNull();
+    expect(text).toBe("# Stores\n");
+  });
+
+  it("announces only a write, and a save without changes just closes", async () => {
+    await mount(NOTE);
+    await press("Edit Lidl");
+    await submit();
+    expect(g.root.querySelector(".rz-la-form")).toBeNull();
+    expect(g.root.querySelector("[role=status]")?.textContent).toBe("");
+    await press("Edit Lidl");
+    await input("rz-la-km", "4");
+    await submit();
+    expect(g.root.querySelector("[role=status]")?.textContent).toBe("Lidl saved");
+  });
+
+  it("writes once for a double submit", async () => {
+    await mount(NOTE);
+    await g.click("Add price");
+    await input("rz-pr-store", "Lidl");
+    await input("rz-pr-item", "Butter");
+    await input("rz-pr-price", "2");
+    await act(async () => {
+      const f = g.root.querySelector("form")!;
+      f.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      f.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(text.match(/\| Butter /g)).toHaveLength(1);
+  });
+
+  it("shows money and dates for the interface language, the offer that ended apart", async () => {
+    await mount(NOTE);
+    const r = rows().join("|");
+    expect(r).toContain("Lidl: €1.40 / 1 l");
+    expect(r).toContain("seen 20 Nov 2026");
+    expect(r).toContain("not valid today");
+  });
+
   it("lists the stores with place and distance, a store only in the price book too, and the prices by item", async () => {
     await mount(NOTE);
     const r = rows();
@@ -76,7 +145,7 @@ describe("page Stores & prices", () => {
     expect(g.root.querySelectorAll(".rz-la-artikel")).toHaveLength(2);
     expect([...g.root.querySelectorAll(".rz-la-artikel")].map((e) => e.textContent)).toEqual(["Bread", "Milk"]);
     expect(
-      r.some((x) => x?.includes("Aldi: 0.99 / 1 l") && x.includes("offer until 2026-12-06") && x.includes("app only")),
+      r.some((x) => x?.includes("Aldi: €0.99 / 1 l") && x.includes("offer until 6 Dec 2026") && x.includes("app only")),
     ).toBe(true);
   });
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { applyStoresEdit, priceProblems, type StoresEdit } from "../src/storesEdit";
-import { parseStoresNote } from "../src/storesNote";
-import type { PriceFields } from "../src/storesCells";
+import { applyStoresEdit, editStoresNote, priceProblems, reservedStoreName, type StoresEdit } from "../src/storesEdit";
+import { parseStoresNote, storeId } from "../src/storesNote";
+import { joinRow, splitRow, type PriceFields } from "../src/storesCells";
 
 const base: PriceFields = {
   store: "Lidl",
@@ -33,77 +33,136 @@ my own line
 
 After the table.
 `;
-const run = (t: string, e: StoresEdit, lang: "de" | "en" = "en") => applyStoresEdit(t, e, lang);
+type Lang = "de" | "en";
+const run = (t: string, e: StoresEdit, lang: Lang = "en") => applyStoresEdit(t, e, lang);
+const result = (t: string, e: StoresEdit, lang: Lang = "en") => editStoresNote(t, e, lang);
 const lines = (t: string) => t.split("\n");
+
+/** A save as the form makes it: only the fields given, with the values the note has now as the old ones. */
+function save(t: string, name: string, o: { place?: string; km?: number | null; was?: string } = {}): StoresEdit {
+  const now = parseStoresNote(t).stores.find((s) => s.id === storeId(o.was ?? name));
+  return {
+    kind: "saveStore",
+    name,
+    was: o.was ?? (now ? name : undefined),
+    ...(o.place !== undefined ? { place: { from: now?.place ?? "", to: o.place } } : {}),
+    ...(o.km !== undefined ? { km: { from: now?.km, to: o.km ?? undefined } } : {}),
+  };
+}
+const saveIn = (t: string, name: string, o: Parameters<typeof save>[2] = {}, lang: Lang = "en") =>
+  run(t, save(t, name, o), lang);
 
 describe("round trip: nothing else changes", () => {
   it("returns the same text for edits that change nothing", () => {
     const n = parseStoresNote(NOTE);
-    expect(run(NOTE, { kind: "saveStore", name: "Lidl", place: "Berlin", km: undefined })).toBe(NOTE);
+    expect(saveIn(NOTE, "Lidl", { place: "Berlin" })).toBe(NOTE);
     expect(run(NOTE, { kind: "editPrice", raw: n.prices[0].raw, nth: 0, fields: n.prices[0].fields })).toBe(NOTE);
-    expect(run(NOTE, { kind: "removePrice", raw: "| gone |", nth: 0 })).toBe(NOTE);
     expect(run(NOTE, { kind: "addPrice", fields: { ...base, price: "x" } })).toBe(NOTE);
   });
   it("keeps CRLF endings of untouched lines", () => {
     const crlf = NOTE.replace(/\n/g, "\r\n");
-    const out = run(crlf, { kind: "saveStore", name: "Lidl", place: "Berlin", km: 2 });
+    const out = run(crlf, save(NOTE, "Lidl", { km: 2 }));
     expect(out).toContain("- Distance: 2 km\r\n");
     expect(out.replace("- Distance: 2 km\r\n", "")).toBe(crlf);
   });
 });
 
+describe("reasons", () => {
+  it("says written, noop, notFound and clash", () => {
+    expect(result(NOTE, save(NOTE, "Lidl", { km: 2 })).reason).toBe("written");
+    expect(result(NOTE, save(NOTE, "Lidl", { place: "Berlin" })).reason).toBe("noop");
+    expect(result(NOTE, { kind: "removePrice", raw: "| gone |", nth: 0 }).reason).toBe("notFound");
+    expect(result(NOTE, { kind: "editPrice", raw: "| gone |", nth: 0, fields: base }).reason).toBe("notFound");
+    expect(result(NOTE, { kind: "removeStore", name: "Nowhere" }).reason).toBe("notFound");
+    expect(result(NOTE, { kind: "saveStore", name: "Lidl", was: "Gone", place: { from: "", to: "x" } }).reason).toBe(
+      "notFound",
+    );
+  });
+  it("is a clash when a value is not what the form saw, and writes nothing", () => {
+    const stale: StoresEdit = { kind: "saveStore", name: "Lidl", was: "Lidl", place: { from: "Hamburg", to: "Köln" } };
+    expect(result(NOTE, stale)).toEqual({ text: NOTE, reason: "clash" });
+    expect(result(NOTE, { kind: "saveStore", name: "lidl" }).reason).toBe("clash");
+    const t = "## A\n\n## B\n";
+    expect(result(t, { kind: "saveStore", name: "b", was: "A" })).toEqual({ text: t, reason: "clash" });
+  });
+  it("keeps a distance line it cannot read unless the distance is changed", () => {
+    const t = "## Lidl\n- Distance: ca. 3 km\n- Place: X\n";
+    expect(saveIn(t, "Lidl", { place: "Y" })).toBe("## Lidl\n- Distance: ca. 3 km\n- Place: Y\n");
+    expect(saveIn(t, "Lidl", { km: 3 })).toBe("## Lidl\n- Distance: 3 km\n- Place: X\n");
+  });
+  it("refuses the heading of the price book as a store name", () => {
+    expect(reservedStoreName("Preise")).toBe(true);
+    expect(result("", { kind: "saveStore", name: "Prices" }).text).toBe("");
+  });
+});
+
 describe("stores", () => {
   it("adds a distance line below the place line and nothing else", () => {
-    const out = run(NOTE, { kind: "saveStore", name: "Lidl", place: "Berlin", km: 1.5 });
-    expect(out).toBe(NOTE.replace("- Place: Berlin\n", "- Place: Berlin\n- Distance: 1.5 km\n"));
+    expect(saveIn(NOTE, "Lidl", { km: 1.5 })).toBe(
+      NOTE.replace("- Place: Berlin\n", "- Place: Berlin\n- Distance: 1.5 km\n"),
+    );
   });
-  it("writes labels in the note language and changes a changed value in place", () => {
-    const de = run("## Aldi\n- Ort: Alt\n", { kind: "saveStore", name: "Aldi", place: "Neu", km: 2.5 }, "de");
-    expect(de).toBe("## Aldi\n- Ort: Neu\n- Entfernung: 2,5 km\n");
+  it("writes labels in the language of the note, the device's only for a note that shows none", () => {
+    expect(saveIn("## Aldi\n- Ort: Alt\n", "Aldi", { place: "Neu", km: 2.5 }, "en")).toBe(
+      "## Aldi\n- Ort: Neu\n- Entfernung: 2,5 km\n",
+    );
+    expect(saveIn("# Stores\n\n## Aldi\n- Place: Alt\n", "Aldi", { km: 2.5 }, "de")).toBe(
+      "# Stores\n\n## Aldi\n- Place: Alt\n- Distance: 2.5 km\n",
+    );
+    expect(saveIn("", "Aldi", { place: "X" }, "de")).toBe("## Aldi\n- Ort: X\n");
   });
   it("removes a line when the value is emptied; tips stay", () => {
-    const out = run(NOTE, { kind: "saveStore", name: "Lidl", place: "", km: undefined });
-    expect(out).toBe(NOTE.replace("- Place: Berlin\n", ""));
+    expect(saveIn(NOTE, "Lidl", { place: "" })).toBe(NOTE.replace("- Place: Berlin\n", ""));
   });
-  it("adds a new store before the price book, with a blank line, new note too", () => {
-    const out = run(NOTE, { kind: "saveStore", name: "Aldi", place: "Hamburg", km: 0 });
+  it("adds a new store before the price book, with a blank line", () => {
+    const out = run(NOTE, {
+      kind: "saveStore",
+      name: "Aldi",
+      place: { from: "", to: "Hamburg" },
+      km: { from: undefined, to: 0 },
+    });
     expect(out).toContain("my own line\n\n## Aldi\n- Place: Hamburg\n- Distance: 0 km\n\n## Prices");
     expect(run("# Stores\n", { kind: "saveStore", name: "Aldi" })).toBe("# Stores\n\n## Aldi\n");
-    expect(run("", { kind: "saveStore", name: "Aldi", km: 1 })).toBe("## Aldi\n- Distance: 1 km\n");
   });
   it("renaming changes the heading and the store cell of its rows, not other stores", () => {
     const t = run(NOTE, { kind: "addPrice", fields: { ...base, store: "Aldi" } });
-    const out = run(t, { kind: "saveStore", name: "Lidl Süd", was: "Lidl", place: "Berlin" });
+    const out = saveIn(t, "Lidl Süd", { was: "Lidl" });
     const r = parseStoresNote(out);
     expect(r.stores.map((s) => s.name)).toEqual(["Lidl Süd", "Aldi"]);
     expect(r.prices.map((p) => p.fields.store)).toEqual(["Lidl Süd", "Lidl Süd", "Aldi"]);
   });
-  it("does not rename onto another store", () => {
-    const t = "## A\n\n## B\n";
-    expect(run(t, { kind: "saveStore", name: "b", was: "A" })).toBe(t);
-  });
   it("gives a store only named in the price book its section", () => {
     const t = "| Store | Item | Price |\n|---|---|---|\n| Rewe | Mehl | 1 |\n";
-    const out = run(t, { kind: "saveStore", name: "Rewe", was: "Rewe", km: 2 });
+    const out = saveIn(t, "Rewe", { was: "Rewe", km: 2 });
     expect(parseStoresNote(out).stores).toMatchObject([{ name: "Rewe", km: 2, inNote: true }]);
     expect(out).toContain("| Rewe | Mehl | 1 |");
   });
   it("removes a store with its rows; a section with text of the user keeps heading and text", () => {
-    const out = run(NOTE, { kind: "removeStore", name: "Lidl" });
-    expect(out).toBe(NOTE.replace("- Place: Berlin\n", "").replace(/\| Lidl .*\n/g, ""));
+    expect(run(NOTE, { kind: "removeStore", name: "Lidl" })).toBe(
+      NOTE.replace("- Place: Berlin\n", "").replace(/\| Lidl .*\n/g, ""),
+    );
     const plain = "## A\n- Place: x\n\n## B\n- Distance: 2 km\n";
     expect(run(plain, { kind: "removeStore", name: "A" })).toBe("## B\n- Distance: 2 km\n");
     expect(run(plain, { kind: "removeStore", name: "B" })).toBe("## A\n- Place: x\n");
   });
+  it("does not remove a prose section that only has the name of a store", () => {
+    const t = "## Aldi\nAldi is far away.\n";
+    expect(result(t, { kind: "removeStore", name: "Aldi" }).reason).toBe("notFound");
+  });
   it("defuses names and places", () => {
-    const out = run("", { kind: "saveStore", name: "[[Evil]] `x`", place: "[[a]] %% :: <script>" });
+    const out = run("", { kind: "saveStore", name: "[[Evil]] `x`", place: { from: "", to: "[[a]] %% :: <script>" } });
     expect(out).not.toMatch(/\[\[|(?<!\\)`|%%|::|<script/);
     expect(out.split("\n")).toHaveLength(3);
   });
   it("does not touch headings inside code fences", () => {
     const t = "```\n## Lidl\n- Place: x\n```\n";
-    expect(run(t, { kind: "saveStore", name: "Lidl", place: "y" })).toContain("```\n\n## Lidl\n- Place: y\n");
-    expect(run(t, { kind: "saveStore", name: "Lidl", place: "y" }).startsWith(t.slice(0, -4))).toBe(true);
+    const out = run(t, { kind: "saveStore", name: "Lidl", place: { from: "", to: "y" } });
+    expect(out).toContain("```\n\n## Lidl\n- Place: y\n");
+    expect(out.startsWith(t.slice(0, -4))).toBe(true);
+  });
+  it("sets a line only outside a fence inside the section", () => {
+    const t = "## Lidl\n```\n- Place: fenced\n```\n";
+    expect(saveIn(t, "Lidl", { place: "Real" })).toBe("## Lidl\n- Place: Real\n```\n- Place: fenced\n```\n");
   });
 });
 
@@ -111,31 +170,42 @@ describe("price rows", () => {
   it("adds a row after the last row, in the note language", () => {
     const out = run(NOTE, { kind: "addPrice", fields: { ...base, item: "Brot", price: "2.5", seen: "" } }, "de");
     expect(out).toContain(
-      "| 2,50 | 1 l |  |  |  | receipt |\n\nAfter"
-        .replace("receipt", "Kassenbon")
-        .replace("| 2,50", "| Lidl | Brot |  | 2,50"),
+      "| Lidl | Milch |  | 1,09 € | 1 l |  |  | 26.11.2026 | receipt |\n| Lidl | Brot |  | 2.50 | 1 l |  |  |  | receipt |\n\nAfter",
     );
   });
-  it("creates the table with headers of the note language when there is none", () => {
-    const de = run("# Läden\n", { kind: "addPrice", fields: base }, "de");
+  it("creates the table with headers of the device language when the note shows none", () => {
+    const de = run("", { kind: "addPrice", fields: base }, "de");
     expect(de).toBe(
-      "# Läden\n\n## Preise\n\n| Laden | Artikel | Marke | Preis | Menge | Ab | Bis | Gesehen | Quelle |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n| Lidl | Milch |  | 1,09 | 1 l |  |  | 2026-11-26 | Kassenbon |\n",
+      "## Preise\n\n| Laden | Artikel | Marke | Preis | Menge | Ab | Bis | Gesehen | Quelle |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n| Lidl | Milch |  | 1,09 | 1 l |  |  | 2026-11-26 | Kassenbon |\n",
     );
     expect(parseStoresNote(de).prices[0].row?.price).toBe(1.09);
   });
-  it("escapes pipes and defuses text, app-only gets the suffix", () => {
+  it("escapes pipes and backslashes before them, defuses text, app-only gets the suffix", () => {
     const out = run("", {
       kind: "addPrice",
-      fields: { ...base, item: "A | B\n[[x]]", brand: "- Marke `c`", source: "flyer", appOnly: true },
+      fields: {
+        ...base,
+        item: "A | B\n[[x]]",
+        brand: "- Marke `c`",
+        amount: "x\\|y\\",
+        source: "flyer",
+        appOnly: true,
+      },
     });
     const row = lines(out).find((l) => l.startsWith("| Lidl"))!;
-    expect(row.split(/(?<!\\)\|/)).toHaveLength(11);
     expect(row).not.toMatch(/\[\[|(?<!\\)`/);
     expect(row).toContain("flyer (app)");
+    expect(splitRow(row)).toHaveLength(9);
     const back = parseStoresNote(out).prices[0].fields;
     expect(back.item).toBe("A | B [​[x]​]");
+    expect(back.amount).toBe("x\\|y\\");
     expect(back.brand).toBe("- Marke \\`c\\`");
     expect(back.appOnly).toBe(true);
+  });
+  it("splits like GFM: an odd run of backslashes before a pipe escapes it", () => {
+    expect(splitRow("| a\\\\|b |")).toEqual(["a\\", "b"]);
+    expect(splitRow("| a\\\\\\|b |")).toEqual(["a\\|b"]);
+    expect(splitRow(joinRow(["a\\|b", "c\\"]))).toEqual(["a\\|b", "c\\"]);
   });
   it("edits only the changed cells of the right one of two identical rows", () => {
     const n = parseStoresNote(NOTE);
@@ -145,11 +215,10 @@ describe("price rows", () => {
       nth: 1,
       fields: { ...n.prices[1].fields, brand: "Milbona" },
     });
+    const at = lines(NOTE).lastIndexOf(n.prices[1].raw);
     expect(lines(out)).toEqual(
       lines(NOTE).map((l, i) =>
-        i === lines(NOTE).lastIndexOf(n.prices[1].raw)
-          ? "| Lidl | Milch | Milbona | 1,09 € | 1 l |  |  | 26.11.2026 | receipt |"
-          : l,
+        i === at ? "| Lidl | Milch | Milbona | 1,09 € | 1 l |  |  | 26.11.2026 | receipt |" : l,
       ),
     );
   });
@@ -169,6 +238,42 @@ describe("price rows", () => {
       fields: { ...n.prices[0].fields, price: "3" },
     });
     expect(out).toBe("| Price | Note | Item | Store |\n|---|---|---|---|\n| 3.00 | keep | Butter | Penny |\n");
+  });
+  it("appends the columns a row needs when the table lacks them, rows stay as they were", () => {
+    const t = "# Stores\n\n| Store | Item | Price |\n|---|---|---|\n| A | B | 1 |\n| A | C | 2\n";
+    const out = run(t, {
+      kind: "addPrice",
+      fields: {
+        ...base,
+        store: "A",
+        item: "Milch",
+        from: "2026-12-01",
+        until: "2026-12-06",
+        seen: "",
+        source: "",
+        amount: "",
+      },
+    });
+    expect(out).toBe(
+      "# Stores\n\n| Store | Item | Price | From | Until |\n|---|---|---|---|---|\n| A | B | 1 |  |  |\n| A | C | 2 |  |  |\n| A | Milch | 1.09 | 2026-12-01 | 2026-12-06 |\n".replace(
+        "|---|---|---|---|---|",
+        "|---|---|---| --- | --- |",
+      ),
+    );
+    const r = parseStoresNote(out).prices;
+    expect(r[2].row).toMatchObject({ from: "2026-12-01", until: "2026-12-06" });
+    expect(r[0].row?.from).toBeUndefined();
+  });
+  it("appends a column when an edit needs it", () => {
+    const t = "| Store | Item | Price |\n|---|---|---|\n| A | B | 1 |\n";
+    const n = parseStoresNote(t);
+    const out = run(t, {
+      kind: "editPrice",
+      raw: n.prices[0].raw,
+      nth: 0,
+      fields: { ...n.prices[0].fields, brand: "X" },
+    });
+    expect(out).toBe("| Store | Item | Price | Brand |\n|---|---|---| --- |\n| A | B | 1 | X |\n");
   });
   it("names the problems of a row", () => {
     expect(priceProblems({ ...base, store: " ", item: "", price: "x", from: "soon", until: "2026-13-40" })).toEqual([

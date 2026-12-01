@@ -7,6 +7,11 @@ export const storesDe = {
   briefStoresNote: "Notiz mit Läden und Preisen; leer lassen für Läden.md neben der Einkaufsliste.",
   briefStoresPage: "Läden mit Ort und Entfernung und das Preisbuch bearbeiten.",
   storesOpenPage: "Läden & Preise öffnen",
+  listConflictStores: "Zwei Läden-Notizen gefunden:",
+  storesChanged:
+    "Die Notiz hat sich inzwischen geändert, deshalb wurde nichts geschrieben. Prüf die Werte, schließ das Formular und öffne es neu.",
+  storeNameReserved: "Dieser Name ist die Überschrift des Preisbuchs.",
+  priceInactive: "heute nicht gültig",
   storesLink: "Läden & Preise",
   storesOpenNote: "Notiz öffnen",
   storesFailed: "Läden-Notiz nicht geändert: {error}",

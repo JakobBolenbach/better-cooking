@@ -7,10 +7,10 @@ import type { NoteLang } from "./noteFormat";
 import { NOTE_WORDS } from "./noteFormat";
 import { LINE } from "./shopping";
 import { readPlanRows } from "./mealPlan";
+import { parseStoresNote } from "./storesNote";
 
-export type ListKind = "shoppingList" | "mealPlan";
-/** Notes found like a list note: the lists, and the Stores note (ADR 0012), which has no entries to count. */
-export type NoteKind = ListKind | "storesNote";
+/** The plugin's notes found by their default names; the kind is also the key of the setting that holds the user's path. */
+export type ListKind = "shoppingList" | "mealPlan" | "storesNote";
 
 /** Path of a name set in the settings or a default name: ".md" added, surrounding blanks removed. */
 export function withExtension(name: string): string {
@@ -19,15 +19,19 @@ export function withExtension(name: string): string {
 }
 
 /** The default file name of a list note in a note language ("Wochenplan.md"). */
-export const defaultListPath = (lang: NoteLang, kind: NoteKind): string => withExtension(NOTE_WORDS[lang][kind]);
+export const defaultListPath = (lang: NoteLang, kind: ListKind): string => withExtension(NOTE_WORDS[lang][kind]);
 
-/** Number of entries of a list note: checkbox lines on the shopping list, entries in the plan. */
+/** Number of entries of a note: checkbox lines on the shopping list, entries in the plan, stores and price rows in the Stores note. */
 export function countListEntries(kind: ListKind, text: string): number {
+  if (kind === "storesNote") {
+    const n = parseStoresNote(text);
+    return n.stores.length + n.prices.length;
+  }
   return kind === "shoppingList" ? text.split(/\r?\n/).filter((l) => LINE.test(l)).length : readPlanRows(text).length;
 }
 
 /** The paths (from `paths`, as they are spelled there) that have a default name of either language, ignoring case. */
-export function defaultMatches(paths: string[], kind: NoteKind): string[] {
+export function defaultMatches(paths: string[], kind: ListKind): string[] {
   const names = new Set((["de", "en"] as const).map((l) => defaultListPath(l, kind).toLowerCase()));
   return paths.filter((p) => names.has(p.toLowerCase()));
 }
@@ -54,11 +58,12 @@ export interface ListNoteChoice {
  * decided by entries: the one of the current note language, no conflict. Without any note: the default of the
  * current language.
  */
-export function resolveListNote(own: string, kind: NoteKind, lang: NoteLang, found: ListFile[]): ListNoteChoice {
+export function resolveListNote(own: string, kind: ListKind, lang: NoteLang, found: ListFile[]): ListNoteChoice {
   if (own.trim()) return { path: withExtension(own) };
   if (!found.length) return { path: defaultListPath(lang, kind) };
   const mine = defaultListPath(lang, kind).toLowerCase();
-  const ofLang = () => found.find((f) => f.path.toLowerCase() === mine) ?? found[0];
+  const base = (p: string) => p.slice(p.lastIndexOf("/") + 1).toLowerCase();
+  const ofLang = () => found.find((f) => base(f.path) === mine) ?? found[0];
   if (found.length === 1) return { path: found[0].path };
   if (found.some((f) => f.entries === undefined)) return { path: ofLang().path };
   const full = found.filter((f) => f.entries! > 0).sort((a, b) => b.entries! - a.entries! || b.mtime - a.mtime);

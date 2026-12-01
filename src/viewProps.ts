@@ -24,6 +24,7 @@ import type { GoTo } from "./ui/pages";
 import type { ShoppingEdit } from "./shoppingEdit";
 import type { PlanEdit } from "./planEdit";
 import type { StoresEdit } from "./storesEdit";
+import type { StoresResult } from "./ui/storesUi";
 import type { EscapeHandler } from "./ui/useKeyboard";
 import type { AttemptInput } from "./ui/attempt";
 import type { NoteActions } from "./noteActions";
@@ -55,7 +56,7 @@ export interface ViewHost {
   known: ReturnType<typeof contributionsMemo>;
   editShopping: (edit: ShoppingEdit) => Promise<boolean>;
   editPlan: (edit: PlanEdit) => Promise<boolean>;
-  editStores: (edit: StoresEdit) => Promise<"changed" | "same" | "failed">;
+  editStores: (edit: StoresEdit) => Promise<StoresResult>;
   render: () => void;
   setEscape: (handle: EscapeHandler | null) => void;
 }
@@ -101,9 +102,13 @@ function listProps({ v, s, p }: Ctx) {
     listRecipes: () => v.known(p.settings.listRecipes[p.lists.shoppingListPath()], s.recipes),
     onShoppingEdit: (edit: ShoppingEdit) => v.editShopping(edit),
     onOpenShoppingNote: () => void p.lists.openShoppingList(),
-    conflict: { shopping: p.lists.choice("shoppingList").conflict, plan: p.lists.choice("mealPlan").conflict },
-    onChooseList: (kind: "shopping" | "plan", path: string) =>
-      void p.save(kind === "shopping" ? { shoppingList: path } : { mealPlan: path }),
+    conflict: {
+      shopping: p.lists.choice("shoppingList").conflict,
+      plan: p.lists.choice("mealPlan").conflict,
+      stores: p.lists.choice("storesNote").conflict,
+    },
+    onChooseList: (kind: "shopping" | "plan" | "stores", path: string) =>
+      void p.save({ shopping: { shoppingList: path }, plan: { mealPlan: path }, stores: { storesNote: path } }[kind]),
     stores: s.stores,
     onStoresEdit: (edit: StoresEdit) => v.editStores(edit),
     onOpenStoresNote: () => void p.stores.open(),

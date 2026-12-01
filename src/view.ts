@@ -14,6 +14,7 @@ import type { GoTo, Page } from "./ui/pages";
 import type { ShoppingEdit } from "./shoppingEdit";
 import type { PlanEdit } from "./planEdit";
 import type { StoresEdit } from "./storesEdit";
+import type { StoresResult } from "./ui/storesUi";
 import { NoteSync } from "./noteSync";
 import { escapeHandling, keyForView } from "./ui/keyboard";
 import type { EscapeHandler } from "./ui/useKeyboard";
@@ -216,48 +217,56 @@ export class BetterCookingView extends ItemView {
     this.render();
   }
 
-  /** True when the note changed. */
-  private async editPlan(edit: PlanEdit): Promise<boolean> {
-    const latest = this.planSync.startEdit();
-    const done = await this.plugin.lists.editMealPlan(edit);
+  /**
+   * One change of a note of the pages: the page shows the text the write returned, unless another read or write overtook it; a failed
+   * or overtaken one reads the notes again, so the page shows what is there. Undefined when the write failed.
+   */
+  private async editNote<R extends { text: string }>(
+    sync: NoteSync,
+    write: () => Promise<R | undefined>,
+    show: (text: string) => void,
+  ): Promise<R | undefined> {
+    const latest = sync.startEdit();
+    const done = await write();
     const mine = latest();
-    // A failed write or one that another write overtook: read the notes once more.
     if (!done || !mine) void this.refreshLists();
-    if (!done) return false;
-    if (mine) {
-      this.plan = done.text;
+    if (done && mine) {
+      show(done.text);
       this.render();
     }
-    return done.changed;
+    return done;
   }
 
-  /** "failed" when the note could not be written. */
-  private async editStores(edit: StoresEdit): Promise<"changed" | "same" | "failed"> {
-    const latest = this.storesSync.startEdit();
-    const done = await this.plugin.stores.edit(edit);
-    const mine = latest();
-    if (!done || !mine) void this.refreshLists();
-    if (!done) return "failed";
-    if (mine) {
-      this.stores = done.text;
-      this.render();
-    }
-    return done.changed ? "changed" : "same";
+  /** True when the note changed. */
+  private async editPlan(edit: PlanEdit): Promise<boolean> {
+    const done = await this.editNote(
+      this.planSync,
+      () => this.plugin.lists.editMealPlan(edit),
+      (t) => (this.plan = t),
+    );
+    return !!done?.changed;
   }
 
   /** True when the note changed. */
   private async editShopping(edit: ShoppingEdit): Promise<boolean> {
-    const latest = this.shoppingSync.startEdit();
-    const done = await this.plugin.lists.editShoppingList(edit);
-    const mine = latest();
-    // A failed write or one that another write overtook: read the note once more, so the page shows what is there.
-    if (!done || !mine) void this.refreshLists();
-    if (!done) return false;
-    if (mine) {
-      this.shopping = done.text;
-      this.render();
-    }
-    return done.changed;
+    const done = await this.editNote(
+      this.shoppingSync,
+      () => this.plugin.lists.editShoppingList(edit),
+      (t) => (this.shopping = t),
+    );
+    return !!done?.changed;
+  }
+
+  /** Why the Stores note was or was not written; "failed": it could not be written. */
+  private async editStores(edit: StoresEdit): Promise<StoresResult> {
+    const done = await this.editNote(
+      this.storesSync,
+      () => this.plugin.stores.edit(edit),
+      (t) => (this.stores = t),
+    );
+    // A change the note had moved on from: the page reads it again and says so.
+    if (done && (done.reason === "notFound" || done.reason === "clash")) void this.refreshLists();
+    return done?.reason ?? "failed";
   }
 
   async reload() {

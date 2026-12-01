@@ -91,6 +91,30 @@ describe("parseStoresNote", () => {
   });
 });
 
+describe("which sections are stores", () => {
+  it("takes a section with a Place, Distance or Tip line, one named in the price book, and an empty one; not prose", () => {
+    const t = `## Allgemein
+Some notes about shopping.
+
+## Lidl
+- Tip: Plus card
+
+## Aldi
+
+## Rewe
+Rewe is far away, I rarely go.
+
+## Penny
+Penny has good bread.
+
+| Store | Item | Price |
+|---|---|---|
+| Penny | Brot | 1 |
+`;
+    expect(parseStoresNote(t).stores.map((s) => s.name)).toEqual(["Lidl", "Aldi", "Penny"]);
+  });
+});
+
 describe("hostile notes", () => {
   it("reads nothing inside code fences", () => {
     const t = "```\n## Fake\n- Distance: 1\n| Store | Item | Price |\n|---|---|---|\n| A | B | 1 |\n```\n";

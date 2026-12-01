@@ -4205,3 +4205,15 @@ settings:
 .rz-la-frage p {
   margin: 0 0 8px;
 }
+.rz-la .rz-nav-zeile {
+  min-width: 0;
+  max-width: 100%;
+}
+.rz-la .rz-nav-name,
+.rz-la .rz-setup-zeile-wert {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.rz-la .rz-hinweis-warn {
+  margin: 0 0 12px;
+}

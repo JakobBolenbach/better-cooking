@@ -1,7 +1,8 @@
 // The Stores note of the preview (?laeden=1 opens the page "Stores & prices"; laeden=leer: empty note). The page changes it with the
 // same function the plugin uses (src/storesEdit.ts).
 import type { NoteLang } from "../src/noteFormat";
-import { applyStoresEdit, type StoresEdit } from "../src/storesEdit";
+import { editStoresNote, type StoresEdit } from "../src/storesEdit";
+import type { StoresResult } from "../src/ui/storesUi";
 
 const EXAMPLE = {
   en: `# Stores
@@ -50,13 +51,12 @@ export function previewStores(lang: NoteLang, empty: boolean, render: () => void
   let text = empty ? "" : EXAMPLE[lang];
   return {
     text: () => text,
-    edit: (e: StoresEdit): Promise<"changed" | "same" | "failed"> => {
+    edit: (e: StoresEdit): Promise<StoresResult> => {
       const heading = lang === "de" ? "# Läden\n" : "# Stores\n";
-      const next = applyStoresEdit(text || heading, e, lang);
-      const changed = next !== (text || heading) && next !== text;
-      text = next;
+      const r = editStoresNote(text || heading, e, lang);
+      if (r.reason === "written") text = r.text;
       render();
-      return Promise.resolve(changed ? "changed" : "same");
+      return Promise.resolve(r.reason);
     },
   };
 }

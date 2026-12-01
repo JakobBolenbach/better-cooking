@@ -7,6 +7,8 @@
 import { parseDateInput } from "./dates";
 import { ingredientKey } from "./ingredientKey";
 import type { PriceRow, ShopStore } from "./shopPlan";
+import { cleanStoreName } from "./shopping";
+import { fenced, linesOf, sectionId, sectionsOf, type Span } from "./noteSections";
 import { foldName } from "./shopPrices";
 import {
   PRICE_HEADINGS,
@@ -56,35 +58,7 @@ export interface StoresNote {
 }
 
 /** The store id of a name (see foldName); a name without letters or digits keeps its lower-case text. */
-export const storeId = (name: string): string => foldName(name) || name.trim().toLowerCase();
-
-/** The name of a store from a heading or a cell: one line, no `#` or brackets, at most 40 characters (like the setting "Stores"). */
-export const cleanStoreName = (s: string): string =>
-  s
-    .replace(/[\r\n\t\u2028\u2029]+/g, " ")
-    .replace(/[#[\]]/g, "")
-    .trim()
-    .slice(0, 40)
-    .trim();
-
-export const SECTION = /^##\s+(.+?)\s*$/;
-
-/** Lines inside a fenced code block (and the fences): nothing in them is read. */
-export function fenced(lines: string[]): boolean[] {
-  let fence = "";
-  return lines.map((l) => {
-    const m = /^\s*(`{3,}|~{3,})/.exec(l);
-    if (fence) {
-      if (m && m[1][0] === fence[0] && m[1].length >= fence.length) fence = "";
-      return true;
-    }
-    if (m) {
-      fence = m[1];
-      return true;
-    }
-    return false;
-  });
-}
+export const storeId = sectionId;
 
 export type ColumnIndex = Partial<Record<Column, number>>;
 export interface Table {
@@ -112,30 +86,17 @@ export function locateTable(lines: string[], skip: boolean[]): Table | null {
   return null;
 }
 
-interface Span {
-  name: string;
-  /** Heading line and the last line before the next heading. */
-  start: number;
-  end: number;
-}
-
-/** The level-2 sections outside code. */
-export function sectionsOf(lines: string[], skip: boolean[]): Span[] {
-  const heads = lines.map((l, i) => (!skip[i] && SECTION.test(l) ? i : -1)).filter((i) => i >= 0);
-  return heads.map((start, n) => ({
-    name: cleanStoreName(SECTION.exec(lines[start])![1]),
-    start,
-    end: (heads[n + 1] ?? lines.length) - 1,
-  }));
-}
-
-export const linesOf = (text: string): string[] => text.replace(/\r\n/g, "\n").split("\n");
-
-/** Is the section a store? Not the price book: a heading of that name, or a section with the table and no store line of its own. */
-function isStore(s: Span, lines: string[], table: Table | null): boolean {
+/**
+ * Is the section a store? Not the price book (a heading of that name, or the section with the table and no store line of its own).
+ * Otherwise only with a Place, Distance or Tip line, or named in the price book's Store column, or empty (the heading alone, as the plugin
+ * creates it): a section of prose like "## Notes" is no store.
+ */
+function isStore(s: Span, lines: string[], skip: boolean[], table: Table | null, priced: Set<string>): boolean {
   if (!s.name || PRICE_HEADINGS.includes(foldName(s.name))) return false;
-  if (!table || table.header < s.start || table.header > s.end) return true;
-  return lines.slice(s.start + 1, s.end + 1).some((l) => readLabel(l));
+  const body = lines.map((l, i) => ({ l, i })).filter(({ l, i }) => i > s.start && i <= s.end && !skip[i] && l);
+  const labelled = body.some(({ l }) => readLabel(l));
+  if (table && table.header > s.start && table.header <= s.end) return labelled;
+  return labelled || priced.has(storeId(s.name)) || !body.some(({ l }) => l.trim());
 }
 
 function readStoreSection(s: Span, lines: string[], table: Table | null): StoreInfo {
@@ -226,8 +187,10 @@ export function parseStoresNote(text: string): StoresNote {
   const add = (s: StoreInfo) => {
     if (!stores.some((x) => x.id === s.id)) stores.push(s);
   };
-  for (const s of sectionsOf(lines, skip)) if (isStore(s, lines, table)) add(readStoreSection(s, lines, table));
   const prices = readPrices(lines, table);
+  const priced = new Set(prices.map((p) => storeId(cleanStoreName(p.fields.store))));
+  for (const s of storeSections(lines, skip))
+    if (isStore(s, lines, skip, table, priced)) add(readStoreSection(s, lines, table));
   for (const p of prices) {
     const name = cleanStoreName(p.fields.store);
     if (name) add({ id: storeId(name), name, tips: [], inNote: false, other: false });
@@ -242,3 +205,9 @@ export function plannerData(note: StoresNote): { stores: ShopStore[]; prices: Pr
     prices: note.prices.flatMap((p) => (p.row ? [p.row] : [])),
   };
 }
+
+/** The level-2 sections outside code, named like a store (see cleanStoreName). */
+export const storeSections = (lines: string[], skip: boolean[]): Span[] =>
+  sectionsOf(lines, skip).map((s) => ({ ...s, name: cleanStoreName(s.name) }));
+
+export { fenced, linesOf };

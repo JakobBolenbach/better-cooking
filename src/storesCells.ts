@@ -3,6 +3,7 @@
 // Used by src/storesNote.ts (reading) and src/storesEdit.ts (writing). Tested in tests/storesNote.test.ts.
 
 import { parseDateInput } from "./dates";
+import { decimalSeparator } from "./i18n";
 import { unescapeLead } from "./lineEscape";
 import type { NoteLang } from "./noteFormat";
 import { defuse } from "./recipeNote";
@@ -86,22 +87,37 @@ export function readLabel(line: string): { kind: LabelKind; value: string } | un
 
 // ---------------------------------------------------------------- table rows
 
-/** One table row as its cells: unescaped, trimmed; a pipe after a backslash is part of the cell. */
+/**
+ * One table row as its cells: trimmed and unescaped. As in GFM, a run of backslashes before a pipe pairs up from the left: an odd run
+ * ends with an escaped pipe (`\|`, `\\\|` is a backslash and a pipe in the cell), an even run leaves the pipe a delimiter.
+ */
 export function splitRow(line: string): string[] {
   const t = line.trim();
   const cells: string[] = [];
   let cur = "";
   let closed = false;
-  for (let i = t.startsWith("|") ? 1 : 0; i < t.length; i++) {
+  for (let i = t.startsWith("|") ? 1 : 0; i < t.length;) {
     closed = false;
-    if (t[i] === "\\" && t[i + 1] === "|") {
-      cur += "|";
-      i++;
+    let run = 0;
+    while (t[i + run] === "\\") run++;
+    if (run > 0 && t[i + run] === "|") {
+      cur += "\\".repeat(Math.floor(run / 2));
+      if (run % 2) cur += "|";
+      else {
+        cells.push(cur.trim());
+        cur = "";
+        closed = true;
+      }
+      i += run + 1;
+    } else if (run > 0) {
+      cur += t.slice(i, i + run);
+      i += run;
     } else if (t[i] === "|") {
       cells.push(cur.trim());
       cur = "";
       closed = true;
-    } else cur += t[i];
+      i++;
+    } else cur += t[i++];
   }
   if (!closed) cells.push(cur.trim());
   return cells;
@@ -113,7 +129,8 @@ export const isSeparator = (line: string): boolean => {
   return isRow(line) && cells.length > 0 && cells.every((c) => /^:?-+:?$/.test(c));
 };
 
-const escapeCell = (s: string): string => s.replace(/\|/g, "\\|");
+/** A pipe becomes `\\|`; backslashes right before it are doubled, so they stay backslashes (GFM). */
+const escapeCell = (s: string): string => s.replace(/(\\*)\|/g, (_m, b: string) => `${b}${b}\\|`);
 
 /** A table row from cells; pipes inside a cell are escaped. */
 export const joinRow = (cells: string[]): string => `| ${cells.map(escapeCell).join(" | ")} |`;
@@ -142,15 +159,9 @@ export function parseKm(s: string): number | undefined {
   return m ? Number(m[1].replace(",", ".")) : undefined;
 }
 
-const decimal = (n: number, lang: NoteLang): string => {
-  const t = String(n);
-  return lang === "de" ? t.replace(".", ",") : t;
-};
+const decimal = (n: number, lang: NoteLang): string => String(n).replace(".", decimalSeparator(lang));
 /** A price as written in the note: two decimals, the separator of the note language. */
-export const formatMoney = (n: number, lang: NoteLang): string => {
-  const t = n.toFixed(2);
-  return lang === "de" ? t.replace(".", ",") : t;
-};
+export const formatMoney = (n: number, lang: NoteLang): string => n.toFixed(2).replace(".", decimalSeparator(lang));
 export const formatKm = (n: number, lang: NoteLang): string => `${decimal(n, lang)} km`;
 
 /** A date as written in the note: YYYY-MM-DD when it can be read, the typed text otherwise. */
@@ -184,4 +195,24 @@ export function formatSource(source: string, appOnly: boolean, lang: NoteLang): 
   const known = SOURCES.find((s) => s === text);
   const written = known ? WRITTEN[lang][known] : cellText(text);
   return appOnly ? `${written} (app)`.trim() : written;
+}
+
+// ---------------------------------------------------------------- language of the note
+
+/** The language a Stores note is written in: its column headers, otherwise its labels; undefined when it shows neither (a new note takes the device's). */
+export function detectNoteLang(lines: string[]): NoteLang | undefined {
+  for (const l of lines) {
+    if (!isRow(l)) continue;
+    const words = splitRow(l).map((c) => c.toLowerCase());
+    for (const lang of ["de", "en"] as const)
+      if (words.includes(HEADERS[lang].price.toLowerCase()) && words.includes(HEADERS[lang].store.toLowerCase()))
+        return lang;
+  }
+  for (const l of lines) {
+    const k = /^\s*[-*]\s+(place|ort|distance|entfernung)\s*:/i.exec(l)?.[1].toLowerCase();
+    if (k) return k === "ort" || k === "entfernung" ? "de" : "en";
+  }
+  const title = lines.find((l) => /^#\s+\S/.test(l));
+  if (title) return /^#\s+läden\s*$/i.test(title) ? "de" : /^#\s+stores\s*$/i.test(title) ? "en" : undefined;
+  return undefined;
 }

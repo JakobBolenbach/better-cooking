@@ -1,89 +1,86 @@
 // Rows of the page "Stores & prices" (issue #238): the store list and the price book groups, each row a button that opens its form in
 // place. Part of the UI from src/ui/storesPage.tsx (Preact).
-import { formatMoney } from "../storesCells";
-import type { PriceFields } from "../storesCells";
+import type { ComponentChildren } from "preact";
+import { parseDateInput } from "../dates";
 import type { PriceEntry, StoreInfo } from "../storesNote";
-import { entryId, type ItemGroup } from "../storesView";
-import { language, tr } from "../i18n";
+import { entryId, formatEuro, validToday, type ItemGroup } from "../storesView";
+import { decimalSeparator, formatDate, language, locale, tr } from "../i18n";
 import { Icon } from "./icons";
-import { PriceForm, StoreForm, type StoreValues } from "./storesForms";
-import type { StoresUi } from "./storesUi";
+
+const day = (s: string): string => formatDate(parseDateInput(s) ?? s);
 
 function storeFacts(s: StoreInfo): string {
-  const km =
-    s.km === undefined ? "" : tr("storeKm", { km: String(s.km).replace(".", language() === "de" ? "," : ".") });
+  const km = s.km === undefined ? "" : tr("storeKm", { km: String(s.km).replace(".", decimalSeparator()) });
   return [s.place, km, s.inNote ? "" : tr("storeOnlyInPrices")].filter(Boolean).join(" · ");
 }
 
 /** The row of a price in two parts: store and price, then what else is known. */
-function priceFacts(e: PriceEntry): { main: string; rest: string } {
+function priceFacts(e: PriceEntry, today: string): { main: string; rest: string } {
   const f = e.fields;
-  const price = e.row ? formatMoney(e.row.price, language()) : f.price;
-  const per = f.amount ? ` / ${f.amount}` : "";
+  const price = e.row ? formatEuro(e.row.price, locale(language())) : f.price;
   const offer = f.until
-    ? tr("priceOfferUntil", { date: f.until })
+    ? tr("priceOfferUntil", { date: day(f.until) })
     : f.from
-      ? tr("priceOfferFrom", { date: f.from })
+      ? tr("priceOfferFrom", { date: day(f.from) })
       : "";
   const rest = [
     f.brand,
     offer,
+    e.row && !validToday(e, today) ? tr("priceInactive") : "",
     f.appOnly ? tr("priceApp") : "",
-    f.seen ? tr("priceSeenOn", { date: f.seen }) : "",
+    f.seen ? tr("priceSeenOn", { date: day(f.seen) }) : "",
     e.row ? "" : tr("priceUnused"),
   ];
-  return { main: `${f.store}: ${price}${per}`, rest: rest.filter(Boolean).join(" · ") };
+  return { main: `${f.store}: ${price}${f.amount ? ` / ${f.amount}` : ""}`, rest: rest.filter(Boolean).join(" · ") };
+}
+
+function Row(p: { form: string; label: string; main: string; rest: string; onOpen: () => void }) {
+  return (
+    <button type="button" class="rz-nav-zeile" data-form={p.form} aria-label={p.label} onClick={p.onOpen}>
+      <span class="rz-setup-zeile-text">
+        <span class="rz-nav-name">{p.main}</span>
+        {p.rest && <span class="rz-leise rz-setup-zeile-wert">{p.rest}</span>}
+      </span>
+      <Icon n="rechts" />
+    </button>
+  );
 }
 
 export function StoreRows(p: {
   stores: StoreInfo[];
-  ui: StoresUi;
-  onSave: (s: StoreInfo | undefined, v: StoreValues) => void;
-  onRemove: (s: StoreInfo) => void;
-  count: (s: StoreInfo) => number;
+  /** The id of the store whose form is open. */
+  editing?: string;
+  form: () => ComponentChildren;
+  onOpen: (s: StoreInfo) => void;
 }) {
   return (
     <ul class="rz-nav">
-      {p.stores.map((s) =>
-        p.ui.form === `store:${s.id}` ? (
-          <li key={s.id}>
-            <StoreForm
-              store={s}
-              stores={p.stores}
-              prices={p.count(s)}
-              onSave={(v) => p.onSave(s, v)}
-              onCancel={() => p.ui.setForm(null)}
-              onRemove={() => p.onRemove(s)}
+      {p.stores.map((s) => (
+        <li key={s.id}>
+          {p.editing === s.id ? (
+            p.form()
+          ) : (
+            <Row
+              form={`store:${s.id}`}
+              label={tr("storeEditLabel", { name: s.name })}
+              main={s.name}
+              rest={storeFacts(s)}
+              onOpen={() => p.onOpen(s)}
             />
-          </li>
-        ) : (
-          <li key={s.id}>
-            <button
-              type="button"
-              class="rz-nav-zeile"
-              data-form={`store:${s.id}`}
-              aria-label={tr("storeEditLabel", { name: s.name })}
-              onClick={() => p.ui.setForm(`store:${s.id}`)}
-            >
-              <span class="rz-setup-zeile-text">
-                <span class="rz-nav-name">{s.name}</span>
-                {storeFacts(s) && <span class="rz-leise rz-setup-zeile-wert">{storeFacts(s)}</span>}
-              </span>
-              <Icon n="rechts" />
-            </button>
-          </li>
-        ),
-      )}
+          )}
+        </li>
+      ))}
     </ul>
   );
 }
 
 export function PriceGroups(p: {
   groups: ItemGroup[];
-  stores: StoreInfo[];
-  ui: StoresUi;
-  onSave: (e: PriceEntry, f: PriceFields) => void;
-  onRemove: (e: PriceEntry) => void;
+  today: string;
+  /** The id of the row whose form is open. */
+  editing?: string;
+  form: () => ComponentChildren;
+  onOpen: (e: PriceEntry) => void;
 }) {
   return (
     <>
@@ -93,28 +90,15 @@ export function PriceGroups(p: {
           <ul class="rz-nav">
             {g.entries.map((e) => (
               <li key={entryId(e)}>
-                {p.ui.form === `price:${entryId(e)}` ? (
-                  <PriceForm
-                    initial={e.fields}
-                    stores={p.stores}
-                    onSave={(f) => p.onSave(e, f)}
-                    onCancel={() => p.ui.setForm(null)}
-                    onRemove={() => p.onRemove(e)}
-                  />
+                {p.editing === entryId(e) ? (
+                  p.form()
                 ) : (
-                  <button
-                    type="button"
-                    class="rz-nav-zeile"
-                    data-form={`price:${entryId(e)}`}
-                    aria-label={tr("priceEditLabel", { name: e.fields.item, store: e.fields.store })}
-                    onClick={() => p.ui.setForm(`price:${entryId(e)}`)}
-                  >
-                    <span class="rz-setup-zeile-text">
-                      <span class="rz-nav-name">{priceFacts(e).main}</span>
-                      {priceFacts(e).rest && <span class="rz-leise rz-setup-zeile-wert">{priceFacts(e).rest}</span>}
-                    </span>
-                    <Icon n="rechts" />
-                  </button>
+                  <Row
+                    form={`price:${entryId(e)}`}
+                    label={tr("priceEditLabel", { name: e.fields.item, store: e.fields.store })}
+                    {...priceFacts(e, p.today)}
+                    onOpen={() => p.onOpen(e)}
+                  />
                 )}
               </li>
             ))}

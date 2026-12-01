@@ -1,9 +1,13 @@
-// What the page "Stores & prices" shows (issue #238, ADR 0012): the price book grouped by item, cheapest usable price first, and the
-// blank fields of a new row. Pure, no Obsidian. Tested in tests/storesView.test.ts.
+// What the page "Stores & prices" shows (issue #238, ADR 0012): the price book grouped by item, the prices valid today first and the
+// cheapest per unit first, money and dates as the interface language writes them, and the blank fields of a new row. Pure, no Obsidian.
+// Tested in tests/storesView.test.ts.
 
 import { ingredientKey } from "./ingredientKey";
+import { parseAmount } from "./shopAmount";
+import { priceUsable, type PriceRow } from "./shopPrices";
 import type { PriceFields } from "./storesCells";
 import type { PriceEntry } from "./storesNote";
+import { baseUnit } from "./units";
 
 export interface ItemGroup {
   key: string;
@@ -15,8 +19,25 @@ export interface ItemGroup {
 /** The id of a row on the page: its line and which of the identical lines it is. */
 export const entryId = (e: Pick<PriceEntry, "raw" | "nth">): string => `${e.nth}:${e.raw}`;
 
-/** Rows grouped by item (the planner's key), the groups A to Z; in a group the usable prices by price, then the rows the planner cannot use, in note order. */
-export function groupPrices(prices: PriceEntry[], locale?: string): ItemGroup[] {
+/**
+ * EUR per gram, millilitre or piece (a pack of 500 g, "per kg" and "per 100 g" compare), so a big pack and a small one can be ranked;
+ * a price without an amount, or with one that cannot be read, counts as its own price.
+ */
+export function unitPrice(row: PriceRow): number {
+  const pack = row.amount ? parseAmount(row.amount) : null;
+  if (!pack) return row.price;
+  const [, factor] = baseUnit(pack.unit);
+  return row.price / (pack.size * factor);
+}
+
+/** Has the planner a use for the row on this day: an offer only from..until; a row it cannot read never. */
+export const validToday = (e: PriceEntry, today: string): boolean => !!e.row && priceUsable(e.row, today);
+
+/**
+ * Rows grouped by item (the planner's key), the groups A to Z. In a group the rows valid today come first, by price per unit, then
+ * the others (an offer that ended or has not begun, a row the planner cannot read) in note order.
+ */
+export function groupPrices(prices: PriceEntry[], today: string, locale?: string): ItemGroup[] {
   const groups = new Map<string, ItemGroup>();
   for (const e of prices) {
     const key = e.row?.item ?? (ingredientKey(e.fields.item) || e.fields.item.trim().toLowerCase());
@@ -24,11 +45,15 @@ export function groupPrices(prices: PriceEntry[], locale?: string): ItemGroup[] 
     g.entries.push(e);
     groups.set(key, g);
   }
-  const rank = (e: PriceEntry) => e.row?.price ?? Infinity;
+  const rank = (e: PriceEntry) => (validToday(e, today) ? unitPrice(e.row!) : Infinity);
   return [...groups.values()]
     .map((g) => ({ ...g, entries: [...g.entries].sort((a, b) => rank(a) - rank(b)) }))
     .sort((a, b) => a.name.localeCompare(b.name, locale));
 }
+
+/** EUR as the locale writes it: "1,19 €" in German, "€1.19" in English. */
+export const formatEuro = (n: number, locale: string): string =>
+  new Intl.NumberFormat(locale, { style: "currency", currency: "EUR" }).format(n);
 
 /** Empty fields for a new row; the day it was seen is today. */
 export const blankPrice = (store = "", today = ""): PriceFields => ({

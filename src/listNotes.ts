@@ -1,23 +1,12 @@
 // The plugin's own notes besides recipes: the shopping list (issue #7) and the weekly meal plan (issue #11).
 // Both are plain Markdown notes at the top of the vault unless the settings name another path; the plugin
 // creates them when needed and otherwise only changes the lines src/shopping.ts and src/mealPlan.ts describe.
-import { Notice, TFile, normalizePath } from "obsidian";
-import type BetterCookingPlugin from "./main";
+import { Notice, type TFile } from "obsidian";
 import { NOTE_WORDS } from "./noteFormat";
-import type { Settings } from "./settings";
-import {
-  countListEntries,
-  defaultMatches,
-  pinConflict,
-  resolveListNote,
-  withExtension,
-  type ListFile,
-  type ListKind,
-  type ListNoteChoice,
-} from "./listNoteResolve";
 import { addToList, readStores } from "./shopping";
 import type { ShoppingEdit } from "./shoppingEdit";
 import { itemsOfAdds, type RecipeAdd, type RecipeLike } from "./listRecipes";
+import { ListFiles } from "./listFiles";
 import { ListRecords, addWithRecords, editWithRecords } from "./listRecords";
 import { addDays, addToPlan, entryLine, planIcs, plannedFrom, readPlan, shortDate } from "./mealPlan";
 import { applyPlanEdit, type PlanEdit } from "./planEdit";
@@ -25,112 +14,15 @@ import { planServings } from "./planServings";
 import { parseRecipe, todayIso } from "./parse";
 import { tr } from "./i18n";
 import { errorText } from "./failedText";
-import { nameKey } from "./folder";
 import { changeNote, findFile } from "./vaultNames";
 
-export class ListNotes {
-  constructor(private plugin: BetterCookingPlugin) {}
-
+export class ListNotes extends ListFiles {
   private get app() {
     return this.plugin.app;
   }
 
   private words() {
     return NOTE_WORDS[this.plugin.noteLang()];
-  }
-
-  /** Entries counted for a candidate, with the change time they were counted at (a changed note is counted again). */
-  private counted = new Map<string, { mtime: number; entries: number }>();
-  /** The provisional choice while two notes have entries (kept for the session, `pinConflict`). */
-  private pinned: Partial<Record<ListKind, string>> = {};
-  /** The file each list note used last, to follow a rename of an automatically chosen file. */
-  private lastUsed: Partial<Record<ListKind, string>> = {};
-
-  /** The notes with a default name of either language at the top of the vault; entries only as far as counted. */
-  private foundDefaults(kind: ListKind): ListFile[] {
-    const files = this.app.vault
-      .getRoot()
-      .children.filter((f): f is TFile => f instanceof TFile && f.extension.toLowerCase() === "md");
-    return defaultMatches(
-      files.map((f) => f.path),
-      kind,
-    ).map((path) => {
-      const mtime = this.app.vault.getFileByPath(path)!.stat.mtime;
-      const c = this.counted.get(path);
-      return { path, mtime, ...(c?.mtime === mtime ? { entries: c.entries } : {}) };
-    });
-  }
-
-  /**
-   * Counts the entries of the (at most two) notes that compete for a list, by reading them; only when there is a
-   * competition and the user set no path. Cheap otherwise, and a note is counted again only after it changed.
-   */
-  async settle(): Promise<void> {
-    for (const kind of ["shoppingList", "mealPlan"] as const) {
-      if (this.plugin.settings[kind].trim()) continue;
-      for (const f of this.foundDefaults(kind).length > 1 ? this.foundDefaults(kind) : []) {
-        if (f.entries !== undefined) continue;
-        const file = this.app.vault.getFileByPath(f.path);
-        if (!file) continue;
-        try {
-          const entries = countListEntries(kind, await this.app.vault.cachedRead(file));
-          this.counted.set(f.path, { mtime: file.stat.mtime, entries });
-        } catch {
-          // Not readable now: stays uncounted (not 0), the one of the note language is used.
-        }
-      }
-    }
-  }
-
-  /** Which file a list note uses now and whether two notes compete for it (see `resolveListNote`, `pinConflict`). */
-  choice(kind: ListKind): ListNoteChoice {
-    const own = this.plugin.settings[kind].trim();
-    const found = own ? [] : this.foundDefaults(kind);
-    const { choice, pin } = pinConflict(resolveListNote(own, kind, this.plugin.noteLang(), found), this.pinned[kind]);
-    this.pinned[kind] = pin;
-    const path = normalizePath(choice.path);
-    if (!own) this.lastUsed[kind] = path;
-    return { ...choice, path };
-  }
-
-  /** Shopping list note: the setting, otherwise the existing default note, otherwise the default of the note language. */
-  shoppingListPath(): string {
-    return this.choice("shoppingList").path;
-  }
-
-  /** Meal plan note: the setting, otherwise the existing default note, otherwise the default of the note language. */
-  mealPlanPath(): string {
-    return this.choice("mealPlan").path;
-  }
-
-  /** A note chosen automatically that the user renames: the new path is stored (the user's choice from now on). */
-  follow(old: string, now: string) {
-    const fresh: Partial<Settings> = {};
-    for (const kind of ["shoppingList", "mealPlan"] as const) {
-      const own = this.plugin.settings[kind].trim();
-      const was = own ? normalizePath(withExtension(own)) : this.lastUsed[kind];
-      if (was !== undefined && nameKey(was) === nameKey(old) && this.wasUsed(was, old)) fresh[kind] = now;
-    }
-    if (Object.keys(fresh).length) void this.plugin.save(fresh);
-  }
-
-  /**
-   * Was the renamed file `old` the one the stored path `was` pointed to? Yes if it is that exact path or nothing is
-   * left under it; otherwise only if the file that is left is one the lookup would have taken after `old`.
-   */
-  private wasUsed(was: string, old: string): boolean {
-    const left = findFile(this.app.vault, was);
-    return old === was || !left || (left.path !== was && left.path > old);
-  }
-
-  /** Not recipes, even inside the recipe folder. */
-  isListNote(path: string): boolean {
-    if (nameKey(path) === nameKey(this.plugin.stores.path())) return true;
-    return (["shoppingList", "mealPlan"] as const).some((kind) => {
-      const own = this.plugin.settings[kind].trim();
-      if (own) return nameKey(path) === nameKey(normalizePath(withExtension(own)));
-      return defaultMatches([path], kind).length > 0 && !path.includes("/");
-    });
   }
 
   /** Changes a note with `change`, creating it (and its folder) from an empty text if missing; returns the new text. */
@@ -259,8 +151,9 @@ export class ListNotes {
     // Only creates the note (with its title), without the "n ingredients" notice of adding.
     return this.open(this.shoppingListPath(), async () => {
       const stores = readStores(this.plugin.settings.stores);
-      await this.change(this.shoppingListPath(), (text) =>
-        addToList(text, [], this.words().shoppingList, stores, this.plugin.noteLang()),
+      await this.change(
+        this.shoppingListPath(),
+        (text) => text || addToList("", [], this.words().shoppingList, stores, this.plugin.noteLang()),
       );
     });
   }
@@ -315,7 +208,7 @@ export class ListNotes {
   async openMealPlan() {
     await this.settle();
     return this.open(this.mealPlanPath(), async () => {
-      await this.change(this.mealPlanPath(), () => `# ${this.words().mealPlan}\n`);
+      await this.change(this.mealPlanPath(), (t) => t || `# ${this.words().mealPlan}\n`);
     });
   }
 

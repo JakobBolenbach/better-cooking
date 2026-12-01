@@ -34,7 +34,7 @@ export function pluginStore(p: BetterCookingPlugin): SettingsStore {
       const a = p.processor();
       return a ? processorName(a) : null;
     },
-    listPath: (kind) => (kind === "storesNote" ? p.stores.path() : p.lists.choice(kind).path),
+    listPath: (kind) => p.lists.choice(kind).path,
     aiKeyNotice: () => {
       const hint = presetHint(currentPreset(p.settings), p.aiKeyUse(), aiKeyNeeded(p.settings));
       const text = hint.unconfirmed ?? hint.warning;

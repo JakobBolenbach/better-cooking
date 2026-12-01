@@ -2,6 +2,8 @@
 // SUBPAGES, so a new page only needs an entry here and a branch where App renders the page. The first-start guide
 // ("setup") is a page too, but has no entry in the navigation: it opens by itself, by a command, by a button in the settings
 // and by the row of the page "settings" (#219, #250: all options and one step of the guide at a time), which has its own row below the lists.
+// The page "stores" (Stores & prices, #238) has no navigation entry either: a button on the shopping list and one in the settings open it,
+// and Back and Esc lead to the page it was opened from.
 import type { IconName } from "./icons";
 import type { Key } from "../i18n";
 import type { EscapeLayer } from "./keyboard";
@@ -73,11 +75,14 @@ export function blocksPageChange(o: {
   import: { open: boolean; dirty: boolean };
   /** The recipe editor with changes that are not saved. */
   edit?: { open: boolean; dirty: boolean };
+  /** A form of the page "Stores & prices" with text the user typed. */
+  stores?: { open: boolean; dirty: boolean };
 }): boolean {
   return (
     (o.attempt.open && o.attempt.recipeExists && o.attempt.dirty) ||
     (o.import.open && o.import.dirty) ||
-    !!(o.edit?.open && o.edit.dirty)
+    !!(o.edit?.open && o.edit.dirty) ||
+    !!(o.stores?.open && o.stores.dirty)
   );
 }
 

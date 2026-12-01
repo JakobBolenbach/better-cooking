@@ -9,6 +9,11 @@ export const storesEn: Record<keyof typeof storesDe, string> = {
   briefStoresNote: "Note with stores and prices; leave empty for Stores.md next to the shopping list.",
   briefStoresPage: "Edit stores with place and distance, and the price book.",
   storesOpenPage: "Open Stores & prices",
+  listConflictStores: "Two Stores notes found:",
+  storesChanged:
+    "The note changed in the meantime, so nothing was written. Check the values, close the form and open it again.",
+  storeNameReserved: "This name is the heading of the price book.",
+  priceInactive: "not valid today",
   storesLink: "Stores & prices",
   storesOpenNote: "Open note",
   storesFailed: "Stores note not changed: {error}",

@@ -12,7 +12,7 @@ import { Sidebar } from "./sidebar";
 import { dialogFor } from "./keyboard";
 import { AppOverview } from "./appOverview";
 import { SubPage } from "./subPages";
-import { blocksPageChange } from "./pages";
+import { blocksPageChange, type Page } from "./pages";
 import { usePlanUi } from "./planUi";
 import { usePageNav } from "./usePageNav";
 import { useCookingResume } from "./useCookingResume";
@@ -71,6 +71,7 @@ export function App(p: AppProps) {
         },
         import: { open: importOpen, dirty: dirty.current.import },
         edit: { open: dialog?.kind === "edit", dirty: dirty.current.edit },
+        stores: { open: storesUi.form !== null, dirty: storesUi.dirty },
       }),
     close: {
       attempt: () => setAttemptFor(null),
@@ -93,6 +94,12 @@ export function App(p: AppProps) {
   useEffect(() => {
     if (page !== "settings") setSettingsCat(undefined);
   }, [page]);
+  // The page "Stores & prices" goes back to the page it was opened from (shopping list or settings).
+  const storesFrom = useRef<Page>("shopping");
+  const goTracked = (pg: Page) => {
+    if (pg === "stores" && page !== "stores") storesFrom.current = page;
+    return goPage(pg);
+  };
   const setup = useSetup({
     host: p.setup,
     page,
@@ -126,6 +133,7 @@ export function App(p: AppProps) {
     recipe: { open: !!openRecipe, close: () => setOpenPath(null) },
     shoppingUi,
     storesUi,
+    storesBack: storesFrom.current,
     openRowShown,
     planUi,
     onClearSearch: () => setSearch(""),
@@ -190,7 +198,8 @@ export function App(p: AppProps) {
             searchPaths={lib.searchPaths}
             shoppingUi={shoppingUi}
             storesUi={storesUi}
-            onPage={goPage}
+            onPage={goTracked}
+            storesBack={storesFrom.current}
             planUi={planUi}
             onRecipe={setOpenPath}
             onCook={startCooking}

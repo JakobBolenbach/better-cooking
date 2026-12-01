@@ -4,7 +4,8 @@
 import { useState } from "preact/hooks";
 import { SOURCES, parseKm } from "../storesCells";
 import type { PriceFields } from "../storesCells";
-import { amountUnreadable, priceProblems, type PriceProblem } from "../storesEdit";
+import { amountUnreadable, priceProblems, reservedStoreName, type PriceProblem } from "../storesEdit";
+import type { StoreValues } from "./storesUi";
 import type { StoreInfo } from "../storesNote";
 import { storeId } from "../storesNote";
 import type { Key } from "../i18n";
@@ -62,17 +63,22 @@ function Field(p: {
   );
 }
 
-function Buttons(p: { saveLabel: string; onCancel: () => void; remove?: { label: string; onClick: () => void } }) {
+function Buttons(p: {
+  saveLabel: string;
+  busy: boolean;
+  onCancel: () => void;
+  remove?: { label: string; onClick: () => void };
+}) {
   return (
     <div class="rz-la-knoepfe">
-      <button type="submit" class="rz-knopf rz-knopf-haupt">
+      <button type="submit" class="rz-knopf rz-knopf-haupt" disabled={p.busy}>
         {p.saveLabel}
       </button>
       <button type="button" class="rz-knopf" onClick={p.onCancel}>
         {tr("storeCancel")}
       </button>
       {p.remove && (
-        <button type="button" class="rz-knopf rz-knopf-gefahr" onClick={p.remove.onClick}>
+        <button type="button" class="rz-knopf rz-knopf-gefahr" disabled={p.busy} onClick={p.remove.onClick}>
           {p.remove.label}
         </button>
       )}
@@ -80,73 +86,96 @@ function Buttons(p: { saveLabel: string; onCancel: () => void; remove?: { label:
   );
 }
 
-export interface StoreValues {
-  name: string;
-  place: string;
-  km?: number;
+function RemoveAsk(p: { text: string; busy: boolean; onYes: () => void; onNo: () => void }) {
+  return (
+    <div class="rz-la-frage" role="alert">
+      <p>{p.text}</p>
+      <div class="rz-la-knoepfe">
+        <button type="button" class="rz-knopf rz-knopf-gefahr" disabled={p.busy} onClick={p.onYes}>
+          {tr("storeRemoveConfirm")}
+        </button>
+        <button type="button" class="rz-knopf" onClick={p.onNo}>
+          {tr("storeCancel")}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** What is wrong with a store form, as texts (empty: it can be saved). */
+export function storeErrors(v: StoreValues, target: StoreInfo | null, stores: StoreInfo[]) {
+  const taken = stores.some((s) => s.id !== target?.id && s.id === storeId(v.name));
+  return {
+    name: !v.name.trim()
+      ? tr("storeNameMissing")
+      : taken
+        ? tr("storeNameTaken")
+        : reservedStoreName(v.name)
+          ? tr("storeNameReserved")
+          : undefined,
+    km: v.km.trim() !== "" && parseKm(v.km) === undefined ? tr("storeDistanceBad") : undefined,
+  };
 }
 
 export function StoreForm(p: {
-  /** The store being changed; none: a new one. */
-  store?: StoreInfo;
+  values: StoreValues;
+  onChange: (v: StoreValues) => void;
+  /** The store the form was opened on; none: a new one. */
+  target: StoreInfo | null;
   stores: StoreInfo[];
   /** Number of its price rows, for the question before it is removed. */
   prices: number;
-  onSave: (v: StoreValues) => void;
+  busy: boolean;
+  onSave: () => void;
   onCancel: () => void;
   onRemove?: () => void;
 }) {
-  const [name, setName] = useState(p.store?.name ?? "");
-  const [place, setPlace] = useState(p.store?.place ?? "");
-  const [km, setKm] = useState(p.store?.km === undefined ? "" : String(p.store.km));
   const [asked, setAsked] = useState(false);
   const [shown, setShown] = useState(false);
-  const taken = p.stores.some((s) => s !== p.store && s.id === storeId(name));
-  const kmBad = km.trim() !== "" && parseKm(km) === undefined;
-  const errors = {
-    name: !name.trim() ? tr("storeNameMissing") : taken ? tr("storeNameTaken") : undefined,
-    km: kmBad ? tr("storeDistanceBad") : undefined,
-  };
+  const v = p.values;
+  const set = (k: keyof StoreValues) => (x: string) => p.onChange({ ...v, [k]: x });
+  const errors = storeErrors(v, p.target, p.stores);
   const submit = (e: Event) => {
     e.preventDefault();
     setShown(true);
-    if (errors.name || errors.km) return;
-    p.onSave({ name: name.trim(), place, km: km.trim() === "" ? undefined : parseKm(km) });
+    if (!errors.name && !errors.km) p.onSave();
   };
   return (
     <form class="rz-la-form" onSubmit={submit} noValidate>
       <Field
         id="rz-la-name"
         label={tr("storeName")}
-        value={name}
-        onInput={setName}
+        value={v.name}
+        onInput={set("name")}
         error={shown ? errors.name : undefined}
         autofocus
       />
-      <Field id="rz-la-ort" label={tr("storePlace")} value={place} onInput={setPlace} hint={tr("storePlaceHint")} />
+      <Field
+        id="rz-la-ort"
+        label={tr("storePlace")}
+        value={v.place}
+        onInput={set("place")}
+        hint={tr("storePlaceHint")}
+      />
       <Field
         id="rz-la-km"
         label={tr("storeDistance")}
-        value={km}
-        onInput={setKm}
+        value={v.km}
+        onInput={set("km")}
         mode="decimal"
         error={shown ? errors.km : undefined}
       />
       {asked ? (
-        <div class="rz-la-frage" role="alert">
-          <p>{tr("storeRemoveAsk", { name: p.store?.name ?? "", n: p.prices })}</p>
-          <div class="rz-la-knoepfe">
-            <button type="button" class="rz-knopf rz-knopf-gefahr" onClick={p.onRemove}>
-              {tr("storeRemoveConfirm")}
-            </button>
-            <button type="button" class="rz-knopf" onClick={() => setAsked(false)}>
-              {tr("storeCancel")}
-            </button>
-          </div>
-        </div>
+        <RemoveAsk
+          text={tr("storeRemoveAsk", { name: p.target?.name ?? "", n: p.prices })}
+          busy={p.busy}
+          onYes={() => p.onRemove?.()}
+          onNo={() => setAsked(false)}
+        />
       ) : (
         <Buttons
           saveLabel={tr("storeSave")}
+          busy={p.busy}
           onCancel={p.onCancel}
           remove={p.onRemove ? { label: tr("storeRemove"), onClick: () => setAsked(true) } : undefined}
         />
@@ -164,27 +193,50 @@ const PROBLEM: Record<PriceProblem, Key> = {
   seen: "priceProblemDate",
 };
 
+/** The source select: the four sources, "not stated", and a source the note has in other words as it is. */
+function SourceSelect(p: { value: string; onChange: (v: string) => void }) {
+  const sources = SOURCES.some((s) => s === p.value) || !p.value ? SOURCES : [...SOURCES, p.value];
+  const label = (s: string) => (s in SOURCE_LABEL ? tr(SOURCE_LABEL[s as keyof typeof SOURCE_LABEL]) : s);
+  return (
+    <div class="rz-feld rz-la-feld">
+      <label for="rz-pr-source" class="rz-feld-name">
+        {tr("priceSource")}
+      </label>
+      <select id="rz-pr-source" value={p.value} onChange={(e) => p.onChange((e.target as HTMLSelectElement).value)}>
+        <option value="">{tr("priceSourceNone")}</option>
+        {sources.map((s) => (
+          <option key={s} value={s}>
+            {label(s)}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
 export function PriceForm(p: {
-  initial: PriceFields;
+  fields: PriceFields;
+  onChange: (f: PriceFields) => void;
   stores: StoreInfo[];
-  onSave: (f: PriceFields) => void;
+  busy: boolean;
+  onSave: () => void;
   onCancel: () => void;
   onRemove?: () => void;
 }) {
-  const [f, setF] = useState(p.initial);
   const [shown, setShown] = useState(false);
+  const f = p.fields;
   const set =
     <K extends keyof PriceFields>(k: K) =>
     (v: PriceFields[K]) =>
-      setF((x) => ({ ...x, [k]: v }));
+      p.onChange({ ...f, [k]: v });
   const bad = priceProblems(f);
   const err = (k: PriceProblem) => (shown && bad.includes(k) ? tr(PROBLEM[k]) : undefined);
-  const sources = SOURCES.some((s) => s === f.source) || !f.source ? SOURCES : [...SOURCES, f.source];
   const submit = (e: Event) => {
     e.preventDefault();
     setShown(true);
-    if (!bad.length) p.onSave(f);
+    if (!bad.length) p.onSave();
   };
+  const amountHint = amountUnreadable(f.amount) ? tr("priceAmountUnreadable") : tr("priceAmountHint");
   return (
     <form class="rz-la-form" onSubmit={submit} noValidate>
       <Field
@@ -220,13 +272,7 @@ export function PriceForm(p: {
           mode="decimal"
           error={err("price")}
         />
-        <Field
-          id="rz-pr-amount"
-          label={tr("priceAmount")}
-          value={f.amount}
-          onInput={set("amount")}
-          hint={amountUnreadable(f.amount) ? tr("priceAmountUnreadable") : tr("priceAmountHint")}
-        />
+        <Field id="rz-pr-amount" label={tr("priceAmount")} value={f.amount} onInput={set("amount")} hint={amountHint} />
       </div>
       <div class="rz-la-paar">
         <Field
@@ -254,23 +300,7 @@ export function PriceForm(p: {
         hint={tr("priceDateHint")}
         error={err("seen")}
       />
-      <div class="rz-feld rz-la-feld">
-        <label for="rz-pr-source" class="rz-feld-name">
-          {tr("priceSource")}
-        </label>
-        <select
-          id="rz-pr-source"
-          value={f.source}
-          onChange={(e) => set("source")((e.target as HTMLSelectElement).value)}
-        >
-          <option value="">{tr("priceSourceNone")}</option>
-          {sources.map((s) => (
-            <option key={s} value={s}>
-              {SOURCE_LABEL[s as keyof typeof SOURCE_LABEL] ? tr(SOURCE_LABEL[s as keyof typeof SOURCE_LABEL]) : s}
-            </option>
-          ))}
-        </select>
-      </div>
+      <SourceSelect value={f.source} onChange={set("source")} />
       <label class="rz-haken-zeile rz-set-schalter">
         <input
           type="checkbox"
@@ -281,6 +311,7 @@ export function PriceForm(p: {
       </label>
       <Buttons
         saveLabel={tr("priceSave")}
+        busy={p.busy}
         onCancel={p.onCancel}
         remove={p.onRemove ? { label: tr("priceRemove"), onClick: p.onRemove } : undefined}
       />

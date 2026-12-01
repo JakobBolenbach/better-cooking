@@ -55,12 +55,7 @@ import { localStore } from "./localStore";
 export default class BetterCookingPlugin extends Plugin {
   /** Shopping list and meal plan notes. */
   lists = new ListNotes(this);
-  stores = new StoresNotes({
-    app: this.app,
-    noteLang: () => this.noteLang(),
-    shoppingListPath: () => this.lists.shoppingListPath(),
-    own: () => this.settings.storesNote,
-  });
+  stores = new StoresNotes({ app: this.app, noteLang: () => this.noteLang(), lists: this.lists });
   /** "Fetch again" on the recipe page (issue #63). */
   refetcher = new Refetcher(this);
   deleter = new RecipeDeleter(this);
@@ -121,6 +116,10 @@ export default class BetterCookingPlugin extends Plugin {
     this.lists.followRecords();
     // A stored path of a list note follows its note when it is renamed; a deleted note leaves the path (it is created there again).
     this.registerEvent(this.app.vault.on("rename", (f, old) => this.lists.follow(old, f.path)));
+    // A resolved path of a plugin note is worked out again when a note comes, goes or is renamed.
+    this.registerEvent(this.app.vault.on("create", () => this.lists.forget()));
+    this.registerEvent(this.app.vault.on("delete", () => this.lists.forget()));
+    this.registerEvent(this.app.vault.on("rename", () => this.lists.forget()));
     this.app.workspace.onLayoutReady(async () => {
       covers(pruneCovers(this.settings.coverUrls, (p) => !!this.app.vault.getAbstractFileByPath(p)));
       void this.lists.cleanRecords();
