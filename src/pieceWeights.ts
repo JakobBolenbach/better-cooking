@@ -44,15 +44,46 @@ const WEIGHTS: [string[], number][] = [
 const CLOVES = new Set(["zehe", "zehen", "clove", "cloves"]);
 const GARLIC = ingredientKey("Knoblauch");
 
+/** Processed goods weigh nothing like the fresh piece ("getrocknete Tomaten", "geröstete Paprika"): a word with one of these stems blocks the match. */
+const PROCESSED = [
+  "getrocknet",
+  "eingelegt",
+  "geröstet",
+  "gegrillt",
+  "kandiert",
+  "gekocht",
+  "geräuchert",
+  "püriert",
+  "passiert",
+  "tiefgekühlt",
+  "gefroren",
+  "mariniert",
+  "gefüllt",
+  "konserviert",
+  "dried",
+  "pickled",
+  "roasted",
+  "grilled",
+  "candied",
+  "smoked",
+  "frozen",
+  "cooked",
+  "canned",
+  "stuffed",
+  "marinated",
+].map((w) => ingredientKey(w));
+const isProcessed = (word: string): boolean => PROCESSED.some((p) => word.includes(p));
+
 const words = (key: string): string[] => key.split(" ").filter(Boolean);
 const TABLE = WEIGHTS.flatMap(([names, grams]) => names.map((n) => ({ words: words(ingredientKey(n)), grams })));
 
 /**
  * Grams of one piece of the item (its ingredientKey); undefined when the table has none. An exact match wins; otherwise the entry with
  * the most words that all appear in the key ("festkochende Kartoffeln" is a potato), so "gelbe Zwiebel" is an onion, never the other
- * way round.
+ * way round. A processed good (dried, pickled, roasted ...) has no weight.
  */
 export function pieceWeight(key: string): number | undefined {
+  if (words(key).some(isProcessed)) return undefined;
   const have = new Set(words(key));
   let best: { words: string[]; grams: number } | undefined;
   for (const e of TABLE)

@@ -7,7 +7,7 @@ import { parseDateInput } from "./dates";
 import { EPS, cents } from "./money";
 import { normalize } from "./ingredientWords";
 import { estimatedGrams } from "./pieceWeights";
-import { packsNeeded, parseAmount, priceForAmount, type Need } from "./shopAmount";
+import { packsNeeded, parseAmount, priceForAmount, type Need, type PackPrice } from "./shopAmount";
 
 export type PriceSource = "manual" | "receipt" | "flyer" | "retailer page";
 
@@ -140,6 +140,8 @@ export interface PriceWish {
   unit?: string;
   /** Grams of the need (in g) that are pieces counted through typical piece weights: the price is an estimate. */
   estimatedPart?: number;
+  /** The listed pieces inside `estimatedPart`: a price per piece gets the need back in pieces. */
+  estimatedPieces?: number;
 }
 
 /** A usable price for what the item needs. */
@@ -155,20 +157,31 @@ export interface NeedPrice {
   estimated?: number;
 }
 
-/** Whole packs the item's need takes from a row with a pack amount; undefined otherwise. `estimated`: the need in grams instead. */
-export function packsForNeed(row: PriceRow, item: PriceWish, estimated?: number): number | undefined {
+/** Whole packs the item's need takes from a row with a pack amount; undefined otherwise. `need`: the amount the price was made for. */
+export function packsForNeed(row: PriceRow, item: PriceWish, need?: Need): number | undefined {
   const text = row.amount?.trim();
   const pack = text ? parseAmount(text) : null;
   if (!pack || pack.loose || item.amount === undefined) return undefined;
-  const need: Need =
-    estimated !== undefined ? { amount: estimated, unit: "g" } : { amount: item.amount, unit: item.unit };
-  return packsNeeded(pack, need) ?? undefined;
+  return packsNeeded(pack, need ?? { amount: item.amount, unit: item.unit }) ?? undefined;
 }
 
-/** A price for what the item needs, and the grams a need in pieces was estimated at (only with `estimate`, see priceNeed). */
+/** A price for what the item needs, the grams it was estimated at and the amount it was made for (only with `estimate`, see priceNeed). */
 export interface PricedNeed {
   price: number;
   estimated?: number;
+  need?: Need;
+}
+
+/**
+ * A need of weight and listed pieces ("300 g Zwiebeln" + "2 Zwiebeln") against a price per piece: the weight becomes pieces through the
+ * piece weight the merge used (rounded up), so a price per piece still counts.
+ */
+function inPieces(item: PriceWish, priced: PackPrice): PricedNeed | null {
+  const { amount, estimatedPart: part, estimatedPieces: pieces } = item;
+  if (item.unit !== "g" || amount === undefined || !part || !pieces) return null;
+  const count = pieces + Math.ceil((amount - part) / (part / pieces) - 1e-9);
+  const price = priceForAmount(priced, { amount: count });
+  return price === null ? null : { price, estimated: amount, need: { amount: count } };
 }
 
 /**
@@ -183,15 +196,18 @@ export function priceNeed(row: PriceRow, item: PriceWish, estimate = false): Pri
   const pack = parseAmount(text);
   if (!pack || (pack.loose && item.packOnly)) return null;
   if (item.amount === undefined) return pack.loose ? null : { price: cents(row.price) };
-  const priced = { ...pack, price: row.price };
+  const priced: PackPrice = { ...pack, price: row.price };
   const direct = priceForAmount(priced, { amount: item.amount, unit: item.unit });
   if (direct !== null) {
     const total = item.estimatedPart && item.unit === "g" ? item.amount : undefined;
     return { price: direct, ...(total !== undefined ? { estimated: total } : {}) };
   }
-  const grams = estimate ? estimatedGrams(item) : undefined;
+  if (!estimate) return null;
+  const grams = estimatedGrams(item);
   const price = grams === undefined ? null : priceForAmount(priced, { amount: grams, unit: "g" });
-  return price === null ? null : { price, estimated: grams };
+  return price === null || grams === undefined
+    ? inPieces(item, priced)
+    : { price, estimated: grams, need: { amount: grams, unit: "g" } };
 }
 
 /** EUR for what the item needs from a row, rounded to cents (no piece weights); null: no usable price. */
@@ -233,7 +249,7 @@ export function usablePrices(
           price: priced.price,
           offer: isOffer(row),
           old: priceOld(row, today, s.oldAfterDays),
-          packs: packsForNeed(row, item, priced.estimated),
+          packs: packsForNeed(row, item, priced.need),
           ...(priced.estimated !== undefined ? { estimated: priced.estimated } : {}),
         });
     }

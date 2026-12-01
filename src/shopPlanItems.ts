@@ -73,9 +73,11 @@ function mergePieces(out: Map<string, ShopItem>): void {
   const weight = out.get("weight");
   const count = out.get("count");
   const grams = count ? estimatedGrams(count) : undefined;
-  if (!weight || !count || grams === undefined) return;
+  // A can ("1 Dose Tomaten (400 g)") is no weight of the fresh item: its pieces stay a separate item.
+  if (!weight || weight.packOnly || !count || grams === undefined) return;
   weight.amount = (weight.amount ?? 0) + grams;
   weight.estimatedPart = (weight.estimatedPart ?? 0) + grams;
+  weight.estimatedPieces = (weight.estimatedPieces ?? 0) + (count.amount ?? 0);
   out.delete("count");
 }
 

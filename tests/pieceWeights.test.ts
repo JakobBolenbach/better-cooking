@@ -31,6 +31,17 @@ describe("pieceWeight", () => {
     ["Zitronen", 100],
     ["Bananen", 120],
   ])("%s weighs %s g", (name, grams) => expect(w(name)).toBe(grams));
+  it("gives processed goods no weight: dried tomatoes are not a fresh tomato", () => {
+    for (const n of [
+      "getrocknete Tomaten",
+      "geröstete Paprika",
+      "eingelegte Zwiebeln",
+      "sonnengetrocknete Tomaten",
+      "dried tomatoes",
+      "gegrillte Zucchini",
+    ])
+      expect(w(n), n).toBeUndefined();
+  });
   it("has no weight for eggs, avocados or what it does not know", () => {
     for (const n of ["Eier", "Avocado", "Tomatenmark", "Zwiebelringe", "Mehl"]) expect(w(n)).toBeUndefined();
   });
@@ -57,14 +68,14 @@ describe("priceNeed with piece weights", () => {
   it("prices pieces against loose goods by weight: 2 onions are 200 g of 1.50 per kg", () => {
     const r = row({ price: 1.5, amount: "per kg" });
     expect(priceNeed(r, onions)).toBeNull();
-    expect(priceNeed(r, onions, true)).toEqual({ price: 0.3, estimated: 200 });
+    expect(priceNeed(r, onions, true)).toMatchObject({ price: 0.3, estimated: 200 });
   });
   it("prices pieces against a pack by weight in whole packs: 12 onions are 1200 g, a 2-kg net", () => {
-    expect(priceNeed(row({ price: 1.99, amount: "2 kg" }), { ...onions, amount: 12 }, true)).toEqual({
+    expect(priceNeed(row({ price: 1.99, amount: "2 kg" }), { ...onions, amount: 12 }, true)).toMatchObject({
       price: 1.99,
       estimated: 1200,
     });
-    expect(priceNeed(row({ price: 1.99, amount: "2 kg" }), { ...onions, amount: 25 }, true)).toEqual({
+    expect(priceNeed(row({ price: 1.99, amount: "2 kg" }), { ...onions, amount: 25 }, true)).toMatchObject({
       price: 3.98,
       estimated: 2500,
     });
@@ -78,6 +89,23 @@ describe("priceNeed with piece weights", () => {
     expect(priceNeed(r, { ...onions, packOnly: true }, true)).toBeNull();
     expect(priceNeed(r, { key: "ei", amount: 6 }, true)).toBeNull();
     expect(priceForNeed(r, onions)).toBeNull();
+  });
+});
+
+describe("priceNeed for weight and pieces together", () => {
+  const mixed = { ...onions, amount: 500, unit: "g", estimatedPart: 200, estimatedPieces: 2 };
+  it("still prices a store that only has a price per piece: 300 g and 2 onions are 5 pieces", () => {
+    const r = row({ price: 0.4, amount: "per piece" });
+    expect(priceNeed(r, mixed)).toBeNull();
+    expect(priceNeed(r, mixed, true)).toEqual({ price: 2, estimated: 500, need: { amount: 5 } });
+    expect(priceNeed(row({ price: 2, amount: "4" }), mixed, true)?.price).toBe(4);
+  });
+  it("counts the packs in pieces for the price per piece", () => {
+    const m = usablePrices(mixed, [row({ store: "a", price: 2, amount: "4" })], DEFAULT_SHOP_SETTINGS, "2026-12-01");
+    expect(m.get("a")).toMatchObject({ price: 4, packs: 2, estimated: 500 });
+  });
+  it("prices by weight as before", () => {
+    expect(priceNeed(row({ price: 1.5, amount: "per kg" }), mixed, true)).toEqual({ price: 0.75, estimated: 500 });
   });
 });
 
@@ -131,7 +159,26 @@ describe("the plan shows the estimate", () => {
   it("counts pieces and grams of one ingredient as one need: one net, not two", () => {
     const v = view("- [ ] 300 g Zwiebeln\n- [ ] 2 Zwiebeln\n");
     expect(v.stores[0].lines).toHaveLength(1);
-    expect(v.stores[0].lines[0]).toMatchObject({ price: 1.99, estimated: "500 g", packs: { count: 1, pack: "2 kg" } });
+    expect(v.stores[0].lines[0]).toMatchObject({
+      price: 1.99,
+      need: "≈ 500 g",
+      estimatedPieces: 2,
+      packs: { count: 1, pack: "2 kg" },
+    });
+    expect(v.stores[0].lines[0].estimated).toBeUndefined();
     expect(v.stores[0].sum).toBe(1.99);
+  });
+  it("shows the need once with a ≈ when there is no pack, and the estimated pieces", () => {
+    const l = view("- [ ] 300 g Möhren\n- [ ] 2 Möhren\n").stores[0].lines[0];
+    expect(l).toMatchObject({ title: "≈ 460 g Möhren", price: 0.69, estimatedPieces: 2 });
+    expect(l.estimated).toBeUndefined();
+  });
+  it("prices 300 g and 2 cucumbers at a store that only has a price per piece", () => {
+    const stores = `# Stores\n\n## Rewe\n\n## Prices\n\n| Store | Item | Brand | Price | Amount | From | Until | Seen | Source |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n| Rewe | Gurken |  | 0.8 | per piece |  |  | 2026-11-20 | retailer page |\n`;
+    const input = planInput("- [ ] 300 g Gurken\n- [ ] 2 Gurken\n", stores);
+    const req = { today: "2026-12-01", mode: "atMost" as const };
+    const v = planView(runPlan(input, req), input, req)!;
+    expect(v.missing).toEqual([]);
+    expect(v.stores[0].lines[0].price).toBe(2.4);
   });
 });

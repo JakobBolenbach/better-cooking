@@ -23,6 +23,8 @@ export interface LineView {
   need?: string;
   /** The need in pieces was estimated at this weight ("200 g") from typical piece weights, because the store prices by weight. */
   estimated?: string;
+  /** The need is the sum of weight and this many listed pieces (estimated); the need is shown with "≈" and `estimated` is left out. */
+  estimatedPieces?: number;
   /** The price is the one of a general item in the price book ("Mehl" for "Weizenmehl"). */
   label?: string;
   from?: string;
@@ -97,14 +99,19 @@ function lineView(l: PlanLine): LineView {
     l.packs !== undefined && l.pack && pack && !(pack.size === 1 && !pack.unit)
       ? { count: l.packs, pack: l.pack }
       : undefined;
-  const amount = amountOf(l);
+  const merged = l.estimated !== undefined && !!l.estimatedPieces;
+  const amount = merged ? `≈ ${amountOf(l)}` : amountOf(l);
   return {
     title: packs ? `${packs.count} × ${packs.pack} ${l.name}` : `${amount ? `${amount} ` : ""}${l.name}`,
     price: l.price,
     ...(l.brand ? { brand: l.brand } : {}),
     ...(packs ? { packs } : {}),
     ...(packs && amount && amount !== packs.pack ? { need: amount } : {}),
-    ...(l.estimated !== undefined ? { estimated: amountText(l.estimated, "g", language()) } : {}),
+    ...(merged
+      ? { estimatedPieces: l.estimatedPieces }
+      : l.estimated !== undefined
+        ? { estimated: amountText(l.estimated, "g", language()) }
+        : {}),
     ...(l.label ? { label: l.label } : {}),
     ...(l.from ? { from: l.from } : {}),
     ...(l.until ? { until: l.until } : {}),

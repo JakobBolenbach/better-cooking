@@ -155,6 +155,10 @@ describe("one item per ingredient and kind of amount", () => {
     expect(shopItemsFromList("- [ ] 300 g Zwiebeln\n")[0].estimatedPart).toBeUndefined();
   });
 
+  it("keeps the pieces of a fresh item apart from a can of it", () => {
+    expect(names("- [ ] 1 Dose Tomaten (400 g)\n- [ ] 2 Tomaten\n")).toEqual(["Tomaten|400|g", "Tomaten|2|"]);
+  });
+
   it("reads the size of a container: 2 cans of 400 g are 800 g, a can without a size is a count", () => {
     expect(names("- [ ] 2 Dosen Tomaten (400 g)\n")).toEqual(["Tomaten|800|g"]);
     expect(names("- [ ] 2 Dosen (à 400 g) Tomaten\n")).toEqual(["Tomaten|800|g"]);
