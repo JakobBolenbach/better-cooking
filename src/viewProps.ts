@@ -36,6 +36,7 @@ import { noticeWithAction } from "./notice";
 import { BUBBLE_KEY } from "./timerBubble";
 import { RESUME_KEY, createResume } from "./cookingResume";
 import { keyFor, statusValueFor } from "./noteFormat";
+import { cookReader } from "./cookReader";
 
 /** What the view has read and what opened it. */
 export interface ViewState {
@@ -154,7 +155,7 @@ function recipeProps({ v, s, p }: Ctx) {
       if (r) void p.lists.addToShoppingList([{ recipe: r, factor, skipped: skip }], s.recipes);
     },
     canTranslate: p.aiAvailable(),
-    cookRead: p.aiAvailable() ? (text: string) => p.readHave(text) : undefined,
+    cookRead: cookReader(p),
     cookIdeas: p.aiAvailable()
       ? {
           suggest: (items: string[], given: string[]) => p.suggestRecipes(items, given),

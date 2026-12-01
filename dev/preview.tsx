@@ -520,7 +520,7 @@ function renderPreview() {
       onUndoMade: (p: string) => fm(p, "zuletzt_gemacht", madeBefore.get(p) ?? null),
       canPrint: true,
       canTranslate: true,
-      // ?ki=1: "Read with my AI" on "What can I cook?" (the preview has no AI: it answers with the offline reading, ?ki=fehler fails).
+      // ?ki=1: "Read with my AI" on "What can I cook?" (the preview has no AI: it answers with the offline reading plus an egg, ?ki=fehler fails).
       cookRead: q.has("ki")
         ? (text: string) =>
             new Promise<{ ok: true; items: string[] } | { ok: false; message: string }>((resolve) =>
@@ -529,7 +529,7 @@ function renderPreview() {
                   resolve(
                     q.get("ki") === "fehler"
                       ? { ok: false, message: "The AI answered with an error (HTTP 429). Try again later." }
-                      : { ok: true, items: haveItems(text) },
+                      : { ok: true, items: [...haveItems(text), "egg"] },
                   ),
                 700,
               ),

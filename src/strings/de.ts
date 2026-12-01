@@ -195,7 +195,6 @@ export const de = {
   shoppingRemove: "Entfernen",
   shoppingDone: "Erledigt ({n})",
   shoppingClearDone: "Erledigte entfernen",
-  shoppingOther: "Sonstiges",
   shoppingNeededFor: "Gebraucht für",
   shoppingOwnItem: "Eigener Eintrag",
   shoppingRemoveItem: "Eintrag entfernen",
