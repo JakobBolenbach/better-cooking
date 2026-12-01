@@ -155,6 +155,8 @@ export interface NeedPrice {
   packs?: number;
   /** Grams the need in pieces was estimated at (src/pieceWeights.ts), because the store only has prices by weight. */
   estimated?: number;
+  /** A merged need priced per piece: the pieces actually priced, all of them estimated (the weight was turned into pieces). */
+  pieces?: number;
 }
 
 /** Whole packs the item's need takes from a row with a pack amount; undefined otherwise. `need`: the amount the price was made for. */
@@ -170,6 +172,8 @@ export interface PricedNeed {
   price: number;
   estimated?: number;
   need?: Need;
+  /** The pieces priced when a merged need of weight and pieces was priced per piece. */
+  pieces?: number;
 }
 
 /**
@@ -181,7 +185,7 @@ function inPieces(item: PriceWish, priced: PackPrice): PricedNeed | null {
   if (item.unit !== "g" || amount === undefined || !part || !pieces) return null;
   const count = pieces + Math.ceil((amount - part) / (part / pieces) - 1e-9);
   const price = priceForAmount(priced, { amount: count });
-  return price === null ? null : { price, estimated: amount, need: { amount: count } };
+  return price === null ? null : { price, estimated: amount, need: { amount: count }, pieces: count };
 }
 
 /**
@@ -221,7 +225,8 @@ function qualifies(item: PriceWish, p: PriceRow, s: ShopSettings, today: string)
 
 /**
  * The cheapest usable price for the item's need per store id (first one wins on a tie); computed once per item. A store with no exact
- * price gets one through the piece weights (a need in pieces, prices by weight). A fallback row (a general item's price) only counts
+ * price gets one through the piece weights (a need in pieces, prices by weight); a price that is already an estimate (a merged need of
+ * weight and pieces against a weight price) is compared with the per-piece price of the same store, the cheaper one wins. A fallback row (a general item's price) only counts
  * for a store that has no usable row of its own, never through piece weights.
  */
 export function usablePrices(
@@ -232,7 +237,7 @@ export function usablePrices(
 ): Map<string, NeedPrice> {
   const best = new Map<string, NeedPrice>();
   const take = (fallback: boolean, estimate: boolean) => {
-    const own = new Set(best.keys());
+    const own = new Set([...best].filter(([, v]) => fallback || v.estimated === undefined).map(([k]) => k));
     for (const row of rows) {
       if (
         !!row.fallback !== fallback ||
@@ -251,6 +256,7 @@ export function usablePrices(
           old: priceOld(row, today, s.oldAfterDays),
           packs: packsForNeed(row, item, priced.need),
           ...(priced.estimated !== undefined ? { estimated: priced.estimated } : {}),
+          ...(priced.pieces !== undefined ? { pieces: priced.pieces } : {}),
         });
     }
   };

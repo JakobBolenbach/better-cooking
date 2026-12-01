@@ -54,11 +54,14 @@ const lineOf = (it: ShopItem, p: NeedPrice): PlanLine => ({
   offer: isOffer(p.row),
   from: p.row.from,
   until: p.row.until,
-  amount: it.amount,
-  unit: it.unit,
+  amount: p.pieces ?? it.amount,
+  unit: p.pieces === undefined ? it.unit : undefined,
+  ...(p.pieces !== undefined ? { estimatedAll: true } : {}),
   ...(p.packs !== undefined ? { pack: p.row.amount, packs: p.packs } : {}),
-  ...(p.estimated !== undefined ? { estimated: p.estimated } : {}),
-  ...(p.estimated !== undefined && it.estimatedPieces ? { estimatedPieces: it.estimatedPieces } : {}),
+  ...(p.estimated !== undefined && p.pieces === undefined ? { estimated: p.estimated } : {}),
+  ...(p.estimated !== undefined && p.pieces === undefined && it.estimatedPieces
+    ? { estimatedPieces: it.estimatedPieces }
+    : {}),
   old: p.old,
 });
 

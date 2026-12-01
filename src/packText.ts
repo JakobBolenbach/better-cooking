@@ -4,6 +4,7 @@
 // unit price gives; when that cannot be read either, the row has no size (one pack). What comes out is read by parseAmount
 // (src/shopAmount.ts). Pure, no Obsidian, no network. Tested in tests/packText.test.ts.
 
+import { aisleOf } from "./aisles";
 import { parseAmount } from "./shopAmount";
 import { baseUnit } from "./units";
 
@@ -96,8 +97,10 @@ function piecesRead(t: string): (PackRead & { at: number }) | null {
 /**
  * The size in a retailer text as Amount, or null when there is none. The first size in the text wins: "je 400/450 g Becher" is "400 g"
  * (guessed), "je 670 g, Abtr.-Gew. 360 g" is "670 g". Only the whole field "je 100 g", "per kg", "je l" means goods by weight; "je 350 g" is a pack.
+ * With `item` (the product name), a size of exactly 1 kg for produce is a price per kg (loose goods: "Bananen, 1 kg 1,99"), as bananas are
+ * sold by the kilo; other aisles keep it as a pack.
  */
-export function readPackText(text: string | undefined): PackRead | null {
+export function readPackText(text: string | undefined, item?: string): PackRead | null {
   const t = (text ?? "").replace(DRAINED, " ").replace(/\s+/g, " ").trim();
   if (!t) return null;
   const loose = looseText(t);
@@ -105,6 +108,8 @@ export function readPackText(text: string | undefined): PackRead | null {
   const found = [measureRead(t), piecesRead(t)].filter((r): r is PackRead & { at: number } => r !== null);
   if (found.length > 0) {
     const best = found.sort((a, b) => a.at - b.at)[0];
+    if (item !== undefined && !best.guessed && /^(1 kg|1000 g)$/.test(best.amount) && aisleOf(item) === "produce")
+      return { amount: "per kg" };
     return { amount: best.amount, ...(best.guessed ? { guessed: true } : {}) };
   }
   return PER_PIECE.test(t) ? { amount: "per piece" } : null;
@@ -170,9 +175,9 @@ function contentOf(amount: string): { kind: UnitPrice["kind"]; units: number } |
  */
 export function packAmount(
   sizeText: string | undefined,
-  check: { price?: number; unitPrice?: string } = {},
+  check: { price?: number; unitPrice?: string; item?: string } = {},
 ): PackAmount {
-  const read = readPackText(sizeText);
+  const read = readPackText(sizeText, check.item);
   const up = readUnitPrice(check.unitPrice);
   const price = check.price !== undefined && Number.isFinite(check.price) && check.price > 0 ? check.price : undefined;
   const text: PackAmount | null = read

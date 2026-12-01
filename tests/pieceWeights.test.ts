@@ -97,7 +97,7 @@ describe("priceNeed for weight and pieces together", () => {
   it("still prices a store that only has a price per piece: 300 g and 2 onions are 5 pieces", () => {
     const r = row({ price: 0.4, amount: "per piece" });
     expect(priceNeed(r, mixed)).toBeNull();
-    expect(priceNeed(r, mixed, true)).toEqual({ price: 2, estimated: 500, need: { amount: 5 } });
+    expect(priceNeed(r, mixed, true)).toEqual({ price: 2, estimated: 500, need: { amount: 5 }, pieces: 5 });
     expect(priceNeed(row({ price: 2, amount: "4" }), mixed, true)?.price).toBe(4);
   });
   it("counts the packs in pieces for the price per piece", () => {
@@ -106,6 +106,27 @@ describe("priceNeed for weight and pieces together", () => {
   });
   it("prices by weight as before", () => {
     expect(priceNeed(row({ price: 1.5, amount: "per kg" }), mixed, true)).toEqual({ price: 0.75, estimated: 500 });
+  });
+});
+
+describe("a merged need against a weight price and a price per piece at one store", () => {
+  const mixed = { ...onions, amount: 500, unit: "g", estimatedPart: 200, estimatedPieces: 2 };
+  const rows = [row({ price: 0.2, amount: "per piece" }), row({ price: 1.99, amount: "2 kg" })];
+  it("counts the weight price as estimated and picks the cheaper per-piece price (5 pieces, 1.00)", () => {
+    const m = usablePrices(mixed, rows, DEFAULT_SHOP_SETTINGS, "2026-12-01");
+    expect(m.get("a")).toMatchObject({ price: 1, estimated: 500, pieces: 5 });
+    const only = usablePrices(mixed, [rows[1]], DEFAULT_SHOP_SETTINGS, "2026-12-01");
+    expect(only.get("a")).toMatchObject({ price: 1.99, packs: 1, estimated: 500 });
+    expect(only.get("a")?.pieces).toBeUndefined();
+  });
+  it("keeps the weight price when it is cheaper", () => {
+    const m = usablePrices(
+      mixed,
+      [rows[1], row({ price: 0.5, amount: "per piece" })],
+      DEFAULT_SHOP_SETTINGS,
+      "2026-12-01",
+    );
+    expect(m.get("a")).toMatchObject({ price: 1.99, packs: 1 });
   });
 });
 
@@ -180,5 +201,14 @@ describe("the plan shows the estimate", () => {
     const v = planView(runPlan(input, req), input, req)!;
     expect(v.missing).toEqual([]);
     expect(v.stores[0].lines[0].price).toBe(2.4);
+  });
+  it("shows the pieces actually priced and says they are all estimated", () => {
+    const stores = `# Stores\n\n## Rewe\n\n## Prices\n\n| Store | Item | Brand | Price | Amount | From | Until | Seen | Source |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n| Rewe | Zwiebeln |  | 0.2 | per piece |  |  | 2026-11-20 | retailer page |\n| Rewe | Zwiebeln |  | 1.99 | 2 kg |  |  | 2026-11-20 | retailer page |\n`;
+    const input = planInput("- [ ] 300 g Zwiebeln\n- [ ] 2 Zwiebeln\n", stores);
+    const req = { today: "2026-12-01", mode: "atMost" as const };
+    const l = planView(runPlan(input, req), input, req)!.stores[0].lines[0];
+    expect(l).toMatchObject({ title: "≈ 5 Zwiebeln", price: 1, estimatedAll: 5 });
+    expect(l.estimatedPieces).toBeUndefined();
+    expect(l.estimated).toBeUndefined();
   });
 });

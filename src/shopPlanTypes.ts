@@ -56,6 +56,8 @@ export interface PlanLine {
   estimated?: number;
   /** The need joins listed pieces (`estimatedPieces`) and weight: the amount is the sum, the pieces are the estimated part. */
   estimatedPieces?: number;
+  /** A merged need priced per piece: `amount` is the number of pieces priced (no unit), all of them estimated. */
+  estimatedAll?: boolean;
   /** Seen more than the age in the settings ago (see priceOld in src/shopPrices.ts). */
   old: boolean;
 }

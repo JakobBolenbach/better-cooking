@@ -1,6 +1,8 @@
 // Retailer size texts as Amount and the unit-price cross-check (#238). The strings are self-written in the shape the chains use.
 import { describe, expect, it } from "vitest";
 import { packAmount, readPackText, readUnitPrice } from "../src/packText";
+import { ingredientKey } from "../src/ingredientKey";
+import { priceNeed } from "../src/shopPrices";
 import { parseAmount } from "../src/shopAmount";
 
 describe("readPackText", () => {
@@ -166,5 +168,26 @@ describe("packAmount: the unit price as a cross-check", () => {
   });
   it("accepts a difference within 5 percent (rounded cents)", () => {
     expect(packAmount("450-g-Packung", { price: 2.19, unitPrice: "(4,87 EUR/kg)" }).from).toBe("text");
+  });
+});
+
+describe("loose goods against a pack: produce", () => {
+  it("reads 1 kg of produce as a price per kg, other aisles keep the pack", () => {
+    expect(readPackText("Chiquita Bananen, 1 kg 1,99", "Bananen")).toEqual({ amount: "per kg" });
+    expect(readPackText("je 1 kg", "Äpfel")).toEqual({ amount: "per kg" });
+    expect(readPackText("Chiquita Bananen, 1 kg 1,99")).toEqual({ amount: "1 kg" });
+    expect(readPackText("1 kg", "Mehl")).toEqual({ amount: "1 kg" });
+    expect(readPackText("1,5 kg", "Äpfel")).toEqual({ amount: "1.5 kg" });
+  });
+  it("prices 3 bananas at about 0.72, not at the whole 1.99", () => {
+    const got = packAmount("Chiquita Bananen, 1 kg", { price: 1.99, item: "Bananen" });
+    expect(got).toEqual({ amount: "per kg", from: "text" });
+    expect(
+      priceNeed(
+        { item: ingredientKey("Bananen"), store: "a", price: 1.99, amount: got.amount },
+        { key: ingredientKey("Bananen"), amount: 3 },
+        true,
+      )?.price,
+    ).toBeCloseTo(0.72, 2);
   });
 });
