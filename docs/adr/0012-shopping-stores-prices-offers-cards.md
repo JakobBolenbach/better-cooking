@@ -16,7 +16,7 @@ The owner's decisions of 01.12.2026 (issue #238):
 4. **Stores are the user's business.** Which stores are near or where they usually shop, or a place with postcode (Berlin, Hamburg), never an exact location. No chain is preferred by the developer.
 5. **Planner:** with only some stores chosen, a breakdown of what to buy where; or a plan with as few stores as possible, because every store costs travel, time at the till and fuel. Default at most 3 stores; everything adjustable.
 6. **Loyalty cards** live in a synced note, not in per-device secret storage, and can carry a photo (some places, such as DHL stations, take only the barcode or the typed number, not a QR code).
-7. **One note "Stores"** for stores, prices and tips.
+7. **One note "Stores"** for stores, prices and tips. _(Narrowed, see "Amended 01.12.2026: fetched prices", Storage.)_
 8. **QR code:** use the dependency `qrcode-generator` (MIT, ~20 KB) if that is the usual way, else an own generator. Decide in the ADR with a reason.
 9. **Legal:** build as in "Where prices can come from" below.
 
@@ -34,7 +34,7 @@ Research on 30.11.2026 (sources in issue #238):
 
 ## Decision
 
-Stages. Stage 1 works fully offline. Prices arrive in stage 2 and 3, always on the user's click and always into the user's own vault.
+Stages. Stage 1 works fully offline. Prices arrive in stage 2 and 3, always on the user's click and always into the user's own vault. _(Superseded in part: the amendment "Amended 01.12.2026: fetched prices" lets a fetch also start when the user opens the plan, under the rules there.)_
 
 ### Principles
 
@@ -67,7 +67,7 @@ Stages. Stage 1 works fully offline. Prices arrive in stage 2 and 3, always on t
 
 - `- Tip: …` lines, written by hand only.
 
-What the plugin writes in this note: the title line of a new note, the store sections and their two lines when the user edits a store in the view (a store it adds gets a `## <Store>` heading; a rename changes the heading and the store cell of that store's rows), the heading `## Prices` / `## Preise` with the table when there is none, and price book rows (added, changed, removed, also with the store when the store is removed) when the user saves them; stage 3 adds offer rows (below), and removes them as described there. It does not change other lines. The existing "Stores" setting (assignment words per store in `data.json`, used by `readStores` and `addToList` to sort items into `## <Store>` sections) stays where it is; the note adds place, distance, price book and tips and does not replace it. If a later stage moves the words, they get an own `Words:` line and the setting is used until they are migrated. architecture.md lists the lines the plugin owns.
+What the plugin writes in this note: the title line of a new note, the store sections and their two lines when the user edits a store in the view (a store it adds gets a `## <Store>` heading; a rename changes the heading and the store cell of that store's rows; for fetched prices see the amendment, "Plugin writes added"), the heading `## Prices` / `## Preise` with the table when there is none, and price book rows (added, changed, removed, also with the store when the store is removed) when the user saves them; stage 3 adds offer rows (below), and removes them as described there. It does not change other lines. The existing "Stores" setting (assignment words per store in `data.json`, used by `readStores` and `addToList` to sort items into `## <Store>` sections) stays where it is; the note adds place, distance, price book and tips and does not replace it. If a later stage moves the words, they get an own `Words:` line and the setting is used until they are migrated. architecture.md lists the lines the plugin owns.
 
 _Amended 01.12.2026 while implementing #258 (Engineer decision): a `##` section is a store only if it has a Place, Distance or Tip line, or its name is in the price book's Store column, or it is empty (the heading alone, as the plugin creates it); sections of prose are not stores. If the price table lacks a column a saved row needs (From, Until, Seen, Source, Brand, Amount), the plugin appends that column (header, separator, an empty cell in every row) when it writes the row; nothing else in the existing rows changes. The note is written in the language it already has (headers, labels, title), the device's only for a new note._
 
@@ -84,13 +84,13 @@ _Amended 01.12.2026 while implementing #241: fewer missing items rank first, the
 
 _Amended 01.12.2026 while implementing the planner page (#261; Engineer decisions, to be confirmed by the owner):_
 
-- _Amount forms in the price book: "per piece", "je Stück", "/Stück" and "pro Stk." mean one piece costs the price; "1 Stück" and "6 pcs" are packs of pieces; Stück, Stk, pcs and piece are no unit. Pieces are never estimated against weight: with prices only by weight and a list in pieces (or the reverse) the item has no price and the page says so, with the reason._
+- _Amount forms in the price book: "per piece", "je Stück", "/Stück" and "pro Stk." mean one piece costs the price; "1 Stück" and "6 pcs" are packs of pieces; Stück, Stk, pcs and piece are no unit. Pieces are never estimated against weight: with prices only by weight and a list in pieces (or the reverse) the item has no price and the page says so, with the reason. Superseded for fetched prices by "piece weights" in the amendment "Amended 01.12.2026: fetched prices"._
 - _A container with a size in the name ("2 Dosen Tomaten (400 g)") is its content (800 g) and takes only pack prices, never loose goods ("per kg"); a container without a size counts as pieces._
 - _A price for a general item ("Mehl") is a labelled fallback for a more specific list item ("Weizenmehl") by the `atHome` rule of `src/cookFromHome.ts` (when in doubt, different: "Dinkelmehl" is not "Mehl"): only a pack price, and only for a store that has no usable price of its own for that item._
 - _Rows of one ingredient on the list are bundled: amounts of one kind (weight, volume, pieces) add up; a row without amount, and amounts that cannot be priced (spoons), are dropped when a row with a priceable amount exists; different kinds stay separate items._
 - _The brand setting is not offered until list items carry a brand; the planner keeps its brand option._
 
-Settings, all adjustable: maximum number of stores (default 3), cost per extra store (default 2 EUR), cost per km (default 0.30 EUR), brand "any" or "same", with or without app-only prices, age after which a regular price is marked old (default 90 days). **Travel counts only when every candidate store has a distance**: the entered one-way km is doubled (there and back) and multiplied by the cost per km, store by store. Otherwise travel is ignored for all stores and the plan says "no distances: ranked by prices and per-store cost". No coordinates, no home position, no routes: the owner wants no exact location.
+Settings, all adjustable: maximum number of stores (default 3), cost per extra store (default 2 EUR), cost per km (default 0.30 EUR; _removed, see the amendment, "Stage 1 changes"_), brand "any" or "same", with or without app-only prices, age after which a regular price is marked old (default 90 days). **Travel counts only when every candidate store has a distance**: the entered one-way km is doubled (there and back) and multiplied by the cost per km, store by store. Otherwise travel is ignored for all stores (_since the amendment always, see "Stage 1 changes"_) and the plan says "no distances: ranked by prices and per-store cost". No coordinates, no home position, no routes: the owner wants no exact location.
 
 **Loyalty cards in a synced note** (setting "Cards note", default `Kundenkarten.md` / `Loyalty cards.md`; an existing note of that name is adopted only if it has a card (`Number:`, `Type:` or image line); the plugin pins the note in the setting with every write while no path is set; _Engineer decision 01.12.2026, #259_), one `## <Card>` section per card with `- Number: …`, `- Type: EAN-13 | EAN-8 | Code 128 | app` and optionally a photo embedded as an image; a card may be photo only. The cards note is found like the Stores note (`resolveListNote`, `findFile`). The plugin writes a card entry from the card dialog; only when the user picks a photo there does it save it in the vault's attachment folder (the Obsidian setting) and link it. The view shows a card full screen on white as barcode (own generator, `src/barcode.ts`), the typed number in clear text, or the photo; for app-only programs "open the … app". This covers PAYBACK, Kaufland and places like DHL stations that take only the barcode or the number. The plugin never reads, creates or shows PIN or password fields; tests use invented numbers.
 
@@ -104,8 +104,8 @@ Settings, all adjustable: maximum number of stores (default 3), cost per extra s
 
 ### Stage 3: offers from the retailers' own pages, on click
 
-- A button "Load offers" per chain makes one request to the chain's own public offer page, **only for items on the shopping list**. Penny first (machine readable), then Aldi Nord. Each chain is parsed behind an `OfferSource` interface (pure parser with fixtures, thin fetch layer), keeping name, price, unit price, validity and the app-only mark, with no images. A chain that refuses is shown as "not available", never worked around.
-- The plugin writes these rows with source `retailer page`. At the next "Load offers" for that source it removes the plugin-written retailer rows (source `retailer page`, with or without the `(app)` suffix) whose Until has passed, all of them deliberately, and only those; architecture.md lists this write when it is implemented.
+- A button "Load offers" per chain makes one request to the chain's own public offer page, **only for items on the shopping list**. Penny first (machine readable), then Aldi Nord. _(Superseded: the amendment "Amended 01.12.2026: fetched prices" stores the whole weekly food offer list, fetches per store, and sets the order and the request limits.)_ Each chain is parsed behind an `OfferSource` interface (pure parser with fixtures, thin fetch layer), keeping name, price, unit price, validity and the app-only mark, with no images. A chain that refuses is shown as "not available", never worked around.
+- _(Superseded by the amendment, "Storage": fetched rows go into notes per store, not into the price book.)_ The plugin writes these rows with source `retailer page`. At the next "Load offers" for that source it removes the plugin-written retailer rows (source `retailer page`, with or without the `(app)` suffix) whose Until has passed, all of them deliberately, and only those; architecture.md lists this write when it is implemented.
 - **Checklist for every parser PR:** read the retailer's terms of use and robots rules first and note the result in the PR. When stage 3 ships, README ("Network use, accounts and privacy") and SECURITY.md name the addresses and the grey area. If a request sends the postcode or a market id of a store to that retailer, the README says so.
 - **Open Prices (Open Food Facts): to evaluate** as a source for regular prices by barcode, decided in an addendum after a trial.
 
@@ -120,14 +120,14 @@ Settings, all adjustable: maximum number of stores (default 3), cost per extra s
 These stand until the owner says otherwise.
 
 - "As few stores as possible" is read as: the cheapest plan with at most N stores (default 3); the cost per store makes fewer stores win.
-- Travel counts only when every candidate store has a distance; otherwise it is ignored for all.
+- Travel counts only when every candidate store has a distance; otherwise it is ignored for all. _(Superseded: travel no longer counts, see the amendment, "Stage 1 changes".)_
 - Fewer missing items rank first, then total cost (ties in the missing count are broken by total plus the missing items' cheapest known prices), then fewer stores; missing items are only listed (with the cheapest store and price elsewhere); a store used for one or two items that cost less than its per-store and trip cost is shown as a detour hint (amended 01.12.2026).
 - The cards live in a separate note, not in "Stores".
-- The first store is free of the per-store cost; defaults 2 EUR per extra store and 0.30 EUR per km.
+- The first store is free of the per-store cost; defaults 2 EUR per extra store and 0.30 EUR per km _(the km cost is superseded, see the amendment, "Stage 1 changes")_.
 - A regular price is marked old after 90 days. An offer with a start but no end ages like a regular price (from Seen, else from its start); an offer with an end never ages.
 - The price book columns above.
 - Tips are written by hand only. The owner wanted tips for loyalty customers; they are welcome as hand-written lines and may come from the AI review later.
-- Stage 3 takes only items on the shopping list.
+- Stage 3 takes only items on the shopping list. _(Superseded for offers, see the amendment, "Sources" and the database-right decision under "Storage".)_
 - Receipt and flyer photos are not stored by the plugin.
 - **QR code is deferred.** Stage 1 shows barcode, typed number and photo. Once a card is known whose QR content the user can enter as text, `qrcode-generator` (MIT, about 20 KB) is added as the owner decided on 01.12.2026, with its license file in `licenses/`, its banner through `esbuild.config.mjs` and an entry in THIRD_PARTY_NOTICES.md, each with a reason in the PR (bundle size matters on mobile). An own encoder would be a few hundred lines of Reed-Solomon and mask logic.
 
@@ -145,11 +145,15 @@ These stand until the owner says otherwise.
 
 Owner wish of 01.12.2026 (#238), proposed by the Engineer. The points marked "Engineer decision 01.12.2026, to be confirmed by the owner" stand until the owner answers. The status stays Accepted; this is an amendment.
 
+**Superseded by this amendment** (each place is also marked above): principle 7 and the stage 3 rule of writing retailer rows into the price book (Storage); "Load offers" per chain with one request, only list items and Penny first (Sources); "always on the user's click" (When); "pieces are never estimated" of #261 (Amounts and prices); cost per km and travel in the planner (Stage 1 changes). Where the old text and this section differ, this section binds.
+
 **Correction.** The owner wants the plugin to **fetch** prices (weekly offers and regular prices) for the stores near the user, keep them in the user's vault and plan the cheapest purchase with at most 3 stores. The better price counts, offer or regular. Nothing should require typing prices. Stage 1 built a manual price book, distances and per-store costs instead. That was the wrong focus. It stays as a fallback ("Price by hand"), but the plan must work from fetched prices. This extends stage 3 and comes before stage 2; stage 2 (receipts and flyer photos with the user's own AI) stays for chains that cannot be fetched.
 
 ### Sources
 
-Only the retailer's own public pages, with a plain request through Obsidian's `requestUrl`, its default User-Agent and no cookies. Every request is started by the user (see "When"). Each chain is a `ChainSource` (this replaces the name `OfferSource`): pure parsers with self-written fixtures, and a thin fetch layer with a host allowlist, at least one second between requests to the same host, a timeout and a size cap.
+Only the retailer's own public pages, with a plain request through Obsidian's `requestUrl`, its default User-Agent and no cookies. Every request is started by the user (see "When"). Each chain is a `ChainSource` (this replaces the name `OfferSource`): pure parsers with self-written fixtures, and a thin fetch layer with a host allowlist, at least one second between requests to the same host, a timeout, a size cap and a request limit.
+
+**Request limits (binding).** A run makes at most 100 requests per chain, of them at most 60 product pages, with a timeout of 30 s and a size cap of 8 MB per response. At most 3 product pages are tried per list item; a product that is not found is remembered as a miss for 30 days and not asked again. These limits, the pause of one second per host, one page per store for the offers and no crawl of whole ranges are what keeps this near the narrow grey area of the Context ("a single request ... facts only"). Storing the whole weekly offer list and making several requests per run is a conscious widening of that position, decided by the Engineer as below and to be confirmed by the owner; the limits are its safeguard.
 
 - **Order of work (Engineer decision):** Aldi Nord and Penny first, then Kaufland and Globus.
   - Aldi Nord: offers from `/angebote.html` and `/angebote-vorschau.html`; regular prices from product pages found through the products sitemap, only for items on the list; national, no market.
@@ -165,7 +169,7 @@ Engineer decisions 01.12.2026, to be confirmed by the owner:
 - **Store-choice cookies** (Kaufland `x-aem-variant`, Norma): not now. Kaufland is read without the cookie (about 93-98% of a store's offers); Norma is not built.
 - **Lidl:** food offers exist only as a large PDF on leaflets.schwarz, which lidl.de embeds. Later; the owner decides.
 - **Aldi Süd** flyer JSON (prospekt.aldi-sued.de): not now.
-- **Globus store list** through the site's own `POST /api/open` is acceptable.
+- **Globus store list** through the site's own `POST /api/open` is acceptable, including the header `X-Requested-With: XMLHttpRequest` that the call needs to answer. This is the one named exception to "plain request": a header the site's own page sets for the same call, no browser imitation, no cookies; every other header stays Obsidian's default. If the owner says no, the user picks a Globus store by town from the sixty or so stores on the site's list page.
 
 ### Markets
 
@@ -177,7 +181,8 @@ Principle 7 is narrowed (Engineer): the note "Stores" keeps stores, hand prices,
 
 - Offers are replaced as a whole on every successful fetch for that store.
 - Regular rows are updated by Id and dropped after 180 days without a refresh.
-- The note says that changes in it are overwritten.
+- The note says that changes in it are overwritten. A note that cannot be read (for example after a sync conflict) is ignored and rewritten by the next fetch; the plan then shows no prices for that store until then.
+- Several devices may fetch on their own and rewrite the same note; the last write wins. The owner is asked whether only one device should fetch (open point).
 - Facts only: no images, image addresses or descriptions. Food only, at most 1500 rows.
 
 This replaces the stage 3 rule of writing retailer rows into the price book and removing the expired ones.
@@ -191,7 +196,7 @@ A list item is matched to products by its `ingredientKey` words (Engineer):
 - German compounds count by their last part, so a more specific product fits a general item ("Mehl" takes "Weizenmehl"), never the reverse.
 - A product whose word only begins with the item's word does not fit ("Zwiebelbrot").
 - The product's aisle (`aisleOf`) must match the item's unless one of them is "other".
-- A short list of processed-form prefixes ("Röst-", "Back-") is rejected.
+- A short list of processed-form prefixes ("Röst-", "Back-", also "-pulver") is rejected unless the item itself carries the prefix. A list item "Röstzwiebeln" or "Backpulver" can therefore match; "Zwiebeln" does not match "Röstzwiebeln". The matcher tests contain exactly this pair.
 - Kind words of the item must appear.
 
 The best three products per store become price rows labelled with the product name; the planner takes the cheapest for the need. Each plan line names its product, with "Not this product" and "Always this one". These choices are written to a table `## Product choices` / `## Produktwahl` (`| Item | Store | Product | Choice |`, Choice `yes`, `no`, `ai-yes`, `ai-no`) in the Stores note.
@@ -208,11 +213,15 @@ Engineer decision 01.12.2026, to be confirmed by the owner: the user's own AI ch
 
 ### When
 
-- A button "Preise holen" (Fetch prices) on the plan page and the Stores page fetches, for every store with a chain: the offers, when there are none for today or a new offer week has begun; regular prices only for list items without a fetched price from the last 30 days (setting).
-- Engineer decision 01.12.2026, to be confirmed by the owner: because the owner wants no effort, the **first-run confirmation** (hosts, approximate download, postcode or market id goes to the chain) contains a checkbox, checked by default: "Preise automatisch holen, wenn ich den Plan öffne und sie älter als 1 Tag sind". Opening the plan is a user action, so this stays within "network only when the user starts it". A setting turns it off.
+- **Freshness rules (one set for button and automatic fetch).** A button "Preise holen" (Fetch prices) on the plan page and the Stores page fetches, for every store with a chain: the offers, when there are none for today or a new offer week has begun; regular prices only for list items without a fetched price from the last 30 days (setting). The automatic fetch below uses exactly these rules and adds none of its own, so it adds no volume beyond the button's.
+- Engineer decision 01.12.2026, to be confirmed by the owner: because the owner wants no effort, the **first-run confirmation** (hosts, approximate download, postcode or market id goes to the chain) contains a checkbox, checked by default: "Preise automatisch holen, wenn ich den Plan öffne und sie veraltet sind" (fetch prices automatically when I open the plan and they are out of date). The confirmation appears only after the first click on "Preise holen". A setting turns the automatic fetch off.
+  - **What counts as opening the plan:** only an explicit navigation by the user to the plan page (ribbon icon, command, tab click or the plan link in the Stores page). Never a workspace restore, `openOnStartup`, a re-render of an open plan page (after sync or a change of the list), or a plugin reload; those fetch nothing.
+  - **Per device.** The confirmation and the automatic-fetch switch are stored per device (like `whatsNewSeen`, through `localStore`), not in the synced `data.json`. Each device therefore shows the first-run notice, including the mobile data notice, once before it fetches by itself.
+  - **Consent.** The pre-ticked box makes the consent a confirmation of a preset, not an active choice. The owner is asked explicitly whether this is acceptable or the box should start unticked (open point).
+  - **AGENTS.md, developer guide and README.** The hard limit "no network access the user did not start" is read as: a fetch that starts from the user's explicit navigation to the plan, after the first-run confirmation, counts as started by the user. The PR that ships the automatic fetch adds one clarifying sentence to AGENTS.md (like the card numbers in this ADR), to docs/developer-guide.md and to the README sentence "only uses the network after an action from you", together with the README "Network use" entry. Without the owner's confirmation of this decision, that PR does not ship the automatic fetch.
 - Never at startup, on a timer or in the background.
 - The plan shows a banner when offers are from a past week.
-- **Mobile data** (Engineer decision, to be confirmed): allowed everywhere, with the first-run notice (about 1-4 MB per store and week; the Penny store search about 4 MB once).
+- **Mobile data** (Engineer decision, to be confirmed): allowed everywhere, with the first-run notice (about 1-4 MB per store and week, because the freshness rules above allow one offer fetch per week; the Penny store search about 4 MB once).
 - **User-Agent** (Engineer decision, to be confirmed): Obsidian's normal User-Agent only, never a browser imitation. A refusal means "not available".
 
 ### Errors
@@ -223,14 +232,14 @@ Engineer decision 01.12.2026, to be confirmed by the owner: the user's own AI ch
 
 ### Stage 1 changes
 
-Engineer decision 01.12.2026, to be confirmed by the owner: the manual price form moves behind "Price by hand". Distance and cost per km leave the UI and the settings; a hand-written `Distance:` line is still read as before. The cost per extra store stays (default 2 EUR) under "More".
+Engineer decision 01.12.2026, to be confirmed by the owner: the manual price form moves behind "Price by hand". Distance and cost per km leave the UI and the settings. A hand-written `Distance:` line is still read and shown as information, but **travel cost is no longer counted**: the planner ranks by prices and the cost per extra store; the old stored value of cost per km in `data.json` is ignored and not deleted. The empty-distance message "no distances: ranked by prices and per-store cost" goes away. The cost per extra store stays (default 2 EUR) under "More".
 
 ### Plugin writes added
 
 architecture.md lists them when the implementing PRs land:
 
 - in the Stores note, the lines `Chain`, `Market`, `Region`, `Prices` and the product-choices table;
-- the notes in `Preise/` / `Prices/`.
+- the notes in `Preise/` / `Prices/`. The file name is the store name with the characters `\ / : * ? " < > | # ^ [ ]` replaced by a space, spaces folded and trimmed; if two stores give the same name, the market id is appended. When the user renames a store in the view, the plugin renames its note (`fileManager.renameFile`, so links follow), changes the `Prices:` line and the Store cell of its rows in "Product choices". When the user removes a store, the plugin trashes its note (`fileManager.trashFile`, the user's trash setting) and removes its rows in "Product choices". A note in `Preise/` whose store is gone by other means stays and is not touched; it is never read for a plan. Nothing else in `Preise/` is renamed or deleted.
 
 The checklist for every parser PR stands (terms and robots rules quoted in the PR, README "Network use" with hosts and what is sent, SECURITY.md), plus a check that the request works with `requestUrl` on desktop and mobile.
 
