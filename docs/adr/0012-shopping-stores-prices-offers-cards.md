@@ -165,7 +165,7 @@ Engineer decisions 01.12.2026, to be confirmed by the owner:
 3. **Store-choice cookies** (Kaufland `x-aem-variant`, Norma): not now. Kaufland is read without the cookie (about 93-98% of a store's offers); Norma is not built.
 4. **Lidl:** food offers exist only as a large PDF on leaflets.schwarz, which lidl.de embeds. Later; the owner decides.
 5. **Aldi Süd** flyer JSON (prospekt.aldi-sued.de): not now.
-15. **Globus store list** through the site's own `POST /api/open` is acceptable.
+6. **Globus store list** through the site's own `POST /api/open` is acceptable.
 
 ### Markets
 
