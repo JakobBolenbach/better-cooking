@@ -160,6 +160,8 @@ export const LATIN = /\b(?:z\.\s?b\.|e\.\s?g\.|i\.\s?e\.)/giu;
 export const JOIN = /(\s*[,;&+/]\s*|\s+(?:und|and|sowie|plus|oder|or|dann|then)\s+)/iu;
 /** The joins that add to a list ("Eier und Butter"), unlike a comma, which may start a new subject. */
 export const ADDS = new Set(["&", "+", "und", "and", "sowie", "plus"]);
+/** A piece that starts with such a join: the join stood after a comma ("Eier, Milch, und Butter"). */
+export const ADDS_LEAD = /^(?:und|and|sowie|plus)\s+/iu;
 /** What ends a clause, and with it a negation. */
 export const RESET =
   /\s+(?:aber|but|jedoch|however|sondern|dafür|nur|only|instead|stattdessen|though|although|obwohl)\s+/iu;

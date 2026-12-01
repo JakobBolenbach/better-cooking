@@ -47,6 +47,7 @@ import {
   LATIN,
   JOIN,
   ADDS,
+  ADDS_LEAD,
   RESET,
 } from "./haveWords";
 
@@ -137,13 +138,23 @@ interface Piece {
   joined: boolean;
 }
 
-/** Is piece `j` a statement of its own, or an addition to one with "und", that a "gone" at piece `t` does not reach over? */
-function standsApart(pieces: Piece[], j: number, t: number, start: number, joinedT: boolean): boolean {
+/**
+ * Is piece `j` a statement of its own, or an addition to one with "und", that a "gone" at piece `t` does not reach over?
+ * With `possessionOnly` only a verb of having counts, a "sind"/"noch" statement does not.
+ */
+function standsApart(
+  pieces: Piece[],
+  j: number,
+  t: number,
+  start: number,
+  joinedT: boolean,
+  possessionOnly = false,
+): boolean {
   // The "und" list the "gone" piece belongs to ("Milch und Mehl sind alle") is no addition to a statement before it.
   let head = t;
   if (joinedT) for (head = t - 1; head > start && pieces[head].joined; head--);
   for (let k = j; k >= start; k--) {
-    if (pieces[k].possession || pieces[k].stated) return true;
+    if (pieces[k].possession || (!possessionOnly && pieces[k].stated)) return true;
     if (!pieces[k].joined || k >= head) return false;
   }
   return false;
@@ -151,15 +162,19 @@ function standsApart(pieces: Piece[], j: number, t: number, start: number, joine
 
 /**
  * The pieces of one clause. A negation or need goes on over the pieces after it, and "gone" reaches back over the pieces
- * before it; both stop at a piece with a verb of having of its own ("Nudeln habe ich, Eier sind alle"). For "gone" a
- * statement without such a verb counts too ("sind"/"are", "noch"/"still", "there's", "liegen"), together with what
- * "und" adds to it ("sind noch Eier und Butter, Milch und Mehl fehlen" keeps both). "Milch ist alle", "Milch fehlt" in
- * the singular drop only their own piece after a statement that is not gone itself, a piece added with "und" and a bare list ("Eier und Milch ist
- * alle") and a summing-up word ("beides", "everything") still reach all the way. A piece without a name does not end it
- * ("äh", "um"); one that says "I do not have" without a name goes on ("Was ich nicht habe, sind Eier"), "nicht viel"
- * does not. "Gone" without a name ("das ist alle", "it's gone") is about the last named piece before it, also in an
- * earlier clause. In a question ("Was kann ich mit Eiern kochen?") what "mit"/"with" names, and the plain pieces and
- * wishes after it, are at home, until a negation, a need or a "gone" ends it.
+ * before it. Both stop at a piece with a verb of having of its own ("Nudeln habe ich, Eier sind alle"). "Gone" also
+ * stops at a statement without such a verb ("sind"/"are", "noch"/"still", "there's", "liegen") and at what "und" adds
+ * to it ("sind noch Eier und Butter, Milch und Mehl fehlen" keeps both). The singular "Milch ist alle", "Milch fehlt"
+ * after a statement that is still true drops only its own piece, unless it is added with "und" or is a bare list:
+ *  - single piece, not added with "und": drops only itself;
+ *  - added with "und" ("Eier, Milch und Butter ist alle", also with a comma before "und"): crosses statements
+ *    ("sind noch ...") but still stops at a verb of having, so a miss is preferred to a false "there";
+ *  - "sind alle"/"fehlen" (plural) and a summing-up word ("beides", "everything"): the plain reach with both stops.
+ * A bare list ("Eier und Milch ist alle") has no statement before it and so reaches all the way as well. A piece
+ * without a name does not end the reach ("äh", "um"); one that says "I do not have" without a name goes on ("Was ich
+ * nicht habe, sind Eier"), "nicht viel" does not. "Gone" without a name ("das ist alle", "it's gone") is about the last
+ * named piece before it, also in an earlier clause. In a question ("Was kann ich mit Eiern kochen?") what "mit"/"with"
+ * names, and the plain pieces and wishes after it, are at home, until a negation, a need or a "gone" ends it.
  */
 function clausePieces(clause: string, out: Piece[]): void {
   const start = out.length;
@@ -168,8 +183,10 @@ function clausePieces(clause: string, out: Piece[]): void {
   let withOpen = false;
   const parts = clause.split(JOIN);
   for (let n = 0; n < parts.length; n += 2) {
-    const text = parts[n];
-    const joined = n > 0 && ADDS.has(parts[n - 1].trim().toLowerCase());
+    // "Eier, Milch, und Butter" (comma before "und", as dictated or in English): the "und" word is no part of the name.
+    const lead = ADDS_LEAD.exec(parts[n]);
+    const text = lead ? parts[n].slice(lead[0].length) : parts[n];
+    const joined = lead !== null || (n > 0 && ADDS.has(parts[n - 1].trim().toLowerCase()));
     const { kind, at, possession, much, stated, singular, summary } = kindOf(text);
     const named = nameIn(text) !== "";
     if (kind === "after" && !named && !summary) {
@@ -183,15 +200,11 @@ function clausePieces(clause: string, out: Piece[]): void {
       // that is still true ("sind noch Eier und Butter, Milch ist alle"); a bare list stays one ("Eier und Milch ist
       // alle", as spoken) and so does a summing-up word ("beides ist alle"). "Sind alle" and "fehlen" always reach back.
       const anchored = out.slice(start).some((p) => (p.possession || p.stated) && !p.out);
-      // An "und" piece in the singular ("Eier, Milch und Butter ist alle") is part of a list and stays conservative: it
-      // reaches over every piece of the clause, also over statements, rather than count something falsely as there.
+      // An "und" piece in the singular ("Eier, Milch und Butter ist alle") is part of a list: it reaches over statements
+      // too, but stops at a verb of having as before, rather than count something falsely as there.
       const own = singular && anchored && !summary && !joined;
       const listed = singular && joined && !summary;
-      for (
-        let j = out.length - 1;
-        !own && j >= start && (listed || !standsApart(out, j, out.length, start, joined));
-        j--
-      )
+      for (let j = out.length - 1; !own && j >= start && !standsApart(out, j, out.length, start, joined, listed); j--)
         out[j].out = true;
       // The same thing named in an earlier clause ("... mit Milch kochen, aber Milch ist alle") is gone too.
       if (named) for (const p of out) if (fold(nameIn(p.text)) === fold(nameIn(text))) p.out = true;
