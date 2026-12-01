@@ -1,6 +1,4 @@
-// Building blocks of the shopping list page (issue #64): title row, field for own items, recipe chips with their
-// question, the list rows and the "Done" part. Part of the UI from src/ui/App.tsx (Preact), without Obsidian.
-import { useEffect, useRef } from "preact/hooks";
+// Building blocks of the shopping list page (issue #64): field for own items, the list rows and the "Done" part. Part of the UI from src/ui/App.tsx (Preact), without Obsidian.
 import { rowKey, type ShoppingRow, type ShoppingView } from "../shoppingEdit";
 import type { ShoppingUi } from "./shoppingUi";
 import { Icon } from "./icons";
@@ -35,71 +33,6 @@ export function AddField(p: { draft: string; onDraft: (s: string) => void; onSub
   );
 }
 
-export function RecipeBar(p: {
-  recipes: string[];
-  ask: string | null;
-  onAsk: (recipe: string | null) => void;
-  onRemove: (recipe: string) => void;
-}) {
-  // The question opens below the chips: the focus goes into it, so keyboard and screen reader land on it.
-  const askRef = useRef<HTMLDivElement>(null);
-  const barRef = useRef<HTMLDivElement>(null);
-  const was = useRef<string | null>(null);
-  useEffect(() => {
-    if (p.ask) askRef.current?.focus({ preventScroll: false });
-    // Cancelled or closed with Esc: back to the chip it came from (after removing, the page takes the focus).
-    else if (was.current)
-      Array.from(barRef.current?.querySelectorAll<HTMLElement>("[data-recipe]") ?? [])
-        .find((c) => c.dataset.recipe === was.current)
-        ?.focus({ preventScroll: true });
-    was.current = p.ask;
-  }, [p.ask]);
-  return (
-    <div class="rz-ek-oben" ref={barRef}>
-      {p.recipes.length > 0 && (
-        <div class="rz-ek-rezepte">
-          <span class="rz-ek-fuer">{tr("shoppingFor")}</span>
-          <ul class="rz-ek-chips">
-            {p.recipes.map((name) => (
-              <li key={name}>
-                <button
-                  type="button"
-                  class={`rz-chip rz-ek-chip${p.ask === name ? " an" : ""}`}
-                  aria-label={tr("shoppingChipLabel", { recipe: name })}
-                  aria-expanded={p.ask === name}
-                  aria-controls="rz-ek-frage"
-                  data-recipe={name}
-                  onClick={() => p.onAsk(p.ask === name ? null : name)}
-                >
-                  {name}
-                  <Icon n="x" large={14} />
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {p.ask && (
-        <div class="rz-ek-frage" id="rz-ek-frage" role="group" tabIndex={-1} ref={askRef}>
-          <p>{tr("shoppingRemoveRecipeAsk", { recipe: p.ask })}</p>
-          <div class="rz-ek-frage-knoepfe">
-            <button
-              type="button"
-              class="rz-knopf rz-knopf-haupt rz-knopf-klein"
-              onClick={() => p.onRemove(p.ask as string)}
-            >
-              {tr("shoppingRemove")}
-            </button>
-            <button type="button" class="rz-knopf rz-knopf-klein" onClick={() => p.onAsk(null)}>
-              {tr("cancel")}
-            </button>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
 export function EmptyState() {
   return (
     <div class="rz-leer rz-ek-leer">
@@ -116,7 +49,8 @@ export function DoneSection(p: {
   rows: ShoppingRow[];
   open: boolean;
   onToggle: () => void;
-  onClear: () => void;
+  /** Left out while a recipe filter is on: it would remove lines that are not shown (#248). */
+  onClear?: () => void;
   row: (r: ShoppingRow) => preact.JSX.Element;
 }) {
   return (
@@ -126,10 +60,12 @@ export function DoneSection(p: {
           <Icon n="unten" large={18} className={p.open ? "auf" : ""} />
           {tr("shoppingDone", { n: p.rows.length })}
         </button>
-        <button type="button" class="rz-knopf rz-knopf-klein" onClick={p.onClear}>
-          <Icon n="papierkorb" large={15} />
-          {tr("shoppingClearDone")}
-        </button>
+        {p.onClear && (
+          <button type="button" class="rz-knopf rz-knopf-klein" onClick={p.onClear}>
+            <Icon n="papierkorb" large={15} />
+            {tr("shoppingClearDone")}
+          </button>
+        )}
       </div>
       {p.open && <ul class="rz-ek-liste">{p.rows.map(p.row)}</ul>}
     </section>
@@ -208,6 +144,8 @@ export function Row(p: {
 export function ShoppingList(p: {
   view: ShoppingView;
   ui: ShoppingUi;
+  /** The recipe whose lines are shown alone. */
+  filter: string | null;
   showDone: boolean;
   onShowDone: (open: boolean) => void;
   onCheck: (r: ShoppingRow) => void;
@@ -233,7 +171,7 @@ export function ShoppingList(p: {
       {!empty && view.open === 0 && (
         <p class="rz-ek-fertig">
           <Icon n="haken" large={18} />
-          {tr("shoppingAllDone")}
+          {p.filter === null ? tr("shoppingAllDone") : tr("shoppingRecipeDone", { recipe: p.filter })}
         </p>
       )}
       {view.open > 0 && <SortSwitch sort={ui.sort} onChange={ui.setSort} />}
@@ -251,7 +189,7 @@ export function ShoppingList(p: {
           rows={view.done}
           open={p.showDone}
           onToggle={() => p.onShowDone(!p.showDone)}
-          onClear={p.onClear}
+          onClear={p.filter !== null ? undefined : p.onClear}
           row={row}
         />
       )}
