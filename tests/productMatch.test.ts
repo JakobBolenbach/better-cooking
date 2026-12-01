@@ -157,6 +157,37 @@ const NO_MATCH: [string, string][] = [
   ["Käse", "Käsekuchen 500 g"],
 ];
 
+// A free word right before the head is a compound prefix; a sort of the item stays a match (the whole prefix must be a sort).
+const SPACED_NO: [string, string][] = [
+  ["Mehl", "Dinkel-Mehl Type 630"],
+  ["Mehl", "Roggen Mehl"],
+  ["Mehl", "Weizenvollkornmehl 1 kg"],
+  ["Mehl", "Weizenvollkorn Mehl 1 kg"],
+  ["Zucker", "Trauben-Zucker 100 g"],
+  ["Butter", "Kräuter-Butter 100 g"],
+  ["Butter", "Kräuter Butter 100 g"],
+  ["Käse", "Schaf Käse 200 g"],
+];
+const SPACED_YES: [string, string][] = [
+  ["Mehl", "Weizen Mehl Type 405"],
+  ["Mehl", "Weizen-Mehl 1 kg"],
+  ["Zucker", "Kristall-Zucker 1 kg"],
+  ["Zwiebeln", "Gemüse Zwiebeln 2 kg"],
+  ["Kartoffeln", "Festkochende Kartoffeln 2 kg"],
+  ["Eier", "Freiland Eier 10 Stück"],
+  ["Butter", "Deutsche Butter 250 g"],
+  ["Rote Zwiebeln", "Rote Zwiebeln 500 g"],
+];
+
+describe("free words before the head", () => {
+  it.each(SPACED_NO)("%s does not meet %s", (item, title) => {
+    expect(hit(item, title)).toBe(false);
+  });
+  it.each(SPACED_YES)("%s meets %s", (item, title) => {
+    expect(hit(item, title)).toBe(true);
+  });
+});
+
 describe("matches", () => {
   it.each(MATCH)("%s meets %s", (item, title) => {
     expect(hit(item, title)).toBe(true);
@@ -211,6 +242,17 @@ describe("the aisle guard", () => {
   });
 });
 
+describe("the aisle guard compares the full aisle of the title", () => {
+  it("keeps canned tomatoes from fresh ones, unless the item says so", () => {
+    expect(prepareProduct({ title: "Tomaten Dose 400 g" }).aisle).not.toBe(prepareItem("Tomaten").aisle);
+    expect(hit("Tomaten", "Tomaten Dose 400 g")).toBe(false);
+    expect(hit("Tomaten", "Tomaten in der Dose")).toBe(false);
+    expect(hit("Tomaten Dose", "Tomaten Dose 400 g")).toBe(true);
+    expect(hit("Tomaten", "Tomaten 500 g")).toBe(true);
+    expect(hit("Tomatensauce", "Tomatensauce Basilikum 400 g")).toBe(true);
+  });
+});
+
 describe("score and top per store", () => {
   const products = [
     { title: "Gemüsezwiebeln 2 kg", store: "a" },
@@ -223,13 +265,45 @@ describe("score and top per store", () => {
   ];
   it("ranks the generic product first", () => {
     const top = matchProducts("Zwiebeln", products.slice(0, 4), 2);
-    expect(top.map((m) => m.product.title)).toEqual(["Zwiebeln 1 kg", "Zwiebeln Bio 750 g", "Gemüsezwiebeln 2 kg"]);
+    expect(top.map((m) => m.product.title)).toEqual([
+      "Zwiebeln 1 kg",
+      "Zwiebeln Bio 750 g",
+      "Gemüsezwiebeln 2 kg",
+      "Rote Zwiebeln 500 g",
+    ]);
+    expect(matchProducts("Zwiebeln", products.slice(0, 4), 1).map((m) => m.product.title)).toEqual([
+      "Zwiebeln 1 kg",
+      "Zwiebeln Bio 750 g",
+      "Gemüsezwiebeln 2 kg",
+    ]);
   });
-  it("keeps the best score levels, a store without a match out", () => {
+  it("keeps the best score bands, a store without a match out", () => {
     const per = matchPerStore("Zwiebeln", products, 1);
-    expect(per.get("a")?.map((m) => m.product.title)).toEqual(["Zwiebeln 1 kg", "Zwiebeln Bio 750 g"]);
+    expect(per.get("a")?.map((m) => m.product.title)).toEqual([
+      "Zwiebeln 1 kg",
+      "Zwiebeln Bio 750 g",
+      "Gemüsezwiebeln 2 kg",
+    ]);
     expect(per.get("b")?.map((m) => m.product.title)).toEqual(["Zwiebeln im Netz"]);
     expect(per.has("c")).toBe(false);
+  });
+  it("does not cut a cheap generic product by a fine score difference", () => {
+    // Scores 100, 92, 88 and 80: four levels, the last two one extra word apart; the cheap one must reach the price check.
+    const list = [
+      { title: "Zwiebeln 1 kg", price: 300 },
+      { title: "Gemüsezwiebeln 2 kg", price: 400 },
+      { title: "Rote Zwiebeln 500 g", price: 350 },
+      { title: "Speisezwiebeln Premium 2 kg", price: 500 },
+      { title: "Speisezwiebeln gelb 3 kg", price: 150 },
+    ];
+    const titles = matchProducts("Zwiebeln", list).map((m) => m.product.title);
+    expect(titles).toContain("Speisezwiebeln gelb 3 kg");
+    // Within a band the caller's compare decides, the cheapest first.
+    const byPrice = matchProducts("Zwiebeln", list, 3, { compare: (a, b) => a.price - b.price }).map(
+      (m) => m.product.price,
+    );
+    expect(byPrice.slice(0, 2)).toEqual([300, 400]);
+    expect(byPrice.slice(2)).toEqual([150, 350, 500]);
   });
   it("never cuts equally good products, whatever their order (the cheapest must reach the price check)", () => {
     const titles = ["Zwiebeln 1 kg", "Zwiebeln 2 kg Netz", "Zwiebeln 500 g", "Zwiebeln Bio 1 kg"];

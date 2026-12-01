@@ -5,18 +5,19 @@
 // - Words: the item's key words (ingredientKey) must each be met by a product word that equals it, or ends with it behind a stem of
 //   at least 4 letters (German compounds: the last part decides). A word that only starts with it ("Zwiebelbrot") does not count. So
 //   a more specific product fits a general item, never the other way round. Kind words of the item ("rote") must be met exactly. A
+//   free word right before a word equal to the item ("Dinkel Mehl", "Kräuter-Butter") counts like a compound prefix. A
 //   compound does not count when its beginning names another thing (Lauch-, Süß-, Puder-, Knoblauch-), and a short item (Ei, Öl, Käse)
 //   takes only the compounds of a short list. For items with a list of sorts (SORTS: Mehl, Zucker, Tomate, ...) that list is
 //   the only one ("Dinkelmehl", "Paniermehl", "Traubenzucker" are no Mehl/Zucker); other items use the blocklists.
-// - Guards: the aisle of the title (aisleOf) must be the item's unless one of them is "other"; processed forms (Mark, Chips, passiert,
+// - Guards: the aisle of the title (aisleOf) must be the item's unless one of them is "other" (a title in cans or frozen never fits by the words that met the item: "Tomaten Dose" is no "Tomaten"); processed forms (Mark, Chips, passiert,
 //   röst-, back-, ...) and other kinds (Hafer-, Kokos-, ...) are rejected unless the item has them; Type and percent numbers of the item
 //   must stand in the title; a kind or state word only the product has ("saure", "stückig", "geschält") rejects it. The same words
 //   are dropped on both sides (sizes, marketing: "frische Hefe" meets "Frische Hefe 42 g" and "Frischhefe"). A processed beginning
 //   (röst-, back-) rejects only the word that met the item, not a free adjective ("backstark").
 // - Score: fewer extra words is better, so a generic product fits a generic item best; a product whose amount kind fits the need
-//   (weight, volume, pieces) scores higher. Per store the best `limit` score levels are kept, and every product of such a level, at
-//   most MAX_PER_STORE: the cheapest of equally good products must reach the price check, so a caller passes `compare` (price) and a
-//   level larger than the cap is cut by it; without it the cut is by the order of the catalog. A catalog is prepared once (`prepareCatalog`) and then matched against any number of items.
+//   (weight, volume, pieces) scores higher. Per store the best `limit` score bands (one extra word wide) are kept, and every product of such a band, at
+//   most MAX_PER_STORE: the cheapest of nearly equal products must reach the price check, so a caller passes `compare` (price), it orders
+//   within a band and so decides a cut by the cap; without it the cut is by the order of the catalog. A catalog is prepared once (`prepareCatalog`) and then matched against any number of items.
 // Pure, no Obsidian, no network. The list's amount is not needed except its unit. Tested in tests/productMatch.test.ts.
 
 import { aisleOf, type AisleId } from "./aisles";
@@ -58,7 +59,7 @@ export interface MatchNeed<T extends MatchProduct = MatchProduct> {
   compare?: (a: T, b: T) => number;
 }
 
-/** How many score levels are kept per store (all products of a level stay). */
+/** How many score bands are kept per store (all products of a band stay, up to `MAX_PER_STORE`). */
 export const TOP_PER_STORE = 3;
 /** The most products kept per store, whatever the levels (a store with hundreds of equal titles). */
 export const MAX_PER_STORE = 24;
@@ -66,6 +67,8 @@ export const MAX_PER_STORE = 24;
 export const MIN_SCORE = 30;
 
 const EXTRA_COST = 12;
+/** Scores closer than this (one extra word) are one band. */
+const BAND = EXTRA_COST;
 const COMPOUND_COST = 8;
 const FIT_BONUS = 10;
 const PIECE_BONUS = 3;
@@ -185,15 +188,26 @@ export function prepareItem(name: string, unit?: string): PreparedItem {
 
 /** The word of the item meets the word of the product: equal, or the product word ends with it behind a stem of 4 letters or more. */
 const equal = (item: string, word: string): boolean => word === item;
+function prefixAllowed(item: string, prefix: string, free: boolean): boolean {
+  if (item.length < 4) return SHORT.some((s) => s.head === item && s.firsts.some((f) => prefix.startsWith(f)));
+  // An item with a list of sorts takes only those, the whole prefix must be one of them ("Weizenvollkorn" is none).
+  const sorts = SORT_HEADS.find((s) => s.head === item);
+  if (sorts) return sorts.firsts.includes(prefix) || (free && KINDS.has(tail(prefix)));
+  // "Knoblauch" is no "Lauch" although its kind stem is the whole word; "Lauchzwiebeln", "Süßkartoffeln", "Puderzucker" name another thing.
+  const whole = prefix + item;
+  return !DIFFERENT.some((x) => whole.startsWith(x)) && !STEMS.some((x) => whole.startsWith(x));
+}
+
 function compound(item: string, word: string): boolean {
   if (word.length - item.length < 4 || !word.endsWith(item)) return false;
-  const prefix = word.slice(0, word.length - item.length);
-  if (item.length < 4) return SHORT.some((s) => s.head === item && s.firsts.some((f) => prefix.startsWith(f)));
-  // An item with a list of sorts takes only those; for any other the blocklists below apply.
-  const sorts = SORT_HEADS.find((s) => s.head === item);
-  if (sorts) return sorts.firsts.some((f) => prefix.startsWith(f));
-  // "Knoblauch" is no "Lauch" although its kind stem is the whole word; "Lauchzwiebeln", "Süßkartoffeln", "Puderzucker" name another thing.
-  return !DIFFERENT.some((x) => word.startsWith(x)) && !STEMS.some((x) => word.startsWith(x));
+  return prefixAllowed(item, word.slice(0, word.length - item.length), false);
+}
+
+/** A free word right before a word that equals the item ("Dinkel Mehl", "Kräuter Butter") is a prefix like in a compound. */
+function freeBefore(item: PreparedItem, p: PreparedProduct, w: string, at: number): boolean {
+  const before = p.words[at - 1];
+  if (!before || item.words.includes(before.key)) return true;
+  return prefixAllowed(w, before.raw, true);
 }
 
 /** Is the item's own word the processed form / kind / prefix: the item has a word that starts with or ends with it. */
@@ -226,14 +240,15 @@ function rejectedBeginning(item: PreparedItem, p: PreparedProduct, used: Set<num
 }
 
 /**
- * The aisle guard: the title's aisle is the item's, or one of them is "other". A title with a flavour or an addition ("Tomatensauce
- * Basilikum") may have another aisle than the words that met the item, so those are asked too, but never against frozen.
+ * The aisle guard: the title's whole aisle is the item's, or one of them is "other". A title in cans or frozen is never the item's
+ * by its words alone ("Tomaten Dose" is cans, whatever its "Tomaten" says); an item that says "Dose" is in cans itself. Only a flavour
+ * or addition may move a title to another shelf ("Tomatensauce Basilikum" reads as produce), so then the words that met the item are asked.
  */
 function aisleFits(item: PreparedItem, p: PreparedProduct, used: Set<number>): boolean {
   if (item.aisle === "other" || p.aisle === "other" || p.aisle === item.aisle) return true;
   // Yeast sits in two aisles ("Hefe" dry, "Frischhefe" and the cube dairy) and the key joins them.
   if (item.words.includes("hef") && [item.aisle, p.aisle].every((a) => a === "dry" || a === "dairy")) return true;
-  if (p.aisle === "frozen") return false;
+  if (p.aisle === "frozen" || p.aisle === "cans") return false;
   const head = aisleOf([...used].map((n) => p.words[n].raw).join(" "));
   return head === "other" || head === item.aisle;
 }
@@ -245,8 +260,10 @@ function wordCost(item: PreparedItem, p: PreparedProduct, used: Set<number>): nu
     const exact = p.words.findIndex((x) => equal(w, x.key));
     const asJoined = p.joined.find((j) => equal(w, j.key));
     if (exact >= 0 || asJoined) {
-      if (exact >= 0) used.add(exact);
-      else if (asJoined) [asJoined.at, asJoined.at + 1].forEach((n) => used.add(n));
+      if (exact >= 0) {
+        if (!freeBefore(item, p, w, exact)) return null;
+        used.add(exact);
+      } else if (asJoined) [asJoined.at, asJoined.at + 1].forEach((n) => used.add(n));
       continue;
     }
     const part = item.kinds.has(w) ? -1 : p.words.findIndex((x) => compound(w, x.key));
@@ -300,12 +317,14 @@ export function matchPrepared<T extends MatchProduct>(
     const score = scoreProduct(wanted, prepared);
     if (score !== null) found.push({ product, score });
   }
-  // Equal scores are ordered by the caller's `compare` (the cheapest first) before the cap; without it they keep the catalog's order.
+  // Scores within one band (one extra word wide, counted down from the best) are as good as equal: the caller's `compare` (the cheapest
+  // first) orders them before the cap, so a cheap generic product is not cut off by a fine score difference. Without it the score does.
   const { compare } = need ?? {};
-  found.sort((a, b) => b.score - a.score || (compare ? compare(a.product, b.product) : 0));
-  const levels = [...new Set(found.map((m) => m.score))].slice(0, Math.max(limit, 1));
-  const floor = levels[levels.length - 1] ?? 0;
-  return found.filter((m) => m.score >= floor).slice(0, MAX_PER_STORE);
+  const top = found.reduce((best, m) => Math.max(best, m.score), 0);
+  const band = (m: ProductMatch<T>): number => Math.floor((top - m.score) / BAND);
+  found.sort((a, b) => band(a) - band(b) || (compare ? compare(a.product, b.product) : 0) || b.score - a.score);
+  const last = Math.max(limit, 1) - 1;
+  return found.filter((m) => band(m) <= last).slice(0, MAX_PER_STORE);
 }
 
 /** The best products for an item among products not prepared yet (prepares them; use `prepareCatalog` for many items). */
