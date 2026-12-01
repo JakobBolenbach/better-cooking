@@ -1,0 +1,156 @@
+// Drives a running Obsidian over CDP: enables the plugin, opens its pages, takes screenshots.
+import { chromium } from "playwright-core";
+import fs from "node:fs";
+import path from "node:path";
+
+const ID = "better-cooking";
+const VIEW = '.workspace-leaf-content[data-type="rezepte-view"]';
+
+/** Waits for the workspace, trusts our own throwaway vault and sets Obsidian's UI language (the plugin follows it on "auto"). */
+async function ready(page, lang) {
+  await page.waitForFunction(() => window.app?.workspace?.layoutReady, null, { timeout: 30000 });
+  // First open of a vault with plugins: "Do you trust the author of this vault?". It is our own throwaway vault.
+  const trust = page.getByRole("button", { name: "Trust author and enable plugins" });
+  if (await trust.isVisible({ timeout: 2000 }).catch(() => false)) await trust.click();
+  if ((await page.evaluate(() => localStorage.getItem("language") ?? "en")) !== lang) {
+    await page.evaluate(
+      (l) => (l === "en" ? localStorage.removeItem("language") : localStorage.setItem("language", l)),
+      lang,
+    );
+    await page.reload();
+    await ready(page, lang);
+  }
+}
+
+/** Restricted mode off and the plugin on, the same as the toggles in Settings > Community plugins. */
+async function enablePlugin(page) {
+  const status = await page.evaluate(async (id) => {
+    const p = app.plugins;
+    if (!p.isEnabled()) await p.setEnable(true);
+    if (!p.plugins[id]) await p.enablePluginAndSave(id);
+    const pl = p.plugins[id];
+    return {
+      obsidian: navigator.userAgent.match(/obsidian\/([\d.]+)/)?.[1],
+      restrictedMode: !p.isEnabled(),
+      loaded: !!pl?._loaded,
+      version: pl?.manifest.version,
+      recipes: app.vault.getMarkdownFiles().filter((f) => f.path.startsWith("Recipes/")).length,
+    };
+  }, ID);
+  console.log("status", JSON.stringify(status));
+  if (!status.loaded) throw new Error("plugin did not load");
+}
+
+/** Obsidian 1.15 opens its settings in a popout window on desktop, in a modal on mobile. */
+async function shootObsidianSettings(page, shot, out, tag) {
+  const popout = await page.evaluate(() => !app.isMobile && (app.setting.shouldUsePopout?.() ?? false));
+  const win = popout ? page.context().waitForEvent("page", { timeout: 10000 }) : null;
+  await page.evaluate((id) => {
+    app.setting.open();
+    app.setting.openTabById(id);
+  }, ID);
+  if (!win) {
+    await page.waitForTimeout(800);
+    await shot(`${tag}-obsidian-settings-tab`);
+    return;
+  }
+  const w = await win;
+  await w.waitForLoadState();
+  // Headless windows start tiny; give the popout the size Obsidian asks for.
+  await w.setViewportSize({ width: 1000, height: 800 });
+  await w.waitForSelector(".setting-item", { timeout: 10000 }).catch(() => {});
+  await w.waitForTimeout(1000);
+  const file = path.join(out, `${tag}-obsidian-settings-tab.png`);
+  await w.screenshot({ path: file });
+  console.log("shot", file, "(popout window)");
+}
+
+/** One round of pages in the current size and theme. Extend the list here to cover a screen you changed. */
+async function round(page, out, tag) {
+  const openPage = async (start) => {
+    await page.evaluate(([id, s]) => app.plugins.plugins[id].open(s), [ID, start]);
+    await page.waitForSelector(VIEW, { state: "visible" });
+    await page.waitForTimeout(800);
+  };
+  const shot = async (name) => {
+    const file = path.join(out, `${name}.png`);
+    await page.screenshot({ path: file });
+    console.log("shot", file);
+  };
+  await page.evaluate(() => {
+    app.workspace.leftSplit?.collapse?.();
+    app.workspace.rightSplit?.collapse?.();
+  });
+  const pages = [
+    ["overview", { page: "overview" }],
+    ["recipe", { recipe: "Recipes/focaccia.md" }],
+    ["shopping", { page: "shopping" }],
+    ["cook", { page: "cook" }],
+    ["plugin-settings-page", { page: "settings" }],
+  ];
+  for (const [name, start] of pages) {
+    await openPage(start);
+    await shot(`${tag}-${name}`);
+  }
+  await shootObsidianSettings(page, shot, out, tag);
+  await page.evaluate(() => app.setting?.close());
+  await page.waitForTimeout(800);
+}
+
+export async function shoot({ port, outDir, lang }) {
+  const out = path.resolve(outDir);
+  fs.mkdirSync(out, { recursive: true });
+  for (const f of fs.readdirSync(out)) if (f.endsWith(".png")) fs.rmSync(path.join(out, f));
+
+  const browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
+  const page = browser
+    .contexts()
+    .flatMap((c) => c.pages())
+    .find((p) => p.url().startsWith("app://obsidian.md"));
+  if (!page) throw new Error("no Obsidian window");
+  const errors = [];
+  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  page.on("pageerror", (e) => errors.push(String(e)));
+
+  await ready(page, lang);
+  await enablePlugin(page);
+
+  // Desktop, light and dark.
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.evaluate(() => app.changeTheme("moonstone"));
+  await round(page, out, "desktop-light");
+  await page.evaluate(() => app.changeTheme("obsidian"));
+  await round(page, out, "desktop-dark");
+
+  // Phone-like: Obsidian's own mobile emulation (mobile CSS classes, Platform.isMobile = true after reload) at 390 px.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => app.emulateMobile(true)); // reloads the app window
+  await page.waitForTimeout(1500);
+  await ready(page, lang);
+  await page.evaluate(() => app.changeTheme("moonstone"));
+  const mobile = await page.evaluate(
+    (id) => ({
+      isMobile: app.isMobile,
+      bodyPhone: document.body.classList.contains("is-phone"),
+      loaded: !!app.plugins.plugins[id]?._loaded,
+    }),
+    ID,
+  );
+  console.log("mobile", JSON.stringify(mobile));
+  await page.waitForTimeout(1500);
+  await round(page, out, "phone-light");
+  await page.evaluate(() => app.changeTheme("obsidian"));
+  await round(page, out, "phone-dark");
+  await page.evaluate(() => app.emulateMobile(false)); // leave the user data clean
+
+  console.log(
+    "plugin errors",
+    JSON.stringify(
+      errors.filter((e) => /better-cooking|rezepte|plugin:better/i.test(e)),
+      null,
+      1,
+    ),
+  );
+  console.log("all console errors:", errors.length);
+  await browser.close(); // only ends the CDP session; run.mjs stops the Obsidian process it started
+}
