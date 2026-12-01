@@ -71,13 +71,17 @@ The AI watches the video where it can do so reliably and within ADR 0005. Each w
    - If the user hand-edited the steps before confirming, the field stores the current text's hash, and a further edit then needs a new confirm. That is acceptable.
    - An unknown version (`v2;…`) is invalid and never overwritten, as in ADR 0006.
    - A stale field is harmless and is never cleaned up.
-   - The field joins the migration and pin obligations of ADR 0006 (`tests/fingerprintFormat.test.ts`).
 
-   Merge, `closeUnimproved`, Undo, the recipe editor's save write and the recipe page all use `assumptionState`, so validity never depends on every writer keeping the field in sync.
+- Amendment (review of the pure modules, PR #255): a processor-written confirmation is discarded on arrival. When a note or a proposal from a processor arrives, the plugin drops `annahmen_bestaetigt` / `assumptions_confirmed` and `import_hash`; it trusts these two fields only if it wrote them itself.
+- Limitation: for a processor note without `import_hash` (the confirm write does not write one), an edit of the steps in a plain editor invalidates the confirmation and the user confirms again.
+- Contract: `teilweise` from a processor always carries a reason; a `teilweise` without text is read as caused by the assumptions and is lifted by a valid confirmation.
+- The field joins the migration and pin obligations of ADR 0006 (`tests/fingerprintFormat.test.ts`).
 
-   The markers stay in the step text as the honest record. Confirmed does not mean seen: the marker still says `(Annahme: …)`, and the page shows a quiet "confirmed" note instead of the warning. Processors never write or copy the field. A copied field counts only if it matches these hashes, which a processor cannot know in advance for the note's own steps. A translation and "proposal saved as a recipe" do not carry the field.
+Merge, `closeUnimproved`, Undo, the recipe editor's save write and the recipe page all use `assumptionState`, so validity never depends on every writer keeping the field in sync.
 
-   **This amends [ADR 0007](0007-improvements-arrive-as-proposals.md), narrowly.** The state of a note after applying a proposal or closing a job is the proposal's state plus or minus the assumption part; everything else is taken as before.
+The markers stay in the step text as the honest record. Confirmed does not mean seen: the marker still says `(Annahme: …)`, and the page shows a quiet "confirmed" note instead of the warning. Processors never write or copy the field. A copied field counts only if it matches these hashes, which a processor cannot know in advance for the note's own steps. A translation and "proposal saved as a recipe" do not carry the field.
+
+**This amends [ADR 0007](0007-improvements-arrive-as-proposals.md), narrowly.** The state of a note after applying a proposal or closing a job is the proposal's state plus or minus the assumption part; everything else is taken as before.
 
 3. **Own AI in the plugin (stage 2), without downloading from platforms.** The order is fixed:
    - (a) **YouTube link to Gemini:** a second request path to Gemini's own API with the same key. Only the link goes to Google. The smallest step, no file handling, works on phones.

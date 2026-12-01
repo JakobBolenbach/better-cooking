@@ -5,14 +5,14 @@
 import { hostOf } from "./source";
 import { filledSteps, hasPreparation, onlyPeripheralSteps } from "./prepCheck";
 import { cleanTitle, defuse, unescapeLead } from "./lineEscape";
-
-export { defuse };
 import type { SchemaRecipe } from "./schemaorg";
 import type { ReadWay } from "./readWay";
 import { extraPropertyLines } from "./extraProperties";
 import { fingerprints, formatHash } from "./fingerprint";
 import { STEP_INGREDIENTS_WORD, STEP_ITEMS, capItem, ingredientLine } from "./stepIngredients";
 import { DEFAULT_FORMAT, NOTE_WORDS, importValue, statusValue, type NoteFormat, type NoteLang } from "./noteFormat";
+
+export { defuse };
 
 export interface NoteOptions {
   /** Address of the page without tracking (from detectSource); none for pasted text. */

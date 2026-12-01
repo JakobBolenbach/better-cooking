@@ -3,10 +3,10 @@
 // languages and accepts the legacy `(Annahme)` without a colon. A processor writes these markers, so everything read
 // here is untrusted text. Pure functions without Obsidian, tested in tests/evidenceMarkers.test.ts.
 
-/** Longest line the reader looks at: the patterns are linear, the cap keeps hostile input cheap anyway. */
+/** Longest line the reader looks at. The patterns have no overlapping quantifiers; the cap bounds the work anyway. */
 const MAX_LINE = 4000;
 
-const ASSUMPTION = /\((?:Annahme|Assumption)(?::[ \t]*([^()]*))?\)/gi;
+const ASSUMPTION = /\((?:Annahme|Assumption)(?::([^()]*))?\)/gi;
 const VIDEO = /\(Video (\d{1,3}):([0-5]\d)\)/g;
 
 /** "m:ss" with minutes up to 999 and seconds below 60; the seconds, or undefined. */
@@ -42,10 +42,12 @@ export function readMarkers(line: string): Markers {
 }
 
 /** The line without any marker, and without the space in front of it. */
-export const stripMarkers = (line: string): string =>
-  line
-    .slice(0, MAX_LINE)
-    .replace(ASSUMPTION, "")
-    .replace(VIDEO, "")
-    .replace(/[ \t]{2,}/g, " ")
-    .trim();
+export function stripMarkers(line: string): string {
+  let t = line.slice(0, MAX_LINE);
+  // Removing one marker can join the pieces around it into a new one: repeat until nothing changes.
+  for (let prev = ""; prev !== t;) {
+    prev = t;
+    t = t.replace(ASSUMPTION, "").replace(VIDEO, "");
+  }
+  return t.replace(/\s+/g, " ").trim();
+}

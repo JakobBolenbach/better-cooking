@@ -58,22 +58,24 @@ A processor must therefore always put the job ID in a failure note, and must not
 
 ## Video evidence (ADR 0011)
 
-A routine that lets an AI watch a post's video does not write the markers itself. The AI returns the evidence per step as JSON, and the routine runs the standalone check (`evidence-check.mjs`, built from `src/videoEvidence.ts` by `pnpm evidence-check`; run `node evidence-check.mjs [--lang de|en] [file.json]`, JSON from the file or stdin). The routine adds `durationSec`, the length of the video, because only it knows it.
+A routine that lets an AI watch a post's video does not write the markers itself. The AI returns the evidence per step as JSON, and the routine runs the standalone check (`evidence-check.mjs`, built from `src/videoEvidence.ts` by `pnpm evidence-check`): `node evidence-check.mjs (--duration <sec> | --no-duration) [--lang de|en] [file.json]`, JSON from the file or from stdin.
 
 ```json
 {
-  "durationSec": 45,
   "steps": [
-    { "text": "**Teig kneten:** Mehl und Wasser verkneten.", "kind": "seen", "at": "0:05" },
+    { "title": "Teig kneten", "text": "Mehl und Wasser verkneten.", "kind": "seen", "at": "0:05" },
     { "text": "Zehn Minuten backen.", "kind": "assumed", "why": "no time is named" }
   ]
 }
 ```
 
-- `kind`: `seen`, `heard` or `assumed` (anything else counts as `assumed`). `at`: `m:ss` of the moment. `why`: why a step is assumed, at most 160 characters.
-- The result is `{"steps": [...], "counts": {"total", "assumed", "seen", "heard", "dropped"}, "durationChecked": true}`. Each step text ends with `(Video m:ss)` if it was seen or heard and the timestamp is valid (form `m:ss`, not after `durationSec`), otherwise with `(Annahme: <why>)` (`--lang en`: `(Assumption: <why>)`). A `seen` or `heard` step without a valid timestamp is an assumption. Markers inside the AI's text are removed, text is defused and cut (600 characters, 80 steps).
-- The step texts come without the list number and without escaping at the start: the routine writes `N. <text>`. Without `durationSec` (`durationChecked: false`) the form of a timestamp is checked, not its range.
+- `kind`: `seen`, `heard` or `assumed` (anything else counts as `assumed`). `at`: `m:ss` of the moment. `title`: the short bold title (optional). `why`: why a step is assumed, at most 160 characters.
+- **The video's length is the routine's, not the AI's.** It is given only as `--duration <sec>`; a field in the JSON is ignored. Without it the check refuses to run (exit 2) unless `--no-duration` says that the length is unknown; then no timestamp can be proven and every step is an assumption. Unknown arguments and `--lang` values other than `de` / `en` are refused (exit 2); an input with no usable step ends with exit 3.
+- The output is `{"version", "source", "steps": [...], "counts": {"total", "assumed", "seen", "heard", "dropped"}, "durationSec"}`; `version` and `source` (short git SHA of the build, or a hash of the sources) say which copy of the check ran. Each step ends with `(Video m:ss)` if it was seen or heard and the timestamp is valid (form `m:ss`, not after the duration), otherwise with `(Annahme: <why>)` (`--lang en`: `(Assumption: <why>)`). A `seen` or `heard` step without a valid timestamp is an assumption with the plugin's own reason, never the AI's. Markers inside the AI's text are removed, text is defused and cut (600 characters, 80 steps).
+- A step comes as `**Title:** text (marker)` or `text (marker)`, to be written as `N. <step>`: a number or list marker the AI added is removed, and a text that would read as a heading, quote, list, table, fence or rule at the start of the line is escaped, so nothing breaks after `N. `.
 - The plugin reads the markers in both languages and the legacy `(Annahme)`; it checks the syntax only and treats everything a processor writes as untrusted.
+- **A confirmation is never taken over from a processor.** When a note or a proposal arrives from a processor, the plugin drops its `annahmen_bestaetigt` / `assumptions_confirmed` and its `import_hash` (`dropForeignConfirmation`, `src/assumptionState.ts`); it trusts those two fields only if it wrote them itself.
+- **`teilweise` always carries a reason** in `import_fehler`. A `teilweise` without any text is read as caused by the assumed steps, so a confirmation of the owner lifts it to `fertig` like the plugin's own sentence.
 
 ## Improvements (contract 0.9, [ADR 0007](adr/0007-improvements-arrive-as-proposals.md))
 

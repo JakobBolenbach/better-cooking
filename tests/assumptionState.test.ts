@@ -4,6 +4,7 @@ import {
   assumptionResult,
   assumptionSentence,
   confirmationFieldValue,
+  dropForeignConfirmation,
   hasAssumptionSentence,
   withAssumptionSentence,
   withoutAssumptionSentence,
@@ -71,7 +72,10 @@ describe("assumptionInfo", () => {
     });
 
     it("valid through import_hash after a hand edit of the steps", () => {
-      const edited = note(`annahmen_bestaetigt: "v1;steps:${h}"\nimport_hash: "v1;steps:${h}"`, STEPS_DE + "4. Neu.\n");
+      const edited = note(
+        `annahmen_bestaetigt: "v1;steps:${h}"\nimport_hash: "v1;steps:${h}"`,
+        `${STEPS_DE}\n4. Neu.\n`,
+      );
       expect(stepsHash(edited)).not.toBe(h);
       expect(assumptionInfo(edited, DE)).toMatchObject({ confirmed: true });
     });
@@ -79,10 +83,10 @@ describe("assumptionInfo", () => {
     it("invalid after an edit if import_hash does not hold the confirmed steps hash (a merge replaced them)", () => {
       const merged = note(
         `annahmen_bestaetigt: "v1;steps:${h}"\nimport_hash: "v1;steps:other"`,
-        STEPS_DE + "4. Neu.\n",
+        `${STEPS_DE}\n4. Neu.\n`,
       );
       expect(assumptionInfo(merged, DE)).toMatchObject({ confirmed: false, pending: true });
-      const noHash = note(`annahmen_bestaetigt: "v1;steps:${h}"`, STEPS_DE + "4. Neu.\n");
+      const noHash = note(`annahmen_bestaetigt: "v1;steps:${h}"`, `${STEPS_DE}\n4. Neu.\n`);
       expect(assumptionInfo(noHash, DE).confirmed).toBe(false);
     });
 
@@ -127,7 +131,7 @@ describe("the plugin's sentence", () => {
     expect(withAssumptionSentence("", "1 of 2 steps assumed.")).toBe("1 of 2 steps assumed.");
     expect(withoutAssumptionSentence("Zu lang. 2 von 5 Schritten angenommen.")).toBe("Zu lang.");
     expect(withoutAssumptionSentence("3 of 9 steps assumed. Too long.")).toBe("Too long.");
-    expect(withoutAssumptionSentence("2 von 5 Schritten angenommen")).toBe("");
+    expect(withoutAssumptionSentence("2 von 5 Schritten angenommen.")).toBe("");
   });
 
   it("replaces an older sentence of the plugin instead of piling up, also from the other language", () => {
@@ -136,22 +140,24 @@ describe("the plugin's sentence", () => {
     );
   });
 
-  it("leaves everything that is not exactly the sentence", () => {
+  it("leaves everything that is not exactly the sentence, with its period", () => {
     for (const s of [
       "Der Prozessor: 2 von 5 Zutaten fehlen.",
-      "12 von 5 Schritten fehlen.",
-      "about 2 of 5 steps assumed later",
-      "x2 von 5 Schritten angenommen.",
-    ]) {
-      const kept = withoutAssumptionSentence(s);
-      expect(hasAssumptionSentence(s) ? kept !== s : kept === s).toBe(true);
-    }
-    expect(withoutAssumptionSentence("Der Prozessor: 2 von 5 Zutaten fehlen.")).toBe(
-      "Der Prozessor: 2 von 5 Zutaten fehlen.",
-    );
-    expect(withoutAssumptionSentence("Grund: 2 von 5 Schritten sind unklar.")).toBe(
       "Grund: 2 von 5 Schritten sind unklar.",
-    );
+      "12345 von 5 Schritten angenommen.",
+      "about 2 of 5 steps assumed later",
+      "2 of 5 steps assumed",
+      "2 von 5 Schritten angenommen",
+      "x2 von 5 Schritten angenommen.",
+      "(2 of 5 steps assumed.)",
+      "2 of 5 steps assumed.x",
+    ]) {
+      expect(hasAssumptionSentence(s), s).toBe(false);
+      expect(withoutAssumptionSentence(s), s).toBe(s);
+    }
+    expect(withoutAssumptionSentence("Zu lang. 2 von 5 Schritten angenommen. Noch was.")).toBe("Zu lang. Noch was.");
+    expect(withoutAssumptionSentence("1 of 2 steps assumed. 1 of 2 steps assumed.")).toBe("");
+    expect(withoutAssumptionSentence("2 of 5 steps assumed.")).toBe("");
   });
 
   it("hostile reason lines do not throw and stay cheap", () => {
@@ -208,13 +214,47 @@ describe("assumptionResult", () => {
     expect(assumptionResult("fehler", "2 von 3 Schritten angenommen.", confirmed).state).toBe("fehler");
   });
 
-  it("no sentence before: nothing is lifted and nothing is changed", () => {
-    expect(assumptionResult("teilweise", "", confirmed)).toEqual({ state: "teilweise", error: "" });
+  it("a textless teilweise (a processor always gives a reason, so none means the assumptions) is lifted by a confirmation", () => {
+    expect(assumptionResult("teilweise", "", confirmed)).toEqual({ state: "fertig", error: "" });
+    expect(assumptionResult("teilweise", "Zu lang.", confirmed)).toEqual({ state: "teilweise", error: "Zu lang." });
+  });
+
+  it("no sentence before and nothing confirmed: nothing is lifted and nothing is changed", () => {
     expect(assumptionResult("teilweise", "Zu lang.", none)).toEqual({ state: "teilweise", error: "Zu lang." });
     expect(assumptionResult("fertig", "", none)).toEqual({ state: "fertig", error: "" });
   });
 
   it("markers edited out: the old sentence goes and the state is lifted", () => {
     expect(assumptionResult("teilweise", "1 of 4 steps assumed.", none)).toEqual({ state: "fertig", error: "" });
+  });
+});
+
+describe("dropForeignConfirmation", () => {
+  const FM = 'annahmen_bestaetigt: "v1;steps:abc"\nimport_hash: "v1;steps:abc;title:x"';
+
+  it("removes the confirmation and the fingerprint (both field names) and keeps everything else", () => {
+    const text = note(`import: teilweise\n${FM}\nassumptions_confirmed: "v1;steps:abc"\nstatus: x`);
+    const out = dropForeignConfirmation(text);
+    expect(out).not.toMatch(/annahmen_bestaetigt|assumptions_confirmed|import_hash/);
+    expect(out).toContain("import: teilweise");
+    expect(out).toContain("status: x");
+    expect(out.split("## Schritte")[1]).toBe(text.split("## Schritte")[1]);
+    expect(assumptionInfo(out, DE).confirmed).toBe(false);
+  });
+
+  it("also the own name of the fingerprint field, with continuation lines", () => {
+    const text = note('mein_hash: "v1;steps:abc"\nannahmen_bestaetigt:\n  - a\nimport: teilweise');
+    const out = dropForeignConfirmation(text, "mein_hash");
+    expect(out).not.toMatch(/mein_hash|annahmen_bestaetigt| {2}- a/);
+    expect(out).toContain("import: teilweise");
+  });
+
+  it("a note without the fields, without frontmatter or with CRLF is handled", () => {
+    const plain = note("import: teilweise");
+    expect(dropForeignConfirmation(plain)).toBe(plain);
+    expect(dropForeignConfirmation("# Nur Text")).toBe("# Nur Text");
+    const crlf = note(FM).replace(/\n/g, "\r\n");
+    expect(dropForeignConfirmation(crlf)).not.toMatch(/import_hash/);
+    expect(dropForeignConfirmation(crlf)).toContain("\r\n");
   });
 });

@@ -1,10 +1,12 @@
 // The evidence check (ADR 0011, issue #222): the AI that watched a video returns, per step, whether it saw the step,
 // heard it or assumed it, and this code decides what the note says. A step ends with `(Video m:ss)` only if it was seen
-// or heard AND the timestamp is valid (m:ss, within the video); anything else is an assumption with a reason. The input
-// is untrusted (it comes from an AI that read a third-party video): every value is checked, capped and defused.
-// Pure, no Obsidian: the plugin uses it, and scripts/build-evidence-check.mjs bundles it into the standalone copy that
-// the processor's routine runs. Schema in docs/import-contract.md. Tested in tests/videoEvidence.test.ts.
-import { defuseInline } from "./lineEscape";
+// or heard AND the timestamp is valid (m:ss, within the video's length); anything else is an assumption with a reason.
+// The input is untrusted (it comes from an AI that read a third-party video): every value is checked, capped and
+// defused. The video's length is NOT part of the input: the caller passes it separately (the routine knows it), and
+// without it no timestamp can be proven, so every step is an assumption. Pure, no Obsidian: the plugin uses it, and
+// scripts/build-evidence-check.mjs bundles it into the standalone copy that the processor's routine runs. Schema in
+// docs/import-contract.md. Tested in tests/videoEvidence.test.ts.
+import { cleanTitle, cutText, defuseInline, escapeStart } from "./lineEscape";
 import { formatTimestamp, parseTimestamp, stripMarkers } from "./evidenceMarkers";
 import type { NoteLang } from "./noteFormat";
 
@@ -12,12 +14,17 @@ export type EvidenceKind = "seen" | "heard" | "assumed";
 
 export const MAX_STEPS = 80;
 export const MAX_TEXT = 600;
+export const MAX_TITLE = 80;
 export const MAX_WHY = 160;
 
-/** What the routine hands over: the AI's evidence per step and, from the routine itself, the video's length. */
+/** What the AI returns. `title` is the short bold title of the step, `text` what to do. */
 export interface EvidenceInput {
-  steps: { text: string; kind: EvidenceKind; at?: string; why?: string }[];
-  /** Length of the video in seconds. Without it a timestamp can only be checked for its form. */
+  steps: { title?: string; text: string; kind: EvidenceKind; at?: string; why?: string }[];
+}
+
+export interface EvidenceOptions {
+  lang?: NoteLang;
+  /** Length of the video in seconds, from the routine. Without it every step is an assumption. */
   durationSec?: number;
 }
 
@@ -32,11 +39,11 @@ export interface EvidenceCounts {
 }
 
 export interface EvidenceResult {
-  /** The step text with its marker, in order. One line each, without a list number. */
+  /** The step with its marker, in order, to be written as `N. <step>`: safe at the start of that line. */
   steps: string[];
   counts: EvidenceCounts;
-  /** True if the video's length was known and every timestamp was checked against it. */
-  durationChecked: boolean;
+  /** The video length the timestamps were checked against; null if none was given. */
+  durationSec: number | null;
 }
 
 const FALLBACK_WHY: Record<NoteLang, { gone: string; none: string }> = {
@@ -46,11 +53,26 @@ const FALLBACK_WHY: Record<NoteLang, { gone: string; none: string }> = {
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
-/** One short line of untrusted text: defused, markers and brackets of the marker syntax out, cut at `max`. */
+/**
+ * One line of untrusted text: invisible characters out, all white space one space, defused, then the markers out
+ * (in that order, so a marker split by a line break, a tab or a no-break space cannot survive), cut at `max`.
+ */
 function clean(v: unknown, max: number): string {
   if (typeof v !== "string") return "";
-  const t = defuseInline(stripMarkers(v.slice(0, max * 4)));
-  return t.slice(0, max).trim();
+  const t = cutText(v, max * 4)
+    .replace(/\p{Cf}+/gu, "")
+    .replace(/\s+/g, " ");
+  return cutText(stripMarkers(defuseInline(t)), max).trim();
+}
+
+/** A leading list number, marker or checkbox the AI added: the routine writes the number itself. */
+function noLead(s: string): string {
+  let t = s;
+  for (let prev = ""; prev !== t;) {
+    prev = t;
+    t = t.replace(/^(\d+[.)]|[-*•+])(\s+|$)/, "").replace(/^\[[ xX/-]\](\s+|$)/, "");
+  }
+  return t;
 }
 
 /** A reason sits inside the marker's brackets, so no brackets of its own. */
@@ -58,31 +80,40 @@ const cleanWhy = (v: unknown): string => clean(v, MAX_WHY).replace(/[()]/g, " ")
 
 const kindOf = (v: unknown): EvidenceKind => (v === "seen" || v === "heard" ? v : "assumed");
 
-export function evidenceCheck(input: unknown, lang: NoteLang = "de"): EvidenceResult {
+/** The step as the line it becomes: bold title if there is one, else the text made safe at the line start. */
+function lineOf(entry: Record<string, unknown>): string {
+  const text = noLead(clean(entry.text, MAX_TEXT));
+  if (!text) return "";
+  const title = cleanTitle(noLead(clean(entry.title, MAX_TITLE)));
+  return title ? `**${title}:** ${text}` : escapeStart(text);
+}
+
+export function evidenceCheck(input: unknown, options: EvidenceOptions = {}): EvidenceResult {
+  const lang = options.lang ?? "de";
   const raw = isRecord(input) && Array.isArray(input.steps) ? input.steps : [];
-  const d = isRecord(input) ? input.durationSec : undefined;
+  const d = options.durationSec;
   const duration = typeof d === "number" && Number.isFinite(d) && d > 0 ? Math.floor(d) : undefined;
   const counts: EvidenceCounts = { total: 0, assumed: 0, seen: 0, heard: 0, dropped: 0 };
   const steps: string[] = [];
   for (const entry of raw) {
-    const text = isRecord(entry) && steps.length < MAX_STEPS ? clean(entry.text, MAX_TEXT) : "";
-    if (!isRecord(entry) || !text) {
+    const line = isRecord(entry) && steps.length < MAX_STEPS ? lineOf(entry) : "";
+    if (!isRecord(entry) || !line) {
       counts.dropped++;
       continue;
     }
     const kind = kindOf(entry.kind);
-    const sec = kind === "assumed" ? undefined : parseTimestamp(entry.at);
-    const inside = sec !== undefined && (duration === undefined || sec <= duration);
-    const why = cleanWhy(entry.why);
-    if (inside) {
-      steps.push(`${text} (Video ${formatTimestamp(sec)})`);
+    const sec = kind === "assumed" || duration === undefined ? undefined : parseTimestamp(entry.at);
+    if (sec !== undefined && sec <= (duration ?? 0)) {
+      steps.push(`${line} (Video ${formatTimestamp(sec)})`);
       counts[kind as "seen" | "heard"]++;
     } else {
-      const reason = why || (kind === "assumed" ? FALLBACK_WHY[lang].none : FALLBACK_WHY[lang].gone);
-      steps.push(`${text} (${lang === "de" ? "Annahme" : "Assumption"}: ${reason})`);
+      // A downgraded step says why in the plugin's words, never in the AI's: it claimed more than it could show.
+      const reason =
+        (kind === "assumed" && cleanWhy(entry.why)) || FALLBACK_WHY[lang][kind === "assumed" ? "none" : "gone"];
+      steps.push(`${line} (${lang === "de" ? "Annahme" : "Assumption"}: ${reason})`);
       counts.assumed++;
     }
     counts.total++;
   }
-  return { steps, counts, durationChecked: duration !== undefined };
+  return { steps, counts, durationSec: duration ?? null };
 }

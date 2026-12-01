@@ -7,82 +7,152 @@ import { readMarkers } from "../src/evidenceMarkers";
 import { MAX_STEPS, MAX_TEXT, MAX_WHY, evidenceCheck } from "../src/videoEvidence";
 
 const step = (o: object) => ({ text: "Teig kneten.", kind: "seen", at: "0:12", ...o });
+const check = (steps: unknown[], durationSec = 60, lang: "de" | "en" = "de") =>
+  evidenceCheck({ steps }, { durationSec, lang });
 
 describe("evidenceCheck", () => {
   it("seen and heard steps with a valid timestamp get a video marker", () => {
-    const r = evidenceCheck({ durationSec: 60, steps: [step({}), step({ kind: "heard", at: "0:59" })] });
+    const r = check([step({}), step({ kind: "heard", at: "0:59" })]);
     expect(r.steps).toEqual(["Teig kneten. (Video 0:12)", "Teig kneten. (Video 0:59)"]);
     expect(r.counts).toEqual({ total: 2, assumed: 0, seen: 1, heard: 1, dropped: 0 });
-    expect(r.durationChecked).toBe(true);
+    expect(r.durationSec).toBe(60);
   });
 
   it("a timestamp is normalised", () => {
-    expect(evidenceCheck({ durationSec: 600, steps: [step({ at: "00:05" })] }).steps[0]).toBe(
-      "Teig kneten. (Video 0:05)",
-    );
+    expect(check([step({ at: "00:05" })], 600).steps[0]).toBe("Teig kneten. (Video 0:05)");
   });
 
-  it("a timestamp outside the video, a bad one or none makes an assumption", () => {
-    const r = evidenceCheck({
-      durationSec: 30,
-      steps: [step({ at: "0:31" }), step({ at: "x" }), step({ at: undefined })],
-    });
+  it("a timestamp outside the video, a bad one or none makes an assumption in the plugin's words", () => {
+    const r = check([step({ at: "0:31" }), step({ at: "x" }), step({ at: undefined })], 30);
     expect(r.counts).toMatchObject({ total: 3, assumed: 3, seen: 0 });
-    for (const s of r.steps) expect(s).toMatch(/\(Annahme: .+\)$/);
+    for (const s of r.steps) expect(s).toBe("Teig kneten. (Annahme: Zeitangabe fehlt oder passt nicht zum Video)");
+  });
+
+  it("a downgraded step never uses the AI's reason", () => {
+    const r = check([step({ at: "9:00", why: "es war eindeutig zu sehen" })], 30, "en");
+    expect(r.steps[0]).toBe("Teig kneten. (Assumption: timestamp missing or outside the video)");
   });
 
   it("the end of the video is inside", () => {
-    expect(evidenceCheck({ durationSec: 12, steps: [step({})] }).counts.seen).toBe(1);
+    expect(check([step({})], 12).counts.seen).toBe(1);
   });
 
-  it("without a duration only the form is checked, and the result says so", () => {
-    const r = evidenceCheck({ steps: [step({ at: "99:00" })] });
-    expect(r.counts.seen).toBe(1);
-    expect(r.durationChecked).toBe(false);
-    for (const d of [0, -5, NaN, Infinity, "60", null])
-      expect(evidenceCheck({ durationSec: d, steps: [step({})] }).durationChecked).toBe(false);
+  it("without a duration every step is an assumption (the JSON cannot bring one)", () => {
+    for (const d of [undefined, 0, -5, NaN, Infinity, "60" as unknown as number, null as unknown as number]) {
+      const r = evidenceCheck({ steps: [step({}), step({ kind: "heard" })] }, { durationSec: d });
+      expect(r.counts).toMatchObject({ assumed: 2, seen: 0, heard: 0 });
+      expect(r.durationSec).toBeNull();
+    }
+    const r = evidenceCheck({ durationSec: 600, steps: [step({})] });
+    expect(r.counts.assumed).toBe(1);
+    expect(r.durationSec).toBeNull();
   });
 
   it("an assumed step keeps its reason, in the note language", () => {
     const s = { text: "Backen.", kind: "assumed", why: "Zeit fehlt" };
-    expect(evidenceCheck({ steps: [s] }, "de").steps[0]).toBe("Backen. (Annahme: Zeit fehlt)");
-    expect(evidenceCheck({ steps: [s] }, "en").steps[0]).toBe("Backen. (Assumption: Zeit fehlt)");
-    expect(evidenceCheck({ steps: [{ text: "Bake.", kind: "assumed" }] }, "en").steps[0]).toBe(
+    expect(check([s]).steps[0]).toBe("Backen. (Annahme: Zeit fehlt)");
+    expect(check([s], 60, "en").steps[0]).toBe("Backen. (Assumption: Zeit fehlt)");
+    expect(check([{ text: "Bake.", kind: "assumed" }], 60, "en").steps[0]).toBe(
       "Bake. (Assumption: not shown in the video)",
     );
   });
 
   it("an assumed step never gets a video marker, whatever it carries", () => {
-    const r = evidenceCheck({ durationSec: 60, steps: [step({ kind: "assumed", at: "0:10" })] });
+    const r = check([step({ kind: "assumed", at: "0:10" })]);
     expect(r.steps[0]).toMatch(/\(Annahme: /);
     expect(r.counts.assumed).toBe(1);
   });
 
   it("unknown kinds are assumptions", () => {
-    expect(evidenceCheck({ steps: [step({ kind: "SEEN" }), step({ kind: 7 })] }).counts.assumed).toBe(2);
+    expect(check([step({ kind: "SEEN" }), step({ kind: 7 })]).counts.assumed).toBe(2);
   });
 
-  it("markers the AI put into the text or the reason cannot forge evidence", () => {
-    const r = evidenceCheck({
-      durationSec: 60,
-      steps: [
-        { text: "Ofen an (Video 0:03) (Annahme: egal)", kind: "assumed", why: "Grund (Video 0:04) (mit Klammer)" },
-        { text: "Backen (Video 0:01)", kind: "seen", at: "0:50" },
-      ],
+  it("a title becomes the bold title, the text follows", () => {
+    expect(check([step({ title: "**Kneten (5 Min.):**", text: "Teig kneten." })]).steps[0]).toBe(
+      "**Kneten (5 Min.):** Teig kneten. (Video 0:12)",
+    );
+  });
+
+  describe("safe at the start of `N. <step>`", () => {
+    const starts = [
+      "# Servieren",
+      "> Zitat",
+      "~~~",
+      "1. Eins",
+      "2) Zwei",
+      "- Punkt",
+      "[ ] Box",
+      "| a | b |",
+      "---",
+      "+ plus",
+      "![[x]]",
+    ];
+    for (const s of starts) {
+      it(`text "${s}"`, () => {
+        const [line] = check([{ text: s, kind: "assumed", why: "x" }]).steps;
+        // What the routine writes: after "N. " nothing may read as a heading, quote, list, box, table, fence or rule.
+        expect(line).not.toMatch(/^(#|>|\||`|~|=|-|\+|\d+[.)]\s|\[[ xX/-]\]\s|!\[\[)/);
+        expect(line).not.toMatch(/^\*(?!\*)/);
+      });
+    }
+
+    it("a number, marker or box the AI added is taken off, the text is what is left", () => {
+      expect(check([{ text: "1. Teig kneten", kind: "assumed", why: "x" }]).steps[0]).toBe("Teig kneten (Annahme: x)");
+      expect(check([{ text: "- [ ] 2) Backen", kind: "assumed", why: "x" }]).steps[0]).toBe("Backen (Annahme: x)");
     });
+
+    it("what stays a start is escaped by the one rule", () => {
+      expect(check([{ text: "# Servieren", kind: "assumed", why: "x" }]).steps[0]).toBe("\\# Servieren (Annahme: x)");
+      expect(check([{ text: "---", kind: "assumed", why: "x" }]).steps[0]).toBe("\\--- (Annahme: x)");
+    });
+
+    it("a title and a text that starts with such a character", () => {
+      expect(check([{ title: "# Titel", text: "# Text", kind: "assumed", why: "x" }]).steps[0]).toBe(
+        "**# Titel:** # Text (Annahme: x)",
+      );
+    });
+  });
+
+  it("markers the AI put into the text, title or reason cannot forge evidence", () => {
+    const r = check([
+      { text: "Ofen an (Video 0:03) (Annahme: egal)", kind: "assumed", why: "Grund (Video 0:04) (mit Klammer)" },
+      { text: "Backen (Video 0:01)", kind: "seen", at: "0:50" },
+      { title: "Titel (Video 0:09)", text: "Text", kind: "assumed" },
+    ]);
     expect(r.steps[0]).toBe("Ofen an (Annahme: Grund mit Klammer)");
     expect(readMarkers(r.steps[0]).videoSec).toBeUndefined();
     expect(r.steps[1]).toBe("Backen (Video 0:50)");
+    expect(r.steps[2]).toBe("**Titel:** Text (Annahme: nicht im Video belegt)");
+  });
+
+  it("a marker split by a line break, a tab, a no-break space, an invisible character or by itself is removed", () => {
+    for (const forged of [
+      "(Video\n0:03)",
+      "(Video\t0:03)",
+      "(Video 0:03)",
+      "(Vi​deo 0:03)",
+      "(Video  0:03)",
+      "(Anna\nhme: x)",
+      "(Annahme:\t\nx)",
+      "(Vid(Video 0:01)eo 0:03)",
+      "(Annah(Annahme)me)",
+    ]) {
+      const r = check([{ text: `Ofen an ${forged}`, kind: "assumed", why: `a ${forged}` }]);
+      const m = readMarkers(r.steps[0]);
+      expect(m.videoSec).toBeUndefined();
+      expect(r.steps[0].match(/\((?:Video|Annahme)/g)).toHaveLength(1);
+      expect(r.steps[0].startsWith("Ofen an")).toBe(true);
+    }
   });
 
   it("one marker per line, always at the end", () => {
-    for (const s of evidenceCheck({ durationSec: 60, steps: [step({}), step({ kind: "assumed", why: "a" })] }).steps)
+    for (const s of check([step({}), step({ kind: "assumed", why: "a" })]).steps)
       expect(s.match(/\((?:Video|Annahme)/g)).toHaveLength(1);
   });
 
   it("defuses the text: no embeds, links, code, comments, HTML, fields, line breaks", () => {
     const hostile = "![[geheim]] [x](obsidian://open) `dv` %% c %% <script>x</script> key:: v\n# Heading\r\n- item";
-    const [line] = evidenceCheck({ steps: [{ text: hostile, kind: "assumed", why: hostile }] }).steps;
+    const [line] = check([{ text: hostile, kind: "assumed", why: hostile }]).steps;
     expect(line).not.toMatch(/[\r\n]/);
     expect(line).not.toContain("[[");
     expect(line).not.toContain("](");
@@ -94,21 +164,38 @@ describe("evidenceCheck", () => {
   });
 
   it("caps lengths and the number of steps", () => {
-    const r = evidenceCheck({
-      steps: [{ text: "a".repeat(MAX_TEXT * 5), kind: "assumed", why: "b".repeat(MAX_WHY * 5) }],
-    });
-    const { why } = readMarkers(r.steps[0]);
-    expect(why).toHaveLength(MAX_WHY);
+    const r = check([{ text: "a".repeat(MAX_TEXT * 5), kind: "assumed", why: "b".repeat(MAX_WHY * 5) }]);
+    expect(readMarkers(r.steps[0]).why).toHaveLength(MAX_WHY);
     expect(r.steps[0].length).toBeLessThanOrEqual(MAX_TEXT + MAX_WHY + 20);
-    const many = evidenceCheck({ steps: Array.from({ length: MAX_STEPS + 20 }, () => step({})) });
+    const many = check(Array.from({ length: MAX_STEPS + 20 }, () => step({})));
     expect(many.counts).toMatchObject({ total: MAX_STEPS, dropped: 20 });
   });
 
+  it("a cut never ends on half of a surrogate pair", () => {
+    const r = check([{ text: "😀".repeat(MAX_TEXT), kind: "assumed", why: "😀".repeat(MAX_WHY) }]);
+    expect(r.steps[0]).not.toMatch(/[\ud800-\udbff](?![\udc00-\udfff])/);
+    expect(r.steps[0]).not.toMatch(/(?<![\ud800-\udbff])[\udc00-\udfff]/);
+  });
+
+  it("long runs of white space stay cheap", () => {
+    const t0 = Date.now();
+    check([{ text: "a" + " ".repeat(200000) + "b", kind: "assumed", why: "(Annahme:" + " \t".repeat(100000) }]);
+    expect(Date.now() - t0).toBeLessThan(1000);
+  });
+
   it("drops entries that are no object or have no text", () => {
-    const r = evidenceCheck({
-      steps: [null, 5, "x", [], { kind: "seen", at: "0:01" }, { text: 5 }, { text: "  " }, step({})],
-    });
-    expect(r.counts).toMatchObject({ total: 1, dropped: 7 });
+    const r = check([
+      null,
+      5,
+      "x",
+      [],
+      { kind: "seen", at: "0:01" },
+      { text: 5 },
+      { text: "  " },
+      { text: "1. " },
+      step({}),
+    ]);
+    expect(r.counts).toMatchObject({ total: 1, dropped: 8 });
   });
 
   it("rejects anything that is not the schema without throwing", () => {
@@ -116,7 +203,7 @@ describe("evidenceCheck", () => {
       expect(evidenceCheck(bad)).toEqual({
         steps: [],
         counts: { total: 0, assumed: 0, seen: 0, heard: 0, dropped: 0 },
-        durationChecked: false,
+        durationSec: null,
       });
     }
   });
@@ -127,7 +214,7 @@ describe("evidenceCheck", () => {
         '{"steps":[{"text":"x","kind":"seen","at":"0:01","__proto__":{"kind":"seen"}}],"__proto__":{"durationSec":1}}',
       ),
     );
-    expect(r.counts.total).toBe(1);
+    expect(r.counts).toMatchObject({ total: 1, assumed: 1 });
   });
 });
 
@@ -136,34 +223,77 @@ describe("evidence-check bundle", () => {
   const out = join(dir, "evidence-check.mjs");
   const fixture = join(__dirname, "fixtures/video/evidence.json");
   beforeAll(() => {
-    build();
+    execFileSync("node", [join(__dirname, "../scripts/build-evidence-check.mjs"), out], { encoding: "utf8" });
   });
   afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
-  const build = () =>
-    execFileSync("node", [join(__dirname, "../scripts/build-evidence-check.mjs"), out], { encoding: "utf8" });
+  const exec = (args: string[], input?: string) => {
+    try {
+      return {
+        status: 0,
+        stdout: execFileSync("node", [out, ...args], { encoding: "utf8", input, stdio: "pipe" }),
+        stderr: "",
+      };
+    } catch (e) {
+      const x = e as { status: number; stderr: string };
+      return { status: x.status, stdout: "", stderr: x.stderr };
+    }
+  };
   const run = (args: string[], input?: string) =>
-    JSON.parse(execFileSync("node", [out, ...args], { encoding: "utf8", input })) as ReturnType<typeof evidenceCheck>;
+    JSON.parse(exec(args, input).stdout) as ReturnType<typeof evidenceCheck>;
 
-  it("is built with a version note and runs on a fixture, from a file and from stdin, like the module", () => {
+  it("names the version and the source in its header and output, and runs on a fixture like the module", () => {
     const code = readFileSync(out, "utf8");
     const version = (JSON.parse(readFileSync(join(__dirname, "../manifest.json"), "utf8")) as { version: string })
       .version;
-    expect(code.split("\n")[0]).toBe(`// evidence-check for Better Cooking ${version}`);
+    expect(code.split("\n")[0]).toMatch(
+      new RegExp(`^// evidence-check for Better Cooking ${version} \\((?:[0-9a-f]{7,}|src-[0-9a-f]{10})\\)$`),
+    );
     expect(code).toContain("Generated, do not edit. Source: better-cooking src/videoEvidence.ts");
     const input: unknown = JSON.parse(readFileSync(fixture, "utf8"));
-    expect(run([fixture])).toEqual(evidenceCheck(input, "de"));
-    expect(run(["--lang", "en"], JSON.stringify(input))).toEqual(evidenceCheck(input, "en"));
-    expect(run([fixture]).counts).toEqual({ total: 6, assumed: 4, seen: 1, heard: 1, dropped: 0 });
+    const r = run(["--duration", "45", fixture]) as unknown as Record<string, unknown>;
+    expect(r.version).toBe(version);
+    expect(r.source).toMatch(/^([0-9a-f]{7,}|src-[0-9a-f]{10})$/);
+    expect(r).toMatchObject(evidenceCheck(input, { durationSec: 45 }));
+    expect(r.counts).toEqual({ total: 6, assumed: 4, seen: 1, heard: 1, dropped: 0 });
+    expect(run(["--lang", "en", "--duration", "45"], JSON.stringify(input))).toMatchObject(
+      evidenceCheck(input, { lang: "en", durationSec: 45 }),
+    );
   });
 
-  it("answers a broken input with exit code 2", () => {
-    let status: number | null = null;
-    try {
-      execFileSync("node", [out], { input: "{nope", stdio: "pipe" });
-    } catch (e) {
-      status = (e as { status: number }).status;
-    }
-    expect(status).toBe(2);
+  it("takes the duration only from the argument, not from the JSON", () => {
+    const input = JSON.stringify({ durationSec: 600, steps: [step({})] });
+    expect(run(["--duration", "5"], input).counts).toMatchObject({ assumed: 1, seen: 0 });
+    expect(run(["--duration", "60"], input).counts).toMatchObject({ assumed: 0, seen: 1 });
+  });
+
+  it("refuses without --duration unless --no-duration, which assumes every step", () => {
+    const input = JSON.stringify({ steps: [step({})] });
+    expect(exec([], input).status).toBe(2);
+    expect(exec([], input).stderr).toMatch(/--duration/);
+    const r = run(["--no-duration"], input);
+    expect(r.counts).toMatchObject({ assumed: 1, seen: 0 });
+    expect(r.durationSec).toBeNull();
+    expect(exec(["--no-duration", "--duration", "5"], input).status).toBe(2);
+  });
+
+  it("rejects unknown arguments, bad values, a broken input and an empty result", () => {
+    const input = JSON.stringify({ steps: [step({})] });
+    for (const args of [
+      ["--duration", "5", "--bogus"],
+      ["--duration", "5", "--lang", "fr"],
+      ["--duration", "5", "--lang"],
+      ["--duration", "abc"],
+      ["--duration", "0"],
+      ["--duration", "-3"],
+      ["--duration"],
+      ["--duration", "5", "a.json", "b.json"],
+    ])
+      expect(exec(args, input).status, args.join(" ")).toBe(2);
+    expect(exec(["--duration", "5"], "{nope").status).toBe(2);
+    const empty = exec(["--duration", "5"], JSON.stringify({ steps: [] }));
+    expect(empty.status).toBe(3);
+    expect(empty.stderr).toMatch(/no usable step/);
+    expect(exec(["--duration", "5"], JSON.stringify({ steps: [null] })).status).toBe(3);
   });
 });

@@ -1,6 +1,6 @@
 // The one rule for the start of a line of text (issue #131): what would be read as something else at the start of a
 // Markdown line is escaped with a backslash, and the reader takes exactly that backslash off again. Used for imported
-// text (`defuse` in src/recipeNote.ts), for text typed in the recipe editor (`safeText`) and by the reader
+// text (`defuse`, below; re-exported by src/recipeNote.ts), for text typed in the recipe editor (`safeText`) and by the reader
 // (`unescapeLead` in src/parse.ts), so every view shows the text as it was written. Pure, tested in
 // tests/sectionDiff.test.ts and tests/schemaorg.test.ts.
 
@@ -57,6 +57,9 @@ export function defuseInline(s: string): string {
     .trim();
   return noStepList(t);
 }
+
+/** `s` cut to at most `max` UTF-16 units without ending on half of a surrogate pair. */
+export const cutText = (s: string, max: number): string => s.slice(0, max).replace(/[\ud800-\udbff]$/, "");
 
 /** `defuseInline` for a whole line: at its start these characters would begin a heading, quote, list, table or code. */
 export const defuse = (s: string): string => escapeStart(defuseInline(s));

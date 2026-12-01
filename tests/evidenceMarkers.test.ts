@@ -39,6 +39,16 @@ describe("evidence markers", () => {
     expect(stripMarkers("Backen  (Video 0:12) (Annahme) (Assumption: a)")).toBe("Backen");
   });
 
+  it("strips markers that the removal of another marker joined, and long runs of white space stay cheap", () => {
+    expect(stripMarkers("a (Vid(Video 0:01)eo 0:03) b")).toBe("a b");
+    const t0 = Date.now();
+    const ws = "(Annahme:" + " \t".repeat(100000);
+    readMarkers(ws);
+    stripMarkers(ws + ")");
+    expect(readMarkers("(Annahme:   viel Platz  )").why).toBe("viel Platz");
+    expect(Date.now() - t0).toBeLessThan(1000);
+  });
+
   it("hostile long input stays cheap", () => {
     const long = "(Annahme: " + "(".repeat(100000);
     const t0 = Date.now();
