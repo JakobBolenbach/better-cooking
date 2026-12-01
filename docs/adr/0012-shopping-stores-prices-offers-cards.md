@@ -60,7 +60,7 @@ Stages. Stage 1 works fully offline. Prices arrive in stage 2 and 3, always on t
 
   - Item is the generic name as `ingredientKey` reads it ("Tomatensauce"), not the product name.
   - Price is for the amount in Amount (a pack: "500 g"; "per kg", "/kg", "per l", "/l" or in German "je kg", "je l" mark loose goods; both languages are read).
-  - From and Until bound an offer; they are empty for a regular price. An offer counts only from..until.
+  - From and Until bound an offer; they are empty for a regular price. An offer counts only from..until. Dates are read as YYYY-MM-DD and also as dd.mm.yyyy.
   - Seen is the date the price was seen. Source is `manual`, `receipt`, `flyer` or `retailer page`; the suffix `(app)` marks an app-only price ("flyer (app)").
   - A regular price never expires. The plan shows its age, and a price older than the age after which a regular price is marked old (setting, default 90 days) is flagged "old price", not dropped.
   - Pack price to price for the needed amount: `src/shopAmount.ts`. Loose goods (Amount marked per kg or per l) are computed proportionally; any other amount is a whole pack. If there is no usable price for the unit (spoon, pinch, unit mismatch), the store has "no price" for that item.
@@ -76,9 +76,9 @@ What the plugin writes in this note: the store sections and their two lines when
 - **Chosen stores:** the user picks the stores; the result says what to buy where (each item at its cheapest chosen store). A store with nothing to buy shows "nothing to buy here" and costs nothing.
 - **Cheapest with at most N stores:** every set of up to N stores is tried and the plans are ranked by total cost; the view shows what an extra store saves.
 
-Items no store of the plan sells are listed as missing. In the ranking a missing item counts at its cheapest known price elsewhere (2 EUR if no price is known) plus the cost of the store it would need: the per-store cost and, when travel counts, that store's round trip. Plans are ranked by total only; on an equal total the plan with fewer stores stays. So a plan is not cheaper just because it skips items, and a far store for a single item is skipped (the item is listed as missing). The result also says what one more store saves (never negative) and how many missing items it would cover.
+Items no store of the plan sells are listed as missing, with the cheapest store and price elsewhere if one sells them; they add nothing to the total. In the mode "at most", plans rank by the number of missing items first (fewer always wins), then by total cost (prices, per-store cost, travel), then fewer stores. So a plan is not better just because it skips items. A store used for only one or two items whose per-store and trip cost exceed what those items cost there comes with a "detour" hint ("Store X only for bread: the trip costs 12 EUR"); the user can drop it with the mode "chosen". The result also says what one more store saves, or how many missing items it would cover.
 
-_Amended 01.12.2026: missing items count with the cost of their store and plans rank by total only, found while implementing (#241)._
+_Amended 01.12.2026 while implementing #241: fewer missing items rank first, then total; detours are shown as hints._
 
 Settings, all adjustable: maximum number of stores (default 3), cost per extra store (default 2 EUR), cost per km (default 0.30 EUR), brand "any" or "same", with or without app-only prices, age after which a regular price is marked old (default 90 days). **Travel counts only when every candidate store has a distance**: the entered one-way km is doubled (there and back) and multiplied by the cost per km, store by store. Otherwise travel is ignored for all stores and the plan says "no distances: ranked by prices and per-store cost". No coordinates, no home position, no routes: the owner wants no exact location.
 
@@ -111,7 +111,7 @@ These stand until the owner says otherwise.
 
 - "As few stores as possible" is read as: the cheapest plan with at most N stores (default 3); the cost per store makes fewer stores win.
 - Travel counts only when every candidate store has a distance; otherwise it is ignored for all.
-- Missing items count at their cheapest known price elsewhere plus the cost of that store; plans rank by total only, equal totals go to the plan with fewer stores (amended 01.12.2026).
+- Fewer missing items rank first, then total cost, then fewer stores; missing items are only listed (with the cheapest store and price elsewhere); a store used for one or two items that cost less than its per-store and trip cost is shown as a detour hint (amended 01.12.2026).
 - The cards live in a separate note, not in "Stores".
 - The first store is free of the per-store cost; defaults 2 EUR per extra store and 0.30 EUR per km.
 - A regular price is marked old after 90 days. An offer with a start but no end ages like a regular price (from Seen, else from its start); an offer with an end never ages.

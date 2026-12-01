@@ -4,6 +4,7 @@
 // against kg) gives null, which means "no price" for that store. Unit conversion is shared with the shopping list (baseUnit in
 // src/units.ts), numbers are read like everywhere else (readNumber in src/quantities.ts). Tested in tests/shopAmount.test.ts.
 
+import { cents } from "./money";
 import { readNumber } from "./quantities";
 import { baseUnit } from "./units";
 
@@ -64,8 +65,8 @@ export function priceForAmount(pack: PackPrice, need: Need): number | null {
   if (!Number.isFinite(pack.price) || pack.price < 0) return null;
   if (pack.loose) {
     const ratio = isMeasure(pack.unit) ? contentRatio(pack, need) : null;
-    return ratio === null ? null : Math.round(ratio * pack.price * 100) / 100;
+    return ratio === null ? null : cents(ratio * pack.price);
   }
   const packs = packsNeeded(pack, need);
-  return packs === null ? null : Math.round(packs * pack.price * 100) / 100;
+  return packs === null ? null : cents(packs * pack.price);
 }

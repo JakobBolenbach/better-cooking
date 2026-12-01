@@ -3,7 +3,8 @@
 // Pure functions, no Obsidian, no network, no clock: the day is always passed in. Used by src/shopPlan.ts.
 // Tested in tests/shopPrices.test.ts.
 
-import { parseDateInput } from "./parse";
+import { parseDateInput } from "./dates";
+import { EPS, cents } from "./money";
 import { normalize } from "./ingredientWords";
 import { parseAmount, priceForAmount } from "./shopAmount";
 
@@ -82,11 +83,6 @@ export function isoDay(s: string | undefined): number | null {
   return Math.round(Date.parse(`${iso}T00:00:00Z`) / 86_400_000);
 }
 
-/** Tolerance for comparing money; one value for every comparison of the plan. */
-export const EPS = 1e-9;
-/** Money rounded to cents. */
-export const cents = (x: number): number => Math.round(x * 100) / 100;
-
 /** Offer = a price with a start or an end. */
 export const isOffer = (p: Pick<PriceRow, "from" | "until">): boolean => !!(p.from || p.until);
 
@@ -139,13 +135,13 @@ export interface PriceWish {
 /** A usable price for what the item needs. */
 export interface NeedPrice {
   row: PriceRow;
-  /** EUR for the needed amount, in cents. */
+  /** EUR for the needed amount, rounded to cents. */
   price: number;
   offer: boolean;
   old: boolean;
 }
 
-/** EUR for what the item needs from a row, in cents; null: no usable price (unreadable amount, spoon, pinch, unit mismatch). */
+/** EUR for what the item needs from a row, rounded to cents; null: no usable price (unreadable amount, spoon, pinch, unit mismatch). */
 export function priceForNeed(row: PriceRow, item: PriceWish): number | null {
   if (!Number.isFinite(row.price) || row.price < 0) return null;
   const text = row.amount?.trim();

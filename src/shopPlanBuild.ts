@@ -1,16 +1,14 @@
 // One shopping plan for a set of stores (issue #238, ADR 0012), the part of src/shopPlan.ts that prices a given set.
-// Each item goes to its cheapest store of the set; items no store of the set sells are missing. A missing item counts in the total
-// at its cheapest known price elsewhere (else DEFAULT_MISSING_COST) plus the cost of the store it would need: the per-store cost
-// and, when travel counts, that store's round trip. So skipping an item is never cheaper than buying it where it is cheapest.
+// Each item goes to its cheapest store of the set. Items no store of the set sells are missing: they are listed (with the cheapest
+// store and price elsewhere) and add nothing to the total, because the ranking puts fewer missing items first (src/shopPlan.ts).
+// Total = prices + travel (one-way km doubled, only when travel counts) + cost of every visited store after the first.
 // Tested in tests/shopPlan.test.ts.
 
-import { EPS, cents, isOffer } from "./shopPrices";
-import type { NeedPrice, ShopSettings } from "./shopPrices";
+import { EPS, cents } from "./money";
 import { smooth } from "./quantities";
-import type { PlanLine, PlanStore, ShopItem, ShopPlan, ShopStore } from "./shopPlanTypes";
-
-/** Counted for a missing item that nobody sells (before the cost of a store). */
-export const DEFAULT_MISSING_COST = 2;
+import { isOffer } from "./shopPrices";
+import type { NeedPrice, ShopSettings } from "./shopPrices";
+import type { MissingItem, PlanLine, PlanStore, ShopItem, ShopPlan, ShopStore } from "./shopPlanTypes";
 
 export interface Context {
   items: ShopItem[];
@@ -18,28 +16,28 @@ export interface Context {
   stores: ShopStore[];
   /** Per item, per candidate store: the cheapest usable price for the need. */
   offers: (NeedPrice | undefined)[][];
-  /** Per item: what it counts at when missing. */
-  missingUnit: number[];
+  /** Per item: the cheapest store (name) and price among all given stores, if any sells it. */
+  elsewhere: ({ store: string; price: number } | undefined)[];
   travelCounted: boolean;
   s: ShopSettings;
 }
 
-/** Round trip of a store in EUR; 0 when travel does not count. */
-export const tripCost = (ctx: Pick<Context, "travelCounted" | "s">, st: ShopStore): number =>
-  ctx.travelCounted ? cents(2 * (st.km as number) * ctx.s.perKm) : 0;
+/** A distance that counts: a finite number, not negative. */
+export const validKm = (st: ShopStore): boolean => typeof st.km === "number" && Number.isFinite(st.km) && st.km >= 0;
 
-/** What an item counts at when missing: its cheapest price in `all` (store, price) plus per-store cost and that store's trip. */
-export function missingUnits(
-  ctxLike: Pick<Context, "travelCounted" | "s">,
-  all: ShopStore[],
-  perItem: Map<string, NeedPrice>[],
-): number[] {
-  return perItem.map((m) => {
-    let cheapest: [string, number] | null = null;
-    for (const [id, p] of m) if (!cheapest || p.price < cheapest[1] - EPS) cheapest = [id, p.price];
-    const store = cheapest && all.find((st) => st.id === cheapest[0]);
-    const trip = store && ctxLike.travelCounted && Number.isFinite(store.km) ? tripCost(ctxLike, store) : 0;
-    return cents((cheapest ? cheapest[1] : DEFAULT_MISSING_COST) + ctxLike.s.perStoreCost + trip);
+/** Round trip of a store in EUR; 0 when travel does not count or the store has no valid distance. */
+export const tripCost = (ctx: Pick<Context, "travelCounted" | "s">, st: ShopStore): number =>
+  ctx.travelCounted && validKm(st) ? cents(2 * (st.km as number) * ctx.s.perKm) : 0;
+
+/** Per item, the position in `subset` of the store it is bought at (cheapest, the earlier on a tie); -1: missing. */
+export function assign(ctx: Context, subset: number[]): number[] {
+  return ctx.items.map((_, ii) => {
+    let pick = -1;
+    subset.forEach((si, pos) => {
+      const p = ctx.offers[ii][si];
+      if (p && (pick < 0 || p.price < (ctx.offers[ii][subset[pick]] as NeedPrice).price - EPS)) pick = pos;
+    });
+    return pick;
   });
 }
 
@@ -61,15 +59,10 @@ const lineOf = (it: ShopItem, p: NeedPrice): PlanLine => ({
 export function buildPlan(ctx: Context, subset: number[], allowEmpty: boolean): ShopPlan | null {
   const { items, stores, offers, s } = ctx;
   const lines = subset.map((): PlanLine[] => []);
-  const missingIdx: number[] = [];
-  items.forEach((it, ii) => {
-    let pick = -1;
-    subset.forEach((si, pos) => {
-      const p = offers[ii][si];
-      if (p && (pick < 0 || p.price < (offers[ii][subset[pick]] as NeedPrice).price - EPS)) pick = pos;
-    });
-    if (pick < 0) missingIdx.push(ii);
-    else lines[pick].push(lineOf(it, offers[ii][subset[pick]] as NeedPrice));
+  const missing: MissingItem[] = [];
+  assign(ctx, subset).forEach((pos, ii) => {
+    if (pos >= 0) lines[pos].push(lineOf(items[ii], offers[ii][subset[pos]] as NeedPrice));
+    else missing.push({ key: items[ii].key, ...ctx.elsewhere[ii] });
   });
   if (!allowEmpty && lines.some((l) => l.length === 0)) return null;
   const planStores: PlanStore[] = subset.map((si, pos) => ({
@@ -83,14 +76,12 @@ export function buildPlan(ctx: Context, subset: number[], allowEmpty: boolean): 
   const priceSum = cents(smooth(planStores.reduce((t, p) => t + p.sum, 0)));
   const travelCost = cents(smooth(visited.reduce((t, si) => t + tripCost(ctx, stores[si]), 0)));
   const storeCost = cents(Math.max(0, visited.length - 1) * s.perStoreCost);
-  const missingCost = cents(smooth(missingIdx.reduce((t, ii) => t + ctx.missingUnit[ii], 0)));
   return {
     stores: planStores,
     priceSum,
     travelCost,
     storeCost,
-    missingCost,
-    total: cents(smooth(priceSum + travelCost + storeCost + missingCost)),
-    missing: missingIdx.map((ii) => items[ii].key),
+    total: cents(smooth(priceSum + travelCost + storeCost)),
+    missing,
   };
 }

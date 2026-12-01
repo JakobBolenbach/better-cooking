@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_MISSING_COST, MAX_STORES, planShopping } from "../src/shopPlan";
+import { MAX_STORES, planShopping } from "../src/shopPlan";
 import type { PlanRequest, PriceRow, ShopItem, ShopStore } from "../src/shopPlan";
 
 const TODAY = "2026-12-01";
@@ -20,6 +20,7 @@ const chosen = (ids: string[], extra: Partial<PlanRequest> = {}): PlanRequest =>
   chosen: ids,
   ...extra,
 });
+const keys = (r: { best: { missing: { key: string }[] } | null }) => r.best?.missing.map((m) => m.key);
 const ids = (r: { best: { stores: { id: string }[] } | null }) => r.best?.stores.map((s) => s.id);
 
 describe("best price wins, offer or regular", () => {
@@ -121,7 +122,7 @@ describe("amounts to prices, end to end", () => {
     const spoon: ShopItem = { key: "mehl", name: "Mehl", amount: 2, unit: "EL" };
     const r = planShopping([spoon], [A], [price("mehl", "a", 1, { amount: "500 g" })], atMost());
     expect(r.noPrices).toEqual(["Markt A"]);
-    expect(r.best?.missing).toEqual(["mehl"]);
+    expect(keys(r)).toEqual(["mehl"]);
   });
 });
 
@@ -201,10 +202,19 @@ describe("mode chosen", () => {
     const noKm: ShopStore = { id: "n", name: "Nah" };
     expect(planShopping([milk], [A, noKm], [price("milch", "a", 1)], chosen(["a"])).travelCounted).toBe(true);
   });
-  it("lists items the chosen stores do not sell, counted at the price elsewhere plus that store's cost", () => {
+  it("lists items the chosen stores do not sell with the cheapest store elsewhere, and adds nothing to the total", () => {
     const r = planShopping([milk, bread], [A, B], [price("milch", "a", 1), price("brot", "b", 1.7)], chosen(["a"]));
-    expect(r.best?.missing).toEqual(["brot"]);
-    expect(r.best?.missingCost).toBe(1.7 + 2 + 1.2); // price + per-store cost + round trip of store B
+    expect(r.best?.missing).toEqual([{ key: "brot", store: "Markt B", price: 1.7 }]);
+    expect(r.best?.total).toBe(1.6); // 1 EUR + 0.60 trip to A
+  });
+  it("lists two missing items that the same other store sells", () => {
+    const cheese: ShopItem = { key: "kaese", name: "Käse" };
+    const p = [price("milch", "a", 1), price("brot", "b", 1.7), price("kaese", "b", 3)];
+    const r = planShopping([milk, bread, cheese], [A, B], p, chosen(["a"]));
+    expect(r.best?.missing).toEqual([
+      { key: "brot", store: "Markt B", price: 1.7 },
+      { key: "kaese", store: "Markt B", price: 3 },
+    ]);
   });
   it("reports unknown chosen ids", () => {
     const r = planShopping([milk], [A], [price("milch", "a", 1)], chosen(["a", "zzz"]));
@@ -213,18 +223,23 @@ describe("mode chosen", () => {
   });
   it("without chosen stores returns a plan with all items missing", () => {
     const r = planShopping([milk], [A], [price("milch", "a", 1)], chosen([]));
-    expect(r.best).toMatchObject({ stores: [], missing: ["milch"] });
+    expect(r.best).toMatchObject({ stores: [], missing: [{ key: "milch", store: "Markt A", price: 1 }] });
     expect(r.travelCounted).toBe(false);
   });
-  it("hints at a store whose cheaper prices save less than its per-store and travel cost", () => {
+  it("hints at a detour: a store for one item whose saving is smaller than its per-store and trip cost", () => {
     const p = [price("milch", "a", 1.0), price("milch", "b", 1.01), price("brot", "b", 1)];
     const r = planShopping([milk, bread], [A, B], p, chosen(["a", "b"]));
     expect(ids(r)).toEqual(["a", "b"]); // the plan stays as chosen
-    expect(r.hints).toEqual([{ kind: "notWorth", store: "Markt A", saves: 0.01, costs: 2.6 }]);
+    expect(r.hints).toContainEqual({ kind: "detour", store: "Markt A", items: ["milch"], saves: 0.01, costs: 2.6 });
   });
-  it("gives no hint when a store saves more than it costs or is the only seller", () => {
+  it("gives no hint for a store that saves more than it costs, and none for a store with three items", () => {
     const p = [price("milch", "a", 1.0), price("milch", "b", 9), price("brot", "b", 1)];
-    expect(planShopping([milk, bread], [A, B], p, chosen(["a", "b"])).hints).toEqual([]);
+    expect(planShopping([milk, bread], [A, B], p, chosen(["a", "b"])).hints.map((h) => h.store)).not.toContain(
+      "Markt A",
+    );
+    const items = ["x", "y", "z"].map((key): ShopItem => ({ key, name: key }));
+    const many = [price("x", "a", 0.1), price("y", "a", 0.1), price("z", "a", 0.1), price("x", "b", 1)];
+    expect(planShopping(items, [A, B], many, chosen(["a", "b"])).hints.map((h) => h.store)).not.toContain("Markt A");
   });
 });
 
@@ -254,14 +269,20 @@ describe("mode at most", () => {
     expect(r.extraStoreSaving).toBe(10 - 4); // 1 + 1 + 2 EUR for the second store
     expect(r.byStoreCount).toHaveLength(1);
   });
-  it("never reports a negative saving and says how many missing items one more store covers", () => {
+  it("says how many missing items one more store covers instead of a saving", () => {
     const p = [price("milch", "a", 1), price("brot", "b", 1.5)];
     const r = planShopping([milk, bread], shops, p, atMost({ settings: { maxStores: 1 } }));
-    // A alone 1 + 3.5 = 4.5, B alone 4.5, A + B 2.5 + 2 = 4.5: equal, the plan with fewer stores stays
+    // with one store each plan misses an item (A first on the tie); A + B misses nothing
     expect(ids(r)).toEqual(["a"]);
-    expect(r.best?.missing).toEqual(["brot"]);
-    expect(r.extraStoreSaving).toBe(0);
+    expect(r.best?.missing).toEqual([{ key: "brot", store: "Markt B", price: 1.5 }]);
+    expect(r.extraStoreSaving).toBeNull();
     expect(r.coversMissing).toBe(1);
+  });
+  it("never reports a negative saving", () => {
+    const p = [price("milch", "a", 1), price("brot", "a", 1), price("milch", "b", 0.5), price("brot", "b", 2)];
+    const r = planShopping([milk, bread], shops, p, atMost({ settings: { maxStores: 1 } }));
+    expect(r.extraStoreSaving).toBe(0); // A + B costs 2 EUR more than A alone
+    expect(r.coversMissing).toBe(0);
   });
   it("has no extra-store saving when there is no further store", () => {
     const r = planShopping([milk], [A], [price("milch", "a", 1)], atMost());
@@ -275,46 +296,44 @@ describe("mode at most", () => {
     expect(r.best?.stores.length).toBeLessThanOrEqual(2);
     expect(r.byStoreCount).toHaveLength(2);
   });
-  it("counts a missing item at its price elsewhere plus the cost of that store: the A/B example", () => {
+  it("covers everything in one store rather than skipping items: the A/B example", () => {
     const p = [price("milch", "a", 1), price("brot", "a", 3), price("brot", "b", 1.5)];
     const r = planShopping([milk, bread], [A, B], p, atMost());
-    // A alone 4 + 0.60 travel; B alone 1.5 + 1.2 + milk missing (1 + 2 + 0.6); A + B 2.5 + 2 + 1.8
+    // A alone 4 + 0.60 travel and nothing missing; B alone misses the milk; A + B 2.5 + 2 + 1.8
     expect(ids(r)).toEqual(["a"]);
     expect(r.best?.total).toBe(4.6);
-    expect(r.best?.missing).toEqual([]);
+    expect(keys(r)).toEqual([]);
   });
-  it("skips a far store for one item and lists the item as missing", () => {
+  it("chooses a nearby store for the one item the other store lacks", () => {
+    const p = [price("milch", "a", 1), price("brot", "b", 1.5)];
+    const r = planShopping([milk, bread], [A, B], p, atMost());
+    expect(ids(r)).toEqual(["a", "b"]);
+    expect(keys(r)).toEqual([]);
+    expect(r.best?.total).toBe(2.5 + 1.8 + 2);
+  });
+  it("chooses a store 30 km away for its one item but flags the detour", () => {
     const far: ShopStore = { id: "f", name: "Far", km: 30 };
     const p = [price("milch", "a", 1), price("brot", "f", 1)];
     const r = planShopping([milk, bread], [A, far], p, atMost({ settings: { perKm: 0.2 } }));
-    // A + Far: 2 + 0.40 + 12 + 2 = 16.40; A alone: 1 + 0.40 + bread missing (1 + 2 + 12) = 16.40: equal, fewer stores stays
-    expect(ids(r)).toEqual(["a"]);
-    expect(r.best?.missing).toEqual(["brot"]);
-    expect(r.best?.total).toBe(16.4);
+    expect(ids(r)).toEqual(["a", "f"]);
+    expect(keys(r)).toEqual([]);
+    expect(r.hints).toContainEqual({ kind: "detour", store: "Far", items: ["brot"], saves: undefined, costs: 14 }); // 2 + 12 EUR
   });
-  it("buys at the far store when it carries more than one item", () => {
-    const far: ShopStore = { id: "f", name: "Far", km: 30 };
-    const p = [price("milch", "f", 1), price("brot", "f", 1)];
-    const r = planShopping([milk, bread], [A, far], p, atMost({ settings: { perKm: 0.2 } }));
-    expect(r.best?.missing).toEqual([]);
-    expect(r.best?.stores.map((s) => s.id)).toEqual(["f"]);
+  it("ranks fewer missing items first, then the total", () => {
+    const p = [price("milch", "b", 1), price("brot", "a", 9), price("brot", "b", 1), price("kaese", "a", 1)];
+    const cheese: ShopItem = { key: "kaese", name: "Käse" };
+    const r = planShopping([milk, bread, cheese], shops, p, atMost({ settings: { maxStores: 1 } }));
+    expect(ids(r)).toEqual(["b"]); // B misses only the cheese, A misses the milk too
+    expect(keys(r)).toEqual(["kaese"]);
   });
-  it("covers both items with two stores when that is cheaper than skipping, neither store selling both", () => {
-    const p = [price("milch", "a", 1), price("brot", "b", 1.5)];
-    const r = planShopping([milk, bread], [A, B], p, atMost({ settings: { perKm: 0.3 } }));
-    // equal totals (the missing item counts like buying it): the cost of the covered plan is the same, 9.30 against 9.30
-    expect(r.best?.total).toBe(r.byStoreCount[1]?.total);
-    expect(r.byStoreCount[1]?.missing).toEqual([]);
-  });
-  it("counts a missing item nobody sells at 2 EUR plus the cost of a store and lists it", () => {
+  it("lists a missing item nobody sells without store and price, and adds nothing to the total", () => {
     const r = planShopping([milk, bread], [A], [price("milch", "a", 1)], atMost());
-    expect(r.best?.missing).toEqual(["brot"]);
-    expect(r.best?.missingCost).toBe(DEFAULT_MISSING_COST + 2);
-    expect(r.best?.total).toBe(1 + 4 + 0.6);
+    expect(r.best?.missing).toEqual([{ key: "brot" }]);
+    expect(r.best?.total).toBe(1 + 0.6);
   });
   it("returns a plan with all items missing when no store sells anything", () => {
     const r = planShopping([milk, bread], [A, B], [], atMost());
-    expect(r.best).toMatchObject({ stores: [], missing: ["milch", "brot"], missingCost: 8, total: 8 });
+    expect(r.best).toMatchObject({ stores: [], missing: [{ key: "milch" }, { key: "brot" }], total: 0 });
     expect(r.noPrices).toEqual(["Markt A", "Markt B"]);
     expect(r.travelCounted).toBe(false);
   });
@@ -390,7 +409,7 @@ describe("edge cases", () => {
     expect(planShopping([], [A], [], atMost()).best).toBeNull();
   });
   it("returns a plan with all items missing without stores", () => {
-    expect(planShopping([milk], [], [], atMost()).best).toMatchObject({ stores: [], missing: ["milch"] });
+    expect(planShopping([milk], [], [], atMost()).best).toMatchObject({ stores: [], missing: [{ key: "milch" }] });
   });
   it("is deterministic: the earlier store wins a tie", () => {
     const r = planShopping(
