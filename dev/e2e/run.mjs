@@ -9,6 +9,7 @@ import { shoot } from "./shoot.mjs";
 
 const repo = path.resolve(import.meta.dirname, "..", "..");
 const runDir = path.join(import.meta.dirname, ".run");
+const keep = process.env.KEEP === "1";
 const port = Number(process.env.BC_E2E_PORT ?? 9333);
 
 if (process.env.SKIP_BUILD !== "1") {
@@ -25,12 +26,19 @@ const obsidian = await startObsidian({
   port,
   logFile: path.join(runDir, "obsidian.log"),
   headless: process.env.HEADLESS !== "0",
+  keep,
 });
 console.log(`obsidian pid ${obsidian.pid}`);
-const stop = () => process.env.KEEP === "1" || obsidian.stop();
+const stop = () => keep || obsidian.stop();
 process.on("SIGINT", () => (stop(), process.exit(130)));
+let result;
 try {
-  await shoot({ port, outDir: path.join(runDir, "shots"), lang: process.env.UI_LANG ?? "en" });
+  result = await shoot({ port, outDir: path.join(runDir, "shots"), lang: process.env.UI_LANG ?? "en" });
 } finally {
   stop();
+}
+if (keep) console.log(`Obsidian left running, stop it with: kill ${obsidian.pid}`);
+if (result.failed) {
+  console.error(`e2e failed: ${result.failed} error(s) in the Obsidian console, see above`);
+  process.exit(1);
 }

@@ -56,23 +56,24 @@ export async function ensureObsidian(log = console.log) {
   return dir;
 }
 
-/** Refuses anything that could be a real vault; the run folder is deleted and recreated. */
-export function assertThrowaway(runDir) {
+/**
+ * Refuses everything but <repo>/dev/e2e/.run: that folder is deleted and recreated. Also refuses when a parent
+ * folder of it holds `.obsidian` (a real vault indicator), so a checkout inside a vault is never wiped or used.
+ */
+export function assertThrowaway(runDir, repo) {
   const p = path.resolve(runDir);
-  if (
-    /(^|[\\/])(Obsidian|vault|vaults)([\\/]|$)/i.test(path.relative(process.cwd(), p)) &&
-    !p.includes(`${path.sep}.run`)
-  ) {
-    throw new Error(`refusing: ${p} looks like a real vault`);
-  }
-  if (p.startsWith("/mnt/") || p === os.homedir() || p === path.parse(p).root || !p.endsWith(`${path.sep}.run`)) {
-    throw new Error(`refusing: ${p} is not a dev/e2e/.run folder`);
+  const expected = path.join(path.resolve(repo), "dev", "e2e", ".run");
+  if (p !== expected) throw new Error(`refusing: ${p} is not ${expected}`);
+  for (let dir = path.dirname(p); ; dir = path.dirname(dir)) {
+    if (fs.existsSync(path.join(dir, ".obsidian")))
+      throw new Error(`refusing: ${p} lies inside ${dir}, which looks like an Obsidian vault`);
+    if (dir === path.dirname(dir)) break;
   }
 }
 
 /** Builds <runDir>/vault and <runDir>/userdata from the self-written fixtures and the build in `repo`. */
 export function setupVault(repo, runDir) {
-  assertThrowaway(runDir);
+  assertThrowaway(runDir, repo);
   const vault = path.join(runDir, "vault");
   const ud = path.join(runDir, "userdata");
   fs.rmSync(vault, { recursive: true, force: true });
@@ -112,7 +113,7 @@ async function cdpUp(port) {
 }
 
 /** Starts Obsidian with its own user-data dir and a CDP port. Returns { pid, stop }. Stops only this PID. */
-export async function startObsidian({ appDir, userdata, port, logFile, headless = true }) {
+export async function startObsidian({ appDir, userdata, port, logFile, headless = true, keep = false }) {
   if (await cdpUp(port)) throw new Error(`port ${port} is already in use (another Obsidian?); set BC_E2E_PORT`);
   const args = [
     "--no-sandbox",
@@ -127,7 +128,10 @@ export async function startObsidian({ appDir, userdata, port, logFile, headless 
   const child = spawn(path.join(appDir, "obsidian"), args, {
     stdio: ["ignore", log, log],
     env: { ...process.env, XDG_CONFIG_HOME: userdata },
+    // keep: own process group and not tied to this process, so it survives our exit and a Ctrl+C in the terminal.
+    detached: keep,
   });
+  if (keep) child.unref();
   let exited = false;
   child.on("exit", () => (exited = true));
   const stop = () => {

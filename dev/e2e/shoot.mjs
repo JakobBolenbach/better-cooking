@@ -2,6 +2,7 @@
 import { chromium } from "playwright-core";
 import fs from "node:fs";
 import path from "node:path";
+import { isIgnoredError, isPluginError } from "./errors.mjs";
 
 const ID = "better-cooking";
 const VIEW = '.workspace-leaf-content[data-type="rezepte-view"]';
@@ -85,7 +86,7 @@ async function round(page, out, tag) {
     ["overview", { page: "overview" }],
     ["recipe", { recipe: "Recipes/focaccia.md" }],
     ["shopping", { page: "shopping" }],
-    ["cook", { page: "cook" }],
+    ["what-to-cook", { page: "cook" }],
     ["plugin-settings-page", { page: "settings" }],
   ];
   for (const [name, start] of pages) {
@@ -109,8 +110,12 @@ export async function shoot({ port, outDir, lang }) {
     .find((p) => p.url().startsWith("app://obsidian.md"));
   if (!page) throw new Error("no Obsidian window");
   const errors = [];
-  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
-  page.on("pageerror", (e) => errors.push(String(e)));
+  page.on("console", (m) => {
+    if (m.type() !== "error") return;
+    const loc = m.location();
+    errors.push({ text: m.text(), where: loc.url ? `${loc.url}:${loc.lineNumber}` : "" });
+  });
+  page.on("pageerror", (e) => errors.push({ text: String(e), where: "pageerror", stack: e.stack ?? "" }));
 
   await ready(page, lang);
   await enablePlugin(page);
@@ -143,14 +148,10 @@ export async function shoot({ port, outDir, lang }) {
   await round(page, out, "phone-dark");
   await page.evaluate(() => app.emulateMobile(false)); // leave the user data clean
 
-  console.log(
-    "plugin errors",
-    JSON.stringify(
-      errors.filter((e) => /better-cooking|rezepte|plugin:better/i.test(e)),
-      null,
-      1,
-    ),
-  );
-  console.log("all console errors:", errors.length);
+  const failures = errors.filter((e) => !isIgnoredError(e));
+  for (const e of failures)
+    console.error(`${isPluginError(e) ? "plugin error" : "console error"}: ${e.text} ${e.where}`);
+  console.log(`console errors: ${errors.length} (${failures.length} not ignored)`);
   await browser.close(); // only ends the CDP session; run.mjs stops the Obsidian process it started
+  return { failed: failures.length };
 }
