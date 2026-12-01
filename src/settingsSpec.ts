@@ -33,6 +33,8 @@ interface Base {
   notice?: "aiKey";
   /** The tab draws all rows again after a change (names change, rows appear or go). */
   redraw?: boolean;
+  /** The tab draws all rows again when this value changes (a row elsewhere appears or goes with it, like the picture rows with the address). */
+  redrawWhen?: (s: Settings) => unknown;
   /**
    * The view does not draw this one as a field: the guided change of the first-start guide covers it (folder with
    * suggestions and creation, provider with key binding and connection test). The tab draws its own row.

@@ -142,3 +142,43 @@ describe("a change from another device", () => {
     expect((g.root.querySelector("#rz-set-palette") as HTMLSelectElement).value).toBe("calm");
   });
 });
+
+describe("the picture rows follow the address (ADR 0013, #267)", () => {
+  const OPENAI = "https://api.openai.com/v1";
+  const GEMINI = "https://generativelanguage.googleapis.com/v1beta/openai";
+  const onOpenai = {
+    aiProvider: "openai" as const,
+    aiEndpoint: OPENAI,
+    aiPictures: "on" as const,
+    aiPicturesFor: "https://api.openai.com",
+  };
+
+  it("an address that changes what the picture rows show draws the tab again when the field is left, not on every key", async () => {
+    const { ctx, calls, store } = ctxFor(fakeStore(onOpenai));
+    const row = draw(ctx, "aiEndpoint");
+    await row.controls[0].fire(GEMINI);
+    expect(calls.redraw).toBe(0);
+    row.controls[0].inputEl.dispatchEvent(new Event("change"));
+    expect(calls.redraw).toBe(1);
+    expect(settingValue(specById("aiPictures"), store)).toBe("ask");
+  });
+
+  it("an address that leaves the picture rows as they are draws nothing again", async () => {
+    const { ctx, calls } = ctxFor(fakeStore({ aiProvider: "openai", aiEndpoint: "https://example.org/v1" }));
+    const row = draw(ctx, "aiEndpoint");
+    await row.controls[0].fire("https://example.org/v2");
+    row.controls[0].inputEl.dispatchEvent(new Event("change"));
+    expect(calls.redraw).toBe(0);
+  });
+
+  it("an address that takes the pictures away draws the tab again, and the provider list does too", async () => {
+    const a = ctxFor(fakeStore(onOpenai));
+    const row = draw(a.ctx, "aiEndpoint");
+    await row.controls[0].fire("https://api.example.org/v1");
+    row.controls[0].inputEl.dispatchEvent(new Event("change"));
+    expect(a.calls.redraw).toBe(1);
+    const b = ctxFor(fakeStore(onOpenai));
+    await draw(b.ctx, "aiProvider").controls[0].fire("anthropic");
+    expect(b.calls.redraw).toBe(1);
+  });
+});

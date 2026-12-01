@@ -25,6 +25,8 @@ const viaGit = (st: SettingsStore) => {
 /** The own AI's provider has an images endpoint: the settings about its pictures make sense. */
 const aiOf = (s: Settings) => ({ provider: s.aiProvider, endpoint: s.aiEndpoint, model: s.aiModel });
 const canPicture = (st: SettingsStore) => !!imageSupport(aiOf(st.settings()));
+/** What the picture rows show (whether they are there, and the consent and image model that count for this address): a row that changes it draws the tab again. */
+const picturesShown = (s: Settings) => (imageSupport(aiOf(s)) ? JSON.stringify(pictureChoice(aiOf(s), s)) : "");
 
 const PICTURE_LABEL = { ask: "setPicAsk", on: "setPicOn", off: "setPicOff" } as const;
 
@@ -142,6 +144,7 @@ export const IMPORT_SPECS: SettingSpec[] = [
     name: "setAiProvider",
     keys: ["aiProvider", "aiPreset"],
     visible: (st) => currentPreset(st.settings()).id === OTHER_PRESET,
+    redrawWhen: picturesShown,
     type: "select",
     options: () => [
       ["anthropic", tr("setAiAnthropic")],
@@ -158,6 +161,7 @@ export const IMPORT_SPECS: SettingSpec[] = [
     name: "setAiEndpoint",
     desc: () => tr("setAiEndpointDesc"),
     keys: ["aiEndpoint"],
+    redrawWhen: picturesShown,
     type: "text",
     placeholder: () => "https://…",
     get: (s) => s.aiEndpoint,
@@ -173,6 +177,7 @@ export const IMPORT_SPECS: SettingSpec[] = [
     name: "setAiModel",
     desc: () => tr("setAiModelDesc"),
     keys: ["aiModel"],
+    redrawWhen: picturesShown,
     type: "text",
     placeholder: () => "",
     get: (s) => s.aiModel,

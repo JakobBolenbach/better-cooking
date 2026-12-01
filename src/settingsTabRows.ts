@@ -24,10 +24,15 @@ type Controls<T extends SettingSpec["type"]> = (
 ) => HTMLElement | undefined;
 
 /** What a change does to the other rows: their descriptions are brought up to date, and a row that changes names draws the tab again. */
-const afterChange = (ctx: RowContext, spec: SettingSpec) => (saved: boolean) => {
-  if (!saved) return;
-  ctx.refresh();
-  if (spec.redraw) ctx.redraw();
+const afterChange = (ctx: RowContext, spec: SettingSpec) => {
+  const key = () => spec.redrawWhen?.(ctx.store.settings());
+  const drawn = key();
+  return (saved: boolean, settled = true) => {
+    if (!saved) return;
+    ctx.refresh();
+    // A text field draws the tab again only when it is left (`settled`): a redraw on a key would take the cursor away.
+    if (spec.redraw || (settled && spec.redrawWhen && key() !== drawn)) ctx.redraw();
+  };
 };
 
 const CONTROLS: { [T in SettingSpec["type"]]?: Controls<T> } = {
@@ -62,11 +67,12 @@ const CONTROLS: { [T in SettingSpec["type"]]?: Controls<T> } = {
         .onChange(async (v) => {
           const r = await commitSetting(spec, ctx.store, v);
           if (r.saved) hint.setText("");
-          after(r.saved);
+          after(r.saved, false);
         });
       t.inputEl.addEventListener("change", () => {
         const r = spec.parse(t.getValue(), ctx.store.settings());
         hint.setText(r.ok ? "" : (r.hint ?? ""));
+        if (spec.redrawWhen) after(r.ok);
       });
     });
     return hint;
