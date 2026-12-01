@@ -81,8 +81,11 @@ export function RecipesStep(p: StepProps & { total: number }) {
   const create = async () => {
     if (offer === null) return;
     setBusy(true);
-    if (await h.setFolder(offer, true)) setChosen(offer);
+    const ok = await h.setFolder(offer, true);
+    if (ok) setChosen(offer);
     setBusy(false);
+    // Alone (#219) the folder is saved by this: leave with "Saved."
+    if (ok && p.alone) p.onNext(true);
   };
   return (
     <>

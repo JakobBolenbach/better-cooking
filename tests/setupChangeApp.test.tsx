@@ -205,6 +205,20 @@ describe("one step at a time", () => {
     expect(written(h)).toEqual(["setFolder"]);
     expect(saved()).toBe("Saved.");
   });
+  it("the folder offered for creation is created by its button and leaves with Saved", async () => {
+    const h = page({
+      folders: () => [
+        { path: "Recipes", recipes: 2, exists: true },
+        { path: "Neu", recipes: 0, exists: false },
+      ],
+      createOffer: () => "Neu",
+    });
+    await open(h, "recipes");
+    await click("Change recipe folder");
+    await g.click("Create and use the folder Neu");
+    expect(h.setFolder).toHaveBeenCalledWith("Neu", true);
+    expect(saved()).toBe("Saved.");
+  });
   it("the folder that is set but missing is created with Save", async () => {
     const h = page({
       folderExists: false,

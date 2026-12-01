@@ -34,21 +34,37 @@ const idOf = (spec: SettingSpec) => `rz-set-${spec.id}`;
 const describedBy = (id: string, brief: boolean) => `${brief ? `${id}-d ` : ""}${id}-h`;
 
 /**
- * The text of a field: what is typed (`draft`) until the field is left. It is saved debounced while typing, and at once when the
- * field is left, the page is closed (unmount) or the app goes to the background (`pagehide`, `visibilitychange`), so a draft is not lost.
- * `save` resolves to whether the text was written; a text that was not written stays in the field.
+ * The text of a field: what is typed (`draft`) until the field is left. It is saved debounced while typing (`final` false: a
+ * text that is not valid yet is left alone and only judged when the field is left), and at once when the field is left, the page
+ * is closed (unmount) or the app goes to the background (`pagehide`, `visibilitychange`), so a draft is not lost. `save` resolves
+ * to whether the text was written; a text that was not written stays in the field, and so stays pending for the next flush.
  */
-function useDraft(shown: string, save: (text: string) => Promise<boolean> | boolean) {
+function useDraft(shown: string, save: (text: string, final: boolean) => Promise<boolean> | boolean) {
   const [draft, setDraft] = useState<string | null>(null);
   const pending = useRef<string | null>(null);
   const timer = useRef<number | undefined>(undefined);
+  /** The save that runs now, and the result of the last one: a flush with nothing new answers with these. */
+  const running = useRef<Promise<boolean> | null>(null);
+  const lastOk = useRef(true);
   const saver = useRef(save);
   saver.current = save;
-  const flush = async (): Promise<boolean> => {
+  const flush = async (final = true): Promise<boolean> => {
     window.clearTimeout(timer.current);
     const text = pending.current;
-    pending.current = null;
-    return text === null ? true : await saver.current(text);
+    if (text === null) return running.current ?? lastOk.current;
+    const run = (async () => {
+      try {
+        return await saver.current(text, final);
+      } catch {
+        return false;
+      }
+    })();
+    running.current = run;
+    const ok = await run;
+    if (running.current === run) running.current = null;
+    lastOk.current = ok;
+    if (ok && pending.current === text) pending.current = null;
+    return ok;
   };
   useEffect(() => {
     const away = () => void flush();
@@ -67,7 +83,7 @@ function useDraft(shown: string, save: (text: string) => Promise<boolean> | bool
       setDraft(text);
       pending.current = text;
       window.clearTimeout(timer.current);
-      timer.current = window.setTimeout(() => void flush(), SAVE_AFTER_MS);
+      timer.current = window.setTimeout(() => void flush(false), SAVE_AFTER_MS);
     },
     /** The field was left. */
     leave: async () => {
@@ -100,7 +116,7 @@ function Frame(p: {
       </span>
       {long && (
         <details class="rz-set-mehr">
-          <summary>{tr("settingsMore")}</summary>
+          <summary aria-label={tr("settingsMoreAbout", { name: tr(p.spec.name) })}>{tr("settingsMore")}</summary>
           <p class="rz-leise rz-setup-hinweis">{long}</p>
         </details>
       )}
@@ -194,10 +210,13 @@ function KeyNotice(p: { store: SettingsStore; onSaved: () => void }) {
 function TextField(p: Of<"text">) {
   const id = idOf(p.spec);
   const [hint, setHint] = useState("");
-  const d = useDraft(String(settingValue(p.spec, p.store)), async (text) => {
+  const stored = String(settingValue(p.spec, p.store));
+  const d = useDraft(stored, async (text, final) => {
+    if (text === stored) return true;
     const r = await commitSetting(p.spec, p.store, text);
-    setHint(r.hint ?? "");
-    p.onSaved();
+    // While typing, a text that is not valid yet says nothing; it is judged when the field is left.
+    if (r.saved || final) setHint(r.hint ?? "");
+    if (r.saved) p.onSaved();
     return r.saved;
   });
   return (
@@ -229,7 +248,7 @@ function Lines(p: Of<"lines">) {
   // The warnings are announced when the text is saved, not on every key.
   const [hint, setHint] = useState<string | null>(null);
   const d = useDraft(stored, async (text) => {
-    await commitSetting(p.spec, p.store, text);
+    if (text !== stored) await commitSetting(p.spec, p.store, text);
     setHint(p.spec.hints(p.store, text).join(" "));
     p.onSaved();
     return true;

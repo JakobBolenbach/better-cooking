@@ -65,7 +65,8 @@ const CONTROLS: { [T in SettingSpec["type"]]?: Controls<T> } = {
           after(r.saved);
         });
       t.inputEl.addEventListener("change", () => {
-        void commitSetting(spec, ctx.store, t.getValue()).then((r) => hint.setText(r.hint ?? ""));
+        const r = spec.parse(t.getValue());
+        hint.setText(r.ok ? "" : (r.hint ?? ""));
       });
     });
     return hint;

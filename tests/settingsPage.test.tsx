@@ -306,6 +306,43 @@ describe("short texts and drafts", () => {
   });
 });
 
+describe("an invalid text", () => {
+  it("stays in the field after the debounce and after the field is left, and only then says why", async () => {
+    vi.useFakeTimers();
+    try {
+      const store = fakeStore();
+      await mount(store, { page: "settings" }, { settingsStart: "ai" });
+      await act(() => {
+        const t = field("aiEndpoint") as HTMLInputElement;
+        t.value = "nope";
+        t.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      await act(async () => void (await vi.advanceTimersByTimeAsync(700)));
+      // While typing: not written, nothing said yet, the text stays.
+      expect(store.saves).toEqual([]);
+      expect(g.root.querySelector("#rz-set-aiEndpoint-h")?.textContent).toBe("");
+      expect((field("aiEndpoint") as HTMLInputElement).value).toBe("nope");
+      await act(async () => {
+        field("aiEndpoint").dispatchEvent(new Event("change", { bubbles: true }));
+        field("aiEndpoint").dispatchEvent(new Event("blur"));
+        await vi.advanceTimersByTimeAsync(10);
+      });
+      expect(g.root.querySelector("#rz-set-aiEndpoint-h")?.textContent).toBe(tr("setAiEndpointInvalid"));
+      expect((field("aiEndpoint") as HTMLInputElement).value).toBe("nope");
+      expect(store.saves).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("More names the setting for screen readers", async () => {
+    await mount(fakeStore(), { page: "settings" }, { settingsStart: "look" });
+    const summary = field("palette").closest(".rz-set-feld")!.querySelector("summary")!;
+    expect(summary.getAttribute("aria-label")).toBe("More about Colors");
+    expect(summary.textContent).toBe("More");
+  });
+});
+
 describe("Esc", () => {
   const esc = () =>
     act(
