@@ -17,6 +17,7 @@ import { withoutFirstVersions } from "./improveJobs";
 import { deviceId } from "./importSyncService";
 import { keyOf } from "./source";
 import type { ColorMode, RecipeView, Status, Theme } from "./types";
+import type { Idea } from "./suggestAi";
 import type { AppProps } from "./ui/appProps";
 import { localStore } from "./localStore";
 import { LOCAL_KEYS } from "./localKeys";
@@ -127,6 +128,12 @@ function recipeProps({ v, s, p }: Ctx) {
     },
     canTranslate: p.aiAvailable(),
     cookRead: p.aiAvailable() ? (text: string) => p.readHave(text) : undefined,
+    cookIdeas: p.aiAvailable()
+      ? {
+          suggest: (items: string[], given: string[]) => p.suggestRecipes(items, given),
+          save: (idea: Idea) => p.saveIdea(idea),
+        }
+      : undefined,
     onTranslate: async (path: string, language: string) => {
       const r = s.recipes.find((x) => x.path === path);
       return r ? p.translateRecipe(r, language) : { ok: false };

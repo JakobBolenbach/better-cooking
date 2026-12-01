@@ -37,9 +37,10 @@ import { AI_KEY_HOST_STORAGE, candidateKeyUse, keyOrigin, keyUse, type KeyUse } 
 import { aiKeyNeeded, currentPreset, presetName } from "./aiPresets";
 import type { TestResult } from "./aiTest";
 import type { AiFields } from "./setup";
-import { haveWithAi, testConnection } from "./aiImport";
+import { haveWithAi, suggestWithAi, testConnection } from "./aiImport";
+import type { Idea } from "./suggestAi";
 import { socialRoute } from "./socialFlow";
-import { importRecipe, sendJob, translateRecipe, type SentJob } from "./recipeImport";
+import { importRecipe, saveIdea, sendJob, translateRecipe, type SentJob } from "./recipeImport";
 import { registerCommands } from "./commands";
 import { ImportSync } from "./importSyncService";
 import { ImproveService } from "./improveService";
@@ -268,6 +269,16 @@ export default class BetterCookingPlugin extends Plugin {
   /** "What can I cook?" (#249): the ingredients named in a text, read by the own AI (only on the user's click). */
   readHave(text: string) {
     return haveWithAi(this.ai(), this.aiKey(), text);
+  }
+
+  /** "What can I cook?" (#249, part 2): recipe ideas for what is at home, from the own AI (only on the user's click). */
+  suggestRecipes(items: string[], given: string[]) {
+    return suggestWithAi(this.ai(), this.aiKey(), items, this.noteFormat().lang, given);
+  }
+
+  /** Saves a recipe idea as a new note with the full recipe from the own AI; returns its path. */
+  saveIdea(idea: Idea) {
+    return saveIdea(this, idea);
   }
 
   /** Translates a recipe note with the own AI into a new note; returns its path. */

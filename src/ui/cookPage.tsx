@@ -2,7 +2,8 @@
 // how little is missing (src/cookFromHome.ts), with what is missing and one button that puts the missing items on the
 // shopping list (the recipe page's `onShop`, for the servings the recipe is written for, without what is at home).
 // The user types or dictates free text (#249); what was understood is shown as chips that can be removed. With an own AI
-// set up, "Read with my AI" sends the text to it on a click and its list replaces the chips (src/haveAi.ts). Nothing is
+// set up, "Read with my AI" sends the text to it on a click and its list replaces the chips (src/haveAi.ts), and
+// "Ideas from your AI" (src/ui/cookIdeas.tsx) asks it for recipe ideas for the chips, also on a click. Nothing is
 // stored; the text leaves the device only on that click. Part of the UI from src/ui/App.tsx (Preact), without Obsidian.
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { cookWithItems, prepareRecipes, type CookMatch } from "../cookFromHome";
@@ -11,6 +12,7 @@ import { tr } from "../i18n";
 import type { RecipeView } from "../types";
 import { Icon } from "./icons";
 import { PageTitle } from "./pageTitle";
+import { CookIdeas, type CookIdeasApi } from "./cookIdeas";
 
 /** How many results the page shows; the count above them says when there are more. */
 const SHOWN = 30;
@@ -28,6 +30,8 @@ export function CookPage(p: {
   onShop: (path: string, factor: number, skip: string[]) => void;
   /** Reads the text with the own AI; unset without one (then there is no button). */
   read?: CookRead;
+  /** The ideas of the own AI below the results; unset without one (then there is no section). */
+  ideas?: CookIdeasApi;
   onBack: () => void;
 }) {
   const [input, setInput] = useState("");
@@ -42,6 +46,7 @@ export function CookPage(p: {
   const current = useRef(input);
   current.current = input;
   const field = useRef<HTMLTextAreaElement>(null);
+  const page = useRef<HTMLDivElement>(null);
   const chipList = useRef<HTMLUListElement>(null);
   const focusChip = useRef<number | null>(null);
   const prepared = useMemo(() => prepareRecipes(p.recipes), [p.recipes]);
@@ -92,6 +97,12 @@ export function CookPage(p: {
     setRemoved((r) => new Set(r).add(item.toLowerCase()));
     setSaid(tr("cookRemoved", { name: item }));
   };
+  // The section of ideas lies below up to 30 cards: a link by the count takes the focus there (phone first).
+  const jumpToIdeas = () => {
+    const title = page.current?.querySelector<HTMLElement>("#rz-da-ideen-titel");
+    title?.scrollIntoView({ block: "start" });
+    title?.focus();
+  };
   const readWithAi = async () => {
     if (!p.read || busy || !typed) return;
     setBusy(true);
@@ -108,7 +119,7 @@ export function CookPage(p: {
     } else setError(r.message);
   };
   return (
-    <div class="rz-uebersicht rz-da">
+    <div class="rz-uebersicht rz-da" ref={page}>
       <PageTitle title={tr("pageCook")} onBack={p.onBack} />
       <p class="rz-da-intro">{tr("cookIntro")}</p>
       <label class="rz-feld rz-da-feld">
@@ -171,6 +182,11 @@ export function CookPage(p: {
       <p class="rz-da-zahl" role="status">
         {count}
       </p>
+      {p.ideas && typed && (
+        <button type="button" class="rz-link rz-da-sprung" onClick={jumpToIdeas}>
+          {tr("cookIdeasJump")}
+        </button>
+      )}
       <div class="rz-sr" role="status">
         {said}
       </div>
@@ -206,7 +222,7 @@ export function CookPage(p: {
           );
         })}
       </ul>
-      {/* Part 2 of #249: a section "Suggestions" with recipe ideas of the AI goes here, below the own recipes. */}
+      {p.ideas && <CookIdeas api={p.ideas} items={items} onOpen={p.onRecipe} say={setSaid} />}
     </div>
   );
 }

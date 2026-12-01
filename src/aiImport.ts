@@ -5,7 +5,7 @@ import { requestUrl, type App } from "obsidian";
 import { aiAnswer, aiRequest, material, recipeFromAnswer, rejectsTemperature, type AiSettings } from "./ai";
 import { loadPage, saveRecipe, type Saved } from "./localImport";
 import { findPreviewImage, pageText, type SchemaRecipe } from "./schemaorg";
-import type { NoteFormat } from "./noteFormat";
+import type { NoteFormat, NoteLang } from "./noteFormat";
 import type { Recipe } from "./types";
 import { TRANSLATE_INSTRUCTIONS, translationFromAnswer, translationMaterial } from "./translate";
 import { feedbackPrompt, type FeedbackRequest } from "./feedback";
@@ -14,6 +14,15 @@ import type { KeyUse } from "./aiKeyBinding";
 import { tr } from "./i18n";
 import { HAVE_INSTRUCTIONS, haveFromAnswer, haveMaterial } from "./haveAi";
 import { errorText } from "./failedText";
+import { isSuggested } from "./readWay";
+import {
+  ideasFromAnswer,
+  saveMaterial,
+  SAVE_INSTRUCTIONS,
+  SUGGEST_INSTRUCTIONS,
+  suggestMaterial,
+  type Idea,
+} from "./suggestAi";
 
 export interface AiSource {
   /** Address of a page; its HTML if it was already loaded. */
@@ -155,7 +164,7 @@ export async function translateWithAi(
     format,
     translationOf: original.name,
     language: language.trim(),
-    via: "ai",
+    via: isSuggested(original) ? "suggested" : "ai",
   });
 }
 
@@ -169,4 +178,39 @@ export async function haveWithAi(
   if (!answer.ok) return answer;
   const r = haveFromAnswer(answer.text);
   return "error" in r ? { ok: false, message: r.error } : { ok: true, items: r.items };
+}
+
+/** "What can I cook?" (#249): recipe ideas for the ingredients on hand, without the titles in `given`. Only on a click. */
+export async function suggestWithAi(
+  ai: AiSettings,
+  key: string | null,
+  items: string[],
+  lang: NoteLang,
+  given: string[],
+): Promise<{ ok: true; ideas: Idea[] } | { ok: false; message: string }> {
+  const answer = await ask(ai, key, suggestMaterial(items, lang, given), SUGGEST_INSTRUCTIONS);
+  if (!answer.ok) return answer;
+  const r = ideasFromAnswer(answer.text, items, given);
+  return "error" in r ? { ok: false, message: r.error } : { ok: true, ideas: r.ideas };
+}
+
+/** Asks the AI for the full recipe of one idea and saves it as a new note: no source address, `suggested` (ADR 0008). */
+export async function saveIdeaWithAi(
+  app: App,
+  folder: string,
+  ai: AiSettings,
+  key: string | null,
+  idea: Idea,
+  extraProperties: [string, string][],
+  format: NoteFormat,
+): Promise<Saved | { status: "fehler"; message: string }> {
+  const answer = await ask(ai, key, saveMaterial(idea, format.lang), SAVE_INSTRUCTIONS);
+  if (!answer.ok) return { status: "fehler", message: answer.message };
+  const r = recipeFromAnswer(answer.text, undefined, format.lang);
+  if ("error" in r) return { status: "fehler", message: r.error };
+  // An invented recipe must be one to cook: both parts. No author (the AI is none), no link, no image: only the text.
+  if (!r.recipe.ingredients.length || !r.recipe.steps.length)
+    return { status: "fehler", message: tr("cookIdeaIncomplete") };
+  const recipe = { ...r.recipe, author: undefined, images: [] };
+  return saveRecipe(app, folder, recipe, { extraProperties, format, via: "suggested" });
 }

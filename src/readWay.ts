@@ -5,9 +5,9 @@ import type { Key } from "./i18n";
 /**
  * The values of the field, the same in every language and note format:
  * `page` (the schema.org data of a website, read in the plugin), `rules` (the offline rules for a text or a caption),
- * `ai` (the user's own AI) and `processor` (Claude or the GitHub action).
+ * `ai` (the user's own AI), `processor` (Claude or the GitHub action) and `suggested` (a recipe the own AI invented, #249).
  */
-export const READ_WAYS = ["page", "rules", "ai", "processor"] as const;
+export const READ_WAYS = ["page", "rules", "ai", "processor", "suggested"] as const;
 export type ReadWay = (typeof READ_WAYS)[number];
 
 /** The way from a raw field value; unknown or empty values (another tool, a typo) are no way, and the note keeps them. */
@@ -27,11 +27,19 @@ export function wayOfNote(r: { importVia?: ReadWay; job?: string; importHash?: s
   return r.importVia ?? (r.job?.trim() && !r.importHash?.trim() ? "processor" : undefined);
 }
 
+/**
+ * An invented recipe of the own AI that has no source (ADR 0008, #249). It stays `suggested` whatever later writes
+ * content into it (feedback, an improvement, "Fetch again", a translation): they change the text, never its origin.
+ */
+export const isSuggested = (r: { importVia?: ReadWay; source?: string }): boolean =>
+  r.importVia === "suggested" && !r.source?.trim();
+
 const LABELS: Record<ReadWay, Key> = {
   page: "readPage",
   rules: "readRules",
   ai: "readAi",
   processor: "readProcessor",
+  suggested: "readSuggested",
 };
 
 /** The string key of the line on the recipe page. */
