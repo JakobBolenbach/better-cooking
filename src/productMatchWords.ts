@@ -1,0 +1,52 @@
+// Word lists of the product matcher (issue #238, ADR 0012, src/productMatch.ts): which words of a retailer's product title say nothing
+// (sizes, marketing), which make another product than the plain ingredient (processed forms), and which kinds are kept apart. All
+// entries are written as normal text and folded when the matcher starts (see `wordSet` there). Pure data, no Obsidian.
+
+/** Units and pack words of a size phrase ("2 kg Netz", "6 x 1,5 l", "10er"); the numbers are dropped by their digit. */
+export const SIZE_WORDS = [
+  ...["kg", "g", "mg", "l", "ml", "cl", "dl", "x", "er", "je", "pro", "ca", "ab", "stück", "stk", "st", "pcs"],
+  ...["pck", "pkg", "packung", "beutel", "netz", "dose", "dosen", "glas", "flasche", "becher", "schale"],
+  ...["tray", "schlauch", "kiste", "bund", "kg-netz"],
+];
+
+/** Marketing and filler words of a title that never decide what the product is. */
+export const MARKETING_WORDS = [
+  ...["xxl", "xl", "aktion", "aktionsware", "sorten", "sorte", "verschiedene", "versch", "bio", "frisch", "frische"],
+  ...["regional", "neu", "angebot", "fett", "type", "typ", "klasse", "kl", "handelsklasse", "sparpack", "familienpack"],
+  ...["vorteilspack", "vorratspack", "und", "mit", "in", "aus", "vom", "von", "oder", "original", "organic", "fresh"],
+];
+
+/**
+ * Words that make another product of the ingredient ("Tomaten Mark", "Zwiebel Suppe", "Kartoffel Chips", "Tomaten passiert"):
+ * a product with one of them is rejected unless the item has the word itself.
+ */
+export const PROCESSED_WORDS = [
+  ...["passiert", "gehackt", "getrocknet", "geräuchert", "eingelegt", "püriert", "paniert", "tk", "tiefgekühlt"],
+  ...["gefroren", "frozen", "chips", "pulver", "saft", "mark", "brot", "suppe", "sauce", "soße", "püree", "mus"],
+  ...["konfitüre", "marmelade", "aufstrich", "riegel", "kuchen", "ketchup", "paste", "drink", "brühe", "fond"],
+  ...["extrakt", "essig", "sirup", "gewürz", "gewürzmischung", "dressing", "cracker", "kekse", "ringe", "powder"],
+];
+
+/**
+ * Beginnings of a compound that change the product but keep the head word ("Röstzwiebeln", "Backzucker", "Trockenhefe"): rejected
+ * unless the item has the same beginning.
+ */
+export const PROCESSED_PREFIXES = ["röst", "back", "würz", "trocken", "räucher", "tiefkühl", "gefrier"];
+
+/**
+ * Beginnings of a compound that make a different thing of the head word ("Hafermilch" is no milk, "Erdnussbutter" no butter): rejected
+ * unless the item has the same beginning. Sorts that keep the ingredient ("Weizen", "Gemüse", "Kirsch") are not listed.
+ */
+export const KIND_STEMS = [
+  ...["hafer", "kokos", "erdnuss", "mandel", "soja", "sesam", "trüffel", "ziegen", "schaf", "cashew", "pflanz"],
+  ...["vegan", "kräuter", "knoblauch", "kakao", "schoko", "nuss", "hasel", "butter", "reis", "mais", "kichererbsen"],
+];
+
+/** Kind words of an item ("rote Zwiebeln", "passierte Tomaten"): the product must have the very word, not a compound with it. */
+export const KIND_WORDS = [
+  ...["rot", "gelb", "grün", "weiß", "schwarz", "orange", "braun", "lila", "fest", "festkochend", "vorwiegend"],
+  ...["mehlig", "mehligkochend", "passiert", "gehackt", "stückig", "hell", "dunkel", "mild", "scharf", "süß", "sauer"],
+];
+
+/** Leading ALL-CAPS words of a title that are no brand ("TK Zwiebelringe"). */
+export const CAPS_KEEP = ["TK", "BIO", "XXL", "XL"];
