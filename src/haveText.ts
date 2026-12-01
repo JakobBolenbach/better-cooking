@@ -77,6 +77,8 @@ const NEGATORS = folded(
   ["nothing", "neither", "dont", "doesnt", "havent", "hasnt", "isnt", "arent", "cant", "wont", "nonemore"],
 );
 
+/** "Alles ist alle", "all of it is gone": a summing-up word covers every piece before it, also with "ist"/"is". */
+const SUMMARY = folded(["alles", "beides", "beide", "all", "both", "everything"]);
 /** Words that follow what they cover ("Eier und Milch sind alle", "the eggs are gone"): they cover the pieces before. */
 const AFTER = folded(["aufgebraucht", "verbraucht", "gone", "empty", "finished", "used"]);
 /** The same, but only at the end of a piece, where only small words follow: "Die Milch ist aus", "Eier sind alle", "Milk is out". */
@@ -167,14 +169,16 @@ function kindOf(text: string): {
   much: boolean;
   plural: boolean;
   singular: boolean;
+  summary: boolean;
 } {
   const words = tokensOf(text).map(wordOf);
   const at = words.findIndex((w, i) => MARKERS.has(w) && (!AFTER_END.has(w) || atEnd(words, i)));
   const possession = words.some((w) => POSSESSION.has(w));
   const much = words.some((w) => MUCH.has(w));
   const plural = words.some((w) => BEING_PLURAL.has(w));
-  const singular = words.some((w) => BEING_SINGULAR.has(w));
-  if (at < 0) return { kind: "plain", at, possession, much, plural, singular };
+  const singular = words.some((w) => BEING_SINGULAR.has(w) || w === "fehlt");
+  const summary = words.some((w) => SUMMARY.has(w));
+  if (at < 0) return { kind: "plain", at, possession, much, plural, singular, summary };
   const w = words[at];
   const kind: Kind = WANT.has(w)
     ? "want"
@@ -185,7 +189,7 @@ function kindOf(text: string): {
         : MISSING.has(w)
           ? "missing"
           : "not";
-  return { kind, at, possession, much, plural, singular };
+  return { kind, at, possession, much, plural, singular, summary };
 }
 
 const trimmed = (t: string) => t.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
@@ -245,20 +249,23 @@ function clausePieces(clause: string, out: Piece[]): void {
   let carry = false;
   let withOpen = false;
   for (const text of clause.split(JOIN)) {
-    const { kind, at, possession, much, plural, singular } = kindOf(text);
+    const { kind, at, possession, much, plural, singular, summary } = kindOf(text);
     const named = nameIn(text) !== "";
-    if (kind === "after" && !named) {
+    if (kind === "after" && !named && !summary) {
       for (let j = out.length - 1; j >= 0; j--)
         if (nameIn(out[j].text) !== "") {
           out[j].out = true;
           break;
         }
     } else if (kind === "after" || kind === "missing") {
-      // "Ist alle" is about the piece itself; "sind alle" and "fehlen" reach back over a list, up to a statement of its own.
-      const reach = kind === "missing" || !singular;
+      // "Milch ist alle", "Milch fehlt" are about that one name, but only after a statement of its own in the clause
+      // ("sind noch Eier und Butter, Milch ist alle"); a bare list stays one ("Eier und Milch ist alle", as spoken) and
+      // so does a summing-up word ("beides ist alle"). "Sind alle" and "fehlen" always reach back, up to such a statement.
+      const anchored = out.slice(start).some((p) => p.possession || p.plural);
+      const reach = !(singular && anchored && !summary);
       for (let j = out.length - 1; reach && j >= start && !out[j].possession && !out[j].plural; j--) out[j].out = true;
       // The same thing named in an earlier clause ("... mit Milch kochen, aber Milch ist alle") is gone too.
-      for (const p of out) if (fold(nameIn(p.text)) === fold(nameIn(text))) p.out = true;
+      if (named) for (const p of out) if (fold(nameIn(p.text)) === fold(nameIn(text))) p.out = true;
     }
     const withAt = asking && WITH_WORD.test(` ${text} `) && (kind === "want" || kind === "plain");
     if (withAt) withOpen = true;
