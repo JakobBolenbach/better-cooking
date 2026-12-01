@@ -8,6 +8,7 @@ import { h, render } from "preact";
 import { CookPage } from "../src/ui/cookPage";
 import type { CookIdeasApi } from "../src/ui/cookIdeas";
 import type { Idea } from "../src/suggestAi";
+import { setLanguage } from "../src/i18n";
 import { useGuide } from "./setupHarness";
 
 const g = useGuide();
@@ -201,5 +202,100 @@ describe("ideas from your AI", () => {
     expect(jump.textContent).toBe("Ideas from your AI");
     await act(() => jump.click());
     expect(document.activeElement?.id).toBe("rz-da-ideen-titel");
+  });
+  describe("the question about the cost of pictures (ADR 0013)", () => {
+    const picture = (due: boolean) => {
+      let asked = due;
+      return {
+        question: vi.fn(() => (asked ? { min: 1, max: 4 } : undefined)),
+        answer: vi.fn(async () => {
+          asked = false;
+        }),
+      };
+    };
+    const open = async (api: Partial<CookIdeasApi>) => {
+      const m = await mount(api);
+      await type("cream");
+      await g.click("Suggest recipes");
+      return m;
+    };
+    it("asks before the first save, names the price and saves nothing until it is answered", async () => {
+      const pic = picture(true);
+      const { full } = await open({ picture: pic });
+      await act(() => g.root.querySelectorAll<HTMLButtonElement>(".rz-da-idee button")[0].click());
+      expect(g.root.querySelector(".rz-da-frage")?.textContent).toContain("about 1 to 4 cents");
+      expect(full.save).not.toHaveBeenCalled();
+      expect(pic.answer).not.toHaveBeenCalled();
+    });
+    it("names the price in German in a German interface, from the numbers of the preset", async () => {
+      const { full } = await open({ picture: picture(true) });
+      setLanguage("de");
+      try {
+        await act(() => g.root.querySelectorAll<HTMLButtonElement>(".rz-da-idee button")[0].click());
+        const text = g.root.querySelector(".rz-da-frage")?.textContent ?? "";
+        expect(text).toContain("etwa 1 bis 4 Cent pro Bild");
+        expect(text).not.toContain(" to ");
+        expect(full.save).not.toHaveBeenCalled();
+      } finally {
+        setLanguage("en");
+      }
+    });
+    it("remembers yes and saves; later saves do not ask again", async () => {
+      const pic = picture(true);
+      const { full } = await open({ picture: pic });
+      await act(() => g.root.querySelectorAll<HTMLButtonElement>(".rz-da-idee button")[0].click());
+      await act(() => g.root.querySelectorAll<HTMLButtonElement>(".rz-da-frage button")[0].click());
+      await act(async () => undefined);
+      expect(pic.answer).toHaveBeenCalledWith(true);
+      expect(full.save).toHaveBeenCalledTimes(1);
+      expect(g.root.querySelector(".rz-da-frage")).toBeNull();
+    });
+    it("remembers no and still saves the recipe", async () => {
+      const pic = picture(true);
+      const { full } = await open({ picture: pic });
+      await act(() => g.root.querySelectorAll<HTMLButtonElement>(".rz-da-idee button")[0].click());
+      await act(() => g.root.querySelectorAll<HTMLButtonElement>(".rz-da-frage button")[1].click());
+      await act(async () => undefined);
+      expect(pic.answer).toHaveBeenCalledWith(false);
+      expect(full.save).toHaveBeenCalledTimes(1);
+    });
+    it("a provider change while the question stands: the new price is shown and the answer is not taken yet", async () => {
+      let range = { min: 1, max: 4 };
+      const pic = { question: vi.fn(() => range), answer: vi.fn(async () => undefined) };
+      const { full } = await open({ picture: pic });
+      await act(() => g.root.querySelectorAll<HTMLButtonElement>(".rz-da-idee button")[0].click());
+      range = { min: 4, max: 19 };
+      await act(() => g.root.querySelectorAll<HTMLButtonElement>(".rz-da-frage button")[0].click());
+      expect(g.root.querySelector(".rz-da-frage")?.textContent).toContain("about 4 to 19 cents");
+      // Told to screen readers too: the new price is announced, and the group is described by the paragraph with the price.
+      expect(g.text()).toContain("The price has changed, about 4 to 19 cents per picture.");
+      const group = g.root.querySelector(".rz-da-frage")!;
+      expect(g.root.querySelector(`#${group.getAttribute("aria-describedby")}`)?.textContent).toContain(
+        "4 to 19 cents",
+      );
+      expect(pic.answer).not.toHaveBeenCalled();
+      expect(full.save).not.toHaveBeenCalled();
+      await act(() => g.root.querySelectorAll<HTMLButtonElement>(".rz-da-frage button")[0].click());
+      await act(async () => undefined);
+      expect(pic.answer).toHaveBeenCalledWith(true);
+      expect(full.save).toHaveBeenCalledTimes(1);
+    });
+    it("a provider that cannot make pictures any more: no answer is stored, the recipe is saved", async () => {
+      let due: { min: number; max: number } | undefined = { min: 1, max: 4 };
+      const pic = { question: vi.fn(() => due), answer: vi.fn(async () => undefined) };
+      const { full } = await open({ picture: pic });
+      await act(() => g.root.querySelectorAll<HTMLButtonElement>(".rz-da-idee button")[0].click());
+      due = undefined;
+      await act(() => g.root.querySelectorAll<HTMLButtonElement>(".rz-da-frage button")[0].click());
+      await act(async () => undefined);
+      expect(pic.answer).not.toHaveBeenCalled();
+      expect(full.save).toHaveBeenCalledTimes(1);
+    });
+    it("does not ask when the question is not due", async () => {
+      const { full } = await open({ picture: picture(false) });
+      await act(() => g.root.querySelectorAll<HTMLButtonElement>(".rz-da-idee button")[0].click());
+      expect(g.root.querySelector(".rz-da-frage")).toBeNull();
+      expect(full.save).toHaveBeenCalledTimes(1);
+    });
   });
 });

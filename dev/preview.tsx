@@ -384,9 +384,21 @@ function views(): RecipeView[] {
       ...(path === improvePath() ? { improvement: q.has("wartend") ? ("waiting" as const) : ("ready" as const) } : {}),
       // ?verwaist=abweichend|wartet: the Focaccia carries the job ID "rz-alt" that the card's note carried (#221).
       ...(q.has("verwaist") && path === focaccia() ? { job: "rz-alt" } : {}),
+      // ?bildnachweis=ki|foto: the line under the cover of a recipe saved from an AI idea (#267).
+      ...(q.has("bildnachweis")
+        ? {
+            coverCredit:
+              q.get("bildnachweis") === "foto"
+                ? "Foto: „Tomatensuppe“ von Jane Doe, [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/), [Quelle](https://www.flickr.com/photos/x/1) (Openverse)"
+                : "Bild von deiner KI erzeugt (gpt-image-2), kein Foto des echten Gerichts.",
+          }
+        : {}),
       ...(q.has("quellenlos") ? { source: undefined } : {}),
       ...assumptionsOf(text, DEFAULT_FORMAT),
-      imageSrc: imageUrl(r.image),
+      // ?bildnachweis: a bright sample picture (light is the hard case for the line over it).
+      imageSrc: q.has("bildnachweis")
+        ? `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800"><rect width="1200" height="800" fill="#f4ecd8"/><circle cx="600" cy="400" r="260" fill="#fff"/></svg>')}`
+        : imageUrl(r.image),
       imageSrcs: r.images.map(imageUrl).filter((x): x is string => !!x),
       timelineSvg: r.timeline ? fixture.svg[r.timeline] : undefined,
     };

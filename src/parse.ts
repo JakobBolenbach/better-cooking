@@ -9,6 +9,7 @@ import { listEntries, withoutHint } from "./listEntries";
 export { BULLET, CHECKBOX, NUMBERED, listEntries, withoutHint } from "./listEntries";
 export type { ListEntry, ListKind } from "./listEntries";
 import { readWayFrom } from "./readWay";
+import { creditAfterImage } from "./coverCredit";
 import type { Recipe, Step, Attempt, IngredientGroup } from "./types";
 import {
   FIELD_PRESETS,
@@ -210,6 +211,8 @@ export function parseRecipe(path: string, text: string, modified = 0, fields: Fi
   }
 
   const headerImage = embeds(header).find((b) => !/\.svg$/i.test(b));
+  const coverName = linkTarget(str(get("image"))) ?? headerImage;
+  const creditOf = creditAfterImage(header, coverName);
   const timeline = embeds(parts.get("ablauf")).find((b) => /\.svg$/i.test(b));
   const result = str(get("yield"));
   const servingsNumber = number(get("servings"));
@@ -239,6 +242,7 @@ export function parseRecipe(path: string, text: string, modified = 0, fields: Fi
     job,
     created: str(get("created")),
     image: linkTarget(str(get("image"))) ?? headerImage,
+    ...(creditOf ? { coverCredit: creditOf } : {}),
     ...(str(get("translationOf")) ? { translationOf: linkTarget(str(get("translationOf"))) } : {}),
     ...(str(get("language")) ? { language: str(get("language")) } : {}),
     timeline,
