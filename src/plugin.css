@@ -1468,7 +1468,7 @@ settings:
   line-clamp: 3;
   overflow: hidden;
 }
-@media (max-width: 600px) {
+@container rz (max-width: 600px) {
   /* A narrow screen: the line sits under the picture, not over it, and shows in full. */
   .rz-held-bild:has(.rz-bildnachweis) {
     aspect-ratio: auto;

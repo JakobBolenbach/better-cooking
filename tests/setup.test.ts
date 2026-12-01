@@ -126,11 +126,20 @@ describe("the AI draft", () => {
     aiEndpoint: "https://api.openai.com/v1",
     aiModel: "mine",
   };
-  const mistral = presetSettings(presetById("mistral")!) as AiFields;
+  const {
+    aiPictures: _p,
+    aiImageModel: _m,
+    ...mistral
+  } = presetSettings(presetById("mistral")!) as AiFields & Record<string, string>;
 
   it("another provider brings its address and suggested model, like the settings tab", () => {
     expect(aiCandidate(openai, { preset: "mistral" })).toEqual(mistral);
-    expect(aiPresetWrite(openai, { preset: "mistral" })).toEqual(mistral);
+    expect(aiPresetWrite(openai, { preset: "mistral" })).toEqual({ ...mistral, aiPictures: "ask", aiImageModel: "" });
+  });
+  it("another provider starts the picture consent and image model over (#267: the price and the model were the old one's)", () => {
+    const write = aiPresetWrite(openai, { preset: "gemini" });
+    expect(write).toMatchObject({ aiPreset: "gemini", aiPictures: "ask", aiImageModel: "" });
+    expect(aiPresetWrite(openai, { preset: "openai", model: "other" })).not.toHaveProperty("aiPictures");
   });
   it("a typed model wins for every provider (#218: the guide fills the field with the suggestion)", () => {
     expect(aiCandidate(openai, { preset: "mistral", model: "typed" }).aiModel).toBe("typed");

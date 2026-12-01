@@ -1,7 +1,7 @@
 // The first-start guide (#195), pure rules: when it is due, which way of importing the settings mean, which settings a
 // choice writes and which steps the guide has. Tests in tests/setup.test.ts. The page is src/ui/setupPage.tsx, what it
 // writes is src/setupService.ts.
-import { currentPreset, presetById, OTHER_PRESET } from "./aiPresets";
+import { currentPreset, presetById, OTHER_PRESET, PICTURE_RESET } from "./aiPresets";
 import type { AiProvider } from "./ai";
 import type { Processor, Ready } from "./processor";
 
@@ -101,10 +101,14 @@ export function aiCandidate(s: AiFields, draft: Pick<AiDraft, "preset" | "model"
     : { aiPreset: preset.id, aiProvider: preset.provider, aiEndpoint: preset.endpoint, aiModel: model };
 }
 
-/** What has to be written for the draft (null: nothing): a changed provider writes all four fields, the same one only a changed model. */
-export function aiPresetWrite(s: AiFields, draft: Pick<AiDraft, "preset" | "model">): Partial<AiFields> | null {
+/** What has to be written for the draft (null: nothing): a changed provider writes all four fields and starts the picture settings over (consent and image model), the same one only a changed model. */
+export function aiPresetWrite(
+  s: AiFields,
+  draft: Pick<AiDraft, "preset" | "model">,
+): (Partial<AiFields> & Partial<typeof PICTURE_RESET>) | null {
   const c = aiCandidate(s, draft);
-  if (c.aiPreset !== s.aiPreset || c.aiProvider !== s.aiProvider || c.aiEndpoint !== s.aiEndpoint) return { ...c };
+  if (c.aiPreset !== s.aiPreset || c.aiProvider !== s.aiProvider || c.aiEndpoint !== s.aiEndpoint)
+    return { ...c, ...PICTURE_RESET };
   return c.aiModel === s.aiModel ? null : { aiModel: c.aiModel };
 }
 

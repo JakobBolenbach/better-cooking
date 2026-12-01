@@ -156,13 +156,21 @@ export function aiKeyNeeded(s: { aiProvider: AiProvider; aiEndpoint: string }): 
   return p.id === OTHER_PRESET ? !(s.aiProvider === "openai" && !!s.aiEndpoint.trim()) : p.needsKey;
 }
 
+/**
+ * The picture settings a provider change starts over with (ADR 0013): the consent was given for one provider's price and
+ * the image model belongs to its images endpoint, so neither carries over. The empty model means "the preset's own".
+ */
+export const PICTURE_RESET = { aiPictures: "ask", aiImageModel: "" } as const;
+
 /** The settings a preset fills. "Other" changes nothing but the choice (the user's own values stay). */
 export function presetSettings(
   p: AiPreset,
-): { aiPreset: string } | { aiPreset: string; aiProvider: AiProvider; aiEndpoint: string; aiModel: string } {
+):
+  | { aiPreset: string }
+  | ({ aiPreset: string; aiProvider: AiProvider; aiEndpoint: string; aiModel: string } & typeof PICTURE_RESET) {
   return p.id === OTHER_PRESET
     ? { aiPreset: p.id }
-    : { aiPreset: p.id, aiProvider: p.provider, aiEndpoint: p.endpoint, aiModel: p.model };
+    : { aiPreset: p.id, aiProvider: p.provider, aiEndpoint: p.endpoint, aiModel: p.model, ...PICTURE_RESET };
 }
 
 /** Every address a preset can reach (for the README's list of network use). */

@@ -42,6 +42,8 @@ describe("presets (#197)", () => {
       aiProvider: "openai",
       aiEndpoint: "https://api.mistral.ai/v1",
       aiModel: "mistral-small-latest",
+      aiPictures: "ask",
+      aiImageModel: "",
     });
     expect(presetSettings(presetById("other")!)).toEqual({ aiPreset: "other" });
   });
