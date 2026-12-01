@@ -193,12 +193,23 @@ describe("mode at most", () => {
     expect(r.best?.stores).toHaveLength(2);
     expect(r.best?.missing).toHaveLength(1);
   });
-  it("counts a missing item at its cheapest price elsewhere (ADR 0012)", () => {
+  it("ranks fewer missing items first, even when the plan costs more", () => {
+    // neither store sells both: only B (bread 1.5, milk missing at 1) would total 2.5, A + B totals 1 + 1.5 + 5 = 7.5
     const p = [price("milch", "a", 1), price("brot", "b", 1.5)];
-    const r = planShopping([milk, bread], shops, p, atMost({ settings: { perStoreCost: 5 } }));
-    // both stores: 2.5 + 5 = 7.5; only A: 1 + 1.5 missing = 2.5 (a missing item still counts at its price elsewhere)
+    const r = planShopping([milk, bread], [A, B], p, atMost({ settings: { perStoreCost: 5 } }));
+    expect(r.best?.stores.map((s) => s.id)).toEqual(["a", "b"]);
+    expect(r.best?.missing).toEqual([]);
+  });
+  it("does not let a store that skips an item beat one that covers everything", () => {
+    const p = [price("milch", "a", 1), price("brot", "a", 3), price("brot", "b", 1.5)];
+    const r = planShopping([milk, bread], [A, B], p, atMost());
+    expect(r.best?.stores.map((s) => s.id)).toEqual(["a"]); // B alone is cheaper in total but misses milk
+    expect(r.best?.missing).toEqual([]);
+  });
+  it("counts missing items at their cheapest price elsewhere among plans with equally many missing", () => {
+    const p = [price("milch", "a", 1), price("brot", "b", 1.5)];
+    const r = planShopping([milk, bread], [A, B], p, atMost({ settings: { maxStores: 1 } }));
     expect(r.best?.stores.map((s) => s.id)).toEqual(["a"]);
-    expect(r.best?.missing).toEqual(["brot"]);
     expect(r.best?.missingCost).toBe(1.5);
   });
   it("counts a missing item nobody sells at 2 EUR and lists it", () => {

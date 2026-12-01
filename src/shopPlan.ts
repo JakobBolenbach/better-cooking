@@ -4,7 +4,8 @@
 // Total = prices + travel + cost per extra store + missing items. The first visited store is free of the per-store cost.
 // Travel counts only when EVERY candidate store has a one-way distance (km, doubled for there and back, times the cost per km);
 // otherwise it is ignored for all and the result names the stores without distance. No coordinates, no home, no routes.
-// Missing items are listed and counted at their cheapest known price elsewhere (else 2 EUR), so skipping items never wins.
+// Missing items are listed. Plans rank by the number of missing items first (fewer always wins), then by total; the missing items
+// count at their cheapest known price elsewhere (else 2 EUR) so totals of plans with equally many missing stay comparable.
 // Limit: at most MAX_STORES (8) candidate stores are tried as sets; the ones with most prices for the list stay (see candidates).
 // Prices, offers and brands are filtered in src/shopPrices.ts. Tested in tests/shopPlan.test.ts.
 
@@ -126,9 +127,9 @@ function* combinations(n: number, k: number, from = 0, acc: number[] = []): Gene
   for (let i = from; i <= n - (k - acc.length); i++) yield* combinations(n, k, i + 1, [...acc, i]);
 }
 
-/** Better = a lower total; on equal totals fewer missing items; otherwise the earlier plan stays (fewer stores, then store order). */
+/** Better = fewer missing items, then a lower total; otherwise the earlier plan stays (fewer stores, then store order). */
 const better = (a: ShopPlan, b: ShopPlan | null): boolean =>
-  !b || a.total < b.total - EPS || (Math.abs(a.total - b.total) <= EPS && a.missing.length < b.missing.length);
+  !b || a.missing.length < b.missing.length || (a.missing.length === b.missing.length && a.total < b.total - EPS);
 
 interface Context {
   items: ShopItem[];

@@ -76,7 +76,9 @@ What the plugin writes in this note: the store sections and their two lines when
 - **Chosen stores:** the user picks the stores; the result says what to buy where (each item at its cheapest chosen store). A store with nothing to buy shows "nothing to buy here" and costs nothing.
 - **Cheapest with at most N stores:** every set of up to N stores is tried and the plans are ranked by total cost; the view shows what an extra store saves.
 
-Items no store of the plan sells are listed as missing. In the ranking they count at their cheapest known price elsewhere, or 2 EUR if no price is known, so a plan is not cheaper just because it skips items.
+Items no store of the plan sells are listed as missing. Plans rank by the number of missing items first (fewer always wins), then by total cost. Missing items still count in the total at their cheapest known price elsewhere, or 2 EUR if no price is known, so totals of plans with equally many missing items stay comparable.
+
+_Amended 01.12.2026: missing items rank first, found while implementing (#241)._
 
 Settings, all adjustable: maximum number of stores (default 3), cost per extra store (default 2 EUR), cost per km (default 0.30 EUR), brand "any" or "same", with or without app-only prices, age after which a regular price is marked old (default 90 days). **Travel counts only when every candidate store has a distance**: the entered one-way km is doubled (there and back) and multiplied by the cost per km, store by store. Otherwise travel is ignored for all stores and the plan says "no distances: ranked by prices and per-store cost". No coordinates, no home position, no routes: the owner wants no exact location.
 
@@ -109,7 +111,7 @@ These stand until the owner says otherwise.
 
 - "As few stores as possible" is read as: the cheapest plan with at most N stores (default 3); the cost per store makes fewer stores win.
 - Travel counts only when every candidate store has a distance; otherwise it is ignored for all.
-- Missing items are weighted in the ranking as described under the planner.
+- Plans with fewer missing items always rank first, then by total; missing items are weighted in the total as described under the planner (amended 01.12.2026).
 - The cards live in a separate note, not in "Stores".
 - The first store is free of the per-store cost; defaults 2 EUR per extra store and 0.30 EUR per km.
 - A regular price is marked old after 90 days.
