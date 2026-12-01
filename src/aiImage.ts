@@ -67,6 +67,10 @@ export function pictureQuestion(ai: AiSettings, mode: AiPictures): { min: number
   return support && { min: support.cents[0], max: support.cents[1] };
 }
 
+/** The price of the cost question as words: one number, or "min to max". */
+export const priceText = (due: { min: number; max: number }): string =>
+  due.min === due.max ? String(due.min) : tr("picPriceRange", { min: due.min, max: due.max });
+
 /** The picture's size on OpenAI: landscape, the shape of a recipe card's cover. */
 const OPENAI_SIZE = "1536x1024";
 

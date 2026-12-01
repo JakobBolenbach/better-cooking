@@ -14,6 +14,7 @@ export const pictureDe = {
   cookPicTitle: "Ein Bild für deine Rezepte?",
   cookPicAsk:
     "Deine KI kann zu jedem Rezept, das du speicherst, auch ein Bild erzeugen. Das ist eine weitere Anfrage an deinen Anbieter, etwa {price} Cent pro Bild, die er dir berechnet. Du kannst das in den Einstellungen ändern.",
+  cookPicChanged: "Der Preis hat sich geändert, jetzt etwa {price} Cent pro Bild. Bitte lies die Frage noch einmal.",
   cookPicYes: "Ja, Bilder erzeugen",
   cookPicNo: "Nein, freie Fotos oder Zeichnungen nehmen",
   setAiPictures: "Bilder von deiner KI",

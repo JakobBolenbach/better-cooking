@@ -16,6 +16,7 @@ export const pictureEn: Record<keyof typeof pictureDe, string> = {
   cookPicTitle: "A picture for your recipes?",
   cookPicAsk:
     "Your AI can also make a picture for each recipe you save. That is one more request to your provider, about {price} cents each, billed to you. You can change this in the settings.",
+  cookPicChanged: "The price has changed, about {price} cents per picture. Please read the question again.",
   cookPicYes: "Yes, make pictures",
   cookPicNo: "No, use free photos or drawings",
   setAiPictures: "Pictures from your AI",

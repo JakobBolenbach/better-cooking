@@ -8,6 +8,7 @@ import {
   imageSupport,
   pictureChoice,
   pictureQuestion,
+  priceText,
   pictureWrite,
   pictureSettings,
 } from "../src/aiImage";
@@ -160,5 +161,14 @@ describe("the settings", () => {
     expect(pictureQuestion(openai, "on")).toBeUndefined();
     expect(pictureQuestion(openai, "off")).toBeUndefined();
     expect(pictureQuestion({ provider: "anthropic", endpoint: "", model: "m" }, "ask")).toBeUndefined();
+  });
+
+  describe("priceText", () => {
+    it("names one number or a range, in the language of the interface", () => {
+      expect(priceText({ min: 4, max: 4 })).toBe("4");
+      expect(priceText({ min: 1, max: 4 })).toBe("1 to 4");
+      setLanguage("de");
+      expect(priceText({ min: 1, max: 4 })).toBe("1 bis 4");
+    });
   });
 });

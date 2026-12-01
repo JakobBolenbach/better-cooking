@@ -3,22 +3,20 @@
 // suggestions" asks for three more and names the titles already given. "Save as recipe" asks for the full recipe and
 // creates a note (marked as made by the AI, without a source address) that opens. Nothing is stored here; the answers
 // are untrusted data and arrive cut down and as plain text (src/suggestAi.ts).
+import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { readingKey } from "../haveCompare";
 import { tr } from "../i18n";
 import type { Idea } from "../suggestAi";
+import { PictureQuestion, usePictureQuestion, type PictureApi } from "./cookPictureQuestion";
 
 /** What the host gives the section: the own AI's two requests. */
 export interface CookIdeasApi {
   suggest: (items: string[], given: string[]) => Promise<{ ok: true; ideas: Idea[] } | { ok: false; message: string }>;
   /** Saves an idea as a recipe note; the path of the new note. */
   save: (idea: Idea) => Promise<{ ok: boolean; message?: string; path?: string }>;
-  /** Pictures from the own AI (ADR 0013): the question about the cost before the first one, and the answer to remember. */
-  picture?: {
-    /** The price to name, when the question is due (the provider can make pictures and the user has not answered); else undefined. */
-    question: () => { min: number; max: number } | undefined;
-    answer: (on: boolean) => Promise<void>;
-  };
+  /** Pictures from the own AI (ADR 0013): the question about the cost before the first one. */
+  picture?: PictureApi;
 }
 
 export function CookIdeas(p: {
@@ -73,40 +71,6 @@ export function CookIdeas(p: {
       p.say(tr(r.ideas.length === 1 ? "cookIdeasDoneOne" : "cookIdeasDone", { n: r.ideas.length }));
     } else setError(r.message);
   };
-  // The cost question before the first picture: it stands under the idea that was clicked until it is answered.
-  const [asking, setAsking] = useState<{ idea: Idea; n: number; price: string } | null>(null);
-  const questionRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (asking) questionRef.current?.focus();
-  }, [asking]);
-  useEffect(() => setAsking(null), [key]);
-  /** The price to name now: the provider can change in the settings while the question stands, so it is asked for again. */
-  const priceNow = () => {
-    const due = p.api.picture?.question();
-    return due && (due.min === due.max ? String(due.min) : tr("picPriceRange", { min: due.min, max: due.max }));
-  };
-  const save = async (idea: Idea, n: number) => {
-    if (lock.current) return;
-    const price = priceNow();
-    if (price) {
-      setAsking({ idea, n, price });
-      return;
-    }
-    await write(idea, n);
-  };
-  const answer = async (on: boolean) => {
-    if (!asking || lock.current) return;
-    const { idea, n } = asking;
-    const price = priceNow();
-    if (price && price !== asking.price) {
-      // Another provider since the question was shown: the answer would count for a price the user has not seen.
-      setAsking({ idea, n, price });
-      return;
-    }
-    setAsking(null);
-    if (price) await p.api.picture?.answer(on).catch(() => undefined);
-    await write(idea, n);
-  };
   const write = async (idea: Idea, n: number) => {
     if (lock.current) return;
     lock.current = true;
@@ -121,6 +85,7 @@ export function CookIdeas(p: {
       p.onOpen(r.path);
     } else setError(r.message ?? tr("cookAiFailed"));
   };
+  const q = usePictureQuestion({ picture: p.api.picture, locked: () => lock.current, write, say: p.say, reset: key });
   const working = busy || saving !== null;
   return (
     <section class="rz-da-ideen" aria-labelledby="rz-da-ideen-titel">
@@ -148,45 +113,58 @@ export function CookIdeas(p: {
       )}
       <ul class="rz-da-liste">
         {ideas.map((idea, n) => (
-          <li key={`${n}-${idea.title}`} class="rz-da-karte rz-da-idee">
-            <strong id={`rz-da-idee-${n}`} class="rz-da-titel-text">
-              {idea.title}
-            </strong>
-            {idea.description && <span class="rz-da-beschr">{idea.description}</span>}
-            <span class="rz-da-stand">
-              {idea.uses.length ? tr("cookIdeaUses", { list: idea.uses.join(", ") }) : tr("cookIdeaUsesNone")}
-            </span>
-            <span class="rz-da-fehlt">
-              {idea.missing.length ? tr("cookMissing", { list: idea.missing.join(", ") }) : tr("cookAll")}
-            </span>
-            <div class="rz-da-aktion">
-              <button
-                type="button"
-                class="rz-knopf rz-knopf-klein"
-                aria-describedby={`rz-da-idee-${n}`}
-                aria-disabled={working}
-                onClick={() => void save(idea, n)}
-              >
-                {saving === n ? tr("cookIdeaSaving") : tr("cookIdeaSave")}
-              </button>
-            </div>
-            {asking?.n === n && (
-              <div class="rz-da-frage" role="group" tabIndex={-1} ref={questionRef} aria-labelledby={`rz-da-bild-${n}`}>
-                <strong id={`rz-da-bild-${n}`}>{tr("cookPicTitle")}</strong>
-                <p class="rz-leise">{tr("cookPicAsk", { price: asking.price })}</p>
-                <div class="rz-da-aktion">
-                  <button type="button" class="rz-knopf rz-knopf-klein" onClick={() => void answer(true)}>
-                    {tr("cookPicYes")}
-                  </button>
-                  <button type="button" class="rz-knopf rz-knopf-klein" onClick={() => void answer(false)}>
-                    {tr("cookPicNo")}
-                  </button>
-                </div>
-              </div>
+          <IdeaCard
+            key={`${n}-${idea.title}`}
+            idea={idea}
+            n={n}
+            working={working}
+            saving={saving === n}
+            onSave={() => void q.request(idea, n)}
+          >
+            {q.asking?.n === n && (
+              <PictureQuestion n={n} price={q.asking.price} answer={(on) => void q.answer(on)} innerRef={q.ref} />
             )}
-          </li>
+          </IdeaCard>
         ))}
       </ul>
     </section>
+  );
+}
+
+/** One idea: its title, what it uses and what is missing, and the button that saves it (the cost question stands below). */
+function IdeaCard(p: {
+  idea: Idea;
+  n: number;
+  working: boolean;
+  saving: boolean;
+  onSave: () => void;
+  children?: ComponentChildren;
+}) {
+  const { idea, n } = p;
+  return (
+    <li class="rz-da-karte rz-da-idee">
+      <strong id={`rz-da-idee-${n}`} class="rz-da-titel-text">
+        {idea.title}
+      </strong>
+      {idea.description && <span class="rz-da-beschr">{idea.description}</span>}
+      <span class="rz-da-stand">
+        {idea.uses.length ? tr("cookIdeaUses", { list: idea.uses.join(", ") }) : tr("cookIdeaUsesNone")}
+      </span>
+      <span class="rz-da-fehlt">
+        {idea.missing.length ? tr("cookMissing", { list: idea.missing.join(", ") }) : tr("cookAll")}
+      </span>
+      <div class="rz-da-aktion">
+        <button
+          type="button"
+          class="rz-knopf rz-knopf-klein"
+          aria-describedby={`rz-da-idee-${n}`}
+          aria-disabled={p.working}
+          onClick={p.onSave}
+        >
+          {p.saving ? tr("cookIdeaSaving") : tr("cookIdeaSave")}
+        </button>
+      </div>
+      {p.children}
+    </li>
   );
 }

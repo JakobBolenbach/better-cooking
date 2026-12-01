@@ -267,6 +267,12 @@ describe("ideas from your AI", () => {
       range = { min: 4, max: 19 };
       await act(() => g.root.querySelectorAll<HTMLButtonElement>(".rz-da-frage button")[0].click());
       expect(g.root.querySelector(".rz-da-frage")?.textContent).toContain("about 4 to 19 cents");
+      // Told to screen readers too: the new price is announced, and the group is described by the paragraph with the price.
+      expect(g.text()).toContain("The price has changed, about 4 to 19 cents per picture.");
+      const group = g.root.querySelector(".rz-da-frage")!;
+      expect(g.root.querySelector(`#${group.getAttribute("aria-describedby")}`)?.textContent).toContain(
+        "4 to 19 cents",
+      );
       expect(pic.answer).not.toHaveBeenCalled();
       expect(full.save).not.toHaveBeenCalled();
       await act(() => g.root.querySelectorAll<HTMLButtonElement>(".rz-da-frage button")[0].click());
