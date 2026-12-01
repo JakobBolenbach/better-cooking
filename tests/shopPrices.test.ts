@@ -1,16 +1,17 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_SHOP_SETTINGS,
-  cheapestPerStore,
+  usablePrices,
   isoDay,
+  priceForNeed,
   priceOld,
   priceUsable,
   resolveSettings,
   sameBrand,
 } from "../src/shopPrices";
-import type { ShopPrice } from "../src/shopPrices";
+import type { PriceRow } from "../src/shopPrices";
 
-const p = (extra: Partial<ShopPrice> = {}): ShopPrice => ({ item: "milch", store: "a", price: 1, ...extra });
+const p = (extra: Partial<PriceRow> = {}): PriceRow => ({ item: "milch", store: "a", price: 1, ...extra });
 const TODAY = "2026-12-01";
 
 describe("settings", () => {
@@ -43,7 +44,8 @@ describe("dates", () => {
   it("reads only real ISO days", () => {
     expect(isoDay("2026-12-01")).not.toBeNull();
     expect(isoDay("2026-02-30")).toBeNull();
-    expect(isoDay("01.12.2026")).toBeNull();
+    expect(isoDay("01.12.2026")).toBe(isoDay("2026-12-01"));
+    expect(isoDay("tomorrow")).toBeNull();
     expect(isoDay(undefined)).toBeNull();
   });
   it("counts an offer only within from..until, both days included", () => {
@@ -62,6 +64,12 @@ describe("dates", () => {
     expect(priceUsable(p({ until: "soon" }), TODAY)).toBe(false);
     expect(priceUsable(p({ until: "2026-12-07" }), "today")).toBe(false);
   });
+  it("ages an offer with a start but no end like a regular price, from Seen or else from its start", () => {
+    expect(priceOld(p({ from: "2026-01-01", seen: "2026-11-20" }), TODAY, 90)).toBe(false);
+    expect(priceOld(p({ from: "2026-01-01", seen: "2026-01-05" }), TODAY, 90)).toBe(true);
+    expect(priceOld(p({ from: "2026-01-01" }), TODAY, 90)).toBe(true);
+    expect(priceOld(p({ from: "2026-11-01" }), TODAY, 90)).toBe(false);
+  });
   it("marks a regular price old after the given days, never an offer", () => {
     expect(priceOld(p({ seen: "2026-09-02" }), TODAY, 90)).toBe(false); // exactly 90 days
     expect(priceOld(p({ seen: "2026-09-01" }), TODAY, 90)).toBe(true);
@@ -71,10 +79,10 @@ describe("dates", () => {
   });
 });
 
-describe("cheapestPerStore", () => {
+describe("usablePrices", () => {
   const s = resolveSettings();
   it("takes the cheapest usable price per store", () => {
-    const m = cheapestPerStore(
+    const m = usablePrices(
       { key: "milch" },
       [p({ price: 1.5 }), p({ price: 1.1, until: "2026-11-01" }), p({ price: 1.2 }), p({ store: "b", price: 3 })],
       s,
@@ -85,25 +93,52 @@ describe("cheapestPerStore", () => {
   });
   it("skips app-only prices when asked to", () => {
     const prices = [p({ price: 1, appOnly: true }), p({ price: 2 })];
-    expect(cheapestPerStore({ key: "milch" }, prices, s, TODAY).get("a")?.price).toBe(1);
+    expect(usablePrices({ key: "milch" }, prices, s, TODAY).get("a")?.price).toBe(1);
     expect(
-      cheapestPerStore({ key: "milch" }, prices, resolveSettings({ includeAppOnly: false }), TODAY).get("a")?.price,
+      usablePrices({ key: "milch" }, prices, resolveSettings({ includeAppOnly: false }), TODAY).get("a")?.price,
     ).toBe(2);
   });
   it("with brand same only takes the same brand", () => {
     const prices = [p({ price: 1, brand: "Ja!" }), p({ price: 2, brand: "Milbona" }), p({ price: 0.5 })];
     const same = resolveSettings({ brand: "same" });
-    expect(cheapestPerStore({ key: "milch", brand: "milbona" }, prices, same, TODAY).get("a")?.price).toBe(2);
-    expect(cheapestPerStore({ key: "milch" }, prices, same, TODAY).get("a")?.price).toBe(0.5);
-    expect(cheapestPerStore({ key: "milch", brand: "Milbona" }, prices, s, TODAY).get("a")?.price).toBe(0.5);
+    expect(usablePrices({ key: "milch", brand: "milbona" }, prices, same, TODAY).get("a")?.price).toBe(2);
+    expect(usablePrices({ key: "milch" }, prices, same, TODAY).get("a")?.price).toBe(0.5);
+    expect(usablePrices({ key: "milch", brand: "Milbona" }, prices, s, TODAY).get("a")?.price).toBe(0.5);
   });
   it("ignores invalid prices and other items", () => {
     const prices = [p({ price: Number.NaN }), p({ price: -1 }), p({ item: "brot", price: 0.1 })];
-    expect(cheapestPerStore({ key: "milch" }, prices, s, TODAY).size).toBe(0);
+    expect(usablePrices({ key: "milch" }, prices, s, TODAY).size).toBe(0);
   });
   it("compares brand words, not punctuation", () => {
     expect(sameBrand("Ja!", "ja")).toBe(true);
     expect(sameBrand("Ja!", "Ja! Natürlich")).toBe(false);
     expect(sameBrand("", "")).toBe(false);
+  });
+});
+
+describe("prices for the need", () => {
+  const s = resolveSettings();
+  const need = { key: "mehl", amount: 1.2, unit: "kg" };
+  const row = (extra: Partial<PriceRow>): PriceRow => ({ item: "mehl", store: "a", price: 1.29, ...extra });
+  it("uses whole packs, loose goods proportionally and a flat price without amount", () => {
+    expect(priceForNeed(row({ amount: "1 kg" }), need)).toBe(2.58);
+    expect(priceForNeed(row({ amount: "per kg", price: 2 }), need)).toBe(2.4);
+    expect(priceForNeed(row({}), need)).toBe(1.29);
+    expect(priceForNeed(row({ amount: "500 g" }), { key: "mehl" })).toBe(1.29);
+  });
+  it("gives no price for a spoon, a mismatch, an unreadable amount or loose goods without amount", () => {
+    expect(priceForNeed(row({ amount: "500 g" }), { key: "mehl", amount: 2, unit: "EL" })).toBeNull();
+    expect(priceForNeed(row({ amount: "1 l" }), need)).toBeNull();
+    expect(priceForNeed(row({ amount: "lots" }), need)).toBeNull();
+    expect(priceForNeed(row({ amount: "per kg" }), { key: "mehl" })).toBeNull();
+  });
+  it("skips a store without usable price in usablePrices and picks the cheapest per need", () => {
+    const m = usablePrices(
+      need,
+      [row({ amount: "1 l" }), row({ amount: "1 kg", price: 3 }), row({ amount: "per kg", price: 2 })],
+      s,
+      TODAY,
+    );
+    expect(m.get("a")?.price).toBe(2.4);
   });
 });

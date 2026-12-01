@@ -2,8 +2,9 @@
 // The Amount column of the price book is either a pack ("500 g": whole packs, rounded up) or marks loose goods ("per kg", "/kg",
 // "per l", "/l", "je kg", "je l": proportional to the amount). No usable price for the unit (spoon, pinch, g against ml, pieces
 // against kg) gives null, which means "no price" for that store. Unit conversion is shared with the shopping list (baseUnit in
-// src/units.ts). Tested in tests/shopAmount.test.ts.
+// src/units.ts), numbers are read like everywhere else (readNumber in src/quantities.ts). Tested in tests/shopAmount.test.ts.
 
+import { readNumber } from "./quantities";
 import { baseUnit } from "./units";
 
 export interface PackPrice {
@@ -13,7 +14,7 @@ export interface PackPrice {
   size: number;
   /** Unit of the content; none = pieces. */
   unit?: string;
-  /** Loose goods: the price is for one `unit` (kg, l), the needed amount is paid proportionally. */
+  /** Loose goods: the price is for `size` `unit` (kg, l), the needed amount is paid proportionally. */
   loose?: boolean;
 }
 export interface Need {
@@ -21,25 +22,19 @@ export interface Need {
   unit?: string;
 }
 
-const LOOSE = /^(?:per|je|\/)\s*(\d+(?:[.,]\d+)?)?\s*(kg|g|l|ml)$/i;
-const PACK = /^(\d+(?:[.,]\d+)?)\s*([\p{L}.]*)$/u;
+const LOOSE = /^(?:per|je|\/)\s*(\d[\d.,]*)?\s*(kg|g|l|ml)$/i;
+const PACK = /^(\d[\d.,]*)\s*([\p{L}.]*)$/u;
 
-/** Reads the Amount column: "per kg", "/kg", "je l" (loose goods), "500 g", "6" (a pack). Null when it cannot be read. */
+/** Reads the Amount column: "per kg", "/kg", "je l", "per 100 g" (loose goods), "500 g", "1.000 g", "6" (a pack). Null when it cannot be read or is zero. */
 export function parseAmount(text: string): Pick<PackPrice, "size" | "unit" | "loose"> | null {
   const t = text.trim().replace(/\s+/g, " ");
   const loose = LOOSE.exec(t);
-  if (loose)
-    return { size: loose[1] ? parseFloat(loose[1].replace(",", ".")) : 1, unit: loose[2].toLowerCase(), loose: true };
-  const pack = PACK.exec(t);
-  if (!pack) return null;
-  const size = parseFloat(pack[1].replace(",", "."));
-  return size > 0 ? { size, unit: pack[2] || undefined } : null;
-}
-
-/** Number of whole packs that cover the needed amount (at least 1); null when the units do not fit (g against ml, spoons against g) or a number is invalid. */
-export function packsNeeded(pack: Pick<PackPrice, "size" | "unit">, need: Need): number | null {
-  const ratio = contentRatio(pack, need);
-  return ratio === null ? null : Math.max(1, Math.ceil(ratio - 1e-9));
+  const m = loose ?? PACK.exec(t);
+  if (!m) return null;
+  const unit = m[2] ? m[2].toLowerCase() : undefined;
+  const size = m[1] === undefined ? 1 : readNumber(m[1], unit);
+  if (size === undefined || !(size > 0)) return null;
+  return loose ? { size, unit, loose: true } : { size, unit: m[2] || undefined };
 }
 
 /** Needed amount divided by pack content in the same base unit; null when the units do not fit or a number is invalid. */
@@ -50,6 +45,12 @@ function contentRatio(pack: Pick<PackPrice, "size" | "unit">, need: Need): numbe
   const wanted = need.amount * needFactor;
   if (packBase !== needBase || !(content > 0) || !(wanted > 0) || !Number.isFinite(content + wanted)) return null;
   return wanted / content;
+}
+
+/** Number of whole packs that cover the needed amount (at least 1); null when the units do not fit (g against ml, spoons against g) or a number is invalid. */
+export function packsNeeded(pack: Pick<PackPrice, "size" | "unit">, need: Need): number | null {
+  const ratio = contentRatio(pack, need);
+  return ratio === null ? null : Math.max(1, Math.ceil(ratio - 1e-9));
 }
 
 /** Only weight and volume can be loose goods ("per kg", not "per piece"). */

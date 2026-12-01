@@ -74,3 +74,18 @@ describe("loose goods", () => {
     expect(priceForAmount({ price: 2.5, size: 1, unit: "kg" }, { amount: 300, unit: "g" })).toBe(2.5);
   });
 });
+
+describe("parseAmount reads numbers like the rest of the plugin", () => {
+  it("handles thousands groups, decimals and glued units", () => {
+    expect(parseAmount("1.000 g")).toEqual({ size: 1000, unit: "g" });
+    expect(parseAmount("1,500 kg")).toEqual({ size: 1.5, unit: "kg" });
+    expect(parseAmount("500g")).toEqual({ size: 500, unit: "g" });
+    expect(parseAmount("per 100 g")).toEqual({ size: 100, unit: "g", loose: true });
+  });
+  it("prices loose goods by the size in the amount", () => {
+    expect(priceForAmount({ price: 0.5, size: 100, unit: "g", loose: true }, { amount: 250, unit: "g" })).toBe(1.25);
+  });
+  it("rejects a size of zero like a pack of zero", () => {
+    for (const t of ["per 0 kg", "0 kg", "je 0 l"]) expect(parseAmount(t)).toBeNull();
+  });
+});

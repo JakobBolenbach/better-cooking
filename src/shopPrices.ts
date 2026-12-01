@@ -1,16 +1,24 @@
-// Prices of the shopping plan (issue #238, ADR 0012): which price is usable on a day, which is old, which brand matches.
+// Prices of the shopping plan (issue #238, ADR 0012): a price-book row (PriceRow, price for its Amount) becomes a price for the
+// amount the item needs (NeedPrice) when it is usable on a day (offers within from..until, app-only and brand settings).
 // Pure functions, no Obsidian, no network, no clock: the day is always passed in. Used by src/shopPlan.ts.
 // Tested in tests/shopPrices.test.ts.
 
+import { parseDateInput } from "./parse";
+import { normalize } from "./ingredientWords";
+import { parseAmount, priceForAmount } from "./shopAmount";
+
 export type PriceSource = "manual" | "receipt" | "flyer" | "retailer page";
 
-export interface ShopPrice {
+/** One row of the price book: the price is for `amount`, not for what the list needs (see NeedPrice). */
+export interface PriceRow {
   /** Generic item name as ingredientKey reads it, the same key as the shopping items. */
   item: string;
   /** Store id. */
   store: string;
-  /** EUR for the amount the list needs, not the shelf price of one pack: use priceForAmount (src/shopAmount.ts) to get there. */
+  /** EUR for `amount`. */
   price: number;
+  /** The Amount column: a pack ("500 g", "6") or loose goods ("per kg", "/kg", "je l"); empty: the price is for what the list needs. */
+  amount?: string;
   brand?: string;
   /** Start of an offer (ISO date, YYYY-MM-DD). With from or until set the price is an offer; both empty: a regular price. */
   from?: string;
@@ -67,21 +75,23 @@ export function resolveSettings(s: Partial<ShopSettings> = {}): ShopSettings {
   };
 }
 
-const DAY_MS = 86_400_000;
-
-/** Days since 1970-01-01 of an ISO date (YYYY-MM-DD); null for anything else, also for 2026-02-30. */
+/** One day number for dates: days since 1970-01-01 of a day as parseDateInput reads it; null for anything else. */
 export function isoDay(s: string | undefined): number | null {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s ?? "");
-  if (!m) return null;
-  const t = Date.UTC(+m[1], +m[2] - 1, +m[3]);
-  return new Date(t).toISOString().slice(0, 10) === s ? Math.round(t / DAY_MS) : null;
+  const iso = s === undefined ? undefined : parseDateInput(s);
+  if (!iso) return null;
+  return Math.round(Date.parse(`${iso}T00:00:00Z`) / 86_400_000);
 }
 
+/** Tolerance for comparing money; one value for every comparison of the plan. */
+export const EPS = 1e-9;
+/** Money rounded to cents. */
+export const cents = (x: number): number => Math.round(x * 100) / 100;
+
 /** Offer = a price with a start or an end. */
-export const isOffer = (p: Pick<ShopPrice, "from" | "until">): boolean => !!(p.from || p.until);
+export const isOffer = (p: Pick<PriceRow, "from" | "until">): boolean => !!(p.from || p.until);
 
 /** Regular prices never expire; an offer counts only from..until. A date that cannot be read makes the offer unusable. */
-export function priceUsable(p: ShopPrice, today: string): boolean {
+export function priceUsable(p: PriceRow, today: string): boolean {
   if (!isOffer(p)) return true;
   const now = isoDay(today);
   if (now === null) return false;
@@ -96,22 +106,23 @@ export function priceUsable(p: ShopPrice, today: string): boolean {
   return true;
 }
 
-/** A regular price seen more than oldAfterDays ago. Offers and prices without a readable day are never old. */
-export function priceOld(p: ShopPrice, today: string, oldAfterDays: number): boolean {
-  if (isOffer(p)) return false;
-  const seen = isoDay(p.seen);
+/**
+ * Old = seen more than oldAfterDays ago. A regular price ages from Seen; an offer with a start but no end ages like a regular price
+ * (from Seen, else from its start); an offer with an end never ages. No readable day: not old.
+ */
+export function priceOld(p: PriceRow, today: string, oldAfterDays: number): boolean {
+  if (p.until) return false;
+  const since = isoDay(p.seen) ?? (p.from ? isoDay(p.from) : null);
   const now = isoDay(today);
-  return seen !== null && now !== null && now - seen > oldAfterDays;
+  return since !== null && now !== null && now - since > oldAfterDays;
 }
 
 const brandWords = (s: string): string =>
-  s
-    .normalize("NFKC")
-    .toLowerCase()
+  normalize(s.normalize("NFKC"))
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
 
-/** Same brand: equal word sequences after NFKC, lower case and removing punctuation ("Ja!" is "ja", but not "Ja! Natürlich"). */
+/** Same brand: equal word sequences after folding case, accents and punctuation ("Ja!" is "ja", but not "Ja! Natürlich"). */
 export const sameBrand = (wanted: string, have: string): boolean => {
   const w = brandWords(wanted);
   return w !== "" && w === brandWords(have);
@@ -120,29 +131,52 @@ export const sameBrand = (wanted: string, have: string): boolean => {
 export interface PriceWish {
   key: string;
   brand?: string;
+  /** Needed amount; none: one pack (loose goods cannot be priced then). */
+  amount?: number;
+  unit?: string;
 }
 
-/** Does a price qualify for the item on that day under the brand and app-only settings? */
-export function eligible(item: PriceWish, p: ShopPrice, s: ShopSettings, today: string): boolean {
-  if (p.item !== item.key || !Number.isFinite(p.price) || p.price < 0) return false;
-  if (p.appOnly && !s.includeAppOnly) return false;
-  if (!priceUsable(p, today)) return false;
+/** A usable price for what the item needs. */
+export interface NeedPrice {
+  row: PriceRow;
+  /** EUR for the needed amount, in cents. */
+  price: number;
+  offer: boolean;
+  old: boolean;
+}
+
+/** EUR for what the item needs from a row, in cents; null: no usable price (unreadable amount, spoon, pinch, unit mismatch). */
+export function priceForNeed(row: PriceRow, item: PriceWish): number | null {
+  if (!Number.isFinite(row.price) || row.price < 0) return null;
+  const text = row.amount?.trim();
+  if (!text) return cents(row.price);
+  const pack = parseAmount(text);
+  if (!pack) return null;
+  if (item.amount === undefined) return pack.loose ? null : cents(row.price);
+  return priceForAmount({ ...pack, price: row.price }, { amount: item.amount, unit: item.unit });
+}
+
+function qualifies(item: PriceWish, p: PriceRow, s: ShopSettings, today: string): boolean {
+  if (p.item !== item.key || (p.appOnly && !s.includeAppOnly) || !priceUsable(p, today)) return false;
   if (s.brand === "same" && item.brand && brandWords(item.brand) !== "") return sameBrand(item.brand, p.brand ?? "");
   return true;
 }
 
-/** Cheapest qualifying price of an item per store id (first one wins on a tie). */
-export function cheapestPerStore(
+/** The cheapest usable price for the item's need per store id (first one wins on a tie); computed once per item. */
+export function usablePrices(
   item: PriceWish,
-  prices: ShopPrice[],
+  rows: PriceRow[],
   s: ShopSettings,
   today: string,
-): Map<string, ShopPrice> {
-  const best = new Map<string, ShopPrice>();
-  for (const p of prices) {
-    if (!eligible(item, p, s, today)) continue;
-    const cur = best.get(p.store);
-    if (!cur || p.price < cur.price) best.set(p.store, p);
+): Map<string, NeedPrice> {
+  const best = new Map<string, NeedPrice>();
+  for (const row of rows) {
+    if (!qualifies(item, row, s, today)) continue;
+    const price = priceForNeed(row, item);
+    if (price === null) continue;
+    const cur = best.get(row.store);
+    if (!cur || price < cur.price - EPS)
+      best.set(row.store, { row, price, offer: isOffer(row), old: priceOld(row, today, s.oldAfterDays) });
   }
   return best;
 }
