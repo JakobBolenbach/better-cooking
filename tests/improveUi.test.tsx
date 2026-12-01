@@ -12,7 +12,8 @@ import { socialRoute } from "../src/socialFlow";
 import type { Kind } from "../src/source";
 import { setLanguage, tr } from "../src/i18n";
 import { parseRecipe } from "../src/parse";
-import type { Orphan } from "../src/improve";
+import type { Orphan } from "../src/improveProposal";
+import { cardFor, markPage } from "../src/improveOffer";
 import type { RecipeView } from "../src/types";
 
 Element.prototype.scrollIntoView = () => undefined;
@@ -302,5 +303,93 @@ describe("the import dialog says before sending that a run follows (N6)", () => 
       expect(text).not.toContain("unvollständig");
       expect(text).toContain(", danach Claude");
     }
+  });
+});
+
+describe("the recipe page agrees with the card of its proposal (#221)", () => {
+  const orphan = (o: Partial<Orphan> = {}): Orphan => ({
+    path: "Recipes/Verbesserungen/rz-neu-0001.md",
+    job: "rz-neu-0001",
+    title: "Brot",
+    kind: "diverged",
+    note: { path: "Recipes/Brot.md", title: "Brot", job: "rz-alt-0000" },
+    ...o,
+  });
+  const preview = vi.fn(() => Promise.resolve({ ok: false, message: "weg" }));
+  /** The page as the service marks it: the recipe goes through markPage with the cards. */
+  const page = (cards: Orphan[], over: object = {}, onOrphan: unknown = noop) => {
+    const [r] = markPage(
+      [recipe({ importState: "offen", job: "rz-alt-0000", ...over })],
+      [],
+      () => undefined,
+      () => false,
+      (path) => cardFor(cards, path),
+    );
+    return props([r], {
+      improve: { api: { preview, cancel: noop }, orphans: cards, onOrphan } as unknown as AppProps["improve"],
+    });
+  };
+
+  it("says an improved version is here, with the card's action, and not 'läuft nicht mehr' or a warning line", async () => {
+    const root = mount();
+    const pageOf = () => root.querySelector<HTMLElement>(".rz-detail-ebene")!;
+    await act(() => render(h(App, page([orphan()])), root));
+    expect(pageOf().textContent).toContain("Eine verbesserte Fassung dieses Rezepts ist da.");
+    expect(pageOf().textContent).not.toContain("läuft nicht mehr");
+    expect(pageOf().textContent).not.toContain("Import teilweise");
+    expect(button(pageOf(), "Ansehen und übernehmen")).toBeDefined();
+  });
+  it("without a card the page says 'läuft nicht mehr' (the fix is what changes this)", async () => {
+    const root = mount();
+    const pageOf = () => root.querySelector<HTMLElement>(".rz-detail-ebene")!;
+    await act(() => render(h(App, page([])), root));
+    expect(pageOf().textContent).toContain("läuft nicht mehr");
+    expect(button(pageOf(), "Ansehen und übernehmen")).toBeUndefined();
+  });
+  it("works for a note without any auftrag", async () => {
+    const root = mount();
+    const pageOf = () => root.querySelector<HTMLElement>(".rz-detail-ebene")!;
+    const c = orphan({ note: { path: "Recipes/Brot.md", title: "Brot" } });
+    await act(() => render(h(App, page([c], { importState: "fertig", job: undefined })), root));
+    expect(button(pageOf(), "Ansehen und übernehmen")).toBeDefined();
+  });
+  it("a card the note has moved on from shows nothing", async () => {
+    const root = mount();
+    const pageOf = () => root.querySelector<HTMLElement>(".rz-detail-ebene")!;
+    await act(() => render(h(App, page([orphan()], { job: "rz-hand-0002" })), root));
+    expect(button(pageOf(), "Ansehen und übernehmen")).toBeUndefined();
+  });
+  it("'Ansehen und übernehmen' makes the card's call once, even on a double click, and opens the review", async () => {
+    const root = mount();
+    const pageOf = () => root.querySelector<HTMLElement>(".rz-detail-ebene")!;
+    const onOrphan = vi.fn(() =>
+      Promise.resolve({ review: "Recipes/Brot.md", view: { proposal: orphan().path, from: "rz-alt-0000" } }),
+    );
+    await act(() => render(h(App, page([orphan()], {}, onOrphan)), root));
+    await act(() => {
+      button(pageOf(), "Ansehen und übernehmen")!.click();
+      button(pageOf(), "Ansehen und übernehmen")?.click();
+    });
+    expect(onOrphan).toHaveBeenCalledTimes(1);
+    expect(onOrphan).toHaveBeenCalledWith(orphan().path, "view");
+    await act(() => new Promise((r) => setTimeout(r, 0)));
+    expect(preview).toHaveBeenCalledWith("Recipes/Brot.md", { proposal: orphan().path, from: "rz-alt-0000" });
+  });
+  it("a refused call is said as a hint", async () => {
+    const root = mount();
+    const pageOf = () => root.querySelector<HTMLElement>(".rz-detail-ebene")!;
+    const onHint = vi.fn();
+    const p = { ...page([orphan()], {}, () => Promise.reject(new Error("kaputt"))), onHint };
+    await act(() => render(h(App, p), root));
+    await act(() => button(pageOf(), "Ansehen und übernehmen")!.click());
+    await act(() => new Promise((r) => setTimeout(r, 0)));
+    expect(onHint).toHaveBeenCalled();
+  });
+  it("a waiting card says so and offers no action", async () => {
+    const root = mount();
+    const pageOf = () => root.querySelector<HTMLElement>(".rz-detail-ebene")!;
+    await act(() => render(h(App, page([orphan({ kind: "waiting" })])), root));
+    expect(pageOf().textContent).toContain("sobald die Notiz fertig synchronisiert ist");
+    expect(button(pageOf(), "Ansehen und übernehmen")).toBeUndefined();
   });
 });

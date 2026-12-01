@@ -4,6 +4,7 @@ import type { ListFile } from "../listNoteResolve";
 import type { PlanEdit } from "../planEdit";
 import type { ShoppingEdit } from "../shoppingEdit";
 import type { RecipeView } from "../types";
+import type { Page } from "./pages";
 import type { PlanUi } from "./planUi";
 import { ListConflict } from "./listConflict";
 import { PlanPage } from "./planPage";
@@ -11,6 +12,7 @@ import { ShoppingPage } from "./shoppingPage";
 import type { Contributions } from "../listRecipes";
 import type { ShoppingUi } from "./shoppingUi";
 import { SetupPage, type SetupPageProps } from "./setupPage";
+import { SetupChangePage } from "./setupChange";
 import { CookPage } from "./cookPage";
 
 /** What the host (Obsidian view or preview) gives the pages: the notes' text, the changes and the notes themselves. */
@@ -51,12 +53,13 @@ export interface SubPageState {
   onRecipe: (path: string) => void;
   onCook: (path: string) => void;
   onBack: () => void;
-  /** The first-start guide (page "setup"): the host's functions, the number of recipes and what happens when it is closed. */
+  /** The first-start guide (page "setup") and the page "Setup" (page "change", #219): the host's functions, the number of recipes and what happens when it is closed. */
   setup?: SetupPageProps;
 }
 
-export function SubPage(p: { page: "shopping" | "plan" | "cook" | "setup" } & SubPageProps & SubPageState) {
+export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & SubPageState) {
   if (p.page === "setup") return p.setup ? <SetupPage {...p.setup} /> : null;
+  if (p.page === "change") return p.setup ? <SetupChangePage {...p.setup} /> : null;
   if (p.page === "cook")
     return <CookPage recipes={p.originals} onRecipe={p.onRecipe} onShop={p.onShop} onBack={p.onBack} />;
   if (p.page === "shopping")

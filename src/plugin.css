@@ -3088,6 +3088,25 @@ settings:
   flex-direction: column;
   gap: 8px;
 }
+/* The list by category (#233): the switch, and a small heading over each shelf's rows. */
+.rz-ek-regalschalter {
+  display: flex;
+  margin-bottom: 14px;
+}
+.rz-root .rz-ek-regalschalter .rz-ek-chip {
+  --rz-pad: 6px 16px;
+}
+.rz-ek-regale {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.rz-ek-regal-titel {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--k-leise);
+}
 .rz-ek-zeile {
   border-radius: var(--k-r-m);
   background: var(--k-flaeche);
@@ -3936,4 +3955,19 @@ settings:
 }
 .rz-root .rz-setup-fuss .rz-knopf-haupt {
   margin-left: auto;
+}
+/* The page "Setup" (#219): the row below the lists, and the rows that open one step of the guide. */
+.rz-root .rz-setup-aendern .rz-nav-zeile {
+  --rz-pad: 12px 10px;
+}
+.rz-setup-zeile-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  text-align: left;
+}
+.rz-setup-zeile-wert {
+  font-size: 13px;
+  overflow-wrap: anywhere;
 }

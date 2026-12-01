@@ -6,7 +6,8 @@ import type { EditApi, Saved } from "./editApi";
 import type { RecipeDraftApi } from "./useRecipeDraft";
 import { tr } from "../i18n";
 import { ISSUE_KEY } from "./editFooter";
-import { draftChanges, fillGuessedLists, type RecipeDraft } from "../recipeEdit";
+import { draftChanges } from "../recipeEdit";
+import { fillGuessedLists, type RecipeDraft } from "../recipeDraft";
 
 export interface FlowOptions {
   path: string;

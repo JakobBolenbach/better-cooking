@@ -35,6 +35,8 @@ export interface SetupHost {
   language: LanguageSetting;
   noteFormat: NoteLangSetting;
   folder: string;
+  /** The recipe folder of the settings exists in the vault. */
+  folderExists: boolean;
   /** The way the processor setting means (src/setup.ts `importWay`). */
   way: ImportWay;
   /** The folders in the order the guide shows them; asked for while the folder step is shown. */
@@ -62,8 +64,9 @@ export interface SetupHost {
   /**
    * "Use this AI": saves provider, model and key and makes the own AI the way of importing, but only when it can be used
    * (a model, and a key typed or saved for that address unless none is needed). False: nothing was written.
+   * `keepWay` (the step opened alone from "Change AI", #219): the way of importing is not touched.
    */
-  useAi: (draft: AiDraft) => Promise<boolean>;
+  useAi: (draft: AiDraft, o?: { keepWay?: boolean }) => Promise<boolean>;
   /** Creates the example recipe in the recipe folder and returns its path. */
   addExample: () => Promise<{ ok: true; path: string } | { ok: false; message: string }>;
   /** Opens Obsidian's settings on the Better Cooking tab. */

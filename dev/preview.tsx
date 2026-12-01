@@ -1,11 +1,11 @@
 // Preview without Obsidian: example recipes from tests/fixtures (or REZEPTE_ORDNER) plus examples without an image.
 // Recipe editor: konflikt=1 (the first save answers "changed on another device"). "Fetch again" mock: keinedaten=1 (page without recipe data, AI button).
-// ?einrichtung=1 (first-start guide; =welcome|recipes|imports|ai|first for a step, &bestehend=1 for an existing user).
+// ?einrichtung=1 (first-start guide; =welcome|recipes|imports|ai|first for a step, &bestehend=1 for an existing user), ?einrichtung=aendern the page "Setup" (#219).
 // ?neu=1 (hint on what is new after an update), ?neu=modal (and its page), ?neu=viele (longer page).
-// ?startfehler=1 (line of a failed improvement start), ?verbessern=1 ("Improve with Claude"), ?verwaist=abweichend (card to apply), ?quellenlos=1 (recipes without a link: the question before "Improve with …").
+// ?startfehler=1 (line of a failed improvement start), ?verbessern=1 ("Improve with Claude"), ?verwaist=abweichend|wartet (card, and with &rezept=Focaccia the page agrees with it, #221), ?quellenlos=1 (recipes without a link: the question before "Improve with …").
 // URL parameters: ?lang=en&notizen=de&theme=dunkel&palette=obsidian|calm&rezept=<Name>&kochen=1&import=1&suche=…&versuch=1&leer=1&ordnerfehlt=1&auftrag=1&erstefassung=1
 // Obsidian mobile: ?mobil=1 (header, navigation bar over the view), &sicher=47,34,0,0 (safe areas top, bottom, left, right),
-// ?einkauf=1 opens the shopping list page with an example list (einkauf=leer: empty list), ?plan=1 the meal plan page (plan=leer: empty plan).
+// ?einkauf=1 opens the shopping list page with an example list (einkauf=leer: empty list; add kategorie=1 for the list by category), ?plan=1 the meal plan page (plan=leer: empty plan).
 // ?zuhause=1 opens "What can I cook?" (#198).
 // &tastatur=1 (on-screen keyboard while a text field has focus); ?statusleiste=1 (status bar of the desktop).
 import { h, render } from "preact";
@@ -22,6 +22,8 @@ import { socialRoute } from "../src/socialFlow";
 import type { Kind } from "../src/source";
 import { planRefetch } from "../src/refetch";
 import { fingerprintKnown } from "../src/improve";
+import { type Orphan } from "../src/improveProposal";
+import { cardFor, markPage } from "../src/improveOffer";
 import { reviewPreview } from "./previewReview";
 import type { ImproveHost } from "../src/ui/improveBanner";
 import { fingerprints, formatHash, type Part } from "../src/fingerprint";
@@ -278,7 +280,9 @@ const mockProposal = (path: string): SchemaRecipe => ({
 });
 const improveOptions = { state: "fertig" as const };
 const improvePath = () => (q.has("verbesserung") && !proposalDone ? [...texts.keys()][0] : undefined);
-const orphans = () =>
+// The note of the cards below: the Focaccia of the example notes, which carries the job ID "rz-alt" (see `views`).
+const focaccia = () => [...texts.keys()].find((p) => /focaccia/i.test(p)) ?? "Recipes/Focaccia.md";
+const orphans = (): Orphan[] =>
   q.has("verwaist")
     ? [
         {
@@ -296,10 +300,10 @@ const orphans = () =>
           // ?verwaist=wartet: another device may still sync the note (#156); a note with the same source is linked.
           // ?verwaist=abweichend: the note carries another job ID, the proposal can be applied to it (#171).
           ...(q.get("verwaist") === "wartet"
-            ? { note: { path: "Recipes/Focaccia.md", title: "Focaccia" }, since: Date.now() - 12 * 60_000 }
+            ? { note: { path: focaccia(), title: "Focaccia", job: "rz-alt" }, since: Date.now() - 12 * 60_000 }
             : {}),
           ...(q.get("verwaist") === "abweichend"
-            ? { note: { path: "Recipes/Focaccia.md", title: "Focaccia", job: "rz-alt" } }
+            ? { note: { path: focaccia(), title: "Focaccia", job: "rz-alt" } }
             : {}),
         },
       ]
@@ -315,6 +319,15 @@ const firstVersionJob: Job = {
   improve: true,
   session: "https://claude.ai/code/session_z",
 };
+// What the service does for the page (src/improveOffer.ts): the real rules over the preview's cards (#221).
+const markedViews = (): RecipeView[] =>
+  markPage(
+    views(),
+    [],
+    () => undefined,
+    () => false,
+    (path) => cardFor(orphans(), path),
+  );
 function views(): RecipeView[] {
   return [...texts.entries()].map(([path, text], i) => {
     const r = parseRecipe(path, text, 1000 + i);
@@ -335,6 +348,8 @@ function views(): RecipeView[] {
           }
         : {}),
       ...(path === improvePath() ? { improvement: q.has("wartend") ? ("waiting" as const) : ("ready" as const) } : {}),
+      // ?verwaist=abweichend|wartet: the Focaccia carries the job ID "rz-alt" that the card's note carried (#221).
+      ...(q.has("verwaist") && path === focaccia() ? { job: "rz-alt" } : {}),
       ...(q.has("quellenlos") ? { source: undefined } : {}),
       imageSrc: imageUrl(r.image),
       imageSrcs: r.images.map(imageUrl).filter((x): x is string => !!x),
@@ -367,7 +382,9 @@ const start = (() => {
         ? ("plan" as const)
         : q.has("zuhause")
           ? ("cook" as const)
-          : undefined,
+          : q.get("einrichtung") === "aendern"
+            ? ("change" as const)
+            : undefined,
   };
 })();
 let tapHintSeen = false;
@@ -403,7 +420,7 @@ function renderPreview() {
   const ready = { claude: proc === "ai-nokey", github: false, ai: false };
   render(
     h(App, {
-      recipes: views(),
+      recipes: q.has("verwaist") ? markedViews() : views(),
       theme,
       palette,
       mode: mode,
@@ -419,6 +436,8 @@ function renderPreview() {
       whatsNew: news,
       setup,
       shopping,
+      // ?kategorie=1: the shopping list starts grouped by category (the switch is remembered per device in Obsidian).
+      aisleStore: q.has("kategorie") ? { load: () => true, save: () => undefined } : undefined,
       listRecipes: () => contributionsOf(listRecipes(), views()),
       onShoppingEdit: (e: ShoppingEdit) => {
         const before = shopping;

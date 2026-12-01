@@ -169,6 +169,7 @@ export const de = {
   shoppingFailed: "Einkaufsliste nicht geändert: {error}",
   // shopping list page (issue #64)
   navPlanning: "Einkaufen & Planen",
+  navSettings: "Einstellungen",
   pageShopping: "Einkaufsliste",
   pagePlan: "Wochenplan",
   closeDialogFirst: "Schließe zuerst das geöffnete Fenster.",

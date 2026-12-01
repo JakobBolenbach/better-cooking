@@ -3,7 +3,7 @@
 // folder for a note with the same source; the decision itself is pure (src/improveWait.ts). Used by src/improveService.ts.
 import type BetterCookingPlugin from "./main";
 import { improvementBusy } from "./improveBusy";
-import type { Orphan, Proposal } from "./improve";
+import type { Orphan, Proposal } from "./improveProposal";
 import { deviceId } from "./importSyncService";
 import { carriesJob } from "./improveTarget";
 import { orphanWait, recheckIn, sameSourceNote } from "./improveWait";

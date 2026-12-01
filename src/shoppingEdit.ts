@@ -39,6 +39,8 @@ export interface ShoppingRow {
   section?: string;
   /** Readable amount with unit ("500 g"), empty for none. */
   amount: string;
+  /** Unit of the amount as the note writes it ("Dose", "can"), for the category of the item (src/aisles.ts). */
+  unit?: string;
   name: string;
   checked: boolean;
   sources: Source[];
@@ -115,6 +117,7 @@ export function readShoppingRows(text: string, known?: Contributions): ShoppingR
       nth,
       section,
       amount: amountOf(item),
+      unit: item.unit,
       name: item.name,
       checked: item.checked,
       sources: sourcesOf(item, known),

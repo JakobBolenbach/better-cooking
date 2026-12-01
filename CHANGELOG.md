@@ -6,8 +6,15 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ### Added
 
+- **Setup in the view.** A row **Setup** below the lists in the navigation (on a phone in the menu) opens a small page that shows what is set (AI and model, how recipes come in, recipe folder) and opens just that step of the first-start guide: **Change AI** (only provider, model and key) with the same connection test, **Change how recipes come in**, **Change recipe folder**. **Back** saves nothing, the step's own button saves, and **Run the setup again** starts the whole guide. No more searching the Obsidian settings (#219).
+- **Shopping list by category.** A switch "By category" on the shopping list page groups the open items of each section under small headings in the order a typical German supermarket is walked: produce, bread and bakery, dairy and chilled, meat and fish, dry goods, cans and jars, spices, oil and vinegar, sweets and snacks, frozen, drinks, household, more. The categories come from a small own word list in German and English; an item it does not know goes to "More". It is only a view: the note is not changed, ticking and removing work as before, and the switch is remembered per device and off by default (#233).
 - **What can I cook?** A new page under Shopping & planning: type what you have at home, and your recipes are listed with the ones missing least first, with what is missing; one button puts the missing items on the shopping list. Salt, pepper, water and cooking oil count as there, optional lines never as missing, and a different kind stays different ("coconut milk" is no "milk"). No AI, nothing is stored or sent (#198).
 - The example recipe of the first-start guide comes with a picture: a small drawn bowl of tomato soup, shipped inside the plugin and saved as its cover (#228).
+
+### Fixed
+
+- The recipe page no longer says "The improvement is no longer running" while the proposal of that recipe waits as a card in the import area (the note carries another job ID, for example after a sync conflict). The page now says that an improved version is ready and offers "View and apply" like the card (#221).
+- A recipe whose caption only lists the ingredients and says "preheat the oven" is no longer marked as finished: when every step only sets the oven, prepares the tin or serves, the note says `partial` with the reason "The steps only cover oven, tin or serving; the preparation is missing (in posts often only in the video)." Such a caption is also no longer taken as a complete recipe, so links in the post are followed first, and with "Automatic", Claude or GitHub set up and the first version at once switched off, such a post now goes to the processor, as the rule for incomplete captions says (#220).
 
 ## [1.1.0] - 2026-11-30
 

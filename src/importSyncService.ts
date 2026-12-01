@@ -17,7 +17,7 @@ import {
   type SyncTrigger,
 } from "./importSync";
 import { abortableSleep, PullWatch } from "./pullWatch";
-import { checkJobs } from "./processor";
+import { checkJobs } from "./jobCheck";
 import { recipeStubs } from "./recipeStubs";
 import { keyOf } from "./source";
 import { LOCAL_KEYS } from "./localKeys";

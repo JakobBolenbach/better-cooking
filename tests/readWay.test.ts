@@ -6,7 +6,8 @@ import { parseRecipe } from "../src/parse";
 import { DEFAULT_FORMAT, FIELD_PRESETS, makeNoteFormat } from "../src/noteFormat";
 import { fingerprints, formatHash, storedHashes } from "../src/fingerprint";
 import { planRefetch, updatedNote } from "../src/refetch";
-import { applyDraft, draftOfText } from "../src/recipeEdit";
+import { applyDraft } from "../src/recipeEdit";
+import { draftOfText } from "../src/recipeDraft";
 import type { SchemaRecipe } from "../src/schemaorg";
 
 const r: SchemaRecipe = {

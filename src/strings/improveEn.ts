@@ -33,6 +33,9 @@ export const improveEn: Record<keyof typeof improveDe, string> = {
   improvingLine: "{processor} is improving this recipe right now. You can already use and edit it.",
   improveBanner: "Improved version ready",
   improveView: "Review",
+  improveOtherId: "An improved version of this recipe is here.",
+  improveOtherIdWaiting:
+    "An improved version of this recipe has arrived. It is offered here once the note has finished syncing.",
   improveTitle: "Improved version",
   improveIntro:
     "Status, rating, attempts, your own notes and your own sections stay as they are. With “Not now” the proposal is kept.",

@@ -6,20 +6,13 @@ import {
   jobState,
   jobError,
   SLOW_MIN,
-  jobText,
-  fireRequest,
-  githubRequest,
-  newJobId,
-  newJob,
-  checkJobs,
-  settleJobs,
-  FOREIGN_KEEP_MS,
   chooseProcessor,
   processorStatus,
   noRecipeDataMessage,
-  evaluateResponse,
   WAIT_MIN,
 } from "../src/processor";
+import { jobText, fireRequest, githubRequest, newJobId, newJob, evaluateResponse } from "../src/processorRequest";
+import { checkJobs, settleJobs, FOREIGN_KEEP_MS } from "../src/jobCheck";
 import { readPageLocally } from "../src/extraProperties";
 import { nextStep } from "../src/reload";
 import type { Job } from "../src/types";
