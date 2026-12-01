@@ -37,7 +37,7 @@ export function previewSettings(o: { existing: boolean; render: () => void }): S
     testSound: () => toast("gong"),
     ready: () => ({ claude: o.existing, github: false }),
     processorName: () => (o.existing ? "Claude" : null),
-    listPath: (kind) => (kind === "mealPlan" ? "Wochenplan.md" : "Einkaufsliste.md"),
+    listPath: (kind) => ({ mealPlan: "Wochenplan.md", cards: "Karten.md", shoppingList: "Einkaufsliste.md" })[kind],
     aiKeyNotice: () => null,
     confirmAiKey: () => undefined,
     noteLang: () => "de",
