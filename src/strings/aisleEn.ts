@@ -2,7 +2,13 @@
 import type { aisleDe } from "./aisleDe";
 
 export const aisleEn: Record<keyof typeof aisleDe, string> = {
-  shoppingByAisle: "By category",
+  shoppingSort: "Sort",
+  shoppingSortAisle: "By category",
+  shoppingSortLabel: "Sort:",
+  shoppingSortAzName: "A to Z",
+  shoppingSortZaName: "Z to A",
+  shoppingSortAz: "A–Z",
+  shoppingSortZa: "Z–A",
   aisleProduce: "Produce",
   aisleBakery: "Bread & bakery",
   aisleDairy: "Dairy & chilled",
