@@ -270,4 +270,61 @@ describe("the visible result of the AI (#264)", () => {
       vi.useRealTimers();
     }
   });
+  it("keeps the form of the button while a request runs, also when the click comes before the text rested", async () => {
+    vi.useFakeTimers();
+    try {
+      let answer: (r: { ok: true; items: string[] }) => void = () => {};
+      await mount(() => new Promise((res) => (answer = res)));
+      const weak = "hmm what could i possibly cook tonight";
+      await type(weak);
+      const btn = g.button("Read with my AI");
+      btn.focus();
+      await act(() => void vi.advanceTimersByTime(SETTLE_MS - 300));
+      await act(async () => void btn.click());
+      expect(btn.className).toBe("rz-link");
+      await act(() => void vi.advanceTimersByTime(SETTLE_MS + 10));
+      expect(g.root.querySelector(".rz-da-ki-zeile button, .rz-link")).toBe(btn);
+      expect(btn.className).toBe("rz-link");
+      expect(document.activeElement).toBe(btn);
+      await act(async () => answer({ ok: true, items: ["ham"] }));
+      expect(btn.className).toBe("rz-link");
+      await act(() => void vi.advanceTimersByTime(SETTLE_MS + 10));
+      expect(btn.className).toBe("rz-link");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it("keeps the main button's form while its request runs and when the text rested before the click", async () => {
+    vi.useFakeTimers();
+    try {
+      let answer: (r: { ok: true; items: string[] }) => void = () => {};
+      await mount(() => new Promise((res) => (answer = res)));
+      await type("hmm what could i possibly cook tonight");
+      await act(() => void vi.advanceTimersByTime(SETTLE_MS + 10));
+      const btn = g.button("Read with my AI");
+      await act(async () => void btn.click());
+      expect(btn.className).toContain("rz-knopf-haupt");
+      await type("hmm what could i possibly cook tonight!");
+      await act(() => void vi.advanceTimersByTime(SETTLE_MS + 10));
+      expect(btn.className).toContain("rz-knopf-haupt");
+      await act(async () => answer({ ok: true, items: ["ham"] }));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it("judges the button again when the same text is typed again within the resting time", async () => {
+    vi.useFakeTimers();
+    try {
+      await mount(ok(["ham"]));
+      const weak = "hmm what could i possibly cook tonight";
+      await type(weak);
+      await act(() => void vi.advanceTimersByTime(SETTLE_MS + 10));
+      await type("");
+      await act(() => void vi.advanceTimersByTime(SETTLE_MS - 300));
+      await type(weak);
+      expect(g.button("Read with my AI").className).toContain("rz-knopf-haupt");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

@@ -52,14 +52,19 @@ export function useCookAiRead(read: CookRead | undefined, input: string, onFresh
   // The verdict is only made again when a new text has rested; clearing the field or showing the AI's reading drops it,
   // so the button does not jump while typing goes on (also after a reading or after clearing).
   const [weak, setWeak] = useState(false);
+  // The look that was shown when a request started: it stays while the request runs, so a focused button keeps its form.
+  const [frozen, setFrozen] = useState<boolean | null>(null);
+  const restsNow = input === settled;
   useEffect(() => {
+    // Not while a request runs or the AI's reading is shown; a text that was cleared and typed again unchanged rests at once.
+    if (busy || aiItems || !restsNow) return;
     setWeak(settled.trim().length > 0 && isWeakReading(settled, haveItems(settled)));
-  }, [settled]);
+  }, [settled, restsNow, typed, busy, aiItems]);
   useEffect(() => {
     if (!typed) setWeak(false);
   }, [typed]);
   // Never for an empty field (a click there only gives a hint), and not while the AI's reading is shown.
-  const primary = typed && !aiItems && weak;
+  const primary = frozen ?? (typed && !aiItems && weak);
   const textChanged = (text: string) => {
     // The note stays until something new happens (a click, an empty field), so it can be read while typing goes on.
     setNote((n) => (!text.trim() ? "" : aiItems ? tr("cookAiReset") : n === tr("cookAiEmpty") ? "" : n));
@@ -73,12 +78,16 @@ export function useCookAiRead(read: CookRead | undefined, input: string, onFresh
       setNote(tr("cookAiEmpty"));
       return;
     }
+    const asked = input;
+    // The verdict is made for the text at the click, never later; the look stays until the request is over.
+    setFrozen(primary);
+    setWeak(isWeakReading(asked, haveItems(asked)));
     setBusy(true);
     setNote("");
     setError("");
-    const asked = input;
     const r = await read(asked).catch(() => ({ ok: false as const, message: tr("cookAiFailed") }));
     setBusy(false);
+    setFrozen(null);
     // The text changed while the AI was reading: its answer belongs to the old text.
     if (asked !== current.current) {
       setNote(tr("cookAiStale"));
