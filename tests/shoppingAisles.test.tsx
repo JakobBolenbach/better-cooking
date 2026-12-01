@@ -152,7 +152,7 @@ describe("shopping list by category", () => {
     await mount({ text: STORES });
     const sections = [...g.root.querySelectorAll(".rz-ek-gruppe:not(.rz-ek-erledigt)")];
     expect(sections.map((s) => s.querySelector(".rz-raster-titel")?.textContent ?? null)).toEqual([
-      "Other",
+      null,
       "Market",
       "Drugstore",
     ]);
@@ -166,7 +166,15 @@ describe("shopping list by category", () => {
 
   it("makes the headings real headings one level below the section heading", async () => {
     await mount({ text: STORES });
-    expect(g.root.querySelectorAll("h3.rz-ek-regal-titel").length).toBe(6);
+    expect(g.root.querySelectorAll("h3.rz-ek-regal-titel").length).toBe(4);
+    expect(g.root.querySelectorAll("h2.rz-ek-regal-titel").length).toBe(2);
+  });
+
+  it("shows no 'Other' heading for the items above the first section (#266)", async () => {
+    await mount({ text: STORES });
+    const first = g.root.querySelector(".rz-ek-gruppe:not(.rz-ek-erledigt)")!;
+    expect(first.querySelector(".rz-raster-titel")).toBeNull();
+    expect(g.root.textContent).not.toContain("Other");
   });
 
   it("uses the page level for the headings when no section has a name", async () => {
