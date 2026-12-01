@@ -236,8 +236,10 @@ export class BetterCookingView extends ItemView {
     const latest = this.cardsSync.startEdit();
     const done = await this.plugin.cards.edit(edit);
     const mine = latest();
-    if (!done || !mine || done.result !== "ok") void this.refreshLists();
-    if (done && mine) {
+    // After a conflict the dialog loads the card again, so the page must show the note as it is now before the answer is given.
+    if (done?.result === "conflict") await this.refreshLists();
+    else if (!done || !mine || done.result !== "ok") void this.refreshLists();
+    if (done && mine && done.result !== "conflict") {
       this.cards = done.text;
       this.render();
     }

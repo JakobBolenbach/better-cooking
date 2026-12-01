@@ -112,8 +112,11 @@ function listProps({ v, s, p }: Ctx) {
     cards: {
       text: s.cards,
       onEdit: (edit: CardEdit) => v.editCards(edit),
+      conflict: p.lists.choice("cards").conflict,
+      onChooseNote: (path: string) => void p.save({ cards: path }),
       onPhoto: (card: string, file: File) =>
-        p.cards.savePhoto(card, { name: file.name, size: file.size, read: () => file.arrayBuffer() }),
+        p.cards.savePhoto(card, { name: file.name, type: file.type, size: file.size, read: () => file.arrayBuffer() }),
+      onPhotoDrop: (target: string) => p.cards.dropPhoto(target),
       photoUrl: (target: string) => p.cards.photoUrl(target),
       onOpenNote: () => void p.cards.openNote(),
     },

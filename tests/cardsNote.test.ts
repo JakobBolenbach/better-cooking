@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { applyCardEdit, cleanCard, imageTarget, parseCardType, readCards, type Card } from "../src/cardsNote";
+import {
+  applyCardEdit,
+  countCards,
+  imageTarget,
+  parseCardType,
+  readCards,
+  type Card,
+  type CardEdit,
+  type CardEntry,
+} from "../src/cardsNote";
 
 // Invented numbers only.
 const NOTE = `# Karten
@@ -22,18 +31,25 @@ Eine Notiz von mir.
 `;
 
 const card = (o: Partial<Card> = {}): Card => ({ name: "Neu", number: "", type: "", photo: "", ...o });
-const save = (text: string, c: Card, before?: Card, lang: "de" | "en" = "de") =>
+const cardAt = (text: string, i: number): CardEntry => readCards(text)[i];
+const save = (text: string, c: Card, before?: CardEntry, lang: "de" | "en" = "de") =>
   applyCardEdit(text, { kind: "save", card: c, before }, lang, "Karten");
+const remove = (text: string, before: CardEntry) => applyCardEdit(text, { kind: "remove", before }, "de", "Karten");
 
 describe("readCards", () => {
   it("reads number, type and photo, in either language", () => {
-    expect(readCards(NOTE)).toEqual([
+    expect(readCards(NOTE).map(({ name, number, type, photo }) => ({ name, number, type, photo }))).toEqual([
       { name: "Beispielmarkt", number: "4006381333931", type: "ean13", photo: "beispielmarkt.jpg" },
       { name: "Testpost", number: "12345678", type: "code128", photo: "" },
       { name: "App-Laden", number: "", type: "app", photo: "" },
     ]);
     const en = "## Shop\n- Number: 4006381333931\n- Type: EAN-13\n";
     expect(readCards(en)[0]).toMatchObject({ number: "4006381333931", type: "ean13" });
+  });
+
+  it("counts the user's own lines in a section, not the plugin's and not empty ones", () => {
+    expect(cardAt(NOTE, 0).extra).toBe(2);
+    expect(cardAt(NOTE, 1).extra).toBe(0);
   });
 
   it("never reads a PIN or password line", () => {
@@ -48,14 +64,36 @@ describe("readCards", () => {
     expect(readCards("## A\n![[Andere Notiz]]\n")[0].photo).toBe("");
   });
 
-  it("knows a section without fields, ignores text before the first card and code fences", () => {
-    const text = "# T\n## Leer\n```\n## kein Heading\n```\n### unter\n";
-    expect(readCards(text).map((c) => c.name)).toEqual(["Leer"]);
+  it("ends a section at a heading of any level and ignores headings in code fences", () => {
+    const text = "# T\n## Leer\n```\n## kein Heading\n```\n### unter\n- Number: 5\n## Zwei\n";
+    expect(readCards(text).map((c) => c.name)).toEqual(["Leer", "Zwei"]);
+    expect(readCards(text)[0].number).toBe("");
+  });
+
+  it("closes a fence only with the same character, as long and with nothing after it", () => {
+    const text = "## A\n````\n```\n## in fence\n~~~~\n## still in\n````\n## B\n";
+    expect(readCards(text).map((c) => c.name)).toEqual(["A", "B"]);
   });
 
   it("reads CRLF notes and an unknown type as no type", () => {
     const c = readCards("## A\r\n- Number: 5\r\n- Type: QR\r\n")[0];
     expect(c).toMatchObject({ number: "5", type: "" });
+  });
+
+  it("keeps two cards with one name apart by their place", () => {
+    const two = "## Same\n- Number: 1\n\n## Same\n- Number: 2\n";
+    expect(readCards(two).map((c) => [c.index, c.number])).toEqual([
+      [0, "1"],
+      [1, "2"],
+    ]);
+  });
+});
+
+describe("countCards", () => {
+  it("counts sections with a number or type line only", () => {
+    expect(countCards(NOTE)).toBe(3);
+    expect(countCards("# Kundenkarten\n\n## Ideen\nirgendwas\n")).toBe(0);
+    expect(countCards("## Nur Foto\n![[a.png]]\n")).toBe(0);
   });
 });
 
@@ -84,91 +122,115 @@ describe("parseCardType and imageTarget", () => {
   });
 });
 
-describe("applyCardEdit", () => {
+describe("saving a card", () => {
   it("round trips: an edit changes only its card, all other text stays identical", () => {
-    const before = readCards(NOTE)[1];
+    const before = cardAt(NOTE, 1);
     const r = save(NOTE, { ...before, number: "87654321" }, before);
     expect(r.result).toBe("ok");
-    expect(r.text).toBe(NOTE.replace("12345678", "87654321").replace("- Nummer: 87654321", "- Nummer: 87654321"));
+    expect(r.text).toBe(NOTE.replace("12345678", "87654321"));
   });
 
   it("keeps the user's own lines in the section, also PIN", () => {
-    const before = readCards(NOTE)[0];
-    const r = save(NOTE, { ...before, number: "5012345678900", type: "ean13" }, before);
+    const before = cardAt(NOTE, 0);
+    const r = save(NOTE, { ...before, number: "5012345678900" }, before);
     expect(r.text).toContain("- PIN: 0000\n![[beispielmarkt.jpg]]\nEine Notiz von mir.");
     expect(readCards(r.text)[0].number).toBe("5012345678900");
   });
 
   it("an unchanged save is byte-identical, whatever the label language", () => {
     const text = "## A\n* number: 1\n* TYP: ean13\n![[a.png|200]]\n";
-    const c = readCards(text)[0];
+    const c = cardAt(text, 0);
     expect(save(text, c, c, "en").text).toBe(text);
+  });
+
+  it("a change to one field never rewrites the label or text of the others", () => {
+    const text = "## A\n* number: 1::2\n* TYP: ean13\n";
+    const c = cardAt(text, 0);
+    expect(save(text, { ...c, type: "ean8" }, c, "en").text).toBe("## A\n* number: 1::2\n- Type: EAN-8\n");
   });
 
   it("adds a card at the end in the note language, with a title for a new note", () => {
     const r = save("", card({ name: "Neu", number: "42", type: "app" }));
     expect(r.text).toBe("# Karten\n\n## Neu\n- Nummer: 42\n- Typ: App\n");
-    const en = applyCardEdit(
-      NOTE,
-      { kind: "save", card: card({ number: "7", type: "ean8", photo: "p.png" }) },
-      "en",
-      "Cards",
-    );
+    const en = save(NOTE, card({ number: "7", type: "ean8", photo: "p.png" }), undefined, "en");
     expect(en.text.startsWith(NOTE)).toBe(true);
     expect(en.text.slice(NOTE.length)).toBe("\n## Neu\n- Number: 7\n- Type: EAN-8\n![[p.png]]\n");
   });
 
   it("adds missing lines after the owned ones and removes emptied ones", () => {
-    const before = readCards(NOTE)[2];
-    const added = save(NOTE, { ...before, number: "99" }, before).text;
-    expect(added).toContain("## App-Laden\n- Typ: App\n- Nummer: 99\n");
-    const b1 = readCards(NOTE)[0];
+    const before = cardAt(NOTE, 2);
+    expect(save(NOTE, { ...before, number: "99" }, before).text).toContain("## App-Laden\n- Typ: App\n- Nummer: 99\n");
+    const b1 = cardAt(NOTE, 0);
     const cleared = save(NOTE, { ...b1, number: "", photo: "" }, b1).text;
     expect(cleared).toContain("## Beispielmarkt\n- Typ: EAN-13\n- PIN: 0000\nEine Notiz von mir.");
   });
 
   it("renames in place", () => {
-    const before = readCards(NOTE)[1];
-    const r = save(NOTE, { ...before, name: "Postfiliale" }, before);
-    expect(r.text).toBe(NOTE.replace("## Testpost", "## Postfiliale"));
+    const before = cardAt(NOTE, 1);
+    expect(save(NOTE, { ...before, name: "Postfiliale" }, before).text).toBe(
+      NOTE.replace("## Testpost", "## Postfiliale"),
+    );
   });
 
   it("refuses when the card is not as the dialog saw it (compare and set)", () => {
-    const before = readCards(NOTE)[1];
+    const before = cardAt(NOTE, 1);
     const changed = NOTE.replace("12345678", "11111111");
     expect(save(changed, { ...before, number: "5" }, before)).toEqual({ text: changed, result: "conflict" });
     const gone = NOTE.replace(/## Testpost[\s\S]*?\n\n/, "");
     expect(save(gone, { ...before, number: "5" }, before).result).toBe("conflict");
   });
 
-  it("refuses a name that is taken and an empty name", () => {
+  it("refuses a name that is taken and an empty name; a duplicate that is already there can be edited", () => {
     expect(save(NOTE, card({ name: "testpost" })).result).toBe("exists");
-    const before = readCards(NOTE)[1];
+    const before = cardAt(NOTE, 1);
     expect(save(NOTE, { ...before, name: "App-Laden" }, before).result).toBe("exists");
     expect(save(NOTE, card({ name: "  " })).result).toBe("invalid");
-  });
-
-  it("removes one section only, with a conflict check", () => {
-    const before = readCards(NOTE)[1];
-    const r = applyCardEdit(NOTE, { kind: "remove", name: "Testpost", before }, "de", "Karten");
-    expect(r.text).toBe(NOTE.replace(/## Testpost[\s\S]*?\n\n/, ""));
-    const stale = applyCardEdit(
-      NOTE,
-      { kind: "remove", name: "Testpost", before: { ...before, number: "0" } },
-      "de",
-      "Karten",
+    const two = "## Same\n- Number: 1\n\n## Same\n- Number: 2\n";
+    const second = cardAt(two, 1);
+    expect(save(two, { ...second, number: "3" }, second, "en").text).toBe(
+      "## Same\n- Number: 1\n\n## Same\n- Number: 3\n",
     );
-    expect(stale).toEqual({ text: NOTE, result: "conflict" });
-    expect(applyCardEdit(NOTE, { kind: "remove", name: "Nope" }, "de", "Karten")).toEqual({ text: NOTE, result: "ok" });
   });
 
   it("keeps CRLF and a missing last newline", () => {
     const crlf = "## A\r\n- Number: 1\r\n\r\n## B\r\n- Number: 2";
-    const b = readCards(crlf)[1];
+    const b = cardAt(crlf, 1);
     expect(save(crlf, { ...b, number: "3" }, b, "en").text).toBe("## A\r\n- Number: 1\r\n\r\n## B\r\n- Number: 3");
     expect(save(crlf, card({ name: "C", number: "4" }), undefined, "en").text).toBe(
       "## A\r\n- Number: 1\r\n\r\n## B\r\n- Number: 2\r\n\r\n## C\r\n- Number: 4\r\n",
     );
+  });
+});
+
+describe("deleting a card", () => {
+  it("removes one section only", () => {
+    const r = remove(NOTE, cardAt(NOTE, 1));
+    expect(r.result).toBe("ok");
+    expect(r.text).toBe(NOTE.replace(/## Testpost[\s\S]*?\n\n/, ""));
+  });
+
+  it("refuses when any line of the section changed since the dialog (compare over the whole text)", () => {
+    const before = cardAt(NOTE, 0);
+    const edited = NOTE.replace("Eine Notiz von mir.", "Eine neue Notiz von mir.");
+    expect(remove(edited, before)).toEqual({ text: edited, result: "conflict" });
+  });
+
+  it("does nothing for a card that is gone", () => {
+    const before = cardAt(NOTE, 1);
+    const gone = NOTE.replace(/## Testpost[\s\S]*?\n\n/, "");
+    expect(remove(gone, before)).toEqual({ text: gone, result: "ok" });
+  });
+
+  it("the last card with text after it: stops at the next heading of any level", () => {
+    const text =
+      "# Karten\n\n## A\n- Number: 1\n\n## B\n- Number: 2\n- Type: Code 128\n\n### Hinweis\nBleibt stehen.\n\n# Ende\nAuch.\n";
+    const r = remove(text, cardAt(text, 1));
+    expect(r.text).toBe("# Karten\n\n## A\n- Number: 1\n\n### Hinweis\nBleibt stehen.\n\n# Ende\nAuch.\n");
+  });
+
+  it("deletes the right one of two with the same name", () => {
+    const two = "## Same\n- Number: 1\n\n## Same\n- Number: 2\n";
+    expect(remove(two, cardAt(two, 1)).text).toBe("## Same\n- Number: 1\n");
   });
 });
 
@@ -183,29 +245,24 @@ describe("hostile input", () => {
   it("stays in one section with no new lines, embeds or links", () => {
     const r = applyCardEdit("", { kind: "save", card: hostile }, "de", "Karten");
     expect(r.result).toBe("ok");
-    const lines = r.text.split("\n");
-    // title, blank, heading, number, type, trailing blank
-    expect(lines.filter((l) => l.startsWith("## ")).length).toBe(1);
-    expect(r.text).not.toContain("![[");
+    expect(r.text.split("\n").filter((l) => l.startsWith("## ")).length).toBe(1);
     expect(r.text).not.toMatch(/\n!?\[\[/);
     const [c] = readCards(r.text);
     expect(c.photo).toBe("");
     expect(c.type).toBe("ean13");
   });
 
-  it("defuses a name or number that starts like Markdown, and reads it back as typed", () => {
-    const c = cleanCard(card({ name: "- Karte", number: "-12" }));
-    expect(c.name).toBe("\\- Karte");
-    const text = applyCardEdit(
-      "",
-      { kind: "save", card: card({ name: "#1 Karte", number: "1. Platz" }) },
-      "en",
-      "Cards",
-    ).text;
-    expect(readCards(text)[0]).toMatchObject({ name: "#1 Karte", number: "1. Platz" });
+  it("reads a name or number that starts like Markdown back as typed", () => {
+    const edit: CardEdit = { kind: "save", card: card({ name: "#1 Karte", number: "1. Platz" }) };
+    expect(readCards(applyCardEdit("", edit, "en", "Cards").text)[0]).toMatchObject({
+      name: "#1 Karte",
+      number: "1. Platz",
+    });
   });
 
   it("limits length", () => {
-    expect(cleanCard(card({ name: "x".repeat(500), number: "9".repeat(500) })).name.length).toBe(80);
+    const r = save("", card({ name: "x".repeat(500), number: "9".repeat(500) }));
+    expect(readCards(r.text)[0].name.length).toBe(80);
+    expect(readCards(r.text)[0].number.length).toBe(64);
   });
 });

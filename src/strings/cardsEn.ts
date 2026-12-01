@@ -18,6 +18,11 @@ export const cardsEn: Record<keyof typeof cardsDe, string> = {
   cardsOpenCard: "Show {name} at the till",
   cardsRemove: "Delete card",
   cardsRemoveAsk: "Delete “{name}”? A photo stays in the vault.",
+  cardsRemoveAskOne:
+    "Delete “{name}” and 1 other line of yours in this section of the note? A photo stays in the vault.",
+  cardsRemoveAskMany:
+    "Delete “{name}” and {n} other lines of yours in this section of the note? A photo stays in the vault.",
+  listConflictCards: "Two cards notes found:",
   cardsRemoveYes: "Yes, delete",
   cardName: "Name",
   cardNamePlaceholder: "e.g. Payback",
@@ -43,7 +48,6 @@ export const cardsEn: Record<keyof typeof cardsDe, string> = {
   cardNumberBad: "The number does not fit {type}: {why} The card will show the number only.",
   cardOpenApp: "Open the {name} app",
   cardOpenAppHint: "This code changes in the app, a barcode does not help here.",
-  cardNumberOnly: "Show number only",
   cardShowPhoto: "Show photo",
   cardShowBarcode: "Show barcode",
   cardClose: "Close card",
@@ -56,11 +60,11 @@ export const cardsEn: Record<keyof typeof cardsDe, string> = {
   cardsConflict: "The card was changed in the note meanwhile. It is loaded again, please try once more.",
   cardsFailed: "The cards could not be saved: {error}",
   cardsPhotoType: "That is not an image Obsidian can show (PNG, JPG, GIF, WebP, BMP, SVG or AVIF).",
+  cardsPhotoLeft: "The photo “{file}” stayed in the vault and can be deleted.",
   cardsPhotoSize: "The photo is larger than 15 MB.",
-  cardsSaved: "Card saved.",
   setCards: "Cards note",
   briefCards: "The note with your loyalty cards. It syncs like every note. Empty: automatic.",
   setCardsDesc:
-    "Note for the loyalty cards, e.g. “Cards.md”. Empty: automatic, an existing “Karten.md” or “Cards.md” at the top of the vault keeps being used; otherwise one is created in the language of new notes. Careful: the note and the card photos sync like every note. If your vault is in a public git repository or a shared folder, others can see the numbers.",
+    "Note for the loyalty cards, e.g. “My cards.md”. Empty: automatic, an existing “Kundenkarten.md” or “Loyalty cards.md” at the top of the vault keeps being used if it has Number or Type lines; otherwise one is created in the language of new notes. Careful: the note and the card photos sync like every note. If your vault is in a public git repository or a shared folder, others can see the numbers.",
   cardsSettingsOpen: "View loyalty cards",
 };

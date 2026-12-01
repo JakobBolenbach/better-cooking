@@ -49,8 +49,16 @@ export class ListNotes {
   /** The file each list note used last, to follow a rename of an automatically chosen file. */
   private lastUsed: Partial<Record<ListKind, string>> = {};
 
-  /** The notes with a default name of either language at the top of the vault; entries only as far as counted. */
+  /**
+   * The notes with a default name of either language at the top of the vault; entries only as far as counted. The cards note
+   * is only taken from a note that has cards (number or type lines), because "Kundenkarten" may be an unrelated note.
+   */
   private foundDefaults(kind: ListKind): ListFile[] {
+    const all = this.defaultNamed(kind);
+    return kind === "cards" ? all.filter((f) => (f.entries ?? 0) > 0) : all;
+  }
+
+  private defaultNamed(kind: ListKind): ListFile[] {
     const files = this.app.vault
       .getRoot()
       .children.filter((f): f is TFile => f instanceof TFile && f.extension.toLowerCase() === "md");
@@ -71,7 +79,8 @@ export class ListNotes {
   async settle(): Promise<void> {
     for (const kind of LIST_KINDS) {
       if (this.plugin.settings[kind].trim()) continue;
-      for (const f of this.foundDefaults(kind).length > 1 ? this.foundDefaults(kind) : []) {
+      const named = this.defaultNamed(kind);
+      for (const f of kind === "cards" || named.length > 1 ? named : []) {
         if (f.entries !== undefined) continue;
         const file = this.app.vault.getFileByPath(f.path);
         if (!file) continue;

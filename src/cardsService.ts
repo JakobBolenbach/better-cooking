@@ -12,18 +12,38 @@ import { findFile } from "./vaultNames";
 /** Largest photo taken (a phone photo is a few MB). */
 export const MAX_PHOTO_BYTES = 15 * 1024 * 1024;
 
-/** A file name for a card photo: the card's name as plain letters and digits, and the picked file's extension. */
-export function photoName(card: string, picked: string): string {
+/** Raster images Obsidian shows and a phone gives: the extension for a picked file's type (SVG is no photo). */
+const PHOTO_EXT: Record<string, string> = {
+  "image/png": "png",
+  "image/jpeg": "jpg",
+  "image/webp": "webp",
+  "image/gif": "gif",
+};
+
+/** The extension for a photo: from its type, else from its file name if that is a raster image; "" if it is neither. */
+export function photoExtension(type: string, name: string): string {
+  const byType = PHOTO_EXT[type.toLowerCase()];
+  if (byType) return byType;
+  if (type) return "";
+  const ext = /\.([A-Za-z0-9]{2,5})$/.exec(name)?.[1].toLowerCase() ?? "";
+  return ext === "jpeg" ? "jpg" : Object.values(PHOTO_EXT).includes(ext) ? ext : "";
+}
+
+/** A file name for a card photo: the card's name as plain letters and digits (no accents) and the extension. */
+export function photoName(card: string, extension: string): string {
   const slug = card
     .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
     .replace(/[^A-Za-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 40);
-  const ext = /\.([A-Za-z0-9]{2,5})$/.exec(picked)?.[1].toLowerCase() ?? "";
-  return `${slug || "card"}-card.${ext}`;
+  return `${slug || "card"}-card.${extension}`;
 }
 
 export class CardsService {
+  /** Photos this session saved, by link target: only these may be removed again if the dialog is not saved. */
+  private fresh = new Map<string, TFile>();
+
   constructor(private plugin: BetterCookingPlugin) {}
 
   private get app() {
@@ -69,10 +89,11 @@ export class CardsService {
    */
   async savePhoto(
     card: string,
-    picked: { name: string; size: number; read: () => Promise<ArrayBuffer> },
+    picked: { name: string; type: string; size: number; read: () => Promise<ArrayBuffer> },
   ): Promise<string | undefined> {
-    const name = photoName(card, picked.name);
-    if (!imageTarget(name)) {
+    const ext = photoExtension(picked.type, picked.name);
+    const name = photoName(card, ext);
+    if (!ext) {
       new Notice(tr("cardsPhotoType"));
       return undefined;
     }
@@ -84,11 +105,26 @@ export class CardsService {
       const note = this.path();
       const path = await this.app.fileManager.getAvailablePathForAttachment(name, note);
       const file = await this.app.vault.createBinary(normalizePath(path), await picked.read());
-      return imageTarget(this.app.metadataCache.fileToLinktext(file, note)) || undefined;
+      const target = imageTarget(this.app.metadataCache.fileToLinktext(file, note));
+      if (!target) {
+        await this.app.fileManager.trashFile(file);
+        new Notice(tr("cardsPhotoType"));
+        return undefined;
+      }
+      this.fresh.set(target, file);
+      return target;
     } catch (e) {
       new Notice(tr("cardsFailed", { error: errorText(e) }));
       return undefined;
     }
+  }
+
+  /** A photo this session saved for a dialog that was not saved: the file goes to the trash (never another file). */
+  dropPhoto(target: string): void {
+    const file = this.fresh.get(target);
+    this.fresh.delete(target);
+    if (file)
+      void this.app.fileManager.trashFile(file).catch(() => new Notice(tr("cardsPhotoLeft", { file: file.path })));
   }
 
   /** The address to show a photo from: only an image of the vault that the link names; null otherwise. */
@@ -103,9 +139,8 @@ export class CardsService {
   async openNote(): Promise<void> {
     await this.plugin.lists.settle();
     const path = this.path();
-    if (!findFile(this.app.vault, path)) {
-      await this.plugin.lists.change(path, () => `# ${NOTE_WORDS[this.plugin.noteLang()].cards}\n`);
-    }
+    // Created only if it is still missing when the write happens: a note that appeared meanwhile is never overwritten.
+    await this.plugin.lists.change(path, (t) => t || `# ${NOTE_WORDS[this.plugin.noteLang()].cards}\n`);
     const file = findFile(this.app.vault, path);
     if (file) await this.app.workspace.getLeaf("tab").openFile(file);
   }

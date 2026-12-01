@@ -16,6 +16,11 @@ export const cardsDe = {
   cardsOpenCard: "{name} an der Kasse zeigen",
   cardsRemove: "Karte löschen",
   cardsRemoveAsk: "„{name}“ löschen? Ein Foto bleibt im Vault.",
+  cardsRemoveAskOne:
+    "„{name}“ und 1 weitere Zeile von dir in diesem Abschnitt der Notiz löschen? Ein Foto bleibt im Vault.",
+  cardsRemoveAskMany:
+    "„{name}“ und {n} weitere Zeilen von dir in diesem Abschnitt der Notiz löschen? Ein Foto bleibt im Vault.",
+  listConflictCards: "Zwei Kartennotizen gefunden:",
   cardsRemoveYes: "Ja, löschen",
   cardName: "Name",
   cardNamePlaceholder: "z. B. Payback",
@@ -41,7 +46,6 @@ export const cardsDe = {
   cardNumberBad: "Die Nummer passt nicht zu {type}: {why} Die Karte zeigt dann nur die Nummer.",
   cardOpenApp: "Öffne die {name}-App",
   cardOpenAppHint: "Dieser Code wechselt in der App, ein Strichcode hilft hier nicht.",
-  cardNumberOnly: "Nur die Nummer zeigen",
   cardShowPhoto: "Foto zeigen",
   cardShowBarcode: "Strichcode zeigen",
   cardClose: "Karte schließen",
@@ -54,11 +58,11 @@ export const cardsDe = {
   cardsConflict: "Die Karte wurde inzwischen in der Notiz geändert. Sie ist neu geladen, bitte versuch es noch einmal.",
   cardsFailed: "Die Karten konnten nicht gespeichert werden: {error}",
   cardsPhotoType: "Das ist kein Bild, das Obsidian zeigen kann (PNG, JPG, GIF, WebP, BMP, SVG oder AVIF).",
+  cardsPhotoLeft: "Das Foto „{file}“ blieb im Vault und kann gelöscht werden.",
   cardsPhotoSize: "Das Foto ist größer als 15 MB.",
-  cardsSaved: "Karte gespeichert.",
   setCards: "Kartennotiz",
   briefCards: "Die Notiz mit deinen Kundenkarten. Sie synchronisiert wie jede Notiz. Leer: automatisch.",
   setCardsDesc:
-    "Notiz für die Kundenkarten, z. B. „Karten.md“. Leer: automatisch, eine vorhandene „Karten.md“ oder „Cards.md“ im obersten Ordner des Vaults wird weiter benutzt; sonst wird eine in der Sprache neuer Notizen angelegt. Achtung: Die Notiz und die Kartenfotos werden synchronisiert wie jede Notiz. Liegt dein Vault in einem öffentlichen Git-Repository oder einem geteilten Ordner, sehen andere die Nummern.",
+    "Notiz für die Kundenkarten, z. B. „Meine Karten.md“. Leer: automatisch, eine vorhandene „Kundenkarten.md“ oder „Loyalty cards.md“ im obersten Ordner des Vaults wird weiter benutzt, wenn sie Nummer- oder Typ-Zeilen hat; sonst wird eine in der Sprache neuer Notizen angelegt. Achtung: Die Notiz und die Kartenfotos werden synchronisiert wie jede Notiz. Liegt dein Vault in einem öffentlichen Git-Repository oder einem geteilten Ordner, sehen andere die Nummern.",
   cardsSettingsOpen: "Kundenkarten ansehen",
 } as const;

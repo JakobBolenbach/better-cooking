@@ -436,8 +436,8 @@ settings:
     .rz-plan-titel,
     .rz-plan-wahl-zeile,
     .rz-menue-punkt,
-    .rz-karte-knopf,
-    .rz-kartenvoll-knopf
+    .rz-kk-knopf,
+    .rz-kk-voll-knopf
   ) {
   padding: var(--rz-pad);
 }
@@ -4140,12 +4140,12 @@ settings:
   gap: 8px;
   margin: 0 0 12px;
 }
-.rz-karten {
+.rz-kk {
   display: flex;
   flex-direction: column;
   gap: 14px;
 }
-.rz-karten-liste {
+.rz-kk-liste {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -4153,12 +4153,12 @@ settings:
   padding: 0;
   list-style: none;
 }
-.rz-karte-zeile {
+.rz-kk-zeile {
   display: flex;
   align-items: center;
   gap: 6px;
 }
-.rz-root .rz-karte-knopf {
+.rz-root .rz-kk-knopf {
   flex: 1;
   display: flex;
   align-items: center;
@@ -4173,24 +4173,24 @@ settings:
   color: var(--k-tinte);
   text-align: left;
 }
-.rz-root .rz-karte-knopf:hover {
+.rz-root .rz-kk-knopf:hover {
   border-color: var(--k-linie-stark);
 }
-.rz-karte-text {
+.rz-kk-text {
   display: flex;
   flex-direction: column;
   min-width: 0;
 }
-.rz-karte-name {
+.rz-kk-name {
   font-weight: 600;
   overflow-wrap: anywhere;
 }
-.rz-karte-felder {
+.rz-kk-felder {
   display: flex;
   flex-direction: column;
   gap: 14px;
 }
-.rz-root .rz-karte-felder .rz-feld select {
+.rz-root .rz-kk-felder .rz-feld select {
   width: 100%;
   min-height: 44px;
   padding: 8px 12px;
@@ -4201,13 +4201,13 @@ settings:
   font: inherit;
   font-size: 16px;
 }
-.rz-root .rz-karte-felder .rz-feld input[type="text"] {
+.rz-root .rz-kk-felder .rz-feld input[type="text"] {
   min-height: 44px;
 }
-.rz-karte-datei {
+.rz-kk-datei {
   display: none;
 }
-.rz-karte-vorschau {
+.rz-kk-vorschau {
   max-width: 100%;
   max-height: 160px;
   object-fit: contain;
@@ -4215,17 +4215,17 @@ settings:
   border-radius: 8px;
   border: 1px solid var(--k-linie);
 }
-.rz-karte-fotoknoepfe {
+.rz-kk-fotoknoepfe {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
-.rz-root .rz-karte-loeschen {
+.rz-root .rz-kk-loeschen {
   margin-right: auto;
   color: var(--k-gefahr-tinte);
 }
 /* Full screen at the till: black on white whatever the theme, a scanner needs the contrast. */
-.rz-kartenvoll {
+.rz-kk-voll {
   position: fixed;
   inset: 0;
   z-index: 60;
@@ -4236,21 +4236,21 @@ settings:
   background: #fff;
   color: #000;
 }
-.rz-kartenvoll-kopf {
+.rz-kk-voll-kopf {
   flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
 }
-.rz-kartenvoll-name {
+.rz-kk-voll-name {
   margin: 0;
   font-size: 20px;
   font-weight: 700;
   color: #000;
   overflow-wrap: anywhere;
 }
-.rz-root .rz-kartenvoll-zu {
+.rz-root .rz-kk-voll-zu {
   flex: none;
   display: grid;
   place-items: center;
@@ -4261,7 +4261,7 @@ settings:
   background: var(--rz-bg);
   color: #000;
 }
-.rz-kartenvoll-mitte {
+.rz-kk-voll-mitte {
   flex: 1;
   min-height: 0;
   display: flex;
@@ -4271,13 +4271,13 @@ settings:
   gap: 20px;
   text-align: center;
 }
-.rz-kartenvoll-code {
+.rz-kk-voll-code {
   display: block;
   width: min(100%, 640px);
   height: auto;
   background: #fff;
 }
-.rz-kartenvoll-nummer {
+.rz-kk-voll-nummer {
   margin: 0;
   font-family: var(--font-monospace, monospace);
   font-size: clamp(22px, 7vw, 36px);
@@ -4287,37 +4287,31 @@ settings:
   user-select: all;
   color: #000;
 }
-.rz-kartenvoll-nummer.gross {
+.rz-kk-voll-nummer.gross {
   font-size: clamp(30px, 10vw, 56px);
 }
-.rz-kartenvoll-foto {
+.rz-kk-voll-foto {
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
 }
-.rz-kartenvoll-text {
+.rz-kk-voll-text {
   margin: 0;
-  font-size: 18px;
+  font-size: 16px;
   color: #333;
   overflow-wrap: anywhere;
 }
-.rz-kartenvoll-text.gross {
+.rz-kk-voll-text.gross {
   font-size: clamp(26px, 8vw, 40px);
   font-weight: 700;
   color: #000;
 }
-.rz-kartenvoll-fehler {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 16px;
-}
-.rz-kartenvoll-fuss {
+.rz-kk-voll-fuss {
   flex: none;
   display: flex;
   justify-content: center;
 }
-.rz-root .rz-kartenvoll-knopf {
+.rz-root .rz-kk-voll-knopf {
   min-height: 48px;
   --rz-pad: 0 22px;
   border-radius: 999px;

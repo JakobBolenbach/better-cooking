@@ -66,6 +66,8 @@ export interface SubPageState {
   cardsUi: CardsUi;
   /** Goes to a page (the links to the page Cards). */
   onPage: (page: Page) => void;
+  /** Back from the page Cards to the page it was opened from. */
+  onLeaveCards: () => void;
   onRecipe: (path: string) => void;
   onCook: (path: string) => void;
   onBack: () => void;
@@ -85,8 +87,7 @@ export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & 
         onCards={p.cards ? () => p.onPage("cards") : undefined}
       />
     ) : null;
-  if (p.page === "cards")
-    return p.cards ? <CardsPage api={p.cards} ui={p.cardsUi} onBack={() => p.onPage("shopping")} /> : null;
+  if (p.page === "cards") return p.cards ? <CardsPage api={p.cards} ui={p.cardsUi} onBack={p.onLeaveCards} /> : null;
   if (p.page === "cook")
     return (
       <CookPage recipes={p.originals} onRecipe={p.onRecipe} onShop={p.onShop} read={p.cookRead} onBack={p.onBack} />

@@ -1,26 +1,38 @@
 import { describe, expect, it } from "vitest";
-import { photoName } from "../src/cardsService";
+import { photoExtension, photoName } from "../src/cardsService";
 import { imageTarget } from "../src/cardsNote";
 import { countListEntries, defaultListPath, defaultMatches } from "../src/listNoteResolve";
 
-describe("photoName", () => {
-  it("makes a plain file name from the card and keeps the extension", () => {
-    expect(photoName("Payback Karte", "IMG_0001.JPG")).toBe("Payback-Karte-card.jpg");
-    expect(photoName("../../etc/x", "a.png")).toBe("etc-x-card.png");
-    expect(photoName("###", "a.webp")).toBe("card-card.webp");
+describe("photo names", () => {
+  it("takes the extension from the type, raster images only", () => {
+    expect(photoExtension("image/jpeg", "IMG_0001.JPG")).toBe("jpg");
+    expect(photoExtension("image/png", "x")).toBe("png");
+    expect(photoExtension("image/webp", "x.bin")).toBe("webp");
+    for (const bad of ["image/svg+xml", "image/heic", "application/pdf", "text/html"])
+      expect(photoExtension(bad, "a.png")).toBe("");
   });
-  it("gives no image name for a file that is not an image", () => {
-    expect(imageTarget(photoName("X", "doc.pdf"))).toBe("");
-    expect(imageTarget(photoName("X", "noext"))).toBe("");
-    expect(imageTarget(photoName("X", "p.heic"))).toBe("");
+  it("falls back to the file name only when there is no type", () => {
+    expect(photoExtension("", "a.jpeg")).toBe("jpg");
+    expect(photoExtension("", "a.svg")).toBe("");
+    expect(photoExtension("", "noext")).toBe("");
+  });
+  it("makes a plain file name from the card, without accents or marks", () => {
+    expect(photoName("Payback Karte", "jpg")).toBe("Payback-Karte-card.jpg");
+    expect(photoName("../../etc/x", "png")).toBe("etc-x-card.png");
+    expect(photoName("###", "webp")).toBe("card-card.webp");
+    expect(photoName("Käse-Märkte é", "png")).toBe("Kase-Markte-e-card.png");
+    expect(imageTarget(photoName("X", "png"))).toBe("X-card.png");
   });
 });
 
 describe("the cards note as a list note", () => {
-  it("has a default name per language and counts its sections", () => {
-    expect(defaultListPath("de", "cards")).toBe("Karten.md");
-    expect(defaultListPath("en", "cards")).toBe("Cards.md");
-    expect(defaultMatches(["cards.MD", "Karten.md", "x/Cards.md"], "cards")).toEqual(["cards.MD", "Karten.md"]);
-    expect(countListEntries("cards", "# Karten\n\n## A\n- Nummer: 1\n\n## B\n### no\n")).toBe(2);
+  it("has a default name per language and counts sections with a number or type", () => {
+    expect(defaultListPath("de", "cards")).toBe("Kundenkarten.md");
+    expect(defaultListPath("en", "cards")).toBe("Loyalty cards.md");
+    expect(defaultMatches(["loyalty cards.MD", "Kundenkarten.md", "x/Loyalty cards.md", "Karten.md"], "cards")).toEqual(
+      ["loyalty cards.MD", "Kundenkarten.md"],
+    );
+    expect(countListEntries("cards", "# Kundenkarten\n\n## A\n- Nummer: 1\n\n## B\n### no\n")).toBe(1);
+    expect(countListEntries("cards", "# Kundenkarten\n\nIdeen\n")).toBe(0);
   });
 });

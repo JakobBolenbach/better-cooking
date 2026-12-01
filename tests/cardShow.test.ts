@@ -13,13 +13,13 @@ describe("showCard", () => {
     expect(showCard(c({ type: "code128", number: "AB-12 34" })).kind).toBe("barcode");
   });
 
-  it("names the problem of a number that does not fit the type, and offers the number only", () => {
-    expect(showCard(c({ type: "ean13", number: "4006381333932" }))).toEqual({ kind: "invalid", reason: "check-digit" });
-    expect(showCard(c({ type: "ean13", number: "123" }))).toEqual({ kind: "invalid", reason: "length" });
-    expect(showCard(c({ type: "ean13", number: "4006381333932" }), { numberOnly: true })).toEqual({
-      kind: "number",
+  it("shows a number that does not fit the type at once, with the reason", () => {
+    expect(showCard(c({ type: "ean13", number: "4006381333932" }))).toEqual({
+      kind: "invalid",
+      reason: "check-digit",
       number: "4006381333932",
     });
+    expect(showCard(c({ type: "ean13", number: "123" }))).toEqual({ kind: "invalid", reason: "length", number: "123" });
   });
 
   it("shows the photo of a card without a number, or on request; the app text for an app", () => {

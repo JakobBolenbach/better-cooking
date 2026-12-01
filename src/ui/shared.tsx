@@ -7,6 +7,7 @@ import { Icon, type IconName } from "./icons";
 import { sanitizeSvg } from "./svg";
 import { tr, type Key } from "../i18n";
 import { scrollDelta } from "../bottomInset";
+import { useFocusReturn } from "./useFocusReturn";
 
 export type List = "alle" | "bewaehrt" | "ausprobieren" | "zuletzt" | "verworfen" | `kat:${string}`;
 
@@ -182,11 +183,11 @@ export function Modal({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
+  useFocusReturn(ref); // before the effect below moves the focus into the dialog
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
     const doc = el.ownerDocument;
-    const opener = doc.activeElement as HTMLElement | null;
     // Text field first (pasting), otherwise the modal itself: no focus ring on a button nobody chose.
     (el.querySelector<HTMLElement>("textarea, input[type=text]") ?? el).focus({ preventScroll: true });
     // On-screen keyboard: once it has slid in and src/insets.ts has made room, bring the focused field into the
@@ -205,18 +206,11 @@ export function Modal({
     };
     el.addEventListener("focusin", keep);
     win?.visualViewport?.addEventListener("resize", keep);
-    // However the modal closes (Esc, X, background), the focus goes back to what opened it, else to the
-    // app. That keeps it inside the view, so Obsidian's key scope of the view stays active.
+    // However the modal closes, `useFocusReturn` gives the focus back (see src/ui/useFocusReturn.ts).
     return () => {
       win?.clearTimeout(timer);
       el.removeEventListener("focusin", keep);
       win?.visualViewport?.removeEventListener("resize", keep);
-      const active = doc.activeElement;
-      if (active && active !== doc.body && !el.contains(active)) return; // the user moved on
-      const app = el.closest<HTMLElement>(".rz-app");
-      // Only an opener inside this app counts (a command from an editor in another leaf opens it from outside).
-      const back = opener && app?.contains(opener) && opener.isConnected && !el.contains(opener) ? opener : null;
-      (back ?? app)?.focus({ preventScroll: true });
     };
   }, []);
   return (

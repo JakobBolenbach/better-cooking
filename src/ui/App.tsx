@@ -12,7 +12,7 @@ import { Sidebar } from "./sidebar";
 import { dialogFor } from "./keyboard";
 import { AppOverview } from "./appOverview";
 import { SubPage } from "./subPages";
-import { blocksPageChange } from "./pages";
+import { blocksPageChange, type Page } from "./pages";
 import { usePlanUi } from "./planUi";
 import { useCardsUi } from "./cardsUi";
 import { usePageNav } from "./usePageNav";
@@ -108,6 +108,17 @@ export function App(p: AppProps) {
     setCategory: setSettingsCat,
   });
 
+  /** The page Cards remembers where it was opened from (shopping list or settings) and leads back there. */
+  const openPage = (pg: Page) => {
+    if (pg === "cards") cardsUi.from.current = page;
+    goPage(pg);
+  };
+  const leaveCards = () => {
+    const back = cardsUi.from.current;
+    if (back === "settings") setSettingsCat("shopping");
+    goPage(back);
+  };
+
   const openRecipe = openPath ? byPath.get(openPath) : undefined;
   const cookingRecipe = cooking ? byPath.get(cooking.path) : undefined;
 
@@ -131,6 +142,7 @@ export function App(p: AppProps) {
     openRowShown,
     planUi,
     cardsUi,
+    leaveCards,
     onClearSearch: () => setSearch(""),
     registerEscape: p.registerEscape,
   });
@@ -194,7 +206,8 @@ export function App(p: AppProps) {
             shoppingUi={shoppingUi}
             planUi={planUi}
             cardsUi={cardsUi}
-            onPage={goPage}
+            onPage={openPage}
+            onLeaveCards={leaveCards}
             onRecipe={setOpenPath}
             onCook={startCooking}
             onBack={() => goPage("overview")}

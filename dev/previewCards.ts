@@ -4,7 +4,7 @@ import { applyCardEdit } from "../src/cardsNote";
 import type { CardsApi } from "../src/ui/cardsUi";
 import { toast } from "./previewToast";
 
-const EXAMPLE = `# Karten
+const EXAMPLE = `# Kundenkarten
 
 ## Beispielmarkt
 - Nummer: 4006381333931
@@ -38,16 +38,17 @@ export function previewCards(o: { mode: string | null; english: boolean; render:
       return text;
     },
     onEdit: (edit) => {
-      const r = applyCardEdit(text, edit, o.english ? "en" : "de", o.english ? "Cards" : "Karten");
+      const r = applyCardEdit(text, edit, o.english ? "en" : "de", o.english ? "Loyalty cards" : "Kundenkarten");
       text = r.text;
       o.render();
       return Promise.resolve(r.result);
     },
+    onPhotoDrop: (target) => toast(`Foto ${target} würde in den Papierkorb gelegt`),
     onPhoto: (_card, file) => {
       toast(`Foto ${file.name} würde im Anhänge-Ordner gespeichert`);
       return Promise.resolve("kartenfoto.png");
     },
     photoUrl: (target) => (target === "kartenfoto.png" ? `data:image/svg+xml,${encodeURIComponent(PHOTO)}` : null),
-    onOpenNote: () => toast("öffnen Karten"),
+    onOpenNote: () => toast("öffnen Kundenkarten"),
   };
 }

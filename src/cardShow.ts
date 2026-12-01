@@ -1,6 +1,6 @@
 // What the full-screen view of a card shows (issue #238, ADR 0012): the barcode (EAN-13, EAN-8, Code 128 from src/barcode.ts)
 // with the number in clear text under it, the photo, or "open the app". A number that does not fit the chosen type (wrong
-// length or check digit) is no barcode: the view says so and offers the number only. Pure, tested in tests/cardShow.test.ts.
+// length or check digit) is no barcode: the view shows the number large at once, with a small line saying why. Pure, tested in tests/cardShow.test.ts.
 import { encodeCode128, encodeEan13, encodeEan8, type BarcodeModel, type BarcodeReason } from "./barcode";
 import type { Card, CardType } from "./cardsNote";
 
@@ -9,7 +9,7 @@ export type CardShow =
   | { kind: "number"; number: string }
   | { kind: "photo"; photo: string }
   | { kind: "app" }
-  | { kind: "invalid"; reason: BarcodeReason }
+  | { kind: "invalid"; reason: BarcodeReason; number: string }
   | { kind: "empty" };
 
 const ENCODERS = { ean13: encodeEan13, ean8: encodeEan8, code128: encodeCode128 } as const;
@@ -22,8 +22,6 @@ export function numberProblem(type: CardType | "", number: string): BarcodeReaso
 }
 
 export interface ShowOptions {
-  /** Show the number as text although the barcode would work or does not ("show number only"). */
-  numberOnly?: boolean;
   /** Show the photo although there is a number (a card that has both). */
   photo?: boolean;
 }
@@ -34,9 +32,11 @@ export function showCard(card: Card, o: ShowOptions = {}): CardShow {
   if (card.type === "app") return { kind: "app" };
   if (card.photo && (o.photo || !number)) return { kind: "photo", photo: card.photo };
   if (!number) return { kind: "empty" };
-  if (card.type === "" || o.numberOnly) return { kind: "number", number };
+  if (card.type === "") return { kind: "number", number };
   const r = ENCODERS[card.type](number);
-  return r.ok ? { kind: "barcode", model: r.model, number: r.model.text } : { kind: "invalid", reason: r.reason };
+  return r.ok
+    ? { kind: "barcode", model: r.model, number: r.model.text }
+    : { kind: "invalid", reason: r.reason, number };
 }
 
 /** Can the full-screen view switch between the photo and the number or barcode? */

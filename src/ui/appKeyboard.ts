@@ -36,6 +36,8 @@ export interface AppKeyboard {
   openRowShown: boolean;
   planUi: PlanUi;
   cardsUi: CardsUi;
+  /** Back from the page Cards to the page it was opened from. */
+  leaveCards: () => void;
   onClearSearch: () => void;
   registerEscape?: (handle: EscapeHandler | null) => void;
   /** The way back one level on the page Settings; null when it is on its list. */
@@ -65,8 +67,7 @@ export function useAppKeyboard(k: AppKeyboard) {
       undo: [!!planUi.undo && page === "plan", () => planUi.setUndo(null)],
       cards: [page === "cards" && !!(cardsUi.shown || cardsUi.dialog), cardsUi.close],
       settingsBack: [page === "settings" && !!k.settingsBack, () => k.settingsBack?.()],
-      // The page Cards is reached from the shopping list: back leads there.
-      page: [page !== "overview", () => k.goPage(page === "cards" ? "shopping" : "overview")],
+      page: [page !== "overview", () => (page === "cards" ? k.leaveCards() : k.goPage("overview"))],
     },
     onClearSearch: k.onClearSearch,
     onSlash: k.slash,

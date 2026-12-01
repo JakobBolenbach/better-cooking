@@ -11,89 +11,159 @@ import { useGuide } from "./setupHarness";
 const g = useGuide();
 
 const NOTE =
-  "# Cards\n\n## Shop\n- Number: 4006381333931\n- Type: EAN-13\n\n## Bad\n- Number: 4006381333932\n- Type: EAN-13\n";
+  "# Cards\n\n## Shop\n- Number: 4006381333931\n- Type: EAN-13\nMy own line.\n\n## Bad\n- Number: 4006381333932\n- Type: EAN-13\n";
 
 function Page(p: { api: CardsApi }) {
   const ui = useCardsUi();
   return h(CardsPage, { api: p.api, ui, onBack: () => undefined });
 }
-const api = (text = NOTE): CardsApi & { text: string } => {
+const api = (text = NOTE) => {
   const a = {
     text,
     onEdit: vi.fn((edit: CardEdit) => {
       const r = applyCardEdit(a.text, edit, "en", "Cards");
       a.text = r.text;
+      if (r.result === "ok") render(h(Page, { api: a }), g.root);
       return Promise.resolve(r.result);
     }),
-    onPhoto: vi.fn(() => Promise.resolve("x.png")),
+    onPhoto: vi.fn((_card: string, _file: File) => Promise.resolve("x.png")),
+    onPhotoDrop: vi.fn((_target: string) => undefined),
     photoUrl: () => null,
     onOpenNote: () => undefined,
   };
-  return a;
+  return a satisfies CardsApi;
 };
-const mount = (a: CardsApi) => act(() => render(h(Page, { api: a }), g.root));
+const mount = (a: CardsApi) => {
+  g.root.classList.add("rz-app");
+  return act(() => render(h(Page, { api: a }), g.root));
+};
 const tap = (el: Element | null) =>
   act(async () => {
     (el as HTMLElement).click();
     await new Promise((r) => setTimeout(r, 0));
   });
+const type = (input: HTMLInputElement, value: string) =>
+  act(() => {
+    input.value = value;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+const dialog = () => g.root.querySelector<HTMLElement>('[role="dialog"]')!;
+const field = (i: number) => dialog().querySelectorAll<HTMLInputElement>('input[type="text"]')[i];
+const show = (name: string) => g.root.querySelector(`button[aria-label="Show ${name} at the till"]`);
+const edit = (name: string) => g.root.querySelector(`button[aria-label="Edit ${name}"]`);
 
 describe("page Cards", () => {
   it("lists the cards and the sync warning", async () => {
     await mount(api());
-    expect([...g.root.querySelectorAll(".rz-karte-name")].map((e) => e.textContent)).toEqual(["Shop", "Bad"]);
+    expect([...g.root.querySelectorAll(".rz-kk-name")].map((e) => e.textContent)).toEqual(["Shop", "Bad"]);
     expect(g.root.textContent).toContain("sync like every note");
   });
 
-  it("shows a card full screen with barcode and number, Esc is the app's, the cross closes", async () => {
+  it("shows a card full screen with barcode and number, the cross closes", async () => {
     await mount(api());
-    await tap(g.root.querySelector('button[aria-label="Show Shop at the till"]'));
-    const full = g.root.querySelector(".rz-kartenvoll")!;
+    await tap(show("Shop"));
+    const full = g.root.querySelector(".rz-kk-voll")!;
     expect(full.querySelector("svg path")).not.toBeNull();
     expect(full.textContent).toContain("4006381333931");
-    await tap(full.querySelector(".rz-kartenvoll-zu"));
-    expect(g.root.querySelector(".rz-kartenvoll")).toBeNull();
+    await tap(full.querySelector(".rz-kk-voll-zu"));
+    expect(g.root.querySelector(".rz-kk-voll")).toBeNull();
   });
 
-  it("says why a number does not fit and offers the number only", async () => {
+  it("shows a number that does not fit large at once, with the reason, no extra tap", async () => {
     await mount(api());
-    await tap(g.root.querySelector('button[aria-label="Show Bad at the till"]'));
-    expect(g.root.querySelector(".rz-kartenvoll")!.textContent).toContain("check digit");
-    expect(g.root.querySelector(".rz-kartenvoll-code")).toBeNull();
-    await tap(g.button("Show number only"));
-    expect(g.root.querySelector(".rz-kartenvoll-nummer")!.textContent).toBe("4006381333932");
+    await tap(show("Bad"));
+    const full = g.root.querySelector(".rz-kk-voll")!;
+    expect(full.querySelector(".rz-kk-voll-code")).toBeNull();
+    expect(full.querySelector(".rz-kk-voll-nummer")!.textContent).toBe("4006381333932");
+    expect(full.textContent).toContain("check digit");
+  });
+
+  it("keeps the focus in the full screen and gives it back to the tapped card", async () => {
+    await mount(api());
+    const trigger = show("Shop") as HTMLElement;
+    trigger.focus();
+    await tap(trigger);
+    const full = g.root.querySelector<HTMLElement>(".rz-kk-voll")!;
+    const close = full.querySelector<HTMLElement>(".rz-kk-voll-zu")!;
+    expect(document.activeElement).toBe(close);
+    // The close button is the only one: Tab and Shift+Tab stay on it.
+    await act(() => {
+      close.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true }));
+    });
+    expect(document.activeElement).toBe(close);
+    await act(() => trigger.focus());
+    expect(full.contains(document.activeElement)).toBe(true);
+    await tap(close);
+    expect(document.activeElement).toBe(trigger);
   });
 
   it("adds a card, and refuses a name that is taken", async () => {
     const a = api();
     await mount(a);
     await tap(g.button("Add card"));
-    const name = g.root.ownerDocument
-      .querySelector<HTMLInputElement>("#rz-karte-titel")!
-      .closest("[role=dialog]")!
-      .querySelector<HTMLInputElement>('input[type="text"]')!;
-    await act(() => {
-      name.value = "shop";
-      name.dispatchEvent(new Event("input", { bubbles: true }));
-    });
+    await type(field(0), "shop");
     expect(g.button("Save").hasAttribute("disabled")).toBe(true);
-    await act(() => {
-      name.value = "Fresh";
-      name.dispatchEvent(new Event("input", { bubbles: true }));
-    });
+    await type(field(0), "Fresh");
     await tap(g.button("Save"));
     expect(a.onEdit).toHaveBeenCalledTimes(1);
     expect(a.text).toContain("## Fresh");
   });
 
-  it("tells when the card changed meanwhile and writes nothing", async () => {
+  it("loads the card again after a conflict, and saving works the second time", async () => {
     const a = api();
     await mount(a);
-    await tap(g.root.querySelector('button[aria-label="Edit Shop"]'));
-    a.text = a.text.replace("4006381333931", "4006381333948");
-    const before = a.text;
+    await tap(edit("Bad"));
+    a.text = a.text.replace("4006381333932", "4006381333948");
+    await type(field(1), "5");
     await tap(g.button("Save"));
-    expect(a.text).toBe(before);
-    expect(g.root.ownerDocument.body.textContent).toContain("changed in the note meanwhile");
+    expect(a.text).toContain("4006381333948");
+    expect(dialog().textContent).toContain("changed in the note meanwhile");
+    expect(field(1).value).toBe("4006381333948");
+    await type(field(1), "73513537");
+    await tap(g.button("Save"));
+    expect(a.text).toContain("- Number: 73513537");
+    expect(g.root.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it("names the lines of the user's own before a card is deleted, and deletes the section", async () => {
+    const a = api();
+    await mount(a);
+    await tap(edit("Shop"));
+    await tap(g.button("Delete card"));
+    expect(dialog().textContent).toContain("1 other line of yours");
+    await tap(g.button("Yes, delete"));
+    expect(a.text).not.toContain("My own line.");
+    expect(a.text).toContain("## Bad");
+  });
+
+  it("saves a picked photo once, and gives it back when the dialog is closed without saving", async () => {
+    const a = api();
+    await mount(a);
+    await tap(edit("Bad"));
+    const file = new File(["x"], "p.png", { type: "image/png" });
+    const input = dialog().querySelector<HTMLInputElement>('input[type="file"]')!;
+    await act(() => {
+      Object.defineProperty(input, "files", { value: [file], configurable: true });
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    // Saving fails once (the card changed meanwhile), then works: the photo is saved only once.
+    a.text = a.text.replace("4006381333932", "4006381333948");
+    await tap(g.button("Save"));
+    await tap(g.button("Save"));
+    expect(a.onPhoto).toHaveBeenCalledTimes(1);
+    expect(a.onPhotoDrop).not.toHaveBeenCalled();
+    expect(a.text).toContain("![[x.png]]");
+
+    await tap(edit("Shop"));
+    const other = dialog().querySelector<HTMLInputElement>('input[type="file"]')!;
+    await act(() => {
+      Object.defineProperty(other, "files", { value: [file], configurable: true });
+      other.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    a.onPhoto.mockResolvedValueOnce("y.png");
+    a.text = a.text.replace("4006381333931", "4006381333948");
+    await tap(g.button("Save"));
+    await tap(g.button("Cancel"));
+    expect(a.onPhotoDrop).toHaveBeenCalledWith("y.png");
   });
 });

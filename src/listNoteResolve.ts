@@ -7,6 +7,7 @@ import type { NoteLang } from "./noteFormat";
 import { NOTE_WORDS } from "./noteFormat";
 import { LINE } from "./shopping";
 import { readPlanRows } from "./mealPlan";
+import { countCards } from "./cardsNote";
 
 export type ListKind = "shoppingList" | "mealPlan" | "cards";
 
@@ -19,9 +20,9 @@ export function withExtension(name: string): string {
 /** The default file name of a list note in a note language ("Wochenplan.md"). */
 export const defaultListPath = (lang: NoteLang, kind: ListKind): string => withExtension(NOTE_WORDS[lang][kind]);
 
-/** Number of entries of a list note: checkbox lines on the shopping list, entries in the plan, card sections in the cards note. */
+/** Number of entries of a list note: checkbox lines on the shopping list, entries in the plan, sections with a number or type line in the cards note (a default-named note without any is not taken for it). */
 export function countListEntries(kind: ListKind, text: string): number {
-  if (kind === "cards") return text.split(/\r?\n/).filter((l) => /^##[ \t]+\S/.test(l)).length;
+  if (kind === "cards") return countCards(text);
   return kind === "shoppingList" ? text.split(/\r?\n/).filter((l) => LINE.test(l)).length : readPlanRows(text).length;
 }
 
