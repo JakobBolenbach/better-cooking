@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { packsNeeded, priceForAmount } from "../src/shopAmount";
+import { packsNeeded, parseAmount, priceForAmount } from "../src/shopAmount";
 
 describe("packsNeeded", () => {
   it("rounds up to whole packs", () => {
@@ -36,5 +36,41 @@ describe("priceForAmount", () => {
   it("returns null for a mismatch or an invalid price", () => {
     expect(priceForAmount({ price: 1, size: 1, unit: "kg" }, { amount: 1, unit: "l" })).toBeNull();
     expect(priceForAmount({ price: -1, size: 1, unit: "kg" }, { amount: 1, unit: "kg" })).toBeNull();
+  });
+});
+
+describe("parseAmount", () => {
+  it("marks loose goods in both languages", () => {
+    for (const t of ["per kg", "/kg", "je kg", "Je KG", "/ kg"])
+      expect(parseAmount(t)).toEqual({ size: 1, unit: "kg", loose: true });
+    for (const t of ["per l", "/l", "je l"]) expect(parseAmount(t)).toEqual({ size: 1, unit: "l", loose: true });
+  });
+  it("reads packs", () => {
+    expect(parseAmount("500 g")).toEqual({ size: 500, unit: "g" });
+    expect(parseAmount("1,5 l")).toEqual({ size: 1.5, unit: "l" });
+    expect(parseAmount("6")).toEqual({ size: 6, unit: undefined });
+  });
+  it("returns null for what it cannot read", () => {
+    for (const t of ["", "per", "viel", "0 g", "per Stück"]) expect(parseAmount(t)).toBeNull();
+  });
+});
+
+describe("loose goods", () => {
+  it("are priced proportionally, not by whole packs", () => {
+    const loose = { price: 2.5, size: 1, unit: "kg", loose: true };
+    expect(priceForAmount(loose, { amount: 300, unit: "g" })).toBe(0.75);
+    expect(priceForAmount(loose, { amount: 1.5, unit: "kg" })).toBe(3.75);
+    expect(priceForAmount({ price: 1.2, size: 1, unit: "l", loose: true }, { amount: 250, unit: "ml" })).toBe(0.3);
+  });
+  it("give no price for a mismatch, a spoon or pieces", () => {
+    const loose = { price: 2.5, size: 1, unit: "kg", loose: true };
+    expect(priceForAmount(loose, { amount: 1, unit: "l" })).toBeNull();
+    expect(priceForAmount(loose, { amount: 1, unit: "EL" })).toBeNull();
+    expect(priceForAmount(loose, { amount: 1, unit: "Prise" })).toBeNull();
+    expect(priceForAmount(loose, { amount: 3 })).toBeNull();
+    expect(priceForAmount({ price: 1, size: 1, loose: true }, { amount: 3 })).toBeNull();
+  });
+  it("contrast with a pack, which rounds up", () => {
+    expect(priceForAmount({ price: 2.5, size: 1, unit: "kg" }, { amount: 300, unit: "g" })).toBe(2.5);
   });
 });

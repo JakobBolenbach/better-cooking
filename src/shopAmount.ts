@@ -1,36 +1,70 @@
-// From a pack price to the price for the amount a shopping list needs (issue #238, ADR 0012: not wired yet).
-// Stores sell packs ("1 kg Mehl for 1.29 EUR", "500 g Butter for 2.19 EUR"); the planner in src/shopPlan.ts wants the price for the
-// needed amount, which is whole packs. Unit conversion is shared with the shopping list (baseUnit in src/units.ts).
-// Tested in tests/shopAmount.test.ts.
+// From a price-book price to the price for the amount a shopping list needs (issue #238, ADR 0012: not wired yet).
+// The Amount column of the price book is either a pack ("500 g": whole packs, rounded up) or marks loose goods ("per kg", "/kg",
+// "per l", "/l", "je kg", "je l": proportional to the amount). No usable price for the unit (spoon, pinch, g against ml, pieces
+// against kg) gives null, which means "no price" for that store. Unit conversion is shared with the shopping list (baseUnit in
+// src/units.ts). Tested in tests/shopAmount.test.ts.
 
 import { baseUnit } from "./units";
 
 export interface PackPrice {
-  /** EUR for one pack. */
+  /** EUR for one pack, or for one unit of loose goods. */
   price: number;
-  /** Content of one pack in `unit` (500 for a 500 g pack; 1 for "1 piece"). */
+  /** Content of one pack in `unit` (500 for a 500 g pack; 1 for "1 piece"); 1 for loose goods. */
   size: number;
   /** Unit of the content; none = pieces. */
   unit?: string;
+  /** Loose goods: the price is for one `unit` (kg, l), the needed amount is paid proportionally. */
+  loose?: boolean;
 }
 export interface Need {
   amount: number;
   unit?: string;
 }
 
+const LOOSE = /^(?:per|je|\/)\s*(\d+(?:[.,]\d+)?)?\s*(kg|g|l|ml)$/i;
+const PACK = /^(\d+(?:[.,]\d+)?)\s*([\p{L}.]*)$/u;
+
+/** Reads the Amount column: "per kg", "/kg", "je l" (loose goods), "500 g", "6" (a pack). Null when it cannot be read. */
+export function parseAmount(text: string): Pick<PackPrice, "size" | "unit" | "loose"> | null {
+  const t = text.trim().replace(/\s+/g, " ");
+  const loose = LOOSE.exec(t);
+  if (loose)
+    return { size: loose[1] ? parseFloat(loose[1].replace(",", ".")) : 1, unit: loose[2].toLowerCase(), loose: true };
+  const pack = PACK.exec(t);
+  if (!pack) return null;
+  const size = parseFloat(pack[1].replace(",", "."));
+  return size > 0 ? { size, unit: pack[2] || undefined } : null;
+}
+
 /** Number of whole packs that cover the needed amount (at least 1); null when the units do not fit (g against ml, spoons against g) or a number is invalid. */
 export function packsNeeded(pack: Pick<PackPrice, "size" | "unit">, need: Need): number | null {
+  const ratio = contentRatio(pack, need);
+  return ratio === null ? null : Math.max(1, Math.ceil(ratio - 1e-9));
+}
+
+/** Needed amount divided by pack content in the same base unit; null when the units do not fit or a number is invalid. */
+function contentRatio(pack: Pick<PackPrice, "size" | "unit">, need: Need): number | null {
   const [packBase, packFactor] = baseUnit(pack.unit);
   const [needBase, needFactor] = baseUnit(need.unit);
   const content = pack.size * packFactor;
   const wanted = need.amount * needFactor;
   if (packBase !== needBase || !(content > 0) || !(wanted > 0) || !Number.isFinite(content + wanted)) return null;
-  return Math.max(1, Math.ceil(wanted / content - 1e-9));
+  return wanted / content;
 }
 
-/** Price for the needed amount: packs times the pack price, rounded to cents; null when the units do not fit or the price is invalid. */
+/** Only weight and volume can be loose goods ("per kg", not "per piece"). */
+const isMeasure = (unit?: string): boolean => ["g", "ml"].includes(baseUnit(unit)[0]);
+
+/**
+ * Price for the needed amount in EUR, rounded to cents. Loose goods: proportional. Otherwise: whole packs times the pack price.
+ * Null when the units do not fit or the price is invalid.
+ */
 export function priceForAmount(pack: PackPrice, need: Need): number | null {
+  if (!Number.isFinite(pack.price) || pack.price < 0) return null;
+  if (pack.loose) {
+    const ratio = isMeasure(pack.unit) ? contentRatio(pack, need) : null;
+    return ratio === null ? null : Math.round(ratio * pack.price * 100) / 100;
+  }
   const packs = packsNeeded(pack, need);
-  if (packs === null || !Number.isFinite(pack.price) || pack.price < 0) return null;
-  return Math.round(packs * pack.price * 100) / 100;
+  return packs === null ? null : Math.round(packs * pack.price * 100) / 100;
 }
