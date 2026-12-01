@@ -7,3 +7,4 @@ dev/fixture.json
 tests/fixtures/
 LICENSE
 CHANGELOG.md
+dev/e2e/.run/
