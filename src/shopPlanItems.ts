@@ -1,39 +1,88 @@
-// Glue between the notes and the shopping planner (#238, ADR 0012): the open items of the shopping list as planner items, the settings of
-// the plan, and one call that plans from the two notes' texts. Pure, no Obsidian. Tested in tests/shopPlanItems.test.ts.
+// Glue between the notes and the shopping planner (#238, ADR 0012): the open items of the shopping list as planner items (container
+// sizes read, rows of one ingredient bundled), the settings of the plan, the price rows with the ones of a general item for a more
+// specific list item, and one call that plans from the texts of the two notes. Pure, no Obsidian. Tested in tests/shopPlanItems.test.ts.
 
+import { atHome } from "./cookFromHome";
+import { isContainer, sizeOf, splitWithSize } from "./containerSize";
 import { ingredientKey } from "./ingredientKey";
 import type { Settings } from "./settings";
+import { countUnit, parseAmount } from "./shopAmount";
 import { planShopping, type PlanRequest, type ShopItem, type ShopResult, type ShopStore } from "./shopPlan";
 import { resolveSettings, type PriceRow, type ShopSettings } from "./shopPrices";
-import { readShoppingRows } from "./shoppingEdit";
-import { readItemLine } from "./shopping";
+import { split } from "./shoppingEdit";
+import { readItemLine, type Item } from "./shopping";
 import { parseStoresNote, plannerData } from "./storesNote";
+import { baseUnit } from "./units";
+
+const SIZE_AT_END = / \([^()]*\d[^()]*\)$/u;
+
+/** A container with a size ("2 Dosen Tomaten (400 g)") is its content (800 g); one without a size ("2 Dosen") is a count. */
+function sizedItem(item: Item): Pick<Item, "name" | "amount" | "unit"> {
+  if (item.amount === undefined || !isContainer(item.unit)) return item;
+  const q = splitWithSize(`${item.amount} ${item.unit} ${item.name}`);
+  const size = q.size ?? sizeOf(q.rest);
+  const pack = size ? parseAmount(size) : null;
+  const name = q.rest.replace(SIZE_AT_END, "").trim() || item.name;
+  return pack && !pack.loose
+    ? { name, amount: item.amount * pack.size, unit: pack.unit }
+    : { name, amount: item.amount };
+}
+
+type Kind = "weight" | "volume" | "count" | "other" | "none";
+const KINDS: Record<string, Kind> = { g: "weight", ml: "volume", "": "count" };
+
+/** What an amount counts: weight and volume (in g and ml), things, another unit (spoons), or no amount. */
+export function amountKind(amount: number | undefined, unit: string | undefined): Kind {
+  return amount === undefined ? "none" : (KINDS[baseUnit(countUnit(unit))[0]] ?? "other");
+}
+
+/**
+ * The rows of one ingredient as items. Amounts of one kind add up (in g, ml or pieces); a row without amount and an amount that cannot
+ * be priced (spoons) are dropped when a row with a priceable amount exists; amounts of different kinds stay separate items.
+ */
+function bundle(rows: ShopItem[]): ShopItem[] {
+  const out = new Map<string, ShopItem>();
+  const add = (kind: string, it: ShopItem, amount?: number, unit?: string) => {
+    const k = kind === "other" ? `other:${unit}` : kind;
+    const cur = out.get(k);
+    if (cur) cur.amount = (cur.amount ?? 0) + (amount ?? 0);
+    else out.set(k, { ...it, ...(amount !== undefined ? { amount, ...(unit ? { unit } : {}) } : {}) });
+  };
+  const measured = rows.filter((r) => ["weight", "volume", "count"].includes(amountKind(r.amount, r.unit)));
+  const pool = measured.length ? measured : rows;
+  for (const r of pool) {
+    const kind = amountKind(r.amount, r.unit);
+    if (kind === "weight" || kind === "volume") {
+      const [base, factor] = baseUnit(r.unit);
+      add(kind, r, (r.amount ?? 0) * factor, base);
+    } else if (kind === "count") add(kind, r, r.amount);
+    else add(kind, r, r.amount, r.unit);
+  }
+  return [...out.values()];
+}
 
 /** The open items of the list with their amounts; the key is the one the price book uses (ingredientKey). */
 export function shopItemsFromList(text: string): ShopItem[] {
-  const items: ShopItem[] = [];
-  for (const row of readShoppingRows(text)) {
-    if (row.checked) continue;
-    const item = readItemLine(row.raw);
-    const name = (item?.name ?? row.name).trim();
-    if (!name) continue;
-    const out: ShopItem = { key: ingredientKey(name) || name.toLowerCase(), name };
-    if (item?.amount !== undefined) {
-      out.amount = item.amount;
-      if (item.unit) out.unit = item.unit;
-    }
-    items.push(out);
+  const byKey = new Map<string, ShopItem[]>();
+  for (const line of split(text)) {
+    const read = readItemLine(line);
+    if (!read || read.checked) continue;
+    const { name, amount, unit } = sizedItem(read);
+    if (!name.trim()) continue;
+    const key = ingredientKey(name) || name.trim().toLowerCase();
+    const item: ShopItem = { key, name: name.trim(), ...(amount !== undefined ? { amount } : {}) };
+    if (amount !== undefined && unit) item.unit = unit;
+    byKey.set(key, [...(byKey.get(key) ?? []), item]);
   }
-  return items;
+  return [...byKey.values()].flatMap(bundle);
 }
 
-/** The plan's settings as the plugin stores them. */
+/** The plan's settings as the plugin stores them (a value that is not valid is the default). */
 export const shopSettingsOf = (s: Settings): ShopSettings =>
   resolveSettings({
     maxStores: s.shopMaxStores,
     perStoreCost: s.shopStoreCost,
     perKm: s.shopKmCost,
-    brand: s.shopBrand,
     includeAppOnly: s.shopAppPrices,
     oldAfterDays: s.shopOldDays,
   });
@@ -44,9 +93,30 @@ export interface PlanInput {
   prices: PriceRow[];
 }
 
+/**
+ * A price for a general item (Mehl) also counts for a more specific list item the same way the list counts what is at home
+ * (src/cookFromHome.ts, when in doubt different: Weizenmehl yes, Dinkelmehl no); the copy says which price it is.
+ */
+function generalPrices(items: ShopItem[], named: { name: string; row: PriceRow }[]): PriceRow[] {
+  const out: PriceRow[] = [];
+  const memo = new Map<string, boolean>();
+  for (const it of items)
+    for (const { name, row } of named) {
+      if (row.item === it.key) continue;
+      const k = `${name}\n${it.name}`;
+      if (!memo.has(k)) memo.set(k, atHome([name], it.name));
+      if (memo.get(k)) out.push({ ...row, item: it.key, label: name });
+    }
+  return out;
+}
+
 /** What the planner takes from the two notes ("" for a missing note). */
 export function planInput(listText: string, storesText: string): PlanInput {
-  return { items: shopItemsFromList(listText), ...plannerData(parseStoresNote(storesText)) };
+  const note = parseStoresNote(storesText);
+  const { stores, prices } = plannerData(note);
+  const items = shopItemsFromList(listText);
+  const named = note.prices.flatMap((e) => (e.row ? [{ name: e.fields.item.trim(), row: e.row }] : []));
+  return { items, stores, prices: [...prices, ...generalPrices(items, named)] };
 }
 
 /** The plan for a request; `chosen` are the store ids of the mode "chosen". */

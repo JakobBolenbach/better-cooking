@@ -37,9 +37,15 @@ export interface PlanLine {
   source?: PriceSource;
   /** Day the price was seen. */
   seen?: string;
-  /** The price is an offer (from/until set); `until` is its last day. */
+  /** The price is an offer (from/until set); `from` is its first day, `until` its last. */
   offer: boolean;
+  from?: string;
   until?: string;
+  /** What the list needs (as given with the item) and, for a priced pack, the pack's amount and how many packs: "2 x 1 l". */
+  amount?: number;
+  unit?: string;
+  pack?: string;
+  packs?: number;
   /** Seen more than the age in the settings ago (see priceOld in src/shopPrices.ts). */
   old: boolean;
 }

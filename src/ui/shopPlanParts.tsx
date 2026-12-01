@@ -1,19 +1,37 @@
 // Parts of the page "Shopping plan" (#238, ADR 0012): the store sections, the total and the notes under the plan. Display only.
 // Part of the UI from src/ui/shopPlanPage.tsx (Preact).
 import { formatEuro } from "../storesView";
-import { formatDate, locale, tr } from "../i18n";
-import type { HintView, LineView, MissingView, PlanView, StoreView } from "../shopPlanView";
+import { formatDate, locale, tr, type Key } from "../i18n";
+import { todayIso } from "../parse";
+import { MAX_STORES } from "../shopPrices";
+import type { HintView, LineView, MissingView, MissingWhy, PlanView, StoreView } from "../shopPlanView";
+import type { PlanMode } from "./shopPlanUi";
 
 const money = (n: number): string => formatEuro(n, locale());
 
-/** What is worth knowing about a price: brand, offer with its end, app only, an old price with the day it was seen. */
+/** "20.11." or "20 Nov" within this year, the full date otherwise. */
+function shortDate(iso: string): string {
+  const full = formatDate(iso);
+  return iso.slice(0, 4) === todayIso().slice(0, 4) ? full.replace(/\s?\d{4}$/, "") : full;
+}
+
+/** What is worth knowing about a price: brand, the general item, offer dates, app only, and its age (small for a regular price). */
 function lineFacts(l: LineView): string {
-  return [
-    l.brand,
-    l.until ? tr("priceOfferUntil", { date: formatDate(l.until) }) : l.offer ? tr("shopPlanOffer") : "",
-    l.appOnly ? tr("priceApp") : "",
-    l.old && l.oldSeen ? tr("shopPlanOld", { date: formatDate(l.oldSeen) }) : "",
-  ]
+  const offer = l.until
+    ? tr("priceOfferUntil", { date: formatDate(l.until) })
+    : l.from
+      ? tr("priceOfferFrom", { date: formatDate(l.from) })
+      : l.offer
+        ? tr("shopPlanOffer")
+        : "";
+  const age = l.old
+    ? l.seen
+      ? tr("shopPlanOld", { date: shortDate(l.seen) })
+      : tr("shopPlanOldNoDate")
+    : l.seen && !l.offer
+      ? tr("priceSeenOn", { date: shortDate(l.seen) })
+      : "";
+  return [l.brand, l.label ? tr("shopPlanFor", { item: l.label }) : "", offer, l.appOnly ? tr("priceApp") : "", age]
     .filter(Boolean)
     .join(" · ");
 }
@@ -29,7 +47,7 @@ function StoreSection({ store }: { store: StoreView }) {
           {store.lines.map((l, i) => (
             <li key={i} class="rz-sp-zeile">
               <span class="rz-sp-text">
-                <span class="rz-sp-name">{l.name}</span>
+                <span class="rz-sp-name">{l.title}</span>
                 {lineFacts(l) && <span class="rz-leise rz-sp-fakten">{lineFacts(l)}</span>}
               </span>
               <span class={l.old ? "rz-sp-preis rz-sp-alt" : "rz-sp-preis"}>{money(l.price)}</span>
@@ -52,17 +70,21 @@ export function StoreSections({ stores }: { stores: StoreView[] }) {
   );
 }
 
-/** Total with its parts (items, extra stores, travel when it counts) and the travel note when it does not. */
+/** Total with its parts (items, extra stores, travel when it counts), what it leaves out, and the travel note when it does not count. */
 export function Total({ view }: { view: PlanView }) {
   const parts = [
     tr("shopPlanTotalItems", { sum: money(view.priceSum) }),
     view.storeCost > 0 ? tr("shopPlanTotalStores", { sum: money(view.storeCost) }) : "",
     view.travelCounted && view.travelCost > 0 ? tr("shopPlanTotalTravel", { sum: money(view.travelCost) }) : "",
   ].filter(Boolean);
+  const n = view.missing.length;
   return (
-    <section class="rz-sp-gesamt" aria-label={tr("shopPlanTotal", { sum: money(view.total) })}>
+    <section class="rz-sp-gesamt" role="status" aria-live="polite" aria-atomic="true">
       <p class="rz-sp-gesamt-summe">{tr("shopPlanTotal", { sum: money(view.total) })}</p>
       <p class="rz-leise">{parts.join(" · ")}</p>
+      {n > 0 && (
+        <p class="rz-leise">{n === 1 ? tr("shopPlanTotalMissingOne") : tr("shopPlanTotalMissingMany", { n })}</p>
+      )}
       {!view.travelCounted && view.noDistance.length > 0 && (
         <p class="rz-leise">{tr("shopPlanNoDistance", { stores: view.noDistance.join(", ") })}</p>
       )}
@@ -70,10 +92,29 @@ export function Total({ view }: { view: PlanView }) {
   );
 }
 
+const KIND: Record<string, Key> = {
+  weight: "shopPlanKindWeight",
+  volume: "shopPlanKindVolume",
+  count: "shopPlanKindCount",
+  other: "shopPlanKindOther",
+  unreadable: "shopPlanKindUnreadable",
+};
+
+function unitText(item: string, why: Extract<MissingWhy, { kind: "unit" }>): string {
+  const have = why.have.map((k) => tr(KIND[k] ?? "shopPlanKindOther")).join(", ");
+  const need = why.need === "none" ? tr("shopPlanNeedNone") : why.needText;
+  const wantsPiece = why.need === "none" || why.need === "count";
+  const wantsMeasure = why.need === "weight" || why.need === "volume";
+  const fix = wantsPiece ? tr("shopPlanFixPiece") : wantsMeasure ? tr("shopPlanFixWeight") : "";
+  return `${tr("shopPlanMissingUnit", { item, have, need })} ${fix}`.trim();
+}
+
 function missingText(m: MissingView): string {
-  return m.elsewhere
-    ? tr("shopPlanMissingElsewhere", { item: m.name, price: money(m.elsewhere.price), store: m.elsewhere.store })
-    : tr("shopPlanMissingNone", { item: m.name });
+  if (m.elsewhere)
+    return tr("shopPlanMissingElsewhere", { item: m.name, price: money(m.elsewhere.price), store: m.elsewhere.store });
+  if (m.why?.kind === "unit") return unitText(m.name, m.why);
+  if (m.why?.kind === "expired") return tr("shopPlanMissingExpired", { item: m.name });
+  return tr("shopPlanMissingNone", { item: m.name });
 }
 
 export function Missing({ items }: { items: MissingView[] }) {
@@ -92,26 +133,31 @@ export function Missing({ items }: { items: MissingView[] }) {
   );
 }
 
-function detourText(h: HintView): string {
+/** A detour says what the store and the way cost; the advice to drop it only comes when the items are sold elsewhere on the plan. */
+function detourText(h: HintView, mode: PlanMode): string {
+  const items = h.items.join(", ");
+  const saves = h.saves !== undefined;
   return [
-    tr("shopPlanDetour", { store: h.store, items: h.items.join(", "), costs: money(h.costs) }),
-    h.saves !== undefined && h.saves > 0 ? tr("shopPlanDetourSaves", { sum: money(h.saves) }) : "",
-    tr("shopPlanDetourDrop"),
+    tr("shopPlanDetour", { store: h.store, items, costs: money(h.costs) }),
+    saves && h.saves! > 0 ? tr("shopPlanDetourSaves", { sum: money(h.saves!) }) : "",
+    saves ? (mode === "chosen" ? tr("shopPlanDetourUntick") : tr("shopPlanDetourDrop")) : "",
+    h.alsoAt ? tr("shopPlanDetourAlso", { items, store: h.alsoAt }) : "",
   ]
     .filter(Boolean)
     .join(" ");
 }
 
-/** Detours, what one more store brings, stores left out and stores without prices. */
-export function Notes({ view }: { view: PlanView }) {
+/** Detours, what one more store brings, stores left out, stores without prices and a date that is not valid. */
+export function Notes({ view, mode }: { view: PlanView; mode: PlanMode }) {
   const lines = [
-    ...view.hints.map(detourText),
+    ...view.hints.map((h) => detourText(h, mode)),
     view.extraStoreSaving !== null && view.extraStoreSaving > 0
       ? tr("shopPlanMoreSaves", { sum: money(view.extraStoreSaving) })
       : "",
     view.coversMissing > 0 ? tr("shopPlanMoreCovers", { n: view.coversMissing }) : "",
-    view.leftOut.length ? tr("shopPlanLeftOut", { stores: view.leftOut.join(", ") }) : "",
+    view.leftOut.length ? tr("shopPlanLeftOut", { n: MAX_STORES, stores: view.leftOut.join(", ") }) : "",
     view.noPrices.length ? tr("shopPlanNoPrices", { stores: view.noPrices.join(", ") }) : "",
+    view.invalidToday ? tr("shopPlanBadToday") : "",
   ].filter(Boolean);
   if (lines.length === 0) return null;
   return (

@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULTS } from "../src/settings";
 import { planInput, runPlan, shopItemsFromList, shopSettingsOf } from "../src/shopPlanItems";
-import { readShopNumber, SHOP_SPECS } from "../src/settingsSpecsShop";
+import { readWhole, SHOP_SPECS } from "../src/settingsSpecsShop";
 import { commitSetting } from "../src/settingsSpec";
 import { fakeStore } from "./settingsStoreFake";
 
@@ -43,7 +43,7 @@ describe("shopItemsFromList", () => {
     const items = shopItemsFromList(LIST);
     expect(items.map((i) => i.name)).toEqual(["Spaghetti", "Milch", "Spülmittel", "Zwiebeln"]);
     expect(items[0]).toMatchObject({ amount: 500, unit: "g" });
-    expect(items[1]).toMatchObject({ amount: 1.5, unit: "l" });
+    expect(items[1]).toMatchObject({ amount: 1500, unit: "ml" });
     expect(items[2].amount).toBeUndefined();
   });
 
@@ -60,9 +60,8 @@ describe("shopItemsFromList", () => {
 
 describe("shopSettingsOf", () => {
   it("maps the settings and falls back to the defaults for a value that is not valid", () => {
-    expect(shopSettingsOf({ ...DEFAULTS, shopMaxStores: 2, shopBrand: "same", shopAppPrices: false })).toMatchObject({
+    expect(shopSettingsOf({ ...DEFAULTS, shopMaxStores: 2, shopAppPrices: false })).toMatchObject({
       maxStores: 2,
-      brand: "same",
       includeAppOnly: false,
     });
     expect(shopSettingsOf({ ...DEFAULTS, shopMaxStores: 99, shopKmCost: -1 })).toMatchObject({
@@ -84,10 +83,25 @@ describe("planInput and runPlan", () => {
 });
 
 describe("the settings of the plan", () => {
-  it("reads numbers with a comma or a point and refuses the rest", () => {
-    expect(readShopNumber("0,30")).toBe(0.3);
-    expect(readShopNumber(" 2.5 ")).toBe(2.5);
-    for (const bad of ["", "abc", "-1", "1e3", "1,2,3"]) expect(readShopNumber(bad)).toBeUndefined();
+  it("reads whole numbers as digits only and money like the price book", async () => {
+    expect(readWhole(" 90 ")).toBe(90);
+    for (const bad of ["", "abc", "-1", "1.000", "2,5"]) expect(readWhole(bad)).toBeUndefined();
+    const st = fakeStore();
+    const cost = SHOP_SPECS.find((s) => s.id === "shopStoreCost")!;
+    for (const [typed, n] of [
+      ["0,30", 0.3],
+      ["2.5", 2.5],
+      ["1,50 €", 1.5],
+    ] as const) {
+      await commitSetting(cost, st, typed);
+      expect(st.settings().shopStoreCost, typed).toBe(n);
+    }
+    expect((await commitSetting(cost, st, "x")).saved).toBe(false);
+  });
+
+  it("shows the value the plan uses, also when data.json holds one that is not valid", () => {
+    const max = SHOP_SPECS.find((s) => s.id === "shopMaxStores")!;
+    expect(max.type === "text" && max.get({ ...DEFAULTS, shopMaxStores: 99 })).toBe("3");
   });
 
   it("saves a valid value and refuses an invalid one with a hint", async () => {
@@ -103,7 +117,30 @@ describe("the settings of the plan", () => {
     expect(st.settings().shopMaxStores).toBe(2);
     await commitSetting(spec("shopKmCost"), st, "0,45");
     expect(st.settings().shopKmCost).toBe(0.45);
-    await commitSetting(spec("shopBrand"), st, "same");
-    expect(st.settings().shopBrand).toBe("same");
+  });
+});
+
+describe("one item per ingredient and kind of amount", () => {
+  const names = (t: string) => shopItemsFromList(t).map((i) => `${i.name}|${i.amount ?? ""}|${i.unit ?? ""}`);
+
+  it("adds amounts of one kind in g, ml or pieces", () => {
+    expect(names("- [ ] 500 g Mehl\n- [ ] 1 kg Mehl\n")).toEqual(["Mehl|1500|g"]);
+    expect(names("- [ ] 2 Zwiebeln\n- [ ] 3 Zwiebeln\n")).toEqual(["Zwiebeln|5|"]);
+  });
+
+  it("merges a row without amount into one with an amount, and drops spoons when a priceable row exists", () => {
+    expect(names("- [ ] Mehl\n- [ ] 500 g Mehl\n")).toEqual(["Mehl|500|g"]);
+    expect(names("- [ ] 2 EL Zucker\n- [ ] 200 g Zucker\n")).toEqual(["Zucker|200|g"]);
+    expect(names("- [ ] 2 EL Zucker\n- [ ] 1 TL Zucker\n- [ ] 3 EL Zucker\n")).toEqual(["Zucker|5|EL", "Zucker|1|TL"]);
+  });
+
+  it("keeps different kinds apart", () => {
+    expect(names("- [ ] 300 g Zwiebeln\n- [ ] 2 Zwiebeln\n")).toEqual(["Zwiebeln|300|g", "Zwiebeln|2|"]);
+  });
+
+  it("reads the size of a container: 2 cans of 400 g are 800 g, a can without a size is a count", () => {
+    expect(names("- [ ] 2 Dosen Tomaten (400 g)\n")).toEqual(["Tomaten|800|g"]);
+    expect(names("- [ ] 2 Dosen (à 400 g) Tomaten\n")).toEqual(["Tomaten|800|g"]);
+    expect(names("- [ ] 2 Dosen Tomaten\n")).toEqual(["Tomaten|2|"]);
   });
 });

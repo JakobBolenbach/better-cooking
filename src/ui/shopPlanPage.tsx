@@ -1,22 +1,24 @@
 // The page "Shopping plan" (#238, ADR 0012): a cheap plan for the open items of the shopping list from the Stores note's prices, per store
-// with a subtotal, the total and notes. Display only: it writes nothing. Part of the UI from src/ui/App.tsx (Preact).
-import { useMemo, useState } from "preact/hooks";
+// with a subtotal, the total and notes. Display only: it takes the two notes' texts and the settings and has no way to change a note.
+// Part of the UI from src/ui/App.tsx (Preact).
+import type { ComponentChildren } from "preact";
+import { useMemo } from "preact/hooks";
 import { todayIso } from "../parse";
 import type { Settings } from "../settings";
 import { planInput, runPlan, shopSettingsOf } from "../shopPlanItems";
-import { planEmpty, planView, type PlanEmpty } from "../shopPlanView";
+import { nothingPriced, planEmpty, planView, type PlanEmpty } from "../shopPlanView";
 import { tr } from "../i18n";
 import { PageTitle } from "./pageTitle";
 import { Icon } from "./icons";
 import { Missing, Notes, StoreSections, Total } from "./shopPlanParts";
-
-type Mode = "atMost" | "chosen";
+import type { PlanMode, ShopPlanUi } from "./shopPlanUi";
 
 function Empty(p: { why: PlanEmpty; onStores: () => void }) {
   const text = {
     noStores: "shopPlanEmptyStores",
     noPrices: "shopPlanEmptyPrices",
     noItems: "shopPlanEmptyItems",
+    noMatch: "shopPlanEmptyMatch",
   } as const;
   return (
     <div class="rz-leer rz-ek-leer">
@@ -34,14 +36,14 @@ function Empty(p: { why: PlanEmpty; onStores: () => void }) {
 }
 
 function Controls(p: {
-  mode: Mode;
-  onMode: (m: Mode) => void;
+  mode: PlanMode;
+  onMode: (m: PlanMode) => void;
   max: number;
   stores: { id: string; name: string }[];
   chosen: string[];
   onToggle: (id: string) => void;
 }) {
-  const modes: [Mode, string][] = [
+  const modes: [PlanMode, string][] = [
     ["atMost", tr("shopPlanModeBest", { n: p.max })],
     ["chosen", tr("shopPlanModeChosen")],
   ];
@@ -82,45 +84,52 @@ export function ShopPlanPage(p: {
   shopping: string;
   stores: string;
   settings: Settings;
+  ui: ShopPlanUi;
   onStores: () => void;
   onBack: () => void;
+  /** A notice about two notes for the Stores note, shown under the title. */
+  conflict?: ComponentChildren;
 }) {
-  const [mode, setMode] = useState<Mode>("atMost");
-  // Until the user picks, every store is used; a store that is gone from the note is dropped.
-  const [picked, setPicked] = useState<string[] | null>(null);
+  const { mode, picked } = p.ui;
   const today = todayIso();
   const input = useMemo(() => planInput(p.shopping, p.stores), [p.shopping, p.stores]);
   const settings = shopSettingsOf(p.settings);
   const ids = input.stores.map((s) => s.id);
+  // Until the user ticks, every store is used; a store that is gone from the note is dropped.
   const chosen = (picked ?? ids).filter((id) => ids.includes(id));
-  const why = planEmpty(input);
+  const empty = planEmpty(input);
+  const none = mode === "chosen" && chosen.length === 0;
   const key = JSON.stringify([settings, today, mode, chosen]);
-  const view = useMemo(
-    () => (why ? null : planView(runPlan(input, { today, mode, chosen, settings }), input)),
-    [input, key],
-  );
-  const toggle = (id: string) => setPicked(chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id]);
+  const view = useMemo(() => {
+    if (empty || none) return null;
+    const req = { today, mode, chosen, settings };
+    return planView(runPlan(input, req), input, req);
+  }, [input, key]);
+  const why = empty ?? (view && nothingPriced(view) ? "noMatch" : null);
+  const toggle = (id: string) => p.ui.setPicked(chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id]);
   return (
     <div class="rz-uebersicht rz-einkauf rz-sp" role="region" aria-labelledby="rz-titel">
       <PageTitle title={tr("shopPlanTitle")} onBack={p.onBack} backAlways />
-      {why ? (
-        <Empty why={why} onStores={p.onStores} />
+      {p.conflict}
+      {empty ? (
+        <Empty why={empty} onStores={p.onStores} />
       ) : (
         <>
           <Controls
             mode={mode}
-            onMode={setMode}
+            onMode={p.ui.setMode}
             max={settings.maxStores}
             stores={input.stores}
             chosen={chosen}
             onToggle={toggle}
           />
-          {view && (
+          {why && <Empty why={why} onStores={p.onStores} />}
+          {view && !why && (
             <>
               <StoreSections stores={view.stores} />
               <Total view={view} />
               <Missing items={view.missing} />
-              <Notes view={view} />
+              <Notes view={view} mode={mode} />
             </>
           )}
         </>

@@ -1,4 +1,4 @@
-// From a price-book price to the price for the amount a shopping list needs (issue #238, ADR 0012: not wired yet).
+// From a price-book price to the price for the amount a shopping list needs (issue #238, ADR 0012).
 // The Amount column of the price book is either a pack ("500 g": whole packs, rounded up) or marks loose goods ("per kg", "/kg",
 // "per l", "/l", "je kg", "je l": proportional to the amount). No usable price for the unit (spoon, pinch, g against ml, pieces
 // against kg) gives null, which means "no price" for that store. Unit conversion is shared with the shopping list (baseUnit in
@@ -24,24 +24,32 @@ export interface Need {
 }
 
 const LOOSE = /^(?:per|je|\/)\s*(\d[\d.,]*)?\s*(kg|g|l|ml)$/i;
+/** Pieces: "per piece", "je Stück", "/Stück" mean one piece costs the price; "1 Stück", "6 pcs" are packs of pieces. */
+const PIECE_WORD = "st(?:ü|ue)ck|stk\\.?|st\\.?|pcs?\\.?|pieces?";
+const PER_PIECE = new RegExp(`^(?:per|je|pro|\\/)\\s*(?:${PIECE_WORD})$`, "iu");
+const PIECE_UNIT = new RegExp(`^(?:${PIECE_WORD})$`, "iu");
+/** The unit of pieces is no unit ("Stück", "pcs"): counts have none. */
+export const countUnit = (unit?: string): string | undefined =>
+  unit && PIECE_UNIT.test(unit.trim()) ? undefined : unit;
 const PACK = /^(\d[\d.,]*)\s*([\p{L}.]*)$/u;
 
 /** Reads the Amount column: "per kg", "/kg", "je l", "per 100 g" (loose goods), "500 g", "1.000 g", "6" (a pack). Null when it cannot be read or is zero. */
 export function parseAmount(text: string): Pick<PackPrice, "size" | "unit" | "loose"> | null {
   const t = text.trim().replace(/\s+/g, " ");
+  if (PER_PIECE.test(t)) return { size: 1, unit: undefined };
   const loose = LOOSE.exec(t);
   const m = loose ?? PACK.exec(t);
   if (!m) return null;
   const unit = m[2] ? m[2].toLowerCase() : undefined;
   const size = m[1] === undefined ? 1 : readNumber(m[1], unit);
   if (size === undefined || !(size > 0)) return null;
-  return loose ? { size, unit, loose: true } : { size, unit: m[2] || undefined };
+  return loose ? { size, unit, loose: true } : { size, unit: countUnit(m[2] || undefined) };
 }
 
 /** Needed amount divided by pack content in the same base unit; null when the units do not fit or a number is invalid. */
 function contentRatio(pack: Pick<PackPrice, "size" | "unit">, need: Need): number | null {
-  const [packBase, packFactor] = baseUnit(pack.unit);
-  const [needBase, needFactor] = baseUnit(need.unit);
+  const [packBase, packFactor] = baseUnit(countUnit(pack.unit));
+  const [needBase, needFactor] = baseUnit(countUnit(need.unit));
   const content = pack.size * packFactor;
   const wanted = need.amount * needFactor;
   if (packBase !== needBase || !(content > 0) || !(wanted > 0) || !Number.isFinite(content + wanted)) return null;

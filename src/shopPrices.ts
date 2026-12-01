@@ -6,7 +6,7 @@
 import { parseDateInput } from "./dates";
 import { EPS, cents } from "./money";
 import { normalize } from "./ingredientWords";
-import { parseAmount, priceForAmount } from "./shopAmount";
+import { packsNeeded, parseAmount, priceForAmount } from "./shopAmount";
 
 export type PriceSource = "manual" | "receipt" | "flyer" | "retailer page";
 
@@ -142,6 +142,16 @@ export interface NeedPrice {
   price: number;
   offer: boolean;
   old: boolean;
+  /** Whole packs the need takes, for a priced pack; undefined for loose goods, a row without amount or an item without amount. */
+  packs?: number;
+}
+
+/** Whole packs the item's need takes from a row with a pack amount; undefined otherwise. */
+export function packsForNeed(row: PriceRow, item: PriceWish): number | undefined {
+  const text = row.amount?.trim();
+  const pack = text ? parseAmount(text) : null;
+  if (!pack || pack.loose || item.amount === undefined) return undefined;
+  return packsNeeded(pack, { amount: item.amount, unit: item.unit }) ?? undefined;
 }
 
 /** EUR for what the item needs from a row, rounded to cents; null: no usable price (unreadable amount, spoon, pinch, unit mismatch). */
@@ -175,7 +185,13 @@ export function usablePrices(
     if (price === null) continue;
     const cur = best.get(row.store);
     if (!cur || price < cur.price - EPS)
-      best.set(row.store, { row, price, offer: isOffer(row), old: priceOld(row, today, s.oldAfterDays) });
+      best.set(row.store, {
+        row,
+        price,
+        offer: isOffer(row),
+        old: priceOld(row, today, s.oldAfterDays),
+        packs: packsForNeed(row, item),
+      });
   }
   return best;
 }

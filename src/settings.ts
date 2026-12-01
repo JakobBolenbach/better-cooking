@@ -35,11 +35,10 @@ export interface Settings {
   stores: string;
   /** Path of the Stores note (stores, price book, tips; ADR 0012); "" = "<Stores>.md" next to the shopping list. */
   storesNote: string;
-  /** Shopping plan (ADR 0012): most stores, EUR per extra store, EUR per km, brand rule, app-only prices, days until a regular price is old. */
+  /** Shopping plan (ADR 0012): most stores, EUR per extra store, EUR per km, app-only prices, days until a regular price is old. */
   shopMaxStores: number;
   shopStoreCost: number;
   shopKmCost: number;
-  shopBrand: "any" | "same";
   shopAppPrices: boolean;
   shopOldDays: number;
   /** Path of the meal plan note; "" = "<Meal plan>.md" at the top of the vault (issue #11). */
@@ -87,7 +86,6 @@ export const DEFAULTS: Settings = {
   shopMaxStores: DEFAULT_SHOP_SETTINGS.maxStores,
   shopStoreCost: DEFAULT_SHOP_SETTINGS.perStoreCost,
   shopKmCost: DEFAULT_SHOP_SETTINGS.perKm,
-  shopBrand: DEFAULT_SHOP_SETTINGS.brand,
   shopAppPrices: DEFAULT_SHOP_SETTINGS.includeAppOnly,
   shopOldDays: DEFAULT_SHOP_SETTINGS.oldAfterDays,
   storesNote: "",

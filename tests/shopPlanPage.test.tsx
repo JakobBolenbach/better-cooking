@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { act } from "preact/test-utils";
 import { h, render } from "preact";
 import { ShopPlanPage } from "../src/ui/shopPlanPage";
+import { useShopPlanUi } from "../src/ui/shopPlanUi";
 import { DEFAULTS } from "../src/settings";
 import { useGuide } from "./setupHarness";
 
@@ -31,7 +32,9 @@ const STORES = `# Stores
 const mount = (shopping: string, stores: string, over: Partial<typeof DEFAULTS> = {}) => {
   const onStores = vi.fn();
   const settings = { ...DEFAULTS, shopStoreCost: 0, shopKmCost: 0, ...over };
-  void act(() => render(h(ShopPlanPage, { shopping, stores, settings, onStores, onBack: () => undefined }), g.root));
+  const Page = () =>
+    h(ShopPlanPage, { shopping, stores, settings, ui: useShopPlanUi(), onStores, onBack: () => undefined });
+  void act(() => render(h(Page, {}), g.root));
   return onStores;
 };
 const text = () => g.root.textContent ?? "";
@@ -48,6 +51,7 @@ describe("page Shopping plan", () => {
     expect(text()).toContain("Buy at Aldi");
     expect(text()).toContain("Buy at Lidl");
     expect(text()).toContain("Total €2.18");
+    expect(text()).toContain("without 1 item without a price");
     expect(g.root.querySelector(".rz-sp-fehlt")?.textContent).toContain("Kaviar: no price yet");
   });
 
@@ -99,5 +103,39 @@ describe("page Shopping plan, notes", () => {
     expect(text()).toContain("Mehl: cheapest elsewhere: €1.19 at Lidl");
     await click(g.root.querySelector("input[type=checkbox]:checked"));
     expect(text()).toContain("Pick at least one store.");
+    expect(g.root.querySelector(".rz-sp-laden")).toBeNull();
+    expect(g.root.querySelector(".rz-sp-gesamt")).toBeNull();
+  });
+});
+
+describe("page Shopping plan, nothing to compare", () => {
+  it("says so, with the link, when nothing on the list has a price that fits", async () => {
+    const onStores = mount("- [ ] Kaviar\n- [ ] 3 Zitronen\n", STORES);
+    expect(text()).toContain("Nothing on your list has a usable price today");
+    expect(g.root.querySelector(".rz-sp-gesamt")).toBeNull();
+    await click(g.root.querySelector(".rz-leer button"));
+    expect(onStores).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the mode and the ticked stores in the state the App holds", async () => {
+    let ui!: ReturnType<typeof useShopPlanUi>;
+    const Page = () => {
+      ui = useShopPlanUi();
+      return h(ShopPlanPage, {
+        shopping: LIST,
+        stores: STORES,
+        settings: DEFAULTS,
+        ui,
+        onStores: () => undefined,
+        onBack: () => undefined,
+      });
+    };
+    await act(() => render(h(Page, {}), g.root));
+    await click(
+      [...g.root.querySelectorAll<HTMLElement>("[role=radio]")].find((b) => /Only these/.test(b.textContent ?? "")),
+    );
+    await click(g.root.querySelector("input[type=checkbox]"));
+    expect(ui.mode).toBe("chosen");
+    expect(ui.picked).toEqual(["aldi"]);
   });
 });

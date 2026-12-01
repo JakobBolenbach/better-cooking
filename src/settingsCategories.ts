@@ -45,7 +45,6 @@ export const SETTING_CATEGORY: Record<keyof Settings, Category | "internal"> = {
   shopMaxStores: "shopping",
   shopStoreCost: "shopping",
   shopKmCost: "shopping",
-  shopBrand: "shopping",
   shopAppPrices: "shopping",
   shopOldDays: "shopping",
   mealPlan: "plan",

@@ -27,10 +27,8 @@ const LIST = "- [ ] 1 l Milch\n- [ ] 1 kg Mehl\n- [ ] Nudeln\n- [ ] Kaviar\n";
 
 const view = (list: string, stores: string, mode: "atMost" | "chosen" = "atMost", chosen: string[] = []) => {
   const input = planInput(list, stores);
-  return planView(
-    runPlan(input, { today: "2026-12-01", mode, chosen, settings: { perStoreCost: 0, perKm: 0 } }),
-    input,
-  );
+  const req = { today: "2026-12-01", mode, chosen, settings: { perStoreCost: 0, perKm: 0 } };
+  return planView(runPlan(input, req), input, req);
 };
 
 describe("planEmpty", () => {
@@ -50,15 +48,14 @@ describe("planView", () => {
   it("marks an offer with its end and the app-only mark, and an old regular price with the day it was seen", () => {
     const aldi = v.stores.find((s) => s.name === "Aldi")!;
     expect(aldi.lines[0]).toMatchObject({
-      name: "Milch",
+      title: "1 × 1 l Milch",
       price: 0.99,
       until: "2026-12-06",
       appOnly: true,
       offer: true,
     });
     const lidl = v.stores.find((s) => s.name === "Lidl")!;
-    expect(lidl.lines[0]).toMatchObject({ name: "Mehl", old: true, oldSeen: "2026-06-02" });
-    expect(aldi.lines[0].oldSeen).toBeUndefined();
+    expect(lidl.lines[0]).toMatchObject({ old: true, seen: "2026-06-02" });
   });
   it("lists items without a price with the list's name, and what it costs", () => {
     expect(v.missing.map((m) => m.name)).toEqual(["Nudeln", "Kaviar"]);
@@ -79,5 +76,110 @@ describe("planView", () => {
   it("shows a chosen store with nothing to buy", () => {
     const r = view("- [ ] 1 l Milch\n", HEAD + ROWS, "chosen", ["aldi", "lidl"])!;
     expect(r.stores.find((s) => s.name === "Lidl")?.nothingToBuy).toBe(true);
+  });
+});
+
+// Prices and a list for the amounts, units and general items (H1, M1, M5).
+const PH = `## Lidl
+- Distance: 1 km
+
+## Aldi
+- Distance: 2 km
+
+## Prices
+
+| Store | Item | Brand | Price | Amount | From | Until | Seen | Source |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+`;
+const plan = (list: string, rows: string[], mode: "atMost" | "chosen" = "atMost", chosen: string[] = []) =>
+  view(list, PH + rows.join("\n"), mode, chosen)!;
+const missingOf = (v: ReturnType<typeof plan>, name: string) => v.missing.find((m) => m.name === name);
+
+describe("why an item has no price", () => {
+  it("2 onions against a price for 1 kg: the reason names the kinds", () => {
+    const v = plan("- [ ] 2 Zwiebeln\n", ["| Lidl | Zwiebeln |  | 1.50 | 1 kg |  |  | 2026-11-20 | manual |"]);
+    expect(missingOf(v, "Zwiebeln")?.why).toEqual({ kind: "unit", have: ["weight"], need: "count", needText: "2" });
+  });
+  it("bananas without an amount against a price per kg", () => {
+    const v = plan("- [ ] Bananen\n", ["| Lidl | Bananen |  | 1.99 | per kg |  |  | 2026-11-20 | manual |"]);
+    expect(missingOf(v, "Bananen")?.why).toMatchObject({ kind: "unit", have: ["weight"], need: "none" });
+  });
+  it("no row at all, and only an offer that is over", () => {
+    const rows = ["| Lidl | Milch |  | 1 | 1 l | 2026-11-01 | 2026-11-10 | 2026-11-01 | flyer |"];
+    const v = plan("- [ ] Kaviar\n- [ ] Milch\n", rows);
+    expect(missingOf(v, "Kaviar")?.why).toEqual({ kind: "none" });
+    expect(missingOf(v, "Milch")?.why).toEqual({ kind: "expired" });
+  });
+});
+
+describe("amounts and packs", () => {
+  it("2 onions against a price per piece: priced by the piece", () => {
+    const v = plan("- [ ] 2 Zwiebeln\n", ["| Lidl | Zwiebeln |  | 0.30 | per piece |  |  | 2026-11-20 | manual |"]);
+    expect(v.stores[0].lines[0]).toMatchObject({ title: "2 Zwiebeln", price: 0.6 });
+    const v2 = plan("- [ ] 2 Zwiebeln\n", ["| Lidl | Zwiebeln |  | 0.30 | 1 Stück |  |  | 2026-11-20 | manual |"]);
+    expect(v2.stores[0].lines[0].price).toBe(0.6);
+  });
+  it("2 cans of 400 g against a 400 g pack: 2 packs", () => {
+    const v = plan("- [ ] 2 Dosen Tomaten (400 g)\n", [
+      "| Lidl | Tomaten |  | 0.89 | 400 g |  |  | 2026-11-20 | manual |",
+    ]);
+    expect(v.stores[0].lines[0]).toMatchObject({
+      title: "2 × 400 g Tomaten",
+      price: 1.78,
+      packs: { count: 2, pack: "400 g" },
+    });
+  });
+  it("shows the pack count of milk and the plain amount of loose goods", () => {
+    const v = plan("- [ ] 1,5 l Milch\n- [ ] 250 g Linsen\n", [
+      "| Lidl | Milch |  | 1.10 | 1 l |  |  | 2026-11-20 | manual |",
+      "| Lidl | Linsen |  | 4 | per kg |  |  | 2026-11-20 | manual |",
+    ]);
+    const lines = v.stores[0].lines.map((l) => l.title);
+    expect(lines).toContain("2 × 1 l Milch");
+    expect(lines).toContain("250 g Linsen");
+  });
+});
+
+describe("a general item in the price book", () => {
+  it("Mehl covers Weizenmehl and says so, but not Dinkelmehl", () => {
+    const v = plan("- [ ] 1 kg Weizenmehl\n- [ ] 1 kg Dinkelmehl\n", [
+      "| Lidl | Mehl |  | 1.19 | 1 kg |  |  | 2026-11-20 | manual |",
+    ]);
+    expect(v.stores[0].lines).toHaveLength(1);
+    expect(v.stores[0].lines[0]).toMatchObject({ label: "Mehl", price: 1.19 });
+    expect(missingOf(v, "Dinkelmehl")?.why).toEqual({ kind: "none" });
+  });
+});
+
+describe("detours", () => {
+  const rows = [
+    "| Lidl | Milch |  | 1 | 1 l |  |  | 2026-11-20 | manual |",
+    "| Lidl | Brot |  | 1 |  |  |  | 2026-11-20 | manual |",
+    "| Lidl | Eier |  | 2 |  |  |  | 2026-11-20 | manual |",
+    "| Aldi | Mehl |  | 1 | 1 kg |  |  | 2026-11-20 | manual |",
+    "| Aldi | Salz |  | 0.5 | 1 kg |  |  | 2026-11-20 | manual |",
+    "| Lidl | Salz |  | 0.5 | 1 kg |  |  | 2026-11-20 | manual |",
+  ];
+  it("a store only for flour is shown with what it costs, without saves and without advice to drop it", () => {
+    const req = { today: "2026-12-01", mode: "chosen" as const, chosen: ["lidl", "aldi"] };
+    const input = planInput("- [ ] 1 l Milch\n- [ ] Brot\n- [ ] Eier\n- [ ] 1 kg Mehl\n", PH + rows.join("\n"));
+    const v = planView(runPlan(input, req), input, req)!;
+    const h = v.hints.find((x) => x.store === "Aldi");
+    expect(h?.items).toEqual(["Mehl"]);
+    expect(h?.saves).toBeUndefined();
+    expect(h?.costs).toBeGreaterThan(0);
+  });
+});
+
+describe("the plan does not change what it is given", () => {
+  it("runs on frozen input", () => {
+    const input = planInput(LIST, HEAD + ROWS);
+    const deep = (o: unknown): void => {
+      if (!o || typeof o !== "object") return;
+      for (const v of Object.values(o)) deep(v);
+      Object.freeze(o);
+    };
+    deep(input);
+    expect(() => runPlan(input, { today: "2026-12-01", mode: "atMost" })).not.toThrow();
   });
 });

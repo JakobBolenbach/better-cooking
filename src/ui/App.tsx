@@ -18,6 +18,7 @@ import { usePageNav } from "./usePageNav";
 import { useCookingResume } from "./useCookingResume";
 import { useShoppingUi } from "./shoppingUi";
 import { useStoresUi } from "./storesUi";
+import { useShopPlanUi } from "./shopPlanUi";
 import { openCount, rowExists } from "../shoppingEdit";
 import { useLayers } from "./useLayers";
 import { useOpenRecipe } from "./useOpenRecipe";
@@ -55,6 +56,7 @@ export function App(p: AppProps) {
   });
   const shoppingUi = useShoppingUi(p.aisleStore);
   const storesUi = useStoresUi();
+  const shopPlanUi = useShopPlanUi();
   // An opened item whose line is gone (the note changed) is no layer any more.
   const openRowShown = useMemo(() => rowExists(p.shopping, shoppingUi.openRow), [p.shopping, shoppingUi.openRow]);
   const { page, goPage, slash } = usePageNav({
@@ -199,6 +201,7 @@ export function App(p: AppProps) {
             searchPaths={lib.searchPaths}
             shoppingUi={shoppingUi}
             storesUi={storesUi}
+            shopPlanUi={shopPlanUi}
             onPage={goTracked}
             storesBack={storesFrom.current}
             planUi={planUi}

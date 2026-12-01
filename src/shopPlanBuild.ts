@@ -52,7 +52,11 @@ const lineOf = (it: ShopItem, p: NeedPrice): PlanLine => ({
   source: p.row.source,
   seen: p.row.seen,
   offer: isOffer(p.row),
+  from: p.row.from,
   until: p.row.until,
+  amount: it.amount,
+  unit: it.unit,
+  ...(p.packs !== undefined ? { pack: p.row.amount, packs: p.packs } : {}),
   old: p.old,
 });
 

@@ -19,6 +19,7 @@ import { CookPage, type CookRead } from "./cookPage";
 import { DEFAULTS } from "../settings";
 import { StoresPage } from "./storesPage";
 import { ShopPlanPage } from "./shopPlanPage";
+import type { ShopPlanUi } from "./shopPlanUi";
 import type { StoresResult, StoresUi } from "./storesUi";
 import type { StoresEdit } from "../storesEdit";
 import type { CookIdeasApi } from "./cookIdeas";
@@ -72,6 +73,7 @@ export interface SubPageState {
   shoppingUi: ShoppingUi;
   planUi: PlanUi;
   storesUi: StoresUi;
+  shopPlanUi: ShopPlanUi;
   /** Shows another page. */
   onPage: (page: Page) => void;
   /** The page the page "Stores & prices" returns to: where it was opened from. */
@@ -101,6 +103,12 @@ export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & 
         shopping={p.shopping}
         stores={p.stores}
         settings={p.settings?.settings() ?? DEFAULTS}
+        ui={p.shopPlanUi}
+        conflict={
+          p.conflict?.stores && (
+            <ListConflict kind="stores" files={p.conflict.stores} onChoose={(f) => p.onChooseList?.("stores", f)} />
+          )
+        }
         onStores={() => p.onPage("stores")}
         onBack={() => p.onPage("shopping")}
       />
