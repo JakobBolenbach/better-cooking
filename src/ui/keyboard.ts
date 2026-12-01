@@ -35,12 +35,13 @@ export type EscapeLayer =
   | "details"
   | "planDialog"
   | "undo"
+  | "settingsBack"
   | "page";
 
 /** Which layers are open right now. */
 export type OpenLayers = Record<EscapeLayer, boolean>;
 
-/** Topmost first. "ask" (question on the shopping list), "details" (an opened item) and "planDialog" and "undo" (the bar after removing an entry) on the meal plan page lie on a page. */
+/** Topmost first. "ask" (question on the shopping list), "details" (an opened item) and "planDialog" and "undo" (the bar after removing an entry) on the meal plan page lie on a page; "settingsBack" is a category or step of the page Settings, which goes back one level. */
 export const ESCAPE_ORDER: readonly EscapeLayer[] = [
   "attempt",
   "dialog",
@@ -54,6 +55,7 @@ export const ESCAPE_ORDER: readonly EscapeLayer[] = [
   "details",
   "planDialog",
   "undo",
+  "settingsBack",
   "page",
 ];
 

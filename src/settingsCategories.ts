@@ -1,0 +1,61 @@
+// The categories of the page "Settings" in the view and the order of the settings tab (#250), and the settings that are not
+// options of the user. Every key of `Settings` is either a setting in src/settingsSpecs*.ts (each one in a category) or listed
+// in `INTERNAL_KEYS`; tests/settingsSpec.test.ts fails when a new key is neither, so none is forgotten.
+import type { Key } from "./i18n";
+import type { Settings } from "./settings";
+import type { ChangeStep } from "./setupChange";
+
+export const CATEGORIES = [
+  { id: "ai", name: "catAi", desc: "catAiDesc", icon: "funken" },
+  { id: "recipes", name: "catRecipes", desc: "catRecipesDesc", icon: "buch" },
+  { id: "shopping", name: "catShopping", desc: "catShoppingDesc", icon: "wagen" },
+  { id: "plan", name: "catPlan", desc: "catPlanDesc", icon: "kalender" },
+  { id: "cook", name: "catCook", desc: "catCookDesc", icon: "kuehlschrank" },
+  { id: "look", name: "catLook", desc: "catLookDesc", icon: "sonne" },
+  { id: "advanced", name: "catAdvanced", desc: "catAdvancedDesc", icon: "regler" },
+] as const satisfies readonly { id: string; name: Key; desc: Key; icon: string }[];
+
+export type Category = (typeof CATEGORIES)[number]["id"];
+
+/**
+ * The category of every key of `Settings`, or "internal" for state of the plugin that no one sets by hand (seen hints, remembered
+ * addresses). Exhaustive on purpose: a new key does not compile until it has a category here, and tests/settingsSpec.test.ts
+ * checks that the definitions in src/settingsSpecs*.ts agree with it.
+ */
+export const SETTING_CATEGORY: Record<keyof Settings, Category | "internal"> = {
+  folder: "recipes",
+  mode: "look",
+  palette: "look",
+  openOnStartup: "advanced",
+  showWhatsNew: "advanced",
+  list: "internal",
+  setupSeen: "internal",
+  processor: "ai",
+  readWebsitesLocally: "ai",
+  instantFirstVersion: "ai",
+  language: "look",
+  noteFormat: "recipes",
+  fieldNames: "recipes",
+  shoppingList: "shopping",
+  stores: "shopping",
+  mealPlan: "plan",
+  extraProperties: "recipes",
+  routine: "ai",
+  repo: "ai",
+  aiProvider: "ai",
+  aiEndpoint: "ai",
+  aiModel: "ai",
+  aiPreset: "ai",
+  cookingTapHintSeen: "internal",
+  timerPhoneHintSeen: "internal",
+  syncWhileImporting: "ai",
+  jobs: "ai",
+  coverUrls: "internal",
+  listRecipes: "internal",
+};
+
+/** The guided changes of the first-start guide (#219) shown at the top of a category, in order. */
+export const GUIDED: Partial<Record<Category, readonly ChangeStep[]>> = {
+  ai: ["ai", "imports"],
+  recipes: ["recipes"],
+};

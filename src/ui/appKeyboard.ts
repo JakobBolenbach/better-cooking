@@ -36,6 +36,8 @@ export interface AppKeyboard {
   planUi: PlanUi;
   onClearSearch: () => void;
   registerEscape?: (handle: EscapeHandler | null) => void;
+  /** The way back one level on the page Settings; null when it is on its list. */
+  settingsBack: (() => void) | null;
 }
 
 export function useAppKeyboard(k: AppKeyboard) {
@@ -59,6 +61,7 @@ export function useAppKeyboard(k: AppKeyboard) {
       details: [page === "shopping" && k.openRowShown, () => shoppingUi.setOpenRow(null)],
       planDialog: [!!planUi.dialog && page === "plan", () => planUi.setDialog(null)],
       undo: [!!planUi.undo && page === "plan", () => planUi.setUndo(null)],
+      settingsBack: [page === "settings" && !!k.settingsBack, () => k.settingsBack?.()],
       page: [page !== "overview", () => k.goPage("overview")],
     },
     onClearSearch: k.onClearSearch,

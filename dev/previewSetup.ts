@@ -2,7 +2,7 @@
 // &bestehend=1 pretends an existing user (a processor, an AI key, recipes in a folder), &ordnerfehlt=1 a recipe folder that
 // does not exist yet. Writes nothing; the example recipe is added to the notes of the preview, so it can be opened.
 import { exampleRecipe } from "../src/exampleRecipe";
-import { language, setLanguage, tr } from "../src/i18n";
+import { setLanguage, tr } from "../src/i18n";
 import { makeNoteFormat, type NoteLang } from "../src/noteFormat";
 import { todayIso } from "../src/parse";
 import { recipeNote } from "../src/recipeNote";
@@ -117,7 +117,6 @@ export function previewSetup(o: {
       toast(tr("setupExampleAdded", { title: recipe.title }));
       return Promise.resolve({ ok: true as const, path });
     },
-    openSettings: () => toast(`Settings (${language()})`),
     seen: () => {
       if (!st.due) return;
       st.due = false;

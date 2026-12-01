@@ -28,7 +28,11 @@ const WORK = words(...WORK_WORDS);
 const CRUSH = words(...CRUSH_WORDS);
 
 /** Only after a comma or in brackets: units of an amount ("(1 stick)", "(ca. 4 Tassen)"), size and function words. */
-const UNIT_WORDS = words(...UNITS.map((u) => u.replace(".", "")), ...Object.values(UNIT_FORMS), ...FIXED_PAIRS.flat());
+export const UNIT_WORDS = words(
+  ...UNITS.map((u) => u.replace(".", "")),
+  ...Object.values(UNIT_FORMS),
+  ...FIXED_PAIRS.flat(),
+);
 const FILLER = words(
   ...["größe", "m", "xl", "size", "und", "and", "mit", "at", "into", "very", "sehr", "ggf", "z", "b"],
   ...SIZE_LEAD_WORDS,

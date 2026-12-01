@@ -11,8 +11,9 @@
 // line can hold several ingredients ("Butter und Salz": both needed) or alternatives ("frische Hefe oder Trockenhefe":
 // one is enough); optional lines and groups are never needed. Pure, tests in tests/cookFromHome.test.ts.
 import { isEquipment } from "./cooking";
+import { correctTypos, haveItems, isLoose, makeVocabulary, type Vocabulary } from "./haveText";
 import { ingredientKey } from "./ingredientKey";
-import { PREPOSITIONS } from "./ingredientWords";
+import { FILLER_WORDS, KITCHEN_WORDS, NOISE_WORDS, PREPOSITIONS, PRODUCT_WORDS } from "./ingredientWords";
 import { itemFromLine } from "./shopping";
 import type { IngredientGroup } from "./types";
 
@@ -21,9 +22,12 @@ const norm = (w: string): string => ingredientKey(w).trim();
 const normSet = (words: string[]) => new Set(words.map(norm).filter(Boolean));
 
 /** Words that say nothing about the ingredient. */
-const FILLER = normSet(["etwas", "some", "ca", "about", "type", "typ"]);
+const FILLER = normSet(FILLER_WORDS);
 
 const PREPOSITION_SET = normSet(PREPOSITIONS);
+
+/** Words that say how an ingredient is prepared or in what state it is: never an item of their own in a loose text. */
+const MODIFIERS = normSet([...KITCHEN_WORDS, ...PRODUCT_WORDS, ...NOISE_WORDS, "ground", "gemahlen"]);
 
 /** A word before the ingredient that makes another one of it: "sour cream", "coconut milk", "saure Sahne". */
 const KIND_CHANGERS = normSet([
@@ -177,15 +181,15 @@ export function isBasic(line: string): boolean {
   return parts.length > 0 && parts.every((p) => p.basic);
 }
 
-/** What the user typed, as the words of each item: split at commas, semicolons, new lines, and/und, or/oder, "+" and "/". */
+/** What the user typed or said, as the words of each item (free text, see src/haveText.ts). */
 export function haveFrom(input: string): string[][] {
-  return input
-    .split(/[,;\n/+]|\s(?:und|and|oder|or)\s/i)
-    .map((part) => part.trim())
-    .filter(Boolean)
-    .map((part) => wordsOf(nameOf(part)))
-    .filter((w) => w.length > 0);
+  return wordsOfItems(haveItems(input));
 }
+
+const wordsOfItems = (items: readonly string[]): string[][] =>
+  items.map((part) => wordsOf(nameOf(part))).filter((w) => w.length > 0);
+
+const KEEP = new Set([...KIND_CHANGERS, ...PRODUCTS, ...FILLER]);
 
 /**
  * Does the item at home cover the ingredient? Its last word is a word of the ingredient, and no word that changes the
@@ -297,16 +301,30 @@ export function matchRecipe(r: PreparedRecipe, have: readonly string[][]): CookM
 }
 
 /**
- * Items typed with spaces only ("tomaten zwiebeln eier") are also taken word by word, except a word whose kind the
- * word before changes or the word after makes a product ("sour cream" is no "cream", "chicken stock" no "chicken").
+ * A text without any separator ("tomaten zwiebeln eier", `loose`) is also taken word by word, except a name that holds a
+ * kind changer or a product word ("sour cream", "peanut butter", "cream cheese", "chicken stock") or is a basic ("extra
+ * virgin olive oil"): such a name is one ingredient and never split.
  */
-function withSingleWords(have: string[][]): string[][] {
-  const singles = have.flatMap((h) =>
-    h.length < 2
-      ? []
-      : h.filter((_, i) => !(i > 0 && KIND_CHANGERS.has(h[i - 1])) && !PRODUCTS.has(h[i + 1] ?? "")).map((w) => [w]),
-  );
-  return [...have, ...singles];
+function withSingleWords(have: string[][], loose: boolean): string[][] {
+  if (!loose) return have;
+  const whole = (h: string[]) => h.some((w) => KIND_CHANGERS.has(w) || PRODUCTS.has(w)) || BASICS.has(basicKey(h));
+  // A word of state or preparation in front of the head ("ground", "fresh", "chopped") is no ingredient of its own.
+  const single = (h: string[]) => h.filter((w, i) => i === h.length - 1 || !MODIFIERS.has(w)).map((w) => [w]);
+  return [...have, ...have.flatMap((h) => (h.length < 2 || whole(h) ? [] : single(h)))];
+}
+
+/** The words of the ingredients of the recipes, prepared for typos (cached per list of recipes). */
+const VOCABULARY = new WeakMap<readonly PreparedRecipe[], Vocabulary>();
+function vocabulary(recipes: readonly PreparedRecipe[]): Vocabulary {
+  let v = VOCABULARY.get(recipes);
+  if (!v) {
+    const words = recipes.flatMap((r) =>
+      r.needed.flatMap((l) => l.parts.flatMap((p) => p.alts.flatMap((a) => a.words))),
+    );
+    v = makeVocabulary(new Set(words));
+    VOCABULARY.set(recipes, v);
+  }
+  return v;
 }
 
 /**
@@ -314,9 +332,19 @@ function withSingleWords(have: string[][]): string[][] {
  * ones using most of what is there, then by title. All of them; the page shows the first ones.
  */
 export function cookFromHome(recipes: readonly PreparedRecipe[], input: string): CookMatch[] {
-  const typed = haveFrom(input);
+  const items = haveItems(input);
+  return cookWithItems(recipes, items, isLoose(input, items));
+}
+
+/** `cookFromHome` for items already read (#249: from the text, with chips removed, or from the AI). */
+export function cookWithItems(
+  recipes: readonly PreparedRecipe[],
+  items: readonly string[],
+  loose = false,
+): CookMatch[] {
+  const typed = correctTypos(wordsOfItems(items), vocabulary(recipes), KEEP);
   if (!typed.length) return [];
-  const have = withSingleWords(typed);
+  const have = withSingleWords(typed, loose);
   return recipes
     .map((r) => matchRecipe(r, have))
     .filter((m): m is CookMatch => !!m)

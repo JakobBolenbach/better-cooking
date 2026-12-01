@@ -2888,6 +2888,71 @@ settings:
 .rz-da .rz-da-zahl:empty {
   margin: 0;
 }
+/* What was understood (#249): the items as chips with a cross, the button for the own AI and its error. */
+.rz-da .rz-da-verstanden {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 0 0;
+}
+.rz-da .rz-da-verstanden-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--k-tinte-weich);
+}
+.rz-da-chips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+.rz-da-chip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  border: 1px solid var(--k-linie-stark);
+  border-radius: 999px;
+  background: var(--k-flaeche);
+  color: var(--k-tinte);
+  font-size: 14px;
+  font-weight: 600;
+  padding-left: 12px;
+}
+.rz-da-chip > span {
+  overflow-wrap: anywhere;
+}
+.rz-root .rz-da-chip button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  min-height: 32px;
+  border-radius: 999px;
+  color: var(--k-tinte-weich);
+}
+.rz-root .rz-da-chip button:hover {
+  color: var(--k-akzent);
+}
+.rz-da .rz-da-ki {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 14px 0 0;
+  font-size: 13px;
+}
+.rz-da .rz-da-fehler {
+  margin: 10px 0 0;
+  padding: 8px 12px;
+  border-radius: var(--k-r-m);
+  background: var(--k-warn-zart);
+  color: var(--k-warn-tinte);
+  font-size: 14px;
+}
 .rz-da-liste {
   list-style: none;
   margin: 0;
@@ -3989,11 +4054,72 @@ settings:
 .rz-root .rz-setup-fuss .rz-knopf-haupt {
   margin-left: auto;
 }
-/* The page "Setup" (#219): the row below the lists, and the rows that open one step of the guide. */
+/* The page "Settings" (#219, #250): the row below the lists, the categories, the rows that open one step of the guide, and the options. */
+.rz-root .rz-nav-einstellungen {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--k-linie);
+}
+.rz-setup-aendern section[aria-labelledby="rz-set-gefuehrt"] {
+  margin-top: 28px;
+}
+.rz-set-mehr summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--k-akzent);
+}
+.rz-set-mehr p {
+  margin: 4px 0 0;
+}
+.rz-set-felder {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid var(--k-linie);
+  min-width: 0;
+}
+.rz-set-feld {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.rz-set-zeile {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.rz-set-zeile select,
+.rz-set-zeile input {
+  flex: 1;
+  min-width: 0;
+}
+.rz-set-schalter {
+  min-height: 44px;
+  font-size: 16px;
+}
+.rz-set-schalter input {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+.rz-root .rz-setup .rz-nav-zeile > .rz-icon:last-child {
+  color: var(--k-tinte-leise, var(--k-tinte-weich));
+  flex: none;
+}
+.rz-root .rz-setup-aendern .rz-set-felder .rz-feld input[type="text"] {
+  min-height: 44px;
+}
 .rz-root .rz-setup-aendern .rz-nav-zeile {
   --rz-pad: 12px 10px;
 }
 .rz-setup-zeile-text {
+  flex: 1;
   display: flex;
   flex-direction: column;
   align-items: flex-start;

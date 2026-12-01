@@ -22,6 +22,8 @@ import { aisleDe } from "./strings/aisleDe";
 import { aisleEn } from "./strings/aisleEn";
 import { storesDe } from "./strings/storesDe";
 import { storesEn } from "./strings/storesEn";
+import { settingsPageDe } from "./strings/settingsPageDe";
+import { settingsPageEn } from "./strings/settingsPageEn";
 
 // Strings of larger features live in their own files and are merged here (src/strings/de.ts is over its budget).
 const de = {
@@ -35,6 +37,7 @@ const de = {
   ...cookDe,
   ...aisleDe,
   ...storesDe,
+  ...settingsPageDe,
 };
 const en: Record<Key, string> = {
   ...baseEn,
@@ -47,6 +50,7 @@ const en: Record<Key, string> = {
   ...cookEn,
   ...aisleEn,
   ...storesEn,
+  ...settingsPageEn,
 };
 export type Key =
   | BaseKey
@@ -58,7 +62,8 @@ export type Key =
   | keyof typeof setupDe
   | keyof typeof cookDe
   | keyof typeof aisleDe
-  | keyof typeof storesDe;
+  | keyof typeof storesDe
+  | keyof typeof settingsPageDe;
 
 export type Lang = "en" | "de";
 

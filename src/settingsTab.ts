@@ -1,13 +1,12 @@
-// The settings tab of Better Cooking. The rows are declared once (getSettingDefinitions, Obsidian 1.13+, so they
+// The settings tab of Better Cooking. The rows come from the one definition of the settings (src/settingsSpec.ts, shared with
+// the page "Settings" of the view) and are declared once (getSettingDefinitions, Obsidian 1.13+, so they
 // appear in Obsidian's settings search) and rendered by the same functions on older versions (display).
 import { App as ObsidianApp, PluginSettingTab, requireApiVersion, Setting, type SettingDefinitionItem } from "obsidian";
 import type BetterCookingPlugin from "./main";
 import type { Group, RowContext } from "./settingsRows";
 import { definitionRender } from "./settingsDefinition";
-import { generalGroup } from "./settingsGeneral";
-import { fetchGroup } from "./settingsFetch";
-import { aiGroup } from "./settingsAi";
-import { timerGroup } from "./settingsTimer";
+import { specGroups } from "./settingsTabRows";
+import { pluginStore } from "./settingsStorePlugin";
 
 export class BetterCookingSettingTab extends PluginSettingTab {
   /** Functions that bring descriptions up to date after a change in another row. */
@@ -23,6 +22,7 @@ export class BetterCookingSettingTab extends PluginSettingTab {
     this.ctx = {
       app,
       plugin,
+      store: pluginStore(plugin),
       refresh: () => this.refresh(),
       onRefresh: (f) => this.refreshers.push(f),
       redraw: () => {
@@ -95,6 +95,6 @@ export class BetterCookingSettingTab extends PluginSettingTab {
   }
 
   private groups(): Group[] {
-    return [generalGroup(this.ctx), fetchGroup(this.ctx), timerGroup(this.ctx), aiGroup(this.ctx)];
+    return specGroups(this.ctx);
   }
 }

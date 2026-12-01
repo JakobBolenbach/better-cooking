@@ -1,15 +1,18 @@
 // Pages of the view besides the overview (the start page). The navigation (sidebar, list sheet) is built from
 // SUBPAGES, so a new page only needs an entry here and a branch where App renders the page. The first-start guide
 // ("setup") is a page too, but has no entry in the navigation: it opens by itself, by a command, by a button in the settings
-// and by the row of the page "change" (#219, "Setup": one step of the guide at a time), which has its own row below the lists.
+// and by the row of the page "settings" (#219, #250: all options and one step of the guide at a time), which has its own row below the lists.
 import type { IconName } from "./icons";
 import type { Key } from "../i18n";
 import type { EscapeLayer } from "./keyboard";
 
-export type Page = "overview" | "shopping" | "plan" | "cook" | "setup" | "change";
+/** "change" is the old name of "settings" (#219, #250); a request for it shows the page "settings". */
+export type Page = "overview" | "shopping" | "plan" | "cook" | "setup" | "settings" | "change";
+
+export const canonicalPage = (p: Page): Page => (p === "change" ? "settings" : p);
 
 export interface SubPage {
-  id: Exclude<Page, "overview" | "setup" | "change">;
+  id: Exclude<Page, "overview" | "setup" | "settings" | "change">;
   icon: IconName;
   label: Key;
 }

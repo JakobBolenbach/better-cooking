@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // The step of the own AI in the first-start guide (#195): Test and "Use this AI" work on a draft, Later and Back write nothing.
+import { fakeStore } from "./settingsStoreFake";
 import { describe, expect, it, vi } from "vitest";
 import { act } from "preact/test-utils";
 import { host, useGuide } from "./setupHarness";
@@ -20,7 +21,7 @@ const summary =
   });
 const toAi = async (over: Partial<SetupHost> = {}) => {
   const h2 = host({ way: "ai", ...over });
-  await g.mount({ setup: h2 });
+  await g.mount({ setup: h2, settings: fakeStore() });
   await g.click("Next");
   await g.click("Next");
   await g.click("Next");
@@ -64,7 +65,9 @@ describe("what the step shows", () => {
     const h2 = await toAi({ ai: summary({ preset: "other", needsKey: false, ready: true }) });
     expect(g.text()).toContain("You set up your own server in the settings.");
     await g.click("Open the settings");
-    expect(h2.openSettings).toHaveBeenCalled();
+    // The options are on the page "Settings" of the view, no Obsidian dialog.
+    expect(g.root.querySelector("h1")?.textContent).toBe("AI and import");
+    expect(h2.seen).toHaveBeenCalled();
   });
 });
 
