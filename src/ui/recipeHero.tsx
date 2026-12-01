@@ -14,6 +14,7 @@ import { ImproveFailedLine } from "./improveFailedLine";
 import { shownError } from "../improveOffer";
 import { processorName } from "../processor";
 import type { SyncRun } from "../importSync";
+import { AssumptionLine } from "./assumptionLine";
 import { readWayKey, wayOfNote } from "../readWay";
 
 export function RecipeHero(p: {
@@ -29,6 +30,8 @@ export function RecipeHero(p: {
   onFailed?: { retry: () => Promise<void>; close: () => void };
   /** "Improve with …" next to the line that says how the recipe was read (#171). */
   improveNow?: { processor: "claude" | "github"; onClick: () => void };
+  /** "Assumptions are right" (ADR 0011). */
+  onConfirmAssumptions?: () => void;
 }) {
   const { r } = p;
   const host = r.source ? hostOf(r.source) : undefined;
@@ -105,6 +108,13 @@ export function RecipeHero(p: {
             {tr("importState", { state: importStateLabel(r.importState) })}
             {shownError(r) ? `: ${shownError(r)}` : ""}
           </p>
+        )}
+        {r.assumptions && (
+          <AssumptionLine
+            a={r.assumptions}
+            busy={!!r.improving || r.importState === "offen"}
+            onConfirm={p.onConfirmAssumptions}
+          />
         )}
         {p.improve && <ImproveBanner onView={p.improve.onClick} other={p.improve.other} />}
         {r.findings && (

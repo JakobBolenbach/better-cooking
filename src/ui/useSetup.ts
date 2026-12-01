@@ -7,7 +7,7 @@ import type { ImportResult } from "../types";
 import type { Page } from "./pages";
 import type { AppProps } from "./appProps";
 import type { SetupHost } from "./setupHost";
-import type { Category } from "../settingsCategories";
+import type { Category, SettingsStart } from "../settingsCategories";
 import type { SetupPageProps, SetupThen } from "./setupPage";
 
 /**
@@ -37,7 +37,7 @@ export function useSetup(o: {
   closeImport: () => void;
   openRecipe: (path: string) => void;
   /** The category the page "Settings" opens on. */
-  setCategory: (category: Category) => void;
+  setCategory: (category: SettingsStart) => void;
 }) {
   const { host } = o;
   // Leaving the page counts, and so does the view closing while the guide is shown.

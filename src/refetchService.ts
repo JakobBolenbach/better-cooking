@@ -25,6 +25,7 @@ import { parseRecipe, todayIso } from "./parse";
 import type { SchemaRecipe } from "./schemaorg";
 import { cleanFeedback, feedbackWays, type FeedbackMaterial } from "./feedback";
 import { fingerprintKnown } from "./improve";
+import { withAssumptionPart } from "./assumptionWrite";
 import { compareMerged } from "./changeView";
 import type { Merged } from "./refetchUndo";
 import { busyMessage, feedbackCtx, freshWithFeedback } from "./feedbackService";
@@ -266,7 +267,9 @@ export async function writeMerged(
   const vault = plugin.app.vault;
   const before = await vault.read(file);
   if (o.guard && !o.guard(before)) return { kind: "conflict" };
-  const plan = planRefetch(before, fresh, o);
+  const planned = planRefetch(before, fresh, o);
+  // The assumption part (ADR 0011) follows the merged steps: the plugin's sentence, `teilweise`, a confirmation that no longer holds.
+  const plan = planned.text === before ? planned : { ...planned, text: withAssumptionPart(planned.text, o.format) };
   if (plan.text === before) {
     if (!plan.changes.length) return { kind: "unchanged" };
     const chosen = plan.changes.filter((c) => isEditablePart(c.part) && !(o.skip ?? []).includes(c.part));

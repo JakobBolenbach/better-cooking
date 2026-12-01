@@ -100,6 +100,8 @@ export interface Recipe {
 
 /** Recipe with resolved image addresses for display (Obsidian resource paths or preview URLs). */
 export interface RecipeView extends Recipe {
+  /** Assumed steps of an imported note (ADR 0011): only when there are any. `others`: reasons remain that a confirmation does not lift. */
+  assumptions?: { assumed: number; total: number; confirmed: boolean; others: boolean };
   /** A proposal for an improved version waits for this recipe: "ready" needs a look, "waiting" is left to the device that started the import (src/improveService.ts). */
   improvement?: "ready" | "waiting";
   /** A proposal for this recipe waits as a card in the import area, under another job ID than the note carries (#221). */

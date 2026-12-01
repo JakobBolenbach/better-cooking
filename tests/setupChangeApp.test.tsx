@@ -104,7 +104,8 @@ describe("the page shows what is set", () => {
         }),
       }),
     );
-    const rows = [...g.root.querySelectorAll<HTMLElement>(".rz-setup-aendern .rz-nav-zeile")];
+    // The explanation of video reading is no guided change (tests/videoSettings.test.tsx).
+    const rows = [...g.root.querySelectorAll<HTMLElement>('.rz-setup-aendern .rz-nav-zeile:not([data-row="video"])')];
     expect(rows.map((b) => b.textContent)).toEqual([
       "Change AIGoogle Gemini · gemini-3.5-flash-lite",
       "Change how recipes come inYour own AI",

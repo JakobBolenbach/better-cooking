@@ -67,6 +67,9 @@ export function JobCard(p: { a: Job; actions: JobActions; sync?: SyncProp }) {
   );
 }
 
+/** The kinds of link whose video a processor may watch. */
+const VIDEO_KINDS: readonly string[] = ["instagram", "tiktok", "youtube"];
+
 export function ImportModal(p: {
   recipes: RecipeView[];
   jobs: Job[];
@@ -79,6 +82,8 @@ export function ImportModal(p: {
   onImported?: (r: ImportResult) => void;
   onCloseView: () => void;
   onOpenNote: (path: string) => void;
+  /** Opens the explanation "How video reading works" (ADR 0011); shown for a video post when a processor is set up. */
+  onVideoHelp?: () => void;
   actions: JobActions;
   /** Reports whether the user has typed something (the page does not change over it without a word). */
   onDirty?: (dirty: boolean) => void;
@@ -189,6 +194,14 @@ export function ImportModal(p: {
                         .join(" ")
                     : e.processor}
             </p>
+            {p.onVideoHelp && !!p.processor && VIDEO_KINDS.includes(e.kind) && (
+              <p class="rz-leise">
+                {tr("videoHelpImportLine")}{" "}
+                <button type="button" class="rz-link" onClick={p.onVideoHelp}>
+                  {tr("videoHelpImportLink")}
+                </button>
+              </p>
+            )}
             {local?.run && local.fallback && (
               <p class="rz-leise">{tr("procRunAlways", { processor: processorName(local.fallback) })}</p>
             )}

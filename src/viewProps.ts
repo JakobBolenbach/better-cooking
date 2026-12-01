@@ -7,6 +7,7 @@ import type BetterCookingPlugin from "./main";
 import { folderMissing } from "./folder";
 import { newsMayShow } from "./setup";
 import { pluginStore } from "./settingsStorePlugin";
+import { confirmNoteAssumptions } from "./assumptionService";
 import { refetchApi } from "./refetchApi";
 import { offerRefetchUndo } from "./refetchUndo";
 import { feedbackApi } from "./feedbackService";
@@ -120,6 +121,7 @@ function recipeProps({ v, s, p }: Ctx) {
     onRating: (path: string, n: number | null) => void v.notes.fm(path, (_fm, set) => set("rating", n)),
     onMade: (path: string) => void v.notes.madeToday(path),
     onUndoMade: (path: string) => void v.notes.undoMadeToday(path),
+    onConfirmAssumptions: (path: string) => void confirmNoteAssumptions(p, path),
     onAttempt: (path: string, input: AttemptInput) => v.notes.attempt(path, input),
     onShop: (path: string, factor: number, skip: string[]) => {
       const r = s.recipes.find((x) => x.path === path);

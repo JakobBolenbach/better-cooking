@@ -2,6 +2,7 @@
 // (`readProposal`), the data the note builder takes from it (`schemaFromRecipe`), the cards of proposals without a
 // note (`Orphan`) and where its images lie. Pure, tested in tests/improve.test.ts. Used by src/improveService.ts and
 // the files around it; the rules about notes and jobs are in src/improve.ts and src/improveJobs.ts.
+import { dropForeignConfirmation } from "./assumptionState";
 import { stepsAsData, withKeptLines } from "./stepIngredients";
 import { checkImportedNote, type Finding } from "./importCheck";
 import { failureReason } from "./importFailure";
@@ -69,7 +70,9 @@ export interface Proposal {
 }
 
 /** Reads the text of a proposal file. Everything in it is untrusted: it is only ever used through `schemaFromRecipe`. */
-export function readProposal(text: string, fields: Fields, path = "", format?: NoteFormat): Proposal {
+export function readProposal(raw: string, fields: Fields, path = "", format?: NoteFormat): Proposal {
+  // A confirmation or fingerprint a processor wrote is dropped on arrival (ADR 0011).
+  const text = dropForeignConfirmation(raw, fields.importHash);
   const recipe = parseRecipe("", text, 0, fields);
   const job = proposalJobId(path);
   const valid = isJobId(job) && recipe.job?.trim() === job;

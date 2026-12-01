@@ -14,7 +14,7 @@ import type { ImproveHost } from "./improveBanner";
 import type { WhatsNewHost } from "./whatsNew";
 import type { SetupHost } from "./setupHost";
 import type { SettingsStore } from "../settingsStore";
-import type { Category } from "../settingsCategories";
+import type { SettingsStart } from "../settingsCategories";
 import type { EditApi } from "./editApi";
 import type { TimerApi } from "../timerStore";
 import type { LocalStore } from "../localStore";
@@ -61,6 +61,8 @@ export interface AppProps extends SubPageProps {
   onRating: (path: string, n: number | null) => void;
   onMade: (path: string) => void;
   onUndoMade: (path: string) => void;
+  /** "Assumptions are right" (ADR 0011): confirms the assumed steps of a note; unset without a plugin. */
+  onConfirmAssumptions?: (path: string) => void;
   onAttempt: (path: string, v: AttemptInput) => Promise<boolean>;
   canTranslate?: boolean;
   onTranslate?: (path: string, language: string) => Promise<{ ok: boolean; message?: string; path?: string }>;
@@ -77,7 +79,7 @@ export interface AppProps extends SubPageProps {
   /** The options of the page "Settings" (#250): the same store the settings tab uses. Unset without a plugin. */
   settings?: SettingsStore;
   /** The category the page "Settings" opens on (the preview); otherwise the list of categories. */
-  settingsStart?: Category;
+  settingsStart?: SettingsStart;
   /** "Delete recipe" (issue #119): what goes with it, and the deleting. Unset without a plugin. */
   deleteRecipe?: DeleteApi;
   /** The recipe editor (issue #131): reads the note for the dialog and writes the changed parts. Unset without a plugin. */

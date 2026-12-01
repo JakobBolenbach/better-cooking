@@ -23,6 +23,7 @@ import { useOpenRecipe } from "./useOpenRecipe";
 import { firstPage, useSetup } from "./useSetup";
 import { tr } from "../i18n";
 import type { AppProps } from "./appProps";
+import type { SettingsStart } from "../settingsCategories";
 import type { JobActions } from "./jobActions";
 
 export type { AppProps };
@@ -85,7 +86,7 @@ export function App(p: AppProps) {
     },
   });
   // The category the page "Settings" opens on: the preview's, or one a step of the guide pointed to; the list again after leaving.
-  const [settingsCat, setSettingsCat] = useState(p.settingsStart);
+  const [settingsCat, setSettingsCat] = useState<SettingsStart | undefined>(p.settingsStart);
   const [settingsBack, setSettingsBack] = useState<(() => void) | null>(null);
   useEffect(() => {
     if (page !== "settings") setSettingsCat(undefined);
@@ -248,6 +249,12 @@ export function App(p: AppProps) {
         choose={choose}
         setOpenPath={setOpenPath}
         setOpenPathRaw={setOpenPathRaw}
+        videoHelp={() => {
+          // The user chose to leave the dialog: what they typed there is not kept.
+          dirty.current.import = false;
+          setImportOpen(false);
+          if (goPage("settings")) setSettingsCat("video");
+        }}
       />
     </div>
   );
