@@ -101,8 +101,13 @@ export function setupVault(repo, runDir, lang = "en") {
   if (fs.existsSync(path.join(fx, "Bilder")))
     fs.cpSync(path.join(fx, "Bilder"), path.join(vault, "Recipes", "Bilder"), { recursive: true });
   const lists = de ? ["Einkaufsliste.md", "Wochenplan.md"] : ["Shopping list.md", "Meal plan.md"];
-  for (const f of lists)
-    fs.writeFileSync(path.join(vault, f), datedPlan(fs.readFileSync(path.join(fx, "lists", f), "utf8"), lang));
+  // dev/e2e/fixtures/lists/<name> replaces the shared note of the preview when the e2e run needs other contents
+  // (the German plan there names recipes that exist only as inline examples in the preview).
+  const own = path.join(repo, "dev", "e2e", "fixtures", "lists");
+  for (const f of lists) {
+    const src = fs.existsSync(path.join(own, f)) ? path.join(own, f) : path.join(fx, "lists", f);
+    fs.writeFileSync(path.join(vault, f), datedPlan(fs.readFileSync(src, "utf8"), lang));
+  }
   // The Stores note is the same file the preview shows (tests/fixtures/lists); its items match the shopping list.
   const stores = de ? "Läden.md" : "Stores.md";
   fs.copyFileSync(path.join(fx, "lists", stores), path.join(vault, stores));

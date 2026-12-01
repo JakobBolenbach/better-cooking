@@ -50,6 +50,20 @@ async function shootSetupSteps({ page, shot, view }) {
   await shot("setup-done");
 }
 
+/** The explanation "How video reading works" (seven headings .rz-setup-unter): settings > "AI and import" > its row. */
+async function openVideoHelp({ page, shot, view }) {
+  await page.locator(`${view} [data-row="ai"]`).click();
+  await page.waitForTimeout(400);
+  await shot("settings-ai");
+  await page.locator(`${view} [data-row="video"]`).click();
+  await page.waitForTimeout(400);
+  await shot("video-help");
+  // The page is long: the lower sections too.
+  await page.locator(`${view} .rz-video-hilfe section`).last().scrollIntoViewIfNeeded({ timeout: 5000 });
+  await page.waitForTimeout(300);
+  await shot("video-help-bottom");
+}
+
 export function pagesFor(lang) {
   const r = recipesFor(lang);
   return [
@@ -64,7 +78,7 @@ export function pagesFor(lang) {
     { name: "whats-new", start: { whatsNew: true } },
     { name: "setup", start: { setup: true }, after: shootSetupSteps },
     { name: "import-dialog", start: { importRecipe: true } }, // job list in the dialog
-    { name: "plugin-settings-page", start: { page: "settings" } },
+    { name: "plugin-settings-page", start: { page: "settings" }, after: openVideoHelp },
   ];
 }
 

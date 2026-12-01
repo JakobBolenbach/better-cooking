@@ -4347,6 +4347,10 @@ settings:
 .rz-video-hilfe section {
   margin-top: 18px;
 }
+/* The gap above a section comes from the section alone (the heading class adds its own 8px top margin elsewhere). */
+.rz-root .rz-video-hilfe .rz-setup-unter {
+  margin-top: 0;
+}
 .rz-video-hilfe p,
 .rz-video-hilfe li {
   line-height: 1.5;
