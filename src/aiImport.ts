@@ -210,7 +210,7 @@ export async function saveIdeaWithAi(
   if ("error" in r) return { status: "fehler", message: r.error };
   // An invented recipe must be one to cook: both parts. No author (the AI is none), no link, no image: only the text.
   if (!r.recipe.ingredients.length || !r.recipe.steps.length)
-    return { status: "fehler", message: tr("aiNoRecipe", { reason: "" }).trim() };
+    return { status: "fehler", message: tr("cookIdeaIncomplete") };
   const recipe = { ...r.recipe, author: undefined, images: [] };
   return saveRecipe(app, folder, recipe, { extraProperties, format, via: "suggested" });
 }

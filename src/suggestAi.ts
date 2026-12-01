@@ -21,7 +21,7 @@ const MAX_LIST = 12;
 export interface Idea {
   title: string;
   description: string;
-  /** What the idea uses from what is at home, and what is missing (common basics may be among those). */
+  /** What the idea uses from what is at home, and what is missing (basics such as salt, pepper, water and oil are left out, they are taken as there). */
   uses: string[];
   missing: string[];
 }
@@ -44,8 +44,8 @@ export const SUGGEST_INSTRUCTIONS = [
   `Answer with one JSON object and nothing else, with exactly ${IDEAS} ideas:`,
   '{"ideas": [{"title": "Tomato spaghetti", "description": "one short sentence",',
   ' "uses": ["spaghetti", "tomato"], "missing": ["basil"]}]}',
-  '"uses": the ingredients from the list that the idea uses. "missing": what the idea needs and the list does not have,',
-  "including the basics. Ingredient names only: generic, singular, without amounts.",
+  '"uses": the ingredients from the list that the idea uses. "missing": what the idea needs and the list does not have.',
+  "Ingredient names only: generic, singular, without amounts.",
 ].join("\n");
 
 /** What goes to the AI for ideas: what is at home, the note language and the titles already given. */

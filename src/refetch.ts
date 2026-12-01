@@ -26,7 +26,7 @@ import {
   storedHashes,
   type Part,
 } from "./fingerprint";
-import { isSuggested, type ReadWay } from "./readWay";
+import { isSuggested, readWayFrom, type ReadWay } from "./readWay";
 import type { PartCompare } from "./changeView";
 import type { Recipe } from "./types";
 
@@ -195,7 +195,13 @@ function mergeFrontmatter(
   for (const id of ["yield", "timeActive", "timeTotal"] as const)
     if (replaced.has(id === "yield" ? "yield" : "times")) fm = take(fm, id, "replace");
   if (o.image !== undefined) fm = take(fm, "image", "replace");
-  for (const id of ["category", "author"] as const) fm = take(fm, id, "fill");
+  // An invented recipe has no author: an author in a later reading is not filled into it (ADR 0008, #249).
+  const value = (id: FieldId) => {
+    const v = oldParsed[keyFor(oldParsed, f, id)];
+    return typeof v === "string" ? v : undefined;
+  };
+  const invented = isSuggested({ importVia: readWayFrom(value("importVia")), source: value("source") });
+  for (const id of invented ? (["category"] as const) : (["category", "author"] as const)) fm = take(fm, id, "fill");
   for (const id of ["importState", "importError"] as const) fm = take(fm, id, "present");
   if (o.improve) fm = setImportState(fm, oldParsed, o, o.improve);
   if (o.via) fm = setValue(fm, keyFor(oldParsed, f, "importVia"), o.via);

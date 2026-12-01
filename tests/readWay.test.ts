@@ -87,6 +87,18 @@ describe("Fetch again, improvements", () => {
     }
   });
 
+  it("does not fill an author into a `suggested` note, but into others", () => {
+    const withAuthor: SchemaRecipe = { ...page, author: "Someone" };
+    const plain = recipeNote({ ...r, author: undefined }, { ...o, via: "suggested" });
+    expect(
+      planRefetch(plain, withAuthor, { format: DEFAULT_FORMAT, ...o, replace: ["ingredients"], via: "ai" }).text,
+    ).not.toContain("Someone");
+    const other = recipeNote({ ...r, author: undefined }, { ...o, via: "rules" });
+    expect(
+      planRefetch(other, withAuthor, { format: DEFAULT_FORMAT, ...o, replace: ["ingredients"], via: "ai" }).text,
+    ).toContain("Someone");
+  });
+
   it("does not keep `suggested` once the note has a source", () => {
     const withSource = recipeNote(r, { source: "https://example.org/b", ...o, via: "suggested" });
     const plan = planRefetch(withSource, page, { format: DEFAULT_FORMAT, ...o, replace: ["ingredients"], via: "page" });

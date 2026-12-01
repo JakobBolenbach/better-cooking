@@ -41,6 +41,7 @@ export const cookDe = {
   cookIdeasDone: "Deine KI hat {n} Ideen vorgeschlagen.",
   cookIdeasDoneOne: "Deine KI hat 1 Idee vorgeschlagen.",
   cookIdeasJump: "Ideen von deiner KI",
+  cookIdeaIncomplete: "Das Rezept deiner KI war unvollständig, es wurde nichts gespeichert.",
   cookIdeaBusy: "Ein Rezept wird gerade gespeichert. Einen Moment.",
   cookIdeaUses: "Davon genutzt: {list}",
   cookIdeaUsesNone: "Nutzt nichts von deiner Liste",
