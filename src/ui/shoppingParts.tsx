@@ -4,6 +4,7 @@ import { useEffect, useRef } from "preact/hooks";
 import { rowKey, type ShoppingRow, type ShoppingView } from "../shoppingEdit";
 import type { ShoppingUi } from "./shoppingUi";
 import { Icon } from "./icons";
+import { SectionRows, SortSwitch } from "./shoppingAisles";
 import { tr } from "../i18n";
 
 export function AddField(p: { draft: string; onDraft: (s: string) => void; onSubmit: () => void }) {
@@ -235,12 +236,16 @@ export function ShoppingList(p: {
           {tr("shoppingAllDone")}
         </p>
       )}
-      {view.groups.map((g) => (
-        <section key={g.name ?? ""} class="rz-ek-gruppe">
-          {(g.name !== undefined || named) && <h2 class="rz-raster-titel">{g.name ?? tr("shoppingOther")}</h2>}
-          <ul class="rz-ek-liste">{g.rows.map(row)}</ul>
-        </section>
-      ))}
+      {view.open > 0 && <SortSwitch sort={ui.sort} onChange={ui.setSort} />}
+      {view.groups.map((g) => {
+        const titled = g.name !== undefined || named;
+        return (
+          <section key={g.name ?? ""} class="rz-ek-gruppe">
+            {titled && <h2 class="rz-raster-titel">{g.name ?? tr("shoppingOther")}</h2>}
+            <SectionRows rows={g.rows} sort={ui.sort} level={titled ? "h3" : "h2"} row={row} />
+          </section>
+        );
+      })}
       {view.done.length > 0 && (
         <DoneSection
           rows={view.done}

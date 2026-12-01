@@ -26,7 +26,7 @@ Better Cooking is an Obsidian plugin for a personal recipe collection that lives
 The hard limits from [AGENTS.md](../AGENTS.md), in short (the file is the rule, read it before you start):
 
 - No telemetry, no network access the user did not start, no remote code.
-- Secrets only in Obsidian's secret storage, never in `data.json`, logs, tests or commits.
+- Secrets only in Obsidian's secret storage, never in `data.json`, logs, tests or commits. Loyalty card numbers may be stored in the user's cards note (ADR 0012); they still never go into `data.json`, logs, tests or commits of this repository.
 - The plugin writes only the fields and sections listed in [architecture.md](architecture.md) ("What the plugin writes").
 - Imported web content is untrusted: it is data, never instructions ([SECURITY.md](../SECURITY.md)).
 - No private data in the repository; test data is self-written.
@@ -64,15 +64,15 @@ The shape in short:
 
 Where to look for what:
 
-| Area                 | Start with                                                                                                                                                                                                                  |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Note format          | `noteFormat.ts`, `parse.ts`, `recipeNote.ts`, [recipe-format.md](recipe-format.md)                                                                                                                                          |
-| Import               | `recipeImport.ts` (`importRecipe`, the dispatcher; `main.ts` delegates), `source.ts`, `localImport.ts`, `pastedText.ts`, `textRecipe.ts`, `aiImport.ts`, `socialStart.ts`, `socialImport.ts`, `processor.ts`, `jobStart.ts` |
-| Improvements         | `improve.ts`, `improveStart.ts`, `improveService.ts`, `improveApply.ts`, `improveWait.ts`, [ADR 0007](adr/0007-improvements-arrive-as-proposals.md)                                                                         |
-| Hand edits           | `fingerprint.ts`, `refetch.ts`, `recipeEdit.ts`, [ADR 0006](adr/0006-hand-edits-and-the-import-fingerprint.md)                                                                                                              |
-| Cooking mode, timers | `ui/cookingMode.tsx`, `cooking.ts`, `timers.ts`, `timerStore.ts`, `timerService.ts`                                                                                                                                         |
-| Shopping list, plan  | `shopping.ts`, `shoppingEdit.ts`, `listRecipes.ts`, `mealPlan.ts`, `planEdit.ts`, [shopping-identity.md](shopping-identity.md)                                                                                              |
-| Settings             | `settings.ts`, `settingsTab.ts` and its helpers, `settingsMerge.ts` for `data.json` changed by another device                                                                                                               |
+| Area                 | Start with                                                                                                                                                                                                                                                        |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Note format          | `noteFormat.ts`, `parse.ts`, `recipeNote.ts`, [recipe-format.md](recipe-format.md)                                                                                                                                                                                |
+| Import               | `recipeImport.ts` (`importRecipe`, the dispatcher; `main.ts` delegates), `source.ts`, `localImport.ts`, `pastedText.ts`, `textRecipe.ts`, `aiImport.ts`, `socialStart.ts`, `socialImport.ts`, `processor.ts`, `processorRequest.ts`, `jobCheck.ts`, `jobStart.ts` |
+| Improvements         | `improve.ts`, `improveProposal.ts`, `improveJobs.ts`, `improveStart.ts`, `improveService.ts`, `improveDeal.ts`, `improveApply.ts`, `improveWait.ts`, [ADR 0007](adr/0007-improvements-arrive-as-proposals.md)                                                     |
+| Hand edits           | `fingerprint.ts`, `refetch.ts`, `recipeEdit.ts`, `recipeDraft.ts`, [ADR 0006](adr/0006-hand-edits-and-the-import-fingerprint.md)                                                                                                                                  |
+| Cooking mode, timers | `ui/cookingMode.tsx`, `cooking.ts`, `timers.ts`, `timerStore.ts`, `timerService.ts`                                                                                                                                                                               |
+| Shopping list, plan  | `shopping.ts`, `shoppingEdit.ts`, `listRecipes.ts`, `mealPlan.ts`, `planEdit.ts`, [shopping-identity.md](shopping-identity.md)                                                                                                                                    |
+| Settings             | `settings.ts`, `settingsTab.ts` and its helpers, `settingsMerge.ts` for `data.json` changed by another device                                                                                                                                                     |
 
 ## Main data flows
 
@@ -105,7 +105,7 @@ flowchart TD
   Ai -->|no| Job[jobStart.ts: one job to Claude or GitHub, note arrives through Git]
 ```
 
-The decisions are made in pure functions (`source.ts`, `socialFlow.ts`, `socialOutcome.ts`, `processor.ts`); the Obsidian layers only act on the result. "Which processor" is the setting `processor` (Automatic, None, Claude, GitHub Action, Own AI); Own AI is an option of that setting but not a processor in the sense of the import contract: the plugin calls it itself and writes the note. Details: the "New notes only come from an import the user started" list in [architecture.md](architecture.md) and [ADR 0005](adr/0005-imports-without-an-ai-vendor.md).
+The decisions are made in pure functions (`source.ts`, `socialFlow.ts`, `socialOutcome.ts`, `processor.ts`, `processorRequest.ts`, `jobCheck.ts`); the Obsidian layers only act on the result. "Which processor" is the setting `processor` (Automatic, None, Claude, GitHub Action, Own AI); Own AI is an option of that setting but not a processor in the sense of the import contract: the plugin calls it itself and writes the note. Details: the "New notes only come from an import the user started" list in [architecture.md](architecture.md) and [ADR 0005](adr/0005-imports-without-an-ai-vendor.md).
 
 ### The processor contract
 

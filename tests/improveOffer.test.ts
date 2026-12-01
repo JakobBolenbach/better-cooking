@@ -1,7 +1,7 @@
 // The rules around "Improve with …" and the line for a failed start (#171, src/improveOffer.ts).
 import { describe, expect, it } from "vitest";
 import { canImprove, cardFor, failedStart, markPage, shownError } from "../src/improveOffer";
-import type { Orphan } from "../src/improve";
+import type { Orphan } from "../src/improveProposal";
 import { chooseImproveProcessor, feedbackWays } from "../src/feedback";
 import { tr } from "../src/i18n";
 import type { Job, RecipeView } from "../src/types";

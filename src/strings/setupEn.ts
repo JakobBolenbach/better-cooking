@@ -63,8 +63,11 @@ export const setupEn: Record<keyof typeof setupDe, string> = {
   setupAiKeyNotNeeded: "no key needed",
   setupAiOwnServer: "You set up your own server in the settings.",
   setupAiNotReady: "The key or the model is still missing. Enter it and test, or choose Later.",
+  setupAiNotReadyAlone: "The key or the model is still missing. Enter it and test, or go back.",
   setupAiUse: "Use this AI",
   setupAiKeepsWay: "Later and Back save nothing; your current way of importing stays as it is.",
+
+  setupAiBackKeeps: "Back saves nothing. Your way of importing stays as it is.",
 
   setupFirstTitle: "Your first recipe",
   setupFirstText: "Bring a recipe into your vault now, or look around first.",
@@ -91,6 +94,17 @@ export const setupEn: Record<keyof typeof setupDe, string> = {
   setupFindShopping: "Shopping list: the cart in the sidebar. You add the ingredients from a recipe's page.",
   setupFindPlan: "Meal plan: the calendar in the sidebar.",
   setupFindTimers: "Timers: in cooking mode tap a time in a step. They keep running in the bubble.",
-  setupFindSettings: 'Settings: Settings → Better Cooking. The command "Run the setup again" brings this page back.',
+  setupFindSettings:
+    'Settings: Settings → Better Cooking. The row "Setup" in the sidebar (on a phone in the menu) and the command "Run the setup again" bring this page back.',
   setupFindGuide: "Read the user guide",
+
+  setupChangeTitle: "Setup",
+  setupChangeText: "Tap an item to change only that. Nothing is saved until you save.",
+  setupChangeAi: "Change AI",
+  setupChangeImports: "Change how recipes come in",
+  setupChangeFolder: "Change recipe folder",
+  setupChangeWholeLine: "All steps, one after the other",
+  setupChangeAiNone: "No own AI set up",
+  setupChangeSaved: "Saved.",
+  setupSave: "Save",
 };

@@ -12,7 +12,8 @@ import {
   stepsAsData,
 } from "../src/stepIngredients";
 import { recipeNote, stepIngredientLines } from "../src/recipeNote";
-import { applyDraft, draftOfText } from "../src/recipeEdit";
+import { applyDraft } from "../src/recipeEdit";
+import { draftOfText } from "../src/recipeDraft";
 import { DEFAULT_FORMAT, makeNoteFormat } from "../src/noteFormat";
 import { fingerprints, editedParts } from "../src/fingerprint";
 import { planRefetch } from "../src/refetch";

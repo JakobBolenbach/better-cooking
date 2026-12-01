@@ -9,7 +9,7 @@ import type { ImportResult, LocalMiss, Recipe } from "./types";
 import { CLAUDE_TOKEN_ID, GITHUB_TOKEN_ID, noRecipeDataMessage } from "./processor";
 import { importWithAi, translateWithAi } from "./aiImport";
 import { startJob } from "./jobStart";
-import { upsertJob } from "./improve";
+import { upsertJob } from "./improveJobs";
 import { importSocialPost } from "./socialStart";
 import { sentJob } from "./socialOutcome";
 import { importPastedText } from "./pastedText";

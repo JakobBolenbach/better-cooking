@@ -2,17 +2,9 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { setLanguage } from "../src/i18n";
 import { detectSource, keyOf } from "../src/source";
-import {
-  FOREIGN_KEEP_MS,
-  WAIT_MIN,
-  checkJobs,
-  evaluateResponse,
-  githubRequest,
-  jobText,
-  newJob,
-  settleJobs,
-  visibleJobs,
-} from "../src/processor";
+import { WAIT_MIN } from "../src/processor";
+import { evaluateResponse, githubRequest, jobText, newJob } from "../src/processorRequest";
+import { FOREIGN_KEEP_MS, checkJobs, settleJobs, visibleJobs } from "../src/jobCheck";
 import { DEFAULT_FORMAT, FIELD_PRESETS, importStateFrom, importValue, makeNoteFormat } from "../src/noteFormat";
 import { syncOpen } from "../src/importSync";
 import type { Job } from "../src/types";

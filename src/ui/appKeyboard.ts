@@ -1,0 +1,69 @@
+// The keyboard of the App: which layers can be closed with Esc, in the order they lie over each other (src/ui/keyboard.ts),
+// and the shortcuts of cooking mode. Used by src/ui/App.tsx; the layers' open state is the one that rendering uses.
+import type { RefObject } from "preact";
+import type { MutableRef } from "preact/hooks";
+import type { RecipeView } from "../types";
+import { nextStep, type Direction } from "../tapZones";
+import type { CookingState } from "./useCookingResume";
+import type { PlanUi } from "./planUi";
+import type { ShoppingUi } from "./shoppingUi";
+import type { Page } from "./pages";
+import { useKeyboard, type EscapeHandler } from "./useKeyboard";
+
+export interface AppKeyboard {
+  root: RefObject<HTMLElement>;
+  searchRef: RefObject<HTMLInputElement>;
+  page: Page;
+  goPage: (page: Page) => void;
+  slash: () => void;
+  attempt: { open: boolean; close: () => void };
+  /** The dialog of the open recipe (its kind is set while it shows); `guard` answers Esc itself while the editor has unsaved changes. */
+  dialog: { open: boolean; close: () => void; guard: MutableRef<(() => boolean) | null> };
+  news: { open: boolean; close: () => void };
+  view: { open: boolean; close: () => void };
+  import: { open: boolean; close: () => void };
+  timers: { open: boolean; close: () => void };
+  cooking: {
+    state: CookingState | null;
+    recipe: RecipeView | undefined;
+    close: () => void;
+    stepTo: (step: number) => void;
+  };
+  recipe: { open: boolean; close: () => void };
+  shoppingUi: ShoppingUi;
+  /** An opened item whose line is gone (the note changed) is no layer any more. */
+  openRowShown: boolean;
+  planUi: PlanUi;
+  onClearSearch: () => void;
+  registerEscape?: (handle: EscapeHandler | null) => void;
+}
+
+export function useAppKeyboard(k: AppKeyboard) {
+  const { cooking, shoppingUi, planUi, page } = k;
+  const { state, recipe } = cooking;
+  const stepper =
+    state && recipe ? (d: Direction) => cooking.stepTo(nextStep(d, state.step, recipe.steps.length)) : undefined;
+  useKeyboard({
+    root: k.root,
+    searchRef: k.searchRef,
+    layers: {
+      attempt: [k.attempt.open, k.attempt.close],
+      dialog: [k.dialog.open, () => k.dialog.guard.current?.() || k.dialog.close()],
+      news: [k.news.open, k.news.close],
+      view: [k.view.open, k.view.close],
+      import: [k.import.open, k.import.close],
+      timers: [k.timers.open, k.timers.close],
+      cooking: [!!(cooking.state && cooking.recipe), cooking.close],
+      recipe: [k.recipe.open, k.recipe.close],
+      ask: [page === "shopping" && !!shoppingUi.ask, () => shoppingUi.setAsk(null)],
+      details: [page === "shopping" && k.openRowShown, () => shoppingUi.setOpenRow(null)],
+      planDialog: [!!planUi.dialog && page === "plan", () => planUi.setDialog(null)],
+      undo: [!!planUi.undo && page === "plan", () => planUi.setUndo(null)],
+      page: [page !== "overview", () => k.goPage("overview")],
+    },
+    onClearSearch: k.onClearSearch,
+    onSlash: k.slash,
+    onStep: stepper,
+    registerEscape: k.registerEscape,
+  });
+}

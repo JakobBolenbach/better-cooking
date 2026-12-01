@@ -5,15 +5,8 @@
 import { Notice, TFile } from "obsidian";
 import type BetterCookingPlugin from "./main";
 import { noticeWithAction } from "./notice";
-import {
-  applyDraft,
-  draftOfText,
-  PART_LABEL,
-  undoEdit,
-  type EditPart,
-  type EditToken,
-  type RecipeDraft,
-} from "./recipeEdit";
+import { applyDraft, PART_LABEL, undoEdit, type EditPart, type EditToken } from "./recipeEdit";
+import { draftOfText, type RecipeDraft } from "./recipeDraft";
 import { todayIso } from "./parse";
 import { tr } from "./i18n";
 import { errorText } from "./failedText";

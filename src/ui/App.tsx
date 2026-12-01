@@ -1,19 +1,16 @@
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { RecipeSearch, type Hit } from "../search";
-import type { RecipeView } from "../types";
+import { useMemo, useRef } from "preact/hooks";
 import { jobFailed } from "../processor";
-import { ImportModal } from "./jobs";
 import type { List } from "./shared";
-import { categoriesOf, inList, jobsFor, languagesOf, listEntries, listName, originalsOf } from "./lists";
-import { CookingMode } from "./cookingMode";
-import { TimerBar } from "./timerBar";
+import { languagesOf } from "./lists";
+import { useLibrary } from "./useLibrary";
+import { useAppKeyboard } from "./appKeyboard";
+import { AppOverlays } from "./appOverlays";
 import { RecipeLayer } from "./recipeLayer";
 import type { ReviewTarget } from "./improveBanner";
 import { useRecipeInputs } from "./recipeInputs";
-import { ViewModal, Sidebar } from "./sidebar";
-import { useKeyboard } from "./useKeyboard";
+import { Sidebar } from "./sidebar";
 import { dialogFor } from "./keyboard";
-import { Overview } from "./overview";
+import { AppOverview } from "./appOverview";
 import { SubPage } from "./subPages";
 import { blocksPageChange } from "./pages";
 import { usePlanUi } from "./planUi";
@@ -21,13 +18,10 @@ import { usePageNav } from "./usePageNav";
 import { useCookingResume } from "./useCookingResume";
 import { useShoppingUi } from "./shoppingUi";
 import { openCount, rowExists } from "../shoppingEdit";
-import { AttemptModal } from "./attempt";
-import { useWhatsNew } from "./whatsNew";
-import { RecipeDialogs } from "./recipeDialogs";
+import { useLayers } from "./useLayers";
 import { useOpenRecipe } from "./useOpenRecipe";
 import { firstPage, useSetup } from "./useSetup";
-import { nextStep } from "../tapZones";
-import { language, tr } from "../i18n";
+import { tr } from "../i18n";
 import type { AppProps } from "./appProps";
 import type { JobActions } from "./jobActions";
 
@@ -36,42 +30,30 @@ export type { AppProps };
 // ---------------------------------------------------------------- App
 
 export function App(p: AppProps) {
-  const [list, setList] = useState<List>((p.list as List) || "alle");
+  const lib = useLibrary({ recipes: p.recipes, list: p.list, search: p.start?.search });
+  const { list, setList, search, setSearch, visible, byPath, originals, categories, lists, discarded } = lib;
   const planUi = usePlanUi();
-  const [search, setSearch] = useState(p.start?.search ?? "");
+  const layers = useLayers(p, byPath);
+  const { importOpen, setImportOpen, timersOpen, setTimersOpen, viewOpen, setViewOpen } = layers;
+  const { whatsNew, attemptFor, setAttemptFor, dirty, editGuard } = layers;
   const { cooking, setCooking, startCooking, stepTo } = useCookingResume({
     resume: p.resume,
     recipes: p.recipes,
     initialPath: p.start?.cooking ? p.start.recipe : undefined,
   });
-  const [importOpen, setImportOpen] = useState(!!p.start?.importRecipe);
-  const [timersOpen, setTimersOpen] = useState(false); // the list of the timer bubble (src/ui/timerBar.tsx)
-  const [viewOpen, setViewOpen] = useState(!!p.start?.view);
-  const whatsNew = useWhatsNew(p.whatsNew, p.start?.news);
-  const [attemptFor, setAttemptFor] = useState<string | null>(
-    p.start?.attempt && p.start.recipe ? p.start.recipe : null,
-  );
   const inputs = useRecipeInputs();
   const { faktorVon } = inputs;
   const searchRef = useRef<HTMLInputElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
-  const searchIndex = useRef(new RecipeSearch());
 
-  const visible = useMemo(() => p.recipes, [p.recipes]);
-  useMemo(() => searchIndex.current.reconcile(visible), [visible]);
-  const byPath = useMemo(() => new Map(visible.map((r) => [r.path, r])), [visible]);
   const { openPath, setOpenPath, setOpenPathRaw, dialog, setDialog } = useOpenRecipe({
     initial: p.start?.recipe,
     byPath,
     renamed: p.renamed,
   });
-  const shoppingUi = useShoppingUi();
+  const shoppingUi = useShoppingUi(p.aisleStore);
   // An opened item whose line is gone (the note changed) is no layer any more.
   const openRowShown = useMemo(() => rowExists(p.shopping, shoppingUi.openRow), [p.shopping, shoppingUi.openRow]);
-  /** Whether the attempt and import dialogs hold text of the user's (they report it). */
-  const dirty = useRef({ attempt: false, import: false, edit: false });
-  /** The recipe editor answers Esc itself while it has unsaved changes (it asks first). */
-  const editGuard = useRef<(() => boolean) | null>(null);
   const { page, goPage, slash } = usePageNav({
     initial: firstPage(p.setup, p.start, p.goto),
     goto: p.goto,
@@ -113,37 +95,28 @@ export function App(p: AppProps) {
     openRecipe: setOpenPath,
   });
 
-  // An attempt dialog whose recipe is gone is no longer shown: forget it, so it blocks nothing.
-  useEffect(() => {
-    if (attemptFor && !byPath.has(attemptFor)) setAttemptFor(null);
-  }, [attemptFor, byPath]);
   const openRecipe = openPath ? byPath.get(openPath) : undefined;
-  /** The original and its translations (issue #10); translations are not listed in the overview, unless the original is gone (#119). */
-  const originals = useMemo(() => originalsOf(visible), [visible]);
   const cookingRecipe = cooking ? byPath.get(cooking.path) : undefined;
 
   const dialogKind = openRecipe ? dialogFor(dialog, openPath) : null;
-  useKeyboard({
+  useAppKeyboard({
     root: rootRef,
     searchRef,
-    layers: {
-      attempt: [!!(attemptFor && byPath.get(attemptFor)), () => setAttemptFor(null)],
-      dialog: [!!dialogKind, () => editGuard.current?.() || setDialog(null)],
-      news: [whatsNew.open, whatsNew.close],
-      view: [viewOpen, () => setViewOpen(false)],
-      import: [importOpen, () => setImportOpen(false)],
-      timers: [timersOpen, () => setTimersOpen(false)],
-      cooking: [!!(cooking && cookingRecipe), () => setCooking(null)],
-      recipe: [!!openRecipe, () => setOpenPath(null)],
-      ask: [page === "shopping" && !!shoppingUi.ask, () => shoppingUi.setAsk(null)],
-      details: [page === "shopping" && openRowShown, () => shoppingUi.setOpenRow(null)],
-      planDialog: [!!planUi.dialog && page === "plan", () => planUi.setDialog(null)],
-      undo: [!!planUi.undo && page === "plan", () => planUi.setUndo(null)],
-      page: [page !== "overview", () => goPage("overview")],
-    },
+    page,
+    goPage,
+    slash,
+    attempt: { open: !!(attemptFor && byPath.get(attemptFor)), close: () => setAttemptFor(null) },
+    dialog: { open: !!dialogKind, close: () => setDialog(null), guard: editGuard },
+    news: whatsNew,
+    view: { open: viewOpen, close: () => setViewOpen(false) },
+    import: { open: importOpen, close: () => setImportOpen(false) },
+    timers: { open: timersOpen, close: () => setTimersOpen(false) },
+    cooking: { state: cooking, recipe: cookingRecipe, close: () => setCooking(null), stepTo },
+    recipe: { open: !!openRecipe, close: () => setOpenPath(null) },
+    shoppingUi,
+    openRowShown,
+    planUi,
     onClearSearch: () => setSearch(""),
-    onSlash: slash,
-    onStep: cooking && cookingRecipe ? (d) => stepTo(nextStep(d, cooking.step, cookingRecipe.steps.length)) : undefined,
     registerEscape: p.registerEscape,
   });
 
@@ -158,14 +131,6 @@ export function App(p: AppProps) {
     p.onList(l);
   };
 
-  // Texts built here depend on the interface language, so it is a dependency (no remount: timers, dialogs and the open recipe stay).
-  const lang = language();
-  const categories = useMemo(() => categoriesOf(originals), [originals, lang]);
-  const { lists, discarded } = useMemo(() => listEntries(originals), [originals, lang]);
-  const inCurrentList = useMemo(() => inList(originals, visible, list), [originals, list]);
-
-  const hits: Hit[] = useMemo(() => (search.trim() ? searchIndex.current.search(search) : []), [search, visible]);
-
   const actions: JobActions = {
     ...p.jobActions,
     onRetry: async (id) => {
@@ -174,15 +139,25 @@ export function App(p: AppProps) {
     },
   };
   const shoppingOpen = useMemo(() => openCount(p.shopping), [p.shopping]);
+  /** What the sidebar and the view dialog share. */
+  const nav = {
+    lists,
+    categories,
+    discarded,
+    active: search.trim() ? null : list,
+    mode: p.mode,
+    onMode: p.palette === "obsidian" ? undefined : p.onMode,
+    page,
+    onPage: goPage,
+    shoppingOpen,
+    setupRow: !!p.setup,
+  };
   const running = p.jobs.filter((a) => !jobFailed(a)).length;
 
   return (
     <div class="rz-app" ref={rootRef} tabIndex={-1}>
       <Sidebar
-        lists={lists}
-        categories={categories}
-        discarded={discarded}
-        active={search.trim() ? null : list}
+        {...nav}
         onList={choose}
         search={search}
         onSearch={(s) => {
@@ -191,12 +166,7 @@ export function App(p: AppProps) {
         }}
         searchRef={searchRef}
         onImport={() => setImportOpen(true)}
-        mode={p.mode}
-        onMode={p.palette === "obsidian" ? undefined : p.onMode}
         jobs={p.jobs}
-        page={page}
-        onPage={goPage}
-        shoppingOpen={shoppingOpen}
       />
       <main class="rz-haupt" aria-labelledby="rz-titel">
         {page !== "overview" ? (
@@ -205,7 +175,7 @@ export function App(p: AppProps) {
             page={page}
             recipes={visible}
             originals={originals}
-            searchPaths={(q) => searchIndex.current.search(q).map((h) => h.path)}
+            searchPaths={lib.searchPaths}
             shoppingUi={shoppingUi}
             planUi={planUi}
             onRecipe={setOpenPath}
@@ -214,35 +184,18 @@ export function App(p: AppProps) {
             setup={setup.page}
           />
         ) : (
-          <Overview
-            title={search.trim() ? tr("search") : listName(list, lists)}
-            list={list}
-            lists={lists}
-            categories={categories}
-            discarded={discarded}
-            recipes={
-              search.trim() ? hits.map((t) => byPath.get(t.path)).filter((x): x is RecipeView => !!x) : inCurrentList
-            }
-            hits={search.trim() ? hits : null}
-            search={search}
-            onSearch={(s) => setSearch(s)}
+          <AppOverview
+            p={p}
+            lib={lib}
             searchRef={searchRef}
+            actions={actions}
+            running={running}
+            banner={whatsNew.hint}
             onList={choose}
             onRecipe={setOpenPath}
             onImport={() => setImportOpen(true)}
-            jobs={jobsFor(list, search, p.jobs)}
-            running={running}
-            actions={actions}
-            failures={jobsFor(list, search, p.failures ?? [])}
-            orphans={p.improve?.orphans}
-            onOrphan={p.improve?.onOrphan}
-            onOpenNote={p.onOpenNote}
-            onReview={openReview}
             onView={() => setViewOpen(true)}
-            banner={whatsNew.hint}
-            total={visible.length}
-            folder={p.folder}
-            folderMissing={p.folderMissing}
+            onReview={openReview}
           />
         )}
       </main>
@@ -268,125 +221,24 @@ export function App(p: AppProps) {
         )}
       </div>
 
-      {cookingRecipe && cooking && (
-        <CookingMode
-          r={cookingRecipe}
-          step={cooking.step}
-          faktor={faktorVon(cookingRecipe)}
-          onStep={stepTo}
-          resumed={cooking.resumed}
-          onCloseView={() => setCooking(null)}
-          onTimer={(t, s) => p.timers.start(t, cookingRecipe.path, s, cookingRecipe.title)}
-          onAttempt={() => {
-            setCooking(null);
-            setOpenPath(cookingRecipe.path);
-            setAttemptFor(cookingRecipe.path);
-          }}
-          onKeepAwake={p.onKeepAwake}
-          tapHintSeen={p.tapHintSeen}
-          touch={p.touch}
-          onTapHintSeen={p.onTapHintSeen}
-        />
-      )}
-
-      <TimerBar
-        api={p.timers}
-        open={timersOpen}
-        onOpen={setTimersOpen}
-        store={p.timerBubble}
-        cooking={!!(cooking && cookingRecipe)}
+      <AppOverlays
+        p={p}
+        layers={layers}
+        cooking={{ state: cooking, recipe: cookingRecipe, set: setCooking, stepTo }}
+        openRecipe={openRecipe}
+        recipes={visible}
+        byPath={byPath}
+        categories={categories}
+        nav={nav}
+        running={running}
+        actions={actions}
+        imported={setup.imported}
+        dialog={{ state: dialog, kind: dialogKind, set: setDialog }}
+        faktorVon={faktorVon}
+        choose={choose}
+        setOpenPath={setOpenPath}
+        setOpenPathRaw={setOpenPathRaw}
       />
-
-      {importOpen && (
-        <ImportModal
-          onDirty={(d) => (dirty.current.import = d)}
-          recipes={visible}
-          jobs={p.jobs}
-          processor={p.processor}
-          status={p.status}
-          route={p.route}
-          onImport={p.onImport}
-          onImported={setup.imported}
-          onCloseView={() => setImportOpen(false)}
-          onOpenNote={(path) => {
-            setImportOpen(false);
-            setOpenPath(path);
-          }}
-          actions={actions}
-        />
-      )}
-
-      {viewOpen && (
-        <ViewModal
-          lists={lists}
-          categories={categories}
-          discarded={discarded}
-          active={search.trim() ? null : list}
-          onList={(l) => {
-            choose(l);
-            setViewOpen(false);
-          }}
-          mode={p.mode}
-          onMode={p.palette === "obsidian" ? undefined : p.onMode}
-          onImport={() => {
-            setViewOpen(false);
-            setImportOpen(true);
-          }}
-          running={running}
-          page={page}
-          onPage={goPage}
-          shoppingOpen={shoppingOpen}
-          onCloseView={() => setViewOpen(false)}
-        />
-      )}
-
-      {dialogKind && openRecipe && (
-        <RecipeDialogs
-          dialog={dialogKind}
-          r={openRecipe}
-          factor={faktorVon(openRecipe)}
-          canPrint={!!p.canPrint}
-          onHint={p.onHint}
-          onPlan={p.onPlan}
-          onTranslate={p.onTranslate}
-          refetch={p.refetch}
-          feedback={p.feedback}
-          improve={p.improve?.api}
-          improveView={dialog?.view}
-          deleteRecipe={p.deleteRecipe}
-          edit={
-            p.edit && {
-              api: p.edit,
-              categories: categories.map(([name]) => name),
-              translations: !openRecipe.translationOf && (languagesOf(visible, openRecipe)?.length ?? 0) > 1,
-              guard: editGuard,
-            }
-          }
-          onEditDirty={(d) => (dirty.current.edit = d)}
-          onEdited={(path, saved) => saved.stepsChanged && p.resume?.forget(path)}
-          onStatus={p.onStatus}
-          onDeleted={(paths) => {
-            setOpenPathRaw((now) => (now && paths.includes(now) ? null : now));
-            setDialog((d) => (d && paths.includes(d.path) ? null : d));
-            paths.forEach((path) => p.resume?.forget(path));
-          }}
-          onOpen={setOpenPath}
-          onDialog={(kind) => setDialog({ kind, path: openRecipe.path })}
-          onClose={() => setDialog(null)}
-        />
-      )}
-      {whatsNew.modal}
-      {attemptFor && byPath.get(attemptFor) && (
-        <AttemptModal
-          onDirty={(d) => (dirty.current.attempt = d)}
-          r={byPath.get(attemptFor)!}
-          onCloseView={() => setAttemptFor(null)}
-          onSave={async (v) => {
-            const ok = await p.onAttempt(attemptFor, v);
-            if (ok) setAttemptFor(null);
-          }}
-        />
-      )}
     </div>
   );
 }

@@ -5,7 +5,7 @@
 import type { TFile } from "obsidian";
 import type BetterCookingPlugin from "./main";
 import { inFolder } from "./folder";
-import { isProposalPath } from "./improve";
+import { isProposalPath } from "./improveProposal";
 import { fileAt } from "./improveApply";
 import { stubOf } from "./recipeStubs";
 

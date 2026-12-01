@@ -62,8 +62,11 @@ export const setupDe = {
   setupAiKeyNotNeeded: "kein Schlüssel nötig",
   setupAiOwnServer: "Deinen eigenen Server richtest du in den Einstellungen ein.",
   setupAiNotReady: "Es fehlt noch der Schlüssel oder das Modell. Trage sie ein und teste, oder wähle „Später“.",
+  setupAiNotReadyAlone: "Es fehlt noch der Schlüssel oder das Modell. Trage sie ein und teste, oder geh zurück.",
   setupAiUse: "Diese KI verwenden",
   setupAiKeepsWay: "„Später“ und „Zurück“ speichern nichts, dein bisheriger Importweg bleibt, wie er ist.",
+
+  setupAiBackKeeps: "„Zurück“ speichert nichts. Dein bisheriger Importweg bleibt, wie er ist.",
 
   setupFirstTitle: "Dein erstes Rezept",
   setupFirstText: "Hol dir jetzt ein Rezept in den Vault oder sieh dich erst einmal um.",
@@ -92,6 +95,16 @@ export const setupDe = {
   setupFindPlan: "Wochenplan: der Kalender in der Seitenleiste.",
   setupFindTimers: "Timer: im Kochmodus eine Zeit im Schritt antippen. Sie laufen in der Blase weiter.",
   setupFindSettings:
-    "Einstellungen: Einstellungen → Better Cooking. Der Befehl „Einrichtung noch einmal starten“ bringt diese Seite zurück.",
+    "Einstellungen: Einstellungen → Better Cooking. Die Zeile „Einrichtung“ in der Seitenleiste (am Handy im Menü) und der Befehl „Einrichtung noch einmal starten“ bringen diese Seite zurück.",
   setupFindGuide: "Benutzerhandbuch lesen",
+
+  setupChangeTitle: "Einrichtung",
+  setupChangeText: "Tippe auf einen Punkt, um nur ihn zu ändern. Gespeichert wird erst, wenn du speicherst.",
+  setupChangeAi: "KI ändern",
+  setupChangeImports: "Importweg ändern",
+  setupChangeFolder: "Rezeptordner ändern",
+  setupChangeWholeLine: "Alle Schritte der Reihe nach",
+  setupChangeAiNone: "Keine eigene KI eingerichtet",
+  setupChangeSaved: "Gespeichert.",
+  setupSave: "Speichern",
 };

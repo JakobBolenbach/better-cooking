@@ -1,6 +1,6 @@
 # 0007: Improvements arrive as proposals
 
-- Status: Accepted, amended 27.11.2026 (the first version, #133, and feedback, #120: see Consequences and the amendment; a proposal without a note waits, #156: see the second amendment; the review dialog and the fingerprint after a merge, #176: see the amendment #176; a review belongs to a note by path and job ID, #146: see the amendment #146; a proposal discarded on another device, #160: see the amendment #160)
+- Status: Accepted, amended by [0011](0011-the-ai-watches-the-video.md) (the assumption part of the state after apply or close), amended 27.11.2026 (the first version, #133, and feedback, #120: see Consequences and the amendment; a proposal without a note waits, #156: see the second amendment; the review dialog and the fingerprint after a merge, #176: see the amendment #176; a review belongs to a note by path and job ID, #146: see the amendment #146; a proposal discarded on another device, #160: see the amendment #160)
 - Date: 2026-11-27
 - Decided by: Jakob Bolenbach
 

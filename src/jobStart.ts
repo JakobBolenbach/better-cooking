@@ -3,7 +3,7 @@
 import { requestUrl } from "obsidian";
 import type { Detection } from "./source";
 import type { Job } from "./types";
-import { evaluateResponse, fireRequest, githubRequest, jobText, newJob, newJobId } from "./processor";
+import { evaluateResponse, fireRequest, githubRequest, jobText, newJob, newJobId } from "./processorRequest";
 import { tr } from "./i18n";
 import { errorText } from "./failedText";
 

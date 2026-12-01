@@ -62,6 +62,7 @@ export const host = (over: Partial<SetupHost> = {}): SetupHost => ({
   language: "auto",
   noteFormat: "ui",
   folder: "Recipes",
+  folderExists: true,
   way: "none",
   folders: () => [
     { path: "Kochen", recipes: 34, exists: true },

@@ -5,7 +5,8 @@ import { captionIsRecipe, socialPlan } from "../src/socialFlow";
 import { textOutcome } from "../src/socialOutcome";
 import { importState, recipeNote } from "../src/recipeNote";
 import { makeNoteFormat } from "../src/noteFormat";
-import { closeUnimproved, readProposal } from "../src/improve";
+import { closeUnimproved } from "../src/improve";
+import { readProposal } from "../src/improveProposal";
 import { parseRecipe } from "../src/parse";
 import type { SchemaRecipe } from "../src/schemaorg";
 

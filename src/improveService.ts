@@ -6,25 +6,16 @@
 // A proposal is only acted on if its file name is a job ID and its `auftrag` is the same; its note is found only for a
 // job known as an improvement job or for a note that says "offen". Anything unclear waits (a grace period for notes
 // that sync later) and ends as a card in the import area, never as a change. Events are filtered (src/improveEvents.ts);
-// what the service writes does not lead back into itself: a proposal that is dealt with is forgotten first.
-import type { TFile } from "obsidian";
+// what the service writes does not lead back into itself: a proposal that is dealt with is forgotten first. What is
+// done with a proposal once its target is known (apply, review, wait, card) is src/improveDeal.ts.
 import type BetterCookingPlugin from "./main";
-import {
-  improveDecision,
-  readProposal,
-  replacedRun,
-  schemaFromRecipe,
-  startedHere,
-  withReview,
-  type Orphan,
-  type Proposal,
-} from "./improve";
-import { fileAt, imagesOf, mergeProposal, planProposal, trashProposal } from "./improveApply";
+import { improveDecision, startedHere } from "./improve";
+import { readProposal, schemaFromRecipe, type Orphan } from "./improveProposal";
+import { replacedRun } from "./improveJobs";
+import { fileAt, planProposal, trashProposal } from "./improveApply";
 import { deviceId } from "./importSyncService";
-import { noticeWithAction } from "./notice";
-import { jobFailed, letGo } from "./processor";
+import { letGo } from "./processor";
 import { afterJobs, cleanupStarting, findTarget, jobOfNote, rebind, settleDiscarded } from "./improveTarget";
-import { judgeNoNote } from "./improveNoNote";
 import { cardMap, markPage } from "./improveOffer";
 import { improveHost } from "./improveHost";
 import { ARRIVED_KEY, SeenStore } from "./improveSeen";
@@ -33,27 +24,15 @@ import {
   discardReview,
   failedProposal,
   orphanAction,
-  undoImproved,
   previewProposal,
   type ReviewHost,
 } from "./improveReview";
+import { autoApply, noTarget, SETTLE_MS, toReview, waitingForImages, type DealHost } from "./improveDeal";
 import { watchVault } from "./improveEvents";
 import { reviewFor } from "./improveBusy";
 import type { Part } from "./fingerprint";
-import { tr } from "./i18n";
 import type { ImproveHost, ProposalView } from "./ui/improveBanner";
 import type { Job, RecipeView } from "./types";
-
-/** A proposal may reach the vault before its images do (a pull writes files one after the other). */
-const IMAGES_WAIT_MS = 60_000;
-/** A note may reach the vault after its proposal (another device syncs later): no final answer before this. */
-const GRACE_MS = 2 * 60_000;
-/** The device that started the job needs time to apply a proposal; another device shows it as ready only after this. */
-const FOREIGN_WAIT_MS = 10 * 60_000;
-const SETTLE_MS = 1500;
-const RETRY_MS = 5000;
-const LATER_MS = 30_000;
-const MAX_CONFLICTS = 3;
 
 interface Seen {
   job: string;
@@ -256,7 +235,7 @@ export class ImproveService {
     }
     const target = await findTarget(p, read.job, job?.improve === true);
     if (this.stopped) return;
-    if (!target) return this.noTarget(file, read, title, first, job);
+    if (!target) return noTarget(this.dealHost(), file, read, title, first, job);
     // The note came after the proposal waited: its device may still apply it (`toReview`); kept over a restart.
     if (this.unresolved.has(path)) this.arrived.first(path);
     this.orphans.delete(path);
@@ -272,84 +251,9 @@ export class ImproveService {
       editedChanged: plan.editedChanged,
       findings: read.findings,
     });
-    if (decision === "apply" && this.waitingForImages(path, read, first)) return;
-    if (decision === "apply") return this.autoApply(file, target.file, read);
-    await this.toReview(file, target.path, read, job, first);
-  }
-
-  /**
-   * The user decides: the job keeps the review (proposal and note) in data.json until it is applied or discarded. A
-   * job another device started gets time first (the starting device applies it if it can); the page shows a hint.
-   */
-  private async toReview(file: TFile, target: string, read: Proposal, job: Job | undefined, first: number) {
-    // A job unknown here whose note came late: its device gets the time first, from the note's arrival (#156).
-    const arrived = this.arrived.peek(file.path);
-    const late = !job && arrived !== undefined;
-    const other = !!job?.improve && !job.review && !jobFailed(job) && !startedHere(job, deviceId(this.app));
-    if ((late || other) && Date.now() - Math.max(first, arrived ?? 0) < FOREIGN_WAIT_MS) {
-      this.waiting.set(target, read.job);
-      this.schedule(file.path, LATER_MS);
-      return this.changed();
-    }
-    this.waiting.delete(target);
-    // A job this device does not know gets the processor that the settings would use.
-    const chosen = this.plugin.settings.processor;
-    const jobs = withReview(
-      this.jobs,
-      read.job,
-      { proposal: file.path, target },
-      Date.now(),
-      chosen === "github" ? "github" : "claude",
-    );
-    if (jobs !== this.jobs) await this.plugin.save({ jobs });
-    this.changed();
-  }
-
-  /** No note: wait (it may sync later), then show the card (src/improveNoNote.ts decides). */
-  private async noTarget(file: TFile, read: Proposal, title: string, first: number, job: Job | undefined) {
-    this.unresolved.add(file.path);
-    if (Date.now() - first < GRACE_MS) return this.schedule(file.path, LATER_MS);
-    const mine = startedHere(job, deviceId(this.app));
-    const r = await judgeNoNote(this.plugin, { path: file.path, read, title, first, job, mine });
-    if (this.stopped) return;
-    if ("trash" in r) {
-      await trashProposal(this.plugin, file, read.job);
-      if (mine) await this.dropJob(read.job);
-      return this.forget(file.path);
-    }
-    this.orphans.set(file.path, r.card);
-    if (r.recheck !== undefined) this.schedule(file.path, r.recheck);
-    this.changed();
-  }
-
-  /** The proposal names an image that is not in the vault yet: look again soon, for a minute. */
-  private waitingForImages(path: string, read: Proposal, first: number): boolean {
-    if (Date.now() - first > IMAGES_WAIT_MS) return false;
-    const { cover, timeline } = imagesOf(this.plugin, read.job);
-    if ((read.recipe.image && !cover) || (read.recipe.timeline && !timeline)) {
-      this.schedule(path, RETRY_MS);
-      return true;
-    }
-    return false;
-  }
-
-  private async autoApply(file: TFile, target: TFile, read: Proposal) {
-    const r = await mergeProposal(this.plugin, file, target, []);
-    if (r.kind === "conflict") {
-      const n = (this.conflicts.get(file.path) ?? 0) + 1;
-      this.conflicts.set(file.path, n);
-      if (n < MAX_CONFLICTS) return this.schedule(file.path, SETTLE_MS * 2);
-    }
-    if (r.kind === "conflict" || r.kind === "allKept" || r.kind === "gone") {
-      // The note keeps changing: leave the decision to the user.
-      return this.toReview(file, target.path, read, undefined, 0);
-    }
-    await this.dropJob(read.job);
-    this.forget(file.path);
-    if (r.kind === "written") {
-      const text = tr("improved", { title: r.title });
-      noticeWithAction(text, { label: tr("undo"), run: () => void undoImproved(this.plugin, target, r) }, 10_000);
-    }
+    if (decision === "apply" && waitingForImages(this.dealHost(), path, read, first)) return;
+    if (decision === "apply") return autoApply(this.dealHost(), file, target.file, read);
+    await toReview(this.dealHost(), file, target.path, read, job, first);
   }
 
   // ------------------------------------------------------------------ What the recipe page and the import area use
@@ -374,6 +278,23 @@ export class ImproveService {
   /** "Save as a new recipe", "Discard" or "View and apply" on a card. */
   orphan(path: string, what: "save" | "discard" | "view") {
     return orphanAction(this.reviewHost(), path, what);
+  }
+
+  private dealHost(): DealHost {
+    return {
+      plugin: this.plugin,
+      waiting: this.waiting,
+      orphans: this.orphans,
+      unresolved: this.unresolved,
+      conflicts: this.conflicts,
+      arrived: this.arrived,
+      jobs: () => this.jobs,
+      stopped: () => this.stopped,
+      schedule: (path, ms) => this.schedule(path, ms),
+      changed: () => this.changed(),
+      forget: (path) => this.forget(path),
+      dropJob: (id) => this.dropJob(id),
+    };
   }
 
   private reviewHost(): ReviewHost {

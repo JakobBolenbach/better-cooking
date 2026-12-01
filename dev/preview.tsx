@@ -1,11 +1,11 @@
 // Preview without Obsidian: example recipes from tests/fixtures (or REZEPTE_ORDNER) plus examples without an image.
 // Recipe editor: konflikt=1 (the first save answers "changed on another device"). "Fetch again" mock: keinedaten=1 (page without recipe data, AI button).
-// ?einrichtung=1 (first-start guide; =welcome|recipes|imports|ai|first for a step, &bestehend=1 for an existing user).
+// ?einrichtung=1 (first-start guide; =welcome|recipes|imports|ai|first for a step, &bestehend=1 for an existing user), ?einrichtung=aendern the page "Setup" (#219).
 // ?neu=1 (hint on what is new after an update), ?neu=modal (and its page), ?neu=viele (longer page).
 // ?startfehler=1 (line of a failed improvement start), ?verbessern=1 ("Improve with Claude"), ?verwaist=abweichend|wartet (card, and with &rezept=Focaccia the page agrees with it, #221), ?quellenlos=1 (recipes without a link: the question before "Improve with …").
 // URL parameters: ?lang=en&notizen=de&theme=dunkel&palette=obsidian|calm&rezept=<Name>&kochen=1&import=1&suche=…&versuch=1&leer=1&ordnerfehlt=1&auftrag=1&erstefassung=1
 // Obsidian mobile: ?mobil=1 (header, navigation bar over the view), &sicher=47,34,0,0 (safe areas top, bottom, left, right),
-// ?einkauf=1 opens the shopping list page with an example list (einkauf=leer: empty list), ?plan=1 the meal plan page (plan=leer: empty plan).
+// ?einkauf=1 opens the shopping list page with an example list (einkauf=leer: empty list; add sort=az or sort=za for the sorted list; category is the default), ?plan=1 the meal plan page (plan=leer: empty plan).
 // ?zuhause=1 opens "What can I cook?" (#198).
 // &tastatur=1 (on-screen keyboard while a text field has focus); ?statusleiste=1 (status bar of the desktop).
 import { h, render } from "preact";
@@ -21,7 +21,8 @@ import { processorStatus } from "../src/processor";
 import { socialRoute } from "../src/socialFlow";
 import type { Kind } from "../src/source";
 import { planRefetch } from "../src/refetch";
-import { fingerprintKnown, type Orphan } from "../src/improve";
+import { fingerprintKnown } from "../src/improve";
+import { type Orphan } from "../src/improveProposal";
 import { cardFor, markPage } from "../src/improveOffer";
 import { reviewPreview } from "./previewReview";
 import type { ImproveHost } from "../src/ui/improveBanner";
@@ -381,7 +382,9 @@ const start = (() => {
         ? ("plan" as const)
         : q.has("zuhause")
           ? ("cook" as const)
-          : undefined,
+          : q.get("einrichtung") === "aendern"
+            ? ("change" as const)
+            : undefined,
   };
 })();
 let tapHintSeen = false;
@@ -433,6 +436,8 @@ function renderPreview() {
       whatsNew: news,
       setup,
       shopping,
+      // ?sort=az|za|aisle: how the shopping list starts (it is remembered per device in Obsidian; category by default).
+      aisleStore: q.has("sort") ? { load: () => q.get("sort"), save: () => undefined } : undefined,
       listRecipes: () => contributionsOf(listRecipes(), views()),
       onShoppingEdit: (e: ShoppingEdit) => {
         const before = shopping;
