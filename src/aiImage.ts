@@ -50,6 +50,11 @@ export function pictureWrite(
   return { aiPictures: now.mode, aiImageModel: now.model, ...change, aiPicturesFor: keyOrigin(ai) };
 }
 
+/** What to save when the user answers the cost question: the answer, bound to the address (the old provider's model does not carry over). */
+export function pictureAnswer(ai: AiSettings, s: PictureState, on: boolean): PictureState {
+  return pictureWrite(ai, s, { aiPictures: on ? "on" : "off" });
+}
+
 /** What the saved settings and the provider make of it: pictures from the own AI only if the user agreed and the provider can. */
 export function pictureSettings(ai: AiSettings, s: PictureState & { findPhotos: boolean }): PictureSettings {
   const { mode, model } = pictureChoice(ai, s);

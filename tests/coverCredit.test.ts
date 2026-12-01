@@ -16,6 +16,12 @@ const photo: Photo = {
 };
 
 describe("photoCredit", () => {
+  it("the longest credit stays short, and licence and source always come last (the page shows it without a cut)", () => {
+    const long = { ...photo, title: "T".repeat(500), creator: "A".repeat(500) };
+    const line = photoCredit(long, "en");
+    expect(line.length).toBeLessThan(330);
+    expect(line).toMatch(/\[CC BY 2\.0\]\([^)]+\), \[Source\]\([^)]+\) \(Openverse\)$/);
+  });
   it("names title, author, licence with its link and the source page, in the note's language", () => {
     expect(photoCredit(photo, "en")).toBe(
       "> Photo: “Tomato soup” by Jane Doe, [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/), [Source](https://www.flickr.com/photos/x/1) (Openverse)",

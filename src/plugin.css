@@ -1462,11 +1462,8 @@ settings:
   line-height: 1.3;
   color: #fff;
   background: linear-gradient(rgb(0 0 0 / 0%), rgb(0 0 0 / 78%) 40%);
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  line-clamp: 3;
-  overflow: hidden;
+  /* No line clamp: the licence and the source end the line and must stay visible (ADR 0013). */
+  overflow-wrap: anywhere;
 }
 @container rz (max-width: 600px) {
   /* A narrow screen: the line sits under the picture, not over it, and shows in full. */
@@ -1484,12 +1481,9 @@ settings:
   }
   .rz-held-bild:has(.rz-bildnachweis) .rz-bildnachweis {
     position: static;
-    display: block;
     padding: 6px 2px 0;
     color: var(--k-leise);
     background: none;
-    -webkit-line-clamp: unset;
-    line-clamp: unset;
   }
 }
 .rz-bildnachweis a {
