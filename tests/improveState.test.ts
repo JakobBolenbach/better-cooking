@@ -8,7 +8,7 @@ import { notices } from "./stubs/obsidianFake";
 import { parseRecipe } from "../src/parse";
 import { setLanguage } from "../src/i18n";
 import { SeenStore } from "../src/improveSeen";
-import { checkJobs } from "../src/processor";
+import { checkJobs } from "../src/jobCheck";
 import { COVER, FOLDER, NOTE, PROPOSAL, TIMELINE, firstVersion, job, proposalText, setup } from "./improveFake";
 
 const MIN = 60_000;

@@ -11,7 +11,7 @@ vi.mock("obsidian", () => ({
 
 import { startJob } from "../src/jobStart";
 import { retryImprove } from "../src/processor";
-import { replacedRun } from "../src/improve";
+import { replacedRun } from "../src/improveJobs";
 import { replaceJob } from "../src/importFailure";
 import { setLanguage } from "../src/i18n";
 import { detectSource } from "../src/source";

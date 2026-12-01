@@ -14,8 +14,9 @@ import {
   undoMerge,
 } from "./improveApply";
 import { failureReason } from "./importFailure";
-import type { Orphan, Proposal } from "./improve";
-import { bindable, closeUnimproved, startedHere, withDiscarded } from "./improve";
+import type { Orphan, Proposal } from "./improveProposal";
+import { bindable, closeUnimproved, startedHere } from "./improve";
+import { withDiscarded } from "./improveJobs";
 import { deviceId } from "./importSyncService";
 import { improvementBusy } from "./improveBusy";
 import { writeIfChanged } from "./improveTarget";

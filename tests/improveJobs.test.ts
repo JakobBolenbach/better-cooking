@@ -1,19 +1,12 @@
 // The jobs of improvements (ADR 0007): dropping, the review kept in a job, replaced runs, a retry's new job ID, marks.
 import { describe, expect, it } from "vitest";
-import {
-  closeUnimproved,
-  markRecipes,
-  rebindJob,
-  upsertJob,
-  replacedRun,
-  withoutFirstVersions,
-  withReview,
-} from "../src/improve";
+import { closeUnimproved, rebindJob } from "../src/improve";
+import { markRecipes, upsertJob, replacedRun, withoutFirstVersions, withReview } from "../src/improveJobs";
 import { dropForNote, dropImprovement, improvementBusy, reviewFor, reviewJobOf } from "../src/improveBusy";
 import { DEFAULT_FORMAT, makeNoteFormat } from "../src/noteFormat";
 import type { Job } from "../src/types";
 import { syncOpen } from "../src/importSync";
-import { checkJobs } from "../src/processor";
+import { checkJobs } from "../src/jobCheck";
 import { recipeNote } from "../src/recipeNote";
 
 const DE = DEFAULT_FORMAT;

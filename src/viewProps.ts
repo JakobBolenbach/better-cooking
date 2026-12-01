@@ -1,0 +1,182 @@
+// The props of the App for the Obsidian view: what the view has read (recipes, notes of the lists, what opened it) and
+// what the plugin offers (settings, notes, jobs, services), put together as `AppProps` (src/ui/appProps.ts). Used by
+// src/view.ts on every render; it holds no state of its own. `recipes` and the other state of the view are captured per
+// render (like everything the UI sees), `settings` is read live: hand these closures to nothing that outlives a render.
+import { Notice, Platform, type App as ObsidianApp } from "obsidian";
+import type BetterCookingPlugin from "./main";
+import { folderMissing } from "./folder";
+import { newsMayShow } from "./setup";
+import { refetchApi } from "./refetchApi";
+import { offerRefetchUndo } from "./refetchUndo";
+import { feedbackApi } from "./feedbackService";
+import { removeFailedJob, removeFailureNote } from "./failureService";
+import { orphanFailures, withKnownNotes } from "./importFailure";
+import { visibleJobs } from "./jobCheck";
+import { withoutFirstVersions } from "./improveJobs";
+import { deviceId } from "./importSyncService";
+import { keyOf } from "./source";
+import type { ColorMode, RecipeView, Status, Theme } from "./types";
+import type { AppProps } from "./ui/appProps";
+import { localStore } from "./localStore";
+import { LOCAL_KEYS } from "./localKeys";
+import type { GoTo } from "./ui/pages";
+import type { ShoppingEdit } from "./shoppingEdit";
+import type { PlanEdit } from "./planEdit";
+import type { EscapeHandler } from "./ui/useKeyboard";
+import type { AttemptInput } from "./ui/attempt";
+import type { NoteActions } from "./noteActions";
+import type { contributionsMemo } from "./listRecords";
+import { noticeWithAction } from "./notice";
+import { BUBBLE_KEY } from "./timerBubble";
+import { RESUME_KEY, createResume } from "./cookingResume";
+import { keyFor, statusValueFor } from "./noteFormat";
+
+/** What the view has read and what opened it. */
+export interface ViewState {
+  recipes: RecipeView[];
+  /** Every note of the recipe folder, failure notes included. */
+  all: RecipeView[];
+  failures: RecipeView[];
+  shopping: string;
+  plan: string;
+  start: AppProps["start"];
+  goto: GoTo | undefined;
+  renamed: { id: number; from: string; to: string } | undefined;
+}
+
+/** What the view lends to the props: its services and the calls back into it. */
+export interface ViewHost {
+  app: ObsidianApp;
+  plugin: BetterCookingPlugin;
+  notes: NoteActions;
+  known: ReturnType<typeof contributionsMemo>;
+  editShopping: (edit: ShoppingEdit) => Promise<boolean>;
+  editPlan: (edit: PlanEdit) => Promise<boolean>;
+  render: () => void;
+  setEscape: (handle: EscapeHandler | null) => void;
+}
+
+type Ctx = { v: ViewHost; s: ViewState; p: BetterCookingPlugin };
+
+/** What the page shows: recipes, jobs, folder, theme and what the user chose. */
+function dataProps({ v, s, p }: Ctx, theme: Theme) {
+  const info = p.processorInfo();
+  return {
+    recipes: p.improve.mark(s.recipes),
+    theme,
+    mode: p.settings.mode,
+    palette: p.settings.palette,
+    canPrint: Platform.isDesktopApp,
+    jobs: withKnownNotes(
+      withoutFirstVersions(
+        visibleJobs(p.settings.jobs, s.all, keyOf, deviceId(v.app), Date.now(), p.improve.proposals()),
+        s.all,
+        Date.now(),
+      ),
+      s.failures,
+    ),
+    failures: orphanFailures(s.failures, p.settings.jobs, s.recipes),
+    processor: info.active,
+    status: info.status,
+    route: info.route,
+    list: p.settings.list,
+    folder: p.settings.folder,
+    folderMissing: folderMissing(p.settings.folder, !!v.app.vault.getFolderByPath(p.settings.folder)),
+    start: s.start,
+    goto: s.goto,
+    renamed: s.renamed,
+    onList: (list: string) => void p.save({ list }),
+    onMode: (mode: ColorMode) => void p.save({ mode }),
+  } satisfies Partial<AppProps>;
+}
+
+/** The shopping list and the meal plan. */
+function listProps({ v, s, p }: Ctx) {
+  return {
+    shopping: s.shopping,
+    listRecipes: () => v.known(p.settings.listRecipes[p.lists.shoppingListPath()], s.recipes),
+    onShoppingEdit: (edit: ShoppingEdit) => v.editShopping(edit),
+    onOpenShoppingNote: () => void p.lists.openShoppingList(),
+    conflict: { shopping: p.lists.choice("shoppingList").conflict, plan: p.lists.choice("mealPlan").conflict },
+    onChooseList: (kind: "shopping" | "plan", path: string) =>
+      void p.save(kind === "shopping" ? { shoppingList: path } : { mealPlan: path }),
+    onOpenPlanNote: () => void p.lists.openMealPlan(),
+    plan: s.plan,
+    onPlanEdit: (edit: PlanEdit) => v.editPlan(edit),
+    onPlanShopping: (start: string) => void p.lists.planToShoppingList(start),
+    onPlanExport: () => void p.lists.exportMealPlan(),
+  } satisfies Partial<AppProps>;
+}
+
+/** What happens to a recipe note and the services that work on a recipe. */
+function recipeProps({ v, s, p }: Ctx) {
+  return {
+    onOpenNote: (path: string) => void v.notes.openNote(path),
+    onStatus: (path: string, status: Status) =>
+      void v.notes.fm(path, (fm, set) => {
+        set("status", statusValueFor(fm[keyFor(fm, p.noteFormat().fields, "status")], p.noteFormat(), status));
+      }),
+    onRating: (path: string, n: number | null) => void v.notes.fm(path, (_fm, set) => set("rating", n)),
+    onMade: (path: string) => void v.notes.madeToday(path),
+    onUndoMade: (path: string) => void v.notes.undoMadeToday(path),
+    onAttempt: (path: string, input: AttemptInput) => v.notes.attempt(path, input),
+    onShop: (path: string, factor: number, skip: string[]) => {
+      const r = s.recipes.find((x) => x.path === path);
+      if (r) void p.lists.addToShoppingList([{ recipe: r, factor, skipped: skip }], s.recipes);
+    },
+    canTranslate: p.aiAvailable(),
+    onTranslate: async (path: string, language: string) => {
+      const r = s.recipes.find((x) => x.path === path);
+      return r ? p.translateRecipe(r, language) : { ok: false };
+    },
+    onPlan: (path: string, date: string, factor: number, onPage?: boolean) => {
+      const r = s.recipes.find((x) => x.path === path);
+      if (!r) return;
+      const servings = r.servings && { ...r.servings, count: Math.round(r.servings.count * factor * 100) / 100 };
+      void p.lists.addToMealPlan(path, r.title, date, servings, onPage);
+    },
+    refetch: refetchApi(
+      p.refetcher,
+      (m) => new Notice(m),
+      (path, m, merged) => offerRefetchUndo(p, path, m, merged),
+    ),
+    feedback: feedbackApi(p, p.refetcher, (m) => new Notice(m)),
+    deleteRecipe: p.deleter.api(),
+    edit: p.editor.api(),
+    onImport: (input: string) => p.importRecipe(input, s.recipes),
+  } satisfies Partial<AppProps>;
+}
+
+/** Hints, jobs, timers, cooking mode and the other services of the plugin. */
+function serviceProps({ v, p }: Ctx) {
+  return {
+    // The hint waits while the first-start guide is due; it shows once the guide is left (#195).
+    whatsNew: p.whatsNew.host(newsMayShow(p.settings.showWhatsNew, p.setup.due()), () => v.render()),
+    setup: p.setup.host(),
+    improve: p.improve.host((m) => new Notice(m)),
+    jobActions: {
+      onJobGone: (id: string) => void p.save({ jobs: p.settings.jobs.filter((a) => a.id !== id) }),
+      onRemoveFailed: (id: string) => removeFailedJob(p, id),
+      onRemoveFailure: (path: string, job: string) => removeFailureNote(p, path, job),
+      onRetry: (id: string) => p.retry(id),
+      onSyncNow: p.importSync.command() ? (phase) => p.importSync.now(phase) : undefined,
+    },
+    onHint: (text: string, action?: { label: string; run: () => void }) => void noticeWithAction(text, action, 10_000),
+    onKeepAwake: (an: boolean) => p.keepAwake(an),
+    timers: p.timers.store,
+    timerBubble: localStore(p.app, BUBBLE_KEY),
+    aisleStore: localStore(p.app, LOCAL_KEYS.shoppingAisles),
+    resume: createResume({ now: () => Date.now(), ...localStore(p.app, RESUME_KEY) }),
+    tapHintSeen: p.settings.cookingTapHintSeen,
+    touch: Platform.isMobileApp || undefined,
+    onTapHintSeen: () => void p.save({ cookingTapHintSeen: true }),
+    registerEscape: (handle: EscapeHandler | null) => {
+      v.setEscape(handle);
+    },
+  } satisfies Partial<AppProps>;
+}
+
+export function appProps(v: ViewHost, s: ViewState, theme: Theme): AppProps {
+  const c = { v, s, p: v.plugin };
+  return { ...dataProps(c, theme), ...listProps(c), ...recipeProps(c), ...serviceProps(c) };
+}

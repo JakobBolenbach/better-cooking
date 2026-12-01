@@ -1,6 +1,6 @@
 // The user's feedback (`hinweis`, issue #120) in the requests to Claude and GitHub: only for an improvement job.
 import { beforeAll, describe, expect, it } from "vitest";
-import { evaluateResponse, githubRequest, jobText, newJob } from "../src/processor";
+import { evaluateResponse, githubRequest, jobText, newJob } from "../src/processorRequest";
 import { FEEDBACK_MAX } from "../src/feedback";
 import { setLanguage } from "../src/i18n";
 import { detectSource } from "../src/source";

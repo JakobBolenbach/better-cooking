@@ -5,16 +5,8 @@ import { Notice, TFile, normalizePath } from "obsidian";
 import type BetterCookingPlugin from "./main";
 import { createNote, ensureFolder, findFolder, freeNoteName, pathTaken } from "./vaultNames";
 import { IMAGE_FOLDER, firstFree, imageNameFor, joinPath } from "./folder";
-import {
-  bindable,
-  fingerprintKnown,
-  proposalImages,
-  readProposal,
-  schemaFromRecipe,
-  closeUnimproved,
-  withTimeline,
-  type Proposal,
-} from "./improve";
+import { bindable, fingerprintKnown, closeUnimproved, withTimeline } from "./improve";
+import { proposalImages, readProposal, schemaFromRecipe, type Proposal } from "./improveProposal";
 import { findingsText } from "./importCheck";
 import { safeSource } from "./source";
 import { fileName, recipeNote } from "./recipeNote";
@@ -104,7 +96,12 @@ export type MergeOutcome =
   | { kind: "written"; title: string; job: string; backup: string; before: string; after: string };
 
 const readValid = async (plugin: BetterCookingPlugin, proposal: TFile): Promise<Proposal | undefined> => {
-  const read = readProposal(await plugin.app.vault.read(proposal), plugin.noteFormat().fields, proposal.path);
+  const read = readProposal(
+    await plugin.app.vault.read(proposal),
+    plugin.noteFormat().fields,
+    proposal.path,
+    plugin.noteFormat(),
+  );
   return read.valid ? read : undefined;
 };
 

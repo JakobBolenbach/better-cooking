@@ -3,25 +3,24 @@
 import { useState } from "preact/hooks";
 import type { ImportWay } from "../setup";
 import { PROCESSOR_GUIDE_URL } from "../setup";
+import { folderLabel, folderName } from "../setupFolders";
 import { tr, type Key, type LanguageSetting, type NoteLangSetting } from "../i18n";
 import { Select, StepHead, StepNav } from "./setupNav";
-import type { FolderChoice, SetupHost } from "./setupHost";
+import type { SetupHost } from "./setupHost";
 
 export interface StepProps {
   host: SetupHost;
   onBack?: () => void;
-  onNext: () => void;
-  onSkip: () => void;
-}
-
-const folderName = (path: string) => path || tr("setupFolderTop");
-
-/** The option text of a folder: its name and how many recipes it holds. */
-export function folderLabel(f: FolderChoice): string {
-  const path = folderName(f.path);
-  if (!f.exists) return tr("setupFolderOptionMissing", { path });
-  if (f.recipes === 0) return tr("setupFolderOptionNone", { path });
-  return f.recipes === 1 ? tr("setupFolderOptionOne", { path }) : tr("setupFolderOptionMany", { path, n: f.recipes });
+  /** Moves on, or (alone) leaves; `saved` false: nothing was written, so no confirmation (#219). */
+  onNext: (saved?: boolean) => void;
+  /** Not given in the single-step mode (#219): a step that is changed from the view cannot be skipped. */
+  onSkip?: () => void;
+  /** A step opened alone from the page "Setup" (#219): it holds only what is saved with its own button. */
+  alone?: boolean;
+  /** The AI step opened alone from "Change AI": it must not change the way of importing. */
+  keepWay?: boolean;
+  /** The text of the main button; without it "Next". */
+  nextLabel?: string;
 }
 
 export function WelcomeStep(p: StepProps) {
@@ -42,7 +41,7 @@ export function WelcomeStep(p: StepProps) {
         ]}
         onChange={(v) => h.setLanguage(v as LanguageSetting)}
       />
-      <StepNav onNext={p.onNext} onSkip={p.onSkip} />
+      <StepNav onNext={p.onNext} onSkip={p.onSkip} nextLabel={p.nextLabel} />
     </>
   );
 }
@@ -68,12 +67,16 @@ export function RecipesStep(p: StepProps & { total: number }) {
   const current = folders.find((f) => f.path === chosen);
   // The view counts the recipes of the folder of the settings; the others come from the list.
   const recipes = chosen === h.folder ? p.total : (current?.recipes ?? 0);
+  // Alone (#219) the folder that is set but missing is created with Save too; in the guide Next never does it silently.
+  const change = chosen !== h.folder || (!!p.alone && !current?.exists);
   const next = async () => {
     setBusy(true);
     // A folder that does not exist yet is created, never switched to silently as a missing one.
-    if (chosen !== h.folder) await h.setFolder(chosen, !current?.exists);
+    let ok = true;
+    if (change) ok = await h.setFolder(chosen, !current?.exists);
     setBusy(false);
-    p.onNext();
+    // Alone: nothing written (unchanged, or creating failed) is no "Saved".
+    if (ok) p.onNext(change);
   };
   const create = async () => {
     if (offer === null) return;
@@ -95,25 +98,33 @@ export function RecipesStep(p: StepProps & { total: number }) {
       <p class="rz-ordner-hinweis" role="status">
         {folderSummary(chosen, current?.exists ?? false, recipes)}
       </p>
-      {offer !== null && (
+      {offer !== null && !p.alone && (
         <div>
           <button type="button" class="rz-knopf" disabled={busy} onClick={() => void create()}>
             {tr("setupCreateFolder", { path: offer })}
           </button>
         </div>
       )}
-      <Select
-        label={tr("setNoteFormat")}
-        hint={tr("setupNoteLanguageHint")}
-        value={h.noteFormat}
-        options={[
-          ["ui", tr("setNoteFormatUi")],
-          ["de", tr("setNoteFormatDe")],
-          ["en", tr("setNoteFormatEn")],
-        ]}
-        onChange={(v) => h.setNoteFormat(v as NoteLangSetting)}
+      {!p.alone && (
+        <Select
+          label={tr("setNoteFormat")}
+          hint={tr("setupNoteLanguageHint")}
+          value={h.noteFormat}
+          options={[
+            ["ui", tr("setNoteFormatUi")],
+            ["de", tr("setNoteFormatDe")],
+            ["en", tr("setNoteFormatEn")],
+          ]}
+          onChange={(v) => h.setNoteFormat(v as NoteLangSetting)}
+        />
+      )}
+      <StepNav
+        onBack={p.onBack}
+        onNext={p.alone && !change ? undefined : () => void next()}
+        onSkip={p.onSkip}
+        nextLabel={p.nextLabel}
+        busy={busy}
       />
-      <StepNav onBack={p.onBack} onNext={() => void next()} onSkip={p.onSkip} busy={busy} />
     </>
   );
 }
@@ -126,11 +137,15 @@ const WAYS: { id: ImportWay; title: Key; text: Key }[] = [
 
 export function ImportsStep(p: StepProps & { way: ImportWay; touched: boolean; onWay: (way: ImportWay) => void }) {
   const h = p.host;
+  // Only a choice the user made is written, and only "Without AI" over another way; the own AI is written by its step.
+  const writes = p.touched && p.way === "none" && (!p.alone || h.way !== "none");
   const next = () => {
-    // Only a choice the user made is written, and only "Without AI" over another way; the own AI is written by its step.
-    if (p.touched && p.way === "none") h.useNone();
-    p.onNext();
+    if (writes) h.useNone();
+    p.onNext(writes);
   };
+  // Alone (#219) a button only where there is something to do: Without AI over another way, or on to the AI step. Claude or
+  // GitHub is set up in the settings (the card says where), and a way that is the current one needs no saving.
+  const action = !p.alone || p.way === "ai" || writes;
   return (
     <>
       <StepHead title={tr("setupImportsTitle")}>
@@ -173,7 +188,12 @@ export function ImportsStep(p: StepProps & { way: ImportWay; touched: boolean; o
           </div>
         ))}
       </div>
-      <StepNav onBack={p.onBack} onNext={next} onSkip={p.onSkip} />
+      <StepNav
+        onBack={p.onBack}
+        onNext={action ? next : undefined}
+        onSkip={p.onSkip}
+        nextLabel={p.alone ? (p.way === "ai" ? tr("next") : tr("setupSave")) : p.nextLabel}
+      />
     </>
   );
 }

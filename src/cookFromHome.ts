@@ -12,6 +12,7 @@
 // one is enough); optional lines and groups are never needed. Pure, tests in tests/cookFromHome.test.ts.
 import { isEquipment } from "./cooking";
 import { ingredientKey } from "./ingredientKey";
+import { PREPOSITIONS } from "./ingredientWords";
 import { itemFromLine } from "./shopping";
 import type { IngredientGroup } from "./types";
 
@@ -22,22 +23,7 @@ const normSet = (words: string[]) => new Set(words.map(norm).filter(Boolean));
 /** Words that say nothing about the ingredient. */
 const FILLER = normSet(["etwas", "some", "ca", "about", "type", "typ"]);
 
-/** Where the name of an ingredient ends ("Tomaten aus der Dose", "tomatoes in juice"). */
-const PREPOSITIONS = normSet([
-  "aus",
-  "von",
-  "vom",
-  "mit",
-  "im",
-  "für",
-  "zum",
-  "zur",
-  "of",
-  "from",
-  "with",
-  "for",
-  "in",
-]);
+const PREPOSITION_SET = normSet(PREPOSITIONS);
 
 /** A word before the ingredient that makes another one of it: "sour cream", "coconut milk", "saure Sahne". */
 const KIND_CHANGERS = normSet([
@@ -92,7 +78,7 @@ function wordsOf(name: string): string[] {
   for (const raw of name.split(/\s+/)) {
     const w = norm(raw);
     if (!w) continue;
-    if (PREPOSITIONS.has(w)) break;
+    if (PREPOSITION_SET.has(w)) break;
     if (!/^\d/.test(w) && !FILLER.has(w)) out.push(w);
   }
   return out;
