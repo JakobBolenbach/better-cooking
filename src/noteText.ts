@@ -1,7 +1,7 @@
 // Pure text helpers for recipe notes: split a note into frontmatter, header and sections, read and set frontmatter
 // values, sort the header lines. No Obsidian, no recipe logic; used by src/refetch.ts. Tested through
 // tests/refetch.test.ts.
-import { sectionKey } from "./parse";
+import { readFrontmatter, sectionKey } from "./parse";
 import { NOTE_WORDS, type NoteLang } from "./noteFormat";
 
 export interface Section {
@@ -103,6 +103,13 @@ export function readHead(head: string[]): Head {
 
 export const FACTS = /^\*\*(Ergebnis|Aktiv|Gesamt|Yield|Servings|Active|Total)/;
 export const SOURCE = /^(Quelle|Source):/i;
+
+/** Do the frontmatter readers (splitNote here, readFrontmatter in parse.ts) agree where the frontmatter ends? */
+export function readersAgree(text: string): boolean {
+  const note = splitNote(text);
+  const body = joinNote(null, note.head, note.sections, "\n");
+  return body.replace(/^\n+/, "") === readFrontmatter(text).bodyText.replace(/^\n+/, "");
+}
 
 /** The parts of a note as one text again, with the line ending of the old note. */
 export function joinNote(fm: string[] | null, head: string[], sections: Section[], eol: string): string {
