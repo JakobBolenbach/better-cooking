@@ -1,7 +1,7 @@
 # 0011: The AI watches the video
 
-- Status: Proposed (draft of 30.11.2026, to be decided by Jakob Bolenbach)
-- Date: 2026-11-30
+- Status: Accepted
+- Date: 2026-12-01 (proposed 2026-11-30)
 - Decided by: Jakob Bolenbach
 
 ## Context
@@ -26,7 +26,7 @@ Research on 30.11.2026 (sources in issue #222):
 - **Frames in the plugin.** `<video>` and `<canvas>` can take frames from a downloaded file, and Web Audio can decode the sound. This is standard web code that would also work in the app. It is untested on iOS. On mobile, Obsidian's `requestUrl` is reported to crash from about 20 to 50 MB.
 - **The processor's machine.** The Claude routine runs on a cloud machine (Ubuntu, 4 CPUs, 16 GB). It can install ffmpeg, already reaches `*.googleapis.com`, can hold a Gemini key as a hidden network secret, and Claude can look at the frames itself. The GitHub runner can install ffmpeg too.
 
-## Decision (proposed)
+## Decision
 
 The AI watches the video where it can do so reliably and within ADR 0005. Each way stays optional and is said plainly in the README.
 
@@ -37,16 +37,30 @@ The AI watches the video where it can do so reliably and within ADR 0005. Each w
 
    This changes only the routine and the workflow, not the plugin's network use. The README line on the processor says that it may download the post's video and send it to the AI set up there.
 
+   **The default "eye"** is Gemini when a Gemini key is available in the cloud environment, otherwise Claude with still frames (plus the audio transcript where one exists).
+
+   **Requirement of stage 1: the setup is explained inside the plugin.** Before the first video import, and again from the setup view, the plugin shows in plain words how it works (the processor downloads the video, an AI watches it, the recipe comes back as a proposal) and what is needed: the processor routine, Apify, the allowed domains and the Gemini key as a network secret (optional: without it Claude uses frames), and what each part costs and which data goes where (Google free tier, faces and voices in the video). It names what happens without each part, so that no question stays open. Stage 1 is not done without these texts (English and German). The user guide holds the same steps in more detail.
+
 2. **Evidence per step, in the note.** Every step says where it comes from. A step seen or heard in the video ends with a marker such as `(Video 0:12)`, and a step that is not from the source keeps `(Annahme: <why>)`. The AI returns the evidence as data, and plain, tested code checks it:
    - a timestamp must lie within the video;
    - a "seen" step without a timestamp becomes an assumption.
 
-   A recipe with at least one assumed step is `import: teilweise` with the reason "n of m steps assumed". The markers are part of the step text, so the fingerprint ([ADR 0006](0006-hand-edits-and-the-import-fingerprint.md)) covers them like any text. The video is never stored in the vault. Frames may be kept later as step images (#172).
+   A recipe with at least one assumed step is `import: teilweise` with the reason "n of m steps assumed". The markers are part of the step text, so the fingerprint ([ADR 0006](0006-hand-edits-and-the-import-fingerprint.md)) covers them like any text. The video is never stored in the vault.
+
+   **Confirming the assumptions.** The recipe page shows, for a recipe that is `teilweise` only because of assumed steps, a button "Assumptions are right". One click writes, in one compare-and-set:
+   - `import: fertig` and the reason `import_fehler` removed;
+   - a new frontmatter field `import_geprueft` / `import_checked` (the same value in both languages, own name possible) with the steps hash of ADR 0006 at that moment, for example `"v1;steps:0p7a"`.
+
+   The markers stay in the step text as the honest record of what was guessed. Confirmed does not mean seen: the marker still says `(Annahme: …)`, and the recipe page shows the steps as confirmed (a quiet note instead of the warning). The state survives sync because it is written in the note, and the plugin never derives it from `data.json`. A later re-read or improvement ([ADR 0006](0006-hand-edits-and-the-import-fingerprint.md), [ADR 0007](0007-improvements-arrive-as-proposals.md)) keeps it as follows:
+   - if the merge leaves the steps as they are (hand-edited steps stay, or the proposal's steps have the confirmed hash), `import: fertig` and the field stay, and the proposal's own `teilweise` does not flip the note back;
+   - if the merge replaces the steps, the new steps were not confirmed: the field is removed and the proposal's state applies, so the user confirms again;
+   - the field is written only by the confirm button and removed only by that merge rule. A step the user edits by hand stays confirmed, because the user owns it then. Frames may be kept later as step images (#172).
 
 3. **Own AI in the plugin (phase 2), without downloading from platforms.**
    - (a) **YouTube link to Gemini:** a second request path to Gemini's own API with the same key. Only the link goes to Google.
    - (b) **A video file from the user:** saved from the app and chosen or shared into the import. It goes to Gemini, or to OpenRouter as a video part, with a size limit of about 40 MB on mobile.
    - (c) **TikTok's own subtitles** from the page the plugin already loads, as extra text for any AI.
+   - The order is fixed: first (a), the smallest step, with no file handling and working on phones; then (b); (c) whenever convenient.
    - Each AI preset says whether it takes video, only frames, or neither, and the import offers only what works. Sending a video is opt-in, with a note that it shows faces and voices and how the provider uses the data.
 4. **Frames and sound in the plugin (phase 3)** for AIs without video, only after a device test on iOS and Android.
 5. **Not done.** The plugin itself does not download videos from Instagram, TikTok or YouTube and sends no cookies or tokens of a platform. That would cross ADR 0005 and break all the time. A later change would need a new decision.
@@ -58,6 +72,8 @@ The AI watches the video where it can do so reliably and within ADR 0005. Each w
   - On the Gemini free tier, Google may use the data to improve its products.
   - The cloud environment needs the CDN addresses of Instagram and TikTok on its list of allowed domains, plus the Gemini key as a network secret. The user sets both up once (guide in the user guide).
 - The evidence check, the markers and the request builders are pure functions with tests. The app (#16) can use them unchanged. Only the download and the request go through `requestUrl`.
+- The setup is a real hurdle: processor routine, Apify, allowed domains, Gemini key. Stage 1 therefore ships with the in-plugin explanation above. For the later app (#16) this complexity has to be taken away from normal users; that is decided anew when the app is designed, and nothing here prepares it beyond keeping the logic in pure functions.
+- Architecture: "What the plugin writes" in `docs/architecture.md` gets the field `import_geprueft` / `import_checked` and the confirm write (clearing `import_fehler`, setting `import: fertig`), and the merge rule for it, in the implementation pull request.
 - Phase 2 adds a request path (Gemini's own API: `…/v1beta/models/{model}:generateContent`) and a new kind of import (video file). Both are listed in the README before they ship.
 - Music-only reels with fast cuts will still leave some steps assumed. That is honest, and the markers say so.
 - Risks:
@@ -66,8 +82,6 @@ The AI watches the video where it can do so reliably and within ADR 0005. Each w
   - Large files on mobile.
   - Free-tier limits that only AI Studio shows.
 
-## Open for the decision
+## Decided
 
-- Is the marker format right (`(Video 0:12)`, `(Annahme: …)`), and does a single assumed step really make the recipe `teilweise`?
-- Should Gemini as the "eye" be the default in the routine (needs a Gemini key as a secret), or should Claude with frames be the default (no extra key, more of the Claude quota)?
-- Phase 2 order: video file first (works for every platform) or YouTube link first (smallest)?
+01.12.2026, Jakob Bolenbach (issue #222): build as proposed, processor first, then the own AI in the plugin. Marker format and "one assumed step makes the recipe `teilweise`" accepted. The user can confirm assumptions (design above). The setup must be explained inside the plugin. The default eye and the order of phase 2 were left to the engineering side and are decided above.
