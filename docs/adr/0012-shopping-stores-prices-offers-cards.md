@@ -140,3 +140,102 @@ These stand until the owner says otherwise.
 - Card numbers sync to every device, and so does the risk of a public repository; the docs say so.
 - No new runtime dependency in stage 1.
 - Prices, stores and card numbers are personal data in the vault, like the shopping list; the developers never see them.
+
+## Amended 01.12.2026: fetched prices
+
+Owner wish of 01.12.2026 (#238), proposed by the Engineer. The points marked "Engineer decision 01.12.2026, to be confirmed by the owner" stand until the owner answers. The status stays Accepted; this is an amendment.
+
+**Correction.** The owner wants the plugin to **fetch** prices (weekly offers and regular prices) for the stores near the user, keep them in the user's vault and plan the cheapest purchase with at most 3 stores. The better price counts, offer or regular. Nothing should require typing prices. Stage 1 built a manual price book, distances and per-store costs instead. That was the wrong focus. It stays as a fallback ("Price by hand"), but the plan must work from fetched prices. This extends stage 3 and comes before stage 2; stage 2 (receipts and flyer photos with the user's own AI) stays for chains that cannot be fetched.
+
+### Sources
+
+Only the retailer's own public pages, with a plain request through Obsidian's `requestUrl`, its default User-Agent and no cookies. Every request is started by the user (see "When"). Each chain is a `ChainSource` (this replaces the name `OfferSource`): pure parsers with self-written fixtures, and a thin fetch layer with a host allowlist, at least one second between requests to the same host, a timeout and a size cap.
+
+- **Order of work (Engineer decision):** Aldi Nord and Penny first, then Kaufland and Globus.
+  - Aldi Nord: offers from `/angebote.html` and `/angebote-vorschau.html`; regular prices from product pages found through the products sitemap, only for items on the list; national, no market.
+  - Penny: offers by selling region from the schema.org data of `/angebote/<week>/<region>`, app prices from the page's own `/.rest/offers` JSON; markets from `/.rest/market`.
+  - Kaufland: offers from the embedded JSON of filiale.kaufland.de, filtered by the store's `.kloffers` list; stores from the sitemap and `.klstorebygeo`.
+  - Globus: offers from `pageitems.json` per store; regular prices from the product site's `suggest` per list item; the store list through the site's own `POST /api/open`.
+- **Not built:** REWE and Rossmann (challenge pages), Netto Marken-Discount and Marktkauf (blocked main sites), dm (no offers; prices only through internal APIs), EDEKA (see below). They show as "not available"; their prices come by hand or from a receipt.
+
+Engineer decisions 01.12.2026, to be confirmed by the owner:
+
+1. **Portals** (kaufDA, marktguru and similar): still no, also with a click. Principle 4 stands.
+2. **EDEKA:** left out. Its terms forbid automated reading, including storing extracted data.
+3. **Store-choice cookies** (Kaufland `x-aem-variant`, Norma): not now. Kaufland is read without the cookie (about 93-98% of a store's offers); Norma is not built.
+4. **Lidl:** food offers exist only as a large PDF on leaflets.schwarz, which lidl.de embeds. Later; the owner decides.
+5. **Aldi Süd** flyer JSON (prospekt.aldi-sued.de): not now.
+15. **Globus store list** through the site's own `POST /api/open` is acceptable.
+
+### Markets
+
+The user enters a postcode or town and ticks chains in "Find stores". Only then is the postcode (or the market id) sent, and only to the chains ticked. Markets are filtered by the same postcode, town or postcode prefix; no geocoding, no coordinates, no distances. The chosen market is written to the store's section as `- Chain:`, `- Market: <id> · <label>`, `- Region:` (where the chain needs it) and `- Prices: [[…]]`. A store without `Chain` is a store with prices by hand.
+
+### Storage
+
+Principle 7 is narrowed (Engineer): the note "Stores" keeps stores, hand prices, product choices and tips. Fetched prices go into **one plugin-owned note per store** in the subfolder `Preise/` (`Prices/`) next to it (Engineer decision 01.12.2026, to be confirmed by the owner). It has front matter (chain, market, region, fetch time, week, source addresses, parser version, remembered misses), a section of offers (Product, Brand, Price, App price, Amount, Unit price, Deposit, From, Until, Earlier, Id) and a section of regular prices (Product, Brand, Price, Amount, Unit price, Deposit, Seen, Id).
+
+- Offers are replaced as a whole on every successful fetch for that store.
+- Regular rows are updated by Id and dropped after 180 days without a refresh.
+- The note says that changes in it are overwritten.
+- Facts only: no images, image addresses or descriptions. Food only, at most 1500 rows.
+
+This replaces the stage 3 rule of writing retailer rows into the price book and removing the expired ones.
+
+Engineer decision 01.12.2026, to be confirmed by the owner (database right): **the whole weekly food offer list of each chosen store is stored** (one page, as a browser shows it); **regular prices only for products the list needs**. No crawl of whole ranges.
+
+### Matching
+
+A list item is matched to products by its `ingredientKey` words (Engineer):
+
+- German compounds count by their last part, so a more specific product fits a general item ("Mehl" takes "Weizenmehl"), never the reverse.
+- A product whose word only begins with the item's word does not fit ("Zwiebelbrot").
+- The product's aisle (`aisleOf`) must match the item's unless one of them is "other".
+- A short list of processed-form prefixes ("Röst-", "Back-") is rejected.
+- Kind words of the item must appear.
+
+The best three products per store become price rows labelled with the product name; the planner takes the cheapest for the need. Each plan line names its product, with "Not this product" and "Always this one". These choices are written to a table `## Product choices` / `## Produktwahl` (`| Item | Store | Product | Choice |`, Choice `yes`, `no`, `ai-yes`, `ai-no`) in the Stores note.
+
+Engineer decision 01.12.2026, to be confirmed by the owner: the user's own AI checks the candidates and **its yes/no is applied directly**, marked "KI" (AI), and the user's own choices override it. It receives only item names and candidate product names with sizes, and answers yes or no per candidate as validated data.
+
+### Amounts and prices
+
+- Retailer size texts are read into the Amount column's forms; the retailer's unit price checks the result.
+- Engineer decision 01.12.2026, to be confirmed by the owner: **piece weights.** The #261 amendment "pieces are never estimated against weight" is reversed. For produce and similar goods sold by weight, a built-in table of typical piece weights (rounded up) chooses the packs or the loose price; the plan marks such a line "geschätzt" (estimated).
+- Engineer decision 01.12.2026, to be confirmed by the owner: **struck-through "statt" prices** of an offer count as regular prices seen on the fetch day. They are never a UVP. Unknown prices are never estimated (no guess from another chain's private label).
+- Engineer decision 01.12.2026, to be confirmed by the owner: **app prices** count by default (the existing setting stays). The deposit is shown, not compared.
+- **One pool, one supersede rule** (Engineer): offers from any source count from..until. A regular price entered by hand or read from a receipt counts only while no fetched regular price for the same store and item is newer; on the same day the hand price wins. Per store, the plan says for how many items prices are known ("prices known for 12 of 30 items"). A store known only by its offers is not treated as not selling the other items, but the plan ranks by known prices.
+
+### When
+
+- A button "Preise holen" (Fetch prices) on the plan page and the Stores page fetches, for every store with a chain: the offers, when there are none for today or a new offer week has begun; regular prices only for list items without a fetched price from the last 30 days (setting).
+- Engineer decision 01.12.2026, to be confirmed by the owner: because the owner wants no effort, the **first-run confirmation** (hosts, approximate download, postcode or market id goes to the chain) contains a checkbox, checked by default: "Preise automatisch holen, wenn ich den Plan öffne und sie älter als 1 Tag sind". Opening the plan is a user action, so this stays within "network only when the user starts it". A setting turns it off.
+- Never at startup, on a timer or in the background.
+- The plan shows a banner when offers are from a past week.
+- **Mobile data** (Engineer decision, to be confirmed): allowed everywhere, with the first-run notice (about 1-4 MB per store and week; the Penny store search about 4 MB once).
+- **User-Agent** (Engineer decision, to be confirmed): Obsidian's normal User-Agent only, never a browser imitation. A refusal means "not available".
+
+### Errors
+
+- A refusal (401, 403, 429, 503, a challenge or "access denied" page) is shown as "not available". It is never retried with other headers, cookies or addresses, and the last prices are kept with their date.
+- A page that no longer parses, or yields fewer than 30% of the last count, writes nothing and asks for an update.
+- Parsed text is untrusted: lengths capped, `defuse` and `LINE_START` applied, pipes escaped, numbers and dates validated, only same-host paths built by the code followed. Hostile fixtures are in the tests.
+
+### Stage 1 changes
+
+Engineer decision 01.12.2026, to be confirmed by the owner: the manual price form moves behind "Price by hand". Distance and cost per km leave the UI and the settings; a hand-written `Distance:` line is still read as before. The cost per extra store stays (default 2 EUR) under "More".
+
+### Plugin writes added
+
+architecture.md lists them when the implementing PRs land:
+
+- in the Stores note, the lines `Chain`, `Market`, `Region`, `Prices` and the product-choices table;
+- the notes in `Preise/` / `Prices/`.
+
+The checklist for every parser PR stands (terms and robots rules quoted in the PR, README "Network use" with hosts and what is sent, SECURITY.md), plus a check that the request works with `requestUrl` on desktop and mobile.
+
+### Consequences of the amendment
+
+- Regular prices from the retailers' pages exist only for Aldi Nord and Globus. Penny and Kaufland gain regular prices slowly through earlier ("statt") prices, receipts and hand entry. Until then, plans lean towards chains with known prices, and the plan says so.
+- Pages of 1-4 MB per store and week matter on mobile data.
+- Parsers break when retailers change their pages; the fixtures and the "page changed" state keep this visible.
