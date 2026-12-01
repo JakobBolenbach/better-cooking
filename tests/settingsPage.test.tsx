@@ -111,6 +111,7 @@ describe("every setting is in the view", () => {
           expect(GUIDED[c.id]).toContain(s.viewStep);
           continue;
         }
+        if (s.id === "shopKmCost") continue; // shown only with a non-default value, see its own test
         expect(g.root.querySelector(`#rz-set-${s.id}, [id="rz-set-${s.id}"]`), `${s.id} in ${c.id}`).toBeTruthy();
       }
       await act(() => void g.root.querySelector<HTMLButtonElement>(".rz-ue-titelzeile button")!.click());
@@ -168,6 +169,12 @@ describe("one store with the settings tab", () => {
     expect(g.root.querySelector(".rz-setup-aendern > .rz-set-felder #rz-set-shopStoreCost")).toBeNull();
     expect(field("shopMaxStores")).not.toBeNull();
     expect(g.root.querySelector("#rz-set-shopKmCost")).toBeNull();
+  });
+
+  it("shows the cost per km under More only while a value other than the default is stored", async () => {
+    await mount(fakeStore({ shopKmCost: 0.8 }), { page: "settings" }, { settingsStart: "shopping" });
+    const f = g.root.querySelector(".rz-setup-aendern > details.rz-set-weitere #rz-set-shopKmCost") as HTMLInputElement;
+    expect(f.value).toBe("0.8");
   });
 
   it("names the More group differently from the More of a single setting", async () => {

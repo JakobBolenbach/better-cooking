@@ -16,7 +16,8 @@ export const shopPlanEn: Record<keyof typeof shopPlanDe, string> = {
   shopPlanTotalItems: "items {sum}",
   shopPlanTotalStores: "extra stores {sum}",
   shopPlanTotalTravel: "travel {sum}",
-  shopPlanNoDistance: "No distances: ranked by prices and per-store cost. No distance for: {stores}.",
+  shopPlanNoDistance:
+    'Trip not counted: no distance is noted for {stores} (a "- Distance:" line in the store\'s section of the Stores note).',
   shopPlanMissing: "Not in this plan",
   shopPlanMissingElsewhere: "{item}: cheapest elsewhere: {price} at {store}",
   shopPlanMissingNone: "{item}: no price yet",
@@ -37,6 +38,8 @@ export const shopPlanEn: Record<keyof typeof shopPlanDe, string> = {
   briefShopMax: "How many stores the best plan may visit at most, 1 to 8.",
   setShopStoreCost: "Cost per extra store",
   briefShopStoreCost: "What each store after the first costs in time and fuel, in EUR.",
+  setShopKmCost: "Cost per km",
+  briefShopKmCost: "What a kilometre costs, in EUR; counts only when every store has a distance.",
   setShopApp: "Include app-only prices",
   briefShopApp: "Count prices that only apply with the store's app.",
   setShopOld: "Mark regular prices as old after (days)",
@@ -60,7 +63,7 @@ export const shopPlanEn: Record<keyof typeof shopPlanDe, string> = {
   shopPlanTotalMissingOne: "without 1 item that is not in this plan",
   shopPlanTotalMissingMany: "without {n} items that are not in this plan",
   shopPlanEmptyMatch:
-    "Nothing on your list has a usable price today. Prices that fit the amounts will come with the fetched prices; until then, enter them by hand on Stores & prices.",
+    "Nothing on your list has a usable price today. Possible reasons: no price, only offers that are over, a unit that does not fit, app-only prices switched off or stores unticked. Check Stores & prices and the settings.",
   shopPlanBadToday: "Today's date is not valid, so offers are ignored.",
   shopPlanMissingApp: "{item}: only app prices, and they are switched off in the settings",
   shopPlanKindLoose: "only loose, per kg or l",

@@ -95,8 +95,9 @@ describe("page Shopping plan, empty texts", () => {
   afterEach(() => setLanguage("en"));
   it("says the prices will be fetched when nothing on the list has a usable price", () => {
     mount("- [ ] Kaviar\n", STORES);
-    expect(text()).toContain("Prices that fit the amounts will come with the fetched prices");
-    expect(text()).not.toMatch(/Enter prices that fit/);
+    expect(text()).toContain("Nothing on your list has a usable price today. Possible reasons:");
+    expect(text()).toContain("app-only prices switched off");
+    expect(text()).not.toMatch(/fetched prices|Enter prices that fit/);
   });
   it("has German texts for no stores, no prices and no match", () => {
     setLanguage("de");
@@ -105,7 +106,8 @@ describe("page Shopping plan, empty texts", () => {
     mount(LIST, "## Lidl\n- Distance: 1 km\n");
     expect(text()).toContain("Noch keine Preise. Bald holt Better Cooking sie selbst");
     mount("- [ ] Kaviar\n", STORES);
-    expect(text()).toContain("Passende Preise kommen mit dem Preisabruf");
+    expect(text()).toContain("Mögliche Gründe: kein Preis, nur abgelaufene Angebote");
+    expect(text()).not.toContain("Preisabruf");
   });
 });
 
@@ -118,7 +120,9 @@ describe("page Shopping plan, notes", () => {
 
   it("says which distances are missing, what is cheaper elsewhere and asks for a store when none is picked", async () => {
     mount(LIST, STORES.replace("- Distance: 3 km\n", ""));
-    expect(text()).toContain("No distances: ranked by prices and per-store cost. No distance for: Aldi.");
+    expect(text()).toContain("Trip not counted: no distance is noted for Aldi");
+    expect(text()).toContain('"- Distance:" line');
+    expect(text()).not.toContain("No distances");
     await click(
       [...g.root.querySelectorAll<HTMLElement>("[role=radio]")].find((b) => /Only these/.test(b.textContent ?? "")),
     );

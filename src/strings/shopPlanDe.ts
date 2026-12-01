@@ -14,7 +14,8 @@ export const shopPlanDe = {
   shopPlanTotalItems: "Artikel {sum}",
   shopPlanTotalStores: "weitere Läden {sum}",
   shopPlanTotalTravel: "Fahrt {sum}",
-  shopPlanNoDistance: "Keine Entfernungen: gereiht nach Preisen und Kosten je Laden. Ohne Entfernung: {stores}.",
+  shopPlanNoDistance:
+    "Fahrt nicht gezählt: Für {stores} ist keine Entfernung notiert (Zeile „- Entfernung:“ im Abschnitt des Ladens in der Läden-Notiz).",
   shopPlanMissing: "Nicht in diesem Plan",
   shopPlanMissingElsewhere: "{item}: woanders am günstigsten {price} bei {store}",
   shopPlanMissingNone: "{item}: noch kein Preis",
@@ -36,6 +37,8 @@ export const shopPlanDe = {
   briefShopMax: "Wie viele Läden der beste Plan höchstens besucht, 1 bis 8.",
   setShopStoreCost: "Kosten je weiterem Laden",
   briefShopStoreCost: "Was jeder Laden nach dem ersten an Zeit und Sprit kostet, in Euro.",
+  setShopKmCost: "Kosten je km",
+  briefShopKmCost: "Was ein Kilometer kostet, in Euro; zählt nur, wenn jeder Laden eine Entfernung hat.",
   setShopApp: "Preise nur mit App einbeziehen",
   briefShopApp: "Preise zählen, die nur mit der App des Ladens gelten.",
   setShopOld: "Regulären Preis als alt markieren nach (Tagen)",
@@ -59,7 +62,7 @@ export const shopPlanDe = {
   shopPlanTotalMissingOne: "ohne 1 Artikel, der nicht im Plan ist",
   shopPlanTotalMissingMany: "ohne {n} Artikel, die nicht im Plan sind",
   shopPlanEmptyMatch:
-    "Für nichts auf deiner Liste gibt es heute einen brauchbaren Preis. Passende Preise kommen mit dem Preisabruf; bis dahin trag sie von Hand unter „Läden & Preise“ ein.",
+    "Für nichts auf deiner Liste gibt es heute einen brauchbaren Preis. Mögliche Gründe: kein Preis, nur abgelaufene Angebote, eine Einheit, die nicht passt, ausgeschaltete App-Preise oder abgewählte Läden. Prüf es unter „Läden & Preise“ und in den Einstellungen.",
   shopPlanBadToday: "Das heutige Datum ist ungültig, deshalb zählen Angebote nicht.",
   shopPlanMissingApp: "{item}: nur Preise mit App, und die sind in den Einstellungen ausgeschaltet",
   shopPlanKindLoose: "nur lose, je kg oder l",
