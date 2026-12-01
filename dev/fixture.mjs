@@ -29,6 +29,8 @@ const lists = {
   shoppingEn: readList("Shopping list.md"),
   plan: readList("Wochenplan.md"),
   planEn: readList("Meal plan.md"),
+  stores: readList("Läden.md"),
+  storesEn: readList("Stores.md"),
 };
 const imagesDir = path.join(dir, "Bilder");
 const images = fs.existsSync(imagesDir) ? fs.readdirSync(imagesDir) : [];
