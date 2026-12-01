@@ -221,14 +221,28 @@ describe("button padding against Obsidian's tablet rule", () => {
   });
 });
 
-// `.rz-root h1, h2, h3 { margin: 0; color: var(--k-tinte) }` (0,1,1) beats a bare heading class (0,1,0); the headings
-// then lost their gap below and their muted colour, so a store heading sat flush on the first category (#266).
+// `.rz-root h1, h2, h3 { margin: 0; color: var(--k-tinte); letter-spacing: 0 }` (0,1,1) beats a bare
+// heading class (0,1,0); the headings then lost their gap below and their muted colour, so a store heading sat flush on
+// the first category (#266). Font weight is left out on purpose (see PR). Limit: classes come from literal class attributes on <h1>-<h3> and `Heading` in src/ui.
 describe("heading classes", () => {
-  it("keep their margin and colour against the .rz-root heading reset", () => {
-    for (const cls of ["rz-raster-titel", "rz-ek-regal-titel"]) {
-      const own = rules.filter((r) => r.selector.split(",").some((s) => new RegExp(`\\.${cls}$`).test(s.trim())));
-      expect(own.length).toBeGreaterThan(0);
-      for (const r of own) expect(r.selector).toMatch(/^\.rz-root\s/);
+  const headingClasses = new Set<string>();
+  for (const m of source.matchAll(/<(?:h[1-3]|Heading)\b[^>]*?class=(?:"([^"]*)"|\{`([^`]*)`\})/g))
+    for (const c of (m[1] ?? m[2]).split(/\s+/)) if (c.startsWith("rz-")) headingClasses.add(c);
+
+  it("keep their margin, colour and spacing against the .rz-root heading reset", () => {
+    expect(headingClasses.size).toBeGreaterThanOrEqual(10);
+    const reset = specificity(".rz-root h1");
+    const bad: string[] = [];
+    for (const r of rules) {
+      if (!/(^|[\s;])(margin(-[a-z]+)?|color|letter-spacing)\s*:/.test(r.body)) continue;
+      for (const one of r.selector.split(",")) {
+        const last = one.trim().split(/\s+/).pop()!;
+        if (![...last.matchAll(/\.(rz-[\w-]+)/g)].some((c) => headingClasses.has(c[1]))) continue;
+        if (/^(h[1-3])\b/.test(last)) continue;
+        const own = specificity(one.trim());
+        if (own[0] === 0 && own[1] <= reset[1]) bad.push(one.trim());
+      }
     }
+    expect(bad).toEqual([]);
   });
 });

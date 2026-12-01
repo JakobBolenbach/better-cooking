@@ -1667,7 +1667,7 @@ settings:
 .rz-zutatengruppe + .rz-zutatengruppe {
   margin-top: 14px;
 }
-.rz-gruppe-titel {
+.rz-root .rz-gruppe-titel {
   font-family: var(--k-sans);
   font-size: 12px;
   font-weight: 700;
@@ -2527,7 +2527,7 @@ settings:
   flex-direction: column;
   gap: 10px;
 }
-.rz-edit-kopf {
+.rz-root .rz-edit-kopf {
   margin: 4px 0 0;
   font-family: var(--k-serif);
   font-size: 18px;
@@ -3403,7 +3403,7 @@ settings:
   justify-content: space-between;
   gap: 8px;
 }
-.rz-plan-tag-titel {
+.rz-root .rz-plan-tag-titel {
   display: flex;
   align-items: baseline;
   gap: 8px;
@@ -3873,7 +3873,7 @@ settings:
 .rz-neu-version {
   margin-top: 16px;
 }
-.rz-neu-kopf {
+.rz-root .rz-neu-kopf {
   margin: 0 0 6px;
   font-size: 14px;
   font-weight: 600;
@@ -3941,14 +3941,14 @@ settings:
 .rz-setup-schritt .rz-ordner-hinweis {
   margin: 0;
 }
-.rz-setup-ueberschrift {
+.rz-root .rz-setup-ueberschrift {
   margin: 0;
   font-family: var(--k-serif);
   font-size: 24px;
   line-height: 1.2;
   font-weight: 700;
 }
-.rz-setup-unter {
+.rz-root .rz-setup-unter {
   margin: 8px 0 0;
   font-size: 16px;
   font-weight: 600;
@@ -4203,7 +4203,7 @@ settings:
 .rz-sp-fehlt {
   margin: 0 0 20px;
 }
-.rz-sp-kopf {
+.rz-root .rz-sp-kopf {
   margin: 0 0 6px;
   font-size: 17px;
   font-weight: 600;
@@ -4273,7 +4273,7 @@ settings:
 .rz-la-gruppe + .rz-la-gruppe {
   margin-top: 6px;
 }
-.rz-la-artikel {
+.rz-root .rz-la-artikel {
   margin: 14px 0 4px;
   font-size: 15px;
   font-weight: 600;
