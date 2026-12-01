@@ -125,6 +125,7 @@ export const NOTE_WORDS = {
     shoppingList: "Einkaufsliste",
     mealPlan: "Wochenplan",
     storesNote: "Läden",
+    cardsNote: "Kundenkarten",
   },
   en: {
     type: "recipe",
@@ -153,6 +154,7 @@ export const NOTE_WORDS = {
     shoppingList: "Shopping list",
     mealPlan: "Meal plan",
     storesNote: "Stores",
+    cardsNote: "Loyalty cards",
   },
 } as const;
 

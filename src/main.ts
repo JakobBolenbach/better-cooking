@@ -12,6 +12,7 @@ import { resolveLanguage, resolveNoteLang, setLanguage, language, tr, type Lang 
 import { makeNoteFormat, ownFieldNames, type NoteFormat } from "./noteFormat";
 import { ListNotes } from "./listNotes";
 import { StoresNotes } from "./storesService";
+import { CardsService } from "./cardsService";
 import { Refetcher } from "./refetchService";
 import { rememberCoverUrl } from "./coverMemory";
 import { RecipeDeleter } from "./deleteService";
@@ -61,6 +62,14 @@ export default class BetterCookingPlugin extends Plugin {
     noteLang: () => this.noteLang(),
     lists: this.lists,
     pin: (storesNote) => this.save({ storesNote }),
+  });
+  /** Loyalty cards note and card photos (ADR 0012). */
+  cards = new CardsService({
+    app: this.app,
+    noteLang: () => this.noteLang(),
+    lists: this.lists,
+    own: () => this.settings.cardsNote,
+    pin: (cardsNote) => this.save({ cardsNote }),
   });
   /** "Fetch again" on the recipe page (issue #63). */
   refetcher = new Refetcher(this);
@@ -156,7 +165,7 @@ export default class BetterCookingPlugin extends Plugin {
 
   async save(change: Partial<Settings>) {
     // A Stores note found next to the shopping list stays where it is when the list moves.
-    const fresh = this.lists.pinStores(change);
+    const fresh = this.lists.pinBeside(change);
     this.settings = { ...this.settings, ...fresh };
     if ("language" in fresh) this.applyLanguage();
     await this.settingsSync.write();

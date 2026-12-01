@@ -1,7 +1,7 @@
-// Which file each plugin note uses (issue #76, ADR 0012): the shopping list, the meal plan and the Stores note. Nothing is stored for
+// Which file each plugin note uses (issue #76, ADR 0012): the shopping list, the meal plan, the Stores note and the cards note. Nothing is stored for
 // this: the choice is made again at every access from the files that exist (`resolveListNote`), see src/listNoteResolve.ts. The Stores
-// note lies next to the shopping list by default, and a default-named file that is a recipe (type field `rezept`/`recipe`) is not
-// adopted. `ListNotes` (src/listNotes.ts) builds the note operations on this.
+// note and the cards note lie next to the shopping list by default, and a default-named file that is a recipe (type field
+// `rezept`/`recipe`) is not adopted; a default-named file is the cards note only if it has cards (`countCards`). `ListNotes` (src/listNotes.ts) builds the note operations on this.
 import { TFile, normalizePath, type TFolder } from "obsidian";
 import type BetterCookingPlugin from "./main";
 import { joinPath, nameKey } from "./folder";
@@ -20,7 +20,10 @@ import {
 import { findFile, findFolder, freeNoteName } from "./vaultNames";
 import { NOTE_WORDS, type NoteLang } from "./noteFormat";
 
-const KINDS = ["shoppingList", "mealPlan", "storesNote"] as const satisfies readonly ListKind[];
+const KINDS = ["shoppingList", "mealPlan", "storesNote", "cardsNote"] as const satisfies readonly ListKind[];
+/** The notes that lie next to the shopping list by default and have a name of their own (a recipe may hold the default). */
+const BESIDE = ["storesNote", "cardsNote"] as const satisfies readonly ListKind[];
+const isBeside = (kind: ListKind): boolean => (BESIDE as readonly string[]).includes(kind);
 
 export class ListFiles {
   constructor(protected plugin: BetterCookingPlugin) {}
@@ -41,28 +44,41 @@ export class ListFiles {
 
   /** Metadata of a note changed (its frontmatter may have arrived): a default-named note may now be, or no longer be, a recipe. */
   metadataChanged(path: string) {
-    if (defaultMatches([path.slice(path.lastIndexOf("/") + 1)], "storesNote").length) this.forget();
+    const base = path.slice(path.lastIndexOf("/") + 1);
+    if (BESIDE.some((kind) => defaultMatches([base], kind).length)) this.forget();
   }
 
   /**
-   * A change of the shopping list's path moves the default place of an automatically chosen Stores note: if it exists, its current path is
-   * pinned in the same save, so the note does not seem to vanish.
+   * A change of the shopping list's path moves the default place of an automatically chosen Stores or cards note: if it exists, its
+   * current path is pinned in the same save, so the note does not seem to vanish.
    */
-  pinStores(fresh: Partial<Settings>): Partial<Settings> {
+  pinBeside(fresh: Partial<Settings>): Partial<Settings> {
     const s = this.plugin.settings;
-    if (!("shoppingList" in fresh) || "storesNote" in fresh || s.storesNote.trim()) return fresh;
+    if (!("shoppingList" in fresh)) return fresh;
     // Only a move to another folder takes the default place away.
     const to = (fresh.shoppingList ?? "").trim();
     const newDir = to ? normalizePath(withExtension(to)).replace(/\/?[^/]*$/, "") : "";
     if (nameKey(newDir) === nameKey(this.dirOf("storesNote"))) return fresh;
     const vault = this.plugin.app.vault;
-    const path = [this.lastUsed.storesNote, this.peek("storesNote")].find((p) => p !== undefined && findFile(vault, p));
-    return path ? { ...fresh, storesNote: path } : fresh;
+    let out = fresh;
+    for (const kind of BESIDE) {
+      if (kind in fresh || s[kind].trim()) continue;
+      const path = [this.lastUsed[kind], this.peek(kind)].find((p) => p !== undefined && findFile(vault, p));
+      // A cards note that was found (not made by the plugin, which pins its own) is pinned only if it has cards: the name alone proves nothing.
+      if (path && (kind !== "cardsNote" || this.hasEntries(path))) out = { ...out, [kind]: path };
+    }
+    return out;
+  }
+
+  /** Was the note counted at its present change time, and does it have entries? */
+  private hasEntries(path: string): boolean {
+    const c = this.counted.get(path);
+    return !!c && c.entries > 0 && c.mtime === findFile(this.plugin.app.vault, path)?.stat.mtime;
   }
 
   /** The folder a kind's default notes are looked for in: the top of the vault; the Stores note: next to the shopping list. */
   private dirOf(kind: ListKind): string {
-    if (kind !== "storesNote") return "";
+    if (!isBeside(kind)) return "";
     const list = this.compute("shoppingList").choice.path;
     return list.includes("/") ? list.slice(0, list.lastIndexOf("/")) : "";
   }
@@ -89,11 +105,12 @@ export class ListFiles {
       ),
     );
     return files
-      .filter((f) => names.has(f.name) && (kind !== "storesNote" || !this.isRecipe(f)))
+      .filter((f) => names.has(f.name) && (!isBeside(kind) || !this.isRecipe(f)))
       .map((f) => {
         const c = this.counted.get(f.path);
         return { path: f.path, mtime: f.stat.mtime, ...(c?.mtime === f.stat.mtime ? { entries: c.entries } : {}) };
-      });
+      })
+      .filter((f) => kind !== "cardsNote" || f.entries === undefined || f.entries > 0);
   }
 
   /**
@@ -103,7 +120,8 @@ export class ListFiles {
   async settle(): Promise<void> {
     for (const kind of KINDS) {
       if (this.own(kind)) continue;
-      for (const f of this.foundDefaults(kind).length > 1 ? this.foundDefaults(kind) : []) {
+      // The cards note is counted also when it is alone: a default name proves nothing, the cards do.
+      for (const f of kind === "cardsNote" || this.foundDefaults(kind).length > 1 ? this.foundDefaults(kind) : []) {
         if (f.entries !== undefined) continue;
         const file = this.plugin.app.vault.getFileByPath(f.path);
         if (!file) continue;
@@ -118,12 +136,14 @@ export class ListFiles {
     }
   }
 
-  /** The path the user set; for the Stores note not one that is the shopping list or the meal plan (then it is automatic). */
+  /** The path the user set; for the Stores and cards notes not one that another note uses (then it is automatic). */
   private own(kind: ListKind): string {
     const own = this.plugin.settings[kind].trim();
-    if (!own || kind !== "storesNote") return own;
+    if (!own || !isBeside(kind)) return own;
     const key = nameKey(normalizePath(withExtension(own)));
-    const taken = (["shoppingList", "mealPlan"] as const).some((k) => nameKey(this.compute(k).choice.path) === key);
+    const others: ListKind[] =
+      kind === "cardsNote" ? ["shoppingList", "mealPlan", "storesNote"] : ["shoppingList", "mealPlan"];
+    const taken = others.some((k) => nameKey(this.compute(k).choice.path) === key);
     return taken ? "" : own;
   }
 
@@ -138,11 +158,12 @@ export class ListFiles {
   }
 
   /**
-   * The path of a note that does not exist yet: the default name of the note language in its folder. The Stores note never takes a name that
-   * a file we did not adopt holds (a recipe called "Stores"): then the other language's default name, else a free name.
+   * The path of a note that does not exist yet: the default name of the note language in its folder. The Stores and cards notes never take a name
+   * that a file we did not adopt holds (a recipe called "Stores", a note called "Kundenkarten" without cards): then the other language's
+   * default name, else a free name.
    */
   private fresh(kind: ListKind, dir: string, wanted: string): string {
-    if (kind !== "storesNote") return joinPath(dir, wanted);
+    if (!isBeside(kind)) return joinPath(dir, wanted);
     const vault = this.plugin.app.vault;
     const lang = this.plugin.noteLang();
     const names = [lang, lang === "de" ? "en" : "de"].map((l) => defaultListPath(l as NoteLang, kind));
@@ -161,7 +182,7 @@ export class ListFiles {
   /** The path a note uses now, without remembering anything (a question, not a use); kept until `forget`. */
   peek(kind: ListKind): string {
     const s = this.plugin.settings;
-    const key = `${kind}|${s.storesNote}|${s.shoppingList}|${s.mealPlan}|${this.plugin.noteLang()}`;
+    const key = `${kind}|${s.storesNote}|${s.cardsNote}|${s.shoppingList}|${s.mealPlan}|${this.plugin.noteLang()}`;
     let path = this.peeked.get(key);
     if (path === undefined) {
       path = this.compute(kind).choice.path;
@@ -183,6 +204,11 @@ export class ListFiles {
   /** The Stores note, found like the lists but next to the shopping list. */
   storesPath(): string {
     return this.choice("storesNote").path;
+  }
+
+  /** The cards note, found like the Stores note. */
+  cardsPath(): string {
+    return this.choice("cardsNote").path;
   }
 
   /** A note chosen automatically that the user renames: the new path is stored (the user's choice from now on). */
@@ -212,8 +238,8 @@ export class ListFiles {
       const own = this.plugin.settings[kind].trim();
       if (own && nameKey(path) === nameKey(normalizePath(withExtension(own)))) return true;
       if (defaultMatches([base], kind).length === 0) return false;
-      // The lists are looked for at the top of the vault only; the Stores note next to the shopping list.
-      return kind === "storesNote" ? nameKey(this.peek(kind)) === nameKey(path) : !path.includes("/") && !own;
+      // The lists are looked for at the top of the vault only; the Stores and cards notes next to the shopping list.
+      return isBeside(kind) ? nameKey(this.peek(kind)) === nameKey(path) : !path.includes("/") && !own;
     });
   }
 }

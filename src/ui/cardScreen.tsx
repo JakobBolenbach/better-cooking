@@ -1,0 +1,104 @@
+// A card full screen on white, for the cashier's scanner (issue #238, ADR 0012): the barcode large and centred with the number in
+// clear text under it, or the photo, or "open the app". The colors are fixed (black on white) whatever the theme, because a scanner
+// needs the contrast. A number that does not fit the type is shown large at once, with a small line saying why. Esc closes
+// (src/ui/appKeyboard.ts); Tab stays inside and the focus goes back to the card that was tapped. Part of the UI from
+// src/ui/cardsPage.tsx, without Obsidian.
+import { useEffect, useRef, useState } from "preact/hooks";
+import { barcodeGeometry, type BarcodeModel, type BarcodeReason } from "../barcode";
+import { hasBoth, showCard } from "../cardShow";
+import type { Card } from "../cardsNote";
+import { tr, type Key } from "../i18n";
+import type { CardsApi } from "./cardsUi";
+import { useFocusReturn, useFocusTrap } from "./useFocusReturn";
+import { Icon } from "./icons";
+
+const REASON: Record<BarcodeReason, Key> = {
+  empty: "cardBadEmpty",
+  digits: "cardBadDigits",
+  length: "cardBadLength",
+  "check-digit": "cardBadCheck",
+  charset: "cardBadCharset",
+};
+export const reasonText = (r: BarcodeReason): string => tr(REASON[r]);
+
+/** Height of the bars in modules: tall bars scan better than the usual proportion. */
+const BAR_MODULES = 60;
+
+/** The barcode as an SVG element (no markup string), black bars on white with the quiet zone the symbology needs. */
+function Bars(p: { model: BarcodeModel; label: string }) {
+  const { width, path } = barcodeGeometry(p.model, 0, BAR_MODULES);
+  return (
+    <svg
+      class="rz-kk-voll-code"
+      viewBox={`0 0 ${width} ${BAR_MODULES}`}
+      role="img"
+      aria-label={p.label}
+      shape-rendering="crispEdges"
+    >
+      <title>{p.label}</title>
+      <rect width={width} height={BAR_MODULES} fill="#fff" />
+      <path d={path} fill="#000" />
+    </svg>
+  );
+}
+
+export function CardScreen(p: { card: Card; api: CardsApi; onClose: () => void }) {
+  const [photo, setPhoto] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const close = useRef<HTMLButtonElement>(null);
+  // The trap first: its listener must be gone before the focus goes back to the opener (cleanups run in this order).
+  useFocusTrap(root);
+  useFocusReturn(root);
+  useEffect(() => {
+    close.current?.focus({ preventScroll: true });
+  }, []);
+  const view = showCard(p.card, { photo });
+  const url = view.kind === "photo" ? p.api.photoUrl(view.photo) : null;
+  return (
+    <div class="rz-kk-voll" role="dialog" aria-modal="true" aria-label={p.card.name} ref={root} tabIndex={-1}>
+      <header class="rz-kk-voll-kopf">
+        <h2 class="rz-kk-voll-name">{p.card.name}</h2>
+        <button type="button" class="rz-kk-voll-zu" ref={close} aria-label={tr("cardClose")} onClick={p.onClose}>
+          <Icon n="x" large={26} />
+        </button>
+      </header>
+      <div class="rz-kk-voll-mitte">
+        {view.kind === "barcode" && (
+          <>
+            <Bars model={view.model} label={p.card.name} />
+            <p class="rz-kk-voll-nummer">{view.number}</p>
+          </>
+        )}
+        {view.kind === "number" && <p class="rz-kk-voll-nummer gross">{view.number}</p>}
+        {view.kind === "photo" &&
+          (url ? (
+            <img class="rz-kk-voll-foto" src={url} alt={p.card.name} />
+          ) : (
+            <p class="rz-kk-voll-text">{tr("cardPhotoMissing")}</p>
+          ))}
+        {view.kind === "app" && (
+          <>
+            <p class="rz-kk-voll-text gross">{tr("cardOpenApp", { name: p.card.name })}</p>
+            <p class="rz-kk-voll-text">{tr("cardOpenAppHint")}</p>
+          </>
+        )}
+        {view.kind === "empty" && <p class="rz-kk-voll-text">{tr("cardEmptyShow")}</p>}
+        {view.kind === "invalid" && (
+          <>
+            <p class="rz-kk-voll-nummer gross">{view.number}</p>
+            <p class="rz-kk-voll-text" role="status">
+              {reasonText(view.reason)}
+            </p>
+          </>
+        )}
+      </div>
+      {hasBoth(p.card) && (
+        <footer class="rz-kk-voll-fuss">
+          <button type="button" class="rz-kk-voll-knopf" onClick={() => setPhoto(!photo)}>
+            {photo ? tr("cardShowBarcode") : tr("cardShowPhoto")}
+          </button>
+        </footer>
+      )}
+    </div>
+  );
+}

@@ -14,6 +14,7 @@ import { AppOverview } from "./appOverview";
 import { SubPage } from "./subPages";
 import { blocksPageChange, type Page } from "./pages";
 import { usePlanUi } from "./planUi";
+import { useCardsUi } from "./cardsUi";
 import { usePageNav } from "./usePageNav";
 import { useCookingResume } from "./useCookingResume";
 import { useShoppingUi } from "./shoppingUi";
@@ -35,6 +36,7 @@ export function App(p: AppProps) {
   const lib = useLibrary({ recipes: p.recipes, list: p.list, search: p.start?.search });
   const { list, setList, search, setSearch, visible, byPath, originals, categories, lists, discarded } = lib;
   const planUi = usePlanUi();
+  const cardsUi = useCardsUi();
   const layers = useLayers(p, byPath);
   const { importOpen, setImportOpen, timersOpen, setTimersOpen, viewOpen, setViewOpen } = layers;
   const { whatsNew, attemptFor, setAttemptFor, dirty, editGuard } = layers;
@@ -87,6 +89,10 @@ export function App(p: AppProps) {
       ask: () => shoppingUi.setAsk(null),
       details: () => shoppingUi.setOpenRow(null),
       storesForm: () => storesUi.setForm(null),
+      cards: () => {
+        cardsUi.setShown(null);
+        cardsUi.setDialog(null);
+      },
     },
   });
   // The category the page "Settings" opens on: the preview's, or one a step of the guide pointed to; the list again after leaving.
@@ -95,11 +101,16 @@ export function App(p: AppProps) {
   useEffect(() => {
     if (page !== "settings") setSettingsCat(undefined);
   }, [page]);
-  // The page "Stores & prices" goes back to the page it was opened from (shopping list or settings).
-  const storesFrom = useRef<Page>("shopping");
+  // The pages "Stores & prices" and "Cards" go back to the page they were opened from (shopping list or settings): one place.
+  const origin = useRef<Partial<Record<Page, Page>>>({});
   const goTracked = (pg: Page) => {
-    if (pg === "stores" && page !== "stores") storesFrom.current = page;
+    if ((pg === "stores" || pg === "cards") && page !== pg) origin.current[pg] = page;
     return goPage(pg);
+  };
+  const leave = () => {
+    const back = origin.current[page] ?? "shopping";
+    if (back === "settings") setSettingsCat("shopping");
+    goPage(back);
   };
   const setup = useSetup({
     host: p.setup,
@@ -134,9 +145,10 @@ export function App(p: AppProps) {
     recipe: { open: !!openRecipe, close: () => setOpenPath(null) },
     shoppingUi,
     storesUi,
-    storesBack: storesFrom.current,
     openRowShown,
     planUi,
+    cardsUi,
+    leave,
     onClearSearch: () => setSearch(""),
     registerEscape: p.registerEscape,
   });
@@ -200,8 +212,9 @@ export function App(p: AppProps) {
             shoppingUi={shoppingUi}
             storesUi={storesUi}
             onPage={goTracked}
-            storesBack={storesFrom.current}
             planUi={planUi}
+            cardsUi={cardsUi}
+            onLeave={leave}
             onRecipe={setOpenPath}
             onCook={startCooking}
             onBack={() => goPage("overview")}

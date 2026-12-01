@@ -24,6 +24,7 @@ import { localStore } from "./localStore";
 import { LOCAL_KEYS } from "./localKeys";
 import type { GoTo } from "./ui/pages";
 import type { ShoppingEdit } from "./shoppingEdit";
+import type { CardEdit, CardResult } from "./cardsNote";
 import type { PlanEdit } from "./planEdit";
 import type { StoresEdit } from "./storesEdit";
 import type { StoresResult } from "./ui/storesUi";
@@ -45,6 +46,7 @@ export interface ViewState {
   shopping: string;
   plan: string;
   stores: string;
+  cards: string;
   start: AppProps["start"];
   goto: GoTo | undefined;
   renamed: { id: number; from: string; to: string } | undefined;
@@ -59,6 +61,7 @@ export interface ViewHost {
   editShopping: (edit: ShoppingEdit) => Promise<boolean>;
   editPlan: (edit: PlanEdit) => Promise<boolean>;
   editStores: (edit: StoresEdit) => Promise<StoresResult>;
+  editCards: (edit: CardEdit) => Promise<CardResult | undefined>;
   render: () => void;
   setEscape: (handle: EscapeHandler | null) => void;
 }
@@ -119,6 +122,17 @@ function listProps({ v, s, p }: Ctx) {
     onPlanEdit: (edit: PlanEdit) => v.editPlan(edit),
     onPlanShopping: (start: string) => void p.lists.planToShoppingList(start),
     onPlanExport: () => void p.lists.exportMealPlan(),
+    cards: {
+      text: s.cards,
+      onEdit: (edit: CardEdit) => v.editCards(edit),
+      conflict: p.lists.choice("cardsNote").conflict,
+      onChooseNote: (path: string) => void p.save({ cardsNote: path }),
+      onPhoto: (card: string, file: File) =>
+        p.cards.savePhoto(card, { name: file.name, type: file.type, size: file.size, read: () => file.arrayBuffer() }),
+      onPhotoDrop: (target: string) => p.cards.dropPhoto(target),
+      photoUrl: (target: string) => p.cards.photoUrl(target),
+      onOpenNote: () => void p.cards.openNote(),
+    },
   } satisfies Partial<AppProps>;
 }
 

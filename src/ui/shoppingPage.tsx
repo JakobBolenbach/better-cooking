@@ -24,6 +24,8 @@ export function ShoppingPage(p: {
   onOpenNote: () => void;
   /** Opens the page "Stores & prices". */
   onStores: () => void;
+  /** The link to the page Cards (unset: no link). */
+  onCards?: () => void;
   /** A notice about two notes for the list, shown under the title. */
   conflict?: ComponentChildren;
   onBack: () => void;
@@ -59,6 +61,11 @@ export function ShoppingPage(p: {
         <button type="button" class="rz-knopf rz-knopf-klein" onClick={p.onStores}>
           <Icon n="wagen" large={15} /> {tr("storesLink")}
         </button>
+        {p.onCards && (
+          <button type="button" class="rz-knopf rz-knopf-klein" aria-label={tr("cardsLinkLabel")} onClick={p.onCards}>
+            <Icon n="etikett" large={15} /> {tr("cardsLink")}
+          </button>
+        )}
       </div>
       <div class="rz-sr" role="status" aria-live="polite" aria-atomic="true">
         {edits.said}
