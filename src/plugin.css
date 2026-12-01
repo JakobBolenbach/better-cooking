@@ -4179,6 +4179,26 @@ settings:
   font-size: 13px;
   color: var(--k-akzent);
 }
+.rz-set-weitere {
+  margin-top: 28px;
+  border-top: 1px solid var(--k-linie);
+}
+.rz-set-weitere > summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--k-tinte);
+}
+.rz-set-weitere > summary::before {
+  content: "\25B8";
+  margin-right: 8px;
+}
+.rz-set-weitere[open] > summary::before {
+  content: "\25BE";
+}
 .rz-set-mehr p {
   margin: 4px 0 0;
 }

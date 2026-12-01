@@ -115,8 +115,12 @@ describe("the settings of the plan", () => {
       expect(r.hint).toBeTruthy();
     }
     expect(st.settings().shopMaxStores).toBe(2);
-    await commitSetting(spec("shopKmCost"), st, "0,45");
-    expect(st.settings().shopKmCost).toBe(0.45);
+    const km = spec("shopKmCost");
+    expect(km.more).toBe(true);
+    expect(await commitSetting(km, st, "0,5")).toEqual({ saved: true });
+    expect(st.settings().shopKmCost).toBe(0.5);
+    expect(spec("shopStoreCost").more).toBe(true);
+    expect(spec("shopMaxStores").more).toBeUndefined();
   });
 });
 

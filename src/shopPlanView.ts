@@ -69,6 +69,7 @@ export interface PlanView {
   travelCounted: boolean;
   /** Stores without distance, when travel is not counted. */
   noDistance: string[];
+  withDistance: number;
   missing: MissingView[];
   hints: HintView[];
   /** What one more store saves (atMost), or null. */
@@ -209,6 +210,7 @@ export function planView(result: ShopResult, input: PlanInput, req: ViewRequest)
     storeCost: plan.storeCost,
     travelCounted: result.travelCounted,
     noDistance: result.noDistance,
+    withDistance: result.withDistance,
     hints: result.hints.map((h) => hintView(h, input, req, s)),
     extraStoreSaving: result.extraStoreSaving,
     coversMissing: result.coversMissing,

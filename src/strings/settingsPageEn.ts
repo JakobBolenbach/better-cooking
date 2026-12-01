@@ -49,5 +49,6 @@ export const settingsPageEn: Record<keyof typeof settingsPageDe, string> = {
   briefWhatsNew: "Show a short hint on what is new after an update.",
   briefSetup: "Walk through the first-start guide once more.",
   settingsMore: "More",
+  settingsMoreGroup: "More settings",
   settingsMoreAbout: "More about {name}",
 };

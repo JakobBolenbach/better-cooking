@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 // The page "Shopping plan" (#238): plan per store with subtotals and total, the switch to chosen stores, the empty states and the writes it
 // does not do. Self-written notes.
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { act } from "preact/test-utils";
 import { h, render } from "preact";
 import { ShopPlanPage } from "../src/ui/shopPlanPage";
 import { useShopPlanUi } from "../src/ui/shopPlanUi";
 import { DEFAULTS } from "../src/settings";
+import { setLanguage } from "../src/i18n";
 import { useGuide } from "./setupHarness";
 
 const g = useGuide();
@@ -82,17 +83,47 @@ describe("page Shopping plan", () => {
 
   it("explains missing prices, and an empty list without a link", () => {
     mount(LIST, "## Lidl\n- Distance: 1 km\n");
-    expect(text()).toContain("No prices yet");
+    expect(text()).toContain("No prices yet. ");
+    expect(text()).not.toContain("itself");
+    expect(text()).not.toMatch(/Enter what costs/);
     mount("", STORES);
     expect(text()).toContain("Nothing open on your shopping list");
     expect(g.root.querySelector(".rz-leer button")).toBeNull();
   });
 });
 
+describe("page Shopping plan, empty texts", () => {
+  afterEach(() => setLanguage("en"));
+  it("says the prices will be fetched when nothing on the list has a usable price", () => {
+    mount("- [ ] Kaviar\n", STORES);
+    expect(text()).toContain("Nothing on your list has a usable price today. Possible reasons:");
+    expect(text()).toContain("app-only prices switched off");
+    expect(text()).not.toMatch(/fetched prices|Enter prices that fit/);
+  });
+  it("has German texts for no stores, no prices and no match", () => {
+    setLanguage("de");
+    mount(LIST, "");
+    expect(text()).toContain("Noch keine Läden. Trag auf „Läden & Preise“ die Läden ein");
+    mount(LIST, "## Lidl\n- Distance: 1 km\n");
+    expect(text()).toContain("Noch keine Preise. ");
+    mount("- [ ] Kaviar\n", STORES);
+    expect(text()).toContain("Mögliche Gründe: kein Preis, nur abgelaufene Angebote");
+    expect(text()).not.toContain("Preisabruf");
+  });
+});
+
 describe("page Shopping plan, notes", () => {
+  it("says nothing about distances when no store has one", () => {
+    mount(LIST, STORES.replace(/- Distance: \d km\n/g, ""));
+    expect(text()).not.toContain("No distances");
+    expect(text()).toContain("Total");
+  });
+
   it("says which distances are missing, what is cheaper elsewhere and asks for a store when none is picked", async () => {
     mount(LIST, STORES.replace("- Distance: 3 km\n", ""));
-    expect(text()).toContain("No distances: ranked by prices and per-store cost. No distance for: Aldi.");
+    expect(text()).toContain("Trip not counted: no distance is noted for Aldi");
+    expect(text()).toContain('"- Distance:" line');
+    expect(text()).not.toContain("No distances");
     await click(
       [...g.root.querySelectorAll<HTMLElement>("[role=radio]")].find((b) => /Only these/.test(b.textContent ?? "")),
     );

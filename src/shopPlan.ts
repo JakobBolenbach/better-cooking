@@ -125,6 +125,7 @@ export function planShopping(
     coversMissing: 0,
     travelCounted,
     noDistance,
+    withDistance: stores.length - noDistance.length,
     noPrices,
     leftOut,
     warnings,
