@@ -327,4 +327,46 @@ describe("the visible result of the AI (#264)", () => {
       vi.useRealTimers();
     }
   });
+  it("keeps one look when the answer comes late for a text that changed during a fast click's request", async () => {
+    vi.useFakeTimers();
+    try {
+      let answer: (r: { ok: true; items: string[] }) => void = () => {};
+      await mount(() => new Promise((res) => (answer = res)));
+      await type("hmm what could i possibly cook tonight");
+      const btn = g.button("Read with my AI");
+      await act(async () => void btn.click());
+      await type("I still have some tomatoes, half a pack of spaghetti and cream");
+      await act(async () => {
+        answer({ ok: true, items: ["ham"] });
+        for (let n = 0; n < 5; n++) await Promise.resolve();
+      });
+      expect(note()).toContain("changed");
+      expect(btn.className).toBe("rz-link");
+      await act(() => void vi.advanceTimersByTime(SETTLE_MS + 10));
+      expect(btn.className).toBe("rz-link");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it("keeps the link for a text the AI read when it is edited and restored within the resting time", async () => {
+    vi.useFakeTimers();
+    try {
+      await mount(ok(["ham"]));
+      const weak = "hmm what could i possibly cook tonight";
+      await type(weak);
+      await act(() => void vi.advanceTimersByTime(SETTLE_MS + 10));
+      await act(async () => {
+        g.button("Read with my AI").click();
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      await type(`${weak}!`);
+      await type(weak);
+      expect(g.button("Read with my AI").className).toBe("rz-link");
+      await act(() => void vi.advanceTimersByTime(SETTLE_MS + 10));
+      expect(g.button("Read with my AI").className).toBe("rz-link");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

@@ -55,9 +55,13 @@ export function useCookAiRead(read: CookRead | undefined, input: string, onFresh
   // The look that was shown when a request started: it stays while the request runs, so a focused button keeps its form.
   const [frozen, setFrozen] = useState<boolean | null>(null);
   const restsNow = input === settled;
+  // The text of the last click: its verdict was made at the click, so resting again never judges it a second time.
+  const clicked = useRef<string | null>(null);
   useEffect(() => {
     // Not while a request runs or the AI's reading is shown; a text that was cleared and typed again unchanged rests at once.
     if (busy || aiItems || !restsNow) return;
+    if (settled === clicked.current) return;
+    clicked.current = null;
     setWeak(settled.trim().length > 0 && isWeakReading(settled, haveItems(settled)));
   }, [settled, restsNow, typed, busy, aiItems]);
   useEffect(() => {
@@ -80,7 +84,9 @@ export function useCookAiRead(read: CookRead | undefined, input: string, onFresh
     }
     const asked = input;
     // The verdict is made for the text at the click, never later; the look stays until the request is over.
-    setFrozen(primary);
+    const look = primary;
+    clicked.current = asked;
+    setFrozen(look);
     setWeak(isWeakReading(asked, haveItems(asked)));
     setBusy(true);
     setNote("");
@@ -90,6 +96,9 @@ export function useCookAiRead(read: CookRead | undefined, input: string, onFresh
     setFrozen(null);
     // The text changed while the AI was reading: its answer belongs to the old text.
     if (asked !== current.current) {
+      // The verdict of the old text does not carry over: the look stays as it was until the new text rests.
+      clicked.current = null;
+      setWeak(look);
       setNote(tr("cookAiStale"));
       return;
     }
