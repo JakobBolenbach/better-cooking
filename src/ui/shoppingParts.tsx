@@ -4,7 +4,7 @@ import { useEffect, useRef } from "preact/hooks";
 import { rowKey, type ShoppingRow, type ShoppingView } from "../shoppingEdit";
 import type { ShoppingUi } from "./shoppingUi";
 import { Icon } from "./icons";
-import { AisleSwitch, SectionRows } from "./shoppingAisles";
+import { SectionRows, SortSwitch } from "./shoppingAisles";
 import { tr } from "../i18n";
 
 export function AddField(p: { draft: string; onDraft: (s: string) => void; onSubmit: () => void }) {
@@ -236,13 +236,13 @@ export function ShoppingList(p: {
           {tr("shoppingAllDone")}
         </p>
       )}
-      {view.open > 0 && <AisleSwitch on={ui.byAisle} onToggle={ui.setByAisle} />}
+      {view.open > 0 && <SortSwitch sort={ui.sort} onChange={ui.setSort} />}
       {view.groups.map((g) => {
         const titled = g.name !== undefined || named;
         return (
           <section key={g.name ?? ""} class="rz-ek-gruppe">
             {titled && <h2 class="rz-raster-titel">{g.name ?? tr("shoppingOther")}</h2>}
-            <SectionRows rows={g.rows} byAisle={ui.byAisle} level={titled ? "h3" : "h2"} row={row} />
+            <SectionRows rows={g.rows} sort={ui.sort} level={titled ? "h3" : "h2"} row={row} />
           </section>
         );
       })}

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// The shopping list page by category (#233): a switch (off by default, remembered per device), the open rows of each
+// The shopping list page by category (#233, #247): a sort control (category by default, A to Z, Z to A, remembered per device), the open rows of each
 // section under headings in the order of the walk through the store, and ticking and removing work as before.
 // Self-written lists.
 import { describe, expect, it, vi } from "vitest";
@@ -8,7 +8,7 @@ import { h, render } from "preact";
 import { ShoppingPage } from "../src/ui/shoppingPage";
 import { useState } from "preact/hooks";
 import { applyShoppingEdit, type ShoppingEdit } from "../src/shoppingEdit";
-import { useShoppingUi, readAisleSwitch } from "../src/ui/shoppingUi";
+import { useShoppingUi, readShoppingSort } from "../src/ui/shoppingUi";
 import type { LocalStore } from "../src/localStore";
 import { setLanguage } from "../src/i18n";
 import { useGuide } from "./setupHarness";
@@ -71,27 +71,54 @@ function Stateful(p: { text: string }) {
   });
 }
 const names = (scope: ParentNode) => [...scope.querySelectorAll(".rz-ek-name")].map((e) => e.textContent);
-const toggle = () => g.click("By category");
+const AZ = ["Äpfel", "Brötchen", "Milch", "Spaghetti", "Spülmittel", "Zeitschrift"];
+const choose = (label: string) => g.click(label);
+const pressed = () =>
+  [...g.root.querySelectorAll(".rz-ek-sortschalter button[aria-pressed=true]")].map((b) => b.textContent);
 
 describe("shopping list by category", () => {
-  it("is off by default and the page is as before", async () => {
+  it("starts by category and offers the three choices", async () => {
     await mount({ text: PLAIN });
-    expect(headings()).toEqual([]);
-    expect(names(g.root.querySelector(".rz-ek-gruppe")!)).toEqual([
-      "Spaghetti",
-      "Äpfel",
-      "Milch",
-      "Brötchen",
-      "Spülmittel",
-      "Zeitschrift",
+    expect(headings().length).toBeGreaterThan(0);
+    expect(pressed()).toEqual(["By category"]);
+    expect([...g.root.querySelectorAll(".rz-ek-sortschalter button")].map((b) => b.textContent)).toEqual([
+      "By category",
+      "A–Z",
+      "Z–A",
     ]);
-    expect(g.button("By category").getAttribute("aria-pressed")).toBe("false");
+    expect(g.root.querySelector(".rz-ek-sortschalter")?.getAttribute("aria-label")).toBe("Sort");
+  });
+
+  it("shows A to Z and Z to A as flat sorted lists without headings", async () => {
+    await mount({ text: PLAIN });
+    await choose("A–Z");
+    expect(headings()).toEqual([]);
+    expect(pressed()).toEqual(["A–Z"]);
+    expect(names(g.root.querySelector(".rz-ek-gruppe")!)).toEqual(AZ);
+    await choose("Z–A");
+    expect(pressed()).toEqual(["Z–A"]);
+    expect(names(g.root.querySelector(".rz-ek-gruppe")!)).toEqual([...AZ].reverse());
+    await choose("By category");
+    expect(headings().length).toBeGreaterThan(0);
+  });
+
+  it("sorts each store section on its own and leaves the done part alone", async () => {
+    await mount({ text: STORES });
+    await choose("A–Z");
+    const sections = [...g.root.querySelectorAll(".rz-ek-gruppe:not(.rz-ek-erledigt)")];
+    expect(sections.map((s) => names(s))).toEqual([
+      ["Äpfel", "Milch"],
+      ["Brot", "Butter", "Gurke", "Tomaten"],
+      ["Shampoo"],
+    ]);
+    await mount({ text: PLAIN });
+    await choose("Z–A");
+    await g.click("Done (1)");
+    expect(names(g.root.querySelector(".rz-ek-erledigt")!)).toEqual(["Brot"]);
   });
 
   it("shows the open rows under headings in the order of the walk, with the other items last", async () => {
     await mount({ text: PLAIN });
-    await toggle();
-    expect(g.button("By category").getAttribute("aria-pressed")).toBe("true");
     expect(headings()).toEqual([
       "Produce",
       "Bread & bakery",
@@ -113,7 +140,6 @@ describe("shopping list by category", () => {
 
   it("leaves checked rows where they are shown today, in the done part", async () => {
     await mount({ text: PLAIN });
-    await toggle();
     expect(g.root.querySelector(".rz-ek-erledigt")?.textContent).toContain("Done (1)");
     expect(g.root.querySelectorAll(".rz-ek-regal .erledigt")).toHaveLength(0);
     await g.click("Done (1)");
@@ -122,7 +148,6 @@ describe("shopping list by category", () => {
 
   it("groups inside each section of a store separately and keeps the section headings", async () => {
     await mount({ text: STORES });
-    await toggle();
     const sections = [...g.root.querySelectorAll(".rz-ek-gruppe:not(.rz-ek-erledigt)")];
     expect(sections.map((s) => s.querySelector(".rz-raster-titel")?.textContent ?? null)).toEqual([
       "Other",
@@ -139,20 +164,17 @@ describe("shopping list by category", () => {
 
   it("makes the headings real headings one level below the section heading", async () => {
     await mount({ text: STORES });
-    await toggle();
     expect(g.root.querySelectorAll("h3.rz-ek-regal-titel").length).toBe(6);
   });
 
   it("uses the page level for the headings when no section has a name", async () => {
     await mount({ text: PLAIN });
-    await toggle();
     expect(g.root.querySelectorAll("h2.rz-ek-regal-titel").length).toBe(6);
   });
 
   it("ticks and removes exactly the row that was clicked, as before", async () => {
     const onEdit = vi.fn(() => Promise.resolve(true));
     await mount({ text: PLAIN, onEdit });
-    await toggle();
     const milk = [...g.root.querySelectorAll<HTMLElement>(".rz-ek-zeile")].find((r) =>
       r.textContent?.includes("Milch"),
     )!;
@@ -167,7 +189,6 @@ describe("shopping list by category", () => {
 
   it("moves the focus to the next row as shown, not as written, after ticking or removing", async () => {
     await act(() => render(h(Stateful, { text: PLAIN }), g.root));
-    await toggle();
     const row = (label: string) =>
       [...g.root.querySelectorAll<HTMLElement>(".rz-ek-zeile")].find(
         (r) => r.querySelector(".rz-ek-name")?.textContent === label,
@@ -182,26 +203,80 @@ describe("shopping list by category", () => {
     );
   });
 
+  it("moves the focus to the row after the ticked one in each order", async () => {
+    const LIST = "# Shopping list\n\n- [ ] Zwiebeln\n- [ ] Milch\n- [ ] Apfel\n- [ ] Brot\n- [ ] Butter\n";
+    // Shown by category: Zwiebeln, Apfel, Brot, Milch, Butter; A–Z: Apfel, Brot, Butter, Milch, Zwiebeln;
+    // Z–A: Zwiebeln, Milch, Butter, Brot, Apfel. After Brot: Milch, Butter, Apfel.
+    for (const [mode, next] of [
+      ["By category", "Milch"],
+      ["A–Z", "Butter"],
+      ["Z–A", "Apfel"],
+    ]) {
+      render(null, g.root);
+      await act(() => render(h(Stateful, { text: LIST }), g.root));
+      await choose(mode);
+      const brot = [...g.root.querySelectorAll<HTMLElement>(".rz-ek-zeile")].find(
+        (r) => r.querySelector(".rz-ek-name")?.textContent === "Brot",
+      )!;
+      await act(async () => {
+        brot.querySelector<HTMLElement>(".rz-ek-haken")!.click();
+        await new Promise((r) => setTimeout(r, 0));
+      });
+      expect(document.activeElement?.closest(".rz-ek-zeile")?.querySelector(".rz-ek-name")?.textContent).toBe(next);
+    }
+  });
+
+  it("leaves several done rows in the order of the note under A to Z and Z to A", async () => {
+    const text = "# Shopping list\n\n- [ ] Milch\n- [x] Zwiebeln\n- [x] Brot\n- [x] Mehl\n";
+    for (const mode of ["By category", "A–Z", "Z–A"]) {
+      render(null, g.root);
+      await mount({ text });
+      await choose(mode);
+      await g.click("Done (3)");
+      expect(names(g.root.querySelector(".rz-ek-erledigt")!)).toEqual(["Zwiebeln", "Brot", "Mehl"]);
+    }
+  });
+
+  it("spells the sort names out for screen readers and labels the group visibly", async () => {
+    await mount({ text: PLAIN });
+    const chips = [...g.root.querySelectorAll(".rz-ek-sortschalter button")];
+    expect(chips.map((b) => b.getAttribute("aria-label"))).toEqual(["By category", "A to Z", "Z to A"]);
+    expect(g.root.querySelector(".rz-ek-sortschalter .rz-ek-fuer")?.textContent).toBe("Sort:");
+    setLanguage("de");
+    await mount({ text: PLAIN });
+    expect(g.root.querySelector(".rz-ek-sortschalter .rz-ek-fuer")?.textContent).toBe("Sortieren:");
+    expect([...g.root.querySelectorAll(".rz-ek-sortschalter button")].map((b) => b.getAttribute("aria-label"))).toEqual(
+      ["Nach Kategorie", "A bis Z", "Z bis A"],
+    );
+  });
+
   it("does not change the note: only the view differs", async () => {
     const onEdit = vi.fn(() => Promise.resolve(true));
     await mount({ text: PLAIN, onEdit });
-    await toggle();
-    await toggle();
+    await choose("A–Z");
+    await choose("By category");
     expect(onEdit).not.toHaveBeenCalled();
-    expect(headings()).toEqual([]);
   });
 
-  it("remembers the switch on the device and starts with it", async () => {
+  it("remembers the choice on the device and starts with it", async () => {
     const { s, api } = store();
     await mount({ text: PLAIN, store: api });
-    await toggle();
-    expect(s.save).toHaveBeenLastCalledWith(true);
-    await toggle();
-    expect(s.save).toHaveBeenLastCalledWith(false);
-    await toggle();
+    await choose("A–Z");
+    expect(s.save).toHaveBeenLastCalledWith("az");
+    await choose("Z–A");
+    expect(s.save).toHaveBeenLastCalledWith("za");
     render(null, g.root);
     await mount({ text: PLAIN, store: api });
-    expect(headings().length).toBeGreaterThan(0);
+    expect(pressed()).toEqual(["Z–A"]);
+    await choose("By category");
+    expect(s.save).toHaveBeenLastCalledWith("aisle");
+  });
+
+  it("starts by category after an update from the old switch, on or off", async () => {
+    for (const old of [true, false, "broken"]) {
+      await mount({ text: PLAIN, store: store(old).api });
+      expect(pressed()).toEqual(["By category"]);
+    }
   });
 
   it("works when the store fails", async () => {
@@ -214,30 +289,39 @@ describe("shopping list by category", () => {
       },
     };
     await mount({ text: PLAIN, store: broken });
-    expect(headings()).toEqual([]);
-    await toggle();
-    expect(headings().length).toBeGreaterThan(0);
+    expect(pressed()).toEqual(["By category"]);
+    await choose("A–Z");
+    expect(names(g.root.querySelector(".rz-ek-gruppe")!)).toEqual(AZ);
   });
 
-  it("is German in German, and offers no switch on an empty or finished list", async () => {
+  it("is German in German, and offers no sort control on an empty or finished list", async () => {
     setLanguage("de");
     await mount({ text: PLAIN });
-    await g.click("Nach Kategorie");
     expect(headings()).toContain("Obst & Gemüse");
     expect(headings()).toContain("Kühlregal");
+    expect(g.root.querySelector(".rz-ek-sortschalter")?.getAttribute("aria-label")).toBe("Sortieren");
+    await g.click("Z–A");
+    expect(headings()).toEqual([]);
     await mount({ text: "# Einkaufsliste\n\n- [x] Brot\n" });
-    expect(g.root.querySelector(".rz-ek-regalschalter")).toBeNull();
+    expect(g.root.querySelector(".rz-ek-sortschalter")).toBeNull();
     await mount({ text: "" });
-    expect(g.root.querySelector(".rz-ek-regalschalter")).toBeNull();
+    expect(g.root.querySelector(".rz-ek-sortschalter")).toBeNull();
   });
 });
 
-describe("readAisleSwitch", () => {
-  it("counts only an explicit on", () => {
-    expect(readAisleSwitch(undefined)).toBe(false);
-    expect(readAisleSwitch(store(null).api)).toBe(false);
-    expect(readAisleSwitch(store("yes").api)).toBe(false);
-    expect(readAisleSwitch(store(false).api)).toBe(false);
-    expect(readAisleSwitch(store(true).api)).toBe(true);
+describe("readShoppingSort", () => {
+  it("reads the mode, and everything else as category", () => {
+    expect(readShoppingSort(store("az").api)).toBe("az");
+    expect(readShoppingSort(store("za").api)).toBe("za");
+    expect(readShoppingSort(store("aisle").api)).toBe("aisle");
+    expect(readShoppingSort(undefined)).toBe("aisle");
+    for (const v of [null, "yes", false, true, 3]) expect(readShoppingSort(store(v).api)).toBe("aisle");
+    const broken: LocalStore = {
+      load: () => {
+        throw new Error("no storage");
+      },
+      save: () => undefined,
+    };
+    expect(readShoppingSort(broken)).toBe("aisle");
   });
 });

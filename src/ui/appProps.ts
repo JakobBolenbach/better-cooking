@@ -88,7 +88,7 @@ export interface AppProps extends SubPageProps {
   timers: TimerApi;
   /** Where the timer bubble's position is kept, per device (not in the synced settings); unset: not kept (issue #154). */
   timerBubble?: LocalStore;
-  /** Where "shopping list by category" is kept, per device (#233); unset: not kept. */
+  /** Where the shopping list order (category, A to Z, Z to A) is kept, per device (#233, #247); unset: not kept. */
   aisleStore?: LocalStore;
   /** One-time hint on the tap zones in cooking mode (issue #57). */
   tapHintSeen?: boolean;
