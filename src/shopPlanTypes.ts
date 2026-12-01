@@ -48,6 +48,8 @@ export interface PlanLine {
   unit?: string;
   pack?: string;
   packs?: number;
+  /** Grams the need in pieces was estimated at (typical piece weight), because the store only has prices by weight. */
+  estimated?: number;
   /** Seen more than the age in the settings ago (see priceOld in src/shopPrices.ts). */
   old: boolean;
 }

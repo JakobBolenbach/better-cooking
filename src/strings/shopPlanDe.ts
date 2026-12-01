@@ -56,6 +56,7 @@ export const shopPlanDe = {
   shopPlanFixPiece: "Trag einen Preis je Stück ein.",
   shopPlanFixWeight: "Trag einen Preis je kg oder l ein.",
   shopPlanFor: "Preis für {item}",
+  shopPlanEstimated: "≈ {amount} (geschätzt)",
   shopPlanNeed: "du brauchst {amount}",
   shopPlanOldNoDate: "alter Preis",
   shopPlanTotalMissingOne: "ohne 1 Artikel, der nicht im Plan ist",

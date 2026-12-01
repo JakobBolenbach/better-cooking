@@ -57,6 +57,7 @@ const lineOf = (it: ShopItem, p: NeedPrice): PlanLine => ({
   amount: it.amount,
   unit: it.unit,
   ...(p.packs !== undefined ? { pack: p.row.amount, packs: p.packs } : {}),
+  ...(p.estimated !== undefined ? { estimated: p.estimated } : {}),
   old: p.old,
 });
 
