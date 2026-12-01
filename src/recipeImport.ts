@@ -7,7 +7,8 @@ import { readPageLocally } from "./extraProperties";
 import { detectSource, type Detection } from "./source";
 import type { ImportResult, LocalMiss, Recipe } from "./types";
 import { CLAUDE_TOKEN_ID, GITHUB_TOKEN_ID, noRecipeDataMessage } from "./processor";
-import { importWithAi, translateWithAi } from "./aiImport";
+import { importWithAi, saveIdeaWithAi, translateWithAi } from "./aiImport";
+import type { Idea } from "./suggestAi";
 import { startJob } from "./jobStart";
 import { upsertJob } from "./improveJobs";
 import { importSocialPost } from "./socialStart";
@@ -38,6 +39,18 @@ export async function translateRecipe(
   );
   if (r.status === "fehler") return { ok: false, message: r.message };
   new Notice(tr("translated", { title: r.title }));
+  return { ok: true, path: r.path };
+}
+
+/** Saves a recipe idea of the own AI as a new recipe note (#249); returns its path. */
+export async function saveIdea(
+  p: BetterCookingPlugin,
+  idea: Idea,
+): Promise<{ ok: boolean; message?: string; path?: string }> {
+  const format = p.noteFormat();
+  const r = await saveIdeaWithAi(p.app, p.settings.folder, p.ai(), p.aiKey(), idea, p.extraProperties(format), format);
+  if (r.status === "fehler") return { ok: false, message: r.message };
+  new Notice(tr("cookIdeaSaved", { title: r.title }));
   return { ok: true, path: r.path };
 }
 

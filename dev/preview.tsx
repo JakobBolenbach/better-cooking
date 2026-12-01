@@ -6,7 +6,7 @@
 // URL parameters: ?lang=en&notizen=de&theme=dunkel&palette=obsidian|calm&rezept=<Name>&kochen=1&import=1&suche=…&versuch=1&leer=1&ordnerfehlt=1&auftrag=1&erstefassung=1
 // Obsidian mobile: ?mobil=1 (header, navigation bar over the view), &sicher=47,34,0,0 (safe areas top, bottom, left, right),
 // ?einkauf=1 opens the shopping list page with an example list (einkauf=leer: empty list; add sort=az or sort=za for the sorted list; category is the default), ?plan=1 the meal plan page (plan=leer: empty plan).
-// ?zuhause=1 opens "What can I cook?" (#198); ?zuhause=1&ki=1 shows its button "Read with my AI" (#249).
+// ?zuhause=1 opens "What can I cook?" (#198); ?zuhause=1&ki=1 shows its button "Read with my AI" and "Ideas from your AI" (#249).
 // &tastatur=1 (on-screen keyboard while a text field has focus); ?statusleiste=1 (status bar of the desktop).
 import { h, render } from "preact";
 import fixture from "bc-fixture";
@@ -38,6 +38,7 @@ import { Chime } from "../src/timerSound";
 import { isRinging } from "../src/timers";
 import { BUBBLE_KEY } from "../src/timerBubble";
 import { createResume } from "../src/cookingResume";
+import { previewIdeas } from "./previewIdeas";
 import { haveItems } from "../src/haveText";
 import { previewDelete } from "./previewDelete";
 import { previewEdit } from "./previewEdit";
@@ -487,6 +488,8 @@ function renderPreview() {
               ),
             )
         : undefined,
+      // ?ki=1: "Ideas from your AI" too (fake ideas, three per click; "Save as recipe" adds a note; ?ki=fehler fails).
+      cookIdeas: q.has("ki") ? previewIdeas(q.get("ki") === "fehler", () => texts, renderPreview) : undefined,
       // No AI in the preview: copy the recipe as a "translation" so the language switch can be tried.
       onTranslate: (path: string, language: string) => {
         const name = path.replace(/^.*\//, "").replace(/\.md$/, "");

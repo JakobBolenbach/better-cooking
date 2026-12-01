@@ -1,0 +1,50 @@
+// Fake "Ideas from your AI" for the preview (?zuhause=1&ki=1, #249): the preview has no AI. Three ideas per click,
+// "Save as recipe" adds a note marked as made by the AI (no source address); ?ki=fehler fails like an HTTP error.
+import type { CookIdeasApi } from "../src/ui/cookIdeas";
+
+const POOL = [
+  [
+    "Creamy tomato spaghetti",
+    "Spaghetti in a quick tomato and cream sauce.",
+    ["spaghetti", "tomatoes", "cream"],
+    ["basil", "salt"],
+  ],
+  ["Tomato cream soup", "A smooth soup, ready in twenty minutes.", ["tomatoes", "cream"], ["onion", "vegetable stock"]],
+  ["Baked spaghetti", "Spaghetti with a cheesy crust from the oven.", ["spaghetti", "cream"], ["cheese", "pepper"]],
+  ["Pasta with garlic and oil", "The simplest pasta there is.", ["spaghetti"], ["garlic", "olive oil", "chili"]],
+  ["Tomato salad", "Fresh, with a little cream dressing.", ["tomatoes", "cream"], ["onion", "vinegar"]],
+  ["Spaghetti frittata", "Leftover spaghetti turned into a cake.", ["spaghetti"], ["eggs", "parmesan"]],
+] as const;
+
+const later = <T>(v: T) => new Promise<T>((r) => window.setTimeout(() => r(v), 700));
+
+export function previewIdeas(fail: boolean, texts: () => Map<string, string>, rerender: () => void): CookIdeasApi {
+  let next = 0;
+  return {
+    suggest: (_items, given) =>
+      later(
+        fail
+          ? { ok: false as const, message: "The AI answered with an error (HTTP 429). Try again later." }
+          : {
+              ok: true as const,
+              ideas: POOL.filter(([t]) => !given.includes(t))
+                .slice(0, 3)
+                .map(([title, description, uses, missing]) => ({
+                  title,
+                  description,
+                  uses: [...uses],
+                  missing: [...missing],
+                })),
+            },
+      ),
+    save: (idea) => {
+      const path = `Recipes/${idea.title}.md`;
+      texts().set(
+        path,
+        `---\ntyp: rezept\nstatus: ausprobieren\nquelle:\nimport_weg: ai\n---\n# ${idea.title}\n\n${idea.description}\n\n## Zutaten\n${[...idea.uses, ...idea.missing].map((i) => `- ${i}`).join("\n")}\n\n## Schritte\n1. Cook it (${++next}).\n`,
+      );
+      rerender();
+      return later({ ok: true, path });
+    },
+  };
+}

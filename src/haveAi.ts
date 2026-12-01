@@ -28,12 +28,12 @@ export function haveMaterial(text: string): string {
 }
 
 /** The text cut to `max` characters, never ending on half of a surrogate pair. */
-const cut = (text: string, max: number) => text.slice(0, max).replace(/[\ud800-\udbff]$/, "");
+export const cut = (text: string, max: number) => text.slice(0, max).replace(/[\ud800-\udbff]$/, "");
 
 const MAX_NAME = 40;
 
 /** One name of the answer as plain text: no markup, no control characters, one line, short; empty if nothing is left. */
-function cleanName(x: unknown): string {
+export function cleanName(x: unknown): string {
   if (typeof x !== "string") return "";
   return cut(
     x
