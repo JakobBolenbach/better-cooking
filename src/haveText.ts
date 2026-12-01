@@ -305,8 +305,11 @@ function clausePieces(clause: string, out: Piece[]): void {
       // that is still true ("sind noch Eier und Butter, Milch ist alle"); a bare list stays one ("Eier und Milch ist
       // alle", as spoken) and so does a summing-up word ("beides ist alle"). "Sind alle" and "fehlen" always reach back.
       const anchored = out.slice(start).some((p) => (p.possession || p.stated) && !p.out);
-      const reach = !(singular && anchored && !summary);
-      for (let j = out.length - 1; reach && j >= start && !standsApart(out, j, out.length, start, joined); j--)
+      // An "und" piece in the singular ("Eier, Milch und Butter ist alle") is part of a list and stays conservative: it
+      // reaches over every piece of the clause, also over statements, rather than count something falsely as there.
+      const own = singular && anchored && !summary && !joined;
+      const listed = singular && joined && !summary;
+      for (let j = out.length - 1; !own && j >= start && (listed || !standsApart(out, j, out.length, start, joined)); j--)
         out[j].out = true;
       // The same thing named in an earlier clause ("... mit Milch kochen, aber Milch ist alle") is gone too.
       if (named) for (const p of out) if (fold(nameIn(p.text)) === fold(nameIn(text))) p.out = true;
