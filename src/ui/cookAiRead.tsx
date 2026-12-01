@@ -1,0 +1,90 @@
+// "What can I cook?": the part of "Read with my AI" (#249, #264): the state of the AI's reading, the request on a click,
+// the button and the visible result line under it. The page (src/ui/cookPage.tsx) keeps the text and the chips.
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { compareReadings, isWeakReading, readingKey, readingLine } from "../haveCompare";
+import { haveItems } from "../haveText";
+import { tr } from "../i18n";
+
+/** The own AI reads a text: the ingredients on hand, or a message in the UI language. */
+export type CookRead = (text: string) => Promise<{ ok: true; items: string[] } | { ok: false; message: string }>;
+
+/** How long the text rests before the button is judged (typing a sentence must not make it jump between two looks). */
+export const SETTLE_MS = 700;
+
+/** `value` after it has stayed the same for `ms`. */
+function useSettled(value: string, ms: number): string {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    const t = window.setTimeout(() => setSettled(value), ms);
+    return () => window.clearTimeout(t);
+  }, [value, ms]);
+  return settled;
+}
+
+export interface CookAiState {
+  /** What the AI read (replaces the reading of the text until the text really changes); null without a reading. */
+  aiItems: string[] | null;
+  /** The keys of the chips the AI added to the plugin's reading, to mark them. */
+  aiAdded: ReadonlySet<string>;
+  /** The visible line under the button: what the AI read differently, or why nothing happened (also for screen readers). */
+  note: string;
+  error: string;
+  busy: boolean;
+  /** The button is the main one: the plugin's own reading of the text (once it rests) finds nothing or looks weak. */
+  primary: boolean;
+  /** To call when the text changed (a different text, not the same one again). */
+  textChanged: (text: string) => void;
+  readWithAi: () => Promise<void>;
+}
+
+/** The state of the AI's reading for the text `input`; `onFresh` is called when a new reading of the AI replaces the chips. */
+export function useCookAiRead(read: CookRead | undefined, input: string, onFresh: () => void): CookAiState {
+  const [aiItems, setAiItems] = useState<string[] | null>(null);
+  const [aiAdded, setAiAdded] = useState<ReadonlySet<string>>(new Set());
+  const [note, setNote] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  // The text as it is now, for an answer that arrives later.
+  const current = useRef(input);
+  current.current = input;
+  const typed = input.trim().length > 0;
+  const settled = useSettled(input, SETTLE_MS);
+  // Never for an empty field (a click there only gives a hint), and not while the AI's reading is shown.
+  const primary = useMemo(
+    () => typed && !aiItems && settled.trim().length > 0 && isWeakReading(settled, haveItems(settled)),
+    [typed, aiItems, settled],
+  );
+  const textChanged = (text: string) => {
+    // The note stays until something new happens (a click, an empty field), so it can be read while typing goes on.
+    setNote((n) => (!text.trim() ? "" : aiItems ? tr("cookAiReset") : n === tr("cookAiEmpty") ? "" : n));
+    setAiItems(null);
+    setAiAdded(new Set());
+    setError("");
+  };
+  const readWithAi = async () => {
+    if (!read || busy) return;
+    if (!typed) {
+      setNote(tr("cookAiEmpty"));
+      return;
+    }
+    setBusy(true);
+    setNote("");
+    setError("");
+    const asked = input;
+    const r = await read(asked).catch(() => ({ ok: false as const, message: tr("cookAiFailed") }));
+    setBusy(false);
+    // The text changed while the AI was reading: its answer belongs to the old text.
+    if (asked !== current.current) {
+      setNote(tr("cookAiStale"));
+      return;
+    }
+    if (r.ok) {
+      const diff = compareReadings(haveItems(asked), r.items);
+      setAiItems(r.items);
+      setAiAdded(new Set(diff.added.map(readingKey)));
+      onFresh();
+      setNote(readingLine(diff));
+    } else setError(r.message);
+  };
+  return { aiItems, aiAdded, note, error, busy, primary, textChanged, readWithAi };
+}

@@ -21,7 +21,11 @@ const NAMES: Record<Lang, { language: string; example: string; keep: string }> =
   },
 };
 
-/** The instructions for the answer in the language of the app (#264): names in that language, as the recipes are written. */
+/**
+ * The instructions for the answer (#264): the names stay in the language of the text (the recipes are matched in their own
+ * language, a translation would lose matches); `lang`, the language of the notes, is the fallback for a mixed or unclear
+ * text and the language of the example.
+ */
 export function haveInstructions(lang: Lang): string {
   const n = NAMES[lang];
   return [
@@ -31,8 +35,8 @@ export function haveInstructions(lang: Lang): string {
     "ingredients from. Your only task is the list below.",
     "",
     `Answer with one JSON object and nothing else: ${n.example}.`,
-    `List the ingredients the person has, each once, as a generic name in ${n.language} (singular, no amount, no`,
-    `packaging, no brand, no preparation), also when the text is in another language: translate the names into ${n.language}.`,
+    "List the ingredients the person has, each once, as a generic name (singular, no amount, no packaging, no brand,",
+    `no preparation) in the language of the text. Do not translate; if the language is mixed or unclear, use ${n.language}.`,
     `Keep the words that make another ingredient: ${n.keep}.`,
     "Leave out everything that is not at home: what the person says they do not have, are out of, cannot use, need, want",
     "to buy, are missing or only want to cook. Do not add ingredients, do not guess what might be in a kitchen and do not",

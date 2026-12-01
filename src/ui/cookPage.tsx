@@ -7,22 +7,22 @@
 // stored; the text leaves the device only on that click. Part of the UI from src/ui/App.tsx (Preact), without Obsidian.
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { cookWithItems, prepareRecipes, type CookMatch } from "../cookFromHome";
-import { compareReadings, isWeakReading, readingKey, readingLine } from "../haveCompare";
+import { readingKey } from "../haveCompare";
 import { haveItems, isLoose } from "../haveText";
 import { tr } from "../i18n";
 import type { RecipeView } from "../types";
 import { Icon } from "./icons";
 import { PageTitle } from "./pageTitle";
 import { CookIdeas, type CookIdeasApi } from "./cookIdeas";
+import { useCookAiRead, type CookRead } from "./cookAiRead";
+
+export type { CookRead };
 
 /** How many results the page shows; the count above them says when there are more. */
 const SHOWN = 30;
 
 /** One shopping per recipe and what was missing: new input that changes what is missing offers it again. */
 const shopKey = (m: CookMatch) => `${m.path}\n${m.skip.join(",")}`;
-
-/** The own AI reads a text: the ingredients on hand, or a message in the UI language. */
-export type CookRead = (text: string) => Promise<{ ok: true; items: string[] } | { ok: false; message: string }>;
 
 export function CookPage(p: {
   /** The recipes to choose from: originals, no translations. */
@@ -38,18 +38,11 @@ export function CookPage(p: {
   const [input, setInput] = useState("");
   const [shopped, setShopped] = useState<ReadonlySet<string>>(new Set());
   const [said, setSaid] = useState("");
-  // What the AI read (replaces the reading of the text until the text changes) and the chips the user took away.
-  const [aiItems, setAiItems] = useState<string[] | null>(null);
+  // The chips the user took away; what the AI read is in `ai`.
   const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set());
-  // The visible line under the button: what the AI read differently, or why nothing happened (also for screen readers).
-  const [aiNote, setAiNote] = useState("");
-  // The keys of the chips the AI added to the plugin's reading, to mark them.
-  const [aiAdded, setAiAdded] = useState<ReadonlySet<string>>(new Set());
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  // The text as it is now, for an answer that arrives later; and where the focus goes after a chip was taken away.
-  const current = useRef(input);
-  current.current = input;
+  const ai = useCookAiRead(p.read, input, () => setRemoved(new Set()));
+  const { aiItems, aiAdded } = ai;
+  // Where the focus goes after a chip was taken away.
   const field = useRef<HTMLTextAreaElement>(null);
   const page = useRef<HTMLDivElement>(null);
   const chipList = useRef<HTMLUListElement>(null);
@@ -57,8 +50,6 @@ export function CookPage(p: {
   const prepared = useMemo(() => prepareRecipes(p.recipes), [p.recipes]);
   const local = useMemo(() => haveItems(input), [input]);
   const read = aiItems ?? local;
-  // The button is the main one only where the plugin's own reading looks weak; otherwise a quiet link.
-  const weak = isWeakReading(input, local);
   const items = useMemo(() => read.filter((i) => !removed.has(i.toLowerCase())), [read, removed]);
   // Words typed without a separator are also tried one by one (only for the reading of the text, never for the AI's list).
   const loose = !aiItems && removed.size === 0 && isLoose(input, read);
@@ -92,9 +83,7 @@ export function CookPage(p: {
     // An input event without a change (the same text pasted over itself) keeps the AI's reading.
     if (text === input) return;
     setInput(text);
-    setAiNote(aiItems ? tr("cookAiReset") : "");
-    setAiItems(null);
-    setError("");
+    ai.textChanged(text);
   };
   // A chip taken away is forgotten once its word is no longer in the reading.
   useEffect(() => {
@@ -113,31 +102,6 @@ export function CookPage(p: {
     const title = page.current?.querySelector<HTMLElement>("#rz-da-ideen-titel");
     title?.scrollIntoView({ block: "start" });
     title?.focus();
-  };
-  const readWithAi = async () => {
-    if (!p.read || busy) return;
-    if (!typed) {
-      setAiNote(tr("cookAiEmpty"));
-      return;
-    }
-    setBusy(true);
-    setAiNote("");
-    setError("");
-    const asked = input;
-    const r = await p.read(asked).catch(() => ({ ok: false as const, message: tr("cookAiFailed") }));
-    setBusy(false);
-    // The text changed while the AI was reading: its answer belongs to the old text.
-    if (asked !== current.current) {
-      setAiNote(tr("cookAiStale"));
-      return;
-    }
-    if (r.ok) {
-      const diff = compareReadings(haveItems(asked), r.items);
-      setAiItems(r.items);
-      setAiAdded(new Set(diff.added.map(readingKey)));
-      setRemoved(new Set());
-      setAiNote(readingLine(diff));
-    } else setError(r.message);
   };
   return (
     <div class="rz-uebersicht rz-da" ref={page}>
@@ -188,12 +152,12 @@ export function CookPage(p: {
         <div class="rz-da-ki">
           <button
             type="button"
-            class={weak && !aiItems ? "rz-knopf rz-knopf-haupt rz-knopf-klein" : "rz-link"}
-            aria-disabled={busy}
+            class={ai.primary ? "rz-knopf rz-knopf-haupt rz-knopf-klein" : "rz-link"}
+            aria-disabled={ai.busy}
             aria-describedby="rz-da-ki-hinweis"
-            onClick={() => void readWithAi()}
+            onClick={() => void ai.readWithAi()}
           >
-            {busy ? tr("cookAiReading") : tr("cookAiRead")}
+            {ai.busy ? tr("cookAiReading") : tr("cookAiRead")}
           </button>
           <span id="rz-da-ki-hinweis" class="rz-leise">
             {tr("cookAiNote")}
@@ -202,12 +166,12 @@ export function CookPage(p: {
       )}
       {p.read && (
         <p class="rz-da-ki-ergebnis" role="status">
-          {aiNote}
+          {ai.note}
         </p>
       )}
-      {error && (
+      {ai.error && (
         <p class="rz-da-fehler" role="alert">
-          {error}
+          {ai.error}
         </p>
       )}
       <p class="rz-da-zahl" role="status">

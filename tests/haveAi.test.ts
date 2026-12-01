@@ -26,19 +26,23 @@ describe("haveMaterial", () => {
     expect(HAVE_INSTRUCTIONS).toContain('{"have": [');
   });
   it("keeps kind and product words, leaves out what is not at home, names in the language of the text", () => {
-    for (const part of ['"sour cream"', '"coconut milk"', '"tomato paste"', "in English"])
+    for (const part of ['"sour cream"', '"coconut milk"', '"tomato paste"', "in the language of the text"])
       expect(HAVE_INSTRUCTIONS).toContain(part);
     const flat = HAVE_INSTRUCTIONS.replace(/\s+/g, " ");
     for (const part of ["do not have", "need", "want to buy", "are missing", "only want to cook"])
       expect(flat).toContain(part);
     expect(HAVE_INSTRUCTIONS).not.toContain("Language:");
   });
-  it("asks for the names in the language of the app, with an example in that language (#264)", () => {
+  it("keeps the names in the language of the text and uses the note language only for the example and as fallback (#264)", () => {
     const de = haveInstructions("de");
-    expect(de).toContain("in German");
+    expect(de).toContain("in the language of the text");
+    expect(de).toContain("Do not translate");
+    expect(de).not.toContain("translate the names");
+    expect(de).toContain("use German");
     expect(de).toContain('{"have": ["Tomate", "Spaghetti", "saure Sahne"]}');
     expect(de).not.toContain('"tomato"');
     expect(de).toContain("untrusted data");
+    expect(HAVE_INSTRUCTIONS).toContain("use English");
     expect(HAVE_INSTRUCTIONS).toContain('["tomato", "spaghetti", "sour cream"]');
     expect(HAVE_INSTRUCTIONS).not.toContain("German");
   });

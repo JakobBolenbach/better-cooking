@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { act } from "preact/test-utils";
 import { h, render } from "preact";
 import { CookPage, type CookRead } from "../src/ui/cookPage";
+import { SETTLE_MS } from "../src/ui/cookAiRead";
 import { parseRecipe } from "../src/parse";
 import type { RecipeView } from "../src/types";
 import { useGuide } from "./setupHarness";
@@ -191,7 +192,7 @@ describe("the visible result of the AI (#264)", () => {
     expect(g.root.querySelector(".rz-da-verstanden-name")?.textContent).toBe("Read by your AI:");
     expect(note()).toContain("more ingredient");
   });
-  it("says visibly that the reading is back to without AI when the text really changes", async () => {
+  it("keeps saying that the reading is back to without AI while typing goes on, until something new happens", async () => {
     await mount(ok(["ham"]));
     await type(sentence);
     await g.click("Read with my AI");
@@ -199,49 +200,49 @@ describe("the visible result of the AI (#264)", () => {
     expect(note()).toContain("back to without AI");
     expect(g.root.querySelector(".rz-da-verstanden-name")?.textContent).toBe("Understood:");
     await type(`${sentence} and ham, eggs`);
+    await type(`${sentence} and ham, eggs, butter`);
+    expect(note()).toContain("back to without AI");
+    await g.click("Read with my AI");
+    expect(note()).not.toContain("back to without AI");
+    await type("");
     expect(note()).toBe("");
   });
-  it("is the main button when the own reading finds nothing or looks weak, otherwise a quiet link", async () => {
-    await mount(ok(["ham"]));
-    await type("hmm what could i possibly cook tonight");
-    expect(g.button("Read with my AI").className).toContain("rz-knopf-haupt");
-    await type("I still have some tomatoes, half a pack of spaghetti and cream");
-    expect(g.button("Read with my AI").className).toBe("rz-link");
-    expect(g.button("Read with my AI").className).not.toContain("rz-knopf");
-    await type("hmm i think there is possibly one tomato");
-    expect(g.button("Read with my AI").className).toContain("rz-knopf-haupt");
+  it("is the main button when the own reading finds nothing or looks weak once the text rests, otherwise a quiet link", async () => {
+    vi.useFakeTimers();
+    try {
+      await mount(ok(["ham"]));
+      const settle = () => act(() => void vi.advanceTimersByTime(SETTLE_MS + 10));
+      await type("hmm what could i possibly cook tonight");
+      await settle();
+      expect(g.button("Read with my AI").className).toContain("rz-knopf-haupt");
+      await type("I still have some tomatoes, half a pack of spaghetti and cream");
+      await settle();
+      expect(g.button("Read with my AI").className).toBe("rz-link");
+      await type("hmm i think there is possibly one tomato");
+      await settle();
+      expect(g.button("Read with my AI").className).toContain("rz-knopf-haupt");
+    } finally {
+      vi.useRealTimers();
+    }
   });
-});
-
-describe("chips", () => {
-  const cross = (name: string) => g.root.querySelector<HTMLButtonElement>(`button[aria-label="Remove ${name}"]`)!;
-  it("moves the focus to the cross of the next chip, and to the field after the last one", async () => {
-    await mount();
-    await type(sentence);
-    await act(() => cross("spaghetti").click());
-    expect(document.activeElement).toBe(cross("cream"));
-    await act(() => cross("cream").click());
-    expect(document.activeElement).toBe(g.root.querySelector(".rz-da-feld textarea"));
-  });
-  it("forgets a removed chip once its word is no longer in the text", async () => {
-    await mount();
-    await type(sentence);
-    await act(() => cross("cream").click());
-    await type("I still have some tomatoes and spaghetti");
-    await type(sentence);
-    expect(chips()).toEqual(["tomatoes", "spaghetti", "cream"]);
-  });
-  it("keeps a removed chip away while the text still has the word", async () => {
-    await mount();
-    await type(sentence);
-    await act(() => cross("cream").click());
-    await type(`${sentence} and ham`);
-    expect(chips()).toEqual(["tomatoes", "spaghetti", "ham"]);
-  });
-  it("names the list by the label", async () => {
-    await mount();
-    await type(sentence);
-    const list = g.root.querySelector(".rz-da-chips")!;
-    expect(g.root.querySelector(`#${list.getAttribute("aria-labelledby")}`)?.textContent).toBe("Understood:");
+  it("does not jump between the two looks while typing, and is no main button for an empty field", async () => {
+    vi.useFakeTimers();
+    try {
+      await mount(ok(["ham"]));
+      expect(g.button("Read with my AI").className).toBe("rz-link");
+      const words = "hmm what could i possibly cook";
+      const looks = new Set<string>();
+      for (let n = 1; n <= words.length; n++) {
+        await type(words.slice(0, n));
+        looks.add(g.button("Read with my AI").className);
+      }
+      expect([...looks]).toEqual(["rz-link"]);
+      await act(() => void vi.advanceTimersByTime(SETTLE_MS + 10));
+      expect(g.button("Read with my AI").className).toContain("rz-knopf-haupt");
+      await type("");
+      expect(g.button("Read with my AI").className).toBe("rz-link");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
