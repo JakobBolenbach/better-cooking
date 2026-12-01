@@ -54,7 +54,7 @@ Ideas, one line each. The number is the place to discuss.
 ### Features for users
 
 - Calendar integration for the meal plan, not only an exported file (#67).
-- Shopping lists per store with price comparison; sections per store exist, prices do not (#12).
+- Shopping plan: a price book in a note "Stores", a planner for the cheapest set of at most 3 stores, loyalty cards in a synced note, prices from receipt and flyer photos and from retailers' own pages, in stages ([ADR 0012](adr/0012-shopping-stores-prices-offers-cards.md), #238, #12). A flyer catalog page comes later, for the app.
 - Real phone timers that ring with a locked screen, through iOS Shortcuts or Android (#122).
 - Step images from the video: a processor returns a still per step, shown under the steps (#172).
 - PDF export on mobile without the print dialog (no issue yet).

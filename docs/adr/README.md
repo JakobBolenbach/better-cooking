@@ -30,4 +30,4 @@ Template:
 | [0008](0008-record-how-a-recipe-was-read.md)          | Record how a recipe was read                       | Accepted           |
 | [0009](0009-ingredients-per-step.md)                  | Ingredients per step are written explicitly        | Accepted           |
 | [0010](0010-agpl-with-a-commercial-license-option.md) | AGPL-3.0 with a commercial license option          | Accepted           |
-| [0012](0012-shopping-stores-prices-offers-cards.md)   | Shopping: stores, prices, offers and loyalty cards | Proposed           |
+| [0012](0012-shopping-stores-prices-offers-cards.md)   | Shopping: stores, prices, offers and loyalty cards | Accepted           |
