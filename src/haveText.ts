@@ -99,7 +99,7 @@ const trimmed = (t: string) => t.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ""
 /**
  * The ingredient name of a piece: its words up to the first preposition or word of use ("Tomaten aus der Dose",
  * "Tortellini mit Spinat", "beef for the burgers"; one in front is dropped), without sentence, amount, packaging and
- * deciding words. The end is found on the words as they are, before any is dropped. `stopAtMarker`: it also ends at a
+ * deciding words and closing words ("mir", "too", "komplett"). The end is found on the words as they are, before any is dropped. `stopAtMarker`: it also ends at a
  * negation, a need or a conjunction ("chicken if I have no rice").
  */
 function nameIn(text: string, stopAtMarker = false): string {
@@ -117,7 +117,7 @@ function nameIn(text: string, stopAtMarker = false): string {
     if (stopAtMarker && (CONJUNCTION.has(w) || NEGATORS.has(w) || NEED.has(w) || WITHOUT.has(w) || MISSING.has(w)))
       break;
     const unit = UNIT_WORDS.has(w) && !(i === tokens.length - 1 && NOUN_UNITS.has(w));
-    if (MARKERS.has(w) || SENTENCE.has(w) || AMOUNT.has(w) || NUMBER.test(trimmed(t)) || unit) {
+    if (MARKERS.has(w) || SENTENCE.has(w) || CLOSERS.has(w) || AMOUNT.has(w) || NUMBER.test(trimmed(t)) || unit) {
       measured = true;
     } else {
       measured = false;
@@ -164,14 +164,15 @@ function standsApart(
 }
 
 /**
- * Does the piece say its marker first or close it in a statement of its own ("mir fehlt Mehl", "Milch fehlt mir", "the
- * milk is gone too")? Then the "gone" is about that piece alone. A marker at the very end ("Milch fehlt") is not.
+ * Does a name or a closing word stand after the marker ("mir fehlt Mehl", "Milch fehlt mir", "the milk is gone too")?
+ * Then the piece is a statement of its own and the "gone" is about it alone. A marker at the very end ("Milch fehlt") is
+ * not; and a closing word in front of it ("ist leider alle") does not count, which reads cautiously: more is gone.
  */
 function closesItself(text: string, at: number): boolean {
   if (at < 0) return false;
   const after = tokensOf(text).slice(at + 1);
   const words = after.map(wordOf).filter(Boolean);
-  return words.length > 0 && words.every((w) => CLOSERS.has(w)) ? true : nameIn(after.join(" ")) !== "";
+  return words.length > 0 && (words.every((w) => CLOSERS.has(w)) || nameIn(after.join(" ")) !== "");
 }
 
 /** "Gone" without a name ("das ist alle", "it's gone"): the last named piece before it, also in an earlier clause. */

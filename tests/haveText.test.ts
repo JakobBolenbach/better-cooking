@@ -243,6 +243,16 @@ describe("gone drops only the piece it is about (#265)", () => {
     ["Ich habe Eier, Butter, Milch fehlt uns komplett", ["Eier", "Butter"]],
     ["I have eggs, butter, milk is gone unfortunately", ["eggs", "butter"]],
     ["Ich habe Eier, Butter, Milch fehlt", ["Eier"]],
+    // A closing word is no name: it neither makes a name nor lets a "gone" count something as there.
+    ["I had chicken but it's gone too", []],
+    ["Ich hatte noch Hackfleisch, aber das ist komplett alle", []],
+    ["Was kann ich mit Eiern und Milch kochen, aber Milch fehlt mir", ["Eiern"]],
+    ["Ich habe Mehl, mir fehlt Zucker", ["Mehl"]],
+    // Where the closing word stands decides how far "gone" reaches; a word in front of the marker keeps the
+    // cautious reading (an item too few, never one too many).
+    ["Ich habe Eier, Butter, Milch ist leider alle", ["Eier"]],
+    ["Ich habe Eier, Butter, Milch ist alle leider", ["Eier", "Butter"]],
+    ["I have eggs, butter, the milk is also gone", ["eggs"]],
     ["Butter ist alle", []],
   ])("%s", (text, items) => {
     expect(haveItems(text)).toEqual(items);
