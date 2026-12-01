@@ -181,4 +181,21 @@ describe("the picture rows follow the address (ADR 0013, #267)", () => {
     await draw(b.ctx, "aiProvider").controls[0].fire("anthropic");
     expect(b.calls.redraw).toBe(1);
   });
+
+  it("a picture row changed in the same tab does not redraw it, and the address change afterwards still does (the rows show the old choice otherwise)", async () => {
+    const { ctx, calls, store } = ctxFor(fakeStore({ aiProvider: "openai", aiEndpoint: OPENAI }));
+    const endpoint = draw(ctx, "aiEndpoint");
+    const mode = draw(ctx, "aiPictures");
+    const model = draw(ctx, "aiImageModel");
+    await mode.controls[0].fire("on");
+    await model.controls[0].fire("gpt-image-1");
+    model.controls[0].inputEl.dispatchEvent(new Event("change"));
+    expect(calls.redraw).toBe(0);
+    expect(settingValue(specById("aiPictures"), store)).toBe("on");
+    await endpoint.controls[0].fire(GEMINI);
+    endpoint.controls[0].inputEl.dispatchEvent(new Event("change"));
+    expect(calls.redraw).toBe(1);
+    expect(settingValue(specById("aiPictures"), store)).toBe("ask");
+    expect(settingValue(specById("aiImageModel"), store)).toBe("");
+  });
 });

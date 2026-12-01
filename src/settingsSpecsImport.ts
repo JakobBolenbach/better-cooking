@@ -1,6 +1,7 @@
 // The settings about importing recipes and the own AI (#250): processor, tokens, jobs, sync, address and model of the AI.
 // Part of the one definition (src/settingsSpec.ts); the rest is in src/settingsSpecsApp.ts.
 import { endpointValid, AI_KEY_ID, type AiProvider } from "./ai";
+import { keyOrigin } from "./aiKeyBinding";
 import { AI_PICTURES, imageSupport, pictureChoice, pictureWrite, type AiPictures } from "./aiImage";
 import { OTHER_PRESET, currentPreset } from "./aiPresets";
 import { tr } from "./i18n";
@@ -25,8 +26,16 @@ const viaGit = (st: SettingsStore) => {
 /** The own AI's provider has an images endpoint: the settings about its pictures make sense. */
 const aiOf = (s: Settings) => ({ provider: s.aiProvider, endpoint: s.aiEndpoint, model: s.aiModel });
 const canPicture = (st: SettingsStore) => !!imageSupport(aiOf(st.settings()));
-/** What the picture rows show (whether they are there, and the consent and image model that count for this address): a row that changes it draws the tab again. */
-const picturesShown = (s: Settings) => (imageSupport(aiOf(s)) ? JSON.stringify(pictureChoice(aiOf(s), s)) : "");
+/**
+ * What the picture rows depend on, for the redraw of the tab: whether the provider can make pictures, which images model it
+ * has and which address the consent is bound to. Not the choice itself: the picture rows save without a redraw, so the choice
+ * they show is already what counts, and only an address that rebinds it makes them stale.
+ */
+const picturesShown = (s: Settings) => {
+  const ai = aiOf(s);
+  const support = imageSupport(ai);
+  return support ? `${support.model}|${keyOrigin(ai)}` : "";
+};
 
 const PICTURE_LABEL = { ask: "setPicAsk", on: "setPicOn", off: "setPicOff" } as const;
 
