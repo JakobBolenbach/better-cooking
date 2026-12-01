@@ -24,6 +24,8 @@ const nextRow = (key?: string): Follow["focus"] => (key ? { key } : "title");
 export function useShoppingEdits(o: {
   text: string;
   view: ShoppingView;
+  /** The view as shown: only one recipe's lines while filtered (#248). */
+  shown: ShoppingView;
   root: RefObject<HTMLElement>;
   ui: ShoppingUi;
   showDone: boolean;
@@ -43,9 +45,9 @@ export function useShoppingEdits(o: {
     target: ".rz-ek-haken",
     onEdit: o.onEdit,
   });
-  // The rows in the order the page shows them: by category when that is on.
-  const open = () => view.groups.flatMap((g) => (ui.byAisle ? groupByAisle(g.rows).flatMap((x) => x.rows) : g.rows));
-  const listOf = (r: ShoppingRow) => (r.checked ? view.done : open());
+  // The rows in the order the page shows them: only the filtered recipe's, by category when that is on.
+  const open = () => o.shown.groups.flatMap((g) => (ui.byAisle ? groupByAisle(g.rows).flatMap((x) => x.rows) : g.rows));
+  const listOf = (r: ShoppingRow) => (r.checked ? o.shown.done : open());
 
   return {
     said,

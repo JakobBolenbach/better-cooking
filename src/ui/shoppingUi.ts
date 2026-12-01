@@ -15,6 +15,8 @@ export const readAisleSwitch = (store?: LocalStore): boolean => {
 export function useShoppingUi(aisleStore?: LocalStore) {
   const [ask, setAsk] = useState<string | null>(null);
   const [openRow, setOpenRow] = useState<string | null>(null);
+  // Show only the lines of this recipe (#248); for this session, not remembered.
+  const [filter, setFilter] = useState<string | null>(null);
   const [byAisle, setByAisleOn] = useState(() => readAisleSwitch(aisleStore));
   const setByAisle = (on: boolean) => {
     setByAisleOn(on);
@@ -29,6 +31,8 @@ export function useShoppingUi(aisleStore?: LocalStore) {
     setAsk,
     openRow,
     setOpenRow,
+    filter,
+    setFilter,
     byAisle,
     setByAisle,
   };

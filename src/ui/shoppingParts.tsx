@@ -37,6 +37,9 @@ export function AddField(p: { draft: string; onDraft: (s: string) => void; onSub
 
 export function RecipeBar(p: {
   recipes: string[];
+  /** The recipe whose lines are shown alone (#248), null for all. */
+  filter: string | null;
+  onFilter: (recipe: string | null) => void;
   ask: string | null;
   onAsk: (recipe: string | null) => void;
   onRemove: (recipe: string) => void;
@@ -61,23 +64,38 @@ export function RecipeBar(p: {
           <span class="rz-ek-fuer">{tr("shoppingFor")}</span>
           <ul class="rz-ek-chips">
             {p.recipes.map((name) => (
-              <li key={name}>
+              <li key={name} class="rz-ek-rezept">
                 <button
                   type="button"
-                  class={`rz-chip rz-ek-chip${p.ask === name ? " an" : ""}`}
-                  aria-label={tr("shoppingChipLabel", { recipe: name })}
+                  class={`rz-chip rz-ek-chip${p.filter === name ? " an" : ""}`}
+                  aria-pressed={p.filter === name}
+                  onClick={() => p.onFilter(p.filter === name ? null : name)}
+                >
+                  {name}
+                </button>
+                <button
+                  type="button"
+                  class={`rz-ek-weg${p.ask === name ? " an" : ""}`}
+                  aria-label={tr("shoppingRemoveRecipeLabel", { recipe: name })}
                   aria-expanded={p.ask === name}
                   aria-controls="rz-ek-frage"
                   data-recipe={name}
                   onClick={() => p.onAsk(p.ask === name ? null : name)}
                 >
-                  {name}
                   <Icon n="x" large={14} />
                 </button>
               </li>
             ))}
           </ul>
         </div>
+      )}
+      {p.filter !== null && (
+        <p class="rz-ek-filter">
+          <span>{tr("shoppingFilterOnly", { recipe: p.filter })}</span>
+          <button type="button" class="rz-knopf rz-knopf-klein" onClick={() => p.onFilter(null)}>
+            {tr("shoppingShowAll")}
+          </button>
+        </p>
       )}
       {p.ask && (
         <div class="rz-ek-frage" id="rz-ek-frage" role="group" tabIndex={-1} ref={askRef}>
