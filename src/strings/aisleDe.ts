@@ -2,6 +2,9 @@
 export const aisleDe = {
   shoppingSort: "Sortieren",
   shoppingSortAisle: "Nach Kategorie",
+  shoppingSortLabel: "Sortieren:",
+  shoppingSortAzName: "A bis Z",
+  shoppingSortZaName: "Z bis A",
   shoppingSortAz: "A–Z",
   shoppingSortZa: "Z–A",
   aisleProduce: "Obst & Gemüse",

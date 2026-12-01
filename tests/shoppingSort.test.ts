@@ -27,13 +27,15 @@ describe("sortByName", () => {
     expect(r.map((x) => x.i)).toEqual([0, 1, 2, 3]);
   });
 
-  it("follows the alphabet of the language", () => {
-    expect(names(sortByName(rows("Zucker", "Ölivenöl", "Olive"), false, "de"))).toEqual([
-      "Olive",
-      "Ölivenöl",
-      "Zucker",
-    ]);
-    expect(names(sortByName(rows("Zander", "Ärmel", "Anis"), false, "sv"))).toEqual(["Anis", "Zander", "Ärmel"]);
+  it("sorts umlauts with their base letter in German and English", () => {
+    for (const lang of ["de", "de-DE", "en"]) {
+      expect(names(sortByName(rows("Zucker", "Äpfel", "Butter", "Ananas"), false, lang))).toEqual([
+        "Ananas",
+        "Äpfel",
+        "Butter",
+        "Zucker",
+      ]);
+    }
   });
 });
 

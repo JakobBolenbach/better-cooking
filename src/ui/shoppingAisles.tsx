@@ -4,7 +4,7 @@ import type { JSX } from "preact";
 import { useMemo } from "preact/hooks";
 import { groupByAisle, type AisleId } from "../aisles";
 import type { ShoppingRow } from "../shoppingEdit";
-import { language, tr } from "../i18n";
+import { locale, tr } from "../i18n";
 import { orderRows, SHOPPING_SORTS, type ShoppingSort } from "../shoppingSort";
 
 const LABEL = {
@@ -28,16 +28,27 @@ const SORT_LABEL = {
   za: "shoppingSortZa",
 } as const satisfies Record<ShoppingSort, Parameters<typeof tr>[0]>;
 
+/** The spelled-out names for screen readers; the chips show "A–Z" and "Z–A". */
+const SORT_NAME = {
+  aisle: "shoppingSortAisle",
+  az: "shoppingSortAzName",
+  za: "shoppingSortZaName",
+} as const satisfies Record<ShoppingSort, Parameters<typeof tr>[0]>;
+
 /** One group of three chips; the pressed one is the order of the open rows. */
 export function SortSwitch(p: { sort: ShoppingSort; onChange: (sort: ShoppingSort) => void }) {
   return (
     <div class="rz-ek-sortschalter" role="group" aria-label={tr("shoppingSort")}>
+      <span class="rz-ek-fuer" aria-hidden="true">
+        {tr("shoppingSortLabel")}
+      </span>
       {SHOPPING_SORTS.map((s) => (
         <button
           key={s}
           type="button"
           class={`rz-chip rz-ek-chip${p.sort === s ? " an" : ""}`}
           aria-pressed={p.sort === s}
+          aria-label={tr(SORT_NAME[s])}
           onClick={() => p.onChange(s)}
         >
           {tr(SORT_LABEL[s])}
@@ -57,7 +68,8 @@ export function SectionRows(p: {
 }) {
   const byAisle = p.sort === "aisle";
   const groups = useMemo(() => (byAisle ? groupByAisle(p.rows) : []), [byAisle, p.rows]);
-  const sorted = useMemo(() => (byAisle ? [] : orderRows(p.rows, p.sort, language())), [byAisle, p.sort, p.rows]);
+  const lang = locale();
+  const sorted = useMemo(() => (byAisle ? [] : orderRows(p.rows, p.sort, lang)), [byAisle, p.sort, p.rows, lang]);
   if (!byAisle) return <ul class="rz-ek-liste">{sorted.map(p.row)}</ul>;
   const Heading = p.level;
   return (

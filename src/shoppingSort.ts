@@ -10,9 +10,13 @@ export function parseShoppingSort(value: unknown): ShoppingSort {
   return (SHOPPING_SORTS as readonly unknown[]).includes(value) ? (value as ShoppingSort) : "aisle";
 }
 
+/** One collator per language: building one is slower than a sort of a shopping list. */
+const COLLATORS = new Map<string, Intl.Collator>();
+
 /** The rows by name, case-insensitive, numbers by value ("2" before "10"), in the language's alphabet; equal names keep their order. */
 export function sortByName<T extends { name: string }>(rows: readonly T[], descending: boolean, lang: string): T[] {
-  const collator = new Intl.Collator(lang, { numeric: true, sensitivity: "accent" });
+  let collator = COLLATORS.get(lang);
+  if (!collator) COLLATORS.set(lang, (collator = new Intl.Collator(lang, { numeric: true, sensitivity: "accent" })));
   const sign = descending ? -1 : 1;
   return [...rows].sort((a, b) => sign * collator.compare(a.name, b.name));
 }

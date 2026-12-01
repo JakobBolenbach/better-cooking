@@ -89,7 +89,7 @@ describe("shopping list by category", () => {
     expect(g.root.querySelector(".rz-ek-sortschalter")?.getAttribute("aria-label")).toBe("Sort");
   });
 
-  it("shows the rows as written without headings when nothing sorts them: A to Z and Z to A are flat and sorted", async () => {
+  it("shows A to Z and Z to A as flat sorted lists without headings", async () => {
     await mount({ text: PLAIN });
     await choose("A–Z");
     expect(headings()).toEqual([]);
@@ -203,18 +203,51 @@ describe("shopping list by category", () => {
     );
   });
 
-  it("moves the focus along the order of the chosen sort", async () => {
-    await act(() => render(h(Stateful, { text: PLAIN }), g.root));
-    await choose("Z–A");
-    // Shown: Zeitschrift, Spülmittel, Spaghetti, Milch, Brötchen, Äpfel.
-    const milk = [...g.root.querySelectorAll<HTMLElement>(".rz-ek-zeile")].find(
-      (r) => r.querySelector(".rz-ek-name")?.textContent === "Milch",
-    )!;
-    await act(async () => {
-      milk.querySelector<HTMLElement>(".rz-ek-haken")!.click();
-      await new Promise((r) => setTimeout(r, 0));
-    });
-    expect(document.activeElement?.closest(".rz-ek-zeile")?.querySelector(".rz-ek-name")?.textContent).toBe("Brötchen");
+  it("moves the focus to the row after the ticked one in each order", async () => {
+    const LIST = "# Shopping list\n\n- [ ] Zwiebeln\n- [ ] Milch\n- [ ] Apfel\n- [ ] Brot\n- [ ] Butter\n";
+    // Shown by category: Zwiebeln, Apfel, Brot, Milch, Butter; A–Z: Apfel, Brot, Butter, Milch, Zwiebeln;
+    // Z–A: Zwiebeln, Milch, Butter, Brot, Apfel. After Brot: Milch, Butter, Apfel.
+    for (const [mode, next] of [
+      ["By category", "Milch"],
+      ["A–Z", "Butter"],
+      ["Z–A", "Apfel"],
+    ]) {
+      render(null, g.root);
+      await act(() => render(h(Stateful, { text: LIST }), g.root));
+      await choose(mode);
+      const brot = [...g.root.querySelectorAll<HTMLElement>(".rz-ek-zeile")].find(
+        (r) => r.querySelector(".rz-ek-name")?.textContent === "Brot",
+      )!;
+      await act(async () => {
+        brot.querySelector<HTMLElement>(".rz-ek-haken")!.click();
+        await new Promise((r) => setTimeout(r, 0));
+      });
+      expect(document.activeElement?.closest(".rz-ek-zeile")?.querySelector(".rz-ek-name")?.textContent).toBe(next);
+    }
+  });
+
+  it("leaves several done rows in the order of the note under A to Z and Z to A", async () => {
+    const text = "# Shopping list\n\n- [ ] Milch\n- [x] Zwiebeln\n- [x] Brot\n- [x] Mehl\n";
+    for (const mode of ["By category", "A–Z", "Z–A"]) {
+      render(null, g.root);
+      await mount({ text });
+      await choose(mode);
+      await g.click("Done (3)");
+      expect(names(g.root.querySelector(".rz-ek-erledigt")!)).toEqual(["Zwiebeln", "Brot", "Mehl"]);
+    }
+  });
+
+  it("spells the sort names out for screen readers and labels the group visibly", async () => {
+    await mount({ text: PLAIN });
+    const chips = [...g.root.querySelectorAll(".rz-ek-sortschalter button")];
+    expect(chips.map((b) => b.getAttribute("aria-label"))).toEqual(["By category", "A to Z", "Z to A"]);
+    expect(g.root.querySelector(".rz-ek-sortschalter .rz-ek-fuer")?.textContent).toBe("Sort:");
+    setLanguage("de");
+    await mount({ text: PLAIN });
+    expect(g.root.querySelector(".rz-ek-sortschalter .rz-ek-fuer")?.textContent).toBe("Sortieren:");
+    expect([...g.root.querySelectorAll(".rz-ek-sortschalter button")].map((b) => b.getAttribute("aria-label"))).toEqual(
+      ["Nach Kategorie", "A bis Z", "Z bis A"],
+    );
   });
 
   it("does not change the note: only the view differs", async () => {

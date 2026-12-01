@@ -3,11 +3,10 @@
 import type { RefObject } from "preact";
 import { useRef } from "preact/hooks";
 import { orderRows } from "../shoppingSort";
-import { language } from "../i18n";
 import { rowKey, type ShoppingEdit, type ShoppingRow, type ShoppingView } from "../shoppingEdit";
 import { useEditFollow, type Follow } from "./useEditFollow";
 import type { ShoppingUi } from "./shoppingUi";
-import { tr } from "../i18n";
+import { locale, tr } from "../i18n";
 import type { Contributions } from "../listRecipes";
 
 /** The row after `row` in `rows` (the next one to look at when `row` leaves its place), as it is keyed after the edit. */
@@ -45,7 +44,7 @@ export function useShoppingEdits(o: {
     onEdit: o.onEdit,
   });
   // The open rows in the order the page shows them (category, A to Z or Z to A, per section).
-  const open = () => view.groups.flatMap((g) => orderRows(g.rows, ui.sort, language()));
+  const open = () => view.groups.flatMap((g) => orderRows(g.rows, ui.sort, locale()));
   const listOf = (r: ShoppingRow) => (r.checked ? view.done : open());
 
   return {
