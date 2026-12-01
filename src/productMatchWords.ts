@@ -35,6 +35,47 @@ export const MARKETING_WORDS = [
 ];
 
 /**
+ * Words before the head that name no other product, dropped like marketing words: private labels (a title often comes without a brand
+ * field, and their products are the cheapest) and adjectives that only describe the same product ("Fettarme Milch", "Gemischtes Hack").
+ */
+export const NEUTRAL_WORDS = [
+  ...[
+    "ja",
+    "gut",
+    "günstig",
+    "milsani",
+    "mibell",
+    "kclassic",
+    "k-classic",
+    "beste",
+    "wahl",
+    "edeka",
+    "rewe",
+    "lidl",
+    "aldi",
+  ],
+  ...["fettarm", "fettarme", "fettarmer", "fettarmen", "gemischt", "gemischte", "gemischtes", "gemischter", "haltbar"],
+  ...["haltbare", "haltbarer", "haltbaren", "mager", "magere", "naturrein"],
+];
+
+/** Flavours and additions of a title ("Tomatensauce Basilikum"): they may move the title to another aisle without changing the product. */
+export const FLAVOUR_WORDS = [
+  ...[
+    "basilikum",
+    "petersilie",
+    "schnittlauch",
+    "dill",
+    "koriander",
+    "thymian",
+    "rosmarin",
+    "salbei",
+    "minze",
+    "estragon",
+  ],
+  ...["oregano", "majoran", "knoblauch", "chili", "pfeffer", "curry", "kräuter", "kurkuma", "zimt", "vanille"],
+];
+
+/**
  * Words that make another product of the ingredient ("Tomaten Mark", "Zwiebel Suppe", "Kartoffel Chips", "Tomaten passiert"):
  * a product with one of them is rejected unless the item has the word itself.
  */

@@ -253,6 +253,44 @@ describe("the aisle guard compares the full aisle of the title", () => {
   });
 });
 
+describe("the aisle guard against a product word that moves the title", () => {
+  it.each([
+    ["Milch", "Milch Schokolade 100 g"],
+    ["Milch", "Vollmilch Schokolade 100 g"],
+    ["Erdbeeren", "Erdbeer Joghurt 150 g"],
+    ["Joghurt", "Joghurt Honig 500 g"],
+    ["Joghurt", "Joghurt Erdbeere 500 g"],
+  ])("%s does not meet %s", (item, title) => {
+    expect(hit(item, title)).toBe(false);
+  });
+  it("lets a flavour word move the title", () => {
+    expect(hit("Tomatensauce", "Tomatensauce Basilikum 400 g")).toBe(true);
+    expect(hit("Käse", "Käse Kräuter 150 g")).toBe(true);
+    expect(prepareProduct({ title: "Käse Kräuter" }).core).toBe("dairy");
+  });
+});
+
+describe("free words before the head, kinds and neutral words", () => {
+  it.each([
+    ["rote Zwiebeln", "Milde rote Zwiebeln 1 kg"],
+    ["rote Zwiebeln", "Spanische rote Zwiebeln 1 kg"],
+    ["Eier", "Braune Eier Bodenhaltung 10 Stück"],
+    ["Zwiebeln", "Roter Zwiebeln 1 kg"],
+    ["Mehl", "Ja! Mehl 1 kg"],
+    ["Zucker", "Gut & Günstig Zucker 1 kg"],
+    ["Milch", "Milsani Milch 1,5% 1 l"],
+    ["Milch 1,5%", "Fettarme Milch 1,5% 1 l"],
+    ["Hackfleisch", "Gemischtes Hackfleisch 500 g"],
+    ["Milch", "Haltbare Milch 1 l"],
+    ["Eier", "Gut & Günstig Eier 10 Stück"],
+  ])("%s meets %s", (item, title) => {
+    expect(hit(item, title)).toBe(true);
+  });
+  it("still rejects a named sort behind a kind", () => {
+    expect(hit("Mehl", "Rote Dinkel Mehl")).toBe(false);
+  });
+});
+
 describe("score and top per store", () => {
   const products = [
     { title: "Gemüsezwiebeln 2 kg", store: "a" },
