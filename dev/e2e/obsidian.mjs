@@ -103,8 +103,13 @@ export function setupVault(repo, runDir, lang = "en") {
   const lists = de ? ["Einkaufsliste.md", "Wochenplan.md"] : ["Shopping list.md", "Meal plan.md"];
   for (const f of lists)
     fs.writeFileSync(path.join(vault, f), datedPlan(fs.readFileSync(path.join(fx, "lists", f), "utf8"), lang));
+  // The Stores note is the same file the preview shows (tests/fixtures/lists); its items match the shopping list.
   const stores = de ? "Läden.md" : "Stores.md";
-  fs.copyFileSync(path.join(repo, "dev", "e2e", "fixtures", stores), path.join(vault, stores));
+  fs.copyFileSync(path.join(fx, "lists", stores), path.join(vault, stores));
+  // Recipes only the e2e run needs (a recipe with titled ingredient groups in German).
+  const extra = path.join(repo, "dev", "e2e", "fixtures", `recipes-${lang}`);
+  if (fs.existsSync(extra))
+    for (const f of fs.readdirSync(extra)) fs.copyFileSync(path.join(extra, f), path.join(vault, "Recipes", f));
 
   for (const f of ["main.js", "styles.css"]) fs.copyFileSync(path.join(repo, f), path.join(plugin, f));
   const beta = path.join(repo, "manifest-beta.json"); // BRAT users get the beta manifest
