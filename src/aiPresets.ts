@@ -27,8 +27,8 @@ export interface ImageSupport {
   model: string;
   /** `openai`: size, quality and format are sent; `gemini`: only model, prompt and the answer format (its compatibility layer rejects the rest). */
   style: "openai" | "gemini";
-  /** About what one picture costs, in cents (a range or a number), for the question the user is asked once. */
-  cents: string;
+  /** About what one picture costs, in cents (lowest and highest; equal for one number): the question names it in the user's language. */
+  cents: readonly [number, number];
 }
 
 export const OTHER_PRESET = "other";
@@ -42,7 +42,7 @@ export const AI_PRESETS: AiPreset[] = [
     model: "gpt-6-luna",
     needsKey: true,
     url: "https://platform.openai.com/api-keys",
-    image: { model: "gpt-image-2", style: "openai", cents: "1 to 4" },
+    image: { model: "gpt-image-2", style: "openai", cents: [1, 4] },
   },
   {
     id: "anthropic",
@@ -61,7 +61,7 @@ export const AI_PRESETS: AiPreset[] = [
     model: "gemini-3.5-flash-lite",
     needsKey: true,
     url: "https://aistudio.google.com/apikey",
-    image: { model: "gemini-2.5-flash-image", style: "gemini", cents: "4" },
+    image: { model: "gemini-2.5-flash-image", style: "gemini", cents: [4, 4] },
   },
   {
     id: "mistral",

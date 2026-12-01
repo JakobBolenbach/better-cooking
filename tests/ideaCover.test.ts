@@ -1,6 +1,7 @@
+// @vitest-environment jsdom
 // The cover of a recipe saved from an AI idea (ADR 0013, #267): the own AI's picture started together with the recipe
 // text, else an Openverse photo, else the built-in drawing; written once with the note. The requests are mocked.
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 interface Req {
   url: string;
@@ -238,5 +239,34 @@ describe("failures of the text", () => {
         : { status: 200, json: { data: [{ b64_json: jpegB64 }] } };
     expect((await save(on)).status).toBe("fehler");
     expect(saved).toHaveLength(0);
+  });
+});
+
+describe("a request that never answers", () => {
+  afterEach(() => vi.useRealTimers());
+  const never = new Promise<never>(() => undefined);
+  it("saves the recipe with a photo or the drawing when the picture request hangs, and says why", async () => {
+    vi.useFakeTimers();
+    handle = (r) => (r.url.endsWith("/chat/completions") ? recipeAnswer() : never);
+    const p = save(on);
+    for (let i = 0; i < 5; i++) await vi.advanceTimersByTimeAsync(30_000);
+    const r = await p;
+    expect(r).toMatchObject({ status: "gespeichert", notice: expect.stringContaining("too long") as string });
+    expect(saved).toHaveLength(1);
+    expect(cover().extension).toBe("svg");
+  });
+  it("saves the recipe with the drawing when Openverse or the download hangs", async () => {
+    vi.useFakeTimers();
+    handle = (r) =>
+      r.url.endsWith("/chat/completions")
+        ? recipeAnswer()
+        : r.url.endsWith("/images/generations")
+          ? { status: 401, json: {} }
+          : never;
+    const p = save(on);
+    for (let i = 0; i < 3; i++) await vi.advanceTimersByTimeAsync(10_000);
+    await p;
+    expect(saved).toHaveLength(1);
+    expect(saved[0].o.coverCredit).toContain("Illustration by Better Cooking");
   });
 });

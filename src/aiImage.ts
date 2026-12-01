@@ -32,9 +32,9 @@ export function pictureSettings(
 }
 
 /** The cost question is due: the provider can make pictures and the user has not answered yet. Its text names the price. */
-export function pictureQuestion(ai: AiSettings, mode: AiPictures): { cents: string } | undefined {
+export function pictureQuestion(ai: AiSettings, mode: AiPictures): { min: number; max: number } | undefined {
   const support = mode === "ask" ? imageSupport(ai) : undefined;
-  return support && { cents: support.cents };
+  return support && { min: support.cents[0], max: support.cents[1] };
 }
 
 /** The picture's size on OpenAI: landscape, the shape of a recipe card's cover. */

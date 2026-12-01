@@ -18,6 +18,23 @@ import type { NoteLang } from "./noteFormat";
 import { choosePhoto, openverseRequest, type Photo } from "./openverse";
 import { isPublicAddress } from "./network";
 
+/** How long the picture steps may take: the AI's picture (started with the text request), and the photo search with its download. */
+export const AI_PICTURE_MS = 90_000;
+export const PHOTO_MS = 20_000;
+
+/** The promise's value, or undefined after `ms` (the request is left to finish by itself): a slow picture never holds the recipe back. */
+async function within<T>(p: Promise<T>, ms: number): Promise<T | undefined> {
+  let timer: number | undefined;
+  const late = new Promise<undefined>((resolve) => {
+    timer = window.setTimeout(() => resolve(undefined), ms);
+  });
+  try {
+    return await Promise.race([p, late]);
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
 export type Cover = { file: { extension: string; data: ArrayBuffer }; origin: CoverOrigin; credit: string };
 export type AiPicture = { file: ImageFile } | { error: string };
 
@@ -79,13 +96,14 @@ export async function chooseCover(o: {
   query: string;
   recipe: { title: string; category?: string; ingredients: readonly string[] };
 }): Promise<{ cover: Cover; notice?: string }> {
-  const made = o.ai ? await o.ai : undefined;
+  const waited = o.ai ? await within(o.ai, AI_PICTURE_MS) : undefined;
+  const made = o.ai ? (waited ?? { error: tr("picErrTimeout") }) : undefined;
   if (made && "file" in made) {
     const origin: CoverOrigin = { kind: "ai", model: o.model };
     return { cover: { file: made.file, origin, credit: coverCredit(origin, o.lang) } };
   }
   const notice = made ? tr("picAiFailed", { reason: made.error }) : undefined;
-  const found = o.settings.photos ? await findPhoto(o.query) : undefined;
+  const found = o.settings.photos ? await within(findPhoto(o.query), PHOTO_MS) : undefined;
   if (found) {
     const origin: CoverOrigin = { kind: "photo", photo: found.photo };
     return { cover: { file: found.file, origin, credit: coverCredit(origin, o.lang) }, notice };

@@ -16,6 +16,7 @@ import { processorName } from "../processor";
 import type { SyncRun } from "../importSync";
 import { AssumptionButton, AssumptionLine, assumptionsText } from "./assumptionLine";
 import { readWayKey, wayOfNote } from "../readWay";
+import { creditParts } from "../coverCredit";
 
 export function RecipeHero(p: {
   r: RecipeView;
@@ -46,6 +47,19 @@ export function RecipeHero(p: {
     <header class="rz-held">
       <div class="rz-held-bild">
         <Image src={r.imageSrc} alt={r.title} />
+        {r.coverCredit && r.imageSrc && (
+          <p class="rz-bildnachweis">
+            {creditParts(r.coverCredit).map((c) =>
+              c.href ? (
+                <a href={c.href} target="_blank" rel="noopener">
+                  {c.text}
+                </a>
+              ) : (
+                c.text
+              ),
+            )}
+          </p>
+        )}
       </div>
       <div class="rz-held-text">
         {r.category && <span class="rz-oberzeile">{r.category}</span>}

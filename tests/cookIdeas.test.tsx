@@ -8,6 +8,7 @@ import { h, render } from "preact";
 import { CookPage } from "../src/ui/cookPage";
 import type { CookIdeasApi } from "../src/ui/cookIdeas";
 import type { Idea } from "../src/suggestAi";
+import { setLanguage } from "../src/i18n";
 import { useGuide } from "./setupHarness";
 
 const g = useGuide();
@@ -196,7 +197,7 @@ describe("ideas from your AI", () => {
     const picture = (due: boolean) => {
       let asked = due;
       return {
-        question: vi.fn(() => (asked ? { cents: "1 to 4" } : undefined)),
+        question: vi.fn(() => (asked ? { min: 1, max: 4 } : undefined)),
         answer: vi.fn(async () => {
           asked = false;
         }),
@@ -215,6 +216,19 @@ describe("ideas from your AI", () => {
       expect(g.root.querySelector(".rz-da-frage")?.textContent).toContain("about 1 to 4 cents");
       expect(full.save).not.toHaveBeenCalled();
       expect(pic.answer).not.toHaveBeenCalled();
+    });
+    it("names the price in German in a German interface, from the numbers of the preset", async () => {
+      const { full } = await open({ picture: picture(true) });
+      setLanguage("de");
+      try {
+        await act(() => g.root.querySelectorAll<HTMLButtonElement>(".rz-da-idee button")[0].click());
+        const text = g.root.querySelector(".rz-da-frage")?.textContent ?? "";
+        expect(text).toContain("etwa 1 bis 4 Cent pro Bild");
+        expect(text).not.toContain(" to ");
+        expect(full.save).not.toHaveBeenCalled();
+      } finally {
+        setLanguage("en");
+      }
     });
     it("remembers yes and saves; later saves do not ask again", async () => {
       const pic = picture(true);

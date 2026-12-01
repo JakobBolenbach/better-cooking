@@ -15,7 +15,7 @@ export interface CookIdeasApi {
   /** Pictures from the own AI (ADR 0013): the question about the cost before the first one, and the answer to remember. */
   picture?: {
     /** The price to name, when the question is due (the provider can make pictures and the user has not answered); else undefined. */
-    question: () => { cents: string } | undefined;
+    question: () => { min: number; max: number } | undefined;
     answer: (on: boolean) => Promise<void>;
   };
 }
@@ -72,7 +72,7 @@ export function CookIdeas(p: {
     } else setError(r.message);
   };
   // The cost question before the first picture: it stands under the idea that was clicked until it is answered.
-  const [asking, setAsking] = useState<{ idea: Idea; n: number; cents: string } | null>(null);
+  const [asking, setAsking] = useState<{ idea: Idea; n: number; price: string } | null>(null);
   const questionRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (asking) questionRef.current?.focus();
@@ -82,7 +82,11 @@ export function CookIdeas(p: {
     if (lock.current) return;
     const due = p.api.picture?.question();
     if (due) {
-      setAsking({ idea, n, cents: due.cents });
+      setAsking({
+        idea,
+        n,
+        price: due.min === due.max ? String(due.min) : tr("picPriceRange", { min: due.min, max: due.max }),
+      });
       return;
     }
     await write(idea, n);
@@ -160,7 +164,7 @@ export function CookIdeas(p: {
             {asking?.n === n && (
               <div class="rz-da-frage" role="group" tabIndex={-1} ref={questionRef} aria-labelledby={`rz-da-bild-${n}`}>
                 <strong id={`rz-da-bild-${n}`}>{tr("cookPicTitle")}</strong>
-                <p class="rz-leise">{tr("cookPicAsk", { cents: asking.cents })}</p>
+                <p class="rz-leise">{tr("cookPicAsk", { price: asking.price })}</p>
                 <div class="rz-da-aktion">
                   <button type="button" class="rz-knopf rz-knopf-klein" onClick={() => void answer(true)}>
                     {tr("cookPicYes")}

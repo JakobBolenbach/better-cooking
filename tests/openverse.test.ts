@@ -94,3 +94,16 @@ describe("choosePhoto", () => {
     expect(p?.creator).toBe("A B");
   });
 });
+
+describe("big originals", () => {
+  it("takes the thumbnail at Openverse for a huge or heavy original, and skips one without a thumbnail", () => {
+    const thumb = "https://api.openverse.org/v1/images/1/thumb/";
+    expect(find([hit({ width: 6000, height: 4000 })])?.url).toBe(thumb);
+    expect(find([hit({ filesize: 12_000_000 })])).toMatchObject({ url: thumb, thumbnail: undefined });
+    expect(
+      find([hit({ filesize: 12_000_000, thumbnail: undefined }), hit({ id: "2", url: "https://b.example/2.jpg" })])
+        ?.url,
+    ).toBe("https://b.example/2.jpg");
+    expect(find([hit({ filesize: 900_000 })])?.url).toBe("https://live.staticflickr.com/a/1.jpg");
+  });
+});

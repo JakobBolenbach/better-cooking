@@ -129,8 +129,8 @@ describe("the settings", () => {
     ).toBe(false);
   });
   it("asks the cost question only while the mode is 'ask' and the provider can", () => {
-    expect(pictureQuestion(openai, "ask")).toEqual({ cents: "1 to 4" });
-    expect(pictureQuestion(gemini, "ask")).toEqual({ cents: "4" });
+    expect(pictureQuestion(openai, "ask")).toEqual({ min: 1, max: 4 });
+    expect(pictureQuestion(gemini, "ask")).toEqual({ min: 4, max: 4 });
     expect(pictureQuestion(openai, "on")).toBeUndefined();
     expect(pictureQuestion(openai, "off")).toBeUndefined();
     expect(pictureQuestion({ provider: "anthropic", endpoint: "", model: "m" }, "ask")).toBeUndefined();

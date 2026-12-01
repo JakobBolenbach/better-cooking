@@ -1,6 +1,6 @@
 // The line under a cover picture that says where it comes from (ADR 0013, #267).
 import { describe, expect, it } from "vitest";
-import { coverCredit, licenseName, photoCredit } from "../src/coverCredit";
+import { coverCredit, creditAfterImage, creditParts, licenseName, photoCredit } from "../src/coverCredit";
 import { parseRecipe } from "../src/parse";
 import { recipeNote } from "../src/recipeNote";
 import { DEFAULT_FORMAT } from "../src/noteFormat";
@@ -77,5 +77,66 @@ describe("in the note", () => {
       recipeNote(recipe as never, { today: "2026-12-01", coverCredit: "> x", format: DEFAULT_FORMAT }),
     ).not.toContain("> x");
     expect(recipeNote(recipe as never, { image: "a.jpg", today: "2026-12-01" })).toContain("![[a.jpg]]\n\nWarm.");
+  });
+});
+
+describe("text of strangers in the credit", () => {
+  const evil = {
+    ...photo,
+    title: "Pasta rating:: 5 obsidian://open?vault=x %% hidden",
+    creator: "Eve %% javascript:alert(1) key:: v [[Other]]",
+  };
+  it("makes `::`, `%%`, `obsidian:` and wikilinks harmless like every imported text", () => {
+    const line = photoCredit(evil, "en");
+    expect(line).not.toContain("::");
+    expect(line).not.toContain("%%");
+    expect(line).not.toMatch(/obsidian:|javascript:/i);
+    expect(line).not.toContain("[[");
+    const note = recipeNote(
+      { title: "S", ingredients: ["1 egg"], steps: [{ text: "Cook." }], images: [] },
+      {
+        image: "a.jpg",
+        today: "2026-12-01",
+        coverCredit: line,
+        format: DEFAULT_FORMAT,
+      },
+    );
+    expect(note).not.toMatch(/\w+::/);
+  });
+});
+
+describe("the credit read back from the note", () => {
+  const head = [
+    "# Soup",
+    "",
+    "![[a.jpg]]",
+    "",
+    "> Photo: “Soup” by Jane, [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/)",
+    "",
+    "Warm.",
+  ];
+  it("finds the quote line under the cover embed, and nothing for another quote or no image", () => {
+    expect(creditAfterImage(head, "a.jpg")).toContain("Photo: “Soup” by Jane");
+    expect(creditAfterImage(["# S", "![[a.jpg]]", "", "Warm.", "> later"], "a.jpg")).toBeUndefined();
+    expect(creditAfterImage(head, undefined)).toBeUndefined();
+  });
+  it("is a field of the parsed recipe", () => {
+    const note = recipeNote(
+      { title: "S", ingredients: ["1 egg"], steps: [{ text: "Cook." }], images: [] },
+      {
+        image: "a.jpg",
+        today: "2026-12-01",
+        coverCredit: coverCredit({ kind: "ai", model: "m" }, "en"),
+        format: DEFAULT_FORMAT,
+      },
+    );
+    expect(parseRecipe("R/S.md", note).coverCredit).toBe("Picture made by your AI (m), not a photo of the real dish.");
+  });
+  it("splits the line into text and https links only", () => {
+    expect(creditParts("a [b](https://x.example/p) c [d](javascript:1)")).toEqual([
+      { text: "a " },
+      { text: "b", href: "https://x.example/p" },
+      { text: " c [d](javascript:1)" },
+    ]);
   });
 });

@@ -13,6 +13,9 @@ const LICENSES = ["cc0", "pdm", "by", "by-sa"];
 const EXTENSIONS = ["jpg", "jpeg", "png", "webp"];
 const REFUSED_SOURCES = /unsplash|pexels/i;
 const MIN_WIDTH = 800;
+/** Originals above these are not loaded (a phone pays for every byte, and the vault syncs the file): the smaller picture at Openverse stands in. */
+const MAX_ORIGINAL_WIDTH = 4000;
+const MAX_ORIGINAL_BYTES = 5_000_000;
 
 export interface Photo {
   /** The image file. */
@@ -80,10 +83,15 @@ export function choosePhoto(json: unknown, query: string): Photo | undefined {
     if (!EXTENSIONS.includes(str(o.filetype).toLowerCase()) || o.mature === true) continue;
     if (!(width >= MIN_WIDTH) || !(height >= 400) || height > width * 1.1) continue;
     if (REFUSED_SOURCES.test(`${str(o.source)} ${str(o.provider)} ${landing}`) || !fits(o, query)) continue;
-    const thumb = https(o.thumbnail);
+    const thumbUrl = https(o.thumbnail);
+    const thumb = thumbUrl.startsWith(`${OPENVERSE_HOST}/`) ? thumbUrl : undefined;
+    // Openverse gives the size of the original (bytes, may be missing): a big one is replaced by its thumbnail, or skipped.
+    const bytes = Number(o.filesize);
+    const big = width > MAX_ORIGINAL_WIDTH || (Number.isFinite(bytes) && bytes > MAX_ORIGINAL_BYTES);
+    if (big && !thumb) continue;
     return {
-      url,
-      thumbnail: thumb.startsWith(`${OPENVERSE_HOST}/`) ? thumb : undefined,
+      url: big ? (thumb as string) : url,
+      thumbnail: big ? undefined : thumb,
       landing,
       title: cleanName(o.title, 100),
       creator: cleanName(o.creator, 80),

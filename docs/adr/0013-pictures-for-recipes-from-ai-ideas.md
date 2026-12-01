@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-01
-- Decided by: Jakob Bolenbach (owner decision 01.12.2026, issue #267); choices by the Engineer and the Developer are listed separately and stand until the owner says otherwise
+- Decided by: Jakob Bolenbach (owner decision 01.12.2026, issue #267); the choices of the Engineer and the Developer are listed in their own section and stand only until the owner confirms or changes them
 
 ## Context
 
@@ -22,11 +22,23 @@ Never a photo from a recipe website, never Unsplash or Pexels.
 
 **Marked as made by the AI.** The note says where its picture comes from in a quote line (`> …`) directly under the cover, in the note's language: "Picture made by your AI (model), not a photo of the real dish", the photo credit with title, author, licence (linked to its text on creativecommons.org) and the source page, or "Illustration by Better Cooking, not a photo". The recipe is still `import_weg: suggested` (ADR 0008).
 
+## Choices by the Engineer and the Developer (pending the owner's confirmation)
+
+The owner's decision names the endpoint of the own AI and `api.openverse.org`. These details go beyond it and need Jakob's yes (or a change):
+
+1. **The photo download goes to another host.** Openverse names the host of the image file (Flickr, Wikimedia and others). The plugin downloads from it, if it is a public https address (`isPublicAddress`, never the local network), so that host sees the device's address. An original wider than 4000 px or heavier than 5 MB (Openverse gives `filesize`) is not loaded; the smaller picture at `api.openverse.org` stands in, and a candidate without one is skipped. If the file cannot be loaded, the thumbnail at Openverse is tried.
+2. **"Look for a free photo" (`findPhotos`) is on by default**, also for users with a local AI (Ollama, LM Studio) who may expect that nothing leaves the device. It only runs on the click on "Save as recipe" and sends one English search term. Alternative: off by default, asked once like the cost.
+3. **Relevance rule:** the title or tags of a photo must contain at least half of the words of the search term (otherwise no photo, the drawing stands).
+4. **The cost question** stands directly under the clicked idea, not in a dialog; its price comes from numbers in the preset and is worded in the interface language.
+5. **Time limits:** the AI's picture may take 90 seconds (it runs together with the text request), the photo search with its download 20 seconds; after that the recipe is saved with the next step (photo or drawing) and the user is told. A hanging picture request never holds back the recipe.
+6. **The credit line is also shown** on the recipe page, small over the lower edge of the cover (read from the quote line under the embed), so that an AI picture does not pass as a photo and a photo's author is visible. Cards in lists show no mark. The note's line stays the single source: no new frontmatter field.
+7. **Translations take the credit line along** with the reused cover.
+
 ## Consequences
 
-- **Network.** Two new requests, both only after the click on "Save as recipe": the images endpoint of the provider the user already set up (the same origin as the key is bound to, `src/aiKeyBinding.ts`, so the key goes nowhere new) and Openverse, plus the download of the chosen photo from the host Openverse names (a public https address, otherwise the smaller picture at Openverse itself). The README lists them under "Network use, accounts and privacy". Openverse sees one English search term and the device's address, nothing else.
-- **Untrusted answers.** The answer of an images endpoint is read only as a base64 field, and the bytes must be a real JPEG, PNG, WebP or GIF of at most 15 MB (`src/imageType.ts`); the Content-Type header and the file name an answer claims are never trusted, SVG is never accepted from outside. Openverse's fields are cut down to plain text, links are rebuilt or checked (https, public host); the licence link is built by the plugin from the licence id.
-- **Written.** The cover file in `Bilder/` (as every cover), the frontmatter field `bild` / `image` with the embed, and the quote line with the credit. No new frontmatter field: the visible line is the mark, so nothing changes in ADR 0008 or in the field list. A later reading that wants a machine-readable field can add one.
+- **Network.** Two new requests, both only after the click on "Save as recipe": the images endpoint of the provider the user already set up (the same origin as the key is bound to, `src/aiKeyBinding.ts`, so the key goes nowhere new) and Openverse, plus the download of the chosen photo from the host Openverse names (a public https address; see the choices above). The README lists them under "Network use, accounts and privacy". Openverse sees one English search term and the device's address, nothing else.
+- **Untrusted answers.** The answer of an images endpoint is read only as a base64 field, and the bytes must be a real JPEG, PNG, WebP or GIF of at most 15 MB (`src/imageType.ts`); the Content-Type header and the file name an answer claims are never trusted, SVG is never accepted from outside. Openverse's fields are cut down to plain text and made harmless like any imported text (`defuseInline`: no `::`, `%%`, `obsidian:`, links), links are rebuilt or checked (https, public host); the licence link is built by the plugin from the licence id.
+- **Written.** The cover file in `Bilder/` (as every cover), the frontmatter field `bild` / `image` with the embed, and the quote line with the credit. No new frontmatter field: the visible line is the mark (read back for the recipe page), so nothing changes in ADR 0008 or in the field list. A later reading that wants a machine-readable field can add one.
 - **A failed picture never blocks the recipe.** If the own AI's picture request fails, the recipe is saved with a photo or the drawing and the user is told why (for Gemini: a paid key is needed).
 - **Limits.** The photo quality depends on what Openverse has: dishes in German or unusual dishes often have none, and then the drawing stands. Pictures from the AI are not real dishes. No real key was available when this was built; the requests are tested against mocks, see the pull request.
 

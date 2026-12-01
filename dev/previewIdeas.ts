@@ -40,7 +40,7 @@ export function previewIdeas(fail: boolean, texts: () => Map<string, string>, re
             },
       ),
     picture: {
-      question: () => (due ? { cents: "1 to 4" } : undefined),
+      question: () => (due ? { min: 1, max: 4 } : undefined),
       answer: async () => {
         due = false;
       },

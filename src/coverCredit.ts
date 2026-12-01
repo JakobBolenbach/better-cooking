@@ -4,6 +4,7 @@
 // tests/coverCredit.test.ts.
 import type { NoteLang } from "./noteFormat";
 import { cleanName } from "./haveAi";
+import { defuseInline } from "./lineEscape";
 import type { Photo } from "./openverse";
 
 export type CoverOrigin = { kind: "ai"; model: string } | { kind: "photo"; photo: Photo } | { kind: "drawing" };
@@ -29,8 +30,10 @@ const href = (u: string) =>
 export function photoCredit(p: Photo, lang: NoteLang): string {
   const de = lang === "de";
   const licence = `[${licenseName(p.license, p.version)}](${href((LICENSE_URL[p.license] ?? LICENSE_URL.by)(p.version))})`;
-  const title = p.title ? ` ${de ? "„" : "“"}${p.title}${de ? "“" : "”"}` : "";
-  const by = p.creator ? ` ${de ? "von" : "by"} ${p.creator}` : "";
+  // Openverse's title and author are text of strangers: cut down, then made harmless like any imported text (no `::`, `%%`, links).
+  const text = (s: string, max: number) => defuseInline(cleanName(s, max));
+  const title = p.title ? ` ${de ? "„" : "“"}${text(p.title, 100)}${de ? "“" : "”"}` : "";
+  const by = p.creator ? ` ${de ? "von" : "by"} ${text(p.creator, 80)}` : "";
   const source = `[${de ? "Quelle" : "Source"}](${href(p.landing)})`;
   return `> ${de ? "Foto" : "Photo"}:${title}${by}${title || by ? "," : ""} ${licence}, ${source} (Openverse)`;
 }
@@ -42,4 +45,30 @@ export function coverCredit(o: CoverOrigin, lang: NoteLang): string {
   if (o.kind === "ai")
     return `> ${de ? "Bild von deiner KI erzeugt" : "Picture made by your AI"}${o.model ? ` (${cleanName(o.model, 60)})` : ""}${de ? ", kein Foto des echten Gerichts." : ", not a photo of the real dish."}`;
   return `> ${de ? "Illustration von Better Cooking, kein Foto." : "Illustration by Better Cooking, not a photo."}`;
+}
+
+/** The credit line directly under the cover embed in a note's header lines (after one blank line at most), without `> `. */
+export function creditAfterImage(header: string[], image: string | undefined): string | undefined {
+  if (!image) return undefined;
+  const at = header.findIndex((z) => /^!\[\[/.test(z.trim()) && z.includes(image));
+  if (at < 0) return undefined;
+  let i = at + 1;
+  while (i < header.length && !header[i].trim()) i++;
+  const m = /^>\s?(.+)$/.exec((header[i] ?? "").trim());
+  return m && m[1].length <= 500 ? m[1].trim() : undefined;
+}
+
+export type CreditPart = { text: string; href?: string };
+
+/** The credit line as text and https links (for the caption under the picture); nothing else of its Markdown is read. */
+export function creditParts(line: string): CreditPart[] {
+  const parts: CreditPart[] = [];
+  let last = 0;
+  for (const m of line.matchAll(/\[([^\]]+)\]\((https:\/\/[^)\s]+)\)/g)) {
+    if (m.index > last) parts.push({ text: line.slice(last, m.index) });
+    parts.push({ text: m[1], href: m[2] });
+    last = m.index + m[0].length;
+  }
+  if (last < line.length) parts.push({ text: line.slice(last) });
+  return parts;
 }

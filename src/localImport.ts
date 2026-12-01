@@ -119,7 +119,7 @@ export async function saveRecipe(app: App, folder: string, r: SchemaRecipe, o: S
     fromText: o.fromText,
     job: o.job,
     via: o.via,
-    coverCredit: cover ? o.coverCredit : undefined,
+    coverCredit: image ? o.coverCredit : undefined,
   });
   let path: string;
   try {

@@ -171,6 +171,8 @@ export async function translateWithAi(
   return saveRecipe(app, folder, t.recipe, {
     source: original.source,
     image: original.image,
+    // The credit goes with the picture (CC BY needs the author, an AI picture its mark).
+    coverCredit: original.coverCredit ? `> ${original.coverCredit}` : undefined,
     extraProperties,
     format,
     translationOf: original.name,
