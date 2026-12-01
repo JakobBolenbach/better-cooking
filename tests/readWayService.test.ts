@@ -44,6 +44,16 @@ describe("the way of reading in written notes", () => {
     expect(s.text(NOTE)).toContain("1 l Brühe");
   });
 
+  it("an applied improvement leaves `suggested` of a note without a source as it is (#249)", async () => {
+    const note = firstVersion()
+      .replace(/quelle: .*/, "quelle:")
+      .replace("typ: rezept", "typ: rezept\nimport_weg: suggested");
+    const s = setup({ [NOTE]: note, [PROPOSAL]: proposalText() });
+    await s.service.handle(PROPOSAL);
+    expect(parseRecipe("x", s.text(NOTE)).title).toBe("Rote Linsensuppe");
+    expect(parseRecipe("x", s.text(NOTE)).importVia).toBe("suggested");
+  });
+
   it("an applied improvement sets processor", async () => {
     const note = firstVersion().replace("typ: rezept", "typ: rezept\nimport_weg: rules");
     const s = setup({ [NOTE]: note, [PROPOSAL]: proposalText() });

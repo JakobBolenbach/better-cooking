@@ -34,9 +34,11 @@ describe("way of reading on the recipe page", () => {
     expect(shown({ importVia: "page" })).toBe("Read without AI (recipe data of the page)");
     expect(shown({ importVia: "rules" })).toBe("Read without AI (recognised from the text)");
     expect(shown({ importVia: "ai" })).toBe("Read with your AI");
+    expect(shown({ importVia: "suggested" })).toBe("Suggested by your AI");
     setLanguage("de");
     expect(shown({ importVia: "page" })).toBe("Gelesen ohne KI (Rezeptdaten der Seite)");
     expect(shown({ importVia: "ai" })).toBe("Gelesen mit deiner KI");
+    expect(shown({ importVia: "suggested" })).toBe("Von deiner KI vorgeschlagen");
     expect(shown({ job: "rz-abc" })).toBe("Gelesen von Claude oder GitHub");
   });
 
