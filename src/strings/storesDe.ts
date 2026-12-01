@@ -35,7 +35,7 @@ export const storesDe = {
   storeNameTaken: "Einen Laden mit diesem Namen gibt es schon.",
   storeKm: "{km} km",
   pricesHeading: "Preisbuch",
-  pricesEmpty: "Noch keine Preise. Bald holt Better Cooking sie selbst; bis dahin kannst du sie von Hand eintragen.",
+  pricesEmpty: "Noch keine Preise. Du kannst sie von Hand eintragen.",
   priceAdd: "Preis von Hand",
   priceEditLabel: "Preis bearbeiten: {name} bei {store}",
   priceStore: "Laden",

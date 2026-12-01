@@ -37,7 +37,7 @@ export const storesEn: Record<keyof typeof storesDe, string> = {
   storeNameTaken: "A store with this name exists.",
   storeKm: "{km} km",
   pricesHeading: "Price book",
-  pricesEmpty: "No prices yet. Better Cooking will fetch them itself soon; until then you can enter them by hand.",
+  pricesEmpty: "No prices yet. You can enter them by hand.",
   priceAdd: "Price by hand",
   priceEditLabel: "Edit price: {name} at {store}",
   priceStore: "Store",

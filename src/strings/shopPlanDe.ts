@@ -30,8 +30,7 @@ export const shopPlanDe = {
   shopPlanOld: "alter Preis, gesehen {date}",
   shopPlanEmptyStores:
     "Noch keine Läden. Trag auf „Läden & Preise“ die Läden ein, in denen du einkaufst, dann kann der Plan vergleichen.",
-  shopPlanEmptyPrices:
-    "Noch keine Preise. Bald holt Better Cooking sie selbst; bis dahin trag sie von Hand unter „Läden & Preise“ ein.",
+  shopPlanEmptyPrices: "Noch keine Preise. Trag sie von Hand unter „Läden & Preise“ ein.",
   shopPlanEmptyItems: "Auf deiner Einkaufsliste steht nichts Offenes.",
   setShopMax: "Läden pro Plan",
   briefShopMax: "Wie viele Läden der beste Plan höchstens besucht, 1 bis 8.",
@@ -39,7 +38,7 @@ export const shopPlanDe = {
   briefShopStoreCost: "Was jeder Laden nach dem ersten an Zeit und Sprit kostet, in Euro.",
   setShopKmCost: "Kosten je km",
   briefShopKmCost:
-    "Was ein Kilometer kostet, in Euro. Zählt nur für Läden, die in der Läden-Notiz noch eine Entfernung haben.",
+    "Was ein Kilometer kostet, in Euro. Zählt nur, wenn jeder Laden im Plan eine Entfernung in der Läden-Notiz hat.",
   setShopApp: "Preise nur mit App einbeziehen",
   briefShopApp: "Preise zählen, die nur mit der App des Ladens gelten.",
   setShopOld: "Regulären Preis als alt markieren nach (Tagen)",

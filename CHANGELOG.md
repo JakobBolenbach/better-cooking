@@ -6,7 +6,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ### Changed
 
-- **Shopping, less typing (#238).** The **cost per extra store** and the **cost per km** are now under **More settings** at the end of Shopping list and stores; the km cost counts only for stores that still have a distance. A hand-written `- Distance:` line is still read. The entries below describe the stages as released.
+- **Shopping, less typing (#238).** The **cost per extra store** and the **cost per km** are now under **More settings** at the end of Shopping list and stores; the km cost counts only if every store in the plan has a distance in the Stores note. A hand-written `- Distance:` line is still read. The entries below describe the stages as released.
 
 ### Added
 

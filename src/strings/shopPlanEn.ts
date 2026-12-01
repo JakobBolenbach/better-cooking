@@ -31,16 +31,14 @@ export const shopPlanEn: Record<keyof typeof shopPlanDe, string> = {
   shopPlanOffer: "offer",
   shopPlanOld: "old price, seen {date}",
   shopPlanEmptyStores: "No stores yet. Add the stores you shop at on Stores & prices, then the plan can compare them.",
-  shopPlanEmptyPrices:
-    "No prices yet. Better Cooking will fetch them itself soon; until then, enter them by hand on Stores & prices.",
+  shopPlanEmptyPrices: "No prices yet. Enter them by hand on Stores & prices.",
   shopPlanEmptyItems: "Nothing open on your shopping list.",
   setShopMax: "Stores per plan",
   briefShopMax: "How many stores the best plan may visit at most, 1 to 8.",
   setShopStoreCost: "Cost per extra store",
   briefShopStoreCost: "What each store after the first costs in time and fuel, in EUR.",
   setShopKmCost: "Cost per km",
-  briefShopKmCost:
-    "What a kilometre costs, in EUR. Counts only for stores that still have a distance in the Stores note.",
+  briefShopKmCost: "What a kilometre costs, in EUR. Counts only if every store in the plan has a distance in Stores.",
   setShopApp: "Include app-only prices",
   briefShopApp: "Count prices that only apply with the store's app.",
   setShopOld: "Mark regular prices as old after (days)",

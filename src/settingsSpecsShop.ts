@@ -2,7 +2,7 @@
 // (src/settingsSpec.ts). Numbers are typed as text; money like the price book reads it (comma or point), whole numbers as digits only.
 // A field shows the value the plan uses (an invalid value in data.json shows as the default). The brand rule of the planner is not
 // offered: list items carry no brand. "Cost per extra store" and "Cost per km" sit under the group "More settings" (stage 1 trim);
-// the km cost is always there (so the field never unmounts while typing) and counts only for stores that still have a distance.
+// the km cost is always there (so the field never unmounts while typing) and counts only if every store in the plan has a distance.
 import { decimalSeparator, tr, type Key } from "./i18n";
 import { MAX_STORES, type ShopSettings } from "./shopPrices";
 import { shopSettingsOf } from "./shopPlanItems";

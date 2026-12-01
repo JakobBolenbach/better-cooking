@@ -253,11 +253,11 @@ describe("empty states", () => {
   afterEach(() => setLanguage("en"));
   it("says Better Cooking will fetch prices, in English and German, without telling to type them", async () => {
     await mount("## Lidl\n- Place: Berlin\n");
-    expect(g.root.textContent).toContain("No prices yet. Better Cooking will fetch them itself soon");
+    expect(g.root.textContent).toContain("No prices yet. ");
     await act(() => render(null, g.root));
     setLanguage("de");
     await mount("## Lidl\n- Place: Berlin\n");
-    expect(g.root.textContent).toContain("Noch keine Preise. Bald holt Better Cooking sie selbst");
+    expect(g.root.textContent).toContain("Noch keine Preise. ");
     await act(() => render(null, g.root));
     await mount("");
     expect(g.root.textContent).toContain("Noch keine Läden. Trag die Läden ein, in denen du einkaufst");

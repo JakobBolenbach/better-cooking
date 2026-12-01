@@ -83,7 +83,8 @@ describe("page Shopping plan", () => {
 
   it("explains missing prices, and an empty list without a link", () => {
     mount(LIST, "## Lidl\n- Distance: 1 km\n");
-    expect(text()).toContain("No prices yet. Better Cooking will fetch them itself soon");
+    expect(text()).toContain("No prices yet. ");
+    expect(text()).not.toContain("itself");
     expect(text()).not.toMatch(/Enter what costs/);
     mount("", STORES);
     expect(text()).toContain("Nothing open on your shopping list");
@@ -104,7 +105,7 @@ describe("page Shopping plan, empty texts", () => {
     mount(LIST, "");
     expect(text()).toContain("Noch keine Läden. Trag auf „Läden & Preise“ die Läden ein");
     mount(LIST, "## Lidl\n- Distance: 1 km\n");
-    expect(text()).toContain("Noch keine Preise. Bald holt Better Cooking sie selbst");
+    expect(text()).toContain("Noch keine Preise. ");
     mount("- [ ] Kaviar\n", STORES);
     expect(text()).toContain("Mögliche Gründe: kein Preis, nur abgelaufene Angebote");
     expect(text()).not.toContain("Preisabruf");
