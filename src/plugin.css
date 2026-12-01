@@ -3962,7 +3962,51 @@ settings:
 .rz-root .rz-setup-fuss .rz-knopf-haupt {
   margin-left: auto;
 }
-/* The page "Setup" (#219): the row below the lists, and the rows that open one step of the guide. */
+/* The page "Settings" (#219, #250): the row below the lists, the categories, the rows that open one step of the guide, and the options. */
+.rz-root .rz-nav-einstellungen {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--k-linie);
+}
+.rz-set-felder {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  margin-top: 20px;
+  min-width: 0;
+}
+.rz-set-feld {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.rz-set-zeile {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.rz-set-zeile select,
+.rz-set-zeile input {
+  flex: 1;
+  min-width: 0;
+}
+.rz-set-schalter {
+  min-height: 44px;
+  font-size: 16px;
+}
+.rz-set-schalter input {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+.rz-root .rz-setup .rz-nav-zeile > .rz-icon:last-child {
+  color: var(--k-tinte-leise, var(--k-tinte-weich));
+  flex: none;
+}
+.rz-root .rz-setup-aendern .rz-set-felder .rz-feld input[type="text"] {
+  min-height: 44px;
+}
 .rz-root .rz-setup-aendern .rz-nav-zeile {
   --rz-pad: 12px 10px;
 }

@@ -10,13 +10,18 @@ import { ListConflict } from "./listConflict";
 import { PlanPage } from "./planPage";
 import { ShoppingPage } from "./shoppingPage";
 import type { Contributions } from "../listRecipes";
+import type { SettingsStore } from "../settingsStore";
+import type { Category } from "../settingsCategories";
 import type { ShoppingUi } from "./shoppingUi";
 import { SetupPage, type SetupPageProps } from "./setupPage";
-import { SetupChangePage } from "./setupChange";
+import { SettingsPage } from "./settingsPage";
 import { CookPage } from "./cookPage";
 
 /** What the host (Obsidian view or preview) gives the pages: the notes' text, the changes and the notes themselves. */
 export interface SubPageProps {
+  /** The options of the page "Settings" (#250). */
+  settings?: SettingsStore;
+  settingsStart?: Category;
   /** Text of the shopping list note ("" without one), and what the page changes in it (src/shoppingEdit.ts). */
   shopping: string;
   /** What the recipes bring to the list, for the amount per recipe (src/listRecipes.ts); asked for only when the page is shown. Unset: none. */
@@ -53,13 +58,14 @@ export interface SubPageState {
   onRecipe: (path: string) => void;
   onCook: (path: string) => void;
   onBack: () => void;
-  /** The first-start guide (page "setup") and the page "Setup" (page "change", #219): the host's functions, the number of recipes and what happens when it is closed. */
+  /** The first-start guide (page "setup") and the page "Settings" (page "settings", #219, #250): the host's functions, the number of recipes and what happens when it is closed. */
   setup?: SetupPageProps;
 }
 
 export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & SubPageState) {
   if (p.page === "setup") return p.setup ? <SetupPage {...p.setup} /> : null;
-  if (p.page === "change") return p.setup ? <SetupChangePage {...p.setup} /> : null;
+  if (p.page === "settings")
+    return p.setup && p.settings ? <SettingsPage {...p.setup} store={p.settings} initial={p.settingsStart} /> : null;
   if (p.page === "cook")
     return <CookPage recipes={p.originals} onRecipe={p.onRecipe} onShop={p.onShop} onBack={p.onBack} />;
   if (p.page === "shopping")

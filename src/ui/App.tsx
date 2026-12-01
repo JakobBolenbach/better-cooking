@@ -150,7 +150,7 @@ export function App(p: AppProps) {
     page,
     onPage: goPage,
     shoppingOpen,
-    setupRow: !!p.setup,
+    setupRow: !!p.setup && !!p.settings,
   };
   const running = p.jobs.filter((a) => !jobFailed(a)).length;
 

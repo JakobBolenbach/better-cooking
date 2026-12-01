@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-// The page "Setup" (#219): a row in the navigation, the current values, one step of the guide at a time (nothing saved by
-// opening or going back, only the step's own button saves), and the row that starts the whole guide like the command.
+// The page "Settings" (#219, #250): a row in the navigation, categories, the guided changes with the current values, one step of the
+// guide at a time (nothing saved by opening or going back, only the step's own button saves), and the option that starts the
+// whole guide like the command.
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("obsidian", () => import("./stubs/obsidianFake"));
@@ -11,10 +12,13 @@ import { App } from "../src/ui/App";
 import { fakePlugin } from "./setupPluginFake";
 import { host, props, useGuide } from "./setupHarness";
 import type { SetupHost } from "../src/ui/setupHost";
+import { fakeStore } from "./settingsStoreFake";
+import type { Category } from "../src/settingsCategories";
 
 const g = useGuide();
 const page = (over: Partial<SetupHost> = {}) => host({ due: false, way: "ai", ...over });
-const open = async (h: SetupHost) => g.mount({ setup: h, start: { page: "change" } });
+const open = async (h: SetupHost, cat: Category | null = "ai") =>
+  g.mount({ setup: h, settings: fakeStore(), settingsStart: cat ?? undefined, start: { page: "settings" } });
 const WRITES = ["setLanguage", "setNoteFormat", "setFolder", "useNone", "useAi", "confirmKey"] as const;
 const written = (h: SetupHost) =>
   WRITES.filter((k) => (h[k] as unknown as { mock: { calls: unknown[] } }).mock.calls.length);
@@ -48,36 +52,34 @@ const live = () => g.root.querySelector('[role="status"][aria-live]');
 
 describe("the entry", () => {
   it("a row Setup with its own heading in the navigation opens the page", async () => {
-    await g.mount({ setup: page() });
+    await g.mount({ setup: page(), settings: fakeStore() });
     const nav = g.root.querySelector<HTMLElement>(".rz-seite")!;
-    const heads = [...nav.querySelectorAll(".rz-nav-kopf")].map((e) => e.textContent);
-    expect(heads).toContain("Settings");
     const rows = [...nav.querySelectorAll(".rz-nav-zeile")];
-    expect(rows[rows.length - 1].textContent).toBe("Setup");
+    expect(rows[rows.length - 1].textContent).toBe("Settings");
     // Not the icon of the button "Lists and view"
     expect(rows[rows.length - 1].querySelector("svg")?.innerHTML).not.toBe("");
-    await g.click("Setup");
-    expect(title()).toBe("Setup");
-    expect(nav.querySelector(".rz-nav-zeile.aktiv")?.textContent).toBe("Setup");
+    await g.click("Settings");
+    expect(title()).toBe("Settings");
+    expect(nav.querySelector(".rz-nav-zeile.aktiv")?.textContent).toBe("Settings");
   });
   it('on a phone the sheet "Lists and view" has the row too', async () => {
-    await g.mount({ setup: page(), start: { view: true } });
+    await g.mount({ setup: page(), settings: fakeStore(), start: { view: true } });
     const sheet = g.root.querySelector<HTMLElement>(".rz-ansicht-listen")!;
-    const button = [...sheet.querySelectorAll<HTMLElement>("button")].find((b) => b.textContent === "Setup")!;
+    const button = [...sheet.querySelectorAll<HTMLElement>("button")].find((b) => b.textContent === "Settings")!;
     await act(() => void button.click());
-    expect(title()).toBe("Setup");
+    expect(title()).toBe("Settings");
   });
   it("without the guide's host (no plugin) there is no row", async () => {
     await g.mount({});
-    expect([...g.root.querySelectorAll(".rz-nav-zeile")].map((b) => b.textContent)).not.toContain("Setup");
+    expect([...g.root.querySelectorAll(".rz-nav-zeile")].map((b) => b.textContent)).not.toContain("Settings");
   });
   it("opening the page does not count the guide as seen", async () => {
     const h = page({ due: true });
-    await g.mount({ setup: h, start: { page: "change" } });
+    await g.mount({ setup: h, settings: fakeStore(), start: { page: "settings" } });
     expect(h.seen).not.toHaveBeenCalled();
   });
   it("a way back exists at narrow width: the back arrow goes to the overview", async () => {
-    await open(page());
+    await open(page(), null);
     const back = g.root.querySelector<HTMLButtonElement>(".rz-ue-titelzeile .rz-nur-schmal")!;
     expect(back.getAttribute("aria-label")).toBe("Back");
     await act(() => void back.click());
@@ -104,8 +106,6 @@ describe("the page shows what is set", () => {
     expect(rows.map((b) => b.textContent)).toEqual([
       "Change AIGoogle Gemini · gemini-3.5-flash-lite",
       "Change how recipes come inYour own AI",
-      "Change recipe folderRecipes (2 recipes)",
-      "Run the setup againAll steps, one after the other",
     ]);
     // The accessible name is the title, the value is the description.
     expect(rows[0].getAttribute("aria-label")).toBe("Change AI");
@@ -116,18 +116,20 @@ describe("the page shows what is set", () => {
   it("an AI that is not set up says so; a folder that is missing says so", async () => {
     await open(page({ folderExists: false }));
     expect(g.text()).toContain("No own AI set up");
+    await act(() => render(null, g.root));
+    await open(page({ folderExists: false }), "recipes");
     expect(g.text()).toContain("Recipes (not created yet)");
   });
 });
 
 describe("one step at a time", () => {
   it.each([
-    ["Change AI", "Your own AI"],
-    ["Change how recipes come in", "How should recipes be added?"],
-    ["Change recipe folder", "Your recipes"],
-  ])("%s opens its step alone and writes nothing; Back returns to the row", async (row, heading) => {
+    ["Change AI", "Your own AI", "ai"],
+    ["Change how recipes come in", "How should recipes be added?", "ai"],
+    ["Change recipe folder", "Your recipes", "recipes"],
+  ] as const)("%s opens its step alone and writes nothing; Back returns to the row", async (row, heading, cat) => {
     const h = page();
-    await open(h);
+    await open(h, cat);
     await click(row);
     expect(g.heading()).toBe(heading);
     // The heading has the focus, and only one heading shows.
@@ -138,7 +140,7 @@ describe("one step at a time", () => {
     expect(g.button("Skip")).toBeUndefined();
     expect(g.button("Skip setup")).toBeUndefined();
     await g.click("Back");
-    expect(title()).toBe("Setup");
+    expect(title()).toBe(cat === "ai" ? "AI and import" : "Recipe folder and notes");
     expect(document.activeElement).toBe(rowEl(row));
     expect(g.text()).not.toContain("Saved.");
     expect(written(h)).toEqual([]);
@@ -161,7 +163,7 @@ describe("one step at a time", () => {
     await g.click("Use this AI");
     expect(h.useAi).toHaveBeenCalledWith({ preset: "openai", key: "", model: "gpt" }, { keepWay: true });
     expect(written(h)).toEqual(["useAi"]);
-    expect(title()).toBe("Setup");
+    expect(title()).toBe("AI and import");
     expect(g.text()).toContain("Saved.");
     // One live region that stays: its text changes, it is not built anew.
     expect(live()).toBeTruthy();
@@ -187,7 +189,7 @@ describe("one step at a time", () => {
       ],
       createOffer: () => "Neu",
     });
-    await open(h);
+    await open(h, "recipes");
     await click("Change recipe folder");
     // Nothing writes at once: no field for the note language, no button that creates the folder.
     expect(g.root.querySelectorAll("select")).toHaveLength(1);
@@ -205,14 +207,14 @@ describe("one step at a time", () => {
       folderExists: false,
       folders: () => [{ path: "Recipes", recipes: 0, exists: false }],
     });
-    await open(h);
+    await open(h, "recipes");
     await click("Change recipe folder");
     await g.click("Save");
     expect(h.setFolder).toHaveBeenCalledWith("Recipes", true);
   });
   it("an unchanged folder has nothing to save: Back only, and no confirmation", async () => {
     const h = page();
-    await open(h);
+    await open(h, "recipes");
     await click("Change recipe folder");
     expect(g.button("Save")).toBeUndefined();
     await g.click("Back");
@@ -257,14 +259,15 @@ describe("one step at a time", () => {
     await g.click("Next");
     await g.click("Use this AI");
     expect(h.useAi).toHaveBeenCalledWith({ preset: "openai", key: "", model: "gpt" });
-    expect(title()).toBe("Setup");
+    expect(title()).toBe("AI and import");
     expect(g.text()).toContain("Saved.");
   });
   it("the confirmation goes away when another step is opened", async () => {
     await open(page());
     await click("Change AI");
     await g.click("Use this AI");
-    await click("Change recipe folder");
+    expect(g.text()).toContain("Saved.");
+    await click("Change how recipes come in");
     expect(live()?.textContent).toBe("");
     await g.click("Back");
     expect(g.text()).not.toContain("Saved.");
@@ -276,7 +279,18 @@ describe("with the real service: the way of importing stays unless it is chosen"
   const mountReal = async () => {
     const t = fakePlugin({ returning: true, claude: true, settings: { ...claude, language: "en" } });
     await act(() =>
-      render(hh(App, props({ setup: { ...t.service.host(), due: false }, start: { page: "change" } })), g.root),
+      render(
+        hh(
+          App,
+          props({
+            setup: { ...t.service.host(), due: false },
+            settings: fakeStore(),
+            settingsStart: "ai",
+            start: { page: "settings" },
+          }),
+        ),
+        g.root,
+      ),
     );
     return t;
   };
@@ -309,7 +323,7 @@ describe("the whole guide", () => {
     await g.mount({ setup: h, goto: { page: "setup", id: 1 } });
     const byCommand = g.root.querySelector(".rz-setup")!.innerHTML;
     await act(() => render(null, g.root));
-    await open(h);
+    await open(h, "advanced");
     await click("Run the setup again");
     expect(g.step()).toBe("Step 1 of 5");
     expect(g.root.querySelector(".rz-setup")!.innerHTML).toBe(byCommand);
@@ -317,7 +331,7 @@ describe("the whole guide", () => {
   });
   it("leaving the guide counts as seen, like after the command", async () => {
     const h = page({ due: true });
-    await open(h);
+    await open(h, "advanced");
     await click("Run the setup again");
     await g.click("Skip setup");
     expect(h.seen).toHaveBeenCalledTimes(1);

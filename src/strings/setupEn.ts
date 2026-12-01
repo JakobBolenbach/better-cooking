@@ -95,11 +95,9 @@ export const setupEn: Record<keyof typeof setupDe, string> = {
   setupFindPlan: "Meal plan: the calendar in the sidebar.",
   setupFindTimers: "Timers: in cooking mode tap a time in a step. They keep running in the bubble.",
   setupFindSettings:
-    'Settings: Settings → Better Cooking. The row "Setup" in the sidebar (on a phone in the menu) and the command "Run the setup again" bring this page back.',
+    'Settings: the row "Settings" in the sidebar (on a phone in the menu) holds all options. The command "Run the setup again" starts this guide again.',
   setupFindGuide: "Read the user guide",
 
-  setupChangeTitle: "Setup",
-  setupChangeText: "Tap an item to change only that. Nothing is saved until you save.",
   setupChangeAi: "Change AI",
   setupChangeImports: "Change how recipes come in",
   setupChangeFolder: "Change recipe folder",

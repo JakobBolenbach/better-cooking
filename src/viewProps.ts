@@ -6,6 +6,7 @@ import { Notice, Platform, type App as ObsidianApp } from "obsidian";
 import type BetterCookingPlugin from "./main";
 import { folderMissing } from "./folder";
 import { newsMayShow } from "./setup";
+import { pluginStore } from "./settingsStorePlugin";
 import { refetchApi } from "./refetchApi";
 import { offerRefetchUndo } from "./refetchUndo";
 import { feedbackApi } from "./feedbackService";
@@ -153,6 +154,7 @@ function serviceProps({ v, p }: Ctx) {
     // The hint waits while the first-start guide is due; it shows once the guide is left (#195).
     whatsNew: p.whatsNew.host(newsMayShow(p.settings.showWhatsNew, p.setup.due()), () => v.render()),
     setup: p.setup.host(),
+    settings: pluginStore(p),
     improve: p.improve.host((m) => new Notice(m)),
     jobActions: {
       onJobGone: (id: string) => void p.save({ jobs: p.settings.jobs.filter((a) => a.id !== id) }),

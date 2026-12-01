@@ -13,6 +13,8 @@ import type { DeleteApi } from "./deleteModal";
 import type { ImproveHost } from "./improveBanner";
 import type { WhatsNewHost } from "./whatsNew";
 import type { SetupHost } from "./setupHost";
+import type { SettingsStore } from "../settingsStore";
+import type { Category } from "../settingsCategories";
 import type { EditApi } from "./editApi";
 import type { TimerApi } from "../timerStore";
 import type { LocalStore } from "../localStore";
@@ -72,6 +74,10 @@ export interface AppProps extends SubPageProps {
   whatsNew?: WhatsNewHost;
   /** The first-start guide (#195): what it shows and writes. Unset without a plugin (then there is no guide). */
   setup?: SetupHost;
+  /** The options of the page "Settings" (#250): the same store the settings tab uses. Unset without a plugin. */
+  settings?: SettingsStore;
+  /** The category the page "Settings" opens on (the preview); otherwise the list of categories. */
+  settingsStart?: Category;
   /** "Delete recipe" (issue #119): what goes with it, and the deleting. Unset without a plugin. */
   deleteRecipe?: DeleteApi;
   /** The recipe editor (issue #131): reads the note for the dialog and writes the changed parts. Unset without a plugin. */
