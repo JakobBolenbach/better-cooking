@@ -189,7 +189,13 @@ function clausePieces(clause: string, out: Piece[]): void {
     const joined = lead !== null || (n > 0 && ADDS.has(parts[n - 1].trim().toLowerCase()));
     const { kind, at, possession, much, stated, singular, summary } = kindOf(text);
     // The marker stands in front of the name ("mir fehlt Mehl"): the name after it is the only piece it is about.
-    const markerFirst = at >= 0 && nameIn(tokensOf(text).slice(at + 1).join(" ")) !== "";
+    const markerFirst =
+      at >= 0 &&
+      nameIn(
+        tokensOf(text)
+          .slice(at + 1)
+          .join(" "),
+      ) !== "";
     const named = nameIn(text) !== "";
     if (kind === "after" && !named && !summary) {
       for (let j = out.length - 1; j >= 0; j--)
