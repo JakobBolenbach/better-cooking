@@ -309,7 +309,11 @@ function clausePieces(clause: string, out: Piece[]): void {
       // reaches over every piece of the clause, also over statements, rather than count something falsely as there.
       const own = singular && anchored && !summary && !joined;
       const listed = singular && joined && !summary;
-      for (let j = out.length - 1; !own && j >= start && (listed || !standsApart(out, j, out.length, start, joined)); j--)
+      for (
+        let j = out.length - 1;
+        !own && j >= start && (listed || !standsApart(out, j, out.length, start, joined));
+        j--
+      )
         out[j].out = true;
       // The same thing named in an earlier clause ("... mit Milch kochen, aber Milch ist alle") is gone too.
       if (named) for (const p of out) if (fold(nameIn(p.text)) === fold(nameIn(text))) p.out = true;
