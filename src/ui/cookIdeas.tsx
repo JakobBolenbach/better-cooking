@@ -80,15 +80,16 @@ export function CookIdeas(p: {
     if (asking) questionRef.current?.focus();
   }, [asking]);
   useEffect(() => setAsking(null), [key]);
+  /** The price to name now: the provider can change in the settings while the question stands, so it is asked for again. */
+  const priceNow = () => {
+    const due = p.api.picture?.question();
+    return due && (due.min === due.max ? String(due.min) : tr("picPriceRange", { min: due.min, max: due.max }));
+  };
   const save = async (idea: Idea, n: number) => {
     if (lock.current) return;
-    const due = p.api.picture?.question();
-    if (due) {
-      setAsking({
-        idea,
-        n,
-        price: due.min === due.max ? String(due.min) : tr("picPriceRange", { min: due.min, max: due.max }),
-      });
+    const price = priceNow();
+    if (price) {
+      setAsking({ idea, n, price });
       return;
     }
     await write(idea, n);
@@ -96,8 +97,14 @@ export function CookIdeas(p: {
   const answer = async (on: boolean) => {
     if (!asking || lock.current) return;
     const { idea, n } = asking;
+    const price = priceNow();
+    if (price && price !== asking.price) {
+      // Another provider since the question was shown: the answer would count for a price the user has not seen.
+      setAsking({ idea, n, price });
+      return;
+    }
     setAsking(null);
-    await p.api.picture?.answer(on).catch(() => undefined);
+    if (price) await p.api.picture?.answer(on).catch(() => undefined);
     await write(idea, n);
   };
   const write = async (idea: Idea, n: number) => {

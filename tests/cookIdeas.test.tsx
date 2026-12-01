@@ -259,6 +259,32 @@ describe("ideas from your AI", () => {
       expect(pic.answer).toHaveBeenCalledWith(false);
       expect(full.save).toHaveBeenCalledTimes(1);
     });
+    it("a provider change while the question stands: the new price is shown and the answer is not taken yet", async () => {
+      let range = { min: 1, max: 4 };
+      const pic = { question: vi.fn(() => range), answer: vi.fn(async () => undefined) };
+      const { full } = await open({ picture: pic });
+      await act(() => g.root.querySelectorAll<HTMLButtonElement>(".rz-da-idee button")[0].click());
+      range = { min: 4, max: 19 };
+      await act(() => g.root.querySelectorAll<HTMLButtonElement>(".rz-da-frage button")[0].click());
+      expect(g.root.querySelector(".rz-da-frage")?.textContent).toContain("about 4 to 19 cents");
+      expect(pic.answer).not.toHaveBeenCalled();
+      expect(full.save).not.toHaveBeenCalled();
+      await act(() => g.root.querySelectorAll<HTMLButtonElement>(".rz-da-frage button")[0].click());
+      await act(async () => undefined);
+      expect(pic.answer).toHaveBeenCalledWith(true);
+      expect(full.save).toHaveBeenCalledTimes(1);
+    });
+    it("a provider that cannot make pictures any more: no answer is stored, the recipe is saved", async () => {
+      let due: { min: number; max: number } | undefined = { min: 1, max: 4 };
+      const pic = { question: vi.fn(() => due), answer: vi.fn(async () => undefined) };
+      const { full } = await open({ picture: pic });
+      await act(() => g.root.querySelectorAll<HTMLButtonElement>(".rz-da-idee button")[0].click());
+      due = undefined;
+      await act(() => g.root.querySelectorAll<HTMLButtonElement>(".rz-da-frage button")[0].click());
+      await act(async () => undefined);
+      expect(pic.answer).not.toHaveBeenCalled();
+      expect(full.save).toHaveBeenCalledTimes(1);
+    });
     it("does not ask when the question is not due", async () => {
       const { full } = await open({ picture: picture(false) });
       await act(() => g.root.querySelectorAll<HTMLButtonElement>(".rz-da-idee button")[0].click());
