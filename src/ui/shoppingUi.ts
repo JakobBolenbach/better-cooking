@@ -1,27 +1,28 @@
 // What is open on the shopping list page: the question about a recipe and the details of an item. It lives in the App
-// because both are layers for Esc (src/ui/keyboard.ts). Also whether the list is shown by category, kept per device.
+// because both are layers for Esc (src/ui/keyboard.ts). Also how the list is sorted (category, A to Z, Z to A), kept per device.
 import { useState } from "preact/hooks";
 import type { LocalStore } from "../localStore";
+import { parseShoppingSort, type ShoppingSort } from "../shoppingSort";
 
-/** The remembered switch: only an explicit "on" counts, anything else (nothing stored, a broken value) is off. */
-export const readAisleSwitch = (store?: LocalStore): boolean => {
+/** The remembered sort: category unless a known mode is stored (the old on/off switch and broken values read as category). */
+export const readShoppingSort = (store?: LocalStore): ShoppingSort => {
   try {
-    return store?.load() === true;
+    return parseShoppingSort(store?.load());
   } catch {
-    return false;
+    return "aisle";
   }
 };
 
 export function useShoppingUi(aisleStore?: LocalStore) {
   const [ask, setAsk] = useState<string | null>(null);
   const [openRow, setOpenRow] = useState<string | null>(null);
-  const [byAisle, setByAisleOn] = useState(() => readAisleSwitch(aisleStore));
-  const setByAisle = (on: boolean) => {
-    setByAisleOn(on);
+  const [sort, setSortNow] = useState(() => readShoppingSort(aisleStore));
+  const setSort = (next: ShoppingSort) => {
+    setSortNow(next);
     try {
-      aisleStore?.save(on);
+      aisleStore?.save(next);
     } catch {
-      // Not remembered; the switch still works for this session.
+      // Not remembered; the choice still works for this session.
     }
   };
   return {
@@ -29,8 +30,8 @@ export function useShoppingUi(aisleStore?: LocalStore) {
     setAsk,
     openRow,
     setOpenRow,
-    byAisle,
-    setByAisle,
+    sort,
+    setSort,
   };
 }
 export type ShoppingUi = ReturnType<typeof useShoppingUi>;
