@@ -4367,7 +4367,7 @@ settings:
   justify-content: space-between;
   gap: 12px;
 }
-.rz-kk-voll-name {
+.rz-root .rz-kk-voll-name {
   margin: 0;
   font-size: 20px;
   font-weight: 700;
@@ -4401,7 +4401,7 @@ settings:
   height: auto;
   background: #fff;
 }
-.rz-kk-voll-nummer {
+.rz-root .rz-kk-voll-nummer {
   margin: 0;
   font-family: var(--font-monospace, monospace);
   font-size: clamp(22px, 7vw, 36px);
@@ -4411,7 +4411,7 @@ settings:
   user-select: all;
   color: #000;
 }
-.rz-kk-voll-nummer.gross {
+.rz-root .rz-kk-voll-nummer.gross {
   font-size: clamp(30px, 10vw, 56px);
 }
 .rz-kk-voll-foto {
@@ -4419,13 +4419,13 @@ settings:
   max-height: 100%;
   object-fit: contain;
 }
-.rz-kk-voll-text {
+.rz-root .rz-kk-voll-text {
   margin: 0;
   font-size: 16px;
   color: #333;
   overflow-wrap: anywhere;
 }
-.rz-kk-voll-text.gross {
+.rz-root .rz-kk-voll-text.gross {
   font-size: clamp(26px, 8vw, 40px);
   font-weight: 700;
   color: #000;
