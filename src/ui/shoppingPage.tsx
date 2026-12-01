@@ -3,7 +3,9 @@
 import type { ComponentChildren } from "preact";
 import { useMemo, useRef, useState } from "preact/hooks";
 import { shoppingView, type ShoppingEdit } from "../shoppingEdit";
-import { AddField, RecipeBar, ShoppingList } from "./shoppingParts";
+import { AddField, ShoppingList } from "./shoppingParts";
+import { RecipeBar } from "./recipeBar";
+import { useRecipeFilter } from "./useRecipeFilter";
 import { PageTitle } from "./pageTitle";
 import type { ShoppingUi } from "./shoppingUi";
 import { useShoppingEdits } from "./useShoppingEdits";
@@ -26,12 +28,14 @@ export function ShoppingPage(p: {
   // Asked for here, so it is only worked out while the page is shown (the host keeps the last result).
   const known = p.known?.();
   const view = useMemo(() => shoppingView(p.text, known), [p.text, known, language()]);
+  const { filter, shown } = useRecipeFilter(view, p.ui);
   const [draft, setDraft] = useState("");
   const [showDone, setShowDone] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const edits = useShoppingEdits({
     text: p.text,
-    view,
+    shown,
+    filter,
     root,
     ui: p.ui,
     showDone,
@@ -52,10 +56,18 @@ export function ShoppingPage(p: {
         {edits.said}
       </div>
       <AddField draft={draft} onDraft={setDraft} onSubmit={() => void edits.add()} />
-      <RecipeBar recipes={view.recipes} ask={p.ui.ask} onAsk={p.ui.setAsk} onRemove={edits.removeRecipe} />
+      <RecipeBar
+        recipes={view.recipes}
+        filter={filter}
+        onFilter={p.ui.setFilter}
+        ask={p.ui.ask}
+        onAsk={p.ui.setAsk}
+        onRemove={edits.removeRecipe}
+      />
       <ShoppingList
-        view={view}
+        view={shown}
         ui={p.ui}
+        filter={filter}
         showDone={showDone}
         onShowDone={setShowDone}
         onCheck={edits.check}

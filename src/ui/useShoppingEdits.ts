@@ -23,7 +23,10 @@ const nextRow = (key?: string): Follow["focus"] => (key ? { key } : "title");
 
 export function useShoppingEdits(o: {
   text: string;
-  view: ShoppingView;
+  /** The view as shown: only one recipe's lines while filtered (#248). */
+  shown: ShoppingView;
+  /** The recipe whose lines are shown alone. */
+  filter: string | null;
   root: RefObject<HTMLElement>;
   ui: ShoppingUi;
   showDone: boolean;
@@ -33,19 +36,19 @@ export function useShoppingEdits(o: {
   /** Resolves to true when the note changed. */
   onEdit: (edit: ShoppingEdit) => Promise<boolean>;
 }) {
-  const { view, ui } = o;
+  const { ui } = o;
   const draftNow = useRef(o.draft);
   draftNow.current = o.draft;
   const { said, run } = useEditFollow<ShoppingEdit>({
     text: o.text,
-    count: view.open,
+    count: o.shown.open,
     root: o.root,
     target: ".rz-ek-haken",
     onEdit: o.onEdit,
   });
-  // The open rows in the order the page shows them (category, A to Z or Z to A, per section).
-  const open = () => view.groups.flatMap((g) => orderRows(g.rows, ui.sort, locale()));
-  const listOf = (r: ShoppingRow) => (r.checked ? view.done : open());
+  // The open rows in the order the page shows them (only the filtered recipe's; category, A to Z or Z to A, per section).
+  const open = () => o.shown.groups.flatMap((g) => orderRows(g.rows, ui.sort, locale()));
+  const listOf = (r: ShoppingRow) => (r.checked ? o.shown.done : open());
 
   return {
     said,
@@ -56,6 +59,7 @@ export function useShoppingEdits(o: {
         { focus: "field", say: (n) => tr("shoppingAnnounceAdded", { name: sent.trim(), n }) },
       );
       // The text stays when writing failed, and when the user has typed on in the meantime.
+      if (changed) ui.setFilter(null); // the new line must be seen
       if (changed && draftNow.current === sent) o.setDraft("");
     },
     check: (r: ShoppingRow) => {
@@ -65,7 +69,10 @@ export function useShoppingEdits(o: {
         { kind: "check", raw: r.raw, nth: r.nth, checked: !r.checked },
         {
           focus: nextRow(o.showDone || !r.checked ? nextKey(listOf(r), r) : undefined),
-          say: (n) => tr(r.checked ? "shoppingAnnounceOpen" : "shoppingAnnounceDone", { name, n }),
+          say: (n) =>
+            !r.checked && n === 0 && o.filter !== null
+              ? tr("shoppingAnnounceRecipeDone", { name, recipe: o.filter })
+              : tr(r.checked ? "shoppingAnnounceOpen" : "shoppingAnnounceDone", { name, n }),
         },
       );
     },

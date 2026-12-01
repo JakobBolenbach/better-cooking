@@ -55,7 +55,7 @@ const METRIC = new RegExp(`^(${[...Object.keys(METRIC_BASE), "cm"].join("|")})$`
 const decimal = (n: number, lang: Lang) => String(n).replace(".", decimalSeparator(lang));
 
 /** Removes floating-point residue (0.1 + 0.2). */
-const smooth = (n: number) => Math.round(n * 1e6) / 1e6;
+export const smooth = (n: number) => Math.round(n * 1e6) / 1e6;
 
 /** How an amount in the base unit (g, ml) is rounded by its size: from 1000 to 10, from 100 to 5, from 10 to 1, from 1 to 0,5, below to 0,1. */
 const BASE_ROUNDING: [min: number, step: number, round: (v: number) => number][] = [
