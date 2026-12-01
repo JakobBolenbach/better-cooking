@@ -182,7 +182,10 @@ export const de = {
   shoppingFor: "Für:",
   shoppingRemoveRecipeAsk:
     "Alle Zutaten von „{recipe}“ von der Liste entfernen? Zutaten, die auch andere Rezepte brauchen, verlieren nur die Menge dieses Rezepts; ist sie nicht genau bekannt, bleiben sie mit der vollen Menge auf der Liste.",
-  shoppingChipLabel: "{recipe}: Zutaten von der Liste entfernen …",
+  shoppingRemoveRecipeLabel: "Zutaten von {recipe} entfernen",
+  shoppingFilterGroup: "Nur ein Rezept zeigen",
+  shoppingFilterOnly: "Nur angezeigt: {recipe}",
+  shoppingShowAll: "Alle zeigen",
   shoppingAnnounceDone: "{name} erledigt, {n} offen",
   shoppingAnnounceOpen: "{name} wieder offen, {n} offen",
   shoppingAnnounceRemoved: "{name} entfernt, {n} offen",
@@ -200,6 +203,8 @@ export const de = {
   shoppingEmptyHint:
     "Öffne ein Rezept und tippe auf „Auf die Einkaufsliste“, plane Rezepte im Wochenplan oder schreib oben selbst etwas auf.",
   shoppingAllDone: "Alles erledigt",
+  shoppingRecipeDone: "Alles von {recipe} erledigt",
+  shoppingAnnounceRecipeDone: "{name} erledigt, alles von {recipe} erledigt",
   shoppingOpenNote: "Notiz öffnen",
   shoppingGoTo: "Zur Einkaufsliste",
   openShoppingNote: "Einkaufsliste als Notiz öffnen",
