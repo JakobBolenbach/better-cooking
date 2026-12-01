@@ -60,7 +60,7 @@ The AI watches the video where it can do so reliably and within ADR 0005. Each w
    - assumptions present and no valid confirmation: the state is at least `teilweise` and the plugin's sentence is in `import_fehler`;
    - valid confirmation: the plugin removes exactly its own sentence (a template match on text it generated), and the state becomes `fertig` only if no other reason remains.
 
-   Processors do not write the assumption reason; the plugin adds it ([import-contract.md](../import-contract.md) says so). The recipe page derives the assumption part only for display and for the button, and never overwrites the stored state of other notes.
+   The state `offen` (job running) is never touched by the assumption part. The template match recognises the sentence in both languages. Processors do not write the assumption reason; the plugin adds it ([import-contract.md](../import-contract.md) says so). The recipe page derives the assumption part only for display and for the button, and never overwrites the stored state of other notes.
 
    **Confirming the assumptions.** The recipe page shows a button "Assumptions are right" when assumptions are present and not confirmed. If other reasons remain, the button still confirms the assumptions, the state stays `teilweise` for the other reasons, and the page says so. One click writes, in one compare-and-set that compares the steps hash and requires that no improvement is busy (Undo is offered like for other writes):
    - the frontmatter field `annahmen_bestaetigt` in a German note, `assumptions_confirmed` in an English one (an own name is possible; the same value format in both). Its value is the steps hash of the current text in the format of ADR 0006: `"v1;steps:0p7a"`;
@@ -73,7 +73,7 @@ The AI watches the video where it can do so reliably and within ADR 0005. Each w
    - A stale field is harmless and is never cleaned up.
    - The field joins the migration and pin obligations of ADR 0006 (`tests/fingerprintFormat.test.ts`).
 
-   Merge, `closeUnimproved`, Undo and the recipe page all use `assumptionState`, so validity never depends on every writer keeping the field in sync.
+   Merge, `closeUnimproved`, Undo, the recipe editor's save write and the recipe page all use `assumptionState`, so validity never depends on every writer keeping the field in sync.
 
    The markers stay in the step text as the honest record. Confirmed does not mean seen: the marker still says `(Annahme: …)`, and the page shows a quiet "confirmed" note instead of the warning. Processors never write or copy the field. A copied field counts only if it matches these hashes, which a processor cannot know in advance for the note's own steps. A translation and "proposal saved as a recipe" do not carry the field.
 
