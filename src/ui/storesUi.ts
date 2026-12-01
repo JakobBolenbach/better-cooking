@@ -15,9 +15,10 @@ export interface StoreValues {
   place: string;
   km: string;
 }
+/** `lost`: the store or row the form was opened on is gone from the note; saving now adds it as a new one (the user's choice). */
 export type Draft =
-  | { kind: "store"; target: StoreInfo | null; initial: StoreValues; values: StoreValues }
-  | { kind: "price"; target: PriceEntry | null; initial: PriceFields; values: PriceFields };
+  | { kind: "store"; target: StoreInfo | null; initial: StoreValues; values: StoreValues; lost?: boolean }
+  | { kind: "price"; target: PriceEntry | null; initial: PriceFields; values: PriceFields; lost?: boolean };
 
 /** Did the user type anything the form did not start with? */
 export const isDirty = (d: Draft | null): boolean => !!d && JSON.stringify(d.initial) !== JSON.stringify(d.values);

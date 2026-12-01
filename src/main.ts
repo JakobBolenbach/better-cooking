@@ -118,6 +118,7 @@ export default class BetterCookingPlugin extends Plugin {
     // A stored path of a list note follows its note when it is renamed; a deleted note leaves the path (it is created there again).
     this.registerEvent(this.app.vault.on("rename", (f, old) => this.lists.follow(old, f.path)));
     // A resolved path of a plugin note is worked out again when a note comes, goes or is renamed.
+    this.registerEvent(this.app.metadataCache.on("changed", (f) => this.lists.metadataChanged(f.path)));
     this.registerEvent(this.app.vault.on("create", () => this.lists.forget()));
     this.registerEvent(this.app.vault.on("delete", () => this.lists.forget()));
     this.registerEvent(this.app.vault.on("rename", () => this.lists.forget()));
@@ -148,7 +149,9 @@ export default class BetterCookingPlugin extends Plugin {
     });
   }
 
-  async save(fresh: Partial<Settings>) {
+  async save(change: Partial<Settings>) {
+    // A Stores note found next to the shopping list stays where it is when the list moves.
+    const fresh = this.lists.pinStores(change);
     this.settings = { ...this.settings, ...fresh };
     if ("language" in fresh) this.applyLanguage();
     await this.settingsSync.write();

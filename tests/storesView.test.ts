@@ -31,6 +31,17 @@ describe("groupPrices", () => {
     const [flour] = groupPrices(parseStoresNote(t).prices, "2026-12-01");
     expect(flour.entries.map((e) => e.fields.store)).toEqual(["B", "A", "D", "C"]);
   });
+  it("keeps prices per kg, per piece and without an amount apart instead of comparing them", () => {
+    const t = `| Store | Item | Price | Amount |
+|---|---|---|---|
+| A | Eier | 0,30 |  |
+| B | Eier | 2,50 | 10 |
+| C | Eier | 1,20 | 6 |
+| D | Eier | 2,00 | 1 kg |
+`;
+    const [eggs] = groupPrices(parseStoresNote(t).prices, "2026-12-01");
+    expect(eggs.entries.map((e) => e.fields.store)).toEqual(["D", "C", "B", "A"]);
+  });
   it("writes money and dates for the interface language", () => {
     expect(formatEuro(1.19, "de-DE")).toBe("1,19\u00a0€");
     expect(formatEuro(1.19, "en-GB")).toBe("€1.19");

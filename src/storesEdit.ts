@@ -20,20 +20,22 @@ import {
   PRICE_HEADING,
   PRICE_HEADINGS,
   cellText,
-  detectNoteLang,
   formatDate,
   formatKm,
   formatMoney,
   formatSource,
+  insertCell,
   joinRow,
   parseMoney,
   readCell,
   readLabel,
+  replaceCell,
   splitRow,
 } from "./storesCells";
 import type { Column, PriceFields } from "./storesCells";
 import { sectionEnd } from "./noteSections";
 import {
+  detectNoteLang,
   fenced,
   fieldsOf,
   linesOf,
@@ -105,16 +107,12 @@ function cellsFor(f: PriceFields, table: Table, width: number, lang: NoteLang, o
     seen: cellText(formatDate(f.seen)),
     source: formatSource(f.source, f.appOnly, lang),
   };
-  const cells = Array.from({ length: width }, (_, n) => old?.[n] ?? "");
+  const cells = Array.from({ length: Math.max(width, old?.length ?? 0) }, (_, n) => old?.[n] ?? "");
   for (const c of COLUMNS) if (table.cols[c] !== undefined) cells[table.cols[c]] = value[c];
   return cells;
 }
 
 const tableWidth = (lines: Lines, t: Table): number => splitRow(lines[t.header]).length;
-
-/** A cell added to the end of a table line as it is written (the line itself stays as it was). */
-const appendCell = (line: string, text: string): string =>
-  /[^\\]\|\s*$/.test(line) || /^\s*\|\s*$/.test(line) ? `${line.trimEnd()} ${text} |` : `${line} | ${text} |`;
 
 /** The columns a row has a value for. */
 function neededColumns(f: PriceFields): Column[] {
@@ -140,9 +138,10 @@ function ensureColumns(lines: Lines, table: Table, f: PriceFields, lang: NoteLan
   const missing = neededColumns(f).filter((c) => table.cols[c] === undefined);
   if (!missing.length) return table;
   for (const c of missing) {
-    lines[table.header] = appendCell(lines[table.header], HEADERS[lang][c]);
-    lines[table.header + 1] = appendCell(lines[table.header + 1], "---");
-    for (let i = table.first; i <= table.last; i++) lines[i] = appendCell(lines[i], "");
+    const width = tableWidth(lines, table);
+    lines[table.header] = insertCell(lines[table.header], width, HEADERS[lang][c]);
+    lines[table.header + 1] = insertCell(lines[table.header + 1], width, "---");
+    for (let i = table.first; i <= table.last; i++) lines[i] = insertCell(lines[i], width, "");
   }
   return locateTable(lines, fenced(lines)) ?? table;
 }
@@ -213,12 +212,9 @@ const isOwned = (l: string) => {
 function renameRows(lines: Lines, from: string, to: string) {
   const table = locateTable(lines, fenced(lines));
   if (!table || table.cols.store === undefined) return;
-  for (let i = table.first; i <= table.last; i++) {
-    const cells = splitRow(lines[i]);
-    if (storeId(readCell(cells[table.cols.store] ?? "")) !== from) continue;
-    cells[table.cols.store] = cellText(to);
-    lines[i] = joinRow(cells);
-  }
+  for (let i = table.first; i <= table.last; i++)
+    if (storeId(readCell(splitRow(lines[i])[table.cols.store] ?? "")) === from)
+      lines[i] = replaceCell(lines[i], table.cols.store, cellText(to));
 }
 
 /** Index of the first line of a kind in a section, outside code; -1 if there is none. */

@@ -9,7 +9,9 @@ export const storesDe = {
   storesOpenPage: "Läden & Preise öffnen",
   listConflictStores: "Zwei Läden-Notizen gefunden:",
   storesChanged:
-    "Die Notiz hat sich inzwischen geändert, deshalb wurde nichts geschrieben. Prüf die Werte, schließ das Formular und öffne es neu.",
+    "Die Notiz hat sich inzwischen geändert, deshalb wurde nichts geschrieben. Das Formular zeigt jetzt die aktuelle Notiz mit deiner Eingabe; prüf sie und speichere noch einmal. Ein Laden oder eine Zeile, die es nicht mehr gibt, wird als neuer gespeichert.",
+  storeSaveNew: "Als neuen Laden speichern",
+  priceSaveNew: "Als neue Zeile speichern",
   storeNameReserved: "Dieser Name ist die Überschrift des Preisbuchs.",
   priceInactive: "heute nicht gültig",
   storesLink: "Läden & Preise",

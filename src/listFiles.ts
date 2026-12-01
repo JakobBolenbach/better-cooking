@@ -8,6 +8,7 @@ import { joinPath, nameKey } from "./folder";
 import type { Settings } from "./settings";
 import {
   countListEntries,
+  defaultListPath,
   defaultMatches,
   pinConflict,
   resolveListNote,
@@ -16,7 +17,8 @@ import {
   type ListKind,
   type ListNoteChoice,
 } from "./listNoteResolve";
-import { findFile, findFolder } from "./vaultNames";
+import { findFile, findFolder, freeNoteName } from "./vaultNames";
+import { NOTE_WORDS, type NoteLang } from "./noteFormat";
 
 const KINDS = ["shoppingList", "mealPlan", "storesNote"] as const satisfies readonly ListKind[];
 
@@ -37,10 +39,32 @@ export class ListFiles {
     this.peeked.clear();
   }
 
+  /** Metadata of a note changed (its frontmatter may have arrived): a default-named note may now be, or no longer be, a recipe. */
+  metadataChanged(path: string) {
+    if (defaultMatches([path.slice(path.lastIndexOf("/") + 1)], "storesNote").length) this.forget();
+  }
+
+  /**
+   * A change of the shopping list's path moves the default place of an automatically chosen Stores note: if it exists, its current path is
+   * pinned in the same save, so the note does not seem to vanish.
+   */
+  pinStores(fresh: Partial<Settings>): Partial<Settings> {
+    const s = this.plugin.settings;
+    if (
+      !("shoppingList" in fresh) ||
+      "storesNote" in fresh ||
+      s.storesNote.trim() ||
+      fresh.shoppingList === s.shoppingList
+    )
+      return fresh;
+    const path = this.lastUsed.storesNote ?? this.peek("storesNote");
+    return findFile(this.plugin.app.vault, path) ? { ...fresh, storesNote: path } : fresh;
+  }
+
   /** The folder a kind's default notes are looked for in: the top of the vault; the Stores note: next to the shopping list. */
   private dirOf(kind: ListKind): string {
     if (kind !== "storesNote") return "";
-    const list = this.choice("shoppingList").path;
+    const list = this.compute("shoppingList").choice.path;
     return list.includes("/") ? list.slice(0, list.lastIndexOf("/")) : "";
   }
 
@@ -87,6 +111,7 @@ export class ListFiles {
         try {
           const entries = countListEntries(kind, await this.plugin.app.vault.cachedRead(file));
           this.counted.set(f.path, { mtime: file.stat.mtime, entries });
+          this.forget();
         } catch {
           // Not readable now: stays uncounted (not 0), the one of the note language is used.
         }
@@ -99,7 +124,7 @@ export class ListFiles {
     const own = this.plugin.settings[kind].trim();
     if (!own || kind !== "storesNote") return own;
     const key = nameKey(normalizePath(withExtension(own)));
-    const taken = (["shoppingList", "mealPlan"] as const).some((k) => nameKey(this.choice(k).path) === key);
+    const taken = (["shoppingList", "mealPlan"] as const).some((k) => nameKey(this.compute(k).choice.path) === key);
     return taken ? "" : own;
   }
 
@@ -108,8 +133,22 @@ export class ListFiles {
     const found = own ? [] : this.foundDefaults(kind);
     const r = pinConflict(resolveListNote(own, kind, this.plugin.noteLang(), found), this.pinned[kind]);
     const dir = this.dirOf(kind);
-    const path = normalizePath(own || found.length || !dir ? r.choice.path : joinPath(dir, r.choice.path));
+    const fresh = !own && !found.length;
+    const path = normalizePath(fresh ? this.fresh(kind, dir, r.choice.path) : r.choice.path);
     return { choice: { ...r.choice, path }, pin: r.pin, own };
+  }
+
+  /**
+   * The path of a note that does not exist yet: the default name of the note language in its folder. The Stores note never takes a name that
+   * a file we did not adopt holds (a recipe called "Stores"): then the other language's default name, else a free name.
+   */
+  private fresh(kind: ListKind, dir: string, wanted: string): string {
+    if (kind !== "storesNote") return joinPath(dir, wanted);
+    const vault = this.plugin.app.vault;
+    const lang = this.plugin.noteLang();
+    const names = [lang, lang === "de" ? "en" : "de"].map((l) => defaultListPath(l as NoteLang, kind));
+    const free = names.find((n) => !findFile(vault, joinPath(dir, n)));
+    return free ? joinPath(dir, free) : joinPath(dir, `${freeNoteName(vault, dir, NOTE_WORDS[lang][kind])}.md`);
   }
 
   /** Which file a note uses now and whether two notes compete for it (see `resolveListNote`, `pinConflict`). */
@@ -122,7 +161,8 @@ export class ListFiles {
 
   /** The path a note uses now, without remembering anything (a question, not a use); kept until `forget`. */
   peek(kind: ListKind): string {
-    const key = `${kind}|${this.plugin.settings[kind]}|${this.plugin.settings.shoppingList}|${this.plugin.noteLang()}`;
+    const s = this.plugin.settings;
+    const key = `${kind}|${s.storesNote}|${s.shoppingList}|${s.mealPlan}|${this.plugin.noteLang()}`;
     let path = this.peeked.get(key);
     if (path === undefined) {
       path = this.compute(kind).choice.path;

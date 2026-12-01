@@ -88,38 +88,44 @@ export function readLabel(line: string): { kind: LabelKind; value: string } | un
 // ---------------------------------------------------------------- table rows
 
 /**
- * One table row as its cells: trimmed and unescaped. As in GFM, a run of backslashes before a pipe pairs up from the left: an odd run
- * ends with an escaped pipe (`\|`, `\\\|` is a backslash and a pipe in the cell), an even run leaves the pipe a delimiter.
+ * Indexes of the pipes that delimit cells. As in GFM, a run of backslashes before a pipe pairs up from the left: an odd run ends with an
+ * escaped pipe (`\|`; `\\\|` is a backslash and a pipe in the cell), an even run leaves the pipe a delimiter.
  */
+export function delimiters(s: string): number[] {
+  const out: number[] = [];
+  for (let i = 0; i < s.length;) {
+    let run = 0;
+    while (s[i + run] === "\\") run++;
+    if (s[i + run] === "|") {
+      if (run % 2 === 0) out.push(i + run);
+      i += run + 1;
+    } else i += run || 1;
+  }
+  return out;
+}
+
+/** The text of one cell: escaped pipes are pipes, a run of backslashes before the delimiter (or an escaped pipe) is halved. */
+function cellOf(raw: string, delimited: boolean): string {
+  return raw
+    .replace(/(\\+)(\||$)/g, (m, run: string, end: string) =>
+      end === "|" ? `${"\\".repeat((run.length - 1) / 2)}|` : delimited ? "\\".repeat(run.length / 2) : m,
+    )
+    .trim();
+}
+
+/** One table row as its cells: trimmed and unescaped. */
 export function splitRow(line: string): string[] {
   const t = line.trim();
+  const d = delimiters(t);
+  const lead = d[0] === 0;
+  const ends = lead ? d.slice(1) : d;
   const cells: string[] = [];
-  let cur = "";
-  let closed = false;
-  for (let i = t.startsWith("|") ? 1 : 0; i < t.length;) {
-    closed = false;
-    let run = 0;
-    while (t[i + run] === "\\") run++;
-    if (run > 0 && t[i + run] === "|") {
-      cur += "\\".repeat(Math.floor(run / 2));
-      if (run % 2) cur += "|";
-      else {
-        cells.push(cur.trim());
-        cur = "";
-        closed = true;
-      }
-      i += run + 1;
-    } else if (run > 0) {
-      cur += t.slice(i, i + run);
-      i += run;
-    } else if (t[i] === "|") {
-      cells.push(cur.trim());
-      cur = "";
-      closed = true;
-      i++;
-    } else cur += t[i++];
+  let from = lead ? 1 : 0;
+  for (const p of ends) {
+    cells.push(cellOf(t.slice(from, p), true));
+    from = p + 1;
   }
-  if (!closed) cells.push(cur.trim());
+  if (!(ends.length && ends[ends.length - 1] === t.length - 1)) cells.push(cellOf(t.slice(from), false));
   return cells;
 }
 
@@ -130,7 +136,43 @@ export const isSeparator = (line: string): boolean => {
 };
 
 /** A pipe becomes `\\|`; backslashes right before it are doubled, so they stay backslashes (GFM). */
-const escapeCell = (s: string): string => s.replace(/(\\*)\|/g, (_m, b: string) => `${b}${b}\\|`);
+export const escapeCell = (s: string): string => s.replace(/(\\*)\|/g, (_m, b: string) => `${b}${b}\\|`);
+
+/** Does the row end with a delimiter (a closing pipe)? */
+const closed = (line: string): boolean => {
+  const t = line.trimEnd();
+  return delimiters(t).at(-1) === t.length - 1 && t.trim() !== "|";
+};
+
+/**
+ * The row with the text of cell `index` replaced; everything else in the line stays as it is. A row with fewer cells is returned as it is.
+ */
+export function replaceCell(line: string, index: number, text: string): string {
+  const d = delimiters(line);
+  if (index >= d.length) return line;
+  const to = index + 1 < d.length ? d[index + 1] : line.length;
+  const tail = index + 1 < d.length ? " " : "";
+  return `${line.slice(0, d[index] + 1)} ${escapeCell(text)}${tail}${line.slice(to)}`;
+}
+
+/**
+ * The row with a new cell at position `width` (the width of the header the column is added to): cells a user wrote beyond the header
+ * move behind it, so they never end up under the new column; a short row is padded with empty cells. The rest of the line stays as it is.
+ */
+export function insertCell(line: string, width: number, text: string): string {
+  const cells = splitRow(line).length;
+  const cell = ` ${escapeCell(text)} |`;
+  if (cells > width) {
+    const at = delimiters(line)[width];
+    return `${line.slice(0, at + 1)}${cell}${line.slice(at + 1)}`;
+  }
+  let out = line;
+  for (let i = cells; i <= width; i++) {
+    const c = i === width ? cell : "  |";
+    out = closed(out) ? `${out.trimEnd()}${c}` : `${out} |${c}`;
+  }
+  return out;
+}
 
 /** A table row from cells; pipes inside a cell are escaped. */
 export const joinRow = (cells: string[]): string => `| ${cells.map(escapeCell).join(" | ")} |`;
@@ -195,24 +237,4 @@ export function formatSource(source: string, appOnly: boolean, lang: NoteLang): 
   const known = SOURCES.find((s) => s === text);
   const written = known ? WRITTEN[lang][known] : cellText(text);
   return appOnly ? `${written} (app)`.trim() : written;
-}
-
-// ---------------------------------------------------------------- language of the note
-
-/** The language a Stores note is written in: its column headers, otherwise its labels; undefined when it shows neither (a new note takes the device's). */
-export function detectNoteLang(lines: string[]): NoteLang | undefined {
-  for (const l of lines) {
-    if (!isRow(l)) continue;
-    const words = splitRow(l).map((c) => c.toLowerCase());
-    for (const lang of ["de", "en"] as const)
-      if (words.includes(HEADERS[lang].price.toLowerCase()) && words.includes(HEADERS[lang].store.toLowerCase()))
-        return lang;
-  }
-  for (const l of lines) {
-    const k = /^\s*[-*]\s+(place|ort|distance|entfernung)\s*:/i.exec(l)?.[1].toLowerCase();
-    if (k) return k === "ort" || k === "entfernung" ? "de" : "en";
-  }
-  const title = lines.find((l) => /^#\s+\S/.test(l));
-  if (title) return /^#\s+läden\s*$/i.test(title) ? "de" : /^#\s+stores\s*$/i.test(title) ? "en" : undefined;
-  return undefined;
 }

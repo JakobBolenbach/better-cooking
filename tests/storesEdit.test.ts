@@ -1,3 +1,5 @@
+// The notes are checked as text here. How Obsidian itself renders the tables (escaped pipes, backslashes before a pipe, an added column)
+// follows the GFM rules the reader and writer are built on, but is not tested in this suite; it needs a look in Obsidian.
 import { describe, expect, it } from "vitest";
 import { applyStoresEdit, editStoresNote, priceProblems, reservedStoreName, type StoresEdit } from "../src/storesEdit";
 import { parseStoresNote, storeId } from "../src/storesNote";
@@ -289,3 +291,40 @@ describe("price rows", () => {
     expect(run(NOTE, { kind: "addPrice", fields: { ...base, until: "soon" } })).toBe(NOTE);
   });
 });
+
+describe("columns, rename and language, as the lines are", () => {
+  it("adds a column at the width of the header: cells a user wrote beyond it move behind the new one", () => {
+    const t = "| Store | Item | Price |\n|---|---|---|\n| A | B | 1 | my note |\n| C | D | 2 \\|\n";
+    const n = parseStoresNote(t).prices[0];
+    const out = run(t, { kind: "editPrice", raw: n.raw, nth: 0, fields: { ...n.fields, brand: "X" } });
+    expect(lines(out)[0]).toBe("| Store | Item | Price | Brand |");
+    expect(lines(out)[2]).toBe("| A | B | 1 | X | my note |");
+    expect(lines(out)[3]).toBe("| C | D | 2 \\| |  |");
+  });
+  it("a row ending in an escaped pipe is not closed", () => {
+    const t = "| Store | Item | Price |\n|---|---|---|\n| A | B | 2 \\|\n";
+    const add = run(t, {
+      kind: "addPrice",
+      fields: { ...base, store: "A", item: "C", price: "1", brand: "X", amount: "", seen: "", source: "" },
+    });
+    expect(lines(add)[2]).toBe("| A | B | 2 \\| |  |");
+    expect(splitRow(lines(add)[2])).toEqual(["A", "B", "2 |", ""]);
+  });
+  it("a rename changes only the text of the store cell, the rest of the row stays as it was", () => {
+    const t = "| Store | Item | Price | Note |\n|---|---|---|---|\n|  Lidl|Milch |1,09 € |  my \\| note\n";
+    const out = run(t, saveEdit("Lidl Süd", "Lidl"));
+    expect(lines(out)[2]).toBe("| Lidl Süd |Milch |1,09 € |  my \\| note");
+  });
+  it("reads the language of the price book table only, not of code", () => {
+    const t = "```\n| Laden | Preis | Artikel |\n|---|---|---|\n```\n\n## A\n- Place: x\n";
+    expect(saveIn(t, "A", { km: 2 }, "de")).toContain("- Distance: 2 km");
+    const real = "## A\n- Ort: x\n\n| Laden | Artikel | Preis |\n|---|---|---|\n| A | B | 1 |\n";
+    expect(run(real, { kind: "addPrice", fields: { ...base, store: "A", seen: "", source: "" } }, "en")).toContain(
+      "| A | Milch | 1,09 |",
+    );
+  });
+});
+
+function saveEdit(name: string, was: string): StoresEdit {
+  return { kind: "saveStore", name, was };
+}

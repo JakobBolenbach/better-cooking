@@ -73,12 +73,38 @@ describe("path of the Stores note", () => {
   it("ignores a setting that is the shopping list or the meal plan", () => {
     expect(service({}, { own: "Einkaufsliste.md", list: "Einkaufsliste.md" }).lists.storesPath()).toBe("Stores.md");
   });
-  it("does not adopt a default-named note that is a recipe", () => {
-    const r = service({ "Stores.md": "# Stores\n" }, { fm: { "Stores.md": { typ: "rezept" } } });
-    expect(r.lists.storesPath()).toBe("Stores.md");
-    expect(r.lists.peek("storesNote")).toBe("Stores.md");
+  it("does not adopt a default-named note that is a recipe, and never takes its name", async () => {
+    const r = service({ "Stores.md": "# Stores\n\nMy recipe\n" }, { fm: { "Stores.md": { typ: "rezept" } } });
+    expect(r.lists.storesPath()).not.toBe("Stores.md");
+    expect(r.lists.storesPath()).toBe("Läden.md");
+    expect(r.lists.peek("storesNote")).toBe("Läden.md");
+    expect(r.lists.isListNote("Stores.md")).toBe(false);
+    await r.s.edit({ kind: "saveStore", name: "Lidl" });
+    expect(r.texts.get("Stores.md")).toBe("# Stores\n\nMy recipe\n");
+    expect(r.texts.get("Läden.md")).toContain("## Lidl");
+  });
+  it("takes a free name when both default names are held by recipes", () => {
+    const fm = { "Stores.md": { type: "recipe" }, "Läden.md": { typ: "rezept" } };
+    const r = service({ "Stores.md": "", "Läden.md": "" }, { fm });
+    expect(r.lists.storesPath()).toBe("Stores 2.md");
+    expect(r.lists.isListNote("Läden.md")).toBe(false);
+  });
+  it("takes the other note when one of two is a recipe", () => {
     const both = service({ "Stores.md": "# Stores", "Läden.md": "" }, { fm: { "Stores.md": { type: "recipe" } } });
     expect(both.lists.storesPath()).toBe("Läden.md");
+  });
+  it("peek gives what choice gives, after the notes are counted and when the frontmatter arrives late", async () => {
+    const t = (n: number) => `## A\n${"- Place: x\n".repeat(n)}`;
+    const r = service({ "Stores.md": t(1), "Läden.md": `${t(1)}\n## B\n- Place: y\n` });
+    r.lists.peek("storesNote");
+    await r.lists.settle();
+    expect(r.lists.peek("storesNote")).toBe(r.lists.choice("storesNote").path);
+    const fm: Record<string, Record<string, string>> = {};
+    const late = service({ "Stores.md": "# Stores" }, { fm });
+    expect(late.lists.peek("storesNote")).toBe("Stores.md");
+    fm["Stores.md"] = { typ: "rezept" };
+    late.lists.metadataChanged("Stores.md");
+    expect(late.lists.peek("storesNote")).toBe("Läden.md");
   });
   it("reports two Stores notes with content as a conflict, like the lists", async () => {
     const t = (n: number) => `## A\n${"- Place: x\n".repeat(n)}`;
@@ -113,6 +139,25 @@ describe("is the Stores note", () => {
   });
   it("is true for the path of the setting, in any letter case", () => {
     expect(service({}, { own: "Shops/Preise.md" }).lists.isListNote("shops/preise.md")).toBe(true);
+  });
+});
+
+describe("the shopping list moves", () => {
+  it("pins the Stores note that was found next to it, in the same save", () => {
+    const r = service({ "K/Stores.md": "## A\n" }, { list: "K/Liste.md" });
+    expect(r.lists.pinStores({ shoppingList: "Other/Liste.md" })).toEqual({
+      shoppingList: "Other/Liste.md",
+      storesNote: "K/Stores.md",
+    });
+  });
+  it("pins nothing for a set path, without a note, or when the save is about something else", () => {
+    expect(
+      service({ "K/Stores.md": "" }, { list: "K/L.md", own: "S.md" }).lists.pinStores({ shoppingList: "X.md" }),
+    ).toEqual({ shoppingList: "X.md" });
+    expect(service({}, { list: "K/L.md" }).lists.pinStores({ shoppingList: "X.md" })).toEqual({ shoppingList: "X.md" });
+    expect(service({ "K/Stores.md": "" }, { list: "K/L.md" }).lists.pinStores({ mealPlan: "Y.md" })).toEqual({
+      mealPlan: "Y.md",
+    });
   });
 });
 

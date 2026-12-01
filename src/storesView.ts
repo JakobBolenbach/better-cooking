@@ -30,6 +30,15 @@ export function unitPrice(row: PriceRow): number {
   return row.price / (pack.size * factor);
 }
 
+/** What a row is priced per: weight, volume, pieces (rows with a unit of their own come after), or nothing (no amount): those do not compare. */
+function priceKind(row: PriceRow): number {
+  const pack = row.amount ? parseAmount(row.amount) : null;
+  if (!pack) return 9;
+  const kinds = ["g", "ml"];
+  const i = kinds.indexOf(baseUnit(pack.unit)[0]);
+  return i < 0 ? 2 : i;
+}
+
 /** Has the planner a use for the row on this day: an offer only from..until; a row it cannot read never. */
 export const validToday = (e: PriceEntry, today: string): boolean => !!e.row && priceUsable(e.row, today);
 
@@ -45,9 +54,16 @@ export function groupPrices(prices: PriceEntry[], today: string, locale?: string
     g.entries.push(e);
     groups.set(key, g);
   }
-  const rank = (e: PriceEntry) => (validToday(e, today) ? unitPrice(e.row!) : Infinity);
+  // Valid rows first; among them rows priced the same way (per kg, per l, per piece) together, the cheapest per unit first, rows without
+  // an amount last; then the others in note order.
+  const rank = (e: PriceEntry): [number, number, number] =>
+    validToday(e, today) ? [0, priceKind(e.row!), unitPrice(e.row!)] : [1, 0, 0];
+  const order = (a: PriceEntry, b: PriceEntry) => {
+    const [x, y] = [rank(a), rank(b)];
+    return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
+  };
   return [...groups.values()]
-    .map((g) => ({ ...g, entries: [...g.entries].sort((a, b) => rank(a) - rank(b)) }))
+    .map((g) => ({ ...g, entries: [...g.entries].sort(order) }))
     .sort((a, b) => a.name.localeCompare(b.name, locale));
 }
 

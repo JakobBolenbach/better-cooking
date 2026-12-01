@@ -89,6 +89,27 @@ describe("page Stores & prices", () => {
     expect(g.root.querySelector<HTMLInputElement>("#rz-pr-brand")?.value).toBe("Golden");
     expect(text).not.toContain("Golden");
     expect(g.root.querySelector("[role=status]")?.textContent).toBe("");
+    // The row is gone from the note: the form offers to save it as a new row, and that is a second, deliberate save.
+    const save = g.root.querySelector<HTMLButtonElement>("button[type=submit]");
+    expect(save?.textContent).toBe("Save as new row");
+    await submit();
+    expect(text).toContain("| Aldi | Bread | Golden | 2.00 |");
+    expect(g.root.querySelector(".rz-la-form")).toBeNull();
+  });
+
+  it("points a store form at the note as it is now after a clash, and the second save writes", async () => {
+    await mount(NOTE);
+    await press("Edit Lidl");
+    await input("rz-la-km", "4");
+    await act(() => external(NOTE.replace("- Distance: 1.5 km", "- Distance: 9 km")));
+    await submit();
+    expect(g.root.querySelector(".rz-hinweis-warn")).not.toBeNull();
+    expect(text).toContain("- Distance: 9 km");
+    expect(g.root.querySelector<HTMLInputElement>("#rz-la-km")?.value).toBe("4");
+    expect(g.root.querySelector("button[type=submit]")?.textContent).toBe("Save");
+    await submit();
+    expect(text).toContain("- Distance: 4 km");
+    expect(g.root.querySelector(".rz-la-form")).toBeNull();
   });
 
   it("keeps a store form open when the store was removed from the note meanwhile", async () => {
@@ -100,6 +121,7 @@ describe("page Stores & prices", () => {
     await submit();
     expect(g.root.querySelector(".rz-hinweis-warn")).not.toBeNull();
     expect(text).toBe("# Stores\n");
+    expect(g.root.querySelector("button[type=submit]")?.textContent).toBe("Save as new store");
   });
 
   it("announces only a write, and a save without changes just closes", async () => {

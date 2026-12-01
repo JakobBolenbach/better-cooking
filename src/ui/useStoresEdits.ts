@@ -10,7 +10,8 @@ import { entryId } from "../storesView";
 import { storeEditOf } from "./storesDraft";
 import type { StoresResult, StoresUi } from "./storesUi";
 
-export function useStoresEdits(o: {
+/** Runs one change at a time (a second call while one runs does nothing); the outcome decides what the form and the page do. */
+function useRunner(o: {
   ui: StoresUi;
   onEdit: (edit: StoresEdit) => Promise<StoresResult>;
   root: RefObject<HTMLElement>;
@@ -42,32 +43,33 @@ export function useStoresEdits(o: {
       setBusy(false);
     }
   };
-  const formOf = (s: StoreInfo | null) => (s ? `[data-form="store:${s.id}"]` : '[data-add="store"]');
-  const priceForm = (e: PriceEntry | null) => (e ? `[data-form="price:${entryId(e)}"]` : '[data-add="price"]');
+  return { said, busy, run };
+}
 
+const formOf = (s: StoreInfo | null) => (s ? `[data-form="store:${s.id}"]` : '[data-add="store"]');
+const priceForm = (e: PriceEntry | null) => (e ? `[data-form="price:${entryId(e)}"]` : '[data-add="price"]');
+
+export function useStoresEdits(o: {
+  ui: StoresUi;
+  onEdit: (edit: StoresEdit) => Promise<StoresResult>;
+  root: RefObject<HTMLElement>;
+}) {
+  const { said, busy, run } = useRunner(o);
+  const d = o.ui.draft;
   return {
     said,
     busy,
     saveStore: () => {
-      const d = ui.draft;
       if (d?.kind !== "store") return;
-      void run(
-        storeEditOf(d.target, d.values),
-        tr("storesAnnounceSaved", { name: d.values.name.trim() }),
-        formOf(d.target),
-      );
+      const name = d.values.name.trim();
+      void run(storeEditOf(d.target, d.values), tr("storesAnnounceSaved", { name }), formOf(d.target));
     },
     removeStore: () => {
-      const d = ui.draft;
       if (d?.kind !== "store" || !d.target) return;
-      void run(
-        { kind: "removeStore", name: d.target.name },
-        tr("storesAnnounceRemoved", { name: d.target.name }),
-        formOf(null),
-      );
+      const name = d.target.name;
+      void run({ kind: "removeStore", name }, tr("storesAnnounceRemoved", { name }), formOf(null));
     },
     savePrice: () => {
-      const d = ui.draft;
       if (d?.kind !== "price") return;
       const edit: StoresEdit = d.target
         ? { kind: "editPrice", raw: d.target.raw, nth: d.target.nth, fields: d.values }
@@ -75,14 +77,10 @@ export function useStoresEdits(o: {
       void run(edit, tr("storesAnnouncePrice", { name: d.values.item }), priceForm(d.target));
     },
     removePrice: () => {
-      const d = ui.draft;
       if (d?.kind !== "price" || !d.target) return;
+      const { raw, nth } = d.target;
       const name = d.target.fields.item;
-      void run(
-        { kind: "removePrice", raw: d.target.raw, nth: d.target.nth },
-        tr("storesAnnouncePriceRemoved", { name }),
-        priceForm(null),
-      );
+      void run({ kind: "removePrice", raw, nth }, tr("storesAnnouncePriceRemoved", { name }), priceForm(null));
     },
   };
 }

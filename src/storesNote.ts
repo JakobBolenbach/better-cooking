@@ -7,10 +7,13 @@
 import { parseDateInput } from "./dates";
 import { ingredientKey } from "./ingredientKey";
 import type { PriceRow, ShopStore } from "./shopPlan";
+import type { NoteLang } from "./noteFormat";
 import { cleanStoreName } from "./shopping";
 import { fenced, linesOf, sectionId, sectionsOf, type Span } from "./noteSections";
 import { foldName } from "./shopPrices";
 import {
+  COLUMNS,
+  HEADERS,
   PRICE_HEADINGS,
   columnOf,
   isRow,
@@ -211,3 +214,24 @@ export const storeSections = (lines: string[], skip: boolean[]): Span[] =>
   sectionsOf(lines, skip).map((s) => ({ ...s, name: cleanStoreName(s.name) }));
 
 export { fenced, linesOf };
+
+/**
+ * The language a Stores note is written in: the headers of its price book table, otherwise its labels (outside code and outside the
+ * table), otherwise its title; undefined when it shows none (a new note takes the device's language).
+ */
+export function detectNoteLang(lines: string[]): NoteLang | undefined {
+  const skip = fenced(lines);
+  const table = locateTable(lines, skip);
+  if (table) {
+    const words = splitRow(lines[table.header]).map((c) => c.toLowerCase());
+    const count = (lang: NoteLang) => COLUMNS.filter((c) => words.includes(HEADERS[lang][c].toLowerCase())).length;
+    return count("de") > count("en") ? "de" : "en";
+  }
+  const label = lines
+    .map((l, i) => (skip[i] ? undefined : /^\s*[-*]\s+(place|ort|distance|entfernung)\s*:/i.exec(l)?.[1]))
+    .find(Boolean);
+  if (label) return /^(ort|entfernung)$/i.test(label) ? "de" : "en";
+  const title = lines.find((l, i) => !skip[i] && /^#\s+\S/.test(l));
+  if (title) return /^#\s+läden\s*$/i.test(title) ? "de" : /^#\s+stores\s*$/i.test(title) ? "en" : undefined;
+  return undefined;
+}
