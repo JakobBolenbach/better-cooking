@@ -192,4 +192,54 @@ describe("ideas from your AI", () => {
     await act(() => jump.click());
     expect(document.activeElement?.id).toBe("rz-da-ideen-titel");
   });
+  describe("the question about the cost of pictures (ADR 0013)", () => {
+    const picture = (due: boolean) => {
+      let asked = due;
+      return {
+        question: vi.fn(() => (asked ? { cents: "1 to 4" } : undefined)),
+        answer: vi.fn(async () => {
+          asked = false;
+        }),
+      };
+    };
+    const open = async (api: Partial<CookIdeasApi>) => {
+      const m = await mount(api);
+      await type("cream");
+      await g.click("Suggest recipes");
+      return m;
+    };
+    it("asks before the first save, names the price and saves nothing until it is answered", async () => {
+      const pic = picture(true);
+      const { full } = await open({ picture: pic });
+      await act(() => g.root.querySelectorAll<HTMLButtonElement>(".rz-da-idee button")[0].click());
+      expect(g.root.querySelector(".rz-da-frage")?.textContent).toContain("about 1 to 4 cents");
+      expect(full.save).not.toHaveBeenCalled();
+      expect(pic.answer).not.toHaveBeenCalled();
+    });
+    it("remembers yes and saves; later saves do not ask again", async () => {
+      const pic = picture(true);
+      const { full } = await open({ picture: pic });
+      await act(() => g.root.querySelectorAll<HTMLButtonElement>(".rz-da-idee button")[0].click());
+      await act(() => g.root.querySelectorAll<HTMLButtonElement>(".rz-da-frage button")[0].click());
+      await act(async () => undefined);
+      expect(pic.answer).toHaveBeenCalledWith(true);
+      expect(full.save).toHaveBeenCalledTimes(1);
+      expect(g.root.querySelector(".rz-da-frage")).toBeNull();
+    });
+    it("remembers no and still saves the recipe", async () => {
+      const pic = picture(true);
+      const { full } = await open({ picture: pic });
+      await act(() => g.root.querySelectorAll<HTMLButtonElement>(".rz-da-idee button")[0].click());
+      await act(() => g.root.querySelectorAll<HTMLButtonElement>(".rz-da-frage button")[1].click());
+      await act(async () => undefined);
+      expect(pic.answer).toHaveBeenCalledWith(false);
+      expect(full.save).toHaveBeenCalledTimes(1);
+    });
+    it("does not ask when the question is not due", async () => {
+      const { full } = await open({ picture: picture(false) });
+      await act(() => g.root.querySelectorAll<HTMLButtonElement>(".rz-da-idee button")[0].click());
+      expect(g.root.querySelector(".rz-da-frage")).toBeNull();
+      expect(full.save).toHaveBeenCalledTimes(1);
+    });
+  });
 });

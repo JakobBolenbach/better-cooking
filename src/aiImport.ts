@@ -2,7 +2,17 @@
 // configured AI, checks the answer (src/ai.ts) and writes the note itself, so it works without Git (issue #13).
 // Runs only when the user submits a recipe. Writes only one new note and its cover image in the recipe folder.
 import { requestUrl, type App } from "obsidian";
-import { aiAnswer, aiRequest, material, recipeFromAnswer, rejectsTemperature, type AiSettings } from "./ai";
+import {
+  aiAnswer,
+  aiRequest,
+  findJsonObject,
+  material,
+  recipeFromAnswer,
+  rejectsTemperature,
+  type AiSettings,
+} from "./ai";
+import { imageModel, type PictureSettings } from "./aiImage";
+import { chooseCover, startAiPicture } from "./ideaCover";
 import { loadPage, saveRecipe, type Saved } from "./localImport";
 import { findPreviewImage, pageText, type SchemaRecipe } from "./schemaorg";
 import type { NoteFormat, NoteLang } from "./noteFormat";
@@ -17,6 +27,7 @@ import { errorText } from "./failedText";
 import { isSuggested } from "./readWay";
 import {
   ideasFromAnswer,
+  imageQueryOf,
   saveMaterial,
   SAVE_INSTRUCTIONS,
   SUGGEST_INSTRUCTIONS,
@@ -194,7 +205,12 @@ export async function suggestWithAi(
   return "error" in r ? { ok: false, message: r.error } : { ok: true, ideas: r.ideas };
 }
 
-/** Asks the AI for the full recipe of one idea and saves it as a new note: no source address, `suggested` (ADR 0008). */
+/**
+ * Asks the AI for the full recipe of one idea and saves it as a new note: no source address, `suggested` (ADR 0008). With
+ * `pictures` the note gets a cover (ADR 0013): the own AI's picture request starts together with the text request, and
+ * the picture (or a photo, or the illustration) is written with the note, no second write. `notice`: what to tell the
+ * user besides the saving (the AI could not make the picture).
+ */
 export async function saveIdeaWithAi(
   app: App,
   folder: string,
@@ -203,14 +219,27 @@ export async function saveIdeaWithAi(
   idea: Idea,
   extraProperties: [string, string][],
   format: NoteFormat,
-): Promise<Saved | { status: "fehler"; message: string }> {
+  pictures?: PictureSettings,
+): Promise<(Saved & { notice?: string }) | { status: "fehler"; message: string }> {
+  const picture = pictures && startAiPicture(ai, key, pictures, idea);
   const answer = await ask(ai, key, saveMaterial(idea, format.lang), SAVE_INSTRUCTIONS);
   if (!answer.ok) return { status: "fehler", message: answer.message };
   const r = recipeFromAnswer(answer.text, undefined, format.lang);
   if ("error" in r) return { status: "fehler", message: r.error };
-  // An invented recipe must be one to cook: both parts. No author (the AI is none), no link, no image: only the text.
+  // An invented recipe must be one to cook: both parts. No author (the AI is none), no link, no image from the answer.
   if (!r.recipe.ingredients.length || !r.recipe.steps.length)
     return { status: "fehler", message: tr("cookIdeaIncomplete") };
   const recipe = { ...r.recipe, author: undefined, images: [] };
-  return saveRecipe(app, folder, recipe, { extraProperties, format, via: "suggested" });
+  const base = { extraProperties, format, via: "suggested" as const };
+  if (!pictures) return saveRecipe(app, folder, recipe, base);
+  const { cover, notice } = await chooseCover({
+    lang: format.lang,
+    settings: pictures,
+    model: imageModel(ai, pictures.model),
+    ai: picture,
+    query: imageQueryOf(findJsonObject(answer.text), idea),
+    recipe,
+  });
+  const saved = await saveRecipe(app, folder, recipe, { ...base, coverFile: cover.file, coverCredit: cover.credit });
+  return { ...saved, notice };
 }

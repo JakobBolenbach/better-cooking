@@ -3002,6 +3002,28 @@ settings:
   cursor: default;
   opacity: 0.75;
 }
+/* The question about the cost of pictures from the own AI (ADR 0013) */
+.rz-da-frage {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--k-linie);
+  border-left: 4px solid var(--k-akzent);
+  border-radius: var(--k-r-s);
+  background: var(--k-flaeche);
+}
+.rz-da-frage p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.rz-da-frage .rz-da-aktion {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 /* Ideas from the own AI (#249, part 2) */
 .rz-da .rz-da-ideen {
   margin-top: 28px;

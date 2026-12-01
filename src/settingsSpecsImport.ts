@@ -1,6 +1,7 @@
 // The settings about importing recipes and the own AI (#250): processor, tokens, jobs, sync, address and model of the AI.
 // Part of the one definition (src/settingsSpec.ts); the rest is in src/settingsSpecsApp.ts.
 import { endpointValid, AI_KEY_ID, type AiProvider } from "./ai";
+import { AI_PICTURES, imageSupport, type AiPictures } from "./aiImage";
 import { OTHER_PRESET, currentPreset } from "./aiPresets";
 import { tr } from "./i18n";
 import {
@@ -19,6 +20,14 @@ const viaGit = (st: SettingsStore) => {
   const r = st.ready();
   return r.claude || r.github || st.settings().jobs.length > 0;
 };
+
+/** The own AI's provider has an images endpoint: the settings about its pictures make sense. */
+const canPicture = (st: SettingsStore) => {
+  const s = st.settings();
+  return !!imageSupport({ provider: s.aiProvider, endpoint: s.aiEndpoint, model: s.aiModel });
+};
+
+const PICTURE_LABEL = { ask: "setPicAsk", on: "setPicOn", off: "setPicOff" } as const;
 
 /** The text of a setting that is empty when it has its default (the field shows a placeholder then). */
 const unlessDefault = (v: string, def: string) => (v === def ? "" : v);
@@ -170,6 +179,33 @@ export const IMPORT_SPECS: SettingSpec[] = [
     get: (s) => s.aiModel,
     parse: (v) => ({ ok: true, patch: { aiModel: v.trim() } }),
   },
+  {
+    id: "aiPictures",
+    category: "ai",
+    brief: "briefAiPictures",
+    name: "setAiPictures",
+    desc: () => tr("setAiPicturesDesc"),
+    keys: ["aiPictures"],
+    visible: (st) => canPicture(st),
+    type: "select",
+    options: () => AI_PICTURES.map((v) => [v, tr(PICTURE_LABEL[v])]),
+    get: (st) => st.settings().aiPictures,
+    set: (st, v) => st.save({ aiPictures: v as AiPictures }),
+  },
+  {
+    id: "aiImageModel",
+    category: "ai",
+    brief: "briefAiImageModel",
+    name: "setAiImageModel",
+    desc: () => tr("setAiImageModelDesc"),
+    keys: ["aiImageModel"],
+    visible: (st) => canPicture(st),
+    type: "text",
+    placeholder: () => "",
+    get: (s) => s.aiImageModel,
+    parse: (v) => ({ ok: true, patch: { aiImageModel: v.trim() } }),
+  },
+  toggle("findPhotos", "ai", "setFindPhotos", "briefFindPhotos", "setFindPhotosDesc"),
   {
     id: AI_KEY_ID,
     category: "ai",

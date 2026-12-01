@@ -14,6 +14,7 @@ import { findRecipeMicrodata } from "./microdata";
 import { findRecipeJsonLd, findPreviewImage, recipeFromSchema, type SchemaRecipe } from "./schemaorg";
 import { tr } from "./i18n";
 import { errorText } from "./failedText";
+import { MAX_IMAGE } from "./imageType";
 import type { NoteFormat, NoteLang } from "./noteFormat";
 import type { ReadWay } from "./readWay";
 
@@ -24,7 +25,6 @@ export type LocalResult =
 export type Page = { html: string } | { error: string; unreachable?: boolean };
 
 const MAX_PAGE = 5_000_000;
-const MAX_IMAGE = 15_000_000;
 const IMAGE_EXTENSION: Record<string, string> = {
   "image/jpeg": "jpg",
   "image/png": "png",
@@ -40,6 +40,8 @@ export interface SaveOptions {
   coverUrl?: string;
   /** A cover image the plugin brings itself (the example recipe's picture, #228); saved like a fetched one. */
   coverFile?: { extension: string; data: ArrayBuffer };
+  /** A quote line under the cover that says where it comes from (a picture of the own AI, a photo's credit; #267). */
+  coverCredit?: string;
   /** Link target of an image already in the vault (translations reuse the original's cover). */
   image?: string;
   extraProperties?: [string, string][];
@@ -117,6 +119,7 @@ export async function saveRecipe(app: App, folder: string, r: SchemaRecipe, o: S
     fromText: o.fromText,
     job: o.job,
     via: o.via,
+    coverCredit: cover ? o.coverCredit : undefined,
   });
   let path: string;
   try {

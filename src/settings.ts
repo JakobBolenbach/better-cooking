@@ -4,6 +4,7 @@ import type { Job, ColorMode, Palette } from "./types";
 import { DEFAULT_REPO, DEFAULT_ROUTINE, type Processor } from "./processor";
 import type { LanguageSetting, NoteLangSetting } from "./i18n";
 import type { AiProvider } from "./ai";
+import type { AiPictures } from "./aiImage";
 import type { ListRecipes } from "./listRecipes";
 import { DEFAULT_SHOP_SETTINGS } from "./shopPrices";
 
@@ -56,6 +57,12 @@ export interface Settings {
   aiModel: string;
   /** Which preset of src/aiPresets.ts was chosen; "": none chosen, the settings tab recognises it from provider and address (#197). */
   aiPreset: string;
+  /** Pictures for recipes saved from AI ideas (ADR 0013): `ask` asks once about the cost, `on` makes them with the own AI where the provider can, `off` never. */
+  aiPictures: AiPictures;
+  /** The model that makes the pictures; "": the provider preset's own (src/aiPresets.ts). */
+  aiImageModel: string;
+  /** Search a freely licensed photo on Openverse when the own AI makes no picture (ADR 0013). */
+  findPhotos: boolean;
   /** The one-time hint on tapping left or right in cooking mode was shown (issue #57). */
   cookingTapHintSeen: boolean;
   /** The one-time hint that timers ring on a phone only while Obsidian is open was shown (issue #58). */
@@ -100,6 +107,9 @@ export const DEFAULTS: Settings = {
   aiEndpoint: "",
   aiModel: "",
   aiPreset: "",
+  aiPictures: "ask",
+  aiImageModel: "",
+  findPhotos: true,
   cookingTapHintSeen: false,
   timerPhoneHintSeen: false,
   syncWhileImporting: true,

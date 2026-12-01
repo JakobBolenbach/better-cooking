@@ -1,0 +1,81 @@
+// The line under a cover picture that says where it comes from (ADR 0013, #267).
+import { describe, expect, it } from "vitest";
+import { coverCredit, licenseName, photoCredit } from "../src/coverCredit";
+import { parseRecipe } from "../src/parse";
+import { recipeNote } from "../src/recipeNote";
+import { DEFAULT_FORMAT } from "../src/noteFormat";
+import type { Photo } from "../src/openverse";
+
+const photo: Photo = {
+  url: "https://x.example/a.jpg",
+  landing: "https://www.flickr.com/photos/x/1",
+  title: "Tomato soup",
+  creator: "Jane Doe",
+  license: "by",
+  version: "2.0",
+};
+
+describe("photoCredit", () => {
+  it("names title, author, licence with its link and the source page, in the note's language", () => {
+    expect(photoCredit(photo, "en")).toBe(
+      "> Photo: “Tomato soup” by Jane Doe, [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/), [Source](https://www.flickr.com/photos/x/1) (Openverse)",
+    );
+    expect(photoCredit(photo, "de")).toBe(
+      "> Foto: „Tomato soup“ von Jane Doe, [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/), [Quelle](https://www.flickr.com/photos/x/1) (Openverse)",
+    );
+  });
+  it("builds the licence link itself and leaves out what is unknown", () => {
+    expect(photoCredit({ ...photo, license: "cc0", version: "1.0", creator: "", title: "" }, "en")).toBe(
+      "> Photo: [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), [Source](https://www.flickr.com/photos/x/1) (Openverse)",
+    );
+    expect(licenseName("by-sa", "4.0")).toBe("CC BY-SA 4.0");
+    expect(licenseName("pdm", "1.0")).toBe("Public Domain Mark 1.0");
+  });
+  it("encodes characters in an address that would end the link", () => {
+    expect(photoCredit({ ...photo, landing: "https://a.example/x y)(" }, "en")).not.toMatch(/x y|\)\(/);
+  });
+});
+
+describe("coverCredit", () => {
+  it("says a picture was made by the AI, with the model, and that it is no photo of the dish", () => {
+    expect(coverCredit({ kind: "ai", model: "gpt-image-2" }, "en")).toBe(
+      "> Picture made by your AI (gpt-image-2), not a photo of the real dish.",
+    );
+    expect(coverCredit({ kind: "ai", model: "" }, "de")).toBe(
+      "> Bild von deiner KI erzeugt, kein Foto des echten Gerichts.",
+    );
+  });
+  it("says the drawing is built in", () => {
+    expect(coverCredit({ kind: "drawing" }, "en")).toBe("> Illustration by Better Cooking, not a photo.");
+    expect(coverCredit({ kind: "drawing" }, "de")).toBe("> Illustration von Better Cooking, kein Foto.");
+  });
+});
+
+describe("in the note", () => {
+  const recipe = {
+    title: "Soup",
+    description: "Warm.",
+    ingredients: ["1 onion"],
+    steps: [{ text: "Cook." }],
+    images: [],
+  };
+  it("stands as a quote line under the embed, and the reader still finds image and description", () => {
+    const credit = coverCredit({ kind: "ai", model: "m" }, "en");
+    const note = recipeNote(recipe, {
+      image: "Soup Titelbild.jpg",
+      today: "2026-12-01",
+      coverCredit: credit,
+      format: DEFAULT_FORMAT,
+    });
+    expect(note).toContain(`![[Soup Titelbild.jpg]]\n\n${credit}\n\nWarm.`);
+    const r = parseRecipe("Recipes/Soup.md", note);
+    expect(r.image).toBe("Soup Titelbild.jpg");
+    expect(r.description).toBe("Warm.");
+  });
+  it("is left out without an image or a credit", () => {
+    expect(
+      recipeNote(recipe as never, { today: "2026-12-01", coverCredit: "> x", format: DEFAULT_FORMAT }),
+    ).not.toContain("> x");
+    expect(recipeNote(recipe as never, { image: "a.jpg", today: "2026-12-01" })).toContain("![[a.jpg]]\n\nWarm.");
+  });
+});
