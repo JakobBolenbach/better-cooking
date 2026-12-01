@@ -5,7 +5,7 @@
 // ?startfehler=1 (line of a failed improvement start), ?verbessern=1 ("Improve with Claude"), ?verwaist=abweichend|wartet (card, and with &rezept=Focaccia the page agrees with it, #221), ?quellenlos=1 (recipes without a link: the question before "Improve with …").
 // URL parameters: ?lang=en&notizen=de&theme=dunkel&palette=obsidian|calm&rezept=<Name>&kochen=1&import=1&suche=…&versuch=1&leer=1&ordnerfehlt=1&auftrag=1&erstefassung=1
 // Obsidian mobile: ?mobil=1 (header, navigation bar over the view), &sicher=47,34,0,0 (safe areas top, bottom, left, right),
-// ?einkauf=1 opens the shopping list page with an example list (einkauf=leer: empty list; add sort=az or sort=za for the sorted list; category is the default), ?plan=1 the meal plan page (plan=leer: empty plan).
+// ?einkauf=1 opens the shopping list page with an example list (einkauf=leer: empty list; add sort=az or sort=za for the sorted list; category is the default), ?laeden=1 the page "Stores & prices" (laeden=leer: empty note), ?plan=1 the meal plan page (plan=leer: empty plan).
 // ?zuhause=1 opens "What can I cook?" (#198); ?zuhause=1&ki=1 shows its button "Read with my AI" and "Ideas from your AI" (#249).
 // &tastatur=1 (on-screen keyboard while a text field has focus); ?statusleiste=1 (status bar of the desktop).
 import { h, render } from "preact";
@@ -34,6 +34,7 @@ import type { SchemaRecipe } from "../src/schemaorg";
 import { applyShoppingEdit, type ShoppingEdit } from "../src/shoppingEdit";
 import { contributionsOf, recordAdds } from "../src/listRecipes";
 import { applyPlanEdit, type PlanEdit } from "../src/planEdit";
+import { previewStores } from "./previewStores";
 import { addToPlan, dayHeading, days, entryLine } from "../src/mealPlan";
 import { TimerStore } from "../src/timerStore";
 import { Chime } from "../src/timerSound";
@@ -211,6 +212,7 @@ let plan = (q.get("plan") === "leer" ? "" : english ? fixture.planEn : fixture.p
   /^## \+(\d+)$/gm,
   (_m, n: string) => dayHeading(days(todayIso(), 7)[Number(n)], noteLang),
 );
+const storesNote = previewStores(noteLang, q.get("laeden") === "leer", () => renderPreview());
 let mode: ColorMode = q.get("theme") === "dunkel" ? "dunkel" : "hell";
 /** What the pretend page gives for a recipe: its own data plus one ingredient and one step. */
 function mockPage(path: string): SchemaRecipe {
@@ -402,15 +404,17 @@ const start = (() => {
     attempt: q.has("versuch"),
     view: q.has("ansicht"),
     news: q.get("neu")?.startsWith("modal"),
-    page: q.has("einkauf")
-      ? ("shopping" as const)
-      : q.has("plan")
-        ? ("plan" as const)
-        : q.has("zuhause")
-          ? ("cook" as const)
-          : q.has("einstellungen") || q.get("einrichtung") === "aendern"
-            ? ("settings" as const)
-            : undefined,
+    page: q.has("laeden")
+      ? ("stores" as const)
+      : q.has("einkauf")
+        ? ("shopping" as const)
+        : q.has("plan")
+          ? ("plan" as const)
+          : q.has("zuhause")
+            ? ("cook" as const)
+            : q.has("einstellungen") || q.get("einrichtung") === "aendern"
+              ? ("settings" as const)
+              : undefined,
   };
 })();
 let tapHintSeen = false;
@@ -475,6 +479,9 @@ function renderPreview() {
         return Promise.resolve(shopping !== before);
       },
       onOpenShoppingNote: () => toast("öffnen Einkaufsliste"),
+      stores: storesNote.text(),
+      onStoresEdit: storesNote.edit,
+      onOpenStoresNote: () => toast("öffnen Läden"),
       onOpenPlanNote: () => toast("öffnen Wochenplan"),
       plan,
       onPlanEdit: (e: PlanEdit) => {

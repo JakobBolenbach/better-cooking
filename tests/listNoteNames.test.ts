@@ -33,6 +33,7 @@ function listNotes(
     app: { vault: v.vault },
     settings: { ...DEFAULTS, ...own },
     noteLang: () => "de" as const,
+    stores: { path: () => "Läden.md" },
     save,
   };
   return { ...v, save, notes: new ListNotes(plugin as never) };

@@ -66,7 +66,7 @@ export type SettingSpec = Base &
         hints: (st: SettingsStore, text: string) => string[];
       }
     | { type: "secret"; placeholder: string }
-    | { type: "button"; label: Key; run?: (st: SettingsStore) => Promise<void> | void; ui?: "setup" }
+    | { type: "button"; label: Key; run?: (st: SettingsStore) => Promise<void> | void; ui?: "setup" | "stores" }
     | { type: "custom" }
   );
 

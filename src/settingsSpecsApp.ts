@@ -16,7 +16,7 @@ const VOLUME_LABEL: Record<TimerVolume, Key> = {
 
 /** Path of a list note: what the user chose (empty: automatic) and, below, the file in use (#76). */
 function listNote(
-  kind: "shoppingList" | "mealPlan",
+  kind: "shoppingList" | "mealPlan" | "storesNote",
   category: "shopping" | "plan",
   name: Key,
   brief: Key,
@@ -152,6 +152,18 @@ export const APP_SPECS: SettingSpec[] = [
     get: (s) => s.stores,
     set: (v) => ({ stores: v }),
     hints: () => [],
+  },
+  listNote("storesNote", "shopping", "setStoresNote", "briefStoresNote", "setStoresNoteDesc"),
+  {
+    id: "storesPage",
+    category: "shopping",
+    name: "storesPageTitle",
+    brief: "briefStoresPage",
+    desc: () => tr("briefStoresPage"),
+    keys: [],
+    type: "button",
+    label: "storesOpenPage",
+    ui: "stores",
   },
   listNote("mealPlan", "plan", "setMealPlan", "briefMealPlan", "setMealPlanDesc"),
   {

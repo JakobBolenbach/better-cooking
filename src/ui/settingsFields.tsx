@@ -22,6 +22,8 @@ export interface FieldProps {
   onSaved: () => void;
   /** The button "Run the setup again". */
   onSetup: () => void;
+  /** The button "Open Stores & prices". */
+  onStores: () => void;
 }
 
 type Of<T extends SettingSpec["type"]> = FieldProps & { spec: SettingSpec & { type: T } };
@@ -322,7 +324,11 @@ function Action(p: Of<"button">) {
           class="rz-knopf rz-knopf-klein"
           aria-describedby={describedBy(idOf(spec), true)}
           onClick={() =>
-            spec.ui === "setup" ? p.onSetup() : void Promise.resolve(spec.run?.(p.store)).then(p.onSaved)
+            spec.ui === "setup"
+              ? p.onSetup()
+              : spec.ui === "stores"
+                ? p.onStores()
+                : void Promise.resolve(spec.run?.(p.store)).then(p.onSaved)
           }
         >
           {tr(spec.label)}

@@ -16,6 +16,9 @@ import type { ShoppingUi } from "./shoppingUi";
 import { SetupPage, type SetupPageProps } from "./setupPage";
 import { SettingsPage } from "./settingsPage";
 import { CookPage, type CookRead } from "./cookPage";
+import { StoresPage } from "./storesPage";
+import type { StoresResult, StoresUi } from "./storesUi";
+import type { StoresEdit } from "../storesEdit";
 import type { CookIdeasApi } from "./cookIdeas";
 
 /** What the host (Obsidian view or preview) gives the pages: the notes' text, the changes and the notes themselves. */
@@ -25,6 +28,10 @@ export interface SubPageProps {
   settingsStart?: SettingsStart;
   /** Esc on the page Settings goes back one level; the page tells the App how. */
   registerSettingsBack?: (back: (() => void) | null) => void;
+  /** Text of the Stores note ("" without one) and what the page "Stores & prices" changes in it (src/storesEdit.ts). */
+  stores: string;
+  onStoresEdit: (edit: StoresEdit) => Promise<StoresResult>;
+  onOpenStoresNote: () => void;
   /** Text of the shopping list note ("" without one), and what the page changes in it (src/shoppingEdit.ts). */
   shopping: string;
   /** What the recipes bring to the list, for the amount per recipe (src/listRecipes.ts); asked for only when the page is shown. Unset: none. */
@@ -34,8 +41,8 @@ export interface SubPageProps {
   /** The notes themselves, for power users. */
   onOpenShoppingNote: () => void;
   /** Two notes have entries for a list: they, the one in use first (undefined without a conflict), and the user's choice (a path). */
-  conflict?: { shopping?: ListFile[]; plan?: ListFile[] };
-  onChooseList?: (kind: "shopping" | "plan", path: string) => void;
+  conflict?: { shopping?: ListFile[]; plan?: ListFile[]; stores?: ListFile[] };
+  onChooseList?: (kind: "shopping" | "plan" | "stores", path: string) => void;
   onOpenPlanNote: () => void;
   /** Text of the meal plan note, and what the page changes in it (src/planEdit.ts); adding goes through `onPlan`. */
   plan: string;
@@ -62,6 +69,11 @@ export interface SubPageState {
   searchPaths: (q: string) => string[];
   shoppingUi: ShoppingUi;
   planUi: PlanUi;
+  storesUi: StoresUi;
+  /** Shows another page. */
+  onPage: (page: Page) => void;
+  /** The page the page "Stores & prices" returns to: where it was opened from. */
+  storesBack: Page;
   onRecipe: (path: string) => void;
   onCook: (path: string) => void;
   onBack: () => void;
@@ -73,8 +85,29 @@ export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & 
   if (p.page === "setup") return p.setup ? <SetupPage {...p.setup} /> : null;
   if (p.page === "settings")
     return p.setup && p.settings ? (
-      <SettingsPage {...p.setup} store={p.settings} initial={p.settingsStart} registerBack={p.registerSettingsBack} />
+      <SettingsPage
+        {...p.setup}
+        store={p.settings}
+        initial={p.settingsStart}
+        registerBack={p.registerSettingsBack}
+        onStores={() => p.onPage("stores")}
+      />
     ) : null;
+  if (p.page === "stores")
+    return (
+      <StoresPage
+        text={p.stores}
+        onEdit={p.onStoresEdit}
+        ui={p.storesUi}
+        onOpenNote={p.onOpenStoresNote}
+        conflict={
+          p.conflict?.stores && (
+            <ListConflict kind="stores" files={p.conflict.stores} onChoose={(f) => p.onChooseList?.("stores", f)} />
+          )
+        }
+        onBack={() => p.onPage(p.storesBack)}
+      />
+    );
   if (p.page === "cook")
     return (
       <CookPage
@@ -103,6 +136,7 @@ export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & 
             />
           )
         }
+        onStores={() => p.onPage("stores")}
         onBack={p.onBack}
       />
     );

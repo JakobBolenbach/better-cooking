@@ -12,11 +12,12 @@ import { Sidebar } from "./sidebar";
 import { dialogFor } from "./keyboard";
 import { AppOverview } from "./appOverview";
 import { SubPage } from "./subPages";
-import { blocksPageChange } from "./pages";
+import { blocksPageChange, type Page } from "./pages";
 import { usePlanUi } from "./planUi";
 import { usePageNav } from "./usePageNav";
 import { useCookingResume } from "./useCookingResume";
 import { useShoppingUi } from "./shoppingUi";
+import { useStoresUi } from "./storesUi";
 import { openCount, rowExists } from "../shoppingEdit";
 import { useLayers } from "./useLayers";
 import { useOpenRecipe } from "./useOpenRecipe";
@@ -53,6 +54,7 @@ export function App(p: AppProps) {
     renamed: p.renamed,
   });
   const shoppingUi = useShoppingUi(p.aisleStore);
+  const storesUi = useStoresUi();
   // An opened item whose line is gone (the note changed) is no layer any more.
   const openRowShown = useMemo(() => rowExists(p.shopping, shoppingUi.openRow), [p.shopping, shoppingUi.openRow]);
   const { page, goPage, slash } = usePageNav({
@@ -70,6 +72,7 @@ export function App(p: AppProps) {
         },
         import: { open: importOpen, dirty: dirty.current.import },
         edit: { open: dialog?.kind === "edit", dirty: dirty.current.edit },
+        stores: { open: storesUi.form !== null, dirty: storesUi.dirty },
       }),
     close: {
       attempt: () => setAttemptFor(null),
@@ -83,6 +86,7 @@ export function App(p: AppProps) {
       undo: () => planUi.setUndo(null),
       ask: () => shoppingUi.setAsk(null),
       details: () => shoppingUi.setOpenRow(null),
+      storesForm: () => storesUi.setForm(null),
     },
   });
   // The category the page "Settings" opens on: the preview's, or one a step of the guide pointed to; the list again after leaving.
@@ -91,6 +95,12 @@ export function App(p: AppProps) {
   useEffect(() => {
     if (page !== "settings") setSettingsCat(undefined);
   }, [page]);
+  // The page "Stores & prices" goes back to the page it was opened from (shopping list or settings).
+  const storesFrom = useRef<Page>("shopping");
+  const goTracked = (pg: Page) => {
+    if (pg === "stores" && page !== "stores") storesFrom.current = page;
+    return goPage(pg);
+  };
   const setup = useSetup({
     host: p.setup,
     page,
@@ -123,6 +133,8 @@ export function App(p: AppProps) {
     cooking: { state: cooking, recipe: cookingRecipe, close: () => setCooking(null), stepTo },
     recipe: { open: !!openRecipe, close: () => setOpenPath(null) },
     shoppingUi,
+    storesUi,
+    storesBack: storesFrom.current,
     openRowShown,
     planUi,
     onClearSearch: () => setSearch(""),
@@ -186,6 +198,9 @@ export function App(p: AppProps) {
             originals={originals}
             searchPaths={lib.searchPaths}
             shoppingUi={shoppingUi}
+            storesUi={storesUi}
+            onPage={goTracked}
+            storesBack={storesFrom.current}
             planUi={planUi}
             onRecipe={setOpenPath}
             onCook={startCooking}

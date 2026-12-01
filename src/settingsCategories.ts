@@ -41,6 +41,7 @@ export const SETTING_CATEGORY: Record<keyof Settings, Category | "internal"> = {
   fieldNames: "recipes",
   shoppingList: "shopping",
   stores: "shopping",
+  storesNote: "shopping",
   mealPlan: "plan",
   extraProperties: "recipes",
   routine: "ai",

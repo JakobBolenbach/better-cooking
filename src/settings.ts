@@ -32,6 +32,8 @@ export interface Settings {
   shoppingList: string;
   /** Stores for the shopping list, one "Store: word, word" per line (issue #12). */
   stores: string;
+  /** Path of the Stores note (stores, price book, tips; ADR 0012); "" = "<Stores>.md" next to the shopping list. */
+  storesNote: string;
   /** Path of the meal plan note; "" = "<Meal plan>.md" at the top of the vault (issue #11). */
   mealPlan: string;
   /** Lines "name: value" for the frontmatter of new notes (readExtraProperties). */
@@ -74,6 +76,7 @@ export const DEFAULTS: Settings = {
   fieldNames: "",
   shoppingList: "",
   mealPlan: "",
+  storesNote: "",
   stores: "",
   extraProperties: "",
   routine: DEFAULT_ROUTINE,

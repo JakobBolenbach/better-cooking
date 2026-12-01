@@ -118,6 +118,9 @@ const brandWords = (s: string): string =>
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
 
+/** A name as words, folded: case, accents and punctuation do not count ("Ja!" and "ja" are the same; store names use it too). */
+export const foldName = brandWords;
+
 /** Same brand: equal word sequences after folding case, accents and punctuation ("Ja!" is "ja", but not "Ja! Natürlich"). */
 export const sameBrand = (wanted: string, have: string): boolean => {
   const w = brandWords(wanted);

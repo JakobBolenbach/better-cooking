@@ -124,6 +124,7 @@ export const NOTE_WORDS = {
     cut: "Zu lang, gekürzt: {what}.",
     shoppingList: "Einkaufsliste",
     mealPlan: "Wochenplan",
+    storesNote: "Läden",
   },
   en: {
     type: "recipe",
@@ -151,6 +152,7 @@ export const NOTE_WORDS = {
     cut: "Too long, shortened: {what}.",
     shoppingList: "Shopping list",
     mealPlan: "Meal plan",
+    storesNote: "Stores",
   },
 } as const;
 

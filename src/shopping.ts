@@ -185,17 +185,22 @@ export interface Store {
   words: string[];
 }
 
+/** The name of a store from a heading, a cell or a line of the setting: one line, no `#` or brackets, at most 40 characters. */
+export const cleanStoreName = (s: string): string =>
+  s
+    .replace(/[\r\n\t\u2028\u2029]+/g, " ")
+    .replace(/[#[\]]/g, "")
+    .trim()
+    .slice(0, 40)
+    .trim();
+
 /** Reads the setting "Stores"; lines without a colon or without words are skipped. */
 export function readStores(text: string): Store[] {
   const out: Store[] = [];
   for (const raw of text.split(/\r?\n/)) {
     const i = raw.indexOf(":");
     if (i < 1) continue;
-    const name = raw
-      .slice(0, i)
-      .replace(/[#[\]]/g, "")
-      .trim()
-      .slice(0, 40);
+    const name = cleanStoreName(raw.slice(0, i));
     const words = raw
       .slice(i + 1)
       .split(",")
