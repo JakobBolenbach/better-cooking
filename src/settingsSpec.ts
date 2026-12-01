@@ -29,6 +29,8 @@ interface Base {
   keys: (keyof Settings)[];
   /** Hidden while false (a setting that makes sense only with another one). */
   visible?: (st: SettingsStore) => boolean;
+  /** Rarely needed: the view draws it in a group "More" at the end of its category (the tab keeps its place). */
+  more?: boolean;
   /** The view shows the warning about the saved AI key under this field, with Confirm (#197). */
   notice?: "aiKey";
   /** The tab draws all rows again after a change (names change, rows appear or go). */

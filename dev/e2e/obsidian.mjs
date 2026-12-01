@@ -88,7 +88,7 @@ export function setupVault(repo, runDir) {
     fs.copyFileSync(path.join(fx, f), path.join(vault, "Recipes", f));
   if (fs.existsSync(path.join(fx, "Bilder")))
     fs.cpSync(path.join(fx, "Bilder"), path.join(vault, "Recipes", "Bilder"), { recursive: true });
-  for (const f of ["Einkaufsliste.md", "Wochenplan.md"])
+  for (const f of ["Einkaufsliste.md", "Wochenplan.md", "Läden.md"])
     fs.copyFileSync(path.join(fx, "lists", f), path.join(vault, f));
 
   for (const f of ["main.js", "styles.css"]) fs.copyFileSync(path.join(repo, f), path.join(plugin, f));

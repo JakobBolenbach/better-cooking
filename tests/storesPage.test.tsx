@@ -100,15 +100,16 @@ describe("page Stores & prices", () => {
   it("points a store form at the note as it is now after a clash, and the second save writes", async () => {
     await mount(NOTE);
     await press("Edit Lidl");
-    await input("rz-la-km", "4");
-    await act(() => external(NOTE.replace("- Distance: 1.5 km", "- Distance: 9 km")));
+    await input("rz-la-ort", "Köln");
+    await act(() => external(NOTE.replace("- Place: Berlin", "- Place: Bonn")));
     await submit();
     expect(g.root.querySelector(".rz-hinweis-warn")).not.toBeNull();
-    expect(text).toContain("- Distance: 9 km");
-    expect(g.root.querySelector<HTMLInputElement>("#rz-la-km")?.value).toBe("4");
+    expect(text).toContain("- Place: Bonn");
+    expect(g.root.querySelector<HTMLInputElement>("#rz-la-ort")?.value).toBe("Köln");
     expect(g.root.querySelector("button[type=submit]")?.textContent).toBe("Save");
     await submit();
-    expect(text).toContain("- Distance: 4 km");
+    expect(text).toContain("- Place: Köln");
+    expect(text).toContain("- Distance: 1.5 km");
     expect(g.root.querySelector(".rz-la-form")).toBeNull();
   });
 
@@ -131,14 +132,14 @@ describe("page Stores & prices", () => {
     expect(g.root.querySelector(".rz-la-form")).toBeNull();
     expect(g.root.querySelector("[role=status]")?.textContent).toBe("");
     await press("Edit Lidl");
-    await input("rz-la-km", "4");
+    await input("rz-la-ort", "Köln");
     await submit();
     expect(g.root.querySelector("[role=status]")?.textContent).toBe("Lidl saved");
   });
 
   it("writes once for a double submit", async () => {
     await mount(NOTE);
-    await g.click("Add price");
+    await g.click("Price by hand");
     await input("rz-pr-store", "Lidl");
     await input("rz-pr-item", "Butter");
     await input("rz-pr-price", "2");
@@ -171,15 +172,31 @@ describe("page Stores & prices", () => {
     ).toBe(true);
   });
 
-  it("adds a store with place and distance", async () => {
+  it("adds a store with a place and no distance field", async () => {
     await mount("# Stores\n");
     await g.click("Add store");
+    expect(g.root.querySelector("#rz-la-km")).toBeNull();
     await input("rz-la-name", "Penny");
     await input("rz-la-ort", "Hamburg");
-    await input("rz-la-km", "2,5");
     await submit();
-    expect(text).toBe("# Stores\n\n## Penny\n- Place: Hamburg\n- Distance: 2.5 km\n");
-    expect(rows()[0]).toBe("PennyHamburg · 2.5 km");
+    expect(text).toBe("# Stores\n\n## Penny\n- Place: Hamburg\n");
+    expect(rows()[0]).toBe("PennyHamburg");
+  });
+
+  it("keeps a hand-written distance when the store is edited", async () => {
+    await mount(NOTE);
+    await press("Edit Lidl");
+    await input("rz-la-ort", "Köln");
+    await submit();
+    expect(text).toContain("- Place: Köln\n- Distance: 1.5 km");
+  });
+
+  it("offers the price form only behind the secondary button Price by hand", async () => {
+    await mount(NOTE);
+    expect(g.root.querySelector("#rz-pr-store")).toBeNull();
+    expect(g.root.querySelector('[data-add="price"]')?.textContent).toContain("Price by hand");
+    await g.click("Price by hand");
+    expect(g.root.querySelector("#rz-pr-store")).not.toBeNull();
   });
 
   it("says what is wrong and writes nothing until it is fixed", async () => {
@@ -188,16 +205,15 @@ describe("page Stores & prices", () => {
     await input("rz-la-name", "lidl");
     await submit();
     expect(g.root.querySelector("#rz-la-name-e")?.textContent).toBe("A store with this name exists.");
-    await input("rz-la-name", "Edeka");
-    await input("rz-la-km", "far");
+    await input("rz-la-name", "");
     await submit();
-    expect(g.root.querySelector("#rz-la-km-e")?.textContent).toContain("number in km");
+    expect(g.root.querySelector("#rz-la-name-e")?.textContent).toBeTruthy();
     expect(text).toBe(NOTE);
   });
 
   it("adds a price, checks its fields and writes the row", async () => {
     await mount(NOTE);
-    await g.click("Add price");
+    await g.click("Price by hand");
     await input("rz-pr-store", "Lidl");
     await input("rz-pr-item", "Butter");
     await input("rz-pr-price", "x");

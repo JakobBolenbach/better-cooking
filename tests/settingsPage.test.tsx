@@ -160,6 +160,16 @@ describe("one store with the settings tab", () => {
     expect(g.root.querySelector("#rz-set-aiEndpoint-h")?.textContent).toBe("");
   });
 
+  it("puts the cost per extra store behind More in Shopping and offers no cost per km", async () => {
+    await mount(fakeStore(), { page: "settings" }, { settingsStart: "shopping" });
+    const group = g.root.querySelector(".rz-setup-aendern > details.rz-set-mehr")!;
+    expect(group.querySelector("summary")?.textContent).toBe("More");
+    expect(group.querySelector("#rz-set-shopStoreCost")).not.toBeNull();
+    expect(g.root.querySelector(".rz-setup-aendern > .rz-set-felder #rz-set-shopStoreCost")).toBeNull();
+    expect(field("shopMaxStores")).not.toBeNull();
+    expect(g.root.querySelector("#rz-set-shopKmCost")).toBeNull();
+  });
+
   it("a change from another device (the store) is shown when the page draws again", async () => {
     const store = fakeStore();
     await mount(store, { page: "settings" }, { settingsStart: "shopping" });

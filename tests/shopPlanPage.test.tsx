@@ -82,7 +82,8 @@ describe("page Shopping plan", () => {
 
   it("explains missing prices, and an empty list without a link", () => {
     mount(LIST, "## Lidl\n- Distance: 1 km\n");
-    expect(text()).toContain("No prices yet");
+    expect(text()).toContain("No prices yet. Better Cooking will fetch them itself soon");
+    expect(text()).not.toMatch(/Enter what costs/);
     mount("", STORES);
     expect(text()).toContain("Nothing open on your shopping list");
     expect(g.root.querySelector(".rz-leer button")).toBeNull();

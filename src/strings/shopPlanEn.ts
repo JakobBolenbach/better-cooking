@@ -29,16 +29,14 @@ export const shopPlanEn: Record<keyof typeof shopPlanDe, string> = {
   shopPlanNoPrices: "No prices noted for your items: {stores}.",
   shopPlanOffer: "offer",
   shopPlanOld: "old price, seen {date}",
-  shopPlanEmptyStores:
-    "No stores yet. Add your stores and their prices on Stores & prices, then the plan can compare them.",
-  shopPlanEmptyPrices: "No prices yet. Enter what costs what where on Stores & prices, then the plan can compare them.",
+  shopPlanEmptyStores: "No stores yet. Add the stores you shop at on Stores & prices, then the plan can compare them.",
+  shopPlanEmptyPrices:
+    "No prices yet. Better Cooking will fetch them itself soon; until then, enter them by hand on Stores & prices.",
   shopPlanEmptyItems: "Nothing open on your shopping list.",
   setShopMax: "Stores per plan",
   briefShopMax: "How many stores the best plan may visit at most, 1 to 8.",
   setShopStoreCost: "Cost per extra store",
   briefShopStoreCost: "What each store after the first costs in time and fuel, in EUR.",
-  setShopKmCost: "Cost per km",
-  briefShopKmCost: "What a kilometre costs, in EUR; counts only when every store has a distance.",
   setShopApp: "Include app-only prices",
   briefShopApp: "Count prices that only apply with the store's app.",
   setShopOld: "Mark regular prices as old after (days)",
@@ -62,7 +60,7 @@ export const shopPlanEn: Record<keyof typeof shopPlanDe, string> = {
   shopPlanTotalMissingOne: "without 1 item that is not in this plan",
   shopPlanTotalMissingMany: "without {n} items that are not in this plan",
   shopPlanEmptyMatch:
-    "Nothing on your list has a usable price today. Enter prices that fit the amounts on Stores & prices.",
+    "Nothing on your list has a usable price today. Prices that fit the amounts will come with the fetched prices; until then, enter them by hand on Stores & prices.",
   shopPlanBadToday: "Today's date is not valid, so offers are ignored.",
   shopPlanMissingApp: "{item}: only app prices, and they are switched off in the settings",
   shopPlanKindLoose: "only loose, per kg or l",
