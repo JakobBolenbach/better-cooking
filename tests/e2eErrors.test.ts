@@ -8,12 +8,19 @@ import { assertThrowaway } from "../dev/e2e/obsidian.mjs";
 describe("e2e console errors", () => {
   it("recognises the plugin's real log prefix", () => {
     expect(isPluginError({ text: "Better Cooking: could not read recipe", where: "" })).toBe(true);
+    // Obsidian loads plugins with sourceURL "plugin:<id>"
+    expect(isPluginError({ text: "boom", where: "plugin:better-cooking:12" })).toBe(true);
     expect(
-      isPluginError({ text: "boom", where: "app://obsidian.md/.obsidian/plugins/better-cooking/main.js:12" }),
+      isPluginError({
+        text: "Error: boom",
+        where: "pageerror",
+        stack: "Error: boom\n    at Object.run (plugin:better-cooking:3:41)\n    at app://obsidian.md/app.js:1:1",
+      }),
     ).toBe(true);
-    expect(isPluginError({ text: "x", where: "pageerror", stack: "at f (plugins/better-cooking/main.js:1:1)" })).toBe(
+    expect(isPluginError({ text: "x", where: "app://obsidian.md/.obsidian/plugins/better-cooking/main.js:1" })).toBe(
       true,
     );
+    expect(isPluginError({ text: "x", where: "plugin:better-cookingx:1" })).toBe(false);
     expect(isPluginError({ text: "Some other error", where: "app://obsidian.md/app.js:1" })).toBe(false);
   });
 
