@@ -1,6 +1,7 @@
 // One shopping plan for a set of stores (issue #238, ADR 0012), the part of src/shopPlan.ts that prices a given set.
 // Each item goes to its cheapest store of the set. Items no store of the set sells are missing: they are listed (with the cheapest
 // store and price elsewhere) and add nothing to the total, because the ranking puts fewer missing items first (src/shopPlan.ts).
+// Ranking (to break ties in the missing count) = total + the cheapest known prices of the missing items, 2 EUR if unknown.
 // Total = prices + travel (one-way km doubled, only when travel counts) + cost of every visited store after the first.
 // Tested in tests/shopPlan.test.ts.
 
@@ -55,12 +56,23 @@ const lineOf = (it: ShopItem, p: NeedPrice): PlanLine => ({
   old: p.old,
 });
 
+/** A plan with the store subset it is for (indices into the candidates) and the position in it per item (-1: missing). */
+export interface Built {
+  plan: ShopPlan;
+  subset: number[];
+  at: number[];
+}
+
+/** Counted in the ranking for a missing item that nobody sells. */
+const UNKNOWN_MISSING_PRICE = 2;
+
 /** One plan for a store subset (indices into the candidates); null when a store gets no item and empty stores are not allowed. */
-export function buildPlan(ctx: Context, subset: number[], allowEmpty: boolean): ShopPlan | null {
+export function buildPlan(ctx: Context, subset: number[], allowEmpty: boolean): Built | null {
   const { items, stores, offers, s } = ctx;
   const lines = subset.map((): PlanLine[] => []);
   const missing: MissingItem[] = [];
-  assign(ctx, subset).forEach((pos, ii) => {
+  const at = assign(ctx, subset);
+  at.forEach((pos, ii) => {
     if (pos >= 0) lines[pos].push(lineOf(items[ii], offers[ii][subset[pos]] as NeedPrice));
     else missing.push({ key: items[ii].key, ...ctx.elsewhere[ii] });
   });
@@ -76,12 +88,7 @@ export function buildPlan(ctx: Context, subset: number[], allowEmpty: boolean): 
   const priceSum = cents(smooth(planStores.reduce((t, p) => t + p.sum, 0)));
   const travelCost = cents(smooth(visited.reduce((t, si) => t + tripCost(ctx, stores[si]), 0)));
   const storeCost = cents(Math.max(0, visited.length - 1) * s.perStoreCost);
-  return {
-    stores: planStores,
-    priceSum,
-    travelCost,
-    storeCost,
-    total: cents(smooth(priceSum + travelCost + storeCost)),
-    missing,
-  };
+  const total = cents(smooth(priceSum + travelCost + storeCost));
+  const ranking = cents(smooth(total + missing.reduce((t, m) => t + (m.price ?? UNKNOWN_MISSING_PRICE), 0)));
+  return { plan: { stores: planStores, priceSum, travelCost, storeCost, total, ranking, missing }, subset, at };
 }

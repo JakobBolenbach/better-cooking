@@ -15,7 +15,7 @@ export interface ShopItem {
 export interface ShopStore {
   id: string;
   name: string;
-  /** One-way distance in km; unknown: leave out (never 0). */
+  /** One-way distance in km; 0 is a valid distance; unknown: leave out (never 0). */
   km?: number;
 }
 export interface PlanRequest {
@@ -60,6 +60,8 @@ export interface ShopPlan {
   storeCost: number;
   /** Prices + travel + store cost; missing items add nothing (they are only listed). */
   total: number;
+  /** total + the cheapest known prices of the missing items (2 EUR if unknown): breaks ties in the missing count; not for display. */
+  ranking: number;
   /** Items that no store of the plan sells. */
   missing: MissingItem[];
 }
@@ -89,11 +91,11 @@ export interface ShopHint {
 }
 export interface ShopResult {
   mode: "chosen" | "atMost";
-  /** Null only without items. Without any store that sells something, a plan with all items missing. Mode "atMost" ranks fewer missing items first, then total, then fewer stores. */
+  /** Null only without items. Without any store that sells something, a plan with all items missing. Mode "atMost" ranks fewer missing items first, then ranking (total + the missing items' cheapest known prices), then fewer stores. */
   best: ShopPlan | null;
   /** Mode "atMost": index 0 = best plan with 1 store, 1 = with 2, ... up to N (null: no plan with that count). */
   byStoreCount: (ShopPlan | null)[];
-  /** Mode "atMost": best total minus the total of the best plan with N + 1 stores (never negative); null when there is none or when that plan misses a different number of items (then see coversMissing). */
+  /** Mode "atMost": best ranking minus the ranking of the best plan with N + 1 stores (never negative); null when there is none or when that plan misses a different number of items (then see coversMissing). */
   extraStoreSaving: number | null;
   /** Mode "atMost": how many missing items the best plan with N + 1 stores covers more. */
   coversMissing: number;

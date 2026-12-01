@@ -1,12 +1,13 @@
 // Shopping plan (issue #238, ADR 0012: not wired into the UI yet). Pure functions, no Obsidian, no network, no clock.
 // Two modes. "chosen": the stores are fixed, each item goes to its cheapest chosen store. "atMost": every set of up to N stores is
-// tried (N = maxStores, default 3) and the plans are ranked by total; the result also says what one more store would save.
-// Total = prices + travel + cost per extra store + missing items. The first visited store is free of the per-store cost.
+// tried (N = maxStores, default 3) and ranked; the result also says what one more store would save.
+// Total = prices + travel + cost per extra store. The first visited store is free of the per-store cost.
 // Travel counts only when EVERY candidate store has a one-way distance (km, doubled for there and back, times the cost per km);
 // otherwise it is ignored for all and the result names the stores without distance. No coordinates, no home, no routes.
-// Plans rank by the number of missing items first (fewer always wins), then by total, then fewer stores (the earlier set stays).
-// Missing items are only listed, with the cheapest store and price elsewhere; they add nothing to the total. A store used for one or
-// two items that cost less than its per-store and trip cost comes with a "detour" hint, the plan is not changed. A store that sells
+// Plans rank by the number of missing items first (fewer always wins), then by total plus the missing items' cheapest known prices
+// (2 EUR if unknown), then fewer stores (the earlier set stays). Missing items are listed, with the cheapest store and price
+// elsewhere; they add nothing to the displayed total. With at least two stores visited, a store used for one or two items that cost
+// less than its per-store and trip cost comes with a "detour" hint, the plan is not changed. A store that sells
 // nothing of the list is dropped first (atMost), then at most MAX_STORES (8) candidates are tried as sets: those with most prices
 // for the list stay.
 // Pack prices become prices for the need with src/shopAmount.ts, offers and brands are filtered in src/shopPrices.ts.
@@ -15,9 +16,9 @@
 import { EPS, cents } from "./money";
 import { DEFAULT_SHOP_SETTINGS, MAX_STORES, isoDay, resolveSettings, usablePrices } from "./shopPrices";
 import type { NeedPrice, PriceRow, PriceSource, ShopSettings } from "./shopPrices";
-import { assign, buildPlan, tripCost, validKm } from "./shopPlanBuild";
-import type { Context } from "./shopPlanBuild";
-import type { PlanRequest, ShopHint, ShopItem, ShopPlan, ShopResult, ShopStore } from "./shopPlanTypes";
+import { buildPlan, tripCost, validKm } from "./shopPlanBuild";
+import type { Built, Context } from "./shopPlanBuild";
+import type { PlanRequest, ShopHint, ShopItem, ShopResult, ShopStore } from "./shopPlanTypes";
 
 export type * from "./shopPlanTypes";
 export { DEFAULT_SHOP_SETTINGS, MAX_STORES };
@@ -32,11 +33,12 @@ function* combinations(n: number, k: number, from = 0, acc: number[] = []): Gene
   for (let i = from; i <= n - (k - acc.length); i++) yield* combinations(n, k, i + 1, [...acc, i]);
 }
 
-/** Fewer missing items first, then a lower total; on a tie the earlier plan stays (fewer stores, then store order). */
-const better = (a: ShopPlan, b: ShopPlan | null): boolean =>
-  !b || a.missing.length < b.missing.length || (a.missing.length === b.missing.length && a.total < b.total - EPS);
-const pickBest = (list: (ShopPlan | null)[]) =>
-  list.reduce<ShopPlan | null>((b, p) => (p && better(p, b) ? p : b), null);
+/** Fewer missing items first, then a lower ranking (total + missing prices); on a tie the earlier plan stays (fewer stores, then store order). */
+const better = (a: Built, b: Built | null): boolean =>
+  !b ||
+  a.plan.missing.length < b.plan.missing.length ||
+  (a.plan.missing.length === b.plan.missing.length && a.plan.ranking < b.plan.ranking - EPS);
+const pickBest = (list: (Built | null)[]) => list.reduce<Built | null>((b, p) => (p && better(p, b) ? p : b), null);
 
 /** The candidates of mode "atMost": stores that sell something, at most MAX_STORES (most priced items first, ties: the earlier). */
 function atMostCandidates(all: ShopStore[], counts: number[]) {
@@ -51,17 +53,16 @@ function atMostCandidates(all: ShopStore[], counts: number[]) {
 }
 
 /** The detours of a plan (see ShopHint): visited stores used for one or two items that cost less there than the store and its trip. */
-function hintsFor(ctx: Context, plan: ShopPlan): ShopHint[] {
-  const subset = plan.stores.map((ps) => ctx.stores.findIndex((st) => st.id === ps.id));
-  const at = assign(ctx, subset);
+function hintsFor(ctx: Context, { subset, at }: Built): ShopHint[] {
   const visited = [...new Set(at.filter((pos) => pos >= 0))];
+  if (visited.length < 2) return [];
   const hints: ShopHint[] = [];
   for (const pos of visited) {
     const mine = at.flatMap((p, ii) => (p === pos ? [ii] : []));
     if (mine.length > 2) continue;
     const price = (ii: number, si: number) => ctx.offers[ii][si]?.price ?? Infinity;
     const here = mine.reduce((t, ii) => t + price(ii, subset[pos]), 0);
-    const costs = cents((visited.length > 1 ? ctx.s.perStoreCost : 0) + tripCost(ctx, ctx.stores[subset[pos]]));
+    const costs = cents(ctx.s.perStoreCost + tripCost(ctx, ctx.stores[subset[pos]]));
     if (costs <= here + EPS) continue;
     const others = visited.filter((o) => o !== pos).map((o) => subset[o]);
     const alt = mine.map((ii) => Math.min(...others.map((si) => price(ii, si))));
@@ -139,35 +140,42 @@ export function planShopping(
     elsewhere: cheapestElsewhere(all, perItem),
   };
   if (req.mode === "chosen" || stores.length === 0) {
-    const best = buildPlan(
+    const built = buildPlan(
       ctx,
       stores.map((_, i) => i),
       true,
     );
-    return { ...base, best, hints: best ? hintsFor(ctx, best) : [] };
+    return { ...base, best: built?.plan ?? null, hints: built ? hintsFor(ctx, built) : [] };
   }
-  const found = searchSets(ctx);
-  return { ...base, ...found, hints: found.best ? hintsFor(ctx, found.best) : [] };
+  const { best, ...found } = searchSets(ctx);
+  return { ...base, ...found, best: best?.plan ?? null, hints: best ? hintsFor(ctx, best) : [] };
 }
 
 /**
  * Mode "atMost": the best plan per store count up to N, the best overall, and the best plan with exactly N + 1 stores by the same
  * ranking. The saving is only given when that plan misses as many items as the best one; otherwise it covers more (coversMissing).
  */
-function searchSets(ctx: Context): Pick<ShopResult, "best" | "byStoreCount" | "extraStoreSaving" | "coversMissing"> {
+function searchSets(
+  ctx: Context,
+): Pick<ShopResult, "byStoreCount" | "extraStoreSaving" | "coversMissing"> & { best: Built | null } {
   const n = Math.min(ctx.s.maxStores, ctx.stores.length);
   const kMax = Math.min(n + 1, ctx.stores.length);
-  const byCount: (ShopPlan | null)[] = Array.from({ length: kMax }, () => null);
+  const byCount: (Built | null)[] = Array.from({ length: kMax }, () => null);
   for (let k = 1; k <= kMax; k++)
     for (const subset of combinations(ctx.stores.length, k)) {
-      const plan = buildPlan(ctx, subset, false);
-      if (plan && better(plan, byCount[k - 1])) byCount[k - 1] = plan;
+      const built = buildPlan(ctx, subset, false);
+      if (built && better(built, byCount[k - 1])) byCount[k - 1] = built;
     }
   const best = pickBest(byCount.slice(0, n));
   const plus = kMax > n ? byCount[n] : null;
-  const result = { best, byStoreCount: byCount.slice(0, n), extraStoreSaving: null, coversMissing: 0 };
+  const result = {
+    best,
+    byStoreCount: byCount.slice(0, n).map((b) => b?.plan ?? null),
+    extraStoreSaving: null,
+    coversMissing: 0,
+  };
   if (!best || !plus) return result;
-  const fewer = best.missing.length - plus.missing.length;
-  if (fewer === 0) return { ...result, extraStoreSaving: Math.max(0, cents(best.total - plus.total)) };
+  const fewer = best.plan.missing.length - plus.plan.missing.length;
+  if (fewer === 0) return { ...result, extraStoreSaving: Math.max(0, cents(best.plan.ranking - plus.plan.ranking)) };
   return { ...result, coversMissing: Math.max(0, fewer) };
 }

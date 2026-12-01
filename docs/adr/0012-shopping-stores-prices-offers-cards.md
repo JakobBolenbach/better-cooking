@@ -76,7 +76,7 @@ What the plugin writes in this note: the store sections and their two lines when
 - **Chosen stores:** the user picks the stores; the result says what to buy where (each item at its cheapest chosen store). A store with nothing to buy shows "nothing to buy here" and costs nothing.
 - **Cheapest with at most N stores:** every set of up to N stores is tried and the plans are ranked by total cost; the view shows what an extra store saves.
 
-Items no store of the plan sells are listed as missing, with the cheapest store and price elsewhere if one sells them; they add nothing to the total. In the mode "at most", plans rank by the number of missing items first (fewer always wins), then by total cost (prices, per-store cost, travel), then fewer stores. So a plan is not better just because it skips items. A store used for only one or two items whose per-store and trip cost exceed what those items cost there comes with a "detour" hint ("Store X only for bread: the trip costs 12 EUR"); the user can drop it with the mode "chosen". The result also says what one more store saves, or how many missing items it would cover.
+Items no store of the plan sells are listed as missing, with the cheapest store and price elsewhere if one sells them; they add nothing to the total. In the mode "at most", plans rank by the number of missing items first (fewer always wins), then by total cost (prices, per-store cost, travel) plus the missing items' cheapest known prices (2 EUR if unknown) to break ties in the missing count, then fewer stores. So a plan is not better just because it skips items. With at least two stores visited, a store used for only one or two items whose per-store and trip cost exceed what those items cost there comes with a "detour" hint ("Store X only for bread: the trip costs 12 EUR"); the user can drop it with the mode "chosen". The result also says what one more store saves, or how many missing items it would cover.
 
 _Amended 01.12.2026 while implementing #241: fewer missing items rank first, then total; detours are shown as hints._
 
@@ -111,7 +111,7 @@ These stand until the owner says otherwise.
 
 - "As few stores as possible" is read as: the cheapest plan with at most N stores (default 3); the cost per store makes fewer stores win.
 - Travel counts only when every candidate store has a distance; otherwise it is ignored for all.
-- Fewer missing items rank first, then total cost, then fewer stores; missing items are only listed (with the cheapest store and price elsewhere); a store used for one or two items that cost less than its per-store and trip cost is shown as a detour hint (amended 01.12.2026).
+- Fewer missing items rank first, then total cost (ties in the missing count are broken by total plus the missing items' cheapest known prices), then fewer stores; missing items are only listed (with the cheapest store and price elsewhere); a store used for one or two items that cost less than its per-store and trip cost is shown as a detour hint (amended 01.12.2026).
 - The cards live in a separate note, not in "Stores".
 - The first store is free of the per-store cost; defaults 2 EUR per extra store and 0.30 EUR per km.
 - A regular price is marked old after 90 days. An offer with a start but no end ages like a regular price (from Seen, else from its start); an offer with an end never ages.
