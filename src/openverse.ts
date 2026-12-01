@@ -85,9 +85,11 @@ export function choosePhoto(json: unknown, query: string): Photo | undefined {
     if (REFUSED_SOURCES.test(`${str(o.source)} ${str(o.provider)} ${landing}`) || !fits(o, query)) continue;
     const thumbUrl = https(o.thumbnail);
     const thumb = thumbUrl.startsWith(`${OPENVERSE_HOST}/`) ? thumbUrl : undefined;
-    // Openverse gives the size of the original (bytes, may be missing): a big one is replaced by its thumbnail, or skipped.
-    const bytes = Number(o.filesize);
-    const big = width > MAX_ORIGINAL_WIDTH || (Number.isFinite(bytes) && bytes > MAX_ORIGINAL_BYTES);
+    // The original is taken only when Openverse says it is small (bytes). Size missing or too big: its thumbnail, or skipped,
+    // because requestUrl has no limit before the download.
+    const bytes = typeof o.filesize === "number" ? o.filesize : Number(o.filesize ?? NaN);
+    const known = Number.isFinite(bytes) && bytes > 0;
+    const big = width > MAX_ORIGINAL_WIDTH || !known || bytes > MAX_ORIGINAL_BYTES;
     if (big && !thumb) continue;
     return {
       url: big ? (thumb as string) : url,

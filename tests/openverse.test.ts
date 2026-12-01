@@ -14,6 +14,7 @@ const hit = (o: Record<string, unknown> = {}) => ({
   provider: "flickr",
   source: "flickr",
   filetype: "jpg",
+  filesize: 800_000,
   width: 1600,
   height: 1000,
   mature: false,
@@ -101,9 +102,17 @@ describe("big originals", () => {
     expect(find([hit({ width: 6000, height: 4000 })])?.url).toBe(thumb);
     expect(find([hit({ filesize: 12_000_000 })])).toMatchObject({ url: thumb, thumbnail: undefined });
     expect(
-      find([hit({ filesize: 12_000_000, thumbnail: undefined }), hit({ id: "2", url: "https://b.example/2.jpg" })])
-        ?.url,
+      find([
+        hit({ filesize: 12_000_000, thumbnail: undefined }),
+        hit({ id: "2", url: "https://b.example/2.jpg", thumbnail: undefined }),
+      ])?.url,
     ).toBe("https://b.example/2.jpg");
     expect(find([hit({ filesize: 900_000 })])?.url).toBe("https://live.staticflickr.com/a/1.jpg");
+  });
+  it("takes the thumbnail when the file size is missing, even for a width of 3999", () => {
+    const thumb = "https://api.openverse.org/v1/images/1/thumb/";
+    for (const filesize of [undefined, null, 0, "x"])
+      expect(find([hit({ width: 3999, height: 2600, filesize })])).toMatchObject({ url: thumb });
+    expect(find([hit({ width: 3999, height: 2600, filesize: undefined, thumbnail: undefined })])).toBeUndefined();
   });
 });

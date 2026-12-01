@@ -47,15 +47,26 @@ export function coverCredit(o: CoverOrigin, lang: NoteLang): string {
   return `> ${de ? "Illustration von Better Cooking, kein Foto." : "Illustration by Better Cooking, not a photo."}`;
 }
 
+// The lines this plugin writes itself (de and en); any other quote under the cover (a callout, the user's own quote) is not a credit.
+const OWN_CREDIT =
+  /^(Foto|Photo):|^(Bild von deiner KI erzeugt|Picture made by your AI)|^Illustration (von|by) Better Cooking/;
+
+/** The file name an embed `![[folder/name.jpg|600]]` points at, lowercase, or undefined for another line. */
+function embedTarget(line: string): string | undefined {
+  const m = /^!\[\[([^\]|#]+)/.exec(line.trim());
+  return m ? m[1].trim().split("/").pop()!.toLowerCase() : undefined;
+}
+
 /** The credit line directly under the cover embed in a note's header lines (after one blank line at most), without `> `. */
 export function creditAfterImage(header: string[], image: string | undefined): string | undefined {
   if (!image) return undefined;
-  const at = header.findIndex((z) => /^!\[\[/.test(z.trim()) && z.includes(image));
+  const name = image.split("/").pop()!.toLowerCase();
+  const at = header.findIndex((z) => embedTarget(z) === name);
   if (at < 0) return undefined;
   let i = at + 1;
   while (i < header.length && !header[i].trim()) i++;
   const m = /^>\s?(.+)$/.exec((header[i] ?? "").trim());
-  return m && m[1].length <= 500 ? m[1].trim() : undefined;
+  return m && m[1].length <= 500 && OWN_CREDIT.test(m[1].trim()) ? m[1].trim() : undefined;
 }
 
 export type CreditPart = { text: string; href?: string };

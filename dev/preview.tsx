@@ -395,7 +395,10 @@ function views(): RecipeView[] {
         : {}),
       ...(q.has("quellenlos") ? { source: undefined } : {}),
       ...assumptionsOf(text, DEFAULT_FORMAT),
-      imageSrc: imageUrl(r.image),
+      // ?bildnachweis: a bright sample picture (light is the hard case for the line over it).
+      imageSrc: q.has("bildnachweis")
+        ? `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800"><rect width="1200" height="800" fill="#f4ecd8"/><circle cx="600" cy="400" r="260" fill="#fff"/></svg>')}`
+        : imageUrl(r.image),
       imageSrcs: r.images.map(imageUrl).filter((x): x is string => !!x),
       timelineSvg: r.timeline ? fixture.svg[r.timeline] : undefined,
     };

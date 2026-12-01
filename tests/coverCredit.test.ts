@@ -120,6 +120,19 @@ describe("the credit read back from the note", () => {
     expect(creditAfterImage(["# S", "![[a.jpg]]", "", "Warm.", "> later"], "a.jpg")).toBeUndefined();
     expect(creditAfterImage(head, undefined)).toBeUndefined();
   });
+  it("ignores quotes and callouts the user wrote, and compares the embed target exactly", () => {
+    expect(creditAfterImage(["![[a.jpg]]", "> [!tip] Serve warm"], "a.jpg")).toBeUndefined();
+    expect(creditAfterImage(["![[a.jpg]]", "> my own quote"], "a.jpg")).toBeUndefined();
+    expect(creditAfterImage(["![[banana.jpg]]", "> Photo: x"], "a.jpg")).toBeUndefined();
+    expect(creditAfterImage(["![[Bilder/a.jpg|600]]", "> Illustration by Better Cooking, not a photo."], "a.jpg")).toBe(
+      "Illustration by Better Cooking, not a photo.",
+    );
+    for (const o of [{ kind: "ai", model: "" }, { kind: "drawing" }] as const)
+      for (const lang of ["de", "en"] as const) {
+        const line = coverCredit(o, lang).slice(2);
+        expect(creditAfterImage(["![[a.jpg]]", `> ${line}`], "a.jpg")).toBe(line);
+      }
+  });
   it("is a field of the parsed recipe", () => {
     const note = recipeNote(
       { title: "S", ingredients: ["1 egg"], steps: [{ text: "Cook." }], images: [] },
