@@ -1,10 +1,11 @@
-// The shopping list page by category (#233): the switch and the open rows of a section under small headings in the
+// The shopping list page by category (#233, #247): the sort control and the open rows of a section under small headings in the
 // order of the walk through the store. View only (src/aisles.ts); the rows are the same objects as without it.
 import type { JSX } from "preact";
 import { useMemo } from "preact/hooks";
 import { groupByAisle, type AisleId } from "../aisles";
 import type { ShoppingRow } from "../shoppingEdit";
-import { tr } from "../i18n";
+import { language, tr } from "../i18n";
+import { orderRows, SHOPPING_SORTS, type ShoppingSort } from "../shoppingSort";
 
 const LABEL = {
   produce: "aisleProduce",
@@ -21,17 +22,27 @@ const LABEL = {
   other: "aisleOther",
 } as const satisfies Record<AisleId, Parameters<typeof tr>[0]>;
 
-export function AisleSwitch(p: { on: boolean; onToggle: (on: boolean) => void }) {
+const SORT_LABEL = {
+  aisle: "shoppingSortAisle",
+  az: "shoppingSortAz",
+  za: "shoppingSortZa",
+} as const satisfies Record<ShoppingSort, Parameters<typeof tr>[0]>;
+
+/** One group of three chips; the pressed one is the order of the open rows. */
+export function SortSwitch(p: { sort: ShoppingSort; onChange: (sort: ShoppingSort) => void }) {
   return (
-    <div class="rz-ek-regalschalter">
-      <button
-        type="button"
-        class={`rz-chip rz-ek-chip${p.on ? " an" : ""}`}
-        aria-pressed={p.on}
-        onClick={() => p.onToggle(!p.on)}
-      >
-        {tr("shoppingByAisle")}
-      </button>
+    <div class="rz-ek-sortschalter" role="group" aria-label={tr("shoppingSort")}>
+      {SHOPPING_SORTS.map((s) => (
+        <button
+          key={s}
+          type="button"
+          class={`rz-chip rz-ek-chip${p.sort === s ? " an" : ""}`}
+          aria-pressed={p.sort === s}
+          onClick={() => p.onChange(s)}
+        >
+          {tr(SORT_LABEL[s])}
+        </button>
+      ))}
     </div>
   );
 }
@@ -39,13 +50,15 @@ export function AisleSwitch(p: { on: boolean; onToggle: (on: boolean) => void })
 /** The open rows of one section: a plain list, or one list per category under a heading. */
 export function SectionRows(p: {
   rows: ShoppingRow[];
-  byAisle: boolean;
+  sort: ShoppingSort;
   /** Heading level: one below the section's own heading, or the page's first level when the section has none. */
   level: "h2" | "h3";
   row: (r: ShoppingRow) => JSX.Element;
 }) {
-  const groups = useMemo(() => (p.byAisle ? groupByAisle(p.rows) : []), [p.byAisle, p.rows]);
-  if (!p.byAisle) return <ul class="rz-ek-liste">{p.rows.map(p.row)}</ul>;
+  const byAisle = p.sort === "aisle";
+  const groups = useMemo(() => (byAisle ? groupByAisle(p.rows) : []), [byAisle, p.rows]);
+  const sorted = useMemo(() => (byAisle ? [] : orderRows(p.rows, p.sort, language())), [byAisle, p.sort, p.rows]);
+  if (!byAisle) return <ul class="rz-ek-liste">{sorted.map(p.row)}</ul>;
   const Heading = p.level;
   return (
     <div class="rz-ek-regale">

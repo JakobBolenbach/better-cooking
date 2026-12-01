@@ -1,6 +1,9 @@
 // German interface strings of the shopping list's categories (#233); added to src/strings/de.ts by src/i18n.ts.
 export const aisleDe = {
-  shoppingByAisle: "Nach Kategorie",
+  shoppingSort: "Sortieren",
+  shoppingSortAisle: "Nach Kategorie",
+  shoppingSortAz: "A–Z",
+  shoppingSortZa: "Z–A",
   aisleProduce: "Obst & Gemüse",
   aisleBakery: "Brot & Backwaren",
   aisleDairy: "Kühlregal",

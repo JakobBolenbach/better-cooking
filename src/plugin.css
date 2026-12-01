@@ -3088,12 +3088,14 @@ settings:
   flex-direction: column;
   gap: 8px;
 }
-/* The list by category (#233): the switch, and a small heading over each shelf's rows. */
-.rz-ek-regalschalter {
+/* The list by category (#233): the sort control, and a small heading over each shelf's rows. */
+.rz-ek-sortschalter {
   display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
   margin-bottom: 14px;
 }
-.rz-root .rz-ek-regalschalter .rz-ek-chip {
+.rz-root .rz-ek-sortschalter .rz-ek-chip {
   --rz-pad: 6px 16px;
 }
 .rz-ek-regale {
