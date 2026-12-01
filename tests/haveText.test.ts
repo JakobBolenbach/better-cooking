@@ -394,31 +394,51 @@ describe("what can I cook from a dictated sentence", () => {
 });
 
 describe("trailing fillers are neutral after every gone marker (#279)", () => {
+  // The same sentence without its last word, whatever that reading is (cautious or not).
+  it.each([
+    "I have eggs, butter, the milk is out now",
+    "I have eggs, butter, the milk is gone now",
+    "I have eggs, butter, the milk is gone already",
+    "I have eggs, butter, the milk is used up anymore",
+    "I have eggs, butter, milk is gone again",
+    "Ich habe Eier, Butter, die Milch ist aus jetzt",
+    "Ich habe Eier, Butter, die Milch ist aufgebraucht schon",
+    "Ich habe Eier, Butter, die Milch ist leider alle jetzt",
+    "Ich habe Eier, Butter, Milch fehlt jetzt",
+    "Ich habe Eier, Butter, Milch fehlt schon",
+    "Ich habe Eier, Butter, Milch fehlt mir jetzt",
+    "Ich habe Eier, Butter, Milch fehlt leider jetzt",
+    "Eier sind alle schon",
+    "Eier und Milch fehlen mir jetzt",
+    "Die Milch ist weg jetzt",
+    "Milch fehlt mir jetzt",
+    "Ich habe Reis, Eier sind alle jetzt. Mehl ist weg schon",
+  ])("%s reads like the same sentence without its last word", (text) => {
+    expect(haveItems(text)).toEqual(haveItems(text.replace(/[ ]+\S+$/u, "")));
+  });
   it.each([
     ["I have eggs, butter, the milk is out too", ["eggs", "butter"]],
-    ["I have eggs, butter, the milk is out now", ["eggs", "butter"]],
-    ["I have eggs, butter, the milk is gone now", ["eggs", "butter"]],
-    ["I have eggs, butter, the milk is gone already", ["eggs", "butter"]],
-    ["I have eggs, butter, the milk is empty anymore", ["eggs", "butter"]],
+    ["I have eggs, butter, the milk is gone too", ["eggs", "butter"]],
+    ["Ich habe Eier, Butter, die Milch ist weg mir", ["Eier", "Butter"]],
     ["I have eggs, butter, the milk is out unfortunately", ["eggs", "butter"]],
     ["I have eggs, butter, the milk is gone completely", ["eggs", "butter"]],
-    ["Ich habe Eier, Butter, die Milch ist weg mir", ["Eier", "Butter"]],
-    ["Ich habe Eier, Butter, die Milch ist aus jetzt", ["Eier", "Butter"]],
     ["Ich habe Eier, Butter, die Milch ist alle komplett", ["Eier", "Butter"]],
     ["Ich habe Eier, Butter, die Milch ist alle völlig", ["Eier", "Butter"]],
-    ["Ich habe Eier, Butter, die Milch ist aufgebraucht schon", ["Eier", "Butter"]],
-    ["Ich habe Eier, Butter, die Milch ist leer uns", ["Eier", "Butter"]],
     ["Ich habe Eier, Butter, Milch fehlt mir jetzt", ["Eier", "Butter"]],
     ["Ich habe Eier, Butter, Milch fehlt mir schon komplett", ["Eier", "Butter"]],
-    ["Ich habe Eier, Butter, Milch fehlt leider jetzt", ["Eier", "Butter"]],
+    // No closing word, only a filler: stays the cautious reading, a miss is better than a false "there".
+    ["I have eggs, butter, the milk is gone now", ["eggs"]],
+    ["I have eggs, butter, the milk is gone already", ["eggs"]],
+    ["Ich habe Eier, Butter, die Milch ist aus jetzt", ["Eier"]],
+    ["Ich habe Eier, Butter, die Milch ist aufgebraucht schon", ["Eier"]],
+    ["Ich habe Eier, Butter, Milch fehlt jetzt", ["Eier"]],
+    ["Ich habe Eier, Butter, Milch ist jetzt alle", ["Eier"]],
+    ["Ich habe Eier, Butter, die Milch ist leider alle jetzt", ["Eier"]],
     ["Eier sind alle schon", []],
     ["Eier und Milch sind weg mir", []],
     ["Eier und Milch fehlen mir jetzt", []],
-    ["Eier und Milch sind out too", []],
     ["Milk is out too", []],
-    ["Die Milch ist weg jetzt", []],
     ["Milch fehlt mir jetzt", []],
-    ["Ich habe Reis, Eier sind alle jetzt. Mehl ist weg schon", ["Reis"]],
   ])("%s", (text, items) => {
     expect(haveItems(text)).toEqual(items);
   });

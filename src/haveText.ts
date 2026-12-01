@@ -165,14 +165,17 @@ function standsApart(
 
 /**
  * Does a name or a closing word stand after the marker ("mir fehlt Mehl", "Milch fehlt mir", "the milk is gone too")?
- * Then the piece is a statement of its own and the "gone" is about it alone. A marker at the very end ("Milch fehlt") is
- * not; and a closing word in front of it ("ist leider alle") does not count, which reads cautiously: more is gone.
+ * Then the piece is a statement of its own and the "gone" is about it alone. Fillers (`TRAILING`: jetzt, now, schon)
+ * may follow the closing word ("fehlt mir jetzt") but do not close by themselves: a marker at the very end ("Milch
+ * fehlt", "Milch fehlt jetzt") is not a statement of its own; and a closing word in front of it ("ist leider alle")
+ * does not count, which reads cautiously: more is gone.
  */
 function closesItself(text: string, at: number): boolean {
   if (at < 0) return false;
   const after = tokensOf(text).slice(at + 1);
   const words = after.map(wordOf).filter(Boolean);
-  return words.length > 0 && (words.every((w) => CLOSERS.has(w) || TRAILING.has(w)) || nameIn(after.join(" ")) !== "");
+  const closes = words.some((w) => CLOSERS.has(w)) && words.every((w) => CLOSERS.has(w) || TRAILING.has(w));
+  return closes || (words.length > 0 && nameIn(after.join(" ")) !== "");
 }
 
 /** "Gone" without a name ("das ist alle", "it's gone"): the last named piece before it, also in an earlier clause. */
