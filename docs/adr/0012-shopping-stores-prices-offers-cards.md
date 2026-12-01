@@ -17,7 +17,7 @@ The owner's decisions of 01.12.2026 (issue #238):
 5. **Planner:** with only some stores chosen, a breakdown of what to buy where; or a plan with as few stores as possible, because every store costs travel, time at the till and fuel. Default at most 3 stores; everything adjustable.
 6. **Loyalty cards** live in a synced note, not in per-device secret storage, and can carry a photo (some places, such as DHL stations, take only the barcode or the typed number, not a QR code).
 7. **One note "Stores"** for stores, prices and tips.
-8. **QR code:** use the dependency `qrcode-generator` if that is the usual way (see the Engineer choices: deferred).
+8. **QR code:** use the dependency `qrcode-generator` if that is the usual way.
 9. **Legal:** build as in "Where prices can come from" below.
 
 Research on 30.11.2026 (sources in issue #238):
@@ -47,7 +47,7 @@ Stages. Stage 1 works fully offline. Prices arrive in stage 2 and 3, always on t
 2. **Data stays with the user.** A request leaves the device only when the user starts it. Every new address is listed in the README ("Network use, accounts and privacy") before it ships.
 3. **Facts only, one price pool.** Offer and regular price are compared as one pool: the lowest usable price wins.
 4. **A portal as a source** is the owner's decision as publisher and would come as an addendum to this ADR.
-5. **All input is untrusted data:** AI output (receipt, flyer) and parsed retailer pages are defused like imports (`defuse` in `src/recipeNote.ts`, the line-start rules of SECURITY.md), pipes in table cells are escaped, and the tests use hostile fixtures.
+5. **All input is untrusted data:** AI output (receipt, flyer) and parsed retailer pages are defused like imports (`defuse` in `src/recipeNote.ts`, line starts escaped with `LINE_START` from `src/lineEscape.ts`), pipes in table cells are escaped, and the tests use hostile fixtures.
 
 ### Stage 1: offline
 
@@ -59,15 +59,15 @@ Stages. Stage 1 works fully offline. Prices arrive in stage 2 and 3, always on t
   `| Store | Item | Brand | Price | Amount | From | Until | Seen | Source |`
 
   - Item is the generic name as `ingredientKey` reads it ("Tomatensauce"), not the product name.
-  - Price is for the amount in Amount (a pack: "500 g", or per kg or per l for loose goods).
+  - Price is for the amount in Amount (a pack: "500 g"; "per kg", "/kg", "per l", "/l" or in German "je kg", "je l" mark loose goods; both languages are read).
   - From and Until bound an offer; they are empty for a regular price. An offer counts only from..until.
   - Seen is the date the price was seen. Source is `manual`, `receipt`, `flyer` or `retailer page`; the suffix `(app)` marks an app-only price ("flyer (app)").
-  - A regular price never expires. The plan shows its age, and a price older than a setting (default 90 days) is flagged "old price", not dropped.
-  - Pack price to price for the needed amount: `src/shopAmount.ts`. Loose goods priced per kg or l are computed proportionally, not as a whole pack. If there is no usable price for the unit (spoon, pinch, unit mismatch), the store has "no price" for that item.
+  - A regular price never expires. The plan shows its age, and a price older than the age after which a regular price is marked old (setting, default 90 days) is flagged "old price", not dropped.
+  - Pack price to price for the needed amount: `src/shopAmount.ts`. Loose goods (Amount marked per kg or per l) are computed proportionally; any other amount is a whole pack. If there is no usable price for the unit (spoon, pinch, unit mismatch), the store has "no price" for that item.
 
-- `- Tip: …` lines, written by hand only; there are no automatic tips.
+- `- Tip: …` lines, written by hand only.
 
-What the plugin writes in this note: the store sections and their two lines when the user edits a store in the view, and price book rows (added, changed, removed) when the user saves them; stage 3 adds offer rows (below). It does not change other lines. The existing "Stores" setting (words per store, in `data.json`) is moved into the note only on the user's click; until the note exists the old setting is used. There is no automatic migration across devices. architecture.md lists the lines the plugin owns.
+What the plugin writes in this note: the store sections and their two lines when the user edits a store in the view, and price book rows (added, changed, removed) when the user saves them; stage 3 adds offer rows (below), and removes them as described there. It does not change other lines. The existing "Stores" setting (assignment words per store in `data.json`, used by `readStores` and `addToList` to sort items into `## <Store>` sections) stays where it is; the note adds place, distance, price book and tips and does not replace it. If a later stage moves the words, they get an own `Words:` line and the setting is used until they are migrated. architecture.md lists the lines the plugin owns.
 
 **Stores** are entered by the user: names, optionally place and distance. No store list is built in, and no chain has a priority. Aisle order per store is optional and later.
 
@@ -78,22 +78,22 @@ What the plugin writes in this note: the store sections and their two lines when
 
 Items no store of the plan sells are listed as missing. In the ranking they count at their cheapest known price elsewhere, or 2 EUR if no price is known, so a plan is not cheaper just because it skips items.
 
-Settings, all adjustable: maximum number of stores (default 3), cost per extra store (default 2 EUR), cost per km (default 0.30 EUR), brand "any" or "same", with or without app-only prices, age limit for regular prices (default 90 days). **Travel counts only when every candidate store has a distance**: the entered one-way km is doubled (there and back) and multiplied by the cost per km, store by store. Otherwise travel is ignored for all stores and the plan says "no distances: ranked by prices and per-store cost". No coordinates, no home position, no routes: the owner wants no exact location.
+Settings, all adjustable: maximum number of stores (default 3), cost per extra store (default 2 EUR), cost per km (default 0.30 EUR), brand "any" or "same", with or without app-only prices, age after which a regular price is marked old (default 90 days). **Travel counts only when every candidate store has a distance**: the entered one-way km is doubled (there and back) and multiplied by the cost per km, store by store. Otherwise travel is ignored for all stores and the plan says "no distances: ranked by prices and per-store cost". No coordinates, no home position, no routes: the owner wants no exact location.
 
-**Loyalty cards in a synced note** (setting "Cards note", default `Karten.md` / `Cards.md`), one `## <Card>` section per card with `- Number: …`, `- Type: EAN-13 | EAN-8 | Code 128 | app` and optionally a photo embedded as an image. The plugin writes a card entry from the card dialog; only when the user picks a photo there does it save the photo as an attachment and link it. The view shows a card full screen on white as barcode (own generator, `src/barcode.ts`), the typed number in clear text, or the photo; for app-only programs "open the … app". This covers PAYBACK, Kaufland and places like DHL stations that take only the barcode or the number. The plugin never reads, creates or shows PIN or password fields; tests use invented numbers.
+**Loyalty cards in a synced note** (setting "Cards note", default `Karten.md` / `Cards.md`), one `## <Card>` section per card with `- Number: …`, `- Type: EAN-13 | EAN-8 | Code 128 | app` and optionally a photo embedded as an image; a card may be photo only. The cards note is found like the Stores note (`resolveListNote`, `findFile`). The plugin writes a card entry from the card dialog; only when the user picks a photo there does it save it in the vault's attachment folder (the Obsidian setting) and link it. The view shows a card full screen on white as barcode (own generator, `src/barcode.ts`), the typed number in clear text, or the photo; for app-only programs "open the … app". This covers PAYBACK, Kaufland and places like DHL stations that take only the barcode or the number. The plugin never reads, creates or shows PIN or password fields; tests use invented numbers.
 
 - **Why this does not break the hard limit "secrets only in Obsidian's secret storage".** A card number is an identifier shown to the cashier at every till and printed on the card, not a password. Misuse is limited (someone could collect points on it), and it is the owner's explicit decision to sync it, because per-device storage would be annoying. AGENTS.md gets one clarifying sentence in the same PR as this ADR. Keys, tokens and passwords stay in secret storage.
 - **Warning in the docs (user guide, settings):** the card note and photos are synced like every note. A vault in a public git repository or a shared folder exposes the numbers.
 
 ### Stage 2: prices from the user's own AI
 
-- **Receipt photo and flyer photo or page** go to the user's own AI (the existing setting). The AI normalises the lines to generic item names; the user corrects them in a review before anything is saved. The result goes into the price book with its source. The photos are sent to the AI and **not stored by the plugin**.
+- **Receipt photo, flyer photo or pasted flyer text** go to the user's own AI (the existing setting); the plugin fetches nothing. The README gets its own entry in "Network use, accounts and privacy" for this, like "Translate with your own AI". The AI normalises the lines to generic item names; the user corrects them in a review before anything is saved. The result goes into the price book with its source. The photos are sent to the AI and not stored by the plugin.
 - A flyer photo is also the way for chains that block plain requests (Aldi Süd, Kaufland, Netto, REWE).
 
 ### Stage 3: offers from the retailers' own pages, on click
 
 - A button "Load offers" per chain makes one request to the chain's own public offer page, **only for items on the shopping list**. Penny first (machine readable), then Aldi Nord. Each chain is parsed behind an `OfferSource` interface (pure parser with fixtures, thin fetch layer), keeping name, price, unit price, validity and the app-only mark, with no images. A chain that refuses is shown as "not available", never worked around.
-- The plugin writes these rows with source `retailer page` and removes them itself when they have expired.
+- The plugin writes these rows with source `retailer page`. At the next "Load offers" for that source it removes the rows with that source whose Until has passed, and only those; architecture.md lists this write when it is implemented.
 - **Checklist for every parser PR:** read the retailer's terms of use and robots rules first and note the result in the PR. When stage 3 ships, README ("Network use, accounts and privacy") and SECURITY.md name the addresses and the grey area. If a request sends the postcode or a market id of a store to that retailer, the README says so.
 - **Open Prices (Open Food Facts): to evaluate** as a source for regular prices by barcode, decided in an addendum after a trial.
 
@@ -107,10 +107,16 @@ Settings, all adjustable: maximum number of stores (default 3), cost per extra s
 
 These stand until the owner says otherwise.
 
+- "As few stores as possible" is read as: the cheapest plan with at most N stores (default 3); the cost per store makes fewer stores win.
+- Travel counts only when every candidate store has a distance; otherwise it is ignored for all.
+- Missing items are weighted in the ranking as described under the planner.
 - The cards live in a separate note, not in "Stores".
 - The first store is free of the per-store cost; defaults 2 EUR per extra store and 0.30 EUR per km.
-- A regular price is flagged "old" after 90 days.
+- A regular price is marked old after 90 days.
 - The price book columns above.
+- Tips are written by hand only. The owner wanted tips for loyalty customers; they are welcome as hand-written lines and may come from the AI review later.
+- Stage 3 takes only items on the shopping list.
+- Receipt and flyer photos are not stored by the plugin.
 - **QR code is deferred.** Stage 1 shows barcode, typed number and photo. Once a card is known whose QR content the user can enter as text, `qrcode-generator` (MIT, about 20 KB) is added as the owner decided on 01.12.2026, with its license file in `licenses/`, its banner through `esbuild.config.mjs` and an entry in THIRD_PARTY_NOTICES.md, each with a reason in the PR (bundle size matters on mobile). An own encoder would be a few hundred lines of Reed-Solomon and mask logic.
 
 ## Consequences
