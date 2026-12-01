@@ -23,6 +23,9 @@ beforeEach(() => {
 });
 
 const read = (t: string) => parseRecipe("x", t);
+/** Confirms what the page would show: the steps as they are now. */
+const confirmNow = (s: ReturnType<typeof setup>) =>
+  confirmNoteAssumptions(s.plugin as never, NOTE, fingerprints(s.text(NOTE), DEFAULT_FORMAT.fields).steps);
 /** A proposal whose second step is an assumption; `extra` goes into its frontmatter. */
 const assumed = (extra = "", state = "fertig") =>
   proposalText(extra, state).replace("Linsen und Brühe zugeben.", "Linsen und Brühe zugeben. (Annahme: Menge fehlt)");
@@ -65,7 +68,7 @@ describe("a proposal with assumed steps is merged", () => {
   it("a new merge that replaces the steps makes an earlier confirmation invalid", async () => {
     const s = setup({ [NOTE]: firstVersion(), [PROPOSAL]: assumed() });
     await s.service.handle(PROPOSAL);
-    await confirmNoteAssumptions(s.plugin as never, NOTE);
+    await confirmNow(s);
     expect(assumptionInfo(s.text(NOTE), DEFAULT_FORMAT).confirmed).toBe(true);
     s.plugin.settings.jobs = [job()];
     s.store.set(
@@ -138,7 +141,7 @@ describe("confirming on the recipe page", () => {
   it("writes the field and lifts the note to fertig, with Undo that restores the note exactly", async () => {
     const s = await merged();
     const before = s.text(NOTE);
-    expect(await confirmNoteAssumptions(s.plugin as never, NOTE)).toBe(true);
+    expect(await confirmNow(s)).toBe(true);
     const r = read(s.text(NOTE));
     expect(r).toMatchObject({ importState: "fertig", importError: undefined });
     expect(s.text(NOTE)).toContain(CONFIRM_FIELDS.de);
@@ -152,7 +155,7 @@ describe("confirming on the recipe page", () => {
 
   it("Undo does nothing when the note changed in between", async () => {
     const s = await merged();
-    await confirmNoteAssumptions(s.plugin as never, NOTE);
+    await confirmNow(s);
     s.store.set(NOTE, `${s.text(NOTE)}\nNotiz`);
     actions[0].run();
     await new Promise((r) => setTimeout(r, 0));
@@ -163,7 +166,7 @@ describe("confirming on the recipe page", () => {
   it("refuses while an improvement runs for the note", async () => {
     const s = await merged();
     s.plugin.settings.jobs = [job()];
-    expect(await confirmNoteAssumptions(s.plugin as never, NOTE)).toBe(false);
+    expect(await confirmNow(s)).toBe(false);
     expect(s.text(NOTE)).not.toContain(CONFIRM_FIELDS.de);
     expect(notices[0]).toContain("konnten nicht bestätigt werden");
   });
@@ -185,7 +188,7 @@ describe("confirming on the recipe page", () => {
       s.text(NOTE).replace("import: teilweise", `import: teilweise\n${CONFIRM_FIELDS.de}: "v2;steps:abc"`),
     );
     const before = s.text(NOTE);
-    expect(await confirmNoteAssumptions(s.plugin as never, NOTE)).toBe(false);
+    expect(await confirmNow(s)).toBe(false);
     expect(s.text(NOTE)).toBe(before);
     expect(notices[0]).toContain("neueren Version");
   });
@@ -193,15 +196,15 @@ describe("confirming on the recipe page", () => {
   it("refuses a note whose header two readers read differently, with its own message", async () => {
     const s = await merged();
     s.store.set(NOTE, s.text(NOTE).replace(/\n---\n# /, "\n--- x\n# "));
-    expect(await confirmNoteAssumptions(s.plugin as never, NOTE)).toBe(false);
+    expect(await confirmNow(s)).toBe(false);
     expect(notices[0]).toContain("zwei Arten gelesen");
   });
 
   it("refuses a note that is still offen and one without assumptions", async () => {
     const s = setup({ [NOTE]: firstVersion().replace("Alles kochen.", "Alles kochen. (Annahme)") }, []);
-    expect(await confirmNoteAssumptions(s.plugin as never, NOTE)).toBe(false);
+    expect(await confirmNow(s)).toBe(false);
     const t = setup({ [NOTE]: firstVersion().replace("import: offen", "import: fertig") }, []);
-    expect(await confirmNoteAssumptions(t.plugin as never, NOTE)).toBe(false);
+    expect(await confirmNow(t)).toBe(false);
   });
 });
 

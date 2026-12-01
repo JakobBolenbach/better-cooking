@@ -16,7 +16,7 @@ const note = (fm: string, steps = STEPS) =>
 const read = (t: string, f = DE) => parseRecipe("", t, 0, f.fields);
 /** The confirmed note, or null with the reason in `lastWhy`. */
 let lastWhy: string | undefined;
-const confirmText = (t: string, f = DE, seen?: string): string | null => {
+const confirmText = (t: string, f = DE, seen = fingerprints(t, f.fields).steps): string | null => {
   const r = confirmAssumptions(t, f, seen);
   lastWhy = r.ok ? undefined : r.why;
   return r.ok ? r.text : null;

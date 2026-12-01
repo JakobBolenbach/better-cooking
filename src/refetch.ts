@@ -11,6 +11,7 @@ import { joinNote, noteLangOf, readHead, rawValue, setValue, splitNote, type Sec
 import { FIELD_PRESETS, importValue, keyFor, type FieldId, type ImportState, type NoteFormat } from "./noteFormat";
 import { timelineSection } from "./improve";
 import { withAssumptionPart } from "./assumptionWrite";
+import { assumptionInfo } from "./assumptionState";
 import { changesBetween, improveChanges } from "./refetchChanges";
 import { detectSource } from "./source";
 import type { FeedbackMaterial } from "./feedback";
@@ -324,7 +325,7 @@ export function updatedNote(oldText: string, fresh: SchemaRecipe, o: UpdateOptio
 /**
  * `planMerge` plus the assumption part (ADR 0011): when the merge writes, the note's state and reason line follow the
  * markers of the merged steps (the plugin's own sentence, `teilweise`, a confirmation that no longer holds). The one
- * place for the preview, the decision and the write. A merge that ends with the text it started from has nothing
+ * place for the preview, the decision and the write; the state change it makes is listed as one change ("state"). A merge that ends with the text it started from has nothing
  * to write: the state change it would have made is no change then.
  */
 export function planRefetch(
@@ -335,9 +336,10 @@ export function planRefetch(
   const plan = planMerge(oldText, fresh, o);
   if (plan.text === oldText) return plan;
   const text = withAssumptionPart(plan.text, o.format);
-  if (text === plan.text) return plan;
+  // Nothing to write after all: the state change the merge would have made is no change.
   if (text === oldText) return { ...plan, text, changes: plan.changes.filter((c) => isEditablePart(c.part)) };
-  if (!o.improve) return { ...plan, text };
+  // A proposal lists its state change; so does any merge that leaves assumed steps in the note.
+  if (!o.improve && !assumptionInfo(text, o.format).present) return text === plan.text ? plan : { ...plan, text };
   const [was, now] = [parseRecipe("", oldText, 0, o.format.fields), parseRecipe("", text, 0, o.format.fields)];
   const state = was.importState !== now.importState || (was.importError ?? "") !== (now.importError ?? "");
   const changes = plan.changes.filter((c) => c.part !== "state");

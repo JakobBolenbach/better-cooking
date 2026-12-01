@@ -35,7 +35,7 @@ const WHY = {
 export async function confirmNoteAssumptions(
   plugin: BetterCookingPlugin,
   path: string,
-  seen?: string,
+  seen: string,
 ): Promise<boolean> {
   const file = plugin.app.vault.getAbstractFileByPath(path);
   if (!(file instanceof TFile)) return false;

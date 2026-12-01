@@ -90,6 +90,9 @@ describe("pinned confirmation field (ADR 0011)", () => {
       "import: fertig",
       'import: teilweise\nannahmen_bestaetigt: "v2;steps:abc"',
     );
-    expect(confirmAssumptions(marked, DEFAULT_FORMAT)).toEqual({ ok: false, why: "foreign" });
+    expect(confirmAssumptions(marked, DEFAULT_FORMAT, fingerprints(marked, DEFAULT_FORMAT.fields).steps)).toEqual({
+      ok: false,
+      why: "foreign",
+    });
   });
 });

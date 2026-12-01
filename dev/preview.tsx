@@ -180,7 +180,11 @@ if (q.has("annahmen")) {
     const withState = marked.replace(/^---\n/, `---\n${noteLang === "en" ? "import: partial" : "import: teilweise"}\n`);
     texts.set(path, withAssumptionPart(withState, DEFAULT_FORMAT));
     if (q.has("bestaetigt")) {
-      const r = confirmAssumptions(texts.get(path)!, DEFAULT_FORMAT);
+      const r = confirmAssumptions(
+        texts.get(path)!,
+        DEFAULT_FORMAT,
+        fingerprints(texts.get(path)!, DEFAULT_FORMAT.fields).steps,
+      );
       if (r.ok) texts.set(path, r.text);
     }
   }
@@ -601,7 +605,7 @@ function renderPreview() {
         orphans: orphans(),
         onOrphan: (path: string, what: string) => toast(`verwaist ${path}: ${what}`),
       } satisfies ImproveHost,
-      onConfirmAssumptions: async (path: string, seen?: string) => {
+      onConfirmAssumptions: async (path: string, seen: string) => {
         const r = confirmAssumptions(texts.get(path)!, DEFAULT_FORMAT, seen);
         if (r.ok) texts.set(path, r.text);
         toast(r.ok ? "Annahmen bestätigt" : "Nicht bestätigt");

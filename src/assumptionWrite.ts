@@ -18,6 +18,10 @@ import { withEndings } from "./lineEndings";
 
 const STATES: readonly ImportState[] = ["offen", "fertig", "teilweise", "fehler"];
 
+/** The import state a note says (one of the four; none for a note without one or with an unknown value). */
+export const noteImportState = (text: string, format: NoteFormat): ImportState | undefined =>
+  settled(text, format).state;
+
 /** The state and reason line a note has now, and what its assumption part makes of them. */
 function settled(text: string, format: NoteFormat) {
   const fm = readFrontmatter(text).fm;
@@ -77,12 +81,12 @@ export type Confirmed =
  * steps hash of the current text, then state and reason line follow the rule. Writes only if the steps still hash to
  * `seen` (what the page showed); a field of another version is never overwritten.
  */
-export function confirmAssumptions(text: string, format: NoteFormat, seen?: string): Confirmed {
+export function confirmAssumptions(text: string, format: NoteFormat, seen: string): Confirmed {
   const info = assumptionInfo(text, format);
   const { state } = settled(text, format);
   if (!info.pending || state === undefined) return { ok: false, why: "nothing" };
   if (state === "offen") return { ok: false, why: "running" };
-  if (seen !== undefined && seen !== fingerprints(text, format.fields).steps) return { ok: false, why: "changed" };
+  if (seen !== fingerprints(text, format.fields).steps) return { ok: false, why: "changed" };
   const note = splitNote(text);
   if (!note.fm || !readersAgree(text)) return { ok: false, why: "format" };
   const fm = readFrontmatter(text).fm;

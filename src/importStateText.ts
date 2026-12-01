@@ -1,9 +1,10 @@
-// The note with another import state and error line (split off src/improve.ts so that the assumption part,
-// src/assumptionWrite.ts, can use it without a cycle). Pure, tested through tests/improve.test.ts.
+// The note with another import state and error line (split off src/improve.ts). It depends only on leaf modules, so
+// the note builder (src/recipeNote.ts, through src/assumptionWrite.ts) and src/improve.ts can both use it without an
+// import cycle. Pure, tested through tests/improve.test.ts.
 import { importValue, keyFor, type ImportState, type NoteFormat } from "./noteFormat";
 import { joinNote, setValue, splitNote } from "./noteText";
 import { readFrontmatter } from "./parse";
-import { yaml } from "./recipeNote";
+import { yaml } from "./yamlValue";
 
 /** The note with another import state and error line (same line ending), or null if it has no frontmatter. */
 export function withImportState(text: string, format: NoteFormat, state: ImportState, error?: string): string | null {

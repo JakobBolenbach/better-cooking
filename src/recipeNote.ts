@@ -7,6 +7,7 @@ import { filledSteps, hasPreparation, onlyPeripheralSteps } from "./prepCheck";
 import { cleanTitle, defuse, unescapeLead } from "./lineEscape";
 import type { SchemaRecipe } from "./schemaorg";
 import type { ReadWay } from "./readWay";
+import { yaml } from "./yamlValue";
 import { withAssumptionPart } from "./assumptionWrite";
 import { extraPropertyLines } from "./extraProperties";
 import { fingerprints, formatHash } from "./fingerprint";
@@ -48,8 +49,7 @@ export function fileName(title: string): string {
   return n || "Rezept";
 }
 
-/** Quoted value for YAML (JSON strings are valid YAML). */
-export const yaml = (s: string) => JSON.stringify(s.replace(/[\r\n]+/g, " "));
+export { yaml };
 
 function durationText(min: number, lang: NoteLang): string {
   const [mi, hr] = lang === "de" ? ["Min.", "Std."] : ["min", "h"];

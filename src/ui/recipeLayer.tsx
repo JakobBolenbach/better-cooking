@@ -86,7 +86,9 @@ export function RecipeLayer(p: {
       onMade={() => host.onMade(r.path)}
       onUndoMade={() => host.onUndoMade(r.path)}
       onConfirmAssumptions={
-        host.onConfirmAssumptions ? () => host.onConfirmAssumptions!(r.path, r.assumptions?.stepsHash) : undefined
+        host.onConfirmAssumptions && r.assumptions
+          ? () => host.onConfirmAssumptions!(r.path, r.assumptions!.stepsHash)
+          : undefined
       }
       onAttempt={p.onAttempt}
       onShop={(factor, skip) => host.onShop(r.path, factor, skip)}

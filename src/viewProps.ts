@@ -122,7 +122,7 @@ function recipeProps({ v, s, p }: Ctx) {
     onRating: (path: string, n: number | null) => void v.notes.fm(path, (_fm, set) => set("rating", n)),
     onMade: (path: string) => void v.notes.madeToday(path),
     onUndoMade: (path: string) => void v.notes.undoMadeToday(path),
-    onConfirmAssumptions: (path: string, stepsHash?: string) => confirmNoteAssumptions(p, path, stepsHash),
+    onConfirmAssumptions: (path: string, stepsHash: string) => confirmNoteAssumptions(p, path, stepsHash),
     onAttempt: (path: string, input: AttemptInput) => v.notes.attempt(path, input),
     onShop: (path: string, factor: number, skip: string[]) => {
       const r = s.recipes.find((x) => x.path === path);

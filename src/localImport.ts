@@ -8,6 +8,8 @@ import { isPublicAddress } from "./network";
 import { createNote, ensureFolder, freeNoteName, pathTaken } from "./vaultNames";
 import { IMAGE_FOLDER, firstFree, imageNameFor, joinPath } from "./folder";
 import { fileName, importState, recipeNote } from "./recipeNote";
+import { noteImportState } from "./assumptionWrite";
+import { DEFAULT_FORMAT } from "./noteFormat";
 import { findRecipeMicrodata } from "./microdata";
 import { findRecipeJsonLd, findPreviewImage, recipeFromSchema, type SchemaRecipe } from "./schemaorg";
 import { tr } from "./i18n";
@@ -88,6 +90,10 @@ export async function loadPage(
   }
 }
 
+/** The state to report: "teilweise" if the written note says so (assumed steps, ADR 0011), else what the content says (a first version says "offen" in the note). */
+const stateOf = (note: string, r: SchemaRecipe, format = DEFAULT_FORMAT): "fertig" | "teilweise" =>
+  noteImportState(note, format) === "teilweise" ? "teilweise" : importState(r);
+
 /** Creates the note (never overwrites) and its cover image in the recipe folder. */
 export async function saveRecipe(app: App, folder: string, r: SchemaRecipe, o: SaveOptions): Promise<Saved> {
   const dir = await ensureFolder(app.vault, folder, folder);
@@ -127,7 +133,7 @@ export async function saveRecipe(app: App, folder: string, r: SchemaRecipe, o: S
     throw e;
   }
   const saved = image && image !== o.image ? o.coverUrl : undefined;
-  return { status: "gespeichert", path, title: r.title, state: importState(r), coverUrl: saved };
+  return { status: "gespeichert", path, title: r.title, state: stateOf(note, r, o.format), coverUrl: saved };
 }
 
 export async function importLocally(
