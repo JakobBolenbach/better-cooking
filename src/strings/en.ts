@@ -190,7 +190,6 @@ export const en: Record<Key, string> = {
   shoppingRemove: "Remove",
   shoppingDone: "Done ({n})",
   shoppingClearDone: "Remove done items",
-  shoppingOther: "Other",
   shoppingNeededFor: "Needed for",
   shoppingOwnItem: "Own item",
   shoppingRemoveItem: "Remove item",
