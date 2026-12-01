@@ -97,9 +97,11 @@ export function useCookAiRead(read: CookRead | undefined, input: string, onFresh
     // The text changed while the AI was reading: its answer belongs to the old text.
     if (asked !== current.current) {
       // The verdict of the old text does not carry over: the look stays as it was until the new text rests.
+      // An emptied field has no verdict and no note (clearing it dropped both).
       clicked.current = null;
-      setWeak(look);
-      setNote(tr("cookAiStale"));
+      const stillTyped = current.current.trim().length > 0;
+      setWeak(look && stillTyped);
+      if (stillTyped) setNote(tr("cookAiStale"));
       return;
     }
     if (r.ok) {

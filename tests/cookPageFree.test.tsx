@@ -327,6 +327,23 @@ describe("the visible result of the AI (#264)", () => {
       vi.useRealTimers();
     }
   });
+  it("keeps a quiet link and no note when the field was emptied during a request and typing starts at once", async () => {
+    vi.useFakeTimers();
+    try {
+      let answer: (r: { ok: true; items: string[] }) => void = () => {};
+      await mount(() => new Promise((res) => (answer = res)));
+      await type("hmm what could i possibly cook tonight");
+      await act(() => void vi.advanceTimersByTime(SETTLE_MS + 10));
+      await act(async () => void g.button("Read with my AI").click());
+      await type("");
+      await act(async () => answer({ ok: true, items: ["ham"] }));
+      expect(note()).toBe("");
+      await type("h");
+      expect(g.button("Read with my AI").className).toBe("rz-link");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it("keeps one look when the answer comes late for a text that changed during a fast click's request", async () => {
     vi.useFakeTimers();
     try {
