@@ -4,7 +4,7 @@
 // found again by what the page saw (`raw`, `nth`, the old values): when the note moved on, nothing is written and the result says why
 // (`notFound`, `clash`) instead of changing the wrong thing. All typed text is defused like imported text, pipes in cells are escaped,
 // dates are written as YYYY-MM-DD. The language written is the one the note already has (headers, labels, title), the device's only for
-// a note that shows none. Pure, no Obsidian. Tested in tests/storesEdit.test.ts.
+// a note that shows none. The product choices table is written by src/productChoices.ts. Pure, no Obsidian. Tested in tests/storesEdit.test.ts.
 
 import { parseDateInput } from "./dates";
 import { withEndings } from "./lineEndings";
@@ -14,6 +14,7 @@ import { parseAmount } from "./shopAmount";
 import { foldName } from "./shopPrices";
 import { SECTION, cleanStoreName } from "./shopping";
 import {
+  CHOICE_HEADINGS,
   COLUMNS,
   HEADERS,
   LABELS,
@@ -80,8 +81,11 @@ export function priceProblems(f: PriceFields): PriceProblem[] {
   return bad;
 }
 
-/** A name the page may not give a store: the heading of the price book. */
-export const reservedStoreName = (name: string): boolean => PRICE_HEADINGS.includes(foldName(cleanStoreName(name)));
+/** A name the page may not give a store: the heading of the price book or of the product choices. */
+export const reservedStoreName = (name: string): boolean => {
+  const id = foldName(cleanStoreName(name));
+  return PRICE_HEADINGS.includes(id) || CHOICE_HEADINGS.includes(id);
+};
 
 /** An amount that cannot be priced by the planner ("Dose 400 g"): only a hint, the row is written. */
 export const amountUnreadable = (amount: string): boolean => !!amount.trim() && !parseAmount(amount.trim());

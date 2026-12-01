@@ -61,6 +61,11 @@ export const PRICE_HEADING: Record<NoteLang, string> = { en: "Prices", de: "Prei
 /** Headings that are the price book, not a store (folded). */
 export const PRICE_HEADINGS = ["prices", "preise", "price book", "preisbuch"];
 
+/** Heading of the section with the product choices table (src/productChoices.ts) when the plugin creates it. */
+export const CHOICE_HEADING: Record<NoteLang, string> = { en: "Product choices", de: "Produktwahl" };
+/** Headings that are the product choices, not a store (folded). */
+export const CHOICE_HEADINGS = ["product choices", "produktwahl"];
+
 const COLUMN_BY_WORD = new Map<string, Column>(
   (["en", "de"] as const).flatMap((l) => COLUMNS.map((c) => [HEADERS[l][c].toLowerCase(), c] as const)),
 );
