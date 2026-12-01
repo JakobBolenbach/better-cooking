@@ -1,0 +1,109 @@
+// The glue between the notes and the shopping planner (#238): open items with amounts, the settings, and a plan from two note texts.
+// Self-written notes.
+import { describe, expect, it } from "vitest";
+import { DEFAULTS } from "../src/settings";
+import { planInput, runPlan, shopItemsFromList, shopSettingsOf } from "../src/shopPlanItems";
+import { readShopNumber, SHOP_SPECS } from "../src/settingsSpecsShop";
+import { commitSetting } from "../src/settingsSpec";
+import { fakeStore } from "./settingsStoreFake";
+
+const LIST = `# Shopping list
+
+- [ ] 500 g Spaghetti · Pasta
+- [x] 1 Brot
+- [ ] 1,5 l Milch
+- [ ] Spülmittel
+
+## Market
+
+- [ ] 2 Zwiebeln
+
+Some prose line - [ ] not an item
+`;
+
+const STORES = `# Stores
+
+## Lidl
+- Distance: 2 km
+
+## Aldi
+- Distance: 3 km
+
+## Prices
+
+| Store | Item | Brand | Price | Amount | From | Until | Seen | Source |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Lidl | Milch |  | 1.20 | 1 l |  |  | 2026-11-20 | manual |
+| Aldi | Milch |  | 1.00 | 1 l |  |  | 2026-11-20 | manual |
+| Lidl | Spaghetti |  | 0.80 | 500 g |  |  | 2026-11-20 | manual |
+`;
+
+describe("shopItemsFromList", () => {
+  it("takes the open items with amount and unit, also under a store heading, and leaves out done lines and prose", () => {
+    const items = shopItemsFromList(LIST);
+    expect(items.map((i) => i.name)).toEqual(["Spaghetti", "Milch", "Spülmittel", "Zwiebeln"]);
+    expect(items[0]).toMatchObject({ amount: 500, unit: "g" });
+    expect(items[1]).toMatchObject({ amount: 1.5, unit: "l" });
+    expect(items[2].amount).toBeUndefined();
+  });
+
+  it("uses the key the price book uses", () => {
+    const [milk] = shopItemsFromList("- [ ] 1 l Milch\n");
+    const { prices } = planInput("", STORES);
+    expect(prices.some((p) => p.item === milk.key)).toBe(true);
+  });
+
+  it("gives nothing for an empty or missing note", () => {
+    expect(shopItemsFromList("")).toEqual([]);
+  });
+});
+
+describe("shopSettingsOf", () => {
+  it("maps the settings and falls back to the defaults for a value that is not valid", () => {
+    expect(shopSettingsOf({ ...DEFAULTS, shopMaxStores: 2, shopBrand: "same", shopAppPrices: false })).toMatchObject({
+      maxStores: 2,
+      brand: "same",
+      includeAppOnly: false,
+    });
+    expect(shopSettingsOf({ ...DEFAULTS, shopMaxStores: 99, shopKmCost: -1 })).toMatchObject({
+      maxStores: 3,
+      perKm: 0.3,
+    });
+  });
+});
+
+describe("planInput and runPlan", () => {
+  it("plans the open items from the two notes", () => {
+    const input = planInput(LIST, STORES);
+    const r = runPlan(input, { today: "2026-12-01", mode: "atMost", settings: { perStoreCost: 0, perKm: 0 } });
+    const lines = r.best!.stores.flatMap((s) => s.items.map((i) => `${s.name}:${i.name}`));
+    expect(lines).toContain("Aldi:Milch");
+    expect(lines).toContain("Lidl:Spaghetti");
+    expect(r.best!.missing.map((m) => m.key)).toHaveLength(2);
+  });
+});
+
+describe("the settings of the plan", () => {
+  it("reads numbers with a comma or a point and refuses the rest", () => {
+    expect(readShopNumber("0,30")).toBe(0.3);
+    expect(readShopNumber(" 2.5 ")).toBe(2.5);
+    for (const bad of ["", "abc", "-1", "1e3", "1,2,3"]) expect(readShopNumber(bad)).toBeUndefined();
+  });
+
+  it("saves a valid value and refuses an invalid one with a hint", async () => {
+    const st = fakeStore();
+    const spec = (id: string) => SHOP_SPECS.find((s) => s.id === id)!;
+    expect(await commitSetting(spec("shopMaxStores"), st, "2")).toEqual({ saved: true });
+    expect(st.settings().shopMaxStores).toBe(2);
+    for (const bad of ["0", "9", "2,5", "x"]) {
+      const r = await commitSetting(spec("shopMaxStores"), st, bad);
+      expect(r.saved, bad).toBe(false);
+      expect(r.hint).toBeTruthy();
+    }
+    expect(st.settings().shopMaxStores).toBe(2);
+    await commitSetting(spec("shopKmCost"), st, "0,45");
+    expect(st.settings().shopKmCost).toBe(0.45);
+    await commitSetting(spec("shopBrand"), st, "same");
+    expect(st.settings().shopBrand).toBe("same");
+  });
+});

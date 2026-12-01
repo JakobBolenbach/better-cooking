@@ -67,7 +67,10 @@ export function useAppKeyboard(k: AppKeyboard) {
       undo: [!!planUi.undo && page === "plan", () => planUi.setUndo(null)],
       storesForm: [page === "stores" && !!k.storesUi.form, () => k.storesUi.setForm(null)],
       settingsBack: [page === "settings" && !!k.settingsBack, () => k.settingsBack?.()],
-      page: [page !== "overview", () => k.goPage(page === "stores" ? k.storesBack : "overview")],
+      page: [
+        page !== "overview",
+        () => k.goPage(page === "stores" ? k.storesBack : page === "shopPlan" ? "shopping" : "overview"),
+      ],
     },
     onClearSearch: k.onClearSearch,
     onSlash: k.slash,

@@ -3,18 +3,19 @@
 // ("setup") is a page too, but has no entry in the navigation: it opens by itself, by a command, by a button in the settings
 // and by the row of the page "settings" (#219, #250: all options and one step of the guide at a time), which has its own row below the lists.
 // The page "stores" (Stores & prices, #238) has no navigation entry either: a button on the shopping list and one in the settings open it,
-// and Back and Esc lead to the page it was opened from.
+// and Back and Esc lead to the page it was opened from. The page "shopPlan" (Shopping plan, #238) is opened by a button on the shopping list;
+// Back and Esc lead there.
 import type { IconName } from "./icons";
 import type { Key } from "../i18n";
 import type { EscapeLayer } from "./keyboard";
 
 /** "change" is the old name of "settings" (#219, #250); a request for it shows the page "settings". */
-export type Page = "overview" | "shopping" | "plan" | "cook" | "setup" | "settings" | "stores" | "change";
+export type Page = "overview" | "shopping" | "plan" | "cook" | "setup" | "settings" | "stores" | "shopPlan" | "change";
 
 export const canonicalPage = (p: Page): Page => (p === "change" ? "settings" : p);
 
 export interface SubPage {
-  id: Exclude<Page, "overview" | "setup" | "settings" | "stores" | "change">;
+  id: Exclude<Page, "overview" | "setup" | "settings" | "stores" | "shopPlan" | "change">;
   icon: IconName;
   label: Key;
 }

@@ -16,7 +16,9 @@ import type { ShoppingUi } from "./shoppingUi";
 import { SetupPage, type SetupPageProps } from "./setupPage";
 import { SettingsPage } from "./settingsPage";
 import { CookPage, type CookRead } from "./cookPage";
+import { DEFAULTS } from "../settings";
 import { StoresPage } from "./storesPage";
+import { ShopPlanPage } from "./shopPlanPage";
 import type { StoresResult, StoresUi } from "./storesUi";
 import type { StoresEdit } from "../storesEdit";
 import type { CookIdeasApi } from "./cookIdeas";
@@ -93,6 +95,16 @@ export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & 
         onStores={() => p.onPage("stores")}
       />
     ) : null;
+  if (p.page === "shopPlan")
+    return (
+      <ShopPlanPage
+        shopping={p.shopping}
+        stores={p.stores}
+        settings={p.settings?.settings() ?? DEFAULTS}
+        onStores={() => p.onPage("stores")}
+        onBack={() => p.onPage("shopping")}
+      />
+    );
   if (p.page === "stores")
     return (
       <StoresPage
@@ -137,6 +149,7 @@ export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & 
           )
         }
         onStores={() => p.onPage("stores")}
+        onPlan={() => p.onPage("shopPlan")}
         onBack={p.onBack}
       />
     );

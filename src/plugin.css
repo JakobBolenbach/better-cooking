@@ -4165,6 +4165,103 @@ settings:
   gap: 8px;
   margin: 0 0 12px;
 }
+/* Page "Shopping plan" (#238) */
+.rz-sp-steuer {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0 0 18px;
+}
+.rz-root .rz-segment.rz-sp-modi {
+  display: flex;
+  width: 100%;
+  max-width: 520px;
+}
+.rz-root .rz-sp-modi button {
+  flex: 1;
+  white-space: normal;
+  min-height: 44px;
+  text-align: center;
+}
+.rz-sp-laeden {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.rz-sp-wahl {
+  min-height: 44px;
+  font-size: 16px;
+  color: var(--k-tinte);
+}
+.rz-sp-laden,
+.rz-sp-fehlt {
+  margin: 0 0 20px;
+}
+.rz-sp-kopf {
+  margin: 0 0 6px;
+  font-size: 17px;
+  font-weight: 600;
+}
+.rz-sp-liste,
+.rz-sp-hinweise {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.rz-sp-zeile {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--k-linie);
+  overflow-wrap: anywhere;
+}
+.rz-sp-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.rz-sp-fakten {
+  font-size: 13px;
+}
+.rz-sp-preis {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.rz-sp-alt {
+  color: var(--k-warn-tinte);
+}
+.rz-sp-summe {
+  margin: 8px 0 0;
+  text-align: right;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.rz-sp-gesamt {
+  margin: 0 0 20px;
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--k-akzent-zart);
+}
+.rz-sp-gesamt p {
+  margin: 0;
+}
+.rz-sp-gesamt-summe {
+  font-size: 20px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.rz-sp-hinweise {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
 .rz-la section + section {
   margin-top: 28px;
 }
