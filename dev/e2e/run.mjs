@@ -17,7 +17,7 @@ if (process.env.SKIP_BUILD !== "1") {
   if (build.status !== 0) process.exit(build.status ?? 1);
 }
 const appDir = await ensureObsidian();
-const { vault, userdata } = setupVault(repo, runDir);
+const { vault, userdata } = setupVault(repo, runDir, process.env.UI_LANG ?? "en");
 console.log(`vault: ${vault}\nuserdata: ${userdata}`);
 
 const obsidian = await startObsidian({

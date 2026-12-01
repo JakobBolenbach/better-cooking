@@ -28,7 +28,10 @@ async function enablePlugin(page) {
   const status = await page.evaluate(async (id) => {
     const p = app.plugins;
     if (!p.isEnabled()) await p.setEnable(true);
-    if (!p.plugins[id]) await p.enablePluginAndSave(id);
+    // The vault lists the plugin as enabled, so Obsidian loads it by itself once plugins are trusted. Loading it a second
+    // time fails ("Attempting to register an existing view type") and leaves a dead instance, so wait before enabling.
+    for (let i = 0; i < 40 && !p.plugins[id]?._loaded; i++) await new Promise((r) => setTimeout(r, 250));
+    if (!p.plugins[id]?._loaded) await p.enablePluginAndSave(id);
     const pl = p.plugins[id];
     return {
       obsidian: navigator.userAgent.match(/obsidian\/([\d.]+)/)?.[1],
@@ -82,17 +85,84 @@ async function round(page, out, tag) {
     app.workspace.leftSplit?.collapse?.();
     app.workspace.rightSplit?.collapse?.();
   });
+  const recipe = (await page.evaluate(() => app.vault.getMarkdownFiles().map((f) => f.path))).filter((f) =>
+    f.startsWith("Recipes/"),
+  );
+  const named = (re) => recipe.find((f) => re.test(f)) ?? recipe[0];
   const pages = [
-    ["overview", { page: "overview" }],
-    ["recipe", { recipe: "Recipes/focaccia.md" }],
+    ["overview", { page: "overview" }], // with the "Imports" section (two jobs written by setupVault)
+    ["recipe", { recipe: named(/focaccia/i) }],
+    ["recipe-groups", { recipe: named(/banana|broetchen|sauerteig/i) }], // titled ingredient groups
     ["shopping", { page: "shopping" }],
+    ["plan", { page: "plan" }],
     ["what-to-cook", { page: "cook" }],
+    ["stores", { page: "stores" }],
+    ["shopping-plan", { page: "shopPlan" }],
+    ["whats-new", { whatsNew: true }],
+    ["setup", { setup: true }],
+    ["import-dialog", { importRecipe: true }], // job list in the dialog
     ["plugin-settings-page", { page: "settings" }],
   ];
   for (const [name, start] of pages) {
     await openPage(start);
     await shot(`${tag}-${name}`);
+    if (name === "recipe-groups") {
+      // The ingredients (titled groups) lie below the fold on a phone.
+      await page.locator(`${VIEW} .rz-gruppe-titel`).first().scrollIntoViewIfNeeded();
+      await page.waitForTimeout(300);
+      await shot(`${tag}-${name}-ingredients`);
+    }
+    if (name === "setup") {
+      // Every step of the guide, as far as "Next" goes.
+      for (let step = 2; step <= 4; step++) {
+        const next = page
+          .locator(`${VIEW} button`)
+          .filter({ hasText: /^(Next|Weiter)$/ })
+          .first();
+        if (!(await next.isVisible().catch(() => false))) break;
+        await next.click();
+        await page.waitForTimeout(400);
+        await shot(`${tag}-setup-step${step}`);
+      }
+    }
+    // Close what stays open on top (the import dialog), so the next page is seen clean.
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(200);
   }
+  // The editor of a recipe with ingredient groups: open the recipe, then "Edit" from its toolbar or menu.
+  await openPage({ recipe: named(/banana|broetchen|sauerteig/i) });
+  const edit = async () => {
+    const direct = page
+      .locator(
+        `${VIEW} button[aria-label="Edit"], ${VIEW} button[title="Edit"], ${VIEW} button[aria-label="Bearbeiten"], ${VIEW} button[title="Bearbeiten"]`,
+      )
+      .first();
+    if (await direct.isVisible().catch(() => false)) return direct.click();
+    await page
+      .locator(`${VIEW} button[aria-label="More actions"], ${VIEW} button[aria-label="Weitere Aktionen"]`)
+      .first()
+      .click();
+    await page
+      .locator(`${VIEW} [role="menuitem"]`)
+      .filter({ hasText: /^(Edit|Bearbeiten)/ })
+      .first()
+      .click();
+  };
+  await edit();
+  await page.waitForTimeout(800);
+  await shot(`${tag}-editor`);
+  // The lower sections of the editor (steps, notes).
+  await page.evaluate(() => {
+    for (const el of document.querySelectorAll(".rz-root *"))
+      if (el.scrollHeight > el.clientHeight + 50) el.scrollTop = el.scrollHeight;
+  });
+  await page.waitForTimeout(300);
+  await shot(`${tag}-editor-bottom`);
+  await page.evaluate(() => {
+    for (const el of document.querySelectorAll(".rz-root *")) el.scrollTop = 0;
+  });
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(300);
   await shootObsidianSettings(page, shot, out, tag);
   await page.evaluate(() => app.setting?.close());
   await page.waitForTimeout(800);
