@@ -13,6 +13,7 @@ export default defineConfig([
     "esbuild.config.mjs",
     "vitest.config.mjs",
     "scripts/**",
+    "dist/**",
     "dev/fixture.mjs",
   ]),
   ...obsidianmd.configs.recommended,

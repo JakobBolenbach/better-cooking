@@ -120,4 +120,76 @@ describe("ideas from your AI", () => {
     expect(g.root.querySelector('[role="alert"]')?.textContent).toBe("The AI refused the key.");
     expect(p.onRecipe).not.toHaveBeenCalled();
   });
+  it("drops the ideas when the chips change, and an answer that was asked for other chips", async () => {
+    let done: (r: Suggested) => void = () => undefined;
+    const suggest = vi
+      .fn<CookIdeasApi["suggest"]>()
+      .mockResolvedValueOnce({ ok: true, ideas: [idea("One")] })
+      .mockImplementationOnce(() => new Promise((r) => (done = r)));
+    await mount({ suggest });
+    await type("cream");
+    await g.click("Suggest recipes");
+    expect(titles()).toEqual(["One"]);
+    await type("cream, eggs");
+    expect(titles()).toEqual([]);
+    expect(g.button("Suggest recipes")).toBeDefined();
+    await g.click("Suggest recipes");
+    expect(suggest).toHaveBeenLastCalledWith(["cream", "eggs"], []);
+    await type("cream, eggs, ham");
+    await act(async () => done({ ok: true, ideas: [idea("Late")] }));
+    expect(titles()).toEqual([]);
+    expect(g.root.querySelector(".rz-sr")?.textContent).not.toContain("3 ideas");
+  });
+  it("says 1 idea in the singular", async () => {
+    await mount({ suggest: async () => ({ ok: true, ideas: [idea("One")] }) });
+    await type("cream");
+    await g.click("Suggest recipes");
+    expect(g.root.querySelector(".rz-sr")?.textContent).toBe("Your AI suggested 1 idea.");
+  });
+  it("does nothing with an answer that comes after the page was left", async () => {
+    let done: (r: Suggested) => void = () => undefined;
+    const suggest = vi.fn<CookIdeasApi["suggest"]>(() => new Promise((r) => (done = r)));
+    const { p } = await mount({ suggest });
+    await type("cream");
+    await g.click("Suggest recipes");
+    await act(() => render(null, g.root));
+    await act(async () => done({ ok: true, ideas: [idea("One")] }));
+    expect(p.onRecipe).not.toHaveBeenCalled();
+    expect(g.root.textContent).toBe("");
+  });
+  it("does not open the note when the page was left while it was saved", async () => {
+    let done: (r: { ok: boolean; path?: string }) => void = () => undefined;
+    const save = vi.fn<CookIdeasApi["save"]>(() => new Promise((r) => (done = r)));
+    const { p } = await mount({ save });
+    await type("cream");
+    await g.click("Suggest recipes");
+    await act(() => g.root.querySelectorAll<HTMLButtonElement>(".rz-da-idee button")[0].click());
+    await act(() => render(null, g.root));
+    await act(async () => done({ ok: true, path: "Recipes/New.md" }));
+    expect(p.onRecipe).not.toHaveBeenCalled();
+  });
+  it("saves once for a double click", async () => {
+    let done: (r: { ok: boolean; path?: string }) => void = () => undefined;
+    const save = vi.fn<CookIdeasApi["save"]>(() => new Promise((r) => (done = r)));
+    await mount({ save });
+    await type("cream");
+    await g.click("Suggest recipes");
+    const buttons = g.root.querySelectorAll<HTMLButtonElement>(".rz-da-idee button");
+    await act(() => {
+      buttons[0].click();
+      buttons[1].click();
+      buttons[0].click();
+    });
+    expect(save).toHaveBeenCalledTimes(1);
+    await act(async () => done({ ok: true, path: "Recipes/New.md" }));
+  });
+  it("has a link by the results count that takes the focus to the section", async () => {
+    await mount({});
+    expect(g.root.querySelector(".rz-da-sprung")).toBeNull();
+    await type("cream");
+    const jump = g.root.querySelector<HTMLButtonElement>(".rz-da-sprung")!;
+    expect(jump.textContent).toBe("Ideas from your AI");
+    await act(() => jump.click());
+    expect(document.activeElement?.id).toBe("rz-da-ideen-titel");
+  });
 });

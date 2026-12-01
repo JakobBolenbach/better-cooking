@@ -58,6 +58,7 @@ describe("the field", () => {
     expect(wayOfNote({ job: "rz-abc" })).toBe("processor");
     expect(wayOfNote({ importVia: "rules", job: "rz-abc" })).toBe("rules");
     expect(wayOfNote({})).toBeUndefined();
+    expect(wayOfNote({ importVia: "suggested" })).toBe("suggested");
     expect(wayOfNote({ job: "  " })).toBeUndefined();
     // A note of the plugin that got a job ID later (feedback, retry) has the fingerprint: better nothing than wrong.
     expect(wayOfNote({ job: "rz-abc", importHash: '"v1;title:1k2j"' })).toBeUndefined();
@@ -73,6 +74,23 @@ describe("Fetch again, improvements", () => {
     expect(next).toContain("import_weg: ai\n");
     expect(next).not.toContain("import_weg: rules");
     expect(read(next).importVia).toBe("ai");
+  });
+
+  it("keeps `suggested` for a note without a source, whatever writes content into it (feedback, fetch again)", () => {
+    const own = recipeNote(r, { ...o, via: "suggested" });
+    const edited = own.replace("- 100 g Zucker", "- 80 g Zucker");
+    for (const via of ["ai", "page", "processor"] as const) {
+      const plan = planRefetch(edited, page, { format: DEFAULT_FORMAT, ...o, replace: ["ingredients"], via });
+      expect(plan.changes.length).toBeGreaterThan(0);
+      expect(plan.text).toContain("import_weg: suggested\n");
+      expect(plan.text).not.toContain(`import_weg: ${via}`);
+    }
+  });
+
+  it("does not keep `suggested` once the note has a source", () => {
+    const withSource = recipeNote(r, { source: "https://example.org/b", ...o, via: "suggested" });
+    const plan = planRefetch(withSource, page, { format: DEFAULT_FORMAT, ...o, replace: ["ingredients"], via: "page" });
+    expect(plan.text).toContain("import_weg: page\n");
   });
 
   it("adds the field to a note that had none, and leaves it alone without a way", () => {

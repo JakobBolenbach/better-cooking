@@ -1,6 +1,6 @@
 // The one rule for the start of a line of text (issue #131): what would be read as something else at the start of a
 // Markdown line is escaped with a backslash, and the reader takes exactly that backslash off again. Used for imported
-// text (`defuse` in src/recipeNote.ts), for text typed in the recipe editor (`safeText`) and by the reader
+// text (`defuse`, below; re-exported by src/recipeNote.ts), for text typed in the recipe editor (`safeText`) and by the reader
 // (`unescapeLead` in src/parse.ts), so every view shows the text as it was written. Pure, tested in
 // tests/sectionDiff.test.ts and tests/schemaorg.test.ts.
 
@@ -37,3 +37,29 @@ export const cleanItem = (s: string | undefined): string =>
   oneLine(s)
     .replace(/^([-*•]\s+)?(\[[ xX/-]\]\s+)?/, "")
     .trim();
+
+/** Text from the page as harmless inline text: no embeds, wikilinks, HTML. Block markers at the start stay (see `defuse`). */
+export function defuseInline(s: string): string {
+  const t = s
+    .replace(/\s*[\r\n\t\u2028\u2029]+\s*/g, " ")
+    .replace(/\[\[/g, "[​[")
+    .replace(/\]\]/g, "]​]")
+    // No Markdown links (they could point to obsidian:// or javascript:) and no inline code (Dataview queries).
+    .replace(/\]\(/g, "]\\(")
+    .replace(/`/g, "\\`")
+    // Addresses that trigger actions (obsidian://, javascript: …) stay text, even where Obsidian would link them.
+    .replace(/\b(obsidian|javascript|vbscript|data|file):/gi, "$1\u200b:")
+    // No Dataview inline fields (`key:: value`, also in [] and ()) and no Obsidian comments (`%% … %%`).
+    .replace(/::/g, ":\u200b:")
+    .replace(/%%/g, "%\u200b%")
+    // No "<" right before a letter (HTML tag) or "%" (Templater command).
+    .replace(/<(?=[a-z!/?%])/gi, "< ")
+    .trim();
+  return noStepList(t);
+}
+
+/** `s` cut to at most `max` UTF-16 units without ending on half of a surrogate pair. */
+export const cutText = (s: string, max: number): string => s.slice(0, max).replace(/[\ud800-\udbff]$/, "");
+
+/** `defuseInline` for a whole line: at its start these characters would begin a heading, quote, list, table or code. */
+export const defuse = (s: string): string => escapeStart(defuseInline(s));

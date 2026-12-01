@@ -15,7 +15,7 @@ const saved: { note: string }[] = [];
 vi.mock("../src/localImport", () => ({
   loadPage: async () => ({ error: "no" }),
   saveRecipe: async (_a: unknown, _f: string, r: { title: string }, o: Record<string, unknown>) => {
-    saved.push({ note: JSON.stringify({ title: r.title, ...o, format: undefined }) });
+    saved.push({ note: JSON.stringify({ ...r, ...o, format: undefined }) });
     return { status: "gespeichert", path: `Recipes/${r.title}.md`, title: r.title, state: "ok" };
   },
 }));
@@ -72,6 +72,8 @@ describe("saveIdeaWithAi", () => {
           recipeIngredient: ["200 ml cream", "400 g spaghetti"],
           recipeInstructions: [{ "@type": "HowToStep", text: "Cook it." }],
           image: "http://evil.example/x.png",
+          author: "A famous chef",
+          url: "http://evil.example/r",
         }),
       ),
     ];
@@ -84,6 +86,19 @@ describe("saveIdeaWithAi", () => {
     expect(o.via).toBe("suggested");
     expect(o.source).toBeUndefined();
     expect(o.coverUrl).toBeUndefined();
+    expect(o.via).toBe("suggested");
+    expect(JSON.parse(saved[0].note)).not.toHaveProperty("author", "A famous chef");
+    expect(saved[0].note).not.toContain("evil.example");
+    expect(saved[0].note).not.toContain("famous chef");
+  });
+  it("is a message, and writes nothing, for an answer without steps or without ingredients", async () => {
+    answers = [chat(JSON.stringify({ name: "Cream pasta", recipeIngredient: ["200 ml cream"] }))];
+    expect((await saveIdeaWithAi({} as never, "R", ai, "k", idea, [], DEFAULT_FORMAT)).status).toBe("fehler");
+    answers = [
+      chat(JSON.stringify({ name: "Cream pasta", recipeInstructions: [{ "@type": "HowToStep", text: "Cook." }] })),
+    ];
+    expect((await saveIdeaWithAi({} as never, "R", ai, "k", idea, [], DEFAULT_FORMAT)).status).toBe("fehler");
+    expect(saved).toHaveLength(0);
   });
   it("is a message, and writes nothing, when the answer is no recipe or the AI fails", async () => {
     answers = [chat("Here is a nice recipe: mix everything.")];

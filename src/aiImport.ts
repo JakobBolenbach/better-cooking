@@ -14,6 +14,7 @@ import type { KeyUse } from "./aiKeyBinding";
 import { tr } from "./i18n";
 import { HAVE_INSTRUCTIONS, haveFromAnswer, haveMaterial } from "./haveAi";
 import { errorText } from "./failedText";
+import { isSuggested } from "./readWay";
 import {
   ideasFromAnswer,
   saveMaterial,
@@ -163,7 +164,7 @@ export async function translateWithAi(
     format,
     translationOf: original.name,
     language: language.trim(),
-    via: "ai",
+    via: isSuggested(original) ? "suggested" : "ai",
   });
 }
 
@@ -189,7 +190,7 @@ export async function suggestWithAi(
 ): Promise<{ ok: true; ideas: Idea[] } | { ok: false; message: string }> {
   const answer = await ask(ai, key, suggestMaterial(items, lang, given), SUGGEST_INSTRUCTIONS);
   if (!answer.ok) return answer;
-  const r = ideasFromAnswer(answer.text, given);
+  const r = ideasFromAnswer(answer.text, items, given);
   return "error" in r ? { ok: false, message: r.error } : { ok: true, ideas: r.ideas };
 }
 
@@ -207,5 +208,9 @@ export async function saveIdeaWithAi(
   if (!answer.ok) return { status: "fehler", message: answer.message };
   const r = recipeFromAnswer(answer.text, undefined, format.lang);
   if ("error" in r) return { status: "fehler", message: r.error };
-  return saveRecipe(app, folder, r.recipe, { extraProperties, format, fromText: true, via: "suggested" });
+  // An invented recipe must be one to cook: both parts. No author (the AI is none), no link, no image: only the text.
+  if (!r.recipe.ingredients.length || !r.recipe.steps.length)
+    return { status: "fehler", message: tr("aiNoRecipe", { reason: "" }).trim() };
+  const recipe = { ...r.recipe, author: undefined, images: [] };
+  return saveRecipe(app, folder, recipe, { extraProperties, format, via: "suggested" });
 }

@@ -69,8 +69,6 @@ export interface SetupHost {
   useAi: (draft: AiDraft, o?: { keepWay?: boolean }) => Promise<boolean>;
   /** Creates the example recipe in the recipe folder and returns its path. */
   addExample: () => Promise<{ ok: true; path: string } | { ok: false; message: string }>;
-  /** Opens Obsidian's settings on the Better Cooking tab. */
-  openSettings: () => void;
   /** The guide was finished or left: it counts as seen. */
   seen: () => void;
 }

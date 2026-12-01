@@ -7,6 +7,8 @@ import { folderLabel, folderName } from "../setupFolders";
 import { tr, type Key, type LanguageSetting, type NoteLangSetting } from "../i18n";
 import { Select, StepHead, StepNav } from "./setupNav";
 import type { SetupHost } from "./setupHost";
+import type { Category } from "../settingsCategories";
+import { specName, specOptions } from "../settingsSpecs";
 
 export interface StepProps {
   host: SetupHost;
@@ -19,6 +21,8 @@ export interface StepProps {
   alone?: boolean;
   /** The AI step opened alone from "Change AI": it must not change the way of importing. */
   keepWay?: boolean;
+  /** Goes to a category of the page "Settings" (the options the step only points to). */
+  onSettings: (category: Category) => void;
   /** The text of the main button; without it "Next". */
   nextLabel?: string;
 }
@@ -32,13 +36,9 @@ export function WelcomeStep(p: StepProps) {
         {h.returning && <p class="rz-ordner-hinweis">{tr("setupWelcomeReturning")}</p>}
       </StepHead>
       <Select
-        label={tr("setLanguage")}
+        label={specName("language")}
         value={h.language}
-        options={[
-          ["auto", tr("languageAuto")],
-          ["de", "Deutsch"],
-          ["en", "English"],
-        ]}
+        options={specOptions("language")}
         onChange={(v) => h.setLanguage(v as LanguageSetting)}
       />
       <StepNav onNext={p.onNext} onSkip={p.onSkip} nextLabel={p.nextLabel} />
@@ -81,8 +81,11 @@ export function RecipesStep(p: StepProps & { total: number }) {
   const create = async () => {
     if (offer === null) return;
     setBusy(true);
-    if (await h.setFolder(offer, true)) setChosen(offer);
+    const ok = await h.setFolder(offer, true);
+    if (ok) setChosen(offer);
     setBusy(false);
+    // Alone (#219) the folder is saved by this: leave with "Saved."
+    if (ok && p.alone) p.onNext(true);
   };
   return (
     <>
@@ -90,7 +93,7 @@ export function RecipesStep(p: StepProps & { total: number }) {
         <p>{tr("setupRecipesText")}</p>
       </StepHead>
       <Select
-        label={tr("setFolder")}
+        label={specName("folder")}
         value={chosen}
         options={folders.map((f) => [f.path, folderLabel(f)])}
         onChange={setChosen}
@@ -98,7 +101,7 @@ export function RecipesStep(p: StepProps & { total: number }) {
       <p class="rz-ordner-hinweis" role="status">
         {folderSummary(chosen, current?.exists ?? false, recipes)}
       </p>
-      {offer !== null && !p.alone && (
+      {offer !== null && (
         <div>
           <button type="button" class="rz-knopf" disabled={busy} onClick={() => void create()}>
             {tr("setupCreateFolder", { path: offer })}
@@ -107,14 +110,10 @@ export function RecipesStep(p: StepProps & { total: number }) {
       )}
       {!p.alone && (
         <Select
-          label={tr("setNoteFormat")}
+          label={specName("noteFormat")}
           hint={tr("setupNoteLanguageHint")}
           value={h.noteFormat}
-          options={[
-            ["ui", tr("setNoteFormatUi")],
-            ["de", tr("setNoteFormatDe")],
-            ["en", tr("setNoteFormatEn")],
-          ]}
+          options={specOptions("noteFormat")}
           onChange={(v) => h.setNoteFormat(v as NoteLangSetting)}
         />
       )}
@@ -180,7 +179,7 @@ export function ImportsStep(p: StepProps & { way: ImportWay; touched: boolean; o
                 <a class="rz-knopf rz-knopf-klein" href={PROCESSOR_GUIDE_URL} target="_blank" rel="noopener">
                   {tr("setupWayProcessorGuide")}
                 </a>
-                <button type="button" class="rz-knopf rz-knopf-klein" onClick={h.openSettings}>
+                <button type="button" class="rz-knopf rz-knopf-klein" onClick={() => p.onSettings("ai")}>
                   {tr("setupWayProcessorSettings")}
                 </button>
               </div>

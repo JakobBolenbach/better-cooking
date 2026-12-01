@@ -33,7 +33,7 @@ Exactly one note in the recipe folder in the [recipe note format](recipe-format.
 
 - no `import_hash` field: it belongs to the plugin (a fingerprint of what the plugin imported, see the [recipe format](recipe-format.md)). Do not write it and do not copy it from an example note; a wrong value would make the plugin read your note as edited by hand or not as edited at all,
 - no `annahmen_bestaetigt` / `assumptions_confirmed` field and no reason about assumed steps in `import_fehler`: both belong to the plugin ([ADR 0011](adr/0011-the-ai-watches-the-video.md)). Mark assumed steps in the step text only, and set `import` as if the assumed steps were present; the plugin adds the assumption part. The field records that the owner confirmed them; never write it and never copy it from another note. A copied field counts only if its value matches the hash of the note's steps, which a processor cannot know in advance for the note's own steps,
-- optionally `import_weg: processor` (`import_via: processor`): how the recipe was read, shown on the recipe page as "Read by Claude or GitHub". Not needed: a note with `auftrag` and no such field is shown the same way, so a routine does not have to change. The plugin sets the field itself when it writes a note from your proposal ([ADR 0008](adr/0008-record-how-a-recipe-was-read.md)); other values (`page`, `rules`, `ai`) are the plugin's,
+- optionally `import_weg: processor` (`import_via: processor`): how the recipe was read, shown on the recipe page as "Read by Claude or GitHub". Not needed: a note with `auftrag` and no such field is shown the same way, so a routine does not have to change. The plugin sets the field itself when it writes a note from your proposal ([ADR 0008](adr/0008-record-how-a-recipe-was-read.md)); other values (`page`, `rules`, `ai`, `suggested`) are the plugin's (`suggested`: a recipe the own AI invented from a list of ingredients, no source),
 - images in `Bilder/` (`<recipe> Titelbild.webp`, `<recipe> Bild N.webp`), optionally `<recipe> Ablauf.svg`.
 
 **Push early:** push the note as soon as text and cover image are done; extras such as a flow graphic (`<recipe> Ablauf.svg`) go in a second commit. A run usually takes 2 to 5 minutes. While a job waits, the plugin on the device that started it asks Obsidian Git to pull (if installed and the setting is on), so a note that is pushed early shows up within about a minute; other devices see it with their own sync.
@@ -55,6 +55,27 @@ What the plugin does with a failure note (`src/importFailure.ts`):
 - **No open job.** A failure note without an open job, or whose job ID a real recipe carries, is left out of the recipe list, the search and the counts. Those without a recipe are shown under "Failed imports" with "Open" and "Remove".
 
 A processor must therefore always put the job ID in a failure note, and must not use `import: fehler` for a note that holds a real recipe unless it wants it treated as a recipe.
+
+## Video evidence (ADR 0011)
+
+A routine that lets an AI watch a post's video does not write the markers itself. The AI returns the evidence per step as JSON, and the routine runs the standalone check (`evidence-check.mjs`, built from `src/videoEvidence.ts` by `pnpm evidence-check`): `node evidence-check.mjs (--duration <sec> | --no-duration) [--lang de|en] [file.json]`, JSON from the file or from stdin.
+
+```json
+{
+  "steps": [
+    { "title": "Teig kneten", "text": "Mehl und Wasser verkneten.", "kind": "seen", "at": "0:05" },
+    { "text": "Zehn Minuten backen.", "kind": "assumed", "why": "no time is named" }
+  ]
+}
+```
+
+- `kind`: `seen`, `heard` or `assumed` (anything else counts as `assumed`). `at`: `m:ss` of the moment. `title`: the short bold title (optional). `why`: why a step is assumed, at most 160 characters.
+- **The video's length is the routine's, not the AI's.** It is given only as `--duration <sec>` (decimals are floored); a field in the JSON is ignored. Without it the check refuses to run (exit 2) unless `--no-duration` says that the length is unknown; then no timestamp can be proven and every step is an assumption. Unknown arguments and `--lang` values other than `de` / `en` are refused (exit 2); an input with no usable step ends with exit 3.
+- The output is `{"version", "source", "steps": [...], "counts": {"total", "assumed", "seen", "heard", "dropped"}, "durationSec"}`; `version` and `source` (short git SHA of the build, or a hash of the sources) say which copy of the check ran. Each step ends with `(Video m:ss)` if it was seen or heard and the timestamp is valid (form `m:ss`, not after the duration), otherwise with `(Annahme: <why>)` (`--lang en`: `(Assumption: <why>)`). A `seen` or `heard` step without a valid timestamp is an assumption with the plugin's own reason, never the AI's. Markers inside the AI's text are removed, text is defused and cut (600 characters, 80 steps).
+- A step comes as `**Title:** text (marker)` or `text (marker)`, to be written as `N. <step>`: a number or list marker the AI added is removed, a bold `**Title:**` at the start of `text` without a `title` field becomes the title, and a text that would read as a heading, quote, list, table, fence or rule at the start of the line is escaped, so nothing breaks after `N. `.
+- The plugin reads the markers in both languages and the legacy `(Annahme)`; it checks the syntax only and treats everything a processor writes as untrusted.
+- **A confirmation is never taken over from a processor.** When a note or a proposal arrives from a processor, the plugin drops its `annahmen_bestaetigt` / `assumptions_confirmed` and its `import_hash` (`dropForeignConfirmation`, `src/assumptionState.ts`); it trusts those two fields only if it wrote them itself.
+- **`teilweise` always carries a reason** in `import_fehler`. Only the plugin's own sentence about assumed steps is removed after the owner's confirmation, and the state becomes `fertig` only if that sentence was there and no other reason remains; a `teilweise` without any text stays as it is.
 
 ## Improvements (contract 0.9, [ADR 0007](adr/0007-improvements-arrive-as-proposals.md))
 

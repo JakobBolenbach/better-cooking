@@ -3,7 +3,7 @@
 // suggestions" asks for three more and names the titles already given. "Save as recipe" asks for the full recipe and
 // creates a note (marked as made by the AI, without a source address) that opens. Nothing is stored here; the answers
 // are untrusted data and arrive cut down and as plain text (src/suggestAi.ts).
-import { useRef, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { tr } from "../i18n";
 import type { Idea } from "../suggestAi";
 
@@ -26,11 +26,28 @@ export function CookIdeas(p: {
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState<number | null>(null);
   const [error, setError] = useState("");
-  // The section may be left while a request runs: its answer is then dropped.
+  // Mounted or not: an answer that arrives after the section was left is dropped. The lock stops a second request in
+  // the time between a click and the next render.
   const alive = useRef(true);
-  alive.current = true;
+  const lock = useRef(false);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+  // The ideas belong to the chips they were asked for: when the chips change they go, and so does an answer on its way.
+  const key = p.items.join("\n").toLowerCase();
+  const current = useRef(key);
+  current.current = key;
+  useEffect(() => {
+    setIdeas([]);
+    setError("");
+  }, [key]);
   const ask = async () => {
-    if (busy || saving !== null || p.items.length === 0) return;
+    if (lock.current || p.items.length === 0) return;
+    lock.current = true;
+    const asked = key;
     setBusy(true);
     setError("");
     const r = await p.api
@@ -39,27 +56,33 @@ export function CookIdeas(p: {
         ideas.map((i) => i.title),
       )
       .catch(() => ({ ok: false as const, message: tr("cookAiFailed") }));
+    lock.current = false;
+    if (!alive.current) return;
     setBusy(false);
+    if (asked !== current.current) return;
     if (r.ok) {
       setIdeas((old) => [...old, ...r.ideas]);
-      p.say(tr("cookIdeasDone", { n: r.ideas.length }));
+      p.say(tr(r.ideas.length === 1 ? "cookIdeasDoneOne" : "cookIdeasDone", { n: r.ideas.length }));
     } else setError(r.message);
   };
   const save = async (idea: Idea, n: number) => {
-    if (busy || saving !== null) return;
+    if (lock.current) return;
+    lock.current = true;
     setSaving(n);
     setError("");
     const r = await p.api.save(idea).catch(() => ({ ok: false, message: tr("cookAiFailed"), path: undefined }));
+    lock.current = false;
+    if (!alive.current) return;
     setSaving(null);
     if (r.ok && r.path) {
-      p.say(tr("cookIdeaSaved", { title: idea.title }));
+      p.say(r.message ?? tr("cookIdeaSaved", { title: idea.title }));
       p.onOpen(r.path);
     } else setError(r.message ?? tr("cookAiFailed"));
   };
   const working = busy || saving !== null;
   return (
     <section class="rz-da-ideen" aria-labelledby="rz-da-ideen-titel">
-      <h3 id="rz-da-ideen-titel" class="rz-da-ideen-titel">
+      <h3 id="rz-da-ideen-titel" class="rz-da-ideen-titel" tabIndex={-1}>
         {tr("cookIdeasTitle")}
       </h3>
       <div class="rz-da-ki">

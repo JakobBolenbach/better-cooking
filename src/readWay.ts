@@ -27,6 +27,13 @@ export function wayOfNote(r: { importVia?: ReadWay; job?: string; importHash?: s
   return r.importVia ?? (r.job?.trim() && !r.importHash?.trim() ? "processor" : undefined);
 }
 
+/**
+ * An invented recipe of the own AI that has no source (ADR 0008, #249). It stays `suggested` whatever later writes
+ * content into it (feedback, an improvement, "Fetch again", a translation): they change the text, never its origin.
+ */
+export const isSuggested = (r: { importVia?: ReadWay; source?: string }): boolean =>
+  r.importVia === "suggested" && !r.source?.trim();
+
 const LABELS: Record<ReadWay, Key> = {
   page: "readPage",
   rules: "readRules",

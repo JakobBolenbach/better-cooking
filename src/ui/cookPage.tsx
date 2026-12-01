@@ -46,6 +46,7 @@ export function CookPage(p: {
   const current = useRef(input);
   current.current = input;
   const field = useRef<HTMLTextAreaElement>(null);
+  const page = useRef<HTMLDivElement>(null);
   const chipList = useRef<HTMLUListElement>(null);
   const focusChip = useRef<number | null>(null);
   const prepared = useMemo(() => prepareRecipes(p.recipes), [p.recipes]);
@@ -96,6 +97,12 @@ export function CookPage(p: {
     setRemoved((r) => new Set(r).add(item.toLowerCase()));
     setSaid(tr("cookRemoved", { name: item }));
   };
+  // The section of ideas lies below up to 30 cards: a link by the count takes the focus there (phone first).
+  const jumpToIdeas = () => {
+    const title = page.current?.querySelector<HTMLElement>("#rz-da-ideen-titel");
+    title?.scrollIntoView({ block: "start" });
+    title?.focus();
+  };
   const readWithAi = async () => {
     if (!p.read || busy || !typed) return;
     setBusy(true);
@@ -112,7 +119,7 @@ export function CookPage(p: {
     } else setError(r.message);
   };
   return (
-    <div class="rz-uebersicht rz-da">
+    <div class="rz-uebersicht rz-da" ref={page}>
       <PageTitle title={tr("pageCook")} onBack={p.onBack} />
       <p class="rz-da-intro">{tr("cookIntro")}</p>
       <label class="rz-feld rz-da-feld">
@@ -175,6 +182,11 @@ export function CookPage(p: {
       <p class="rz-da-zahl" role="status">
         {count}
       </p>
+      {p.ideas && typed && (
+        <button type="button" class="rz-link rz-da-sprung" onClick={jumpToIdeas}>
+          {tr("cookIdeasJump")}
+        </button>
+      )}
       <div class="rz-sr" role="status">
         {said}
       </div>

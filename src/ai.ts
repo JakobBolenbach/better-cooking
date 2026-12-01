@@ -60,12 +60,16 @@ const INSTRUCTIONS_HEAD = [
   "Answer with one JSON object and nothing else, in the material's language, without inventing anything:",
 ].join("\n");
 
-/** The JSON shape of a recipe answer and the rules for ingredients and steps, shared by every prompt that asks for a recipe. */
-export const RECIPE_FORMAT = [
+/** The JSON shape of a recipe answer, shared by every prompt that asks for a recipe; the rules differ (extraction, invention). */
+export const RECIPE_JSON = [
   '{"name": "…", "description": "one or two sentences", "author": "…", "recipeCategory": "…",',
   ' "recipeYield": "e.g. 4 servings", "prepTime": "ISO 8601 duration, e.g. PT20M", "totalTime": "PT1H15M",',
   ' "recipeIngredient": ["200 g flour", "…"],',
   ' "recipeInstructions": [{"@type": "HowToStep", "name": "Knead (10 min)", "text": "Knead the dough until it leaves the bowl.", "ingredients": ["flour", "water"]}]}',
+].join("\n");
+
+/** The rules for reading a recipe out of material (never inventing anything). */
+const EXTRACT_RULES = [
   "Ingredients: if the material groups them (dough, filling, equipment …), answer",
   '"ingredientGroups": [{"name": "Dough", "items": ["200 g flour", "…"]}] instead of "recipeIngredient"; keep a group',
   'for equipment (name it "Equipment" or "Ausstattung") separate, with one item per tool.',
@@ -84,7 +88,8 @@ export const RECIPE_FORMAT = [
 
 export const INSTRUCTIONS = [
   INSTRUCTIONS_HEAD,
-  RECIPE_FORMAT,
+  RECIPE_JSON,
+  EXTRACT_RULES,
   'If the material contains no recipe, answer {"error": "short reason"}.',
 ].join("\n");
 

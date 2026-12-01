@@ -32,31 +32,37 @@ export const cut = (text: string, max: number) => text.slice(0, max).replace(/[\
 
 const MAX_NAME = 40;
 
-/** One name of the answer as plain text: no markup, no control characters, one line, short; empty if nothing is left. */
-export function cleanName(x: unknown): string {
+/** One text of an answer as plain text: no markup, no control characters, one line, at most `max` characters; empty if nothing is left. */
+export function cleanName(x: unknown, max = MAX_NAME): string {
   if (typeof x !== "string") return "";
   return cut(
     x
       .replace(/[\p{Cc}\p{Cf}<>[\]{}`*_#|\\]/gu, " ")
       .replace(/\s+/g, " ")
       .trim(),
-    MAX_NAME,
+    max,
   ).trim();
+}
+
+/** The names of a list of an answer: plain, at least two characters, each once (any case), at most `limit`. */
+export function uniqueNames(x: unknown, limit: number): string[] {
+  if (!Array.isArray(x)) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const v of x) {
+    const name = cleanName(v);
+    const key = name.toLowerCase();
+    if (name.length < 2 || seen.has(key)) continue;
+    seen.add(key);
+    out.push(name);
+  }
+  return out.slice(0, limit);
 }
 
 /** The ingredients on hand from the AI's answer, or a message (in the UI language) when it holds no list. */
 export function haveFromAnswer(answer: string): { items: string[] } | { error: string } {
-  const json = findJsonObject(answer);
-  const list = json?.have;
+  const list = findJsonObject(answer)?.have;
   if (!Array.isArray(list)) return { error: tr("cookAiBad") };
-  const seen = new Set<string>();
-  const items: string[] = [];
-  for (const x of list) {
-    const name = cleanName(x);
-    const key = name.toLowerCase();
-    if (name.length < 2 || seen.has(key)) continue;
-    seen.add(key);
-    items.push(name);
-  }
-  return items.length ? { items: items.slice(0, MAX_ITEMS) } : { error: tr("cookAiNone") };
+  const items = uniqueNames(list, MAX_ITEMS);
+  return items.length ? { items } : { error: tr("cookAiNone") };
 }

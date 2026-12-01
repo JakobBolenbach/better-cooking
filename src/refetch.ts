@@ -26,7 +26,7 @@ import {
   storedHashes,
   type Part,
 } from "./fingerprint";
-import type { ReadWay } from "./readWay";
+import { isSuggested, type ReadWay } from "./readWay";
 import type { PartCompare } from "./changeView";
 import type { Recipe } from "./types";
 
@@ -372,7 +372,9 @@ export function planRefetch(
     return { text: oldText, changes: [...changes, ...extra], edited, kept, full: all };
   // The way (ADR 0008) is that of the last reading that wrote recipe content: set only if a part was really taken.
   const written =
-    via && applied.length ? updatedNote(oldText, fresh, { ...base, keep: kept.length ? kept : undefined, via }) : text;
+    via && !isSuggested(old) && applied.length
+      ? updatedNote(oldText, fresh, { ...base, keep: kept.length ? kept : undefined, via })
+      : text;
   return { text: written, changes: [...changes, ...extra], edited, kept, full: all };
 }
 

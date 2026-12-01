@@ -16,6 +16,7 @@
   },
   "scripts": {
     "styles": "node scripts/build-styles.mjs",
+    "evidence-check": "node scripts/build-evidence-check.mjs",
     "fixture": "node dev/fixture.mjs",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --max-warnings 0",

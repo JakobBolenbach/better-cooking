@@ -1,5 +1,5 @@
 // Fake "Ideas from your AI" for the preview (?zuhause=1&ki=1, #249): the preview has no AI. Three ideas per click,
-// "Save as recipe" adds a note marked as made by the AI (no source address); ?ki=fehler fails like an HTTP error.
+// "Save as recipe" adds a note marked `suggested` (no source address); ?ki=fehler fails like an HTTP error.
 import type { CookIdeasApi } from "../src/ui/cookIdeas";
 
 const POOL = [
@@ -38,10 +38,11 @@ export function previewIdeas(fail: boolean, texts: () => Map<string, string>, re
             },
       ),
     save: (idea) => {
-      const path = `Recipes/${idea.title}.md`;
+      let path = `Recipes/${idea.title}.md`;
+      for (let n = 2; texts().has(path); n++) path = `Recipes/${idea.title} ${n}.md`;
       texts().set(
         path,
-        `---\ntyp: rezept\nstatus: ausprobieren\nquelle:\nimport_weg: ai\n---\n# ${idea.title}\n\n${idea.description}\n\n## Zutaten\n${[...idea.uses, ...idea.missing].map((i) => `- ${i}`).join("\n")}\n\n## Schritte\n1. Cook it (${++next}).\n`,
+        `---\ntyp: rezept\nstatus: ausprobieren\nquelle:\nimport_weg: suggested\n---\n# ${idea.title}\n\n${idea.description}\n\n## Zutaten\n${[...idea.uses, ...idea.missing].map((i) => `- ${i}`).join("\n")}\n\n## Schritte\n1. Cook it (${++next}).\n`,
       );
       rerender();
       return later({ ok: true, path });

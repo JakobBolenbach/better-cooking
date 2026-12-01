@@ -5,6 +5,21 @@ import type { Release } from "../whatsNew";
 
 export const RELEASES: Release[] = [
   {
+    version: "1.2.0",
+    en: [
+      '"What can I cook?": write or dictate what you have in plain sentences. You see which of your recipes fit and what is missing.',
+      "The shopping list is sorted by category, or A to Z and Z to A. Tap a recipe at the top to see only its items.",
+      'All settings are now in the view under "Settings", in clear groups, also on the phone.',
+      'Recipes that show the preparation only in the video are marked as "partial" instead of "done".',
+    ],
+    de: [
+      "„Was koche ich?“: Schreib oder diktier in ganzen Sätzen, was du da hast. Du siehst, welche deiner Rezepte passen und was fehlt.",
+      "Die Einkaufsliste ist nach Kategorie sortiert, oder von A bis Z und Z bis A. Ein Tipp auf ein Rezept oben zeigt nur dessen Zutaten.",
+      "Alle Einstellungen stehen jetzt in der Ansicht unter „Einstellungen“, in klaren Gruppen, auch am Handy.",
+      "Rezepte, deren Zubereitung nur im Video steht, gelten als „teilweise“ statt „fertig“.",
+    ],
+  },
+  {
     version: "1.1.0",
     en: [
       'A setup guide helps you start: recipe folder, languages, how recipes come in and your first recipe. Run it again any time with the command "Run the setup again".',
