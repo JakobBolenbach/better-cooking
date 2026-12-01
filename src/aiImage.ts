@@ -4,6 +4,7 @@
 // and answer; the request itself goes through src/ideaCover.ts. The answer is untrusted: only a base64 field is read and
 // the bytes must really be a known image type (src/imageType.ts). Tests in tests/aiImage.test.ts.
 import { aiError, endpointOf, type AiSettings } from "./ai";
+import { keyOrigin } from "./aiKeyBinding";
 import { detectPreset, type ImageSupport } from "./aiPresets";
 import { cleanName } from "./haveAi";
 import { tr } from "./i18n";
@@ -23,12 +24,36 @@ export interface PictureSettings {
   photos: boolean;
 }
 
-/** What the saved settings and the provider make of it: pictures from the own AI only if the user agreed and the provider can. */
-export function pictureSettings(
+/** The saved picture settings; `aiPicturesFor` is the origin of the address they were given for (like the AI key's binding). */
+export interface PictureState {
+  aiPictures: AiPictures;
+  aiImageModel: string;
+  aiPicturesFor: string;
+}
+
+/**
+ * The consent and the image model that count now: they were given for one provider's price and images endpoint, so they
+ * only hold while the address is still that one (whatever way it changed: preset, address field, sync from a device).
+ */
+export function pictureChoice(ai: AiSettings, s: PictureState): { mode: AiPictures; model: string } {
+  const bound = !!s.aiPicturesFor && s.aiPicturesFor === keyOrigin(ai);
+  return bound ? { mode: s.aiPictures, model: s.aiImageModel } : { mode: "ask", model: "" };
+}
+
+/** What to save when the user changes the consent or the image model: the choice that counts now, changed, bound to the address. */
+export function pictureWrite(
   ai: AiSettings,
-  s: { aiPictures: AiPictures; aiImageModel: string; findPhotos: boolean },
-): PictureSettings {
-  return { useAi: s.aiPictures === "on" && !!imageSupport(ai), model: s.aiImageModel, photos: s.findPhotos };
+  s: PictureState,
+  change: Partial<Pick<PictureState, "aiPictures" | "aiImageModel">>,
+): PictureState {
+  const now = pictureChoice(ai, s);
+  return { aiPictures: now.mode, aiImageModel: now.model, ...change, aiPicturesFor: keyOrigin(ai) };
+}
+
+/** What the saved settings and the provider make of it: pictures from the own AI only if the user agreed and the provider can. */
+export function pictureSettings(ai: AiSettings, s: PictureState & { findPhotos: boolean }): PictureSettings {
+  const { mode, model } = pictureChoice(ai, s);
+  return { useAi: mode === "on" && !!imageSupport(ai), model, photos: s.findPhotos };
 }
 
 /** The cost question is due: the provider can make pictures and the user has not answered yet. Its text names the price. */

@@ -1486,7 +1486,7 @@ settings:
     position: static;
     display: block;
     padding: 6px 2px 0;
-    color: var(--text-muted);
+    color: var(--k-leise);
     background: none;
     -webkit-line-clamp: unset;
     line-clamp: unset;

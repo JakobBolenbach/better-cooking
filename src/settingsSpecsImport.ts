@@ -1,7 +1,7 @@
 // The settings about importing recipes and the own AI (#250): processor, tokens, jobs, sync, address and model of the AI.
 // Part of the one definition (src/settingsSpec.ts); the rest is in src/settingsSpecsApp.ts.
 import { endpointValid, AI_KEY_ID, type AiProvider } from "./ai";
-import { AI_PICTURES, imageSupport, type AiPictures } from "./aiImage";
+import { AI_PICTURES, imageSupport, pictureChoice, pictureWrite, type AiPictures } from "./aiImage";
 import { OTHER_PRESET, currentPreset } from "./aiPresets";
 import { tr } from "./i18n";
 import {
@@ -13,6 +13,7 @@ import {
   type Processor,
 } from "./processor";
 import { toggle, type SettingSpec } from "./settingsSpec";
+import type { Settings } from "./settings";
 import type { SettingsStore } from "./settingsStore";
 
 /** Claude or GitHub is set up (or jobs are waiting): the rows about tokens' effects make sense. */
@@ -22,10 +23,8 @@ const viaGit = (st: SettingsStore) => {
 };
 
 /** The own AI's provider has an images endpoint: the settings about its pictures make sense. */
-const canPicture = (st: SettingsStore) => {
-  const s = st.settings();
-  return !!imageSupport({ provider: s.aiProvider, endpoint: s.aiEndpoint, model: s.aiModel });
-};
+const aiOf = (s: Settings) => ({ provider: s.aiProvider, endpoint: s.aiEndpoint, model: s.aiModel });
+const canPicture = (st: SettingsStore) => !!imageSupport(aiOf(st.settings()));
 
 const PICTURE_LABEL = { ask: "setPicAsk", on: "setPicOn", off: "setPicOff" } as const;
 
@@ -185,12 +184,12 @@ export const IMPORT_SPECS: SettingSpec[] = [
     brief: "briefAiPictures",
     name: "setAiPictures",
     desc: () => tr("setAiPicturesDesc"),
-    keys: ["aiPictures"],
+    keys: ["aiPictures", "aiImageModel", "aiPicturesFor"],
     visible: (st) => canPicture(st),
     type: "select",
     options: () => AI_PICTURES.map((v) => [v, tr(PICTURE_LABEL[v])]),
-    get: (st) => st.settings().aiPictures,
-    set: (st, v) => st.save({ aiPictures: v as AiPictures }),
+    get: (st) => pictureChoice(aiOf(st.settings()), st.settings()).mode,
+    set: (st, v) => st.save(pictureWrite(aiOf(st.settings()), st.settings(), { aiPictures: v as AiPictures })),
   },
   {
     id: "aiImageModel",
@@ -198,12 +197,12 @@ export const IMPORT_SPECS: SettingSpec[] = [
     brief: "briefAiImageModel",
     name: "setAiImageModel",
     desc: () => tr("setAiImageModelDesc"),
-    keys: ["aiImageModel"],
+    keys: ["aiPictures", "aiImageModel", "aiPicturesFor"],
     visible: (st) => canPicture(st),
     type: "text",
     placeholder: () => "",
-    get: (s) => s.aiImageModel,
-    parse: (v) => ({ ok: true, patch: { aiImageModel: v.trim() } }),
+    get: (s) => pictureChoice(aiOf(s), s).model,
+    parse: (v, s) => ({ ok: true, patch: pictureWrite(aiOf(s), s, { aiImageModel: v.trim() }) }),
   },
   toggle("findPhotos", "ai", "setFindPhotos", "briefFindPhotos", "setFindPhotosDesc"),
   {

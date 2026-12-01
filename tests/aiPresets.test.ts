@@ -44,6 +44,7 @@ describe("presets (#197)", () => {
       aiModel: "mistral-small-latest",
       aiPictures: "ask",
       aiImageModel: "",
+      aiPicturesFor: "",
     });
     expect(presetSettings(presetById("other")!)).toEqual({ aiPreset: "other" });
   });

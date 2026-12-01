@@ -142,6 +142,7 @@ export function migrateSettings(raw: unknown): Partial<Settings> {
   // The chosen AI preset is only a name; anything else is dropped and the preset is recognised again (#197).
   if (typeof s.aiPreset !== "string") delete s.aiPreset;
   if (!AI_PICTURES.includes(s.aiPictures as AiPictures)) delete s.aiPictures;
+  if (typeof s.aiPicturesFor !== "string") delete s.aiPicturesFor;
   if (!LANGUAGE_SETTINGS.includes(s.language as LanguageSetting)) delete s.language;
   return s;
 }

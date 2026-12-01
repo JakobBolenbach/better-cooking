@@ -55,7 +55,7 @@ export type SettingSpec = Base &
         type: "text";
         placeholder: () => string;
         get: (s: Settings) => string;
-        parse: (input: string) => Parsed;
+        parse: (input: string, s: Settings) => Parsed;
       }
     | {
         type: "lines";
@@ -118,7 +118,7 @@ export async function commitSetting(spec: SettingSpec, st: SettingsStore, input:
     return { saved: true };
   }
   if (spec.type === "text") {
-    const r = spec.parse(input);
+    const r = spec.parse(input, st.settings());
     if (!r.ok) return { saved: false, hint: r.hint };
     await st.save(r.patch);
     return { saved: true };

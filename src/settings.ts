@@ -61,6 +61,8 @@ export interface Settings {
   aiPictures: AiPictures;
   /** The model that makes the pictures; "": the provider preset's own (src/aiPresets.ts). */
   aiImageModel: string;
+  /** The origin of the AI address `aiPictures` and `aiImageModel` were given for; for any other address they do not count (src/aiImage.ts). */
+  aiPicturesFor: string;
   /** Search a freely licensed photo on Openverse when the own AI makes no picture (ADR 0013). */
   findPhotos: boolean;
   /** The one-time hint on tapping left or right in cooking mode was shown (issue #57). */
@@ -109,6 +111,7 @@ export const DEFAULTS: Settings = {
   aiPreset: "",
   aiPictures: "ask",
   aiImageModel: "",
+  aiPicturesFor: "",
   findPhotos: true,
   cookingTapHintSeen: false,
   timerPhoneHintSeen: false,

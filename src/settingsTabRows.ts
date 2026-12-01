@@ -65,7 +65,7 @@ const CONTROLS: { [T in SettingSpec["type"]]?: Controls<T> } = {
           after(r.saved);
         });
       t.inputEl.addEventListener("change", () => {
-        const r = spec.parse(t.getValue());
+        const r = spec.parse(t.getValue(), ctx.store.settings());
         hint.setText(r.ok ? "" : (r.hint ?? ""));
       });
     });

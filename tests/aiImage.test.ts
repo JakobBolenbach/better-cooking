@@ -6,7 +6,9 @@ import {
   imagePrompt,
   imageRequest,
   imageSupport,
+  pictureChoice,
   pictureQuestion,
+  pictureWrite,
   pictureSettings,
 } from "../src/aiImage";
 import { AI_PRESETS } from "../src/aiPresets";
@@ -120,13 +122,37 @@ describe("imageFromAnswer", () => {
 
 describe("the settings", () => {
   it("uses the AI only after a yes and only where the provider can", () => {
-    const s = { aiImageModel: "m", findPhotos: true };
+    const s = { aiImageModel: "m", aiPicturesFor: "https://api.openai.com", findPhotos: true };
     expect(pictureSettings(openai, { ...s, aiPictures: "on" })).toEqual({ useAi: true, model: "m", photos: true });
     expect(pictureSettings(openai, { ...s, aiPictures: "ask" }).useAi).toBe(false);
     expect(pictureSettings(openai, { ...s, aiPictures: "off" }).useAi).toBe(false);
     expect(
       pictureSettings({ ...openai, endpoint: "http://localhost:11434/v1" }, { ...s, aiPictures: "on" }).useAi,
     ).toBe(false);
+  });
+  it("lets consent and image model count only for the address they were given for", () => {
+    const given = { aiPictures: "on", aiImageModel: "gpt-image-2", aiPicturesFor: "https://api.openai.com" } as const;
+    expect(pictureChoice(openai, given)).toEqual({ mode: "on", model: "gpt-image-2" });
+    // the address was changed by hand (or arrived through sync) to Gemini: ask again, ignore the old image model
+    expect(pictureChoice(gemini, given)).toEqual({ mode: "ask", model: "" });
+    expect(pictureSettings(gemini, { ...given, findPhotos: true })).toEqual({ useAi: false, model: "", photos: true });
+    expect(pictureQuestion(gemini, pictureChoice(gemini, given).mode)).toEqual({ min: 4, max: 4 });
+    // settings written before the binding existed hold for no address
+    expect(pictureChoice(openai, { ...given, aiPicturesFor: "" }).mode).toBe("ask");
+  });
+  it("binds a changed choice to the address and does not revive an old consent", () => {
+    const old = { aiPictures: "on", aiImageModel: "gpt-image-2", aiPicturesFor: "https://api.openai.com" } as const;
+    expect(pictureWrite(openai, old, { aiPictures: "off" })).toEqual({
+      aiPictures: "off",
+      aiImageModel: "gpt-image-2",
+      aiPicturesFor: "https://api.openai.com",
+    });
+    // typing an image model for Gemini must not bring back the consent given for OpenAI
+    expect(pictureWrite(gemini, old, { aiImageModel: "imagen" })).toEqual({
+      aiPictures: "ask",
+      aiImageModel: "imagen",
+      aiPicturesFor: gemini.endpoint ? new URL(gemini.endpoint).origin : "",
+    });
   });
   it("asks the cost question only while the mode is 'ask' and the provider can", () => {
     expect(pictureQuestion(openai, "ask")).toEqual({ min: 1, max: 4 });

@@ -160,7 +160,7 @@ export function aiKeyNeeded(s: { aiProvider: AiProvider; aiEndpoint: string }): 
  * The picture settings a provider change starts over with (ADR 0013): the consent was given for one provider's price and
  * the image model belongs to its images endpoint, so neither carries over. The empty model means "the preset's own".
  */
-export const PICTURE_RESET = { aiPictures: "ask", aiImageModel: "" } as const;
+export const PICTURE_RESET = { aiPictures: "ask", aiImageModel: "", aiPicturesFor: "" } as const;
 
 /** The settings a preset fills. "Other" changes nothing but the choice (the user's own values stay). */
 export function presetSettings(
