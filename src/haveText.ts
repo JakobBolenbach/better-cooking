@@ -188,6 +188,8 @@ function clausePieces(clause: string, out: Piece[]): void {
     const text = lead ? parts[n].slice(lead[0].length) : parts[n];
     const joined = lead !== null || (n > 0 && ADDS.has(parts[n - 1].trim().toLowerCase()));
     const { kind, at, possession, much, stated, singular, summary } = kindOf(text);
+    // The marker stands in front of the name ("mir fehlt Mehl"): the name after it is the only piece it is about.
+    const markerFirst = at >= 0 && nameIn(tokensOf(text).slice(at + 1).join(" ")) !== "";
     const named = nameIn(text) !== "";
     if (kind === "after" && !named && !summary) {
       for (let j = out.length - 1; j >= 0; j--)
@@ -202,7 +204,7 @@ function clausePieces(clause: string, out: Piece[]): void {
       const anchored = out.slice(start).some((p) => (p.possession || p.stated) && !p.out);
       // An "und" piece in the singular ("Eier, Milch und Butter ist alle") is part of a list: it reaches over statements
       // too, but stops at a verb of having as before, rather than count something falsely as there.
-      const own = singular && anchored && !summary && !joined;
+      const own = singular && anchored && !summary && !joined && markerFirst;
       const listed = singular && joined && !summary;
       for (let j = out.length - 1; !own && j >= start && !standsApart(out, j, out.length, start, joined, listed); j--)
         out[j].out = true;
