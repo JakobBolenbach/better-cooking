@@ -6,6 +6,7 @@ import { Notice, type App } from "obsidian";
 import { errorText } from "./failedText";
 import { tr } from "./i18n";
 import type { ListFiles } from "./listFiles";
+import { defaultMatches } from "./listNoteResolve";
 import { NOTE_WORDS, type NoteLang } from "./noteFormat";
 import { editStoresNote, type EditResult, type StoresEdit } from "./storesEdit";
 import { changeNote, findFile } from "./vaultNames";
@@ -15,6 +16,8 @@ export interface StoresHost {
   app: App;
   noteLang: () => NoteLang;
   lists: Pick<ListFiles, "settle" | "storesPath">;
+  /** Stores the path of the note in the settings (a note under a name that is no default is only found that way). */
+  pin: (path: string) => Promise<void> | void;
 }
 
 export class StoresNotes {
@@ -47,6 +50,9 @@ export class StoresNotes {
       if (!findFile(this.vault, path)) {
         const would = editStoresNote(this.heading, edit, lang);
         if (would.reason !== "written") return { text: "", reason: would.reason };
+        // A name that is no default name (the defaults are held by recipes) is stored with the first write, so it is found again.
+        if (defaultMatches([path.slice(path.lastIndexOf("/") + 1)], "storesNote").length === 0)
+          await this.host.pin(path);
       }
       let reason: EditResult["reason"] = "noop";
       const text = await changeNote(this.vault, path, (before) => {

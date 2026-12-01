@@ -101,6 +101,7 @@ export function StoresPage(p: {
       {ui.moved && (
         <p class="rz-hinweis rz-hinweis-warn" role="alert">
           {tr("storesChanged")}
+          {ui.draft?.kind === "store" && ui.draft.existing ? ` ${tr("storesNowExists")}` : ""}
         </p>
       )}
       <StoresSection note={note} ui={ui} form={forms.store} onOpen={openStore} />

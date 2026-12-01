@@ -21,6 +21,7 @@ export function RecipeLayer(p: {
     | "onRating"
     | "onMade"
     | "onUndoMade"
+    | "onConfirmAssumptions"
     | "onShop"
     | "onOpenNote"
     | "canTranslate"
@@ -84,6 +85,11 @@ export function RecipeLayer(p: {
       onRating={(n) => host.onRating(r.path, n)}
       onMade={() => host.onMade(r.path)}
       onUndoMade={() => host.onUndoMade(r.path)}
+      onConfirmAssumptions={
+        host.onConfirmAssumptions && r.assumptions
+          ? () => host.onConfirmAssumptions!(r.path, r.assumptions!.stepsHash)
+          : undefined
+      }
       onAttempt={p.onAttempt}
       onShop={(factor, skip) => host.onShop(r.path, factor, skip)}
       onOpenNote={() => host.onOpenNote(r.path)}

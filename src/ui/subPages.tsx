@@ -11,7 +11,7 @@ import { PlanPage } from "./planPage";
 import { ShoppingPage } from "./shoppingPage";
 import type { Contributions } from "../listRecipes";
 import type { SettingsStore } from "../settingsStore";
-import type { Category } from "../settingsCategories";
+import type { SettingsStart } from "../settingsCategories";
 import type { ShoppingUi } from "./shoppingUi";
 import { SetupPage, type SetupPageProps } from "./setupPage";
 import { SettingsPage } from "./settingsPage";
@@ -25,7 +25,7 @@ import type { CookIdeasApi } from "./cookIdeas";
 export interface SubPageProps {
   /** The options of the page "Settings" (#250). */
   settings?: SettingsStore;
-  settingsStart?: Category;
+  settingsStart?: SettingsStart;
   /** Esc on the page Settings goes back one level; the page tells the App how. */
   registerSettingsBack?: (back: (() => void) | null) => void;
   /** Text of the Stores note ("" without one) and what the page "Stores & prices" changes in it (src/storesEdit.ts). */

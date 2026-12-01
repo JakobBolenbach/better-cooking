@@ -10,6 +10,7 @@ export const storesDe = {
   listConflictStores: "Zwei Läden-Notizen gefunden:",
   storesChanged:
     "Die Notiz hat sich inzwischen geändert, deshalb wurde nichts geschrieben. Das Formular zeigt jetzt die aktuelle Notiz mit deiner Eingabe; prüf sie und speichere noch einmal. Ein Laden oder eine Zeile, die es nicht mehr gibt, wird als neuer gespeichert.",
+  storesNowExists: "Einen Laden mit diesem Namen gibt es jetzt, deshalb ändert Speichern diesen Laden.",
   storeSaveNew: "Als neuen Laden speichern",
   priceSaveNew: "Als neue Zeile speichern",
   storeNameReserved: "Dieser Name ist die Überschrift des Preisbuchs.",

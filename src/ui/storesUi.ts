@@ -17,7 +17,15 @@ export interface StoreValues {
 }
 /** `lost`: the store or row the form was opened on is gone from the note; saving now adds it as a new one (the user's choice). */
 export type Draft =
-  | { kind: "store"; target: StoreInfo | null; initial: StoreValues; values: StoreValues; lost?: boolean }
+  | {
+      kind: "store";
+      target: StoreInfo | null;
+      initial: StoreValues;
+      values: StoreValues;
+      lost?: boolean;
+      /** A new store was typed and a store of that name has appeared: saving changes that store. */
+      existing?: boolean;
+    }
   | { kind: "price"; target: PriceEntry | null; initial: PriceFields; values: PriceFields; lost?: boolean };
 
 /** Did the user type anything the form did not start with? */

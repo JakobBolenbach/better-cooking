@@ -79,7 +79,7 @@ The AI watches the video where it can do so reliably and within ADR 0005. Each w
 - The frontmatter readers must agree where the frontmatter ends (`readersAgree`); if they do not, a confirmation is invalid and `dropForeignConfirmation` serves both readers.
 - The field joins the migration and pin obligations of ADR 0006 (`tests/fingerprintFormat.test.ts`).
 
-Merge, `closeUnimproved`, Undo, the recipe editor's save write and the recipe page all use `assumptionState`, so validity never depends on every writer keeping the field in sync.
+Merge (`planRefetch`), `closeUnimproved`, `recipeNote` (every note the plugin builds: a proposal saved as a recipe, a translation, an own-AI import, a saved idea), the recipe editor's save write, the arrival of an announced processor note and the recipe page all use `assumptionState`, so validity never depends on every writer keeping the field in sync.
 
 The markers stay in the step text as the honest record. Confirmed does not mean seen: the marker still says `(Annahme: …)`, and the page shows a quiet "confirmed" note instead of the warning. Processors never write or copy the field. A field a processor wrote is dropped on arrival (amendment above); a copied field in any other note counts only if it matches these hashes. A translation and "proposal saved as a recipe" do not carry the field.
 
@@ -109,6 +109,13 @@ The markers stay in the step text as the honest record. Confirmed does not mean 
   - Gemini's timestamps on fast cuts are untested.
   - Large files on mobile.
   - Free-tier limits that only AI Studio shows.
+
+Amendment (review of #260, part B), Engineer decisions to be confirmed by the owner:
+
+- **Undo restores the exact text.** Undo of a merge, an edit or a confirmation gives back the note as it was before, byte for byte, and does not apply the assumption part again; only closing a first version that said `offen` goes through the rule.
+- **Confirming is bound to what the user saw.** The recipe page passes the steps hash it displayed; the write happens only if the current steps hash to it, otherwise nothing is written and the page says that the steps changed. A confirmation field of another version (`v2;…`) is never overwritten; the write refuses with its own message.
+- **Only imported notes** (with an import state) show the line and the button. A legacy marker `(Annahme)` in an imported note counts as an assumption, so an older note improved by Claude may show as partial after its next change.
+- **Residual risk, no general vault hook in this stage.** A processor note is checked on arrival only when its job is announced on the device that started it (`reconcileJobs`); a note that arrives without an announced job (written by Claude without a plugin job, or on another device) is not checked. A processor that writes a confirmation matching its own steps would then hide the warning, and a forged valid confirmation also keeps later writes from setting `teilweise` for the assumptions until the steps change. The impact is limited to the warning (the recipe itself stays as it is). The routine's evidence check marks the steps but does not guard the confirmation field itself; the contract forbids the field. A note confirmed before its arrival was announced loses its confirmation and is confirmed again.
 
 ## Decided
 

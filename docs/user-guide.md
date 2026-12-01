@@ -122,6 +122,7 @@ Tap a card to open the recipe.
 - **Steps:** every duration in a step is a timer button. A small line **Ingredients:** under a step shows what that step uses (see [Ingredients per step](#ingredients-per-step)).
 - **Source line:** shows author and source, and below it how the recipe was read: "Read without AI (recipe data of the page)", "Read without AI (recognised from the text)", "Read with your AI", "Translated with your AI" or "Read by Claude or GitHub". Use it to judge how far to trust a recipe: a recipe read by rules from a caption deserves a second look.
 - **Made today / Note an attempt:** records that you cooked it (sets "last made") and lets you write down what you changed and how it turned out. Attempts are listed in the note, newest first. **Undo** is offered for a short time.
+- **Assumed steps:** if some steps are only guessed (see [Recipes from videos](#recipes-from-videos)), the yellow box under the header (the import state) says "1 of 3 steps are assumptions" and has the button **Assumptions are right**. It waits, and says so, while an improvement is running or a proposal waits for a look. After you tap it, a quiet line says "Assumptions confirmed."; **Undo** is offered like for other changes. Only imported notes (with an import state) show this.
 - **Plan** adds the recipe to the [meal plan](#meal-plan).
 - **Share** in the top bar: see [Share and print](#share-and-print).
 - **Cook** in the top bar starts [cooking mode](#cooking-mode-and-timers).
@@ -210,6 +211,31 @@ Things to know:
 - Platforms can change their pages without notice. When reading stops working, pasting the text always does.
 - The platforms' terms forbid automated collection. Better Cooking makes a single request that you start, never a crawl.
 - With **Claude** or **GitHub**, the plugin first writes a **first version** from the post at once, then asks the processor for a better one, see [Improvements](#improvements-review-and-feedback).
+
+### Recipes from videos
+
+Many reels show the preparation only in the video. With **Claude** or **GitHub** as processor, an AI can watch the video for you. The page **Settings**, category **AI and import**, has the entry **How video reading works**, and the import dialog links to it for a video post when a processor is set up. This section holds the same in more detail.
+
+**What happens.** The routine of your processor gets the post's video from Apify and downloads it. An AI watches it and writes the recipe. The result is a proposal for the recipe the plugin wrote first, like every [improvement](#improvements-review-and-feedback): on the device that started the import it is applied at once if you changed nothing by hand (with **Undo**), otherwise it waits on the recipe page until you have looked at it and applied it. If the plugin could not read the post at all, the result arrives as a new recipe.
+
+**What you need.**
+
+- Your processor routine (see [Processors](#processors)).
+- An Apify account. Apify hands over the video.
+- The video addresses of Instagram and TikTok on the list of allowed domains of the routine's cloud environment.
+- Optional: a Google Gemini key, stored in that environment as a network secret. With it the whole video goes to Gemini (YouTube as a link). Without it Claude looks at about one frame per second (at most 30) and uses the platform's subtitles. Speech is not recognised, so a reel with only music stays mostly assumed.
+
+**What it costs.** Per reel, Apify charges a small fee for the post (see your Apify plan). Gemini is free within Google's free tier, otherwise about half a cent for a minute of video. Without Gemini the frames count against your Claude quota.
+
+**Where your data goes.** The video goes to Apify and to Google (Gemini) or Anthropic (Claude). Faces and voices in it go too. On the free tier, Google may use the data to improve its products. The video is never stored in your vault.
+
+**If a part is missing.** Without the routine, only the text of the post is read. Without Apify there is no video, only the text. If the domains are not allowed, the download fails and only the text is read. Without a Gemini key, Claude sees frames, as above. YouTube without a key: only the description is read.
+
+**Seen or assumed.** Each step ends with a marker. `(Video 0:12)` means the step was seen or heard at that time. `(Assumption: why)` (German notes: `(Annahme: Grund)`) means it was guessed. A recipe with at least one guessed step is marked **partial**, and the page says "1 of 3 steps are assumptions."
+
+**Older notes.** A note that Claude improved before this version may already have the older marker `(Annahme)` or `(Assumption)` in a step. It counts as an assumption: after the next change of the note (an improvement, **Fetch again**, saving the editor) the note may show as **partial** with the line about assumptions; tap **Assumptions are right** if they are fine.
+
+**Confirming.** If you check the guessed steps and they are right, tap **Assumptions are right** on the recipe page. The recipe becomes **done** unless another reason for **partial** remains (then the page says so and the state stays **partial** for that reason). The markers stay in the text, because confirmed does not mean seen. If you edit the steps afterwards, the confirmation stays valid for notes written by a processor and edited in Better Cooking; if you change the steps in another editor or the steps are replaced by a later improvement or **Fetch again**, tap the button again. A confirmation that a processor writes into a note is ignored and removed when the note arrives.
 
 ### What you see while it runs
 
@@ -301,7 +327,7 @@ The recipe page shows the line in small type below the step. See [ADR 0009](adr/
 
 The page **Stores & prices** (a button at the top of the shopping list, and in Settings → **Shopping list and stores**) keeps the stores you shop at and what things cost there. It is the base of the shopping plan; everything stays in one note in your vault, `Stores.md` or `Läden.md` next to the shopping list (Settings → **Stores note** changes the file). Nothing is fetched, nothing leaves your device.
 
-- **Stores:** **Add store** with a name and, if you like, a place (town, postcode; it is only a label) and the one-way distance in km. Tap a store to change or remove it (if the note changed in the meantime, for example by sync, nothing is written and the page says so; your text stays in the form); removing also removes its prices, and lines you wrote yourself in the store's section stay in the note.
+- **Stores:** **Add store** with a name and, if you like, a place (town, postcode; it is only a label) and the one-way distance in km. Tap a store to change or remove it (if the note changed in the meantime, for example by sync, nothing is written and the page says so; the form then shows the note as it is now with what you typed, and if the store or price you were changing is gone, **Save as new store** / **Save as new row** adds it again while a changed row stays as it is); removing also removes its prices, and lines you wrote yourself in the store's section stay in the note.
 - **Price book:** **Add price** takes the store, the item (the general name, for example "Tomato sauce"), brand, price, amount, an offer's start and end, the day you saw it, the source and **App only**. The amount says what the price is for: a pack (`500 g`, `6`) or loose goods (`per kg`, `per l`; German `je kg`). Prices are listed by item, the ones valid today first and the cheapest per kg, l or piece first; an offer that ended or has not begun comes after them. Money and dates are shown as your interface language writes them. A price without an end date is a regular price and never expires; with a start or end date it is an offer and counts only in that period. Dates are written `2026-12-31` or `31.12.2026`.
 - **The note:** each store is a `## Store` section with optional `- Place:` and `- Distance:` lines (German `Ort`, `Entfernung`) and `- Tip:` lines you write yourself; the prices are one table `| Store | Item | Brand | Price | Amount | From | Until | Seen | Source |` (German headers `Laden | Artikel | Marke | Preis | Menge | Ab | Bis | Gesehen | Quelle` work too). You can edit the note by hand; the plugin changes only its own lines and rows and keeps the rest. A `##` section counts as a store only if it has a Place, Distance or Tip line, or its name is used in the price book, or it has no text yet; a section of plain notes such as `## General` is left alone. A store that has only its heading stops being a store once you write plain text under it (unless it has a Place, Distance or Tip line or a price); add a `- Tip:` line or a price to keep it. If your table lacks a column the form needs (for example From and Until), it is added when you save such a price; a first price added through the page usually adds the columns Seen and Source. Cells you wrote beyond the last header stay behind the new columns. The plugin writes in the language the note already uses (a new note: the interface language). If both `Stores.md` and `Läden.md` have content, the page shows the same notice as for two shopping lists and lets you choose. Put no secrets in it: it is synced like every note.
 

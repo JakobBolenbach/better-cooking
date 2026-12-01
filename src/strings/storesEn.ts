@@ -12,6 +12,7 @@ export const storesEn: Record<keyof typeof storesDe, string> = {
   listConflictStores: "Two Stores notes found:",
   storesChanged:
     "The note changed in the meantime, so nothing was written. The form now shows the current note with your input; check it and save again. A store or row that is gone is saved as a new one.",
+  storesNowExists: "A store with this name exists now, so saving changes that store.",
   storeSaveNew: "Save as new store",
   priceSaveNew: "Save as new row",
   storeNameReserved: "This name is the heading of the price book.",

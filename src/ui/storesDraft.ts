@@ -31,16 +31,32 @@ export function storeEditOf(target: StoreInfo | null, v: StoreValues): StoresEdi
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
+/** The form values for a store as it is now: fields the user did not touch (still what the form started with) take it over. */
+function follow(d: Extract<Draft, { kind: "store" }>, now: StoreInfo): StoreValues {
+  const fresh = startValues(now);
+  const keep = (k: keyof StoreValues) => (d.values[k] === d.initial[k] ? fresh[k] : d.values[k]);
+  return { name: keep("name"), place: keep("place"), km: keep("km") };
+}
+
 /**
- * After the note moved on: the form is pointed at the note as it is now, keeping what the user typed. A store is taken by its name (a store
- * that is gone, or a row that is gone or changed, is `lost`: the next save adds it as a new one, which is then a deliberate choice).
- * Returns the draft itself when nothing changes.
+ * After the note moved on: the form is pointed at the note as it is now. Fields the user did not change show the new state (and the form's
+ * starting point moves along with it), only what was typed stays. A store is taken by its name; a store that is gone, or a row that is gone
+ * or changed, is `lost`: the next save adds it as a new one, which is then a deliberate choice. A new store whose name now exists becomes the
+ * edit of that store (`existing`). Returns the draft itself when nothing changes.
  */
 export function retarget(d: Draft, note: StoresNote): Draft {
   if (d.kind === "store") {
     const now = note.stores.find((s) => s.id === (d.target ? d.target.id : storeId(d.values.name.trim())));
     if (!now) return d.target ? { ...d, target: null, lost: true } : d;
-    return same(now, d.target) && !d.lost ? d : { ...d, target: now, lost: false };
+    if (same(now, d.target) && !d.lost) return d;
+    return {
+      ...d,
+      target: now,
+      lost: false,
+      existing: d.target ? d.existing : true,
+      values: follow(d, now),
+      initial: startValues(now),
+    };
   }
   if (!d.target) return d;
   const row = note.prices.find((e) => e.raw === d.target!.raw && e.nth === d.target!.nth);

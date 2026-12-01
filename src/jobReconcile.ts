@@ -1,7 +1,8 @@
 // Closes the open jobs against the notes in the recipe folder: announces a recipe that arrived, marks a job whose
 // failure note arrived, and reports a failure once on this device (rules: src/jobCheck.ts, src/importFailure.ts).
-import { Notice } from "obsidian";
+import { Notice, TFile } from "obsidian";
 import type BetterCookingPlugin from "./main";
+import { arrivedNote } from "./assumptionWrite";
 import { checkJobs, settleJobs } from "./jobCheck";
 import { newlyReported } from "./importFailure";
 import { cleanFailureChain } from "./failureService";
@@ -21,6 +22,24 @@ function reportedIds(p: BetterCookingPlugin): string[] {
     return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
   } catch {
     return [];
+  }
+}
+
+/**
+ * A note a processor wrote has arrived (ADR 0011): its confirmation and fingerprint are dropped and the assumption part
+ * follows its markers. Compare-and-set inside one `vault.process`; a note that needs nothing is not written.
+ */
+async function settleArrived(p: BetterCookingPlugin, path: string) {
+  const file = p.app.vault.getAbstractFileByPath(path);
+  if (!(file instanceof TFile)) return;
+  const format = p.noteFormat();
+  try {
+    // Read from the disk, not the cache: a stale copy must not decide that nothing is to drop. The write decides again on the text it gets.
+    const text = await p.app.vault.read(file);
+    if (arrivedNote(text, format) === text) return;
+    await p.app.vault.process(file, (cur) => arrivedNote(cur, format));
+  } catch (e) {
+    console.error("Better Cooking: could not settle the arrived note", path, e);
   }
 }
 
@@ -45,6 +64,7 @@ export async function reconcileJobs(p: BetterCookingPlugin, recipes: Recipe[]) {
   for (const j of failure.fresh)
     new Notice(j.error ? tr("importFailedNotice", { why: j.error }) : tr("importFailedNoReason"), 8000);
   for (const f of r.announce) {
+    await settleArrived(p, f.recipe.path);
     new Notice(
       f.recipe.findings
         ? tr("recipeSuspicious", { title: f.recipe.title, what: findingsText(f.recipe.findings) })

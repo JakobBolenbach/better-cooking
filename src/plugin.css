@@ -4244,3 +4244,19 @@ settings:
 .rz-la .rz-hinweis-warn {
   margin: 0 0 12px;
 }
+/* Explanation "How video reading works" (ADR 0011) and the line about assumed steps. */
+.rz-video-hilfe section {
+  margin-top: 18px;
+}
+.rz-video-hilfe p,
+.rz-video-hilfe li {
+  line-height: 1.5;
+  margin: 6px 0;
+}
+.rz-video-hilfe ul {
+  padding-left: 20px;
+  list-style: disc;
+}
+.rz-annahmen {
+  margin: 8px 0;
+}

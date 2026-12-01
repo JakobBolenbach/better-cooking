@@ -50,15 +50,14 @@ export class ListFiles {
    */
   pinStores(fresh: Partial<Settings>): Partial<Settings> {
     const s = this.plugin.settings;
-    if (
-      !("shoppingList" in fresh) ||
-      "storesNote" in fresh ||
-      s.storesNote.trim() ||
-      fresh.shoppingList === s.shoppingList
-    )
-      return fresh;
-    const path = this.lastUsed.storesNote ?? this.peek("storesNote");
-    return findFile(this.plugin.app.vault, path) ? { ...fresh, storesNote: path } : fresh;
+    if (!("shoppingList" in fresh) || "storesNote" in fresh || s.storesNote.trim()) return fresh;
+    // Only a move to another folder takes the default place away.
+    const to = (fresh.shoppingList ?? "").trim();
+    const newDir = to ? normalizePath(withExtension(to)).replace(/\/?[^/]*$/, "") : "";
+    if (nameKey(newDir) === nameKey(this.dirOf("storesNote"))) return fresh;
+    const vault = this.plugin.app.vault;
+    const path = [this.lastUsed.storesNote, this.peek("storesNote")].find((p) => p !== undefined && findFile(vault, p));
+    return path ? { ...fresh, storesNote: path } : fresh;
   }
 
   /** The folder a kind's default notes are looked for in: the top of the vault; the Stores note: next to the shopping list. */

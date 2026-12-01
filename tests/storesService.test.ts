@@ -31,7 +31,7 @@ interface Setup {
 
 function service(existing: Record<string, string>, o: Setup = {}) {
   const v = fakeVault(existing);
-  const save = vi.fn(async () => {});
+  const save = vi.fn(async (c: object) => void Object.assign(plugin.settings, c));
   const plugin = {
     app: {
       vault: v.vault,
@@ -48,7 +48,12 @@ function service(existing: Record<string, string>, o: Setup = {}) {
     lists,
     plugin,
     save,
-    s: new StoresNotes({ app: plugin.app as never, noteLang: plugin.noteLang, lists }),
+    s: new StoresNotes({
+      app: plugin.app as never,
+      noteLang: plugin.noteLang,
+      lists,
+      pin: (storesNote) => save({ storesNote }),
+    }),
   };
 }
 
@@ -88,6 +93,24 @@ describe("path of the Stores note", () => {
     const r = service({ "Stores.md": "", "Läden.md": "" }, { fm });
     expect(r.lists.storesPath()).toBe("Stores 2.md");
     expect(r.lists.isListNote("Läden.md")).toBe(false);
+  });
+  it("stores a free name with the first write, so the next edit and isListNote find it", async () => {
+    const fm = { "Stores.md": { type: "recipe" }, "Läden.md": { typ: "rezept" } };
+    const r = service({ "Stores.md": "r1\n", "Läden.md": "r2\n" }, { fm });
+    await r.s.edit({ kind: "saveStore", name: "Lidl" });
+    expect(r.save).toHaveBeenCalledWith({ storesNote: "Stores 2.md" });
+    expect(r.texts.get("Stores 2.md")).toContain("## Lidl");
+    await r.s.edit({ kind: "saveStore", name: "Aldi" });
+    expect(r.texts.get("Stores 2.md")).toContain("## Aldi");
+    expect([...r.texts.keys()].sort()).toEqual(["Läden.md", "Stores 2.md", "Stores.md"]);
+    expect(r.lists.isListNote("Stores 2.md")).toBe(true);
+    expect(r.save).toHaveBeenCalledTimes(1);
+  });
+  it("pins nothing for a default name, also the other language's", async () => {
+    const r = service({ "Stores.md": "r\n" }, { fm: { "Stores.md": { typ: "rezept" } } });
+    await r.s.edit({ kind: "saveStore", name: "Lidl" });
+    expect(r.save).not.toHaveBeenCalled();
+    expect(r.texts.get("Läden.md")).toContain("## Lidl");
   });
   it("takes the other note when one of two is a recipe", () => {
     const both = service({ "Stores.md": "# Stores", "Läden.md": "" }, { fm: { "Stores.md": { type: "recipe" } } });
@@ -150,6 +173,10 @@ describe("the shopping list moves", () => {
       storesNote: "K/Stores.md",
     });
   });
+  it("pins only when the list goes to another folder", () => {
+    const r = service({ "K/Stores.md": "## A\n" }, { list: "K/Liste.md" });
+    expect(r.lists.pinStores({ shoppingList: "K/Renamed.md" })).toEqual({ shoppingList: "K/Renamed.md" });
+  });
   it("pins nothing for a set path, without a note, or when the save is about something else", () => {
     expect(
       service({ "K/Stores.md": "" }, { list: "K/L.md", own: "S.md" }).lists.pinStores({ shoppingList: "X.md" }),
@@ -204,7 +231,7 @@ describe("StoresNotes edit", () => {
     const r = service({ "Stores.md": "mine\n" });
     (r.vault as unknown as { workspace?: unknown }).workspace = undefined;
     const app = { ...(r.plugin.app as object), workspace: { getLeaf: () => ({ openFile: async () => {} }) } };
-    const s = new StoresNotes({ app: app as never, noteLang: () => "en", lists: r.lists });
+    const s = new StoresNotes({ app: app as never, noteLang: () => "en", lists: r.lists, pin: () => undefined });
     await s.open();
     expect(r.texts.get("Stores.md")).toBe("mine\n");
   });

@@ -56,7 +56,12 @@ import { localStore } from "./localStore";
 export default class BetterCookingPlugin extends Plugin {
   /** Shopping list and meal plan notes. */
   lists = new ListNotes(this);
-  stores = new StoresNotes({ app: this.app, noteLang: () => this.noteLang(), lists: this.lists });
+  stores = new StoresNotes({
+    app: this.app,
+    noteLang: () => this.noteLang(),
+    lists: this.lists,
+    pin: (storesNote) => this.save({ storesNote }),
+  });
   /** "Fetch again" on the recipe page (issue #63). */
   refetcher = new Refetcher(this);
   deleter = new RecipeDeleter(this);

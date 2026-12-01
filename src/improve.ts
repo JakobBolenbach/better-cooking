@@ -6,10 +6,14 @@
 // src/improveProposal.ts, the rules about jobs and cards are in src/improveJobs.ts.
 import { isFailureNote } from "./importFailure";
 import { storedField } from "./fingerprint";
-import { importReason, yaml } from "./recipeNote";
+import { importReason } from "./recipeNote";
 import { filledSteps, onlyPeripheralSteps } from "./prepCheck";
-import { importStateFrom, importValue, keyFor, readField, type ImportState, type NoteFormat } from "./noteFormat";
+import { importStateFrom, keyFor, readField, type NoteFormat } from "./noteFormat";
 import { joinNote, setValue, splitNote, type Section } from "./noteText";
+import { withAssumptionPart } from "./assumptionWrite";
+import { withImportState } from "./importStateText";
+
+export { withImportState };
 import { parseRecipe, readFrontmatter } from "./parse";
 import type { Finding } from "./importCheck";
 import type { Job } from "./types";
@@ -84,18 +88,6 @@ export function withTimeline(text: string, lang: NoteFormat["lang"], link: strin
   return joinNote(fm, head, [timelineSection(lang, link), ...sections], eol);
 }
 
-/** The note with another import state and error line (same line ending), or null if it has no frontmatter. */
-export function withImportState(text: string, format: NoteFormat, state: ImportState, error?: string): string | null {
-  const { fm, head, sections } = splitNote(text);
-  if (!fm) return null;
-  const parsed = readFrontmatter(text).fm;
-  const eol = text.includes("\r\n") ? "\r\n" : "\n";
-  const out = setValue(fm, keyFor(parsed, format.fields, "importState"), importValue(format, state));
-  const errorKey = keyFor(parsed, format.fields, "importError");
-  const lines = error ? setValue(out, errorKey, yaml(error)) : errorKey in parsed ? setValue(out, errorKey, '""') : out;
-  return joinNote(lines, head, sections, eol);
-}
-
 /**
  * The one way a first version ends when no improvement comes (the request failed, time ran out, the processor's proposal
  * failed, the proposal was discarded, a merge was undone; #133): the state the note would have without a job, "fertig" if it has ingredients and a preparation (steps that only set the
@@ -115,13 +107,12 @@ export function closeUnimproved(text: string, jobId: string, reason: string, for
     steps: filledSteps(r.steps).length > 0,
     peripheral: onlyPeripheralSteps(r.steps, lines),
   };
-  if (has.ingredients && has.steps && !has.peripheral) return withImportState(text, format, "fertig");
-  return withImportState(
-    text,
-    format,
-    "teilweise",
-    [importReason(format, has, true), reason].filter(Boolean).join(" "),
-  );
+  const closed =
+    has.ingredients && has.steps && !has.peripheral
+      ? withImportState(text, format, "fertig")
+      : withImportState(text, format, "teilweise", [importReason(format, has, true), reason].filter(Boolean).join(" "));
+  // Assumed steps (ADR 0011) keep the note partial with the plugin's own sentence.
+  return closed && withAssumptionPart(closed, format);
 }
 
 /**

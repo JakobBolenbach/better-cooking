@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { CONFIRM_FIELDS, assumptionSentence, confirmationFieldValue } from "../src/assumptionState";
 import { fingerprints, fnv1a, formatHash, parseHash } from "../src/fingerprint";
 import { DEFAULT_FORMAT } from "../src/noteFormat";
+import { confirmAssumptions } from "../src/assumptionWrite";
 
 const NOTE = `---
 typ: rezept
@@ -82,5 +83,16 @@ describe("pinned confirmation field (ADR 0011)", () => {
     expect(assumptionSentence("en", 2, 5)).toBe("2 of 5 steps assumed.");
     expect(assumptionSentence("de", 1, 1)).toBe("1 von 1 Schritten angenommen.");
     expect(assumptionSentence("en", 1, 1)).toBe("1 of 1 steps assumed.");
+  });
+
+  it("a confirmation of another version (v2) is never overwritten", () => {
+    const marked = NOTE.replace(/^(\d+\. .+)$/m, "$1 (Annahme: geraten)").replace(
+      "import: fertig",
+      'import: teilweise\nannahmen_bestaetigt: "v2;steps:abc"',
+    );
+    expect(confirmAssumptions(marked, DEFAULT_FORMAT, fingerprints(marked, DEFAULT_FORMAT.fields).steps)).toEqual({
+      ok: false,
+      why: "foreign",
+    });
   });
 });
