@@ -20,6 +20,8 @@ const later = <T>(v: T) => new Promise<T>((r) => window.setTimeout(() => r(v), 7
 
 export function previewIdeas(fail: boolean, texts: () => Map<string, string>, rerender: () => void): CookIdeasApi {
   let next = 0;
+  // The cost question of pictures from the own AI (ADR 0013): due until it is answered once.
+  let due = true;
   return {
     suggest: (_items, given) =>
       later(
@@ -37,6 +39,12 @@ export function previewIdeas(fail: boolean, texts: () => Map<string, string>, re
                 })),
             },
       ),
+    picture: {
+      question: () => (due ? { cents: "1 to 4" } : undefined),
+      answer: async () => {
+        due = false;
+      },
+    },
     save: (idea) => {
       let path = `Recipes/${idea.title}.md`;
       for (let n = 2; texts().has(path); n++) path = `Recipes/${idea.title} ${n}.md`;
