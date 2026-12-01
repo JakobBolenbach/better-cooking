@@ -1440,6 +1440,7 @@ settings:
   margin: 0 auto;
 }
 .rz-held-bild {
+  position: relative;
   border-radius: var(--k-r-l);
   overflow: hidden;
   aspect-ratio: 16 / 10;
@@ -1450,6 +1451,44 @@ settings:
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+/* Where the cover comes from (#267): small, over the lower edge of the picture. */
+.rz-bildnachweis {
+  position: absolute;
+  inset: auto 0 0 0;
+  margin: 0;
+  padding: 18px 12px 8px;
+  font-size: 12px;
+  line-height: 1.3;
+  color: #fff;
+  background: linear-gradient(rgb(0 0 0 / 0%), rgb(0 0 0 / 78%) 40%);
+  /* No line clamp: the licence and the source end the line and must stay visible (ADR 0013). */
+  overflow-wrap: anywhere;
+}
+@container rz (max-width: 600px) {
+  /* A narrow screen: the line sits under the picture, not over it, and shows in full. */
+  .rz-held-bild:has(.rz-bildnachweis) {
+    aspect-ratio: auto;
+    overflow: visible;
+    background: none;
+    box-shadow: none;
+  }
+  .rz-held-bild:has(.rz-bildnachweis) img {
+    aspect-ratio: 4 / 3;
+    height: auto;
+    border-radius: var(--k-r-l);
+    box-shadow: var(--k-schatten);
+  }
+  .rz-held-bild:has(.rz-bildnachweis) .rz-bildnachweis {
+    position: static;
+    padding: 6px 2px 0;
+    color: var(--k-leise);
+    background: none;
+  }
+}
+.rz-bildnachweis a {
+  color: inherit;
+  text-decoration: underline;
 }
 .rz-held-text {
   display: flex;
@@ -3019,6 +3058,28 @@ settings:
 .rz-da-aktion [aria-disabled="true"] {
   cursor: default;
   opacity: 0.75;
+}
+/* The question about the cost of pictures from the own AI (ADR 0013) */
+.rz-da-frage {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--k-linie);
+  border-left: 4px solid var(--k-akzent);
+  border-radius: var(--k-r-s);
+  background: var(--k-flaeche);
+}
+.rz-da-frage p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.rz-da-frage .rz-da-aktion {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 /* Ideas from the own AI (#249, part 2) */
 .rz-da .rz-da-ideen {

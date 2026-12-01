@@ -8,12 +8,26 @@ import { isIgnoredError, isPluginError } from "./errors.mjs";
 const ID = "better-cooking";
 const VIEW = '.workspace-leaf-content[data-type="rezepte-view"]';
 
+/** Clicks "Trust author and enable plugins" if Obsidian asks (first open of our throwaway vault); returns once it is gone. */
+async function trustIfAsked(page) {
+  // isVisible() does not wait (Playwright ignores its timeout), so poll: either the dialog shows up or plugins are
+  // already allowed (a vault trusted before). A slow machine shows the dialog late.
+  const trust = page.getByRole("button", { name: "Trust author and enable plugins" });
+  for (let i = 0; i < 80; i++) {
+    if (await trust.isVisible().catch(() => false)) {
+      await trust.click();
+      await trust.waitFor({ state: "hidden", timeout: 15000 }).catch(() => {});
+      return;
+    }
+    if (await page.evaluate(() => app.plugins.isEnabled()).catch(() => false)) return;
+    await page.waitForTimeout(250);
+  }
+}
+
 /** Waits for the workspace, trusts our own throwaway vault and sets Obsidian's UI language (the plugin follows it on "auto"). */
 async function ready(page, lang) {
   await page.waitForFunction(() => window.app?.workspace?.layoutReady, null, { timeout: 30000 });
-  // First open of a vault with plugins: "Do you trust the author of this vault?". It is our own throwaway vault.
-  const trust = page.getByRole("button", { name: "Trust author and enable plugins" });
-  if (await trust.isVisible({ timeout: 2000 }).catch(() => false)) await trust.click();
+  await trustIfAsked(page);
   if ((await page.evaluate(() => localStorage.getItem("language") ?? "en")) !== lang) {
     await page.evaluate(
       (l) => (l === "en" ? localStorage.removeItem("language") : localStorage.setItem("language", l)),
@@ -24,54 +38,97 @@ async function ready(page, lang) {
   }
 }
 
-/** Restricted mode off and the plugin on, the same as the toggles in Settings > Community plugins. */
-async function enablePlugin(page) {
+/**
+ * Waits until the plugin is loaded, after ready() and after every reload. Obsidian loads a plugin the vault lists as
+ * enabled by itself as soon as plugins are trusted (the "Trust author" click, or a vault trusted before). Loading it a
+ * second time while that is still running fails ("Failed to load plugin", "Attempting to register an existing view
+ * type", issue #277), more often the slower the machine is. The plugin registers its view once per onload (checked), so
+ * the double load came from this harness. Hence: with plugins allowed, only wait (generously); only in restricted mode,
+ * where nothing loads by itself, call setEnable(true). If nothing loads in the end, fail with a clear message.
+ */
+async function waitForPlugin(page, what) {
   const status = await page.evaluate(async (id) => {
     const p = app.plugins;
-    if (!p.isEnabled()) await p.setEnable(true);
-    // The vault lists the plugin as enabled, so Obsidian loads it by itself once plugins are trusted. Loading it a second
-    // time fails ("Attempting to register an existing view type") and leaves a dead instance, so wait before enabling.
-    for (let i = 0; i < 40 && !p.plugins[id]?._loaded; i++) await new Promise((r) => setTimeout(r, 250));
-    if (!p.plugins[id]?._loaded) await p.enablePluginAndSave(id);
+    const wait = async (ok, ms) => {
+      for (let t = 0; t < ms && !ok(); t += 250) await new Promise((r) => setTimeout(r, 250));
+      return ok();
+    };
+    const loaded = () => !!p.plugins[id]?._loaded;
+    const restrictedAtStart = !p.isEnabled();
+    if (restrictedAtStart) {
+      await wait(() => p.isEnabled(), 5_000); // the trust click may still be on its way
+      if (!p.isEnabled()) await p.setEnable(true); // restricted mode off: this loads the enabled plugins
+    }
+    await wait(loaded, 90_000); // a cold start of a slow machine takes well over 10 s
     const pl = p.plugins[id];
     return {
       obsidian: navigator.userAgent.match(/obsidian\/([\d.]+)/)?.[1],
+      restrictedAtStart,
       restrictedMode: !p.isEnabled(),
       loaded: !!pl?._loaded,
       version: pl?.manifest.version,
       recipes: app.vault.getMarkdownFiles().filter((f) => f.path.startsWith("Recipes/")).length,
     };
   }, ID);
-  console.log("status", JSON.stringify(status));
-  if (!status.loaded) throw new Error("plugin did not load");
+  console.log(`status (${what})`, JSON.stringify(status));
+  if (!status.loaded)
+    throw new Error(
+      `plugin did not load (${what}): restricted mode ${status.restrictedMode ? "still on" : "off"}, see dev/e2e/.run/obsidian.log`,
+    );
 }
 
-/** Obsidian 1.15 opens its settings in a popout window on desktop, in a modal on mobile. */
-async function shootObsidianSettings(page, shot, out, tag) {
-  const popout = await page.evaluate(() => !app.isMobile && (app.setting.shouldUsePopout?.() ?? false));
-  const win = popout ? page.context().waitForEvent("page", { timeout: 10000 }) : null;
+/** Obsidian's settings: a popout window on desktop (Obsidian 1.15), a modal on mobile or when popouts are off. */
+async function shootObsidianSettings(page, shot, out, tag, problems) {
+  const ctx = page.context();
+  const before = new Set(ctx.pages());
   await page.evaluate((id) => {
     app.setting.open();
     app.setting.openTabById(id);
   }, ID);
-  if (!win) {
-    await page.waitForTimeout(800);
-    await shot("obsidian-settings-tab");
+  // Whichever shows up first: a new window (popout) or the modal in the main window. No guessing beforehand.
+  let popout = null;
+  let modal = false;
+  for (let i = 0; i < 40 && !popout && !modal; i++) {
+    popout = ctx.pages().find((p) => !before.has(p) && !p.isClosed()) ?? null;
+    modal = await page
+      .locator(".modal.mod-settings")
+      .first()
+      .isVisible()
+      .catch(() => false);
+    if (!popout && !modal) await page.waitForTimeout(250);
+  }
+  if (!popout && !modal) {
+    // No settings shot at all: a shot of the main window under this name would pass for one.
+    problems.push(`${tag}: Obsidian settings: neither a popout window nor a modal appeared`);
     return;
   }
-  const w = await win;
-  await w.waitForLoadState();
-  // Headless windows start tiny; give the popout the size Obsidian asks for.
-  await w.setViewportSize({ width: 1000, height: 800 });
-  await w.waitForSelector(".setting-item", { timeout: 10000 }).catch(() => {});
-  await w.waitForTimeout(1000);
+  const target = popout ?? page;
+  if (popout) {
+    await popout.waitForLoadState().catch(() => {});
+    // Headless windows start tiny; give the popout the size Obsidian asks for.
+    await popout.setViewportSize({ width: 1000, height: 800 }).catch((e) => {
+      problems.push(`${tag}: Obsidian settings: popout resize failed: ${e.message}`);
+    });
+  }
+  const rows = target.locator(popout ? ".setting-item" : ".modal.mod-settings .setting-item");
+  try {
+    await rows.first().waitFor({ state: "visible", timeout: 15000 });
+  } catch {
+    problems.push(`${tag}: Obsidian settings: no .setting-item became visible in the ${popout ? "popout" : "modal"}`);
+    return;
+  }
+  await target.waitForTimeout(1000);
+  if (!popout) return shot("obsidian-settings-tab");
+  const size = popout.viewportSize();
+  if (!size || size.width < 600 || size.height < 400)
+    problems.push(`${tag}: Obsidian settings: popout is only ${size?.width}x${size?.height}`);
   const file = path.join(out, `${tag}-obsidian-settings-tab.png`);
-  await w.screenshot({ path: file });
+  await popout.screenshot({ path: file });
   console.log("shot", file, "(popout window)");
 }
 
 /** One round of pages in the current size and theme. The screens themselves are listed in pages.mjs. */
-async function round(page, out, tag, lang) {
+async function round(page, out, tag, lang, problems) {
   const ctx = {
     page,
     view: VIEW,
@@ -100,7 +157,7 @@ async function round(page, out, tag, lang) {
     await page.waitForTimeout(200);
   }
   await shootEditor(ctx, openPage, recipesFor(lang).groups);
-  await shootObsidianSettings(page, ctx.shot, out, tag);
+  await shootObsidianSettings(page, ctx.shot, out, tag, problems);
   await page.evaluate(() => app.setting?.close());
   await page.waitForTimeout(800);
 }
@@ -117,6 +174,7 @@ export async function shoot({ port, outDir, lang }) {
     .find((p) => p.url().startsWith("app://obsidian.md"));
   if (!page) throw new Error("no Obsidian window");
   const errors = [];
+  const problems = []; // harness failures (a missing window, an empty settings tab): they fail the run like console errors
   page.on("console", (m) => {
     if (m.type() !== "error") return;
     const loc = m.location();
@@ -125,40 +183,41 @@ export async function shoot({ port, outDir, lang }) {
   page.on("pageerror", (e) => errors.push({ text: String(e), where: "pageerror", stack: e.stack ?? "" }));
 
   await ready(page, lang);
-  await enablePlugin(page);
+  await waitForPlugin(page, "start");
 
   // Desktop, light and dark.
   await page.setViewportSize({ width: 1400, height: 900 });
   await page.evaluate(() => app.changeTheme("moonstone"));
-  await round(page, out, "desktop-light", lang);
+  await round(page, out, "desktop-light", lang, problems);
   await page.evaluate(() => app.changeTheme("obsidian"));
-  await round(page, out, "desktop-dark", lang);
+  await round(page, out, "desktop-dark", lang, problems);
 
   // Phone-like: Obsidian's own mobile emulation (mobile CSS classes, Platform.isMobile = true after reload) at 390 px.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => app.emulateMobile(true)); // reloads the app window
   await page.waitForTimeout(1500);
   await ready(page, lang);
+  await waitForPlugin(page, "after the mobile reload");
   await page.evaluate(() => app.changeTheme("moonstone"));
-  const mobile = await page.evaluate(
-    (id) => ({
-      isMobile: app.isMobile,
-      bodyPhone: document.body.classList.contains("is-phone"),
-      loaded: !!app.plugins.plugins[id]?._loaded,
-    }),
-    ID,
-  );
+  const mobile = await page.evaluate(() => ({
+    isMobile: app.isMobile,
+    bodyPhone: document.body.classList.contains("is-phone"),
+  }));
+  if (!mobile.isMobile) problems.push("mobile emulation did not switch on");
   console.log("mobile", JSON.stringify(mobile));
   await page.waitForTimeout(1500);
-  await round(page, out, "phone-light", lang);
+  await round(page, out, "phone-light", lang, problems);
   await page.evaluate(() => app.changeTheme("obsidian"));
-  await round(page, out, "phone-dark", lang);
+  await round(page, out, "phone-dark", lang, problems);
   await page.evaluate(() => app.emulateMobile(false)); // leave the user data clean
 
   const failures = errors.filter((e) => !isIgnoredError(e));
   for (const e of failures)
     console.error(`${isPluginError(e) ? "plugin error" : "console error"}: ${e.text} ${e.where}`);
-  console.log(`console errors: ${errors.length} (${failures.length} not ignored)`);
+  for (const m of problems) console.error(`harness problem: ${m}`);
+  console.log(
+    `console errors: ${errors.length} (${failures.length} not ignored), harness problems: ${problems.length}`,
+  );
   await browser.close(); // only ends the CDP session; run.mjs stops the Obsidian process it started
-  return { failed: failures.length };
+  return { failed: failures.length + problems.length };
 }

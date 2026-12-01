@@ -102,7 +102,16 @@ describe("navigation", () => {
 
 describe("every setting is in the view", () => {
   it("each definition is drawn in its category (or its guided change is), with all dependent rows shown", async () => {
-    const store = fakeStore({ jobs: [{ id: "j" } as never], aiPreset: "other" }, { claude: true, github: false });
+    // OpenAI's address under "Other": its rows (provider) and the rows for pictures of the own AI both apply.
+    const store = fakeStore(
+      {
+        jobs: [{ id: "j" } as never],
+        aiPreset: "other",
+        aiProvider: "openai",
+        aiEndpoint: "https://api.openai.com/v1",
+      },
+      { claude: true, github: false },
+    );
     await mount(store);
     for (const c of CATEGORIES) {
       await openCategory(c.id);

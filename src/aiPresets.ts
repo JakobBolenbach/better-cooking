@@ -17,6 +17,18 @@ export interface AiPreset {
   needsKey: boolean;
   /** Where to get the key (or, for a local server, where to get the program). Opened only when the user clicks. */
   url?: string;
+  /** Present when the provider's images endpoint can make a picture for a recipe (ADR 0013); a preset without it cannot. */
+  image?: ImageSupport;
+}
+
+/** What a preset needs to ask for a picture on `{address}/images/generations` (src/aiImage.ts). */
+export interface ImageSupport {
+  /** A suggested model; the setting "Image model" can replace it. */
+  model: string;
+  /** `openai`: size, quality and format are sent; `gemini`: only model, prompt and the answer format (its compatibility layer rejects the rest). */
+  style: "openai" | "gemini";
+  /** About what one picture costs, in cents (lowest and highest; equal for one number): the question names it in the user's language. */
+  cents: readonly [number, number];
 }
 
 export const OTHER_PRESET = "other";
@@ -30,6 +42,7 @@ export const AI_PRESETS: AiPreset[] = [
     model: "gpt-6-luna",
     needsKey: true,
     url: "https://platform.openai.com/api-keys",
+    image: { model: "gpt-image-2", style: "openai", cents: [1, 4] },
   },
   {
     id: "anthropic",
@@ -48,6 +61,7 @@ export const AI_PRESETS: AiPreset[] = [
     model: "gemini-3.5-flash-lite",
     needsKey: true,
     url: "https://aistudio.google.com/apikey",
+    image: { model: "gemini-2.5-flash-image", style: "gemini", cents: [4, 4] },
   },
   {
     id: "mistral",
@@ -142,13 +156,21 @@ export function aiKeyNeeded(s: { aiProvider: AiProvider; aiEndpoint: string }): 
   return p.id === OTHER_PRESET ? !(s.aiProvider === "openai" && !!s.aiEndpoint.trim()) : p.needsKey;
 }
 
+/**
+ * The picture settings a provider change starts over with (ADR 0013): the consent was given for one provider's price and
+ * the image model belongs to its images endpoint, so neither carries over. The empty model means "the preset's own".
+ */
+export const PICTURE_RESET = { aiPictures: "ask", aiImageModel: "", aiPicturesFor: "" } as const;
+
 /** The settings a preset fills. "Other" changes nothing but the choice (the user's own values stay). */
 export function presetSettings(
   p: AiPreset,
-): { aiPreset: string } | { aiPreset: string; aiProvider: AiProvider; aiEndpoint: string; aiModel: string } {
+):
+  | { aiPreset: string }
+  | ({ aiPreset: string; aiProvider: AiProvider; aiEndpoint: string; aiModel: string } & typeof PICTURE_RESET) {
   return p.id === OTHER_PRESET
     ? { aiPreset: p.id }
-    : { aiPreset: p.id, aiProvider: p.provider, aiEndpoint: p.endpoint, aiModel: p.model };
+    : { aiPreset: p.id, aiProvider: p.provider, aiEndpoint: p.endpoint, aiModel: p.model, ...PICTURE_RESET };
 }
 
 /** Every address a preset can reach (for the README's list of network use). */

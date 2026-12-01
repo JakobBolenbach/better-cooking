@@ -160,6 +160,10 @@ function recipeProps({ v, s, p }: Ctx) {
       ? {
           suggest: (items: string[], given: string[]) => p.suggestRecipes(items, given),
           save: (idea: Idea) => p.saveIdea(idea),
+          picture: {
+            question: () => p.pictureQuestion(),
+            answer: (on: boolean) => p.answerPictures(on),
+          },
         }
       : undefined,
     onTranslate: async (path: string, language: string) => {
