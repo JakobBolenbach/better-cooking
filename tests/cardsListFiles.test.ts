@@ -50,6 +50,7 @@ function setup(existing: Record<string, string>, o: Setup = {}) {
     app: plugin.app as never,
     noteLang: plugin.noteLang,
     lists,
+    own: () => plugin.settings.cardsNote,
     pin: (cardsNote) => save({ cardsNote }),
   });
   return { ...v, lists, plugin, save, cards };
@@ -176,5 +177,48 @@ describe("the plugin makes the note", () => {
     const r = setup({ "Loyalty cards.md": "Mine\n" });
     await r.cards.openNote();
     expect(r.texts.get("Loyalty cards.md")).toBe("Mine\n");
+  });
+
+  it("pins on every write while no path is set: delete the last card, then add a new one, in the same note", async () => {
+    const r = setup({ "Loyalty cards.md": CARD });
+    await r.lists.settle();
+    const [shop] = readCards(await r.cards.readText());
+    const gone = await r.cards.edit({ kind: "remove", before: shop });
+    expect(gone?.result).toBe("ok");
+    expect(r.plugin.settings.cardsNote).toBe("Loyalty cards.md");
+    // The note has no card now; without the pin it would no longer be taken for the cards note.
+    await r.lists.settle();
+    await r.cards.edit({ kind: "save", card: { name: "Neu", number: "7", type: "", photo: "" } });
+    expect([...r.texts.keys()]).toEqual(["Loyalty cards.md"]);
+    expect(readCards(r.texts.get("Loyalty cards.md")!).map((c) => c.name)).toEqual(["Neu"]);
+  });
+
+  it("does not pin a set path again, nor anything for a refused change", async () => {
+    const own = setup({ "Meine.md": CARD }, { own: "Meine.md" });
+    await own.cards.edit({ kind: "save", card: { name: "B", number: "2", type: "", photo: "" } });
+    expect(own.save).not.toHaveBeenCalled();
+    const r = setup({ "Loyalty cards.md": CARD });
+    await r.lists.settle();
+    const [shop] = readCards(await r.cards.readText());
+    r.texts.set("Loyalty cards.md", CARD.replace("4006381333931", "4006381333948"));
+    const refused = await r.cards.edit({ kind: "save", card: { ...shop, number: "5" }, before: shop });
+    expect(refused?.result).toBe("conflict");
+    expect(r.save).not.toHaveBeenCalled();
+  });
+
+  it("creates and pins nothing for a card the dialog knew when the note is not there", async () => {
+    const r = setup({});
+    const card = { name: "Weg", number: "1", type: "" as const, photo: "", index: 0, sig: "x", extra: 0 };
+    const done = await r.cards.edit({ kind: "save", card, before: card });
+    expect(done?.result).toBe("conflict");
+    expect(r.texts.size).toBe(0);
+    expect(r.save).not.toHaveBeenCalled();
+  });
+
+  it("opening the note pins it also when it exists and no path is set", async () => {
+    const r = setup({ "Loyalty cards.md": CARD });
+    await r.lists.settle();
+    await r.cards.openNote();
+    expect(r.save).toHaveBeenCalledWith({ cardsNote: "Loyalty cards.md" });
   });
 });

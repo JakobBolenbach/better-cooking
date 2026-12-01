@@ -32,7 +32,7 @@ describe("the cards note as a list note", () => {
     expect(
       defaultMatches(["loyalty cards.MD", "Kundenkarten.md", "x/Loyalty cards.md", "Karten.md"], "cardsNote"),
     ).toEqual(["loyalty cards.MD", "Kundenkarten.md"]);
-    expect(countListEntries("cardsNote", "# Kundenkarten\n\n## A\n- Nummer: 1\n\n## B\n### no\n")).toBe(1);
+    expect(countListEntries("cardsNote", "# Kundenkarten\n\n## A\n- Nummer: 1\n\n## B\n### no\n")).toBe(2);
     expect(countListEntries("cardsNote", "# Kundenkarten\n\nIdeen\n")).toBe(0);
   });
 });

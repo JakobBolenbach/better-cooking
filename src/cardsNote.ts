@@ -172,13 +172,9 @@ export function readCards(text: string): CardEntry[] {
     .map((s) => entryOf(lines, s));
 }
 
-/** How many sections have a number, type or photo line: a note with none of them is no cards note (a default name alone proves nothing). */
+/** How many cards the note has: the same sections `readCards` reads (a `## Name` section is a card, also without lines of its own). A note with none is no cards note. */
 export function countCards(text: string): number {
-  const lines = lineList(text);
-  return cardSections(lines).filter((s) => {
-    const f = ownLines(lines, s);
-    return f.number !== undefined || f.type !== undefined || f.photo !== undefined;
-  }).length;
+  return cardSections(lineList(text)).filter((s) => s.name).length;
 }
 
 export type CardEdit =

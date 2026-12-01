@@ -102,11 +102,13 @@ describe("readCards", () => {
 });
 
 describe("countCards", () => {
-  it("counts sections with a number, type or photo line only", () => {
+  it("counts the sections readCards reads, also a card with a name only", () => {
     expect(countCards(NOTE)).toBe(3);
-    expect(countCards("# Kundenkarten\n\n## Ideen\nirgendwas\n")).toBe(0);
+    expect(countCards("# Kundenkarten\n\n## Ideen\nirgendwas\n")).toBe(1);
+    expect(countCards("# Kundenkarten\n\nIdeen\n### Unterpunkt\n")).toBe(0);
+    expect(readCards("# Kundenkarten\n\n## Ideen\nirgendwas\n")).toHaveLength(1);
     expect(countCards("## Nur Foto\n![[a.png]]\n")).toBe(1);
-    expect(countCards("## Notiz\n![[Andere Notiz]]\n")).toBe(0);
+    expect(countCards("## Notiz\n![[Andere Notiz]]\n")).toBe(1);
   });
 });
 

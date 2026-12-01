@@ -68,6 +68,7 @@ export default class BetterCookingPlugin extends Plugin {
     app: this.app,
     noteLang: () => this.noteLang(),
     lists: this.lists,
+    own: () => this.settings.cardsNote,
     pin: (cardsNote) => this.save({ cardsNote }),
   });
   /** "Fetch again" on the recipe page (issue #63). */

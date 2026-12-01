@@ -45,7 +45,9 @@ export interface CardsHost {
   app: App;
   noteLang: () => NoteLang;
   lists: Pick<ListFiles, "settle" | "cardsPath">;
-  /** Stores the path of the note in the settings (a note under a name that is no default is only found that way). */
+  /** The path the user (or an earlier write) set; empty: the note is found automatically. */
+  own: () => string;
+  /** Stores the path of the note in the settings. */
   pin: (path: string) => Promise<void> | void;
 }
 
@@ -82,15 +84,18 @@ export class CardsService {
     const lang = this.host.noteLang();
     // Only saving creates the note; removing from a note that is not there has nothing to do.
     if (edit.kind === "remove" && !findFile(this.app.vault, path)) return { text: "", result: "ok" };
+    // A card the dialog knew is not in a note that is not there: nothing is created for it.
+    if (edit.kind === "save" && edit.before && !findFile(this.app.vault, path)) return { text: "", result: "conflict" };
     try {
-      // The plugin pins the note it creates, so it is found again whatever its content (counting only governs adopting other files).
-      if (!findFile(this.app.vault, path)) await this.host.pin(path);
       let result: CardResult = "ok";
       const text = await changeNote(this.app.vault, path, (before) => {
         const r = applyCardEdit(before, edit, lang, NOTE_WORDS[lang].cardsNote);
         result = r.result;
         return r.text;
       });
+      // Every write pins the note while no path is set, so it is found again whatever its content or name (counting only governs
+      // adopting other files). Nothing is pinned for a change that was refused.
+      if (result === "ok") await this.pinAuto(path);
       return { text, result };
     } catch (e) {
       new Notice(tr("cardsFailed", { error: errorText(e) }));
@@ -150,14 +155,19 @@ export class CardsService {
     return file instanceof TFile && imageTarget(file.path) ? this.app.vault.getResourcePath(file) : null;
   }
 
+  /** Stores the path of the note in use, unless a path is set already. */
+  private async pinAuto(path: string): Promise<void> {
+    if (!this.host.own().trim()) await this.host.pin(path);
+  }
+
   /** The note itself, for power users (created with its title if missing). */
   async openNote(): Promise<void> {
     await this.host.lists.settle();
     const path = this.path();
     // Created only if it is still missing when the write happens: a note that appeared meanwhile is never overwritten. A new note is
     // pinned at once, so another click opens it again instead of making one more.
-    if (!findFile(this.app.vault, path)) await this.host.pin(path);
     await changeNote(this.app.vault, path, (t) => t || this.heading);
+    await this.pinAuto(path);
     const file = findFile(this.app.vault, path);
     if (file) await this.app.workspace.getLeaf("tab").openFile(file);
   }
