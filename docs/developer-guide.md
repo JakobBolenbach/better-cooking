@@ -260,7 +260,7 @@ The remaining pre-listing tasks (public repository, branch protection, private v
 | **Fingerprint**      | The field `import_hash`: a short hash per imported part, used to tell hand edits from imported text.                                                                               |
 | **Hand edit**        | A part of a note whose text differs from its fingerprint. Kept by Fetch again and improvements unless the user chooses "Replace your edit".                                        |
 | **Step ingredients** | The ingredients of one step, written as a `Zutaten:` / `Ingredients:` line below the step (explicit) or guessed from the step's text.                                              |
-| **Read way**         | How a recipe was read (`import_weg` / `import_via`: `page`, `rules`, `ai`, `processor`), shown on the recipe page.                                                                 |
+| **Read way**         | How a recipe was read (`import_weg` / `import_via`: `page`, `rules`, `ai`, `processor`, `suggested`), shown on the recipe page.                                                    |
 | **Failure note**     | A note `Import gescheitert <job id>.md` a processor writes when a job fails, so the plugin can show the reason.                                                                    |
 | **List note**        | The Markdown note of the shopping list or the meal plan.                                                                                                                           |
 | **ADR**              | Architecture decision record in `docs/adr/`.                                                                                                                                       |

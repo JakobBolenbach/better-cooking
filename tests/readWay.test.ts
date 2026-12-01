@@ -26,7 +26,7 @@ describe("the field", () => {
   it("has a name per note format and a fixed set of values", () => {
     expect(FIELD_PRESETS.de.importVia).toBe("import_weg");
     expect(FIELD_PRESETS.en.importVia).toBe("import_via");
-    expect([...READ_WAYS]).toEqual(["page", "rules", "ai", "processor"]);
+    expect([...READ_WAYS]).toEqual(["page", "rules", "ai", "processor", "suggested"]);
   });
 
   it("reads known values only, in any case", () => {

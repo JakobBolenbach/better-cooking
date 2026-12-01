@@ -193,7 +193,7 @@ export async function suggestWithAi(
   return "error" in r ? { ok: false, message: r.error } : { ok: true, ideas: r.ideas };
 }
 
-/** Asks the AI for the full recipe of one idea and saves it as a new note: no source address, read by the own AI. */
+/** Asks the AI for the full recipe of one idea and saves it as a new note: no source address, `suggested` (ADR 0008). */
 export async function saveIdeaWithAi(
   app: App,
   folder: string,
@@ -207,5 +207,5 @@ export async function saveIdeaWithAi(
   if (!answer.ok) return { status: "fehler", message: answer.message };
   const r = recipeFromAnswer(answer.text, undefined, format.lang);
   if ("error" in r) return { status: "fehler", message: r.error };
-  return saveRecipe(app, folder, r.recipe, { extraProperties, format, fromText: true, via: "ai" });
+  return saveRecipe(app, folder, r.recipe, { extraProperties, format, fromText: true, via: "suggested" });
 }

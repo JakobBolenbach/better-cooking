@@ -81,7 +81,7 @@ describe("saveIdeaWithAi", () => {
     expect(body(0).messages[0]).toEqual({ role: "system", content: SAVE_INSTRUCTIONS });
     expect(body(0).messages[1].content).toContain("Title: Cream pasta");
     const o = JSON.parse(saved[0].note) as Record<string, unknown>;
-    expect(o.via).toBe("ai");
+    expect(o.via).toBe("suggested");
     expect(o.source).toBeUndefined();
     expect(o.coverUrl).toBeUndefined();
   });

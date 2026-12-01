@@ -10,22 +10,23 @@ A recipe note can come from four readers that differ in quality, cost and behavi
 
 ## Decision
 
-A frontmatter field `import_weg` (German notes) or `import_via` (English notes), field id `importVia`, an own name is possible. Its value is one of four lower-case words, the same in every language, and only the display is translated:
+A frontmatter field `import_weg` (German notes) or `import_via` (English notes), field id `importVia`, an own name is possible. Its value is one of five lower-case words, the same in every language, and only the display is translated:
 
 - `page`: the schema.org data of a recipe website, read in the plugin,
 - `rules`: the offline rules for pasted text or a caption,
 - `ai`: the user's own AI,
-- `processor`: Claude or the GitHub action.
+- `processor`: Claude or the GitHub action,
+- `suggested`: a recipe the own AI invented from a list of ingredients (#249), not read from any source.
 
-Four fixed words, not free text, so a reader can map them to a label and an unknown value is simply not shown (and never overwritten by reading). They name the reader, not the vendor, so a new AI provider changes nothing.
+Five fixed words, not free text, so a reader can map them to a label and an unknown value is simply not shown (and never overwritten by reading). They name the reader, not the vendor, so a new AI provider changes nothing.
 
-**Written** by the plugin in every note it creates: website, pasted text, caption, own AI, a first version (the way that made it), a translation (always `ai`: the own AI produced the text) and a proposal saved as a recipe (`processor`). **Updated** in an existing note by "Fetch again", "Fetch again with a hint" and an applied improvement (`processor`), but only when that run takes at least one recipe part or the image from the new reading. The value is therefore that of the last reading that wrote content; a run that changes nothing, or whose parts are all kept, leaves it as it is. Reading never changes a note; only writing it replaces the field.
+**Written** by the plugin in every note it creates: website, pasted text, caption, own AI, a first version (the way that made it), a translation (always `ai`: the own AI produced the text) and a proposal saved as a recipe (`processor`) and an idea of the own AI saved as a recipe (`suggested`, no source address). **Updated** in an existing note by "Fetch again", "Fetch again with a hint" and an applied improvement (`processor`), but only when that run takes at least one recipe part or the image from the new reading. The value is therefore that of the last reading that wrote content; a run that changes nothing, or whose parts are all kept, leaves it as it is. Reading never changes a note; only writing it replaces the field.
 
 **Not part of the fingerprint** (ADR 0006): it is not an imported part, and changing it is no hand edit. The recipe editor leaves it as it is.
 
 **Processors** may write `import_weg: processor`, but do not have to. A note with a job ID (`auftrag`) and neither the field nor `import_hash` counts as `processor` when it is shown: every import of the plugin since 0.9 has the fingerprint and no processor writes it, so such a note comes from a routine that does not write the field. No routine has to change and the import contract stays as it is, except for one optional line. Remaining cases show nothing, on purpose (better nothing than something wrong): notes from before 0.9 without the field, notes of the plugin that got a job ID later (feedback, a retry; they have the fingerprint), and notes whose field has an unknown value.
 
-**Shown** on the recipe page in the line with author and source, quietly: "Read without AI (recipe data of the page)", "Read without AI (recognised from the text)", "Read with your AI", "Read by Claude or GitHub"; a translation with `ai` says "Translated with your AI" (no value of its own: the note has `translation_of`).
+**Shown** on the recipe page in the line with author and source, quietly: "Read without AI (recipe data of the page)", "Read without AI (recognised from the text)", "Read with your AI", "Read by Claude or GitHub", "Suggested by your AI"; a translation with `ai` says "Translated with your AI" (no value of its own: the note has `translation_of`).
 
 ## Consequences
 
@@ -42,3 +43,5 @@ Four fixed words, not free text, so a reader can map them to a label and an unkn
 - Free text from the reader (a model name, a host): not comparable, and needs a place in the display for every value.
 - A mandatory field for processors: forces every routine to change for a display detail.
 - Deriving the way from `source` and `auftrag` only: cannot tell rules from page data or the own AI from the plugin's rules.
+
+Engineer decision 01.12.2026 (#249): fifth value `suggested` for recipes the own AI invented, to be confirmed by the owner.

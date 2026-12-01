@@ -51,6 +51,7 @@ export const de = {
   readAi: "Gelesen mit deiner KI",
   readTranslated: "Übersetzt mit deiner KI",
   readProcessor: "Gelesen von Claude oder GitHub",
+  readSuggested: "Von deiner KI vorgeschlagen",
   // search fields
   fieldTitle: "Titel",
   fieldCategory: "Kategorie",
