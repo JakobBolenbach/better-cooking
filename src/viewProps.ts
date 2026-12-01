@@ -126,6 +126,7 @@ function recipeProps({ v, s, p }: Ctx) {
       if (r) void p.lists.addToShoppingList([{ recipe: r, factor, skipped: skip }], s.recipes);
     },
     canTranslate: p.aiAvailable(),
+    cookRead: p.aiAvailable() ? (text: string) => p.readHave(text) : undefined,
     onTranslate: async (path: string, language: string) => {
       const r = s.recipes.find((x) => x.path === path);
       return r ? p.translateRecipe(r, language) : { ok: false };

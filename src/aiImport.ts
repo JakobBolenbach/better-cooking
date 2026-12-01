@@ -12,6 +12,7 @@ import { feedbackPrompt, type FeedbackRequest } from "./feedback";
 import { testOutcome, testPrecheck, testRequest, testUnreachable, type TestResult } from "./aiTest";
 import type { KeyUse } from "./aiKeyBinding";
 import { tr } from "./i18n";
+import { HAVE_INSTRUCTIONS, haveFromAnswer, haveMaterial } from "./haveAi";
 import { errorText } from "./failedText";
 
 export interface AiSource {
@@ -156,4 +157,16 @@ export async function translateWithAi(
     language: language.trim(),
     via: "ai",
   });
+}
+
+/** "What can I cook?" (#249): the ingredients on hand named in a typed or dictated text, read by the own AI. Only on a click. */
+export async function haveWithAi(
+  ai: AiSettings,
+  key: string | null,
+  text: string,
+): Promise<{ ok: true; items: string[] } | { ok: false; message: string }> {
+  const answer = await ask(ai, key, haveMaterial(text), HAVE_INSTRUCTIONS);
+  if (!answer.ok) return answer;
+  const r = haveFromAnswer(answer.text);
+  return "error" in r ? { ok: false, message: r.error } : { ok: true, items: r.items };
 }

@@ -2888,6 +2888,71 @@ settings:
 .rz-da .rz-da-zahl:empty {
   margin: 0;
 }
+/* What was understood (#249): the items as chips with a cross, the button for the own AI and its error. */
+.rz-da .rz-da-verstanden {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 0 0;
+}
+.rz-da .rz-da-verstanden-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--k-tinte-weich);
+}
+.rz-da-chips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+.rz-da-chip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  border: 1px solid var(--k-linie-stark);
+  border-radius: 999px;
+  background: var(--k-flaeche);
+  color: var(--k-tinte);
+  font-size: 14px;
+  font-weight: 600;
+  padding-left: 12px;
+}
+.rz-da-chip > span {
+  overflow-wrap: anywhere;
+}
+.rz-root .rz-da-chip button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  min-height: 32px;
+  border-radius: 999px;
+  color: var(--k-tinte-weich);
+}
+.rz-root .rz-da-chip button:hover {
+  color: var(--k-akzent);
+}
+.rz-da .rz-da-ki {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 14px 0 0;
+  font-size: 13px;
+}
+.rz-da .rz-da-fehler {
+  margin: 10px 0 0;
+  padding: 8px 12px;
+  border-radius: var(--k-r-m);
+  background: var(--k-warn-zart);
+  color: var(--k-warn-tinte);
+  font-size: 14px;
+}
 .rz-da-liste {
   list-style: none;
   margin: 0;

@@ -15,7 +15,7 @@ import type { Category } from "../settingsCategories";
 import type { ShoppingUi } from "./shoppingUi";
 import { SetupPage, type SetupPageProps } from "./setupPage";
 import { SettingsPage } from "./settingsPage";
-import { CookPage } from "./cookPage";
+import { CookPage, type CookRead } from "./cookPage";
 
 /** What the host (Obsidian view or preview) gives the pages: the notes' text, the changes and the notes themselves. */
 export interface SubPageProps {
@@ -45,6 +45,8 @@ export interface SubPageProps {
   onPlanExport: () => void;
   /** A recipe to the shopping list for a factor of its servings, without the lines in `skip` (keys "group-line"). */
   onShop: (path: string, factor: number, skip: string[]) => void;
+  /** "Read with my AI" on the page "What can I cook?" (#249); unset without an own AI. */
+  cookRead?: CookRead;
   /** Plans a recipe on a day for a factor of its servings; `onPage`: from the meal plan page. */
   onPlan: (path: string, date: string, factor: number, onPage?: boolean) => void;
 }
@@ -71,7 +73,9 @@ export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & 
       <SettingsPage {...p.setup} store={p.settings} initial={p.settingsStart} registerBack={p.registerSettingsBack} />
     ) : null;
   if (p.page === "cook")
-    return <CookPage recipes={p.originals} onRecipe={p.onRecipe} onShop={p.onShop} onBack={p.onBack} />;
+    return (
+      <CookPage recipes={p.originals} onRecipe={p.onRecipe} onShop={p.onShop} read={p.cookRead} onBack={p.onBack} />
+    );
   if (p.page === "shopping")
     return (
       <ShoppingPage
