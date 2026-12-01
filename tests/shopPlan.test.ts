@@ -204,7 +204,7 @@ describe("mode chosen", () => {
   });
   it("lists items the chosen stores do not sell with the cheapest store elsewhere, and adds nothing to the total", () => {
     const r = planShopping([milk, bread], [A, B], [price("milch", "a", 1), price("brot", "b", 1.7)], chosen(["a"]));
-    expect(r.best?.missing).toEqual([{ key: "brot", store: "Markt B", price: 1.7 }]);
+    expect(r.best?.missing).toEqual([{ key: "brot", index: 1, store: "Markt B", price: 1.7 }]);
     expect(r.best?.total).toBe(1.6); // 1 EUR + 0.60 trip to A
   });
   it("lists two missing items that the same other store sells", () => {
@@ -212,8 +212,8 @@ describe("mode chosen", () => {
     const p = [price("milch", "a", 1), price("brot", "b", 1.7), price("kaese", "b", 3)];
     const r = planShopping([milk, bread, cheese], [A, B], p, chosen(["a"]));
     expect(r.best?.missing).toEqual([
-      { key: "brot", store: "Markt B", price: 1.7 },
-      { key: "kaese", store: "Markt B", price: 3 },
+      { key: "brot", index: 1, store: "Markt B", price: 1.7 },
+      { key: "kaese", index: 2, store: "Markt B", price: 3 },
     ]);
   });
   it("reports unknown chosen ids", () => {
@@ -274,7 +274,7 @@ describe("mode at most", () => {
     const r = planShopping([milk, bread], shops, p, atMost({ settings: { maxStores: 1 } }));
     // with one store each plan misses an item (A first on the tie); A + B misses nothing
     expect(ids(r)).toEqual(["a"]);
-    expect(r.best?.missing).toEqual([{ key: "brot", store: "Markt B", price: 1.5 }]);
+    expect(r.best?.missing).toEqual([{ key: "brot", index: 1, store: "Markt B", price: 1.5 }]);
     expect(r.extraStoreSaving).toBeNull();
     expect(r.coversMissing).toBe(1);
   });
@@ -352,7 +352,7 @@ describe("mode at most", () => {
   });
   it("lists a missing item nobody sells without store and price, and adds nothing to the total", () => {
     const r = planShopping([milk, bread], [A], [price("milch", "a", 1)], atMost());
-    expect(r.best?.missing).toEqual([{ key: "brot" }]);
+    expect(r.best?.missing).toEqual([{ key: "brot", index: 1 }]);
     expect(r.best?.total).toBe(1 + 0.6);
   });
   it("returns a plan with all items missing when no store sells anything", () => {

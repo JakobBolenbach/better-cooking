@@ -105,6 +105,7 @@ const KIND: Record<string, Key> = {
   count: "shopPlanKindCount",
   other: "shopPlanKindOther",
   unreadable: "shopPlanKindUnreadable",
+  loose: "shopPlanKindLoose",
 };
 
 function unitText(item: string, why: Extract<MissingWhy, { kind: "unit" }>): string {
@@ -112,7 +113,13 @@ function unitText(item: string, why: Extract<MissingWhy, { kind: "unit" }>): str
   const need = why.need === "none" ? tr("shopPlanNeedNone") : why.needText;
   const wantsPiece = why.need === "none" || why.need === "count";
   const wantsMeasure = why.need === "weight" || why.need === "volume";
-  const fix = wantsPiece ? tr("shopPlanFixPiece") : wantsMeasure ? tr("shopPlanFixWeight") : "";
+  const fix = why.have.includes("loose")
+    ? tr("shopPlanFixPack")
+    : wantsPiece
+      ? tr("shopPlanFixPiece")
+      : wantsMeasure
+        ? tr("shopPlanFixWeight")
+        : "";
   return `${tr("shopPlanMissingUnit", { item, have, need })} ${fix}`.trim();
 }
 
@@ -121,6 +128,7 @@ function missingText(m: MissingView): string {
     return tr("shopPlanMissingElsewhere", { item: m.name, price: money(m.elsewhere.price), store: m.elsewhere.store });
   if (m.why?.kind === "unit") return unitText(m.name, m.why);
   if (m.why?.kind === "expired") return tr("shopPlanMissingExpired", { item: m.name });
+  if (m.why?.kind === "appOnly") return tr("shopPlanMissingApp", { item: m.name });
   return tr("shopPlanMissingNone", { item: m.name });
 }
 

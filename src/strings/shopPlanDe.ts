@@ -43,7 +43,7 @@ export const shopPlanDe = {
   setShopOld: "Regulären Preis als alt markieren nach (Tagen)",
   briefShopOld: "Ein regulärer Preis, der länger her ist, wird im Plan als alt markiert.",
   shopSettingBad: "Gib eine gültige Zahl ein.",
-  shopPlanDetourUntick: "Hak ihn ab, um ihn wegzulassen.",
+  shopPlanDetourUntick: "Nimm den Haken weg, um ihn wegzulassen.",
   shopPlanDetourAlso: "{items} gibt es auch bei {store}.",
   shopPlanMissingExpired: "{item}: nur Angebote, die heute nicht gelten",
   shopPlanMissingUnit: "{item}: die Preise gelten {have}, auf der Liste steht {need}.",
@@ -58,9 +58,12 @@ export const shopPlanDe = {
   shopPlanFor: "Preis für {item}",
   shopPlanNeed: "du brauchst {amount}",
   shopPlanOldNoDate: "alter Preis",
-  shopPlanTotalMissingOne: "ohne 1 Artikel ohne Preis",
-  shopPlanTotalMissingMany: "ohne {n} Artikel ohne Preis",
+  shopPlanTotalMissingOne: "ohne 1 Artikel, der nicht im Plan ist",
+  shopPlanTotalMissingMany: "ohne {n} Artikel, die nicht im Plan sind",
   shopPlanEmptyMatch:
     "Für nichts auf deiner Liste gibt es heute einen brauchbaren Preis. Trag auf „Läden & Preise“ Preise ein, die zu den Mengen passen.",
   shopPlanBadToday: "Das heutige Datum ist ungültig, deshalb zählen Angebote nicht.",
+  shopPlanMissingApp: "{item}: nur Preise mit App, und die sind in den Einstellungen ausgeschaltet",
+  shopPlanKindLoose: "nur lose, je kg oder l",
+  shopPlanFixPack: "Trag einen Preis für die Packung ein.",
 };

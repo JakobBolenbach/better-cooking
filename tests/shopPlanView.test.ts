@@ -79,7 +79,7 @@ describe("planView", () => {
   });
 });
 
-// Prices and a list for the amounts, units and general items (H1, M1, M5).
+// Prices and a list for the amounts, units, general items and detours.
 const PH = `## Lidl
 - Distance: 1 km
 
@@ -148,6 +148,53 @@ describe("a general item in the price book", () => {
     expect(v.stores[0].lines).toHaveLength(1);
     expect(v.stores[0].lines[0]).toMatchObject({ label: "Mehl", price: 1.19 });
     expect(missingOf(v, "Dinkelmehl")?.why).toEqual({ kind: "none" });
+  });
+});
+
+describe("a general item as a fallback", () => {
+  it("is used only by a store that has no price of its own for the item", () => {
+    const rows = [
+      "| Lidl | Mehl |  | 1.19 | 1 kg |  |  | 2026-11-20 | manual |",
+      "| Lidl | Weizenmehl |  | 1.59 | 1 kg |  |  | 2026-11-20 | manual |",
+      "| Aldi | Mehl |  | 0.89 | 1 kg |  |  | 2026-11-20 | manual |",
+    ];
+    const v = plan("- [ ] 1 kg Weizenmehl\n", rows, "chosen", ["lidl"]);
+    expect(v.stores[0].lines[0]).toMatchObject({ price: 1.59 });
+    expect(v.stores[0].lines[0].label).toBeUndefined();
+    const both = plan("- [ ] 1 kg Weizenmehl\n", rows, "chosen", ["lidl", "aldi"]);
+    expect(both.stores.find((s) => s.name === "Aldi")?.lines[0]).toMatchObject({ price: 0.89, label: "Mehl" });
+    expect(both.stores.find((s) => s.name === "Lidl")?.lines).toHaveLength(0);
+  });
+  it("never takes a price per kg for a more specific item, only a pack", () => {
+    const v = plan("- [ ] 1 kg Weizenmehl\n", ["| Lidl | Mehl |  | 1.19 | per kg |  |  | 2026-11-20 | manual |"]);
+    expect(v.missing[0].name).toBe("Weizenmehl");
+    expect(v.missing[0].why).toEqual({ kind: "none" });
+  });
+});
+
+describe("a need from a container", () => {
+  it("takes a pack price but not a price per kg", () => {
+    const loose = ["| Lidl | Tomaten |  | 2.50 | per kg |  |  | 2026-11-20 | manual |"];
+    const v = plan("- [ ] 2 Dosen Tomaten (400 g)\n", loose);
+    expect(v.missing[0].why).toMatchObject({ kind: "unit", have: ["loose"] });
+    const w = plan("- [ ] 800 g Tomaten\n", loose);
+    expect(w.stores[0].lines[0].price).toBe(2);
+  });
+});
+
+describe("why, more", () => {
+  it("says when only app prices exist and they are switched off", () => {
+    const input = planInput("- [ ] Milch\n", PH + "| Lidl | Milch |  | 1 | 1 l |  |  | 2026-11-20 | flyer (app) |");
+    const req = { today: "2026-12-01", mode: "atMost" as const, settings: { includeAppOnly: false } };
+    const v = planView(runPlan(input, req), input, req)!;
+    expect(v.missing[0].why).toEqual({ kind: "appOnly" });
+  });
+  it("matches missing items to their rows even when two items share a key", () => {
+    const v = plan("- [ ] 300 g Zwiebeln\n- [ ] 2 Zwiebeln\n", [
+      "| Lidl | Zwiebeln |  | 1.5 | per kg |  |  | 2026-11-20 | manual |",
+    ]);
+    expect(v.missing.map((m) => m.name)).toEqual(["Zwiebeln"]);
+    expect(v.missing[0].why).toMatchObject({ kind: "unit", need: "count", needText: "2" });
   });
 });
 

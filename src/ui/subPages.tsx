@@ -111,9 +111,18 @@ export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & 
         settings={p.settings?.settings() ?? DEFAULTS}
         ui={p.shopPlanUi}
         conflict={
-          p.conflict?.stores && (
-            <ListConflict kind="stores" files={p.conflict.stores} onChoose={(f) => p.onChooseList?.("stores", f)} />
-          )
+          <>
+            {p.conflict?.shopping && (
+              <ListConflict
+                kind="shopping"
+                files={p.conflict.shopping}
+                onChoose={(f) => p.onChooseList?.("shopping", f)}
+              />
+            )}
+            {p.conflict?.stores && (
+              <ListConflict kind="stores" files={p.conflict.stores} onChoose={(f) => p.onChooseList?.("stores", f)} />
+            )}
+          </>
         }
         onStores={() => p.onPage("stores")}
         onBack={p.onLeave}

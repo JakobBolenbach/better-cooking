@@ -11,6 +11,8 @@ export interface ShopItem {
   /** Needed amount and unit: the planner prices it from the price book rows (src/shopAmount.ts); none: one pack. */
   amount?: number;
   unit?: string;
+  /** The amount comes from a container ("2 Dosen"): only pack prices fit, never loose goods. */
+  packOnly?: boolean;
 }
 export interface ShopStore {
   id: string;
@@ -74,6 +76,8 @@ export interface ShopPlan {
 /** An item no store of the plan sells, with the cheapest store and price for the need elsewhere (if any store sells it). */
 export interface MissingItem {
   key: string;
+  /** Position of the item in the list given to the planner. */
+  index: number;
   /** Name of the cheapest store that sells it, among all given stores. */
   store?: string;
   price?: number;

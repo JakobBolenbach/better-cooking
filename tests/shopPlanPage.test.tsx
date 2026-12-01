@@ -51,7 +51,7 @@ describe("page Shopping plan", () => {
     expect(text()).toContain("Buy at Aldi");
     expect(text()).toContain("Buy at Lidl");
     expect(text()).toContain("Total €2.18");
-    expect(text()).toContain("without 1 item without a price");
+    expect(text()).toContain("without 1 item that is not in this plan");
     expect(g.root.querySelector(".rz-sp-fehlt")?.textContent).toContain("Kaviar: no price yet");
   });
 

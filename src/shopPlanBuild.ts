@@ -78,7 +78,7 @@ export function buildPlan(ctx: Context, subset: number[], allowEmpty: boolean): 
   const at = assign(ctx, subset);
   at.forEach((pos, ii) => {
     if (pos >= 0) lines[pos].push(lineOf(items[ii], offers[ii][subset[pos]] as NeedPrice));
-    else missing.push({ key: items[ii].key, ...ctx.elsewhere[ii] });
+    else missing.push({ key: items[ii].key, index: ii, ...ctx.elsewhere[ii] });
   });
   if (!allowEmpty && lines.some((l) => l.length === 0)) return null;
   const planStores: PlanStore[] = subset.map((si, pos) => ({

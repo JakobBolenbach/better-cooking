@@ -2,7 +2,7 @@
 // sizes read, rows of one ingredient bundled), the settings of the plan, the price rows with the ones of a general item for a more
 // specific list item, and one call that plans from the texts of the two notes. Pure, no Obsidian. Tested in tests/shopPlanItems.test.ts.
 
-import { atHome } from "./cookFromHome";
+import { atHomeFrom } from "./cookFromHome";
 import { isContainer, sizeOf, splitWithSize } from "./containerSize";
 import { ingredientKey } from "./ingredientKey";
 import type { Settings } from "./settings";
@@ -17,15 +17,15 @@ import { baseUnit } from "./units";
 const SIZE_AT_END = / \([^()]*\d[^()]*\)$/u;
 
 /** A container with a size ("2 Dosen Tomaten (400 g)") is its content (800 g); one without a size ("2 Dosen") is a count. */
-function sizedItem(item: Item): Pick<Item, "name" | "amount" | "unit"> {
+function sizedItem(item: Item): Pick<Item, "name" | "amount" | "unit"> & { packOnly?: boolean } {
   if (item.amount === undefined || !isContainer(item.unit)) return item;
   const q = splitWithSize(`${item.amount} ${item.unit} ${item.name}`);
   const size = q.size ?? sizeOf(q.rest);
   const pack = size ? parseAmount(size) : null;
   const name = q.rest.replace(SIZE_AT_END, "").trim() || item.name;
   return pack && !pack.loose
-    ? { name, amount: item.amount * pack.size, unit: pack.unit }
-    : { name, amount: item.amount };
+    ? { name, amount: item.amount * pack.size, unit: pack.unit, packOnly: true }
+    : { name, amount: item.amount, packOnly: true };
 }
 
 type Kind = "weight" | "volume" | "count" | "other" | "none";
@@ -45,8 +45,10 @@ function bundle(rows: ShopItem[]): ShopItem[] {
   const add = (kind: string, it: ShopItem, amount?: number, unit?: string) => {
     const k = kind === "other" ? `other:${unit}` : kind;
     const cur = out.get(k);
-    if (cur) cur.amount = (cur.amount ?? 0) + (amount ?? 0);
-    else out.set(k, { ...it, ...(amount !== undefined ? { amount, ...(unit ? { unit } : {}) } : {}) });
+    if (cur) {
+      if (amount !== undefined) cur.amount = (cur.amount ?? 0) + amount;
+      if (it.packOnly) cur.packOnly = true;
+    } else out.set(k, { ...it, ...(amount !== undefined ? { amount, ...(unit ? { unit } : {}) } : {}) });
   };
   const measured = rows.filter((r) => ["weight", "volume", "count"].includes(amountKind(r.amount, r.unit)));
   const pool = measured.length ? measured : rows;
@@ -67,11 +69,12 @@ export function shopItemsFromList(text: string): ShopItem[] {
   for (const line of split(text)) {
     const read = readItemLine(line);
     if (!read || read.checked) continue;
-    const { name, amount, unit } = sizedItem(read);
+    const { name, amount, unit, packOnly } = sizedItem(read);
     if (!name.trim()) continue;
     const key = ingredientKey(name) || name.trim().toLowerCase();
     const item: ShopItem = { key, name: name.trim(), ...(amount !== undefined ? { amount } : {}) };
     if (amount !== undefined && unit) item.unit = unit;
+    if (packOnly) item.packOnly = true;
     byKey.set(key, [...(byKey.get(key) ?? []), item]);
   }
   return [...byKey.values()].flatMap(bundle);
@@ -94,19 +97,21 @@ export interface PlanInput {
 }
 
 /**
- * A price for a general item (Mehl) also counts for a more specific list item the same way the list counts what is at home
- * (src/cookFromHome.ts, when in doubt different: Weizenmehl yes, Dinkelmehl no); the copy says which price it is.
+ * A price for a general item (Mehl) is a fallback for a more specific list item the same way the list counts what is at home
+ * (src/cookFromHome.ts, when in doubt different: Weizenmehl yes, Dinkelmehl no): only packs, only for a store without a price of
+ * its own for the item, and the copy says which price it is.
  */
 function generalPrices(items: ShopItem[], named: { name: string; row: PriceRow }[]): PriceRow[] {
   const out: PriceRow[] = [];
-  const memo = new Map<string, boolean>();
-  for (const it of items)
-    for (const { name, row } of named) {
-      if (row.item === it.key) continue;
-      const k = `${name}\n${it.name}`;
-      if (!memo.has(k)) memo.set(k, atHome([name], it.name));
-      if (memo.get(k)) out.push({ ...row, item: it.key, label: name });
-    }
+  const checks = new Map<string, (name: string) => boolean>();
+  for (const { name, row } of named) {
+    // Loose goods ("per kg") are the price of that item, not of a more specific one.
+    if (parseAmount(row.amount ?? "")?.loose) continue;
+    const covers = checks.get(name) ?? atHomeFrom([name]);
+    checks.set(name, covers);
+    for (const it of items)
+      if (row.item !== it.key && covers(it.name)) out.push({ ...row, item: it.key, label: name, fallback: true });
+  }
   return out;
 }
 

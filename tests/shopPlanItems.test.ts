@@ -134,6 +134,16 @@ describe("one item per ingredient and kind of amount", () => {
     expect(names("- [ ] 2 EL Zucker\n- [ ] 1 TL Zucker\n- [ ] 3 EL Zucker\n")).toEqual(["Zucker|5|EL", "Zucker|1|TL"]);
   });
 
+  it("keeps the amount undefined for two rows without amount", () => {
+    expect(names("- [ ] Mehl\n- [ ] Mehl\n")).toEqual(["Mehl||"]);
+  });
+
+  it("marks a need from a container as pack-only", () => {
+    const [cans] = shopItemsFromList("- [ ] 2 Dosen Tomaten (400 g)\n- [ ] 200 g Tomaten\n");
+    expect(cans).toMatchObject({ amount: 1000, unit: "g", packOnly: true });
+    expect(shopItemsFromList("- [ ] 200 g Tomaten\n")[0].packOnly).toBeUndefined();
+  });
+
   it("keeps different kinds apart", () => {
     expect(names("- [ ] 300 g Zwiebeln\n- [ ] 2 Zwiebeln\n")).toEqual(["Zwiebeln|300|g", "Zwiebeln|2|"]);
   });

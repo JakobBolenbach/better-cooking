@@ -31,6 +31,8 @@ export interface PriceRow {
   /** Price only with the store's app. */
   appOnly?: boolean;
   label?: string;
+  /** A copy of a general item's row for a more specific item: only used by a store that has no usable row of its own for the item. */
+  fallback?: boolean;
 }
 
 /** The settings of the plan; the defaults are the ones of ADR 0012. */
@@ -129,6 +131,8 @@ export const sameBrand = (wanted: string, have: string): boolean => {
 
 export interface PriceWish {
   key: string;
+  /** The need comes from a container ("2 Dosen"): only pack prices fit it, never loose goods ("per kg"). */
+  packOnly?: boolean;
   brand?: string;
   /** Needed amount; none: one pack (loose goods cannot be priced then). */
   amount?: number;
@@ -160,7 +164,7 @@ export function priceForNeed(row: PriceRow, item: PriceWish): number | null {
   const text = row.amount?.trim();
   if (!text) return cents(row.price);
   const pack = parseAmount(text);
-  if (!pack) return null;
+  if (!pack || (pack.loose && item.packOnly)) return null;
   if (item.amount === undefined) return pack.loose ? null : cents(row.price);
   return priceForAmount({ ...pack, price: row.price }, { amount: item.amount, unit: item.unit });
 }
@@ -171,7 +175,10 @@ function qualifies(item: PriceWish, p: PriceRow, s: ShopSettings, today: string)
   return true;
 }
 
-/** The cheapest usable price for the item's need per store id (first one wins on a tie); computed once per item. */
+/**
+ * The cheapest usable price for the item's need per store id (first one wins on a tie); computed once per item. A fallback row (a
+ * general item's price) only counts for a store that has no usable row of its own.
+ */
 export function usablePrices(
   item: PriceWish,
   rows: PriceRow[],
@@ -179,19 +186,24 @@ export function usablePrices(
   today: string,
 ): Map<string, NeedPrice> {
   const best = new Map<string, NeedPrice>();
-  for (const row of rows) {
-    if (!qualifies(item, row, s, today)) continue;
-    const price = priceForNeed(row, item);
-    if (price === null) continue;
-    const cur = best.get(row.store);
-    if (!cur || price < cur.price - EPS)
-      best.set(row.store, {
-        row,
-        price,
-        offer: isOffer(row),
-        old: priceOld(row, today, s.oldAfterDays),
-        packs: packsForNeed(row, item),
-      });
-  }
+  const take = (fallback: boolean) => {
+    const own = new Set(best.keys());
+    for (const row of rows) {
+      if (!!row.fallback !== fallback || (fallback && own.has(row.store)) || !qualifies(item, row, s, today)) continue;
+      const price = priceForNeed(row, item);
+      if (price === null) continue;
+      const cur = best.get(row.store);
+      if (!cur || price < cur.price - EPS)
+        best.set(row.store, {
+          row,
+          price,
+          offer: isOffer(row),
+          old: priceOld(row, today, s.oldAfterDays),
+          packs: packsForNeed(row, item),
+        });
+    }
+  };
+  take(false);
+  take(true);
   return best;
 }

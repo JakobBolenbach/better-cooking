@@ -59,9 +59,12 @@ export const shopPlanEn: Record<keyof typeof shopPlanDe, string> = {
   shopPlanFor: "price for {item}",
   shopPlanNeed: "you need {amount}",
   shopPlanOldNoDate: "old price",
-  shopPlanTotalMissingOne: "without 1 item without a price",
-  shopPlanTotalMissingMany: "without {n} items without a price",
+  shopPlanTotalMissingOne: "without 1 item that is not in this plan",
+  shopPlanTotalMissingMany: "without {n} items that are not in this plan",
   shopPlanEmptyMatch:
     "Nothing on your list has a usable price today. Enter prices that fit the amounts on Stores & prices.",
   shopPlanBadToday: "Today's date is not valid, so offers are ignored.",
+  shopPlanMissingApp: "{item}: only app prices, and they are switched off in the settings",
+  shopPlanKindLoose: "only loose, per kg or l",
+  shopPlanFixPack: "Add a price for the pack.",
 };
