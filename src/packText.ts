@@ -44,7 +44,7 @@ const QUANTITY = new RegExp(
 /** "10er", "10 Stück", "6 St.": a pack of pieces. */
 const PIECES = new RegExp(`(?<![\\p{L}\\d.,])(\\d+)\\s*-?\\s*(?:er(?![\\p{L}])|(?:${PIECE})(?![\\p{L}]))`, "iu");
 const PER_PIECE = new RegExp(`(?:^|[\\s,(])(?:${LEAD}\\s+)?(?:${PIECE})\\s*[),]?(?:\\s|$)`, "iu");
-/** The whole size field says "per kg": goods sold by weight, not a pack. */
+/** The whole size field says "per kg", "je 100 g": goods sold by weight, not a pack. "je 1 kg" is a pack (chains write "je" before packs). */
 const LOOSE = new RegExp(`^(?:${LEAD}\\s*(1000|100|1)?\\s*(kg|kilo|g|l|liter|ml)|(kg|kilo|l|liter))\\.?$`, "iu");
 /** The drained weight is no pack size ("je 670 g, Abtr.-Gew. 360 g"). */
 const DRAINED = /abtr\.?\s*-?\s*gew\.?\s*\d[\d.,]*\s*g/giu;
@@ -62,8 +62,7 @@ function looseText(t: string): string | null {
   if (!m) return null;
   const unit = unitName(m[2] ?? m[3]);
   const n = m[1] ? Number(m[1]) : undefined;
-  if (unit === "kg" || unit === "l") return n === undefined || n === 1 ? `per ${unit}` : null;
-  if (n === 1000) return `per ${unit === "g" ? "kg" : "l"}`;
+  if (unit === "kg" || unit === "l") return n === undefined ? `per ${unit}` : null;
   return n === 100 ? `per 100 ${unit}` : null;
 }
 
@@ -117,12 +116,15 @@ const priceNum = (s: string): number => Number(s.replace(/[.,][–-]$/, "").repl
 /** EUR per kg or l from a price for `qty` of `unit` (g, kg, ml, l). */
 function perBase(price: number, qty: number, unit: string): UnitPrice | null {
   const [base, factor] = baseUnit(unit);
-  if (!(qty > 0) || (base !== "g" && base !== "ml")) return null;
+  if (!(qty > 0) || !(price > 0) || !Number.isFinite(price) || (base !== "g" && base !== "ml")) return null;
   return { kind: base === "g" ? "weight" : "volume", values: [(price * 1000) / (qty * factor)] };
 }
 
 const PER_QTY = new RegExp(`(${NUM})\\s*(kg|g|l|ml)\\s*=\\s*(${PRICE}(?:\\s*/\\s*${PRICE})*)`, "iu");
-const SLASH_UNIT = new RegExp(`(${PRICE})\\s*(?:€|eur(?:o)?)?\\s*/\\s*(${NUM})?\\s*(kg|g|l|ml)(?![\\p{L}])`, "iu");
+const SLASH_UNIT = new RegExp(
+  `(?<![\\d.,/])(${PRICE})\\s*(€|eur(?:o)?)?\\s*/\\s*(${NUM})?\\s*(kg|g|l|ml)(?![\\p{L}])`,
+  "giu",
+);
 const LABELLED = new RegExp(`(?<![\\p{L}])(kg|l)\\s*-\\s*preis\\s*:?\\s*(${PRICE})`, "iu");
 
 /** The unit price in a retailer text ("1 kg = 1.66", "(2,22 EUR/kg)", "3,78 EUR/1 kg", "kg-Preis 3,98", "1kg=3.73/3.31"); null when there is none. */
@@ -137,9 +139,10 @@ export function readUnitPrice(text: string | undefined): UnitPrice | null {
       ? { kind: (parts[0] as UnitPrice).kind, values: parts.map((p) => (p as UnitPrice).values[0]) }
       : null;
   }
-  const slash = SLASH_UNIT.exec(t);
-  if (slash)
-    return perBase(priceNum(slash[1]), slash[2] ? Number(slash[2].replace(",", ".")) : 1, slash[3].toLowerCase());
+  // A whole number without currency is no price: "400/450 g" is a choice of sizes.
+  for (const slash of t.matchAll(SLASH_UNIT))
+    if (slash[2] || /[.,]/.test(slash[1]))
+      return perBase(priceNum(slash[1]), slash[3] ? Number(slash[3].replace(",", ".")) : 1, slash[4].toLowerCase());
   const labelled = LABELLED.exec(t);
   return labelled ? perBase(priceNum(labelled[2]), 1, labelled[1].toLowerCase()) : null;
 }

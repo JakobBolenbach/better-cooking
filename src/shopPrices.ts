@@ -138,6 +138,8 @@ export interface PriceWish {
   /** Needed amount; none: one pack (loose goods cannot be priced then). */
   amount?: number;
   unit?: string;
+  /** Grams of the need (in g) that are pieces counted through typical piece weights: the price is an estimate. */
+  estimatedPart?: number;
 }
 
 /** A usable price for what the item needs. */
@@ -183,7 +185,10 @@ export function priceNeed(row: PriceRow, item: PriceWish, estimate = false): Pri
   if (item.amount === undefined) return pack.loose ? null : { price: cents(row.price) };
   const priced = { ...pack, price: row.price };
   const direct = priceForAmount(priced, { amount: item.amount, unit: item.unit });
-  if (direct !== null) return { price: direct };
+  if (direct !== null) {
+    const total = item.estimatedPart && item.unit === "g" ? item.amount : undefined;
+    return { price: direct, ...(total !== undefined ? { estimated: total } : {}) };
+  }
   const grams = estimate ? estimatedGrams(item) : undefined;
   const price = grams === undefined ? null : priceForAmount(priced, { amount: grams, unit: "g" });
   return price === null ? null : { price, estimated: grams };

@@ -128,4 +128,10 @@ describe("the plan shows the estimate", () => {
     expect(v.stores[0].lines[0].estimated).toBeUndefined();
     expect(v.missing.map((m) => m.name)).toEqual(["Eier"]);
   });
+  it("counts pieces and grams of one ingredient as one need: one net, not two", () => {
+    const v = view("- [ ] 300 g Zwiebeln\n- [ ] 2 Zwiebeln\n");
+    expect(v.stores[0].lines).toHaveLength(1);
+    expect(v.stores[0].lines[0]).toMatchObject({ price: 1.99, estimated: "500 g", packs: { count: 1, pack: "2 kg" } });
+    expect(v.stores[0].sum).toBe(1.99);
+  });
 });

@@ -34,8 +34,11 @@ describe("readPackText", () => {
     ["je 100 ml", "per 100 ml"],
     ["je kg", "per kg"],
     ["pro kg", "per kg"],
-    ["je 1 kg", "per kg"],
-    ["je 1000 g", "per kg"],
+    ["je 1 kg", "1 kg"],
+    ["Nüsse XXL, geröstet | Je 1 kg", "1 kg"],
+    ["je 1000 g", "1000 g"],
+    ["je 1 l", "1 l"],
+    ["je 350 g", "350 g"],
     ["je l", "per l"],
     ["kg", "per kg"],
     ["1 kg", "1 kg"],
@@ -78,6 +81,12 @@ describe("readUnitPrice", () => {
     ["(1,32 EUR/l)", "volume", [1.32]],
     ["Ursprung Italien/Spanien, KL I", null, []],
     ["", null, []],
+    ["je 400/450 g", null, []],
+    ["je 400/450 g Becher, 1 kg = 3,73", "weight", [3.73]],
+    ["1 kg = 0,00", null, []],
+    ["0,00 EUR/kg", null, []],
+    ["1.234,56 EUR/kg", null, []],
+    ["2 EUR/kg", "weight", [2]],
   ];
   it.each(cases)("%s", (text, kind, values) => {
     const r = readUnitPrice(text);
@@ -145,6 +154,15 @@ describe("packAmount: the unit price as a cross-check", () => {
     });
     expect(packAmount("500 g", { price: 2, unitPrice: "1 l = 9" })).toEqual({ amount: "500 g", from: "text" });
     expect(packAmount("500 g", { price: 1.5 })).toEqual({ amount: "500 g", from: "text" });
+  });
+  it("keeps the text size when the unit price is garbage", () => {
+    expect(packAmount("500 g", { price: 1.49, unitPrice: "1 kg = 0,00" })).toEqual({ amount: "500 g", from: "text" });
+    expect(packAmount("500 g", { price: 1.49, unitPrice: "1.234,56 EUR/kg" })).toEqual({
+      amount: "500 g",
+      from: "text",
+    });
+    expect(packAmount("400 g", { price: 1.49, unitPrice: "je 400/450 g" })).toEqual({ amount: "400 g", from: "text" });
+    expect(packAmount(undefined, { price: 1.49, unitPrice: "je 400/450 g" })).toEqual({ from: "none" });
   });
   it("accepts a difference within 5 percent (rounded cents)", () => {
     expect(packAmount("450-g-Packung", { price: 2.19, unitPrice: "(4,87 EUR/kg)" }).from).toBe("text");

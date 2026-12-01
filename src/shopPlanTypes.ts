@@ -13,6 +13,8 @@ export interface ShopItem {
   unit?: string;
   /** The amount comes from a container ("2 Dosen"): only pack prices fit, never loose goods. */
   packOnly?: boolean;
+  /** Grams of `amount` that come from pieces of the same ingredient through typical piece weights (src/pieceWeights.ts). */
+  estimatedPart?: number;
 }
 export interface ShopStore {
   id: string;
