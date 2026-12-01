@@ -392,3 +392,34 @@ describe("what can I cook from a dictated sentence", () => {
     expect(titles("Zwiebelsuppe")).toEqual([]);
   });
 });
+
+describe("trailing fillers are neutral after every gone marker (#279)", () => {
+  it.each([
+    ["I have eggs, butter, the milk is out too", ["eggs", "butter"]],
+    ["I have eggs, butter, the milk is out now", ["eggs", "butter"]],
+    ["I have eggs, butter, the milk is gone now", ["eggs", "butter"]],
+    ["I have eggs, butter, the milk is gone already", ["eggs", "butter"]],
+    ["I have eggs, butter, the milk is empty anymore", ["eggs", "butter"]],
+    ["I have eggs, butter, the milk is out unfortunately", ["eggs", "butter"]],
+    ["I have eggs, butter, the milk is gone completely", ["eggs", "butter"]],
+    ["Ich habe Eier, Butter, die Milch ist weg mir", ["Eier", "Butter"]],
+    ["Ich habe Eier, Butter, die Milch ist aus jetzt", ["Eier", "Butter"]],
+    ["Ich habe Eier, Butter, die Milch ist alle komplett", ["Eier", "Butter"]],
+    ["Ich habe Eier, Butter, die Milch ist alle völlig", ["Eier", "Butter"]],
+    ["Ich habe Eier, Butter, die Milch ist aufgebraucht schon", ["Eier", "Butter"]],
+    ["Ich habe Eier, Butter, die Milch ist leer uns", ["Eier", "Butter"]],
+    ["Ich habe Eier, Butter, Milch fehlt mir jetzt", ["Eier", "Butter"]],
+    ["Ich habe Eier, Butter, Milch fehlt mir schon komplett", ["Eier", "Butter"]],
+    ["Ich habe Eier, Butter, Milch fehlt leider jetzt", ["Eier", "Butter"]],
+    ["Eier sind alle schon", []],
+    ["Eier und Milch sind weg mir", []],
+    ["Eier und Milch fehlen mir jetzt", []],
+    ["Eier und Milch sind out too", []],
+    ["Milk is out too", []],
+    ["Die Milch ist weg jetzt", []],
+    ["Milch fehlt mir jetzt", []],
+    ["Ich habe Reis, Eier sind alle jetzt. Mehl ist weg schon", ["Reis"]],
+  ])("%s", (text, items) => {
+    expect(haveItems(text)).toEqual(items);
+  });
+});

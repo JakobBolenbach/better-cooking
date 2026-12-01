@@ -172,7 +172,7 @@ function closesItself(text: string, at: number): boolean {
   if (at < 0) return false;
   const after = tokensOf(text).slice(at + 1);
   const words = after.map(wordOf).filter(Boolean);
-  return words.length > 0 && (words.every((w) => CLOSERS.has(w)) || nameIn(after.join(" ")) !== "");
+  return words.length > 0 && (words.every((w) => CLOSERS.has(w) || TRAILING.has(w)) || nameIn(after.join(" ")) !== "");
 }
 
 /** "Gone" without a name ("das ist alle", "it's gone"): the last named piece before it, also in an earlier clause. */

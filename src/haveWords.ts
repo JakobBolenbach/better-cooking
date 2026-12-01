@@ -17,7 +17,7 @@ import { EXTRA_UNITS, UNIT_ABBREVIATIONS, UNIT_FORMS } from "./units";
 export const fold = (w: string) => normalize(w.replace(/['’`´]/g, ""));
 export const folded = (...lists: string[][]) => new Set(lists.flat().map(fold));
 
-/** Small words that may follow an `AFTER_END` word ("Eier sind alle leider", "Eier sind alle schon weg"). */
+/** Small words that may follow an `AFTER_END` word ("Eier sind alle leider", "Eier sind alle schon weg", "the milk is out too"). */
 export const TRAILING = folded([
   "leider",
   "schon",
@@ -30,6 +30,17 @@ export const TRAILING = folded([
   "already",
   "anymore",
   "again",
+  "mir",
+  "uns",
+  "komplett",
+  "völlig",
+  "me",
+  "us",
+  "too",
+  "also",
+  "completely",
+  "totally",
+  "unfortunately",
 ]);
 
 /** Words of a sentence about the speaker, not about food: pronouns, verbs, small words. */
