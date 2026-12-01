@@ -54,7 +54,7 @@ const tap = (el: HTMLElement) => act(() => el.click());
 describe("filtering the shopping list by a recipe chip", () => {
   it("shows all lines at first, no chip pressed and no note about a filter", async () => {
     await mount();
-    expect(names()).toEqual(["Mehl", "Bananen", "Hefe", "Spülmittel"]);
+    expect(names()).toEqual(["Bananen", "Mehl", "Hefe", "Spülmittel"]);
     expect(chip("Pizza").getAttribute("aria-pressed")).toBe("false");
     expect(g.root.querySelector(".rz-ek-filter")).toBeNull();
   });
@@ -66,7 +66,7 @@ describe("filtering the shopping list by a recipe chip", () => {
     expect(chip("Pizza").getAttribute("aria-pressed")).toBe("true");
     expect(chip("Banana Bread").getAttribute("aria-pressed")).toBe("false");
     await tap(chip("Banana Bread"));
-    expect(names()).toEqual(["Mehl", "Bananen"]);
+    expect(names()).toEqual(["Bananen", "Mehl"]);
     expect(chip("Pizza").getAttribute("aria-pressed")).toBe("false");
   });
 
@@ -81,6 +81,15 @@ describe("filtering the shopping list by a recipe chip", () => {
     await g.click("Show all");
     expect(names()).toHaveLength(4);
     expect(chip("Pizza").getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("applies in every sort mode", async () => {
+    await mount();
+    await tap(chip("Banana Bread"));
+    await g.click("Z–A");
+    expect(names()).toEqual(["Mehl", "Bananen"]);
+    await g.click("A–Z");
+    expect(names()).toEqual(["Bananen", "Mehl"]);
   });
 
   it("filters the done part as well", async () => {
@@ -117,7 +126,7 @@ describe("filtering the shopping list by a recipe chip", () => {
     await tap(cross("Pizza"));
     await g.click("Remove");
     expect(g.root.querySelector(".rz-ek-filter")).toBeNull();
-    expect(names()).toEqual(["Mehl", "Bananen", "Spülmittel"]);
+    expect(names()).toEqual(["Bananen", "Mehl", "Spülmittel"]);
   });
 });
 
