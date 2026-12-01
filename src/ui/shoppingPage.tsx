@@ -1,10 +1,11 @@
 // Shopping list page (issue #64): the list note shown as a checklist; the note stays the storage.
 // Part of the UI from src/ui/App.tsx (Preact), without Obsidian.
 import type { ComponentChildren } from "preact";
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useMemo, useRef, useState } from "preact/hooks";
 import { shoppingView, type ShoppingEdit } from "../shoppingEdit";
-import { AddField, RecipeBar, ShoppingList } from "./shoppingParts";
-import { activeFilter, filterView } from "../shoppingFilter";
+import { AddField, ShoppingList } from "./shoppingParts";
+import { RecipeBar } from "./recipeBar";
+import { useRecipeFilter } from "./useRecipeFilter";
 import { PageTitle } from "./pageTitle";
 import type { ShoppingUi } from "./shoppingUi";
 import { useShoppingEdits } from "./useShoppingEdits";
@@ -27,18 +28,12 @@ export function ShoppingPage(p: {
   // Asked for here, so it is only worked out while the page is shown (the host keeps the last result).
   const known = p.known?.();
   const view = useMemo(() => shoppingView(p.text, known), [p.text, known, language()]);
-  // Show only one recipe's lines (#248); a recipe that is gone from the list no longer filters.
-  const filter = activeFilter(view, p.ui.filter);
-  const shown = useMemo(() => filterView(view, filter), [view, filter]);
-  useEffect(() => {
-    if (p.ui.filter !== null && filter === null) p.ui.setFilter(null);
-  }, [p.ui.filter, filter]);
+  const { filter, shown } = useRecipeFilter(view, p.ui);
   const [draft, setDraft] = useState("");
   const [showDone, setShowDone] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const edits = useShoppingEdits({
     text: p.text,
-    view,
     shown,
     root,
     ui: p.ui,
@@ -71,6 +66,7 @@ export function ShoppingPage(p: {
       <ShoppingList
         view={shown}
         ui={p.ui}
+        filtered={filter !== null}
         showDone={showDone}
         onShowDone={setShowDone}
         onCheck={edits.check}

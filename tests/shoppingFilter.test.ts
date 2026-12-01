@@ -56,13 +56,23 @@ describe("filterView", () => {
   });
   it("does not change the view it is given", () => {
     const v = view();
+    const before = structuredClone(v);
     filterView(v, "Salad");
-    expect(v.open).toBe(6);
+    expect(v).toEqual(before);
+  });
+  it("is empty of open lines for a recipe that only has done lines", () => {
+    const f = filterView(shoppingView("- [x] 1 Brot · Soup\n- [ ] 2 Eier · Cake\n"), "Soup");
+    expect(f.groups).toEqual([]);
+    expect(f.open).toBe(0);
+    expect(names(f.done)).toEqual(["Brot"]);
   });
 });
 
 describe("activeFilter", () => {
-  it("keeps a recipe of the open lines and drops one that is gone", () => {
+  it("keeps a recipe that has only done lines left", () => {
+    expect(activeFilter(shoppingView("- [x] 1 Brot · Soup\n- [ ] 2 Eier · Cake\n"), "Soup")).toBe("Soup");
+  });
+  it("keeps a recipe of the lines and drops one that is gone", () => {
     expect(activeFilter(view(), "Pizza")).toBe("Pizza");
     expect(activeFilter(view(), "Soup")).toBeNull();
     expect(activeFilter(view(), null)).toBeNull();

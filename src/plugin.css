@@ -3126,9 +3126,6 @@ settings:
   gap: 6px;
   margin-bottom: 14px;
 }
-.rz-root .rz-ek-sortschalter .rz-ek-chip {
-  --rz-pad: 6px 16px;
-}
 .rz-ek-sortschalter .rz-ek-fuer {
   margin-right: 4px;
 }

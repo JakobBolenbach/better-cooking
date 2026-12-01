@@ -23,7 +23,6 @@ const nextRow = (key?: string): Follow["focus"] => (key ? { key } : "title");
 
 export function useShoppingEdits(o: {
   text: string;
-  view: ShoppingView;
   /** The view as shown: only one recipe's lines while filtered (#248). */
   shown: ShoppingView;
   root: RefObject<HTMLElement>;
@@ -35,12 +34,12 @@ export function useShoppingEdits(o: {
   /** Resolves to true when the note changed. */
   onEdit: (edit: ShoppingEdit) => Promise<boolean>;
 }) {
-  const { view, ui } = o;
+  const { ui } = o;
   const draftNow = useRef(o.draft);
   draftNow.current = o.draft;
   const { said, run } = useEditFollow<ShoppingEdit>({
     text: o.text,
-    count: view.open,
+    count: o.shown.open,
     root: o.root,
     target: ".rz-ek-haken",
     onEdit: o.onEdit,
@@ -53,6 +52,8 @@ export function useShoppingEdits(o: {
     said,
     add: async () => {
       const sent = o.draft;
+      // A new line must be seen: adding ends a recipe filter.
+      if (sent.trim()) ui.setFilter(null);
       const changed = await run(
         { kind: "add", text: sent },
         { focus: "field", say: (n) => tr("shoppingAnnounceAdded", { name: sent.trim(), n }) },

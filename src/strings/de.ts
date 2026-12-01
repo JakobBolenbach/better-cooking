@@ -183,6 +183,7 @@ export const de = {
   shoppingRemoveRecipeAsk:
     "Alle Zutaten von „{recipe}“ von der Liste entfernen? Zutaten, die auch andere Rezepte brauchen, verlieren nur die Menge dieses Rezepts; ist sie nicht genau bekannt, bleiben sie mit der vollen Menge auf der Liste.",
   shoppingRemoveRecipeLabel: "Zutaten von {recipe} entfernen",
+  shoppingFilterGroup: "Nur ein Rezept zeigen",
   shoppingFilterOnly: "Nur angezeigt: {recipe}",
   shoppingShowAll: "Alle zeigen",
   shoppingAnnounceDone: "{name} erledigt, {n} offen",

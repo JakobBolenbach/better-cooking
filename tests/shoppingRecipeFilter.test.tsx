@@ -111,13 +111,97 @@ describe("filtering the shopping list by a recipe chip", () => {
 
   it("moves the focus along the rows shown after ticking one", async () => {
     await act(() => render(h(Stateful, { text: NOTE }), g.root));
+    await g.click("Z–A");
+    await tap(chip("Banana Bread"));
+    await act(async () => {
+      g.root.querySelector<HTMLElement>(".rz-ek-haken")!.click();
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    // Shown Z–A: Mehl, Bananen. Mehl ticked: the next line shown is Bananen (unfiltered it would be Hefe).
+    expect(document.activeElement?.closest(".rz-ek-zeile")?.querySelector(".rz-ek-name")?.textContent).toBe("Bananen");
+  });
+
+  it("announces the open lines that are shown", async () => {
+    await act(() => render(h(Stateful, { text: NOTE }), g.root));
     await tap(chip("Pizza"));
     await act(async () => {
       g.root.querySelector<HTMLElement>(".rz-ek-haken")!.click();
       await new Promise((r) => setTimeout(r, 0));
     });
-    // Mehl ticked: the next line shown is Hefe, not Bananen.
-    expect(document.activeElement?.closest(".rz-ek-zeile")?.querySelector(".rz-ek-name")?.textContent).toBe("Hefe");
+    expect(g.root.querySelector('[role="status"]')?.textContent).toContain("1 open");
+  });
+
+  it("hides Remove done items while filtering, because it would remove lines that are not shown", async () => {
+    await mount();
+    expect(g.root.querySelector(".rz-ek-erledigt")?.textContent).toContain("Remove done items");
+    await tap(chip("Banana Bread"));
+    expect(g.root.querySelector(".rz-ek-erledigt")?.textContent).toContain("Done (1)");
+    expect(g.root.querySelector(".rz-ek-erledigt")?.textContent).not.toContain("Remove done items");
+  });
+
+  it("keeps filtering when the last open line of the recipe is ticked, with the way back", async () => {
+    await act(() => render(h(Stateful, { text: NOTE }), g.root));
+    await tap(chip("Banana Bread"));
+    for (let i = 0; i < 2; i++)
+      await act(async () => {
+        g.root.querySelector<HTMLElement>(".rz-ek-haken")!.click();
+        await new Promise((r) => setTimeout(r, 0));
+      });
+    expect(names()).toEqual([]);
+    expect(g.root.querySelector(".rz-ek-fertig")?.textContent).toContain("All done");
+    expect(g.root.querySelector(".rz-ek-filter")?.textContent).toContain("Showing only: Banana Bread");
+    expect(g.root.querySelector(".rz-ek-erledigt")?.textContent).toContain("Done (3)");
+    await g.click("Show all");
+    expect(names()).toEqual(["Hefe", "Spülmittel"]);
+  });
+
+  it("ends when the page is left", async () => {
+    function Switch() {
+      const ui = useShoppingUi();
+      const [on, setOn] = useState(true);
+      return h("div", {}, [
+        h("button", { key: "t", type: "button", onClick: () => setOn(!on) }, "toggle"),
+        on &&
+          h(ShoppingPage, {
+            key: "p",
+            text: NOTE,
+            ui,
+            onEdit: () => Promise.resolve(true),
+            onOpenNote: () => undefined,
+            onBack: () => undefined,
+          }),
+      ]);
+    }
+    await act(() => render(h(Switch, {}), g.root));
+    await tap(chip("Pizza"));
+    expect(names()).toHaveLength(2);
+    await g.click("toggle");
+    await g.click("toggle");
+    expect(names()).toHaveLength(4);
+    expect(g.root.querySelector(".rz-ek-filter")).toBeNull();
+  });
+
+  it("ends when an item is added by hand, so it can be seen", async () => {
+    await act(() => render(h(Stateful, { text: NOTE }), g.root));
+    await tap(chip("Pizza"));
+    const input = g.root.querySelector<HTMLInputElement>(".rz-ek-neu input")!;
+    await act(() => {
+      input.value = "2 Zwiebeln";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => {
+      g.root.querySelector<HTMLElement>('.rz-ek-neu button[type="submit"]')!.click();
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(g.root.querySelector(".rz-ek-filter")).toBeNull();
+    expect(names()).toContain("Zwiebeln");
+  });
+
+  it("puts the focus back on the chip after Show all", async () => {
+    await mount();
+    await tap(chip("Pizza"));
+    await g.click("Show all");
+    expect(document.activeElement).toBe(chip("Pizza"));
   });
 
   it("clears the filter when the recipe's items are removed", async () => {
@@ -133,7 +217,7 @@ describe("filtering the shopping list by a recipe chip", () => {
 describe("the X of a recipe chip", () => {
   it("is its own button with its own name, after the chip in the focus order", async () => {
     await mount();
-    expect(cross("Pizza").getAttribute("aria-label")).toBe("Remove items of Pizza");
+    expect(cross("Pizza").getAttribute("aria-label")).toBe("Remove ingredients of Pizza");
     expect(chip("Pizza").contains(cross("Pizza"))).toBe(false);
     const order = [...g.root.querySelectorAll<HTMLElement>(".rz-ek-chips button")].map(
       (b) => b.dataset.recipe ?? b.textContent,
@@ -141,7 +225,7 @@ describe("the X of a recipe chip", () => {
     expect(order).toEqual(["Banana Bread", "Banana Bread", "Pizza", "Pizza"]);
   });
 
-  it("opens the question without filtering, and cancel keeps everything", async () => {
+  it("opens the question without filtering, and cancel keeps everything and focuses the X again", async () => {
     await mount();
     await tap(cross("Pizza"));
     expect(g.root.querySelector("#rz-ek-frage")?.textContent).toContain("Pizza");
@@ -149,6 +233,7 @@ describe("the X of a recipe chip", () => {
     expect(cross("Pizza").getAttribute("aria-expanded")).toBe("true");
     await g.click("Cancel");
     expect(g.root.querySelector("#rz-ek-frage")).toBeNull();
+    expect(document.activeElement).toBe(cross("Pizza"));
   });
 
   it("removes the recipe's items after the question is confirmed", async () => {
@@ -157,6 +242,11 @@ describe("the X of a recipe chip", () => {
     await tap(cross("Pizza"));
     await g.click("Remove");
     expect(onEdit).toHaveBeenCalledWith(expect.objectContaining({ kind: "removeRecipe", recipe: "Pizza" }));
+  });
+
+  it("sits in a named group of chips", async () => {
+    await mount();
+    expect(g.root.querySelector('[role="group"][aria-label="Show only one recipe"] .rz-ek-chips')).not.toBeNull();
   });
 
   it("has a German name", async () => {

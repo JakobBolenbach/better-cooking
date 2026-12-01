@@ -177,7 +177,8 @@ export const en: Record<Key, string> = {
   shoppingFor: "For:",
   shoppingRemoveRecipeAsk:
     "Remove all ingredients of “{recipe}” from the list? Ingredients other recipes need too lose only this recipe’s amount; where it is not known exactly, they stay with their full amount.",
-  shoppingRemoveRecipeLabel: "Remove items of {recipe}",
+  shoppingRemoveRecipeLabel: "Remove ingredients of {recipe}",
+  shoppingFilterGroup: "Show only one recipe",
   shoppingFilterOnly: "Showing only: {recipe}",
   shoppingShowAll: "Show all",
   shoppingAnnounceDone: "{name} done, {n} open",
