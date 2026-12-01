@@ -4,16 +4,18 @@
 // found again by what the page saw (`raw`, `nth`, the old values): when the note moved on, nothing is written and the result says why
 // (`notFound`, `clash`) instead of changing the wrong thing. All typed text is defused like imported text, pipes in cells are escaped,
 // dates are written as YYYY-MM-DD. The language written is the one the note already has (headers, labels, title), the device's only for
-// a note that shows none. Pure, no Obsidian. Tested in tests/storesEdit.test.ts.
+// a note that shows none. The product choices table is written by src/productChoices.ts (a renamed or removed store takes its rows along). Pure, no Obsidian. Tested in tests/storesEdit.test.ts.
 
 import { parseDateInput } from "./dates";
-import { withEndings } from "./lineEndings";
 import { oneLine, unescapeLead } from "./lineEscape";
 import type { NoteLang } from "./noteFormat";
+import { editLines, insertBlock, type EditReason, type EditResult } from "./noteEdit";
+import { removeStoreChoices, renameStoreChoices } from "./productChoices";
 import { parseAmount } from "./shopAmount";
 import { foldName } from "./shopPrices";
 import { SECTION, cleanStoreName } from "./shopping";
 import {
+  CHOICE_HEADINGS,
   COLUMNS,
   HEADERS,
   LABELS,
@@ -34,16 +36,7 @@ import {
 } from "./storesCells";
 import type { Column, PriceFields } from "./storesCells";
 import { sectionEnd } from "./noteSections";
-import {
-  detectNoteLang,
-  fenced,
-  fieldsOf,
-  linesOf,
-  locateTable,
-  parseStoresNote,
-  storeId,
-  storeSections as sectionsOf,
-} from "./storesNote";
+import { fenced, fieldsOf, locateTable, parseStoresNote, storeId, storeSections as sectionsOf } from "./storesNote";
 import type { Table } from "./storesNote";
 
 /** A value the page changes: what it saw (`from`) and what it wants (`to`). The write only happens when the note still says `from`. */
@@ -55,18 +48,13 @@ export interface Change<T> {
 export type StoresEdit =
   /** Adds a store (no `was`) or changes the one named `was`; only the fields given are changed, an empty place or no km removes that line. */
   | { kind: "saveStore"; name: string; was?: string; place?: Change<string>; km?: Change<number | undefined> }
-  /** Removes the store's price rows and its section; lines of the user in the section stay (with the heading). */
+  /** Removes the store's price rows and product choices and its section; lines of the user in the section stay (with the heading). */
   | { kind: "removeStore"; name: string }
   | { kind: "addPrice"; fields: PriceFields }
   | { kind: "editPrice"; raw: string; nth: number; fields: PriceFields }
   | { kind: "removePrice"; raw: string; nth: number };
 
-/** written; noop (nothing to change, or refused for an invalid value); notFound (the row or store is not in the note any more); clash (a value or name is not what the page saw). */
-export type EditReason = "written" | "noop" | "notFound" | "clash";
-export interface EditResult {
-  text: string;
-  reason: EditReason;
-}
+export type { EditReason, EditResult } from "./noteEdit";
 
 export type PriceProblem = "store" | "item" | "price" | "from" | "until" | "seen";
 
@@ -80,8 +68,11 @@ export function priceProblems(f: PriceFields): PriceProblem[] {
   return bad;
 }
 
-/** A name the page may not give a store: the heading of the price book. */
-export const reservedStoreName = (name: string): boolean => PRICE_HEADINGS.includes(foldName(cleanStoreName(name)));
+/** A name the page may not give a store: the heading of the price book or of the product choices. */
+export const reservedStoreName = (name: string): boolean => {
+  const id = foldName(cleanStoreName(name));
+  return PRICE_HEADINGS.includes(id) || CHOICE_HEADINGS.includes(id);
+};
 
 /** An amount that cannot be priced by the planner ("Dose 400 g"): only a hint, the row is written. */
 export const amountUnreadable = (amount: string): boolean => !!amount.trim() && !parseAmount(amount.trim());
@@ -160,18 +151,6 @@ function findRow(lines: Lines, t: Table, raw: string, nth: number): number {
   let seen = 0;
   for (let i = t.first; i <= t.last; i++) if (lines[i] === raw && seen++ === nth) return i;
   return -1;
-}
-
-/**
- * Puts a block of lines before line `at` (an empty line after it), or at the end of the note without `at` (before a trailing line
- * end, which stays); one empty line separates it from the text before. Returns the index of its first line.
- */
-function insertBlock(lines: Lines, block: string[], at?: number): number {
-  let pos = at ?? lines.length;
-  if (at === undefined && lines[pos - 1] === "") pos--;
-  const gap = pos > 0 && lines[pos - 1].trim() ? [""] : [];
-  lines.splice(pos, 0, ...gap, ...block, ...(at === undefined ? [] : [""]));
-  return pos + gap.length;
 }
 
 function addRow(lines: Lines, f: PriceFields, lang: NoteLang) {
@@ -264,7 +243,10 @@ function saveStore(lines: Lines, e: SaveStore, lang: NoteLang): EditReason | und
   );
   let start = span?.start ?? insertBlock(lines, [`## ${name}`], newStoreAt(lines));
   if (span && cleanStoreName(SECTION.exec(lines[start])![1]) !== name) lines[start] = `## ${name}`;
-  if (id !== oldId && e.was !== undefined) renameRows(lines, oldId, name);
+  if (id !== oldId && e.was !== undefined) {
+    renameRows(lines, oldId, name);
+    renameStoreChoices(lines, oldId, name);
+  }
   start = Math.max(start, 0);
   if (e.place) {
     const place = oneLine(e.place.to);
@@ -290,6 +272,7 @@ function removeStore(lines: Lines, name: string): EditReason | undefined {
   if (table && table.cols.store !== undefined)
     for (let i = table.last; i >= table.first; i--)
       if (storeId(readCell(splitRow(lines[i])[table.cols.store] ?? "")) === id) lines.splice(i, 1);
+  removeStoreChoices(lines, id);
   if (!known.inNote) return undefined;
   const skip = fenced(lines);
   const span = sectionsOf(lines, skip).find(
@@ -319,12 +302,7 @@ function run(lines: Lines, edit: StoresEdit, lang: NoteLang): EditReason | undef
  * its own. The text is the same one when nothing was written.
  */
 export function editStoresNote(text: string, edit: StoresEdit, lang: NoteLang): EditResult {
-  const lines = linesOf(text);
-  const before = lines.join("\n");
-  const reason = run(lines, edit, detectNoteLang(lines) ?? lang);
-  const next = lines.join("\n");
-  if (next === before) return { text, reason: reason ?? "noop" };
-  return { text: withEndings(text, next), reason: "written" };
+  return editLines(text, lang, (lines, own) => run(lines, edit, own));
 }
 
 /** The text after the change (see `editStoresNote`). */

@@ -13,7 +13,17 @@
 import { isEquipment } from "./cooking";
 import { correctTypos, haveItems, isLoose, makeVocabulary, type Vocabulary } from "./haveText";
 import { ingredientKey } from "./ingredientKey";
-import { FILLER_WORDS, KITCHEN_WORDS, NOISE_WORDS, PREPOSITIONS, PRODUCT_WORDS } from "./ingredientWords";
+import {
+  FILLER_WORDS,
+  KIND_CHANGER_WORDS,
+  KITCHEN_WORDS,
+  NOISE_WORDS,
+  PREPOSITIONS,
+  PRODUCT_FORM_WORDS,
+  PRODUCT_WORDS,
+  SORTS,
+  tail,
+} from "./ingredientWords";
 import { itemFromLine } from "./shopping";
 import type { IngredientGroup } from "./types";
 
@@ -30,34 +40,10 @@ const PREPOSITION_SET = normSet(PREPOSITIONS);
 const MODIFIERS = normSet([...KITCHEN_WORDS, ...PRODUCT_WORDS, ...NOISE_WORDS, "ground", "gemahlen"]);
 
 /** A word before the ingredient that makes another one of it: "sour cream", "coconut milk", "saure Sahne". */
-const KIND_CHANGERS = normSet([
-  ...["sour", "coconut", "peanut", "almond", "oat", "soy", "rice", "sesame", "truffle", "tonic", "condensed"],
-  ...["evaporated", "powdered", "icing", "cream", "cottage", "goat", "saure", "kondensierte"],
-]);
+const KIND_CHANGERS = normSet(KIND_CHANGER_WORDS);
 
 /** A word after the ingredient that makes a product of it: "tomato paste", "chicken stock", "chili flakes". */
-const PRODUCTS = normSet([
-  ...["paste", "stock", "broth", "sauce", "juice", "powder", "flakes", "puree", "extract", "ketchup", "soup", "syrup"],
-  ...["vinegar", "jam", "mark", "saft", "pulver", "brühe", "soße"],
-]);
-
-/** The first parts of a German compound that keep the ingredient: "Weizenmehl" is "Mehl", "Schlagsahne" is "Sahne". */
-const SORTS: [string, string[]][] = [
-  ["Mehl", ["weizen"]],
-  ["Tomate", ["kirsch", "cocktail", "rispen", "strauch", "fleisch", "dosen", "roma"]],
-  ["Zwiebel", ["gemüse", "haushalts", "speise"]],
-  ["Sahne", ["schlag", "koch"]],
-  ["Milch", ["voll", "frisch"]],
-  ["Käse", ["reibe"]],
-  ["Hefe", ["trocken"]],
-  ["Zucker", ["kristall"]],
-  ["Kartoffel", ["speise"]],
-  ["Paprika", ["spitz", "gemüse"]],
-  ["Hackfleisch", ["rinder", "schweine"]],
-];
-
-/** A word without the endings `ingredientKey` cuts only off longer words ("hefe", but "trockenhef"). */
-const tail = (w: string) => w.replace(/(?:en|e|n)$/, "");
+const PRODUCTS = normSet(PRODUCT_FORM_WORDS);
 
 const SORT_HEADS = SORTS.map(([head, firsts]) => ({
   head: tail(norm(head)),

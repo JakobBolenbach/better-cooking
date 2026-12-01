@@ -61,12 +61,24 @@ export const PRICE_HEADING: Record<NoteLang, string> = { en: "Prices", de: "Prei
 /** Headings that are the price book, not a store (folded). */
 export const PRICE_HEADINGS = ["prices", "preise", "price book", "preisbuch"];
 
-const COLUMN_BY_WORD = new Map<string, Column>(
-  (["en", "de"] as const).flatMap((l) => COLUMNS.map((c) => [HEADERS[l][c].toLowerCase(), c] as const)),
-);
+/** Heading of the section with the product choices table (src/productChoices.ts) when the plugin creates it. */
+export const CHOICE_HEADING: Record<NoteLang, string> = { en: "Product choices", de: "Produktwahl" };
+/** Headings that are the product choices, not a store (folded). */
+export const CHOICE_HEADINGS = ["product choices", "produktwahl"];
 
-/** The column a header cell names, in either language; undefined for anything else. */
-export const columnOf = (cell: string): Column | undefined => COLUMN_BY_WORD.get(cell.trim().toLowerCase());
+/** A lookup of the column a header cell names, in either language (case folded, trimmed); undefined for anything else. */
+export function headerLookup<C extends string>(
+  columns: readonly C[],
+  headers: Record<NoteLang, Record<C, string>>,
+): (cell: string) => C | undefined {
+  const byWord = new Map<string, C>(
+    (["en", "de"] as const).flatMap((l) => columns.map((c) => [headers[l][c].toLowerCase(), c] as const)),
+  );
+  return (cell) => byWord.get(cell.trim().toLowerCase());
+}
+
+/** The price book column a header cell names, in either language; undefined for anything else. */
+export const columnOf = headerLookup(COLUMNS, HEADERS);
 
 export type LabelKind = "place" | "distance" | "tip";
 const LABEL_KIND: Record<string, LabelKind> = {

@@ -12,6 +12,7 @@ import { cleanStoreName } from "./shopping";
 import { fenced, linesOf, sectionId, sectionsOf, type Span } from "./noteSections";
 import { foldName } from "./shopPrices";
 import {
+  CHOICE_HEADINGS,
   COLUMNS,
   HEADERS,
   PRICE_HEADINGS,
@@ -90,12 +91,13 @@ export function locateTable(lines: string[], skip: boolean[]): Table | null {
 }
 
 /**
- * Is the section a store? Not the price book (a heading of that name, or the section with the table and no store line of its own).
+ * Is the section a store? Not the price book or the product choices (a heading of that name, or the section with the table and no store line of its own).
  * Otherwise only with a Place, Distance or Tip line, or named in the price book's Store column, or empty (the heading alone, as the plugin
  * creates it): a section of prose like "## Notes" is no store.
  */
 function isStore(s: Span, lines: string[], skip: boolean[], table: Table | null, priced: Set<string>): boolean {
-  if (!s.name || PRICE_HEADINGS.includes(foldName(s.name))) return false;
+  const folded = foldName(s.name);
+  if (!s.name || PRICE_HEADINGS.includes(folded) || CHOICE_HEADINGS.includes(folded)) return false;
   const body = lines.map((l, i) => ({ l, i })).filter(({ l, i }) => i > s.start && i <= s.end && !skip[i] && l);
   const labelled = body.some(({ l }) => readLabel(l));
   if (table && table.header > s.start && table.header <= s.end) return labelled;
