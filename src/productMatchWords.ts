@@ -1,6 +1,9 @@
 // Word lists of the product matcher (issue #238, ADR 0012, src/productMatch.ts): which words of a retailer's product title say nothing
 // (sizes, marketing), which make another product than the plain ingredient (processed forms), and which kinds are kept apart. All
-// entries are written as normal text and folded when the matcher starts (see `wordSet` there). Pure data, no Obsidian.
+// entries are written as normal text and folded when the matcher starts (see `wordSet` there). The words of cook-from-home that mean the
+// same (kind changers, product forms) are shared from src/ingredientWords.ts. Pure data, no Obsidian.
+
+import { KIND_CHANGER_WORDS, PRODUCT_FORM_WORDS } from "./ingredientWords";
 
 /** Units and pack words of a size phrase ("2 kg Netz", "6 x 1,5 l", "10er"); the numbers are dropped by their digit. */
 export const SIZE_WORDS = [
@@ -25,6 +28,41 @@ export const PROCESSED_WORDS = [
   ...["gefroren", "frozen", "chips", "pulver", "saft", "mark", "brot", "suppe", "sauce", "soße", "püree", "mus"],
   ...["konfitüre", "marmelade", "aufstrich", "riegel", "kuchen", "ketchup", "paste", "drink", "brühe", "fond"],
   ...["extrakt", "essig", "sirup", "gewürz", "gewürzmischung", "dressing", "cracker", "kekse", "ringe", "powder"],
+  ...["stückig", "geschält", "geschälte", "gekocht", "gegart", "brei", "flocken"],
+  // A kind or state word that only the product has makes another product ("Saure Sahne", "Kondensmilch"); shared with cook-from-home.
+  ...PRODUCT_FORM_WORDS,
+  ...KIND_CHANGER_WORDS,
+];
+
+/**
+ * Beginnings of a compound word that name another thing ("Lauchzwiebeln" are no Zwiebeln, "Süßkartoffeln" no Kartoffeln, "Puderzucker"
+ * no Zucker): a compound that starts with one of them never meets the plain item (a word of the item itself is compared as equal).
+ */
+export const DIFFERENT_PARTS = [
+  ...[
+    "süßkartoffel",
+    "lauch",
+    "frühling",
+    "puder",
+    "gelier",
+    "vanille",
+    "grieß",
+    "frucht",
+    "hunde",
+    "katzen",
+    "wasser",
+  ],
+];
+
+/**
+ * Items of three letters or fewer (Ei, Öl, Käse) take a compound only with one of these beginnings: a short word is the end of too many
+ * unrelated words ("Grießbrei" ends with "ei").
+ */
+export const SHORT_SORTS: [string, string[]][] = [
+  ["Ei", ["freiland", "boden", "land"]],
+  ["Öl", ["sonnenblumen", "raps", "oliven", "pflanzen", "speise"]],
+  ["Käse", ["reibe", "scheiben", "streu", "schnitt"]],
+  ["Sahne", ["schlag", "koch"]],
 ];
 
 /**

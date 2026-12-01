@@ -1,6 +1,15 @@
 // Self-written product titles; no real retailer data. The rule: when in doubt, different (src/productMatch.ts).
 import { describe, expect, it } from "vitest";
-import { matchPerStore, matchProducts, prepareItem, prepareProduct, scoreProduct } from "../src/productMatch";
+import {
+  matchPerStore,
+  matchPerStorePrepared,
+  matchPrepared,
+  matchProducts,
+  prepareCatalog,
+  prepareItem,
+  prepareProduct,
+  scoreProduct,
+} from "../src/productMatch";
 
 const hit = (item: string, title: string, brand?: string, unit?: string): boolean =>
   scoreProduct(prepareItem(item, unit), prepareProduct({ title, brand })) !== null;
@@ -50,6 +59,14 @@ const MATCH: [string, string][] = [
   ["Joghurt", "Joghurt mild 3,5% 500 g"],
   ["Brühe", "Gemüsebrühe 8 Würfel"],
   ["Erdnussbutter", "Erdnussbutter crunchy 340 g"],
+  ["Öl", "Rapsöl 1 l"],
+  ["Eier", "Eier Bodenhaltung 10 Stück"],
+  ["Kartoffeln", "Kartoffeln vorwiegend festkochend 2,5 kg"],
+  ["Süßkartoffeln", "Süßkartoffeln 500 g"],
+  ["Frühlingszwiebeln", "Frühlingszwiebeln 1 Bund"],
+  ["Puderzucker", "Puderzucker 500 g"],
+  ["Saure Sahne", "Saure Sahne 10% 200 g"],
+  ["Tomaten", "Tomaten 500 g"],
 ];
 
 // [item, product title]
@@ -98,6 +115,26 @@ const NO_MATCH: [string, string][] = [
   ["Paprika", "Paprikapulver edelsüß 50 g"],
   ["Mandeln", "Mandelmilch 1 l"],
   ["Sesam", "Sesamöl 250 ml"],
+  // A compound whose beginning names another thing, and short items against unrelated words (the critic's pairs).
+  ["Lauch", "Knoblauch 3 Stück"],
+  ["Zwiebeln", "Lauchzwiebeln 1 Bund"],
+  ["Zwiebeln", "Frühlingszwiebeln 1 Bund"],
+  ["Kartoffeln", "Süßkartoffeln 500 g"],
+  ["Zucker", "Puderzucker 500 g"],
+  ["Zucker", "Gelierzucker 1:1 500 g"],
+  ["Zucker", "Vanillezucker 8 g"],
+  ["Eier", "Grießbrei 500 g"],
+  ["Eier", "Kartoffelbrei 400 g"],
+  ["Kartoffeln", "Kartoffelbrei 400 g"],
+  ["Sahne", "Saure Sahne 200 g"],
+  ["Tomaten", "Tomaten stückig 400 g"],
+  ["Tomaten", "Geschälte Tomaten 400 g"],
+  ["Milch", "Kondensmilch 400 g"],
+  ["Milch", "Katzenmilch 200 ml"],
+  ["Melone", "Wassermelone 2 kg"],
+  ["Zucker", "Fruchtzucker 500 g"],
+  ["Öl", "Sesamöl 250 ml"],
+  ["Käse", "Käsekuchen 500 g"],
 ];
 
 describe("matches", () => {
@@ -158,15 +195,54 @@ describe("score and top per store", () => {
     { title: "Zwiebelbrot", store: "b" },
     { title: "Mehl", store: "c" },
   ];
-  it("ranks the generic product first and keeps the order on a tie", () => {
-    const top = matchProducts("Zwiebeln", products.slice(0, 4), 3);
+  it("ranks the generic product first", () => {
+    const top = matchProducts("Zwiebeln", products.slice(0, 4), 2);
     expect(top.map((m) => m.product.title)).toEqual(["Zwiebeln 1 kg", "Zwiebeln Bio 750 g", "Gemüsezwiebeln 2 kg"]);
   });
-  it("keeps at most three, and a store without a match out", () => {
-    const per = matchPerStore("Zwiebeln", products);
-    expect(per.get("a")).toHaveLength(3);
+  it("keeps the best score levels, a store without a match out", () => {
+    const per = matchPerStore("Zwiebeln", products, 1);
+    expect(per.get("a")?.map((m) => m.product.title)).toEqual(["Zwiebeln 1 kg", "Zwiebeln Bio 750 g"]);
     expect(per.get("b")?.map((m) => m.product.title)).toEqual(["Zwiebeln im Netz"]);
     expect(per.has("c")).toBe(false);
+  });
+  it("never cuts equally good products, whatever their order (the cheapest must reach the price check)", () => {
+    const titles = ["Zwiebeln 1 kg", "Zwiebeln 2 kg Netz", "Zwiebeln 500 g", "Zwiebeln Bio 1 kg"];
+    for (const list of [titles, [...titles].reverse()]) {
+      const top = matchProducts(
+        "Zwiebeln",
+        list.map((title) => ({ title })),
+        1,
+      );
+      expect(top.map((m) => m.product.title).sort()).toEqual([...titles].sort());
+    }
+  });
+  it("matches a prepared catalog like the plain products", () => {
+    const catalog = prepareCatalog(products);
+    expect(
+      matchPrepared(
+        "Zwiebeln",
+        catalog.filter((e) => e.product.store === "a"),
+      ).map((m) => m.product.title),
+    ).toEqual(
+      matchProducts(
+        "Zwiebeln",
+        products.filter((p) => p.store === "a"),
+      ).map((m) => m.product.title),
+    );
+    expect([...matchPerStorePrepared("Zwiebeln", catalog).keys()]).toEqual(["a", "b"]);
+  });
+  it("matches 30 items against 4 stores of 1500 titles in reasonable time", () => {
+    const stems = ["Zwiebel", "Tomate", "Mehl", "Butter", "Milch", "Apfel", "Nudeln", "Reis", "Käse", "Joghurt"];
+    const kinds = ["Alpha", "Beta", "Gamma", "Delta", "Omega", "Sigma", "Lambda", "Kappa", "Theta", "Zeta"];
+    const catalog = prepareCatalog(
+      Array.from({ length: 1500 }, (_, i) => ({
+        title: `${kinds[i % 10]}${i} ${stems[Math.floor(i / 10) % 10]}n ${100 + i} g`,
+        store: `s${i % 4}`,
+      })),
+    );
+    const t = Date.now();
+    for (let n = 0; n < 30; n++) matchPerStorePrepared(`${stems[n % 10]}n`, catalog);
+    expect(Date.now() - t).toBeLessThan(3000);
   });
   it("prefers the amount kind of the need", () => {
     const list = [{ title: "Milch Alpha" }, { title: "Milch 1 l" }];

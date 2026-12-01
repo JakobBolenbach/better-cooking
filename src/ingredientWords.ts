@@ -170,3 +170,33 @@ export const STEP_STOP_WORDS = new Set([
   "then",
   "together",
 ]);
+
+/** A word before the ingredient that makes another one of it: "sour cream", "coconut milk", "saure Sahne" (cook-from-home and the product matcher). */
+export const KIND_CHANGER_WORDS = [
+  ...["sour", "coconut", "peanut", "almond", "oat", "soy", "rice", "sesame", "truffle", "tonic", "condensed"],
+  ...["evaporated", "powdered", "icing", "cream", "cottage", "goat", "saure", "kondensierte"],
+];
+
+/** A word after the ingredient that makes a product of it: "tomato paste", "chicken stock", "chili flakes". */
+export const PRODUCT_FORM_WORDS = [
+  ...["paste", "stock", "broth", "sauce", "juice", "powder", "flakes", "puree", "extract", "ketchup", "soup", "syrup"],
+  ...["vinegar", "jam", "mark", "saft", "pulver", "brühe", "soße"],
+];
+
+/** The first parts of a German compound that keep the ingredient: "Weizenmehl" is "Mehl", "Schlagsahne" is "Sahne" (a positive list). */
+export const SORTS: [string, string[]][] = [
+  ["Mehl", ["weizen"]],
+  ["Tomate", ["kirsch", "cocktail", "rispen", "strauch", "fleisch", "dosen", "roma"]],
+  ["Zwiebel", ["gemüse", "haushalts", "speise"]],
+  ["Sahne", ["schlag", "koch"]],
+  ["Milch", ["voll", "frisch"]],
+  ["Käse", ["reibe"]],
+  ["Hefe", ["trocken"]],
+  ["Zucker", ["kristall"]],
+  ["Kartoffel", ["speise"]],
+  ["Paprika", ["spitz", "gemüse"]],
+  ["Hackfleisch", ["rinder", "schweine"]],
+];
+
+/** A word without the plural and case endings `ingredientKey` cuts only off longer words ("hefe", but "trockenhef"). */
+export const tail = (w: string): string => w.replace(/(?:en|e|n)$/, "");

@@ -4,25 +4,31 @@
 // none), and has these parts:
 // - Words: the item's key words (ingredientKey) must each be met by a product word that equals it, or ends with it behind a stem of
 //   at least 4 letters (German compounds: the last part decides). A word that only starts with it ("Zwiebelbrot") does not count. So
-//   a more specific product fits a general item, never the other way round. Kind words of the item ("rote") must be met exactly.
+//   a more specific product fits a general item, never the other way round. Kind words of the item ("rote") must be met exactly. A
+//   compound does not count when its beginning names another thing (Lauch-, Süß-, Puder-, Knoblauch-), and a short item (Ei, Öl, Käse)
+//   takes only the compounds of a short list.
 // - Guards: the aisle of the title (aisleOf) must be the item's unless one of them is "other"; processed forms (Mark, Chips, passiert,
 //   röst-, back-, ...) and other kinds (Hafer-, Kokos-, ...) are rejected unless the item has them; Type and percent numbers of the item
-//   must stand in the title.
+//   must stand in the title; a kind or state word only the product has ("saure", "stückig", "geschält") rejects it.
 // - Score: fewer extra words is better, so a generic product fits a generic item best; a product whose amount kind fits the need
-//   (weight, volume, pieces) scores higher. The best few per store are kept.
+//   (weight, volume, pieces) scores higher. Per store the best `limit` score levels are kept, and every product of such a level: the
+//   cheapest of equally good products ("Zwiebeln 1 kg", "Zwiebeln 2 kg Netz") must reach the price check, so no tie is cut by the order
+//   of the catalog. A catalog is prepared once (`prepareCatalog`) and then matched against any number of items.
 // Pure, no Obsidian, no network. The list's amount is not needed except its unit. Tested in tests/productMatch.test.ts.
 
 import { aisleOf, type AisleId } from "./aisles";
-import { ingredientKey } from "./ingredientKey";
-import { normalize } from "./ingredientWords";
+import { ingredientKey, ingredientKeyUncached } from "./ingredientKey";
+import { normalize, tail } from "./ingredientWords";
 import { baseUnit } from "./units";
 import {
   CAPS_KEEP,
+  DIFFERENT_PARTS,
   KIND_STEMS,
   KIND_WORDS,
   MARKETING_WORDS,
   PROCESSED_PREFIXES,
   PROCESSED_WORDS,
+  SHORT_SORTS,
   SIZE_WORDS,
 } from "./productMatchWords";
 import { countUnit, parseAmount } from "./shopAmount";
@@ -47,7 +53,10 @@ export interface MatchNeed {
   unit?: string;
 }
 
+/** How many score levels are kept per store (all products of a level stay). */
 export const TOP_PER_STORE = 3;
+/** The most products kept per store, whatever the levels (a store with hundreds of equal titles). */
+export const MAX_PER_STORE = 24;
 /** A product below this score is no candidate (a word met only through a long compound and with many extra words). */
 export const MIN_SCORE = 30;
 
@@ -56,11 +65,20 @@ const COMPOUND_COST = 8;
 const FIT_BONUS = 10;
 const PIECE_BONUS = 3;
 
-/** Plural and case endings cut from both sides of a comparison ("sahne" and "schlagsahne" meet at "sah"). */
-const tail = (w: string) => w.replace(/(?:en|e|n)$/, "");
+/** The words of a catalog are thousands of different ones: they get a memo of their own, the shared ingredientKey cache stays for the list. */
+const CANON = new Map<string, string>();
+const CANON_MAX = 20000;
 
 /** One word as ingredientKey writes it (synonyms, plurals), endings cut; "" for a word the key drops as noise. */
-const canon = (w: string): string => tail(ingredientKey(w).replace(/\s+/g, ""));
+const canon = (w: string): string => {
+  let out = CANON.get(w);
+  if (out === undefined) {
+    out = tail(ingredientKeyUncached(w).replace(/\s+/g, ""));
+    if (CANON.size >= CANON_MAX) CANON.clear();
+    CANON.set(w, out);
+  }
+  return out;
+};
 
 const wordSet = (list: readonly string[]): Set<string> => new Set(list.map((w) => normalize(w)));
 const SIZE = wordSet(SIZE_WORDS);
@@ -70,6 +88,8 @@ const PROCESSED = new Set(PROCESSED_WORDS.map(processedKey));
 const FROZEN = new Set(["tk", "tiefgekuhlt", "gefroren", "frozen"].map(processedKey));
 const PREFIXES = PROCESSED_PREFIXES.map(normalize);
 const STEMS = KIND_STEMS.map(normalize);
+const DIFFERENT = DIFFERENT_PARTS.map(normalize);
+const SHORT = SHORT_SORTS.map(([head, firsts]) => ({ head: tail(ingredientKey(head)), firsts: firsts.map(normalize) }));
 const KINDS = new Set(KIND_WORDS.map((w) => tail(ingredientKey(w) || normalize(w))));
 
 const NUMBERS = /(?:type|typ)\s*(\d{3,4})|(\d+(?:[.,]\d+)?)\s*%/giu;
@@ -158,8 +178,13 @@ export function prepareItem(name: string, unit?: string): PreparedItem {
 
 /** The word of the item meets the word of the product: equal, or the product word ends with it behind a stem of 4 letters or more. */
 const equal = (item: string, word: string): boolean => word === item;
-const compound = (item: string, word: string): boolean =>
-  item.length >= 2 && word.length - item.length >= 4 && word.endsWith(item);
+function compound(item: string, word: string): boolean {
+  if (word.length - item.length < 4 || !word.endsWith(item)) return false;
+  const prefix = word.slice(0, word.length - item.length);
+  if (item.length < 4) return SHORT.some((s) => s.head === item && s.firsts.some((f) => prefix.startsWith(f)));
+  // "Knoblauch" is no "Lauch" although its kind stem is the whole word; "Lauchzwiebeln", "Süßkartoffeln", "Puderzucker" name another thing.
+  return !DIFFERENT.some((x) => word.startsWith(x)) && !STEMS.some((x) => word.startsWith(x));
+}
 
 /** Is the item's own word the processed form / kind / prefix: the item has a word that starts with or ends with it. */
 const itemHas = (item: PreparedItem, part: string, how: "start" | "end"): boolean =>
@@ -230,38 +255,70 @@ export function scoreProduct(item: PreparedItem, p: PreparedProduct): number | n
   return score >= MIN_SCORE ? score : null;
 }
 
-/** The best products for an item, best first (a tie keeps the order of the products), at most `limit`. */
-export function matchProducts<T extends MatchProduct>(
+/** A product of the caller with its preparation: the work is done once per catalog and reused for every item. */
+export interface CatalogEntry<T extends MatchProduct> {
+  product: T;
+  prepared: PreparedProduct;
+}
+
+/** Prepares the products of a catalog once; pass the result to `matchPrepared` and `matchPerStorePrepared` for each item. */
+export const prepareCatalog = <T extends MatchProduct>(products: readonly T[]): CatalogEntry<T>[] =>
+  products.map((product) => ({ product, prepared: prepareProduct(product) }));
+
+/** The matches of an item in a prepared catalog: the best `limit` score levels, best first, all products of a level (see the head). */
+export function matchPrepared<T extends MatchProduct>(
   item: PreparedItem | string,
-  products: readonly T[],
+  catalog: readonly CatalogEntry<T>[],
   limit = TOP_PER_STORE,
   need?: MatchNeed,
 ): ProductMatch<T>[] {
   const wanted = typeof item === "string" ? prepareItem(item, need?.unit) : item;
-  return products
-    .flatMap((product, order) => {
-      const score = scoreProduct(wanted, prepareProduct(product));
-      return score === null ? [] : [{ product, score, order }];
-    })
-    .sort((a, b) => b.score - a.score || a.order - b.order)
-    .slice(0, limit)
-    .map(({ product, score }) => ({ product, score }));
+  const found: ProductMatch<T>[] = [];
+  for (const { product, prepared } of catalog) {
+    const score = scoreProduct(wanted, prepared);
+    if (score !== null) found.push({ product, score });
+  }
+  // A stable sort: equal scores keep the order of the catalog, which only decides the order shown, never what is kept.
+  found.sort((a, b) => b.score - a.score);
+  const levels = [...new Set(found.map((m) => m.score))].slice(0, Math.max(limit, 1));
+  const floor = levels[levels.length - 1] ?? 0;
+  return found.filter((m) => m.score >= floor).slice(0, MAX_PER_STORE);
 }
 
-/** The best products per store for an item: a map from the store id to its top matches (stores without a match are left out). */
-export function matchPerStore<T extends MatchProduct & { store: string }>(
+/** The best products for an item among products not prepared yet (prepares them; use `prepareCatalog` for many items). */
+export const matchProducts = <T extends MatchProduct>(
   item: PreparedItem | string,
   products: readonly T[],
   limit = TOP_PER_STORE,
   need?: MatchNeed,
+): ProductMatch<T>[] => matchPrepared(item, prepareCatalog(products), limit, need);
+
+/** The best products per store for an item in a prepared catalog: store id to its matches (stores without a match are left out). */
+export function matchPerStorePrepared<T extends MatchProduct & { store: string }>(
+  item: PreparedItem | string,
+  catalog: readonly CatalogEntry<T>[],
+  limit = TOP_PER_STORE,
+  need?: MatchNeed,
 ): Map<string, ProductMatch<T>[]> {
   const wanted = typeof item === "string" ? prepareItem(item, need?.unit) : item;
-  const byStore = new Map<string, T[]>();
-  for (const p of products) byStore.set(p.store, [...(byStore.get(p.store) ?? []), p]);
+  const byStore = new Map<string, CatalogEntry<T>[]>();
+  for (const e of catalog) {
+    const list = byStore.get(e.product.store);
+    if (list) list.push(e);
+    else byStore.set(e.product.store, [e]);
+  }
   const out = new Map<string, ProductMatch<T>[]>();
   for (const [store, list] of byStore) {
-    const top = matchProducts(wanted, list, limit);
+    const top = matchPrepared(wanted, list, limit);
     if (top.length) out.set(store, top);
   }
   return out;
 }
+
+/** The same for products not prepared yet. */
+export const matchPerStore = <T extends MatchProduct & { store: string }>(
+  item: PreparedItem | string,
+  products: readonly T[],
+  limit = TOP_PER_STORE,
+  need?: MatchNeed,
+): Map<string, ProductMatch<T>[]> => matchPerStorePrepared(item, prepareCatalog(products), limit, need);

@@ -9,7 +9,7 @@ import {
   type ProductChoice,
 } from "../src/productChoices";
 import { parseStoresNote } from "../src/storesNote";
-import { reservedStoreName } from "../src/storesEdit";
+import { applyStoresEdit, reservedStoreName } from "../src/storesEdit";
 
 const yes: ChoiceEdit = { kind: "set", item: "Zwiebeln", store: "Lidl", product: "Gemüsezwiebeln 2 kg", choice: "yes" };
 
@@ -146,6 +146,43 @@ describe("writing", () => {
     const out = applyChoiceEdit(t, yes, "en");
     expect(out).toContain("| yes | Gemüsezwiebeln 2 kg | Lidl | Zwiebeln |  |");
     expect(parseProductChoices(out)).toHaveLength(2);
+  });
+});
+
+describe("duplicates and stores", () => {
+  const table = (rows: string) =>
+    `## Produktwahl\n\n| Artikel | Laden | Produkt | Wahl |\n| --- | --- | --- | --- |\n${rows}`;
+  it("an ai choice never replaces a choice of the user, in any order of duplicate rows", () => {
+    const ai = { kind: "set", item: "Mehl", store: "Lidl", product: "Mehl 1 kg", choice: "ai-yes" } as const;
+    for (const rows of [
+      "| Mehl | Lidl | Mehl 1 kg | ki-nein |\n| Mehl | Lidl | Mehl 1 kg | ja |\n",
+      "| Mehl | Lidl | Mehl 1 kg | ja |\n| Mehl | Lidl | Mehl 1 kg | ki-nein |\n",
+    ]) {
+      const t = table(rows);
+      expect(editProductChoices(t, ai, "de")).toEqual({ text: t, reason: "noop" });
+    }
+  });
+  it("a choice of the user still collapses the duplicates", () => {
+    const t = table("| Mehl | Lidl | Mehl 1 kg | ki-nein |\n| Mehl | Lidl | Mehl 1 kg | ja |\n");
+    const next = applyChoiceEdit(
+      t,
+      { kind: "set", item: "Mehl", store: "Lidl", product: "Mehl 1 kg", choice: "no" },
+      "de",
+    );
+    expect(parseProductChoices(next).map((c) => c.choice)).toEqual(["no"]);
+  });
+  it("renaming a store on the Stores page keeps its choices holding", () => {
+    const note = `# Läden\n\n## Lidl\n- Ort: Berlin\n\n${table("| Mehl | Lidl | Mehl 1 kg | nein |\n| Mehl | Aldi | Mehl 2 kg | ja |\n")}`;
+    const next = applyStoresEdit(note, { kind: "saveStore", name: "Lidl Nord", was: "Lidl" }, "de");
+    expect(next).toContain("## Lidl Nord");
+    const m = effectiveChoices(parseProductChoices(next), "Mehl", "Lidl Nord");
+    expect(Object.fromEntries(m)).toEqual({ "mehl 1 kg": "no" });
+    expect(parseProductChoices(next).map((c) => c.store)).toEqual(["Lidl Nord", "Aldi"]);
+  });
+  it("removing a store takes its choices with it, the others stay", () => {
+    const note = `# Läden\n\n## Lidl\n- Ort: Berlin\n\n${table("| Mehl | Lidl | Mehl 1 kg | nein |\n| Mehl | Aldi | Mehl 2 kg | ja |\n")}`;
+    const next = applyStoresEdit(note, { kind: "removeStore", name: "Lidl" }, "de");
+    expect(parseProductChoices(next)).toEqual([{ item: "Mehl", store: "Aldi", product: "Mehl 2 kg", choice: "yes" }]);
   });
 });
 

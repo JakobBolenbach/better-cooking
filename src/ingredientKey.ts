@@ -285,12 +285,19 @@ const CANON = new Map<string, string>(
 
 const KEYS = new Map<string, string>();
 
+const keyOf = (name: string): string => {
+  const base = baseKey(name);
+  return CANON.get(base) ?? base;
+};
+
+/** The same key without the shared cache: for a caller with thousands of different words (the words of a retailer's catalog) that keeps its own memo. */
+export const ingredientKeyUncached = (name: string): string => KEYS.get(name) ?? keyOf(name);
+
 /** Key of an ingredient name: names with the same key are the same ingredient (see docs/shopping-identity.md). Empty for a name without letters. */
 export function ingredientKey(name: string): string {
   let key = KEYS.get(name);
   if (key === undefined) {
-    const base = baseKey(name);
-    key = CANON.get(base) ?? base;
+    key = keyOf(name);
     // The shopping list asks for the same few names again and again; a long session must not grow without limit.
     if (KEYS.size > 2000) KEYS.clear();
     KEYS.set(name, key);

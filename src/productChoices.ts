@@ -8,24 +8,25 @@
 // in both languages, written in the note's language. Pure, no Obsidian. Tested in tests/productChoices.test.ts.
 
 import { ingredientKey } from "./ingredientKey";
-import { withEndings } from "./lineEndings";
 import { oneLine } from "./lineEscape";
 import { fenced, linesOf, sectionsOf } from "./noteSections";
 import type { NoteLang } from "./noteFormat";
 import { foldName } from "./shopPrices";
 import { cleanStoreName } from "./shopping";
-import type { EditResult } from "./storesEdit";
+import { editLines, insertBlock, type EditResult } from "./noteEdit";
 import {
   CHOICE_HEADING,
   CHOICE_HEADINGS,
   cellText,
+  headerLookup,
   isRow,
   isSeparator,
   joinRow,
   readCell,
+  replaceCell,
   splitRow,
 } from "./storesCells";
-import { detectNoteLang, storeId } from "./storesNote";
+import { storeId } from "./storesNote";
 
 export type ChoiceKind = "yes" | "no" | "ai-yes" | "ai-no";
 
@@ -58,9 +59,7 @@ const WORDS: Record<NoteLang, Record<ChoiceKind, string>> = {
   de: { yes: "ja", no: "nein", "ai-yes": "ki-ja", "ai-no": "ki-nein" },
 };
 
-const COLUMN_BY_WORD = new Map<string, Column>(
-  (["en", "de"] as const).flatMap((l) => COLUMNS.map((c) => [HEADERS[l][c].toLowerCase(), c] as const)),
-);
+const columnOf = headerLookup(COLUMNS, HEADERS);
 const KIND_BY_WORD = new Map<string, ChoiceKind>(
   (["en", "de"] as const).flatMap((l) =>
     (Object.entries(WORDS[l]) as [ChoiceKind, string][]).map(([k, w]) => [w, k] as const),
@@ -103,7 +102,7 @@ function locate(lines: string[]): Located {
     if (skip[i] || !isRow(lines[i]) || skip[i + 1] || !isSeparator(lines[i + 1])) continue;
     const cols: Partial<Record<Column, number>> = {};
     splitRow(lines[i]).forEach((c, n) => {
-      const col = COLUMN_BY_WORD.get(c.trim().toLowerCase());
+      const col = columnOf(c);
       if (col && cols[col] === undefined) cols[col] = n;
     });
     if (COLUMNS.some((c) => cols[c] === undefined)) continue;
@@ -191,13 +190,6 @@ const newTable = (c: ProductChoice, lang: NoteLang): string[] => {
   return [joinRow(head), joinRow(head.map(() => "---")), joinRow(cellsFor(c, lang))];
 };
 
-/** Puts a block at the end of the note (before a trailing line end, which stays), an empty line between it and the text before. */
-function appendSection(lines: Lines, heading: string, block: string[]) {
-  let pos = lines.length;
-  if (lines[pos - 1] === "") pos--;
-  lines.splice(pos, 0, ...(pos > 0 && lines[pos - 1].trim() ? [""] : []), heading, "", ...block);
-}
-
 /** The block after the last non-empty line of the section, which only has a heading and text of the user (no table). */
 function addTable(lines: Lines, at: { start: number; end: number }, block: string[]) {
   let last = at.end;
@@ -216,7 +208,7 @@ function setChoice(lines: Lines, e: ProductChoice, lang: NoteLang): void {
   const found = locate(lines);
   const c = { ...e, item: oneLine(e.item), product: oneLine(e.product) };
   if (!ingredientKey(c.item) || !storeId(cleanStoreName(c.store)) || !foldName(c.product)) return;
-  if (!found.section) return appendSection(lines, `## ${CHOICE_HEADING[lang]}`, newTable(c, lang));
+  if (!found.section) return void insertBlock(lines, [`## ${CHOICE_HEADING[lang]}`, "", ...newTable(c, lang)]);
   if (!found.table) {
     const { start, end } = found.section;
     // A table of another shape in the section belongs to the user: leave it alone.
@@ -228,12 +220,13 @@ function setChoice(lines: Lines, e: ProductChoice, lang: NoteLang): void {
   const hits: number[] = [];
   for (let i = table.first; i <= table.last; i++) if (rowKey(splitRow(lines[i]), table) === id) hits.push(i);
   if (!hits.length) return void lines.splice(table.last + 1, 0, joinRow(width(lines, table, cellsFor(c, lang))));
-  const old = readRow(splitRow(lines[hits[0]]), table.cols);
-  if (old && isAi(c.choice) && !isAi(old.choice)) return;
+  const rows = hits.map((i) => readRow(splitRow(lines[i]), table.cols));
+  // A choice of the user in any of the rows (a sync merge or a hand edit can leave duplicates) is never replaced by an ai one.
+  if (isAi(c.choice) && rows.some((r) => r && !isAi(r.choice))) return;
   const cells = splitRow(lines[hits[0]]);
   while (cells.length < splitRow(lines[table.header]).length) cells.push("");
   cells[table.cols.choice] = WORDS[lang][c.choice];
-  if (old?.choice !== c.choice) lines[hits[0]] = joinRow(cells);
+  if (rows[0]?.choice !== c.choice) lines[hits[0]] = joinRow(cells);
   for (const i of hits.slice(1).reverse()) lines.splice(i, 1);
 }
 
@@ -253,21 +246,35 @@ function removeChoices(lines: Lines, match: (c: ProductChoice) => boolean) {
   }
 }
 
+/** Gives the rows of store `fromId` the new store name (the Stores page renamed the store), so its choices keep holding. */
+export function renameStoreChoices(lines: Lines, fromId: string, to: string): void {
+  const { table } = locate(lines);
+  if (!table) return;
+  for (let i = table.first; i <= table.last; i++) {
+    const cells = splitRow(lines[i]);
+    if (storeId(cleanStoreName(readCell(cells[table.cols.store] ?? ""))) === fromId)
+      lines[i] = replaceCell(lines[i], table.cols.store, cellText(to));
+  }
+}
+
+/** Removes the rows of store `id` (the Stores page removed the store), so no orphan rows stay behind. */
+export function removeStoreChoices(lines: Lines, id: string): void {
+  removeChoices(lines, (c) => storeId(cleanStoreName(c.store)) === id);
+}
+
 /**
  * Applies one change of the page to the text of the note. `lang` is the device's language, used only for a note that shows none of its own.
  * The text is the same one when nothing was written (`noop`).
  */
 export function editProductChoices(text: string, edit: ChoiceEdit, lang: NoteLang): EditResult {
-  const lines = linesOf(text);
-  const before = lines.join("\n");
-  const own = detectNoteLang(lines) ?? lang;
-  if (edit.kind === "set") setChoice(lines, edit, own);
-  else if (edit.kind === "remove") {
-    const id = choiceId(edit);
-    removeChoices(lines, (c) => choiceId(c) === id);
-  } else removeChoices(lines, (c) => isAi(c.choice));
-  const next = lines.join("\n");
-  return next === before ? { text, reason: "noop" } : { text: withEndings(text, next), reason: "written" };
+  return editLines(text, lang, (lines, own) => {
+    if (edit.kind === "set") setChoice(lines, edit, own);
+    else if (edit.kind === "remove") {
+      const id = choiceId(edit);
+      removeChoices(lines, (c) => choiceId(c) === id);
+    } else removeChoices(lines, (c) => isAi(c.choice));
+    return undefined;
+  });
 }
 
 /** The text after the change (see `editProductChoices`). */
