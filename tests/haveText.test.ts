@@ -160,6 +160,39 @@ describe("a question names what is at home after mit/with", () => {
   });
 });
 
+describe("a question names only what mit/with names, until a negation or need", () => {
+  it.each([
+    ["Was kann ich mit Eiern kochen, ich habe keine Milch", ["Eiern"]],
+    ["What can I make with chicken, no rice", ["chicken"]],
+    ["What can I make with chicken if I have no rice", ["chicken"]],
+    ["Was kann ich kochen, ich habe Hähnchen mit Haut und keine Eier", ["Hähnchen"]],
+    ["What can I cook with eggs, I need milk", ["eggs"]],
+    ["Was kann ich mit Eiern und Milch kochen, aber Milch ist alle", ["Eiern"]],
+  ])("%s", (text, items) => {
+    expect(haveItems(text)).toEqual(items);
+  });
+});
+
+describe("gone at the end of a piece", () => {
+  it.each([
+    ["Die Milch ist aus", []],
+    ["Der Reis ist weg", []],
+    ["Milk is out", []],
+    ["Die Eier sind alle leider", []],
+    ["Eier sind alle schon weg", []],
+    ["Die Butter ist abgelaufen", []],
+    ["Die Milch ist leer", []],
+    ["Ich hatte noch Hackfleisch, aber das ist alle", []],
+    ["I had chicken but it's gone", []],
+    ["Ich habe Reis, Eier sind alle. Das Mehl ist leider weg", ["Reis"]],
+    ["Ich habe Eier, die sind alle", []],
+    ["Ich habe Tomaten aus der Dose", ["Tomaten"]],
+    ["Ich habe alle Zutaten für Pizza", ["Zutaten"]],
+  ])("%s", (text, items) => {
+    expect(haveItems(text)).toEqual(items);
+  });
+});
+
 describe("alle is gone only at the end of a piece", () => {
   it("is no negation in front of a name", () => {
     expect(haveItems("Ich habe alle Zutaten für Pizza")).toEqual(["Zutaten"]);
@@ -172,6 +205,8 @@ describe("abbreviations with a period", () => {
     expect(haveItems("2 EL. Mehl, 3 Stk. Eier und ca. 200 g Reis.")).toEqual(["Mehl", "Eier", "Reis"]);
     expect(haveItems("Ich habe 2 EL. Honig. Dazu Butter")).toEqual(["Honig", "Butter"]);
     expect(haveItems("1 gestr. TL. Salz und 1 Msp. Zimt")).toEqual(["Salz", "Zimt"]);
+    expect(haveItems("Ich habe Tomaten in der Dose. Eier auch")).toEqual(["Tomaten", "Eier"]);
+    expect(haveItems("Ich habe ein Glas Gurken. Zwei Zehen Knoblauch")).toEqual(["Gurken", "Knoblauch"]);
     expect(haveItems("Dr. Oetker Backpulver und Mehl")).toEqual(["Dr Oetker Backpulver", "Mehl"]);
   });
   it("keeps a unit at the end only where it is a thing: cloves, Zehen", () => {

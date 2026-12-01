@@ -25,10 +25,25 @@ import {
 import { TIN_UNITS } from "./aisleWords";
 import { CONTAINER_UNITS } from "./containerSize";
 import { UNIT_WORDS as KEY_UNITS } from "./ingredientKey";
-import { EXTRA_UNITS, UNITS, UNIT_FORMS } from "./units";
+import { EXTRA_UNITS, UNIT_ABBREVIATIONS, UNIT_FORMS } from "./units";
 
 const fold = (w: string) => normalize(w.replace(/['’`´]/g, ""));
 const folded = (...lists: string[][]) => new Set(lists.flat().map(fold));
+
+/** Small words that may follow an `AFTER_END` word ("Eier sind alle leider", "Eier sind alle schon weg"). */
+const TRAILING = folded([
+  "leider",
+  "schon",
+  "jetzt",
+  "mehr",
+  "nun",
+  "wohl",
+  "auch",
+  "now",
+  "already",
+  "anymore",
+  "again",
+]);
 
 /** Words of a sentence about the speaker, not about food: pronouns, verbs, small words. */
 const SENTENCE = folded(
@@ -41,7 +56,7 @@ const SENTENCE = folded(
   ["over", "there", "theres", "is", "are", "was", "were", "it", "its", "just", "only", "maybe", "perhaps"],
   ["um", "uh", "well", "yes", "please", "recipe", "recipes", "idea", "ideas", "today", "tonight", "dinner", "lunch"],
   ["something", "anything", "what", "home", "fridge", "pantry", "cupboard", "kitchen", "now", "right"],
-  ["currently", "took", "take"],
+  ["currently", "took", "take", ...TRAILING],
 );
 
 /** What the user wants to cook: the piece says nothing about what is at home and is left out. */
@@ -63,7 +78,11 @@ const NEGATORS = folded(
 );
 
 /** Words that follow what they cover ("Eier und Milch sind alle", "the eggs are gone"): they cover the pieces before. */
-const AFTER = folded(["leer", "alle", "aufgebraucht", "verbraucht", "gone", "empty", "finished", "used"]);
+const AFTER = folded(["aufgebraucht", "verbraucht", "gone", "empty", "finished", "used"]);
+/** The same, but only at the end of a piece, where only small words follow: "Die Milch ist aus", "Eier sind alle", "Milk is out". */
+const AFTER_END = folded(["alle", "aus", "weg", "out", "off", "abgelaufen", "leer"]);
+/** Words that end what a "mit"/"with" names in a question ("with chicken if I have no rice"). */
+const CONJUNCTION = folded(["if", "when", "because", "wenn", "falls", "weil", "ob", "but"]);
 
 /** Both: "Mir fehlt Mehl und Zucker", "Eier und Milch fehlen". */
 const MISSING = folded(["fehlt", "fehlen", "missing"]);
@@ -80,7 +99,7 @@ const QUESTION = /\b(?:was\s+(?:kann|könnte|soll)\s+ich|what\s+(?:can|could|sho
 const WITH_WORD = /\s(?:mit|with)\s/iu;
 
 /** Everything that decides a piece and is no part of a name. */
-const MARKERS = new Set([...WANT, ...NEED, ...NEGATORS, ...AFTER, ...MISSING, ...WITHOUT]);
+const MARKERS = new Set([...WANT, ...NEED, ...NEGATORS, ...AFTER, ...AFTER_END, ...MISSING, ...WITHOUT]);
 
 /** Articles, number words, filler and packaging: words of an amount. */
 const AMOUNT = folded(
@@ -116,12 +135,7 @@ const RAN_OUT = /\b(?:ran|run|running|are|is|am|i['’]?m|we['’]?re|have|has|h
 const GET_MORE = /\b(?:get|pick\s+up|grab)\s+more\b/giu;
 /** Abbreviations with a period: it ends no sentence ("2 EL. Mehl", "3 Stk. Eier", "ca. 500 g", "gestr. TL"). */
 const ABBREVIATION = new RegExp(
-  `\\b(${[
-    ...UNITS.map((u) => u.replace(".", "")).filter((u) => u.length > 1 && u.length <= 4),
-    ...MEASURE_ABBREVIATIONS,
-    ...EXTRA_UNITS,
-    ...["ca", "evtl", "ggf", "bzw", "etc", "dr", "msp"],
-  ].join("|")})\\.(?=\\s|$)`,
+  `\\b(${[...UNIT_ABBREVIATIONS, ...MEASURE_ABBREVIATIONS, "ca", "evtl", "ggf", "bzw", "etc", "dr", "msp"].join("|")})\\.(?=\\s|$)`,
   "giu",
 );
 const LATIN = /\b(?:z\.\s?b\.|e\.\s?g\.|i\.\s?e\.)/giu;
@@ -137,10 +151,14 @@ type Kind = "plain" | "want" | "not" | "after" | "missing" | "without";
 
 const wordOf = (t: string) => fold(t.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ""));
 
-/** What a piece is: its first deciding word ("alle" only at the end of a piece: "alle Eier" is no "gone"). */
+/** Does a word of the end of a piece ("ist alle") stand at the end, with only small words after it? */
+const atEnd = (words: string[], i: number) =>
+  words.slice(i + 1).every((w) => TRAILING.has(w) || AFTER_END.has(w) || SENTENCE.has(w));
+
+/** What a piece is: its first deciding word. */
 function kindOf(text: string): { kind: Kind; at: number; possession: boolean; much: boolean } {
   const words = tokensOf(text).map(wordOf);
-  const at = words.findIndex((w, i) => MARKERS.has(w) && (w !== "alle" || i === words.length - 1));
+  const at = words.findIndex((w, i) => MARKERS.has(w) && (!AFTER_END.has(w) || atEnd(words, i)));
   const possession = words.some((w) => POSSESSION.has(w));
   const much = words.some((w) => MUCH.has(w));
   if (at < 0) return { kind: "plain", at, possession, much };
@@ -149,7 +167,7 @@ function kindOf(text: string): { kind: Kind; at: number; possession: boolean; mu
     ? "want"
     : WITHOUT.has(w)
       ? "without"
-      : AFTER.has(w)
+      : AFTER.has(w) || AFTER_END.has(w)
         ? "after"
         : MISSING.has(w)
           ? "missing"
@@ -157,15 +175,19 @@ function kindOf(text: string): { kind: Kind; at: number; possession: boolean; mu
   return { kind, at, possession, much };
 }
 
+const trimmed = (t: string) => t.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
+
 /**
  * The ingredient name of a piece: its words up to the first preposition or word of use ("Tomaten aus der Dose",
  * "Tortellini mit Spinat", "beef for the burgers"; one in front is dropped), without sentence, amount, packaging and
- * deciding words. The end is found on the words as they are, before any is dropped.
+ * deciding words. The end is found on the words as they are, before any is dropped. `stopAtMarker`: it also ends at a
+ * negation, a need or a conjunction ("chicken if I have no rice").
  */
-function nameIn(text: string): string {
+function nameIn(text: string, stopAtMarker = false): string {
+  const tokens = tokensOf(text);
   const kept: string[] = [];
   let measured = false;
-  for (const t of tokensOf(text)) {
+  for (const [i, t] of tokens.entries()) {
     const w = wordOf(t);
     if (!w) continue;
     if ((w === "of" || w === "von") && measured) continue; // "a pack of spaghetti", "eine Packung von den Spaghetti"
@@ -173,19 +195,14 @@ function nameIn(text: string): string {
       if (kept.length) break;
       continue;
     }
-    const last = t === tokensOf(text).at(-1);
-    const unit = UNIT_WORDS.has(w) && !(last && NOUN_UNITS.has(w));
-    if (
-      MARKERS.has(w) ||
-      SENTENCE.has(w) ||
-      AMOUNT.has(w) ||
-      NUMBER.test(t.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "")) ||
-      unit
-    ) {
+    if (stopAtMarker && (CONJUNCTION.has(w) || NEGATORS.has(w) || NEED.has(w) || WITHOUT.has(w) || MISSING.has(w)))
+      break;
+    const unit = UNIT_WORDS.has(w) && !(i === tokens.length - 1 && NOUN_UNITS.has(w));
+    if (MARKERS.has(w) || SENTENCE.has(w) || AMOUNT.has(w) || NUMBER.test(trimmed(t)) || unit) {
       measured = true;
     } else {
       measured = false;
-      kept.push(t.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ""));
+      kept.push(trimmed(t));
     }
   }
   return kept.join(" ");
@@ -203,19 +220,37 @@ interface Piece {
  * The pieces of one clause. A negation or need goes on over the pieces after it, and "gone" reaches back over the pieces
  * before it; both stop at a piece with a verb of having of its own ("Nudeln habe ich, Eier sind alle"). A piece without
  * a name does not end it ("äh", "um"); one that says "I do not have" without a name goes on ("Was ich nicht habe, sind
- * Eier"), "nicht viel" does not.
+ * Eier"), "nicht viel" does not. "Gone" without a name ("das ist alle", "it's gone") is about the last named piece
+ * before it, also in an earlier clause. In a question ("Was kann ich mit Eiern kochen?") what "mit"/"with" names, and
+ * the plain pieces and wishes after it, are at home, until a negation, a need or a "gone" ends it.
  */
 function clausePieces(clause: string, out: Piece[]): void {
   const start = out.length;
   const asking = QUESTION.test(clause);
   let carry = false;
+  let withOpen = false;
   for (const text of clause.split(JOIN)) {
     const { kind, at, possession, much } = kindOf(text);
-    if (kind === "after" || kind === "missing") {
+    const named = nameIn(text) !== "";
+    if (kind === "after" && !named) {
+      for (let j = out.length - 1; j >= 0; j--)
+        if (nameIn(out[j].text) !== "") {
+          out[j].out = true;
+          break;
+        }
+    } else if (kind === "after" || kind === "missing") {
       for (let j = out.length - 1; j >= start && !out[j].possession; j--) out[j].out = true;
+      // The same thing named in an earlier clause ("... mit Milch kochen, aber Milch ist alle") is gone too.
+      for (const p of out) if (fold(nameIn(p.text)) === fold(nameIn(text))) p.out = true;
     }
-    if (kind === "want") {
-      out.push({ text, out: true, possession });
+    const withAt = asking && WITH_WORD.test(` ${text} `) && (kind === "want" || kind === "plain");
+    if (withAt) withOpen = true;
+    if (withAt && kind === "want") {
+      // Only what stands after "mit"/"with", up to a negation, a need or "if".
+      const tail = text.replace(/^.*?(?:^|\s)(?:mit|with)\s/iu, "");
+      out.push({ text: nameIn(tail, true), out: false, possession });
+    } else if (kind === "want") {
+      out.push({ text, out: !withOpen, possession });
     } else if (kind === "without") {
       // "Nudeln ohne Ei": the noodles are there, the egg is not, and what follows stays under it.
       out.push({ text: tokensOf(text).slice(0, at).join(" "), out: carry, possession });
@@ -224,14 +259,10 @@ function clausePieces(clause: string, out: Piece[]): void {
       if (possession) carry = false;
       out.push({ text, out: carry, possession });
     } else {
+      withOpen = false;
       out.push({ text, out: true, possession });
-      if (kind !== "after") carry = nameIn(text) !== "" || (possession && !much);
+      if (kind !== "after") carry = named || (possession && !much);
     }
-  }
-  // "Was kann ich mit Eiern und Milch kochen?": the words after "mit" are what is at home.
-  if (asking) {
-    const first = out.slice(start).findIndex((p) => WITH_WORD.test(` ${p.text} `));
-    if (first >= 0) for (let j = start + first; j < out.length; j++) out[j] = { ...out[j], out: false };
   }
 }
 

@@ -51,6 +51,12 @@ describe("what is at home", () => {
     expect(cookFromHome([recipe("R", ["200 g olives"])], "olive oil")).toEqual([]);
     expect(cookFromHome([recipe("R", ["200 g olives"])], "extra virgin olive oil")).toEqual([]);
   });
+  it("a word of state in front of the head is no item of its own", () => {
+    expect(cookFromHome([recipe("R", ["1 tsp ground cumin"])], "ground beef")).toEqual([]);
+    expect(cookFromHome([recipe("R", ["200 g beef"])], "ground beef")).toHaveLength(1);
+    expect(cookFromHome([recipe("R", ["2 tomatoes"])], "fresh tomatoes")).toHaveLength(1);
+    expect(cookFromHome([recipe("R", ["1 piece fresh ginger"])], "fresh onions")).toEqual([]);
+  });
   it("names between separators are never taken word by word", () => {
     expect(cookFromHome([recipe("R", ["800 g Tomaten"])], "Tomaten Zwiebeln, Eier")).toEqual([]);
     expect(cookFromHome([recipe("R", ["800 g Tomaten"])], "Tomaten Zwiebeln")).toHaveLength(1);

@@ -13,7 +13,7 @@
 import { isEquipment } from "./cooking";
 import { correctTypos, haveItems, isLoose, makeVocabulary, type Vocabulary } from "./haveText";
 import { ingredientKey } from "./ingredientKey";
-import { FILLER_WORDS, PREPOSITIONS } from "./ingredientWords";
+import { FILLER_WORDS, KITCHEN_WORDS, NOISE_WORDS, PREPOSITIONS, PRODUCT_WORDS } from "./ingredientWords";
 import { itemFromLine } from "./shopping";
 import type { IngredientGroup } from "./types";
 
@@ -25,6 +25,9 @@ const normSet = (words: string[]) => new Set(words.map(norm).filter(Boolean));
 const FILLER = normSet(FILLER_WORDS);
 
 const PREPOSITION_SET = normSet(PREPOSITIONS);
+
+/** Words that say how an ingredient is prepared or in what state it is: never an item of their own in a loose text. */
+const MODIFIERS = normSet([...KITCHEN_WORDS, ...PRODUCT_WORDS, ...NOISE_WORDS, "ground", "gemahlen"]);
 
 /** A word before the ingredient that makes another one of it: "sour cream", "coconut milk", "saure Sahne". */
 const KIND_CHANGERS = normSet([
@@ -305,7 +308,9 @@ export function matchRecipe(r: PreparedRecipe, have: readonly string[][]): CookM
 function withSingleWords(have: string[][], loose: boolean): string[][] {
   if (!loose) return have;
   const whole = (h: string[]) => h.some((w) => KIND_CHANGERS.has(w) || PRODUCTS.has(w)) || BASICS.has(basicKey(h));
-  return [...have, ...have.flatMap((h) => (h.length < 2 || whole(h) ? [] : h.map((w) => [w])))];
+  // A word of state or preparation in front of the head ("ground", "fresh", "chopped") is no ingredient of its own.
+  const single = (h: string[]) => h.filter((w, i) => i === h.length - 1 || !MODIFIERS.has(w)).map((w) => [w]);
+  return [...have, ...have.flatMap((h) => (h.length < 2 || whole(h) ? [] : single(h)))];
 }
 
 /** The words of the ingredients of the recipes, prepared for typos (cached per list of recipes). */
