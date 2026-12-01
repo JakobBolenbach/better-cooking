@@ -235,6 +235,15 @@ describe("gone drops only the piece it is about (#265)", () => {
     ["Eggs and milk, both are gone", []],
     ["Im Vorrat sind noch Nudeln, Eier und Milch sind alle", ["Nudeln"]],
     ["Butter ist alle", []],
+    ["Die Eier sind alle und Butter, Milch ist auch weg", []],
+    ["The eggs are gone and butter, the milk is gone", []],
+    // A closing word after the marker keeps it a statement of its own, as a person reads it.
+    ["Ich habe Eier, Butter, Milch fehlt mir", ["Eier", "Butter"]],
+    ["I have eggs, butter, the milk is gone too", ["eggs", "butter"]],
+    ["Ich habe Eier, Butter, Milch fehlt uns komplett", ["Eier", "Butter"]],
+    ["I have eggs, butter, milk is gone unfortunately", ["eggs", "butter"]],
+    ["Ich habe Eier, Butter, Milch fehlt", ["Eier"]],
+    ["Butter ist alle", []],
   ])("%s", (text, items) => {
     expect(haveItems(text)).toEqual(items);
   });

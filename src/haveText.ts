@@ -14,6 +14,7 @@
 // Typos are corrected only against the words of the user's own recipes (`correctTypos`).
 import {
   fold,
+  CLOSERS,
   TRAILING,
   SENTENCE,
   WANT,
@@ -139,8 +140,9 @@ interface Piece {
 }
 
 /**
- * Is piece `j` a statement of its own, or an addition to one with "und", that a "gone" at piece `t` does not reach over?
- * With `possessionOnly` only a verb of having counts, a "sind"/"noch" statement does not.
+ * Is piece `j` a statement of its own that is still true, or an addition to one with "und", that a "gone" at piece `t`
+ * does not reach over? A piece that is out itself (negated, gone, needed) states nothing. With `possessionOnly` only a
+ * verb of having counts, a "sind"/"noch" statement does not.
  */
 function standsApart(
   pieces: Piece[],
@@ -154,27 +156,59 @@ function standsApart(
   let head = t;
   if (joinedT) for (head = t - 1; head > start && pieces[head].joined; head--);
   for (let k = j; k >= start; k--) {
-    if (pieces[k].possession || (!possessionOnly && pieces[k].stated)) return true;
+    const p = pieces[k];
+    if (!p.out && (p.possession || (!possessionOnly && p.stated))) return true;
     if (!pieces[k].joined || k >= head) return false;
   }
   return false;
 }
 
 /**
+ * Does the piece say its marker first or close it in a statement of its own ("mir fehlt Mehl", "Milch fehlt mir", "the
+ * milk is gone too")? Then the "gone" is about that piece alone. A marker at the very end ("Milch fehlt") is not.
+ */
+function closesItself(text: string, at: number): boolean {
+  if (at < 0) return false;
+  const after = tokensOf(text).slice(at + 1);
+  const words = after.map(wordOf).filter(Boolean);
+  return words.length > 0 && words.every((w) => CLOSERS.has(w)) ? true : nameIn(after.join(" ")) !== "";
+}
+
+/** "Gone" without a name ("das ist alle", "it's gone"): the last named piece before it, also in an earlier clause. */
+function dropLastNamed(out: Piece[]): void {
+  for (let j = out.length - 1; j >= 0; j--)
+    if (nameIn(out[j].text) !== "") {
+      out[j].out = true;
+      return;
+    }
+}
+
+/**
+ * "Milch ist alle", "Milch fehlt" at piece `out.length` of the clause that starts at `start`. Both are about that one
+ * name, but only after a statement of its own in the clause that is still true ("sind noch Eier und Butter, Milch ist
+ * alle") and when the piece closes itself; a bare list stays one ("Eier und Milch ist alle") and so does a summing-up
+ * word ("beides ist alle"). An "und" piece in the singular ("Eier, Milch und Butter ist alle") is part of a list: it
+ * reaches over statements too, but stops at a verb of having, rather than count something falsely as there. "Sind
+ * alle" and "fehlen" always reach back over the pieces, up to a statement or a verb of having.
+ */
+function dropGone(out: Piece[], start: number, text: string, k: ReturnType<typeof kindOf>, joined: boolean): void {
+  const anchored = out.slice(start).some((p) => (p.possession || p.stated) && !p.out);
+  const own = k.singular && anchored && !k.summary && !joined && closesItself(text, k.at);
+  const listed = k.singular && joined && !k.summary;
+  for (let j = out.length - 1; !own && j >= start && !standsApart(out, j, out.length, start, joined, listed); j--)
+    out[j].out = true;
+  // The same thing named in an earlier clause ("... mit Milch kochen, aber Milch ist alle") is gone too.
+  const name = nameIn(text);
+  if (name) for (const p of out) if (fold(nameIn(p.text)) === fold(name)) p.out = true;
+}
+
+/**
  * The pieces of one clause. A negation or need goes on over the pieces after it, and "gone" reaches back over the pieces
- * before it. Both stop at a piece with a verb of having of its own ("Nudeln habe ich, Eier sind alle"). "Gone" also
- * stops at a statement without such a verb ("sind"/"are", "noch"/"still", "there's", "liegen") and at what "und" adds
- * to it ("sind noch Eier und Butter, Milch und Mehl fehlen" keeps both). The singular "Milch ist alle", "Milch fehlt"
- * after a statement that is still true drops only its own piece, unless it is added with "und" or is a bare list:
- *  - single piece, not added with "und": drops only itself;
- *  - added with "und" ("Eier, Milch und Butter ist alle", also with a comma before "und"): crosses statements
- *    ("sind noch ...") but still stops at a verb of having, so a miss is preferred to a false "there";
- *  - "sind alle"/"fehlen" (plural) and a summing-up word ("beides", "everything"): the plain reach with both stops.
- * A bare list ("Eier und Milch ist alle") has no statement before it and so reaches all the way as well. A piece
- * without a name does not end the reach ("äh", "um"); one that says "I do not have" without a name goes on ("Was ich
- * nicht habe, sind Eier"), "nicht viel" does not. "Gone" without a name ("das ist alle", "it's gone") is about the last
- * named piece before it, also in an earlier clause. In a question ("Was kann ich mit Eiern kochen?") what "mit"/"with"
- * names, and the plain pieces and wishes after it, are at home, until a negation, a need or a "gone" ends it.
+ * before it (see `dropGone`). Both stop at a piece with a verb of having of its own ("Nudeln habe ich, Eier sind
+ * alle"). A piece without a name does not end the reach ("äh", "um"); one that says "I do not have" without a name
+ * goes on ("Was ich nicht habe, sind Eier"), "nicht viel" does not. In a question ("Was kann ich mit Eiern kochen?")
+ * what "mit"/"with" names, and the plain pieces and wishes after it, are at home, until a negation, a need or a "gone"
+ * ends it.
  */
 function clausePieces(clause: string, out: Piece[]): void {
   const start = out.length;
@@ -187,36 +221,11 @@ function clausePieces(clause: string, out: Piece[]): void {
     const lead = ADDS_LEAD.exec(parts[n]);
     const text = lead ? parts[n].slice(lead[0].length) : parts[n];
     const joined = lead !== null || (n > 0 && ADDS.has(parts[n - 1].trim().toLowerCase()));
-    const { kind, at, possession, much, stated, singular, summary } = kindOf(text);
-    // The marker stands in front of the name ("mir fehlt Mehl"): the name after it is the only piece it is about.
-    const markerFirst =
-      at >= 0 &&
-      nameIn(
-        tokensOf(text)
-          .slice(at + 1)
-          .join(" "),
-      ) !== "";
+    const k = kindOf(text);
+    const { kind, at, possession, stated } = k;
     const named = nameIn(text) !== "";
-    if (kind === "after" && !named && !summary) {
-      for (let j = out.length - 1; j >= 0; j--)
-        if (nameIn(out[j].text) !== "") {
-          out[j].out = true;
-          break;
-        }
-    } else if (kind === "after" || kind === "missing") {
-      // "Milch ist alle", "Milch fehlt" are about that one name, but only after a statement of its own in the clause
-      // that is still true ("sind noch Eier und Butter, Milch ist alle"); a bare list stays one ("Eier und Milch ist
-      // alle", as spoken) and so does a summing-up word ("beides ist alle"). "Sind alle" and "fehlen" always reach back.
-      const anchored = out.slice(start).some((p) => (p.possession || p.stated) && !p.out);
-      // An "und" piece in the singular ("Eier, Milch und Butter ist alle") is part of a list: it reaches over statements
-      // too, but stops at a verb of having as before, rather than count something falsely as there.
-      const own = singular && anchored && !summary && !joined && markerFirst;
-      const listed = singular && joined && !summary;
-      for (let j = out.length - 1; !own && j >= start && !standsApart(out, j, out.length, start, joined, listed); j--)
-        out[j].out = true;
-      // The same thing named in an earlier clause ("... mit Milch kochen, aber Milch ist alle") is gone too.
-      if (named) for (const p of out) if (fold(nameIn(p.text)) === fold(nameIn(text))) p.out = true;
-    }
+    if (kind === "after" && !named && !k.summary) dropLastNamed(out);
+    else if (kind === "after" || kind === "missing") dropGone(out, start, text, k, joined);
     const withAt = asking && WITH_WORD.test(` ${text} `) && (kind === "want" || kind === "plain");
     if (withAt) withOpen = true;
     const piece = { possession, stated, joined };
@@ -236,7 +245,7 @@ function clausePieces(clause: string, out: Piece[]): void {
     } else {
       withOpen = false;
       out.push({ text, out: true, ...piece });
-      if (kind !== "after") carry = named || (possession && !much);
+      if (kind !== "after") carry = named || (possession && !k.much);
     }
   }
 }
