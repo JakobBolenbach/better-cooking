@@ -1,8 +1,7 @@
-// The form of one store on the page "Stores & prices" (issue #238): name, place, distance. It checks what it can before it saves and says what
+// The form of one store on the page "Stores & prices" (issue #238): name and place (a distance written by hand in the note is kept, not edited here). It checks what it can before it saves and says what
 // is wrong at the field; the note is only written with readable values (src/storesEdit.ts checks again). Plain fields, Enter saves, Esc is
 // a layer of the App. The form for a price row is src/ui/storesPriceForm.tsx.
 import { useState } from "preact/hooks";
-import { parseKm } from "../storesCells";
 import { reservedStoreName } from "../storesEdit";
 import { storeId, type StoreInfo } from "../storesNote";
 import { tr } from "../i18n";
@@ -20,7 +19,6 @@ export function storeErrors(v: StoreValues, target: StoreInfo | null, stores: St
         : reservedStoreName(v.name)
           ? tr("storeNameReserved")
           : undefined,
-    km: v.km.trim() !== "" && parseKm(v.km) === undefined ? tr("storeDistanceBad") : undefined,
   };
 }
 
@@ -49,14 +47,6 @@ function StoreFieldRows(p: {
         onInput={set("place")}
         hint={tr("storePlaceHint")}
       />
-      <Field
-        id="rz-la-km"
-        label={tr("storeDistance")}
-        value={v.km}
-        onInput={set("km")}
-        mode="decimal"
-        error={shown ? errors.km : undefined}
-      />
     </>
   );
 }
@@ -84,7 +74,7 @@ export function StoreForm(p: {
   const submit = (e: Event) => {
     e.preventDefault();
     setShown(true);
-    if (!errors.name && !errors.km) p.onSave();
+    if (!errors.name) p.onSave();
   };
   return (
     <form class="rz-la-form" onSubmit={submit} noValidate>

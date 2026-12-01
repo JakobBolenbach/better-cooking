@@ -96,7 +96,7 @@ export function Total({ view }: { view: PlanView }) {
       {n > 0 && (
         <p class="rz-leise">{n === 1 ? tr("shopPlanTotalMissingOne") : tr("shopPlanTotalMissingMany", { n })}</p>
       )}
-      {!view.travelCounted && view.noDistance.length > 0 && (
+      {!view.travelCounted && view.withDistance > 0 && view.noDistance.length > 0 && (
         <p class="rz-leise">{tr("shopPlanNoDistance", { stores: view.noDistance.join(", ") })}</p>
       )}
     </section>

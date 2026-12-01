@@ -122,6 +122,8 @@ export interface ShopResult {
   travelCounted: boolean;
   /** Names of the candidate stores without distance; when not empty, travel is ignored for all ("no distances: ranked by prices and per-store cost"). */
   noDistance: string[];
+  /** How many of the stores of the plan have a valid distance: the note on missing distances only matters when some do. */
+  withDistance: number;
   /** Mode "atMost": names of stores that have no price for any item of the list and were not tried. */
   noPrices: string[];
   /** Names of the stores that did not fit into MAX_STORES and were not tried. */

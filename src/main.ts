@@ -35,6 +35,7 @@ import {
   type ActiveProcessor,
 } from "./processor";
 import { AI_KEY_ID, aiReady, type AiSettings } from "./ai";
+import { pictureAnswer, pictureChoice, pictureQuestion } from "./aiImage";
 import { AI_KEY_HOST_STORAGE, candidateKeyUse, keyOrigin, keyUse, type KeyUse } from "./aiKeyBinding";
 import { aiKeyNeeded, currentPreset, presetName } from "./aiPresets";
 import type { TestResult } from "./aiTest";
@@ -302,6 +303,16 @@ export default class BetterCookingPlugin extends Plugin {
   /** Saves a recipe idea as a new note with the full recipe from the own AI; returns its path. */
   saveIdea(idea: Idea) {
     return saveIdea(this, idea);
+  }
+
+  /** What to ask before the first picture of the own AI (its price); undefined: nothing to ask (ADR 0013). */
+  pictureQuestion() {
+    return pictureQuestion(this.ai(), pictureChoice(this.ai(), this.settings).mode);
+  }
+
+  /** The user's answer to the cost question: remembered in the setting "Pictures from your AI". */
+  async answerPictures(on: boolean) {
+    await this.save(pictureAnswer(this.ai(), this.settings, on));
   }
 
   /** Translates a recipe note with the own AI into a new note; returns its path. */

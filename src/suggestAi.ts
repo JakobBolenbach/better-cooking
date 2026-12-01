@@ -17,6 +17,7 @@ const MAX_GIVEN = 60;
 const MAX_TITLE = 80;
 const MAX_DESCRIPTION = 200;
 const MAX_LIST = 12;
+const MAX_QUERY = 60;
 
 export interface Idea {
   title: string;
@@ -24,6 +25,8 @@ export interface Idea {
   /** What the idea uses from what is at home, and what is missing (basics such as salt, pepper, water and oil are left out, they are taken as there). */
   uses: string[];
   missing: string[];
+  /** Two or three English words that name the dish for a photo search (ADR 0013); the AI adds it, the plugin cuts it down. */
+  imageQuery?: string;
 }
 
 const LANGUAGE: Record<NoteLang, string> = { de: "German", en: "English" };
@@ -43,7 +46,8 @@ export const SUGGEST_INSTRUCTIONS = [
   "",
   `Answer with one JSON object and nothing else, with exactly ${IDEAS} ideas:`,
   '{"ideas": [{"title": "Tomato spaghetti", "description": "one short sentence",',
-  ' "uses": ["spaghetti", "tomato"], "missing": ["basil"]}]}',
+  ' "uses": ["spaghetti", "tomato"], "missing": ["basil"], "imageQuery": "tomato spaghetti"}]}',
+  '"imageQuery": two or three English words that name the dish as a photographer would tag it, always in English.',
   '"uses": the ingredients from the list that the idea uses. "missing": what the idea needs and the list does not have.',
   "Ingredient names only: generic, singular, without amounts.",
 ].join("\n");
@@ -101,7 +105,13 @@ export function ideasFromAnswer(
     const key = title.toLowerCase();
     if (title.length < 2 || seen.has(key)) continue;
     seen.add(key);
-    ideas.push({ title, description: cleanName(o.description, MAX_DESCRIPTION), ...split(o, items) });
+    const imageQuery = cleanName(o.imageQuery, MAX_QUERY);
+    ideas.push({
+      title,
+      description: cleanName(o.description, MAX_DESCRIPTION),
+      ...split(o, items),
+      ...(imageQuery ? { imageQuery } : {}),
+    });
     if (ideas.length === IDEAS) break;
   }
   return ideas.length ? { ideas } : { error: tr("cookIdeasNone") };
@@ -115,6 +125,7 @@ export const SAVE_INSTRUCTIONS = [
   "",
   "Answer with one JSON object and nothing else:",
   RECIPE_JSON,
+  '"imageQuery": two or three English words that name the dish as a photographer would tag it (e.g. "tomato soup").',
   'Leave out "author" and every link or image. "recipeYield": for 2 to 4 servings, with amounts in the ingredients.',
   'If the dish has parts (dough, sauce, filling), answer "ingredientGroups": [{"name": "Sauce", "items": ["200 g',
   'tomatoes", "…"]}] instead of "recipeIngredient".',
@@ -124,6 +135,11 @@ export const SAVE_INSTRUCTIONS = [
   'Per step "ingredients": the ingredients this step uses, named as in the ingredient list but without the amount;',
   "leave it out for steps that use none (waiting, preheating).",
 ].join("\n");
+
+/** The photo search term of a recipe answer: the recipe's own "imageQuery", else the idea's; "" if there is none. */
+export function imageQueryOf(answerObject: Record<string, unknown> | null, idea: Idea): string {
+  return cleanName(answerObject?.imageQuery, MAX_QUERY) || idea.imageQuery || "";
+}
 
 /** What goes to the AI for the full recipe of one idea. */
 export function saveMaterial(idea: Idea, lang: NoteLang): string {

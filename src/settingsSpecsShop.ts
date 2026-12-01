@@ -1,7 +1,8 @@
 // The settings of the shopping plan (#238, ADR 0012), in the category "Shopping list and stores". Part of the one definition
 // (src/settingsSpec.ts). Numbers are typed as text; money like the price book reads it (comma or point), whole numbers as digits only.
 // A field shows the value the plan uses (an invalid value in data.json shows as the default). The brand rule of the planner is not
-// offered: list items carry no brand.
+// offered: list items carry no brand. "Cost per extra store" and "Cost per km" sit under the group "More settings" (stage 1 trim);
+// the km cost is always there (so the field never unmounts while typing) and counts only if every store in the plan has a distance.
 import { decimalSeparator, tr, type Key } from "./i18n";
 import { MAX_STORES, type ShopSettings } from "./shopPrices";
 import { shopSettingsOf } from "./shopPlanItems";
@@ -27,7 +28,13 @@ function numberSpec(
   id: NumberKey,
   name: Key,
   brief: Key,
-  p: { whole?: boolean; min?: number; max?: number; example: string },
+  p: {
+    whole?: boolean;
+    min?: number;
+    max?: number;
+    example: string;
+    more?: boolean;
+  },
 ): SettingSpec {
   return {
     id,
@@ -36,6 +43,7 @@ function numberSpec(
     brief,
     desc: () => tr(brief),
     keys: [id],
+    ...(p.more ? { more: true } : {}),
     type: "text",
     placeholder: () => p.example,
     get: (s: Settings) => show(shopSettingsOf(s)[FIELD[id]] as number),
@@ -49,8 +57,11 @@ function numberSpec(
 
 export const SHOP_SPECS: SettingSpec[] = [
   numberSpec("shopMaxStores", "setShopMax", "briefShopMax", { whole: true, min: 1, max: MAX_STORES, example: "3" }),
-  numberSpec("shopStoreCost", "setShopStoreCost", "briefShopStoreCost", { example: "2" }),
-  numberSpec("shopKmCost", "setShopKmCost", "briefShopKmCost", { example: "0.30" }),
+  numberSpec("shopStoreCost", "setShopStoreCost", "briefShopStoreCost", { example: "2", more: true }),
+  numberSpec("shopKmCost", "setShopKmCost", "briefShopKmCost", {
+    example: "0.30",
+    more: true,
+  }),
   toggle("shopAppPrices", "shopping", "setShopApp", "briefShopApp"),
   numberSpec("shopOldDays", "setShopOld", "briefShopOld", { whole: true, example: "90" }),
 ];
