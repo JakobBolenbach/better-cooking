@@ -13,6 +13,10 @@ export interface ShopItem {
   unit?: string;
   /** The amount comes from a container ("2 Dosen"): only pack prices fit, never loose goods. */
   packOnly?: boolean;
+  /** Grams of `amount` that come from pieces of the same ingredient through typical piece weights (src/pieceWeights.ts). */
+  estimatedPart?: number;
+  /** The number of those pieces: a store that prices by piece gets the need back in pieces. */
+  estimatedPieces?: number;
 }
 export interface ShopStore {
   id: string;
@@ -48,6 +52,12 @@ export interface PlanLine {
   unit?: string;
   pack?: string;
   packs?: number;
+  /** Grams the need in pieces was estimated at (typical piece weight), because the store only has prices by weight. */
+  estimated?: number;
+  /** The need joins listed pieces (`estimatedPieces`) and weight: the amount is the sum, the pieces are the estimated part. */
+  estimatedPieces?: number;
+  /** A merged need priced per piece: `amount` is the number of pieces priced (no unit), all of them estimated. */
+  estimatedAll?: boolean;
   /** Seen more than the age in the settings ago (see priceOld in src/shopPrices.ts). */
   old: boolean;
 }

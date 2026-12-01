@@ -33,6 +33,9 @@ function lineFacts(l: LineView): string {
       : "";
   return [
     l.need ? tr("shopPlanNeed", { amount: l.need }) : "",
+    l.estimated ? tr("shopPlanEstimated", { amount: l.estimated }) : "",
+    l.estimatedAll ? tr("shopPlanEstimatedAll", { n: l.estimatedAll }) : "",
+    l.estimatedPieces ? tr("shopPlanEstimatedPieces", { n: l.estimatedPieces }) : "",
     l.brand,
     l.label ? tr("shopPlanFor", { item: l.label }) : "",
     l.ownExpired ? tr("shopPlanOwnExpired") : "",
