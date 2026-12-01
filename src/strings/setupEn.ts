@@ -100,7 +100,6 @@ export const setupEn: Record<keyof typeof setupDe, string> = {
   setupChangeAi: "Change AI",
   setupChangeImports: "Change how recipes come in",
   setupChangeFolder: "Change recipe folder",
-  setupChangeWholeLine: "All steps, one after the other",
   setupChangeAiNone: "No own AI set up",
   setupChangeSaved: "Saved.",
   setupSave: "Save",

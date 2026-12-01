@@ -48,6 +48,8 @@ const click = (label: string) =>
 // One heading shows (the h1 of a single step is only for the page landmark).
 const shownHeadings = () => [...g.root.querySelectorAll("h1, h2")].filter((e) => !e.classList.contains("rz-sr"));
 const title = () => g.root.querySelector("h1")?.textContent;
+// The visible line of the category page (the live region for screen readers is `live`).
+const saved = () => g.root.querySelector(".rz-setup-aendern > .rz-setup-ergebnis")?.textContent;
 const live = () => g.root.querySelector('[role="status"][aria-live]');
 
 describe("the entry", () => {
@@ -142,7 +144,7 @@ describe("one step at a time", () => {
     await g.click("Back");
     expect(title()).toBe(cat === "ai" ? "AI and import" : "Recipe folder and notes");
     expect(document.activeElement).toBe(rowEl(row));
-    expect(g.text()).not.toContain("Saved.");
+    expect(saved() ?? "").toBe("");
     expect(written(h)).toEqual([]);
     expect(h.seen).not.toHaveBeenCalled();
   });
@@ -164,7 +166,7 @@ describe("one step at a time", () => {
     expect(h.useAi).toHaveBeenCalledWith({ preset: "openai", key: "", model: "gpt" }, { keepWay: true });
     expect(written(h)).toEqual(["useAi"]);
     expect(title()).toBe("AI and import");
-    expect(g.text()).toContain("Saved.");
+    expect(saved()).toBe("Saved.");
     // One live region that stays: its text changes, it is not built anew.
     expect(live()).toBeTruthy();
     expect(live()?.textContent).toBe("Saved.");
@@ -176,7 +178,7 @@ describe("one step at a time", () => {
     await click("Change AI");
     await g.click("Use this AI");
     expect(g.heading()).toBe("Your own AI");
-    expect(g.text()).not.toContain("Saved.");
+    expect(saved() ?? "").toBe("");
     expect(g.text()).toContain("The key or the model is still missing. Enter it and test, or go back.");
     expect(g.text()).not.toContain("Later");
   });
@@ -191,16 +193,17 @@ describe("one step at a time", () => {
     });
     await open(h, "recipes");
     await click("Change recipe folder");
-    // Nothing writes at once: no field for the note language, no button that creates the folder.
+    // Nothing writes at once: no field for the note language; the new folder is offered and created only when pressed.
     expect(g.root.querySelectorAll("select")).toHaveLength(1);
-    expect(g.button("Create the folder Neu and use it")).toBeUndefined();
+    expect(g.button("Create and use the folder Neu")).toBeTruthy();
+    expect(h.setFolder).not.toHaveBeenCalled();
     expect(g.button("Save")).toBeUndefined();
     await choose(g.root.querySelector("select")!, "Neu");
     expect(h.setFolder).not.toHaveBeenCalled();
     await g.click("Save");
     expect(h.setFolder).toHaveBeenCalledWith("Neu", true);
     expect(written(h)).toEqual(["setFolder"]);
-    expect(g.text()).toContain("Saved.");
+    expect(saved()).toBe("Saved.");
   });
   it("the folder that is set but missing is created with Save", async () => {
     const h = page({
@@ -218,7 +221,7 @@ describe("one step at a time", () => {
     await click("Change recipe folder");
     expect(g.button("Save")).toBeUndefined();
     await g.click("Back");
-    expect(g.text()).not.toContain("Saved.");
+    expect(saved() ?? "").toBe("");
   });
   it("the way of importing: Without AI is written with Save", async () => {
     const h = page();
@@ -228,7 +231,7 @@ describe("one step at a time", () => {
     expect(h.useNone).not.toHaveBeenCalled();
     await g.click("Save");
     expect(written(h)).toEqual(["useNone"]);
-    expect(g.text()).toContain("Saved.");
+    expect(saved()).toBe("Saved.");
   });
   it("the way of importing: nothing to save for Claude or GitHub, or for the way that is set", async () => {
     const h = page({ way: "none" });
@@ -244,7 +247,7 @@ describe("one step at a time", () => {
     expect(g.button("Save")).toBeUndefined();
     expect(g.button("Next")).toBeUndefined();
     await g.click("Back");
-    expect(g.text()).not.toContain("Saved.");
+    expect(saved() ?? "").toBe("");
     expect(written(h)).toEqual([]);
   });
   it("the way of importing: the own AI goes on to the AI step (and sets the way), Back goes back step by step", async () => {
@@ -260,17 +263,17 @@ describe("one step at a time", () => {
     await g.click("Use this AI");
     expect(h.useAi).toHaveBeenCalledWith({ preset: "openai", key: "", model: "gpt" });
     expect(title()).toBe("AI and import");
-    expect(g.text()).toContain("Saved.");
+    expect(saved()).toBe("Saved.");
   });
   it("the confirmation goes away when another step is opened", async () => {
     await open(page());
     await click("Change AI");
     await g.click("Use this AI");
-    expect(g.text()).toContain("Saved.");
+    expect(saved()).toBe("Saved.");
     await click("Change how recipes come in");
     expect(live()?.textContent).toBe("");
     await g.click("Back");
-    expect(g.text()).not.toContain("Saved.");
+    expect(saved() ?? "").toBe("");
   });
 });
 

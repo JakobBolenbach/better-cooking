@@ -15,6 +15,7 @@ import { setLanguage, tr } from "../src/i18n";
 import { host, props, useGuide } from "./setupHarness";
 import { fakeStore, type FakeStore } from "./settingsStoreFake";
 
+Object.assign(window, { activeDocument: document, activeWindow: window });
 const g = useGuide();
 const mount = async (store: FakeStore, start: object = { page: "settings" }, extra: object = {}) =>
   g.mount({ setup: host({ due: false, way: "ai" }), settings: store, start, ...extra });
@@ -181,7 +182,7 @@ describe("one store with the settings tab", () => {
     expect((field("shoppingList") as HTMLInputElement).value).toBe("Lists/Buy.md");
   });
 
-  it("lines show their warnings while typing", async () => {
+  it("lines show their warnings once the text is saved, not on every key", async () => {
     const store = fakeStore();
     await mount(store, { page: "settings" }, { settingsStart: "recipes" });
     await act(() => {
@@ -189,7 +190,13 @@ describe("one store with the settings tab", () => {
       t.value = "no colon here";
       t.dispatchEvent(new Event("input", { bubbles: true }));
     });
+    expect(g.root.querySelector("#rz-set-fieldNames-h")?.textContent).toBe("");
+    await act(async () => {
+      field("fieldNames").dispatchEvent(new Event("change", { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 0));
+    });
     expect(g.root.querySelector("#rz-set-fieldNames-h")?.textContent).not.toBe("");
+    expect(store.settings().fieldNames).toBe("no colon here");
   });
 
   it("a secret is typed once, goes to the secret storage, and is never shown", async () => {
@@ -224,5 +231,96 @@ describe("one store with the settings tab", () => {
     await mount(fakeStore(), { page: "settings" }, { settingsStart: "advanced" });
     await act(async () => void g.button(tr("setupSettingsButton")).click());
     expect(g.step()).toBe("Step 1 of 5");
+  });
+});
+
+describe("short texts and drafts", () => {
+  it("shows one short sentence per option and the long explanation behind More", async () => {
+    await mount(fakeStore({}, { claude: true, github: false }), { page: "settings" }, { settingsStart: "ai" });
+    const processor = field("processor").closest(".rz-set-feld")!;
+    expect(processor.querySelector("#rz-set-processor-d")?.textContent).toBe(tr("briefProcessor"));
+    const more = processor.querySelector<HTMLDetailsElement>("details.rz-set-mehr")!;
+    expect(more.open).toBe(false);
+    expect(more.querySelector("summary")?.textContent).toBe("More");
+    expect(more.textContent).toContain("Automatic: Claude if set up");
+  });
+
+  it("a text is saved after typing stops, without leaving the field", async () => {
+    vi.useFakeTimers();
+    try {
+      const store = fakeStore();
+      await mount(store, { page: "settings" }, { settingsStart: "shopping" });
+      await act(() => {
+        const t = field("shoppingList") as HTMLInputElement;
+        t.value = "Lists/Buy.md";
+        t.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      expect(store.saves).toEqual([]);
+      await act(async () => void (await vi.advanceTimersByTimeAsync(700)));
+      expect(store.settings().shoppingList).toBe("Lists/Buy.md");
+      // What was typed stays in the field (a trailing space does not jump away while typing).
+      expect((field("shoppingList") as HTMLInputElement).value).toBe("Lists/Buy.md");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a draft is saved when the page closes, the app goes to the background, or the page is hidden", async () => {
+    const typeInto = (id: string, v: string) =>
+      act(() => {
+        const t = field(id) as HTMLInputElement;
+        t.value = v;
+        t.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    const store = fakeStore();
+    await mount(store, { page: "settings" }, { settingsStart: "shopping" });
+    await typeInto("stores", "Rewe: Mehl");
+    expect(store.settings().stores).toBe("");
+    await act(() => render(null, g.root));
+    expect(store.settings().stores).toBe("Rewe: Mehl");
+
+    const second = fakeStore();
+    await mount(second, { page: "settings" }, { settingsStart: "shopping" });
+    await typeInto("shoppingList", "A.md");
+    await act(() => void window.dispatchEvent(new Event("pagehide")));
+    expect(second.settings().shoppingList).toBe("A.md");
+
+    const third = fakeStore();
+    await act(() => render(null, g.root));
+    await mount(third, { page: "settings" }, { settingsStart: "plan" });
+    await typeInto("mealPlan", "B.md");
+    Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
+    await act(() => void document.dispatchEvent(new Event("visibilitychange")));
+    Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
+    expect(third.settings().mealPlan).toBe("B.md");
+  });
+
+  it("after a change of the address the saved key is checked: the same warning and Confirm as in the tab", async () => {
+    const store = fakeStore();
+    store.notice = { text: "This key was saved for another address.", confirmable: true };
+    await mount(store, { page: "settings" }, { settingsStart: "ai" });
+    expect(g.text()).toContain("This key was saved for another address.");
+    await act(() => void g.button(tr("setAiConfirm")).click());
+    expect(store.confirmed).toBe(1);
+    expect(g.text()).not.toContain("This key was saved for another address.");
+  });
+});
+
+describe("Esc", () => {
+  const esc = () =>
+    act(
+      () =>
+        void g.root
+          .querySelector(".rz-app")!
+          .dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })),
+    );
+  it("goes back from a category to the list, and from the list to the overview", async () => {
+    await mount(fakeStore(), { page: "settings" }, { settingsStart: "look" });
+    expect(title()).toBe("Look and language");
+    await esc();
+    expect(title()).toBe("Settings");
+    expect(g.root.querySelector(".rz-setup-aendern")).toBeTruthy();
+    await esc();
+    expect(g.root.querySelector(".rz-setup-aendern")).toBeNull();
   });
 });

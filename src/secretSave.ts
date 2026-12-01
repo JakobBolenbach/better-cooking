@@ -21,7 +21,7 @@ export function storeSecret(
   const ok = trySetSecret(plugin.app.secretStorage, id, value, after);
   if (ok) {
     if (notice) new Notice(notice);
-  } else if (value) new Notice(tr("setSecretFailed", { name }));
+  } else new Notice(tr("setSecretFailed", { name }));
   void plugin.save({});
   return ok;
 }

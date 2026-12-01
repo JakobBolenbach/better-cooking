@@ -100,7 +100,6 @@ export const setupDe = {
   setupChangeAi: "KI ändern",
   setupChangeImports: "Importweg ändern",
   setupChangeFolder: "Rezeptordner ändern",
-  setupChangeWholeLine: "Alle Schritte der Reihe nach",
   setupChangeAiNone: "Keine eigene KI eingerichtet",
   setupChangeSaved: "Gespeichert.",
   setupSave: "Speichern",

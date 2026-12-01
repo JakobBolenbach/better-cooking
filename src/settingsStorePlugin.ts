@@ -1,6 +1,8 @@
 // The plugin as `SettingsStore` (src/settingsStore.ts): what the settings tab and the page "Settings" of the view read and write.
 import type BetterCookingPlugin from "./main";
 import { AI_KEY_ID } from "./ai";
+import { aiKeyNeeded, currentPreset } from "./aiPresets";
+import { presetHint } from "./aiPresetHint";
 import { tr } from "./i18n";
 import { processorName } from "./processor";
 import { storeSecret } from "./secretSave";
@@ -33,6 +35,15 @@ export function pluginStore(p: BetterCookingPlugin): SettingsStore {
       return a ? processorName(a) : null;
     },
     listPath: (kind) => p.lists.choice(kind).path,
+    aiKeyNotice: () => {
+      const hint = presetHint(currentPreset(p.settings), p.aiKeyUse(), aiKeyNeeded(p.settings));
+      const text = hint.unconfirmed ?? hint.warning;
+      return text ? { text, confirmable: !!hint.unconfirmed } : null;
+    },
+    confirmAiKey: () => {
+      p.bindAiKey(true);
+      void p.save({});
+    },
     noteLang: () => p.noteLang(),
     noteFormat: () => p.noteFormat(),
   };

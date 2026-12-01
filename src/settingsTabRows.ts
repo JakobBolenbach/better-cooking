@@ -4,7 +4,7 @@
 import type { Setting } from "obsidian";
 import { closeSettings } from "./settingsDialog";
 import { CATEGORIES } from "./settingsCategories";
-import { commitSetting, settingDesc, settingValue, type SettingSpec } from "./settingsSpec";
+import { commitSetting, settingDesc, settingValue, settingVisible, type SettingSpec } from "./settingsSpec";
 import { specsIn } from "./settingsSpecs";
 import { presetRow, testRow } from "./settingsAi";
 import { folderRow, secretRow, type Group, type Row, type RowContext } from "./settingsRows";
@@ -17,57 +17,75 @@ const OWN: Record<string, (ctx: RowContext) => Row> = {
   aiTest: testRow,
 };
 
-/** Draws the controls; returns the element for a warning in the description, if the kind has one. */
-function controls(ctx: RowContext, spec: SettingSpec, s: Setting): HTMLElement | undefined {
-  const st = ctx.store;
-  const after = (saved: boolean) => {
-    if (!saved) return;
-    ctx.refresh();
-    if (spec.redraw) ctx.redraw();
-  };
-  if (spec.type === "toggle")
+type Controls<T extends SettingSpec["type"]> = (
+  ctx: RowContext,
+  spec: SettingSpec & { type: T },
+  s: Setting,
+) => HTMLElement | undefined;
+
+/** What a change does to the other rows: their descriptions are brought up to date, and a row that changes names draws the tab again. */
+const afterChange = (ctx: RowContext, spec: SettingSpec) => (saved: boolean) => {
+  if (!saved) return;
+  ctx.refresh();
+  if (spec.redraw) ctx.redraw();
+};
+
+const CONTROLS: { [T in SettingSpec["type"]]?: Controls<T> } = {
+  toggle: (ctx, spec, s) => {
+    const after = afterChange(ctx, spec);
     s.addToggle((t) =>
       t
-        .setValue(settingValue(spec, st) === true)
-        .onChange(async (v) => after((await commitSetting(spec, st, v)).saved)),
+        .setValue(settingValue(spec, ctx.store) === true)
+        .onChange(async (v) => after((await commitSetting(spec, ctx.store, v)).saved)),
     );
-  else if (spec.type === "select") {
+    return undefined;
+  },
+  select: (ctx, spec, s) => {
+    const after = afterChange(ctx, spec);
     s.addDropdown((d) =>
       d
         .addOptions(Object.fromEntries(spec.options()))
-        .setValue(String(settingValue(spec, st)))
-        .onChange(async (v) => after((await commitSetting(spec, st, v)).saved)),
+        .setValue(String(settingValue(spec, ctx.store)))
+        .onChange(async (v) => after((await commitSetting(spec, ctx.store, v)).saved)),
     );
     const extra = spec.extra;
-    if (extra) s.addButton((b) => b.setButtonText(tr(extra.label)).onClick(() => extra.run(st)));
-  } else if (spec.type === "text") {
+    if (extra) s.addButton((b) => b.setButtonText(tr(extra.label)).onClick(() => extra.run(ctx.store)));
+    return undefined;
+  },
+  text: (ctx, spec, s) => {
+    const after = afterChange(ctx, spec);
     const hint = s.descEl.createDiv({ cls: "mod-warning" });
-    s.addText((t) =>
-      t
-        .setPlaceholder(spec.placeholder())
-        .setValue(String(settingValue(spec, st)))
+    // Saved on every key as before; a value that is not valid is told when the field is left, not on every key.
+    s.addText((t) => {
+      t.setPlaceholder(spec.placeholder())
+        .setValue(String(settingValue(spec, ctx.store)))
         .onChange(async (v) => {
-          const r = await commitSetting(spec, st, v);
-          hint.setText(r.hint ?? "");
+          const r = await commitSetting(spec, ctx.store, v);
+          if (r.saved) hint.setText("");
           after(r.saved);
-        }),
-    );
+        });
+      t.inputEl.addEventListener("change", () => {
+        void commitSetting(spec, ctx.store, t.getValue()).then((r) => hint.setText(r.hint ?? ""));
+      });
+    });
     return hint;
-  } else if (spec.type === "lines") {
+  },
+  lines: (ctx, spec, s) => {
     const hint = s.descEl.createDiv({ cls: "mod-warning" });
-    const show = (text: string) => hint.setText(spec.hints(st, text).join(" "));
+    const show = (text: string) => hint.setText(spec.hints(ctx.store, text).join(" "));
     s.addTextArea((t) => {
       t.setPlaceholder(spec.placeholder())
-        .setValue(String(settingValue(spec, st)))
+        .setValue(String(settingValue(spec, ctx.store)))
         .onChange(async (v) => {
           show(v);
-          await commitSetting(spec, st, v);
+          await commitSetting(spec, ctx.store, v);
         });
       t.inputEl.rows = 3;
     });
-    show(String(settingValue(spec, st)));
+    show(String(settingValue(spec, ctx.store)));
     return hint;
-  } else if (spec.type === "button") {
+  },
+  button: (ctx, spec, s) => {
     s.addButton((b) =>
       b.setButtonText(tr(spec.label)).onClick(async () => {
         if (spec.ui === "setup") {
@@ -75,14 +93,14 @@ function controls(ctx: RowContext, spec: SettingSpec, s: Setting): HTMLElement |
           closeSettings(ctx.app);
           void ctx.plugin.open({ setup: true });
         } else {
-          await spec.run?.(st);
+          await spec.run?.(ctx.store);
           ctx.redraw();
         }
       }),
     );
-  }
-  return undefined;
-}
+    return undefined;
+  },
+};
 
 /** One row for one definition. */
 export function specRow(ctx: RowContext, spec: SettingSpec): Row {
@@ -97,9 +115,10 @@ export function specRow(ctx: RowContext, spec: SettingSpec): Row {
     name: tr(spec.name),
     desc: settingDesc(spec, st) || undefined,
     aliases: spec.aliases,
-    visible: spec.visible && (() => spec.visible!(st)),
+    visible: spec.visible && (() => settingVisible(spec, st)),
     render: (s) => {
-      const hint = controls(ctx, spec, s);
+      const draw = CONTROLS[spec.type] as Controls<typeof spec.type> | undefined;
+      const hint = draw?.(ctx, spec, s);
       // Other rows change what this one says (the processor in use, the file in use); the warning stays below it.
       if (spec.desc)
         ctx.onRefresh(() => {

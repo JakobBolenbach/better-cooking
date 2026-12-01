@@ -9,6 +9,8 @@ import { parseRecipe } from "../src/parse";
 import type { RecipeView } from "../src/types";
 
 Element.prototype.scrollIntoView = () => undefined;
+// Obsidian's globals for the window of the view.
+Object.assign(window, { activeDocument: document, activeWindow: window });
 const noop = () => undefined;
 const recipe = (n: number): RecipeView => ({
   ...parseRecipe(`Recipes/R${n}.md`, "---\ntyp: rezept\n---\n# R\n\n## Zutaten\n- 1 Ei\n\n## Schritte\n1. Kochen\n", 1),

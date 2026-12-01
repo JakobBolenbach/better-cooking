@@ -19,14 +19,18 @@ interface Base {
   id: string;
   category: Category;
   name: Key;
-  /** Explanation under the name (can depend on other settings). */
+  /** The full explanation (the tab shows it under the name, the view behind "More"); can depend on other settings. */
   desc?: (st: SettingsStore) => string;
+  /** One short sentence in plain words, which is all the view shows at first (about twenty words at most). */
+  brief?: Key;
   /** Extra words for the search of Obsidian's settings. */
   aliases?: string[];
-  /** Keys of `Settings` the definition writes. Every key of `Settings` must be in one of these or in `INTERNAL_KEYS`. */
+  /** Keys of `Settings` the definition writes (their category in `SETTING_CATEGORY` is this definition's). */
   keys: (keyof Settings)[];
   /** Hidden while false (a setting that makes sense only with another one). */
   visible?: (st: SettingsStore) => boolean;
+  /** The view shows the warning about the saved AI key under this field, with Confirm (#197). */
+  notice?: "aiKey";
   /** The tab draws all rows again after a change (names change, rows appear or go). */
   redraw?: boolean;
   /**
@@ -125,3 +129,29 @@ export async function commitSetting(spec: SettingSpec, st: SettingsStore, input:
 /** The line "Saved" or "No key saved" under a secret field (the secret itself is never shown). */
 export const secretState = (st: SettingsStore, id: string): string =>
   st.secretSaved(id) ? tr("setSecretSaved") : tr("setSecretNone");
+
+type Bool = { [K in keyof Settings]-?: Settings[K] extends boolean ? K : never }[keyof Settings];
+
+/** A switch for a setting that is on or off; the key is checked at compile time to be a boolean setting. */
+export function toggle(
+  id: Bool,
+  category: Category,
+  name: Key,
+  brief: Key,
+  desc?: Key,
+  more: { visible?: (st: SettingsStore) => boolean } = {},
+): SettingSpec {
+  const set = <K extends Bool>(key: K, v: boolean): Pick<Settings, K> => ({ [key]: v }) as Pick<Settings, K>;
+  return {
+    id,
+    category,
+    name,
+    brief,
+    desc: desc && (() => tr(desc)),
+    keys: [id],
+    type: "toggle",
+    get: (s) => s[id],
+    set: (v) => set(id, v),
+    ...more,
+  };
+}

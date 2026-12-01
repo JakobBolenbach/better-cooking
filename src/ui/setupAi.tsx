@@ -7,6 +7,8 @@ import { presetHint } from "../aiPresetHint";
 import { AI_PRESETS, OTHER_PRESET, presetById, presetName } from "../aiPresets";
 import type { TestResult } from "../aiTest";
 import { tr } from "../i18n";
+import { specName } from "../settingsSpecs";
+import { AI_KEY_ID } from "../ai";
 import { Select, StepHead, StepNav } from "./setupNav";
 import type { StepProps } from "./setupSteps";
 
@@ -57,7 +59,7 @@ export function AiStep(p: StepProps) {
         )}
       </StepHead>
       <Select
-        label={tr("setAiPreset")}
+        label={specName("aiPreset")}
         value={preset}
         options={options}
         onChange={(v) => {
@@ -92,7 +94,7 @@ export function AiStep(p: StepProps) {
           )}
           {needsKey && (
             <label class="rz-feld">
-              <span class="rz-feld-name">{tr("setAiKey")}</span>
+              <span class="rz-feld-name">{specName(AI_KEY_ID)}</span>
               <input
                 type="password"
                 autoComplete="off"
@@ -103,7 +105,7 @@ export function AiStep(p: StepProps) {
             </label>
           )}
           <label class="rz-feld">
-            <span class="rz-feld-name">{tr("setAiModel")}</span>
+            <span class="rz-feld-name">{specName("aiModel")}</span>
             <input
               type="text"
               value={model}

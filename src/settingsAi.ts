@@ -12,12 +12,21 @@ import {
 import type { KeyUse } from "./aiKeyBinding";
 import { presetHint } from "./aiPresetHint";
 import type { Row, RowContext } from "./settingsRows";
+import { settingDesc } from "./settingsSpec";
+import { specById } from "./settingsSpecs";
 import { tr } from "./i18n";
 
 /** The hint under the provider list, drawn from `presetHint` (src/aiPresetHint.ts). */
-function describePreset(el: HTMLElement, preset: AiPreset, use: KeyUse, needsKey: boolean, confirm: () => void) {
+function describePreset(
+  el: HTMLElement,
+  desc: string,
+  preset: AiPreset,
+  use: KeyUse,
+  needsKey: boolean,
+  confirm: () => void,
+) {
   el.empty();
-  el.createSpan({ text: `${tr("setAiPresetDesc")} ` });
+  el.createSpan({ text: `${desc} ` });
   const hint = presetHint(preset, use, needsKey);
   for (const line of hint.lines) el.createDiv({ text: line });
   if (hint.warning) el.createDiv({ cls: "mod-warning", text: hint.warning });
@@ -32,8 +41,8 @@ function describePreset(el: HTMLElement, preset: AiPreset, use: KeyUse, needsKey
 export function testRow(ctx: RowContext): Row {
   const p = ctx.plugin;
   return {
-    name: tr("setAiTest"),
-    desc: tr("setAiTestDesc"),
+    name: tr(specById("aiTest").name),
+    desc: settingDesc(specById("aiTest"), ctx.store),
     render: (s) => {
       const out = s.descEl.createDiv();
       s.addButton((b) =>
@@ -55,15 +64,22 @@ export function testRow(ctx: RowContext): Row {
 export function presetRow(ctx: RowContext): Row {
   const p = ctx.plugin;
   return {
-    name: tr("setAiPreset"),
-    desc: tr("setAiPresetDesc"),
+    name: tr(specById("aiPreset").name),
+    desc: settingDesc(specById("aiPreset"), ctx.store),
     aliases: AI_PRESETS.filter((x) => x.name).map((x) => x.name),
     render: (s) => {
       const describe = () =>
-        describePreset(s.descEl, currentPreset(p.settings), p.aiKeyUse(), aiKeyNeeded(p.settings), () => {
-          p.bindAiKey(true);
-          ctx.refresh();
-        });
+        describePreset(
+          s.descEl,
+          settingDesc(specById("aiPreset"), ctx.store),
+          currentPreset(p.settings),
+          p.aiKeyUse(),
+          aiKeyNeeded(p.settings),
+          () => {
+            p.bindAiKey(true);
+            ctx.refresh();
+          },
+        );
       describe();
       ctx.onRefresh(describe);
       s.addDropdown((d) =>

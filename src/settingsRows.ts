@@ -2,6 +2,8 @@
 import { AbstractInputSuggest, App as ObsidianApp, normalizePath, Setting, TFolder } from "obsidian";
 import type BetterCookingPlugin from "./main";
 import { DEFAULT_FOLDER, cleanFolder, folderMissing } from "./folder";
+import { secretState, settingDesc } from "./settingsSpec";
+import { specById } from "./settingsSpecs";
 import type { SettingsStore } from "./settingsStore";
 import { tr } from "./i18n";
 
@@ -41,11 +43,11 @@ export function folderRow(ctx: RowContext): Row {
   const p = ctx.plugin;
   const existing = (path: string) => !folderMissing(path, ctx.app.vault.getFolderByPath(path) !== null);
   return {
-    name: tr("setFolder"),
-    desc: tr("setFolderDesc"),
+    name: tr(specById("folder").name),
+    desc: settingDesc(specById("folder"), ctx.store),
     render: (s) => {
       const describe = (path: string) =>
-        s.setDesc(existing(path) ? tr("setFolderDesc") : tr("setFolderMissing", { path }));
+        s.setDesc(existing(path) ? settingDesc(specById("folder"), ctx.store) : tr("setFolderMissing", { path }));
       describe(p.settings.folder);
       s.addSearch((search) => {
         search.setPlaceholder(DEFAULT_FOLDER).setValue(p.settings.folder);
@@ -72,7 +74,7 @@ export function secretRow(ctx: RowContext, id: string, name: string, description
       let remove: HTMLElement | undefined;
       const describe = () => {
         const stored = ctx.store.secretSaved(id);
-        s.setDesc(`${description} ${stored ? tr("setSecretSaved") : tr("setSecretNone")}`);
+        s.setDesc(`${description} ${secretState(ctx.store, id)}`);
         if (input) input.placeholder = stored ? tr("setSecretReplace") : placeholder;
         remove?.toggle(stored);
       };

@@ -8,6 +8,8 @@ export interface FakeStore extends SettingsStore {
   secrets: Map<string, string>;
   saves: Partial<Settings>[];
   tested: number;
+  notice: { text: string; confirmable: boolean } | null;
+  confirmed: number;
 }
 
 export function fakeStore(over: Partial<Settings> = {}, ready = { claude: false, github: false }): FakeStore {
@@ -17,6 +19,8 @@ export function fakeStore(over: Partial<Settings> = {}, ready = { claude: false,
     secrets: new Map(),
     saves: [],
     tested: 0,
+    notice: null,
+    confirmed: 0,
     settings: () => settings,
     save: (patch) => {
       st.saves.push(patch);
@@ -39,6 +43,11 @@ export function fakeStore(over: Partial<Settings> = {}, ready = { claude: false,
     ready: () => ready,
     processorName: () => null,
     listPath: (kind) => (kind === "mealPlan" ? "Meal plan.md" : "Shopping list.md"),
+    aiKeyNotice: () => st.notice,
+    confirmAiKey: () => {
+      st.confirmed++;
+      st.notice = null;
+    },
     noteLang: () => "en",
     noteFormat: () => makeNoteFormat("en", settings.fieldNames).format,
   };

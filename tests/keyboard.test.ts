@@ -60,6 +60,7 @@ describe("keyboard", () => {
       page: false,
       planDialog: false,
       undo: false,
+      settingsBack: false,
       ask: false,
       details: false,
     };
@@ -80,6 +81,7 @@ describe("keyboard", () => {
         details: true,
         planDialog: true,
         undo: true,
+        settingsBack: true,
         page: true,
       };
       const seen: string[] = [];
@@ -101,6 +103,7 @@ describe("keyboard", () => {
         "details",
         "planDialog",
         "undo",
+        "settingsBack",
         "page",
       ]);
     });
@@ -144,6 +147,7 @@ describe("keyboard", () => {
       page: false,
       planDialog: false,
       undo: false,
+      settingsBack: false,
       ask: false,
       details: false,
     };
@@ -213,6 +217,7 @@ describe("keyboard", () => {
       page: false,
       planDialog: false,
       undo: false,
+      settingsBack: false,
       ask: false,
       details: false,
     };

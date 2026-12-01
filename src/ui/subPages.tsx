@@ -22,6 +22,8 @@ export interface SubPageProps {
   /** The options of the page "Settings" (#250). */
   settings?: SettingsStore;
   settingsStart?: Category;
+  /** Esc on the page Settings goes back one level; the page tells the App how. */
+  registerSettingsBack?: (back: (() => void) | null) => void;
   /** Text of the shopping list note ("" without one), and what the page changes in it (src/shoppingEdit.ts). */
   shopping: string;
   /** What the recipes bring to the list, for the amount per recipe (src/listRecipes.ts); asked for only when the page is shown. Unset: none. */
@@ -65,7 +67,9 @@ export interface SubPageState {
 export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & SubPageState) {
   if (p.page === "setup") return p.setup ? <SetupPage {...p.setup} /> : null;
   if (p.page === "settings")
-    return p.setup && p.settings ? <SettingsPage {...p.setup} store={p.settings} initial={p.settingsStart} /> : null;
+    return p.setup && p.settings ? (
+      <SettingsPage {...p.setup} store={p.settings} initial={p.settingsStart} registerBack={p.registerSettingsBack} />
+    ) : null;
   if (p.page === "cook")
     return <CookPage recipes={p.originals} onRecipe={p.onRecipe} onShop={p.onShop} onBack={p.onBack} />;
   if (p.page === "shopping")

@@ -38,6 +38,8 @@ export function previewSettings(o: { existing: boolean; render: () => void }): S
     ready: () => ({ claude: o.existing, github: false }),
     processorName: () => (o.existing ? "Claude" : null),
     listPath: (kind) => (kind === "mealPlan" ? "Wochenplan.md" : "Einkaufsliste.md"),
+    aiKeyNotice: () => null,
+    confirmAiKey: () => undefined,
     noteLang: () => "de",
     noteFormat: () => makeNoteFormat("de", settings.fieldNames).format,
   };

@@ -8,6 +8,7 @@ import { tr, type Key, type LanguageSetting, type NoteLangSetting } from "../i18
 import { Select, StepHead, StepNav } from "./setupNav";
 import type { SetupHost } from "./setupHost";
 import type { Category } from "../settingsCategories";
+import { specName, specOptions } from "../settingsSpecs";
 
 export interface StepProps {
   host: SetupHost;
@@ -35,13 +36,9 @@ export function WelcomeStep(p: StepProps) {
         {h.returning && <p class="rz-ordner-hinweis">{tr("setupWelcomeReturning")}</p>}
       </StepHead>
       <Select
-        label={tr("setLanguage")}
+        label={specName("language")}
         value={h.language}
-        options={[
-          ["auto", tr("languageAuto")],
-          ["de", "Deutsch"],
-          ["en", "English"],
-        ]}
+        options={specOptions("language")}
         onChange={(v) => h.setLanguage(v as LanguageSetting)}
       />
       <StepNav onNext={p.onNext} onSkip={p.onSkip} nextLabel={p.nextLabel} />
@@ -93,7 +90,7 @@ export function RecipesStep(p: StepProps & { total: number }) {
         <p>{tr("setupRecipesText")}</p>
       </StepHead>
       <Select
-        label={tr("setFolder")}
+        label={specName("folder")}
         value={chosen}
         options={folders.map((f) => [f.path, folderLabel(f)])}
         onChange={setChosen}
@@ -101,7 +98,7 @@ export function RecipesStep(p: StepProps & { total: number }) {
       <p class="rz-ordner-hinweis" role="status">
         {folderSummary(chosen, current?.exists ?? false, recipes)}
       </p>
-      {offer !== null && !p.alone && (
+      {offer !== null && (
         <div>
           <button type="button" class="rz-knopf" disabled={busy} onClick={() => void create()}>
             {tr("setupCreateFolder", { path: offer })}
@@ -110,14 +107,10 @@ export function RecipesStep(p: StepProps & { total: number }) {
       )}
       {!p.alone && (
         <Select
-          label={tr("setNoteFormat")}
+          label={specName("noteFormat")}
           hint={tr("setupNoteLanguageHint")}
           value={h.noteFormat}
-          options={[
-            ["ui", tr("setNoteFormatUi")],
-            ["de", tr("setNoteFormatDe")],
-            ["en", tr("setNoteFormatEn")],
-          ]}
+          options={specOptions("noteFormat")}
           onChange={(v) => h.setNoteFormat(v as NoteLangSetting)}
         />
       )}

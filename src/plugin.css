@@ -3995,6 +3995,18 @@ settings:
   padding-top: 8px;
   border-top: 1px solid var(--k-linie);
 }
+.rz-setup-aendern section[aria-labelledby="rz-set-gefuehrt"] {
+  margin-top: 28px;
+}
+.rz-set-mehr summary {
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--k-akzent);
+  min-height: 24px;
+}
+.rz-set-mehr p {
+  margin: 4px 0 0;
+}
 .rz-set-felder {
   display: flex;
   flex-direction: column;

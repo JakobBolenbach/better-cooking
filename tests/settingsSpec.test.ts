@@ -1,7 +1,7 @@
 // The one definition of the settings (#250): every setting is in a category, and the tab and the view share the values.
 import { describe, expect, it } from "vitest";
 import { DEFAULTS } from "../src/settings";
-import { CATEGORIES, INTERNAL_KEYS } from "../src/settingsCategories";
+import { CATEGORIES, SETTING_CATEGORY } from "../src/settingsCategories";
 import { commitSetting, settingDesc, settingValue, settingVisible } from "../src/settingsSpec";
 import { SETTING_SPECS, specsIn } from "../src/settingsSpecs";
 import { DEFAULT_REPO, DEFAULT_ROUTINE } from "../src/processor";
@@ -11,15 +11,34 @@ import { fakeStore } from "./settingsStoreFake";
 const spec = (id: string) => SETTING_SPECS.find((s) => s.id === id)!;
 
 describe("the mapping to categories", () => {
-  it("every key of the settings is a setting of a category or an internal one (fails for a new key without a category)", () => {
-    const covered = new Set<string>([...SETTING_SPECS.flatMap((s) => s.keys), ...INTERNAL_KEYS]);
-    const missing = Object.keys(DEFAULTS).filter((k) => !covered.has(k));
-    expect(missing).toEqual([]);
+  it("every key of the settings has a category, and every non-internal key is written by a definition of that category", () => {
+    const written = new Map<string, Set<string>>();
+    for (const s of SETTING_SPECS)
+      for (const k of s.keys) written.set(k, (written.get(k) ?? new Set()).add(s.category));
+    for (const [key, category] of Object.entries(SETTING_CATEGORY)) {
+      if (category === "internal") expect(written.has(key), `${key} is internal`).toBe(false);
+      else expect([...(written.get(key) ?? [])], key).toContain(category);
+    }
   });
 
-  it("no internal key is also an option, and no definition names a key that does not exist", () => {
-    for (const k of INTERNAL_KEYS) expect(SETTING_SPECS.flatMap((s) => s.keys)).not.toContain(k);
-    for (const s of SETTING_SPECS) for (const k of s.keys) expect(Object.keys(DEFAULTS)).toContain(k);
+  it("the category table and the settings have the same keys, and no definition names a key that does not exist", () => {
+    expect(Object.keys(SETTING_CATEGORY).sort()).toEqual([...new Set([...Object.keys(DEFAULTS), "list"])].sort());
+    for (const s of SETTING_SPECS) for (const k of s.keys) expect(Object.keys(SETTING_CATEGORY)).toContain(k);
+  });
+
+  it("what a definition writes stays within its keys", async () => {
+    const samples = ["https://example.test/v1", "trig_abcdefghij1", "me/vault", "Rewe: Mehl", "x"];
+    for (const s of SETTING_SPECS) {
+      const st = fakeStore({}, { claude: true, github: true });
+      const inputs: (string | boolean)[] =
+        s.type === "toggle" ? [true, false] : s.type === "select" ? s.options().map(([v]) => v) : samples;
+      if (s.type === "button") await s.run?.(st);
+      else if (s.type === "toggle" || s.type === "select" || s.type === "text" || s.type === "lines")
+        for (const input of inputs) await commitSetting(s, st, input);
+      const keys = new Set<string>(s.keys);
+      for (const patch of st.saves)
+        for (const k of Object.keys(patch)) expect(keys.has(k), `${s.id} writes ${k}`).toBe(true);
+    }
   });
 
   it("every definition has a known category, ids are unique, and every category has settings", () => {
@@ -27,6 +46,18 @@ describe("the mapping to categories", () => {
     for (const s of SETTING_SPECS) expect(ids).toContain(s.category);
     expect(new Set(SETTING_SPECS.map((s) => s.id)).size).toBe(SETTING_SPECS.length);
     for (const c of CATEGORIES) expect(specsIn(c.id).length).toBeGreaterThan(0);
+  });
+
+  it("every option the view draws has one short plain sentence in both languages (twenty words at most)", () => {
+    for (const lang of ["en", "de"]) {
+      setLanguage(lang);
+      for (const s of SETTING_SPECS.filter((x) => !x.viewStep)) {
+        expect(s.brief, `${s.id} has no brief`).toBeTruthy();
+        const words = tr(s.brief!).split(/\s+/).length;
+        expect(words, `${s.id} (${lang})`).toBeLessThanOrEqual(20);
+      }
+    }
+    setLanguage("en");
   });
 
   it("every name and description exists in both languages", () => {

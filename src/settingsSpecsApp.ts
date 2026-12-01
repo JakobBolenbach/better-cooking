@@ -3,33 +3,9 @@
 import { tr, type Key, type LanguageSetting, type NoteLangSetting } from "./i18n";
 import { readExtraProperties } from "./extraProperties";
 import { FIELD_IDS, makeNoteFormat, ownFieldNames } from "./noteFormat";
-import type { Settings } from "./settings";
-import type { SettingSpec } from "./settingsSpec";
+import { toggle, type SettingSpec } from "./settingsSpec";
 import { TIMER_VOLUMES, type TimerVolume } from "./timerSound";
 import type { ColorMode, Palette } from "./types";
-
-type Bool = { [K in keyof Settings]-?: Settings[K] extends boolean ? K : never }[keyof Settings];
-
-/** A switch for a setting that is on or off. */
-export function toggle(
-  id: Bool,
-  category: SettingSpec["category"],
-  name: Key,
-  desc?: Key,
-  more: Partial<SettingSpec> = {},
-): SettingSpec {
-  return {
-    id,
-    category,
-    name,
-    desc: desc && (() => tr(desc)),
-    keys: [id],
-    type: "toggle",
-    get: (s) => s[id],
-    set: (v) => ({ [id]: v }),
-    ...more,
-  } as SettingSpec;
-}
 
 const VOLUME_LABEL: Record<TimerVolume, Key> = {
   off: "timerVolumeOff",
@@ -39,11 +15,18 @@ const VOLUME_LABEL: Record<TimerVolume, Key> = {
 };
 
 /** Path of a list note: what the user chose (empty: automatic) and, below, the file in use (#76). */
-function listNote(kind: "shoppingList" | "mealPlan", category: "shopping" | "plan", name: Key, desc: Key): SettingSpec {
+function listNote(
+  kind: "shoppingList" | "mealPlan",
+  category: "shopping" | "plan",
+  name: Key,
+  brief: Key,
+  desc: Key,
+): SettingSpec {
   return {
     id: kind,
     category,
     name,
+    brief,
     keys: [kind],
     desc: (st) => `${tr(desc)} ${tr("listInUse", { file: st.listPath(kind) })}`,
     type: "text",
@@ -57,6 +40,7 @@ export const APP_SPECS: SettingSpec[] = [
   {
     id: "language",
     category: "look",
+    brief: "briefLanguage",
     name: "setLanguage",
     desc: () => tr("setLanguageDesc"),
     aliases: ["Sprache", "Language"],
@@ -74,6 +58,7 @@ export const APP_SPECS: SettingSpec[] = [
   {
     id: "mode",
     category: "look",
+    brief: "briefMode",
     name: "appearance",
     desc: () => tr("setAppearanceDesc"),
     keys: ["mode"],
@@ -89,6 +74,7 @@ export const APP_SPECS: SettingSpec[] = [
   {
     id: "palette",
     category: "look",
+    brief: "briefPalette",
     name: "setColors",
     desc: () => tr("setColorsDesc"),
     aliases: ["Style Settings", "Theme"],
@@ -114,6 +100,7 @@ export const APP_SPECS: SettingSpec[] = [
   {
     id: "noteFormat",
     category: "recipes",
+    brief: "briefNoteFormat",
     name: "setNoteFormat",
     desc: () => tr("setNoteFormatDesc"),
     keys: ["noteFormat"],
@@ -129,6 +116,7 @@ export const APP_SPECS: SettingSpec[] = [
   {
     id: "fieldNames",
     category: "recipes",
+    brief: "briefFieldNames",
     name: "setFieldNames",
     desc: () => tr("setFieldNamesDesc", { ids: FIELD_IDS.join(", ") }),
     keys: ["fieldNames"],
@@ -141,6 +129,7 @@ export const APP_SPECS: SettingSpec[] = [
   {
     id: "extraProperties",
     category: "recipes",
+    brief: "briefExtra",
     name: "setExtra",
     desc: () => tr("setExtraDesc"),
     keys: ["extraProperties"],
@@ -150,10 +139,11 @@ export const APP_SPECS: SettingSpec[] = [
     set: (v) => ({ extraProperties: v }),
     hints: (st, text) => readExtraProperties(text, ownFieldNames(st.noteFormat())).hints,
   },
-  listNote("shoppingList", "shopping", "setShoppingList", "setShoppingListDesc"),
+  listNote("shoppingList", "shopping", "setShoppingList", "briefShoppingList", "setShoppingListDesc"),
   {
     id: "stores",
     category: "shopping",
+    brief: "briefStores",
     name: "setStores",
     desc: () => tr("setStoresDesc"),
     keys: ["stores"],
@@ -163,10 +153,11 @@ export const APP_SPECS: SettingSpec[] = [
     set: (v) => ({ stores: v }),
     hints: () => [],
   },
-  listNote("mealPlan", "plan", "setMealPlan", "setMealPlanDesc"),
+  listNote("mealPlan", "plan", "setMealPlan", "briefMealPlan", "setMealPlanDesc"),
   {
     id: "timerVolume",
     category: "cook",
+    brief: "briefTimer",
     name: "setTimerVolume",
     desc: () => `${tr("setTimerVolumeDesc")} ${tr("timerPhoneHint")}`,
     aliases: ["Timer", "Gong", "Alarm", "Sound"],
@@ -177,11 +168,12 @@ export const APP_SPECS: SettingSpec[] = [
     set: (st, v) => st.setVolume(v as TimerVolume),
     extra: { label: "setTimerTest", run: (st) => st.testSound() },
   },
-  toggle("openOnStartup", "advanced", "setOpenOnStartup", "setOpenOnStartupDesc"),
-  toggle("showWhatsNew", "advanced", "setWhatsNew", "setWhatsNewDesc"),
+  toggle("openOnStartup", "advanced", "setOpenOnStartup", "briefOpenOnStartup", "setOpenOnStartupDesc"),
+  toggle("showWhatsNew", "advanced", "setWhatsNew", "briefWhatsNew", "setWhatsNewDesc"),
   {
     id: "setup",
     category: "advanced",
+    brief: "briefSetup",
     name: "setupSettingsName",
     desc: () => tr("setupSettingsDesc"),
     aliases: ["Onboarding", "Setup", "Einrichtung", "Guide"],

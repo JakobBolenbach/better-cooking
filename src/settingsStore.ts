@@ -24,6 +24,10 @@ export interface SettingsStore {
   processorName(): string | null;
   /** The note file in use for the shopping list or the meal plan. */
   listPath(kind: "shoppingList" | "mealPlan"): string;
+  /** A warning about the saved AI key for the address now set (another address, or not confirmed yet); null: none. */
+  aiKeyNotice(): { text: string; confirmable: boolean } | null;
+  /** The saved AI key is confirmed for the address now set. */
+  confirmAiKey(): void;
   noteLang(): NoteLang;
   noteFormat(): NoteFormat;
 }

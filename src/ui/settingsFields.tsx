@@ -1,9 +1,18 @@
 // The fields of the page "Settings" (#250): one component per kind of setting, drawn from the same definitions the settings tab uses
-// (src/settingsSpec.ts) and saved through the same `commitSetting`. A text is saved when the field is left, not on every key, so
-// a phone keyboard is not interrupted; what the user typed stays until then, and a change from another device shows afterwards.
-import { useState } from "preact/hooks";
+// (src/settingsSpec.ts) and saved through the same `commitSetting`. Each shows one short sentence; the long explanation of the tab
+// is behind "More". A text is saved shortly after typing stops (and when the field is left, the page closes or the app is hidden), so
+// nothing typed is lost and a phone keyboard is not interrupted; what was typed stays in the field until it is left.
+import type { ComponentChildren } from "preact";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { tr } from "../i18n";
-import { commitSetting, settingDesc, settingValue, type SettingSpec } from "../settingsSpec";
+import {
+  commitSetting,
+  secretState,
+  settingDesc,
+  settingValue,
+  settingVisible,
+  type SettingSpec,
+} from "../settingsSpec";
 import type { SettingsStore } from "../settingsStore";
 
 export interface FieldProps {
@@ -15,65 +24,131 @@ export interface FieldProps {
   onSetup: () => void;
 }
 
-const value = (e: Event) => (e.target as HTMLInputElement).value;
+type Of<T extends SettingSpec["type"]> = FieldProps & { spec: SettingSpec & { type: T } };
 
-/** The text field of a setting: what is typed (`draft`) until the field is left, then the saved value. */
-function useDraft(shown: string) {
+/** How long typing may pause before the text is saved. */
+const SAVE_AFTER_MS = 600;
+
+const value = (e: Event) => (e.target as HTMLInputElement).value;
+const idOf = (spec: SettingSpec) => `rz-set-${spec.id}`;
+const describedBy = (id: string, brief: boolean) => `${brief ? `${id}-d ` : ""}${id}-h`;
+
+/**
+ * The text of a field: what is typed (`draft`) until the field is left. It is saved debounced while typing, and at once when the
+ * field is left, the page is closed (unmount) or the app goes to the background (`pagehide`, `visibilitychange`), so a draft is not lost.
+ * `save` resolves to whether the text was written; a text that was not written stays in the field.
+ */
+function useDraft(shown: string, save: (text: string) => Promise<boolean> | boolean) {
   const [draft, setDraft] = useState<string | null>(null);
-  return { text: draft ?? shown, setDraft, clear: () => setDraft(null) };
+  const pending = useRef<string | null>(null);
+  const timer = useRef<number | undefined>(undefined);
+  const saver = useRef(save);
+  saver.current = save;
+  const flush = async (): Promise<boolean> => {
+    window.clearTimeout(timer.current);
+    const text = pending.current;
+    pending.current = null;
+    return text === null ? true : await saver.current(text);
+  };
+  useEffect(() => {
+    const away = () => void flush();
+    const hidden = () => activeDocument.visibilityState === "hidden" && away();
+    window.addEventListener("pagehide", away);
+    activeDocument.addEventListener("visibilitychange", hidden);
+    return () => {
+      window.removeEventListener("pagehide", away);
+      activeDocument.removeEventListener("visibilitychange", hidden);
+      away();
+    };
+  }, []);
+  return {
+    text: draft ?? shown,
+    type: (text: string) => {
+      setDraft(text);
+      pending.current = text;
+      window.clearTimeout(timer.current);
+      timer.current = window.setTimeout(() => void flush(), SAVE_AFTER_MS);
+    },
+    /** The field was left. */
+    leave: async () => {
+      if (await flush()) setDraft(null);
+    },
+  };
 }
 
-function Desc(p: { id: string; text: string; hint?: string }) {
+/** The short sentence, "More" with the long explanation, and the line for a hint that is announced when it changes. */
+function Frame(p: {
+  spec: SettingSpec;
+  store: SettingsStore;
+  hint?: string;
+  extra?: string;
+  children?: ComponentChildren;
+}) {
+  const id = idOf(p.spec);
+  const long = settingDesc(p.spec, p.store);
   return (
     <>
-      {p.text && (
-        <span id={`${p.id}-d`} class="rz-leise rz-setup-hinweis">
-          {p.text}
+      {p.children}
+      {p.spec.brief && (
+        <span id={`${id}-d`} class="rz-leise rz-setup-hinweis">
+          {tr(p.spec.brief)}
+          {p.extra ? ` ${p.extra}` : ""}
         </span>
       )}
-      <span id={`${p.id}-h`} class="rz-setup-warnung" role="status" aria-live="polite">
+      <span id={`${id}-h`} class="rz-setup-warnung" role="status" aria-live="polite">
         {p.hint ?? ""}
       </span>
+      {long && (
+        <details class="rz-set-mehr">
+          <summary>{tr("settingsMore")}</summary>
+          <p class="rz-leise rz-setup-hinweis">{long}</p>
+        </details>
+      )}
     </>
   );
 }
 
-const describedBy = (id: string, desc: string) => (desc ? `${id}-d ${id}-h` : `${id}-h`);
+function Label(p: { spec: SettingSpec }) {
+  return (
+    <label for={idOf(p.spec)} class="rz-feld-name">
+      {tr(p.spec.name)}
+    </label>
+  );
+}
 
-function Toggle(p: FieldProps & { spec: SettingSpec & { type: "toggle" } }) {
-  const id = `rz-set-${p.spec.id}`;
-  const desc = settingDesc(p.spec, p.store);
+function Toggle(p: Of<"toggle">) {
+  const id = idOf(p.spec);
   return (
     <div class="rz-set-feld">
-      <label class="rz-haken-zeile rz-set-schalter">
-        <input
-          type="checkbox"
-          id={id}
-          checked={settingValue(p.spec, p.store) === true}
-          aria-describedby={describedBy(id, desc)}
-          onChange={(e) => void commitSetting(p.spec, p.store, (e.target as HTMLInputElement).checked).then(p.onSaved)}
-        />
-        <span class="rz-feld-name">{tr(p.spec.name)}</span>
-      </label>
-      <Desc id={id} text={desc} />
+      <Frame spec={p.spec} store={p.store}>
+        <label class="rz-haken-zeile rz-set-schalter">
+          <input
+            type="checkbox"
+            id={id}
+            checked={settingValue(p.spec, p.store) === true}
+            aria-describedby={describedBy(id, true)}
+            onChange={(e) =>
+              void commitSetting(p.spec, p.store, (e.target as HTMLInputElement).checked).then(p.onSaved)
+            }
+          />
+          <span class="rz-feld-name">{tr(p.spec.name)}</span>
+        </label>
+      </Frame>
     </div>
   );
 }
 
-function Choice(p: FieldProps & { spec: SettingSpec & { type: "select" } }) {
-  const id = `rz-set-${p.spec.id}`;
-  const desc = settingDesc(p.spec, p.store);
+function Choice(p: Of<"select">) {
+  const id = idOf(p.spec);
   const current = String(settingValue(p.spec, p.store));
   const extra = p.spec.extra;
   return (
     <div class="rz-feld rz-set-feld">
-      <label for={id} class="rz-feld-name">
-        {tr(p.spec.name)}
-      </label>
+      <Label spec={p.spec} />
       <div class="rz-set-zeile">
         <select
           id={id}
-          aria-describedby={describedBy(id, desc)}
+          aria-describedby={describedBy(id, true)}
           onChange={(e) => void commitSetting(p.spec, p.store, value(e)).then(p.onSaved)}
         >
           {p.spec.options().map(([v, label]) => (
@@ -88,21 +163,46 @@ function Choice(p: FieldProps & { spec: SettingSpec & { type: "select" } }) {
           </button>
         )}
       </div>
-      <Desc id={id} text={desc} />
+      <Frame spec={p.spec} store={p.store} />
     </div>
   );
 }
 
-function TextField(p: FieldProps & { spec: SettingSpec & { type: "text" } }) {
-  const id = `rz-set-${p.spec.id}`;
-  const desc = settingDesc(p.spec, p.store);
-  const d = useDraft(String(settingValue(p.spec, p.store)));
+/** The warning about the saved AI key for this address, with Confirm when the key only needs confirming (the tab shows the same). */
+function KeyNotice(p: { store: SettingsStore; onSaved: () => void }) {
+  const n = p.store.aiKeyNotice();
+  if (!n) return null;
+  return (
+    <p class="rz-setup-warnung" role="status">
+      {n.text}{" "}
+      {n.confirmable && (
+        <button
+          type="button"
+          class="rz-knopf rz-knopf-klein"
+          onClick={() => {
+            p.store.confirmAiKey();
+            p.onSaved();
+          }}
+        >
+          {tr("setAiConfirm")}
+        </button>
+      )}
+    </p>
+  );
+}
+
+function TextField(p: Of<"text">) {
+  const id = idOf(p.spec);
   const [hint, setHint] = useState("");
+  const d = useDraft(String(settingValue(p.spec, p.store)), async (text) => {
+    const r = await commitSetting(p.spec, p.store, text);
+    setHint(r.hint ?? "");
+    p.onSaved();
+    return r.saved;
+  });
   return (
     <div class="rz-feld rz-set-feld">
-      <label for={id} class="rz-feld-name">
-        {tr(p.spec.name)}
-      </label>
+      <Label spec={p.spec} />
       <input
         type="text"
         id={id}
@@ -112,78 +212,72 @@ function TextField(p: FieldProps & { spec: SettingSpec & { type: "text" } }) {
         autoCorrect="off"
         spellcheck={false}
         aria-invalid={hint ? true : undefined}
-        aria-describedby={describedBy(id, desc)}
-        onInput={(e) => d.setDraft(value(e))}
-        onChange={(e) => {
-          void commitSetting(p.spec, p.store, value(e)).then((r) => {
-            setHint(r.hint ?? "");
-            // Not saved: what was typed stays, with the reason; saved: the field shows the stored value.
-            if (r.saved) d.clear();
-            p.onSaved();
-          });
-        }}
-        onBlur={() => !hint && d.clear()}
+        aria-describedby={describedBy(id, true)}
+        onInput={(e) => d.type(value(e))}
+        onChange={() => void d.leave()}
+        onBlur={() => void d.leave()}
       />
-      <Desc id={id} text={desc} hint={hint} />
+      <Frame spec={p.spec} store={p.store} hint={hint} />
+      {p.spec.notice === "aiKey" && <KeyNotice store={p.store} onSaved={p.onSaved} />}
     </div>
   );
 }
 
-function Lines(p: FieldProps & { spec: SettingSpec & { type: "lines" } }) {
-  const id = `rz-set-${p.spec.id}`;
-  const desc = settingDesc(p.spec, p.store);
-  const d = useDraft(String(settingValue(p.spec, p.store)));
+function Lines(p: Of<"lines">) {
+  const id = idOf(p.spec);
+  const stored = String(settingValue(p.spec, p.store));
+  // The warnings are announced when the text is saved, not on every key.
+  const [hint, setHint] = useState<string | null>(null);
+  const d = useDraft(stored, async (text) => {
+    await commitSetting(p.spec, p.store, text);
+    setHint(p.spec.hints(p.store, text).join(" "));
+    p.onSaved();
+    return true;
+  });
   return (
     <div class="rz-feld rz-set-feld">
-      <label for={id} class="rz-feld-name">
-        {tr(p.spec.name)}
-      </label>
+      <Label spec={p.spec} />
       <textarea
         id={id}
         rows={3}
         value={d.text}
         placeholder={p.spec.placeholder()}
         spellcheck={false}
-        aria-describedby={describedBy(id, desc)}
-        onInput={(e) => d.setDraft(value(e))}
-        onChange={(e) => void commitSetting(p.spec, p.store, value(e)).then(() => (d.clear(), p.onSaved()))}
-        onBlur={d.clear}
+        aria-describedby={describedBy(id, true)}
+        onInput={(e) => d.type(value(e))}
+        onChange={() => void d.leave()}
+        onBlur={() => void d.leave()}
       />
-      <Desc id={id} text={desc} hint={p.spec.hints(p.store, d.text).join(" ")} />
+      <Frame spec={p.spec} store={p.store} hint={hint ?? p.spec.hints(p.store, stored).join(" ")} />
     </div>
   );
 }
 
-/** A secret: typed once, saved in Obsidian's secret storage, never shown again; the page only says whether one is saved. */
-function Secret(p: FieldProps & { spec: SettingSpec & { type: "secret" } }) {
-  const id = `rz-set-${p.spec.id}`;
+/** A secret: typed once, saved in Obsidian's secret storage, never shown again; the page only says whether one is saved. A failure is told by the store. */
+function Secret(p: Of<"secret">) {
+  const id = idOf(p.spec);
+  const input = useRef<HTMLInputElement>(null);
   const stored = p.store.secretSaved(p.spec.id);
   const name = tr(p.spec.name);
-  const desc = settingDesc(p.spec, p.store);
-  const [state, setState] = useState("");
   const save = (v: string) => {
     const ok = p.store.setSecret(p.spec.id, name, v);
-    setState(ok ? "" : tr("setSecretFailed", { name }));
     p.onSaved();
+    return ok;
   };
   return (
     <div class="rz-feld rz-set-feld">
-      <label for={id} class="rz-feld-name">
-        {name}
-      </label>
+      <Label spec={p.spec} />
       <div class="rz-set-zeile">
         <input
+          ref={input}
           type="password"
           id={id}
           autoComplete="off"
-          value=""
           placeholder={stored ? tr("setSecretReplace") : p.spec.placeholder}
-          aria-describedby={describedBy(id, desc)}
-          onChange={(e) => {
-            const input = e.target as HTMLInputElement;
-            const v = input.value.trim();
-            input.value = "";
-            if (v) save(v);
+          aria-describedby={describedBy(id, true)}
+          onChange={() => {
+            const v = input.current?.value.trim() ?? "";
+            if (v && save(v) && input.current) input.current.value = "";
           }}
         />
         {stored && (
@@ -192,14 +286,12 @@ function Secret(p: FieldProps & { spec: SettingSpec & { type: "secret" } }) {
           </button>
         )}
       </div>
-      <Desc id={id} text={`${desc} ${stored ? tr("setSecretSaved") : tr("setSecretNone")}`} hint={state} />
+      <Frame spec={p.spec} store={p.store} extra={secretState(p.store, p.spec.id)} />
     </div>
   );
 }
 
-function Action(p: FieldProps & { spec: SettingSpec & { type: "button" } }) {
-  const id = `rz-set-${p.spec.id}`;
-  const desc = settingDesc(p.spec, p.store);
+function Action(p: Of<"button">) {
   const spec = p.spec;
   return (
     <div class="rz-set-feld">
@@ -207,9 +299,9 @@ function Action(p: FieldProps & { spec: SettingSpec & { type: "button" } }) {
       <div>
         <button
           type="button"
-          id={id}
+          id={idOf(spec)}
           class="rz-knopf rz-knopf-klein"
-          aria-describedby={desc ? `${id}-d` : undefined}
+          aria-describedby={describedBy(idOf(spec), true)}
           onClick={() =>
             spec.ui === "setup" ? p.onSetup() : void Promise.resolve(spec.run?.(p.store)).then(p.onSaved)
           }
@@ -217,7 +309,7 @@ function Action(p: FieldProps & { spec: SettingSpec & { type: "button" } }) {
           {tr(spec.label)}
         </button>
       </div>
-      <Desc id={id} text={desc} />
+      <Frame spec={spec} store={p.store} />
     </div>
   );
 }
@@ -225,7 +317,7 @@ function Action(p: FieldProps & { spec: SettingSpec & { type: "button" } }) {
 /** One setting as a field; the ones the guided changes cover (`viewStep`) are drawn there, not here. */
 export function SettingField(p: FieldProps) {
   const s = p.spec;
-  if (s.viewStep || (s.visible && !s.visible(p.store))) return null;
+  if (s.viewStep || !settingVisible(s, p.store)) return null;
   if (s.type === "toggle") return <Toggle {...p} spec={s} />;
   if (s.type === "select") return <Choice {...p} spec={s} />;
   if (s.type === "text") return <TextField {...p} spec={s} />;

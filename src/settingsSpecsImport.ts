@@ -11,8 +11,7 @@ import {
   routineValid,
   type Processor,
 } from "./processor";
-import type { SettingSpec } from "./settingsSpec";
-import { toggle } from "./settingsSpecsApp";
+import { toggle, type SettingSpec } from "./settingsSpec";
 import type { SettingsStore } from "./settingsStore";
 
 /** Claude or GitHub is set up (or jobs are waiting): the rows about tokens' effects make sense. */
@@ -25,10 +24,11 @@ const viaGit = (st: SettingsStore) => {
 const unlessDefault = (v: string, def: string) => (v === def ? "" : v);
 
 export const IMPORT_SPECS: SettingSpec[] = [
-  toggle("readWebsitesLocally", "ai", "setReadLocally", "setReadLocallyDesc"),
+  toggle("readWebsitesLocally", "ai", "setReadLocally", "briefReadLocally", "setReadLocallyDesc"),
   {
     id: "processor",
     category: "ai",
+    brief: "briefProcessor",
     name: "setProcessor",
     aliases: ["Claude", "GitHub"],
     keys: ["processor"],
@@ -49,7 +49,7 @@ export const IMPORT_SPECS: SettingSpec[] = [
     get: (st) => st.settings().processor,
     set: (st, v) => st.save({ processor: v as Processor }),
   },
-  toggle("instantFirstVersion", "ai", "setInstant", "setInstantDesc", {
+  toggle("instantFirstVersion", "ai", "setInstant", "briefInstant", "setInstantDesc", {
     visible: (st) => {
       const r = st.ready();
       const p = st.settings().processor;
@@ -59,6 +59,7 @@ export const IMPORT_SPECS: SettingSpec[] = [
   {
     id: CLAUDE_TOKEN_ID,
     category: "ai",
+    brief: "briefClaudeToken",
     name: "setClaudeToken",
     desc: () => tr("setClaudeTokenDesc"),
     keys: [],
@@ -68,6 +69,7 @@ export const IMPORT_SPECS: SettingSpec[] = [
   {
     id: "routine",
     category: "ai",
+    brief: "briefRoutine",
     name: "setRoutineId",
     desc: () => tr("setRoutineIdDesc"),
     keys: ["routine"],
@@ -84,6 +86,7 @@ export const IMPORT_SPECS: SettingSpec[] = [
   {
     id: GITHUB_TOKEN_ID,
     category: "ai",
+    brief: "briefGithubToken",
     name: "setGithubToken",
     desc: () => tr("setGithubTokenDesc"),
     keys: [],
@@ -93,6 +96,7 @@ export const IMPORT_SPECS: SettingSpec[] = [
   {
     id: "repo",
     category: "ai",
+    brief: "briefRepo",
     name: "setRepo",
     desc: () => tr("setRepoDesc"),
     keys: ["repo"],
@@ -104,15 +108,16 @@ export const IMPORT_SPECS: SettingSpec[] = [
   {
     id: "openJobs",
     category: "ai",
+    brief: "briefOpenJobs",
     name: "setOpenJobs",
     desc: (st) => tr("setOpenJobsDesc", { n: st.settings().jobs.length }),
-    keys: [],
+    keys: ["jobs"],
     visible: (st) => st.settings().jobs.length > 0,
     type: "button",
     label: "setRemoveAll",
     run: (st) => st.save({ jobs: [] }),
   },
-  toggle("syncWhileImporting", "ai", "setSync", "setSyncDesc", { visible: viaGit }),
+  toggle("syncWhileImporting", "ai", "setSync", "briefSync", "setSyncDesc", { visible: viaGit }),
   {
     id: "aiPreset",
     category: "ai",
@@ -125,8 +130,9 @@ export const IMPORT_SPECS: SettingSpec[] = [
   {
     id: "aiProvider",
     category: "ai",
+    brief: "briefProvider",
     name: "setAiProvider",
-    keys: ["aiProvider"],
+    keys: ["aiProvider", "aiPreset"],
     visible: (st) => currentPreset(st.settings()).id === OTHER_PRESET,
     type: "select",
     options: () => [
@@ -139,6 +145,8 @@ export const IMPORT_SPECS: SettingSpec[] = [
   {
     id: "aiEndpoint",
     category: "ai",
+    notice: "aiKey",
+    brief: "briefEndpoint",
     name: "setAiEndpoint",
     desc: () => tr("setAiEndpointDesc"),
     keys: ["aiEndpoint"],
@@ -153,6 +161,7 @@ export const IMPORT_SPECS: SettingSpec[] = [
   {
     id: "aiModel",
     category: "ai",
+    brief: "briefModel",
     name: "setAiModel",
     desc: () => tr("setAiModelDesc"),
     keys: ["aiModel"],
