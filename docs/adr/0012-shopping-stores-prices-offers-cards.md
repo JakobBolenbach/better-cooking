@@ -160,12 +160,12 @@ Only the retailer's own public pages, with a plain request through Obsidian's `r
 
 Engineer decisions 01.12.2026, to be confirmed by the owner:
 
-1. **Portals** (kaufDA, marktguru and similar): still no, also with a click. Principle 4 stands.
-2. **EDEKA:** left out. Its terms forbid automated reading, including storing extracted data.
-3. **Store-choice cookies** (Kaufland `x-aem-variant`, Norma): not now. Kaufland is read without the cookie (about 93-98% of a store's offers); Norma is not built.
-4. **Lidl:** food offers exist only as a large PDF on leaflets.schwarz, which lidl.de embeds. Later; the owner decides.
-5. **Aldi Süd** flyer JSON (prospekt.aldi-sued.de): not now.
-6. **Globus store list** through the site's own `POST /api/open` is acceptable.
+- **Portals** (kaufDA, marktguru and similar): still no, also with a click. Principle 4 stands.
+- **EDEKA:** left out. Its terms forbid automated reading, including storing extracted data.
+- **Store-choice cookies** (Kaufland `x-aem-variant`, Norma): not now. Kaufland is read without the cookie (about 93-98% of a store's offers); Norma is not built.
+- **Lidl:** food offers exist only as a large PDF on leaflets.schwarz, which lidl.de embeds. Later; the owner decides.
+- **Aldi Süd** flyer JSON (prospekt.aldi-sued.de): not now.
+- **Globus store list** through the site's own `POST /api/open` is acceptable.
 
 ### Markets
 
