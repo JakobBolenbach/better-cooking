@@ -220,3 +220,15 @@ describe("button padding against Obsidian's tablet rule", () => {
     expect(bad).toEqual([]);
   });
 });
+
+// `.rz-root h1, h2, h3 { margin: 0; color: var(--k-tinte) }` (0,1,1) beats a bare heading class (0,1,0); the headings
+// then lost their gap below and their muted colour, so a store heading sat flush on the first category (#266).
+describe("heading classes", () => {
+  it("keep their margin and colour against the .rz-root heading reset", () => {
+    for (const cls of ["rz-raster-titel", "rz-ek-regal-titel"]) {
+      const own = rules.filter((r) => r.selector.split(",").some((s) => new RegExp(`\\.${cls}$`).test(s.trim())));
+      expect(own.length).toBeGreaterThan(0);
+      for (const r of own) expect(r.selector).toMatch(/^\.rz-root\s/);
+    }
+  });
+});
