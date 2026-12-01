@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { fakeStore } from "./settingsStoreFake";
 import { describe, expect, it, vi } from "vitest";
 import { render } from "preact";
 import { act } from "preact/test-utils";
@@ -52,7 +53,7 @@ describe("a view built for a request does not start on the guide", () => {
   });
   it("the host can build the view quietly (due false): overview, not seen", async () => {
     const h2 = host({ due: false });
-    await g.mount({ setup: h2 });
+    await g.mount({ setup: h2, settings: fakeStore() });
     await act(() => render(null, g.root));
     expect(h2.seen).not.toHaveBeenCalled();
   });
@@ -89,7 +90,7 @@ describe("steps and navigation", () => {
   });
   it("the first recipe leads to a closing page with Done and Back, without Skip (#218)", async () => {
     const h2 = host();
-    await g.mount({ setup: h2 });
+    await g.mount({ setup: h2, settings: fakeStore() });
     await g.click("Skip");
     await g.click("Skip");
     await g.click("Skip");
@@ -132,7 +133,7 @@ describe("welcome and recipe folder", () => {
   });
   it("a folder that was chosen but not applied writes nothing when the step is left with Skip or Back", async () => {
     const h2 = host();
-    await g.mount({ setup: h2 });
+    await g.mount({ setup: h2, settings: fakeStore() });
     await g.click("Next");
     const [folder] = [...g.root.querySelectorAll<HTMLSelectElement>("select")];
     folder.value = "Kochen";
@@ -149,7 +150,7 @@ describe("welcome and recipe folder", () => {
   });
   it("Next writes the folder that was chosen", async () => {
     const h2 = host();
-    await g.mount({ setup: h2 });
+    await g.mount({ setup: h2, settings: fakeStore() });
     await g.click("Next");
     const [folder] = [...g.root.querySelectorAll<HTMLSelectElement>("select")];
     folder.value = "Kochen";
@@ -176,7 +177,7 @@ describe("welcome and recipe folder", () => {
         { path: "Baking", recipes: 0, exists: false },
       ],
     });
-    await g.mount({ setup: h2 });
+    await g.mount({ setup: h2, settings: fakeStore() });
     await g.click("Next");
     const [folder] = [...g.root.querySelectorAll<HTMLSelectElement>("select")];
     folder.value = "Baking";
@@ -187,7 +188,7 @@ describe("welcome and recipe folder", () => {
   });
   it("an existing folder is not created again", async () => {
     const h2 = host();
-    await g.mount({ setup: h2 });
+    await g.mount({ setup: h2, settings: fakeStore() });
     await g.click("Next");
     const [folder] = [...g.root.querySelectorAll<HTMLSelectElement>("select")];
     folder.value = "Kochen";
@@ -202,7 +203,7 @@ describe("welcome and recipe folder", () => {
   });
   it("writes the language of new notes", async () => {
     const h2 = host();
-    await g.mount({ setup: h2 });
+    await g.mount({ setup: h2, settings: fakeStore() });
     await g.click("Next");
     const notes = g.root.querySelectorAll<HTMLSelectElement>("select")[1];
     notes.value = "en";
@@ -214,7 +215,7 @@ describe("welcome and recipe folder", () => {
 describe("the three ways of importing", () => {
   const toImports = async (over: Partial<SetupHost> = {}) => {
     const h2 = host(over);
-    await g.mount({ setup: h2 });
+    await g.mount({ setup: h2, settings: fakeStore() });
     await g.click("Next");
     await g.click("Next");
     return h2;
@@ -237,8 +238,7 @@ describe("the three ways of importing", () => {
     expect(link.href).toContain("user-guide.md#processors");
     expect(link.rel).toBe("noopener");
     await g.click("Open the settings");
-    expect(h2.openSettings).toHaveBeenCalledTimes(1);
-    await g.click("Next");
+    expect(g.root.querySelector("h1")?.textContent).toBe("AI and import");
     expect(h2.useNone).not.toHaveBeenCalled();
   });
   it("chosing Without AI writes none and warns that a set up way is no longer used", async () => {
@@ -251,7 +251,7 @@ describe("the three ways of importing", () => {
   it("Next without a choice writes nothing, whatever the settings are", async () => {
     for (const way of ["none", "processor", "ai"] as const) {
       const h2 = host({ way });
-      await g.mount({ setup: h2 });
+      await g.mount({ setup: h2, settings: fakeStore() });
       await g.click("Next");
       await g.click("Next");
       await g.click("Next");
@@ -377,7 +377,7 @@ describe("the first recipe", () => {
 describe("leaving the guide counts as seen, once", () => {
   it("Skip setup at any step", async () => {
     const h2 = host();
-    await g.mount({ setup: h2 });
+    await g.mount({ setup: h2, settings: fakeStore() });
     await g.click("Next");
     await g.click("Skip setup");
     expect(h2.seen).toHaveBeenCalledTimes(1);
@@ -385,7 +385,7 @@ describe("leaving the guide counts as seen, once", () => {
   });
   it("going to another page", async () => {
     const h2 = host();
-    await g.mount({ setup: h2 });
+    await g.mount({ setup: h2, settings: fakeStore() });
     const shopping = [...g.root.querySelectorAll<HTMLElement>(".rz-nav-zeile")].find((e) =>
       e.textContent?.includes("Shopping list"),
     )!;
@@ -395,14 +395,14 @@ describe("leaving the guide counts as seen, once", () => {
   });
   it("the view closing while the guide is shown", async () => {
     const h2 = host();
-    await g.mount({ setup: h2 });
+    await g.mount({ setup: h2, settings: fakeStore() });
     expect(h2.seen).not.toHaveBeenCalled();
     await act(() => render(null, g.root));
     expect(h2.seen).toHaveBeenCalledTimes(1);
   });
   it("Esc leaves the guide", async () => {
     const h2 = host();
-    await g.mount({ setup: h2 });
+    await g.mount({ setup: h2, settings: fakeStore() });
     await act(
       () =>
         void g.root
@@ -413,7 +413,7 @@ describe("leaving the guide counts as seen, once", () => {
   });
   it("nothing is told while the guide stays open (also not when the settings change)", async () => {
     const h2 = host();
-    await g.mount({ setup: h2 });
+    await g.mount({ setup: h2, settings: fakeStore() });
     await g.mount({ setup: { ...h2, language: "de" } });
     expect(h2.seen).not.toHaveBeenCalled();
   });

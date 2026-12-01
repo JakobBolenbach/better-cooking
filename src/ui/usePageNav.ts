@@ -2,7 +2,7 @@
 // and "/" from a page to the search.
 import type { RefObject } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { CLOSED_BY_PAGE_CHANGE, pendingGoTo, type GoTo, type Page } from "./pages";
+import { CLOSED_BY_PAGE_CHANGE, canonicalPage, pendingGoTo, type GoTo, type Page } from "./pages";
 import type { EscapeLayer } from "./keyboard";
 import { tr } from "../i18n";
 
@@ -18,7 +18,7 @@ export function usePageNav(o: {
   /** How each layer closes. */
   close: Partial<Record<EscapeLayer, () => void>>;
 }) {
-  const [page, setPage] = useState<Page>(o.initial);
+  const [page, setPage] = useState<Page>(canonicalPage(o.initial));
   const wantSearch = useRef(false);
 
   /** The one way to change the page: everything that lies above a page closes (see CLOSED_BY_PAGE_CHANGE). */
@@ -27,7 +27,7 @@ export function usePageNav(o: {
       o.onHint(tr("closeDialogFirst"));
       return false;
     }
-    setPage(pg);
+    setPage(canonicalPage(pg));
     for (const layer of CLOSED_BY_PAGE_CHANGE) o.close[layer]?.();
     return true;
   };

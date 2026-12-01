@@ -50,7 +50,6 @@ export const setupDe = {
     "Eine Claude-Routine oder eine GitHub Action, die du schon nutzt. Sie liest das Rezept für dich und liefert die Notiz über Git. Dafür braucht es Tokens und etwas Einrichtung, deshalb geschieht das in den Einstellungen.",
   setupWayProcessorGuide: "So richtest du das ein",
   setupWayProcessorSettings: "Einstellungen öffnen",
-  setupSettingsManual: "Öffne die Einstellungen von Obsidian und wähle Better Cooking.",
   setupWayKeeps: "Deine bisherige Einrichtung bleibt gespeichert, Importe nutzen sie dann aber nicht mehr.",
 
   setupAiTitle: "Deine eigene KI",
@@ -95,15 +94,12 @@ export const setupDe = {
   setupFindPlan: "Wochenplan: der Kalender in der Seitenleiste.",
   setupFindTimers: "Timer: im Kochmodus eine Zeit im Schritt antippen. Sie laufen in der Blase weiter.",
   setupFindSettings:
-    "Einstellungen: Einstellungen → Better Cooking. Die Zeile „Einrichtung“ in der Seitenleiste (am Handy im Menü) und der Befehl „Einrichtung noch einmal starten“ bringen diese Seite zurück.",
+    "Einstellungen: die Zeile „Einstellungen“ in der Seitenleiste (am Handy im Menü) enthält alle Optionen. Der Befehl „Einrichtung noch einmal starten“ startet diese Führung wieder.",
   setupFindGuide: "Benutzerhandbuch lesen",
 
-  setupChangeTitle: "Einrichtung",
-  setupChangeText: "Tippe auf einen Punkt, um nur ihn zu ändern. Gespeichert wird erst, wenn du speicherst.",
   setupChangeAi: "KI ändern",
   setupChangeImports: "Importweg ändern",
   setupChangeFolder: "Rezeptordner ändern",
-  setupChangeWholeLine: "Alle Schritte der Reihe nach",
   setupChangeAiNone: "Keine eigene KI eingerichtet",
   setupChangeSaved: "Gespeichert.",
   setupSave: "Speichern",

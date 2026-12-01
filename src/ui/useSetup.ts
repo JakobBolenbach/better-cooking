@@ -7,6 +7,7 @@ import type { ImportResult } from "../types";
 import type { Page } from "./pages";
 import type { AppProps } from "./appProps";
 import type { SetupHost } from "./setupHost";
+import type { Category } from "../settingsCategories";
 import type { SetupPageProps, SetupThen } from "./setupPage";
 
 /**
@@ -35,6 +36,8 @@ export function useSetup(o: {
   importOpen: boolean;
   closeImport: () => void;
   openRecipe: (path: string) => void;
+  /** The category the page "Settings" opens on. */
+  setCategory: (category: Category) => void;
 }) {
   const { host } = o;
   // Leaving the page counts, and so does the view closing while the guide is shown.
@@ -67,6 +70,9 @@ export function useSetup(o: {
     host,
     total: o.total,
     onWhole: () => void o.goPage("setup"),
+    onSettings: (category: Category) => {
+      if (o.goPage("settings")) o.setCategory(category);
+    },
     onDone: (then?: SetupThen) => {
       if (o.goPage("overview") && then && "open" in then) o.openRecipe(then.open);
     },

@@ -3,11 +3,22 @@ import { Icon } from "./icons";
 import { tr } from "../i18n";
 
 /** The title row of a page: Back (narrow only), the title and, for a page kept in a note, the button that opens the note. */
-export function PageTitle(p: { title: string; note?: { label: string; onOpen: () => void }; onBack: () => void }) {
+export function PageTitle(p: {
+  title: string;
+  note?: { label: string; onOpen: () => void };
+  onBack: () => void;
+  /** Back also on a wide screen (a page inside a page, where the sidebar does not lead back). */
+  backAlways?: boolean;
+}) {
   return (
     <header class="rz-ue-kopf">
       <div class="rz-ue-titelzeile">
-        <button type="button" class="rz-symbol rz-nur-schmal" aria-label={tr("back")} onClick={p.onBack}>
+        <button
+          type="button"
+          class={p.backAlways ? "rz-symbol" : "rz-symbol rz-nur-schmal"}
+          aria-label={tr("back")}
+          onClick={p.onBack}
+        >
           <Icon n="links" large={22} />
         </button>
         <h1 id="rz-titel" class="rz-ue-titel rz-ek-titel" tabIndex={-1}>

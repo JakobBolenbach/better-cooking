@@ -1,6 +1,6 @@
 // Preview without Obsidian: example recipes from tests/fixtures (or REZEPTE_ORDNER) plus examples without an image.
 // Recipe editor: konflikt=1 (the first save answers "changed on another device"). "Fetch again" mock: keinedaten=1 (page without recipe data, AI button).
-// ?einrichtung=1 (first-start guide; =welcome|recipes|imports|ai|first for a step, &bestehend=1 for an existing user), ?einrichtung=aendern the page "Setup" (#219).
+// ?einrichtung=1 (first-start guide; =welcome|recipes|imports|ai|first for a step, &bestehend=1 for an existing user), ?einstellungen=1 the page "Settings" (#219, #250; =ai|recipes|shopping|plan|cook|look|advanced opens a category; ?einrichtung=aendern is the old name).
 // ?neu=1 (hint on what is new after an update), ?neu=modal (and its page), ?neu=viele (longer page).
 // ?startfehler=1 (line of a failed improvement start), ?verbessern=1 ("Improve with Claude"), ?verwaist=abweichend|wartet (card, and with &rezept=Focaccia the page agrees with it, #221), ?quellenlos=1 (recipes without a link: the question before "Improve with …").
 // URL parameters: ?lang=en&notizen=de&theme=dunkel&palette=obsidian|calm&rezept=<Name>&kochen=1&import=1&suche=…&versuch=1&leer=1&ordnerfehlt=1&auftrag=1&erstefassung=1
@@ -44,6 +44,7 @@ import { previewEdit } from "./previewEdit";
 import { previewFeedback } from "./previewFeedback";
 import { previewNews } from "./previewNews";
 import { previewSetup } from "./previewSetup";
+import { previewCategory, previewSettings } from "./previewSettings";
 import { installDomPolyfill } from "./domPolyfill";
 import { toast } from "./previewToast";
 
@@ -383,8 +384,8 @@ const start = (() => {
         ? ("plan" as const)
         : q.has("zuhause")
           ? ("cook" as const)
-          : q.get("einrichtung") === "aendern"
-            ? ("change" as const)
+          : q.has("einstellungen") || q.get("einrichtung") === "aendern"
+            ? ("settings" as const)
             : undefined,
   };
 })();
@@ -399,7 +400,7 @@ Object.assign(window, {
 
 const news = previewNews(q.get("neu"), () => renderPreview());
 const setup = previewSetup({
-  mode: q.get("einrichtung"),
+  mode: q.get("einrichtung") ?? (q.has("einstellungen") ? "aendern" : null),
   existing: q.has("bestehend"),
   folderMissing: q.has("ordnerfehlt"),
   texts,
@@ -407,6 +408,7 @@ const setup = previewSetup({
   recipes: () => texts.size,
   render: () => renderPreview(),
 });
+const settings = previewSettings({ existing: q.has("bestehend"), render: () => renderPreview() });
 function renderPreview() {
   const palette: Palette =
     q.get("palette") === "obsidian" ? "obsidian" : q.get("palette") === "calm" ? "calm" : "kitchen";
@@ -436,6 +438,8 @@ function renderPreview() {
       start,
       whatsNew: news,
       setup,
+      settings,
+      settingsStart: previewCategory(q.get("einstellungen")),
       shopping,
       // ?sort=az|za|aisle: how the shopping list starts (it is remembered per device in Obsidian; category by default).
       aisleStore: q.has("sort") ? { load: () => q.get("sort"), save: () => undefined } : undefined,

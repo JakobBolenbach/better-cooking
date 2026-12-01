@@ -225,6 +225,7 @@ describe("an opened item", () => {
     details: false,
     planDialog: false,
     undo: false,
+    settingsBack: false,
     page: true,
   };
   it("is only a layer for Esc while its line is in the note", () => {

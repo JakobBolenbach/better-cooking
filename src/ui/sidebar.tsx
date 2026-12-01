@@ -28,7 +28,7 @@ export function Sidebar(p: {
   onPage: (page: Page) => void;
   /** Open items on the shopping list. */
   shoppingOpen: number;
-  /** The row "Setup" below the lists (#219); not set without the guide's host. */
+  /** The row "Settings" below the lists (#219, #250); not set without the hosts of the page. */
   setupRow?: boolean;
 }) {
   const running = p.jobs.filter((a) => !jobFailed(a)).length;
@@ -91,21 +91,20 @@ export function PageNav(p: { page: Page; onPage: (page: Page) => void; shoppingO
   );
 }
 
-/** The row "Setup" (#219): below the lists, in the sidebar (wide) and in the "Ansicht" modal (narrow, where it is the way to it on a phone). */
+/** The row "Settings" (#219, #250): below the lists, in the sidebar (wide) and in the "Ansicht" modal (narrow, where it is the way to it on a phone). */
 export function SetupNav(p: { page: Page; onPage: (page: Page) => void }) {
   return (
     <>
-      <div class="rz-nav-kopf">{tr("navSettings")}</div>
-      <ul class="rz-nav">
+      <ul class="rz-nav rz-nav-einstellungen">
         <li>
           <button
             type="button"
-            class={`rz-nav-zeile${p.page === "change" ? " aktiv" : ""}`}
-            aria-current={p.page === "change" ? "page" : undefined}
-            onClick={() => p.onPage("change")}
+            class={`rz-nav-zeile${p.page === "settings" ? " aktiv" : ""}`}
+            aria-current={p.page === "settings" ? "page" : undefined}
+            onClick={() => p.onPage("settings")}
           >
             <Icon n="zahnrad" />
-            <span class="rz-nav-name">{tr("setupChangeTitle")}</span>
+            <span class="rz-nav-name">{tr("settingsTitle")}</span>
           </button>
         </li>
       </ul>
