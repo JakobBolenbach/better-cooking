@@ -21,6 +21,12 @@ export interface LineView {
   packs?: { count: number; pack: string };
   /** The list's amount, when the title shows the packs instead and the amount differs. */
   need?: string;
+  /** The need in pieces was estimated at this weight ("200 g") from typical piece weights, because the store prices by weight. */
+  estimated?: string;
+  /** The need is the sum of weight and this many listed pieces (estimated); the need is shown with "≈" and `estimated` is left out. */
+  estimatedPieces?: number;
+  /** The need was priced per piece after turning weight into pieces: this many pieces, all estimated; the title shows them with "≈". */
+  estimatedAll?: number;
   /** The price is the one of a general item in the price book ("Mehl" for "Weizenmehl"). */
   label?: string;
   from?: string;
@@ -69,6 +75,7 @@ export interface PlanView {
   travelCounted: boolean;
   /** Stores without distance, when travel is not counted. */
   noDistance: string[];
+  withDistance: number;
   missing: MissingView[];
   hints: HintView[];
   /** What one more store saves (atMost), or null. */
@@ -95,13 +102,21 @@ function lineView(l: PlanLine): LineView {
     l.packs !== undefined && l.pack && pack && !(pack.size === 1 && !pack.unit)
       ? { count: l.packs, pack: l.pack }
       : undefined;
-  const amount = amountOf(l);
+  const merged = l.estimated !== undefined && !!l.estimatedPieces;
+  const amount = merged || l.estimatedAll ? `≈ ${amountOf(l)}` : amountOf(l);
   return {
     title: packs ? `${packs.count} × ${packs.pack} ${l.name}` : `${amount ? `${amount} ` : ""}${l.name}`,
     price: l.price,
     ...(l.brand ? { brand: l.brand } : {}),
     ...(packs ? { packs } : {}),
     ...(packs && amount && amount !== packs.pack ? { need: amount } : {}),
+    ...(l.estimatedAll && l.amount !== undefined
+      ? { estimatedAll: l.amount }
+      : merged
+        ? { estimatedPieces: l.estimatedPieces }
+        : l.estimated !== undefined
+          ? { estimated: amountText(l.estimated, "g", language()) }
+          : {}),
     ...(l.label ? { label: l.label } : {}),
     ...(l.from ? { from: l.from } : {}),
     ...(l.until ? { until: l.until } : {}),
@@ -209,6 +224,7 @@ export function planView(result: ShopResult, input: PlanInput, req: ViewRequest)
     storeCost: plan.storeCost,
     travelCounted: result.travelCounted,
     noDistance: result.noDistance,
+    withDistance: result.withDistance,
     hints: result.hints.map((h) => hintView(h, input, req, s)),
     extraStoreSaving: result.extraStoreSaving,
     coversMissing: result.coversMissing,

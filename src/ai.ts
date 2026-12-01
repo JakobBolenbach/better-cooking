@@ -1,7 +1,9 @@
 // The user's own AI for imports (issue #5): Anthropic API or any OpenAI-compatible endpoint (also a local model).
 // Used for pasted text and for websites without schema.org data. The AI only extracts data: it gets the material
 // clearly marked as untrusted and must answer with one schema.org Recipe as JSON, which then goes through the same
-// sanitizing as a page's own recipe data (recipeFromSchema, recipeNote). Images from the answer are never used.
+// sanitizing as a page's own recipe data (recipeFromSchema, recipeNote). Images from the answer are never used: a recipe saved
+// from an AI idea gets its picture only through src/ideaCover.ts (ADR 0013: the images endpoint of the same provider, an
+// Openverse photo or a built-in drawing, never an address from the answer).
 // Pure functions, tested in tests/ai.test.ts.
 
 import { limitGroups, plainLine, recipeFromSchema, type SchemaRecipe } from "./schemaorg";

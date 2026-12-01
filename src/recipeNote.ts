@@ -4,7 +4,7 @@
 // (no embeds, links to notes, headings or frontmatter from the page).
 import { hostOf } from "./source";
 import { filledSteps, hasPreparation, onlyPeripheralSteps } from "./prepCheck";
-import { cleanTitle, defuse, unescapeLead } from "./lineEscape";
+import { cleanTitle, defuse, oneLine, unescapeLead } from "./lineEscape";
 import type { SchemaRecipe } from "./schemaorg";
 import type { ReadWay } from "./readWay";
 import { yaml } from "./yamlValue";
@@ -36,6 +36,8 @@ export interface NoteOptions {
   job?: string;
   /** How the recipe was read (ADR 0008): written as the field `import_weg` / `import_via`; none writes no field. */
   via?: ReadWay;
+  /** A quote line (`> …`) under the cover image that says where the picture comes from (#267); ignored without an image. */
+  coverCredit?: string;
 }
 
 /** File name without extension: no characters that bother Obsidian or a file system, at most 100 characters. */
@@ -178,7 +180,7 @@ export function recipeNote(r: SchemaRecipe, o: NoteOptions): string {
     "---",
   ];
   const header = [`# ${defuse(r.title).replace(/^\\/, "")}`, ""];
-  if (o.image) header.push(`![[${o.image}]]`, "");
+  if (o.image) header.push(`![[${o.image}]]`, "", ...(o.coverCredit ? [oneLine(o.coverCredit), ""] : []));
   if (r.description) header.push(defuse(r.description), "");
   const keyFacts = keyFactsLine(r, f.lang);
   if (keyFacts) header.push(keyFacts, "");

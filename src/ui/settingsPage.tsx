@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { CHANGE_STEPS, changeFacts, changeLine, type ChangeStep } from "../setupChange";
 import { CATEGORIES, GUIDED, type Category, type SettingsStart } from "../settingsCategories";
 import { specsIn } from "../settingsSpecs";
+import type { SettingSpec } from "../settingsSpec";
 import type { SettingsStore } from "../settingsStore";
 import { tr } from "../i18n";
 import { Icon, type IconName } from "./icons";
@@ -103,6 +104,16 @@ function CategoryPage(
   const [, again] = useState(0);
   const c = CATEGORIES.find((x) => x.id === p.category)!;
   const steps = GUIDED[p.category];
+  const field = (s: SettingSpec) => (
+    <SettingField
+      key={s.id}
+      spec={s}
+      store={p.store}
+      onSaved={() => again((n) => n + 1)}
+      onSetup={p.onWhole}
+      onStores={p.onStores}
+    />
+  );
   return (
     <div class="rz-uebersicht rz-setup rz-setup-aendern">
       <PageTitle title={tr(c.name)} onBack={p.onBack} backAlways />
@@ -113,17 +124,20 @@ function CategoryPage(
       {steps && <GuidedRows {...p} steps={steps} />}
       {p.category === "ai" && <VideoHelpRow onOpen={p.onVideo} />}
       <div class="rz-set-felder">
-        {specsIn(p.category).map((s) => (
-          <SettingField
-            key={s.id}
-            spec={s}
-            store={p.store}
-            onSaved={() => again((n) => n + 1)}
-            onSetup={p.onWhole}
-            onStores={p.onStores}
-          />
-        ))}
+        {specsIn(p.category)
+          .filter((s) => !s.more)
+          .map(field)}
       </div>
+      {specsIn(p.category).some((s) => s.more) && (
+        <details class="rz-set-weitere">
+          <summary aria-label={tr("settingsMoreGroup")}>{tr("settingsMoreGroup")}</summary>
+          <div class="rz-set-felder">
+            {specsIn(p.category)
+              .filter((s) => s.more)
+              .map(field)}
+          </div>
+        </details>
+      )}
       {p.category === "shopping" && p.onCards && (
         <div>
           <button type="button" class="rz-knopf" onClick={p.onCards}>

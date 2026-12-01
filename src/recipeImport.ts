@@ -7,6 +7,7 @@ import { readPageLocally } from "./extraProperties";
 import { detectSource, type Detection } from "./source";
 import type { ImportResult, LocalMiss, Recipe } from "./types";
 import { CLAUDE_TOKEN_ID, GITHUB_TOKEN_ID, noRecipeDataMessage } from "./processor";
+import { pictureSettings } from "./aiImage";
 import { importWithAi, saveIdeaWithAi, translateWithAi } from "./aiImport";
 import type { Idea } from "./suggestAi";
 import { startJob } from "./jobStart";
@@ -62,9 +63,11 @@ export async function saveIdea(
       idea,
       p.extraProperties(format),
       format,
+      pictureSettings(p.ai(), p.settings),
     );
     if (r.status === "fehler") return { ok: false, message: r.message };
-    const message = r.state === "fertig" ? tr("cookIdeaSaved", { title: r.title }) : savedMessage(r);
+    const saved = r.state === "fertig" ? tr("cookIdeaSaved", { title: r.title }) : savedMessage(r);
+    const message = r.notice ? `${saved} ${r.notice}` : saved;
     new Notice(message);
     return { ok: true, message, path: r.path };
   } finally {

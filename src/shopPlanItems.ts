@@ -3,6 +3,7 @@
 // specific list item, and one call that plans from the texts of the two notes. Pure, no Obsidian. Tested in tests/shopPlanItems.test.ts.
 
 import { atHomeFrom } from "./cookFromHome";
+import { estimatedGrams } from "./pieceWeights";
 import { isContainer, sizeOf, splitWithSize } from "./containerSize";
 import { ingredientKey } from "./ingredientKey";
 import type { Settings } from "./settings";
@@ -38,7 +39,7 @@ export function amountKind(amount: number | undefined, unit: string | undefined)
 
 /**
  * The rows of one ingredient as items. Amounts of one kind add up (in g, ml or pieces); a row without amount and an amount that cannot
- * be priced (spoons) are dropped when a row with a priceable amount exists; amounts of different kinds stay separate items.
+ * be priced (spoons) are dropped when a row with a priceable amount exists; amounts of different kinds stay separate items (pieces with a piece weight join the weight item, see mergePieces).
  */
 function bundle(rows: ShopItem[]): ShopItem[] {
   const out = new Map<string, ShopItem>();
@@ -60,7 +61,24 @@ function bundle(rows: ShopItem[]): ShopItem[] {
     } else if (kind === "count") add(kind, r, r.amount);
     else add(kind, r, r.amount, r.unit);
   }
+  mergePieces(out);
   return [...out.values()];
+}
+
+/**
+ * Pieces of an ingredient that has a typical piece weight join the weight item of the same ingredient ("300 g Zwiebeln" and "2 Zwiebeln"
+ * are 500 g, marked as estimated), so the packs of a store are counted once, not once per kind.
+ */
+function mergePieces(out: Map<string, ShopItem>): void {
+  const weight = out.get("weight");
+  const count = out.get("count");
+  const grams = count ? estimatedGrams(count) : undefined;
+  // A can ("1 Dose Tomaten (400 g)") is no weight of the fresh item: its pieces stay a separate item.
+  if (!weight || weight.packOnly || !count || grams === undefined) return;
+  weight.amount = (weight.amount ?? 0) + grams;
+  weight.estimatedPart = (weight.estimatedPart ?? 0) + grams;
+  weight.estimatedPieces = (weight.estimatedPieces ?? 0) + (count.amount ?? 0);
+  out.delete("count");
 }
 
 /** The open items of the list with their amounts; the key is the one the price book uses (ingredientKey). */

@@ -5,6 +5,7 @@
 import type { Job, JobErrorKey } from "./types";
 import type { Settings } from "./settings";
 import type { ListRecipes, RecipeRecord } from "./listRecipes";
+import { AI_PICTURES, type AiPictures } from "./aiImage";
 import { isSafeKey, hasOwn } from "./ownKeys";
 import { LANGUAGE_SETTINGS, NOTE_LANG_SETTINGS, type LanguageSetting, type NoteLangSetting } from "./i18n";
 
@@ -140,6 +141,8 @@ export function migrateSettings(raw: unknown): Partial<Settings> {
   if (!NOTE_LANG_SETTINGS.includes(s.noteFormat as NoteLangSetting)) delete s.noteFormat;
   // The chosen AI preset is only a name; anything else is dropped and the preset is recognised again (#197).
   if (typeof s.aiPreset !== "string") delete s.aiPreset;
+  if (!AI_PICTURES.includes(s.aiPictures as AiPictures)) delete s.aiPictures;
+  if (typeof s.aiPicturesFor !== "string") delete s.aiPicturesFor;
   if (!LANGUAGE_SETTINGS.includes(s.language as LanguageSetting)) delete s.language;
   return s;
 }

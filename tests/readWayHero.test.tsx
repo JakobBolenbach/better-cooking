@@ -63,3 +63,22 @@ describe("way of reading on the recipe page", () => {
     );
   });
 });
+
+describe("where the cover comes from", () => {
+  const caption = (r: Partial<RecipeView>) => {
+    const box = document.createElement("div");
+    render(h(RecipeHero, { r: { ...base, ...r }, faktor: 1, onOpen: () => undefined }), box);
+    return box.querySelector(".rz-bildnachweis");
+  };
+  it("shows the credit under the picture with its https links, and nothing without a picture or a credit", () => {
+    const r = {
+      imageSrc: "app://x/a.jpg",
+      coverCredit: "Photo: “Soup” by Jane, [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) (Openverse)",
+    };
+    const c = caption(r)!;
+    expect(c.textContent).toContain("Photo: “Soup” by Jane, CC BY 2.0 (Openverse)");
+    expect(c.querySelector("a")?.getAttribute("href")).toBe("https://creativecommons.org/licenses/by/2.0/");
+    expect(caption({ ...r, imageSrc: undefined })).toBeNull();
+    expect(caption({ imageSrc: "app://x/a.jpg" })).toBeNull();
+  });
+});

@@ -5,10 +5,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 let answer = { status: 200, json: {} as unknown };
 vi.mock("obsidian", () => ({ requestUrl: async () => answer }));
 const vias: unknown[] = [];
+const credits: (string | undefined)[] = [];
 vi.mock("../src/localImport", () => ({
   loadPage: async () => ({ error: "no" }),
-  saveRecipe: async (_a: unknown, _f: string, r: { title: string }, o: { via?: unknown }) => {
+  saveRecipe: async (_a: unknown, _f: string, r: { title: string }, o: { via?: unknown; coverCredit?: string }) => {
     vias.push(o.via);
+    credits.push(o.coverCredit);
     return { status: "gespeichert", path: "Recipes/T.md", title: r.title, state: "fertig" };
   },
 }));
@@ -33,6 +35,7 @@ const ai = { provider: "openai" as const, endpoint: "https://api.example.org/v1"
 beforeEach(() => {
   setLanguage("en");
   vias.length = 0;
+  credits.length = 0;
   const t = { title: "Suppe", groups: [{ ingredients: ["1 Ei"] }], steps: [{ text: "Kochen." }], tips: [] };
   answer = { status: 200, json: { choices: [{ message: { role: "assistant", content: JSON.stringify(t) } }] } };
 });
@@ -46,5 +49,16 @@ describe("translateWithAi and the way of reading", () => {
   it("says `ai` for every other recipe", async () => {
     await translateWithAi({} as never, "R", ai, "k", original("page"), "German", [], DEFAULT_FORMAT);
     expect(vias).toEqual(["ai"]);
+  });
+  it("takes the credit line of the cover along, so the translation names the author or the AI too", async () => {
+    const note = recipeNote(schema, {
+      image: "Soup Titelbild.jpg",
+      today: "2026-12-01",
+      format: DEFAULT_FORMAT,
+      coverCredit: "> Photo: “Soup” by Jane, [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/)",
+    });
+    const orig = parseRecipe("Recipes/Soup.md", note, 1);
+    await translateWithAi({} as never, "R", ai, "k", orig, "German", [], DEFAULT_FORMAT);
+    expect(credits).toEqual(["> Photo: “Soup” by Jane, [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/)"]);
   });
 });

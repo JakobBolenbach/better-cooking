@@ -96,9 +96,9 @@ const plan = (list: string, rows: string[], mode: "atMost" | "chosen" = "atMost"
 const missingOf = (v: ReturnType<typeof plan>, name: string) => v.missing.find((m) => m.name === name);
 
 describe("why an item has no price", () => {
-  it("2 onions against a price for 1 kg: the reason names the kinds", () => {
-    const v = plan("- [ ] 2 Zwiebeln\n", ["| Lidl | Zwiebeln |  | 1.50 | 1 kg |  |  | 2026-11-20 | manual |"]);
-    expect(missingOf(v, "Zwiebeln")?.why).toEqual({ kind: "unit", have: ["weight"], need: "count", needText: "2" });
+  it("6 eggs against a price for 1 kg (no piece weight for eggs): the reason names the kinds", () => {
+    const v = plan("- [ ] 6 Eier\n", ["| Lidl | Eier |  | 1.50 | 1 kg |  |  | 2026-11-20 | manual |"]);
+    expect(missingOf(v, "Eier")?.why).toEqual({ kind: "unit", have: ["weight"], need: "count", needText: "6" });
   });
   it("bananas without an amount against a price per kg", () => {
     const v = plan("- [ ] Bananen\n", ["| Lidl | Bananen |  | 1.99 | per kg |  |  | 2026-11-20 | manual |"]);
@@ -202,10 +202,10 @@ describe("why, more", () => {
     expect(v.missing[0].why).toEqual({ kind: "appOnly" });
   });
   it("matches missing items to their rows even when two items share a key", () => {
-    const v = plan("- [ ] 300 g Zwiebeln\n- [ ] 2 Zwiebeln\n", [
-      "| Lidl | Zwiebeln |  | 1.5 | per kg |  |  | 2026-11-20 | manual |",
+    const v = plan("- [ ] 300 g Eier\n- [ ] 2 Eier\n", [
+      "| Lidl | Eier |  | 1.5 | per kg |  |  | 2026-11-20 | manual |",
     ]);
-    expect(v.missing.map((m) => m.name)).toEqual(["Zwiebeln"]);
+    expect(v.missing.map((m) => m.name)).toEqual(["Eier"]);
     expect(v.missing[0].why).toMatchObject({ kind: "unit", need: "count", needText: "2" });
   });
 });

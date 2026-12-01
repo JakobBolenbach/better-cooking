@@ -80,6 +80,8 @@ export interface Recipe {
   created?: string;
   /** Link target of the cover image, e.g. "Dinkel-Sonntagsbrötchen Titelbild.webp". */
   image?: string;
+  /** The quote line under the cover that says where the picture comes from (#267), without `> `; undefined without one. */
+  coverCredit?: string;
   /** Link target of the timeline graphic (SVG). */
   timeline?: string;
   images: string[];

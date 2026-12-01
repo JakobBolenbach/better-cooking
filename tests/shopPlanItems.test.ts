@@ -115,8 +115,12 @@ describe("the settings of the plan", () => {
       expect(r.hint).toBeTruthy();
     }
     expect(st.settings().shopMaxStores).toBe(2);
-    await commitSetting(spec("shopKmCost"), st, "0,45");
-    expect(st.settings().shopKmCost).toBe(0.45);
+    const km = spec("shopKmCost");
+    expect(km.more).toBe(true);
+    expect(await commitSetting(km, st, "0,5")).toEqual({ saved: true });
+    expect(st.settings().shopKmCost).toBe(0.5);
+    expect(spec("shopStoreCost").more).toBe(true);
+    expect(spec("shopMaxStores").more).toBeUndefined();
   });
 });
 
@@ -144,8 +148,19 @@ describe("one item per ingredient and kind of amount", () => {
     expect(shopItemsFromList("- [ ] 200 g Tomaten\n")[0].packOnly).toBeUndefined();
   });
 
-  it("keeps different kinds apart", () => {
-    expect(names("- [ ] 300 g Zwiebeln\n- [ ] 2 Zwiebeln\n")).toEqual(["Zwiebeln|300|g", "Zwiebeln|2|"]);
+  it("keeps different kinds apart when pieces have no weight", () => {
+    expect(names("- [ ] 300 g Eier\n- [ ] 2 Eier\n")).toEqual(["Eier|300|g", "Eier|2|"]);
+  });
+
+  it("adds pieces with a piece weight to the weight of the same ingredient, marked as estimated", () => {
+    const [it] = shopItemsFromList("- [ ] 300 g Zwiebeln\n- [ ] 2 Zwiebeln\n");
+    expect(shopItemsFromList("- [ ] 300 g Zwiebeln\n- [ ] 2 Zwiebeln\n")).toHaveLength(1);
+    expect(it).toMatchObject({ amount: 500, unit: "g", estimatedPart: 200 });
+    expect(shopItemsFromList("- [ ] 300 g Zwiebeln\n")[0].estimatedPart).toBeUndefined();
+  });
+
+  it("keeps the pieces of a fresh item apart from a can of it", () => {
+    expect(names("- [ ] 1 Dose Tomaten (400 g)\n- [ ] 2 Tomaten\n")).toEqual(["Tomaten|400|g", "Tomaten|2|"]);
   });
 
   it("reads the size of a container: 2 cans of 400 g are 800 g, a can without a size is a count", () => {
