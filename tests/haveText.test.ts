@@ -193,6 +193,21 @@ describe("gone at the end of a piece", () => {
   });
 });
 
+describe("gone drops only the piece it is about (#265)", () => {
+  it.each([
+    ["Im Kühlschrank sind noch Eier und Butter, Milch ist leider alle", ["Eier", "Butter"]],
+    ["Es gibt noch Reis und Linsen, aber die Sahne ist leer", ["Reis", "Linsen"]],
+    ["Eier sind aus, Butter hab ich noch", ["Butter"]],
+    ["We still have rice, the milk is gone", ["rice"]],
+    ["There are still eggs and butter, the milk is gone", ["eggs", "butter"]],
+    ["Eier, Butter, Milch ist alle", ["Eier", "Butter"]],
+    ["Im Vorrat sind noch Nudeln, Eier und Milch sind alle", ["Nudeln"]],
+    ["Butter ist alle", []],
+  ])("%s", (text, items) => {
+    expect(haveItems(text)).toEqual(items);
+  });
+});
+
 describe("alle is gone only at the end of a piece", () => {
   it("is no negation in front of a name", () => {
     expect(haveItems("Ich habe alle Zutaten für Pizza")).toEqual(["Zutaten"]);

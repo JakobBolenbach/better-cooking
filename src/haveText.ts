@@ -92,6 +92,10 @@ const WITHOUT = folded(["ohne", "without"]);
 
 /** A piece with its own verb of having stops a negation or "gone" that reaches over it ("Nudeln habe ich, Eier sind alle"). */
 const POSSESSION = folded(["habe", "hab", "haben", "hat", "gibt", "da", "have", "has", "got"]);
+/** "sind"/"are": a piece with one is a statement of its own ("Im Kühlschrank sind noch Eier"), and "gone" does not reach over it. */
+const BEING_PLURAL = folded(["sind", "waren"], ["are", "were"]);
+/** "ist"/"is": a "gone" with one is about the one name before it ("Milch ist alle"), not about a list ("Eier und Milch sind alle"). */
+const BEING_SINGULAR = folded(["ist", "war"], ["is", "was"]);
 /** Words of an amount that make a negation say nothing about a name ("nicht viel", "not much"). */
 const MUCH = folded(["viel", "viele", "much", "many", "mehr", "lot", "lots", "enough", "genug"]);
 /** "Was kann ich mit Eiern kochen?": the words after "mit" are what is at home. */
@@ -156,12 +160,21 @@ const atEnd = (words: string[], i: number) =>
   words.slice(i + 1).every((w) => TRAILING.has(w) || AFTER_END.has(w) || SENTENCE.has(w));
 
 /** What a piece is: its first deciding word. */
-function kindOf(text: string): { kind: Kind; at: number; possession: boolean; much: boolean } {
+function kindOf(text: string): {
+  kind: Kind;
+  at: number;
+  possession: boolean;
+  much: boolean;
+  plural: boolean;
+  singular: boolean;
+} {
   const words = tokensOf(text).map(wordOf);
   const at = words.findIndex((w, i) => MARKERS.has(w) && (!AFTER_END.has(w) || atEnd(words, i)));
   const possession = words.some((w) => POSSESSION.has(w));
   const much = words.some((w) => MUCH.has(w));
-  if (at < 0) return { kind: "plain", at, possession, much };
+  const plural = words.some((w) => BEING_PLURAL.has(w));
+  const singular = words.some((w) => BEING_SINGULAR.has(w));
+  if (at < 0) return { kind: "plain", at, possession, much, plural, singular };
   const w = words[at];
   const kind: Kind = WANT.has(w)
     ? "want"
@@ -172,7 +185,7 @@ function kindOf(text: string): { kind: Kind; at: number; possession: boolean; mu
         : MISSING.has(w)
           ? "missing"
           : "not";
-  return { kind, at, possession, much };
+  return { kind, at, possession, much, plural, singular };
 }
 
 const trimmed = (t: string) => t.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
@@ -214,6 +227,8 @@ interface Piece {
   out: boolean;
   /** The piece has a verb of having of its own. */
   possession: boolean;
+  /** The piece says "sind"/"are": a statement of its own that "gone" does not reach over. */
+  plural: boolean;
 }
 
 /**
@@ -230,7 +245,7 @@ function clausePieces(clause: string, out: Piece[]): void {
   let carry = false;
   let withOpen = false;
   for (const text of clause.split(JOIN)) {
-    const { kind, at, possession, much } = kindOf(text);
+    const { kind, at, possession, much, plural, singular } = kindOf(text);
     const named = nameIn(text) !== "";
     if (kind === "after" && !named) {
       for (let j = out.length - 1; j >= 0; j--)
@@ -239,7 +254,9 @@ function clausePieces(clause: string, out: Piece[]): void {
           break;
         }
     } else if (kind === "after" || kind === "missing") {
-      for (let j = out.length - 1; j >= start && !out[j].possession; j--) out[j].out = true;
+      // "Ist alle" is about the piece itself; "sind alle" and "fehlen" reach back over a list, up to a statement of its own.
+      const reach = kind === "missing" || !singular;
+      for (let j = out.length - 1; reach && j >= start && !out[j].possession && !out[j].plural; j--) out[j].out = true;
       // The same thing named in an earlier clause ("... mit Milch kochen, aber Milch ist alle") is gone too.
       for (const p of out) if (fold(nameIn(p.text)) === fold(nameIn(text))) p.out = true;
     }
@@ -248,19 +265,19 @@ function clausePieces(clause: string, out: Piece[]): void {
     if (withAt && kind === "want") {
       // Only what stands after "mit"/"with", up to a negation, a need or "if".
       const tail = text.replace(/^.*?(?:^|\s)(?:mit|with)\s/iu, "");
-      out.push({ text: nameIn(tail, true), out: false, possession });
+      out.push({ text: nameIn(tail, true), out: false, possession, plural });
     } else if (kind === "want") {
-      out.push({ text, out: !withOpen, possession });
+      out.push({ text, out: !withOpen, possession, plural });
     } else if (kind === "without") {
       // "Nudeln ohne Ei": the noodles are there, the egg is not, and what follows stays under it.
-      out.push({ text: tokensOf(text).slice(0, at).join(" "), out: carry, possession });
+      out.push({ text: tokensOf(text).slice(0, at).join(" "), out: carry, possession, plural });
       carry = true;
     } else if (kind === "plain") {
       if (possession) carry = false;
-      out.push({ text, out: carry, possession });
+      out.push({ text, out: carry, possession, plural });
     } else {
       withOpen = false;
-      out.push({ text, out: true, possession });
+      out.push({ text, out: true, possession, plural });
       if (kind !== "after") carry = named || (possession && !much);
     }
   }
