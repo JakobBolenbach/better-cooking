@@ -163,7 +163,6 @@ export function ShoppingList(p: {
       onRemove={() => p.onRemove(r)}
     />
   );
-  const named = view.groups.some((g) => g.name !== undefined);
   const empty = view.open === 0 && view.done.length === 0;
   return (
     <div>
@@ -176,10 +175,11 @@ export function ShoppingList(p: {
       )}
       {view.open > 0 && <SortSwitch sort={ui.sort} onChange={ui.setSort} />}
       {view.groups.map((g) => {
-        const titled = g.name !== undefined || named;
+        // Items above the first heading of the note have no section heading of their own (#266).
+        const titled = g.name !== undefined;
         return (
           <section key={g.name ?? ""} class="rz-ek-gruppe">
-            {titled && <h2 class="rz-raster-titel">{g.name ?? tr("shoppingOther")}</h2>}
+            {titled && <h2 class="rz-raster-titel">{g.name}</h2>}
             <SectionRows rows={g.rows} sort={ui.sort} level={titled ? "h3" : "h2"} row={row} />
           </section>
         );
