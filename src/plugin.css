@@ -430,6 +430,7 @@ settings:
     .rz-plan-tag,
     .rz-sprache,
     .rz-ek-chip,
+    .rz-ek-weg,
     .rz-ek-text,
     .rz-ek-erledigt-knopf,
     .rz-plan-titel,
@@ -3052,13 +3053,42 @@ settings:
   align-items: center;
   gap: 6px;
   min-height: 44px;
-  --rz-pad: 6px 12px 6px 16px;
+  --rz-pad: 6px 16px;
 }
-.rz-ek-chip .rz-icon {
+/* A recipe: the chip that filters (#248) and next to it its own button that asks to remove its items. */
+.rz-ek-rezept {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.rz-root .rz-ek-weg {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  --rz-pad: 0;
+  border-radius: 50%;
   color: var(--k-leise);
+  cursor: pointer;
 }
-.rz-ek-chip.an .rz-icon {
-  color: inherit;
+.rz-root .rz-ek-weg.an {
+  --rz-bg: var(--k-akzent-zart);
+  background: var(--rz-bg);
+  color: var(--k-tinte);
+}
+.rz-root .rz-ek-weg:hover {
+  --rz-bg: var(--k-akzent-zart);
+  color: var(--k-tinte);
+}
+.rz-ek-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0;
+  font-size: 14px;
 }
 .rz-ek-frage {
   display: flex;
@@ -3095,9 +3125,6 @@ settings:
   align-items: center;
   gap: 6px;
   margin-bottom: 14px;
-}
-.rz-root .rz-ek-sortschalter .rz-ek-chip {
-  --rz-pad: 6px 16px;
 }
 .rz-ek-sortschalter .rz-ek-fuer {
   margin-right: 4px;

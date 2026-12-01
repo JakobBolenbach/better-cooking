@@ -176,7 +176,10 @@ export const en: Record<Key, string> = {
   shoppingFor: "For:",
   shoppingRemoveRecipeAsk:
     "Remove all ingredients of “{recipe}” from the list? Ingredients other recipes need too lose only this recipe’s amount; where it is not known exactly, they stay with their full amount.",
-  shoppingChipLabel: "{recipe}: remove ingredients from the list …",
+  shoppingRemoveRecipeLabel: "Remove ingredients of {recipe}",
+  shoppingFilterGroup: "Show only one recipe",
+  shoppingFilterOnly: "Showing only: {recipe}",
+  shoppingShowAll: "Show all",
   shoppingAnnounceDone: "{name} done, {n} open",
   shoppingAnnounceOpen: "{name} open again, {n} open",
   shoppingAnnounceRemoved: "{name} removed, {n} open",
@@ -194,6 +197,8 @@ export const en: Record<Key, string> = {
   shoppingEmptyHint:
     "Open a recipe and tap “Add to shopping list”, plan recipes in the meal plan, or write something yourself above.",
   shoppingAllDone: "All done",
+  shoppingRecipeDone: "All of {recipe} done",
+  shoppingAnnounceRecipeDone: "{name} done, all of {recipe} done",
   shoppingOpenNote: "Open note",
   shoppingGoTo: "Go to shopping list",
   openShoppingNote: "Open shopping list as note",

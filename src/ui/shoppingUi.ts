@@ -16,6 +16,8 @@ export const readShoppingSort = (store?: LocalStore): ShoppingSort => {
 export function useShoppingUi(aisleStore?: LocalStore) {
   const [ask, setAsk] = useState<string | null>(null);
   const [openRow, setOpenRow] = useState<string | null>(null);
+  // Show only the lines of this recipe (#248); for this session, not remembered.
+  const [filter, setFilter] = useState<string | null>(null);
   const [sort, setSortNow] = useState(() => readShoppingSort(aisleStore));
   const setSort = (next: ShoppingSort) => {
     setSortNow(next);
@@ -30,6 +32,8 @@ export function useShoppingUi(aisleStore?: LocalStore) {
     setAsk,
     openRow,
     setOpenRow,
+    filter,
+    setFilter,
     sort,
     setSort,
   };
