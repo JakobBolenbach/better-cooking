@@ -1,0 +1,112 @@
+// Types of the shopping plan (issue #238, ADR 0012): items, stores, the request and the result. Used by src/shopPlan.ts and
+// src/shopPlanBuild.ts. Money is EUR, rounded to cents.
+
+import type { PriceSource, ShopSettings } from "./shopPrices";
+
+export interface ShopItem {
+  /** Generic name as ingredientKey reads it, the same key as in the prices. */
+  key: string;
+  name: string;
+  brand?: string;
+  /** Needed amount and unit: the planner prices it from the price book rows (src/shopAmount.ts); none: one pack. */
+  amount?: number;
+  unit?: string;
+}
+export interface ShopStore {
+  id: string;
+  name: string;
+  /** One-way distance in km; 0 is a valid distance; unknown: leave out (never 0). */
+  km?: number;
+}
+export interface PlanRequest {
+  /** Today as ISO date (YYYY-MM-DD), passed in so the planner never reads the clock. */
+  today: string;
+  mode: "chosen" | "atMost";
+  /** Mode "chosen": the ids of the stores to use. */
+  chosen?: string[];
+  settings?: Partial<ShopSettings>;
+}
+
+export interface PlanLine {
+  key: string;
+  name: string;
+  price: number;
+  brand?: string;
+  label?: string;
+  appOnly?: boolean;
+  source?: PriceSource;
+  /** Day the price was seen. */
+  seen?: string;
+  /** The price is an offer (from/until set); `until` is its last day. */
+  offer: boolean;
+  until?: string;
+  /** Seen more than the age in the settings ago (see priceOld in src/shopPrices.ts). */
+  old: boolean;
+}
+export interface PlanStore {
+  id: string;
+  name: string;
+  items: PlanLine[];
+  sum: number;
+  /** Mode "chosen" only: nothing to buy here; the store costs nothing. */
+  nothingToBuy: boolean;
+}
+export interface ShopPlan {
+  stores: PlanStore[];
+  priceSum: number;
+  /** 0 when travel is not counted (see ShopResult.travelCounted). */
+  travelCost: number;
+  /** (visited stores - 1) times perStoreCost. */
+  storeCost: number;
+  /** Prices + travel + store cost; missing items add nothing (they are only listed). */
+  total: number;
+  /** total + the cheapest known prices of the missing items (2 EUR if unknown): breaks ties in the missing count; not for display. */
+  ranking: number;
+  /** Items that no store of the plan sells. */
+  missing: MissingItem[];
+}
+/** An item no store of the plan sells, with the cheapest store and price for the need elsewhere (if any store sells it). */
+export interface MissingItem {
+  key: string;
+  /** Name of the cheapest store that sells it, among all given stores. */
+  store?: string;
+  price?: number;
+}
+export type ShopWarning =
+  | { kind: "invalidToday" }
+  /** Ids of chosen stores that are not in the store list. */
+  | { kind: "unknownStore"; ids: string[] };
+/**
+ * A visited store used for only one or two items whose per-store cost and trip cost more than those items cost there
+ * ("Store X only for bread: the trip costs 12 EUR"). `saves`: what the items save against another visited store, when one sells
+ * them all; a store that saves more than it costs gets no hint. The user can drop it with mode "chosen".
+ */
+export interface ShopHint {
+  kind: "detour";
+  store: string;
+  /** Keys of the items bought there. */
+  items: string[];
+  saves?: number;
+  costs: number;
+}
+export interface ShopResult {
+  mode: "chosen" | "atMost";
+  /** Null only without items. Without any store that sells something, a plan with all items missing. Mode "atMost" ranks fewer missing items first, then ranking (total + the missing items' cheapest known prices), then fewer stores. */
+  best: ShopPlan | null;
+  /** Mode "atMost": index 0 = best plan with 1 store, 1 = with 2, ... up to N (null: no plan with that count). */
+  byStoreCount: (ShopPlan | null)[];
+  /** Mode "atMost": best ranking minus the ranking of the best plan with N + 1 stores (never negative); null when there is none or when that plan misses a different number of items (then see coversMissing). */
+  extraStoreSaving: number | null;
+  /** Mode "atMost": how many missing items the best plan with N + 1 stores covers more. */
+  coversMissing: number;
+  travelCounted: boolean;
+  /** Names of the candidate stores without distance; when not empty, travel is ignored for all ("no distances: ranked by prices and per-store cost"). */
+  noDistance: string[];
+  /** Mode "atMost": names of stores that have no price for any item of the list and were not tried. */
+  noPrices: string[];
+  /** Names of the stores that did not fit into MAX_STORES and were not tried. */
+  leftOut: string[];
+  warnings: ShopWarning[];
+  /** Detours of the best plan (both modes). */
+  hints: ShopHint[];
+}
