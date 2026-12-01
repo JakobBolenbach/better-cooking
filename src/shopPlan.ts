@@ -1,4 +1,4 @@
-// Shopping plan (issue #238, ADR 0012: not wired into the UI yet). Pure functions, no Obsidian, no network, no clock.
+// Shopping plan (issue #238, ADR 0012). Pure functions, no Obsidian, no network, no clock.
 // Two modes. "chosen": the stores are fixed, each item goes to its cheapest chosen store. "atMost": every set of up to N stores is
 // tried (N = maxStores, default 3) and ranked; the result also says what one more store would save.
 // Total = prices + travel + cost per extra store. The first visited store is free of the per-store cost.

@@ -81,7 +81,7 @@ export type ShoppingEdit =
 /** Key of a row in the page. */
 export const rowKey = (r: LineRef): string => `${r.nth}:${r.raw}`;
 
-const split = (text: string) => text.split(/\r?\n/);
+export const split = (text: string) => text.split(/\r?\n/);
 
 /** Amount as the page shows it ("500 g", "2", "1.5 l"), empty without one: in the interface language, whatever the note was written in. */
 const amountOf = (item: Item): string =>

@@ -5,6 +5,7 @@ import { DEFAULT_REPO, DEFAULT_ROUTINE, type Processor } from "./processor";
 import type { LanguageSetting, NoteLangSetting } from "./i18n";
 import type { AiProvider } from "./ai";
 import type { ListRecipes } from "./listRecipes";
+import { DEFAULT_SHOP_SETTINGS } from "./shopPrices";
 
 export interface Settings {
   /** Folder with the recipe notes, as Obsidian stores it ("" = top level). */
@@ -34,6 +35,12 @@ export interface Settings {
   stores: string;
   /** Path of the Stores note (stores, price book, tips; ADR 0012); "" = "<Stores>.md" next to the shopping list. */
   storesNote: string;
+  /** Shopping plan (ADR 0012): most stores, EUR per extra store, EUR per km, app-only prices, days until a regular price is old. */
+  shopMaxStores: number;
+  shopStoreCost: number;
+  shopKmCost: number;
+  shopAppPrices: boolean;
+  shopOldDays: number;
   /** Path of the cards note (loyalty cards, ADR 0012); "" = "Kundenkarten.md" / "Loyalty cards.md" next to the shopping list. Synced like every note. */
   cardsNote: string;
   /** Path of the meal plan note; "" = "<Meal plan>.md" at the top of the vault (issue #11). */
@@ -78,6 +85,11 @@ export const DEFAULTS: Settings = {
   fieldNames: "",
   shoppingList: "",
   mealPlan: "",
+  shopMaxStores: DEFAULT_SHOP_SETTINGS.maxStores,
+  shopStoreCost: DEFAULT_SHOP_SETTINGS.perStoreCost,
+  shopKmCost: DEFAULT_SHOP_SETTINGS.perKm,
+  shopAppPrices: DEFAULT_SHOP_SETTINGS.includeAppOnly,
+  shopOldDays: DEFAULT_SHOP_SETTINGS.oldAfterDays,
   storesNote: "",
   cardsNote: "",
   stores: "",

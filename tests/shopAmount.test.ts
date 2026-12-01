@@ -51,7 +51,7 @@ describe("parseAmount", () => {
     expect(parseAmount("6")).toEqual({ size: 6, unit: undefined });
   });
   it("returns null for what it cannot read", () => {
-    for (const t of ["", "per", "viel", "0 g", "per Stück"]) expect(parseAmount(t)).toBeNull();
+    for (const t of ["", "per", "viel", "0 g", "per Stück kg"]) expect(parseAmount(t)).toBeNull();
   });
 });
 
@@ -87,5 +87,23 @@ describe("parseAmount reads numbers like the rest of the plugin", () => {
   });
   it("rejects a size of zero like a pack of zero", () => {
     for (const t of ["per 0 kg", "0 kg", "je 0 l"]) expect(parseAmount(t)).toBeNull();
+  });
+});
+
+describe("pieces", () => {
+  it('reads "per piece", "je Stück", "1 Stück" and "6 pcs" as counts', () => {
+    for (const t of ["per piece", "je Stück", "/Stück", "pro Stk."])
+      expect(parseAmount(t)).toEqual({ size: 1, unit: undefined });
+    expect(parseAmount("1 Stück")).toEqual({ size: 1, unit: undefined });
+    expect(parseAmount("6 pcs")).toEqual({ size: 6, unit: undefined });
+  });
+
+  it("prices counted items per piece and per pack of pieces, and never against weight", () => {
+    const perPiece = { price: 0.3, size: 1 };
+    expect(priceForAmount(perPiece, { amount: 2 })).toBe(0.6);
+    expect(priceForAmount(perPiece, { amount: 2, unit: "Stück" })).toBe(0.6);
+    expect(priceForAmount({ price: 2, size: 6 }, { amount: 8, unit: "Stk" })).toBe(4);
+    expect(priceForAmount(perPiece, { amount: 500, unit: "g" })).toBeNull();
+    expect(priceForAmount({ price: 1.5, size: 1, unit: "kg" }, { amount: 2 })).toBeNull();
   });
 });

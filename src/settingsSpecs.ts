@@ -3,9 +3,10 @@ import { tr } from "./i18n";
 import type { Category } from "./settingsCategories";
 import type { SettingSpec } from "./settingsSpec";
 import { APP_SPECS } from "./settingsSpecsApp";
+import { SHOP_SPECS } from "./settingsSpecsShop";
 import { IMPORT_SPECS } from "./settingsSpecsImport";
 
-export const SETTING_SPECS: readonly SettingSpec[] = [...IMPORT_SPECS, ...APP_SPECS];
+export const SETTING_SPECS: readonly SettingSpec[] = [...IMPORT_SPECS, ...APP_SPECS, ...SHOP_SPECS];
 
 /** The settings of a category in screen order. */
 export const specsIn = (category: Category): SettingSpec[] => SETTING_SPECS.filter((s) => s.category === category);

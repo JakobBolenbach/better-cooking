@@ -16,7 +16,10 @@ import type { ShoppingUi } from "./shoppingUi";
 import { SetupPage, type SetupPageProps } from "./setupPage";
 import { SettingsPage } from "./settingsPage";
 import { CookPage, type CookRead } from "./cookPage";
+import { DEFAULTS } from "../settings";
 import { StoresPage } from "./storesPage";
+import { ShopPlanPage } from "./shopPlanPage";
+import type { ShopPlanUi } from "./shopPlanUi";
 import type { StoresResult, StoresUi } from "./storesUi";
 import type { StoresEdit } from "../storesEdit";
 import type { CookIdeasApi } from "./cookIdeas";
@@ -74,6 +77,7 @@ export interface SubPageState {
   shoppingUi: ShoppingUi;
   planUi: PlanUi;
   storesUi: StoresUi;
+  shopPlanUi: ShopPlanUi;
   /** Shows another page. */
   onPage: (page: Page) => void;
   cardsUi: CardsUi;
@@ -99,6 +103,31 @@ export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & 
         onCards={p.cards ? () => p.onPage("cards") : undefined}
       />
     ) : null;
+  if (p.page === "shopPlan")
+    return (
+      <ShopPlanPage
+        shopping={p.shopping}
+        stores={p.stores}
+        settings={p.settings?.settings() ?? DEFAULTS}
+        ui={p.shopPlanUi}
+        conflict={
+          <>
+            {p.conflict?.shopping && (
+              <ListConflict
+                kind="shopping"
+                files={p.conflict.shopping}
+                onChoose={(f) => p.onChooseList?.("shopping", f)}
+              />
+            )}
+            {p.conflict?.stores && (
+              <ListConflict kind="stores" files={p.conflict.stores} onChoose={(f) => p.onChooseList?.("stores", f)} />
+            )}
+          </>
+        }
+        onStores={() => p.onPage("stores")}
+        onBack={p.onLeave}
+      />
+    );
   if (p.page === "stores")
     return (
       <StoresPage
@@ -145,6 +174,7 @@ export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & 
           )
         }
         onStores={() => p.onPage("stores")}
+        onPlan={() => p.onPage("shopPlan")}
         onBack={p.onBack}
       />
     );

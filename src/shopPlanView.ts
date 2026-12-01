@@ -1,0 +1,219 @@
+// What the page "Shopping plan" shows (#238, ADR 0012): the planner's result as plain data, in the order the page draws it. Names of items
+// come from the list, never from the planner's keys. Money and dates stay numbers and ISO days; the page formats them. Pure, no Obsidian.
+// Tested in tests/shopPlanView.test.ts.
+
+import { language } from "./i18n";
+import { amountKind, type PlanInput } from "./shopPlanItems";
+import { parseAmount } from "./shopAmount";
+import type { PlanLine, ShopHint, ShopItem, ShopPlan, ShopResult } from "./shopPlan";
+import { priceUsable, resolveSettings, usablePrices, type PriceRow, type ShopSettings } from "./shopPrices";
+import { amountText } from "./shopping";
+
+/** Why there is no plan to show: no store, no price, nothing to buy, or no usable price for anything on the list. */
+export type PlanEmpty = "noStores" | "noPrices" | "noItems" | "noMatch";
+
+export interface LineView {
+  /** The list's amount and name, e.g. "250 g red lentils". */
+  title: string;
+  price: number;
+  brand?: string;
+  /** For a priced pack: how many and which ("2 x 1 l"). */
+  packs?: { count: number; pack: string };
+  /** The list's amount, when the title shows the packs instead and the amount differs. */
+  need?: string;
+  /** The price is the one of a general item in the price book ("Mehl" for "Weizenmehl"). */
+  label?: string;
+  from?: string;
+  until?: string;
+  offer: boolean;
+  appOnly: boolean;
+  /** Day the price was seen. */
+  seen?: string;
+  old: boolean;
+  /** A fallback price: the store has a price of its own for the item, but it is not valid today. */
+  ownExpired?: boolean;
+}
+export interface StoreView {
+  name: string;
+  lines: LineView[];
+  sum: number;
+  nothingToBuy: boolean;
+}
+/** Why an item has no price in any store: no price row, only offers that are not valid, or prices that do not fit the amount. */
+export type MissingWhy =
+  | { kind: "none" }
+  | { kind: "expired" }
+  | { kind: "appOnly" }
+  | { kind: "unit"; have: string[]; need: string; needText: string };
+export interface MissingView {
+  name: string;
+  /** Cheapest store and price elsewhere, when one sells it. */
+  elsewhere?: { store: string; price: number };
+  /** Only without `elsewhere`. */
+  why?: MissingWhy;
+}
+export interface HintView {
+  store: string;
+  items: string[];
+  saves?: number;
+  costs: number;
+  /** Another store that sells all these items (only for a hint without `saves`). */
+  alsoAt?: string;
+}
+export interface PlanView {
+  stores: StoreView[];
+  priceSum: number;
+  total: number;
+  travelCost: number;
+  storeCost: number;
+  travelCounted: boolean;
+  /** Stores without distance, when travel is not counted. */
+  noDistance: string[];
+  missing: MissingView[];
+  hints: HintView[];
+  /** What one more store saves (atMost), or null. */
+  extraStoreSaving: number | null;
+  coversMissing: number;
+  leftOut: string[];
+  noPrices: string[];
+  invalidToday: boolean;
+}
+
+/** What the view needs besides the result: today and the settings the plan was made with. */
+export interface ViewRequest {
+  today: string;
+  settings?: Partial<ShopSettings>;
+}
+
+const amountOf = (it: { amount?: number; unit?: string }): string =>
+  it.amount === undefined ? "" : amountText(it.amount, it.unit, language());
+
+function lineView(l: PlanLine): LineView {
+  // A pack of one piece ("per piece", "1 Stück") is no pack to show: the amount says it.
+  const pack = l.pack ? parseAmount(l.pack) : null;
+  const packs =
+    l.packs !== undefined && l.pack && pack && !(pack.size === 1 && !pack.unit)
+      ? { count: l.packs, pack: l.pack }
+      : undefined;
+  const amount = amountOf(l);
+  return {
+    title: packs ? `${packs.count} × ${packs.pack} ${l.name}` : `${amount ? `${amount} ` : ""}${l.name}`,
+    price: l.price,
+    ...(l.brand ? { brand: l.brand } : {}),
+    ...(packs ? { packs } : {}),
+    ...(packs && amount && amount !== packs.pack ? { need: amount } : {}),
+    ...(l.label ? { label: l.label } : {}),
+    ...(l.from ? { from: l.from } : {}),
+    ...(l.until ? { until: l.until } : {}),
+    offer: l.offer,
+    appOnly: !!l.appOnly,
+    ...(l.seen ? { seen: l.seen } : {}),
+    old: l.old,
+  };
+}
+
+/** What the prices of an item are priced by, as kinds ("weight", "count", ...), for the rows that are valid today. */
+function haveKinds(rows: PriceRow[], packOnly: boolean): string[] {
+  const kinds = rows.map((r) => {
+    const pack = r.amount?.trim() ? parseAmount(r.amount) : null;
+    if (pack?.loose && packOnly) return "loose";
+    return pack ? amountKind(pack.size, pack.unit) : "unreadable";
+  });
+  return [...new Set(kinds)];
+}
+
+function whyMissing(it: ShopItem, input: PlanInput, today: string, s: ShopSettings): MissingWhy {
+  const rows = input.prices.filter((r) => r.item === it.key && !r.fallback);
+  if (rows.length === 0) return { kind: "none" };
+  const dated = rows.filter((r) => priceUsable(r, today));
+  if (dated.length === 0) return { kind: "expired" };
+  const valid = dated.filter((r) => s.includeAppOnly || !r.appOnly);
+  if (valid.length === 0) return { kind: "appOnly" };
+  return {
+    kind: "unit",
+    have: haveKinds(valid, !!it.packOnly),
+    need: amountKind(it.amount, it.unit),
+    needText: amountOf(it),
+  };
+}
+
+/** The missing items with the list's name; the planner says which item each one is. */
+function missingViews(plan: ShopPlan, input: PlanInput, req: ViewRequest, s: ShopSettings): MissingView[] {
+  return plan.missing.map((m) => {
+    const it = input.items[m.index] ?? { key: m.key, name: m.key };
+    const elsewhere = m.store !== undefined && m.price !== undefined ? { store: m.store, price: m.price } : undefined;
+    return { name: it.name, ...(elsewhere ? { elsewhere } : { why: whyMissing(it, input, req.today, s) }) };
+  });
+}
+
+/** Another store that sells every item of a detour, the cheapest of them. */
+function alsoAt(h: ShopHint, input: PlanInput, req: ViewRequest, s: ShopSettings): string | undefined {
+  const items = h.items.flatMap((k) => input.items.filter((i) => i.key === k));
+  let best: { name: string; sum: number } | undefined;
+  for (const st of input.stores) {
+    if (st.name === h.store) continue;
+    const sums = items.map((it) => usablePrices(it, input.prices, s, req.today).get(st.id)?.price);
+    if (sums.some((p) => p === undefined)) continue;
+    const sum = sums.reduce<number>((t, p) => t + (p ?? 0), 0);
+    if (!best || sum < best.sum) best = { name: st.name, sum };
+  }
+  return best?.name;
+}
+
+function hintView(h: ShopHint, input: PlanInput, req: ViewRequest, s: ShopSettings): HintView {
+  const names = h.items.map((k) => input.items.find((i) => i.key === k)?.name ?? k);
+  const also = h.saves === undefined ? alsoAt(h, input, req, s) : undefined;
+  return {
+    store: h.store,
+    items: names,
+    ...(h.saves !== undefined ? { saves: h.saves } : {}),
+    costs: h.costs,
+    ...(also ? { alsoAt: also } : {}),
+  };
+}
+
+/** A fallback line (a general item's price) in a store whose own price for the item is not valid today. */
+function ownExpired(l: PlanLine, storeId: string, input: PlanInput, today: string): { ownExpired?: true } {
+  if (!l.label) return {};
+  const own = input.prices.filter((r) => r.item === l.key && r.store === storeId && !r.fallback);
+  return own.length > 0 && own.every((r) => !priceUsable(r, today)) ? { ownExpired: true } : {};
+}
+
+/** The empty state, or null when there is something to plan. */
+export function planEmpty(input: PlanInput): PlanEmpty | null {
+  if (input.stores.length === 0) return "noStores";
+  if (input.prices.length === 0) return "noPrices";
+  return input.items.length === 0 ? "noItems" : null;
+}
+
+/** No store sells anything on the list for today (and none of its prices fits): there is nothing to compare. */
+export const nothingPriced = (v: PlanView): boolean =>
+  v.stores.every((s) => s.nothingToBuy) && v.missing.every((m) => !m.elsewhere);
+
+/** The result for the page; null without a plan (no items). */
+export function planView(result: ShopResult, input: PlanInput, req: ViewRequest): PlanView | null {
+  const plan = result.best;
+  if (!plan) return null;
+  const s = resolveSettings(req.settings);
+  return {
+    stores: plan.stores.map((st) => ({
+      name: st.name,
+      lines: st.items.map((l) => ({ ...lineView(l), ...ownExpired(l, st.id, input, req.today) })),
+      sum: st.sum,
+      nothingToBuy: st.nothingToBuy,
+    })),
+    missing: missingViews(plan, input, req, s),
+    priceSum: plan.priceSum,
+    total: plan.total,
+    travelCost: plan.travelCost,
+    storeCost: plan.storeCost,
+    travelCounted: result.travelCounted,
+    noDistance: result.noDistance,
+    hints: result.hints.map((h) => hintView(h, input, req, s)),
+    extraStoreSaving: result.extraStoreSaving,
+    coversMissing: result.coversMissing,
+    leftOut: result.leftOut,
+    noPrices: result.noPrices,
+    invalidToday: result.warnings.some((w) => w.kind === "invalidToday"),
+  };
+}

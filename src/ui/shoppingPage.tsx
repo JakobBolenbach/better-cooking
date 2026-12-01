@@ -24,6 +24,8 @@ export function ShoppingPage(p: {
   onOpenNote: () => void;
   /** Opens the page "Stores & prices". */
   onStores: () => void;
+  /** Opens the page "Shopping plan". */
+  onPlan: () => void;
   /** The link to the page Cards (unset: no link). */
   onCards?: () => void;
   /** A notice about two notes for the list, shown under the title. */
@@ -58,6 +60,9 @@ export function ShoppingPage(p: {
       />
       {p.conflict}
       <div class="rz-ek-links">
+        <button type="button" class="rz-knopf rz-knopf-klein" onClick={p.onPlan}>
+          <Icon n="regler" large={15} /> {tr("shopPlanButton")}
+        </button>
         <button type="button" class="rz-knopf rz-knopf-klein" onClick={p.onStores}>
           <Icon n="wagen" large={15} /> {tr("storesLink")}
         </button>

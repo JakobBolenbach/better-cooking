@@ -183,8 +183,16 @@ export function isBasic(line: string): boolean {
 
 /** Does one of the items at home cover the ingredient `name` (the match rule of the results: when in doubt, different)? */
 export function atHome(items: readonly string[], name: string): boolean {
-  const words = wordsOf(nameOf(name));
-  return words.length > 0 && wordsOfItems(items).some((h) => covers(h, words));
+  return atHomeFrom(items)(name);
+}
+
+/** The same check for many names against the same items: the words of the items are worked out once. */
+export function atHomeFrom(items: readonly string[]): (name: string) => boolean {
+  const have = wordsOfItems(items);
+  return (name) => {
+    const words = wordsOf(nameOf(name));
+    return words.length > 0 && have.some((h) => covers(h, words));
+  };
 }
 
 /** What the user typed or said, as the words of each item (free text, see src/haveText.ts). */

@@ -1,0 +1,139 @@
+// The page "Shopping plan" (#238, ADR 0012): a cheap plan for the open items of the shopping list from the Stores note's prices, per store
+// with a subtotal, the total and notes. Display only: it takes the two notes' texts and the settings and has no way to change a note.
+// Part of the UI from src/ui/App.tsx (Preact).
+import type { ComponentChildren } from "preact";
+import { useMemo } from "preact/hooks";
+import { todayIso } from "../parse";
+import type { Settings } from "../settings";
+import { planInput, runPlan, shopSettingsOf } from "../shopPlanItems";
+import { nothingPriced, planEmpty, planView, type PlanEmpty } from "../shopPlanView";
+import { tr } from "../i18n";
+import { PageTitle } from "./pageTitle";
+import { Icon } from "./icons";
+import { Missing, Notes, StoreSections, Total } from "./shopPlanParts";
+import type { PlanMode, ShopPlanUi } from "./shopPlanUi";
+
+function Empty(p: { why: PlanEmpty; onStores: () => void }) {
+  const text = {
+    noStores: "shopPlanEmptyStores",
+    noPrices: "shopPlanEmptyPrices",
+    noItems: "shopPlanEmptyItems",
+    noMatch: "shopPlanEmptyMatch",
+  } as const;
+  return (
+    <div class="rz-leer rz-ek-leer">
+      <span class="rz-leer-icon">
+        <Icon n="wagen" large={30} />
+      </span>
+      <p>{tr(text[p.why])}</p>
+      {p.why !== "noItems" && (
+        <button type="button" class="rz-knopf" onClick={p.onStores}>
+          {tr("storesLink")}
+        </button>
+      )}
+    </div>
+  );
+}
+
+function Controls(p: {
+  mode: PlanMode;
+  onMode: (m: PlanMode) => void;
+  max: number;
+  stores: { id: string; name: string }[];
+  chosen: string[];
+  onToggle: (id: string) => void;
+}) {
+  const modes: [PlanMode, string][] = [
+    ["atMost", tr("shopPlanModeBest", { n: p.max })],
+    ["chosen", tr("shopPlanModeChosen")],
+  ];
+  return (
+    <div class="rz-sp-steuer">
+      <div class="rz-segment rz-sp-modi" role="radiogroup" aria-label={tr("shopPlanModes")}>
+        {modes.map(([m, label]) => (
+          <button
+            key={m}
+            type="button"
+            role="radio"
+            aria-checked={p.mode === m}
+            class={p.mode === m ? "an" : ""}
+            onClick={() => p.onMode(m)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {p.mode === "chosen" && (
+        <fieldset class="rz-sp-laeden">
+          <legend class="rz-leise">{tr("shopPlanPick")}</legend>
+          {p.stores.map((s) => (
+            <label key={s.id} class="rz-haken-zeile rz-sp-wahl">
+              <input type="checkbox" checked={p.chosen.includes(s.id)} onChange={() => p.onToggle(s.id)} />
+              {s.name}
+            </label>
+          ))}
+          {p.chosen.length === 0 && <p class="rz-leise">{tr("shopPlanPickNone")}</p>}
+        </fieldset>
+      )}
+    </div>
+  );
+}
+
+export function ShopPlanPage(p: {
+  /** Text of the shopping list note and of the Stores note ("" without a note). */
+  shopping: string;
+  stores: string;
+  settings: Settings;
+  ui: ShopPlanUi;
+  onStores: () => void;
+  onBack: () => void;
+  /** A notice about two notes for the Stores note, shown under the title. */
+  conflict?: ComponentChildren;
+}) {
+  const { mode, picked } = p.ui;
+  const today = todayIso();
+  const input = useMemo(() => planInput(p.shopping, p.stores), [p.shopping, p.stores]);
+  const settings = shopSettingsOf(p.settings);
+  const ids = input.stores.map((s) => s.id);
+  // Until the user ticks, every store is used; a store that is gone from the note is dropped.
+  const chosen = (picked ?? ids).filter((id) => ids.includes(id));
+  const empty = planEmpty(input);
+  const none = mode === "chosen" && chosen.length === 0;
+  const key = JSON.stringify([settings, today, mode, chosen]);
+  const view = useMemo(() => {
+    if (empty || none) return null;
+    const req = { today, mode, chosen, settings };
+    return planView(runPlan(input, req), input, req);
+  }, [input, key]);
+  const why = empty ?? (view && nothingPriced(view) ? "noMatch" : null);
+  const toggle = (id: string) => p.ui.setPicked(chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id]);
+  return (
+    <div class="rz-uebersicht rz-einkauf rz-sp" role="region" aria-labelledby="rz-titel">
+      <PageTitle title={tr("shopPlanTitle")} onBack={p.onBack} backAlways />
+      {p.conflict}
+      {empty ? (
+        <Empty why={empty} onStores={p.onStores} />
+      ) : (
+        <>
+          <Controls
+            mode={mode}
+            onMode={p.ui.setMode}
+            max={settings.maxStores}
+            stores={input.stores}
+            chosen={chosen}
+            onToggle={toggle}
+          />
+          {why && <Empty why={why} onStores={p.onStores} />}
+          {view && !why && (
+            <>
+              <StoreSections stores={view.stores} />
+              <Total view={view} />
+              <Missing items={view.missing} />
+              <Notes view={view} mode={mode} />
+            </>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

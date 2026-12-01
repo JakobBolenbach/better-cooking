@@ -11,6 +11,8 @@ export interface ShopItem {
   /** Needed amount and unit: the planner prices it from the price book rows (src/shopAmount.ts); none: one pack. */
   amount?: number;
   unit?: string;
+  /** The amount comes from a container ("2 Dosen"): only pack prices fit, never loose goods. */
+  packOnly?: boolean;
 }
 export interface ShopStore {
   id: string;
@@ -37,9 +39,15 @@ export interface PlanLine {
   source?: PriceSource;
   /** Day the price was seen. */
   seen?: string;
-  /** The price is an offer (from/until set); `until` is its last day. */
+  /** The price is an offer (from/until set); `from` is its first day, `until` its last. */
   offer: boolean;
+  from?: string;
   until?: string;
+  /** What the list needs (as given with the item) and, for a priced pack, the pack's amount and how many packs: "2 x 1 l". */
+  amount?: number;
+  unit?: string;
+  pack?: string;
+  packs?: number;
   /** Seen more than the age in the settings ago (see priceOld in src/shopPrices.ts). */
   old: boolean;
 }
@@ -68,6 +76,8 @@ export interface ShopPlan {
 /** An item no store of the plan sells, with the cheapest store and price for the need elsewhere (if any store sells it). */
 export interface MissingItem {
   key: string;
+  /** Position of the item in the list given to the planner. */
+  index: number;
   /** Name of the cheapest store that sells it, among all given stores. */
   store?: string;
   price?: number;

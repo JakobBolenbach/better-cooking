@@ -70,7 +70,10 @@ export function useAppKeyboard(k: AppKeyboard) {
       storesForm: [page === "stores" && !!k.storesUi.form, () => k.storesUi.setForm(null)],
       cards: [page === "cards" && !!(cardsUi.shown || cardsUi.dialog), cardsUi.close],
       settingsBack: [page === "settings" && !!k.settingsBack, () => k.settingsBack?.()],
-      page: [page !== "overview", () => (page === "cards" || page === "stores" ? k.leave() : k.goPage("overview"))],
+      page: [
+        page !== "overview",
+        () => (page === "cards" || page === "stores" || page === "shopPlan" ? k.leave() : k.goPage("overview")),
+      ],
     },
     onClearSearch: k.onClearSearch,
     onSlash: k.slash,
