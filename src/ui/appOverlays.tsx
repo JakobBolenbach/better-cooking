@@ -41,6 +41,8 @@ export function AppOverlays(o: {
   choose: (l: List) => void;
   setOpenPath: (path: string | null) => void;
   setOpenPathRaw: Dispatch<StateUpdater<string | null>>;
+  /** The link "How video reading works" of the import dialog: closes it and opens the explanation in the settings. */
+  videoHelp: () => void;
 }) {
   const { p, layers, openRecipe, byPath, nav, running, actions, faktorVon, choose, setOpenPath, setOpenPathRaw } = o;
   const { importOpen, setImportOpen, timersOpen, setTimersOpen, viewOpen, setViewOpen } = layers;
@@ -84,6 +86,7 @@ export function AppOverlays(o: {
           route={p.route}
           onImport={p.onImport}
           onImported={o.imported}
+          onVideoHelp={o.videoHelp}
           onCloseView={() => setImportOpen(false)}
           onOpenNote={(path) => {
             setImportOpen(false);

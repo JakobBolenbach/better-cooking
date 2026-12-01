@@ -10,6 +10,9 @@ import { parseRecipe, readFrontmatter } from "./parse";
 import { joinNote, noteLangOf, readHead, rawValue, setValue, splitNote, type Section } from "./noteText";
 import { FIELD_PRESETS, importValue, keyFor, type FieldId, type ImportState, type NoteFormat } from "./noteFormat";
 import { timelineSection } from "./improve";
+import { withAssumptionPart } from "./assumptionWrite";
+import { assumptionInfo } from "./assumptionState";
+import { changesBetween, improveChanges } from "./refetchChanges";
 import { detectSource } from "./source";
 import type { FeedbackMaterial } from "./feedback";
 import type { Key } from "./i18n";
@@ -21,7 +24,6 @@ import {
   fingerprints,
   formatHash,
   mergedHashes,
-  partValues,
   storedField,
   storedHashes,
   type Part,
@@ -320,37 +322,29 @@ export function updatedNote(oldText: string, fresh: SchemaRecipe, o: UpdateOptio
   return joinNote(setValue(fm, field, formatHash(hashes, stored.extra)), head, kept, eol);
 }
 
-const count = (r: Recipe) => r.ingredients.reduce((n, g) => n + g.ingredients.length, 0);
-const LISTS: Partial<Record<Part, (r: Recipe) => number>> = {
-  ingredients: count,
-  steps: (r) => r.steps.length,
-  tips: (r) => r.tips.length,
-};
-
 /**
- * What differs between two notes, as short parts for the confirmation dialog: the same normalised values that the
- * fingerprint hashes (so a changed bullet or placeholder is no change), counts for lists as before.
+ * `planMerge` plus the assumption part (ADR 0011): when the merge writes, the note's state and reason line follow the
+ * markers of the merged steps (the plugin's own sentence, `teilweise`, a confirmation that no longer holds). The one
+ * place for the preview, the decision and the write; the state change it makes is listed as one change ("state"). A merge that ends with the text it started from has nothing
+ * to write: the state change it would have made is no change then.
  */
-export function changesBetween(oldText: string, newText: string, fields: NoteFormat["fields"], old?: Recipe): Change[] {
-  const ra = old ?? parseRecipe("", oldText, 0, fields);
-  const rb = parseRecipe("", newText, 0, fields);
-  const a = partValues(oldText, fields, ra);
-  const b = partValues(newText, fields, rb);
-  const out: Change[] = PARTS.filter((p) => a[p] !== b[p]).map((part) => {
-    const n = LISTS[part];
-    return n ? { part, from: n(ra), to: n(rb) } : { part };
-  });
-  if ((ra.image ?? "") !== (rb.image ?? "")) out.push({ part: "image" });
-  return out;
+export function planRefetch(
+  oldText: string,
+  fresh: SchemaRecipe,
+  o: RefetchOptions,
+): { text: string; changes: Change[]; edited: Part[]; kept: Part[]; full: string } {
+  const plan = planMerge(oldText, fresh, o);
+  if (plan.text === oldText) return plan;
+  const text = withAssumptionPart(plan.text, o.format);
+  // Nothing to write after all: the state change the merge would have made is no change.
+  if (text === oldText) return { ...plan, text, changes: plan.changes.filter((c) => isEditablePart(c.part)) };
+  // A proposal lists its state change; so does any merge that leaves assumed steps in the note.
+  if (!o.improve && !assumptionInfo(text, o.format).present) return text === plan.text ? plan : { ...plan, text };
+  const [was, now] = [parseRecipe("", oldText, 0, o.format.fields), parseRecipe("", text, 0, o.format.fields)];
+  const state = was.importState !== now.importState || (was.importError ?? "") !== (now.importError ?? "");
+  const changes = plan.changes.filter((c) => c.part !== "state");
+  return { ...plan, text, changes: state ? [...changes, { part: "state" }] : changes };
 }
-
-/** What a proposal changes besides the recipe parts: the import state or its reason, a timeline the note lacks. */
-const improveChanges = (old: Recipe, imp: ImproveOptions): Change[] => [
-  ...(old.importState !== imp.state || (old.importError ?? "") !== (imp.error ?? "")
-    ? [{ part: "state" as const }]
-    : []),
-  ...(imp.timeline && !old.timeline ? [{ part: "timeline" as const }] : []),
-];
 
 /**
  * The new text of the note, what the source differs in, which parts were edited by hand since the import (`edited`;
@@ -358,7 +352,7 @@ const improveChanges = (old: Recipe, imp: ImproveOptions): Change[] => [
  * `o.skip`). `full`: the note as it would be if every part were taken (what the dialog shows as "after").
  * Nothing to write (no changes, or only kept parts differ): the same text as before.
  */
-export function planRefetch(
+function planMerge(
   oldText: string,
   fresh: SchemaRecipe,
   o: RefetchOptions,
@@ -383,6 +377,8 @@ export function planRefetch(
       : text;
   return { text: written, changes: [...changes, ...extra], edited, kept, full: all };
 }
+
+export { changesBetween } from "./refetchChanges";
 
 // Backup and remembered cover addresses live in src/refetchBackup.ts.
 export * from "./refetchBackup";

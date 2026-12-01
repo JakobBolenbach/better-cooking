@@ -4,7 +4,27 @@ import type { App, TFile } from "obsidian";
 import type BetterCookingPlugin from "./main";
 import { isRecipeFile } from "./folder";
 import { parseRecipe } from "./parse";
+import { assumptionInfo } from "./assumptionState";
+import { confirmOffer } from "./assumptionWrite";
+import type { NoteFormat } from "./noteFormat";
 import type { Recipe, RecipeView } from "./types";
+
+/** What the recipe page needs for the assumption line (ADR 0011), derived from the markers each time; nothing stored. */
+export function assumptionsOf(text: string, format: NoteFormat): Pick<RecipeView, "assumptions"> {
+  const info = assumptionInfo(text, format);
+  const offer = confirmOffer(text, format);
+  // Only notes with an import state show the line and the button; a note without one is no import (ADR 0011).
+  if (!info.present || !offer.imported) return {};
+  return {
+    assumptions: {
+      assumed: info.assumed,
+      total: info.total,
+      confirmed: info.confirmed,
+      others: offer.othersRemain,
+      stepsHash: offer.stepsHash,
+    },
+  };
+}
 
 export class RecipeReader {
   private cache = new Map<string, { mtime: number; r: RecipeView }>();
@@ -27,13 +47,10 @@ export class RecipeReader {
         continue;
       }
       try {
-        const r = parseRecipe(
-          f.path,
-          await this.app.vault.cachedRead(f),
-          f.stat.mtime,
-          this.plugin.noteFormat().fields,
-        );
-        const view = await this.resolve(r, f);
+        const text = await this.app.vault.cachedRead(f);
+        const format = this.plugin.noteFormat();
+        const r = parseRecipe(f.path, text, f.stat.mtime, format.fields);
+        const view = { ...(await this.resolve(r, f)), ...assumptionsOf(text, format) };
         this.cache.set(f.path, { mtime: f.stat.mtime, r: view });
         fresh.push(view);
       } catch (e) {

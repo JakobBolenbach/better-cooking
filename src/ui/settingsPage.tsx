@@ -5,7 +5,7 @@
 // definition the settings tab uses (src/settingsSpec.ts); opening or going back saves nothing, a field saves as it is changed.
 import { useEffect, useRef, useState } from "preact/hooks";
 import { CHANGE_STEPS, changeFacts, changeLine, type ChangeStep } from "../setupChange";
-import { CATEGORIES, GUIDED, type Category } from "../settingsCategories";
+import { CATEGORIES, GUIDED, type Category, type SettingsStart } from "../settingsCategories";
 import { specsIn } from "../settingsSpecs";
 import type { SettingsStore } from "../settingsStore";
 import { tr } from "../i18n";
@@ -13,12 +13,13 @@ import { Icon, type IconName } from "./icons";
 import { PageTitle } from "./pageTitle";
 import { SetupPage, type SetupPageProps } from "./setupPage";
 import { SettingField } from "./settingsFields";
+import { VideoHelpPage } from "./videoHelp";
 
 const STEP_ICONS: Record<ChangeStep, IconName> = { ai: "funken", imports: "plus", recipes: "buch" };
 
 export type SettingsPageProps = SetupPageProps & {
   store: SettingsStore;
-  initial?: Category;
+  initial?: SettingsStart;
   /** Gives the App the way back one level while a category or a step is open (Esc), null when none is. */
   registerBack?: (back: (() => void) | null) => void;
 };
@@ -59,9 +60,41 @@ function GuidedRows(p: SettingsPageProps & { steps: readonly ChangeStep[]; onOpe
   );
 }
 
+/** The entry that opens the explanation of video reading (ADR 0011). */
+function VideoHelpRow(p: { onOpen: () => void }) {
+  return (
+    <ul class="rz-nav">
+      <li>
+        <button
+          type="button"
+          class="rz-nav-zeile"
+          data-row="video"
+          aria-describedby="rz-video-zeile"
+          onClick={p.onOpen}
+        >
+          <Icon n="funken" />
+          <span class="rz-setup-zeile-text">
+            <span class="rz-nav-name">{tr("videoHelpRow")}</span>
+            <span id="rz-video-zeile" class="rz-leise rz-setup-zeile-wert">
+              {tr("videoHelpRowDesc")}
+            </span>
+          </span>
+          <Icon n="rechts" />
+        </button>
+      </li>
+    </ul>
+  );
+}
+
 /** The page of one category: its guided changes, then its options. */
 function CategoryPage(
-  p: SettingsPageProps & { category: Category; saved: boolean; onBack: () => void; onOpen: (s: ChangeStep) => void },
+  p: SettingsPageProps & {
+    category: Category;
+    saved: boolean;
+    onBack: () => void;
+    onOpen: (s: ChangeStep) => void;
+    onVideo: () => void;
+  },
 ) {
   const [, again] = useState(0);
   const c = CATEGORIES.find((x) => x.id === p.category)!;
@@ -74,6 +107,7 @@ function CategoryPage(
         {p.saved ? tr("setupChangeSaved") : ""}
       </p>
       {steps && <GuidedRows {...p} steps={steps} />}
+      {p.category === "ai" && <VideoHelpRow onOpen={p.onVideo} />}
       <div class="rz-set-felder">
         {specsIn(p.category).map((s) => (
           <SettingField key={s.id} spec={s} store={p.store} onSaved={() => again((n) => n + 1)} onSetup={p.onWhole} />
@@ -135,12 +169,23 @@ function useFocusAfterChange(root: { current: HTMLElement | null }, shown: unkno
 
 /** Which category or step is open, the way back one level (also for Esc) and the focus that follows it. */
 function useSettingsNav(p: SettingsPageProps, root: { current: HTMLElement | null }) {
-  const [category, setCategory] = useState<Category | null>(p.initial ?? null);
+  const [category, setCategory] = useState<Category | null>(p.initial === "video" ? "ai" : (p.initial ?? null));
+  const [video, setVideo] = useState(p.initial === "video");
   const [step, setStep] = useState<ChangeStep | null>(null);
   const [saved, setSaved] = useState(false);
-  const from = useFocusAfterChange(root, step ? "step" : category);
+  const from = useFocusAfterChange(root, step || video ? "step" : category);
+  // Opened again on the explanation (the link of the import dialog) while the page is already shown.
+  useEffect(() => {
+    if (p.initial !== "video") return;
+    setStep(null);
+    setCategory("ai");
+    setVideo(true);
+  }, [p.initial]);
   const back = () => {
-    if (step) {
+    if (video) {
+      from.current = "video";
+      setVideo(false);
+    } else if (step) {
       from.current = step;
       setStep(null);
     } else {
@@ -150,16 +195,18 @@ function useSettingsNav(p: SettingsPageProps, root: { current: HTMLElement | nul
     }
   };
   // Esc goes back one level (step, category, list) before it leaves the page.
-  const inside = !!(step || category);
+  const inside = !!(step || category || video);
   useEffect(() => {
     p.registerBack?.(inside ? back : null);
     return () => p.registerBack?.(null);
-  }, [inside, step, category]);
+  }, [inside, step, category, video]);
   return {
     category,
     step,
+    video,
     saved,
     back,
+    openVideo: () => setVideo(true),
     openCategory: (c: Category) => {
       from.current = null;
       setCategory(c);
@@ -175,9 +222,10 @@ function useSettingsNav(p: SettingsPageProps, root: { current: HTMLElement | nul
       setStep(null);
     },
     /** A step points to the options of a category. */
-    showCategory: (c: Category) => {
+    showCategory: (c: SettingsStart) => {
       setStep(null);
-      setCategory(c);
+      setCategory(c === "video" ? "ai" : c);
+      setVideo(c === "video");
     },
   };
 }
@@ -198,8 +246,17 @@ export function SettingsPage(p: SettingsPageProps) {
           onSettings={nav.showCategory}
           only={{ step: row.step, title: tr(row.label), leave: nav.leaveStep }}
         />
+      ) : nav.video ? (
+        <VideoHelpPage onBack={nav.back} />
       ) : nav.category ? (
-        <CategoryPage {...p} category={nav.category} saved={nav.saved} onBack={nav.back} onOpen={nav.openStep} />
+        <CategoryPage
+          {...p}
+          category={nav.category}
+          saved={nav.saved}
+          onBack={nav.back}
+          onOpen={nav.openStep}
+          onVideo={nav.openVideo}
+        />
       ) : (
         <CategoryList onBack={() => p.onDone()} onOpen={nav.openCategory} />
       )}

@@ -7,6 +7,8 @@ import { filledSteps, hasPreparation, onlyPeripheralSteps } from "./prepCheck";
 import { cleanTitle, defuse, unescapeLead } from "./lineEscape";
 import type { SchemaRecipe } from "./schemaorg";
 import type { ReadWay } from "./readWay";
+import { yaml } from "./yamlValue";
+import { withAssumptionPart } from "./assumptionWrite";
 import { extraPropertyLines } from "./extraProperties";
 import { fingerprints, formatHash } from "./fingerprint";
 import { STEP_INGREDIENTS_WORD, STEP_ITEMS, capItem, ingredientLine } from "./stepIngredients";
@@ -47,8 +49,7 @@ export function fileName(title: string): string {
   return n || "Rezept";
 }
 
-/** Quoted value for YAML (JSON strings are valid YAML). */
-export const yaml = (s: string) => JSON.stringify(s.replace(/[\r\n]+/g, " "));
+export { yaml };
 
 function durationText(min: number, lang: NoteLang): string {
   const [mi, hr] = lang === "de" ? ["Min.", "Std."] : ["min", "h"];
@@ -223,5 +224,6 @@ export function recipeNote(r: SchemaRecipe, o: NoteOptions): string {
   const hashes = fingerprints(parts.join("\n"), f.fields);
   const at = parts.findIndex((l) => l.startsWith(`${k.importError}:`));
   if (at > 0) parts.splice(at + 1, 0, `${k.importHash}: ${formatHash(hashes)}`);
-  return parts.join("\n");
+  // Assumed steps (ADR 0011) make any note built here at least partial, with the plugin's own sentence.
+  return withAssumptionPart(parts.join("\n"), f);
 }

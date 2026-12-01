@@ -28,6 +28,8 @@ import { reviewPreview } from "./previewReview";
 import type { ImproveHost } from "../src/ui/improveBanner";
 import { fingerprints, formatHash, type Part } from "../src/fingerprint";
 import { DEFAULT_FORMAT } from "../src/noteFormat";
+import { confirmAssumptions, withAssumptionPart } from "../src/assumptionWrite";
+import { assumptionsOf } from "../src/recipeReader";
 import type { SchemaRecipe } from "../src/schemaorg";
 import { applyShoppingEdit, type ShoppingEdit } from "../src/shoppingEdit";
 import { contributionsOf, recordAdds } from "../src/listRecipes";
@@ -167,6 +169,26 @@ if (q.has("bearbeitet"))
         .replace(/^- (.+)$/m, "- $1, nach eigenem Geschmack"),
     );
   }
+// ?annahmen=1: the first recipe has two assumed steps from a video (state "teilweise" with the plugin's sentence, the line and the
+// button on its page); add ?bestaetigt=1 to see it confirmed.
+if (q.has("annahmen")) {
+  const [path, text] = [...texts.entries()][0] ?? [];
+  if (path && text) {
+    const word = noteLang === "en" ? "Assumption: oven temperature not shown" : "Annahme: Ofentemperatur nicht gezeigt";
+    let n = 0;
+    const marked = text.replace(/^(\d+\. .+)$/gm, (l) => (n++ < 2 ? `${l} (${n === 1 ? "Video 0:12" : word})` : l));
+    const withState = marked.replace(/^---\n/, `---\n${noteLang === "en" ? "import: partial" : "import: teilweise"}\n`);
+    texts.set(path, withAssumptionPart(withState, DEFAULT_FORMAT));
+    if (q.has("bestaetigt")) {
+      const r = confirmAssumptions(
+        texts.get(path)!,
+        DEFAULT_FORMAT,
+        fingerprints(texts.get(path)!, DEFAULT_FORMAT.fields).steps,
+      );
+      if (r.ok) texts.set(path, r.text);
+    }
+  }
+}
 // ?unbekannt=1: the notes carry no fingerprint, so no hand edit can be known (the review says so and chooses everything).
 if (q.has("unbekannt")) for (const [path, text] of texts) texts.set(path, text.replace(/^import_hash:.*\n/m, ""));
 // The shopping list note of the preview: the page changes it with the same function the plugin uses.
@@ -354,6 +376,7 @@ function views(): RecipeView[] {
       // ?verwaist=abweichend|wartet: the Focaccia carries the job ID "rz-alt" that the card's note carried (#221).
       ...(q.has("verwaist") && path === focaccia() ? { job: "rz-alt" } : {}),
       ...(q.has("quellenlos") ? { source: undefined } : {}),
+      ...assumptionsOf(text, DEFAULT_FORMAT),
       imageSrc: imageUrl(r.image),
       imageSrcs: r.images.map(imageUrl).filter((x): x is string => !!x),
       timelineSvg: r.timeline ? fixture.svg[r.timeline] : undefined,
@@ -582,6 +605,13 @@ function renderPreview() {
         orphans: orphans(),
         onOrphan: (path: string, what: string) => toast(`verwaist ${path}: ${what}`),
       } satisfies ImproveHost,
+      onConfirmAssumptions: async (path: string, seen: string) => {
+        const r = confirmAssumptions(texts.get(path)!, DEFAULT_FORMAT, seen);
+        if (r.ok) texts.set(path, r.text);
+        toast(r.ok ? "Annahmen bestätigt" : "Nicht bestätigt");
+        renderPreview();
+        return r.ok;
+      },
       deleteRecipe: previewDelete({
         texts,
         plan: () => plan,
