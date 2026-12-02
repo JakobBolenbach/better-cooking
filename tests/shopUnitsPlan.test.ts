@@ -373,8 +373,8 @@ describe("herb leaves, converted herb rows and bunches against sized packs", () 
     expect(both.line?.packs).toBe(1);
   });
 
-  it("keeps counting the sheets of an ingredient that is no herb against pieces (bay leaves, gelatine)", () => {
-    expect(plan("- [ ] 12 Blatt Gelatine\n", row("Gelatine", "je Stück", "0.20")).line).toMatchObject({ packs: 12 });
+  it("keeps counting the sheets of an ingredient that is no herb against a pack of pieces (bay leaves, gelatine)", () => {
+    expect(plan("- [ ] 12 Blatt Gelatine\n", row("Gelatine", "6 Stück", "1.00")).line).toMatchObject({ packs: 2 });
     expect(plan("- [ ] 12 Blatt Lorbeer\n", row("Lorbeer", "6 Stück", "1.00")).line).toMatchObject({ packs: 2 });
   });
 

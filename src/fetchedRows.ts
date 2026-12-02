@@ -12,8 +12,8 @@
 // - A fetched `regular` row supersedes a hand-written regular price of the same store and list item key when it is newer than the hand
 //   row's Seen (the same day: the hand price wins; a hand row without Seen is never superseded). A hand price with a brand is superseded
 //   only by a fetched row of that brand. Only a candidate that passed the matching and the choices can supersede, so a product the user
-//   rejected never takes a hand price away. It supersedes only for a need it can price (`priceNeed` is not null), and only a hand row that
-//   fits that need; a hand row stays for the other needs of its key. Offers are never superseded.
+//   rejected never takes a hand price away. It supersedes only for a need it can price as checked or estimated (`priceNeed(…, true)` is not
+//   null; a pack of unknown size, `priceNeedAny`, never does), and only a hand row that fits that need; a hand row stays for the other needs of its key. Offers are never superseded.
 // - A `yes` (or `ai-yes`) choice applies only to a product that passes the matching for the need, not to any product of the store.
 //   An `ai-no` candidate is ranked last and marked (`aiNo`), taken only when no other candidate is usable.
 // - A note that cannot be read is treated as missing for the plan (`damaged`), a note of another kind is ignored.
@@ -34,7 +34,7 @@ import {
 } from "./productMatch";
 import { parseAmount } from "./shopAmount";
 import type { ShopItem } from "./shopPlanTypes";
-import { isOffer, isoDay, needTag, priceNeedAny, priceUsable, sameBrand, type PriceRow } from "./shopPrices";
+import { isOffer, isoDay, needTag, priceNeed, priceNeedAny, priceUsable, sameBrand, type PriceRow } from "./shopPrices";
 import { baseUnit } from "./units";
 
 /** What the plan knows of a store's prices note: readable, or damaged (it is ignored until the next fetch rewrites it). */
@@ -162,15 +162,19 @@ function supersedes(hand: PriceRow, fetched: PriceRow): boolean {
   return !hand.brand || (!!fetched.brand && sameBrand(hand.brand, fetched.brand));
 }
 
-/** Can the product be priced for what the item needs (a pack that fits, loose goods only for loose need): any of its rows. */
+/**
+ * Can the product be priced for what the item needs (a pack that fits, loose goods only for loose need): any of its rows, also one pack of
+ * unknown size. That is a usable candidate (a herb pot is the only way to price a herb at that store; the planner ranks it after every checked
+ * price), but it supersedes nothing and is no price to compare with (`cheaper`).
+ */
 const usableFor = (item: ShopItem) => (e: Entry) => e.rows.some((r) => priceNeedAny(r, item) !== null);
 
-/** The cheapest total any of the entries costs for the need; undefined when none can be priced. */
+/** The cheapest total any of the entries costs for the need (checked or estimated, never a pack of unknown size); undefined when none can be priced. */
 function cheapest(item: ShopItem, entries: readonly Entry[]): { product: string; price: number } | undefined {
   let best: { product: string; price: number } | undefined;
   for (const e of entries)
     for (const r of e.rows) {
-      const price = priceNeedAny(r, item)?.price;
+      const price = priceNeed(r, item, true)?.price;
       if (price !== undefined && (!best || price < best.price)) best = { product: e.title, price };
     }
   return best;
@@ -230,7 +234,8 @@ function rowsFor(
     })),
   );
   for (const h of hand) {
-    const by = regular.some((e) => e.rows.some((r) => priceNeedAny(r, item) !== null && supersedes(h, r)));
+    // Only a checked or estimated price takes a hand price away: one pack of unknown size (a pot per piece) never displaces a checked row.
+    const by = regular.some((e) => e.rows.some((r) => priceNeed(r, item, true) !== null && supersedes(h, r)));
     if (by) gone.set(h, (gone.get(h) ?? new Set()).add(need));
   }
   return rows;

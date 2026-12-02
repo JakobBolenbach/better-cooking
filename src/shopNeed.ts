@@ -98,13 +98,13 @@ function inPacks(item: PriceWish, row: PriceRow, pack: { unit?: string; loose?: 
   const c = convertUnit(item.unit, item.key);
   if (pack.loose || !c || !("pack" in c) || item.amount === undefined) return null;
   const packs = c.pack === "count" ? Math.max(1, Math.ceil(item.amount - 1e-9)) : 1;
-  // A count of bunches or pots is checkable only against a row in bunches or pots; a pack of another unit (10 g) has an unknown size.
+  // A count of bunches or pots is checkable only against a row in bunches or pots (not sprigs or sheets); a pack of another unit (10 g) has an unknown size.
   const packUnit = convertUnit(pack.unit, item.key);
-  const own = c.pack === "count" && !!packUnit && "pack" in packUnit;
+  const own = c.pack === "count" && !!packUnit && "pack" in packUnit && packUnit.pack === "count";
   return { price: cents(packs * row.price), packs, ...(own ? {} : { unchecked: true as const }) };
 }
 
-/** A need in sheets (of an ingredient that is no herb) against a pack counted in pieces ("6 Stück"): its pieces are sheets, so "12 Blatt" take two of them. */
+/** A need in sheets (of an ingredient that is no herb) against a pack counted in pieces ("6 Stück", not "je Stück"): its pieces are sheets, so "12 Blatt" take two of them. */
 function inSheets(item: PriceWish, priced: PackPrice): PricedNeed | null {
   const c = convertUnit(item.unit, item.key);
   // The leaves of a herb are no countable sheets: a pot sold "je Stück" holds them all, so a herb takes the unchecked pack.
@@ -115,7 +115,9 @@ function inSheets(item: PriceWish, priced: PackPrice): PricedNeed | null {
     c.pack !== "least" ||
     item.amount === undefined ||
     priced.loose ||
-    priced.unit
+    priced.unit ||
+    // "je Stück" is one whole pack of unknown content, not a pack of one sheet: it takes the unchecked pack (inPacks).
+    priced.perPiece
   )
     return null;
   const r = priceIn(priced, { amount: item.amount });

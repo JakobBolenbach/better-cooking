@@ -17,6 +17,8 @@ export interface PackPrice {
   unit?: string;
   /** Loose goods: the price is for `size` `unit` (kg, l), the needed amount is paid proportionally. */
   loose?: boolean;
+  /** "je Stück": one whole pack of unknown content, not a pack of one piece. */
+  perPiece?: true;
 }
 export interface Need {
   amount: number;
@@ -34,9 +36,10 @@ export const countUnit = (unit?: string): string | undefined =>
 const PACK = /^(\d[\d.,]*)\s*([\p{L}.]*)$/u;
 
 /** Reads the Amount column: "per kg", "/kg", "je l", "per 100 g" (loose goods), "500 g", "1.000 g", "6" (a pack). Null when it cannot be read or is zero. */
-export function parseAmount(text: string): Pick<PackPrice, "size" | "unit" | "loose"> | null {
+export function parseAmount(text: string): (Pick<PackPrice, "size" | "unit" | "loose"> & { perPiece?: true }) | null {
   const t = text.trim().replace(/\s+/g, " ");
-  if (PER_PIECE.test(t)) return { size: 1, unit: undefined };
+  // "je Stück" in chain data is the form of a whole pack (a pot, a bag) whose content is not said, unlike "6 Stück" (six pieces).
+  if (PER_PIECE.test(t)) return { size: 1, unit: undefined, perPiece: true };
   const loose = LOOSE.exec(t);
   const m = loose ?? PACK.exec(t);
   if (!m) return null;

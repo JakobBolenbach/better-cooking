@@ -109,7 +109,12 @@ function settleHerbs(all: Converted[]): Converted[] {
     const bought = counts.length > 0 || keep.length > 0;
     for (const c of rest) if (!(spoons && !firm && bought && c.spoon)) out.set(c, c);
     const sum = (list: Converted[]) => ({ ...list[0], amount: list.reduce((n, c) => n + (c.amount ?? 0), 0) });
-    if (counts.length) out.set(counts[0], sum(counts));
+    // Bunches and pots are two counts of their own: "1 Topf" and "2 Bund" are not "3 Töpfe".
+    const units = new Set(counts.map((c) => baseUnit(c.unit)[0]));
+    for (const u of units) {
+      const same = counts.filter((c) => baseUnit(c.unit)[0] === u);
+      out.set(same[0], sum(same));
+    }
     if (sheets.length) out.set(sheets[0], sum(sheets));
     if (keep.length) out.set(keep[0], keep[0].herb === "least" ? sum(keep) : keep[0]);
   }

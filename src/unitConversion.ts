@@ -115,10 +115,27 @@ const SPOONS = new Set([
 ]);
 export const isSpoonUnit = (unit?: string): boolean => !!unit && SPOONS.has(lookup(unit));
 
-/** The ingredient (its ingredientKey) is a herb of the fixed list: the word itself, not a part of another word ("dillgurke"). */
+/**
+ * Words that make a herb name something else than the fresh herb: dried or ground spice, seeds, and products made with a herb (pesto,
+ * pickles, sauce, oil, tea, salt). ingredientKey keeps "gemahlen" and "getrocknet" in the key, so they are found here.
+ */
+const NOT_FRESH = [
+  ...["getrocknet", "gemahlen", "gerebelt", "gefroren", "tiefgekühlt", "eingelegt", "konserviert"],
+  ...["dried", "ground", "frozen", "pickled", "powder", "pulver", "flocken", "flakes", "extrakt", "extract"],
+  ...["samen", "seed", "körner", "pesto", "pickle", "gurke", "sauce", "soße", "sosse", "senf", "mustard"],
+  ...["essig", "vinegar", "öl", "oil", "tee", "tea", "salz", "salt", "paste", "butter", "käse", "cheese"],
+  ...["dip", "aufstrich", "spread", "wurst", "sirup", "syrup", "likör", "liqueur", "marmelade", "jam"],
+].map((w) => ingredientKey(w));
+/** A short stem must be the whole word ("tea" is not in "steak"); a long one may be a part of a compound ("Kräutersauce"). */
+const isNotFresh = (word: string): boolean => NOT_FRESH.some((s) => word === s || (s.length >= 5 && word.includes(s)));
+
+/**
+ * The ingredient (its ingredientKey) is the fresh herb of the fixed list: the word itself, not a part of another word ("dillgurke"), and
+ * not dried, ground, seeds or a product made with it ("gemahlener Koriander", "dill pickles", "basil pesto").
+ */
 export const isHerb = (key: string): boolean => {
   const have = words(key);
-  return HERBS.some((h) => words(ingredientKey(h)).every((p) => have.includes(p)));
+  return HERBS.some((h) => words(ingredientKey(h)).every((p) => have.includes(p))) && !have.some(isNotFresh);
 };
 
 /** What a unit turns into: grams, millilitres, or packs (see PACK_KIND); null for a unit that is none of these (also g, ml and pieces). */
