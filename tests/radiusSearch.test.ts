@@ -16,6 +16,7 @@ import {
   globusPrefilter,
   inRadius,
   kauflandCandidates,
+  lidlTownSlugs,
   townIndex,
   type ChainRead,
 } from "../src/radiusSearch";
@@ -215,7 +216,7 @@ describe("buildOutcome", () => {
       ["Rossmann", "bot"],
     ]);
   });
-  it("Aldi Nord with coordinates: a store in the radius is offered whatever a postcode table would say", () => {
+  it("Aldi Nord with coordinates: a store in the radius is offered whatever its postcode says (a search without coordinates and its postcode table do not exist in this service, so the boundary case of ADR D5 comes with it)", () => {
     const out = buildOutcome(
       HOME,
       20,
@@ -260,9 +261,44 @@ describe("buildOutcome", () => {
     expect(out.searched).toEqual([]);
     expect(out.failed).toEqual([]);
   });
+  it("marks what may lack stores as incomplete, so that a 'none' of it is not read as 'none there'", () => {
+    const out = buildOutcome(
+      HOME,
+      15,
+      ["penny", "kaufland", "lidl", "globus", "fristo"],
+      reads([
+        ["penny", { markets: [] }],
+        ["kaufland", { markets: [], hints: ["townsOnly"] }],
+        ["lidl", { markets: [], hints: ["townsOnly", "indexGaps"], cut: true, cutReason: "blocked" }],
+        ["globus", { markets: [], hints: ["pinsMissing"], pinsMissing: 3, cut: true }],
+        ["fristo", { markets: [], error: "timeout" }],
+      ]),
+    );
+    const flags = Object.fromEntries(out.reports.map((r) => [r.id, r.incomplete]));
+    expect(flags).toMatchObject({ penny: false, kaufland: true, lidl: true, globus: true, fristo: false });
+    expect(out.reports.find((r) => r.id === "lidl")).toMatchObject({ status: "none", reason: "blocked" });
+    expect(out.searched).toEqual(["penny", "kaufland"]);
+  });
   it("a chain that was ticked but not read gets no report", () => {
     expect(buildOutcome(HOME, 15, ["penny"], reads([])).reports.filter((r) => r.status !== "notSearchable")).toEqual(
       [],
     );
+  });
+});
+
+describe("lidlTownSlugs", () => {
+  const slugs = ["koeln", "koeln-ostheim", "bergisch-gladbach", "muelheim-an-der-ruhr", "hamburg"];
+  const t = (town: string, km = 1) => ({ town, km });
+  it("takes the town page of the exact name, folded (umlauts, hyphens), each once, at most the cap, and says when more were left out", () => {
+    expect(lidlTownSlugs(slugs, [t("Köln"), t("Bergisch Gladbach"), t("Hamburg")], 2)).toEqual({
+      picked: ["koeln", "bergisch-gladbach"],
+      more: true,
+    });
+    expect(lidlTownSlugs(slugs, [t("Mülheim an der Ruhr")], 3).picked).toEqual(["muelheim-an-der-ruhr"]);
+  });
+  it("a town the list wrote with its district falls back to its head ('Köln-Ostheim' has a page, 'Köln-Porz' gives 'koeln'), never a prefix guess", () => {
+    expect(lidlTownSlugs(slugs, [t("Köln-Ostheim")]).picked).toEqual(["koeln-ostheim"]);
+    expect(lidlTownSlugs(slugs, [t("Köln-Porz"), t("Köln")]).picked).toEqual(["koeln"]);
+    expect(lidlTownSlugs(slugs, [t("Berg")]).picked).toEqual([]);
   });
 });

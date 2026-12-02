@@ -118,7 +118,8 @@ export function lidlTownSlugs(
   const picked: string[] = [];
   let more = false;
   for (const t of towns) {
-    const slug = bySlug.get(folded(t.town));
+    // The town as the list wrote it ("Köln-Ostheim" is `koeln-ostheim`, rarely a page), then its head without district ("Köln" is `koeln`): exact both, never a prefix.
+    const slug = bySlug.get(folded(t.town)) ?? bySlug.get(folded(townKey(t.town)));
     if (!slug || picked.includes(slug)) continue;
     if (picked.length >= cap) {
       more = true;
@@ -259,7 +260,9 @@ export type Hint =
   /** Aldi Nord: no store in the radius and Aldi Süd stops were found: "no Aldi Nord store here, Aldi Süd is the one here". */
   | "suedHere"
   /** Globus: some stores could not be pinned (no postcode centroid, a Photon failure or no hit): their position is missing. */
-  | "pinsMissing";
+  | "pinsMissing"
+  /** Kaufland, Lidl, Globus: a list of the town index could not be read (the reason is on the report), so towns may be missing from it. */
+  | "indexGaps";
 
 export type ReportStatus = "found" | "none" | "failed" | "notSearchable";
 
@@ -281,6 +284,13 @@ export interface ChainReport {
   noCoordinates: number;
   /** Globus: stores whose pin is missing. */
   pinsMissing?: number;
+  /**
+   * The result may lack stores that are there: the reading was cut (a limit, a failed part), a list of the town index is missing, Globus pins are
+   * missing, or the chain is found through towns only (Kaufland, Lidl: `townsOnly`). A `none` with `incomplete` is "none found", not "none there":
+   * the planner treats it like a failed search (ADR 0012 D8 rule 3), the chain stays a candidate, and the stored rows of earlier searches stay.
+   * `failed` and `found` reports are never incomplete in that sense, a `found` one may still be (more stores may exist).
+   */
+  incomplete: boolean;
 }
 
 /** What a reader got for one chain. */
@@ -326,7 +336,15 @@ export function buildOutcome(
     if (!read) continue;
     const base = { id, name, noCoordinates: read.markets.filter((m) => !placed(m)).length };
     if (read.error) {
-      reports.push({ ...base, status: "failed", inRadius: 0, kept: 0, reason: read.error, hints: [] });
+      reports.push({
+        ...base,
+        status: "failed",
+        inRadius: 0,
+        kept: 0,
+        reason: read.error,
+        hints: [],
+        incomplete: false,
+      });
       failed.push(id);
       continue;
     }
@@ -342,6 +360,8 @@ export function buildOutcome(
       inRadius: hits.length,
       kept: kept.length,
       hints,
+      incomplete:
+        !!read.cut || hints.includes("townsOnly") || hints.includes("pinsMissing") || hints.includes("indexGaps"),
       ...(read.cutReason ? { reason: read.cutReason } : {}),
       ...(read.pinsMissing ? { pinsMissing: read.pinsMissing } : {}),
     });
@@ -359,6 +379,7 @@ export function buildOutcome(
       why: n.why,
       hints: [],
       noCoordinates: 0,
+      incomplete: false,
     });
   return { reports, found, failed, searched };
 }

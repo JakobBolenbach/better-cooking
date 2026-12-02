@@ -168,12 +168,18 @@ describe("search", () => {
     }
   });
 
-  it("a refusal of Penny fails Penny only; Kaufland is searched with the index of the other two lists, which know no Kaufland town here", async () => {
+  it("a refusal of Penny fails Penny; Kaufland, searched with a gap in the index, is cut: incomplete, rows stay, the reason is named", async () => {
     const { s, merges } = setup({ table: { "https://www.penny.de/.rest/market": refuse(403) } });
     const r = await s.search({ home: HOME, radius: 15, chains: ["penny", "kaufland"] });
     expect(r.reports.find((x) => x.id === "penny")).toMatchObject({ status: "failed", reason: "blocked" });
-    expect(r.reports.find((x) => x.id === "kaufland")).toMatchObject({ status: "none", hints: ["townsOnly"] });
-    expect(merges[0].failed).toEqual(["penny"]);
+    expect(r.reports.find((x) => x.id === "kaufland")).toMatchObject({
+      status: "none",
+      hints: ["townsOnly", "indexGaps", "cut"],
+      reason: "blocked",
+      incomplete: true,
+    });
+    // Nothing found and nothing searched completely: no write at all, the rows of earlier searches stay.
+    expect(merges).toEqual([]);
   });
 
   it("Kaufland whose index lists all failed is failed, not 'none'", async () => {
@@ -224,6 +230,26 @@ describe("search", () => {
       hints: ["pinsMissing", "cut"],
     });
     expect(down.merges[0]?.searched ?? []).not.toContain("globus");
+  });
+
+  it("Globus with all three index lists refused is failed, not 'none' (no centroid could be made); with one list gone it is cut and incomplete", async () => {
+    const blocked = {
+      "https://www.penny.de/.rest/market": refuse(403),
+      "https://www.aldi-nord.de/filialen-und-oeffnungszeiten.html": refuse(403),
+    };
+    const all = setup({ table: { ...blocked, "https://www.fristo.de/angebote-maerkte/marktfinder/": refuse(403) } });
+    const r = await all.s.search({ home: HOME, radius: 15, chains: ["globus"] });
+    expect(r.reports.find((x) => x.id === "globus")).toMatchObject({ status: "failed", reason: "blocked" });
+    expect(all.merges[0]?.searched ?? []).not.toContain("globus");
+    expect(all.merges[0]?.failed ?? ["globus"]).toContain("globus");
+
+    const some = setup({ table: blocked });
+    const p = await some.s.search({ home: HOME, radius: 15, chains: ["globus"] });
+    const g = p.reports.find((x) => x.id === "globus")!;
+    expect(g.incomplete).toBe(true);
+    expect(g.hints).toContain("indexGaps");
+    expect(g.reason).toBe("blocked");
+    expect(some.merges[0]?.searched ?? []).not.toContain("globus");
   });
 
   it("a slow Overpass (a timeout) ends only the Aldi Süd search; the Photon pins of Globus still work", async () => {

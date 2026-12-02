@@ -109,7 +109,7 @@ console.log(`timings per chain: ${steps.join(", ")}`);
 for (const r of result.reports)
   console.log(
     `  ${r.name.padEnd(10)} ${r.status.padEnd(13)} inRadius=${r.inRadius} kept=${r.kept}` +
-      `${r.reason ? ` reason=${r.reason}` : ""}${r.why ? ` why=${r.why}` : ""}${r.hints.length ? ` hints=${r.hints.join("+")}` : ""}` +
+      `${r.reason ? ` reason=${r.reason}` : ""}${r.incomplete ? " incomplete" : ""}${r.why ? ` why=${r.why}` : ""}${r.hints.length ? ` hints=${r.hints.join("+")}` : ""}` +
       `${r.noCoordinates ? ` noCoords=${r.noCoordinates}` : ""}${r.pinsMissing ? ` pinsMissing=${r.pinsMissing}` : ""}`,
   );
 if (result.merge) console.log("merge counts:", JSON.stringify(result.merge.result.counts));
@@ -144,29 +144,51 @@ if (process.env.COVERAGE === "1") {
   report("Penny", [lists.penny]);
   report("Penny + Aldi Nord", [lists.penny, lists.nord]);
   report("Penny + Aldi Nord + Fristo", [lists.penny, lists.nord, lists.fristo]);
-  // Ground truth: a random sample of store files; a search around each store (radius 15, reach +5) must have its town in the index.
+  // Ground truth: a random sample of store files. A real search starts 5-15 km from a store, at a place rounded to 2 decimals, and reads the
+  // files of the towns of the index (radius 15 + 5 km reach, nearest town first, at most 40 files). The store counts as found when its file is
+  // among them. Three random places per store (bearing and distance 5-15 km); the old measure (the search starts at the store itself, whose own
+  // town is then first) is printed beside it: it is an upper bound.
   const pick = [...stores].sort(() => Math.random() - 0.5).slice(0, sample);
   const all = [...lists.penny, ...lists.nord, ...lists.fristo];
-  let hit = 0;
-  let pennyOnly = 0;
-  let tried = 0;
+  const away = (from) => {
+    const km = 5 + Math.random() * 10;
+    const a = Math.random() * 2 * Math.PI;
+    const lat = from.lat + (km * Math.cos(a)) / 111.19;
+    const lng = from.lng + (km * Math.sin(a)) / (111.19 * Math.cos((from.lat * Math.PI) / 180));
+    return { lat: Math.round(lat * 100) / 100, lng: Math.round(lng * 100) / 100 };
+  };
+  const tally = () => ({ n: 0, hit: 0, pennyOnly: 0 });
+  const offset = tally();
+  const atStore = tally();
   const missed = [];
+  const reaches = (ls, home, id) =>
+    lib.kauflandCandidates(stores, lib.townIndex([ls], home, 20), 40).some((c) => c.id === id);
+  let tried = 0;
   for (const s of pick) {
     const r = await lib.readKauflandStores([s.id], get.get);
     const m = r.markets[0];
     if (!m || m.lat === undefined) continue;
     tried++;
-    const home = { lat: m.lat, lng: m.lon };
-    const reaches = (ls) =>
-      lib.kauflandCandidates(stores, lib.townIndex([ls], home, 20), 40).some((c) => c.id === s.id);
-    if (reaches(all)) hit++;
-    else missed.push(`${s.slug} (${m.town})`);
-    if (reaches(lists.penny)) pennyOnly++;
+    const store = { lat: m.lat, lng: m.lon };
+    const homes = [store, away(store), away(store), away(store)];
+    homes.forEach((home, i) => {
+      const t = i === 0 ? atStore : offset;
+      t.n++;
+      if (reaches(all, home, s.id)) t.hit++;
+      else if (i > 0) missed.push(`${s.slug} (${m.town})`);
+      if (reaches(lists.penny, home, s.id)) t.pennyOnly++;
+    });
   }
+  const pct = (t) =>
+    `${t.hit} of ${t.n} (${((100 * t.hit) / t.n).toFixed(1)} %) with the combined index, ${t.pennyOnly} (${((100 * t.pennyOnly) / t.n).toFixed(1)} %) with Penny alone`;
+  console.log(`  ground truth over ${tried} sampled stores, radius 15 + 5 km reach, 40 files:`);
+  console.log(`    places 5-15 km away, rounded to 2 decimals: ${pct(offset)}`);
+  console.log(`    search starting at the store itself (upper bound): ${pct(atStore)}`);
+  if (missed.length) console.log(`    missed (away): ${[...new Set(missed)].join(", ")}`);
+  const dist = all.map((m) => m.town).filter((t) => t && /[-/(]/.test(t));
   console.log(
-    `  ground truth (search around each of ${tried} sampled stores, radius 15 + 5 km): found ${hit} of ${tried} with the combined index, ${pennyOnly} with Penny alone`,
+    `  towns of the index lists written with a district or bracket: ${dist.length} of ${all.length}, e.g. ${dist.slice(0, 5).join(" | ")}`,
   );
-  if (missed.length) console.log(`  missed: ${missed.join(", ")}`);
 }
 
 if (process.env.GLOBUS === "1") {

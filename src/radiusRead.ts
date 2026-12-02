@@ -5,7 +5,7 @@
 // index even when those chains are not ticked (nothing personal is sent; the place stays on the device). Globus has no coordinates in any page:
 // the centroid of the store's postcode from the lists is the pre-filter, then one Photon request per store inside (at most five, a pin kept in the
 // stops table or in the session is not asked again). Aldi Süd comes from one Overpass query, best effort. A reader never throws for one chain's
-// failure: it gives a `ChainRead` with the reason. Lidl (the town payload with its `offerRegion`, #309) is not read yet: its reader is added with that PR.
+// failure: it gives a `ChainRead` with the reason. Lidl is read through the town payloads of the nearest index towns.
 // Tests: tests/radiusRead.test.ts.
 
 import { findAldiSuedStores } from "./chains/aldiSuedStores";
@@ -21,6 +21,7 @@ import { FetchFailure, type ChainId, type Get, type Market } from "./chains/type
 import { pinOf } from "./geocode";
 import type { PriceGet } from "./priceFetch";
 import {
+  GLOBUS_MARGIN_KM,
   MAX_GLOBUS_PINS,
   MAX_KAUFLAND_FILES,
   KAUFLAND_REACH_KM,
@@ -43,7 +44,11 @@ import type { Stop } from "./stops";
 /** What the session remembers of the lists, and for how long. */
 export const CACHE_MS = 30 * 60_000;
 
-/** The lists read in this session. In memory only; also the source of the offline fallback of the geocoding (src/geocode.ts `postcodeCentroid`). */
+/**
+ * The lists read in this session. In memory only; also the source of the offline fallback of the geocoding (src/geocode.ts `postcodeCentroid`).
+ * Only a radius search fills it, and a search needs a place already: the fallback helps when the place is changed within 30 minutes of a search,
+ * not when it is saved for the first time (the lists of "Find stores" are not shared with it; ADR 0012 D3 says so).
+ */
 export class RadiusCache {
   private lists = new Map<string, { at: number; markets: Market[] }>();
   private slugs: { at: number; stores: StoreSlug[] } | undefined;
@@ -226,7 +231,14 @@ export class RadiusReader {
     const markets = wanted.map((s) => cache.store(s.id)).filter((m): m is Market => !!m);
     const hints: Hint[] = ["townsOnly"];
     if (kauflandCandidates(slugs, towns, Infinity).length > MAX_KAUFLAND_FILES) hints.push("capped");
-    return { markets, ...(cut ? { cut } : {}), hints };
+    // A list of the index that failed leaves towns out: the result is cut (rows of earlier searches stay) and says why.
+    if (first) hints.push("indexGaps");
+    return {
+      markets,
+      ...(cut || first ? { cut: true } : {}),
+      ...(first ? { cutReason: failReason(first) } : {}),
+      hints,
+    };
   }
 
   /**
@@ -266,39 +278,62 @@ export class RadiusReader {
     const hints: Hint[] = ["townsOnly"];
     if (more) hints.push("capped");
     if (ctx.radius > LIDL_REACH_KM) hints.push("reach");
-    return { markets: [...markets.values()], ...(cut ? { cut } : {}), hints };
+    if (first) hints.push("indexGaps");
+    return {
+      markets: [...markets.values()],
+      ...(cut || first ? { cut: true } : {}),
+      ...(first ? { cutReason: failReason(first) } : {}),
+      hints,
+    };
   }
 
+  /**
+   * Globus (ADR D5): no store has coordinates in any page. The pre-filter is the postcode centroid taken from the index lists; without any of them
+   * nothing can be placed, which is the failure of those lists, never "no store". A store without a centroid, a list of the index that failed, a
+   * Photon failure or no fitting hit leaves a position missing: the result is cut (rows stay) and counts them in `pinsMissing`.
+   */
   private async globus(): Promise<ChainRead> {
-    const { lists } = await this.indexLists();
+    const { lists, first } = await this.indexLists();
+    if (!lists.length) throw first;
     const all = await this.list("globus");
-    const { near } = globusPrefilter(all, this.ctx.home, this.ctx.radius, centroids(lists));
+    const c = centroids(lists);
+    const { near, unplaced } = globusPrefilter(all, this.ctx.home, this.ctx.radius, c);
     const known = new Map<string, LatLng>();
     for (const s of this.ctx.known)
       if (s.chainId === "globus" && s.id && s.lat !== undefined && s.lng !== undefined)
         known.set(s.id, { lat: s.lat, lng: s.lng });
     const markets: Market[] = [];
     let pins = 0;
-    let missing = 0;
+    let missing = unplaced;
     let stop = false;
-    let cutReason: FailReason | undefined;
+    let cutReason: FailReason | undefined = first ? failReason(first) : undefined;
     for (const m of near) {
       let p: LatLng | null | undefined = known.get(m.id) ?? this.ctx.cache.pin(m.id);
       if (p === undefined && !stop && pins < MAX_GLOBUS_PINS) {
         try {
-          p = (await pinOf(addressOf(m), this.ctx.photon.get)) ?? null;
+          const check = { zip: m.zip ?? "", centroid: c.zip.get(m.zip ?? ""), marginKm: GLOBUS_MARGIN_KM };
+          p = (await pinOf(addressOf(m), this.ctx.photon.get, check)) ?? null;
           pins++;
           this.ctx.cache.setPin(m.id, p);
         } catch (e) {
           if (e instanceof FetchFailure && e.kind === "cancelled") throw e;
           stop = true;
-          cutReason = failReason(e);
+          cutReason ??= failReason(e);
         }
       }
       if (p) markets.push({ ...m, lat: p.lat, lon: p.lng });
       else missing++;
     }
-    if (!missing) return { markets };
-    return { markets, hints: ["pinsMissing"], pinsMissing: missing, cut: true, ...(cutReason ? { cutReason } : {}) };
+    const hints: Hint[] = [];
+    if (first) hints.push("indexGaps");
+    if (missing) hints.push("pinsMissing");
+    if (!hints.length) return { markets };
+    return {
+      markets,
+      hints,
+      cut: true,
+      ...(missing ? { pinsMissing: missing } : {}),
+      ...(cutReason ? { cutReason } : {}),
+    };
   }
 }
