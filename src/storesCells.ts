@@ -2,6 +2,7 @@
 // language), table rows with escaped pipes, prices, distances, dates and the source with its "(app)" suffix. Pure, no Obsidian.
 // Used by src/storesNote.ts (reading) and src/storesEdit.ts (writing). Tested in tests/storesNote.test.ts.
 
+import { chainOf } from "./chains";
 import { parseDateInput } from "./dates";
 import { decimalSeparator } from "./i18n";
 import { unescapeLead, unescapeTicks } from "./lineEscape";
@@ -101,16 +102,18 @@ const LABEL_LINE =
   /^\s*[-*]\s+(place|ort|distance|entfernung|tipp?|chain|kette|market|markt|region|prices|preise)\s*:\s*(.*?)\s*$/i;
 
 /**
- * What the plugin writes after the label of a fetched-prices line: the chain's slug, the market as "<id> · <label>", a region token with a
+ * What the plugin writes after the label of a fetched-prices line: the chain's slug (read in any case and with spaces: "Aldi Nord"; `chainOf` names the chain), the market as "<id> · <label>", a region token with a
  * digit, the one link to the store's prices note. A line with the same label and any other text ("- Prices: rather dear", "- Region: Tuscany")
  * is text of the user and no line of the plugin.
  */
-const OWNED_FORM: Record<"chain" | "market" | "region" | "prices", RegExp> = {
-  chain: /^[a-z0-9][a-z0-9-]{0,31}$/,
+const OWNED_FORM: Record<"market" | "region" | "prices", RegExp> = {
   market: /^[A-Za-z0-9][A-Za-z0-9_.-]{0,39}(?:\/[a-z0-9-]{1,60})? · \S.*$/,
   region: /^(?=[^\d]*\d)[A-Za-z0-9][A-Za-z0-9_.-]{0,39}$/,
   prices: /^\[\[[^[\]|\n]+\]\]$/,
 };
+/** A chain line: a slug ("aldi-nord", also one that is not built, "rewe"), or a chain's name as a person writes it ("Aldi Nord", "PENNY"). Other text ("not sure") is the user's. */
+const CHAIN_FORM = /^[a-z0-9][a-z0-9-]{0,31}$/;
+const isChainValue = (v: string): boolean => CHAIN_FORM.test(v) || chainOf(v) !== undefined;
 
 /**
  * A `- Place: …`, `- Distance: …`, `- Tip: …` line, or a `- Chain: …`, `- Market: …`, `- Region: …` or `- Prices: …` line in the form the plugin
@@ -121,6 +124,7 @@ export function readLabel(line: string): { kind: LabelKind; value: string } | un
   if (!m) return undefined;
   const kind = LABEL_KIND[m[1].toLowerCase()];
   const value = readCell(m[2]);
+  if (kind === "chain") return isChainValue(value) ? { kind, value } : undefined;
   const form = kind in OWNED_FORM ? OWNED_FORM[kind as keyof typeof OWNED_FORM] : undefined;
   return form && !form.test(value) ? undefined : { kind, value };
 }

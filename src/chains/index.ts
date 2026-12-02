@@ -1,6 +1,6 @@
 // The chains the plugin can fetch from (issue #238, ADR 0012): one registry for the fetch run and the store editor. A chain is named in the
-// Stores note by its slug (`- Chain: aldi-nord`, the form `readLabel` accepts); `chainOf` also reads the spellings a person might write
-// (case, spaces, a missing hyphen). A slug of a chain that is not built (rewe, dm ...) gives `undefined`: the store is "not available" and
+// Stores note by its slug (`- Chain: aldi-nord`, what the plugin writes); `readLabel` accepts letters, digits, spaces and hyphens, and `chainOf` reads
+// the spellings a person might write (case, spaces, a missing hyphen: "Aldi Nord", "PENNY"). The bare "aldi" is not one: Aldi Süd is another chain. A slug of a chain that is not built (rewe, dm ...) gives `undefined`: the store is "not available" and
 // its prices stay by hand. Pure, no Obsidian, no network. Tested in tests/chains/index.test.ts.
 
 import { aldiNord } from "./aldiNord";
@@ -16,7 +16,6 @@ const spelled = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]/g, "")
 
 const ALIASES: Record<string, ChainId> = {
   aldinord: "aldi-nord",
-  aldi: "aldi-nord",
   penny: "penny",
   pennymarkt: "penny",
   kaufland: "kaufland",

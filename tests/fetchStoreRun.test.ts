@@ -3,7 +3,9 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("obsidian", () => ({ requestUrl: vi.fn() }));
 
 import { FetchFailure, type ChainOutcome, type ChainSource } from "../src/chains/types";
-import { runStore } from "../src/fetchStoreRun";
+import { chainGet, runStore, type OffersRead } from "../src/fetchStoreRun";
+import type { StorePlan } from "../src/fetchPlan";
+import type { PriceGet, Transport } from "../src/priceFetch";
 import type { FetchResponse } from "../src/chains/types";
 
 const okOutcome = (note?: string): ChainOutcome => ({
@@ -31,6 +33,12 @@ function chain(over: Partial<ChainSource> = {}): ChainSource {
   };
 }
 const options = { today: "2026-12-02", stamp: "2026-12-02T10:00" };
+const noPage: Transport = async () => {
+  throw new Error("no request expected");
+};
+/** One store's run with a guarded fetch of its own (what the service shares per chain). */
+const go = (c: ChainSource, plan: StorePlan, transport: Transport = noPage, extra: object = {}) =>
+  runStore(c, null, plan, chainGet(c, transport), { ...options, ...extra });
 
 describe("runStore", () => {
   it("runs the offers and the regular prices with the plan's items", async () => {
@@ -42,12 +50,9 @@ describe("runStore", () => {
       },
     });
     const steps: string[] = [];
-    const r = await runStore(
-      c,
-      null,
-      { offers: true, wanted: [{ key: "milch", name: "Milch" }] },
-      { ...options, onStep: (s) => steps.push(s) },
-    );
+    const r = await go(c, { offers: true, wanted: [{ key: "milch", name: "Milch" }] }, noPage, {
+      onStep: (s: "offers" | "regular") => steps.push(s),
+    });
     expect(steps).toEqual(["offers", "regular"]);
     expect(seen).toEqual(["milch"]);
     expect(r.offers?.status).toBe("ok");
@@ -60,7 +65,7 @@ describe("runStore", () => {
         throw new Error("no");
       },
     });
-    const r = await runStore(c, null, { offers: false, wanted: [] }, options);
+    const r = await go(c, { offers: false, wanted: [] });
     expect(r.offers).toBeUndefined();
     expect(r.regular).toBeUndefined();
   });
@@ -76,15 +81,12 @@ describe("runStore", () => {
         return okOutcome();
       },
     });
-    const r = await runStore(
-      c,
-      null,
-      { offers: true, wanted: [{ key: "a", name: "A" }] },
-      {
-        ...options,
-        transport: async () => ({ status: 403, text: "no", headers: {}, bytes: 2 }),
-      },
-    );
+    const r = await go(c, { offers: true, wanted: [{ key: "a", name: "A" }] }, async () => ({
+      status: 403,
+      text: "no",
+      headers: {},
+      bytes: 2,
+    }));
     expect(r.offers?.status).toBe("blocked");
     expect(regular).toBe(0);
     expect(r.regular).toBeUndefined();
@@ -96,35 +98,63 @@ describe("runStore", () => {
         throw new Error("bug");
       },
     });
-    expect((await runStore(boom, null, { offers: true, wanted: [] }, options)).offers?.status).toBe("error");
+    expect((await go(boom, { offers: true, wanted: [] })).offers?.status).toBe("error");
     const off = chain({
       fetchOffers: async () => {
         throw new FetchFailure("offline", "x");
       },
     });
-    expect((await runStore(off, null, { offers: true, wanted: [] }, options)).offers?.status).toBe("offline");
+    expect((await go(off, { offers: true, wanted: [] })).offers?.status).toBe("offline");
   });
   it("offers and regular prices share one guarded fetch, and the caller can cancel it", async () => {
-    let cancel: (() => void) | undefined;
+    let get: PriceGet | undefined;
     const c = chain({
-      fetchOffers: async (_m, get) => {
-        await get("https://www.aldi-nord.de/angebote.html");
-        cancel?.();
-        await get("https://www.aldi-nord.de/more");
+      fetchOffers: async (_m, g) => {
+        await g("https://www.aldi-nord.de/angebote.html");
+        get?.cancel();
+        await g("https://www.aldi-nord.de/more");
         return okOutcome();
       },
     });
-    const r = await runStore(
-      c,
-      null,
-      { offers: true, wanted: [] },
-      {
-        ...options,
-        transport: async () => page(),
-        onGet: (g) => (cancel = () => g.cancel()),
-      },
-    );
+    get = chainGet(c, async () => page());
+    const r = await runStore(c, null, { offers: true, wanted: [] }, get, options);
     expect(r.offers?.status).toBe("partial");
+  });
+  it("two stores of one chain share the fetch: after a refusal the second store sends no request", async () => {
+    let asked = 0;
+    const c = chain({
+      fetchOffers: async (_m, get) => {
+        await get("https://www.aldi-nord.de/angebote.html");
+        return okOutcome();
+      },
+    });
+    const get = chainGet(c, async () => {
+      asked++;
+      return { status: 403, text: "no", headers: {}, bytes: 2 };
+    });
+    const first = await runStore(c, null, { offers: true, wanted: [] }, get, options);
+    const second = await runStore(c, null, { offers: true, wanted: [] }, get, options);
+    expect(first.offers?.status).toBe("blocked");
+    expect(second.offers?.status).toBe("blocked");
+    expect(asked).toBe(1);
+  });
+  it("the offers of a market are read once per run (two stores of a chain without a market)", async () => {
+    let read = 0;
+    const c = chain({
+      fetchOffers: async () => {
+        read++;
+        return okOutcome();
+      },
+    });
+    const get = chainGet(c, noPage);
+    const offerCache = new Map<string, OffersRead>();
+    const steps: string[] = [];
+    const extra = { ...options, offerCache, onStep: (s: string) => steps.push(s) };
+    const a = await runStore(c, null, { offers: true, wanted: [] }, get, extra);
+    const b = await runStore(c, null, { offers: true, wanted: [] }, get, extra);
+    expect(read).toBe(1);
+    expect(b.offers).toBe(a.offers);
+    expect(steps).toEqual(["offers"]);
   });
   it("refuses an address that is not on the chain's host", async () => {
     const c = chain({
@@ -133,7 +163,7 @@ describe("runStore", () => {
         return okOutcome();
       },
     });
-    const r = await runStore(c, null, { offers: true, wanted: [] }, { ...options, transport: async () => page() });
+    const r = await go(c, { offers: true, wanted: [] }, async () => page());
     expect(r.offers?.status).toBe("error");
   });
 });

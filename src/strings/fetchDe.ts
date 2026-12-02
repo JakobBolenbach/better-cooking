@@ -35,6 +35,7 @@ export const fetchDe = {
   fetchNoFetchable:
     "Bei den Läden mit Kette fehlt noch ein Markt, oder Better Cooking kennt die Kette nicht. Die Preise dort kommen von Hand.",
   fetchMissingFor: "Noch keine Preise für {stores}",
+  fetchDamagedFor: "Die Preise für {stores} sind beschädigt, „Preise holen“ schreibt sie neu.",
   fetchNoChain: "Gib einem Laden unter „Läden & Preise“ eine Kette, dann kann Better Cooking seine Preise holen.",
   fetchConfirmTitle: "Preise aus dem Netz holen?",
   fetchConfirmIntro:
@@ -43,7 +44,7 @@ export const fetchDe = {
   fetchConfirmSent:
     "Gesendet wird nur die Adresse der Seite: bei Penny Region und Woche, bei Kaufland die Markt-Nummer, bei Globus Markt und der Name einer Zutat, bei Aldi Nord nichts davon. Keine Cookies, keine Konten.",
   fetchConfirmSize:
-    "Datenmenge (gelesene Seiten, ohne Kompression): Angebote etwa 1–4 MB je Laden und Woche, Normalpreise etwa 0,2–2 MB je Laden, höchstens etwa 12 MB je Tipp. Im Mobilnetz zählt das mit.",
+    "Datenmenge (gelesene Seiten, ohne Kompression): Angebote etwa 1–4 MB je Laden und Woche, Normalpreise etwa 0,2–2 MB je Laden, bei vielen Artikeln auf der Liste etwa 12 MB je Laden; bei mehreren Läden zählt es zusammen. Im Mobilnetz zählt das mit.",
   fetchConfirmYes: "Verstanden, Preise holen",
   fetchConfirmNo: "Nicht jetzt",
 };

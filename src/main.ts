@@ -161,6 +161,7 @@ export default class BetterCookingPlugin extends Plugin {
     void this.keepAwake(false);
     this.timers.stop();
     this.improve.stop();
+    this.priceFetch.stop();
   }
 
   /** Opens the view; `start` is what to show (it reaches the view before it loads, see src/openRequest.ts). */

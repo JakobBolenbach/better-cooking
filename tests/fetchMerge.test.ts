@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { chainOf } from "../src/chains";
 import type { ChainOutcome, FetchedProduct } from "../src/chains/types";
-import { combine, mergeRun, worthWriting, type StoreRun } from "../src/fetchMerge";
+import { combine, currentCatalog, mergeRun, worthWriting, type StoreRun } from "../src/fetchMerge";
+import { offersFresh, planStore } from "../src/fetchPlan";
 import { parseCatalog } from "../src/priceCatalog";
 import { formatCatalog } from "../src/priceCatalogWrite";
 
@@ -227,14 +228,23 @@ describe("regular prices", () => {
     const c = read(write(base, run({ regular: outcome({ products: [bad] }), wanted })).text);
     expect(c.regular).toEqual([]);
   });
-  it("a refusal in the regular run records blocked and keeps the offers it did get", () => {
+  it("a refusal in the regular run records blocked and writes no rows at all, not even the offers that worked (ADR Errors)", () => {
+    const before = write("", run({ offers: outcome({ products: many(6), week: WEEK }) })).text;
     const m = write(
-      "",
-      run({ offers: outcome({ products: many(6), week: WEEK }), regular: outcome({ status: "blocked" }), wanted }),
+      before,
+      run({
+        today: "2026-12-09",
+        offers: outcome({ products: many(8).map((p) => ({ ...p, id: `n${p.id}` })), week: WEEK }),
+        regular: outcome({ status: "blocked" }),
+        wanted,
+      }),
     );
     expect(m.m.entry.outcome.status).toBe("blocked");
-    expect(read(m.text).offers).toHaveLength(6);
-    expect(read(m.text).header.attempt?.result).toBe("blocked");
+    expect(m.m.entry).toMatchObject({ offers: 0, regular: 0 });
+    const c = read(m.text);
+    expect(c.offers.map((o) => o.id)).toEqual(read(before).offers.map((o) => o.id));
+    expect(c.header.attempt).toEqual({ day: "2026-12-09", result: "blocked" });
+    expect(c.header.fetched).toBe(`${TODAY}T14:05`);
   });
   it("an offer id and a regular id of the same article do not collide", () => {
     const c = read(
@@ -279,5 +289,96 @@ describe("another store, a damaged note, a foreign one", () => {
     expect(combine(["ok", "partial"])).toBe("partial");
     expect(combine([undefined, "ok"])).toBe("ok");
     expect(combine(["offline", "changed"])).toBe("changed");
+  });
+});
+
+describe("a cut or partial offers result", () => {
+  const first = write("", run({ offers: outcome({ products: many(6), week: WEEK }) })).text;
+  const NEXT = { from: "2026-12-07", until: "2026-12-13" };
+  const cut = (n: number, over: Partial<StoreRun> = {}) =>
+    run({
+      today: "2026-12-08",
+      stamp: "2026-12-08T09:00",
+      offers: outcome({
+        status: "partial",
+        products: many(n).map((p) => ({ ...p, id: `c${p.id}`, from: NEXT.from, until: NEXT.until })),
+        week: NEXT,
+      }),
+      offersCut: true,
+      ...over,
+    });
+  it("a cut result with a few rows is used, but not written as a fetch: the next tap reads the offers again", () => {
+    const after = read(write(first, cut(2)).text);
+    expect(after.offers).toHaveLength(2);
+    expect(after.header.week).toEqual(NEXT);
+    expect(after.header.fetched).toBeUndefined();
+    expect(offersFresh(after.header, "2026-12-08")).toBe(false);
+    expect(planStore(aldi, after, [], "2026-12-08").offers).toBe(true);
+  });
+  it("a cut result without rows plus regular rows leaves the offers and their header alone", () => {
+    const m = write(
+      first,
+      cut(0, {
+        regular: outcome({ products: [regular("1", 1.5, "/p/z1")] }),
+        wanted: [{ key: "z", name: "Zwiebeln" }],
+      }),
+    );
+    const c = read(m.text);
+    expect(c.offers.map((o) => o.id)).toEqual(read(first).offers.map((o) => o.id));
+    expect(c.header).toMatchObject({ fetched: `${TODAY}T14:05`, week: WEEK, baseline: 6 });
+    expect(c.regular.map((r) => r.id)).toEqual(["r-1"]);
+    expect(m.m.entry.offers).toBe(0);
+  });
+  it("a cut result never replaces offers that are still fresh (fetch again, then cancel)", () => {
+    const fresh = run({ today: "2026-12-02" });
+    const m = write(first, {
+      ...fresh,
+      offers: outcome({ status: "partial", products: many(2), week: WEEK }),
+      offersCut: true,
+    });
+    expect(read(m.text).offers).toHaveLength(6);
+  });
+  it("a partial result for another reason (a page that was not read, a note) is a fetch like an ok one", () => {
+    const m = write("", run({ offers: outcome({ status: "partial", products: many(6), week: WEEK, note: "x" }) }));
+    expect(read(m.text).header.fetched).toBe(`${TODAY}T14:05`);
+  });
+});
+
+describe("a market with another region", () => {
+  const penny = chainOf("penny")!;
+  const at = (region: string, over: Partial<StoreRun> = {}) =>
+    run({ chain: penny, market: { chain: "penny", id: "m1", label: "x", region }, ...over });
+  const earlier = (): FetchedProduct => ({ ...offer("e1", 1), earlier: 2 });
+  it("keeps the regular and earlier rows and the misses, and starts the offers anew", () => {
+    const a = write(
+      "",
+      at("3321", {
+        offers: outcome({ products: [...many(5), earlier()], week: WEEK }),
+        regular: outcome({ products: [regular("1", 1.5, "/p/z1")], misses: ["milch"] }),
+        wanted: [
+          { key: "z", name: "Zwiebeln" },
+          { key: "milch", name: "Milch" },
+        ],
+      }),
+    ).text;
+    expect(
+      read(a)
+        .regular.map((r) => r.id)
+        .sort(),
+    ).toEqual(["e-e1", "r-1"]);
+    const b = write(a, at("4410", { today: "2026-12-03", regular: outcome({ status: "blocked" }) }));
+    const c = read(b.text);
+    expect(c.regular.map((r) => r.id).sort()).toEqual(["e-e1", "r-1"]);
+    expect(c.header).toMatchObject({ market: "m1", region: "4410", misses: [{ key: "milch", day: TODAY }] });
+    expect(c.header.fetched).toBeUndefined();
+    expect(c.offers).toEqual([]);
+    const fresh = write(a, at("4410", { offers: outcome({ products: many(5), week: WEEK }) }));
+    expect(read(fresh.text).header.baseline).toBe(5);
+  });
+  it("another market id or another chain still starts again", () => {
+    const a = write("", at("3321", { offers: outcome({ products: many(5), week: WEEK }) })).text;
+    const m2 = run({ chain: penny, market: { chain: "penny", id: "m2", label: "y", region: "3321" } });
+    expect(currentCatalog(a, penny, m2.market)).toBeUndefined();
+    expect(currentCatalog(a, aldi, null)).toBeUndefined();
   });
 });

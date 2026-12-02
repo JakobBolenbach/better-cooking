@@ -1,6 +1,6 @@
 // Building blocks of the forms of the page "Stores & prices" (issue #238): a labelled text field with its hint or error, the buttons, the
 // question before a store is removed, and the select for the source. Part of the UI from src/ui/storesPage.tsx (Preact).
-import { CHAINS } from "../chains";
+import { CHAINS, chainOf } from "../chains";
 import { SOURCES } from "../storesCells";
 import type { Key } from "../i18n";
 import { tr } from "../i18n";
@@ -123,7 +123,7 @@ export function SourceSelect(p: { value: string; onChange: (v: string) => void }
  */
 export function ChainSelect(p: { value: string; onChange: (v: string) => void }) {
   const open = CHAINS.filter((c) => !c.needsMarket).map((c) => ({ id: c.id, name: c.name }));
-  const known = CHAINS.find((c) => c.id === p.value);
+  const known = chainOf(p.value);
   const shown =
     !p.value || open.some((c) => c.id === p.value) ? open : [...open, { id: p.value, name: known?.name ?? p.value }];
   return (

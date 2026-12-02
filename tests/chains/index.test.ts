@@ -11,6 +11,7 @@ describe("chain registry", () => {
     expect(chainOf("ALDI-NORD")?.id).toBe("aldi-nord");
     expect(chainOf("aldinord")?.id).toBe("aldi-nord");
     expect(chainOf(" Penny ")?.id).toBe("penny");
+    expect(chainOf("aldi")).toBeUndefined();
   });
   it("gives nothing for a chain that is not built or no value", () => {
     expect(chainOf("rewe")).toBeUndefined();

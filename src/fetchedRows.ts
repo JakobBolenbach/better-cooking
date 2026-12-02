@@ -40,8 +40,6 @@ import { baseUnit } from "./units";
 /** What the plan knows of a store's prices note: readable, or damaged (it is ignored until the next fetch rewrites it). */
 export interface StoreFetch {
   state: "ok" | "damaged";
-  /** Every offer in the note is from a week that has passed (and no preview week covers today). */
-  offersOld: boolean;
 }
 
 export interface FetchedInput {
@@ -149,17 +147,11 @@ function usableEntries(c: PriceCatalog, store: string, today: string, includeApp
 }
 
 /** The state of a note for the plan: readable, damaged (our note, but it breaks an invariant), or nothing the plan reads. */
-export function readCatalog(text: string | undefined, today: string): { catalog?: PriceCatalog; state?: StoreFetch } {
+export function readCatalog(text: string | undefined): { catalog?: PriceCatalog; state?: StoreFetch } {
   if (!text?.trim()) return {};
   const read = parseCatalog(text);
-  if (!read.ok) return isCatalogText(text) ? { state: { state: "damaged", offersOld: false } } : {};
-  const { week, preview } = read.catalog.header;
-  const last = [week?.until, preview?.until]
-    .filter((d): d is string => !!d)
-    .sort()
-    .at(-1);
-  const old = !!last && (isoDay(last) ?? 0) < (isoDay(today) ?? 0);
-  return { catalog: read.catalog, state: { state: "ok", offersOld: old } };
+  if (!read.ok) return isCatalogText(text) ? { state: { state: "damaged" } } : {};
+  return { catalog: read.catalog, state: { state: "ok" } };
 }
 
 /** The hand row is not newer than the fetched price, or its brand is not the one of the fetched row. */
@@ -264,7 +256,7 @@ export function fetchedRows(input: FetchedInput): FetchedResult {
   const out: FetchedResult = { rows: [], superseded: new Set(), retagged: new Map(), stores: {} };
   const gone: Gone = new Map();
   for (const store of input.stores) {
-    const { catalog, state } = readCatalog(input.catalogs[store.id], input.today);
+    const { catalog, state } = readCatalog(input.catalogs[store.id]);
     if (state) out.stores[store.id] = state;
     if (!catalog) continue;
     const entries = usableEntries(catalog, store.id, input.today, input.includeAppOnly !== false);

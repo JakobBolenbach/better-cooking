@@ -4,7 +4,7 @@
 
 import { newWeekSince, offersFresh, pausedUntil, targetOf } from "./fetchPlan";
 import { locale, type Lang } from "./i18n";
-import { parseCatalog, type DayRange } from "./priceCatalog";
+import { isCatalogText, parseCatalog, type DayRange } from "./priceCatalog";
 import { parseStoresNote } from "./storesNote";
 
 export interface BarModel {
@@ -12,8 +12,10 @@ export interface BarModel {
   fetchable: number;
   /** Stores with a `- Chain:` line, fetchable or not. */
   withChain: number;
-  /** Fetchable stores that have no readable prices note (none, or damaged). */
+  /** Fetchable stores that have no prices note (or one that is not ours). */
   missing: string[];
+  /** Fetchable stores whose prices note is ours but damaged (a fetch rewrites it). The plan says the same for them. */
+  damaged: string[];
   /** The offers of a fetchable store are from a past week: that week, and the first day after it. */
   stale?: { week: DayRange; since: string };
   /** Offers are not fresh but there is no week to name (a note with only an attempt). */
@@ -25,7 +27,14 @@ export interface BarModel {
 /** The bar's model for a Stores note and the texts of the prices notes (store id to text). */
 export function barModel(storesText: string, catalogs: Record<string, string | undefined>, today: string): BarModel {
   const stores = parseStoresNote(storesText).stores.filter((s) => s.chain);
-  const model: BarModel = { fetchable: 0, withChain: stores.length, missing: [], staleNoWeek: false, paused: [] };
+  const model: BarModel = {
+    fetchable: 0,
+    withChain: stores.length,
+    missing: [],
+    damaged: [],
+    staleNoWeek: false,
+    paused: [],
+  };
   for (const s of stores) {
     const t = targetOf(s);
     if (t?.kind !== "ready") continue;
@@ -33,7 +42,7 @@ export function barModel(storesText: string, catalogs: Record<string, string | u
     const text = catalogs[s.id];
     const read = text?.trim() ? parseCatalog(text) : undefined;
     if (!read?.ok) {
-      model.missing.push(s.name);
+      (text && read && isCatalogText(text) ? model.damaged : model.missing).push(s.name);
       continue;
     }
     const header = read.catalog.header;
@@ -48,7 +57,8 @@ export function barModel(storesText: string, catalogs: Record<string, string | u
 }
 
 /** Is something missing or stale (the button is the main action)? */
-export const needsFetch = (m: BarModel): boolean => m.missing.length > 0 || !!m.stale || m.staleNoWeek;
+export const needsFetch = (m: BarModel): boolean =>
+  m.missing.length > 0 || m.damaged.length > 0 || !!m.stale || m.staleNoWeek;
 
 /** A day as the bar writes it: "30.11." / "30 Nov". */
 export function shortDay(iso: string, lang: Lang): string {

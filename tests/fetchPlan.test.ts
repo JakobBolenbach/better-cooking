@@ -42,6 +42,12 @@ describe("targetOf", () => {
     const t = targetOf(store("## Aldi\n- Chain: aldi-nord\n"));
     expect(t).toMatchObject({ kind: "ready", market: null });
   });
+  it("a chain written as a person would (case, space) is the chain; 'aldi' alone and an unbuilt chain are unknown", () => {
+    expect(targetOf(store("## A\n- Chain: Aldi Nord\n"))).toMatchObject({ kind: "ready", market: null });
+    expect(targetOf(store("## P\n- Chain: PENNY\n"))).toMatchObject({ kind: "noMarket" });
+    expect(targetOf(store("## A\n- Chain: aldi\n"))).toEqual({ kind: "unknown", slug: "aldi" });
+    expect(targetOf(store("## R\n- Chain: rewe\n"))).toEqual({ kind: "unknown", slug: "rewe" });
+  });
   it("a chain that needs a market without one is noMarket, with one it is ready with id, label and region", () => {
     expect(targetOf(store("## Penny\n- Chain: penny\n"))).toMatchObject({ kind: "noMarket" });
     const t = targetOf(store("## Penny\n- Chain: penny\n- Market: 12345 · Penny, Hauptstr. 1, Köln\n- Region: 3321\n"));
@@ -146,12 +152,26 @@ describe("regular prices that are due", () => {
     const due = dueItems(items, { header: header(), regular: rows }, "2026-12-02");
     expect(due[0].pages).toHaveLength(3);
   });
+  it("a refused product (no, ai-no) makes the item due and gives no page; a refusal at another store does not count", () => {
+    const c = { header: header(), regular: [row("Zwiebeln rot", "2026-12-01")] };
+    const no = (choice: "no" | "ai-no", store = "Aldi") => [
+      { item: "Zwiebeln", store, product: "Zwiebeln rot", choice },
+    ];
+    for (const choice of ["no", "ai-no"] as const) {
+      const due = dueItems(items, c, "2026-12-02", { choices: no(choice), store: "Aldi" });
+      expect(due.find((i) => i.key === "zwiebeln")).toEqual({ key: "zwiebeln", name: "Zwiebeln" });
+    }
+    const other = dueItems(items, c, "2026-12-02", { choices: no("no", "Penny"), store: "Aldi" });
+    expect(other.map((i) => i.key)).toEqual(["milch"]);
+    const yes = [{ item: "Zwiebeln", store: "Aldi", product: "Zwiebeln rot", choice: "yes" as const }];
+    expect(dueItems(items, c, "2026-12-02", { choices: yes, store: "Aldi" }).map((i) => i.key)).toEqual(["milch"]);
+  });
   it("force ignores freshness and misses", () => {
     const c = {
       header: header({ misses: [{ key: "milch", day: "2026-12-01" }] }),
       regular: [row("Zwiebeln rot", "2026-12-01")],
     };
-    expect(dueItems(items, c, "2026-12-02", true).map((i) => i.key)).toEqual(["zwiebeln", "milch"]);
+    expect(dueItems(items, c, "2026-12-02", { force: true }).map((i) => i.key)).toEqual(["zwiebeln", "milch"]);
   });
 });
 
@@ -168,6 +188,6 @@ describe("planStore", () => {
       regular: [row("Milch", "2026-12-01")],
     };
     expect(planStore(aldi, c, items, "2026-12-02")).toEqual({ offers: false, wanted: [] });
-    expect(planStore(aldi, c, items, "2026-12-02", true).offers).toBe(true);
+    expect(planStore(aldi, c, items, "2026-12-02", { force: true }).offers).toBe(true);
   });
 });

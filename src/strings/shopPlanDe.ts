@@ -83,5 +83,4 @@ export const shopPlanDe = {
   shopPlanAiNo: "KI: eher nicht passend",
   shopPlanNotThisFor: "Nicht dieses Produkt: {product}",
   shopPlanAlwaysFor: "Immer dieses Produkt: {product}",
-  shopPlanOffersOld: "Die Angebote für {stores} sind aus einer vergangenen Woche.",
 };

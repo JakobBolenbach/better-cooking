@@ -35,9 +35,11 @@ describe("the bar's model", () => {
     );
     expect(m.stale).toEqual({ week: { from: "2026-11-23", until: "2026-11-29" }, since: "2026-11-30" });
   });
-  it("a damaged note counts as missing", () => {
+  it("a damaged note is damaged, not missing (the plan says the same, so the bar names it apart)", () => {
     const damaged = note({ fetched: "2026-12-01" }).replace("offers: 0", "offers: 3");
-    expect(barModel(STORES, { aldi: damaged }, "2026-12-02").missing).toEqual(["Aldi"]);
+    const m = barModel(STORES, { aldi: damaged }, "2026-12-02");
+    expect(m).toMatchObject({ missing: [], damaged: ["Aldi"] });
+    expect(needsFetch(m)).toBe(true);
   });
   it("a refusal shows as paused", () => {
     const m = barModel(STORES, { aldi: note({ attempt: { day: "2026-12-01", result: "blocked" } }) }, "2026-12-02");

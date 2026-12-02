@@ -2,13 +2,16 @@
 // regular prices) and the note as it is now give the note to write. Offers are replaced as a whole when the fetch worked, regular rows are
 // merged by Id (the newest Seen wins, earlier rows stay, 180 days without a refresh drop a row), the struck-through "statt" price of an offer
 // becomes a row of Kind `earlier`, misses are remembered for 30 days, and the attempt with its result is always recorded. A refusal, a
-// changed page, no connection or an error writes no rows (the earlier ones stay); a result under 30 % of the last count is `changed`. A price
-// that is missing is never written as 0: a row without a plausible price is left out. Pure, no Obsidian, no network, no clock.
+// changed page, no connection or an error in ANY part of a run writes no rows at all, not even the part that worked (the earlier ones stay,
+// ADR "Errors"); a result under 30 % of the last count is `changed`. A partial offers result (a cancel, a limit) without rows replaces
+// nothing; with rows it replaces offers that are not fresh, but is not written as a fetch (no `fetched`), so the next tap reads the offers
+// again. A market that is the same but has another region (Penny's selling region changes) keeps the regular and earlier rows and starts the
+// offers anew. A price that is missing is never written as 0: a row without a plausible price is left out. Pure, no Obsidian, no network, no clock.
 // Tested in tests/fetchMerge.test.ts.
 
 import type { ChainOutcome, ChainSource, ChainStatus, FetchedProduct, Market, WantedItem } from "./chains/types";
 import { addDays } from "./dates";
-import { daysBetween, defaultWeek, fetchedDay, MISS_DAYS, ROW_KEEP_DAYS } from "./fetchPlan";
+import { daysBetween, defaultWeek, fetchedDay, MISS_DAYS, offersFresh, ROW_KEEP_DAYS } from "./fetchPlan";
 import { countCheck, usableBaseline, type RunEntry } from "./fetchStatus";
 import { packAmount } from "./packText";
 import {
@@ -34,6 +37,8 @@ export interface StoreRun {
   today: string;
   stamp: string;
   offers?: ChainOutcome;
+  /** A cancel, a limit, a timeout or a lost connection cut the reading of the offers (`partial` for another reason, a note on a page that was not read, is not a cut). */
+  offersCut?: boolean;
   regular?: ChainOutcome;
   /** The items regular prices were asked for. */
   wanted: WantedItem[];
@@ -47,6 +52,7 @@ export interface Merged {
   result: FetchResult;
 }
 
+const FAILING: ChainStatus[] = ["blocked", "changed", "error", "offline"];
 const WORST: ChainStatus[] = ["blocked", "changed", "error", "offline", "partial", "ok"];
 
 /** The status of a run with two parts: the worst of them (a refusal anywhere is `blocked`). */
@@ -147,16 +153,30 @@ export function previousCatalog(before: string): PriceCatalog | undefined {
   return { header: { chain: "", sources: [], misses: [] }, offers: [], regular: salvageRegular(before) };
 }
 
-/** The note as the run for this chain and market starts from it: the note of another chain, market or region is not kept, the run starts again. */
+/**
+ * The note as the run for this chain and market starts from it: the note of another chain or market is not kept, the run starts again. For
+ * the same market with another region (Penny moves a market to another selling region) the regular and earlier rows and the misses stay
+ * (they are the only source of Penny's regular prices and grow across weeks), the offers and what belongs to them are dropped.
+ */
 export function currentCatalog(before: string, chain: ChainSource, market: Market | null): PriceCatalog | undefined {
   const old = previousCatalog(before);
-  return old && sameStore(old.header, chain, market) ? old : undefined;
-}
-
-/** Does the chain, market and region of the note fit the store now? Rows of another one are not this store's. */
-function sameStore(h: CatalogHeader, chain: ChainSource, market: Market | null): boolean {
-  if (!h.chain) return true;
-  return h.chain === chain.id && (h.market ?? "") === (market?.id ?? "") && (h.region ?? "") === (market?.region ?? "");
+  const h = old?.header;
+  if (!old || !h?.chain) return old;
+  if (h.chain !== chain.id || (h.market ?? "") !== (market?.id ?? "")) return undefined;
+  if ((h.region ?? "") === (market?.region ?? "")) return old;
+  const { chain: id, market: marketId, attempt, parser, misses } = h;
+  return {
+    header: {
+      chain: id,
+      ...(marketId ? { market: marketId } : {}),
+      ...(attempt ? { attempt } : {}),
+      sources: [],
+      misses,
+      ...(parser ? { parser } : {}),
+    },
+    offers: [],
+    regular: old.regular,
+  };
 }
 
 function newOffers(r: StoreRun, prev: PriceCatalog | undefined): ChainOutcome | "changed" | undefined {
@@ -167,6 +187,9 @@ function newOffers(r: StoreRun, prev: PriceCatalog | undefined): ChainOutcome | 
     h?.fetched && h.baseline ? { count: h.baseline, day: fetchedDay(h) ?? r.today, parser: h.parser } : undefined;
   const week = o.week ?? defaultWeek(r.today);
   const count = o.products.filter((p) => offerRow(p, week)).length;
+  // A partial run without rows replaces nothing, and a cut one never replaces offers that are fresh.
+  if (o.status === "partial" && (count === 0 || (r.offersCut && prev && offersFresh(prev.header, r.today))))
+    return undefined;
   // A partial run (a limit, a cancel) has the rows it has: the share of the last count is only a test of a whole read.
   if (o.status === "ok" && countCheck(count, usableBaseline(last, r.today, r.chain.parser)) === "changed")
     return "changed";
@@ -193,11 +216,16 @@ function mergedRegular(prev: PriceCatalog | undefined, r: StoreRun, offers: Chai
 const note = (o: ChainOutcome | undefined): string[] => (o?.note ? [o.note] : []);
 
 /** The note to write for a run, built on `before` (the text in the note now, "" for none), and the line for the summary. */
-export function mergeRun(before: string, r: StoreRun): Merged {
-  const prev = currentCatalog(before, r.chain, r.market);
-  const checked = newOffers(r, prev);
-  const offers = checked === "changed" ? undefined : checked;
-  const status = combine([checked === "changed" ? "changed" : r.offers?.status, r.regular?.status]);
+export function mergeRun(before: string, run: StoreRun): Merged {
+  const prev = currentCatalog(before, run.chain, run.market);
+  const checked = newOffers(run, prev);
+  const status = combine([checked === "changed" ? "changed" : run.offers?.status, run.regular?.status]);
+  // A refusal, a changed page, no connection or an error anywhere in the run: no rows from any part of it.
+  const failed = FAILING.includes(status);
+  const r: StoreRun = failed ? { ...run, offers: undefined, regular: undefined, wanted: [] } : run;
+  const offers = failed || checked === "changed" ? undefined : checked;
+  // Offers that were cut are used but not written as a fetch (no `fetched`): the next tap reads them again.
+  const cut = offers?.status === "partial" && run.offersCut === true;
   const week = offers?.week ?? defaultWeek(r.today);
   const rows = offers ? offers.products.map((p) => offerRow(p, week)).filter((o): o is OfferRow => !!o) : [];
   const preview = new Set(offers ? offers.products.filter((p) => p.preview).map((p) => rowId("", p.id)) : []);
@@ -206,7 +234,8 @@ export function mergeRun(before: string, r: StoreRun): Merged {
     chain: r.chain.id,
     ...(r.market ? { market: r.market.id } : {}),
     ...(r.market?.region ? { region: r.market.region } : {}),
-    ...(offers ? { fetched: r.stamp, week } : h.fetched ? { fetched: h.fetched } : {}),
+    ...(offers && !cut ? { fetched: r.stamp } : !offers && h.fetched ? { fetched: h.fetched } : {}),
+    ...(offers ? { week } : {}),
     ...(offers ? {} : h.week ? { week: h.week } : {}),
     ...(offers ? optionalRange("preview", previewWeek(rows, preview, week)) : h.preview ? { preview: h.preview } : {}),
     attempt: { day: r.today, result: status === "partial" ? "ok" : status },
@@ -224,7 +253,7 @@ export function mergeRun(before: string, r: StoreRun): Merged {
   if (offers && offers.status === "ok") header.baseline = written.offers;
   const fetched =
     r.regular && accepted(r.regular) ? r.regular.products.filter((p) => regularRow(p, r.today)).length : 0;
-  const notes = [...note(r.offers), ...note(r.regular)];
+  const notes = [...note(run.offers), ...note(run.regular)];
   const had = (prev?.offers.length ?? 0) + (prev?.regular.length ?? 0) > 0;
   return {
     catalog,

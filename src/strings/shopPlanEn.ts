@@ -83,5 +83,4 @@ export const shopPlanEn: Record<keyof typeof shopPlanDe, string> = {
   shopPlanAiNo: "AI: poor match",
   shopPlanNotThisFor: "Not this product: {product}",
   shopPlanAlwaysFor: "Always this product: {product}",
-  shopPlanOffersOld: "The offers for {stores} are from a past week.",
 };

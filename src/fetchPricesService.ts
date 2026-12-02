@@ -15,13 +15,14 @@ import {
   type StoreProgress,
 } from "./fetchProgress";
 import type { RunEntry } from "./fetchStatus";
-import { runStore } from "./fetchStoreRun";
+import { chainGet, runStore, type OffersRead } from "./fetchStoreRun";
 import type { LocalStore } from "./localStore";
 import { todayIso } from "./parse";
 import { isCatalogText, parseCatalog } from "./priceCatalog";
 import type { CatalogWrite, PriceCatalogs } from "./priceCatalogService";
 import type { PriceGet, Transport } from "./priceFetch";
 import { shopItemsFromList } from "./shopPlanItems";
+import { parseProductChoices, type ProductChoice } from "./productChoices";
 import { parseStoresNote, type StoreInfo } from "./storesNote";
 
 /** What the service needs from the plugin. */
@@ -50,11 +51,25 @@ const skipped = (name: string, why: NonNullable<RunEntry["skipped"]>): RunEntry 
   skipped: why,
 });
 
+/** What the stores of one run share: the guarded fetch of each chain, the offers already read, the choices of the user, the settings of the tap. */
+interface RunContext {
+  storesText: string;
+  wanted: ReturnType<typeof wantedOf>;
+  choices: ProductChoice[];
+  force: boolean;
+  gets: Map<string, PriceGet>;
+  offerCache: Map<string, OffersRead>;
+}
+
 export class PriceFetcher implements PricesApi {
   private current: FetchState = IDLE;
   private listeners = new Set<() => void>();
   private cancelled = false;
-  private active: PriceGet | undefined;
+  /** Set at once by `run`, before anything is awaited: a second tap cannot start a second run. */
+  private starting = false;
+  /** The plugin is unloading: what is still on stops and nothing more is written. */
+  private closed = false;
+  private active = new Map<string, PriceGet>();
 
   constructor(private host: FetchHost) {}
 
@@ -100,47 +115,59 @@ export class PriceFetcher implements PricesApi {
 
   cancel(): void {
     this.cancelled = true;
-    this.active?.cancel();
+    for (const g of this.active.values()) g.cancel();
+  }
+
+  /** The plugin unloads: ends a run that is on, and no note is written after it. */
+  stop(): void {
+    this.closed = true;
+    this.cancel();
   }
 
   private step(id: string, step: StoreProgress["step"]): void {
     this.set({ ...this.current, stores: this.current.stores.map((s) => (s.id === id ? { ...s, step } : s)) });
   }
 
-  /** Fetches for every store with a chain, one after the other. Does nothing while a run is on. */
+  /** Fetches for every store with a chain, one after the other. Does nothing while a run is on (also not between the tap and the first state). */
   async run(request: RunRequest = {}): Promise<void> {
-    if (this.current.running) return;
+    if (this.starting || this.current.running) return;
+    this.starting = true;
     this.cancelled = false;
-    const [storesText, shopping] = await Promise.all([this.host.storesText(), this.host.shoppingText()]);
-    const stores = parseStoresNote(storesText).stores.filter((s) => s.chain);
-    this.set({
-      running: true,
-      stores: stores.map((s) => ({ id: s.id, name: s.name, step: "waiting" })),
-      entries: this.current.entries,
-    });
+    const gets = new Map<string, PriceGet>();
+    this.active = gets;
     const entries: RunEntry[] = [];
     try {
+      const [storesText, shopping] = await Promise.all([this.host.storesText(), this.host.shoppingText()]);
+      const stores = parseStoresNote(storesText).stores.filter((s) => s.chain);
+      this.set({
+        running: true,
+        stores: stores.map((s) => ({ id: s.id, name: s.name, step: "waiting" })),
+        entries: this.current.entries,
+      });
       const texts = await this.host.catalogs.readTexts(storesText);
-      const wanted = wantedOf(shopItemsFromList(shopping));
+      const ctx: RunContext = {
+        storesText,
+        wanted: wantedOf(shopItemsFromList(shopping)),
+        choices: parseProductChoices(storesText),
+        force: request.force === true,
+        gets,
+        offerCache: new Map(),
+      };
       for (const s of stores) {
         if (this.cancelled) entries.push(skipped(s.name, "cancelled"));
-        else entries.push(await this.store(s, storesText, texts[s.id] ?? "", wanted, request.force === true));
+        else entries.push(await this.store(s, texts[s.id] ?? "", ctx));
         this.step(s.id, "done");
       }
     } finally {
-      this.active = undefined;
+      this.active = new Map();
+      this.starting = false;
       this.set({ running: false, stores: this.current.stores, entries });
     }
   }
 
   /** One store: the line for the summary. A failure of any part of it is that store's line, never the run's end. */
-  private async store(
-    store: StoreInfo,
-    storesText: string,
-    note: string,
-    wanted: ReturnType<typeof wantedOf>,
-    force: boolean,
-  ): Promise<RunEntry> {
+  private async store(store: StoreInfo, note: string, ctx: RunContext): Promise<RunEntry> {
+    const { storesText } = ctx;
     const target: Target | undefined = targetOf(store);
     if (!target) return skipped(store.name, "unavailable");
     if (target.kind === "unknown") return skipped(store.name, "unavailable");
@@ -149,20 +176,29 @@ export class PriceFetcher implements PricesApi {
     const { chain, market } = target;
     const now = (this.host.now ?? (() => new Date()))();
     const today = todayIso(now);
-    const plan = planStore(chain, currentCatalog(note, chain, market), wanted, today, force);
+    const plan = planStore(chain, currentCatalog(note, chain, market), ctx.wanted, today, {
+      force: ctx.force,
+      choices: ctx.choices,
+      store: store.name,
+    });
     if (!plan.offers && plan.wanted.length === 0) {
       return { name: store.name, outcome: { status: "ok", products: [], urls: [] }, offers: 0, regular: 0 };
     }
     try {
-      const run = await runStore(chain, market, plan, {
+      let get = ctx.gets.get(chain.id);
+      if (!get) {
+        get = chainGet(chain, this.host.transport);
+        ctx.gets.set(chain.id, get);
+        if (this.cancelled) get.cancel();
+      }
+      const run = await runStore(chain, market, plan, get, {
         today,
         stamp: stampOf(now),
-        transport: this.host.transport,
-        onGet: (g) => (this.active = g),
+        offerCache: ctx.offerCache,
         onStep: (step) => this.step(store.id, step),
       });
       let merged: Merged = mergeRun(note, run);
-      if (worthWriting(run)) {
+      if (!this.closed && worthWriting(run)) {
         const written: CatalogWrite = await this.host.catalogs.update(storesText, store.id, (before) => {
           merged = mergeRun(before, run);
           return merged.catalog;

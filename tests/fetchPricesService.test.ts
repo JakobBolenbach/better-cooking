@@ -123,7 +123,7 @@ describe("a run", () => {
     expect(r.fetcher.state().entries?.[0]).toMatchObject({ skipped: "noMarket" });
     expect(r.asked).toEqual([]);
   });
-  it("progress is reported per store and a second run during a run does nothing", async () => {
+  it("progress is reported per store", async () => {
     const r = setup();
     const steps: string[] = [];
     r.fetcher.subscribe(() =>
@@ -134,11 +134,56 @@ describe("a run", () => {
           .join(","),
       ),
     );
-    const run = r.fetcher.run();
-    void r.fetcher.run();
-    await run;
+    await r.fetcher.run();
     expect(steps.some((s) => s.includes("Aldi:offers"))).toBe(true);
     expect(steps.at(-1)).toContain("Aldi:done");
+  });
+  it("a double tap starts one run: the second asks for nothing (the lock is set before anything is awaited)", async () => {
+    const asked: string[] = [];
+    const slow: Transport = async (url) => {
+      asked.push(url);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      const text = url.endsWith("/angebote.html") ? normalWeek() : "";
+      return { status: text ? 200 : 404, text, headers: {}, bytes: text.length };
+    };
+    const r = setup({}, slow);
+    const first = r.fetcher.run();
+    const second = r.fetcher.run();
+    await Promise.all([first, second]);
+    expect(asked.filter((u) => u.endsWith("/angebote.html"))).toHaveLength(1);
+    // the lock is open again after the run
+    await r.fetcher.run({ force: true });
+    expect(asked.filter((u) => u.endsWith("/angebote.html"))).toHaveLength(2);
+  });
+  it("two stores of a chain without a market read the offers once, and both get their note", async () => {
+    const r = setup({ "Stores.md": "## Aldi\n- Chain: aldi-nord\n\n## Aldi 2\n- Chain: aldi-nord\n" });
+    await r.fetcher.run();
+    expect(r.asked.filter((u) => u.endsWith("/angebote.html"))).toHaveLength(1);
+    expect(r.texts.get("Prices/Aldi.md")).toBeTruthy();
+    expect(r.texts.get("Prices/Aldi 2.md")).toBeTruthy();
+  });
+  it("after a refusal no second store of the chain is asked: one fetch per chain and run", async () => {
+    const stores =
+      "## Kaufland A\n- Chain: kaufland\n- Market: DE1430 · A\n\n## Kaufland B\n- Chain: kaufland\n- Market: DE1431 · B\n";
+    const asked: string[] = [];
+    const r = setup({ "Stores.md": stores }, async (url) => {
+      asked.push(url);
+      return { status: 403, text: "no", headers: {}, bytes: 2 };
+    });
+    await r.fetcher.run();
+    expect(asked).toHaveLength(1);
+    const lines = r.fetcher.state().entries!;
+    expect(lines.map((e) => e.outcome.status)).toEqual(["blocked", "blocked"]);
+  });
+  it("stop (the plugin unloads) ends a run and writes nothing more", async () => {
+    const r = setup({ "Stores.md": "## Aldi\n- Chain: aldi-nord\n\n## Aldi 2\n- Chain: aldi-nord\n" });
+    r.fetcher.subscribe(() => {
+      if (r.fetcher.state().stores[0]?.step === "offers") r.fetcher.stop();
+    });
+    await r.fetcher.run();
+    expect(r.texts.get("Prices/Aldi.md")).toBeUndefined();
+    expect(r.texts.get("Prices/Aldi 2.md")).toBeUndefined();
+    expect(r.fetcher.state().entries?.[1]).toMatchObject({ skipped: "cancelled" });
   });
   it("cancel stops the stores that are left", async () => {
     const r = setup({ "Stores.md": "## Aldi\n- Chain: aldi-nord\n\n## Aldi 2\n- Chain: aldi-nord\n" });

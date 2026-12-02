@@ -112,15 +112,17 @@ export function FetchPricesBar(p: {
   const need = needsFetch(model);
   const line = model.missing.length
     ? tr("fetchMissingFor", { stores: model.missing.join(", ") })
-    : model.stale
-      ? tr("fetchStale", {
-          from: shortDay(model.stale.week.from, lang),
-          until: shortDay(model.stale.week.until, lang),
-          day: weekdayOf(model.stale.since, lang),
-        })
-      : model.staleNoWeek
-        ? tr("fetchStaleNoWeek")
-        : "";
+    : model.damaged.length && p.hint
+      ? tr("fetchDamagedFor", { stores: model.damaged.join(", ") })
+      : model.stale
+        ? tr("fetchStale", {
+            from: shortDay(model.stale.week.from, lang),
+            until: shortDay(model.stale.week.until, lang),
+            day: weekdayOf(model.stale.since, lang),
+          })
+        : model.staleNoWeek
+          ? tr("fetchStaleNoWeek")
+          : "";
   return (
     <section class={`rz-holen${need ? " rz-holen-alt" : ""}`} aria-label={tr("fetchButton")}>
       {line && <p class="rz-holen-zeile">{line}</p>}

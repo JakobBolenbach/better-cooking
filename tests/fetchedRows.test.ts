@@ -388,35 +388,20 @@ describe("a note the plan cannot read", () => {
       today: TODAY,
     });
     expect(result.rows).toEqual([]);
-    expect(result.stores.aldi).toEqual({ state: "damaged", offersOld: false });
+    expect(result.stores.aldi).toEqual({ state: "damaged" });
   });
-  it("is shown by the view, with the stores whose offers are old", () => {
+  it("is shown by the view (that offers are old is the fetch bar's line, not the plan's)", () => {
     const stores = HAND(["| Rewe | Butter |  | 1.99 | 250 g |  |  | 2026-11-20 | manual |"]);
-    const old = catalog(
-      [offer({ product: "Butter", id: "o", amount: "250 g", from: "2026-11-02", until: "2026-11-05" })],
-      [],
-      {
-        from: "2026-11-02",
-        until: "2026-11-08",
-      },
-    );
     const req = { today: TODAY, mode: "atMost" as const, settings: { perStoreCost: 0 } };
     const damaged = input("- [ ] Butter\n", stores, good.replace("regular: 1", "regular: 5"));
-    expect(planView(runPlan(damaged, req), damaged, req)).toMatchObject({ damaged: ["Aldi"], offersOld: [] });
-    const past = input("- [ ] Butter\n", stores, old);
-    expect(planView(runPlan(past, req), past, req)).toMatchObject({ damaged: [], offersOld: ["Aldi"] });
+    expect(planView(runPlan(damaged, req), damaged, req)).toMatchObject({ damaged: ["Aldi"] });
   });
   it("is ignored when it is another note, not ours", () => {
-    expect(readCatalog("# My notes about Aldi\n\n- cheap", TODAY)).toEqual({});
-    expect(readCatalog("   ", TODAY)).toEqual({});
-    expect(readCatalog(undefined, TODAY)).toEqual({});
+    expect(readCatalog("# My notes about Aldi\n\n- cheap")).toEqual({});
+    expect(readCatalog("   ")).toEqual({});
+    expect(readCatalog(undefined)).toEqual({});
     const i = input("- [ ] Butter\n", HAND([]), "# My notes about Aldi");
     expect(i.fetched).toEqual({});
-  });
-  it("does not make the old week's offers old when the preview week is still ahead", () => {
-    const c = { ...catalog([], [], { from: "2026-11-23", until: "2026-11-29" }) };
-    c.header.preview = { from: "2026-11-30", until: "2026-12-06" };
-    expect(readCatalog(note(c), TODAY).state).toEqual({ state: "ok", offersOld: false });
   });
 });
 

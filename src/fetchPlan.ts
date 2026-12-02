@@ -9,8 +9,9 @@ import type { ChainSource, Market, WantedItem } from "./chains/types";
 import { addDays } from "./dates";
 import { marketId } from "./priceCatalogNames";
 import type { CatalogHeader, DayRange, PriceCatalog, RegularRow } from "./priceCatalog";
+import { effectiveChoices, type ProductChoice } from "./productChoices";
 import { prepareItem, prepareProduct, scoreProduct } from "./productMatch";
-import { isoDay } from "./shopPrices";
+import { foldName, isoDay } from "./shopPrices";
 import type { ShopItem } from "./shopPlanTypes";
 import type { StoreInfo } from "./storesNote";
 
@@ -117,12 +118,15 @@ export function wantedOf(items: readonly ShopItem[]): WantedItem[] {
   return out;
 }
 
-/** The rows of Kind `regular` of a catalog that pass the product match for an item, best first (newest on a tie). */
-function matching(item: WantedItem, rows: readonly RegularRow[]): RegularRow[] {
+/**
+ * The rows of Kind `regular` of a catalog that pass the product match for an item, best first (newest on a tie). A product the user or the
+ * AI refused ("Not this product", `no` / `ai-no`) is no match: it neither makes the item fresh nor gives a page to read first.
+ */
+function matching(item: WantedItem, rows: readonly RegularRow[], refused: ReadonlySet<string>): RegularRow[] {
   const wanted = prepareItem(item.name, item.unit);
   const scored: { row: RegularRow; score: number }[] = [];
   for (const row of rows) {
-    if (row.kind !== "regular") continue;
+    if (row.kind !== "regular" || refused.has(foldName(row.product))) continue;
     const score = scoreProduct(
       wanted,
       prepareProduct({ title: row.product, brand: row.brand || undefined, amount: row.amount || undefined }),
@@ -136,17 +140,32 @@ function matching(item: WantedItem, rows: readonly RegularRow[]): RegularRow[] {
 const missed = (header: CatalogHeader | undefined, key: string, today: string): boolean =>
   !!header?.misses.some((m) => m.key === key && daysBetween(m.day, today) <= MISS_DAYS);
 
+/** What a plan needs besides the catalog: "Fetch again" (`force`), and the product choices of the Stores note with this store's name. */
+export interface PlanOptions {
+  force?: boolean;
+  choices?: readonly ProductChoice[];
+  store?: string;
+}
+
+/** The folded titles the choices refuse for an item at a store. */
+function refusedTitles(options: PlanOptions, item: WantedItem): Set<string> {
+  if (!options.choices?.length || options.store === undefined) return new Set();
+  const no = [...effectiveChoices(options.choices, item.name, options.store)].filter(([, k]) => k === "no");
+  return new Set(no.map(([title]) => title));
+}
+
 /** What is due for the items of a list at one store, and the stored pages the chain reads first (`WantedItem.pages`). */
 export function dueItems(
   items: readonly WantedItem[],
   catalog: Pick<PriceCatalog, "header" | "regular"> | undefined,
   today: string,
-  force = false,
+  options: PlanOptions = {},
 ): WantedItem[] {
   const rows = catalog?.regular ?? [];
+  const force = options.force === true;
   const out: WantedItem[] = [];
   for (const item of items) {
-    const found = matching(item, rows);
+    const found = matching(item, rows, refusedTitles(options, item));
     const fresh = found.some((r) => daysBetween(r.seen, today) <= REGULAR_FRESH_DAYS);
     if (!force && (fresh || missed(catalog?.header, item.key, today))) continue;
     const pages = [...new Set(found.map((r) => r.page).filter(Boolean))].slice(0, PAGES_PER_ITEM);
@@ -163,16 +182,16 @@ export interface StorePlan {
   wanted: WantedItem[];
 }
 
-/** What to fetch at a store: see the head. `force` ("Fetch again") ignores freshness and remembered misses. */
+/** What to fetch at a store: see the head. `options.force` ("Fetch again") ignores freshness and remembered misses. */
 export function planStore(
   chain: ChainSource,
   catalog: Pick<PriceCatalog, "header" | "regular"> | undefined,
   items: readonly WantedItem[],
   today: string,
-  force = false,
+  options: PlanOptions = {},
 ): StorePlan {
   return {
-    offers: force || !offersFresh(catalog?.header, today),
-    wanted: chain.fetchRegular ? dueItems(items, catalog, today, force) : [],
+    offers: options.force === true || !offersFresh(catalog?.header, today),
+    wanted: chain.fetchRegular ? dueItems(items, catalog, today, options) : [],
   };
 }
