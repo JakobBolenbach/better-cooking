@@ -206,6 +206,18 @@ describe("reference prices on the page", () => {
   });
 });
 
+describe("the minimum input", () => {
+  it("says what is needed without stores and without a place: a few stores, or the place and a search", () => {
+    mount({ stores: "# Stores\n" });
+    expect(text()).toContain("No stores and no place yet");
+    expect(text()).toContain("enter your place there and search for stores nearby");
+  });
+  it("says so when the place is set and there are no stores", () => {
+    mount({ stores: "---\nplace: 50667 Musterstadt\nplace-coordinates: [50.94, 6.96]\nradius: 15\n---\n# Stores\n" });
+    expect(text()).toContain("Your place is set, but there are no stores yet");
+  });
+});
+
 describe("German", () => {
   it("has the texts of the route and the reference prices", () => {
     setLanguage("de");

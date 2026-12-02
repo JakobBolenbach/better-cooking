@@ -25,6 +25,8 @@ export const routeEn: Record<keyof typeof routeDe, string> = {
   shopRefTotal: "With reference prices about {sum}, of which estimated {est}",
   shopRefSource: "reference price ({chain})",
   shopPlanRegularOn: "regular price, as of {date}",
+  shopPlanEmptyPlaceOnly:
+    'Your place is set, but there are no stores yet. Search for stores nearby under "Stores & prices", or add a few stores: then the plan can compare.',
   shopPlanEmptyNoPlace:
     'No stores and no place yet. Add a few stores under "Stores & prices", or enter your place there and search for stores nearby: then the plan can compare.',
 };

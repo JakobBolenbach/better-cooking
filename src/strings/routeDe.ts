@@ -24,6 +24,8 @@ export const routeDe = {
   shopRefTotal: "Mit Richtpreisen ca. {sum}, davon geschätzt {est}",
   shopRefSource: "Richtpreis ({chain})",
   shopPlanRegularOn: "Normalpreis, Stand {date}",
+  shopPlanEmptyPlaceOnly:
+    "Dein Ort ist eingetragen, aber noch keine Läden. Such unter „Läden & Preise“ Läden in der Nähe oder trag ein paar Läden ein: Dann kann der Plan vergleichen.",
   shopPlanEmptyNoPlace:
     "Noch keine Läden und kein Ort. Trag unter „Läden & Preise“ ein paar Läden ein oder gib dort deinen Ort an und such Läden in der Nähe: Dann kann der Plan vergleichen.",
 } as const;

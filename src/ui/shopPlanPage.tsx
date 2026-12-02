@@ -20,9 +20,9 @@ import { RouteBlock, type RouteKit } from "./shopPlanRoute";
 import type { StoresEdit } from "../storesEdit";
 import type { PlanMode, ShopPlanUi } from "./shopPlanUi";
 
-function Empty(p: { why: PlanEmpty; onStores: () => void }) {
+function Empty(p: { why: PlanEmpty; onStores: () => void; place?: boolean }) {
   const text = {
-    noStores: "shopPlanEmptyNoPlace",
+    noStores: p.place ? "shopPlanEmptyPlaceOnly" : "shopPlanEmptyNoPlace",
     noPrices: "shopPlanEmptyPrices",
     noItems: "shopPlanEmptyItems",
     noMatch: "shopPlanEmptyMatch",
@@ -184,7 +184,7 @@ export function ShopPlanPage(p: {
       {p.prices && <FetchPricesBar api={p.prices} stores={p.stores} catalogs={p.catalogs} />}
       {empty ? (
         <>
-          <Empty why={empty} onStores={p.onStores} />
+          <Empty why={empty} onStores={p.onStores} place={!!input.home} />
           <Damaged names={damaged} />
         </>
       ) : (
@@ -199,7 +199,7 @@ export function ShopPlanPage(p: {
           />
           {why && (
             <>
-              <Empty why={why} onStores={p.onStores} />
+              <Empty why={why} onStores={p.onStores} place={!!input.home} />
               <Damaged names={damaged} />
             </>
           )}
