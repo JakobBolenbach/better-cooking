@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added
+
+- **Fristo as a chain (#308, Refs #238).** **Find stores** now also lists Fristo drinks markets by postcode or town (the market finder's list is downloaded and searched on your device), and **Fetch prices** reads your market's page: the permanent prices ("Auf Dauer günstig", about 20 drinks) as regular prices with pack, unit price and deposit (the deposit is shown apart on the plan, "+ 2,40 € Pfand", never added to the price), and the "Highlights" of the month with their validity as offers. Only plain pages of `www.fristo.de` are requested, none that its robots.txt disallows. The market list keeps the coordinates of each market for a later map.
+
 ### Fixed
 
 - **Fetch prices and Find stores: follow-ups from the first runs (#238).** After offers that were cut (a lost connection on the preview, a spent offers byte budget) the regular prices are now still fetched; only a cancel or a timeout ends the store's run. A lost connection in the regular prices of a forced run no longer erases the remembered "not found" items, a Globus search that times out, loses the connection or is too large keeps the rows and misses read so far (with none read yet, a lost connection is a gap and the misses stay), and a store whose chain already ended by a timeout is skipped instead of getting an attempt in its note. **Search** and **Fetch prices** no longer run together (one request at a time, and one pause per host for both, also right after a cancel or the end of a run). A Penny run that read the store list remembers the region for the week on this device, also when the fetch fails afterwards or the app is restarted, so the 4 MB list is read at most once per Penny week and store; a Penny market that is no longer in the list says "market not found, please search again" instead of "no market chosen yet", is recorded in its note and is not looked up again on every tap that day. The first-run notice and the documents now say when the list is read.

@@ -65,8 +65,12 @@ export function combine(parts: (ChainStatus | undefined)[]): ChainStatus {
 const accepted = gaveRows;
 
 /** Is there anything to write for the run: rows were read, pages are gone (their rows must drop), or the run failed (the attempt is recorded). A cancel or limit with no rows is not. */
-export function worthWriting(r: Pick<StoreRun, "offers" | "regular">): boolean {
+export function worthWriting(
+  r: Pick<StoreRun, "offers" | "regular"> & { chain?: Pick<ChainSource, "fewOffers"> },
+): boolean {
   const parts = [r.offers, r.regular].filter((o): o is ChainOutcome => !!o);
+  // A whole read of a chain with few offers (Fristo) that shows none this week is a fact too: the note says "fetched, nothing on offer".
+  if (r.chain?.fewOffers && r.offers?.status === "ok") return true;
   return parts.some(
     (o) => !accepted(o) || o.products.length > 0 || (o.misses?.length ?? 0) > 0 || (o.gone?.length ?? 0) > 0,
   );
@@ -194,7 +198,12 @@ function newOffers(r: StoreRun, prev: PriceCatalog | undefined): ChainOutcome | 
   if (o.status === "partial" && (count === 0 || (r.offersCut && prev && offersFresh(prev.header, r.today))))
     return undefined;
   // A partial run (a limit, a cancel) has the rows it has: the share of the last count is only a test of a whole read.
-  if (o.status === "ok" && countCheck(count, usableBaseline(last, r.today, r.chain.parser)) === "changed")
+  // A chain with `fewOffers` (Fristo's highlights) has no count test: its parser ends `changed` itself when the page lost its structure.
+  if (
+    o.status === "ok" &&
+    !r.chain.fewOffers &&
+    countCheck(count, usableBaseline(last, r.today, r.chain.parser)) === "changed"
+  )
     return "changed";
   return o;
 }

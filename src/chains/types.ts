@@ -35,7 +35,7 @@
 // - Prices are euros as numbers, dates are ISO days ("2026-12-01"), `today` is the device's day, passed in so a parser stays pure.
 
 /** The chains the plugin knows. The id is what the Stores note and the prices note store (`Chain`, front matter `chain`). */
-export type ChainId = "aldi-nord" | "penny" | "kaufland" | "globus";
+export type ChainId = "aldi-nord" | "penny" | "kaufland" | "globus" | "fristo";
 
 /**
  * A product as a retailer shows it, reduced to facts. The prices note and the matcher read it; they never see the page.
@@ -55,7 +55,7 @@ export interface FetchedProduct {
   sizeText?: string;
   /** The retailer's unit price as text ("2,22 EUR/kg"); the cross-check for `sizeText`. */
   unitPriceText?: string;
-  /** Deposit in euros; shown, never added. */
+  /** Deposit in euros for the whole pack as the price covers it (a crate of 20 bottles: one crate deposit); shown ("+ 2,40 € Pfand"), never added to `price`. */
   deposit?: number;
   /** First and last day of an offer (ISO). Offers only. */
   from?: string;
@@ -84,6 +84,12 @@ export interface Market {
   region?: string;
   /** Penny: the selling region of next week when the chain moves the market to another one; the preview is then not read. */
   nextRegion?: string;
+  /**
+   * The place of the market in degrees (WGS 84), where the chain's own list gives a plausible one (Fristo's market finder). Only the
+   * downloaded list carries them: they are not stored in the Stores note yet; a later change uses them for the map.
+   */
+  lat?: number;
+  lon?: number;
 }
 
 /** What "Find stores" gives back: the markets to pick from, and a hint when the query was too vague. */
@@ -207,6 +213,12 @@ export interface ChainSource {
   hosts: string[];
   /** The chain's offers and prices depend on the market (a store); false for national chains. */
   needsMarket: boolean;
+  /**
+   * The offers part is small and may be empty (Fristo: two "Highlights", sometimes none; its permanent prices are the regular rows): the
+   * fetch run does not test its row count (at least 5, 30 % of the last count) and so never ends `changed` for a quiet week. The chain's
+   * parser must itself end `changed` when the page has lost its structure.
+   */
+  fewOffers?: boolean;
   /** Markets for a postcode or town; only called on the user's "Find stores". Throws `FetchFailure`, or `PageChanged` when the list has not the expected shape (an empty result is only for a query that fits no market). */
   findMarkets?(query: { zip?: string; town?: string }, get: Get): Promise<MarketSearch>;
   /** The current offers (and next week's preview where the chain publishes one). */

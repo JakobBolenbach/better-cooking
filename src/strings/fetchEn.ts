@@ -43,7 +43,7 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
     'Better Cooking reads the public offer pages of your stores and writes the prices into your vault (folder "Prices"). This only happens when you tap "Fetch prices".',
   fetchConfirmHosts: "Pages asked",
   fetchConfirmSent:
-    "Only the address of the page is sent: for Penny the region and week, for Kaufland the market number, for Globus the market and the name of an ingredient, for Aldi Nord none of these. No cookies, no accounts.",
+    "Only the address of the page is sent: for Penny the region and week, for Kaufland the market number, for Globus the market and the name of an ingredient, for Fristo the market page, for Aldi Nord none of these. No cookies, no accounts.",
   fetchConfirmSize:
     "Data (pages read, without compression): offers about 1-4 MB per store and week, regular prices about 0.2-2 MB per store, and about 12 MB per store when many list items need one; with several stores, add them up. For Penny the store list (about 4 MB) is read when the Penny store is fetched and its region is not yet confirmed for this week, so at most once a week per Penny store. On mobile data this counts.",
   fetchConfirmYes: "Got it, fetch prices",
