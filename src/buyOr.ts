@@ -94,17 +94,19 @@ const ADJECTIVES = new Set(
   ].map((w) => tail(ingredientKeyUncached(w) || w.toLowerCase())),
 );
 
-/** Nouns of ingredients that stand alone in front of "oder"/"or" (the heads above, and English ones): a single word of these is a name, any other single word may be an adjective. */
+/** German nouns that stand alone in front of "oder" besides the heads above (English words are no case: an English single word in front of a longer side is the modifier of its head). */
 const NOUNS = [
-  ...["sugar", "butter", "milk", "cream", "flour", "salt", "oil", "rice", "honey", "cheese", "pepper", "yogurt"],
-  ...["vinegar", "wine", "stock", "broth", "onion", "garlic", "potato", "apple", "lemon", "lime", "egg", "bread"],
-  ...["Zitrone", "Limette", "Knoblauch", "Kartoffel", "Apfel", "Ei", "Margarine", "Zucker", "Schmand", "Ghee"],
+  "Zitrone",
+  "Limette",
+  "Knoblauch",
+  "Kartoffel",
+  "Apfel",
+  "Ei",
+  "Margarine",
+  "Zucker",
+  "Schmand",
+  "Ghee",
 ].map((w) => w.toLowerCase());
-/** English adjectives: they end like German inflections ("white") or none, and are no German adjective of KIND_WORDS. */
-const ENGLISH_ADJECTIVES = new Set([
-  ...["red", "yellow", "green", "white", "black", "brown", "orange", "purple", "fresh", "frozen", "dried", "ripe"],
-  ...["large", "small", "raw", "cooked", "sweet", "hot", "mild", "whole", "light", "dark", "plain", "ground"],
-]);
 const isNoun = (w: string): boolean => {
   const lower = w.toLowerCase();
   return NOUNS.includes(lower) || HEADS.some((h) => lower === h || lower.endsWith(h));
@@ -148,13 +150,13 @@ export function splitOr(text: string): string[] {
       if (rightWords.length > 1) out.unshift(`${left} ${noun}`);
       continue;
     }
-    // One word in front of a longer right side is an adjective of its noun ("red or yellow bell pepper", "white or brown sugar") unless it is
-    // a noun we know; one inflected alike with the right side's first word probably is, too ("frische oder getrocknete Kräuter").
-    const first = rightWords[0] ?? "";
+    // One word in front of a longer right side: an English one (lowercase) is the modifier of the right side's head ("chicken or vegetable
+    // stock", "milk or dark chocolate", "red or yellow bell pepper"), so nothing is cut. A German one is cut only if it is a noun the
+    // plugin knows ("Honig oder brauner Zucker"); one inflected alike with the right side's first word is an adjective.
     if (leftWords.length === 1 && rightWords.length > 1) {
       const own = inflection(left);
-      if ((own && own === inflection(first)) || ((!own || ENGLISH_ADJECTIVES.has(left.toLowerCase())) && !isNoun(left)))
-        return [text];
+      const knownGermanNoun = /^\p{Lu}/u.test(left) && isNoun(left);
+      if (!knownGermanNoun || (own && own === inflection(rightWords[0]))) return [text];
     }
     out.unshift(left);
   }

@@ -30,6 +30,8 @@ export const canon = (w: string): string => {
 
 const processedKey = (w: string): string => canon(w) || tail(normalize(w));
 const PROCESSED = new Set(PROCESSED_WORDS.map(processedKey));
+/** Words that make another product only on a drink ("Cola Mix" is a mixed drink); "Paprika Mix" or "Beeren Mix" are the produce itself. */
+const DRINK_ONLY = new Set(["mix"].map(processedKey));
 const FROZEN = new Set(["tk", "tiefgekuhlt", "gefroren", "frozen"].map(processedKey));
 const PREFIXES = PROCESSED_PREFIXES.map(normalize);
 export const STEMS = KIND_STEMS.map(normalize);
@@ -59,6 +61,7 @@ export function rejected(item: PreparedItem, p: PreparedProduct): boolean {
       (FROZEN.has(key) && item.aisle === "frozen") ||
       [...item.words, ...item.optional].some((w) => w.startsWith(key) || w.endsWith(key));
     if (PROCESSED.has(key) && !exempt) return true;
+    if (DRINK_ONLY.has(key) && item.aisle === "drinks" && !exempt) return true;
   }
   return !item.numbers.every((n) => p.numbers.includes(n));
 }

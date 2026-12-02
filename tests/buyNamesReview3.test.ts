@@ -60,9 +60,24 @@ describe("one word in front of a longer right side is no name of its own", () =>
     }
   });
   it("still cuts a known noun and two nouns", () => {
-    expect(splitOr("sugar or brown rice")).toEqual(["sugar", "brown rice"]);
     expect(splitOr("Honig oder brauner Zucker")).toEqual(["Honig", "brauner Zucker"]);
     expect(splitOr("butter or margarine")).toEqual(["butter", "margarine"]);
+  });
+});
+
+describe("an English noun in front of a longer right side is a modifier", () => {
+  it("does not cut chicken or vegetable stock, milk or dark chocolate, rice or white wine vinegar", () => {
+    for (const text of [
+      "chicken or vegetable stock",
+      "milk or dark chocolate",
+      "rice or white wine vinegar",
+      "garlic or onion powder",
+    ]) {
+      expect(splitOr(text)).toEqual([text]);
+      expect(buyNames(text)).toHaveLength(1);
+      expect(searchTerm(text)).not.toMatch(/^(?:chicken|milk|rice|garlic)$/u);
+    }
+    expect(splitOr("Milk or dark chocolate")).toEqual(["Milk or dark chocolate"]);
   });
 });
 
@@ -142,5 +157,9 @@ describe("matches taken from a real Fristo list", () => {
   it("does not take the mixed drink Cola Mix for Cola", () => {
     expect(titles("Cola", ["Cola Mix", "Cola 1,5 l"])).toEqual(["Cola 1,5 l"]);
     expect(titles("Cola", ["Cola Mix"])).toEqual([]);
+  });
+  it("keeps Mix products of fresh and frozen goods: Paprika Mix is Paprika, Beeren Mix is Beeren", () => {
+    expect(titles("Paprika", ["Paprika Mix 500 g"])).toEqual(["Paprika Mix 500 g"]);
+    expect(titles("Beeren", ["Beeren Mix 300 g"])).toEqual(["Beeren Mix 300 g"]);
   });
 });

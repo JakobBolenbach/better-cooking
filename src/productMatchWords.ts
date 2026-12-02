@@ -86,7 +86,7 @@ export const PROCESSED_WORDS = [
   ...["gefroren", "frozen", "chips", "pulver", "saft", "mark", "brot", "suppe", "sauce", "soße", "püree", "mus"],
   ...["konfitüre", "marmelade", "aufstrich", "riegel", "kuchen", "ketchup", "paste", "drink", "brühe", "fond"],
   ...["extrakt", "essig", "sirup", "gewürz", "gewürzmischung", "dressing", "cracker", "kekse", "ringe", "powder"],
-  ...["stückig", "geschält", "geschälte", "gekocht", "gegart", "brei", "flocken", "shot", "shots", "mix"],
+  ...["stückig", "geschält", "geschälte", "gekocht", "gegart", "brei", "flocken", "shot", "shots"],
   // A kind or state word that only the product has makes another product ("Saure Sahne", "Kondensmilch"); shared with cook-from-home.
   ...PRODUCT_FORM_WORDS,
   ...KIND_CHANGER_WORDS,
