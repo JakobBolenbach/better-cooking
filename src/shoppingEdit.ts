@@ -155,9 +155,17 @@ export const rowExists = (text: string, key: string | null): boolean =>
 export const openTitles = (text: string): Set<string> =>
   new Set(readShoppingRows(text).flatMap((r) => (r.checked ? [] : r.sources.map((s) => s.recipe))));
 
-/** Titles of the recipes on any line of a list note, open or done. */
-export const listTitles = (text: string): Set<string> =>
-  new Set(readShoppingRows(text).flatMap((r) => r.sources.map((s) => s.recipe)));
+/**
+ * Titles of the recipes on any line of a list note, open or done. With `known` (the titles of the recipes the page
+ * remembers) a title that an older version wrote as several sources counts as one (see `healSources`).
+ */
+export const listTitles = (text: string, known?: ReadonlySet<string>): Set<string> =>
+  new Set(
+    split(text).flatMap((l) => {
+      const item = readItemLine(l);
+      return item ? (known ? healSources(item.recipes, known) : item.recipes) : [];
+    }),
+  );
 
 /** Number of open items (sidebar and list sheet). */
 export const openCount = (text: string): number => split(text).filter((l) => readItemLine(l)?.checked === false).length;

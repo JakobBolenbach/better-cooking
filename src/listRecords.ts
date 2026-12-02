@@ -90,7 +90,10 @@ export function editWithRecords(
   o: { heading: string; stores: Store[]; lang: Lang; all: ListRecipes; list: string },
 ): { text: string; records: ListRecipes } {
   const after = applyShoppingEdit(text, edit, o.heading, o.stores, o.lang);
-  return { text: after, records: after === text ? o.all : dropOffList(o.all, o.list, listTitles(after)) };
+  if (after === text) return { text: after, records: o.all };
+  // A line an older version wrote with a title in pieces still holds its recipe (its record is the proof).
+  const known = new Set(Object.values(o.all[o.list] ?? {}).map((r) => r.title));
+  return { text: after, records: dropOffList(o.all, o.list, listTitles(after, known)) };
 }
 
 export interface RecordsIo {

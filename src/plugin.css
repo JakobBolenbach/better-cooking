@@ -3274,6 +3274,11 @@ settings:
   --rz-bg: var(--k-akzent-zart);
   color: var(--k-tinte);
 }
+.rz-ek-filter span {
+  /* The full name is read here: a title without spaces (hashtags, a link) breaks instead of being cut off. */
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .rz-ek-filter {
   display: flex;
   flex-wrap: wrap;
@@ -3296,6 +3301,7 @@ settings:
 }
 .rz-ek-frage p {
   margin: 0;
+  overflow-wrap: anywhere;
 }
 .rz-ek-frage-knoepfe {
   display: flex;

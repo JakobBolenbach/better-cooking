@@ -267,6 +267,11 @@ describe("long recipe titles on the shopping list", () => {
     }
   });
 
+  it("breaks a long name without spaces where the full name is read", () => {
+    expect(body(".rz-ek-filter span")).toMatch(/overflow-wrap:\s*anywhere/);
+    expect(body(".rz-ek-frage p")).toMatch(/overflow-wrap:\s*anywhere/);
+  });
+
   it("clips the overview page sideways with clip, not hidden", () => {
     expect(body(".rz-uebersicht")).toMatch(/overflow-x:\s*clip/);
     expect(body(".rz-uebersicht")).not.toMatch(/overflow(-x)?:\s*hidden/);

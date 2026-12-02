@@ -307,4 +307,23 @@ describe("a title that an older version wrote as several sources", () => {
     );
     expect(out.text).toBe("# Einkaufsliste\n\n- [ ] 500 g Mehl · Hefezopf\n");
   });
+
+  it("stays one recipe after an edit of another line (the record is kept)", () => {
+    const added = addWithRecords("# Einkaufsliste\n", [{ recipe: comma, factor: 1, skipped: [] }], {
+      heading: "Einkaufsliste",
+      stores: [],
+      lang: "de",
+      all: {},
+      list: LIST,
+      now: 1,
+    });
+    const text = "# Einkaufsliste\n\n- [ ] 200 g Mehl · Teil1, Teil2, Teil3\n- [ ] 1 Ei · Hefezopf\n";
+    const out = editWithRecords(
+      text,
+      { kind: "check", raw: "- [ ] 1 Ei · Hefezopf", nth: 0, checked: true },
+      { heading: "L", stores: [], lang: "de", all: added.records, list: LIST },
+    );
+    expect(out.text).toContain("- [x] 1 Ei");
+    expect(Object.values(out.records[LIST] ?? {}).map((r) => r.title)).toEqual([comma.title]);
+  });
 });

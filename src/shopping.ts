@@ -112,7 +112,7 @@ export const SEP = " · ";
  * read by a backslash in front: a comma (`A\, B`), a middle dot between spaces (`A \· B`, only that one is a separator
  * of the line) and a backslash that stands before one of these, before another backslash or at the end of the title.
  * Any other backslash stays as it is (so the `\`` that `defuseInline` writes keeps an odd number of backslashes before
- * a backtick and inline code stays off). Markdown shows `\,` as a comma; a line written without escapes reads as before.
+ * a backtick and inline code stays off). Markdown shows `\,` as a comma (the reading view shows `\·` with its backslash: a middle dot is no ASCII punctuation); a line written without escapes reads as before, one with `\\`, `\,` or `\·` in a title reads with the backslash taken as an escape.
  */
 export function sourcesText(recipes: string[]): string {
   const one = (r: string) => {
