@@ -100,10 +100,29 @@ const LABEL_KIND: Record<string, LabelKind> = {
 const LABEL_LINE =
   /^\s*[-*]\s+(place|ort|distance|entfernung|tipp?|chain|kette|market|markt|region|prices|preise)\s*:\s*(.*?)\s*$/i;
 
-/** A `- Place: …`, `- Distance: …`, `- Tip: …`, `- Chain: …`, `- Market: …`, `- Region: …` or `- Prices: …` line (labels of either language); undefined for any other line. */
+/**
+ * What the plugin writes after the label of a fetched-prices line: the chain's slug, the market as "<id> · <label>", a region token with a
+ * digit, the one link to the store's prices note. A line with the same label and any other text ("- Prices: rather dear", "- Region: Tuscany")
+ * is text of the user and no line of the plugin.
+ */
+const OWNED_FORM: Record<"chain" | "market" | "region" | "prices", RegExp> = {
+  chain: /^[a-z0-9][a-z0-9-]{0,31}$/,
+  market: /^[A-Za-z0-9][A-Za-z0-9_.-]{0,39} · \S.*$/,
+  region: /^(?=[^\d]*\d)[A-Za-z0-9][A-Za-z0-9_.-]{0,39}$/,
+  prices: /^\[\[[^[\]|\n]+\]\]$/,
+};
+
+/**
+ * A `- Place: …`, `- Distance: …`, `- Tip: …` line, or a `- Chain: …`, `- Market: …`, `- Region: …` or `- Prices: …` line in the form the plugin
+ * writes (labels of either language); undefined for any other line.
+ */
 export function readLabel(line: string): { kind: LabelKind; value: string } | undefined {
   const m = LABEL_LINE.exec(line);
-  return m ? { kind: LABEL_KIND[m[1].toLowerCase()], value: unescapeLead(m[2]) } : undefined;
+  if (!m) return undefined;
+  const kind = LABEL_KIND[m[1].toLowerCase()];
+  const value = readCell(m[2]);
+  const form = kind in OWNED_FORM ? OWNED_FORM[kind as keyof typeof OWNED_FORM] : undefined;
+  return form && !form.test(value) ? undefined : { kind, value };
 }
 
 // ---------------------------------------------------------------- table rows
@@ -200,8 +219,11 @@ export const joinRow = (cells: string[]): string => `| ${cells.map(escapeCell).j
 
 /** Typed text for a cell: one line, defused like imported text (no embeds, links, fields, comments), start escaped. */
 export const cellText = (s: string): string => defuse(s);
-/** The text of a cell as it was typed (the escape at its start taken off). */
-export const readCell = (s: string): string => unescapeLead(s);
+/**
+ * The text of a cell as it was typed: the escape at its start taken off, and the backslash that `defuse` puts in front of every backtick
+ * (no inline code from imported text) taken off again, so a text that is written, read and written again stays the same.
+ */
+export const readCell = (s: string): string => unescapeLead(s).replace(/\\`/g, "`");
 
 // ---------------------------------------------------------------- numbers
 

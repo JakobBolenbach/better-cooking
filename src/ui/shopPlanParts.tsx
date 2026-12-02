@@ -37,6 +37,7 @@ function lineFacts(l: LineView): string {
     l.estimatedAll ? tr("shopPlanEstimatedAll", { n: l.estimatedAll }) : "",
     l.estimatedPieces ? tr("shopPlanEstimatedPieces", { n: l.estimatedPieces }) : "",
     l.brand,
+    l.cheaper ? tr("shopPlanCostsMore", { extra: money(l.cheaper.extra), product: l.cheaper.product }) : "",
     l.earlier ? tr("shopPlanEarlier") : "",
     l.deposit ? tr("shopPlanDeposit", { sum: money(l.deposit) }) : "",
     l.label ? tr("shopPlanFor", { item: l.label }) : "",
@@ -50,7 +51,8 @@ function lineFacts(l: LineView): string {
 }
 
 /** What a click on a line's product actions asks for: the choice of the line, and "no", "yes" or taking back a "yes". */
-export type OnChoice = (choice: NonNullable<LineView["choice"]>, what: "no" | "yes" | "undo") => void;
+export type PlanChoice = NonNullable<LineView["choice"]>;
+export type OnChoice = (choice: PlanChoice, what: "no" | "yes" | "undo") => void;
 
 /** "Not this product" and "Always this one" of a line that names a fetched product (written to the Stores note, src/productChoices.ts). */
 function ChoiceActions({ choice, onChoice }: { choice: NonNullable<LineView["choice"]>; onChoice: OnChoice }) {

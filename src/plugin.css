@@ -4338,10 +4338,13 @@ settings:
   margin: 0 0 6px;
   font-size: 13px;
 }
+.rz-sp .rz-plan-rueckgaengig {
+  margin: 14px 0;
+}
 .rz-sp-wahlzeile {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 8px 20px;
   margin-top: 6px;
 }
 .rz-sp-preis {

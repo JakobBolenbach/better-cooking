@@ -46,7 +46,7 @@ const CAT: PriceCatalog = {
     },
   ],
 };
-const STORES = "# Stores\n\n## Aldi\n- Chain: Aldi Nord\n\n## Rewe\n- Place: Köln\n";
+const STORES = "# Stores\n\n## Aldi\n- Chain: aldi-nord\n\n## Rewe\n- Place: Köln\n";
 
 function setup(existing: Record<string, string>, lang: "de" | "en" = "en") {
   const v = fakeVault(existing);
@@ -73,14 +73,14 @@ function setup(existing: Record<string, string>, lang: "de" | "en" = "en") {
 describe("reading", () => {
   it("reads the note of every store that has one, by the store's name or its link", async () => {
     const r = setup({
-      "Stores.md": STORES.replace("- Chain: Aldi Nord", "- Chain: Aldi Nord\n- Prices: [[Preise/Aldi Nord geholt]]"),
+      "Stores.md": STORES.replace("- Chain: aldi-nord", "- Chain: aldi-nord\n- Prices: [[Preise/Aldi Nord geholt]]"),
       "Preise/Aldi Nord geholt.md": "aldi text",
       "Prices/Rewe.md": "rewe text",
       "Preise/Other.md": "no store of that name",
     });
     expect(
       await r.catalogs.readTexts(
-        STORES.replace("- Chain: Aldi Nord", "- Chain: Aldi Nord\n- Prices: [[Preise/Aldi Nord geholt]]"),
+        STORES.replace("- Chain: aldi-nord", "- Chain: aldi-nord\n- Prices: [[Preise/Aldi Nord geholt]]"),
       ),
     ).toEqual({
       aldi: "aldi text",
@@ -90,7 +90,7 @@ describe("reading", () => {
   it("is empty without a folder, and a link cannot leave the folder", async () => {
     const r = setup({ "Stores.md": STORES, "Secret.md": "secret" });
     expect(await r.catalogs.readTexts(STORES)).toEqual({});
-    const linked = STORES.replace("- Chain: Aldi Nord", "- Prices: [[../Secret]]");
+    const linked = STORES.replace("- Chain: aldi-nord", "- Prices: [[../Secret]]");
     expect(await r.catalogs.readTexts(linked)).toEqual({});
   });
   it("takes the folder next to the Stores note, in either language", async () => {
@@ -149,7 +149,7 @@ describe("writing", () => {
 describe("a store renamed or removed on the Stores page", () => {
   function withStores(texts: Record<string, string>) {
     const r = setup({
-      "Stores.md": STORES.replace("- Chain: Aldi Nord", "- Chain: Aldi Nord\n- Prices: [[Prices/Aldi]]"),
+      "Stores.md": STORES.replace("- Chain: aldi-nord", "- Chain: aldi-nord\n- Prices: [[Prices/Aldi]]"),
       ...texts,
     });
     const stores = new StoresNotes({
@@ -178,6 +178,30 @@ describe("a store renamed or removed on the Stores page", () => {
     await r.stores.edit({ kind: "saveStore", name: "Lidl", was: "Aldi" });
     expect(r.renamed).toEqual([]);
     expect(r.texts.get("Prices/Lidl.md")).toBe("not a store of ours");
+    // The link goes back to the note that stays, so the store keeps its prices.
+    expect(r.texts.get("Stores.md")).toContain("## Lidl\n- Chain: aldi-nord\n- Prices: [[Prices/Aldi]]");
+    const read = await r.catalogs.readTexts(r.texts.get("Stores.md") ?? "");
+    expect(read.lidl).toBe(r.texts.get("Prices/Aldi.md"));
+  });
+  it("puts a changed link back when the rename fails", async () => {
+    const r = withStores({ "Prices/Aldi.md": formatCatalog(CAT, "Aldi", "en") });
+    (r.app.fileManager as { renameFile: unknown }).renameFile = async () => {
+      throw new Error("denied");
+    };
+    await r.stores.edit({ kind: "saveStore", name: "Aldi Mitte", was: "Aldi" });
+    expect(r.texts.get("Stores.md")).toContain("- Prices: [[Prices/Aldi]]");
+    expect(r.texts.get("Stores.md")).not.toContain("Aldi Mitte]]");
+  });
+  it("finds a note by the store's name when the link points at nothing, and writes into it", async () => {
+    const note = formatCatalog(CAT, "Aldi", "en");
+    const r = setup({
+      "Stores.md": STORES.replace("- Chain: aldi-nord", "- Chain: aldi-nord\n- Prices: [[Prices/Gone]]"),
+      "Prices/Aldi.md": note,
+    });
+    expect((await r.catalogs.readTexts(r.texts.get("Stores.md") ?? "")).aldi).toBe(note);
+    const done = await r.catalogs.update(r.texts.get("Stores.md") ?? "", "aldi", () => CAT);
+    expect(done).toBe("written");
+    expect([...r.texts.keys()].filter((k) => k.startsWith("Prices/"))).toEqual(["Prices/Aldi.md"]);
   });
   it("renames nothing for a change of the place, or a store without a note", async () => {
     const r = withStores({ "Prices/Aldi.md": formatCatalog(CAT, "Aldi", "en") });
@@ -210,6 +234,6 @@ describe("a store renamed or removed on the Stores page", () => {
     expect(text).toContain("## Product choices");
     expect(text).toContain("| Zwiebeln | Aldi |");
     expect(text).not.toContain("[[x]]");
-    expect(text).toContain("## Aldi\n- Chain: Aldi Nord");
+    expect(text).toContain("## Aldi\n- Chain: aldi-nord");
   });
 });

@@ -76,6 +76,8 @@ export const shopPlanDe = {
   shopPlanNotThis: "Nicht dieses Produkt",
   shopPlanAlways: "Immer dieses",
   shopPlanAlwaysSet: "Immer dieses (deine Wahl, zum Aufheben tippen)",
+  shopPlanCostsMore: "{extra} teurer als {product}",
+  shopPlanRejected: "„{product}“ wird nicht mehr vorgeschlagen.",
   shopPlanKnown: "Preise bekannt für {known} von {total} Artikeln",
   shopPlanDamaged: "Die Preise für {stores} sind beschädigt, bitte neu holen.",
   shopPlanOffersOld: "Die Angebote für {stores} sind aus einer vergangenen Woche.",

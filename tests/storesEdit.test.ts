@@ -201,7 +201,7 @@ describe("price rows", () => {
     const back = parseStoresNote(out).prices[0].fields;
     expect(back.item).toBe("A | B [​[x]​]");
     expect(back.amount).toBe("x\\|y\\");
-    expect(back.brand).toBe("- Marke \\`c\\`");
+    expect(back.brand).toBe("- Marke `c`");
     expect(back.appOnly).toBe(true);
   });
   it("splits like GFM: an odd run of backslashes before a pipe escapes it", () => {
@@ -334,28 +334,52 @@ describe("stores with fetched prices", () => {
 
 ## Aldi
 - Place: Köln
-- Chain: Aldi Nord
+- Chain: aldi-nord
 - Market: 12 · Mitte
-- Region: nord
+- Region: 15A-02-35
 - Prices: [[Preise/Aldi]]
 - Tip: my own tip
 
 ## Penny
-- Chain: Penny
+- Chain: penny
 - Prices: [[Preise/Penny]]
 `;
   it("removes the lines of the plugin with the store and keeps text of the user", () => {
     const text = applyStoresEdit(FETCHED, { kind: "removeStore", name: "Aldi" }, "en");
     expect(text).toContain("## Aldi\n- Tip: my own tip");
-    expect(text).not.toContain("Chain: Aldi Nord");
+    expect(text).not.toContain("Chain: aldi-nord");
     expect(text).not.toContain("Preise/Aldi");
     expect(text).toContain("- Prices: [[Preise/Penny]]");
     const gone = applyStoresEdit(FETCHED, { kind: "removeStore", name: "Penny" }, "en");
     expect(gone).not.toContain("Penny");
   });
+  it("keeps free text under the labels of the plugin: removing, renaming and sections of prose", () => {
+    const note = `# Stores
+
+## Aldi
+- Place: Köln
+- Prices: rather dear
+- Region: Tuscany
+- Market: my favourite
+- Chain: not sure
+
+## Holiday
+- Region: Tuscany
+- Prices: [[Somewhere]]
+`;
+    expect(parseStoresNote(note).stores.map((s) => s.name)).toEqual(["Aldi"]);
+    const renamed = applyStoresEdit(note, { kind: "saveStore", name: "Aldi 2", was: "Aldi" }, "en");
+    expect(renamed).toContain("- Prices: rather dear");
+    expect(renamed).not.toContain("Preise/Aldi 2");
+    const removed = applyStoresEdit(note, { kind: "removeStore", name: "Aldi" }, "en");
+    expect(removed).toContain("## Aldi\n");
+    for (const kept of ["- Prices: rather dear", "- Region: Tuscany", "- Market: my favourite", "- Chain: not sure"])
+      expect(removed).toContain(kept);
+    expect(removed).not.toContain("- Place: Köln");
+  });
   it("points the Prices link at the renamed store's note, keeping its folder", () => {
     const text = applyStoresEdit(FETCHED, { kind: "saveStore", name: "Penny Eigelstein", was: "Penny" }, "en");
-    expect(text).toContain("## Penny Eigelstein\n- Chain: Penny\n- Prices: [[Preise/Penny Eigelstein]]");
+    expect(text).toContain("## Penny Eigelstein\n- Chain: penny\n- Prices: [[Preise/Penny Eigelstein]]");
     expect(text).toContain("- Prices: [[Preise/Aldi]]");
   });
   it("leaves the Prices link when the name stays", () => {

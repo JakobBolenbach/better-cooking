@@ -198,7 +198,7 @@ describe("page Shopping plan, fetched prices", () => {
     "| Vollmilch 3,5% | 0.95 | 1 l | 2026-12-01 | regular | m1 |",
     "| Weizenmehl Type 405 | 0.89 | 1 kg | 2026-12-01 | earlier | f1 |",
   ]).replace("| earlier | f1 |", "| regular | f1 |");
-  const NO_PRICES = "# Stores\n\n## Aldi\n- Chain: Aldi Nord\n\n## Lidl\n- Place: Köln\n";
+  const NO_PRICES = "# Stores\n\n## Aldi\n- Chain: aldi-nord\n\n## Lidl\n- Place: Köln\n";
 
   const mountFetched = (stores: string, catalogs: Record<string, string>) => {
     const onEdit = vi.fn(async () => "written");
@@ -239,6 +239,20 @@ describe("page Shopping plan, fetched prices", () => {
       kind: "choice",
       edit: { kind: "set", item: "Milch", store: "Aldi", product: "Vollmilch 3,5%", choice: "yes" },
     });
+  });
+
+  it("offers to take a 'Not this product' back, with the product named", async () => {
+    const onEdit = mountFetched(NO_PRICES, { aldi: CATALOG });
+    expect(g.root.querySelector(".rz-plan-rueckgaengig")).toBeNull();
+    await click(button("Not this product"));
+    const bar = g.root.querySelector<HTMLElement>(".rz-plan-rueckgaengig");
+    expect(bar?.textContent).toContain("Vollmilch 3,5%");
+    await click(bar?.querySelector<HTMLElement>("button"));
+    expect(onEdit).toHaveBeenLastCalledWith({
+      kind: "choice",
+      edit: { kind: "remove", item: "Milch", store: "Aldi", product: "Vollmilch 3,5%" },
+    });
+    expect(g.root.querySelector(".rz-plan-rueckgaengig")).toBeNull();
   });
 
   it("shows a choice of the user as set and takes it back on a tap", async () => {

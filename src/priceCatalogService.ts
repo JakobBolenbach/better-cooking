@@ -32,6 +32,15 @@ function bases(stores: readonly StoreInfo[]): Map<string, string> {
   return new Map(stores.map((s) => [s.id, linkBase(s.prices) ?? own.get(s.id) ?? s.name]));
 }
 
+/**
+ * The names a store's note may have, the best first: the one its link gives, the one the naming gives, the store's own. A link that
+ * points at nothing (a rename of the note that did not happen, a note moved by hand) does not make the store lose its prices.
+ */
+function names(store: StoreInfo, stores: readonly StoreInfo[]): string[] {
+  const own = catalogNames(stores.map(namedStore)).get(store.id);
+  return [...new Set([linkBase(store.prices), own, store.name].filter((n): n is string => !!n))];
+}
+
 /** The language a note is written in, from its headings; the device's for a note that shows none. */
 const noteLangOf = (text: string, fallback: NoteLang): NoteLang =>
   /^##\s+Angebote\s*$/m.test(text) ? "de" : /^##\s+Offers\s*$/m.test(text) ? "en" : fallback;
@@ -62,12 +71,13 @@ export class PriceCatalogs {
     return findFolder(this.vault, first) !== null ? first : findFolder(this.vault, second) !== null ? second : first;
   }
 
-  /** The note of a store, if it exists (any of the two folders). */
-  private fileOf(base: string): TFile | null {
-    for (const f of this.folders()) {
-      const file = findFile(this.vault, `${f}/${base}.md`);
-      if (file) return file;
-    }
+  /** The note of a store, if it exists under one of its names (any of the two folders). */
+  private fileOf(store: StoreInfo, stores: readonly StoreInfo[]): TFile | null {
+    for (const base of names(store, stores))
+      for (const f of this.folders()) {
+        const file = findFile(this.vault, `${f}/${base}.md`);
+        if (file) return file;
+      }
     return null;
   }
 
@@ -83,10 +93,9 @@ export class PriceCatalogs {
   async readTexts(storesText: string): Promise<Record<string, string>> {
     await this.host.lists.settle();
     const stores = parseStoresNote(storesText).stores;
-    const base = bases(stores);
     const out: Record<string, string> = {};
     for (const s of stores) {
-      const file = this.fileOf(base.get(s.id) ?? s.name);
+      const file = this.fileOf(s, stores);
       if (file) out[s.id] = await this.vault.cachedRead(file);
     }
     return out;
@@ -101,8 +110,10 @@ export class PriceCatalogs {
     const stores = parseStoresNote(storesText).stores;
     const store = stores.find((s) => s.id === storeId);
     if (!store) return "failed";
+    // The note that is there, whatever its name; a new one gets the name its link or the naming gives.
+    const found = this.fileOf(store, stores);
     const base = bases(stores).get(store.id) ?? store.name;
-    const path = normalizePath(`${this.fileOf(base)?.parent?.path ?? this.writeFolder()}/${base}.md`);
+    const path = found ? found.path : normalizePath(`${this.writeFolder()}/${base}.md`);
     let refused = false;
     try {
       await changeNote(this.vault, path, (before) => {
@@ -121,31 +132,37 @@ export class PriceCatalogs {
 
   /**
    * The Stores page renamed a store: its note gets the new name (`renameFile`, so links follow). Nothing happens when the store has no
-   * note, when the name stays, or when the new name is taken by another note.
+   * note or when the name stays. When the note cannot be renamed (the new name is taken by another note, or the rename fails) the user is
+   * told and the name of the note that stays is returned, so the caller puts the `- Prices:` link back to it.
    */
-  async follow(before: string, after: string, storeId: string, newId: string): Promise<void> {
+  async follow(before: string, after: string, storeId: string, newId: string): Promise<string | undefined> {
     const olds = parseStoresNote(before).stores;
     const old = olds.find((s) => s.id === storeId);
     const now = parseStoresNote(after).stores;
     const fresh = now.find((s) => s.id === newId);
-    if (!old || !fresh) return;
-    const from = this.fileOf(bases(olds).get(old.id) ?? old.name);
+    if (!old || !fresh) return undefined;
+    const from = this.fileOf(old, olds);
     const to = bases(now).get(fresh.id) ?? fresh.name;
-    if (!from || from.basename === to) return;
+    if (!from || from.basename === to) return undefined;
     const path = normalizePath(`${from.parent?.path ?? this.writeFolder()}/${to}.md`);
-    if (pathTaken(this.vault, path)) return;
+    if (pathTaken(this.vault, path)) {
+      new Notice(tr("pricesNoteTaken", { name: to }));
+      return from.basename;
+    }
     try {
       await this.host.app.fileManager.renameFile(from, path);
     } catch (e) {
       new Notice(tr("storesFailed", { error: errorText(e) }));
+      return from.basename;
     }
+    return undefined;
   }
 
   /** The Stores page removed a store: its note goes to the trash the user has set. A note that is not ours stays. */
   async trash(before: string, storeId: string): Promise<void> {
     const stores = parseStoresNote(before).stores;
     const store = stores.find((s) => s.id === storeId);
-    const file = store && this.fileOf(bases(stores).get(store.id) ?? store.name);
+    const file = store && this.fileOf(store, stores);
     if (!file) return;
     try {
       if (isCatalogText(await this.vault.cachedRead(file))) await this.host.app.fileManager.trashFile(file);

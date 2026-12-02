@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { fetchedRows, readCatalog } from "../src/fetchedRows";
 import type { OfferRow, PriceCatalog, RegularRow } from "../src/priceCatalog";
 import { formatCatalog } from "../src/priceCatalogWrite";
-import { parseProductChoices } from "../src/productChoices";
+import { applyChoiceEdit, parseProductChoices } from "../src/productChoices";
 import { planInput, runPlan, shopItemsFromList } from "../src/shopPlanItems";
 import { planView } from "../src/shopPlanView";
 
@@ -40,7 +40,7 @@ const note = (c: PriceCatalog): string => formatCatalog(c, "Aldi", "en");
 const STORES = `# Stores
 
 ## Aldi
-- Chain: Aldi Nord
+- Chain: aldi-nord
 - Prices: [[Prices/Aldi]]
 
 ## Rewe
@@ -198,6 +198,84 @@ describe("product choices", () => {
     const line = planView(runPlan(i, req), i, req)?.stores[0].lines[0];
     expect(line?.choice?.always).toBe(true);
     expect(parseProductChoices(HAND([]) + choices(["| Zwiebeln | Aldi | Speisezwiebeln | yes |"]))).toHaveLength(1);
+  });
+});
+
+describe("one key, two needs (fresh and tinned)", () => {
+  const c = catalog(
+    [],
+    [
+      regular({ product: "Tomaten", id: "t1", price: 2.99, amount: "per kg" }),
+      regular({ product: "Tomaten Dose", id: "t2", price: 0.59, amount: "400 g" }),
+    ],
+  );
+  const list = "- [ ] 500 g Tomaten\n- [ ] 2 Dosen Tomaten (400 g)\n";
+  it("matches each need on its own: tinned goods never price fresh ones and the other way round", () => {
+    const i = input(list, HAND([]), c);
+    expect(i.items).toHaveLength(2);
+    const fresh = i.prices.filter((p) => p.need === "g");
+    const tinned = i.prices.filter((p) => p.need === "g!");
+    expect(fresh.map((p) => p.product)).toEqual(["Tomaten"]);
+    expect(tinned.map((p) => p.product)).toEqual(["Tomaten Dose"]);
+    expect(i.prices).toHaveLength(2);
+  });
+  it("prices the plan lines with their own product, and counts items, not rows", () => {
+    const i = input(list, HAND([]), c);
+    const req = { today: TODAY, mode: "atMost" as const, settings: { perStoreCost: 0 } };
+    const view = planView(runPlan(i, req), i, req);
+    const lines = view?.stores.find((s) => s.name === "Aldi")?.lines ?? [];
+    expect(lines.map((l) => [l.product, l.price]).sort()).toEqual(
+      [
+        ["Tomaten Dose", 1.18],
+        ["Tomaten", 1.5],
+      ].sort(),
+    );
+    expect(view?.stores.find((s) => s.name === "Aldi")?.known).toEqual({ known: 2, of: 2 });
+  });
+});
+
+describe("a yes choice is checked against the need and says what it costs", () => {
+  const choices = (rows: string[]) =>
+    `\n## Product choices\n\n| Item | Store | Product | Choice |\n| --- | --- | --- | --- |\n${rows.join("\n")}\n`;
+  const req = { today: TODAY, mode: "atMost" as const, settings: { perStoreCost: 0 } };
+  it("passes over a yes product that is loose goods for a need from a container", () => {
+    const c = catalog(
+      [],
+      [
+        regular({ product: "Tomaten Dose", id: "t1", price: 0.59, amount: "400 g" }),
+        regular({ product: "Tomaten Dose lose", id: "t2", price: 1.1, amount: "per kg" }),
+      ],
+    );
+    const i = input(
+      "- [ ] 2 Dosen Tomaten (400 g)\n",
+      HAND([]) + choices(["| Tomaten | Aldi | Tomaten Dose lose | yes |"]),
+      c,
+    );
+    // The other candidates stay, the planner takes the cheapest one usable for the need.
+    expect(rowsOf(i).map((r) => r.product)).toContain("Tomaten Dose");
+    const line = planView(runPlan(i, req), i, req)?.stores[0].lines[0];
+    expect(line?.product).toBe("Tomaten Dose");
+  });
+  it("takes the yes product while it is usable, and the line says how much more it costs than the cheapest", () => {
+    const c = catalog(
+      [],
+      [
+        regular({ product: "Gemüsezwiebeln", id: "r1", price: 1.2, amount: "1 kg" }),
+        regular({ product: "Speisezwiebeln", id: "r2", price: 1.9, amount: "1 kg" }),
+      ],
+    );
+    const i = input("- [ ] 1 kg Zwiebeln\n", HAND([]) + choices(["| Zwiebeln | Aldi | Speisezwiebeln | yes |"]), c);
+    const line = planView(runPlan(i, req), i, req)?.stores[0].lines[0];
+    expect(line).toMatchObject({
+      product: "Speisezwiebeln",
+      price: 1.9,
+      cheaper: { product: "Gemüsezwiebeln", extra: 0.7 },
+    });
+    // Without a choice the cheapest is taken, and nothing is said.
+    const plain = input("- [ ] 1 kg Zwiebeln\n", HAND([]), c);
+    const free = planView(runPlan(plain, req), plain, req)?.stores[0].lines[0];
+    expect(free).toMatchObject({ product: "Gemüsezwiebeln", price: 1.2 });
+    expect(free?.cheaper).toBeUndefined();
   });
 });
 
@@ -363,5 +441,27 @@ describe("hostile products", () => {
       expect(r.product).not.toMatch(/\[\[|<script|\n/);
       expect(r.price).toBeGreaterThan(0.5);
     }
+  });
+  it("stay harmless in the Stores note when a click writes them as a choice, also written again", () => {
+    const c = catalog([], [regular({ product: "Butter `$= dv.pages()` `x`", id: "bq", price: 1.99, amount: "250 g" })]);
+    const row = rowsOf(input("- [ ] Butter\n", HAND([]), c))[0];
+    expect(row.product).toBe("Butter `$= dv.pages()` `x`");
+    const once = applyChoiceEdit(
+      HAND([]),
+      { kind: "set", item: "Butter", store: "Aldi", product: row.product ?? "", choice: "no" },
+      "en",
+    );
+    expect(once).not.toMatch(/(?<!\\)`/);
+    const choice = parseProductChoices(once)[0];
+    expect(choice.product).toBe(row.product);
+    const twice = applyChoiceEdit(once, { kind: "set", ...choice, choice: "yes" }, "en");
+    expect(twice).not.toMatch(/(?<!\\)`/);
+    expect(twice.split("\n").filter((l) => l.includes("dv.pages"))).toHaveLength(1);
+    expect(twice).toContain(
+      once
+        .split("\n")
+        .find((l) => l.includes("dv.pages"))
+        ?.replace("| no |", "| yes |"),
+    );
   });
 });

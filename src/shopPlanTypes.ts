@@ -13,6 +13,8 @@ export interface ShopItem {
   unit?: string;
   /** The amount comes from a container ("2 Dosen"): only pack prices fit, never loose goods. */
   packOnly?: boolean;
+  /** The container the need was written in ("Dosen", "Glas"): it tells the matching the aisle ("Dose" is tinned). Only with `packOnly`. */
+  container?: string;
   /** Grams of `amount` that come from pieces of the same ingredient through typical piece weights (src/pieceWeights.ts). */
   estimatedPart?: number;
   /** The number of those pieces: a store that prices by piece gets the need back in pieces. */
@@ -41,6 +43,8 @@ export interface PlanLine {
   label?: string;
   /** The retailer's product this line priced (a fetched price). */
   product?: string;
+  /** The user's choice costs more than the cheapest usable candidate of the store: that candidate's product and price for the need. */
+  cheaper?: { product: string; price: number };
   /** The price is a struck-through "statt" price kept as a regular price. */
   earlier?: boolean;
   /** Deposit on top of the price (shown, never compared). */

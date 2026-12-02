@@ -18,7 +18,7 @@
 // Pure, no Obsidian, no network, no clock (today is passed in). Tested in tests/fetchedRows.test.ts.
 
 import { isCatalogText, parseCatalog, type OfferRow, type PriceCatalog, type RegularRow } from "./priceCatalog";
-import { applyChoices, type ProductChoice } from "./productChoices";
+import { chooseCandidates, type ProductChoice } from "./productChoices";
 import {
   TOP_PER_STORE,
   matchPrepared,
@@ -29,7 +29,7 @@ import {
 } from "./productMatch";
 import { parseAmount } from "./shopAmount";
 import type { ShopItem } from "./shopPlanTypes";
-import { isOffer, isoDay, priceUsable, sameBrand, type PriceRow } from "./shopPrices";
+import { isOffer, isoDay, needTag, priceNeed, priceUsable, sameBrand, type PriceRow } from "./shopPrices";
 import { baseUnit } from "./units";
 
 /** What the plan knows of a store's prices note: readable, or damaged (it is ignored until the next fetch rewrites it). */
@@ -163,7 +163,21 @@ function supersedes(hand: PriceRow, fetched: PriceRow): boolean {
   return !hand.brand || (!!fetched.brand && sameBrand(hand.brand, fetched.brand));
 }
 
-/** The rows of one item at one store, and the hand rows they supersede. */
+/** Can the product be priced for what the item needs (a pack that fits, loose goods only for loose need): any of its rows. */
+const usableFor = (item: ShopItem) => (e: Entry) => e.rows.some((r) => priceNeed(r, item, true) !== null);
+
+/** The cheapest total any of the entries costs for the need; undefined when none can be priced. */
+function cheapest(item: ShopItem, entries: readonly Entry[]): { product: string; price: number } | undefined {
+  let best: { product: string; price: number } | undefined;
+  for (const e of entries)
+    for (const r of e.rows) {
+      const price = priceNeed(r, item, true)?.price;
+      if (price !== undefined && (!best || price < best.price)) best = { product: e.title, price };
+    }
+  return best;
+}
+
+/** The rows of one item (one need of its key) at one store, and the hand rows they supersede. */
 function rowsFor(
   item: ShopItem,
   entries: readonly Entry[],
@@ -172,20 +186,30 @@ function rowsFor(
   input: FetchedInput,
   superseded: Set<PriceRow>,
 ): PriceRow[] {
-  const wanted = prepareItem(item.name, item.unit);
+  // The container tells the aisle ("2 Dosen Tomaten" is tinned, "500 g Tomaten" is fresh); the unit alone does not.
+  const wanted = prepareItem(item.name, item.container ?? item.unit);
   const auto = matchPrepared(wanted, ready, TOP_PER_STORE, { unit: item.unit, compare: (a, b) => a.cost - b.cost });
-  const chosen = applyChoices(
+  const { picked: chosen, passed } = chooseCandidates(
     auto.map((m) => m.product),
     entries,
     input.choices,
     item.name,
     store.name,
+    usableFor(item),
   );
   const hand = input.hand.filter((r) => r.store === store.id && r.item === item.key && !isOffer(r) && !r.fallback);
   const regular = chosen.filter((e) => e.kind === "regular");
   // A statt price is a stopgap: only where nothing better says what the item costs here.
   const keep = chosen.filter((e) => e.kind !== "earlier" || (regular.length === 0 && hand.length === 0));
-  const rows = keep.flatMap((e) => e.rows.map((r): PriceRow => ({ ...r, item: item.key })));
+  // What the user's choice costs: the cheapest usable candidate it passed over (a statt price is no real price to compare with).
+  const cheaper = cheapest(
+    item,
+    passed.filter((e) => e.kind !== "earlier"),
+  );
+  const need = needTag(item);
+  const rows = keep.flatMap((e) =>
+    e.rows.map((r): PriceRow => ({ ...r, item: item.key, need, ...(cheaper ? { cheaper } : {}) })),
+  );
   for (const h of hand) if (regular.some((e) => e.rows.some((r) => supersedes(h, r)))) superseded.add(h);
   return rows;
 }

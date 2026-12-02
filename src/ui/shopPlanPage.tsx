@@ -2,7 +2,7 @@
 // with a subtotal, the total and notes. Display only: it takes the two notes' texts and the settings and has no way to change a note.
 // Part of the UI from src/ui/App.tsx (Preact).
 import type { ComponentChildren } from "preact";
-import { useMemo } from "preact/hooks";
+import { useMemo, useState } from "preact/hooks";
 import { todayIso } from "../parse";
 import type { Settings } from "../settings";
 import { planInput, runPlan, shopSettingsOf } from "../shopPlanItems";
@@ -10,7 +10,7 @@ import { nothingPriced, planEmpty, planView, type PlanEmpty } from "../shopPlanV
 import { tr } from "../i18n";
 import { PageTitle } from "./pageTitle";
 import { Icon } from "./icons";
-import { Missing, Notes, StoreSections, Total, type OnChoice } from "./shopPlanParts";
+import { Missing, Notes, StoreSections, Total, type OnChoice, type PlanChoice } from "./shopPlanParts";
 import type { StoresEdit } from "../storesEdit";
 import type { PlanMode, ShopPlanUi } from "./shopPlanUi";
 
@@ -43,6 +43,23 @@ function Damaged({ names }: { names: string[] }) {
     <ul class="rz-sp-hinweise">
       <li class="rz-hinweis">{tr("shopPlanDamaged", { stores: names.join(", ") })}</li>
     </ul>
+  );
+}
+
+/** "<product> will not be suggested again" with a way back; stays until the next tap. */
+function RejectedBar({ choice, onUndo }: { choice: PlanChoice; onUndo: () => void }) {
+  return (
+    <div class="rz-plan-rueckgaengig" role="status">
+      <span>{tr("shopPlanRejected", { product: choice.product })}</span>
+      <button
+        type="button"
+        class="rz-knopf rz-knopf-klein"
+        aria-label={tr("planUndoFor", { title: choice.product })}
+        onClick={onUndo}
+      >
+        {tr("planUndo")}
+      </button>
+    </div>
   );
 }
 
@@ -117,16 +134,22 @@ export function ShopPlanPage(p: {
       }),
     [p.shopping, p.stores, p.catalogs, today, settings.includeAppOnly],
   );
+  // The product a tap on "Not this product" just rejected, so the tap can be taken back (a mis-tap needs no trip into the note).
+  const [rejected, setRejected] = useState<PlanChoice | null>(null);
+  const write = (c: PlanChoice, what: "no" | "yes" | "undo") =>
+    p.onEdit?.({
+      kind: "choice",
+      edit:
+        what === "undo"
+          ? { kind: "remove", item: c.item, store: c.store, product: c.product }
+          : { kind: "set", item: c.item, store: c.store, product: c.product, choice: what },
+    });
   const choose: OnChoice | undefined =
     p.onEdit &&
-    ((c, what) =>
-      void p.onEdit?.({
-        kind: "choice",
-        edit:
-          what === "undo"
-            ? { kind: "remove", item: c.item, store: c.store, product: c.product }
-            : { kind: "set", item: c.item, store: c.store, product: c.product, choice: what },
-      }));
+    ((c, what) => {
+      setRejected(what === "no" ? c : null);
+      void write(c, what);
+    });
   const ids = input.stores.map((s) => s.id);
   // Until the user ticks, every store is used; a store that is gone from the note is dropped.
   const chosen = (picked ?? ids).filter((id) => ids.includes(id));
@@ -168,6 +191,15 @@ export function ShopPlanPage(p: {
           )}
           {view && !why && (
             <>
+              {rejected && choose && (
+                <RejectedBar
+                  choice={rejected}
+                  onUndo={() => {
+                    setRejected(null);
+                    void write(rejected, "undo");
+                  }}
+                />
+              )}
               <StoreSections stores={view.stores} onChoice={choose} />
               <Total view={view} />
               <Missing items={view.missing} />

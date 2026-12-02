@@ -80,8 +80,16 @@ export class StoresNotes {
     const catalogs = this.host.catalogs;
     if (!catalogs) return;
     if (edit.kind === "removeStore") await catalogs.trash(before, storeId(cleanStoreName(edit.name)));
-    else if (edit.kind === "saveStore" && edit.was !== undefined)
-      await catalogs.follow(before, after, storeId(cleanStoreName(edit.was)), storeId(cleanStoreName(edit.name)));
+    else if (edit.kind === "saveStore" && edit.was !== undefined) {
+      const stays = await catalogs.follow(
+        before,
+        after,
+        storeId(cleanStoreName(edit.was)),
+        storeId(cleanStoreName(edit.name)),
+      );
+      // The note could not be renamed: the link of the store goes back to it, so the store keeps its prices.
+      if (stays !== undefined) await this.edit({ kind: "pricesLink", name: edit.name, base: stays });
+    }
   }
 
   /** Opens the note itself in a tab (for power users); creates it with its title if missing, never over existing text. */

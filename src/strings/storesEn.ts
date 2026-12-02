@@ -19,6 +19,8 @@ export const storesEn: Record<keyof typeof storesDe, string> = {
   priceInactive: "not valid today",
   storesLink: "Stores & prices",
   storesOpenNote: "Open note",
+  pricesNoteTaken:
+    "A note called {name} already exists in the prices folder. The store keeps its previous prices note.",
   storesFailed: "Stores note not changed: {error}",
   storesHeading: "Stores",
   storesEmpty: "No stores yet. Add the stores you shop at; the place is optional.",

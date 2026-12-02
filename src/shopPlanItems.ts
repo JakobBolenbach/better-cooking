@@ -20,15 +20,15 @@ import { baseUnit } from "./units";
 const SIZE_AT_END = / \([^()]*\d[^()]*\)$/u;
 
 /** A container with a size ("2 Dosen Tomaten (400 g)") is its content (800 g); one without a size ("2 Dosen") is a count. */
-function sizedItem(item: Item): Pick<Item, "name" | "amount" | "unit"> & { packOnly?: boolean } {
+function sizedItem(item: Item): Pick<Item, "name" | "amount" | "unit"> & { packOnly?: boolean; container?: string } {
   if (item.amount === undefined || !isContainer(item.unit)) return item;
   const q = splitWithSize(`${item.amount} ${item.unit} ${item.name}`);
   const size = q.size ?? sizeOf(q.rest);
   const pack = size ? parseAmount(size) : null;
   const name = q.rest.replace(SIZE_AT_END, "").trim() || item.name;
   return pack && !pack.loose
-    ? { name, amount: item.amount * pack.size, unit: pack.unit, packOnly: true }
-    : { name, amount: item.amount, packOnly: true };
+    ? { name, amount: item.amount * pack.size, unit: pack.unit, packOnly: true, container: item.unit }
+    : { name, amount: item.amount, packOnly: true, container: item.unit };
 }
 
 type Kind = "weight" | "volume" | "count" | "other" | "none";
@@ -46,11 +46,11 @@ export function amountKind(amount: number | undefined, unit: string | undefined)
 function bundle(rows: ShopItem[]): ShopItem[] {
   const out = new Map<string, ShopItem>();
   const add = (kind: string, it: ShopItem, amount?: number, unit?: string) => {
-    const k = kind === "other" ? `other:${unit}` : kind;
+    // Tinned and fresh "Tomaten" are two needs of one key: goods from a container never join loose goods.
+    const k = `${kind === "other" ? `other:${unit}` : kind}${it.packOnly ? "!" : ""}`;
     const cur = out.get(k);
     if (cur) {
       if (amount !== undefined) cur.amount = (cur.amount ?? 0) + amount;
-      if (it.packOnly) cur.packOnly = true;
     } else out.set(k, { ...it, ...(amount !== undefined ? { amount, ...(unit ? { unit } : {}) } : {}) });
   };
   const measured = rows.filter((r) => ["weight", "volume", "count"].includes(amountKind(r.amount, r.unit)));
@@ -76,7 +76,7 @@ function mergePieces(out: Map<string, ShopItem>): void {
   const count = out.get("count");
   const grams = count ? estimatedGrams(count) : undefined;
   // A can ("1 Dose Tomaten (400 g)") is no weight of the fresh item: its pieces stay a separate item.
-  if (!weight || weight.packOnly || !count || grams === undefined) return;
+  if (!weight || !count || grams === undefined) return;
   weight.amount = (weight.amount ?? 0) + grams;
   weight.estimatedPart = (weight.estimatedPart ?? 0) + grams;
   weight.estimatedPieces = (weight.estimatedPieces ?? 0) + (count.amount ?? 0);
@@ -89,12 +89,12 @@ export function shopItemsFromList(text: string): ShopItem[] {
   for (const line of split(text)) {
     const read = readItemLine(line);
     if (!read || read.checked) continue;
-    const { name, amount, unit, packOnly } = sizedItem(read);
+    const { name, amount, unit, packOnly, container } = sizedItem(read);
     if (!name.trim()) continue;
     const key = ingredientKey(name) || name.trim().toLowerCase();
     const item: ShopItem = { key, name: name.trim(), ...(amount !== undefined ? { amount } : {}) };
     if (amount !== undefined && unit) item.unit = unit;
-    if (packOnly) item.packOnly = true;
+    if (packOnly) Object.assign(item, { packOnly: true, ...(container ? { container } : {}) });
     byKey.set(key, [...(byKey.get(key) ?? []), item]);
   }
   return [...byKey.values()].flatMap(bundle);

@@ -64,6 +64,14 @@ async function openVideoHelp({ page, shot, view }) {
   await shot("video-help-bottom");
 }
 
+/** A tap on "Not this product": the product is written as rejected and a bar offers to take it back (the throwaway vault only). */
+async function rejectFirstProduct({ page, shot, view }) {
+  await page.locator(`${view} .rz-sp-wahlzeile button`).first().click();
+  await page.locator(`${view} .rz-plan-rueckgaengig`).waitFor({ timeout: 5000 });
+  await page.waitForTimeout(300);
+  await shot("shopping-plan-rejected");
+}
+
 export function pagesFor(lang) {
   const r = recipesFor(lang);
   return [
@@ -74,7 +82,7 @@ export function pagesFor(lang) {
     { name: "plan", start: { page: "plan" } },
     { name: "what-to-cook", start: { page: "cook" } },
     { name: "stores", start: { page: "stores" } },
-    { name: "shopping-plan", start: { page: "shopPlan" } },
+    { name: "shopping-plan", start: { page: "shopPlan" }, after: rejectFirstProduct },
     { name: "whats-new", start: { whatsNew: true } },
     { name: "setup", start: { setup: true }, after: shootSetupSteps },
     { name: "import-dialog", start: { importRecipe: true } }, // job list in the dialog

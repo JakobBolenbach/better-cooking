@@ -17,6 +17,8 @@ export const storesDe = {
   priceInactive: "heute nicht gültig",
   storesLink: "Läden & Preise",
   storesOpenNote: "Notiz öffnen",
+  pricesNoteTaken:
+    "Eine Notiz namens {name} gibt es im Preise-Ordner schon. Der Laden behält seine bisherige Preis-Notiz.",
   storesFailed: "Läden-Notiz nicht geändert: {error}",
   storesHeading: "Läden",
   storesEmpty: "Noch keine Läden. Trag die Läden ein, in denen du einkaufst; der Ort ist freiwillig.",

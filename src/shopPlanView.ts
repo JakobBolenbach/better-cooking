@@ -7,7 +7,7 @@ import { amountKind, type PlanInput } from "./shopPlanItems";
 import { choiceId } from "./productChoices";
 import { parseAmount } from "./shopAmount";
 import type { PlanLine, ShopHint, ShopItem, ShopPlan, ShopResult } from "./shopPlan";
-import { priceUsable, resolveSettings, usablePrices, type PriceRow, type ShopSettings } from "./shopPrices";
+import { priceUsable, resolveSettings, rowFits, usablePrices, type PriceRow, type ShopSettings } from "./shopPrices";
 import { amountText } from "./shopping";
 
 /** Why there is no plan to show: no store, no price, nothing to buy, or no usable price for anything on the list. */
@@ -36,6 +36,8 @@ export interface LineView {
   earlier?: boolean;
   /** Deposit on top of the price (EUR). */
   deposit?: number;
+  /** The user's choice costs more than the cheapest usable candidate of the store: `extra` EUR more than this `product`. */
+  cheaper?: { product: string; extra: number };
   /** What a click on "Not this product" and "Always this one" writes (src/productChoices.ts); `always`: the user chose it already. */
   choice?: { item: string; store: string; product: string; always: boolean };
   from?: string;
@@ -140,6 +142,9 @@ function lineView(l: PlanLine, store: string, input: PlanInput): LineView {
           : {}),
     ...(l.label ? { label: l.label } : {}),
     ...(l.product ? { product: l.product, choice: choiceFor(l, l.product, store, input) } : {}),
+    ...(l.cheaper && l.cheaper.price < l.price - 0.004
+      ? { cheaper: { product: l.cheaper.product, extra: Math.round((l.price - l.cheaper.price) * 100) / 100 } }
+      : {}),
     ...(l.earlier ? { earlier: true } : {}),
     ...(l.deposit !== undefined ? { deposit: l.deposit } : {}),
     ...(l.from ? { from: l.from } : {}),
@@ -162,7 +167,7 @@ function haveKinds(rows: PriceRow[], packOnly: boolean): string[] {
 }
 
 function whyMissing(it: ShopItem, input: PlanInput, today: string, s: ShopSettings): MissingWhy {
-  const rows = input.prices.filter((r) => r.item === it.key && !r.fallback);
+  const rows = input.prices.filter((r) => rowFits(it, r) && !r.fallback);
   if (rows.length === 0) return { kind: "none" };
   const dated = rows.filter((r) => priceUsable(r, today));
   if (dated.length === 0) return { kind: "expired" };

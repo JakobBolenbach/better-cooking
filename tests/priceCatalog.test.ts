@@ -247,6 +247,29 @@ describe("hostile cells", () => {
     expect(text).not.toContain("<script");
     expect(text).not.toContain("[[Secret");
   });
+  it("is the same text after reading and writing again (no growing backslashes, no active inline code)", () => {
+    const c = sample();
+    const texts = [...hostile, "`$= dv.pages()` and `x`", "`start", "a\\`b", "\\`lead", "2 `` 3"];
+    c.offers = texts.map((product, i) => ({
+      ...c.offers[0],
+      product,
+      brand: product,
+      unitPrice: product,
+      id: `h${i}`,
+    }));
+    c.regular = texts.map((product, i) => ({ ...c.regular[0], product, brand: product, id: `g${i}` }));
+    const once = formatCatalog(c, "Penny", "en");
+    const read = parseCatalog(once);
+    expect(read.ok).toBe(true);
+    if (!read.ok) return;
+    const twice = formatCatalog(read.catalog, "Penny", "en");
+    expect(twice).toBe(once);
+    const again = parseCatalog(twice);
+    expect(again.ok && again.catalog).toEqual(read.catalog);
+    // The text is read as it was typed, and every backtick in the note is escaped.
+    expect(read.catalog.offers[texts.indexOf("`$= dv.pages()` and `x`") + 0].product).toBe("`$= dv.pages()` and `x`");
+    expect(once).not.toMatch(/(^|[^\\])`/m);
+  });
   it("cuts long texts", () => {
     const c = sample();
     c.offers[0].product = "x".repeat(500);

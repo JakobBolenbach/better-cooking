@@ -49,6 +49,7 @@ const lineOf = (it: ShopItem, p: NeedPrice): PlanLine => ({
   brand: p.row.brand,
   label: p.row.label,
   ...(p.row.product ? { product: p.row.product } : {}),
+  ...(p.row.cheaper && p.row.cheaper.price < p.price ? { cheaper: p.row.cheaper } : {}),
   ...(p.row.earlier ? { earlier: true } : {}),
   ...(p.row.deposit !== undefined ? { deposit: p.row.deposit } : {}),
   appOnly: p.row.appOnly,
