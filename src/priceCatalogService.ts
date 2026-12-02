@@ -12,7 +12,7 @@ import { tr } from "./i18n";
 import type { ListFiles } from "./listFiles";
 import type { NoteLang } from "./noteFormat";
 import { FOLDER_NAMES, isCatalogText, type PriceCatalog } from "./priceCatalog";
-import { catalogNames, linkBase, namedStore } from "./priceCatalogNames";
+import { catalogBaseName, catalogNames, linkBase, namedStore } from "./priceCatalogNames";
 import { formatCatalog } from "./priceCatalogWrite";
 import { parseStoresNote, type StoreInfo } from "./storesNote";
 import { changeNote, findFile, findFolder, pathTaken } from "./vaultNames";
@@ -38,7 +38,7 @@ function bases(stores: readonly StoreInfo[]): Map<string, string> {
  */
 function names(store: StoreInfo, stores: readonly StoreInfo[]): string[] {
   const own = catalogNames(stores.map(namedStore)).get(store.id);
-  return [...new Set([linkBase(store.prices), own, store.name].filter((n): n is string => !!n))];
+  return [...new Set([linkBase(store.prices), own, catalogBaseName(store.name)].filter((n): n is string => !!n))];
 }
 
 /** The language a note is written in, from its headings; the device's for a note that shows none. */
@@ -144,7 +144,16 @@ export class PriceCatalogs {
     const from = this.fileOf(old, olds);
     const to = bases(now).get(fresh.id) ?? fresh.name;
     if (!from || from.basename === to) return undefined;
+    try {
+      // A note without the marker is the user's: never renamed, and the link stays as it is.
+      if (!isCatalogText(await this.vault.cachedRead(from))) return undefined;
+    } catch (e) {
+      new Notice(tr("storesFailed", { error: errorText(e) }));
+      return from.basename;
+    }
     const path = normalizePath(`${from.parent?.path ?? this.writeFolder()}/${to}.md`);
+    // A change of case only is the same note (the vault finds names without regard to case): nothing to rename, nothing taken.
+    if (from.basename.toLowerCase() === to.toLowerCase()) return undefined;
     if (pathTaken(this.vault, path)) {
       new Notice(tr("pricesNoteTaken", { name: to }));
       return from.basename;

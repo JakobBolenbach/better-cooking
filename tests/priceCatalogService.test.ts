@@ -223,6 +223,35 @@ describe("a store renamed or removed on the Stores page", () => {
     await r.stores.edit({ kind: "removeStore", name: "Aldi" });
     expect(r.trashed).toEqual([]);
   });
+  it("never renames a note that is not its own, and the link stays", async () => {
+    const mine = "# My own notes about Aldi\n";
+    const r = withStores({ "Prices/Aldi.md": mine });
+    await r.stores.edit({ kind: "saveStore", name: "Aldi Nord Mitte", was: "Aldi" });
+    expect(r.renamed).toEqual([]);
+    expect(r.texts.get("Prices/Aldi.md")).toBe(mine);
+    // The store does not take the user's note for its prices.
+    const read = await r.catalogs.readTexts(r.texts.get("Stores.md") ?? "");
+    expect(Object.values(read).filter(Boolean)).toEqual([]);
+  });
+  it("does nothing for a change of case only (the same note, no 'name taken', no new link line)", async () => {
+    const r = setup({ "Stores.md": STORES, "Prices/Aldi.md": formatCatalog(CAT, "Aldi", "en") });
+    const stores = new StoresNotes({
+      app: r.app as never,
+      noteLang: () => "en",
+      lists: r.lists,
+      pin: () => undefined,
+      catalogs: r.catalogs,
+    });
+    await stores.edit({ kind: "saveStore", name: "ALDI", was: "Aldi" });
+    expect(r.renamed).toEqual([]);
+    expect(r.texts.get("Stores.md")).not.toContain("- Prices:");
+  });
+  it("looks for a store name with a slash under its base name only", async () => {
+    const note = formatCatalog(CAT, "Aldi", "en");
+    const r = setup({ "Stores.md": "# Stores\n\n## Aldi/Nord\n- Chain: aldi-nord\n", "Prices/Aldi Nord.md": note });
+    const read = await r.catalogs.readTexts(r.texts.get("Stores.md") ?? "");
+    expect(Object.values(read)).toEqual([note]);
+  });
   it("writes a product choice through the same path", async () => {
     const r = withStores({});
     const done = await r.stores.edit({
