@@ -56,16 +56,46 @@ const fullWords = (town: string | undefined): string[] =>
     .split(" ")
     .filter(Boolean);
 
+const ARTICLES = new Set(["d", "der", "dem", "den", "des", "die", "das"]);
+
+/**
+ * A town split into the words of its own place and of its river or region suffix: "Frankfurt am Main Griesheim" gives own
+ * "frankfurt griesheim" and region "main", "Halle (Saale) Neustadt" gives own "halle neustadt" and region "saale", "Berlin-Neukölln"
+ * keeps the district "neukölln" as own.
+ */
+function splitTown(town: string | undefined): { own: string[]; region: string[] } {
+  const own: string[] = [];
+  const region = [...(town ?? "").matchAll(/\(([^)]*)\)?/g)].flatMap((m) => foldName(m[1]).split(" ").filter(Boolean));
+  for (const part of (town ?? "").replace(/\([^)]*\)?/g, " ").split(/\s*[-/,]\s*/)) {
+    const words = foldName(part).split(" ").filter(Boolean);
+    const cut = words.findIndex((w, i) => i > 0 && SUFFIX_WORDS.has(w));
+    if (cut < 0) {
+      own.push(...words);
+      continue;
+    }
+    let end = cut + 1;
+    while (end < words.length - 1 && ARTICLES.has(words[end])) end++;
+    own.push(...words.slice(0, cut), ...words.slice(end + 1));
+    region.push(...words.slice(cut, end + 1));
+  }
+  return { own, region };
+}
+
 /** Whether the words of `a` start the words of `b`. */
 const isWordPrefix = (a: string[], b: string[]): boolean =>
   a.length > 0 && a.length <= b.length && a.every((w, i) => b[i] === w);
 
+type TownFit = "exact" | "loose" | "suffixed";
+
 /**
  * How a market's town fits the typed one: "exact" (same key, or the typed words all are words of the market's town as written:
  * "Berlin Spandau" for "Berlin-Spandau", "Frankfurt Oder" for "Frankfurt (Oder)"), "loose" (the words of one key are a leading word prefix
- * of the other: "Berlin Spandau", "Hamm Mitte" or "Halle Saale" find a market that says only "Berlin", "Hamm" or "Halle"), or undefined.
+ * of the other: "Berlin Spandau", "Hamm Mitte" or "Halle Saale" find a market that says only "Berlin", "Hamm" or "Halle"), "suffixed" (loose,
+ * but the market's town carries a river or region suffix of its own, "Frankfurt am Main", "Halle (Saale)": its store file does not name
+ * the district, so it may still be the one), or undefined. A market with a district of its own that the query lacks ("Berlin-Neukölln"
+ * for "Berlin Spandau") is another place.
  */
-function townFit(market: string | undefined, query: string | undefined): "exact" | "loose" | undefined {
+function townFit(market: string | undefined, query: string | undefined): TownFit | undefined {
   const km = townKey(market);
   const kq = townKey(query);
   if (!km || !kq) return undefined;
@@ -75,8 +105,9 @@ function townFit(market: string | undefined, query: string | undefined): "exact"
   if (!isWordPrefix(wm, wq) && !(wq.length > 1 && isWordPrefix(wq, wm))) return undefined;
   const all = new Set(fullWords(market));
   if (fullWords(query).every((w) => all.has(w))) return "exact";
-  // A market with a district or suffix of its own that the query lacks is another place ("Frankfurt am Main" is not "Frankfurt Oder").
-  return all.size > wm.length ? undefined : "loose";
+  const { own, region } = splitTown(market);
+  if (own.length > wm.length) return undefined;
+  return region.length ? "suffixed" : "loose";
 }
 
 const sameTown = (a: string | undefined, b: string | undefined): boolean => townFit(a, b) !== undefined;
@@ -89,21 +120,48 @@ function sharedDigits(a: string, b: string): number {
   return n;
 }
 
+/** The postcodes of the markets that name the typed town words exactly: where the district is, without a postcode typed. */
+function anchorZips(ranked: { market: Market; rank: number }[], town: string | undefined): string[] {
+  return ranked
+    .filter((r) => r.rank === 1 && townFit(r.market.town, town) === "exact")
+    .map((r) => digits(r.market.zip))
+    .filter((z) => z.length === 5);
+}
+
+/** Is a typed word the river or region suffix of a market that fits exactly ("Oder" for "Frankfurt (Oder)")? */
+function namesRegion(ranked: { market: Market; rank: number }[], town: string | undefined): boolean {
+  const typed = new Set(fullWords(town));
+  return ranked
+    .filter((r) => r.rank === 1 && townFit(r.market.town, town) === "exact")
+    .some((r) => splitTown(r.market.town).region.some((w) => typed.has(w)));
+}
+
 const byLabel = (a: Market, b: Market): number => a.label.localeCompare(b.label, "de");
 
 /** The markets that fit the query, nearest rank first, by postcode nearness and label within a rank, at most `max`. */
 export function searchMarkets(markets: Market[], query: MarketQuery, max = MAX_MARKETS_PER_CHAIN): MarketSearch {
-  const ranked: { market: Market; rank: number }[] = [];
+  let ranked: { market: Market; rank: number }[] = [];
   for (const market of markets) {
     const rank = marketRank(market, query);
     if (rank !== undefined) ranked.push({ market, rank });
   }
   const z = digits(query.zip);
-  // In a big town the whole town has the same rank: the nearer postcode (shared leading digits, then the numeric gap) comes first.
-  const looseness = (m: Market): number => (townFit(m.town, query.town) === "loose" ? 1 : 0);
+  const anchors = z.length === 5 ? [] : anchorZips(ranked, query.town);
+  // A market with a suffix of its own is dropped only when a typed word is the suffix of the exact hits ("Frankfurt Oder" is not "Frankfurt am Main").
+  if (anchors.length && namesRegion(ranked, query.town))
+    ranked = ranked.filter((r) => townFit(r.market.town, query.town) !== "suffixed");
+  // In a big town the whole town has the same rank: the nearer postcode (shared leading digits, then the numeric gap) comes first. Without
+  // a postcode the exact district hits are the reference, so the loose ones near them come before those far away.
+  const looseness = (m: Market): number =>
+    ({ exact: 0, loose: 1, suffixed: 2 })[townFit(m.town, query.town) ?? "exact"];
   const near = (m: Market): [number, number] => {
     const mz = digits(m.zip);
-    return [-sharedDigits(z, mz), mz.length === 5 && z.length === 5 ? Math.abs(Number(mz) - Number(z)) : 0];
+    if (z.length === 5) return [-sharedDigits(z, mz), mz.length === 5 ? Math.abs(Number(mz) - Number(z)) : 0];
+    if (mz.length !== 5 || !anchors.length) return [0, 0];
+    return [
+      -Math.max(...anchors.map((a) => sharedDigits(a, mz))),
+      Math.min(...anchors.map((a) => Math.abs(Number(a) - Number(mz)))),
+    ];
   };
   ranked.sort((a, b) => {
     const [pa, ga] = near(a.market);
@@ -131,5 +189,5 @@ function isAmbiguous(ranked: { market: Market; rank: number }[], z: string, town
   regions.delete("");
   if (regions.size > 1) return true;
   const fits = new Set(same.map((r) => townFit(r.market.town, town)));
-  return fits.has("exact") && fits.has("loose");
+  return fits.has("exact") && (fits.has("loose") || fits.has("suffixed"));
 }

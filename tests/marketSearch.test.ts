@@ -218,10 +218,62 @@ describe("searchMarkets with a town of several words and no postcode (issue #289
     expect(searchMarkets(berlin, { zip: "135", town: "Berlin Spandau" }).ambiguous).toBeUndefined();
   });
 
-  it("does not match a town by the start of a word, or a market with a suffix of its own the query lacks", () => {
-    const list = [mk("a", "46499", "Hamminkeln"), mk("b", "57577", "Hamm a. d. Sieg")];
+  it("does not match a town by the start of a word, and drops a market with a district of its own the query lacks", () => {
+    const list = [mk("a", "46499", "Hamminkeln"), mk("b", "59065", "Hamm-Bockum-Hövel")];
     expect(searchMarkets(list, { town: "Hamm Mitte" }).markets).toEqual([]);
     expect(marketRank(mk("x", "46499", "Hamminkeln"), { town: "Hamm Mitte" })).toBeUndefined();
+  });
+
+  it("keeps a market whose extra words are only the river or region suffix of its own town, behind bare and exact ones", () => {
+    const list = [
+      mk("main", "65933", "Frankfurt am Main"),
+      mk("griesheim", "65933", "Frankfurt am Main Griesheim"),
+      mk("saale", "06108", "Halle (Saale)"),
+      mk("neustadt", "06124", "Halle (Saale) Neustadt"),
+      mk("sieg", "57577", "Hamm a. d. Sieg"),
+    ];
+    // The store files of a chain write only the town ("Frankfurt am Main"): the district typed by the user is not in them.
+    expect(searchMarkets(list, { town: "Frankfurt Griesheim" }).markets.map((x) => x.id)).toEqual([
+      "griesheim",
+      "main",
+    ]);
+    expect(searchMarkets(list, { town: "Halle Neustadt" }).markets.map((x) => x.id)).toEqual(["neustadt", "saale"]);
+    expect(searchMarkets([list[0]], { town: "Frankfurt Griesheim" })).toEqual({ markets: [list[0]] });
+    expect(searchMarkets([list[4]], { town: "Hamm Mitte" }).markets).toEqual([list[4]]);
+    // Frankfurt (Oder) typed in full still keeps the one on the Main away once a market names it.
+    const both = [mk("o", "15230", "Frankfurt (Oder)"), mk("m", "60314", "Frankfurt am Main")];
+    expect(searchMarkets(both, { town: "Frankfurt Oder" }).markets.map((x) => x.id)).toEqual(["o"]);
+  });
+
+  it("shows the exact district first, then the loose markets near it, for Berlin Spandau with the full real Penny distribution", () => {
+    // All 74 Berlin markets of the real Penny list (id, postcode, town as written): 64 say only "Berlin", one says "Berlin-Spandau".
+    const only =
+      `10245 10315 10317 10318 10319 10405 10409 10551 10557 10559 10585 10625 10709 10781 10823 10827 10967 10999 12051 12101 12107 12167 12203 12207 12249 12347 12349 12351 12487 12524 12555 12557 12559 12621 12623 12627 12685 12687 13059 13127 13156 13189 13189 13347 13347 13353 13353 13355 13359 13407 13409 13409 13437 13437 13439 13467 13503 13581 13585 13587 13589 13593 13595 14059`.split(
+        " ",
+      );
+    const districts: [string, string][] = [
+      ["13057", "Berlin-Hohenschönhausen"],
+      ["12055", "Berlin-Neukölln"],
+      ["12053", "Berlin-Neukölln"],
+      ["12683", "Berlin-Biesdorf"],
+      ["12109", "Berlin-Mariendorf"],
+      ["12619", "Berlin-Hellersdorf"],
+      ["12459", "Berlin-Oberschöneweide"],
+      ["10243", "Berlin-Friedrichshain"],
+      ["13585", "Berlin-Spandau"],
+      ["12305", "Berlin-Lichtenrade"],
+    ];
+    const list = [...only.map((z, i) => mk(`b${i}`, z, "Berlin")), ...districts.map(([z, t], i) => mk(`d${i}`, z, t))];
+    expect(list).toHaveLength(74);
+    const out = searchMarkets(list, { town: "Berlin Spandau" });
+    expect(out.markets).toHaveLength(MAX_MARKETS_PER_CHAIN);
+    expect(out.markets[0].town).toBe("Berlin-Spandau");
+    // Every one of the first ten is in 135xx (8 markets there) or the nearest postcode region (13xxx).
+    expect(out.markets.slice(0, 8).every((x) => x.zip?.startsWith("135"))).toBe(true);
+    expect(out.markets.every((x) => x.zip?.startsWith("13"))).toBe(true);
+    // No district of another place (Neukölln, Hellersdorf ...) is offered for Spandau.
+    expect(out.markets.some((x) => x.town !== "Berlin" && x.town !== "Berlin-Spandau")).toBe(false);
+    expect(out.ambiguous).toBe(true);
   });
 
   it("keeps the real Spandau distribution: one market says Berlin-Spandau, the others only Berlin (Penny list)", () => {
