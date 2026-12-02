@@ -22,7 +22,7 @@ export function previewStores(
   let text = empty ? "" : noKm ? example.replace(/^- (Distance|Entfernung):.*\n/gm, "") : example;
   // ?lidl=1: a Lidl store with its offer region (the Lidl flyer button of the bar).
   if (lidl)
-    text += `${text.endsWith("\n") ? "" : "\n"}\n## Lidl Musterstadt\n- Chain: lidl\n- Market: DE90001 · Lidl, Maggistr. 20, 12345 Musterstadt\n- Region: 5\n`;
+    text += `${text.endsWith("\n") ? "" : "\n"}\n## Lidl Musterstadt\n- Chain: lidl\n- Market: DE90001 · Lidl, Maggistr. 20, 12345 Musterstadt\n- Region: 11\n`;
   if (states && !empty) text += MARKET_STATES;
   return {
     text: () => text,
@@ -60,11 +60,11 @@ export function lidlReadNote(lang: NoteLang): Record<string, string> {
   const header = {
     chain: "lidl",
     market: "DE90001",
-    region: "5",
+    region: "11",
     sources: [],
     misses: [],
     parser: "lidl@1",
-    tried: "aktionsprospekt-30-11-2026-05-12-2026-reg005@lidl@1",
+    tried: "aktionsprospekt-30-11-2026-05-12-2026-reg011@lidl@1",
   };
   return {
     [storeId("Lidl Musterstadt")]: formatCatalog(

@@ -7,7 +7,7 @@ vi.mock("obsidian", async () => (await import("./fetchLidlObsidian")).obsidianFa
 import { summarizeRun } from "../src/fetchStatus";
 import { parseCatalog } from "../src/priceCatalog";
 import { header } from "./chains/lidlFixtures";
-import { MARK, setup, SLUG5, STORES, TODAY } from "./fetchLidlHarness";
+import { MARK, setup, SLUG11, STORES, TODAY } from "./fetchLidlHarness";
 
 describe("Lidl's flyer in a run", () => {
   beforeAll(() =>
@@ -36,13 +36,13 @@ describe("Lidl's flyer in a run", () => {
     await r.fetcher.run({ large: true });
     expect(r.fetcher.state().entries?.map((e) => e.name)).toEqual(["Lidl Musterstadt"]);
     expect(r.asked.some((u) => u.includes("aldi-nord"))).toBe(false);
-    expect(r.downloads).toEqual([`https://assets.leaflets.schwarz/leaflets/pdfs/${SLUG5}/Aktionsprospekt.pdf`]);
+    expect(r.downloads).toEqual([`https://assets.leaflets.schwarz/leaflets/pdfs/${SLUG11}/Aktionsprospekt.pdf`]);
     const note = parseCatalog(r.texts.get("Prices/Lidl Musterstadt.md")!);
     expect(note.ok && note.catalog.header).toMatchObject({
       chain: "lidl",
       market: "DE90001",
-      region: "5",
-      flyer: SLUG5,
+      region: "11",
+      flyer: SLUG11,
       dropped: 0,
     });
     expect(note.ok && note.catalog.offers.length).toBe(6);
@@ -69,7 +69,7 @@ describe("Lidl's flyer in a run", () => {
     const r = setup({ pages: () => [[header()]] });
     await r.fetcher.run({ large: true });
     expect(r.downloads).toHaveLength(1);
-    expect(r.texts.get("Prices/Lidl Musterstadt.md")).toContain(`tried: ${SLUG5}@lidl@1`);
+    expect(r.texts.get("Prices/Lidl Musterstadt.md")).toContain(`tried: ${SLUG11}@lidl@1`);
     // first read, not accepted: the line says what happened and how to read it anew, not "page changed"
     expect(summarizeRun(r.fetcher.state().entries!, "en")).toMatch(
       /Lidl Musterstadt: the flyer was read, but not enough offers.*Read the flyer again/,
@@ -92,7 +92,7 @@ describe("Lidl's flyer in a run", () => {
     await r.fetcher.run({ large: true });
     expect(r.downloads).toHaveLength(1);
     expect(r.fetcher.state().entries?.map((e) => e.name)).toEqual(["Lidl Musterstadt", "Lidl Neudorf"]);
-    expect(r.texts.get("Prices/Lidl Musterstadt.md")).toContain("flyer: " + SLUG5);
+    expect(r.texts.get("Prices/Lidl Musterstadt.md")).toContain("flyer: " + SLUG11);
     expect(r.texts.get("Prices/Lidl Neudorf.md")).toBeUndefined();
     // the second store says that its flyer follows with the next tap (not "not everything was read")
     expect(summarizeRun(r.fetcher.state().entries!, "en")).toMatch(
@@ -105,13 +105,13 @@ describe("Lidl's flyer in a run", () => {
   });
 
   it("loads one flyer for two stores of one region whose notes know different flyers", async () => {
-    const two = `${STORES}\n## Lidl Neudorf\n- Chain: lidl\n- Market: DE90003 · Lidl, Hauptstr. 5, 12346 Neudorf\n- Region: 5\n`;
+    const two = `${STORES}\n## Lidl Neudorf\n- Chain: lidl\n- Market: DE90003 · Lidl, Hauptstr. 5, 12346 Neudorf\n- Region: 11\n`;
     const first = setup();
     await first.fetcher.run({ large: true });
     const note = first.texts.get("Prices/Lidl Musterstadt.md")!;
     const old = (slug: string) =>
       note
-        .split(SLUG5)
+        .split(SLUG11)
         .join(slug)
         .replace(/^fetched: .*$/m, "fetched: 2026-11-24T09:30")
         .replace(/^week: .*$/m, "week: 2026-11-23..2026-11-28");
@@ -121,8 +121,8 @@ describe("Lidl's flyer in a run", () => {
     });
     await r.fetcher.run({ large: true });
     expect(r.downloads).toHaveLength(1);
-    expect(r.texts.get("Prices/Lidl Musterstadt.md")).toContain("flyer: " + SLUG5);
-    expect(r.texts.get("Prices/Lidl Neudorf.md")).toContain("flyer: " + SLUG5);
+    expect(r.texts.get("Prices/Lidl Musterstadt.md")).toContain("flyer: " + SLUG11);
+    expect(r.texts.get("Prices/Lidl Neudorf.md")).toContain("flyer: " + SLUG11);
   });
 
   it("never writes the PDF or its bytes: no vault or adapter call carries an ArrayBuffer, a typed array or the file's content", async () => {

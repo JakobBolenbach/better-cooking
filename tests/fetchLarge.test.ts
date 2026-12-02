@@ -6,7 +6,7 @@ import { formatCatalog } from "../src/priceCatalogWrite";
 import { parseStoresNote } from "../src/storesNote";
 
 const STORES =
-  "# Stores\n\n## Aldi\n- Chain: aldi-nord\n\n## Lidl Musterstadt\n- Chain: lidl\n- Market: DE90001 · Lidl, Beispielstr. 20, 12345 Musterstadt\n- Region: 5\n\n## Lidl ohne Markt\n- Chain: lidl\n\n## Hand\n- Place: Köln\n";
+  "# Stores\n\n## Aldi\n- Chain: aldi-nord\n\n## Lidl Musterstadt\n- Chain: lidl\n- Market: DE90001 · Lidl, Beispielstr. 20, 12345 Musterstadt\n- Region: 11\n\n## Lidl ohne Markt\n- Chain: lidl\n\n## Hand\n- Place: Köln\n";
 const stores = () => parseStoresNote(STORES).stores;
 
 describe("which stores a run touches", () => {
@@ -53,8 +53,8 @@ describe("the bar's model", () => {
     const again = (extra: Partial<CatalogHeader>) =>
       barModel(STORES, Object.fromEntries(stores().map((s) => [s.id, note(extra)])), "2026-12-02").large?.again;
     expect(again({})).toBe(false);
-    expect(again({ tried: "aktionsprospekt-30-11-2026-reg005@lidl@1" })).toBe(true);
-    expect(again({ flyer: "aktionsprospekt-30-11-2026-reg005" })).toBe(true);
+    expect(again({ tried: "aktionsprospekt-30-11-2026-reg011@lidl@1" })).toBe(true);
+    expect(again({ flyer: "aktionsprospekt-30-11-2026-reg011" })).toBe(true);
   });
   it("has no large part without a Lidl store with a market", () => {
     expect(barModel("# Stores\n\n## Aldi\n- Chain: aldi-nord\n", {}, "2026-12-02").large).toBeUndefined();

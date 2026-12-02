@@ -238,7 +238,7 @@ regular: 0
 
   describe("the Lidl flyer", () => {
     const LIDL =
-      "# Stores\n\n## Lidl Musterstadt\n- Chain: lidl\n- Market: DE90001 · Lidl, Weg 1, 12345 Musterstadt\n- Region: 5\n";
+      "# Stores\n\n## Lidl Musterstadt\n- Chain: lidl\n- Market: DE90001 · Lidl, Weg 1, 12345 Musterstadt\n- Region: 11\n";
     it("has a button of its own that names the size; the normal button is not there for it", () => {
       const a = api();
       mount(a, LIDL);
@@ -294,7 +294,7 @@ regular: 0
             header: {
               chain: "lidl",
               market: "DE90001",
-              region: "5",
+              region: "11",
               sources: [],
               misses: [],
               parser: "lidl@1",
@@ -317,7 +317,7 @@ regular: 0
       });
       it("is offered once a flyer was read or tried, asks the same question with the size, and runs with `large` and `force`", () => {
         const a = api();
-        mountWith(a, { tried: "aktionsprospekt-30-11-2026-reg005@lidl@1" });
+        mountWith(a, { tried: "aktionsprospekt-30-11-2026-reg011@lidl@1" });
         click(button(AGAIN));
         expect(a.run).not.toHaveBeenCalled();
         expect(g.root.textContent).toContain("about 70 MB");
@@ -326,14 +326,14 @@ regular: 0
       });
       it("the first button still runs without `force`, also when a flyer was read", () => {
         const a = api();
-        mountWith(a, { flyer: "aktionsprospekt-30-11-2026-reg005" });
+        mountWith(a, { flyer: "aktionsprospekt-30-11-2026-reg011" });
         click(button("Fetch the Lidl flyer (about 70 MB)"));
         click(button("Yes, download the flyer (70 MB)"));
         expect(a.run).toHaveBeenCalledWith({ large: true });
       });
       it("is in German too", () => {
         setLanguage("de");
-        mountWith(api(), { tried: "aktionsprospekt-30-11-2026-reg005@lidl@1" });
+        mountWith(api(), { tried: "aktionsprospekt-30-11-2026-reg011@lidl@1" });
         expect(button("Prospekt neu laden (ca. 70 MB)")).toBeTruthy();
       });
     });

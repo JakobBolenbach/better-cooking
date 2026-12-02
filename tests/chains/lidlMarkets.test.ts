@@ -48,7 +48,7 @@ describe("stores of a payload", () => {
       label: "Lidl, Beispielstr. 20, 12345 Musterstadt",
       zip: "12345",
       town: "Musterstadt",
-      region: "5",
+      region: "11",
       lat: 50.12346,
       lon: 9.65432,
     });
@@ -64,7 +64,7 @@ describe("stores of a payload", () => {
     const good = {
       objectNumber: "DE90001",
       address: { zip: "12345", city: "Musterstadt", latitude: 50.1, longitude: 9.6 },
-      marketingData: { offerRegion: 5 },
+      marketingData: { offerRegion: 11 },
     };
     expect(marketOfStore(good)?.lat).toBe(50.1);
     expect(marketOfStore({ ...good, objectNumber: "x1" })).toBeNull();
@@ -81,7 +81,7 @@ describe("stores of a payload", () => {
     const m = marketOfStore({
       objectNumber: "DE90001",
       address: { zip: "12345", city: "Mus<b>ter</b>\u0000", streetName: "Weg\n1" },
-      marketingData: { offerRegion: 5 },
+      marketingData: { offerRegion: 11 },
     });
     expect(m?.town).toBe("Mus ter");
     expect(m?.label).toBe("Lidl, Weg 1, 12345 Mus ter");
@@ -118,7 +118,7 @@ describe("findLidlMarkets", () => {
     const fake = fakeGet(table(), ORIGIN);
     const found = await findLidlMarkets({ town: "Musterstadt" }, fake.get);
     expect(found.markets.map((m) => m.id)).toEqual(["DE90001", "DE90002"]);
-    expect(found.markets[0]).toMatchObject({ region: "5", lat: 50.12346 });
+    expect(found.markets[0]).toMatchObject({ region: "11", lat: 50.12346 });
     expect(fake.calls.map((c) => c.url)).toEqual([
       `${ORIGIN}/s/de-DE/filialen/sitemap.xml`,
       `${ORIGIN}/s/de-DE/filialen/musterstadt/`,

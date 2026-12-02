@@ -7,13 +7,13 @@ describe("parseOverview", () => {
     const e = parseOverview(overview(WEEK1));
     expect(e?.map((x) => x.slug)).toEqual([
       "aktionsprospekt-30-11-2026-05-12-2026-nat001",
-      "aktionsprospekt-30-11-2026-05-12-2026-reg005",
+      "aktionsprospekt-30-11-2026-05-12-2026-reg011",
       "aktionsprospekt-07-12-2026-12-12-2026-reg105",
     ]);
     expect(e?.[1]).toMatchObject({
       from: "2026-11-30",
       until: "2026-12-05",
-      regions: ["16", "2", "5"],
+      regions: ["16", "2", "11"],
       national: false,
     });
     expect(e?.[0].national).toBe(true);
@@ -39,10 +39,10 @@ describe("parseOverview", () => {
 describe("pickFlyer", () => {
   const entries = parseOverview(overview(WEEK1)) ?? [];
   it("takes the flyer of the region for the current week only", () => {
-    const pick = pickFlyer(entries, "5", "2026-12-02");
+    const pick = pickFlyer(entries, "11", "2026-12-02");
     expect(pick).toMatchObject({ kind: "flyer", fallback: false });
-    expect(pick.kind === "flyer" && pick.entry.slug).toBe("aktionsprospekt-30-11-2026-05-12-2026-reg005");
-    const next = pickFlyer(entries, "5", "2026-12-08");
+    expect(pick.kind === "flyer" && pick.entry.slug).toBe("aktionsprospekt-30-11-2026-05-12-2026-reg011");
+    const next = pickFlyer(entries, "11", "2026-12-08");
     expect(next.kind === "flyer" && next.entry.slug).toBe("aktionsprospekt-07-12-2026-12-12-2026-reg105");
   });
   it("takes the national flyer for region 0, and as a fallback when the region has none", () => {
@@ -52,20 +52,20 @@ describe("pickFlyer", () => {
     expect(fb.kind === "flyer" && fb.entry.national).toBe(true);
   });
   it("finds none on a Sunday between two weeks, and says when the next one starts", () => {
-    expect(pickFlyer(entries, "5", "2026-12-06")).toEqual({ kind: "none", next: "2026-12-07" });
-    expect(pickFlyer(entries, "5", "2027-03-01")).toEqual({ kind: "none" });
+    expect(pickFlyer(entries, "11", "2026-12-06")).toEqual({ kind: "none", next: "2026-12-07" });
+    expect(pickFlyer(entries, "11", "2027-03-01")).toEqual({ kind: "none" });
   });
   it("does not take a region flyer for another region", () => {
     const only =
       parseOverview(overview([{ slug: "a-1", from: "2026-11-30", until: "2026-12-05", regions: region("7") }])) ?? [];
-    expect(pickFlyer(only, "5", "2026-12-02")).toEqual({ kind: "none", next: undefined } as never);
+    expect(pickFlyer(only, "11", "2026-12-02")).toEqual({ kind: "none", next: undefined } as never);
   });
 });
 
 describe("flyer addresses", () => {
   it("builds the flyer address from a fixed host and path", () => {
-    expect(flyerUrl("aktionsprospekt-x", "5")).toBe(
-      "https://endpoints.leaflets.schwarz/v4/flyer?flyer_identifier=aktionsprospekt-x&region_id=5&client=lidl",
+    expect(flyerUrl("aktionsprospekt-x", "11")).toBe(
+      "https://endpoints.leaflets.schwarz/v4/flyer?flyer_identifier=aktionsprospekt-x&region_id=11&client=lidl",
     );
     expect(flyerUrl("aktionsprospekt-x", "0")).toBe(
       "https://endpoints.leaflets.schwarz/v4/flyer?flyer_identifier=aktionsprospekt-x&client=lidl",

@@ -16,7 +16,7 @@ export interface FlyerEntry {
   slug: string;
   from: string;
   until: string;
-  /** Region codes the flyer is for ("5"); `national` for the one for everybody (code 0). */
+  /** Region codes the flyer is for ("11"); `national` for the one for everybody (code 0). */
   regions: string[];
   national: boolean;
 }

@@ -7,9 +7,9 @@ import { parseCatalog } from "../src/priceCatalog";
 import { formatCatalog } from "../src/priceCatalogWrite";
 
 const lidl = chainOf("lidl")!;
-const MARKET = { chain: "lidl" as const, id: "DE90001", label: "Lidl, Weg 1, 12345 Musterstadt", region: "5" };
+const MARKET = { chain: "lidl" as const, id: "DE90001", label: "Lidl, Weg 1, 12345 Musterstadt", region: "11" };
 const WEEK = { from: "2026-11-30", until: "2026-12-05" };
-const SLUG = "aktionsprospekt-30-11-2026-05-12-2026-reg005";
+const SLUG = "aktionsprospekt-30-11-2026-05-12-2026-reg011";
 
 const offer = (i: number): FetchedProduct => ({
   id: `l-${i}`,
@@ -72,7 +72,7 @@ describe("Lidl in the prices note", () => {
     expect(c.header).toMatchObject({
       chain: "lidl",
       market: "DE90001",
-      region: "5",
+      region: "11",
       flyer: SLUG,
       dropped: 122,
       week: WEEK,

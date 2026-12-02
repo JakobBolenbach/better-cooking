@@ -39,16 +39,16 @@ export const WEEK1: FxFlyer[] = [
     regions: [NATIONAL],
   },
   {
-    slug: "aktionsprospekt-30-11-2026-05-12-2026-reg005",
+    slug: "aktionsprospekt-30-11-2026-05-12-2026-reg011",
     from: "2026-11-30",
     until: "2026-12-05",
-    regions: region("16", "2", "5"),
+    regions: region("16", "2", "11"),
   },
   {
     slug: "aktionsprospekt-07-12-2026-12-12-2026-reg105",
     from: "2026-12-07",
     until: "2026-12-12",
-    regions: region("5"),
+    regions: region("11"),
   },
   {
     slug: "spielwarenmagazin-2026",
