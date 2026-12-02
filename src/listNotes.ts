@@ -10,6 +10,7 @@ import { ListFiles } from "./listFiles";
 import { ListRecords, addWithRecords, editWithRecords } from "./listRecords";
 import { addDays, addToPlan, entryLine, planIcs, plannedFrom, readPlan, shortDate } from "./mealPlan";
 import { applyPlanEdit, type PlanEdit } from "./planEdit";
+import { isRecipeFile } from "./folder";
 import { planServings } from "./planServings";
 import { parseRecipe, todayIso } from "./parse";
 import { tr } from "./i18n";
@@ -212,26 +213,45 @@ export class ListNotes extends ListFiles {
     });
   }
 
-  /** Puts the ingredients of the recipes planned for `start` and the next six days on the shopping list. */
-  async planToShoppingList(start = todayIso()) {
+  /** Every note of the recipe folder, parsed (no images): for the check of old lines against all titles. */
+  private async vaultRecipes(): Promise<RecipeLike[]> {
+    const out: RecipeLike[] = [];
+    for (const f of this.app.vault.getMarkdownFiles()) {
+      if (this.isListNote(f.path) || !isRecipeFile(f.path, this.plugin.settings.folder)) continue;
+      try {
+        out.push(
+          parseRecipe(f.path, await this.app.vault.cachedRead(f), f.stat.mtime, this.plugin.noteFormat().fields),
+        );
+      } catch {
+        /* a note that cannot be read has no title to check against */
+      }
+    }
+    return out;
+  }
+
+  /**
+   * Puts the ingredients of the recipes planned for `start` and the next six days on the shopping list.
+   * `recipes`: the recipes known (the command passes none: the recipe folder is read then).
+   */
+  async planToShoppingList(start = todayIso(), recipes?: readonly RecipeLike[]) {
     await this.settle();
     const file = findFile(this.app.vault, this.mealPlanPath());
     const entries = file ? plannedFrom(readPlan(await this.app.vault.cachedRead(file)), start) : [];
     const adds: RecipeAdd[] = [];
-    let recipes = 0;
+    let planned = 0;
     for (const e of entries) {
       const dest: TFile | null = this.app.metadataCache.getFirstLinkpathDest(e.target, this.mealPlanPath());
       if (!dest || dest.extension !== "md") continue;
       const r = parseRecipe(dest.path, await this.app.vault.cachedRead(dest), 0, this.plugin.noteFormat().fields);
       const factor = planServings({ count: e.servings, unit: e.unit }, r.servings).factor;
       adds.push({ recipe: r, factor, skipped: [] });
-      recipes++;
+      planned++;
     }
-    if (!recipes) {
+    if (!planned) {
       new Notice(tr("planEmptyRange", { from: shortDate(start), to: shortDate(addDays(start, 6)) }));
       return;
     }
-    await this.addToShoppingList(adds);
+    await this.addToShoppingList(adds, recipes ?? (await this.vaultRecipes()));
   }
 
   /** Writes the plan as a calendar file next to the plan note (for an optional calendar import). */
