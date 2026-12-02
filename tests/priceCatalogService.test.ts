@@ -233,7 +233,8 @@ describe("remembering the region of a market (Find stores)", () => {
     const damaged = formatCatalog(CAT, "Aldi Nord", "en").replace("regular: 1", "regular: 7");
     for (const text of [own, beta, damaged]) {
       const r = make({ "Prices/Aldi Nord.md": text });
-      await r.catalogs.rememberRegion(ALDI, { id: "X1", region: "1" });
+      const done = await r.catalogs.rememberRegion(ALDI, { id: "X1", region: "1" });
+      expect(done).not.toBe("written");
       expect(r.texts.get("Prices/Aldi Nord.md")).toBe(text);
     }
   });

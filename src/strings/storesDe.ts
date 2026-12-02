@@ -19,6 +19,8 @@ export const storesDe = {
   storesOpenNote: "Notiz öffnen",
   pricesNoteTaken:
     "Eine Notiz namens {name} gibt es im Preise-Ordner schon. Der Laden behält seine bisherige Preis-Notiz.",
+  regionNotSaved:
+    "Die Filiale wurde hinzugefügt, aber ihre Angebotsregion konnte nicht in der Preisnotiz von {chain} gespeichert werden (die Notiz ist nicht von uns, beschädigt oder wartet auf die Umstellung auf Preise je Kette). Die Angebote können dann die bundesweiten sein.",
   storesFailed: "Läden-Notiz nicht geändert: {error}",
   storesHeading: "Läden",
   storesEmpty:

@@ -146,4 +146,12 @@ describe("Lidl in the prices note", () => {
     const text = write("", run(fetched())).replace(`flyer: ${SLUG}`, "flyer: ../../x");
     expect(parseCatalog(text).ok).toBe(false);
   });
+
+  it("says so when the market has no offer region and the national flyer was read (D5)", () => {
+    const noRegion = { ...MARKET, region: undefined };
+    const merged = mergeRun("", { ...run(fetched()), market: noRegion });
+    expect(entryText(merged.entry, "en")).toContain("Lidl region unknown, national flyer");
+    expect(entryText(merged.entry, "de")).toContain("Lidl-Region unbekannt, nationaler Prospekt");
+    expect(entryText(mergeRun("", run(fetched())).entry, "en")).not.toContain("region unknown");
+  });
 });

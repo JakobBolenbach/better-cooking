@@ -128,26 +128,35 @@ export class PriceCatalogs {
 
   /**
    * Remembers the region of a market in the chain's note (`regions:`), so that a stop found by "Find stores" has its region when the prices are fetched.
-   * A note that is not readable, not ours, or a note per store of the beta is left as it is (the migration takes the region from the Stores note then).
+   * A note that is not readable, not ours, or a note per store of the beta is left as it is; the result says so and the caller tells the user (the table has no region column).
    */
-  async rememberRegion(chain: ChainSource, entry: RegionEntry): Promise<void> {
-    await this.update(chain, (before) => {
+  async rememberRegion(chain: ChainSource, entry: RegionEntry): Promise<CatalogWrite> {
+    let damaged = false;
+    const done = await this.update(chain, (before) => {
       const read = before.trim() ? parseCatalog(before) : undefined;
-      if (read && !read.ok) return undefined;
+      if (read && !read.ok) {
+        damaged = true;
+        return undefined;
+      }
       const base: PriceCatalog = read?.ok
         ? read.catalog
         : { header: { chain: chain.id, format: "chain", sources: [], misses: [] }, offers: [], regular: [] };
       const known = base.header.regions?.find((r) => r.id === entry.id);
       if (known && known.region === entry.region && known.nextRegion === entry.nextRegion) return undefined;
       return { ...base, header: { ...base.header, format: "chain", regions: withRegion(base.header.regions, entry) } };
-    });
+    }, false);
+    return damaged && done === "written" ? "failed" : done;
   }
 
   /**
    * Writes the note of a chain: `build` gets the text that is in the note now ("" for none) and returns the catalog to write, so what the
    * rewrite keeps is decided on the very text it replaces. A note that is not ours, or a note per store of the beta, is not touched.
    */
-  async update(chain: ChainSource, build: (before: string) => PriceCatalog | undefined): Promise<CatalogWrite> {
+  async update(
+    chain: ChainSource,
+    build: (before: string) => PriceCatalog | undefined,
+    notify = true,
+  ): Promise<CatalogWrite> {
     await this.host.lists.settle();
     let refused: CatalogWrite | undefined;
     try {
@@ -162,7 +171,7 @@ export class PriceCatalogs {
         return formatCatalog(this.withoutGone(catalog), chain.name, noteLangOf(before, this.host.noteLang()));
       });
     } catch (e) {
-      new Notice(tr("storesFailed", { error: errorText(e) }));
+      if (notify) new Notice(tr("storesFailed", { error: errorText(e) }));
       return "failed";
     }
     return refused ?? "written";

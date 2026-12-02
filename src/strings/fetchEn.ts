@@ -19,6 +19,7 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
   fetchNoMarket: "{name}: no store with the chain's own market number yet (add one with “Find stores”)",
   fetchMarketGone: "{name}: its markets are no longer listed, skipped",
   fetchForeign: "{name}: {note} is not a Better Cooking note and stays as it is; please rename or move it.",
+  fetchNational: "Lidl region unknown, national flyer",
   fetchMigrate: "{name}: please switch to prices per chain first (Stores & prices)",
   fetchCancelled: "{name}: cancelled",
   fetchButton: "Fetch prices",

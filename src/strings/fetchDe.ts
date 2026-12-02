@@ -19,6 +19,7 @@ export const fetchDe = {
   fetchNoMarket: "{name}: noch keine Filiale mit der Marktnummer der Kette („Läden finden“)",
   fetchMarketGone: "{name}: die Märkte sind nicht mehr gelistet, übersprungen",
   fetchForeign: "{name}: {note} gehört nicht dem Plugin und bleibt unverändert; bitte umbenennen oder verschieben.",
+  fetchNational: "Lidl-Region unbekannt, nationaler Prospekt",
   fetchMigrate: "{name}: Bitte erst auf Preise je Kette umstellen (Läden & Preise)",
   fetchCancelled: "{name}: abgebrochen",
   fetchButton: "Preise holen",
