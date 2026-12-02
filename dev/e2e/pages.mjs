@@ -64,8 +64,19 @@ async function openVideoHelp({ page, shot, view }) {
   await shot("video-help-bottom");
 }
 
+/** The mix of two pack sizes ("1 x 500 g + 1 x 250 g") of the example list: its parts with their prices, in the real Obsidian. */
+async function shootMix({ page, shot, view }) {
+  const parts = page.locator(`${view} .rz-sp-teile`).first();
+  await parts.waitFor({ timeout: 5000 });
+  await parts.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(300);
+  await shot("shopping-plan-mix");
+  await page.locator(`${view} .rz-sp-wahlzeile button`).first().scrollIntoViewIfNeeded();
+}
+
 /** A tap on "Not this product": the product is written as rejected and a bar offers to take it back (the throwaway vault only). */
 async function rejectFirstProduct({ page, shot, view }) {
+  await shootMix({ page, shot, view });
   await page.locator(`${view} .rz-sp-wahlzeile button`).first().click();
   await page.locator(`${view} .rz-plan-rueckgaengig`).waitFor({ timeout: 5000 });
   await page.waitForTimeout(300);
