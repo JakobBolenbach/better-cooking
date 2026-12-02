@@ -7,7 +7,7 @@
 // a note that shows none. The product choices table is written by src/productChoices.ts (a renamed or removed store takes its rows along). Pure, no Obsidian. Tested in tests/storesEdit.test.ts.
 
 import { parseDateInput } from "./dates";
-import { oneLine, unescapeLead } from "./lineEscape";
+import { cutText, defuseInline, oneLine, unescapeTicks } from "./lineEscape";
 import type { NoteLang } from "./noteFormat";
 import { editLines, insertBlock, type EditReason, type EditResult } from "./noteEdit";
 import { changeChoiceLines, removeStoreChoices, renameStoreChoices, type ChoiceEdit } from "./productChoices";
@@ -94,8 +94,24 @@ export const amountUnreadable = (amount: string): boolean => !!amount.trim() && 
 
 type Lines = string[];
 
-/** The text of the section name as a heading: defused, the protective backslash of the start taken off again. */
-const headingText = (s: string): string => cleanStoreName(unescapeLead(cellText(s)));
+/** The most characters a store name has (`cleanStoreName`); a heading that is longer would be cut again by the reader. */
+const NAME_MAX = 40;
+
+/**
+ * A section name: `clean` is the name as the planner knows it (`cleanStoreName`: no `#`, `[`, `]`, at most 40 characters), `heading` is
+ * the same text written as a heading, defused last (#293). Nothing is changed after the defuse: a bracket removed from a defused text
+ * would glue what `defuseInline` keeps apart (`<[img …>` becomes a tag). The defuse can make the text longer, so the name is shortened
+ * until its heading fits the length the reader allows.
+ */
+export function storeHeading(s: string): { clean: string; heading: string } {
+  let clean = cleanStoreName(s);
+  let heading = defuseInline(clean);
+  while (clean && heading.length > NAME_MAX) {
+    clean = cutText(clean, clean.length - 1).trim();
+    heading = defuseInline(clean);
+  }
+  return { clean, heading };
+}
 
 // ---------------------------------------------------------------- price rows
 
@@ -252,9 +268,9 @@ function pointPrices(lines: Lines, name: string, base: string, lang: NoteLang): 
 }
 
 function saveStore(lines: Lines, e: SaveStore, lang: NoteLang): EditReason | undefined {
-  const name = headingText(e.name);
-  if (!name || reservedStoreName(name)) return "noop";
-  const id = storeId(name);
+  const { clean, heading } = storeHeading(e.name);
+  if (!clean || reservedStoreName(clean)) return "noop";
+  const id = storeId(clean);
   const oldId = storeId(e.was ?? e.name);
   const stores = parseStoresNote(lines.join("\n")).stores;
   const now = stores.find((s) => s.id === oldId);
@@ -265,11 +281,14 @@ function saveStore(lines: Lines, e: SaveStore, lang: NoteLang): EditReason | und
   const span = sectionsOf(lines, skip).find(
     (s) => storeId(s.name) === oldId && !PRICE_HEADINGS.includes(foldName(s.name)),
   );
-  let start = span?.start ?? insertBlock(lines, [`## ${name}`], newStoreAt(lines));
-  if (span && cleanStoreName(SECTION.exec(lines[start])![1]) !== name) lines[start] = `## ${name}`;
+  let start = span?.start ?? insertBlock(lines, [`## ${heading}`], newStoreAt(lines));
+  if (span) {
+    const written = cleanStoreName(unescapeTicks(SECTION.exec(lines[start])![1]));
+    if (written !== clean) lines[start] = `## ${heading}`;
+  }
   if (id !== oldId && e.was !== undefined) {
-    renameRows(lines, oldId, name);
-    renameStoreChoices(lines, oldId, name);
+    renameRows(lines, oldId, clean);
+    renameStoreChoices(lines, oldId, clean);
     retargetPrices(lines, Math.max(start, 0), id, lang);
   }
   start = Math.max(start, 0);

@@ -17,7 +17,7 @@ import { EXTRA_UNITS, UNIT_ABBREVIATIONS, UNIT_FORMS } from "./units";
 export const fold = (w: string) => normalize(w.replace(/['’`´]/g, ""));
 export const folded = (...lists: string[][]) => new Set(lists.flat().map(fold));
 
-/** Small words that may follow an `AFTER_END` word ("Eier sind alle leider", "Eier sind alle schon weg"). */
+/** Fillers that may follow a closing word of a gone piece ("Milch ist weg jetzt"); see `closesItself`. Closing words: `CLOSERS`. */
 export const TRAILING = folded([
   "leider",
   "schon",
@@ -60,8 +60,21 @@ export const SENTENCE = folded(
   ["over", "there", "theres", "is", "are", "was", "were", "it", "its", "just", "only", "maybe", "perhaps"],
   ["um", "uh", "well", "yes", "please", "recipe", "recipes", "idea", "ideas", "today", "tonight", "dinner", "lunch"],
   ["something", "anything", "what", "home", "fridge", "pantry", "cupboard", "kitchen", "now", "right"],
-  ["currently", "took", "take", ...TRAILING],
+  ["currently", "took", "take", "seit", "bei", "since", "yesterday", "gestern", "wieder", ...TRAILING],
 );
+
+/** Articles that open a noun phrase: "aus" in front of one is a preposition ("Tomaten aus der Dose"), not "is out". */
+export const DETERMINERS = folded(
+  ["der", "die", "das", "dem", "den", "des", "ein", "eine", "einer", "einem", "einen"],
+  ["the", "a", "an", "my", "meinem", "meiner", "meinen"],
+);
+
+/**
+ * Words that open a time, place or purpose phrase after a gone marker ("aus seit dem Wochenende", "alle bei Oma",
+ * "out for the weekend"). The marker counts whatever noun follows. Kept short on purpose: a miss is better than a false
+ * "there", but a longer list would hide names ("chicken out for the burgers" reads as gone, which is the safe side).
+ */
+export const GONE_LEAD = folded(["seit", "bei", "für", "wegen", "bis"], ["since", "for", "at", "until", "because"]);
 
 /** What the user wants to cook: the piece says nothing about what is at home and is left out. */
 export const WANT = folded(

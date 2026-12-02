@@ -3,7 +3,7 @@
 // note (`Orphan`) and where its images lie. Pure, tested in tests/improve.test.ts. Used by src/improveService.ts and
 // the files around it; the rules about notes and jobs are in src/improve.ts and src/improveJobs.ts.
 import { dropForeignConfirmation } from "./assumptionState";
-import { stepsAsData, withKeptLines } from "./stepIngredients";
+import { recipeAsData, withKeptLines } from "./stepIngredients";
 import { checkImportedNote, type Finding } from "./importCheck";
 import { failureReason } from "./importFailure";
 import { IMAGE_FOLDER, IMPROVE_FOLDER, joinPath } from "./folder";
@@ -107,19 +107,20 @@ export function readProposal(raw: string, fields: Fields, path = "", format?: No
  * any ingredients line keeps the lines of the note `old` (a processor that does not know them must not take them away).
  */
 export function schemaFromRecipe(r: Recipe, old?: Recipe): SchemaRecipe {
-  const groups = r.ingredients.filter((g) => g.ingredients.length);
+  const d = recipeAsData(r);
+  const groups = d.groups.filter((g) => g.ingredients.length);
   return {
-    title: r.title.trim() || "Rezept",
-    description: r.description,
-    author: r.author,
-    category: r.category,
-    result: r.result,
+    title: d.title.trim() || "Rezept",
+    description: d.description,
+    author: d.author,
+    category: d.category,
+    result: d.result,
     timeActive: r.timeActive,
     timeTotal: r.timeTotal,
     ingredients: groups.flatMap((g) => g.ingredients),
     ...(groups.some((g) => g.title) ? { ingredientGroups: groups } : {}),
-    steps: old ? withKeptLines(stepsAsData(r.steps), old.steps) : stepsAsData(r.steps),
-    ...(r.tips.length ? { tips: r.tips } : {}),
+    steps: old ? withKeptLines(d.steps, old.steps) : d.steps,
+    ...(d.tips.length ? { tips: d.tips } : {}),
     images: [],
   };
 }
