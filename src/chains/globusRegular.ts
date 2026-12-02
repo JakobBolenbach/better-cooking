@@ -225,8 +225,10 @@ export async function fetchGlobusRegular(
     }
   } catch (e) {
     const failed = failedOutcome(e, run.urls);
-    // A timeout, a lost connection or an oversized answer on one search keeps the rows read so far (ADR "Errors"), as at Aldi Nord.
-    const soft = searching && e instanceof FetchFailure && SOFT.has(e.kind);
+    // A timeout, a lost connection or an oversized answer on one search keeps the rows read so far (ADR "Errors"), as at Aldi Nord. With
+    // no row and no miss yet there is nothing to keep: the failure then counts as it is (no connection is a gap, not a partial run).
+    const soft =
+      searching && e instanceof FetchFailure && SOFT.has(e.kind) && (run.products.size > 0 || run.misses.length > 0);
     return soft || failed.status === "partial"
       ? { ...failed, status: "partial", products: [...run.products.values()], misses: run.misses }
       : failed;

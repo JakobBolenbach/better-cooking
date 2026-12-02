@@ -228,6 +228,18 @@ describe("fetchGlobusRegular", () => {
     }
   });
 
+  it("a failure on the first search, with no row or miss read yet, is no partial run (no connection stays offline)", async () => {
+    for (const [kind, status] of [
+      ["offline", "offline"],
+      ["timeout", "offline"],
+      ["tooLarge", "changed"],
+    ] as const) {
+      const { get } = fakeGet({ [url("Butter")]: new FetchFailure(kind, "x") }, BASE);
+      const out = await fetchGlobusRegular(MARKET, [want("a", "Butter"), want("b", "Mehl")], get, TODAY, COVER);
+      expect(out).toMatchObject({ status, products: [] });
+    }
+  });
+
   describe("offer prices of the day", () => {
     const MILK = suggest([
       { id: "4045000000001", name: "Frische H-Milch 3,8% Fett, 1 l", price: "0,99 €", unit: "0,99 € / 1&nbsp;l" },

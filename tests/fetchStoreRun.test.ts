@@ -363,5 +363,34 @@ describe("runStore", () => {
       expect(r.wanted).toEqual([]);
       expect(mergeRun(before, r).catalog.header.misses).toEqual([{ key: "milch", day: "2026-12-01" }]);
     });
+    it("a regular part without rows or misses (a spent request limit) keeps the remembered misses of a forced run", async () => {
+      const before = formatCatalog(
+        {
+          header: {
+            chain: "aldi-nord",
+            fetched: "2026-12-01T10:00",
+            week,
+            sources: [],
+            misses: [{ key: "milch", day: "2026-12-01" }],
+          },
+          offers: [],
+          regular: [],
+        },
+        "Test",
+        "en",
+      );
+      const c = chain({
+        fetchOffers: async () => ({
+          status: "ok",
+          products: Array.from({ length: 6 }, (_, n) => ({ ...row, id: `o${n}` })),
+          urls: [],
+          week,
+        }),
+        fetchRegular: async () => ({ status: "partial", products: [], misses: [], urls: [], note: "limit" }),
+      });
+      const r = await go(c, { offers: true, wanted });
+      expect(r.wanted).toEqual([]);
+      expect(mergeRun(before, r).catalog.header.misses).toEqual([{ key: "milch", day: "2026-12-01" }]);
+    });
   });
 });

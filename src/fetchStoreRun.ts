@@ -96,11 +96,12 @@ export async function runStore(
     const budget = get.budget(options.regularBudget ?? REGULAR_BUDGET_BYTES);
     regular = await attempt(get, () => fetchRegular(market, plan.wanted, budget, today));
     // No connection in the regular part is a gap, the offers stay; a refusal, a changed page or an error there void the run (ADR "Errors").
-    // A gap asked nothing that counts: `wanted` stays empty so that remembered misses are not erased (a forced run asks for them again).
-    if (gaveRows(offers) && regular.status === "offline") {
+    if (gaveRows(offers) && regular.status === "offline")
       regular = { ...regular, status: "partial", products: [], note: regular.note ?? "regular prices not read" };
-      return { chain, market, today, stamp, offers, offersCut, regular, wanted: [] };
-    }
+    // A `partial` regular part that read no row and no miss asked nothing that counts (a gap, a spent request limit, a cancel): `wanted`
+    // stays empty so that remembered misses are not erased (a forced run asks for them again).
+    const asked = regular.status !== "partial" || regular.products.length > 0 || (regular.misses?.length ?? 0) > 0;
+    return { chain, market, today, stamp, offers, offersCut, regular, wanted: asked ? plan.wanted : [] };
   }
-  return { chain, market, today, stamp, offers, offersCut, regular, wanted: regular ? plan.wanted : [] };
+  return { chain, market, today, stamp, offers, offersCut, regular, wanted: [] };
 }
