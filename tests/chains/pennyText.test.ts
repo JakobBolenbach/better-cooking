@@ -31,6 +31,9 @@ describe("texts", () => {
 
   it("splits a description into the pack and the unit price", () => {
     expect(readDescription("je 90 g (1 kg = 16.56)")).toEqual({ size: "je 90 g", unit: "16,56 EUR/kg" });
+    // forms of the shared reader: per 100 g, and a bracket that is no unit price stays in the text
+    expect(readDescription("je 200 g (100 g = 1.25)")).toEqual({ size: "je 200 g", unit: "12,50 EUR/kg" });
+    expect(readDescription("je Stück (Sorte nach Wahl)")).toEqual({ size: "je Stück (Sorte nach Wahl)" });
     expect(readDescription("je 2 l (1 l = 0.65)")).toEqual({ size: "je 2 l", unit: "0,65 EUR/l" });
     expect(readDescription("je 4,5 I (1 I = 2.66)")).toEqual({ size: "je 4,5 l", unit: "2,66 EUR/l" });
     expect(readDescription("je 1-kg-Packung")).toEqual({ size: "je 1-kg-Packung" });

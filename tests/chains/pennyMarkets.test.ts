@@ -27,6 +27,17 @@ describe("markets", () => {
     expect(JSON.stringify(m)).not.toMatch(/latitude|opening|wawi/);
   });
 
+  it("keeps next week's region only when it differs and is valid", () => {
+    const m = parseMarkets(
+      marketList([
+        { id: "11111", zip: "50668", city: "Köln", nextRegion: "15B-01-01" },
+        { id: "22222", zip: "50668", city: "Köln", nextRegion: "15A-02-35" },
+        { id: "33333", zip: "50668", city: "Köln", nextRegion: "../x" },
+      ]),
+    );
+    expect(m.map((x) => x.nextRegion)).toEqual(["15B-01-01", undefined, undefined]);
+  });
+
   it("skips markets with an id or region that could not be put into an address, and repeated ids", () => {
     const text = marketList([
       { id: "1930734", zip: "50668", city: "Köln" },

@@ -14,6 +14,7 @@ import {
   asRecord,
   berlinDay,
   cleanText,
+  isNonFoodBlock,
   isoDay,
   MAX_BRAND,
   MAX_SIZE_TEXT,
@@ -26,10 +27,6 @@ export const OFFERS_PATH = "/angebote.html";
 export const PREVIEW_PATH = "/angebote-vorschau.html";
 /** More products than this in one page are not read (the real page has about 300). */
 const MAX_PRODUCTS = 2000;
-
-/** Offer blocks that are not food (block titles of the page): their products are dropped. A block unknown here counts as food. */
-const NON_FOOD_BLOCKS =
-  /pflanz|haushalt|kosmetik|mode$|spielzeug|basteln|schlafzimmer|wohnen|^k(?:ü|ue)che$|deko|feuerwerk|heimwerk|multimedia|alltagshelfer|geschenk|kfz|haustier|wildtier|festtafel|garten|werkzeug|elektro|sport|auto/i;
 
 export interface ParsedOffers {
   products: FetchedProduct[];
@@ -149,7 +146,7 @@ export function parseOffers(html: string, preview: boolean): ParsedOffers | null
     if (!p) continue;
     seen++;
     const mine = blockOf.get(key) ?? [];
-    const own = mine.find((b) => !NON_FOOD_BLOCKS.test(b.title));
+    const own = mine.find((b) => !isNonFoodBlock(b.title));
     if (mine.length && !own) continue;
     const id = cleanText(p.objectID ?? key, 40);
     if (!id) continue;

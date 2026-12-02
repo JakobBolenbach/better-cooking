@@ -173,7 +173,7 @@ describe("hostile tiles", () => {
       ],
     });
     const tiles = parseTiles(text, "top-angebote")!;
-    expect([...tiles.entries()]).toEqual([["top-angebote/ok", { price: 1.99, nonFood: false }]]);
+    expect([...tiles.entries()]).toEqual([["top-angebote/ok", { price: 1.99 }]]);
   });
 
   it("does not let a tile change an offer's title, id or days", () => {

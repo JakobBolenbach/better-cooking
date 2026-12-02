@@ -67,6 +67,8 @@ export interface Market {
   town?: string;
   /** Selling region where the chain prices by region (Penny). */
   region?: string;
+  /** Penny: the selling region of next week when the chain moves the market to another one; the preview is then not read. */
+  nextRegion?: string;
 }
 
 /** A list item whose regular price is wanted. */

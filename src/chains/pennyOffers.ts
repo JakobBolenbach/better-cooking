@@ -2,10 +2,19 @@
 // schema.org JSON-LD block per offer category (`OfferCatalog` with `ListItem`s of `Product` and `Offer`): name, description (pack and
 // unit price: "je 90 g (1 kg = 16.56)"), price, validFrom, validThrough and the mark "Nur mit App" in the offer's description. For an
 // app-only offer the JSON-LD price is the app price. The `<section id="ab-montag--obst-und-gemuese" data-category-type="food"
-// data-category-name="obst-und-gemuese">` tags tell food from non-food and name the category for the REST call (pennyRest.ts).
+// data-category-name="obst-und-gemuese">` tags name the category for the REST call (pennyRest.ts) and say "nonfood" for some non-food sections (not for all, see `nonFoodSection`).
 // Facts only: images, image addresses, links and every other field are dropped. Pure. Tests: tests/chains/penny.test.ts.
 
-import { asRecord, cleanText, isoDay, ldJsonBlocks, MAX_SIZE_TEXT, MAX_TITLE, plausiblePrice } from "./common";
+import {
+  asRecord,
+  cleanText,
+  isNonFoodBlock,
+  isoDay,
+  ldJsonBlocks,
+  MAX_SIZE_TEXT,
+  MAX_TITLE,
+  plausiblePrice,
+} from "./common";
 import { priceText, readDescription, withoutSoftHyphens } from "./pennyText";
 import type { FetchedProduct } from "./types";
 
@@ -18,7 +27,7 @@ const SLUG = /^[A-Za-z0-9][A-Za-z0-9._~-]{0,99}$/;
 
 interface Section {
   name: string;
-  /** "food" or "nonfood"; undefined if the page does not say. */
+  /** The page's tag (`data-category-type`): "food", "nonfood", or "false" (the page does not say). Only an explicit "nonfood" counts. */
   type?: string;
 }
 
@@ -35,6 +44,13 @@ function sectionsOf(html: string): Map<string, Section> {
   return out;
 }
 
+/** Products that are no food although a food section lists them (the page's top section has Christmas trees). Names only, kept short. */
+const NON_FOOD_PRODUCT = /nordmann|weihnachtsbaum|christbaum|tannenbaum/i;
+
+/** Only an explicit "nonfood" tag counts; "false" and a missing tag mean unknown. The section's name decides where the tag is wrong. */
+const nonFoodSection = (section: Section | undefined, catalogName: string): boolean =>
+  /^non-?food$/i.test(section?.type ?? "") || isNonFoodBlock(section?.name ?? "") || isNonFoodBlock(catalogName);
+
 /** An offer of the page; `row.price` is 0 for an app-only offer until the REST call gives the price without the app. */
 export interface PennyOffer {
   row: FetchedProduct;
@@ -50,6 +66,9 @@ export interface ParsedPennyPage {
   offers: PennyOffer[];
   /** Products seen in the page (before dropping non-food and implausible ones). */
   seen: number;
+  /** Offer catalogs of the page, and how many of them have a described section (`id`, `data-category-name`): none means the page changed. */
+  catalogs: number;
+  matched: number;
   /** Food products whose price is not plausible. */
   implausible: number;
   /** The week the page names for itself (`data-current-week`), if any. */
@@ -65,7 +84,7 @@ export function slugOf(address: unknown): string | undefined {
 
 /**
  * The offers of one page (html of `/angebote/<week>/<region>`), or null when it has no offer catalogs (the page changed). Offers of
- * non-food sections are dropped (a section that is not described counts as food). `preview` marks the rows of next week's page. Ids are the
+ * non-food sections are dropped: an explicit "nonfood" tag, or a category name that is no food (`isNonFoodBlock`); the page's tag "food" is not trusted (it sits on drugstore and plants) and "false" (a section of Friday offers) counts as food. `preview` marks the rows of next week's page. Ids are the
  * product slugs, unique within the page (a product listed twice keeps the first row, or gets `-<from>` when its days differ).
  */
 export function parsePennyOffers(html: string, preview: boolean): ParsedPennyPage | null {
@@ -75,6 +94,7 @@ export function parsePennyOffers(html: string, preview: boolean): ParsedPennyPag
   let seen = 0;
   let implausible = 0;
   let catalogs = 0;
+  let matched = 0;
   for (const block of ldJsonBlocks(html)) {
     const graph = asRecord(block)?.["@graph"];
     for (const node of Array.isArray(graph) ? graph : []) {
@@ -82,6 +102,7 @@ export function parsePennyOffers(html: string, preview: boolean): ParsedPennyPag
       if (cat?.["@type"] !== "OfferCatalog" || ++catalogs > MAX_CATALOGS) continue;
       const sectionId = typeof cat["@id"] === "string" ? (cat["@id"].split("#")[1] ?? "") : "";
       const section = sections.get(sectionId);
+      if (section) matched++;
       const category = section && CATEGORY.test(section.name) ? section.name : "";
       const catalogName = cleanText(cat.name, 60);
       const list = Array.isArray(cat.itemListElement) ? cat.itemListElement : [];
@@ -91,7 +112,11 @@ export function parsePennyOffers(html: string, preview: boolean): ParsedPennyPag
         const offer = asRecord(product?.offers);
         if (!product || !offer) continue;
         seen++;
-        if (section?.type && section.type !== "food") continue;
+        if (
+          nonFoodSection(section, catalogName) ||
+          NON_FOOD_PRODUCT.test(typeof product.name === "string" ? product.name : "")
+        )
+          continue;
         const row = offerRow(product, offer, catalogName, preview);
         const slug = slugOf(product.url);
         if (!slug) continue;
@@ -110,7 +135,7 @@ export function parsePennyOffers(html: string, preview: boolean): ParsedPennyPag
   }
   if (!catalogs) return null;
   const pageWeek = /data-current-week="(\d{4}-\d{2})"/.exec(html)?.[1];
-  return { offers, seen, implausible, ...(pageWeek ? { pageWeek } : {}) };
+  return { offers, seen, implausible, catalogs, matched, ...(pageWeek ? { pageWeek } : {}) };
 }
 
 /** One offer as a row (id is set by the caller), or null for a missing name or an implausible price. */

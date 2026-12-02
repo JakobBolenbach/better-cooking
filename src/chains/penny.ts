@@ -98,11 +98,21 @@ export async function fetchPennyOffers(market: Market | null, get: Get, today: s
   try {
     urls.push(`${ORIGIN}${offersPath(week, region)}`);
     const res = await get(urls[0]);
+    // The current week's page always exists for a region the chain knows: a 404 means the region is gone, not that the page changed.
+    if (res.status === 404 || res.status === 410)
+      return {
+        status: "error",
+        products: [],
+        urls,
+        note: "Penny: the selling region of the store is unknown; search for the store again.",
+      };
     page = res.status === 200 ? parsePennyOffers(res.text, false) : null;
   } catch (e) {
     return failedOutcome(e, urls);
   }
   if (!page) return changed(urls, "Penny: the offers page has no offer data.");
+  if (page.catalogs && !page.matched)
+    return changed(urls, "Penny: the sections of the offers page are not described any more.");
   if (!page.offers.length) return changed(urls, "Penny: the offers page has no food offers.");
   const bad = implausibleShare(page.implausible, page.implausible + page.offers.length);
   if (bad) return changed(urls, `Penny: ${bad}`);
@@ -112,8 +122,11 @@ export async function fetchPennyOffers(market: Market | null, get: Get, today: s
   const current = applyTiles(page.offers, run.tiles);
   const weekDays = offerWeek(ranges(current), today);
   const products = current.map((o) => o.row);
-  const notes = run.note ? [run.note] : [];
-  const next = await readNextWeek(get, addDays(today, 7), region, urls);
+  const notes = [...new Set([...structureNotes(page), ...(run.note ? [run.note] : [])])];
+  // A market that moves to another region next week would get this region's page: the preview is skipped then.
+  const next = market?.nextRegion
+    ? { rows: [] as FetchedProduct[] }
+    : await readNextWeek(get, addDays(today, 7), region, urls);
   if (next.rows.length) products.push(...previewRows(next.rows, new Set(products.map((r) => r.id)), weekDays?.until));
   if (next.note) notes.push(next.note);
   return {
@@ -123,6 +136,16 @@ export async function fetchPennyOffers(market: Market | null, get: Get, today: s
     ...(notes.length ? { note: notes.join(" ") } : {}),
     ...(weekDays ? { week: weekDays } : {}),
   };
+}
+
+/** A page that parses but looks wrong: app offers that cannot be completed, or none marked at all on a big page (the mark may have changed). */
+function structureNotes(page: ParsedPennyPage): string[] {
+  const notes: string[] = [];
+  const app = page.offers.filter((o) => o.appOnly);
+  if (app.some((o) => !o.category)) notes.push("Penny: prices without the app are missing for some app offers.");
+  if (!app.length && page.offers.length >= 30)
+    notes.push("Penny: no offer is marked as app-only; app prices may show as normal prices.");
+  return notes;
 }
 
 /** Next week's page: its rows, or none with a note when it could not be read; a 404 is "not published yet" and no note. */

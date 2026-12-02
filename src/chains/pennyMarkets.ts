@@ -28,6 +28,7 @@ export function parseMarkets(text: string): Market[] {
     if (!m) continue;
     const id = typeof m.wwIdent === "string" ? m.wwIdent.trim() : "";
     const region = typeof m.sellingRegion === "string" ? m.sellingRegion.trim() : "";
+    const next = typeof m.nextWeekSellingRegion === "string" ? m.nextWeekSellingRegion.trim() : "";
     const zip = typeof m.zipCode === "string" ? m.zipCode.trim() : "";
     if (!ID.test(id) || !REGION.test(region) || ids.has(id)) continue;
     ids.add(id);
@@ -42,6 +43,7 @@ export function parseMarkets(text: string): Market[] {
       ...(ZIP.test(zip) ? { zip } : {}),
       ...(town ? { town } : {}),
       region,
+      ...(next && next !== region && REGION.test(next) ? { nextRegion: next } : {}),
     });
   }
   return out;

@@ -1,9 +1,9 @@
 // Penny, the offers JSON the page itself calls (issue #238, ADR 0012): GET /.rest/offers/by-category/<week>/<category>?region=<region>
 // returns `offerTiles`. It is read only for the categories that hold app-only offers, because the page's JSON-LD gives only the app price
 // there: a tile has `price` (without the app) and `benefitPrice` (with the app, "1.49²"), the unit price of the price without the app
-// (`basePrice`), the type "food" or "non-food", and `originalPrice` with `originalPriceType` ("striketrough" for the page's own earlier
+// (`basePrice`), and `originalPrice` with `originalPriceType` ("striketrough" for the page's own earlier
 // price, "uvp" for the manufacturer's suggestion). Only a struck-through earlier price is kept, never a UVP, never `listPrice` or
-// `crossOutPrice` (the page does not say what they are). Tiles that are no offers (teasers) have no price. Facts only. Pure.
+// `crossOutPrice` (the page does not say what they are). The tile's `type` is not read: on the real page it says "food" for drugstore goods and plants. Tiles that are no offers (teasers) have no price. Facts only. Pure.
 // Tests: tests/chains/penny.test.ts.
 
 import { asRecord } from "./common";
@@ -21,7 +21,6 @@ export interface PennyTile {
   unit?: string;
   /** The page's own struck-through earlier price. */
   earlier?: number;
-  nonFood: boolean;
 }
 
 /** The tiles of the answer of one category by `<category>/<slug>`, or null when the answer has no `offerTiles` (the page changed). */
@@ -49,7 +48,6 @@ export function parseTiles(text: string, category: string): Map<string, PennyTil
       ...(appPrice !== undefined ? { appPrice } : {}),
       ...(unit ? { unit } : {}),
       ...(earlier !== undefined ? { earlier } : {}),
-      nonFood: typeof t.type === "string" && /non-?food/i.test(t.type),
     });
   }
   return out;
@@ -64,8 +62,7 @@ export function appCategories(offers: PennyOffer[]): string[] {
 
 /**
  * The offers with the facts of their tiles. A tile with an app price gives `price` (without the app) and `appPrice`; an app-only offer
- * without such a tile keeps the app price from the page and has no price without the app (`price` 0: the page shows none). A tile of a
- * non-food product drops the offer. The earlier price counts only when it is above the price it is compared with.
+ * without such a tile keeps the app price from the page and has no price without the app (`price` 0: the page shows none). The earlier price counts only when it is above the price it is compared with.
  */
 export function applyTiles(offers: PennyOffer[], tiles: Map<string, PennyTile>): PennyOffer[] {
   const out: PennyOffer[] = [];
@@ -75,7 +72,6 @@ export function applyTiles(offers: PennyOffer[], tiles: Map<string, PennyTile>):
       out.push(o);
       continue;
     }
-    if (tile.nonFood) continue;
     const row = { ...o.row };
     if (tile.appPrice !== undefined) {
       row.appPrice = tile.appPrice;

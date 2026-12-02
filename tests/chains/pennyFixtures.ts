@@ -15,7 +15,8 @@ export interface FxOffer {
 export interface FxSection {
   /** `data-category-name`. */
   name: string;
-  type?: "food" | "nonfood";
+  /** The real page tags drugstore and plants "food" and the Friday section "false"; only "nonfood" is explicit. */
+  type?: "food" | "nonfood" | "false";
   day?: string;
   title?: string;
   offers: FxOffer[];
@@ -137,6 +138,7 @@ export interface FxMarket {
   zip: string;
   city: string;
   region?: string;
+  nextRegion?: string;
 }
 
 /** The market list /.rest/market: only the fields the parser reads, plus some it must ignore. */
@@ -146,7 +148,7 @@ export function marketList(markets: FxMarket[]): string {
       wwIdent: m.id,
       wawi: "1",
       sellingRegion: m.region ?? "15A-02-35",
-      nextWeekSellingRegion: "",
+      nextWeekSellingRegion: m.nextRegion ?? "",
       marketName: m.name ?? `Penny ${m.street ?? "Teststraße"}`,
       streetWithHouseNumber: m.street ?? "Teststraße 1",
       zipCode: m.zip,
@@ -221,6 +223,31 @@ export const NORMAL: FxSection[] = [
   },
 ];
 
+export const NORMAL_EXTRA: FxSection[] = [
+  {
+    name: "drogerie-und-haushalt",
+    type: "food",
+    title: "Drogerie & Haushalt",
+    offers: [{ slug: "beispiel-zahncreme", name: "Beispiel Zahncreme", description: "je 75 ml", price: "0.99" }],
+  },
+  {
+    name: "framstag",
+    type: "false",
+    day: "ab-freitag",
+    title: "Framstag",
+    offers: [
+      {
+        slug: "beispiel-hackfleisch",
+        name: "Beispiel Rinderhackfleisch",
+        description: "je 500 g (1 kg = 8.98)",
+        price: "4.49",
+        from: "2026-12-04",
+        until: "2026-12-05",
+      },
+    ],
+  },
+];
+
 export const NORMAL_TILES: Record<string, FxTile[]> = {
   "top-angebote": [
     {
@@ -232,7 +259,8 @@ export const NORMAL_TILES: Record<string, FxTile[]> = {
       listPrice: "3.29",
       original: { price: "3.49", type: "striketrough" },
     },
-    { slug: "weihnachtsbaum", category: "top-angebote", price: "17.99", type: "non-food" },
+    // the real tiles say "food" for everything, Christmas trees included
+    { slug: "weihnachtsbaum", category: "top-angebote", price: "17.99", type: "food" },
   ],
   "obst-und-gemuese": [
     // an app-only offer without a price without the app: the tile's price is the app price itself
