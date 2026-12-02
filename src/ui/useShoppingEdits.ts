@@ -32,6 +32,8 @@ export function useShoppingEdits(o: {
   showDone: boolean;
   draft: string;
   known?: Contributions;
+  /** The titles of all recipes of the vault. */
+  titles?: ReadonlySet<string>;
   setDraft: (s: string) => void;
   /** Resolves to true when the note changed. */
   onEdit: (edit: ShoppingEdit) => Promise<boolean>;
@@ -86,7 +88,7 @@ export function useShoppingEdits(o: {
     removeRecipe: (recipe: string) => {
       ui.setAsk(null);
       void run(
-        { kind: "removeRecipe", recipe, known: o.known },
+        { kind: "removeRecipe", recipe, known: o.known, titles: o.titles },
         { focus: "title", say: (n) => tr("shoppingAnnounceRecipe", { recipe, n }) },
       );
     },

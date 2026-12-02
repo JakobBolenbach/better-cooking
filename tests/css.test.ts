@@ -246,3 +246,34 @@ describe("heading classes", () => {
     expect(bad).toEqual([]);
   });
 });
+
+// A recipe title on the shopping list can be an Instagram caption of 250 characters. The chip must be able to shrink
+// and end in an ellipsis (the generic .rz-chip is `flex: none` and made the page scroll sideways), and the overview
+// page clips what still sticks out without becoming a scroll container (that would end the sticky add field).
+describe("long recipe titles on the shopping list", () => {
+  const body = (selector: string) =>
+    rules.find((r) => r.selector.split(",").some((s) => s.trim() === selector))?.body ?? "";
+
+  it("lets the recipe chip shrink and end in an ellipsis", () => {
+    const chip = body(".rz-root .rz-ek-rezept .rz-ek-chip");
+    expect(chip).toMatch(/flex:\s*0 1 auto/);
+    expect(chip).toMatch(/min-width:\s*0/);
+    expect(chip).toMatch(/text-overflow:\s*ellipsis/);
+    expect(chip).toMatch(/white-space:\s*nowrap/);
+    expect(chip).toMatch(/overflow:\s*hidden/);
+    for (const sel of [".rz-ek-rezept", ".rz-ek-chips"]) {
+      expect(body(sel)).toMatch(/min-width:\s*0/);
+      expect(body(sel)).toMatch(/max-width:\s*100%/);
+    }
+  });
+
+  it("breaks a long name without spaces where the full name is read", () => {
+    expect(body(".rz-ek-filter span")).toMatch(/overflow-wrap:\s*anywhere/);
+    expect(body(".rz-ek-frage p")).toMatch(/overflow-wrap:\s*anywhere/);
+  });
+
+  it("clips the overview page sideways with clip, not hidden", () => {
+    expect(body(".rz-uebersicht")).toMatch(/overflow-x:\s*clip/);
+    expect(body(".rz-uebersicht")).not.toMatch(/overflow(-x)?:\s*hidden/);
+  });
+});

@@ -116,10 +116,50 @@ export function amountText(amount: number, unit: string | undefined, lang: Lang)
 
 export const SEP = " · ";
 
+/**
+ * The recipe titles after the separator are joined with ", ". A title keeps what would split it through a write and a
+ * read by a backslash in front: a comma (`A\, B`), a middle dot between spaces (`A \· B`, only that one is a separator
+ * of the line) and a backslash that stands before one of these, before another backslash or at the end of the title.
+ * Any other backslash stays as it is (so the `\`` that `defuseInline` writes keeps an odd number of backslashes before
+ * a backtick and inline code stays off). Markdown shows `\,` as a comma (the reading view shows `\·` with its backslash: a middle dot is no ASCII punctuation); a line written without escapes reads as before, one with `\\`, `\,` or `\·` in a title reads with the backslash taken as an escape.
+ */
+export function sourcesText(recipes: string[]): string {
+  const one = (r: string) => {
+    let out = "";
+    for (let k = 0; k < r.length; k++) {
+      const c = r[k];
+      const next = r[k + 1];
+      if (c === ",") out += "\\,";
+      else if (c === "·" && next === " " && (k === 0 || r[k - 1] === " ")) out += "\\·";
+      else if (c === "\\" && (next === undefined || /[\\,·]/.test(next))) out += "\\\\";
+      else out += c;
+    }
+    return out;
+  };
+  return recipes.map(one).join(", ");
+}
+
+/** The titles of `sourcesText`: split at a comma that is not escaped, the escapes taken out. */
+export function readSources(text: string): string[] {
+  const out: string[] = [];
+  let cur = "";
+  for (let k = 0; k < text.length; k++) {
+    const c = text[k];
+    if (c === "\\" && k + 1 < text.length && /[\\,·]/.test(text[k + 1])) cur += text[++k];
+    else if (c === ",") {
+      out.push(cur);
+      cur = "";
+      while (/\s/.test(text[k + 1] ?? "x")) k++;
+    } else cur += c;
+  }
+  out.push(cur);
+  return out.filter(Boolean);
+}
+
 /** The list line of an item; amounts are written with the decimal separator of `lang` (the language of the note). */
 export function itemLine(i: Item, lang: Lang): string {
   const amount = i.amount !== undefined ? `${amountText(i.amount, i.unit, lang)} ` : "";
-  const recipes = i.recipes.length ? `${SEP}${i.recipes.join(", ")}` : "";
+  const recipes = i.recipes.length ? `${SEP}${sourcesText(i.recipes)}` : "";
   return `- [${i.checked ? "x" : " "}] ${amount}${i.name}${recipes}`;
 }
 
@@ -132,13 +172,7 @@ export function readItemLine(line: string): Item | undefined {
   const text = m[2].trim();
   const i = text.lastIndexOf(SEP);
   const main = i >= 0 ? text.slice(0, i) : text;
-  const recipes =
-    i >= 0
-      ? text
-          .slice(i + SEP.length)
-          .split(/,\s*/)
-          .filter(Boolean)
-      : [];
+  const recipes = i >= 0 ? readSources(text.slice(i + SEP.length)) : [];
   const q = splitQuantity(main);
   return {
     amount: q.amount,

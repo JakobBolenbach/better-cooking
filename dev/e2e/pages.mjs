@@ -72,13 +72,34 @@ async function rejectFirstProduct({ page, shot, view }) {
   await shot("shopping-plan-rejected");
 }
 
+/**
+ * The two states that print the full recipe name on a phone (the chip itself ends in "..."): the filter note and the
+ * question "remove the recipe". Both for the recipe with the longest title (a caption), then back to the plain list.
+ */
+async function shootRecipeNameStates({ page, shot, view }) {
+  const chips = page.locator(`${view} .rz-ek-rezept`);
+  const lengths = await chips.evaluateAll((els) =>
+    els.map((el) => el.querySelector(".rz-ek-chip")?.textContent?.length ?? 0),
+  );
+  const at = lengths.indexOf(Math.max(...lengths));
+  await chips.nth(at).locator(".rz-ek-chip").click();
+  await page.waitForTimeout(400);
+  await shot("shopping-filter");
+  await page.locator(`${view} .rz-ek-filter button`).click();
+  await chips.nth(at).locator(".rz-ek-weg").click();
+  await page.locator(`${view} .rz-ek-frage`).waitFor({ timeout: 5000 });
+  await page.waitForTimeout(400);
+  await shot("shopping-remove-question");
+  await page.locator(`${view} .rz-ek-frage-knoepfe button`).last().click();
+}
+
 export function pagesFor(lang) {
   const r = recipesFor(lang);
   return [
     { name: "overview", start: { page: "overview" } }, // with the "Imports" section (two jobs written by setupVault)
     { name: "recipe", start: { recipe: r.plain } },
     { name: "recipe-groups", start: { recipe: r.groups }, after: scrollToIngredients },
-    { name: "shopping", start: { page: "shopping" } },
+    { name: "shopping", start: { page: "shopping" }, after: shootRecipeNameStates },
     { name: "plan", start: { page: "plan" } },
     { name: "what-to-cook", start: { page: "cook" } },
     { name: "stores", start: { page: "stores" } },

@@ -49,6 +49,8 @@ export interface SubPageProps {
   shopping: string;
   /** What the recipes bring to the list, for the amount per recipe (src/listRecipes.ts); asked for only when the page is shown. Unset: none. */
   listRecipes?: () => Contributions;
+  /** The titles of all recipes of the vault, to read old list lines whole. Unset: none. */
+  recipeTitles?: () => ReadonlySet<string>;
   /** Resolves to false when the note could not be changed. */
   onShoppingEdit: (edit: ShoppingEdit) => Promise<boolean>;
   /** The notes themselves, for power users. */
@@ -174,6 +176,7 @@ export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & 
       <ShoppingPage
         text={p.shopping}
         known={p.listRecipes}
+        titles={p.recipeTitles}
         onEdit={p.onShoppingEdit}
         ui={p.shoppingUi}
         onOpenNote={p.onOpenShoppingNote}
