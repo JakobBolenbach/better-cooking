@@ -1,7 +1,8 @@
-// `pnpm e2e:find`: one real "Find stores" search for 50667 Köln against the live sites, one market added per chain, then one real
+// `pnpm e2e:find`: one real "Find stores" search (default 50667 Köln; FIND_QUERY) against the live sites, one market added per chain, then one real
 // "Fetch prices" run (what a user does by tapping; the first-run notice is confirmed by this script). An empty Stores note and a short
 // shopping list are written into the throwaway vault; screenshots and the counts per store go to dev/e2e/.run/find. Local dev tool, not part of CI and not part of `pnpm e2e`. Env: BC_E2E_PORT (default 9335), UI_LANG, HEADLESS=0, SKIP_BUILD=1,
-// CHAIN_TIMEOUT_S (default 240). It touches nothing outside dev/e2e/.run.
+// CHAIN_TIMEOUT_S (default 240), FIND_QUERY (the place searched, e.g. a postcode and town), FIND_CHAINS (names, comma separated: only these are ticked and added, e.g. "Fristo"),
+// FIND_MARKET (a regular expression: the market to add instead of the first one), SHOP_LIST (items of the shopping list, separated by "|"). It touches nothing outside dev/e2e/.run.
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -24,7 +25,15 @@ if (process.env.SKIP_BUILD !== "1") {
 const appDir = await ensureObsidian();
 const { vault, userdata } = setupVault(repo, runDir, lang);
 const de = lang === "de";
-const LIST = `# ${de ? "Einkaufsliste" : "Shopping list"}\n\n- [ ] 1 l Milch\n- [ ] 250 g Butter\n- [ ] 500 g Zwiebeln\n- [ ] 500 g Nudeln\n- [ ] 500 g Tomaten\n`;
+const ITEMS = process.env.SHOP_LIST?.split("|").map((x) => x.trim()) ?? [
+  "1 l Milch",
+  "250 g Butter",
+  "500 g Zwiebeln",
+  "500 g Nudeln",
+  "500 g Tomaten",
+];
+const LIST = `# ${de ? "Einkaufsliste" : "Shopping list"}\n\n${ITEMS.map((x) => `- [ ] ${x}\n`).join("")}`;
+const onlyChains = process.env.FIND_CHAINS?.split(",").map((x) => x.trim().toLowerCase());
 fs.writeFileSync(path.join(vault, de ? "Läden.md" : "Stores.md"), `# ${de ? "Läden" : "Stores"}\n`);
 fs.writeFileSync(path.join(vault, de ? "Einkaufsliste.md" : "Shopping list.md"), LIST);
 fs.rmSync(path.join(vault, de ? "Preise" : "Prices"), { recursive: true, force: true });
@@ -113,7 +122,14 @@ try {
   const view = page.locator(VIEW);
   await shot("1-stores-empty");
   await view.locator('[data-add="find"]').click();
-  await view.locator("#rz-fi-ort").fill("50667 Köln");
+  await view.locator("#rz-fi-ort").fill(process.env.FIND_QUERY ?? "50667 Köln");
+  if (onlyChains) {
+    // Only the named chains stay ticked.
+    for (const box of await view.locator(".rz-sp-laeden input[type=checkbox]").all()) {
+      const name = ((await box.evaluate((e) => e.parentElement?.textContent)) ?? "").trim().toLowerCase();
+      if ((await box.isChecked()) !== onlyChains.includes(name)) await box.click();
+    }
+  }
   await shot("2-find-form");
   await view.locator("form.rz-fi-suche button[type=submit]").click();
   await page.waitForTimeout(3000);
@@ -147,8 +163,10 @@ try {
   );
   console.log("FOUND:", JSON.stringify(found));
   await shot("4-find-results");
-  for (const c of found.filter((x) => x.rows)) {
-    await view.locator(`.rz-fi-kette[aria-label="${c.chain}"] button`).first().click();
+  for (const c of found.filter((x) => x.rows && (!onlyChains || onlyChains.includes(x.chain.toLowerCase())))) {
+    const rows = view.locator(`.rz-fi-kette[aria-label="${c.chain}"] .rz-fi-zeile`);
+    const want = process.env.FIND_MARKET ? rows.filter({ hasText: new RegExp(process.env.FIND_MARKET, "i") }) : rows;
+    await want.first().locator("button").click();
     await page.waitForTimeout(700);
   }
   await shot("5-added");

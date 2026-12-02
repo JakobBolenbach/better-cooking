@@ -5,13 +5,14 @@
 
 import { aldiNord } from "./aldiNord";
 import { aldiSued } from "./aldiSued";
+import { fristo } from "./fristo";
 import { globus } from "./globus";
 import { kaufland } from "./kaufland";
 import { penny } from "./penny";
 import type { ChainId, ChainSource } from "./types";
 
 /** The chains in the order the interface lists them. */
-export const CHAINS: readonly ChainSource[] = [aldiNord, aldiSued, penny, kaufland, globus];
+export const CHAINS: readonly ChainSource[] = [aldiNord, aldiSued, penny, kaufland, globus, fristo];
 
 const spelled = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 
@@ -24,6 +25,7 @@ const ALIASES: Record<string, ChainId> = {
   pennymarkt: "penny",
   kaufland: "kaufland",
   globus: "globus",
+  fristo: "fristo",
 };
 
 /** The chain a `- Chain:` value names, or undefined for none or one that is not built. */

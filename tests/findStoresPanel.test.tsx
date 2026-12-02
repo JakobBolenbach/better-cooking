@@ -121,6 +121,7 @@ describe("Find stores", () => {
     expect(asked).toEqual([]);
     await tick("Kaufland");
     await tick("Globus");
+    await tick("Fristo");
     await input("50667 Köln");
     await submit();
     expect(asked).toEqual([{ query: { zip: "50667", town: "Köln" }, chains: ["penny"] }]);
@@ -148,7 +149,7 @@ describe("Find stores", () => {
   it("Aldi Nord alone is added without any request", async () => {
     await mount("# Stores\n");
     await g.click("Find stores");
-    for (const n of ["Penny", "Kaufland", "Globus"]) await tick(n);
+    for (const n of ["Penny", "Kaufland", "Globus", "Fristo"]) await tick(n);
     await submit();
     expect(asked).toEqual([]);
     await add("Add Aldi Nord");
@@ -157,7 +158,7 @@ describe("Find stores", () => {
   it("adds Aldi Süd without any request and without a market", async () => {
     await mount("# Stores\n");
     await g.click("Find stores");
-    for (const n of ["Penny", "Kaufland", "Globus"]) await tick(n);
+    for (const n of ["Penny", "Kaufland", "Globus", "Fristo"]) await tick(n);
     await submit();
     expect(asked).toEqual([]);
     expect(g.root.textContent).toContain("No store needed.");
@@ -167,7 +168,7 @@ describe("Find stores", () => {
   it("offers Aldi Süd and hides Aldi Nord with a reason for a postcode without Aldi Nord stores (München)", async () => {
     await mount("# Stores\n");
     await g.click("Find stores");
-    for (const n of ["Penny", "Kaufland", "Globus"]) await tick(n);
+    for (const n of ["Penny", "Kaufland", "Globus", "Fristo"]) await tick(n);
     await input("80331 München");
     await submit();
     const section = (name: string) => g.root.querySelector(`section[aria-label="${name}"]`)?.textContent ?? "";
@@ -181,7 +182,7 @@ describe("Find stores", () => {
   it("offers both Aldi chains inside the region of Aldi Nord: Aldi Süd is never hidden", async () => {
     await mount("# Stores\n");
     await g.click("Find stores");
-    for (const n of ["Penny", "Kaufland", "Globus"]) await tick(n);
+    for (const n of ["Penny", "Kaufland", "Globus", "Fristo"]) await tick(n);
     await input("34117");
     await submit();
     for (const n of ["Aldi Nord", "Aldi Süd"]) {
@@ -191,7 +192,7 @@ describe("Find stores", () => {
   it("offers both Aldi chains where the postcode is not sure (Fulda)", async () => {
     await mount("# Stores\n");
     await g.click("Find stores");
-    for (const n of ["Penny", "Kaufland", "Globus"]) await tick(n);
+    for (const n of ["Penny", "Kaufland", "Globus", "Fristo"]) await tick(n);
     await input("36037 Fulda");
     await submit();
     expect(g.root.querySelector('[aria-label="Add Aldi Süd"]')).not.toBeNull();
@@ -200,7 +201,7 @@ describe("Find stores", () => {
   it("offers both Aldi chains for a town without a postcode", async () => {
     await mount("# Stores\n");
     await g.click("Find stores");
-    for (const n of ["Penny", "Kaufland", "Globus"]) await tick(n);
+    for (const n of ["Penny", "Kaufland", "Globus", "Fristo"]) await tick(n);
     await input("München");
     await submit();
     expect(g.root.querySelector('[aria-label="Add Aldi Süd"]')).not.toBeNull();

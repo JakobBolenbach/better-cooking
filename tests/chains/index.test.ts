@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { CHAINS, chainOf } from "../../src/chains";
 
 describe("chain registry", () => {
-  it("knows the five chains by their slug", () => {
-    expect(CHAINS.map((c) => c.id)).toEqual(["aldi-nord", "aldi-sued", "penny", "kaufland", "globus"]);
+  it("knows the chains by their slug", () => {
+    expect(CHAINS.map((c) => c.id)).toEqual(["aldi-nord", "aldi-sued", "penny", "kaufland", "globus", "fristo"]);
     for (const c of CHAINS) expect(chainOf(c.id)?.id).toBe(c.id);
   });
   it("reads the spellings a person might write", () => {
@@ -15,6 +15,7 @@ describe("chain registry", () => {
     expect(chainOf("Aldi Sued")?.id).toBe("aldi-sued");
     expect(chainOf("aldi-sued")?.id).toBe("aldi-sued");
     expect(chainOf("ALDI SÜD")?.id).toBe("aldi-sued");
+    expect(chainOf(" FRISTO ")?.id).toBe("fristo");
     expect(chainOf("aldi")).toBeUndefined();
   });
   it("gives nothing for a chain that is not built or no value", () => {
