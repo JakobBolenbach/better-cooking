@@ -21,7 +21,6 @@ export const findEn: Record<keyof typeof findDe, string> = {
     "No store needed. One entry for every store of the chain; prices can differ a little from store to store.",
   findAldiNordHidden:
     "Aldi Nord probably has no stores here, Aldi Süd serves this area. You can still add the chain here.",
-  findAldiSuedHidden: "This is probably Aldi Nord territory. If not, you can add Aldi Süd here.",
   findAdd: "Add",
   findAddLabel: "Add {label}",
   findAdded: "added",

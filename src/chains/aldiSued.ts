@@ -25,7 +25,7 @@ import { parseHotspots } from "./aldiSuedRows";
 
 const outsideNote = (n: number): string =>
   n
-    ? `Aldi Süd: ${n === 1 ? "1 offer starts" : `${n} offers start`} on a day outside the flyer's week and were left out.`
+    ? `Aldi Süd: ${n === 1 ? "1 offer starts on a day that is not plausible for the flyer's week and was" : `${n} offers start on days that are not plausible for the flyer's week and were`} left out.`
     : "";
 
 interface Read {

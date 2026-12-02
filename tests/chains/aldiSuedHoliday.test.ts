@@ -81,13 +81,27 @@ describe("a Christmas week with a day after Saturday", () => {
     expect(out.note).toMatch(/days outside its week \(2026-12-27\)/);
   });
 
-  it("leaves out a product that starts on the day after the Saturday instead of giving it the week's first day", async () => {
-    const products = [...startingOn([CLEMENTINEN], "21.12."), { ...REIS, customLabel1: "27.12." }];
+  it("keeps a product that starts on the day after the Saturday or on Monday of the next week, with the week's first day as before", async () => {
+    const products = [
+      ...startingOn([CLEMENTINEN], "21.12."),
+      { ...REIS, customLabel1: "27.12." },
+      { ...REIS, webshopIdentifier: "y_kw52", title: "Vorschaureis", customLabel1: "28.12." },
+    ];
     const out = await fetchAldiSuedOffers(fakeGet(run("kw52-26-op-mp", DAYS, products), ORIGIN).get, "2026-12-23");
+    expect(out.products.map((p) => p.title)).toEqual([CLEMENTINEN.title, REIS.title, "Vorschaureis"]);
+    expect(out.products.every((p) => p.from === "2026-12-21" && p.until === "2026-12-26")).toBe(true);
+    expect(out.note ?? "").not.toMatch(/not plausible/);
+  });
+
+  it("leaves out a product whose date is more than a week away, with a grammatical note", async () => {
+    const one = [...startingOn([CLEMENTINEN], "21.12."), { ...REIS, customLabel1: "15.6." }];
+    const out = await fetchAldiSuedOffers(fakeGet(run("kw52-26-op-mp", DAYS, one), ORIGIN).get, "2026-12-23");
     expect(out.products.map((p) => p.title)).toEqual([CLEMENTINEN.title]);
-    expect(out.products.every((p) => (p.from ?? "") >= "2026-12-21" && p.until === "2026-12-26")).toBe(true);
-    expect(out.note).toMatch(/1 offer starts on a day outside the flyer's week and were left out/);
+    expect(out.note).toMatch(/1 offer starts on a day that is not plausible for the flyer's week and was left out\./);
     expect(out.status).toBe("partial");
+    const two = [...one, { ...REIS, webshopIdentifier: "z_kw52", title: "Zweiter", customLabel1: "1.3." }];
+    const out2 = await fetchAldiSuedOffers(fakeGet(run("kw52-26-op-mp", DAYS, two), ORIGIN).get, "2026-12-23");
+    expect(out2.note).toMatch(/2 offers start on days that are not plausible for the flyer's week and were left out\./);
   });
 
   it("does the same for a date far away: a note, the week from the first day", async () => {

@@ -107,19 +107,23 @@ export function nextSlugs(slug: string): string[] {
   return [next(1, year + 1)];
 }
 
+/** How far outside its week a start day may lie (a preview day, the day after a Christmas Saturday) and still be read as that week's. */
+const PLAUSIBLE_DAYS = 7;
+
 /**
- * The ISO day of a flyer's "30.11." (start of an offer) inside the week of the flyer. No label or no date in it gives the week's first day;
- * a real date outside the week (the day after a Christmas Saturday) gives null: the row has no trustworthy start and is left out.
+ * The ISO day of a flyer's "30.11." (start of an offer) inside the week of the flyer. No label, no date in it, or a date a few days outside
+ * the week (a preview day, the day after a Christmas Saturday) gives the week's first day; a date more than a week away from the week is not
+ * plausible and gives null: the row is left out.
  */
 export function startDay(label: unknown, week: { from: string; until: string }): string | null {
   const m = typeof label === "string" ? /^\s*(\d{1,2})\.(\d{1,2})\.\s*$/.exec(label) : null;
   if (!m) return week.from;
   const monthDay = `${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
-  for (const year of [week.from.slice(0, 4), week.until.slice(0, 4)]) {
-    const day = isoDay(`${year}-${monthDay}`);
-    if (day && day >= week.from && day <= week.until) return day;
-  }
-  return isoDay(`${week.from.slice(0, 4)}-${monthDay}`) || isoDay(`${week.until.slice(0, 4)}-${monthDay}`)
-    ? null
-    : week.from;
+  const years = [week.from.slice(0, 4), week.until.slice(0, 4)];
+  const days = years.map((y) => isoDay(`${y}-${monthDay}`)).filter((d): d is string => !!d);
+  if (!days.length) return week.from;
+  if (days.some((d) => d >= week.from && d <= week.until))
+    return days.find((d) => d >= week.from && d <= week.until) ?? week.from;
+  const near = days.some((d) => d >= addDays(week.from, -PLAUSIBLE_DAYS) && d <= addDays(week.until, PLAUSIBLE_DAYS));
+  return near ? week.from : null;
 }

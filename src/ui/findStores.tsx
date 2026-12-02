@@ -30,7 +30,7 @@ const WHY: Record<Exclude<SearchStatus, "found">, Key> = {
 };
 
 /** The sentence for a chain the postcode makes unlikely (Aldi Nord in Aldi Süd's area, Aldi Süd in Aldi Nord's). */
-const HIDDEN: Record<AldiHidden, Key> = { nordNoStores: "findAldiNordHidden", suedNordRegion: "findAldiSuedHidden" };
+const HIDDEN: Record<AldiHidden, Key> = { nordNoStores: "findAldiNordHidden" };
 
 function AddRow(p: { label: string; added: boolean; busy: boolean; onAdd: () => void }) {
   return (

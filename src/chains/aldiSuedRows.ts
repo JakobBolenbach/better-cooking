@@ -64,7 +64,7 @@ export interface ParsedHotspots {
   seen: number;
   /** Food products whose price (or offer price) is not plausible. */
   implausible: number;
-  /** Food products that start on a day outside the flyer's week (left out: their start is not known). */
+  /** Food products whose start day lies more than a week away from the flyer's week (not plausible, left out). */
   outside: number;
   /** The file is a list, so it has the shape (also when it has no product). */
   shaped: boolean;

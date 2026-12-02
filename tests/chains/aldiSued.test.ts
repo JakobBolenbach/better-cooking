@@ -87,9 +87,11 @@ describe("page ranges and addresses", () => {
     expect(startDay("3.12.", WEEK)).toBe("2026-12-03");
     expect(startDay("2.1.", { from: "2026-12-28", until: "2027-01-02" })).toBe("2027-01-02");
     expect(startDay("15.6.", WEEK)).toBeNull();
+    expect(startDay("7.12.", WEEK)).toBe(WEEK.from); // a preview day just after the week keeps the week's first day
     expect(startDay(undefined, WEEK)).toBe(WEEK.from);
     expect(startDay("31.2.", WEEK)).toBe(WEEK.from);
-    expect(startDay("27.12.", { from: "2026-12-21", until: "2026-12-26" })).toBeNull();
+    expect(startDay("27.12.", { from: "2026-12-21", until: "2026-12-26" })).toBe("2026-12-21");
+    expect(startDay("20.12.", { from: "2026-12-28", until: "2027-01-02" })).toBeNull();
   });
 });
 

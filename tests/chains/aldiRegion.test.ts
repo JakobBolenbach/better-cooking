@@ -9,10 +9,14 @@ const ALL = [aldiNord, aldiSued, penny];
 const ids = (list: readonly { id: string }[]): string[] => list.map((c) => c.id);
 
 describe("Aldi region by postcode", () => {
-  it("is Aldi Süd where the whole two-digit group has no Aldi Nord store", () => {
-    expect(aldiRegion("80331")).toBe("sued"); // München
-    expect(aldiRegion("50667")).toBe("sued"); // Köln
-    expect(aldiRegion("70173")).toBe("sued"); // Stuttgart
+  it("is Aldi Süd where the group and both neighbouring groups have no Aldi Nord store", () => {
+    expect(aldiRegion("80331")).toBe("sued"); // München: groups 79, 80, 81 are empty
+    expect(aldiRegion("70173")).toBe("sued"); // Stuttgart: groups 69, 70, 71 are empty
+  });
+  it("is unsure in an empty group next to a group with Aldi Nord stores (Köln: 51 has some)", () => {
+    for (const zip of ["50667", "52062", "56068"]) expect(aldiRegion(zip), zip).toBe("unsure");
+    expect(ALDI_NORD_STORES["50"]).toBeUndefined();
+    expect(ALDI_NORD_STORES["51"]).toBeDefined();
   });
   it("is Aldi Nord where the prefix has several stores in a dense group", () => {
     expect(aldiRegion("25436")).toBe("nord"); // Uetersen
@@ -29,19 +33,21 @@ describe("Aldi region by postcode", () => {
     expect(aldiRegion("40822")).toBe("unsure"); // Mettmann
     expect(aldiRegion("40878")).toBe("unsure"); // Ratingen
   });
-  it("goes only by Aldi Nord's own store list: a prefix with many Aldi Nord stores stays Aldi Nord's area even at a border", () => {
-    // Weilburg and Siegen have Aldi Nord stores and also Aldi Süd stores; the list of Aldi Nord cannot say so, and no other data is shipped.
-    // Aldi Süd is then "not offered as a result" with its own Add row under the reason, so a wrong guess is one tap away.
-    for (const zip of ["35781", "57072"]) expect(aldiRegion(zip), zip).toBe("nord");
-    expect(splitByAldiRegion(ALL, "35781").hidden.map((h) => h.chain.id)).toEqual(["aldi-sued"]);
+  it("never hides Aldi Süd, also not where the list says Aldi Nord (Weilburg and Siegen have Aldi Süd stores too)", () => {
+    for (const zip of ["35781", "57072", "34117"]) {
+      expect(aldiRegion(zip), zip).toBe("nord");
+      const r = splitByAldiRegion(ALL, zip);
+      expect(ids(r.offered), zip).toEqual(["aldi-nord", "aldi-sued", "penny"]);
+      expect(r.hidden).toEqual([]);
+    }
   });
   it("uses the first three digits, so a part of a postcode is enough", () => {
-    expect(aldiRegion("782")).toBe("sued");
-    expect(aldiRegion("7822")).toBe("sued");
+    expect(aldiRegion("803")).toBe("sued");
+    expect(aldiRegion("8033")).toBe("sued");
     expect(aldiRegion("254")).toBe("nord");
   });
   it("knows nothing for fewer than three digits or no postcode", () => {
-    for (const zip of [undefined, "", "78", "ab"]) expect(aldiRegion(zip)).toBe("unsure");
+    for (const zip of [undefined, "", "80", "ab"]) expect(aldiRegion(zip)).toBe("unsure");
   });
   it("keeps the generated list well-formed: 326 prefixes, group totals that add up", () => {
     let prefixes = 0;
@@ -64,13 +70,8 @@ describe("what Find stores offers", () => {
     expect(ids(r.offered)).toEqual(["aldi-sued", "penny"]);
     expect(r.hidden.map((h) => [h.chain.id, h.why])).toEqual([["aldi-nord", "nordNoStores"]]);
   });
-  it("offers Aldi Nord and hides Aldi Süd inside the region of Aldi Nord", () => {
-    const r = splitByAldiRegion(ALL, "34117");
-    expect(ids(r.offered)).toEqual(["aldi-nord", "penny"]);
-    expect(r.hidden.map((h) => [h.chain.id, h.why])).toEqual([["aldi-sued", "suedNordRegion"]]);
-  });
   it("offers both where the list is not sure (Fulda, Binz, Lemwerder) and with a town and no postcode", () => {
-    for (const zip of [undefined, "", "78", "36037", "18609", "27809"]) {
+    for (const zip of [undefined, "", "80", "36037", "18609", "27809"]) {
       const r = splitByAldiRegion(ALL, zip);
       expect(ids(r.offered)).toEqual(["aldi-nord", "aldi-sued", "penny"]);
       expect(r.hidden).toEqual([]);
