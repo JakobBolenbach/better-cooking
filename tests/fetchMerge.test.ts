@@ -164,6 +164,11 @@ describe("what is not written", () => {
     expect(worthWriting({ offers: outcome({ status: "blocked" }) })).toBe(true);
     expect(worthWriting({ offers: outcome({ status: "partial", products: many(2) }) })).toBe(true);
   });
+  it("a regular part with only gone pages is worth writing (the dead rows must drop), a cut one is not", () => {
+    expect(worthWriting({ regular: outcome({ gone: ["/p/z1"] }) })).toBe(true);
+    expect(worthWriting({ regular: outcome({ status: "partial", gone: ["/p/z1"] }) })).toBe(true);
+    expect(worthWriting({ regular: outcome({ gone: [] }) })).toBe(false);
+  });
 });
 
 describe("regular prices", () => {
@@ -190,6 +195,21 @@ describe("regular prices", () => {
     expect(rows.find((r) => r.id === "r-1")).toMatchObject({ price: 1.7, seen: TODAY, page: "/p/z1" });
     expect(rows.find((r) => r.id === "r-2")).toMatchObject({ price: 2, seen: "2026-11-20" });
     expect(r2.m.entry.regular).toBe(1);
+  });
+  it("drops the regular rows of the pages the chain reports gone, and keeps the others", () => {
+    const first = write(
+      base,
+      run({
+        regular: outcome({ products: [regular("1", 1.5, "/p/z1"), regular("2", 2, "/p/z2")] }),
+        wanted,
+        today: "2026-11-20",
+      }),
+    );
+    const second = write(first.text, run({ regular: outcome({ gone: ["/p/z1"] }), wanted: [wanted[0]] }));
+    expect(read(second.text).regular.map((r) => r.id)).toEqual(["r-2"]);
+    // A failed run writes no changes, so nothing is dropped.
+    const failed = write(first.text, run({ regular: outcome({ status: "blocked", gone: ["/p/z1"] }), wanted }));
+    expect(read(failed.text).regular).toHaveLength(2);
   });
   it("does not touch the offers or the fetch time of a regular-only run", () => {
     const after = read(
