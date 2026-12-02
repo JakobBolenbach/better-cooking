@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { createGlobus, globus } from "../../src/chains/globus";
 import { euro, flyerUnitPrice, parseMarketId, suggestUnitPrice } from "../../src/chains/globusData";
-import { findGlobusMarkets, joinStores, parseCodes, parseStoreList } from "../../src/chains/globusMarkets";
+import {
+  findGlobusMarkets,
+  listGlobusMarkets,
+  joinStores,
+  parseCodes,
+  parseStoreList,
+} from "../../src/chains/globusMarkets";
 import { FetchFailure, PageChanged, type Market } from "../../src/chains/types";
 import { fakeGet } from "./fakeGet";
 import { CODES, marketsPage, normalFlyer, STORES, storeList, suggest } from "./globusFixtures";
@@ -80,6 +86,8 @@ describe("markets", () => {
       chain: "globus",
       id: "mus/musterstadt",
       label: "Musterstadt, Beispielweg 1, 44100 Musterstadt",
+      name: "Musterstadt",
+      street: "Beispielweg 1",
       zip: "44100",
       town: "Musterstadt",
     });
@@ -103,6 +111,20 @@ describe("markets", () => {
     expect(await find({ zip: "99999" })).toEqual([]);
     expect(await find({})).toEqual([]);
     expect(await find({ town: "Muster" })).toEqual([]);
+  });
+
+  it("lists every store of the two pages joined, with name and street", async () => {
+    const pages = {
+      "https://www.globus.de/maerkte.php": marketsPage(CODES),
+      "https://produkte.globus.de/netformic/markets/list": storeList(STORES),
+    };
+    const list = await listGlobusMarkets(fakeGet(pages, "").get);
+    expect(list.map((m) => [m.id, m.name, m.street])).toEqual([
+      ["mus/musterstadt", "Musterstadt", "Beispielweg 1"],
+      ["bei/beispieldorf", "Beispieldorf", "Testallee 22"],
+      ["i-n/altstadt-neustadt", "Altstadt-Neustadt", "Ringstraße 3"],
+    ]);
+    expect(list.every((m) => m.lat === undefined)).toBe(true);
   });
 
   it("makes two GET requests and nothing else", async () => {

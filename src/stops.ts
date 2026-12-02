@@ -8,6 +8,7 @@
 // the merge of a search src/stopsMerge.ts, the stops the planner sees src/stopsPlan.ts. Pure, no Obsidian. Tested in tests/stops.test.ts.
 
 import { chainOf } from "./chains";
+import { MARKET_ID as FRISTO_MARKET_ID } from "./chains/fristoData";
 import { MARKET_ID as GLOBUS_MARKET_ID } from "./chains/globusData";
 import { STORE_ID } from "./chains/kauflandData";
 import { MARKET_ID as PENNY_MARKET_ID } from "./chains/pennyMarkets";
@@ -94,6 +95,7 @@ const CHAIN_ID = new Map<string, RegExp>([
   ["lidl", /^DE\d{5}$/],
   ["globus", GLOBUS_MARKET_ID],
   ["penny", PENNY_MARKET_ID],
+  ["fristo", FRISTO_MARKET_ID],
 ]);
 const OSM_ID = /^osm:(node|way)\/\d{1,12}$/;
 const HAND_ID = /^hand:[0-9a-f]{8,16}$/;

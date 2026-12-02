@@ -21,11 +21,38 @@ describe("markets", () => {
       chain: "penny",
       id: "100001",
       label: "Penny Beispielstraße 1, Beispielstraße 1, 50668 Köln",
+      name: "Penny Beispielstraße 1",
+      street: "Beispielstraße 1",
       zip: "50668",
       town: "Köln",
       region: "99Z-01-01",
+      lat: 50.1,
+      lon: 7.1,
     });
     expect(JSON.stringify(m)).not.toMatch(/latitude|opening|wawi/);
+  });
+
+  it("keeps the coordinates of the list (strings of 5 decimals) and nothing for a missing, hostile or foreign one", () => {
+    const m = parseMarkets(
+      marketList([
+        { id: "11111", zip: "50668", city: "Köln", lat: "53.03672", lng: "8.64581" },
+        { id: "22222", zip: "50668", city: "Köln", lat: "", lng: "" },
+        { id: "33333", zip: "50668", city: "Köln", lat: "NaN", lng: "Infinity" },
+        { id: "44444", zip: "50668", city: "Köln", lat: "1e308", lng: "1e308" },
+        { id: "55555", zip: "50668", city: "Köln", lat: "48.85", lng: "2.35" },
+        { id: "66666", zip: "50668", city: "Köln", lat: 50.93801234, lng: 6.9560123 },
+        { id: "77777", zip: "50668", city: "Köln", lat: ["50.9"], lng: { x: 1 } },
+      ]),
+    )!;
+    expect(m.map((x) => [x.lat, x.lon])).toEqual([
+      [53.03672, 8.64581],
+      [undefined, undefined],
+      [undefined, undefined],
+      [undefined, undefined],
+      [undefined, undefined],
+      [50.93801, 6.95601],
+      [undefined, undefined],
+    ]);
   });
 
   it("keeps next week's region only when it differs and is valid", () => {

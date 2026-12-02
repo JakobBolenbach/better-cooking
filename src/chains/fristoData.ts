@@ -21,6 +21,9 @@ export function marketIdOf(uid: string, path: string): string | undefined {
   return UID.test(uid) && slug ? `${uid}/${slug}` : undefined;
 }
 
+/** A market id as the stops table checks it (src/stops.ts): the uid, a slash and the slug; the whole id is at most 64 characters there. */
+export const MARKET_ID = /^\d{1,6}\/[a-z0-9][a-z0-9-]{1,59}$/;
+
 /** The slug of a market id, or null when the id is not one of ours. */
 export function parseMarketId(id: string | undefined): { uid: string; slug: string } | null {
   const [uid, slug, ...rest] = (id ?? "").trim().split("/");

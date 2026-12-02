@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   candidatesFor,
   findKauflandMarkets,
+  listKauflandStores,
+  readKauflandStores,
   MAX_CANDIDATES,
   NeedsTown,
   parseSitemap,
@@ -98,9 +100,29 @@ describe("parseStore", () => {
       chain: "kaufland",
       id: "DE1430",
       label: "Kaufland Hamm-Mitte, Beispielplatz 2-4, 59063 Hamm",
+      name: "Kaufland Hamm-Mitte",
+      street: "Beispielplatz 2-4",
       zip: "59063",
       town: "Hamm",
+      lat: 51,
+      lon: 7,
     });
+  });
+
+  it("keeps the coordinates of the store file (strings of 7 decimals, 5 kept) and none for a hostile or foreign pair", () => {
+    const at = (over: Record<string, unknown>) => parseStore(storeJson("DE1430", over), "DE1430")!;
+    expect(at({ lat: "51.6657473", lng: "7.8286128" })).toMatchObject({ lat: 51.66575, lon: 7.82861 });
+    for (const over of [
+      { lat: "0", lng: "0" },
+      { lat: "1e308", lng: "1e308" },
+      { lat: "NaN", lng: "NaN" },
+      { lat: "", lng: "" },
+      { lat: 51, lng: null },
+      { lat: "48.85", lng: "2.35" },
+    ]) {
+      expect(at(over).lat).toBeUndefined();
+      expect(at(over).lon).toBeUndefined();
+    }
   });
 
   it("rejects another store's file, a bad postcode, a missing town and garbage", () => {
@@ -314,5 +336,39 @@ describe("findKauflandMarkets with slugs of the real sitemap", () => {
     const hamm = await run({ town: "Hamm Mitte" });
     expect(hamm.ids).toContain("DE1780");
     expect(hamm.ambiguous).toBe(false);
+  });
+});
+
+describe("listKauflandStores and readKauflandStores (the radius search)", () => {
+  const pages = {
+    [SITEMAP_PATH]: sitemap(["koeln-ehrenfeld-9101", "hamburg-altona-9103"]),
+    [storePath("DE9101")]: storeJson("DE9101", { lat: "50.951", lng: "6.912", pc: "50823", t: "Köln" }),
+  };
+  it("lists the store pages with one request and fails when there are none", async () => {
+    const { get, calls } = fakeGet(pages, ORIGIN);
+    expect((await listKauflandStores(get)).map((s) => s.id)).toEqual(["DE9101", "DE9103"]);
+    expect(calls).toHaveLength(1);
+    await expect(listKauflandStores(fakeGet({ [SITEMAP_PATH]: sitemap([]) }, ORIGIN).get)).rejects.toMatchObject({
+      kind: "offline",
+    });
+  });
+  it("reads the given files, skips a missing one and says which were answered", async () => {
+    const { get, calls } = fakeGet(pages, ORIGIN);
+    const read = await readKauflandStores(["DE9101", "DE9103"], get);
+    expect(read.markets.map((m) => [m.id, m.lat, m.lon])).toEqual([["DE9101", 50.951, 6.912]]);
+    expect(read.asked).toEqual(["DE9101", "DE9103"]);
+    expect(read.cut).toBe(false);
+    expect(calls.map((c) => c.url)).toEqual([`${ORIGIN}${storePath("DE9101")}`, `${ORIGIN}${storePath("DE9103")}`]);
+  });
+  it("a limit or a cancel ends the reading with what was read, a refusal throws", async () => {
+    const limited = async (url: string) => {
+      if (url.includes("DE9103")) throw new FetchFailure("limit", "request limit");
+      return fakeGet(pages, ORIGIN).get(url);
+    };
+    const read = await readKauflandStores(["DE9101", "DE9103", "DE9104"], limited);
+    expect(read).toMatchObject({ cut: true, asked: ["DE9101"] });
+    expect(read.markets).toHaveLength(1);
+    const refused = async () => Promise.reject(new FetchFailure("blocked", "no"));
+    await expect(readKauflandStores(["DE9101"], refused)).rejects.toMatchObject({ kind: "blocked" });
   });
 });
