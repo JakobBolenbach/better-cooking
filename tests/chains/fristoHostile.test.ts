@@ -84,7 +84,7 @@ describe("hostile market page", () => {
           '<script>var x=\'<div class="product"><h3>X</h3><h4>Y</h4><div class="product-price">1,00 &euro;</div>\';</script><!-- <div class="product"><h3>Z</h3><h4>Y</h4><div class="product-price">1,00 &euro;</div> -->',
       }),
     );
-    expect(p.permanent).toHaveLength(4);
+    expect(p.permanent).toHaveLength(6);
   });
   it("does not hang on a huge page without sections", () => {
     const t0 = Date.now();

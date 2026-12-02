@@ -55,7 +55,7 @@ export interface FetchedProduct {
   sizeText?: string;
   /** The retailer's unit price as text ("2,22 EUR/kg"); the cross-check for `sizeText`. */
   unitPriceText?: string;
-  /** Deposit in euros for the whole pack as the price covers it (a crate of 20 bottles: one crate deposit); shown ("+ 2,40 € Pfand"), never added to `price`. */
+  /** Deposit in euros for one pack as the price covers it (a crate of 20 bottles: one crate deposit); shown ("+ 2,40 € Pfand", times the packs in the plan), never added to `price`. */
   deposit?: number;
   /** First and last day of an offer (ISO). Offers only. */
   from?: string;
@@ -144,6 +144,13 @@ export interface ChainOutcome {
   misses?: string[];
   /** Regular prices: stored product pages (paths) that answered 404 or 410, answered 200 without any product record, or (complete run with another fitting page only) no longer match their item by name; the caller drops their rows, and a page that is in `products` is never in `gone`. */
   gone?: string[];
+  /**
+   * Offers: the rows of the whole page when the offers are few (Fristo: two highlights, sometimes none, beside about 20 permanent prices).
+   * The count test (at least 5 rows, 30 % of the last count) and the note's baseline use this number instead of `products.length`.
+   */
+  counted?: number;
+  /** Regular prices: `products` is the chain's whole list for this market (a full read, status `ok`); earlier regular rows that are not in it leave the note. */
+  complete?: boolean;
 }
 
 /** What `get` hands back: the answer of an accepted request. */
@@ -213,12 +220,6 @@ export interface ChainSource {
   hosts: string[];
   /** The chain's offers and prices depend on the market (a store); false for national chains. */
   needsMarket: boolean;
-  /**
-   * The offers part is small and may be empty (Fristo: two "Highlights", sometimes none; its permanent prices are the regular rows): the
-   * fetch run does not test its row count (at least 5, 30 % of the last count) and so never ends `changed` for a quiet week. The chain's
-   * parser must itself end `changed` when the page has lost its structure.
-   */
-  fewOffers?: boolean;
   /** Markets for a postcode or town; only called on the user's "Find stores". Throws `FetchFailure`, or `PageChanged` when the list has not the expected shape (an empty result is only for a query that fits no market). */
   findMarkets?(query: { zip?: string; town?: string }, get: Get): Promise<MarketSearch>;
   /** The current offers (and next week's preview where the chain publishes one). */

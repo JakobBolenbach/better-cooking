@@ -6,7 +6,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ### Added
 
-- **Fristo as a chain (#308, Refs #238).** **Find stores** now also lists Fristo drinks markets by postcode or town (the market finder's list is downloaded and searched on your device), and **Fetch prices** reads your market's page: the permanent prices ("Auf Dauer günstig", about 20 drinks) as regular prices with pack, unit price and deposit (the deposit is shown apart on the plan, "+ 2,40 € Pfand", never added to the price), and the "Highlights" of the month with their validity as offers. Only plain pages of `www.fristo.de` are requested, none that its robots.txt disallows. The market list keeps the coordinates of each market for a later map.
+- **Fristo as a chain (#308, Refs #238).** **Find stores** now also lists Fristo drinks markets by postcode or town (the market finder's list is downloaded and searched on your device), and **Fetch prices** reads your market's page: the permanent prices ("Auf Dauer günstig", about 20 drinks) as regular prices with pack, unit price and deposit (the deposit is shown apart on the plan, "+ 2,40 € Pfand" for each pack bought, never added to the price), and the "Highlights" of the month with their validity as offers. Only plain pages of `www.fristo.de` are requested, none that its robots.txt disallows. The market list keeps the coordinates of each market for a later map.
 
 ### Fixed
 

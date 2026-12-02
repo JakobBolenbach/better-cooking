@@ -3,10 +3,11 @@
 // "Spirituosen-Highlight": offers with a validity in the text under the name). A section's products are `<div class="product ...">` boxes with
 // `<h3>` (brand), `<h4>` (name), `.product-text` and `.product-price`. A section is read until the next `<h2>` or the end of `<main>`, so
 // products elsewhere on the page (a job ad has an `<h3>` too) never count. Facts only: the images and everything else are dropped. A highlight
-// without a validity is not an offer and is left out. Pure; the page is untrusted. Tests: tests/chains/fristo.test.ts.
+// without a validity is not an offer and is left out, but it is counted (`highlightBoxes`): boxes and not one validity means the page changed. Pure; the page is untrusted. Tests: tests/chains/fristo.test.ts.
 
 import type { FetchedProduct } from "./types";
-import { boxPrice, boxText, names, text } from "./fristoText";
+import { text } from "./common";
+import { boxPrice, boxText, names } from "./fristoText";
 
 /** More boxes than this in one section are not read (a market shows about 20). */
 const MAX_BOXES = 120;
@@ -16,6 +17,8 @@ export interface ParsedMarketPage {
   permanent: FetchedProduct[];
   /** The highlights with a validity, as offers, ids unique. */
   highlights: FetchedProduct[];
+  /** Highlight boxes with a name and a price, with or without a readable validity (all validity-less: the date format changed). */
+  highlightBoxes: number;
   /** The page has the "Auf Dauer günstig" section (with or without readable products). */
   hasPermanent: boolean;
   /** Boxes seen and boxes whose price is not plausible (more than 10 % of them means the page changed). */
@@ -74,7 +77,14 @@ function boxes(body: string): { h3: string; h4: string; line: string; price: str
 
 /** The permanent prices and the highlights of a market page; the structure test is `hasPermanent` and the counts. */
 export function parseMarketPage(html: string): ParsedMarketPage {
-  const out: ParsedMarketPage = { permanent: [], highlights: [], hasPermanent: false, seen: 0, implausible: 0 };
+  const out: ParsedMarketPage = {
+    permanent: [],
+    highlights: [],
+    hasPermanent: false,
+    highlightBoxes: 0,
+    seen: 0,
+    implausible: 0,
+  };
   const taken = new Set<string>();
   // Scripts and comments hold text that looks like markup but is not on the page.
   const plain = html.replace(/<script\b[\s\S]*?<\/script>/gi, " ").replace(/<!--[\s\S]*?-->/g, " ");
@@ -85,13 +95,14 @@ export function parseMarketPage(html: string): ParsedMarketPage {
     for (const box of boxes(body)) {
       out.seen++;
       const line = boxText(text(box.line, 300));
-      const named = names(box.h3, box.h4, line);
+      const named = names(box.h3, box.h4);
       const price = boxPrice(box.price);
       if (!named) continue;
       if (price === undefined) {
         out.implausible++;
         continue;
       }
+      if (!permanent) out.highlightBoxes++;
       if (!permanent && !(line.from && line.until)) continue;
       const row: FetchedProduct = {
         id: idOf(permanent ? "p" : "h", [named.brand, named.title, line.sizeText], taken),

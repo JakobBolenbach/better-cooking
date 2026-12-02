@@ -72,8 +72,18 @@ const box = (b: FxBox, cls: string): string =>
   `</div>`;
 
 export const PERMANENT: FxBox[] = [
-  { brand: "Musterquelle", name: "Naturell", line: "6x 1,0 l | 0,92 €/l | 2,40 € Pfand", price: "5,49 &euro;" },
-  { brand: "Bergquelle", name: "Medium", line: "12x 0,7 l | 0,48 €/l | 3,30 € Pfand", price: "3,99 &euro;" },
+  {
+    brand: "Musterquelle",
+    name: "Mineralwasser Naturell",
+    line: "6x 1,0 l | 0,92 €/l | 2,40 € Pfand",
+    price: "5,49 &euro;",
+  },
+  {
+    brand: "Bergquelle",
+    name: "Mineralwasser Medium",
+    line: "12x 0,7 l | 0,48 €/l | 3,30 € Pfand",
+    price: "3,99 &euro;",
+  },
   {
     brand: "Brauhaus Muster",
     name: "Hell",
@@ -81,6 +91,8 @@ export const PERMANENT: FxBox[] = [
     price: "13,99 &euro;",
   },
   { brand: "Musterperle", name: "Orangenlimonade", line: "12x 1,0 l | 0,90 €/l | 3,30 € Pfand", price: "10,99 &euro;" },
+  { brand: "Musterperle", name: "Cola", line: "12x 1,0 l | 0,95 €/l | 3,30 € Pfand", price: "11,49 &euro;" },
+  { brand: "Probensaft", name: "Apfelsaft", line: "6x 1,0 l | 1,50 €/l | 2,40 € Pfand", price: "8,99 &euro;" },
 ];
 
 export const HIGHLIGHTS: { title: string; box: FxBox }[] = [

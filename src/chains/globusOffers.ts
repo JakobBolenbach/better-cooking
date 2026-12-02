@@ -16,8 +16,8 @@
 
 import { failedOutcome, implausibleShare } from "../fetchStatus";
 import { addDays, changed } from "./offerWeek";
-import { asRecord, isoDay, MAX_SIZE_TEXT, MAX_TITLE, plausiblePrice } from "./common";
-import { euro, flyerUnitPrice, idText, ORIGIN_WWW, parseMarketId, text } from "./globusData";
+import { asRecord, isoDay, MAX_SIZE_TEXT, MAX_TITLE, plausiblePrice, text } from "./common";
+import { euro, flyerUnitPrice, idText, ORIGIN_WWW, parseMarketId } from "./globusData";
 import type { ChainOutcome, FetchedProduct, Get, Market } from "./types";
 
 export const OFFERS_PATH = (code: string): string => `/faltblatt_online/aktuelle_woche/${code}/pageitems.json`;

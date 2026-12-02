@@ -7,7 +7,8 @@
 // Pure parsers; the fetch is the injected `get`. Tests: tests/chains/globus.test.ts.
 
 import { searchMarkets } from "../marketSearch";
-import { ORIGIN_PRODUKTE, ORIGIN_WWW, text } from "./globusData";
+import { text } from "./common";
+import { ORIGIN_PRODUKTE, ORIGIN_WWW } from "./globusData";
 import { PageChanged, type Get, type Market, type MarketSearch } from "./types";
 
 export const MARKETS_PAGE = "/maerkte.php";

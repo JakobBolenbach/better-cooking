@@ -9,7 +9,7 @@ import { formatCatalog } from "../../src/priceCatalogWrite";
 import { planInput, runPlan } from "../../src/shopPlanItems";
 import { planView } from "../../src/shopPlanView";
 import { fakeGet } from "./fakeGet";
-import { MARKETS, marketPage } from "./fristoFixtures";
+import { MARKETS, marketPage, PERMANENT } from "./fristoFixtures";
 
 const TODAY = "2026-12-02";
 const MARKET: Market = { chain: "fristo", id: `232/${MARKETS[0].slug}`, label: "Fristo Beispielhausen" };
@@ -35,22 +35,42 @@ describe("a Fristo run", () => {
     if (!read.ok) throw new Error(read.problem);
     expect(read.catalog.header).toMatchObject({ chain: "fristo", market: MARKET.id, parser: "fristo@1" });
     expect(read.catalog.offers).toHaveLength(2);
-    expect(read.catalog.regular).toHaveLength(4);
+    expect(read.catalog.regular).toHaveLength(6);
     const water = read.catalog.regular.find((r) => r.product === "Mineralwasser Naturell")!;
     expect(water).toMatchObject({ price: 5.49, deposit: 2.4, amount: "6 l", brand: "Musterquelle" });
     expect(water.kind).toBe("regular");
   });
   it("writes a note for a quiet week without highlights and does not end changed", async () => {
-    const { r, merged } = await run(marketPage({ highlights: [] }));
+    const { merged } = await run(marketPage({ highlights: [] }));
     expect(merged.result).toBe("ok");
     expect(merged.entry.outcome.status).toBe("ok");
-    expect(worthWriting({ offers: { status: "ok", products: [], urls: [] }, chain: r.chain })).toBe(true);
+    expect(merged.catalog.header.baseline).toBe(6);
+    // The page's rows count (6 permanent prices), not only the offers: a read with no offers is still a fact to write.
+    expect(worthWriting({ offers: { status: "ok", products: [], urls: [], counted: 6 } })).toBe(true);
     expect(worthWriting({ offers: { status: "ok", products: [], urls: [] } })).toBe(false);
   });
   it("a quiet week after weeks with highlights is not a changed page either", async () => {
     const first = await run(marketPage());
     const second = await run(marketPage({ highlights: [] }), first.text);
     expect(second.merged.entry.outcome.status).toBe("ok");
+  });
+  it("a drink that left the permanent list leaves the note; a changed name leaves no twin behind", async () => {
+    const first = await run(marketPage());
+    const fewer = PERMANENT.filter((b) => b.name !== "Cola").map((b) =>
+      b.name === "Apfelsaft" ? { ...b, name: "Apfelsaft naturtrüb" } : b,
+    );
+    const second = await run(marketPage({ permanent: fewer }), first.text);
+    const names = second.merged.catalog.regular.map((r) => r.product).sort();
+    expect(names).toEqual(
+      ["Apfelsaft naturtrüb", "Mineralwasser Medium", "Mineralwasser Naturell", "Hell", "Orangenlimonade"].sort(),
+    );
+  });
+  it("a page that lost most of its rows ends changed by the count of the whole page, not by the highlights", async () => {
+    const first = await run(marketPage());
+    expect(first.merged.catalog.header.baseline).toBe(8);
+    const thin = await run(marketPage({ permanent: PERMANENT.slice(0, 2), highlights: [] }), first.text);
+    expect(thin.merged.result).toBe("changed");
+    expect(thin.merged.catalog.regular).toHaveLength(6);
   });
   it("the plan prices a list item Mineralwasser from the permanent prices and shows the deposit apart", async () => {
     const { text } = await run(marketPage());

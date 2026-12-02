@@ -114,16 +114,12 @@ describe("the texts of a box", () => {
       unitPriceText: "0,92 EUR/l",
       deposit: 2.4,
     });
-    expect(boxText("20x 0,5 l | 1,40 €/l | 3,10 € Pfand | Alk.: 4,9 % vol.")).toMatchObject({
-      deposit: 3.1,
-      alcohol: 4.9,
-    });
+    expect(boxText("20x 0,5 l | 1,40 €/l | 3,10 € Pfand | Alk.: 4,9 % vol.")).toMatchObject({ deposit: 3.1 });
   });
   it("reads the validity of a highlight and the unit price without a space", () => {
     expect(boxText("0,7 l | Alk.:40 % vol. | 37,27€/l (30.11.2026 - 24.12.2026)")).toEqual({
       sizeText: "0,7 l",
       unitPriceText: "37,27 EUR/l",
-      alcohol: 40,
       from: "2026-11-30",
       until: "2026-12-24",
     });
@@ -139,7 +135,7 @@ describe("the market page", () => {
 
   it("reads the permanent prices as regular rows with the deposit apart from the price", () => {
     expect(page.hasPermanent).toBe(true);
-    expect(page.permanent).toHaveLength(4);
+    expect(page.permanent).toHaveLength(6);
     expect(page.permanent[0]).toEqual({
       id: "p-musterquelle-mineralwasser-naturell-6x-1-0-l",
       title: "Mineralwasser Naturell",
@@ -151,28 +147,25 @@ describe("the market page", () => {
       kind: "regular",
     });
   });
-  it("names water by brand and variant, a beer by pack and alcohol, and keeps a name that says it", () => {
+  it("takes names and ids as the page writes them: no kind word is added to a brand and a variant", () => {
     expect(page.permanent.map((p) => p.title)).toEqual([
       "Mineralwasser Naturell",
       "Mineralwasser Medium",
-      "Bier Hell",
+      "Hell",
       "Orangenlimonade",
+      "Cola",
+      "Apfelsaft",
     ]);
     const other = parseMarketPage(
       marketPage({
         permanent: [
-          {
-            brand: "Brauhaus Muster",
-            name: "Vollbier Hell",
-            line: "20x 0,5 l | 1,40 €/l | 3,10 € Pfand | Alk.: 4,9 % vol.",
-            price: "13,99 &euro;",
-          },
-          { brand: "Musterquelle", name: "Naturell", line: "Alk.: 4,9 % vol.", price: "5,49 &euro;" },
-          { brand: "Musterhaus", name: "Naturell", line: "6x 1,0 l", price: "5,49 &euro;" },
+          { brand: "Musterquelle", name: "Naturell", line: "6x 1,0 l | Alk.: 4,9 % vol.", price: "5,49 &euro;" },
+          { brand: "Musterhaus", name: "Cider", line: "6x 0,33 l | Alk.: 4,5 % vol.", price: "5,49 &euro;" },
         ],
       }),
     );
-    expect(other.permanent.map((p) => p.title)).toEqual(["Vollbier Hell", "Naturell", "Naturell"]);
+    expect(other.permanent.map((p) => p.title)).toEqual(["Naturell", "Cider"]);
+    expect(other.permanent[0].id).toBe("p-musterquelle-naturell-6x-1-0-l");
   });
   it("reads the highlights as offers with their validity, and nothing else on the page", () => {
     expect(page.highlights).toEqual([
@@ -189,7 +182,7 @@ describe("the market page", () => {
       },
       expect.objectContaining({ title: "10 Jahre", brand: "MUSTERBRENNER - Single Malt", price: 26.09, kind: "offer" }),
     ]);
-    expect(page.seen).toBe(6);
+    expect(page.seen).toBe(8);
     expect(page.implausible).toBe(0);
     expect(JSON.stringify(page)).not.toMatch(/Verkäufer|img|fileadmin/);
   });
@@ -243,7 +236,7 @@ describe("the offers and the regular prices of a market", () => {
       TODAY,
     );
     expect(out.status).toBe("ok");
-    expect(out.products).toHaveLength(4);
+    expect(out.products).toHaveLength(6);
     expect(out.products.every((p) => p.kind === "regular")).toBe(true);
     expect(out.misses).toEqual(["kaviar"]);
   });
@@ -270,7 +263,21 @@ describe("the offers and the regular prices of a market", () => {
     const out = await fristo.fetchOffers(MARKET, get, TODAY);
     expect(out).toMatchObject({ status: "ok", products: [] });
     expect(out.week).toEqual({ from: "2026-11-30", until: "2026-12-06" });
-    expect(fristo.fewOffers).toBe(true);
+    expect(out.counted).toBe(6);
+  });
+  it("ends changed when highlight boxes are there but none has a readable validity (a changed date format)", async () => {
+    const run = async (line: string) => {
+      const hl = HIGHLIGHTS.map((h) => ({ ...h, box: { ...h.box, line } }));
+      const { get } = fakeGet({ [PAGE(MARKETS[0].slug)]: marketPage({ highlights: hl }) }, ORIGIN);
+      return fristo.fetchOffers(MARKET, get, TODAY);
+    };
+    for (const line of [
+      "0,75 l | 10,65€/l (30.11. - 24.12.2026)",
+      "0,75 l | 10,65€/l 30.11.2026 – 24.12.2026",
+      "0,75 l | 10,65€/l gültig bis 24.12.2026",
+    ])
+      expect(await run(line)).toMatchObject({ status: "changed", products: [] });
+    expect((await run("0,75 l | 10,65€/l (30.11.2026 - 24.12.2026)")).status).toBe("ok");
   });
   it("uses the days of today's week for highlights that started long ago", async () => {
     const old = HIGHLIGHTS.map((h) => ({
@@ -290,6 +297,15 @@ describe("the offers and the regular prices of a market", () => {
     const bad = marketPage({ permanent: [PERMANENT_BOX(), { ...PERMANENT_BOX(), price: "kostenlos" }] });
     expect(await run(bad)).toBe("changed");
     expect(await run(marketPage({ canonical: null }))).toBe("ok");
+  });
+  it("treats the market finder's canonical address (a closed market sent on) like a page that is gone", async () => {
+    const html = marketPage().replace(
+      /<link rel="canonical"[^>]*>/,
+      '<link rel="canonical" href="https://www.fristo.de/angebote-maerkte/marktfinder/" />',
+    );
+    const out = await fristo.fetchOffers(MARKET, fakeGet({ [PAGE(MARKETS[0].slug)]: html }, ORIGIN).get, TODAY);
+    expect(out.status).toBe("error");
+    expect(out.note).toMatch(/search for the market again/);
   });
   it("is an error with a hint for a gone page and for an id that is not ours; no request for the latter", async () => {
     const gone = await fristo.fetchOffers(MARKET, fakeGet({}, ORIGIN).get, TODAY);
@@ -317,7 +333,7 @@ describe("the offers and the regular prices of a market", () => {
   });
   it("reads a page directly", async () => {
     const out = await readMarketPage(MARKET, fakeGet(table(), ORIGIN).get);
-    expect("page" in out && out.page.permanent.length).toBe(4);
+    expect("page" in out && out.page.permanent.length).toBe(6);
   });
   it("is declared with its host, market need and parser", () => {
     expect(fristo).toMatchObject({ id: "fristo", name: "Fristo", hosts: ["www.fristo.de"], needsMarket: true });
