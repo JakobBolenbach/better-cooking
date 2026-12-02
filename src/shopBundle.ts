@@ -32,7 +32,7 @@ function convertRow(r: ShopItem): Converted {
     return { row: r, kind, amount: (r.amount ?? 0) * factor, unit: base, estimated: false };
   }
   if (kind !== "other") return { row: r, kind, amount: r.amount, unit: r.unit, estimated: false };
-  const c = convertUnit(r.unit);
+  const c = convertUnit(r.unit, r.key);
   if (c && "pack" in c && c.pack === "one") return { row: r, kind: "none", estimated: false };
   if (!c || "pack" in c) return { row: r, kind, amount: r.amount, unit: r.unit, estimated: false };
   const amount = (r.amount ?? 0) * c.factor;
@@ -66,8 +66,9 @@ const withoutAmount = ({ amount: _a, unit: _u, ...rest }: ShopItem): ShopItem =>
 /**
  * The rows of one ingredient as items. Every row with an amount counts: spoons, cups, pinches and imperial units become grams or
  * millilitres as estimates (src/unitConversion.ts), weight and volume add up in one unit (a row of the other kind goes through the
- * density), amounts in pieces add up as pieces. A unit that cannot be converted (Päckchen, Würfel, stick, Bund, Blatt) stays an item
- * of its own, as a need of its own kind, and is never dropped. Only a row without amount, and a sprig or a handful ("at least one
+ * density), amounts in pieces add up as pieces. Pieces and packs with a typical size for the ingredient (Würfel Hefe, stick butter, Becher Sahne) are converted
+ * too. A unit with no size for the ingredient (Bund, Blatt, Päckchen Puddingpulver) stays an item
+ * of its own, as a need of its own kind, and is never dropped. Only a row without amount, and a herb unit without a size (a sprig, a handful: "at least one
  * pack"), give way to any row with an amount, because that takes at least one pack anyway. Pieces with a piece weight join the
  * weight item (see mergePieces).
  */
@@ -101,27 +102,7 @@ export function bundle(rows: ShopItem[]): ShopItem[] {
     });
   }
   mergePieces(out);
-  markSupplements(out);
   return [...out.values()].map(rounded);
-}
-
-/** How firmly a need stands for itself: goods in g, ml or pieces (0), an unconvertible unit such as Päckchen or Würfel (1), an estimate from spoons and the like (2). */
-function firmness(it: ShopItem): number {
-  if (amountKind(it.amount, it.unit) === "other") return 1;
-  return it.convertedPart !== undefined && it.convertedPart >= (it.amount ?? 0) - 1e-9 ? 2 : 0;
-}
-
-/**
- * Of the needs of one ingredient (loose or from a container), the ones less firm than the firmest are supplements: "1 TL Backpulver"
- * next to "2 Päckchen Backpulver", "10 g Hefe" next to "1 Würfel Hefe". The plan does not price them on their own: the pack bought for
- * the firm need covers them, and the line says so. Equally firm needs (300 g and 2 pieces of eggs) all stay.
- */
-function markSupplements(out: Map<string, ShopItem>): void {
-  for (const packOnly of [false, true]) {
-    const group = [...out.entries()].filter(([k]) => k.endsWith("!") === packOnly);
-    const firmest = Math.min(...group.map(([, it]) => firmness(it)));
-    for (const [, it] of group) if (group.length > 1 && firmness(it) > firmest) it.supplement = true;
-  }
 }
 
 /**

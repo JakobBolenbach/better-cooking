@@ -35,6 +35,23 @@ describe("convertUnit", () => {
     expect(convertUnit(unit)).toEqual({ pack: "count" }),
   );
   it("counts sheets with an unknown pack size", () => expect(convertUnit("Blatt")).toEqual({ pack: "least" }));
+  it.each([
+    ["Würfel", "hefe", "g", 42],
+    ["Päckchen", "trockenhefe", "g", 7],
+    ["Pck.", "backpulver", "g", 15],
+    ["Päckchen", "vanillezucker", "g", 8],
+    ["sticks", "butter", "g", 113],
+    ["Becher", "schlagsahne", "ml", 200],
+    ["Becher", "joghurt", "g", 150],
+    ["Zehen", "knoblauch", "g", 5],
+  ])("knows %s of %s as %s %s", (unit, name, base, factor) => {
+    expect(convertUnit(unit, ingredientKey(name))).toEqual({ unit: base, factor });
+  });
+  it("has no size for a piece unit of another ingredient", () => {
+    expect(convertUnit("Würfel", ingredientKey("Zucker"))).toBeNull();
+    expect(convertUnit("Päckchen", ingredientKey("Puddingpulver"))).toBeNull();
+    expect(convertUnit("Würfel")).toBeNull();
+  });
   it("knows fl oz", () => expect(convertUnit("fl oz")).toEqual({ unit: "ml", factor: 29.57 }));
 
   it("knows nothing about metric units, pieces and other units", () => {

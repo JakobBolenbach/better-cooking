@@ -112,52 +112,60 @@ describe("bunches, sheets and units that cannot be converted", () => {
     expect(plan("- [ ] 12 Blatt Gelatine\n", row("20 g")).line).toMatchObject({ packs: 1, price: 1.2 });
   });
 
-  it("lets the pack of 2 Päckchen cover 1 TL of the same ingredient: shown at the line, not missing", () => {
-    const { result, view } = plan(
+  it("adds 1 Würfel Hefe and 10 g Hefe to 52 g: two packs of 42 g", () => {
+    const { result, line } = plan(
+      "- [ ] 1 Würfel Hefe\n- [ ] 10 g Hefe\n",
+      "Hefe |  | 0.50 | 42 g |  |  | 2026-11-20 | manual",
+    );
+    expect(result.best?.missing).toHaveLength(0);
+    expect(line).toMatchObject({ packs: 2, price: 1, amount: 52, unit: "g" });
+  });
+
+  it("adds 2 sticks of butter and 100 g butter to 326 g: two packs of 250 g", () => {
+    const { line } = plan(
+      "- [ ] 2 sticks butter\n- [ ] 100 g butter\n",
+      "butter |  | 2.19 | 250 g |  |  | 2026-11-20 | manual",
+    );
+    expect(line).toMatchObject({ packs: 2, price: 4.38, unit: "g" });
+    expect(line?.amount).toBeCloseTo(326);
+  });
+
+  it("adds 1 Becher Sahne and 100 ml Sahne to 300 ml", () => {
+    const { line } = plan(
+      "- [ ] 1 Becher Sahne\n- [ ] 100 ml Sahne\n",
+      "Sahne |  | 0.99 | 200 ml |  |  | 2026-11-20 | manual",
+    );
+    expect(line).toMatchObject({ amount: 300, unit: "ml", packs: 2, price: 1.98 });
+  });
+
+  it("prices 1 TL Hefe with 1 Würfel Hefe, and a pack written in Würfel or Päckchen", () => {
+    const g = plan("- [ ] 1 TL Hefe\n- [ ] 1 Würfel Hefe\n", "Hefe |  | 0.50 | 42 g |  |  | 2026-11-20 | manual");
+    expect(g.result.best?.missing).toHaveLength(0);
+    expect(g.line).toMatchObject({ packs: 2, price: 1 });
+    const cubes = plan("- [ ] 4 Würfel Hefe\n", "Hefe |  | 1.20 | 3 Würfel |  |  | 2026-11-20 | manual");
+    expect(cubes.line).toMatchObject({ packs: 2, price: 2.4 });
+    const powder = plan(
       "- [ ] 2 Päckchen Backpulver\n- [ ] 1 TL Backpulver\n",
       "Backpulver |  | 0.60 | 4 Päckchen |  |  | 2026-11-20 | manual",
     );
-    expect(result.best?.stores[0].items.map((l) => `${l.amount}|${l.unit}`)).toEqual(["2|Päckchen"]);
-    expect(result.best?.missing).toHaveLength(0);
-    expect(result.best?.stores[0].items[0].covers).toEqual([{ amount: 5, unit: "ml", converted: true }]);
-    expect(view?.stores[0].lines[0].covers).toEqual(["≈ 5 ml"]);
+    expect(powder.line).toMatchObject({ packs: 1, price: 0.6 });
+    expect(powder.result.best?.missing).toHaveLength(0);
   });
 
-  it("lets 1 stick of butter or 1 Würfel Hefe be covered by the grams of the same ingredient", () => {
-    const butter = plan(
-      "- [ ] 1 stick butter\n- [ ] 100 g butter\n",
-      "butter |  | 2.19 | 250 g |  |  | 2026-11-20 | manual",
-    );
-    expect(butter.result.best?.stores[0].items.map((l) => `${l.amount}|${l.unit}`)).toEqual(["100|g"]);
-    expect(butter.result.best?.missing).toHaveLength(0);
-    expect(butter.view?.stores[0].lines[0].covers).toEqual(["1 stick"]);
-    const yeast = plan("- [ ] 1 Würfel Hefe\n- [ ] 10 g Hefe\n", "Hefe |  | 0.50 | 42 g |  |  | 2026-11-20 | manual");
-    expect(yeast.result.best?.missing).toHaveLength(0);
-    expect(yeast.line).toMatchObject({ packs: 1, price: 0.5 });
+  it("covers a herb unit without a size by any pack of the herb", () => {
+    const row = "Thymian |  | 1.29 | 1 Topf |  |  | 2026-11-20 | manual";
+    expect(plan("- [ ] 2 Zweige Thymian\n- [ ] 1 Bund Thymian\n", row).line).toMatchObject({ packs: 1, price: 1.29 });
+    expect(plan("- [ ] 2 Zweige Thymian\n", row).line).toMatchObject({ price: 1.29 });
+    expect(plan("- [ ] 2 Zweige Thymian\n- [ ] 20 g Thymian\n", row.replace("1 Topf", "30 g")).line).toMatchObject({
+      packs: 1,
+      amount: 20,
+    });
   });
 
-  it("does not take a second store for a supplement that the first store's pack covers (atMost)", () => {
-    const input = planInput(
-      "- [ ] 2 Päckchen Backpulver\n- [ ] 1 TL Backpulver\n",
-      `# Stores
-
-## Lidl
-- Distance: 2 km
-
-## Rewe
-- Distance: 2 km
-
-## Prices
-
-| Store | Item | Brand | Price | Amount | From | Until | Seen | Source |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Lidl | Backpulver |  | 0.60 | 4 Päckchen |  |  | 2026-11-20 | manual |
-| Rewe | Backpulver |  | 0.90 | 20 g |  |  | 2026-11-20 | manual |
-`,
-    );
-    const result = runPlan(input, { today: "2026-12-01", mode: "atMost" });
-    expect(result.best?.stores.filter((s) => s.items.length)).toHaveLength(1);
-    expect(result.best?.missing).toHaveLength(0);
+  it("prices a lower-case pack in sheets exactly", () => {
+    const { line } = plan("- [ ] 12 Blatt Gelatine\n", "Gelatine |  | 1.20 | 6 blatt |  |  | 2026-11-20 | manual");
+    expect(line).toMatchObject({ packs: 2, price: 2.4 });
+    expect(line?.unchecked).toBeUndefined();
   });
 
   it("marks 12 sheets against a pack that does not say its sheets as unchecked, and counts pieces of a pack as sheets", () => {

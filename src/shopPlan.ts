@@ -102,10 +102,7 @@ export function planShopping(
   const s = resolveSettings(req.settings);
   const seen = new Set<string>();
   const all = storesIn.filter((st) => !seen.has(st.id) && !!seen.add(st.id));
-  // A supplement is covered by the pack of its firm need and has no price of its own (src/shopBundle.ts).
-  const perItem = items.map((it) =>
-    it.supplement ? new Map<string, NeedPrice>() : usablePrices(it, prices, s, req.today),
-  );
+  const perItem = items.map((it) => usablePrices(it, prices, s, req.today));
   const counts = all.map((st) => perItem.filter((m) => m.has(st.id)).length);
   const warnings: ShopResult["warnings"] = isoDay(req.today) === null ? [{ kind: "invalidToday" }] : [];
   let picked: number[],

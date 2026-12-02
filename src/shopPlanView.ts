@@ -28,8 +28,6 @@ export interface LineView {
   estimatedNeed?: string;
   /** A mix of packs ("1 x 500 g + 1 x 250 g"), the largest first; each with its own product and choice. The title names them. */
   parts?: PartView[];
-  /** Other needs of the same ingredient that the packs of this line cover ("≈ 5 ml", "1 Würfel"); the line says so. */
-  covers?: string[];
   /** A number of sheets ("12 Blatt") against a pack that does not say its sheets: the line is "at least one pack". */
   unchecked?: boolean;
   /** The need is the sum of weight and this many listed pieces (estimated); the need is shown with "≈" and `estimated` is left out. */
@@ -204,9 +202,6 @@ function lineView(l: PlanLine, store: string, input: PlanInput): LineView {
     ...(parts ? { parts } : {}),
     ...((packs || parts) && amount && amount !== packs?.pack && !estimate.estimatedNeed ? { need: amount } : {}),
     ...estimate,
-    ...(l.covers?.length
-      ? { covers: l.covers.map((c) => `${c.converted ? "≈ " : ""}${amountOf(c, !!c.converted)}`) }
-      : {}),
     ...(l.unchecked ? { unchecked: true } : {}),
     ...(l.label ? { label: l.label } : {}),
     ...(l.product ? { product: l.product, choice: choiceFor(l, l.product, store, input) } : {}),

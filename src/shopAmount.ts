@@ -52,7 +52,13 @@ function contentRatio(pack: Pick<PackPrice, "size" | "unit">, need: Need): numbe
   const [needBase, needFactor] = baseUnit(countUnit(need.unit));
   const content = pack.size * packFactor;
   const wanted = need.amount * needFactor;
-  if (packBase !== needBase || !(content > 0) || !(wanted > 0) || !Number.isFinite(content + wanted)) return null;
+  if (
+    packBase.toLowerCase() !== needBase.toLowerCase() ||
+    !(content > 0) ||
+    !(wanted > 0) ||
+    !Number.isFinite(content + wanted)
+  )
+    return null;
   return wanted / content;
 }
 

@@ -8,10 +8,20 @@ import { convertUnit, gramsToMl, mlToGrams } from "./unitConversion";
 import { packCapacity, packsNeeded, parseAmount, priceForAmount, type Need, type PackPrice } from "./shopAmount";
 import type { PriceRow, PriceWish } from "./shopPrices";
 
+/**
+ * The Amount column of a row as a pack of the item. A pack written in a piece unit of the ingredient ("3 Würfel", "4 Päckchen" of baking
+ * powder) is read in grams or millilitres, because the need is added up in those (src/unitConversion.ts).
+ */
+function readPack(text: string, key: string): ReturnType<typeof parseAmount> {
+  const pack = parseAmount(text);
+  const c = pack && !pack.loose ? convertUnit(pack.unit, key) : null;
+  return pack && c && "factor" in c ? { size: pack.size * c.factor, unit: c.unit } : pack;
+}
+
 /** Whole packs the item's need takes from a row with a pack amount; undefined otherwise. `need`: the amount the price was made for. */
 export function packsForNeed(row: PriceRow, item: PriceWish, need?: Need): number | undefined {
   const text = row.amount?.trim();
-  const pack = text ? parseAmount(text) : null;
+  const pack = text ? readPack(text, item.key) : null;
   if (!pack || pack.loose || item.amount === undefined) return undefined;
   return packsNeeded(pack, need ?? { amount: item.amount, unit: item.unit }) ?? undefined;
 }
@@ -69,7 +79,7 @@ function viaDensity(item: PriceWish, priced: PackPrice): PricedNeed | null {
  * is at least one pack (a pack in sheets is priced exactly before, see priceNeed). Null for any other unit or for loose goods.
  */
 function inPacks(item: PriceWish, row: PriceRow, loose: boolean): PricedNeed | null {
-  const c = convertUnit(item.unit);
+  const c = convertUnit(item.unit, item.key);
   if (loose || !c || !("pack" in c) || item.amount === undefined) return null;
   const packs = c.pack === "count" ? Math.max(1, Math.ceil(item.amount - 1e-9)) : 1;
   return { price: cents(packs * row.price), packs, ...(c.pack === "least" ? { unchecked: true as const } : {}) };
@@ -77,7 +87,7 @@ function inPacks(item: PriceWish, row: PriceRow, loose: boolean): PricedNeed | n
 
 /** A need in sheets against a pack counted in pieces ("6 Stück"): its pieces are sheets, so "12 Blatt" take two of them. */
 function inSheets(item: PriceWish, priced: PackPrice): PricedNeed | null {
-  const c = convertUnit(item.unit);
+  const c = convertUnit(item.unit, item.key);
   if (!c || !("pack" in c) || c.pack !== "least" || item.amount === undefined || priced.loose || priced.unit)
     return null;
   const r = priceIn(priced, { amount: item.amount });
@@ -95,7 +105,7 @@ export function priceNeed(row: PriceRow, item: PriceWish, estimate = false): Pri
   const text = row.amount?.trim();
   // An empty amount: the price is for what the list needs ("3 Bund" at 0.99 stay 0.99), whatever the unit.
   if (!text) return { price: cents(row.price) };
-  const pack = parseAmount(text);
+  const pack = readPack(text, item.key);
   if (!pack || (pack.loose && item.packOnly)) return null;
   if (item.amount === undefined) return pack.loose ? null : { price: cents(row.price) };
   const priced: PackPrice = { ...pack, price: row.price };

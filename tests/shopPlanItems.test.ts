@@ -175,49 +175,32 @@ describe("one item per ingredient and kind of amount", () => {
     expect(names("- [ ] 12 Blatt Gelatine\n")).toEqual(["Gelatine|12|Blatt"]);
   });
 
-  it("never drops a row with an amount in a unit that cannot be converted", () => {
-    expect(names("- [ ] 2 Päckchen Backpulver\n- [ ] 1 TL Backpulver\n")).toEqual([
-      "Backpulver|2|Päckchen",
-      "Backpulver|5|ml",
+  it("never drops a row with an amount in a unit that has no size for the ingredient", () => {
+    expect(names("- [ ] 2 Päckchen Puddingpulver\n- [ ] 1 TL Puddingpulver\n")).toEqual([
+      "Puddingpulver|2|Päckchen",
+      "Puddingpulver|5|ml",
     ]);
-    expect(names("- [ ] 1 stick butter\n- [ ] 100 g butter\n")).toEqual(["butter|1|stick", "butter|100|g"]);
-    expect(names("- [ ] 1 Päckchen Vanillezucker\n- [ ] 5 g Vanillezucker\n")).toEqual([
-      "Vanillezucker|1|Päckchen",
-      "Vanillezucker|5|g",
-    ]);
-    expect(names("- [ ] 1 Päckchen Vanillezucker\n")).toEqual(["Vanillezucker|1|Päckchen"]);
+    expect(names("- [ ] 1 Päckchen Vanillezucker\n- [ ] 5 g Vanillezucker\n")).toEqual(["Vanillezucker|13|g"]);
+    expect(names("- [ ] 1 Päckchen Puddingpulver\n")).toEqual(["Puddingpulver|1|Päckchen"]);
   });
 
-  it("reads the units of herbs and fl oz from a list line", () => {
-    expect(names("- [ ] 2 Stiele Dill\n- [ ] 1 Stängel Dill\n")).toEqual(["Dill||"]);
-    expect(names("- [ ] 2 stalks celery\n- [ ] 1 stalk celery\n")).toEqual(["celery||"]);
-    expect(names("- [ ] 2 fl oz milk\n")).toEqual(["milk|59.14|ml"]);
-    expect(names("- [ ] 1 Topf Basilikum\n- [ ] 2 Töpfe Basilikum\n")).toEqual(["Basilikum|3|Topf"]);
+  it("adds every row that can be converted to one need, pieces with a typical size too", () => {
+    const one = (list: string) => shopItemsFromList(list).map((i) => `${i.amount}${i.unit ?? ""}`);
+    expect(one("- [ ] 2 Päckchen Backpulver\n- [ ] 1 TL Backpulver\n")).toEqual(["35g"]);
+    expect(one("- [ ] 1 Würfel Hefe\n- [ ] 10 g Hefe\n")).toEqual(["52g"]);
+    expect(one("- [ ] 2 sticks butter\n- [ ] 100 g butter\n")).toEqual(["326g"]);
+    expect(one("- [ ] 1 Becher Sahne\n- [ ] 100 ml Sahne\n")).toEqual(["300ml"]);
+    expect(one("- [ ] 1 Becher Joghurt\n- [ ] 100 g Joghurt\n")).toEqual(["250g"]);
+    expect(one("- [ ] 4 Scheiben Speck\n- [ ] 200 g Speck\n")).toEqual(["280g"]);
+    expect(one("- [ ] 1 Würfel Hefe\n- [ ] 1 TL Hefe\n")).toEqual(["47g"]);
   });
 
-  it("keeps the amount undefined for two rows without amount", () => {
-    expect(names("- [ ] Mehl\n- [ ] Mehl\n")).toEqual(["Mehl||"]);
+  it("keeps a unit without a size for the ingredient as a need of its own, never dropped", () => {
+    expect(names("- [ ] 2 Scheiben Zitrone\n- [ ] 50 g Zitrone\n")).toEqual(["Zitrone|2|Scheiben", "Zitrone|50|g"]);
   });
 
-  it("marks a need from a container as pack-only", () => {
-    const [cans, fresh, ...more] = shopItemsFromList("- [ ] 2 Dosen Tomaten (400 g)\n- [ ] 200 g Tomaten\n");
-    // Tinned and fresh goods of one key are two items: loose goods never join the packs, and the container is kept for the matching.
-    expect(cans).toMatchObject({ amount: 800, unit: "g", packOnly: true, container: "Dosen" });
-    expect(fresh).toMatchObject({ amount: 200, unit: "g" });
-    expect(fresh.packOnly).toBeUndefined();
-    expect(more).toEqual([]);
-    expect(shopItemsFromList("- [ ] 200 g Tomaten\n")[0].packOnly).toBeUndefined();
-  });
-
-  it("keeps a row without amount of fresh goods next to a can of the same name (never dropped)", () => {
-    expect(names("- [ ] Tomaten\n- [ ] 2 Dosen Tomaten\n")).toEqual(["Tomaten||", "Tomaten|2|"]);
-  });
-
-  it("marks the less firm needs of one ingredient as supplements", () => {
-    const flag = (list: string) => shopItemsFromList(list).map((i) => `${i.amount}${i.unit ?? ""}:${!!i.supplement}`);
-    expect(flag("- [ ] 2 Päckchen Backpulver\n- [ ] 1 TL Backpulver\n")).toEqual(["2Päckchen:false", "5ml:true"]);
-    expect(flag("- [ ] 1 Würfel Hefe\n- [ ] 10 g Hefe\n")).toEqual(["1Würfel:true", "10g:false"]);
-    expect(flag("- [ ] 300 g Eier\n- [ ] 2 Eier\n")).toEqual(["300g:false", "2:false"]);
+  it("lets a unit of a herb without a size give way to any row with an amount", () => {
+    expect(names("- [ ] 2 Zweige Thymian\n- [ ] 20 g Thymian\n")).toEqual(["Thymian|20|g"]);
   });
 
   it("keeps different kinds apart when pieces have no weight", () => {

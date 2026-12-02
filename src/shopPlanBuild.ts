@@ -118,27 +118,11 @@ export function buildPlan(ctx: Context, subset: number[], allowEmpty: boolean): 
   const lines = subset.map((): PlanLine[] => []);
   const missing: MissingItem[] = [];
   const at = assign(ctx, subset);
-  const lineAt = new Map<number, PlanLine>();
   at.forEach((pos, ii) => {
-    if (items[ii].supplement) return;
     if (pos >= 0) {
       const line = lineOf(items[ii], offers[ii][subset[pos]] as NeedPrice);
-      lineAt.set(ii, line);
       lines[pos].push(line);
     } else missing.push({ key: items[ii].key, index: ii, ...ctx.elsewhere[ii] });
-  });
-  // A supplement is shown at the line of the pack that covers it; when that item is missing, its missing entry stands for both.
-  items.forEach((it) => {
-    if (!it.supplement) return;
-    const jj = items.findIndex(
-      (o, j) => !o.supplement && o.key === it.key && !!o.packOnly === !!it.packOnly && lineAt.has(j),
-    );
-    const line = jj < 0 ? undefined : lineAt.get(jj);
-    if (line)
-      line.covers = [
-        ...(line.covers ?? []),
-        { amount: it.amount, ...(it.unit ? { unit: it.unit } : {}), ...(it.convertedPart ? { converted: true } : {}) },
-      ];
   });
   if (!allowEmpty && lines.some((l) => l.length === 0)) return null;
   const planStores: PlanStore[] = subset.map((si, pos) => ({

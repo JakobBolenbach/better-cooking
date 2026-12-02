@@ -46,16 +46,47 @@ const PACK_KIND: Record<string, "one" | "count" | "least"> = {
   blatt: "least",
 };
 
+const words = (key: string): string[] => key.split(" ").filter(Boolean);
 const lookup = (unit: string): string => singularUnit(unit.trim().replace(/\.$/, "")).toLowerCase();
+
+/**
+ * Units that are a pack or a piece of a known size for one kind of ingredient: a cube of yeast is 42 g, a packet of dry yeast 7 g, of
+ * baking powder 15 g, of vanilla sugar 8 g, a stick of butter 113 g (a quarter pound), a cup (Becher) of cream 200 ml and of yoghurt
+ * 150 g, a clove of garlic 5 g, a slice of bacon 20 g. The sizes are the ones printed on the usual packs and used in recipes; the plan
+ * marks what it makes from them as estimated. An ingredient without an entry keeps the unit as a need of its own.
+ */
+const PIECE_UNITS: { units: string[]; stems: string[]; unit: "g" | "ml"; size: number }[] = [
+  { units: ["würfel", "cube"], stems: ["hefe", "yeast"], unit: "g", size: 42 },
+  { units: ["päckchen", "pck", "pkg", "packet", "pack"], stems: ["hefe", "yeast"], unit: "g", size: 7 },
+  { units: ["päckchen", "pck", "pkg", "packet", "pack"], stems: ["backpulver", "baking powder"], unit: "g", size: 15 },
+  {
+    units: ["päckchen", "pck", "pkg", "packet", "pack"],
+    stems: ["vanillezucker", "vanillinzucker", "vanilla sugar"],
+    unit: "g",
+    size: 8,
+  },
+  { units: ["stick"], stems: ["butter"], unit: "g", size: 113 },
+  { units: ["becher"], stems: ["sahne", "heavy cream", "whipping cream", "double cream"], unit: "ml", size: 200 },
+  { units: ["becher"], stems: ["joghurt", "yoghurt", "yogurt"], unit: "g", size: 150 },
+  { units: ["zehe", "clove"], stems: ["knoblauch", "garlic"], unit: "g", size: 5 },
+  { units: ["scheibe", "slice"], stems: ["speck", "bacon"], unit: "g", size: 20 },
+  { units: ["scheibe", "slice"], stems: ["käse", "cheese"], unit: "g", size: 25 },
+  { units: ["scheibe", "slice"], stems: ["schinken", "ham"], unit: "g", size: 25 },
+  { units: ["scheibe", "slice"], stems: ["brot", "bread"], unit: "g", size: 40 },
+];
 
 /** What a unit turns into: grams, millilitres, or packs (see PACK_KIND); null for a unit that is none of these (also g, ml and pieces). */
 export type Converted = { unit: "g" | "ml"; factor: number } | { pack: "one" | "count" | "least" } | null;
 
-export function convertUnit(unit: string | undefined): Converted {
+/** `key`: the ingredient (its ingredientKey); the units of PIECE_UNITS have a size only for the ingredients listed there. */
+export function convertUnit(unit: string | undefined, key?: string): Converted {
   if (!unit) return null;
   const u = lookup(unit);
   if (ML[u] !== undefined) return { unit: "ml", factor: ML[u] };
   if (G[u] !== undefined) return { unit: "g", factor: G[u] };
+  const have = key === undefined ? [] : words(key);
+  const piece = PIECE_UNITS.find((e) => e.units.includes(u) && e.stems.some((s) => matches(s, have)));
+  if (piece) return { unit: piece.unit, factor: piece.size };
   return PACK_KIND[u] ? { pack: PACK_KIND[u] } : null;
 }
 
@@ -79,12 +110,13 @@ const DENSITY: { stems: string[]; density: number }[] = [
 export const DEFAULT_DENSITY = 1;
 
 const OIL = /(?:^|[^h])ol$|^oil/;
-const words = (key: string): string[] => key.split(" ").filter(Boolean);
 
 function matches(stem: string, have: string[]): boolean {
   const parts = words(ingredientKey(stem));
   if (parts.length > 1) return parts.every((p) => have.includes(p));
-  return have.some((w) => w.endsWith(parts[0]));
+  // ingredientKey cuts an ending of long words only ("trockenhef", "schlagsah" against "hefe", "sahn"): the stem may be one letter longer.
+  const [head] = parts;
+  return have.some((w) => w.endsWith(head) || (head.length > 3 && w.endsWith(head.slice(0, -1))));
 }
 
 /** Grams per millilitre of the item (its ingredientKey); an oil is 0.92, an unknown ingredient 1.0. */
