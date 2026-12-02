@@ -50,11 +50,34 @@ export function townKey(town: string | undefined): string {
   return (cut > 0 ? words.slice(0, cut) : words).join(" ");
 }
 
-/** The same town, whole or by its key ("Frankfurt am Main" and "Frankfurt (Oder)" find a market in "Frankfurt"). */
-function sameTown(a: string | undefined, b: string | undefined): boolean {
-  const ka = townKey(a);
-  return !!ka && ka === townKey(b);
+/** The words of a town as written, district and bracket included, folded: "Berlin-Spandau" and "Frankfurt (Oder)" give two words each. */
+const fullWords = (town: string | undefined): string[] =>
+  foldName((town ?? "").replace(/[()\-/,]/g, " "))
+    .split(" ")
+    .filter(Boolean);
+
+/** Whether the words of `a` start the words of `b`. */
+const isWordPrefix = (a: string[], b: string[]): boolean =>
+  a.length > 0 && a.length <= b.length && a.every((w, i) => b[i] === w);
+
+/**
+ * How a market's town fits the typed one: "exact" (same key, or the typed words all are words of the market's town as written:
+ * "Berlin Spandau" for "Berlin-Spandau", "Frankfurt Oder" for "Frankfurt (Oder)"), "loose" (the words of one key are a leading word prefix
+ * of the other: "Berlin Spandau", "Hamm Mitte" or "Halle Saale" find a market that says only "Berlin", "Hamm" or "Halle"), or undefined.
+ */
+function townFit(market: string | undefined, query: string | undefined): "exact" | "loose" | undefined {
+  const km = townKey(market);
+  const kq = townKey(query);
+  if (!km || !kq) return undefined;
+  if (km === kq) return "exact";
+  const [wm, wq] = [km.split(" "), kq.split(" ")];
+  // A single typed word is never a prefix of a longer market town ("Bad" is not "Bad Homburg").
+  if (!isWordPrefix(wm, wq) && !(wq.length > 1 && isWordPrefix(wq, wm))) return undefined;
+  const all = new Set(fullWords(market));
+  return fullWords(query).every((w) => all.has(w)) ? "exact" : "loose";
 }
+
+const sameTown = (a: string | undefined, b: string | undefined): boolean => townFit(a, b) !== undefined;
 
 /** How many leading digits the two postcodes share (0 when either is not a postcode). */
 function sharedDigits(a: string, b: string): number {
@@ -74,6 +97,11 @@ export function searchMarkets(markets: Market[], query: MarketQuery, max = MAX_M
     if (rank !== undefined) ranked.push({ market, rank });
   }
   const z = digits(query.zip);
+  // A loose fit ("Berlin Spandau" for a market in "Berlin") only counts while no market fits the typed words exactly.
+  if (ranked.some((r) => r.rank === 1 && townFit(r.market.town, query.town) === "exact")) {
+    for (let i = ranked.length - 1; i >= 0; i--)
+      if (ranked[i].rank === 1 && townFit(ranked[i].market.town, query.town) === "loose") ranked.splice(i, 1);
+  }
   // In a big town the whole town has the same rank: the nearer postcode (shared leading digits, then the numeric gap) comes first.
   const near = (m: Market): [number, number] => {
     const mz = digits(m.zip);

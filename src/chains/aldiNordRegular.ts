@@ -6,7 +6,8 @@
 // item but is on offer gives no row and no miss. Pages that load but cannot be read, with none read
 // at all, mean the layout changed (`changed`). Only paths of the pattern /produkt/<slug>-<id>.html on www.aldi-nord.de are built; Algolia is never called;
 // images and descriptions are dropped. Product pages that an earlier fetch stored (`WantedItem.pages`, derived by the caller from stored regular rows) are read directly,
-// without the sitemap, and count toward the three per item; the sitemap is used only when none of them gave a price. The sitemap (about 430 kB, 2400 addresses, measured 02.12.2026) is read at most once per run and only when an item needs it.
+// without the sitemap, and count toward the three per item, except those that are gone (404, 410) or no longer fit the item: they do not
+// count and come back in `ChainOutcome.gone` so that the caller drops their rows. The sitemap is used only when none of them gave a price and a slot is left. The sitemap (about 430 kB, 2400 addresses, measured 02.12.2026) is read at most once per run and only when an item needs it.
 // Tests: tests/chains/aldiNordRegular.test.ts, tests/chains/aldiNordRegularCases.test.ts.
 
 import { failedOutcome } from "../fetchStatus";
@@ -155,6 +156,8 @@ export async function fetchAldiRegular(wanted: WantedItem[], get: Get, today: st
   const products: FetchedProduct[] = [];
   const misses: string[] = [];
   const pages = new Map<string, PageRead>();
+  const dead = new Set<string>();
+  const gone: string[] = [];
   let catalog: CatalogEntry<SitemapProduct>[] | undefined;
   let onOffer = 0;
   let parsed = 0;
@@ -165,6 +168,7 @@ export async function fetchAldiRegular(wanted: WantedItem[], get: Get, today: st
     const url = `${ORIGIN}${page}`;
     urls.push(url);
     const res = await get(url, { product: true });
+    if (res.status === 404 || res.status === 410) dead.add(page);
     const out = res.status === 200 ? parseProductPage(res.text, today) : null;
     pages.set(page, out);
     if (out) parsed++;
@@ -172,11 +176,16 @@ export async function fetchAldiRegular(wanted: WantedItem[], get: Get, today: st
     return out;
   }
 
-  /** Reads the pages for one item; returns whether a page of a product that fits gave a regular price or showed an offer price. */
-  async function tryPages(item: WantedItem, list: string[]): Promise<boolean> {
+  /**
+   * Reads the pages for one item; returns whether a page of a product that fits gave a regular price or showed an offer price. A stored
+   * page (`stored`) that is gone (404, 410) or whose product no longer fits the item is reported in `gone` and does not use up a slot.
+   */
+  async function tryPages(item: WantedItem, list: string[], stored = false): Promise<boolean> {
     let got = false;
     for (const page of list) {
       const r = await read(page);
+      if (stored && (dead.has(page) || (r && !fits(item, r.onOffer ? r : r.product))) && !gone.includes(page))
+        gone.push(page);
       if (!r || !fits(item, r.onOffer ? r : r.product)) continue;
       got = true;
       if (r.onOffer) onOffer++;
@@ -202,7 +211,12 @@ export async function fetchAldiRegular(wanted: WantedItem[], get: Get, today: st
       const stored = [...new Set((item.pages ?? []).map(productPath))]
         .filter((s): s is string => s !== undefined)
         .slice(0, PAGES_PER_ITEM);
-      if (stored.length && (await tryPages(item, stored))) continue;
+      if (stored.length && (await tryPages(item, stored, true))) continue;
+      const slots = PAGES_PER_ITEM - stored.filter((s) => !gone.includes(s)).length;
+      if (slots <= 0) {
+        misses.push(item.key);
+        continue;
+      }
       if (!catalog) {
         const c = await sitemap();
         if (!c) return changed("Aldi Nord: the products sitemap has no product pages.");
@@ -211,7 +225,7 @@ export async function fetchAldiRegular(wanted: WantedItem[], get: Get, today: st
       const list = matchPrepared(item.name, catalog, PAGES_PER_ITEM, { unit: item.unit })
         .map((c) => c.product.page)
         .filter((page) => !stored.includes(page))
-        .slice(0, PAGES_PER_ITEM - stored.length);
+        .slice(0, slots);
       if (!(await tryPages(item, list))) misses.push(item.key);
     }
   } catch (e) {
@@ -220,7 +234,7 @@ export async function fetchAldiRegular(wanted: WantedItem[], get: Get, today: st
     if (e instanceof FetchFailure && e.kind === "tooLarge" && urls[urls.length - 1]?.endsWith(SITEMAP_PATH))
       return changed("Aldi Nord: the products sitemap is over the size cap.");
     const failed = failedOutcome(e, urls);
-    if (failed.status === "partial") return { ...failed, products, misses };
+    if (failed.status === "partial") return { ...failed, products, misses, ...(gone.length ? { gone } : {}) };
     // A timeout, no connection or an oversized answer on one product page keeps what was read (the sitemap and refusals do not).
     const onProductPage = e instanceof FetchFailure && urls[urls.length - 1] !== `${ORIGIN}${SITEMAP_PATH}`;
     const soft = e instanceof FetchFailure && ["timeout", "offline", "tooLarge"].includes(e.kind);
@@ -230,6 +244,7 @@ export async function fetchAldiRegular(wanted: WantedItem[], get: Get, today: st
         products,
         urls,
         misses,
+        ...(gone.length ? { gone } : {}),
         note: `Aldi Nord: ${failed.note ?? "a page failed"} The rest was kept.`,
       };
     return failed;
@@ -238,5 +253,5 @@ export async function fetchAldiRegular(wanted: WantedItem[], get: Get, today: st
   const note = onOffer
     ? `Aldi Nord: ${onOffer} product page(s) show an offer price today, so no regular price was taken.`
     : undefined;
-  return { status: "ok", products, urls, misses, ...(note ? { note } : {}) };
+  return { status: "ok", products, urls, misses, ...(gone.length ? { gone } : {}), ...(note ? { note } : {}) };
 }

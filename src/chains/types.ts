@@ -134,6 +134,8 @@ export interface ChainOutcome {
   week?: { from: string; until: string };
   /** Regular prices: keys of the `WantedItem`s for which no product was found (remembered as misses for 30 days). */
   misses?: string[];
+  /** Regular prices: stored product pages (paths) that answered 404 or 410 or whose product no longer fits the item; the caller drops their rows. */
+  gone?: string[];
 }
 
 /** What `get` hands back: the answer of an accepted request. */

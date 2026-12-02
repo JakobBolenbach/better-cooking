@@ -182,3 +182,44 @@ describe("real town spellings", () => {
     expect(marketRank(REAL[4], { zip: "6", town: "Neustadt" })).toBe(1);
   });
 });
+
+describe("searchMarkets with a town of several words and no postcode (issue #289)", () => {
+  const mk = (id: string, zip: string, town: string): Market => m(id, zip, town);
+
+  it('finds markets that say only "Berlin", "Hamm" or "Halle" for "Berlin Spandau", "Hamm Mitte", "Halle Saale"', () => {
+    const list = [
+      mk("1", "13581", "Berlin"),
+      mk("2", "59063", "Hamm"),
+      mk("3", "06108", "Halle"),
+      mk("4", "80331", "München"),
+    ];
+    expect(searchMarkets(list, { town: "Hamm Mitte" }).markets.map((x) => x.id)).toEqual(["2"]);
+    expect(searchMarkets(list, { town: "Halle Saale" })).toEqual({ markets: [list[2]] });
+    expect(searchMarkets(list, { town: "Berlin Spandau" }).markets.map((x) => x.id)).toEqual(["1"]);
+  });
+
+  it("prefers the market whose town as written has the typed words, and keeps Frankfurt (Oder) apart from Frankfurt am Main", () => {
+    const list = [
+      mk("a", "13581", "Berlin-Spandau"),
+      mk("b", "12347", "Berlin"),
+      mk("c", "15230", "Frankfurt (Oder)"),
+      mk("d", "60314", "Frankfurt am Main"),
+    ];
+    expect(searchMarkets(list, { town: "Berlin Spandau" }).markets.map((x) => x.id)).toEqual(["a"]);
+    expect(searchMarkets(list, { town: "Frankfurt Oder" })).toEqual({ markets: [list[2]] });
+  });
+
+  it("says ambiguous when a district name only fits markets that name the town alone in several regions", () => {
+    const list = [mk("a", "15230", "Frankfurt"), mk("b", "60314", "Frankfurt")];
+    expect(searchMarkets(list, { town: "Frankfurt Oder" })).toEqual({ markets: list, ambiguous: true });
+    const berlin = [mk("a", "10115", "Berlin"), mk("b", "12347", "Berlin"), mk("c", "13581", "Berlin")];
+    expect(searchMarkets(berlin, { town: "Berlin Spandau" }).ambiguous).toBe(true);
+    expect(searchMarkets(berlin, { zip: "135", town: "Berlin Spandau" }).ambiguous).toBeUndefined();
+  });
+
+  it("does not match a town by the start of a word, or by a different second word", () => {
+    const list = [mk("a", "46499", "Hamminkeln"), mk("b", "57577", "Hamm a. d. Sieg")];
+    expect(searchMarkets(list, { town: "Hamm Mitte" }).markets.map((x) => x.id)).toEqual(["b"]);
+    expect(marketRank(mk("x", "46499", "Hamminkeln"), { town: "Hamm Mitte" })).toBeUndefined();
+  });
+});
