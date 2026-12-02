@@ -11,8 +11,7 @@ import { HOST as KAUFLAND } from "./chains/kauflandData";
 import { HOST as LIDL } from "./chains/lidlMarkets";
 import { HOST as PENNY } from "./chains/penny";
 import type { ChainId } from "./chains/types";
-import { OVERPASS } from "./geoGet";
-import { PHOTON_HOST } from "./geocode";
+import { OVERPASS, PHOTON_HOST } from "./geocode";
 
 export interface SearchHost {
   /** What the entry is for: a chain's name, or the service ("Photon", "Overpass"). */
