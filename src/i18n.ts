@@ -162,10 +162,10 @@ export function localizeNumbers(text: string, lang: Lang = current, asDecimal = 
 }
 
 /** Date YYYY-MM-DD for display, e.g. "24.11.2026" or "24 Nov 2026"; other input as it is. */
-export function formatDate(iso: string): string {
+export function formatDate(iso: string, lang: Lang = current): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
   if (!m) return iso;
-  if (current === "de") return `${m[3]}.${m[2]}.${m[1]}`;
+  if (lang === "de") return `${m[3]}.${m[2]}.${m[1]}`;
   return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).toLocaleDateString("en-GB", {
     day: "numeric",
     month: "short",

@@ -3,8 +3,8 @@
 // addresses; a refusal is shown as "not available" and the last prices are kept. Pure, no Obsidian, no network.
 // Tests: tests/fetchStatus.test.ts.
 
-import { trIn, type Key, type Lang } from "./i18n";
-import { FetchFailure, type ChainOutcome, type ChainStatus, type FailKind } from "./chains/types";
+import { formatDate, trIn, type Key, type Lang } from "./i18n";
+import { FetchFailure, PageChanged, type ChainOutcome, type ChainStatus, type FailKind } from "./chains/types";
 
 /** Statuses of a refusal (rate limit, forbidden, unauthorized, service unavailable). */
 const BLOCKED_STATUS = new Set([401, 403, 429, 503]);
@@ -85,6 +85,7 @@ export function failedOutcome(error: unknown, urls: string[]): ChainOutcome {
     const f = FAILED[error.kind];
     return { status: f.status, products: [], urls, note: f.note };
   }
+  if (error instanceof PageChanged) return { status: "changed", products: [], urls, note: error.message };
   return { status: "error", products: [], urls, note: "Unexpected error while reading the page." };
 }
 
@@ -119,7 +120,7 @@ export function entryText(e: RunEntry, lang: Lang): string {
       return trIn(lang, "fetchPartial", { name, parts: parts(e, lang) });
     case "blocked":
       return e.keptDay
-        ? trIn(lang, "fetchBlockedKept", { name, day: e.keptDay })
+        ? trIn(lang, "fetchBlockedKept", { name, day: formatDate(e.keptDay, lang) })
         : trIn(lang, "fetchBlocked", { name });
     case "changed":
       return trIn(lang, "fetchChanged", { name });

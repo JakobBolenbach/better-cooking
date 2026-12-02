@@ -143,7 +143,7 @@ describe("createPriceGet", () => {
   });
 
   it("one failed request does not stop the ones queued behind it", async () => {
-    const s = setup((url) => (url.endsWith("/a") ? page("x", 403) : page()));
+    const s = setup((url) => (url.endsWith("/a") ? page("x", 500) : page()));
     const results = await Promise.allSettled([
       s.get("https://www.aldi-nord.de/a"),
       s.get("https://www.aldi-nord.de/b"),
@@ -194,6 +194,14 @@ describe("createPriceGet", () => {
       await expect(s.get("https://www.aldi-nord.de/a")).rejects.toMatchObject({ kind: "blocked" });
       expect(s.calls).toHaveLength(1);
     }
+  });
+
+  it("asks a host that refused no more in the same run, whatever the address", async () => {
+    const s = setup((url) => (url.endsWith("/a") ? page("x", 429) : page()));
+    await expect(s.get("https://www.aldi-nord.de/a")).rejects.toMatchObject({ kind: "blocked" });
+    await expect(s.get("https://www.aldi-nord.de/b", { product: true })).rejects.toMatchObject({ kind: "blocked" });
+    await expect(s.budget(1000)("https://www.aldi-nord.de/c")).rejects.toMatchObject({ kind: "blocked" });
+    expect(s.calls).toHaveLength(1);
   });
 
   it("calls a challenge page blocked", async () => {

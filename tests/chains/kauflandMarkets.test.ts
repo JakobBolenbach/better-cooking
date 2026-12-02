@@ -130,7 +130,7 @@ describe("findKauflandMarkets", () => {
 
   it("reads the sitemap and the store files of the town's candidates, and puts the postcode first", async () => {
     const { get, calls } = fakeGet(table(), ORIGIN);
-    const found = await findKauflandMarkets({ zip: "12347", town: "Beispielstadt" }, get);
+    const found = (await findKauflandMarkets({ zip: "12347", town: "Beispielstadt" }, get)).markets;
     expect(found.map((m) => m.id)).toEqual(["DE1002", "DE1001", "DE1003"]);
     expect(calls.map((c) => c.url.replace(ORIGIN, ""))).toEqual([
       SITEMAP_PATH,
@@ -152,8 +152,13 @@ describe("findKauflandMarkets", () => {
   it("says that the town is needed for a postcode alone, and sends nothing", async () => {
     const { get, calls } = fakeGet(table(), ORIGIN);
     await expect(findKauflandMarkets({ zip: "12345" }, get)).rejects.toBeInstanceOf(NeedsTown);
-    expect(await findKauflandMarkets({}, get)).toEqual([]);
-    expect(await findKauflandMarkets({ zip: "123" }, get)).toEqual([]);
+    // The same reading of the digits as the shared search: spaces and a postcode typed in part are still a postcode, never "no store".
+    for (const zip of ["59 063", "590", "12", "1"]) {
+      await expect(findKauflandMarkets({ zip }, get)).rejects.toBeInstanceOf(NeedsTown);
+      await expect(findKauflandMarkets({ zip, town: "am" }, get)).rejects.toBeInstanceOf(NeedsTown);
+    }
+    expect(await findKauflandMarkets({}, get)).toEqual({ markets: [] });
+    expect(await findKauflandMarkets({ zip: "abc" }, get)).toEqual({ markets: [] });
     expect(calls).toEqual([]);
   });
 
@@ -165,18 +170,18 @@ describe("findKauflandMarkets", () => {
       },
       ORIGIN,
     );
-    const found = await findKauflandMarkets({ town: "Ludwigshafen am Rhein" }, get);
+    const found = (await findKauflandMarkets({ town: "Ludwigshafen am Rhein" }, get)).markets;
     expect(found.map((m) => m.id)).toEqual(["DE5453"]);
   });
 
   it("skips a store file that is missing or broken", async () => {
     const { get } = fakeGet(table({ [storePath("DE1001")]: "garbage" }), ORIGIN);
-    const found = await findKauflandMarkets({ town: "Beispielstadt" }, get);
+    const found = (await findKauflandMarkets({ town: "Beispielstadt" }, get)).markets;
     expect(found.map((m) => m.id)).toEqual(["DE1002", "DE1003"]);
     const noFile = table();
     delete (noFile as Record<string, unknown>)[storePath("DE1002")];
     expect(
-      (await findKauflandMarkets({ town: "Beispielstadt" }, fakeGet(noFile, ORIGIN).get)).map((m) => m.id),
+      (await findKauflandMarkets({ town: "Beispielstadt" }, fakeGet(noFile, ORIGIN).get)).markets.map((m) => m.id),
     ).toEqual(["DE1001", "DE1003"]);
   });
 
@@ -186,7 +191,7 @@ describe("findKauflandMarkets", () => {
       kind: "blocked",
     });
     const limit = fakeGet(table({ [storePath("DE1002")]: new FetchFailure("limit", "spent") }), ORIGIN);
-    const found = await findKauflandMarkets({ town: "Beispielstadt" }, limit.get);
+    const found = (await findKauflandMarkets({ town: "Beispielstadt" }, limit.get)).markets;
     expect(found.map((m) => m.id)).toEqual(["DE1001"]);
     expect(limit.calls).toHaveLength(3);
   });
@@ -204,6 +209,74 @@ describe("findKauflandMarkets", () => {
 
   it("finds nothing, without an error, for a town without a Kaufland", async () => {
     const { get } = fakeGet(table(), ORIGIN);
-    expect(await findKauflandMarkets({ town: "Nirgendwo" }, get)).toEqual([]);
+    expect(await findKauflandMarkets({ town: "Nirgendwo" }, get)).toEqual({ markets: [] });
+  });
+});
+
+describe("findKauflandMarkets with slugs of the real sitemap", () => {
+  // Slugs as the real store list writes them; the store files give the official town and postcode (written here by hand).
+  const real: [string, string, string][] = [
+    ["halle-saale--1393", "06108", "Halle (Saale)"],
+    ["frankfurt-main-griesheim-1483", "65933", "Frankfurt am Main"],
+    ["bad-salzungen-1573", "36433", "Bad Salzungen"],
+    ["bad-neustadt-a-d-saale-1713", "97616", "Bad Neustadt a.d. Saale"],
+    ["bad-oldesloe-1853", "23843", "Bad Oldesloe"],
+    ["frankfurt-am-main-2553", "60314", "Frankfurt am Main"],
+    ["frankfurt-oder-josef-ge-3440", "15234", "Frankfurt (Oder)"],
+    ["neustadt-a-d-donau-3690", "93333", "Neustadt a.d. Donau"],
+    ["frankfurt-oder--4660", "15230", "Frankfurt (Oder)"],
+    ["bad-aibling-4900", "83043", "Bad Aibling"],
+    ["neustadt-an-der-aisch-5420", "91413", "Neustadt a.d. Aisch"],
+    ["bad-windsheim-5440", "91438", "Bad Windsheim"],
+    ["neustadt-in-sachsen-5680", "01844", "Neustadt in Sachsen"],
+    ["bad-segeberg-6550", "23795", "Bad Segeberg"],
+    ["frankfurt-oder-heilbron-7600", "15232", "Frankfurt (Oder)"],
+  ];
+  const run = async (query: { zip?: string; town?: string }) => {
+    const files: Record<string, string> = { [SITEMAP_PATH]: sitemap(real.map(([slug]) => slug)) };
+    for (const [slug, pc, t] of real) {
+      const id = `DE${slug.match(/(\d+)$/)![1]}`;
+      files[storePath(id)] = storeJson(id, { pc, t });
+    }
+    const { get, calls } = fakeGet(files, ORIGIN);
+    const res = await findKauflandMarkets(query, get);
+    return { ids: res.markets.map((m) => m.id), ambiguous: res.ambiguous === true, reads: calls.length - 1 };
+  };
+
+  it('finds only "Bad Windsheim" for that town and reads only its store file, not every "bad-*" store', async () => {
+    expect(await run({ town: "Bad Windsheim" })).toEqual({ ids: ["DE5440"], ambiguous: false, reads: 1 });
+  });
+
+  it("keeps Frankfurt (Oder) apart from Frankfurt am Main, with and without a postcode", async () => {
+    const noZip = await run({ town: "Frankfurt (Oder)" });
+    expect(noZip.ids).toHaveLength(3);
+    expect(noZip.ids).not.toContain("DE2553");
+    expect(noZip.ids).not.toContain("DE1483");
+    expect(noZip.ambiguous).toBe(false);
+    const main = await run({ zip: "60311", town: "Frankfurt am Main" });
+    expect(main.ids).toEqual(["DE2553"]); // Griesheim (65933) is another postcode region
+    expect(main.ids).not.toContain("DE4660");
+  });
+
+  it("flags a bare town name that fits several regions, and drops the flag once a postcode narrows it", async () => {
+    const frankfurt = await run({ town: "Frankfurt" });
+    expect(frankfurt.ambiguous).toBe(true);
+    expect(frankfurt.ids).toHaveLength(5);
+    const neustadt = await run({ town: "Neustadt" });
+    expect(neustadt.ambiguous).toBe(true);
+    expect(neustadt.ids.sort()).toEqual(["DE3690", "DE5420", "DE5680"]);
+    const narrowed = await run({ zip: "93", town: "Neustadt" });
+    expect(narrowed.ambiguous).toBe(false);
+    expect(narrowed.ids).toEqual(["DE3690"]);
+  });
+
+  it("finds Halle (Saale) by the short name", async () => {
+    expect(await run({ town: "Halle" })).toEqual({ ids: ["DE1393"], ambiguous: false, reads: 1 });
+  });
+
+  it("does not match another Bad town by the first word alone", async () => {
+    const res = await run({ town: "Bad Segeberg" });
+    expect(res.ids).toEqual(["DE6550"]);
+    expect(res.reads).toBe(1);
   });
 });

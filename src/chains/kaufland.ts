@@ -4,7 +4,7 @@
 // `/.kloffers.storeName=<id>.json` (article and period: an article counts for the store only in a period the store lists). About 5 % of a
 // store's offers are regional and not on the shared page (counted in `note`, outcome still `ok`; `partial` is only for a limit or a cancel).
 // Facts only: no images, no descriptions. The loyalty price (Kaufland Card, "XTRA") is the app price; an offer with price 0 has only that
-// price (`price: 0`, `appPrice`). A struck-through "UVP" price is never an earlier price. Non-food categories are dropped. No cookie,
+// price (`appPrice` only, no `price`). A struck-through "UVP" price is never an earlier price. Non-food categories are dropped. No cookie,
 // no store choice by header. Stores are in kauflandMarkets.ts. Parsers are pure; the fetch is the injected `get`. Tests: tests/chains/kaufland.test.ts.
 
 import { failedOutcome, implausibleShare } from "../fetchStatus";
@@ -112,24 +112,25 @@ function offerRow(e: Entry, klNr: string): { row?: FetchedProduct & { klNr: stri
   if (!title) return {};
   const brand = subtitle && brandOrName ? brandOrName.slice(0, MAX_BRAND) : "";
   const app = moneyText(o.loyaltyFormattedPrice);
-  let price = plausiblePrice(o.price);
-  if (price === undefined && o.price === 0 && app !== undefined) price = 0;
-  if (price === undefined) return { bad: true };
-  const first = price > 0 ? price : (app ?? 0);
-  const appPrice = app !== undefined && app < first ? app : price === 0 ? app : undefined;
-  const earlierRaw = moneyText(price > 0 ? o.formattedOldPrice : (o.loyaltyFormattedOldPrice ?? o.formattedOldPrice));
+  const price = plausiblePrice(o.price);
+  // An XTRA-only offer (the page's price is 0) has only the app price; `price` stays absent, never 0.
+  const appOnly = price === undefined && o.price === 0 && app !== undefined;
+  if (price === undefined && !appOnly) return { bad: true };
+  const first = price ?? app ?? 0;
+  const appPrice = appOnly ? app : app !== undefined && app < first ? app : undefined;
+  const earlierRaw = moneyText(appOnly ? (o.loyaltyFormattedOldPrice ?? o.formattedOldPrice) : o.formattedOldPrice);
   const from = dayOf(o, "salesFrom", "dateFrom");
   const until = dayOf(o, "salesTo", "dateTo");
   if (!from || !until || until < from) return {};
   const size = sizeFrom(o.unit, MAX_SIZE_TEXT);
-  const unit = basePriceText(o.basePrice) ?? (price === 0 ? basePriceText(o.loyaltyBasePrice) : undefined);
+  const unit = basePriceText(o.basePrice) ?? (appOnly ? basePriceText(o.loyaltyBasePrice) : undefined);
   return {
     row: {
       id: klNr,
       klNr,
       title,
       ...(brand ? { brand } : {}),
-      price,
+      ...(price !== undefined ? { price } : {}),
       ...(appPrice !== undefined ? { appPrice } : {}),
       ...(size ? { sizeText: size } : {}),
       ...(unit ? { unitPriceText: unit } : {}),
@@ -146,10 +147,10 @@ type Row = FetchedProduct & { klNr: string };
 
 /** The same offer in a second category (the page lists a product under its aisle and under "Foodknüller"): fill what the first row lacks. */
 function mergeRow(into: Row, other: Row): void {
-  if (into.price === 0 && other.price > 0) into.price = other.price;
+  if (into.price === undefined && other.price !== undefined) into.price = other.price;
   for (const key of ["brand", "appPrice", "sizeText", "unitPriceText", "earlier", "category"] as const)
     if (into[key] === undefined && other[key] !== undefined) Object.assign(into, { [key]: other[key] });
-  if (into.earlier !== undefined && into.earlier <= (into.price || into.appPrice || 0)) delete into.earlier;
+  if (into.earlier !== undefined && into.earlier <= (into.price ?? into.appPrice ?? 0)) delete into.earlier;
 }
 
 /** The offers of the page (html of /angebote/uebersicht.html), or null when it has no offer data (the page changed). */
@@ -248,6 +249,6 @@ export const kaufland: ChainSource = {
   parser: "kaufland@1",
   hosts: [HOST],
   needsMarket: true,
-  findMarkets: (query, get) => findKauflandMarkets(query, get),
+  findMarkets: findKauflandMarkets,
   fetchOffers: (market, get) => fetchKauflandOffers(market, get),
 };

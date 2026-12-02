@@ -47,7 +47,8 @@ describe("parseOffers", () => {
   });
 
   it("keeps an offer with price 0 as an app-only offer", () => {
-    expect(read.products[1]).toMatchObject({ price: 0, appPrice: 0.29, earlier: 0.49, sizeText: "je Stück" });
+    expect(read.products[1]).toMatchObject({ appPrice: 0.29, earlier: 0.49, sizeText: "je Stück" });
+    expect(read.products[1]).not.toHaveProperty("price");
   });
 
   it("never takes a UVP as the earlier price", () => {
