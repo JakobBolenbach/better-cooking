@@ -3,6 +3,7 @@ import { chromium } from "playwright-core";
 import fs from "node:fs";
 import path from "node:path";
 import { pagesFor, recipesFor, requireNotes, shootEditor } from "./pages.mjs";
+import { sidewaysOverflow } from "./overflow.mjs";
 import { isIgnoredError, isPluginError } from "./errors.mjs";
 
 const ID = "better-cooking";
@@ -136,14 +137,8 @@ async function round(page, out, tag, lang, problems) {
       const file = path.join(out, `${tag}-${name}.png`);
       await page.screenshot({ path: file });
       console.log("shot", file);
-      // The page must not scroll sideways: a long title once made the shopping list wider than the phone (#303).
-      const wide = await page.evaluate((view) => {
-        const open = document.querySelector(`${view} .rz-detail-ebene.offen .rz-detail`);
-        const el = open ?? document.querySelector(`${view} .rz-haupt`);
-        return el && el.scrollWidth > el.clientWidth + 1
-          ? `${el.className}: ${el.scrollWidth} > ${el.clientWidth}`
-          : "";
-      }, VIEW);
+      // Nothing may reach past the scroller's right edge (a long title once did, #303; see overflow.mjs).
+      const wide = await page.evaluate(sidewaysOverflow, VIEW);
       if (wide) problems.push(`horizontal overflow on ${tag}-${name} (${wide})`);
     },
   };

@@ -108,12 +108,26 @@ export function amountText(amount: number, unit: string | undefined, lang: Lang)
 export const SEP = " · ";
 
 /**
- * The recipe titles after the separator are joined with ", ". A title with a comma, a middle dot or a backslash keeps
- * them through a write and a read by a backslash in front (`A\, B`, `A \· B`): Markdown shows `\,` as a comma, and a
- * line written before this (no backslash) reads as it always did.
+ * The recipe titles after the separator are joined with ", ". A title keeps what would split it through a write and a
+ * read by a backslash in front: a comma (`A\, B`), a middle dot between spaces (`A \· B`, only that one is a separator
+ * of the line) and a backslash that stands before one of these, before another backslash or at the end of the title.
+ * Any other backslash stays as it is (so the `\`` that `defuseInline` writes keeps an odd number of backslashes before
+ * a backtick and inline code stays off). Markdown shows `\,` as a comma; a line written without escapes reads as before.
  */
 export function sourcesText(recipes: string[]): string {
-  return recipes.map((r) => r.replace(/[\\,·]/g, (c) => `\\${c}`)).join(", ");
+  const one = (r: string) => {
+    let out = "";
+    for (let k = 0; k < r.length; k++) {
+      const c = r[k];
+      const next = r[k + 1];
+      if (c === ",") out += "\\,";
+      else if (c === "·" && next === " " && (k === 0 || r[k - 1] === " ")) out += "\\·";
+      else if (c === "\\" && (next === undefined || /[\\,·]/.test(next))) out += "\\\\";
+      else out += c;
+    }
+    return out;
+  };
+  return recipes.map(one).join(", ");
 }
 
 /** The titles of `sourcesText`: split at a comma that is not escaped, the escapes taken out. */

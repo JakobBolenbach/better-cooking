@@ -3222,6 +3222,9 @@ settings:
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+  /* A flex item does not shrink below its content by default: a long title would push the row wider than the page. */
+  min-width: 0;
+  max-width: 100%;
 }
 .rz-root .rz-ek-chip {
   display: inline-flex;
@@ -3235,10 +3238,6 @@ settings:
   display: flex;
   align-items: center;
   gap: 2px;
-  min-width: 0;
-  max-width: 100%;
-}
-.rz-ek-chips {
   min-width: 0;
   max-width: 100%;
 }

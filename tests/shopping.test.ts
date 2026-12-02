@@ -9,6 +9,7 @@ import {
   type Item,
   type Store,
 } from "../src/shopping";
+import { defuseInline } from "../src/lineEscape";
 import { ingredientName, scaleLine, splitQuantity } from "../src/quantities";
 import { FIXED_PAIRS, UNITS, UNIT_FORMS, unitFor } from "../src/units";
 
@@ -56,6 +57,21 @@ describe("items", () => {
     expect(readItemLine(itemLine({ ...i, recipes: ["A, B"] }))?.recipes).toEqual(["A, B"]);
     expect(readItemLine(itemLine({ ...i, recipes: ["A · B"] }))?.recipes).toEqual(["A · B"]);
     expect(line).toContain("A\\, B");
+  });
+
+  it("writes a backslash only where it would be ambiguous, so the tick escape of an imported title stays safe", () => {
+    // `defuseInline` writes a backtick as `\`` (an odd number of backslashes): the list line must not add a pair.
+    const hostile = defuseInline("`$= fetch('x')//` a, b `` c \\`");
+    const recipes = [hostile, defuseInline("`$= x`"), defuseInline("a\\`b, c"), "plain\\"];
+    const line = itemLine({ ...itemFromLine("Salz", "x"), recipes });
+    for (const m of line.matchAll(/(\\*)`/g)) expect(m[1].length % 2).toBe(1);
+    expect(readItemLine(line)?.recipes).toEqual(recipes);
+  });
+
+  it("escapes a middle dot only where it is part of the separator", () => {
+    const line = itemLine({ ...itemFromLine("Salz", "x"), recipes: ["Pasta·Basta", "A · B", "· C", "D ·"] });
+    expect(line).toBe("- [ ] Salz · Pasta·Basta, A \\· B, \\· C, D ·");
+    expect(readItemLine(line)?.recipes).toEqual(["Pasta·Basta", "A · B", "· C", "D ·"]);
   });
 
   it("reads a line written before the escapes as it always did", () => {

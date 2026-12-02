@@ -261,7 +261,10 @@ describe("long recipe titles on the shopping list", () => {
     expect(chip).toMatch(/text-overflow:\s*ellipsis/);
     expect(chip).toMatch(/white-space:\s*nowrap/);
     expect(chip).toMatch(/overflow:\s*hidden/);
-    expect(body(".rz-ek-rezept")).toMatch(/min-width:\s*0/);
+    for (const sel of [".rz-ek-rezept", ".rz-ek-chips"]) {
+      expect(body(sel)).toMatch(/min-width:\s*0/);
+      expect(body(sel)).toMatch(/max-width:\s*100%/);
+    }
   });
 
   it("clips the overview page sideways with clip, not hidden", () => {

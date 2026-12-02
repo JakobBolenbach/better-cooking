@@ -7,6 +7,7 @@
 // An edit that changes nothing returns the text as it was; the line endings of the note stay as they are.
 // Pure functions without Obsidian, tested in tests/shoppingEdit.test.ts.
 
+import { healSources } from "./shoppingHeal";
 import { language, type Lang } from "./i18n";
 import { hangingEnd } from "./hanging";
 import { shareTexts, withoutRecipe, type Contributions } from "./listRecipes";
@@ -89,7 +90,8 @@ const amountOf = (item: Item): string =>
   item.amount === undefined ? "" : amountText(item.amount, item.unit, language());
 
 /** The sources of a row, with the amount of each recipe where it is known. */
-function sourcesOf(item: Item, known?: Contributions): Source[] {
+function sourcesOf(raw: Item, known?: Contributions): Source[] {
+  const item = known ? { ...raw, recipes: healSources(raw.recipes, new Set(known.keys())) } : raw;
   const amounts = known && item.recipes.length > 1 ? shareTexts(item, known, language()) : undefined;
   return item.recipes.map((recipe) => ({ recipe, amount: amounts?.get(recipe) }));
 }
@@ -202,8 +204,13 @@ export function applyShoppingEdit(
   } else {
     // clearDone and removeRecipe walk the whole note.
     for (let n = 0; n < lines.length; n++) {
-      const item = readItemLine(lines[n]);
-      if (!item) continue;
+      const read = readItemLine(lines[n]);
+      if (!read) continue;
+      // A title an older version wrote as several sources is one again where it is known (`known`, or the recipe itself).
+      const item =
+        edit.kind === "removeRecipe"
+          ? { ...read, recipes: healSources(read.recipes, new Set([...(edit.known?.keys() ?? []), edit.recipe])) }
+          : read;
       if (edit.kind === "clearDone" ? item.checked : item.recipes.length === 1 && item.recipes[0] === edit.recipe) {
         dropItem(lines, n);
         n--;

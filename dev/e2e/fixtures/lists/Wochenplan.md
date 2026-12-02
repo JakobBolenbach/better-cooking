@@ -9,6 +9,10 @@
 - [[focaccia]] · 1 Focaccia
 - [[sauerteig]]
 
+## +2
+
+- [[Linsensuppe-lang]] · 4 Portionen
+
 ## +3
 
 - [[broetchen]] · 9 Brötchen

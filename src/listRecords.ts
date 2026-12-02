@@ -21,6 +21,7 @@ import {
   type RecipeRecord,
 } from "./listRecipes";
 import { merge, addToList, readItemLine, type Item, type Store } from "./shopping";
+import { healList } from "./shoppingHeal";
 import { applyShoppingEdit, listTitles, openTitles, type ShoppingEdit } from "./shoppingEdit";
 import { same } from "./settingsMerge";
 import type { Lang } from "./i18n";
@@ -63,16 +64,18 @@ export function addWithRecords(
     recipes?: readonly RecipeLike[];
   },
 ): { text: string; records: ListRecipes } {
-  const onList = openTitles(text);
   // The recipes known plus those being added, each once (a title that fits two notes has no amounts).
   const recipes = new Map([...(o.recipes ?? []), ...adds.map((a) => a.recipe)].map((r) => [r.path, r] as const));
+  // A title that an older version wrote as several sources ("A, B") is one source again where a recipe of that title is known.
+  const base = healList(text, new Set([...recipes.values()].map((r) => r.title)));
+  const onList = openTitles(base);
   const known = contributionsOf(o.all[o.list], [...recipes.values()]);
   const stale = adds
-    .filter((a) => onList.has(a.recipe.title) && !fits(text, a.recipe.title, known))
+    .filter((a) => onList.has(a.recipe.title) && !fits(base, a.recipe.title, known))
     .map((a) => a.recipe.path);
   const marked = markUnsure(o.all, o.list, stale);
   return {
-    text: addToList(text, itemsOfAdds(adds), o.heading, o.stores, o.lang),
+    text: addToList(base, itemsOfAdds(adds), o.heading, o.stores, o.lang),
     records: recordAdds(marked, o.list, adds, o.now, onList),
   };
 }

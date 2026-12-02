@@ -267,3 +267,44 @@ describe("cans on the list (#117)", () => {
     expect(w.text).toContain("- [ ] 1 Dose Tomaten (400 g) · Suppe");
   });
 });
+
+describe("a title that an older version wrote as several sources", () => {
+  const comma: RecipeLike = {
+    path: "Comma.md",
+    title: "Teil1, Teil2, Teil3",
+    ingredients: [{ ingredients: ["200 g Mehl"] }],
+  };
+  const OLD = "# Einkaufsliste\n\n- [ ] 500 g Mehl · Teil1, Teil2, Teil3, Hefezopf\n";
+
+  it("is one source again when the recipe is added once more", () => {
+    const r = addWithRecords(OLD, [{ recipe: comma, factor: 1, skipped: [] }], {
+      heading: "Einkaufsliste",
+      stores: [],
+      lang: "de",
+      all: {},
+      list: LIST,
+      now: 1,
+      recipes: [comma, zopf],
+    });
+    expect(r.text).toBe("# Einkaufsliste\n\n- [ ] 700 g Mehl · Teil1\\, Teil2\\, Teil3, Hefezopf\n");
+  });
+
+  it("is one source on the page and removed whole with its recipe", () => {
+    const added = addWithRecords("# Einkaufsliste\n", [{ recipe: comma, factor: 1, skipped: [] }], {
+      heading: "Einkaufsliste",
+      stores: [],
+      lang: "de",
+      all: {},
+      list: LIST,
+      now: 1,
+    });
+    const known = contributionsOf(added.records[LIST], [comma]);
+    expect(shoppingView(OLD, known).recipes).toEqual(["Teil1, Teil2, Teil3", "Hefezopf"]);
+    const out = editWithRecords(
+      OLD,
+      { kind: "removeRecipe", recipe: comma.title, known },
+      { heading: "L", stores: [], lang: "de", all: {}, list: LIST },
+    );
+    expect(out.text).toBe("# Einkaufsliste\n\n- [ ] 500 g Mehl · Hefezopf\n");
+  });
+});
