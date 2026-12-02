@@ -25,8 +25,7 @@ export function marketRank(market: Pick<Market, "zip" | "town">, query: MarketQu
   if (z.length >= 2 && mz.length === 5) {
     if (z.length === 5 ? mz === z : mz.startsWith(z)) return 0;
   }
-  const town = foldName(query.town ?? "");
-  if (town && market.town && foldName(market.town) === town) return 1;
+  if (sameTown(market.town, query.town)) return 1;
   if (z.length === 5 && mz.length === 5) {
     if (mz.slice(0, 3) === z.slice(0, 3)) return 2;
     if (mz.slice(0, 2) === z.slice(0, 2)) return 3;
@@ -34,15 +33,43 @@ export function marketRank(market: Pick<Market, "zip" | "town">, query: MarketQu
   return undefined;
 }
 
+/** The town without a district ("Köln-Ostheim", "Berlin (Neukölln)", "Frankfurt am Main / Höchst" give "köln", "berlin", ...), folded. */
+const townHead = (town: string | undefined): string => foldName((town ?? "").split(/\s*[-/(,]\s*/)[0] ?? "");
+
+/** The same town, whole or by its head ("Köln" finds a market in "Köln-Ostheim"; "frankfurt main" finds "Frankfurt (Main)"). */
+function sameTown(a: string | undefined, b: string | undefined): boolean {
+  const fa = foldName(a ?? "");
+  const fb = foldName(b ?? "");
+  return !!fa && !!fb && (fa === fb || townHead(a) === townHead(b));
+}
+
+/** How many leading digits the two postcodes share (0 when either is not a postcode). */
+function sharedDigits(a: string, b: string): number {
+  if (a.length !== 5 || b.length !== 5) return 0;
+  let n = 0;
+  while (n < 5 && a[n] === b[n]) n++;
+  return n;
+}
+
 const byLabel = (a: Market, b: Market): number => a.label.localeCompare(b.label, "de");
 
-/** The markets that fit the query, nearest rank first, by label within a rank, at most `max`. */
+/** The markets that fit the query, nearest rank first, by postcode nearness and label within a rank, at most `max`. */
 export function searchMarkets(markets: Market[], query: MarketQuery, max = MAX_MARKETS_PER_CHAIN): Market[] {
   const ranked: { market: Market; rank: number }[] = [];
   for (const market of markets) {
     const rank = marketRank(market, query);
     if (rank !== undefined) ranked.push({ market, rank });
   }
-  ranked.sort((a, b) => a.rank - b.rank || byLabel(a.market, b.market));
+  const z = digits(query.zip);
+  // In a big town the whole town has the same rank: the nearer postcode (shared leading digits, then the numeric gap) comes first.
+  const near = (m: Market): [number, number] => {
+    const mz = digits(m.zip);
+    return [-sharedDigits(z, mz), mz.length === 5 && z.length === 5 ? Math.abs(Number(mz) - Number(z)) : 0];
+  };
+  ranked.sort((a, b) => {
+    const [pa, ga] = near(a.market);
+    const [pb, gb] = near(b.market);
+    return a.rank - b.rank || pa - pb || ga - gb || byLabel(a.market, b.market);
+  });
   return ranked.slice(0, Math.max(0, max)).map((r) => r.market);
 }

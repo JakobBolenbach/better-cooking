@@ -48,13 +48,31 @@ describe("marketRank", () => {
 });
 
 describe("searchMarkets", () => {
+  it("reads a district behind the town name as the town", () => {
+    expect(marketRank(m("x", "51107", "Köln-Ostheim"), { town: "Köln" })).toBe(1);
+    expect(marketRank(m("x", "10967", "Berlin (Neukölln)"), { town: "berlin" })).toBe(1);
+    expect(marketRank(m("x", "50667", "Köln"), { town: "Köln-Ostheim" })).toBe(1);
+    expect(marketRank(m("x", "50667", "Kölnbach"), { town: "Köln" })).toBeUndefined();
+  });
+
+  it("puts the nearer postcodes first when a town has more markets than are shown", () => {
+    const city = Array.from({ length: 25 }, (_, i) => m(`k${i}`, `${51000 + i * 40}`, "Köln", `Penny Am Tell ${i}`));
+    const near = m("near", "50672", "Köln", "Penny Zuletzt");
+    const district = m("district", "50674", "Köln-Neustadt", "Penny Zzz");
+    const far = m("far", "59999", "Köln", "Penny Aaa");
+    const found = searchMarkets([...city, far, district, near], { zip: "50667", town: "Köln" }).map((x) => x.id);
+    expect(found.slice(0, 2)).toEqual(["near", "district"]);
+    expect(found).toHaveLength(MAX_MARKETS_PER_CHAIN);
+    expect(found).not.toContain("far");
+  });
+
   it("sorts by rank, then by label", () => {
     const found = searchMarkets(LIST, { zip: "50668", town: "Köln" }).map((x) => x.id);
-    expect(found).toEqual(["b", "a", "c", "f", "d", "e", "g"]);
+    expect(found).toEqual(["b", "a", "c", "d", "f", "e", "g"]);
   });
 
   it("finds by town alone", () => {
-    expect(searchMarkets(LIST, { town: "Köln" }).map((x) => x.id)).toEqual(["b", "a", "c", "f"]);
+    expect(searchMarkets(LIST, { town: "Köln" }).map((x) => x.id)).toEqual(["b", "a", "c", "d", "f"]);
   });
 
   it("gives at most 10 per chain by default, or the number asked for", () => {
