@@ -16,6 +16,7 @@ import { distanceKm } from "./stopGeo";
 import type { Stop } from "./stops";
 import { planStops } from "./stopsPlan";
 import { isUsed, placeOfText } from "./chainUse";
+import type { Place } from "./storesPlace";
 import type { PriceRow, ShopStore } from "./shopPlan";
 import { storeId, type StoresNote } from "./storesNote";
 
@@ -75,6 +76,47 @@ function usedStops(storesText: string): Map<string, Stop[]> {
   return out;
 }
 
+/** The planner's candidate for a chain: its id and name, the stop it chose (position, name, address), the `yes` mark and the hand or straight-line distance. */
+function chainStore(
+  chain: ChainRef,
+  at: {
+    used: Map<string, Stop[]>;
+    place: Place;
+    km: Map<string, number>;
+    distances: Map<string, number>;
+    ctx: CandidateContext;
+  },
+): ShopStore {
+  const own = at.km.get(chain.id) ?? at.distances.get(chain.id);
+  const mine = at.used.get(chain.id) ?? [];
+  const stop = chooseStop(mine, at.place.coords, at.ctx.headers?.[chain.id]?.market);
+  const named = stop
+    ? { name: stop.name || chain.name, ...(stop.address ? { address: stop.address } : {}) }
+    : undefined;
+  return {
+    id: candidateId(chain),
+    name: chain.name,
+    ...(own !== undefined ? { km: own } : {}),
+    ...(stop && stop.lat !== undefined && stop.lng !== undefined ? { at: { lat: stop.lat, lng: stop.lng } } : {}),
+    ...(named ? { stop: named } : {}),
+    ...(mine.some((m) => m.use === "yes") ? { ja: true } : {}),
+  };
+}
+
+/** The price book rows with the Store cell read as the chain's candidate id, and the map from the note's rows. */
+function chainPrices(note: StoresNote, keyer: ChainKeyer): Pick<ChainPlanData, "rowMap" | "prices"> {
+  const rowMap = new Map<PriceRow, PriceRow>();
+  const prices: PriceRow[] = [];
+  for (const e of note.prices) {
+    if (!e.row) continue;
+    const ref = keyer.refOf(e.fields.store);
+    const row = ref ? { ...e.row, store: candidateId(ref) } : e.row;
+    rowMap.set(e.row, row);
+    prices.push(row);
+  }
+  return { rowMap, prices };
+}
+
 export function chainPlanData(
   note: StoresNote,
   keyer: ChainKeyer,
@@ -109,32 +151,8 @@ export function chainPlanData(
     add(ref);
   }
   for (const [, c] of keyer.chains) if (c.used > 0) add(c);
-  const stores = order.map((x): ShopStore => {
-    if ("hand" in x) return x.hand;
-    const own = km.get(x.chain.id) ?? distances.get(x.chain.id);
-    const mine = used.get(x.chain.id) ?? [];
-    const stop = chooseStop(mine, place.coords, ctx.headers?.[x.chain.id]?.market);
-    const named = stop
-      ? { name: stop.name || x.chain.name, ...(stop.address ? { address: stop.address } : {}) }
-      : undefined;
-    return {
-      id: candidateId(x.chain),
-      name: x.chain.name,
-      ...(own !== undefined ? { km: own } : {}),
-      ...(stop && stop.lat !== undefined && stop.lng !== undefined ? { at: { lat: stop.lat, lng: stop.lng } } : {}),
-      ...(named ? { stop: named } : {}),
-      ...(mine.some((m) => m.use === "yes") ? { ja: true } : {}),
-    };
-  });
-  const rowMap = new Map<PriceRow, PriceRow>();
-  const prices: PriceRow[] = [];
-  for (const e of note.prices) {
-    if (!e.row) continue;
-    const ref = keyer.refOf(e.fields.store);
-    const row = ref ? { ...e.row, store: candidateId(ref) } : e.row;
-    rowMap.set(e.row, row);
-    prices.push(row);
-  }
+  const stores = order.map((x) => ("hand" in x ? x.hand : chainStore(x.chain, { used, place, km, distances, ctx })));
+  const { rowMap, prices } = chainPrices(note, keyer);
   return {
     stores,
     chains,
