@@ -5,7 +5,7 @@
 import { isEquipment, sameHead } from "./cooking";
 import { guessedIngredients, nearest } from "./stepContext";
 import { normalize } from "./ingredientWords";
-import { cleanItem, readItem } from "./lineEscape";
+import { cleanItem, defuseInline, readItem, unescapeTicks } from "./lineEscape";
 import type { NoteLang } from "./noteFormat";
 import { ingredientName, splitQuantity } from "./quantities";
 import { likeness } from "./similar";
@@ -63,12 +63,25 @@ export function capItem(item: string): string {
   return m ? `${m[1].slice(0, STEP_ITEMS.length).trim()}${m[2]}` : item.slice(0, STEP_ITEMS.length);
 }
 
-/** The steps of a read recipe as data for a writer (import data, translation): the items of a step as written, within the limits. */
+/**
+ * The steps of a read recipe as data for a writer (import data, translation): the items of a step within the limits. The tick
+ * escape the writer (`defuseInline`) put there is taken off again, so writing the data again does not add backslashes (#288);
+ * the data is defused by the writer, last.
+ */
 export const stepsAsData = (steps: readonly Step[]) =>
   steps.map((s) => ({
-    ...(s.title ? { title: s.title } : {}),
-    text: s.text,
-    ...(s.ingredients ? { ingredients: s.ingredients.slice(0, STEP_ITEMS.count).map((x) => capItem(x.text)) } : {}),
+    ...(s.title ? { title: unescapeTicks(s.title) } : {}),
+    text: unescapeTicks(s.text),
+    ...(s.ingredients
+      ? { ingredients: s.ingredients.slice(0, STEP_ITEMS.count).map((x) => capItem(unescapeTicks(x.text))) }
+      : {}),
+  }));
+
+/** The ingredient groups of a read recipe as data for a writer: the tick escape taken off (#288). */
+export const groupsAsData = (groups: readonly { title?: string; ingredients: string[] }[]) =>
+  groups.map((g) => ({
+    ...(g.title ? { title: unescapeTicks(g.title) } : {}),
+    ingredients: g.ingredients.map(unescapeTicks),
   }));
 
 /** A new step is the old one if it shares at least this much of the content words, and the next best is this much behind. */
@@ -104,7 +117,7 @@ export function withKeptLines<T extends { text: string; ingredients?: string[] }
   }
   return steps.map((s, j) => {
     const from = old[target.get(j) ?? -1];
-    return from?.ingredients ? { ...s, ingredients: from.ingredients.map((x) => x.text) } : s;
+    return from?.ingredients ? { ...s, ingredients: from.ingredients.map((x) => unescapeTicks(x.text)) } : s;
   });
 }
 
@@ -239,7 +252,10 @@ export function guessedItems(
       const line = groups[h.group].ingredients[h.index];
       const title = groups[h.group].title;
       const twin = groups.some((g, gi) => gi !== h.group && g.ingredients.some((z) => nameKey(z) === nameKey(line)));
-      return twin && title ? `${ingredientName(line)} (${title.replace(/[()]/g, "").trim()})` : ingredientName(line);
+      // Back to data, brackets of the title become spaces (nothing may stick together), then defused as a whole, last (#288).
+      const name = unescapeTicks(ingredientName(line));
+      const group = title ? unescapeTicks(title).replace(/[()]/g, " ").replace(/\s+/g, " ").trim() : "";
+      return defuseInline(twin && group ? `${name} (${group})` : name);
     }),
   );
 }

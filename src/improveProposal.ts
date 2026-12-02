@@ -3,7 +3,8 @@
 // note (`Orphan`) and where its images lie. Pure, tested in tests/improve.test.ts. Used by src/improveService.ts and
 // the files around it; the rules about notes and jobs are in src/improve.ts and src/improveJobs.ts.
 import { dropForeignConfirmation } from "./assumptionState";
-import { stepsAsData, withKeptLines } from "./stepIngredients";
+import { groupsAsData, stepsAsData, withKeptLines } from "./stepIngredients";
+import { unescapeTicks } from "./lineEscape";
 import { checkImportedNote, type Finding } from "./importCheck";
 import { failureReason } from "./importFailure";
 import { IMAGE_FOLDER, IMPROVE_FOLDER, joinPath } from "./folder";
@@ -107,19 +108,20 @@ export function readProposal(raw: string, fields: Fields, path = "", format?: No
  * any ingredients line keeps the lines of the note `old` (a processor that does not know them must not take them away).
  */
 export function schemaFromRecipe(r: Recipe, old?: Recipe): SchemaRecipe {
-  const groups = r.ingredients.filter((g) => g.ingredients.length);
+  const groups = groupsAsData(r.ingredients.filter((g) => g.ingredients.length));
+  const text = (s: string | undefined) => (s === undefined ? undefined : unescapeTicks(s));
   return {
-    title: r.title.trim() || "Rezept",
-    description: r.description,
+    title: unescapeTicks(r.title).trim() || "Rezept",
+    description: text(r.description),
     author: r.author,
-    category: r.category,
-    result: r.result,
+    category: text(r.category),
+    result: text(r.result),
     timeActive: r.timeActive,
     timeTotal: r.timeTotal,
     ingredients: groups.flatMap((g) => g.ingredients),
     ...(groups.some((g) => g.title) ? { ingredientGroups: groups } : {}),
     steps: old ? withKeptLines(stepsAsData(r.steps), old.steps) : stepsAsData(r.steps),
-    ...(r.tips.length ? { tips: r.tips } : {}),
+    ...(r.tips.length ? { tips: r.tips.map(unescapeTicks) } : {}),
     images: [],
   };
 }
