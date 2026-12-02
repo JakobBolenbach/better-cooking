@@ -270,11 +270,16 @@ export function planNotes(
       regions,
     });
   }
-  out.merges.push(...regionsOnlyMerges(chains, new Set(groups.keys()), sectionRegions, targets, chainOf, today));
+  const only = regionsOnlyMerges(chains, new Set(groups.keys()), sectionRegions, targets, chainOf, today);
+  out.merges.push(...only.merges);
+  out.blocked.push(...only.blocked);
   return out;
 }
 
-/** A chain whose notes need no merge, but whose sections name regions the chain's note lacks: only the regions are written into its note. */
+/**
+ * A chain whose notes need no merge, but whose sections name regions the chain's note lacks: only the regions are written into its note. A chain
+ * whose note at the target is a foreign one or damaged cannot take them: it is blocked (named in the dialog, and the Stores note waits for it).
+ */
 function regionsOnlyMerges(
   chains: Readonly<Record<string, string | undefined>>,
   skip: ReadonlySet<string>,
@@ -282,17 +287,25 @@ function regionsOnlyMerges(
   targets: (chain: ChainSource) => string,
   chainOf: (id: string) => ChainSource | undefined,
   today: string,
-): ChainMerge[] {
+): { merges: ChainMerge[]; blocked: BlockedMerge[] } {
   const out: ChainMerge[] = [];
+  const blocked: BlockedMerge[] = [];
   for (const id of new Set(sectionRegions.map((r) => r.chainId))) {
     const chain = chainOf(id);
     if (!chain || skip.has(id)) continue;
     const target = targets(chain);
     const text = chains[id];
     const kind = noteKind(text);
-    if (kind === "foreign" || kind === "old") continue;
+    if (kind === "foreign") {
+      blocked.push({ chain, path: target, why: "foreign" });
+      continue;
+    }
+    if (kind === "old") continue;
     const read = parseCatalog(text ?? "");
-    if (kind === "chain" && !read.ok) continue;
+    if (kind === "chain" && !read.ok) {
+      blocked.push({ chain, path: target, why: "unreadable" });
+      continue;
+    }
     const base = read.ok ? read.catalog : { header: emptyHeader(chain.id), offers: [], regular: [] };
     const regions = entriesOf(sectionRegions, id);
     const has = (r: RegionEntry) => base.header.regions?.some((x) => x.id === r.id);
@@ -315,7 +328,7 @@ function regionsOnlyMerges(
       regionsOnly: true,
     });
   }
-  return out;
+  return { merges: out, blocked };
 }
 
 /**
@@ -374,7 +387,8 @@ function covered(note: OldNote, chainText: string | undefined, today: string): b
       (nh.unlisted ?? []).map((u) => ({ key: u.id, day: u.day })),
     ) &&
     (oh.attempt?.day ?? "") <= (nh.attempt?.day ?? "") &&
-    (!untilOld || (pausedUntil(nh, today) ?? "") >= untilOld) &&
+    // A running pause of the old note counts only when it is newer than the chain note's attempt: a newer attempt there (an ok one) ends it.
+    (!untilOld || (nh.attempt?.day ?? "") > (oh.attempt?.day ?? "") || (pausedUntil(nh, today) ?? "") >= untilOld) &&
     (!old.catalog.offers.length || (nh.fetched ?? "") >= (oh.fetched ?? ""))
   );
 }

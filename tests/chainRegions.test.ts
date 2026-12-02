@@ -144,6 +144,22 @@ describe("the migration keeps the regions", () => {
       regions: [{ id: "DE90003", region: "903" }],
     });
   });
+  it("a foreign note at the chain's path, with no old note and only a section region, blocks the chain by name", () => {
+    const m = planNotes([], { lidl: "# My own note\n" }, (c) => `Preise/${c.name}.md`, chainOf, "2026-12-08", [
+      { chainId: "lidl", id: "DE90003", region: "903" },
+    ]);
+    expect(m.merges).toEqual([]);
+    expect(m.blocked).toEqual([{ chain: lidl, path: "Preise/Lidl.md", why: "foreign" }]);
+  });
+  it("a damaged chain note, with no old note and only a section region, blocks the chain as unreadable and is not rewritten", () => {
+    const damaged = text(head({ regions: [{ id: "DE90001", region: "901" }] })).replace("regular: 0", "regular: 9");
+    expect(parseCatalog(damaged).ok).toBe(false);
+    const m = planNotes([], { lidl: damaged }, (c) => `Preise/${c.name}.md`, chainOf, "2026-12-08", [
+      { chainId: "lidl", id: "DE90003", region: "903" },
+    ]);
+    expect(m.merges).toEqual([]);
+    expect(m.blocked).toEqual([{ chain: lidl, path: "Preise/Lidl.md", why: "unreadable" }]);
+  });
   it("regions the chain's note holds already need no merge", () => {
     const note = text(head({ regions: [{ id: "DE90003", region: "903" }] }));
     const m = planNotes([], { lidl: note }, (c) => `Preise/${c.name}.md`, chainOf, "2026-12-08", [

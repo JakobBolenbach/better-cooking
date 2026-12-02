@@ -29,6 +29,8 @@ export const migrateDe = {
   migrateDropped: "{chain}: {n} Zeilen passen nicht mehr in die Notiz (mehr als {max}); die ältesten Preise entfallen.",
   migrateBlocked:
     "{chain}: {path} gehört nicht dem Plugin und bleibt unangetastet. Bitte umbenennen oder verschieben und dann erneut umstellen.",
+  migrateBlockedDamaged:
+    "{chain}: {path} ist eine Notiz von Better Cooking, die sich nicht lesen lässt. Bitte reparieren oder wegschieben, damit eine neue geschrieben werden kann, und dann erneut umstellen.",
   migrateUnassigned: "Keiner Kette zuzuordnen, bleibt unangetastet: {paths}",
   migrateConflictsHead: "Widersprüchliche Produktwahlen",
   migrateConflict: "{item} · {product} bei {chain}: {says}. Die spätere Zeile gilt.",
@@ -47,6 +49,8 @@ export const migrateDe = {
   migrateRetryButton: "Erneut versuchen",
   migrateDoneWaiting:
     "Das Läden-Notizbuch wurde noch nicht geändert, damit keine Region verloren geht. Bitte noch einmal umstellen.",
+  migrateDoneWaitingFor:
+    "Das Läden-Notizbuch wurde noch nicht geändert, damit keine Region verloren geht. Es wartet auf die Preisnotiz von: {chains}. Bitte diese Notiz in Ordnung bringen (siehe die Liste vor dem Umstellen) und dann erneut umstellen.",
   migrateDoneStores: "Das Läden-Notizbuch konnte nicht geändert werden.",
   migrateProblemFormat: "kein lesbarer Kopf",
   migrateProblemForeign: "keine Notiz des Plugins",

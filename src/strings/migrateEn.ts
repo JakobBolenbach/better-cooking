@@ -31,6 +31,8 @@ export const migrateEn: Record<keyof typeof migrateDe, string> = {
   migrateDropped: "{chain}: {n} rows no longer fit into the note (more than {max}); the oldest prices go.",
   migrateBlocked:
     "{chain}: {path} is not a Better Cooking note and stays as it is. Please rename or move it and switch again.",
+  migrateBlockedDamaged:
+    "{chain}: {path} is a Better Cooking note that cannot be read. Please repair it, or move it away so that a new one can be written, and switch again.",
   migrateUnassigned: "Cannot be assigned to a chain, left as it is: {paths}",
   migrateConflictsHead: "Conflicting product choices",
   migrateConflict: "{item} · {product} at {chain}: {says}. The later row wins.",
@@ -48,6 +50,8 @@ export const migrateEn: Record<keyof typeof migrateDe, string> = {
   migrateRetryHint: "Still in the folder, not in the trash ({n} old notes). They block nothing.",
   migrateRetryButton: "Try again",
   migrateDoneWaiting: "The Stores note was not changed yet, so that no region is lost. Switch again.",
+  migrateDoneWaitingFor:
+    "The Stores note was not changed yet, so that no region is lost. Waiting for the prices note of: {chains}. Fix that note (see the list before switching), then switch again.",
   migrateDoneStores: "The Stores note could not be changed.",
   migrateProblemFormat: "no readable header",
   migrateProblemForeign: "not a note of the plugin",

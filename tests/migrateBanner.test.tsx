@@ -89,6 +89,7 @@ const DONE: MigrationResult = {
   failed: [],
   storesFailed: false,
   storesWaiting: false,
+  waitingChains: [],
   changed: false,
 };
 

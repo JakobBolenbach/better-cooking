@@ -9,6 +9,7 @@ import { chainOf } from "../src/chains";
 import { chainsWithOldNotes, noteKind } from "../src/chainNotes";
 import { PriceFetcher } from "../src/fetchPricesService";
 import { Migration } from "../src/migrateService";
+import { migrateSections } from "../src/migrateView";
 import { parseCatalog, type OfferRow, type PriceCatalog, type RegularRow } from "../src/priceCatalog";
 import { PriceCatalogs } from "../src/priceCatalogService";
 import { formatCatalog } from "../src/priceCatalogWrite";
@@ -934,5 +935,87 @@ describe("the regions of the sections are lost nowhere (D15)", () => {
     const plan = await r.migration.plan();
     expect(plan.retry).toEqual([]);
     expect(plan.notes.merges.find((m) => m.chain.id === "penny")?.sources.length).toBeGreaterThan(1);
+  });
+});
+
+describe("review round: blocked chains with only a section region, covered pause, sync in between", () => {
+  const STORES_LIDL = "# Stores\n\n## Lidl A\n- Chain: lidl\n- Market: DE90001 · a\n- Region: 901\n";
+  it("a foreign chain note with only a section region: the dialog names the chain, the result names it instead of a bare 'switch again'", async () => {
+    const mine = "# My own note\n\nnot ours\n";
+    const r = setup({ "Stores.md": STORES_LIDL, "Prices/Lidl.md": mine });
+    const plan = await r.migration.plan();
+    expect(plan.notes.blocked).toMatchObject([{ chain: { name: "Lidl" }, path: "Prices/Lidl.md", why: "foreign" }]);
+    expect(
+      migrateSections(plan, "en")
+        .flatMap((s) => s.lines)
+        .join("\n"),
+    ).toContain("Lidl: Prices/Lidl.md");
+    const done = await r.migration.run(plan.basis);
+    expect(done).toMatchObject({ storesWaiting: true, waitingChains: ["Lidl"] });
+    expect(r.texts.get("Stores.md")).toBe(STORES_LIDL);
+    expect(r.texts.get("Prices/Lidl.md")).toBe(mine);
+  });
+  it("a damaged chain note with only a section region: named in the dialog and the result, not rewritten", async () => {
+    const damaged = chainNote(cat("lidl", {}, [], [reg("x", 1, "2026-12-01")]), "Lidl").replace(
+      "regular: 1",
+      "regular: 9",
+    );
+    const r = setup({ "Stores.md": STORES_LIDL, "Prices/Lidl.md": damaged });
+    const plan = await r.migration.plan();
+    expect(plan.notes.blocked).toMatchObject([{ chain: { name: "Lidl" }, why: "unreadable" }]);
+    expect(
+      migrateSections(plan, "en")
+        .flatMap((s) => s.lines)
+        .join("\n"),
+    ).toContain("cannot be read");
+    const done = await r.migration.run(plan.basis);
+    expect(done).toMatchObject({ storesWaiting: true, waitingChains: ["Lidl"] });
+    expect(r.texts.get("Prices/Lidl.md")).toBe(damaged);
+  });
+  it("an old note's running pause does not hide a newer ok attempt in the chain note: it stays a retry, no merge, the attempt is kept", async () => {
+    const A = beta(cat("penny", { market: "100001" }, [], [reg("a", 1, "2026-12-01")]), "Penny Köln");
+    const B = beta(cat("penny", { market: "100002" }, [], [reg("b", 2, "2026-12-02")]), "Penny Süd");
+    const r = setup({ "Prices/Penny Köln.md": A, "Prices/Penny Süd.md": B }, "en", {
+      trashFails: ["Prices/Penny Süd.md"],
+    });
+    await r.migration.run();
+    const note = read(r, "Prices/Penny.md");
+    const header = { ...note.header, attempt: { day: "2026-12-09", result: "ok" as const } };
+    const kept = chainNote({ ...note, header }, "Penny");
+    r.texts.set("Prices/Penny.md", kept);
+    r.texts.set(
+      "Prices/Penny Süd.md",
+      beta(
+        cat(
+          "penny",
+          { market: "100002", attempt: { day: "2026-12-08", result: "blocked" } },
+          [],
+          [reg("b", 2, "2026-12-02")],
+        ),
+        "Penny Süd",
+      ),
+    );
+    r.texts.set("Stores.md", "# Stores\n");
+    const plan = await r.migration.plan();
+    expect(plan.retry).toEqual(["Prices/Penny Süd.md"]);
+    expect(plan.notes.merges.find((m) => m.chain.id === "penny")?.sources).toEqual([]);
+    r.app.fileManager.trashFile = async (f: TFile) => void (r.texts.delete(f.path), r.files.delete(f.path));
+    await r.migration.run(plan.basis);
+    expect(read(r, "Prices/Penny.md").header.attempt).toEqual({ day: "2026-12-09", result: "ok" });
+  });
+  it("a section with a region that appears in the Stores note after the check (a sync) is not converted: the note stays, the run waits", async () => {
+    const r = setup({
+      "Stores.md": STORES_LIDL,
+      "Prices/Lidl DE90001.md": beta(cat("lidl", { market: "DE90001", region: "901" }), "Lidl DE90001"),
+    });
+    const late = "\n## Lidl B\n- Chain: lidl\n- Market: DE90002 · b\n- Region: 902\n";
+    const base = r.vault.process;
+    r.vault.process = async (f: TFile, change: (t: string) => string) => {
+      if (f.path === "Stores.md") r.texts.set("Stores.md", (r.texts.get("Stores.md") ?? "") + late);
+      return base(f, change);
+    };
+    const done = await r.migration.run();
+    expect(done.storesWaiting).toBe(true);
+    expect(r.texts.get("Stores.md")).toBe(STORES_LIDL + late);
   });
 });

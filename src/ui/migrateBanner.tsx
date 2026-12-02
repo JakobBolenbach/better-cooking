@@ -18,7 +18,13 @@ function Result(p: { r: MigrationResult }) {
       {r.left.length > 0 && <p>{tr("migrateDoneLeft", { paths: r.left.join(", ") })}</p>}
       {r.failed.length > 0 && <p>{tr("migrateDoneFailed", { chains: r.failed.join(", ") })}</p>}
       {r.storesFailed && <p>{tr("migrateDoneStores")}</p>}
-      {r.storesWaiting && <p>{tr("migrateDoneWaiting")}</p>}
+      {r.storesWaiting && (
+        <p>
+          {r.waitingChains.length
+            ? tr("migrateDoneWaitingFor", { chains: r.waitingChains.join(", ") })
+            : tr("migrateDoneWaiting")}
+        </p>
+      )}
       {r.changed && <p>{tr("migrateChanged")}</p>}
     </section>
   );

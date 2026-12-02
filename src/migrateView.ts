@@ -62,7 +62,10 @@ export function migrateSections(plan: MigrationPlan, lang: Lang): MigrateSection
     if (m.regions.length) notes.push(t("migrateRegions", { chain: m.chain.name, n: m.regions.length }));
     if (m.dropped) notes.push(t("migrateDropped", { chain: m.chain.name, n: m.dropped, max: MAX_ROWS }));
   }
-  for (const b of plan.notes.blocked) notes.push(t("migrateBlocked", { chain: b.chain.name, path: b.path }));
+  for (const b of plan.notes.blocked)
+    notes.push(
+      t(b.why === "foreign" ? "migrateBlocked" : "migrateBlockedDamaged", { chain: b.chain.name, path: b.path }),
+    );
   if (plan.notes.unassigned.length) notes.push(t("migrateUnassigned", { paths: join(plan.notes.unassigned) }));
   if (notes.length) out.push({ head: t("migrateNotesHead"), lines: notes });
   if (plan.conflicts.length)

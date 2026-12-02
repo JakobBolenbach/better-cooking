@@ -47,6 +47,8 @@ export interface MigrationResult {
   storesFailed: boolean;
   /** The Stores note was left as it is because a chain that its sections name regions for was not written: the regions are only taken out of the sections once the chain's note holds them. */
   storesWaiting: boolean;
+  /** The chains that hold the Stores note back (a note of another owner, a damaged one, a failed write): the result names them. */
+  waitingChains: string[];
   /** The notes were not what the dialog showed (a sync, another device): nothing, or nothing more, was changed; the dialog asks again. */
   changed: boolean;
 }
@@ -95,6 +97,7 @@ export class Migration implements MigrateApi {
       failed: [],
       storesFailed: false,
       storesWaiting: false,
+      waitingChains: [],
       changed: false,
     };
     const plan = await this.plan();
@@ -102,33 +105,47 @@ export class Migration implements MigrateApi {
     if (plan.empty && !plan.retry.length) return result;
     // The chains first: the region lines of the sections are taken out of the Stores note only once the chains' notes hold them (D15, nothing lost).
     for (const m of plan.notes.merges) await this.migrateChain(m, result);
-    if (!(await this.regionsSafe(plan))) result.storesWaiting = true;
-    else if (plan.stores.sections.length || plan.stores.added.length) await this.migrateStores(result);
+    const waiting = await this.regionsSafe(plan);
+    if (waiting.length) {
+      result.storesWaiting = true;
+      result.waitingChains = waiting;
+    } else if (plan.stores.sections.length || plan.stores.added.length) await this.migrateStores(plan, result);
     return result;
   }
 
   /**
-   * Does every region the store sections name stand in a chain note that is written and read again now? The check goes by the sections' own regions
+   * Which chains hold the Stores note back: those whose note does not hold a region a store section names (written and read again now). The check goes by the sections' own regions
    * (`plan.stores.regions`), not by what the chains' merges report: a chain that is blocked, damaged or only tries to trash again has no merge that
    * fails, and its section would lose the region lines all the same.
    */
-  private async regionsSafe(plan: MigrationPlan): Promise<boolean> {
+  private async regionsSafe(plan: MigrationPlan): Promise<string[]> {
+    const waiting = new Set<string>();
     for (const r of plan.stores.regions) {
       const chain = chainOf(r.chainId);
       const text = chain ? await this.read(this.host.catalogs.pathOf(chain)) : undefined;
       const read = text === undefined ? undefined : parseCatalog(text);
-      if (!read?.ok || read.catalog.header.format !== "chain") return false;
-      if (!read.catalog.header.regions?.some((x) => x.id === r.id)) return false;
+      const holds =
+        read?.ok && read.catalog.header.format === "chain" && read.catalog.header.regions?.some((x) => x.id === r.id);
+      if (!holds) waiting.add(chain?.name ?? r.chainId);
     }
-    return true;
+    return [...waiting];
   }
 
   /** The Stores note: one `vault.process`, the text computed from what is in the note now. */
-  private async migrateStores(result: MigrationResult): Promise<void> {
+  private async migrateStores(plan: MigrationPlan, result: MigrationResult): Promise<void> {
     const path = this.host.lists.storesPath();
     try {
       if (!findFile(this.vault, path)) return;
       await changeNote(this.vault, path, (before) => {
+        // A section whose region is not in the checked set appeared since the check (a sync): its region line would be lost, so the note stays.
+        const known = new Set(
+          plan.stores.regions.map((r) => `${r.chainId}\n${r.id}\n${r.region}\n${r.nextRegion ?? ""}`),
+        );
+        const now = migrateStoresText(before, this.host.noteLang()).regions;
+        if (now.some((r) => !known.has(`${r.chainId}\n${r.id}\n${r.region}\n${r.nextRegion ?? ""}`))) {
+          result.storesWaiting = true;
+          return before;
+        }
         const done = migrateStoresText(before, this.host.noteLang());
         result.stops = done.added.length;
         return done.text;
