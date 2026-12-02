@@ -36,6 +36,8 @@ import { fetchDe } from "./strings/fetchDe";
 import { fetchEn } from "./strings/fetchEn";
 import { findDe } from "./strings/findDe";
 import { findEn } from "./strings/findEn";
+import { mapDe } from "./strings/mapDe";
+import { mapEn } from "./strings/mapEn";
 
 // Strings of larger features live in their own files and are merged here (src/strings/de.ts is over its budget).
 const de = {
@@ -56,6 +58,7 @@ const de = {
   ...videoDe,
   ...fetchDe,
   ...findDe,
+  ...mapDe,
 };
 const en: Record<Key, string> = {
   ...baseEn,
@@ -75,6 +78,7 @@ const en: Record<Key, string> = {
   ...videoEn,
   ...fetchEn,
   ...findEn,
+  ...mapEn,
 };
 export type Key =
   | BaseKey
@@ -93,7 +97,8 @@ export type Key =
   | keyof typeof videoDe
   | keyof typeof cardsDe
   | keyof typeof fetchDe
-  | keyof typeof findDe;
+  | keyof typeof findDe
+  | keyof typeof mapDe;
 
 export type Lang = "en" | "de";
 

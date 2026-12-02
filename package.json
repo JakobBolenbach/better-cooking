@@ -32,6 +32,7 @@
     "version:beta": "node scripts/release-manifest.mjs beta",
     "e2e:fetch": "node dev/e2e/fetchReal.mjs",
     "e2e:find": "node dev/e2e/findReal.mjs",
+    "e2e:map": "node dev/e2e/mapReal.mjs",
     "e2e:aldi": "node dev/e2e/aldiSuedReal.mjs",
     "e2e:auto": "node dev/e2e/autoReal.mjs"
   },
