@@ -49,8 +49,7 @@ export const fetchDe = {
   fetchLargeCurrent: "Der Prospekt dieser Woche ist schon gelesen.",
   fetchLargeToday:
     "Der Prospekt dieser Woche wurde heute gelesen, brauchbar war daraus nichts. Morgen ist ein neuer Versuch möglich.",
-  fetchLargeDesktop:
-    "Lidl-Prospekt: nur am Computer. Ein Telefon oder Tablet müsste eine Datei von bis zu 85 MB halten, das ist noch nicht getestet.",
+  fetchLargeMemory: "Braucht viel Arbeitsspeicher (etwa 0,5 GB). Am Computer zuverlässiger. Im WLAN laden.",
   fetchLargeSizing: "Die Größe des Prospekts wird gelesen …",
   fetchLargeSizeNone: "Lidl listet für heute keinen Prospekt. Es wird nichts geladen.",
   fetchLargeSizeUnsized: "Lidl nennt nicht, wie groß der Prospekt ist, deshalb wird er nicht geladen.",

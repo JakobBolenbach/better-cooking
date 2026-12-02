@@ -20,20 +20,13 @@ export function Elapsed({ since }: { since: number | undefined }) {
 /** The step's seconds are shown for the download and the reading of a flyer. */
 export const timed = (s: StoreProgress): boolean => s.step === "flyer" || s.step === "late" || s.step === "reading";
 
-/** The line and the button below the normal buttons; on a phone or tablet only the reason why there is none (ADR 0012 D13: desktop only until the device test passed). */
+/** The line and the button below the normal buttons (also on a phone or tablet: the question there adds the word about memory). */
 export function LargeLine(p: {
   large: LargeModel;
-  mobile?: boolean;
   disabled?: boolean;
   /** The tap of a button: a first read, or (`force`) a read anew of a flyer that was read and gave nothing usable. */
   onTap: (force: boolean) => void;
 }) {
-  if (p.mobile)
-    return (
-      <div class="rz-holen-gross">
-        <p class="rz-leise">{tr("fetchLargeDesktop")}</p>
-      </div>
-    );
   const { large } = p;
   return (
     <div class="rz-holen-gross">
@@ -61,12 +54,13 @@ export function LargeLine(p: {
 /** The size the question is waiting for, or what the small documents said instead of one. */
 export type AskedSize = "loading" | LargeSize;
 
-const WHY: Record<Exclude<LargeSize["kind"], "size" | "spent" | "desktopOnly">, Key> = {
+const WHY: Record<Exclude<LargeSize["kind"], "size" | "spent">, Key> = {
   none: "fetchLargeSizeNone",
   unsized: "fetchLargeSizeUnsized",
   tooLarge: "fetchLargeSizeTooLarge",
   unreadable: "fetchLargeSizeUnreadable",
   busy: "fetchLargeSizeBusy",
+  current: "fetchLargeCurrent",
   error: "fetchLargeSizeError",
 };
 const SPENT: Record<Extract<LargeSize, { kind: "spent" }>["why"], Key> = {
@@ -77,7 +71,13 @@ const SPENT: Record<Extract<LargeSize, { kind: "spent" }>["why"], Key> = {
 };
 
 /** The question before the download: the size the flyer states, that nothing is stored, the hosts, what is sent. Before the size is known, or when there is none, no question. */
-export function LargeNotice(p: { large: LargeModel; size: AskedSize; onYes: () => void; onNo: () => void }) {
+export function LargeNotice(p: {
+  large: LargeModel;
+  size: AskedSize;
+  mobile?: boolean;
+  onYes: () => void;
+  onNo: () => void;
+}) {
   const yes = useRef<HTMLButtonElement>(null);
   const { size } = p;
   const asking = size !== "loading" && size.kind === "size";
@@ -96,9 +96,7 @@ export function LargeNotice(p: { large: LargeModel; size: AskedSize; onYes: () =
             ? tr("fetchLargeSizing")
             : size.kind === "spent"
               ? tr(SPENT[size.why], { name: p.large.names.join(", ") })
-              : size.kind === "desktopOnly"
-                ? tr("fetchLargeDesktop")
-                : tr(WHY[size.kind])}
+              : tr(WHY[size.kind])}
         </p>
         <div class="rz-holen-knoepfe">
           <button type="button" class="rz-knopf" onClick={p.onNo}>
@@ -112,6 +110,7 @@ export function LargeNotice(p: { large: LargeModel; size: AskedSize; onYes: () =
     <section class="rz-holen rz-holen-frage" role="group" aria-labelledby="rz-gross-titel">
       {title}
       <p>{tr("fetchLargeText", { mb })}</p>
+      {p.mobile && <p>{tr("fetchLargeMemory")}</p>}
       <p class="rz-holen-kopf">{tr("fetchConfirmHosts")}</p>
       <ul class="rz-holen-liste">
         <li>

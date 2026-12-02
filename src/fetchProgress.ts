@@ -31,19 +31,20 @@ export interface RunRequest {
   /** "Fetch again": ignore freshness and remembered misses. */
   force?: boolean;
   /**
-   * Fetch the stores of the chains with one big download (Lidl's flyer, `ChainSource.large`) and only those. Set only by the user's own tap on the
-   * button that names the size; a run without it (the button "Fetch prices", an automatic fetch) never touches those stores.
+   * Fetch one store of a chain with one big download (Lidl's flyer, `ChainSource.large`), by its id, and the stores of the same flyer that are not current;
+   * no other. Set only by the user's own tap on the button that names the size of that store's flyer; a run without it (the button "Fetch prices", an
+   * automatic fetch) never touches those stores. `force` then reads that flyer anew.
    */
-  large?: boolean;
+  large?: string;
   /** An automatic try (the user opened the shopping plan): only the stores that may be asked, the smaller regular budget, no summary line for the others. */
   auto?: boolean;
 }
 
 /** What the small documents say before a big download: its size (and whether it is the second try of the day), or why nothing is offered. */
 export type LargeSize =
-  | { kind: "size"; mb: number; second: boolean }
+  | { kind: "size"; mb: number; second: boolean; store: string; slug: string }
   | { kind: "spent"; why: "body" | "refused" | "tooLarge" | "twice" }
-  | { kind: "none" | "unsized" | "unreadable" | "tooLarge" | "busy" | "desktopOnly" | "error" };
+  | { kind: "none" | "unsized" | "unreadable" | "tooLarge" | "busy" | "current" | "error" };
 
 /** What the page "Shopping plan" and the page "Stores & prices" get to fetch prices. */
 export interface PricesApi {
@@ -51,12 +52,14 @@ export interface PricesApi {
   /** Calls back after every change of the state; returns the way to stop. */
   subscribe(listener: () => void): () => void;
   run(request?: RunRequest): Promise<void>;
-  /** The device is a phone or tablet; the question before a big download says what that costs in memory. */
+  /** The device is a phone or tablet; the question before a big download adds what that costs in memory. */
   readonly mobile?: boolean;
   /** A transfer of a big file ended today without the file: the next download is the second of the day, and the question says so ("up to 2 downloads"). */
   largeRepeat?(): boolean;
-  /** Reads the small documents of the big download (Lidl's overview and flyer JSON) and gives the size the question names. Nothing big is requested; on a phone or tablet nothing at all (`desktopOnly`). */
-  largeSize?(): Promise<LargeSize>;
+  /** A body of a big file arrived today on this device (a flyer that gave nothing usable is then read again tomorrow, not today). */
+  largeBody?(): boolean;
+  /** Reads the small documents of the big download of one store (Lidl's overview and flyer JSON) and gives the size the question names, with the store and the flyer. Nothing big is requested. */
+  largeSize?(store: string): Promise<LargeSize>;
   cancel(): void;
   /** The first-run notice of this device was confirmed. */
   confirmed(): boolean;

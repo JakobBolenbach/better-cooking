@@ -49,8 +49,7 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
   fetchLargeCurrent: "The flyer of this week is read already.",
   fetchLargeToday:
     "The flyer of this week was read today; nothing usable was taken from it. A new try is possible tomorrow.",
-  fetchLargeDesktop:
-    "Lidl flyer: only on a computer. A phone or tablet would have to hold a file of up to 85 MB, which is not tested yet.",
+  fetchLargeMemory: "Needs a lot of memory (about 0.5 GB). More reliable on a computer. Use Wi-Fi.",
   fetchLargeSizing: "Reading the size of the flyer …",
   fetchLargeSizeNone: "Lidl lists no flyer for today. Nothing is downloaded.",
   fetchLargeSizeUnsized: "Lidl does not state how big the flyer is, so it is not downloaded.",

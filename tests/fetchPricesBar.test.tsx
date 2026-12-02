@@ -35,7 +35,10 @@ function api(
   let auto = over.auto ?? false;
   const confirm = vi.fn((on?: boolean) => void ((confirmed = true), (auto = on === true)));
   const setAuto = vi.fn((on: boolean) => void (auto = on));
-  const largeSize = vi.fn(async (): Promise<LargeSize> => over.size ?? { kind: "size", mb: 83, second: false });
+  const largeSize = vi.fn(
+    async (store: string): Promise<LargeSize> =>
+      over.size ?? { kind: "size", mb: 83, second: false, store, slug: "flyer" },
+  );
   const api: PricesApi = {
     mobile: over.mobile === true,
     largeSize,
@@ -282,7 +285,7 @@ regular: 0
       expect(text).toContain("assets.leaflets.schwarz");
       expect(text).toContain("download button");
       click(button("Yes, download the flyer (83 MB)"));
-      expect(a.run).toHaveBeenCalledWith({ large: true });
+      expect(a.run).toHaveBeenCalledWith({ large: "lidl musterstadt" });
     });
     it("a flyer that states no size, one over the limit, no flyer and a failed read give no question and no download", async () => {
       const kinds: LargeSize["kind"][] = ["unsized", "tooLarge", "none", "unreadable", "error", "busy"];
@@ -312,7 +315,7 @@ regular: 0
       expect(button("Yes, download the flyer (83 MB)")).toBeUndefined();
     });
     it("names 'up to 2 downloads' in the question when a transfer of today ended without the file", async () => {
-      const a = api({ size: { kind: "size", mb: 75, second: true } });
+      const a = api({ size: { kind: "size", mb: 75, second: true, store: "lidl musterstadt", slug: "flyer" } });
       mount(a, LIDL);
       await tapAsync(FIRST);
       expect(g.root.textContent).toContain("up to 2 downloads today");
@@ -334,50 +337,28 @@ regular: 0
       click(button(FIRST));
       click(button("Not now"));
       expect(a.cancel).toHaveBeenCalled();
-      answer({ kind: "size", mb: 83, second: false });
+      answer({ kind: "size", mb: 83, second: false, store: "lidl musterstadt", slug: "flyer" });
       await act(async () => undefined);
       expect(button("Yes, download the flyer (83 MB)")).toBeUndefined();
       expect(button(FIRST)).toBeTruthy();
     });
-    it("on a phone or tablet there is no button and no question, only the reason: desktop only", async () => {
+    it("on a phone or tablet the button is there like on a computer, and the question adds the word about memory before the yes", async () => {
       const a = api({ mobile: true });
       mount(a, LIDL);
-      expect(button(FIRST)).toBeUndefined();
-      expect(button(AGAIN)).toBeUndefined();
-      expect(g.root.textContent).toContain("only on a computer");
-      expect(a.largeSize).not.toHaveBeenCalled();
+      expect(g.root.textContent).not.toContain("only on a computer");
+      await tapAsync(FIRST);
+      const text = g.root.textContent ?? "";
+      expect(text).toContain("a PDF of 83 MB");
+      expect(text).toContain("Needs a lot of memory (about 0.5 GB). More reliable on a computer. Use Wi-Fi.");
       expect(a.run).not.toHaveBeenCalled();
+      click(button("Yes, download the flyer (83 MB)"));
+      expect(a.run).toHaveBeenCalledWith({ large: "lidl musterstadt" });
     });
-    it("on a phone there is no 'read again' either, whatever the note says", () => {
-      const a = api({ mobile: true });
-      const ids = parseStoresNote(LIDL).stores.map((x) => x.id);
-      const note = formatCatalog(
-        {
-          header: {
-            chain: "lidl",
-            market: "DE90001",
-            region: "901",
-            sources: [],
-            misses: [],
-            parser: "lidl@1",
-            tried: "aktionsprospekt-30-11-2026-05-12-2026-reg901@lidl@1",
-            attempt: { day: "2026-12-01", result: "ok" },
-          },
-          offers: [],
-          regular: [],
-        },
-        "Store",
-        "en",
-      );
-      vi.useFakeTimers({ toFake: ["Date"] });
-      vi.setSystemTime(new Date(2026, 11, 2, 12));
-      try {
-        mount(a, LIDL, Object.fromEntries(ids.map((id) => [id, note])));
-        expect(button(AGAIN)).toBeUndefined();
-        expect(g.root.textContent).toContain("only on a computer");
-      } finally {
-        vi.useRealTimers();
-      }
+    it("on a computer the question has no word about memory", async () => {
+      const a = api();
+      mount(a, LIDL);
+      await tapAsync(FIRST);
+      expect(g.root.textContent).not.toContain("memory");
     });
     it("shows the download and the seconds while it runs", () => {
       const a = api({
@@ -400,7 +381,10 @@ regular: 0
       expect(button("Ja, Prospekt laden (83 MB)")).toBeTruthy();
       void act(() => render(null, g.root));
       mount(api({ mobile: true }), LIDL);
-      expect(g.root.textContent).toContain("nur am Computer");
+      await tapAsync("Lidl-Prospekt holen");
+      expect(g.root.textContent).toContain(
+        "Braucht viel Arbeitsspeicher (etwa 0,5 GB). Am Computer zuverlässiger. Im WLAN laden.",
+      );
     });
     describe("reading it again", () => {
       // Today is pinned: the bar derives the flyer's week from its id and compares it with today.
@@ -453,7 +437,7 @@ regular: 0
         expect(a.run).not.toHaveBeenCalled();
         expect(g.root.textContent).toContain("a PDF of 83 MB");
         click(button("Yes, download the flyer (83 MB)"));
-        expect(a.run).toHaveBeenCalledWith({ large: true, force: true });
+        expect(a.run).toHaveBeenCalledWith({ large: "lidl musterstadt", force: true });
       });
       it("never shows two buttons: with a flyer of this week read and not accepted there is no second 70 MB button and no wrong hint", () => {
         mountWith(api(), { tried: `${CURRENT}@lidl@1` });
@@ -468,7 +452,7 @@ regular: 0
         expect(g.root.textContent).not.toContain("read already");
         await tapAsync(FIRST);
         click(button("Yes, download the flyer (83 MB)"));
-        expect(a.run).toHaveBeenCalledWith({ large: true });
+        expect(a.run).toHaveBeenCalledWith({ large: "lidl musterstadt" });
       });
       it("on the day it was read and not accepted there is no button at all, only the line that a new try is possible tomorrow", () => {
         mountWith(api(), { tried: `${CURRENT}@lidl@1`, attempt: { day: "2026-12-02", result: "ok" } });

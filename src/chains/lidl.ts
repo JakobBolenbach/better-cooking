@@ -177,7 +177,7 @@ export async function flyerSize(market: Market | null, get: Get, today: string):
   if (!file) return { kind: "unreadable" };
   if (file.size === undefined) return { kind: "unsized" };
   if (file.size > MAX_BINARY_BYTES) return { kind: "tooLarge", bytes: file.size };
-  return { kind: "size", bytes: file.size, file: file.pdfUrl };
+  return { kind: "size", bytes: file.size, file: file.pdfUrl, slug: pick.entry.slug };
 }
 
 export const lidl: ChainSource = {

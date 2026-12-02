@@ -67,7 +67,7 @@ export function previewFetch(mode: string | null, render: () => void): PricesApi
   };
   return {
     mobile: new URLSearchParams(window.location.search).has("mobil"),
-    largeSize: () => Promise.resolve({ kind: "size" as const, mb: 83, second: false }),
+    largeSize: (store) => Promise.resolve({ kind: "size" as const, mb: 83, second: false, store, slug: "preview" }),
     state: () => state,
     subscribe: (l) => (listeners.add(l), () => void listeners.delete(l)),
     run: (request) => {

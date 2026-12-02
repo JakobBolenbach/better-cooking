@@ -3,10 +3,10 @@
 // stores a refusal has paused. Pure, no Obsidian. Tested in tests/fetchBar.test.ts.
 
 import { currentCatalog } from "./fetchMerge";
+import { largeStateOf } from "./fetchLarge";
 import { newWeekSince, offersFresh, pausedUntil, targetOf } from "./fetchPlan";
 import { locale, type Lang } from "./i18n";
 import { isCatalogText, parseCatalog, type DayRange } from "./priceCatalog";
-import type { ChainSource } from "./chains/types";
 import { parseStoresNote } from "./storesNote";
 
 export interface BarModel {
@@ -45,29 +45,17 @@ export interface LargeModel {
   again: boolean;
   /** This week's flyer was read today and gave nothing usable: no button, a line says a new try is possible tomorrow. */
   today: boolean;
-}
-
-type LargeState = "due" | "current" | "again" | "today";
-
-/**
- * Where a store with a big document stands. The week of the flyer the note tried (same parser) is read from its slug, and today must lie inside it
- * (the Sunday that follows a flyer's week does not extend it: no new flyer is listed then, a download would find none).
- */
-function largeState(read: ReturnType<typeof parseCatalog> | undefined, chain: ChainSource, today: string): LargeState {
-  if (!read?.ok) return "due";
-  const h = read.catalog.header;
-  const parser = `@${chain.parser}`;
-  const slug = h.tried?.endsWith(parser) ? h.tried.slice(0, -parser.length) : undefined;
-  const week = slug ? chain.large?.weekOf?.(slug) : undefined;
-  if (slug && week && week.from <= today && today <= week.until) {
-    if (h.flyer === slug && read.catalog.offers.length > 0) return "current";
-    return h.attempt?.day === today ? "today" : "again";
-  }
-  return offersFresh(h, today) ? "current" : "due";
+  /** The one store the button, the question and the run are about (its id): the first one that is due, else the first one to read again. */
+  target?: string;
 }
 
 /** The bar's model for a Stores note and the texts of the prices notes (store id to text). */
-export function barModel(storesText: string, catalogs: Record<string, string | undefined>, today: string): BarModel {
+export function barModel(
+  storesText: string,
+  catalogs: Record<string, string | undefined>,
+  today: string,
+  bodyToday = true,
+): BarModel {
   const stores = parseStoresNote(storesText).stores.filter((s) => s.chain);
   const model: BarModel = {
     fetchable: 0,
@@ -78,6 +66,8 @@ export function barModel(storesText: string, catalogs: Record<string, string | u
     paused: [],
     unlisted: [],
   };
+  let dueId: string | undefined;
+  let againId: string | undefined;
   for (const s of stores) {
     const t = targetOf(s);
     if (t?.kind !== "ready") continue;
@@ -92,10 +82,14 @@ export function barModel(storesText: string, catalogs: Record<string, string | u
         today: false,
       });
       big.names.push(s.name);
-      const state = largeState(text?.trim() ? parseCatalog(text) : undefined, t.chain, today);
-      if (state === "due") big.due = true;
-      else if (state === "again") big.again = true;
-      else if (state === "today") big.today = true;
+      const state = largeStateOf(text, t.chain, today, bodyToday);
+      if (state === "due") {
+        big.due = true;
+        dueId ??= s.id;
+      } else if (state === "again") {
+        big.again = true;
+        againId ??= s.id;
+      } else if (state === "today") big.today = true;
       continue;
     }
     model.fetchable++;
@@ -122,6 +116,9 @@ export function barModel(storesText: string, catalogs: Record<string, string | u
   // One button at most: a flyer that is due is read for all the stores (the ones read already are skipped), so "read again" and the line wait for it.
   if (model.large?.due) model.large.again = model.large.today = false;
   else if (model.large?.again) model.large.today = false;
+  // The one button, the question and the run refer to one store: the one that is due, else the one to read again.
+  const target = model.large?.due ? dueId : model.large?.again ? againId : undefined;
+  if (model.large && target) model.large.target = target;
   return model;
 }
 

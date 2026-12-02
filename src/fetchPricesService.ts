@@ -4,7 +4,7 @@
 // or starts by itself: no timer, no start-up, no background. The first-run notice is confirmed per device (`localStore`). Tested in
 // tests/fetchPricesService.test.ts; the pure parts in tests/fetchPlan.test.ts and tests/fetchMerge.test.ts.
 
-import { storesForRun } from "./fetchLarge";
+import { isLarge, largeStateOf, storesForRun, type LargeState } from "./fetchLarge";
 import { autoStores, markTriedIn, triesFrom } from "./fetchAuto";
 import { DeviceChoices } from "./fetchDevice";
 import { currentCatalog, mergeRun, worthWriting, type Merged, type StoreRun } from "./fetchMerge";
@@ -23,7 +23,7 @@ import {
 } from "./fetchProgress";
 import type { RunEntry } from "./fetchStatus";
 import { skipped, stampOf, type RunContext } from "./fetchRunContext";
-import { ledgerOver, repeatable } from "./largeBudget";
+import { bodyToday, ledgerOver, repeatable } from "./largeBudget";
 import { largeSizeOf } from "./fetchLargeSize";
 import { chainGet, runStore } from "./fetchStoreRun";
 import type { ChainSource, KnownDocument, PdfReader } from "./chains/types";
@@ -110,12 +110,26 @@ export class PriceFetcher implements PricesApi {
     return repeatable(ledgerOver(this.host.largeTries, today).read(), today);
   }
 
+  largeBody(): boolean {
+    const today = todayIso((this.host.now ?? (() => new Date()))());
+    return bodyToday(ledgerOver(this.host.largeTries, today).read(), today);
+  }
+
+  /** How the stores of a big-download chain stand today (by the notes and the day's record), for choosing the stores of one run. */
+  private async largeStateOf(storesText: string, day: string): Promise<(s: StoreInfo) => LargeState | undefined> {
+    const texts = await this.host.catalogs.readTexts(storesText);
+    const body = bodyToday(ledgerOver(this.host.largeTries, day).read(), day);
+    return (s) => {
+      const t = targetOf(s);
+      return t?.kind === "ready" && t.chain.large ? largeStateOf(texts[s.id], t.chain, day, body) : undefined;
+    };
+  }
+
   /**
-   * The size the question before the Lidl flyer names: the small documents are read (the shared queue is held for that), nothing big. Not on a phone
-   * or tablet (`desktopOnly`), and not while a run or the store search is on (`busy`).
+   * The size the question before the Lidl flyer names, for exactly one store (the one the button is about): the small documents are read (the shared
+   * queue is held for that), nothing big. Not while a run or the store search is on (`busy`: a second tap while the host is held starts nothing).
    */
-  async largeSize(): Promise<LargeSize> {
-    if (this.mobile) return { kind: "desktopOnly" };
+  async largeSize(store: string): Promise<LargeSize> {
     if (this.starting || this.current.running) return { kind: "busy" };
     const release = this.gate.acquire("fetch");
     if (!release) return { kind: "busy" };
@@ -125,12 +139,15 @@ export class PriceFetcher implements PricesApi {
     this.active = gets;
     try {
       const day = todayIso((this.host.now ?? (() => new Date()))());
-      const stores = storesForRun(
-        parseStoresNote(await this.host.storesText()).stores.filter((s) => s.chain),
-        true,
-      );
+      const storesText = await this.host.storesText();
+      const all = parseStoresNote(storesText).stores.filter((s) => s.chain);
+      const stores = storesForRun(all, store, await this.largeStateOf(storesText, day));
+      // A store that is unknown or no big-download one has nothing to name; one whose flyer is current has nothing to ask for.
+      const known = all.find((s) => s.id === store && isLarge(s));
+      if (!known) return { kind: "none" };
+      if (!stores.length) return { kind: "current" };
       return await largeSizeOf(
-        stores,
+        stores.find((s) => s.id === store) ?? stores[0],
         (chain) => this.getOf(chain, gets).budget(OFFER_BUDGET_BYTES),
         ledgerOver(this.host.largeTries, day),
       );
@@ -217,8 +234,8 @@ export class PriceFetcher implements PricesApi {
 
   /** Fetches for every store with a chain, one after the other. Does nothing while a run is on (also not between the tap and the first state). */
   async run(request: RunRequest = {}): Promise<void> {
-    // The big download is not offered on a phone or tablet (ADR 0012 D13: until the device test passed) and is never automatic: nothing is asked, whatever a caller passes.
-    if (request.large && (this.mobile || request.auto)) return;
+    // The big download is never automatic, on any device: nothing is asked, whatever a caller passes.
+    if (request.large !== undefined && request.auto) return;
     if (this.starting && this.autoPre && !this.current.running && !request.auto) {
       // The user's tap came while an automatic try was still reading the notes: the tap wins, the automatic try is dropped.
       this.abandonAuto = true;
@@ -285,7 +302,10 @@ export class PriceFetcher implements PricesApi {
     let stores = storesForRun(
       parseStoresNote(storesText).stores.filter((s) => s.chain),
       request.large,
+      request.large === undefined ? undefined : await this.largeStateOf(storesText, day),
     );
+    // A tap that names a store that is gone or current (the note changed since the button was drawn) runs nothing.
+    if (request.large !== undefined && !stores.length) return undefined;
     const items = wantedOf(shopItemsFromList(shopping));
     const choices = parseProductChoices(storesText);
     let texts: Record<string, string> | undefined;

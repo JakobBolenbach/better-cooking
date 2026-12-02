@@ -297,7 +297,7 @@ export class PageChanged extends Error {
 /** A chain. `get` is the guarded fetch of this chain (its hosts are the allowlist), `today` the device's day (ISO). */
 /** What the small documents say about the big file of the week: its size and address, or why there is nothing to download. */
 export type FlyerSize =
-  | { kind: "size"; bytes: number; file: string }
+  | { kind: "size"; bytes: number; file: string; slug: string }
   | { kind: "none" }
   | { kind: "unsized" }
   | { kind: "tooLarge"; bytes: number }

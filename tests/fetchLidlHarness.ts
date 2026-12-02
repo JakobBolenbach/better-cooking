@@ -7,11 +7,15 @@ import type { BinaryResponse, TextItem } from "../src/chains/types";
 import { normalWeek } from "./chains/aldiNordFixtures";
 import { header, sideTile } from "./chains/lidlFixtures";
 import { flyerJson, overview, WEEK1 } from "./chains/lidlFlyerFixtures";
+import { parseStoresNote } from "../src/storesNote";
 import { fakeVault } from "./vaultFake";
 
 export const FLYER_SLUG = "aktionsprospekt-30-11-2026-05-12-2026-reg901";
+export const NATIONAL_SLUG = "aktionsprospekt-30-11-2026-05-12-2026-nat001";
 export const STORES =
   "# Stores\n\n## Aldi\n- Chain: aldi-nord\n\n## Lidl Musterstadt\n- Chain: lidl\n- Market: DE90001 · Lidl, Beispielstr. 20, 12345 Musterstadt\n- Region: 901\n";
+/** The id of the Lidl store of `STORES`. */
+export const LIDL_ID = parseStoresNote(STORES).stores.find((s) => s.chain === "lidl")?.id ?? "";
 export const TODAY = new Date(2026, 11, 2, 9, 30);
 export const MARK = 0x5a;
 /** A page with six fresh-produce tiles (a first fetch needs at least five rows). */
@@ -36,8 +40,8 @@ export function setup(
     /** What the binary transport does: the default gives the PDF; a function gives a later answer (a delayed body, a refusal, a lost connection). */
     download?: () => Promise<BinaryResponse>;
     pages?: () => TextItem[][];
-    /** The `fileSize` the flyer JSON states (null: none). */
-    flyerSize?: number | null;
+    /** The `fileSize` the flyer JSON states (null: none); a function gives it per flyer slug. */
+    flyerSize?: number | null | ((slug: string) => number | null);
     notes?: Record<string, string>;
   } = {},
 ) {
@@ -81,10 +85,10 @@ export function setup(
     const text = path.startsWith("/v4/overview")
       ? overview(WEEK1)
       : path.startsWith("/v4/flyer")
-        ? flyerJson(
-            path.includes("region_id=901") ? FLYER_SLUG : "aktionsprospekt-30-11-2026-05-12-2026-nat001",
-            opts.flyerSize,
-          )
+        ? (() => {
+            const slug = path.includes("region_id=901") ? FLYER_SLUG : NATIONAL_SLUG;
+            return flyerJson(slug, typeof opts.flyerSize === "function" ? opts.flyerSize(slug) : opts.flyerSize);
+          })()
         : url.endsWith("/angebote.html")
           ? normalWeek()
           : "";

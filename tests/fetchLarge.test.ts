@@ -20,8 +20,25 @@ describe("which stores a run touches", () => {
   });
   it("a run without `large` (the button, an automatic fetch) never touches them, one with it touches only them", () => {
     expect(storesForRun(stores(), undefined).map((s) => s.name)).toEqual(["Aldi", "Hand"]);
-    expect(storesForRun(stores(), false).map((s) => s.name)).toEqual(["Aldi", "Hand"]);
-    expect(storesForRun(stores(), true).map((s) => s.name)).toEqual(["Lidl Musterstadt", "Lidl ohne Markt"]);
+  });
+  it("a run with `large` is bound to that store; the stores of the same flyer follow unless they are current, others never", () => {
+    const [, musterstadt, ohneMarkt] = stores();
+    expect(storesForRun(stores(), musterstadt.id).map((s) => s.name)).toEqual(["Lidl Musterstadt"]);
+    expect(storesForRun(stores(), ohneMarkt.id).map((s) => s.name)).toEqual(["Lidl ohne Markt"]);
+    expect(storesForRun(stores(), "aldi")).toEqual([]);
+    expect(storesForRun(stores(), "gone")).toEqual([]);
+    expect(storesForRun(stores(), musterstadt.id, () => "current")).toEqual([]);
+    const twin = parseStoresNote(
+      STORES.replace(
+        "## Lidl ohne Markt\n- Chain: lidl",
+        "## Lidl Zwilling\n- Chain: lidl\n- Market: DE90002 · Lidl, Nebenstr. 1, 12345 Musterstadt\n- Region: 901",
+      ),
+    ).stores;
+    const t = twin.find((s) => s.name === "Lidl Zwilling")!;
+    expect(storesForRun(twin, musterstadt.id).map((s) => s.name)).toEqual(["Lidl Musterstadt", "Lidl Zwilling"]);
+    expect(storesForRun(twin, musterstadt.id, (s) => (s === t ? "current" : "due")).map((s) => s.name)).toEqual([
+      "Lidl Musterstadt",
+    ]);
   });
 });
 
@@ -38,6 +55,7 @@ describe("the bar's model", () => {
       due: true,
       again: false,
       today: false,
+      target: stores()[1].id,
     });
   });
   describe("'read again' and the main button", () => {
@@ -87,6 +105,13 @@ describe("the bar's model", () => {
         today: false,
       });
       expect(model({ ...read, attempt: yesterday }, "2026-12-04", true)).toMatchObject({ due: false, again: false });
+    });
+    it("`today` only when a body really arrived today; after a transfer without a body the one repeat is offered as 'read again'", () => {
+      const extra = { tried: `${CURRENT}@lidl@1`, attempt: today };
+      const idle = (body: boolean) =>
+        barModel(STORES, Object.fromEntries(stores().map((s) => [s.id, note(extra)])), "2026-12-02", body).large;
+      expect(idle(true)).toMatchObject({ again: false, today: true });
+      expect(idle(false)).toMatchObject({ again: true, today: false, target: stores()[1].id });
     });
     it("a flyer that was read and accepted but whose offers are gone from the note is offered anew by 'read again'", () => {
       expect(model({ ...read, attempt: yesterday })).toMatchObject({ due: false, again: true });
@@ -140,7 +165,7 @@ describe("the bar's model", () => {
         { [a.id]: note({ tried: `${CURRENT}@lidl@1`, attempt: yesterday }), [b.id]: note({}) },
         "2026-12-02",
       ).large;
-      expect(m).toMatchObject({ due: true, again: false, today: false });
+      expect(m).toMatchObject({ due: true, again: false, today: false, target: b.id });
     });
   });
   it("has no large part without a Lidl store with a market", () => {

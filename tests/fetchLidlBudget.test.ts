@@ -8,7 +8,7 @@ vi.mock("obsidian", async () => (await import("./fetchLidlObsidian")).obsidianFa
 import type { BinaryResponse } from "../src/chains/types";
 import { summarizeRun } from "../src/fetchStatus";
 import { BINARY_MAX_RESPONSE_BYTES } from "../src/priceFetch";
-import { MARK, makeTimers, setup, STORES } from "./fetchLidlHarness";
+import { LIDL_ID, MARK, makeTimers, setup, STORES } from "./fetchLidlHarness";
 
 const NOTE = "Prices/Lidl Musterstadt.md";
 const LATER = new Date(2026, 11, 3, 9, 30);
@@ -44,39 +44,40 @@ describe("the budget of the day for the flyer", () => {
   it("repeats a transfer that ended without a body once, names the second download in the question, and stops after the second", async () => {
     const r = setup({ download: () => Promise.reject(new Error("lost")) });
     expect(r.fetcher.largeRepeat()).toBe(false);
-    await r.fetcher.run({ large: true });
+    await r.fetcher.run({ large: LIDL_ID });
     expect(r.downloads).toHaveLength(1);
     expect(r.fetcher.largeRepeat()).toBe(true);
-    await r.fetcher.run({ large: true });
+    await r.fetcher.run({ large: LIDL_ID });
     expect(r.downloads).toHaveLength(2);
     expect(r.fetcher.largeRepeat()).toBe(false);
-    await r.fetcher.run({ large: true });
+    await r.fetcher.run({ large: LIDL_ID });
     expect(r.downloads).toHaveLength(2);
     expect(line(r)).toMatch(/the connection was lost twice.*not asked again today/);
     expect(line(r, "de")).toContain("brach beim Laden des Prospekts zweimal ab");
     // the next day starts anew
     r.setNow(LATER);
-    await r.fetcher.run({ large: true });
+    await r.fetcher.run({ large: LIDL_ID });
     expect(r.downloads).toHaveLength(3);
   });
 
   it("a repeat that gets the body ends the matter: no third download that day", async () => {
     let n = 0;
     const r = setup({ download: () => (++n === 1 ? Promise.reject(new Error("lost")) : Promise.resolve(pdf())) });
-    await r.fetcher.run({ large: true });
-    await r.fetcher.run({ large: true });
+    await r.fetcher.run({ large: LIDL_ID });
+    await r.fetcher.run({ large: LIDL_ID });
     expect(r.downloads).toHaveLength(2);
     expect(r.texts.get(NOTE)).toContain("flyer:");
-    await r.fetcher.run({ large: true, force: true });
+    // the store is current now: neither a tap nor a forced one downloads again
+    await r.fetcher.run({ large: LIDL_ID, force: true });
     expect(r.downloads).toHaveLength(2);
-    expect(line(r)).toMatch(/the flyer file arrived today already/);
+    await expect(r.fetcher.largeSize(LIDL_ID)).resolves.toEqual({ kind: "current" });
   });
 
   it("never repeats a refusal the same day, and says so", async () => {
     const r = setup({ download: () => Promise.resolve(pdf(403)) });
-    await r.fetcher.run({ large: true });
-    await r.fetcher.run({ large: true });
-    await r.fetcher.run({ large: true, force: true });
+    await r.fetcher.run({ large: LIDL_ID });
+    await r.fetcher.run({ large: LIDL_ID });
+    await r.fetcher.run({ large: LIDL_ID, force: true });
     expect(r.downloads).toHaveLength(1);
     expect(line(r)).toMatch(/Lidl's server refused the download.*not asked again today/);
     expect(line(r, "de")).toContain("hat den Download abgelehnt");
@@ -85,15 +86,15 @@ describe("the budget of the day for the flyer", () => {
 
   it("never repeats a body over the size cap the same day, and says so", async () => {
     const r = setup({ download: () => Promise.resolve(pdf(200, BINARY_MAX_RESPONSE_BYTES + 1)) });
-    await r.fetcher.run({ large: true });
-    await r.fetcher.run({ large: true });
+    await r.fetcher.run({ large: LIDL_ID });
+    await r.fetcher.run({ large: LIDL_ID });
     expect(r.downloads).toHaveLength(1);
     expect(line(r)).toMatch(/over the size limit.*not asked again today/);
   });
 
   it("keeps the budget on this device between sessions of the same day only", async () => {
     const r = setup({ download: () => Promise.reject(new Error("lost")) });
-    await r.fetcher.run({ large: true });
+    await r.fetcher.run({ large: LIDL_ID });
     expect(r.tries()).toMatchObject({
       [Object.keys(r.tries() as object)[0]]: { day: "2026-12-02", transfers: 1, ended: "none" },
     });
@@ -113,7 +114,7 @@ describe("a slow transfer and the late body", () => {
   it("is slow after 180 s (the bar says so, the seconds go on) and the open run parses a body that arrives before 600 s", async () => {
     const d = pending();
     const r = setup({ download: () => d.promise });
-    const run = r.fetcher.run({ large: true });
+    const run = r.fetcher.run({ large: LIDL_ID });
     await vi.waitFor(() => expect(r.downloads).toHaveLength(1));
     const since = r.states.find((s) => s.step === "flyer")?.since;
     expect(timers.live()).toEqual(expect.arrayContaining([180_000, 600_000]));
@@ -131,7 +132,7 @@ describe("a slow transfer and the late body", () => {
   it("ends the run 600 s after the request started, writes nothing, and discards a body that comes later; that body is the day's body", async () => {
     const d = pending();
     const r = setup({ download: () => d.promise });
-    const run = r.fetcher.run({ large: true });
+    const run = r.fetcher.run({ large: LIDL_ID });
     await vi.waitFor(() => expect(r.downloads).toHaveLength(1));
     timers.fire(600_000);
     await run;
@@ -144,12 +145,12 @@ describe("a slow transfer and the late body", () => {
     expect(r.reads).toEqual([]);
     expect(r.texts.get(NOTE) ?? "").not.toContain("flyer:");
     // a new tap does not download a second time that day
-    await r.fetcher.run({ large: true });
+    await r.fetcher.run({ large: LIDL_ID });
     expect(r.downloads).toHaveLength(1);
     expect(line(r)).toMatch(/arrived today already .*its offers were not taken over/);
     // tomorrow is a new day
     r.setNow(LATER);
-    await r.fetcher.run({ large: true });
+    await r.fetcher.run({ large: LIDL_ID });
     expect(r.downloads).toHaveLength(2);
   });
 
@@ -157,11 +158,11 @@ describe("a slow transfer and the late body", () => {
     const d = pending();
     let n = 0;
     const r = setup({ download: () => (++n === 1 ? d.promise : Promise.resolve(pdf())) });
-    const run = r.fetcher.run({ large: true });
+    const run = r.fetcher.run({ large: LIDL_ID });
     await vi.waitFor(() => expect(r.downloads).toHaveLength(1));
     timers.fire(600_000);
     await run;
-    await r.fetcher.run({ large: true });
+    await r.fetcher.run({ large: LIDL_ID });
     expect(r.downloads).toHaveLength(1);
     expect(line(r)).toContain("the first download is still running, please wait");
     expect(line(r, "de")).toContain("Der erste Download läuft noch, bitte warten");
@@ -169,7 +170,7 @@ describe("a slow transfer and the late body", () => {
     await flush();
     await flush();
     expect(r.fetcher.largeRepeat()).toBe(true);
-    await r.fetcher.run({ large: true });
+    await r.fetcher.run({ large: LIDL_ID });
     expect(r.downloads).toHaveLength(2);
     expect(r.texts.get(NOTE)).toContain("flyer:");
   });
@@ -177,7 +178,7 @@ describe("a slow transfer and the late body", () => {
   it("a cancel discards a body that arrives later: nothing is parsed or written", async () => {
     const d = pending();
     const r = setup({ download: () => d.promise });
-    const run = r.fetcher.run({ large: true });
+    const run = r.fetcher.run({ large: LIDL_ID });
     await vi.waitFor(() => expect(r.downloads).toHaveLength(1));
     r.fetcher.cancel();
     await run;
@@ -217,7 +218,7 @@ describe("the automatic fetch never touches Lidl", () => {
 
   it("a run that asks for the flyer is not an automatic one: `auto` and `large` together touch nothing, on a computer too", async () => {
     const r = setup({ host: { autoSwitch: { load: () => true, save: () => undefined } } });
-    await r.fetcher.run({ auto: true, large: true });
+    await r.fetcher.run({ auto: true, large: LIDL_ID });
     expect(r.asked).toEqual([]);
     expect(r.downloads).toEqual([]);
     expect(r.fetcher.state().entries).toBeNull();
