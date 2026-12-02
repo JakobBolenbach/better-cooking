@@ -1,4 +1,4 @@
-// Geocoding with Photon (issue #325, ADR 0012 D3): one request to `photon.komoot.io/api/` when the user saves the place (the typed text; the
+// Geocoding with Photon (issue #325, ADR 0012 D3): at most two requests to `photon.komoot.io/api/` when the user saves the place (the postcode alone first, then the typed text if that gave no usable answer; the
 // user picks among a few candidates later) and one per Globus store inside the radius (its address, for an exact pin). Bounding box Germany,
 // `lang=de`, `limit=5`. The answer is untrusted: the parser reads a GeoJSON FeatureCollection with a strict walk, keeps at most 20 features,
 // only points with finite coordinates inside the Germany box (src/stopGeo.ts) and, where the feature names a country, only Germany; names

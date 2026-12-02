@@ -1,6 +1,6 @@
 // The radius search and the geocoding of the place as a service (issue #325, ADR 0012 D3, D5): no UI (the next PR wires it). Two actions, both only
 // on the user's tap, both through the shared request gate (src/requestGate.ts): while a price fetch or a store search holds it, nothing is sent and the
-// answer is `busy`. `geocode` takes the typed place and gives the candidates the user picks from (Photon, one request; without a connection the centroid of
+// answer is `busy`. `geocode` takes the typed place and gives the candidates the user picks from (Photon, at most two requests: the postcode alone, then the typed text; without a connection the centroid of
 // the postcode from the lists read in this session). `search` reads the ticked chains (src/radiusRead.ts), builds the report per chain
 // (src/radiusSearch.ts) and writes the stops table in one write through `StoresNotes.mergeSearch`; a cancelled or failed read writes nothing, a failed
 // chain leaves its rows as they were. Requests use the guarded fetch of each chain (host list, pause per host, budget) and the guarded geo fetch

@@ -261,7 +261,8 @@ export interface ChainReport {
    * always, hint `bestEffort`). A `none` with `incomplete` is "none found", not "none there":
    * the planner treats it like a failed search (ADR 0012 D8 rule 3), the chain stays a candidate, and the stored rows of earlier searches stay
    * (the same holds for a reading that was cut or capped, found or not: see `removesRows`).
-   * `failed` and `found` reports are never incomplete in that sense, a `found` one may still be (more stores may exist).
+   * `incomplete` on a `found` report means only "more stores may exist" (Kaufland, Lidl through towns, Aldi Süd always); it acts on
+   * `removesRows` and rule (3) only for `none`.
    */
   incomplete: boolean;
 }
