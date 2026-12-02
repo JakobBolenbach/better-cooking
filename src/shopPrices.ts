@@ -38,7 +38,7 @@ export interface PriceRow {
   product?: string;
   /** A struck-through "statt" price of an offer, kept as a regular price (never a UVP): the plan says "earlier price". */
   earlier?: boolean;
-  /** The deposit that comes on top (shown, never compared). */
+  /** The deposit of one pack, on top of the price (shown, never compared; the plan multiplies it by the packs). */
   deposit?: number;
   /** Which need of the key this fetched row was matched for (`needTag`): a list can hold fresh and tinned "Tomaten" as two items. Absent: every need of the key. */
   need?: string;

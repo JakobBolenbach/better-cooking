@@ -6,6 +6,7 @@ import {
   isNonFoodBlock,
   ldJsonBlocks,
   plausiblePrice,
+  text,
   unitPriceText,
 } from "../../src/chains/common";
 
@@ -129,5 +130,12 @@ describe("isNonFoodBlock", () => {
     ];
     for (const name of nonFood) expect(isNonFoodBlock(name), name).toBe(true);
     for (const name of food) expect(isNonFoodBlock(name), name).toBe(false);
+  });
+});
+
+describe("text", () => {
+  it("decodes entities (the euro sign too) before it strips tags and invisible characters", () => {
+    expect(text("5,49 &euro; <b>St&#x00fc;ck</b>​", 50)).toBe("5,49 € Stück");
+    expect(text(5, 10)).toBe("");
   });
 });

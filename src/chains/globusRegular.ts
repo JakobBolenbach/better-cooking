@@ -16,8 +16,8 @@ import { changed } from "./offerWeek";
 import { matchProducts, TOP_PER_STORE } from "../productMatch";
 import { readPackText } from "../packText";
 import { foldName } from "../shopPrices";
-import { asRecord, MAX_TITLE, plausiblePrice } from "./common";
-import { euro, idText, ORIGIN_PRODUKTE, parseMarketId, suggestUnitPrice, text } from "./globusData";
+import { asRecord, MAX_TITLE, plausiblePrice, text } from "./common";
+import { euro, idText, ORIGIN_PRODUKTE, parseMarketId, suggestUnitPrice } from "./globusData";
 import { type Flyer, flyerState, readFlyer, weekRanges } from "./globusOffers";
 import { FetchFailure, type ChainOutcome, type FetchedProduct, type Get, type Market, type WantedItem } from "./types";
 

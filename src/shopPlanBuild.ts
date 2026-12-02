@@ -54,7 +54,8 @@ const partOf = (part: PricePart): PlanPart => ({
   ...(part.row.until ? { until: part.row.until } : {}),
   ...(part.row.earlier ? { earlier: true } : {}),
   ...(part.row.aiNo ? { aiNo: true } : {}),
-  ...(part.row.deposit !== undefined ? { deposit: part.row.deposit } : {}),
+  // The deposit is the pack's own, like the price: two crates carry two deposits.
+  ...(part.row.deposit !== undefined ? { deposit: cents(part.row.deposit * part.packs) } : {}),
   ...(part.row.appOnly ? { appOnly: true } : {}),
   ...(part.row.seen ? { seen: part.row.seen } : {}),
   ...(part.old ? { old: true } : {}),
@@ -81,7 +82,7 @@ function lineOf(it: ShopItem, p: NeedPrice): PlanLine {
     ...(one?.cheaper && one.cheaper.price < p.price ? { cheaper: one.cheaper } : {}),
     ...(one?.earlier ? { earlier: true } : {}),
     ...(one?.aiNo ? { aiNo: true } : {}),
-    ...(one?.deposit !== undefined ? { deposit: one.deposit } : {}),
+    ...(one?.deposit !== undefined ? { deposit: cents(one.deposit * (p.packs ?? 1)) } : {}),
     appOnly: p.parts ? p.parts.some((x) => x.row.appOnly) : p.row.appOnly,
     source: one?.source,
     seen: p.parts ? oldestSeen(p.parts) : p.row.seen,
