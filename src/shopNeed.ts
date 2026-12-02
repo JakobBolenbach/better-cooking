@@ -1,0 +1,189 @@
+// The price of one price-book row for what a shopping item needs (issue #238, ADR 0012): whole packs of a pack row, the proportional
+// price of loose goods, and the estimates through typical piece weights. Split from src/shopPrices.ts. Pure, no Obsidian.
+// Tested in tests/shopPrices.test.ts and tests/pieceWeights.test.ts.
+
+import { cents } from "./money";
+import { amountKind } from "./shopBundle";
+import { estimatedGrams } from "./pieceWeights";
+import { convertUnit, gramsToMl, isHerb, mlToGrams } from "./unitConversion";
+import { packCapacity, packsNeeded, parseAmount, priceForAmount, type Need, type PackPrice } from "./shopAmount";
+import type { PriceRow, PriceWish } from "./shopPrices";
+
+/**
+ * The Amount column of a row as a pack of the item. A pack written in a piece unit of the ingredient ("3 Würfel", "4 Päckchen" of baking
+ * powder) is read in grams or millilitres, because the need is added up in those (src/unitConversion.ts). That size comes from the table,
+ * not from the row, so a price made from it is marked as estimated (`table`).
+ */
+function readPack(text: string, key: string): (NonNullable<ReturnType<typeof parseAmount>> & { table?: true }) | null {
+  const pack = parseAmount(text);
+  const c = pack && !pack.loose ? convertUnit(pack.unit, key) : null;
+  return pack && c && "factor" in c ? { size: pack.size * c.factor, unit: c.unit, table: true } : pack;
+}
+
+/** Whole packs the item's need takes from a row with a pack amount; undefined otherwise. `need`: the amount the price was made for. */
+export function packsForNeed(row: PriceRow, item: PriceWish, need?: Need): number | undefined {
+  const text = row.amount?.trim();
+  const pack = text ? readPack(text, item.key) : null;
+  if (!pack || pack.loose || item.amount === undefined) return undefined;
+  return packsNeeded(pack, need ?? { amount: item.amount, unit: item.unit }) ?? undefined;
+}
+
+/** A price for what the item needs, the amount it was estimated at and the amount it was made for (only with `estimate`, see priceNeed). */
+export interface PricedNeed {
+  price: number;
+  /** The need (or its estimated part) in grams, or in `estimatedUnit`: the price rests on a conversion. */
+  estimated?: number;
+  estimatedUnit?: "ml";
+  need?: Need;
+  /** The pieces priced when a merged need of weight and pieces was priced per piece. */
+  pieces?: number;
+  /** Whole packs when the need was counted in packs ("3 Bund": three packs of any size). */
+  packs?: number;
+  /** A number of sheets against a pack that does not say its sheets: one pack is the least, the count of sheets could not be checked. */
+  unchecked?: true;
+  /** For a pack: how much of the need (in the same frame as `need`) one pack covers; the packs of one store can be combined (src/shopMixedPacks.ts). */
+  capacity?: number;
+}
+
+/** The price of a need and, for a pack, what share of it one pack holds. */
+function priceIn(priced: PackPrice, need: Need): Pick<PricedNeed, "price" | "capacity"> | null {
+  const price = priceForAmount(priced, need);
+  if (price === null) return null;
+  const capacity = priced.loose ? null : packCapacity(priced, need);
+  return { price, ...(capacity !== null ? { capacity } : {}) };
+}
+
+/**
+ * A need of weight and listed pieces ("300 g Zwiebeln" + "2 Zwiebeln") against a price per piece: the weight becomes pieces through the
+ * piece weight the merge used (rounded up), so a price per piece still counts.
+ */
+function inPieces(item: PriceWish, priced: PackPrice): PricedNeed | null {
+  const { amount, estimatedPart: part, estimatedPieces: pieces } = item;
+  if (item.unit !== "g" || amount === undefined || !part || !pieces) return null;
+  const count = pieces + Math.ceil((amount - part) / (part / pieces) - 1e-9);
+  const r = priceIn(priced, { amount: count });
+  return r === null ? null : { ...r, estimated: amount, need: { amount: count }, pieces: count };
+}
+
+/** A need in grams against a price per millilitre or the other way round ("300 g Milch" against "1 l"): through the density of the item. */
+function viaDensity(item: PriceWish, priced: PackPrice): PricedNeed | null {
+  const to = item.unit === "g" ? "ml" : item.unit === "ml" ? "g" : undefined;
+  if (!to || item.amount === undefined) return null;
+  const amount = to === "ml" ? gramsToMl(item.key, item.amount) : mlToGrams(item.key, item.amount);
+  const r = priceIn(priced, { amount, unit: to });
+  return r === null
+    ? null
+    : { ...r, estimated: amount, ...(to === "ml" ? { estimatedUnit: "ml" } : {}), need: { amount, unit: to } };
+}
+
+/**
+ * A need in grams or millilitres against a pack of a herb counted in bunches, pots or pieces ("1 Topf", "je Stück"): the size of the pot is not known, so
+ * one pack is the least and the amount is not checked. Only for a herb of the fixed list (isHerb); false for any other pack or ingredient.
+ */
+function inHerbPack(item: PriceWish, pack: { unit?: string; loose?: boolean }): boolean {
+  const kind = amountKind(item.amount, item.unit);
+  if ((kind !== "weight" && kind !== "volume") || pack.loose || !isHerb(item.key)) return false;
+  // A pot or bunch from the chains' data is mostly "per piece" (no unit): that counts like a row in bunches or pots.
+  if (!pack.unit) return true;
+  const c = convertUnit(pack.unit, item.key);
+  return !!c && "pack" in c;
+}
+
+/**
+ * A need in bunches, pots or sheets against a pack that does not count in them: "3 Bund" are three packs of any size, a number of sheets
+ * is at least one pack (a pack in sheets is priced exactly before, see priceNeed). Both are unchecked, except bunches or pots against a
+ * row in bunches or pots. Null for any other unit or for loose goods.
+ */
+function inPacks(
+  item: PriceWish,
+  row: PriceRow,
+  pack: { unit?: string; size?: number; loose?: boolean },
+): PricedNeed | null {
+  const c = convertUnit(item.unit, item.key);
+  if (pack.loose || !c || !("pack" in c) || item.amount === undefined) return null;
+  const packs = c.pack === "count" ? Math.max(1, Math.ceil(item.amount - 1e-9)) : 1;
+  // A count of bunches or pots is checkable against a row in bunches or pots, and against one whole pack without a unit ("je Stück", "1": one
+  // bunch or pot of unknown content, ADR 0012 D10); not against sprigs or sheets, and a pack of another unit (10 g) has an unknown size.
+  const packUnit = convertUnit(pack.unit, item.key);
+  const own =
+    c.pack === "count" && (pack.unit ? !!packUnit && "pack" in packUnit && packUnit.pack === "count" : pack.size === 1);
+  return { price: cents(packs * row.price), packs, ...(own ? {} : { unchecked: true as const }) };
+}
+
+/** A need in sheets (of an ingredient that is no herb) against a pack counted in pieces ("6 Stück", not "je Stück"): its pieces are sheets, so "12 Blatt" take two of them. */
+function inSheets(item: PriceWish, priced: PackPrice): PricedNeed | null {
+  const c = convertUnit(item.unit, item.key);
+  // The leaves of a herb are no countable sheets: a pot sold "je Stück" holds them all, so a herb takes the unchecked pack.
+  if (
+    isHerb(item.key) ||
+    !c ||
+    !("pack" in c) ||
+    c.pack !== "least" ||
+    item.amount === undefined ||
+    priced.loose ||
+    priced.unit ||
+    // "je Stück" is one whole pack of unknown content, not a pack of one sheet: it takes the unchecked pack (inPacks).
+    priced.perPiece
+  )
+    return null;
+  const r = priceIn(priced, { amount: item.amount });
+  return r === null ? null : { ...r, packs: packsNeeded(priced, { amount: item.amount }) ?? undefined };
+}
+
+/**
+ * EUR for what the item needs from a row, rounded to cents; null: no usable price (unreadable amount, unit mismatch).
+ * With `estimate`, a need in pieces against a price by weight ("2 Zwiebeln" against "per kg" or a "2-kg-Netz") is priced through the
+ * typical piece weight (src/pieceWeights.ts), and a need in grams against a price by volume (or the other way round) through the
+ * density of the item (src/unitConversion.ts); without a weight for the item, or for a need from a container, there is no price.
+ * With `unchecked`, only a price that cannot be checked (one pack of unknown size) is made; usablePrices asks for it last.
+ */
+export function priceNeed(row: PriceRow, item: PriceWish, estimate = false, unchecked = false): PricedNeed | null {
+  if (!Number.isFinite(row.price) || row.price < 0) return null;
+  const text = row.amount?.trim();
+  // An empty amount: the price is for what the list needs ("3 Bund" at 0.99 stay 0.99), whatever the unit.
+  if (!text) return { price: cents(row.price) };
+  const pack = readPack(text, item.key);
+  if (!pack || (pack.loose && item.packOnly)) return null;
+  if (item.amount === undefined) return pack.loose ? null : { price: cents(row.price) };
+  const priced: PackPrice = { ...pack, price: row.price };
+  // The last pass of a store (see usablePrices): only what cannot be checked, after every checked or estimated price of the store.
+  if (unchecked) return uncheckedPrice(item, row, pack);
+  const direct = priceIn(priced, { amount: item.amount, unit: item.unit });
+  if (direct !== null) {
+    const converted =
+      (item.estimatedPart || item.convertedPart || pack.table) && (item.unit === "g" || item.unit === "ml");
+    return {
+      ...direct,
+      ...(converted ? { estimated: item.amount, ...(item.unit === "ml" ? { estimatedUnit: "ml" as const } : {}) } : {}),
+    };
+  }
+  const sheets = inSheets(item, priced);
+  if (sheets) return sheets;
+  const packs = inPacks(item, row, pack);
+  if (packs && !packs.unchecked) return packs;
+  // Only after the checked rows of the store (the first pass of usablePrices): a pack of unknown size never beats an exact row.
+  if (!estimate) return null;
+  const dense = viaDensity(item, priced);
+  if (dense) return dense;
+  const grams = estimatedGrams(item);
+  const r = grams === undefined ? null : priceIn(priced, { amount: grams, unit: "g" });
+  const est =
+    r === null || grams === undefined
+      ? inPieces(item, priced)
+      : { ...r, estimated: grams, need: { amount: grams, unit: "g" } };
+  return est;
+}
+
+/** A price that rests on one pack of unknown size (sheets against a pack without pieces, leaves of a herb, bunches against a sized pack, a herb amount against a pot), or null. */
+function uncheckedPrice(item: PriceWish, row: PriceRow, pack: { unit?: string; loose?: boolean }): PricedNeed | null {
+  const packs = inPacks(item, row, pack);
+  if (packs?.unchecked) return packs;
+  return inHerbPack(item, pack) ? { price: cents(row.price), packs: 1, unchecked: true } : null;
+}
+
+/** Any price of a row for the need, including one that cannot be checked: whether the row is usable at all. */
+export const priceNeedAny = (row: PriceRow, item: PriceWish): PricedNeed | null =>
+  priceNeed(row, item, true) ?? priceNeed(row, item, true, true);
+
+/** EUR for what the item needs from a row, rounded to cents (no piece weights); null: no usable price. */
+export const priceForNeed = (row: PriceRow, item: PriceWish): number | null => priceNeed(row, item)?.price ?? null;

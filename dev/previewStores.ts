@@ -5,6 +5,7 @@ import fixture from "bc-fixture";
 import type { NoteLang } from "../src/noteFormat";
 import { editStoresNote, type StoresEdit } from "../src/storesEdit";
 import { addDays } from "../src/mealPlan";
+import { withUnitsRows } from "./previewUnits";
 import { formatCatalog } from "../src/priceCatalogWrite";
 import { storeId } from "../src/storesNote";
 import type { StoresResult } from "../src/ui/storesUi";
@@ -39,10 +40,17 @@ export function datedNote(text: string, today: string): string {
 }
 
 /** The fetched-prices note of "Aldi" in the preview (?preise=1); none without the parameter. */
-export function previewCatalogs(lang: NoteLang, on: boolean, today: string, ageDays = 0): Record<string, string> {
+export function previewCatalogs(
+  lang: NoteLang,
+  on: boolean,
+  today: string,
+  ageDays = 0,
+  units = false,
+): Record<string, string> {
   if (!on) return {};
   // `ageDays`: the note is that many days old (its offer week and fetch day lie in the past: the stale banner).
-  return { aldi: datedNote(lang === "de" ? fixture.pricesAldi : fixture.pricesAldiEn, addDays(today, -ageDays)) };
+  const note = lang === "de" ? fixture.pricesAldi : fixture.pricesAldiEn;
+  return { aldi: datedNote(units ? withUnitsRows(note, lang) : note, addDays(today, -ageDays)) };
 }
 
 /** ?markt=1: two Penny stores (one market that is not in the list any more, one that is) and a paused Aldi, to see the bar's lines. */

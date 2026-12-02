@@ -93,7 +93,7 @@ describe("parseAmount reads numbers like the rest of the plugin", () => {
 describe("pieces", () => {
   it('reads "per piece", "je Stück", "1 Stück" and "6 pcs" as counts', () => {
     for (const t of ["per piece", "je Stück", "/Stück", "pro Stk."])
-      expect(parseAmount(t)).toEqual({ size: 1, unit: undefined });
+      expect(parseAmount(t)).toEqual({ size: 1, unit: undefined, perPiece: true });
     expect(parseAmount("1 Stück")).toEqual({ size: 1, unit: undefined });
     expect(parseAmount("6 pcs")).toEqual({ size: 6, unit: undefined });
   });

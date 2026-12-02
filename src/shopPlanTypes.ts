@@ -19,6 +19,8 @@ export interface ShopItem {
   estimatedPart?: number;
   /** The number of those pieces: a store that prices by piece gets the need back in pieces. */
   estimatedPieces?: number;
+  /** Part of `amount` (in `unit`) that is converted from spoons, cups, pinches or between g and ml (src/unitConversion.ts): an estimate. */
+  convertedPart?: number;
 }
 export interface ShopStore {
   id: string;
@@ -64,14 +66,39 @@ export interface PlanLine {
   unit?: string;
   pack?: string;
   packs?: number;
-  /** Grams the need in pieces was estimated at (typical piece weight), because the store only has prices by weight. */
+  /** The need in grams (in `estimatedUnit` when set), estimated: pieces through typical piece weights, spoons and cups through the conversion table, g against ml through the density. */
   estimated?: number;
+  estimatedUnit?: "ml";
+  /** The amount is (partly) converted from spoons, cups, pinches or between g and ml: an estimate itself, shown with "≈". */
+  converted?: boolean;
   /** The need joins listed pieces (`estimatedPieces`) and weight: the amount is the sum, the pieces are the estimated part. */
   estimatedPieces?: number;
   /** A merged need priced per piece: `amount` is the number of pieces priced (no unit), all of them estimated. */
   estimatedAll?: boolean;
+  /** A mix of pack sizes or products ("1 x 500 g + 1 x 250 g"): the parts, the largest pack first. `pack`, `packs`, `product`, `brand`, `source`, `from` and `until` are then left out of the line (each part has its own); `offer`, `appOnly`, `seen` (the oldest) and `old` sum the parts up. */
+  parts?: PlanPart[];
+  /** A need in sheets ("12 Blatt") against a pack that does not say its sheets: priced as one pack, the count could not be checked. */
+  unchecked?: boolean;
   /** Seen more than the age in the settings ago (see priceOld in src/shopPrices.ts). */
   old: boolean;
+}
+/** One kind of pack of a mixed buy: how many, which pack and product, what they cost. */
+export interface PlanPart {
+  pack: string;
+  packs: number;
+  price: number;
+  brand?: string;
+  product?: string;
+  offer: boolean;
+  from?: string;
+  until?: string;
+  earlier?: boolean;
+  aiNo?: boolean;
+  deposit?: number;
+  /** The price of this part is only valid with the retailer's app; a mix is app-only as soon as one part is. */
+  appOnly?: boolean;
+  seen?: string;
+  old?: boolean;
 }
 export interface PlanStore {
   id: string;
