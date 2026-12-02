@@ -7,6 +7,7 @@ import { fetchedRows, type StoreFetch } from "./fetchedRows";
 import { parseProductChoices, type ProductChoice } from "./productChoices";
 import { isContainer, sizeOf, splitWithSize } from "./containerSize";
 import { ingredientKey } from "./ingredientKey";
+import { baseUnit } from "./units";
 import { isSizedPieceUnit } from "./unitConversion";
 import type { Settings } from "./settings";
 import { parseAmount } from "./shopAmount";
@@ -32,6 +33,8 @@ function sizedItem(item: Item): Pick<Item, "name" | "amount" | "unit"> & { packO
   const q = splitWithSize(`${item.amount} ${item.unit} ${item.name}`, (u) => isContainer(u) || isSizedPieceUnit(u));
   const size = q.size ?? sizeOf(q.rest);
   const pack = size ? parseAmount(size) : null;
+  // A bracket of a cup or slice that is no weight or volume ("(2 cm)", "(3,5 %)") is a note: the line stays as it is.
+  if (!container && !(pack && !pack.loose && ["g", "ml"].includes(baseUnit(pack.unit)[0]))) return item;
   const name = q.rest.replace(SIZE_AT_END, "").trim() || item.name;
   if (pack && !pack.loose) {
     const sized = { name, amount: item.amount * pack.size, unit: pack.unit };

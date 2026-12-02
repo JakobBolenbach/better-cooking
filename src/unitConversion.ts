@@ -46,6 +46,35 @@ const PACK_KIND: Record<string, "one" | "count" | "least"> = {
   blatt: "least",
 };
 
+/** Herbs for which a price per bunch or pot may stand for a weight or volume (the size of the pack is not known): a fixed list, no other ingredient. */
+const HERBS = [
+  ...[
+    "petersilie",
+    "schnittlauch",
+    "basilikum",
+    "dill",
+    "koriander",
+    "minze",
+    "thymian",
+    "rosmarin",
+    "salbei",
+    "oregano",
+  ],
+  ...[
+    "majoran",
+    "estragon",
+    "kerbel",
+    "liebstöckel",
+    "zitronenmelisse",
+    "parsley",
+    "chives",
+    "basil",
+    "cilantro",
+    "coriander",
+  ],
+  ...["mint", "thyme", "rosemary", "sage", "marjoram", "tarragon", "chervil", "lovage", "lemon balm"],
+];
+
 const words = (key: string): string[] => key.split(" ").filter(Boolean);
 const lookup = (unit: string): string => singularUnit(unit.trim().replace(/\.$/, "")).toLowerCase();
 
@@ -78,6 +107,12 @@ const PIECE_UNITS: { units: string[]; stems: string[]; unit: "g" | "ml"; size: n
 /** A unit of a piece or pack with a typical size ("Becher", "Würfel", "stick"): a size written on the line ("(500 g)") has priority over the table. */
 export const isSizedPieceUnit = (unit?: string): boolean =>
   !!unit && PIECE_UNITS.some((e) => e.units.includes(lookup(unit)));
+
+/** The ingredient (its ingredientKey) is a herb of the fixed list: the word itself, not a part of another word ("dillgurke"). */
+export const isHerb = (key: string): boolean => {
+  const have = words(key);
+  return HERBS.some((h) => words(ingredientKey(h)).every((p) => have.includes(p)));
+};
 
 /** What a unit turns into: grams, millilitres, or packs (see PACK_KIND); null for a unit that is none of these (also g, ml and pieces). */
 export type Converted = { unit: "g" | "ml"; factor: number } | { pack: "one" | "count" | "least" } | null;

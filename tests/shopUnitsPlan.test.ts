@@ -1,7 +1,8 @@
 // Units in the plan (#238): spoons, cups, pinches and g against ml are priced as estimates, and the plan's need is never below the list.
 // Self-written notes and prices.
 import { describe, expect, it } from "vitest";
-import { planInput, runPlan } from "../src/shopPlanItems";
+import { bundle } from "../src/shopBundle";
+import { planInput, runPlan, shopItemsFromList } from "../src/shopPlanItems";
 import { planView } from "../src/shopPlanView";
 import { priceNeed } from "../src/shopPrices";
 
@@ -179,6 +180,44 @@ describe("bunches, sheets and units that cannot be converted", () => {
     // a firm amount against a pot of unknown size: one pack, marked as not checked
     const grams = plan("- [ ] 2 Zweige Thymian\n- [ ] 20 g Thymian\n", pot);
     expect(grams.line).toMatchObject({ packs: 1, price: 1.29, unchecked: true });
+  });
+
+  it("does not let a pack of unknown size beat an exact row, and only serves herbs", () => {
+    const row = (item: string, amount: string, price: string) =>
+      `${item} |  | ${price} | ${amount} |  |  | 2026-11-20 | manual`;
+    // a herb: the exact 25 g rows win over the pot at the same store
+    const basil = plan("- [ ] 50 g Basilikum\n", row("Basilikum", "1 Topf", "1.99"), row("Basilikum", "25 g", "1.29"));
+    expect(basil.line).toMatchObject({ packs: 2, price: 2.58 });
+    expect(basil.line?.unchecked).toBeUndefined();
+    // a herb without any checked row at the store: one pack, not checked
+    expect(plan("- [ ] 50 g Basilikum\n", row("Basilikum", "1 Topf", "1.99")).line).toMatchObject({
+      price: 1.99,
+      unchecked: true,
+    });
+    // another ingredient: a bunch never stands for a weight
+    const carrots = plan("- [ ] 1 kg Möhren\n", row("Möhren", "1 Bund", "1.49"), row("Möhren", "per kg", "1.99"));
+    expect(carrots.line).toMatchObject({ price: 1.99 });
+    expect(plan("- [ ] 1 kg Möhren\n", row("Möhren", "1 Bund", "1.49")).result.best?.missing).toHaveLength(1);
+  });
+
+  it("keeps bunches when another amount of the herb stands next to them", () => {
+    const bunch = "Petersilie |  | 0.89 | 1 Bund |  |  | 2026-11-20 | manual";
+    const items = (list: string, row: string) => plan(list, row).result.best?.stores.flatMap((s) => s.items) ?? [];
+    expect(items("- [ ] 3 Bund Petersilie\n- [ ] 20 g Petersilie\n", bunch).map((i) => i.packs)).toContain(3);
+    // spoons of the herb are covered by the bought bunches
+    expect(items("- [ ] 3 Bund Petersilie\n- [ ] 2 EL Petersilie\n", bunch)).toMatchObject([{ packs: 3, price: 2.67 }]);
+    // a fixed piece count does not displace a bunch: two needs
+    const onions = bundle([
+      { key: "fruhlingszwiebel", name: "Frühlingszwiebeln", amount: 1, unit: "Bund" },
+      { key: "fruhlingszwiebel", name: "Frühlingszwiebeln", amount: 2 },
+    ]);
+    expect(onions.map((o) => `${o.amount}${o.unit ?? ""}`).sort()).toEqual(["1Bund", "2"]);
+  });
+
+  it("reads a bracket of a cup or slice as a size only when it is a weight or volume", () => {
+    const keep = (line: string) => shopItemsFromList(line).map((i) => `${i.name}|${i.amount}|${i.unit}`);
+    expect(keep("- [ ] 2 Scheiben Ingwer (2 cm)\n")).toEqual(["Ingwer (2 cm)|2|Scheiben"]);
+    expect(keep("- [ ] 1 Becher Joghurt (3,5 %)\n")).toEqual(["Joghurt (3,5 %)|150|g"]);
   });
 
   it("uses a size written on the line before the table: 1 Becher Joghurt (500 g) + 200 g Joghurt", () => {

@@ -5,7 +5,7 @@
 import { cents } from "./money";
 import { amountKind } from "./shopBundle";
 import { estimatedGrams } from "./pieceWeights";
-import { convertUnit, gramsToMl, mlToGrams } from "./unitConversion";
+import { convertUnit, gramsToMl, isHerb, mlToGrams } from "./unitConversion";
 import { packCapacity, packsNeeded, parseAmount, priceForAmount, type Need, type PackPrice } from "./shopAmount";
 import type { PriceRow, PriceWish } from "./shopPrices";
 
@@ -78,12 +78,12 @@ function viaDensity(item: PriceWish, priced: PackPrice): PricedNeed | null {
 
 /**
  * A need in grams or millilitres against a pack of a herb counted in bunches or pots ("1 Topf"): the size of the pot is not known, so
- * one pack is the least and the amount is not checked. False for any other pack.
+ * one pack is the least and the amount is not checked. Only for a herb of the fixed list (isHerb); false for any other pack or ingredient.
  */
 function inHerbPack(item: PriceWish, pack: { unit?: string; loose?: boolean }): boolean {
   const kind = amountKind(item.amount, item.unit);
   const c = pack.loose ? null : convertUnit(pack.unit, item.key);
-  return (kind === "weight" || kind === "volume") && !!c && "pack" in c;
+  return (kind === "weight" || kind === "volume") && !!c && "pack" in c && isHerb(item.key);
 }
 
 /**
@@ -134,15 +134,17 @@ export function priceNeed(row: PriceRow, item: PriceWish, estimate = false): Pri
   if (sheets) return sheets;
   const packs = inPacks(item, row, !!pack.loose);
   if (packs) return packs;
-  if (inHerbPack(item, pack)) return { price: cents(row.price), packs: 1, unchecked: true };
+  // Only after the checked rows of the store (the first pass of usablePrices): a pack of unknown size never beats an exact row.
   if (!estimate) return null;
   const dense = viaDensity(item, priced);
   if (dense) return dense;
   const grams = estimatedGrams(item);
   const r = grams === undefined ? null : priceIn(priced, { amount: grams, unit: "g" });
-  return r === null || grams === undefined
-    ? inPieces(item, priced)
-    : { ...r, estimated: grams, need: { amount: grams, unit: "g" } };
+  const est =
+    r === null || grams === undefined
+      ? inPieces(item, priced)
+      : { ...r, estimated: grams, need: { amount: grams, unit: "g" } };
+  return est ?? (inHerbPack(item, pack) ? { price: cents(row.price), packs: 1, unchecked: true } : null);
 }
 
 /** EUR for what the item needs from a row, rounded to cents (no piece weights); null: no usable price. */

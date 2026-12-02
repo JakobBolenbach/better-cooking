@@ -5,7 +5,7 @@ import { estimatedGrams } from "./pieceWeights";
 import { countUnit } from "./shopAmount";
 import type { ShopItem } from "./shopPlanTypes";
 import { baseUnit } from "./units";
-import { convertUnit, gramsToMl, mlToGrams } from "./unitConversion";
+import { convertUnit, gramsToMl, isHerb, mlToGrams } from "./unitConversion";
 
 type Kind = "weight" | "volume" | "count" | "other" | "none";
 const KINDS: Record<string, Kind> = { g: "weight", ml: "volume", "": "count" };
@@ -68,10 +68,11 @@ const rounded = (it: ShopItem): ShopItem =>
     : { ...it, amount: round2(it.amount), convertedPart: round2(it.convertedPart) };
 
 /**
- * The herb units of one ingredient ("2 Zweige", "1 Bund", "1 Topf", "6 Blatt") mean at least one pack and are covered by any pack of the
- * herb. Rows with a firm amount (grams, millilitres, pieces, another unit) are bought anyway, so the herb rows give way to them. Without
- * one, the herb rows are one need: bunches and pots count as packs, else sheets, else a sprig is one pack; spoons of the herb give way
- * to them (a pack of the herb holds them). So "1 Bund" and "2 EL gehackt" stay one item, which a "1 Bund" or "1 Topf" row can price.
+ * The size-less units of one ingredient: bunches and pots ("3 Bund", "1 Topf") are whole packs and always count, added up; they are never
+ * displaced by another amount ("3 Bund" and "20 g" of a herb are at least three packs; "1 Bund" and "2 Frühlingszwiebeln" are two needs).
+ * A sprig, a handful or a sheet is only "at least one pack": it gives way to a bunch or pot and to any firm amount (bought anyway), and
+ * without one it stays one need (sheets as a count, else a sprig). Spoons and the like of a herb (a fixed list, isHerb) are covered by a
+ * bunch, pot, sheet or sprig that is bought anyway; for any other ingredient they add up as usual.
  */
 function settleHerbs(all: Converted[]): Converted[] {
   const out = new Map<Converted, Converted>();
@@ -79,15 +80,21 @@ function settleHerbs(all: Converted[]): Converted[] {
     const group = all.filter((c) => !!c.row.packOnly === packOnly);
     const herbs = group.filter((c) => c.herb);
     const rest = group.filter((c) => !c.herb);
-    if (!herbs.length || rest.some((c) => c.amount !== undefined && !c.estimated)) {
-      for (const c of rest) out.set(c, c);
-      continue;
-    }
-    const pick = (kind: string) => herbs.filter((c) => c.herb === kind);
-    const sized = pick("count").length ? pick("count") : pick("least");
-    const amount = sized.reduce((sum, c) => sum + (c.amount ?? 0), 0);
-    for (const c of rest) if (c.amount === undefined) out.set(c, c);
-    out.set(sized[0] ?? herbs[0], sized.length ? { ...sized[0], amount } : herbs[0]);
+    const counts = herbs.filter((c) => c.herb === "count");
+    const weak = herbs.filter((c) => c.herb !== "count");
+    const firm = rest.some((c) => c.amount !== undefined && !c.estimated);
+    const spoons = isHerb(group[0]?.row.key ?? "");
+    const weakGone = counts.length > 0 || (spoons ? firm : rest.some((c) => c.amount !== undefined));
+    const keep = weakGone
+      ? []
+      : weak.filter((c) => c.herb === "least").length
+        ? weak.filter((c) => c.herb === "least")
+        : weak;
+    const bought = counts.length > 0 || keep.length > 0;
+    for (const c of rest) if (!(spoons && !firm && bought && c.estimated)) out.set(c, c);
+    const sum = (list: Converted[]) => ({ ...list[0], amount: list.reduce((n, c) => n + (c.amount ?? 0), 0) });
+    if (counts.length) out.set(counts[0], sum(counts));
+    if (keep.length) out.set(keep[0], keep[0].herb === "least" ? sum(keep) : keep[0]);
   }
   return all.filter((c) => out.has(c)).map((c) => out.get(c) as Converted);
 }
@@ -98,9 +105,10 @@ const withoutAmount = ({ amount: _a, unit: _u, ...rest }: ShopItem): ShopItem =>
  * The rows of one ingredient as items. Every row with an amount counts: spoons, cups, pinches and imperial units become grams or
  * millilitres as estimates (src/unitConversion.ts), weight and volume add up in one unit (a row of the other kind goes through the
  * density), amounts in pieces add up as pieces. Pieces and packs with a typical size for the ingredient (Würfel Hefe, stick butter, Becher Sahne) are converted
- * too. A unit with no size for the ingredient (Bund, Blatt, Päckchen Puddingpulver) stays an item
- * of its own, as a need of its own kind, and is never dropped. Only a row without amount, and a herb unit without a size (a sprig, a handful: "at least one
- * pack"), give way to any row with an amount, because that takes at least one pack anyway. Pieces with a piece weight join the
+ * too. A unit with no size for the ingredient (Bund, Topf, Blatt, Päckchen Puddingpulver) stays an item of its own, as a need of its own
+ * kind. Bunches and pots add up and are never displaced; a sprig, a handful or a sheet (herb units, "at least one pack") give way to a
+ * bunch or pot and to any amount, and the spoons of a herb are covered by a bunch, pot, sheet or sprig (see settleHerbs). A row without
+ * amount gives way to any row with an amount. Pieces with a piece weight join the
  * weight item (see mergePieces).
  */
 export function bundle(rows: ShopItem[]): ShopItem[] {
