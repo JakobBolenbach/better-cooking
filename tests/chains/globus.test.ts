@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createGlobus, globus } from "../../src/chains/globus";
 import { euro, flyerUnitPrice, parseMarketId, suggestUnitPrice } from "../../src/chains/globusData";
 import { findGlobusMarkets, joinStores, parseCodes, parseStoreList } from "../../src/chains/globusMarkets";
-import { FetchFailure, type Market } from "../../src/chains/types";
+import { FetchFailure, PageChanged, type Market } from "../../src/chains/types";
 import { fakeGet } from "./fakeGet";
 import { CODES, marketsPage, normalFlyer, STORES, storeList, suggest } from "./globusFixtures";
 
@@ -97,7 +97,7 @@ describe("markets", () => {
       "https://produkte.globus.de/netformic/markets/list": storeList(STORES),
     };
     const find = async (q: { zip?: string; town?: string }) =>
-      (await findGlobusMarkets(q, fakeGet(pages, "").get)).map((m) => m.town);
+      (await findGlobusMarkets(q, fakeGet(pages, "").get)).markets.map((m) => m.town);
     expect(await find({ zip: "44100" })).toEqual(["Musterstadt", "Beispieldorf-Nord"]);
     expect(await find({ town: "MUSTERSTADT" })).toEqual(["Musterstadt"]);
     expect(await find({ zip: "99999" })).toEqual([]);
@@ -114,15 +114,17 @@ describe("markets", () => {
       "",
     );
     const found = await findGlobusMarkets({ zip: "44100" }, get);
-    expect(found.map((m) => m.id)[0]).toBe("mus/musterstadt");
+    expect(found.markets.map((m) => m.id)[0]).toBe("mus/musterstadt");
     expect(calls.map((c) => c.url)).toEqual([
       "https://www.globus.de/maerkte.php",
       "https://produkte.globus.de/netformic/markets/list",
     ]);
   });
 
-  it("gives no stores for a page that is not there and lets a refusal through", async () => {
-    expect(await findGlobusMarkets({}, fakeGet({}, "").get)).toEqual([]);
+  it("is changed for a page that is not there or has no stores, and lets a refusal through", async () => {
+    await expect(findGlobusMarkets({}, fakeGet({}, "").get)).rejects.toBeInstanceOf(PageChanged);
+    const noList = fakeGet({ "https://www.globus.de/maerkte.php": marketsPage(CODES) }, "").get;
+    await expect(findGlobusMarkets({}, noList)).rejects.toBeInstanceOf(PageChanged);
     const blocked = fakeGet({ "https://www.globus.de/maerkte.php": new FetchFailure("blocked", "403") }, "").get;
     await expect(findGlobusMarkets({}, blocked)).rejects.toMatchObject({ kind: "blocked" });
   });
@@ -177,12 +179,29 @@ describe("the chain", () => {
     const out = await chain.fetchRegular!(MARKET, want, same.get, "2026-12-08");
     expect(flyerCalls(same.calls)).toBe(0);
     expect(out.products).toEqual([]);
-    expect(out.pages).toEqual({ haferflocken: "/musterstadt/vorrat/9001/beispiel" });
+    expect(out.misses).toEqual([]);
     const nextDay = fakeGet(table, "");
     await chain.fetchRegular!(MARKET, want, nextDay.get, "2026-12-09");
     expect(flyerCalls(nextDay.calls)).toBe(1);
     const otherStore = fakeGet(table, "");
     await chain.fetchRegular!({ ...MARKET, id: "bei/beispieldorf" }, want, otherStore.get, "2026-12-08");
     expect(flyerCalls(otherStore.calls)).toBe(1);
+  });
+
+  it("does not hand on rows of a flyer that does not cover the day (last or next week's)", async () => {
+    const table = {
+      "https://www.globus.de/faltblatt_online/aktuelle_woche/mus/pageitems.json": normalFlyer(),
+      "https://produkte.globus.de/musterstadt/suggest?search=Haferflocken": suggest([
+        { id: "9001", name: "Beispiel-Haferflocken, 500 g", price: "1,29 €" },
+      ]),
+    };
+    const want = [{ key: "haferflocken", name: "Haferflocken", unit: "g" }];
+    const chain = createGlobus();
+    // Sunday: the file ends Saturday, the offers are last week's.
+    expect((await chain.fetchOffers(MARKET, fakeGet(table, "").get, "2026-12-13")).note).toContain("last week's");
+    const later = fakeGet(table, "");
+    await chain.fetchRegular!(MARKET, want, later.get, "2026-12-13");
+    expect(later.calls.filter((c) => c.url.includes("pageitems"))).toHaveLength(1);
+    expect(later.calls.filter((c) => c.url.includes("suggest"))).toHaveLength(0);
   });
 });

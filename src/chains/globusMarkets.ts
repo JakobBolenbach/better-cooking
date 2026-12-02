@@ -8,7 +8,7 @@
 
 import { searchMarkets } from "../marketSearch";
 import { ORIGIN_PRODUKTE, ORIGIN_WWW, text } from "./globusData";
-import type { Get, Market } from "./types";
+import { PageChanged, type Get, type Market, type MarketSearch } from "./types";
 
 export const MARKETS_PAGE = "/maerkte.php";
 export const MARKET_LIST_PAGE = "/netformic/markets/list";
@@ -70,11 +70,16 @@ export function joinStores(listed: ListedStore[], codes: Map<string, string>): M
   return out;
 }
 
-/** Two requests: the flyer codes and the store list; the shared search (src/marketSearch.ts) picks at most ten. An unreadable page gives no stores. */
-export async function findGlobusMarkets(query: { zip?: string; town?: string }, get: Get): Promise<Market[]> {
+/**
+ * Two requests: the flyer codes and the store list; the shared search (src/marketSearch.ts) picks at most ten. A page that is not there or
+ * has no stores (the layout changed) throws `PageChanged`; only a query that fits no store gives an empty list.
+ */
+export async function findGlobusMarkets(query: { zip?: string; town?: string }, get: Get): Promise<MarketSearch> {
   const codes = await get(`${ORIGIN_WWW}${MARKETS_PAGE}`);
-  if (codes.status !== 200) return [];
+  const found = codes.status === 200 ? parseCodes(codes.text) : new Map<string, string>();
+  if (!found.size) throw new PageChanged("Globus: the store page has no flyer codes.");
   const list = await get(`${ORIGIN_PRODUKTE}${MARKET_LIST_PAGE}`);
-  if (list.status !== 200) return [];
-  return searchMarkets(joinStores(parseStoreList(list.text), parseCodes(codes.text)), query);
+  const stores = list.status === 200 ? parseStoreList(list.text) : [];
+  if (!stores.length) throw new PageChanged("Globus: the store list has no stores.");
+  return searchMarkets(joinStores(stores, found), query);
 }

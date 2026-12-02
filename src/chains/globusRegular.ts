@@ -2,20 +2,23 @@
 // produkte.globus.de/<slug>/suggest?search=<item>, one request per list item, answers an HTML fragment with up to ten products of that store
 // (name, price, unit price "(19,95 € / 1 kg)", and a hidden JSON with the article number and the category path). The fragment says nothing
 // about offers, so a price may be an offer price of the day. The store's flyer is therefore read too (the offers just fetched, handed in by
-// the chain, else one request for the file): a product that is on the flyer today (same article number, or the same price with a shared
-// word in the name) gives no regular row; its page goes to `pages` instead, as Aldi Nord does. Only the search words go out (the item's
-// name without bracketed text), nothing else. The products are matched against the item by `productMatch`; at most three per item.
+// the chain, else one request for the file, read and checked by `readFlyer` as for the offers, before any search): a product that is on the
+// flyer today (same article number, or the same price with a shared word in the name) gives no regular row; the item is then neither found
+// nor a miss and is searched again next time. Only the search words go out (the item's name without bracketed text), nothing else. The
+// products are matched against the item by `productMatch`; at most three per item, each row carries its `page` (the caller keeps no map).
+// Stored pages (`WantedItem.pages`) are not read: a suggest answer is smaller than a product page.
 // A fragment is readable only with at least one product block that yields a product, or with the "no result" line; anything else (a
 // maintenance page, or the container with renamed product classes) is unreadable, and with none readable the layout has changed.
 // Product pages are never read, images are dropped. Tests: tests/chains/globusRegular.test.ts.
 
 import { failedOutcome } from "../fetchStatus";
+import { changed } from "./offerWeek";
 import { matchProducts, TOP_PER_STORE } from "../productMatch";
 import { readPackText } from "../packText";
 import { foldName } from "../shopPrices";
 import { asRecord, MAX_TITLE, plausiblePrice } from "./common";
-import { euro, idText, ORIGIN_PRODUKTE, ORIGIN_WWW, parseMarketId, suggestUnitPrice, text } from "./globusData";
-import { flyerState, OFFERS_PATH, parseOffers, weekRanges } from "./globusOffers";
+import { euro, idText, ORIGIN_PRODUKTE, parseMarketId, suggestUnitPrice, text } from "./globusData";
+import { type Flyer, flyerState, readFlyer, weekRanges } from "./globusOffers";
 import type { ChainOutcome, FetchedProduct, Get, Market, WantedItem } from "./types";
 
 const MAX_PRODUCTS = 12;
@@ -107,15 +110,88 @@ export function onFlyer(product: FetchedProduct, flyer: FetchedProduct[], today:
   );
 }
 
-const changed = (urls: string[], note: string): ChainOutcome => ({ status: "changed", products: [], urls, note });
+/** What one run has collected. */
+interface Run {
+  urls: string[];
+  products: Map<string, FetchedProduct>;
+  misses: string[];
+  /** Fitting products that are on the flyer today. */
+  onOffer: number;
+  /** Search answers that were not a suggest fragment, and how many were. */
+  unreadable: number;
+  parsed: number;
+}
+
+const gone = "Globus: the product search has no product list.";
+
+/** One list item: the search, the match, the flyer check. Returns an outcome only when the run ends (`changed`). */
+async function searchItem(
+  item: WantedItem,
+  slug: string,
+  get: Get,
+  run: Run,
+  flyer: FetchedProduct[],
+  today: string,
+): Promise<ChainOutcome | undefined> {
+  const term = searchTerm(item.name);
+  if (!term) {
+    run.misses.push(item.key);
+    return undefined;
+  }
+  const url = `${ORIGIN_PRODUKTE}/${slug}/suggest?search=${encodeURIComponent(term)}`;
+  run.urls.push(url);
+  const res = await get(url);
+  const found = res.status === 200 ? parseSuggest(res.text) : null;
+  if (!found) {
+    run.unreadable++;
+    return run.unreadable >= UNREADABLE_LIMIT && !run.parsed ? changed(run.urls, gone) : undefined;
+  }
+  run.parsed++;
+  const fits = matchProducts(item.name, found, TOP_PER_STORE, { unit: item.unit }).slice(0, TOP_PER_STORE);
+  if (!fits.length) {
+    run.misses.push(item.key);
+    return undefined;
+  }
+  const regular = fits.filter((f) => !onFlyer(f.product, flyer, today));
+  run.onOffer += fits.length - regular.length;
+  for (const f of regular) if (!run.products.has(f.product.id)) run.products.set(f.product.id, f.product);
+  return undefined;
+}
+
+/** The flyer of the day: the offers handed in when they are this week's, else the checked file (one request); or the outcome that ends the run. */
+async function flyerOf(
+  code: string,
+  get: Get,
+  today: string,
+  run: Run,
+  offers?: FetchedProduct[],
+): Promise<Flyer | ChainOutcome> {
+  const state = offers ? flyerState(weekRanges(offers), today) : undefined;
+  if (offers && state && state.state === "current") return { rows: offers, flyer: state };
+  return readFlyer(code, get, today, run.urls);
+}
+
+function finish(run: Run): ChainOutcome {
+  const notes = [
+    run.onOffer ? `${run.onOffer} product(s) are on this week's flyer, so no regular price was taken.` : "",
+    run.unreadable ? `${run.unreadable} search answer(s) could not be read.` : "",
+  ].filter(Boolean);
+  return {
+    status: run.unreadable ? "partial" : "ok",
+    products: [...run.products.values()],
+    urls: run.urls,
+    misses: run.misses,
+    ...(notes.length ? { note: `Globus: ${notes.join(" ")}` } : {}),
+  };
+}
 
 /**
  * Regular prices for the wanted items, one suggest request per item. `offers` are the store's flyer rows if the caller has them from the
- * same day; without them the flyer is read once, when the first product fits. A flyer that is not there, cannot be
- * read or is older than the weekend gap ends the run as `changed` (as for the offers; nothing is written). On a Sunday or Monday morning the
- * file still is last week's: the items found are neither a miss nor a regular row, they wait for the new flyer. `products`, `misses`, `items` and `pages` come back for `ok` and for `partial`
- * (limit, cancel, unreadable answers); every other status has none (types.ts). A stored product page (`WantedItem.page`) is not used: a
- * suggest answer is smaller than a product page.
+ * same day and this week; without them the flyer is read before the first search. A flyer that is not there, cannot be read or is
+ * not understood ends the run as `changed` (as for the offers; nothing is written). When the file is last week's (Sunday, Monday morning)
+ * or already next week's, the suggest may show the other week's offer prices: the run then ends `ok` without a search, rows or misses, with a
+ * note, and the items are asked for again on the next run. `products` and `misses` come back for `ok` and `partial` (limit, cancel,
+ * unreadable answers); every other status has none (types.ts).
  */
 export async function fetchGlobusRegular(
   market: Market | null,
@@ -126,100 +202,28 @@ export async function fetchGlobusRegular(
 ): Promise<ChainOutcome> {
   const id = parseMarketId(market?.id);
   if (!id) return { status: "error", products: [], urls: [], note: "Globus: no valid store (market) was chosen." };
-  const urls: string[] = [];
-  const products = new Map<string, FetchedProduct>();
-  const misses: string[] = [];
-  const items: Record<string, string[]> = {};
-  const pages: Record<string, string> = {};
-  let flyer = offers;
-  let held = 0;
-  let parsed = 0;
-  let unreadable = 0;
-  let onOffer = 0;
-  const fail = (e: unknown): ChainOutcome => {
-    const failed = failedOutcome(e, urls);
-    return failed.status === "partial" ? { ...failed, products: [...products.values()], misses, items, pages } : failed;
-  };
-  // The flyer of the store, read once: its rows and whether it is this week's ("current"), last week's before the new file ("gap"), or
-  // neither ("stale"). A file that is not there or not readable is null (the same `changed` as for the offers).
-  const flyerRows = async (): Promise<{ rows: FetchedProduct[]; state: string } | null> => {
-    if (!flyer) {
-      const url = `${ORIGIN_WWW}${OFFERS_PATH(id.code)}`;
-      urls.push(url);
-      const res = await get(url);
-      const read = res.status === 200 ? parseOffers(res.text) : null;
-      if (!read) return null;
-      flyer = read.products;
-    }
-    return { rows: flyer, state: flyerState(weekRanges(flyer), today).state };
-  };
+  const run: Run = { urls: [], products: new Map(), misses: [], onOffer: 0, unreadable: 0, parsed: 0 };
   try {
+    const read = await flyerOf(id.code, get, today, run, offers);
+    if (!("flyer" in read)) return read;
+    if (read.flyer.state !== "current")
+      return {
+        status: "ok",
+        products: [],
+        urls: run.urls,
+        misses: [],
+        note: "Globus: the flyer is not this week's yet or already next week's, so offer prices cannot be told from regular ones; asked again next time.",
+      };
     for (const item of wanted) {
-      const term = searchTerm(item.name);
-      if (!term) {
-        misses.push(item.key);
-        continue;
-      }
-      const url = `${ORIGIN_PRODUKTE}/${id.slug}/suggest?search=${encodeURIComponent(term)}`;
-      urls.push(url);
-      const res = await get(url);
-      const found = res.status === 200 ? parseSuggest(res.text) : null;
-      if (!found) {
-        unreadable++;
-        if (unreadable >= UNREADABLE_LIMIT && !parsed)
-          return changed(urls, "Globus: the product search has no product list.");
-        continue;
-      }
-      parsed++;
-      const fits = matchProducts(item.name, found, TOP_PER_STORE, { unit: item.unit }).slice(0, TOP_PER_STORE);
-      if (!fits.length) {
-        misses.push(item.key);
-        continue;
-      }
-      const read = await flyerRows();
-      if (!read)
-        return changed(
-          urls,
-          "Globus: the flyer file is missing or has no pages, so offer prices cannot be told from regular ones.",
-        );
-      if (read.state === "stale")
-        return changed(
-          urls,
-          "Globus: no offer of the flyer covers today, so offer prices cannot be told from regular ones.",
-        );
-      if (read.state === "gap") {
-        // Last week's file (Sunday, Monday morning): the suggest may already show the new week's offer prices, so none is taken as regular.
-        held++;
-        continue;
-      }
-      const regular = fits.filter((f) => !onFlyer(f.product, read.rows, today));
-      onOffer += fits.length - regular.length;
-      if (!regular.length) {
-        const page = fits.find((f) => f.product.page)?.product.page;
-        if (page) pages[item.key] = page;
-        continue;
-      }
-      items[item.key] = [...new Set(regular.map((f) => f.product.id))];
-      for (const f of regular) if (!products.has(f.product.id)) products.set(f.product.id, f.product);
+      const stop = await searchItem(item, id.slug, get, run, read.rows, today);
+      if (stop) return stop;
     }
   } catch (e) {
-    return fail(e);
+    const failed = failedOutcome(e, run.urls);
+    return failed.status === "partial"
+      ? { ...failed, products: [...run.products.values()], misses: run.misses }
+      : failed;
   }
-  if (!parsed && unreadable) return changed(urls, "Globus: the product search has no product list.");
-  const notes = [
-    onOffer ? `${onOffer} product(s) are on this week's flyer, so no regular price was taken.` : "",
-    held
-      ? `${held} item(s) wait until the new flyer is published (it was not yet, so offer prices cannot be told from regular ones).`
-      : "",
-    unreadable ? `${unreadable} search answer(s) could not be read.` : "",
-  ].filter(Boolean);
-  return {
-    status: unreadable ? "partial" : "ok",
-    products: [...products.values()],
-    urls,
-    misses,
-    items,
-    pages,
-    ...(notes.length ? { note: `Globus: ${notes.join(" ")}` } : {}),
-  };
+  if (!run.parsed && run.unreadable) return changed(run.urls, gone);
+  return finish(run);
 }

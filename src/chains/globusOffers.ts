@@ -5,12 +5,17 @@
 // addresses of the file are dropped. A "statt" price that carries an asterisk is the manufacturer's suggested price (the flyer's footnote)
 // and is never taken as an earlier price. Articles of non-food pages (toys, drugstore, kitchenware ...) and "ab" prices (from-prices of
 // variants) are dropped. A row without two real days counts as unreadable (it would be an offer that never ends). The week is only taken
-// from the days of the rows, never a guessed Monday to Sunday. The flyer runs Monday to Saturday, so on a Sunday and on a Monday morning
-// before the new file the rows end one or two days ago: that is `ok` with last week's rows and a note (`flyerState` "gap", not `changed`,
-// which would lock the fetch for 7 days). A file older than that, or one whose dates are not understood, is `changed`; so is a 404. The flyer for next week is shown from Thursday under a folder name that is not known, so
-// there is no preview. Parsers are pure; the fetch is the injected `get`. Tests: tests/chains/globusOffers.test.ts.
+// from the days of the rows, never a guessed Monday to Sunday. The flyer runs Monday to Saturday and the file is switched at some point
+// around the weekend, so `flyerState` knows four states and only the last is `changed` (which would lock the fetch for 7 days): "current"
+// (a row covers today), "gap" (the file ended one or two days ago: `ok` with last week's rows and a note, the offer week is last week so the
+// fetch does not count as fresh and one more try is allowed), "upcoming" (the file already holds next week, switched on Saturday evening or
+// Sunday: `ok`, the rows are marked `preview` and never make the offers fresh) and "stale" (older than the grace, nothing readable, or a start
+// more than a week away). A 404, an empty file and too many implausible prices are `changed` too. `readFlyer` is the one read and check
+// of the file for the offers and for the regular prices. The flyer for next week is shown from Thursday under a folder name that is not
+// known, so there is no preview before the switch. Parsers are pure; the fetch is the injected `get`. Tests: tests/chains/globusOffers.test.ts.
 
 import { failedOutcome, implausibleShare } from "../fetchStatus";
+import { addDays, changed } from "./offerWeek";
 import { asRecord, isoDay, MAX_SIZE_TEXT, MAX_TITLE, plausiblePrice } from "./common";
 import { euro, flyerUnitPrice, idText, ORIGIN_WWW, parseMarketId, text } from "./globusData";
 import type { ChainOutcome, FetchedProduct, Get, Market } from "./types";
@@ -62,10 +67,6 @@ function offerRow(a: Record<string, unknown>, category: string): FetchedProduct 
   };
 }
 
-const DAY_MS = 86_400_000;
-const spanDays = (r: { from: string; until: string }): number =>
-  (Date.parse(`${r.until}T00:00:00Z`) - Date.parse(`${r.from}T00:00:00Z`)) / DAY_MS;
-
 /**
  * The offers of one store's `pageitems.json` (the text), or null when it is not the expected JSON (`pages` is missing). An article that
  * appears on several pages keeps its first food row; one that is only on non-food pages is dropped.
@@ -108,7 +109,7 @@ export function parseOffers(json: string): ParsedOffers | null {
 export function weekRanges(rows: FetchedProduct[]): { from: string; until: string }[] {
   const ranges: { from: string; until: string }[] = [];
   for (const r of rows)
-    if (r.from && r.until && spanDays({ from: r.from, until: r.until }) <= 8)
+    if (r.from && r.until && r.until <= addDays(r.from, 8))
       if (!ranges.some((x) => x.from === r.from && x.until === r.until)) ranges.push({ from: r.from, until: r.until });
   return ranges;
 }
@@ -130,60 +131,99 @@ export function currentWeek(
   };
 }
 
-/** Days after the last day of the flyer (Monday to Saturday) for which its file still counts as the current week's: Sunday and Monday morning. */
+/** Days after the last day of the flyer (Monday to Saturday) for which its file still counts as last week's: Sunday and Monday morning. */
 export const WEEKEND_GRACE_DAYS = 2;
+/** Days ahead for which a file that starts in the future counts as next week's flyer. */
+export const UPCOMING_DAYS = 7;
+
+type Week = { from: string; until: string };
 
 export type FlyerState =
   /** A row covers today: the file is this week's. */
-  | { state: "current"; week: { from: string; until: string } }
+  | { state: "current"; week: Week }
   /** No row covers today, but the file's last day is at most `WEEKEND_GRACE_DAYS` ago: last week's file before the new one is published. */
-  | { state: "gap"; week: { from: string; until: string } }
-  /** Anything else (older file, a changed date format, a day that is not a day): the layout counts as changed. */
+  | { state: "gap"; week: Week }
+  /** The file starts after today (switched on Saturday evening or Sunday): next week's flyer. */
+  | { state: "upcoming"; week: Week }
+  /** Older than the grace, a start far ahead, or no day at all: the file is not understood as a flyer of this time. */
   | { state: "stale" };
 
-/** Tells this week's file from last week's (Sunday, Monday morning) and from a file whose dates are not understood. */
-export function flyerState(ranges: { from: string; until: string }[], today: string): FlyerState {
+const span = (ranges: Week[]): Week => ({
+  from: ranges.reduce((a, r) => (r.from < a ? r.from : a), ranges[0].from),
+  until: ranges.reduce((a, r) => (r.until > a ? r.until : a), ranges[0].until),
+});
+
+/**
+ * Tells this week's file from last week's (Sunday, Monday morning), from next week's (switched before Monday) and from one that is
+ * not understood. Only `stale` is a changed layout; a holiday week with a shorter range is `current` on every day it covers.
+ */
+export function flyerState(ranges: Week[], today: string): FlyerState {
   const week = currentWeek(ranges, today);
   if (week) return { state: "current", week };
   const day = isoDay(today);
   if (!day || !ranges.length) return { state: "stale" };
+  const ahead = ranges.filter((r) => r.from > day);
+  if (ahead.length) {
+    const first = ahead.reduce((a, r) => (r.from < a ? r.from : a), ahead[0].from);
+    return first <= addDays(day, UPCOMING_DAYS) ? { state: "upcoming", week: span(ahead) } : { state: "stale" };
+  }
   const last = ranges.reduce((a, r) => (r.until > a ? r.until : a), ranges[0].until);
-  const ago = (Date.parse(`${day}T00:00:00Z`) - Date.parse(`${last}T00:00:00Z`)) / DAY_MS;
-  if (ago < 1 || ago > WEEKEND_GRACE_DAYS) return { state: "stale" };
-  const mine = ranges.filter((r) => r.until === last);
-  return { state: "gap", week: { from: mine.reduce((a, r) => (r.from < a ? r.from : a), mine[0].from), until: last } };
+  if (addDays(last, WEEKEND_GRACE_DAYS) < day) return { state: "stale" };
+  return { state: "gap", week: span(ranges.filter((r) => r.until === last)) };
 }
 
-const changed = (urls: string[], note: string): ChainOutcome => ({ status: "changed", products: [], urls, note });
+export interface Flyer {
+  /** The food rows of the file (all days, before the week filter). */
+  rows: FetchedProduct[];
+  flyer: Exclude<FlyerState, { state: "stale" }>;
+}
+
+/**
+ * Reads and checks one store's flyer file, for the offers and for the regular prices alike: a file that is not there (404), has no pages,
+ * no food offers, too many implausible prices or a state `stale` gives the `changed` outcome instead. A failed request throws.
+ */
+export async function readFlyer(code: string, get: Get, today: string, urls: string[]): Promise<Flyer | ChainOutcome> {
+  const url = `${ORIGIN_WWW}${OFFERS_PATH(code)}`;
+  urls.push(url);
+  const res = await get(url);
+  if (res.status !== 200) return changed(urls, "Globus: the flyer of this store is not published.");
+  const read = parseOffers(res.text);
+  if (!read) return changed(urls, "Globus: the flyer file has no pages (pageitems.json).");
+  if (!read.products.length) return changed(urls, "Globus: the flyer has no food offers.");
+  const bad = implausibleShare(read.implausible, read.implausible + read.products.length);
+  if (bad) return changed(urls, `Globus: ${bad}`);
+  const flyer = flyerState(read.ranges, today);
+  if (flyer.state === "stale")
+    return changed(
+      urls,
+      "Globus: no offer of the flyer is for this week or the next (an old file, or the dates changed).",
+    );
+  return { rows: read.products, flyer };
+}
+
+const flyerNote = (flyer: Flyer["flyer"]): string | undefined =>
+  flyer.state === "gap"
+    ? `Globus: this is last week's flyer (until ${flyer.week.until}); the new one is not published yet.`
+    : flyer.state === "upcoming"
+      ? `Globus: the flyer already is next week's (from ${flyer.week.from}).`
+      : undefined;
 
 /** The offers of the market's store: one request. A market id of another shape is refused before any address is built. */
 export async function fetchGlobusOffers(market: Market | null, get: Get, today: string): Promise<ChainOutcome> {
   const id = parseMarketId(market?.id);
   if (!id) return { status: "error", products: [], urls: [], note: "Globus: no valid store (market) was chosen." };
-  const url = `${ORIGIN_WWW}${OFFERS_PATH(id.code)}`;
-  let read: ParsedOffers | null;
+  const urls: string[] = [];
+  let read: Flyer | ChainOutcome;
   try {
-    const res = await get(url);
-    if (res.status !== 200) return changed([url], "Globus: the flyer of this store is not published.");
-    read = parseOffers(res.text);
+    read = await readFlyer(id.code, get, today, urls);
   } catch (e) {
-    return failedOutcome(e, [url]);
+    return failedOutcome(e, urls);
   }
-  if (!read) return changed([url], "Globus: the flyer file has no pages (pageitems.json).");
-  if (!read.products.length) return changed([url], "Globus: the flyer has no food offers.");
-  const bad = implausibleShare(read.implausible, read.implausible + read.products.length);
-  if (bad) return changed([url], `Globus: ${bad}`);
-  const flyer = flyerState(read.ranges, today);
-  if (flyer.state === "stale")
-    return changed([url], "Globus: no offer of the flyer covers today (an old file, or the dates changed).");
-  const week = flyer.week;
+  if (!("flyer" in read)) return read;
+  const week = read.flyer.week;
   // Every row must overlap the week (the note's invariant): a row that ended before it is not part of this week.
-  const products = read.products.filter(
-    (r) => r.until !== undefined && r.until >= week.from && (r.from ?? "") <= week.until,
-  );
-  const note =
-    flyer.state === "gap"
-      ? `Globus: this is last week's flyer (until ${week.until}); the new one is not published yet.`
-      : undefined;
-  return { status: "ok", products, urls: [url], week, ...(note ? { note } : {}) };
+  const kept = read.rows.filter((r) => r.until !== undefined && r.until >= week.from && (r.from ?? "") <= week.until);
+  const products = read.flyer.state === "upcoming" ? kept.map((r) => ({ ...r, preview: true })) : kept;
+  const note = flyerNote(read.flyer);
+  return { status: "ok", products, urls, week, ...(note ? { note } : {}) };
 }

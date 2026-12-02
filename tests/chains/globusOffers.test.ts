@@ -146,14 +146,22 @@ describe("currentWeek", () => {
 
 describe("flyerState", () => {
   const r = [{ from: "2026-11-30", until: "2026-12-05" }];
-  it("is current inside the week, gap on Sunday and Monday, stale before, later or without a day", () => {
+  it("is current inside the week, gap on the two days after it, upcoming before it, stale only when old or not understood", () => {
     expect(flyerState(r, "2026-12-05").state).toBe("current");
     expect(flyerState(r, "2026-12-06")).toEqual({ state: "gap", week: r[0] });
     expect(flyerState(r, "2026-12-07").state).toBe("gap");
     expect(flyerState(r, "2026-12-08").state).toBe("stale");
-    expect(flyerState(r, "2026-11-29").state).toBe("stale");
+    expect(flyerState(r, "2026-11-29")).toEqual({ state: "upcoming", week: r[0] });
+    expect(flyerState(r, "2026-11-23").state).toBe("upcoming");
+    expect(flyerState(r, "2026-11-20").state).toBe("stale");
     expect(flyerState(r, "x").state).toBe("stale");
     expect(flyerState([], "2026-12-06").state).toBe("stale");
+  });
+
+  it("takes a shorter holiday week as current on every day it covers", () => {
+    const holiday = [{ from: "2026-12-21", until: "2026-12-24" }];
+    expect(flyerState(holiday, "2026-12-24").state).toBe("current");
+    expect(flyerState(holiday, "2026-12-26").state).toBe("gap");
   });
 });
 
@@ -219,6 +227,17 @@ describe("fetchGlobusOffers", () => {
     const sat = await fetchGlobusOffers(MARKET, fakeGet({ [path]: normalFlyer() }, WWW).get, "2026-12-12");
     expect(sat.status).toBe("ok");
     expect(sat.note).toBeUndefined();
+  });
+
+  it("is ok with next week's rows marked as a preview when the file is switched before Monday (Saturday evening, Sunday)", async () => {
+    const out = await fetchGlobusOffers(MARKET, fakeGet({ [path]: normalFlyer() }, WWW).get, "2026-12-06");
+    expect(out.status).toBe("ok");
+    expect(out.products).toHaveLength(4);
+    expect(out.products.every((p) => p.preview === true)).toBe(true);
+    expect(out.week).toEqual({ from: "2026-12-07", until: "2026-12-12" });
+    expect(out.note).toContain("next week");
+    const current = await fetchGlobusOffers(MARKET, fakeGet({ [path]: normalFlyer() }, WWW).get, "2026-12-08");
+    expect(current.products.some((p) => p.preview)).toBe(false);
   });
 
   it("is changed, with no rows and no guessed week, for a file older than the weekend gap", async () => {
