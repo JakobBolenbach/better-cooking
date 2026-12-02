@@ -239,38 +239,18 @@ try {
   await shot("7-plan-390");
   const planText = await page.locator(VIEW).first().textContent();
   console.log("PLAN TEXT:", planText?.replace(/\s+/g, " ").slice(0, 900));
-  // 4. a second tap reads nothing again
+  // 4. the day the flyer was read there is no Lidl button at all (a file that arrived is not loaded twice in a day): no second download is possible
   await page.setViewportSize({ width: 1400, height: 900 });
   await page.evaluate((id) => app.plugins.plugins[id].open({ page: "stores" }), ID);
   await page.waitForTimeout(1500);
-  const before = await page.evaluate(() => window.__asked.filter((r) => r.binary).length);
-  await view.getByRole("button", { name: /^(Fetch the Lidl flyer|Lidl-Prospekt holen)/ }).click();
-  await view.getByRole("button", { name: /^(Yes, download the flyer|Ja, Prospekt laden)/ }).click();
-  await view.locator(".rz-holen-ergebnis").first().waitFor({ timeout: 60_000 });
-  await page.waitForTimeout(1000);
-  const after = await page.evaluate(() => window.__asked.filter((r) => r.binary).length);
-  const second = await view.locator(".rz-holen-ergebnis").first().textContent();
-  console.log("SECOND RUN:", second, "| downloads before/after:", before, after);
-  // 5. "Read the flyer again" (large and force) loads it anew, after the same question
-  await page.evaluate((id) => app.plugins.plugins[id].open({ page: "stores" }), ID);
-  await page.waitForTimeout(1500);
-  const again = view.getByRole("button", { name: /^(Read the flyer again|Prospekt neu laden)/ });
-  await again.waitFor({ timeout: 10_000 });
-  await again.click();
-  await view.getByRole("button", { name: /^(Yes, download the flyer|Ja, Prospekt laden)/ }).click();
-  await view.locator(".rz-holen-ergebnis").first().waitFor({ timeout: limit });
-  await page.waitForTimeout(1000);
-  const third = await page.evaluate(() => window.__asked.filter((r) => r.binary).length);
-  console.log(
-    "READ AGAIN: downloads",
-    after,
-    "->",
-    third,
-    "|",
-    await view.locator(".rz-holen-ergebnis").first().textContent(),
-  );
-  if (third !== after + 1) {
-    console.error("read again did not download the flyer anew");
+  const downloads = await page.evaluate(() => window.__asked.filter((r) => r.binary).length);
+  const buttons = await view
+    .getByRole("button", { name: /^(Fetch the Lidl flyer|Lidl-Prospekt holen|Read the flyer again|Prospekt neu laden)/ })
+    .count();
+  const readLine = await view.locator(".rz-holen-gross").first().textContent();
+  console.log("AFTER THE READ: Lidl buttons", buttons, "| downloads", downloads, "|", readLine);
+  if (buttons !== 0 || downloads !== 1) {
+    console.error("expected no Lidl button and exactly one download on the day of the read");
     failed = 1;
   }
   fs.writeFileSync(
