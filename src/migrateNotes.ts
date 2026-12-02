@@ -1,0 +1,250 @@
+// The notes part of the migration to prices per chain (issue #327, ADR 0012 D15): the notes per store of one chain merge into the one note of the
+// chain. Regular and earlier rows by Id with the newest Seen winning, misses and unlisted markets as a union with the newest day per key, the
+// offers (and what belongs to them: fetch time, week, flyer, baseline, market, region) from the note with the newest fetch. The attempt is the most
+// recent one of all notes, except that a running 7-day pause is kept: a refusal of yesterday is not forgotten by a merge, so the attempt of the
+// note whose pause lasts longest wins while any pause runs. A damaged note of ours (marker, broken body) is not skipped: its regular rows that are
+// valid on their own are rescued and what cannot be rescued is named. Nothing is dropped silently: rows beyond the limit of a note are counted.
+// The note at the chain's own path is a source and the target at once (rewritten in place, never trashed); a note at that path without the marker
+// is never touched and blocks only that chain's merge. Pure, no Obsidian, no network (today is passed in). Tested in tests/migrateNotes.test.ts.
+
+import type { ChainSource } from "./chains/types";
+import { baseOf, chainOfOldNote, leftPaths, noteKind, type OldNote } from "./chainNotes";
+import { pausedUntil } from "./fetchPlan";
+import {
+  newestById,
+  parseCatalog,
+  salvageRegular,
+  type CatalogHeader,
+  type PriceCatalog,
+  type RegularRow,
+} from "./priceCatalog";
+import { MAX_LEFT, MAX_UNLISTED } from "./priceCatalogHeader";
+import { MAX_MISSES } from "./priceCatalogCells";
+import { formatCatalog } from "./priceCatalogWrite";
+
+/** One note that goes into a merge. */
+export interface MergeSource {
+  path: string;
+  /** `ok`: read whole; `damaged`: the regular rows that are valid on their own were rescued. */
+  state: "ok" | "damaged";
+  catalog: PriceCatalog;
+  /** Damaged: why the note is unreadable, the rows rescued, and what cannot be (offers, misses, the week). */
+  problem?: string;
+  rescued?: number;
+}
+
+/** One chain's merge, ready to write. */
+export interface ChainMerge {
+  chain: ChainSource;
+  /** The path of the chain's note (the file that is there, else the new one). */
+  target: string;
+  /** The old notes that go in, and the note of the new kind at the target that also goes in (not trashed). */
+  sources: MergeSource[];
+  /** The target is one of the old notes: it is rewritten in place and never trashed. */
+  inPlace: boolean;
+  /** The old notes to trash once the merged note is written and read back (the target itself never). */
+  trash: string[];
+  catalog: PriceCatalog;
+  /** Rows of the merge that the writer cannot keep (beyond the limit of a note, the oldest regular rows go; rows that do not read back): counted, so the dialog says it. */
+  dropped: number;
+  /** Old notes the migration listed earlier and could not trash (retried, not merged again). */
+  retry: string[];
+}
+
+/** A chain whose merge is not done, and why. */
+export interface BlockedMerge {
+  chain: ChainSource;
+  path: string;
+  why: "foreign" | "unreadable";
+}
+
+export interface NotesMigration {
+  merges: ChainMerge[];
+  blocked: BlockedMerge[];
+  /** Old notes whose chain cannot be told: not touched. */
+  unassigned: string[];
+}
+
+const emptyHeader = (chain: string): CatalogHeader => ({ chain, sources: [], misses: [] });
+
+/** An old note as a merge source: read whole, or damaged with its rescued rows. */
+function sourceOf(note: OldNote, chain: ChainSource): MergeSource {
+  const read = parseCatalog(note.text);
+  if (read.ok) return { path: note.path, state: "ok", catalog: read.catalog };
+  const regular = salvageRegular(note.text);
+  return {
+    path: note.path,
+    state: "damaged",
+    problem: read.problem,
+    rescued: regular.length,
+    catalog: { header: emptyHeader(chain.id), offers: [], regular },
+  };
+}
+
+const stamp = (c: PriceCatalog): string => c.header.fetched ?? "";
+
+/** The newest entry per key (the later day wins), at most `max` of them, the newest kept. */
+function newestDays<T extends { day: string }>(items: readonly T[], key: (t: T) => string, max: number): T[] {
+  const best = new Map<string, T>();
+  for (const it of items) {
+    const old = best.get(key(it));
+    if (!old || it.day >= old.day) best.set(key(it), it);
+  }
+  return [...best.values()].sort((a, b) => a.day.localeCompare(b.day)).slice(-max);
+}
+
+/** The attempt of the merged note: the most recent, but a running pause (the one that lasts longest) wins while any runs. */
+function mergedAttempt(sources: readonly MergeSource[], today: string): CatalogHeader["attempt"] {
+  const headers = sources.map((s) => s.catalog.header).filter((h) => h.attempt);
+  const paused = headers
+    .map((h) => ({ h, until: pausedUntil(h, today) }))
+    .filter((x): x is { h: CatalogHeader; until: string } => !!x.until)
+    .sort((a, b) => b.until.localeCompare(a.until));
+  if (paused.length) return paused[0].h.attempt;
+  return headers.reduce<CatalogHeader | undefined>(
+    (best, h) => (!best?.attempt || (h.attempt && h.attempt.day > best.attempt.day) ? h : best),
+    undefined,
+  )?.attempt;
+}
+
+/** The merged catalog of the sources of one chain (see the head). `left` are the paths the chain note lists already. */
+export function mergeCatalogs(
+  chain: ChainSource,
+  sources: readonly MergeSource[],
+  today: string,
+  left: readonly string[],
+): PriceCatalog {
+  // The note with the newest fetch gives the offers and everything that belongs to them; without any fetch, the one with the most recent attempt.
+  const lead = [...sources].sort(
+    (a, b) =>
+      stamp(b.catalog).localeCompare(stamp(a.catalog)) ||
+      (b.catalog.header.attempt?.day ?? "").localeCompare(a.catalog.header.attempt?.day ?? ""),
+  )[0];
+  const h = lead.catalog.header;
+  const regular: RegularRow[] = newestById(sources.flatMap((s) => s.catalog.regular));
+  const misses = newestDays(
+    sources.flatMap((s) => s.catalog.header.misses),
+    (m) => m.key,
+    MAX_MISSES,
+  );
+  const unlisted = newestDays(
+    sources.flatMap((s) => s.catalog.header.unlisted ?? []),
+    (u) => u.id,
+    MAX_UNLISTED,
+  );
+  const attempt = mergedAttempt(sources, today);
+  const header: CatalogHeader = {
+    chain: chain.id,
+    format: "chain",
+    ...(h.market ? { market: h.market } : {}),
+    ...(h.region ? { region: h.region } : {}),
+    ...(h.nextRegion ? { nextRegion: h.nextRegion } : {}),
+    ...(h.fetched ? { fetched: h.fetched } : {}),
+    ...(h.week ? { week: h.week } : {}),
+    ...(h.preview ? { preview: h.preview } : {}),
+    ...(attempt ? { attempt } : {}),
+    ...(h.flyer ? { flyer: h.flyer } : {}),
+    ...(h.tried ? { tried: h.tried } : {}),
+    ...(h.dropped !== undefined ? { dropped: h.dropped } : {}),
+    ...(h.baseline !== undefined ? { baseline: h.baseline } : {}),
+    sources: h.sources,
+    ...(h.parser ? { parser: h.parser } : {}),
+    misses,
+    ...(unlisted.length ? { unlisted } : {}),
+    ...(left.length ? { migratedLeft: left.slice(-MAX_LEFT) } : {}),
+  };
+  return { header, offers: lead.catalog.offers, regular };
+}
+
+const lower = (s: string): string => s.toLowerCase();
+
+/** How many rows of the catalog do not read back from the note the writer makes of it (a note holds at most MAX_ROWS rows). */
+function droppedBy(chain: ChainSource, catalog: PriceCatalog): number {
+  const back = parseCatalog(formatCatalog(catalog, chain.name, "en"));
+  const kept = back.ok ? back.catalog.offers.length + back.catalog.regular.length : 0;
+  return Math.max(0, catalog.offers.length + catalog.regular.length - kept);
+}
+
+/**
+ * The merges of a prices folder. `old` are the notes per store (marker, no format line), `chains` the notes of the chains by chain id (any text:
+ * the plan decides what it is), `targets` the path of each chain's note (the file that is there, else the new one). A chain whose note at the target
+ * is not the plugin's is blocked; one whose note at the target is of the new kind goes into the merge as a source that is not trashed.
+ */
+export function planNotes(
+  old: readonly OldNote[],
+  chains: Readonly<Record<string, string | undefined>>,
+  targets: (chain: ChainSource) => string,
+  chainOf: (id: string) => ChainSource | undefined,
+  today: string,
+): NotesMigration {
+  const out: NotesMigration = { merges: [], blocked: [], unassigned: [] };
+  const groups = new Map<string, OldNote[]>();
+  for (const note of old) {
+    const id = chainOfOldNote(note.text, baseOf(note.path));
+    if (!id || !chainOf(id)) out.unassigned.push(note.path);
+    else groups.set(id, [...(groups.get(id) ?? []), note]);
+  }
+  for (const [id, notes] of groups) {
+    const chain = chainOf(id)!;
+    const target = targets(chain);
+    const text = chains[id];
+    const kind = noteKind(text);
+    const here = notes.some((n) => lower(n.path) === lower(target));
+    if (kind === "foreign") {
+      out.blocked.push({ chain, path: target, why: "foreign" });
+      continue;
+    }
+    const left = leftPaths(text);
+    // Notes listed as left earlier were merged already: they are only trashed again, never merged twice.
+    const retry = notes.filter((n) => left.some((p) => lower(p) === lower(n.path)));
+    const fresh = notes.filter((n) => !retry.includes(n));
+    if (!fresh.length) {
+      if (retry.length) out.merges.push(retryOnly(chain, target, retry, text));
+      continue;
+    }
+    const sources = fresh.map((n) => sourceOf(n, chain));
+    // The chain's note of the new kind at the target (a fetch or an earlier migration wrote it) is merged in and rewritten, never trashed.
+    const existing = kind === "chain" && !here ? parseCatalog(text ?? "") : undefined;
+    if (kind === "chain" && !here && !existing?.ok) {
+      // A damaged note of the new kind: its regular rows are rescued like an old one's.
+      sources.push(sourceOf({ path: target, text: text ?? "" }, chain));
+    } else if (existing?.ok) sources.push({ path: target, state: "ok", catalog: existing.catalog });
+    const keepLeft = left.filter((p) => !fresh.some((n) => lower(n.path) === lower(p)));
+    const trash = fresh.map((n) => n.path).filter((p) => lower(p) !== lower(target));
+    const listed = [...new Set([...keepLeft, ...trash])];
+    const catalog = mergeCatalogs(chain, sources, today, listed);
+    const dropped = droppedBy(chain, catalog);
+    out.merges.push({
+      chain,
+      target,
+      sources,
+      inPlace: here,
+      trash,
+      catalog,
+      dropped,
+      retry: retry.map((n) => n.path),
+    });
+  }
+  return out;
+}
+
+/** A merge that only tries again to trash notes that an earlier migration listed as left. */
+function retryOnly(
+  chain: ChainSource,
+  target: string,
+  retry: readonly OldNote[],
+  text: string | undefined,
+): ChainMerge {
+  const read = parseCatalog(text ?? "");
+  const catalog = read.ok ? read.catalog : { header: emptyHeader(chain.id), offers: [], regular: [] };
+  return {
+    chain,
+    target,
+    sources: [],
+    inPlace: false,
+    trash: [],
+    catalog,
+    dropped: 0,
+    retry: retry.map((n) => n.path),
+  };
+}

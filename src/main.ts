@@ -11,6 +11,7 @@ import { SettingsViews } from "./settingsViews";
 import { resolveLanguage, resolveNoteLang, setLanguage, language, tr, type Lang } from "./i18n";
 import { makeNoteFormat, ownFieldNames, type NoteFormat, type NoteLang } from "./noteFormat";
 import { ListNotes } from "./listNotes";
+import { Migration } from "./migrateService";
 import { PriceCatalogs } from "./priceCatalogService";
 import { PriceFetcher } from "./fetchPricesService";
 import { StoreFinder } from "./findStoresService";
@@ -81,6 +82,13 @@ export default class BetterCookingPlugin extends Plugin {
     confirmedRegions: this.regions,
     gate: this.gate,
     mobile: Platform.isMobile,
+  });
+  /** The one-time switch to prices per chain (ADR 0012 D15, src/migrateService.ts): the plan for the banner, and the run on the user's tap. */
+  migration = new Migration({
+    app: this.app,
+    noteLang: () => this.noteLang(),
+    lists: this.lists,
+    catalogs: this.priceCatalogs,
   });
   /** "Find stores": the search of the chains' store lists, started only by the user's "Search" (ADR 0012). */
   storeFinder = new StoreFinder(undefined, this.regions, this.gate);

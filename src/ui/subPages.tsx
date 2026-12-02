@@ -24,6 +24,7 @@ import type { StoresResult, StoresUi } from "./storesUi";
 import type { StoresEdit } from "../storesEdit";
 import type { CookIdeasApi } from "./cookIdeas";
 import type { PricesApi } from "../fetchProgress";
+import type { MigrateApi } from "../migrateService";
 import type { FindStoresApi } from "../findStoresService";
 import { CardsPage } from "./cardsPage";
 import type { CardsApi, CardsUi } from "./cardsUi";
@@ -37,8 +38,10 @@ export interface SubPageProps {
   registerSettingsBack?: (back: (() => void) | null) => void;
   /** Text of the Stores note ("" without one) and what the page "Stores & prices" changes in it (src/storesEdit.ts). */
   stores: string;
-  /** Text of the fetched-prices note per store id (the shopping plan reads them, src/fetchedRows.ts). */
+  /** Text of the fetched-prices note per chain id (the shopping plan reads them, src/fetchedRows.ts). */
   catalogs?: Record<string, string>;
+  /** The switch to prices per chain (#327): the plan for the banner and the run. Unset without a plugin. */
+  migration?: MigrateApi;
   /** "Fetch prices" (#238): the run, its progress and the first-run notice. Unset without a plugin. */
   prices?: PricesApi;
   /** "Find stores" (#238): the search. Unset without a plugin. */
@@ -120,6 +123,7 @@ export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & 
         stores={p.stores}
         catalogs={p.catalogs}
         prices={p.prices}
+        migration={p.migration}
         onEdit={p.onStoresEdit}
         settings={p.settings?.settings() ?? DEFAULTS}
         ui={p.shopPlanUi}
@@ -147,6 +151,7 @@ export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & 
         text={p.stores}
         catalogs={p.catalogs}
         prices={p.prices}
+        migration={p.migration}
         finder={p.finder}
         onEdit={p.onStoresEdit}
         ui={p.storesUi}

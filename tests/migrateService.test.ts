@@ -1,0 +1,672 @@
+// The migration to prices per chain through the real services over a fake vault (#327, ADR 0012 D15): the thirteen tests the ADR names, a damaged
+// note and hostile notes. Self-written notes.
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("obsidian", async () => (await import("./fetchLidlObsidian")).obsidianFake());
+
+import type { TFile } from "obsidian";
+import { chainOf } from "../src/chains";
+import { chainsWithOldNotes, noteKind } from "../src/chainNotes";
+import { PriceFetcher } from "../src/fetchPricesService";
+import { Migration } from "../src/migrateService";
+import { parseCatalog, type OfferRow, type PriceCatalog, type RegularRow } from "../src/priceCatalog";
+import { PriceCatalogs } from "../src/priceCatalogService";
+import { formatCatalog } from "../src/priceCatalogWrite";
+import { planInput } from "../src/shopPlanItems";
+import { mergeStops } from "../src/stopsMerge";
+import { readStops } from "../src/stops";
+import { summarizeRun } from "../src/fetchStatus";
+import { fakeVault } from "./vaultFake";
+
+const TODAY = new Date(2026, 11, 8, 9, 30);
+const WEEK = { from: "2026-12-07", until: "2026-12-13" };
+const LAST = { from: "2026-11-30", until: "2026-12-06" };
+
+const reg = (id: string, price: number, seen: string, over: Partial<RegularRow> = {}): RegularRow => ({
+  product: `Produkt ${id}`,
+  brand: "",
+  price,
+  amount: "1 kg",
+  unitPrice: "",
+  seen,
+  kind: "regular",
+  id,
+  page: `/p/${id}`,
+  ...over,
+});
+const offer = (id: string, week = WEEK): OfferRow => ({
+  product: `Angebot ${id}`,
+  brand: "",
+  price: 1.5,
+  amount: "500 g",
+  unitPrice: "",
+  from: week.from,
+  until: week.until,
+  id,
+});
+const cat = (
+  chain: string,
+  header: Partial<PriceCatalog["header"]>,
+  offers: OfferRow[] = [],
+  regular: RegularRow[] = [],
+): PriceCatalog => ({
+  header: { chain, sources: [], misses: [], ...header },
+  offers,
+  regular,
+});
+/** A note per store of the beta: the marker and no format line. */
+const beta = (c: PriceCatalog, name: string, lang: "en" | "de" = "en") => formatCatalog(c, name, lang);
+const chainNote = (c: PriceCatalog, name: string, lang: "en" | "de" = "en") =>
+  formatCatalog({ ...c, header: { ...c.header, format: "chain" } }, name, lang);
+
+const STORES = `# Stores
+
+## Penny Köln
+- Chain: penny
+- Market: 100001 · Penny, Weg 1, 50667 Köln
+- Region: 12A-03-45
+- Prices: [[Prices/Penny Köln]]
+
+## Penny Süd
+- Chain: penny
+- Market: 100002 · Penny, Weg 2, 50968 Köln
+- Region: 12A-03-45
+- Tip: card
+- Prices: [[Prices/Penny Süd]]
+
+## Aldi Nord
+- Chain: aldi-nord
+- Prices: [[Prices/Aldi Nord]]
+
+## Corner shop
+- Place: Köln
+
+## Prices
+
+| Store | Item | Brand | Price | Amount | From | Until | Seen | Source |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Penny Köln | Milch |  | 1.09 | 1 l |  |  | 2026-11-20 | manual |
+| Penny Süd | Milch |  | 0.99 | 1 l |  |  | 2026-11-21 | manual |
+| Corner shop | Milch |  | 1.20 | 1 l |  |  | 2026-11-20 | manual |
+
+## Product choices
+
+| Item | Store | Product | Choice |
+| --- | --- | --- | --- |
+| Milch | Penny Köln | Vollmilch | yes |
+| Milch | Penny Süd | Vollmilch | no |
+`;
+
+function setup(
+  files: Record<string, string>,
+  lang: "en" | "de" = "en",
+  o: { trashFails?: string[]; processFails?: string } = {},
+) {
+  const v = fakeVault({ "Stores.md": STORES, ...files });
+  const trashed: string[] = [];
+  const base = v.vault.process;
+  v.vault.process = async (f: TFile, change: (t: string) => string) => {
+    if (o.processFails && f.path === o.processFails) throw new Error("disk full");
+    return base(f, change);
+  };
+  const app = {
+    vault: v.vault,
+    fileManager: {
+      trashFile: async (f: TFile) => {
+        if (o.trashFails?.includes(f.path)) throw new Error("read only");
+        trashed.push(f.path);
+        v.texts.delete(f.path);
+        v.files.delete(f.path);
+      },
+    },
+  };
+  const lists = { settle: async () => undefined, storesPath: () => "Stores.md" };
+  const catalogs = new PriceCatalogs({ app: app as never, noteLang: () => lang, lists });
+  const migration = new Migration({ app: app as never, noteLang: () => lang, lists, catalogs, now: () => TODAY });
+  return { ...v, trashed, app, lists, catalogs, migration, asked: [] as string[] };
+}
+type Env = ReturnType<typeof setup>;
+const read = (r: Env, path: string): PriceCatalog => {
+  const p = parseCatalog(r.texts.get(path) ?? "");
+  if (!p.ok) throw new Error(`${path}: ${p.ok ? "" : p.problem}`);
+  return p.catalog;
+};
+const folderFiles = (r: Env): string[] => [...r.texts.keys()].filter((k) => /^(Prices|Preise)\//.test(k)).sort();
+
+describe("the plan", () => {
+  it("lists what changes and does not change anything", async () => {
+    const r = setup({
+      "Prices/Penny Köln.md": beta(cat("penny", { market: "100001" }, [], [reg("a", 1, "2026-12-01")]), "Penny Köln"),
+    });
+    const before = new Map(r.texts);
+    const plan = await r.migration.plan();
+    expect(plan.empty).toBe(false);
+    expect(plan.stores.added.map((s) => [s.name, s.chain, s.id ?? "", s.use])).toEqual([
+      ["Penny Köln", "Penny", "100001", "yes"],
+      ["Penny Süd", "Penny", "100002", "yes"],
+      ["Aldi Nord", "Aldi Nord", "", "auto"],
+    ]);
+    expect(plan.notes.merges.map((m) => [m.chain.id, m.target, m.trash])).toEqual([
+      ["penny", "Prices/Penny.md", ["Prices/Penny Köln.md"]],
+    ]);
+    expect(plan.readAsChain).toEqual({ prices: 3 - 1, choices: 2 });
+    expect(plan.conflicts).toEqual([
+      {
+        item: "Milch",
+        product: "Vollmilch",
+        chain: "Penny",
+        says: [
+          { store: "Penny Köln", choice: "yes" },
+          { store: "Penny Süd", choice: "no" },
+        ],
+      },
+    ]);
+    expect(r.texts).toEqual(before);
+  });
+});
+
+describe("the Stores note", () => {
+  it("turns a section with a chain into a stop row, takes out only the owned lines, keeps tips and the price book as they are (tests 8, 10)", async () => {
+    const r = setup({});
+    await r.migration.run();
+    const text = r.texts.get("Stores.md") ?? "";
+    expect(text).toContain("## Penny Süd\n- Tip: card\n");
+    expect(text).not.toMatch(/- Chain:|- Market:|- Region:|- Prices:/);
+    expect(text).not.toContain("## Penny Köln");
+    expect(text).not.toContain("## Aldi Nord\n");
+    expect(text).toContain("## Corner shop\n- Place: Köln");
+    // the price book and the choices are not rewritten
+    expect(text).toContain("| Penny Köln | Milch |  | 1.09 | 1 l |  |  | 2026-11-20 | manual |");
+    expect(text).toContain("| Milch | Penny Süd | Vollmilch | no |");
+    const stops = readStops(text);
+    expect(stops.invalid).toEqual([]);
+    expect(stops.rows.map((x) => [x.stop.name, x.stop.chainId, x.stop.id, x.stop.use])).toEqual([
+      ["Penny Köln", "penny", "100001", "yes"],
+      ["Penny Süd", "penny", "100002", "yes"],
+      ["Aldi Nord", "aldi-nord", undefined, "auto"],
+    ]);
+    // the stops are "not on the route" (no coordinates), valid, and the names still read as the chain: prices and choices keep working
+    const input = planInput("# L\n\n- [ ] 1 l Milch\n", text);
+    expect(input.stores.map((s) => s.name).sort()).toEqual(["Aldi Nord", "Corner shop", "Penny"]);
+    expect(input.prices.filter((p) => p.store === "penny").map((p) => p.price)).toEqual([1.09, 0.99]);
+    expect(input.choices.map((c) => c.store)).toEqual(["Penny", "Penny"]);
+  });
+  it("keeps the old name in the Store column and the chain in the Chain column; the market label becomes the address", async () => {
+    const r = setup({});
+    await r.migration.run();
+    const row = readStops(r.texts.get("Stores.md") ?? "").rows[0].stop;
+    expect(row).toMatchObject({ name: "Penny Köln", chain: "Penny", address: "Penny, Weg 1, 50667 Köln" });
+  });
+  it("a section with a market and no chain stays as it is; a market that is a stop already is not added twice", async () => {
+    const stores = `# Stores\n\n## Odd\n- Market: 5 · x\n\n## Penny Alt\n- Chain: penny\n- Market: 100001 · x\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Penny | Penny Neu | y | 50.9, 6.9 | 100001 | auto |\n`;
+    const r = setup({ "Stores.md": stores });
+    await r.migration.run();
+    const text = r.texts.get("Stores.md") ?? "";
+    expect(text).toContain("## Odd\n- Market: 5 · x");
+    expect(text).not.toContain("## Penny Alt");
+    expect(readStops(text).rows).toHaveLength(1);
+  });
+  it("a Stores note that cannot be written is reported and the notes are still merged", async () => {
+    const r = setup({ "Prices/Penny Köln.md": beta(cat("penny", { market: "100001" }), "Penny Köln") }, "en", {
+      processFails: "Stores.md",
+    });
+    const done = await r.migration.run();
+    expect(done.storesFailed).toBe(true);
+    expect(r.texts.get("Stores.md")).toBe(STORES);
+    expect(done.merged).toEqual(["Penny"]);
+  });
+});
+
+describe("the notes", () => {
+  it("test 1: a store called like its chain is rewritten in place, not trashed, no row lost", async () => {
+    const c = cat(
+      "aldi-nord",
+      { fetched: "2026-12-08T08:00", week: WEEK, attempt: { day: "2026-12-08", result: "ok" }, baseline: 7 },
+      [offer("o1")],
+      [reg("a", 1.1, "2026-12-01"), reg("b", 2.2, "2026-12-02")],
+    );
+    const r = setup({ "Prices/Aldi Nord.md": beta(c, "Aldi Nord") });
+    const done = await r.migration.run();
+    expect(r.trashed).toEqual([]);
+    expect(done.merged).toEqual(["Aldi Nord"]);
+    const after = read(r, "Prices/Aldi Nord.md");
+    expect(after.header).toMatchObject({ chain: "aldi-nord", format: "chain", baseline: 7 });
+    expect(after.regular.map((x) => x.id).sort()).toEqual(["a", "b"]);
+    expect(after.offers.map((x) => x.id)).toEqual(["o1"]);
+    expect(after.header.migratedLeft).toBeUndefined();
+  });
+  it("test 2: two stores of one chain merge by the rules, with hostile cell contents", async () => {
+    const hostile = "Evil | [[x]] ![[y]] `code` ${x}";
+    const k = cat(
+      "penny",
+      {
+        market: "100001",
+        region: "12A-03-45",
+        fetched: "2026-12-01T09:00",
+        week: LAST,
+        baseline: 5,
+        misses: [
+          { key: "milch", day: "2026-12-01" },
+          { key: "salz", day: "2026-11-20" },
+        ],
+      },
+      [offer("old", LAST)],
+      [reg("a", 1.0, "2026-11-20"), reg("b", 2.0, "2026-12-05", { product: hostile }), reg("only-k", 3, "2026-12-01")],
+    );
+    const s = cat(
+      "penny",
+      {
+        market: "100002",
+        region: "12A-03-45",
+        fetched: "2026-12-08T07:00",
+        week: WEEK,
+        baseline: 9,
+        misses: [{ key: "milch", day: "2026-12-06" }],
+      },
+      [offer("new")],
+      [reg("a", 1.2, "2026-12-03"), reg("b", 9.9, "2026-12-01"), reg("only-s", 4, "2026-12-02")],
+    );
+    const r = setup({ "Prices/Penny Köln.md": beta(k, "Penny Köln"), "Prices/Penny Süd.md": beta(s, "Penny Süd") });
+    await r.migration.run();
+    expect(folderFiles(r)).toEqual(["Prices/Penny.md"]);
+    const m = read(r, "Prices/Penny.md");
+    // regular rows by Id, the newest Seen wins; nothing of either note is lost
+    expect(m.regular.map((x) => [x.id, x.price]).sort()).toEqual([
+      ["a", 1.2],
+      ["b", 2.0],
+      ["only-k", 3],
+      ["only-s", 4],
+    ]);
+    // offers from the note with the newest fetch, and what belongs to them
+    expect(m.offers.map((x) => x.id)).toEqual(["new"]);
+    expect(m.header).toMatchObject({
+      market: "100002",
+      fetched: "2026-12-08T07:00",
+      baseline: 9,
+      week: WEEK,
+      format: "chain",
+    });
+    // misses: a union, the newest day per key
+    expect([...m.header.misses].sort((a, b) => a.key.localeCompare(b.key))).toEqual([
+      { key: "milch", day: "2026-12-06" },
+      { key: "salz", day: "2026-11-20" },
+    ]);
+    // the hostile text is written defused: no live link, image, backtick, and the table structure holds
+    const text = r.texts.get("Prices/Penny.md") ?? "";
+    expect(text).not.toMatch(/(?<!\\)\[\[x\]\]|!\[\[y\]\]|(?<!\\)`code`/);
+    expect(text.split("\n").filter((l) => /^## /.test(l))).toHaveLength(2);
+    expect(m.regular.find((x) => x.id === "b")?.product).toContain("Evil");
+    expect(r.trashed.sort()).toEqual(["Prices/Penny Köln.md", "Prices/Penny Süd.md"]);
+  });
+  it("hostile notes: a title with a link and a line start, huge cells and a chain line that is no slug are read as data and break nothing", async () => {
+    const note = beta(
+      cat(
+        "penny",
+        { market: "100001", fetched: "2026-12-01T09:00", week: LAST },
+        [offer("o", LAST)],
+        [reg("x", 1, "2026-12-01")],
+      ),
+      "x\n# Evil [[a]]",
+    );
+    const noChain = note.replace("chain: penny", "chain: ../../Secret");
+    const r = setup({
+      "Prices/Penny Köln.md": note,
+      "Prices/Weird.md": noChain,
+      "Prices/mine.md": "# my notes\n- cheap\n",
+    });
+    const plan = await r.migration.plan();
+    expect(plan.notes.unassigned).toEqual(["Prices/Weird.md"]);
+    await r.migration.run();
+    expect(r.texts.get("Prices/mine.md")).toBe("# my notes\n- cheap\n");
+    expect(r.texts.has("Prices/Weird.md")).toBe(true);
+    expect(read(r, "Prices/Penny.md").regular).toHaveLength(1);
+  });
+  it("test 3: a failed write trashes nothing, and the old notes stay", async () => {
+    const r = setup(
+      {
+        "Prices/Penny Köln.md": beta(cat("penny", { market: "100001" }, [], [reg("a", 1, "2026-12-01")]), "Penny Köln"),
+      },
+      "en",
+      {
+        processFails: "Prices/Penny.md",
+      },
+    );
+    // the target does not exist yet: it is created, and a failing create is the failed write
+    const create = r.vault.create;
+    r.vault.create = async (p: string, t?: string) => {
+      if (p === "Prices/Penny.md") throw new Error("disk full");
+      return create(p, t);
+    };
+    const done = await r.migration.run();
+    expect(done.failed).toEqual(["Penny"]);
+    expect(r.trashed).toEqual([]);
+    expect(r.texts.has("Prices/Penny Köln.md")).toBe(true);
+    expect(r.texts.has("Prices/Penny.md")).toBe(false);
+  });
+  it("a write that does not read back trashes nothing", async () => {
+    const r = setup({
+      "Prices/Penny Köln.md": beta(cat("penny", { market: "100001" }, [], [reg("a", 1, "2026-12-01")]), "Penny Köln"),
+    });
+    const read = r.vault.read;
+    r.vault.read = async (f: TFile) => (f.path === "Prices/Penny.md" ? "garbage" : read(f));
+    const done = await r.migration.run();
+    expect(done.failed).toEqual(["Penny"]);
+    expect(r.trashed).toEqual([]);
+  });
+  it("test 5: a note without the marker at the target path (a hand-made Preise/Kaufland.md) is untouched; the chain's merge waits and the fetch says why", async () => {
+    const mine = "# Kaufland\n\nmy shopping tips\n";
+    const stores = STORES + "\n## Kaufland Süd\n- Chain: kaufland\n- Market: DE1234 · x\n";
+    const r = setup({
+      "Stores.md": stores,
+      "Prices/Kaufland.md": mine,
+      "Prices/Kaufland Süd.md": beta(
+        cat("kaufland", { market: "DE1234" }, [], [reg("k", 1, "2026-12-01")]),
+        "Kaufland Süd",
+      ),
+    });
+    const plan = await r.migration.plan();
+    expect(plan.notes.blocked).toEqual([expect.objectContaining({ path: "Prices/Kaufland.md", why: "foreign" })]);
+    await r.migration.run();
+    expect(r.texts.get("Prices/Kaufland.md")).toBe(mine);
+    expect(r.texts.has("Prices/Kaufland Süd.md")).toBe(true);
+    expect(r.trashed).not.toContain("Prices/Kaufland Süd.md");
+    const f = fetcher(r, stores);
+    await f.run();
+    const line = summarizeRun(f.state().entries!, "en");
+    expect(line).toContain(
+      "Kaufland: Prices/Kaufland.md is not a Better Cooking note and stays as it is; please rename or move it.",
+    );
+    expect(summarizeRun(f.state().entries!, "de")).toContain(
+      "Preise/Kaufland.md gehört nicht dem Plugin und bleibt unverändert; bitte umbenennen oder verschieben.",
+    );
+  });
+  it("test 6: running it twice changes nothing the second time", async () => {
+    const r = setup({
+      "Prices/Penny Köln.md": beta(
+        cat(
+          "penny",
+          { market: "100001", fetched: "2026-12-08T08:00", week: WEEK },
+          [offer("o")],
+          [reg("a", 1, "2026-12-01")],
+        ),
+        "Penny Köln",
+      ),
+      "Prices/Aldi Nord.md": beta(
+        cat("aldi-nord", { fetched: "2026-12-08T08:00", week: WEEK }, [offer("o2")]),
+        "Aldi Nord",
+      ),
+    });
+    await r.migration.run();
+    const after = new Map(r.texts);
+    const trashed = [...r.trashed];
+    const second = await r.migration.run();
+    expect(second).toMatchObject({ stops: 0, merged: [], trashed: [], left: [], failed: [] });
+    expect(r.texts).toEqual(after);
+    expect(r.trashed).toEqual(trashed);
+    expect((await r.migration.plan()).empty).toBe(true);
+  });
+  it("test 7: a migrated note at the target path (marker and format: chain) is read as new, an old one at the same path as old; in a German note too", async () => {
+    for (const lang of ["en", "de"] as const) {
+      const folder = lang === "de" ? "Preise" : "Prices";
+      const c = cat("aldi-nord", { fetched: "2026-12-08T08:00", week: WEEK }, [offer("o")]);
+      const mig = setup({ [`${folder}/Aldi Nord.md`]: chainNote(c, "Aldi Nord", lang) }, lang);
+      expect(await mig.catalogs.readOld()).toEqual([]);
+      expect(noteKind(mig.texts.get(`${folder}/Aldi Nord.md`))).toBe("chain");
+      const old = setup({ [`${folder}/Aldi Nord.md`]: beta(c, "Aldi Nord", lang) }, lang);
+      expect((await old.catalogs.readOld()).map((o) => o.path)).toEqual([`${folder}/Aldi Nord.md`]);
+      // the old one blocks the fetch (nothing written, nothing asked), the new one does not
+      const f = fetcher(old, "## Aldi\n- Chain: aldi-nord\n");
+      await f.run();
+      expect(f.state().entries?.[0]).toMatchObject({ skipped: "migrate" });
+      expect(old.texts.get(`${folder}/Aldi Nord.md`)).toBe(beta(c, "Aldi Nord", lang));
+      expect(summarizeRun(f.state().entries!, "de")).toContain("Bitte erst auf Preise je Kette umstellen");
+      expect(summarizeRun(f.state().entries!, "en")).toContain("please switch to prices per chain first");
+      expect(old.asked).toEqual([]);
+    }
+  });
+  it("test 4: a fetch before the migration writes nothing and says why (a note per store of the beta waits)", async () => {
+    const r = setup({ "Prices/Penny Köln.md": beta(cat("penny", { market: "100001" }), "Penny Köln") });
+    const f = fetcher(r);
+    await f.run();
+    expect(r.asked.some((u) => u.includes("penny"))).toBe(false);
+    expect(f.state().entries?.find((e) => e.name === "Penny")).toMatchObject({ skipped: "migrate" });
+    expect(folderFiles(r).filter((p) => p.includes("Penny"))).toEqual(["Prices/Penny Köln.md"]);
+    // a chain with no old note is fetched normally (Aldi Nord has none here)
+    expect(f.state().entries?.find((e) => e.name === "Aldi Nord")?.skipped).toBeUndefined();
+  });
+  it("test 9: a damaged old note is rescued, goes to the trash only after the target is written, and no longer blocks the chain", async () => {
+    const good = beta(
+      cat(
+        "penny",
+        { market: "100001", fetched: "2026-12-01T09:00", week: LAST },
+        [offer("o", LAST)],
+        [reg("g", 1, "2026-12-01")],
+      ),
+      "Penny Köln",
+    );
+    const damaged = beta(
+      cat("penny", { market: "100002" }, [], [reg("d1", 1, "2026-12-02"), reg("d2", 2, "2026-12-03")]),
+      "Penny Süd",
+    ).replace("regular: 2", "regular: 9");
+    const r = setup({ "Prices/Penny Köln.md": good, "Prices/Penny Süd.md": damaged });
+    const order: string[] = [];
+    const trash = r.app.fileManager.trashFile;
+    r.app.fileManager.trashFile = async (f: TFile) => {
+      order.push(`trash ${f.path} after write: ${r.texts.has("Prices/Penny.md")}`);
+      return trash(f);
+    };
+    const plan = await r.migration.plan();
+    expect(plan.notes.merges[0].sources.find((s) => s.state === "damaged")).toMatchObject({
+      path: "Prices/Penny Süd.md",
+      rescued: 2,
+      problem: "counts",
+    });
+    await r.migration.run();
+    expect(order).toEqual([
+      "trash Prices/Penny Köln.md after write: true",
+      "trash Prices/Penny Süd.md after write: true",
+    ]);
+    expect(
+      read(r, "Prices/Penny.md")
+        .regular.map((x) => x.id)
+        .sort(),
+    ).toEqual(["d1", "d2", "g"]);
+    const now = await r.catalogs.readOld();
+    expect(chainsWithOldNotes(now, await r.catalogs.readTexts()).size).toBe(0);
+  });
+  it("a note that could not be trashed is listed in the chain's header and never blocks the chain; a second run tries again", async () => {
+    const r = setup(
+      {
+        "Prices/Penny Köln.md": beta(
+          cat("penny", { market: "100001", fetched: "2026-12-08T08:00", week: WEEK }, [offer("o")]),
+          "Penny Köln",
+        ),
+        "Prices/Penny Süd.md": beta(cat("penny", { market: "100002" }), "Penny Süd"),
+      },
+      "en",
+      { trashFails: ["Prices/Penny Süd.md"] },
+    );
+    const done = await r.migration.run();
+    expect(done.trashed).toEqual(["Prices/Penny Köln.md"]);
+    expect(done.left).toEqual(["Prices/Penny Süd.md"]);
+    expect(read(r, "Prices/Penny.md").header.migratedLeft).toEqual(["Prices/Penny Süd.md"]);
+    const old = await r.catalogs.readOld();
+    expect(old.map((o) => o.path)).toEqual(["Prices/Penny Süd.md"]);
+    expect(chainsWithOldNotes(old, await r.catalogs.readTexts()).size).toBe(0);
+    const f = fetcher(r);
+    await f.run();
+    expect(f.state().entries?.find((e) => e.name === "Penny")?.skipped).not.toBe("migrate");
+    // the note is trashed once the trouble is gone, and the entry leaves the header
+    const again = new Migration({
+      app: r.app as never,
+      noteLang: () => "en",
+      lists: r.lists,
+      catalogs: r.catalogs,
+      now: () => TODAY,
+    });
+    r.app.fileManager.trashFile = async (file: TFile) =>
+      void (r.trashed.push(file.path), r.texts.delete(file.path), r.files.delete(file.path));
+    await again.run();
+    expect(r.texts.has("Prices/Penny Süd.md")).toBe(false);
+    expect(read(r, "Prices/Penny.md").header.migratedLeft).toBeUndefined();
+  });
+  it("test 13: merging keeps the more recent attempt, a running 7-day pause, the baseline of the note whose offers were taken, and both unlisted lists", async () => {
+    const a = cat(
+      "penny",
+      {
+        market: "100001",
+        fetched: "2026-12-08T08:00",
+        week: WEEK,
+        baseline: 11,
+        attempt: { day: "2026-12-08", result: "ok" },
+        unlisted: [
+          { id: "555555", day: "2026-12-03" },
+          { id: "444444", day: "2026-12-01" },
+        ],
+      },
+      [offer("n")],
+    );
+    const b = cat(
+      "penny",
+      {
+        market: "100002",
+        fetched: "2026-12-01T08:00",
+        week: LAST,
+        baseline: 4,
+        attempt: { day: "2026-12-05", result: "blocked" },
+        unlisted: [{ id: "555555", day: "2026-12-06" }],
+      },
+      [offer("o", LAST)],
+    );
+    const r = setup({ "Prices/Penny Köln.md": beta(a, "Penny Köln"), "Prices/Penny Süd.md": beta(b, "Penny Süd") });
+    await r.migration.run();
+    const m = read(r, "Prices/Penny.md").header;
+    // a refusal of 5.12. is still running on 8.12. (until 12.12.): it is kept although another note's attempt is more recent
+    expect(m.attempt).toEqual({ day: "2026-12-05", result: "blocked" });
+    expect(m.baseline).toBe(11);
+    expect(m.unlisted).toEqual([
+      { id: "444444", day: "2026-12-01" },
+      { id: "555555", day: "2026-12-06" },
+    ]);
+    // without a running pause the most recent attempt is kept
+    const c = cat("penny", { market: "100002", attempt: { day: "2026-11-20", result: "blocked" } });
+    const r2 = setup({ "Prices/Penny Köln.md": beta(a, "Penny Köln"), "Prices/Penny Süd.md": beta(c, "Penny Süd") });
+    await r2.migration.run();
+    expect(read(r2, "Prices/Penny.md").header.attempt).toEqual({ day: "2026-12-08", result: "ok" });
+  });
+  it("the chain note of the new kind that is there already goes into the merge and is not trashed", async () => {
+    const existing = chainNote(
+      cat(
+        "penny",
+        { market: "100001", fetched: "2026-12-08T08:00", week: WEEK },
+        [offer("n")],
+        [reg("e", 1, "2026-12-07")],
+      ),
+      "Penny",
+    );
+    const r = setup({
+      "Prices/Penny.md": existing,
+      "Prices/Penny Süd.md": beta(cat("penny", { market: "100002" }, [], [reg("s", 1, "2026-12-01")]), "Penny Süd"),
+    });
+    await r.migration.run();
+    expect(
+      read(r, "Prices/Penny.md")
+        .regular.map((x) => x.id)
+        .sort(),
+    ).toEqual(["e", "s"]);
+    expect(read(r, "Prices/Penny.md").offers.map((x) => x.id)).toEqual(["n"]);
+    expect(r.trashed).toEqual(["Prices/Penny Süd.md"]);
+  });
+  it("an old note in the other language's folder is merged into the note language's chain note", async () => {
+    const r = setup(
+      {
+        "Preise/Penny Köln.md": beta(
+          cat("penny", { market: "100001" }, [], [reg("a", 1, "2026-12-01")]),
+          "Penny Köln",
+          "de",
+        ),
+      },
+      "de",
+    );
+    await r.migration.run();
+    expect(folderFiles(r)).toEqual(["Preise/Penny.md"]);
+  });
+});
+
+describe("a radius search after the migration (tests 10 to 12)", () => {
+  async function migrated() {
+    const r = setup({});
+    await r.migration.run();
+    return readStops(r.texts.get("Stores.md") ?? "").rows;
+  }
+  it("test 10: a migrated row without coordinates stays assigned to its chain, is valid, and has Use yes with a valid id and auto without", async () => {
+    const rows = await migrated();
+    expect(rows.every((x) => x.stop.lat === undefined)).toBe(true);
+    expect(rows.map((x) => [x.stop.chainId, x.stop.use, x.stop.id ?? ""])).toEqual([
+      ["penny", "yes", "100001"],
+      ["penny", "yes", "100002"],
+      ["aldi-nord", "auto", ""],
+    ]);
+    expect(chainOf(rows[2].stop.chainId)?.name).toBe("Aldi Nord");
+  });
+  it("test 11: a search does not remove or change a migrated row, and removes an auto row it wrote itself that it no longer finds", async () => {
+    const rows = await migrated();
+    const own = {
+      chain: "Penny",
+      name: "Penny Neu",
+      address: "z",
+      lat: 50.9,
+      lng: 6.9,
+      id: "100777",
+      use: "auto" as const,
+      chainId: "penny",
+    };
+    const withOwn = [...rows, { stop: own, raw: "", nth: 0, index: 4 }];
+    const result = mergeStops(withOwn, {
+      found: [],
+      radius: 15,
+      searched: ["penny", "aldi-nord"],
+      written: ["penny|100777"],
+    });
+    expect(result.removed.map((x) => x.stop.id)).toEqual(["100777"]);
+    expect(result.rows.filter((x) => x.from && !result.removed.includes(x.from)).map((x) => x.stop.name)).toEqual([
+      "Penny Köln",
+      "Penny Süd",
+      "Aldi Nord",
+    ]);
+  });
+  it("test 12: a search that finds the id of a migrated row fills in its coordinates and address, keeps Use and the Store name and adds no second row", async () => {
+    const rows = await migrated();
+    const found = [
+      { chain: "Penny", name: "Penny Köln Weg", address: "Weg 1, Köln", lat: 50.95, lng: 6.97, id: "100001" },
+    ];
+    const result = mergeStops(rows, {
+      found,
+      radius: 15,
+      home: { lat: 50.94, lng: 6.96 },
+      searched: ["penny"],
+      written: [],
+    });
+    expect(result.rows.filter((x) => x.stop.id === "100001")).toHaveLength(1);
+    const row = result.rows.find((x) => x.stop.id === "100001")!;
+    expect(row.stop).toMatchObject({ name: "Penny Köln", use: "yes", lat: 50.95, lng: 6.97 });
+    expect(row.stop.address).toBe("Penny, Weg 1, 50667 Köln");
+    expect(result.counts.added).toBe(0);
+  });
+});
+
+/** A fetcher over the same vault: the transport answers with nothing and records what was asked. */
+function fetcher(r: Env, stores = STORES): PriceFetcher {
+  r.texts.set("Stores.md", stores);
+  return new PriceFetcher({
+    shoppingText: async () => "# List\n",
+    storesText: async () => r.texts.get("Stores.md") ?? "",
+    catalogs: r.catalogs,
+    confirmation: { load: () => true, save: () => undefined },
+    now: () => TODAY,
+    transport: async (url) => {
+      r.asked.push(url);
+      return { status: 404, text: "", headers: {}, bytes: 0 };
+    },
+  });
+}

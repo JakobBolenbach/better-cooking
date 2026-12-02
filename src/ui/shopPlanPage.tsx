@@ -9,7 +9,9 @@ import { planInput, runPlan, shopSettingsOf } from "../shopPlanItems";
 import { nothingPriced, planEmpty, planView, type PlanEmpty } from "../shopPlanView";
 import { tr } from "../i18n";
 import type { PricesApi } from "../fetchProgress";
+import type { MigrateApi } from "../migrateService";
 import { FetchPricesBar } from "./fetchPricesBar";
+import { MigrateBanner } from "./migrateBanner";
 import { PageTitle } from "./pageTitle";
 import { Icon } from "./icons";
 import { Missing, Notes, StoreSections, Total, type OnChoice, type PlanChoice } from "./shopPlanParts";
@@ -113,10 +115,12 @@ export function ShopPlanPage(p: {
   /** Text of the shopping list note and of the Stores note ("" without a note). */
   shopping: string;
   stores: string;
-  /** Text of the fetched-prices note per store id (none: the plan works from the price book alone). */
+  /** Text of the fetched-prices note per chain id (none: the plan works from the price book alone). */
   catalogs?: Record<string, string>;
   /** "Fetch prices" (#238); unset: no button. */
   prices?: PricesApi;
+  /** The switch to prices per chain (#327): a banner while a section or a note of the beta waits. */
+  migration?: MigrateApi;
   /** Writes a product choice to the Stores note ("Not this product", "Always this one"). */
   onEdit?: (edit: StoresEdit) => Promise<unknown>;
   settings: Settings;
@@ -172,6 +176,7 @@ export function ShopPlanPage(p: {
     <div class="rz-uebersicht rz-einkauf rz-sp" role="region" aria-labelledby="rz-titel">
       <PageTitle title={tr("shopPlanTitle")} onBack={p.onBack} backAlways />
       {p.conflict}
+      {p.migration && <MigrateBanner api={p.migration} stores={p.stores} catalogs={p.catalogs} />}
       {p.prices && <FetchPricesBar api={p.prices} stores={p.stores} catalogs={p.catalogs} />}
       {empty ? (
         <>

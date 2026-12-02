@@ -29,7 +29,7 @@ export interface CatalogHost {
 export type CatalogWrite = "written" | "foreign" | "old" | "failed";
 
 /** The language a note is written in, from its headings; the device's for a note that shows none. */
-const noteLangOf = (text: string, fallback: NoteLang): NoteLang =>
+export const noteLangOf = (text: string, fallback: NoteLang): NoteLang =>
   /^##\s+Angebote\s*$/m.test(text) ? "de" : /^##\s+Offers\s*$/m.test(text) ? "en" : fallback;
 
 export class PriceCatalogs {
