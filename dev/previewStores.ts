@@ -45,7 +45,7 @@ export function previewCatalogs(lang: NoteLang, on: boolean, today: string, ageD
   return { aldi: datedNote(lang === "de" ? fixture.pricesAldi : fixture.pricesAldiEn, addDays(today, -ageDays)) };
 }
 
-/** ?markt=1: two Penny stores (a market that is not in the list any more, a label without a postcode) and a paused Aldi, to see the bar's lines. */
+/** ?markt=1: two Penny stores (one market that is not in the list any more, one that is) and a paused Aldi, to see the bar's lines. */
 const MARKET_STATES =
   "\n## Penny Köln\n- Chain: penny\n- Market: 555555 · Penny, Weg 9, 50667 Köln\n- Region: 12A-03-45\n" +
   "\n## Penny Nord\n- Chain: penny\n- Market: 555556 · Penny, Weg 7\n- Region: 12A-03-45\n";
