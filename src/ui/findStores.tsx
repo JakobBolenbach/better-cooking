@@ -4,10 +4,11 @@
 // store is written to the Stores note (src/storesFound.ts) and the page offers to fetch its prices at once. Part of the UI from
 // src/ui/storesSections.tsx (Preact). The logic is src/findStores.ts, the search src/findStoresService.ts.
 import type { ComponentChildren } from "preact";
-import { useRef, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { CHAINS } from "../chains";
 import type { ChainSource, Market } from "../chains/types";
 import { addStoreEdit, isAdded, parseQuery, storeNameOf, type ChainSearch, type SearchStatus } from "../findStores";
+import type { PricesApi } from "../fetchProgress";
 import type { FindProgress, FindStoresApi } from "../findStoresService";
 import { tr, type Key } from "../i18n";
 import type { StoresEdit } from "../storesEdit";
@@ -83,14 +84,24 @@ interface Shown {
   aldi: ChainSource[];
 }
 
+/** Is a price fetch on? Drawn again when it starts or ends. */
+function useFetching(api?: PricesApi): boolean {
+  const [, tick] = useState(0);
+  useEffect(() => api?.subscribe(() => tick((n) => n + 1)), [api]);
+  return api?.state().running ?? false;
+}
+
 export function FindStores(p: {
   finder: FindStoresApi;
   stores: StoreInfo[];
   onEdit: (edit: StoresEdit) => Promise<StoresResult>;
   onClose: () => void;
-  /** Drawn under the results once a store was added: the "Fetch prices" bar. */
-  after?: () => ComponentChildren;
+  /** Drawn under the results once a store was added: the "Fetch prices" bar (told whether a search is on). */
+  after?: (searching: boolean) => ComponentChildren;
+  /** The price fetch: while its run is on, "Search" is off (only one of the two sends requests at a time). */
+  prices?: PricesApi;
 }) {
+  const fetching = useFetching(p.prices);
   const [query, setQuery] = useState("");
   const [ticked, setTicked] = useState<string[]>(CHAINS.map((c) => c.id));
   const [error, setError] = useState("");
@@ -164,8 +175,13 @@ export function FindStores(p: {
           ))}
         </fieldset>
         <p class="rz-leise rz-la-hinweis">{tr("findPrivacy")}</p>
+        {fetching && (
+          <p class="rz-leise" role="status">
+            {tr("findFetching")}
+          </p>
+        )}
         <div class="rz-la-knoepfe">
-          <button type="submit" class="rz-knopf rz-knopf-haupt" disabled={!!progress}>
+          <button type="submit" class="rz-knopf rz-knopf-haupt" disabled={!!progress || fetching}>
             {tr("findSearch")}
           </button>
           {progress ? (
@@ -194,7 +210,7 @@ export function FindStores(p: {
           {tr("findSaved", { name: saved })}
         </p>
       )}
-      {saved && p.after?.()}
+      {saved && p.after?.(!!progress)}
       {shown && (
         <div class="rz-fi-ergebnis">
           {shown.aldi.map((c) => (

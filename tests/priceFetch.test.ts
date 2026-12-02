@@ -251,6 +251,26 @@ describe("createPriceGet", () => {
     expect(s.calls.map((c) => c.url.slice(-1))).toEqual(["a"]);
   });
 
+  it("ended is true after a cancel or a timeout only, not after a spent byte budget or a lost connection", async () => {
+    const spent = setup(() => page("x".repeat(400)), { maxBytes: 100 });
+    await spent.get("https://www.aldi-nord.de/a");
+    await expect(spent.get("https://www.aldi-nord.de/b")).rejects.toMatchObject({ kind: "limit" });
+    expect(spent.ended()).toBe(false);
+    const down = setup(() => page("", 500));
+    await expect(down.get("https://www.aldi-nord.de/a")).rejects.toMatchObject({ kind: "offline" });
+    expect(down.ended()).toBe(false);
+    const hang = setup(() => new Promise<FetchResponse>(() => undefined), { timeoutMs: 5000 });
+    const done = expect(hang.get("https://www.aldi-nord.de/a")).rejects.toMatchObject({ kind: "timeout" });
+    await Promise.resolve();
+    await Promise.resolve();
+    hang.timers[0].fn();
+    await done;
+    expect(hang.ended()).toBe(true);
+    const cancelled = setup();
+    cancelled.cancel();
+    expect(cancelled.ended()).toBe(true);
+  });
+
   it("cancel ends a request in flight at once, without waiting for its answer", async () => {
     const s = setup(() => new Promise<FetchResponse>(() => undefined));
     const first = expect(s.get("https://www.aldi-nord.de/a")).rejects.toMatchObject({ kind: "cancelled" });

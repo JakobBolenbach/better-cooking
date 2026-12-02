@@ -102,6 +102,8 @@ export interface PriceGet {
   budget(maxBytes: number): Get;
   /** Ends the run: no further request is sent and a request in flight stops being waited for (its late answer is ignored). */
   cancel(): void;
+  /** Has the whole `PriceGet` ended, by a cancel or a timeout? Every further request of any of its `get`s then fails; a spent byte budget or a lost connection does not end it. */
+  ended(): boolean;
   stats(): RunStats;
 }
 
@@ -224,6 +226,7 @@ export function createPriceGet(
       cancelled = true;
       cancelNow();
     },
+    ended: () => cancelled || timedOut,
     stats: () => ({ ...stats, urls: [...stats.urls] }),
   };
 }

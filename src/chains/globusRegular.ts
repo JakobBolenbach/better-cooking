@@ -19,7 +19,7 @@ import { foldName } from "../shopPrices";
 import { asRecord, MAX_TITLE, plausiblePrice } from "./common";
 import { euro, idText, ORIGIN_PRODUKTE, parseMarketId, suggestUnitPrice, text } from "./globusData";
 import { type Flyer, flyerState, readFlyer, weekRanges } from "./globusOffers";
-import type { ChainOutcome, FetchedProduct, Get, Market, WantedItem } from "./types";
+import { FetchFailure, type ChainOutcome, type FetchedProduct, type Get, type Market, type WantedItem } from "./types";
 
 const MAX_PRODUCTS = 12;
 const MAX_TERM = 60;
@@ -122,6 +122,9 @@ interface Run {
   parsed: number;
 }
 
+/** Failures of one search answer that end the reading but keep what was read. */
+const SOFT: ReadonlySet<string> = new Set(["timeout", "offline", "tooLarge"]);
+
 const gone = "Globus: the product search has no product list.";
 
 /** One list item: the search, the match, the flyer check. Returns an outcome only when the run ends (`changed`). */
@@ -191,7 +194,7 @@ function finish(run: Run): ChainOutcome {
  * not understood ends the run as `changed` (as for the offers; nothing is written). When the file is last week's (Sunday, Monday morning)
  * or already next week's, the suggest may show the other week's offer prices: the run then ends `ok` without a search, rows or misses, with a
  * note, and the items are asked for again on the next run. `products` and `misses` come back for `ok` and `partial` (limit, cancel,
- * unreadable answers); every other status has none (types.ts).
+ * unreadable answers, and a timeout, no connection or an oversized answer on one search); every other status has none (types.ts).
  */
 export async function fetchGlobusRegular(
   market: Market | null,
@@ -203,6 +206,7 @@ export async function fetchGlobusRegular(
   const id = parseMarketId(market?.id);
   if (!id) return { status: "error", products: [], urls: [], note: "Globus: no valid store (market) was chosen." };
   const run: Run = { urls: [], products: new Map(), misses: [], onOffer: 0, unreadable: 0, parsed: 0 };
+  let searching = false;
   try {
     const read = await flyerOf(id.code, get, today, run, offers);
     if (!("flyer" in read)) return read;
@@ -214,14 +218,17 @@ export async function fetchGlobusRegular(
         misses: [],
         note: "Globus: the flyer is not this week's yet or already next week's, so offer prices cannot be told from regular ones; asked again next time.",
       };
+    searching = true;
     for (const item of wanted) {
       const stop = await searchItem(item, id.slug, get, run, read.rows, today);
       if (stop) return stop;
     }
   } catch (e) {
     const failed = failedOutcome(e, run.urls);
-    return failed.status === "partial"
-      ? { ...failed, products: [...run.products.values()], misses: run.misses }
+    // A timeout, a lost connection or an oversized answer on one search keeps the rows read so far (ADR "Errors"), as at Aldi Nord.
+    const soft = searching && e instanceof FetchFailure && SOFT.has(e.kind);
+    return soft || failed.status === "partial"
+      ? { ...failed, status: "partial", products: [...run.products.values()], misses: run.misses }
       : failed;
   }
   if (!run.parsed && run.unreadable) return changed(run.urls, gone);

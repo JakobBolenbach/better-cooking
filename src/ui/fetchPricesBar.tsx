@@ -86,6 +86,8 @@ export function FetchPricesBar(p: {
   catalogs?: Record<string, string>;
   /** Say so when no store has a chain yet (the page "Stores & prices"). */
   hint?: boolean;
+  /** The store search is on: the buttons are off (only one of the two sends requests at a time). */
+  locked?: boolean;
 }) {
   const { api } = p;
   const state = useFetchState(api);
@@ -134,7 +136,12 @@ export function FetchPricesBar(p: {
       )}
       {model.fetchable > 0 && (
         <div class="rz-holen-knoepfe">
-          <button type="button" class={`rz-knopf${need ? " rz-knopf-haupt" : ""}`} onClick={() => tap(false)}>
+          <button
+            type="button"
+            class={`rz-knopf${need ? " rz-knopf-haupt" : ""}`}
+            disabled={p.locked}
+            onClick={() => tap(false)}
+          >
             {tr("fetchButton")}
           </button>
           <details class="rz-holen-mehr">
@@ -142,7 +149,7 @@ export function FetchPricesBar(p: {
               ⋯
             </summary>
             <div class="rz-holen-menue">
-              <button type="button" class="rz-knopf rz-knopf-klein" onClick={() => tap(true)}>
+              <button type="button" class="rz-knopf rz-knopf-klein" disabled={p.locked} onClick={() => tap(true)}>
                 {tr("fetchAgain")}
               </button>
               <span class="rz-leise">{tr("fetchAgainHint")}</span>

@@ -219,6 +219,15 @@ describe("fetchGlobusRegular", () => {
     expect(out).toMatchObject({ status: "blocked", products: [] });
   });
 
+  it("keeps the rows read so far when one search times out, loses the connection or is too large (partial)", async () => {
+    for (const kind of ["timeout", "offline", "tooLarge"] as const) {
+      const { get } = fakeGet({ [url("Butter")]: BUTTER, [url("Mehl")]: new FetchFailure(kind, "x") }, BASE);
+      const out = await fetchGlobusRegular(MARKET, [want("a", "Butter"), want("b", "Mehl")], get, TODAY, COVER);
+      expect(out.status).toBe("partial");
+      expect(out.products.length).toBeGreaterThan(0);
+    }
+  });
+
   describe("offer prices of the day", () => {
     const MILK = suggest([
       { id: "4045000000001", name: "Frische H-Milch 3,8% Fett, 1 l", price: "0,99 €", unit: "0,99 € / 1&nbsp;l" },
