@@ -31,7 +31,6 @@ export const shopPlanEn: Record<keyof typeof shopPlanDe, string> = {
   shopPlanOffer: "offer",
   shopPlanFetchedOn: "as of {date}",
   shopPlanOld: "old price, seen {date}",
-  shopPlanEmptyStores: "No stores yet. Add the stores you shop at on Stores & prices, then the plan can compare them.",
   shopPlanEmptyPrices: "No prices yet. Enter them by hand on Stores & prices.",
   shopPlanEmptyItems: "Nothing open on your shopping list.",
   setShopMax: "Stores per plan",

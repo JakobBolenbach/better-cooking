@@ -29,8 +29,6 @@ export const shopPlanDe = {
   shopPlanOffer: "Angebot",
   shopPlanFetchedOn: "Stand {date}",
   shopPlanOld: "alter Preis, gesehen {date}",
-  shopPlanEmptyStores:
-    "Noch keine Läden. Trag auf „Läden & Preise“ die Läden ein, in denen du einkaufst, dann kann der Plan vergleichen.",
   shopPlanEmptyPrices: "Noch keine Preise. Trag sie von Hand unter „Läden & Preise“ ein.",
   shopPlanEmptyItems: "Auf deiner Einkaufsliste steht nichts Offenes.",
   setShopMax: "Läden pro Plan",

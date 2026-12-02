@@ -6,9 +6,11 @@ import { language } from "./i18n";
 import { amountKind, type PlanInput } from "./shopPlanItems";
 import { choiceId } from "./productChoices";
 import { parseAmount } from "./shopAmount";
-import type { PlanLine, PlanPart, ShopHint, ShopItem, ShopPlan, ShopResult } from "./shopPlan";
+import type { PlanLine, PlanPart, PlanStore, ShopHint, ShopItem, ShopPlan, ShopResult } from "./shopPlan";
 import { priceUsable, resolveSettings, rowFits, usablePrices, type PriceRow, type ShopSettings } from "./shopPrices";
 import { amountText } from "./shopping";
+import { referencePrices, referenceSum, type ReferenceView } from "./shopPlanReference";
+import { routeView, type Leg, type RouteView } from "./shopPlanRoute";
 
 /** Why there is no plan to show: no store, no price, nothing to buy, or no usable price for anything on the list. */
 export type PlanEmpty = "noStores" | "noPrices" | "noItems" | "noMatch";
@@ -78,6 +80,12 @@ export interface PartView {
 }
 export interface StoreView {
   name: string;
+  /** Tour mode: the number on the route and the stop to drive to; a store not on the route has neither (`offRoute`). */
+  n?: number;
+  stop?: { name: string; address?: string };
+  /** The leg from the previous stop (from home for the first). */
+  leg?: Leg;
+  offRoute?: boolean;
   /** For how many of the list's items the store has a usable price; only when fetched prices are in use ("prices known for 12 of 30 items"). */
   known?: { known: number; of: number };
   lines: LineView[];
@@ -125,6 +133,12 @@ export interface PlanView {
   invalidToday: boolean;
   /** Stores whose fetched-prices note is damaged (ignored until the next fetch). That the offers are from a past week is the fetch bar's line. */
   damaged: string[];
+  /** Stores of the plan that are not on the route (tour mode; named even when no store has a position and so there is no route). */
+  offRoute: string[];
+  /** The tour of the plan with its legs, the map's stops and the link's stops; null without a place or without a store with a position (src/shopPlanRoute.ts). */
+  route: RouteView | null;
+  /** Reference prices for the items no chain of the plan prices (D9); null when there are none. */
+  reference: ReferenceView<LineView> | null;
 }
 
 /** What the view needs besides the result: today and the settings the plan was made with. */
@@ -176,7 +190,7 @@ function estimateOf(l: PlanLine, amount: string): Partial<LineView> {
   return text === amount ? { estimatedNeed: text } : { estimated: text };
 }
 
-function lineView(l: PlanLine, store: string, input: PlanInput): LineView {
+export function lineView(l: PlanLine, store: string, input: PlanInput): LineView {
   // A pack of one piece ("per piece", "1 Stück") is no pack to show: the amount says it.
   const pack = l.pack ? parseAmount(l.pack) : null;
   const packs =
@@ -246,12 +260,20 @@ function whyMissing(it: ShopItem, input: PlanInput, today: string, s: ShopSettin
 }
 
 /** The missing items with the list's name; the planner says which item each one is. */
-function missingViews(plan: ShopPlan, input: PlanInput, req: ViewRequest, s: ShopSettings): MissingView[] {
-  return plan.missing.map((m) => {
-    const it = input.items[m.index] ?? { key: m.key, name: m.key };
-    const elsewhere = m.store !== undefined && m.price !== undefined ? { store: m.store, price: m.price } : undefined;
-    return { name: it.name, ...(elsewhere ? { elsewhere } : { why: whyMissing(it, input, req.today, s) }) };
-  });
+function missingViews(
+  plan: ShopPlan,
+  input: PlanInput,
+  req: ViewRequest,
+  s: ShopSettings,
+  priced: ReadonlyMap<number, unknown>,
+): MissingView[] {
+  return plan.missing
+    .filter((m) => !priced.has(m.index))
+    .map((m) => {
+      const it = input.items[m.index] ?? { key: m.key, name: m.key };
+      const elsewhere = m.store !== undefined && m.price !== undefined ? { store: m.store, price: m.price } : undefined;
+      return { name: it.name, ...(elsewhere ? { elsewhere } : { why: whyMissing(it, input, req.today, s) }) };
+    });
 }
 
 /** The usable prices of an item per store, computed once per item for the whole view (the cover search is not free). */
@@ -309,6 +331,14 @@ function known(id: string, input: PlanInput, prices: Prices): { known?: StoreVie
   return { known: { known: n, of: input.items.length } };
 }
 
+/** The number, stop and leg of a store on the route, or the mark of a store that is not on it (tour mode only). */
+function storeStop(st: PlanStore, route: RouteView | null): Partial<StoreView> {
+  if (!route) return {};
+  const on = route.stops.find((x) => x.id === st.id);
+  if (on) return { n: on.n, stop: { name: on.name, ...(on.address ? { address: on.address } : {}) }, leg: on.leg };
+  return st.nothingToBuy ? {} : { offRoute: true };
+}
+
 /** The empty state, or null when there is something to plan. */
 export function planEmpty(input: PlanInput): PlanEmpty | null {
   if (input.stores.length === 0) return "noStores";
@@ -318,7 +348,7 @@ export function planEmpty(input: PlanInput): PlanEmpty | null {
 
 /** No store sells anything on the list for today (and none of its prices fits): there is nothing to compare. */
 export const nothingPriced = (v: PlanView): boolean =>
-  v.stores.every((s) => s.nothingToBuy) && v.missing.every((m) => !m.elsewhere);
+  v.stores.every((s) => s.nothingToBuy) && v.missing.every((m) => !m.elsewhere) && !v.reference;
 
 /** The result for the page; null without a plan (no items). */
 export function planView(result: ShopResult, input: PlanInput, req: ViewRequest): PlanView | null {
@@ -326,15 +356,27 @@ export function planView(result: ShopResult, input: PlanInput, req: ViewRequest)
   if (!plan) return null;
   const s = resolveSettings(req.settings);
   const prices = priceLookup(input, s, req.today);
+  const route = result.tour ? routeView(plan, input.home, input.homeText, result.offRoute) : null;
+  const refs = referencePrices(plan.missing, input.items, input.reference ?? [], s, req.today);
+  const refLines = [...refs.values()];
   return {
     stores: plan.stores.map((st) => ({
       name: st.name,
+      ...storeStop(st, route),
       ...known(st.id, input, prices),
       lines: st.items.map((l) => ({ ...lineView(l, st.name, input), ...ownExpired(l, st.id, input, req.today) })),
       sum: st.sum,
       nothingToBuy: st.nothingToBuy,
     })),
-    missing: missingViews(plan, input, req, s),
+    route,
+    offRoute: result.offRoute,
+    reference: refLines.length
+      ? {
+          items: refLines.map((r) => ({ chain: r.chain, line: lineView(r.line, r.chain, input) })),
+          sum: referenceSum(refLines.map((r) => r.line)),
+        }
+      : null,
+    missing: missingViews(plan, input, req, s, refs),
     priceSum: plan.priceSum,
     total: plan.total,
     travelCost: plan.travelCost,

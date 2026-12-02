@@ -76,7 +76,7 @@ describe("page Shopping plan", () => {
 
   it("explains an empty Stores note and leads to Stores & prices", async () => {
     const onStores = mount(LIST, "");
-    expect(text()).toContain("No stores yet");
+    expect(text()).toContain("No stores and no place yet");
     await click(g.root.querySelector(".rz-leer button"));
     expect(onStores).toHaveBeenCalledOnce();
   });
@@ -103,7 +103,7 @@ describe("page Shopping plan, empty texts", () => {
   it("has German texts for no stores, no prices and no match", () => {
     setLanguage("de");
     mount(LIST, "");
-    expect(text()).toContain("Noch keine Läden. Trag auf „Läden & Preise“ die Läden ein");
+    expect(text()).toContain("Noch keine Läden und kein Ort. Trag unter „Läden & Preise“ ein paar Läden ein");
     mount(LIST, "## Lidl\n- Distance: 1 km\n");
     expect(text()).toContain("Noch keine Preise. ");
     mount("- [ ] Kaviar\n", STORES);

@@ -38,6 +38,8 @@ import { findDe } from "./strings/findDe";
 import { findEn } from "./strings/findEn";
 import { mapDe } from "./strings/mapDe";
 import { mapEn } from "./strings/mapEn";
+import { routeDe } from "./strings/routeDe";
+import { routeEn } from "./strings/routeEn";
 import { migrateDe } from "./strings/migrateDe";
 import { migrateEn } from "./strings/migrateEn";
 
@@ -61,6 +63,7 @@ const de = {
   ...fetchDe,
   ...findDe,
   ...mapDe,
+  ...routeDe,
   ...migrateDe,
 };
 const en: Record<Key, string> = {
@@ -82,6 +85,7 @@ const en: Record<Key, string> = {
   ...fetchEn,
   ...findEn,
   ...mapEn,
+  ...routeEn,
   ...migrateEn,
 };
 export type Key =
@@ -103,6 +107,7 @@ export type Key =
   | keyof typeof fetchDe
   | keyof typeof findDe
   | keyof typeof mapDe
+  | keyof typeof routeDe
   | keyof typeof migrateDe;
 
 export type Lang = "en" | "de";

@@ -15,12 +15,14 @@ import { MigrateBanner } from "./migrateBanner";
 import { PageTitle } from "./pageTitle";
 import { Icon } from "./icons";
 import { Missing, Notes, StoreSections, Total, type OnChoice, type PlanChoice } from "./shopPlanParts";
+import { ReferenceSection } from "./shopPlanRef";
+import { RouteBlock, type RouteKit } from "./shopPlanRoute";
 import type { StoresEdit } from "../storesEdit";
 import type { PlanMode, ShopPlanUi } from "./shopPlanUi";
 
 function Empty(p: { why: PlanEmpty; onStores: () => void }) {
   const text = {
-    noStores: "shopPlanEmptyStores",
+    noStores: "shopPlanEmptyNoPlace",
     noPrices: "shopPlanEmptyPrices",
     noItems: "shopPlanEmptyItems",
     noMatch: "shopPlanEmptyMatch",
@@ -125,6 +127,8 @@ export function ShopPlanPage(p: {
   onEdit?: (edit: StoresEdit) => Promise<unknown>;
   settings: Settings;
   ui: ShopPlanUi;
+  /** The map and the link of the route (#337): the version for the tiles' User-Agent, the tile transport, phone or computer. Unset: no map. */
+  routeKit?: RouteKit;
   onStores: () => void;
   onBack: () => void;
   /** A notice about two notes for the Stores note, shown under the title. */
@@ -210,7 +214,9 @@ export function ShopPlanPage(p: {
                   }}
                 />
               )}
+              {view.route && <RouteBlock route={view.route} kit={p.routeKit} />}
               <StoreSections stores={view.stores} onChoice={choose} />
+              {view.reference && <ReferenceSection reference={view.reference} />}
               <Total view={view} />
               <Missing items={view.missing} />
               <Notes view={view} mode={mode} />

@@ -19,6 +19,7 @@ import { CookPage, type CookRead } from "./cookPage";
 import { DEFAULTS } from "../settings";
 import { StoresPage } from "./storesPage";
 import { ShopPlanPage } from "./shopPlanPage";
+import type { RouteKit } from "./shopPlanRoute";
 import type { ShopPlanUi } from "./shopPlanUi";
 import type { StoresResult, StoresUi } from "./storesUi";
 import type { StoresEdit } from "../storesEdit";
@@ -44,6 +45,8 @@ export interface SubPageProps {
   migration?: MigrateApi;
   /** "Fetch prices" (#238): the run, its progress and the first-run notice. Unset without a plugin. */
   prices?: PricesApi;
+  /** The map and the link of the route on the page "Shopping plan" (#337). */
+  routeKit?: RouteKit;
   /** "Find stores" (#238): the search. Unset without a plugin. */
   finder?: FindStoresApi;
   onStoresEdit: (edit: StoresEdit) => Promise<StoresResult>;
@@ -127,6 +130,7 @@ export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & 
         onEdit={p.onStoresEdit}
         settings={p.settings?.settings() ?? DEFAULTS}
         ui={p.shopPlanUi}
+        routeKit={p.routeKit}
         conflict={
           <>
             {p.conflict?.shopping && (
