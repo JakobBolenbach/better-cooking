@@ -5,7 +5,8 @@
 // - only tiles of the view that is open: no prefetching of the surroundings, no offline copies, nothing written to disk; a request for a tile
 //   that is no longer in view is dropped before it is sent;
 // - at most 3 requests at once, each with a timeout; a request that hung past the timeout counts as failed for its tile and frees its slot,
-//   but is still counted as open until it really ends: at most 4 real connections are open, and its tile is not asked for again meanwhile;
+//   but is still counted as open until it really ends (in the session store, so also for the next map): at most 4 real connections are open, and its
+//   tile is not asked for again meanwhile; an answer that comes late (after the timeout or after dispose) is kept in the store, without a blob address;
 // - only an `image/png` answer is accepted (parameters like `; charset` are ignored), checked against the PNG signature, and the blob is always
 //   made as `image/png`, whatever the server says;
 // - the answers are kept in memory (a `TileStore`, at most 150 tiles, shared by all maps of a session) as long as `Cache-Control: max-age` or
@@ -29,6 +30,7 @@ import {
   MAX_CACHED_TILES,
   maxAgeSeconds,
   sessionTileStore,
+  RequestTimeout,
   startRequest,
   type AnswerOutcome,
   type StoredTile,
@@ -153,8 +155,6 @@ export function createTileLoader(o: TileLoaderOptions): TileLoader {
   const urls = new Map<string, string>(); // blob addresses of this map, in the order of last use
   const failedAt = new Map<string, number>();
   const queue: TileKey[] = [];
-  const inflight = new Set<string>(); // tiles whose request still has a slot
-  const open = new Set<string>(); // tiles whose real request has not ended (a hung one is in here after it lost its slot)
   const listeners = new Set<() => void>();
   let visible = new Set<string>();
   let lastKeys: readonly TileKey[] = [];
@@ -190,6 +190,24 @@ export function createTileLoader(o: TileLoaderOptions): TileLoader {
     }, RETRY_AFTER_MS);
   }
 
+  /** Puts an answer into the store and updates this loader. A loader that ended only writes the store: no blob address, no listener, no timer. */
+  function settle(id: string, r: TileResponse, old: StoredTile | undefined): void {
+    const outcome = applyAnswer(store, id, r, old, now());
+    if (outcome === "blocked") queue.length = 0;
+    else if (outcome === "failed") {
+      if (!ended) {
+        failedAt.set(id, now());
+        scheduleRetry();
+      }
+    } else failedAt.delete(id);
+    if (outcome === "stored" && !ended) {
+      dropUrl(id); // the next `url` makes the address of the new picture
+      autoRetries = 0;
+      evict();
+    }
+  }
+
+  /** Sends one request and waits for its answer or the timeout; the answer is dealt with once, here or (if it came too late) when the request ends. */
   async function load(k: TileKey): Promise<void> {
     const id = keyOf(k);
     const address = tileUrl(k);
@@ -199,48 +217,48 @@ export function createTileLoader(o: TileLoaderOptions): TileLoader {
     if (old?.etag) headers["If-None-Match"] = old.etag;
     else if (old?.lastModified) headers["If-Modified-Since"] = old.lastModified;
     const req = startRequest(() => doFetch(address, headers), timeoutMs);
-    open.add(id);
-    void req.done.then(() => {
-      open.delete(id);
-      pump(); // the connection is really gone: a place for the next tile
+    store.open.add(id);
+    const handled = (async (): Promise<boolean> => {
+      try {
+        settle(id, await req.answer, old);
+        return false;
+      } catch (e) {
+        if (!ended) {
+          failedAt.set(id, now());
+          scheduleRetry();
+        }
+        return e instanceof RequestTimeout;
+      }
+    })();
+    void Promise.all([req.done, handled]).then(([late, timedOut]) => {
+      store.open.delete(id);
+      if (timedOut && late) settle(id, late, old); // too late for the slot, but the bytes are good: no second request for them
+      store.listeners.forEach((f) => f()); // the connection is really gone: a place for the next tile, in any open map
     });
-    try {
-      const r = await req.answer;
-      if (ended) return;
-      const outcome = applyAnswer(store, id, r, old, now());
-      if (outcome === "blocked") queue.length = 0;
-      else if (outcome === "failed") {
-        failedAt.set(id, now());
-        scheduleRetry();
-      } else failedAt.delete(id);
-      if (outcome === "stored") {
-        dropUrl(id); // the next `url` makes the address of the new picture
-        autoRetries = 0;
-        evict();
-      }
-    } catch {
-      if (!ended) {
-        failedAt.set(id, now());
-        scheduleRetry();
-      }
-    }
+    await handled;
   }
 
   function pump(): void {
-    while (!ended && !isBlocked() && active < parallel && open.size < maxOpen && queue.length > 0) {
+    while (!ended && !isBlocked() && active < parallel && store.open.size < maxOpen && queue.length > 0) {
       const k = queue.shift()!;
       const id = keyOf(k);
-      if (!visible.has(id) || open.has(id)) continue; // left the view while it waited, or its old request still runs: not sent
-      inflight.add(id);
+      if (!visible.has(id) || store.open.has(id)) continue; // left the view while it waited, or its old request still runs: not sent
       active++;
       void load(k).finally(() => {
-        inflight.delete(id);
         active--;
         notify();
         pump();
       });
     }
   }
+
+  /** A request of any map ended: show what arrived, and ask for what is still missing now that a place is free. */
+  const onStoreChange = () => {
+    if (ended) return;
+    notify();
+    api.show(lastKeys);
+  };
+  store.listeners.add(onStoreChange);
 
   const api: TileLoader = {
     show(keys) {
@@ -256,8 +274,7 @@ export function createTileLoader(o: TileLoaderOptions): TileLoader {
           store.tiles.set(id, e);
         }
         const retryAt = (failedAt.get(id) ?? -Infinity) + RETRY_AFTER_MS;
-        if (fresh(id) || inflight.has(id) || open.has(id) || queue.some((q) => keyOf(q) === id) || retryAt > now())
-          continue;
+        if (fresh(id) || store.open.has(id) || queue.some((q) => keyOf(q) === id) || retryAt > now()) continue;
         queue.push(k);
       }
       pump();
@@ -286,6 +303,7 @@ export function createTileLoader(o: TileLoaderOptions): TileLoader {
       for (const u of urls.values()) revokeUrl(u);
       urls.clear();
       listeners.clear();
+      store.listeners.delete(onStoreChange);
     },
   };
   return api;

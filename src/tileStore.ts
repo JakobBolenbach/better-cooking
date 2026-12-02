@@ -29,10 +29,17 @@ export interface TileStore {
   tiles: Map<string, StoredTile>;
   blockedUntil: number;
   maxTiles: number;
+  /**
+   * Tiles whose real request has not ended yet, hung ones included (the in-flight set of the session). It lives here, not in a loader, so that
+   * the cap of open connections and the "already asked" check hold across maps: a map that is closed and opened again starts no second request.
+   */
+  open: Set<string>;
+  /** Called when a request of any map ended (and its answer, if it still counted, is in the store); the open loaders look again. */
+  listeners: Set<() => void>;
 }
 
 export function createTileStore(maxTiles = MAX_CACHED_TILES): TileStore {
-  return { tiles: new Map(), blockedUntil: 0, maxTiles };
+  return { tiles: new Map(), blockedUntil: 0, maxTiles, open: new Set(), listeners: new Set() };
 }
 
 /** The store of the plugin session: it outlives a single map, so closing and opening the map does not load every tile again. */
@@ -107,14 +114,17 @@ export function applyAnswer(
   return "stored";
 }
 
+/** The reason `answer` of `startRequest` rejects with when the time is up (the request itself goes on). */
+export class RequestTimeout extends Error {}
+
 /**
- * Sends a request. `answer` settles with the answer or rejects after the timeout; `done` settles when the real request ends (it cannot be
- * cancelled), so that the caller can keep counting it as open.
+ * Sends a request. `answer` settles with the answer or rejects after the timeout (with a `RequestTimeout`); `done` settles when the real request
+ * ends (it cannot be cancelled) with its answer, or null if it failed, so that the caller can keep counting it as open and still use a late answer.
  */
 export function startRequest(
   call: () => Promise<TileResponse>,
   timeoutMs: number,
-): { answer: Promise<TileResponse>; done: Promise<void> } {
+): { answer: Promise<TileResponse>; done: Promise<TileResponse | null> } {
   let p: Promise<TileResponse>;
   try {
     p = call();
@@ -122,11 +132,11 @@ export function startRequest(
     p = Promise.reject(e instanceof Error ? e : new Error("request failed"));
   }
   const done = p.then(
-    () => undefined,
-    () => undefined,
+    (r) => r,
+    () => null,
   );
   const answer = new Promise<TileResponse>((resolve, reject) => {
-    const timer = window.setTimeout(() => reject(new Error("timeout")), timeoutMs);
+    const timer = window.setTimeout(() => reject(new RequestTimeout("timeout")), timeoutMs);
     p.then(
       (r) => {
         window.clearTimeout(timer);

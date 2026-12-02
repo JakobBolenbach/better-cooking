@@ -372,8 +372,66 @@ describe("blocked and failed", () => {
   });
 });
 
+describe("two maps in one session", () => {
+  it("a second loader on the same store does not open more connections than the cap, also after the first ended", async () => {
+    vi.useFakeTimers();
+    try {
+      const store = createTileStore();
+      const a = setup({ store, parallel: 4 });
+      a.loader.show([k(1), k(2), k(3), k(4)]);
+      expect(a.calls).toHaveLength(4); // all 4 hang
+      await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS + 1);
+      a.loader.dispose();
+      const b = setup({ store, parallel: 4 });
+      b.loader.show([k(5), k(6)]);
+      expect(b.calls).toHaveLength(0); // 4 connections are still open
+      b.loader.show([k(1)]);
+      expect(b.calls).toHaveLength(0); // and k(1) is not asked for twice
+      a.calls[0].done(png()); // one connection ends
+      await vi.advanceTimersByTimeAsync(0);
+      expect(b.calls).toHaveLength(0); // k(1) is not in b's view; k(5) and k(6) left it
+      b.loader.show([k(5), k(6)]);
+      expect(b.calls).toHaveLength(1); // one place is free
+      b.loader.dispose();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it("an answer that comes after dispose is stored, and the next loader does not ask for the tile again", async () => {
+    const store = createTileStore();
+    const a = setup({ store });
+    a.loader.show([k(1)]);
+    a.loader.dispose();
+    a.calls[0].done(png());
+    await tick();
+    expect(a.created).toEqual([]); // no blob address for a loader that ended
+    expect(store.tiles.has("12/1/0")).toBe(true);
+    const b = setup({ store });
+    b.loader.show([k(1)]);
+    expect(b.calls).toHaveLength(0);
+    expect(b.loader.url(k(1))).toBeDefined();
+  });
+  it("an open loader sees a tile that the other loader's request brings, without a request of its own", async () => {
+    const store = createTileStore();
+    const a = setup({ store });
+    const b = setup({ store });
+    a.loader.show([k(1)]);
+    b.loader.show([k(1)]);
+    expect(b.calls).toHaveLength(0);
+    let seen = 0;
+    b.loader.subscribe(() => seen++);
+    a.calls[0].done(png());
+    await tick();
+    expect(seen).toBeGreaterThan(0);
+    expect(b.loader.url(k(1))).toBeDefined();
+    expect(b.calls).toHaveLength(0);
+    a.loader.dispose();
+    b.loader.dispose();
+  });
+});
+
 describe("a request that hangs", () => {
-  it("counts as failed after the timeout and frees its slot, and a late answer is ignored", async () => {
+  it("counts as failed after the timeout and frees its slot, and a late good answer is kept", async () => {
     vi.useFakeTimers();
     try {
       const t = setup({ parallel: 1 });
@@ -382,9 +440,12 @@ describe("a request that hangs", () => {
       await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS + 1);
       expect(t.calls).toHaveLength(2); // the slot is free: the next tile is asked for
       expect(t.loader.failed()).toBe(1);
-      t.calls[0].done(png()); // too late
+      t.calls[0].done(png()); // too late for the slot, but good
       await vi.advanceTimersByTimeAsync(0);
-      expect(t.loader.url(k(1))).toBeUndefined();
+      expect(t.loader.url(k(1))).toBeDefined();
+      expect(t.loader.failed()).toBe(0);
+      await vi.advanceTimersByTimeAsync(RETRY_AFTER_MS + 1);
+      expect(t.calls).toHaveLength(2); // no second request for k(1)
       t.loader.dispose();
     } finally {
       vi.useRealTimers();
