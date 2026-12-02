@@ -3,7 +3,7 @@
 // addresses; a refusal is shown as "not available" and the last prices are kept. Pure, no Obsidian, no network.
 // Tests: tests/fetchStatus.test.ts.
 
-import { trIn, type Key, type Lang } from "./i18n";
+import { formatDate, trIn, type Key, type Lang } from "./i18n";
 import { FetchFailure, type ChainOutcome, type ChainStatus, type FailKind } from "./chains/types";
 
 /** Statuses of a refusal (rate limit, forbidden, unauthorized, service unavailable). */
@@ -119,7 +119,7 @@ export function entryText(e: RunEntry, lang: Lang): string {
       return trIn(lang, "fetchPartial", { name, parts: parts(e, lang) });
     case "blocked":
       return e.keptDay
-        ? trIn(lang, "fetchBlockedKept", { name, day: e.keptDay })
+        ? trIn(lang, "fetchBlockedKept", { name, day: formatDate(e.keptDay, lang) })
         : trIn(lang, "fetchBlocked", { name });
     case "changed":
       return trIn(lang, "fetchChanged", { name });

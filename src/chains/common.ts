@@ -43,10 +43,8 @@ export function plausiblePrice(value: unknown): number | undefined {
   return Math.round(value * 100) / 100;
 }
 
-/** A deposit or similar small amount: 0 is allowed and means none (undefined). */
-export function plausibleDeposit(value: unknown): number | undefined {
-  return plausiblePrice(value);
-}
+/** A deposit: the same rule as a price (0 or nothing means none, undefined). */
+export const plausibleDeposit = plausiblePrice;
 
 const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
 

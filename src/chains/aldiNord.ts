@@ -5,6 +5,7 @@
 // images, descriptions and every other field are dropped. Block titles of non-food ("Damenmode", "Spielzeug") drop their products.
 // Regular prices are in aldiNordRegular.ts. Parsers are pure; the fetch is the injected `get`. Tests: tests/chains/aldiNord.test.ts.
 
+import { addDays } from "../dates";
 import { failedOutcome, implausibleShare } from "../fetchStatus";
 import type { ChainOutcome, ChainSource, FetchedProduct, Get } from "./types";
 import { apiEntry, baseUnitPrice, HOST, ORIGIN } from "./aldiNordData";
@@ -165,10 +166,6 @@ export function parseOffers(html: string, preview: boolean): ParsedOffers | null
   return { products, ranges: rangesOf(res.categories), seen, implausible };
 }
 
-const DAY_MS = 86_400_000;
-const addDays = (day: string, n: number): string =>
-  new Date(Date.parse(`${day}T00:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
-
 /** The days of the offer categories; ranges over 8 days (permanent ranges such as "always cheap") are no offer week. */
 function rangesOf(categories: unknown): { from: string; until: string }[] {
   const out: { from: string; until: string }[] = [];
@@ -255,7 +252,10 @@ export async function fetchAldiOffers(get: Get, today: string): Promise<ChainOut
       else note = "Aldi Nord: the preview page could not be read.";
     }
   } catch (e) {
-    note = `Aldi Nord: the preview page was not read (${failedOutcome(e, urls).status}).`;
+    const failed = failedOutcome(e, urls);
+    // A refusal of the preview ends everything: the chain is `blocked` (the caller pauses the store), the current offers are not kept.
+    if (failed.status === "blocked") return failed;
+    note = `Aldi Nord: the preview page was not read (${failed.status}).`;
   }
   return { status: note ? "partial" : "ok", products, urls, ...(note ? { note } : {}), ...(week ? { week } : {}) };
 }
