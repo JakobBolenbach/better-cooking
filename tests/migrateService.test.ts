@@ -204,7 +204,11 @@ describe("the Stores note", () => {
     const text = r.texts.get("Stores.md") ?? "";
     expect(text).toContain("## Odd\n- Market: 5 · x");
     expect(text).not.toContain("## Penny Alt");
-    expect(readStops(text).rows).toHaveLength(1);
+    // the section's name stays as a row without market number: prices and choices that use it still read as the chain (test 8)
+    expect(readStops(text).rows.map((x) => [x.stop.name, x.stop.id, x.stop.use])).toEqual([
+      ["Penny Neu", "100001", "auto"],
+      ["Penny Alt", undefined, "auto"],
+    ]);
   });
   it("a Stores note that cannot be written is reported and the notes are still merged", async () => {
     const r = setup({ "Prices/Penny Köln.md": beta(cat("penny", { market: "100001" }), "Penny Köln") }, "en", {
@@ -228,7 +232,8 @@ describe("the notes", () => {
     const r = setup({ "Prices/Aldi Nord.md": beta(c, "Aldi Nord") });
     const done = await r.migration.run();
     expect(r.trashed).toEqual([]);
-    expect(done.merged).toEqual(["Aldi Nord"]);
+    // Penny has no old note here, but its sections name regions: those go into its note
+    expect(done.merged).toEqual(["Aldi Nord", "Penny"]);
     const after = read(r, "Prices/Aldi Nord.md");
     expect(after.header).toMatchObject({ chain: "aldi-nord", format: "chain", baseline: 7 });
     expect(after.regular.map((x) => x.id).sort()).toEqual(["a", "b"]);
@@ -655,6 +660,128 @@ describe("a radius search after the migration (tests 10 to 12)", () => {
     expect(row.stop).toMatchObject({ name: "Penny Köln", use: "yes", lat: 50.95, lng: 6.97 });
     expect(row.stop.address).toBe("Penny, Weg 1, 50667 Köln");
     expect(result.counts.added).toBe(0);
+  });
+});
+
+describe("what changes between the dialog and the run, and what only waits to be trashed", () => {
+  const PENNY_A = () =>
+    beta(
+      cat(
+        "penny",
+        { market: "100001", fetched: "2026-12-08T08:00", week: WEEK },
+        [offer("o")],
+        [reg("a", 1, "2026-12-01")],
+      ),
+      "Penny Köln",
+    );
+  const PENNY_B = () => beta(cat("penny", { market: "100002" }, [], [reg("b", 2, "2026-12-02")]), "Penny Süd");
+  it("a run that finds other texts than the dialog showed changes nothing and says so; with the digest of what it found it goes on", async () => {
+    const r = setup({ "Prices/Penny Köln.md": PENNY_A() });
+    const plan = await r.migration.plan();
+    r.texts.set("Prices/Penny Köln.md", PENNY_A().replace("regular: 1", "regular: 1\n"));
+    const before = new Map(r.texts);
+    const done = await r.migration.run(plan.basis);
+    expect(done).toMatchObject({ changed: true, merged: [], trashed: [], stops: 0 });
+    expect(r.texts).toEqual(before);
+    const fresh = await r.migration.plan();
+    expect((await r.migration.run(fresh.basis)).changed).toBe(false);
+    expect(r.texts.has("Prices/Penny.md")).toBe(true);
+  });
+  it("an old note that grew between the plan and the write is not trashed unmerged: the chain is reported, nothing of it changes", async () => {
+    const r = setup({ "Prices/Penny Köln.md": PENNY_A(), "Prices/Penny Süd.md": PENNY_B() });
+    const base = r.vault.process;
+    // the second old note is changed by a sync right when the Stores note is written
+    r.vault.process = async (f: TFile, change: (t: string) => string) => {
+      if (f.path === "Stores.md")
+        r.texts.set(
+          "Prices/Penny Süd.md",
+          beta(
+            cat("penny", { market: "100002" }, [], [reg("b", 2, "2026-12-02"), reg("n", 3, "2026-12-09")]),
+            "Penny Süd",
+          ),
+        );
+      return base(f, change);
+    };
+    const done = await r.migration.run();
+    expect(done).toMatchObject({ failed: ["Penny"], changed: true, trashed: [] });
+    expect(r.texts.has("Prices/Penny Süd.md")).toBe(true);
+    expect(r.texts.has("Prices/Penny Köln.md")).toBe(true);
+    expect(r.texts.has("Prices/Penny.md")).toBe(false);
+  });
+  /** The note at the chain's path appears while the merge is being written (another device): the first `create` finds it there. */
+  const raced = (r: Env, text: string) => {
+    const create = r.vault.create;
+    r.vault.create = async (path: string, body?: string) => {
+      if (path !== "Prices/Penny.md" || r.texts.has(path)) return create(path, body);
+      await create(path, text);
+      throw new Error("File already exists.");
+    };
+  };
+  const ids = (r: Env) =>
+    read(r, "Prices/Penny.md")
+      .regular.map((x) => x.id)
+      .sort();
+  it("a chain note that another device wrote between the plan and the write is merged in, never overwritten", async () => {
+    const r = setup({ "Prices/Penny Köln.md": PENNY_A() });
+    raced(r, chainNote(cat("penny", { market: "100009" }, [], [reg("other", 9, "2026-12-09")]), "Penny"));
+    await r.migration.run();
+    expect(ids(r)).toEqual(["a", "other"]);
+  });
+  it("an old note at the chain's path that the plan did not know is merged in as well (it is rewritten in place)", async () => {
+    const r = setup({ "Prices/Penny Köln.md": PENNY_A() });
+    raced(r, beta(cat("penny", { market: "100009" }, [], [reg("other", 9, "2026-12-09")]), "Penny"));
+    await r.migration.run();
+    expect(ids(r)).toEqual(["a", "other"]);
+    expect(noteKind(r.texts.get("Prices/Penny.md"))).toBe("chain");
+  });
+  it("an old note that only waits to be trashed again is no reason for the banner: the plan is empty and lists it under retry; the run tries again", async () => {
+    const r = setup({ "Prices/Penny Köln.md": PENNY_A(), "Prices/Penny Süd.md": PENNY_B() }, "en", {
+      trashFails: ["Prices/Penny Süd.md"],
+    });
+    await r.migration.run();
+    const plan = await r.migration.plan();
+    expect(plan.empty).toBe(true);
+    expect(plan.retry).toEqual(["Prices/Penny Süd.md"]);
+    r.app.fileManager.trashFile = async (f: TFile) =>
+      void (r.trashed.push(f.path), r.texts.delete(f.path), r.files.delete(f.path));
+    const done = await r.migration.run();
+    expect(done.trashed).toEqual(["Prices/Penny Süd.md"]);
+    expect((await r.migration.plan()).retry).toEqual([]);
+  });
+  it("the regions of every section and of every note survive: two Lidl stores in two regions, the note of the newer fetch is for the other market", async () => {
+    const lidl = (market: string, region: string, fetched?: string) =>
+      beta(cat("lidl", { market, region, ...(fetched ? { fetched } : {}) }), `Lidl ${market}`);
+    const stores = `# Stores\n\n## Lidl A\n- Chain: lidl\n- Market: DE90001 · a\n- Region: 901\n\n## Lidl B\n- Chain: lidl\n- Market: DE90002 · b\n- Region: 902\n\n## Lidl C\n- Chain: lidl\n- Market: DE90003 · c\n- Region: 903\n`;
+    const r = setup({
+      "Stores.md": stores,
+      "Prices/Lidl DE90001.md": lidl("DE90001", "901"),
+      "Prices/Lidl DE90002.md": lidl("DE90002", "902", "2026-12-07T10:00"),
+    });
+    await r.migration.run();
+    expect(read(r, "Prices/Lidl.md").header.regions?.sort((a, b) => a.id.localeCompare(b.id))).toEqual([
+      { id: "DE90001", region: "901" },
+      { id: "DE90002", region: "902" },
+      { id: "DE90003", region: "903" },
+    ]);
+    const rows = readStops(r.texts.get("Stores.md") ?? "").rows;
+    expect(rows.map((x) => x.stop.id)).toEqual(["DE90001", "DE90002", "DE90003"]);
+    // the next run sees nothing to do
+    expect((await r.migration.plan()).empty).toBe(true);
+  });
+  it("a fetched note's trashed entry is dropped from migrated-left when its file is gone (D15)", async () => {
+    const r = setup({ "Prices/Penny Köln.md": PENNY_A(), "Prices/Penny Süd.md": PENNY_B() }, "en", {
+      trashFails: ["Prices/Penny Süd.md"],
+    });
+    await r.migration.run();
+    expect(read(r, "Prices/Penny.md").header.migratedLeft).toEqual(["Prices/Penny Süd.md"]);
+    // the user deletes the left-over note by hand; the next write of the chain's note forgets the entry
+    r.texts.delete("Prices/Penny Süd.md");
+    r.files.delete("Prices/Penny Süd.md");
+    await r.catalogs.update(chainOf("penny")!, (before) => {
+      const p = parseCatalog(before);
+      return p.ok ? p.catalog : undefined;
+    });
+    expect(read(r, "Prices/Penny.md").header.migratedLeft).toBeUndefined();
   });
 });
 

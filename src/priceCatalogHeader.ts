@@ -58,6 +58,8 @@ export interface CatalogHeader {
   misses: { key: string; day: string }[];
   /** Markets that are no longer in the chain's market list, with the day that was found out (D14): the choice of the market skips them for 7 days. */
   unlisted?: { id: string; day: string }[];
+  /** The offer region of the markets the plugin knows one for (market id, region, next region): "Find stores" and the migration write it, a run keeps it (Lidl's flyer region, Penny's selling region); the stops table has no column for it. */
+  regions?: { id: string; region: string; nextRegion?: string }[];
   /** Paths of the old notes per store that the migration listed and could not remove (D15): they never block the chain's fetch. */
   migratedLeft?: string[];
 }
@@ -65,6 +67,7 @@ export interface CatalogHeader {
 /** At most this many unlisted markets and left notes are kept. */
 export const MAX_UNLISTED = 20;
 export const MAX_LEFT = 50;
+export const MAX_REGIONS = 40;
 
 // ---------------------------------------------------------------- front matter
 
@@ -138,6 +141,17 @@ export function readUnlisted(s: string): { id: string; day: string } | undefined
   const id = text && readMarket(text.slice(0, cut));
   const day = text && readDay(text.slice(cut + 1));
   return id && day ? { id, day } : undefined;
+}
+
+/** An entry of `regions:`: "<market id> <region>" or "<market id> <region> <next region>" (quoted or not). */
+export function readRegionEntry(s: string): { id: string; region: string; nextRegion?: string } | undefined {
+  const parts = (unquote(s) ?? "").split(" ");
+  if (parts.length < 2 || parts.length > 3) return undefined;
+  const id = readMarket(parts[0]);
+  const region = readToken(parts[1]);
+  const next = parts[2] === undefined ? undefined : readToken(parts[2]);
+  if (!id || !region || (parts[2] !== undefined && !next)) return undefined;
+  return { id, region, ...(next ? { nextRegion: next } : {}) };
 }
 
 /** An entry of `migrated-left:`: a JSON string, the path of a note as the vault names it. */
@@ -218,6 +232,8 @@ export function readHeader(fm: Fm): Parsed | null {
   };
   const unlisted = list("unlisted", readUnlisted, MAX_UNLISTED);
   const left = list("migrated-left", readLeftPath, MAX_LEFT);
+  const regions = list("regions", readRegionEntry, MAX_REGIONS);
+  if (regions.length) header.regions = regions;
   if (unlisted.length) header.unlisted = unlisted;
   if (left.length) header.migratedLeft = left;
   const offers = opt("offers", readCount);
@@ -269,6 +285,11 @@ export function headerLines(h: CatalogHeader, counts: { offers: number; regular:
   // Both block lists are one key each (the reader rejects a repeated key): the entries of the old notes are JSON strings, a path may hold ": ".
   const unlisted = (h.unlisted ?? []).filter((u) => readUnlisted(`${u.id} ${u.day}`)).slice(0, MAX_UNLISTED);
   if (unlisted.length) out.push("unlisted:", ...unlisted.map((u) => `  - ${u.id} ${u.day}`));
+  const regions = (h.regions ?? [])
+    .filter((r) => readMarket(r.id) && readToken(r.region) && (!r.nextRegion || readToken(r.nextRegion)))
+    .slice(-MAX_REGIONS);
+  if (regions.length)
+    out.push("regions:", ...regions.map((r) => `  - ${r.id} ${r.region}${r.nextRegion ? ` ${r.nextRegion}` : ""}`));
   const left = (h.migratedLeft ?? []).filter((p) => readLeftPath(JSON.stringify(p))).slice(0, MAX_LEFT);
   if (left.length) out.push("migrated-left:", ...left.map((p) => `  - ${JSON.stringify(p)}`));
   out.push(`offers: ${counts.offers}`, `regular: ${counts.regular}`);

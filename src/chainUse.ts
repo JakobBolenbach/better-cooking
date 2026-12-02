@@ -10,6 +10,7 @@
 // none. All the markets that qualify are given in that order, so a market that turns out to be gone is followed by the next one in the same
 // run. Pure, no Obsidian, no network, no clock (today is passed in). Tested in tests/chainUse.test.ts.
 
+import { regionOfMarket } from "./chainRegions";
 import { chainOf } from "./chains";
 import type { ChainSource, Market } from "./chains/types";
 import { addDays } from "./dates";
@@ -67,18 +68,17 @@ export function groupUsed(stops: readonly PlanStop[], place?: Place): Map<string
   return out;
 }
 
-/** The market an own-id stop stands for in a run; a region the note already holds for that very market is kept (Penny, Lidl), else the one of a store section of the beta. */
+/** The market an own-id stop stands for in a run; its region is the one the chain's note holds for that market id (src/chainRegions.ts), else the one of a store section of the beta. */
 function marketOf(stop: Stop, chain: ChainSource, header: CatalogHeader | undefined): Market {
-  const same = header?.market === stop.id;
+  const known = regionOfMarket(header, stop.id ?? "");
+  const own =
+    known ??
+    (stop.region ? { region: stop.region, ...(stop.nextRegion ? { nextRegion: stop.nextRegion } : {}) } : undefined);
   return {
     chain: chain.id,
     id: stop.id ?? "",
     label: stop.address || stop.name,
-    ...(same && header?.region
-      ? { region: header.region, ...(header.nextRegion ? { nextRegion: header.nextRegion } : {}) }
-      : stop.region
-        ? { region: stop.region, ...(stop.nextRegion ? { nextRegion: stop.nextRegion } : {}) }
-        : {}),
+    ...(own ? { region: own.region, ...(own.nextRegion ? { nextRegion: own.nextRegion } : {}) } : {}),
     ...(stop.lat !== undefined && stop.lng !== undefined ? { lat: stop.lat, lon: stop.lng } : {}),
   };
 }

@@ -25,6 +25,8 @@ const PLAN: MigrationPlan = {
     kept: [],
     sections: [{ name: "Penny Köln", gone: true }],
     unconverted: [],
+    regions: [],
+    aliased: [],
   },
   notes: {
     merges: [
@@ -50,6 +52,8 @@ const PLAN: MigrationPlan = {
         catalog: { header: { chain: "penny", sources: [], misses: [] }, offers: [], regular: [] },
         dropped: 0,
         retry: [],
+        basis: { target: "", old: {} },
+        regions: [],
       },
     ],
     blocked: [],
@@ -67,6 +71,8 @@ const PLAN: MigrationPlan = {
     },
   ],
   readAsChain: { prices: 3, choices: 2 },
+  basis: "abc",
+  retry: [],
   empty: false,
 };
 const EMPTY: MigrationPlan = {
@@ -82,6 +88,7 @@ const DONE: MigrationResult = {
   left: [],
   failed: [],
   storesFailed: false,
+  changed: false,
 };
 
 function mount(plans: MigrationPlan[], result: MigrationResult = DONE, stores = "# Stores\n") {

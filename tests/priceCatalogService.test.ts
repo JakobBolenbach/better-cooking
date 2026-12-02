@@ -23,6 +23,7 @@ vi.mock("obsidian", () => {
   return { TFile, Notice, normalizePath: (p: string) => p };
 });
 
+import { noteKind } from "../src/chainNotes";
 import { chainOf } from "../src/chains";
 import { parseCatalog, type PriceCatalog } from "../src/priceCatalog";
 import { PriceCatalogs } from "../src/priceCatalogService";
@@ -189,5 +190,51 @@ describe("a store renamed or removed on the Stores page leaves the chain's note 
     expect(text).toContain("| Zwiebeln | Aldi |");
     expect(text).not.toContain("[[x]]");
     expect(text).toContain("## Aldi\n- Chain: aldi-nord");
+  });
+});
+
+describe("remembering the region of a market (Find stores)", () => {
+  const make = (files: Record<string, string> = {}) => {
+    const v = fakeVault({ "Stores.md": "# Stores\n", ...files });
+    const lists = { settle: async () => undefined, storesPath: () => "Stores.md" };
+    return { ...v, catalogs: new PriceCatalogs({ app: { vault: v.vault } as never, noteLang: () => "en", lists }) };
+  };
+  const lidl = chainOf("lidl")!;
+  const regionsOf = (text: string | undefined) => {
+    const p = parseCatalog(text ?? "");
+    return p.ok ? p.catalog.header.regions : undefined;
+  };
+  it("writes a note of the chain with the region when there is none, and adds to the list of one that is there", async () => {
+    const r = make();
+    await r.catalogs.rememberRegion(lidl, { id: "DE90001", region: "901" });
+    expect(regionsOf(r.texts.get("Prices/Lidl.md"))).toEqual([{ id: "DE90001", region: "901" }]);
+    expect(noteKind(r.texts.get("Prices/Lidl.md"))).toBe("chain");
+    await r.catalogs.rememberRegion(lidl, { id: "DE90002", region: "902", nextRegion: "903" });
+    await r.catalogs.rememberRegion(lidl, { id: "DE90001", region: "905" });
+    expect(regionsOf(r.texts.get("Prices/Lidl.md"))).toEqual([
+      { id: "DE90002", region: "902", nextRegion: "903" },
+      { id: "DE90001", region: "905" },
+    ]);
+  });
+  it("keeps the rows of the note and writes nothing when the entry is there already", async () => {
+    const r = make({ "Prices/Aldi Nord.md": formatCatalog(CAT, "Aldi Nord", "en") });
+    const before = r.texts.get("Prices/Aldi Nord.md");
+    await r.catalogs.rememberRegion(ALDI, { id: "X1", region: "1" });
+    const p = parseCatalog(r.texts.get("Prices/Aldi Nord.md") ?? "");
+    expect(p.ok && p.catalog.regular).toHaveLength(1);
+    const once = r.texts.get("Prices/Aldi Nord.md");
+    await r.catalogs.rememberRegion(ALDI, { id: "X1", region: "1" });
+    expect(r.texts.get("Prices/Aldi Nord.md")).toBe(once);
+    expect(once).not.toBe(before);
+  });
+  it("leaves a note that is not ours, a note per store of the beta and a damaged note as they are", async () => {
+    const own = "my own notes\n";
+    const beta = formatCatalog(BETA, "Aldi Nord", "en");
+    const damaged = formatCatalog(CAT, "Aldi Nord", "en").replace("regular: 1", "regular: 7");
+    for (const text of [own, beta, damaged]) {
+      const r = make({ "Prices/Aldi Nord.md": text });
+      await r.catalogs.rememberRegion(ALDI, { id: "X1", region: "1" });
+      expect(r.texts.get("Prices/Aldi Nord.md")).toBe(text);
+    }
   });
 });

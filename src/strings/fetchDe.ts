@@ -61,6 +61,8 @@ export const fetchDe = {
     "Die Größe des Prospekts ließ sich nicht lesen (keine Verbindung, oder Lidl hat abgelehnt). Es wird nichts geladen.",
   fetchLargeSizeBusy:
     "Ein anderer Download oder eine Suche läuft noch, bitte warten. Darauf wird nichts Zweites gestartet.",
+  fetchLargeMigrate:
+    "Bitte erst auf Preise je Kette umstellen (Läden & Preise). Bis dahin wird nichts angefragt und nichts geladen.",
   fetchLargeClose: "Schließen",
   fetchLargeSecondTry:
     "Ein Versuch heute endete ohne die Datei. Dieser Tipp darf sie noch einmal laden: bis zu 2 Downloads heute, nie zwei gleichzeitig.",

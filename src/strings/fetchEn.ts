@@ -60,6 +60,8 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
   fetchLargeSizeError:
     "The size of the flyer could not be read (no connection, or Lidl refused). Nothing is downloaded.",
   fetchLargeSizeBusy: "Another download or a search is still running, please wait. Nothing is started on top of it.",
+  fetchLargeMigrate:
+    "Please switch to prices per chain first (Stores & prices). Until then nothing is asked and nothing is downloaded.",
   fetchLargeClose: "Close",
   fetchLargeSecondTry:
     "A try today ended without the file. This tap may download it once more: up to 2 downloads today, never two at once.",

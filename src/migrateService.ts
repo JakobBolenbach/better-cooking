@@ -11,7 +11,7 @@ import { noteKind } from "./chainNotes";
 import { errorText } from "./failedText";
 import { tr } from "./i18n";
 import type { ListFiles } from "./listFiles";
-import { mergeCatalogs } from "./migrateNotes";
+import { mergeCatalogs, sourceOf } from "./migrateNotes";
 import { planMigration, type MigrationPlan } from "./migratePlan";
 import { migrateStoresText } from "./migrateStores";
 import type { NoteLang } from "./noteFormat";
@@ -44,12 +44,15 @@ export interface MigrationResult {
   failed: string[];
   /** The Stores note could not be changed. */
   storesFailed: boolean;
+  /** The notes were not what the dialog showed (a sync, another device): nothing, or nothing more, was changed; the dialog asks again. */
+  changed: boolean;
 }
 
 /** What the page needs to show the banner and run the action. */
 export interface MigrateApi {
   plan(): Promise<MigrationPlan>;
-  run(): Promise<MigrationResult>;
+  /** `basis` is the digest of the plan the user saw (`MigrationPlan.basis`): a run that finds other texts changes nothing and says so. */
+  run(basis?: string): Promise<MigrationResult>;
 }
 
 const lower = (s: string): string => s.toLowerCase();
@@ -80,10 +83,19 @@ export class Migration implements MigrateApi {
     return planMigration(stores, old, chains, (c) => this.host.catalogs.pathOf(c), this.today(), this.host.noteLang());
   }
 
-  async run(): Promise<MigrationResult> {
-    const result: MigrationResult = { stops: 0, merged: [], trashed: [], left: [], failed: [], storesFailed: false };
+  async run(basis?: string): Promise<MigrationResult> {
+    const result: MigrationResult = {
+      stops: 0,
+      merged: [],
+      trashed: [],
+      left: [],
+      failed: [],
+      storesFailed: false,
+      changed: false,
+    };
     const plan = await this.plan();
-    if (plan.empty) return result;
+    if (basis !== undefined && plan.basis !== basis) return { ...result, changed: true };
+    if (plan.empty && !plan.retry.length) return result;
     if (plan.stores.sections.length || plan.stores.added.length) await this.migrateStores(result);
     for (const m of plan.notes.merges) await this.migrateChain(m, result);
     return result;
@@ -105,21 +117,19 @@ export class Migration implements MigrateApi {
     }
   }
 
-  /** The text the merge is written as, on top of what the note at the target holds now (a fetch on another device may have written it meanwhile). */
+  /**
+   * The text the merge is written as, on top of what the note at the target holds now. A note that is not what the plan saw (a fetch on another
+   * device, a sync) is merged in as one more source, whatever kind it is, so its rows are never overwritten without being merged.
+   */
   private rebuild(m: ChainMerge, before: string, today: string): string {
     const kind = noteKind(before);
     if (kind === "foreign") return before;
-    const known = m.sources.some((s) => lower(s.path) === lower(m.target));
-    const extra = kind === "chain" && !known ? parseCatalog(before) : undefined;
-    const catalog = extra?.ok
-      ? mergeCatalogs(
-          m.chain,
-          [...m.sources, { path: m.target, state: "ok", catalog: extra.catalog }],
-          today,
-          m.catalog.header.migratedLeft ?? [],
-        )
-      : m.catalog;
-    return formatCatalog(catalog, m.chain.name, noteLangOf(before, this.host.noteLang()));
+    const lang = noteLangOf(before, this.host.noteLang());
+    if (kind === "none" || before === m.basis.target) return formatCatalog(m.catalog, m.chain.name, lang);
+    const now = sourceOf({ path: m.target, text: before }, m.chain);
+    const sources = [...m.sources.filter((s) => lower(s.path) !== lower(m.target)), now];
+    const catalog = mergeCatalogs(m.chain, sources, today, m.catalog.header.migratedLeft ?? [], m.regions);
+    return formatCatalog(catalog, m.chain.name, lang);
   }
 
   private async read(path: string): Promise<string | undefined> {
@@ -127,10 +137,24 @@ export class Migration implements MigrateApi {
     return file ? this.vault.read(file) : undefined;
   }
 
+  /** Are the old notes of the merge still the texts the plan merged? A note that grew since (a sync) is not merged into anything, so it must not go to the trash. */
+  private async unchanged(m: ChainMerge): Promise<boolean> {
+    for (const [path, text] of Object.entries(m.basis.old)) {
+      const file = findFile(this.vault, path);
+      if (!file || (await this.vault.read(file)) !== text) return false;
+    }
+    return true;
+  }
+
   /** One chain: write the merged note, read it back, then trash the old notes; failures leave the old notes where they are. */
   private async migrateChain(m: ChainMerge, result: MigrationResult): Promise<void> {
     const today = this.today();
-    if (m.sources.length) {
+    if (!(await this.unchanged(m))) {
+      result.failed.push(m.chain.name);
+      result.changed = true;
+      return;
+    }
+    if (m.sources.length || m.regionsOnly) {
       let written = "";
       try {
         await changeNote(this.vault, m.target, (before) => {

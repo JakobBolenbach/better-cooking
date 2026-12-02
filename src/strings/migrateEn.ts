@@ -3,7 +3,7 @@ import type { migrateDe } from "./migrateDe";
 
 export const migrateEn: Record<keyof typeof migrateDe, string> = {
   migrateBanner:
-    "Prices now come per chain, not per store. Your stores and prices notes need to be switched over once for that.",
+    "Prices now come per chain, not per store. Your stores and prices notes need to be switched over once for that. Until then the prices fetched into the old notes do not show in the plan.",
   migrateButton: "Switch to prices per chain",
   migrateTitle: "Switch to prices per chain",
   migrateIntro:
@@ -12,6 +12,10 @@ export const migrateEn: Record<keyof typeof migrateDe, string> = {
   migrateStop: "{name} ({chain}, {id}, use: {use})",
   migrateStopNoId: "{name} ({chain}, no market number, use: {use})",
   migrateStopsKept: "Already in the table, no second row: {names}",
+  migrateStopsAliased:
+    "The name stays in the table as a row without market number, so prices and choices that use it still count for the chain: {names}",
+  migrateStopsAuto:
+    "Without a market number and without coordinates (use: auto) a row is no destination: the chain is neither fetched nor planned for it until you set the row to yes or the radius search finds a store: {names}",
   migrateSectionsHead: "Sections in the Stores note",
   migrateSectionGone: "“{name}” goes: only chain, market, region and prices lines were in it.",
   migrateSectionKept: "“{name}” stays with its other lines; the chain, market, region and prices lines go.",
@@ -23,6 +27,7 @@ export const migrateEn: Record<keyof typeof migrateDe, string> = {
   migrateRetry: "Still in the folder from an earlier switch, trashed again: {paths}",
   migrateDamaged:
     "{path} is damaged ({problem}): {n} prices are rescued, the offers and remembered misses of this note are not.",
+  migrateRegions: "{chain}: the region of {n} markets goes into the note's header.",
   migrateDropped: "{chain}: {n} rows no longer fit into the note (more than {max}); the oldest prices go.",
   migrateBlocked:
     "{chain}: {path} is not a Better Cooking note and stays as it is. Please rename or move it and switch again.",
@@ -38,6 +43,10 @@ export const migrateEn: Record<keyof typeof migrateDe, string> = {
   migrateDone: "Switched: {stops} stores, {merged} prices notes written, {trashed} old notes in the trash.",
   migrateDoneLeft: "Still in the folder (they block nothing): {paths}",
   migrateDoneFailed: "Not switched, the old notes are unchanged: {chains}",
+  migrateChanged:
+    "The notes changed since they were shown (sync or another device). Nothing more was changed; please check the list and switch again.",
+  migrateRetryHint: "Still in the folder, not in the trash ({n} old notes). They block nothing.",
+  migrateRetryButton: "Try again",
   migrateDoneStores: "The Stores note could not be changed.",
   migrateProblemFormat: "no readable header",
   migrateProblemForeign: "not a note of the plugin",

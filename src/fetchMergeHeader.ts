@@ -6,6 +6,7 @@ import type { ChainOutcome, ChainStatus } from "./chains/types";
 import { addDays } from "./dates";
 import { daysBetween, MISS_DAYS } from "./fetchPlan";
 import type { ChainRun } from "./fetchMerge";
+import { withRegion } from "./chainRegions";
 import { gaveRows } from "./fetchStatus";
 import type { CatalogHeader, DayRange, OfferRow, PriceCatalog } from "./priceCatalog";
 import { MAX_UNLISTED } from "./priceCatalogHeader";
@@ -65,6 +66,13 @@ export function buildHeader(
   const h = prev?.header ?? emptyHeader();
   const fresh = offers && !x.kept;
   const unlisted = mergedUnlisted(prev, r);
+  const regions = r.market?.region
+    ? withRegion(h.regions, {
+        id: r.market.id,
+        region: r.market.region,
+        ...(r.market.nextRegion ? { nextRegion: r.market.nextRegion } : {}),
+      })
+    : h.regions;
   return {
     chain: r.chain.id,
     format: "chain",
@@ -93,6 +101,7 @@ export function buildHeader(
     misses: mergedMisses(prev, r, r.today),
     ...(unlisted.length ? { unlisted } : {}),
     ...(h.migratedLeft?.length ? { migratedLeft: h.migratedLeft } : {}),
+    ...(regions?.length ? { regions } : {}),
   };
 }
 

@@ -1,7 +1,7 @@
 // Deutsche Texte der Umstellung auf Preise je Kette (#327, ADR 0012 D15); von src/i18n.ts zu src/strings/de.ts gemischt.
 export const migrateDe = {
   migrateBanner:
-    "Die Preise kommen jetzt je Kette, nicht je Laden. Deine bisherigen Läden und Preisnotizen müssen dafür einmal umgestellt werden.",
+    "Die Preise kommen jetzt je Kette, nicht je Laden. Deine bisherigen Läden und Preisnotizen müssen dafür einmal umgestellt werden. Bis dahin erscheinen die geholten Preise der alten Notizen nicht im Plan.",
   migrateButton: "Auf Preise je Kette umstellen",
   migrateTitle: "Auf Preise je Kette umstellen",
   migrateIntro:
@@ -10,6 +10,10 @@ export const migrateDe = {
   migrateStop: "{name} ({chain}, {id}, Nutzen: {use})",
   migrateStopNoId: "{name} ({chain}, ohne Marktnummer, Nutzen: {use})",
   migrateStopsKept: "Schon in der Tabelle, keine zweite Zeile: {names}",
+  migrateStopsAliased:
+    "Der Name bleibt als Zeile ohne Marktnummer in der Tabelle, damit Preise und Wahlen mit diesem Namen weiter für die Kette gelten: {names}",
+  migrateStopsAuto:
+    "Ohne Marktnummer und ohne Koordinaten (Nutzen: auto) zählt eine Zeile nicht als Ziel: die Kette wird dafür nicht geholt und nicht geplant, bis du die Zeile auf „ja“ stellst oder die Umkreissuche einen Laden findet: {names}",
   migrateSectionsHead: "Abschnitte im Läden-Notizbuch",
   migrateSectionGone: "„{name}“ entfällt, es stand nur Kette, Markt, Region und Preise darin.",
   migrateSectionKept: "„{name}“ bleibt mit seinen übrigen Zeilen; Kette, Markt, Region und Preise entfallen.",
@@ -21,6 +25,7 @@ export const migrateDe = {
   migrateRetry: "Noch im Ordner von einer früheren Umstellung, wird erneut in den Papierkorb gelegt: {paths}",
   migrateDamaged:
     "{path} ist beschädigt ({problem}): {n} Preise werden gerettet, Angebote und gemerkte Fehlschläge dieser Notiz nicht.",
+  migrateRegions: "{chain}: die Region von {n} Märkten kommt in die Kopfzeile der Notiz.",
   migrateDropped: "{chain}: {n} Zeilen passen nicht mehr in die Notiz (mehr als {max}); die ältesten Preise entfallen.",
   migrateBlocked:
     "{chain}: {path} gehört nicht dem Plugin und bleibt unangetastet. Bitte umbenennen oder verschieben und dann erneut umstellen.",
@@ -36,6 +41,10 @@ export const migrateDe = {
   migrateDone: "Umgestellt: {stops} Filialen, {merged} Preisnotizen geschrieben, {trashed} alte Notizen im Papierkorb.",
   migrateDoneLeft: "Noch im Ordner geblieben (sie blocken nichts): {paths}",
   migrateDoneFailed: "Nicht umgestellt, die alten Notizen sind unverändert: {chains}",
+  migrateChanged:
+    "Die Notizen haben sich seit der Anzeige geändert (Sync oder ein anderes Gerät). Es wurde nichts weiter geändert; bitte prüfe die Liste und stelle erneut um.",
+  migrateRetryHint: "Noch im Ordner, nicht im Papierkorb ({n} alte Notizen). Sie blocken nichts.",
+  migrateRetryButton: "Erneut versuchen",
   migrateDoneStores: "Das Läden-Notizbuch konnte nicht geändert werden.",
   migrateProblemFormat: "kein lesbarer Kopf",
   migrateProblemForeign: "keine Notiz des Plugins",

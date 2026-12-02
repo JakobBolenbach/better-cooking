@@ -8,6 +8,8 @@
 // is never touched and blocks only that chain's merge. Pure, no Obsidian, no network (today is passed in). Tested in tests/migrateNotes.test.ts.
 
 import type { ChainSource } from "./chains/types";
+import type { SectionRegion } from "./migrateStores";
+import { mergeRegions, type RegionEntry } from "./chainRegions";
 import { baseOf, chainOfOldNote, leftPaths, noteKind, type OldNote } from "./chainNotes";
 import { pausedUntil } from "./fetchPlan";
 import {
@@ -49,6 +51,12 @@ export interface ChainMerge {
   dropped: number;
   /** Old notes the migration listed earlier and could not trash (retried, not merged again). */
   retry: string[];
+  /** The text of the chain's note at the target as the plan saw it ("" for none), and of every old note that goes in: the run writes only on top of the same texts. */
+  basis: { target: string; old: Record<string, string> };
+  /** The regions of the Stores note's sections that go into this merge (they are not in any note). */
+  regions: RegionEntry[];
+  /** Nothing of the old notes is merged: only the regions of the sections are written into the chain's note. */
+  regionsOnly?: boolean;
 }
 
 /** A chain whose merge is not done, and why. */
@@ -68,7 +76,7 @@ export interface NotesMigration {
 const emptyHeader = (chain: string): CatalogHeader => ({ chain, sources: [], misses: [] });
 
 /** An old note as a merge source: read whole, or damaged with its rescued rows. */
-function sourceOf(note: OldNote, chain: ChainSource): MergeSource {
+export function sourceOf(note: OldNote, chain: ChainSource): MergeSource {
   const read = parseCatalog(note.text);
   if (read.ok) return { path: note.path, state: "ok", catalog: read.catalog };
   const regular = salvageRegular(note.text);
@@ -107,12 +115,37 @@ function mergedAttempt(sources: readonly MergeSource[], today: string): CatalogH
   )?.attempt;
 }
 
+/** The entries of the sections for one chain, without the chain id. */
+const entriesOf = (xs: readonly SectionRegion[], chainId: string): RegionEntry[] =>
+  xs
+    .filter((r) => r.chainId === chainId)
+    .map(({ id, region, nextRegion }) => ({ id, region, ...(nextRegion ? { nextRegion } : {}) }));
+
+/** The regions of the markets: the sections' first, then the notes' own lists and their fetched markets, the note fetched last winning per market id. */
+function regionsOf(sources: readonly MergeSource[], sectionRegions: readonly RegionEntry[]): RegionEntry[] {
+  const oldestFirst = [...sources].sort((a, b) => stamp(a.catalog).localeCompare(stamp(b.catalog)));
+  return oldestFirst.reduce(
+    (acc, { catalog: { header: h } }) => {
+      const own =
+        h.market && h.region
+          ? [{ id: h.market, region: h.region, ...(h.nextRegion ? { nextRegion: h.nextRegion } : {}) }]
+          : [];
+      return mergeRegions(acc, [...(h.regions ?? []), ...own]);
+    },
+    mergeRegions(
+      [],
+      sectionRegions.map(({ id, region, nextRegion }) => ({ id, region, ...(nextRegion ? { nextRegion } : {}) })),
+    ),
+  );
+}
+
 /** The merged catalog of the sources of one chain (see the head). `left` are the paths the chain note lists already. */
 export function mergeCatalogs(
   chain: ChainSource,
   sources: readonly MergeSource[],
   today: string,
   left: readonly string[],
+  sectionRegions: readonly RegionEntry[] = [],
 ): PriceCatalog {
   // The note with the newest fetch gives the offers and everything that belongs to them; without any fetch, the one with the most recent attempt.
   const lead = [...sources].sort(
@@ -127,11 +160,17 @@ export function mergeCatalogs(
     (m) => m.key,
     MAX_MISSES,
   );
+  // A note of the beta whose last attempt found its market gone ("unlisted", #297) is an entry for that market, as the new notes keep it (D14).
+  const gone = sources.flatMap((s) => {
+    const { attempt, market } = s.catalog.header;
+    return attempt?.result === "unlisted" && market ? [{ id: market, day: attempt.day }] : [];
+  });
   const unlisted = newestDays(
-    sources.flatMap((s) => s.catalog.header.unlisted ?? []),
+    [...sources.flatMap((s) => s.catalog.header.unlisted ?? []), ...gone],
     (u) => u.id,
     MAX_UNLISTED,
   );
+  const regions = regionsOf(sources, sectionRegions);
   const attempt = mergedAttempt(sources, today);
   const header: CatalogHeader = {
     chain: chain.id,
@@ -152,6 +191,7 @@ export function mergeCatalogs(
     misses,
     ...(unlisted.length ? { unlisted } : {}),
     ...(left.length ? { migratedLeft: left.slice(-MAX_LEFT) } : {}),
+    ...(regions.length ? { regions } : {}),
   };
   return { header, offers: lead.catalog.offers, regular };
 }
@@ -176,6 +216,7 @@ export function planNotes(
   targets: (chain: ChainSource) => string,
   chainOf: (id: string) => ChainSource | undefined,
   today: string,
+  sectionRegions: readonly SectionRegion[] = [],
 ): NotesMigration {
   const out: NotesMigration = { merges: [], blocked: [], unassigned: [] };
   const groups = new Map<string, OldNote[]>();
@@ -195,6 +236,7 @@ export function planNotes(
       continue;
     }
     const left = leftPaths(text);
+    const regions = entriesOf(sectionRegions, id);
     // Notes listed as left earlier were merged already: they are only trashed again, never merged twice.
     const retry = notes.filter((n) => left.some((p) => lower(p) === lower(n.path)));
     const fresh = notes.filter((n) => !retry.includes(n));
@@ -212,7 +254,7 @@ export function planNotes(
     const keepLeft = left.filter((p) => !fresh.some((n) => lower(n.path) === lower(p)));
     const trash = fresh.map((n) => n.path).filter((p) => lower(p) !== lower(target));
     const listed = [...new Set([...keepLeft, ...trash])];
-    const catalog = mergeCatalogs(chain, sources, today, listed);
+    const catalog = mergeCatalogs(chain, sources, today, listed, regions);
     const dropped = droppedBy(chain, catalog);
     out.merges.push({
       chain,
@@ -223,6 +265,40 @@ export function planNotes(
       catalog,
       dropped,
       retry: retry.map((n) => n.path),
+      basis: { target: text ?? "", old: Object.fromEntries(fresh.map((n) => [n.path, n.text])) },
+      regions,
+    });
+  }
+  // A chain whose notes need no merge, but whose sections name regions the chain's note lacks: only the regions are written.
+  for (const id of new Set(sectionRegions.map((r) => r.chainId))) {
+    const chain = chainOf(id);
+    if (!chain || groups.has(id)) continue;
+    const target = targets(chain);
+    const text = chains[id];
+    const kind = noteKind(text);
+    if (kind === "foreign" || kind === "old") continue;
+    const read = parseCatalog(text ?? "");
+    if (kind === "chain" && !read.ok) continue;
+    const base = read.ok ? read.catalog : { header: emptyHeader(chain.id), offers: [], regular: [] };
+    const regions = entriesOf(sectionRegions, id);
+    const has = (r: RegionEntry) => base.header.regions?.some((x) => x.id === r.id);
+    if (regions.every(has)) continue;
+    const sources: MergeSource[] = read.ok ? [{ path: target, state: "ok", catalog: read.catalog }] : [];
+    const catalog = read.ok
+      ? mergeCatalogs(chain, sources, today, leftPaths(text), regions)
+      : { ...base, header: { ...base.header, format: "chain" as const, regions: mergeRegions([], regions) } };
+    out.merges.push({
+      chain,
+      target,
+      sources,
+      inPlace: false,
+      trash: [],
+      catalog,
+      dropped: 0,
+      retry: [],
+      basis: { target: text ?? "", old: {} },
+      regions,
+      regionsOnly: true,
     });
   }
   return out;
@@ -246,5 +322,7 @@ function retryOnly(
     catalog,
     dropped: 0,
     retry: retry.map((n) => n.path),
+    basis: { target: text ?? "", old: {} },
+    regions: [],
   };
 }

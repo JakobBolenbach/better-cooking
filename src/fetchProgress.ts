@@ -44,7 +44,7 @@ export interface RunRequest {
 export type LargeSize =
   | { kind: "size"; mb: number; second: boolean; store: string; slug: string }
   | { kind: "spent"; why: "body" | "refused" | "tooLarge" | "twice" }
-  | { kind: "none" | "unsized" | "unreadable" | "tooLarge" | "busy" | "current" | "error" };
+  | { kind: "none" | "unsized" | "unreadable" | "tooLarge" | "busy" | "current" | "error" | "migrate" };
 
 /** What the page "Shopping plan" and the page "Stores & prices" get to fetch prices. */
 export interface PricesApi {

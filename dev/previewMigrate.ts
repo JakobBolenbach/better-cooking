@@ -85,6 +85,7 @@ export function previewMigration(
         left: [],
         failed: [],
         storesFailed: false,
+        changed: false,
       };
       render();
       return Promise.resolve(last);

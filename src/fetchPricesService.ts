@@ -134,7 +134,13 @@ export class PriceFetcher implements PricesApi {
     this.active = gets;
     try {
       const day = todayIso((this.host.now ?? (() => new Date()))());
-      const [storesText, texts] = await Promise.all([this.host.storesText(), this.host.catalogs.readTexts()]);
+      const [storesText, texts, old] = await Promise.all([
+        this.host.storesText(),
+        this.host.catalogs.readTexts(),
+        this.host.catalogs.readOld(),
+      ]);
+      // A chain with a note per store of the beta waits for the switch: no request, no question about a download that the run would refuse.
+      if (chainsWithOldNotes(old, texts).has(chainId)) return { kind: "migrate" };
       const all = chainTargets(storesText, headersOf(texts), day);
       const found = targetsForRun(all, chainId, this.largeStates(texts, day));
       // A chain that is unknown or no big-download one has nothing to name; one whose flyer is current has nothing to ask for.

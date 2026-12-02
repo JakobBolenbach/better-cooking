@@ -390,6 +390,28 @@ describe("a market with another region", () => {
     expect(next.header.market).toBe("m2");
     expect(next.regular).toHaveLength(2);
   });
+  it("the regions of the markets stay in the note across runs and a change of market; the run's market is added", () => {
+    const a = write("", at("3321", { offers: outcome({ products: many(5), week: WEEK }) })).text;
+    expect(read(a).header.regions).toEqual([{ id: "m1", region: "3321" }]);
+    const m2 = run({
+      chain: penny,
+      market: { chain: "penny", id: "m2", label: "y", region: "3322", nextRegion: "3323" },
+    });
+    expect(currentCatalog(a, penny, m2.market)?.header.regions).toEqual([{ id: "m1", region: "3321" }]);
+    const b = write(a, { ...m2, offers: outcome({ products: many(5), week: WEEK }) }).text;
+    expect(read(b).header.regions).toEqual([
+      { id: "m1", region: "3321" },
+      { id: "m2", region: "3322", nextRegion: "3323" },
+    ]);
+  });
+  it("Lidl: another market of the same region keeps the offers and the flyer; one of another region starts the flyer anew", () => {
+    const lidl = chainOf("lidl")!;
+    const at901 = run({ chain: lidl, market: { chain: "lidl", id: "DE90001", label: "x", region: "901" } });
+    const a = write("", at901).text;
+    const same = { chain: "lidl" as const, id: "DE90002", label: "y", region: "901" };
+    expect(currentCatalog(a, lidl, same)?.header.market).toBe("DE90001");
+    expect(currentCatalog(a, lidl, { ...same, region: "902" })?.header.market).toBeUndefined();
+  });
   it("another chain's note starts again", () => {
     const a = write("", at("3321", { offers: outcome({ products: many(5), week: WEEK }) })).text;
     expect(currentCatalog(a, aldi, null)).toBeUndefined();

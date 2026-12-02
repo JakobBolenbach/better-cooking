@@ -14,7 +14,8 @@ import { errorText } from "./failedText";
 import { tr } from "./i18n";
 import type { ListFiles } from "./listFiles";
 import type { NoteLang } from "./noteFormat";
-import { type PriceCatalog } from "./priceCatalog";
+import { withRegion, type RegionEntry } from "./chainRegions";
+import { parseCatalog, type PriceCatalog } from "./priceCatalog";
 import { FOLDER_NAMES } from "./priceFolder";
 import { formatCatalog } from "./priceCatalogWrite";
 import { changeNote, findFile, findFolder } from "./vaultNames";
@@ -113,11 +114,40 @@ export class PriceCatalogs {
     return out;
   }
 
+  /** The catalog without the `migrated-left` entries whose file is gone (D15: an entry is removed when its note is gone), also when the user deleted it by hand. */
+  private withoutGone(catalog: PriceCatalog): PriceCatalog {
+    const left = catalog.header.migratedLeft;
+    if (!left?.length) return catalog;
+    const here = left.filter((p) => findFile(this.vault, p));
+    if (here.length === left.length) return catalog;
+    const header = { ...catalog.header };
+    if (here.length) header.migratedLeft = here;
+    else delete header.migratedLeft;
+    return { ...catalog, header };
+  }
+
+  /**
+   * Remembers the region of a market in the chain's note (`regions:`), so that a stop found by "Find stores" has its region when the prices are fetched.
+   * A note that is not readable, not ours, or a note per store of the beta is left as it is (the migration takes the region from the Stores note then).
+   */
+  async rememberRegion(chain: ChainSource, entry: RegionEntry): Promise<void> {
+    await this.update(chain, (before) => {
+      const read = before.trim() ? parseCatalog(before) : undefined;
+      if (read && !read.ok) return undefined;
+      const base: PriceCatalog = read?.ok
+        ? read.catalog
+        : { header: { chain: chain.id, format: "chain", sources: [], misses: [] }, offers: [], regular: [] };
+      const known = base.header.regions?.find((r) => r.id === entry.id);
+      if (known && known.region === entry.region && known.nextRegion === entry.nextRegion) return undefined;
+      return { ...base, header: { ...base.header, format: "chain", regions: withRegion(base.header.regions, entry) } };
+    });
+  }
+
   /**
    * Writes the note of a chain: `build` gets the text that is in the note now ("" for none) and returns the catalog to write, so what the
    * rewrite keeps is decided on the very text it replaces. A note that is not ours, or a note per store of the beta, is not touched.
    */
-  async update(chain: ChainSource, build: (before: string) => PriceCatalog): Promise<CatalogWrite> {
+  async update(chain: ChainSource, build: (before: string) => PriceCatalog | undefined): Promise<CatalogWrite> {
     await this.host.lists.settle();
     let refused: CatalogWrite | undefined;
     try {
@@ -127,7 +157,9 @@ export class PriceCatalogs {
           refused = kind;
           return before;
         }
-        return formatCatalog(build(before), chain.name, noteLangOf(before, this.host.noteLang()));
+        const catalog = build(before);
+        if (!catalog) return before;
+        return formatCatalog(this.withoutGone(catalog), chain.name, noteLangOf(before, this.host.noteLang()));
       });
     } catch (e) {
       new Notice(tr("storesFailed", { error: errorText(e) }));

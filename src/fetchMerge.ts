@@ -178,7 +178,7 @@ export function currentCatalog(before: string, chain: ChainSource, market: Marke
   // A chain with one big document (Lidl) has its offers by region: another stop of the same region keeps them (and the flyer id that goes with them).
   const sameMarket = chain.large !== undefined || (h.market ?? "") === (market?.id ?? "");
   if (sameMarket && (h.region ?? "") === (market?.region ?? "")) return old;
-  const { chain: id, attempt, parser, misses, unlisted, migratedLeft } = h;
+  const { chain: id, attempt, parser, misses, unlisted, migratedLeft, regions } = h;
   return {
     header: {
       chain: id,
@@ -189,6 +189,7 @@ export function currentCatalog(before: string, chain: ChainSource, market: Marke
       ...(parser ? { parser } : {}),
       ...(unlisted ? { unlisted } : {}),
       ...(migratedLeft ? { migratedLeft } : {}),
+      ...(regions ? { regions } : {}),
     },
     offers: [],
     regular: old.regular,

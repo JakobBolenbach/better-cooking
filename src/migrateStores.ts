@@ -8,8 +8,10 @@
 // The price book and the product choices are not rewritten. Pure, no Obsidian: one text in, one text out, so the service can run it inside
 // one `vault.process`. Tested in tests/migrateStores.test.ts.
 
+import type { RegionEntry } from "./chainRegions";
 import { chainOf } from "./chains";
 import { editLines } from "./noteEdit";
+import { readToken } from "./priceCatalogCells";
 import type { NoteLang } from "./noteFormat";
 import { PRICE_HEADINGS } from "./storesCells";
 import { setLine, type OwnedKind } from "./storesChain";
@@ -27,10 +29,18 @@ export interface StoresMigration {
   added: Stop[];
   /** Sections of the beta whose market is a stop of the table already: no row added. */
   kept: string[];
+  /** Of those, the sections whose name is not a store name of the table: the name stays as a row without market number, so prices and choices that use it still read as the chain. */
+  aliased: string[];
   /** Every section converted: its name, and whether the section went (nothing but the owned lines was in it). */
   sections: { name: string; gone: boolean }[];
   /** Sections with a market line and no chain: left as they are. */
   unconverted: string[];
+  /** The regions the sections named (`- Region:`, `- Next region:`) by chain and market id: they go into the chain's note (`regions:`), the table has no column for them. */
+  regions: SectionRegion[];
+}
+
+export interface SectionRegion extends RegionEntry {
+  chainId: string;
 }
 
 /** The owned lines taken out of a converted section, the last first so that every line is found by its kind. */
@@ -40,7 +50,7 @@ const NAMES = (name: string): boolean => !PRICE_HEADINGS.includes(foldName(name)
 
 /** The text of a Stores note after the migration, and what changed (see the head). */
 export function migrateStoresText(text: string, lang: NoteLang): StoresMigration {
-  const out: StoresMigration = { text, added: [], kept: [], sections: [], unconverted: [] };
+  const out: StoresMigration = { text, added: [], kept: [], sections: [], unconverted: [], regions: [], aliased: [] };
   const edited = editLines(text, lang, (lines, own) => {
     const existing = readStopsLines(lines).rows.map((r) => r.stop);
     const legacy = parseStoresNote(lines.join("\n")).stores.filter((s) => s.inNote && (s.chain || s.market));
@@ -51,12 +61,29 @@ export function migrateStoresText(text: string, lang: NoteLang): StoresMigration
         continue;
       }
       const stop: Stop = { ...base, chain: (chainOf(base.chainId) ?? chainOf(base.chain))?.name ?? base.chain };
-      // Region lines of the beta are not a column of the table: they live in the chain's note, merged from the old notes.
+      // Region lines of the beta are not a column of the table: they go to the chain's note (`regions:`), with the notes merged.
+      if (stop.id && stop.region && readToken(stop.region) && (!stop.nextRegion || readToken(stop.nextRegion)))
+        out.regions.push({
+          chainId: base.chainId,
+          id: stop.id,
+          region: stop.region,
+          ...(stop.nextRegion ? { nextRegion: stop.nextRegion } : {}),
+        });
       delete stop.region;
       delete stop.nextRegion;
       const same = (e: Stop) => !!stop.id && !!e.id && idKey(e.chainId, e.id) === idKey(stop.chainId, stop.id);
-      if (existing.some(same)) out.kept.push(s.name);
-      else {
+      if (existing.some(same)) {
+        out.kept.push(s.name);
+        // The section's name may stand in the price book or the choices: it stays a name of the chain as a row without a market number (D15 test 8).
+        const named = existing.some((e) => e.chainId === stop.chainId && foldName(e.name) === foldName(stop.name));
+        if (!named) {
+          const alias: Stop = { ...stop, address: "", use: "auto" };
+          delete alias.id;
+          out.added.push(alias);
+          out.aliased.push(s.name);
+          existing.push(alias);
+        }
+      } else {
         out.added.push(stop);
         existing.push(stop);
       }

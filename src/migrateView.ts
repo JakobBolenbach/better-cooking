@@ -41,6 +41,9 @@ export function migrateSections(plan: MigrationPlan, lang: Lang): MigrateSection
       : t("migrateStopNoId", { name: s.name, chain: s.chain, use: USE_WORDS[lang][s.use] }),
   );
   if (plan.stores.kept.length) stops.push(t("migrateStopsKept", { names: join(plan.stores.kept) }));
+  if (plan.stores.aliased.length) stops.push(t("migrateStopsAliased", { names: join(plan.stores.aliased) }));
+  const national = plan.stores.added.filter((s) => s.use === "auto");
+  if (national.length) stops.push(t("migrateStopsAuto", { names: join(national.map((s) => s.name)) }));
   if (stops.length) out.push({ head: t("migrateStopsHead"), lines: stops });
   const sections = plan.stores.sections.map((s) =>
     t(s.gone ? "migrateSectionGone" : "migrateSectionKept", { name: s.name }),
@@ -56,6 +59,7 @@ export function migrateSections(plan: MigrationPlan, lang: Lang): MigrateSection
     if (m.retry.length) notes.push(t("migrateRetry", { paths: join(m.retry) }));
     for (const s of m.sources.filter((x) => x.state === "damaged"))
       notes.push(t("migrateDamaged", { path: s.path, problem: problemText(s.problem, lang), n: s.rescued ?? 0 }));
+    if (m.regions.length) notes.push(t("migrateRegions", { chain: m.chain.name, n: m.regions.length }));
     if (m.dropped) notes.push(t("migrateDropped", { chain: m.chain.name, n: m.dropped, max: MAX_ROWS }));
   }
   for (const b of plan.notes.blocked) notes.push(t("migrateBlocked", { chain: b.chain.name, path: b.path }));

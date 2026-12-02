@@ -18,6 +18,7 @@ function Result(p: { r: MigrationResult }) {
       {r.left.length > 0 && <p>{tr("migrateDoneLeft", { paths: r.left.join(", ") })}</p>}
       {r.failed.length > 0 && <p>{tr("migrateDoneFailed", { chains: r.failed.join(", ") })}</p>}
       {r.storesFailed && <p>{tr("migrateDoneStores")}</p>}
+      {r.changed && <p>{tr("migrateChanged")}</p>}
     </section>
   );
 }
@@ -76,10 +77,10 @@ export function MigrateBanner(p: {
       alive = false;
     };
   }, [p.api, p.stores, key]);
-  const run = () => {
+  const run = (basis?: string) => {
     setRunning(true);
     void p.api
-      .run()
+      .run(basis)
       .then((r) => setResult(r))
       .catch(() => setFailed(true))
       .finally(() => {
@@ -88,7 +89,7 @@ export function MigrateBanner(p: {
       });
   };
   if (open && plan && !plan.empty)
-    return <Dialog plan={plan} running={running} onGo={run} onCancel={() => setOpen(false)} />;
+    return <Dialog plan={plan} running={running} onGo={() => run(plan.basis)} onCancel={() => setOpen(false)} />;
   const pending = plan && !plan.empty;
   return (
     <>
@@ -102,6 +103,14 @@ export function MigrateBanner(p: {
             </button>
           </div>
         </section>
+      )}
+      {!pending && plan && plan.retry.length > 0 && (
+        <p class="rz-leise rz-holen-hinweis">
+          {tr("migrateRetryHint", { n: plan.retry.length })}{" "}
+          <button type="button" class="rz-knopf" disabled={running} onClick={() => run()}>
+            {tr("migrateRetryButton")}
+          </button>
+        </p>
       )}
       {failed && !pending && <p class="rz-leise rz-holen-hinweis">{tr("migratePlanFailed")}</p>}
     </>

@@ -9,7 +9,7 @@ import { chainOf } from "./chains";
 import { keyerOf, type ChainKeyer } from "./chainKeys";
 import type { OldNote } from "./chainNotes";
 import { migrateStoresText, type StoresMigration } from "./migrateStores";
-import { planNotes, type NotesMigration } from "./migrateNotes";
+import { planNotes, type ChainMerge, type NotesMigration } from "./migrateNotes";
 import type { NoteLang } from "./noteFormat";
 import { parseProductChoices, type ProductChoice } from "./productChoices";
 import type { ChainSource } from "./chains/types";
@@ -30,8 +30,12 @@ export interface MigrationPlan {
   conflicts: ChoiceConflict[];
   /** Hand price rows and product choices whose Store cell names a store of a chain: unchanged, read as the chain. */
   readAsChain: { prices: number; choices: number };
-  /** Nothing to switch: no section of the beta to convert, no row to add, no note to merge or to trash again. */
+  /** A digest of the texts the plan was made from: a run that finds another one changed since the dialog showed it and asks again. */
+  basis: string;
+  /** Nothing to switch: no section of the beta to convert, no row to add, no note to merge (a note that only waits to be trashed again is no reason for the banner, see `retry`). */
   empty: boolean;
+  /** Old notes an earlier run listed as left that only wait to go to the trash again: a quiet hint with its own action, not the banner. */
+  retry: string[];
 }
 
 /** The choices of one item and product that two stores of one chain answer differently. */
@@ -48,6 +52,33 @@ export function choiceConflicts(choices: readonly ProductChoice[], keyer: ChainK
   return [...groups.values()].filter((g) => new Set(g.says.map((s) => s.choice)).size > 1 && g.says.length > 1);
 }
 
+/** A digest (FNV-1a, 32 bit, over UTF-16 units) of the texts a plan is made from, in a fixed order. */
+export function basisOf(
+  storesText: string,
+  old: readonly OldNote[],
+  chains: Readonly<Record<string, string | undefined>>,
+): string {
+  let h = 0x811c9dc5;
+  const feed = (t: string) => {
+    for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 0x01000193) >>> 0;
+    h = Math.imul(h ^ 0x1f, 0x01000193) >>> 0;
+  };
+  feed(storesText);
+  feed(
+    [...old]
+      .sort((a, b) => a.path.localeCompare(b.path))
+      .flatMap((n) => [n.path, n.text])
+      .join("\u0001"),
+  );
+  feed(
+    Object.keys(chains)
+      .sort()
+      .flatMap((id) => [id, chains[id] ?? ""])
+      .join("\u0001"),
+  );
+  return h.toString(16);
+}
+
 /** What the migration would do to this Stores note and these prices notes (see the head). */
 export function planMigration(
   storesText: string,
@@ -58,7 +89,7 @@ export function planMigration(
   lang: NoteLang,
 ): MigrationPlan {
   const stores = migrateStoresText(storesText, lang);
-  const notes = planNotes(old, chains, targets, chainOf, today);
+  const notes = planNotes(old, chains, targets, chainOf, today, stores.regions);
   const keyer = keyerOf(storesText);
   const choices = parseProductChoices(storesText);
   const note = parseStoresNote(storesText);
@@ -67,6 +98,15 @@ export function planMigration(
     choices: choices.filter((c) => keyer.refOf(c.store)).length,
   };
   // A chain that stays blocked by a note of another owner, and a note whose chain cannot be told, are named in the dialog but are no reason for the banner.
-  const empty = !stores.sections.length && !stores.added.length && !notes.merges.length;
-  return { stores, notes, conflicts: choiceConflicts(choices, keyer), readAsChain, empty };
+  const retryOnly = (m: ChainMerge) => !m.sources.length && !m.regionsOnly;
+  const empty = !stores.sections.length && !stores.added.length && !notes.merges.some((m) => !retryOnly(m));
+  return {
+    stores,
+    notes,
+    conflicts: choiceConflicts(choices, keyer),
+    readAsChain,
+    basis: basisOf(storesText, old, chains),
+    empty,
+    retry: notes.merges.filter(retryOnly).flatMap((m) => m.retry),
+  };
 }

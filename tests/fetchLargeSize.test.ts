@@ -7,6 +7,7 @@ vi.mock("obsidian", async () => (await import("./fetchLidlObsidian")).obsidianFa
 
 import { MAX_BINARY_BYTES } from "../src/chains/types";
 import { parseStoresNote } from "../src/storesNote";
+import { formatCatalog } from "../src/priceCatalogWrite";
 import { header } from "./chains/lidlFixtures";
 import { FLYER_SLUG, LIDL_ID, makeTimers, setup, STORES } from "./fetchLidlHarness";
 
@@ -76,6 +77,17 @@ describe("the size before the question", () => {
     });
     await expect(r.fetcher.largeSize(LIDL_ID)).resolves.toEqual({ kind: "none" });
     expect(r.asked).toEqual([]);
+  });
+  it("a chain that still has a note per store of the beta says to switch first, before any request", async () => {
+    const old = formatCatalog(
+      { header: { chain: "lidl", market: "DE90001", sources: [], misses: [] }, offers: [], regular: [] },
+      "Lidl Musterstadt",
+      "en",
+    );
+    const r = setup({ notes: { "Prices/Lidl Musterstadt.md": old } });
+    await expect(r.fetcher.largeSize(LIDL_ID)).resolves.toEqual({ kind: "migrate" });
+    expect(r.asked).toEqual([]);
+    expect(r.downloads).toEqual([]);
   });
   it("a failed read of the small documents is an error without a download", async () => {
     const r = setup({ host: { transport: () => Promise.reject(new Error("offline")) } });
