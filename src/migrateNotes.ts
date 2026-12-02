@@ -239,10 +239,10 @@ export function planNotes(
     const regions = entriesOf(sectionRegions, id);
     // Notes listed as left earlier were merged already: they are only trashed again, never merged twice.
     // A listed note that holds more than the chain's note (a beta device wrote into it since) is a source again, not a note to trash.
-    const retry = notes.filter((n) => left.some((p) => lower(p) === lower(n.path)) && covered(n, text));
+    const retry = notes.filter((n) => left.some((p) => lower(p) === lower(n.path)) && covered(n, text, today));
     const fresh = notes.filter((n) => !retry.includes(n));
     if (!fresh.length) {
-      if (retry.length) out.merges.push(retryOnly(chain, target, retry, text));
+      if (retry.length) out.merges.push(retryOnly(chain, target, retry, text, regions, today));
       continue;
     }
     const sources = fresh.map((n) => sourceOf(n, chain));
@@ -318,38 +318,63 @@ function regionsOnlyMerges(
   return out;
 }
 
-/** A merge that only tries again to trash notes that an earlier migration listed as left. */
+/**
+ * A merge that only tries again to trash notes that an earlier migration listed as left. Regions of the sections that the chain's note lacks are
+ * written into it on the way (`regionsOnly`), so the sections can lose their region lines afterwards.
+ */
 function retryOnly(
   chain: ChainSource,
   target: string,
   retry: readonly OldNote[],
   text: string | undefined,
+  regions: readonly RegionEntry[],
+  today: string,
 ): ChainMerge {
   const read = parseCatalog(text ?? "");
-  const catalog = read.ok ? read.catalog : { header: emptyHeader(chain.id), offers: [], regular: [] };
+  const base = read.ok ? read.catalog : { header: emptyHeader(chain.id), offers: [], regular: [] };
+  const lacking = read.ok && regions.some((r) => !base.header.regions?.some((x) => x.id === r.id));
+  const sources: MergeSource[] = lacking ? [{ path: target, state: "ok", catalog: base }] : [];
   return {
     chain,
     target,
-    sources: [],
+    sources,
     inPlace: false,
     trash: [],
-    catalog,
+    catalog: lacking ? mergeCatalogs(chain, sources, today, leftPaths(text), [...regions]) : base,
     dropped: 0,
     retry: retry.map((n) => n.path),
     basis: { target: text ?? "", old: Object.fromEntries(retry.map((n) => [n.path, n.text])) },
-    regions: [],
+    regions: lacking ? [...regions] : [],
+    ...(lacking ? { regionsOnly: true } : {}),
   };
 }
 
-/** Is everything a listed old note says (its regular rows and its misses) in the chain's note already: then it was merged, and only the trash is left. */
-function covered(note: OldNote, chainText: string | undefined): boolean {
+/**
+ * Is everything a listed old note says in the chain's note already: then it was merged, and only the trash is left. That is its regular rows, its
+ * misses and unlisted markets (by day), its attempt and a pause that still runs, and its offers (by the day they were fetched): a newer pause or
+ * newer offers that a beta device wrote into the old note since are not in the chain's note, so the note is merged again, not trashed.
+ */
+function covered(note: OldNote, chainText: string | undefined, today: string): boolean {
   const old = parseCatalog(note.text);
   const now = parseCatalog(chainText ?? "");
   if (!old.ok || !now.ok) return false;
   const seen = new Map(now.catalog.regular.map((r) => [r.id, r.seen]));
-  const days = new Map(now.catalog.header.misses.map((m) => [m.key, m.day]));
+  const newer = (a: { key: string; day: string }[], b: { key: string; day: string }[]) => {
+    const days = new Map(b.map((m) => [m.key, m.day]));
+    return a.every((m) => days.has(m.key) && (days.get(m.key) ?? "") >= m.day);
+  };
+  const oh = old.catalog.header;
+  const nh = now.catalog.header;
+  const untilOld = pausedUntil(oh, today);
   return (
-    old.catalog.regular.every((r) => (seen.get(r.id) ?? "") >= r.seen && seen.has(r.id)) &&
-    old.catalog.header.misses.every((m) => (days.get(m.key) ?? "") >= m.day && days.has(m.key))
+    old.catalog.regular.every((r) => seen.has(r.id) && (seen.get(r.id) ?? "") >= r.seen) &&
+    newer(oh.misses, nh.misses) &&
+    newer(
+      (oh.unlisted ?? []).map((u) => ({ key: u.id, day: u.day })),
+      (nh.unlisted ?? []).map((u) => ({ key: u.id, day: u.day })),
+    ) &&
+    (oh.attempt?.day ?? "") <= (nh.attempt?.day ?? "") &&
+    (!untilOld || (pausedUntil(nh, today) ?? "") >= untilOld) &&
+    (!old.catalog.offers.length || (nh.fetched ?? "") >= (oh.fetched ?? ""))
   );
 }

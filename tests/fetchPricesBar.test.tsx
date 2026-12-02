@@ -471,3 +471,22 @@ regular: 0
     });
   });
 });
+
+describe("the hint for a chain that cannot be measured", () => {
+  const IDLE = STORES.replace("| yes |", "| auto |");
+  it("asks for the place, never to set the row to yes, and offers the button to the place block when the page has one", () => {
+    const a = api();
+    const onPlace = vi.fn();
+    void act(() => render(h(FetchPricesBar, { api: a.api, stores: IDLE, catalogs: {}, hint: true, onPlace }), g.root));
+    const text = g.root.textContent ?? "";
+    expect(text).toContain("Aldi Nord: no place to measure from is set");
+    expect(text).toContain("Enter your place");
+    expect(text).not.toMatch(/“yes”/);
+    click(button("Enter your place"));
+    expect(onPlace).toHaveBeenCalledTimes(1);
+  });
+  it("without a place block on the page there is no button", () => {
+    mount(api(), IDLE);
+    expect(button("Enter your place")).toBeUndefined();
+  });
+});

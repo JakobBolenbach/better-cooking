@@ -92,7 +92,10 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
   fetchUnlistedFor:
     "{stores}: the markets are not in the chain's list any more (looked at again after 7 days, or with “Fetch again”). Add a store of the chain with “Find stores”.",
   fetchIdleFor:
-    "{stores}: the row is on “auto” without a place to measure from, so no prices are fetched and nothing is planned for it. Set its Use to “yes” to fetch it.",
+    "{stores}: no place to measure from is set, so no prices are fetched and nothing is planned for it. Enter your place.",
+  fetchIdlePlace: "Enter your place",
+  fetchIdleRows:
+    "{stores}: the row is on “auto” but has no coordinates, so the distance cannot be measured and nothing is fetched or planned for it. Add the store again with “Find stores”.",
   fetchPausedFor: "Not fetched automatically for now (until the day in brackets): {stores}",
   fetchMissingFor: "No prices yet for {stores}",
   fetchDamagedFor: "The prices for {stores} are damaged, “Fetch prices” rewrites them.",

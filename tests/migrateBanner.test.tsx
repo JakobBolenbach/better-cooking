@@ -212,4 +212,11 @@ describe("the switch to prices per chain", () => {
     await flush();
     expect(plan).toHaveBeenCalledTimes(2);
   });
+  it("the retry button passes the basis of the plan it shows, so a run that finds other texts changes nothing", async () => {
+    const RETRY: MigrationPlan = { ...EMPTY, retry: ["Preise/Penny Süd.md"], basis: "abc" };
+    const m = mount([RETRY]);
+    await flush();
+    await act(() => button("Try again")!.click());
+    expect(m.run).toHaveBeenCalledWith("abc");
+  });
 });

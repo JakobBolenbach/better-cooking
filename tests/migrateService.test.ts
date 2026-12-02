@@ -848,3 +848,91 @@ function fetcher(r: Env, stores = STORES): PriceFetcher {
     },
   });
 }
+
+describe("the regions of the sections are lost nowhere (D15)", () => {
+  const OLD_A = () => beta(cat("penny", { market: "100001" }, [], [reg("a", 1, "2026-12-01")]), "Penny Köln");
+  const OLD_B = () => beta(cat("penny", { market: "100002" }, [], [reg("b", 2, "2026-12-02")]), "Penny Süd");
+  const regionLines = (r: Env) => (r.texts.get("Stores.md")?.match(/- Region:/g) ?? []).length;
+  it("a chain blocked by a note of another owner keeps the region lines in the Stores note, which is left as it is", async () => {
+    const mine = "# My own note\n\nnot ours\n";
+    const r = setup({ "Prices/Penny.md": mine, "Prices/Penny Köln.md": OLD_A() });
+    const done = await r.migration.run();
+    expect(done).toMatchObject({ storesWaiting: true, stops: 0 });
+    expect(r.texts.get("Stores.md")).toBe(STORES);
+    expect(r.texts.get("Prices/Penny.md")).toBe(mine);
+  });
+  it("a chain note of ours that is damaged (nothing to merge, no old note) keeps them as well", async () => {
+    const damaged = chainNote(cat("penny", {}, [], [reg("x", 1, "2026-12-01")]), "Penny").replace(
+      "regular: 1",
+      "regular: 9",
+    );
+    const r = setup({ "Prices/Penny.md": damaged });
+    const done = await r.migration.run();
+    expect(done.storesWaiting).toBe(true);
+    expect(regionLines(r)).toBe(2);
+    expect(r.texts.get("Prices/Penny.md")).toBe(damaged);
+  });
+  it("a chain that only waits to trash again gets the regions into its note first; then the section loses them", async () => {
+    const r = setup({ "Prices/Penny Köln.md": OLD_A(), "Prices/Penny Süd.md": OLD_B() }, "en", {
+      trashFails: ["Prices/Penny Süd.md"],
+    });
+    await r.migration.run();
+    // the chain's note loses its regions (a device without them wrote it), the sections are back
+    const note = read(r, "Prices/Penny.md");
+    const { regions: _regions, ...header } = note.header;
+    r.texts.set("Prices/Penny.md", chainNote({ ...note, header }, "Penny"));
+    r.texts.set("Stores.md", STORES);
+    const plan = await r.migration.plan();
+    expect(plan.empty).toBe(false);
+    expect(plan.notes.merges.find((m) => m.chain.id === "penny")).toMatchObject({
+      regionsOnly: true,
+      retry: ["Prices/Penny Süd.md"],
+    });
+    r.app.fileManager.trashFile = async (f: TFile) =>
+      void (r.trashed.push(f.path), r.texts.delete(f.path), r.files.delete(f.path));
+    const done = await r.migration.run(plan.basis);
+    expect(done).toMatchObject({ storesWaiting: false, failed: [] });
+    expect(read(r, "Prices/Penny.md").header.regions).toEqual([
+      { id: "100001", region: "12A-03-45" },
+      { id: "100002", region: "12A-03-45" },
+    ]);
+    expect(regionLines(r)).toBe(0);
+    expect(r.trashed).toContain("Prices/Penny Süd.md");
+  });
+  it("a retry that the dialog did not show merges and rewrites nothing: a new old note that appeared by sync stays", async () => {
+    const r = setup({ "Prices/Penny Köln.md": OLD_A(), "Prices/Penny Süd.md": OLD_B() }, "en", {
+      trashFails: ["Prices/Penny Süd.md"],
+    });
+    await r.migration.run();
+    const plan = await r.migration.plan();
+    expect(plan.retry).toEqual(["Prices/Penny Süd.md"]);
+    const fresh = beta(cat("penny", { market: "100003" }, [], [reg("new", 3, "2026-12-07")]), "Penny Nord");
+    r.texts.set("Prices/Penny Nord.md", fresh);
+    r.files.set("Prices/Penny Nord.md", r.files.get("Prices/Penny Süd.md")!);
+    const before = new Map(r.texts);
+    const done = await r.migration.run(plan.basis);
+    expect(done).toMatchObject({ changed: true, merged: [], trashed: [] });
+    expect(r.texts).toEqual(before);
+    expect(read(r, "Prices/Penny.md").regular.map((x) => x.id)).not.toContain("new");
+  });
+  it("a newer pause that an old device wrote into a listed note is merged again, not trashed (attempt, unlisted, offers)", async () => {
+    const r = setup({ "Prices/Penny Köln.md": OLD_A(), "Prices/Penny Süd.md": OLD_B() }, "en", {
+      trashFails: ["Prices/Penny Süd.md"],
+    });
+    await r.migration.run();
+    const paused = beta(
+      cat(
+        "penny",
+        { market: "100002", attempt: { day: "2026-12-08", result: "blocked" } },
+        [],
+        [reg("b", 2, "2026-12-02")],
+      ),
+      "Penny Süd",
+    );
+    r.texts.set("Prices/Penny Süd.md", paused);
+    r.texts.set("Stores.md", STORES);
+    const plan = await r.migration.plan();
+    expect(plan.retry).toEqual([]);
+    expect(plan.notes.merges.find((m) => m.chain.id === "penny")?.sources.length).toBeGreaterThan(1);
+  });
+});

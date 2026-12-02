@@ -8,6 +8,7 @@
 
 import { Notice, TFile, type App } from "obsidian";
 import { noteKind } from "./chainNotes";
+import { chainOf } from "./chains";
 import { errorText } from "./failedText";
 import { tr } from "./i18n";
 import type { ListFiles } from "./listFiles";
@@ -101,10 +102,25 @@ export class Migration implements MigrateApi {
     if (plan.empty && !plan.retry.length) return result;
     // The chains first: the region lines of the sections are taken out of the Stores note only once the chains' notes hold them (D15, nothing lost).
     for (const m of plan.notes.merges) await this.migrateChain(m, result);
-    const wait = plan.notes.merges.some((m) => m.regions.length > 0 && result.failed.includes(m.chain.name));
-    if (wait) result.storesWaiting = true;
+    if (!(await this.regionsSafe(plan))) result.storesWaiting = true;
     else if (plan.stores.sections.length || plan.stores.added.length) await this.migrateStores(result);
     return result;
+  }
+
+  /**
+   * Does every region the store sections name stand in a chain note that is written and read again now? The check goes by the sections' own regions
+   * (`plan.stores.regions`), not by what the chains' merges report: a chain that is blocked, damaged or only tries to trash again has no merge that
+   * fails, and its section would lose the region lines all the same.
+   */
+  private async regionsSafe(plan: MigrationPlan): Promise<boolean> {
+    for (const r of plan.stores.regions) {
+      const chain = chainOf(r.chainId);
+      const text = chain ? await this.read(this.host.catalogs.pathOf(chain)) : undefined;
+      const read = text === undefined ? undefined : parseCatalog(text);
+      if (!read?.ok || read.catalog.header.format !== "chain") return false;
+      if (!read.catalog.header.regions?.some((x) => x.id === r.id)) return false;
+    }
+    return true;
   }
 
   /** The Stores note: one `vault.process`, the text computed from what is in the note now. */

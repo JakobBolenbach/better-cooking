@@ -102,6 +102,8 @@ export function FetchPricesBar(p: {
   catalogs?: Record<string, string>;
   /** Say so when no store has a chain yet (the page "Stores & prices"). */
   hint?: boolean;
+  /** Takes the user to the place block of the page: the button of the hint "Enter your place" (not shown without it). */
+  onPlace?: () => void;
   /** The store search is on: the buttons are off (only one of the two sends requests at a time). */
   locked?: boolean;
 }) {
@@ -136,8 +138,22 @@ export function FetchPricesBar(p: {
   };
   const tap = (force: boolean) => (api.confirmed() ? start(force) : setAsking({ force }));
   if (state.running) return <Progress api={api} />;
-  const idle = model.idle.length > 0 && (
-    <p class="rz-leise rz-holen-hinweis">{tr("fetchIdleFor", { stores: model.idle.join(", ") })}</p>
+  const idle = (model.idle.length > 0 || model.idleRows.length > 0) && (
+    <>
+      {model.idle.length > 0 && (
+        <p class="rz-leise rz-holen-hinweis">
+          {tr("fetchIdleFor", { stores: model.idle.join(", ") })}{" "}
+          {p.onPlace && (
+            <button type="button" class="rz-knopf" onClick={p.onPlace}>
+              {tr("fetchIdlePlace")}
+            </button>
+          )}
+        </p>
+      )}
+      {model.idleRows.length > 0 && (
+        <p class="rz-leise rz-holen-hinweis">{tr("fetchIdleRows", { stores: model.idleRows.join(", ") })}</p>
+      )}
+    </>
   );
   if (model.withChain === 0)
     return idle || (p.hint ? <p class="rz-leise rz-holen-hinweis">{tr("fetchNoChain")}</p> : null);

@@ -94,7 +94,10 @@ export const fetchDe = {
   fetchUnlistedFor:
     "{stores}: die Märkte stehen nicht mehr in der Marktliste der Kette (nach 7 Tagen oder mit „Erneut holen“ wird wieder nachgesehen). Bitte mit „Läden finden“ eine Filiale der Kette hinzufügen.",
   fetchIdleFor:
-    "{stores}: die Zeile steht auf „auto“ ohne Ort zum Messen, deshalb werden keine Preise geholt und nichts geplant. „Nutzen“ auf „ja“ stellen, damit die Kette geholt wird.",
+    "{stores}: es ist kein Ort zum Messen angegeben, deshalb werden keine Preise geholt und nichts geplant. Gib deinen Ort an.",
+  fetchIdlePlace: "Gib deinen Ort an",
+  fetchIdleRows:
+    "{stores}: die Zeile steht auf „auto“, hat aber keine Koordinaten, deshalb lässt sich die Entfernung nicht messen und nichts wird geholt oder geplant. Bitte den Laden mit „Läden finden“ neu hinzufügen.",
   fetchPausedFor: "Vorerst nicht automatisch geholt (bis zum Tag in Klammern): {stores}",
   fetchMissingFor: "Noch keine Preise für {stores}",
   fetchDamagedFor: "Die Preise für {stores} sind beschädigt, „Preise holen“ schreibt sie neu.",

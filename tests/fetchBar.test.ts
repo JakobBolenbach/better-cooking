@@ -112,11 +112,30 @@ describe("the bar's model", () => {
 describe("a chain whose only row is on auto without a place", () => {
   const AUTO =
     "# Stores\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Aldi Nord | Aldi Nord | | | | auto |\n";
-  it("is named as idle instead of vanishing quietly", () => {
+  it("is named as idle (the place is missing) instead of vanishing quietly", () => {
     const m = barModel(AUTO, {}, "2026-12-02");
-    expect(m).toMatchObject({ withChain: 0, idle: ["Aldi Nord"] });
+    expect(m).toMatchObject({ withChain: 0, idle: ["Aldi Nord"], idleRows: [] });
   });
   it("is not idle once the row says yes", () => {
     expect(barModel(AUTO.replace("auto |", "yes |"), {}, "2026-12-02").idle).toEqual([]);
+  });
+});
+
+describe("the idle hint is for rows that cannot be measured, not for rows that are measured and far away", () => {
+  const PLACE = '---\nplace: Köln\nplace-coordinates: "50.94, 6.96"\nradius: 10\n---\n';
+  const row = (coords: string) =>
+    `# Stores\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Aldi Nord | Aldi Nord | | ${coords} | | auto |\n`;
+  it("an auto row outside the radius is no idle row: nothing is said", () => {
+    const m = barModel(PLACE + row("48.14, 11.58"), {}, "2026-12-02");
+    expect(m).toMatchObject({ idle: [], idleRows: [] });
+  });
+  it("an auto row inside the radius is in use", () => {
+    expect(barModel(PLACE + row("50.95, 6.97"), {}, "2026-12-02")).toMatchObject({ withChain: 1, idle: [] });
+  });
+  it("an auto row without coordinates, with a place, says the row has to be added again, never to set it to yes", () => {
+    expect(barModel(PLACE + row(""), {}, "2026-12-02")).toMatchObject({ idle: [], idleRows: ["Aldi Nord"] });
+  });
+  it("an auto row with coordinates but no place asks for the place", () => {
+    expect(barModel(row("48.14, 11.58"), {}, "2026-12-02")).toMatchObject({ idle: ["Aldi Nord"], idleRows: [] });
   });
 });

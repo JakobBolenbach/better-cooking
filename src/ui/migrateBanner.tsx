@@ -125,7 +125,7 @@ export function MigrateBanner(p: {
       {!pending && plan && plan.retry.length > 0 && (
         <p class="rz-leise rz-holen-hinweis">
           {tr("migrateRetryHint", { n: plan.retry.length })}{" "}
-          <button type="button" class="rz-knopf" disabled={running} onClick={() => run()}>
+          <button type="button" class="rz-knopf" disabled={running} onClick={() => run(plan.basis)}>
             {tr("migrateRetryButton")}
           </button>
         </p>
