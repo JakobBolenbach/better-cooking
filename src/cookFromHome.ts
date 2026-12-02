@@ -14,7 +14,10 @@ import { isEquipment } from "./cooking";
 import { correctTypos, haveItems, isLoose, makeVocabulary, type Vocabulary } from "./haveText";
 import { ingredientKey } from "./ingredientKey";
 import {
+  BASIC_NAMES,
+  BASIC_WITH,
   FILLER_WORDS,
+  GROUND_WORDS,
   KIND_CHANGER_WORDS,
   KITCHEN_WORDS,
   NOISE_WORDS,
@@ -37,7 +40,7 @@ const FILLER = normSet(FILLER_WORDS);
 const PREPOSITION_SET = normSet(PREPOSITIONS);
 
 /** Words that say how an ingredient is prepared or in what state it is: never an item of their own in a loose text. */
-const MODIFIERS = normSet([...KITCHEN_WORDS, ...PRODUCT_WORDS, ...NOISE_WORDS, "ground", "gemahlen"]);
+const MODIFIERS = normSet([...KITCHEN_WORDS, ...PRODUCT_WORDS, ...NOISE_WORDS, ...GROUND_WORDS]);
 
 /** A word before the ingredient that makes another one of it: "sour cream", "coconut milk", "saure Sahne". */
 const KIND_CHANGERS = normSet(KIND_CHANGER_WORDS);
@@ -80,20 +83,10 @@ const nameOf = (text: string): string =>
     .name.split(/,\s|\s\(/)[0]
     .trim();
 
-/** Salt, pepper, water and cooking oil, as whole names, and the words that may stand with them. */
-const BASIC_NAMES = [
-  ...["Salz", "Meersalz", "Jodsalz", "Pfeffer", "Wasser", "Öl", "Olivenöl", "Rapsöl", "Sonnenblumenöl"],
-  ...["Pflanzenöl", "Speiseöl", "neutrales Öl", "salt", "sea salt", "kosher salt", "pepper", "black pepper"],
-  ...["white pepper", "water", "oil", "olive oil", "vegetable oil", "neutral oil", "canola oil", "sunflower oil"],
-  "cooking oil",
-];
-const BASIC_WITH = normSet([
-  ...["schwarz", "weiß", "frisch", "gemahlen", "grob", "fein", "lauwarm", "warm", "kalt", "heiß", "extra", "vergine"],
-  ...["nativ", "black", "white", "ground", "freshly", "fresh", "coarse", "fine", "lukewarm", "cold", "hot", "virgin"],
-]);
+const BASIC_WITH_SET = normSet(BASIC_WITH);
 const basicKey = (words: string[]) =>
   words
-    .filter((w) => !BASIC_WITH.has(w))
+    .filter((w) => !BASIC_WITH_SET.has(w))
     .sort()
     .join(" ");
 const BASICS = new Set(BASIC_NAMES.map((n) => basicKey(wordsOf(n))));

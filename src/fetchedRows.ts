@@ -21,6 +21,7 @@
 // Pure, no Obsidian, no network, no clock (today is passed in). Tested in tests/fetchedRows.test.ts.
 
 import { isCatalogText, parseCatalog, type OfferRow, type PriceCatalog, type RegularRow } from "./priceCatalog";
+import { buyNames, containerOf } from "./buyName";
 import { chooseCandidates, hasChoices, type ProductChoice } from "./productChoices";
 import {
   TOP_PER_STORE,
@@ -183,6 +184,26 @@ type Gone = Map<PriceRow, Set<string>>;
 const passing = (wanted: PreparedItem, ready: readonly CatalogEntry<Entry>[]): Entry[] =>
   ready.filter((c) => scoreProduct(wanted, c.prepared) !== null).map((c) => c.product);
 
+/**
+ * The products of the first name that finds any: the buy names of the item (src/buyName.ts), the main one first. The same path as the
+ * fetch (`wantedOf`), so what was fetched for an item is what the plan matches it with.
+ */
+function firstMatch(item: ShopItem, ready: readonly CatalogEntry<Entry>[]) {
+  const need = { unit: item.unit, compare: (a: Entry, b: Entry) => a.cost - b.cost };
+  const hint = item.container ?? containerOf(item.name) ?? item.unit;
+  const [main, ...alts] = buyNames(item.name, false);
+  if (main === undefined) return { wanted: prepareItem(item.name, hint), auto: [] };
+  let wanted = prepareItem(main, hint);
+  let auto = matchPrepared(wanted, ready, TOP_PER_STORE, need);
+  for (const alt of alts) {
+    if (auto.length) break;
+    const next = prepareItem(alt, hint);
+    const found = matchPrepared(next, ready, TOP_PER_STORE, need);
+    if (found.length) ({ wanted, auto } = { wanted: next, auto: found });
+  }
+  return { wanted, auto };
+}
+
 /** The rows of one item (one need of its key) at one store, and the hand rows they supersede (into `gone`). */
 function rowsFor(
   item: ShopItem,
@@ -192,8 +213,8 @@ function rowsFor(
   gone: Gone,
 ): PriceRow[] {
   // The container tells the aisle ("2 Dosen Tomaten" is tinned, "500 g Tomaten" is fresh); the unit alone does not.
-  const wanted = prepareItem(item.name, item.container ?? item.unit);
-  const auto = matchPrepared(wanted, ready, TOP_PER_STORE, { unit: item.unit, compare: (a, b) => a.cost - b.cost });
+  // The name itself first; an alternative ("..., ersatzweise normale Walnusskerne") only when the store has nothing for the one before.
+  const { wanted, auto } = firstMatch(item, ready);
   const fits = usableFor(item);
   const {
     picked: chosen,
@@ -220,19 +241,19 @@ function rowsFor(
     item,
     passed.filter((e) => e.kind !== "earlier"),
   );
-  const need = needTag(item);
+  const tag = needTag(item);
   const rows = keep.flatMap((e) =>
     e.rows.map((r): PriceRow => ({
       ...r,
       item: item.key,
-      need,
+      need: tag,
       ...(cheaper ? { cheaper } : {}),
       ...(marked.includes(e) ? { aiNo: true } : {}),
     })),
   );
   for (const h of hand) {
     const by = regular.some((e) => e.rows.some((r) => priceNeed(r, item, true) !== null && supersedes(h, r)));
-    if (by) gone.set(h, (gone.get(h) ?? new Set()).add(need));
+    if (by) gone.set(h, (gone.get(h) ?? new Set()).add(tag));
   }
   return rows;
 }

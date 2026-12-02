@@ -8,6 +8,8 @@ import { estimatedGrams } from "./pieceWeights";
 import { parseProductChoices, type ProductChoice } from "./productChoices";
 import { isContainer, sizeOf, splitWithSize } from "./containerSize";
 import { ingredientKey } from "./ingredientKey";
+import { onlyWater } from "./buyName";
+import { isWater } from "./water";
 import type { Settings } from "./settings";
 import { countUnit, parseAmount } from "./shopAmount";
 import { planShopping, type PlanRequest, type ShopItem, type ShopResult, type ShopStore } from "./shopPlan";
@@ -90,7 +92,13 @@ export function shopItemsFromList(text: string): ShopItem[] {
     const read = readItemLine(line);
     if (!read || read.checked) continue;
     const { name, amount, unit, packOnly, container } = sizedItem(read);
-    if (!name.trim()) continue;
+    // Water of a recipe on a list written before it was left out: not bought, not planned. A line the shopper wrote ("6 Flaschen
+    // Wasser", "Wasser" without a recipe) is meant to be bought and stays.
+    if (
+      !name.trim() ||
+      (read.recipes.length && !container && !isContainer(read.unit) && (isWater(name) || onlyWater(name)))
+    )
+      continue;
     const key = ingredientKey(name) || name.trim().toLowerCase();
     const item: ShopItem = { key, name: name.trim(), ...(amount !== undefined ? { amount } : {}) };
     if (amount !== undefined && unit) item.unit = unit;
