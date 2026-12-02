@@ -43,13 +43,16 @@ async function readFlyer(
   preview: boolean,
   taken: Set<string>,
   out: Read = emptyRead(),
+  probe = 0,
 ): Promise<Read | null> {
   const spreads = spreadsUrl(page);
   urls.push(spreads);
   const res = await get(spreads);
   const ranges = res.status === 200 ? parseSpreadRanges(res.text) : null;
   if (!ranges) return null;
-  for (const range of ranges) {
+  for (const [n, range] of ranges.entries()) {
+    // Next week's flyer is often online before its prices are: when the first `probe` files have no priced product, the rest is not read.
+    if (probe && n === probe && !out.seen) break;
     const url = hotspotsUrl(page, range);
     urls.push(url);
     const file = await get(url);
@@ -64,6 +67,9 @@ async function readFlyer(
   }
   return out;
 }
+
+/** Files of the preview flyer read before it counts as "not priced yet" (the cover and the first spreads of this week's flyer have 0, 7, 16 and 16 priced products). */
+const PREVIEW_PROBE = 4;
 
 /** Next week's flyer page: the first of the possible slugs that is published, or null (not published yet). */
 async function previewPage(slug: string, get: Get, urls: string[], after: string): Promise<FlyerPage | null> {
@@ -87,7 +93,7 @@ async function readPreview(
 ): Promise<{ rows: FetchedProduct[]; note?: string }> {
   const page = await previewPage(now.slug, get, urls, now.week.until);
   if (!page) return { rows: [] };
-  const later = await readFlyer(page, get, urls, true, new Set(taken));
+  const later = await readFlyer(page, get, urls, true, new Set(taken), emptyRead(), PREVIEW_PROBE);
   if (!later || implausibleShare(later.implausible, later.implausible + later.products.length))
     return { rows: [], note: "Aldi Süd: the preview flyer could not be read." };
   const rows = previewRows(later.products, taken, now.week.until);

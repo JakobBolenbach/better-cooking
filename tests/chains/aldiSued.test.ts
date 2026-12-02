@@ -194,6 +194,18 @@ describe("fetchAldiSuedOffers", () => {
     expect(new Set(out.products.map((p) => p.id)).size).toBe(out.products.length);
   });
 
+  it("stops reading next week's flyer when its first pages have no prices yet", async () => {
+    const ranges = ["1", "2-3", "4-5", "6-7", "8-9", "10-11"];
+    const table = runTable(["1"], [WEEK49_FOOD], { ranges, perRange: ranges.map(() => []) });
+    const { get, calls } = fakeGet(table, ORIGIN);
+    const out = await fetchAldiSuedOffers(get, TODAY);
+    expect(out.status).toBe("ok");
+    expect(out.note).toBeUndefined();
+    expect(out.products).toHaveLength(4);
+    // root, spreads, one page, the preview page, its spreads, and only the first four files
+    expect(calls).toHaveLength(3 + 2 + 4);
+  });
+
   it("tries the second slug at the turn of the year", async () => {
     const root = flyerPage("kw52-26-op-mp", TOKEN, "Montag 21.12.2026 I Samstag 26.12.2026");
     const url = (slug: string, file: string): string => `/${slug}/${file}`;
