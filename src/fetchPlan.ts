@@ -9,6 +9,7 @@ import type { ChainSource, Market, WantedItem } from "./chains/types";
 import { addDays } from "./dates";
 import { marketId } from "./priceCatalogNames";
 import type { CatalogHeader, DayRange, PriceCatalog, RegularRow } from "./priceCatalog";
+import { buyNames, containerOf } from "./buyName";
 import { effectiveChoices, type ProductChoice } from "./productChoices";
 import { prepareItem, prepareProduct, scoreProduct } from "./productMatch";
 import { foldName, isoDay } from "./shopPrices";
@@ -116,14 +117,50 @@ export function pausedUntil(header: CatalogHeader | undefined, today: string): s
   return until > today ? until : undefined;
 }
 
-/** The items the list wants a regular price for: key, name and unit of every open item (a key once). */
+/**
+ * The key of a buy name: the words of the main name, then those of its alternatives ("schwarz walnussker | walnussker"). Remembered
+ * misses are kept under it, so a miss recorded for the name the list wrote does not hide the plainer name or the alternative.
+ */
+const buyKey = (names: readonly string[], container: string | undefined, fallback: string): string => {
+  const own = names
+    .map((n) => prepareItem(n).words.join(" "))
+    .filter(Boolean)
+    .join(" | ");
+  // A buy name that reads as nothing (all its words neutral) falls back to the list key: the item is asked for, not dropped.
+  return capKey([own || fallback, ...(container ? [`(${container.toLowerCase()})`] : [])].filter(Boolean).join(" "));
+};
+
+/** The longest key the prices note keeps for a miss (readMiss in src/priceCatalogHeader.ts takes 60 characters). */
+const MAX_KEY = 60;
+
+/** A key within MAX_KEY: a longer one keeps its start and ends in a short fingerprint of the whole, so two long keys stay two. */
+export function capKey(key: string): string {
+  if (key.length <= MAX_KEY) return key;
+  let h = 5381;
+  for (const ch of key) h = (Math.imul(h, 33) ^ ch.charCodeAt(0)) >>> 0;
+  return `${key.slice(0, MAX_KEY - 8).trimEnd()} ~${h.toString(36).padStart(6, "0").slice(-6)}`;
+}
+
+/** The items the list wants a regular price for: buy name, its alternatives and unit of every open item (a buy key once). */
 export function wantedOf(items: readonly ShopItem[]): WantedItem[] {
   const seen = new Set<string>();
   const out: WantedItem[] = [];
   for (const it of items) {
-    if (!it.key || seen.has(it.key)) continue;
-    seen.add(it.key);
-    out.push({ key: it.key, name: it.name, ...(it.unit ? { unit: it.unit } : {}) });
+    // Items of the list: water that is still on it was written by the shopper and is bought.
+    const [name, ...alt] = buyNames(it.name, false);
+    if (!name) continue;
+    const container = it.container ?? containerOf(it.name);
+    const key = buyKey([name, ...alt], container, it.key);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    out.push({
+      key,
+      name,
+      ...(alt.length ? { alt } : {}),
+      listName: it.name,
+      ...(it.unit ? { unit: it.unit } : {}),
+      ...(container ? { container } : {}),
+    });
   }
   return out;
 }
@@ -133,15 +170,17 @@ export function wantedOf(items: readonly ShopItem[]): WantedItem[] {
  * AI refused ("Not this product", `no` / `ai-no`) is no match: it neither makes the item fresh nor gives a page to read first.
  */
 function matching(item: WantedItem, rows: readonly RegularRow[], refused: ReadonlySet<string>): RegularRow[] {
-  const wanted = prepareItem(item.name, item.unit);
+  const wanted = [item.name, ...(item.alt ?? [])].map((n) => prepareItem(n, item.container ?? item.unit));
   const scored: { row: RegularRow; score: number }[] = [];
   for (const row of rows) {
     if (row.kind !== "regular" || refused.has(foldName(row.product))) continue;
-    const score = scoreProduct(
-      wanted,
-      prepareProduct({ title: row.product, brand: row.brand || undefined, amount: row.amount || undefined }),
-    );
-    if (score !== null) scored.push({ row, score });
+    const product = prepareProduct({
+      title: row.product,
+      brand: row.brand || undefined,
+      amount: row.amount || undefined,
+    });
+    const score = Math.max(-1, ...wanted.map((w) => scoreProduct(w, product) ?? -1));
+    if (score >= 0) scored.push({ row, score });
   }
   return scored.sort((a, b) => b.score - a.score || b.row.seen.localeCompare(a.row.seen)).map((s) => s.row);
 }
@@ -160,7 +199,9 @@ export interface PlanOptions {
 /** The folded titles the choices refuse for an item at a store. */
 function refusedTitles(options: PlanOptions, item: WantedItem): Set<string> {
   if (!options.choices?.length || options.store === undefined) return new Set();
-  const no = [...effectiveChoices(options.choices, item.name, options.store)].filter(([, k]) => k === "no");
+  const no = [...effectiveChoices(options.choices, item.listName ?? item.name, options.store)].filter(
+    ([, k]) => k === "no",
+  );
   return new Set(no.map(([title]) => title));
 }
 
