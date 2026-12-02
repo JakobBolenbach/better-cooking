@@ -8,6 +8,9 @@
 // the merge of a search src/stopsMerge.ts, the stops the planner sees src/stopsPlan.ts. Pure, no Obsidian. Tested in tests/stops.test.ts.
 
 import { chainOf } from "./chains";
+import { MARKET_ID as GLOBUS_MARKET_ID } from "./chains/globusData";
+import { STORE_ID } from "./chains/kauflandData";
+import { MARKET_ID as PENNY_MARKET_ID } from "./chains/pennyMarkets";
 import { fnv1a } from "./fingerprint";
 import { cutText, plainLine } from "./lineEscape";
 import type { NoteLang } from "./noteFormat";
@@ -80,20 +83,25 @@ const slug = (s: string): string =>
 /** The chain id of a chain text: a built chain by its names, otherwise the text as a slug; undefined for an empty text. */
 export const chainIdOf = (text: string): string | undefined => chainOf(text)?.id ?? (slug(text) || undefined);
 
-/** The id patterns per chain (ADR 0012 "Untrusted input"); a chain not listed takes `SHORT`. `osm:` and `hand:` ids fit every chain. */
+/**
+ * The id patterns per chain (ADR 0012 "Untrusted input"); a chain not listed takes `SHORT`. The patterns of the chains that have a parser are
+ * the parser's own, so the two checks cannot drift apart. A `Map`, because a chain text of a note is untrusted and may be `constructor`.
+ * `osm:` and `hand:` ids fit every chain.
+ */
 const SHORT = /^[A-Za-z0-9][A-Za-z0-9-]{0,39}$/;
-const CHAIN_ID: Record<string, RegExp> = {
-  kaufland: /^DE\d{3,5}$/,
-  lidl: /^DE\d{5}$/,
-  globus: /^[a-z-]{3}\/[a-z0-9-]{2,60}$/,
-};
+const CHAIN_ID = new Map<string, RegExp>([
+  ["kaufland", STORE_ID],
+  ["lidl", /^DE\d{5}$/],
+  ["globus", GLOBUS_MARKET_ID],
+  ["penny", PENNY_MARKET_ID],
+]);
 const OSM_ID = /^osm:(node|way)\/\d{1,12}$/;
 const HAND_ID = /^hand:[0-9a-f]{8,16}$/;
 
 /** Does the id fit the chain (or is it an `osm:` or `hand:` id)? A path, an address or any other shape does not. */
 export function idValid(id: string, chainId: string | undefined): boolean {
   if (id.length > MAX_ID) return false;
-  return OSM_ID.test(id) || HAND_ID.test(id) || (CHAIN_ID[chainId ?? ""] ?? SHORT).test(id);
+  return OSM_ID.test(id) || HAND_ID.test(id) || (CHAIN_ID.get(chainId ?? "") ?? SHORT).test(id);
 }
 
 /** The id of a stop that has coordinates or an address but no id of a chain: `hand:` plus a hash of the rounded coordinates (or of the address). */
@@ -126,6 +134,8 @@ export interface InvalidStopRow {
   raw: string;
   /** The columns whose value is there and fails its check. */
   columns: StopColumn[];
+  /** `idKey` of the row's id when that id passes its own check (another column failed): a search must not add the same store a second time. */
+  key?: string;
 }
 
 /** The stops section's table as it lies in the lines of the note. */
@@ -157,7 +167,7 @@ export function locateStops(lines: string[], skip: boolean[]): { section?: Span;
 }
 
 /** The stop of a row's cells, or the columns that fail; undefined stop with no columns: an empty row. */
-export function stopOf(cells: string[], cols: StopsTable["cols"]): { stop?: Stop; bad: StopColumn[] } {
+export function stopOf(cells: string[], cols: StopsTable["cols"]): { stop?: Stop; bad: StopColumn[]; key?: string } {
   const get = (c: StopColumn) => (cols[c] === undefined ? "" : (cells[cols[c]] ?? ""));
   if (STOP_COLUMNS.every((c) => !get(c).trim())) return { bad: [] };
   const bad: StopColumn[] = [];
@@ -174,9 +184,10 @@ export function stopOf(cells: string[], cols: StopsTable["cols"]): { stop?: Stop
     bad.push("id");
     id = undefined;
   }
+  const key = id !== undefined ? idKey(chainId, id) : undefined;
   const use = useOf(readCell(get("use")));
   if (!use) bad.push("use");
-  if (bad.length || !use) return { bad };
+  if (bad.length || !use) return { bad, ...(key ? { key } : {}) };
   if (coords && !id) id = handId(coords);
   return {
     bad,
@@ -211,9 +222,9 @@ export function readStopsLines(lines: string[]): StopsRead {
     const nth = seen.get(raw) ?? 0;
     seen.set(raw, nth + 1);
     const index = i - table.first + 1;
-    const { stop, bad } = stopOf(splitRow(raw), table.cols);
+    const { stop, bad, key } = stopOf(splitRow(raw), table.cols);
     if (stop) rows.push({ stop, raw, nth, index });
-    else if (bad.length) invalid.push({ index, raw, columns: bad });
+    else if (bad.length) invalid.push({ index, raw, columns: bad, ...(key ? { key } : {}) });
   }
   return { rows, invalid, present: true };
 }

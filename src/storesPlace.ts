@@ -6,6 +6,7 @@
 // Pure, no Obsidian. Tested in tests/storesPlace.test.ts.
 
 import { cutText, plainLine } from "./lineEscape";
+import { frontMatter, unquote } from "./priceCatalogHeader";
 import type { NoteLang } from "./noteFormat";
 import { inGermany, parseCoordinates, roundTo, type LatLng } from "./stopGeo";
 
@@ -87,6 +88,24 @@ function pick<T>(
     bad = true;
   }
   return { bad };
+}
+
+/**
+ * The front matter of a note's text as an object (flat `key: value` lines and block or `[a, b]` lists; quoted text unquoted), so a place that was
+ * just written is read back from the text and not from Obsidian's metadata cache, which is updated later. Undefined when the note has no
+ * front matter of this simple shape; the caller then takes the cache.
+ */
+export function frontMatterOf(lines: string[]): Record<string, unknown> | undefined {
+  const read = frontMatter(lines);
+  if (!read) return undefined;
+  const out: Record<string, unknown> = {};
+  const one = (v: string): string => unquote(v.trim()) ?? "";
+  for (const [k, v] of read.fm) {
+    if (Array.isArray(v)) out[k] = v.map(one);
+    else if (/^\[.*\]$/.test(v)) out[k] = v.slice(1, -1).split(",").map(one);
+    else out[k] = one(v);
+  }
+  return out;
 }
 
 /** Place, coordinates and radius from the front matter of the Stores note (undefined: no front matter). */

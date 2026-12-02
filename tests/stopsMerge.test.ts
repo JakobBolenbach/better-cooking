@@ -16,7 +16,7 @@ const penny = (id: string, lat = 52.53, lng = 13.41, name = `Penny ${id}`): Foun
   lng,
   id,
 });
-const input = { home: HOME, radius: 15 };
+const input = { home: HOME, radius: 15, searched: ["Penny", "Kaufland", "Aldi Süd"] };
 
 describe("new stores", () => {
   it("are added with auto", () => {
@@ -122,7 +122,7 @@ describe("rows the search wrote", () => {
   });
   it("go with a smaller radius, and an osm row too", () => {
     const ex = rowsOf(written, "| Aldi Süd | Aldi X | | 52.60000, 13.50000 | osm:node/42 | auto |");
-    const r = mergeStops(ex, { home: HOME, radius: 5, found: [penny("1111", 52.53, 13.41)] });
+    const r = mergeStops(ex, { ...input, radius: 5, found: [penny("1111", 52.53, 13.41)] });
     expect(r.counts.removed).toBe(1);
     expect(r.removed[0].stop.id).toBe("osm:node/42");
     expect(r.rows.map((x) => x.stop.id)).toEqual(["1111"]);
@@ -137,6 +137,12 @@ describe("rows the search wrote", () => {
     const ex = rowsOf(written, "| Kaufland | K | | 52.54000, 13.42000 | DE1234 | auto |");
     const r = mergeStops(ex, { ...input, found: [], searched: ["Kaufland"] });
     expect(r.removed.map((x) => x.stop.id)).toEqual(["DE1234"]);
+  });
+  it("of a chain that is never searched keep their id and coordinates (REWE, a hand entry)", () => {
+    const ex = rowsOf("| REWE | R | | 52.54000, 13.42000 | 4711 | auto |");
+    const r = mergeStops(ex, { ...input, found: [penny("1111")] });
+    expect(r.removed).toEqual([]);
+    expect(r.rows.map((x) => x.stop.id)).toEqual(["4711", "1111"]);
   });
   it("are not the rows of the user: yes, no, a hand id, no coordinates", () => {
     for (const row of [
@@ -164,7 +170,11 @@ describe("yes and no rows outside the radius", () => {
     expect(r.removed).toEqual([]);
   });
   it("are not marked without a place", () => {
-    const r = mergeStops(rowsOf("| Penny | Weit | | 53.55000, 10.00000 | 2222 | yes |"), { radius: 5, found: [] });
+    const r = mergeStops(rowsOf("| Penny | Weit | | 53.55000, 10.00000 | 2222 | yes |"), {
+      radius: 5,
+      found: [],
+      searched: [],
+    });
     expect(r.counts.outside).toBe(0);
   });
 });
@@ -232,5 +242,37 @@ describe("written into the note", () => {
     expect(row).toContain("\\|");
     expect(row).toContain("obsidian​:");
     expect(row).toContain("\\> ");
+  });
+});
+
+describe("hostile chain and invalid rows", () => {
+  it("a found store whose chain is named like an Object member is a store, not a crash", () => {
+    const f = { ...penny("1111"), chain: "constructor" };
+    const r = mergeStops([], { ...input, found: [f, { ...f, chain: "__proto__", id: "2222" }] });
+    expect(r.counts).toMatchObject({ added: 2, dropped: 0 });
+  });
+  it("the id of an invalid row (another column failed) counts as known, no second row is added", () => {
+    const read = readStops(table("| Penny | Kaputt | | 99, 99 | 1111 | auto |"));
+    expect(read.invalid[0].key).toBe("penny|1111");
+    const r = mergeStops(read.rows, { ...input, found: [penny("1111"), penny("2222")] }, read.invalid);
+    expect(r.rows.map((x) => x.stop.id)).toEqual(["2222"]);
+    expect(r.counts.added).toBe(1);
+  });
+  it("an invalid row with a bad id has no key (nothing to match)", () => {
+    expect(readStops(table("| Penny | S | | | ../x | auto |")).invalid[0].key).toBeUndefined();
+  });
+  it("the text merge reads the invalid rows too", () => {
+    const text = table("| Penny | Kaputt | | 99, 99 | 1111 | auto |");
+    const r = mergeStopsText(text, { ...input, found: [penny("1111")] }, "en");
+    expect(r.result.counts.added).toBe(0);
+    expect(r.text).toBe(text);
+  });
+  it("adding a missing column appends only an empty cell to the other rows, their own cells stay", () => {
+    const text =
+      "## Branches\n\n| Store | Use | Mine |\n| --- | --- | --- |\n| Hand shop | ja | note |\n| Kaputt | maybe | x |\n";
+    const r = mergeStopsText(text, { ...input, found: [penny("1111")] }, "en");
+    const lines = r.text.split("\n");
+    expect(lines.find((l) => l.startsWith("| Hand shop"))).toMatch(/^\| Hand shop \| ja \| note \|( *\|)+$/);
+    expect(lines.find((l) => l.startsWith("| Kaputt"))).toMatch(/^\| Kaputt \| maybe \| x \|( *\|)+$/);
   });
 });

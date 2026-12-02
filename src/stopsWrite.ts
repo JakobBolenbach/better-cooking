@@ -133,9 +133,10 @@ export function mergeStopsText(
   input: MergeInput,
   lang: NoteLang,
 ): { text: string; result: MergeResult; reason: EditReason } {
-  let result = mergeStops([], { found: [], radius: 0 });
+  let result = mergeStops([], { found: [], radius: 0, searched: [] });
   const r = editLines(text, lang, (lines, own) => {
-    result = mergeStops(readStopsLines(lines).rows, input);
+    const read = readStopsLines(lines);
+    result = mergeStops(read.rows, input, read.invalid);
     applyStopsMerge(lines, result, own);
     return undefined;
   });

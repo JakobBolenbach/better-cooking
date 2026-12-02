@@ -89,7 +89,9 @@ describe("table and legacy together", () => {
   it("reports the invalid rows and does not list them", () => {
     const text = `## Branches\n\n${HEAD}| Penny | A | | 1, 1 | 1234 | ja |\n| Penny | B | | | 5678 | ja |\n`;
     const r = planStops(text);
-    expect(r.invalid).toEqual([{ index: 1, raw: "| Penny | A | | 1, 1 | 1234 | ja |", columns: ["coordinates"] }]);
+    expect(r.invalid).toEqual([
+      { index: 1, raw: "| Penny | A | | 1, 1 | 1234 | ja |", columns: ["coordinates"], key: "penny|1234" },
+    ]);
     expect(r.stops.map((s) => s.stop.name)).toEqual(["B"]);
   });
   it("leaves the store list of the page as it was: stops are no stores, legacy sections still are", () => {
@@ -99,5 +101,12 @@ describe("table and legacy together", () => {
       "Kaufland Ost",
       "Kiosk",
     ]);
+  });
+});
+
+describe("hostile chain text in a legacy section", () => {
+  it("a chain named like an Object member does not stop the plan", () => {
+    const { stops } = planStops("# Stores\n\n## X\n- Chain: constructor\n- Market: 123 · x\n");
+    expect(stops.map((s) => s.stop.id)).toEqual(["123"]);
   });
 });

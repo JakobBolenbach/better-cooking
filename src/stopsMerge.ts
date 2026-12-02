@@ -9,7 +9,7 @@
 
 import { cleanText } from "./chains/common";
 import { distanceKm, inGermany, roundTo, type LatLng } from "./stopGeo";
-import { chainIdOf, idKey, idValid, type Stop, type StopRow } from "./stops";
+import { chainIdOf, idKey, idValid, type InvalidStopRow, type Stop, type StopRow } from "./stops";
 
 /** A store from a chain's own list or from OpenStreetMap, as a source parser gives it. */
 export interface FoundStop {
@@ -29,8 +29,11 @@ export interface MergeInput {
   radius: number;
   /** Chains whose search failed (a refusal, a 502): their rows stay as they were. */
   failed?: readonly string[];
-  /** The chains this search covered; given, only their rows can be removed (a chain that is not searched keeps its rows). */
-  searched?: readonly string[];
+  /**
+   * The chains this search covered; only their rows can be removed. Required, so that a caller never forgets it: a chain that is not
+   * searched (REWE, EDEKA, Netto, dm, Rossmann, ADR 0012 D5) keeps all its rows, also the ones that carry an id and coordinates.
+   */
+  searched: readonly string[];
 }
 
 export interface MergedStop {
@@ -98,13 +101,20 @@ const outsideOf = (s: Stop, home: LatLng | undefined, radius: number): boolean =
   (s.use === "yes" || s.use === "no") &&
   distanceKm(home, { lat: s.lat, lng: s.lng }) > radius;
 
-/** The rows after the search; see the rules above. `existing` are the valid rows of the table, in note order. */
-export function mergeStops(existing: readonly StopRow[], input: MergeInput): MergeResult {
+/**
+ * The rows after the search; see the rules above. `existing` are the valid rows of the table, in note order; `invalid` are its invalid rows,
+ * whose ids (when they pass their own check) count as known, so a search does not add a second row for a store that is in the table.
+ */
+export function mergeStops(
+  existing: readonly StopRow[],
+  input: MergeInput,
+  invalid: readonly InvalidStopRow[] = [],
+): MergeResult {
   const counts: MergeCounts = { added: 0, filled: 0, removed: 0, outside: 0, dropped: 0, ignored: 0, failed: [] };
   const chains = (list: readonly string[]) => new Set(list.map((c) => chainIdOf(c)).filter((c): c is string => !!c));
   const failed = chains(input.failed ?? []);
   counts.failed = [...failed];
-  const searched = input.searched && chains(input.searched);
+  const searched = chains(input.searched);
 
   // `found`: every store that passed the checks (fills a row of the same id); `inside`: those inside the radius (added, and the proof that a row is still found).
   const found = new Map<string, Located>();
@@ -124,6 +134,7 @@ export function mergeStops(existing: readonly StopRow[], input: MergeInput): Mer
 
   const known = new Set<string>();
   for (const r of existing) if (r.stop.id) known.add(idKey(r.stop.chainId, r.stop.id));
+  for (const r of invalid) if (r.key) known.add(r.key);
   const seen = new Set<string>();
   const rows: MergedStop[] = [];
   const removed: StopRow[] = [];
@@ -132,7 +143,7 @@ export function mergeStops(existing: readonly StopRow[], input: MergeInput): Mer
     const first = !!key && !seen.has(key);
     if (key) seen.add(key);
     const chain = r.stop.chainId ?? "";
-    const covered = !failed.has(chain) && (!searched || searched.has(chain));
+    const covered = !failed.has(chain) && searched.has(chain);
     if (searchWritten(r.stop) && covered && !(key && inside.has(key))) {
       removed.push(r);
       counts.removed++;

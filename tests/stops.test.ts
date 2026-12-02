@@ -1,6 +1,6 @@
 // Reading the stops table of the Stores note (#322, ADR 0012 D4): headings, columns, row kinds, validation of untrusted cells.
 import { describe, expect, it } from "vitest";
-import { handId, idValid, readStops, stopKind } from "../src/stops";
+import { chainIdOf, handId, idValid, readStops, stopKind } from "../src/stops";
 import { applyStopsMerge } from "../src/stopsWrite";
 import { mergeStops } from "../src/stopsMerge";
 import { linesOf } from "../src/noteSections";
@@ -142,6 +142,20 @@ describe("hostile cells", () => {
     expect(idValid("hand:0123abcd", "penny")).toBe(true);
     expect(idValid("77-a", undefined)).toBe(true);
   });
+  it("takes a Penny id of digits only, the parser's own pattern", () => {
+    expect(idValid("1234", "penny")).toBe(true);
+    expect(idValid("12ab", "penny")).toBe(false);
+    expect(idValid("1".repeat(11), "penny")).toBe(false);
+  });
+  it("survives chain texts that are names of Object members (no crash, the row is just a row)", () => {
+    for (const chain of ["constructor", "Constructor", "__proto__", "toString", "hasOwnProperty"]) {
+      expect(idValid("123", chainIdOf(chain))).toBe(true);
+      expect(idValid("DE1234", chainIdOf(chain))).toBe(true);
+      const r = readStops(note(EN, `| ${chain} | X | | | 123 | auto |`));
+      expect(r.invalid).toEqual([]);
+      expect(r.rows[0].stop.id).toBe("123");
+    }
+  });
   it("keeps hostile text as plain text and cuts it", () => {
     const r = readStops(
       note(EN, `| Penny‮ | # x \\| [[y]] \`c\`${"z".repeat(300)} | ${"a".repeat(400)} | | 1234 | auto |`),
@@ -174,7 +188,7 @@ describe("round trip", () => {
     ];
     for (const lang of ["en", "de"] as const) {
       const lines = linesOf("# Stores\n");
-      applyStopsMerge(lines, mergeStops([], { found, radius: 30 }), lang);
+      applyStopsMerge(lines, mergeStops([], { found, radius: 30, searched: ["Penny", "Kaufland"] }), lang);
       const text = lines.join("\n");
       const first = readStops(text);
       expect(first.invalid).toEqual([]);
@@ -186,7 +200,7 @@ describe("round trip", () => {
         {
           rows: first.rows.map((r) => ({ stop: r.stop, changed: false, outside: false })),
           removed: [],
-          counts: mergeStops([], { found: [], radius: 1 }).counts,
+          counts: mergeStops([], { found: [], radius: 1, searched: [] }).counts,
         },
         lang,
       );

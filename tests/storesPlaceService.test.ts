@@ -63,7 +63,7 @@ describe("place and radius", () => {
   });
   it("are read from the front matter of the note", async () => {
     const r = service(
-      { "Stores.md": "---\n---\n# Stores\n" },
+      { "Stores.md": "# Stores\n" },
       { "Stores.md": { place: "10115 Berlin", "place-coordinates": [52.52, 13.41], radius: 10 } },
     );
     expect(await r.s.place()).toEqual({
@@ -102,6 +102,18 @@ describe("place and radius", () => {
     expect(await r.s.setPlace({ radius: 10 })).toEqual({ written: true });
     expect(r.texts.get("Stores.md")).toBe("# Stores\n");
     expect(r.front.get("Stores.md")).toEqual({ radius: 10 });
+  });
+  it("read the note text, not the metadata cache that a write updates only later", async () => {
+    const r = service(
+      { "Stores.md": '---\nort: "10115 Berlin"\nort-koordinaten:\n  - 52.52\n  - 13.41\numkreis: 10\n---\n# Stores\n' },
+      { "Stores.md": { place: "old", radius: 5 } },
+    );
+    expect(await r.s.place()).toEqual({
+      text: "10115 Berlin",
+      coords: { lat: 52.52, lng: 13.41 },
+      radius: 10,
+      invalid: [],
+    });
   });
   it("report a value in the note that cannot be used", async () => {
     const r = service(

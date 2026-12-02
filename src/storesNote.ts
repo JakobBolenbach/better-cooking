@@ -12,6 +12,9 @@ import { unescapeTicks } from "./lineEscape";
 import { cleanStoreName } from "./shopping";
 import { fenced, linesOf, sectionId, sectionsOf, type Span } from "./noteSections";
 import { foldName } from "./shopPrices";
+import { frontMatter } from "./priceCatalogHeader";
+import { STOP_COLUMNS, STOP_HEADERS, locateStops } from "./stops";
+import { PLACE_KEYS } from "./storesPlace";
 import {
   CHOICE_HEADINGS,
   COLUMNS,
@@ -240,9 +243,30 @@ export const storeSections = (lines: string[], skip: boolean[]): Span[] =>
 
 export { fenced, linesOf };
 
+/** The language the stops section shows: the headers of its table, otherwise its heading; undefined when it has neither or they tie. */
+function stopsLang(lines: string[], skip: boolean[]): NoteLang | undefined {
+  const { section, table } = locateStops(lines, skip);
+  if (table) {
+    const words = splitRow(lines[table.header]).map((c) => c.toLowerCase());
+    const count = (lang: NoteLang) =>
+      STOP_COLUMNS.filter((c) => words.includes(STOP_HEADERS[lang][c].toLowerCase())).length;
+    if (count("de") !== count("en")) return count("de") > count("en") ? "de" : "en";
+  }
+  const name = section && foldName(section.name);
+  return name === STOPS_HEADINGS[1] ? "de" : name === STOPS_HEADINGS[0] ? "en" : undefined;
+}
+
+/** The language the place keys of the front matter are written in (`ort`, `umkreis` are German); undefined when the note has none. */
+function placeLang(lines: string[]): NoteLang | undefined {
+  const keys = [...(frontMatter(lines)?.fm.keys() ?? [])];
+  const has = (lang: NoteLang) => Object.values(PLACE_KEYS[lang]).some((k) => k !== "radius" && keys.includes(k));
+  return keys.includes("umkreis") || has("de") ? "de" : has("en") || keys.includes("radius") ? "en" : undefined;
+}
+
 /**
- * The language a Stores note is written in: the headers of its price book table, otherwise its labels (outside code and outside the
- * table), otherwise its title; undefined when it shows none (a new note takes the device's language).
+ * The language a Stores note is written in: the headers of its price book table, otherwise the stops table or its heading, otherwise the
+ * place keys of its front matter, otherwise its labels (outside code and outside the table), otherwise its title; undefined when it shows
+ * none (a new note takes the device's language).
  */
 export function detectNoteLang(lines: string[]): NoteLang | undefined {
   const skip = fenced(lines);
@@ -252,6 +276,8 @@ export function detectNoteLang(lines: string[]): NoteLang | undefined {
     const count = (lang: NoteLang) => COLUMNS.filter((c) => words.includes(HEADERS[lang][c].toLowerCase())).length;
     return count("de") > count("en") ? "de" : "en";
   }
+  const stops = stopsLang(lines, skip) ?? placeLang(lines);
+  if (stops) return stops;
   const label = lines
     .map((l, i) => (skip[i] ? undefined : /^\s*[-*]\s+(place|ort|distance|entfernung)\s*:/i.exec(l)?.[1]))
     .find(Boolean);

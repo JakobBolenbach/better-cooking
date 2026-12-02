@@ -11,7 +11,15 @@ import { NOTE_WORDS, type NoteLang } from "./noteFormat";
 import type { PriceCatalogs } from "./priceCatalogService";
 import { cleanStoreName } from "./shopping";
 import { editStoresNote, type EditResult, type StoresEdit } from "./storesEdit";
-import { applyPlace, checkPlaceChange, readPlace, type Place, type PlaceChange, type PlaceField } from "./storesPlace";
+import {
+  applyPlace,
+  checkPlaceChange,
+  frontMatterOf,
+  readPlace,
+  type Place,
+  type PlaceChange,
+  type PlaceField,
+} from "./storesPlace";
 import { detectNoteLang, linesOf, storeId } from "./storesNote";
 import type { StopUse } from "./stops";
 import { planStops, type PlanStops } from "./stopsPlan";
@@ -85,8 +93,11 @@ export class StoresNotes {
   async place(): Promise<Place> {
     await this.host.lists.settle();
     const file = findFile(this.vault, this.host.lists.storesPath());
-    const fm = file ? this.host.app.metadataCache.getFileCache(file)?.frontmatter : undefined;
-    return readPlace(fm);
+    if (!file) return readPlace(undefined);
+    // From the text, not from the metadata cache: the cache follows a `processFrontMatter` write later, and a search right after
+    // "save place" must not see the old place or radius.
+    const fm = frontMatterOf(linesOf(await this.vault.cachedRead(file)));
+    return readPlace(fm ?? this.host.app.metadataCache.getFileCache(file)?.frontmatter);
   }
 
   /**

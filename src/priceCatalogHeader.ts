@@ -76,7 +76,7 @@ export function frontMatter(lines: string[]): { fm: Fm; end: number } | null {
 }
 
 /** A value as the text it says: a JSON string is unquoted; undefined when a quoted value is no string. */
-function unquote(v: string): string | undefined {
+export function unquote(v: string): string | undefined {
   if (!v.startsWith('"')) return v;
   try {
     const s: unknown = JSON.parse(v);
