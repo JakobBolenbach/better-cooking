@@ -3,8 +3,8 @@
 // product page is read: schema.org Product/Offer JSON-LD (name, brand, price), plus the page's `PRODUCT_DETAIL_GET` data for the pack, the
 // unit price, the deposit and to tell a regular price from an offer price (a product that is on offer today shows the offer price, so it
 // gives no regular price; a page without that data is not read, because its JSON-LD price may be an offer price). A page that fits the
-// item but is on offer gives no row and no miss. Pages that load but cannot be read, with none read
-// at all, mean the layout changed (`changed`). Only paths of the pattern /produkt/<slug>-<id>.html on www.aldi-nord.de are built; Algolia is never called;
+// item but is on offer gives no row and no miss. Search pages that load but cannot be read (at least
+// UNREADABLE_LIMIT of them, none parsed at all) mean the layout changed (`changed`). Only paths of the pattern /produkt/<slug>-<id>.html on www.aldi-nord.de are built; Algolia is never called;
 // images and descriptions are dropped. Product pages that an earlier fetch stored (`WantedItem.pages`, derived by the caller from stored regular rows) are read directly,
 // without the sitemap. The first three stored pages of an item are tried (a dead one is not replaced by a fourth). A stored page that
 // is gone (404, 410) or answers 200 without any product record (a delisted product, a redirect) does not count: the search takes its

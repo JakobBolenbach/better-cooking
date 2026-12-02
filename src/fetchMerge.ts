@@ -63,10 +63,12 @@ export function combine(parts: (ChainStatus | undefined)[]): ChainStatus {
 
 const accepted = (o: ChainOutcome | undefined): o is ChainOutcome => o?.status === "ok" || o?.status === "partial";
 
-/** Is there anything to write for the run: rows were read, or the run failed (the attempt is recorded). A cancel or limit with no rows is not. */
+/** Is there anything to write for the run: rows were read, pages are gone (their rows must drop), or the run failed (the attempt is recorded). A cancel or limit with no rows is not. */
 export function worthWriting(r: Pick<StoreRun, "offers" | "regular">): boolean {
   const parts = [r.offers, r.regular].filter((o): o is ChainOutcome => !!o);
-  return parts.some((o) => !accepted(o) || o.products.length > 0 || (o.misses?.length ?? 0) > 0);
+  return parts.some(
+    (o) => !accepted(o) || o.products.length > 0 || (o.misses?.length ?? 0) > 0 || (o.gone?.length ?? 0) > 0,
+  );
 }
 
 /** An Id for a row: the chain's id with a prefix so offers, regular and earlier rows never share one; a hash when it is not a valid Id. */

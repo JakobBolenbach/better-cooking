@@ -164,6 +164,11 @@ describe("what is not written", () => {
     expect(worthWriting({ offers: outcome({ status: "blocked" }) })).toBe(true);
     expect(worthWriting({ offers: outcome({ status: "partial", products: many(2) }) })).toBe(true);
   });
+  it("a regular part with only gone pages is worth writing (the dead rows must drop), a cut one is not", () => {
+    expect(worthWriting({ regular: outcome({ gone: ["/p/z1"] }) })).toBe(true);
+    expect(worthWriting({ regular: outcome({ status: "partial", gone: ["/p/z1"] }) })).toBe(true);
+    expect(worthWriting({ regular: outcome({ gone: [] }) })).toBe(false);
+  });
 });
 
 describe("regular prices", () => {
