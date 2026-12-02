@@ -4350,6 +4350,7 @@ settings:
 .rz-sp-text {
   display: flex;
   flex-direction: column;
+  flex: 1;
   min-width: 0;
 }
 .rz-sp-fakten {
@@ -4358,6 +4359,19 @@ settings:
 .rz-sp-produkt {
   font-size: 14px;
   color: var(--k-tinte);
+}
+.rz-sp-teile {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0 0 0 12px;
+  border-left: 2px solid var(--k-linie);
+}
+.rz-sp-teil {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 4px 0;
 }
 .rz-sp-bekannt {
   margin: 0 0 6px;

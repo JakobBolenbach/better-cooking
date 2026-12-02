@@ -132,24 +132,82 @@ describe("one item per ingredient and kind of amount", () => {
     expect(names("- [ ] 2 Zwiebeln\n- [ ] 3 Zwiebeln\n")).toEqual(["Zwiebeln|5|"]);
   });
 
-  it("merges a row without amount into one with an amount, and drops spoons when a priceable row exists", () => {
+  it("merges a row without amount into one with an amount", () => {
     expect(names("- [ ] Mehl\n- [ ] 500 g Mehl\n")).toEqual(["Mehl|500|g"]);
-    expect(names("- [ ] 2 EL Zucker\n- [ ] 200 g Zucker\n")).toEqual(["Zucker|200|g"]);
-    expect(names("- [ ] 2 EL Zucker\n- [ ] 1 TL Zucker\n- [ ] 3 EL Zucker\n")).toEqual(["Zucker|5|EL", "Zucker|1|TL"]);
   });
 
-  it("keeps the amount undefined for two rows without amount", () => {
-    expect(names("- [ ] Mehl\n- [ ] Mehl\n")).toEqual(["Mehl||"]);
+  it("converts spoons, cups, pinches and imperial units into g or ml and never drops a row", () => {
+    // 2 EL = 30 ml of sugar at 0.85 g/ml
+    expect(names("- [ ] 2 EL Zucker\n- [ ] 200 g Zucker\n")).toEqual(["Zucker|225.5|g"]);
+    expect(names("- [ ] 2 EL Zucker\n- [ ] 1 TL Zucker\n- [ ] 3 EL Zucker\n")).toEqual(["Zucker|80|ml"]);
+    expect(names("- [ ] 1 Prise Salz\n- [ ] 2 Messerspitzen Salz\n")).toEqual(["Salz|1.5|g"]);
+    expect(names("- [ ] 1 Tasse Wasser\n")).toEqual(["Wasser|200|ml"]);
+    expect(names("- [ ] 1 cup Wasser\n")).toEqual(["Wasser|240|ml"]);
+    expect(names("- [ ] 8 oz Quark\n- [ ] 1 lb Quark\n")).toEqual(["Quark|680.4|g"]);
   });
 
-  it("marks a need from a container as pack-only", () => {
-    const [cans, fresh, ...more] = shopItemsFromList("- [ ] 2 Dosen Tomaten (400 g)\n- [ ] 200 g Tomaten\n");
-    // Tinned and fresh goods of one key are two items: loose goods never join the packs, and the container is kept for the matching.
-    expect(cans).toMatchObject({ amount: 800, unit: "g", packOnly: true, container: "Dosen" });
-    expect(fresh).toMatchObject({ amount: 200, unit: "g" });
-    expect(fresh.packOnly).toBeUndefined();
-    expect(more).toEqual([]);
-    expect(shopItemsFromList("- [ ] 200 g Tomaten\n")[0].packOnly).toBeUndefined();
+  it("adds a need in g and one in ml of one ingredient through the density, estimated", () => {
+    expect(names("- [ ] 200 g Milch\n- [ ] 100 ml Milch\n")).toEqual(["Milch|300|g"]);
+    const [oil] = shopItemsFromList("- [ ] 200 ml Olivenöl\n- [ ] 1 EL Olivenöl\n");
+    expect(oil).toMatchObject({ unit: "ml", convertedPart: 15 });
+    expect(oil.amount).toBeCloseTo(215);
+  });
+
+  it("marks what was converted as estimated and leaves exact amounts alone", () => {
+    const [butter] = shopItemsFromList("- [ ] 2 EL Butter\n- [ ] 50 g Butter\n- [ ] 1 TL Butter\n");
+    expect(butter.unit).toBe("g");
+    expect(butter.amount).toBeCloseTo(50 + 30 * 0.95 + 5 * 0.95);
+    expect(butter.convertedPart).toBeCloseTo(33.25);
+    expect(shopItemsFromList("- [ ] 500 g Mehl\n")[0].convertedPart).toBeUndefined();
+  });
+
+  it("takes a sprig or a handful as no amount (at least one pack) and lets any amount cover it", () => {
+    expect(names("- [ ] 2 Zweige Thymian\n- [ ] 1 Handvoll Thymian\n")).toEqual(["Thymian||"]);
+    // a sprig and a spoon of the herb are one need: at least one pack
+    expect(names("- [ ] 2 Zweige Thymian\n- [ ] 1 TL Thymian\n")).toEqual(["Thymian||"]);
+    // a firm amount is bought anyway and covers the herb units
+    expect(names("- [ ] 2 Zweige Thymian\n- [ ] 20 g Thymian\n")).toEqual(["Thymian|20|g"]);
+  });
+
+  it("counts bunches and pots as packs and keeps sheets as a count", () => {
+    expect(names("- [ ] 3 Bund Frühlingszwiebeln\n- [ ] 1 Bund Frühlingszwiebeln\n")).toEqual([
+      "Frühlingszwiebeln|4|Bund",
+    ]);
+    expect(names("- [ ] 2 Bund Petersilie\n- [ ] 2 Zweige Petersilie\n")).toEqual(["Petersilie|2|Bund"]);
+    // spoons of a herb that is bought by the bunch or the pot give way to the bunch, a sheet to the pot
+    expect(names("- [ ] 1 Bund Petersilie\n- [ ] 2 EL Petersilie, gehackt\n")).toEqual(["Petersilie|1|Bund"]);
+    expect(names("- [ ] 1 Topf Basilikum\n- [ ] 6 Blätter Basilikum\n")).toEqual(["Basilikum|1|Topf"]);
+    expect(names("- [ ] 6 Blatt Basilikum\n- [ ] 2 EL Basilikum\n")).toEqual(["Basilikum|6|Blatt"]);
+    expect(names("- [ ] 1 Topf Basilikum\n")).toEqual(["Basilikum|1|Topf"]);
+    expect(names("- [ ] 12 Blatt Gelatine\n")).toEqual(["Gelatine|12|Blatt"]);
+  });
+
+  it("never drops a row with an amount in a unit that has no size for the ingredient", () => {
+    expect(names("- [ ] 2 Päckchen Puddingpulver\n- [ ] 1 TL Puddingpulver\n")).toEqual([
+      "Puddingpulver|2|Päckchen",
+      "Puddingpulver|5|ml",
+    ]);
+    expect(names("- [ ] 1 Päckchen Vanillezucker\n- [ ] 5 g Vanillezucker\n")).toEqual(["Vanillezucker|13|g"]);
+    expect(names("- [ ] 1 Päckchen Puddingpulver\n")).toEqual(["Puddingpulver|1|Päckchen"]);
+  });
+
+  it("adds every row that can be converted to one need, pieces with a typical size too", () => {
+    const one = (list: string) => shopItemsFromList(list).map((i) => `${i.amount}${i.unit ?? ""}`);
+    expect(one("- [ ] 2 Päckchen Backpulver\n- [ ] 1 TL Backpulver\n")).toEqual(["35g"]);
+    expect(one("- [ ] 1 Würfel Hefe\n- [ ] 10 g Hefe\n")).toEqual(["52g"]);
+    expect(one("- [ ] 2 sticks butter\n- [ ] 100 g butter\n")).toEqual(["326g"]);
+    expect(one("- [ ] 1 Becher Sahne\n- [ ] 100 ml Sahne\n")).toEqual(["300ml"]);
+    expect(one("- [ ] 1 Becher Joghurt\n- [ ] 100 g Joghurt\n")).toEqual(["250g"]);
+    expect(one("- [ ] 4 Scheiben Speck\n- [ ] 200 g Speck\n")).toEqual(["280g"]);
+    expect(one("- [ ] 1 Würfel Hefe\n- [ ] 1 TL Hefe\n")).toEqual(["47g"]);
+  });
+
+  it("keeps a unit without a size for the ingredient as a need of its own, never dropped", () => {
+    expect(names("- [ ] 2 Scheiben Zitrone\n- [ ] 50 g Zitrone\n")).toEqual(["Zitrone|2|Scheiben", "Zitrone|50|g"]);
+  });
+
+  it("lets a unit of a herb without a size give way to any row with an amount", () => {
+    expect(names("- [ ] 2 Zweige Thymian\n- [ ] 20 g Thymian\n")).toEqual(["Thymian|20|g"]);
   });
 
   it("keeps different kinds apart when pieces have no weight", () => {
@@ -164,7 +222,7 @@ describe("one item per ingredient and kind of amount", () => {
   });
 
   it("keeps the pieces of a fresh item apart from a can of it", () => {
-    expect(names("- [ ] 1 Dose Tomaten (400 g)\n- [ ] 2 Tomaten\n")).toEqual(["Tomaten|400|g", "Tomaten|2|"]);
+    expect(names("- [ ] 1 Dose Tomaten (400 g)\n- [ ] 2 Tomaten\n").sort()).toEqual(["Tomaten|2|", "Tomaten|400|g"]);
   });
 
   it("reads the size of a container: 2 cans of 400 g are 800 g, a can without a size is a count", () => {

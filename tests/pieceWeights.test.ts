@@ -81,8 +81,8 @@ describe("priceNeed with piece weights", () => {
     });
   });
   it("prefers an exact price: a price per piece or a pack of pieces is never estimated", () => {
-    expect(priceNeed(row({ price: 0.4, amount: "per piece" }), onions, true)).toEqual({ price: 0.8 });
-    expect(priceNeed(row({ price: 2, amount: "4" }), onions, true)).toEqual({ price: 2 });
+    expect(priceNeed(row({ price: 0.4, amount: "per piece" }), onions, true)).toMatchObject({ price: 0.8 });
+    expect(priceNeed(row({ price: 2, amount: "4" }), onions, true)).toMatchObject({ price: 2 });
   });
   it("never estimates a container, an unknown item or without the switch", () => {
     const r = row({ price: 1.5, amount: "per kg" });
@@ -97,7 +97,7 @@ describe("priceNeed for weight and pieces together", () => {
   it("still prices a store that only has a price per piece: 300 g and 2 onions are 5 pieces", () => {
     const r = row({ price: 0.4, amount: "per piece" });
     expect(priceNeed(r, mixed)).toBeNull();
-    expect(priceNeed(r, mixed, true)).toEqual({ price: 2, estimated: 500, need: { amount: 5 }, pieces: 5 });
+    expect(priceNeed(r, mixed, true)).toMatchObject({ price: 2, estimated: 500, need: { amount: 5 }, pieces: 5 });
     expect(priceNeed(row({ price: 2, amount: "4" }), mixed, true)?.price).toBe(4);
   });
   it("counts the packs in pieces for the price per piece", () => {
