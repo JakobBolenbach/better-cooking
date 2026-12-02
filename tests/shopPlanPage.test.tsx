@@ -270,6 +270,18 @@ describe("page Shopping plan, fetched prices", () => {
     });
   });
 
+  it("shows the day a fetched offer was fetched next to its end day", () => {
+    const day = (n: number): string => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+    const offer = CATALOG.replace("offers: 0", "offers: 1")
+      .replace("---\n# Aldi", `fetched: ${day(0)}T10:00\nweek: ${day(-1)}..${day(5)}\n---\n# Aldi`)
+      .replace(
+        "| Product | Price | From | Until | Id |\n| --- | --- | --- | --- | --- |\n",
+        `| Product | Price | Amount | From | Until | Id |\n| --- | --- | --- | --- | --- | --- |\n| Vollmilch 3,5% | 0.79 | 1 l | ${day(-1)} | ${day(5)} | o1 |\n`,
+      );
+    mountFetched(NO_PRICES, { aldi: offer });
+    expect(text()).toMatch(/offer until [^·]+ · as of \d/); // a regular price keeps "seen"; an offer says when it was fetched
+  });
+
   it("says a note is damaged, and has no product lines from it", () => {
     mountFetched(NO_PRICES, { aldi: CATALOG.replace("regular: 2", "regular: 9") });
     expect(text()).toContain("Prices for Aldi are damaged, “Fetch prices” rewrites them.");

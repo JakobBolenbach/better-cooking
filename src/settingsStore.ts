@@ -19,6 +19,9 @@ export interface SettingsStore {
   volume(): TimerVolume;
   setVolume(v: TimerVolume): void;
   testSound(): void;
+  /** "Fetch prices when I open the plan" is per device (ADR 0012 "When"), not in data.json. */
+  fetchAuto(): boolean;
+  setFetchAuto(on: boolean): void;
   /** Which processors are set up (token and address given). */
   ready(): { claude: boolean; github: boolean };
   /** Name of the processor imports go to now; null: none. */

@@ -1,8 +1,7 @@
 // Globus, what the offer, market and suggest parsers share (issue #238, ADR 0012): the two hosts, the market id, prices and unit prices
 // as the pages write them. Pure, no Obsidian, no network. Tests: tests/chains/globus.test.ts.
 
-import { entities } from "../htmlText";
-import { cleanText, unitPriceText } from "./common";
+import { text, unitPriceText } from "./common";
 
 /** The chain's own site: markets, flyers (`pageitems.json`). */
 export const HOST_WWW = "www.globus.de";
@@ -10,10 +9,6 @@ export const HOST_WWW = "www.globus.de";
 export const HOST_PRODUKTE = "produkte.globus.de";
 export const ORIGIN_WWW = `https://${HOST_WWW}`;
 export const ORIGIN_PRODUKTE = `https://${HOST_PRODUKTE}`;
-
-/** Text of a page as one plain line: entities decoded first (the flyer JSON writes `St&#x00fc;ck`), then tags and control characters gone. */
-export const text = (value: unknown, max: number): string =>
-  typeof value === "string" ? cleanText(entities(value), max) : "";
 
 /** An article or product number as a chain writes it (digits); anything else is not an id. */
 export const idText = (value: unknown): string => {

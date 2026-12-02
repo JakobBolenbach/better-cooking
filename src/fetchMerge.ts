@@ -1,6 +1,7 @@
 // What a fetch run makes of a store's prices note (issue #238, ADR 0012 "Storage", "When", "Errors"): the outcomes of the chain (offers and
 // regular prices) and the note as it is now give the note to write. Offers are replaced as a whole when the fetch worked, regular rows are
-// merged by Id (the newest Seen wins, earlier rows stay, 180 days without a refresh drop a row), the struck-through "statt" price of an offer
+// merged by Id (the newest Seen wins, earlier rows stay, 180 days without a refresh drop a row; a chain that gives its regular list as a
+// whole, `ChainOutcome.complete`, replaces the regular rows, after the same count test as the offers: `wholeShrunk`), the struck-through "statt" price of an offer
 // becomes a row of Kind `earlier`, misses are remembered for 30 days, and the attempt with its result is always recorded. A refusal, a
 // changed page or an error in either part, and no connection as the whole result of the offers part, void the run: no rows of any part, only
 // the attempt (the earlier rows stay, ADR "Errors"). A cut (`partial`) and no connection in the regular part after offers that gave rows (a
@@ -43,6 +44,8 @@ export interface StoreRun {
   regular?: ChainOutcome;
   /** The items regular prices were asked for. */
   wanted: WantedItem[];
+  /** The market is not in the chain's market list: nothing was fetched, only the attempt is recorded (result `unlisted`). */
+  unlisted?: boolean;
 }
 
 export interface Merged {
@@ -65,10 +68,12 @@ export function combine(parts: (ChainStatus | undefined)[]): ChainStatus {
 const accepted = gaveRows;
 
 /** Is there anything to write for the run: rows were read, pages are gone (their rows must drop), or the run failed (the attempt is recorded). A cancel or limit with no rows is not. */
-export function worthWriting(r: Pick<StoreRun, "offers" | "regular">): boolean {
+export function worthWriting(r: Pick<StoreRun, "offers" | "regular" | "unlisted">): boolean {
+  if (r.unlisted) return true;
   const parts = [r.offers, r.regular].filter((o): o is ChainOutcome => !!o);
   return parts.some(
-    (o) => !accepted(o) || o.products.length > 0 || (o.misses?.length ?? 0) > 0 || (o.gone?.length ?? 0) > 0,
+    (o) =>
+      !accepted(o) || (o.counted ?? o.products.length) > 0 || (o.misses?.length ?? 0) > 0 || (o.gone?.length ?? 0) > 0,
   );
 }
 
@@ -185,11 +190,16 @@ export function currentCatalog(before: string, chain: ChainSource, market: Marke
 function newOffers(r: StoreRun, prev: PriceCatalog | undefined): ChainOutcome | "changed" | undefined {
   const o = r.offers;
   if (!accepted(o)) return undefined;
+  // Rows that are all next week's never replace the offers of this week while those are fresh.
+  if (o.previewOnly && prev && offersFresh(prev.header, r.today)) return undefined;
+  // Neither does an older week's flyer (a CDN edge that still serves it): a result whose week ends before the week of a fresh note replaces nothing.
+  const kept = prev?.header.week;
+  if (o.week && kept && o.week.until < kept.from && prev && offersFresh(prev.header, r.today)) return undefined;
   const h = prev?.header;
   const last =
     h?.fetched && h.baseline ? { count: h.baseline, day: fetchedDay(h) ?? r.today, parser: h.parser } : undefined;
   const week = o.week ?? defaultWeek(r.today);
-  const count = o.products.filter((p) => offerRow(p, week)).length;
+  const count = o.counted ?? o.products.filter((p) => offerRow(p, week)).length;
   // A partial run without rows replaces nothing, and a cut one never replaces offers that are fresh.
   if (o.status === "partial" && (count === 0 || (r.offersCut && prev && offersFresh(prev.header, r.today))))
     return undefined;
@@ -197,6 +207,25 @@ function newOffers(r: StoreRun, prev: PriceCatalog | undefined): ChainOutcome | 
   if (o.status === "ok" && countCheck(count, usableBaseline(last, r.today, r.chain.parser)) === "changed")
     return "changed";
   return o;
+}
+
+/**
+ * A whole list (`complete`, Fristo's permanent prices) replaces the regular rows, so it has its own count test, also when the offers part did
+ * not run (fresh offers): fewer rows than 30 % of the regular rows the note held (the page showed only a part of its list), or fewer than
+ * MIN_ROWS without such a count, is `changed` and replaces nothing.
+ */
+function wholeShrunk(r: StoreRun, prev: PriceCatalog | undefined): boolean {
+  const o = r.regular;
+  if (!o || o.status !== "ok" || o.complete !== true) return false;
+  const rows = (prev?.regular ?? []).filter((x) => x.kind === "regular");
+  const day = rows.reduce((a, x) => (x.seen > a ? x.seen : a), "");
+  const parser = prev?.header.parser;
+  const own = rows.length && day ? { count: rows.length, day, parser } : undefined;
+  // The rows' own day is old when only the offers part has read the page since; the header's count is renewed with every offers read.
+  const h = prev?.header;
+  const head = h?.fetched && h.baseline ? { count: h.baseline, day: fetchedDay(h) ?? r.today, parser } : undefined;
+  const baseline = usableBaseline(own, r.today, r.chain.parser) ?? usableBaseline(head, r.today, r.chain.parser);
+  return countCheck(o.counted ?? o.products.length, baseline) === "changed";
 }
 
 function mergedMisses(prev: PriceCatalog | undefined, r: StoreRun, today: string): CatalogHeader["misses"] {
@@ -210,7 +239,12 @@ function mergedMisses(prev: PriceCatalog | undefined, r: StoreRun, today: string
 function mergedRegular(prev: PriceCatalog | undefined, r: StoreRun, offers: ChainOutcome | undefined): RegularRow[] {
   // Stored pages the chain reports gone (404, 410, delisted, no longer fitting): their rows go, except those of a page refreshed in this run.
   const gone = new Set(accepted(r.regular) ? (r.regular.gone ?? []) : []);
-  const rows: RegularRow[] = (prev?.regular ?? []).filter((x) => !x.page || !gone.has(x.page));
+  const whole = accepted(r.regular) && r.regular.status === "ok" && r.regular.complete === true;
+  // A whole list (Fristo's permanent prices) replaces the regular rows of the run's chain and market: what left the list leaves the note.
+  const again = new Map((offers?.seenAgain ?? []).map((a) => [rowId("r-", a.id), a.price]));
+  const rows: RegularRow[] = (prev?.regular ?? [])
+    .filter((x) => (!x.page || !gone.has(x.page)) && !(whole && x.kind === "regular"))
+    .map((x) => (again.get(x.id) === x.price ? { ...x, seen: r.today } : x)); // seen again by the offers read: the list's baseline stays fresh
   if (offers)
     for (const p of offers.products) rows.push(...[earlierRow(p, r.today)].filter((x): x is RegularRow => !!x));
   if (accepted(r.regular))
@@ -224,7 +258,11 @@ const note = (o: ChainOutcome | undefined): string[] => (o?.note ? [o.note] : []
 export function mergeRun(before: string, run: StoreRun): Merged {
   const prev = currentCatalog(before, run.chain, run.market);
   const checked = newOffers(run, prev);
-  const status = combine([checked === "changed" ? "changed" : run.offers?.status, run.regular?.status]);
+  const shrunk = wholeShrunk(run, prev);
+  const status = combine([
+    checked === "changed" ? "changed" : run.offers?.status,
+    shrunk ? "changed" : run.regular?.status,
+  ]);
   // A refusal, a changed page, no connection or an error anywhere in the run: no rows from any part of it.
   const failed = FAILING.includes(status);
   const r: StoreRun = failed ? { ...run, offers: undefined, regular: undefined, wanted: [] } : run;
@@ -243,7 +281,7 @@ export function mergeRun(before: string, run: StoreRun): Merged {
     ...(offers ? { week } : {}),
     ...(offers ? {} : h.week ? { week: h.week } : {}),
     ...(offers ? optionalRange("preview", previewWeek(rows, preview, week)) : h.preview ? { preview: h.preview } : {}),
-    attempt: { day: r.today, result: status === "partial" ? "ok" : status },
+    attempt: { day: r.today, result: r.unlisted ? "unlisted" : status === "partial" ? "ok" : status },
     ...(h.baseline !== undefined ? { baseline: h.baseline } : {}),
     sources: offers ? offers.urls : h.sources,
     parser: r.chain.parser,
@@ -255,10 +293,14 @@ export function mergeRun(before: string, run: StoreRun): Merged {
     regular: mergedRegular(prev, r, offers),
   };
   const written = counted(catalog);
-  if (offers && offers.status === "ok") header.baseline = written.offers;
+  if (offers && offers.status === "ok") header.baseline = offers.counted ?? written.offers;
   const fetched =
     r.regular && accepted(r.regular) ? r.regular.products.filter((p) => regularRow(p, r.today)).length : 0;
-  const notes = [...note(run.offers), ...note(run.regular)];
+  const notes = [
+    ...note(run.offers),
+    ...note(run.regular),
+    ...(shrunk ? ["The list on the page is much shorter than before."] : []),
+  ];
   const had = (prev?.offers.length ?? 0) + (prev?.regular.length ?? 0) > 0;
   return {
     catalog,

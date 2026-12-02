@@ -2,7 +2,8 @@
 import { describe, expect, it } from "vitest";
 import { penny } from "../src/chains/penny";
 import { FetchFailure, type Market } from "../src/chains/types";
-import { checkRegion, needsRegionCheck, regionTrusted, zipOfLabel } from "../src/fetchRegion";
+import { needsRegionCheck } from "../src/fetchPlan";
+import { checkRegion, regionTrusted } from "../src/fetchRegion";
 import type { PriceCatalog } from "../src/priceCatalog";
 import { fakeGet } from "./chains/fakeGet";
 import { marketList } from "./chains/pennyFixtures";
@@ -23,14 +24,6 @@ const note = (header: Partial<PriceCatalog["header"]>): PriceCatalog => ({
   header: { chain: "penny", market: "100001", region: "12A-03-45", sources: [], misses: [], ...header },
   offers: [],
   regular: [],
-});
-
-describe("zipOfLabel", () => {
-  it("reads the postcode before the town at the end of the label", () => {
-    expect(zipOfLabel("Penny Weg 1, Weg 1, 50667 Köln")).toBe("50667");
-    expect(zipOfLabel("Penny, Weg 1")).toBeUndefined();
-    expect(zipOfLabel("Penny 12345, Köln")).toBeUndefined();
-  });
 });
 
 describe("regionTrusted", () => {
@@ -80,11 +73,50 @@ describe("checkRegion", () => {
     expect(r.kind).toBe("changed");
     expect(r.kind === "changed" && r.market.nextRegion).toBeUndefined();
   });
-  it("a market that is not in the list, or has no postcode in its label: unknown, asking nothing without a postcode", async () => {
-    const { get, calls } = fakeGet({ "/.rest/market": LIST }, ORIGIN);
+  it("a market that is not in the list is unknown", async () => {
+    const { get } = fakeGet({ "/.rest/market": LIST }, ORIGIN);
     expect((await checkRegion(penny, stored({ id: "555555" }), get)).kind).toBe("unknown");
-    calls.length = 0;
-    expect((await checkRegion(penny, stored({ label: "Penny Weg 1" }), get)).kind).toBe("unknown");
+  });
+  it("the market is found by its id in the whole list, whatever postcode the label has and however many markets share the area", async () => {
+    const many = Array.from({ length: 30 }, (_, i) => ({
+      id: String(200000 + i),
+      street: `Weg ${i}`,
+      zip: "50667",
+      city: "Köln",
+      region: "12A-03-45",
+    }));
+    const far = {
+      id: "300001",
+      street: "Weg 5",
+      zip: "12345",
+      city: "Musterstadt",
+      region: "77B-01-01",
+      nextRegion: "77B-02-01",
+    };
+    const { get } = fakeGet({ "/.rest/market": marketList([...many, far]) }, ORIGIN);
+    const typed = stored({
+      id: "300001",
+      region: "77B-01-01",
+      nextRegion: "77B-02-01",
+      label: "Penny Weg 5, 50668 Köln",
+    });
+    expect((await checkRegion(penny, typed, get)).kind).toBe("same");
+    const moved = stored({ id: "300001", region: "00X-00-00", label: "Penny Weg 5, 50667 Köln" });
+    expect(await checkRegion(penny, moved, get)).toMatchObject({ kind: "changed", market: { region: "77B-01-01" } });
+    const dense = stored({ id: "200029", region: "12A-03-45", label: "Penny Weg 29, 50667 Köln" });
+    expect((await checkRegion(penny, dense, get)).kind).toBe("same");
+  });
+  it("a label without a postcode is looked up by its id like any other (the postcode is no filter)", async () => {
+    const { get } = fakeGet({ "/.rest/market": LIST }, ORIGIN);
+    expect((await checkRegion(penny, stored({ nextRegion: "12A-04-45", label: "Penny Weg 1" }), get)).kind).toBe(
+      "same",
+    );
+  });
+  it("a chain without a market list has nothing to check against: the market is used as it is ", async () => {
+    const { get, calls } = fakeGet({}, ORIGIN);
+    const noList = { ...penny, findMarketById: undefined } as unknown as typeof penny;
+    const market = stored({ label: "Somewhere" });
+    expect(await checkRegion(noList, market, get)).toEqual({ kind: "same", market });
     expect(calls).toEqual([]);
   });
   it("a refusal is thrown to the caller", async () => {

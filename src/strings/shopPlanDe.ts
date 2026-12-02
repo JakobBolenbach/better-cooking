@@ -27,6 +27,7 @@ export const shopPlanDe = {
   shopPlanLeftOut: "Nicht versucht (mehr als {n} Läden): {stores}.",
   shopPlanNoPrices: "Keine Preise für deine Artikel notiert: {stores}.",
   shopPlanOffer: "Angebot",
+  shopPlanFetchedOn: "Stand {date}",
   shopPlanOld: "alter Preis, gesehen {date}",
   shopPlanEmptyStores:
     "Noch keine Läden. Trag auf „Läden & Preise“ die Läden ein, in denen du einkaufst, dann kann der Plan vergleichen.",

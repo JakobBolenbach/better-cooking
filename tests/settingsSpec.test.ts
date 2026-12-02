@@ -132,6 +132,16 @@ describe("one store for the tab and the view", () => {
     expect(st.saves).toEqual([]);
   });
 
+  it("the automatic fetch switch is the device's, not data.json (ADR 0012 'When')", async () => {
+    const st = fakeStore();
+    expect(settingValue(spec("fetchAuto"), st)).toBe("off");
+    await commitSetting(spec("fetchAuto"), st, "on");
+    expect(settingValue(spec("fetchAuto"), st)).toBe("on");
+    expect(st.fetchAuto()).toBe(true);
+    expect(st.saves).toEqual([]);
+    expect(spec("fetchAuto").category).toBe("shopping");
+  });
+
   it("settings that only make sense with another one are hidden until then", () => {
     expect(settingVisible(spec("syncWhileImporting"), fakeStore())).toBe(false);
     expect(settingVisible(spec("syncWhileImporting"), fakeStore({}, { claude: true, github: false }))).toBe(true);

@@ -55,6 +55,24 @@ function numberSpec(
   };
 }
 
+/** "Fetch prices when I open the plan" (ADR 0012 "When"): per device (the device's own storage, not data.json), so a select on the store's own accessor. */
+const FETCH_AUTO: SettingSpec = {
+  id: "fetchAuto",
+  category: "shopping",
+  name: "setFetchAuto",
+  brief: "briefFetchAuto",
+  desc: () => tr("setFetchAutoDesc"),
+  aliases: ["Preise holen", "Fetch prices", "Automatisch", "Automatic"],
+  keys: [],
+  type: "select",
+  options: () => [
+    ["on", tr("fetchAutoOn")],
+    ["off", tr("fetchAutoOff")],
+  ],
+  get: (st) => (st.fetchAuto() ? "on" : "off"),
+  set: (st, v) => st.setFetchAuto(v === "on"),
+};
+
 export const SHOP_SPECS: SettingSpec[] = [
   numberSpec("shopMaxStores", "setShopMax", "briefShopMax", { whole: true, min: 1, max: MAX_STORES, example: "3" }),
   numberSpec("shopStoreCost", "setShopStoreCost", "briefShopStoreCost", { example: "2", more: true }),
@@ -64,4 +82,5 @@ export const SHOP_SPECS: SettingSpec[] = [
   }),
   toggle("shopAppPrices", "shopping", "setShopApp", "briefShopApp"),
   numberSpec("shopOldDays", "setShopOld", "briefShopOld", { whole: true, example: "90" }),
+  FETCH_AUTO,
 ];
