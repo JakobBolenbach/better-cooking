@@ -4,14 +4,18 @@
 // is an inline panel (no dialog layer), the menu a native `details`. Part of the UI from src/ui/subPages.tsx (Preact).
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { barModel, needsFetch, shortDay, weekdayOf } from "../fetchBar";
-import type { PricesApi, Step } from "../fetchProgress";
+import type { LargeSize, PricesApi, Step } from "../fetchProgress";
 import { summarizeRun } from "../fetchStatus";
 import { language, tr } from "../i18n";
 import { todayIso } from "../parse";
+import { Elapsed, LargeLine, LargeNotice, timed, type AskedSize } from "./fetchLarge";
 
 const STEP = {
   waiting: "fetchStepWaiting",
   offers: "fetchStepOffers",
+  flyer: "fetchStepFlyer",
+  late: "fetchStepLate",
+  reading: "fetchStepReading",
   regular: "fetchStepRegular",
   done: "fetchStepDone",
 } as const satisfies Record<Step, string>;
@@ -34,7 +38,10 @@ function Progress({ api }: { api: PricesApi }) {
         {state.stores.map((s) => (
           <li key={s.id} data-step={s.step}>
             <span>{s.name}</span>
-            <span class="rz-leise">{tr(STEP[s.step])}</span>
+            <span class="rz-leise">
+              {tr(STEP[s.step])}
+              {timed(s) && <Elapsed since={s.since} />}
+            </span>
           </li>
         ))}
       </ul>
@@ -101,8 +108,20 @@ export function FetchPricesBar(p: {
   const { api } = p;
   const state = useFetchState(api);
   const today = todayIso();
-  const model = useMemo(() => barModel(p.stores, p.catalogs ?? {}, today), [p.stores, p.catalogs, today]);
+  const body = api.largeBody?.() ?? true;
+  const model = useMemo(() => barModel(p.stores, p.catalogs ?? {}, today, body), [p.stores, p.catalogs, today, body]);
   const [asking, setAsking] = useState<{ force: boolean } | null>(null);
+  const [askingLarge, setAskingLarge] = useState<{ force: boolean; size: AskedSize } | null>(null);
+  // The first tap reads the small documents and the question then names the size the flyer states (a stub api without it names the approximate one).
+  const askLarge = (force: boolean) => {
+    const store = model.large?.target;
+    if (!store) return;
+    const mb = model.large?.mb ?? 0;
+    setAskingLarge({ force, size: "loading" });
+    const sized =
+      api.largeSize?.(store) ?? Promise.resolve<LargeSize>({ kind: "size", mb, second: false, store, slug: "" });
+    void sized.then((size) => setAskingLarge((now) => (now?.size === "loading" ? { force, size } : now)));
+  };
   const lang = language();
   const start = (force: boolean) => {
     setAsking(null);
@@ -118,6 +137,21 @@ export function FetchPricesBar(p: {
   const tap = (force: boolean) => (api.confirmed() ? start(force) : setAsking({ force }));
   if (state.running) return <Progress api={api} />;
   if (model.withChain === 0) return p.hint ? <p class="rz-leise rz-holen-hinweis">{tr("fetchNoChain")}</p> : null;
+  if (askingLarge && model.large)
+    return (
+      <LargeNotice
+        large={model.large}
+        size={askingLarge.size}
+        mobile={api.mobile === true}
+        onYes={() => {
+          const { size, force } = askingLarge;
+          setAskingLarge(null);
+          if (size !== "loading" && size.kind === "size")
+            void api.run({ large: size.store, ...(force ? { force } : {}) });
+        }}
+        onNo={() => (askingLarge.size === "loading" && api.cancel(), setAskingLarge(null))}
+      />
+    );
   if (asking)
     return (
       <Notice
@@ -154,7 +188,7 @@ export function FetchPricesBar(p: {
       {model.unlisted.length > 0 && (
         <p class="rz-holen-zeile">{tr("fetchUnlistedFor", { stores: model.unlisted.join(", ") })}</p>
       )}
-      {model.fetchable === 0 && <p class="rz-leise">{tr("fetchNoFetchable")}</p>}
+      {model.fetchable === 0 && !model.large && <p class="rz-leise">{tr("fetchNoFetchable")}</p>}
       {state.entries && (
         <p class="rz-holen-ergebnis" role="status">
           {summarizeRun(state.entries, lang)}
@@ -191,6 +225,7 @@ export function FetchPricesBar(p: {
           </details>
         </div>
       )}
+      {model.large && <LargeLine large={model.large} disabled={p.locked} onTap={askLarge} />}
     </section>
   );
 }

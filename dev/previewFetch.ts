@@ -1,5 +1,5 @@
 // Preview of "Fetch prices" (#238): ?holen=1 shows the bar as it is at rest (the first-run notice already confirmed), ?holen=frage with the
-// notice still to confirm (tap the button), ?holen=lauf a run frozen half-way, ?holen=fertig the summary of a finished run. ?veraltet=1 (with
+// notice still to confirm (tap the button), ?holen=lauf a run frozen half-way, ?holen=fertig the summary of a finished run, ?holen=lidlzu the line of a flyer that gave nothing usable (with ?lidl=gelesen the button "Read the flyer again"), ?holen=lidlspaet the same download after 180 s, ?holen=lidl the download of the Lidl flyer half-way (with ?lidl=1 the Stores note has a Lidl store and its button runs a pretend download). ?veraltet=1 (with
 // ?preise=1) makes the note of Aldi a week old. A tap on the button runs a pretend fetch (no network): offers, then regular prices.
 import { chainOf } from "../src/chains";
 import type { ChainInUse, FetchState, PricesApi } from "../src/fetchProgress";
@@ -23,6 +23,33 @@ export function previewFetch(mode: string | null, render: () => void): PricesApi
   let confirmed = mode !== "frage";
   let auto = mode !== "frage";
   let state: FetchState = { running: false, stores: [], entries: mode === "fertig" ? DONE : null };
+  if (mode === "lidl")
+    state = {
+      running: true,
+      stores: [{ id: "lidl", name: "Lidl Musterstadt", step: "flyer", since: Date.now() - 23_000 }],
+      entries: null,
+    };
+  // ?holen=lidlspaet: the download has run for 200 s ("takes longer than 180 s and keeps running").
+  if (mode === "lidlspaet")
+    state = {
+      running: true,
+      stores: [{ id: "lidl", name: "Lidl Musterstadt", step: "late", since: Date.now() - 200_000 }],
+      entries: null,
+    };
+  if (mode === "lidlzu")
+    state = {
+      running: false,
+      stores: [],
+      entries: [
+        {
+          name: "Lidl Musterstadt",
+          outcome: { status: "changed", products: [], urls: [] },
+          offers: 0,
+          regular: 0,
+          flyer: "unusable",
+        },
+      ],
+    };
   if (mode === "lauf")
     state = {
       running: true,
@@ -39,9 +66,24 @@ export function previewFetch(mode: string | null, render: () => void): PricesApi
     render();
   };
   return {
+    mobile: new URLSearchParams(window.location.search).has("mobil"),
+    largeSize: (store) => Promise.resolve({ kind: "size" as const, mb: 83, second: false, store, slug: "preview" }),
     state: () => state,
     subscribe: (l) => (listeners.add(l), () => void listeners.delete(l)),
-    run: () => {
+    run: (request) => {
+      if (request?.large) {
+        const lidl = { id: "lidl", name: "Lidl Musterstadt" };
+        set({ running: true, stores: [{ ...lidl, step: "flyer", since: Date.now() }], entries: state.entries });
+        window.setTimeout(
+          () => set({ running: true, stores: [{ ...lidl, step: "reading", since: Date.now() }], entries: null }),
+          4000,
+        );
+        window.setTimeout(
+          () => set({ running: false, stores: [], entries: [{ ...ok("Lidl Musterstadt", 159, 0), dropped: 280 }] }),
+          5500,
+        );
+        return Promise.resolve();
+      }
       const stores = [{ id: "aldi", name: "Aldi", step: "offers" as const }];
       set({ running: true, stores, entries: state.entries });
       window.setTimeout(() => set({ running: true, stores: [{ ...stores[0], step: "regular" }], entries: null }), 800);

@@ -15,19 +15,48 @@
 // - Obsidian's default User-Agent and no other header, no cookie sent by us, redirects as `requestUrl` follows them: a redirect to another host is NOT checked against the allowlist and its final address is not visible here
 //   (the response object has no URL);
 // - a refusal (401, 403, 429, 503, a challenge page) is `blocked` and never retried with other headers, cookies or addresses.
+// - one binary path (`PriceGet.binary`) for a single big file (one file per run), Lidl's flyer PDF: `arrayBuffer`, never `.text`; its own size cap (100 MB), a transfer that is slow after 180 s and waited for until 600 s after it started (`BinaryHooks`)
+//   and byte budget (one file), the same host allowlist, public-address rule, queue, pause per host and cancel. The bytes are handed to the caller and
+//   never written anywhere by this module (no vault, no cache, no file);
 // `get` resolves for 2xx, 404 and 410 and throws `FetchFailure` otherwise (src/chains/types.ts). The transport and the clock are injectable
 // for tests. Tests: tests/priceFetch.test.ts.
 
-import { requestUrl } from "obsidian";
 import { classifyResponse } from "./fetchStatus";
 import { createHostPace, type HostPace } from "./hostPace";
+import { binaryHead, isPdf } from "./binaryBody";
+import {
+  obsidianBinaryTransport,
+  obsidianTransport,
+  realClock,
+  settledOrTimeout,
+  withTimeout,
+  type BinaryTransport,
+  type Clock,
+  type Transport,
+} from "./priceTransport";
 import { isPublicAddress } from "./network";
-import { FetchFailure, type FailKind, type FetchResponse, type Get, type GetOptions } from "./chains/types";
+import {
+  FetchFailure,
+  MAX_BINARY_BYTES,
+  type FailKind,
+  type FetchResponse,
+  type Get,
+  type GetBinary,
+  type GetOptions,
+} from "./chains/types";
 
 /** Byte budgets per store and run (initial values of the ADR), used by the caller to configure a run. */
 export const OFFER_BUDGET_BYTES = 6 * 1024 * 1024;
 export const REGULAR_BUDGET_BYTES = 12 * 1024 * 1024;
 export const AUTO_REGULAR_BUDGET_BYTES = 4 * 1024 * 1024;
+/** The one big file of a run (Lidl's flyer PDF, 67 to 83 MB in December 2026): the size cap, and the budget that allows exactly one such file. */
+export const BINARY_MAX_RESPONSE_BYTES = MAX_BINARY_BYTES;
+export const BINARY_BUDGET_BYTES = BINARY_MAX_RESPONSE_BYTES;
+/** The download of the flyer is "slow" after 180 s (the bar says it keeps running) and waited for until 600 s after the request started, then the run ends (ADR 0012 D13, "The late body"). */
+export const BINARY_SLOW_MS = 180_000;
+export const BINARY_TIMEOUT_MS = 600_000;
+/** A request to the host that has not settled after this long (twice the hard cap) no longer holds the host for the next big download: a hung transport must not lock Lidl for the session. */
+export const BINARY_STALE_MS = 2 * BINARY_TIMEOUT_MS;
 
 export interface PriceFetchConfig {
   /** The hosts the chain may reach: exact names, lower case. */
@@ -41,6 +70,10 @@ export interface PriceFetchConfig {
   maxResponseBytes?: number;
   /** Least time between two requests to the same host. */
   gapMs?: number;
+  /** The binary path: size cap per file and timeout. */
+  binaryMaxBytes?: number;
+  binaryTimeoutMs?: number;
+  binarySlowMs?: number;
 }
 
 export const DEFAULT_LIMITS = {
@@ -51,39 +84,15 @@ export const DEFAULT_LIMITS = {
   gapMs: 1000,
 } as const;
 
-/** One plain GET. No headers are passed: the transport sends Obsidian's defaults. */
-export type Transport = (url: string) => Promise<FetchResponse>;
+export type { BinaryTransport, Clock, Transport } from "./priceTransport";
 
-export interface Clock {
-  now(): number;
-  sleep(ms: number): Promise<void>;
-  /** Runs `fn` after `ms`; the returned function cancels it. */
-  after(ms: number, fn: () => void): () => void;
+/** When each request to a host started, by the promise that settles it (for `BINARY_STALE_MS`). */
+const startedAt = new WeakMap<Promise<void>, number>();
+
+interface Pool {
+  max: number;
+  used: number;
 }
-
-const realClock: Clock = {
-  now: () => Date.now(),
-  sleep: (ms) => new Promise((resolve) => window.setTimeout(resolve, ms)),
-  after: (ms, fn) => {
-    const id = window.setTimeout(fn, ms);
-    return () => window.clearTimeout(id);
-  },
-};
-
-/** The real transport: `requestUrl` with the address only (its default User-Agent, no body, no cookies of ours), errors as statuses. */
-export const obsidianTransport: Transport = async (url) => {
-  const r = await requestUrl({ url, method: "GET", throw: false });
-  const headers: Record<string, string> = {};
-  for (const [k, v] of Object.entries(r.headers ?? {})) headers[k.toLowerCase()] = String(v);
-  const bytes = r.arrayBuffer?.byteLength ?? 0;
-  let text = "";
-  try {
-    text = r.text;
-  } catch {
-    /* not text: an empty body is read as a page that has nothing */
-  }
-  return { status: r.status, text, headers, bytes };
-};
 
 export interface RunStats {
   requests: number;
@@ -92,6 +101,14 @@ export interface RunStats {
   bytes: number;
   /** Addresses requested, in order (also those that failed). */
   urls: string[];
+}
+
+/** What a big download tells while it runs and after the run gave up waiting for it. */
+export interface BinaryHooks {
+  /** The transfer takes longer than 180 s and is still waited for (until 600 s after it started). */
+  onSlow?: () => void;
+  /** The run stopped waiting (the cap, a cancel) and the transfer ended later: with a body (discarded, never parsed) or without. */
+  onLate?: (end: "body" | "none") => void;
 }
 
 export interface PriceGet {
@@ -103,6 +120,8 @@ export interface PriceGet {
    * (6 MB) and regular prices (12 MB or 4 MB) of the same chain are paced and counted together.
    */
   budget(maxBytes: number): Get;
+  /** The guarded binary fetch with a byte budget of its own (one file); shares queue, pause per host, limits and cancel with `get`. */
+  binary(maxBytes?: number, hooks?: BinaryHooks): GetBinary;
   /** Ends the run: no further request is sent and a request in flight stops being waited for (its late answer is ignored). */
   cancel(): void;
   /** Has the whole `PriceGet` ended, by a cancel or a timeout? Every further request of any of its `get`s then fails; a spent byte budget or a lost connection does not end it. */
@@ -132,11 +151,22 @@ export function checkAddress(address: string, hosts: readonly string[]): URL {
 
 export function createPriceGet(
   config: PriceFetchConfig,
-  deps: { transport?: Transport; clock?: Clock; pace?: HostPace } = {},
+  deps: {
+    transport?: Transport;
+    binaryTransport?: BinaryTransport;
+    clock?: Clock;
+    pace?: HostPace;
+    /** Called with the promise that goes into the request queue, so that a test can see that it holds no answer. */
+    onQueued?: (queued: Promise<unknown>) => void;
+  } = {},
 ): PriceGet {
   const transport = deps.transport ?? obsidianTransport;
+  const binaryTransport = deps.binaryTransport ?? obsidianBinaryTransport;
   const clock = deps.clock ?? realClock;
   const limits = {
+    binaryMaxBytes: config.binaryMaxBytes ?? BINARY_MAX_RESPONSE_BYTES,
+    binaryTimeoutMs: config.binaryTimeoutMs ?? BINARY_TIMEOUT_MS,
+    binarySlowMs: config.binarySlowMs ?? BINARY_SLOW_MS,
     maxRequests: config.maxRequests ?? DEFAULT_LIMITS.maxRequests,
     maxProductPages: config.maxProductPages ?? DEFAULT_LIMITS.maxProductPages,
     timeoutMs: config.timeoutMs ?? DEFAULT_LIMITS.timeoutMs,
@@ -149,7 +179,11 @@ export function createPriceGet(
   let cancelled = false;
   let timedOut = false;
   const blockedHosts = new Set<string>();
+  /** A request that has hung for longer than any transfer is allowed to take. */
+  const stale = (busy: Promise<void>): boolean => clock.now() - (startedAt.get(busy) ?? clock.now()) > BINARY_STALE_MS;
   let queue: Promise<unknown> = Promise.resolve();
+  // The big files this run has asked for (the limit is one), shared by every `binary()` of this `PriceGet`.
+  let files = 0;
   let cancelNow = (): void => undefined;
   const cancelSignal = new Promise<void>((resolve) => {
     cancelNow = resolve;
@@ -171,11 +205,8 @@ export function createPriceGet(
       }),
     ]);
 
-  async function request(
-    pool: { max: number; used: number },
-    address: string,
-    options: GetOptions,
-  ): Promise<FetchResponse> {
+  /** Every check that comes before a request is sent, and the waiting for the host; counts the request. Throws `FetchFailure`. */
+  async function admit(pool: Pool, address: string, options: GetOptions, binary: boolean): Promise<URL> {
     ended(address);
     const url = checkAddress(address, config.hosts);
     // A host that refused once is not asked again in this run, whatever the address (ADR: a refusal is never retried).
@@ -186,7 +217,11 @@ export function createPriceGet(
     if (pool.used >= pool.max) return fail("limit", "byte budget spent", address);
     // A request of another run (or one that a cancel stopped waiting for) may still be running to this host: wait for it, at most one timeout.
     const busy = running.get(url.hostname);
-    if (busy) await unlessCancelled(settledOrTimeout(busy, limits.timeoutMs, clock), address);
+    const timeoutMs = binary ? limits.binaryTimeoutMs : limits.timeoutMs;
+    // A big file is never started on top of one that still runs (after a cancel or a timeout the transfer goes on): that would be two files of 70 MB at once.
+    if (busy && binary && !stale(busy))
+      return fail("busy", "an earlier download to this host is still running", address);
+    if (busy && !binary) await unlessCancelled(settledOrTimeout(busy, timeoutMs, clock), address);
     ended(address);
     const wait = (lastDone.get(url.hostname) ?? -Infinity) + limits.gapMs - clock.now();
     if (wait > 0) await unlessCancelled(clock.sleep(wait), address);
@@ -194,9 +229,28 @@ export function createPriceGet(
     stats.requests++;
     if (options.product) stats.productPages++;
     stats.urls.push(address);
-    let res: FetchResponse;
+    return url;
+  }
+
+  /** The transport call with its timeout and the bookkeeping of the host's request in flight. */
+  async function exchange(
+    url: URL,
+    address: string,
+    binary: boolean,
+    hooks?: BinaryHooks,
+  ): Promise<FetchResponse & { data?: ArrayBuffer }> {
+    const timeoutMs = binary ? limits.binaryTimeoutMs : limits.timeoutMs;
     try {
-      const call = transport(address);
+      // The binary body is never turned into text by us: only a small body that is no PDF is decoded, so that a challenge page is seen (`binaryHead`).
+      const call: Promise<FetchResponse & { data?: ArrayBuffer }> = binary
+        ? binaryTransport(address).then((b) => ({
+            status: b.status,
+            headers: b.headers,
+            bytes: b.bytes,
+            text: binaryHead(b),
+            data: b.data,
+          }))
+        : transport(address);
       const settled: Promise<void> = call
         .then(
           () => undefined,
@@ -206,40 +260,115 @@ export function createPriceGet(
           lastDone.set(url.hostname, clock.now());
           if (running.get(url.hostname) === settled) running.delete(url.hostname);
         });
+      startedAt.set(settled, clock.now());
       running.set(url.hostname, settled);
-      res = await unlessCancelled(withTimeout(call, limits.timeoutMs, address, clock), address);
+      // Slow after 180 s, and given up after 600 s: the transfer itself cannot be aborted, so its end is still watched (`onLate`).
+      const slow = binary && hooks?.onSlow ? clock.after(limits.binarySlowMs, hooks.onSlow) : undefined;
+      let gaveUp = false;
+      if (binary && hooks?.onLate) {
+        const late = hooks.onLate;
+        call.then(
+          (r) => gaveUp && late(r.status >= 200 && r.status < 300 && r.bytes > 0 ? "body" : "none"),
+          () => gaveUp && late("none"),
+        );
+      }
+      try {
+        return await unlessCancelled(withTimeout(call, timeoutMs, address, clock), address);
+      } catch (e) {
+        gaveUp = e instanceof FetchFailure && (e.kind === "timeout" || e.kind === "cancelled");
+        throw e;
+      } finally {
+        slow?.();
+      }
     } catch (e) {
       lastDone.set(url.hostname, clock.now());
+      // A request that is still running in the background must not be joined by another one to the same host.
       if (e instanceof FetchFailure) {
-        // A request that is still running in the background must not be joined by another one to the same host.
         if (e.kind === "timeout") timedOut = true;
         throw e;
       }
       throw new FetchFailure("offline", "request failed", address);
     }
+  }
+
+  /** What the answer means: counts its bytes, applies the size cap, and turns a refusal, a challenge or a body that is no PDF into a failure. */
+  function settle(
+    pool: Pool,
+    url: URL,
+    address: string,
+    res: FetchResponse & { data?: ArrayBuffer },
+    binary: boolean,
+  ): FetchResponse & { data?: ArrayBuffer } {
     lastDone.set(url.hostname, clock.now());
     stats.bytes += res.bytes;
     pool.used += res.bytes;
     ended(address);
-    if (res.bytes > limits.maxResponseBytes) throw new FetchFailure("tooLarge", "response over the size cap", address);
+    if (res.bytes > (binary ? limits.binaryMaxBytes : limits.maxResponseBytes))
+      throw new FetchFailure("tooLarge", "response over the size cap", address);
     const failed = classifyResponse(res);
     if (failed) {
       if (failed === "blocked") blockedHosts.add(url.hostname);
       throw new FetchFailure(failed, `answer ${res.status}`, address);
     }
+    // A 2xx answer for the file that is no PDF (an error page, a page of another kind) is not handed to pdf.js.
+    if (binary && res.status >= 200 && res.status < 300 && !isPdf(res.data, res.headers))
+      throw new FetchFailure("offline", "the answer is not a PDF", address);
     return res;
+  }
+
+  async function request(
+    pool: Pool,
+    address: string,
+    options: GetOptions,
+    binary = false,
+    hooks?: BinaryHooks,
+  ): Promise<FetchResponse & { data?: ArrayBuffer }> {
+    const url = await admit(pool, address, options, binary);
+    return settle(pool, url, address, await exchange(url, address, binary, hooks), binary);
   }
 
   const getWith = (maxBytes: number): Get => {
     const pool = { max: maxBytes, used: 0 };
     return (address, options = {}) => {
       const run = queue.then(() => request(pool, address, options));
-      queue = run.catch(() => undefined);
+      // Only the end of the request is kept for the next one, never its value (a body would stay reachable until the next request).
+      queue = run.then(
+        () => undefined,
+        () => undefined,
+      );
+      deps.onQueued?.(queue);
       return run;
+    };
+  };
+  const binaryWith = (maxBytes: number, hooks?: BinaryHooks): GetBinary => {
+    const pool = { max: maxBytes, used: 0 };
+    return (address) => {
+      // One big file per run, however many `binary()` the stores of the chain got: counted here, before the request is queued, so that two
+      // calls at once cannot both pass (the size cap alone would allow two files).
+      try {
+        checkAddress(address, config.hosts);
+      } catch (e) {
+        return Promise.reject(e instanceof Error ? e : new FetchFailure("refused", "address not allowed", address));
+      }
+      if (files >= 1) return Promise.reject(new FetchFailure("another", "one big file per run", address));
+      files++;
+      const run = queue.then(() => request(pool, address, {}, true, hooks));
+      queue = run.then(
+        () => undefined,
+        () => undefined,
+      );
+      deps.onQueued?.(queue);
+      return run.then((res) => ({
+        status: res.status,
+        headers: res.headers,
+        bytes: res.bytes,
+        data: res.data ?? new ArrayBuffer(0),
+      }));
     };
   };
   return {
     get: getWith(config.maxBytes),
+    binary: (maxBytes = BINARY_BUDGET_BYTES, hooks) => binaryWith(maxBytes, hooks),
     budget: getWith,
     cancel: () => {
       cancelled = true;
@@ -248,30 +377,4 @@ export function createPriceGet(
     ended: () => cancelled || timedOut,
     stats: () => ({ ...stats, urls: [...stats.urls] }),
   };
-}
-
-/** The promise, or a `timeout` failure after `ms` (the request itself goes on; its late result is ignored). */
-async function withTimeout<T>(p: Promise<T>, ms: number, url: string, clock: Clock): Promise<T> {
-  let cancel = (): void => undefined;
-  const late = new Promise<never>((_, reject) => {
-    cancel = clock.after(ms, () => reject(new FetchFailure("timeout", "no answer in time", url)));
-  });
-  try {
-    return await Promise.race([p, late]);
-  } finally {
-    cancel();
-  }
-}
-
-/** Resolves when `p` has settled or after `ms`, whichever comes first. */
-async function settledOrTimeout(p: Promise<void>, ms: number, clock: Clock): Promise<void> {
-  let cancel = (): void => undefined;
-  const late = new Promise<void>((resolve) => {
-    cancel = clock.after(ms, resolve);
-  });
-  try {
-    await Promise.race([p, late]);
-  } finally {
-    cancel();
-  }
 }
