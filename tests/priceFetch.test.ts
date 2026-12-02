@@ -321,11 +321,11 @@ describe("a pace shared between two PriceGets (store search and price fetch)", (
     const mk = () => createPriceGet({ hosts: HOSTS, maxBytes: 1_000_000 }, { transport, clock: fc.clock, pace });
     await mk().get("https://www.aldi-nord.de/a");
     await mk().get("https://www.aldi-nord.de/b");
-    expect(at[1]! - at[0]!).toBeGreaterThanOrEqual(1000);
+    expect(at[1] - at[0]).toBeGreaterThanOrEqual(1000);
     // Without a shared pace the second one would not wait.
     const lone = createPriceGet({ hosts: HOSTS, maxBytes: 1_000_000 }, { transport, clock: fc.clock });
     await lone.get("https://www.aldi-nord.de/c");
-    expect(at[2]! - at[1]!).toBeLessThan(1000);
+    expect(at[2] - at[1]).toBeLessThan(1000);
   });
   it("does not send a second request to a host while one that a cancel stopped waiting for still runs", async () => {
     const fc = fakeClock();

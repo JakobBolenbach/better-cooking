@@ -194,7 +194,7 @@ function finish(run: Run): ChainOutcome {
  * not understood ends the run as `changed` (as for the offers; nothing is written). When the file is last week's (Sunday, Monday morning)
  * or already next week's, the suggest may show the other week's offer prices: the run then ends `ok` without a search, rows or misses, with a
  * note, and the items are asked for again on the next run. `products` and `misses` come back for `ok` and `partial` (limit, cancel,
- * unreadable answers, and a timeout, no connection or an oversized answer on one search); every other status has none (types.ts).
+ * unreadable answers, and a timeout, no connection or an oversized answer on one search once a row or a miss was read); every other status has none (types.ts).
  */
 export async function fetchGlobusRegular(
   market: Market | null,

@@ -65,8 +65,8 @@ export default class BetterCookingPlugin extends Plugin {
   lists = new ListNotes(this);
   /** The fetched-prices notes of the stores (ADR 0012, src/priceCatalogService.ts). */
   priceCatalogs = new PriceCatalogs({ app: this.app, noteLang: () => this.noteLang(), lists: this.lists });
-  /** Markets whose region a search read from a chain's list in this session (memory only). */
-  private regions = new RegionConfirmations();
+  /** Markets whose region a search or a fetch read from a chain's list (on this device, local storage). */
+  private regions = new RegionConfirmations(localStore(this.app, LOCAL_KEYS.regionConfirmed));
   /** Only one of the price fetch and the store search sends requests at a time. */
   private gate = new RequestGate();
   /** "Fetch prices": the run over the stores with a chain, started only by the user's tap (ADR 0012). */

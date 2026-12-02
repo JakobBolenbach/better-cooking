@@ -17,6 +17,8 @@ export const LOCAL_KEYS = {
   shoppingAisles: "better-cooking-shopping-aisles",
   /** "Fetch prices" (#238): the first-run notice (hosts, sizes, what is sent) was confirmed on this device. Not a sign of an older version. */
   fetchConfirmed: "better-cooking-fetch-confirmed",
+  /** "Fetch prices" (#238): the markets whose region was read from a chain's list, with the day, so a restart does not read the 4 MB list again. Not a sign of an older version. */
+  regionConfirmed: "better-cooking-region-confirmed",
 } as const;
 
 /** Keys that versions before 1.1 write. A value under one of them means the device was used before. */
