@@ -28,11 +28,20 @@ interface LayerProps {
   roundTrip: boolean;
   colors: ReadonlyMap<string, string>;
   onToggle: (id: string) => void;
+  /** A tap on a pin jumps to the store instead of switching it (the plan's map): the pin says so and is no switch. */
+  jump?: boolean;
 }
 
-function Pin(p: { stop: MapStop; at: { x: number; y: number }; color: string; n: number; onToggle: () => void }) {
+function Pin(p: {
+  stop: MapStop;
+  at: { x: number; y: number };
+  color: string;
+  n: number;
+  jump?: boolean;
+  onToggle: () => void;
+}) {
   const { stop } = p;
-  const label = tr("mapStopLabel", {
+  const label = tr(p.jump ? "mapStopLabelJump" : "mapStopLabel", {
     name: stop.name,
     state: tr(stop.used ? "mapUsed" : "mapUnused"),
   });
@@ -47,7 +56,7 @@ function Pin(p: { stop: MapStop; at: { x: number; y: number }; color: string; n:
       transform={`translate(${p.at.x.toFixed(1)} ${p.at.y.toFixed(1)})`}
       role="button"
       tabindex={0}
-      aria-pressed={stop.used}
+      aria-pressed={p.jump ? undefined : stop.used}
       aria-label={label}
       data-stop={stop.id}
       onClick={toggle}
@@ -120,6 +129,7 @@ export function MapLayers(p: LayerProps) {
           at={at(s)}
           color={p.colors.get(s.chain) ?? "#4b5563"}
           n={number.get(s.id) ?? 0}
+          jump={p.jump}
           onToggle={() => p.onToggle(s.id)}
         />
       ))}

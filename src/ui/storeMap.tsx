@@ -27,6 +27,8 @@ export interface StoreMapProps {
   route: readonly string[];
   roundTrip?: boolean;
   onToggle: (id: string) => void;
+  /** A tap on a pin jumps to the store (the plan's map) instead of switching it. */
+  jump?: boolean;
   /** Plugin version for the User-Agent of the tile requests. */
   version: string;
   /** The transport of the tile requests: `obsidianTileFetch` in the plugin, a stand-in in tests and the preview. */
@@ -42,7 +44,7 @@ export function firstView(p: Pick<StoreMapProps, "home" | "radiusKm" | "stops">,
     pts.push(p.home);
     if (p.radiusKm) pts.push(...circleExtent(p.home, p.radiusKm));
   }
-  const fit = fitBounds(pts, size, 32);
+  const fit = fitBounds(pts, size, 56);
   return fit ? { center: fit.center, zoom: clampZoom(fit.zoom) } : null;
 }
 
@@ -153,6 +155,7 @@ export function StoreMap(p: StoreMapProps) {
             roundTrip={p.roundTrip ?? true}
             colors={colors}
             onToggle={p.onToggle}
+            jump={p.jump}
           />
         </>
       )}

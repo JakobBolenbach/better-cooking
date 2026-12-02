@@ -20,5 +20,6 @@ export const mapDe = {
   mapUsed: "wird genutzt",
   mapUnused: "wird nicht genutzt",
   mapStopLabel: "{name}, {state}. Tippen zum Umschalten.",
+  mapStopLabelJump: "{name}, {state}. Tippen springt zum Laden in der Liste.",
   mapRouteStop: "Station {n}",
 } as const;

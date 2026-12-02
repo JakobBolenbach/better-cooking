@@ -153,7 +153,7 @@ const partFacts = (p: PartView): string =>
 function StoreSection({ store, onChoice }: { store: StoreView; onChoice?: OnChoice }) {
   return (
     <section class="rz-sp-laden">
-      <h2 class="rz-sp-kopf" id={store.n ? `rz-sp-laden-${store.n}` : undefined}>
+      <h2 class="rz-sp-kopf" data-sp-laden={store.n || undefined}>
         {store.n ? tr("shopPlanBuyAtN", { n: store.n, store: store.name }) : tr("shopPlanBuyAt", { store: store.name })}
       </h2>
       {store.stop && (

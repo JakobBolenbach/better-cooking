@@ -34,8 +34,9 @@ function RouteMap({ route, kit }: { route: RouteView; kit: RouteKit }) {
     );
   const jump = (id: string): void => {
     const n = route.stops.find((s) => s.id === id)?.n;
-    const el = n ? (here.current?.ownerDocument ?? activeDocument).getElementById(`rz-sp-laden-${n}`) : null;
-    el?.scrollIntoView({ block: "start" });
+    // The store's section of this page (a second open plan has its own): looked up inside the page's own container, not in the whole document.
+    const page = here.current?.closest(".rz-sp");
+    page?.querySelector<HTMLElement>(`[data-sp-laden="${n}"]`)?.scrollIntoView({ block: "start" });
   };
   return (
     <div class="rz-sp-karte" ref={here}>
@@ -45,6 +46,7 @@ function RouteMap({ route, kit }: { route: RouteView; kit: RouteKit }) {
         route={route.map.route}
         roundTrip
         onToggle={jump}
+        jump
         version={kit.version}
         fetchTile={kit.fetchTile}
       />
@@ -57,7 +59,8 @@ function RouteMap({ route, kit }: { route: RouteView; kit: RouteKit }) {
 }
 
 export function RouteBlock({ route, kit }: { route: RouteView; kit?: RouteKit }) {
-  const mobile = kit?.mobile ?? false;
+  // Without the kit nothing is known about the device: the cautious default is the phone's link, which leaves the place out.
+  const mobile = kit?.mobile ?? true;
   const link = routeLink(route, mobile);
   return (
     <section class="rz-sp-route" aria-labelledby="rz-sp-route-titel">

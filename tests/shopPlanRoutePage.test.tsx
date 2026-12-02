@@ -71,7 +71,9 @@ const kit = (mobile: boolean): RouteKit => ({
   },
 });
 
-const mount = (over: { stores?: string; catalogs?: Record<string, string>; mobile?: boolean } = {}) => {
+const mount = (
+  over: { stores?: string; catalogs?: Record<string, string>; mobile?: boolean; noKit?: boolean } = {},
+) => {
   const settings = { ...DEFAULTS, shopStoreCost: 0 };
   const Page = () =>
     h(ShopPlanPage, {
@@ -80,7 +82,7 @@ const mount = (over: { stores?: string; catalogs?: Record<string, string>; mobil
       ...(over.catalogs ? { catalogs: over.catalogs } : {}),
       settings,
       ui: useShopPlanUi(),
-      routeKit: kit(over.mobile ?? false),
+      ...(over.noKit ? {} : { routeKit: kit(over.mobile ?? false) }),
       onStores: () => undefined,
       onBack: () => undefined,
     });
@@ -147,6 +149,12 @@ describe("the route on the page", () => {
     expect(phone.href).not.toContain("origin=");
     expect(text()).toContain("your place is not sent");
   });
+  it("without the kit nothing is known about the device: the link leaves the place out, as on a phone", () => {
+    mount({ noKit: true });
+    const a = q("a[data-maps-link]") as HTMLAnchorElement;
+    expect(a.href).not.toContain("origin=");
+    expect(text()).toContain("your place is not sent");
+  });
   it("sends nothing to OpenStreetMap before the tap on Show map, and then the tiles with the plugin's User-Agent", async () => {
     mount();
     expect(tileCalls).toHaveLength(0);
@@ -161,6 +169,30 @@ describe("the route on the page", () => {
     expect(tileCalls[0].headers["User-Agent"]).toContain("9.9.9");
     expect(q(".rz-map-route")).not.toBeNull();
     expect(q(".rz-map-quelle")?.textContent).toBe("© OpenStreetMap");
+  });
+  it("a pin of the plan's map jumps to its store inside this page, says so, and is no switch", async () => {
+    const decoy = document.createElement("div");
+    decoy.setAttribute("data-sp-laden", "1");
+    document.body.append(decoy);
+    const jumped: Element[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) {
+      jumped.push(this);
+    };
+    mount();
+    await act(() => {
+      q("[data-map-show]")!.click();
+    });
+    await act(() => new Promise<void>((r) => setTimeout(r, 0)));
+    const pin = q("[data-stop]")!;
+    expect(pin.getAttribute("aria-label")).toContain("Tap to jump to the store in the list");
+    expect(pin.hasAttribute("aria-pressed")).toBe(false);
+    await act(() => {
+      pin.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect(jumped).toHaveLength(1);
+    expect(jumped[0]).not.toBe(decoy);
+    expect(g.root.contains(jumped[0])).toBe(true);
+    decoy.remove();
   });
   it("shows no route block when there is no place", () => {
     mount({ stores: STORES.replace(/---\n[\s\S]*?---\n/, "").replace(/\| auto \|/g, "| yes |") });
@@ -203,6 +235,15 @@ describe("reference prices on the page", () => {
     mount();
     expect(q("[data-reference]")).toBeNull();
     expect(q(".rz-sp-fehlt")?.textContent).toContain("Zucker");
+  });
+});
+
+describe("reference prices alone", () => {
+  it("shows the reference prices and says what is needed when there are no stores", () => {
+    mount({ stores: "# Stores\n", catalogs: { "aldi-nord": ALDI_NORD } });
+    expect(text()).toContain("No stores and no place yet");
+    expect(text()).toContain("reference");
+    expect(text()).toContain("Haushaltszucker");
   });
 });
 
