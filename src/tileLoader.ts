@@ -119,7 +119,7 @@ export interface TileLoader {
   state(): LoaderState;
   /** Tiles of the current view that failed (no connection, error status, timeout); tried again after 30 seconds, by itself up to 3 times in a row. */
   failed(): number;
-  /** Ends the loader: revokes every blob address, drops the queue, ignores late answers. */
+  /** Ends the loader: revokes every blob address, drops the queue; a late answer still goes into the store (no blob address, no notice). */
   dispose(): void;
 }
 
@@ -186,7 +186,7 @@ export function createTileLoader(o: TileLoaderOptions): TileLoader {
     retryTimer = window.setTimeout(() => {
       retryTimer = null;
       autoRetries++;
-      if (!ended && !isBlocked()) api.show(lastKeys);
+      if (!ended && !isBlocked()) place(lastKeys, true);
     }, RETRY_AFTER_MS);
   }
 
@@ -252,32 +252,37 @@ export function createTileLoader(o: TileLoaderOptions): TileLoader {
     }
   }
 
+  /** Sets the view. A failed tile is asked for again only when `retryFailed` is set (a pan or zoom of the user, the counted timer): never by a store change. */
+  function place(keys: readonly TileKey[], retryFailed: boolean): void {
+    if (ended) return;
+    lastKeys = keys;
+    visible = new Set(keys.map(keyOf));
+    for (let i = queue.length - 1; i >= 0; i--) if (!visible.has(keyOf(queue[i]))) queue.splice(i, 1);
+    for (const k of keys) {
+      const id = keyOf(k);
+      const e = store.tiles.get(id);
+      if (e) {
+        store.tiles.delete(id); // used now: last in line for eviction
+        store.tiles.set(id, e);
+      }
+      const retryAt = failedAt.has(id) && !retryFailed ? Infinity : (failedAt.get(id) ?? -Infinity) + RETRY_AFTER_MS;
+      if (fresh(id) || store.open.has(id) || queue.some((q) => keyOf(q) === id) || retryAt > now()) continue;
+      queue.push(k);
+    }
+    pump();
+  }
+
   /** A request of any map ended: show what arrived, and ask for what is still missing now that a place is free. */
   const onStoreChange = () => {
     if (ended) return;
     notify();
-    api.show(lastKeys);
+    place(lastKeys, false);
   };
   store.listeners.add(onStoreChange);
 
   const api: TileLoader = {
     show(keys) {
-      if (ended) return;
-      lastKeys = keys;
-      visible = new Set(keys.map(keyOf));
-      for (let i = queue.length - 1; i >= 0; i--) if (!visible.has(keyOf(queue[i]))) queue.splice(i, 1);
-      for (const k of keys) {
-        const id = keyOf(k);
-        const e = store.tiles.get(id);
-        if (e) {
-          store.tiles.delete(id); // used now: last in line for eviction
-          store.tiles.set(id, e);
-        }
-        const retryAt = (failedAt.get(id) ?? -Infinity) + RETRY_AFTER_MS;
-        if (fresh(id) || store.open.has(id) || queue.some((q) => keyOf(q) === id) || retryAt > now()) continue;
-        queue.push(k);
-      }
-      pump();
+      place(keys, true);
     },
     url(k) {
       const id = keyOf(k);

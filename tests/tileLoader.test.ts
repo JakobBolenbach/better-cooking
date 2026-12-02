@@ -292,7 +292,7 @@ describe("loading", () => {
     third.advance(BLOCK_PAUSE_MS + 1);
     expect(third.loader.state()).toBe("ok");
   });
-  it("revokes every address on dispose and ignores late answers", async () => {
+  it("revokes every address on dispose and keeps a late answer without a blob address", async () => {
     const t = setup();
     t.loader.show([k(1), k(2)]);
     t.calls[0].done(png());
@@ -485,6 +485,27 @@ describe("a request that hangs", () => {
         await vi.advanceTimersByTimeAsync(RETRY_AFTER_MS + 1);
       }
       expect(t.calls).toHaveLength(4); // the first try and 3 new ones
+      t.loader.dispose();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it("does not queue failed tiles again on a store change, even when requests time out and fail late", async () => {
+    vi.useFakeTimers();
+    try {
+      const t = setup({ parallel: 3, maxOpen: 3 });
+      t.loader.show([k(1), k(2), k(3)]);
+      expect(t.calls).toHaveLength(3);
+      for (let round = 0; round < 8; round++) {
+        await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS + 1); // all hang into the timeout
+        t.advance(REQUEST_TIMEOUT_MS + 1);
+        for (const c of t.calls.slice(-3)) c.done(new Error("late failure")); // then the connections end with an error
+        await vi.advanceTimersByTimeAsync(0);
+        t.advance(RETRY_AFTER_MS + 1);
+        await vi.advanceTimersByTimeAsync(RETRY_AFTER_MS + 1);
+      }
+      const perTile = [1, 2, 3].map((n) => t.calls.filter((c) => c.url.split("/").slice(-2)[0] === String(n)).length);
+      for (const n of perTile) expect(n).toBeLessThanOrEqual(4);
       t.loader.dispose();
     } finally {
       vi.useRealTimers();
