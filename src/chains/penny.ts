@@ -8,8 +8,8 @@
 
 import { failedOutcome, implausibleShare } from "../fetchStatus";
 import { searchMarkets } from "../marketSearch";
-import { offerWeek } from "./aldiNord";
-import { addDays, isoWeek } from "./pennyText";
+import { addDays, changed, offerWeek, previewRows } from "./offerWeek";
+import { isoWeek } from "./pennyText";
 import { parseMarkets, REGION } from "./pennyMarkets";
 import { parsePennyOffers, type ParsedPennyPage, type PennyOffer } from "./pennyOffers";
 import { appCategories, applyTiles, parseTiles, type PennyTile } from "./pennyRest";
@@ -22,8 +22,6 @@ export const MARKET_PATH = "/.rest/market";
 const offersPath = (week: string, region: string): string => `/angebote/${week}/${region}`;
 const categoryPath = (week: string, category: string, region: string): string =>
   `/.rest/offers/by-category/${week}/${category}?region=${region}`;
-
-const changed = (urls: string[], note: string): ChainOutcome => ({ status: "changed", products: [], urls, note });
 
 /** Markets near a postcode or town. Only the downloaded list is searched; a list that cannot be read gives none. Failures of `get` are thrown. */
 export async function findPennyMarkets(query: { zip?: string; town?: string }, get: Get): Promise<Market[]> {
@@ -44,19 +42,6 @@ function ranges(offers: PennyOffer[]): { from: string; until: string }[] {
     .sort()
     .reverse()[0];
   return from && until && until >= from && addDays(from, 8) >= until ? [{ from, until }] : [];
-}
-
-/** Next week's rows: they start after this week; an id that is taken gets `-<from>`; a row whose id is still taken is dropped. */
-function previewRows(rows: FetchedProduct[], taken: Set<string>, until: string | undefined): FetchedProduct[] {
-  const out: FetchedProduct[] = [];
-  for (const r of rows) {
-    if (!r.from || (until && r.from <= until)) continue;
-    const id = taken.has(r.id) ? `${r.id}-${r.from}` : r.id;
-    if (taken.has(id)) continue;
-    taken.add(id);
-    out.push({ ...r, id });
-  }
-  return out;
 }
 
 interface TileRun {

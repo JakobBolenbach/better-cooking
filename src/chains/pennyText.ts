@@ -1,6 +1,7 @@
 // Penny, small readers for the texts of the pages (issue #238, ADR 0012): price strings with footnote marks, the size and unit price of
 // a description ("je 90 g (1 kg = 16.56)"), the ISO week of a day. Pure, no Obsidian, no network. Tests: tests/chains/penny.test.ts.
 
+import { readUnitPrice } from "../packText";
 import { plausiblePrice, unitPriceText as formatUnitPrice } from "./common";
 
 /** Footnote marks Penny puts behind prices and names ("4.99²", "Nutella*"): superscript digits, asterisk, dagger. */
@@ -25,19 +26,25 @@ export interface Description {
   unit?: string;
 }
 
-/** "(1 kg = 16.56)" at the end of a description or of a base price. The page sometimes writes a capital I for the l. */
-const UNIT = /\(\s*1\s*(kg|l|I)\s*=\s*(\d{1,3}(?:[.,]\d{1,2})?)\s*\)\s*$/i;
+/** The bracket at the end of a description or of a base price: "(1 kg = 16.56)". */
+const TAIL = /\s*\(([^()]{1,40})\)\s*$/;
 
 /** The page sometimes writes a capital I for the l ("je 0,2 I"): a lone I behind a number is the unit. */
 const litre = (size: string): string => size.replace(/(\d)\s*I(?![\p{L}\d])/gu, "$1 l");
 
-/** Splits "je 90 g (1 kg = 16.56)" into the pack and the unit price. A text without a recognisable unit price is the pack. */
+/**
+ * Splits "je 90 g (1 kg = 16.56)" into the pack and the unit price. The unit price is read by `readUnitPrice` (src/packText.ts) and only
+ * written in the retailer's form here; a bracket that holds no unit price stays in the pack text.
+ */
 export function readDescription(text: string): Description {
-  const m = UNIT.exec(text);
-  if (!m) return { size: litre(text.trim()) };
-  const value = plausiblePrice(Number(m[2].replace(",", ".")));
-  const scale = m[1].toLowerCase() === "kg" ? "kg" : "l";
-  return { size: litre(text.slice(0, m.index).trim()), ...(value ? { unit: formatUnitPrice(value, scale) } : {}) };
+  const m = TAIL.exec(text);
+  const unit = m ? readUnitPrice(litre(m[1])) : null;
+  const value = unit ? plausiblePrice(unit.values[0]) : undefined;
+  if (!m || !unit || !value) return { size: litre(text.trim()) };
+  return {
+    size: litre(text.slice(0, m.index).trim()),
+    unit: formatUnitPrice(value, unit.kind === "weight" ? "kg" : "l"),
+  };
 }
 
 /** The unit price of a base price text ("(1 kg = 6.05)"), or undefined. */
@@ -59,10 +66,6 @@ export function isoWeek(day: string): string | undefined {
   const week = Math.floor((thursday.getTime() - jan1) / (7 * DAY_MS)) + 1;
   return `${thursday.getUTCFullYear()}-${String(week).padStart(2, "0")}`;
 }
-
-/** The ISO day `n` days after `day`. */
-export const addDays = (day: string, n: number): string =>
-  new Date(Date.parse(`${day}T00:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
 
 /** Soft hyphens inside words ("Schoko\u00adlade") and other invisible marks out of a name, so that it matches as one word. */
 export const withoutSoftHyphens = (s: string): string => s.replace(/[\u00ad\u200b-\u200d\u2060]/g, "");
