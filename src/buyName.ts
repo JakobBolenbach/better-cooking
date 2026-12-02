@@ -93,15 +93,22 @@ export const withoutContainer = (text: string): string =>
  * with letters; a name appears once.
  */
 export function buyNames(name: string): string[] {
-  const written = [plainName(name), ...alternativesOf(name).map(withoutMarker)].flatMap(splitOr);
+  // plainName drops temperature words ("kaltes oder lauwarmes Wasser" → "oder Wasser"): a separator left at an edge goes with them.
+  const edge = (t: string): string => t.replace(/^(?:oder|or)\s+|\s+(?:oder|or)$/iu, "");
+  const written = [plainName(name), ...alternativesOf(name).map(withoutMarker)].map(edge).flatMap(splitOr);
   const out: string[] = [];
+  let sawText = false;
   for (const raw of written) {
     const text = withoutOptional(withoutContainer(raw.replace(/,/g, " ").replace(/\s+/g, " ").trim()));
     // Water is never bought: "Wasser oder Brühe" buys the stock, whichever side the water is on.
+    if (/\p{L}/u.test(text)) sawText = true;
     if (/\p{L}/u.test(text) && !out.includes(text) && !isWater(text)) out.push(text);
   }
-  return out.length ? out.slice(0, MAX_BUY_NAMES) : [name];
+  return out.length ? out.slice(0, MAX_BUY_NAMES) : sawText ? [] : [name];
 }
+
+/** Is everything the name offers water ("kaltes oder lauwarmes Wasser"): no buy name, the line is not bought. */
+export const onlyWater = (name: string): boolean => /\p{L}/u.test(name) && buyNames(name).length === 0;
 
 /**
  * The bonus for the preparation words of an item that a product has too ("Pfeffer gemahlen"): `each` per word; the word counts as met

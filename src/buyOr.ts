@@ -13,6 +13,7 @@ const HEADS = [
   ...[
     "hackfleisch",
     "bouillon",
+    "wasser",
     "schinken",
     "schnitzel",
     "joghurt",
@@ -118,14 +119,10 @@ const isAdjective = (w: string): boolean => ADJECTIVES.has(tail(ingredientKeyUnc
 
 /**
  * English nouns that are practically never the modifier of a head: "butter or olive oil", "honey or maple syrup" are two names. A
- * deliberate list (case-insensitive), not a rule over English words. Not cut where the right side starts with an adjective ("milk or
- * dark chocolate", "rice or white wine vinegar": there the word is a modifier or the right side is a kind).
+ * deliberate list (case-insensitive), not a rule over English words. Cut only where the right side is itself one of them: "flour or corn
+ * tortillas", "rice or cider vinegar", "milk or dark chocolate" stay one name (the left word is the modifier of the right side's head).
+ * Water is the exception: it is dropped beside whatever the right side is ("water or chicken broth").
  */
-const ENGLISH_MODIFIERS = new Set(
-  "dark,white,brown,red,green,yellow,black,whole,fresh,frozen,dried,light,sweet,sour,plain,unsalted,salted,skim,low,full,fat,extra,raw,smoked,ground,wild,basmati".split(
-    ",",
-  ),
-);
 const ENGLISH_NOUNS = new Set(
   "butter,oil,olive oil,honey,maple syrup,sugar,brown sugar,milk,cream,stock,broth,water,rice,pasta,flour,yogurt,cheese,lemon,lime,vinegar,wine".split(
     ",",
@@ -145,14 +142,19 @@ const headOf = (word: string): string | undefined => {
  * frische Kräuter": both sides end like adjectives), nothing is cut: the text stays one name that no product meets by chance.
  */
 export function splitOr(text: string): string[] {
+  const names = splitRaw(text);
+  // Water is never bought, on whichever side: dropped from the finished names ("kaltes oder lauwarmes Wasser" has been completed
+  // first, "Mineral- oder Leitungswasser" buys the Mineralwasser). Only water: the text stays one name, the callers drop it.
+  const dry = names.filter((n) => !isWater(n));
+  return dry.length ? dry : names;
+}
+
+function splitRaw(text: string): string[] {
   const parts = text
     .split(SEPARATOR)
     .map((p) => p.trim())
     .filter(Boolean);
   if (parts.length < 2) return [text];
-  // Water is never bought, on whichever side and whatever the other side looks like ("water or chicken broth" buys the broth).
-  const dry = parts.filter((p) => !isWater(p));
-  if (dry.length < parts.length) return dry.length ? splitOr(dry.join(" or ")) : [text];
   const out = [parts[parts.length - 1]];
   for (let i = parts.length - 2; i >= 0; i--) {
     const left = parts[i];
@@ -165,13 +167,19 @@ export function splitOr(text: string): string[] {
       if (head) out.unshift(`${left.slice(0, -1)}${head}`);
       continue;
     }
+    // "kaltes oder lauwarmes Wasser": the adjective of a water gets the noun of the side behind it, whatever the adjective is.
+    const wateryAdjective = leftWords.length === 1 && rightWords.length > 1 && isWater(`${left} ${noun}`);
+    if (wateryAdjective) {
+      out.unshift(`${left} ${noun}`);
+      continue;
+    }
     if (leftWords.length && leftWords.every(isAdjective)) {
       if (rightWords.length > 1) out.unshift(`${left} ${noun}`);
       continue;
     }
     // One word in front of a longer right side: an English one (lowercase) is the modifier of the right side's head ("chicken or vegetable
-    // stock", "red or yellow bell pepper"), so nothing is cut, unless it is a noun from the short list ENGLISH_NOUNS ("butter or olive
-    // oil") and the right side does not start with an adjective. A German one is cut only if it is a noun the plugin knows ("Honig oder
+    // stock", "flour or corn tortillas"), so nothing is cut, unless it is a noun from the list ENGLISH_NOUNS and the right side is one too
+    // ("butter or olive oil"), or it is water. A German one is cut only if it is a noun the plugin knows ("Honig oder
     // brauner Zucker"); one of the list NOUNS is cut whatever its ending, any other one inflected alike with the right side's first word
     // ("Pilze" | "frische") is an adjective.
     if (leftWords.length === 1 && rightWords.length > 1) {
@@ -179,7 +187,7 @@ export function splitOr(text: string): string[] {
       const listed = NOUNS.includes(lower) && /^\p{Lu}/u.test(left);
       const german = /^\p{Lu}/u.test(left) && isNoun(left);
       const english =
-        ENGLISH_NOUNS.has(lower) && !isAdjective(rightWords[0]) && !ENGLISH_MODIFIERS.has(rightWords[0].toLowerCase());
+        ENGLISH_NOUNS.has(lower) && (isWater(left) || ENGLISH_NOUNS.has(right.toLowerCase().replace(/\s+/g, " ")));
       const own = inflectionOf(left);
       const alike = !listed && !english && own !== "" && own === inflectionOf(rightWords[0]);
       if (!(german || english) || alike) return [text];

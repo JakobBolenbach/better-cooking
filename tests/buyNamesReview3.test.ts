@@ -206,3 +206,34 @@ describe("matches for title patterns of a Fristo catalog", () => {
     expect(titles("Beeren", ["Beeren Mix 300 g"])).toEqual(["Beeren Mix 300 g"]);
   });
 });
+
+describe("water inside a completed alternative", () => {
+  it("is never left as a fragment", () => {
+    expect(splitOr("kaltes oder lauwarmes Wasser")).toEqual(["kaltes Wasser", "lauwarmes Wasser"]);
+    expect(buyNames("kaltes oder lauwarmes Wasser")).toEqual([]);
+    expect(searchTerm("kaltes oder lauwarmes Wasser")).toBe("");
+    expect(wantedOf(shopItemsFromList("- [ ] 1 l kaltes oder lauwarmes Wasser · A\n"))).toEqual([]);
+    expect(buyNames("heißes oder kochendes Wasser")).toEqual([]);
+    expect(buyNames("Sprudel- oder Leitungswasser")).toEqual(["Sprudelwasser"]);
+    expect(buyNames("Mineral- oder Leitungswasser")).toEqual(["Mineralwasser"]);
+    expect(searchTerm("Mineral- oder Leitungswasser")).toBe("Mineralwasser");
+    expect(wantedOf(shopItemsFromList("- [ ] 1 l Mineral- oder Leitungswasser · A\n"))[0].name).toBe("Mineralwasser");
+  });
+});
+
+describe("English or with a compound on the right", () => {
+  it("keeps the left word as the modifier", () => {
+    for (const text of [
+      "flour or corn tortillas",
+      "rice or cider vinegar",
+      "rice or apple cider vinegar",
+      "wine or sherry vinegar",
+      "milk or semisweet chocolate",
+      "lemon or lime juice",
+    ]) {
+      expect(splitOr(text)).toEqual([text]);
+      expect(searchTerm(text)).toBe(text);
+      expect(wantedOf(shopItemsFromList(`- [ ] 1 ${text} · A\n`))[0].name).toBe(text);
+    }
+  });
+});

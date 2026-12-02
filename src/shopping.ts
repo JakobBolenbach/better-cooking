@@ -8,6 +8,7 @@ import { formatQuantity, ingredientName, readNumber, roundBase, splitQuantity } 
 import { baseUnit as base, unitFor } from "./units";
 import { isEquipment } from "./cooking";
 import { indentOf } from "./hanging";
+import { onlyWater } from "./buyName";
 import { isWater } from "./water";
 import { isContainer, sameSize, sizeOf, splitWithSize } from "./containerSize";
 import { kindsOf, nameRank, pluralName, plainName, sameIngredient } from "./ingredientKey";
@@ -56,7 +57,7 @@ export function itemsFromRecipe(
       if (skip.includes(`${gi}-${zi}`)) return;
       const item = itemFromLine(line, title, factor);
       // Water comes from the tap: never on the list.
-      if (!isWater(item.name)) out.push(item);
+      if (!isWater(item.name) && !onlyWater(item.name)) out.push(item);
     });
   });
   return out;

@@ -192,6 +192,7 @@ function firstMatch(item: ShopItem, ready: readonly CatalogEntry<Entry>[]) {
   const need = { unit: item.unit, compare: (a: Entry, b: Entry) => a.cost - b.cost };
   const hint = item.container ?? containerOf(item.name) ?? item.unit;
   const [main, ...alts] = buyNames(item.name);
+  if (main === undefined) return { wanted: prepareItem(item.name, hint), auto: [] };
   let wanted = prepareItem(main, hint);
   let auto = matchPrepared(wanted, ready, TOP_PER_STORE, need);
   for (const alt of alts) {
