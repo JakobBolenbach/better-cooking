@@ -12,6 +12,7 @@
 // Product pages are never read, images are dropped. Tests: tests/chains/globusRegular.test.ts.
 
 import { failedOutcome } from "../fetchStatus";
+import { buyNames } from "../buyName";
 import { changed } from "./offerWeek";
 import { matchProducts, TOP_PER_STORE } from "../productMatch";
 import { readPackText } from "../packText";
@@ -26,9 +27,9 @@ const MAX_TERM = 60;
 /** Unreadable answers with none readable before (counted over the whole run): the layout is gone. */
 const UNREADABLE_LIMIT = 2;
 
-/** The search words of a list item: bracketed text is dropped, at most MAX_TERM characters; "" if nothing is left. */
+/** The search words of a list item: its buy name (no brackets, no commas, no alternative, no preparation words), at most MAX_TERM characters; "" if nothing is left. */
 export function searchTerm(name: string): string {
-  return text(name.replace(/\([^)]*\)|\[[^\]]*\]/g, " "), MAX_TERM);
+  return text(buyNames(name.replace(/\([^)]*\)|\[[^\]]*\]/g, " "), false)[0] ?? "", MAX_TERM);
 }
 
 /** The pack as the name writes it: its last part after a comma ("..., je kg" is goods by weight), else the whole name; none if no size is in it. */
@@ -127,21 +128,11 @@ const SOFT: ReadonlySet<string> = new Set(["timeout", "offline", "tooLarge"]);
 
 const gone = "Globus: the product search has no product list.";
 
-/** One list item: the search, the match, the flyer check. Returns an outcome only when the run ends (`changed`). */
-async function searchItem(
-  item: WantedItem,
-  slug: string,
-  get: Get,
-  run: Run,
-  flyer: FetchedProduct[],
-  today: string,
-): Promise<ChainOutcome | undefined> {
-  const term = searchTerm(item.name);
-  if (!term) {
-    run.misses.push(item.key);
-    return undefined;
-  }
-  const url = `${ORIGIN_PRODUKTE}/${slug}/suggest?search=${encodeURIComponent(term)}`;
+/** What the search for one name gave: the matching products, or an outcome that ends the run, or none when the answer was unreadable. */
+type Searched = { fits: ReturnType<typeof matchProducts<FetchedProduct>> } | ChainOutcome | undefined;
+
+async function searchName(name: string, item: WantedItem, slug: string, get: Get, run: Run): Promise<Searched> {
+  const url = `${ORIGIN_PRODUKTE}/${slug}/suggest?search=${encodeURIComponent(searchTerm(name))}`;
   run.urls.push(url);
   const res = await get(url);
   const found = res.status === 200 ? parseSuggest(res.text) : null;
@@ -150,14 +141,34 @@ async function searchItem(
     return run.unreadable >= UNREADABLE_LIMIT && !run.parsed ? changed(run.urls, gone) : undefined;
   }
   run.parsed++;
-  const fits = matchProducts(item.name, found, TOP_PER_STORE, { unit: item.unit }).slice(0, TOP_PER_STORE);
-  if (!fits.length) {
-    run.misses.push(item.key);
+  return {
+    fits: matchProducts(name, found, TOP_PER_STORE, { unit: item.container ?? item.unit }).slice(0, TOP_PER_STORE),
+  };
+}
+
+/**
+ * One list item: the search, the match, the flyer check. Returns an outcome only when the run ends (`changed`). The buy name is searched
+ * first; an alternative ("ersatzweise ...") only when that search found no fitting product. An unreadable answer ends the item without a miss.
+ */
+async function searchItem(
+  item: WantedItem,
+  slug: string,
+  get: Get,
+  run: Run,
+  flyer: FetchedProduct[],
+  today: string,
+): Promise<ChainOutcome | undefined> {
+  for (const name of [item.name, ...(item.alt ?? [])]) {
+    if (!searchTerm(name)) continue;
+    const searched = await searchName(name, item, slug, get, run);
+    if (!searched || "status" in searched) return searched;
+    if (!searched.fits.length) continue;
+    const regular = searched.fits.filter((f) => !onFlyer(f.product, flyer, today));
+    run.onOffer += searched.fits.length - regular.length;
+    for (const f of regular) if (!run.products.has(f.product.id)) run.products.set(f.product.id, f.product);
     return undefined;
   }
-  const regular = fits.filter((f) => !onFlyer(f.product, flyer, today));
-  run.onOffer += fits.length - regular.length;
-  for (const f of regular) if (!run.products.has(f.product.id)) run.products.set(f.product.id, f.product);
+  run.misses.push(item.key);
   return undefined;
 }
 

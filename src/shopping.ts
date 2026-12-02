@@ -8,8 +8,11 @@ import { formatQuantity, ingredientName, readNumber, roundBase, splitQuantity } 
 import { baseUnit as base, unitFor } from "./units";
 import { isEquipment } from "./cooking";
 import { indentOf } from "./hanging";
+import { onlyWater } from "./buyName";
+import { isWater } from "./water";
 import { isContainer, sameSize, sizeOf, splitWithSize } from "./containerSize";
 import { kindsOf, nameRank, pluralName, plainName, sameIngredient } from "./ingredientKey";
+import { alternativesOf, withoutAlternatives } from "./ingredientTail";
 import type { IngredientGroup } from "./types";
 
 export interface Item {
@@ -51,7 +54,10 @@ export function itemsFromRecipe(
   groups.forEach((g, gi) => {
     if (isEquipment(g.title)) return;
     g.ingredients.forEach((line, zi) => {
-      if (!skip.includes(`${gi}-${zi}`)) out.push(itemFromLine(line, title, factor));
+      if (skip.includes(`${gi}-${zi}`)) return;
+      const item = itemFromLine(line, title, factor);
+      // Water comes from the tap: never on the list.
+      if (!isWater(item.name) && !onlyWater(item.name)) out.push(item);
     });
   });
   return out;
@@ -76,6 +82,9 @@ export function itemFromLine(line: string, recipe: string | undefined, factor = 
   // Kinds after a comma or in brackets ("Zucker, braun", "Milch (3,5 %)") are part of the ingredient.
   const kinds = kindsOf(q.rest);
   let name = kinds ? `${base}, ${kinds}` : base;
+  // "..., ersatzweise normale Walnusskerne" is no kind, but the buyer may take it: it stays on the line in brackets, the identity ignores it.
+  const alternatives = alternativesOf(q.rest);
+  if (alternatives.length) name += ` (${alternatives.join("; ")})`;
   if (q.size) name += ` (${q.size})`;
   let unit = q.amount !== undefined ? q.unit : undefined;
   const compound = q.amount !== undefined && !unit && !kinds ? COMPOUND_UNIT.exec(name) : null;
@@ -181,6 +190,17 @@ export function readItemLine(line: string): Item | undefined {
  */
 function mergedName(a: Item, b: Item, amount: number, unit: string | undefined): string {
   let name = nameRank(b.name) < nameRank(a.name) ? plainName(b.name) : a.name;
+  // The alternatives of both lines stay (the second search name of the plan): "... (ersatzweise X)" is not lost by a plainer line.
+  const has = alternativesOf(name);
+  const missing = [...alternativesOf(a.name), ...alternativesOf(b.name)].filter(
+    (x, i, all) => all.indexOf(x) === i && !has.includes(x),
+  );
+  if (missing.length) {
+    // In front of the size of a can ("Tomaten (400 g)"), which stays the last bracket (sizeOf reads only that one).
+    const own = sizeOf(name);
+    const front = own ? name.slice(0, name.length - own.length - 3) : name;
+    name = `${front} (${missing.join("; ")})${own ? ` (${own})` : ""}`;
+  }
   // The size of a can stays with the line when its name is replaced by a plainer one.
   const size = sizeOf(a.name);
   if (size && !sizeOf(name)) name += ` (${size})`;
@@ -258,7 +278,8 @@ function sectionAt(lines: string[], n: number): string | undefined {
 
 /** German compounds end with the word: "Weizenmehl" is bought where "Mehl" is. */
 function storeByWords(item: Item, stores: Store[]): string | undefined {
-  const words = plain(item.name).split(" ");
+  // The words of the main name only: an alternative in brackets is not where the line is bought.
+  const words = plain(withoutAlternatives(item.name)).split(" ");
   // Also the word without its plural ending: "Kirschtomaten" is bought where "Tomate" is (store words are keys).
   // A compound ends with the store word after a prefix of three letters or more: "Reis" is not "Eis".
   const ends = (x: string, w: string) => x.length >= w.length + 3 && x.endsWith(w);
