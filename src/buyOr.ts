@@ -129,6 +129,14 @@ const ENGLISH_NOUNS = new Set(
   ),
 );
 
+/** Does the side name something ("Gemüsebrühe", "heiße Brühe", "chicken stock"), not just describe a water ("heißes", "hot")? */
+function hasNoun(side: string): boolean {
+  const words = wordsOf(side);
+  const last = words[words.length - 1] ?? "";
+  if (words.length === 1) return (/^\p{Lu}/u.test(last) && isNoun(last)) || ENGLISH_NOUNS.has(last.toLowerCase());
+  return /^\p{Lu}/u.test(last) || isNoun(last) || ENGLISH_NOUNS.has(last.toLowerCase());
+}
+
 /** The compound head the word ends in ("Rinderhack" → "hack"), if it is a known one with something in front of it. */
 const headOf = (word: string): string | undefined => {
   const lower = word.toLowerCase();
@@ -168,7 +176,8 @@ function splitRaw(text: string): string[] {
     const wateryAdjective = leftWords.length === 1 && rightWords.length > 1 && isWater(`${left} ${noun}`);
     if (isWater(left)) continue;
     if (!hyphen && !wateryAdjective && isWater(right)) {
-      out[0] = left;
+      // Only a side with a noun replaces the water; a bare adjective ("heißes oder Wasser", "hot or cold water") belongs to the water.
+      if (hasNoun(left)) out[0] = left;
       continue;
     }
     if (hyphen) {

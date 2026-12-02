@@ -1,6 +1,6 @@
 // Review round 3 of PR 312 (#238): English "or", water beside an alternative, containers in brackets and on old lines, markers followed by a kind.
 import { describe, expect, it } from "vitest";
-import { buyNames, containerOf } from "../src/buyName";
+import { buyNames, containerOf, onlyWater } from "../src/buyName";
 import { splitOr } from "../src/buyOr";
 import { searchTerm } from "../src/chains/globusRegular";
 import { wantedOf } from "../src/fetchPlan";
@@ -204,6 +204,25 @@ describe("matches for title patterns of a Fristo catalog", () => {
   it("keeps Mix products of fresh and frozen goods: Paprika Mix is Paprika, Beeren Mix is Beeren", () => {
     expect(titles("Paprika", ["Paprika Mix 500 g"])).toEqual(["Paprika Mix 500 g"]);
     expect(titles("Beeren", ["Beeren Mix 300 g"])).toEqual(["Beeren Mix 300 g"]);
+  });
+});
+
+describe("a bare adjective beside a water side", () => {
+  it.each([
+    "heißes oder warmes Wasser",
+    "hot or cold water",
+    "heißes oder Eiswasser",
+    "boiling or cold water",
+    "abgekochtes oder gefiltertes Wasser",
+  ])("%s is water, no fragment", (line) => {
+    expect(buyNames(line)).toEqual([]);
+    expect(onlyWater(line)).toBe(true);
+    expect(shopItemsFromList(`- [ ] 1 l ${line} · A\n`)).toEqual([]);
+  });
+  it("keeps a real name beside water", () => {
+    expect(buyNames("Wasser oder heiße Brühe")).toEqual(["heiße Brühe"]);
+    expect(buyNames("water or hot chicken stock")).toEqual(["hot chicken stock"]);
+    expect(buyNames("Brühe oder heißes Wasser")).toEqual(["Brühe"]);
   });
 });
 
