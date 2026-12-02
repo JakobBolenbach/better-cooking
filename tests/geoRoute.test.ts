@@ -109,6 +109,19 @@ describe("placeText", () => {
     expect(placeText({ address: "A|B\nC\u0000D" })).toBe("A B C D");
     expect(placeText({ address: "x".repeat(400) })).toHaveLength(150);
   });
+  it("never leaves half an emoji: cut by code point, lone surrogates go, encodeURIComponent does not throw", () => {
+    const cut = placeText({ address: "x".repeat(149) + "😀😀" });
+    expect(cut).toBe("x".repeat(149) + "😀");
+    expect(Array.from(cut!)).toHaveLength(150);
+    expect(placeText({ address: "Weg \uD83D 1" })).toBe("Weg 1");
+    expect(placeText({ address: "Weg \uDE00 1" })).toBe("Weg 1");
+    const link = directionsUrl({
+      stops: [{ address: "x".repeat(149) + "😀😀" }, { address: "a\uD83D" }],
+      mobile: false,
+    });
+    expect(link?.url).toContain("%F0%9F%98%80");
+    expect(link?.url).not.toContain("%ED"); // no encoded surrogate
+  });
 });
 
 describe("directionsUrl", () => {
@@ -131,6 +144,10 @@ describe("directionsUrl", () => {
       "https://www.google.com/maps/dir/?api=1&origin=50.93750%2C6.96030&destination=50.93750%2C6.96030&waypoints=Teststra%C3%9Fe%201%2C%2050667%20K%C3%B6ln&travelmode=driving",
     );
     expect(r?.used).toBe(1);
+  });
+  it("leaves the origin out on a phone even when it is given", () => {
+    const r = directionsUrl({ stops: [s(1)], origin: { lat: 50.9375, lng: 6.9603 }, mobile: true });
+    expect(r?.url).not.toContain("origin");
   });
   it("has no waypoints parameter for one stop", () => {
     expect(directionsUrl({ stops: [s(1)], mobile: true })?.url).not.toContain("waypoints");

@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act } from "preact/test-utils";
 import { h, render } from "preact";
 import { setLanguage } from "../src/i18n";
-import type { TileFetch } from "../src/tileLoader";
+import { createTileStore, type TileFetch } from "../src/tileLoader";
 import { StoreMapGate, firstView, type MapStop, type StoreMapProps } from "../src/ui/storeMap";
 
 const koeln = { lat: 50.9375, lng: 6.9603 };
@@ -79,7 +79,17 @@ function setup(over: Partial<StoreMapProps> & { startOpen?: boolean } = {}) {
     return Promise.resolve(png);
   };
   const onToggle = vi.fn();
-  const props = { home: koeln, radiusKm: 15, stops, route: ["a"], onToggle, version: "1.2.3", fetchTile, ...over };
+  const props = {
+    home: koeln,
+    radiusKm: 15,
+    stops,
+    route: ["a"],
+    onToggle,
+    version: "1.2.3",
+    fetchTile,
+    store: createTileStore(),
+    ...over,
+  };
   inAct(() => render(h(StoreMapGate, props), root));
   return { calls, onToggle };
 }
@@ -282,5 +292,48 @@ describe("gestures", () => {
       pointer(knopf, "pointerup", 1, 80, 20);
     });
     expect(pinX()).toBe(x0);
+  });
+  it("keeps the tiles for the next time the map is shown (same store)", async () => {
+    const store = createTileStore();
+    const first = setup({ startOpen: true, store });
+    await tick();
+    expect(first.calls.length).toBeGreaterThan(0);
+    inAct(() => render(null, root));
+    const second = setup({ startOpen: true, store });
+    await tick();
+    expect(second.calls).toHaveLength(0);
+    expect(root.querySelectorAll(".rz-map-kacheln img").length).toBeGreaterThan(0);
+  });
+  it("shows a note instead of an empty grey box when no position is known", async () => {
+    setup({ startOpen: true, home: undefined, stops: stops.map((s) => ({ ...s, lat: NaN, lng: NaN })) });
+    await tick();
+    expect(q(".rz-map-leer")?.textContent).toContain("no known position");
+    expect(root.querySelectorAll(".rz-map-liste li")).toHaveLength(2);
+  });
+});
+
+describe("the numbers", () => {
+  it("are the same on the map and in the list when the route names a stop that is not there", async () => {
+    setup({
+      startOpen: true,
+      route: ["gone", "a", "c"],
+      stops: [...stops, { id: "c", chain: "Rewe", name: "Rewe Mustergasse", lat: 50.93, lng: 6.94, used: true }],
+    });
+    await tick();
+    const onMap = [...root.querySelectorAll(".rz-map-pin-nr text")].map((e) => e.textContent);
+    const inList = [...root.querySelectorAll(".rz-map-nr")].map((e) => e.textContent);
+    expect(onMap).toEqual(["1", "2"]);
+    expect(inList).toEqual(["Stop 1", "Stop 2"]);
+  });
+  it("leave out a stop without coordinates: no NaN in the drawing, the list still has it", async () => {
+    setup({
+      startOpen: true,
+      stops: [...stops, { id: "n", chain: "Rewe", name: "Rewe ohne Ort", lat: NaN, lng: NaN, used: true }],
+      route: ["a", "n"],
+    });
+    await tick();
+    expect(root.querySelector(".rz-map-svg")?.outerHTML).not.toContain("NaN");
+    expect(root.querySelectorAll(".rz-map-liste li")).toHaveLength(3);
+    expect(root.querySelectorAll(".rz-map-pin")).toHaveLength(2);
   });
 });

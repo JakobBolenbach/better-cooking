@@ -5001,6 +5001,11 @@ settings:
   color: var(--k-tinte);
   border: 1px solid var(--k-linie-stark);
 }
+.rz-map-leer {
+  top: 50%;
+  transform: translateY(-50%);
+  text-align: center;
+}
 .rz-map-hinweis {
   position: absolute;
   top: 10px;

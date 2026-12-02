@@ -13,6 +13,8 @@ export const mapDe = {
   mapBlocked:
     "OpenStreetMap liefert die Kacheln gerade nicht aus (Zugriff gesperrt). Die Läden stehen in der Liste darunter.",
   mapNoTiles: "Die Kartenkacheln konnten nicht geladen werden. Die Läden stehen in der Liste darunter.",
+  mapEmpty:
+    "Für die Läden ist noch keine Position bekannt, deshalb gibt es auf der Karte nichts zu zeigen. Sie stehen in der Liste darunter.",
   mapListTitle: "Läden auf der Karte",
   mapUse: "Für die Route nutzen",
   mapUsed: "wird genutzt",

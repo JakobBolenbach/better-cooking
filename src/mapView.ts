@@ -6,6 +6,7 @@ import {
   TILE_SIZE,
   clampZoom,
   fromWorld,
+  isLatLng,
   toWorld,
   visibleTileKeys,
   worldSize,
@@ -119,4 +120,21 @@ export function chainInitials(chain: string): string {
     .map((w) => [...w][0] ?? "")
     .join("");
   return (letters || "?").toLocaleUpperCase();
+}
+
+/**
+ * The number of each used stop in the route (1, 2, ...) in visiting order, for the pins and the list alike. Ids in `route` without a stop,
+ * unused stops and stops without usable coordinates get no number and leave no gap.
+ */
+export function routeNumbers(
+  stops: readonly (LatLng & { id: string; used: boolean })[],
+  route: readonly string[],
+): Map<string, number> {
+  const byId = new Map(stops.map((s) => [s.id, s]));
+  const out = new Map<string, number>();
+  for (const id of route) {
+    const s = byId.get(id);
+    if (s && s.used && isLatLng(s) && !out.has(id)) out.set(id, out.size + 1);
+  }
+  return out;
 }

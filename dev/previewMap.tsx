@@ -1,6 +1,6 @@
 // The page ?karte=1 of the preview (#320): the stores map with a made-up home in Köln, a 15 km radius and eight made-up stores of four chains,
-// three of them used with a route. Tiles are placeholders (dev/previewMapTiles.ts), so nothing is loaded. ?karte=leer: a store list without
-// coordinates for the map's empty state is not needed; ?karte=gesperrt: the tile server answers "blocked"; ?karte=zu: the button before the tap.
+// three of them used with a route. Tiles are placeholders (dev/previewMapTiles.ts), so nothing is loaded. ?karte=gesperrt: the tile server
+// answers "blocked"; ?karte=zu: the button before the tap; ?karte=leer: no home and no coordinates (the empty state).
 import { h, render } from "preact";
 import { useState } from "preact/hooks";
 import { haversineKm } from "../src/geo";
@@ -96,9 +96,9 @@ const blocked: TileFetch = () =>
     body: new ArrayBuffer(10),
   });
 
-function MapPage(p: { open: boolean; fetchTile: TileFetch; english: boolean }) {
+function MapPage(p: { open: boolean; fetchTile: TileFetch; english: boolean; empty: boolean }) {
   const [used, setUsed] = useState(new Set(STOPS.filter((s) => s.used).map((s) => s.id)));
-  const stops = STOPS.map((s) => ({ ...s, used: used.has(s.id) }));
+  const stops = STOPS.map((s) => ({ ...s, used: used.has(s.id), ...(p.empty ? { lat: NaN, lng: NaN } : {}) }));
   const route = routeOrder(
     HOME,
     stops.filter((s) => s.used),
@@ -125,7 +125,7 @@ function MapPage(p: { open: boolean; fetchTile: TileFetch; english: boolean }) {
         {p.english ? "to the first store" : "zum ersten Laden"}.
       </p>
       <StoreMapGate
-        home={HOME}
+        home={p.empty ? undefined : HOME}
         radiusKm={RADIUS_KM}
         stops={stops}
         route={route.order.map((s) => s.id)}
@@ -151,7 +151,12 @@ export function renderMapPreview(root: HTMLElement, q: URLSearchParams): void {
   const english = q.get("lang") === "en";
   setLanguage(english ? "en" : "de");
   render(
-    h(MapPage, { open: mode !== "zu", fetchTile: mode === "gesperrt" ? blocked : placeholderFetch, english }),
+    h(MapPage, {
+      open: mode !== "zu",
+      fetchTile: mode === "gesperrt" ? blocked : placeholderFetch,
+      english,
+      empty: mode === "leer",
+    }),
     root,
   );
 }

@@ -14,6 +14,8 @@ export const mapEn: Record<keyof typeof mapDe, string> = {
   mapHome: "Home",
   mapBlocked: "OpenStreetMap is not serving tiles right now (access blocked). The stores are in the list below.",
   mapNoTiles: "The map tiles could not be loaded. The stores are in the list below.",
+  mapEmpty:
+    "The stores have no known position yet, so there is nothing to show on the map. They are in the list below.",
   mapListTitle: "Stores on the map",
   mapUse: "Use for the route",
   mapUsed: "used",

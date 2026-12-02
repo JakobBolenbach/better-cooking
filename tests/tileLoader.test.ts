@@ -2,7 +2,13 @@ import { describe, expect, it, vi } from "vitest";
 import {
   PROJECT_URL,
   RETRY_AFTER_MS,
+  BLOCK_PAUSE_MS,
+  DEFAULT_MAX_AGE_S,
+  MIN_RECHECK_MS,
+  REQUEST_TIMEOUT_MS,
   createTileLoader,
+  createTileStore,
+  freshnessMs,
   isAllowedTileAddress,
   isBlockedAnswer,
   maxAgeSeconds,
@@ -11,6 +17,9 @@ import {
   type TileFetch,
   type TileResponse,
 } from "../src/tileLoader";
+
+// The loader uses `window.setTimeout` (popout windows); this test runs without a DOM.
+vi.stubGlobal("window", globalThis);
 
 const png = (headers: Record<string, string> = {}): TileResponse => ({
   status: 200,
@@ -156,57 +165,138 @@ describe("loading", () => {
   it("keeps a tile until max-age has run out, then asks again and revokes the old address", async () => {
     const t = setup();
     t.loader.show([k(1)]);
-    t.calls[0].done(png({ "cache-control": "max-age=60" }));
+    t.calls[0].done(png({ "cache-control": "max-age=600" }));
     await tick();
-    t.advance(59_000);
+    expect(t.loader.url(k(1))).toBe("blob:1");
+    t.advance(599_000);
     t.loader.show([k(1)]);
     expect(t.calls).toHaveLength(1);
     t.advance(2_000);
     t.loader.show([k(1)]);
     expect(t.calls).toHaveLength(2);
     expect(t.loader.url(k(1))).toBe("blob:1"); // shown until the new one arrives
-    t.calls[1].done(png({ "cache-control": "max-age=60" }));
+    t.calls[1].done(png({ "cache-control": "max-age=600" }));
     await tick();
     expect(t.loader.url(k(1))).toBe("blob:2");
     expect(t.revoked).toEqual(["blob:1"]);
   });
-  it("uses an hour when there is no max-age", async () => {
+  it("uses 7 days when there is neither max-age nor Expires", async () => {
+    expect(DEFAULT_MAX_AGE_S).toBe(7 * 24 * 3600);
     const t = setup();
     t.loader.show([k(1)]);
     t.calls[0].done(png({ "cache-control": "public" }));
     await tick();
-    t.advance(3_599_000);
+    t.advance(DEFAULT_MAX_AGE_S * 1000 - 1000);
     t.loader.show([k(1)]);
     expect(t.calls).toHaveLength(1);
     t.advance(2_000);
     t.loader.show([k(1)]);
     expect(t.calls).toHaveLength(2);
   });
-  it("holds at most 150 tiles and revokes what it evicts, never a tile in view", async () => {
-    const t = setup({ maxTiles: 3 });
+  it("reads Expires when there is no max-age", () => {
+    const now = Date.parse("2026-01-01T00:00:00Z");
+    expect(freshnessMs({ expires: "Thu, 01 Jan 2026 01:00:00 GMT" }, now)).toBe(3_600_000);
+    expect(freshnessMs({ expires: "Wed, 31 Dec 2025 00:00:00 GMT" }, now)).toBe(0);
+    expect(freshnessMs({ expires: "0" }, now)).toBe(0);
+    expect(freshnessMs({ expires: "Thu, 01 Jan 2026 01:00:00 GMT", "cache-control": "max-age=10" }, now)).toBe(10_000);
+    expect(freshnessMs({}, now)).toBe(DEFAULT_MAX_AGE_S * 1000);
+  });
+  it("does not ask again while the map is panned when the answer says no-cache", async () => {
+    const t = setup();
+    t.loader.show([k(1)]);
+    t.calls[0].done(png({ "cache-control": "no-cache" }));
+    await tick();
+    for (let i = 0; i < 20; i++) {
+      t.advance(1_000);
+      t.loader.show([k(1)]); // a pointermove
+    }
+    expect(t.calls).toHaveLength(1);
+    t.advance(MIN_RECHECK_MS);
+    t.loader.show([k(1)]);
+    expect(t.calls).toHaveLength(2);
+  });
+  it("asks an expired tile with its ETag and keeps the picture on a 304", async () => {
+    const t = setup();
+    t.loader.show([k(1)]);
+    t.calls[0].done(
+      png({ "cache-control": "max-age=600", etag: '"abc"', "last-modified": "Mon, 01 Jan 2024 00:00:00 GMT" }),
+    );
+    await tick();
+    expect(t.loader.url(k(1))).toBe("blob:1");
+    t.advance(601_000);
+    t.loader.show([k(1)]);
+    expect(t.calls[1].headers).toEqual({ "User-Agent": userAgent("1.2.3"), "If-None-Match": '"abc"' });
+    t.calls[1].done({ status: 304, headers: { "cache-control": "max-age=600" }, body: new ArrayBuffer(0) });
+    await tick();
+    expect(t.loader.url(k(1))).toBe("blob:1");
+    expect(t.revoked).toEqual([]);
+    t.advance(500_000);
+    t.loader.show([k(1)]);
+    expect(t.calls).toHaveLength(2); // renewed by the 304
+  });
+  it("asks with If-Modified-Since when there is no ETag", async () => {
+    const t = setup();
+    t.loader.show([k(1)]);
+    t.calls[0].done(png({ "cache-control": "max-age=600", "last-modified": "Mon, 01 Jan 2024 00:00:00 GMT" }));
+    await tick();
+    t.advance(601_000);
+    t.loader.show([k(1)]);
+    expect(t.calls[1].headers["If-Modified-Since"]).toBe("Mon, 01 Jan 2024 00:00:00 GMT");
+  });
+  it("holds at most the limit of tiles in the store and revokes the addresses it drops, never a tile in view", async () => {
+    const store = createTileStore(3);
+    const t = setup({ store });
     for (let i = 1; i <= 5; i++) {
       t.loader.show([k(i)]);
       t.calls[i - 1].done(png());
       await tick();
+      expect(t.loader.url(k(i))).toBe(`blob:${i}`);
     }
+    expect(store.tiles.size).toBe(3);
     expect(t.revoked).toEqual(["blob:1", "blob:2"]);
-    expect(t.loader.url(k(5))).toBe("blob:5");
     expect(t.loader.url(k(1))).toBeUndefined();
+    expect(t.loader.url(k(5))).toBe("blob:5");
   });
   it("has a default limit of 150 tiles", async () => {
-    const t = setup();
+    const store = createTileStore();
+    const t = setup({ store });
     for (let i = 0; i < 151; i++) {
       t.loader.show([k(i)]);
       t.calls[i].done(png());
       await tick();
+      t.loader.url(k(i));
     }
+    expect(store.tiles.size).toBe(150);
     expect(t.revoked).toEqual(["blob:1"]);
+  });
+  it("a second map with the same store does not load the tiles again, and a block holds for it too", async () => {
+    const store = createTileStore();
+    const first = setup({ store });
+    first.loader.show([k(1)]);
+    first.calls[0].done(png({ "cache-control": "max-age=86400" }));
+    await tick();
+    first.loader.dispose(); // the map is closed
+    const second = setup({ store });
+    second.loader.show([k(1)]);
+    expect(second.calls).toHaveLength(0);
+    expect(second.loader.url(k(1))).toBe("blob:1");
+    second.loader.show([k(2)]);
+    second.calls[0].done(png({ "x-blocked": "Access denied" }));
+    await tick();
+    second.loader.dispose();
+    const third = setup({ store });
+    expect(third.loader.state()).toBe("blocked");
+    third.loader.show([k(3)]);
+    expect(third.calls).toHaveLength(0);
+    third.advance(BLOCK_PAUSE_MS + 1);
+    expect(third.loader.state()).toBe("ok");
   });
   it("revokes every address on dispose and ignores late answers", async () => {
     const t = setup();
     t.loader.show([k(1), k(2)]);
     t.calls[0].done(png());
     await tick();
+    expect(t.loader.url(k(1))).toBe("blob:1");
     t.loader.dispose();
     expect(t.revoked).toEqual(["blob:1"]);
     t.calls[1].done(png());
@@ -260,5 +350,57 @@ describe("blocked and failed", () => {
     const t = setup();
     t.loader.show([{ z: 12, x: 9999, y: 0 }]);
     expect(t.calls).toHaveLength(0);
+  });
+});
+
+describe("a request that hangs", () => {
+  it("counts as failed after the timeout and frees its slot, and a late answer is ignored", async () => {
+    vi.useFakeTimers();
+    try {
+      const t = setup({ parallel: 1 });
+      t.loader.show([k(1), k(2)]);
+      expect(t.calls).toHaveLength(1); // k(1) never answers
+      await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS + 1);
+      expect(t.calls).toHaveLength(2); // the slot is free: the next tile is asked for
+      expect(t.loader.failed()).toBe(1);
+      t.calls[0].done(png()); // too late
+      await vi.advanceTimersByTimeAsync(0);
+      expect(t.loader.url(k(1))).toBeUndefined();
+      t.loader.dispose();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it("is tried again by itself after the pause, at most 3 times in a row", async () => {
+    vi.useFakeTimers();
+    try {
+      const t = setup();
+      t.loader.show([k(1)]);
+      for (let round = 0; round < 5; round++) {
+        t.calls[t.calls.length - 1].done(new Error("offline"));
+        await vi.advanceTimersByTimeAsync(0);
+        t.advance(RETRY_AFTER_MS + 1);
+        await vi.advanceTimersByTimeAsync(RETRY_AFTER_MS + 1);
+      }
+      expect(t.calls).toHaveLength(4); // the first try and 3 new ones
+      t.loader.dispose();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it("stops the timer on dispose", async () => {
+    vi.useFakeTimers();
+    try {
+      const t = setup();
+      t.loader.show([k(1)]);
+      t.calls[0].done(new Error("offline"));
+      await vi.advanceTimersByTimeAsync(0);
+      t.loader.dispose();
+      t.advance(RETRY_AFTER_MS + 1);
+      await vi.advanceTimersByTimeAsync(RETRY_AFTER_MS + 1);
+      expect(t.calls).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -4,9 +4,13 @@
 // - a clear and stable User-Agent that names the plugin and its version, and nothing else that identifies the user;
 // - only tiles of the view that is open: no prefetching of the surroundings, no offline copies, nothing written to disk; a request for a tile
 //   that is no longer in view is dropped before it is sent;
-// - at most 3 requests at once; the answers are kept in memory (at most 150 tiles) as long as `Cache-Control: max-age` allows;
-// - an answer that says "Access blocked" (an `x-blocked` header, or 403 or 429) is never shown; the loader says "blocked" and stops asking.
-// The picture bytes become a blob address (`URL.createObjectURL`) that is revoked when the tile leaves the cache and when the loader ends.
+// - at most 3 requests at once, each with a timeout (a hung request does not keep a slot for good);
+// - the answers are kept in memory (a `TileStore`, at most 150 tiles, shared by all maps of a session) as long as `Cache-Control: max-age` or
+//   `Expires` allows; an expired tile is asked for again with `If-None-Match` / `If-Modified-Since` and a 304 renews it;
+// - an answer that says "Access blocked" (an `x-blocked` header, or 403 or 429) is never shown; the store remembers it for an hour and the
+//   loader says "blocked" and stops asking, also after the map is closed and opened again.
+// The picture bytes become a blob address (`URL.createObjectURL`) per loader (per open map) that is revoked when the tile leaves the view's
+// cache and when the loader ends; the bytes themselves stay in the store.
 // The transport is injected (the real one is src/tileTransport.ts), so tests and the preview need no network and import no Obsidian. Tests: tests/tileLoader.test.ts.
 
 import type { TileKey } from "./geo";
@@ -15,8 +19,14 @@ import { isPublicAddress } from "./network";
 export const TILE_HOST = "tile.openstreetmap.org";
 export const MAX_CACHED_TILES = 150;
 export const MAX_PARALLEL = 3;
-/** How long a tile without `max-age` is kept, in seconds. */
-export const DEFAULT_MAX_AGE_S = 3600;
+/** How long a tile without `max-age` and `Expires` is kept, in seconds (the tile usage policy asks for at least 7 days). */
+export const DEFAULT_MAX_AGE_S = 7 * 24 * 3600;
+/** A tile that was loaded is not asked for again within this time, even if it says `no-cache` (a pan must not ask for the same tiles again). */
+export const MIN_RECHECK_MS = 5 * 60_000;
+/** A request that has no answer after this time counts as failed (as in src/priceFetch.ts); its slot is free again. */
+export const REQUEST_TIMEOUT_MS = 30_000;
+/** After an "Access blocked" answer the maps do not ask for this long. */
+export const BLOCK_PAUSE_MS = 60 * 60_000;
 /** A failed tile is not asked for again within this time, in milliseconds. */
 export const RETRY_AFTER_MS = 30_000;
 export const PROJECT_URL = "https://github.com/JakobBolenbach/better-cooking";
@@ -27,6 +37,29 @@ export interface TileResponse {
   headers: Record<string, string>;
   body: ArrayBuffer;
 }
+
+/** One tile kept in memory: the picture bytes, when they expire and what is needed to ask whether they are still good. */
+export interface StoredTile {
+  blob: Blob;
+  expires: number;
+  loadedAt: number;
+  etag?: string;
+  lastModified?: string;
+}
+
+/** The session cache of tile bytes and the block status: at most `maxTiles` tiles, the least recently used go first. Holds no blob addresses. */
+export interface TileStore {
+  tiles: Map<string, StoredTile>;
+  blockedUntil: number;
+  maxTiles: number;
+}
+
+export function createTileStore(maxTiles = MAX_CACHED_TILES): TileStore {
+  return { tiles: new Map(), blockedUntil: 0, maxTiles };
+}
+
+/** The store of the plugin session: it outlives a single map, so closing and opening the map does not load every tile again. */
+export const sessionTileStore: TileStore = createTileStore();
 
 /** One plain GET with the given headers; resolves for any status, rejects when there is no connection. */
 export type TileFetch = (url: string, headers: Record<string, string>) => Promise<TileResponse>;
@@ -76,6 +109,18 @@ export function maxAgeSeconds(cacheControl: string | undefined): number | null {
   return m ? Number(m[1]) : null;
 }
 
+/** How long an answer may be reused in milliseconds: `max-age`, else `Expires` (an unreadable one counts as already expired), else 7 days. */
+export function freshnessMs(headers: Record<string, string>, now: number): number {
+  const age = maxAgeSeconds(headers["cache-control"]);
+  if (age !== null) return age * 1000;
+  const expires = headers["expires"];
+  if (expires !== undefined) {
+    const t = Date.parse(expires);
+    return Number.isFinite(t) ? Math.max(0, t - now) : 0;
+  }
+  return DEFAULT_MAX_AGE_S * 1000;
+}
+
 /** Does this answer carry the "Access blocked" picture of the tile server (or a refusal)? */
 export function isBlockedAnswer(r: Pick<TileResponse, "status" | "headers">): boolean {
   return "x-blocked" in r.headers || r.status === 403 || r.status === 429;
@@ -91,7 +136,7 @@ export interface TileLoader {
   /** Called after a tile arrived or the state changed; returns the function that removes the listener. */
   subscribe(fn: () => void): () => void;
   state(): LoaderState;
-  /** Tiles of the current view that failed (no connection, error status); they are tried again after 30 seconds on the next `show`. */
+  /** Tiles of the current view that failed (no connection, error status, timeout); tried again after 30 seconds, by itself up to 3 times in a row. */
   failed(): number;
   /** Ends the loader: revokes every blob address, drops the queue, ignores late answers. */
   dispose(): void;
@@ -102,83 +147,132 @@ export interface TileLoaderOptions {
   version: string;
   /** The transport: `obsidianTileFetch` (src/tileTransport.ts) in the plugin, a stand-in in tests and the preview. */
   fetch: TileFetch;
+  /** The cache of tile bytes; `sessionTileStore` in the plugin. Without it the loader has a store of its own (tests). */
+  store?: TileStore;
   now?: () => number;
   createUrl?: (blob: Blob) => string;
   revokeUrl?: (url: string) => void;
-  maxTiles?: number;
   parallel?: number;
+  timeoutMs?: number;
 }
 
-interface Entry {
-  url: string;
-  expires: number;
-}
+/** Automatic new tries of failed tiles in a row (reset by any tile that arrives). */
+const AUTO_RETRIES = 3;
 
 export function createTileLoader(o: TileLoaderOptions): TileLoader {
   const doFetch = o.fetch;
+  const store = o.store ?? createTileStore();
   const now = o.now ?? (() => Date.now());
   const createUrl = o.createUrl ?? ((b: Blob) => URL.createObjectURL(b));
   const revokeUrl = o.revokeUrl ?? ((u: string) => URL.revokeObjectURL(u));
-  const maxTiles = o.maxTiles ?? MAX_CACHED_TILES;
   const parallel = o.parallel ?? MAX_PARALLEL;
-  const headers = { "User-Agent": userAgent(o.version) };
-  const cache = new Map<string, Entry>(); // in the order of last use
+  const timeoutMs = o.timeoutMs ?? REQUEST_TIMEOUT_MS;
+  const userAgentHeader = userAgent(o.version);
+  const urls = new Map<string, string>(); // blob addresses of this map, in the order of last use
   const failedAt = new Map<string, number>();
   const queue: TileKey[] = [];
   const inflight = new Set<string>();
   const listeners = new Set<() => void>();
   let visible = new Set<string>();
-  let blocked = false;
+  let lastKeys: readonly TileKey[] = [];
   let ended = false;
   let active = 0;
+  let autoRetries = 0;
+  let retryTimer: number | null = null;
 
+  const isBlocked = () => store.blockedUntil > now();
   const notify = () => listeners.forEach((f) => f());
-  const fresh = (k: string) => {
-    const e = cache.get(k);
-    return !!e && e.expires > now();
+  const fresh = (id: string) => {
+    const e = store.tiles.get(id);
+    return !!e && (e.expires > now() || e.loadedAt + MIN_RECHECK_MS > now());
+  };
+  const dropUrl = (id: string) => {
+    const u = urls.get(id);
+    if (u !== undefined) revokeUrl(u);
+    urls.delete(id);
   };
   const evict = () => {
-    for (const [k, e] of cache) {
-      if (cache.size <= maxTiles) break;
-      if (visible.has(k)) continue;
-      revokeUrl(e.url);
-      cache.delete(k);
+    for (const id of [...store.tiles.keys()]) {
+      if (store.tiles.size <= store.maxTiles) break;
+      if (!visible.has(id)) store.tiles.delete(id);
     }
+    for (const id of [...urls.keys()]) if (!store.tiles.has(id) && !visible.has(id)) dropUrl(id); // its bytes are gone
   };
+  /** A request that settles with the answer, or rejects after the timeout; the slot of a hung request is free again at that moment. */
+  const withTimeout = (p: Promise<TileResponse>): Promise<TileResponse> =>
+    new Promise((resolve, reject) => {
+      const timer = window.setTimeout(() => reject(new Error("timeout")), timeoutMs);
+      p.then(
+        (r) => {
+          window.clearTimeout(timer);
+          resolve(r);
+        },
+        (e: unknown) => {
+          window.clearTimeout(timer);
+          reject(e instanceof Error ? e : new Error("request failed"));
+        },
+      );
+    });
+
+  function scheduleRetry(): void {
+    if (retryTimer !== null || ended || autoRetries >= AUTO_RETRIES) return;
+    retryTimer = window.setTimeout(() => {
+      retryTimer = null;
+      autoRetries++;
+      if (!ended && !isBlocked()) api.show(lastKeys);
+    }, RETRY_AFTER_MS);
+  }
 
   async function load(k: TileKey): Promise<void> {
     const id = keyOf(k);
     const address = tileUrl(k);
     if (!address) return;
+    const old = store.tiles.get(id);
+    const headers: Record<string, string> = { "User-Agent": userAgentHeader };
+    if (old?.etag) headers["If-None-Match"] = old.etag;
+    else if (old?.lastModified) headers["If-Modified-Since"] = old.lastModified;
     try {
-      const r = await doFetch(address, headers);
+      const r = await withTimeout(doFetch(address, headers));
       if (ended) return;
+      const t = now();
       if (isBlockedAnswer(r)) {
-        blocked = true;
+        store.blockedUntil = t + BLOCK_PAUSE_MS;
         queue.length = 0;
+      } else if (r.status === 304 && old) {
+        store.tiles.delete(id); // renewed: last in line for eviction
+        store.tiles.set(id, { ...old, expires: t + freshnessMs(r.headers, t), loadedAt: t });
+        failedAt.delete(id);
       } else if (
         r.status === 200 &&
         (r.headers["content-type"] ?? "image/png").startsWith("image/") &&
         r.body.byteLength > 0
       ) {
-        const maxAge = maxAgeSeconds(r.headers["cache-control"]) ?? DEFAULT_MAX_AGE_S;
-        const old = cache.get(id);
-        cache.delete(id);
-        cache.set(id, {
-          url: createUrl(new Blob([r.body], { type: r.headers["content-type"] ?? "image/png" })),
-          expires: now() + maxAge * 1000,
+        store.tiles.delete(id);
+        store.tiles.set(id, {
+          blob: new Blob([r.body], { type: r.headers["content-type"] ?? "image/png" }),
+          expires: t + freshnessMs(r.headers, t),
+          loadedAt: t,
+          etag: r.headers["etag"],
+          lastModified: r.headers["last-modified"],
         });
-        if (old) revokeUrl(old.url);
+        dropUrl(id); // the next `url` makes the address of the new picture
         failedAt.delete(id);
+        autoRetries = 0;
         evict();
-      } else failedAt.set(id, now());
+      } else {
+        failedAt.set(id, t);
+        scheduleRetry();
+      }
     } catch {
-      if (!ended) failedAt.set(id, now());
+      if (!ended) {
+        failedAt.set(id, now());
+        scheduleRetry();
+      }
     }
   }
 
   function pump(): void {
-    while (!ended && !blocked && active < parallel && queue.length > 0) {
+    while (!ended && !isBlocked() && active < parallel && queue.length > 0) {
       const k = queue.shift()!;
       const id = keyOf(k);
       if (!visible.has(id)) continue; // left the view while it waited: not sent
@@ -193,17 +287,18 @@ export function createTileLoader(o: TileLoaderOptions): TileLoader {
     }
   }
 
-  return {
+  const api: TileLoader = {
     show(keys) {
       if (ended) return;
+      lastKeys = keys;
       visible = new Set(keys.map(keyOf));
       for (let i = queue.length - 1; i >= 0; i--) if (!visible.has(keyOf(queue[i]))) queue.splice(i, 1);
       for (const k of keys) {
         const id = keyOf(k);
-        const e = cache.get(id);
+        const e = store.tiles.get(id);
         if (e) {
-          cache.delete(id); // used now: last in line for eviction
-          cache.set(id, e);
+          store.tiles.delete(id); // used now: last in line for eviction
+          store.tiles.set(id, e);
         }
         const retryAt = (failedAt.get(id) ?? -Infinity) + RETRY_AFTER_MS;
         if (fresh(id) || inflight.has(id) || queue.some((q) => keyOf(q) === id) || retryAt > now()) continue;
@@ -211,19 +306,31 @@ export function createTileLoader(o: TileLoaderOptions): TileLoader {
       }
       pump();
     },
-    url: (k) => cache.get(keyOf(k))?.url,
+    url(k) {
+      const id = keyOf(k);
+      const known = urls.get(id);
+      if (known !== undefined) return known;
+      const e = store.tiles.get(id);
+      if (!e) return undefined;
+      const u = createUrl(e.blob);
+      urls.set(id, u);
+      return u;
+    },
     subscribe(fn) {
       listeners.add(fn);
       return () => listeners.delete(fn);
     },
-    state: () => (blocked ? "blocked" : "ok"),
-    failed: () => [...visible].filter((id) => failedAt.has(id) && !cache.has(id)).length,
+    state: () => (isBlocked() ? "blocked" : "ok"),
+    failed: () => [...visible].filter((id) => failedAt.has(id) && !store.tiles.has(id)).length,
     dispose() {
       ended = true;
       queue.length = 0;
-      for (const e of cache.values()) revokeUrl(e.url);
-      cache.clear();
+      if (retryTimer !== null) window.clearTimeout(retryTimer);
+      retryTimer = null;
+      for (const u of urls.values()) revokeUrl(u);
+      urls.clear();
       listeners.clear();
     },
   };
+  return api;
 }

@@ -1,7 +1,7 @@
 // The plain list of the stops under the stores map (issue #320): the same stops with the same toggle as the pins, for keyboards, screen readers
 // and for a map that did not load. Names and addresses are untrusted text, shown as text only.
 import { tr } from "../i18n";
-import { chainInitials } from "../mapView";
+import { chainInitials, routeNumbers } from "../mapView";
 import type { MapStop } from "./storeMapLayers";
 
 export function StopList(p: {
@@ -11,12 +11,13 @@ export function StopList(p: {
   onToggle: (id: string) => void;
 }) {
   if (p.stops.length === 0) return null;
+  const numbers = routeNumbers(p.stops, p.route);
   return (
     <section class="rz-map-liste" aria-label={tr("mapListTitle")}>
       <h3 class="rz-map-liste-kopf">{tr("mapListTitle")}</h3>
       <ul>
         {p.stops.map((s) => {
-          const n = s.used ? p.route.indexOf(s.id) + 1 : 0;
+          const n = numbers.get(s.id) ?? 0;
           return (
             <li key={s.id}>
               <label class="rz-map-zeile">

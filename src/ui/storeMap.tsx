@@ -10,7 +10,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/ho
 import { circleExtent, clampZoom, fitBounds, isLatLng, type LatLng, type Size } from "../geo";
 import { tr } from "../i18n";
 import { chainColors, tilePlacements, zoomAt, type MapView } from "../mapView";
-import { createTileLoader, type TileFetch, type TileLoader } from "../tileLoader";
+import { createTileLoader, sessionTileStore, type TileFetch, type TileLoader, type TileStore } from "../tileLoader";
 import { Icon } from "./icons";
 import { MapLayers, type MapStop } from "./storeMapLayers";
 import { StopList } from "./storeMapList";
@@ -31,6 +31,8 @@ export interface StoreMapProps {
   version: string;
   /** The transport of the tile requests: `obsidianTileFetch` in the plugin, a stand-in in tests and the preview. */
   fetchTile: TileFetch;
+  /** The cache of tile bytes; the session store of the plugin by default (so closing and opening the map does not load every tile again). */
+  store?: TileStore;
 }
 
 /** The first view: home, the radius and every stop with a coordinate. null when there is nothing to show. */
@@ -70,7 +72,10 @@ export function StoreMap(p: StoreMapProps) {
   const [view, setView] = useState<MapView | null>(null);
   const [, redraw] = useState(0);
   const now = useRef<{ view: MapView; size: Size } | null>(null);
-  const loader = useMemo(() => createTileLoader({ version: p.version, fetch: p.fetchTile }), []);
+  const loader = useMemo(
+    () => createTileLoader({ version: p.version, fetch: p.fetchTile, store: p.store ?? sessionTileStore }),
+    [],
+  );
   const colors = useMemo(() => chainColors(p.stops.map((s) => s.chain)), [p.stops]);
 
   useEffect(() => {
@@ -133,6 +138,7 @@ export function StoreMap(p: StoreMapProps) {
       tabindex={0}
       data-zoom={view ? Math.round(view.zoom) : undefined}
     >
+      {size.w > 0 && !view && <p class="rz-map-hinweis rz-map-leer">{tr("mapEmpty")}</p>}
       {view && size.w > 0 && (
         <>
           <Tiles view={view} size={size} loader={loader} />

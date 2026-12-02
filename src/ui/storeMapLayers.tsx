@@ -2,9 +2,9 @@
 // Drawn over the tiles with the same projection (src/mapView.ts), so a pan or a pinch moves everything together. Only the pins take pointer
 // events (a tap toggles the stop, Enter and Space too); the rest lets a drag through to the map box. Names and addresses are untrusted text:
 // they only ever reach `<title>` and attribute values through Preact, never HTML.
-import { kmToPixels, type LatLng, type Size } from "../geo";
+import { isLatLng, kmToPixels, type LatLng, type Size } from "../geo";
 import { tr } from "../i18n";
-import { chainInitials, project, type MapView } from "../mapView";
+import { chainInitials, project, routeNumbers, type MapView } from "../mapView";
 
 export interface MapStop {
   id: string;
@@ -94,9 +94,10 @@ function HomePin(p: { at: { x: number; y: number } }) {
 export function MapLayers(p: LayerProps) {
   const { view, size } = p;
   const at = (l: LatLng) => project(view, size, l);
-  const byId = new Map(p.stops.map((s) => [s.id, s]));
-  const ordered = p.route.map((id) => byId.get(id)).filter((s): s is MapStop => !!s && s.used);
-  const number = new Map(ordered.map((s, i) => [s.id, i + 1]));
+  const stops = p.stops.filter((s) => isLatLng(s)); // a stop without usable coordinates is only in the list
+  const byId = new Map(stops.map((s) => [s.id, s]));
+  const number = routeNumbers(stops, p.route);
+  const ordered = [...number.keys()].map((id) => byId.get(id)!);
   const line: LatLng[] = [...(p.home ? [p.home] : []), ...ordered, ...(p.home && p.roundTrip ? [p.home] : [])];
   const pts = line.map(at).map((q) => `${q.x.toFixed(1)},${q.y.toFixed(1)}`);
   const home = p.home ? at(p.home) : null;
@@ -112,7 +113,7 @@ export function MapLayers(p: LayerProps) {
         </>
       )}
       {home && <HomePin at={home} />}
-      {p.stops.map((s) => (
+      {stops.map((s) => (
         <Pin
           key={s.id}
           stop={s}

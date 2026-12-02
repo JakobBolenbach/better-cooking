@@ -68,7 +68,7 @@ function nearestFirst(home: LatLng, stops: readonly LatLng[]): number[] {
 
 /**
  * The shortest tour from home over the stops (straight lines), as a round trip or one way ending at the last stop. Up to four stops are
- * tried exhaustively; a tour only replaces the best one when it is shorter by more than a millimetre, so on a tie the permutation that comes
+ * tried exhaustively; a tour only replaces the best one when it is shorter by more than a micrometre (1e-9 km), so on a tie the permutation that comes
  * first in the input order wins and the result is the same on every run. Stops that are no coordinates are left out.
  */
 export function routeOrder<T extends LatLng>(home: LatLng, stops: readonly T[], roundTrip: boolean): Route<T> {
@@ -128,11 +128,15 @@ const MAX_PLACE_CHARS = 150;
  * length is cut. It is only ever URL-encoded afterwards, never put into HTML.
  */
 export function placeText(p: PlacePoint): string | null {
-  const address = (p.address ?? "")
-    .replace(/[\p{Cc}\u2028\u2029|]+/gu, " ")
-    .replace(/\s+/g, " ")
-    .trim()
+  // `\p{Cs}` removes a lone surrogate (it would make `encodeURIComponent` throw); the cut is by code point, so it never leaves half a pair.
+  const address = Array.from(
+    (p.address ?? "")
+      .replace(/[\p{Cc}\p{Cs}\u2028\u2029|]+/gu, " ")
+      .replace(/\s+/g, " ")
+      .trim(),
+  )
     .slice(0, MAX_PLACE_CHARS)
+    .join("")
     .trim();
   if (address) return address;
   if (p.lat !== undefined && p.lng !== undefined && isLatLng({ lat: p.lat, lng: p.lng }))
@@ -151,7 +155,7 @@ export interface DirectionsLink {
 /**
  * The Google Maps directions link (https://developers.google.com/maps/documentation/urls/get-started) for stops in visiting order.
  * `end` is where the trip ends if that is not the last stop (home on a round trip); without it the last stop is the destination.
- * `origin` is left out on a phone so that Maps starts from the phone's position. Surplus waypoints are dropped from the end of the list
+ * `origin` is ignored when `mobile` is true, so that Maps starts from the phone's position; on desktop it is the start if given. Surplus waypoints are dropped from the end of the list
  * (the stops visited last), as are waypoints that would push the address over 2048 characters; `dropped` says how many. null if no stop
  * has a usable place.
  */
@@ -164,7 +168,7 @@ export function directionsUrl(o: {
   const texts = o.stops.map(placeText).filter((t): t is string => t !== null);
   let dropped = o.stops.length - texts.length;
   const end = o.end ? placeText(o.end) : null;
-  const origin = o.origin ? placeText(o.origin) : null;
+  const origin = o.origin && !o.mobile ? placeText(o.origin) : null;
   const all = end ? [...texts, end] : texts;
   if (all.length === 0) return null;
   const destination = all[all.length - 1];

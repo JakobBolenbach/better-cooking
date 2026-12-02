@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   chainColors,
   chainInitials,
+  routeNumbers,
   panBy,
   pinchZoom,
   project,
@@ -126,5 +127,17 @@ describe("pins", () => {
     expect(chainInitials("Lidl")).toBe("L");
     expect(chainInitials("  ")).toBe("?");
     expect(chainInitials("a b c")).toBe("AB");
+  });
+});
+
+describe("routeNumbers", () => {
+  const stop = (id: string, used = true, lat = 50.9, lng = 6.9) => ({ id, used, lat, lng });
+  it("numbers the used stops in the order of the route, without gaps", () => {
+    const stops = [stop("a"), stop("b", false), stop("c"), stop("d", true, NaN, NaN)];
+    const n = routeNumbers(stops, ["c", "gone", "b", "d", "a", "c"]);
+    expect([...n]).toEqual([
+      ["c", 1],
+      ["a", 2],
+    ]);
   });
 });
