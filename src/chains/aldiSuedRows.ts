@@ -31,7 +31,7 @@ const NON_FOOD_TYPE =
   /^(?:spielwaren|.*textilien|schuhe|lederwaren|schirme|k(?:ö|oe)rper|wasch|putz|folien|papier|schreibwaren|tiernahrung|bekleidung|batterie|leuchtmittel|kerzen|b(?:ü|ue)cher|baby(?:pflege|artikel)|medizin|gesundheit|arznei|hygiene|reinigung|freizeit|camping|bastel|geschenk)/i;
 /** Names of products without a category that are health or household goods although they come in ml or g. */
 const NON_FOOD_NAME =
-  /multinorm|tropfen|tabletten|brausetab|sirup|nasenspray|ampulle|pr(?:ä|ae)parat|vitamin|magnesium|calcium|elektrolyt|immun|waschmittel|pods|reiniger|weichsp|folie|zahn|shampoo|duschgel|seife/i;
+  /multinorm|(?:augen|nasen|ohren|husten)tropfen|tabletten|brausetab|(?:husten|nasen)(?:sirup|saft)|nasenspray|ampulle|pr(?:ä|ae)parat|vitamin-?(?:kapsel|tablet|brause)|magnesium-?(?:kapsel|tablet|brause|citrat)|calcium-?(?:kapsel|tablet|brause)|elektrolyt-?(?:pulver|tablet|brause)|immun-?(?:kapsel|tablet|brause)|waschmittel|(?:wasch|geschirr|sp(?:ü|ue)l)\w*pods|reiniger|weichsp|folie|zahn|shampoo|duschgel|seife/i;
 
 /** A price from the page: a number, or a string such as "4.89" or "4,89"; undefined for anything else or not plausible. */
 function priceOf(v: unknown): number | undefined {

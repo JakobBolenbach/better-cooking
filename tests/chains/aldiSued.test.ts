@@ -18,6 +18,7 @@ import {
   CLEMENTINEN,
   COLA,
   flyerPage,
+  type FxProduct,
   hotspots,
   LACHS,
   NEXT,
@@ -36,7 +37,12 @@ const TODAY = "2026-12-02";
 
 describe("flyer page", () => {
   it("reads slug, token and the week (Monday to Saturday) from the page", () => {
-    expect(parseFlyerPage(flyerPage(THIS.slug, TOKEN))).toEqual({ slug: THIS.slug, token: TOKEN, week: WEEK });
+    expect(parseFlyerPage(flyerPage(THIS.slug, TOKEN))).toEqual({
+      slug: THIS.slug,
+      token: TOKEN,
+      week: WEEK,
+      outside: [],
+    });
   });
   it("takes the Saturday of the week, whatever the days named", () => {
     const page = flyerPage(NEXT.slug, NEXT.token, "Montag 07.12.2026 I Samstag 12.12.2026");
@@ -47,7 +53,6 @@ describe("flyer page", () => {
     expect(parseFlyerPage(flyerPage(THIS.slug, TOKEN).replace(/"cacheToken":"[^"]*"/, '"cacheToken":""'))).toBeNull();
     expect(parseFlyerPage(flyerPage("../evil", TOKEN))).toBeNull();
     expect(parseFlyerPage(flyerPage(THIS.slug, TOKEN, "bald"))).toBeNull();
-    expect(parseFlyerPage(flyerPage(THIS.slug, TOKEN, "Montag 30.11.2026 I Montag 01.03.2027"))).toBeNull();
     expect(parseFlyerPage(flyerPage(THIS.slug, TOKEN, "Montag 31.02.2026"))).toBeNull();
   });
 });
@@ -99,6 +104,34 @@ describe("parseHotspots", () => {
     ]);
     expect(read.seen).toBe(8);
     expect(read.implausible).toBe(0);
+  });
+
+  it("keeps foods whose name only looks like a remedy, and still drops the remedies (products without a category)", () => {
+    const item = (title: string, label2 = "je 250-ml-Packung"): FxProduct => ({
+      title,
+      price: "1.99",
+      webshopIdentifier: `x_${title}`,
+      customLabel2: label2,
+      customLabel9: "l-Preis 7.96",
+    });
+    const foods = [
+      "Ahornsirup",
+      "Multivitaminsaft",
+      "Schokotropfen",
+      "Kaffee-Pods",
+      "Immun-Tee Salbei",
+      "Calcium-reiches Mineralwasser",
+    ];
+    const drugs = [
+      "Hustensirup",
+      "Augentropfen",
+      "Waschmittel-Pods",
+      "Vitamin-Tabletten",
+      "Nasenspray",
+      "Magnesium-Kapseln",
+    ];
+    const out = parseHotspots(hotspots([...foods, ...drugs].map((t) => item(t))), WEEK, false, new Set());
+    expect(out.products.map((p) => p.title)).toEqual(foods);
   });
 
   it("makes the discounted price the offer and the price before it the earlier one", () => {

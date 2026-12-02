@@ -115,7 +115,7 @@ interface Timing {
  * the new one may be online before Monday. A flyer that does not contain today (Sunday counts as its last day) says so in a note and its
  * week stays its own, so the note does not look fresh and the next tap fetches again (ADR "Offers are fresh").
  */
-function timingOf(page: FlyerPage, today: string): Timing {
+function weekTiming(page: FlyerPage, today: string): Timing {
   const day = isoDay(today);
   if (day && day < page.week.from)
     return {
@@ -132,8 +132,39 @@ function timingOf(page: FlyerPage, today: string): Timing {
   return { week: offerWeek([page.week], today), preview: false };
 }
 
+/** The timing of a flyer, with a note when it names days outside its week (the first day decides the week; never a page change). */
+function timingOf(page: FlyerPage, today: string): Timing {
+  const t = weekTiming(page, today);
+  if (!page.outside.length) return t;
+  const odd = `Aldi Süd: the flyer names days outside its week (${page.outside.join(", ")}); the first day decides the week.`;
+  return { ...t, note: [t.note, odd].filter(Boolean).join(" ") };
+}
+
 const markPreview = (rows: FetchedProduct[], t: Timing): FetchedProduct[] =>
   t.preview ? rows.map((r) => ({ ...r, preview: true })) : rows;
+
+/**
+ * What a failed read leaves: only a cut (a limit or cancel is `partial`, a lost connection or timeout `offline`, as `watched` counts them)
+ * keeps the pages read so far. A refusal, a too large answer (`changed`), a refused address or an unexpected error gives no rows (types.ts,
+ * ChainOutcome).
+ */
+function partialFromCut(e: unknown, page: FlyerPage | null, read: Read, urls: string[], today: string): ChainOutcome {
+  const failed = failedOutcome(e, urls);
+  const cutShort = failed.status === "partial" || failed.status === "offline";
+  if (!cutShort || !read.products.length || !page) return failed;
+  const bad = implausibleShare(read.implausible, read.implausible + read.products.length);
+  if (bad) return changed(urls, `Aldi Süd: ${bad}`);
+  const t = timingOf(page, today);
+  const note = [`Aldi Süd: the flyer was read only in part (${failed.status}).`, t.note].filter(Boolean).join(" ");
+  return {
+    status: "partial",
+    products: markPreview(read.products, t),
+    urls,
+    note,
+    ...(t.preview ? { previewOnly: true } : {}),
+    ...(t.week ? { week: t.week } : {}),
+  };
+}
 
 /**
  * The offers of this week's flyer and, when it is published, of next week's. A refusal anywhere is `blocked` (the caller pauses the chain);
@@ -151,23 +182,7 @@ export async function fetchAldiSuedOffers(get: Get, today: string): Promise<Chai
     if (!page) return changed(urls, "Aldi Süd: the flyer page has no week, token or validity (page changed).");
     now = await readFlyer(page, get, urls, false, taken, read);
   } catch (e) {
-    const failed = failedOutcome(e, urls);
-    // Only a cut keeps the pages read so far (a limit or cancel is `partial`, a lost connection or timeout `offline`, as `watched` counts them).
-    // A refusal, a too large answer (`changed`), a refused address or an unexpected error gives no rows (types.ts, ChainOutcome).
-    const cutShort = failed.status === "partial" || failed.status === "offline";
-    if (!cutShort || !read.products.length || !page) return failed;
-    const bad = implausibleShare(read.implausible, read.implausible + read.products.length);
-    if (bad) return changed(urls, `Aldi Süd: ${bad}`);
-    const t = timingOf(page, today);
-    const note = [`Aldi Süd: the flyer was read only in part (${failed.status}).`, t.note].filter(Boolean).join(" ");
-    return {
-      status: "partial",
-      products: markPreview(read.products, t),
-      urls,
-      note,
-      ...(t.preview ? { previewOnly: true } : {}),
-      ...(t.week ? { week: t.week } : {}),
-    };
+    return partialFromCut(e, page, read, urls, today);
   }
   if (!now) return changed(urls, "Aldi Süd: the flyer has no readable page list (spreads.json).");
   if (!now.products.length) return changed(urls, "Aldi Süd: the flyer has no food offers.");

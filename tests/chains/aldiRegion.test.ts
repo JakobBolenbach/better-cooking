@@ -30,9 +30,11 @@ describe("Aldi region by postcode", () => {
     expect(aldiRegion("40822")).toBe("unsure"); // Mettmann
     expect(aldiRegion("40878")).toBe("unsure"); // Ratingen
   });
-  it("is unsure where a prefix has Aldi Nord stores and also an Aldi Süd store (OpenStreetMap)", () => {
-    for (const zip of ["35781", "35789", "57258", "57072", "42799"]) expect(aldiRegion(zip), zip).toBe("unsure"); // Weilburg, Weilmünster, Freudenberg, Siegen, Leichlingen
-    expect(aldiRegion("34117")).toBe("nord"); // Kassel stays sure
+  it("goes only by Aldi Nord's own store list: a prefix with many Aldi Nord stores stays Aldi Nord's area even at a border", () => {
+    // Weilburg and Siegen have Aldi Nord stores and also Aldi Süd stores; the list of Aldi Nord cannot say so, and no other data is shipped.
+    // Aldi Süd is then "not offered as a result" with its own Add row under the reason, so a wrong guess is one tap away.
+    for (const zip of ["35781", "57072"]) expect(aldiRegion(zip), zip).toBe("nord");
+    expect(splitByAldiRegion(ALL, "35781").hidden.map((h) => h.chain.id)).toEqual(["aldi-sued"]);
   });
   it("uses the first three digits, so a part of a postcode is enough", () => {
     expect(aldiRegion("782")).toBe("sued");

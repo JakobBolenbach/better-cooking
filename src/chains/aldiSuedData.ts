@@ -30,6 +30,8 @@ export interface FlyerPage {
   token: string;
   /** The week of the offers: Monday and the Saturday of that week. */
   week: { from: string; until: string };
+  /** Days of the validity sentence outside Monday to Saturday of that week (a holiday week with an extra day): a note, never a page change. */
+  outside: string[];
 }
 
 /** The ISO days named in the validity sentence, in order. */
@@ -42,10 +44,10 @@ function validityDays(text: string): string[] {
   return out;
 }
 
-/** Monday and Saturday of the week that contains `day`. */
+/** Monday and Saturday of the week that contains `day` (a Sunday belongs to the week after it: no flyer starts on the last day of one). */
 function monToSat(day: string): { from: string; until: string } {
-  const sinceMonday = (new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7;
-  const from = addDays(day, -sinceMonday);
+  const weekday = new Date(`${day}T00:00:00Z`).getUTCDay();
+  const from = weekday === 0 ? addDays(day, 1) : addDays(day, 1 - weekday);
   return { from, until: addDays(from, 5) };
 }
 
@@ -57,10 +59,11 @@ export function parseFlyerPage(html: string): FlyerPage | null {
   if (!slug || !SLUG.test(slug) || !token || !sentence) return null;
   const days = validityDays(sentence).sort();
   if (!days.length) return null;
+  // The week comes from the first day. A day outside Monday to Saturday of that week (Christmas Sunday, a Saturday after New Year in a
+  // week 53 flyer) is only reported: the flyer is still the flyer, and a "changed" would pause the automatic fetch for a week.
   const week = monToSat(days[0]);
-  // The days of one flyer lie in one week; a date far away is not this flyer's validity.
-  if (days[days.length - 1] > addDays(week.until, 1)) return null;
-  return { slug, token, week };
+  const outside = days.filter((d) => d < week.from || d > week.until);
+  return { slug, token, week, outside };
 }
 
 /** The page ranges of the flyer ("1", "2-3" ... "34") from `spreads.json`, or null when the file has not the shape. */

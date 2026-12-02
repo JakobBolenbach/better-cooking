@@ -182,7 +182,7 @@ describe("Find stores", () => {
     await submit();
     expect(g.root.querySelector('section[aria-label="Aldi Nord"]')?.textContent).toContain("No store needed.");
     expect(g.root.querySelector('section[aria-label="Aldi Süd"]')?.textContent).toContain(
-      "probably the area of Aldi Nord",
+      "probably Aldi Nord territory",
     );
     await add("Add Aldi Süd");
     expect(text).toContain("## Aldi Süd\n- Chain: aldi-sued");

@@ -30,7 +30,9 @@ function lineFacts(l: LineView): string {
       : tr("shopPlanOldNoDate")
     : l.seen && !l.offer
       ? tr("priceSeenOn", { date: shortDate(l.seen) })
-      : "";
+      : l.seen && l.offer && l.product
+        ? tr("shopPlanFetchedOn", { date: shortDate(l.seen) }) // a fetched offer: the day it was fetched, next to "offer until"
+        : "";
   return [
     l.need ? tr("shopPlanNeed", { amount: l.need }) : "",
     l.estimated ? tr("shopPlanEstimated", { amount: l.estimated }) : "",
