@@ -12,8 +12,7 @@ import { FOLDER_NAMES } from "./priceCatalogCells";
 import { catalogBaseName, catalogLink, catalogNames, marketId, namedStore } from "./priceCatalogNames";
 import { foldName } from "./shopPrices";
 import { cleanStoreName } from "./shopping";
-import { storeHeading } from "./storesEdit";
-import { LABELS, PRICE_HEADINGS, cellText, readLabel } from "./storesCells";
+import { LABELS, PRICE_HEADINGS, cellText, readLabel, storeHeading } from "./storesCells";
 import { CHAIN_SLUG, setChain, setLine, type OwnedKind } from "./storesChain";
 import { fenced, parseStoresNote, storeId, storeSections } from "./storesNote";
 

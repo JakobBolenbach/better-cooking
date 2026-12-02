@@ -2,8 +2,9 @@
 // regular prices) and the note as it is now give the note to write. Offers are replaced as a whole when the fetch worked, regular rows are
 // merged by Id (the newest Seen wins, earlier rows stay, 180 days without a refresh drop a row), the struck-through "statt" price of an offer
 // becomes a row of Kind `earlier`, misses are remembered for 30 days, and the attempt with its result is always recorded. A refusal, a
-// changed page, no connection or an error in ANY part of a run writes no rows at all, not even the part that worked (the earlier ones stay,
-// ADR "Errors"); a result under 30 % of the last count is `changed`. A partial offers result (a cancel, a limit) without rows replaces
+// changed page or an error in either part, and no connection as the whole result of the offers part, void the run: no rows of any part, only
+// the attempt (the earlier rows stay, ADR "Errors"). A cut (`partial`) and no connection in the regular part after offers that gave rows (a
+// gap, made by `runStore`) keep their rows. A result under 30 % of the last count is `changed`. A partial offers result (a cancel, a limit) without rows replaces
 // nothing; with rows it replaces offers that are not fresh, but is not written as a fetch (no `fetched`), so the next tap reads the offers
 // again. A market that is the same but has another region (Penny's selling region changes) keeps the regular and earlier rows and starts the
 // offers anew. A price that is missing is never written as 0: a row without a plausible price is left out. Pure, no Obsidian, no network, no clock.
@@ -12,7 +13,7 @@
 import type { ChainOutcome, ChainSource, ChainStatus, FetchedProduct, Market, WantedItem } from "./chains/types";
 import { addDays } from "./dates";
 import { daysBetween, defaultWeek, fetchedDay, MISS_DAYS, offersFresh, ROW_KEEP_DAYS } from "./fetchPlan";
-import { countCheck, usableBaseline, type RunEntry } from "./fetchStatus";
+import { countCheck, gaveRows, usableBaseline, type RunEntry } from "./fetchStatus";
 import { packAmount } from "./packText";
 import {
   isCatalogText,
@@ -61,12 +62,14 @@ export function combine(parts: (ChainStatus | undefined)[]): ChainStatus {
   return WORST.find((s) => have.includes(s)) ?? "ok";
 }
 
-const accepted = (o: ChainOutcome | undefined): o is ChainOutcome => o?.status === "ok" || o?.status === "partial";
+const accepted = gaveRows;
 
-/** Is there anything to write for the run: rows were read, or the run failed (the attempt is recorded). A cancel or limit with no rows is not. */
+/** Is there anything to write for the run: rows were read, pages are gone (their rows must drop), or the run failed (the attempt is recorded). A cancel or limit with no rows is not. */
 export function worthWriting(r: Pick<StoreRun, "offers" | "regular">): boolean {
   const parts = [r.offers, r.regular].filter((o): o is ChainOutcome => !!o);
-  return parts.some((o) => !accepted(o) || o.products.length > 0 || (o.misses?.length ?? 0) > 0);
+  return parts.some(
+    (o) => !accepted(o) || o.products.length > 0 || (o.misses?.length ?? 0) > 0 || (o.gone?.length ?? 0) > 0,
+  );
 }
 
 /** An Id for a row: the chain's id with a prefix so offers, regular and earlier rows never share one; a hash when it is not a valid Id. */
@@ -205,7 +208,9 @@ function mergedMisses(prev: PriceCatalog | undefined, r: StoreRun, today: string
 
 /** The regular rows of the note after the run: earlier ones, earlier prices of the new offers, rows of the regular run, 180 days at most. */
 function mergedRegular(prev: PriceCatalog | undefined, r: StoreRun, offers: ChainOutcome | undefined): RegularRow[] {
-  const rows: RegularRow[] = [...(prev?.regular ?? [])];
+  // Stored pages the chain reports gone (404, 410, delisted, no longer fitting): their rows go, except those of a page refreshed in this run.
+  const gone = new Set(accepted(r.regular) ? (r.regular.gone ?? []) : []);
+  const rows: RegularRow[] = (prev?.regular ?? []).filter((x) => !x.page || !gone.has(x.page));
   if (offers)
     for (const p of offers.products) rows.push(...[earlierRow(p, r.today)].filter((x): x is RegularRow => !!x));
   if (accepted(r.regular))

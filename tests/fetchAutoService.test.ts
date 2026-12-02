@@ -1,6 +1,6 @@
 // The automatic fetch over a fake vault and a fake transport (#238, ADR 0012 "When"): it starts from `auto()` only, honours the switch, the
 // confirmation, the connection, the once-a-day rule per device and per note, the pause after a refusal, and the smaller regular budget.
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("obsidian", () => {
   class TFile {
@@ -82,6 +82,8 @@ function setup(
   return { ...v, fetcher: new PriceFetcher(host), asked, device, setDay: (d: number) => void (today = DAY(d)) };
 }
 
+// The one-second pause per host is shared across runs (src/hostPace.ts); here it is not waited for.
+beforeEach(() => void vi.stubGlobal("window", { setTimeout: (f: () => void) => setTimeout(f, 0), clearTimeout }));
 afterEach(() => vi.unstubAllGlobals());
 
 describe("auto()", () => {
@@ -246,7 +248,7 @@ describe("a Penny market that is not in the chain's list any more", () => {
   it("is told as its own line, not as 'no market chosen yet'", async () => {
     const r = setup({ stores, transport: async () => ({ status: 200, text: LIST, headers: {}, bytes: LIST.length }) });
     await r.fetcher.run();
-    expect(summarizeRun(r.fetcher.state().entries!, "en")).toContain("not found in the store list any more");
+    expect(summarizeRun(r.fetcher.state().entries!, "en")).toContain("not found in the chain's list any more");
   });
 });
 

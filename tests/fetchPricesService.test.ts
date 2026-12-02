@@ -28,8 +28,11 @@ import { parseCatalog, type FetchResult } from "../src/priceCatalog";
 import { formatCatalog } from "../src/priceCatalogWrite";
 import { PriceCatalogs } from "../src/priceCatalogService";
 import type { Transport } from "../src/priceFetch";
+import { FetchFailure, type ChainSource } from "../src/chains/types";
+import { StoreFinder } from "../src/findStoresService";
+import { RequestGate } from "../src/requestGate";
 import { marketList } from "./chains/pennyFixtures";
-import { normalWeek } from "./chains/aldiNordFixtures";
+import { normalWeek, productPage, sitemap } from "./chains/aldiNordFixtures";
 import { fakeVault } from "./vaultFake";
 
 const STORES = "# Stores\n\n## Aldi\n- Chain: aldi-nord\n\n## Rewe\n- Chain: rewe\n\n## Lidl\n- Place: Köln\n";
@@ -65,6 +68,14 @@ function setup(
 }
 
 describe("a run", () => {
+  // Two runs of one test share the pause per host (the plugin's gate): the pause is the device's timer, here it fires at once.
+  beforeAll(() =>
+    vi.stubGlobal("window", {
+      setTimeout: (fn: () => void) => setTimeout(fn, 0),
+      clearTimeout: (id: number) => clearTimeout(id),
+    }),
+  );
+  afterAll(() => vi.unstubAllGlobals());
   it("writes the store's note, and says what it did for every store with a chain", async () => {
     const r = setup();
     await r.fetcher.run();
@@ -255,7 +266,7 @@ describe("the region of a Penny store comes from the market list", () => {
     expect(asked.some((u) => u.includes("/angebote/2026-50/12A-03-45"))).toBe(true);
     expect(edits).toEqual([{ kind: "marketRegion", name: "Penny", id: "100001", region: "12A-03-45" }]);
   });
-  it("does not fetch a store that is not in the market list, and asks no offers page for it", async () => {
+  it("does not fetch a store that is not in the market list (market not found), and asks no offers page for it", async () => {
     const asked: string[] = [];
     const r = setup({ "Stores.md": PENNY("12A-03-45", "555555") }, answer(asked));
     await r.fetcher.run();
@@ -278,8 +289,17 @@ describe("the region of a Penny store comes from the market list", () => {
     const asked: string[] = [];
     const note = HEAD("12A-03-45", "2026-12-07T10:00", "2026-12-07", "2026-12-13");
     const r = setup({ "Stores.md": PENNY("12A-03-45"), "Prices/Penny.md": note }, answer(asked));
-    await r.fetcher.run();
+    // "Fetch again" makes the offers due, so that only the trust in the region keeps the list from being read.
+    await r.fetcher.run({ force: true });
     expect(asked.some((u) => u.endsWith("/.rest/market"))).toBe(false);
+    expect(asked.some((u) => u.includes("/angebote/2026-50/12A-03-45"))).toBe(true);
+  });
+  it("a region of a failed fetch is not trusted: the list is read", async () => {
+    const asked: string[] = [];
+    const note = HEAD("12A-03-45", "2026-12-07T10:00", "2026-12-07", "2026-12-13", "offline");
+    const r = setup({ "Stores.md": PENNY("12A-03-45"), "Prices/Penny.md": note }, answer(asked));
+    await r.fetcher.run({ force: true });
+    expect(asked.some((u) => u.endsWith("/.rest/market"))).toBe(true);
   });
   const HEAD = (region: string, fetched: string, from: string, until: string, attempt: FetchResult = "ok") =>
     formatCatalog(
@@ -344,6 +364,46 @@ describe("the region of a Penny store comes from the market list", () => {
     expect(hits(asked)).toBe(0);
     expect(asked.some((u) => u.includes("/angebote/2026-50/12A-03-45"))).toBe(true);
   });
+  it("a run that read the list remembers the region, also when the offers failed: the next tap does not read it again", async () => {
+    const asked: string[] = [];
+    const down: Transport = async (url) => {
+      asked.push(url);
+      if (url.endsWith("/.rest/market")) return { status: 200, text: LIST, headers: {}, bytes: LIST.length };
+      return { status: 500, text: "", headers: {}, bytes: 0 };
+    };
+    const confirmedRegions = new RegionConfirmations();
+    const r = setup({ "Stores.md": PENNY("12A-03-45") }, down, "# List\n", { confirmedRegions });
+    await r.fetcher.run();
+    expect(hits(asked)).toBe(1);
+    expect(r.fetcher.state().entries?.[0].outcome.status).toBe("offline");
+    await r.fetcher.run();
+    await r.fetcher.run({ force: true });
+    expect(hits(asked)).toBe(1);
+    expect(asked.filter((u) => u.includes("/angebote/")).length).toBeGreaterThan(1);
+  });
+  it("a market that is not in the list any more says so, is recorded as the attempt, and the list is not read on every tap", async () => {
+    const asked: string[] = [];
+    const confirmedRegions = new RegionConfirmations();
+    const r = setup({ "Stores.md": PENNY("12A-03-45", "555555") }, answer(asked), "# List\n", { confirmedRegions });
+    await r.fetcher.run();
+    expect(r.fetcher.state().entries?.[0]).toMatchObject({ name: "Penny", skipped: "marketGone" });
+    expect(summarizeRun(r.fetcher.state().entries!, "en")).toContain("not found in the chain's list any more");
+    expect(summarizeRun(r.fetcher.state().entries!, "de")).toContain("Markt nicht mehr gefunden, bitte neu suchen");
+    const note = parseCatalog([...r.texts].find(([k]) => k.startsWith("Prices/"))?.[1] ?? "");
+    expect(note.ok && note.catalog.header.attempt).toEqual({ day: "2026-12-08", result: "error" });
+    await r.fetcher.run();
+    await r.fetcher.run({ force: true });
+    expect(hits(asked)).toBe(1);
+    expect(r.fetcher.state().entries?.[0]).toMatchObject({ skipped: "marketGone" });
+    // a search that finds the market again clears it
+    confirmedRegions.mark(
+      { chain: "penny", id: "555555", label: "Penny, Weg 1, 50667 Köln", region: "12A-03-45" },
+      "2026-12-08",
+    );
+    expect(
+      confirmedRegions.isGone({ chain: "penny", id: "555555", label: "x", region: "12A-03-45" }, "2026-12-08"),
+    ).toBe(false);
+  });
   it("two Penny stores read the market list once", async () => {
     const asked: string[] = [];
     const two =
@@ -361,5 +421,145 @@ describe("the region of a Penny store comes from the market list", () => {
     const r = setup({ "Stores.md": two }, transport);
     await r.fetcher.run();
     expect(hits(asked)).toBe(1);
+  });
+});
+
+describe("one request at a time for the whole plugin", () => {
+  const timers = () =>
+    vi.stubGlobal("window", {
+      // the pause of a second fires at once, the timeout of a request (30 s) is the real one and is cleared by the answer
+      setTimeout: (fn: () => void, ms: number) => setTimeout(fn, ms > 5000 ? ms : 0),
+      clearTimeout: (id: number) => clearTimeout(id),
+    });
+  beforeAll(timers);
+  afterAll(() => vi.unstubAllGlobals());
+
+  const penny = (find: () => Promise<{ markets: [] }>): ChainSource => ({
+    id: "penny",
+    name: "Penny",
+    parser: "penny@1",
+    hosts: ["www.penny.de"],
+    needsMarket: true,
+    findMarkets: find,
+    fetchOffers: async () => ({ status: "ok", products: [], urls: [] }),
+  });
+
+  it("a search sends nothing while a fetch is on, and a fetch does nothing while a search is on", async () => {
+    const gate = new RequestGate();
+    const sent: string[] = [];
+    let release: () => void = () => undefined;
+    const hold = new Promise<void>((resolve) => (release = resolve));
+    const slow: Transport = async (url) => {
+      sent.push(url);
+      await hold;
+      return { status: 404, text: "", headers: {}, bytes: 0 };
+    };
+    const r = setup({}, slow, "# List\n", { gate });
+    const finder = new StoreFinder(undefined, undefined, gate);
+    let searched = 0;
+    const chain = penny(async () => (searched++, { markets: [] }));
+    const running = r.fetcher.run();
+    await vi.waitFor(() => expect(sent.length).toBe(1));
+    expect(gate.held()).toBe("fetch");
+    const blocked = await finder.search({ town: "Köln" }, [chain], () => undefined);
+    expect(searched).toBe(0);
+    expect(blocked.map((x) => x.status)).toEqual(["cancelled"]);
+    release();
+    await running;
+    expect(gate.held()).toBeNull();
+    // free again: the search goes through, and during it a fetch is not started
+    let inSearch: Promise<void> | undefined;
+    const during = penny(async () => {
+      inSearch = r.fetcher.run();
+      await inSearch;
+      return { markets: [] };
+    });
+    const before = r.asked.length + sent.length;
+    const found = await finder.search({ town: "Köln" }, [during], () => undefined);
+    expect(found.map((x) => x.status)).toEqual(["none"]);
+    expect(r.asked.length + sent.length).toBe(before);
+    expect(gate.held()).toBeNull();
+  });
+  it("lets go of the gate when the run fails or ends", async () => {
+    const gate = new RequestGate();
+    const r = setup({}, undefined, "# List\n", { gate });
+    await r.fetcher.run();
+    expect(gate.held()).toBeNull();
+  });
+  it("the search after a run keeps the pause of one second to the host the run asked last", async () => {
+    const gate = new RequestGate();
+    const r = setup({}, undefined, "# List\n", { gate });
+    await r.fetcher.run();
+    const pauses: number[] = [];
+    vi.stubGlobal("window", {
+      setTimeout: (fn: () => void, ms: number) => (pauses.push(ms), setTimeout(fn, 0)),
+      clearTimeout: (id: number) => clearTimeout(id),
+    });
+    const finder = new StoreFinder(async () => ({ status: 200, text: "x", headers: {}, bytes: 1 }), undefined, gate);
+    const chain: ChainSource = {
+      id: "aldi-nord",
+      name: "Aldi",
+      parser: "x@1",
+      hosts: ["www.aldi-nord.de"],
+      needsMarket: false,
+      findMarkets: async (_q, get) => (await get("https://www.aldi-nord.de/filialen"), { markets: [] }),
+      fetchOffers: async () => ({ status: "ok", products: [], urls: [] }),
+    };
+    await finder.search({ town: "Köln" }, [chain], () => undefined);
+    timers();
+    expect(pauses.some((ms) => ms > 0 && ms <= 1000)).toBe(true);
+  });
+  it("a store whose chain has ended (a timeout at an earlier store) is skipped without an attempt in its note", async () => {
+    const two = "# Stores\n\n## Aldi\n- Chain: aldi-nord\n\n## Aldi Zwei\n- Chain: aldi-nord\n";
+    const r = setup({ "Stores.md": two }, async () => {
+      throw new FetchFailure("timeout", "no answer in time");
+    });
+    await r.fetcher.run();
+    const [a, b] = r.fetcher.state().entries!;
+    expect(a.outcome.status).toBe("offline");
+    expect(b).toMatchObject({ name: "Aldi Zwei", skipped: "cancelled" });
+    expect([...r.texts.keys()].filter((k) => k.startsWith("Prices/")).length).toBe(1);
+  });
+});
+
+describe("regular prices of a store", () => {
+  // The guarded get pauses between requests to a host with the window's timers (the plugin runs in a browser).
+  beforeAll(() => void vi.stubGlobal("window", { setTimeout, clearTimeout }));
+  afterAll(() => void vi.unstubAllGlobals());
+  it("a run whose only result is a dead stored page still writes the note and drops its row", async () => {
+    const first = setup();
+    await first.fetcher.run();
+    const read = parseCatalog(first.texts.get("Prices/Aldi.md")!);
+    if (!read.ok) throw new Error("note not readable");
+    const row = {
+      product: "Butter",
+      brand: "",
+      price: 1.99,
+      amount: "250 g",
+      unitPrice: "",
+      seen: "2026-11-01",
+      kind: "regular" as const,
+      id: "r-20",
+      page: "/produkt/butter-20.html",
+    };
+    const note = formatCatalog({ ...read.catalog, regular: [row] }, "Aldi", "en");
+    // The stored page answers 404; the search finds the same butter on offer today: no row, no miss, only a dead page.
+    const offer = { from: "2026-12-07", until: "2026-12-13", strike: 4.99 };
+    const r = setup(
+      { "Prices/Aldi.md": note },
+      async (url) => {
+        const path = url.replace("https://www.aldi-nord.de", "");
+        const body: Record<string, string> = {
+          "/sitemaps/.aldi-nord-sitemap-products.xml": sitemap(["/produkt/butter-21.html"]),
+          "/produkt/butter-21.html": productPage({ id: "21", name: "Butter", price: 1.99, promo: offer }),
+        };
+        const text = body[path] ?? "";
+        return { status: text ? 200 : 404, text, headers: {}, bytes: text.length };
+      },
+      "# List\n\n- [ ] Butter\n",
+    );
+    await r.fetcher.run();
+    const after = parseCatalog(r.texts.get("Prices/Aldi.md")!);
+    expect(after.ok && after.catalog.regular.map((x) => x.id)).toEqual([]);
   });
 });

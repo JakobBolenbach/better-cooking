@@ -16,7 +16,7 @@ export const fetchDe = {
   fetchError: "{name}: etwas ist schiefgegangen. Die bisherigen Preise bleiben.",
   fetchUnavailable: "{name}: nicht verfügbar (Preise von Hand)",
   fetchNoMarket: "{name}: noch kein Markt gewählt",
-  fetchMarketGone: "{name}: Markt nicht mehr in der Marktliste, bitte „Läden finden“ nutzen",
+  fetchMarketGone: "{name}: Markt nicht mehr gefunden, bitte neu suchen",
   fetchForeign: "{name}: Die Notiz im Preise-Ordner stammt nicht von Better Cooking und bleibt unverändert.",
   fetchCancelled: "{name}: abgebrochen",
   fetchButton: "Preise holen",
@@ -45,7 +45,7 @@ export const fetchDe = {
   fetchConfirmSent:
     "Gesendet wird nur die Adresse der Seite: bei Penny Region und Woche, bei Kaufland die Markt-Nummer, bei Globus Markt und der Name einer Zutat, bei Aldi Nord nichts davon. Keine Cookies, keine Konten.",
   fetchConfirmSize:
-    "Datenmenge (gelesene Seiten, ohne Kompression): Angebote etwa 1–4 MB je Laden und Woche, Normalpreise etwa 0,2–2 MB je Laden, bei vielen Artikeln auf der Liste etwa 12 MB je Laden; bei mehreren Läden zählt es zusammen. Bei Penny wird zu Beginn eines Laufs einmal die Marktliste (etwa 4 MB) gelesen, wenn die Region eines Ladens für diese Woche nicht feststeht. Im Mobilnetz zählt das mit.",
+    "Datenmenge (gelesene Seiten, ohne Kompression): Angebote etwa 1–4 MB je Laden und Woche, Normalpreise etwa 0,2–2 MB je Laden, bei vielen Artikeln auf der Liste etwa 12 MB je Laden; bei mehreren Läden zählt es zusammen. Bei Penny wird die Marktliste (etwa 4 MB) gelesen, wenn der Penny-Laden geholt wird und seine Region für diese Woche noch nicht bestätigt ist, also höchstens einmal pro Woche und Penny-Laden. Im Mobilnetz zählt das mit.",
   fetchAutoBox: "Preise automatisch holen, wenn ich den Einkaufsplan öffne und sie älter als 1 Tag sind",
   fetchAutoWhat:
     "Dann geholt: die Angebote dieser Woche, wenn die Angebotswoche seit dem letzten Holen gewechselt hat (je Kette), und Normalpreise für Artikel der Liste, deren Normalpreis älter als 30 Tage ist oder fehlt. „Älter als 1 Tag“ ist die Grenze der Versuche, nicht der Frische: ein Laden wird höchstens einmal am Tag gefragt, und nur wenn etwas fällig ist. Nie beim Start, nie nach einem Zeitplan, nie im Hintergrund und nicht, solange das Gerät offline ist. Nach einer Ablehnung oder einer geänderten Seite wird ein Laden 7 Tage lang nicht automatisch gefragt.",

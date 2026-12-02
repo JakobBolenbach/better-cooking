@@ -7,6 +7,7 @@
 import { autoStores, readAutoSwitch, readTries, type AutoTries } from "./fetchAuto";
 import { currentCatalog, mergeRun, previousCatalog, worthWriting, type Merged, type StoreRun } from "./fetchMerge";
 import type { RegionConfirmations } from "./regionConfirmed";
+import { RequestGate } from "./requestGate";
 import { checkRegion, needsRegionCheck, regionTrusted } from "./fetchRegion";
 import { planStore, targetOf, wantedOf, type Target } from "./fetchPlan";
 import {
@@ -48,6 +49,8 @@ export interface FetchHost {
   confirmedRegions?: RegionConfirmations;
   /** The transport of the requests; the real one (`requestUrl`) when absent. */
   transport?: Transport;
+  /** Shared with the store search: only one of the two sends requests at a time. */
+  gate?: RequestGate;
 }
 
 export class PriceFetcher implements PricesApi {
@@ -63,7 +66,11 @@ export class PriceFetcher implements PricesApi {
   private closed = false;
   private active = new Map<string, PriceGet>();
 
-  constructor(private host: FetchHost) {}
+  private gate: RequestGate;
+
+  constructor(private host: FetchHost) {
+    this.gate = host.gate ?? new RequestGate();
+  }
 
   state(): FetchState {
     return this.current;
@@ -188,6 +195,8 @@ export class PriceFetcher implements PricesApi {
       return this.run(request);
     }
     if (this.starting || this.current.running) return;
+    const release = this.gate.acquire("fetch");
+    if (!release) return;
     this.starting = true;
     this.cancelled = false;
     const gets = new Map<string, PriceGet>();
@@ -237,6 +246,7 @@ export class PriceFetcher implements PricesApi {
       this.active = new Map();
       this.starting = false;
       if (shown) this.set({ running: false, stores: this.current.stores, entries });
+      release();
     }
   }
 
@@ -256,34 +266,24 @@ export class PriceFetcher implements PricesApi {
       const options = { force: ctx.force, choices: ctx.choices, store: store.name };
       let market = target.market;
       let plan = planStore(chain, currentCatalog(note, chain, market), ctx.wanted, today, options);
+      // After a cancel or a timeout of this chain nothing more is sent: no attempt is recorded for a store that was never asked.
+      if (get.ended() && (plan.offers || plan.wanted.length > 0)) return skipped(store.name, "cancelled");
       // The region is looked up only when offers are to be read, and not when this week's region is known (a fetch of this week, or a search).
       if (plan.offers && this.regionDue(chain, market, note, today)) {
-        const checked = await this.checkedMarket(store, chain, market, get, ctx);
-        if ("gone" in checked) {
-          const line = await this.commit(store, note, ctx, {
+        const checked = await this.checkedMarket(store, chain, market, get, ctx, today);
+        if ("entry" in checked) return checked.entry;
+        if ("failed" in checked || "gone" in checked) {
+          const failed = "failed" in checked ? checked.failed : checked.gone;
+          const entry = await this.commit(store, note, ctx, {
             chain,
             market: target.market,
             today,
             stamp,
-            offers: {
-              status: "error",
-              products: [],
-              urls: [],
-              note: "The market is not in the chain's list any more.",
-            },
+            offers: failed,
             wanted: [],
           });
-          return { ...line, skipped: "marketGone" };
+          return "gone" in checked && !entry.skipped ? { ...entry, skipped: "marketGone" } : entry;
         }
-        if ("failed" in checked)
-          return await this.commit(store, note, ctx, {
-            chain,
-            market: target.market,
-            today,
-            stamp,
-            offers: checked.failed,
-            wanted: [],
-          });
         market = checked.market;
         plan = planStore(chain, currentCatalog(note, chain, market), ctx.wanted, today, options);
       }
@@ -307,7 +307,7 @@ export class PriceFetcher implements PricesApi {
   private getOf(chain: ChainSource, ctx: RunContext): PriceGet {
     let get = ctx.gets.get(chain.id);
     if (!get) {
-      get = chainGet(chain, this.host.transport);
+      get = chainGet(chain, this.host.transport, this.gate.pace);
       ctx.gets.set(chain.id, get);
       if (this.cancelled) get.cancel();
     }
@@ -341,8 +341,9 @@ export class PriceFetcher implements PricesApi {
 
   /**
    * The market to fetch for. A Penny region is accepted only from the market list (src/fetchRegion.ts); another region there is used and
-   * written to the Stores note. `gone`: the market is not in the list any more, not fetched, the attempt is recorded (so the day rule also
-   * holds on other devices and the list is not read again today); `failed`: the list was refused or could not be read, recorded like a failed fetch.
+   * written to the Stores note, and the market is remembered as confirmed for the week (also when the fetch fails afterwards). `gone`: the
+   * market is not in the list (or its label has no postcode): recorded as the attempt, shown as "market not found, search again", and not
+   * looked up again today (`entry`: the same, already recorded). `failed`: the list was refused or could not be read, recorded like a failed fetch.
    */
   private async checkedMarket(
     store: StoreInfo,
@@ -350,13 +351,27 @@ export class PriceFetcher implements PricesApi {
     market: Market | null,
     get: PriceGet,
     ctx: RunContext,
-  ): Promise<{ market: Market | null } | { gone: true } | { failed: ChainOutcome }> {
+    today: string,
+  ): Promise<{ market: Market | null } | { entry: RunEntry } | { failed: ChainOutcome } | { gone: ChainOutcome }> {
     if (!market) return { market };
+    // Not in the list earlier today: the attempt is in the note, and the 4 MB list is not read again on every tap.
+    if (this.host.confirmedRegions?.isGone(market, today)) return { entry: skipped(store.name, "marketGone") };
     this.step(store.id, "offers");
     try {
       const r = await checkRegion(chain, market, this.listGet(chain, get, ctx));
-      if (r.kind === "unknown") return { gone: true };
+      if (r.kind === "unknown") {
+        this.host.confirmedRegions?.markGone(market, today);
+        return {
+          gone: {
+            status: "error",
+            products: [],
+            urls: get.stats().urls,
+            note: "The market is not in the chain's list any more.",
+          },
+        };
+      }
       const fresh = r.market;
+      this.host.confirmedRegions?.mark(fresh, today);
       if (r.kind === "changed" && fresh.region)
         await this.host.editStores?.({
           kind: "marketRegion",

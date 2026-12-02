@@ -79,6 +79,10 @@ const FAILED: Record<FailKind, { status: ChainStatus; note: string }> = {
   refused: { status: "error", note: "An address was not allowed." },
 };
 
+/** Did the part give rows to use: `ok` or `partial`? A refusal, a changed page, no connection and an error did not. */
+export const gaveRows = (o: ChainOutcome | undefined): o is ChainOutcome =>
+  o?.status === "ok" || o?.status === "partial";
+
 /** The outcome for an error thrown by `get` (or by a parser): only `partial` (limit, cancel) keeps rows, the chain adds the ones it has so far (types.ts, ChainOutcome). */
 export function failedOutcome(error: unknown, urls: string[]): ChainOutcome {
   if (error instanceof FetchFailure) {
@@ -98,7 +102,7 @@ export interface RunEntry {
   regular: number;
   /** The day of the prices that stay (ISO), for a refusal: "Prices of 30.11. are kept." */
   keptDay?: string;
-  /** The store was not fetched: its chain is not built (`unavailable`), it has no market yet or the market is not in the chain's list any more, the note in the way is not ours, or the run was cancelled before it. */
+  /** The store was not fetched: its chain is not built (`unavailable`), it has no market yet, its market is not in the chain's list any more, the note in the way is not ours, or the run was cancelled before it. */
   skipped?: "unavailable" | "noMarket" | "marketGone" | "foreign" | "cancelled";
 }
 

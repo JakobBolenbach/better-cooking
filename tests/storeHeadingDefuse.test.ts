@@ -1,7 +1,8 @@
 // Issue #293: store and market names are cleaned first and defused last (nothing is removed from a defused text), the title
 // regression of #290, and the one list of recipe fields to unescape.
 import { describe, expect, it } from "vitest";
-import { applyStoresEdit, storeHeading } from "../src/storesEdit";
+import { storeHeading } from "../src/storesCells";
+import { applyStoresEdit } from "../src/storesEdit";
 import { parseStoresNote, storeId } from "../src/storesNote";
 import { cleanStoreName } from "../src/shopping";
 import { cleanTitle } from "../src/lineEscape";

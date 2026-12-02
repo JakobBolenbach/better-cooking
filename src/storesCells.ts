@@ -1,13 +1,14 @@
 // Words, cells and numbers of the Stores note (issue #238, ADR 0012): labels and column headers in both languages (read both, write the note
 // language), table rows with escaped pipes, prices, distances, dates and the source with its "(app)" suffix. Pure, no Obsidian.
-// Used by src/storesNote.ts (reading) and src/storesEdit.ts (writing). Tested in tests/storesNote.test.ts.
+// Used by src/storesNote.ts (reading), src/storesEdit.ts and src/storesFound.ts (writing); `storeHeading` is here so those two need not import each other. Tested in tests/storesNote.test.ts.
 
 import { chainOf } from "./chains";
 import { parseDateInput } from "./dates";
 import { decimalSeparator } from "./i18n";
-import { unescapeLead, unescapeTicks } from "./lineEscape";
+import { cutText, defuseInline, unescapeLead, unescapeTicks } from "./lineEscape";
 import type { NoteLang } from "./noteFormat";
 import { defuse } from "./recipeNote";
+import { cleanStoreName } from "./shopping";
 import type { PriceSource } from "./shopPrices";
 
 export const COLUMNS = ["store", "item", "brand", "price", "amount", "from", "until", "seen", "source"] as const;
@@ -304,4 +305,23 @@ export function formatSource(source: string, appOnly: boolean, lang: NoteLang): 
   const known = SOURCES.find((s) => s === text);
   const written = known ? WRITTEN[lang][known] : cellText(text);
   return appOnly ? `${written} (app)`.trim() : written;
+}
+
+/** The most characters a store name has (`cleanStoreName`); a heading that is longer would be cut again by the reader. */
+const NAME_MAX = 40;
+
+/**
+ * A section name: `clean` is the name as the planner knows it (`cleanStoreName`: no `#`, `[`, `]`, at most 40 characters), `heading` is
+ * the same text written as a heading, defused last (#293). Nothing is changed after the defuse: a bracket removed from a defused text
+ * would glue what `defuseInline` keeps apart (`<[img …>` becomes a tag). The defuse can make the text longer, so the name is shortened
+ * until its heading fits the length the reader allows.
+ */
+export function storeHeading(s: string): { clean: string; heading: string } {
+  let clean = cleanStoreName(s);
+  let heading = defuseInline(clean);
+  while (clean && heading.length > NAME_MAX) {
+    clean = cutText(clean, clean.length - 1).trim();
+    heading = defuseInline(clean);
+  }
+  return { clean, heading };
 }

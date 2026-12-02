@@ -1,9 +1,10 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 vi.mock("obsidian", () => ({ requestUrl: vi.fn() }));
 
 import { FetchFailure, type ChainOutcome, type ChainSource } from "../src/chains/types";
 import { mergeRun } from "../src/fetchMerge";
+import { formatCatalog } from "../src/priceCatalogWrite";
 import { chainGet, runStore, type OffersRead } from "../src/fetchStoreRun";
 import type { StorePlan } from "../src/fetchPlan";
 import type { PriceGet, Transport } from "../src/priceFetch";
@@ -201,6 +202,7 @@ describe("runStore", () => {
     expect(r.regular).toBeUndefined();
     const m = mergeRun("", r);
     expect(m.catalog.offers).toHaveLength(1);
+    expect(m.catalog.header.fetched).toBeUndefined();
     expect(m.entry.outcome.status).not.toBe("offline");
   });
   it("no connection in the regular part keeps the offers as a gap", async () => {
@@ -227,5 +229,168 @@ describe("runStore", () => {
     const r = await go(c, { offers: true, wanted: [{ key: "milch", name: "Milch" }] });
     expect(r.regular?.status).toBe("partial");
     expect(mergeRun("", r).catalog.offers).toHaveLength(6);
+  });
+  describe("what a cut of the offers and a failure of the regular part do", () => {
+    const row = {
+      id: "o1",
+      title: "Milch",
+      price: 1,
+      sizeText: "1 l",
+      kind: "offer" as const,
+      from: "2026-11-30",
+      until: "2026-12-05",
+    };
+    const week = { from: "2026-11-30", until: "2026-12-05" };
+    const wanted = [{ key: "milch", name: "Milch" }];
+    /** Offers that read a page, survive its failure and return one row as `partial` (what Aldi Nord's preview does). */
+    const cutOffers = (regular: ChainSource["fetchRegular"], address = "https://www.aldi-nord.de/preview") =>
+      chain({
+        fetchOffers: async (_m, g) => {
+          try {
+            await g(address);
+          } catch (e) {
+            if (!(e instanceof FetchFailure)) throw e;
+          }
+          return { status: "partial", products: [row], urls: [], week };
+        },
+        fetchRegular: regular,
+      });
+    // The pause of one second between two requests to a host is the device's timer: here it fires at once.
+    beforeAll(() =>
+      vi.stubGlobal("window", {
+        setTimeout: (fn: () => void) => setTimeout(fn, 0),
+        clearTimeout: (id: number) => clearTimeout(id),
+      }),
+    );
+    afterAll(() => vi.unstubAllGlobals());
+    const asked = { n: 0 };
+    const regularOk: ChainSource["fetchRegular"] = async () => (asked.n++, okOutcome());
+
+    it("a 5xx on the preview keeps the offers and still asks for the regular prices", async () => {
+      asked.n = 0;
+      const down: Transport = async () => ({ status: 500, text: "", headers: {}, bytes: 0 });
+      const r = await go(cutOffers(regularOk), { offers: true, wanted }, down);
+      expect(r.offersCut).toBe(true);
+      expect(asked.n).toBe(1);
+      expect(r.regular?.status).toBe("ok");
+      const m = mergeRun("", r);
+      expect(m.catalog.offers).toHaveLength(1);
+      expect(m.catalog.header.fetched).toBeUndefined();
+    });
+    it("a spent byte budget of the offers does not stop the regular prices: they have a budget of their own", async () => {
+      asked.n = 0;
+      const c = chain({
+        fetchOffers: async (_m, g) => {
+          await g("https://www.aldi-nord.de/a");
+          try {
+            await g("https://www.aldi-nord.de/b");
+          } catch (e) {
+            if (!(e instanceof FetchFailure) || e.kind !== "limit") throw e;
+          }
+          return { status: "partial", products: [row], urls: [], week };
+        },
+        fetchRegular: async (_m, _w, g) => {
+          await g("https://www.aldi-nord.de/c");
+          return regularOk(null, [], g, "");
+        },
+      });
+      const big: Transport = async () => ({ status: 200, text: "x", headers: {}, bytes: 7 * 1024 * 1024 });
+      const r = await go(c, { offers: true, wanted }, big);
+      expect(r.offersCut).toBe(true);
+      expect(asked.n).toBe(1);
+      expect(r.regular?.status).toBe("ok");
+    });
+    it("a cancel or a timeout ends the whole run: no regular prices are asked for", async () => {
+      asked.n = 0;
+      const get = chainGet(cutOffers(regularOk), noPage);
+      get.cancel();
+      const r = await runStore(cutOffers(regularOk), null, { offers: true, wanted }, get, options);
+      expect(asked.n).toBe(0);
+      expect(r.regular).toBeUndefined();
+    });
+    it("a refusal, a changed page or an error in the regular part voids the offers too", async () => {
+      for (const [failure, status] of [
+        [new FetchFailure("blocked", "no"), "blocked"],
+        [new FetchFailure("tooLarge", "big"), "changed"],
+        [new Error("bug"), "error"],
+      ] as const) {
+        const c = chain({
+          fetchOffers: async () => ({
+            status: "ok",
+            products: Array.from({ length: 6 }, (_, n) => ({ ...row, id: `o${n}` })),
+            urls: [],
+            week,
+          }),
+          fetchRegular: async () => {
+            throw failure;
+          },
+        });
+        const r = await go(c, { offers: true, wanted });
+        const m = mergeRun("", r);
+        expect(m.catalog.offers).toHaveLength(0);
+        expect(m.entry.outcome.status).toBe(status);
+      }
+    });
+    it("no connection in the regular part of a forced run keeps the remembered misses", async () => {
+      const before = formatCatalog(
+        {
+          header: {
+            chain: "aldi-nord",
+            fetched: "2026-12-01T10:00",
+            week,
+            sources: [],
+            misses: [{ key: "milch", day: "2026-12-01" }],
+          },
+          offers: [],
+          regular: [],
+        },
+        "Test",
+        "en",
+      );
+      const c = chain({
+        fetchOffers: async () => ({
+          status: "ok",
+          products: Array.from({ length: 6 }, (_, n) => ({ ...row, id: `o${n}` })),
+          urls: [],
+          week,
+        }),
+        fetchRegular: async () => {
+          throw new FetchFailure("offline", "x");
+        },
+      });
+      const r = await go(c, { offers: true, wanted });
+      expect(r.regular?.status).toBe("partial");
+      expect(r.wanted).toEqual([]);
+      expect(mergeRun(before, r).catalog.header.misses).toEqual([{ key: "milch", day: "2026-12-01" }]);
+    });
+    it("a regular part without rows or misses (a spent request limit) keeps the remembered misses of a forced run", async () => {
+      const before = formatCatalog(
+        {
+          header: {
+            chain: "aldi-nord",
+            fetched: "2026-12-01T10:00",
+            week,
+            sources: [],
+            misses: [{ key: "milch", day: "2026-12-01" }],
+          },
+          offers: [],
+          regular: [],
+        },
+        "Test",
+        "en",
+      );
+      const c = chain({
+        fetchOffers: async () => ({
+          status: "ok",
+          products: Array.from({ length: 6 }, (_, n) => ({ ...row, id: `o${n}` })),
+          urls: [],
+          week,
+        }),
+        fetchRegular: async () => ({ status: "partial", products: [], misses: [], urls: [], note: "limit" }),
+      });
+      const r = await go(c, { offers: true, wanted });
+      expect(r.wanted).toEqual([]);
+      expect(mergeRun(before, r).catalog.header.misses).toEqual([{ key: "milch", day: "2026-12-01" }]);
+    });
   });
 });

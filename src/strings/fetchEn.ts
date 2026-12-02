@@ -16,7 +16,7 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
   fetchError: "{name}: something went wrong. The earlier prices are kept.",
   fetchUnavailable: "{name}: not available (prices by hand)",
   fetchNoMarket: "{name}: no market chosen yet",
-  fetchMarketGone: '{name}: market not found in the store list any more, use "Find stores"',
+  fetchMarketGone: "{name}: market not found in the chain's list any more, please search for it again",
   fetchForeign: "{name}: The note in the prices folder was not written by Better Cooking and stays as it is.",
   fetchCancelled: "{name}: cancelled",
   fetchButton: "Fetch prices",

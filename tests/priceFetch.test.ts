@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FetchFailure, type FetchResponse } from "../src/chains/types";
+import { createHostPace } from "../src/hostPace";
 import { checkAddress, createPriceGet, type Clock, type PriceFetchConfig, type Transport } from "../src/priceFetch";
 
 const HOSTS = ["www.aldi-nord.de", "other.example.com"];
@@ -251,6 +252,26 @@ describe("createPriceGet", () => {
     expect(s.calls.map((c) => c.url.slice(-1))).toEqual(["a"]);
   });
 
+  it("ended is true after a cancel or a timeout only, not after a spent byte budget or a lost connection", async () => {
+    const spent = setup(() => page("x".repeat(400)), { maxBytes: 100 });
+    await spent.get("https://www.aldi-nord.de/a");
+    await expect(spent.get("https://www.aldi-nord.de/b")).rejects.toMatchObject({ kind: "limit" });
+    expect(spent.ended()).toBe(false);
+    const down = setup(() => page("", 500));
+    await expect(down.get("https://www.aldi-nord.de/a")).rejects.toMatchObject({ kind: "offline" });
+    expect(down.ended()).toBe(false);
+    const hang = setup(() => new Promise<FetchResponse>(() => undefined), { timeoutMs: 5000 });
+    const done = expect(hang.get("https://www.aldi-nord.de/a")).rejects.toMatchObject({ kind: "timeout" });
+    await Promise.resolve();
+    await Promise.resolve();
+    hang.timers[0].fn();
+    await done;
+    expect(hang.ended()).toBe(true);
+    const cancelled = setup();
+    cancelled.cancel();
+    expect(cancelled.ended()).toBe(true);
+  });
+
   it("cancel ends a request in flight at once, without waiting for its answer", async () => {
     const s = setup(() => new Promise<FetchResponse>(() => undefined));
     const first = expect(s.get("https://www.aldi-nord.de/a")).rejects.toMatchObject({ kind: "cancelled" });
@@ -285,5 +306,47 @@ describe("createPriceGet", () => {
     expect(s.stats().requests).toBe(3);
     s.cancel();
     await expect(other("https://www.aldi-nord.de/f")).rejects.toMatchObject({ kind: "cancelled" });
+  });
+});
+
+describe("a pace shared between two PriceGets (store search and price fetch)", () => {
+  it("keeps the pause of a host across the hand-over from one run to the next", async () => {
+    const fc = fakeClock();
+    const pace = createHostPace();
+    const at: number[] = [];
+    const transport: Transport = async () => {
+      at.push(fc.clock.now());
+      return page();
+    };
+    const mk = () => createPriceGet({ hosts: HOSTS, maxBytes: 1_000_000 }, { transport, clock: fc.clock, pace });
+    await mk().get("https://www.aldi-nord.de/a");
+    await mk().get("https://www.aldi-nord.de/b");
+    expect(at[1] - at[0]).toBeGreaterThanOrEqual(1000);
+    // Without a shared pace the second one would not wait.
+    const lone = createPriceGet({ hosts: HOSTS, maxBytes: 1_000_000 }, { transport, clock: fc.clock });
+    await lone.get("https://www.aldi-nord.de/c");
+    expect(at[2] - at[1]).toBeLessThan(1000);
+  });
+  it("does not send a second request to a host while one that a cancel stopped waiting for still runs", async () => {
+    const fc = fakeClock();
+    const pace = createHostPace();
+    let finish: () => void = () => undefined;
+    const calls: string[] = [];
+    const transport: Transport = (url) => {
+      calls.push(url);
+      return calls.length === 1 ? new Promise((resolve) => (finish = () => resolve(page()))) : Promise.resolve(page());
+    };
+    const mk = () => createPriceGet({ hosts: HOSTS, maxBytes: 1_000_000 }, { transport, clock: fc.clock, pace });
+    const first = mk();
+    const pending = first.get("https://www.aldi-nord.de/a");
+    await Promise.resolve();
+    first.cancel();
+    await expect(pending).rejects.toMatchObject({ kind: "cancelled" });
+    const second = mk().get("https://www.aldi-nord.de/b");
+    await new Promise((r) => setTimeout(r, 5));
+    expect(calls).toEqual(["https://www.aldi-nord.de/a"]);
+    finish();
+    await second;
+    expect(calls).toHaveLength(2);
   });
 });

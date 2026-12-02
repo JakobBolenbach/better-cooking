@@ -15,6 +15,7 @@ import { PriceCatalogs } from "./priceCatalogService";
 import { PriceFetcher } from "./fetchPricesService";
 import { StoreFinder } from "./findStoresService";
 import { RegionConfirmations } from "./regionConfirmed";
+import { RequestGate } from "./requestGate";
 import { StoresNotes } from "./storesService";
 import { CardsService } from "./cardsService";
 import { Refetcher } from "./refetchService";
@@ -64,8 +65,10 @@ export default class BetterCookingPlugin extends Plugin {
   lists = new ListNotes(this);
   /** The fetched-prices notes of the stores (ADR 0012, src/priceCatalogService.ts). */
   priceCatalogs = new PriceCatalogs({ app: this.app, noteLang: () => this.noteLang(), lists: this.lists });
-  /** Markets whose region a search read from a chain's list in this session (memory only). */
-  private regions = new RegionConfirmations();
+  /** Markets whose region a search or a fetch read from a chain's list (on this device, local storage). */
+  private regions = new RegionConfirmations(localStore(this.app, LOCAL_KEYS.regionConfirmed));
+  /** Only one of the price fetch and the store search sends requests at a time. */
+  private gate = new RequestGate();
   /** "Fetch prices": the run over the stores with a chain, started only by the user's tap (ADR 0012). */
   priceFetch = new PriceFetcher({
     shoppingText: () => this.lists.readShoppingText(),
@@ -76,9 +79,10 @@ export default class BetterCookingPlugin extends Plugin {
     autoTries: localStore(this.app, LOCAL_KEYS.fetchAutoTries),
     editStores: (edit) => this.stores.edit(edit),
     confirmedRegions: this.regions,
+    gate: this.gate,
   });
   /** "Find stores": the search of the chains' store lists, started only by the user's "Search" (ADR 0012). */
-  storeFinder = new StoreFinder(undefined, this.regions);
+  storeFinder = new StoreFinder(undefined, this.regions, this.gate);
   stores = new StoresNotes({
     app: this.app,
     noteLang: () => this.noteLang(),
