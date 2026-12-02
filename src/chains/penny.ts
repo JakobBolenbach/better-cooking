@@ -4,7 +4,7 @@
 // gives the price without the app and the earlier price (pennyRest.ts). Next week's page is tried too: a 404 means "not published yet".
 // Penny publishes no regular prices; the struck-through earlier prices of offers are the only reference and come as `earlier`.
 // Sent to Penny: the market id is never sent; the selling region and the week are part of the address, the postcode never leaves the
-// device (the filter runs on the downloaded list). Pure parsers; the fetch is the injected `get`. Tests: tests/chains/penny.test.ts.
+// device (the filter runs on the downloaded list). Pure parsers; the fetch is the injected `get`. Tests: tests/chains/penny.test.ts, pennyFetch.test.ts.
 
 import { failedOutcome, implausibleShare } from "../fetchStatus";
 import { searchMarkets } from "../marketSearch";
