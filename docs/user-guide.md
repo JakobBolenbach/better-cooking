@@ -314,6 +314,7 @@ The recipe page shows the line in small type below the step. See [ADR 0009](adr/
 ## Shopping list
 
 - **Add:** on a recipe page tap **Add to shopping list**. The ingredients go onto the list for the servings you see, without equipment and without the ingredients you ticked off.
+- **Water is not added:** water (also hot or cold water) is never put on the list. Salt, pepper and oil are, and so is mineral water.
 - **Merged lines:** the same ingredient from several recipes becomes one line when the amounts can be added up: 500 g + 1 kg flour becomes 1.5 kg. Different products are never merged ("Dinkelmehl" is not "Weizenmehl"); when in doubt you get two lines. Details: [shopping-identity.md](shopping-identity.md).
 - **Per recipe:** tap a line that several recipes share to see **Needed for** with the amount per recipe. Removing a recipe from the list takes exactly its amount off where its share is known; where it is not (for example an item you changed by hand), the item stays with its full amount.
 - **Stores:** Settings → **Stores**, one line per store: `Market: flour, milk`. New items then go under a heading `## Market`. Words also match at the end of compounds ("Weizenmehl" goes where "Mehl" goes). Items you move under a store yourself go there next time.

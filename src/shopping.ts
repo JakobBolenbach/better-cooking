@@ -8,8 +8,9 @@ import { formatQuantity, ingredientName, readNumber, roundBase, splitQuantity } 
 import { baseUnit as base, unitFor } from "./units";
 import { isEquipment } from "./cooking";
 import { indentOf } from "./hanging";
+import { isWater } from "./water";
 import { isContainer, sameSize, sizeOf, splitWithSize } from "./containerSize";
-import { kindsOf, nameRank, pluralName, plainName, sameIngredient } from "./ingredientKey";
+import { alternativesOf, kindsOf, nameRank, pluralName, plainName, sameIngredient } from "./ingredientKey";
 import type { IngredientGroup } from "./types";
 
 export interface Item {
@@ -51,7 +52,10 @@ export function itemsFromRecipe(
   groups.forEach((g, gi) => {
     if (isEquipment(g.title)) return;
     g.ingredients.forEach((line, zi) => {
-      if (!skip.includes(`${gi}-${zi}`)) out.push(itemFromLine(line, title, factor));
+      if (skip.includes(`${gi}-${zi}`)) return;
+      const item = itemFromLine(line, title, factor);
+      // Water comes from the tap: never on the list.
+      if (!isWater(item.name)) out.push(item);
     });
   });
   return out;
@@ -76,6 +80,9 @@ export function itemFromLine(line: string, recipe: string | undefined, factor = 
   // Kinds after a comma or in brackets ("Zucker, braun", "Milch (3,5 %)") are part of the ingredient.
   const kinds = kindsOf(q.rest);
   let name = kinds ? `${base}, ${kinds}` : base;
+  // "..., ersatzweise normale Walnusskerne" is no kind, but the buyer may take it: it stays on the line in brackets, the identity ignores it.
+  const alternatives = alternativesOf(q.rest);
+  if (alternatives.length) name += ` (${alternatives.join("; ")})`;
   if (q.size) name += ` (${q.size})`;
   let unit = q.amount !== undefined ? q.unit : undefined;
   const compound = q.amount !== undefined && !unit && !kinds ? COMPOUND_UNIT.exec(name) : null;

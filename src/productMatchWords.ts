@@ -56,6 +56,8 @@ export const NEUTRAL_WORDS = [
   ],
   ...["fettarm", "fettarme", "fettarmer", "fettarmen", "gemischt", "gemischte", "gemischtes", "gemischter", "haltbar"],
   ...["haltbare", "haltbarer", "haltbaren", "mager", "magere", "naturrein"],
+  // "ersatzweise normale Walnusskerne": "normal" says nothing about the product.
+  ...["normal", "normale", "normaler", "normales", "normalen", "gewöhnlich", "gewöhnliche", "gewöhnlicher"],
 ];
 
 /** Flavours and additions of a title ("Tomatensauce Basilikum"): they may move the title to another aisle without changing the product. */
@@ -84,7 +86,7 @@ export const PROCESSED_WORDS = [
   ...["gefroren", "frozen", "chips", "pulver", "saft", "mark", "brot", "suppe", "sauce", "soße", "püree", "mus"],
   ...["konfitüre", "marmelade", "aufstrich", "riegel", "kuchen", "ketchup", "paste", "drink", "brühe", "fond"],
   ...["extrakt", "essig", "sirup", "gewürz", "gewürzmischung", "dressing", "cracker", "kekse", "ringe", "powder"],
-  ...["stückig", "geschält", "geschälte", "gekocht", "gegart", "brei", "flocken"],
+  ...["stückig", "geschält", "geschälte", "gekocht", "gegart", "brei", "flocken", "shot", "shots"],
   // A kind or state word that only the product has makes another product ("Saure Sahne", "Kondensmilch"); shared with cook-from-home.
   ...PRODUCT_FORM_WORDS,
   ...KIND_CHANGER_WORDS,
@@ -125,7 +127,7 @@ export const SHORT_SORTS: [string, string[]][] = [
  * Beginnings of a compound that change the product but keep the head word ("Röstzwiebeln", "Backzucker", "Trockenhefe"): rejected
  * unless the item has the same beginning.
  */
-export const PROCESSED_PREFIXES = ["röst", "back", "würz", "trocken", "räucher", "tiefkühl", "gefrier"];
+export const PROCESSED_PREFIXES = ["röst", "back", "würz", "gewürz", "trocken", "räucher", "tiefkühl", "gefrier"];
 
 /**
  * Beginnings of a compound that make a different thing of the head word ("Hafermilch" is no milk, "Erdnussbutter" no butter): rejected
@@ -160,3 +162,37 @@ export const KIND_WORDS = [
 
 /** Leading ALL-CAPS words of a title that are no brand ("TK Zwiebelringe"). */
 export const CAPS_KEEP = ["TK", "BIO", "XXL", "XL"];
+
+/**
+ * Parts of a word that make a product no food: a title with one of them never meets a food item (the sitemap of a discounter also lists
+ * "Geschirrspülsalz", "Duschgel Zitrone"; "Salz" and "Zitrone" would reach them). An item that has the part itself is exempt (a hand-written
+ * "Spülmittel"). Folded like `normalize`: no umlauts, "ue" for "ü".
+ */
+export const NON_FOOD_PARTS = [
+  ...["geschirrspül", "spülmittel", "spülmaschine", "duschgel", "duschbad", "shampoo", "waschmittel", "weichspül"],
+  ...["reiniger", "entkalker", "seife", "deodorant", "zahnpasta", "zahncreme", "zahnbürste", "mundspül", "haarspray"],
+  ...["haarfarbe", "rasier", "windel", "feuchttuch", "katzenfutter", "hundefutter", "tierfutter", "katzenstreu"],
+  ...["toilettenpapier", "taschentuch", "putzmittel", "lufterfrischer", "raumduft", "waschpulver", "mühle"],
+];
+
+/** Sorts of an item that only the matcher knows (cook-from-home keeps its own `SORTS`): "Milchreis" is no "Reis", "Basmatireis" is. */
+export const MATCH_SORTS: [string, string[]][] = [
+  [
+    "Reis",
+    [
+      "basmati",
+      "jasmin",
+      "langkorn",
+      "rundkorn",
+      "natur",
+      "vollkorn",
+      "parboiled",
+      "risotto",
+      "duft",
+      "sushi",
+      "arborio",
+      "carnaroli",
+      "thai",
+    ],
+  ],
+];

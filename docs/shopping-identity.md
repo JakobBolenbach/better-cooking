@@ -11,7 +11,22 @@ The rule of thumb: different products must never fall together. When in doubt, t
 - Written plurals and endings (also declined kinds and participles: "rote Zwiebel" = "Zwiebel, rot", "gemahlener Zimt" = "Zimt, gemahlen"; but gemahlen is not ganz): "Ei(er)", Tomate/Tomaten, Zwiebel/Zwiebeln, Ei/Eier, Haselnuss/Haselnüsse, egg/eggs, tomato/tomatoes; umlauts and "ß" are folded.
 - Hyphens inside a word: "Dinkel-Vollkornmehl" is "Dinkelvollkornmehl".
 - The spelling of fat levels ("3,5 %", "3.5%") and the word "Fett" next to it, and of flour types: "Type 405", "Typ 405", "T405", "Mehl 405".
-- A use after "zum", "zur", "für", "nach", "to", "for", "as", "plus": "Salz nach Geschmack" is "Salz". "von", "vom" and "aus" are not a use but part of the ingredient ("Saft von Zitronen", "Hackfleisch vom Rind", "Mehl aus Dinkel").
+- A use after "zum", "zur", "für", "nach", "pro", "per", "je", "to", "for", "as", "plus": "Salz nach Geschmack" is "Salz", "Wasser pro Nudeln" is "Wasser". "von", "vom" and "aus" are not a use but part of the ingredient ("Saft von Zitronen", "Hackfleisch vom Rind", "Mehl aus Dinkel").
+
+## What is no kind of the ingredient
+
+A comma part or a bracket can say something that is not part of what is bought. These never become part of the name or the key (`split` and `countedTail` in `src/ingredientKey.ts`):
+
+- **Where it comes from:** a preposition with an article, or alone when the container word fell away as a unit, and everything behind it: "Geflügelfond, aus dem Glas" is "Geflügelfond", "Tomaten (aus der Dose)" is "Tomaten", "Gurken, im Glas" is "Gurken", "stock, from a jar" is "stock". "Hackfleisch, vom Rind" and "Mehl, aus Dinkel" stay kinds (no article).
+- **An example:** "z. B.", "z.B.", "zB", "e.g.", "such as", "zum Beispiel", "for example", "statt", "instead of": "Nudeln (z. B. Pappardelle)" is "Nudeln".
+- **An alternative:** "ersatzweise", "alternativ", "wahlweise", "alternatively": "schwarze Walnusskerne, ersatzweise normale Walnusskerne" is "schwarze Walnusskerne" for the identity. The alternative stays on the list line in brackets, `- [ ] 50 g schwarze Walnusskerne (ersatzweise normale Walnusskerne)`, so the shopper sees it and the price search can try it after the main name (src/buyName.ts). A part with "oder"/"or" is dropped as before.
+- **A ratio:** "pro", "per" and "je" are use words, see above.
+
+What changes for lines already on the list: nothing is rewritten. The plan reads every line with today's rules, so "200 ml Geflügelfond, aus dem" (written before) and a new "300 ml Geflügelfond" have the same key and are priced as one need of 500 ml; on the list itself a new line merges into the old one by the same key, adds the amounts and keeps the old text of the name. A line whose key changed and that no new line meets stays as it is.
+
+## Water is not bought
+
+Water (Wasser, Leitungswasser, Trinkwasser, heißes/kaltes/lauwarmes/kochendes Wasser, Salzwasser, water, hot/cold/tap water) never goes onto the shopping list when a recipe is added and is not part of the plan, also on a list written before (the line stays on the list, it is only not planned). Mineral water, coconut water and tonic water are products and stay. Salt, pepper and oil are not water and stay on the list (`src/water.ts`).
 
 ## Kitchen work and product words
 
@@ -52,6 +67,14 @@ A can, jar or pack comes with a size, and cans of different sizes are not one mo
 - "14 oz" and "14-ounce" are written differently and stay two lines (two lines are better than one wrong line).
 
 Other units keep their bracket as before ("1 stick (113 g) butter" is `1 stick butter`; the bracket does not hide the unit). Lines that were on the list before this rule ("1 crushed tomatoes", "2 Dosen Tomaten, à") are not rewritten; adding the recipe again can give a second line next to them.
+
+## The name to buy by
+
+The list name is the identity; a store sells things under plainer names. For the price search and the product match the list name is turned into a buy name (`src/buyName.ts`):
+
+- **Preparation is optional:** gemahlen, ground, gerieben, gehackt and the other kitchen words ("frisch gemahlener Pfeffer", "geriebene Muskatnuss") are no word a product must have. A product with the word scores a little higher ("Pfeffer gemahlen" before "Schwarzer Pfeffer"), a product without it still meets the item. The identity does not change: "geriebene Muskatnuss" and "Muskatnuss" are still two list lines. Words that make another product stay required: getrocknet, geschält, TK, crushed, sliced ("getrocknete Petersilie" is not "Petersilie").
+- **Alternatives are tried in order:** the main name first, then "ersatzweise ..." and "X oder Y". The alternative is searched only when the main name found no product with a price.
+- **Misses are remembered per buy name:** a "not found" of the last 30 days is stored under the key of the buy name and its alternatives, so a miss recorded for the name the list wrote does not block the plainer name.
 
 ## Synonyms
 

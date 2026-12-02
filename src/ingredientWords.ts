@@ -54,11 +54,30 @@ export const PACKAGING_WORDS = [
 /** Words that lead a size in brackets ("(à 400 g)", "(je 400 g)", "(each 14 oz)", "(ca. 400 g)"): not part of the size. */
 export const SIZE_LEAD_WORDS = ["à", "je", "each", "ca", "about"];
 
+/** Words that start an example, not a kind of the ingredient ("Nudeln, z. B. Pappardelle", "pasta such as penne"): dropped for the identity and the buy name. */
+export const EXAMPLE_WORDS = [
+  "statt",
+  "z. B.",
+  "zB",
+  "z.B.",
+  "e.g.",
+  "such as",
+  "zum Beispiel",
+  "for example",
+  "instead of",
+];
+
+/** Words that start an alternative the buyer may take instead ("..., ersatzweise normale Walnusskerne"): not part of the identity, kept for the buy name. */
+export const ALTERNATIVE_WORDS = ["ersatzweise", "alternativ", "wahlweise", "alternatively"];
+
+/** Articles after a preposition that make it a container or a source ("aus dem Glas", "from a jar"), see `countedTail` in src/ingredientKey.ts. */
+export const ARTICLE_WORDS = ["dem", "der", "den", "des", "einem", "einer", "einen", "eines", "the", "a", "an"];
+
 /** A percent value with the word "Fett" behind it ("3,5 % Fett"): it belongs to the fat level, not to a word of the name. */
 export const FAT_PERCENT = /\d+(?:[.,]\d+)?\s*%(?:\s*fett)?/giu;
 
 /** From the first of these words on, a text is a use, not part of the ingredient: "Salz nach Geschmack", "oil for frying". "von" and "aus" are not here: "Saft von Orangen". */
-export const USE_WORDS = ["zum", "zur", "zu", "für", "fürs", "nach", "to", "for", "as", "plus"];
+export const USE_WORDS = ["zum", "zur", "zu", "für", "fürs", "nach", "to", "for", "as", "plus", "pro", "per", "je"];
 
 /** Where the name of an ingredient ends ("Tomaten aus der Dose", "tomatoes in juice", "Thunfisch in Öl"). */
 export const PREPOSITIONS = ["aus", "von", "vom", "mit", "im", "für", "zum", "zur", "of", "from", "with", "for", "in"];
@@ -119,6 +138,36 @@ export const WORK_WORDS = ["geschält", "gepellt", "gewürfelt", "frisch", "peel
 
 /** Crushing is kitchen work only for garlic ("zerdrückt" and "gepresst" are kitchen words anywhere). */
 export const CRUSH_WORDS = ["zerstoßen", "crushed"];
+
+/** Preparation of a bought thing that does not tell products apart for a search: optional in the buy name (src/buyName.ts). */
+export const GROUND_WORDS = ["gemahlen", "ground"];
+
+/** Water in a recipe: never bought, so never on the shopping list or in the plan (src/water.ts). Mineral water is a product and not here. */
+export const WATER_NAMES = [
+  "Wasser",
+  "Leitungswasser",
+  "Trinkwasser",
+  "Eiswasser",
+  "Salzwasser",
+  "Kochwasser",
+  "water",
+];
+
+/** Salt, pepper, water and cooking oil, as whole names: counted as at home by cook-from-home. */
+export const BASIC_NAMES = [
+  ...["Salz", "Meersalz", "Jodsalz", "Pfeffer", "Öl", "Olivenöl", "Rapsöl", "Sonnenblumenöl"],
+  ...["Pflanzenöl", "Speiseöl", "neutrales Öl", "salt", "sea salt", "kosher salt", "pepper", "black pepper"],
+  ...["white pepper", "oil", "olive oil", "vegetable oil", "neutral oil", "canola oil", "sunflower oil"],
+  "cooking oil",
+  ...WATER_NAMES,
+];
+
+/** Words that may stand with a basic ("schwarzer Pfeffer", "lauwarmes Wasser", "tap water"). */
+export const BASIC_WITH = [
+  ...["schwarz", "weiß", "frisch", "gemahlen", "grob", "fein", "lauwarm", "warm", "kalt", "heiß", "extra", "vergine"],
+  ...["nativ", "black", "white", "ground", "freshly", "fresh", "coarse", "fine", "lukewarm", "cold", "hot", "virgin"],
+  ...["kochend", "eiskalt", "gefiltert", "boiling", "filtered", "tap"],
+];
 
 /** Words that appear in almost every step and do not mean an ingredient. */
 export const STEP_STOP_WORDS = new Set([

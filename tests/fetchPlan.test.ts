@@ -118,10 +118,10 @@ describe("regular prices that are due", () => {
     { key: "zwiebeln", name: "Zwiebeln" },
   ]);
   it("takes each key once", () => {
-    expect(items.map((i) => i.key)).toEqual(["zwiebeln", "milch"]);
+    expect(items.map((i) => i.key)).toEqual(["zwiebel", "milch"]);
   });
   it("everything is due without a note", () => {
-    expect(dueItems(items, undefined, "2026-12-02").map((i) => i.key)).toEqual(["zwiebeln", "milch"]);
+    expect(dueItems(items, undefined, "2026-12-02").map((i) => i.key)).toEqual(["zwiebel", "milch"]);
   });
   it("a fresh regular row for the item makes it not due", () => {
     const c = { header: header(), regular: [row("Zwiebeln rot", "2026-11-20")] };
@@ -130,22 +130,22 @@ describe("regular prices that are due", () => {
   it("a row older than 30 days is due again, and its page is read first", () => {
     const c = { header: header(), regular: [row("Zwiebeln rot", "2026-10-20")] };
     const due = dueItems(items, c, "2026-12-02");
-    expect(due[0]).toMatchObject({ key: "zwiebeln", pages: ["/p/zwiebeln-rot"] });
+    expect(due[0]).toMatchObject({ key: "zwiebel", pages: ["/p/zwiebeln-rot"] });
   });
   it("an earlier row never makes an item fresh and gives no page", () => {
     const c = { header: header(), regular: [row("Zwiebeln rot", "2026-12-01", { kind: "earlier", page: "" })] };
     const due = dueItems(items, c, "2026-12-02");
-    expect(due.map((i) => i.key)).toContain("zwiebeln");
-    expect(due.find((i) => i.key === "zwiebeln")?.pages).toBeUndefined();
+    expect(due.map((i) => i.key)).toContain("zwiebel");
+    expect(due.find((i) => i.key === "zwiebel")?.pages).toBeUndefined();
   });
   it("a row of a product that does not fit the item is no row of it", () => {
     const c = { header: header(), regular: [row("Röstzwiebeln", "2026-12-01")] };
-    expect(dueItems(items, c, "2026-12-02").map((i) => i.key)).toContain("zwiebeln");
+    expect(dueItems(items, c, "2026-12-02").map((i) => i.key)).toContain("zwiebel");
   });
   it("a miss of the last 30 days is not asked again; an older one is", () => {
     const miss = (day: string) => ({ header: header({ misses: [{ key: "milch", day }] }), regular: [] });
-    expect(dueItems(items, miss("2026-11-20"), "2026-12-02").map((i) => i.key)).toEqual(["zwiebeln"]);
-    expect(dueItems(items, miss("2026-10-20"), "2026-12-02").map((i) => i.key)).toEqual(["zwiebeln", "milch"]);
+    expect(dueItems(items, miss("2026-11-20"), "2026-12-02").map((i) => i.key)).toEqual(["zwiebel"]);
+    expect(dueItems(items, miss("2026-10-20"), "2026-12-02").map((i) => i.key)).toEqual(["zwiebel", "milch"]);
   });
   it("at most three pages per item", () => {
     const rows = ["a", "b", "c", "d", "e"].map((s) => row(`Zwiebeln ${s}`, "2026-01-01", { id: s }));
@@ -159,7 +159,7 @@ describe("regular prices that are due", () => {
     ];
     for (const choice of ["no", "ai-no"] as const) {
       const due = dueItems(items, c, "2026-12-02", { choices: no(choice), store: "Aldi" });
-      expect(due.find((i) => i.key === "zwiebeln")).toEqual({ key: "zwiebeln", name: "Zwiebeln" });
+      expect(due.find((i) => i.key === "zwiebel")).toEqual({ key: "zwiebel", name: "Zwiebeln", listName: "Zwiebeln" });
     }
     const other = dueItems(items, c, "2026-12-02", { choices: no("no", "Penny"), store: "Aldi" });
     expect(other.map((i) => i.key)).toEqual(["milch"]);
@@ -171,7 +171,7 @@ describe("regular prices that are due", () => {
       header: header({ misses: [{ key: "milch", day: "2026-12-01" }] }),
       regular: [row("Zwiebeln rot", "2026-12-01")],
     };
-    expect(dueItems(items, c, "2026-12-02", { force: true }).map((i) => i.key)).toEqual(["zwiebeln", "milch"]);
+    expect(dueItems(items, c, "2026-12-02", { force: true }).map((i) => i.key)).toEqual(["zwiebel", "milch"]);
   });
 });
 

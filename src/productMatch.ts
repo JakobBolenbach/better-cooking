@@ -23,6 +23,7 @@
 // Pure, no Obsidian, no network. The list's amount is not needed except its unit. Tested in tests/productMatch.test.ts.
 
 import { aisleOf, type AisleId } from "./aisles";
+import { isOptionalStem, optionalBonus } from "./buyName";
 import { ingredientKey, ingredientKeyUncached } from "./ingredientKey";
 import { normalize, SORTS, tail } from "./ingredientWords";
 import { baseUnit } from "./units";
@@ -33,7 +34,9 @@ import {
   KIND_STEMS,
   KIND_WORDS,
   MARKETING_WORDS,
+  MATCH_SORTS,
   NEUTRAL_WORDS,
+  NON_FOOD_PARTS,
   PROCESSED_PREFIXES,
   PROCESSED_WORDS,
   SHORT_SORTS,
@@ -76,6 +79,8 @@ const BAND = EXTRA_COST;
 const COMPOUND_COST = 8;
 const FIT_BONUS = 10;
 const PIECE_BONUS = 3;
+/** A product that has a preparation word of the item ("gemahlen") scores a little higher; it never makes up for a missing word. */
+const OPTIONAL_BONUS = 4;
 
 /** The words of a catalog are thousands of different ones: they get a memo of their own, the shared ingredientKey cache stays for the list. */
 const CANON = new Map<string, string>();
@@ -104,7 +109,11 @@ const STEMS = KIND_STEMS.map(normalize);
 const DIFFERENT = DIFFERENT_PARTS.map(normalize);
 const SHORT = SHORT_SORTS.map(([head, firsts]) => ({ head: tail(ingredientKey(head)), firsts: firsts.map(normalize) }));
 /** Items whose compounds are a positive list: only "Weizenmehl" is "Mehl", never "Dinkelmehl", "Paniermehl" or "Traubenzucker". */
-const SORT_HEADS = SORTS.map(([head, firsts]) => ({ head: tail(ingredientKey(head)), firsts: firsts.map(normalize) }));
+const SORT_HEADS = [...SORTS, ...MATCH_SORTS].map(([head, firsts]) => ({
+  head: tail(ingredientKey(head)),
+  firsts: firsts.map(normalize),
+}));
+const NON_FOOD = NON_FOOD_PARTS.map(normalize);
 const KINDS = new Set(KIND_WORDS.map((w) => tail(ingredientKey(w) || normalize(w))));
 /** A kind word as a product writes it ("rote", "Roter", "Weißes": the key form or with the ending of a declined adjective). */
 const isKind = (key: string): boolean => KINDS.has(key) || (/(er|es|em)$/.test(key) && KINDS.has(key.slice(0, -2)));
@@ -144,6 +153,8 @@ export interface PreparedProduct {
   /** Words of two neighbours written together ("h" and "milch" make "hmilch"), for the word rule only. */
   joined: { key: string; at: number }[];
   numbers: string[];
+  /** A word of the title makes it no food (`NON_FOOD_PARTS`): no food item meets it. */
+  nonFood: boolean;
   /** The pack the amount kind is read from. */
   amount?: string;
 }
@@ -172,6 +183,7 @@ export function prepareProduct(p: MatchProduct): PreparedProduct {
     words,
     joined: joined.filter((j) => j.key),
     numbers: numbersOf(title),
+    nonFood: words.some((w) => NON_FOOD.some((x) => w.raw.includes(x))),
     amount: p.amount ?? titleAmount(title),
   };
 }
@@ -179,6 +191,8 @@ export function prepareProduct(p: MatchProduct): PreparedProduct {
 export interface PreparedItem {
   /** The key words, endings cut: numbers and size words are no words of the item. */
   words: string[];
+  /** Preparation words of the buy name ("gemahlen", "gerieben"): a product may have them (a bonus), it need not (src/buyName.ts). */
+  optional: string[];
   /** The words that name a kind ("rot"): the product must have the very word. */
   kinds: Set<string>;
   numbers: string[];
@@ -186,16 +200,24 @@ export interface PreparedItem {
   unit?: string;
 }
 
-/** A list item (its name as written, or its key) ready to be matched; `unit` is the unit of its line, it decides the aisle of a "1 Dose". */
+/**
+ * A list item (its name as written, or its key) ready to be matched; `unit` is the unit of its line, it decides the aisle of a "1 Dose".
+ * Only the main name is read: an alternative ("... oder Margarine") is another call (src/buyName.ts). Preparation words are optional.
+ */
 export function prepareItem(name: string, unit?: string): PreparedItem {
-  const plain = name.replace(NUMBERS, " ").replace(/\bfett\b/giu, " ");
-  const words = ingredientKey(plain)
+  const head = name.split(/\s(?:oder|or)\s/iu)[0];
+  const plain = head.replace(NUMBERS, " ").replace(/\bfett\b/giu, " ");
+  const all = ingredientKey(plain)
     .split(" ")
     .filter((w) => w && !/\d/.test(w) && !SIZE.has(w) && !MARKETING.has(w))
     .map(tail)
     .filter(Boolean);
+  const required = all.filter((w) => !isOptionalStem(w));
+  // An item that is nothing but preparation ("gehackt") keeps it as its word.
+  const words = required.length ? required : all;
+  const optional = required.length ? all.filter(isOptionalStem) : [];
   const kinds = new Set(words.filter((w) => KINDS.has(w)));
-  return { words, kinds, numbers: numbersOf(name), aisle: aisleOf(name, unit), unit };
+  return { words, optional, kinds, numbers: numbersOf(head), aisle: aisleOf(name, unit), unit };
 }
 
 /** The word of the item meets the word of the product: equal, or the product word ends with it behind a stem of 4 letters or more. */
@@ -231,9 +253,11 @@ const itemHas = (item: PreparedItem, part: string, how: "start" | "end"): boolea
 
 /** Does a guard reject the product: a processed form the item does not have, or numbers the title lacks (for any word of the title). */
 function rejected(item: PreparedItem, p: PreparedProduct): boolean {
+  if (p.nonFood && !item.words.some((w) => NON_FOOD.some((x) => w.includes(x)))) return true;
   for (const { key } of p.words) {
     const exempt =
-      (FROZEN.has(key) && item.aisle === "frozen") || item.words.some((w) => w.startsWith(key) || w.endsWith(key));
+      (FROZEN.has(key) && item.aisle === "frozen") ||
+      [...item.words, ...item.optional].some((w) => w.startsWith(key) || w.endsWith(key));
     if (PROCESSED.has(key) && !exempt) return true;
   }
   return !item.numbers.every((n) => p.numbers.includes(n));
@@ -303,7 +327,8 @@ export function scoreProduct(item: PreparedItem, p: PreparedProduct): number | n
   const used = new Set<number>();
   const cost = wordCost(item, p, used);
   if (cost === null || rejectedBeginning(item, p, used) || !aisleFits(item, p)) return null;
-  const score = 100 - cost - (p.words.length - used.size) * EXTRA_COST + fitBonus(item, p);
+  const bonus = optionalBonus(item.optional, p.words, used, OPTIONAL_BONUS);
+  const score = 100 - cost - (p.words.length - used.size) * EXTRA_COST + fitBonus(item, p) + bonus;
   return score >= MIN_SCORE ? score : null;
 }
 

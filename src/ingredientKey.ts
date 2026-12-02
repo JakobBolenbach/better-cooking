@@ -5,8 +5,12 @@
 
 import {
   ADVERB_WORDS,
+  ALTERNATIVE_WORDS,
+  ARTICLE_WORDS,
+  EXAMPLE_WORDS,
   KITCHEN_WORDS,
   NOISE_WORDS,
+  PREPOSITIONS,
   PRODUCT_WORDS,
   SIZE_LEAD_WORDS,
   CRUSH_WORDS,
@@ -26,6 +30,8 @@ const ADVERBS = words(...ADVERB_WORDS);
 const TAIL = words(...USE_WORDS);
 const WORK = words(...WORK_WORDS);
 const CRUSH = words(...CRUSH_WORDS);
+const PREPOSITION = words(...PREPOSITIONS);
+const ARTICLES = words(...ARTICLE_WORDS);
 
 /** Only after a comma or in brackets: units of an amount ("(1 stick)", "(ca. 4 Tassen)"), size and function words. */
 export const UNIT_WORDS = words(
@@ -151,8 +157,21 @@ function plainWords(text: string): string[] {
   return out;
 }
 
-/** Brackets and comma parts apart from the main part; a part with "oder"/"or" (a substitute) is dropped. */
-function split(name: string): { main: string; tail: string } {
+const marker = (list: string[]) =>
+  new RegExp(
+    `(?:^|\\s)(?:${list.map((w) => w.replace(/[.]/g, "\\.").replace(/ /g, "\\s*")).join("|")})(?=\\s|$)`,
+    "iu",
+  );
+const ALTERNATIVE = marker(ALTERNATIVE_WORDS);
+const EXAMPLE = marker(EXAMPLE_WORDS);
+const OR = /(?:^|\s)(?:oder|or)(?:\s|$)/iu;
+
+/**
+ * Brackets and comma parts apart from the main part. A part that offers something else is not a kind: with "oder"/"or" (a
+ * substitute) or an example marker ("z. B.", "e.g.", "statt") it is dropped; one with "ersatzweise", "alternativ", "wahlweise" is
+ * left out of the identity too but returned in `alternatives`, as written, for the buy name.
+ */
+function split(name: string): { main: string; tail: string; alternatives: string[] } {
   const segments: string[] = [];
   const written = /^(?:er|en|n|e|s)$/u;
   const noBrackets = name.replace(/\(([^)]*)\)/g, (_m, inner: string) => {
@@ -164,11 +183,20 @@ function split(name: string): { main: string; tail: string } {
   // A comma inside a number ("3,5 %") is not a comma tail; every other comma starts a part of its own.
   const i = noBrackets.search(/,(?!\d)/);
   if (i >= 0) segments.push(...noBrackets.slice(i + 1).split(/,(?!\d)/));
+  const alternatives = segments.filter((s) => ALTERNATIVE.test(s)).map((s) => s.trim());
   return {
     main: i >= 0 ? noBrackets.slice(0, i) : noBrackets,
-    tail: segments.filter((s) => !/(?:^|\s)(?:oder|or)(?:\s|$)/iu.test(s)).join(" "),
+    tail: segments.filter((s) => !OR.test(s) && !EXAMPLE.test(s) && !ALTERNATIVE.test(s)).join(" "),
+    alternatives,
   };
 }
+
+/** The alternatives a text offers ("..., ersatzweise normale Walnusskerne", "(wahlweise Pinienkerne)"), as written with their marker. */
+export const alternativesOf = (text: string): string[] => split(text).alternatives;
+
+/** An alternative without its marker word: "ersatzweise normale Walnusskerne" → "normale Walnusskerne". */
+export const withoutMarker = (alternative: string): string =>
+  alternative.replace(new RegExp(ALTERNATIVE.source, "iu"), " ").replace(/\s+/g, " ").trim();
 
 /** Preparation phrases after a comma or in brackets ("in Scheiben", "in slices") are ignored there. */
 const IN_PIECES =
@@ -179,11 +207,11 @@ const IN_PIECES =
  * (but percent values, and flour types unless a unit follows), cut at a use word.
  */
 function countedTail(tail: string, flour: boolean, kind?: Kind): string[] {
-  const out: string[] = [];
   const pattern = `\\d+(?:[.,]\\d+)?\\s*%(?:\\s*fett)?|\\b(?:type|typ|t)\\s*(?:${TYPES})\\b|[\\p{L}\\p{N}-]+`;
   const found = tail.replace(IN_PIECES, " ").match(new RegExp(pattern, "giu")) ?? [];
   const plain = found.map((raw) => plainWords(raw).join(" "));
   const use = plain.findIndex((w) => TAIL.has(w));
+  const counted: { raw: string; at: number }[] = [];
   found.forEach((raw, i) => {
     const w = plain[i];
     // After a use word nothing counts any more.
@@ -192,10 +220,22 @@ function countedTail(tail: string, flour: boolean, kind?: Kind): string[] {
     if (/^\d+$/u.test(w)) {
       // "Weizenmehl (405)": a flour type right behind flour, unless a unit follows ("(250 g)").
       const type = new RegExp(`^(?:${TYPES})$`, "u").test(w) && !UNIT_WORDS.has(plain[i + 1] ?? "");
-      if (flour && type) out.push(`Type ${w}`);
-    } else out.push(raw);
+      if (flour && type) counted.push({ raw: `Type ${w}`, at: i });
+    } else counted.push({ raw, at: i });
   });
-  return out;
+  return cutAtContainer(counted, plain);
+}
+
+/**
+ * "aus dem Glas", "aus der Dose", "from a jar": a preposition with an article (or alone, when the container word fell away as
+ * a unit) says where the ingredient comes from, not what it is; it and the rest of the tail go. "vom Rind" stays a kind.
+ */
+function cutAtContainer(counted: { raw: string; at: number }[], plain: string[]): string[] {
+  const at = counted.findIndex(
+    ({ raw, at: i }, n) =>
+      PREPOSITION.has(plainWords(raw).join(" ")) && (n === counted.length - 1 || ARTICLES.has(plain[i + 1] ?? "")),
+  );
+  return (at >= 0 ? counted.slice(0, at) : counted).map((c) => c.raw);
 }
 
 /**

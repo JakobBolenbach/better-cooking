@@ -148,7 +148,10 @@ export function parseProductPage(html: string, today: string): PageRead {
 
 /** Does the page's product pass `productMatch` for the item? `withUnit` adds the item's shelf (the search does); stored pages are judged without it (types.ts). */
 const fits = (item: WantedItem, r: { title: string; brand?: string }, withUnit: boolean): boolean =>
-  matchProducts(item.name, [{ title: r.title, brand: r.brand }], 1, withUnit ? { unit: item.unit } : {}).length > 0;
+  [item.name, ...(item.alt ?? [])].some(
+    (name) =>
+      matchProducts(name, [{ title: r.title, brand: r.brand }], 1, withUnit ? { unit: item.unit } : {}).length > 0,
+  );
 
 /** Does the page carry a product record at all (`PRODUCT_DETAIL_GET`)? A page that does but gave no price is unreadable, not gone. */
 export function hasProductData(html: string): boolean {
@@ -338,11 +341,15 @@ async function doItem(run: Run, item: WantedItem): Promise<ChainOutcome | undefi
     if (!c) return changedOutcome(run, "Aldi Nord: the products sitemap has no product pages.");
     run.catalog = c;
   }
-  const list = matchPrepared(item.name, run.catalog, PAGES_PER_ITEM, { unit: item.unit })
-    .map((c) => c.product.page)
-    .filter((page) => !stored.includes(page))
-    .slice(0, PAGES_PER_ITEM);
-  if (!(await tryPages(run, item, list))) run.misses.push(item.key);
+  // The buy name first, an alternative only when the pages of the one before gave no price.
+  for (const name of [item.name, ...(item.alt ?? [])]) {
+    const list = matchPrepared(name, run.catalog, PAGES_PER_ITEM, { unit: item.unit })
+      .map((c) => c.product.page)
+      .filter((page) => !stored.includes(page))
+      .slice(0, PAGES_PER_ITEM);
+    if (await tryPages(run, item, list)) return undefined;
+  }
+  run.misses.push(item.key);
   return undefined;
 }
 
