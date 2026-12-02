@@ -179,7 +179,7 @@ export function recipeNote(r: SchemaRecipe, o: NoteOptions): string {
     `${k.updated}: ${o.today}`,
     "---",
   ];
-  const header = [`# ${defuse(r.title).replace(/^\\/, "")}`, ""];
+  const header = [`# ${defuseInline(r.title)}`, ""];
   if (o.image) header.push(`![[${o.image}]]`, "", ...(o.coverCredit ? [oneLine(o.coverCredit), ""] : []));
   if (r.description) header.push(defuse(r.description), "");
   const keyFacts = keyFactsLine(r, f.lang);

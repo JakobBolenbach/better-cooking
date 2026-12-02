@@ -5,7 +5,7 @@
 import { isEquipment, sameHead } from "./cooking";
 import { guessedIngredients, nearest } from "./stepContext";
 import { normalize } from "./ingredientWords";
-import { cleanItem, readEscaped } from "./lineEscape";
+import { cleanItem, readItem } from "./lineEscape";
 import type { NoteLang } from "./noteFormat";
 import { ingredientName, splitQuantity } from "./quantities";
 import { likeness } from "./similar";
@@ -54,7 +54,7 @@ function separators(value: string): number[] {
 export function splitItems(value: string): string[] {
   const cuts = separators(value);
   const parts = [...cuts, value.length].map((end, n) => value.slice(n ? cuts[n - 1] + 1 : 0, end));
-  return parts.map((s) => readEscaped(cleanItem(s))).filter(Boolean);
+  return parts.map((s) => readItem(cleanItem(s))).filter(Boolean);
 }
 
 /** An item within the limit: the name is cut, the group in brackets at its end never. */

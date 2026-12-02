@@ -45,8 +45,12 @@ export const cleanItem = (s: string | undefined): string =>
 export const unescapeTicks = (s: string): string =>
   s.replace(/(\\+)`/g, (m, b: string) => (b.length % 2 === 1 ? `${b.slice(0, (b.length - 1) / 2)}\`` : m));
 
-/** The reverse of what `defuseInline` and `escapeStart` wrote around text: ticks if there are any, the line-start escape otherwise. */
-export const readEscaped = (s: string): string => (s.includes("`") ? unescapeTicks(s) : unescapeLead(s));
+/**
+ * An item of a written ingredient list as the editor shows it: a start escaped by `escapeStart` is taken off, but a tick escape
+ * written by `defuseInline` stays. The writer of the list does not escape ticks again, so reading and writing never change
+ * a backtick (an escape taken off would make inline code active).
+ */
+export const readItem = (s: string): string => (s.startsWith("\\`") ? s : unescapeLead(s));
 
 /** Text from the page as harmless inline text: no embeds, wikilinks, HTML. Block markers at the start stay (see `defuse`). */
 export function defuseInline(s: string): string {
