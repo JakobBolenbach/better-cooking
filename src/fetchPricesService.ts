@@ -5,6 +5,7 @@
 // tests/fetchPricesService.test.ts; the pure parts in tests/fetchPlan.test.ts and tests/fetchMerge.test.ts.
 
 import { currentCatalog, mergeRun, previousCatalog, worthWriting, type Merged, type StoreRun } from "./fetchMerge";
+import type { RegionConfirmations } from "./regionConfirmed";
 import { checkRegion, needsRegionCheck, regionTrusted } from "./fetchRegion";
 import { planStore, targetOf, wantedOf, type Target } from "./fetchPlan";
 import {
@@ -17,7 +18,7 @@ import {
 } from "./fetchProgress";
 import { failedOutcome, type RunEntry } from "./fetchStatus";
 import { chainGet, runStore, type OffersRead } from "./fetchStoreRun";
-import type { ChainOutcome, ChainSource, Market } from "./chains/types";
+import type { ChainOutcome, ChainSource, FetchResponse, Get, Market } from "./chains/types";
 import type { LocalStore } from "./localStore";
 import { todayIso } from "./parse";
 import { isCatalogText, parseCatalog } from "./priceCatalog";
@@ -38,6 +39,8 @@ export interface FetchHost {
   now?: () => Date;
   /** Writes a change to the Stores note (the region a Penny market has now, from the market list). */
   editStores?: (edit: StoresEdit) => Promise<unknown>;
+  /** Markets whose region a search read from the chain's list in this session: no second download before the first fetch. */
+  confirmedRegions?: RegionConfirmations;
   /** The transport of the requests; the real one (`requestUrl`) when absent. */
   transport?: Transport;
 }
@@ -64,6 +67,9 @@ interface RunContext {
   force: boolean;
   gets: Map<string, PriceGet>;
   offerCache: Map<string, OffersRead>;
+  /** The market list of a chain, read at most once per run: the answers (or failures) by address, and the list's own guarded `get`. */
+  lists: Map<string, Promise<FetchResponse>>;
+  listGets: Map<string, Get>;
 }
 
 export class PriceFetcher implements PricesApi {
@@ -157,6 +163,8 @@ export class PriceFetcher implements PricesApi {
         force: request.force === true,
         gets,
         offerCache: new Map(),
+        lists: new Map(),
+        listGets: new Map(),
       };
       for (const s of stores) {
         if (this.cancelled) entries.push(skipped(s.name, "cancelled"));
@@ -183,23 +191,25 @@ export class PriceFetcher implements PricesApi {
     const stamp = stampOf(now);
     try {
       const get = this.getOf(chain, ctx);
-      const checked = await this.checkedMarket(store, chain, target.market, note, get);
-      if ("entry" in checked) return checked.entry;
-      if ("failed" in checked)
-        return await this.commit(store, note, ctx, {
-          chain,
-          market: target.market,
-          today,
-          stamp,
-          offers: checked.failed,
-          wanted: [],
-        });
-      const market = checked.market;
-      const plan = planStore(chain, currentCatalog(note, chain, market), ctx.wanted, today, {
-        force: ctx.force,
-        choices: ctx.choices,
-        store: store.name,
-      });
+      const options = { force: ctx.force, choices: ctx.choices, store: store.name };
+      let market = target.market;
+      let plan = planStore(chain, currentCatalog(note, chain, market), ctx.wanted, today, options);
+      // The region is looked up only when offers are to be read, and not when this week's region is known (a fetch of this week, or a search).
+      if (plan.offers && this.regionDue(chain, market, note, today)) {
+        const checked = await this.checkedMarket(store, chain, market, get, ctx);
+        if ("entry" in checked) return checked.entry;
+        if ("failed" in checked)
+          return await this.commit(store, note, ctx, {
+            chain,
+            market: target.market,
+            today,
+            stamp,
+            offers: checked.failed,
+            wanted: [],
+          });
+        market = checked.market;
+        plan = planStore(chain, currentCatalog(note, chain, market), ctx.wanted, today, options);
+      }
       if (!plan.offers && plan.wanted.length === 0) {
         return { name: store.name, outcome: { status: "ok", products: [], urls: [] }, offers: 0, regular: 0 };
       }
@@ -226,22 +236,47 @@ export class PriceFetcher implements PricesApi {
     return get;
   }
 
+  /** Does the market's region have to be read from the chain's list before offers are fetched? */
+  private regionDue(chain: ChainSource, market: Market | null, note: string, today: string): boolean {
+    if (!market || !needsRegionCheck(chain)) return false;
+    return !regionTrusted(previousCatalog(note), market, today) && !this.host.confirmedRegions?.has(market, today);
+  }
+
+  /** The market list of a chain, with a byte budget of its own, read once per run however many stores of the chain there are. */
+  private listGet(chain: ChainSource, get: PriceGet, ctx: RunContext): Get {
+    let own = ctx.listGets.get(chain.id);
+    if (!own) {
+      const budget = get.budget(OFFER_BUDGET_BYTES);
+      own = (address, options) => {
+        const key = `${chain.id}|${address}`;
+        let answer = ctx.lists.get(key);
+        if (!answer) {
+          answer = budget(address, options);
+          ctx.lists.set(key, answer);
+        }
+        return answer;
+      };
+      ctx.listGets.set(chain.id, own);
+    }
+    return own;
+  }
+
   /**
-   * The market to fetch for. A Penny region is accepted only from the market list (src/fetchRegion.ts): unless the note shows a fetch that
-   * worked for this market and region, the list is read again; another region there is used and written to the Stores note. `entry`: the
-   * store is not fetched (not in the list); `failed`: the list was refused or could not be read, recorded like a failed fetch.
+   * The market to fetch for. A Penny region is accepted only from the market list (src/fetchRegion.ts); another region there is used and
+   * written to the Stores note. `entry`: the store is not fetched (not in the list); `failed`: the list was refused or could not be read,
+   * recorded like a failed fetch.
    */
   private async checkedMarket(
     store: StoreInfo,
     chain: ChainSource,
     market: Market | null,
-    note: string,
     get: PriceGet,
+    ctx: RunContext,
   ): Promise<{ market: Market | null } | { entry: RunEntry } | { failed: ChainOutcome }> {
-    if (!market || !needsRegionCheck(chain) || regionTrusted(previousCatalog(note), market)) return { market };
+    if (!market) return { market };
     this.step(store.id, "offers");
     try {
-      const r = await checkRegion(chain, market, get.budget(OFFER_BUDGET_BYTES));
+      const r = await checkRegion(chain, market, this.listGet(chain, get, ctx));
       if (r.kind === "unknown") return { entry: skipped(store.name, "noMarket") };
       const fresh = r.market;
       if (r.kind === "changed" && fresh.region)

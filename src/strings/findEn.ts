@@ -13,7 +13,7 @@ export const findEn: Record<keyof typeof findDe, string> = {
   findClose: "Done",
   findAsking: "Searching {chain} …",
   findPrivacy:
-    "When you search, Better Cooking downloads the store lists of the chains you ticked and searches them on your device. Postcode and town are not sent. For Kaufland the pages of the stores in the town are read (up to 41 pages, about 41 seconds).",
+    "When you search, Better Cooking downloads the store lists of the chains you ticked and searches them on your device. Postcode and town are not sent. The store list of Penny is about 4 MB, the site map of Kaufland about 1.5 MB. For Kaufland the pages of the stores in the town are read (up to 41 pages, about 41 seconds).",
   findNeedQuery: "Enter a postcode or a town.",
   findNeedChain: "Tick at least one chain.",
   findAldiNote: "All of Germany, no market needed. One entry for every branch.",

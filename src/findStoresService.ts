@@ -7,7 +7,9 @@
 import { chainGet } from "./fetchStoreRun";
 import { failedOf, foundOf, type ChainSearch, type FindQuery } from "./findStores";
 import type { ChainSource } from "./chains/types";
+import { todayIso } from "./parse";
 import type { PriceGet, Transport } from "./priceFetch";
+import type { RegionConfirmations } from "./regionConfirmed";
 
 export interface FindProgress {
   /** The chain that is being asked now (its id), "" when none is. */
@@ -30,7 +32,11 @@ export class StoreFinder implements FindStoresApi {
   private gets = new Set<PriceGet>();
   private stopped = false;
 
-  constructor(private transport?: Transport) {}
+  /** `confirmed`: the markets found here have their region from the chain's list, so the first fetch needs no second download of it. */
+  constructor(
+    private transport?: Transport,
+    private confirmed?: RegionConfirmations,
+  ) {}
 
   /** Ends the search that is on: no further request is sent. */
   cancel(): void {
@@ -59,7 +65,10 @@ export class StoreFinder implements FindStoresApi {
       const get = chainGet(chain, this.transport);
       this.gets.add(get);
       try {
-        done.push(foundOf(chain, await chain.findMarkets(query, get.get)));
+        const found = foundOf(chain, await chain.findMarkets(query, get.get));
+        const day = todayIso(new Date());
+        for (const m of found.markets) this.confirmed?.mark(m, day);
+        done.push(found);
       } catch (e) {
         done.push(failedOf(chain, e));
       } finally {

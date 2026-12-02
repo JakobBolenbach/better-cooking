@@ -34,18 +34,26 @@ describe("zipOfLabel", () => {
 });
 
 describe("regionTrusted", () => {
+  const TODAY = "2026-12-02"; // Wednesday
   it("only a fetch that worked for this market and region", () => {
-    expect(regionTrusted(note({ fetched: "2026-12-01", attempt: { day: "2026-12-01", result: "ok" } }), stored())).toBe(
-      true,
-    );
-    expect(regionTrusted(note({ fetched: "2026-12-01" }), stored())).toBe(true);
-    expect(regionTrusted(undefined, stored())).toBe(false);
-    expect(regionTrusted(note({}), stored())).toBe(false);
-    expect(regionTrusted(note({ fetched: "2026-12-01" }), stored({ region: "12A-99-99" }))).toBe(false);
-    expect(regionTrusted(note({ fetched: "2026-12-01" }), stored({ id: "100002" }))).toBe(false);
-    expect(
-      regionTrusted(note({ fetched: "2026-12-01", attempt: { day: "2026-12-02", result: "changed" } }), stored()),
-    ).toBe(false);
+    const ok = note({ fetched: "2026-12-01", attempt: { day: "2026-12-01", result: "ok" } });
+    expect(regionTrusted(ok, stored(), TODAY)).toBe(true);
+    expect(regionTrusted(note({ fetched: "2026-12-01" }), stored(), TODAY)).toBe(true);
+    expect(regionTrusted(undefined, stored(), TODAY)).toBe(false);
+    expect(regionTrusted(note({}), stored(), TODAY)).toBe(false);
+    expect(regionTrusted(note({ fetched: "2026-12-01" }), stored({ region: "12A-99-99" }), TODAY)).toBe(false);
+    expect(regionTrusted(note({ fetched: "2026-12-01" }), stored({ id: "100002" }), TODAY)).toBe(false);
+    const failed = note({ fetched: "2026-12-01", attempt: { day: "2026-12-02", result: "changed" } });
+    expect(regionTrusted(failed, stored(), TODAY)).toBe(false);
+  });
+  it("a fetch of an earlier week proves nothing: the market may have moved to its next region", () => {
+    const old = note({ fetched: "2026-11-27", attempt: { day: "2026-11-27", result: "ok" } });
+    expect(regionTrusted(old, stored(), TODAY)).toBe(false);
+    expect(regionTrusted(old, stored({ nextRegion: "12A-04-45" }), TODAY)).toBe(false);
+    // Sunday of the fetch week still counts, the Monday after does not.
+    const sunday = note({ fetched: "2026-12-06" });
+    expect(regionTrusted(sunday, stored({ nextRegion: "12A-04-45" }), "2026-12-06")).toBe(true);
+    expect(regionTrusted(sunday, stored({ nextRegion: "12A-04-45" }), "2026-12-07")).toBe(false);
   });
   it("only Penny is looked up", () => {
     expect(needsRegionCheck(penny)).toBe(true);

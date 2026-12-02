@@ -1,0 +1,152 @@
+// `pnpm e2e:find`: one real "Find stores" search for 50667 Köln against the live sites, one market added per chain, then one real
+// "Fetch prices" run (what a user does by tapping; the first-run notice is confirmed by this script). An empty Stores note and a short
+// shopping list are written into the throwaway vault; screenshots and the counts per store go to dev/e2e/.run/find. Local dev tool, not part of CI and not part of `pnpm e2e`. Env: BC_E2E_PORT (default 9335), UI_LANG, HEADLESS=0, SKIP_BUILD=1,
+// CHAIN_TIMEOUT_S (default 300). It touches nothing outside dev/e2e/.run.
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import { chromium } from "playwright-core";
+import { ensureObsidian, setupVault, startObsidian } from "./obsidian.mjs";
+import { ready, waitForPlugin } from "./shoot.mjs";
+
+const repo = path.resolve(import.meta.dirname, "..", "..");
+const runDir = path.join(import.meta.dirname, ".run");
+const out = path.join(runDir, "find");
+const port = Number(process.env.BC_E2E_PORT ?? 9335);
+const lang = process.env.UI_LANG ?? "en";
+const ID = "better-cooking";
+const VIEW = '.workspace-leaf-content[data-type="rezepte-view"]';
+
+if (process.env.SKIP_BUILD !== "1") {
+  const build = spawnSync("pnpm", ["build"], { cwd: repo, stdio: "inherit" });
+  if (build.status !== 0) process.exit(build.status ?? 1);
+}
+const appDir = await ensureObsidian();
+const { vault, userdata } = setupVault(repo, runDir, lang);
+const de = lang === "de";
+const LIST = `# ${de ? "Einkaufsliste" : "Shopping list"}\n\n- [ ] 1 l Milch\n- [ ] 250 g Butter\n- [ ] 500 g Zwiebeln\n- [ ] 500 g Nudeln\n- [ ] 500 g Tomaten\n`;
+fs.writeFileSync(path.join(vault, de ? "Läden.md" : "Stores.md"), `# ${de ? "Läden" : "Stores"}\n`);
+fs.writeFileSync(path.join(vault, de ? "Einkaufsliste.md" : "Shopping list.md"), LIST);
+fs.rmSync(path.join(vault, de ? "Preise" : "Prices"), { recursive: true, force: true });
+fs.rmSync(out, { recursive: true, force: true });
+fs.mkdirSync(out, { recursive: true });
+
+const obsidian = await startObsidian({
+  appDir,
+  userdata,
+  port,
+  logFile: path.join(runDir, "obsidian-find.log"),
+  headless: process.env.HEADLESS !== "0",
+});
+console.log(`obsidian pid ${obsidian.pid}`);
+process.on("SIGINT", () => (obsidian.stop(), process.exit(130)));
+let failed = 0;
+try {
+  const browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
+  const page = browser
+    .contexts()
+    .flatMap((c) => c.pages())
+    .find((p) => p.url().startsWith("app://obsidian.md"));
+  if (!page) throw new Error("no Obsidian window");
+  const errors = [];
+  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  await ready(page, lang);
+  await waitForPlugin(page, "start");
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.evaluate(() => app.changeTheme("moonstone"));
+  await page.evaluate(() => {
+    app.workspace.leftSplit?.collapse?.();
+    app.workspace.rightSplit?.collapse?.();
+  });
+  await page.evaluate((id) => app.plugins.plugins[id].open({ page: "stores" }), ID);
+  await page.waitForSelector(VIEW, { state: "visible" });
+  await page.waitForTimeout(1500);
+  const shot = async (name) => page.screenshot({ path: path.join(out, `${name}.png`) });
+  const view = page.locator(VIEW);
+  await shot("1-stores-empty");
+  await view.locator('[data-add="find"]').click();
+  await view.locator("#rz-fi-ort").fill("50667 Köln");
+  await shot("2-find-form");
+  await view.locator("form.rz-fi-suche button[type=submit]").click();
+  await page.waitForTimeout(3000);
+  await shot("3-find-progress");
+  const limit = Number(process.env.CHAIN_TIMEOUT_S ?? 240) * 1000;
+  const t0 = Date.now();
+  while (Date.now() - t0 < limit && (await view.locator("form.rz-fi-suche button[type=submit][disabled]").count()))
+    await page.waitForTimeout(1000);
+  await page.waitForTimeout(500);
+  const found = await view.locator(".rz-fi-kette").evaluateAll((els) =>
+    els.map((e) => ({
+      chain: e.getAttribute("aria-label"),
+      rows: e.querySelectorAll(".rz-fi-zeile").length,
+      text: e.querySelector("p")?.textContent ?? "",
+    })),
+  );
+  console.log("FOUND:", JSON.stringify(found));
+  await shot("4-find-results");
+  for (const c of found.filter((x) => x.rows)) {
+    await view.locator(`.rz-fi-kette[aria-label="${c.chain}"] button`).first().click();
+    await page.waitForTimeout(700);
+  }
+  await shot("5-added");
+  const stores = fs.readFileSync(path.join(vault, de ? "Läden.md" : "Stores.md"), "utf8");
+  console.log("STORES NOTE:\n" + stores);
+  await view
+    .getByRole("button", { name: /^(Fetch prices|Preise holen)$/ })
+    .first()
+    .click();
+  await page.waitForTimeout(500);
+  await shot("6-notice");
+  await view.getByRole("button", { name: /^(Got it, fetch prices|Verstanden, Preise holen)$/ }).click();
+  await page.waitForTimeout(3000);
+  await shot("7-progress");
+  const t1 = Date.now();
+  while (Date.now() - t1 < limit && !(await view.locator(".rz-holen-ergebnis").count()))
+    await page.waitForTimeout(2000);
+  await page.waitForTimeout(1500);
+  const summary = await view
+    .locator(".rz-holen-ergebnis")
+    .first()
+    .textContent()
+    .catch(() => null);
+  console.log("SUMMARY:", summary);
+  await shot("8-summary-light-1400");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(800);
+  await shot("9-summary-light-390");
+  await page.evaluate(() => app.changeTheme("obsidian"));
+  await page.waitForTimeout(800);
+  await shot("10-summary-dark-390");
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.waitForTimeout(800);
+  await shot("11-summary-dark-1400");
+  await page.evaluate((id) => app.plugins.plugins[id].open({ page: "shopPlan" }), ID);
+  await page.waitForTimeout(2000);
+  await shot("12-plan-dark-1400");
+  const notes = await page.evaluate(async () => {
+    const res = {};
+    for (const f of app.vault.getMarkdownFiles().filter((x) => /^(Prices|Preise)\//.test(x.path))) {
+      const t = await app.vault.read(f);
+      const fm = t.split("---")[1] ?? "";
+      const pick = (k) => new RegExp(`^${k}: (.*)$`, "m").exec(fm)?.[1];
+      res[f.path] = {
+        offers: pick("offers"),
+        regular: pick("regular"),
+        attempt: pick("attempt"),
+        week: pick("week"),
+        region: pick("region"),
+        market: pick("market"),
+      };
+    }
+    return res;
+  });
+  console.log("NOTES:", JSON.stringify(notes, null, 2));
+  fs.writeFileSync(path.join(out, "result.json"), JSON.stringify({ found, summary, notes, errors }, null, 2));
+  const bad = errors.filter((e) => !/favicon|DevTools/.test(e));
+  failed = bad.length;
+  for (const e of bad) console.error("console error:", e);
+  await browser.close();
+} finally {
+  obsidian.stop();
+}
+process.exit(failed ? 1 : 0);
