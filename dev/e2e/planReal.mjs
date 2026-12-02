@@ -145,6 +145,8 @@ try {
   fs.writeFileSync(path.join(out, "stores-note.md"), note);
   console.log(`STORES NOTE: ${note.split("\n").filter((l) => /^\| /.test(l)).length} table rows`);
 
+  // The setting for reference prices starts off (ADR 0012 D9): this run turns it on, and the notice's own box is ticked below like a user would.
+  await page.evaluate((id) => app.plugins.plugins[id].save({ shopReference: true }), ID);
   await page.evaluate((id) => app.plugins.plugins[id].open({ page: "shopPlan" }), ID);
   await page.waitForSelector(VIEW, { state: "visible" });
   await page.waitForTimeout(2000);
@@ -161,6 +163,10 @@ try {
     .first()
     .innerText()
     .catch(() => "");
+  const refBox = view.locator("[data-reference-box] input").first();
+  const refUnticked = (await refBox.count()) ? !(await refBox.isChecked()) : null;
+  if (await refBox.count()) await refBox.check();
+  await shot("2b-notice-ticked");
   await named(/^(Got it, fetch prices|Verstanden, Preise holen)$/).click();
   const limit = Number(process.env.PLAN_TIMEOUT_S ?? 600) * 1000;
   const t0 = Date.now();
@@ -254,6 +260,27 @@ try {
     .catch(() => undefined);
   await shot("7-phone-route");
   plan.overflowPhone = (await read()).overflow;
+  // The phone branch of the link (no origin) in real Obsidian: emulated mobile, the page drawn again.
+  // Obsidian reloads the window when the emulation changes: wait until the app and the plugin are back.
+  const reloaded = async (label) => {
+    await page.waitForTimeout(1500);
+    await ready(page, lang);
+    await waitForPlugin(page, label);
+  };
+  await page.evaluate(() => app.emulateMobile(true)).catch(() => undefined);
+  await reloaded("mobile");
+  await page.evaluate((id) => app.plugins.plugins[id].open({ page: "shopPlan" }), ID);
+  await page.waitForTimeout(2500);
+  plan.mobileLink = await page.evaluate(
+    () =>
+      document
+        .querySelector('.workspace-leaf-content[data-type="rezepte-view"] a[data-maps-link]')
+        ?.getAttribute("href") ?? null,
+  );
+  console.log(`MOBILE LINK: ${plan.mobileLink}`);
+  await shot("7b-emulated-mobile-route");
+  await page.evaluate(() => app.emulateMobile(false)).catch(() => undefined);
+  await reloaded("desktop");
   await page.setViewportSize({ width: 1400, height: 900 });
   await page.evaluate(() => app.changeTheme("obsidian"));
   await page.waitForTimeout(900);
@@ -266,12 +293,13 @@ try {
   fs.writeFileSync(
     path.join(out, "result.json"),
     JSON.stringify(
-      { place, radius, search, summary, notice, priced, estimated, lines: LINES.length, plan, errors },
+      { place, radius, search, summary, notice, refUnticked, priced, estimated, lines: LINES.length, plan, errors },
       null,
       2,
     ),
   );
-  const bad = errors.filter((e) => !/favicon|DevTools/.test(e));
+  // Emulated mobile (Obsidian's own frame, "about:srcdoc") logs blocked blob images of its own as soon as it starts, with no map open: not ours (checked: the 9 tiles of the map load).
+  const bad = errors.filter((e) => !/favicon|DevTools|blob:app:\/\/obsidian\.md.*Content Security Policy/.test(e));
   failed = bad.length;
   for (const e of bad) console.error("console error:", e);
   await browser.close();

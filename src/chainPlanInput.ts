@@ -31,7 +31,7 @@ export interface ChainPlanData {
   prices: PriceRow[];
   /** The price book rows as the planner reads them, by the row of the note. */
   rowMap: Map<PriceRow, PriceRow>;
-  /** Chains whose search failed and that the region rule of D5 excludes: not candidates, only reference prices, and the plan says "search failed" (D8). */
+  /** Chains whose search failed and that are no candidate (no prices of theirs known, or the region rule of D5 excludes them): the plan says "search failed" (D8). */
   searchFailed: string[];
   /** The place of the Stores note (coordinates at 2 decimals) and its text: the start and end of the tour; undefined without them (the plan then has no route). */
   home?: LatLng;
@@ -166,6 +166,11 @@ export function chainPlanData(
     else add({ id: built.id, name: built.name, chain: built });
   }
   const stores = order.map((x) => ("hand" in x ? x.hand : chainStore(x.chain, { used, place, km, names, ctx })));
+  // A failed search of a chain that ends up no candidate (no prices known, or the region rule) is named, so the plan never drops it silently.
+  for (const [id, state] of Object.entries(ctx.searches ?? {})) {
+    const built = state === "failed" ? chainOf(id) : undefined;
+    if (built && !chains.has(candidateId(built)) && !failed.includes(built.name)) failed.push(built.name);
+  }
   const { rowMap, prices } = chainPrices(note, keyer);
   return {
     stores,

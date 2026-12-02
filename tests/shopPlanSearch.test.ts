@@ -124,6 +124,13 @@ describe("rule (3) with a stored answer", () => {
     expect(names(dropped)).toEqual([]);
     expect(dropped.reference?.map((s) => s.id)).toEqual(["aldi-nord"]);
   });
+  it("a failed search of a chain without any prices of its own is named, so Aldi Süd never drops out silently", () => {
+    const i = plan(note(), {}, { "aldi-sued": "failed", penny: "none" });
+    expect(names(i)).toEqual([]);
+    expect(i.searchFailed).toEqual(["Aldi Süd"]);
+    const v = planView(runPlan(i, { today: TODAY, mode: "atMost" }), i, { today: TODAY });
+    expect(v?.searchFailed).toEqual(["Aldi Süd"]);
+  });
   it("a chain that the region rule excludes is named with its failed search, and is no candidate", () => {
     const text = note([], [], front("78050 Villingen", ""));
     const i = plan(

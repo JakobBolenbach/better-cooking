@@ -13,7 +13,7 @@ export const routeDe = {
     "{stores}: keine Position bekannt, nicht auf der Route. Die Fahrt dorthin ist nicht eingerechnet. Leg unter „Läden & Preise“ eine Filiale mit Adresse an.",
   shopPlanMarketNote: "Preise von {market}, die Route führt zu dieser Filiale. Angebote können dort abweichen.",
   shopPlanSearchFailed:
-    "{stores}: Suche fehlgeschlagen, hier nicht geplant; nur Richtpreise. Such unter „Läden & Preise“ noch einmal oder trag eine Filiale ein.",
+    "{stores}: Suche fehlgeschlagen, hier nicht geplant. Such unter „Läden & Preise“ noch einmal oder trag eine Filiale ein.",
   shopRouteOffMark: "Nicht auf der Route",
   shopPlanBuyAtN: "{n}. Kaufen bei {store}",
   shopRouteMapOpen: "Karte schließen",
