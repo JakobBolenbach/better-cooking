@@ -1,6 +1,6 @@
 // The stores map (issue #320, ADR 0012 "Stores on a map"): a small slippy map of our own (no map library), OpenStreetMap tiles through
 // src/tileLoader.ts, SVG layers for home, radius, route and stops (src/ui/storeMapLayers.tsx), pan/pinch/wheel (src/ui/storeMapGestures.ts), and
-// below it a plain list of the same stops with the same toggle (src/ui/storeMapList.tsx). Not wired into a page yet.
+// below it a plain list of the same stops with the same toggle (src/ui/storeMapList.tsx). The page "Shopping plan" shows it with the route (src/ui/shopPlanRoute.tsx).
 // - `StoreMapGate` is what a page shows: a button "Show map" and the list. Tiles are only asked for after the tap, and only the tiles of the
 //   view; closing the map (the component leaves the page) revokes every picture.
 // - The box is `width: 100%; max-width: 100%; overflow: hidden`: it never widens the page (src/plugin.css, the overflow guard of dev/e2e).
