@@ -85,6 +85,35 @@ describe("checkRegion", () => {
     const { get } = fakeGet({ "/.rest/market": LIST }, ORIGIN);
     expect((await checkRegion(penny, stored({ id: "555555" }), get)).kind).toBe("unknown");
   });
+  it("the market is found by its id in the whole list, whatever postcode the label has and however many markets share the area", async () => {
+    const many = Array.from({ length: 30 }, (_, i) => ({
+      id: String(200000 + i),
+      street: `Weg ${i}`,
+      zip: "50667",
+      city: "Köln",
+      region: "12A-03-45",
+    }));
+    const far = {
+      id: "300001",
+      street: "Weg 5",
+      zip: "27777",
+      city: "Ganderkesee",
+      region: "77B-01-01",
+      nextRegion: "77B-02-01",
+    };
+    const { get } = fakeGet({ "/.rest/market": marketList([...many, far]) }, ORIGIN);
+    const typed = stored({
+      id: "300001",
+      region: "77B-01-01",
+      nextRegion: "77B-02-01",
+      label: "Penny Weg 5, 50668 Köln",
+    });
+    expect((await checkRegion(penny, typed, get)).kind).toBe("same");
+    const moved = stored({ id: "300001", region: "00X-00-00", label: "Penny Weg 5, 50667 Köln" });
+    expect(await checkRegion(penny, moved, get)).toMatchObject({ kind: "changed", market: { region: "77B-01-01" } });
+    const dense = stored({ id: "200029", region: "12A-03-45", label: "Penny Weg 29, 50667 Köln" });
+    expect((await checkRegion(penny, dense, get)).kind).toBe("same");
+  });
   it("a label without a postcode is its own kind (not 'not found'), and nothing is asked", async () => {
     const { get, calls } = fakeGet({ "/.rest/market": LIST }, ORIGIN);
     expect((await checkRegion(penny, stored({ label: "Penny Weg 1" }), get)).kind).toBe("noPostcode");

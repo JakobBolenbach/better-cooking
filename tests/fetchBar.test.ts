@@ -118,7 +118,7 @@ describe("the bar's model", () => {
     expect(barModel(again, { penny: text }, "2026-12-02")).toMatchObject({ unlisted: [], missing: ["Penny Köln"] });
   });
   it("a Penny market without a postcode in its label is named apart: not fetchable, not missing, nothing to fetch", () => {
-    const stores = "# Stores\n\n## Penny\n- Chain: penny\n- Market: 530027 · Penny, Weg 9, Köln\n- Region: 12A-03-45\n";
+    const stores = "# Stores\n\n## Penny\n- Chain: penny\n- Market: 555561 · Penny, Weg 9, Köln\n- Region: 12A-03-45\n";
     const m = barModel(stores, {}, "2026-12-02");
     expect(m).toMatchObject({ withChain: 1, fetchable: 0, noPostcode: ["Penny"], missing: [], unlisted: [] });
     expect(needsFetch(m)).toBe(false);

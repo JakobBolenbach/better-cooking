@@ -1,7 +1,7 @@
 // Penny prices by selling region, and the region in the Stores note is a text the plugin wrote after a search, or one a person typed or
 // pasted (issue #238, #289, ADR 0012 "Markets"). A region that fits the pattern but is unknown gives the prices of another region. The
 // region is therefore accepted only from the market list: before a run that has offers to read, a Penny store is looked up in the market
-// list again (one request, about 4 MB, once per chain and run), by the postcode in its label, unless this week's region is known: a fetch
+// list again (one request, about 4 MB, once per chain and run), by its id (the postcode of the label is no filter), unless this week's region is known: a fetch
 // of this very market and region worked in the current offer week, or a search read the list in this week. The week matters because a
 // market moves to its next region at the week change. The list's region (and next region) are used for the run, and written back to the note
 // when they differ (a next region that is gone from the list is removed). A store that is not in the list, or has no postcode in its label,
@@ -38,14 +38,17 @@ export type RegionCheck =
   /** The label has no postcode to look the market up by: nothing was asked, the market cannot be checked (not "not found"). */
   | { kind: "noPostcode" };
 
-/** Looks the store's market up in the chain's market list by its postcode; failures of `get` are thrown. */
+/** Looks the store's market up in the chain's market list by its id (a chain without that falls back to the postcode search); failures of `get` are thrown. */
 export async function checkRegion(chain: ChainSource, market: Market, get: Get): Promise<RegionCheck> {
   // A chain without a list has nothing to check the market against: it is used as it is.
   if (!chain.findMarkets) return { kind: "same", market };
   const zip = zipOfLabel(market.label);
   if (!zip) return { kind: "noPostcode" };
-  const { markets } = await chain.findMarkets({ zip }, get);
-  const listed = markets.find((m) => m.id === market.id && m.region);
+  // By id in the whole list: the postcode of the label is no filter (a typed neighbour postcode or a moved market must not make an
+  // existing market "gone", and in a dense area it would fall out of the nearest ten).
+  const listed = chain.findMarketById
+    ? await chain.findMarketById(market.id, get)
+    : (await chain.findMarkets({ zip }, get)).markets.find((m) => m.id === market.id);
   if (!listed?.region) return { kind: "unknown" };
   const fresh: Market = { ...market, region: listed.region };
   delete fresh.nextRegion;

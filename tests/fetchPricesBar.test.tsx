@@ -152,7 +152,7 @@ describe("the Fetch prices bar", () => {
     expect(g.root.textContent).not.toContain("Not fetched automatically for now");
   });
   it("names a Penny store whose market line has no postcode, apart from the missing ones", () => {
-    const stores = "# Stores\n\n## Penny\n- Chain: penny\n- Market: 530027 · Penny, Weg 9, Köln\n";
+    const stores = "# Stores\n\n## Penny\n- Chain: penny\n- Market: 555561 · Penny, Weg 9, Köln\n";
     mount(api(), stores);
     expect(g.root.textContent).toContain("Penny: the market line has no postcode");
     expect(g.root.textContent).not.toContain("No prices yet");

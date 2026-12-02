@@ -7,6 +7,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { chromium } from "playwright-core";
+import { pennyStoreLines } from "./liveMarket.mjs";
 import { ensureObsidian, setupVault, startObsidian } from "./obsidian.mjs";
 import { ready, waitForPlugin } from "./shoot.mjs";
 
@@ -25,16 +26,15 @@ if (process.env.SKIP_BUILD !== "1") {
 const appDir = await ensureObsidian();
 const { vault, userdata } = setupVault(repo, runDir, lang);
 const de = lang === "de";
-// Markets from saved real pages (Penny 530027 in region 15A-08-26, Kaufland DE1430, Globus rie/bochum).
+// Markets: Penny read from its live list at run time (liveMarket.mjs), Kaufland DE1430, Globus rie/bochum from saved real pages.
+const PENNY = await pennyStoreLines(de);
 const STORES = `# ${de ? "Läden" : "Stores"}
 
 ## Aldi Nord
 - ${de ? "Kette" : "Chain"}: aldi-nord
 
 ## Penny
-- ${de ? "Kette" : "Chain"}: penny
-- ${de ? "Markt" : "Market"}: 530027 · Penny, Weg 9, 50667 Köln
-- Region: 15A-08-26
+${PENNY}
 
 ## Kaufland
 - ${de ? "Kette" : "Chain"}: kaufland
