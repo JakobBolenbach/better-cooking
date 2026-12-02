@@ -6,7 +6,7 @@
 // tests/fetchPlan.test.ts and tests/fetchMerge.test.ts.
 
 import { chainsWithOldNotes } from "./chainNotes";
-import { chainTargets, type ChainTarget } from "./chainUse";
+import { chainTargets, searchesOfText, type ChainTarget } from "./chainUse";
 import { isLarge, largeStateOf, targetsForRun, type LargeState } from "./fetchLarge";
 import { autoChains, markTriedIn, triesFrom } from "./fetchAuto";
 import { DeviceChoices } from "./fetchDevice";
@@ -151,7 +151,7 @@ export class PriceFetcher implements PricesApi {
       ]);
       // A chain with a note per store of the beta waits for the switch: no request, no question about a download that the run would refuse.
       if (chainsWithOldNotes(old, texts).has(chainId)) return { kind: "migrate" };
-      const all = chainTargets(storesText, headersOf(texts), day);
+      const all = chainTargets(storesText, headersOf(texts), day, false, this.searches(storesText));
       const found = targetsForRun(all, chainId, this.largeStates(texts, day));
       // A chain that is unknown or no big-download one has nothing to name; one whose flyer is current has nothing to ask for.
       if (!all.some((t) => t.id === chainId && isLarge(t))) return { kind: "none" };
@@ -218,9 +218,14 @@ export class PriceFetcher implements PricesApi {
     }
   }
 
+  /** The device's answers of the store searches for the place of this Stores note (src/searchState.ts). */
+  searches(storesText: string) {
+    return searchesOfText(this.host.searchRecord?.(), storesText);
+  }
+
   chainsInUse(storesText: string): ChainInUse[] {
     const day = todayIso((this.host.now ?? (() => new Date()))());
-    const targets = chainTargets(storesText, {}, day);
+    const targets = chainTargets(storesText, {}, day, false, this.searches(storesText));
     const own = targets.flatMap((t) =>
       t.chain && !t.chain.large ? [{ name: t.name, hosts: [...t.chain.hosts] }] : [],
     );
@@ -347,7 +352,7 @@ export class PriceFetcher implements PricesApi {
     const migrate = chainsWithOldNotes(old, texts);
     // The chains of big downloads (Lidl) only on the user's own tap with the size shown (`request.large`), never in an automatic try.
     let targets = targetsForRun(
-      chainTargets(storesText, headersOf(texts), day, request.force === true),
+      chainTargets(storesText, headersOf(texts), day, request.force === true, this.searches(storesText)),
       request.large,
       request.large === undefined ? undefined : this.largeStates(texts, day),
     );

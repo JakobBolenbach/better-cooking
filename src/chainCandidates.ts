@@ -5,14 +5,18 @@
 // (src/chainUse.ts `isUsed`). Each chain chooses its stop before the set search: the used stop with the shortest round trip from home, at a tie the stop of the
 // price market (D1), stops without a position by table order; a candidate without a position is "not on the route". Rule (3) reads the stored answer of the
 // last search (src/searchState.ts: `none` ran completely and found nothing, `failed` could not run, failed or was incomplete); without an answer a chain
-// with no stop is none, except Aldi Süd (found only through OpenStreetMap, best effort). Rule (3) also needs a note of a fetch of the chain proper that is
-// not older than 14 days (a chain with no used stop is never fetched), never one of the reference fetch alone, and never a chain the user switched off.
+// with no stop is none, except Aldi Süd (found only through OpenStreetMap, best effort). A chain that needs no market (Aldi Nord, Aldi Süd) is a candidate by
+// rule (3) with or without a note and is a fetch target too (its offers are chain-wide, nothing personal is sent: src/chainUse.ts). A chain that needs a market
+// cannot be fetched without one, so there rule (3) also needs a note of a fetch of the chain proper that is not older than 14 days (an Engineer choice, D8),
+// never one of the reference fetch alone. Never a chain the user switched off (all its stops are `no`).
 // Pure, no Obsidian. Tested in tests/chainCandidates.test.ts.
 
 import type { LatLng } from "./geo";
 import { aldiRegion } from "./chains/aldiRegion";
 import { distanceKm } from "./stopGeo";
 import type { Stop } from "./stops";
+import type { ChainSource } from "./chains/types";
+import type { SearchState } from "./searchState";
 
 export type { SearchState } from "./searchState";
 
@@ -23,6 +27,25 @@ export const postcodeOf = (text: string | undefined): string | undefined =>
 /** Does the region rule of D5 rule the chain out for the place: Aldi Nord where the table says Aldi Süd's area and no position is known (a position lets the list decide). */
 export function regionExcludes(chainId: string, place: { text?: string; coords?: LatLng }): boolean {
   return chainId === "aldi-nord" && !place.coords && aldiRegion(postcodeOf(place.text)) === "sued";
+}
+
+/**
+ * Rule (3) for a chain that needs no market: its offers are chain-wide, so it is a candidate (and a fetch target) without a note and without a stop when the
+ * region rule does not exclude it and its search could not run (`failed`: the user ticked the chain in the search, which found no store or was incomplete; Aldi Süd, found
+ * only through OpenStreetMap, is always incomplete). A search that ran completely and found nothing (`none`) drops it. Aldi Süd with no stored answer at all (another
+ * place or radius, a device that never searched) stays while a note of a fetch of the chain proper (`note`, not the reference fetch's) exists: the user fetched it before.
+ * A chain that needs a market is never one: it cannot be fetched without a stop. Without the minimum input (`input`: a place or a stop, src/nearHint.ts `needsInput`)
+ * there is nothing to be a candidate for yet.
+ */
+export function chainWide(
+  chain: ChainSource,
+  state: SearchState | undefined,
+  place: { text?: string; coords?: LatLng },
+  input: boolean,
+  note: boolean,
+): boolean {
+  if (!input || chain.needsMarket || regionExcludes(chain.id, place)) return false;
+  return state === "failed" || (state === undefined && chain.id === "aldi-sued" && note);
 }
 
 const hasPosition = (s: Stop): s is Stop & { lat: number; lng: number } => s.lat !== undefined && s.lng !== undefined;

@@ -2,6 +2,7 @@
 // run, and the interface the pages get (`PricesApi`, implemented by src/fetchPricesService.ts). Types only, no Obsidian.
 
 import type { RunEntry } from "./fetchStatus";
+import type { SearchState } from "./searchState";
 
 export type Step = "waiting" | "offers" | "flyer" | "late" | "reading" | "regular" | "done";
 
@@ -79,6 +80,8 @@ export interface PricesApi {
   setAuto(on: boolean): void;
   /** The user opened the shopping plan: an automatic try, when the rules in src/fetchAuto.ts allow one. Never throws, never starts a second run. */
   auto(): Promise<void>;
+  /** The device's answers of the store searches for the place of this Stores note (candidate rule (3), src/chainCandidates.ts): a chain without a market that is a candidate by it is fetched too. Unset: none. */
+  searches?(storesText: string): Record<string, SearchState>;
   /** The chains of the stores of this Stores note that a run would ask. */
   chainsInUse(storesText: string): ChainInUse[];
 }

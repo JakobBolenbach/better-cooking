@@ -58,20 +58,23 @@ describe("a note of the reference fetch alone", () => {
     expect(read.ok && read.catalog.header.reference).toBe(true);
     expect(cat("aldi-nord", "Aldi Nord")).not.toContain("reference:");
   });
-  it("Köln, Aldi Nord's reference note, the search of Aldi Nord failed: no candidate, only reference prices", () => {
+  it("Köln, Aldi Nord's search failed: a candidate by rule (3) with or without a note, the reference note does not change that", () => {
     const c = { "aldi-nord": cat("aldi-nord", "Aldi Nord", { reference: true }) };
-    const i = plan(note(), c, { "aldi-nord": "failed" });
-    expect(names(i)).toEqual([]);
-    expect(i.reference?.map((s) => s.id)).toEqual(["aldi-nord"]);
+    expect(names(plan(note(), c, { "aldi-nord": "failed" }))).toEqual(["Aldi Nord"]);
+    expect(names(plan(note(), {}, { "aldi-nord": "failed" }))).toEqual(["Aldi Nord"]);
+    // no answer of a search: a note of the reference fetch alone is no store
+    expect(names(plan(note(), c, {}))).toEqual([]);
+    expect(plan(note(), c, {}).reference?.map((s) => s.id)).toEqual(["aldi-nord"]);
   });
   it("the same note of a normal fetch, with a failed search, is a candidate (not on the route)", () => {
     const c = { "aldi-nord": cat("aldi-nord", "Aldi Nord") };
     expect(names(plan(note(), c, { "aldi-nord": "failed" }))).toEqual(["Aldi Nord"]);
   });
-  it("also a chain with all its stops out of the radius: the reference note carries nothing", () => {
+  it("also a chain with all its stops out of the radius: the reference note carries nothing without a failed search", () => {
     const rows = ["| Aldi Nord | Aldi Nord Weit | x | 53.55000, 10.00000 | | auto |"];
     const c = { "aldi-nord": cat("aldi-nord", "Aldi Nord", { reference: true }) };
-    expect(names(plan(note(rows), c, { "aldi-nord": "failed" }))).toEqual([]);
+    expect(names(plan(note(rows), c, {}))).toEqual([]);
+    expect(names(plan(note(rows), c, { "aldi-nord": "failed" }))).toEqual(["Aldi Nord"]);
   });
 });
 
@@ -100,8 +103,11 @@ describe("an explicit `no`", () => {
     expect(plan(note(off), c, { penny: "failed" }).searchFailed).toEqual([]);
     const far = ["| Penny | Penny Weit | x | 53.55000, 10.00000 | 100001 | auto |"];
     expect(names(plan(note(far), c, { penny: "failed" }))).toEqual(["Penny"]);
+    // "switched off" means all stops are `no` (ADR (b)): one `no` row beside an `auto` row outside the radius does not switch the chain off
     const mixed = [...far, "| Penny | Penny Nord | x | 50.95000, 6.96000 | 100002 | no |"];
-    expect(names(plan(note(mixed), c, { penny: "failed" }))).toEqual([]);
+    expect(names(plan(note(mixed), c, { penny: "failed" }))).toEqual(["Penny"]);
+    const allOff = [...off, "| Penny | Penny Süd | x | 50.90000, 6.96000 | 100003 | no |"];
+    expect(names(plan(note(allOff), c, { penny: "failed" }))).toEqual([]);
   });
 });
 
@@ -112,7 +118,17 @@ describe("the age of a note without a target", () => {
     const old = { kaufland: cat("kaufland", "Kaufland", { fetched: "2026-11-17T10:00" }) };
     expect(names(plan(note(rows), young, { kaufland: "failed" }))).toEqual(["Kaufland"]);
     expect(names(plan(note(rows), old, { kaufland: "failed" }))).toEqual([]);
-    expect(names(plan(note(), old, { "aldi-sued": "failed", kaufland: "failed" }))).toEqual([]);
+    // a chain that needs no market has no age limit: it can be fetched without a stop
+    expect(names(plan(note(), old, { "aldi-sued": "failed", kaufland: "failed" }))).toEqual(["Aldi Süd"]);
+  });
+  it("Aldi Süd, no note on this device, Overpass failed, ticked: a candidate, not on the route", () => {
+    const i = plan(note(), {}, { "aldi-sued": "failed" });
+    expect(names(i)).toEqual(["Aldi Süd"]);
+    expect(i.stores[0].at).toBeUndefined();
+    expect(i.stores[0].stop).toBeUndefined();
+    // without any answer and without a note of its own it is none; a complete empty answer drops it
+    expect(names(plan(note(), {}, {}))).toEqual([]);
+    expect(names(plan(note(), {}, { "aldi-sued": "none" }))).toEqual([]);
   });
 });
 

@@ -148,7 +148,10 @@ export function FetchPricesBar(p: {
   const state = useFetchState(api);
   const today = todayIso();
   const body = api.largeBody?.() ?? true;
-  const model = useMemo(() => barModel(p.stores, p.catalogs ?? {}, today, body), [p.stores, p.catalogs, today, body]);
+  const model = useMemo(
+    () => barModel(p.stores, p.catalogs ?? {}, today, body, api.searches?.(p.stores)),
+    [p.stores, p.catalogs, today, body, api],
+  );
   const [asking, setAsking] = useState<{ force: boolean } | null>(null);
   const [askingLarge, setAskingLarge] = useState<{ force: boolean; size: AskedSize } | null>(null);
   // The first tap reads the small documents and the question then names the size the flyer states (a stub api without it names the approximate one).

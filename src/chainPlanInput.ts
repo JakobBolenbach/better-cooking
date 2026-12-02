@@ -6,15 +6,16 @@
 // chain are read as that chain's rows; nothing in the note is rewritten. Pure, no Obsidian. Tested in tests/chainPlanInput.test.ts.
 
 import type { ChainKeyer, ChainRef } from "./chainKeys";
-import { chooseStop, regionExcludes, type SearchState } from "./chainCandidates";
-import { chainOf } from "./chains";
+import { chainWide, chooseStop, regionExcludes, type SearchState } from "./chainCandidates";
+import { CHAINS, chainOf } from "./chains";
 import { addDays } from "./dates";
 import { ROAD_FACTOR } from "./geoRoute";
 import type { LatLng } from "./geo";
 import type { CatalogHeader } from "./priceCatalog";
 import type { Stop } from "./stops";
 import { planStops } from "./stopsPlan";
-import { isUsed, placeOfText } from "./chainUse";
+import { isUsed, ownNote, placeOfText } from "./chainUse";
+import { needsInput } from "./nearHint";
 import type { Place } from "./storesPlace";
 import type { PriceRow, ShopStore } from "./shopPlan";
 import { storeId, type StoresNote } from "./storesNote";
@@ -43,11 +44,11 @@ export interface ChainPlanData {
 export interface CandidateContext {
   headers?: Readonly<Record<string, CatalogHeader | undefined>>;
   searches?: Readonly<Record<string, SearchState | undefined>>;
-  /** Today's day: a note of a chain with no stop in use carries rule (3) only for `NOTE_DAYS` days after its last fetch; without it the age is not checked. */
+  /** Today's day: a note of a chain that needs a market and has no stop in use carries rule (3) only for `NOTE_DAYS` days after its last fetch; without it the age is not checked. */
   today?: string;
 }
 
-/** How long a note of a chain without any used stop keeps the chain a candidate by rule (3): the plugin never fetches for such a chain, so the note only gets older. */
+/** How long a note of a chain that needs a market (and has no used stop) keeps the chain a candidate by rule (3): the plugin cannot fetch for it without a market, so the note only gets older (an Engineer choice, D8). */
 export const NOTE_DAYS = 14;
 
 /**
@@ -66,10 +67,10 @@ const outOfUse = (keyer: ChainKeyer, ref: ChainRef): boolean => {
   return !!c && c.used === 0;
 };
 
-/** Did the user switch the chain off: it has a stop set to `no` and none in use. An explicit choice is not undone by a search that failed (D8). */
+/** Did the user switch the chain off: all its stops are set to `no` (ADR 0012 (b)). An explicit choice is not undone by a search that failed (D8). */
 const switchedOff = (keyer: ChainKeyer, ref: ChainRef): boolean => {
   const c = keyer.chains.get(ref.id);
-  return !!c && c.used === 0 && c.denied > 0;
+  return !!c && c.stops > 0 && c.denied === c.stops;
 };
 
 /** The used stops of each chain by chain id, in table order. */
@@ -174,25 +175,24 @@ export function chainPlanData(
     if (s.km !== undefined) km.set(ref.id, Math.min(km.get(ref.id) ?? Infinity, s.km));
     add(ref);
   }
-  const failedWithPrices = (id: string): boolean =>
-    ctx.searches?.[id] === "failed" &&
-    carriesCandidacy(ctx.headers?.[id], ctx.today) &&
-    !regionExcludes(id, place) &&
-    !switchedOff(keyer, { id, name: id });
-  for (const [, c] of keyer.chains) if (c.used > 0 || failedWithPrices(c.id)) add(c);
-  // Rule (3) for a chain with a fetched note and neither a stop nor a price-book row: Aldi Süd always (OpenStreetMap is best effort), any chain whose search failed.
-  const failed: string[] = [];
-  for (const id of Object.keys(ctx.headers ?? {})) {
+  // Rule (3) for a chain with no used stop. A chain without a market (Aldi) by `chainWide`, no note needed; a chain that needs a market by a failed search and a note
+  // of its own fetch that is not too old. Never a chain the user switched off, never one the region rule excludes.
+  const input = !needsInput(storesText);
+  const byRuleThree = (id: string): boolean => {
     const built = chainOf(id);
-    if (!built || chains.has(candidateId(built)) || keyer.chains.has(built.id)) continue;
-    const state = ctx.searches?.[built.id];
-    if (!carriesCandidacy(ctx.headers?.[id], ctx.today)) continue;
-    if (state !== "failed" && !(built.id === "aldi-sued" && state !== "none")) continue;
-    if (regionExcludes(built.id, place)) failed.push(built.name);
-    else add({ id: built.id, name: built.name, chain: built });
+    if (!built || regionExcludes(id, place) || switchedOff(keyer, built)) return false;
+    const state = ctx.searches?.[id];
+    if (!built.needsMarket) return chainWide(built, state, place, input, ownNote(ctx.headers?.[id]));
+    return state === "failed" && carriesCandidacy(ctx.headers?.[id], ctx.today);
+  };
+  for (const [, c] of keyer.chains) if (c.used > 0 || byRuleThree(c.id)) add(c);
+  for (const built of CHAINS) {
+    if (chains.has(candidateId(built)) || keyer.chains.has(built.id) || !byRuleThree(built.id)) continue;
+    add({ id: built.id, name: built.name, chain: built });
   }
   const stores = order.map((x) => ("hand" in x ? x.hand : chainStore(x.chain, { used, place, km, names, ctx })));
   // A failed search of a chain that ends up no candidate (no prices known, or the region rule) is named, so the plan never drops it silently.
+  const failed: string[] = [];
   for (const [id, state] of Object.entries(ctx.searches ?? {})) {
     const built = state === "failed" ? chainOf(id) : undefined;
     if (built && !chains.has(candidateId(built)) && !failed.includes(built.name) && !switchedOff(keyer, built))

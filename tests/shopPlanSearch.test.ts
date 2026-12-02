@@ -124,12 +124,17 @@ describe("rule (3) with a stored answer", () => {
     expect(names(dropped)).toEqual([]);
     expect(dropped.reference?.map((s) => s.id)).toEqual(["aldi-nord"]);
   });
-  it("a failed search of a chain without any prices of its own is named, so Aldi Süd never drops out silently", () => {
+  it("a failed search of a chain without a market is a candidate even without prices of its own, so Aldi Süd never drops out silently", () => {
     const i = plan(note(), {}, { "aldi-sued": "failed", penny: "none" });
+    expect(names(i)).toEqual(["Aldi Süd"]);
+    expect(i.searchFailed).toEqual([]);
+  });
+  it("a failed search of a chain that needs a market and has no note of its own is named, not a candidate", () => {
+    const i = plan(note(), {}, { kaufland: "failed" });
     expect(names(i)).toEqual([]);
-    expect(i.searchFailed).toEqual(["Aldi Süd"]);
+    expect(i.searchFailed).toEqual(["Kaufland"]);
     const v = planView(runPlan(i, { today: TODAY, mode: "atMost" }), i, { today: TODAY });
-    expect(v?.searchFailed).toEqual(["Aldi Süd"]);
+    expect(v?.searchFailed).toEqual(["Kaufland"]);
   });
   it("a chain that the region rule excludes is named with its failed search, and is no candidate", () => {
     const text = note([], [], front("78050 Villingen", ""));
