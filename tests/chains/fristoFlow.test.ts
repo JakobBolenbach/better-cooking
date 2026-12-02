@@ -12,7 +12,7 @@ import { fakeGet } from "./fakeGet";
 import { HIGHLIGHTS, MARKETS, marketPage, PERMANENT } from "./fristoFixtures";
 
 const TODAY = "2026-12-02";
-const MARKET: Market = { chain: "fristo", id: `232/${MARKETS[0].slug}`, label: "Fristo Beispielhausen" };
+const MARKET: Market = { chain: "fristo", id: `9001/${MARKETS[0].slug}`, label: "Fristo Beispielhausen" };
 const PATH = `/angebote-maerkte/marktfinder/marktdetail/${MARKETS[0].slug}/`;
 const WANTED = [{ key: "orangenlimonade", name: "Orangenlimonade", unit: "ml" }];
 
@@ -106,7 +106,7 @@ describe("a Fristo run", () => {
     expect(merged.catalog.regular).toHaveLength(6);
   });
   const STORES =
-    "# Stores\n\n## Fristo Beispielhausen\n- Chain: fristo\n- Market: 232/x · y\n- Prices: [[Prices/Fristo]]\n";
+    "# Stores\n\n## Fristo Beispielhausen\n- Chain: fristo\n- Market: 9001/x · y\n- Prices: [[Prices/Fristo]]\n";
   /** The plan lines of a one-item list over the note a run wrote. */
   async function planLines(item: string) {
     const { text } = await run(marketPage());

@@ -1,5 +1,5 @@
 // Fristo, what the parsers share (issue #238, ADR 0012): the host, the market finder and market page addresses, and the market id. A market
-// id is `<uid>/<slug>` ("232/beispielhausen-musterweg-2"): the uid is Fristo's own number, the slug the last part of the market
+// id is `<uid>/<slug>` ("9001/beispielhausen-musterweg-2"): the uid is Fristo's own number, the slug the last part of the market
 // page's path (`/angebote-maerkte/marktfinder/marktdetail/<slug>/`). The slug is what the address needs; the uid keeps the id short and
 // stable and makes it fit the Stores note's market id (a token of up to 40 characters, then `/` and a slug). Only this shape is ever put
 // into an address (the note's text is the user's and may be edited), and only the plain path: robots.txt of fristo.de disallows

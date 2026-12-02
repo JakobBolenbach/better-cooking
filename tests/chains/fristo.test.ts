@@ -12,23 +12,23 @@ const ORIGIN = "https://www.fristo.de";
 const TODAY = "2026-12-02";
 const FINDER = "/angebote-maerkte/marktfinder/";
 const PAGE = (slug: string): string => `/angebote-maerkte/marktfinder/marktdetail/${slug}/`;
-const MARKET: Market = { chain: "fristo", id: `232/${MARKETS[0].slug}`, label: "x" };
+const MARKET: Market = { chain: "fristo", id: `9001/${MARKETS[0].slug}`, label: "x" };
 const table = () => ({ [PAGE(MARKETS[0].slug)]: marketPage() });
 
 describe("market ids and paths", () => {
   it("builds the id from the number and the page path and reads it back", () => {
-    const id = marketIdOf("232", PAGE("beispielhausen-musterweg-2"));
-    expect(id).toBe("232/beispielhausen-musterweg-2");
-    expect(parseMarketId(id)).toEqual({ uid: "232", slug: "beispielhausen-musterweg-2" });
+    const id = marketIdOf("9001", PAGE("beispielhausen-musterweg-2"));
+    expect(id).toBe("9001/beispielhausen-musterweg-2");
+    expect(parseMarketId(id)).toEqual({ uid: "9001", slug: "beispielhausen-musterweg-2" });
     expect(detailPath("a-b")).toBe("/angebote-maerkte/marktfinder/marktdetail/a-b/");
   });
   it("refuses a path with a query, another folder, capitals or a wrong number", () => {
-    expect(marketIdOf("232", `${PAGE("x-y")}?id=5`)).toBeUndefined();
-    expect(marketIdOf("232", "/angebote-maerkte/marktfinder/marktdetail/x-y")).toBeUndefined();
-    expect(marketIdOf("232", "/other/marktdetail/x-y/")).toBeUndefined();
-    expect(marketIdOf("232", PAGE("X-Y"))).toBeUndefined();
+    expect(marketIdOf("9001", `${PAGE("x-y")}?id=5`)).toBeUndefined();
+    expect(marketIdOf("9001", "/angebote-maerkte/marktfinder/marktdetail/x-y")).toBeUndefined();
+    expect(marketIdOf("9001", "/other/marktdetail/x-y/")).toBeUndefined();
+    expect(marketIdOf("9001", PAGE("X-Y"))).toBeUndefined();
     expect(marketIdOf("23x", PAGE("x-y"))).toBeUndefined();
-    for (const bad of ["", "232", "232/x", "232/../x", "232/x/y", "a/b-c", "232/B-C", "232/x?id=1"])
+    for (const bad of ["", "9001", "9001/x", "9001/../x", "9001/x/y", "a/b-c", "9001/B-C", "9001/x?id=1"])
       expect(parseMarketId(bad)).toBeNull();
   });
   it("reads the canonical address of a page", () => {
@@ -49,12 +49,12 @@ describe("the market list", () => {
     expect(markets).toHaveLength(3);
     expect(markets[0]).toEqual({
       chain: "fristo",
-      id: `232/${MARKETS[0].slug}`,
-      label: "FRISTO Getränkemarkt Beispielhausen, Musterweg 2, 78239 Beispielhausen",
-      zip: "78239",
+      id: `9001/${MARKETS[0].slug}`,
+      label: "FRISTO Getränkemarkt Beispielhausen, Musterweg 2, 50667 Beispielhausen",
+      zip: "50667",
       town: "Beispielhausen",
-      lat: 47.73,
-      lon: 8.84,
+      lat: 50.94,
+      lon: 6.96,
     });
   });
   it("drops phone, hours and the route link", () => {
@@ -74,25 +74,25 @@ describe("the market list", () => {
     const list = parseFristoMarkets(
       finderPage([MARKETS[0], MARKETS[0], { ...MARKETS[1], uid: "x1" }, { ...MARKETS[2], slug: "A?id=3" }]),
     )!;
-    expect(list.map((m) => m.id)).toEqual([`232/${MARKETS[0].slug}`]);
+    expect(list.map((m) => m.id)).toEqual([`9001/${MARKETS[0].slug}`]);
   });
 
   it("finds markets by postcode, nearest first, and by town; nothing without a query", async () => {
     const { get, calls } = fakeGet({ [FINDER]: finderPage() }, ORIGIN);
-    const byZip = await findFristoMarkets({ zip: "78239" }, get);
+    const byZip = await findFristoMarkets({ zip: "50667" }, get);
     expect(byZip.markets.map((m) => m.town)).toEqual(["Beispielhausen", "Probenau"]);
-    expect((await findFristoMarkets({ town: "Albstadt" }, get)).markets.map((m) => m.town)).toEqual(["Albstadt-Nord"]);
+    expect((await findFristoMarkets({ town: "Hamburg" }, get)).markets.map((m) => m.town)).toEqual(["Hamburg-Nord"]);
     expect(await findFristoMarkets({}, get)).toEqual({ markets: [] });
     expect(calls.every((c) => c.url === `${ORIGIN}${FINDER}`)).toBe(true);
-    expect(byZip.markets[0].lat).toBe(47.73);
+    expect(byZip.markets[0].lat).toBe(50.94);
   });
   it("throws PageChanged for a list that cannot be read and passes a failure on", async () => {
     await expect(
-      findFristoMarkets({ zip: "78239" }, fakeGet({ [FINDER]: "<html/>" }, ORIGIN).get),
+      findFristoMarkets({ zip: "50667" }, fakeGet({ [FINDER]: "<html/>" }, ORIGIN).get),
     ).rejects.toBeInstanceOf(PageChanged);
-    await expect(findFristoMarkets({ zip: "78239" }, fakeGet({}, ORIGIN).get)).rejects.toBeInstanceOf(PageChanged);
+    await expect(findFristoMarkets({ zip: "50667" }, fakeGet({}, ORIGIN).get)).rejects.toBeInstanceOf(PageChanged);
     const blocked = new FetchFailure("blocked", "403");
-    await expect(findFristoMarkets({ zip: "78239" }, fakeGet({ [FINDER]: blocked }, ORIGIN).get)).rejects.toBe(blocked);
+    await expect(findFristoMarkets({ zip: "50667" }, fakeGet({ [FINDER]: blocked }, ORIGIN).get)).rejects.toBe(blocked);
   });
 });
 
@@ -337,7 +337,7 @@ describe("the offers and the regular prices of a market", () => {
     expect(gone.status).toBe("error");
     expect(gone.note).toMatch(/search for the market again/);
     const { get, calls } = fakeGet(table(), ORIGIN);
-    for (const id of ["", "232", "232/../x", "5/x?id=1"]) {
+    for (const id of ["", "9001", "9001/../x", "5/x?id=1"]) {
       const out = await fristo.fetchOffers({ ...MARKET, id }, get, TODAY);
       expect(out.status).toBe("error");
     }
