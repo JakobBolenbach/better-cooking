@@ -18,6 +18,7 @@ import {
   type ChainOutcome,
   type ChainSource,
   type Get,
+  type FlyerSize,
   type Market,
   type OfferExtras,
   type TextItem,
@@ -119,8 +120,9 @@ async function readFlyer(
   const json = await get(jsonUrl);
   const file = json.status === 200 ? parseFlyerFile(json.text) : null;
   if (!file) return changed(urls, "Lidl: the flyer names no file that can be read.");
-  if (file.size !== undefined && file.size > MAX_BINARY_BYTES)
-    return changed(urls, "Lidl: the flyer is larger than the limit.");
+  // The size is checked before the file is asked for (`requestUrl` cannot abort): a flyer that states none is not downloaded.
+  if (file.size === undefined) return changed(urls, "Lidl: the flyer states no size, so it is not downloaded.");
+  if (file.size > MAX_BINARY_BYTES) return changed(urls, "Lidl: the flyer is larger than the limit.");
   urls.push(file.pdfUrl);
   let pages: TextItem[][] | "gone";
   try {
@@ -158,13 +160,33 @@ async function textOf(url: string, io: Reading): Promise<TextItem[][] | "gone"> 
   return io.pdf(res.data);
 }
 
+/**
+ * The size of the flyer a run would download, from the overview and the flyer JSON (both small; nothing big is requested): what the question before
+ * the download names. Throws `FetchFailure` as `get` does.
+ */
+export async function flyerSize(market: Market | null, get: Get, today: string): Promise<FlyerSize> {
+  if (!market) return { kind: "unreadable" };
+  const region = regionOf(market);
+  const overview = await get(OVERVIEW_URL);
+  const entries = overview.status === 200 ? parseOverview(overview.text) : null;
+  if (!entries?.length) return { kind: "unreadable" };
+  const pick = pickFlyer(entries, region, today);
+  if (pick.kind === "none") return { kind: "none" };
+  const json = await get(flyerUrl(pick.entry.slug, pick.fallback ? "0" : region));
+  const file = json.status === 200 ? parseFlyerFile(json.text) : null;
+  if (!file) return { kind: "unreadable" };
+  if (file.size === undefined) return { kind: "unsized" };
+  if (file.size > MAX_BINARY_BYTES) return { kind: "tooLarge", bytes: file.size };
+  return { kind: "size", bytes: file.size, file: file.pdfUrl };
+}
+
 export const lidl: ChainSource = {
   id: "lidl",
   name: "Lidl",
   parser: PARSER,
   hosts: HOSTS,
   needsMarket: true,
-  large: { mb: APPROX_MB, weekOf: slugWeek },
+  large: { mb: APPROX_MB, weekOf: slugWeek, size: flyerSize },
   findMarkets: findLidlMarkets,
   fetchOffers: (market, get, today, extras) => fetchLidlOffers(market, get, today, extras),
 };

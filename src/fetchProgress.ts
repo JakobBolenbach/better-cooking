@@ -39,6 +39,12 @@ export interface RunRequest {
   auto?: boolean;
 }
 
+/** What the small documents say before a big download: its size (and whether it is the second try of the day), or why nothing is offered. */
+export type LargeSize =
+  | { kind: "size"; mb: number; second: boolean }
+  | { kind: "spent"; why: "body" | "refused" | "tooLarge" | "twice" }
+  | { kind: "none" | "unsized" | "unreadable" | "tooLarge" | "busy" | "desktopOnly" | "error" };
+
 /** What the page "Shopping plan" and the page "Stores & prices" get to fetch prices. */
 export interface PricesApi {
   state(): FetchState;
@@ -49,6 +55,8 @@ export interface PricesApi {
   readonly mobile?: boolean;
   /** A transfer of a big file ended today without the file: the next download is the second of the day, and the question says so ("up to 2 downloads"). */
   largeRepeat?(): boolean;
+  /** Reads the small documents of the big download (Lidl's overview and flyer JSON) and gives the size the question names. Nothing big is requested; on a phone or tablet nothing at all (`desktopOnly`). */
+  largeSize?(): Promise<LargeSize>;
   cancel(): void;
   /** The first-run notice of this device was confirmed. */
   confirmed(): boolean;

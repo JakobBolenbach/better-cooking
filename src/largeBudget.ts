@@ -6,6 +6,7 @@
 // tests/largeBudget.test.ts.
 
 import { FetchFailure, type BinaryResponse, type GetBinary } from "./chains/types";
+import type { LocalStore } from "./localStore";
 import type { BinaryHooks } from "./priceFetch";
 
 /** How the transfers of a file ended today: without a body (a repeat is allowed once), with a body, refused, over the size cap. */
@@ -125,5 +126,26 @@ export function budgeted(make: (hooks: BinaryHooks) => GetBinary, ledger: Ledger
       if (ended) ledger.write(afterTransfer(ledger.read(), address, ledger.today, ended));
       throw e;
     }
+  };
+}
+
+/** The ledger over a device value (or none): read and written whenever it is used, nothing is held; a value that cannot be read or saved never stops a run. */
+export function ledgerOver(store: LocalStore | undefined, today: string): Ledger {
+  return {
+    today,
+    read: () => {
+      try {
+        return readLargeTries(store?.load(), today);
+      } catch {
+        return {};
+      }
+    },
+    write: (tries) => {
+      try {
+        store?.save(tries);
+      } catch {
+        /* the next tap is then not limited by this device; the host's answer still is */
+      }
+    },
   };
 }

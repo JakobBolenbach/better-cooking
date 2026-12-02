@@ -22,7 +22,7 @@ export function previewStores(
   let text = empty ? "" : noKm ? example.replace(/^- (Distance|Entfernung):.*\n/gm, "") : example;
   // ?lidl=1: a Lidl store with its offer region (the Lidl flyer button of the bar).
   if (lidl)
-    text += `${text.endsWith("\n") ? "" : "\n"}\n## Lidl Musterstadt\n- Chain: lidl\n- Market: DE90001 · Lidl, Maggistr. 20, 12345 Musterstadt\n- Region: 901\n`;
+    text += `${text.endsWith("\n") ? "" : "\n"}\n## Lidl Musterstadt\n- Chain: lidl\n- Market: DE90001 · Lidl, Beispielstr. 20, 12345 Musterstadt\n- Region: 901\n`;
   if (states && !empty) text += MARKET_STATES;
   return {
     text: () => text,

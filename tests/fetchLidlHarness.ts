@@ -36,6 +36,8 @@ export function setup(
     /** What the binary transport does: the default gives the PDF; a function gives a later answer (a delayed body, a refusal, a lost connection). */
     download?: () => Promise<BinaryResponse>;
     pages?: () => TextItem[][];
+    /** The `fileSize` the flyer JSON states (null: none). */
+    flyerSize?: number | null;
     notes?: Record<string, string>;
   } = {},
 ) {
@@ -79,7 +81,10 @@ export function setup(
     const text = path.startsWith("/v4/overview")
       ? overview(WEEK1)
       : path.startsWith("/v4/flyer")
-        ? flyerJson(path.includes("region_id=901") ? FLYER_SLUG : "aktionsprospekt-30-11-2026-05-12-2026-nat001")
+        ? flyerJson(
+            path.includes("region_id=901") ? FLYER_SLUG : "aktionsprospekt-30-11-2026-05-12-2026-nat001",
+            opts.flyerSize,
+          )
         : url.endsWith("/angebote.html")
           ? normalWeek()
           : "";

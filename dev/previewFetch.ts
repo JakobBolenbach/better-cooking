@@ -66,6 +66,8 @@ export function previewFetch(mode: string | null, render: () => void): PricesApi
     render();
   };
   return {
+    mobile: new URLSearchParams(window.location.search).has("mobil"),
+    largeSize: () => Promise.resolve({ kind: "size" as const, mb: 83, second: false }),
     state: () => state,
     subscribe: (l) => (listeners.add(l), () => void listeners.delete(l)),
     run: (request) => {

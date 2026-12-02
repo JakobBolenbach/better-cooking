@@ -35,22 +35,35 @@ export const fetchDe = {
   fetchSeconds: "{n} s",
   fetchStepDone: "fertig",
   fetchLargeLine:
-    "Lidl-Angebote stehen im Wochenprospekt (PDF, ca. {mb} MB). Er wird nur auf deinen Tipp geholt, nie von selbst.",
-  fetchLargeButton: "Lidl-Prospekt holen (ca. {mb} MB)",
+    "Lidl-Angebote stehen im Wochenprospekt (PDF, ca. 70 bis 85 MB, je nach Region). Ein Tipp liest zuerst, wie groß er ist; geladen wird erst nach deiner Bestätigung, nie von selbst.",
+  fetchLargeButton: "Lidl-Prospekt holen",
   fetchLargeTitle: "Lidl-Prospekt laden?",
   fetchLargeText:
-    "Der Prospekt ist eine PDF-Datei von etwa {mb} MB. Better Cooking lädt sie, liest die Angebote und wirft die Datei sofort weg; sie wird nirgends gespeichert. Eine angekommene Prospektdatei wird am selben Tag nicht noch einmal geladen; nur eine Übertragung, die ohne die Datei endete, wird einmal wiederholt (bis zu 2 Downloads am Tag). „Prospekt neu laden“ holt ihn an einem späteren Tag noch einmal. Am besten im WLAN: Mit mobilen Daten kann das viel Datenvolumen verbrauchen, und „Abbrechen“ beendet nur das Warten, die Übertragung kann im Hintergrund zu Ende laufen.",
+    "Der Prospekt ist eine PDF-Datei von {mb} MB. Better Cooking lädt sie, liest die Angebote und wirft die Datei sofort weg; sie wird nirgends gespeichert. Eine angekommene Prospektdatei wird am selben Tag nicht noch einmal geladen; nur eine Übertragung, die ohne die Datei endete, wird einmal wiederholt (bis zu 2 Downloads am Tag). „Prospekt neu laden“ holt ihn an einem späteren Tag noch einmal. Am besten im WLAN: Mit mobilen Daten kann das viel Datenvolumen verbrauchen, und „Abbrechen“ beendet nur das Warten, die Übertragung kann im Hintergrund zu Ende laufen.",
   fetchLargeSent:
     "Gesendet werden nur die Adressen der Seiten, darin die Prospekt-ID und die Angebotsregion deines Ladens (aus seinem Ort abgeleitet), ohne Cookies und ohne weitere Angaben zu dir. Lidl blendet in seinem Prospekt-Betrachter den Download-Knopf aus; die Adresse der Datei ist trotzdem öffentlich.",
   fetchLargeYes: "Ja, Prospekt laden",
-  fetchLargeAgain: "Prospekt neu laden (ca. {mb} MB)",
+  fetchLargeAgain: "Prospekt neu laden",
   fetchLargeAgainHint:
-    "Der Prospekt dieser Woche wurde schon gelesen. Neu laden holt ihn noch einmal (nicht am selben Tag: eine angekommene Datei wird nicht zweimal am Tag geladen).",
+    "Der Prospekt dieser Woche wurde gelesen, es ließen sich aber keine brauchbaren Angebote übernehmen. Neu laden holt ihn noch einmal (nicht am selben Tag, an dem er gelesen wurde).",
   fetchLargeCurrent: "Der Prospekt dieser Woche ist schon gelesen.",
+  fetchLargeToday:
+    "Der Prospekt dieser Woche wurde heute gelesen, brauchbar war daraus nichts. Morgen ist ein neuer Versuch möglich.",
+  fetchLargeDesktop:
+    "Lidl-Prospekt: nur am Computer. Ein Telefon oder Tablet müsste eine Datei von bis zu 85 MB halten, das ist noch nicht getestet.",
+  fetchLargeSizing: "Die Größe des Prospekts wird gelesen …",
+  fetchLargeSizeNone: "Lidl listet für heute keinen Prospekt. Es wird nichts geladen.",
+  fetchLargeSizeUnsized: "Lidl nennt nicht, wie groß der Prospekt ist, deshalb wird er nicht geladen.",
+  fetchLargeSizeTooLarge: "Der Prospekt liegt über dem Größenlimit (100 MB), deshalb wird er nicht geladen.",
+  fetchLargeSizeUnreadable:
+    "Die Daten des Prospekts ließen sich nicht lesen (die Seite hat sich vielleicht geändert). Es wird nichts geladen.",
+  fetchLargeSizeError:
+    "Die Größe des Prospekts ließ sich nicht lesen (keine Verbindung, oder Lidl hat abgelehnt). Es wird nichts geladen.",
+  fetchLargeSizeBusy:
+    "Ein anderer Download oder eine Suche läuft noch, bitte warten. Darauf wird nichts Zweites gestartet.",
+  fetchLargeClose: "Schließen",
   fetchLargeSecondTry:
     "Ein Versuch heute endete ohne die Datei. Dieser Tipp darf sie noch einmal laden: bis zu 2 Downloads heute, nie zwei gleichzeitig.",
-  fetchLargeMobile:
-    "Auf dem Telefon braucht eine Datei dieser Größe viel Arbeitsspeicher, und Obsidian kann sich beim Lesen beenden. Am besten im WLAN und andere Apps vorher schließen.",
   fetchLargeReadBefore:
     "{name}: Der Prospekt dieser Woche wurde schon gelesen und lieferte keine brauchbaren Angebote, deshalb wird er nicht bei jedem Tipp neu geladen. „Prospekt neu laden“ holt ihn noch einmal.",
   fetchLargeUnusable:

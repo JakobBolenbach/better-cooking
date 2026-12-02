@@ -3,10 +3,10 @@
 // stores a refusal has paused. Pure, no Obsidian. Tested in tests/fetchBar.test.ts.
 
 import { currentCatalog } from "./fetchMerge";
-import { freshWindow, newWeekSince, offersFresh, pausedUntil, targetOf } from "./fetchPlan";
+import { newWeekSince, offersFresh, pausedUntil, targetOf } from "./fetchPlan";
 import { locale, type Lang } from "./i18n";
 import { isCatalogText, parseCatalog, type DayRange } from "./priceCatalog";
-import type { CatalogHeader } from "./priceCatalogHeader";
+import type { ChainSource } from "./chains/types";
 import { parseStoresNote } from "./storesNote";
 
 export interface BarModel {
@@ -31,32 +31,39 @@ export interface BarModel {
 }
 
 export interface LargeModel {
-  /** The stores' names, the size to name before the download (MB), the hosts, and whether a flyer is due (no fresh offers). */
+  /** The stores' names, the approximate size for the line before the tap (MB; the question names the real one), the hosts. */
   names: string[];
   mb: number;
   hosts: string[];
+  /** A flyer is due: this week's was not read yet and the note holds no fresh offers. The main button is shown. */
   due: boolean;
   /**
-   * This week's flyer was read for one of the stores, on an earlier day than today (its offers are fresh, or the flyer that was read and not accepted
-   * belongs to the current week): "read again" is offered, which downloads it anew. Not for the flyer of a past week (a new flyer is due then, and the
-   * main button gets it), and not on the day it was read (a file that arrived is not loaded twice in a day).
+   * This week's flyer was read (by the current parser) on an earlier day and no usable offers were taken from it: "read again" is offered, and the main
+   * button is not (it would ask for 70 MB and download nothing). A flyer that was read and accepted ends the matter for the week (ADR 0012 D13), so it
+   * gets no button, and neither does one that was read today.
    */
   again: boolean;
+  /** This week's flyer was read today and gave nothing usable: no button, a line says a new try is possible tomorrow. */
+  today: boolean;
 }
 
-/** Was the flyer of the current week read for this note on an earlier day than today? Without the week of a read flyer there is no way to know, so no. */
-function readEarlier(
-  h: CatalogHeader,
-  weekOf: ((id: string) => DayRange | undefined) | undefined,
-  today: string,
-): boolean {
-  if (h.attempt?.day === today) return false;
-  if (h.flyer && offersFresh(h, today)) return true;
-  const slug = h.tried?.split("@")[0];
-  const week = slug ? weekOf?.(slug) : undefined;
-  if (!week) return false;
-  const window = freshWindow({ ...h, week }, today);
-  return window.from <= today && today <= window.until;
+type LargeState = "due" | "current" | "again" | "today";
+
+/**
+ * Where a store with a big document stands. The week of the flyer the note tried (same parser) is read from its slug, and today must lie inside it
+ * (the Sunday that follows a flyer's week does not extend it: no new flyer is listed then, a download would find none).
+ */
+function largeState(read: ReturnType<typeof parseCatalog> | undefined, chain: ChainSource, today: string): LargeState {
+  if (!read?.ok) return "due";
+  const h = read.catalog.header;
+  const parser = `@${chain.parser}`;
+  const slug = h.tried?.endsWith(parser) ? h.tried.slice(0, -parser.length) : undefined;
+  const week = slug ? chain.large?.weekOf?.(slug) : undefined;
+  if (slug && week && week.from <= today && today <= week.until) {
+    if (h.flyer === slug && read.catalog.offers.length > 0) return "current";
+    return h.attempt?.day === today ? "today" : "again";
+  }
+  return offersFresh(h, today) ? "current" : "due";
 }
 
 /** The bar's model for a Stores note and the texts of the prices notes (store id to text). */
@@ -76,17 +83,19 @@ export function barModel(storesText: string, catalogs: Record<string, string | u
     if (t?.kind !== "ready") continue;
     const text = catalogs[s.id];
     if (t.chain.large) {
-      const head = text?.trim() ? parseCatalog(text) : undefined;
       const big = (model.large ??= {
         names: [],
         mb: t.chain.large.mb,
         hosts: [...t.chain.hosts],
         due: false,
         again: false,
+        today: false,
       });
       big.names.push(s.name);
-      if (!head?.ok || !offersFresh(head.catalog.header, today)) big.due = true;
-      if (head?.ok && readEarlier(head.catalog.header, t.chain.large.weekOf, today)) big.again = true;
+      const state = largeState(text?.trim() ? parseCatalog(text) : undefined, t.chain, today);
+      if (state === "due") big.due = true;
+      else if (state === "again") big.again = true;
+      else if (state === "today") big.today = true;
       continue;
     }
     model.fetchable++;
@@ -110,6 +119,9 @@ export function barModel(storesText: string, catalogs: Record<string, string | u
     if (header.week && since) model.stale ??= { week: header.week, since };
     else if (!model.stale) model.staleNoWeek = true;
   }
+  // One button at most: a flyer that is due is read for all the stores (the ones read already are skipped), so "read again" and the line wait for it.
+  if (model.large?.due) model.large.again = model.large.today = false;
+  else if (model.large?.again) model.large.today = false;
   return model;
 }
 

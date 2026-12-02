@@ -1,6 +1,6 @@
 // The budget of the one big download and the late body, through the real PriceFetcher (ADR 0012 D13, "Budget, one rule", "The late body"): one body per
 // file and day, a transfer without a body repeated once, a refusal and a body over the cap never repeated the same day, a slow transfer waited for
-// until 600 s after it started and parsed by the run that is still open, a body that comes later discarded, and a second tap that waits and says so.
+// until 600 s after it started and parsed by the run that is still open, a body that comes later discarded, and a second tap that says to wait and starts nothing.
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("obsidian", async () => (await import("./fetchLidlObsidian")).obsidianFake());
@@ -153,7 +153,7 @@ describe("a slow transfer and the late body", () => {
     expect(r.downloads).toHaveLength(2);
   });
 
-  it("a second tap while the transfer still holds the host waits and says so; when it ended without a body one repeat is allowed", async () => {
+  it("a second tap while the transfer still holds the host says to wait and starts nothing; when it ended without a body one repeat is allowed", async () => {
     const d = pending();
     let n = 0;
     const r = setup({ download: () => (++n === 1 ? d.promise : Promise.resolve(pdf())) });
@@ -214,6 +214,14 @@ describe("the automatic fetch never touches Lidl", () => {
       expect(r.texts.get(NOTE)).toBeUndefined();
       expect(r.tries()).toBeUndefined();
     });
+
+  it("a run that asks for the flyer is not an automatic one: `auto` and `large` together touch nothing, on a computer too", async () => {
+    const r = setup({ host: { autoSwitch: { load: () => true, save: () => undefined } } });
+    await r.fetcher.run({ auto: true, large: true });
+    expect(r.asked).toEqual([]);
+    expect(r.downloads).toEqual([]);
+    expect(r.fetcher.state().entries).toBeNull();
+  });
 
   it("also with only a Lidl store: nothing is due for the automatic try, so nothing runs at all", async () => {
     const only = STORES.replace("## Aldi\n- Chain: aldi-nord\n\n", "");

@@ -5,7 +5,8 @@
 // tests/fetchPricesService.test.ts; the pure parts in tests/fetchPlan.test.ts and tests/fetchMerge.test.ts.
 
 import { storesForRun } from "./fetchLarge";
-import { autoStores, readAutoSwitch, readTries, type AutoTries } from "./fetchAuto";
+import { autoStores, markTriedIn, triesFrom } from "./fetchAuto";
+import { DeviceChoices } from "./fetchDevice";
 import { currentCatalog, mergeRun, worthWriting, type Merged, type StoreRun } from "./fetchMerge";
 import type { RegionConfirmations } from "./regionConfirmed";
 import { RequestGate } from "./requestGate";
@@ -15,13 +16,15 @@ import {
   IDLE,
   type ChainInUse,
   type FetchState,
+  type LargeSize,
   type PricesApi,
   type RunRequest,
   type StoreProgress,
 } from "./fetchProgress";
 import type { RunEntry } from "./fetchStatus";
 import { skipped, stampOf, type RunContext } from "./fetchRunContext";
-import { readLargeTries, repeatable, type Ledger } from "./largeBudget";
+import { ledgerOver, repeatable } from "./largeBudget";
+import { largeSizeOf } from "./fetchLargeSize";
 import { chainGet, runStore } from "./fetchStoreRun";
 import type { ChainSource, KnownDocument, PdfReader } from "./chains/types";
 import { readPdfText } from "./pdfText";
@@ -29,7 +32,13 @@ import type { LocalStore } from "./localStore";
 import { todayIso } from "./parse";
 import { isCatalogText, parseCatalog } from "./priceCatalog";
 import type { CatalogWrite, PriceCatalogs } from "./priceCatalogService";
-import { AUTO_REGULAR_BUDGET_BYTES, type BinaryTransport, type PriceGet, type Transport } from "./priceFetch";
+import {
+  AUTO_REGULAR_BUDGET_BYTES,
+  OFFER_BUDGET_BYTES,
+  type BinaryTransport,
+  type PriceGet,
+  type Transport,
+} from "./priceFetch";
 import { shopItemsFromList } from "./shopPlanItems";
 import { parseProductChoices } from "./productChoices";
 import type { StoresEdit } from "./storesEdit";
@@ -78,10 +87,12 @@ export class PriceFetcher implements PricesApi {
   private active = new Map<string, PriceGet>();
 
   private gate: RequestGate;
+  private device: DeviceChoices;
   private regionDeps: RegionDeps;
 
   constructor(private host: FetchHost) {
     this.gate = host.gate ?? new RequestGate();
+    this.device = new DeviceChoices(host.confirmation, host.autoSwitch);
     this.regionDeps = {
       ...(host.confirmedRegions ? { confirmedRegions: host.confirmedRegions } : {}),
       ...(host.editStores ? { editStores: host.editStores } : {}),
@@ -94,30 +105,42 @@ export class PriceFetcher implements PricesApi {
     return this.host.mobile === true;
   }
 
-  /** The budget of the day for big downloads: read from and written to this device's value whenever it is used, nothing is held. */
-  private ledger(today: string): Ledger {
-    return {
-      today,
-      read: () => {
-        try {
-          return readLargeTries(this.host.largeTries?.load(), today);
-        } catch {
-          return {};
-        }
-      },
-      write: (tries) => {
-        try {
-          this.host.largeTries?.save(tries);
-        } catch {
-          /* the next tap is then not limited by this device; the host's answer still is */
-        }
-      },
-    };
-  }
-
   largeRepeat(): boolean {
     const today = todayIso((this.host.now ?? (() => new Date()))());
-    return repeatable(this.ledger(today).read(), today);
+    return repeatable(ledgerOver(this.host.largeTries, today).read(), today);
+  }
+
+  /**
+   * The size the question before the Lidl flyer names: the small documents are read (the shared queue is held for that), nothing big. Not on a phone
+   * or tablet (`desktopOnly`), and not while a run or the store search is on (`busy`).
+   */
+  async largeSize(): Promise<LargeSize> {
+    if (this.mobile) return { kind: "desktopOnly" };
+    if (this.starting || this.current.running) return { kind: "busy" };
+    const release = this.gate.acquire("fetch");
+    if (!release) return { kind: "busy" };
+    this.starting = true;
+    this.cancelled = false;
+    const gets = new Map<string, PriceGet>();
+    this.active = gets;
+    try {
+      const day = todayIso((this.host.now ?? (() => new Date()))());
+      const stores = storesForRun(
+        parseStoresNote(await this.host.storesText()).stores.filter((s) => s.chain),
+        true,
+      );
+      return await largeSizeOf(
+        stores,
+        (chain) => this.getOf(chain, gets).budget(OFFER_BUDGET_BYTES),
+        ledgerOver(this.host.largeTries, day),
+      );
+    } catch {
+      return { kind: "error" };
+    } finally {
+      this.active = new Map();
+      this.starting = false;
+      release();
+    }
   }
 
   state(): FetchState {
@@ -134,73 +157,13 @@ export class PriceFetcher implements PricesApi {
     for (const l of [...this.listeners]) l();
   }
 
-  confirmed(): boolean {
-    try {
-      return this.host.confirmation.load() === true;
-    } catch {
-      return false;
-    }
-  }
-
-  confirm(auto = false): void {
-    try {
-      this.host.confirmation.save(true);
-    } catch {
-      /* the notice is shown again next time */
-    }
-    this.setAuto(auto);
-  }
-
-  autoOn(): boolean {
-    try {
-      return this.confirmed() && readAutoSwitch(this.host.autoSwitch?.load());
-    } catch {
-      return false;
-    }
-  }
-
+  confirmed = (): boolean => this.device.confirmed();
+  confirm = (auto = false): void => this.device.confirm(auto);
+  autoOn = (): boolean => this.device.autoOn();
   /** The switch as the device stores it (shown in the settings); an automatic try also needs the confirmation (`autoOn`). */
-  autoChosen(): boolean {
-    try {
-      return readAutoSwitch(this.host.autoSwitch?.load());
-    } catch {
-      return false;
-    }
-  }
-
-  autoStored(): boolean | undefined {
-    try {
-      const v: unknown = this.host.autoSwitch?.load();
-      return typeof v === "boolean" ? v : undefined;
-    } catch {
-      return undefined;
-    }
-  }
-
-  setAuto(on: boolean): void {
-    try {
-      this.host.autoSwitch?.save(on);
-    } catch {
-      /* stays as it was */
-    }
-  }
-
-  /** The tries of today on this device. */
-  private triesOf(today: string): AutoTries {
-    try {
-      return readTries(this.host.autoTries?.load(), today);
-    } catch {
-      return {};
-    }
-  }
-
-  private markTried(id: string, today: string): void {
-    try {
-      this.host.autoTries?.save({ ...this.triesOf(today), [id]: today });
-    } catch {
-      /* the note's last attempt still holds the store for the day */
-    }
-  }
+  autoChosen = (): boolean => this.device.autoChosen();
+  autoStored = (): boolean | undefined => this.device.autoStored();
+  setAuto = (on: boolean): void => this.device.setAuto(on);
 
   async auto(): Promise<void> {
     if (!this.autoOn() || this.closed) return;
@@ -254,6 +217,8 @@ export class PriceFetcher implements PricesApi {
 
   /** Fetches for every store with a chain, one after the other. Does nothing while a run is on (also not between the tap and the first state). */
   async run(request: RunRequest = {}): Promise<void> {
+    // The big download is not offered on a phone or tablet (ADR 0012 D13: until the device test passed) and is never automatic: nothing is asked, whatever a caller passes.
+    if (request.large && (this.mobile || request.auto)) return;
     if (this.starting && this.autoPre && !this.current.running && !request.auto) {
       // The user's tap came while an automatic try was still reading the notes: the tap wins, the automatic try is dropped.
       this.abandonAuto = true;
@@ -297,7 +262,7 @@ export class PriceFetcher implements PricesApi {
       for (const s of stores) {
         if (this.cancelled) entries.push(skipped(s.name, "cancelled"));
         else {
-          if (ctx.auto) this.markTried(s.id, day);
+          if (ctx.auto) markTriedIn(this.host.autoTries, s.id, day);
           entries.push(await this.store(s, texts[s.id] ?? "", ctx));
         }
         this.step(s.id, "done");
@@ -326,7 +291,7 @@ export class PriceFetcher implements PricesApi {
     let texts: Record<string, string> | undefined;
     if (request.auto) {
       texts = await this.host.catalogs.readTexts(storesText);
-      stores = autoStores(stores, texts, items, day, this.triesOf(day), choices);
+      stores = autoStores(stores, texts, items, day, triesFrom(this.host.autoTries, day), choices);
       if (!stores.length || this.abandonAuto) return undefined;
     }
     return { storesText, stores, items, choices, texts };
@@ -344,7 +309,7 @@ export class PriceFetcher implements PricesApi {
     const today = todayIso(now);
     const stamp = stampOf(now);
     try {
-      const get = this.getOf(chain, ctx);
+      const get = this.getOf(chain, ctx.gets);
       const options = { force: ctx.force, choices: ctx.choices, store: store.name };
       let market = target.market;
       let plan = planStore(chain, currentCatalog(note, chain, market), ctx.wanted, today, options);
@@ -376,7 +341,7 @@ export class PriceFetcher implements PricesApi {
         offerCache: ctx.offerCache,
         known,
         pdf: ctx.pdf,
-        ...(chain.large ? { ledger: this.ledger(today) } : {}),
+        ...(chain.large ? { ledger: ledgerOver(this.host.largeTries, today) } : {}),
         onStep: (step) => this.step(store.id, step),
       });
       return await this.commit(store, note, ctx, run);
@@ -386,11 +351,11 @@ export class PriceFetcher implements PricesApi {
   }
 
   /** The guarded fetch of a chain for this run: made once, shared by the stores of the chain. */
-  private getOf(chain: ChainSource, ctx: RunContext): PriceGet {
-    let get = ctx.gets.get(chain.id);
+  private getOf(chain: ChainSource, gets: Map<string, PriceGet>): PriceGet {
+    let get = gets.get(chain.id);
     if (!get) {
       get = chainGet(chain, this.host.transport, this.gate.pace, this.host.binaryTransport);
-      ctx.gets.set(chain.id, get);
+      gets.set(chain.id, get);
       if (this.cancelled) get.cancel();
     }
     return get;

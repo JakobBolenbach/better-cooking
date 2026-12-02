@@ -59,11 +59,12 @@ export const WEEK1: FxFlyer[] = [
   },
 ];
 
-export const flyerJson = (slug: string, size = 69_645_589): string =>
+/** The flyer JSON; `size` null leaves `fileSize` out (a flyer that states none). */
+export const flyerJson = (slug: string, size: number | null = 69_645_589): string =>
   JSON.stringify({
     flyer: {
       pdfUrl: `https://assets.leaflets.schwarz/leaflets/pdfs/${slug}/Aktionsprospekt.pdf`,
-      fileSize: size,
+      ...(size === null ? {} : { fileSize: size }),
       enableDownload: false,
     },
   });

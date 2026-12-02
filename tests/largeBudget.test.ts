@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FetchFailure } from "../src/chains/types";
-import { afterLate, afterTransfer, endedBy, readLargeTries, repeatable, verdict } from "../src/largeBudget";
+import { afterLate, afterTransfer, endedBy, ledgerOver, readLargeTries, repeatable, verdict } from "../src/largeBudget";
 
 const D = "2026-12-02";
 const F = "https://assets.leaflets.schwarz/leaflets/pdfs/a/x.pdf";
@@ -58,5 +58,28 @@ describe("the budget of the day for a big file", () => {
     for (const k of ["offline", "timeout", "cancelled"] as const) expect(f(k)).toBe("none");
     for (const k of ["busy", "another", "limit", "refused", "spent"] as const) expect(f(k)).toBeUndefined();
     expect(endedBy(new Error("x"))).toBe("none");
+  });
+});
+
+describe("ledgerOver", () => {
+  it("reads and writes a device value, and a value that cannot be read or saved never stops anything", () => {
+    let v: unknown;
+    const ok = ledgerOver({ load: () => v, save: (x) => void (v = x) }, "2026-12-02");
+    ok.write({ f: { day: "2026-12-02", transfers: 1, ended: "none" } });
+    expect(ok.read()).toEqual({ f: { day: "2026-12-02", transfers: 1, ended: "none" } });
+    const broken = ledgerOver(
+      {
+        load: () => {
+          throw new Error("no storage");
+        },
+        save: () => {
+          throw new Error("no storage");
+        },
+      },
+      "2026-12-02",
+    );
+    expect(broken.read()).toEqual({});
+    expect(() => broken.write({})).not.toThrow();
+    expect(ledgerOver(undefined, "2026-12-02").read()).toEqual({});
   });
 });

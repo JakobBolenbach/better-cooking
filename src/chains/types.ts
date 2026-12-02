@@ -289,6 +289,14 @@ export class PageChanged extends Error {
 }
 
 /** A chain. `get` is the guarded fetch of this chain (its hosts are the allowlist), `today` the device's day (ISO). */
+/** What the small documents say about the big file of the week: its size and address, or why there is nothing to download. */
+export type FlyerSize =
+  | { kind: "size"; bytes: number; file: string }
+  | { kind: "none" }
+  | { kind: "unsized" }
+  | { kind: "tooLarge"; bytes: number }
+  | { kind: "unreadable" };
+
 export interface ChainSource {
   id: ChainId;
   /** Display name ("Aldi Nord"). */
@@ -300,7 +308,12 @@ export interface ChainSource {
   /** The chain's offers and prices depend on the market (a store); false for national chains. */
   needsMarket: boolean;
   /** The chain's offers come as one big file (about `mb` MB, Lidl's PDF): read only on the user's explicit tap, never in an automatic fetch (`fetchOffers` gets `OfferExtras.binary`). */
-  large?: { mb: number; weekOf?: (docId: string) => { from: string; until: string } | undefined };
+  large?: {
+    mb: number;
+    weekOf?: (docId: string) => { from: string; until: string } | undefined;
+    /** The size of the file a run would download, read from small documents before anything big is asked for (the question names it). */
+    size?: (market: Market | null, get: Get, today: string) => Promise<FlyerSize>;
+  };
   /** Markets for a postcode or town; only called on the user's "Find stores". Throws `FetchFailure`, or `PageChanged` when the list has not the expected shape (an empty result is only for a query that fits no market). */
   findMarkets?(query: { zip?: string; town?: string }, get: Get): Promise<MarketSearch>;
   /** One market of the chain's whole list by its id, wherever it is (no postcode filter, no cut to a few); undefined when the list lacks it. Same failures as `findMarkets`. */

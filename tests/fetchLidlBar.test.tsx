@@ -57,29 +57,39 @@ describe("the bar over the real fetcher", () => {
     const tapYes = async (first: string) => {
       const before = r.fetcher.state().entries;
       click(button(first));
+      await sized();
       click(button("Yes, download the flyer (70 MB)"));
       await finished(before);
     };
+    const sized = () =>
+      vi.waitFor(async () => {
+        await act(async () => undefined);
+        expect(button("Yes, download the flyer (70 MB)")).toBeTruthy();
+      });
+    const buttons = () => [...g.root.querySelectorAll("button")].map((b) => b.textContent?.trim());
     draw();
-    expect(button("Read the flyer again (about 70 MB)")).toBeUndefined();
+    expect(button("Read the flyer again")).toBeUndefined();
 
-    await tapYes("Fetch the Lidl flyer (about 70 MB)");
+    // the first tap names the real size (read from the small documents) and downloads nothing; the yes downloads
+    click(button("Fetch the Lidl flyer"));
+    await sized();
+    expect(r.downloads).toHaveLength(0);
+    expect(g.root.textContent).toContain("a PDF of 70 MB");
+    click(button("Not now"));
+    await tapYes("Fetch the Lidl flyer");
     expect(r.downloads).toHaveLength(1);
     expect(g.root.textContent).toContain("the flyer was read, but not enough offers");
 
-    // the same tap again: nothing is downloaded, the line names the way out
-    await tapYes("Fetch the Lidl flyer (about 70 MB)");
-    expect(r.downloads).toHaveLength(1);
-    expect(g.root.textContent).toContain("this week's flyer was read before");
-
-    // on the day it was read there is no second button (a file that arrived is not loaded twice in a day) ...
-    expect(button("Read the flyer again (about 70 MB)")).toBeUndefined();
-    // ... on a later day of the same week it is there, and loads the flyer anew
+    // on the day it was read there is no button at all (a file that arrived is not loaded twice in a day), and no wrong hint
+    expect(buttons()).toEqual([]);
+    expect(g.root.textContent).toContain("A new try is possible tomorrow");
+    expect(g.root.textContent).not.toContain("read already");
+    // on a later day of the same week there is exactly one button, 'read again', and it loads the flyer anew
     r.setNow(new Date(2026, 11, 3, 9, 30));
     vi.setSystemTime(new Date(2026, 11, 3, 9, 30));
     draw();
-    expect(g.root.textContent).toContain("The flyer of this week was read already");
-    await tapYes("Read the flyer again (about 70 MB)");
+    expect(buttons()).toEqual(["Read the flyer again"]);
+    await tapYes("Read the flyer again");
     expect(r.downloads).toHaveLength(2);
   });
 });

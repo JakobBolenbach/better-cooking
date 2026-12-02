@@ -173,7 +173,10 @@ try {
   await button.scrollIntoViewIfNeeded();
   await shot("2-button");
   await button.click();
-  await page.waitForTimeout(500);
+  // the first tap reads the small documents; the question names the size the flyer states
+  await view
+    .getByRole("button", { name: /^(Yes, download the flyer|Ja, Prospekt laden)/ })
+    .waitFor({ timeout: 30_000 });
   await shot("3-question");
   const question = await view.locator("#rz-gross-titel").locator("..").textContent();
   console.log("QUESTION:", question?.replace(/\s+/g, " ").trim());

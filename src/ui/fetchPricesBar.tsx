@@ -4,11 +4,11 @@
 // is an inline panel (no dialog layer), the menu a native `details`. Part of the UI from src/ui/subPages.tsx (Preact).
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { barModel, needsFetch, shortDay, weekdayOf } from "../fetchBar";
-import type { PricesApi, Step } from "../fetchProgress";
+import type { LargeSize, PricesApi, Step } from "../fetchProgress";
 import { summarizeRun } from "../fetchStatus";
 import { language, tr } from "../i18n";
 import { todayIso } from "../parse";
-import { Elapsed, LargeLine, LargeNotice, timed } from "./fetchLarge";
+import { Elapsed, LargeLine, LargeNotice, timed, type AskedSize } from "./fetchLarge";
 
 const STEP = {
   waiting: "fetchStepWaiting",
@@ -110,7 +110,15 @@ export function FetchPricesBar(p: {
   const today = todayIso();
   const model = useMemo(() => barModel(p.stores, p.catalogs ?? {}, today), [p.stores, p.catalogs, today]);
   const [asking, setAsking] = useState<{ force: boolean } | null>(null);
-  const [askingLarge, setAskingLarge] = useState<{ force: boolean } | null>(null);
+  const [askingLarge, setAskingLarge] = useState<{ force: boolean; size: AskedSize } | null>(null);
+  // The first tap reads the small documents and the question then names the size the flyer states (a stub api without it names the approximate one).
+  const askLarge = (force: boolean) => {
+    const mb = model.large?.mb ?? 0;
+    setAskingLarge({ force, size: "loading" });
+    void (api.largeSize?.() ?? Promise.resolve<LargeSize>({ kind: "size", mb, second: false })).then((size) =>
+      setAskingLarge((now) => (now?.size === "loading" ? { force, size } : now)),
+    );
+  };
   const lang = language();
   const start = (force: boolean) => {
     setAsking(null);
@@ -130,13 +138,12 @@ export function FetchPricesBar(p: {
     return (
       <LargeNotice
         large={model.large}
-        mobile={api.mobile}
-        repeat={api.largeRepeat?.() === true}
+        size={askingLarge.size}
         onYes={() => (
           setAskingLarge(null),
           void api.run({ large: true, ...(askingLarge.force ? { force: true } : {}) })
         )}
-        onNo={() => setAskingLarge(null)}
+        onNo={() => (askingLarge.size === "loading" && api.cancel(), setAskingLarge(null))}
       />
     );
   if (asking)
@@ -212,9 +219,7 @@ export function FetchPricesBar(p: {
           </details>
         </div>
       )}
-      {model.large && (
-        <LargeLine large={model.large} disabled={p.locked} onTap={(force) => setAskingLarge({ force })} />
-      )}
+      {model.large && <LargeLine large={model.large} disabled={p.locked} mobile={api.mobile} onTap={askLarge} />}
     </section>
   );
 }

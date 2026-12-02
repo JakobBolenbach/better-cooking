@@ -35,22 +35,34 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
   fetchSeconds: "{n} s",
   fetchStepDone: "done",
   fetchLargeLine:
-    "Lidl offers are in the weekly flyer (a PDF of about {mb} MB). It is fetched only when you tap, never by itself.",
-  fetchLargeButton: "Fetch the Lidl flyer (about {mb} MB)",
+    "Lidl offers are in the weekly flyer (a PDF of about 70 to 85 MB, depending on the region). A tap first reads how big it is; it is downloaded only after you confirm, never by itself.",
+  fetchLargeButton: "Fetch the Lidl flyer",
   fetchLargeTitle: "Download the Lidl flyer?",
   fetchLargeText:
-    'The flyer is a PDF of about {mb} MB. Better Cooking downloads it, reads the offers and throws the file away at once; it is not stored anywhere. A flyer file that arrived is not downloaded again the same day; only a transfer that ended without the file is tried once more (up to 2 downloads a day). "Read the flyer again" loads it anew on a later day. Best on Wi-Fi: on mobile data this can use a lot of data, and Cancel only stops the waiting, the transfer may finish in the background.',
+    'The flyer is a PDF of {mb} MB. Better Cooking downloads it, reads the offers and throws the file away at once; it is not stored anywhere. A flyer file that arrived is not downloaded again the same day; only a transfer that ended without the file is tried once more (up to 2 downloads a day). "Read the flyer again" loads it anew on a later day. Best on Wi-Fi: on mobile data this can use a lot of data, and Cancel only stops the waiting, the transfer may finish in the background.',
   fetchLargeSent:
     "Only the addresses of the pages are sent, with the flyer id and the offer region of your store (derived from its town), no cookies and nothing else about you. Lidl hides the download button in its flyer viewer; the address of the file is public all the same.",
   fetchLargeYes: "Yes, download the flyer",
-  fetchLargeAgain: "Read the flyer again (about {mb} MB)",
+  fetchLargeAgain: "Read the flyer again",
   fetchLargeAgainHint:
-    "The flyer of this week was read already. Reading it again downloads it anew (not on the day it was read: a file that arrived is not loaded twice in a day).",
+    "This week's flyer was read, but no usable offers were taken from it. Reading it again downloads it anew (not on the day it was read).",
   fetchLargeCurrent: "The flyer of this week is read already.",
+  fetchLargeToday:
+    "The flyer of this week was read today; nothing usable was taken from it. A new try is possible tomorrow.",
+  fetchLargeDesktop:
+    "Lidl flyer: only on a computer. A phone or tablet would have to hold a file of up to 85 MB, which is not tested yet.",
+  fetchLargeSizing: "Reading the size of the flyer …",
+  fetchLargeSizeNone: "Lidl lists no flyer for today. Nothing is downloaded.",
+  fetchLargeSizeUnsized: "Lidl does not state how big the flyer is, so it is not downloaded.",
+  fetchLargeSizeTooLarge: "The flyer is over the size limit (100 MB), so it is not downloaded.",
+  fetchLargeSizeUnreadable:
+    "The data of the flyer could not be read (the page may have changed). Nothing is downloaded.",
+  fetchLargeSizeError:
+    "The size of the flyer could not be read (no connection, or Lidl refused). Nothing is downloaded.",
+  fetchLargeSizeBusy: "Another download or a search is still running, please wait. Nothing is started on top of it.",
+  fetchLargeClose: "Close",
   fetchLargeSecondTry:
     "A try today ended without the file. This tap may download it once more: up to 2 downloads today, never two at once.",
-  fetchLargeMobile:
-    "On a phone a file of this size needs a lot of memory, and Obsidian may close while it is read. Use Wi-Fi and close other apps first.",
   fetchLargeReadBefore:
     '{name}: this week\'s flyer was read before and gave no usable offers, so it is not downloaded again on every tap. "Read the flyer again" loads it anew.',
   fetchLargeUnusable:
