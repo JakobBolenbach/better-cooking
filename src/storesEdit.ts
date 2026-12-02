@@ -308,7 +308,7 @@ function saveStore(lines: Lines, e: SaveStore, lang: NoteLang): EditReason | und
   if (e.chain) {
     if (e.chain.to && !CHAIN_SLUG.test(e.chain.to)) return "noop";
     const own = catalogNames(parseStoresNote(lines.join("\n")).stores.map(namedStore)).get(id);
-    setChain(lines, start, e.chain.to, own ?? catalogBaseName(name), lang);
+    setChain(lines, start, e.chain.to, own ?? catalogBaseName(clean), lang);
   }
   return undefined;
 }
