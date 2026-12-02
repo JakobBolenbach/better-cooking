@@ -1,5 +1,5 @@
 // `pnpm e2e:aldi`: Aldi Süd against the live flyer site in a throwaway vault. "Find stores" for 78224 Singen with only the two Aldi chains ticked
-// (Aldi Süd must be offered, Aldi Nord hidden with its reason), and for 34117 Kassel the other way round; then Aldi Süd is added and one real
+// (Aldi Süd must be offered, Aldi Nord hidden with its reason), for 34117 Kassel the other way round, and for 36037 Fulda (a border) both; then Aldi Süd is added and one real
 // "Fetch prices" run reads the flyer. Counts (requests, offers, earlier prices, preview rows) and screenshots go to dev/e2e/.run/aldi. Local dev
 // tool, not part of CI and not part of `pnpm e2e`. Env: BC_E2E_PORT (default 9336), UI_LANG, HEADLESS=0, SKIP_BUILD=1, CHAIN_TIMEOUT_S (default 240).
 // It touches nothing outside dev/e2e/.run.
@@ -143,6 +143,8 @@ try {
     "34117: Aldi Nord is offered",
   );
   check(!kassel.some((c) => c.chain === "Aldi Süd" && c.rows > 0), "34117: Aldi Süd is hidden");
+  const fulda = await search("36037 Fulda");
+  check(fulda.filter((c) => c.rows === 1).length === 2, "36037 Fulda (a border): both Aldi chains are offered");
   const town = await search("Singen");
   check(town.filter((c) => c.rows === 1).length === 2, "town only: both Aldi chains are offered");
   await search("78224 Singen");
