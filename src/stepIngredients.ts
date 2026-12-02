@@ -5,7 +5,7 @@
 import { isEquipment, sameHead } from "./cooking";
 import { guessedIngredients, nearest } from "./stepContext";
 import { normalize } from "./ingredientWords";
-import { cleanItem, inertTicks, readItem, unescapeTicks } from "./lineEscape";
+import { cleanItem, defuseInline, readItem, unescapeTicks } from "./lineEscape";
 import type { NoteLang } from "./noteFormat";
 import { ingredientName, splitQuantity } from "./quantities";
 import { likeness } from "./similar";
@@ -77,6 +77,13 @@ export const stepsAsData = (steps: readonly Step[]) =>
       : {}),
   }));
 
+/** The ingredient groups of a read recipe as data for a writer: the tick escape taken off (#288). */
+export const groupsAsData = (groups: readonly { title?: string; ingredients: string[] }[]) =>
+  groups.map((g) => ({
+    ...(g.title ? { title: unescapeTicks(g.title) } : {}),
+    ingredients: g.ingredients.map(unescapeTicks),
+  }));
+
 /** A new step is the old one if it shares at least this much of the content words, and the next best is this much behind. */
 const LIKE = { least: 0.5, margin: 0.25 };
 
@@ -110,7 +117,7 @@ export function withKeptLines<T extends { text: string; ingredients?: string[] }
   }
   return steps.map((s, j) => {
     const from = old[target.get(j) ?? -1];
-    return from?.ingredients ? { ...s, ingredients: from.ingredients.map((x) => x.text) } : s;
+    return from?.ingredients ? { ...s, ingredients: from.ingredients.map((x) => unescapeTicks(x.text)) } : s;
   });
 }
 
@@ -245,10 +252,10 @@ export function guessedItems(
       const line = groups[h.group].ingredients[h.index];
       const title = groups[h.group].title;
       const twin = groups.some((g, gi) => gi !== h.group && g.ingredients.some((z) => nameKey(z) === nameKey(line)));
-      // The group title comes from a note (already defused) or from the editor: no brackets, then the last guard (#288).
-      return inertTicks(
-        twin && title ? `${ingredientName(line)} (${title.replace(/[()]/g, "").trim()})` : ingredientName(line),
-      );
+      // Back to data, brackets of the title become spaces (nothing may stick together), then defused as a whole, last (#288).
+      const name = unescapeTicks(ingredientName(line));
+      const group = title ? unescapeTicks(title).replace(/[()]/g, " ").replace(/\s+/g, " ").trim() : "";
+      return defuseInline(twin && group ? `${name} (${group})` : name);
     }),
   );
 }

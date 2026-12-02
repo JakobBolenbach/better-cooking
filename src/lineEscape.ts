@@ -29,8 +29,11 @@ export const oneLine = (s: string | undefined): string => (s ?? "").replace(/\s*
 /** Typed text as one safe line. Inline Markdown stays. */
 export const safeText = (s: string): string => escapeStart(noStepList(oneLine(s)));
 
-/** A group or step title: one line, no `*` (it is written in bold) and no colon at the end. */
-export const cleanTitle = (s: string): string => oneLine(s).replace(/\*/g, "").trim().replace(/:$/, "").trim();
+/** A group or step title: one line, no `*` (it is written in bold) and no colon at the end (all of them: "Prep::" must not turn into "::" with the colon the writer adds). */
+export const cleanTitle = (s: string): string =>
+  oneLine(s)
+    .replace(/\*/g, "")
+    .replace(/[\s:]+$/, "");
 
 /** An ingredient or tip as one entry: one line, a typed list marker or checkbox at its start taken off. */
 export const cleanItem = (s: string | undefined): string =>
@@ -71,14 +74,6 @@ export function defuseInline(s: string): string {
     .trim();
   return noStepList(t);
 }
-
-/**
- * Last-step guard for text that is already written for a note and had to be changed afterwards (it should not be: clean first,
- * defuse last): a backtick behind an even number of backslashes is active inline code, so one more backslash goes in front of it.
- * A backtick behind an odd number stays as it is (it is inert), so the function can run on text `defuseInline` has made.
- */
-export const inertTicks = (s: string): string =>
-  s.replace(/(\\*)`/g, (m, b: string) => (b.length % 2 ? m : `${b}\\\``));
 
 /** `s` cut to at most `max` UTF-16 units without ending on half of a surrogate pair. */
 export const cutText = (s: string, max: number): string => s.slice(0, max).replace(/[\ud800-\udbff]$/, "");
