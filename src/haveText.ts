@@ -195,11 +195,15 @@ function standsApart(
  * Then the piece is a statement of its own and the "gone" is about it alone. Fillers (`TRAILING`: jetzt, now, schon)
  * may follow the closing word ("fehlt mir jetzt") but do not close by themselves: a marker at the very end ("Milch
  * fehlt", "Milch fehlt jetzt") is not a statement of its own; and a closing word in front of it ("ist leider alle")
- * does not count, which reads cautiously: more is gone.
+ * does not count, which reads cautiously: more is gone. Nouns after a word of time, place or purpose
+ * (`GONE_LEAD`: "seit der Party") are no name and do not close the piece, as in `atEnd` and `nameIn`.
  */
 function closesItself(text: string, at: number): boolean {
   if (at < 0) return false;
-  const after = tokensOf(text).slice(at + 1);
+  const rest = tokensOf(text).slice(at + 1);
+  // A word of time, place or purpose opens an adverbial: what follows it is no name ("alle wegen der Party"), as in atEnd.
+  const lead = rest.findIndex((t) => GONE_LEAD.has(wordOf(t)));
+  const after = lead < 0 ? rest : rest.slice(0, lead);
   const words = after.map(wordOf).filter(Boolean);
   const closes = words.some((w) => CLOSERS.has(w)) && words.every((w) => CLOSERS.has(w) || TRAILING.has(w));
   return closes || (words.length > 0 && nameIn(after.join(" ")) !== "");

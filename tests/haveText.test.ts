@@ -463,7 +463,9 @@ describe("what follows a gone marker is no name (#279)", () => {
     ["Milch ist alle seit der Party", []],
     ["Milch ist alle bei Oma", []],
     ["The milk is out for the weekend", []],
-    ["Ich habe Eier, Butter, Milch ist alle wegen der Party", ["Eier", "Butter"]],
+    // Counterpart of the "seit gestern" row above: the noun of the adverbial ("Party") does not close the piece either.
+    ["Ich habe Eier, Butter, Milch ist alle wegen der Party", ["Eier"]],
+    ["Ich habe Eier, Butter, Milch ist alle seit der Party", ["Eier"]],
     // The nouns of the adverbial are no name: the earlier clause's Milch is still matched.
     ["Die Milch ist alle seit der Party", []],
     ["Ich habe Milch und Eier, aber die Milch ist alle bei Oma", ["Eier"]],
