@@ -262,17 +262,22 @@ export function removeStoreChoices(lines: Lines, id: string): void {
   removeChoices(lines, (c) => storeId(cleanStoreName(c.store)) === id);
 }
 
+/** One change on the lines of the Stores note; `own` is the language the note shows (see `editLines`). */
+export function changeChoiceLines(lines: Lines, edit: ChoiceEdit, own: NoteLang): void {
+  if (edit.kind === "set") setChoice(lines, edit, own);
+  else if (edit.kind === "remove") {
+    const id = choiceId(edit);
+    removeChoices(lines, (c) => choiceId(c) === id);
+  } else removeChoices(lines, (c) => isAi(c.choice));
+}
+
 /**
  * Applies one change of the page to the text of the note. `lang` is the device's language, used only for a note that shows none of its own.
  * The text is the same one when nothing was written (`noop`).
  */
 export function editProductChoices(text: string, edit: ChoiceEdit, lang: NoteLang): EditResult {
   return editLines(text, lang, (lines, own) => {
-    if (edit.kind === "set") setChoice(lines, edit, own);
-    else if (edit.kind === "remove") {
-      const id = choiceId(edit);
-      removeChoices(lines, (c) => choiceId(c) === id);
-    } else removeChoices(lines, (c) => isAi(c.choice));
+    changeChoiceLines(lines, edit, own);
     return undefined;
   });
 }

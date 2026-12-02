@@ -51,9 +51,9 @@ export const HEADERS: Record<NoteLang, Record<Column, string>> = {
   },
 };
 
-export const LABELS: Record<NoteLang, { place: string; distance: string }> = {
-  en: { place: "Place", distance: "Distance" },
-  de: { place: "Ort", distance: "Entfernung" },
+export const LABELS: Record<NoteLang, Record<Exclude<LabelKind, "tip">, string>> = {
+  en: { place: "Place", distance: "Distance", chain: "Chain", market: "Market", region: "Region", prices: "Prices" },
+  de: { place: "Ort", distance: "Entfernung", chain: "Kette", market: "Markt", region: "Region", prices: "Preise" },
 };
 
 /** Heading of the section that holds the price book when the plugin creates it. */
@@ -80,7 +80,8 @@ export function headerLookup<C extends string>(
 /** The price book column a header cell names, in either language; undefined for anything else. */
 export const columnOf = headerLookup(COLUMNS, HEADERS);
 
-export type LabelKind = "place" | "distance" | "tip";
+/** The lines of a store section: place, distance and tips of the user; chain, market, region and prices link of a store with fetched prices (ADR 0012). */
+export type LabelKind = "place" | "distance" | "tip" | "chain" | "market" | "region" | "prices";
 const LABEL_KIND: Record<string, LabelKind> = {
   place: "place",
   ort: "place",
@@ -88,10 +89,18 @@ const LABEL_KIND: Record<string, LabelKind> = {
   entfernung: "distance",
   tip: "tip",
   tipp: "tip",
+  chain: "chain",
+  kette: "chain",
+  market: "market",
+  markt: "market",
+  region: "region",
+  prices: "prices",
+  preise: "prices",
 };
-const LABEL_LINE = /^\s*[-*]\s+(place|ort|distance|entfernung|tipp?)\s*:\s*(.*?)\s*$/i;
+const LABEL_LINE =
+  /^\s*[-*]\s+(place|ort|distance|entfernung|tipp?|chain|kette|market|markt|region|prices|preise)\s*:\s*(.*?)\s*$/i;
 
-/** A `- Place: …`, `- Distance: …` or `- Tip: …` line (labels of either language); undefined for any other line. */
+/** A `- Place: …`, `- Distance: …`, `- Tip: …`, `- Chain: …`, `- Market: …`, `- Region: …` or `- Prices: …` line (labels of either language); undefined for any other line. */
 export function readLabel(line: string): { kind: LabelKind; value: string } | undefined {
   const m = LABEL_LINE.exec(line);
   return m ? { kind: LABEL_KIND[m[1].toLowerCase()], value: unescapeLead(m[2]) } : undefined;

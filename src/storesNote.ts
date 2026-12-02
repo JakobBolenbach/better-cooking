@@ -41,6 +41,11 @@ export interface StoreInfo {
   km?: number;
   /** `- Tip:` lines; written by hand only. */
   tips: string[];
+  /** The lines of a store with fetched prices (ADR 0012), as written: the chain's name, the market ("<id> · <label>"), the region and the link to the prices note. */
+  chain?: string;
+  market?: string;
+  region?: string;
+  prices?: string;
   /** The store has a section in the note; false: it is only named in the price book. */
   inNote: boolean;
   /** The section holds lines the plugin does not own (tips, text of the user): they stay when the store is removed. */
@@ -108,6 +113,7 @@ function readStoreSection(s: Span, lines: string[], table: Table | null): StoreI
   const info: StoreInfo = { id: storeId(s.name), name: s.name, tips: [], inNote: true, other: false };
   let place = false;
   let distance = false;
+  const owned: Partial<Record<"chain" | "market" | "region" | "prices", boolean>> = {};
   for (let i = s.start + 1; i <= s.end; i++) {
     const l = lines[i];
     const inTable = !!table && i >= table.header && i <= table.last;
@@ -118,6 +124,16 @@ function readStoreSection(s: Span, lines: string[], table: Table | null): StoreI
     } else if (label?.kind === "distance" && !distance) {
       distance = true;
       info.km = parseKm(label.value);
+    } else if (
+      label &&
+      label.kind !== "tip" &&
+      label.kind !== "place" &&
+      label.kind !== "distance" &&
+      !owned[label.kind]
+    ) {
+      // The lines of a store with fetched prices belong to the plugin: they are no text of the user.
+      owned[label.kind] = true;
+      if (label.value) info[label.kind] = label.value;
     } else if (label?.kind === "tip") {
       if (label.value) info.tips.push(label.value);
       info.other = true;

@@ -328,3 +328,55 @@ describe("columns, rename and language, as the lines are", () => {
 function saveEdit(name: string, was: string): StoresEdit {
   return { kind: "saveStore", name, was };
 }
+
+describe("stores with fetched prices", () => {
+  const FETCHED = `# Stores
+
+## Aldi
+- Place: Köln
+- Chain: Aldi Nord
+- Market: 12 · Mitte
+- Region: nord
+- Prices: [[Preise/Aldi]]
+- Tip: my own tip
+
+## Penny
+- Chain: Penny
+- Prices: [[Preise/Penny]]
+`;
+  it("removes the lines of the plugin with the store and keeps text of the user", () => {
+    const text = applyStoresEdit(FETCHED, { kind: "removeStore", name: "Aldi" }, "en");
+    expect(text).toContain("## Aldi\n- Tip: my own tip");
+    expect(text).not.toContain("Chain: Aldi Nord");
+    expect(text).not.toContain("Preise/Aldi");
+    expect(text).toContain("- Prices: [[Preise/Penny]]");
+    const gone = applyStoresEdit(FETCHED, { kind: "removeStore", name: "Penny" }, "en");
+    expect(gone).not.toContain("Penny");
+  });
+  it("points the Prices link at the renamed store's note, keeping its folder", () => {
+    const text = applyStoresEdit(FETCHED, { kind: "saveStore", name: "Penny Eigelstein", was: "Penny" }, "en");
+    expect(text).toContain("## Penny Eigelstein\n- Chain: Penny\n- Prices: [[Preise/Penny Eigelstein]]");
+    expect(text).toContain("- Prices: [[Preise/Aldi]]");
+  });
+  it("leaves the Prices link when the name stays", () => {
+    const text = applyStoresEdit(
+      FETCHED,
+      { kind: "saveStore", name: "Penny", was: "Penny", place: { from: "", to: "Bonn" } },
+      "en",
+    );
+    expect(text).toContain("- Prices: [[Preise/Penny]]");
+  });
+  it("writes a product choice, and leaves the stores alone", () => {
+    const text = applyStoresEdit(
+      FETCHED,
+      {
+        kind: "choice",
+        edit: { kind: "set", item: "Zwiebeln", store: "Aldi", product: "Speisezwiebeln", choice: "yes" },
+      },
+      "en",
+    );
+    expect(text.startsWith(FETCHED.trimEnd())).toBe(true);
+    expect(text).toContain("| Zwiebeln | Aldi | Speisezwiebeln | yes |");
+    expect(parseStoresNote(text).stores.map((s) => s.name)).toEqual(["Aldi", "Penny"]);
+  });
+});
