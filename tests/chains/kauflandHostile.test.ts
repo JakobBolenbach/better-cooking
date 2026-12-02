@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseOffers } from "../../src/chains/kaufland";
-import { basePriceText, moneyText, sizeFrom, ssrProps, storeOfferNumbers } from "../../src/chains/kauflandData";
+import { basePriceText, moneyText, sizeFrom, ssrProps, storeHas, storeOfferList } from "../../src/chains/kauflandData";
 import { offersPage, storeList, type FixtureOffer } from "./kauflandFixtures";
 
 const aisle = (offers: FixtureOffer[], name = "03_Molkereiprodukte__Fette") => offersPage([{ name, offers }]);
@@ -62,6 +62,14 @@ describe("hostile pages", () => {
     expect(Date.now() - t0).toBeLessThan(3000);
   });
 
+  it("does not scan quadratically over a closed script block of unclosed assignments", () => {
+    const t0 = Date.now();
+    for (const piece of ["window.SSR['a'] = {", `window.SSR['a'] = {"k":"`, `window.SSR['a'] = {"k":"\\`]) {
+      expect(parseOffers(`<script>${piece.repeat(200000)}</script>`)).toBeNull();
+    }
+    expect(Date.now() - t0).toBeLessThan(3000);
+  });
+
   it("ignores a state that is not valid JSON, and cycles or categories of the wrong type", () => {
     expect(parseOffers(`<script>window.SSR['a'] = {"component":"OfferTemplate", oops}</script>`)).toBeNull();
     const bad = (offerData: unknown) =>
@@ -103,10 +111,14 @@ describe("text helpers", () => {
   });
 
   it("reads the store's list and nothing else", () => {
-    expect([...storeOfferNumbers(storeList(["00100001", "00100002"]))!]).toEqual(["00100001", "00100002"]);
-    expect(storeOfferNumbers(JSON.stringify([{ klNr: "../x" }, { klNr: 5 }, null, "a"]))!.size).toBe(0);
-    expect(storeOfferNumbers("{}")).toBeUndefined();
-    expect(storeOfferNumbers("not json")).toBeUndefined();
+    expect([...storeOfferList(storeList(["00100001", "00100002"]))!.keys()]).toEqual(["00100001", "00100002"]);
+    expect(storeOfferList(JSON.stringify([{ klNr: "../x" }, { klNr: 5 }, null, "a"]))!.size).toBe(0);
+    expect(storeOfferList("{}")).toBeUndefined();
+    expect(storeOfferList("not json")).toBeUndefined();
+    // An entry without real days only says that the store has the article.
+    const loose = storeOfferList(JSON.stringify([{ klNr: "00100001", dateFrom: "x", dateTo: 5 }]))!;
+    expect(storeHas(loose, "00100001", "2027-02-01", "2027-02-06")).toBe(true);
+    expect(storeHas(loose, "00100002", "2027-02-01", "2027-02-06")).toBe(false);
   });
 
   it("finds a state with braces and quotes inside strings", () => {

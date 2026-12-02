@@ -8,6 +8,7 @@ import {
   SITEMAP_PATH,
   storePath,
 } from "../../src/chains/kauflandMarkets";
+import { NeedsTown } from "../../src/marketSearch";
 import { FetchFailure } from "../../src/chains/types";
 import { fakeGet } from "./fakeGet";
 import { sitemap, storeJson } from "./kauflandFixtures";
@@ -40,22 +41,44 @@ describe("parseSitemap", () => {
 });
 
 describe("candidatesFor", () => {
+  // Slug shapes of the real sitemap: shortened names, dropped parts, abbreviations, a double dash.
   const stores = parseSitemap(
     sitemap([
       "hamm-mitte-1430",
       "hamm-heessen-1440",
       "hammelburg-1500",
       "duesseldorf-nord-1600",
-      "frankfurt-am-main-ost-1700",
+      "frankfurt-main-griesheim-1483",
+      "frankfurt-am-main-2553",
+      "ludwigshafen-5453",
+      "brandenburg-3270",
+      "landsberg-am-penz-feld-6450",
+      "bad-neustadt-a-d-saale-1713",
+      "neustadt-a-d-donau-3690",
+      "neumarkt-i-d-opf--2420",
     ]),
   );
+  const ids = (town: string) => candidatesFor(stores, town).map((s) => s.id);
 
-  it("matches the town as a whole word of the start of the slug", () => {
-    expect(candidatesFor(stores, "Hamm").map((s) => s.id)).toEqual(["DE1430", "DE1440"]);
-    expect(candidatesFor(stores, "Düsseldorf").map((s) => s.id)).toEqual(["DE1600"]);
-    expect(candidatesFor(stores, "Frankfurt am Main").map((s) => s.id)).toEqual(["DE1700"]);
-    expect(candidatesFor(stores, "")).toEqual([]);
-    expect(candidatesFor(stores, "Nirgendwo")).toEqual([]);
+  it("matches the first word of the town, not a longer word", () => {
+    expect(ids("Hamm")).toEqual(["DE1430", "DE1440"]);
+    expect(ids("Düsseldorf")).toEqual(["DE1600"]);
+    expect(ids("")).toEqual([]);
+    expect(ids("am")).toEqual([]);
+    expect(ids("Nirgendwo")).toEqual([]);
+  });
+
+  it("finds the stores for the official name when the slug shortens or drops parts", () => {
+    expect(ids("Ludwigshafen am Rhein")).toEqual(["DE5453"]);
+    expect(ids("Brandenburg an der Havel")).toEqual(["DE3270"]);
+    expect(ids("Landsberg am Lech")).toEqual(["DE6450"]);
+    expect(ids("Neustadt an der Donau")).toEqual(["DE3690"]);
+    expect(ids("Neumarkt in der Oberpfalz")).toEqual(["DE2420"]);
+  });
+
+  it("puts the slug that starts with the whole name first, then the one with most words in common", () => {
+    expect(ids("Frankfurt am Main")).toEqual(["DE2553", "DE1483"]);
+    expect(ids("Frankfurt Main")).toEqual(["DE1483", "DE2553"]);
   });
 
   it("reads at most 40 stores", () => {
@@ -126,11 +149,24 @@ describe("findKauflandMarkets", () => {
     }
   });
 
-  it("finds nothing and sends nothing without a town", async () => {
+  it("says that the town is needed for a postcode alone, and sends nothing", async () => {
     const { get, calls } = fakeGet(table(), ORIGIN);
-    expect(await findKauflandMarkets({ zip: "12345" }, get)).toEqual([]);
+    await expect(findKauflandMarkets({ zip: "12345" }, get)).rejects.toBeInstanceOf(NeedsTown);
     expect(await findKauflandMarkets({}, get)).toEqual([]);
+    expect(await findKauflandMarkets({ zip: "123" }, get)).toEqual([]);
     expect(calls).toEqual([]);
+  });
+
+  it("finds the store of an official town name whose store file says the short name", async () => {
+    const { get } = fakeGet(
+      {
+        [SITEMAP_PATH]: sitemap(["ludwigshafen-5453", "anderswo-1004"]),
+        [storePath("DE5453")]: storeJson("DE5453", { pc: "67059", t: "Ludwigshafen" }),
+      },
+      ORIGIN,
+    );
+    const found = await findKauflandMarkets({ town: "Ludwigshafen am Rhein" }, get);
+    expect(found.map((m) => m.id)).toEqual(["DE5453"]);
   });
 
   it("skips a store file that is missing or broken", async () => {
@@ -155,7 +191,19 @@ describe("findKauflandMarkets", () => {
     expect(limit.calls).toHaveLength(3);
   });
 
-  it("finds nothing when the sitemap is not there", async () => {
-    expect(await findKauflandMarkets({ town: "Beispielstadt" }, fakeGet({}, ORIGIN).get)).toEqual([]);
+  it("fails visibly when the sitemap is not there, empty or of another shape (never an empty result)", async () => {
+    const q = { town: "Beispielstadt" };
+    await expect(findKauflandMarkets(q, fakeGet({}, ORIGIN).get)).rejects.toMatchObject({ kind: "offline" });
+    await expect(findKauflandMarkets(q, fakeGet({ [SITEMAP_PATH]: sitemap([]) }, ORIGIN).get)).rejects.toMatchObject({
+      kind: "offline",
+    });
+    await expect(
+      findKauflandMarkets(q, fakeGet({ [SITEMAP_PATH]: "<html>new</html>" }, ORIGIN).get),
+    ).rejects.toBeInstanceOf(FetchFailure);
+  });
+
+  it("finds nothing, without an error, for a town without a Kaufland", async () => {
+    const { get } = fakeGet(table(), ORIGIN);
+    expect(await findKauflandMarkets({ town: "Nirgendwo" }, get)).toEqual([]);
   });
 });

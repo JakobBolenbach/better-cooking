@@ -110,6 +110,10 @@ export function normalWeek(): string {
 export const storeList = (numbers: string[]): string =>
   JSON.stringify(numbers.map((klNr) => ({ klNr, dateFrom: WEEK.from, dateTo: WEEK.until })));
 
+/** A store's list with explicit periods (an article listed for this week and for the next). */
+export const storeListPeriods = (entries: { klNr: string; from: string; until: string }[]): string =>
+  JSON.stringify(entries.map((e) => ({ klNr: e.klNr, dateFrom: e.from, dateTo: e.until })));
+
 /** The store file of `/.klstorebygeo.storeName=<id>.json`. */
 export const storeJson = (id: string, over: Record<string, unknown> = {}): string =>
   JSON.stringify({

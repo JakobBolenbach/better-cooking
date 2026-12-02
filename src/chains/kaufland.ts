@@ -1,7 +1,8 @@
 // Kaufland, the offers (issue #238, ADR 0012 "Amended 01.12.2026: fetched prices"): the page filiale.kaufland.de/angebote/uebersicht.html
 // carries the state of its offers in `window.SSR['<id>'] = {component: 'OfferTemplate', props: {offerData: {cycles: [{categories: [{offers}]}]}}}`.
 // It is the page of a default store, so the offers of the chosen store are those whose article number (`klNr`) is in the store's own list
-// `/.kloffers.storeName=<id>.json`. About 5 % of a store's offers are regional and not on the shared page (counted, outcome `partial`).
+// `/.kloffers.storeName=<id>.json` (article and period: an article counts for the store only in a period the store lists). About 5 % of a
+// store's offers are regional and not on the shared page (counted in `note`, outcome still `ok`; `partial` is only for a limit or a cancel).
 // Facts only: no images, no descriptions. The loyalty price (Kaufland Card, "XTRA") is the app price; an offer with price 0 has only that
 // price (`price: 0`, `appPrice`). A struck-through "UVP" price is never an earlier price. Non-food categories are dropped. No cookie,
 // no store choice by header. Stores are in kauflandMarkets.ts. Parsers are pure; the fetch is the injected `get`. Tests: tests/chains/kaufland.test.ts.
@@ -22,7 +23,8 @@ import {
   sizeFrom,
   ssrProps,
   STORE_ID,
-  storeOfferNumbers,
+  storeHas,
+  storeOfferList,
 } from "./kauflandData";
 import { findKauflandMarkets } from "./kauflandMarkets";
 
@@ -201,13 +203,13 @@ export function parseOffers(html: string): ParsedOffers | null {
 
 const changed = (urls: string[], note: string): ChainOutcome => ({ status: "changed", products: [], urls, note });
 
-/** The offers of a store: the page's offers whose article number is in the store's list; regional ones that the page lacks are counted. */
+/** The offers of a store: the page's offers that are in the store's list for their period; regional ones that the page lacks are counted. */
 export async function fetchKauflandOffers(market: Market | null, get: Get): Promise<ChainOutcome> {
   if (!market || market.chain !== "kaufland" || !STORE_ID.test(market.id))
     return { status: "error", products: [], urls: [], note: "Kaufland: no store chosen." };
   const urls: string[] = [];
   let page: ParsedOffers | null;
-  let mine: Set<string> | undefined;
+  let mine: ReturnType<typeof storeOfferList>;
   try {
     urls.push(`${ORIGIN}${OFFERS_PATH}`);
     const res = await get(urls[0]);
@@ -215,21 +217,24 @@ export async function fetchKauflandOffers(market: Market | null, get: Get): Prom
     if (!page) return changed(urls, "Kaufland: the offers page has no offer data.");
     urls.push(`${ORIGIN}${storeOffersPath(market.id)}`);
     const list = await get(urls[1]);
-    mine = list.status === 200 ? storeOfferNumbers(list.text) : undefined;
+    mine = list.status === 200 ? storeOfferList(list.text) : undefined;
   } catch (e) {
     return failedOutcome(e, urls);
   }
   if (!mine) return changed(urls, "Kaufland: the store's offer list could not be read.");
   const bad = implausibleShare(page.implausible, page.implausible + page.products.length);
   if (bad) return changed(urls, `Kaufland: ${bad}`);
-  const products = page.products.filter((p) => mine.has(p.klNr)).map(({ klNr: _nr, ...rest }) => rest);
+  const products = page.products
+    .filter((p) => storeHas(mine, p.klNr, p.from, p.until))
+    .map(({ klNr: _nr, ...rest }) => rest);
   if (!products.length) return changed(urls, "Kaufland: the store has no food offers on the page.");
-  const missing = [...mine].filter((nr) => !page.numbers.has(nr)).length;
+  const missing = [...mine.keys()].filter((nr) => !page.numbers.has(nr)).length;
+  // The page never has every offer of a store (93-98 %), so this is the normal state, not `partial` (which is for a limit or a cancel).
   const note = missing
     ? `Kaufland: ${missing} regional offers of this store have no details on the shared page.`
     : undefined;
   return {
-    status: missing ? "partial" : "ok",
+    status: "ok",
     products,
     urls,
     ...(note ? { note } : {}),

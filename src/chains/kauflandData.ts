@@ -5,7 +5,7 @@
 import { entities } from "../htmlText";
 import { scriptBlocks } from "../scriptBlocks";
 import { parseJson } from "../socialText";
-import { asRecord, cleanText, plausiblePrice, unitPriceText } from "./common";
+import { asRecord, cleanText, isoDay, plausiblePrice, unitPriceText } from "./common";
 
 export const HOST = "filiale.kaufland.de";
 export const ORIGIN = `https://${HOST}`;
@@ -33,15 +33,26 @@ function objectEnd(text: string, start: number): number {
   return -1;
 }
 
+/** Assignments of one script block that are tried (the real page has a few). */
+const MAX_ASSIGNMENTS = 20;
+/** Assignments of one block that may fail to close before the block is given up. */
+const MAX_UNCLOSED = 3;
+
 /** The `props` of the page's server-side state for a component (`window.SSR['<id>'] = {"component":"OfferTemplate","props":{...}}`), or undefined. */
 export function ssrProps(html: string, component: string): Record<string, unknown> | undefined {
   for (const { body } of scriptBlocks(html)) {
     if (!body.includes("window.SSR[")) continue;
     const assign = /window\.SSR\[\s*(['"])[\w-]{1,80}\1\s*\]\s*=\s*/g;
+    let tries = 0;
+    let unclosed = 0;
     for (let m = assign.exec(body); m; m = assign.exec(body)) {
       const start = m.index + m[0].length;
       if (body[start] !== "{") continue;
+      // An object that never closes is scanned to the end of the block (a string in a script can hold `window.SSR[..] = {`): after a few such
+      // failures the block is given up, so a hostile block costs a few linear scans, not one per repeat.
+      if (++tries > MAX_ASSIGNMENTS) break;
       const end = objectEnd(body, start);
+      if (end < 0 && ++unclosed >= MAX_UNCLOSED) break;
       if (end < 0) continue;
       const state = asRecord(parseJson(body.slice(start, end + 1)));
       if (state?.component === component) return asRecord(state.props);
@@ -56,16 +67,42 @@ export const ARTICLE = /^\d{3,12}$/;
 
 const MAX_STORE_OFFERS = 6000;
 
-/** The article numbers (`klNr`) of a store's offer list (`/.kloffers.storeName=<id>.json`, `[{klNr, dateFrom, dateTo}]`); undefined if it is not that list. */
-export function storeOfferNumbers(json: string): Set<string> | undefined {
+/** One entry of a store's offer list: the article and the period it is offered in. */
+export interface StoreOffer {
+  from: string;
+  until: string;
+}
+
+/**
+ * A store's offer list (`/.kloffers.storeName=<id>.json`, `[{klNr, dateFrom, dateTo}]`) as article number to its periods (an article can
+ * be listed for this week and for the next); undefined if it is not that list. An entry without real days gets empty periods and so only
+ * counts as "the store has the article".
+ */
+export function storeOfferList(json: string): Map<string, StoreOffer[]> | undefined {
   const list = parseJson(json);
   if (!Array.isArray(list)) return undefined;
-  const out = new Set<string>();
+  const out = new Map<string, StoreOffer[]>();
   for (const e of list.slice(0, MAX_STORE_OFFERS)) {
-    const nr = asRecord(e)?.klNr;
-    if (typeof nr === "string" && ARTICLE.test(nr)) out.add(nr);
+    const rec = asRecord(e);
+    const nr = rec?.klNr;
+    if (typeof nr !== "string" || !ARTICLE.test(nr)) continue;
+    const periods = out.get(nr) ?? [];
+    periods.push({ from: isoDay(rec?.dateFrom) ?? "", until: isoDay(rec?.dateTo) ?? "" });
+    out.set(nr, periods);
   }
   return out;
+}
+
+/** Whether a store lists the article for the period of a page row: the same first day or the same last day (a store with the article only next week does not). */
+export function storeHas(
+  list: Map<string, StoreOffer[]>,
+  klNr: string,
+  from: string | undefined,
+  until: string | undefined,
+): boolean {
+  const periods = list.get(klNr);
+  if (!periods) return false;
+  return periods.some((p) => (!p.from && !p.until) || (!!from && p.from === from) || (!!until && p.until === until));
 }
 
 /** A price the page writes as text ("2.49", "0.29*"): euros, plausible, else undefined. "UVP 25.00" is a manufacturer's price and never read. */

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { fetchKauflandOffers, kaufland, OFFERS_PATH, parseOffers, storeOffersPath } from "../../src/chains/kaufland";
 import { FetchFailure, type Market } from "../../src/chains/types";
 import { fakeGet } from "./fakeGet";
-import { NEXT, normalWeek, offersPage, storeList, WEEK, type FixtureOffer } from "./kauflandFixtures";
+import { NEXT, normalWeek, offersPage, storeList, storeListPeriods, WEEK, type FixtureOffer } from "./kauflandFixtures";
 
 const ORIGIN = "https://filiale.kaufland.de";
 const market: Market = { chain: "kaufland", id: "DE1234", label: "Kaufland Beispielstadt" };
@@ -232,12 +232,35 @@ describe("fetchKauflandOffers", () => {
     expect(out.products.map((p) => p.id)).toEqual(["00100003"]);
   });
 
-  it("is partial and counts the store's offers that the page lacks", async () => {
+  it("is ok and counts the store's offers that the page lacks in the note (the normal state, not partial)", async () => {
     const { get } = fakeGet(table(storeList(["00100003", "00999991", "00999992"])), ORIGIN);
     const out = await fetchKauflandOffers(market, get);
-    expect(out.status).toBe("partial");
+    expect(out.status).toBe("ok");
     expect(out.note).toContain("2 regional offers");
     expect(out.products).toHaveLength(1);
+  });
+
+  it("keeps an article only for the period the store lists it in", async () => {
+    const page = offersPage([
+      {
+        name: "02_Obst__Gemuese__Pflanzen",
+        offers: [
+          { klNr: "00110001", title: "Diese Woche", price: 1 },
+          { klNr: "00110001", title: "Naechste Woche", price: 0.8, salesFrom: NEXT.from, salesTo: NEXT.until },
+        ],
+      },
+    ]);
+    const only = (entries: { klNr: string; from: string; until: string }[]) =>
+      fetchKauflandOffers(market, fakeGet(table(storeListPeriods(entries), page), ORIGIN).get);
+    const now = await only([{ klNr: "00110001", ...WEEK }]);
+    expect(now.products.map((p) => [p.price, p.from])).toEqual([[1, WEEK.from]]);
+    const next = await only([{ klNr: "00110001", ...NEXT }]);
+    expect(next.products.map((p) => [p.price, p.from])).toEqual([[0.8, NEXT.from]]);
+    const both = await only([
+      { klNr: "00110001", ...WEEK },
+      { klNr: "00110001", ...NEXT },
+    ]);
+    expect(both.products).toHaveLength(2);
   });
 
   it("does not count dropped non-food as missing", async () => {
@@ -293,6 +316,16 @@ describe("fetchKauflandOffers", () => {
     );
     const out = await fetchKauflandOffers(market, get);
     expect(out.status).toBe("offline");
+    expect(out.products).toEqual([]);
+  });
+
+  it("ends partial without rows when the limit hits before the store's list (nothing to replace)", async () => {
+    const { get } = fakeGet(
+      { [OFFERS_PATH]: normalWeek(), [storeOffersPath("DE1234")]: new FetchFailure("limit", "spent") },
+      ORIGIN,
+    );
+    const out = await fetchKauflandOffers(market, get);
+    expect(out.status).toBe("partial");
     expect(out.products).toEqual([]);
   });
 

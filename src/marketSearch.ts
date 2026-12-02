@@ -12,6 +12,14 @@ interface Located {
   town?: string;
 }
 
+/** A chain that lists its markets by town cannot use a postcode alone: the caller shows "enter the town of the market" instead of "no market found". */
+export class NeedsTown extends Error {
+  constructor(readonly chain: string) {
+    super(`${chain}: a search by postcode alone is not possible, the town is needed.`);
+    this.name = "NeedsTown";
+  }
+}
+
 /** The most markets one search shows. */
 export const MAX_MARKETS = 10;
 

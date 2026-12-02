@@ -100,7 +100,7 @@ export interface ChainOutcome {
   status: ChainStatus;
   /**
    * The rows to write. One rule for every chain and for the caller (PR 6): `products`, `misses`, `items` and `pages` are filled only for `ok` and
-   * `partial` (a limit or a cancel; `partial` rows are valid, the missing part is in `note`). `blocked`, `changed`, `offline` and `error`
+   * `partial` (a limit or a cancel; `partial` rows are valid, the missing part is in `note`; `partial` with no rows means nothing usable was read, the caller then keeps what it has and replaces nothing). `blocked`, `changed`, `offline` and `error`
    * carry no rows, even if some were read before: nothing is written for them (ADR "Errors"). `failedOutcome` returns them empty.
    */
   products: FetchedProduct[];
