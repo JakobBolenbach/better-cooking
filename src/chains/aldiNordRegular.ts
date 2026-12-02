@@ -151,131 +151,182 @@ const UNREADABLE_LIMIT = 2;
 
 class LayoutGone extends Error {}
 
+/** The state of one run. */
+export interface Run {
+  get: Get;
+  today: string;
+  urls: string[];
+  products: FetchedProduct[];
+  misses: string[];
+  pages: Map<string, PageRead>;
+  dead: Set<string>;
+  /** Stored pages: answered 200 without data / read but fit the item asked / fit some item. */
+  empty: Set<string>;
+  unfit: Set<string>;
+  used: Set<string>;
+  catalog?: CatalogEntry<SitemapProduct>[];
+  onOffer: number;
+  parsed: number;
+  unreadable: number;
+}
+
+const newRun = (get: Get, today: string): Run => ({
+  get,
+  today,
+  urls: [],
+  products: [],
+  misses: [],
+  pages: new Map(),
+  dead: new Set(),
+  empty: new Set(),
+  unfit: new Set(),
+  used: new Set(),
+  onOffer: 0,
+  parsed: 0,
+  unreadable: 0,
+});
+
+async function readPage(run: Run, page: string, stored: boolean): Promise<PageRead> {
+  if (run.pages.has(page)) return run.pages.get(page) ?? null;
+  const url = `${ORIGIN}${page}`;
+  run.urls.push(url);
+  const res = await run.get(url, { product: true });
+  if (stored && (res.status === 404 || res.status === 410)) run.dead.add(page);
+  const out = res.status === 200 ? parseProductPage(res.text, run.today) : null;
+  run.pages.set(page, out);
+  if (out) run.parsed++;
+  else if (res.status === 200 && stored) run.empty.add(page);
+  else if (res.status === 200 && ++run.unreadable >= UNREADABLE_LIMIT && !run.parsed) throw new LayoutGone();
+  return out;
+}
+
+/**
+ * Reads the pages for one item; returns whether a page of a product that fits gave a regular price or showed an offer price. A stored
+ * page (`stored`) that is gone, empty or does not fit the item is noted; `gone` is decided at the end of the run (see `goneList`).
+ */
+async function tryPages(run: Run, item: WantedItem, list: string[], stored = false): Promise<boolean> {
+  let got = false;
+  for (const page of list) {
+    const r = await readPage(run, page, stored);
+    const ok = r !== null && fits(item, r.onOffer ? r : r.product);
+    if (stored && r) {
+      if (ok) run.used.add(page);
+      else run.unfit.add(page);
+    }
+    if (!r || !ok) continue;
+    got = true;
+    if (!r.onOffer && !run.products.some((p) => p.id === r.product.id))
+      run.products.push({ ...r.product, kind: "regular", page });
+    else if (r.onOffer) run.onOffer++;
+  }
+  return got;
+}
+
+/** Do most of the stored pages that were read fit no item at all? Then the page data changed, not the products. */
+export function massUnfit(run: Run): boolean {
+  const lost = [...run.unfit].filter((p) => !run.used.has(p)).length;
+  return lost >= UNFIT_LIMIT && lost * 2 > new Set([...run.used, ...run.unfit]).size;
+}
+
+/** The stored pages to drop: dead ones, empty ones while other pages were read, and ones that fit no item (unless a page of the run gave a price or an offer for some item). */
+export function goneList(run: Run): string[] | undefined {
+  if (massUnfit(run)) return undefined;
+  const rowPages = new Set(run.products.map((p) => p.page));
+  const out = [...run.dead, ...(run.parsed ? run.empty : []), ...run.unfit].filter(
+    (p) => !run.used.has(p) && !rowPages.has(p),
+  );
+  return out.length ? [...new Set(out)] : undefined;
+}
+
+async function loadSitemap(run: Run): Promise<CatalogEntry<SitemapProduct>[] | null> {
+  const url = `${ORIGIN}${SITEMAP_PATH}`;
+  run.urls.push(url);
+  const res = await run.get(url);
+  const entries = res.status === 200 ? parseSitemap(res.text) : [];
+  return entries.length ? prepareCatalog(entries) : null;
+}
+
+const changedOutcome = (run: Run, note: string): ChainOutcome => ({
+  status: "changed",
+  products: [],
+  urls: run.urls,
+  note,
+});
+
+/** The outcome for an error thrown during the run: layout changes, size cap, partial results, or the plain failure. */
+function failureOutcome(run: Run, e: unknown): ChainOutcome {
+  const { urls, products, misses } = run;
+  if (e instanceof LayoutGone)
+    return changedOutcome(run, "Aldi Nord: the product pages have no product data (PRODUCT_DETAIL_GET).");
+  if (e instanceof FetchFailure && e.kind === "tooLarge" && urls[urls.length - 1]?.endsWith(SITEMAP_PATH))
+    return changedOutcome(run, "Aldi Nord: the products sitemap is over the size cap.");
+  const failed = failedOutcome(e, urls);
+  const gone = goneList(run);
+  if (failed.status === "partial") return { ...failed, products, misses, ...(gone ? { gone } : {}) };
+  // A timeout, no connection or an oversized answer on one product page keeps what was read (the sitemap and refusals do not).
+  const onProductPage = e instanceof FetchFailure && urls[urls.length - 1] !== `${ORIGIN}${SITEMAP_PATH}`;
+  const soft = e instanceof FetchFailure && ["timeout", "offline", "tooLarge"].includes(e.kind);
+  if (soft && onProductPage && (products.length || misses.length))
+    return {
+      status: "partial",
+      products,
+      urls,
+      misses,
+      ...(gone ? { gone } : {}),
+      note: `Aldi Nord: ${failed.note ?? "a page failed"} The rest was kept.`,
+    };
+  return failed;
+}
+
+/** The outcome of a run that went through all items. */
+function finishOutcome(run: Run): ChainOutcome {
+  if (!run.parsed && (run.unreadable || run.empty.size))
+    return changedOutcome(run, "Aldi Nord: the product pages have no product data (PRODUCT_DETAIL_GET).");
+  if (massUnfit(run))
+    return changedOutcome(
+      run,
+      "Aldi Nord: the stored product pages no longer fit their products, the page data changed.",
+    );
+  const gone = goneList(run);
+  const note = run.onOffer
+    ? `Aldi Nord: ${run.onOffer} product page(s) show an offer price today, so no regular price was taken.`
+    : undefined;
+  const { products, urls, misses } = run;
+  return { status: "ok", products, urls, misses, ...(gone ? { gone } : {}), ...(note ? { note } : {}) };
+}
+
+/** Does one item: its stored pages first, then the sitemap search. Returns an outcome only when the run ends. */
+async function doItem(run: Run, item: WantedItem): Promise<ChainOutcome | undefined> {
+  const stored = [...new Set((item.pages ?? []).map(productPath))]
+    .filter((s): s is string => s !== undefined)
+    .slice(0, PAGES_PER_ITEM);
+  if (stored.length && (await tryPages(run, item, stored, true))) return undefined;
+  if (!run.catalog) {
+    const c = await loadSitemap(run);
+    if (!c) return changedOutcome(run, "Aldi Nord: the products sitemap has no product pages.");
+    run.catalog = c;
+  }
+  const list = matchPrepared(item.name, run.catalog, PAGES_PER_ITEM, { unit: item.unit })
+    .map((c) => c.product.page)
+    .filter((page) => !stored.includes(page))
+    .slice(0, PAGES_PER_ITEM);
+  if (!(await tryPages(run, item, list))) run.misses.push(item.key);
+  return undefined;
+}
+
 /**
  * Regular prices for the wanted items; at most `PAGES_PER_ITEM` product pages per item, the sitemap once and only when needed.
  * `products` and `misses` come back for `ok` and for `partial` (limit, cancel, or a timeout, no connection or oversized answer on a product page); every other status has none (types.ts).
  */
 export async function fetchAldiRegular(wanted: WantedItem[], get: Get, today: string): Promise<ChainOutcome> {
-  const urls: string[] = [];
-  const products: FetchedProduct[] = [];
-  const misses: string[] = [];
-  const pages = new Map<string, PageRead>();
-  const dead = new Set<string>();
-  // Stored pages: answered 200 without data / read but fit the item asked / fit some item.
-  const empty = new Set<string>();
-  const unfit = new Set<string>();
-  const used = new Set<string>();
-  let catalog: CatalogEntry<SitemapProduct>[] | undefined;
-  let onOffer = 0;
-  let parsed = 0;
-  let unreadable = 0;
-
-  async function read(page: string, stored = false): Promise<PageRead> {
-    if (pages.has(page)) return pages.get(page) ?? null;
-    const url = `${ORIGIN}${page}`;
-    urls.push(url);
-    const res = await get(url, { product: true });
-    if (stored && (res.status === 404 || res.status === 410)) dead.add(page);
-    const out = res.status === 200 ? parseProductPage(res.text, today) : null;
-    pages.set(page, out);
-    if (out) parsed++;
-    else if (res.status === 200 && stored) empty.add(page);
-    else if (res.status === 200 && ++unreadable >= UNREADABLE_LIMIT && !parsed) throw new LayoutGone();
-    return out;
-  }
-
-  /**
-   * Reads the pages for one item; returns whether a page of a product that fits gave a regular price or showed an offer price. A stored
-   * page (`stored`) that is gone, empty or does not fit the item is noted; `gone` is decided at the end of the run (see `goneList`).
-   */
-  async function tryPages(item: WantedItem, list: string[], stored = false): Promise<boolean> {
-    let got = false;
-    for (const page of list) {
-      const r = await read(page, stored);
-      const ok = r !== null && fits(item, r.onOffer ? r : r.product);
-      if (stored && r) {
-        if (ok) used.add(page);
-        else unfit.add(page);
-      }
-      if (!r || !ok) continue;
-      got = true;
-      if (!r.onOffer && !products.some((p) => p.id === r.product.id))
-        products.push({ ...r.product, kind: "regular", page });
-      else if (r.onOffer) onOffer++;
-    }
-    return got;
-  }
-
-  /** Do most of the stored pages that were read fit no item at all? Then the page data changed, not the products. */
-  function massUnfit(): boolean {
-    const lost = [...unfit].filter((p) => !used.has(p)).length;
-    return lost >= UNFIT_LIMIT && lost * 2 > new Set([...used, ...unfit]).size;
-  }
-
-  /** The stored pages to drop: dead ones, empty ones while other pages were read, and ones that fit no item (unless a page of the run gave a price or an offer for some item). */
-  function goneList(): string[] | undefined {
-    if (massUnfit()) return undefined;
-    const rowPages = new Set(products.map((p) => p.page));
-    const out = [...dead, ...(parsed ? empty : []), ...unfit].filter((p) => !used.has(p) && !rowPages.has(p));
-    return out.length ? [...new Set(out)] : undefined;
-  }
-
-  async function sitemap(): Promise<CatalogEntry<SitemapProduct>[] | null> {
-    const url = `${ORIGIN}${SITEMAP_PATH}`;
-    urls.push(url);
-    const res = await get(url);
-    const entries = res.status === 200 ? parseSitemap(res.text) : [];
-    return entries.length ? prepareCatalog(entries) : null;
-  }
-
-  const changed = (note: string): ChainOutcome => ({ status: "changed", products: [], urls, note });
-
+  const run = newRun(get, today);
   try {
     for (const item of wanted) {
-      const stored = [...new Set((item.pages ?? []).map(productPath))]
-        .filter((s): s is string => s !== undefined)
-        .slice(0, PAGES_PER_ITEM);
-      if (stored.length && (await tryPages(item, stored, true))) continue;
-      if (!catalog) {
-        const c = await sitemap();
-        if (!c) return changed("Aldi Nord: the products sitemap has no product pages.");
-        catalog = c;
-      }
-      const list = matchPrepared(item.name, catalog, PAGES_PER_ITEM, { unit: item.unit })
-        .map((c) => c.product.page)
-        .filter((page) => !stored.includes(page))
-        .slice(0, PAGES_PER_ITEM);
-      if (!(await tryPages(item, list))) misses.push(item.key);
+      const ended = await doItem(run, item);
+      if (ended) return ended;
     }
   } catch (e) {
-    if (e instanceof LayoutGone)
-      return changed("Aldi Nord: the product pages have no product data (PRODUCT_DETAIL_GET).");
-    if (e instanceof FetchFailure && e.kind === "tooLarge" && urls[urls.length - 1]?.endsWith(SITEMAP_PATH))
-      return changed("Aldi Nord: the products sitemap is over the size cap.");
-    const failed = failedOutcome(e, urls);
-    const gone = goneList();
-    if (failed.status === "partial") return { ...failed, products, misses, ...(gone ? { gone } : {}) };
-    // A timeout, no connection or an oversized answer on one product page keeps what was read (the sitemap and refusals do not).
-    const onProductPage = e instanceof FetchFailure && urls[urls.length - 1] !== `${ORIGIN}${SITEMAP_PATH}`;
-    const soft = e instanceof FetchFailure && ["timeout", "offline", "tooLarge"].includes(e.kind);
-    if (soft && onProductPage && (products.length || misses.length))
-      return {
-        status: "partial",
-        products,
-        urls,
-        misses,
-        ...(gone ? { gone } : {}),
-        note: `Aldi Nord: ${failed.note ?? "a page failed"} The rest was kept.`,
-      };
-    return failed;
+    return failureOutcome(run, e);
   }
-  if (!parsed && (unreadable || empty.size))
-    return changed("Aldi Nord: the product pages have no product data (PRODUCT_DETAIL_GET).");
-  if (massUnfit())
-    return changed("Aldi Nord: the stored product pages no longer fit their products, the page data changed.");
-  const gone = goneList();
-  const note = onOffer
-    ? `Aldi Nord: ${onOffer} product page(s) show an offer price today, so no regular price was taken.`
-    : undefined;
-  return { status: "ok", products, urls, misses, ...(gone ? { gone } : {}), ...(note ? { note } : {}) };
+  return finishOutcome(run);
 }
