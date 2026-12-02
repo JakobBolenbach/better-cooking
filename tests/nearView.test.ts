@@ -11,7 +11,6 @@ import {
   mapStops,
   mergeLine,
   reportSays,
-  routeIds,
   stopGroups,
   toggledUse,
 } from "../src/nearView";
@@ -86,31 +85,6 @@ describe("map and route", () => {
       ["Penny Far", true],
       ["Lidl Off", false],
     ]);
-  });
-  it("takes one stop per chain: two `yes` stops of one chain give one stop, the one with the shorter tour", () => {
-    const note = [
-      "## Branches",
-      "",
-      `${HEAD}| Penny | Penny A | | 50.99000, 6.96000 | 1111 | yes |`,
-      "| Penny | Penny B | | 50.94500, 7.04000 | 2222 | yes |",
-      "| Lidl | Lidl | | 50.99500, 6.96000 | DE90003 | yes |",
-    ].join("\n");
-    expect(routeIds(stopGroups(note, HOME, 15), HOME).sort()).toEqual(["lidl|DE90003", "penny|1111"]);
-  });
-  it("routes `auto` stops inside the radius too (right after a search every row is `auto`)", () => {
-    const note = [
-      "## Branches",
-      "",
-      `${HEAD}| Penny | Penny A | | 50.95000, 6.96000 | 1111 | auto |`,
-      "| Penny | Penny Far | | 51.20000, 7.40000 | 2222 | auto |",
-      "| Lidl | Lidl | | 50.96000, 6.97000 | DE90003 | auto |",
-      "| Kaufland | Kaufland | | 50.97000, 6.97000 | DE90004 | no |",
-    ].join("\n");
-    expect(routeIds(stopGroups(note, HOME, 15), HOME).sort()).toEqual(["lidl|DE90003", "penny|1111"]);
-  });
-  it("routes only the used stops, from the place", () => {
-    expect(routeIds(groups, HOME)).toEqual(["penny|1111"]);
-    expect(routeIds(groups, undefined)).toEqual([]);
   });
   it("finds the item of a map id and toggles between yes and no", () => {
     expect(itemByMapId(groups, "penny|1111")?.name).toBe("Penny Near");

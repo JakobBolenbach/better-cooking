@@ -11,7 +11,6 @@ import {
   invalidStopCount,
   itemByMapId,
   mapStops,
-  routeIds,
   toggledUse,
   type StopGroup,
   type StopItem,
@@ -21,6 +20,8 @@ import { StoreMap } from "./storeMap";
 import type { NearEdit } from "./useNearEdit";
 
 const USE_KEY = { yes: "nearUseYes", auto: "nearUseAuto", no: "nearUseNo" } as const satisfies Record<StopUse, Key>;
+/** The map here shows the stores only; the route belongs to the shopping plan. */
+const NO_ROUTE: readonly string[] = [];
 const USES: StopUse[] = ["yes", "auto", "no"];
 
 function UseToggle(p: { item: StopItem; busy: boolean; onUse: (it: StopItem, use: StopUse) => void }) {
@@ -85,7 +86,6 @@ function MapGate(p: {
 }) {
   const [open, setOpen] = useState(false);
   const stops = useMemo(() => mapStops(p.groups), [p.groups]);
-  const route = useMemo(() => routeIds(p.groups, p.home), [p.groups, p.home]);
   if (!open)
     return (
       <div class="rz-map-tor">
@@ -101,13 +101,12 @@ function MapGate(p: {
         home={p.home}
         radiusKm={p.radius}
         stops={stops}
-        route={route}
-        roundTrip
+        route={NO_ROUTE}
         onToggle={p.onToggle}
         version={p.api.tiles.version}
         fetchTile={p.api.tiles.fetch}
       />
-      <p class="rz-leise">{tr("nearMapRouteHint")}</p>
+      <p class="rz-leise">{tr("nearMapHint")}</p>
       <button type="button" class="rz-knopf rz-knopf-klein" onClick={() => setOpen(false)}>
         {tr("nearMapClose")}
       </button>

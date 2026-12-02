@@ -1,11 +1,10 @@
 // What the "Where do you shop?" block of the Stores page shows about the stops (issue #330, ADR 0012 D4, D6, D7): the stops of the Stores
-// note grouped by chain with their distance from the place, the marks ("not on the route", "outside the radius"), the stops for the map and
-// the route, the counts of a merge and the line of a chain's search result. Pure: it takes the note's text and the place and gives plain
+// note grouped by chain with their distance from the place, the marks ("not on the route", "outside the radius"), the stops for the map,
+// the counts of a merge and the line of a chain's search result. Pure: it takes the note's text and the place and gives plain
 // data; the page draws it. Tested in tests/nearView.test.ts.
 
 import { CHAINS, chainOf } from "./chains";
 import { haversineKm, isLatLng, type LatLng } from "./geo";
-import { routeOrder } from "./geoRoute";
 import { linesOf } from "./noteSections";
 import type { ChainReport, FailReason, Hint, NotSearchableWhy } from "./radiusSearch";
 import type { Key } from "./i18n";
@@ -114,54 +113,6 @@ export function mapStops(groups: readonly StopGroup[]): MapStop[] {
           used: it.use !== "no",
         });
   return out;
-}
-
-/**
- * The stops one trip visits (ADR 0012 D8): per chain exactly one, chosen among the chain's used stops (`yes`; without a `yes` the `auto` stops inside
- * the radius) with a position, so that the round trip from the place is shortest. Each chain starts at its nearest candidate, then each chain in
- * turn takes the candidate that shortens the tour, until nothing changes. Empty without a place.
- */
-export function tripStops(groups: readonly StopGroup[], home: LatLng | undefined): MapStop[] {
-  if (!home) return [];
-  const byId = new Map(mapStops(groups).map((s) => [s.id, s]));
-  const options: MapStop[][] = [];
-  for (const g of groups) {
-    const placed = g.items.filter((i) => i.mapId && byId.has(i.mapId));
-    const yes = placed.filter((i) => i.use === "yes");
-    const pool = yes.length > 0 ? yes : placed.filter((i) => i.use === "auto" && !i.outside);
-    const stops = pool.flatMap((i) => {
-      const s = i.mapId ? byId.get(i.mapId) : undefined;
-      return s ? [s] : [];
-    });
-    if (stops.length > 0) options.push(stops.sort((x, y) => haversineKm(home, x) - haversineKm(home, y)));
-  }
-  const pick = options.map((o) => o[0]);
-  const km = (): number => routeOrder(home, pick, true).km;
-  for (let pass = 0; pass < 3; pass++) {
-    let changed = false;
-    options.forEach((o, n) => {
-      let best = pick[n];
-      let bestKm = km();
-      for (const c of o) {
-        pick[n] = c;
-        const k = km();
-        if (k < bestKm - 1e-9) {
-          best = c;
-          bestKm = k;
-        }
-      }
-      if (best !== pick[n]) changed = true;
-      pick[n] = best;
-    });
-    if (!changed) break;
-  }
-  return pick;
-}
-
-/** The ids of the trip's stops in visiting order (round trip from the place); empty without a place. */
-export function routeIds(groups: readonly StopGroup[], home: LatLng | undefined): string[] {
-  if (!home) return [];
-  return routeOrder(home, tripStops(groups, home), true).order.map((s) => s.id);
 }
 
 /** What a tap on a pin writes: a used stop is switched off, an unused one on (`auto` goes to `no`, `no` to `yes`). */
