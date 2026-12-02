@@ -208,7 +208,8 @@ try {
   const id = await pin.getAttribute("data-stop");
   const stateBefore = await pin.getAttribute("aria-pressed");
   const noteBefore = fs.readFileSync(notePath, "utf8");
-  await pin.click({ force: true });
+  // The pins of 30 stores overlap in the first view, so a mouse click at the centre may hit a neighbour: the click event goes to this very pin.
+  await pin.dispatchEvent("click");
   await page.waitForTimeout(2000);
   const noteAfter = fs.readFileSync(notePath, "utf8");
   const changed = noteBefore.split("\n").filter((l, i) => l !== noteAfter.split("\n")[i]);

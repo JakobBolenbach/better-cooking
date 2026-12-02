@@ -9,7 +9,6 @@ import { blankPrice, entryId, groupPrices } from "../storesView";
 import { language, locale, tr } from "../i18n";
 import type { PricesApi } from "../fetchProgress";
 import type { NearApi } from "../nearApi";
-import { needsInput } from "../nearHint";
 import { NearSection } from "./nearSection";
 import { FetchPricesBar } from "./fetchPricesBar";
 import { PageTitle } from "./pageTitle";
@@ -82,8 +81,7 @@ export function StoresPage(p: {
   const edits = useStoresEdits({ ui, onEdit: p.onEdit, root });
   const forms = formsFor({ note, ui, edits });
   const [nearSaid, setNearSaid] = useState("");
-  // Without a place, a used stop and a store the hint of the block says what is needed; the bar does not say it a second time.
-  const lacking = useMemo(() => !!p.near && needsInput(p.text), [p.near, p.text]);
+  // With "Where do you shop?" on the page the block says what is needed; the bar does not say it a second time.
   // The note moved on while the form was open: the form is pointed at the note as it is now, with what was typed.
   useEffect(() => {
     if (ui.moved && ui.draft) {
@@ -120,7 +118,7 @@ export function StoresPage(p: {
       <div class="rz-sr" role="status" aria-live="polite" aria-atomic="true">
         {nearSaid}
       </div>
-      {p.prices && <FetchPricesBar api={p.prices} stores={p.text} catalogs={p.catalogs} hint={!lacking} />}
+      {p.prices && <FetchPricesBar api={p.prices} stores={p.text} catalogs={p.catalogs} hint={!p.near} />}
       {p.near && (
         <NearSection
           api={p.near}
