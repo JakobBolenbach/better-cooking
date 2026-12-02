@@ -5,6 +5,7 @@
 // ?startfehler=1 (line of a failed improvement start), ?verbessern=1 ("Improve with Claude"), ?verwaist=abweichend|wartet (card, and with &rezept=Focaccia the page agrees with it, #221), ?quellenlos=1 (recipes without a link: the question before "Improve with …").
 // URL parameters: ?lang=en&notizen=de&theme=dunkel&palette=obsidian|calm&rezept=<Name>&kochen=1&import=1&suche=…&versuch=1&leer=1&ordnerfehlt=1&auftrag=1&erstefassung=1
 // Obsidian mobile: ?mobil=1 (header, navigation bar over the view), &sicher=47,34,0,0 (safe areas top, bottom, left, right),
+// ?karte=1 shows the stores map (#320) with placeholder tiles (karte=zu: before the tap on "Show map", karte=gesperrt: the tile server blocks).
 // ?karten=1 opens the page "Cards" with example cards (karten=leer: none).
 // ?einkauf=1 opens the shopping list page with an example list (einkauf=leer: empty list; add sort=az or sort=za for the sorted list; category is the default), ?einkaufsplan=1 the page "Shopping plan" (einkaufsplan=ohneweg: stores without distances; with laeden=leer: empty Stores note; with preise=1: also a fetched-prices note of Aldi; with einheiten=1: spoons, a cup, herbs and mixed packs on the list), ?laeden=1 the page "Stores & prices" (laeden=leer: empty note; with markt=1: also a Penny market gone from the list, a second Penny market and a paused Aldi, see ?holen=1 for the bar), ?plan=1 the meal plan page (plan=leer: empty plan).
 // ?zuhause=1 opens "What can I cook?" (#198); ?zuhause=1&ki=1 shows its button "Read with my AI" and "Ideas from your AI" (#249).
@@ -26,6 +27,7 @@ import { fingerprintKnown } from "../src/improve";
 import { type Orphan } from "../src/improveProposal";
 import { cardFor, markPage } from "../src/improveOffer";
 import { reviewPreview } from "./previewReview";
+import { renderMapPreview } from "./previewMap";
 import type { ImproveHost } from "../src/ui/improveBanner";
 import { fingerprints, formatHash, type Part } from "../src/fingerprint";
 import { DEFAULT_FORMAT } from "../src/noteFormat";
@@ -479,6 +481,7 @@ function renderPreview() {
     activeDocument.body.classList.toggle("theme-dark", theme === "dunkel");
   }
   if (palette !== "kitchen") root.setAttribute("data-rz-palette", palette);
+  if (q.has("karte")) return renderMapPreview(root, q);
   const chosen = proc === "none" ? "none" : proc === "ai-nokey" ? "ai" : "auto";
   const ready = { claude: proc === "ai-nokey", github: false, ai: false };
   render(
