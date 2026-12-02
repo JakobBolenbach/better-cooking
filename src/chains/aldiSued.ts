@@ -8,7 +8,8 @@
 
 import { failedOutcome, implausibleShare } from "../fetchStatus";
 import type { ChainOutcome, ChainSource, FetchedProduct, Get } from "./types";
-import { changed, offerWeek, previewRows } from "./offerWeek";
+import { addDays, changed, offerWeek, previewRows } from "./offerWeek";
+import { isoDay } from "./common";
 import {
   flyerUrl,
   hotspotsUrl,
@@ -93,20 +94,54 @@ async function readPreview(
 ): Promise<{ rows: FetchedProduct[]; note?: string }> {
   const page = await previewPage(now.slug, get, urls, now.week.until);
   if (!page) return { rows: [] };
-  const later = await readFlyer(page, get, urls, true, new Set(taken), emptyRead(), PREVIEW_PROBE);
+  // Only duplicates inside the preview are dropped while reading; the overlap with this week is left to previewRows, which renames it.
+  const later = await readFlyer(page, get, urls, true, new Set(), emptyRead(), PREVIEW_PROBE);
   if (!later || implausibleShare(later.implausible, later.implausible + later.products.length))
     return { rows: [], note: "Aldi Süd: the preview flyer could not be read." };
   const rows = previewRows(later.products, taken, now.week.until);
   return { rows, ...(later.gaps ? { note: "Aldi Süd: some pages of the preview flyer could not be read." } : {}) };
 }
 
+/** Where the flyer the address led to lies against today: its week and the rows' state. */
+interface Timing {
+  week?: { from: string; until: string };
+  /** The flyer is next week's already: its rows are a preview, never this week's offers. */
+  preview: boolean;
+  note?: string;
+}
+
+/**
+ * Whether the flyer is this week's. The address leads to "the current flyer", but a CDN may still serve the old one on Monday morning, and
+ * the new one may be online before Monday. A flyer that does not contain today (Sunday counts as its last day) says so in a note and its
+ * week stays its own, so the note does not look fresh and the next tap fetches again (ADR "Offers are fresh").
+ */
+function timingOf(page: FlyerPage, today: string): Timing {
+  const day = isoDay(today);
+  if (day && day < page.week.from)
+    return {
+      week: page.week,
+      preview: true,
+      note: `Aldi Süd: the flyer already is next week's (from ${page.week.from}).`,
+    };
+  if (day && day > addDays(page.week.until, 1))
+    return {
+      week: page.week,
+      preview: false,
+      note: `Aldi Süd: this is last week's flyer (until ${page.week.until}); the new one is not published yet.`,
+    };
+  return { week: offerWeek([page.week], today), preview: false };
+}
+
+const markPreview = (rows: FetchedProduct[], t: Timing): FetchedProduct[] =>
+  t.preview ? rows.map((r) => ({ ...r, preview: true })) : rows;
+
 /**
  * The offers of this week's flyer and, when it is published, of next week's. A refusal anywhere is `blocked` (the caller pauses the chain);
- * a limit, a cancel or a failed preview keeps what was read (`partial`).
+ * a limit, a cancel or a failed preview keeps what was read (`partial`, with the same week and the same plausibility check as a complete run).
  */
 export async function fetchAldiSuedOffers(get: Get, today: string): Promise<ChainOutcome> {
   const urls: string[] = [ROOT_URL];
-  let page: FlyerPage | null;
+  let page: FlyerPage | null = null;
   let now: Read | null;
   const taken = new Set<string>();
   const read = emptyRead();
@@ -118,32 +153,48 @@ export async function fetchAldiSuedOffers(get: Get, today: string): Promise<Chai
   } catch (e) {
     const failed = failedOutcome(e, urls);
     // A limit, a cancel or a lost connection in the middle of the flyer keeps the pages read so far; a refusal keeps nothing.
-    if (failed.status === "blocked" || !read.products.length) return failed;
+    if (failed.status === "blocked" || !read.products.length || !page) return failed;
+    const bad = implausibleShare(read.implausible, read.implausible + read.products.length);
+    if (bad) return changed(urls, `Aldi Süd: ${bad}`);
+    const t = timingOf(page, today);
+    const note = [`Aldi Süd: the flyer was read only in part (${failed.status}).`, t.note].filter(Boolean).join(" ");
     return {
       status: "partial",
-      products: read.products,
+      products: markPreview(read.products, t),
       urls,
-      note: `Aldi Süd: the flyer was read only in part (${failed.status}).`,
+      note,
+      ...(t.week ? { week: t.week } : {}),
     };
   }
   if (!now) return changed(urls, "Aldi Süd: the flyer has no readable page list (spreads.json).");
   if (!now.products.length) return changed(urls, "Aldi Süd: the flyer has no food offers.");
   const bad = implausibleShare(now.implausible, now.implausible + now.products.length);
   if (bad) return changed(urls, `Aldi Süd: ${bad}`);
-  const products = [...now.products];
-  let note = now.gaps ? "Aldi Süd: some pages of the flyer could not be read." : undefined;
-  try {
-    const next = await readPreview(page, get, urls, taken);
-    products.push(...next.rows);
-    note = note ?? next.note;
-  } catch (e) {
-    const failed = failedOutcome(e, urls);
-    // A refusal of the preview ends everything: the chain is `blocked` and the current offers are not kept (as at Aldi Nord).
-    if (failed.status === "blocked") return failed;
-    note = note ?? `Aldi Süd: the preview flyer was not read (${failed.status}).`;
-  }
-  const week = offerWeek([page.week], today);
-  return { status: note ? "partial" : "ok", products, urls, ...(note ? { note } : {}), ...(week ? { week } : {}) };
+  const t = timingOf(page, today);
+  const products = markPreview(now.products, t);
+  const notes: string[] = [];
+  if (t.note) notes.push(t.note);
+  if (now.gaps) notes.push("Aldi Süd: some pages of the flyer could not be read.");
+  // The flyer is already next week's: there is no next flyer to look for.
+  if (!t.preview)
+    try {
+      const next = await readPreview(page, get, urls, taken);
+      products.push(...next.rows);
+      if (next.note) notes.push(next.note);
+    } catch (e) {
+      const failed = failedOutcome(e, urls);
+      // A refusal of the preview ends everything: the chain is `blocked` and the current offers are not kept (as at Aldi Nord).
+      if (failed.status === "blocked") return failed;
+      notes.push(`Aldi Süd: the preview flyer was not read (${failed.status}).`);
+    }
+  const note = notes.join(" ");
+  return {
+    status: note ? "partial" : "ok",
+    products,
+    urls,
+    ...(note ? { note } : {}),
+    ...(t.week ? { week: t.week } : {}),
+  };
 }
 
 export const aldiSued: ChainSource = {

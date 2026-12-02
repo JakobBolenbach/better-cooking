@@ -23,9 +23,12 @@ import type { FetchedProduct } from "./types";
 const MAX_HOTSPOTS = 400;
 const MAX_ID = 40;
 
-/** First part of the retailer's category that is not food ("Spielwaren - Plüsch", "Wasch-/Putz-/Reinigungsmittel - Putzmittel"). */
+/**
+ * First part of the retailer's category that is not food ("Spielwaren - Plüsch", "Wasch-/Putz-/Reinigungsmittel - Putzmittel") and that the
+ * shared list of non-food blocks (`isNonFoodBlock`: haushalt, deko, heimwerk, sport, tierbedarf ...) does not know; only Aldi's own terms.
+ */
 const NON_FOOD_TYPE =
-  /^(?:spielwaren|.*textilien|schuhe|lederwaren|schirme|haushalts?|sport|deko|heimwerker|k(?:ö|oe)rper|wasch|putz|folien|papier|schreibwaren|tiernahrung|tierbedarf|bekleidung|batterie|leuchtmittel|kerzen|b(?:ü|ue)cher|baby(?:pflege|artikel)|medizin|gesundheit|arznei|hygiene|reinigung|freizeit|camping|bastel|geschenk)/i;
+  /^(?:spielwaren|.*textilien|schuhe|lederwaren|schirme|k(?:ö|oe)rper|wasch|putz|folien|papier|schreibwaren|tiernahrung|bekleidung|batterie|leuchtmittel|kerzen|b(?:ü|ue)cher|baby(?:pflege|artikel)|medizin|gesundheit|arznei|hygiene|reinigung|freizeit|camping|bastel|geschenk)/i;
 /** Names of products without a category that are health or household goods although they come in ml or g. */
 const NON_FOOD_NAME =
   /multinorm|tropfen|tabletten|brausetab|sirup|nasenspray|ampulle|pr(?:ä|ae)parat|vitamin|magnesium|calcium|elektrolyt|immun|waschmittel|pods|reiniger|weichsp|folie|zahn|shampoo|duschgel|seife/i;

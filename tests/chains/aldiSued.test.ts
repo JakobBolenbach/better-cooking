@@ -142,6 +142,18 @@ describe("parseHotspots", () => {
     expect(text).not.toMatch(/http|photo|description|webshop|Beschreibung|Seitentext/i);
   });
 
+  it("drops the categories of the shared non-food list as before (haushalt, deko, heimwerker, sport, tierbedarf)", () => {
+    const types = [
+      "Haushaltswaren - Töpfe",
+      "Deko - Kerzen",
+      "Heimwerker - Werkzeug",
+      "Sport - Bälle",
+      "Tierbedarf - Spielzeug",
+    ];
+    const rows = types.map((productType, i) => ({ ...REIS, webshopIdentifier: `n${i}`, productType }));
+    expect(parseHotspots(hotspots(rows), WEEK, false, new Set()).products).toEqual([]);
+  });
+
   it("marks preview rows and never returns an id twice", () => {
     const taken = new Set<string>();
     const first = parseHotspots(hotspots([CLEMENTINEN, CLEMENTINEN]), WEEK, true, taken);
