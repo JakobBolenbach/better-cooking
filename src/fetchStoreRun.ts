@@ -15,7 +15,14 @@ import type { HostPace } from "./hostPace";
 import { failedOutcome, gaveRows } from "./fetchStatus";
 import type { StorePlan } from "./fetchPlan";
 import type { StoreRun } from "./fetchMerge";
-import { OFFER_BUDGET_BYTES, REGULAR_BUDGET_BYTES, createPriceGet, type PriceGet, type Transport } from "./priceFetch";
+import {
+  OFFER_BUDGET_BYTES,
+  REGULAR_BUDGET_BYTES,
+  createPriceGet,
+  type Clock,
+  type PriceGet,
+  type Transport,
+} from "./priceFetch";
 
 export interface RunOptions {
   today: string;
@@ -49,10 +56,10 @@ function watched(get: Get, mark: { cut: boolean }): Get {
 }
 
 /** The guarded fetch of one chain for one run: made once, then given to every store of the chain. */
-export const chainGet = (chain: ChainSource, transport?: Transport, pace?: HostPace): PriceGet =>
+export const chainGet = (chain: ChainSource, transport?: Transport, pace?: HostPace, clock?: Clock): PriceGet =>
   createPriceGet(
     { hosts: chain.hosts, maxBytes: OFFER_BUDGET_BYTES },
-    { ...(transport ? { transport } : {}), ...(pace ? { pace } : {}) },
+    { ...(transport ? { transport } : {}), ...(pace ? { pace } : {}), ...(clock ? { clock } : {}) },
   );
 
 const offerKey = (chain: ChainSource, market: Market | null): string =>
