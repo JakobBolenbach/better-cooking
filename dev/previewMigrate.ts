@@ -90,6 +90,7 @@ export function previewMigration(
         failed: [],
         storesFailed: false,
         storesWaiting: false,
+        waitingChains: [],
         changed: false,
       };
       render();
