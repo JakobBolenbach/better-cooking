@@ -132,19 +132,26 @@ export class PriceCatalogs {
    */
   async rememberRegion(chain: ChainSource, entry: RegionEntry): Promise<CatalogWrite> {
     let damaged = false;
-    const done = await this.update(chain, (before) => {
-      const read = before.trim() ? parseCatalog(before) : undefined;
-      if (read && !read.ok) {
-        damaged = true;
-        return undefined;
-      }
-      const base: PriceCatalog = read?.ok
-        ? read.catalog
-        : { header: { chain: chain.id, format: "chain", sources: [], misses: [] }, offers: [], regular: [] };
-      const known = base.header.regions?.find((r) => r.id === entry.id);
-      if (known && known.region === entry.region && known.nextRegion === entry.nextRegion) return undefined;
-      return { ...base, header: { ...base.header, format: "chain", regions: withRegion(base.header.regions, entry) } };
-    }, false);
+    const done = await this.update(
+      chain,
+      (before) => {
+        const read = before.trim() ? parseCatalog(before) : undefined;
+        if (read && !read.ok) {
+          damaged = true;
+          return undefined;
+        }
+        const base: PriceCatalog = read?.ok
+          ? read.catalog
+          : { header: { chain: chain.id, format: "chain", sources: [], misses: [] }, offers: [], regular: [] };
+        const known = base.header.regions?.find((r) => r.id === entry.id);
+        if (known && known.region === entry.region && known.nextRegion === entry.nextRegion) return undefined;
+        return {
+          ...base,
+          header: { ...base.header, format: "chain", regions: withRegion(base.header.regions, entry) },
+        };
+      },
+      false,
+    );
     return damaged && done === "written" ? "failed" : done;
   }
 

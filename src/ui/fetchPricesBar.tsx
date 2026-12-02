@@ -136,7 +136,9 @@ export function FetchPricesBar(p: {
   };
   const tap = (force: boolean) => (api.confirmed() ? start(force) : setAsking({ force }));
   if (state.running) return <Progress api={api} />;
-  const idle = model.idle.length > 0 && <p class="rz-leise rz-holen-hinweis">{tr("fetchIdleFor", { stores: model.idle.join(", ") })}</p>;
+  const idle = model.idle.length > 0 && (
+    <p class="rz-leise rz-holen-hinweis">{tr("fetchIdleFor", { stores: model.idle.join(", ") })}</p>
+  );
   if (model.withChain === 0)
     return idle || (p.hint ? <p class="rz-leise rz-holen-hinweis">{tr("fetchNoChain")}</p> : null);
   if (askingLarge && model.large)

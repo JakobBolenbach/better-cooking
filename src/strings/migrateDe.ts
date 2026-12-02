@@ -45,7 +45,8 @@ export const migrateDe = {
     "Die Notizen haben sich seit der Anzeige geändert (Sync oder ein anderes Gerät). Es wurde nichts weiter geändert; bitte prüfe die Liste und stelle erneut um.",
   migrateRetryHint: "Noch im Ordner, nicht im Papierkorb ({n} alte Notizen). Sie blocken nichts.",
   migrateRetryButton: "Erneut versuchen",
-  migrateDoneWaiting: "Das Läden-Notizbuch wurde noch nicht geändert, damit keine Region verloren geht. Bitte noch einmal umstellen.",
+  migrateDoneWaiting:
+    "Das Läden-Notizbuch wurde noch nicht geändert, damit keine Region verloren geht. Bitte noch einmal umstellen.",
   migrateDoneStores: "Das Läden-Notizbuch konnte nicht geändert werden.",
   migrateProblemFormat: "kein lesbarer Kopf",
   migrateProblemForeign: "keine Notiz des Plugins",

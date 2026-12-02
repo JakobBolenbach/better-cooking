@@ -782,9 +782,7 @@ describe("what changes between the dialog and the run, and what only waits to be
     const done = await r.migration.run();
     expect(done).toMatchObject({ failed: ["Lidl"], storesWaiting: true, stops: 0 });
     expect(r.texts.get("Stores.md")).toBe(stores);
-    expect((await r.migration.plan()).stores.regions).toEqual([
-      { chainId: "lidl", id: "DE90001", region: "901" },
-    ]);
+    expect((await r.migration.plan()).stores.regions).toEqual([{ chainId: "lidl", id: "DE90001", region: "901" }]);
     r.vault.create = create;
     const again = await r.migration.run();
     expect(again).toMatchObject({ failed: [], storesWaiting: false, stops: 1 });

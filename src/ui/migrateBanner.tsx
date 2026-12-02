@@ -79,7 +79,12 @@ export function MigrateBanner(p: {
   const [failed, setFailed] = useState(false);
   // The plan is read again when a text changes and after every run (a run may report `changed`: the notes were not what the plan showed).
   const [round, setRound] = useState(0);
-  const key = digest([p.stores, ...Object.keys(p.catalogs ?? {}).sort().flatMap((k) => [k, (p.catalogs ?? {})[k]])]);
+  const key = digest([
+    p.stores,
+    ...Object.keys(p.catalogs ?? {})
+      .sort()
+      .flatMap((k) => [k, (p.catalogs ?? {})[k]]),
+  ]);
   useEffect(() => {
     let alive = true;
     p.api

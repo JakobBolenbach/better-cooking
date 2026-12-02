@@ -307,7 +307,9 @@ export function mergeRun(before: string, run: ChainRun): Merged {
       offers: offers && !kept ? written.offers : 0,
       ...(offers && !kept && offers.dropped ? { dropped: offers.dropped } : {}),
       ...flyerEntry(run, status),
-      ...(run.chain.id === "lidl" && run.offers && !/^\d{1,3}$/.test(run.market?.region ?? "") ? { national: true } : {}),
+      ...(run.chain.id === "lidl" && run.offers && !/^\d{1,3}$/.test(run.market?.region ?? "")
+        ? { national: true }
+        : {}),
       regular: fetched,
       ...(had && prev?.header.fetched ? { keptDay: fetchedDay(prev.header) } : {}),
     },
