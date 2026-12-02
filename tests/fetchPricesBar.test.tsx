@@ -120,7 +120,9 @@ describe("the Fetch prices bar", () => {
       "en",
     );
     mount(api(), stores, { penny: note });
-    expect(g.root.textContent).toContain("Penny: market not in the chain's list any more, use “Find stores”");
+    expect(g.root.textContent).toContain(
+      "Penny: market not in the chain's list any more. Remove the store on the Stores page and add a market with “Find stores”",
+    );
     expect(g.root.querySelector(".rz-holen-alt")).toBeNull();
     expect(g.root.textContent).not.toContain("out of date");
   });

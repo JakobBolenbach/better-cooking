@@ -4,7 +4,8 @@
 
 import type { ChainOutcome, ChainSource, Get, Market } from "./chains/types";
 import { previousCatalog, type StoreRun } from "./fetchMerge";
-import { checkRegion, needsRegionCheck, regionTrusted } from "./fetchRegion";
+import { needsRegionCheck } from "./fetchPlan";
+import { checkRegion, regionTrusted } from "./fetchRegion";
 import { failedOutcome, type RunEntry } from "./fetchStatus";
 import { skipped, type RunContext } from "./fetchRunContext";
 import type { RegionConfirmations } from "./regionConfirmed";

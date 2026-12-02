@@ -50,10 +50,23 @@ describe("targetOf", () => {
   });
   it("a chain that needs a market without one is noMarket, with one it is ready with id, label and region", () => {
     expect(targetOf(store("## Penny\n- Chain: penny\n"))).toMatchObject({ kind: "noMarket" });
-    const t = targetOf(store("## Penny\n- Chain: penny\n- Market: 12345 · Penny, Hauptstr. 1, Köln\n- Region: 3321\n"));
+    const t = targetOf(
+      store("## Penny\n- Chain: penny\n- Market: 12345 · Penny, Hauptstr. 1, 50667 Köln\n- Region: 3321\n"),
+    );
     expect(t).toMatchObject({
       kind: "ready",
-      market: { chain: "penny", id: "12345", label: "Penny, Hauptstr. 1, Köln", region: "3321" },
+      market: { chain: "penny", id: "12345", label: "Penny, Hauptstr. 1, 50667 Köln", region: "3321" },
+    });
+  });
+  it("a Penny market whose label has no postcode is noPostcode (not ready); a postcode in the label makes it ready", () => {
+    const text = "## Penny\n- Chain: penny\n- Market: 12345 · Penny Hasporter Damm, Delmenhorst\n- Region: 3321\n";
+    expect(targetOf(store(text))).toMatchObject({ kind: "noPostcode" });
+    expect(targetOf(store(text.replace("Damm, Delmenhorst", "Damm, 27749 Delmenhorst")))).toMatchObject({
+      kind: "ready",
+    });
+    // a chain that needs no region check is ready without a postcode in the label
+    expect(targetOf(store("## Globus\n- Chain: globus\n- Market: rie/bochum · Globus Bochum\n"))).toMatchObject({
+      kind: "ready",
     });
   });
   it("a Globus market id `<code>/<slug>` is kept whole (note line and prices note)", () => {

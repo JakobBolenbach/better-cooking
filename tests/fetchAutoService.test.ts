@@ -269,7 +269,7 @@ describe("a Penny market that is not in the chain's list any more", () => {
     await r.fetcher.auto();
     expect(lists()).toBe(2);
   });
-  it("a label without a postcode is 'no market chosen', asks nothing and records no attempt", async () => {
+  it("a label without a postcode has its own line (not 'no market chosen'), asks nothing and records no attempt", async () => {
     const asked: string[] = [];
     const r = setup({
       stores: "# Stores\n\n## Penny\n- Chain: penny\n- Market: 555555 · Penny, Weg 9\n- Region: 12A-03-45\n",
@@ -279,7 +279,9 @@ describe("a Penny market that is not in the chain's list any more", () => {
       },
     });
     await r.fetcher.run();
-    expect(r.fetcher.state().entries?.[0]).toMatchObject({ name: "Penny", skipped: "noMarket" });
+    expect(r.fetcher.state().entries?.[0]).toMatchObject({ name: "Penny", skipped: "noPostcode" });
+    expect(summarizeRun(r.fetcher.state().entries!, "en")).toContain("has no postcode");
+    expect(summarizeRun(r.fetcher.state().entries!, "en")).not.toContain("no market chosen");
     expect(asked).toEqual([]);
     expect(r.texts.get("Prices/Penny.md")).toBeUndefined();
   });

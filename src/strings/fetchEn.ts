@@ -16,7 +16,10 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
   fetchError: "{name}: something went wrong. The earlier prices are kept.",
   fetchUnavailable: "{name}: not available (prices by hand)",
   fetchNoMarket: "{name}: no market chosen yet",
-  fetchMarketGone: "{name}: market not found in the chain's list any more, please search for it again",
+  fetchNoPostcode:
+    "{name}: the market line of the Stores note has no postcode, so its region cannot be checked. Add it (like “50667 Köln”) or remove the store and add it again with “Find stores”",
+  fetchMarketGone:
+    "{name}: market not found in the chain's list any more. Remove the store on the Stores page and add a market with “Find stores”",
   fetchForeign: "{name}: The note in the prices folder was not written by Better Cooking and stays as it is.",
   fetchCancelled: "{name}: cancelled",
   fetchButton: "Fetch prices",
@@ -35,7 +38,10 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
   fetchStaleNoWeek: "Offers are out of date",
   fetchNoFetchable:
     "The stores with a chain still need a market (“Find stores”), or Better Cooking does not know the chain. Their prices come by hand.",
-  fetchUnlistedFor: "{stores}: market not in the chain's list any more, use “Find stores” to choose it again",
+  fetchUnlistedFor:
+    "{stores}: market not in the chain's list any more. Remove the store on the Stores page and add a market with “Find stores”",
+  fetchNoPostcodeFor:
+    "{stores}: the market line has no postcode. Add it (like “50667 Köln”) or remove the store and add it again with “Find stores”",
   fetchMissingFor: "No prices yet for {stores}",
   fetchDamagedFor: "The prices for {stores} are damaged, “Fetch prices” rewrites them.",
   fetchNoChain: "Tap “Find stores” on Stores & prices and Better Cooking can fetch the prices.",

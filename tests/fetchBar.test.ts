@@ -79,6 +79,40 @@ describe("the bar's model", () => {
     const other = stores.replace("555555", "100001");
     expect(barModel(other, { penny: text }, "2026-12-02").unlisted).toEqual([]);
   });
+  it("the way the bar names ends the hint: the store removed and a market chosen again is a new store that is only missing", () => {
+    const old =
+      "# Stores\n\n## Penny\n- Chain: penny\n- Market: 555555 · Penny, Weg 9, 50667 Köln\n- Region: 12A-03-45\n";
+    const text = formatCatalog(
+      {
+        header: {
+          chain: "penny",
+          market: "555555",
+          region: "12A-03-45",
+          attempt: { day: "2026-12-01", result: "unlisted" },
+          sources: [],
+          misses: [],
+        },
+        offers: [],
+        regular: [],
+      },
+      "Penny",
+      "en",
+    );
+    expect(barModel(old, { penny: text }, "2026-12-02").unlisted).toEqual(["Penny"]);
+    const again =
+      "# Stores\n\n## Penny Köln\n- Chain: penny\n- Market: 100001 · Penny, Weg 1, 50667 Köln\n- Region: 12A-03-45\n";
+    expect(barModel(again, { penny: text }, "2026-12-02")).toMatchObject({ unlisted: [], missing: ["Penny Köln"] });
+  });
+  it("a Penny market without a postcode in its label is named apart: not fetchable, not missing, nothing to fetch", () => {
+    const stores =
+      "# Stores\n\n## Penny\n- Chain: penny\n- Market: 530027 · Penny Hasporter Damm, Delmenhorst\n- Region: 12A-03-45\n";
+    const m = barModel(stores, {}, "2026-12-02");
+    expect(m).toMatchObject({ withChain: 1, fetchable: 0, noPostcode: ["Penny"], missing: [], unlisted: [] });
+    expect(needsFetch(m)).toBe(false);
+    // with a postcode it is an ordinary fetchable store
+    const fixed = stores.replace("Damm, Delmenhorst", "Damm, 27749 Delmenhorst");
+    expect(barModel(fixed, {}, "2026-12-02")).toMatchObject({ fetchable: 1, noPostcode: [], missing: ["Penny"] });
+  });
   it("writes days short and the weekday in the language", () => {
     expect(shortDay("2026-11-30", "de")).toBe("30.11.");
     expect(shortDay("2026-11-30", "en")).toBe("30 Nov");

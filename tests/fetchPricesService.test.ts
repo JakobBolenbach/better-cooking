@@ -388,7 +388,9 @@ describe("the region of a Penny store comes from the market list", () => {
     await r.fetcher.run();
     expect(r.fetcher.state().entries?.[0]).toMatchObject({ name: "Penny", skipped: "marketGone" });
     expect(summarizeRun(r.fetcher.state().entries!, "en")).toContain("not found in the chain's list any more");
-    expect(summarizeRun(r.fetcher.state().entries!, "de")).toContain("Markt nicht mehr gefunden, bitte neu suchen");
+    expect(summarizeRun(r.fetcher.state().entries!, "de")).toContain(
+      "Markt nicht mehr in der Liste der Kette gefunden",
+    );
     const note = parseCatalog([...r.texts].find(([k]) => k.startsWith("Prices/"))?.[1] ?? "");
     expect(note.ok && note.catalog.header.attempt).toEqual({ day: "2026-12-08", result: "unlisted" });
     await r.fetcher.run();

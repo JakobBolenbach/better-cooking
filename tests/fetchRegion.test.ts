@@ -2,7 +2,8 @@
 import { describe, expect, it } from "vitest";
 import { penny } from "../src/chains/penny";
 import { FetchFailure, type Market } from "../src/chains/types";
-import { checkRegion, needsRegionCheck, regionTrusted, zipOfLabel } from "../src/fetchRegion";
+import { needsRegionCheck, zipOfLabel } from "../src/fetchPlan";
+import { checkRegion, regionTrusted } from "../src/fetchRegion";
 import type { PriceCatalog } from "../src/priceCatalog";
 import { fakeGet } from "./chains/fakeGet";
 import { marketList } from "./chains/pennyFixtures";

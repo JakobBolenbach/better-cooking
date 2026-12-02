@@ -36,6 +36,16 @@ describe("the switch and the tries of a device", () => {
 });
 
 describe("autoSkip", () => {
+  it("a Penny market without a postcode in its label is never asked (nothing is due that a fetch could do)", () => {
+    const penny = parseStoresNote("## Penny\n- Chain: penny\n- Market: 530027 · Penny Hasporter Damm, Delmenhorst\n")
+      .stores[0];
+    expect(autoSkip(penny, "", [], TUE, {})).toBe("unavailable");
+    expect(autoStores([penny], {}, [], TUE, {}, [])).toEqual([]);
+    const fixed = parseStoresNote(
+      "## Penny\n- Chain: penny\n- Market: 530027 · Penny Hasporter Damm, 27749 Delmenhorst\n",
+    ).stores[0];
+    expect(autoSkip(fixed, "", [], TUE, {})).toBeUndefined();
+  });
   it("a store without a note is asked: the offers are due", () => {
     expect(autoSkip(store, "", [], TUE, {})).toBeUndefined();
   });

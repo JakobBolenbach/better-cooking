@@ -272,6 +272,7 @@ export class PriceFetcher implements PricesApi {
     if (!target) return skipped(store.name, "unavailable");
     if (target.kind === "unknown") return skipped(store.name, "unavailable");
     if (target.kind === "noMarket") return skipped(store.name, "noMarket");
+    if (target.kind === "noPostcode") return skipped(store.name, "noPostcode");
     if (note.trim() && !parseCatalog(note).ok && !isCatalogText(note)) return skipped(store.name, "foreign");
     const { chain } = target;
     const now = (this.host.now ?? (() => new Date()))();

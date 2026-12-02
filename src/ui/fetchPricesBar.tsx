@@ -144,6 +144,9 @@ export function FetchPricesBar(p: {
   return (
     <section class={`rz-holen${need ? " rz-holen-alt" : ""}`} aria-label={tr("fetchButton")}>
       {line && <p class="rz-holen-zeile">{line}</p>}
+      {model.noPostcode.length > 0 && (
+        <p class="rz-holen-zeile">{tr("fetchNoPostcodeFor", { stores: model.noPostcode.join(", ") })}</p>
+      )}
       {model.unlisted.length > 0 && (
         <p class="rz-holen-zeile">{tr("fetchUnlistedFor", { stores: model.unlisted.join(", ") })}</p>
       )}
