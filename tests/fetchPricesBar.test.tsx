@@ -5,6 +5,7 @@ import { act } from "preact/test-utils";
 import { h, render } from "preact";
 import type { FetchState, PricesApi } from "../src/fetchProgress";
 import { setLanguage } from "../src/i18n";
+import { todayIso } from "../src/parse";
 import { formatCatalog } from "../src/priceCatalogWrite";
 import { FetchPricesBar } from "../src/ui/fetchPricesBar";
 import { useGuide } from "./setupHarness";
@@ -14,12 +15,12 @@ afterEach(() => setLanguage("en"));
 
 const STORES = "# Stores\n\n## Aldi\n- Chain: aldi-nord\n";
 
-function api(over: { state?: FetchState; confirmed?: boolean; stored?: boolean } = {}) {
+function api(over: { state?: FetchState; confirmed?: boolean; stored?: boolean; auto?: boolean } = {}) {
   let confirmed = over.confirmed ?? true;
   const state = over.state ?? { running: false, stores: [], entries: null };
   const run = vi.fn(async (_request?: unknown): Promise<void> => undefined);
   const cancel = vi.fn();
-  let auto = false;
+  let auto = over.auto ?? false;
   const confirm = vi.fn((on?: boolean) => void ((confirmed = true), (auto = on === true)));
   const setAuto = vi.fn((on: boolean) => void (auto = on));
   const api: PricesApi = {
@@ -125,6 +126,37 @@ describe("the Fetch prices bar", () => {
     );
     expect(g.root.querySelector(".rz-holen-alt")).toBeNull();
     expect(g.root.textContent).not.toContain("out of date");
+  });
+  it("names a store the automatic fetch is paused for, with the day, while the automatic fetch is on", () => {
+    const stores = "# Stores\n\n## Aldi\n- Chain: aldi-nord\n";
+    const aldi = formatCatalog(
+      {
+        header: {
+          chain: "aldi-nord",
+          fetched: "2026-12-01T10:00",
+          week: { from: "2026-11-30", until: "2026-12-06" },
+          attempt: { day: todayIso(), result: "blocked" },
+          sources: [],
+          misses: [],
+        },
+        offers: [],
+        regular: [],
+      },
+      "Aldi",
+      "en",
+    );
+    mount(api({ auto: true }), stores, { aldi });
+    expect(g.root.textContent).toContain("Not fetched automatically for now");
+    expect(g.root.textContent).toContain("Aldi (");
+    mount(api({ auto: false }), stores, { aldi });
+    expect(g.root.textContent).not.toContain("Not fetched automatically for now");
+  });
+  it("names a Penny store whose market line has no postcode, apart from the missing ones", () => {
+    const stores = "# Stores\n\n## Penny\n- Chain: penny\n- Market: 530027 · Penny Hasporter Damm, Delmenhorst\n";
+    mount(api(), stores);
+    expect(g.root.textContent).toContain("Penny: the market line has no postcode");
+    expect(g.root.textContent).not.toContain("No prices yet");
+    expect(g.root.querySelector(".rz-holen-alt")).toBeNull();
   });
   it("an unticked box confirms without the automatic fetch", () => {
     const a = api({ confirmed: false });

@@ -42,6 +42,7 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
     "{stores}: market not in the chain's list any more. Remove the store on the Stores page and add a market with “Find stores”",
   fetchNoPostcodeFor:
     "{stores}: the market line has no postcode. Add it (like “50667 Köln”) or remove the store and add it again with “Find stores”",
+  fetchPausedFor: "Not fetched automatically for now (until the day in brackets): {stores}",
   fetchMissingFor: "No prices yet for {stores}",
   fetchDamagedFor: "The prices for {stores} are damaged, “Fetch prices” rewrites them.",
   fetchNoChain: "Tap “Find stores” on Stores & prices and Better Cooking can fetch the prices.",
@@ -63,7 +64,7 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
   setFetchAuto: "Fetch prices when I open the shopping plan",
   briefFetchAuto: "Fetch prices by itself when you open the plan and they are older than a day. This device only.",
   setFetchAutoDesc:
-    'Once a store is due, at most one try a day per store, never at start-up or in the background, and not while offline. It works only after you confirmed the notice of "Fetch prices". Kept on this device only, not synchronised.',
+    'Once a store is due, at most one try a day per store, never at start-up or in the background, and not while offline. It works only after you confirmed the notice of "Fetch prices". Off also means you have not chosen yet: the notice then asks, with its box ticked. Kept on this device only, not synchronised.',
   fetchAutoOn: "On",
   fetchAutoOff: "Off",
   fetchConfirmYes: "Got it, fetch prices",

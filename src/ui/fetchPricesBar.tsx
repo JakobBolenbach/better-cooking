@@ -144,6 +144,13 @@ export function FetchPricesBar(p: {
   return (
     <section class={`rz-holen${need ? " rz-holen-alt" : ""}`} aria-label={tr("fetchButton")}>
       {line && <p class="rz-holen-zeile">{line}</p>}
+      {auto && model.paused.length > 0 && (
+        <p class="rz-holen-zeile rz-leise">
+          {tr("fetchPausedFor", {
+            stores: model.paused.map((s) => `${s.name} (${shortDay(s.until, lang)})`).join(", "),
+          })}
+        </p>
+      )}
       {model.noPostcode.length > 0 && (
         <p class="rz-holen-zeile">{tr("fetchNoPostcodeFor", { stores: model.noPostcode.join(", ") })}</p>
       )}

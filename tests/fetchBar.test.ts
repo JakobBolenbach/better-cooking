@@ -46,6 +46,20 @@ describe("the bar's model", () => {
     expect(m.paused).toEqual([{ name: "Aldi", until: "2026-12-08" }]);
     expect(m.staleNoWeek).toBe(true);
   });
+  it("the pause is the current market's: a note of another market pauses nothing", () => {
+    const header = { chain: "penny", market: "555555", attempt: { day: "2026-12-01", result: "blocked" as const } };
+    const text = formatCatalog(
+      { header: { ...header, sources: [], misses: [] }, offers: [], regular: [] },
+      "Penny",
+      "en",
+    );
+    const stores = (id: string) =>
+      `# Stores\n\n## Penny\n- Chain: penny\n- Market: ${id} · Penny, Weg 9, 50667 Köln\n- Region: 12A-03-45\n`;
+    expect(barModel(stores("555555"), { penny: text }, "2026-12-02").paused).toEqual([
+      { name: "Penny", until: "2026-12-08" },
+    ]);
+    expect(barModel(stores("100001"), { penny: text }, "2026-12-02").paused).toEqual([]);
+  });
   it("a market that is not in the chain's list is named on its own: not stale, not missing, no reason for the red bar", () => {
     const stores =
       "# Stores\n\n## Penny\n- Chain: penny\n- Market: 555555 · Penny, Weg 9, 50667 Köln\n- Region: 12A-03-45\n";

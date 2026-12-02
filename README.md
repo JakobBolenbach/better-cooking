@@ -78,7 +78,7 @@ The shopping list and the meal plan keep their file: once a note exists, changin
 
 ## Network use, accounts and privacy
 
-Better Cooking works fully offline. It only uses the network after an action from you (import, fetch again, translate, recipe ideas, opening the shopping plan after you allowed that once, see Fetch prices below), and only with services you configure; in addition, optional pulls through Obsidian Git while an import you started waits:
+Better Cooking works fully offline. It only uses the network after an action from you (import, fetch again, translate, recipe ideas, tapping **Plan** on the shopping list after you confirmed the first-run notice of Fetch prices and left its box ticked, see Fetch prices below), and only with services you configure; in addition, optional pulls through Obsidian Git while an import you started waits:
 
 - **Recipe website:** loads the page you pasted and its cover image (only from public addresses).
 - **Social media post (Instagram, TikTok, YouTube, Pinterest):** loads the public page of the one link you pasted, without login, like a browser would (Instagram only answers a mobile browser, so that request says so), and, if the caption holds no recipe, up to three recipe websites the post links to (never short links). The platforms' terms of use forbid automated collection; this is a single request that you start, and it can stop working when a platform changes its pages (then paste the text). Better Cooking does not read Facebook.

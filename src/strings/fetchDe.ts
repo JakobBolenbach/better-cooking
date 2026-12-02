@@ -42,6 +42,7 @@ export const fetchDe = {
     "{stores}: Markt nicht mehr in der Marktliste der Kette. Bitte den Laden auf der Seite „Läden“ entfernen und mit „Läden finden“ einen Markt wählen",
   fetchNoPostcodeFor:
     "{stores}: In der Marktzeile fehlt die Postleitzahl. Bitte ergänzen (z. B. „50667 Köln“) oder den Laden entfernen und mit „Läden finden“ neu anlegen",
+  fetchPausedFor: "Vorerst nicht automatisch geholt (bis zum Tag in Klammern): {stores}",
   fetchMissingFor: "Noch keine Preise für {stores}",
   fetchDamagedFor: "Die Preise für {stores} sind beschädigt, „Preise holen“ schreibt sie neu.",
   fetchNoChain: "Tippe unter „Läden & Preise“ auf „Läden finden“, dann kann Better Cooking die Preise holen.",
@@ -63,7 +64,7 @@ export const fetchDe = {
   setFetchAuto: "Preise holen, wenn ich den Einkaufsplan öffne",
   briefFetchAuto: "Preise von selbst holen, wenn du den Plan öffnest und sie älter als ein Tag sind. Nur dieses Gerät.",
   setFetchAutoDesc:
-    "Sobald bei einem Laden etwas fällig ist, höchstens ein Versuch am Tag je Laden, nie beim Start oder im Hintergrund und nicht, solange das Gerät offline ist. Es wirkt erst, nachdem du den Hinweis bei „Preise holen“ bestätigt hast. Gilt nur für dieses Gerät, wird nicht synchronisiert.",
+    "Sobald bei einem Laden etwas fällig ist, höchstens ein Versuch am Tag je Laden, nie beim Start oder im Hintergrund und nicht, solange das Gerät offline ist. Es wirkt erst, nachdem du den Hinweis bei „Preise holen“ bestätigt hast. „Aus“ heißt auch, dass du noch nicht gewählt hast: der Hinweis fragt dann mit angehaktem Kästchen. Gilt nur für dieses Gerät, wird nicht synchronisiert.",
   fetchAutoOn: "An",
   fetchAutoOff: "Aus",
   fetchConfirmYes: "Verstanden, Preise holen",
