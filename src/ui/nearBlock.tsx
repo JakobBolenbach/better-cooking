@@ -17,7 +17,7 @@ import type { Message, Near } from "./useNear";
 
 const say = (m: Message): string => tr(m.key, m.reason ? { why: tr(failKey(m.reason)).replace(/\.$/, "") } : undefined);
 
-function Candidates(p: { near: Near }) {
+function Candidates(p: { near: Near; locked: boolean }) {
   const { near } = p;
   if (!near.candidates.length) return null;
   return (
@@ -27,7 +27,13 @@ function Candidates(p: { near: Near }) {
       <ul>
         {near.candidates.map((c) => (
           <li key={`${c.label}|${c.lat}|${c.lng}`}>
-            <button type="button" class="rz-knopf" data-candidate onClick={() => void near.pick(c)}>
+            <button
+              type="button"
+              class="rz-knopf"
+              data-candidate
+              aria-disabled={p.locked}
+              onClick={() => void near.pick(c)}
+            >
               {c.label}
             </button>
           </li>
@@ -38,7 +44,7 @@ function Candidates(p: { near: Near }) {
   );
 }
 
-function Radius(p: { place: Place; onRadius: (km: number) => void }) {
+function Radius(p: { place: Place; locked: boolean; onRadius: (km: number) => void }) {
   return (
     <fieldset class="rz-near-umkreis">
       <legend class="rz-feld-name">{tr("nearRadius")}</legend>
@@ -54,6 +60,7 @@ function Radius(p: { place: Place; onRadius: (km: number) => void }) {
               aria-label={`${tr("nearRadiusChip", { km })}, ${radiusLabel(km)}`}
               class={`rz-near-chip${on ? " an" : ""}`}
               data-radius={km}
+              aria-disabled={p.locked}
               onClick={() => p.onRadius(km)}
             >
               {tr("nearRadiusChip", { km })}
@@ -158,7 +165,7 @@ function PlaceForm(p: { near: Near }) {
         error={near.placeSays ? say(near.placeSays) : undefined}
       />
       <div class="rz-la-knoepfe">
-        <button type="submit" class="rz-knopf" disabled={near.looking || near.searching}>
+        <button type="submit" class="rz-knopf" aria-disabled={near.looking || near.searching}>
           {tr("nearLookup")}
         </button>
       </div>
@@ -189,11 +196,11 @@ export function NearBlock(p: {
       <p class="rz-leise">{tr("nearIntro")}</p>
       {place.invalid.length > 0 && <p class="rz-hinweis rz-hinweis-warn">{tr("nearPlaceInvalid")}</p>}
       <PlaceForm near={near} />
-      <Candidates near={near} />
+      <Candidates near={near} locked={near.searching} />
       <p class="rz-near-ort-ist" role="status" data-place={place.coords ? "set" : "unset"}>
         {place.coords && place.text ? tr("nearPlaceSet", { text: place.text }) : tr("nearPlaceNotSet")}
       </p>
-      <Radius place={place} onRadius={(km) => void near.setRadius(km)} />
+      <Radius place={place} locked={near.searching} onRadius={(km) => void near.setRadius(km)} />
       <Chains near={near} />
       {near.notice && <Notice near={near} />}
       {p.fetching && (
@@ -206,8 +213,10 @@ export function NearBlock(p: {
           type="button"
           class="rz-knopf rz-knopf-haupt"
           data-near-search
-          disabled={near.searching || near.looking || p.fetching || near.notice}
-          onClick={() => void near.search()}
+          aria-disabled={near.searching || near.looking || p.fetching || near.notice}
+          onClick={() => {
+            if (!p.fetching) void near.search();
+          }}
         >
           <Icon n="suche" large={15} /> {tr("nearSearch")}
         </button>

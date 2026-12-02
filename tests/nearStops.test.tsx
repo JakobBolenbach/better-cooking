@@ -1,0 +1,124 @@
+// @vitest-environment jsdom
+// "Where do you shop?" (#330): edits that do not write, the stops list and the map.
+import { describe, expect, it } from "vitest";
+import { act } from "preact/test-utils";
+import type { RadiusResult } from "../src/radiusService";
+import { PLACE, click, edits, flush, g, mount, report, st, calls } from "./nearHarness";
+
+describe("edits that do not write", () => {
+  const AUTO_ROW = `${PLACE}\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Penny | Penny Near | Weg 1 | 50.95000, 6.97000 | 1111 | auto |\n| Aldi Süd | Aldi Süd | | | | auto |\n`;
+  const FAILED_SUED = {
+    status: "done",
+    reports: [report({ id: "aldi-sued", name: "Aldi Süd", status: "failed", reason: "error", inRadius: 0, kept: 0 })],
+    requests: 1,
+    bytes: 1,
+  } as RadiusResult;
+  it("sets a chain row that is there but not yes to yes, instead of a dead button", async () => {
+    st.confirmed = true;
+    await mount(AUTO_ROW);
+    st.searchAnswer = FAILED_SUED;
+    await click("[data-near-search]");
+    await click('[data-add-anyway="aldi-sued"]');
+    expect(edits).toEqual([expect.objectContaining({ kind: "stopUse", use: "yes" })]);
+    expect(st.text).toContain("| Aldi Süd | Aldi Süd | | | | yes |");
+    expect(g.root.querySelector('[data-chain="aldi-sued"]')?.textContent).toContain("added, not on the route");
+  });
+  it("says so when the note changed between reading and the tap, and writes nothing", async () => {
+    await mount(AUTO_ROW);
+    st.editAnswer = "notFound";
+    await act(async () => {
+      g.root.querySelector<HTMLElement>('[data-use="no"]')!.click();
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(g.root.querySelector("[data-near-edit-said]")!.textContent).toContain("The note changed in the meantime");
+    st.editAnswer = "written";
+    await act(async () => {
+      g.root.querySelector<HTMLElement>('[data-use="no"]')!.click();
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(g.root.querySelector("[data-near-edit-said]")).toBeNull();
+  });
+  it("makes a repeated failure a new alert, and clears the message when a search starts", async () => {
+    await mount(AUTO_ROW);
+    st.editAnswer = "notFound";
+    const tap = () =>
+      act(async () => {
+        g.root.querySelector<HTMLElement>('[data-use="no"]')!.click();
+        await new Promise((r) => setTimeout(r, 0));
+      });
+    await tap();
+    const first = g.root.querySelector("[data-near-edit-said]");
+    await tap();
+    const second = g.root.querySelector("[data-near-edit-said]");
+    expect(second).not.toBeNull();
+    expect(second).not.toBe(first);
+    // One announcing channel: the alert; the polite region stays empty for a failed edit.
+    expect(g.root.querySelector('.rz-sr[role="status"]')?.textContent).toBe("");
+    st.confirmed = true;
+    st.editAnswer = undefined;
+    await click("[data-near-search]");
+    expect(g.root.querySelector("[data-near-edit-said]")).toBeNull();
+  });
+  it("says so when the write failed", async () => {
+    await mount(AUTO_ROW);
+    st.editAnswer = "failed";
+    await act(async () => {
+      g.root.querySelector<HTMLElement>('[data-use="no"]')!.click();
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(g.root.querySelector("[data-near-edit-said]")!.textContent).toContain("could not be written");
+  });
+  it("keeps the focus on the button that was tapped while the write is on", async () => {
+    await mount(AUTO_ROW);
+    const btn = g.root.querySelector<HTMLButtonElement>('[data-use="yes"]')!;
+    btn.focus();
+    await click('[data-use="yes"]');
+    expect(document.activeElement).toBe(btn);
+    expect(btn.disabled).toBe(false);
+  });
+});
+
+describe("stops list and map", () => {
+  const WITH_STOPS = `${PLACE}\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Penny | Penny Near | Weg 1 | 50.95000, 6.97000 | 1111 | auto |\n| Aldi Nord | Aldi Nord | | | | yes |\n| Lidl | Lidl Far | Weg 9 | 51.80000, 7.90000 | DE90001 | no |\n`;
+  it("shows the stops per chain with distance, marks and the Use toggle", async () => {
+    await mount(WITH_STOPS);
+    const s = g.root.querySelector("[data-near-stops]")!;
+    expect(s.textContent).toContain("Penny Near");
+    expect(s.textContent).toMatch(/1[.,]\d km straight line/);
+    expect(s.textContent).toContain("not on the route");
+    expect(s.textContent).toContain("outside the radius");
+    const penny = [...s.querySelectorAll("li")].find((li) => li.textContent?.includes("Penny Near"))!;
+    expect(penny.querySelector('[data-use="auto"]')?.getAttribute("aria-checked")).toBe("true");
+    expect(penny.querySelector('[role="radiogroup"]')?.getAttribute("aria-label")).toBe("Penny Near: use");
+  });
+  it("writes Use of the row that was tapped, through the stores edit", async () => {
+    await mount(WITH_STOPS);
+    const penny = [...g.root.querySelectorAll("[data-near-stops] li")].find((li) =>
+      li.textContent?.includes("Penny Near"),
+    )!;
+    await act(async () => {
+      penny.querySelector<HTMLElement>('[data-use="no"]')!.click();
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(edits[0]).toMatchObject({ kind: "stopUse", use: "no" });
+    expect(st.text).toContain("| Penny | Penny Near | Weg 1 | 50.95000, 6.97000 | 1111 | no |");
+  });
+  it("loads no tile before Show map and mounts the map on the tap", async () => {
+    await mount(WITH_STOPS);
+    expect(g.root.querySelector(".rz-map")).toBeNull();
+    expect(calls.tiles).toBe(0);
+    await click("[data-map-show]");
+    expect(g.root.querySelector(".rz-map")).not.toBeNull();
+    await flush();
+    expect(g.root.querySelector("[data-map-show]")).toBeNull();
+  });
+  it("says there are no stores yet, and offers no map without a stop that has a position", async () => {
+    await mount(PLACE);
+    expect(g.root.querySelector("[data-near-stops]")!.textContent).toContain("No stores yet.");
+    expect(g.root.querySelector("[data-map-show]")).toBeNull();
+  });
+  it("keeps the manual store as the secondary button", async () => {
+    await mount("# Stores\n");
+    expect(g.root.querySelector('[data-add="store"]')?.textContent).toContain("Other store (prices by hand)");
+  });
+});

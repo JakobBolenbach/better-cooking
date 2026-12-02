@@ -31,7 +31,7 @@ export const storesDe = {
   storeChain: "Kette",
   storeChainNone: "Keine (Preise von Hand)",
   storeChainHint:
-    "Bei einer Kette holt Better Cooking die Preise dieses Ladens. Aldi Nord und Aldi Süd brauchen keinen Markt; die anderen Ketten findest du unter „Wo kaufst du ein?“.",
+    "Bei einer Kette holt Better Cooking die Preise dieses Ladens. Aldi Nord und Aldi Süd brauchen keinen Markt; bei den anderen Ketten trägst du den Markt vorerst von Hand als Zeile „- Market:“ ein. Preise je Kette folgen. „Wo kaufst du ein?“ sucht nur Läden für die Route.",
   storeSave: "Speichern",
   storeCancel: "Abbrechen",
   storeRemove: "Laden entfernen",

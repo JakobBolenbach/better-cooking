@@ -4914,7 +4914,8 @@ settings:
   color: var(--k-grund);
 }
 .rz-root .rz-near-nutzen .rz-segment button[aria-disabled="true"],
-.rz-root .rz-near-stops .rz-knopf[aria-disabled="true"] {
+.rz-root .rz-near-stops .rz-knopf[aria-disabled="true"],
+.rz-root .rz-near-chip[aria-disabled="true"] {
   cursor: default;
   opacity: 0.6;
 }

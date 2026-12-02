@@ -8,7 +8,7 @@ export const RELEASES: Release[] = [
     version: "1.2.0",
     en: [
       '"What can I cook?": write or dictate what you have in plain sentences. You see which of your recipes fit and what is missing, and your own AI suggests new recipes you can save.',
-      'New on the shopping list: "Find stores" adds Aldi Nord, Penny, Kaufland and Globus near you by postcode or town, "Fetch prices" gets their offers and regular prices, and "Plan" shows where to buy what for the best price, with at most 3 stores. Loyalty cards show their barcode full screen.',
+      'New on the shopping list: under "Where do you shop?" you enter a postcode or town and a radius, and the stores near you (Aldi, Penny, Kaufland, Lidl, Globus, Fristo) become stops of your route, also on a map. "Fetch prices" gets offers and regular prices, and "Plan" shows where to buy what for the best price, with at most 3 stores. Loyalty cards show their barcode full screen.',
       "Recipes you save from AI ideas get a picture: from your AI if it can draw, else a free photo.",
       "The shopping list is sorted by category, or A to Z and Z to A. Tap a recipe at the top to see only its items.",
       'All settings are now in the view under "Settings", in clear groups, also on the phone.',
@@ -16,7 +16,7 @@ export const RELEASES: Release[] = [
     ],
     de: [
       "„Was koche ich?“: Schreib oder diktier in ganzen Sätzen, was du da hast. Du siehst, welche deiner Rezepte passen und was fehlt, und deine KI schlägt neue Rezepte vor, die du speichern kannst.",
-      "Neu auf der Einkaufsliste: „Läden finden“ holt Aldi Nord, Penny, Kaufland und Globus in deiner Nähe über PLZ oder Ort, „Preise holen“ lädt ihre Angebote und Normalpreise, und „Plan“ zeigt, wo du was am günstigsten kaufst, mit höchstens 3 Läden. Kundenkarten zeigen ihren Barcode im Vollbild.",
+      "Neu auf der Einkaufsliste: Unter „Wo kaufst du ein?“ gibst du PLZ oder Ort und einen Umkreis an, und die Läden in deiner Nähe (Aldi, Penny, Kaufland, Lidl, Globus, Fristo) werden Stationen deiner Route, auch auf einer Karte. „Preise holen“ lädt Angebote und Normalpreise, und „Plan“ zeigt, wo du was am günstigsten kaufst, mit höchstens 3 Läden. Kundenkarten zeigen ihren Barcode im Vollbild.",
       "Rezepte, die du aus KI-Ideen speicherst, bekommen ein Bild: von deiner KI, wenn sie zeichnen kann, sonst ein freies Foto.",
       "Die Einkaufsliste ist nach Kategorie sortiert, oder von A bis Z und Z bis A. Ein Tipp auf ein Rezept oben zeigt nur dessen Zutaten.",
       "Alle Einstellungen stehen jetzt in der Ansicht unter „Einstellungen“, in klaren Gruppen, auch am Handy.",

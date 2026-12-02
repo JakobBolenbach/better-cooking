@@ -100,7 +100,8 @@ export const nearEn: Record<keyof typeof nearDe, string> = {
   nearLegacy: "from the Stores note (store section)",
   nearOsmCredit: "Places and positions: © OpenStreetMap contributors",
   nearMapClose: "Close map",
-  nearMapRouteHint: "A tap on a pin switches “use” between yes and no. The route runs over the stores set to “yes”.",
+  nearMapRouteHint:
+    "A tap on a pin switches “use” between yes and no. The route runs over one store per chain, the one with the shortest round trip: stores set to “yes”, else those set to “auto” inside the radius.",
   nearNeeded:
     "The shopping plan still needs your place or a store. Enter a postcode or town and a radius and we take all matching stores nearby, or choose stores.",
   nearNeededButton: "Enter place and radius",

@@ -101,7 +101,7 @@ export const nearDe = {
   nearOsmCredit: "Orte und Positionen: © OpenStreetMap contributors",
   nearMapClose: "Karte schließen",
   nearMapRouteHint:
-    "Ein Tipp auf eine Nadel schaltet „nutzen“ zwischen ja und nein um. Die Route führt über die Läden mit „ja“.",
+    "Ein Tipp auf eine Nadel schaltet „nutzen“ zwischen ja und nein um. Die Route führt über einen Laden je Kette, den mit der kürzesten Runde: Läden mit „ja“, sonst die mit „auto“ im Umkreis.",
   nearNeeded:
     "Für den Einkaufsplan fehlt noch dein Ort oder ein Laden. Gib eine PLZ oder einen Ort und einen Umkreis an, dann nehmen wir alle passenden Läden in der Nähe, oder wähle Läden aus.",
   nearNeededButton: "Ort und Umkreis angeben",

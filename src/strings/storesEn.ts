@@ -33,7 +33,7 @@ export const storesEn: Record<keyof typeof storesDe, string> = {
   storeChain: "Chain",
   storeChainNone: "None (prices by hand)",
   storeChainHint:
-    "With a chain, Better Cooking fetches this store's prices. Aldi Nord and Aldi Süd need no market; find the other chains under “Where do you shop?”.",
+    "With a chain, Better Cooking fetches this store's prices. Aldi Nord and Aldi Süd need no market; for the other chains, enter the market by hand as a “- Market:” line for now. Prices per chain are to come. “Where do you shop?” only finds stops for the route.",
   storeSave: "Save",
   storeCancel: "Cancel",
   storeRemove: "Remove store",

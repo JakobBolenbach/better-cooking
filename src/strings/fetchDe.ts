@@ -93,7 +93,7 @@ export const fetchDe = {
   fetchMissingFor: "Noch keine Preise für {stores}",
   fetchDamagedFor: "Die Preise für {stores} sind beschädigt, „Preise holen“ schreibt sie neu.",
   fetchNoChain:
-    "Better Cooking holt Preise für Läden mit Kette. Lege unter „Läden & Preise“ einen Laden mit Kette an (Aldi Nord geht ohne Markt, bei den anderen Ketten steht der Markt in der Zeile „- Market:“ der Läden-Notiz). Preise je Kette nur nach Ort folgen.",
+    "Better Cooking holt Preise für Läden mit Kette. Lege unter „Läden & Preise“ einen Laden mit Kette an (Aldi Nord und Aldi Süd brauchen keinen Markt, bei den anderen Ketten steht der Markt in der Zeile „- Market:“ der Läden-Notiz). Preise je Kette nur nach Ort folgen.",
   fetchConfirmTitle: "Preise aus dem Netz holen?",
   fetchConfirmIntro:
     "Better Cooking liest die öffentlichen Angebotsseiten deiner Läden und schreibt die Preise in deinen Tresor (Ordner „Preise“). Das passiert, wenn du auf „Preise holen“ tippst, und, wenn du unten das Häkchen setzt, auch, wenn du den Einkaufsplan öffnest.",

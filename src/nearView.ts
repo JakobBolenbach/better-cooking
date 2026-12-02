@@ -116,17 +116,52 @@ export function mapStops(groups: readonly StopGroup[]): MapStop[] {
   return out;
 }
 
-/** The ids of the stops with `Use` yes in visiting order (round trip from the place); empty without a place. */
+/**
+ * The stops one trip visits (ADR 0012 D8): per chain exactly one, chosen among the chain's used stops (`yes`; without a `yes` the `auto` stops inside
+ * the radius) with a position, so that the round trip from the place is shortest. Each chain starts at its nearest candidate, then each chain in
+ * turn takes the candidate that shortens the tour, until nothing changes. Empty without a place.
+ */
+export function tripStops(groups: readonly StopGroup[], home: LatLng | undefined): MapStop[] {
+  if (!home) return [];
+  const byId = new Map(mapStops(groups).map((s) => [s.id, s]));
+  const options: MapStop[][] = [];
+  for (const g of groups) {
+    const placed = g.items.filter((i) => i.mapId && byId.has(i.mapId));
+    const yes = placed.filter((i) => i.use === "yes");
+    const pool = yes.length > 0 ? yes : placed.filter((i) => i.use === "auto" && !i.outside);
+    const stops = pool.flatMap((i) => {
+      const s = i.mapId ? byId.get(i.mapId) : undefined;
+      return s ? [s] : [];
+    });
+    if (stops.length > 0) options.push(stops.sort((x, y) => haversineKm(home, x) - haversineKm(home, y)));
+  }
+  const pick = options.map((o) => o[0]);
+  const km = (): number => routeOrder(home, pick, true).km;
+  for (let pass = 0; pass < 3; pass++) {
+    let changed = false;
+    options.forEach((o, n) => {
+      let best = pick[n];
+      let bestKm = km();
+      for (const c of o) {
+        pick[n] = c;
+        const k = km();
+        if (k < bestKm - 1e-9) {
+          best = c;
+          bestKm = k;
+        }
+      }
+      if (best !== pick[n]) changed = true;
+      pick[n] = best;
+    });
+    if (!changed) break;
+  }
+  return pick;
+}
+
+/** The ids of the trip's stops in visiting order (round trip from the place); empty without a place. */
 export function routeIds(groups: readonly StopGroup[], home: LatLng | undefined): string[] {
   if (!home) return [];
-  const wanted = new Set(
-    groups
-      .flatMap((g) => g.items)
-      .filter((i) => i.use === "yes")
-      .map((i) => i.mapId),
-  );
-  const yes = mapStops(groups).filter((s) => wanted.has(s.id));
-  return routeOrder(home, yes, true).order.map((s) => s.id);
+  return routeOrder(home, tripStops(groups, home), true).order.map((s) => s.id);
 }
 
 /** What a tap on a pin writes: a used stop is switched off, an unused one on (`auto` goes to `no`, `no` to `yes`). */
@@ -136,16 +171,16 @@ export const toggledUse = (use: StopUse): StopUse => (use === "no" ? "yes" : "no
 export const itemByMapId = (groups: readonly StopGroup[], id: string): StopItem | undefined =>
   groups.flatMap((g) => g.items).find((i) => i.mapId === id);
 
-/** Does the list already hold a stop of this chain that has no position (what "Add chain anyway" writes)? */
-export const hasChainRow = (groups: readonly StopGroup[], chainId: string): boolean =>
-  groups.some((g) => g.chainId === chainId && g.items.some((i) => i.notOnRoute && i.use === "yes"));
-
 /**
  * The row "Add chain anyway" works on: a row of the table of this chain without position and id (the one `addStop` would clash with). When it
  * is not `yes` the tap sets it to `yes`; without it the tap adds the row.
  */
 export const chainStopRow = (groups: readonly StopGroup[], chainId: string): StopItem | undefined =>
   groups.find((g) => g.chainId === chainId)?.items.find((i) => i.row && i.bare);
+
+/** Does the table hold the row that "Add chain anyway" writes, switched on? The notice "added" and the tap use the same row (`chainStopRow`). */
+export const hasChainRow = (groups: readonly StopGroup[], chainId: string): boolean =>
+  chainStopRow(groups, chainId)?.use === "yes";
 
 /** Do stops with a position from OpenStreetMap data show (Aldi Süd from Overpass, Globus pins from Photon)? Then the credit is due (ADR D3). */
 export const hasOsmStops = (groups: readonly StopGroup[]): boolean =>

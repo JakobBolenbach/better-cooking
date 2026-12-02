@@ -46,6 +46,10 @@ export function NearSection(p: {
   const lacking = useMemo(() => needsInput(p.text), [p.text]);
   const edit = useNearEdit(p.onEdit, p.announce);
   useEffect(() => p.onSearching?.(near.searching), [near.searching]);
+  // A new search starts from a clean page: an earlier "tap once more" no longer fits.
+  useEffect(() => {
+    if (near.runs > 0) edit.clear();
+  }, [near.runs]);
   const goHere = () => {
     const field = root.current?.querySelector<HTMLInputElement>("#rz-near-ort");
     field?.scrollIntoView({ block: "center" });
@@ -71,7 +75,7 @@ export function NearSection(p: {
         {near.result && <NearResult result={near.result} groups={groups} busy={edit.busy} onAdd={addAnyway} />}
       </NearBlock>
       {edit.said && (
-        <p class="rz-hinweis rz-hinweis-warn" role="alert" data-near-edit-said>
+        <p key={edit.times} class="rz-hinweis rz-hinweis-warn" role="alert" data-near-edit-said>
           {tr(edit.said)}
         </p>
       )}

@@ -91,7 +91,7 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
   fetchMissingFor: "No prices yet for {stores}",
   fetchDamagedFor: "The prices for {stores} are damaged, “Fetch prices” rewrites them.",
   fetchNoChain:
-    "Better Cooking fetches prices for stores with a chain. Add a store with a chain under Stores & prices (Aldi Nord needs no market; for the other chains the market is the “- Market:” line of the Stores note). Prices per chain from your place only are still to come.",
+    "Better Cooking fetches prices for stores with a chain. Add a store with a chain under Stores & prices (Aldi Nord and Aldi Süd need no market; for the other chains the market is the “- Market:” line of the Stores note). Prices per chain from your place only are still to come.",
   fetchConfirmTitle: "Fetch prices from the web?",
   fetchConfirmIntro:
     'Better Cooking reads the public offer pages of your stores and writes the prices into your vault (folder "Prices"). This happens when you tap "Fetch prices", and, if you tick the box below, also when you open the shopping plan.',

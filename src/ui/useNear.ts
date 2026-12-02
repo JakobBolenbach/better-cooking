@@ -48,6 +48,7 @@ function usePlace(api: NearApi, place: Place, busy: { current: boolean }) {
   };
 
   const pick = async (c: GeoCandidate) => {
+    if (busy.current) return;
     const r = await api.setPlace({ text: c.label, coords: { lat: c.lat, lng: c.lng } });
     if (!r.written) return setSays({ key: "nearPlaceSaveFailed" });
     setCandidates([]);
@@ -57,24 +58,34 @@ function usePlace(api: NearApi, place: Place, busy: { current: boolean }) {
   };
 
   const setRadius = async (km: number) => {
+    if (busy.current) return;
     const r = await api.setPlace({ radius: km });
     if (!r.written) setSays({ key: "nearPlaceSaveFailed" });
   };
-  return { typed, setTyped, looking, lookup, candidates, offline, placeSays: says, pick, setRadius };
+  /** A search starts: the candidates of an earlier lookup are for a place the search no longer runs for. */
+  const forget = () => {
+    setCandidates([]);
+    setOffline(false);
+  };
+  return { typed, setTyped, looking, lookup, candidates, offline, placeSays: says, pick, setRadius, forget };
 }
 
 /** The search: the ticked chains, the notice of the first one, the run with its progress and result. */
-function useSearch(api: NearApi, place: Place, busy: { current: boolean }) {
+function useSearch(api: NearApi, place: Place, busy: { current: boolean }, onStart: () => void) {
   const [ticked, setTicked] = useState<ChainId[]>(CHAINS.map((c) => c.id));
   const [asking, setAsking] = useState<ChainId | "">("");
   const [searching, setSearching] = useState(false);
   const [result, setResult] = useState<RadiusResult | null>(null);
   const [says, setSays] = useState<Message | null>(null);
   const [notice, setNotice] = useState(false);
+  /** Counts the searches started, so the page can react to a start even when it ends before the next draw. */
+  const [runs, setRuns] = useState(0);
 
   const run = async () => {
     if (busy.current || !place.coords) return;
     busy.current = true;
+    onStart();
+    setRuns((n) => n + 1);
     setSearching(true);
     setResult(null);
     setSays(null);
@@ -94,6 +105,7 @@ function useSearch(api: NearApi, place: Place, busy: { current: boolean }) {
 
   /** The tap on "Search stores nearby": checks the input, asks for the notice once per device, then searches. */
   const search = async () => {
+    if (busy.current || notice) return;
     if (!place.coords) return setSays({ key: "nearNeedPlace" });
     if (!ticked.length) return setSays({ key: "nearNeedChain" });
     setSays(null);
@@ -108,11 +120,24 @@ function useSearch(api: NearApi, place: Place, busy: { current: boolean }) {
   };
 
   const toggle = (id: ChainId) => setTicked((t) => (t.includes(id) ? t.filter((x) => x !== id) : [...t, id]));
-  return { ticked, toggle, asking, searching, result, says, notice, search, accept, decline: () => setNotice(false) };
+  return {
+    ticked,
+    toggle,
+    asking,
+    searching,
+    runs,
+    result,
+    says,
+    notice,
+    search,
+    accept,
+    decline: () => setNotice(false),
+  };
 }
 
 export function useNear(api: NearApi, place: Place) {
   const busy = useRef(false);
-  return { ...usePlace(api, place, busy), ...useSearch(api, place, busy) };
+  const placeState = usePlace(api, place, busy);
+  return { ...placeState, ...useSearch(api, place, busy, placeState.forget) };
 }
 export type Near = ReturnType<typeof useNear>;
