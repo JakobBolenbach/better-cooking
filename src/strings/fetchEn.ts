@@ -39,12 +39,19 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
   fetchNoChain: "Tap “Find stores” on Stores & prices and Better Cooking can fetch the prices.",
   fetchConfirmTitle: "Fetch prices from the web?",
   fetchConfirmIntro:
-    'Better Cooking reads the public offer pages of your stores and writes the prices into your vault (folder "Prices"). This only happens when you tap "Fetch prices".',
+    'Better Cooking reads the public offer pages of your stores and writes the prices into your vault (folder "Prices"). This happens when you tap "Fetch prices", and, if you tick the box below, also when you open the shopping plan.',
   fetchConfirmHosts: "Pages asked",
   fetchConfirmSent:
     "Only the address of the page is sent: for Penny the region and week, for Kaufland the market number, for Globus the market and the name of an ingredient, for Aldi Nord none of these. No cookies, no accounts.",
   fetchConfirmSize:
     "Data (pages read, without compression): offers about 1-4 MB per store and week, regular prices about 0.2-2 MB per store, and about 12 MB per store when many list items need one; with several stores, add them up. For Penny the store list (about 4 MB) is read once at the start of a run when the region of a store is not known for this week. On mobile data this counts.",
+  fetchAutoBox: "Fetch prices automatically when I open the shopping plan and they are older than 1 day",
+  fetchAutoWhat:
+    'Fetched then: this week\'s offers when the offer week changed since the last fetch (per chain), and regular prices for list items whose regular price is older than 30 days or missing. "Older than 1 day" is the limit of tries, not of freshness: a store is asked at most once a day, and only when something is due. Never at start-up, never on a timer, never in the background, and not while the device is offline. After a refusal or a changed page a store is not asked automatically for 7 days.',
+  fetchAutoSize:
+    "Data: offers about 1-4 MB per store and week; regular prices about 0.2-2 MB per store and day in the usual case, at most about 4 MB per store and day; in the worst case about 120 MB a month for a store such as Aldi Nord or Globus. On mobile data this counts. You can turn the box off here at any time, it is kept on this device only.",
+  fetchAutoSwitch: "Fetch prices automatically when I open the shopping plan (this device)",
+  fetchAutoSwitchHint: "At most once a day per store, only when something is due.",
   fetchConfirmYes: "Got it, fetch prices",
   fetchConfirmNo: "Not now",
 };

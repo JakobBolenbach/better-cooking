@@ -46,8 +46,10 @@ function Progress({ api }: { api: PricesApi }) {
 }
 
 /** The notice of the first tap: hosts, what is sent, how much is read. */
-function Notice(p: { api: PricesApi; stores: string; onYes: () => void; onNo: () => void }) {
+function Notice(p: { api: PricesApi; stores: string; onYes: (auto: boolean) => void; onNo: () => void }) {
   const yes = useRef<HTMLButtonElement>(null);
+  // Ticked from the start once the user confirms (ADR 0012 "When"); the box is the user's to untick.
+  const [auto, setAuto] = useState(true);
   useEffect(() => yes.current?.focus({ preventScroll: true }), []);
   const chains = p.api.chainsInUse(p.stores);
   return (
@@ -67,8 +69,14 @@ function Notice(p: { api: PricesApi; stores: string; onYes: () => void; onNo: ()
       </ul>
       <p>{tr("fetchConfirmSent")}</p>
       <p>{tr("fetchConfirmSize")}</p>
+      <label class="rz-haken-zeile rz-holen-auto">
+        <input type="checkbox" checked={auto} onChange={(e) => setAuto((e.target as HTMLInputElement).checked)} />
+        {tr("fetchAutoBox")}
+      </label>
+      <p class="rz-leise">{tr("fetchAutoWhat")}</p>
+      <p class="rz-leise">{tr("fetchAutoSize")}</p>
       <div class="rz-holen-knoepfe">
-        <button type="button" class="rz-knopf rz-knopf-haupt" ref={yes} onClick={p.onYes}>
+        <button type="button" class="rz-knopf rz-knopf-haupt" ref={yes} onClick={() => p.onYes(auto)}>
           {tr("fetchConfirmYes")}
         </button>
         <button type="button" class="rz-knopf" onClick={p.onNo}>
@@ -97,6 +105,13 @@ export function FetchPricesBar(p: {
     setAsking(null);
     void api.run({ force });
   };
+  // Read from the device each time (the notice may have just switched it on); a change draws the bar again.
+  const [, again] = useState(0);
+  const auto = api.autoOn();
+  const setAuto = (on: boolean) => {
+    api.setAuto(on);
+    again((n) => n + 1);
+  };
   const tap = (force: boolean) => (api.confirmed() ? start(force) : setAsking({ force }));
   if (state.running) return <Progress api={api} />;
   if (model.withChain === 0) return p.hint ? <p class="rz-leise rz-holen-hinweis">{tr("fetchNoChain")}</p> : null;
@@ -105,7 +120,7 @@ export function FetchPricesBar(p: {
       <Notice
         api={api}
         stores={p.stores}
-        onYes={() => (api.confirm(), start(asking.force))}
+        onYes={(auto) => (api.confirm(auto), start(asking.force))}
         onNo={() => setAsking(null)}
       />
     );
@@ -131,6 +146,14 @@ export function FetchPricesBar(p: {
         <p class="rz-holen-ergebnis" role="status">
           {summarizeRun(state.entries, lang)}
         </p>
+      )}
+      {model.fetchable > 0 && api.confirmed() && (
+        <label class="rz-haken-zeile rz-holen-auto">
+          <input type="checkbox" checked={auto} onChange={(e) => setAuto((e.target as HTMLInputElement).checked)} />
+          <span>
+            {tr("fetchAutoSwitch")} <span class="rz-leise">{tr("fetchAutoSwitchHint")}</span>
+          </span>
+        </label>
       )}
       {model.fetchable > 0 && (
         <div class="rz-holen-knoepfe">

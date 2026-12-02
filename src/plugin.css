@@ -4792,3 +4792,7 @@ settings:
   gap: 6px;
   margin-top: 8px;
 }
+.rz-holen-auto {
+  align-items: flex-start;
+  color: var(--k-tinte);
+}

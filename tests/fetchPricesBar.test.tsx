@@ -18,7 +18,9 @@ function api(over: { state?: FetchState; confirmed?: boolean } = {}) {
   const state = over.state ?? { running: false, stores: [], entries: null };
   const run = vi.fn(async (_request?: unknown): Promise<void> => undefined);
   const cancel = vi.fn();
-  const confirm = vi.fn(() => void (confirmed = true));
+  let auto = false;
+  const confirm = vi.fn((on?: boolean) => void ((confirmed = true), (auto = on === true)));
+  const setAuto = vi.fn((on: boolean) => void (auto = on));
   const api: PricesApi = {
     state: () => state,
     subscribe: () => () => undefined,
@@ -26,9 +28,12 @@ function api(over: { state?: FetchState; confirmed?: boolean } = {}) {
     cancel,
     confirmed: () => confirmed,
     confirm,
+    autoOn: () => confirmed && auto,
+    setAuto,
+    auto: async () => undefined,
     chainsInUse: () => [{ name: "Aldi Nord", hosts: ["www.aldi-nord.de"] }],
   };
-  return { api, run, cancel, confirm };
+  return { api, run, cancel, confirm, setAuto };
 }
 type Fake = ReturnType<typeof api>;
 const mount = (a: Fake, stores = STORES, catalogs: Record<string, string> = {}) =>
@@ -65,6 +70,42 @@ describe("the Fetch prices bar", () => {
     click(button("Got it, fetch prices"));
     expect(a.confirm).toHaveBeenCalled();
     expect(a.run).toHaveBeenCalledWith({ force: false });
+  });
+  it("the notice has the box for the automatic fetch, ticked, with what it fetches and how much", () => {
+    const a = api({ confirmed: false });
+    mount(a);
+    click(button("Fetch prices"));
+    const box = g.root.querySelector<HTMLInputElement>('.rz-holen-auto input[type="checkbox"]');
+    expect(box?.checked).toBe(true);
+    const text = g.root.textContent ?? "";
+    expect(text).toContain("Fetch prices automatically when I open the shopping plan and they are older than 1 day");
+    expect(text).toContain("this week's offers when the offer week changed");
+    expect(text).toContain("at most once a day, and only when something is due");
+    expect(text).toContain("about 4 MB per store and day");
+    click(button("Got it, fetch prices"));
+    expect(a.confirm).toHaveBeenCalledWith(true);
+  });
+  it("an unticked box confirms without the automatic fetch", () => {
+    const a = api({ confirmed: false });
+    mount(a);
+    click(button("Fetch prices"));
+    click(g.root.querySelector(".rz-holen-auto input"));
+    click(button("Got it, fetch prices"));
+    expect(a.confirm).toHaveBeenCalledWith(false);
+    expect(a.api.autoOn()).toBe(false);
+  });
+  it("after the notice the switch of this device is in the bar and turns it off", () => {
+    const a = api({ confirmed: false });
+    mount(a);
+    expect(g.root.querySelector(".rz-holen-auto")).toBeNull();
+    click(button("Fetch prices"));
+    click(button("Got it, fetch prices"));
+    void act(() => render(h(FetchPricesBar, { api: a.api, stores: STORES, catalogs: {}, hint: true }), g.root));
+    const box = g.root.querySelector<HTMLInputElement>(".rz-holen-auto input");
+    expect(box?.checked).toBe(true);
+    click(box);
+    expect(a.setAuto).toHaveBeenCalledWith(false);
+    expect(g.root.querySelector<HTMLInputElement>(".rz-holen-auto input")?.checked).toBe(false);
   });
   it("'Not now' closes the notice and runs nothing", () => {
     const a = api({ confirmed: false });

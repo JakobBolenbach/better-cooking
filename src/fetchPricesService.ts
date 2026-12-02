@@ -4,6 +4,7 @@
 // or starts by itself: no timer, no start-up, no background. The first-run notice is confirmed per device (`localStore`). Tested in
 // tests/fetchPricesService.test.ts; the pure parts in tests/fetchPlan.test.ts and tests/fetchMerge.test.ts.
 
+import { autoStores, readAutoSwitch, readTries, type AutoTries } from "./fetchAuto";
 import { currentCatalog, mergeRun, previousCatalog, worthWriting, type Merged, type StoreRun } from "./fetchMerge";
 import type { RegionConfirmations } from "./regionConfirmed";
 import { checkRegion, needsRegionCheck, regionTrusted } from "./fetchRegion";
@@ -23,7 +24,7 @@ import type { LocalStore } from "./localStore";
 import { todayIso } from "./parse";
 import { isCatalogText, parseCatalog } from "./priceCatalog";
 import type { CatalogWrite, PriceCatalogs } from "./priceCatalogService";
-import { OFFER_BUDGET_BYTES, type PriceGet, type Transport } from "./priceFetch";
+import { AUTO_REGULAR_BUDGET_BYTES, OFFER_BUDGET_BYTES, type PriceGet, type Transport } from "./priceFetch";
 import { shopItemsFromList } from "./shopPlanItems";
 import { parseProductChoices, type ProductChoice } from "./productChoices";
 import type { StoresEdit } from "./storesEdit";
@@ -36,6 +37,9 @@ export interface FetchHost {
   catalogs: Pick<PriceCatalogs, "readTexts" | "update">;
   /** Where "the first-run notice was confirmed" is kept: this device and vault, not synchronised. */
   confirmation: LocalStore;
+  /** The switch "fetch automatically when I open the plan" of this device (a stored `true` is on), and the day of the last automatic try per store id. Unset: no automatic fetch. */
+  autoSwitch?: LocalStore;
+  autoTries?: LocalStore;
   now?: () => Date;
   /** Writes a change to the Stores note (the region a Penny market has now, from the market list). */
   editStores?: (edit: StoresEdit) => Promise<unknown>;
@@ -65,6 +69,8 @@ interface RunContext {
   wanted: ReturnType<typeof wantedOf>;
   choices: ProductChoice[];
   force: boolean;
+  /** An automatic try: the smaller regular budget. */
+  auto: boolean;
   gets: Map<string, PriceGet>;
   offerCache: Map<string, OffersRead>;
   /** The market list of a chain, read at most once per run: the answers (or failures) by address, and the list's own guarded `get`. */
@@ -106,11 +112,56 @@ export class PriceFetcher implements PricesApi {
     }
   }
 
-  confirm(): void {
+  confirm(auto = false): void {
     try {
       this.host.confirmation.save(true);
     } catch {
       /* the notice is shown again next time */
+    }
+    this.setAuto(auto);
+  }
+
+  autoOn(): boolean {
+    try {
+      return this.confirmed() && readAutoSwitch(this.host.autoSwitch?.load());
+    } catch {
+      return false;
+    }
+  }
+
+  setAuto(on: boolean): void {
+    try {
+      this.host.autoSwitch?.save(on);
+    } catch {
+      /* stays as it was */
+    }
+  }
+
+  /** The tries of today on this device. */
+  private triesOf(today: string): AutoTries {
+    try {
+      return readTries(this.host.autoTries?.load(), today);
+    } catch {
+      return {};
+    }
+  }
+
+  private markTried(id: string, today: string): void {
+    try {
+      this.host.autoTries?.save({ ...this.triesOf(today), [id]: today });
+    } catch {
+      /* the note's last attempt still holds the store for the day */
+    }
+  }
+
+  async auto(): Promise<void> {
+    if (!this.autoOn() || this.closed) return;
+    // Offline: nothing is tried and nothing is recorded.
+    if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+    try {
+      await this.run({ auto: true });
+    } catch {
+      /* an automatic try never shows an error; the button does */
     }
   }
 
@@ -147,20 +198,33 @@ export class PriceFetcher implements PricesApi {
     const gets = new Map<string, PriceGet>();
     this.active = gets;
     const entries: RunEntry[] = [];
+    let shown = false;
     try {
       const [storesText, shopping] = await Promise.all([this.host.storesText(), this.host.shoppingText()]);
-      const stores = parseStoresNote(storesText).stores.filter((s) => s.chain);
+      let stores = parseStoresNote(storesText).stores.filter((s) => s.chain);
+      const items = wantedOf(shopItemsFromList(shopping));
+      const choices = parseProductChoices(storesText);
+      let texts: Record<string, string> | undefined;
+      const day = todayIso((this.host.now ?? (() => new Date()))());
+      if (request.auto) {
+        // Only the stores the rules of an automatic try allow; when none, nothing is shown and nothing changes.
+        texts = await this.host.catalogs.readTexts(storesText);
+        stores = autoStores(stores, texts, items, day, this.triesOf(day), choices);
+        if (!stores.length) return;
+      }
+      shown = true;
       this.set({
         running: true,
         stores: stores.map((s) => ({ id: s.id, name: s.name, step: "waiting" })),
         entries: this.current.entries,
       });
-      const texts = await this.host.catalogs.readTexts(storesText);
+      texts ??= await this.host.catalogs.readTexts(storesText);
       const ctx: RunContext = {
         storesText,
-        wanted: wantedOf(shopItemsFromList(shopping)),
-        choices: parseProductChoices(storesText),
+        wanted: items,
+        choices,
         force: request.force === true,
+        auto: request.auto === true,
         gets,
         offerCache: new Map(),
         lists: new Map(),
@@ -168,13 +232,16 @@ export class PriceFetcher implements PricesApi {
       };
       for (const s of stores) {
         if (this.cancelled) entries.push(skipped(s.name, "cancelled"));
-        else entries.push(await this.store(s, texts[s.id] ?? "", ctx));
+        else {
+          if (ctx.auto) this.markTried(s.id, day);
+          entries.push(await this.store(s, texts[s.id] ?? "", ctx));
+        }
         this.step(s.id, "done");
       }
     } finally {
       this.active = new Map();
       this.starting = false;
-      this.set({ running: false, stores: this.current.stores, entries });
+      if (shown) this.set({ running: false, stores: this.current.stores, entries });
     }
   }
 
@@ -216,6 +283,7 @@ export class PriceFetcher implements PricesApi {
       const run = await runStore(chain, market, plan, get, {
         today,
         stamp,
+        ...(ctx.auto ? { regularBudget: AUTO_REGULAR_BUDGET_BYTES } : {}),
         offerCache: ctx.offerCache,
         onStep: (step) => this.step(store.id, step),
       });

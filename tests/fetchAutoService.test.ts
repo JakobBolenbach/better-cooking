@@ -1,0 +1,185 @@
+// The automatic fetch over a fake vault and a fake transport (#238, ADR 0012 "When"): it starts from `auto()` only, honours the switch, the
+// confirmation, the connection, the once-a-day rule per device and per note, the pause after a refusal, and the smaller regular budget.
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("obsidian", () => {
+  class TFile {
+    name: string;
+    basename: string;
+    extension: string;
+    stat = { mtime: 1 };
+    parent: { path: string };
+    constructor(public path: string) {
+      this.name = path.split("/").pop()!;
+      this.extension = this.name.split(".").pop()!;
+      this.basename = this.name.slice(0, -this.extension.length - 1);
+      this.parent = { path: path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "" };
+    }
+  }
+  class Notice {
+    constructor(_message?: string) {}
+  }
+  return { TFile, Notice, normalizePath: (p: string) => p, requestUrl: vi.fn() };
+});
+vi.mock("../src/fetchStoreRun", async (original) => {
+  const real = await original<typeof import("../src/fetchStoreRun")>();
+  return { ...real, runStore: vi.fn(real.runStore) };
+});
+
+import { PriceFetcher, type FetchHost } from "../src/fetchPricesService";
+import { runStore } from "../src/fetchStoreRun";
+import { parseCatalog } from "../src/priceCatalog";
+import { PriceCatalogs } from "../src/priceCatalogService";
+import { AUTO_REGULAR_BUDGET_BYTES, REGULAR_BUDGET_BYTES, type Transport } from "../src/priceFetch";
+import { normalWeek } from "./chains/aldiNordFixtures";
+import { fakeVault } from "./vaultFake";
+
+const STORES = "# Stores\n\n## Aldi\n- Chain: aldi-nord\n";
+const DAY = (d: number) => new Date(2026, 11, d, 9, 30);
+
+function setup(
+  over: { confirmed?: boolean; auto?: boolean; tries?: unknown; transport?: Transport; shopping?: string } = {},
+) {
+  const v = fakeVault({ "Stores.md": STORES });
+  const catalogs = new PriceCatalogs({
+    app: { vault: v.vault } as never,
+    noteLang: () => "en",
+    lists: { settle: async () => undefined, storesPath: () => "Stores.md" },
+  });
+  const asked: string[] = [];
+  const device: Record<string, unknown> = {
+    confirmed: over.confirmed ?? true,
+    auto: over.auto ?? true,
+    tries: over.tries,
+  };
+  const local = (key: string) => ({ load: () => device[key], save: (x: unknown) => void (device[key] = x) });
+  let today = DAY(8); // Tuesday
+  const host: FetchHost = {
+    shoppingText: async () => over.shopping ?? "# List\n",
+    storesText: async () => v.texts.get("Stores.md") ?? "",
+    catalogs,
+    confirmation: local("confirmed"),
+    autoSwitch: local("auto"),
+    autoTries: local("tries"),
+    now: () => today,
+    transport:
+      over.transport ??
+      (async (url) => {
+        asked.push(url);
+        const text = url.endsWith("/angebote.html") ? normalWeek() : "";
+        return { status: text ? 200 : 404, text, headers: {}, bytes: text.length };
+      }),
+  };
+  return { ...v, fetcher: new PriceFetcher(host), asked, device, setDay: (d: number) => void (today = DAY(d)) };
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe("auto()", () => {
+  it("fetches the offers of a store that has none, and writes its note", async () => {
+    const r = setup();
+    await r.fetcher.auto();
+    expect(r.asked.some((u) => u.endsWith("/angebote.html"))).toBe(true);
+    expect(r.texts.get("Prices/Aldi.md")).toBeTruthy();
+    expect(r.fetcher.state().entries?.map((e) => e.name)).toEqual(["Aldi"]);
+  });
+  it("at most one try per store and day, also when the note has not arrived: the device remembers", async () => {
+    const r = setup();
+    await r.fetcher.auto();
+    expect(r.device.tries).toEqual({ [Object.keys(r.device.tries as object)[0]]: "2026-12-08" });
+    const first = r.asked.length;
+    await r.fetcher.auto();
+    expect(r.asked.length).toBe(first);
+    // the note is gone (an unreadable or not yet synced note), the device's try of today still holds
+    r.texts.delete("Prices/Aldi.md");
+    await r.fetcher.auto();
+    expect(r.asked.length).toBe(first);
+  });
+  it("a try that finds nothing due shows nothing and records nothing", async () => {
+    const r = setup();
+    await r.fetcher.auto();
+    const entries = r.fetcher.state().entries;
+    r.device.tries = undefined;
+    r.setDay(9); // the next day, the offers of this week are fresh
+    await r.fetcher.auto();
+    expect(r.fetcher.state().entries).toBe(entries);
+    expect(r.device.tries).toBeUndefined();
+    expect(r.fetcher.state().running).toBe(false);
+  });
+  it("needs the confirmation and the switch", async () => {
+    for (const over of [{ confirmed: false }, { auto: false }]) {
+      const r = setup(over);
+      await r.fetcher.auto();
+      expect(r.asked).toEqual([]);
+    }
+  });
+  it("a device that confirmed before the box existed (no switch stored) fetches nothing by itself", async () => {
+    const r = setup();
+    delete r.device.auto;
+    await r.fetcher.auto();
+    expect(r.asked).toEqual([]);
+  });
+  it("offline: nothing is asked and nothing is recorded", async () => {
+    vi.stubGlobal("navigator", { onLine: false });
+    const r = setup();
+    await r.fetcher.auto();
+    expect(r.asked).toEqual([]);
+    expect(r.device.tries).toBeUndefined();
+    expect(r.texts.get("Prices/Aldi.md")).toBeUndefined();
+  });
+  it("after a refusal there is no automatic fetch for 7 days; the button still works", async () => {
+    let refuse = true;
+    const asked: string[] = [];
+    const r = setup({
+      transport: async (url) => {
+        asked.push(url);
+        if (refuse) return { status: 403, text: "no", headers: {}, bytes: 2 };
+        const text = url.endsWith("/angebote.html") ? normalWeek() : "";
+        return { status: text ? 200 : 404, text, headers: {}, bytes: text.length };
+      },
+    });
+    await r.fetcher.auto();
+    const note = parseCatalog(r.texts.get("Prices/Aldi.md")!);
+    expect(note.ok && note.catalog.header.attempt?.result).toBe("blocked");
+    refuse = false;
+    for (const d of [9, 10, 14]) {
+      r.setDay(d);
+      await r.fetcher.auto();
+    }
+    expect(asked).toHaveLength(1);
+    r.setDay(15);
+    await r.fetcher.auto();
+    expect(asked.length).toBeGreaterThan(1);
+    r.setDay(10);
+    await r.fetcher.run();
+    expect(r.texts.get("Prices/Aldi.md")).toBeTruthy();
+  });
+  it("uses the smaller regular budget, the button the larger one", async () => {
+    const shopping = "# List\n- [ ] Milch\n";
+    const r = setup({ shopping });
+    await r.fetcher.auto();
+    const opt = (n: number) => vi.mocked(runStore).mock.calls[n][4];
+    expect(opt(0).regularBudget).toBe(AUTO_REGULAR_BUDGET_BYTES);
+    await r.fetcher.run({ force: true });
+    expect(opt(1).regularBudget ?? REGULAR_BUDGET_BYTES).toBe(REGULAR_BUDGET_BYTES);
+  });
+  it("a run that is on is not started a second time", async () => {
+    const r = setup();
+    const first = r.fetcher.run();
+    await r.fetcher.auto();
+    await first;
+    expect(r.asked.filter((u) => u.endsWith("/angebote.html"))).toHaveLength(1);
+  });
+});
+
+describe("the notice", () => {
+  it("confirm(true) confirms and switches the automatic fetch on, confirm(false) leaves it off", () => {
+    const r = setup({ confirmed: false, auto: false });
+    r.fetcher.confirm(true);
+    expect(r.fetcher.confirmed() && r.fetcher.autoOn()).toBe(true);
+    r.fetcher.setAuto(false);
+    expect(r.fetcher.autoOn()).toBe(false);
+    r.fetcher.confirm(false);
+    expect(r.fetcher.autoOn()).toBe(false);
+  });
+});

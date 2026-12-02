@@ -17,6 +17,10 @@ export const LOCAL_KEYS = {
   shoppingAisles: "better-cooking-shopping-aisles",
   /** "Fetch prices" (#238): the first-run notice (hosts, sizes, what is sent) was confirmed on this device. Not a sign of an older version. */
   fetchConfirmed: "better-cooking-fetch-confirmed",
+  /** "Fetch prices" (#238): the switch "fetch automatically when I open the shopping plan" of this device (ADR 0012 "When"). Not a sign of an older version. */
+  fetchAuto: "better-cooking-fetch-auto",
+  /** "Fetch prices" (#238): the day of the last automatic try per store id on this device. Not a sign of an older version. */
+  fetchAutoTries: "better-cooking-fetch-auto-tries",
 } as const;
 
 /** Keys that versions before 1.1 write. A value under one of them means the device was used before. */
