@@ -1,6 +1,7 @@
 // Types of the shopping plan (issue #238, ADR 0012): items, stores, the request and the result. Used by src/shopPlan.ts and
 // src/shopPlanBuild.ts. Money is EUR, rounded to cents.
 
+import type { LatLng } from "./geo";
 import type { PriceSource, ShopSettings } from "./shopPrices";
 
 export interface ShopItem {
@@ -25,8 +26,13 @@ export interface ShopItem {
 export interface ShopStore {
   id: string;
   name: string;
-  /** One-way distance in km; 0 is a valid distance; unknown: leave out (never 0). */
+  /** One-way distance in km; 0 is a valid distance; unknown: leave out (never 0). With `at` it is ignored; without home it is the only distance. */
   km?: number;
+  /** The stop the chain drives to: its position (a store without it is "not on the route"), its names for the plan and the link. */
+  at?: LatLng;
+  stop?: { name: string; address?: string };
+  /** The user switched a stop of the chain to "yes": a candidate that the bound of eight keeps first (ADR 0012 D8). */
+  ja?: boolean;
 }
 export interface PlanRequest {
   /** Today as ISO date (YYYY-MM-DD), passed in so the planner never reads the clock. */
@@ -35,6 +41,8 @@ export interface PlanRequest {
   /** Mode "chosen": the ids of the stores to use. */
   chosen?: string[];
   settings?: Partial<ShopSettings>;
+  /** The place (2 decimals): with it the travel of a set is its tour (src/shopTour.ts); without it the stores' one-way `km` count as before. */
+  home?: LatLng;
 }
 
 export interface PlanLine {
@@ -103,13 +111,26 @@ export interface PlanPart {
 export interface PlanStore {
   id: string;
   name: string;
+  /** The stop to drive to (tour mode); stores of a plan are listed in route order, the ones not on the route last. */
+  stop?: { name: string; address?: string; at: LatLng };
   items: PlanLine[];
   sum: number;
   /** Mode "chosen" only: nothing to buy here; the store costs nothing. */
   nothingToBuy: boolean;
 }
+/** The tour of a plan (tour mode): the stores that are on the route in visiting order with the straight-line leg that leads to each, and the one back home. */
+export interface PlanRoute {
+  /** Store ids in visiting order. */
+  order: string[];
+  /** Straight-line km of each leg: home to the first stop, ..., the last stop back home (one more than stores). */
+  legs: number[];
+  /** Straight-line km of the whole round trip. */
+  km: number;
+}
 export interface ShopPlan {
   stores: PlanStore[];
+  /** Tour mode with at least one store on the route: the tour; otherwise absent. */
+  route?: PlanRoute;
   priceSum: number;
   /** 0 when travel is not counted (see ShopResult.travelCounted). */
   travelCost: number;
@@ -159,13 +180,16 @@ export interface ShopResult {
   /** Mode "atMost": how many missing items the best plan with N + 1 stores covers more. */
   coversMissing: number;
   travelCounted: boolean;
+  /** Tour mode (the request had a home): travel is the tour. Stores of the plan that are not on the route (no position) are named in `offRoute`; they cost the per-store cost and no km. */
+  tour: boolean;
+  offRoute: string[];
   /** Names of the candidate stores without distance; when not empty, travel is ignored for all ("no distances: ranked by prices and per-store cost"). */
   noDistance: string[];
   /** How many of the stores of the plan have a valid distance: the note on missing distances only matters when some do. */
   withDistance: number;
   /** Mode "atMost": names of stores that have no price for any item of the list and were not tried. */
   noPrices: string[];
-  /** Names of the stores that did not fit into MAX_STORES and were not tried. */
+  /** Names of the stores that did not fit into MAX_CANDIDATES and were not tried. */
   leftOut: string[];
   warnings: ShopWarning[];
   /** Detours of the best plan (both modes). */

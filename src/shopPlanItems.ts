@@ -4,8 +4,9 @@
 
 import { atHomeFrom } from "./cookFromHome";
 import { fetchedRows, type StoreFetch } from "./fetchedRows";
+import { headersOf } from "./fetchMerge";
 import { keyChoices, keyerOf } from "./chainKeys";
-import { chainPlanData } from "./chainPlanInput";
+import { chainPlanData, type ChainPlanData } from "./chainPlanInput";
 import { parseProductChoices, type ProductChoice } from "./productChoices";
 import { isContainer, sizeOf, splitWithSize } from "./containerSize";
 import { ingredientKey } from "./ingredientKey";
@@ -16,6 +17,7 @@ import { isWater } from "./water";
 import type { Settings } from "./settings";
 import { parseAmount } from "./shopAmount";
 import { bundle } from "./shopBundle";
+import { referenceSources, type ReferenceSource } from "./shopReference";
 import { planShopping, type PlanRequest, type ShopItem, type ShopResult, type ShopStore } from "./shopPlan";
 import { resolveSettings, type PriceRow, type ShopSettings } from "./shopPrices";
 import { split } from "./shoppingEdit";
@@ -88,6 +90,11 @@ export interface PlanInput {
   choices: ProductChoice[];
   /** Per store id with a fetched-prices note: readable or damaged (src/fetchedRows.ts). Empty without any such note. */
   fetched: Record<string, StoreFetch>;
+  /** The place of the Stores note (the start and end of the tour) and its text (the origin of the Google Maps link on a computer); none without a place. */
+  home?: ChainPlanData["home"];
+  homeText?: string;
+  /** The regular prices of the fetched chains for the items, in the order of preference (src/shopReference.ts). */
+  reference?: ReferenceSource[];
 }
 
 /** The fetched-prices notes of the stores as the page has them; none: the plan is the one of the price book alone. */
@@ -97,6 +104,8 @@ export interface FetchedNotes {
   today: string;
   /** The plan's setting "app prices"; default true. */
   includeAppOnly?: boolean;
+  /** Chains whose store search is known to have found nothing in the radius (candidate rule (3), src/chainCandidates.ts). */
+  searches?: Record<string, "none" | undefined>;
 }
 
 /**
@@ -127,7 +136,11 @@ function generalPrices(items: ShopItem[], named: { name: string; row: PriceRow }
 export function planInput(listText: string, storesText: string, notes?: FetchedNotes): PlanInput {
   const note = parseStoresNote(storesText);
   const keyer = keyerOf(storesText);
-  const { stores, chains, prices, rowMap } = chainPlanData(note, keyer, storesText, plannerData(note));
+  const headers = headersOf(notes?.catalogs ?? {});
+  const { stores, chains, prices, rowMap, home, homeText } = chainPlanData(note, keyer, storesText, plannerData(note), {
+    headers,
+    ...(notes?.searches ? { searches: notes.searches } : {}),
+  });
   const items = shopItemsFromList(listText);
   const choices = keyChoices(parseProductChoices(storesText), keyer);
   const has = !!notes && Object.values(notes.catalogs).some((t) => t?.trim());
@@ -157,10 +170,21 @@ export function planInput(listText: string, storesText: string, notes?: FetchedN
     prices: [...own, ...(found?.rows ?? []), ...generalPrices(items, named)],
     choices,
     fetched: found?.stores ?? {},
+    ...(home ? { home } : {}),
+    ...(homeText ? { homeText } : {}),
+    reference: has
+      ? referenceSources({
+          items,
+          catalogs: notes.catalogs,
+          choices,
+          today: notes.today,
+          includeAppOnly: notes.includeAppOnly,
+        })
+      : [],
   };
 }
 
 /** The plan for a request; `chosen` are the store ids of the mode "chosen". */
 export function runPlan(input: PlanInput, req: PlanRequest): ShopResult {
-  return planShopping(input.items, input.stores, input.prices, req);
+  return planShopping(input.items, input.stores, input.prices, { ...(input.home ? { home: input.home } : {}), ...req });
 }

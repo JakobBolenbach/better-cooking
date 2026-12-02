@@ -7,8 +7,10 @@
 
 import { EPS, cents } from "./money";
 import { smooth } from "./quantities";
+import type { LatLng } from "./geo";
 import { isOffer } from "./shopPrices";
 import type { NeedPrice, PricePart, ShopSettings } from "./shopPrices";
+import { tourCost, tourOf, type Tour } from "./shopTour";
 import type { MissingItem, PlanLine, PlanPart, PlanStore, ShopItem, ShopPlan, ShopStore } from "./shopPlanTypes";
 
 export interface Context {
@@ -21,6 +23,8 @@ export interface Context {
   elsewhere: ({ store: string; price: number } | undefined)[];
   travelCounted: boolean;
   s: ShopSettings;
+  /** Tour mode (the place is known): the way of a set is its tour. The cache holds the tour of every set once. */
+  tour?: { home: LatLng; cache: Map<string, Tour> };
 }
 
 /** A distance that counts: a finite number, not negative. */
@@ -29,6 +33,22 @@ export const validKm = (st: ShopStore): boolean => typeof st.km === "number" && 
 /** Round trip of a store in EUR; 0 when travel does not count or the store has no valid distance. */
 export const tripCost = (ctx: Pick<Context, "travelCounted" | "s">, st: ShopStore): number =>
   ctx.travelCounted && validKm(st) ? cents(2 * (st.km as number) * ctx.s.perKm) : 0;
+
+/** The way of the visited stores in EUR: the tour in tour mode, else the sum of the round trips of the stores' distances. */
+export function travelOf(ctx: Context, visited: number[]): number {
+  if (ctx.tour) return tourCost({ ...ctx.tour, stores: ctx.stores }, visited, ctx.s);
+  return cents(smooth(visited.reduce((t, si) => t + tripCost(ctx, ctx.stores[si]), 0)));
+}
+
+/** What a visited store adds to the way: the tour with it minus the tour without it (the detour hint). */
+export const marginalTravel = (ctx: Context, visited: number[], si: number): number =>
+  cents(
+    travelOf(ctx, visited) -
+      travelOf(
+        ctx,
+        visited.filter((x) => x !== si),
+      ),
+  );
 
 /** Per item, the position in `subset` of the store it is bought at (cheapest, the earlier on a tie); -1: missing. */
 export function assign(ctx: Context, subset: number[]): number[] {
@@ -69,7 +89,7 @@ const oldestSeen = (parts: PricePart[]): string | undefined =>
     .sort()[0];
 
 /** The line of an item at a store. A mixed buy names its brands, products and flags per part, not for the line. */
-function lineOf(it: ShopItem, p: NeedPrice): PlanLine {
+export function lineOf(it: ShopItem, p: NeedPrice): PlanLine {
   const one = p.parts ? undefined : p.row;
   const estimating = p.estimated !== undefined && p.pieces === undefined;
   return {
@@ -126,18 +146,38 @@ export function buildPlan(ctx: Context, subset: number[], allowEmpty: boolean): 
     } else missing.push({ key: items[ii].key, index: ii, ...ctx.elsewhere[ii] });
   });
   if (!allowEmpty && lines.some((l) => l.length === 0)) return null;
-  const planStores: PlanStore[] = subset.map((si, pos) => ({
+  const built: PlanStore[] = subset.map((si, pos) => ({
     id: stores[si].id,
     name: stores[si].name,
+    ...(ctx.tour && stores[si].at && stores[si].stop ? { stop: { ...stores[si].stop, at: stores[si].at } } : {}),
     items: lines[pos],
     sum: cents(smooth(lines[pos].reduce((t, l) => t + l.price, 0))),
     nothingToBuy: lines[pos].length === 0,
   }));
   const visited = subset.filter((_, pos) => lines[pos].length > 0);
+  const tour = ctx.tour ? tourOf({ ...ctx.tour, stores }, visited) : undefined;
+  const planStores = tour ? inRouteOrder(built, subset, tour) : built;
   const priceSum = cents(smooth(planStores.reduce((t, p) => t + p.sum, 0)));
-  const travelCost = cents(smooth(visited.reduce((t, si) => t + tripCost(ctx, stores[si]), 0)));
+  const travelCost = travelOf(ctx, visited);
   const storeCost = cents(Math.max(0, visited.length - 1) * s.perStoreCost);
   const total = cents(smooth(priceSum + travelCost + storeCost));
   const ranking = cents(smooth(total + missing.reduce((t, m) => t + (m.price ?? UNKNOWN_MISSING_PRICE), 0)));
-  return { plan: { stores: planStores, priceSum, travelCost, storeCost, total, ranking, missing }, subset, at };
+  const route = tour?.order.length
+    ? { route: { order: tour.order.map((i) => stores[i].id), legs: tour.legs, km: tour.km } }
+    : {};
+  return {
+    plan: { stores: planStores, ...route, priceSum, travelCost, storeCost, total, ranking, missing },
+    subset,
+    at,
+  };
+}
+
+/** The stores of a plan in route order: the ones on the tour first, then the others in the order of the set (nothing to buy last of all). */
+function inRouteOrder(list: PlanStore[], subset: number[], tour: Tour): PlanStore[] {
+  const rank = new Map(tour.order.map((si, i) => [si, i]));
+  const keyed = list.map((p, pos) => ({
+    p,
+    at: rank.get(subset[pos]) ?? tour.order.length + (p.nothingToBuy ? list.length : 0) + pos,
+  }));
+  return keyed.sort((a, b) => a.at - b.at).map((x) => x.p);
 }

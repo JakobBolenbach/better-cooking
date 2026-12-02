@@ -52,7 +52,7 @@ export interface PriceRow {
 
 /** The settings of the plan; the defaults are the ones of ADR 0012. */
 export interface ShopSettings {
-  /** Most stores of a plan in the mode "at most"; 1 to MAX_STORES. */
+  /** Most stores of a plan in the mode "at most"; 1 to MAX_STORES (a stored 5 to 8 of an earlier version reads as MAX_STORES). */
   maxStores: number;
   /** EUR for every visited store after the first. */
   perStoreCost: number;
@@ -74,8 +74,12 @@ export const DEFAULT_SHOP_SETTINGS: ShopSettings = {
   oldAfterDays: 90,
 };
 
-/** Highest number of candidate stores that are tried as a set. */
-export const MAX_STORES = 8;
+/** Highest number of stores the setting allows (ADR 0012 D7: every set is brute-forced as a tour; one more is checked besides). */
+export const MAX_STORES = 4;
+/** Values of the setting that beta.5 allowed (1 to 8): read as MAX_STORES instead of the default. */
+const OLD_MAX_STORES = 8;
+/** Candidate chains or stores that go into the search for the best set (ADR 0012 D7, D8); the strongest by coverage stay. */
+export const MAX_CANDIDATES = 8;
 
 const num = (v: unknown, def: number, min: number, max = Infinity): number =>
   typeof v === "number" && Number.isFinite(v) && v >= min && v <= max ? v : def;
@@ -84,7 +88,7 @@ const num = (v: unknown, def: number, min: number, max = Infinity): number =>
 export function resolveSettings(s: Partial<ShopSettings> = {}): ShopSettings {
   const d = DEFAULT_SHOP_SETTINGS;
   return {
-    maxStores: Math.floor(num(s.maxStores, d.maxStores, 1, MAX_STORES)),
+    maxStores: Math.min(MAX_STORES, Math.floor(num(s.maxStores, d.maxStores, 1, OLD_MAX_STORES))),
     perStoreCost: num(s.perStoreCost, d.perStoreCost, 0),
     perKm: num(s.perKm, d.perKm, 0),
     brand: s.brand === "same" ? "same" : "any",

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_STORES, planShopping } from "../src/shopPlan";
+import { MAX_CANDIDATES, planShopping } from "../src/shopPlan";
 import type { PlanRequest, PriceRow, ShopItem, ShopStore } from "../src/shopPlan";
 
 const TODAY = "2026-12-01";
@@ -392,7 +392,7 @@ describe("candidate limit", () => {
     const rows = (n: number, store: string) => [price("milch", store, 5), ...(n > 1 ? [price("brot", store, 5)] : [])];
     const prices = many.flatMap((s, i) => rows(i === 7 || i === 9 ? 1 : 2, s.id));
     const r = planShopping([milk, bread], many, prices, atMost());
-    expect(MAX_STORES).toBe(8);
+    expect(MAX_CANDIDATES).toBe(8);
     expect(r.leftOut).toEqual(["Store 7", "Store 9"]);
   });
   it("is deterministic on ties: the earlier stores stay", () => {
@@ -414,15 +414,24 @@ describe("candidate limit", () => {
     expect(r.noPrices).toEqual(["Store 0", "Store 1"]);
     expect(r.leftOut).toEqual([]);
   });
-  it("tries every set with 8 stores and maxStores 8", () => {
+  it("tries every set of up to maxStores of 8 candidates and checks one more store", () => {
     const eight = many.slice(0, 8);
-    const items: ShopItem[] = eight.map((_, i) => ({ key: `k${i}`, name: `K${i}` }));
-    const p = eight.map((s, i) => price(`k${i}`, s.id, 1));
-    const r = planShopping(items, eight, p, atMost({ settings: { maxStores: 8 } }));
-    expect(r.leftOut).toEqual([]);
-    expect(r.byStoreCount).toHaveLength(8);
-    expect(r.byStoreCount[7]?.missing).toEqual([]);
-    expect(r.byStoreCount[7]?.stores).toHaveLength(8);
+    const items: ShopItem[] = eight.slice(0, 5).map((_, i) => ({ key: `k${i}`, name: `K${i}` }));
+    const p = eight.slice(0, 5).map((s, i) => price(`k${i}`, s.id, 1));
+    const r = planShopping(items, eight, p, atMost({ settings: { maxStores: 4 } }));
+    expect(r.byStoreCount).toHaveLength(4);
+    expect(r.byStoreCount[3]?.stores).toHaveLength(4);
+    // the fifth store covers one more item: the plan with one more store is checked and named
+    expect(r.coversMissing).toBe(1);
+  });
+  it("reads a stored maximum of 8 as 4", () => {
+    const r = planShopping(
+      [milk],
+      many,
+      many.map((s) => price("milch", s.id, 1)),
+      atMost({ settings: { maxStores: 8 } }),
+    );
+    expect(r.byStoreCount).toHaveLength(4);
   });
   it("falls back to the default 3 for a maxStores above 8", () => {
     const r = planShopping(

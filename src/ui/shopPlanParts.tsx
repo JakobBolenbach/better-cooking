@@ -3,7 +3,7 @@
 import { formatEuro } from "../storesView";
 import { formatDate, locale, tr, type Key } from "../i18n";
 import { todayIso } from "../parse";
-import { MAX_STORES } from "../shopPrices";
+import { MAX_CANDIDATES } from "../shopPrices";
 import type { HintView, LineView, MissingView, MissingWhy, PartView, PlanView, StoreView } from "../shopPlanView";
 import type { PlanMode } from "./shopPlanUi";
 
@@ -283,7 +283,7 @@ export function Notes({ view, mode }: { view: PlanView; mode: PlanMode }) {
       ? tr("shopPlanMoreSaves", { sum: money(view.extraStoreSaving) })
       : "",
     view.coversMissing > 0 ? tr("shopPlanMoreCovers", { n: view.coversMissing }) : "",
-    view.leftOut.length ? tr("shopPlanLeftOut", { n: MAX_STORES, stores: view.leftOut.join(", ") }) : "",
+    view.leftOut.length ? tr("shopPlanLeftOut", { n: MAX_CANDIDATES, stores: view.leftOut.join(", ") }) : "",
     view.noPrices.length ? tr("shopPlanNoPrices", { stores: view.noPrices.join(", ") }) : "",
     view.invalidToday ? tr("shopPlanBadToday") : "",
     view.damaged.length ? tr("shopPlanDamaged", { stores: view.damaged.join(", ") }) : "",

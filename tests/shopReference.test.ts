@@ -1,0 +1,110 @@
+// Reference prices (#337, ADR 0012 D9): regular prices of any fetched chain for items no chain of the plan prices.
+import { describe, expect, it } from "vitest";
+import type { PriceCatalog } from "../src/priceCatalog";
+import { formatCatalog } from "../src/priceCatalogWrite";
+import { planInput, runPlan } from "../src/shopPlanItems";
+import { resolveSettings } from "../src/shopPrices";
+import { referenceFor, REFERENCE_CHAINS, referenceStoreId } from "../src/shopReference";
+
+const reg = (product: string, price: number, amount: string, id = product): PriceCatalog["regular"][number] => ({
+  product,
+  brand: "",
+  price,
+  amount,
+  unitPrice: "",
+  seen: "2026-12-01",
+  kind: "regular",
+  id,
+  page: "",
+});
+const offer = (product: string, price: number, amount: string): PriceCatalog["offers"][number] => ({
+  product,
+  brand: "",
+  price,
+  amount,
+  from: "2026-11-30",
+  until: "2026-12-06",
+  unitPrice: "",
+  id: product,
+});
+const cat = (
+  chain: string,
+  name: string,
+  regular: PriceCatalog["regular"],
+  offers: PriceCatalog["offers"] = [],
+): string =>
+  formatCatalog(
+    {
+      header: {
+        chain,
+        format: "chain",
+        fetched: "2026-12-01T10:00",
+        week: { from: "2026-11-30", until: "2026-12-06" },
+        sources: [],
+        misses: [],
+      },
+      offers,
+      regular,
+    },
+    name,
+    "en",
+  );
+const TODAY = "2026-12-02";
+const LIST = "# List\n\n- [ ] 1 l Milch\n- [ ] 500 g Mehl\n- [ ] 1 Kokosnuss\n";
+const input = (catalogs: Record<string, string>) => planInput(LIST, "# Stores\n", { catalogs, today: TODAY });
+const settings = resolveSettings();
+
+describe("reference sources", () => {
+  it("are the regular rows of the fetched chains in the order Aldi Nord, Globus, Fristo", () => {
+    expect(REFERENCE_CHAINS.map((c) => c.id)).toEqual(["aldi-nord", "globus", "fristo"]);
+    const i = input({
+      fristo: cat("fristo", "Fristo", [reg("Vollmilch", 1.3, "1 l")]),
+      "aldi-nord": cat("aldi-nord", "Aldi Nord", [reg("Vollmilch", 1.15, "1 l")]),
+    });
+    expect(i.reference?.map((s) => s.id)).toEqual(["aldi-nord", "fristo"]);
+    expect(i.reference?.[0].rows[0]).toMatchObject({ price: 1.15, store: referenceStoreId("aldi-nord") });
+  });
+  it("leave out offers: an offer is no price one can count on", () => {
+    const i = input({ "aldi-nord": cat("aldi-nord", "Aldi Nord", [], [offer("Vollmilch", 0.99, "1 l")]) });
+    expect(i.reference).toEqual([]);
+  });
+  it("are empty without any chain note", () => {
+    expect(input({}).reference).toEqual([]);
+  });
+});
+
+describe("a reference price for an item", () => {
+  const i = input({
+    "aldi-nord": cat("aldi-nord", "Aldi Nord", [reg("Vollmilch", 1.15, "1 l"), reg("Weizenmehl", 0.89, "1 kg")]),
+    globus: cat("globus", "Globus", [reg("Weizenmehl", 0.79, "1 kg"), reg("Kokosnuss", 1.99, "1")]),
+  });
+  const find = (key: string) => i.items.find((it) => it.key === key)!;
+  it("comes from the first chain of the order that prices the item, not the cheapest", () => {
+    const r = referenceFor(find("mehl"), i.reference ?? [], settings, TODAY);
+    expect(r?.chain).toBe("Aldi Nord");
+    expect(r?.line.price).toBe(0.89);
+  });
+  it("falls back to the next chain when the first has no price", () => {
+    const r = referenceFor(find("kokosnuss"), i.reference ?? [], settings, TODAY);
+    expect(r?.chain).toBe("Globus");
+  });
+  it("is null when no chain prices the item, never a price of 0", () => {
+    const j = input({ "aldi-nord": cat("aldi-nord", "Aldi Nord", [reg("Vollmilch", 1.15, "1 l")]) });
+    const mehl = j.items.find((it) => it.key === "mehl")!;
+    expect(referenceFor(mehl, j.reference ?? [], settings, TODAY)).toBeNull();
+  });
+  it("prices the amount the item needs in packs (500 g against a 1 kg pack is one pack)", () => {
+    const r = referenceFor(find("mehl"), i.reference ?? [], settings, TODAY);
+    expect(r?.line).toMatchObject({ pack: "1 kg", packs: 1 });
+  });
+});
+
+describe("the plan keeps the item missing", () => {
+  it("a reference price does not count for coverage: the item is missing from the plan", () => {
+    const i = input({ "aldi-nord": cat("aldi-nord", "Aldi Nord", [reg("Vollmilch", 1.15, "1 l")]) });
+    const r = runPlan(i, { today: TODAY, mode: "atMost" });
+    expect(r.best?.missing.map((m) => m.key)).toEqual(["milch", "mehl", "kokosnuss"]);
+    expect(r.best?.priceSum).toBe(0);
+    expect(i.stores).toEqual([]);
+  });
+});
