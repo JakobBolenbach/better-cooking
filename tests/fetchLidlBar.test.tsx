@@ -36,7 +36,7 @@ const click = (el: Element | null | undefined): void =>
     (el as HTMLElement).click();
   });
 const LIDL =
-  "# Stores\n\n## Lidl Musterstadt\n- Chain: lidl\n- Market: DE90001 · Lidl, Beispielstr. 20, 12345 Musterstadt\n- Region: 11\n";
+  "# Stores\n\n## Lidl Musterstadt\n- Chain: lidl\n- Market: DE90001 · Lidl, Beispielstr. 20, 12345 Musterstadt\n- Region: 901\n";
 
 describe("the bar over the real fetcher", () => {
   it("a tap reads the flyer; after a flyer that was discarded the first button skips it and says so, and 'Read the flyer again' loads it anew", async () => {

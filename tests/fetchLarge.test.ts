@@ -6,7 +6,7 @@ import { formatCatalog } from "../src/priceCatalogWrite";
 import { parseStoresNote } from "../src/storesNote";
 
 const STORES =
-  "# Stores\n\n## Aldi\n- Chain: aldi-nord\n\n## Lidl Musterstadt\n- Chain: lidl\n- Market: DE90001 · Lidl, Beispielstr. 20, 12345 Musterstadt\n- Region: 11\n\n## Lidl ohne Markt\n- Chain: lidl\n\n## Hand\n- Place: Köln\n";
+  "# Stores\n\n## Aldi\n- Chain: aldi-nord\n\n## Lidl Musterstadt\n- Chain: lidl\n- Market: DE90001 · Lidl, Beispielstr. 20, 12345 Musterstadt\n- Region: 901\n\n## Lidl ohne Markt\n- Chain: lidl\n\n## Hand\n- Place: Köln\n";
 const stores = () => parseStoresNote(STORES).stores;
 
 describe("which stores a run touches", () => {
@@ -52,8 +52,8 @@ describe("the bar's model", () => {
       );
     const model = (extra: Partial<CatalogHeader>, today = "2026-12-02") =>
       barModel(STORES, Object.fromEntries(stores().map((s) => [s.id, note(extra)])), today).large;
-    const CURRENT = "aktionsprospekt-30-11-2026-05-12-2026-reg011";
-    const LAST = "aktionsprospekt-23-11-2026-28-11-2026-reg011";
+    const CURRENT = "aktionsprospekt-30-11-2026-05-12-2026-reg901";
+    const LAST = "aktionsprospekt-23-11-2026-28-11-2026-reg901";
     const yesterday = { day: "2026-12-01", result: "ok" as const };
     const today = { day: "2026-12-02", result: "ok" as const };
     const week = { from: "2026-11-30", until: "2026-12-05" };

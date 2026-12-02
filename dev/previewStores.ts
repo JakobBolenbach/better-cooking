@@ -22,7 +22,7 @@ export function previewStores(
   let text = empty ? "" : noKm ? example.replace(/^- (Distance|Entfernung):.*\n/gm, "") : example;
   // ?lidl=1: a Lidl store with its offer region (the Lidl flyer button of the bar).
   if (lidl)
-    text += `${text.endsWith("\n") ? "" : "\n"}\n## Lidl Musterstadt\n- Chain: lidl\n- Market: DE90001 · Lidl, Maggistr. 20, 12345 Musterstadt\n- Region: 11\n`;
+    text += `${text.endsWith("\n") ? "" : "\n"}\n## Lidl Musterstadt\n- Chain: lidl\n- Market: DE90001 · Lidl, Maggistr. 20, 12345 Musterstadt\n- Region: 901\n`;
   if (states && !empty) text += MARKET_STATES;
   return {
     text: () => text,
@@ -59,7 +59,7 @@ export function previewCatalogs(lang: NoteLang, on: boolean, today: string, ageD
 function flyerIdOf(today: string): string {
   const dow = (new Date(`${today}T00:00:00Z`).getUTCDay() + 6) % 7;
   const dmy = (day: string) => day.split("-").reverse().join("-");
-  return `aktionsprospekt-${dmy(addDays(today, -dow))}-${dmy(addDays(today, 5 - dow))}-reg011`;
+  return `aktionsprospekt-${dmy(addDays(today, -dow))}-${dmy(addDays(today, 5 - dow))}-reg901`;
 }
 
 /**
@@ -70,7 +70,7 @@ export function lidlReadNote(lang: NoteLang, today: string): Record<string, stri
   const header = {
     chain: "lidl",
     market: "DE90001",
-    region: "11",
+    region: "901",
     sources: [],
     misses: [],
     parser: "lidl@1",

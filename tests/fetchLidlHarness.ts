@@ -9,9 +9,9 @@ import { header, sideTile } from "./chains/lidlFixtures";
 import { flyerJson, overview, WEEK1 } from "./chains/lidlFlyerFixtures";
 import { fakeVault } from "./vaultFake";
 
-export const SLUG11 = "aktionsprospekt-30-11-2026-05-12-2026-reg011";
+export const FLYER_SLUG = "aktionsprospekt-30-11-2026-05-12-2026-reg901";
 export const STORES =
-  "# Stores\n\n## Aldi\n- Chain: aldi-nord\n\n## Lidl Musterstadt\n- Chain: lidl\n- Market: DE90001 · Lidl, Beispielstr. 20, 12345 Musterstadt\n- Region: 11\n";
+  "# Stores\n\n## Aldi\n- Chain: aldi-nord\n\n## Lidl Musterstadt\n- Chain: lidl\n- Market: DE90001 · Lidl, Beispielstr. 20, 12345 Musterstadt\n- Region: 901\n";
 export const TODAY = new Date(2026, 11, 2, 9, 30);
 export const MARK = 0x5a;
 /** A page with six fresh-produce tiles (a first fetch needs at least five rows). */
@@ -79,7 +79,7 @@ export function setup(
     const text = path.startsWith("/v4/overview")
       ? overview(WEEK1)
       : path.startsWith("/v4/flyer")
-        ? flyerJson(path.includes("region_id=11") ? SLUG11 : "aktionsprospekt-30-11-2026-05-12-2026-nat001")
+        ? flyerJson(path.includes("region_id=901") ? FLYER_SLUG : "aktionsprospekt-30-11-2026-05-12-2026-nat001")
         : url.endsWith("/angebote.html")
           ? normalWeek()
           : "";

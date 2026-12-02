@@ -238,7 +238,7 @@ regular: 0
 
   describe("the Lidl flyer", () => {
     const LIDL =
-      "# Stores\n\n## Lidl Musterstadt\n- Chain: lidl\n- Market: DE90001 · Lidl, Weg 1, 12345 Musterstadt\n- Region: 11\n";
+      "# Stores\n\n## Lidl Musterstadt\n- Chain: lidl\n- Market: DE90001 · Lidl, Weg 1, 12345 Musterstadt\n- Region: 901\n";
     it("has a button of its own that names the size; the normal button is not there for it", () => {
       const a = api();
       mount(a, LIDL);
@@ -294,15 +294,15 @@ regular: 0
         vi.setSystemTime(new Date(2026, 11, 2, 12));
       });
       afterEach(() => vi.useRealTimers());
-      const CURRENT = "aktionsprospekt-30-11-2026-05-12-2026-reg011";
-      const LAST = "aktionsprospekt-23-11-2026-28-11-2026-reg011";
+      const CURRENT = "aktionsprospekt-30-11-2026-05-12-2026-reg901";
+      const LAST = "aktionsprospekt-23-11-2026-28-11-2026-reg901";
       const note = (extra: Partial<CatalogHeader>) =>
         formatCatalog(
           {
             header: {
               chain: "lidl",
               market: "DE90001",
-              region: "11",
+              region: "901",
               sources: [],
               misses: [],
               parser: "lidl@1",

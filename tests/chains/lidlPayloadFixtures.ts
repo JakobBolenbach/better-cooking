@@ -36,7 +36,7 @@ const store = (s: FxStore, extra: Record<string, unknown> = {}): Record<string, 
     ...(s.lat !== undefined ? { longitude: s.lon, latitude: s.lat } : {}),
   },
   status: { name: s.status ?? "open" },
-  marketingData: { offerRegion: s.region === undefined ? 11 : s.region, offerRegionName: "Beispielstadt", zone: "DE1" },
+  marketingData: { offerRegion: s.region === undefined ? 901 : s.region, offerRegionName: "Beispielstadt", zone: "DE1" },
   ...extra,
 });
 
@@ -49,8 +49,8 @@ export function townPayload(own: FxStore[], nearby: FxStore[] = []): string {
 }
 
 export const MUSTERSTADT: FxStore[] = [
-  { id: "DE90001", zip: "12345", city: "Musterstadt", street: "Beispielstr. 20", lat: 50.123456, lon: 9.654321 },
-  { id: "DE90002", zip: "12345", city: "Musterstadt", street: "Probeweg 23", lat: 50.131002, lon: 9.640508 },
+  { id: "DE90001", zip: "12345", city: "Musterstadt", street: "Beispielstr. 20", lat: 50.937512, lon: 6.960304 },
+  { id: "DE90002", zip: "12345", city: "Musterstadt", street: "Probeweg 23", lat: 50.941002, lon: 6.951508 },
 ];
 export const NEARBY: FxStore[] = [
   { id: "DE90003", zip: "12346", city: "Neudorf", street: "Hauptstr. 5" },

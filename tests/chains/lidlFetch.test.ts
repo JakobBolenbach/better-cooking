@@ -13,17 +13,17 @@ import { producePage } from "./lidlFixtures";
 
 const ORIGIN = "https://endpoints.leaflets.schwarz";
 const OVERVIEW = "/v4/overview?client_locale=lidl%2Fde-DE";
-const SLUG11 = "aktionsprospekt-30-11-2026-05-12-2026-reg011";
+const FLYER_SLUG = "aktionsprospekt-30-11-2026-05-12-2026-reg901";
 const SLUG0 = "aktionsprospekt-30-11-2026-05-12-2026-nat001";
 const MARKET: Market = {
   chain: "lidl",
   id: "DE90001",
   label: "Lidl, Beispielstr. 20, 12345 Musterstadt",
-  region: "11",
+  region: "901",
 };
 const TODAY = "2026-12-02";
 /** What a note says that holds this week's flyer, read by this parser, with 100 offers. */
-const HELD = { flyer: SLUG11, tried: `${SLUG11}@lidl@1`, offers: 100 };
+const HELD = { flyer: FLYER_SLUG, tried: `${FLYER_SLUG}@lidl@1`, offers: 100 };
 
 const flyerPath = (slug: string, region: string) =>
   `/v4/flyer?flyer_identifier=${slug}${region === "0" ? "" : `&region_id=${region}`}&client=lidl`;
@@ -32,7 +32,7 @@ function setup(opts: { size?: number; pdf?: BinaryResponse; read?: (d: ArrayBuff
   const fake = fakeGet(
     {
       [OVERVIEW]: overview(WEEK1),
-      [flyerPath(SLUG11, "11")]: flyerJson(SLUG11, opts.size),
+      [flyerPath(FLYER_SLUG, "901")]: flyerJson(FLYER_SLUG, opts.size),
       [flyerPath(SLUG0, "0")]: flyerJson(SLUG0),
     },
     ORIGIN,
@@ -59,7 +59,7 @@ describe("fetchLidlOffers", () => {
     const s = setup();
     const out = await fetchLidlOffers(MARKET, s.fake.get, TODAY, s.extras);
     expect(out.status).toBe("ok");
-    expect(out.docId).toBe(SLUG11);
+    expect(out.docId).toBe(FLYER_SLUG);
     expect(out.tried).toBe(HELD.tried);
     expect(out.week).toEqual({ from: "2026-11-30", until: "2026-12-05" });
     expect(out.products.map((p) => p.title).sort()).toEqual([
@@ -69,10 +69,10 @@ describe("fetchLidlOffers", () => {
     ]);
     expect(out.dropped).toBe(0);
     expect(out.note).toContain("3 offers kept");
-    expect(s.fake.calls.map((c) => c.url)).toEqual([`${ORIGIN}${OVERVIEW}`, `${ORIGIN}${flyerPath(SLUG11, "11")}`]);
-    expect(s.downloads).toEqual([`https://assets.leaflets.schwarz/leaflets/pdfs/${SLUG11}/Aktionsprospekt.pdf`]);
+    expect(s.fake.calls.map((c) => c.url)).toEqual([`${ORIGIN}${OVERVIEW}`, `${ORIGIN}${flyerPath(FLYER_SLUG, "901")}`]);
+    expect(s.downloads).toEqual([`https://assets.leaflets.schwarz/leaflets/pdfs/${FLYER_SLUG}/Aktionsprospekt.pdf`]);
     expect(s.stages).toEqual(["download", "read"]);
-    expect(out.urls).toEqual([`${ORIGIN}${OVERVIEW}`, `${ORIGIN}${flyerPath(SLUG11, "11")}`, s.downloads[0]]);
+    expect(out.urls).toEqual([`${ORIGIN}${OVERVIEW}`, `${ORIGIN}${flyerPath(FLYER_SLUG, "901")}`, s.downloads[0]]);
   });
 
   it("downloads nothing when the flyer's id is the one the note holds (once per region and week)", async () => {
@@ -82,7 +82,7 @@ describe("fetchLidlOffers", () => {
       status: "ok",
       same: true,
       products: [],
-      docId: SLUG11,
+      docId: FLYER_SLUG,
       week: { from: "2026-11-30", until: "2026-12-05" },
     });
     expect(s.downloads).toEqual([]);
@@ -100,7 +100,7 @@ describe("fetchLidlOffers", () => {
     const old = setup();
     await fetchLidlOffers(MARKET, old.fake.get, TODAY, {
       ...old.extras,
-      known: { ...HELD, tried: `${SLUG11}@lidl@0` },
+      known: { ...HELD, tried: `${FLYER_SLUG}@lidl@0` },
     });
     expect(old.downloads).toHaveLength(1);
     const empty = setup();
@@ -129,7 +129,7 @@ describe("fetchLidlOffers", () => {
     expect(out.note).toContain("read the flyer again");
     // another parser version tries again, and so does a forced fetch (it passes no `known`)
     const next = setup();
-    await fetchLidlOffers(MARKET, next.fake.get, TODAY, { ...next.extras, known: { tried: `${SLUG11}@lidl@0` } });
+    await fetchLidlOffers(MARKET, next.fake.get, TODAY, { ...next.extras, known: { tried: `${FLYER_SLUG}@lidl@0` } });
     expect(next.downloads).toHaveLength(1);
     const forced = setup();
     await fetchLidlOffers(MARKET, forced.fake.get, TODAY, { ...forced.extras, known: {} });
@@ -142,7 +142,7 @@ describe("fetchLidlOffers", () => {
     expect(national.docId).toBe(SLUG0);
     expect(national.note).not.toContain("national one is used");
     const s2 = setup();
-    const odd = await fetchLidlOffers({ ...MARKET, region: "99" }, s2.fake.get, TODAY, s2.extras);
+    const odd = await fetchLidlOffers({ ...MARKET, region: "903" }, s2.fake.get, TODAY, s2.extras);
     expect(odd.docId).toBe(SLUG0);
     expect(odd.note).toContain("national one is used");
   });
@@ -159,7 +159,7 @@ describe("fetchLidlOffers", () => {
     const noList = fakeGet({ [OVERVIEW]: "{}" }, ORIGIN);
     const s = setup();
     expect((await fetchLidlOffers(MARKET, noList.get, TODAY, s.extras)).status).toBe("changed");
-    const noFile = fakeGet({ [OVERVIEW]: overview(WEEK1), [flyerPath(SLUG11, "11")]: "{}" }, ORIGIN);
+    const noFile = fakeGet({ [OVERVIEW]: overview(WEEK1), [flyerPath(FLYER_SLUG, "901")]: "{}" }, ORIGIN);
     expect((await fetchLidlOffers(MARKET, noFile.get, TODAY, s.extras)).status).toBe("changed");
     expect(s.downloads).toEqual([]);
     const big = setup({ size: 101 * 1024 * 1024 });

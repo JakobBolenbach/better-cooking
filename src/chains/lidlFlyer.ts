@@ -16,7 +16,7 @@ export interface FlyerEntry {
   slug: string;
   from: string;
   until: string;
-  /** Region codes the flyer is for ("11"); `national` for the one for everybody (code 0). */
+  /** Region codes the flyer is for ("901"); `national` for the one for everybody (code 0). */
   regions: string[];
   national: boolean;
 }
@@ -95,7 +95,7 @@ export function pickFlyer(entries: FlyerEntry[], region: string, today: string):
 }
 
 /**
- * The offer week a flyer slug names ("aktionsprospekt-30-11-2026-05-12-2026-reg011": 30.11. to 05.12.2026), so that the bar knows which week a flyer of
+ * The offer week a flyer slug names ("aktionsprospekt-30-11-2026-05-12-2026-reg901": 30.11. to 05.12.2026), so that the bar knows which week a flyer of
  * the note belongs to without a request; undefined for a slug of another shape or with impossible days.
  */
 export function slugWeek(slug: string): { from: string; until: string } | undefined {
