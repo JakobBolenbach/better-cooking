@@ -131,7 +131,10 @@ try {
     singen.some((c) => c.chain === "Aldi Süd" && c.rows === 1),
     "78224: Aldi Süd is offered",
   );
-  check(!singen.some((c) => c.chain === "Aldi Nord" && c.rows > 0), "78224: Aldi Nord has no add row");
+  check(
+    singen.some((c) => c.chain === "Aldi Nord" && c.rows === 1 && !/Kein Markt nötig/.test(c.text)),
+    "78224: Aldi Nord is not offered as a result, only as the way out (its own Add row under the reason)",
+  );
   check(
     singen.some((c) => c.chain === "Aldi Nord" && /Aldi Süd/.test(c.text)),
     "78224: Aldi Nord is hidden with a reason",
@@ -142,7 +145,10 @@ try {
     kassel.some((c) => c.chain === "Aldi Nord" && c.rows === 1),
     "34117: Aldi Nord is offered",
   );
-  check(!kassel.some((c) => c.chain === "Aldi Süd" && c.rows > 0), "34117: Aldi Süd is hidden");
+  check(
+    kassel.some((c) => c.chain === "Aldi Süd" && c.rows === 1 && !/Kein Markt nötig/.test(c.text)),
+    "34117: Aldi Süd is not offered as a result, only as the way out (its own Add row under the reason)",
+  );
   const fulda = await search("36037 Fulda");
   check(fulda.filter((c) => c.rows === 1).length === 2, "36037 Fulda (a border): both Aldi chains are offered");
   const town = await search("Singen");
