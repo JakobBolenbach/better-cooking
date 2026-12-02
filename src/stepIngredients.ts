@@ -5,7 +5,7 @@
 import { isEquipment, sameHead } from "./cooking";
 import { guessedIngredients, nearest } from "./stepContext";
 import { normalize } from "./ingredientWords";
-import { cleanItem, readItem } from "./lineEscape";
+import { cleanItem, inertTicks, readItem, unescapeTicks } from "./lineEscape";
 import type { NoteLang } from "./noteFormat";
 import { ingredientName, splitQuantity } from "./quantities";
 import { likeness } from "./similar";
@@ -63,12 +63,18 @@ export function capItem(item: string): string {
   return m ? `${m[1].slice(0, STEP_ITEMS.length).trim()}${m[2]}` : item.slice(0, STEP_ITEMS.length);
 }
 
-/** The steps of a read recipe as data for a writer (import data, translation): the items of a step as written, within the limits. */
+/**
+ * The steps of a read recipe as data for a writer (import data, translation): the items of a step within the limits. The tick
+ * escape the writer (`defuseInline`) put there is taken off again, so writing the data again does not add backslashes (#288);
+ * the data is defused by the writer, last.
+ */
 export const stepsAsData = (steps: readonly Step[]) =>
   steps.map((s) => ({
-    ...(s.title ? { title: s.title } : {}),
-    text: s.text,
-    ...(s.ingredients ? { ingredients: s.ingredients.slice(0, STEP_ITEMS.count).map((x) => capItem(x.text)) } : {}),
+    ...(s.title ? { title: unescapeTicks(s.title) } : {}),
+    text: unescapeTicks(s.text),
+    ...(s.ingredients
+      ? { ingredients: s.ingredients.slice(0, STEP_ITEMS.count).map((x) => capItem(unescapeTicks(x.text))) }
+      : {}),
   }));
 
 /** A new step is the old one if it shares at least this much of the content words, and the next best is this much behind. */
@@ -239,7 +245,10 @@ export function guessedItems(
       const line = groups[h.group].ingredients[h.index];
       const title = groups[h.group].title;
       const twin = groups.some((g, gi) => gi !== h.group && g.ingredients.some((z) => nameKey(z) === nameKey(line)));
-      return twin && title ? `${ingredientName(line)} (${title.replace(/[()]/g, "").trim()})` : ingredientName(line);
+      // The group title comes from a note (already defused) or from the editor: no brackets, then the last guard (#288).
+      return inertTicks(
+        twin && title ? `${ingredientName(line)} (${title.replace(/[()]/g, "").trim()})` : ingredientName(line),
+      );
     }),
   );
 }

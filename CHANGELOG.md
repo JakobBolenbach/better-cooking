@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Fixed
+
+- **Imported titles can no longer open inline code (#288).** A step or group name with a backslash, a `*` or a bracket next to a backtick (for example `\*`...\*``) was changed after it had been made harmless, so the backtick could become active inline code (a Dataview query runs with inline DataviewJS on). Titles are now cleaned first and made harmless last, and the guessed step lists get a final check. Reading a note back for a translation or an improvement no longer adds backslashes in front of backticks each time.
+
 ### Changed
 
 - **Shopping plan: pieces against weight (#238).** "2 Zwiebeln" are now priced from a price by weight ("per kg", a "2-kg-Netz"): the plan uses a typical weight for a medium piece (about 30 fruits and vegetables such as onion, potato, carrot, tomato, pepper, lemon, banana; a clove of garlic is 5 g), rounded up, and picks the packs or the loose price from it. The line says "≈ 200 g (estimated)". Per store an exact price wins: a price per piece or a pack of pieces is used before any estimate. Eggs, avocados and anything without a weight stay unpriced, and a can ("2 Dosen") is never estimated or joined with fresh pieces; dried, pickled or roasted goods have no piece weight. This replaces "the plan never guesses between pieces and weight". Inside, a reader for retailer size texts ("500-g-Packung", "6 x 1,5 l", "je 100 g") with a check against the unit price is ready for the price fetching that follows; nothing is fetched yet. Pieces and grams of one ingredient ("300 g onions" and "2 onions") are planned as one need, so a net is not counted twice; the line shows "≈ 500 g" and "incl. 2 pcs estimated", and a store that only has a price per piece gets the need back in pieces (rounded up); where a store has both, the cheaper of the two counts and a per-piece line shows the pieces priced ("≈ 5 pcs, estimated"). The size reader will treat "1 kg" of produce as a price per kg ("Bananen, 1 kg" is loose) once fetched prices use it.

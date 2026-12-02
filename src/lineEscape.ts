@@ -72,6 +72,14 @@ export function defuseInline(s: string): string {
   return noStepList(t);
 }
 
+/**
+ * Last-step guard for text that is already written for a note and had to be changed afterwards (it should not be: clean first,
+ * defuse last): a backtick behind an even number of backslashes is active inline code, so one more backslash goes in front of it.
+ * A backtick behind an odd number stays as it is (it is inert), so the function can run on text `defuseInline` has made.
+ */
+export const inertTicks = (s: string): string =>
+  s.replace(/(\\*)`/g, (m, b: string) => (b.length % 2 ? m : `${b}\\\``));
+
 /** `s` cut to at most `max` UTF-16 units without ending on half of a surrogate pair. */
 export const cutText = (s: string, max: number): string => s.slice(0, max).replace(/[\ud800-\udbff]$/, "");
 
