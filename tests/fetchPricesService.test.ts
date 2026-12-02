@@ -29,7 +29,7 @@ import { formatCatalog } from "../src/priceCatalogWrite";
 import { PriceCatalogs } from "../src/priceCatalogService";
 import type { Transport } from "../src/priceFetch";
 import { marketList } from "./chains/pennyFixtures";
-import { normalWeek } from "./chains/aldiNordFixtures";
+import { normalWeek, productPage, sitemap } from "./chains/aldiNordFixtures";
 import { fakeVault } from "./vaultFake";
 
 const STORES = "# Stores\n\n## Aldi\n- Chain: aldi-nord\n\n## Rewe\n- Chain: rewe\n\n## Lidl\n- Place: Köln\n";
@@ -361,5 +361,47 @@ describe("the region of a Penny store comes from the market list", () => {
     const r = setup({ "Stores.md": two }, transport);
     await r.fetcher.run();
     expect(hits(asked)).toBe(1);
+  });
+});
+
+describe("regular prices of a store", () => {
+  // The guarded get pauses between requests to a host with the window's timers (the plugin runs in a browser).
+  beforeAll(() => void vi.stubGlobal("window", { setTimeout, clearTimeout }));
+  afterAll(() => void vi.unstubAllGlobals());
+  it("a run whose only result is a dead stored page still writes the note and drops its row", async () => {
+    const first = setup();
+    await first.fetcher.run();
+    const read = parseCatalog(first.texts.get("Prices/Aldi.md")!);
+    if (!read.ok) throw new Error("note not readable");
+    const row = {
+      product: "Butter",
+      brand: "",
+      price: 1.99,
+      amount: "250 g",
+      unitPrice: "",
+      seen: "2026-11-01",
+      kind: "regular" as const,
+      id: "r-20",
+      page: "/produkt/butter-20.html",
+    };
+    const note = formatCatalog({ ...read.catalog, regular: [row] }, "Aldi", "en");
+    // The stored page answers 404; the search finds the same butter on offer today: no row, no miss, only a dead page.
+    const offer = { from: "2026-12-07", until: "2026-12-13", strike: 4.99 };
+    const r = setup(
+      { "Prices/Aldi.md": note },
+      async (url) => {
+        const path = url.replace("https://www.aldi-nord.de", "");
+        const body: Record<string, string> = {
+          "/sitemaps/.aldi-nord-sitemap-products.xml": sitemap(["/produkt/butter-21.html"]),
+          "/produkt/butter-21.html": productPage({ id: "21", name: "Butter", price: 1.99, promo: offer }),
+        };
+        const text = body[path] ?? "";
+        return { status: text ? 200 : 404, text, headers: {}, bytes: text.length };
+      },
+      "# List\n\n- [ ] Butter\n",
+    );
+    await r.fetcher.run();
+    const after = parseCatalog(r.texts.get("Prices/Aldi.md")!);
+    expect(after.ok && after.catalog.regular.map((x) => x.id)).toEqual([]);
   });
 });

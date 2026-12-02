@@ -63,10 +63,12 @@ export function combine(parts: (ChainStatus | undefined)[]): ChainStatus {
 
 const accepted = (o: ChainOutcome | undefined): o is ChainOutcome => o?.status === "ok" || o?.status === "partial";
 
-/** Is there anything to write for the run: rows were read, or the run failed (the attempt is recorded). A cancel or limit with no rows is not. */
+/** Is there anything to write for the run: rows were read, pages are gone (their rows must drop), or the run failed (the attempt is recorded). A cancel or limit with no rows is not. */
 export function worthWriting(r: Pick<StoreRun, "offers" | "regular">): boolean {
   const parts = [r.offers, r.regular].filter((o): o is ChainOutcome => !!o);
-  return parts.some((o) => !accepted(o) || o.products.length > 0 || (o.misses?.length ?? 0) > 0);
+  return parts.some(
+    (o) => !accepted(o) || o.products.length > 0 || (o.misses?.length ?? 0) > 0 || (o.gone?.length ?? 0) > 0,
+  );
 }
 
 /** An Id for a row: the chain's id with a prefix so offers, regular and earlier rows never share one; a hash when it is not a valid Id. */
@@ -205,7 +207,9 @@ function mergedMisses(prev: PriceCatalog | undefined, r: StoreRun, today: string
 
 /** The regular rows of the note after the run: earlier ones, earlier prices of the new offers, rows of the regular run, 180 days at most. */
 function mergedRegular(prev: PriceCatalog | undefined, r: StoreRun, offers: ChainOutcome | undefined): RegularRow[] {
-  const rows: RegularRow[] = [...(prev?.regular ?? [])];
+  // Stored pages the chain reports gone (404, 410, delisted, no longer fitting): their rows go, except those of a page refreshed in this run.
+  const gone = new Set(accepted(r.regular) ? (r.regular.gone ?? []) : []);
+  const rows: RegularRow[] = (prev?.regular ?? []).filter((x) => !x.page || !gone.has(x.page));
   if (offers)
     for (const p of offers.products) rows.push(...[earlierRow(p, r.today)].filter((x): x is RegularRow => !!x));
   if (accepted(r.regular))
