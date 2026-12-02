@@ -251,6 +251,28 @@ try {
   const after = await page.evaluate(() => window.__asked.filter((r) => r.binary).length);
   const second = await view.locator(".rz-holen-ergebnis").first().textContent();
   console.log("SECOND RUN:", second, "| downloads before/after:", before, after);
+  // 5. "Read the flyer again" (large and force) loads it anew, after the same question
+  await page.evaluate((id) => app.plugins.plugins[id].open({ page: "stores" }), ID);
+  await page.waitForTimeout(1500);
+  const again = view.getByRole("button", { name: /^(Read the flyer again|Prospekt neu laden)/ });
+  await again.waitFor({ timeout: 10_000 });
+  await again.click();
+  await view.getByRole("button", { name: /^(Yes, download the flyer|Ja, Prospekt laden)/ }).click();
+  await view.locator(".rz-holen-ergebnis").first().waitFor({ timeout: limit });
+  await page.waitForTimeout(1000);
+  const third = await page.evaluate(() => window.__asked.filter((r) => r.binary).length);
+  console.log(
+    "READ AGAIN: downloads",
+    after,
+    "->",
+    third,
+    "|",
+    await view.locator(".rz-holen-ergebnis").first().textContent(),
+  );
+  if (third !== after + 1) {
+    console.error("read again did not download the flyer anew");
+    failed = 1;
+  }
   fs.writeFileSync(
     path.join(out, "result.json"),
     JSON.stringify(
@@ -260,7 +282,7 @@ try {
     ),
   );
   const bad = errors.filter((e) => !/favicon|DevTools/.test(e));
-  failed = bad.length;
+  failed = Math.max(failed, bad.length);
   for (const e of bad) console.error("console error:", e);
   await browser.close();
 } finally {
