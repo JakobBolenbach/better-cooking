@@ -77,13 +77,16 @@ function viaDensity(item: PriceWish, priced: PackPrice): PricedNeed | null {
 }
 
 /**
- * A need in grams or millilitres against a pack of a herb counted in bunches or pots ("1 Topf"): the size of the pot is not known, so
+ * A need in grams or millilitres against a pack of a herb counted in bunches, pots or pieces ("1 Topf", "je Stück"): the size of the pot is not known, so
  * one pack is the least and the amount is not checked. Only for a herb of the fixed list (isHerb); false for any other pack or ingredient.
  */
 function inHerbPack(item: PriceWish, pack: { unit?: string; loose?: boolean }): boolean {
   const kind = amountKind(item.amount, item.unit);
-  const c = pack.loose ? null : convertUnit(pack.unit, item.key);
-  return (kind === "weight" || kind === "volume") && !!c && "pack" in c && isHerb(item.key);
+  if ((kind !== "weight" && kind !== "volume") || pack.loose || !isHerb(item.key)) return false;
+  // A pot or bunch from the chains' data is mostly "per piece" (no unit): that counts like a row in bunches or pots.
+  if (!pack.unit) return true;
+  const c = convertUnit(pack.unit, item.key);
+  return !!c && "pack" in c;
 }
 
 /**

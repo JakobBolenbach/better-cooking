@@ -154,6 +154,8 @@ const DENSITY: { stems: string[]; density: number }[] = [
   },
 ];
 export const DEFAULT_DENSITY = 1;
+/** Grams per millilitre of the fresh leaves of a herb of the fixed list (isHerb), an estimate like the others. */
+export const HERB_DENSITY = 0.1;
 
 const OIL = /(?:^|[^h])ol$|^oil/;
 
@@ -169,6 +171,8 @@ function matches(stem: string, have: string[]): boolean {
 export function densityOf(key: string): number {
   const have = words(key);
   for (const e of DENSITY) if (e.stems.some((s) => matches(s, have))) return e.density;
+  // Loose fresh leaves are light: a cup of basil leaves is about 25 g, not 240 g.
+  if (isHerb(key)) return HERB_DENSITY;
   return have.some((w) => OIL.test(w)) ? 0.92 : DEFAULT_DENSITY;
 }
 

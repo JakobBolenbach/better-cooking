@@ -5,6 +5,7 @@ import { bundle } from "../src/shopBundle";
 import { planInput, runPlan, shopItemsFromList } from "../src/shopPlanItems";
 import { planView } from "../src/shopPlanView";
 import { priceNeed } from "../src/shopPrices";
+import { densityOf } from "../src/unitConversion";
 
 const HEAD = `# Stores
 
@@ -217,13 +218,13 @@ describe("bunches, sheets and units that cannot be converted", () => {
   it("never lets a pack of unknown size beat a checked price of the same store, exact or estimated", () => {
     const row = (item: string, amount: string, price: string) =>
       `${item} |  | ${price} | ${amount} |  |  | 2026-11-20 | manual`;
-    // 40 g + 1 EL basil (55 g, 15 g of it converted) is priced by the 25 g rows, not by the pot
+    // 40 g + 1 EL basil (41.5 g, 1.5 g of it converted) is priced by the 25 g rows, not by the pot
     const basil = plan(
       "- [ ] 40 g Basilikum\n- [ ] 1 EL Basilikum\n",
       row("Basilikum", "25 g", "1.29"),
       row("Basilikum", "1 Topf", "1.99"),
     );
-    expect(basil.line).toMatchObject({ packs: 3, price: 3.87 });
+    expect(basil.line).toMatchObject({ packs: 2, price: 2.58 });
     expect(basil.line?.unchecked).toBeUndefined();
     // 12 sheets: the exact pieces row wins over a pack in grams that is cheaper
     const gelatine = plan(
@@ -422,5 +423,29 @@ describe("herb leaves, converted herb rows and bunches against sized packs", () 
     expect(plan("- [ ] 3 Bund Petersilie\n", sized).line).toMatchObject({ packs: 3, price: 1.47, unchecked: true });
     // a pot row serves a bunch need exactly
     expect(plan("- [ ] 2 Bund Petersilie\n", row("Petersilie", "1 Topf", "1.00")).line?.unchecked).toBeUndefined();
+  });
+
+  it("a herb amount against a pot sold per piece is one pack, not checkable; a sized pack of the chain wins", () => {
+    const pot = row("Basilikum", "je Stück", "1.99");
+    expect(plan("- [ ] 4 oz Basilikum\n- [ ] 1 Zweig Basilikum\n", pot).line).toMatchObject({
+      packs: 1,
+      price: 1.99,
+      unchecked: true,
+    });
+    expect(plan("- [ ] 20 g Basilikum\n", pot).line).toMatchObject({ packs: 1, price: 1.99, unchecked: true });
+    expect(plan("- [ ] 1 cup Basilikum\n", pot).line).toMatchObject({ packs: 1, unchecked: true });
+    const sized = row("Basilikum", "25 g", "1.29");
+    const both = plan("- [ ] 20 g Basilikum\n", pot, sized).line;
+    expect(both).toMatchObject({ packs: 1, price: 1.29 });
+    expect(both?.unchecked).toBeUndefined();
+  });
+
+  it("a cup of herb leaves is light: 1 cup of basil is one or two 25 g packs, not ten", () => {
+    const { line } = plan("- [ ] 1 cup Basilikum\n", row("Basilikum", "25 g", "1.29"));
+    expect(line?.packs).toBeLessThanOrEqual(2);
+    expect(densityOf("basilikum")).toBeCloseTo(0.1);
+    // other ingredients keep their density
+    expect(densityOf("mehl")).toBeCloseTo(0.55);
+    expect(densityOf("zucker")).toBeCloseTo(0.85);
   });
 });

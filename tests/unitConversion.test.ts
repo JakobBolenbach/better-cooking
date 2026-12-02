@@ -78,7 +78,7 @@ describe("densityOf", () => {
     ["Butter", 0.95],
     ["Honig", 1.4],
     ["Basmatireis", 0.85],
-    ["Thymian", 1],
+    ["Thymian", 0.1],
   ])("%s weighs %s g per ml", (name, density) => expect(d(name)).toBe(density));
 
   it("does not take alcohol for an oil or buttermilk for butter", () => {
