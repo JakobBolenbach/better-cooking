@@ -3,7 +3,8 @@
 // fragment ("rote", "Schweine-") that the matcher would read as a whole name. Pure, tested in tests/buyOr.test.ts.
 import { ingredientKeyUncached } from "./ingredientKey";
 import { KIND_WORDS } from "./productMatchWords";
-import { lettersOf, tail } from "./ingredientWords";
+import { inflectionOf, lettersOf, tail } from "./ingredientWords";
+import { isWater } from "./water";
 
 const SEPARATOR = /\s(?:oder|or)\s/iu;
 
@@ -114,7 +115,22 @@ const isNoun = (w: string): boolean => {
 
 const wordsOf = (text: string): string[] => text.split(/\s+/).map(lettersOf).filter(Boolean);
 const isAdjective = (w: string): boolean => ADJECTIVES.has(tail(ingredientKeyUncached(w) || w.toLowerCase()));
-const inflection = (w: string): string => /(?:en|er|es|em|e)$/iu.exec(w)?.[0].toLowerCase() ?? "";
+
+/**
+ * English nouns that are practically never the modifier of a head: "butter or olive oil", "honey or maple syrup" are two names. A
+ * deliberate list (case-insensitive), not a rule over English words. Not cut where the right side starts with an adjective ("milk or
+ * dark chocolate", "rice or white wine vinegar": there the word is a modifier or the right side is a kind).
+ */
+const ENGLISH_MODIFIERS = new Set(
+  "dark,white,brown,red,green,yellow,black,whole,fresh,frozen,dried,light,sweet,sour,plain,unsalted,salted,skim,low,full,fat,extra,raw,smoked,ground,wild,basmati".split(
+    ",",
+  ),
+);
+const ENGLISH_NOUNS = new Set(
+  "butter,oil,olive oil,honey,maple syrup,sugar,brown sugar,milk,cream,stock,broth,water,rice,pasta,flour,yogurt,cheese,lemon,lime,vinegar,wine".split(
+    ",",
+  ),
+);
 
 /** The compound head the word ends in ("Rinderhack" → "hack"), if it is a known one with something in front of it. */
 const headOf = (word: string): string | undefined => {
@@ -134,6 +150,9 @@ export function splitOr(text: string): string[] {
     .map((p) => p.trim())
     .filter(Boolean);
   if (parts.length < 2) return [text];
+  // Water is never bought, on whichever side and whatever the other side looks like ("water or chicken broth" buys the broth).
+  const dry = parts.filter((p) => !isWater(p));
+  if (dry.length < parts.length) return dry.length ? splitOr(dry.join(" or ")) : [text];
   const out = [parts[parts.length - 1]];
   for (let i = parts.length - 2; i >= 0; i--) {
     const left = parts[i];
@@ -151,12 +170,19 @@ export function splitOr(text: string): string[] {
       continue;
     }
     // One word in front of a longer right side: an English one (lowercase) is the modifier of the right side's head ("chicken or vegetable
-    // stock", "milk or dark chocolate", "red or yellow bell pepper"), so nothing is cut. A German one is cut only if it is a noun the
-    // plugin knows ("Honig oder brauner Zucker"); one inflected alike with the right side's first word is an adjective.
+    // stock", "red or yellow bell pepper"), so nothing is cut, unless it is a noun from the short list ENGLISH_NOUNS ("butter or olive
+    // oil") and the right side does not start with an adjective. A German one is cut only if it is a noun the plugin knows ("Honig oder
+    // brauner Zucker"); one of the list NOUNS is cut whatever its ending, any other one inflected alike with the right side's first word
+    // ("Pilze" | "frische") is an adjective.
     if (leftWords.length === 1 && rightWords.length > 1) {
-      const own = inflection(left);
-      const knownGermanNoun = /^\p{Lu}/u.test(left) && isNoun(left);
-      if (!knownGermanNoun || (own && own === inflection(rightWords[0]))) return [text];
+      const lower = left.toLowerCase();
+      const listed = NOUNS.includes(lower) && /^\p{Lu}/u.test(left);
+      const german = /^\p{Lu}/u.test(left) && isNoun(left);
+      const english =
+        ENGLISH_NOUNS.has(lower) && !isAdjective(rightWords[0]) && !ENGLISH_MODIFIERS.has(rightWords[0].toLowerCase());
+      const own = inflectionOf(left);
+      const alike = !listed && !english && own !== "" && own === inflectionOf(rightWords[0]);
+      if (!(german || english) || alike) return [text];
     }
     out.unshift(left);
   }

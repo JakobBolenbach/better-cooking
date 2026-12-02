@@ -13,6 +13,7 @@ import {
   WORK_NOUNS,
   WORK_WORDS,
   foldedSet as words,
+  inSetOrDeclined,
   normalize,
 } from "./ingredientWords";
 import {
@@ -63,7 +64,7 @@ const IRREGULAR: [RegExp, string][] = [
 ];
 
 /** A word without a declension ending ("gehackte" → "gehackt") is a state word too. */
-const inSet = (set: Set<string>, w: string) => set.has(w) || set.has(w.replace(/(?:er|es|en|em|e)$/u, ""));
+const inSet = inSetOrDeclined;
 
 /** Adjectives of kinds, declined in German ("schwarzer Pfeffer", "rote Zwiebel"); other words keep an ending like "-er" ("Butter", "Zucker"). */
 const KIND_ADJECTIVE =

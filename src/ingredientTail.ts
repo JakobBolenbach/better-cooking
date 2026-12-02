@@ -8,6 +8,7 @@ import {
   NOISE_WORDS,
   PRODUCT_WORDS,
   foldedSet,
+  inSetOrDeclined,
   normalize,
 } from "./ingredientWords";
 import { KIND_WORDS } from "./productMatchWords";
@@ -28,7 +29,7 @@ const KIND_PART = foldedSet(
 const PREPARATION = foldedSet(...KITCHEN_WORDS, ...NOISE_WORDS, ...ADVERB_WORDS, "und", "and");
 
 const wordsOfPart = (part: string): string[] => normalize(part).match(/[\p{L}]+/gu) ?? [];
-const inWords = (set: Set<string>, w: string): boolean => set.has(w) || set.has(w.replace(/(?:er|es|en|em|e)$/u, ""));
+const inWords = inSetOrDeclined;
 /** Does the part carry a kind or product word, a fat level or a flour type? */
 const carriesKind = (part: string): boolean =>
   wordsOfPart(part).some((w) => inWords(KIND_PART, w)) || /\d\s*%|\b(?:type|typ)\s*\d/iu.test(part);
@@ -60,11 +61,14 @@ export function split(name: string): { main: string; tail: string; alternatives:
   // Not those that name a kind ("Nudeln, z. B. Penne, Vollkorn" are wholemeal noodles), and preparation after an alternative is dropped.
   const kindAfter: ("or" | "example" | "alternative" | undefined)[] = [];
   let sticky: "or" | "example" | "alternative" | undefined;
+  let previousKind = false;
   const commaParts = i >= 0 ? noBrackets.slice(i + 1).split(/,(?!\d)/) : [];
   for (const part of commaParts) {
     const own = kindOf(part);
     if (own) sticky = own;
-    else if (sticky && carriesKind(part)) sticky = undefined;
+    // A kind after an example that was a kind itself is one more example ("Paprika, z. B. rot, gelb": colour after colour).
+    else if (sticky && carriesKind(part) && !(sticky === "example" && previousKind)) sticky = undefined;
+    previousKind = carriesKind(part);
     kindAfter.push(own ?? (sticky === "alternative" && onlyPreparation(part) ? "example" : sticky));
   }
   const bracketKinds = segments.map(kindOf);

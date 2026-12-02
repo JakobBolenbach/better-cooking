@@ -283,6 +283,16 @@ export const SORTS: [string, string[]][] = [
 /** A word without the plural and case endings `ingredientKey` cuts only off longer words ("hefe", but "trockenhef"). */
 export const tail = (w: string): string => w.replace(/(?:en|e|n)$/, "");
 
+/** The declension ending of a German word ("brauner" → "er"), or "". One rule for the key, the tails and the "oder" cut. */
+export const inflectionOf = (w: string): string => /(?:er|es|en|em|e)$/iu.exec(w)?.[0].toLowerCase() ?? "";
+
+/** The word without its declension ending ("gehackte" → "gehackt"). */
+export const withoutInflection = (w: string): string => w.slice(0, w.length - inflectionOf(w).length);
+
+/** Is the word, or the word without a declension ending, in the set? */
+export const inSetOrDeclined = (set: ReadonlySet<string>, w: string): boolean =>
+  set.has(w) || set.has(withoutInflection(w));
+
 /** A set of words folded like the matcher folds them (lower case, no umlauts). */
 export const foldedSet = (...list: string[]): Set<string> => new Set(list.map(normalize));
 

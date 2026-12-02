@@ -94,6 +94,49 @@ describe("water is never a buy name", () => {
   });
 });
 
+describe("water beside a longer alternative", () => {
+  it("is dropped whichever side it is on", () => {
+    for (const [text, buy] of [
+      ["water or chicken broth", "chicken broth"],
+      ["chicken broth or water", "chicken broth"],
+      ["Wasser oder heiße Gemüsebrühe", "heiße Gemüsebrühe"],
+      ["Wasser oder Gemüsebrühe", "Gemüsebrühe"],
+    ]) {
+      expect(splitOr(text)).toEqual([buy]);
+      expect(buyNames(text)).toEqual([buy]);
+      expect(searchTerm(text)).toBe(buy);
+      expect(wantedOf(shopItemsFromList(`- [ ] 1 cup ${text} · A\n`))[0].name).toBe(buy);
+    }
+  });
+});
+
+describe("known English nouns in front of or", () => {
+  it("cuts butter or olive oil and the like", () => {
+    expect(splitOr("butter or olive oil")).toEqual(["butter", "olive oil"]);
+    expect(splitOr("Honey or maple syrup")).toEqual(["Honey", "maple syrup"]);
+    expect(splitOr("sugar or maple syrup")).toEqual(["sugar", "maple syrup"]);
+    expect(buyNames("butter or olive oil")).toEqual(["butter", "olive oil"]);
+  });
+  it("keeps a modifier and a kind together", () => {
+    expect(splitOr("milk or dark chocolate")).toHaveLength(1);
+    expect(splitOr("rice or white wine vinegar")).toHaveLength(1);
+    expect(splitOr("chicken or vegetable stock")).toHaveLength(1);
+  });
+});
+
+describe("known German nouns whatever their ending", () => {
+  it("cuts Zucker oder brauner Zucker", () => {
+    expect(splitOr("Zucker oder brauner Zucker")).toEqual(["Zucker", "brauner Zucker"]);
+    expect(splitOr("Pilze oder frische Kräuter")).toHaveLength(1);
+  });
+});
+
+describe("a colour after an example colour", () => {
+  it("stays an example", () => {
+    expect(ingredientKey("Paprika, z. B. rot, gelb")).toBe(ingredientKey("Paprika"));
+  });
+});
+
 describe("a container is guessed only for a line that was cut off", () => {
   it("reads no can into a pack the thing comes from", () => {
     const key = ingredientKey("Orangensaft, aus der Dose");
@@ -153,7 +196,7 @@ describe("a part after a marker belongs to it only if it is no kind", () => {
   });
 });
 
-describe("matches taken from a real Fristo list", () => {
+describe("matches for title patterns of a Fristo catalog", () => {
   it("does not take the mixed drink Cola Mix for Cola", () => {
     expect(titles("Cola", ["Cola Mix", "Cola 1,5 l"])).toEqual(["Cola 1,5 l"]);
     expect(titles("Cola", ["Cola Mix"])).toEqual([]);
