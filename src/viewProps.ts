@@ -103,11 +103,21 @@ function dataProps({ v, s, p }: Ctx, theme: Theme) {
   } satisfies Partial<AppProps>;
 }
 
+const titleSets = new WeakMap<readonly RecipeView[], ReadonlySet<string>>();
+
+/** The titles of the recipes, the same set for the same array (the page memoizes on it). */
+function titlesOf(recipes: readonly RecipeView[]): ReadonlySet<string> {
+  let set = titleSets.get(recipes);
+  if (!set) titleSets.set(recipes, (set = new Set(recipes.map((r) => r.title))));
+  return set;
+}
+
 /** The shopping list and the meal plan. */
 function listProps({ v, s, p }: Ctx) {
   return {
     shopping: s.shopping,
     listRecipes: () => v.known(p.settings.listRecipes[p.lists.shoppingListPath()], s.recipes),
+    recipeTitles: () => titlesOf(s.recipes),
     onShoppingEdit: (edit: ShoppingEdit) => v.editShopping(edit),
     onOpenShoppingNote: () => void p.lists.openShoppingList(),
     conflict: {
@@ -126,7 +136,7 @@ function listProps({ v, s, p }: Ctx) {
     onOpenPlanNote: () => void p.lists.openMealPlan(),
     plan: s.plan,
     onPlanEdit: (edit: PlanEdit) => v.editPlan(edit),
-    onPlanShopping: (start: string) => void p.lists.planToShoppingList(start),
+    onPlanShopping: (start: string) => void p.lists.planToShoppingList(start, s.recipes),
     onPlanExport: () => void p.lists.exportMealPlan(),
     cards: {
       text: s.cards,

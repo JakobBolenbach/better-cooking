@@ -18,6 +18,8 @@ export function ShoppingPage(p: {
   text: string;
   /** What the recipes bring to the list (asked for while the page is shown): amounts per recipe on a shared line, and the exact amount when a recipe is removed. */
   known?: () => Contributions;
+  /** The titles of all recipes of the vault (asked for while the page is shown): a title an older version cut into pieces is one recipe again. */
+  titles?: () => ReadonlySet<string>;
   /** Resolves to true when the note changed. */
   onEdit: (edit: ShoppingEdit) => Promise<boolean>;
   ui: ShoppingUi;
@@ -34,7 +36,8 @@ export function ShoppingPage(p: {
 }) {
   // Asked for here, so it is only worked out while the page is shown (the host keeps the last result).
   const known = p.known?.();
-  const view = useMemo(() => shoppingView(p.text, known), [p.text, known, language()]);
+  const titles = p.titles?.();
+  const view = useMemo(() => shoppingView(p.text, known, titles), [p.text, known, titles, language()]);
   const { filter, shown } = useRecipeFilter(view, p.ui);
   const [draft, setDraft] = useState("");
   const [showDone, setShowDone] = useState(false);
@@ -50,6 +53,7 @@ export function ShoppingPage(p: {
     setDraft,
     onEdit: p.onEdit,
     known,
+    titles,
   });
   return (
     <div class="rz-uebersicht rz-einkauf" ref={root}>
