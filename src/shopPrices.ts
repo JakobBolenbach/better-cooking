@@ -5,9 +5,11 @@
 
 import { parseDateInput } from "./dates";
 import { EPS, cents } from "./money";
+import { cheapestCover } from "./shopMixedPacks";
 import { normalize } from "./ingredientWords";
-import { estimatedGrams } from "./pieceWeights";
-import { packsNeeded, parseAmount, priceForAmount, type Need, type PackPrice } from "./shopAmount";
+import { priceNeed, packsForNeed, type PricedNeed } from "./shopNeed";
+
+export { priceForNeed, priceNeed, priceNeedAny, packsForNeed, type PricedNeed } from "./shopNeed";
 
 export type PriceSource = "manual" | "receipt" | "flyer" | "retailer page";
 
@@ -154,6 +156,8 @@ export interface PriceWish {
   estimatedPart?: number;
   /** The listed pieces inside `estimatedPart`: a price per piece gets the need back in pieces. */
   estimatedPieces?: number;
+  /** Part of the amount that is converted from spoons, cups or between g and ml: an estimate (see ShopItem.convertedPart). */
+  convertedPart?: number;
 }
 
 /** A usable price for what the item needs. */
@@ -165,69 +169,17 @@ export interface NeedPrice {
   old: boolean;
   /** Whole packs the need takes, for a priced pack; undefined for loose goods, a row without amount or an item without amount. */
   packs?: number;
+  /** The number of sheets could not be checked against the pack: at least this one pack (see PricedNeed.unchecked). */
+  unchecked?: true;
   /** Grams the need in pieces was estimated at (src/pieceWeights.ts), because the store only has prices by weight. */
   estimated?: number;
+  /** Unit of `estimated` when it is not grams. */
+  estimatedUnit?: "ml";
   /** A merged need priced per piece: the pieces actually priced, all of them estimated (the weight was turned into pieces). */
   pieces?: number;
+  /** A mix of pack sizes or products that covers the need cheaper than one row ("1 x 500 g + 1 x 250 g"); `row` is the first part. */
+  parts?: PricePart[];
 }
-
-/** Whole packs the item's need takes from a row with a pack amount; undefined otherwise. `need`: the amount the price was made for. */
-export function packsForNeed(row: PriceRow, item: PriceWish, need?: Need): number | undefined {
-  const text = row.amount?.trim();
-  const pack = text ? parseAmount(text) : null;
-  if (!pack || pack.loose || item.amount === undefined) return undefined;
-  return packsNeeded(pack, need ?? { amount: item.amount, unit: item.unit }) ?? undefined;
-}
-
-/** A price for what the item needs, the grams it was estimated at and the amount it was made for (only with `estimate`, see priceNeed). */
-export interface PricedNeed {
-  price: number;
-  estimated?: number;
-  need?: Need;
-  /** The pieces priced when a merged need of weight and pieces was priced per piece. */
-  pieces?: number;
-}
-
-/**
- * A need of weight and listed pieces ("300 g Zwiebeln" + "2 Zwiebeln") against a price per piece: the weight becomes pieces through the
- * piece weight the merge used (rounded up), so a price per piece still counts.
- */
-function inPieces(item: PriceWish, priced: PackPrice): PricedNeed | null {
-  const { amount, estimatedPart: part, estimatedPieces: pieces } = item;
-  if (item.unit !== "g" || amount === undefined || !part || !pieces) return null;
-  const count = pieces + Math.ceil((amount - part) / (part / pieces) - 1e-9);
-  const price = priceForAmount(priced, { amount: count });
-  return price === null ? null : { price, estimated: amount, need: { amount: count }, pieces: count };
-}
-
-/**
- * EUR for what the item needs from a row, rounded to cents; null: no usable price (unreadable amount, spoon, pinch, unit mismatch).
- * With `estimate`, a need in pieces against a price by weight ("2 Zwiebeln" against "per kg" or a "2-kg-Netz") is priced through the
- * typical piece weight (src/pieceWeights.ts); without a weight for the item, or for a need from a container, there is no price.
- */
-export function priceNeed(row: PriceRow, item: PriceWish, estimate = false): PricedNeed | null {
-  if (!Number.isFinite(row.price) || row.price < 0) return null;
-  const text = row.amount?.trim();
-  if (!text) return { price: cents(row.price) };
-  const pack = parseAmount(text);
-  if (!pack || (pack.loose && item.packOnly)) return null;
-  if (item.amount === undefined) return pack.loose ? null : { price: cents(row.price) };
-  const priced: PackPrice = { ...pack, price: row.price };
-  const direct = priceForAmount(priced, { amount: item.amount, unit: item.unit });
-  if (direct !== null) {
-    const total = item.estimatedPart && item.unit === "g" ? item.amount : undefined;
-    return { price: direct, ...(total !== undefined ? { estimated: total } : {}) };
-  }
-  if (!estimate) return null;
-  const grams = estimatedGrams(item);
-  const price = grams === undefined ? null : priceForAmount(priced, { amount: grams, unit: "g" });
-  return price === null || grams === undefined
-    ? inPieces(item, priced)
-    : { price, estimated: grams, need: { amount: grams, unit: "g" } };
-}
-
-/** EUR for what the item needs from a row, rounded to cents (no piece weights); null: no usable price. */
-export const priceForNeed = (row: PriceRow, item: PriceWish): number | null => priceNeed(row, item)?.price ?? null;
 
 /** Tells the items of one key apart: the unit of the need, and "!" for a need from a container. Unique among the items of a key. */
 export const needTag = (item: Pick<PriceWish, "unit" | "packOnly">): string =>
@@ -243,11 +195,68 @@ function qualifies(item: PriceWish, p: PriceRow, s: ShopSettings, today: string)
   return true;
 }
 
+/** What a mixed buy of several pack rows is made of: one part per row, the price of its packs. */
+export interface PricePart {
+  row: PriceRow;
+  packs: number;
+  /** EUR for these packs, rounded to cents. */
+  price: number;
+  /** Seen more than the age in the settings ago. */
+  old: boolean;
+}
+
+/** The frame an estimate was made in (grams, millilitres, pieces): only rows priced in the same frame can be combined. */
+const frameOf = (p: Pick<PricedNeed, "estimated" | "estimatedUnit" | "pieces">): string =>
+  `${p.estimated ?? ""}|${p.estimatedUnit ?? ""}|${p.pieces ?? ""}`;
+
+/** A pack row priced for the need: what a combination of packs of one store is made of. */
+interface Candidate {
+  row: PriceRow;
+  priced: PricedNeed;
+  price: number;
+  capacity: number;
+}
+
+/**
+ * The cheapest combination of the candidate packs of a store when it beats the single best row or ties with it at fewer packs or a
+ * smaller surplus: "1 x 500 g + 1 x 250 g", or one other row ("1 x 750 g" over "3 x 250 g" at the same price); same rule as
+ * cheapestCover (src/shopMixedPacks.ts). Null when the single best row stays or fewer than two rows can be combined.
+ */
+function mixedPrice(cur: NeedPrice, cands: Candidate[], today: string, s: ShopSettings): NeedPrice | null {
+  const same = cands.filter((c) => frameOf(c.priced) === frameOf(cur));
+  const cover = same.length > 1 ? cheapestCover(same) : null;
+  if (!cover || cover.price > cur.price + EPS) return null;
+  const parts = cover.parts.map(({ option, packs }) => ({
+    row: option.row,
+    packs,
+    price: cents(packs * option.row.price),
+    old: priceOld(option.row, today, s.oldAfterDays),
+  }));
+  if (parts.length === 1) {
+    const [one] = parts;
+    if (one.row === cur.row) return null;
+    return { ...cur, row: one.row, price: cover.price, offer: isOffer(one.row), old: one.old, packs: one.packs };
+  }
+  if (cover.price >= cur.price - EPS && cur.packs !== undefined && parts.reduce((t, p) => t + p.packs, 0) >= cur.packs)
+    return null;
+  return {
+    ...cur,
+    row: parts[0].row,
+    price: cover.price,
+    offer: parts.some((p) => isOffer(p.row)),
+    old: parts.some((p) => p.old),
+    packs: undefined,
+    parts,
+  };
+}
+
 /**
  * The cheapest usable price for the item's need per store id (first one wins on a tie); computed once per item. A store with no exact
- * price gets one through the piece weights (a need in pieces, prices by weight); a price that is already an estimate (a merged need of
- * weight and pieces against a weight price) is compared with the per-piece price of the same store, the cheaper one wins. A fallback row (a general item's price) only counts
- * for a store that has no usable row of its own, never through piece weights.
+ * price gets one through the piece weights (a need in pieces, prices by weight) or the density (grams against millilitres); a price that
+ * is already an estimate (a merged need of weight and pieces against a weight price) is compared with the per-piece price of the same
+ * store, the cheaper one wins. A fallback row (a general item's price) only counts for a store that has no usable row of its own,
+ * never through piece weights. Where packs of several sizes cover the need cheaper together than the best single row, the price is
+ * that combination (`parts`).
  */
 export function usablePrices(
   item: PriceWish,
@@ -256,32 +265,51 @@ export function usablePrices(
   today: string,
 ): Map<string, NeedPrice> {
   const best = new Map<string, NeedPrice>();
-  const take = (fallback: boolean, estimate: boolean) => {
-    const own = new Set([...best].filter(([, v]) => fallback || v.estimated === undefined).map(([k]) => k));
+  const take = (fallback: boolean, estimate: boolean, unchecked = false) => {
+    // An unchecked price (one pack of unknown size) only serves a store without any other price, exact or estimated.
+    const own = new Set(
+      [...best].filter(([, v]) => fallback || unchecked || v.estimated === undefined).map(([k]) => k),
+    );
+    const cands = new Map<string, Candidate[]>();
+    const touched = new Set<string>();
     for (const row of rows) {
       if (
         !!row.fallback !== fallback ||
-        ((fallback || estimate) && own.has(row.store)) ||
+        ((fallback || estimate || unchecked) && own.has(row.store)) ||
         !qualifies(item, row, s, today)
       )
         continue;
-      const priced = priceNeed(row, item, estimate);
+      const priced = priceNeed(row, item, estimate, unchecked);
       if (priced === null) continue;
+      if (priced.capacity !== undefined)
+        cands.set(row.store, [
+          ...(cands.get(row.store) ?? []),
+          { row, priced, price: row.price, capacity: priced.capacity },
+        ]);
       const cur = best.get(row.store);
-      if (!cur || priced.price < cur.price - EPS)
+      if (!cur || priced.price < cur.price - EPS) {
+        touched.add(row.store);
         best.set(row.store, {
           row,
           price: priced.price,
           offer: isOffer(row),
           old: priceOld(row, today, s.oldAfterDays),
-          packs: packsForNeed(row, item, priced.need),
+          packs: priced.packs ?? packsForNeed(row, item, priced.need),
           ...(priced.estimated !== undefined ? { estimated: priced.estimated } : {}),
+          ...(priced.estimatedUnit ? { estimatedUnit: priced.estimatedUnit } : {}),
           ...(priced.pieces !== undefined ? { pieces: priced.pieces } : {}),
+          ...(priced.unchecked ? { unchecked: true as const } : {}),
         });
+      }
+    }
+    for (const store of touched) {
+      const mixed = mixedPrice(best.get(store) as NeedPrice, cands.get(store) ?? [], today, s);
+      if (mixed) best.set(store, mixed);
     }
   };
   take(false, false);
   take(false, true);
+  take(false, true, true);
   take(true, false);
   return best;
 }

@@ -98,6 +98,33 @@ export function datedNote(text, today = new Date()) {
     .replace(/\{\{(-?\d+)\}\}/g, (_, n) => iso(Number(n)));
 }
 
+/**
+ * Spoons, a cup, herbs and 750 g of powdered sugar (two pack sizes cover it cheaper together) for the shopping plan of the e2e run:
+ * the same lines and rows as `?einheiten=1` of the preview (dev/previewUnits.ts, which is TypeScript).
+ */
+const UNITS_LIST = {
+  de: "\n## Einheiten\n\n- [ ] 750 g Puderzucker\n- [ ] 2 EL Butter\n- [ ] 1 Tasse Milch\n- [ ] 2 Zweige Thymian\n- [ ] 1 Prise Salz\n",
+  en: "\n## Units\n\n- [ ] 750 g powdered sugar\n- [ ] 2 tbsp butter\n- [ ] 1 cup milk\n- [ ] 2 sprigs thyme\n- [ ] 1 pinch salt\n",
+};
+const UNITS_ROWS = [
+  ["Powdered sugar", "Puderzucker", "0.99", "250 g", "r-sugar-s", "/p/sugar-s"],
+  ["Powdered sugar", "Puderzucker", "1.49", "500 g", "r-sugar-l", "/p/sugar-l"],
+  ["Fresh thyme", "Frischer Thymian", "1.29", "1 pot", "r-thyme", "/p/thyme"],
+  ["Sea salt", "Meersalz", "0.69", "500 g", "r-salt", "/p/salt"],
+];
+
+/** The prices note with the rows of UNITS_ROWS after its last regular row. */
+function withUnitsRows(note, de) {
+  const rows = UNITS_ROWS.map(
+    ([en, d, price, amount, id, page]) =>
+      `| ${de ? d : en} | | ${price} | ${amount} | | | {{-1}} | regular | ${id} | ${page} |`,
+  );
+  const lines = note.split("\n");
+  const last = lines.map((l) => /\| (regular|earlier) \|/.test(l)).lastIndexOf(true);
+  lines.splice(last + 1, 0, ...rows);
+  return lines.join("\n").replace(/^regular: (\d+)$/m, (_m, n) => `regular: ${Number(n) + rows.length}`);
+}
+
 /** Builds <runDir>/vault and <runDir>/userdata from the self-written fixtures and the build in `repo`. */
 export function setupVault(repo, runDir, lang = "en") {
   assertThrowaway(runDir, repo);
@@ -124,7 +151,11 @@ export function setupVault(repo, runDir, lang = "en") {
   const own = path.join(repo, "dev", "e2e", "fixtures", "lists");
   for (const f of lists) {
     const src = fs.existsSync(path.join(own, f)) ? path.join(own, f) : path.join(fx, "lists", f);
-    fs.writeFileSync(path.join(vault, f), datedPlan(fs.readFileSync(src, "utf8"), lang));
+    const text = datedPlan(fs.readFileSync(src, "utf8"), lang);
+    fs.writeFileSync(
+      path.join(vault, f),
+      f.startsWith("Einkauf") || f.startsWith("Shopping") ? text + UNITS_LIST[lang] : text,
+    );
   }
   // The Stores note is the same file the preview shows (tests/fixtures/lists); its items match the shopping list.
   const stores = de ? "Läden.md" : "Stores.md";
@@ -133,7 +164,7 @@ export function setupVault(repo, runDir, lang = "en") {
   const folder = de ? "Preise" : "Prices";
   fs.mkdirSync(path.join(vault, folder), { recursive: true });
   const prices = fs.readFileSync(path.join(fx, "lists", `${folder}-Aldi.md`), "utf8");
-  fs.writeFileSync(path.join(vault, folder, "Aldi.md"), datedNote(prices));
+  fs.writeFileSync(path.join(vault, folder, "Aldi.md"), datedNote(withUnitsRows(prices, de)));
   // Recipes only the e2e run needs (a recipe with titled ingredient groups in German).
   const extra = path.join(repo, "dev", "e2e", "fixtures", `recipes-${lang}`);
   if (fs.existsSync(extra))
