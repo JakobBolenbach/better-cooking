@@ -143,6 +143,8 @@ export class RadiusSearcher {
             g = chainGet(chain, this.host.transport, this.host.gate.pace, undefined, this.host.clock);
             gets.set(id, g);
             this.gets.add(g);
+            // A fetch made after a cancel is born cancelled: it sends nothing.
+            if (this.stopped) g.cancel();
           }
           return g;
         },
@@ -151,6 +153,7 @@ export class RadiusSearcher {
         cache: this.cache,
         bytes: () => stats().bytes,
         step: onStep,
+        stopped: () => this.stopped,
       });
       const reads = await reader.run();
       const outcome = buildOutcome(home, req.radius, req.chains, reads);

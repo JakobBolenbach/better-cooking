@@ -238,7 +238,14 @@ describe("buildOutcome", () => {
     expect(withSued.reports.find((r) => r.id === "aldi-nord")!.hints).toEqual(["suedHere"]);
     const noSued = buildOutcome(HOME, 15, ["aldi-nord", "aldi-sued"], reads([nord, ["aldi-sued", { markets: [] }]]));
     expect(noSued.reports.find((r) => r.id === "aldi-nord")!.hints).toEqual([]);
-    expect(noSued.reports.find((r) => r.id === "aldi-sued")!.status).toBe("none");
+    // Aldi Süd comes from OpenStreetMap, best effort: its `none` is "none found", it keeps the chain a candidate and removes no row.
+    expect(noSued.reports.find((r) => r.id === "aldi-sued")).toMatchObject({
+      status: "none",
+      incomplete: true,
+      hints: ["bestEffort"],
+    });
+    expect(noSued.searched).not.toContain("aldi-sued");
+    expect(withSued.reports.find((r) => r.id === "aldi-sued")).toMatchObject({ status: "found", incomplete: true });
     const failedSued = buildOutcome(
       HOME,
       15,

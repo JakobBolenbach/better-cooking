@@ -69,6 +69,7 @@ function ctx(over: Partial<ReadContext> & { bytes?: () => number } = {}) {
     cache: new RadiusCache(),
     bytes: () => 0,
     step: () => undefined,
+    stopped: () => false,
     ...over,
   };
   return { context, r };
@@ -113,5 +114,23 @@ describe("RadiusReader", () => {
     expect(r.calls.filter((u) => u.includes("klstorebygeo"))).toEqual([
       "https://filiale.kaufland.de/.klstorebygeo.storeName=DE9102.json",
     ]);
+  });
+  it("a cut that a cancel caused reports 'cancelled', and no chain after it is read", async () => {
+    let stopped = false;
+    const { context, r } = ctx({ ticked: ["kaufland", "globus"], stopped: () => stopped });
+    const get = context.getFor("kaufland");
+    const cancelling: typeof get.get = async (url, o) => {
+      if (url.includes("klstorebygeo")) {
+        stopped = true;
+        throw new FetchFailure("cancelled", "cancelled");
+      }
+      return get.get(url, o);
+    };
+    const reads = await new RadiusReader({
+      ...context,
+      getFor: (id) => (id === "kaufland" ? { ...get, get: cancelling } : context.getFor(id)),
+    }).run();
+    expect([...reads].map(([id, read]) => [id, read.error])).toEqual([["kaufland", "cancelled"]]);
+    expect(r.calls.filter((u) => u.includes("globus.de"))).toEqual([]);
   });
 });

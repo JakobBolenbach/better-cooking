@@ -229,7 +229,9 @@ export type Hint =
   /** Globus: some stores could not be pinned (no postcode centroid, a Photon failure or no hit): their position is missing. */
   | "pinsMissing"
   /** Kaufland, Lidl, Globus: a list of the town index could not be read (the reason is on the report), so towns may be missing from it. */
-  | "indexGaps";
+  | "indexGaps"
+  /** Aldi Süd: the stores come from OpenStreetMap through one Overpass query, best effort ("best effort, OpenStreetMap"). Its result is always `incomplete`. */
+  | "bestEffort";
 
 export type ReportStatus = "found" | "none" | "failed" | "notSearchable";
 
@@ -255,7 +257,8 @@ export interface ChainReport {
   unplaced?: number;
   /**
    * The result may lack stores that are there: the reading was cut (a limit, a failed part), a list of the town index is missing, Globus pins are
-   * missing, or the chain is found through towns only (Kaufland, Lidl: `townsOnly`). A `none` with `incomplete` is "none found", not "none there":
+   * missing, the chain is found through towns only (Kaufland, Lidl: `townsOnly`), or its stores come from OpenStreetMap, best effort (Aldi Süd:
+   * always, hint `bestEffort`). A `none` with `incomplete` is "none found", not "none there":
    * the planner treats it like a failed search (ADR 0012 D8 rule 3), the chain stays a candidate, and the stored rows of earlier searches stay
    * (the same holds for a reading that was cut or capped, found or not: see `removesRows`).
    * `failed` and `found` reports are never incomplete in that sense, a `found` one may still be (more stores may exist).
@@ -298,7 +301,7 @@ function removesRows(read: ChainRead, hints: readonly Hint[], status: ReportStat
   return !read.cut && !hints.includes("capped") && !(status === "none" && incomplete);
 }
 
-const INCOMPLETE_HINTS: readonly Hint[] = ["townsOnly", "pinsMissing", "indexGaps"];
+const INCOMPLETE_HINTS: readonly Hint[] = ["townsOnly", "pinsMissing", "indexGaps", "bestEffort"];
 
 function failedReport(id: string, name: string, noCoordinates: number, reason: FailReason): ChainReport {
   return { id, name, status: "failed", inRadius: 0, kept: 0, reason, hints: [], noCoordinates, incomplete: false };
@@ -317,6 +320,8 @@ function chainReport(
   const hits = inRadius(read.markets, home, radiusKm);
   const kept = hits.slice(0, MAX_PER_CHAIN);
   const hints = [...(read.hints ?? [])];
+  // Aldi Süd is OpenStreetMap data and may lack a store that is there: whatever the query answered, the result is best effort.
+  if (id === "aldi-sued" && !hints.includes("bestEffort")) hints.push("bestEffort");
   if (read.cut) hints.push("cut");
   const status: ReportStatus = kept.length ? "found" : "none";
   const incomplete = !!read.cut || INCOMPLETE_HINTS.some((h) => hints.includes(h));

@@ -343,6 +343,26 @@ describe("search", () => {
     expect(gate.held()).toBeNull();
   });
 
+  it("a cancel while the Kaufland store files are read stops the whole run: no request to Globus or Lidl afterwards", async () => {
+    const { s, merges } = setup();
+    const rec = recorder(pages());
+    const host = (s as unknown as { host: RadiusHost }).host;
+    host.transport = async (url) => {
+      if (url.includes("klstorebygeo")) s.cancel();
+      return rec.transport(url);
+    };
+    const steps: string[] = [];
+    const r = await s.search({ home: HOME, radius: 15, chains: ["kaufland", "globus", "lidl"] }, (id) =>
+      steps.push(id),
+    );
+    expect(r.status).toBe("cancelled");
+    expect(r.reports.find((x) => x.id === "kaufland")).toMatchObject({ status: "failed", reason: "cancelled" });
+    expect(steps).toEqual(["kaufland"]);
+    expect(rec.calls.some((u) => u.includes("klstorebygeo"))).toBe(true);
+    expect(rec.calls.filter((u) => u.includes("globus.de") || u.includes("lidl.de"))).toEqual([]);
+    expect(merges).toHaveLength(0);
+  });
+
   it("a cancel ends the run and nothing is written", async () => {
     const { s, merges } = setup();
     const cancelling = recorder({ "*": "[]" });

@@ -128,6 +128,8 @@ export interface ReadContext {
   bytes(): number;
   /** Called before a chain is read. */
   step(id: ChainId): void;
+  /** Has the user cancelled the run? Then no further chain is read and no further request is sent. */
+  stopped(): boolean;
 }
 
 const INDEX: readonly ChainId[] = ["penny", "aldi-nord", "fristo"];
@@ -179,6 +181,7 @@ export class RadiusReader {
   /** The reads of the ticked chains in the order of the chain list; stops early only for a cancel. */
   async run(): Promise<Map<string, ChainRead>> {
     for (const id of CHAINS.map((c) => c.id).filter((c) => this.ctx.ticked.includes(c))) {
+      if (this.ctx.stopped()) break;
       this.ctx.step(id);
       let read: ChainRead;
       try {
@@ -186,6 +189,8 @@ export class RadiusReader {
       } catch (e) {
         read = { markets: [], error: failReason(e) };
       }
+      // A reader that stops with what it has read (Kaufland, Lidl) reports a cancel as a cut; the run is cancelled, not merely cut.
+      if (this.ctx.stopped() && read.cut && !read.error) read = { markets: read.markets, error: "cancelled" };
       this.reads.set(id, read);
       if (read.error === "cancelled") break;
     }
