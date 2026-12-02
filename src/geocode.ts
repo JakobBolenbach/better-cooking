@@ -9,6 +9,7 @@
 import { asRecord, cleanText } from "./chains/common";
 import type { Get, Market } from "./chains/types";
 import { parseQuery } from "./findStores";
+import { haversineKm } from "./geo";
 import { cutText, plainLine } from "./lineEscape";
 import { GERMANY, inGermany, roundTo, type LatLng } from "./stopGeo";
 import { parseJson } from "./socialText";
@@ -123,12 +124,12 @@ export function preferPlaces(list: GeoCandidate[]): GeoCandidate[] {
   return places.length ? places : list;
 }
 
-/** What a geocode gave: the candidates (maybe none), or null when the answer was not what Photon sends. Failures of `get` are thrown. */
+/** What a geocode gave: the candidates (maybe none), or null when the answer was not what Photon sends (any status but 200 too: a moved endpoint is no "no place"). Failures of `get` are thrown. */
 export async function geocode(text: string, get: Get, decimals = 2): Promise<GeoCandidate[] | null> {
   const url = photonUrl(text);
   if (!url) return [];
   const res = await get(url);
-  return res.status === 200 ? parsePhoton(res.text, decimals) : [];
+  return res.status === 200 ? parsePhoton(res.text, decimals) : null;
 }
 
 /**
@@ -150,10 +151,26 @@ export async function geocodePlace(typed: string, get: Get): Promise<GeoCandidat
   return hits && preferPlaces(hits);
 }
 
-/** The pin of a store's address (5 decimals), or undefined when Photon knows no point for it. Failures of `get` are thrown. */
-export async function pinOf(address: string, get: Get): Promise<LatLng | undefined> {
+/** What a store's own data says about where its pin must be: its postcode and the centroid of that postcode, where the lists know one. */
+export interface PinCheck {
+  zip: string;
+  centroid?: LatLng;
+  /** How far from the centroid a hit without a postcode may be, km. */
+  marginKm: number;
+}
+
+/**
+ * The pin of a store's address (5 decimals), or undefined when Photon knows no fitting point. Only a hit of the kind `address` counts (a place
+ * centre, a street or a stop is no store position), and only when its postcode is the store's, or, where the hit names none, when it lies near
+ * the postcode's centroid: a street of the same name in another town must not become the store's position for good. Failures of `get` are thrown.
+ */
+export async function pinOf(address: string, get: Get, check: PinCheck): Promise<LatLng | undefined> {
+  if (!ZIP.test(check.zip)) return undefined;
   const hits = await geocode(address, get, 5);
-  const first = hits?.find((h) => h.kind === "address") ?? hits?.[0];
+  const fits = (h: GeoCandidate): boolean =>
+    h.kind === "address" &&
+    (h.postcode ? h.postcode === check.zip : !!check.centroid && haversineKm(check.centroid, h) <= check.marginKm);
+  const first = hits?.find(fits);
   return first ? { lat: first.lat, lng: first.lng } : undefined;
 }
 

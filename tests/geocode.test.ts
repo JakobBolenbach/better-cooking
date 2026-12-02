@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { FetchFailure } from "../src/chains/types";
 import {
   MAX_FEATURES,
+  type PinCheck,
   geocode,
   geocodePlace,
   parsePhoton,
@@ -161,7 +162,7 @@ describe("geocode, geocodePlace and pinOf", () => {
       "Nirgendwo, Nordrhein-Westfalen",
     ]);
     expect(calls).toHaveLength(2);
-    const none = fakeGet({}, ORIGIN);
+    const none = fakeGet({ [url("99999")]: collection([]), [url("99999 Nirgendwo")]: collection([]) }, ORIGIN);
     expect(await geocodePlace("99999 Nirgendwo", none.get)).toEqual([]);
     expect(none.calls).toHaveLength(2);
   });
@@ -174,13 +175,45 @@ describe("geocode, geocodePlace and pinOf", () => {
       geocode("Köln", fakeGet({ [url("Köln")]: new FetchFailure("blocked", "no") }, ORIGIN).get),
     ).rejects.toMatchObject({ kind: "blocked" });
   });
-  it("pins an address to 5 decimals, preferring a house hit, and gives nothing for no hit", async () => {
+  it("pins an address to 5 decimals when its postcode is the store's, and gives nothing for no hit", async () => {
     const q = "Beispielweg 1, 50859 Köln";
-    expect(await pinOf(q, fakeGet({ [url(q)]: photonAddress(50.9361234, 6.8582345) }, ORIGIN).get)).toEqual({
+    const check = { zip: "50859", marginKm: 10 };
+    expect(await pinOf(q, fakeGet({ [url(q)]: photonAddress(50.9361234, 6.8582345) }, ORIGIN).get, check)).toEqual({
       lat: 50.93612,
       lng: 6.85823,
     });
-    expect(await pinOf(q, fakeGet({ [url(q)]: collection([]) }, ORIGIN).get)).toBeUndefined();
+    expect(await pinOf(q, fakeGet({ [url(q)]: collection([]) }, ORIGIN).get, check)).toBeUndefined();
+  });
+  it("does not take a street of the same name in another town, a place centre or a hit without an address as the pin", async () => {
+    const q = "Beispielweg 1, 50859 Köln";
+    const check: PinCheck = { zip: "50859", marginKm: 10 };
+    const pin = (body: string, c: PinCheck = check) => pinOf(q, fakeGet({ [url(q)]: body }, ORIGIN).get, c);
+    // Same street, other postcode: no pin (the second, right hit is still taken).
+    expect(await pin(photonAddress(53.55, 9.99, { postcode: "20095", city: "Hamburg" }))).toBeUndefined();
+    const features = (body: string) => (JSON.parse(body) as { features: unknown[] }).features;
+    const two = JSON.stringify({
+      features: [
+        ...features(photonAddress(53.55, 9.99, { postcode: "20095" })),
+        ...features(photonAddress(50.93, 6.85)),
+      ],
+    });
+    expect(await pin(two)).toEqual({ lat: 50.93, lng: 6.85 });
+    // A place centre or a bare street is no store position, even in the right postcode.
+    const centre = { osm_key: "place", osm_value: "suburb", name: "Ehrenfeld", postcode: "50859", countrycode: "DE" };
+    expect(await pin(collection([feature(centre, [6.9, 50.95])]))).toBeUndefined();
+    const street = { osm_key: "highway", osm_value: "residential", name: "Beispielweg", postcode: "50859" };
+    expect(await pin(collection([feature(street, [6.9, 50.95])]))).toBeUndefined();
+    // A hit without a postcode counts only near the postcode's centroid.
+    const bare = photonAddress(50.93, 6.85, { postcode: undefined });
+    expect(await pin(bare)).toBeUndefined();
+    expect(await pin(bare, { ...check, centroid: { lat: 50.94, lng: 6.86 } })).toEqual({ lat: 50.93, lng: 6.85 });
+    expect(await pin(bare, { ...check, centroid: { lat: 53.5, lng: 10 } })).toBeUndefined();
+    // A store without a whole postcode cannot be checked.
+    expect(await pin(photonAddress(50.93, 6.85), { zip: "", marginKm: 10 })).toBeUndefined();
+  });
+  it('an answer with another status than 200 is null (the service changed), not "no place"', async () => {
+    const gone = fakeGet({ [url("Köln")]: { status: 404, text: "{}", headers: {}, bytes: 2 } }, ORIGIN);
+    expect(await geocode("Köln", gone.get)).toBeNull();
   });
 });
 

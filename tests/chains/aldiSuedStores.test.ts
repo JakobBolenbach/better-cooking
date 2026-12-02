@@ -136,8 +136,8 @@ describe("findAldiSuedStores", () => {
     expect(overpassFailure(answer([], { remark: "something harmless" }))).toBeUndefined();
     expect(overpassFailure("not json")).toBeUndefined();
   });
-  it("an unreadable answer is null, a missing page an empty list", async () => {
+  it('an unreadable answer and a missing page (404) are null, the service changed: never "no store"', async () => {
     expect(await findAldiSuedStores(HOME, 15, fakeGet(path("<html>x</html>"), url).get)).toBeNull();
-    expect(await findAldiSuedStores(HOME, 15, fakeGet({}, url).get)).toEqual([]);
+    expect(await findAldiSuedStores(HOME, 15, fakeGet({}, url).get)).toBeNull();
   });
 });

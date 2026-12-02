@@ -98,7 +98,8 @@ export function overpassFailure(text: string): "timeout" | "offline" | undefined
  */
 export async function findAldiSuedStores(home: LatLng, radiusKm: number, get: Get): Promise<Market[] | null> {
   const res = await get(overpassUrl(home, radiusKm));
-  if (res.status !== 200) return [];
+  // Any other status (404, 410: a moved endpoint) is the service that changed, never "no store here".
+  if (res.status !== 200) return null;
   const failure = overpassFailure(res.text);
   if (failure) throw new FetchFailure(failure, "Overpass: the query did not finish.");
   return parseOverpass(res.text);
