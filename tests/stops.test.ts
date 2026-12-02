@@ -188,7 +188,7 @@ describe("round trip", () => {
     ];
     for (const lang of ["en", "de"] as const) {
       const lines = linesOf("# Stores\n");
-      applyStopsMerge(lines, mergeStops([], { found, radius: 30, searched: ["Penny", "Kaufland"] }), lang);
+      applyStopsMerge(lines, mergeStops([], { found, radius: 30, searched: ["Penny", "Kaufland"], written: [] }), lang);
       const text = lines.join("\n");
       const first = readStops(text);
       expect(first.invalid).toEqual([]);
@@ -200,7 +200,8 @@ describe("round trip", () => {
         {
           rows: first.rows.map((r) => ({ stop: r.stop, changed: false, outside: false })),
           removed: [],
-          counts: mergeStops([], { found: [], radius: 1, searched: [] }).counts,
+          written: [],
+          counts: mergeStops([], { found: [], radius: 1, searched: [], written: [] }).counts,
         },
         lang,
       );

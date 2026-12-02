@@ -10,6 +10,7 @@ import { defaultMatches } from "./listNoteResolve";
 import { NOTE_WORDS, type NoteLang } from "./noteFormat";
 import type { PriceCatalogs } from "./priceCatalogService";
 import { cleanStoreName } from "./shopping";
+import type { EditReason } from "./noteEdit";
 import { editStoresNote, type EditResult, type StoresEdit } from "./storesEdit";
 import {
   applyPlace,
@@ -22,7 +23,10 @@ import {
 } from "./storesPlace";
 import { detectNoteLang, linesOf, storeId } from "./storesNote";
 import type { StopUse } from "./stops";
+import type { MergeInput, MergeResult } from "./stopsMerge";
 import { planStops, type PlanStops } from "./stopsPlan";
+import { applySearchIds, readSearchIds } from "./stopsSearchIds";
+import { mergeStopsText } from "./stopsWrite";
 import { changeNote, findFile } from "./vaultNames";
 
 /** What the service needs from the plugin. */
@@ -94,9 +98,43 @@ export class StoresNotes {
     await this.host.lists.settle();
     const file = findFile(this.vault, this.host.lists.storesPath());
     if (!file) return readPlace(undefined);
-    // The metadata cache reads real YAML, so it comes first; the text is the fallback for a note the cache has no entry for yet.
-    const cached = this.host.app.metadataCache.getFileCache(file)?.frontmatter;
-    return readPlace(cached ?? frontMatterOf(linesOf(await this.vault.cachedRead(file))));
+    // The metadata cache reads real YAML, so it decides whenever it has an entry for the note (an entry without front matter, or one for
+    // YAML Obsidian rejects, means no place); the text is the fallback only for a note the cache has no entry for yet.
+    const entry = this.host.app.metadataCache.getFileCache(file);
+    return readPlace(entry ? (entry.frontmatter ?? {}) : frontMatterOf(linesOf(await this.vault.cachedRead(file))));
+  }
+
+  /**
+   * Merges a radius search result into the stops table in one write and records the ids of the rows the search added in the front matter
+   * list `stops-search` (only this key, through `processFrontMatter`); only rows in that list can be removed by a later search. The table is
+   * written first: when the list write fails, rows stay out of the list, which is the safe side (they are never removed).
+   */
+  async mergeSearch(
+    input: Omit<MergeInput, "written">,
+  ): Promise<{ result: MergeResult; reason: EditReason } | undefined> {
+    await this.host.lists.settle();
+    const path = this.host.lists.storesPath();
+    const lang = this.host.noteLang();
+    try {
+      if (!findFile(this.vault, path)) await this.pinIfNeeded(path);
+      let out: ReturnType<typeof mergeStopsText> | undefined;
+      let before: string[] = [];
+      await changeNote(this.vault, path, (text) => {
+        before = readSearchIds(frontMatterOf(linesOf(text)));
+        out = mergeStopsText(text || this.heading, input, lang);
+        return out.text;
+      });
+      const file = findFile(this.vault, path);
+      if (!out || !file) return undefined;
+      if (out.result.written.join("\n") !== before.join("\n"))
+        await this.host.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
+          applySearchIds(fm, out!.result.written);
+        });
+      return { result: out.result, reason: out.reason };
+    } catch (e) {
+      new Notice(tr("storesFailed", { error: errorText(e) }));
+      return undefined;
+    }
   }
 
   /**

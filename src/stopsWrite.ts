@@ -23,6 +23,8 @@ import {
   type StopUse,
   type StopsTable,
 } from "./stops";
+import { frontMatterOf } from "./storesPlace";
+import { readSearchIds } from "./stopsSearchIds";
 import { mergeStops, type MergeInput, type MergeResult, type MergedStop } from "./stopsMerge";
 
 const CUT: Partial<Record<StopColumn, number>> = { chain: 40, store: 80, address: 160 };
@@ -130,13 +132,13 @@ export function applyStopsMerge(lines: string[], result: MergeResult, lang: Note
  */
 export function mergeStopsText(
   text: string,
-  input: MergeInput,
+  input: Omit<MergeInput, "written">,
   lang: NoteLang,
 ): { text: string; result: MergeResult; reason: EditReason } {
-  let result = mergeStops([], { found: [], radius: 0, searched: [] });
+  let result = mergeStops([], { found: [], radius: 0, searched: [], written: [] });
   const r = editLines(text, lang, (lines, own) => {
     const read = readStopsLines(lines);
-    result = mergeStops(read.rows, input, read.invalid);
+    result = mergeStops(read.rows, { ...input, written: readSearchIds(frontMatterOf(lines)) }, read.invalid);
     applyStopsMerge(lines, result, own);
     return undefined;
   });

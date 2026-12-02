@@ -1,8 +1,10 @@
 // Merging the result of a radius search into the stops table (issue #322, ADR 0012 D4 "A new search merges, it does not replace"), as a pure
 // function over the rows already read and the stores the search found. The rules: a row of the table keeps its Use and its hand edits; rows
 // without coordinates (kinds (a) and (b)) are never removed, and a search never matches one by name; a found store whose id is the id of a
-// row fills in that row's coordinates and address, when they are empty, and nothing else; only rows the search wrote itself (Use `auto`, a
-// chain or `osm:` id and coordinates) are removed when the search no longer finds them, and not for a chain whose search failed; rows with
+// row fills in that row's coordinates and address, when they are empty, and nothing else; only rows the search wrote itself are removed when
+// the search no longer finds them, and not for a chain whose search failed. "Wrote itself" is recorded, not guessed from the form of the row:
+// the ids of the rows a search added are kept in the front matter list `stops-search` (ADR 0012 amended 02.12.2026), so a row the user made
+// by hand stays the user's even after a search filled in its coordinates; rows with
 // Use `yes` or `no` that lie outside the radius stay and are marked; new stores are added with `auto`. Found text is untrusted: it is cleaned
 // here (tags, control characters, length) and made harmless only when it is written (src/stopsWrite.ts), so the order is clean first,
 // defuse last. Pure, no Obsidian. Tested in tests/stopsMerge.test.ts.
@@ -34,6 +36,8 @@ export interface MergeInput {
    * searched (REWE, EDEKA, Netto, dm, Rossmann, ADR 0012 D5) keeps all its rows, also the ones that carry an id and coordinates.
    */
   searched: readonly string[];
+  /** The id keys (`idKey`) of the rows an earlier search added, from the front matter list `stops-search`; only these rows can be removed. */
+  written: readonly string[];
 }
 
 export interface MergedStop {
@@ -66,10 +70,12 @@ export interface MergeResult {
   /** Existing rows that are removed. */
   removed: StopRow[];
   counts: MergeCounts;
+  /** The id keys of the rows the search added, now: the earlier ones that stay in the table plus the new ones (to write to `stops-search`). */
+  written: string[];
 }
 
-/** A row the search wrote itself: Use `auto`, a chain or `osm:` id (not `hand:`) and coordinates. */
-export const searchWritten = (s: Stop): boolean =>
+/** The shape a row the search wrote has: Use `auto`, a chain or `osm:` id (not `hand:`) and coordinates. It is necessary, not sufficient: the id must also be in the `stops-search` list. */
+export const searchShaped = (s: Stop): boolean =>
   s.use === "auto" && s.lat !== undefined && !!s.id && !s.id.startsWith("hand:");
 
 /** A found store after the checks (coordinates and id are there). */
@@ -115,6 +121,7 @@ export function mergeStops(
   const failed = chains(input.failed ?? []);
   counts.failed = [...failed];
   const searched = chains(input.searched);
+  const wrote = new Set(input.written);
 
   // `found`: every store that passed the checks (fills a row of the same id); `inside`: those inside the radius (added, and the proof that a row is still found).
   const found = new Map<string, Located>();
@@ -144,12 +151,12 @@ export function mergeStops(
     if (key) seen.add(key);
     const chain = r.stop.chainId ?? "";
     const covered = !failed.has(chain) && searched.has(chain);
-    if (searchWritten(r.stop) && covered && !(key && inside.has(key))) {
+    if (key && wrote.has(key) && searchShaped(r.stop) && covered && !inside.has(key)) {
       removed.push(r);
       counts.removed++;
       continue;
     }
-    // A hand-made row with `auto` is filled only by a store inside the radius; otherwise two equal searches would remove it as a search row.
+    // A hand-made row with `auto` is filled only by a store inside the radius (a store outside it is no match for this search); the fill never adds its id to `wrote`.
     const hit = first && key && (r.stop.use !== "auto" || inside.has(key)) ? found.get(key) : undefined;
     const stop: Stop = hit
       ? {
@@ -164,10 +171,16 @@ export function mergeStops(
     if (outside) counts.outside++;
     rows.push({ stop, from: r, changed, outside });
   }
+  const written = new Set<string>();
+  for (const m of rows) {
+    const k = m.stop.id ? idKey(m.stop.chainId, m.stop.id) : "";
+    if (wrote.has(k)) written.add(k);
+  }
   for (const key of inside)
     if (!known.has(key)) {
       rows.push({ stop: found.get(key)!, changed: false, outside: false });
+      written.add(key);
       counts.added++;
     }
-  return { rows, removed, counts };
+  return { rows, removed, counts, written: [...written] };
 }

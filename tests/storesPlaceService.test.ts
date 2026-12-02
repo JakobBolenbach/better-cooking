@@ -36,13 +36,24 @@ function service(
   const plugin = {
     app: {
       vault: v.vault,
-      metadataCache: { getFileCache: (f: { path: string }) => ({ frontmatter: front.get(f.path) }) },
+      metadataCache: {
+        getFileCache: (f: { path: string }) => (front.has(f.path) ? { frontmatter: front.get(f.path) } : null),
+      },
       fileManager: {
         processFrontMatter: async (f: { path: string }, change: (fm: Record<string, unknown>) => void) => {
           const now = front.get(f.path) ?? {};
           const before = structuredClone(now);
           change(now);
           front.set(f.path, now);
+          // like Obsidian, the text carries the front matter afterwards (flat keys, lists as block lists)
+          const body = (v.texts.get(f.path) ?? "").replace(/^---\n[\s\S]*?\n---\n/, "");
+          const yaml = Object.entries(now).map(([k, x]) =>
+            Array.isArray(x)
+              ? `${k}:\n${x.map((i) => `  - ${JSON.stringify(i)}`).join("\n")}`
+              : `${k}: ${JSON.stringify(x)}`,
+          );
+          if (JSON.stringify(now["stops-search"]) !== JSON.stringify(before["stops-search"]))
+            v.texts.set(f.path, yaml.length ? `---\n${yaml.join("\n")}\n---\n${body}` : body);
           touched.push(Object.keys(now).filter((k) => JSON.stringify(now[k]) !== JSON.stringify(before[k])));
         },
       },
@@ -115,12 +126,50 @@ describe("place and radius", () => {
       invalid: [],
     });
   });
+  it("take no place from the text when the cache has an entry without front matter (YAML Obsidian rejects)", async () => {
+    const r = service({ "Stores.md": "---\nort: Halle: Saale\n---\n# Stores\n" }, { "Stores.md": undefined as never });
+    expect(await r.s.place()).toEqual({ radius: 15, invalid: [] });
+  });
   it("report a value in the note that cannot be used", async () => {
     const r = service(
       { "Stores.md": "# Stores\n" },
       { "Stores.md": { radius: 99999, "place-coordinates": [48.85, 2.35] } },
     );
     expect(await r.s.place()).toEqual({ radius: 15, invalid: ["coordinates", "radius"] });
+  });
+});
+
+describe("a search merge", () => {
+  const found = (id: string, lat = 52.53) => ({
+    chain: "Penny",
+    name: `Penny ${id}`,
+    address: "Weg",
+    lat,
+    lng: 13.41,
+    id,
+  });
+  const base = { home: { lat: 52.52, lng: 13.405 }, radius: 15, searched: ["Penny"] };
+  it("writes the table, records only the ids it added in stops-search, and keeps the other front matter", async () => {
+    const r = service(
+      { "Stores.md": `---\ntitle: Mine\n---\n# Stores\n\n## Branches\n\n${HEAD}| Penny | Hand | | | 3333 | auto |\n` },
+      { "Stores.md": { title: "Mine" } },
+    );
+    const res = await r.s.mergeSearch({ ...base, found: [found("1111"), found("3333")] });
+    expect(res?.result.counts).toMatchObject({ added: 1, filled: 1 });
+    expect(r.front.get("Stores.md")).toEqual({ title: "Mine", "stops-search": ["penny|1111"] });
+    expect(r.touched.at(-1)).toEqual(["stops-search"]);
+  });
+  it("removes later only the rows in the list: the hand row filled by a search survives a smaller radius", async () => {
+    const r = service(
+      { "Stores.md": `# Stores\n\n## Branches\n\n${HEAD}| Penny | Hand | | | 3333 | auto |\n` },
+      { "Stores.md": {} },
+    );
+    await r.s.mergeSearch({ ...base, found: [found("1111"), found("3333", 52.6)] });
+    await r.s.mergeSearch({ ...base, radius: 5, found: [] });
+    const text = r.texts.get("Stores.md")!;
+    expect(text).toContain("| 3333 | auto |");
+    expect(text).not.toContain("| 1111 |");
+    expect(r.front.get("Stores.md")).toEqual({});
   });
 });
 
