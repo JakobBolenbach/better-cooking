@@ -51,6 +51,7 @@ import {
   ADDS_LEAD,
   RESET,
   DETERMINERS,
+  GONE_LEAD,
 } from "./haveWords";
 
 const tokensOf = (text: string) => text.split(/\s+/).filter(Boolean);
@@ -61,12 +62,19 @@ const wordOf = (t: string) => fold(t.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu
 
 /**
  * Does a word of the end of a piece ("ist alle") stand at the end? Yes when no name follows it: only small words, also
- * time, place and degree ("as well", "for now", "seit gestern", "bei uns"). "aus der Dose" is no end: "aus" in front of
- * an article is a preposition. A name after it ("alle Eier", "aus Spanien") keeps the word a part of the piece.
+ * time, place and degree ("as well", "for now", "seit gestern", "bei uns"). A word of time, place or purpose (`GONE_LEAD`)
+ * right after it opens an adverbial, so the marker counts whatever noun follows ("ist aus seit dem Wochenende"). No end:
+ * "aus" in front of an article, number, amount or packaging word is a preposition ("Tomaten aus der Dose", "Mais aus
+ * Glas", "Kichererbsen aus 1 Dose"), and "alle" in front of a number or amount counts ("Eier, alle 10 Stück"). A name
+ * after it ("alle Eier", "aus Spanien") keeps the word a part of the piece.
  */
 function atEnd(words: string[], i: number): boolean {
   const rest = words.slice(i + 1);
-  if (words[i] === "aus" && rest.length > 0 && DETERMINERS.has(rest[0])) return false;
+  const next = rest[0] ?? "";
+  const measure = () => AMOUNT.has(next) || NUMBER.test(next) || UNIT_WORDS.has(next);
+  if (words[i] === "aus" && (DETERMINERS.has(next) || measure())) return false;
+  if (words[i] === "alle" && measure()) return false;
+  if (GONE_LEAD.has(next)) return true;
   return nameIn(rest.join(" ")) === "";
 }
 

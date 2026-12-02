@@ -458,6 +458,19 @@ describe("what follows a gone marker is no name (#279)", () => {
     ["Milk is out as well", []],
     ["Die Milch ist aus seit gestern", []],
     ["Milch ist alle bei uns", []],
+    // A time, place or purpose word right after the marker opens an adverbial, whatever noun follows.
+    ["Die Milch ist aus seit dem Wochenende", []],
+    ["Milch ist alle seit der Party", []],
+    ["Milch ist alle bei Oma", []],
+    ["The milk is out for the weekend", []],
+    ["Ich habe Eier, Butter, Milch ist alle wegen der Party", ["Eier", "Butter"]],
+    // Packaging, numbers and amounts after "aus" or "alle" make a preposition or a quantity, not "gone".
+    ["Tomaten aus Dose", ["Tomaten"]],
+    ["Mais aus Glas", ["Mais"]],
+    ["Kichererbsen aus 1 Dose", ["Kichererbsen"]],
+    ["Nudeln aus Packung", ["Nudeln"]],
+    ["Eier, alle 10 Stück", ["Eier"]],
+    ["Eier alle 6", ["Eier"]],
     // A name after the word keeps it a word of the ingredient.
     ["Tomaten aus der Dose", ["Tomaten"]],
     ["Ich habe Tomaten aus Spanien", ["Tomaten"]],
