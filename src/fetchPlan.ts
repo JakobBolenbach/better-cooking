@@ -1,20 +1,17 @@
-// What a price fetch has to do for one store (issue #238, ADR 0012 "When"): which store is fetched from which chain and market, whether the
+// What a price fetch has to do for one chain (issue #238, ADR 0012 "When"): whether the
 // offers are fresh (per offer week), which list items need a regular price (no fresh `regular` row, no remembered miss) and which stored
 // product pages the chain reads first for them (derived from the stored regular rows that pass the product match, never stored as a link).
 // Also the pause after a refusal. Pure, no Obsidian, no network, no clock (today is passed in). Tested in tests/fetchPlan.test.ts.
 
-import { chainOf } from "./chains";
 import { PAGES_PER_ITEM } from "./chains/aldiNordRegular";
-import type { ChainSource, Market, WantedItem } from "./chains/types";
+import type { ChainSource, WantedItem } from "./chains/types";
 import { addDays } from "./dates";
-import { marketId } from "./priceCatalogNames";
 import type { CatalogHeader, DayRange, PriceCatalog, RegularRow } from "./priceCatalog";
 import { buyNames, containerOf } from "./buyName";
 import { effectiveChoices, type ProductChoice } from "./productChoices";
 import { prepareItem, prepareProduct, scoreProduct } from "./productMatch";
 import { foldName, isoDay } from "./shopPrices";
 import type { ShopItem } from "./shopPlanTypes";
-import type { StoreInfo } from "./storesNote";
 
 /** A regular price is fresh for a list item for this many days (ADR "When"; an initial value). */
 export const REGULAR_FRESH_DAYS = 30;
@@ -29,39 +26,8 @@ const days = (iso: string): number => isoDay(iso) ?? Number.NaN;
 /** Whole days from `a` to `b`. */
 export const daysBetween = (a: string, b: string): number => days(b) - days(a);
 
-/** What a store of the Stores note is for a fetch: ready, or why it cannot be fetched. */
-export type Target =
-  | { kind: "ready"; chain: ChainSource; market: Market | null }
-  | { kind: "unknown"; slug: string }
-  | { kind: "noMarket"; chain: ChainSource };
-
 /** The chains whose prices depend on a region that the market list gives. */
 export const needsRegionCheck = (chain: ChainSource): boolean => chain.id === "penny";
-
-/** The market of a store line `- Market: <id> · <label>` with the region line, for a chain that needs one. */
-export function marketOfStore(store: StoreInfo, chain: ChainSource): Market | null {
-  const id = marketId(store.market);
-  if (!id) return null;
-  const label = (store.market ?? "").split("·").slice(1).join("·").trim();
-  return {
-    chain: chain.id,
-    id,
-    label,
-    ...(store.region ? { region: store.region } : {}),
-    ...(store.nextRegion ? { nextRegion: store.nextRegion } : {}),
-  };
-}
-
-/** The chain and market of a store with a `- Chain:` line; undefined for a store without one (prices by hand). */
-export function targetOf(store: StoreInfo): Target | undefined {
-  if (!store.chain) return undefined;
-  const chain = chainOf(store.chain);
-  if (!chain) return { kind: "unknown", slug: store.chain };
-  if (!chain.needsMarket) return { kind: "ready", chain, market: null };
-  const market = marketOfStore(store, chain);
-  if (!market) return { kind: "noMarket", chain };
-  return { kind: "ready", chain, market };
-}
 
 /** The Sunday of the Monday-to-Sunday week that holds `day`. */
 function sundayOf(day: string): string {
@@ -109,10 +75,14 @@ export function newWeekSince(header: CatalogHeader | undefined, today: string): 
   return today > window.until ? addDays(window.until, 1) : undefined;
 }
 
-/** Until when nothing is fetched automatically after a refusal, a changed page or a market that is not in the chain's list (the day of the attempt plus 7 days); undefined when not paused. */
+/**
+ * Until when nothing is fetched automatically after a refusal or a changed page (the day of the attempt plus 7 days); undefined when not paused.
+ * A market that is not in the chain's list is no pause of the chain: the next stop is tried, and only when none is left the chain is skipped
+ * (the `unlisted` entries of the note, src/chainUse.ts; ADR 0012 D14).
+ */
 export function pausedUntil(header: CatalogHeader | undefined, today: string): string | undefined {
   const a = header?.attempt;
-  if (!a || (a.result !== "blocked" && a.result !== "changed" && a.result !== "unlisted")) return undefined;
+  if (!a || (a.result !== "blocked" && a.result !== "changed")) return undefined;
   const until = addDays(a.day, PAUSE_DAYS);
   return until > today ? until : undefined;
 }
@@ -189,7 +159,7 @@ function matching(item: WantedItem, rows: readonly RegularRow[], refused: Readon
 const missed = (header: CatalogHeader | undefined, key: string, today: string): boolean =>
   !!header?.misses.some((m) => m.key === key && daysBetween(m.day, today) <= MISS_DAYS);
 
-/** What a plan needs besides the catalog: "Fetch again" (`force`), and the product choices of the Stores note with this store's name. */
+/** What a plan needs besides the catalog: "Fetch again" (`force`), and the product choices of the Stores note with this chain's name (`store`). */
 export interface PlanOptions {
   force?: boolean;
   choices?: readonly ProductChoice[];

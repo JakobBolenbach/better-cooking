@@ -30,7 +30,8 @@ const titles = (item: string, list: string[]) =>
     list.map((title) => ({ title })),
   ).map((m) => m.product.title);
 
-const STORES = "# Stores\n\n## Aldi\n- Chain: aldi-nord\n";
+const STORES =
+  "# Stores\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Aldi Nord | Aldi | | | | yes |\n";
 
 /** The product each line of a list text is priced with at one store whose catalog holds `rows` (undefined: not priced). */
 function priced(text: string, rows: RegularRow[]): (string | undefined)[] {
@@ -45,7 +46,10 @@ function priced(text: string, rows: RegularRow[]): (string | undefined)[] {
     offers: [],
     regular: rows,
   };
-  const input = planInput(text, STORES, { catalogs: { aldi: formatCatalog(catalog, "Aldi", "en") }, today: TODAY });
+  const input = planInput(text, STORES, {
+    catalogs: { "aldi-nord": formatCatalog(catalog, "Aldi", "en") },
+    today: TODAY,
+  });
   const plan = runPlan(input, { mode: "atMost", today: TODAY });
   const by = new Map((plan.best?.stores ?? []).flatMap((s) => s.items.map((l) => [l.key, l.product] as const)));
   return input.items.map((i) => by.get(i.key));

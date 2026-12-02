@@ -5017,6 +5017,23 @@ settings:
   margin-top: 8px;
 }
 
+/* ---------- Switch to prices per chain (#327): the banner and the dialog above the fetch bar ---------- */
+.rz-umstellen {
+  min-width: 0;
+  max-width: 100%;
+}
+.rz-um-teil {
+  width: 100%;
+}
+.rz-um-liste {
+  margin: 4px 0 0;
+  padding: 0 0 0 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+
 /* ---------- Stores map (#320): own slippy map, OpenStreetMap tiles, SVG layers, list below ---------- */
 .rz-map-bereich {
   display: flex;

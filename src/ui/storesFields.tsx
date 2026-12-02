@@ -1,6 +1,5 @@
 // Building blocks of the forms of the page "Stores & prices" (issue #238): a labelled text field with its hint or error, the buttons, the
 // question before a store is removed, and the select for the source. Part of the UI from src/ui/storesPage.tsx (Preact).
-import { CHAINS, chainOf } from "../chains";
 import { SOURCES } from "../storesCells";
 import type { Key } from "../i18n";
 import { tr } from "../i18n";
@@ -113,33 +112,6 @@ export function SourceSelect(p: { value: string; onChange: (v: string) => void }
           </option>
         ))}
       </select>
-    </div>
-  );
-}
-
-/**
- * The chain select of a store: none (prices by hand) and the chains that need no market (Aldi Nord) until "Find stores" can choose one; the
- * chain a store has already stays in the list whatever it is.
- */
-export function ChainSelect(p: { value: string; onChange: (v: string) => void }) {
-  const open = CHAINS.filter((c) => !c.needsMarket).map((c) => ({ id: c.id, name: c.name }));
-  const known = chainOf(p.value);
-  const shown =
-    !p.value || open.some((c) => c.id === p.value) ? open : [...open, { id: p.value, name: known?.name ?? p.value }];
-  return (
-    <div class="rz-feld rz-la-feld">
-      <label for="rz-la-kette" class="rz-feld-name">
-        {tr("storeChain")}
-      </label>
-      <select id="rz-la-kette" value={p.value} onChange={(e) => p.onChange((e.target as HTMLSelectElement).value)}>
-        <option value="">{tr("storeChainNone")}</option>
-        {shown.map((c) => (
-          <option key={c.id} value={c.id}>
-            {c.name}
-          </option>
-        ))}
-      </select>
-      <span class="rz-leise rz-la-hinweis">{tr("storeChainHint")}</span>
     </div>
   );
 }

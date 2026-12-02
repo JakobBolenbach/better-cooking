@@ -1,11 +1,11 @@
-// The form of one store on the page "Stores & prices" (issue #238): name, place and chain (a distance written by hand in the note is kept, not edited here). It checks what it can before it saves and says what
+// The form of one store on the page "Stores & prices" (issue #238): name and place (a distance written by hand in the note is kept, not edited here). It checks what it can before it saves and says what
 // is wrong at the field; the note is only written with readable values (src/storesEdit.ts checks again). Plain fields, Enter saves, Esc is
 // a layer of the App. The form for a price row is src/ui/storesPriceForm.tsx.
 import { useState } from "preact/hooks";
 import { reservedStoreName } from "../storesEdit";
 import { storeId, type StoreInfo } from "../storesNote";
 import { tr } from "../i18n";
-import { Buttons, ChainSelect, Field, RemoveAsk } from "./storesFields";
+import { Buttons, Field, RemoveAsk } from "./storesFields";
 import type { StoreValues } from "./storesUi";
 
 /** What is wrong with a store form, as texts (empty: it can be saved). */
@@ -47,7 +47,6 @@ function StoreFieldRows(p: {
         onInput={set("place")}
         hint={tr("storePlaceHint")}
       />
-      <ChainSelect value={v.chain} onChange={set("chain")} />
     </>
   );
 }

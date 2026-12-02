@@ -47,7 +47,7 @@ export interface ViewState {
   shopping: string;
   plan: string;
   stores: string;
-  /** Text of the fetched-prices note per store id (src/priceCatalogService.ts); empty without such notes. */
+  /** Text of the fetched-prices note per chain id (src/priceCatalogService.ts); empty without such notes. */
   catalogs: Record<string, string>;
   cards: string;
   start: AppProps["start"];
@@ -131,6 +131,7 @@ function listProps({ v, s, p }: Ctx) {
     catalogs: s.catalogs,
     prices: p.priceFetch,
     near: p.near,
+    migration: p.migration,
     onStoresEdit: (edit: StoresEdit) => v.editStores(edit),
     onOpenStoresNote: () => void p.stores.open(),
     onOpenPlanNote: () => void p.lists.openMealPlan(),

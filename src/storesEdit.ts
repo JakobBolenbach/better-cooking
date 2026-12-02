@@ -1,4 +1,4 @@
-// Writing the Stores note (issue #238, ADR 0012): the changes the "Stores & prices" page makes. The plugin owns only the `- Place:`, `- Distance:` and `- Chain:` lines of a store section (and the `- Prices:` link of a store that gets a chain; the market and region lines are written by "Find stores" and removed with the chain),
+// Writing the Stores note (issue #238, ADR 0012): the changes the "Stores & prices" page makes. The plugin owns only the `- Place:` and `- Distance:` lines of a store section (the chain, market, region and prices-link lines of the beta are no longer written, issue #327; "Find stores" adds a row of the stops table),
 // the section heading it creates, and the rows of the price book table (and the columns it appends
 // when a row needs one the table lacks); every other line (tips, text, other tables) stays byte for byte. A row, a store or a value is
 // found again by what the page saw (`raw`, `nth`, the old values): when the note moved on, nothing is written and the result says why
@@ -11,8 +11,6 @@ import { oneLine, unescapeTicks } from "./lineEscape";
 import type { NoteLang } from "./noteFormat";
 import { editLines, insertBlock, type EditReason, type EditResult } from "./noteEdit";
 import { changeChoiceLines, removeStoreChoices, renameStoreChoices, type ChoiceEdit } from "./productChoices";
-import { FOLDER_NAMES } from "./priceCatalogCells";
-import { catalogBaseName, catalogLink, catalogNames, namedStore, retargetLink } from "./priceCatalogNames";
 import { parseAmount } from "./shopAmount";
 import { foldName } from "./shopPrices";
 import { SECTION, cleanStoreName } from "./shopping";
@@ -40,8 +38,8 @@ import {
 } from "./storesCells";
 import type { Column, PriceFields } from "./storesCells";
 import { sectionEnd } from "./noteSections";
-import { CHAIN_SLUG, labelAt, setChain, setLine } from "./storesChain";
-import { addFoundStore, newStoreAt, pricesBase, setMarketRegion, type FoundMarket } from "./storesFound";
+import { setLine } from "./storesChain";
+import { addFoundStore, newStoreAt, type FoundMarket } from "./storesFound";
 import type { StopUse } from "./stops";
 import { addStop, setStopUse } from "./stopsWrite";
 import { chainOf } from "./chains";
@@ -62,20 +60,14 @@ export type StoresEdit =
       was?: string;
       place?: Change<string>;
       km?: Change<number | undefined>;
-      /** The chain's slug, empty for none (the store's prices by hand). Writes the `- Chain:` line and the `- Prices:` link of a new chain. */
-      chain?: Change<string>;
     }
-  /** "Find stores": adds a store section with the chain, the market and its regions and the link to its prices note. `clash` when the name or the market is already in the note. */
+  /** "Find stores": adds a row of the stops table with the chain, the name and the market id, `Use` = `yes`. `clash` when the market or the name is already a stop. */
   | { kind: "addFoundStore"; name: string; chain: string; market?: FoundMarket }
-  /** Penny: sets the region and the next region of the store with market `id` to what the market list says. */
-  | { kind: "marketRegion"; name: string; id: string; region: string; nextRegion?: string }
   /** Removes the store's price rows and product choices and its section; lines of the user in the section stay (with the heading). */
   | { kind: "removeStore"; name: string }
   | { kind: "addPrice"; fields: PriceFields }
   | { kind: "editPrice"; raw: string; nth: number; fields: PriceFields }
   | { kind: "removePrice"; raw: string; nth: number }
-  /** Points the `- Prices:` link of a store at the note called `base` (the plugin puts it back where the note is when it could not rename it). */
-  | { kind: "pricesLink"; name: string; base: string }
   /** Sets the Use cell of one row of the stops table (found again by its text, `raw` and `nth` as read); no other cell changes (ADR 0012 D4). */
   | { kind: "stopUse"; raw: string; nth: number; use: StopUse }
   /** "Add chain anyway" (ADR 0012 D5): a stop of the chain without position and with Use yes; `chain` names a built chain. */
@@ -229,36 +221,8 @@ function renameRows(lines: Lines, from: string, to: string) {
 type SaveStore = Extract<StoresEdit, { kind: "saveStore" }>;
 
 /** Does the note still say what the page saw? */
-function saw(e: SaveStore, now: { place?: string; km?: number; chain?: string } | undefined): boolean {
-  return (
-    (!e.place || (now?.place ?? "") === e.place.from) &&
-    (!e.km || now?.km === e.km.from) &&
-    (!e.chain || (now?.chain ?? "") === e.chain.from)
-  );
-}
-
-/** A renamed store's `- Prices:` link names the store's note under its new name (the folder of the link stays); the plugin renames the note itself. */
-function retargetPrices(lines: Lines, start: number, id: string, lang: NoteLang) {
-  const at = labelAt(lines, start, "prices");
-  const label = at >= 0 ? readLabel(lines[at]) : undefined;
-  if (!label) return;
-  const stores = parseStoresNote(lines.join("\n")).stores;
-  const base = catalogNames(stores.map(namedStore)).get(id);
-  if (base) lines[at] = `- ${LABELS[lang].prices}: ${retargetLink(label.value, base, FOLDER_NAMES[lang])}`;
-}
-
-function pointPrices(lines: Lines, name: string, base: string, lang: NoteLang): EditReason | undefined {
-  const id = storeId(cleanStoreName(name));
-  const span = sectionsOf(lines, fenced(lines)).find(
-    (s) => storeId(s.name) === id && !PRICE_HEADINGS.includes(foldName(s.name)),
-  );
-  if (!span) return "notFound";
-  const at = labelAt(lines, span.start, "prices");
-  const label = at >= 0 ? readLabel(lines[at]) : undefined;
-  const text = (value: string) => `- ${LABELS[lang].prices}: ${value}`;
-  if (label) lines[at] = text(retargetLink(label.value, catalogBaseName(base), FOLDER_NAMES[lang]));
-  else lines.splice(span.start + 1, 0, text(catalogLink(catalogBaseName(base), FOLDER_NAMES[lang])));
-  return undefined;
+function saw(e: SaveStore, now: { place?: string; km?: number } | undefined): boolean {
+  return (!e.place || (now?.place ?? "") === e.place.from) && (!e.km || now?.km === e.km.from);
 }
 
 function saveStore(lines: Lines, e: SaveStore, lang: NoteLang): EditReason | undefined {
@@ -283,7 +247,6 @@ function saveStore(lines: Lines, e: SaveStore, lang: NoteLang): EditReason | und
   if (id !== oldId && e.was !== undefined) {
     renameRows(lines, oldId, clean);
     renameStoreChoices(lines, oldId, clean);
-    retargetPrices(lines, Math.max(start, 0), id, lang);
   }
   start = Math.max(start, 0);
   if (e.place) {
@@ -298,10 +261,6 @@ function saveStore(lines: Lines, e: SaveStore, lang: NoteLang): EditReason | und
       "distance",
       km === undefined ? undefined : `- ${LABELS[lang].distance}: ${formatKm(km, lang)}`,
     );
-  }
-  if (e.chain) {
-    if (e.chain.to && !CHAIN_SLUG.test(e.chain.to)) return "noop";
-    setChain(lines, start, e.chain.to, pricesBase(lines, id, clean), lang);
   }
   return undefined;
 }
@@ -333,8 +292,6 @@ function run(lines: Lines, edit: StoresEdit, lang: NoteLang): EditReason | undef
   if (edit.kind === "saveStore") return saveStore(lines, edit, lang);
   if (edit.kind === "removeStore") return removeStore(lines, edit.name);
   if (edit.kind === "addFoundStore") return addFoundStore(lines, edit, lang);
-  if (edit.kind === "marketRegion") return setMarketRegion(lines, edit, lang);
-  if (edit.kind === "pricesLink") return pointPrices(lines, edit.name, edit.base, lang);
   if (edit.kind === "stopUse") return setStopUse(lines, edit, lang);
   if (edit.kind === "addChainStop") {
     const chain = chainOf(edit.chain);

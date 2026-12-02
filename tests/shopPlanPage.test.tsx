@@ -8,6 +8,7 @@ import { ShopPlanPage } from "../src/ui/shopPlanPage";
 import { useShopPlanUi } from "../src/ui/shopPlanUi";
 import { DEFAULTS } from "../src/settings";
 import { setLanguage } from "../src/i18n";
+import { IDLE, type PricesApi } from "../src/fetchProgress";
 import { useGuide } from "./setupHarness";
 
 const g = useGuide();
@@ -97,6 +98,49 @@ describe("page Shopping plan", () => {
     await act(() => render(h(Page, {}), g.root));
     await click(g.root.querySelector("[data-needs-input] button"));
     expect(onNear).toHaveBeenCalledOnce();
+  });
+
+  it('leads from the price bar\'s hint "Enter your place" to the place block, or to the Stores page without one', async () => {
+    const prices: PricesApi = {
+      state: () => IDLE,
+      subscribe: () => () => undefined,
+      run: () => Promise.resolve(),
+      cancel: () => undefined,
+      confirmed: () => true,
+      confirm: () => undefined,
+      chainsInUse: () => [],
+      autoOn: () => false,
+      autoStored: () => undefined,
+      setAuto: () => undefined,
+      auto: () => Promise.resolve(),
+    };
+    const stores =
+      "# Stores\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Aldi Nord | Aldi | | | | auto |\n";
+    const onStores = vi.fn();
+    const onNear = vi.fn();
+    const draw = (near?: () => void) => {
+      const Page = () =>
+        h(ShopPlanPage, {
+          shopping: LIST,
+          stores,
+          prices,
+          settings: { ...DEFAULTS },
+          ui: useShopPlanUi(),
+          onStores,
+          onNear: near,
+          onBack: () => undefined,
+        });
+      return act(() => render(h(Page, {}), g.root));
+    };
+    const place = () => [...g.root.querySelectorAll("button")].find((b) => b.textContent === "Enter your place");
+    await draw(onNear);
+    await click(place());
+    expect(onNear).toHaveBeenCalledOnce();
+    expect(onStores).not.toHaveBeenCalled();
+    await act(() => render(null, g.root));
+    await draw();
+    await click(place());
+    expect(onStores).toHaveBeenCalledOnce();
   });
 
   it("explains an empty Stores note that has a place, without the hint", async () => {
@@ -226,7 +270,8 @@ describe("page Shopping plan, fetched prices", () => {
     "| Vollmilch 3,5% | 0.95 | 1 l | 2026-12-01 | regular | m1 |",
     "| Weizenmehl Type 405 | 0.89 | 1 kg | 2026-12-01 | earlier | f1 |",
   ]).replace("| earlier | f1 |", "| regular | f1 |");
-  const NO_PRICES = "# Stores\n\n## Aldi\n- Chain: aldi-nord\n\n## Lidl\n- Place: Köln\n";
+  const NO_PRICES =
+    "# Stores\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Aldi Nord | Aldi | | | | yes |\n\n## Lidl\n- Place: Köln\n";
 
   const mountFetched = (stores: string, catalogs: Record<string, string>) => {
     const onEdit = vi.fn(async () => "written");
@@ -248,7 +293,7 @@ describe("page Shopping plan, fetched prices", () => {
     [...g.root.querySelectorAll<HTMLElement>(".rz-sp-wahlzeile button")].find((b) => b.textContent === label);
 
   it("plans from a fetched note alone, names the product and says for how many items prices are known", () => {
-    mountFetched(NO_PRICES, { aldi: CATALOG });
+    mountFetched(NO_PRICES, { "aldi-nord": CATALOG });
     expect(text()).toContain("Buy at Aldi");
     expect(g.root.querySelector(".rz-sp-produkt")?.textContent).toBe("Vollmilch 3,5%");
     expect(text()).toContain("Prices known for 2 of 3 items");
@@ -256,21 +301,21 @@ describe("page Shopping plan, fetched prices", () => {
   });
 
   it("writes 'Not this product' and 'Always this one' to the Stores note", async () => {
-    const onEdit = mountFetched(NO_PRICES, { aldi: CATALOG });
+    const onEdit = mountFetched(NO_PRICES, { "aldi-nord": CATALOG });
     await click(button("Not this product"));
     expect(onEdit).toHaveBeenLastCalledWith({
       kind: "choice",
-      edit: { kind: "set", item: "Milch", store: "Aldi", product: "Vollmilch 3,5%", choice: "no" },
+      edit: { kind: "set", item: "Milch", store: "Aldi Nord", product: "Vollmilch 3,5%", choice: "no" },
     });
     await click(button("Always this one"));
     expect(onEdit).toHaveBeenLastCalledWith({
       kind: "choice",
-      edit: { kind: "set", item: "Milch", store: "Aldi", product: "Vollmilch 3,5%", choice: "yes" },
+      edit: { kind: "set", item: "Milch", store: "Aldi Nord", product: "Vollmilch 3,5%", choice: "yes" },
     });
   });
 
   it("offers to take a 'Not this product' back, with the product named", async () => {
-    const onEdit = mountFetched(NO_PRICES, { aldi: CATALOG });
+    const onEdit = mountFetched(NO_PRICES, { "aldi-nord": CATALOG });
     expect(g.root.querySelector(".rz-plan-rueckgaengig")).toBeNull();
     await click(button("Not this product"));
     const bar = g.root.querySelector<HTMLElement>(".rz-plan-rueckgaengig");
@@ -278,7 +323,7 @@ describe("page Shopping plan, fetched prices", () => {
     await click(bar?.querySelector<HTMLElement>("button"));
     expect(onEdit).toHaveBeenLastCalledWith({
       kind: "choice",
-      edit: { kind: "remove", item: "Milch", store: "Aldi", product: "Vollmilch 3,5%" },
+      edit: { kind: "remove", item: "Milch", store: "Aldi Nord", product: "Vollmilch 3,5%" },
     });
     expect(g.root.querySelector(".rz-plan-rueckgaengig")).toBeNull();
   });
@@ -286,7 +331,7 @@ describe("page Shopping plan, fetched prices", () => {
   it("shows a choice of the user as set and takes it back on a tap", async () => {
     const choices =
       "\n## Product choices\n\n| Item | Store | Product | Choice |\n| --- | --- | --- | --- |\n| Milch | Aldi | Vollmilch 3,5% | yes |\n";
-    const onEdit = mountFetched(NO_PRICES + choices, { aldi: CATALOG });
+    const onEdit = mountFetched(NO_PRICES + choices, { "aldi-nord": CATALOG });
     const set = [...g.root.querySelectorAll<HTMLElement>(".rz-sp-wahlzeile button")].find(
       (b) => b.getAttribute("aria-pressed") === "true",
     );
@@ -294,7 +339,7 @@ describe("page Shopping plan, fetched prices", () => {
     await click(set);
     expect(onEdit).toHaveBeenLastCalledWith({
       kind: "choice",
-      edit: { kind: "remove", item: "Milch", store: "Aldi", product: "Vollmilch 3,5%" },
+      edit: { kind: "remove", item: "Milch", store: "Aldi Nord", product: "Vollmilch 3,5%" },
     });
   });
 
@@ -306,13 +351,13 @@ describe("page Shopping plan, fetched prices", () => {
         "| Product | Price | From | Until | Id |\n| --- | --- | --- | --- | --- |\n",
         `| Product | Price | Amount | From | Until | Id |\n| --- | --- | --- | --- | --- | --- |\n| Vollmilch 3,5% | 0.79 | 1 l | ${day(-1)} | ${day(5)} | o1 |\n`,
       );
-    mountFetched(NO_PRICES, { aldi: offer });
+    mountFetched(NO_PRICES, { "aldi-nord": offer });
     expect(text()).toMatch(/offer until [^·]+ · as of \d/); // a regular price keeps "seen"; an offer says when it was fetched
   });
 
   it("says a note is damaged, and has no product lines from it", () => {
-    mountFetched(NO_PRICES, { aldi: CATALOG.replace("regular: 2", "regular: 9") });
-    expect(text()).toContain("Prices for Aldi are damaged, “Fetch prices” rewrites them.");
+    mountFetched(NO_PRICES, { "aldi-nord": CATALOG.replace("regular: 2", "regular: 9") });
+    expect(text()).toContain("Prices for Aldi Nord are damaged, “Fetch prices” rewrites them.");
     expect(g.root.querySelector(".rz-sp-produkt")).toBeNull();
   });
 

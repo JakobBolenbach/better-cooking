@@ -5,6 +5,7 @@
 // ?startfehler=1 (line of a failed improvement start), ?verbessern=1 ("Improve with Claude"), ?verwaist=abweichend|wartet (card, and with &rezept=Focaccia the page agrees with it, #221), ?quellenlos=1 (recipes without a link: the question before "Improve with …").
 // URL parameters: ?lang=en&notizen=de&theme=dunkel&palette=obsidian|calm&rezept=<Name>&kochen=1&import=1&suche=…&versuch=1&leer=1&ordnerfehlt=1&auftrag=1&erstefassung=1
 // Obsidian mobile: ?mobil=1 (header, navigation bar over the view), &sicher=47,34,0,0 (safe areas top, bottom, left, right),
+// ?umstellen=1 shows the banner "Switch to prices per chain" and its dialog (stores and notes of an earlier beta; umstellen=fertig: switched).
 // ?karte=1 shows the stores map (#320) with placeholder tiles (karte=zu: before the tap on "Show map", karte=gesperrt: the tile server blocks).
 // ?nahe=1 opens the page "Stores & prices" with "Where do you shop?" (#330; nahe=leer: empty note with the hint, nahe=ort: place set, nahe=liste: place and stops, nahe=bestaetigt: the notice of the first search confirmed; combine with einkaufsplan=1&laeden=leer for the hint on the plan page). Place lookups: "50667 Köln", "Neustadt" (several), "Nirgendwo" (none), "Offline" (postcode fallback), "Fehler" (service failed).
 // ?karten=1 opens the page "Cards" with example cards (karten=leer: none).
@@ -39,6 +40,7 @@ import { previewCards } from "./previewCards";
 import { applyShoppingEdit, type ShoppingEdit } from "../src/shoppingEdit";
 import { contributionsOf, recordAdds } from "../src/listRecipes";
 import { applyPlanEdit, type PlanEdit } from "../src/planEdit";
+import { previewMigration } from "./previewMigrate";
 import { lidlReadNote, marketStateCatalogs, previewCatalogs, previewStores } from "./previewStores";
 import { unitsList } from "./previewUnits";
 import { previewNear } from "./previewNear";
@@ -231,6 +233,16 @@ const storesNote = previewStores(
   q.get("markt") === "1",
   q.get("nahe"),
 );
+// ?umstellen=1: stores and notes of an earlier beta, so the banner "Switch to prices per chain" and its dialog show (umstellen=fertig: switched).
+const migration = previewMigration(
+  q.get("umstellen"),
+  noteLang,
+  todayIso(),
+  () => storesNote.text(),
+  (t) => storesNote.set(t),
+  () => renderPreview(),
+);
+if (migration.extra) storesNote.set(storesNote.text() + migration.extra);
 let mode: ColorMode = q.get("theme") === "dunkel" ? "dunkel" : "hell";
 /** What the pretend page gives for a recipe: its own data plus one ingredient and one step. */
 function mockPage(path: string): SchemaRecipe {
@@ -540,6 +552,7 @@ function renderPreview() {
       },
       prices: pricesApi,
       near,
+      migration: migration.api,
       onStoresEdit: storesNote.edit,
       onOpenStoresNote: () => toast("öffnen Läden"),
       onOpenPlanNote: () => toast("öffnen Wochenplan"),

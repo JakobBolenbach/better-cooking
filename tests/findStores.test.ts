@@ -5,7 +5,8 @@ import { NeedsTown } from "../src/chains/kauflandMarkets";
 import { FetchFailure, PageChanged, type Market } from "../src/chains/types";
 import { addStoreEdit, failedOf, foundOf, isAdded, parseQuery, storeNameOf } from "../src/findStores";
 import { applyStoresEdit } from "../src/storesEdit";
-import { parseStoresNote, storeId } from "../src/storesNote";
+import { planStops } from "../src/stopsPlan";
+import { storeId } from "../src/storesNote";
 
 const penny = chainOf("penny")!;
 const aldi = chainOf("aldi-nord")!;
@@ -77,16 +78,18 @@ describe("store name and edit", () => {
   it("adds the market with its regions and knows it is added", () => {
     const m = market(3, { nextRegion: "12A-04-45" });
     const text = applyStoresEdit("# Stores\n", addStoreEdit(penny, m, "Penny Köln"), "en");
-    const stores = parseStoresNote(text).stores;
-    expect(stores[0]).toMatchObject({ chain: "penny", region: "12A-03-45", nextRegion: "12A-04-45" });
-    expect(isAdded(stores, penny, m)).toBe(true);
-    expect(isAdded(stores, penny, market(4))).toBe(false);
-    expect(isAdded(stores, aldi, null)).toBe(false);
+    const stops = planStops(text).stops.map((s) => s.stop);
+    expect(stops[0]).toMatchObject({ chainId: "penny", name: "Penny Köln", use: "yes" });
+    expect(text).not.toMatch(/- Chain:|- Region:|- Prices:/);
+    expect(isAdded(stops, penny, m)).toBe(true);
+    expect(isAdded(stops, penny, market(4))).toBe(false);
+    expect(isAdded(stops, aldi, null)).toBe(false);
   });
   it("adds Aldi Nord once, as one national entry", () => {
     const text = applyStoresEdit("# Stores\n", addStoreEdit(aldi, null, "Aldi Nord"), "en");
-    expect(parseStoresNote(text).stores[0]).toMatchObject({ name: "Aldi Nord", chain: "aldi-nord" });
-    expect(isAdded(parseStoresNote(text).stores, aldi, null)).toBe(true);
+    const stops = planStops(text).stops.map((s) => s.stop);
+    expect(stops[0]).toMatchObject({ name: "Aldi Nord", chainId: "aldi-nord" });
+    expect(isAdded(stops, aldi, null)).toBe(true);
   });
   it("knows the five chains", () => {
     expect(CHAINS.map((c) => c.id)).toEqual([

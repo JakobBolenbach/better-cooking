@@ -2,15 +2,14 @@
 // search ended with in words the page can show, the name a found market gets as a store, and the edit that adds it. The search itself is
 // src/findStoresService.ts. Pure. Tested in tests/findStores.test.ts.
 
-import { chainOf } from "./chains";
 import { NeedsTown } from "./chains/kauflandMarkets";
 import { failedOutcome } from "./fetchStatus";
 import { FetchFailure, type ChainSource, type Market, type MarketSearch } from "./chains/types";
 import { MAX_MARKETS_PER_CHAIN } from "./marketSearch";
 import { cleanStoreName } from "./shopping";
 import type { StoresEdit } from "./storesEdit";
-import { marketId } from "./priceCatalogNames";
-import { storeId, type StoreInfo } from "./storesNote";
+import type { Stop } from "./stops";
+import { storeId } from "./storesNote";
 
 export interface FindQuery {
   zip?: string;
@@ -110,7 +109,7 @@ export function addStoreEdit(chain: ChainSource, m: Market | null, name: string)
   };
 }
 
-/** Is this market (or, for a chain without markets, the chain) a store of the note already? */
-export function isAdded(stores: readonly StoreInfo[], chain: ChainSource, m: Market | null): boolean {
-  return stores.some((s) => chainOf(s.chain)?.id === chain.id && (m === null || (marketId(s.market) ?? "") === m.id));
+/** Is this market (or, for a chain without markets, the chain) a stop of the note already (a row of the stops table or a store section of the beta)? */
+export function isAdded(stops: readonly Stop[], chain: ChainSource, m: Market | null): boolean {
+  return stops.some((s) => s.chainId === chain.id && (m === null || s.id === m.id));
 }

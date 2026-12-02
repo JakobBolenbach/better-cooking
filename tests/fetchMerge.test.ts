@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { chainOf } from "../src/chains";
 import type { FetchedProduct } from "../src/chains/types";
-import { combine, currentCatalog, worthWriting, type StoreRun } from "../src/fetchMerge";
+import { combine, currentCatalog, worthWriting, type ChainRun } from "../src/fetchMerge";
 import { offersFresh, planStore } from "../src/fetchPlan";
 import { parseCatalog } from "../src/priceCatalog";
 import { aldi, TODAY, WEEK, offer, regular, outcome, many, run, read, write } from "./fetchMergeHelpers";
@@ -90,13 +90,20 @@ describe("what is not written", () => {
       expect(after.m.entry.keptDay).toBe(TODAY);
     },
   );
-  it("a market that is not in the chain's list keeps the rows and records the attempt as `unlisted`", () => {
-    const after = write(good, { ...run({ today: "2026-12-03" }), offers: undefined, unlisted: true });
+  it("every market of the chain unlisted keeps the rows, lists the markets and records the attempt as `unlisted`", () => {
+    const after = write(good, {
+      ...run({ today: "2026-12-03" }),
+      offers: undefined,
+      unlisted: ["1930734"],
+      unlistedAll: true,
+    });
     const c = read(after.text);
     expect(c.offers).toHaveLength(10);
     expect(c.header.fetched).toBe(`${TODAY}T14:05`);
     expect(c.header.attempt).toEqual({ day: "2026-12-03", result: "unlisted" });
-    expect(worthWriting({ unlisted: true })).toBe(true);
+    expect(c.header.unlisted).toEqual([{ id: "1930734", day: "2026-12-03" }]);
+    expect(worthWriting({ unlisted: ["1"] })).toBe(true);
+    expect(worthWriting({ unlistedAll: true })).toBe(true);
   });
   it("a refusal on a first fetch writes a note with no rows and the attempt", () => {
     const c = read(write("", run({ offers: outcome({ status: "blocked" }) })).text);
@@ -281,7 +288,7 @@ describe("another store, a damaged note, a foreign one", () => {
 describe("a cut or partial offers result", () => {
   const first = write("", run({ offers: outcome({ products: many(6), week: WEEK }) })).text;
   const NEXT = { from: "2026-12-07", until: "2026-12-13" };
-  const cut = (n: number, over: Partial<StoreRun> = {}) =>
+  const cut = (n: number, over: Partial<ChainRun> = {}) =>
     run({
       today: "2026-12-08",
       stamp: "2026-12-08T09:00",
@@ -332,7 +339,7 @@ describe("a cut or partial offers result", () => {
 
 describe("a market with another region", () => {
   const penny = chainOf("penny")!;
-  const at = (region: string, over: Partial<StoreRun> = {}) =>
+  const at = (region: string, over: Partial<ChainRun> = {}) =>
     run({ chain: penny, market: { chain: "penny", id: "m1", label: "x", region }, ...over });
   const earlier = (): FetchedProduct => ({ ...offer("e1", 1), earlier: 2 });
   it("keeps the regular and earlier rows and the misses, and starts the offers anew", () => {
@@ -361,10 +368,52 @@ describe("a market with another region", () => {
     const fresh = write(a, at("4410", { offers: outcome({ products: many(5), week: WEEK }) }));
     expect(read(fresh.text).header.baseline).toBe(5);
   });
-  it("another market id or another chain still starts again", () => {
-    const a = write("", at("3321", { offers: outcome({ products: many(5), week: WEEK }) })).text;
+  it("another market of the same chain keeps the regular rows, the misses and the unlisted markets too (D1), only the offers go", () => {
+    const first = at("3321", {
+      offers: outcome({ products: [...many(5), earlier()], week: WEEK }),
+      regular: outcome({ products: [regular("1", 1.5, "/p/z1")], misses: ["milch"] }),
+      wanted: [{ key: "milch", name: "Milch" }],
+      unlisted: ["gone9"],
+    });
+    const a = write("", first).text;
     const m2 = run({ chain: penny, market: { chain: "penny", id: "m2", label: "y", region: "3321" } });
-    expect(currentCatalog(a, penny, m2.market)).toBeUndefined();
+    const kept = currentCatalog(a, penny, m2.market);
+    expect(kept?.offers).toEqual([]);
+    expect(kept?.regular.map((r) => r.id).sort()).toEqual(["e-e1", "r-1"]);
+    expect(kept?.header).toMatchObject({
+      misses: [{ key: "milch", day: TODAY }],
+      unlisted: [{ id: "gone9", day: TODAY }],
+      format: "chain",
+    });
+    expect(kept?.header.market).toBeUndefined();
+    const next = read(write(a, { ...m2, today: "2026-12-03" }).text);
+    expect(next.header.market).toBe("m2");
+    expect(next.regular).toHaveLength(2);
+  });
+  it("the regions of the markets stay in the note across runs and a change of market; the run's market is added", () => {
+    const a = write("", at("3321", { offers: outcome({ products: many(5), week: WEEK }) })).text;
+    expect(read(a).header.regions).toEqual([{ id: "m1", region: "3321" }]);
+    const m2 = run({
+      chain: penny,
+      market: { chain: "penny", id: "m2", label: "y", region: "3322", nextRegion: "3323" },
+    });
+    expect(currentCatalog(a, penny, m2.market)?.header.regions).toEqual([{ id: "m1", region: "3321" }]);
+    const b = write(a, { ...m2, offers: outcome({ products: many(5), week: WEEK }) }).text;
+    expect(read(b).header.regions).toEqual([
+      { id: "m1", region: "3321" },
+      { id: "m2", region: "3322", nextRegion: "3323" },
+    ]);
+  });
+  it("Lidl: another market of the same region keeps the offers and the flyer; one of another region starts the flyer anew", () => {
+    const lidl = chainOf("lidl")!;
+    const at901 = run({ chain: lidl, market: { chain: "lidl", id: "DE90001", label: "x", region: "901" } });
+    const a = write("", at901).text;
+    const same = { chain: "lidl" as const, id: "DE90002", label: "y", region: "901" };
+    expect(currentCatalog(a, lidl, same)?.header.market).toBe("DE90001");
+    expect(currentCatalog(a, lidl, { ...same, region: "902" })?.header.market).toBeUndefined();
+  });
+  it("another chain's note starts again", () => {
+    const a = write("", at("3321", { offers: outcome({ products: many(5), week: WEEK }) })).text;
     expect(currentCatalog(a, aldi, null)).toBeUndefined();
   });
 });

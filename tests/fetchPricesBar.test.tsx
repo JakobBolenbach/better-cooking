@@ -15,7 +15,8 @@ import { useGuide } from "./setupHarness";
 const g = useGuide();
 afterEach(() => setLanguage("en"));
 
-const STORES = "# Stores\n\n## Aldi\n- Chain: aldi-nord\n";
+const STORES =
+  "# Stores\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Aldi Nord | Aldi | | | | yes |\n";
 
 function api(
   over: {
@@ -102,7 +103,7 @@ describe("the Fetch prices bar", () => {
     expect(text).toContain("Fetch prices automatically when I open the shopping plan and they are older than 1 day");
     expect(text).toContain("this week's offers when the offer week changed");
     expect(text).toContain("at most once a day, and only when something is due");
-    expect(text).toContain("about 4 MB per store and day");
+    expect(text).toContain("about 4 MB per chain and day");
     click(button("Got it, fetch prices"));
     expect(a.confirm).toHaveBeenCalledWith(true);
   });
@@ -119,7 +120,7 @@ describe("the Fetch prices bar", () => {
       });
     }
   });
-  it("names a store whose market is not in the list and points to the Market line", () => {
+  it("names a chain whose markets are all out of its list and points to Where do you shop?", () => {
     const stores =
       "# Stores\n\n## Penny\n- Chain: penny\n- Market: 555555 · Penny, Weg 9, 50667 Köln\n- Region: 12A-03-45\n";
     const note = formatCatalog(
@@ -129,6 +130,7 @@ describe("the Fetch prices bar", () => {
           market: "555555",
           region: "12A-03-45",
           attempt: { day: "2026-12-01", result: "unlisted" },
+          unlisted: [{ id: "555555", day: "2026-12-01" }],
           sources: [],
           misses: [],
         },
@@ -140,17 +142,19 @@ describe("the Fetch prices bar", () => {
     );
     mount(api(), stores, { penny: note });
     expect(g.root.textContent).toContain(
-      "Penny: market not in the chain's list any more. Remove the store on Stores & prices and write another market in a new “- Market:” line of the Stores note",
+      "Penny: the markets are not in the chain's list any more (looked at again after 7 days, or with “Fetch again”). Search for stores near you under “Where do you shop?” and take one of the chain.",
     );
     expect(g.root.querySelector(".rz-holen-alt")).toBeNull();
     expect(g.root.textContent).not.toContain("out of date");
   });
   it("names a store the automatic fetch is paused for, with the day, while the automatic fetch is on", () => {
-    const stores = "# Stores\n\n## Aldi\n- Chain: aldi-nord\n";
+    const stores =
+      "# Stores\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Aldi Nord | Aldi | | | | yes |\n";
     const aldi = formatCatalog(
       {
         header: {
           chain: "aldi-nord",
+          format: "chain",
           fetched: "2026-12-01T10:00",
           week: { from: "2026-11-30", until: "2026-12-06" },
           attempt: { day: todayIso(), result: "blocked" },
@@ -163,10 +167,10 @@ describe("the Fetch prices bar", () => {
       "Aldi",
       "en",
     );
-    mount(api({ auto: true }), stores, { aldi });
+    mount(api({ auto: true }), stores, { "aldi-nord": aldi });
     expect(g.root.textContent).toContain("Not fetched automatically for now");
-    expect(g.root.textContent).toContain("Aldi (");
-    mount(api({ auto: false }), stores, { aldi });
+    expect(g.root.textContent).toContain("Aldi Nord (");
+    mount(api({ auto: false }), stores, { "aldi-nord": aldi });
     expect(g.root.textContent).not.toContain("Not fetched automatically for now");
   });
   it("an unticked box confirms without the automatic fetch", () => {
@@ -223,7 +227,7 @@ describe("the Fetch prices bar", () => {
   });
   it("says so on the Stores page when no store has a chain, and shows nothing without the hint", () => {
     mount(api(), "# Stores\n\n## Lidl\n");
-    expect(g.root.textContent).toContain("Better Cooking fetches prices for stores with a chain");
+    expect(g.root.textContent).toContain("Better Cooking fetches prices per chain");
     void act(() => render(h(FetchPricesBar, { api: api().api, stores: "# Stores\n\n## Lidl\n" }), g.root));
     expect(g.root.textContent).toBe("");
   });
@@ -248,13 +252,13 @@ regular: 0
 | Product | Price | Seen | Kind | Id |
 | --- | --- | --- | --- | --- |
 `;
-    mount(api(), STORES, { aldi: stale });
+    mount(api(), STORES, { "aldi-nord": stale });
     expect(g.root.textContent).toContain("Offers of 1 Jan–7 Jan · new week since");
   });
 
   describe("the Lidl flyer", () => {
     const LIDL =
-      "# Stores\n\n## Lidl Musterstadt\n- Chain: lidl\n- Market: DE90001 · Lidl, Weg 1, 12345 Musterstadt\n- Region: 901\n";
+      "# Stores\n\n## Lidl\n- Chain: lidl\n- Market: DE90001 · Lidl, Weg 1, 12345 Musterstadt\n- Region: 901\n";
     const FIRST = "Fetch the Lidl flyer";
     const AGAIN = "Read the flyer again";
     /** A tap and the read of the size that follows it. */
@@ -285,7 +289,7 @@ regular: 0
       expect(text).toContain("assets.leaflets.schwarz");
       expect(text).toContain("download button");
       click(button("Yes, download the flyer (83 MB)"));
-      expect(a.run).toHaveBeenCalledWith({ large: "lidl musterstadt" });
+      expect(a.run).toHaveBeenCalledWith({ large: "lidl" });
     });
     it("a flyer that states no size, one over the limit, no flyer and a failed read give no question and no download", async () => {
       const kinds: LargeSize["kind"][] = ["unsized", "tooLarge", "none", "unreadable", "error", "busy"];
@@ -315,7 +319,7 @@ regular: 0
       expect(button("Yes, download the flyer (83 MB)")).toBeUndefined();
     });
     it("names 'up to 2 downloads' in the question when a transfer of today ended without the file", async () => {
-      const a = api({ size: { kind: "size", mb: 75, second: true, store: "lidl musterstadt", slug: "flyer" } });
+      const a = api({ size: { kind: "size", mb: 75, second: true, store: "lidl", slug: "flyer" } });
       mount(a, LIDL);
       await tapAsync(FIRST);
       expect(g.root.textContent).toContain("up to 2 downloads today");
@@ -337,7 +341,7 @@ regular: 0
       click(button(FIRST));
       click(button("Not now"));
       expect(a.cancel).toHaveBeenCalled();
-      answer({ kind: "size", mb: 83, second: false, store: "lidl musterstadt", slug: "flyer" });
+      answer({ kind: "size", mb: 83, second: false, store: "lidl", slug: "flyer" });
       await act(async () => undefined);
       expect(button("Yes, download the flyer (83 MB)")).toBeUndefined();
       expect(button(FIRST)).toBeTruthy();
@@ -352,7 +356,7 @@ regular: 0
       expect(text).toContain("Needs a lot of memory (about 0.5 GB). More reliable on a computer. Use Wi-Fi.");
       expect(a.run).not.toHaveBeenCalled();
       click(button("Yes, download the flyer (83 MB)"));
-      expect(a.run).toHaveBeenCalledWith({ large: "lidl musterstadt" });
+      expect(a.run).toHaveBeenCalledWith({ large: "lidl" });
     });
     it("on a computer the question has no word about memory", async () => {
       const a = api();
@@ -364,7 +368,7 @@ regular: 0
       const a = api({
         state: {
           running: true,
-          stores: [{ id: "lidl", name: "Lidl Musterstadt", step: "flyer", since: Date.now() - 12_000 }],
+          stores: [{ id: "lidl", name: "Lidl", step: "flyer", since: Date.now() - 12_000 }],
           entries: null,
         },
       });
@@ -437,7 +441,7 @@ regular: 0
         expect(a.run).not.toHaveBeenCalled();
         expect(g.root.textContent).toContain("a PDF of 83 MB");
         click(button("Yes, download the flyer (83 MB)"));
-        expect(a.run).toHaveBeenCalledWith({ large: "lidl musterstadt", force: true });
+        expect(a.run).toHaveBeenCalledWith({ large: "lidl", force: true });
       });
       it("never shows two buttons: with a flyer of this week read and not accepted there is no second 70 MB button and no wrong hint", () => {
         mountWith(api(), { tried: `${CURRENT}@lidl@1` });
@@ -452,7 +456,7 @@ regular: 0
         expect(g.root.textContent).not.toContain("read already");
         await tapAsync(FIRST);
         click(button("Yes, download the flyer (83 MB)"));
-        expect(a.run).toHaveBeenCalledWith({ large: "lidl musterstadt" });
+        expect(a.run).toHaveBeenCalledWith({ large: "lidl" });
       });
       it("on the day it was read and not accepted there is no button at all, only the line that a new try is possible tomorrow", () => {
         mountWith(api(), { tried: `${CURRENT}@lidl@1`, attempt: { day: "2026-12-02", result: "ok" } });
@@ -465,5 +469,24 @@ regular: 0
         expect(button("Prospekt neu laden")).toBeTruthy();
       });
     });
+  });
+});
+
+describe("the hint for a chain that cannot be measured", () => {
+  const IDLE = STORES.replace("| yes |", "| auto |");
+  it("asks for the place, never to set the row to yes, and offers the button to the place block when the page has one", () => {
+    const a = api();
+    const onPlace = vi.fn();
+    void act(() => render(h(FetchPricesBar, { api: a.api, stores: IDLE, catalogs: {}, hint: true, onPlace }), g.root));
+    const text = g.root.textContent ?? "";
+    expect(text).toContain("Aldi Nord: no place to measure from is set");
+    expect(text).toContain("Enter your place");
+    expect(text).not.toMatch(/“yes”/);
+    click(button("Enter your place"));
+    expect(onPlace).toHaveBeenCalledTimes(1);
+  });
+  it("without a place block on the page there is no button", () => {
+    mount(api(), IDLE);
+    expect(button("Enter your place")).toBeUndefined();
   });
 });

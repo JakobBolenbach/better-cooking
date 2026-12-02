@@ -41,6 +41,8 @@ export const st: {
   text: string;
   confirmed: boolean;
   fetching: boolean;
+  /** The page gets the price fetcher (an idle one unless `fetching`), so the bar with its hints is on it. */
+  withPrices: boolean;
   geocodeAnswer: GeocodeResult;
   /** When set, the next edits answer this and write nothing (the note changed under the tap). */
   editAnswer: StoresResult | undefined;
@@ -54,6 +56,7 @@ export const st: {
   text: "",
   confirmed: false,
   fetching: false,
+  withPrices: false,
   geocodeAnswer: FOUND,
   editAnswer: undefined,
   searchAnswer: undefined,
@@ -161,7 +164,7 @@ function Page() {
     text: t,
     ui,
     near: wrapped,
-    ...(st.fetching ? { prices } : {}),
+    ...(st.fetching || st.withPrices ? { prices } : {}),
     onEdit: (e: StoresEdit) => {
       edits.push(e);
       if (st.editAnswer) return Promise.resolve(st.editAnswer);
@@ -204,6 +207,7 @@ export const PLACE = '---\nplace: "50667 Köln"\nplace-coordinates: [50.94, 6.96
 afterEach(() => {
   st.confirmed = false;
   st.fetching = false;
+  st.withPrices = false;
   st.geocodeAnswer = FOUND;
   st.editAnswer = undefined;
   st.searchAnswer = undefined;

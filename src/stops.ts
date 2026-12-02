@@ -58,6 +58,9 @@ export interface Stop {
   /** The chain's market id, `osm:node/<n>`, `osm:way/<n>` or `hand:<hash>`; undefined for kind (a). */
   id?: string;
   use: StopUse;
+  /** The selling or offer region of a store section of the beta (`- Region:`, `- Next region:`), read only until the migration; the table has no such column. */
+  region?: string;
+  nextRegion?: string;
 }
 
 export type StopKind = "a" | "b" | "c";
@@ -114,6 +117,13 @@ export function handId(source: LatLng | { address: string }): string {
       : `${source.lat.toFixed(5)},${source.lng.toFixed(5)}`;
   return `hand:${parseInt(fnv1a(text), 36).toString(16).padStart(8, "0")}`;
 }
+
+/**
+ * Is the id the chain's own market id (its id pattern, and no `osm:` or `hand:` id)? Only such an id can be asked of the chain's pages,
+ * so only such a stop can be the market prices are fetched for (ADR 0012 D1); the other ids serve the route.
+ */
+export const ownId = (id: string | undefined, chainId: string | undefined): id is string =>
+  id !== undefined && !OSM_ID.test(id) && !HAND_ID.test(id) && idValid(id, chainId);
 
 /** The key two stops share when they are the same store: the id, qualified by the chain except for `osm:` and `hand:` ids. */
 export const idKey = (chainId: string | undefined, id: string): string =>

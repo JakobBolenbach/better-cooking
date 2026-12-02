@@ -38,6 +38,8 @@ import { mapDe } from "./strings/mapDe";
 import { mapEn } from "./strings/mapEn";
 import { nearDe } from "./strings/nearDe";
 import { nearEn } from "./strings/nearEn";
+import { migrateDe } from "./strings/migrateDe";
+import { migrateEn } from "./strings/migrateEn";
 
 // Strings of larger features live in their own files and are merged here (src/strings/de.ts is over its budget).
 const de = {
@@ -59,6 +61,7 @@ const de = {
   ...fetchDe,
   ...mapDe,
   ...nearDe,
+  ...migrateDe,
 };
 const en: Record<Key, string> = {
   ...baseEn,
@@ -79,6 +82,7 @@ const en: Record<Key, string> = {
   ...fetchEn,
   ...mapEn,
   ...nearEn,
+  ...migrateEn,
 };
 export type Key =
   | BaseKey
@@ -98,7 +102,8 @@ export type Key =
   | keyof typeof cardsDe
   | keyof typeof fetchDe
   | keyof typeof mapDe
-  | keyof typeof nearDe;
+  | keyof typeof nearDe
+  | keyof typeof migrateDe;
 
 export type Lang = "en" | "de";
 

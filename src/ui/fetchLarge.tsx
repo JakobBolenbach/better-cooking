@@ -62,6 +62,7 @@ const WHY: Record<Exclude<LargeSize["kind"], "size" | "spent">, Key> = {
   busy: "fetchLargeSizeBusy",
   current: "fetchLargeCurrent",
   error: "fetchLargeSizeError",
+  migrate: "fetchLargeMigrate",
 };
 const SPENT: Record<Extract<LargeSize, { kind: "spent" }>["why"], Key> = {
   body: "fetchLargeSpentBody",

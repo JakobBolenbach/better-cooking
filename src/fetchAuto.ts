@@ -1,17 +1,18 @@
-// The automatic fetch (issue #238, ADR 0012 "When"): which stores an automatic try may ask when the user opens the shopping plan. At most one
-// try per store and day (the last attempt in the store's note counts, and the day of the last automatic try is kept per device as well, so an
-// unreadable note does not cause a try on every opening), only while something is due, never within 7 days after a refusal or a changed page.
+// The automatic fetch (issue #238, ADR 0012 "When", D14): which chains an automatic try may ask when the user opens the shopping plan. At most one
+// try per chain and day (the last attempt in the chain's note counts, and the day of the last automatic try is kept per device as well, so an
+// unreadable note does not cause a try on every opening), only while something is due, never within 7 days after a refusal or a changed page,
+// and not for a chain that still has a note per store of the beta (until the migration ran).
 // Whether the device is online, the first-run confirmation and the switch are the service's (src/fetchPricesService.ts). Pure, no Obsidian, no
 // clock (today is passed in). Tested in tests/fetchAuto.test.ts.
 
 import type { WantedItem } from "./chains/types";
+import { noteKind } from "./chainNotes";
+import type { ChainTarget } from "./chainUse";
 import { currentCatalog } from "./fetchMerge";
-import { pausedUntil, planStore, targetOf, type PlanOptions } from "./fetchPlan";
-import { isCatalogText, parseCatalog } from "./priceCatalog";
+import { pausedUntil, planStore, type PlanOptions } from "./fetchPlan";
 import type { LocalStore } from "./localStore";
-import type { StoreInfo } from "./storesNote";
 
-/** The days of the last automatic try per store id, as this device keeps them. */
+/** The days of the last automatic try per chain id, as this device keeps them. */
 export type AutoTries = Record<string, string>;
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -37,7 +38,7 @@ export function triesFrom(store: LocalStore | undefined, today: string): AutoTri
   }
 }
 
-/** Records that a store was tried today; a value that cannot be saved is left (the note's last attempt still holds the store for the day). */
+/** Records that a chain was tried today; a value that cannot be saved is left (the note's last attempt still holds the chain for the day). */
 export function markTriedIn(store: LocalStore | undefined, id: string, today: string): void {
   try {
     store?.save({ ...triesFrom(store, today), [id]: today });
@@ -46,22 +47,27 @@ export function markTriedIn(store: LocalStore | undefined, id: string, today: st
   }
 }
 
-/** Why a store is not asked by an automatic try; undefined when it may be. */
-export type AutoSkip = "not-ours" | "unavailable" | "tried" | "attempted" | "paused" | "nothing-due";
+/** Why a chain is not asked by an automatic try; undefined when it may be. */
+export type AutoSkip = "not-ours" | "unavailable" | "migrate" | "tried" | "attempted" | "paused" | "nothing-due";
 
-/** May an automatic try ask this store today, and if not, why. `note` is the text of the store's prices note ("" when there is none). */
+/**
+ * May an automatic try ask this chain today, and if not, why. `note` is the text of the chain's prices note ("" when there is none); `old` are the
+ * chains that still have a note per store of the beta.
+ */
 export function autoSkip(
-  store: StoreInfo,
+  target: ChainTarget,
   note: string,
   items: readonly WantedItem[],
   today: string,
   tries: AutoTries,
   options: PlanOptions = {},
+  old: ReadonlySet<string> = new Set(),
 ): AutoSkip | undefined {
-  const target = targetOf(store);
-  if (target?.kind !== "ready") return "unavailable";
-  if (note.trim() && !parseCatalog(note).ok && !isCatalogText(note)) return "not-ours";
-  if (tries[store.id] === today) return "tried";
+  if (target.status !== "ready" || !target.chain) return "unavailable";
+  const kind = noteKind(note);
+  if (kind === "foreign") return "not-ours";
+  if (kind === "old" || old.has(target.id)) return "migrate";
+  if (tries[target.id] === today) return "tried";
   const catalog = currentCatalog(note, target.chain, target.market);
   const header = catalog?.header;
   if (header?.attempt?.day === today) return "attempted";
@@ -73,16 +79,17 @@ export function autoSkip(
   return plan.offers || plan.wanted.length ? undefined : "nothing-due";
 }
 
-/** The stores of a Stores note with a chain that an automatic try may ask now. */
-export function autoStores(
-  stores: readonly StoreInfo[],
+/** The chains in use that an automatic try may ask now. */
+export function autoChains<T extends ChainTarget>(
+  targets: readonly T[],
   texts: Record<string, string | undefined>,
   items: readonly WantedItem[],
   today: string,
   tries: AutoTries,
   choices: PlanOptions["choices"],
-): StoreInfo[] {
-  return stores.filter(
-    (s) => autoSkip(s, texts[s.id] ?? "", items, today, tries, { choices, store: s.name }) === undefined,
+  old: ReadonlySet<string> = new Set(),
+): T[] {
+  return targets.filter(
+    (t) => autoSkip(t, texts[t.id] ?? "", items, today, tries, { choices, store: t.name }, old) === undefined,
   );
 }

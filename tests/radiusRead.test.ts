@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { FetchFailure, type Market } from "../src/chains/types";
 import { CACHE_MS, RadiusCache, RadiusReader, type ReadContext } from "../src/radiusRead";
 import { TOTAL_BYTES } from "../src/radiusSearch";
-import { chainGet } from "../src/fetchStoreRun";
+import { chainGet } from "../src/fetchChainRun";
 import { createGeoGet } from "../src/geoGet";
 import { CHAINS } from "../src/chains";
 import { searchHosts } from "../src/nearHosts";

@@ -12,8 +12,7 @@
 // Tested in tests/fetchMerge.test.ts.
 
 import type { ChainOutcome, ChainSource, ChainStatus, FetchedProduct, Market, WantedItem } from "./chains/types";
-import { addDays } from "./dates";
-import { daysBetween, defaultWeek, fetchedDay, MISS_DAYS, offersFresh, ROW_KEEP_DAYS } from "./fetchPlan";
+import { daysBetween, defaultWeek, fetchedDay, offersFresh, ROW_KEEP_DAYS } from "./fetchPlan";
 import { countCheck, gaveRows, usableBaseline, type RunEntry } from "./fetchStatus";
 import { packAmount } from "./packText";
 import {
@@ -30,9 +29,10 @@ import {
 } from "./priceCatalog";
 import { readId, readPrice } from "./priceCatalogCells";
 import { catalogId, formatCatalog } from "./priceCatalogWrite";
+import { buildHeader } from "./fetchMergeHeader";
 
-/** What the chain gave for one store in a run; a part that was not due is absent. */
-export interface StoreRun {
+/** What the chain gave in a run (one representative market per chain); a part that was not due is absent. */
+export interface ChainRun {
   chain: ChainSource;
   market: Market | null;
   /** The device's day and the time stamp written as the fetch time ("2026-12-02T14:05"). */
@@ -44,8 +44,12 @@ export interface StoreRun {
   regular?: ChainOutcome;
   /** The items regular prices were asked for. */
   wanted: WantedItem[];
-  /** The market is not in the chain's market list: nothing was fetched, only the attempt is recorded (result `unlisted`). */
-  unlisted?: boolean;
+  /** Markets that turned out not to be in the chain's market list in this run (D14): they are recorded in the note's `unlisted` list with today's day. */
+  unlisted?: string[];
+  /** Markets of that list that the run found again (a forced run checks them): their entry leaves the list. */
+  listed?: string[];
+  /** Every market that qualifies is unlisted: nothing was fetched, only the attempt is recorded (result `unlisted`). */
+  unlistedAll?: boolean;
 }
 
 export interface Merged {
@@ -68,8 +72,8 @@ export function combine(parts: (ChainStatus | undefined)[]): ChainStatus {
 const accepted = gaveRows;
 
 /** Is there anything to write for the run: rows were read, pages are gone (their rows must drop), or the run failed (the attempt is recorded). A cancel or limit with no rows is not. */
-export function worthWriting(r: Pick<StoreRun, "offers" | "regular" | "unlisted">): boolean {
-  if (r.unlisted) return true;
+export function worthWriting(r: Pick<ChainRun, "offers" | "regular" | "unlisted" | "listed" | "unlistedAll">): boolean {
+  if (r.unlistedAll || r.unlisted?.length || r.listed?.length) return true;
   const parts = [r.offers, r.regular].filter((o): o is ChainOutcome => !!o);
   return parts.some(
     (o) =>
@@ -146,16 +150,6 @@ function regularRow(p: FetchedProduct, today: string): RegularRow | undefined {
   };
 }
 
-/** The first and last day of the preview rows, at most 31 days wide (the note's limit); undefined without a preview. */
-function previewWeek(rows: readonly OfferRow[], preview: ReadonlySet<string>, week: DayRange): DayRange | undefined {
-  const own = rows.filter((r) => preview.has(r.id));
-  if (!own.length) return undefined;
-  const from = own.reduce((a, r) => (r.from < a ? r.from : a), own[0].from);
-  const until = own.reduce((a, r) => (r.until > a ? r.until : a), own[0].until);
-  const last = addDays(from, 30);
-  return from > week.until ? { from, until: until > last ? last : until } : undefined;
-}
-
 /** The note as it is now: a readable one, the regular rows that survive in a damaged one of ours (offers are fetched anew), or nothing. */
 export function previousCatalog(before: string): PriceCatalog | undefined {
   if (!before.trim()) return undefined;
@@ -165,33 +159,44 @@ export function previousCatalog(before: string): PriceCatalog | undefined {
   return { header: { chain: "", sources: [], misses: [] }, offers: [], regular: salvageRegular(before) };
 }
 
+/** The headers of the chains' notes by chain id (a note that cannot be read gives none): what `chainTargets` reads the markets and the unlisted markets from. */
+export function headersOf(texts: Record<string, string | undefined>): Record<string, CatalogHeader | undefined> {
+  return Object.fromEntries(Object.entries(texts).map(([id, text]) => [id, previousCatalog(text ?? "")?.header]));
+}
+
 /**
- * The note as the run for this chain and market starts from it: the note of another chain or market is not kept, the run starts again. For
- * the same market with another region (Penny moves a market to another selling region) the regular and earlier rows and the misses stay
- * (they are the only source of Penny's regular prices and grow across weeks), the offers and what belongs to them are dropped.
+ * The note as the run for this chain and market starts from it: the note of another chain is not kept, the run starts again. For another market
+ * of the same chain, or the same market with another region (Penny moves a market to another selling region), the regular and earlier rows and
+ * the misses stay (they are the only source of Penny's regular prices and grow across weeks; ADR 0012 D1), the offers and what belongs to them
+ * are dropped; the list of unlisted markets and of left notes stays with the chain.
  */
 export function currentCatalog(before: string, chain: ChainSource, market: Market | null): PriceCatalog | undefined {
   const old = previousCatalog(before);
   const h = old?.header;
   if (!old || !h?.chain) return old;
-  if (h.chain !== chain.id || (h.market ?? "") !== (market?.id ?? "")) return undefined;
-  if ((h.region ?? "") === (market?.region ?? "")) return old;
-  const { chain: id, market: marketId, attempt, parser, misses } = h;
+  if (h.chain !== chain.id) return undefined;
+  // A chain with one big document (Lidl) has its offers by region: another stop of the same region keeps them (and the flyer id that goes with them).
+  const sameMarket = chain.large !== undefined || (h.market ?? "") === (market?.id ?? "");
+  if (sameMarket && (h.region ?? "") === (market?.region ?? "")) return old;
+  const { chain: id, attempt, parser, misses, unlisted, migratedLeft, regions } = h;
   return {
     header: {
       chain: id,
-      ...(marketId ? { market: marketId } : {}),
+      ...(h.format ? { format: h.format } : {}),
       ...(attempt ? { attempt } : {}),
       sources: [],
       misses,
       ...(parser ? { parser } : {}),
+      ...(unlisted ? { unlisted } : {}),
+      ...(migratedLeft ? { migratedLeft } : {}),
+      ...(regions ? { regions } : {}),
     },
     offers: [],
     regular: old.regular,
   };
 }
 
-function newOffers(r: StoreRun, prev: PriceCatalog | undefined): ChainOutcome | "changed" | undefined {
+function newOffers(r: ChainRun, prev: PriceCatalog | undefined): ChainOutcome | "changed" | undefined {
   const o = r.offers;
   if (!accepted(o)) return undefined;
   // Rows that are all next week's never replace the offers of this week while those are fresh.
@@ -220,7 +225,7 @@ function newOffers(r: StoreRun, prev: PriceCatalog | undefined): ChainOutcome | 
  * not run (fresh offers): fewer rows than 30 % of the regular rows the note held (the page showed only a part of its list), or fewer than
  * MIN_ROWS without such a count, is `changed` and replaces nothing.
  */
-function wholeShrunk(r: StoreRun, prev: PriceCatalog | undefined): boolean {
+function wholeShrunk(r: ChainRun, prev: PriceCatalog | undefined): boolean {
   const o = r.regular;
   if (!o || o.status !== "ok" || o.complete !== true) return false;
   const rows = (prev?.regular ?? []).filter((x) => x.kind === "regular");
@@ -234,15 +239,8 @@ function wholeShrunk(r: StoreRun, prev: PriceCatalog | undefined): boolean {
   return countCheck(o.counted ?? o.products.length, baseline) === "changed";
 }
 
-function mergedMisses(prev: PriceCatalog | undefined, r: StoreRun, today: string): CatalogHeader["misses"] {
-  const asked = new Set(r.wanted.map((w) => w.key));
-  const keep = (prev?.header.misses ?? []).filter((m) => !asked.has(m.key) && daysBetween(m.day, today) <= MISS_DAYS);
-  const fresh = (accepted(r.regular) ? (r.regular.misses ?? []) : []).map((key) => ({ key, day: today }));
-  return [...keep, ...fresh];
-}
-
 /** The regular rows of the note after the run: earlier ones, earlier prices of the new offers, rows of the regular run, 180 days at most. */
-function mergedRegular(prev: PriceCatalog | undefined, r: StoreRun, offers: ChainOutcome | undefined): RegularRow[] {
+function mergedRegular(prev: PriceCatalog | undefined, r: ChainRun, offers: ChainOutcome | undefined): RegularRow[] {
   // Stored pages the chain reports gone (404, 410, delisted, no longer fitting): their rows go, except those of a page refreshed in this run.
   const gone = new Set(accepted(r.regular) ? (r.regular.gone ?? []) : []);
   const whole = accepted(r.regular) && r.regular.status === "ok" && r.regular.complete === true;
@@ -261,7 +259,7 @@ function mergedRegular(prev: PriceCatalog | undefined, r: StoreRun, offers: Chai
 const note = (o: ChainOutcome | undefined): string[] => (o?.note ? [o.note] : []);
 
 /** The note to write for a run, built on `before` (the text in the note now, "" for none), and the line for the summary. */
-export function mergeRun(before: string, run: StoreRun): Merged {
+export function mergeRun(before: string, run: ChainRun): Merged {
   const prev = currentCatalog(before, run.chain, run.market);
   const checked = newOffers(run, prev);
   const shrunk = wholeShrunk(run, prev);
@@ -271,7 +269,7 @@ export function mergeRun(before: string, run: StoreRun): Merged {
   ]);
   // A refusal, a changed page, no connection or an error anywhere in the run: no rows from any part of it.
   const failed = FAILING.includes(status);
-  const r: StoreRun = failed ? { ...run, offers: undefined, regular: undefined, wanted: [] } : run;
+  const r: ChainRun = failed ? { ...run, offers: undefined, regular: undefined, wanted: [] } : run;
   const offers = failed || checked === "changed" ? undefined : checked;
   // Offers that were cut are used but not written as a fetch (no `fetched`): the next tap reads them again.
   const cut = offers?.status === "partial" && run.offersCut === true;
@@ -309,70 +307,20 @@ export function mergeRun(before: string, run: StoreRun): Merged {
       offers: offers && !kept ? written.offers : 0,
       ...(offers && !kept && offers.dropped ? { dropped: offers.dropped } : {}),
       ...flyerEntry(run, status),
+      ...(run.chain.id === "lidl" && run.offers && !/^\d{1,3}$/.test(run.market?.region ?? "")
+        ? { national: true }
+        : {}),
       regular: fetched,
       ...(had && prev?.header.fetched ? { keptDay: fetchedDay(prev.header) } : {}),
     },
   };
 }
 
-/** What the header of the new note is built from: the rows and the week the offers give, and how the run went. */
-interface HeaderInput {
-  rows: readonly OfferRow[];
-  preview: ReadonlySet<string>;
-  week: DayRange;
-  /** The offers were cut: used, but not written as a fetch. */
-  cut: boolean;
-  /** The document is the one the note holds: its offers, preview and dropped count stay. */
-  kept: boolean;
-  status: ChainStatus;
-}
-
-/** The front matter of the note after a run: what the offers set anew, what stays from the old header, and the attempt. */
-function buildHeader(
-  prev: PriceCatalog | undefined,
-  r: StoreRun,
-  run: StoreRun,
-  offers: ChainOutcome | undefined,
-  x: HeaderInput,
-): CatalogHeader {
-  const h = prev?.header ?? emptyHeader();
-  const fresh = offers && !x.kept;
-  return {
-    chain: r.chain.id,
-    ...(r.market ? { market: r.market.id } : {}),
-    ...(r.market?.region ? { region: r.market.region } : {}),
-    ...(offers && !x.cut ? { fetched: r.stamp } : !offers && h.fetched ? { fetched: h.fetched } : {}),
-    ...(offers ? { week: x.week } : h.week ? { week: h.week } : {}),
-    ...(fresh
-      ? optionalRange("preview", previewWeek(x.rows, x.preview, x.week))
-      : h.preview
-        ? { preview: h.preview }
-        : {}),
-    ...(offers?.docId ? { flyer: offers.docId } : !offers && h.flyer ? { flyer: h.flyer } : {}),
-    // A document that was downloaded and read is remembered also when the run failed or the rows were not accepted (the next tap does not load it again).
-    ...(run.offers?.tried ? { tried: run.offers.tried } : h.tried ? { tried: h.tried } : {}),
-    ...(fresh && offers.dropped !== undefined
-      ? { dropped: Math.min(offers.dropped, 9999) }
-      : h.dropped !== undefined && !fresh
-        ? { dropped: h.dropped }
-        : {}),
-    attempt: { day: r.today, result: r.unlisted ? "unlisted" : x.status === "partial" ? "ok" : x.status },
-    ...(h.baseline !== undefined ? { baseline: h.baseline } : {}),
-    sources: fresh ? offers.urls : h.sources,
-    parser: r.chain.parser,
-    misses: mergedMisses(prev, r, r.today),
-  };
-}
-
 /** Why a big document gave no rows, for the line: the chain's own reason, or a flyer that was read and not accepted (`tried`, and the run is `changed`). */
-const flyerEntry = (run: StoreRun, status: ChainStatus): Pick<RunEntry, "flyer"> => {
+const flyerEntry = (run: ChainRun, status: ChainStatus): Pick<RunEntry, "flyer"> => {
   const why = run.offers?.docState ?? (run.offers?.tried && status === "changed" ? "unusable" : undefined);
   return why ? { flyer: why } : {};
 };
-
-const emptyHeader = (): CatalogHeader => ({ chain: "", sources: [], misses: [] });
-const optionalRange = (key: "preview", range: DayRange | undefined): { preview?: DayRange } =>
-  range ? { [key]: range } : {};
 
 /** How many rows of a catalog the note really holds after the writer dropped what does not read back. */
 function counted(c: PriceCatalog): { offers: number; regular: number } {

@@ -8,7 +8,6 @@ import { addDays } from "../src/mealPlan";
 import { withUnitsRows } from "./previewUnits";
 import { nearNote } from "./previewNearNote";
 import { formatCatalog } from "../src/priceCatalogWrite";
-import { storeId } from "../src/storesNote";
 import type { StoresResult } from "../src/ui/storesUi";
 
 /** `noKm`: the example without distances (the plan then ranks by prices and per-store cost). */
@@ -31,7 +30,7 @@ export function previewStores(
   if (near) text = nearNote(lang, near, text);
   return {
     text: () => text,
-    set: (t: string) => void (text = t),
+    set: (next: string) => void (text = next),
     edit: (e: StoresEdit): Promise<StoresResult> => {
       const heading = lang === "de" ? "# Läden\n" : "# Stores\n";
       const r = editStoresNote(text || heading, e, lang);
@@ -65,7 +64,7 @@ export function previewCatalogs(
   if (!on) return {};
   // `ageDays`: the note is that many days old (its offer week and fetch day lie in the past: the stale banner).
   const note = lang === "de" ? fixture.pricesAldi : fixture.pricesAldiEn;
-  return { aldi: datedNote(units ? withUnitsRows(note, lang) : note, addDays(today, -ageDays)) };
+  return { "aldi-nord": datedNote(units ? withUnitsRows(note, lang) : note, addDays(today, -ageDays)) };
 }
 
 /** The id of the flyer of the week that holds `today` (Monday to Saturday), in the shape of Lidl's flyer ids. */
@@ -82,6 +81,7 @@ function flyerIdOf(today: string): string {
 export function lidlReadNote(lang: NoteLang, today: string): Record<string, string> {
   const header = {
     chain: "lidl",
+    format: "chain",
     market: "DE90001",
     region: "901",
     sources: [],
@@ -91,11 +91,7 @@ export function lidlReadNote(lang: NoteLang, today: string): Record<string, stri
     attempt: { day: addDays(today, -1), result: "changed" },
   };
   return {
-    [storeId("Lidl Musterstadt")]: formatCatalog(
-      { header: header as never, offers: [], regular: [] },
-      "Store",
-      lang === "de" ? "de" : "en",
-    ),
+    lidl: formatCatalog({ header: header as never, offers: [], regular: [] }, "Lidl", lang === "de" ? "de" : "en"),
   };
 }
 
@@ -104,18 +100,26 @@ const MARKET_STATES =
   "\n## Penny Köln\n- Chain: penny\n- Market: 555555 · Penny, Weg 9, 50667 Köln\n- Region: 12A-03-45\n" +
   "\n## Penny Nord\n- Chain: penny\n- Market: 555556 · Penny, Weg 7\n- Region: 12A-03-45\n";
 
-/** The notes that go with ?markt=1: Penny Köln has the attempt `unlisted`, Aldi was refused the day before (the automatic fetch is paused). */
+/** The notes that go with ?markt=1: Penny's market 555555 is listed as unlisted (the second market 555556 is tried), Aldi was refused the day before (the automatic fetch is paused). */
 export function marketStateCatalogs(today: string): Record<string, string> {
   const day = addDays(today, -1);
   const note = (name: string, header: object): string =>
-    formatCatalog({ header: { sources: [], misses: [], ...header } as never, offers: [], regular: [] }, name, "en");
+    formatCatalog(
+      { header: { format: "chain", sources: [], misses: [], ...header } as never, offers: [], regular: [] },
+      name,
+      "en",
+    );
   return {
-    [storeId("Penny Köln")]: note("Penny Köln", {
+    penny: note("Penny", {
       chain: "penny",
       market: "555555",
       region: "12A-03-45",
-      attempt: { day, result: "unlisted" },
+      attempt: { day, result: "ok" },
+      unlisted: [
+        { id: "555555", day },
+        { id: "555556", day },
+      ],
     }),
-    aldi: note("Aldi", { chain: "aldi-nord", attempt: { day, result: "blocked" } }),
+    "aldi-nord": note("Aldi Nord", { chain: "aldi-nord", attempt: { day, result: "blocked" } }),
   };
 }

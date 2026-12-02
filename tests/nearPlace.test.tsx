@@ -29,6 +29,20 @@ describe("coming from the plan page", () => {
   });
 });
 
+describe("the price bar on the Stores page", () => {
+  const ROWS =
+    "# Stores\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Aldi Nord | Aldi | | | | auto |\n";
+  it('leads from its hint "Enter your place" to the place field', async () => {
+    st.withPrices = true;
+    await mount(ROWS);
+    const button = [...g.root.querySelectorAll("button")].find((b) => b.textContent === "Enter your place");
+    expect(button).toBeTruthy();
+    expect(g.root.querySelector(".rz-holen-hinweis")?.textContent).toContain("no place to measure from is set");
+    await click(".rz-holen-hinweis button");
+    expect(document.activeElement?.id).toBe("rz-near-ort");
+  });
+});
+
 describe("place", () => {
   it("asks nothing until Look up place; then a candidate is picked and written", async () => {
     await mount("# Stores\n");

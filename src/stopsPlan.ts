@@ -39,6 +39,8 @@ export function legacyStop(s: StoreInfo): Stop | undefined {
     address: cleanText(label, 160),
     ...(valid ? { id } : {}),
     use: valid ? "yes" : "auto",
+    ...(s.region ? { region: s.region } : {}),
+    ...(s.nextRegion ? { nextRegion: s.nextRegion } : {}),
   };
 }
 
