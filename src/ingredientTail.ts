@@ -49,12 +49,14 @@ const TEMPERATURE = /\d+(?:[.,]\d+)?\s*(?:°(?:\s*[CF]\b)?|(?:grad|degrees?)\b(?
 export function split(name: string): { main: string; tail: string; alternatives: string[] } {
   const segments: string[] = [];
   const written = /^(?:er|en|n|e|s)$/u;
-  const noBrackets = name.replace(TEMPERATURE, " ").replace(/\(([^)]*)\)/g, (_m, inner: string) => {
+  let noBrackets = name.replace(TEMPERATURE, " ").replace(/\(([^)]*)\)/g, (_m, inner: string) => {
     // "Ei(er)" is a written plural, not a bracket with a kind.
     if (written.test(inner)) return "";
     segments.push(inner);
     return " ";
   });
+  // "Walnusskerne ersatzweise Haselnusskerne" works like "Walnusskerne, ersatzweise Haselnusskerne": the marker word starts a part of its own.
+  noBrackets = noBrackets.replace(new RegExp(`([^,;\\s])\\s+(?=${markerWords(ALTERNATIVE_WORDS)})`, "giu"), "$1, ");
   // A comma inside a number ("3,5 %") is not a comma tail; every other comma starts a part of its own.
   const i = noBrackets.search(/,(?!\d)/);
   // After a part that offers something else, the comma parts that follow belong to it: "Nudeln, z. B. Penne, Fusilli" has two examples.

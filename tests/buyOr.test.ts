@@ -110,6 +110,23 @@ describe("a marker is meant with punctuation behind it, and holds for the comma 
   });
 });
 
+describe("an alternative marker without a comma", () => {
+  it("buys the first name and offers the second, as with a comma", () => {
+    for (const marker of ["ersatzweise", "alternativ", "wahlweise", "Wahlweise"]) {
+      expect(buyNames(`Walnusskerne ${marker} Haselnusskerne`), marker).toEqual(["Walnusskerne", "Haselnusskerne"]);
+      expect(sameIngredient(`Walnusskerne ${marker} Haselnusskerne`, "Walnusskerne"), marker).toBe(true);
+    }
+    expect(buyNames("Walnusskerne ersatzweise Haselnusskerne")).toEqual(
+      buyNames("Walnusskerne, ersatzweise Haselnusskerne"),
+    );
+    expect(alternativesOf("Walnusskerne ersatzweise Haselnusskerne")).toEqual(["ersatzweise Haselnusskerne"]);
+  });
+  it("keeps a line without a marker and a marker at the start of a bracket", () => {
+    expect(buyNames("Walnusskerne")).toEqual(["Walnusskerne"]);
+    expect(buyNames("Walnusskerne (wahlweise Pinienkerne)")).toEqual(["Walnusskerne", "Pinienkerne"]);
+  });
+});
+
 describe("what a store is asked, and what is remembered", () => {
   it("has at most the main name and one alternative", () => {
     expect(buyNames("Butter oder Margarine (ersatzweise Öl)")).toEqual(["Butter", "Margarine"]);

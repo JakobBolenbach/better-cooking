@@ -94,8 +94,6 @@ const q = (s: string) => g.root.querySelector<HTMLElement>(s);
 beforeEach(() => {
   setLanguage("en");
   tileCalls = [];
-  URL.createObjectURL = () => "blob:test/1";
-  URL.revokeObjectURL = () => undefined;
   vi.stubGlobal(
     "ResizeObserver",
     class {

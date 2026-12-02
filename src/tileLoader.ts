@@ -6,15 +6,15 @@
 //   that is no longer in view is dropped before it is sent;
 // - at most 3 requests at once, each with a timeout; a request that hung past the timeout counts as failed for its tile and frees its slot,
 //   but is still counted as open until it really ends (in the session store, so also for the next map): at most 4 real connections are open, and its
-//   tile is not asked for again meanwhile; an answer that comes late (after the timeout or after dispose) is kept in the store, without a blob address;
-// - only an `image/png` answer is accepted (parameters like `; charset` are ignored), checked against the PNG signature, and the blob is always
-//   made as `image/png`, whatever the server says;
+//   tile is not asked for again meanwhile; an answer that comes late (after the timeout or after dispose) is kept in the store;
+// - only an `image/png` answer is accepted (parameters like `; charset` are ignored), checked against the PNG signature and at most `MAX_TILE_BYTES`, and it is
+//   always shown as `image/png`, whatever the server says;
 // - the answers are kept in memory (a `TileStore`, at most 150 tiles, shared by all maps of a session) as long as `Cache-Control: max-age` or
 //   `Expires` allows; an expired tile is asked for again with `If-None-Match` / `If-Modified-Since` and a 304 renews it;
 // - an answer that says "Access blocked" (an `x-blocked` header, or 403 or 429) is never shown; the store remembers it for an hour and the
 //   loader says "blocked" and stops asking, also after the map is closed and opened again.
-// The picture bytes become a blob address (`URL.createObjectURL`) per loader (per open map) that is revoked when the tile leaves the view's
-// cache and when the loader ends; the bytes themselves stay in the store.
+// The pictures are kept as `data:image/png;base64,` addresses, not as `blob:` addresses: Obsidian copies the visible page into its startup
+// snapshot (a static document with the CSP `img-src app: data:`), where a `blob:` picture is blocked and logs a violation.
 // The transport is injected (the real one is src/tileTransport.ts), so tests and the preview need no network and import no Obsidian. Tests: tests/tileLoader.test.ts.
 
 import type { TileKey } from "./geo";
@@ -28,6 +28,7 @@ import {
   isBlockedAnswer,
   isPngAnswer,
   MAX_CACHED_TILES,
+  MAX_TILE_BYTES,
   maxAgeSeconds,
   sessionTileStore,
   RequestTimeout,
@@ -47,6 +48,7 @@ export {
   isBlockedAnswer,
   isPngAnswer,
   MAX_CACHED_TILES,
+  MAX_TILE_BYTES,
   maxAgeSeconds,
   sessionTileStore,
   type AnswerOutcome,
@@ -112,14 +114,14 @@ export type LoaderState = "ok" | "blocked";
 export interface TileLoader {
   /** Sets the tiles of the view that is open: missing ones are asked for (the first in the list first), queued ones that are not in it are dropped. */
   show(keys: readonly TileKey[]): void;
-  /** The blob address of a tile that is loaded (an expired one is shown until its new picture arrives), else undefined. */
+  /** The `data:` address of the picture of a tile that is loaded (an expired one is shown until its new picture arrives), else undefined. */
   url(k: TileKey): string | undefined;
   /** Called after a tile arrived or the state changed; returns the function that removes the listener. */
   subscribe(fn: () => void): () => void;
   state(): LoaderState;
   /** Tiles of the current view that failed (no connection, error status, timeout); tried again after 30 seconds, by itself up to 3 times in a row. */
   failed(): number;
-  /** Ends the loader: revokes every blob address, drops the queue; a late answer still goes into the store (no blob address, no notice). */
+  /** Ends the loader: drops the queue; a late answer still goes into the store (no notice). */
   dispose(): void;
 }
 
@@ -131,8 +133,6 @@ export interface TileLoaderOptions {
   /** The cache of tile bytes; `sessionTileStore` in the plugin. Without it the loader has a store of its own (tests). */
   store?: TileStore;
   now?: () => number;
-  createUrl?: (blob: Blob) => string;
-  revokeUrl?: (url: string) => void;
   parallel?: number;
   /** Real requests open at once, hung ones included. */
   maxOpen?: number;
@@ -146,13 +146,10 @@ export function createTileLoader(o: TileLoaderOptions): TileLoader {
   const doFetch = o.fetch;
   const store = o.store ?? createTileStore();
   const now = o.now ?? (() => Date.now());
-  const createUrl = o.createUrl ?? ((b: Blob) => URL.createObjectURL(b));
-  const revokeUrl = o.revokeUrl ?? ((u: string) => URL.revokeObjectURL(u));
   const parallel = o.parallel ?? MAX_PARALLEL;
   const maxOpen = o.maxOpen ?? MAX_OPEN_REQUESTS;
   const timeoutMs = o.timeoutMs ?? REQUEST_TIMEOUT_MS;
   const userAgentHeader = userAgent(o.version);
-  const urls = new Map<string, string>(); // blob addresses of this map, in the order of last use
   const failedAt = new Map<string, number>();
   const queue: TileKey[] = [];
   const listeners = new Set<() => void>();
@@ -169,17 +166,11 @@ export function createTileLoader(o: TileLoaderOptions): TileLoader {
     const e = store.tiles.get(id);
     return !!e && (e.expires > now() || e.loadedAt + MIN_RECHECK_MS > now());
   };
-  const dropUrl = (id: string) => {
-    const u = urls.get(id);
-    if (u !== undefined) revokeUrl(u);
-    urls.delete(id);
-  };
   const evict = () => {
     for (const id of [...store.tiles.keys()]) {
       if (store.tiles.size <= store.maxTiles) break;
       if (!visible.has(id)) store.tiles.delete(id);
     }
-    for (const id of [...urls.keys()]) if (!store.tiles.has(id) && !visible.has(id)) dropUrl(id); // its bytes are gone
   };
   function scheduleRetry(): void {
     if (retryTimer !== null || ended || autoRetries >= AUTO_RETRIES) return;
@@ -190,7 +181,7 @@ export function createTileLoader(o: TileLoaderOptions): TileLoader {
     }, RETRY_AFTER_MS);
   }
 
-  /** Puts an answer into the store and updates this loader. A loader that ended only writes the store: no blob address, no listener, no timer. */
+  /** Puts an answer into the store and updates this loader. A loader that ended only writes the store: no listener, no timer. */
   function settle(id: string, r: TileResponse, old: StoredTile | undefined): void {
     const outcome = applyAnswer(store, id, r, old, now());
     if (outcome === "blocked") queue.length = 0;
@@ -201,7 +192,6 @@ export function createTileLoader(o: TileLoaderOptions): TileLoader {
       }
     } else failedAt.delete(id);
     if (outcome === "stored" && !ended) {
-      dropUrl(id); // the next `url` makes the address of the new picture
       autoRetries = 0;
       evict();
     }
@@ -285,14 +275,7 @@ export function createTileLoader(o: TileLoaderOptions): TileLoader {
       place(keys, true);
     },
     url(k) {
-      const id = keyOf(k);
-      const known = urls.get(id);
-      if (known !== undefined) return known;
-      const e = store.tiles.get(id);
-      if (!e) return undefined;
-      const u = createUrl(e.blob);
-      urls.set(id, u);
-      return u;
+      return store.tiles.get(keyOf(k))?.dataUrl;
     },
     subscribe(fn) {
       listeners.add(fn);
@@ -305,8 +288,6 @@ export function createTileLoader(o: TileLoaderOptions): TileLoader {
       queue.length = 0;
       if (retryTimer !== null) window.clearTimeout(retryTimer);
       retryTimer = null;
-      for (const u of urls.values()) revokeUrl(u);
-      urls.clear();
       listeners.clear();
       store.listeners.delete(onStoreChange);
     },

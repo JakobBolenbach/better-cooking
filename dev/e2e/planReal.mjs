@@ -12,6 +12,7 @@ import path from "node:path";
 import { chromium } from "playwright-core";
 import { ensureObsidian, setupVault, startObsidian } from "./obsidian.mjs";
 import { ready, waitForPlugin } from "./shoot.mjs";
+import { isCspViolation, visibleTiles } from "./tileCheck.mjs";
 
 const repo = path.resolve(import.meta.dirname, "..", "..");
 const runDir = path.join(import.meta.dirname, ".run");
@@ -74,6 +75,8 @@ const LINES = de
 const listName = de ? "Einkaufsliste" : "Shopping list";
 fs.writeFileSync(path.join(vault, `${listName}.md`), `# ${listName}\n\n${LINES.map((l) => `- [ ] ${l}`).join("\n")}\n`);
 fs.rmSync(path.join(vault, de ? "Läden.md" : "Stores.md"), { force: true });
+// No fixture price notes: the run starts from a vault that has never fetched a price, so every price below is from the live sites.
+fs.rmSync(path.join(vault, de ? "Preise" : "Prices"), { recursive: true, force: true });
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
 
@@ -95,7 +98,7 @@ try {
     .find((p) => p.url().startsWith("app://obsidian.md"));
   if (!page) throw new Error("no Obsidian window");
   const errors = [];
-  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  page.on("console", (m) => (m.type() === "error" || isCspViolation(m.text())) && errors.push(m.text()));
   await ready(page, lang);
   await waitForPlugin(page, "start");
   await page.setViewportSize({ width: 1400, height: 900 });
@@ -247,8 +250,14 @@ try {
     await shot("6-map");
     const tiles = await view.locator(".rz-map-kacheln img").count();
     const blocked = await view.locator(".rz-map-hinweis").allInnerTexts();
-    console.log(`MAP: ${tiles} tiles shown, notes: ${JSON.stringify(blocked)}`);
+    const real = await visibleTiles(page, VIEW);
+    console.log(`MAP: ${tiles} tiles shown, real and visible: ${real.real}, notes: ${JSON.stringify(blocked)}`);
     plan.mapTiles = tiles;
+    plan.mapRealTiles = real.real;
+    if (real.real === 0) {
+      console.error("FAIL: the map shows no real tile picture");
+      failed++;
+    }
     plan.mapNotes = blocked;
   }
   await page.setViewportSize({ width: 390, height: 844 });
@@ -308,9 +317,13 @@ try {
       2,
     ),
   );
-  // Emulated mobile (Obsidian's own frame, "about:srcdoc") logs blocked blob images of its own as soon as it starts, with no map open: not ours (checked: the 9 tiles of the map load).
-  const bad = errors.filter((e) => !/favicon|DevTools|blob:app:\/\/obsidian\.md.*Content Security Policy/.test(e));
-  failed = bad.length;
+  // Every console error fails the run, a Content-Security-Policy violation too (Obsidian's startup snapshot has `img-src app: data:`: tiles are data: pictures).
+  const bad = errors.filter((e) => !/favicon|DevTools/.test(e));
+  failed += bad.length;
+  if (!("mapRealTiles" in plan)) {
+    console.error("FAIL: the page had no map to check");
+    failed++;
+  }
   for (const e of bad) console.error("console error:", e);
   await browser.close();
 } finally {
