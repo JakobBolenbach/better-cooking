@@ -15,7 +15,7 @@
 // - Obsidian's default User-Agent and no other header, no cookie sent by us, redirects as `requestUrl` follows them: a redirect to another host is NOT checked against the allowlist and its final address is not visible here
 //   (the response object has no URL);
 // - a refusal (401, 403, 429, 503, a challenge page) is `blocked` and never retried with other headers, cookies or addresses.
-// - one binary path (`PriceGet.binary`) for a single big file, Lidl's flyer PDF: `arrayBuffer`, never `.text`; its own size cap (100 MB), timeout (180 s)
+// - one binary path (`PriceGet.binary`) for a single big file (one file per run), Lidl's flyer PDF: `arrayBuffer`, never `.text`; its own size cap (100 MB), timeout (180 s)
 //   and byte budget (one file), the same host allowlist, public-address rule, queue, pause per host and cancel. The bytes are handed to the caller and
 //   never written anywhere by this module (no vault, no cache, no file);
 // `get` resolves for 2xx, 404 and 410 and throws `FetchFailure` otherwise (src/chains/types.ts). The transport and the clock are injectable
@@ -288,8 +288,14 @@ export function createPriceGet(
   };
   const binaryWith = (maxBytes: number): GetBinary => {
     const pool = { max: maxBytes, used: 0 };
+    let files = 0;
     return async (address) => {
-      const run = queue.then(() => request(pool, address, {}, true));
+      // One big file per run and budget: a second request, whatever the first came to, is a limit (the size cap alone would allow two).
+      if (files >= 1) throw new FetchFailure("limit", "one big file per run", address);
+      const run = queue.then(() => {
+        files++;
+        return request(pool, address, {}, true);
+      });
       queue = run.catch(() => undefined);
       const res = await run;
       return { status: res.status, headers: res.headers, bytes: res.bytes, data: res.data ?? new ArrayBuffer(0) };

@@ -26,7 +26,7 @@ import type { LocalStore } from "./localStore";
 import { todayIso } from "./parse";
 import { isCatalogText, parseCatalog } from "./priceCatalog";
 import type { CatalogWrite, PriceCatalogs } from "./priceCatalogService";
-import { OFFER_BUDGET_BYTES, type PriceGet, type Transport } from "./priceFetch";
+import { OFFER_BUDGET_BYTES, type BinaryTransport, type PriceGet, type Transport } from "./priceFetch";
 import { shopItemsFromList } from "./shopPlanItems";
 import { parseProductChoices, type ProductChoice } from "./productChoices";
 import type { StoresEdit } from "./storesEdit";
@@ -46,6 +46,8 @@ export interface FetchHost {
   confirmedRegions?: RegionConfirmations;
   /** The transport of the requests; the real one (`requestUrl`) when absent. */
   transport?: Transport;
+  /** The transport of the one big binary download (Lidl's flyer); `requestUrl` when absent. */
+  binaryTransport?: BinaryTransport;
   /** Reads the text of a PDF (Lidl's flyer); Obsidian's pdf.js (src/pdfText.ts) when absent. */
   pdf?: PdfReader;
   /** Shared with the store search: only one of the two sends requests at a time. */
@@ -257,7 +259,7 @@ export class PriceFetcher implements PricesApi {
   private getOf(chain: ChainSource, ctx: RunContext): PriceGet {
     let get = ctx.gets.get(chain.id);
     if (!get) {
-      get = chainGet(chain, this.host.transport, this.gate.pace);
+      get = chainGet(chain, this.host.transport, this.gate.pace, this.host.binaryTransport);
       ctx.gets.set(chain.id, get);
       if (this.cancelled) get.cancel();
     }

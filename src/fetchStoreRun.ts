@@ -24,7 +24,14 @@ import type { HostPace } from "./hostPace";
 import { failedOutcome, gaveRows } from "./fetchStatus";
 import type { StorePlan } from "./fetchPlan";
 import type { StoreRun } from "./fetchMerge";
-import { OFFER_BUDGET_BYTES, REGULAR_BUDGET_BYTES, createPriceGet, type PriceGet, type Transport } from "./priceFetch";
+import {
+  OFFER_BUDGET_BYTES,
+  REGULAR_BUDGET_BYTES,
+  createPriceGet,
+  type BinaryTransport,
+  type PriceGet,
+  type Transport,
+} from "./priceFetch";
 
 export interface RunOptions {
   today: string;
@@ -84,10 +91,19 @@ function extrasOf(chain: ChainSource, get: PriceGet, mark: { cut: boolean }, opt
 }
 
 /** The guarded fetch of one chain for one run: made once, then given to every store of the chain. */
-export const chainGet = (chain: ChainSource, transport?: Transport, pace?: HostPace): PriceGet =>
+export const chainGet = (
+  chain: ChainSource,
+  transport?: Transport,
+  pace?: HostPace,
+  binaryTransport?: BinaryTransport,
+): PriceGet =>
   createPriceGet(
     { hosts: chain.hosts, maxBytes: OFFER_BUDGET_BYTES },
-    { ...(transport ? { transport } : {}), ...(pace ? { pace } : {}) },
+    {
+      ...(transport ? { transport } : {}),
+      ...(pace ? { pace } : {}),
+      ...(binaryTransport ? { binaryTransport } : {}),
+    },
   );
 
 // A chain with one big document (Lidl's flyer) reads it once per region and run, whichever stores of the region there are.

@@ -126,4 +126,57 @@ regular: 0
     mount(api(), STORES, { aldi: stale });
     expect(g.root.textContent).toContain("Offers of 1 Jan–7 Jan · new week since");
   });
+
+  describe("the Lidl flyer", () => {
+    const LIDL =
+      "# Stores\n\n## Lidl Singen\n- Chain: lidl\n- Market: DE90001 · Lidl, Weg 1, 78224 Singen\n- Region: 5\n";
+    it("has a button of its own that names the size; the normal button is not there for it", () => {
+      const a = api();
+      mount(a, LIDL);
+      expect(button("Fetch the Lidl flyer (about 70 MB)")).toBeTruthy();
+      expect(button("Fetch prices")).toBeUndefined();
+      expect(g.root.textContent).toContain("never by itself");
+      expect(g.root.textContent).not.toContain("still need a market");
+    });
+    it("asks before the download, with the size, that nothing is stored and what is sent, and runs only after the yes", () => {
+      const a = api();
+      mount(a, LIDL);
+      click(button("Fetch the Lidl flyer (about 70 MB)"));
+      expect(a.run).not.toHaveBeenCalled();
+      const text = g.root.textContent ?? "";
+      expect(text).toContain("about 70 MB");
+      expect(text).toContain("not stored anywhere");
+      expect(text).toContain("www.lidl.de");
+      expect(text).toContain("assets.leaflets.schwarz");
+      expect(text).toContain("download button");
+      click(button("Yes, download the flyer (70 MB)"));
+      expect(a.run).toHaveBeenCalledWith({ large: true });
+    });
+    it("'Not now' downloads nothing", () => {
+      const a = api();
+      mount(a, LIDL);
+      click(button("Fetch the Lidl flyer (about 70 MB)"));
+      click(button("Not now"));
+      expect(a.run).not.toHaveBeenCalled();
+      expect(button("Fetch the Lidl flyer (about 70 MB)")).toBeTruthy();
+    });
+    it("shows the download and the seconds while it runs", () => {
+      const a = api({
+        state: {
+          running: true,
+          stores: [{ id: "lidl", name: "Lidl Singen", step: "flyer", since: Date.now() - 12_000 }],
+          entries: null,
+        },
+      });
+      mount(a, LIDL);
+      expect(g.root.textContent).toContain("downloading the flyer");
+      expect(g.root.textContent).toMatch(/1[2-3] s/);
+    });
+    it("is in German too", () => {
+      setLanguage("de");
+      const a = api();
+      mount(a, LIDL);
+      expect(button("Lidl-Prospekt holen (ca. 70 MB)")).toBeTruthy();
+    });
+  });
 });
