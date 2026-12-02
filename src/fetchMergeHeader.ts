@@ -76,6 +76,8 @@ export function buildHeader(
   return {
     chain: r.chain.id,
     format: "chain",
+    // A note that holds nothing from a fetch of the chain proper stays the reference note a reference run made; any other run removes the mark.
+    ...(run.reference && (!prev || prev.header.reference) ? { reference: true as const } : {}),
     ...(r.market ? { market: r.market.id } : {}),
     ...(r.market?.region ? { region: r.market.region } : {}),
     ...(r.market?.nextRegion ? { nextRegion: r.market.nextRegion } : {}),

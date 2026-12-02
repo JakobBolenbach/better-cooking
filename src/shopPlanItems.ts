@@ -112,6 +112,8 @@ export interface FetchedNotes {
   searches?: Record<string, SearchState | undefined>;
   /** The record the device keeps (src/searchState.ts); it counts only for the place and radius of the Stores note. */
   searchRecord?: unknown;
+  /** Leaves out the reference sources (src/shopReference.ts): for a caller that only asks which items no candidate prices. */
+  withoutReference?: boolean;
 }
 
 /**
@@ -150,7 +152,7 @@ export function planInput(listText: string, storesText: string, notes?: FetchedN
     keyer,
     storesText,
     plannerData(note),
-    { headers, searches },
+    { headers, searches, ...(notes ? { today: notes.today } : {}) },
   );
   const items = shopItemsFromList(listText);
   const choices = keyChoices(parseProductChoices(storesText), keyer);
@@ -184,15 +186,16 @@ export function planInput(listText: string, storesText: string, notes?: FetchedN
     ...(home ? { home } : {}),
     ...(homeText ? { homeText } : {}),
     searchFailed,
-    reference: has
-      ? referenceSources({
-          items,
-          catalogs: notes.catalogs,
-          choices,
-          today: notes.today,
-          includeAppOnly: notes.includeAppOnly,
-        })
-      : [],
+    reference:
+      has && !notes.withoutReference
+        ? referenceSources({
+            items,
+            catalogs: notes.catalogs,
+            choices,
+            today: notes.today,
+            includeAppOnly: notes.includeAppOnly,
+          })
+        : [],
   };
 }
 

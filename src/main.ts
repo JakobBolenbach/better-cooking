@@ -86,6 +86,7 @@ export default class BetterCookingPlugin extends Plugin {
     gate: this.gate,
     reference: () => this.settings.shopReference,
     shopSettings: () => shopSettingsOf(this.settings),
+    searchRecord: () => this.searchState.load(),
     mobile: Platform.isMobile,
   });
   /** The answer of the last radius search per chain, kept on this device for the plan (src/searchState.ts). */

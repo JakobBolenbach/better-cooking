@@ -151,6 +151,14 @@ describe("a run", () => {
     // nothing of the place or of the list goes out except the product pages' own addresses
     expect(r.asked.join(" ")).not.toMatch(/Musterstadt|50667|Milch/);
   });
+  it("marks the note it creates as a note of the reference fetch (it carries no candidacy for the plan)", async () => {
+    const r = setup({ reference: true });
+    await r.fetcher.run();
+    const text = r.texts.get("Prices/Aldi Nord.md") ?? "";
+    expect(text).toContain("reference: true");
+    const read = parseCatalog(text);
+    expect(read.ok && read.catalog.header.reference).toBe(true);
+  });
   it("does not ask Aldi Nord when the setting is off", async () => {
     const r = setup({ reference: false });
     await r.fetcher.run();
@@ -159,14 +167,25 @@ describe("a run", () => {
   });
   it("does not ask Aldi Nord when the setting is on but this device never ticked the box (also not in an automatic try), and asks for the box", async () => {
     const r = setup({ reference: true, ticked: false });
-    expect(r.fetcher.referenceAsk()).toBe(true);
+    expect(r.fetcher.referenceAsk(STORES)).toBe(true);
     await r.fetcher.run();
     await r.fetcher.auto();
     expect(r.asked).toEqual([]);
     r.fetcher.confirmReference(true);
-    expect(r.fetcher.referenceAsk()).toBe(false);
+    expect(r.fetcher.referenceAsk(STORES)).toBe(false);
     await r.fetcher.run();
     expect(r.asked.length).toBeGreaterThan(0);
+  });
+  it("asks for the box only when the run would ask Aldi Nord as a reference chain: not when a store of Aldi Nord is in use, whatever the setting says", () => {
+    const own = STORES.replace(
+      "| Penny | Penny Nord |",
+      "| Aldi Nord | Aldi Nord Nord | | 50.94500, 6.96000 | 200001 | auto |\n| Penny | Penny Nord |",
+    );
+    const r = setup({ reference: true, ticked: false, stores: own });
+    expect(r.fetcher.chainsInUse(own).some((c) => c.reference)).toBe(false);
+    expect(r.fetcher.referenceAsk(own)).toBe(false);
+    expect(setup({ reference: true, ticked: false }).fetcher.referenceAsk(own)).toBe(false);
+    expect(setup({ reference: false, ticked: false }).fetcher.referenceAsk(STORES)).toBe(false);
   });
   it("asks only for what no chain of the plan prices after the chains of the same run (first run, no notes yet)", async () => {
     // Penny answers 404 here, so after its run Milch is priced by the price book row and the rest is missing: Milch is never asked.

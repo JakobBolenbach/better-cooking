@@ -137,6 +137,8 @@ export interface PlanView {
   searchFailed: string[];
   /** Stores of the plan that are not on the route (tour mode; named even when no store has a position and so there is no route). */
   offRoute: string[];
+  /** Those of `offRoute` that have a hand `- Distance:` line: their way there and back is counted (src/shopTour.ts), the note says so. */
+  offRouteHand: string[];
   /** The tour of the plan with its legs, the map's stops and the link's stops; null without a place or without a store with a position (src/shopPlanRoute.ts). */
   route: RouteView | null;
   /** Reference prices for the items no chain of the plan prices (D9); null when there are none. */
@@ -368,6 +370,9 @@ export function planView(result: ShopResult, input: PlanInput, req: ViewRequest)
     })),
     route,
     offRoute: result.offRoute,
+    offRouteHand: result.offRoute.filter((name) =>
+      input.stores.some((x) => x.name === name && typeof x.km === "number" && Number.isFinite(x.km) && x.km >= 0),
+    ),
     reference: refLines.length
       ? {
           items: refLines.map((r) => ({ chain: r.chain, line: lineView(r.line, r.chain, input) })),

@@ -70,6 +70,8 @@ export interface FetchHost {
   reference?: () => boolean;
   /** The plan's settings (maximum of stores, cost, app prices): the set of items without a price is the one the plan page shows. Unset: the defaults. */
   shopSettings?: () => ShopSettings;
+  /** The record of the last store searches kept on this device (src/searchState.ts): the items asked for as reference are those the plan page lacks with the same candidates. Unset: none. */
+  searchRecord?: () => unknown;
   /** The device is a phone or tablet (Platform.isMobile): the question before the Lidl flyer adds a word about memory. */
   mobile?: boolean;
 }
@@ -185,7 +187,10 @@ export class PriceFetcher implements PricesApi {
   confirmed = (): boolean => this.device.confirmed();
   confirm = (auto = false, reference = false): void => this.device.confirm(auto, reference);
   /** The setting "Fetch reference prices" is on and this device has not ticked the box for it yet: the notice asks (ADR 0012 D9). */
-  referenceAsk = (): boolean => this.host.reference?.() === true && !this.device.referenceOk();
+  referenceAsk = (storesText: string): boolean =>
+    this.host.reference?.() === true &&
+    !this.device.referenceOk() &&
+    this.chainsInUse(storesText).some((c) => c.reference === true);
   /** The reference fetch may run: the setting is on and this device ticked the separate box. */
   private referenceAllowed = (): boolean => this.host.reference?.() === true && this.device.referenceOk();
   confirmReference = (on: boolean): void => this.device.setReference(on);
@@ -325,7 +330,7 @@ export class PriceFetcher implements PricesApi {
       this.host.shoppingText(),
       this.host.catalogs.readTexts(),
     ]);
-    return referenceItems(shopping, storesText, texts, day, this.host.shopSettings?.());
+    return referenceItems(shopping, storesText, texts, day, this.host.shopSettings?.(), this.host.searchRecord?.());
   }
 
   /**
@@ -353,7 +358,9 @@ export class PriceFetcher implements PricesApi {
     // The reference target (ADR 0012 D9): Aldi Nord's regular prices for the items no chain of the plan prices, only when the setting is on and never in a run of the big download.
     const ref = request.large === undefined ? referenceTarget(this.referenceAllowed(), targets) : undefined;
     // What the plan lacks before the run: it only decides whether the reference target takes part; the items it asks for are worked out after the chains (`wantedAfter`).
-    const referenceWanted = ref ? referenceItems(shopping, storesText, texts, day, this.host.shopSettings?.()) : [];
+    const referenceWanted = ref
+      ? referenceItems(shopping, storesText, texts, day, this.host.shopSettings?.(), this.host.searchRecord?.())
+      : [];
     if (ref && referenceWanted.length) targets = [...targets, ref];
     if (request.auto) {
       const tries = triesFrom(this.host.autoTries, day);

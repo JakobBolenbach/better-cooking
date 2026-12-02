@@ -8,6 +8,7 @@
 import type { ChainKeyer, ChainRef } from "./chainKeys";
 import { chooseStop, regionExcludes, type SearchState } from "./chainCandidates";
 import { chainOf } from "./chains";
+import { addDays } from "./dates";
 import { ROAD_FACTOR } from "./geoRoute";
 import type { LatLng } from "./geo";
 import type { CatalogHeader } from "./priceCatalog";
@@ -42,12 +43,33 @@ export interface ChainPlanData {
 export interface CandidateContext {
   headers?: Readonly<Record<string, CatalogHeader | undefined>>;
   searches?: Readonly<Record<string, SearchState | undefined>>;
+  /** Today's day: a note of a chain with no stop in use carries rule (3) only for `NOTE_DAYS` days after its last fetch; without it the age is not checked. */
+  today?: string;
+}
+
+/** How long a note of a chain without any used stop keeps the chain a candidate by rule (3): the plugin never fetches for such a chain, so the note only gets older. */
+export const NOTE_DAYS = 14;
+
+/**
+ * Does the chain's note carry candidacy by rule (3): it is a note of a fetch of the chain proper (not the reference fetch's, which says nothing about a store near
+ * the user) and, when today is known, the last fetch is at most `NOTE_DAYS` old.
+ */
+export function carriesCandidacy(h: CatalogHeader | undefined, today?: string): boolean {
+  if (!h || h.reference) return false;
+  const day = h.fetched?.slice(0, 10);
+  return today === undefined || (!!day && addDays(day, NOTE_DAYS) >= today);
 }
 
 /** Is the chain out for the plan: it has stops and none of them is used. */
 const outOfUse = (keyer: ChainKeyer, ref: ChainRef): boolean => {
   const c = keyer.chains.get(ref.id);
   return !!c && c.used === 0;
+};
+
+/** Did the user switch the chain off: it has a stop set to `no` and none in use. An explicit choice is not undone by a search that failed (D8). */
+const switchedOff = (keyer: ChainKeyer, ref: ChainRef): boolean => {
+  const c = keyer.chains.get(ref.id);
+  return !!c && c.used === 0 && c.denied > 0;
 };
 
 /** The used stops of each chain by chain id, in table order. */
@@ -146,14 +168,17 @@ export function chainPlanData(
     // Candidate rule (3): a chain whose stops are all out of use, or that has none, stays when its search could not run (`failed`, which includes an incomplete one that
     // found nothing) and the region rule does not exclude it; a search that ran completely and found nothing, or the region rule, drops it.
     const state = ctx.searches?.[ref.id];
-    const kept = state === "failed" && !regionExcludes(ref.id, place);
+    const kept = state === "failed" && !regionExcludes(ref.id, place) && !switchedOff(keyer, ref);
     if (outOfUse(keyer, ref) && !kept) continue;
     if (!keyer.chains.has(ref.id) && (state === "none" || regionExcludes(ref.id, place))) continue;
     if (s.km !== undefined) km.set(ref.id, Math.min(km.get(ref.id) ?? Infinity, s.km));
     add(ref);
   }
   const failedWithPrices = (id: string): boolean =>
-    ctx.searches?.[id] === "failed" && !!ctx.headers?.[id] && !regionExcludes(id, place);
+    ctx.searches?.[id] === "failed" &&
+    carriesCandidacy(ctx.headers?.[id], ctx.today) &&
+    !regionExcludes(id, place) &&
+    !switchedOff(keyer, { id, name: id });
   for (const [, c] of keyer.chains) if (c.used > 0 || failedWithPrices(c.id)) add(c);
   // Rule (3) for a chain with a fetched note and neither a stop nor a price-book row: Aldi Süd always (OpenStreetMap is best effort), any chain whose search failed.
   const failed: string[] = [];
@@ -161,6 +186,7 @@ export function chainPlanData(
     const built = chainOf(id);
     if (!built || chains.has(candidateId(built)) || keyer.chains.has(built.id)) continue;
     const state = ctx.searches?.[built.id];
+    if (!carriesCandidacy(ctx.headers?.[id], ctx.today)) continue;
     if (state !== "failed" && !(built.id === "aldi-sued" && state !== "none")) continue;
     if (regionExcludes(built.id, place)) failed.push(built.name);
     else add({ id: built.id, name: built.name, chain: built });
@@ -169,7 +195,8 @@ export function chainPlanData(
   // A failed search of a chain that ends up no candidate (no prices known, or the region rule) is named, so the plan never drops it silently.
   for (const [id, state] of Object.entries(ctx.searches ?? {})) {
     const built = state === "failed" ? chainOf(id) : undefined;
-    if (built && !chains.has(candidateId(built)) && !failed.includes(built.name)) failed.push(built.name);
+    if (built && !chains.has(candidateId(built)) && !failed.includes(built.name) && !switchedOff(keyer, built))
+      failed.push(built.name);
   }
   const { rowMap, prices } = chainPrices(note, keyer);
   return {

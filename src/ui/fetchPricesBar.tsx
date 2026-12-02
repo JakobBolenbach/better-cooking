@@ -173,7 +173,8 @@ export function FetchPricesBar(p: {
     api.setAuto(on);
     again((n) => n + 1);
   };
-  const tap = (force: boolean) => (api.confirmed() && !api.referenceAsk?.() ? start(force) : setAsking({ force }));
+  const tap = (force: boolean) =>
+    api.confirmed() && !api.referenceAsk?.(p.stores) ? start(force) : setAsking({ force });
   if (state.running) return <Progress api={api} />;
   const idle = (model.idle.length > 0 || model.idleRows.length > 0) && (
     <>

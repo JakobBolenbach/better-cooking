@@ -40,6 +40,7 @@ function api(
   let auto = over.auto ?? false;
   const confirm = vi.fn((on?: boolean, _ref?: boolean) => void ((confirmed = true), (auto = on === true)));
   const confirmReference = vi.fn();
+  const askedWith: string[] = [];
   const setAuto = vi.fn((on: boolean) => void (auto = on));
   const largeSize = vi.fn(
     async (store: string): Promise<LargeSize> =>
@@ -55,7 +56,7 @@ function api(
     confirmed: () => confirmed,
     confirm,
     confirmReference,
-    referenceAsk: () => over.referenceAsk === true,
+    referenceAsk: (stores: string) => (askedWith.push(stores), over.referenceAsk === true),
     autoOn: () => confirmed && auto,
     autoStored: () => over.stored,
     setAuto,
@@ -65,7 +66,7 @@ function api(
         ? [{ name: "Aldi Nord", hosts: ["www.aldi-nord.de"], reference: true as const }]
         : [{ name: "Aldi Nord", hosts: ["www.aldi-nord.de"] }],
   };
-  return { api, run, cancel, confirm, confirmReference, setAuto, largeSize };
+  return { api, run, cancel, confirm, confirmReference, setAuto, largeSize, askedWith };
 }
 type Fake = ReturnType<typeof api>;
 const mount = (a: Fake, stores = STORES, catalogs: Record<string, string> = {}) =>
@@ -157,6 +158,14 @@ describe("the Fetch prices bar", () => {
     click(button("Got it, fetch prices"));
     expect(a.confirmReference).toHaveBeenCalledWith(true);
     expect(a.confirm).not.toHaveBeenCalled();
+    expect(a.run).toHaveBeenCalledWith({ force: false });
+  });
+  it("asks the service with the Stores note: a store of Aldi Nord in use (no reference chain) runs at once", () => {
+    const a = api({ confirmed: true, reference: false, referenceAsk: false });
+    mount(a);
+    click(button("Fetch prices"));
+    expect(a.askedWith).toEqual([STORES]);
+    expect(g.root.querySelector("[data-reference-box]")).toBeNull();
     expect(a.run).toHaveBeenCalledWith({ force: false });
   });
   it("a confirmed device with the answer already given runs at once", () => {

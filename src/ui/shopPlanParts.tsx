@@ -161,7 +161,7 @@ function StoreSection({ store, onChoice }: { store: StoreView; onChoice?: OnChoi
           {[store.stop.name, store.stop.address, store.leg ? legText(store.leg) : ""].filter(Boolean).join(" · ")}
         </p>
       )}
-      {store.priceMarket && (
+      {store.priceMarket && store.stop && (
         <p class="rz-leise rz-sp-halt">{tr("shopPlanMarketNote", { market: store.priceMarket })}</p>
       )}
       {store.offRoute && <p class="rz-leise rz-sp-halt">{tr("shopRouteOffMark")}</p>}
@@ -296,6 +296,16 @@ function detourText(h: HintView, mode: PlanMode): string {
     .join(" ");
 }
 
+/** The stores not on the route: those with a hand distance have their drive counted, the others not. */
+function offRouteNotes(view: PlanView): string[] {
+  const hand = new Set(view.offRouteHand);
+  const plain = view.offRoute.filter((n) => !hand.has(n));
+  return [
+    plain.length ? tr("shopRouteOff", { stores: plain.join(", ") }) : "",
+    hand.size ? tr("shopRouteOffHand", { stores: view.offRoute.filter((n) => hand.has(n)).join(", ") }) : "",
+  ];
+}
+
 /** Detours, what one more store brings, stores left out, stores without prices and a date that is not valid. */
 export function Notes({ view, mode }: { view: PlanView; mode: PlanMode }) {
   const lines = [
@@ -306,7 +316,7 @@ export function Notes({ view, mode }: { view: PlanView; mode: PlanMode }) {
     view.coversMissing > 0 ? tr("shopPlanMoreCovers", { n: view.coversMissing }) : "",
     view.leftOut.length ? tr("shopPlanLeftOut", { n: MAX_CANDIDATES, stores: view.leftOut.join(", ") }) : "",
     view.noPrices.length ? tr("shopPlanNoPrices", { stores: view.noPrices.join(", ") }) : "",
-    view.offRoute.length ? tr("shopRouteOff", { stores: view.offRoute.join(", ") }) : "",
+    ...offRouteNotes(view),
     view.invalidToday ? tr("shopPlanBadToday") : "",
     view.damaged.length ? tr("shopPlanDamaged", { stores: view.damaged.join(", ") }) : "",
     view.searchFailed.length ? tr("shopPlanSearchFailed", { stores: view.searchFailed.join(", ") }) : "",

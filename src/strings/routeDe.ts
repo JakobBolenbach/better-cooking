@@ -11,6 +11,8 @@ export const routeDe = {
   shopRouteCut: "Link mit den ersten {used} von {total} Stationen",
   shopRouteOff:
     "{stores}: keine Position bekannt, nicht auf der Route. Die Fahrt dorthin ist nicht eingerechnet. Leg unter „Läden & Preise“ eine Filiale mit Adresse an.",
+  shopRouteOffHand:
+    "{stores}: keine Position bekannt, nicht auf der Route. Die Fahrt dorthin ist mit deiner Entfernungsangabe (hin und zurück) eingerechnet.",
   shopPlanMarketNote: "Preise von {market}, die Route führt zu dieser Filiale. Angebote können dort abweichen.",
   shopPlanSearchFailed:
     "{stores}: Suche fehlgeschlagen, hier nicht geplant. Such unter „Läden & Preise“ noch einmal oder trag eine Filiale ein.",

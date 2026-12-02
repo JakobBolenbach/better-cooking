@@ -125,7 +125,7 @@ export class RadiusSearcher {
     try {
       store.save(recordSearch(store.load(), home, radius, reports, todayIso()));
     } catch {
-      /* the planner then treats the search as one that could not run */
+      /* nothing is kept: the plan then has no answer for these chains (a chain with no stop is none, Aldi Süd stays a candidate) */
     }
   }
 

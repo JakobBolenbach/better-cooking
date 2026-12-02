@@ -144,7 +144,11 @@ export async function fetchChain(d: StepDeps, target: ChainTarget, note: string,
       ...(chain.large ? { ledger: ledgerOver(d.host.largeTries, today) } : {}),
       onStep: (step) => d.step(target.id, step),
     });
-    return await commitChain(d, target, note, { ...run, ...seen });
+    return await commitChain(d, target, note, {
+      ...run,
+      ...seen,
+      ...(target.reference ? { reference: true as const } : {}),
+    });
   } catch {
     return { name: target.name, outcome: { status: "error", products: [], urls: [] }, offers: 0, regular: 0 };
   }

@@ -1,11 +1,13 @@
 // Which chains are plan candidates and where each one goes (issue #337, ADR 0012 D8). The one candidate rule: a chain with prices is a candidate when (1) it has a
 // used stop with a position within the radius, or (2) it has a stop the user set to `yes` (with or without a position), or (3) its store search could not run,
 // failed or was incomplete and the region rule of D5 does not exclude it. A chain whose search ran completely and found no store in the radius is none (unless
-// (2)), and a chain whose stops are all `no`, or `auto` outside the radius, is none either. An `auto` stop without a position never makes a chain a candidate
+// (2)), and a chain whose stops are all `no` is none (so is one with `auto` stops all outside the radius, unless (3)). An `auto` stop without a position never makes a chain a candidate
 // (src/chainUse.ts `isUsed`). Each chain chooses its stop before the set search: the used stop with the shortest round trip from home, at a tie the stop of the
-// price market (D1), stops without a position by table order; a candidate without a position is "not on the route". Whether a search ran completely is not
-// kept in the notes yet: `searches` is what the caller knows (`none`: ran completely, found nothing); without it a chain with no stop at all counts as
-// "could not run". Pure, no Obsidian. Tested in tests/chainCandidates.test.ts.
+// price market (D1), stops without a position by table order; a candidate without a position is "not on the route". Rule (3) reads the stored answer of the
+// last search (src/searchState.ts: `none` ran completely and found nothing, `failed` could not run, failed or was incomplete); without an answer a chain
+// with no stop is none, except Aldi Süd (found only through OpenStreetMap, best effort). Rule (3) also needs a note of a fetch of the chain proper that is
+// not older than 14 days (a chain with no used stop is never fetched), never one of the reference fetch alone, and never a chain the user switched off.
+// Pure, no Obsidian. Tested in tests/chainCandidates.test.ts.
 
 import type { LatLng } from "./geo";
 import { aldiRegion } from "./chains/aldiRegion";

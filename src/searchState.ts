@@ -28,7 +28,7 @@ export function stateOf(r: Pick<ChainReport, "status" | "incomplete">): SearchSt
   return undefined;
 }
 
-/** The record after a search: the chains it searched replace their old state, the others keep it while the place and radius are the same. */
+/** The record after a search: the chains it searched replace their old state (a `failed` keeps an earlier `none`), the others keep it while the place and radius are the same. */
 export function recordSearch(
   prev: unknown,
   home: LatLng,
@@ -42,6 +42,8 @@ export function recordSearch(
   for (const r of reports) {
     if (r.status === "notSearchable") continue;
     const s = stateOf(r);
+    // A search that failed does not undo what an earlier one of the same place and radius read completely: the list showed no store in the radius (D5, D8).
+    if (s === "failed" && chains[r.id] === "none") continue;
     if (s) chains[r.id] = s;
     else delete chains[r.id];
   }
