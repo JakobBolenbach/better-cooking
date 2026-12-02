@@ -10,7 +10,7 @@ import type { NoteLang } from "./noteFormat";
 import { ingredientName, splitQuantity } from "./quantities";
 import { likeness } from "./similar";
 import { nameKey, type Hit } from "./stepFilter";
-import type { IngredientGroup, Step, StepRef } from "./types";
+import type { IngredientGroup, Recipe, Step, StepRef } from "./types";
 
 /** The line under a step: bullet, keyword in either language, colon, items. */
 const LINE = /^(\s*)[-*]\s+(?:Zutaten|Ingredients)\s*:\s*(.*)$/i;
@@ -83,6 +83,22 @@ export const groupsAsData = (groups: readonly { title?: string; ingredients: str
     ...(g.title ? { title: unescapeTicks(g.title) } : {}),
     ingredients: g.ingredients.map(unescapeTicks),
   }));
+
+/**
+ * The one list of which fields of a read recipe are note text (the tick escape of the writer taken off: title, description, groups,
+ * steps, tips) and which come from the frontmatter and are written raw (`yield`, `category`, `author`: left as they are, a backslash
+ * in them is the user's). Translation and improvement both start from here (#293).
+ */
+export const recipeAsData = (r: Recipe) => ({
+  title: unescapeTicks(r.title),
+  description: r.description === undefined ? undefined : unescapeTicks(r.description),
+  author: r.author,
+  category: r.category,
+  result: r.result,
+  groups: groupsAsData(r.ingredients),
+  steps: stepsAsData(r.steps),
+  tips: r.tips.map(unescapeTicks),
+});
 
 /** A new step is the old one if it shares at least this much of the content words, and the next best is this much behind. */
 const LIKE = { least: 0.5, margin: 0.25 };

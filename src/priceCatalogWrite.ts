@@ -4,7 +4,7 @@
 // escaped. Pure, no Obsidian. Tested in tests/priceCatalog.test.ts.
 
 import { ingredientKey } from "./ingredientKey";
-import { defuse, defuseInline, oneLine } from "./lineEscape";
+import { cutText, defuse, defuseInline, oneLine } from "./lineEscape";
 import { NOTE_WORDS, type NoteLang } from "./noteFormat";
 import { joinRow } from "./storesCells";
 import { headerLines } from "./priceCatalogHeader";
@@ -37,7 +37,7 @@ import {
   type RegularRow,
 } from "./priceCatalog";
 
-const cellOf = (s: string, max: number): string => defuse(oneLine(s).slice(0, max));
+const cellOf = (s: string, max: number): string => defuse(cutText(oneLine(s), max));
 const money = (n: number | undefined): string => (n === undefined ? "" : writeMoney(n));
 
 function offerCells(o: OfferRow): string[] {
@@ -108,7 +108,7 @@ const table = (head: string[], rows: string[][]): string[] => [
 export function formatCatalog(c: PriceCatalog, store: string, lang: NoteLang): string {
   const rows = writable(c);
   const stores = NOTE_WORDS[lang].storesNote;
-  const title = oneLine(store).slice(0, 80);
+  const title = cutText(oneLine(store), 80);
   return [
     "---",
     ...headerLines(c.header, { offers: rows.offers.length, regular: rows.regular.length }),
