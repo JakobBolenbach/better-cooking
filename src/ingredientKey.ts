@@ -21,6 +21,7 @@ import {
   cutAtContainer,
   isContainerWord,
   isPackaged,
+  sourceEnd,
   useIndex,
   withGuessedContainer,
   type CountedWord,
@@ -170,8 +171,13 @@ function countedTail(tail: string, core: string[], kind?: Kind): string[] {
   const plain = found.map((raw) => plainWords(raw).join(" "));
   const use = useIndex(plain);
   const counted: CountedWord[] = [];
+  let skipTo = -1;
   found.forEach((raw, i) => {
     const w = plain[i];
+    // "aus der Packung": a pack the thing comes from is no kind (and no can to guess).
+    if (i <= skipTo) return;
+    skipTo = Math.max(skipTo, sourceEnd(plain, i));
+    if (i <= skipTo) return;
     // After a use word nothing counts any more.
     if (!w || (use >= 0 && i >= use)) return;
     if (inSet(NOISE, w) || FILLER.has(w) || dropped(w, plain[i + 1] ?? "", kind, true)) return;

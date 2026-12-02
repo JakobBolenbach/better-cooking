@@ -62,6 +62,17 @@ export function withGuessedContainer(counted: readonly CountedWord[], plain: rea
   return guessed ? [...raws, guessed] : raws;
 }
 
+/**
+ * Where a "source" phrase ends that names a pack and no container: "aus der Packung", "aus dem Becher", "aus dem Würfel" (a preposition,
+ * articles, a unit word that is no can or jar) say where it comes from, not what it is. The index of the unit word, or -1.
+ */
+export function sourceEnd(plain: readonly string[], i: number): number {
+  if (!PREPOSITION.has(plain[i] ?? "")) return -1;
+  let j = i + 1;
+  while (ARTICLES.has(plain[j] ?? "")) j++;
+  return UNIT_WORDS.has(plain[j] ?? "") && !CONTAINERS.has(plain[j]) ? j : -1;
+}
+
 /** The things sold packaged anyway, folded like the words they are compared with. */
 const PACKAGED = PACKAGED_WORDS.map(normalize);
 

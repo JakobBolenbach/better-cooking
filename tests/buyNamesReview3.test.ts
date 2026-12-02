@@ -1,0 +1,146 @@
+// Review round 3 of PR 312 (#238): English "or", water beside an alternative, containers in brackets and on old lines, markers followed by a kind.
+import { describe, expect, it } from "vitest";
+import { buyNames, containerOf } from "../src/buyName";
+import { splitOr } from "../src/buyOr";
+import { searchTerm } from "../src/chains/globusRegular";
+import { wantedOf } from "../src/fetchPlan";
+import { ingredientKey, sameIngredient } from "../src/ingredientKey";
+import { alternativesOf } from "../src/ingredientTail";
+import type { PriceCatalog, RegularRow } from "../src/priceCatalog";
+import { formatCatalog } from "../src/priceCatalogWrite";
+import { matchProducts } from "../src/productMatch";
+import { itemFromLine } from "../src/shopping";
+import { planInput, runPlan, shopItemsFromList } from "../src/shopPlanItems";
+
+const TODAY = "2026-12-02";
+const regular = (product: string, id: string, amount: string, price: number): RegularRow => ({
+  product,
+  id,
+  brand: "",
+  price,
+  amount,
+  unitPrice: "",
+  seen: "2026-12-01",
+  kind: "regular",
+  page: "",
+});
+const titles = (item: string, list: string[]) =>
+  matchProducts(
+    item,
+    list.map((title) => ({ title })),
+  ).map((m) => m.product.title);
+
+const STORES = "# Stores\n\n## Aldi\n- Chain: aldi-nord\n";
+
+/** The product each line of a list text is priced with at one store whose catalog holds `rows` (undefined: not priced). */
+function priced(text: string, rows: RegularRow[]): (string | undefined)[] {
+  const catalog: PriceCatalog = {
+    header: {
+      chain: "aldi-nord",
+      fetched: "2026-12-01T10:00",
+      week: { from: "2026-11-30", until: "2026-12-06" },
+      sources: [],
+      misses: [],
+    },
+    offers: [],
+    regular: rows,
+  };
+  const input = planInput(text, STORES, { catalogs: { aldi: formatCatalog(catalog, "Aldi", "en") }, today: TODAY });
+  const plan = runPlan(input, { mode: "atMost", today: TODAY });
+  const by = new Map((plan.best?.stores ?? []).flatMap((s) => s.items.map((l) => [l.key, l.product] as const)));
+  return input.items.map((i) => by.get(i.key));
+}
+
+describe("one word in front of a longer right side is no name of its own", () => {
+  it("does not cut English adjectives", () => {
+    for (const text of ["red or yellow bell pepper", "white or brown sugar", "fresh or frozen peas"]) {
+      expect(splitOr(text)).toEqual([text]);
+      expect(buyNames(text)).toHaveLength(1);
+      expect(searchTerm(text)).not.toMatch(/^(?:red|white|fresh)$/u);
+    }
+  });
+  it("still cuts a known noun and two nouns", () => {
+    expect(splitOr("sugar or brown rice")).toEqual(["sugar", "brown rice"]);
+    expect(splitOr("Honig oder brauner Zucker")).toEqual(["Honig", "brauner Zucker"]);
+    expect(splitOr("butter or margarine")).toEqual(["butter", "margarine"]);
+  });
+});
+
+describe("water is never a buy name", () => {
+  it("moves the alternative up", () => {
+    expect(buyNames("Wasser oder Brühe")).toEqual(["Brühe"]);
+    expect(buyNames("Gemüsebrühe oder Wasser")).toEqual(["Gemüsebrühe"]);
+    expect(searchTerm("Wasser oder Brühe")).toBe("Brühe");
+    expect(wantedOf(shopItemsFromList("- [ ] 200 ml Wasser oder Brühe · A\n"))[0].name).toBe("Brühe");
+  });
+  it("never prices the line with a mineral water", () => {
+    const rows = [regular("Mineralwasser 1,5 l", "1", "1,5 l", 0.29), regular("Brühe", "2", "500 ml", 1.29)];
+    expect(priced("- [ ] 200 ml Wasser oder Brühe · A\n", rows)[0]).toBe("Brühe");
+  });
+});
+
+describe("a container is guessed only for a line that was cut off", () => {
+  it("reads no can into a pack the thing comes from", () => {
+    const key = ingredientKey("Orangensaft, aus der Dose");
+    for (const line of ["Orangensaft (aus der Packung)", "Joghurt (aus dem Becher)", "Hefe (aus dem Würfel)"]) {
+      expect(containerOf(itemFromLine(line, "R").name)).toBeUndefined();
+      expect(ingredientKey(line)).not.toContain("dose");
+      expect(ingredientKey(line)).not.toContain("glas");
+    }
+    // A pack it comes from is no kind: the line is the plain thing, and no can.
+    expect(sameIngredient("Orangensaft (aus der Packung)", "Orangensaft")).toBe(true);
+    expect(sameIngredient("Orangensaft (aus der Packung)", "Orangensaft, aus der Dose")).toBe(false);
+    expect(key).toContain("dose");
+  });
+  it("still reads the cut lines of an older version", () => {
+    expect(containerOf("Tomaten, aus der")).toBe("Dose");
+    expect(containerOf("Gurken, im")).toBe("Glas");
+  });
+});
+
+describe("a cut line keeps its container through the whole plan", () => {
+  const rows = [regular("Tomaten", "1", "500 g", 1.49), regular("Tomaten 400 g Dose", "2", "400 g", 0.89)];
+  it("wants and prices tinned tomatoes for 'Tomaten, aus der'", () => {
+    const wanted = wantedOf(shopItemsFromList("- [ ] 400 g Tomaten, aus der · A\n"));
+    expect(wanted[0].container).toBe("Dose");
+    expect(priced("- [ ] 400 g Tomaten, aus der · A\n", rows)[0]).toBe("Tomaten 400 g Dose");
+  });
+  it("prices a line written by hand with the container in brackets", () => {
+    const text = "- [ ] 400 g Kichererbsen (aus der Dose) · A\n";
+    const wanted = wantedOf(shopItemsFromList(text));
+    expect(wanted[0]).toMatchObject({ name: "Kichererbsen", container: "Dose" });
+    expect(priced(text, [regular("Kichererbsen", "3", "400 g", 0.69)])[0]).toBe("Kichererbsen");
+  });
+  it("gives items without any buy-name word a key of their own per container", () => {
+    const a = wantedOf([{ ...shopItemsFromList("- [ ] 2 Bio (aus der Dose) · A\n")[0] }])[0];
+    const b = wantedOf([{ ...shopItemsFromList("- [ ] 2 Bio · B\n")[0] }])[0];
+    expect(a.key).toContain("(dose)");
+    expect(a.key).not.toBe(b.key);
+  });
+});
+
+describe("a part after a marker belongs to it only if it is no kind", () => {
+  it("keeps a kind or product word after an example", () => {
+    expect(sameIngredient("Tomaten, z. B. Cherry, getrocknet", "Tomaten")).toBe(false);
+    expect(sameIngredient("Nudeln, z. B. Penne, Vollkorn", "Nudeln")).toBe(false);
+    expect(sameIngredient("Nudeln, z. B. Penne, Fusilli", "Nudeln")).toBe(true);
+  });
+  it("leaves preparation after an alternative out of it", () => {
+    expect(alternativesOf("Mehl, ersatzweise Dinkelmehl, gesiebt")).toEqual(["ersatzweise Dinkelmehl"]);
+    expect(itemFromLine("Mehl, ersatzweise Dinkelmehl, gesiebt", "R").name).toBe("Mehl (ersatzweise Dinkelmehl)");
+  });
+  it("removes both markers of one bracket", () => {
+    expect(alternativesOf("Mehl (ersatzweise Dinkelmehl; wahlweise Roggenmehl)")).toEqual([
+      "ersatzweise Dinkelmehl",
+      "wahlweise Roggenmehl",
+    ]);
+    expect(buyNames("Mehl (ersatzweise Dinkelmehl; wahlweise Roggenmehl)")).toEqual(["Mehl", "Dinkelmehl"]);
+  });
+});
+
+describe("matches taken from a real Fristo list", () => {
+  it("does not take the mixed drink Cola Mix for Cola", () => {
+    expect(titles("Cola", ["Cola Mix", "Cola 1,5 l"])).toEqual(["Cola 1,5 l"]);
+    expect(titles("Cola", ["Cola Mix"])).toEqual([]);
+  });
+});

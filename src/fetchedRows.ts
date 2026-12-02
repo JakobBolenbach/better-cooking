@@ -21,7 +21,7 @@
 // Pure, no Obsidian, no network, no clock (today is passed in). Tested in tests/fetchedRows.test.ts.
 
 import { isCatalogText, parseCatalog, type OfferRow, type PriceCatalog, type RegularRow } from "./priceCatalog";
-import { buyNames } from "./buyName";
+import { buyNames, containerOf } from "./buyName";
 import { chooseCandidates, hasChoices, type ProductChoice } from "./productChoices";
 import {
   TOP_PER_STORE,
@@ -184,15 +184,19 @@ type Gone = Map<PriceRow, Set<string>>;
 const passing = (wanted: PreparedItem, ready: readonly CatalogEntry<Entry>[]): Entry[] =>
   ready.filter((c) => scoreProduct(wanted, c.prepared) !== null).map((c) => c.product);
 
-/** The products of the first name that finds any: the item's own name, then its alternatives (src/buyName.ts). */
+/**
+ * The products of the first name that finds any: the buy names of the item (src/buyName.ts), the main one first. The same path as the
+ * fetch (`wantedOf`), so what was fetched for an item is what the plan matches it with.
+ */
 function firstMatch(item: ShopItem, ready: readonly CatalogEntry<Entry>[]) {
   const need = { unit: item.unit, compare: (a: Entry, b: Entry) => a.cost - b.cost };
-  const names = [item.name, ...buyNames(item.name).slice(1)];
-  let wanted = prepareItem(item.name, item.container ?? item.unit);
+  const hint = item.container ?? containerOf(item.name) ?? item.unit;
+  const [main, ...alts] = buyNames(item.name);
+  let wanted = prepareItem(main, hint);
   let auto = matchPrepared(wanted, ready, TOP_PER_STORE, need);
-  for (const alt of names.slice(1)) {
+  for (const alt of alts) {
     if (auto.length) break;
-    const next = prepareItem(alt, item.container ?? item.unit);
+    const next = prepareItem(alt, hint);
     const found = matchPrepared(next, ready, TOP_PER_STORE, need);
     if (found.length) ({ wanted, auto } = { wanted: next, auto: found });
   }

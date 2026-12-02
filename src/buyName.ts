@@ -8,7 +8,16 @@
 import { ingredientKeyUncached, plainName } from "./ingredientKey";
 import { splitOr } from "./buyOr";
 import { alternativesOf, withoutMarker } from "./ingredientTail";
-import { ADVERB_WORDS, ARTICLE_WORDS, CONTAINER_WORDS, GROUND_WORDS, KITCHEN_WORDS, tail } from "./ingredientWords";
+import {
+  ADVERB_WORDS,
+  ARTICLE_WORDS,
+  CONTAINER_WORDS,
+  GROUND_WORDS,
+  KITCHEN_WORDS,
+  lettersOf,
+  tail,
+} from "./ingredientWords";
+import { isWater } from "./water";
 
 /** One word as the matcher writes it: key form, endings cut. */
 const stemOf = (w: string): string => tail(ingredientKeyUncached(w).replace(/\s+/g, ""));
@@ -39,14 +48,14 @@ const ADVERBS = new Set([...ADVERB_WORDS, "frisch", "freshly"].map(stemOf));
 export function withoutOptional(text: string): string {
   const stems = text
     .split(/\s+/)
-    .map((w) => stemOf(w.replace(/[^\p{L}-]+/gu, "")))
+    .map((w) => stemOf(lettersOf(w)))
     .filter((w) => w && !isOptionalStem(w) && !ADVERBS.has(w));
   if (!optionalAllowed(stems)) return text;
   const kept: string[] = [];
   for (const w of text.split(/\s+/)) {
-    const bare = w.replace(/[^\p{L}-]+/gu, "");
+    const bare = lettersOf(w);
     if (!bare || !isOptionalStem(stemOf(bare))) kept.push(w);
-    else if (kept.length && ADVERBS.has(stemOf(kept[kept.length - 1].replace(/[^\p{L}-]+/gu, "")))) kept.pop();
+    else if (kept.length && ADVERBS.has(stemOf(lettersOf(kept[kept.length - 1])))) kept.pop();
   }
   return kept.some((w) => /\p{L}/u.test(w)) ? kept.join(" ") : text;
 }
@@ -58,7 +67,7 @@ const CONTAINER = CONTAINER_WORDS.join("|");
 const ARTICLE = ARTICLE_WORDS.join("|");
 /** "aus der Dose", "im Glas", "from a jar": where a thing is sold, not what it is called. */
 const CONTAINER_PHRASE = new RegExp(
-  `(?:^|\\s)(?:aus|in|im|from)\\s+(?:(?:${ARTICLE})\\s+)?(${CONTAINER})(?![\\p{L}])`,
+  `(?:^|[\\s(])(?:aus|in|im|from)\\s+(?:(?:${ARTICLE})\\s+)?(${CONTAINER})(?![\\p{L}])`,
   "iu",
 );
 /** The same cut short, as lines written before the container word was kept have it ("Tomaten, aus der"). */
@@ -66,6 +75,12 @@ const DANGLING = new RegExp(`\\s(?:aus|in|im|from)(?:\\s+(?:${ARTICLE}))?$`, "iu
 
 /** The container word a text names ("Kichererbsen aus der Dose" → "Dose"), as the hint for the aisle of the item. */
 export const containerIn = (text: string): string | undefined => CONTAINER_PHRASE.exec(text)?.[1];
+
+/**
+ * The container of a list name as the line holds it: read from `plainName`, so a line written before the container word was kept
+ * ("Tomaten, aus der") has its "Dose" too, and a bracket ("Kichererbsen (aus der Dose)") counts like a comma.
+ */
+export const containerOf = (name: string): string | undefined => containerIn(plainName(name));
 
 /** The text without its container phrase: the name to search for ("Kichererbsen aus der Dose" → "Kichererbsen"). */
 export const withoutContainer = (text: string): string =>
@@ -82,7 +97,8 @@ export function buyNames(name: string): string[] {
   const out: string[] = [];
   for (const raw of written) {
     const text = withoutOptional(withoutContainer(raw.replace(/,/g, " ").replace(/\s+/g, " ").trim()));
-    if (/\p{L}/u.test(text) && !out.includes(text)) out.push(text);
+    // Water is never bought: "Wasser oder Brühe" buys the stock, whichever side the water is on.
+    if (/\p{L}/u.test(text) && !out.includes(text) && !isWater(text)) out.push(text);
   }
   return out.length ? out.slice(0, MAX_BUY_NAMES) : [name];
 }

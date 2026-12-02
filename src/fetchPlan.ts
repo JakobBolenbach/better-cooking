@@ -9,7 +9,7 @@ import type { ChainSource, Market, WantedItem } from "./chains/types";
 import { addDays } from "./dates";
 import { marketId } from "./priceCatalogNames";
 import type { CatalogHeader, DayRange, PriceCatalog, RegularRow } from "./priceCatalog";
-import { buyNames, containerIn } from "./buyName";
+import { buyNames, containerOf } from "./buyName";
 import { effectiveChoices, type ProductChoice } from "./productChoices";
 import { prepareItem, prepareProduct, scoreProduct } from "./productMatch";
 import { foldName, isoDay } from "./shopPrices";
@@ -117,18 +117,14 @@ export function pausedUntil(header: CatalogHeader | undefined, today: string): s
  * The key of a buy name: the words of the main name, then those of its alternatives ("schwarz walnussker | walnussker"). Remembered
  * misses are kept under it, so a miss recorded for the name the list wrote does not hide the plainer name or the alternative.
  */
-const buyKey = (names: readonly string[], container?: string): string =>
-  capKey(
-    [
-      names
-        .map((n) => prepareItem(n).words.join(" "))
-        .filter(Boolean)
-        .join(" | "),
-      ...(container ? [`(${container.toLowerCase()})`] : []),
-    ]
-      .filter(Boolean)
-      .join(" "),
-  );
+const buyKey = (names: readonly string[], container: string | undefined, fallback: string): string => {
+  const own = names
+    .map((n) => prepareItem(n).words.join(" "))
+    .filter(Boolean)
+    .join(" | ");
+  // A buy name that reads as nothing (all its words neutral) falls back to the list key: the item is asked for, not dropped.
+  return capKey([own || fallback, ...(container ? [`(${container.toLowerCase()})`] : [])].filter(Boolean).join(" "));
+};
 
 /** The longest key the prices note keeps for a miss (readMiss in src/priceCatalogHeader.ts takes 60 characters). */
 const MAX_KEY = 60;
@@ -147,9 +143,8 @@ export function wantedOf(items: readonly ShopItem[]): WantedItem[] {
   const out: WantedItem[] = [];
   for (const it of items) {
     const [name, ...alt] = buyNames(it.name);
-    const container = it.container ?? containerIn(it.name);
-    // A buy name that reads as nothing (all its words neutral) falls back to the list key: the item is asked for, not dropped.
-    const key = (name ? buyKey([name, ...alt], container) : "") || capKey(it.key);
+    const container = it.container ?? containerOf(it.name);
+    const key = name ? buyKey([name, ...alt], container, it.key) : capKey(it.key);
     if (!key || seen.has(key)) continue;
     seen.add(key);
     out.push({

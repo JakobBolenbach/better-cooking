@@ -285,3 +285,6 @@ export const tail = (w: string): string => w.replace(/(?:en|e|n)$/, "");
 
 /** A set of words folded like the matcher folds them (lower case, no umlauts). */
 export const foldedSet = (...list: string[]): Set<string> => new Set(list.map(normalize));
+
+/** A word reduced to its letters and hyphens ("(gehackt)," → "gehackt"). */
+export const lettersOf = (w: string): string => w.replace(/[^\p{L}-]+/gu, "");

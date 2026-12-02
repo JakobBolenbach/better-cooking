@@ -3,7 +3,7 @@
 // fragment ("rote", "Schweine-") that the matcher would read as a whole name. Pure, tested in tests/buyOr.test.ts.
 import { ingredientKeyUncached } from "./ingredientKey";
 import { KIND_WORDS } from "./productMatchWords";
-import { tail } from "./ingredientWords";
+import { lettersOf, tail } from "./ingredientWords";
 
 const SEPARATOR = /\s(?:oder|or)\s/iu;
 
@@ -94,8 +94,23 @@ const ADJECTIVES = new Set(
   ].map((w) => tail(ingredientKeyUncached(w) || w.toLowerCase())),
 );
 
-const letters = (w: string): string => w.replace(/[^\p{L}-]+/gu, "");
-const wordsOf = (text: string): string[] => text.split(/\s+/).map(letters).filter(Boolean);
+/** Nouns of ingredients that stand alone in front of "oder"/"or" (the heads above, and English ones): a single word of these is a name, any other single word may be an adjective. */
+const NOUNS = [
+  ...["sugar", "butter", "milk", "cream", "flour", "salt", "oil", "rice", "honey", "cheese", "pepper", "yogurt"],
+  ...["vinegar", "wine", "stock", "broth", "onion", "garlic", "potato", "apple", "lemon", "lime", "egg", "bread"],
+  ...["Zitrone", "Limette", "Knoblauch", "Kartoffel", "Apfel", "Ei", "Margarine", "Zucker", "Schmand", "Ghee"],
+].map((w) => w.toLowerCase());
+/** English adjectives: they end like German inflections ("white") or none, and are no German adjective of KIND_WORDS. */
+const ENGLISH_ADJECTIVES = new Set([
+  ...["red", "yellow", "green", "white", "black", "brown", "orange", "purple", "fresh", "frozen", "dried", "ripe"],
+  ...["large", "small", "raw", "cooked", "sweet", "hot", "mild", "whole", "light", "dark", "plain", "ground"],
+]);
+const isNoun = (w: string): boolean => {
+  const lower = w.toLowerCase();
+  return NOUNS.includes(lower) || HEADS.some((h) => lower === h || lower.endsWith(h));
+};
+
+const wordsOf = (text: string): string[] => text.split(/\s+/).map(lettersOf).filter(Boolean);
 const isAdjective = (w: string): boolean => ADJECTIVES.has(tail(ingredientKeyUncached(w) || w.toLowerCase()));
 const inflection = (w: string): string => /(?:en|er|es|em|e)$/iu.exec(w)?.[0].toLowerCase() ?? "";
 
@@ -133,10 +148,14 @@ export function splitOr(text: string): string[] {
       if (rightWords.length > 1) out.unshift(`${left} ${noun}`);
       continue;
     }
-    // Both sides inflected alike and the right one has more than a noun: probably adjectives of one noun, but not sure.
+    // One word in front of a longer right side is an adjective of its noun ("red or yellow bell pepper", "white or brown sugar") unless it is
+    // a noun we know; one inflected alike with the right side's first word probably is, too ("frische oder getrocknete Kräuter").
     const first = rightWords[0] ?? "";
-    if (leftWords.length === 1 && rightWords.length > 1 && inflection(left) && inflection(left) === inflection(first))
-      return [text];
+    if (leftWords.length === 1 && rightWords.length > 1) {
+      const own = inflection(left);
+      if ((own && own === inflection(first)) || ((!own || ENGLISH_ADJECTIVES.has(left.toLowerCase())) && !isNoun(left)))
+        return [text];
+    }
     out.unshift(left);
   }
   return out;

@@ -1,14 +1,42 @@
 // Brackets and comma parts of a list name apart from its main part (src/ingredientKey.ts), and the alternatives they offer. Pure.
-import { ALTERNATIVE_WORDS, EXAMPLE_WORDS } from "./ingredientWords";
+import {
+  ADVERB_WORDS,
+  ALTERNATIVE_WORDS,
+  EXAMPLE_WORDS,
+  KIND_CHANGER_WORDS,
+  KITCHEN_WORDS,
+  NOISE_WORDS,
+  PRODUCT_WORDS,
+  foldedSet,
+  normalize,
+} from "./ingredientWords";
+import { KIND_WORDS } from "./productMatchWords";
 
-const marker = (list: string[]) =>
-  new RegExp(
-    `(?:^|\\s)(?:${list.map((w) => w.replace(/[.]/g, "\\.").replace(/ /g, "\\s*")).join("|")})(?=[\\s,:;]|$)`,
-    "iu",
-  );
+const markerWords = (list: string[]) =>
+  `(?:${list.map((w) => w.replace(/[.]/g, "\\.").replace(/ /g, "\\s*")).join("|")})(?=[\\s,:;]|$)`;
+const marker = (list: string[]) => new RegExp(`(?:^|\\s)${markerWords(list)}`, "iu");
 const ALTERNATIVE = marker(ALTERNATIVE_WORDS);
 const EXAMPLE = marker(EXAMPLE_WORDS);
 const OR = /(?:^|\s)(?:oder|or)(?:\s|$)/iu;
+
+/** Words of a part that make another product ("Vollkorn", "getrocknet", "rot", "TK"): such a part after an example is a kind of the thing, not another example. */
+const KIND_PART = foldedSet(
+  ...[...PRODUCT_WORDS, ...KIND_WORDS, ...KIND_CHANGER_WORDS],
+  ...["vollkorn", "getrocknet", "gefroren", "dried", "whole", "wholegrain", "wholewheat", "glutenfrei", "laktosefrei"],
+);
+/** Words that are only preparation or filler: a part of them after an alternative is no alternative either. */
+const PREPARATION = foldedSet(...KITCHEN_WORDS, ...NOISE_WORDS, ...ADVERB_WORDS, "und", "and");
+
+const wordsOfPart = (part: string): string[] => normalize(part).match(/[\p{L}]+/gu) ?? [];
+const inWords = (set: Set<string>, w: string): boolean => set.has(w) || set.has(w.replace(/(?:er|es|en|em|e)$/u, ""));
+/** Does the part carry a kind or product word, a fat level or a flour type? */
+const carriesKind = (part: string): boolean =>
+  wordsOfPart(part).some((w) => inWords(KIND_PART, w)) || /\d\s*%|\b(?:type|typ)\s*\d/iu.test(part);
+const onlyPreparation = (part: string): boolean => {
+  const ws = wordsOfPart(part);
+  return ws.length > 0 && ws.every((w) => inWords(PREPARATION, w));
+};
+
 /** A temperature ("ca. 37 °C", "35 Grad"): a note on the water, not a kind of it. */
 const TEMPERATURE = /\d+(?:[.,]\d+)?\s*(?:°(?:\s*[CF]\b)?|(?:grad|degrees?)\b(?:\s*[CF]\b)?)/giu;
 
@@ -29,23 +57,33 @@ export function split(name: string): { main: string; tail: string; alternatives:
   // A comma inside a number ("3,5 %") is not a comma tail; every other comma starts a part of its own.
   const i = noBrackets.search(/,(?!\d)/);
   // After a part that offers something else, the comma parts that follow belong to it: "Nudeln, z. B. Penne, Fusilli" has two examples.
+  // Not those that name a kind ("Nudeln, z. B. Penne, Vollkorn" are wholemeal noodles), and preparation after an alternative is dropped.
   const kindAfter: ("or" | "example" | "alternative" | undefined)[] = [];
   let sticky: "or" | "example" | "alternative" | undefined;
   const commaParts = i >= 0 ? noBrackets.slice(i + 1).split(/,(?!\d)/) : [];
   for (const part of commaParts) {
-    sticky = kindOf(part) ?? sticky;
-    kindAfter.push(sticky);
+    const own = kindOf(part);
+    if (own) sticky = own;
+    else if (sticky && carriesKind(part)) sticky = undefined;
+    kindAfter.push(own ?? (sticky === "alternative" && onlyPreparation(part) ? "example" : sticky));
   }
   const bracketKinds = segments.map(kindOf);
   segments.push(...commaParts);
   const kinds = [...bracketKinds, ...kindAfter];
-  const alternatives = segments.filter((_s, n) => kinds[n] === "alternative").map((s) => s.trim());
+  const alternatives = segments.flatMap((s, n) => (kinds[n] === "alternative" ? alternativePieces(s) : []));
   return {
     main: i >= 0 ? noBrackets.slice(0, i) : noBrackets,
     tail: segments.filter((_s, n) => !kinds[n]).join(" "),
     alternatives,
   };
 }
+
+/** The alternatives one part names, each with its marker: "(ersatzweise X; wahlweise Y)" has two; a piece without a marker is preparation or a note. */
+const alternativePieces = (part: string): string[] =>
+  part
+    .split(new RegExp(`\\s*;\\s*|\\s*,\\s*(?=${markerWords([...ALTERNATIVE_WORDS, ...EXAMPLE_WORDS])})`, "iu"))
+    .filter((p) => ALTERNATIVE.test(p))
+    .map((p) => p.trim());
 
 /** What a part offers: a substitute ("oder"), an example ("z. B."), an alternative ("ersatzweise"), or nothing special. */
 function kindOf(part: string): "or" | "example" | "alternative" | undefined {
