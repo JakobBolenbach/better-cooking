@@ -1,0 +1,240 @@
+// Reading the chains for the radius search (issue #325, ADR 0012 D5): one reader per chain on the injected guarded fetches, and a session cache
+// of what was read (in memory only, gone after 30 minutes or with the plugin), so that a changed radius does not download the lists again. Penny
+// (list, 3.9 MB), Aldi Nord (store page, 1.8 MB) and Fristo (market list) are plain lists with coordinates. Kaufland needs its sitemap and then
+// the store files of the candidate towns, which come from the town index: the towns with coordinates of Penny, Aldi Nord and Fristo, read as an
+// index even when those chains are not ticked (nothing personal is sent; the place stays on the device). Globus has no coordinates in any page:
+// the centroid of the store's postcode from the lists is the pre-filter, then one Photon request per store inside (at most five, a pin kept in the
+// stops table or in the session is not asked again). Aldi Süd comes from one Overpass query, best effort. A reader never throws for one chain's
+// failure: it gives a `ChainRead` with the reason. Lidl (the town payload with its `offerRegion`, #309) is not read yet: its reader is added with that PR.
+// Tests: tests/radiusRead.test.ts.
+
+import { findAldiSuedStores } from "./chains/aldiSuedStores";
+import { listAldiNordStores } from "./chains/aldiNordStores";
+import { listFristoMarkets } from "./chains/fristoMarkets";
+import { listGlobusMarkets } from "./chains/globusMarkets";
+import { listKauflandStores, readKauflandStores } from "./chains/kauflandMarkets";
+import type { StoreSlug } from "./chains/kauflandMarkets";
+import { loadMarketList as listPennyMarkets } from "./chains/penny";
+import { FetchFailure, type ChainId, type Get, type Market } from "./chains/types";
+import { pinOf } from "./geocode";
+import type { PriceGet } from "./priceFetch";
+import {
+  MAX_GLOBUS_PINS,
+  MAX_KAUFLAND_FILES,
+  KAUFLAND_REACH_KM,
+  TOTAL_BYTES,
+  addressOf,
+  centroids,
+  failReason,
+  type FailReason,
+  globusPrefilter,
+  kauflandCandidates,
+  townIndex,
+  type ChainRead,
+  type Hint,
+} from "./radiusSearch";
+import type { LatLng } from "./stopGeo";
+import type { Stop } from "./stops";
+
+/** What the session remembers of the lists, and for how long. */
+export const CACHE_MS = 30 * 60_000;
+
+/** The lists read in this session. In memory only; also the source of the offline fallback of the geocoding (src/geocode.ts `postcodeCentroid`). */
+export class RadiusCache {
+  private lists = new Map<string, { at: number; markets: Market[] }>();
+  private slugs: { at: number; stores: StoreSlug[] } | undefined;
+  private stores = new Map<string, { at: number; market: Market | null }>();
+  private pins = new Map<string, LatLng | null>();
+
+  constructor(private now: () => number = () => Date.now()) {}
+
+  private fresh = (at: number): boolean => this.now() - at < CACHE_MS;
+
+  list(id: string): Market[] | undefined {
+    const e = this.lists.get(id);
+    return e && this.fresh(e.at) ? e.markets : undefined;
+  }
+  setList(id: string, markets: Market[]): void {
+    this.lists.set(id, { at: this.now(), markets });
+  }
+  sitemap(): StoreSlug[] | undefined {
+    return this.slugs && this.fresh(this.slugs.at) ? this.slugs.stores : undefined;
+  }
+  setSitemap(stores: StoreSlug[]): void {
+    this.slugs = { at: this.now(), stores };
+  }
+  /** A Kaufland store file read: the market, or null when the file was missing or not usable (not asked for again). */
+  store(id: string): Market | null | undefined {
+    const e = this.stores.get(id);
+    return e && this.fresh(e.at) ? e.market : undefined;
+  }
+  setStore(id: string, market: Market | null): void {
+    this.stores.set(id, { at: this.now(), market });
+  }
+  pin(id: string): LatLng | null | undefined {
+    return this.pins.get(id);
+  }
+  setPin(id: string, p: LatLng | null): void {
+    this.pins.set(id, p);
+  }
+  /** Every store of every list read in this session (not Kaufland files, not pins). */
+  allLists(): Market[][] {
+    return [...this.lists.values()].filter((e) => this.fresh(e.at)).map((e) => e.markets);
+  }
+}
+
+export interface ReadContext {
+  home: LatLng;
+  radius: number;
+  ticked: readonly ChainId[];
+  /** The stops of the note, for the pins of Globus stores that are in the table already. */
+  known: readonly Stop[];
+  /** The guarded fetch of a chain's hosts, made once per run. */
+  getFor(id: ChainId): PriceGet;
+  /** The guarded fetch of Photon and Overpass. */
+  geo: PriceGet;
+  cache: RadiusCache;
+  /** Bytes read in this run by all fetches together. */
+  bytes(): number;
+  /** Called before a chain is read. */
+  step(id: ChainId): void;
+}
+
+const INDEX: readonly ChainId[] = ["penny", "aldi-nord", "fristo"];
+const LISTERS: Partial<Record<ChainId, (get: Get) => Promise<Market[]>>> = {
+  penny: listPennyMarkets,
+  "aldi-nord": listAldiNordStores,
+  fristo: listFristoMarkets,
+  globus: listGlobusMarkets,
+};
+
+/** Reads a run's chains one after the other; the first failure of a kind that ends everything (a cancel) ends the run. */
+export class RadiusReader {
+  private errors = new Map<string, unknown>();
+  readonly reads = new Map<string, ChainRead>();
+
+  constructor(private ctx: ReadContext) {}
+
+  /** A chain's whole list, from the session or one request; a failure is remembered for the run, so it is not asked twice. */
+  private async list(id: ChainId): Promise<Market[]> {
+    const cached = this.ctx.cache.list(id);
+    if (cached) return cached;
+    if (this.errors.has(id)) throw this.errors.get(id);
+    try {
+      if (this.ctx.bytes() >= TOTAL_BYTES) throw new FetchFailure("limit", "the search's byte budget is spent");
+      const markets = await LISTERS[id]!(this.ctx.getFor(id).get);
+      this.ctx.cache.setList(id, markets);
+      return markets;
+    } catch (e) {
+      this.errors.set(id, e);
+      throw e;
+    }
+  }
+
+  /** The lists of the town index that could be read; a list that failed is missing from it. `first` is the first failure. */
+  private async indexLists(): Promise<{ lists: Market[][]; first?: unknown }> {
+    const lists: Market[][] = [];
+    let first: unknown;
+    for (const id of INDEX) {
+      try {
+        lists.push(await this.list(id));
+      } catch (e) {
+        if (e instanceof FetchFailure && e.kind === "cancelled") throw e;
+        first ??= e;
+      }
+    }
+    return { lists, first };
+  }
+
+  /** The reads of the ticked chains in the order of the chain list; stops early only for a cancel. */
+  async run(): Promise<Map<string, ChainRead>> {
+    const order: ChainId[] = ["aldi-nord", "aldi-sued", "penny", "kaufland", "globus", "fristo"];
+    for (const id of order.filter((c) => this.ctx.ticked.includes(c))) {
+      this.ctx.step(id);
+      let read: ChainRead;
+      try {
+        read = await this.one(id);
+      } catch (e) {
+        read = { markets: [], error: failReason(e) };
+      }
+      this.reads.set(id, read);
+      if (read.error === "cancelled") break;
+    }
+    return this.reads;
+  }
+
+  private async one(id: ChainId): Promise<ChainRead> {
+    if (id === "aldi-sued") return this.aldiSued();
+    if (id === "kaufland") return this.kaufland();
+    if (id === "globus") return this.globus();
+    return { markets: await this.list(id) };
+  }
+
+  private async aldiSued(): Promise<ChainRead> {
+    const markets = await findAldiSuedStores(this.ctx.home, this.ctx.radius, this.ctx.geo.get);
+    if (!markets) return { markets: [], error: "changed" };
+    return { markets };
+  }
+
+  private async kaufland(): Promise<ChainRead> {
+    const { lists, first } = await this.indexLists();
+    // Without any list the index is empty because the lists failed, not because there is no store: that is the failure, not "none".
+    if (!lists.length) throw first;
+    const ctx = this.ctx;
+    const cache = ctx.cache;
+    let slugs = cache.sitemap();
+    if (!slugs) {
+      if (ctx.bytes() >= TOTAL_BYTES) throw new FetchFailure("limit", "the search's byte budget is spent");
+      slugs = await listKauflandStores(ctx.getFor("kaufland").get);
+      cache.setSitemap(slugs);
+    }
+    const towns = townIndex(lists, ctx.home, ctx.radius + KAUFLAND_REACH_KM);
+    const wanted = kauflandCandidates(slugs, towns);
+    const fresh = wanted.filter((s) => cache.store(s.id) === undefined).map((s) => s.id);
+    let cut = false;
+    if (fresh.length) {
+      const got = await readKauflandStores(fresh, ctx.getFor("kaufland").get);
+      cut = got.cut;
+      const byId = new Map(got.markets.map((m) => [m.id, m]));
+      // After a cut the files not asked for yet stay unknown (asked for next time); the others are known, found or missing.
+      for (const id of got.asked) cache.setStore(id, byId.get(id) ?? null);
+    }
+    const markets = wanted.map((s) => cache.store(s.id)).filter((m): m is Market => !!m);
+    const hints: Hint[] = ["townsOnly"];
+    if (kauflandCandidates(slugs, towns, Infinity).length > MAX_KAUFLAND_FILES) hints.push("capped");
+    return { markets, ...(cut ? { cut } : {}), hints };
+  }
+
+  private async globus(): Promise<ChainRead> {
+    const { lists } = await this.indexLists();
+    const all = await this.list("globus");
+    const { near } = globusPrefilter(all, this.ctx.home, this.ctx.radius, centroids(lists));
+    const known = new Map<string, LatLng>();
+    for (const s of this.ctx.known)
+      if (s.chainId === "globus" && s.id && s.lat !== undefined && s.lng !== undefined)
+        known.set(s.id, { lat: s.lat, lng: s.lng });
+    const markets: Market[] = [];
+    let pins = 0;
+    let missing = 0;
+    let stop = false;
+    let cutReason: FailReason | undefined;
+    for (const m of near) {
+      let p: LatLng | null | undefined = known.get(m.id) ?? this.ctx.cache.pin(m.id);
+      if (p === undefined && !stop && pins < MAX_GLOBUS_PINS) {
+        try {
+          p = (await pinOf(addressOf(m), this.ctx.geo.get)) ?? null;
+          pins++;
+          this.ctx.cache.setPin(m.id, p);
+        } catch (e) {
+          if (e instanceof FetchFailure && e.kind === "cancelled") throw e;
+          stop = true;
+          cutReason = failReason(e);
+        }
+      }
+      if (p) markets.push({ ...m, lat: p.lat, lon: p.lng });
+      else missing++;
+    }
+    if (!missing) return { markets };
+    return { markets, hints: ["pinsMissing"], pinsMissing: missing, cut: true, ...(cutReason ? { cutReason } : {}) };
+  }
+}

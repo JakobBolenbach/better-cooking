@@ -1,0 +1,362 @@
+// The radius search and the geocoding as a service (#325, ADR 0012 D3, D5): from the typed place to the merge input, with the network only through
+// the injected transport and the gate shared with the other services.
+import { describe, expect, it } from "vitest";
+import type { FetchResponse } from "../src/chains/types";
+import { mergeStops } from "../src/stopsMerge";
+import type { Stop } from "../src/stops";
+import { RadiusSearcher, type RadiusHost } from "../src/radiusService";
+import { RequestGate } from "../src/requestGate";
+import type { Transport } from "../src/priceFetch";
+import type { MergeInput } from "../src/stopsMerge";
+import { HOME, OVERPASS, instantClock, pages, photonAddress, photonPostcode, recorder } from "./radiusFixtures";
+
+const ALL = ["aldi-nord", "aldi-sued", "penny", "kaufland", "globus", "fristo"] as const;
+const OVERPASS_URL = "https://overpass-api.de/*";
+const PHOTON_URL = "https://photon.komoot.io/*";
+const refuse = (status: number): FetchResponse => ({ status, text: "", headers: {}, bytes: 0 });
+
+function setup(
+  over: {
+    table?: Record<string, string | FetchResponse | Error>;
+    geo?: Record<string, string | FetchResponse | Error>;
+    known?: Stop[];
+    gate?: RequestGate;
+  } = {},
+) {
+  const chains = recorder({ ...pages(), ...over.table });
+  const geo = recorder({ [OVERPASS_URL]: OVERPASS, [PHOTON_URL]: photonAddress(50.9361, 6.8582), ...over.geo });
+  const merges: Omit<MergeInput, "written">[] = [];
+  let open = 0;
+  let overlap = 0;
+  const watch =
+    (t: Transport): Transport =>
+    async (url) => {
+      overlap = Math.max(overlap, ++open);
+      try {
+        return await t(url);
+      } finally {
+        open--;
+      }
+    };
+  const gate = over.gate ?? new RequestGate();
+  const host: RadiusHost = {
+    version: "1.2.0",
+    gate,
+    clock: instantClock(),
+    transport: watch(chains.transport),
+    geoTransport: watch(geo.transport),
+    stores: {
+      stops: async () => ({
+        stops: (over.known ?? []).map((stop) => ({ stop, source: "table" as const })),
+        invalid: [],
+      }),
+      mergeSearch: async (input) => {
+        merges.push(input);
+        return { result: mergeStops([], { ...input, written: [] }), reason: "written" };
+      },
+    },
+  };
+  return { s: new RadiusSearcher(host), chains, geo, merges, gate, overlap: () => overlap };
+}
+
+describe("search", () => {
+  it("reads every ticked chain around Köln and reports found, none and the chains that are not searched", async () => {
+    const { s, chains, geo, merges, overlap } = setup();
+    const r = await s.search({ home: HOME, radius: 15, chains: ALL });
+    expect(r.status).toBe("done");
+    const by = Object.fromEntries(r.reports.map((x) => [x.id, x]));
+    expect(by["penny"]).toMatchObject({ status: "found", inRadius: 4, kept: 4, noCoordinates: 1 });
+    expect(by["aldi-nord"]).toMatchObject({ status: "none", hints: ["suedHere"] });
+    expect(by["aldi-sued"]).toMatchObject({ status: "found", kept: 2 });
+    expect(by["kaufland"]).toMatchObject({ status: "found", kept: 2, hints: ["townsOnly"] });
+    expect(by["globus"]).toMatchObject({ status: "found", kept: 1 });
+    expect(by["fristo"]).toMatchObject({ status: "found", kept: 2 });
+    expect(r.reports.filter((x) => x.status === "notSearchable").map((x) => x.id)).toEqual([
+      "edeka",
+      "rewe",
+      "netto",
+      "dm",
+      "rossmann",
+    ]);
+    // One at a time over both fetches of the run, and the requests the ADR names.
+    expect(overlap()).toBe(1);
+    expect(chains.calls).toEqual([
+      "https://www.aldi-nord.de/filialen-und-oeffnungszeiten.html",
+      "https://www.penny.de/.rest/market",
+      "https://www.fristo.de/angebote-maerkte/marktfinder/",
+      "https://filiale.kaufland.de/.sitemap.xml",
+      "https://filiale.kaufland.de/.klstorebygeo.storeName=DE9101.json",
+      "https://filiale.kaufland.de/.klstorebygeo.storeName=DE9102.json",
+      "https://www.globus.de/maerkte.php",
+      "https://produkte.globus.de/netformic/markets/list",
+    ]);
+    expect(geo.calls).toHaveLength(2);
+    expect(r.requests).toBe(10);
+    // One merge, with the stores of the searched chains, nothing failed.
+    expect(merges).toHaveLength(1);
+    expect(merges[0]).toMatchObject({ home: HOME, radius: 15, failed: [] });
+    expect([...merges[0].searched].sort()).toEqual([...ALL].sort());
+    expect(merges[0].found).toHaveLength(4 + 2 + 2 + 1 + 2);
+    // Every found store passes the stops checks: nothing is dropped (ids of every chain fit their pattern, Fristo's too).
+    expect(r.merge!.result.counts).toMatchObject({ added: 11, dropped: 0, ignored: 0 });
+  });
+
+  it("a Kaufland in a town that no list knows is missed, and the report says only towns with known coordinates were searched", async () => {
+    const { s, chains } = setup();
+    const r = await s.search({ home: HOME, radius: 15, chains: ["kaufland"] });
+    expect(chains.calls.some((u) => u.includes("DE9104"))).toBe(false);
+    expect(r.reports.find((x) => x.id === "kaufland")!.hints).toEqual(["townsOnly"]);
+  });
+
+  it("reads the lists of Penny, Aldi Nord and Fristo as a town index for Kaufland when they are not ticked, and writes only Kaufland", async () => {
+    const { s, chains, merges } = setup();
+    const r = await s.search({ home: HOME, radius: 15, chains: ["kaufland"] });
+    expect(chains.calls.filter((u) => /penny|aldi-nord|fristo/.test(u)).length).toBe(3);
+    expect(r.reports.filter((x) => x.status !== "notSearchable").map((x) => x.id)).toEqual(["kaufland"]);
+    expect(merges[0].found.map((f) => f.chain)).toEqual(["Kaufland", "Kaufland"]);
+    expect(merges[0].searched).toEqual(["kaufland"]);
+  });
+
+  it("reads nothing it does not need: Penny alone is one request", async () => {
+    const { s, chains, geo } = setup();
+    await s.search({ home: HOME, radius: 15, chains: ["penny"] });
+    expect(chains.calls).toEqual(["https://www.penny.de/.rest/market"]);
+    expect(geo.calls).toEqual([]);
+  });
+
+  it("a second search with another radius takes the lists from the session; only Overpass is asked again", async () => {
+    const { s, chains, geo } = setup();
+    await s.search({ home: HOME, radius: 15, chains: ALL });
+    const before = [chains.calls.length, geo.calls.length];
+    const r = await s.search({ home: HOME, radius: 10, chains: ALL });
+    expect(chains.calls.length).toBe(before[0]);
+    expect(geo.calls.length).toBe(before[1] + 1);
+    expect(r.reports.find((x) => x.id === "penny")!.inRadius).toBe(3);
+    expect(r.requests).toBe(1);
+  });
+
+  it("Aldi Süd through Overpass is best effort: a failure is that chain's result and its rows stay (failed in the merge)", async () => {
+    for (const answer of [
+      refuse(504),
+      refuse(429),
+      new Error("offline"),
+      '{"elements":[],"remark":"runtime error: Query timed out in \\"query\\" at line 1 after 46 seconds."}',
+    ]) {
+      const { s, merges } = setup({ geo: { [OVERPASS_URL]: answer } });
+      const r = await s.search({ home: HOME, radius: 15, chains: ALL });
+      expect(r.reports.find((x) => x.id === "aldi-sued")).toMatchObject({ status: "failed", kept: 0 });
+      expect(r.reports.find((x) => x.id === "aldi-nord")!.hints).toEqual([]);
+      expect(merges[0].failed).toEqual(["aldi-sued"]);
+      expect(merges[0].searched).not.toContain("aldi-sued");
+      expect(r.reports.find((x) => x.id === "penny")!.status).toBe("found");
+    }
+  });
+
+  it("a refusal of Penny fails Penny only; Kaufland is searched with the index of the other two lists, which know no Kaufland town here", async () => {
+    const { s, merges } = setup({ table: { "https://www.penny.de/.rest/market": refuse(403) } });
+    const r = await s.search({ home: HOME, radius: 15, chains: ["penny", "kaufland"] });
+    expect(r.reports.find((x) => x.id === "penny")).toMatchObject({ status: "failed", reason: "blocked" });
+    expect(r.reports.find((x) => x.id === "kaufland")).toMatchObject({ status: "none", hints: ["townsOnly"] });
+    expect(merges[0].failed).toEqual(["penny"]);
+  });
+
+  it("Kaufland whose index lists all failed is failed, not 'none'", async () => {
+    const down = refuse(403);
+    const { s } = setup({
+      table: {
+        "https://www.penny.de/.rest/market": down,
+        "https://www.aldi-nord.de/filialen-und-oeffnungszeiten.html": down,
+        "https://www.fristo.de/angebote-maerkte/marktfinder/": down,
+      },
+    });
+    const r = await s.search({ home: HOME, radius: 15, chains: ["kaufland"] });
+    expect(r.reports.find((x) => x.id === "kaufland")).toMatchObject({ status: "failed", reason: "blocked" });
+  });
+
+  it("a list that has changed is failed with `changed`", async () => {
+    const { s } = setup({ table: { "https://www.penny.de/.rest/market": "[]" } });
+    const r = await s.search({ home: HOME, radius: 15, chains: ["penny"] });
+    expect(r.reports[0]).toMatchObject({ status: "failed", reason: "changed" });
+  });
+
+  it("Globus: one Photon request per store inside, none for a pin the stops table has, a missing pin is reported and keeps its rows", async () => {
+    const known: Stop = {
+      chain: "Globus",
+      chainId: "globus",
+      name: "Globus Rheinstadt",
+      address: "",
+      lat: 50.93612,
+      lng: 6.85823,
+      id: "rhe/rheinstadt",
+      use: "auto",
+    };
+    const warm = setup({ known: [known] });
+    await warm.s.search({ home: HOME, radius: 15, chains: ["globus"] });
+    expect(warm.geo.calls).toEqual([]);
+
+    const cold = setup();
+    const r = await cold.s.search({ home: HOME, radius: 15, chains: ["globus"] });
+    expect(cold.geo.calls).toHaveLength(1);
+    expect(new URL(cold.geo.calls[0]).searchParams.get("q")).toBe("Beispielweg 1, 50859 Köln");
+    expect(r.reports.find((x) => x.id === "globus")).toMatchObject({ status: "found", kept: 1 });
+
+    const down = setup({ geo: { [PHOTON_URL]: refuse(429) } });
+    const d = await down.s.search({ home: HOME, radius: 15, chains: ["globus"] });
+    expect(d.reports.find((x) => x.id === "globus")).toMatchObject({
+      status: "none",
+      pinsMissing: 1,
+      hints: ["pinsMissing", "cut"],
+    });
+    expect(down.merges[0]?.searched ?? []).not.toContain("globus");
+  });
+
+  it("Globus asks Photon for at most five stores", async () => {
+    const many = Array.from({ length: 8 }, (_, i) => ({
+      slug: `ort${i}`,
+      name: `Ort ${i}`,
+      street: `Weg ${i}`,
+      zip: "50859",
+      town: "Köln",
+    }));
+    const codes = many.map((m, i): [string, string] => [`o${String.fromCharCode(97 + i)}x`, m.slug]);
+    const { storeList, marketsPage } = await import("./chains/globusFixtures");
+    const { s, geo } = setup({
+      table: {
+        "https://produkte.globus.de/netformic/markets/list": storeList(many),
+        "https://www.globus.de/maerkte.php": marketsPage(codes),
+      },
+    });
+    const r = await s.search({ home: HOME, radius: 15, chains: ["globus"] });
+    expect(geo.calls).toHaveLength(5);
+    expect(r.reports.find((x) => x.id === "globus")).toMatchObject({ kept: 5, pinsMissing: 3 });
+  });
+
+  it("is busy while another service holds the gate: nothing is sent, nothing is written", async () => {
+    const gate = new RequestGate();
+    const release = gate.acquire("fetch")!;
+    const { s, chains, geo, merges } = setup({ gate });
+    expect((await s.search({ home: HOME, radius: 15, chains: ALL })).status).toBe("busy");
+    expect(chains.calls.length + geo.calls.length + merges.length).toBe(0);
+    release();
+    expect((await s.search({ home: HOME, radius: 15, chains: ["penny"] })).status).toBe("done");
+    expect(gate.held()).toBeNull();
+  });
+
+  it("holds the gate while it runs and lets go afterwards, also after a failure", async () => {
+    const { s, gate } = setup({ table: { "https://www.penny.de/.rest/market": new Error("offline") } });
+    const p = s.search({ home: HOME, radius: 15, chains: ["penny"] });
+    expect(gate.held()).toBe("search");
+    await p;
+    expect(gate.held()).toBeNull();
+  });
+
+  it("a cancel ends the run and nothing is written", async () => {
+    const { s, merges } = setup();
+    const cancelling = recorder({ "*": "[]" });
+    const host = (s as unknown as { host: RadiusHost }).host;
+    host.transport = async (url) => {
+      s.cancel();
+      return cancelling.transport(url);
+    };
+    const r = await s.search({ home: HOME, radius: 15, chains: ["penny", "kaufland"] });
+    expect(r.status).toBe("cancelled");
+    expect(merges).toHaveLength(0);
+    // The next run starts again.
+    host.transport = recorder(pages()).transport;
+    expect((await s.search({ home: HOME, radius: 15, chains: ["penny"] })).status).toBe("done");
+  });
+
+  it("refuses a place outside Germany or a radius that is no number without a request", async () => {
+    const { s, chains, geo } = setup();
+    for (const req of [
+      { home: { lat: 48.85, lng: 2.35 }, radius: 15 },
+      { home: { lat: NaN, lng: NaN }, radius: 15 },
+      { home: HOME, radius: 0 },
+      { home: HOME, radius: NaN },
+      { home: HOME, radius: 400 },
+    ])
+      expect((await s.search({ ...req, chains: ALL })).status).toBe("invalid");
+    expect(chains.calls.length + geo.calls.length).toBe(0);
+  });
+
+  it("sends the place rounded to 2 decimals to Overpass and nothing of it to the chains", async () => {
+    const { s, chains, geo } = setup();
+    await s.search({ home: { lat: 50.941234, lng: 6.958765 }, radius: 15, chains: ["aldi-sued"] });
+    expect(decodeURIComponent(geo.calls[0])).toContain("(around:15000,50.94,6.96)");
+    expect(chains.calls).toEqual([]);
+  });
+
+  it("writes nothing when no chain was ticked", async () => {
+    const { s, merges } = setup();
+    const r = await s.search({ home: HOME, radius: 15, chains: [] });
+    expect(r.status).toBe("done");
+    expect(merges).toHaveLength(0);
+    expect(r.reports.map((x) => x.status)).toEqual(Array(5).fill("notSearchable"));
+  });
+
+  it("says the write failed when the note could not be changed", async () => {
+    const { s } = setup();
+    (s as unknown as { host: RadiusHost }).host.stores.mergeSearch = async () => undefined;
+    expect((await s.search({ home: HOME, radius: 15, chains: ["penny"] })).status).toBe("writeFailed");
+  });
+
+  it("reports each chain's step as it is read", async () => {
+    const { s } = setup();
+    const steps: string[] = [];
+    await s.search({ home: HOME, radius: 15, chains: ALL }, (id) => steps.push(id));
+    expect(steps).toEqual(
+      [...ALL].sort(
+        (a, b) =>
+          ["aldi-nord", "aldi-sued", "penny", "kaufland", "globus", "fristo"].indexOf(a) -
+          ["aldi-nord", "aldi-sued", "penny", "kaufland", "globus", "fristo"].indexOf(b),
+      ),
+    );
+  });
+});
+
+describe("geocode", () => {
+  it("gives the candidates of the typed place from one Photon request", async () => {
+    const { s, geo } = setup({ geo: { [PHOTON_URL]: photonPostcode("50667", "Köln", 50.93864, 6.95503) } });
+    const r = await s.geocode("50667 Köln");
+    expect(r).toMatchObject({
+      status: "found",
+      candidates: [{ label: "50667 Köln, Nordrhein-Westfalen", lat: 50.94, lng: 6.96 }],
+    });
+    expect(geo.calls).toHaveLength(1);
+    expect(r.offline).toBeUndefined();
+  });
+  it("says none for an unknown place", async () => {
+    const { s } = setup({ geo: { [PHOTON_URL]: '{"type":"FeatureCollection","features":[]}' } });
+    expect((await s.geocode("99999 Nirgendwo")).status).toBe("none");
+  });
+  it("without Photon it takes the postcode centroid of the lists read in this session, and fails without one", async () => {
+    const { s } = setup({ geo: { [PHOTON_URL]: refuse(503) } });
+    const cold = await s.geocode("50667");
+    expect(cold).toMatchObject({ status: "failed", reason: "blocked", candidates: [] });
+    await s.search({ home: HOME, radius: 15, chains: ["penny"] });
+    const warm = await s.geocode("50667 Köln");
+    expect(warm).toMatchObject({
+      status: "found",
+      offline: true,
+      reason: "blocked",
+      candidates: [{ lat: 50.94, lng: 6.96, postcode: "50667" }],
+    });
+    expect((await s.geocode("Köln")).status).toBe("failed");
+  });
+  it("an answer that is not Photon's is a failure with the fallback, never a place", async () => {
+    const { s } = setup({ geo: { [PHOTON_URL]: "<html>Welcome</html>" } });
+    expect(await s.geocode("50667")).toMatchObject({ status: "failed", reason: "changed" });
+  });
+  it("is busy while another service holds the gate and never runs next to a fetch", async () => {
+    const gate = new RequestGate();
+    gate.acquire("fetch");
+    const { s, geo } = setup({ gate });
+    expect((await s.geocode("50667")).status).toBe("busy");
+    expect(geo.calls).toEqual([]);
+  });
+  it("lets go of the gate afterwards", async () => {
+    const { s, gate } = setup();
+    await s.geocode("50667");
+    expect(gate.held()).toBeNull();
+  });
+});

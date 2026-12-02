@@ -1,0 +1,325 @@
+// The radius search "Läden in der Nähe" without Obsidian and without network (issue #325, ADR 0012 D5): what lies within the radius of the place,
+// nearest first and at most ten per chain (the number of "Find stores", `MAX_MARKETS_PER_CHAIN`); the town index that finds the Kaufland store
+// files (the towns with coordinates of the Penny, Aldi Nord and Fristo lists inside radius + 5 km, nearest town first, at most 40 files); the
+// pre-filter of the Globus stores, which have no coordinates in any plain page (the centroid of the store's postcode from the lists, then an
+// exact pin by Photon for the few that are inside); the Aldi Nord rule with coordinates (the store list decides); and the report per chain
+// (found, none in the radius, failed with its reason, not searchable with its one-line reason). Texts are for the UI of the next PR: this file
+// gives codes. `buildOutcome` turns what the readers (src/radiusRead.ts) got into the stores to write and the input of `mergeSearch`
+// (src/stopsMerge.ts). Pure. Tests: tests/radiusSearch.test.ts, tests/radiusCoverage.test.ts.
+
+import { CHAINS } from "./chains";
+import { candidatesFor, MAX_CANDIDATES, type StoreSlug } from "./chains/kauflandMarkets";
+import { FetchFailure, PageChanged, type ChainId, type Market } from "./chains/types";
+import { haversineKm } from "./geo";
+import { MAX_MARKETS_PER_CHAIN, townKey } from "./marketSearch";
+import { roundTo, type LatLng } from "./stopGeo";
+import type { FoundStop } from "./stopsMerge";
+
+/** Stores kept per chain, nearest first: the same ten as "Find stores"; the planner takes the nearest one per chain, the map offers the rest. */
+export const MAX_PER_CHAIN = MAX_MARKETS_PER_CHAIN;
+/** Kaufland: towns of the index count up to this far beyond the radius (a store just outside a town of the index). */
+export const KAUFLAND_REACH_KM = 5;
+/** Store files of one Kaufland search (ADR D5, the cap of `MAX_CANDIDATES`). */
+export const MAX_KAUFLAND_FILES = MAX_CANDIDATES;
+/** Globus: a store whose postcode has a centroid counts as inside up to this far beyond the radius (median error of a centroid 1.9 km, maximum 4.1). */
+export const GLOBUS_MARGIN_KM = 10;
+/** Globus: a store known only by the three-digit prefix of its postcode (median 8.9 km, maximum 47.8): a wider margin, so the pin decides. */
+export const GLOBUS_PREFIX_MARGIN_KM = 25;
+/** Photon requests for Globus pins in one search. */
+export const MAX_GLOBUS_PINS = 5;
+/** Bytes of one search in all, whatever each chain's own budget says (ADR D5: about 8 MB for the lists, with room). */
+export const TOTAL_BYTES = 12 * 1024 * 1024;
+
+export interface Hit {
+  market: Market;
+  km: number;
+}
+
+const placed = (m: Market): m is Market & { lat: number; lon: number } => m.lat !== undefined && m.lon !== undefined;
+
+/** The markets within `radiusKm` of `home`, nearest first; markets without coordinates are not in it. */
+export function inRadius(markets: readonly Market[], home: LatLng, radiusKm: number): Hit[] {
+  const out: Hit[] = [];
+  for (const m of markets) {
+    if (!placed(m)) continue;
+    const km = haversineKm(home, { lat: m.lat, lng: m.lon });
+    if (km <= radiusKm) out.push({ market: m, km });
+  }
+  return out.sort((a, b) => a.km - b.km);
+}
+
+export interface IndexTown {
+  town: string;
+  km: number;
+}
+
+/**
+ * The towns of the lists that lie within `reachKm` of `home`, nearest first, each town once (by `townKey`: "Köln" and "Köln-Ostheim" are one).
+ * A store without coordinates or town adds nothing. This is the index that tells where Kaufland and Lidl store files are worth reading.
+ */
+export function townIndex(lists: readonly (readonly Market[])[], home: LatLng, reachKm: number): IndexTown[] {
+  const best = new Map<string, IndexTown>();
+  for (const list of lists)
+    for (const m of list) {
+      if (!placed(m) || !m.town) continue;
+      const key = townKey(m.town);
+      if (!key) continue;
+      const km = haversineKm(home, { lat: m.lat, lng: m.lon });
+      const old = best.get(key);
+      if (km <= reachKm && (!old || km < old.km)) best.set(key, { town: m.town, km });
+    }
+  return [...best.values()].sort((a, b) => a.km - b.km);
+}
+
+/** The Kaufland store files to read: the candidates of each town of the index, the nearest town first, each store once, at most `cap`. */
+export function kauflandCandidates(
+  stores: StoreSlug[],
+  towns: readonly IndexTown[],
+  cap = MAX_KAUFLAND_FILES,
+): StoreSlug[] {
+  const out: StoreSlug[] = [];
+  const seen = new Set<string>();
+  for (const t of towns) {
+    for (const c of candidatesFor(stores, t.town)) {
+      if (out.length >= cap) return out;
+      if (!seen.has(c.id)) {
+        seen.add(c.id);
+        out.push(c);
+      }
+    }
+  }
+  return out;
+}
+
+export interface Coverage {
+  /** Kaufland stores in the sitemap. */
+  stores: number;
+  /** Of those, how many are a candidate of at least one town of the index (so a search near them would read their file). */
+  covered: number;
+}
+
+/** How many Kaufland stores a set of index towns reaches by name (the measure of the ADR's open point): a store is covered when some town's candidates include it. */
+export function kauflandCoverage(stores: StoreSlug[], towns: readonly string[]): Coverage {
+  const hit = new Set<string>();
+  for (const t of new Set(towns.map((x) => townKey(x)).filter(Boolean)))
+    for (const c of candidatesFor(stores, t)) hit.add(c.id);
+  return { stores: stores.length, covered: hit.size };
+}
+
+/** The centroids of the postcodes (and of their first three digits) of the stores of the lists that have coordinates: the median of the points. */
+export interface Centroids {
+  zip: Map<string, LatLng>;
+  prefix: Map<string, LatLng>;
+}
+
+const median = (xs: number[]): number => {
+  const s = [...xs].sort((a, b) => a - b);
+  const m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+};
+
+function centroidsOf(groups: Map<string, { lat: number[]; lng: number[] }>): Map<string, LatLng> {
+  const out = new Map<string, LatLng>();
+  for (const [k, g] of groups) out.set(k, { lat: median(g.lat), lng: median(g.lng) });
+  return out;
+}
+
+export function centroids(lists: readonly (readonly Market[])[]): Centroids {
+  const zip = new Map<string, { lat: number[]; lng: number[] }>();
+  const prefix = new Map<string, { lat: number[]; lng: number[] }>();
+  const add = (map: typeof zip, key: string, m: Market & { lat: number; lon: number }) => {
+    const g = map.get(key) ?? { lat: [], lng: [] };
+    g.lat.push(m.lat);
+    g.lng.push(m.lon);
+    map.set(key, g);
+  };
+  for (const list of lists)
+    for (const m of list) {
+      if (!placed(m) || !m.zip || !/^\d{5}$/.test(m.zip)) continue;
+      add(zip, m.zip, m);
+      add(prefix, m.zip.slice(0, 3), m);
+    }
+  return { zip: centroidsOf(zip), prefix: centroidsOf(prefix) };
+}
+
+export interface GlobusPrefilter {
+  /** The stores that may be inside the radius, nearest estimate first. */
+  near: Market[];
+  /** Stores with neither a postcode nor a prefix centroid: they cannot be placed. */
+  unplaced: number;
+}
+
+/** The Globus stores that may lie inside the radius, by the centroid of their postcode (margin 10 km) or its prefix (25 km). */
+export function globusPrefilter(
+  markets: readonly Market[],
+  home: LatLng,
+  radiusKm: number,
+  c: Centroids,
+): GlobusPrefilter {
+  const scored: { m: Market; km: number }[] = [];
+  let unplaced = 0;
+  for (const m of markets) {
+    const zip = m.zip && /^\d{5}$/.test(m.zip) ? m.zip : "";
+    const exact = zip ? c.zip.get(zip) : undefined;
+    const point = exact ?? (zip ? c.prefix.get(zip.slice(0, 3)) : undefined);
+    if (!point) {
+      unplaced++;
+      continue;
+    }
+    const km = haversineKm(home, point);
+    if (km <= radiusKm + (exact ? GLOBUS_MARGIN_KM : GLOBUS_PREFIX_MARGIN_KM)) scored.push({ m, km });
+  }
+  return { near: scored.sort((a, b) => a.km - b.km).map((x) => x.m), unplaced };
+}
+
+/** The address text a store is pinned by (Photon) and written with: "Street 1, 44809 Bochum". */
+export const addressOf = (m: Pick<Market, "street" | "zip" | "town">): string =>
+  [m.street ?? "", [m.zip ?? "", m.town ?? ""].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+
+/** The store as the stops merge takes it (src/stopsMerge.ts); the name carries the town where the chain's own name does not. */
+export function foundStop(m: Market & { lat: number; lon: number }, chainName: string): FoundStop {
+  const base = m.name || chainName;
+  const name = m.town && !base.toLowerCase().includes(m.town.toLowerCase()) ? `${base} ${m.town}` : base;
+  return { chain: chainName, name, address: addressOf(m), lat: m.lat, lng: m.lon, id: m.id };
+}
+
+/** Why a chain's search failed. */
+export type FailReason = "blocked" | "changed" | "offline" | "timeout" | "limit" | "cancelled" | "error";
+
+export function failReason(e: unknown): FailReason {
+  if (e instanceof PageChanged) return "changed";
+  if (e instanceof FetchFailure) {
+    if (e.kind === "tooLarge") return "changed";
+    if (e.kind === "refused") return "error";
+    return e.kind;
+  }
+  return "error";
+}
+
+/** Chains the search never reads, with the one-line reason (ADR 0012 D5, owner input 8). */
+export type NotSearchableWhy = "terms" | "bot" | "noPrices";
+export const NOT_SEARCHABLE: readonly { id: string; name: string; why: NotSearchableWhy }[] = [
+  { id: "edeka", name: "EDEKA", why: "terms" },
+  { id: "rewe", name: "REWE", why: "bot" },
+  { id: "netto", name: "Netto", why: "bot" },
+  { id: "dm", name: "dm", why: "noPrices" },
+  { id: "rossmann", name: "Rossmann", why: "bot" },
+];
+
+/** Notes on a result that is complete as far as it goes. */
+export type Hint =
+  /** Kaufland: only towns with known coordinates were searched (ADR D5). */
+  | "townsOnly"
+  /** Kaufland: more candidate files than the cap; the nearest towns were read. */
+  | "capped"
+  /** The reading was cut by a limit or a cancel; what was read is in the result, rows of earlier searches stay. */
+  | "cut"
+  /** Aldi Nord: no store in the radius and Aldi Süd stops were found: "no Aldi Nord store here, Aldi Süd is the one here". */
+  | "suedHere"
+  /** Globus: some stores could not be pinned (no postcode centroid, a Photon failure or no hit): their position is missing. */
+  | "pinsMissing";
+
+export type ReportStatus = "found" | "none" | "failed" | "notSearchable";
+
+export interface ChainReport {
+  /** The chain id ("penny") or, for a chain that is not searched, its short name ("edeka"). */
+  id: string;
+  name: string;
+  status: ReportStatus;
+  /** Stores inside the radius (before the cut to ten). */
+  inRadius: number;
+  /** Stores kept (at most ten) and written to the stops table. */
+  kept: number;
+  /** `failed`: why. Also on a result that is cut by a failure of a part (Globus: the pins), so the page can say what went wrong. */
+  reason?: FailReason;
+  /** `notSearchable`: why. */
+  why?: NotSearchableWhy;
+  hints: Hint[];
+  /** Stores of the list without coordinates (Penny: one of 2134). */
+  noCoordinates: number;
+  /** Globus: stores whose pin is missing. */
+  pinsMissing?: number;
+}
+
+/** What a reader got for one chain. */
+export interface ChainRead {
+  /** The stores read, with the coordinates the list (or a pin, or Overpass) gave. */
+  markets: Market[];
+  /** The reading failed: the chain is `failed` and its rows stay as they were. */
+  error?: FailReason;
+  /** A limit, a cancel or a failure of a part (Globus pins) ended the reading early; what was read is in `markets`. */
+  cut?: boolean;
+  /** Why the reading was cut, where a failure caused it (the report says it). */
+  cutReason?: FailReason;
+  hints?: Hint[];
+  pinsMissing?: number;
+}
+
+export interface Outcome {
+  reports: ChainReport[];
+  found: FoundStop[];
+  /** Chains whose search failed (input of the merge: rows stay). */
+  failed: string[];
+  /** Chains whose search was complete enough to remove rows the search wrote (input of the merge). */
+  searched: string[];
+}
+
+const NAME = new Map<string, string>(CHAINS.map((c) => [c.id, c.name]));
+
+/** The reports and the stores to write, from what was read. `ticked` are the chains the user chose (in the order of the chain list). */
+export function buildOutcome(
+  home: LatLng,
+  radiusKm: number,
+  ticked: readonly ChainId[],
+  reads: ReadonlyMap<string, ChainRead>,
+): Outcome {
+  const reports: ChainReport[] = [];
+  const found: FoundStop[] = [];
+  const failed: string[] = [];
+  const searched: string[] = [];
+  const order = CHAINS.map((c) => c.id).filter((id) => ticked.includes(id));
+  for (const id of order) {
+    const read = reads.get(id);
+    const name = NAME.get(id) ?? id;
+    if (!read) continue;
+    const base = { id, name, noCoordinates: read.markets.filter((m) => !placed(m)).length };
+    if (read.error) {
+      reports.push({ ...base, status: "failed", inRadius: 0, kept: 0, reason: read.error, hints: [] });
+      failed.push(id);
+      continue;
+    }
+    const hits = inRadius(read.markets, home, radiusKm);
+    const kept = hits.slice(0, MAX_PER_CHAIN);
+    for (const h of kept) found.push(foundStop(h.market as Market & { lat: number; lon: number }, name));
+    const hints = [...(read.hints ?? [])];
+    if (read.cut) hints.push("cut");
+    if (!read.cut) searched.push(id);
+    reports.push({
+      ...base,
+      status: kept.length ? "found" : "none",
+      inRadius: hits.length,
+      kept: kept.length,
+      hints,
+      ...(read.cutReason ? { reason: read.cutReason } : {}),
+      ...(read.pinsMissing ? { pinsMissing: read.pinsMissing } : {}),
+    });
+  }
+  const nord = reports.find((r) => r.id === "aldi-nord");
+  const sued = reports.find((r) => r.id === "aldi-sued");
+  if (nord?.status === "none" && sued && sued.kept > 0) nord.hints.push("suedHere");
+  for (const n of NOT_SEARCHABLE)
+    reports.push({
+      id: n.id,
+      name: n.name,
+      status: "notSearchable",
+      inRadius: 0,
+      kept: 0,
+      why: n.why,
+      hints: [],
+      noCoordinates: 0,
+    });
+  return { reports, found, failed, searched };
+}
+
+/** The rounded place, as the search reads and sends it (2 decimals, ADR D2). */
+export const roundedPlace = (p: LatLng): LatLng => ({ lat: roundTo(p.lat, 2), lng: roundTo(p.lng, 2) });
