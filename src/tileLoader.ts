@@ -7,9 +7,8 @@
 // - at most 3 requests at once; the answers are kept in memory (at most 150 tiles) as long as `Cache-Control: max-age` allows;
 // - an answer that says "Access blocked" (an `x-blocked` header, or 403 or 429) is never shown; the loader says "blocked" and stops asking.
 // The picture bytes become a blob address (`URL.createObjectURL`) that is revoked when the tile leaves the cache and when the loader ends.
-// The transport is injectable, so tests and the preview need no network. Tests: tests/tileLoader.test.ts.
+// The transport is injected (the real one is src/tileTransport.ts), so tests and the preview need no network and import no Obsidian. Tests: tests/tileLoader.test.ts.
 
-import { requestUrl } from "obsidian";
 import type { TileKey } from "./geo";
 import { isPublicAddress } from "./network";
 
@@ -31,14 +30,6 @@ export interface TileResponse {
 
 /** One plain GET with the given headers; resolves for any status, rejects when there is no connection. */
 export type TileFetch = (url: string, headers: Record<string, string>) => Promise<TileResponse>;
-
-/** The real transport: `requestUrl` with the headers given, errors as statuses. */
-export const obsidianTileFetch: TileFetch = async (url, headers) => {
-  const r = await requestUrl({ url, method: "GET", headers, throw: false });
-  const out: Record<string, string> = {};
-  for (const [k, v] of Object.entries(r.headers ?? {})) out[k.toLowerCase()] = String(v);
-  return { status: r.status, headers: out, body: r.arrayBuffer };
-};
 
 /** The User-Agent of the plugin: stable, honest, with a way to reach the project. */
 export function userAgent(version: string): string {
@@ -109,7 +100,8 @@ export interface TileLoader {
 export interface TileLoaderOptions {
   /** Plugin version for the User-Agent (`manifest.version`). */
   version: string;
-  fetch?: TileFetch;
+  /** The transport: `obsidianTileFetch` (src/tileTransport.ts) in the plugin, a stand-in in tests and the preview. */
+  fetch: TileFetch;
   now?: () => number;
   createUrl?: (blob: Blob) => string;
   revokeUrl?: (url: string) => void;
@@ -123,7 +115,7 @@ interface Entry {
 }
 
 export function createTileLoader(o: TileLoaderOptions): TileLoader {
-  const doFetch = o.fetch ?? obsidianTileFetch;
+  const doFetch = o.fetch;
   const now = o.now ?? (() => Date.now());
   const createUrl = o.createUrl ?? ((b: Blob) => URL.createObjectURL(b));
   const revokeUrl = o.revokeUrl ?? ((u: string) => URL.revokeObjectURL(u));

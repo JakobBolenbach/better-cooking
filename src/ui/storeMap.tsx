@@ -29,8 +29,8 @@ export interface StoreMapProps {
   onToggle: (id: string) => void;
   /** Plugin version for the User-Agent of the tile requests. */
   version: string;
-  /** Replaces the transport of the tile requests (tests, the preview). */
-  fetchTile?: TileFetch;
+  /** The transport of the tile requests: `obsidianTileFetch` in the plugin, a stand-in in tests and the preview. */
+  fetchTile: TileFetch;
 }
 
 /** The first view: home, the radius and every stop with a coordinate. null when there is nothing to show. */

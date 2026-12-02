@@ -26,6 +26,10 @@ let root: HTMLElement;
 let revoked: string[];
 let made: number;
 const tick = () => act(() => new Promise<void>((r) => setTimeout(r, 0)));
+const inAct = (fn: () => unknown): void =>
+  void act(() => {
+    fn();
+  });
 
 beforeEach(() => {
   setLanguage("en");
@@ -58,7 +62,7 @@ beforeEach(() => {
   };
 });
 afterEach(() => {
-  act(() => render(null, root));
+  inAct(() => render(null, root));
   root.remove();
   vi.unstubAllGlobals();
 });
@@ -76,7 +80,7 @@ function setup(over: Partial<StoreMapProps> & { startOpen?: boolean } = {}) {
   };
   const onToggle = vi.fn();
   const props = { home: koeln, radiusKm: 15, stops, route: ["a"], onToggle, version: "1.2.3", fetchTile, ...over };
-  act(() => render(h(StoreMapGate, props), root));
+  inAct(() => render(h(StoreMapGate, props), root));
   return { calls, onToggle };
 }
 const q = (s: string) => root.querySelector<HTMLElement>(s);
@@ -93,7 +97,7 @@ describe("the gate", () => {
   });
   it("loads only the tiles of the view after the tap, at most 3 at once, with the plugin's User-Agent only", async () => {
     const { calls } = setup();
-    act(() => q("[data-map-show]")!.click());
+    inAct(() => q("[data-map-show]")!.click());
     await tick();
     expect(q(".rz-map")).not.toBeNull();
     expect(calls.length).toBeGreaterThan(0);
@@ -135,17 +139,17 @@ describe("the open map", () => {
   it("a tap or Enter on a pin and the checkbox of the list toggle the same stop", async () => {
     const { onToggle } = setup({ startOpen: true });
     await tick();
-    act(() =>
+    inAct(() =>
       root.querySelector<SVGGElement>('[data-stop="b"]')!.dispatchEvent(new MouseEvent("click", { bubbles: true })),
     );
     expect(onToggle).toHaveBeenLastCalledWith("b");
-    act(() => {
+    inAct(() => {
       root
         .querySelector('[data-stop="a"]')!
         .dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     });
     expect(onToggle).toHaveBeenLastCalledWith("a");
-    act(() => root.querySelectorAll<HTMLInputElement>(".rz-map-liste input")[1].click());
+    inAct(() => root.querySelectorAll<HTMLInputElement>(".rz-map-liste input")[1].click());
     expect(onToggle).toHaveBeenLastCalledWith("b");
     expect(onToggle).toHaveBeenCalledTimes(3);
   });
@@ -178,16 +182,16 @@ describe("the open map", () => {
     setup({ startOpen: true });
     await tick();
     const z0 = Number(q(".rz-map")!.dataset.zoom);
-    act(() => root.querySelectorAll<HTMLButtonElement>(".rz-map-zoom-knopf")[0].click());
+    inAct(() => root.querySelectorAll<HTMLButtonElement>(".rz-map-zoom-knopf")[0].click());
     expect(Number(q(".rz-map")!.dataset.zoom)).toBe(z0 + 1);
-    for (let i = 0; i < 20; i++) act(() => root.querySelectorAll<HTMLButtonElement>(".rz-map-zoom-knopf")[1].click());
+    for (let i = 0; i < 20; i++) inAct(() => root.querySelectorAll<HTMLButtonElement>(".rz-map-zoom-knopf")[1].click());
     expect(Number(q(".rz-map")!.dataset.zoom)).toBe(5);
   });
   it("revokes every picture when the map leaves the page", async () => {
     setup({ startOpen: true });
     await tick();
     expect(made).toBeGreaterThan(0);
-    act(() => render(null, root));
+    inAct(() => render(null, root));
     expect(revoked.length).toBe(made);
   });
 });
@@ -217,13 +221,13 @@ describe("gestures", () => {
     await tick();
     const map = q(".rz-map")!;
     const x0 = pinX();
-    act(() => {
+    inAct(() => {
       pointer(map, "pointerdown", 1, 100, 100);
       pointer(map, "pointermove", 1, 102, 101); // under the threshold
       pointer(map, "pointerup", 1, 102, 101);
     });
     expect(pinX()).toBe(x0);
-    act(() => {
+    inAct(() => {
       pointer(map, "pointerdown", 1, 100, 100);
       pointer(map, "pointermove", 1, 130, 100);
       pointer(map, "pointerup", 1, 130, 100);
@@ -235,7 +239,7 @@ describe("gestures", () => {
     await tick();
     const map = q(".rz-map")!;
     const z0 = Number(map.dataset.zoom);
-    act(() => {
+    inAct(() => {
       pointer(map, "pointerdown", 1, 150, 150);
       pointer(map, "pointerdown", 2, 250, 150);
       pointer(map, "pointermove", 2, 350, 150); // distance 100 -> 200: one level
@@ -250,7 +254,7 @@ describe("gestures", () => {
     const map = q(".rz-map")!;
     const z0 = Number(map.dataset.zoom);
     const e = new WheelEvent("wheel", { deltaY: -100, clientX: 200, clientY: 150, bubbles: true, cancelable: true });
-    act(() => void map.dispatchEvent(e));
+    inAct(() => void map.dispatchEvent(e));
     expect(e.defaultPrevented).toBe(true);
     expect(Number(map.dataset.zoom)).toBe(z0 + 1);
   });
@@ -272,7 +276,7 @@ describe("gestures", () => {
     await tick();
     const x0 = pinX();
     const knopf = q(".rz-map-zoom-knopf")!;
-    act(() => {
+    inAct(() => {
       pointer(knopf, "pointerdown", 1, 20, 20);
       pointer(knopf, "pointermove", 1, 80, 20);
       pointer(knopf, "pointerup", 1, 80, 20);
