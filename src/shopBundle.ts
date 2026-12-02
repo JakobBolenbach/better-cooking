@@ -33,8 +33,8 @@ function convertRow(r: ShopItem): Converted {
   }
   if (kind !== "other") return { row: r, kind, amount: r.amount, unit: r.unit, estimated: false };
   const c = convertUnit(r.unit);
-  if (c && "pack" in c) return { row: r, kind: "none", estimated: false };
-  if (!c) return { row: r, kind, amount: r.amount, unit: r.unit, estimated: false };
+  if (c && "pack" in c && c.pack === "one") return { row: r, kind: "none", estimated: false };
+  if (!c || "pack" in c) return { row: r, kind, amount: r.amount, unit: r.unit, estimated: false };
   const amount = (r.amount ?? 0) * c.factor;
   return { row: r, kind: c.unit === "g" ? "weight" : "volume", amount, unit: c.unit, estimated: true };
 }
@@ -61,19 +61,20 @@ const rounded = (it: ShopItem): ShopItem =>
     ? it
     : { ...it, amount: round2(it.amount), convertedPart: round2(it.convertedPart) };
 
-const MEASURED = new Set<Kind>(["weight", "volume", "count"]);
 const withoutAmount = ({ amount: _a, unit: _u, ...rest }: ShopItem): ShopItem => rest;
 
 /**
- * The rows of one ingredient as items. Every row counts: spoons, cups, pinches and imperial units become grams or millilitres as
- * estimates (src/unitConversion.ts), weight and volume add up in one unit (a row of the other kind goes through the density), amounts
- * in pieces add up as pieces. A row without amount, a sprig or a bunch ("at least one pack") and a unit that cannot be converted
- * (Päckchen) only count when nothing else has an amount, because any amount takes at least one pack. Pieces with a piece weight join the weight item (see mergePieces).
+ * The rows of one ingredient as items. Every row with an amount counts: spoons, cups, pinches and imperial units become grams or
+ * millilitres as estimates (src/unitConversion.ts), weight and volume add up in one unit (a row of the other kind goes through the
+ * density), amounts in pieces add up as pieces. A unit that cannot be converted (Päckchen, Würfel, stick, Bund, Blatt) stays an item
+ * of its own, as a need of its own kind, and is never dropped. Only a row without amount, and a sprig or a handful ("at least one
+ * pack"), give way to any row with an amount, because that takes at least one pack anyway. Pieces with a piece weight join the
+ * weight item (see mergePieces).
  */
 export function bundle(rows: ShopItem[]): ShopItem[] {
   const all = rows.map(convertRow);
-  const measured = all.filter((c) => MEASURED.has(c.kind));
-  const pool = measured.length ? measured : all;
+  const counted = all.filter((c) => c.kind !== "none");
+  const pool = counted.length ? counted : all;
   // Tinned and fresh "Tomaten" are two needs of one key: goods from a container never join loose goods.
   const targets = new Map<boolean, "g" | "ml">(
     [false, true].map((packOnly) => [packOnly, targetUnit(pool.filter((c) => !!c.row.packOnly === packOnly))]),
@@ -83,7 +84,7 @@ export function bundle(rows: ShopItem[]): ShopItem[] {
     const packOnly = !!c0.row.packOnly;
     const c =
       c0.kind === "weight" || c0.kind === "volume" ? inTarget(c0, targets.get(packOnly) ?? "g", c0.row.key) : c0;
-    const k = `${c.kind === "other" ? `other:${c.unit}` : c.kind}${packOnly ? "!" : ""}`;
+    const k = `${c.kind === "other" ? `other:${baseUnit(c.unit)[0]}` : c.kind}${packOnly ? "!" : ""}`;
     const cur = out.get(k);
     if (cur) {
       if (c.amount === undefined) continue;

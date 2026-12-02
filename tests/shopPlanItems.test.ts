@@ -161,12 +161,38 @@ describe("one item per ingredient and kind of amount", () => {
     expect(shopItemsFromList("- [ ] 500 g Mehl\n")[0].convertedPart).toBeUndefined();
   });
 
-  it("takes a sprig or a bunch as no amount (at least one pack) and lets any amount cover it", () => {
-    expect(names("- [ ] 2 Zweige Thymian\n")).toEqual(["Thymian||"]);
-    expect(names("- [ ] 1 Bund Petersilie\n- [ ] 1 Handvoll Petersilie\n")).toEqual(["Petersilie||"]);
+  it("takes a sprig or a handful as no amount (at least one pack) and lets any amount cover it", () => {
+    expect(names("- [ ] 2 Zweige Thymian\n- [ ] 1 Handvoll Thymian\n")).toEqual(["Thymian||"]);
     expect(names("- [ ] 2 Zweige Thymian\n- [ ] 1 TL Thymian\n")).toEqual(["Thymian|5|ml"]);
+  });
+
+  it("counts bunches and pots as packs and keeps sheets as a count", () => {
+    expect(names("- [ ] 3 Bund Frühlingszwiebeln\n- [ ] 1 Bund Frühlingszwiebeln\n")).toEqual([
+      "Frühlingszwiebeln|4|Bund",
+    ]);
+    expect(names("- [ ] 2 Bund Petersilie\n- [ ] 2 Zweige Petersilie\n")).toEqual(["Petersilie|2|Bund"]);
+    expect(names("- [ ] 1 Topf Basilikum\n")).toEqual(["Basilikum|1|Topf"]);
+    expect(names("- [ ] 12 Blatt Gelatine\n")).toEqual(["Gelatine|12|Blatt"]);
+  });
+
+  it("never drops a row with an amount in a unit that cannot be converted", () => {
+    expect(names("- [ ] 2 Päckchen Backpulver\n- [ ] 1 TL Backpulver\n")).toEqual([
+      "Backpulver|2|Päckchen",
+      "Backpulver|5|ml",
+    ]);
+    expect(names("- [ ] 1 stick butter\n- [ ] 100 g butter\n")).toEqual(["butter|1|stick", "butter|100|g"]);
+    expect(names("- [ ] 1 Päckchen Vanillezucker\n- [ ] 5 g Vanillezucker\n")).toEqual([
+      "Vanillezucker|1|Päckchen",
+      "Vanillezucker|5|g",
+    ]);
     expect(names("- [ ] 1 Päckchen Vanillezucker\n")).toEqual(["Vanillezucker|1|Päckchen"]);
-    expect(names("- [ ] 1 Päckchen Vanillezucker\n- [ ] 5 g Vanillezucker\n")).toEqual(["Vanillezucker|5|g"]);
+  });
+
+  it("reads the units of herbs and fl oz from a list line", () => {
+    expect(names("- [ ] 2 Stiele Dill\n- [ ] 1 Stängel Dill\n")).toEqual(["Dill||"]);
+    expect(names("- [ ] 2 stalks celery\n- [ ] 1 stalk celery\n")).toEqual(["celery||"]);
+    expect(names("- [ ] 2 fl oz milk\n")).toEqual(["milk|59.14|ml"]);
+    expect(names("- [ ] 1 Topf Basilikum\n- [ ] 2 Töpfe Basilikum\n")).toEqual(["Basilikum|3|Topf"]);
   });
 
   it("keeps the amount undefined for two rows without amount", () => {

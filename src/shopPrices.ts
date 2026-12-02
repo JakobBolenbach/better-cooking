@@ -278,7 +278,7 @@ export function usablePrices(
           price: priced.price,
           offer: isOffer(row),
           old: priceOld(row, today, s.oldAfterDays),
-          packs: packsForNeed(row, item, priced.need),
+          packs: priced.packs ?? packsForNeed(row, item, priced.need),
           ...(priced.estimated !== undefined ? { estimated: priced.estimated } : {}),
           ...(priced.estimatedUnit ? { estimatedUnit: priced.estimatedUnit } : {}),
           ...(priced.pieces !== undefined ? { pieces: priced.pieces } : {}),

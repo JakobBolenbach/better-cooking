@@ -33,25 +33,30 @@ const G: Record<string, number> = {
   lbs: 453.6,
   pound: 453.6,
 };
-/** Units of a part of a plant or a bundle of it: the item needs at least one pack, bunch or pot of it, whatever its size. */
-const PACK_UNITS = new Set(
-  [
-    ...["zweig", "stiel", "blatt", "bund", "topf", "handvoll", "stängel"],
-    ...["sprig", "stem", "stalk", "leaf", "leaves", "bunch", "pot", "handful"],
-  ].map((u) => u.toLowerCase()),
-);
+/**
+ * Units of a part of a plant or a bundle of it. A sprig, a stem or a handful are a part of a pack: the item needs at least one pack,
+ * whatever its size ("one"). A bunch or a pot is a whole pack: three bunches are three packs ("count"). A sheet ("Blatt") is a count
+ * with unknown pack size: it is priced exactly against a pack in sheets, otherwise one pack is the least ("least").
+ */
+const PACK_KIND: Record<string, "one" | "count" | "least"> = {
+  ...Object.fromEntries(
+    ["zweig", "stiel", "stängel", "handvoll", "sprig", "stem", "stalk", "handful"].map((u) => [u, "one"]),
+  ),
+  ...Object.fromEntries(["bund", "topf", "bunch"].map((u) => [u, "count"])),
+  blatt: "least",
+};
 
 const lookup = (unit: string): string => singularUnit(unit.trim().replace(/\.$/, "")).toLowerCase();
 
-/** What a unit turns into: grams, millilitres, or "at least one pack"; null for a unit that is none of these (also g, ml and pieces). */
-export type Converted = { unit: "g" | "ml"; factor: number } | { pack: true } | null;
+/** What a unit turns into: grams, millilitres, or packs (see PACK_KIND); null for a unit that is none of these (also g, ml and pieces). */
+export type Converted = { unit: "g" | "ml"; factor: number } | { pack: "one" | "count" | "least" } | null;
 
 export function convertUnit(unit: string | undefined): Converted {
   if (!unit) return null;
   const u = lookup(unit);
   if (ML[u] !== undefined) return { unit: "ml", factor: ML[u] };
   if (G[u] !== undefined) return { unit: "g", factor: G[u] };
-  return PACK_UNITS.has(u) ? { pack: true } : null;
+  return PACK_KIND[u] ? { pack: PACK_KIND[u] } : null;
 }
 
 /**

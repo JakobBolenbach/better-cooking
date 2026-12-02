@@ -27,10 +27,15 @@ describe("convertUnit", () => {
     expect(convertUnit(unit)).toEqual({ unit: base, factor });
   });
 
-  it.each(["Zweig", "Zweige", "Stiel", "Blatt", "Bund", "Topf", "Handvoll", "Stängel", "sprigs", "bunch"])(
-    "%s needs at least one pack",
-    (unit) => expect(convertUnit(unit)).toEqual({ pack: true }),
+  it.each(["Zweig", "Zweige", "Stiel", "Handvoll", "Stängel", "sprigs", "stalk", "stems"])(
+    "%s is a part of a pack: at least one",
+    (unit) => expect(convertUnit(unit)).toEqual({ pack: "one" }),
   );
+  it.each(["Bund", "Topf", "bunch"])("%s is a whole pack: n packs", (unit) =>
+    expect(convertUnit(unit)).toEqual({ pack: "count" }),
+  );
+  it("counts sheets with an unknown pack size", () => expect(convertUnit("Blatt")).toEqual({ pack: "least" }));
+  it("knows fl oz", () => expect(convertUnit("fl oz")).toEqual({ unit: "ml", factor: 29.57 }));
 
   it("knows nothing about metric units, pieces and other units", () => {
     for (const u of ["g", "ml", "kg", "Stück", "Päckchen", "Dose", undefined]) expect(convertUnit(u)).toBeNull();

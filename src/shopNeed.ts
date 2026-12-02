@@ -4,7 +4,7 @@
 
 import { cents } from "./money";
 import { estimatedGrams } from "./pieceWeights";
-import { gramsToMl, mlToGrams } from "./unitConversion";
+import { convertUnit, gramsToMl, mlToGrams } from "./unitConversion";
 import { packCapacity, packsNeeded, parseAmount, priceForAmount, type Need, type PackPrice } from "./shopAmount";
 import type { PriceRow, PriceWish } from "./shopPrices";
 
@@ -25,6 +25,8 @@ export interface PricedNeed {
   need?: Need;
   /** The pieces priced when a merged need of weight and pieces was priced per piece. */
   pieces?: number;
+  /** Whole packs when the need was counted in packs ("3 Bund": three packs of any size). */
+  packs?: number;
   /** For a pack: how much of the need (in the same frame as `need`) one pack covers; the packs of one store can be combined (src/shopMixedPacks.ts). */
   capacity?: number;
 }
@@ -61,6 +63,17 @@ function viaDensity(item: PriceWish, priced: PackPrice): PricedNeed | null {
 }
 
 /**
+ * A need in bunches, pots or sheets against a pack that does not count in them: "3 Bund" are three packs of any size, a number of sheets
+ * is at least one pack (a pack in sheets is priced exactly before, see priceNeed). Null for any other unit or for loose goods.
+ */
+function inPacks(item: PriceWish, row: PriceRow, loose: boolean): PricedNeed | null {
+  const c = convertUnit(item.unit);
+  if (loose || !c || !("pack" in c) || item.amount === undefined) return null;
+  const packs = c.pack === "count" ? Math.max(1, Math.ceil(item.amount - 1e-9)) : 1;
+  return { price: cents(packs * row.price), packs };
+}
+
+/**
  * EUR for what the item needs from a row, rounded to cents; null: no usable price (unreadable amount, unit mismatch).
  * With `estimate`, a need in pieces against a price by weight ("2 Zwiebeln" against "per kg" or a "2-kg-Netz") is priced through the
  * typical piece weight (src/pieceWeights.ts), and a need in grams against a price by volume (or the other way round) through the
@@ -69,7 +82,7 @@ function viaDensity(item: PriceWish, priced: PackPrice): PricedNeed | null {
 export function priceNeed(row: PriceRow, item: PriceWish, estimate = false): PricedNeed | null {
   if (!Number.isFinite(row.price) || row.price < 0) return null;
   const text = row.amount?.trim();
-  if (!text) return { price: cents(row.price) };
+  if (!text) return inPacks(item, row, false) ?? { price: cents(row.price) };
   const pack = parseAmount(text);
   if (!pack || (pack.loose && item.packOnly)) return null;
   if (item.amount === undefined) return pack.loose ? null : { price: cents(row.price) };
@@ -82,6 +95,8 @@ export function priceNeed(row: PriceRow, item: PriceWish, estimate = false): Pri
       ...(converted ? { estimated: item.amount, ...(item.unit === "ml" ? { estimatedUnit: "ml" as const } : {}) } : {}),
     };
   }
+  const packs = inPacks(item, row, !!pack.loose);
+  if (packs) return packs;
   if (!estimate) return null;
   const dense = viaDensity(item, priced);
   if (dense) return dense;
