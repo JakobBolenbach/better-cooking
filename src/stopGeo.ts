@@ -2,10 +2,9 @@
 // against, rounding, the text form of a coordinate pair and the straight-line distance used to tell which stops lie inside the radius.
 // Pure, no Obsidian. Tested in tests/stopGeo.test.ts.
 
-export interface LatLng {
-  lat: number;
-  lng: number;
-}
+import { haversineKm, type LatLng } from "./geo";
+
+export type { LatLng };
 
 /** The bounding box of Germany (west, south, east, north), ADR 0012 "Untrusted input": `5.8,47.2,15.1,55.1`. */
 export const GERMANY = { west: 5.8, south: 47.2, east: 15.1, north: 55.1 } as const;
@@ -54,12 +53,5 @@ export function parseCoordinates(text: string): LatLng | undefined {
 /** A pair as the stops table writes it: five decimals with a point, latitude first. */
 export const formatCoordinates = (p: LatLng): string => `${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}`;
 
-const rad = (d: number) => (d * Math.PI) / 180;
-
-/** Straight-line distance in km on a sphere (haversine). */
-export function distanceKm(a: LatLng, b: LatLng): number {
-  const h =
-    Math.sin(rad(b.lat - a.lat) / 2) ** 2 +
-    Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lng - a.lng) / 2) ** 2;
-  return 2 * 6371.0088 * Math.asin(Math.min(1, Math.sqrt(h)));
-}
+/** Straight-line distance in km on a sphere (the one haversine of src/geo.ts). */
+export const distanceKm = (a: LatLng, b: LatLng): number => haversineKm(a, b);
