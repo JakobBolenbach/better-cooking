@@ -6,7 +6,7 @@
 // URL parameters: ?lang=en&notizen=de&theme=dunkel&palette=obsidian|calm&rezept=<Name>&kochen=1&import=1&suche=…&versuch=1&leer=1&ordnerfehlt=1&auftrag=1&erstefassung=1
 // Obsidian mobile: ?mobil=1 (header, navigation bar over the view), &sicher=47,34,0,0 (safe areas top, bottom, left, right),
 // ?karten=1 opens the page "Cards" with example cards (karten=leer: none).
-// ?einkauf=1 opens the shopping list page with an example list (einkauf=leer: empty list; add sort=az or sort=za for the sorted list; category is the default), ?einkaufsplan=1 the page "Shopping plan" (einkaufsplan=ohneweg: stores without distances; with laeden=leer: empty Stores note; with preise=1: also a fetched-prices note of Aldi), ?laeden=1 the page "Stores & prices" (laeden=leer: empty note), ?plan=1 the meal plan page (plan=leer: empty plan).
+// ?einkauf=1 opens the shopping list page with an example list (einkauf=leer: empty list; add sort=az or sort=za for the sorted list; category is the default), ?einkaufsplan=1 the page "Shopping plan" (einkaufsplan=ohneweg: stores without distances; with laeden=leer: empty Stores note; with preise=1: also a fetched-prices note of Aldi), ?laeden=1 the page "Stores & prices" (laeden=leer: empty note; with markt=1: also a Penny market gone from the list, a second Penny market and a paused Aldi, see ?holen=1 for the bar), ?plan=1 the meal plan page (plan=leer: empty plan).
 // ?zuhause=1 opens "What can I cook?" (#198); ?zuhause=1&ki=1 shows its button "Read with my AI" and "Ideas from your AI" (#249).
 // &tastatur=1 (on-screen keyboard while a text field has focus); ?statusleiste=1 (status bar of the desktop).
 import { h, render } from "preact";
@@ -36,7 +36,7 @@ import { previewCards } from "./previewCards";
 import { applyShoppingEdit, type ShoppingEdit } from "../src/shoppingEdit";
 import { contributionsOf, recordAdds } from "../src/listRecipes";
 import { applyPlanEdit, type PlanEdit } from "../src/planEdit";
-import { previewCatalogs, previewStores } from "./previewStores";
+import { marketStateCatalogs, previewCatalogs, previewStores } from "./previewStores";
 import { previewFinder } from "./previewFind";
 import { previewFetch } from "./previewFetch";
 import { addToPlan, dayHeading, days, entryLine } from "../src/mealPlan";
@@ -221,6 +221,7 @@ const storesNote = previewStores(
   q.get("laeden") === "leer",
   () => renderPreview(),
   q.get("einkaufsplan") === "ohneweg",
+  q.get("markt") === "1",
 );
 let mode: ColorMode = q.get("theme") === "dunkel" ? "dunkel" : "hell";
 /** What the pretend page gives for a recipe: its own data plus one ingredient and one step. */
@@ -510,7 +511,10 @@ function renderPreview() {
       onOpenShoppingNote: () => toast("öffnen Einkaufsliste"),
       stores: storesNote.text(),
       // ?preise=1: the plan also reads a hand-written fetched-prices note of "Aldi" (the one of the e2e vault).
-      catalogs: previewCatalogs(noteLang, q.get("preise") === "1", todayIso(), q.has("veraltet") ? 7 : 0),
+      catalogs: {
+        ...previewCatalogs(noteLang, q.get("preise") === "1", todayIso(), q.has("veraltet") ? 7 : 0),
+        ...(q.get("markt") === "1" ? marketStateCatalogs(todayIso()) : {}),
+      },
       prices: pricesApi,
       finder,
       onStoresEdit: storesNote.edit,

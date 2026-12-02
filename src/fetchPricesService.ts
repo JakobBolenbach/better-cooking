@@ -4,10 +4,11 @@
 // or starts by itself: no timer, no start-up, no background. The first-run notice is confirmed per device (`localStore`). Tested in
 // tests/fetchPricesService.test.ts; the pure parts in tests/fetchPlan.test.ts and tests/fetchMerge.test.ts.
 
-import { currentCatalog, mergeRun, previousCatalog, worthWriting, type Merged, type StoreRun } from "./fetchMerge";
+import { autoStores, readAutoSwitch, readTries, type AutoTries } from "./fetchAuto";
+import { currentCatalog, mergeRun, worthWriting, type Merged, type StoreRun } from "./fetchMerge";
 import type { RegionConfirmations } from "./regionConfirmed";
 import { RequestGate } from "./requestGate";
-import { checkRegion, needsRegionCheck, regionTrusted } from "./fetchRegion";
+import { regionDue, regionStep, type RegionDeps } from "./fetchRegionStep";
 import { planStore, targetOf, wantedOf, type Target } from "./fetchPlan";
 import {
   IDLE,
@@ -17,16 +18,17 @@ import {
   type RunRequest,
   type StoreProgress,
 } from "./fetchProgress";
-import { failedOutcome, type RunEntry } from "./fetchStatus";
-import { chainGet, runStore, type OffersRead } from "./fetchStoreRun";
-import type { ChainOutcome, ChainSource, FetchResponse, Get, Market } from "./chains/types";
+import { skipped, stampOf, type RunContext } from "./fetchRunContext";
+import type { RunEntry } from "./fetchStatus";
+import { chainGet, runStore } from "./fetchStoreRun";
+import type { ChainSource } from "./chains/types";
 import type { LocalStore } from "./localStore";
 import { todayIso } from "./parse";
 import { isCatalogText, parseCatalog } from "./priceCatalog";
 import type { CatalogWrite, PriceCatalogs } from "./priceCatalogService";
-import { OFFER_BUDGET_BYTES, type PriceGet, type Transport } from "./priceFetch";
+import { AUTO_REGULAR_BUDGET_BYTES, type PriceGet, type Transport } from "./priceFetch";
 import { shopItemsFromList } from "./shopPlanItems";
-import { parseProductChoices, type ProductChoice } from "./productChoices";
+import { parseProductChoices } from "./productChoices";
 import type { StoresEdit } from "./storesEdit";
 import { parseStoresNote, type StoreInfo } from "./storesNote";
 
@@ -37,6 +39,9 @@ export interface FetchHost {
   catalogs: Pick<PriceCatalogs, "readTexts" | "update">;
   /** Where "the first-run notice was confirmed" is kept: this device and vault, not synchronised. */
   confirmation: LocalStore;
+  /** The switch "fetch automatically when I open the plan" of this device (a stored `true` is on), and the day of the last automatic try per store id. Unset: no automatic fetch. */
+  autoSwitch?: LocalStore;
+  autoTries?: LocalStore;
   now?: () => Date;
   /** Writes a change to the Stores note (the region a Penny market has now, from the market list). */
   editStores?: (edit: StoresEdit) => Promise<unknown>;
@@ -48,47 +53,30 @@ export interface FetchHost {
   gate?: RequestGate;
 }
 
-const pad = (n: number): string => String(n).padStart(2, "0");
-
-/** The fetch time as the note writes it: the day and the minute ("2026-12-02T14:05"). */
-export const stampOf = (d: Date): string => `${todayIso(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-
-/** A line for a store that is not fetched. */
-const skipped = (name: string, why: NonNullable<RunEntry["skipped"]>): RunEntry => ({
-  name,
-  outcome: { status: why === "cancelled" ? "partial" : "error", products: [], urls: [] },
-  offers: 0,
-  regular: 0,
-  skipped: why,
-});
-
-/** What the stores of one run share: the guarded fetch of each chain, the offers already read, the choices of the user, the settings of the tap. */
-interface RunContext {
-  storesText: string;
-  wanted: ReturnType<typeof wantedOf>;
-  choices: ProductChoice[];
-  force: boolean;
-  gets: Map<string, PriceGet>;
-  offerCache: Map<string, OffersRead>;
-  /** The market list of a chain, read at most once per run: the answers (or failures) by address, and the list's own guarded `get`. */
-  lists: Map<string, Promise<FetchResponse>>;
-  listGets: Map<string, Get>;
-}
-
 export class PriceFetcher implements PricesApi {
   private current: FetchState = IDLE;
   private listeners = new Set<() => void>();
   private cancelled = false;
   /** Set at once by `run`, before anything is awaited: a second tap cannot start a second run. */
   private starting = false;
+  /** The automatic try while it still reads the notes (nothing shown yet): a tap of the user's own ends it and goes first. */
+  private autoPre: Promise<void> | null = null;
+  private abandonAuto = false;
   /** The plugin is unloading: what is still on stops and nothing more is written. */
   private closed = false;
   private active = new Map<string, PriceGet>();
 
   private gate: RequestGate;
+  private regionDeps: RegionDeps;
 
   constructor(private host: FetchHost) {
     this.gate = host.gate ?? new RequestGate();
+    this.regionDeps = {
+      ...(host.confirmedRegions ? { confirmedRegions: host.confirmedRegions } : {}),
+      ...(host.editStores ? { editStores: host.editStores } : {}),
+      step: (id, step) => this.step(id, step),
+      commit: (store, note, ctx, run) => this.commit(store, note, ctx, run),
+    };
   }
 
   state(): FetchState {
@@ -113,11 +101,81 @@ export class PriceFetcher implements PricesApi {
     }
   }
 
-  confirm(): void {
+  confirm(auto = false): void {
     try {
       this.host.confirmation.save(true);
     } catch {
       /* the notice is shown again next time */
+    }
+    this.setAuto(auto);
+  }
+
+  autoOn(): boolean {
+    try {
+      return this.confirmed() && readAutoSwitch(this.host.autoSwitch?.load());
+    } catch {
+      return false;
+    }
+  }
+
+  /** The switch as the device stores it (shown in the settings); an automatic try also needs the confirmation (`autoOn`). */
+  autoChosen(): boolean {
+    try {
+      return readAutoSwitch(this.host.autoSwitch?.load());
+    } catch {
+      return false;
+    }
+  }
+
+  autoStored(): boolean | undefined {
+    try {
+      const v: unknown = this.host.autoSwitch?.load();
+      return typeof v === "boolean" ? v : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  setAuto(on: boolean): void {
+    try {
+      this.host.autoSwitch?.save(on);
+    } catch {
+      /* stays as it was */
+    }
+  }
+
+  /** The tries of today on this device. */
+  private triesOf(today: string): AutoTries {
+    try {
+      return readTries(this.host.autoTries?.load(), today);
+    } catch {
+      return {};
+    }
+  }
+
+  private markTried(id: string, today: string): void {
+    try {
+      this.host.autoTries?.save({ ...this.triesOf(today), [id]: today });
+    } catch {
+      /* the note's last attempt still holds the store for the day */
+    }
+  }
+
+  async auto(): Promise<void> {
+    if (!this.autoOn() || this.closed) return;
+    // Offline: nothing is tried and nothing is recorded.
+    if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+    // A try that is already starting or reading the notes stays the only one (a second one would drop the user's tap that waits for it).
+    if (this.starting || this.autoPre) return;
+    this.abandonAuto = false;
+    const attempt = this.run({ auto: true }).catch(() => {
+      /* an automatic try never shows an error; the button does */
+    });
+    this.autoPre = attempt;
+    try {
+      await attempt;
+    } finally {
+      if (this.autoPre === attempt) this.autoPre = null;
     }
   }
 
@@ -148,6 +206,12 @@ export class PriceFetcher implements PricesApi {
 
   /** Fetches for every store with a chain, one after the other. Does nothing while a run is on (also not between the tap and the first state). */
   async run(request: RunRequest = {}): Promise<void> {
+    if (this.starting && this.autoPre && !this.current.running && !request.auto) {
+      // The user's tap came while an automatic try was still reading the notes: the tap wins, the automatic try is dropped.
+      this.abandonAuto = true;
+      await this.autoPre;
+      return this.run(request);
+    }
     if (this.starting || this.current.running) return;
     const release = this.gate.acquire("fetch");
     if (!release) return;
@@ -156,20 +220,26 @@ export class PriceFetcher implements PricesApi {
     const gets = new Map<string, PriceGet>();
     this.active = gets;
     const entries: RunEntry[] = [];
+    let shown = false;
     try {
-      const [storesText, shopping] = await Promise.all([this.host.storesText(), this.host.shoppingText()]);
-      const stores = parseStoresNote(storesText).stores.filter((s) => s.chain);
+      const day = todayIso((this.host.now ?? (() => new Date()))());
+      const loaded = await this.load(request, day);
+      if (!loaded) return;
+      const { storesText, items, choices, stores } = loaded;
+      let { texts } = loaded;
+      shown = true;
       this.set({
         running: true,
         stores: stores.map((s) => ({ id: s.id, name: s.name, step: "waiting" })),
         entries: this.current.entries,
       });
-      const texts = await this.host.catalogs.readTexts(storesText);
+      texts ??= await this.host.catalogs.readTexts(storesText);
       const ctx: RunContext = {
         storesText,
-        wanted: wantedOf(shopItemsFromList(shopping)),
-        choices: parseProductChoices(storesText),
+        wanted: items,
+        choices,
         force: request.force === true,
+        auto: request.auto === true,
         gets,
         offerCache: new Map(),
         lists: new Map(),
@@ -177,15 +247,36 @@ export class PriceFetcher implements PricesApi {
       };
       for (const s of stores) {
         if (this.cancelled) entries.push(skipped(s.name, "cancelled"));
-        else entries.push(await this.store(s, texts[s.id] ?? "", ctx));
+        else {
+          if (ctx.auto) this.markTried(s.id, day);
+          entries.push(await this.store(s, texts[s.id] ?? "", ctx));
+        }
         this.step(s.id, "done");
       }
     } finally {
       this.active = new Map();
       this.starting = false;
-      this.set({ running: false, stores: this.current.stores, entries });
+      if (shown) this.set({ running: false, stores: this.current.stores, entries });
       release();
     }
+  }
+
+  /**
+   * What a run works on: the stores with a chain, the wanted items and the user's product choices. An automatic try keeps only the stores the
+   * rules of src/fetchAuto.ts allow (and reads the notes for that); with none, or when the user's tap took over, there is nothing to run.
+   */
+  private async load(request: RunRequest, day: string) {
+    const [storesText, shopping] = await Promise.all([this.host.storesText(), this.host.shoppingText()]);
+    let stores = parseStoresNote(storesText).stores.filter((s) => s.chain);
+    const items = wantedOf(shopItemsFromList(shopping));
+    const choices = parseProductChoices(storesText);
+    let texts: Record<string, string> | undefined;
+    if (request.auto) {
+      texts = await this.host.catalogs.readTexts(storesText);
+      stores = autoStores(stores, texts, items, day, this.triesOf(day), choices);
+      if (!stores.length || this.abandonAuto) return undefined;
+    }
+    return { storesText, stores, items, choices, texts };
   }
 
   /** One store: the line for the summary. A failure of any part of it is that store's line, never the run's end. */
@@ -207,22 +298,10 @@ export class PriceFetcher implements PricesApi {
       // After a cancel or a timeout of this chain nothing more is sent: no attempt is recorded for a store that was never asked.
       if (get.ended() && (plan.offers || plan.wanted.length > 0)) return skipped(store.name, "cancelled");
       // The region is looked up only when offers are to be read, and not when this week's region is known (a fetch of this week, or a search).
-      if (plan.offers && this.regionDue(chain, market, note, today)) {
-        const checked = await this.checkedMarket(store, chain, market, get, ctx, today);
-        if ("entry" in checked) return checked.entry;
-        if ("failed" in checked || "gone" in checked) {
-          const failed = "failed" in checked ? checked.failed : checked.gone;
-          const entry = await this.commit(store, note, ctx, {
-            chain,
-            market: target.market,
-            today,
-            stamp,
-            offers: failed,
-            wanted: [],
-          });
-          return "gone" in checked && !entry.skipped ? { ...entry, skipped: "marketGone" } : entry;
-        }
-        market = checked.market;
+      if (plan.offers && regionDue(chain, market, note, today, this.host.confirmedRegions)) {
+        const step = await regionStep(this.regionDeps, store, note, ctx, { chain, market, today, stamp }, get);
+        if ("entry" in step) return step.entry;
+        market = step.market;
         plan = planStore(chain, currentCatalog(note, chain, market), ctx.wanted, today, options);
       }
       if (!plan.offers && plan.wanted.length === 0) {
@@ -231,6 +310,7 @@ export class PriceFetcher implements PricesApi {
       const run = await runStore(chain, market, plan, get, {
         today,
         stamp,
+        ...(ctx.auto ? { regularBudget: AUTO_REGULAR_BUDGET_BYTES } : {}),
         offerCache: ctx.offerCache,
         onStep: (step) => this.step(store.id, step),
       });
@@ -249,78 +329,6 @@ export class PriceFetcher implements PricesApi {
       if (this.cancelled) get.cancel();
     }
     return get;
-  }
-
-  /** Does the market's region have to be read from the chain's list before offers are fetched? */
-  private regionDue(chain: ChainSource, market: Market | null, note: string, today: string): boolean {
-    if (!market || !needsRegionCheck(chain)) return false;
-    return !regionTrusted(previousCatalog(note), market, today) && !this.host.confirmedRegions?.has(market, today);
-  }
-
-  /** The market list of a chain, with a byte budget of its own, read once per run however many stores of the chain there are. */
-  private listGet(chain: ChainSource, get: PriceGet, ctx: RunContext): Get {
-    let own = ctx.listGets.get(chain.id);
-    if (!own) {
-      const budget = get.budget(OFFER_BUDGET_BYTES);
-      own = (address, options) => {
-        const key = `${chain.id}|${address}`;
-        let answer = ctx.lists.get(key);
-        if (!answer) {
-          answer = budget(address, options);
-          ctx.lists.set(key, answer);
-        }
-        return answer;
-      };
-      ctx.listGets.set(chain.id, own);
-    }
-    return own;
-  }
-
-  /**
-   * The market to fetch for. A Penny region is accepted only from the market list (src/fetchRegion.ts); another region there is used and
-   * written to the Stores note, and the market is remembered as confirmed for the week (also when the fetch fails afterwards). `gone`: the
-   * market is not in the list (or its label has no postcode): recorded as the attempt, shown as "market not found, search again", and not
-   * looked up again today (`entry`: the same, already recorded). `failed`: the list was refused or could not be read, recorded like a failed fetch.
-   */
-  private async checkedMarket(
-    store: StoreInfo,
-    chain: ChainSource,
-    market: Market | null,
-    get: PriceGet,
-    ctx: RunContext,
-    today: string,
-  ): Promise<{ market: Market | null } | { entry: RunEntry } | { failed: ChainOutcome } | { gone: ChainOutcome }> {
-    if (!market) return { market };
-    // Not in the list earlier today: the attempt is in the note, and the 4 MB list is not read again on every tap.
-    if (this.host.confirmedRegions?.isGone(market, today)) return { entry: skipped(store.name, "marketGone") };
-    this.step(store.id, "offers");
-    try {
-      const r = await checkRegion(chain, market, this.listGet(chain, get, ctx));
-      if (r.kind === "unknown") {
-        this.host.confirmedRegions?.markGone(market, today);
-        return {
-          gone: {
-            status: "error",
-            products: [],
-            urls: get.stats().urls,
-            note: "The market is not in the chain's list any more.",
-          },
-        };
-      }
-      const fresh = r.market;
-      this.host.confirmedRegions?.mark(fresh, today);
-      if (r.kind === "changed" && fresh.region)
-        await this.host.editStores?.({
-          kind: "marketRegion",
-          name: store.name,
-          id: fresh.id,
-          region: fresh.region,
-          ...(fresh.nextRegion ? { nextRegion: fresh.nextRegion } : {}),
-        });
-      return { market: fresh };
-    } catch (e) {
-      return { failed: failedOutcome(e, get.stats().urls) };
-    }
   }
 
   /** Writes the note of a store for a run (through the catalog service) and gives the line for the summary. */

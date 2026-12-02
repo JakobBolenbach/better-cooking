@@ -15,6 +15,7 @@ export interface FakeStore extends SettingsStore {
 export function fakeStore(over: Partial<Settings> = {}, ready = { claude: false, github: false }): FakeStore {
   let settings: Settings = { ...DEFAULTS, ...over };
   let volume: TimerVolume = "normal";
+  let fetchAuto = false;
   const st: FakeStore = {
     secrets: new Map(),
     saves: [],
@@ -36,6 +37,10 @@ export function fakeStore(over: Partial<Settings> = {}, ready = { claude: false,
     volume: () => volume,
     setVolume: (v) => {
       volume = v;
+    },
+    fetchAuto: () => fetchAuto,
+    setFetchAuto: (on) => {
+      fetchAuto = on;
     },
     testSound: () => {
       st.tested++;
