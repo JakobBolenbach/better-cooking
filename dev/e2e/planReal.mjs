@@ -193,7 +193,10 @@ try {
       const sections = [...root.querySelectorAll(".rz-sp-laden:not(.rz-sp-richt)")].map((s) => ({
         head: t(s.querySelector(".rz-sp-kopf")),
         stop: t(s.querySelector(".rz-sp-halt")),
-        lines: [...s.querySelectorAll(".rz-sp-zeile")].map((li) => t(li.querySelector(".rz-sp-name"))),
+        lines: [...s.querySelectorAll(".rz-sp-zeile")].map(
+          (li) =>
+            `${t(li.querySelector(".rz-sp-name"))} | ${t(li.querySelector(".rz-sp-fakten"))} | ${t(li.querySelector(".rz-sp-preis"))}`,
+        ),
         sum: t(s.querySelector(".rz-sp-summe")),
       }));
       const ref = [...root.querySelectorAll("[data-reference] .rz-sp-zeile")].map((li) => ({
@@ -232,9 +235,10 @@ try {
   );
   await shot("5-plan-reference");
 
-  // The map: tiles are asked only after this tap.
-  const map = view.locator("[data-map-show]").first();
-  if (await map.count()) {
+  // The map: tiles are asked only after this tap (again after each reload below: a map is closed when the page is drawn again).
+  const showMap = async () => {
+    const map = view.locator("[data-map-show]").first();
+    if (!(await map.count())) return false;
     await map.click();
     await view
       .locator(".rz-map svg")
@@ -242,6 +246,9 @@ try {
       .waitFor({ timeout: 15000 })
       .catch(() => undefined);
     await page.waitForTimeout(6000);
+    return true;
+  };
+  if (await showMap()) {
     await view
       .locator(".rz-sp-karte")
       .first()
@@ -268,6 +275,11 @@ try {
     .scrollIntoViewIfNeeded()
     .catch(() => undefined);
   await shot("7-phone-route");
+  plan.mapRealTilesPhone = (await visibleTiles(page, VIEW)).real;
+  if (!plan.mapRealTilesPhone) {
+    console.error("FAIL: the phone map shows no real tile picture");
+    failed++;
+  }
   plan.overflowPhone = (await read()).overflow;
   // The phone branch of the link (no origin) in real Obsidian: emulated mobile, the page drawn again.
   // Obsidian reloads the window when the emulation changes: wait until the app and the plugin are back.
@@ -300,7 +312,14 @@ try {
     .first()
     .scrollIntoViewIfNeeded()
     .catch(() => undefined);
+  await showMap();
+  await view
+    .locator(".rz-sp-route")
+    .first()
+    .scrollIntoViewIfNeeded()
+    .catch(() => undefined);
   await shot("8-dark-route");
+  plan.mapRealTilesDark = (await visibleTiles(page, VIEW)).real;
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(900);
   await view
@@ -309,6 +328,15 @@ try {
     .scrollIntoViewIfNeeded()
     .catch(() => undefined);
   await shot("9-phone-dark-route");
+  plan.mapRealTilesPhoneDark = (await visibleTiles(page, VIEW)).real;
+  for (const [k, n] of [
+    ["dark", plan.mapRealTilesDark],
+    ["phone dark", plan.mapRealTilesPhoneDark],
+  ])
+    if (!n) {
+      console.error(`FAIL: the ${k} map shows no real tile picture`);
+      failed++;
+    }
   fs.writeFileSync(
     path.join(out, "result.json"),
     JSON.stringify(
