@@ -94,10 +94,22 @@ describe("the adjective cases stay water", () => {
     "heißes oder Eiswasser",
     "boiling or cold water",
     "abgekochtes oder gefiltertes Wasser",
+    "Heißes oder kaltes Wasser",
+    "Kochendes oder warmes Wasser",
+    "Kaltes oder lauwarmes Wasser",
+    "Hot or cold water",
+    "fresh or cold water",
   ])("%s", (line) => {
     expect(buyNames(line)).toEqual([]);
     expect(onlyWater(line)).toBe(true);
     expect(shopItemsFromList(`- [ ] 1 l ${line} · A\n`)).toEqual([]);
     expect(itemsFromRecipe("A", [{ ingredients: [`1 l ${line}`] }])).toEqual([]);
+  });
+});
+
+describe("temperature words stay noise outside a water", () => {
+  it("lauwarme Milch is Milch, kaltes Wasser oder Milch buys Milch", () => {
+    expect(buyNames("lauwarme Milch")).toEqual(["Milch"]);
+    expect(buyNames("kaltes Wasser oder Milch")).toEqual(["Milch"]);
   });
 });

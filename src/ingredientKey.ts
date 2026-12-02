@@ -15,6 +15,8 @@ import {
   foldedSet as words,
   inSetOrDeclined,
   normalize,
+  WATER_ADJECTIVES_DE,
+  WATER_ADJECTIVES_EN,
 } from "./ingredientWords";
 import {
   UNIT_WORDS,
@@ -32,6 +34,7 @@ import { split } from "./ingredientTail";
 export { UNIT_WORDS };
 
 const NOISE = words(...NOISE_WORDS);
+const WATER_ADJECTIVE = words(...WATER_ADJECTIVES_DE, ...WATER_ADJECTIVES_EN);
 const KITCHEN = words(...KITCHEN_WORDS);
 const PRODUCT = words(...PRODUCT_WORDS);
 const ADVERBS = words(...ADVERB_WORDS);
@@ -313,15 +316,20 @@ export const kindsOf = (text: string): string => {
   return countedTail(tail, words, kind).join(" ");
 };
 
-/** Name as written, without brackets, comma tail and noise words, but with the kinds that count: "Zucker (braun), fein" → "Zucker, braun". */
-export function plainName(name: string): string {
+/**
+ * Name as written, without brackets, comma tail and noise words, but with the kinds that count: "Zucker (braun), fein" → "Zucker, braun".
+ * `keepWaterWords` keeps the temperature words of a water ("kalt", "warm", "lukewarm") that are noise otherwise, for the check whether
+ * a line is only water ("Heißes oder kaltes Wasser").
+ */
+export function plainName(name: string, keepWaterWords = false): string {
   const { main, tail } = split(name);
   const { words: core, kind } = mainWords(main);
   const ws = (kind ? main.replace(IN_PIECES, " ") : main).split(/\s+/).filter(Boolean);
   const cut = useIndex(ws.map(normalize), 1);
   const head = (cut > 0 ? ws.slice(0, cut) : ws).filter((w) => normalize(w) !== "je");
   const plain = head.map((w) => plainWords(w).join(""));
-  const kept = head.filter((_w, i) => !inSet(NOISE, plain[i]) && !dropped(plain[i], plain[i + 1] ?? "", kind, false));
+  const noise = (w: string) => inSet(NOISE, w) && !(keepWaterWords && inSet(WATER_ADJECTIVE, w));
+  const kept = head.filter((_w, i) => !noise(plain[i]) && !dropped(plain[i], plain[i + 1] ?? "", kind, false));
   const kinds = countedTail(tail, core, kind);
   return [(kept.length ? kept : head).join(" "), ...(kinds.length ? [kinds.join(" ")] : [])].join(", ");
 }

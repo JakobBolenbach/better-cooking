@@ -87,6 +87,17 @@ export const withoutContainer = (text: string): string =>
   text.replace(CONTAINER_PHRASE, " ").replace(DANGLING, "").replace(/\s+/g, " ").trim();
 
 /**
+ * The main part of a name to cut at "oder". The temperature words stay for the check whether the line offers only water, so "Heißes
+ * oder kaltes Wasser" and "Kochendes oder warmes Wasser" are water whatever the case of the first word; otherwise they are noise
+ * as everywhere ("lauwarme Milch" is "Milch").
+ */
+function mainText(name: string): string {
+  const withWater = plainName(name, true);
+  const parts = splitOr(withWater);
+  return parts.length > 1 && parts.every(isWater) ? withWater : plainName(name);
+}
+
+/**
  * The names to try for a list name, the main one first: the name itself, then what it offers as an alternative ("ersatzweise ...",
  * "oder ..."), each without optional preparation words and container phrase and written without comma ("Walnusskerne, schwarz" →
  * "Walnusskerne schwarz"), at most `MAX_BUY_NAMES`. The container goes along as `containerIn` of the list name. Never empty for a name
@@ -96,7 +107,7 @@ export const withoutContainer = (text: string): string =>
 export function buyNames(name: string, fromRecipe = true): string[] {
   // plainName drops temperature words ("kaltes oder lauwarmes Wasser" → "oder Wasser"): a separator left at an edge goes with them.
   const edge = (t: string): string => t.replace(/^(?:oder|or)\s+|\s+(?:oder|or)$/iu, "");
-  const written = [plainName(name), ...alternativesOf(name).map(withoutMarker)].map(edge).flatMap(splitOr);
+  const written = [mainText(name), ...alternativesOf(name).map(withoutMarker)].map(edge).flatMap(splitOr);
   const out: string[] = [];
   let sawText = false;
   for (const raw of written) {
