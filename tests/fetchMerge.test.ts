@@ -364,6 +364,33 @@ describe("a cut or partial offers result", () => {
   });
 });
 
+describe("a run that holds only next week's rows", () => {
+  const first = write("", run({ offers: outcome({ products: many(6), week: WEEK }) })).text;
+  const NEXT = { from: "2026-12-07", until: "2026-12-12" };
+  const only = (today: string) =>
+    run({
+      today,
+      stamp: `${today}T09:00`,
+      offers: outcome({
+        status: "partial",
+        previewOnly: true,
+        note: "already next week's",
+        week: NEXT,
+        products: many(3).map((p) => ({ ...p, id: `n${p.id}`, from: NEXT.from, until: NEXT.until, preview: true })),
+      }),
+    });
+  it("keeps the fresh offers of this week and their header", () => {
+    const c = read(write(first, only("2026-12-05")).text);
+    expect(c.offers.map((o) => o.id)).toEqual(read(first).offers.map((o) => o.id));
+    expect(c.header).toMatchObject({ fetched: `${TODAY}T14:05`, week: WEEK });
+  });
+  it("replaces them when they are no longer fresh", () => {
+    const c = read(write(first, only("2026-12-09")).text);
+    expect(c.offers).toHaveLength(3);
+    expect(c.header.week).toEqual(NEXT);
+  });
+});
+
 describe("a market with another region", () => {
   const penny = chainOf("penny")!;
   const at = (region: string, over: Partial<StoreRun> = {}) =>

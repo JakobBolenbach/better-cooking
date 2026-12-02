@@ -166,9 +166,13 @@ describe("Find stores", () => {
     for (const n of ["Penny", "Kaufland", "Globus"]) await tick(n);
     await input("78224 Singen");
     await submit();
-    expect(g.root.querySelector('[aria-label="Add Aldi Süd"]')).not.toBeNull();
-    expect(g.root.querySelector('[aria-label="Add Aldi Nord"]')).toBeNull();
-    expect(g.root.textContent).toContain("Aldi Nord probably has no stores here, Aldi Süd serves this area.");
+    const section = (name: string) => g.root.querySelector(`section[aria-label="${name}"]`)?.textContent ?? "";
+    expect(section("Aldi Süd")).toContain("No store needed.");
+    // The hidden chain says why and keeps its own Add button (the way out of a wrong guess).
+    expect(section("Aldi Nord")).toContain("Aldi Nord probably has no stores here, Aldi Süd serves this area.");
+    expect(section("Aldi Nord")).not.toContain("No store needed.");
+    await add("Add Aldi Nord");
+    expect(text).toContain("## Aldi Nord\n- Chain: aldi-nord");
   });
   it("offers Aldi Nord and hides Aldi Süd inside the region of Aldi Nord", async () => {
     await mount("# Stores\n");
@@ -176,9 +180,12 @@ describe("Find stores", () => {
     for (const n of ["Penny", "Kaufland", "Globus"]) await tick(n);
     await input("34117");
     await submit();
-    expect(g.root.querySelector('[aria-label="Add Aldi Nord"]')).not.toBeNull();
-    expect(g.root.querySelector('[aria-label="Add Aldi Süd"]')).toBeNull();
-    expect(g.root.textContent).toContain("probably the area of Aldi Nord");
+    expect(g.root.querySelector('section[aria-label="Aldi Nord"]')?.textContent).toContain("No store needed.");
+    expect(g.root.querySelector('section[aria-label="Aldi Süd"]')?.textContent).toContain(
+      "probably the area of Aldi Nord",
+    );
+    await add("Add Aldi Süd");
+    expect(text).toContain("## Aldi Süd\n- Chain: aldi-sued");
   });
   it("offers both Aldi chains where the postcode is not sure (Fulda)", async () => {
     await mount("# Stores\n");

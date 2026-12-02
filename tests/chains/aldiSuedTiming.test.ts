@@ -50,6 +50,7 @@ describe("the flyer against today", () => {
     expect(out.note).toMatch(/already is next week's \(from 2026-12-07\)/);
     expect(out.products.length).toBeGreaterThan(0);
     expect(out.products.every((p) => p.preview === true)).toBe(true);
+    expect(out.previewOnly).toBe(true);
     // no look for a further flyer
     expect(calls.map((c) => path(c.url).split("?")[0])).toEqual([
       "/",
@@ -94,6 +95,36 @@ describe("a run that ends in the middle", () => {
     table[path(hotspotsUrl({ slug: "kw49-26-op-mp", token: "dG9rZW4rLy0x/Q==" }, "2-3"))] = limit;
     const out = await fetchAldiSuedOffers(fakeGet(table, ORIGIN).get, "2026-12-02");
     expect(out.status).toBe("changed");
+    expect(out.products).toEqual([]);
+  });
+
+  it("keeps the pages read only for a cut: a lost connection and a timeout do, a too large answer does not", async () => {
+    const url = hotspotsUrl({ slug: "kw49-26-op-mp", token: "dG9rZW4rLy0x/Q==" }, "2-3");
+    for (const [kind, status] of [
+      ["cancelled", "partial"],
+      ["offline", "partial"],
+      ["timeout", "partial"],
+      ["tooLarge", "changed"],
+      ["refused", "error"],
+    ] as const) {
+      const table = runTable(["1", "2-3"], [WEEK49_FOOD, [LACHS]]);
+      table[path(url)] = new FetchFailure(kind, "x");
+      const out = await fetchAldiSuedOffers(fakeGet(table, ORIGIN).get, "2026-12-02");
+      expect(out.status, kind).toBe(status);
+      if (status === "partial") expect(out.products.length, kind).toBeGreaterThan(0);
+      else expect(out.products, kind).toEqual([]);
+    }
+  });
+
+  it("gives no rows when an unexpected error is thrown in the middle of the flyer", async () => {
+    const url = hotspotsUrl({ slug: "kw49-26-op-mp", token: "dG9rZW4rLy0x/Q==" }, "2-3");
+    const inner = fakeGet(runTable(["1", "2-3"], [WEEK49_FOOD, [LACHS]]), ORIGIN).get;
+    const get: typeof inner = async (u, o) => {
+      if (u === url) throw new TypeError("bug");
+      return inner(u, o);
+    };
+    const out = await fetchAldiSuedOffers(get, "2026-12-02");
+    expect(out.status).toBe("error");
     expect(out.products).toEqual([]);
   });
 

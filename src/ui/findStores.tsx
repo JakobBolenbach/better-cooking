@@ -235,6 +235,14 @@ export function FindStores(p: {
             <section key={h.chain.id} class="rz-fi-kette" aria-label={h.chain.name}>
               <h3 class="rz-fi-kopf">{h.chain.name}</h3>
               <p class="rz-leise">{tr(HIDDEN[h.why])}</p>
+              <ul class="rz-fi-liste">
+                <AddRow
+                  label={h.chain.name}
+                  added={isAdded(p.stores, h.chain, null)}
+                  busy={busy}
+                  onAdd={() => void add(h.chain, null)}
+                />
+              </ul>
             </section>
           ))}
           {shown.results.map((r) => (

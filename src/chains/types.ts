@@ -134,6 +134,8 @@ export interface ChainOutcome {
   note?: string;
   /** Offers: the first and last day of the current week's offers (ISO), for the note's front matter. */
   week?: { from: string; until: string };
+  /** Offers: every row is next week's (the address already led to the next flyer). The caller keeps fresh offers of the current week instead of replacing them. */
+  previewOnly?: boolean;
   /** Regular prices: keys of the `WantedItem`s for which no product was found (remembered as misses for 30 days). */
   misses?: string[];
   /** Regular prices: stored product pages (paths) that answered 404 or 410, answered 200 without any product record, or (complete run with another fitting page only) no longer match their item by name; the caller drops their rows, and a page that is in `products` is never in `gone`. */

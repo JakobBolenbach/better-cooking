@@ -30,6 +30,10 @@ describe("Aldi region by postcode", () => {
     expect(aldiRegion("40822")).toBe("unsure"); // Mettmann
     expect(aldiRegion("40878")).toBe("unsure"); // Ratingen
   });
+  it("is unsure where a prefix has Aldi Nord stores and also an Aldi Süd store (OpenStreetMap)", () => {
+    for (const zip of ["35781", "35789", "57258", "57072", "42799"]) expect(aldiRegion(zip), zip).toBe("unsure"); // Weilburg, Weilmünster, Freudenberg, Siegen, Leichlingen
+    expect(aldiRegion("34117")).toBe("nord"); // Kassel stays sure
+  });
   it("uses the first three digits, so a part of a postcode is enough", () => {
     expect(aldiRegion("782")).toBe("sued");
     expect(aldiRegion("7822")).toBe("sued");

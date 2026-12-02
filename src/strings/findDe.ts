@@ -17,9 +17,9 @@ export const findDe = {
   findNeedChain: "Kreuze mindestens eine Kette an.",
   findAldiNote: "Kein Markt nötig. Ein Eintrag für alle Märkte der Kette; die Preise können je Markt etwas abweichen.",
   findAldiNordHidden:
-    "Aldi Nord hat hier wahrscheinlich keine Märkte, hier ist Aldi Süd. Über „Laden hinzufügen“ lässt sich die Kette trotzdem eintragen.",
+    "Aldi Nord hat hier wahrscheinlich keine Märkte, hier ist Aldi Süd. Du kannst die Kette trotzdem hinzufügen.",
   findAldiSuedHidden:
-    "Hier ist wahrscheinlich das Gebiet von Aldi Nord, deshalb wird Aldi Süd nicht angeboten. Über „Laden hinzufügen“ lässt sich die Kette trotzdem eintragen.",
+    "Hier ist wahrscheinlich das Gebiet von Aldi Nord, deshalb wird Aldi Süd nicht angeboten. Du kannst die Kette trotzdem hinzufügen.",
   findAdd: "Hinzufügen",
   findAddLabel: "{label} hinzufügen",
   findAdded: "hinzugefügt",

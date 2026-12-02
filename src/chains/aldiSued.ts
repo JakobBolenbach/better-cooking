@@ -152,8 +152,10 @@ export async function fetchAldiSuedOffers(get: Get, today: string): Promise<Chai
     now = await readFlyer(page, get, urls, false, taken, read);
   } catch (e) {
     const failed = failedOutcome(e, urls);
-    // A limit, a cancel or a lost connection in the middle of the flyer keeps the pages read so far; a refusal keeps nothing.
-    if (failed.status === "blocked" || !read.products.length || !page) return failed;
+    // Only a cut keeps the pages read so far (a limit or cancel is `partial`, a lost connection or timeout `offline`, as `watched` counts them).
+    // A refusal, a too large answer (`changed`), a refused address or an unexpected error gives no rows (types.ts, ChainOutcome).
+    const cutShort = failed.status === "partial" || failed.status === "offline";
+    if (!cutShort || !read.products.length || !page) return failed;
     const bad = implausibleShare(read.implausible, read.implausible + read.products.length);
     if (bad) return changed(urls, `Aldi Süd: ${bad}`);
     const t = timingOf(page, today);
@@ -163,6 +165,7 @@ export async function fetchAldiSuedOffers(get: Get, today: string): Promise<Chai
       products: markPreview(read.products, t),
       urls,
       note,
+      ...(t.preview ? { previewOnly: true } : {}),
       ...(t.week ? { week: t.week } : {}),
     };
   }
@@ -194,6 +197,7 @@ export async function fetchAldiSuedOffers(get: Get, today: string): Promise<Chai
     urls,
     ...(note ? { note } : {}),
     ...(t.week ? { week: t.week } : {}),
+    ...(t.preview ? { previewOnly: true } : {}),
   };
 }
 
