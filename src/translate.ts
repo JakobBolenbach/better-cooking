@@ -7,7 +7,7 @@ import type { Recipe } from "./types";
 import type { SchemaRecipe } from "./schemaorg";
 import { findJsonObject } from "./ai";
 import { tr } from "./i18n";
-import { STEP_ITEMS, groupsAsData, stepsAsData } from "./stepIngredients";
+import { STEP_ITEMS, recipeAsData } from "./stepIngredients";
 import { unescapeTicks } from "./lineEscape";
 
 export interface Texts {
@@ -33,20 +33,21 @@ export const TRANSLATE_INSTRUCTIONS = [
 
 /** The texts of a read recipe as data (the tick escape of the note taken off, #288): the note builder defuses them again, last. */
 export function texts(r: Recipe): Texts {
+  const d = recipeAsData(r);
   return {
-    title: unescapeTicks(r.title),
-    ...(r.description ? { description: unescapeTicks(r.description) } : {}),
-    ...(r.result ? { yield: unescapeTicks(r.result) } : {}),
-    ...(r.category ? { category: unescapeTicks(r.category) } : {}),
-    groups: groupsAsData(r.ingredients),
-    steps: stepsAsData(r.steps).map((s, i) => ({
+    title: d.title,
+    ...(d.description ? { description: d.description } : {}),
+    ...(d.result ? { yield: d.result } : {}),
+    ...(d.category ? { category: d.category } : {}),
+    groups: d.groups,
+    steps: d.steps.map((s, i) => ({
       ...s,
       // The group in brackets is written again from the translated group title, not translated with the name.
       ...(s.ingredients
         ? { ingredients: (r.steps[i].ingredients ?? []).map((x) => unescapeTicks(x.bare).slice(0, STEP_ITEMS.length)) }
         : {}),
     })),
-    tips: r.tips.map(unescapeTicks),
+    tips: d.tips,
   };
 }
 
