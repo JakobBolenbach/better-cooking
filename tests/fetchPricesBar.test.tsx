@@ -102,7 +102,7 @@ describe("the Fetch prices bar", () => {
     expect(text).toContain("Fetch prices automatically when I open the shopping plan and they are older than 1 day");
     expect(text).toContain("this week's offers when the offer week changed");
     expect(text).toContain("at most once a day, and only when something is due");
-    expect(text).toContain("about 4 MB per store and day");
+    expect(text).toContain("about 4 MB per chain and day");
     click(button("Got it, fetch prices"));
     expect(a.confirm).toHaveBeenCalledWith(true);
   });

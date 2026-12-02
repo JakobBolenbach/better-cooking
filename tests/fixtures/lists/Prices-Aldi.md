@@ -1,6 +1,7 @@
 ---
 better-cooking: fetched-prices
 chain: aldi-nord
+format: chain
 fetched: {{fetched}}
 week: {{mon}}..{{sun}}
 attempt: {{today}}

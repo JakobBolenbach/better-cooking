@@ -120,7 +120,7 @@ describe("the switch to prices per chain", () => {
     expect(text).toContain("“Penny Köln” goes");
     expect(text).toContain("Preise/Penny Köln.md, Preise/Penny Süd.md become Preise/Penny.md.");
     expect(text).toContain("To the trash once Preise/Penny.md is written: Preise/Penny Köln.md, Preise/Penny Süd.md");
-    expect(text).toContain("Preise/Penny Süd.md is damaged (counts): 2 prices are rescued");
+    expect(text).toContain("Preise/Penny Süd.md is damaged (row count does not match): 2 prices are rescued");
     expect(text).toContain("Milch · Vollmilch at Penny: Penny Köln: yes, Penny Süd: no. The later row wins.");
     expect(text).toContain("3 prices in the price book and 2 product choices name a store of a chain.");
     expect(m.run).not.toHaveBeenCalled();

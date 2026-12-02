@@ -14,6 +14,23 @@ export interface MigrateSection {
 
 const join = (xs: readonly string[]): string => xs.join(", ");
 
+const PROBLEMS = {
+  format: "migrateProblemFormat",
+  foreign: "migrateProblemForeign",
+  header: "migrateProblemHeader",
+  sections: "migrateProblemSections",
+  table: "migrateProblemTable",
+  row: "migrateProblemRow",
+  ids: "migrateProblemIds",
+  counts: "migrateProblemCounts",
+  week: "migrateProblemWeek",
+  size: "migrateProblemSize",
+} as const;
+
+/** The reason a note is unreadable, in words (the code of `parseCatalog` for a reason this list does not know). */
+const problemText = (problem: string | undefined, lang: Lang): string =>
+  problem && problem in PROBLEMS ? trIn(lang, PROBLEMS[problem as keyof typeof PROBLEMS]) : (problem ?? "");
+
 /** The sections of the dialog; a section without lines is left out. */
 export function migrateSections(plan: MigrationPlan, lang: Lang): MigrateSection[] {
   const t = (key: Parameters<typeof trIn>[1], vars?: Record<string, string | number>) => trIn(lang, key, vars);
@@ -38,7 +55,7 @@ export function migrateSections(plan: MigrationPlan, lang: Lang): MigrateSection
     if (m.trash.length) notes.push(t("migrateTrash", { target: m.target, paths: join(m.trash) }));
     if (m.retry.length) notes.push(t("migrateRetry", { paths: join(m.retry) }));
     for (const s of m.sources.filter((x) => x.state === "damaged"))
-      notes.push(t("migrateDamaged", { path: s.path, problem: s.problem ?? "", n: s.rescued ?? 0 }));
+      notes.push(t("migrateDamaged", { path: s.path, problem: problemText(s.problem, lang), n: s.rescued ?? 0 }));
     if (m.dropped) notes.push(t("migrateDropped", { chain: m.chain.name, n: m.dropped, max: MAX_ROWS }));
   }
   for (const b of plan.notes.blocked) notes.push(t("migrateBlocked", { chain: b.chain.name, path: b.path }));
