@@ -52,7 +52,8 @@ const lineOf = (it: ShopItem, p: NeedPrice): PlanLine => ({
   ...(p.row.cheaper && p.row.cheaper.price < p.price ? { cheaper: p.row.cheaper } : {}),
   ...(p.row.earlier ? { earlier: true } : {}),
   ...(p.row.aiNo ? { aiNo: true } : {}),
-  ...(p.row.deposit !== undefined ? { deposit: p.row.deposit } : {}),
+  // The deposit is the pack's own, like the price: two crates carry two deposits.
+  ...(p.row.deposit !== undefined ? { deposit: cents(p.row.deposit * (p.packs ?? 1)) } : {}),
   appOnly: p.row.appOnly,
   source: p.row.source,
   seen: p.row.seen,

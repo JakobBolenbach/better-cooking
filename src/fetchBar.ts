@@ -2,6 +2,7 @@
 // there is no usable note yet, whether the offers are from a past week ("Offers of 30.11.-06.12. · new week since Monday"), and which
 // stores a refusal has paused. Pure, no Obsidian. Tested in tests/fetchBar.test.ts.
 
+import { currentCatalog } from "./fetchMerge";
 import { newWeekSince, offersFresh, pausedUntil, targetOf } from "./fetchPlan";
 import { locale, type Lang } from "./i18n";
 import { isCatalogText, parseCatalog, type DayRange } from "./priceCatalog";
@@ -20,8 +21,10 @@ export interface BarModel {
   stale?: { week: DayRange; since: string };
   /** Offers are not fresh but there is no week to name (a note with only an attempt). */
   staleNoWeek: boolean;
-  /** Stores a refusal or a changed page has paused, with the day until which nothing is tried automatically. */
+  /** Stores a refusal or a changed page has paused (this market's note only), with the day until which nothing is tried automatically; the bar says so while the automatic fetch is on. */
   paused: { name: string; until: string }[];
+  /** Fetchable stores whose market is not in the chain's list any more (the last attempt says `unlisted`): "Find stores" fixes it, a fetch cannot. */
+  unlisted: string[];
 }
 
 /** The bar's model for a Stores note and the texts of the prices notes (store id to text). */
@@ -34,6 +37,7 @@ export function barModel(storesText: string, catalogs: Record<string, string | u
     damaged: [],
     staleNoWeek: false,
     paused: [],
+    unlisted: [],
   };
   for (const s of stores) {
     const t = targetOf(s);
@@ -46,7 +50,14 @@ export function barModel(storesText: string, catalogs: Record<string, string | u
       continue;
     }
     const header = read.catalog.header;
-    const until = pausedUntil(header, today);
+    // Not a stale or missing note, and only while it is the same market (a new search that chose another one clears it): the bar names the
+    // store and points to "Find stores"; it is no reason for the red bar, and the automatic fetch is paused for it.
+    if (header.attempt?.result === "unlisted" && (header.market ?? "") === (t.market?.id ?? "")) {
+      model.unlisted.push(s.name);
+      continue;
+    }
+    // The pause of the current market only (a note of another market is not this store's state).
+    const until = pausedUntil(currentCatalog(text ?? "", t.chain, t.market)?.header, today);
     if (until) model.paused.push({ name: s.name, until });
     if (offersFresh(header, today)) continue;
     const since = newWeekSince(header, today);

@@ -5082,3 +5082,7 @@ settings:
   color: var(--k-leise);
   white-space: nowrap;
 }
+.rz-holen-auto {
+  align-items: flex-start;
+  color: var(--k-tinte);
+}

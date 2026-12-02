@@ -191,7 +191,11 @@ export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & 
           )
         }
         onStores={() => p.onPage("stores")}
-        onPlan={() => p.onPage("shopPlan")}
+        onPlan={() => {
+          // Opening the plan by this button is the one thing that may start an automatic fetch (ADR 0012 "When"); Back and Esc never do.
+          void p.prices?.auto();
+          p.onPage("shopPlan");
+        }}
         onBack={p.onBack}
       />
     );
