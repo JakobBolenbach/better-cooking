@@ -110,7 +110,7 @@ for (const r of result.reports)
   console.log(
     `  ${r.name.padEnd(10)} ${r.status.padEnd(13)} inRadius=${r.inRadius} kept=${r.kept}` +
       `${r.reason ? ` reason=${r.reason}` : ""}${r.incomplete ? " incomplete" : ""}${r.why ? ` why=${r.why}` : ""}${r.hints.length ? ` hints=${r.hints.join("+")}` : ""}` +
-      `${r.noCoordinates ? ` noCoords=${r.noCoordinates}` : ""}${r.pinsMissing ? ` pinsMissing=${r.pinsMissing}` : ""}`,
+      `${r.noCoordinates ? ` noCoords=${r.noCoordinates}` : ""}${r.pinsMissing ? ` pinsMissing=${r.pinsMissing}` : ""}${r.unplaced ? ` unplaced=${r.unplaced}` : ""}`,
   );
 if (result.merge) console.log("merge counts:", JSON.stringify(result.merge.result.counts));
 console.log("nearest per chain:");
@@ -199,15 +199,13 @@ if (process.env.GLOBUS === "1") {
   });
   const stores = await lib.listGlobusMarkets(get.get);
   const lists = [await lib.loadMarketList(get.get), await lib.listAldiNordStores(get.get)];
-  const { near, unplaced } = lib.globusPrefilter(
-    stores,
-    { lat: home.lat, lng: home.lng },
-    radius,
-    lib.centroids(lists),
-  );
+  const cents = lib.centroids(lists);
+  const { near, unplaced } = lib.globusPrefilter(stores, { lat: home.lat, lng: home.lng }, radius, cents);
   console.log(`Globus: ${stores.length} stores, ${near.length} near, ${unplaced} unplaced`);
   for (const m of near.slice(0, 5)) {
-    const pin = await lib.pinOf(lib.addressOf(m), get.get);
+    const zip = m.zip ?? "";
+    const check = { zip, centroid: cents.zip.get(zip), marginKm: lib.GLOBUS_MARGIN_KM };
+    const pin = await lib.pinOf(lib.addressOf(m), get.get, check);
     console.log(`  ${m.id} "${lib.addressOf(m)}" -> ${pin ? `${pin.lat}, ${pin.lng}` : "no hit"}`);
   }
 }

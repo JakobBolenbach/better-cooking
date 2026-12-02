@@ -180,6 +180,33 @@ const median = (xs: number[]): number => {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 };
 
+/** The centroids of the postcodes (and of their first three digits) of the stores of the lists that have coordinates: the median of the points. */
+export interface Centroids {
+  zip: Map<string, LatLng>;
+  prefix: Map<string, LatLng>;
+}
+
+export function centroids(lists: readonly (readonly Pick<Market, "zip" | "lat" | "lon">[])[]): Centroids {
+  type Group = { lat: number[]; lng: number[] };
+  const zip = new Map<string, Group>();
+  const prefix = new Map<string, Group>();
+  const add = (map: Map<string, Group>, key: string, lat: number, lng: number) => {
+    const g = map.get(key) ?? { lat: [], lng: [] };
+    g.lat.push(lat);
+    g.lng.push(lng);
+    map.set(key, g);
+  };
+  for (const list of lists)
+    for (const m of list) {
+      if (m.lat === undefined || m.lon === undefined || !m.zip || !ZIP.test(m.zip)) continue;
+      add(zip, m.zip, m.lat, m.lon);
+      add(prefix, m.zip.slice(0, 3), m.lat, m.lon);
+    }
+  const medians = (groups: Map<string, Group>): Map<string, LatLng> =>
+    new Map([...groups].map(([k, g]) => [k, { lat: median(g.lat), lng: median(g.lng) }]));
+  return { zip: medians(zip), prefix: medians(prefix) };
+}
+
 /**
  * The offline fallback of ADR D3: the centroid of a postcode from the stores of the lists read in this session (the median of the points of
  * the stores with that postcode, rounded to 2 decimals, so no store's address is a home). Only the whole postcode counts: the three-digit
@@ -190,10 +217,10 @@ export function postcodeCentroid(
   markets: readonly Pick<Market, "zip" | "lat" | "lon">[],
 ): GeoCandidate | undefined {
   if (!ZIP.test(zip)) return undefined;
-  const same = markets.filter((m) => m.zip === zip && m.lat !== undefined && m.lon !== undefined);
-  if (!same.length) return undefined;
-  const lat = roundTo(median(same.map((m) => m.lat!)), 2);
-  const lng = roundTo(median(same.map((m) => m.lon!)), 2);
+  const point = centroids([markets]).zip.get(zip);
+  if (!point) return undefined;
+  const lat = roundTo(point.lat, 2);
+  const lng = roundTo(point.lng, 2);
   if (!inGermany(lat, lng)) return undefined;
   return { label: zip, lat, lng, kind: "postcode", postcode: zip };
 }

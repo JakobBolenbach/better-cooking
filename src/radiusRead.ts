@@ -1,5 +1,5 @@
 // Reading the chains for the radius search (issue #325, ADR 0012 D5): one reader per chain on the injected guarded fetches, and a session cache
-// of what was read (in memory only, gone after 30 minutes or with the plugin), so that a changed radius does not download the lists again. Penny
+// of what was read (in memory only, gone after 30 minutes or with the plugin; pins too, a miss as well as a hit), so that a changed radius does not download the lists again. Penny
 // (list, 3.9 MB), Aldi Nord (store page, 1.8 MB) and Fristo (market list) are plain lists with coordinates. Kaufland needs its sitemap and then
 // the store files of the candidate towns, which come from the town index: the towns with coordinates of Penny, Aldi Nord and Fristo, read as an
 // index even when those chains are not ticked (nothing personal is sent; the place stays on the device). Globus has no coordinates in any page:
@@ -55,7 +55,7 @@ export class RadiusCache {
   private stores = new Map<string, { at: number; market: Market | null }>();
   private towns: { at: number; slugs: string[] } | undefined;
   private townStores = new Map<string, { at: number; markets: Market[] }>();
-  private pins = new Map<string, LatLng | null>();
+  private pins = new Map<string, { at: number; pin: LatLng | null }>();
 
   constructor(private now: () => number = () => Date.now()) {}
 
@@ -97,10 +97,11 @@ export class RadiusCache {
     this.townStores.set(slug, { at: this.now(), markets });
   }
   pin(id: string): LatLng | null | undefined {
-    return this.pins.get(id);
+    const e = this.pins.get(id);
+    return e && this.fresh(e.at) ? e.pin : undefined;
   }
   setPin(id: string, p: LatLng | null): void {
-    this.pins.set(id, p);
+    this.pins.set(id, { at: this.now(), pin: p });
   }
   /** Every store of every list read in this session (not Kaufland files, not pins). */
   allLists(): Market[][] {
@@ -304,7 +305,7 @@ export class RadiusReader {
         known.set(s.id, { lat: s.lat, lng: s.lng });
     const markets: Market[] = [];
     let pins = 0;
-    let missing = unplaced;
+    let missing = 0;
     let stop = false;
     let cutReason: FailReason | undefined = first ? failReason(first) : undefined;
     for (const m of near) {
@@ -327,9 +328,11 @@ export class RadiusReader {
     const hints: Hint[] = [];
     if (first) hints.push("indexGaps");
     if (missing) hints.push("pinsMissing");
-    if (!hints.length) return { markets };
+    // Stores without any centroid are counted apart: they cannot be told inside or outside, so they are no missing pin and cut nothing.
+    if (!hints.length) return { markets, unplaced };
     return {
       markets,
+      unplaced,
       hints,
       cut: true,
       ...(missing ? { pinsMissing: missing } : {}),

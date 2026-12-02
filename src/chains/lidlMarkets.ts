@@ -1,6 +1,6 @@
 // Lidl, find stores (issue #238, ADR 0012 "Markets"): the store sitemap lists the towns (`/s/de-DE/filialen/<town>/`), a town's page names the
 // build id of its payload, and the payload holds the town's stores and the nearby ones with their offer region (lidlPayload.ts). The sitemap
-// carries no postcodes, so a search needs the town (a postcode alone throws `NeedsTown` and sends nothing). A search reads the sitemap (54 KB) and
+// carries no postcodes, so a search needs the town (a postcode alone throws `NeedsTown` and sends nothing). A search reads the sitemap (855 KB) and
 // two files per candidate town, at most three towns. What is sent is the town's slug in an address; the postcode never leaves the device.
 // Pure parsers, the fetch is the injected `get`. Tests: tests/chains/lidlMarkets.test.ts.
 

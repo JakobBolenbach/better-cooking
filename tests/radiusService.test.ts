@@ -300,6 +300,30 @@ describe("search", () => {
     expect(r.reports.find((x) => x.id === "globus")).toMatchObject({ kept: 5, pinsMissing: 3 });
   });
 
+  it("Globus: a store far away that no centroid can place is counted apart, it is no missing pin and cuts nothing", async () => {
+    const { storeList, marketsPage } = await import("./chains/globusFixtures");
+    const stores = [
+      { slug: "nah", name: "Nah", street: "Beispielweg 1", zip: "50859", town: "Köln" },
+      { slug: "fern", name: "Fern", street: "Weitweg 9", zip: "99999", town: "Weitweg" },
+    ];
+    const { s, geo, merges } = setup({
+      table: {
+        "https://produkte.globus.de/netformic/markets/list": storeList(stores),
+        "https://www.globus.de/maerkte.php": marketsPage([
+          ["nah", "nah"],
+          ["fer", "fern"],
+        ]),
+      },
+    });
+    const r = await s.search({ home: HOME, radius: 15, chains: ["globus"] });
+    expect(geo.calls).toHaveLength(1);
+    const g = r.reports.find((x) => x.id === "globus")!;
+    expect(g).toMatchObject({ status: "found", kept: 1, unplaced: 1, incomplete: false });
+    expect(g.pinsMissing).toBeUndefined();
+    expect(g.hints).toEqual([]);
+    expect(merges[0]?.searched).toContain("globus");
+  });
+
   it("is busy while another service holds the gate: nothing is sent, nothing is written", async () => {
     const gate = new RequestGate();
     const release = gate.acquire("fetch")!;

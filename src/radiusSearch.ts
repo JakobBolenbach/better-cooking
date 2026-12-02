@@ -12,6 +12,9 @@ import { candidatesFor, MAX_CANDIDATES, type StoreSlug } from "./chains/kaufland
 import { MAX_TOWN_PAGES } from "./chains/lidlMarkets";
 import { FetchFailure, PageChanged, type ChainId, type Market } from "./chains/types";
 import { haversineKm } from "./geo";
+import { centroids, type Centroids } from "./geocode";
+
+export { centroids, type Centroids };
 import { MAX_MARKETS_PER_CHAIN, townKey } from "./marketSearch";
 import { foldName } from "./shopPrices";
 import { roundTo, type LatLng } from "./stopGeo";
@@ -145,46 +148,10 @@ export function kauflandCoverage(stores: StoreSlug[], towns: readonly string[]):
   return { stores: stores.length, covered: hit.size };
 }
 
-/** The centroids of the postcodes (and of their first three digits) of the stores of the lists that have coordinates: the median of the points. */
-export interface Centroids {
-  zip: Map<string, LatLng>;
-  prefix: Map<string, LatLng>;
-}
-
-const median = (xs: number[]): number => {
-  const s = [...xs].sort((a, b) => a - b);
-  const m = s.length >> 1;
-  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
-};
-
-function centroidsOf(groups: Map<string, { lat: number[]; lng: number[] }>): Map<string, LatLng> {
-  const out = new Map<string, LatLng>();
-  for (const [k, g] of groups) out.set(k, { lat: median(g.lat), lng: median(g.lng) });
-  return out;
-}
-
-export function centroids(lists: readonly (readonly Market[])[]): Centroids {
-  const zip = new Map<string, { lat: number[]; lng: number[] }>();
-  const prefix = new Map<string, { lat: number[]; lng: number[] }>();
-  const add = (map: typeof zip, key: string, m: Market & { lat: number; lon: number }) => {
-    const g = map.get(key) ?? { lat: [], lng: [] };
-    g.lat.push(m.lat);
-    g.lng.push(m.lon);
-    map.set(key, g);
-  };
-  for (const list of lists)
-    for (const m of list) {
-      if (!placed(m) || !m.zip || !/^\d{5}$/.test(m.zip)) continue;
-      add(zip, m.zip, m);
-      add(prefix, m.zip.slice(0, 3), m);
-    }
-  return { zip: centroidsOf(zip), prefix: centroidsOf(prefix) };
-}
-
 export interface GlobusPrefilter {
   /** The stores that may be inside the radius, nearest estimate first. */
   near: Market[];
-  /** Stores with neither a postcode nor a prefix centroid: they cannot be placed. */
+  /** Stores of the whole list with neither a postcode nor a prefix centroid: they cannot be placed, so nothing says whether they are near. */
   unplaced: number;
 }
 
@@ -282,12 +249,15 @@ export interface ChainReport {
   hints: Hint[];
   /** Stores of the list without coordinates (Penny: one of 2134). */
   noCoordinates: number;
-  /** Globus: stores whose pin is missing. */
+  /** Globus: stores inside the radius (by the pre-filter) whose pin is missing. */
   pinsMissing?: number;
+  /** Globus: stores of the whole list that no postcode centroid can place; they cut nothing and are not "missing in the radius". */
+  unplaced?: number;
   /**
    * The result may lack stores that are there: the reading was cut (a limit, a failed part), a list of the town index is missing, Globus pins are
    * missing, or the chain is found through towns only (Kaufland, Lidl: `townsOnly`). A `none` with `incomplete` is "none found", not "none there":
-   * the planner treats it like a failed search (ADR 0012 D8 rule 3), the chain stays a candidate, and the stored rows of earlier searches stay.
+   * the planner treats it like a failed search (ADR 0012 D8 rule 3), the chain stays a candidate, and the stored rows of earlier searches stay
+   * (the same holds for a reading that was cut or capped, found or not: see `removesRows`).
    * `failed` and `found` reports are never incomplete in that sense, a `found` one may still be (more stores may exist).
    */
   incomplete: boolean;
@@ -305,6 +275,7 @@ export interface ChainRead {
   cutReason?: FailReason;
   hints?: Hint[];
   pinsMissing?: number;
+  unplaced?: number;
 }
 
 export interface Outcome {
@@ -318,6 +289,56 @@ export interface Outcome {
 
 const NAME = new Map<string, string>(CHAINS.map((c) => [c.id, c.name]));
 
+/**
+ * Whether a chain's result may remove the rows an earlier search wrote (`searched` of the merge). Only a reading that looked at everything it
+ * meant to: not cut, not capped (more towns or files than were read), and not a `none` that is incomplete ("none found", not "none there").
+ * A `found` result through towns only may remove stale rows: what it found is there, and the rest of the chain's rows were looked for.
+ */
+function removesRows(read: ChainRead, hints: readonly Hint[], status: ReportStatus, incomplete: boolean): boolean {
+  return !read.cut && !hints.includes("capped") && !(status === "none" && incomplete);
+}
+
+const INCOMPLETE_HINTS: readonly Hint[] = ["townsOnly", "pinsMissing", "indexGaps"];
+
+function failedReport(id: string, name: string, noCoordinates: number, reason: FailReason): ChainReport {
+  return { id, name, status: "failed", inRadius: 0, kept: 0, reason, hints: [], noCoordinates, incomplete: false };
+}
+
+/** The report of one chain's reading, and the stores it contributes. */
+function chainReport(
+  id: string,
+  name: string,
+  read: ChainRead,
+  home: LatLng,
+  radiusKm: number,
+): { report: ChainReport; stops: FoundStop[]; removes: boolean } {
+  const noCoordinates = read.markets.filter((m) => !placed(m)).length;
+  if (read.error) return { report: failedReport(id, name, noCoordinates, read.error), stops: [], removes: false };
+  const hits = inRadius(read.markets, home, radiusKm);
+  const kept = hits.slice(0, MAX_PER_CHAIN);
+  const hints = [...(read.hints ?? [])];
+  if (read.cut) hints.push("cut");
+  const status: ReportStatus = kept.length ? "found" : "none";
+  const incomplete = !!read.cut || INCOMPLETE_HINTS.some((h) => hints.includes(h));
+  return {
+    report: {
+      id,
+      name,
+      status,
+      inRadius: hits.length,
+      kept: kept.length,
+      hints,
+      noCoordinates,
+      incomplete,
+      ...(read.cutReason ? { reason: read.cutReason } : {}),
+      ...(read.pinsMissing ? { pinsMissing: read.pinsMissing } : {}),
+      ...(read.unplaced ? { unplaced: read.unplaced } : {}),
+    },
+    stops: kept.map((h) => foundStop(h.market as Market & { lat: number; lon: number }, name)),
+    removes: removesRows(read, hints, status, incomplete),
+  };
+}
+
 /** The reports and the stores to write, from what was read. `ticked` are the chains the user chose (in the order of the chain list). */
 export function buildOutcome(
   home: LatLng,
@@ -329,42 +350,14 @@ export function buildOutcome(
   const found: FoundStop[] = [];
   const failed: string[] = [];
   const searched: string[] = [];
-  const order = CHAINS.map((c) => c.id).filter((id) => ticked.includes(id));
-  for (const id of order) {
+  for (const id of CHAINS.map((c) => c.id).filter((c) => ticked.includes(c))) {
     const read = reads.get(id);
-    const name = NAME.get(id) ?? id;
     if (!read) continue;
-    const base = { id, name, noCoordinates: read.markets.filter((m) => !placed(m)).length };
-    if (read.error) {
-      reports.push({
-        ...base,
-        status: "failed",
-        inRadius: 0,
-        kept: 0,
-        reason: read.error,
-        hints: [],
-        incomplete: false,
-      });
-      failed.push(id);
-      continue;
-    }
-    const hits = inRadius(read.markets, home, radiusKm);
-    const kept = hits.slice(0, MAX_PER_CHAIN);
-    for (const h of kept) found.push(foundStop(h.market as Market & { lat: number; lon: number }, name));
-    const hints = [...(read.hints ?? [])];
-    if (read.cut) hints.push("cut");
-    if (!read.cut) searched.push(id);
-    reports.push({
-      ...base,
-      status: kept.length ? "found" : "none",
-      inRadius: hits.length,
-      kept: kept.length,
-      hints,
-      incomplete:
-        !!read.cut || hints.includes("townsOnly") || hints.includes("pinsMissing") || hints.includes("indexGaps"),
-      ...(read.cutReason ? { reason: read.cutReason } : {}),
-      ...(read.pinsMissing ? { pinsMissing: read.pinsMissing } : {}),
-    });
+    const { report, stops, removes } = chainReport(id, NAME.get(id) ?? id, read, home, radiusKm);
+    reports.push(report);
+    found.push(...stops);
+    if (report.status === "failed") failed.push(id);
+    else if (removes) searched.push(id);
   }
   const nord = reports.find((r) => r.id === "aldi-nord");
   const sued = reports.find((r) => r.id === "aldi-sued");

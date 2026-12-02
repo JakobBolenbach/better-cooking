@@ -21,6 +21,8 @@ import {
   type ChainRead,
 } from "../src/radiusSearch";
 import { HOME } from "./radiusFixtures";
+import { mergeStops } from "../src/stopsMerge";
+import type { StopRow } from "../src/stops";
 
 const at = (id: string, lat: number | undefined, lon: number | undefined, extra: Partial<Market> = {}): Market => ({
   chain: "penny",
@@ -277,7 +279,65 @@ describe("buildOutcome", () => {
     const flags = Object.fromEntries(out.reports.map((r) => [r.id, r.incomplete]));
     expect(flags).toMatchObject({ penny: false, kaufland: true, lidl: true, globus: true, fristo: false });
     expect(out.reports.find((r) => r.id === "lidl")).toMatchObject({ status: "none", reason: "blocked" });
-    expect(out.searched).toEqual(["penny", "kaufland"]);
+    // Only a reading that looked at everything it meant to may remove rows: a `none` with `incomplete` and a cut reading may not.
+    expect(out.searched).toEqual(["penny"]);
+  });
+  it("a found Kaufland result through towns only may remove stale rows; a capped one and a none of towns only may not", () => {
+    const found = buildOutcome(
+      HOME,
+      15,
+      ["kaufland"],
+      reads([["kaufland", { markets: penny(1), hints: ["townsOnly"] }]]),
+    );
+    expect(found.searched).toEqual(["kaufland"]);
+    const capped = buildOutcome(
+      HOME,
+      15,
+      ["kaufland", "lidl"],
+      reads([
+        ["kaufland", { markets: penny(1), hints: ["townsOnly", "capped"] }],
+        ["lidl", { markets: penny(1), hints: ["townsOnly", "capped"] }],
+      ]),
+    );
+    expect(capped.searched).toEqual([]);
+  });
+  it("a none that is incomplete keeps the rows an earlier search wrote (through the merge)", () => {
+    const earlier: StopRow[] = [
+      {
+        stop: {
+          chain: "Kaufland",
+          chainId: "kaufland",
+          name: "Kaufland Alt",
+          address: "Weg 1",
+          lat: 50.95,
+          lng: 6.97,
+          id: "DE9101",
+          use: "auto",
+        },
+        line: "",
+      } as unknown as StopRow,
+    ];
+    const none = buildOutcome(HOME, 15, ["kaufland"], reads([["kaufland", { markets: [], hints: ["townsOnly"] }]]));
+    const kept = mergeStops(earlier, {
+      found: none.found,
+      home: HOME,
+      radius: 15,
+      searched: none.searched,
+      written: ["kaufland|DE9101"],
+    });
+    expect(kept.counts.removed).toBe(0);
+    expect(kept.rows).toHaveLength(1);
+    // The same search, complete (a plain list that is searched in full), removes the stale row.
+    const full = buildOutcome(HOME, 15, ["penny"], reads([["penny", { markets: [] }]]));
+    const pennyRow = { ...earlier[0], stop: { ...earlier[0].stop, chain: "Penny", chainId: "penny" } } as StopRow;
+    const gone = mergeStops([pennyRow], {
+      found: full.found,
+      home: HOME,
+      radius: 15,
+      searched: full.searched,
+      written: ["penny|DE9101"],
+    });
+    expect(gone.counts.removed).toBe(1);
   });
   it("a chain that was ticked but not read gets no report", () => {
     expect(buildOutcome(HOME, 15, ["penny"], reads([])).reports.filter((r) => r.status !== "notSearchable")).toEqual(

@@ -11,7 +11,7 @@ import { HOME, instantClock, pages, photonAddress, recorder } from "./radiusFixt
 const m = (id: string): Market => ({ chain: "penny", id, label: id, zip: "50667" });
 
 describe("RadiusCache", () => {
-  it("keeps lists, Kaufland files and pins, and forgets lists and files after 30 minutes", () => {
+  it("keeps lists, Kaufland files and pins, and forgets lists, files and pins after 30 minutes", () => {
     let now = 0;
     const c = new RadiusCache(() => now);
     c.setList("penny", [m("1")]);
@@ -26,13 +26,16 @@ describe("RadiusCache", () => {
     expect(c.allLists()).toHaveLength(1);
     now = CACHE_MS - 1;
     expect(c.list("penny")).toBeDefined();
+    expect(c.pin("a/b")).toEqual({ lat: 50, lng: 7 });
+    expect(c.pin("c/d")).toBeNull();
     now = CACHE_MS;
     expect(c.list("penny")).toBeUndefined();
     expect(c.sitemap()).toBeUndefined();
     expect(c.store("DE1")).toBeUndefined();
     expect(c.allLists()).toEqual([]);
-    expect(c.pin("a/b")).toEqual({ lat: 50, lng: 7 });
-    expect(c.pin("c/d")).toBeNull();
+    // A pin and a miss (null) are forgotten like the rest.
+    expect(c.pin("a/b")).toBeUndefined();
+    expect(c.pin("c/d")).toBeUndefined();
   });
 });
 
