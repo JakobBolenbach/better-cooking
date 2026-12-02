@@ -80,8 +80,13 @@ export interface TileKey {
   y: number;
 }
 
-/** Tile numbers that cover the centre's surroundings: `w` x `h` pixels around `center` at integer zoom `z` (x wraps around the globe, y is cut). */
-export function visibleTileKeys(center: LatLng, z: number, size: Size, scale = 1): TileKey[] {
+/** A tile of the view; `col` is its column before x wrapped around the globe (it places the tile on the screen). */
+export interface PlacedTile extends TileKey {
+  col: number;
+}
+
+/** Tiles that cover `size` pixels around `center` at integer zoom `z`, the layer scaled by `scale` (x wraps around the globe, y is cut), the middle one first. */
+export function visibleTileKeys(center: LatLng, z: number, size: Size, scale = 1): PlacedTile[] {
   const n = 2 ** z;
   const c = toWorld(center, z);
   const halfW = size.w / 2 / scale;
@@ -90,11 +95,11 @@ export function visibleTileKeys(center: LatLng, z: number, size: Size, scale = 1
   const x1 = Math.floor((c.x + halfW) / TILE_SIZE);
   const y0 = Math.max(0, Math.floor((c.y - halfH) / TILE_SIZE));
   const y1 = Math.min(n - 1, Math.floor((c.y + halfH) / TILE_SIZE));
-  const keys: TileKey[] = [];
-  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) keys.push({ z, x: ((x % n) + n) % n, y });
+  const keys: PlacedTile[] = [];
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) keys.push({ z, x: ((x % n) + n) % n, y, col: x });
   // The tile in the middle first, so that it is the first one asked for.
   const mid = { x: c.x / TILE_SIZE, y: c.y / TILE_SIZE };
-  const dist = (k: TileKey) => (k.x + 0.5 - mid.x) ** 2 + (k.y + 0.5 - mid.y) ** 2;
+  const dist = (k: PlacedTile) => (k.col + 0.5 - mid.x) ** 2 + (k.y + 0.5 - mid.y) ** 2;
   return keys.sort((a, b) => dist(a) - dist(b));
 }
 

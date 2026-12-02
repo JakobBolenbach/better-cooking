@@ -86,7 +86,7 @@ describe("visibleTileKeys", () => {
   const koeln = { lat: 50.9375, lng: 6.9603 };
   it("finds the tile of a point: Köln at zoom 12 is tile 2127/1372 (x = 186.9603 / 360 * 4096 = 2127.2)", () => {
     const keys = visibleTileKeys(koeln, 12, { w: 100, h: 100 });
-    expect(keys[0]).toEqual({ z: 12, x: 2127, y: 1372 });
+    expect(keys[0]).toMatchObject({ z: 12, x: 2127, y: 1372, col: 2127 });
   });
   it("lists the middle tile first and every tile the view touches", () => {
     const keys = visibleTileKeys({ lat: 0, lng: 0 }, 2, { w: 512, h: 256 });
@@ -97,7 +97,7 @@ describe("visibleTileKeys", () => {
   });
   it("wraps x around the globe and cuts y at the poles", () => {
     const keys = visibleTileKeys({ lat: 0, lng: -179.9 }, 1, { w: 600, h: 100 });
-    expect(keys.some((k) => k.x === 1)).toBe(true); // wrapped from -1
+    expect(keys.some((k) => k.x === 1 && k.col === -1)).toBe(true); // wrapped from -1
     const north = visibleTileKeys({ lat: 85, lng: 0 }, 1, { w: 100, h: 2000 });
     expect(north.every((k) => k.y >= 0 && k.y <= 1)).toBe(true);
   });
