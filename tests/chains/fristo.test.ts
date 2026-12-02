@@ -137,8 +137,8 @@ describe("the market page", () => {
     expect(page.hasPermanent).toBe(true);
     expect(page.permanent).toHaveLength(6);
     expect(page.permanent[0]).toEqual({
-      id: "p-musterquelle-mineralwasser-naturell-6x-1-0-l",
-      title: "Mineralwasser Naturell",
+      id: "p-musterquelle-naturell-6x-1-0-l",
+      title: "Naturell",
       brand: "Musterquelle",
       price: 5.49,
       sizeText: "6x 1,0 l",
@@ -149,11 +149,11 @@ describe("the market page", () => {
   });
   it("takes names and ids as the page writes them: no kind word is added to a brand and a variant", () => {
     expect(page.permanent.map((p) => p.title)).toEqual([
-      "Mineralwasser Naturell",
-      "Mineralwasser Medium",
+      "Naturell",
+      "Medium",
       "Hell",
       "Orangenlimonade",
-      "Cola",
+      "Cola Mix",
       "Apfelsaft",
     ]);
     const other = parseMarketPage(
@@ -229,7 +229,7 @@ describe("the offers and the regular prices of a market", () => {
     const out = await fristo.fetchRegular!(
       MARKET,
       [
-        { key: "mineralwasser", name: "Mineralwasser", unit: "ml" },
+        { key: "orangenlimonade", name: "Orangenlimonade", unit: "ml" },
         { key: "kaviar", name: "Kaviar", unit: "g" },
       ],
       get,
@@ -239,6 +239,16 @@ describe("the offers and the regular prices of a market", () => {
     expect(out.products).toHaveLength(6);
     expect(out.products.every((p) => p.kind === "regular")).toBe(true);
     expect(out.misses).toEqual(["kaviar"]);
+  });
+  it("a generic item (Mineralwasser) is a miss while the page names only brand and variety (no kind word on the page)", async () => {
+    const { get } = fakeGet(table(), ORIGIN);
+    const out = await fristo.fetchRegular!(
+      MARKET,
+      [{ key: "mineralwasser", name: "Mineralwasser", unit: "ml" }],
+      get,
+      TODAY,
+    );
+    expect(out.misses).toEqual(["mineralwasser"]);
   });
   it("reads the page once when offers and regular prices are due in one run, and again for the next run", async () => {
     const f = createFristo();

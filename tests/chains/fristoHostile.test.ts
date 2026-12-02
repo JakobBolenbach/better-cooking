@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { fristo } from "../../src/chains/fristo";
 import { parseFristoMarkets, scanRows } from "../../src/chains/fristoMarkets";
-import { canonicalSlug } from "../../src/chains/fristoData";
-import { parseMarketPage } from "../../src/chains/fristoPage";
+import { canonicalSlug, detailPath } from "../../src/chains/fristoData";
+import { parseMarketPage, plainPage } from "../../src/chains/fristoPage";
 import type { Market } from "../../src/chains/types";
 import { fakeGet } from "./fakeGet";
 import { finderPage, marketPage, MARKETS, type FxBox } from "./fristoFixtures";
@@ -106,6 +106,24 @@ describe("hostile market page", () => {
       parseMarketPage(`<h2>Auf Dauer günstig</h2><div class="product">${piece.repeat(n)}`);
     }
     expect(Date.now() - t0).toBeLessThan(3000);
+  });
+  it("reads boxes of closed openers without closers in linear time, on a page as large as the response cap", () => {
+    const cap = 8 * 1024 * 1024;
+    const t0 = Date.now();
+    for (const piece of ["<h3>", "<h4>", '<div class="product-text"><p>', '<div class="product-price">']) {
+      const box = `<div class="product">${piece.repeat(Math.ceil(5000 / piece.length))}`;
+      parseMarketPage(`<h2>Auf Dauer günstig</h2>${box.repeat(Math.ceil(cap / box.length))}`);
+      parseMarketPage(`<h2>Auf Dauer günstig</h2><div class="product">${piece.repeat(Math.ceil(cap / piece.length))}`);
+    }
+    expect(Date.now() - t0).toBeLessThan(3000);
+  });
+  it("a canonical link inside a comment or a script does not decide about the market", () => {
+    const bait = '<!-- <link rel="canonical" href="https://www.fristo.de/angebote-maerkte/marktfinder/"> -->';
+    const script = '<script>var t=\'<link rel="canonical" href="https://www.fristo.de/x">\';</script>';
+    for (const decoy of [bait, script]) {
+      const html = `<head>${decoy}<link rel="canonical" href="https://www.fristo.de${detailPath(MARKETS[0].slug)}"></head>`;
+      expect(canonicalSlug(plainPage(html))).toBe(MARKETS[0].slug);
+    }
   });
   it("still reads the sections around an unclosed script or comment (the browser drops the rest)", () => {
     expect(parseMarketPage(marketPage({ extra: "<script>var a=1;" })).permanent).toHaveLength(6);

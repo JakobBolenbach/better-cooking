@@ -36,7 +36,8 @@ function without(html: string, open: RegExp, close: RegExp): string {
 }
 
 /** Scripts and comments hold text that looks like markup but is not on the page. */
-const plainPage = (html: string): string => without(without(html, /<script\b/gi, /<\/script\s*>/gi), /<!--/g, /-->/g);
+export const plainPage = (html: string): string =>
+  without(without(html, /<script\b/gi, /<\/script\s*>/gi), /<!--/g, /-->/g);
 
 export interface ParsedMarketPage {
   /** "Auf Dauer günstig": regular rows, ids unique. */
@@ -87,18 +88,46 @@ function sections(html: string): Section[] {
 
 const BOX = /<div class="product(?=[\s"])[^<>]{0,400}>/g;
 
+/** The text between the end of the opening tag that starts at `from` (up to 200 characters of attributes) and `close`; "" when either is missing. */
+function inner(block: string, lower: string, from: number, close: string, max: number): string {
+  if (from < 0) return "";
+  const gt = block.indexOf(">", from);
+  if (gt < 0 || gt - from > 200) return "";
+  const end = lower.indexOf(close, gt + 1);
+  return end < 0 || end - gt - 1 > max ? "" : block.slice(gt + 1, end);
+}
+
+/** The first `<tag ...>` (the name ends at `>` or a space) of the block: where it starts, or -1. */
+function tagAt(lower: string, tag: string): number {
+  for (let at = lower.indexOf(`<${tag}`); at >= 0; at = lower.indexOf(`<${tag}`, at + 1))
+    if (/[\s>]/.test(lower[at + tag.length + 1] ?? "")) return at;
+  return -1;
+}
+
+/**
+ * The parts of one box, found with `indexOf` on the opener and the closer (no repetition that backtracks), so a box of openers without
+ * closers costs a few passes over at most MAX_BOX characters.
+ */
+function boxParts(block: string): { h3: string; h4: string; line: string; price: string } {
+  const lower = block.toLowerCase();
+  const classAt = (name: string): number => lower.indexOf(`class="${name}"`);
+  const note = classAt("product-text");
+  const para = note < 0 ? "" : inner(block, lower, note, "</p>", 600);
+  const price = classAt("product-price");
+  return {
+    h3: inner(block, lower, tagAt(lower, "h3"), "</h3>", 400),
+    h4: inner(block, lower, tagAt(lower, "h4"), "</h4>", 400),
+    line: first(/^\s*<p>([\s\S]{0,400})$/i, para),
+    price: price < 0 ? "" : inner(block, lower, price, "</div>", 100),
+  };
+}
+
 /** The boxes of a section: [h3, h4, line under the name, price text] each. */
 function boxes(body: string): { h3: string; h4: string; line: string; price: string }[] {
   const starts = [...body.matchAll(BOX)].slice(0, MAX_BOXES);
   return starts.map((m, i) => {
     const from = (m.index ?? 0) + m[0].length;
-    const block = body.slice(from, Math.min(starts[i + 1]?.index ?? body.length, from + MAX_BOX));
-    return {
-      h3: first(/<h3\b[^<>]{0,200}>([\s\S]{0,400}?)<\/h3>/i, block),
-      h4: first(/<h4\b[^<>]{0,200}>([\s\S]{0,400}?)<\/h4>/i, block),
-      line: first(/class="product-text"[^<>]{0,200}>\s*<p>([\s\S]{0,400}?)<\/p>/i, block),
-      price: first(/class="product-price"[^<>]{0,200}>([\s\S]{0,100}?)<\/div>/i, block),
-    };
+    return boxParts(body.slice(from, Math.min(starts[i + 1]?.index ?? body.length, from + MAX_BOX)));
   });
 }
 

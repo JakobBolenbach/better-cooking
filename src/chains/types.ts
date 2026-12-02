@@ -151,6 +151,8 @@ export interface ChainOutcome {
   counted?: number;
   /** Regular prices: `products` is the chain's whole list for this market (a full read, status `ok`); earlier regular rows that are not in it leave the note. */
   complete?: boolean;
+  /** Offers: regular rows (`FetchedProduct.id` and price) that the page showed again in this read (Fristo: its permanent prices); the seen day of a stored row with the same price is renewed so the note's baseline for the whole list stays fresh. */
+  seenAgain?: { id: string; price: number }[];
 }
 
 /** What `get` hands back: the answer of an accepted request. */

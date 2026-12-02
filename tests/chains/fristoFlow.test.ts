@@ -14,7 +14,7 @@ import { HIGHLIGHTS, MARKETS, marketPage, PERMANENT } from "./fristoFixtures";
 const TODAY = "2026-12-02";
 const MARKET: Market = { chain: "fristo", id: `232/${MARKETS[0].slug}`, label: "Fristo Beispielhausen" };
 const PATH = `/angebote-maerkte/marktfinder/marktdetail/${MARKETS[0].slug}/`;
-const WANTED = [{ key: "mineralwasser", name: "Mineralwasser", unit: "ml" }];
+const WANTED = [{ key: "orangenlimonade", name: "Orangenlimonade", unit: "ml" }];
 
 async function run(html: string, before = "") {
   const chain = createFristo();
@@ -52,7 +52,7 @@ describe("a Fristo run", () => {
     expect(read.catalog.header).toMatchObject({ chain: "fristo", market: MARKET.id, parser: "fristo@1" });
     expect(read.catalog.offers).toHaveLength(2);
     expect(read.catalog.regular).toHaveLength(6);
-    const water = read.catalog.regular.find((r) => r.product === "Mineralwasser Naturell")!;
+    const water = read.catalog.regular.find((r) => r.product === "Naturell")!;
     expect(water).toMatchObject({ price: 5.49, deposit: 2.4, amount: "6 l", brand: "Musterquelle" });
     expect(water.kind).toBe("regular");
   });
@@ -72,14 +72,12 @@ describe("a Fristo run", () => {
   });
   it("a drink that left the permanent list leaves the note; a changed name leaves no twin behind", async () => {
     const first = await run(marketPage());
-    const fewer = PERMANENT.filter((b) => b.name !== "Cola").map((b) =>
+    const fewer = PERMANENT.filter((b) => b.name !== "Cola Mix").map((b) =>
       b.name === "Apfelsaft" ? { ...b, name: "Apfelsaft naturtrüb" } : b,
     );
     const second = await run(marketPage({ permanent: fewer }), first.text);
     const names = second.merged.catalog.regular.map((r) => r.product).sort();
-    expect(names).toEqual(
-      ["Apfelsaft naturtrüb", "Mineralwasser Medium", "Mineralwasser Naturell", "Hell", "Orangenlimonade"].sort(),
-    );
+    expect(names).toEqual(["Apfelsaft naturtrüb", "Medium", "Naturell", "Hell", "Orangenlimonade"].sort());
   });
   it("a page that lost most of its rows ends changed by the count of the whole page, not by the highlights", async () => {
     const first = await run(marketPage());
@@ -107,17 +105,80 @@ describe("a Fristo run", () => {
     expect(merged.catalog.offers).toHaveLength(0);
     expect(merged.catalog.regular).toHaveLength(6);
   });
-  it("the plan prices a list item Mineralwasser from the permanent prices and shows the deposit apart", async () => {
+  const STORES =
+    "# Stores\n\n## Fristo Beispielhausen\n- Chain: fristo\n- Market: 232/x · y\n- Prices: [[Prices/Fristo]]\n";
+  /** The plan lines of a one-item list over the note a run wrote. */
+  async function planLines(item: string) {
     const { text } = await run(marketPage());
-    const stores =
-      "# Stores\n\n## Fristo Beispielhausen\n- Chain: fristo\n- Market: 232/x · y\n- Prices: [[Prices/Fristo]]\n";
-    const i = planInput("- [ ] 3 l Mineralwasser\n", stores, {
-      catalogs: { "fristo beispielhausen": text },
-      today: TODAY,
-    });
+    const i = planInput(`- [ ] ${item}\n`, STORES, { catalogs: { "fristo beispielhausen": text }, today: TODAY });
     const req = { today: TODAY, mode: "atMost" as const, settings: { perStoreCost: 0 } };
-    const view = planView(runPlan(i, req), i, req);
-    const line = view?.stores.flatMap((s) => s.lines).find((l) => l.product?.includes("Mineralwasser"));
-    expect(line).toMatchObject({ product: "Mineralwasser Medium", price: 3.99, deposit: 3.3 });
+    return planView(runPlan(i, req), i, req)?.stores.flatMap((s) => s.lines) ?? [];
+  }
+  it("the plan prices a list item named like a variety and shows the deposit apart", async () => {
+    const lines = await planLines("3 l Orangenlimonade");
+    expect(lines.find((l) => l.product?.includes("Orangenlimonade"))).toMatchObject({ price: 10.99, deposit: 3.3 });
+  });
+  it("a generic list item (Mineralwasser) gets no Fristo price: the real page has no kind word, only brand and variety", async () => {
+    const lines = await planLines("3 l Mineralwasser");
+    expect(lines.filter((l) => l.price !== undefined)).toEqual([]);
+  });
+  // Cola is a different product from the mixed drink "Cola Mix" (the real page has one, brand Vitaperle). The matcher rule is part of the
+  // names work (A3, #305 round); until it is merged this stays a todo and is not evidence that Cola is covered.
+  it.todo("a list item Cola does not get the price of Cola Mix");
+});
+
+describe("a Fristo list that is much longer than the thin page, across weeks", () => {
+  const TWENTY = Array.from({ length: 20 }, (_, i) => ({
+    brand: `Marke${i}`,
+    name: `Sorte${i}`,
+    line: "6x 1,0 l | 1,00 €/l | 2,40 € Pfand",
+    price: "5,99 &euro;",
+  }));
+  const day = (n: number) => new Date(Date.parse(`${TODAY}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+  async function at(n: number, html: string, before: string, parts: "both" | "regular" | "offers") {
+    const chain = createFristo();
+    const { get } = fakeGet({ [PATH]: html }, "https://www.fristo.de");
+    const today = day(n);
+    const offers = parts === "regular" ? undefined : await chain.fetchOffers(MARKET, get, today);
+    const regular = parts === "offers" ? undefined : await chain.fetchRegular!(MARKET, WANTED, get, today);
+    const merged = mergeRun(before, {
+      chain,
+      market: MARKET,
+      today,
+      stamp: `${today}T10:00`,
+      ...(offers ? { offers } : {}),
+      ...(regular ? { regular } : {}),
+      wanted: WANTED,
+    });
+    return { merged, text: formatCatalog(merged.catalog, "Fristo", "en") };
+  }
+  it("the regular part alone 31 days later with a thin page changes nothing (the offers reads renewed the rows' seen day)", async () => {
+    const full = marketPage({ permanent: TWENTY, highlights: [] });
+    const first = await at(0, full, "", "both");
+    const weekly = await at(21, full, first.text, "offers");
+    expect(weekly.merged.catalog.regular.every((r) => r.seen === day(21))).toBe(true);
+    const thin = await at(31, marketPage({ permanent: TWENTY.slice(0, 5), highlights: [] }), weekly.text, "regular");
+    expect(thin.merged.result).toBe("changed");
+    expect(thin.merged.catalog.regular).toHaveLength(20);
+  });
+  it("a note whose rows are older than 28 days uses the header's count of the last offers read as the baseline", async () => {
+    const full = marketPage({ permanent: TWENTY, highlights: [] });
+    const first = await at(0, full, "", "both");
+    // Rows of the day 0, the header read on day 20 (as an older note of this version would be).
+    const aged = first.text.replace(/(fetched: \d{4}-\d{2}-\d{2})/, `fetched: ${day(20)}`);
+    expect(aged).not.toBe(first.text);
+    const thin = await at(31, marketPage({ permanent: TWENTY.slice(0, 5), highlights: [] }), aged, "regular");
+    expect(thin.merged.result).toBe("changed");
+    expect(thin.merged.catalog.regular).toHaveLength(20);
+    const same = await at(31, full, aged, "regular");
+    expect(same.merged.result).toBe("ok");
+  });
+  it("a changed price is not marked as seen again by the offers read", async () => {
+    const first = await at(0, marketPage({ permanent: TWENTY, highlights: [] }), "", "both");
+    const dearer = TWENTY.map((b, i) => (i === 0 ? { ...b, price: "6,99 &euro;" } : b));
+    const next = await at(7, marketPage({ permanent: dearer, highlights: [] }), first.text, "offers");
+    const rows = next.merged.catalog.regular;
+    expect(rows.find((r) => r.product === "Sorte0")?.seen).toBe(day(0));
+    expect(rows.find((r) => r.product === "Sorte1")?.seen).toBe(day(7));
   });
 });

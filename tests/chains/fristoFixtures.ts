@@ -71,16 +71,17 @@ const box = (b: FxBox, cls: string): string =>
   (b.price ? `<div class="product-price">\n  ${b.price}\n</div>` : "") +
   `</div>`;
 
+/** The permanent prices in the shape of the real page: brand in the first heading, the variety without a generic word in the second. */
 export const PERMANENT: FxBox[] = [
   {
     brand: "Musterquelle",
-    name: "Mineralwasser Naturell",
+    name: "Naturell",
     line: "6x 1,0 l | 0,92 €/l | 2,40 € Pfand",
     price: "5,49 &euro;",
   },
   {
     brand: "Bergquelle",
-    name: "Mineralwasser Medium",
+    name: "Medium",
     line: "12x 0,7 l | 0,48 €/l | 3,30 € Pfand",
     price: "3,99 &euro;",
   },
@@ -91,7 +92,7 @@ export const PERMANENT: FxBox[] = [
     price: "13,99 &euro;",
   },
   { brand: "Musterperle", name: "Orangenlimonade", line: "12x 1,0 l | 0,90 €/l | 3,30 € Pfand", price: "10,99 &euro;" },
-  { brand: "Musterperle", name: "Cola", line: "12x 1,0 l | 0,95 €/l | 3,30 € Pfand", price: "11,49 &euro;" },
+  { brand: "Musterperle", name: "Cola Mix", line: "12x 1,0 l | 0,95 €/l | 3,30 € Pfand", price: "11,49 &euro;" },
   { brand: "Probensaft", name: "Apfelsaft", line: "6x 1,0 l | 1,50 €/l | 2,40 € Pfand", price: "8,99 &euro;" },
 ];
 

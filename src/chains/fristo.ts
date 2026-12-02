@@ -8,8 +8,7 @@
 // (none is a quiet week). The count test (ADR 0012) counts the page's rows, the permanent ones too (`ChainOutcome.counted`), and the
 // permanent list is a whole snapshot (`ChainOutcome.complete`): a drink that left it leaves the note. A page without the permanent
 // section, with fewer than 90 % plausible prices, or for another market (its
-// canonical address) is `changed`; highlight boxes without a readable validity leave only the highlights out (`partial`, a note; the permanent prices are written); the market finder's page instead of the market's (a closed market) ends in an error "search again". One page serves both parts: a run that needs the
-// offers and the regular rows reads it once (the chain keeps the last parsed page in memory for the same market and day, never on disk).
+// canonical address) is `changed`; highlight boxes without a readable validity leave only the highlights out (`partial`, a note; the permanent prices are written); the market finder's page instead of the market's (a closed market) ends in an error "search again". One page serves both parts: the chain keeps the last parsed page of the offers part in memory (same market, same day, never on disk), and the next regular part of that day takes it instead of asking again.
 // Only the market page is requested, the postcode never leaves the device. Paths follow fristo.de's robots.txt (plain pages, no query).
 // Pure parsers; the fetch is the injected `get`. Tests: tests/chains/fristo.test.ts, fristoHostile.test.ts.
 
@@ -18,7 +17,7 @@ import { packAmount } from "../packText";
 import { matchPrepared, prepareCatalog, TOP_PER_STORE } from "../productMatch";
 import { canonicalSlug, detailPath, HOST, MARKET_LIST_PATH, ORIGIN, parseMarketId } from "./fristoData";
 import { findFristoMarkets } from "./fristoMarkets";
-import { parseMarketPage, type ParsedMarketPage } from "./fristoPage";
+import { parseMarketPage, plainPage, type ParsedMarketPage } from "./fristoPage";
 import { changed, offerWeek, spanRange } from "./offerWeek";
 import type { ChainOutcome, ChainSource, FetchedProduct, Get, Market, WantedItem } from "./types";
 
@@ -71,7 +70,7 @@ export async function readMarketPage(
     return { outcome: failedOutcome(e, urls) };
   }
   if (html === null) return { outcome: changed(urls, "Fristo: the market page could not be read.") };
-  const own = canonicalSlug(html);
+  const own = canonicalSlug(plainPage(html));
   // A closed market may be sent on to the market finder (exactly its address): the same as a page that is gone. Any other address that is no
   // market's (another format) is a changed page, not a vanished market.
   if (own === MARKET_LIST_PATH) return { outcome: gone(urls) };
@@ -90,6 +89,7 @@ export async function readMarketPage(
 export function offersOutcome(page: ParsedMarketPage, url: string, today: string): ChainOutcome {
   const week = weekOf(page.highlights, today);
   const counted = page.permanent.length + page.highlights.length;
+  const seenAgain = page.permanent.flatMap((p) => (p.price === undefined ? [] : [{ id: p.id, price: p.price }]));
   // Highlight boxes without one readable validity (the date format changed): the highlights are left out with a note, the permanent
   // prices (the chain's real use) are not held back; a real change of the structure shows in the count.
   if (page.highlightBoxes > 0 && !page.highlights.length)
@@ -98,9 +98,10 @@ export function offersOutcome(page: ParsedMarketPage, url: string, today: string
       products: [],
       urls: [url],
       counted,
+      seenAgain,
       note: "Fristo: the highlights have no readable validity and were left out.",
     };
-  return { status: "ok", products: page.highlights, urls: [url], counted, ...(week ? { week } : {}) };
+  return { status: "ok", products: page.highlights, urls: [url], counted, seenAgain, ...(week ? { week } : {}) };
 }
 
 /** The permanent prices of a read page as the regular outcome; `misses` are the wanted items that none of them meets. */

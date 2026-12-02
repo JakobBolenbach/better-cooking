@@ -211,8 +211,13 @@ function wholeShrunk(r: StoreRun, prev: PriceCatalog | undefined): boolean {
   if (!o || o.status !== "ok" || o.complete !== true) return false;
   const rows = (prev?.regular ?? []).filter((x) => x.kind === "regular");
   const day = rows.reduce((a, x) => (x.seen > a ? x.seen : a), "");
-  const last = rows.length && day ? { count: rows.length, day, parser: prev?.header.parser } : undefined;
-  return countCheck(o.counted ?? o.products.length, usableBaseline(last, r.today, r.chain.parser)) === "changed";
+  const parser = prev?.header.parser;
+  const own = rows.length && day ? { count: rows.length, day, parser } : undefined;
+  // The rows' own day is old when only the offers part has read the page since; the header's count is renewed with every offers read.
+  const h = prev?.header;
+  const head = h?.fetched && h.baseline ? { count: h.baseline, day: fetchedDay(h) ?? r.today, parser } : undefined;
+  const baseline = usableBaseline(own, r.today, r.chain.parser) ?? usableBaseline(head, r.today, r.chain.parser);
+  return countCheck(o.counted ?? o.products.length, baseline) === "changed";
 }
 
 function mergedMisses(prev: PriceCatalog | undefined, r: StoreRun, today: string): CatalogHeader["misses"] {
@@ -228,9 +233,10 @@ function mergedRegular(prev: PriceCatalog | undefined, r: StoreRun, offers: Chai
   const gone = new Set(accepted(r.regular) ? (r.regular.gone ?? []) : []);
   const whole = accepted(r.regular) && r.regular.status === "ok" && r.regular.complete === true;
   // A whole list (Fristo's permanent prices) replaces the regular rows of the run's chain and market: what left the list leaves the note.
-  const rows: RegularRow[] = (prev?.regular ?? []).filter(
-    (x) => (!x.page || !gone.has(x.page)) && !(whole && x.kind === "regular"),
-  );
+  const again = new Map((offers?.seenAgain ?? []).map((a) => [rowId("r-", a.id), a.price]));
+  const rows: RegularRow[] = (prev?.regular ?? [])
+    .filter((x) => (!x.page || !gone.has(x.page)) && !(whole && x.kind === "regular"))
+    .map((x) => (again.get(x.id) === x.price ? { ...x, seen: r.today } : x)); // seen again by the offers read: the list's baseline stays fresh
   if (offers)
     for (const p of offers.products) rows.push(...[earlierRow(p, r.today)].filter((x): x is RegularRow => !!x));
   if (accepted(r.regular))
