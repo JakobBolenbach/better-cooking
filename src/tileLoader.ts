@@ -4,7 +4,10 @@
 // - a clear and stable User-Agent that names the plugin and its version, and nothing else that identifies the user;
 // - only tiles of the view that is open: no prefetching of the surroundings, no offline copies, nothing written to disk; a request for a tile
 //   that is no longer in view is dropped before it is sent;
-// - at most 3 requests at once, each with a timeout (a hung request does not keep a slot for good);
+// - at most 3 requests at once, each with a timeout; a request that hung past the timeout counts as failed for its tile and frees its slot,
+//   but is still counted as open until it really ends: at most 4 real connections are open, and its tile is not asked for again meanwhile;
+// - only an `image/png` answer is accepted (parameters like `; charset` are ignored), checked against the PNG signature, and the blob is always
+//   made as `image/png`, whatever the server says;
 // - the answers are kept in memory (a `TileStore`, at most 150 tiles, shared by all maps of a session) as long as `Cache-Control: max-age` or
 //   `Expires` allows; an expired tile is asked for again with `If-None-Match` / `If-Modified-Since` and a 304 renews it;
 // - an answer that says "Access blocked" (an `x-blocked` header, or 403 or 429) is never shown; the store remembers it for an hour and the
@@ -19,11 +22,13 @@ import { isPublicAddress } from "./network";
 export const TILE_HOST = "tile.openstreetmap.org";
 export const MAX_CACHED_TILES = 150;
 export const MAX_PARALLEL = 3;
+/** Real requests that may be open at once, hung ones included (a request cannot be cancelled once it is sent). */
+export const MAX_OPEN_REQUESTS = 4;
 /** How long a tile without `max-age` and `Expires` is kept, in seconds (the tile usage policy asks for at least 7 days). */
 export const DEFAULT_MAX_AGE_S = 7 * 24 * 3600;
 /** A tile that was loaded is not asked for again within this time, even if it says `no-cache` (a pan must not ask for the same tiles again). */
 export const MIN_RECHECK_MS = 5 * 60_000;
-/** A request that has no answer after this time counts as failed (as in src/priceFetch.ts); its slot is free again. */
+/** A request that has no answer after this time counts as failed (as in src/priceFetch.ts); its slot is free again, its connection still counts. */
 export const REQUEST_TIMEOUT_MS = 30_000;
 /** After an "Access blocked" answer the maps do not ask for this long. */
 export const BLOCK_PAUSE_MS = 60 * 60_000;
@@ -126,6 +131,84 @@ export function isBlockedAnswer(r: Pick<TileResponse, "status" | "headers">): bo
   return "x-blocked" in r.headers || r.status === 403 || r.status === 429;
 }
 
+const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+
+/** Is this answer a PNG picture: status 200, content type exactly `image/png` (parameters ignored; none counts as wrong) and the PNG signature? */
+export function isPngAnswer(r: TileResponse): boolean {
+  const type = (r.headers["content-type"] ?? "").split(";")[0].trim().toLowerCase();
+  if (r.status !== 200 || type !== "image/png" || r.body.byteLength < PNG_SIGNATURE.length) return false;
+  const head = new Uint8Array(r.body, 0, PNG_SIGNATURE.length);
+  return PNG_SIGNATURE.every((b, i) => head[i] === b);
+}
+
+export type AnswerOutcome = "blocked" | "renewed" | "stored" | "failed";
+
+/**
+ * Puts an answer into the store: a block answer sets the pause, a 304 renews the tile that was asked about, a PNG replaces it (the blob type is
+ * always `image/png`), anything else changes nothing. The tile goes last in line for eviction when it is renewed or stored.
+ */
+export function applyAnswer(
+  store: TileStore,
+  id: string,
+  r: TileResponse,
+  old: StoredTile | undefined,
+  t: number,
+): AnswerOutcome {
+  if (isBlockedAnswer(r)) {
+    store.blockedUntil = t + BLOCK_PAUSE_MS;
+    return "blocked";
+  }
+  if (r.status === 304 && old) {
+    store.tiles.delete(id);
+    store.tiles.set(id, { ...old, expires: t + freshnessMs(r.headers, t), loadedAt: t });
+    return "renewed";
+  }
+  if (!isPngAnswer(r)) return "failed";
+  store.tiles.delete(id);
+  store.tiles.set(id, {
+    blob: new Blob([r.body], { type: "image/png" }),
+    expires: t + freshnessMs(r.headers, t),
+    loadedAt: t,
+    etag: r.headers["etag"],
+    lastModified: r.headers["last-modified"],
+  });
+  return "stored";
+}
+
+/**
+ * Sends a request. `answer` settles with the answer or rejects after the timeout; `done` settles when the real request ends (it cannot be
+ * cancelled), so that the caller can keep counting it as open.
+ */
+function startRequest(
+  call: () => Promise<TileResponse>,
+  timeoutMs: number,
+): { answer: Promise<TileResponse>; done: Promise<void> } {
+  let p: Promise<TileResponse>;
+  try {
+    p = call();
+  } catch (e) {
+    p = Promise.reject(e instanceof Error ? e : new Error("request failed"));
+  }
+  const done = p.then(
+    () => undefined,
+    () => undefined,
+  );
+  const answer = new Promise<TileResponse>((resolve, reject) => {
+    const timer = window.setTimeout(() => reject(new Error("timeout")), timeoutMs);
+    p.then(
+      (r) => {
+        window.clearTimeout(timer);
+        resolve(r);
+      },
+      (e: unknown) => {
+        window.clearTimeout(timer);
+        reject(e instanceof Error ? e : new Error("request failed"));
+      },
+    );
+  });
+  return { answer, done };
+}
+
 export type LoaderState = "ok" | "blocked";
 
 export interface TileLoader {
@@ -153,6 +236,8 @@ export interface TileLoaderOptions {
   createUrl?: (blob: Blob) => string;
   revokeUrl?: (url: string) => void;
   parallel?: number;
+  /** Real requests open at once, hung ones included. */
+  maxOpen?: number;
   timeoutMs?: number;
 }
 
@@ -166,12 +251,14 @@ export function createTileLoader(o: TileLoaderOptions): TileLoader {
   const createUrl = o.createUrl ?? ((b: Blob) => URL.createObjectURL(b));
   const revokeUrl = o.revokeUrl ?? ((u: string) => URL.revokeObjectURL(u));
   const parallel = o.parallel ?? MAX_PARALLEL;
+  const maxOpen = o.maxOpen ?? MAX_OPEN_REQUESTS;
   const timeoutMs = o.timeoutMs ?? REQUEST_TIMEOUT_MS;
   const userAgentHeader = userAgent(o.version);
   const urls = new Map<string, string>(); // blob addresses of this map, in the order of last use
   const failedAt = new Map<string, number>();
   const queue: TileKey[] = [];
-  const inflight = new Set<string>();
+  const inflight = new Set<string>(); // tiles whose request still has a slot
+  const open = new Set<string>(); // tiles whose real request has not ended (a hung one is in here after it lost its slot)
   const listeners = new Set<() => void>();
   let visible = new Set<string>();
   let lastKeys: readonly TileKey[] = [];
@@ -198,22 +285,6 @@ export function createTileLoader(o: TileLoaderOptions): TileLoader {
     }
     for (const id of [...urls.keys()]) if (!store.tiles.has(id) && !visible.has(id)) dropUrl(id); // its bytes are gone
   };
-  /** A request that settles with the answer, or rejects after the timeout; the slot of a hung request is free again at that moment. */
-  const withTimeout = (p: Promise<TileResponse>): Promise<TileResponse> =>
-    new Promise((resolve, reject) => {
-      const timer = window.setTimeout(() => reject(new Error("timeout")), timeoutMs);
-      p.then(
-        (r) => {
-          window.clearTimeout(timer);
-          resolve(r);
-        },
-        (e: unknown) => {
-          window.clearTimeout(timer);
-          reject(e instanceof Error ? e : new Error("request failed"));
-        },
-      );
-    });
-
   function scheduleRetry(): void {
     if (retryTimer !== null || ended || autoRetries >= AUTO_RETRIES) return;
     retryTimer = window.setTimeout(() => {
@@ -231,37 +302,25 @@ export function createTileLoader(o: TileLoaderOptions): TileLoader {
     const headers: Record<string, string> = { "User-Agent": userAgentHeader };
     if (old?.etag) headers["If-None-Match"] = old.etag;
     else if (old?.lastModified) headers["If-Modified-Since"] = old.lastModified;
+    const req = startRequest(() => doFetch(address, headers), timeoutMs);
+    open.add(id);
+    void req.done.then(() => {
+      open.delete(id);
+      pump(); // the connection is really gone: a place for the next tile
+    });
     try {
-      const r = await withTimeout(doFetch(address, headers));
+      const r = await req.answer;
       if (ended) return;
-      const t = now();
-      if (isBlockedAnswer(r)) {
-        store.blockedUntil = t + BLOCK_PAUSE_MS;
-        queue.length = 0;
-      } else if (r.status === 304 && old) {
-        store.tiles.delete(id); // renewed: last in line for eviction
-        store.tiles.set(id, { ...old, expires: t + freshnessMs(r.headers, t), loadedAt: t });
-        failedAt.delete(id);
-      } else if (
-        r.status === 200 &&
-        (r.headers["content-type"] ?? "image/png").startsWith("image/") &&
-        r.body.byteLength > 0
-      ) {
-        store.tiles.delete(id);
-        store.tiles.set(id, {
-          blob: new Blob([r.body], { type: r.headers["content-type"] ?? "image/png" }),
-          expires: t + freshnessMs(r.headers, t),
-          loadedAt: t,
-          etag: r.headers["etag"],
-          lastModified: r.headers["last-modified"],
-        });
+      const outcome = applyAnswer(store, id, r, old, now());
+      if (outcome === "blocked") queue.length = 0;
+      else if (outcome === "failed") {
+        failedAt.set(id, now());
+        scheduleRetry();
+      } else failedAt.delete(id);
+      if (outcome === "stored") {
         dropUrl(id); // the next `url` makes the address of the new picture
-        failedAt.delete(id);
         autoRetries = 0;
         evict();
-      } else {
-        failedAt.set(id, t);
-        scheduleRetry();
       }
     } catch {
       if (!ended) {
@@ -272,10 +331,10 @@ export function createTileLoader(o: TileLoaderOptions): TileLoader {
   }
 
   function pump(): void {
-    while (!ended && !isBlocked() && active < parallel && queue.length > 0) {
+    while (!ended && !isBlocked() && active < parallel && open.size < maxOpen && queue.length > 0) {
       const k = queue.shift()!;
       const id = keyOf(k);
-      if (!visible.has(id)) continue; // left the view while it waited: not sent
+      if (!visible.has(id) || open.has(id)) continue; // left the view while it waited, or its old request still runs: not sent
       inflight.add(id);
       active++;
       void load(k).finally(() => {
@@ -301,7 +360,8 @@ export function createTileLoader(o: TileLoaderOptions): TileLoader {
           store.tiles.set(id, e);
         }
         const retryAt = (failedAt.get(id) ?? -Infinity) + RETRY_AFTER_MS;
-        if (fresh(id) || inflight.has(id) || queue.some((q) => keyOf(q) === id) || retryAt > now()) continue;
+        if (fresh(id) || inflight.has(id) || open.has(id) || queue.some((q) => keyOf(q) === id) || retryAt > now())
+          continue;
         queue.push(k);
       }
       pump();

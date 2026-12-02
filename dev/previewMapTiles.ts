@@ -1,4 +1,4 @@
-// Placeholder map tiles for the preview (?karte=1): no network. Each tile is a small SVG in neutral colours with a grid line along its edges,
+// Placeholder map tiles for the preview (?karte=1): no network. Each tile is a small SVG, drawn to PNG, in neutral colours with a grid line along its edges,
 // a few made-up lines and its own number, so that pan and zoom can be judged without a request to OpenStreetMap. They are no map data.
 import type { TileFetch, TileResponse } from "../src/tileLoader";
 
@@ -24,6 +24,21 @@ export function placeholderTile(z: number, x: number, y: number): string {
   );
 }
 
+/** The loader takes only PNG (ADR 0012), so the placeholder is drawn on a canvas and handed over as PNG bytes. */
+async function toPng(svg: string): Promise<ArrayBuffer> {
+  const address = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+  try {
+    const img = new Image();
+    img.src = address;
+    await img.decode();
+    const canvas = new OffscreenCanvas(256, 256);
+    canvas.getContext("2d")!.drawImage(img, 0, 0, 256, 256);
+    return await (await canvas.convertToBlob({ type: "image/png" })).arrayBuffer();
+  } finally {
+    URL.revokeObjectURL(address);
+  }
+}
+
 /** A tile transport that answers with placeholders (after a short pause, like a network). */
 export const placeholderFetch: TileFetch = async (url): Promise<TileResponse> => {
   const m = /\/(\d+)\/(\d+)\/(\d+)\.png$/.exec(url);
@@ -32,7 +47,7 @@ export const placeholderFetch: TileFetch = async (url): Promise<TileResponse> =>
   const svg = placeholderTile(Number(m[1]), Number(m[2]), Number(m[3]));
   return {
     status: 200,
-    headers: { "content-type": "image/svg+xml", "cache-control": "max-age=3600" },
-    body: new TextEncoder().encode(svg).buffer,
+    headers: { "content-type": "image/png", "cache-control": "max-age=3600" },
+    body: await toPng(svg),
   };
 };

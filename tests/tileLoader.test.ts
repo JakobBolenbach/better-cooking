@@ -5,6 +5,7 @@ import {
   BLOCK_PAUSE_MS,
   DEFAULT_MAX_AGE_S,
   MIN_RECHECK_MS,
+  MAX_OPEN_REQUESTS,
   REQUEST_TIMEOUT_MS,
   createTileLoader,
   createTileStore,
@@ -24,7 +25,7 @@ vi.stubGlobal("window", globalThis);
 const png = (headers: Record<string, string> = {}): TileResponse => ({
   status: 200,
   headers: { "content-type": "image/png", "cache-control": "max-age=3600", ...headers },
-  body: new Uint8Array([1, 2, 3]).buffer,
+  body: new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]).buffer,
 });
 const k = (x: number, y = 0, z = 12) => ({ z, x, y });
 
@@ -346,6 +347,24 @@ describe("blocked and failed", () => {
     expect(t.created).toEqual([]);
     expect(t.loader.failed()).toBe(3);
   });
+  it("takes only image/png, ignoring parameters, and always makes the blob image/png", async () => {
+    const blobs: Blob[] = [];
+    const t = setup({ parallel: 4, createUrl: (b) => (blobs.push(b), `blob:${blobs.length}`) });
+    t.loader.show([k(1), k(2), k(3), k(4)]);
+    t.calls[0].done(png({ "content-type": "image/svg+xml" }));
+    const noType = png();
+    delete noType.headers["content-type"];
+    t.calls[1].done(noType);
+    t.calls[2].done(png({ "content-type": "Image/PNG; charset=binary" }));
+    t.calls[3].done({ ...png(), body: new TextEncoder().encode("<svg xmlns='http://www.w3.org/2000/svg'/>").buffer }); // PNG type, no PNG bytes
+    await tick();
+    expect(t.loader.failed()).toBe(3);
+    expect(t.loader.url(k(1))).toBeUndefined();
+    expect(t.loader.url(k(2))).toBeUndefined();
+    expect(t.loader.url(k(4))).toBeUndefined();
+    expect(t.loader.url(k(3))).toBeDefined();
+    expect(blobs.map((b) => b.type)).toEqual(["image/png"]);
+  });
   it("does not ask for a key outside the allowlist", () => {
     const t = setup();
     t.loader.show([{ z: 12, x: 9999, y: 0 }]);
@@ -366,6 +385,28 @@ describe("a request that hangs", () => {
       t.calls[0].done(png()); // too late
       await vi.advanceTimersByTimeAsync(0);
       expect(t.loader.url(k(1))).toBeUndefined();
+      t.loader.dispose();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it("still counts as an open connection: no more than the cap, and no retry of its own tile", async () => {
+    vi.useFakeTimers();
+    try {
+      const t = setup({ parallel: 1, maxOpen: 2 });
+      t.loader.show([k(1), k(2), k(3)]);
+      expect(t.calls).toHaveLength(1);
+      await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS + 1); // k(1) hung: its slot is free, its connection is not
+      expect(t.calls).toHaveLength(2); // k(2): 2 connections open
+      await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS + 1); // k(2) hung too
+      expect(t.calls).toHaveLength(2); // k(3) waits: the cap of open connections is reached
+      expect(MAX_OPEN_REQUESTS).toBe(4);
+      await vi.advanceTimersByTimeAsync(RETRY_AFTER_MS + 1);
+      t.loader.show([k(1), k(2), k(3)]);
+      expect(t.calls).toHaveLength(2); // k(1) is not asked for again while its first request runs
+      t.calls[0].done(new Error("late failure")); // the first connection ends: k(3) may go
+      await vi.advanceTimersByTimeAsync(0);
+      expect(t.calls.map((c) => c.url.split("/").slice(-2)[0])).toEqual(["1", "2", "3"]);
       t.loader.dispose();
     } finally {
       vi.useRealTimers();

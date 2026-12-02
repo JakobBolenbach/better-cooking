@@ -70,7 +70,7 @@ afterEach(() => {
 const png = {
   status: 200,
   headers: { "content-type": "image/png", "cache-control": "max-age=3600" },
-  body: new Uint8Array([1]).buffer,
+  body: new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1]).buffer,
 };
 function setup(over: Partial<StoreMapProps> & { startOpen?: boolean } = {}) {
   const calls: { url: string; headers: Record<string, string> }[] = [];
@@ -309,6 +309,32 @@ describe("gestures", () => {
     await tick();
     expect(q(".rz-map-leer")?.textContent).toContain("no known position");
     expect(root.querySelectorAll(".rz-map-liste li")).toHaveLength(2);
+  });
+});
+
+describe("data that arrives after the map was opened", () => {
+  it("gets a view and loads tiles when home and the stops come later", async () => {
+    const calls: string[] = [];
+    const fetchTile: TileFetch = (url) => {
+      calls.push(url);
+      return Promise.resolve(png);
+    };
+    const base = {
+      route: [],
+      onToggle: () => {},
+      version: "1.2.3",
+      fetchTile,
+      store: createTileStore(),
+      startOpen: true,
+    };
+    inAct(() => render(h(StoreMapGate, { ...base, stops: [] }), root));
+    await tick();
+    expect(q(".rz-map-leer")).not.toBeNull();
+    expect(calls).toHaveLength(0);
+    inAct(() => render(h(StoreMapGate, { ...base, stops, home: koeln, radiusKm: 15 }), root));
+    await tick();
+    expect(q(".rz-map-leer")).toBeNull();
+    expect(calls.length).toBeGreaterThan(0);
   });
 });
 
