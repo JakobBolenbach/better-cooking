@@ -1,0 +1,85 @@
+// "Where do you shop?" with the result of the search and the stops list, as one part of the page "Stores & prices" (issue #330): the state of the
+// taps (src/ui/useNear.ts), the block (src/ui/nearBlock.tsx), the result (src/ui/nearResult.tsx) and the stops with the map
+// (src/ui/nearStops.tsx). Place, radius and stops are read from the text of the Stores note, so what is shown is what the note holds. The hint
+// for a plan without place and store sits on top. Part of the UI from src/ui/storesPage.tsx (Preact).
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import type { PricesApi } from "../fetchProgress";
+import { needsInput, placeOfText } from "../nearHint";
+import { CHAINS } from "../chains";
+import type { NearApi } from "../nearApi";
+import { chainStopRow, stopGroups } from "../nearView";
+import type { StoresEdit } from "../storesEdit";
+import { NearBlock } from "./nearBlock";
+import { NearResult } from "./nearResult";
+import { NearStops } from "./nearStops";
+import { NeedsInputHint } from "./needsInputHint";
+import type { StoresResult } from "./storesUi";
+import { useNear } from "./useNear";
+import { useNearEdit } from "./useNearEdit";
+import { tr } from "../i18n";
+
+/** Is a price fetch on? Drawn again when it starts or ends. */
+function useFetching(api?: PricesApi): boolean {
+  const [, tick] = useState(0);
+  useEffect(() => api?.subscribe(() => tick((n) => n + 1)), [api]);
+  return api?.state().running ?? false;
+}
+
+export function NearSection(p: {
+  api: NearApi;
+  /** Text of the Stores note ("" without a note). */
+  text: string;
+  onEdit: (edit: StoresEdit) => Promise<StoresResult>;
+  prices?: PricesApi;
+  /** The plan page's hint button asked to start here: the place field is focused once. */
+  focus: boolean;
+  onFocused: () => void;
+  announce: (text: string) => void;
+  /** A store search is on: the price fetch of the page waits for it. */
+  onSearching?: (on: boolean) => void;
+}) {
+  const place = useMemo(() => placeOfText(p.text), [p.text]);
+  const near = useNear(p.api, place);
+  const root = useRef<HTMLDivElement>(null);
+  const fetching = useFetching(p.prices);
+  const groups = useMemo(() => stopGroups(p.text, place.coords, place.radius), [p.text, place.coords, place.radius]);
+  const lacking = useMemo(() => needsInput(p.text), [p.text]);
+  const edit = useNearEdit(p.onEdit, p.announce);
+  useEffect(() => p.onSearching?.(near.searching), [near.searching]);
+  // A new search starts from a clean page: an earlier "tap once more" no longer fits.
+  useEffect(() => {
+    if (near.runs > 0) edit.clear();
+  }, [near.runs]);
+  const goHere = () => {
+    const field = root.current?.querySelector<HTMLInputElement>("#rz-near-ort");
+    field?.scrollIntoView({ block: "center" });
+    field?.focus({ preventScroll: true });
+  };
+  useEffect(() => {
+    if (!p.focus) return;
+    goHere();
+    p.onFocused();
+  }, [p.focus]);
+  /** "Add chain anyway": a row of the chain without position that is there but not `yes` is set to `yes`; else the row is added (ADR D5). */
+  const addAnyway = (chain: string) => {
+    const name = CHAINS.find((c) => c.id === chain)?.name ?? chain;
+    const have = chainStopRow(groups, chain);
+    const done = tr("nearAddedDone", { chain: name });
+    if (have?.row) void edit.run({ kind: "stopUse", raw: have.row.raw, nth: have.row.nth, use: "yes" }, done);
+    else void edit.run({ kind: "addChainStop", chain }, done);
+  };
+  return (
+    <div ref={root}>
+      {lacking && <NeedsInputHint onNear={goHere} />}
+      <NearBlock place={place} near={near} fetching={fetching} onCancel={() => p.api.cancel()}>
+        {near.result && <NearResult result={near.result} groups={groups} busy={edit.busy} onAdd={addAnyway} />}
+      </NearBlock>
+      {edit.said && (
+        <p key={edit.times} class="rz-hinweis rz-hinweis-warn" role="alert" data-near-edit-said>
+          {tr(edit.said)}
+        </p>
+      )}
+      <NearStops api={p.api} text={p.text} groups={groups} home={place.coords} radius={place.radius} edit={edit} />
+    </div>
+  );
+}

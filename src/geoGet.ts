@@ -4,11 +4,11 @@
 // geocode never runs next to a request of the fetch run to the same host and the pause holds across both. Pure apart from the transport,
 // which is injectable (the real one is src/geoTransport.ts). Tests: tests/geoGet.test.ts.
 
-import { PHOTON_HOST } from "./geocode";
+import { OVERPASS, PHOTON_HOST } from "./geocode";
 import type { HostPace } from "./hostPace";
 import { createPriceGet, type Clock, type PriceGet, type Transport } from "./priceFetch";
 
-export const OVERPASS = "overpass-api.de";
+export { OVERPASS };
 /** The allowlist of the geo requests. */
 export const GEO_HOSTS: readonly string[] = [PHOTON_HOST, OVERPASS];
 /** One geocode, up to `MAX_GLOBUS_PINS` pins and one Overpass query and some room: a run never sends more than this. */

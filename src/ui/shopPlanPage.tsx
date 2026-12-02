@@ -11,6 +11,8 @@ import { tr } from "../i18n";
 import type { PricesApi } from "../fetchProgress";
 import type { MigrateApi } from "../migrateService";
 import { FetchPricesBar } from "./fetchPricesBar";
+import { needsInput } from "../nearHint";
+import { NeedsInputHint } from "./needsInputHint";
 import { MigrateBanner } from "./migrateBanner";
 import { PageTitle } from "./pageTitle";
 import { Icon } from "./icons";
@@ -126,6 +128,8 @@ export function ShopPlanPage(p: {
   settings: Settings;
   ui: ShopPlanUi;
   onStores: () => void;
+  /** The hint's button: to "Where do you shop?" on the Stores page (#330). Unset: it leads to the Stores page. */
+  onNear?: () => void;
   onBack: () => void;
   /** A notice about two notes for the Stores note, shown under the title. */
   conflict?: ComponentChildren;
@@ -171,16 +175,20 @@ export function ShopPlanPage(p: {
   }, [input, key]);
   const why = empty ?? (view && nothingPriced(view) ? "noMatch" : null);
   const damaged = input.stores.filter((st) => input.fetched[st.id]?.state === "damaged").map((st) => st.name);
+  const lacking = useMemo(() => needsInput(p.stores), [p.stores]);
   const toggle = (id: string) => p.ui.setPicked(chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id]);
   return (
     <div class="rz-uebersicht rz-einkauf rz-sp" role="region" aria-labelledby="rz-titel">
       <PageTitle title={tr("shopPlanTitle")} onBack={p.onBack} backAlways />
       {p.conflict}
       {p.migration && <MigrateBanner api={p.migration} stores={p.stores} catalogs={p.catalogs} />}
-      {p.prices && <FetchPricesBar api={p.prices} stores={p.stores} catalogs={p.catalogs} />}
+      {p.prices && (
+        <FetchPricesBar api={p.prices} stores={p.stores} catalogs={p.catalogs} onPlace={p.onNear ?? p.onStores} />
+      )}
+      {lacking && <NeedsInputHint onNear={p.onNear ?? p.onStores} />}
       {empty ? (
         <>
-          <Empty why={empty} onStores={p.onStores} />
+          {!(lacking && empty === "noStores") && <Empty why={empty} onStores={p.onStores} />}
           <Damaged names={damaged} />
         </>
       ) : (

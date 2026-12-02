@@ -26,7 +26,7 @@ export const storesEn: Record<keyof typeof storesDe, string> = {
   storesFailed: "Stores note not changed: {error}",
   storesHeading: "Stores",
   storesEmpty:
-    "No stores yet. Tap “Find stores” and Better Cooking fetches the prices for you. Another store you enter by hand.",
+    "No stores with prices of their own yet. Above you search for stores nearby; another store you enter by hand.",
   storesAdd: "Add store",
   storeEditLabel: "Edit {name}",
   storeName: "Name",

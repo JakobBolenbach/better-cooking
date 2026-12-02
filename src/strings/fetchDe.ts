@@ -16,7 +16,7 @@ export const fetchDe = {
   fetchOffline: "{name}: keine Verbindung. Die bisherigen Preise bleiben.",
   fetchError: "{name}: etwas ist schiefgegangen. Die bisherigen Preise bleiben.",
   fetchUnavailable: "{name}: nicht verfügbar (Preise von Hand)",
-  fetchNoMarket: "{name}: noch keine Filiale mit der Marktnummer der Kette („Läden finden“)",
+  fetchNoMarket: "{name}: noch keine Filiale mit der Marktnummer der Kette (Suche unter „Wo kaufst du ein?“)",
   fetchMarketGone: "{name}: die Märkte sind nicht mehr gelistet, übersprungen",
   fetchForeign: "{name}: {note} gehört nicht dem Plugin und bleibt unverändert; bitte umbenennen oder verschieben.",
   fetchNational: "Lidl-Region unbekannt, nationaler Prospekt",
@@ -90,18 +90,19 @@ export const fetchDe = {
   fetchStale: "Angebote vom {from}–{until} · neue Woche seit {day}",
   fetchStaleNoWeek: "Angebote sind nicht mehr aktuell",
   fetchNoFetchable:
-    "Bei den Ketten fehlt noch eine Filiale mit der Marktnummer der Kette („Läden finden“), oder Better Cooking kennt die Kette nicht. Die Preise dort kommen von Hand.",
+    "Bei den Ketten fehlt noch eine Filiale mit der Marktnummer der Kette (Suche unter „Wo kaufst du ein?“), oder Better Cooking kennt die Kette nicht. Die Preise dort kommen von Hand.",
   fetchUnlistedFor:
-    "{stores}: die Märkte stehen nicht mehr in der Marktliste der Kette (nach 7 Tagen oder mit „Erneut holen“ wird wieder nachgesehen). Bitte mit „Läden finden“ eine Filiale der Kette hinzufügen.",
+    "{stores}: die Märkte stehen nicht mehr in der Marktliste der Kette (nach 7 Tagen oder mit „Erneut holen“ wird wieder nachgesehen). Bitte unter „Wo kaufst du ein?“ nach Läden in deiner Nähe suchen und eine Filiale der Kette übernehmen.",
   fetchIdleFor:
     "{stores}: es ist kein Ort zum Messen angegeben, deshalb werden keine Preise geholt und nichts geplant. Gib deinen Ort an.",
   fetchIdlePlace: "Gib deinen Ort an",
   fetchIdleRows:
-    "{stores}: die Zeile steht auf „auto“, hat aber keine Koordinaten, deshalb lässt sich die Entfernung nicht messen und nichts wird geholt oder geplant. Bitte den Laden mit „Läden finden“ neu hinzufügen.",
+    "{stores}: die Zeile steht auf „auto“, hat aber keine Koordinaten, deshalb lässt sich die Entfernung nicht messen und nichts wird geholt oder geplant. Bitte den Laden unter „Wo kaufst du ein?“ neu suchen und übernehmen.",
   fetchPausedFor: "Vorerst nicht automatisch geholt (bis zum Tag in Klammern): {stores}",
   fetchMissingFor: "Noch keine Preise für {stores}",
   fetchDamagedFor: "Die Preise für {stores} sind beschädigt, „Preise holen“ schreibt sie neu.",
-  fetchNoChain: "Tippe unter „Läden & Preise“ auf „Läden finden“, dann kann Better Cooking die Preise holen.",
+  fetchNoChain:
+    "Better Cooking holt Preise je Kette. Gib unter „Wo kaufst du ein?“ deinen Ort an und suche Läden in deiner Nähe, dann weiß Better Cooking, welche Ketten in Frage kommen.",
   fetchConfirmTitle: "Preise aus dem Netz holen?",
   fetchConfirmIntro:
     "Better Cooking liest die öffentlichen Angebotsseiten deiner Läden und schreibt die Preise in deinen Tresor (Ordner „Preise“). Das passiert, wenn du auf „Preise holen“ tippst, und, wenn du unten das Häkchen setzt, auch, wenn du den Einkaufsplan öffnest.",

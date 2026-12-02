@@ -6,6 +6,7 @@ import type { NoteLang } from "../src/noteFormat";
 import { editStoresNote, type StoresEdit } from "../src/storesEdit";
 import { addDays } from "../src/mealPlan";
 import { withUnitsRows } from "./previewUnits";
+import { nearNote } from "./previewNearNote";
 import { formatCatalog } from "../src/priceCatalogWrite";
 import type { StoresResult } from "../src/ui/storesUi";
 
@@ -17,6 +18,7 @@ export function previewStores(
   noKm = false,
   lidl = false,
   states = false,
+  near: string | null = null,
 ) {
   const example = lang === "de" ? fixture.stores : fixture.storesEn;
   let text = empty ? "" : noKm ? example.replace(/^- (Distance|Entfernung):.*\n/gm, "") : example;
@@ -24,6 +26,8 @@ export function previewStores(
   if (lidl)
     text += `${text.endsWith("\n") ? "" : "\n"}\n## Lidl Musterstadt\n- Chain: lidl\n- Market: DE90001 · Lidl, Beispielstr. 20, 12345 Musterstadt\n- Region: 901\n`;
   if (states && !empty) text += MARKET_STATES;
+  // ?nahe=leer|ort|liste: the note of "Where do you shop?" (dev/previewNearNote.ts).
+  if (near) text = nearNote(lang, near, text);
   return {
     text: () => text,
     set: (next: string) => void (text = next),

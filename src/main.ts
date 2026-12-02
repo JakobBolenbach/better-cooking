@@ -14,9 +14,9 @@ import { ListNotes } from "./listNotes";
 import { Migration } from "./migrateService";
 import { PriceCatalogs } from "./priceCatalogService";
 import { PriceFetcher } from "./fetchPricesService";
-import { StoreFinder } from "./findStoresService";
 import { RegionConfirmations } from "./regionConfirmed";
 import { RadiusSearcher } from "./radiusService";
+import { nearApi } from "./nearService";
 import { RequestGate } from "./requestGate";
 import { StoresNotes } from "./storesService";
 import { CardsService } from "./cardsService";
@@ -91,16 +91,21 @@ export default class BetterCookingPlugin extends Plugin {
     lists: this.lists,
     catalogs: this.priceCatalogs,
   });
-  /** "Find stores": the search of the chains' store lists, started only by the user's "Search" (ADR 0012). */
-  storeFinder = new StoreFinder(undefined, this.regions, this.gate);
   stores = new StoresNotes({
     app: this.app,
     noteLang: () => this.noteLang(),
     lists: this.lists,
     pin: (storesNote) => this.save({ storesNote }),
   });
-  /** The place and the radius search "Läden in der Nähe": geocoding and the stops table, started only by the user (ADR 0012 D3, D5; the page comes with the next change). */
+  /** The place and the radius search "Läden in der Nähe": geocoding and the stops table, started only by the user (ADR 0012 D3, D5). */
   radius = new RadiusSearcher({ version: this.manifest.version, gate: this.gate, stores: this.stores });
+  /** What the page "Stores & prices" gets for "Wo kaufst du ein?": the search, the place, the notice of the first search and the map tiles (#330). */
+  near = nearApi({
+    searcher: this.radius,
+    stores: this.stores,
+    confirmation: localStore(this.app, LOCAL_KEYS.nearConfirmed),
+    version: this.manifest.version,
+  });
   /** Loyalty cards note and card photos (ADR 0012). */
   cards = new CardsService({
     app: this.app,
@@ -187,7 +192,7 @@ export default class BetterCookingPlugin extends Plugin {
     this.timers.stop();
     this.improve.stop();
     this.priceFetch.stop();
-    this.storeFinder.cancel();
+    this.radius.cancel();
   }
 
   /** Opens the view; `start` is what to show (it reaches the view before it loads, see src/openRequest.ts). */

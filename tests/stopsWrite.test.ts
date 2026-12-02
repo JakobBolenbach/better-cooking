@@ -91,3 +91,41 @@ describe("toggle of Use", () => {
     );
   });
 });
+
+describe("add a chain stop (Add chain anyway, ADR 0012 D5)", () => {
+  const add = (text: string, chain: string, lang: "de" | "en" = "en") =>
+    editStoresNote(text, { kind: "addChainStop", chain }, lang);
+  it("appends a row without position, Use yes, and changes nothing else", () => {
+    const r = add(NOTE, "Aldi Süd");
+    expect(r.reason).toBe("written");
+    const was = NOTE.split("\n");
+    const now = r.text.split("\n");
+    expect(now.length).toBe(was.length + 1);
+    expect(readStops(r.text).rows.at(-1)?.stop).toMatchObject({
+      chain: "Aldi Süd",
+      chainId: "aldi-sued",
+      use: "yes",
+      name: "Aldi Süd",
+    });
+    expect(readStops(r.text).rows.at(-1)?.stop.id).toBeUndefined();
+    expect(now.filter((l) => !l.includes("| Aldi Süd |"))).toEqual(was);
+  });
+  it("creates the section and table in the note's language when there is none", () => {
+    const r = add("# Läden\n", "Penny", "de");
+    expect(r.text).toContain("## Filialen");
+    expect(r.text).toContain("| Kette | Filiale | Adresse | Koordinaten | Id | Nutzen |");
+    expect(r.text).toContain("| Penny | Penny |  |  |  | ja |");
+  });
+  it("says clash when the chain is there as a row without position, and does not write", () => {
+    const once = add(NOTE, "Aldi Süd");
+    const again = add(once.text, "aldi-sued");
+    expect(again.reason).toBe("clash");
+    expect(again.text).toBe(once.text);
+  });
+  it("adds a chain that has stops with a position (a row without one is a different row)", () => {
+    expect(add(NOTE, "Penny").reason).toBe("written");
+  });
+  it("does nothing for a name that is no built chain", () => {
+    expect(add(NOTE, "Bakery").reason).toBe("noop");
+  });
+});

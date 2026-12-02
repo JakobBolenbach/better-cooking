@@ -8,6 +8,7 @@ import { ShopPlanPage } from "../src/ui/shopPlanPage";
 import { useShopPlanUi } from "../src/ui/shopPlanUi";
 import { DEFAULTS } from "../src/settings";
 import { setLanguage } from "../src/i18n";
+import { IDLE, type PricesApi } from "../src/fetchProgress";
 import { useGuide } from "./setupHarness";
 
 const g = useGuide();
@@ -74,9 +75,78 @@ describe("page Shopping plan", () => {
     expect(text()).toContain("Best plan (at most 2 stores)");
   });
 
-  it("explains an empty Stores note and leads to Stores & prices", async () => {
+  it("asks for a place or a store when the Stores note has neither, and leads to Stores & prices", async () => {
     const onStores = mount(LIST, "");
+    expect(text()).toContain("The shopping plan still needs your place or a store.");
+    expect(text()).not.toContain("No stores yet");
+    await click(g.root.querySelector("[data-needs-input] button"));
+    expect(onStores).toHaveBeenCalledOnce();
+  });
+
+  it("sends the hint's button to the place block when the host says where", async () => {
+    const onNear = vi.fn();
+    const Page = () =>
+      h(ShopPlanPage, {
+        shopping: LIST,
+        stores: "",
+        settings: { ...DEFAULTS },
+        ui: useShopPlanUi(),
+        onStores: () => undefined,
+        onNear,
+        onBack: () => undefined,
+      });
+    await act(() => render(h(Page, {}), g.root));
+    await click(g.root.querySelector("[data-needs-input] button"));
+    expect(onNear).toHaveBeenCalledOnce();
+  });
+
+  it('leads from the price bar\'s hint "Enter your place" to the place block, or to the Stores page without one', async () => {
+    const prices: PricesApi = {
+      state: () => IDLE,
+      subscribe: () => () => undefined,
+      run: () => Promise.resolve(),
+      cancel: () => undefined,
+      confirmed: () => true,
+      confirm: () => undefined,
+      chainsInUse: () => [],
+      autoOn: () => false,
+      autoStored: () => undefined,
+      setAuto: () => undefined,
+      auto: () => Promise.resolve(),
+    };
+    const stores =
+      "# Stores\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Aldi Nord | Aldi | | | | auto |\n";
+    const onStores = vi.fn();
+    const onNear = vi.fn();
+    const draw = (near?: () => void) => {
+      const Page = () =>
+        h(ShopPlanPage, {
+          shopping: LIST,
+          stores,
+          prices,
+          settings: { ...DEFAULTS },
+          ui: useShopPlanUi(),
+          onStores,
+          onNear: near,
+          onBack: () => undefined,
+        });
+      return act(() => render(h(Page, {}), g.root));
+    };
+    const place = () => [...g.root.querySelectorAll("button")].find((b) => b.textContent === "Enter your place");
+    await draw(onNear);
+    await click(place());
+    expect(onNear).toHaveBeenCalledOnce();
+    expect(onStores).not.toHaveBeenCalled();
+    await act(() => render(null, g.root));
+    await draw();
+    await click(place());
+    expect(onStores).toHaveBeenCalledOnce();
+  });
+
+  it("explains an empty Stores note that has a place, without the hint", async () => {
+    const onStores = mount(LIST, '---\nplace: "Köln"\nplace-coordinates: [50.94, 6.96]\n---\n# Stores\n');
     expect(text()).toContain("No stores yet");
+    expect(g.root.querySelector("[data-needs-input]")).toBeNull();
     await click(g.root.querySelector(".rz-leer button"));
     expect(onStores).toHaveBeenCalledOnce();
   });
@@ -103,6 +173,8 @@ describe("page Shopping plan, empty texts", () => {
   it("has German texts for no stores, no prices and no match", () => {
     setLanguage("de");
     mount(LIST, "");
+    expect(text()).toContain("Für den Einkaufsplan fehlt noch dein Ort oder ein Laden.");
+    mount(LIST, '---\nort: "Köln"\nort-koordinaten: [50.94, 6.96]\n---\n# Läden\n');
     expect(text()).toContain("Noch keine Läden. Trag auf „Läden & Preise“ die Läden ein");
     mount(LIST, "## Lidl\n- Distance: 1 km\n");
     expect(text()).toContain("Noch keine Preise. ");

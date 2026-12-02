@@ -437,7 +437,8 @@ settings:
     .rz-plan-wahl-zeile,
     .rz-menue-punkt,
     .rz-kk-knopf,
-    .rz-kk-voll-knopf
+    .rz-kk-voll-knopf,
+    .rz-near-chip
   ) {
   padding: var(--rz-pad);
 }
@@ -4703,59 +4704,232 @@ settings:
   font-size: 16px;
 }
 
-/* ---------- Find stores (#238): the panel on the Stores page ---------- */
+/* ---------- Stores near me (#330): "Where do you shop?", result, stops on the Stores page ---------- */
 .rz-fi-knoepfe {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
-.rz-fi-suche {
+.rz-near,
+.rz-near-stops {
   display: flex;
   flex-direction: column;
   gap: 14px;
+  min-width: 0;
+  max-width: 100%;
+  margin-bottom: 24px;
 }
-.rz-fi-suche p {
+.rz-near p,
+.rz-near-stops p {
   margin: 0;
-}
-.rz-fi-ergebnis {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-.rz-root .rz-fi-kopf {
-  margin: 0 0 4px;
-  font-size: 15px;
-  font-weight: 600;
-}
-.rz-fi-kette p {
-  margin: 6px 0 0;
   overflow-wrap: anywhere;
 }
-.rz-fi-liste {
+.rz-near-ort {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.rz-near-treffer ul,
+.rz-near-nicht ul,
+.rz-near-berichte,
+.rz-near-liste {
   list-style: none;
   margin: 0;
   padding: 0;
 }
-.rz-fi-zeile {
+.rz-near-treffer ul {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 6px;
+}
+.rz-near-treffer .rz-knopf {
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
+}
+.rz-near-ort-ist {
+  font-weight: 600;
+}
+.rz-near-umkreis {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.rz-near-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.rz-root .rz-near-chip {
+  min-height: 44px;
+  min-width: 64px;
+  --rz-pad: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--k-linie);
+  --rz-bg: var(--k-flaeche);
+  background: var(--rz-bg);
+  color: var(--k-tinte);
+  font-size: 15px;
+  font-weight: 600;
+}
+.rz-root .rz-near-chip.an {
+  --rz-bg: var(--k-akzent);
+  background: var(--rz-bg);
+  border-color: var(--k-akzent);
+  color: var(--k-auf-akzent);
+}
+.rz-sp-laeden.rz-near-ketten {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 0 12px;
+}
+.rz-near-nicht-kopf {
+  font-weight: 600;
+}
+.rz-near-nicht ul {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 4px;
+}
+.rz-near-fehlt {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 20px;
+  padding: 14px;
+  border-radius: var(--k-r-m);
+  background: var(--k-tief);
+  border: 1px solid var(--k-linie);
+}
+.rz-near-fehlt p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.rz-near-ergebnis {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: var(--k-r-m);
+  border: 1px solid var(--k-linie);
+}
+.rz-root .rz-near-unter {
+  margin: 0 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.rz-near-bericht {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
   padding: 8px 0;
   border-bottom: 1px solid var(--k-linie);
 }
-.rz-fi-zeile:last-child {
+.rz-near-bericht:last-child {
   border-bottom: 0;
 }
-.rz-fi-name {
+.rz-near-bericht-kopf {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
   min-width: 0;
-  overflow-wrap: anywhere;
 }
-.rz-fi-gespeichert {
+.rz-near-bericht p {
   margin: 0;
+  font-size: 13px;
+}
+.rz-near-summe p {
+  margin-bottom: 4px;
+}
+.rz-near-kette {
+  min-width: 0;
+}
+.rz-near-stop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--k-linie);
+}
+.rz-near-stop:last-child {
+  border-bottom: 0;
+}
+.rz-near-stop-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1 1 180px;
+  min-width: 0;
+}
+.rz-near-stop-name {
   font-weight: 600;
   overflow-wrap: anywhere;
+}
+.rz-near-stop-text .rz-leise {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.rz-near-marken {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.rz-near-marke {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--k-tief);
+  border: 1px solid var(--k-linie);
+  font-size: 12px;
+  color: var(--k-tinte);
+}
+.rz-near-marke-warn {
+  border-color: var(--k-safran-tinte);
+  color: var(--k-safran-tinte);
+}
+.rz-near-nutzen {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.rz-near-nutzen .rz-segment button {
+  min-height: 44px;
+  min-width: 44px;
+}
+/* The chosen one is told apart by more than a lighter background (3:1 against the track, also in the dark theme). */
+.rz-root .rz-near-nutzen .rz-segment button.an {
+  --rz-bg: var(--k-tinte);
+  color: var(--k-grund);
+}
+.rz-root .rz-near-nutzen .rz-segment button[aria-disabled="true"],
+.rz-root .rz-near-stops .rz-knopf[aria-disabled="true"],
+.rz-root .rz-near-chip[aria-disabled="true"] {
+  cursor: default;
+  opacity: 0.6;
+}
+.rz-near-alt {
+  font-size: 13px;
+}
+.rz-near-karte {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
 }
 
 /* ---------- Fetch prices (#238): the bar on the shopping plan and the Stores page ---------- */
