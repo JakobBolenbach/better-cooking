@@ -101,12 +101,18 @@ export interface MarketSearch {
 
 /** A list item whose regular price is wanted. */
 export interface WantedItem {
-  /** The list's key of the item (`ingredientKey`); outcomes refer to it. */
+  /** The key of the buy name (words of the name and of its alternatives, see `wantedOf`); outcomes and remembered misses refer to it. */
   key: string;
-  /** The item's name as the list writes it; matched against product names. */
+  /** The buy name (src/buyName.ts): the item's name without preparation words, matched against product names. */
   name: string;
+  /** Other buy names to try when `name` finds nothing ("normale Walnusskerne" for "schwarze Walnusskerne"), in order. */
+  alt?: string[];
+  /** The name as the list writes it: the key of the product choices of the Stores note (`ingredientKey`), not used for matching. */
+  listName?: string;
   /** The unit of the need ("g", "ml", "Stück"); only used to prefer products of a fitting kind. */
   unit?: string;
+  /** The container of the need ("Dose", "Glas"), from its line or its name ("Kichererbsen, aus der Dose"): tells tinned goods from fresh ones. */
+  container?: string;
   /** Product pages stored from earlier fetches (paths, at most `PAGES_PER_ITEM`): read them directly, search only if none gave a price. */
   pages?: string[];
 }

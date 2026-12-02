@@ -10,29 +10,37 @@ import {
   PRODUCT_WORDS,
   SIZE_LEAD_WORDS,
   CRUSH_WORDS,
-  USE_WORDS,
   WORK_NOUNS,
   WORK_WORDS,
+  foldedSet as words,
+  inSetOrDeclined,
   normalize,
+  WATER_ADJECTIVES_DE,
+  WATER_ADJECTIVES_EN,
 } from "./ingredientWords";
-import { FIXED_PAIRS, UNITS, UNIT_FORMS } from "./units";
+import {
+  UNIT_WORDS,
+  behindPreposition,
+  cutAtContainer,
+  isContainerWord,
+  isPackaged,
+  sourceEnd,
+  useIndex,
+  withGuessedContainer,
+  type CountedWord,
+} from "./ingredientContainer";
+import { split } from "./ingredientTail";
 
-const words = (...list: string[]) => new Set(list.map(normalize));
+export { UNIT_WORDS };
 
 const NOISE = words(...NOISE_WORDS);
+const WATER_ADJECTIVE = words(...WATER_ADJECTIVES_DE, ...WATER_ADJECTIVES_EN);
 const KITCHEN = words(...KITCHEN_WORDS);
 const PRODUCT = words(...PRODUCT_WORDS);
 const ADVERBS = words(...ADVERB_WORDS);
-const TAIL = words(...USE_WORDS);
 const WORK = words(...WORK_WORDS);
 const CRUSH = words(...CRUSH_WORDS);
 
-/** Only after a comma or in brackets: units of an amount ("(1 stick)", "(ca. 4 Tassen)"), size and function words. */
-export const UNIT_WORDS = words(
-  ...UNITS.map((u) => u.replace(".", "")),
-  ...Object.values(UNIT_FORMS),
-  ...FIXED_PAIRS.flat(),
-);
 const FILLER = words(
   ...["größe", "m", "xl", "size", "und", "and", "mit", "at", "into", "very", "sehr", "ggf", "z", "b"],
   ...SIZE_LEAD_WORDS,
@@ -59,7 +67,7 @@ const IRREGULAR: [RegExp, string][] = [
 ];
 
 /** A word without a declension ending ("gehackte" → "gehackt") is a state word too. */
-const inSet = (set: Set<string>, w: string) => set.has(w) || set.has(w.replace(/(?:er|es|en|em|e)$/u, ""));
+const inSet = inSetOrDeclined;
 
 /** Adjectives of kinds, declined in German ("schwarzer Pfeffer", "rote Zwiebel"); other words keep an ending like "-er" ("Butter", "Zucker"). */
 const KIND_ADJECTIVE =
@@ -151,25 +159,6 @@ function plainWords(text: string): string[] {
   return out;
 }
 
-/** Brackets and comma parts apart from the main part; a part with "oder"/"or" (a substitute) is dropped. */
-function split(name: string): { main: string; tail: string } {
-  const segments: string[] = [];
-  const written = /^(?:er|en|n|e|s)$/u;
-  const noBrackets = name.replace(/\(([^)]*)\)/g, (_m, inner: string) => {
-    // "Ei(er)" is a written plural, not a bracket with a kind.
-    if (written.test(inner)) return "";
-    segments.push(inner);
-    return " ";
-  });
-  // A comma inside a number ("3,5 %") is not a comma tail; every other comma starts a part of its own.
-  const i = noBrackets.search(/,(?!\d)/);
-  if (i >= 0) segments.push(...noBrackets.slice(i + 1).split(/,(?!\d)/));
-  return {
-    main: i >= 0 ? noBrackets.slice(0, i) : noBrackets,
-    tail: segments.filter((s) => !/(?:^|\s)(?:oder|or)(?:\s|$)/iu.test(s)).join(" "),
-  };
-}
-
 /** Preparation phrases after a comma or in brackets ("in Scheiben", "in slices") are ignored there. */
 const IN_PIECES =
   /\bin\s+(?:\p{L}+\s+)?(?:scheiben?|würfeln?|streifen|stücken?|ringen?|ringe|spalten|slices|cubes|strips|pieces|rings|wedges|chunks)\b/giu;
@@ -178,24 +167,33 @@ const IN_PIECES =
  * Words after a comma or in brackets that count, as written: no noise, kitchen work, filler, units or plain numbers
  * (but percent values, and flour types unless a unit follows), cut at a use word.
  */
-function countedTail(tail: string, flour: boolean, kind?: Kind): string[] {
-  const out: string[] = [];
+function countedTail(tail: string, core: string[], kind?: Kind): string[] {
+  const flour = isFlour(core);
+  const packaged = isPackaged(core);
   const pattern = `\\d+(?:[.,]\\d+)?\\s*%(?:\\s*fett)?|\\b(?:type|typ|t)\\s*(?:${TYPES})\\b|[\\p{L}\\p{N}-]+`;
   const found = tail.replace(IN_PIECES, " ").match(new RegExp(pattern, "giu")) ?? [];
   const plain = found.map((raw) => plainWords(raw).join(" "));
-  const use = plain.findIndex((w) => TAIL.has(w));
+  const use = useIndex(plain);
+  const counted: CountedWord[] = [];
+  let skipTo = -1;
   found.forEach((raw, i) => {
     const w = plain[i];
+    // "aus der Packung": a pack the thing comes from is no kind (and no can to guess).
+    if (i <= skipTo) return;
+    skipTo = Math.max(skipTo, sourceEnd(plain, i));
+    if (i <= skipTo) return;
     // After a use word nothing counts any more.
     if (!w || (use >= 0 && i >= use)) return;
-    if (inSet(NOISE, w) || FILLER.has(w) || UNIT_WORDS.has(w) || dropped(w, plain[i + 1] ?? "", kind, true)) return;
+    if (inSet(NOISE, w) || FILLER.has(w) || dropped(w, plain[i + 1] ?? "", kind, true)) return;
+    // A container that tells the product apart ("Tomaten, aus der Dose") stays a word; any other unit falls away.
+    if (UNIT_WORDS.has(w) && !(!packaged && isContainerWord(w) && behindPreposition(plain, i))) return;
     if (/^\d+$/u.test(w)) {
       // "Weizenmehl (405)": a flour type right behind flour, unless a unit follows ("(250 g)").
       const type = new RegExp(`^(?:${TYPES})$`, "u").test(w) && !UNIT_WORDS.has(plain[i + 1] ?? "");
-      if (flour && type) out.push(`Type ${w}`);
-    } else out.push(raw);
+      if (flour && type) counted.push({ raw: `Type ${w}`, word: w, at: i });
+    } else counted.push({ raw, word: w, at: i });
   });
-  return out;
+  return packaged ? cutAtContainer(counted, plain) : withGuessedContainer(counted, plain);
 }
 
 /**
@@ -218,8 +216,8 @@ const dropped = (w: string, next: string, kind: Kind | undefined, tail: boolean)
 function mainWords(main: string): { words: string[]; kind?: Kind; work: number } {
   const head = (text: string) => {
     const all = plainWords(text);
-    const cut = all.findIndex((w, i) => i > 0 && TAIL.has(w));
-    return cut > 0 ? all.slice(0, cut) : all;
+    const cut = useIndex(all, 1);
+    return (cut > 0 ? all.slice(0, cut) : all).filter((w) => w !== "je");
   };
   const bare = head(main.replace(IN_PIECES, " "));
   // The noun is the last word that is no state, work or adverb word for any kind (garlic ignores the most).
@@ -239,7 +237,7 @@ const isFlour = (ws: string[]) => /(?:mehl|flour)$/u.test(ws.at(-1) ?? "");
 function baseKey(name: string): string {
   const { main, tail } = split(name);
   const { words: core, kind } = mainWords(main);
-  const stems = [...core, ...countedTail(tail, isFlour(core), kind).flatMap(plainWords)].map(stem);
+  const stems = [...core, ...countedTail(tail, core, kind).flatMap(plainWords)].map(stem);
   return [...new Set(stems)].sort().join(" ");
 }
 
@@ -315,19 +313,24 @@ export function sameIngredient(a: string, b: string): boolean {
 export const kindsOf = (text: string): string => {
   const { main, tail } = split(text);
   const { words, kind } = mainWords(main);
-  return countedTail(tail, isFlour(words), kind).join(" ");
+  return countedTail(tail, words, kind).join(" ");
 };
 
-/** Name as written, without brackets, comma tail and noise words, but with the kinds that count: "Zucker (braun), fein" → "Zucker, braun". */
-export function plainName(name: string): string {
+/**
+ * Name as written, without brackets, comma tail and noise words, but with the kinds that count: "Zucker (braun), fein" → "Zucker, braun".
+ * `keepWaterWords` keeps the temperature words of a water ("kalt", "warm", "lukewarm") that are noise otherwise, for the check whether
+ * a line is only water ("Heißes oder kaltes Wasser").
+ */
+export function plainName(name: string, keepWaterWords = false): string {
   const { main, tail } = split(name);
   const { words: core, kind } = mainWords(main);
   const ws = (kind ? main.replace(IN_PIECES, " ") : main).split(/\s+/).filter(Boolean);
-  const cut = ws.findIndex((w, i) => i > 0 && TAIL.has(normalize(w)));
-  const head = cut > 0 ? ws.slice(0, cut) : ws;
+  const cut = useIndex(ws.map(normalize), 1);
+  const head = (cut > 0 ? ws.slice(0, cut) : ws).filter((w) => normalize(w) !== "je");
   const plain = head.map((w) => plainWords(w).join(""));
-  const kept = head.filter((_w, i) => !inSet(NOISE, plain[i]) && !dropped(plain[i], plain[i + 1] ?? "", kind, false));
-  const kinds = countedTail(tail, isFlour(core), kind);
+  const noise = (w: string) => inSet(NOISE, w) && !(keepWaterWords && inSet(WATER_ADJECTIVE, w));
+  const kept = head.filter((_w, i) => !noise(plain[i]) && !dropped(plain[i], plain[i + 1] ?? "", kind, false));
+  const kinds = countedTail(tail, core, kind);
   return [(kept.length ? kept : head).join(" "), ...(kinds.length ? [kinds.join(" ")] : [])].join(", ");
 }
 
