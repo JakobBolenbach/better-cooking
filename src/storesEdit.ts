@@ -7,7 +7,7 @@
 // a note that shows none. The product choices table is written by src/productChoices.ts (a renamed or removed store takes its rows along). Pure, no Obsidian. Tested in tests/storesEdit.test.ts.
 
 import { parseDateInput } from "./dates";
-import { cutText, defuseInline, oneLine, unescapeTicks } from "./lineEscape";
+import { oneLine, unescapeTicks } from "./lineEscape";
 import type { NoteLang } from "./noteFormat";
 import { editLines, insertBlock, type EditReason, type EditResult } from "./noteEdit";
 import { changeChoiceLines, removeStoreChoices, renameStoreChoices, type ChoiceEdit } from "./productChoices";
@@ -35,6 +35,7 @@ import {
   readLabel,
   replaceCell,
   splitRow,
+  storeHeading,
 } from "./storesCells";
 import type { Column, PriceFields } from "./storesCells";
 import { sectionEnd } from "./noteSections";
@@ -98,25 +99,6 @@ export const reservedStoreName = (name: string): boolean => {
 export const amountUnreadable = (amount: string): boolean => !!amount.trim() && !parseAmount(amount.trim());
 
 type Lines = string[];
-
-/** The most characters a store name has (`cleanStoreName`); a heading that is longer would be cut again by the reader. */
-const NAME_MAX = 40;
-
-/**
- * A section name: `clean` is the name as the planner knows it (`cleanStoreName`: no `#`, `[`, `]`, at most 40 characters), `heading` is
- * the same text written as a heading, defused last (#293). Nothing is changed after the defuse: a bracket removed from a defused text
- * would glue what `defuseInline` keeps apart (`<[img …>` becomes a tag). The defuse can make the text longer, so the name is shortened
- * until its heading fits the length the reader allows.
- */
-export function storeHeading(s: string): { clean: string; heading: string } {
-  let clean = cleanStoreName(s);
-  let heading = defuseInline(clean);
-  while (clean && heading.length > NAME_MAX) {
-    clean = cutText(clean, clean.length - 1).trim();
-    heading = defuseInline(clean);
-  }
-  return { clean, heading };
-}
 
 // ---------------------------------------------------------------- price rows
 

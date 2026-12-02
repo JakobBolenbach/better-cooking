@@ -102,7 +102,10 @@ export function StoresPage(p: {
           stores={note.stores}
           onEdit={p.onEdit}
           onClose={() => ui.setForm(null)}
-          after={() => p.prices && <FetchPricesBar api={p.prices} stores={p.text} catalogs={p.catalogs} />}
+          prices={p.prices}
+          after={(searching) =>
+            p.prices && <FetchPricesBar api={p.prices} stores={p.text} catalogs={p.catalogs} locked={searching} />
+          }
         />
       )
     : undefined;

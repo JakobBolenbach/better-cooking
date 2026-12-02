@@ -3,13 +3,16 @@
 // end after a timeout and the rule that a host that refused is not asked again hold for all stores of the chain together: a second Kaufland
 // store after a refusal sends no request. Every store has its own byte budgets from it, the offers 6 MB and the regular prices 12 MB (the
 // button) or 4 MB (the automatic fetch, a later change). The offers of a market are read once per run (`offerCache`): two stores of a chain
-// without market (Aldi Nord) share them. A refusal, a changed page, no connection or an error in the offers ends the run of that store (the host
-// would refuse again, or is gone): regular prices are not asked for after it. A cut of the offers (a timeout, a cancel, a limit) also
-// ends it but keeps the offers read; no connection in the regular part keeps the offers too (a gap): only a refusal or a changed page voids the run. A throw from a chain becomes the outcome with `failedOutcome`.
+// without market (Aldi Nord) share them. What voids a run (no rows of any part are written, the earlier rows stay): a refusal (blocked), a
+// changed page (changed) or an error in either part, and no connection (offline) as the whole result of the offers part. What keeps rows: a cut
+// (partial: a cancel, a timeout, a request or byte limit, or a lost connection that the chain survived on a page) and no connection in
+// the regular part (a gap: the offers stay). Regular prices are asked for after offers that gave rows, also when those were cut, unless the
+// shared `get` has ended (a cancel or a timeout): the byte budget is per part. A throw from a chain becomes the outcome with `failedOutcome`.
 // The transport is injectable for tests. Tests: tests/fetchStoreRun.test.ts.
 
 import { FetchFailure, type ChainOutcome, type ChainSource, type Get, type Market } from "./chains/types";
-import { failedOutcome } from "./fetchStatus";
+import type { HostPace } from "./hostPace";
+import { failedOutcome, gaveRows } from "./fetchStatus";
 import type { StorePlan } from "./fetchPlan";
 import type { StoreRun } from "./fetchMerge";
 import { OFFER_BUDGET_BYTES, REGULAR_BUDGET_BYTES, createPriceGet, type PriceGet, type Transport } from "./priceFetch";
@@ -46,13 +49,14 @@ function watched(get: Get, mark: { cut: boolean }): Get {
 }
 
 /** The guarded fetch of one chain for one run: made once, then given to every store of the chain. */
-export const chainGet = (chain: ChainSource, transport?: Transport): PriceGet =>
-  createPriceGet({ hosts: chain.hosts, maxBytes: OFFER_BUDGET_BYTES }, transport ? { transport } : {});
+export const chainGet = (chain: ChainSource, transport?: Transport, pace?: HostPace): PriceGet =>
+  createPriceGet(
+    { hosts: chain.hosts, maxBytes: OFFER_BUDGET_BYTES },
+    { ...(transport ? { transport } : {}), ...(pace ? { pace } : {}) },
+  );
 
 const offerKey = (chain: ChainSource, market: Market | null): string =>
   [chain.id, market?.id ?? "", market?.region ?? ""].join("|");
-
-const ok = (o: ChainOutcome | undefined): boolean => o?.status === "ok" || o?.status === "partial";
 
 async function attempt(get: PriceGet, work: () => Promise<ChainOutcome>): Promise<ChainOutcome> {
   try {
@@ -88,15 +92,20 @@ export async function runStore(
     }
   }
   const fetchRegular = chain.fetchRegular?.bind(chain);
-  // Offers cut by a timeout, a cancel, a limit or a lost connection end the run of the store: the shared `get` would fail every further
-  // request, so no regular prices are asked for and the offers read so far stay (the missing part is a gap).
-  if (fetchRegular && plan.wanted.length && (!offers || (ok(offers) && !offersCut))) {
+  // Only a `get` that has ended (a cancel or a timeout, which end the whole `PriceGet`) stops the regular part after offers that were cut
+  // (their rows stay, the missing part is a gap). A spent offers budget or a lost connection on the offers page does not: the regular
+  // prices have their own budget and their own pages. A refusal, a changed page or an error in the offers void the run: nothing more is asked.
+  if (fetchRegular && plan.wanted.length && !get.ended() && (!offers || gaveRows(offers))) {
     options.onStep?.("regular");
     const budget = get.budget(options.regularBudget ?? REGULAR_BUDGET_BYTES);
     regular = await attempt(get, () => fetchRegular(market, plan.wanted, budget, today));
-    // Only a refusal or a changed page of the regular part ends the whole run (ADR "Errors"): no connection there is a gap, the offers stay.
-    if (offers && ok(offers) && regular.status === "offline")
+    // No connection in the regular part is a gap, the offers stay; a refusal, a changed page or an error there void the run (ADR "Errors").
+    if (gaveRows(offers) && regular.status === "offline")
       regular = { ...regular, status: "partial", products: [], note: regular.note ?? "regular prices not read" };
+    // A `partial` regular part that read no row and no miss asked nothing that counts (a gap, a spent request limit, a cancel): `wanted`
+    // stays empty so that remembered misses are not erased (a forced run asks for them again).
+    const asked = regular.status !== "partial" || regular.products.length > 0 || (regular.misses?.length ?? 0) > 0;
+    return { chain, market, today, stamp, offers, offersCut, regular, wanted: asked ? plan.wanted : [] };
   }
-  return { chain, market, today, stamp, offers, offersCut, regular, wanted: regular ? plan.wanted : [] };
+  return { chain, market, today, stamp, offers, offersCut, regular, wanted: [] };
 }

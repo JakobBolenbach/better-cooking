@@ -9,6 +9,7 @@ import { useStoresUi } from "../src/ui/storesUi";
 import { editStoresNote, type StoresEdit } from "../src/storesEdit";
 import { failedOf, foundOf, type FindQuery } from "../src/findStores";
 import type { FindStoresApi } from "../src/findStoresService";
+import { IDLE, type PricesApi } from "../src/fetchProgress";
 import type { ChainSource, Market } from "../src/chains/types";
 import { FetchFailure } from "../src/chains/types";
 import { setLanguage } from "../src/i18n";
@@ -38,6 +39,17 @@ const finder: FindStoresApi = {
   },
 };
 
+let fetching = false;
+const prices: PricesApi = {
+  state: () => ({ ...IDLE, running: fetching }),
+  subscribe: () => () => undefined,
+  run: () => Promise.resolve(),
+  cancel: () => undefined,
+  confirmed: () => true,
+  confirm: () => undefined,
+  chainsInUse: () => [],
+};
+
 let text = "";
 function Page() {
   const [t, setT] = useState(text);
@@ -47,6 +59,7 @@ function Page() {
     text: t,
     ui,
     finder,
+    ...(fetching ? { prices } : {}),
     onEdit: (e: StoresEdit) => {
       const r = editStoresNote(t, e, "en");
       if (r.reason === "written") {
@@ -87,6 +100,7 @@ const tick = (name: string) =>
   });
 
 afterEach(() => {
+  fetching = false;
   asked.length = 0;
   setLanguage("en");
 });
@@ -135,5 +149,12 @@ describe("Find stores", () => {
     expect(asked).toEqual([]);
     await add("Add Aldi Nord");
     expect(text).toContain("## Aldi Nord\n- Chain: aldi-nord\n- Prices: [[Prices/Aldi Nord]]");
+  });
+  it("cannot search while prices are being fetched (one request at a time)", async () => {
+    fetching = true;
+    await mount("# Stores\n");
+    await g.click("Find stores");
+    expect(g.root.querySelector<HTMLButtonElement>('form.rz-fi-suche button[type="submit"]')?.disabled).toBe(true);
+    expect(g.root.textContent).toContain("Prices are being fetched. You can search when that is done.");
   });
 });
