@@ -392,3 +392,104 @@ describe("what can I cook from a dictated sentence", () => {
     expect(titles("Zwiebelsuppe")).toEqual([]);
   });
 });
+
+describe("trailing fillers are neutral after every gone marker (#279)", () => {
+  // The same sentence without its last word, whatever that reading is (cautious or not).
+  it.each([
+    "I have eggs, butter, the milk is out now",
+    "I have eggs, butter, the milk is gone now",
+    "I have eggs, butter, the milk is gone already",
+    "I have eggs, butter, the milk is used up anymore",
+    "I have eggs, butter, milk is gone again",
+    "Ich habe Eier, Butter, die Milch ist aus jetzt",
+    "Ich habe Eier, Butter, die Milch ist aufgebraucht schon",
+    "Ich habe Eier, Butter, die Milch ist leider alle jetzt",
+    "Ich habe Eier, Butter, Milch fehlt jetzt",
+    "Ich habe Eier, Butter, Milch fehlt schon",
+    "Ich habe Eier, Butter, Milch fehlt mir jetzt",
+    "Ich habe Eier, Butter, Milch fehlt leider jetzt",
+    "Eier sind alle schon",
+    "Eier und Milch fehlen mir jetzt",
+    "Die Milch ist weg jetzt",
+    "Milch fehlt mir jetzt",
+    "Ich habe Reis, Eier sind alle jetzt. Mehl ist weg schon",
+  ])("%s reads like the same sentence without its last word", (text) => {
+    expect(haveItems(text)).toEqual(haveItems(text.replace(/[ ]+\S+$/u, "")));
+  });
+  it.each([
+    ["I have eggs, butter, the milk is out too", ["eggs", "butter"]],
+    ["I have eggs, butter, the milk is gone too", ["eggs", "butter"]],
+    ["Ich habe Eier, Butter, die Milch ist weg mir", ["Eier", "Butter"]],
+    ["I have eggs, butter, the milk is out unfortunately", ["eggs", "butter"]],
+    ["I have eggs, butter, the milk is gone completely", ["eggs", "butter"]],
+    ["Ich habe Eier, Butter, die Milch ist alle komplett", ["Eier", "Butter"]],
+    ["Ich habe Eier, Butter, die Milch ist alle völlig", ["Eier", "Butter"]],
+    ["Ich habe Eier, Butter, Milch fehlt mir jetzt", ["Eier", "Butter"]],
+    ["Ich habe Eier, Butter, Milch fehlt mir schon komplett", ["Eier", "Butter"]],
+    // No closing word, only a filler: stays the cautious reading, a miss is better than a false "there".
+    ["I have eggs, butter, the milk is gone now", ["eggs"]],
+    ["I have eggs, butter, the milk is gone already", ["eggs"]],
+    ["Ich habe Eier, Butter, die Milch ist aus jetzt", ["Eier"]],
+    ["Ich habe Eier, Butter, die Milch ist aufgebraucht schon", ["Eier"]],
+    ["Ich habe Eier, Butter, Milch fehlt jetzt", ["Eier"]],
+    ["Ich habe Eier, Butter, Milch ist jetzt alle", ["Eier"]],
+    ["Ich habe Eier, Butter, die Milch ist leider alle jetzt", ["Eier"]],
+    ["Eier sind alle schon", []],
+    ["Eier und Milch sind weg mir", []],
+    ["Eier und Milch fehlen mir jetzt", []],
+    ["Milk is out too", []],
+    ["Milch fehlt mir jetzt", []],
+  ])("%s", (text, items) => {
+    expect(haveItems(text)).toEqual(items);
+  });
+});
+
+describe("what follows a gone marker is no name (#279)", () => {
+  // Small words that name nothing (time, place, degree) do not make the marker invisible. Without a closing word the
+  // cautious reading stays: a miss is better than a false "there".
+  it.each([
+    ["I have eggs, butter, the milk is out as well", ["eggs"]],
+    ["I have eggs, butter, the milk is out for now", ["eggs"]],
+    ["I have eggs, butter, the milk is gone as well", ["eggs"]],
+    ["Ich habe Eier, Butter, die Milch ist aus seit gestern", ["Eier"]],
+    ["Ich habe Eier, Butter, Milch ist alle bei uns", ["Eier"]],
+    ["Ich habe Eier, Butter, die Milch ist alle seit gestern", ["Eier"]],
+    ["Ich habe Eier, Butter, die Milch ist weg für heute", ["Eier"]],
+    ["Milk is out as well", []],
+    ["Die Milch ist aus seit gestern", []],
+    ["Milch ist alle bei uns", []],
+    // A time, place or purpose word right after the marker opens an adverbial, whatever noun follows.
+    ["Die Milch ist aus seit dem Wochenende", []],
+    ["Milch ist alle seit der Party", []],
+    ["Milch ist alle bei Oma", []],
+    ["The milk is out for the weekend", []],
+    // Counterpart of the "seit gestern" row above: the noun of the adverbial ("Party") does not close the piece either.
+    ["Ich habe Eier, Butter, Milch ist alle wegen der Party", ["Eier"]],
+    ["Ich habe Eier, Butter, Milch ist alle seit der Party", ["Eier"]],
+    // The nouns of the adverbial are no name: the earlier clause's Milch is still matched.
+    ["Die Milch ist alle seit der Party", []],
+    ["Ich habe Milch und Eier, aber die Milch ist alle bei Oma", ["Eier"]],
+    ["I have milk and eggs, but the milk is out since the party", ["eggs"]],
+    ["I have milk and eggs, but the milk is out at grandma's", ["eggs"]],
+    ["I have milk and eggs, but the milk is gone until Friday", ["eggs"]],
+    ["I have milk and eggs, but the milk is out because of the party", ["eggs"]],
+    // "out of" in front of an article or packaging is a preposition like "aus".
+    ["Tomatoes out of a tin", ["Tomatoes"]],
+    ["I have beans out of a can", ["beans"]],
+    ["Beans out of a can", ["Beans"]],
+    // Packaging, numbers and amounts after "aus" or "alle" make a preposition or a quantity, not "gone".
+    ["Tomaten aus Dose", ["Tomaten"]],
+    ["Mais aus Glas", ["Mais"]],
+    ["Kichererbsen aus 1 Dose", ["Kichererbsen"]],
+    ["Nudeln aus Packung", ["Nudeln"]],
+    ["Eier, alle 10 Stück", ["Eier"]],
+    ["Eier alle 6", ["Eier"]],
+    // A name after the word keeps it a word of the ingredient.
+    ["Tomaten aus der Dose", ["Tomaten"]],
+    ["Ich habe Tomaten aus Spanien", ["Tomaten"]],
+    ["I have all vegetables", ["all vegetables"]],
+    ["Ich habe alle Zutaten", ["Zutaten"]],
+  ])("%s", (text, items) => {
+    expect(haveItems(text)).toEqual(items);
+  });
+});
