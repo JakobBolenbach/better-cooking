@@ -151,6 +151,7 @@ try {
           attempt: pick("attempt"),
           result: pick("result"),
           misses: (fm.match(/^misses:\n((?:\s+- .*\n)*)/m)?.[1] ?? "").split("\n").filter(Boolean).length,
+          regions: (fm.match(/^regions:\n((?:\s+- .*\n)*)/m)?.[1] ?? "").split("\n").filter(Boolean).length,
           left: (fm.match(/^migrated-left:\n((?:\s+- .*\n)*)/m)?.[1] ?? "").split("\n").filter(Boolean).length,
         };
       }
@@ -194,6 +195,16 @@ try {
     return f ? await app.vault.read(f) : "";
   });
   console.log("STORES NOTE AFTER:\n" + stores);
+  // The migrated national "Aldi Nord" row is `auto` without coordinates: a guess, no destination (ADR D8, D15). Like the user, set it to yes.
+  await page.evaluate(async () => {
+    const f = app.vault.getMarkdownFiles().find((x) => /^(Stores|Läden)\.md$/.test(x.path));
+    await app.vault.process(f, (t) =>
+      t
+        .replace(/^(\| Aldi Nord \|.*\|) (auto) \|$/m, "$1 yes |")
+        .replace(/^(\| Aldi Nord \|.*\|) (auto|automatisch) \|$/m, "$1 ja |"),
+    );
+  });
+  await page.waitForTimeout(1500);
   const limit = Number(process.env.CHAIN_TIMEOUT_S ?? 300) * 1000;
   await named(/^(Fetch prices|Preise holen)$/)
     .first()

@@ -1,7 +1,8 @@
 // Preview of the switch to prices per chain (#327): ?umstellen=1 adds the stores and notes of an earlier beta (two Penny stores, Aldi Nord, a damaged
 // note of a store, a hand price and a product choice per store) to the example, so the banner shows on the pages "Stores & prices" and "Shopping plan"
 // and the dialog lists what changes. The plan is the real one (src/migratePlan.ts); the run changes the preview's Stores note with the real
-// function (src/migrateStores.ts) and pretends the notes (no vault here). With umstellen=fertig the switch is done and shows its result line.
+// function (src/migrateStores.ts) and pretends the notes (no vault here). With umstellen=fertig the switch is done and shows its result line;
+// with umstellen=reste only the quiet line for a note that waits for the trash shows.
 import type { NoteLang } from "../src/noteFormat";
 import type { OldNote } from "../src/chainNotes";
 import { planMigration } from "../src/migratePlan";
@@ -67,13 +68,16 @@ export function previewMigration(
   set: (text: string) => void,
   render: () => void,
 ): { api?: MigrateApi; extra: string } {
-  if (mode !== "1" && mode !== "fertig") return { extra: "" };
+  if (mode !== "1" && mode !== "fertig" && mode !== "reste") return { extra: "" };
   const extra = mode === "1" ? BETA_STORES(lang) : "";
   let old = mode === "1" ? betaNotes(lang) : [];
   let last: MigrationResult | undefined;
   const api: MigrateApi = {
-    plan: () =>
-      Promise.resolve(planMigration(get(), old, {}, (c) => `${folder(lang)}/${c.name}.md`, addDays(today, 0), lang)),
+    plan: () => {
+      const plan = planMigration(get(), old, {}, (c) => `${folder(lang)}/${c.name}.md`, addDays(today, 0), lang);
+      // umstellen=reste: a note that could not be moved to the trash waits quietly, no banner.
+      return Promise.resolve(mode === "reste" ? { ...plan, retry: [`${folder(lang)}/Penny Süd.md`] } : plan);
+    },
     run: () => {
       const done = migrateStoresText(get(), lang);
       set(done.text);
