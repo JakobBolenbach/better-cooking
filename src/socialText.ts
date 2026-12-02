@@ -4,6 +4,7 @@
 
 import { hasOwn } from "./ownKeys";
 import { isObject } from "./schemaorg";
+import { scriptBlocks } from "./scriptBlocks";
 import { isPlatformHost } from "./source";
 import { isRedirectLink } from "./shortLinks";
 
@@ -72,8 +73,9 @@ export function parseJson(s: string): unknown {
 
 /** The content of `<script id="…">…</script>` as JSON; undefined if there is none or it does not parse. */
 export function scriptJson(html: string, id: string): unknown {
-  const m = new RegExp(`<script\\b[^>]*\\bid\\s*=\\s*["']${id}["'][^>]*>([\\s\\S]*?)</script>`, "i").exec(html);
-  return m ? parseJson(m[1]) : undefined;
+  const attr = new RegExp(`(?:^|\\s)id\\s*=\\s*["']${id.replace(/[^\w-]/g, "\\$&")}["']`, "i");
+  for (const { attrs, body } of scriptBlocks(html)) if (attr.test(attrs)) return parseJson(body);
+  return undefined;
 }
 
 export type Obj = Record<string, unknown>;

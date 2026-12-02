@@ -8,6 +8,7 @@
 // list lines are added; everything else stays as the user wrote it.
 // Pure functions without Obsidian, tested in tests/mealPlan.test.ts.
 
+import { addDays } from "./dates";
 import { language, locale, type Lang } from "./i18n";
 import { servingsUnitText } from "./servingsWords";
 import { readResult } from "./quantities";
@@ -36,11 +37,7 @@ export function days(start: string, count = 7): string[] {
   return Array.from({ length: count }, (_, i) => new Date(Date.UTC(y, m - 1, d + i)).toISOString().slice(0, 10));
 }
 
-/** The date `n` days after (or before, negative) `iso`. */
-export const addDays = (iso: string, n: number): string => {
-  const [y, m, d] = iso.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
-};
+export { addDays };
 
 /** The weekday in the interface language, or in the language of a note for a heading written into it. */
 export function weekday(iso: string, lang: Lang = language()): string {

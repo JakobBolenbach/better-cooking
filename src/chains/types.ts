@@ -1,0 +1,195 @@
+// The contract between the fetch layer (src/priceFetch.ts) and the parsers of the retailers (src/chains/<chain>.ts), issue #238,
+// ADR 0012 "Amended 01.12.2026: fetched prices". Types and one small error class only: no Obsidian, no network.
+//
+// How a chain module is written (read this before adding one):
+// - A chain is one `ChainSource`. Everything it knows about a retailer's pages lives in its own file: addresses, markers, the shape
+//   of the embedded JSON. Parsers are pure functions from text to `FetchedProduct[]`, tested with self-written fixtures that copy the
+//   structure of the real page with invented products, plus hostile ones (script tags, pipes, `[[links]]`, line starts such as `# `).
+// - A chain never calls `requestUrl`. It calls the `get` it is given. `get` checks the host allowlist (`ChainSource.hosts`) and
+//   `isPublicAddress` for every address, runs one request at a time with at least one second between requests to a host, applies
+//   timeout, size cap, request limit and byte budget, and sends Obsidian's default User-Agent with no cookies and no other headers.
+//   A chain must not try to get around a refusal (no other headers, cookies or addresses).
+// - `get` resolves for every answer that a parser may read: any 2xx, and 404 or 410 (a page that is not there, for example next
+//   week's offers that are not published yet). It throws `FetchFailure` for everything else: refusals ("blocked"), no connection,
+//   timeout, a body over the cap, the run's limits, a cancel. A chain lets the failure end its work and turns it into the outcome
+//   with `failedOutcome` (src/fetchStatus.ts): `blocked` is never retried, `limit` and `cancelled` give `partial` with what was read so far.
+// - Every text from a page is untrusted: cap the length and strip control characters (`cleanText`, src/chains/common.ts), accept only
+//   numbers and dates that pass `plausiblePrice` and `isoDay`, and build addresses only from fixed paths of the chain's own host.
+//   `defuse` and escaping of pipes happen when a note is written, not here, but nothing a parser returns may carry markup or line breaks.
+// - Facts only: no images, no image addresses, no descriptions.
+// - No placeholder prices: a row has `price`, `appPrice` or both, and a number is only ever one that passed `plausiblePrice` (above 0).
+//   A chain that shows only an app price returns `appPrice` and no `price`; a row with neither is dropped (and counts as implausible).
+//   The writer and the plan never read a missing `price` as 0.
+// - The outcome says which rows were read, not how they link to list items. The writer stores no item-to-product map: it writes each
+//   `regular` row with its `page`. On the next run the caller derives `WantedItem.pages` for an item from the stored regular rows whose
+//   product passes `productMatch` for the item (at most `PAGES_PER_ITEM`, they count toward that limit). A chain reads these pages first
+//   and searches only when none of them gave a price. A page that fits an item but showed an offer price gives no row and is searched
+//   again next time.
+// - How `ChainStatus` maps to the results of the ADR ("When", "Per-store state", "Errors"): `ok` is ok; `blocked`, `changed` and `offline`
+//   are the results of the same name (rows: none); `error` is a bug (rows: none); `partial` is ok with a gap that the user can retry
+//   (a limit, a cancel, a timeout or lost connection on one product page, the unreadable preview of next week) and is stored like ok. A
+//   refusal anywhere in a run, the preview included, is `blocked`, never `partial`: the caller pauses the store for 7 days and
+//   fetches nothing automatically until then. After a refusal `get` throws `blocked` for every later request to that host in the run.
+// - Prices are euros as numbers, dates are ISO days ("2026-12-01"), `today` is the device's day, passed in so a parser stays pure.
+
+/** The chains the plugin knows. The id is what the Stores note and the prices note store (`Chain`, front matter `chain`). */
+export type ChainId = "aldi-nord" | "penny" | "kaufland" | "globus";
+
+/**
+ * A product as a retailer shows it, reduced to facts. The prices note and the matcher read it; they never see the page.
+ * `kind: "offer"` is a price with a validity window; `kind: "regular"` is the normal price of a product, seen on `today`.
+ */
+export interface FetchedProduct {
+  /** The chain's own id of the product (article number, offer id); stable between fetches, unique within one kind of one outcome. */
+  id: string;
+  /** The product name as shown, without brand where the chain gives the brand separately. Plain text, at most 120 characters. */
+  title: string;
+  brand?: string;
+  /** Euros, above 0. The price a customer pays without a card or app; absent when the chain shows only an app or card price (then `appPrice` is set). Never 0. */
+  price?: number;
+  /** Price that needs the retailer's app or card (Penny app, Kaufland Card), when the chain shows one. A row has `price` or `appPrice` or both. */
+  appPrice?: number;
+  /** The pack as the page writes it ("500-g-Packung", "je 1,5-kg-Netz"); read later by `packAmount` (src/packText.ts). */
+  sizeText?: string;
+  /** The retailer's unit price as text ("2,22 EUR/kg"); the cross-check for `sizeText`. */
+  unitPriceText?: string;
+  /** Deposit in euros; shown, never added. */
+  deposit?: number;
+  /** First and last day of an offer (ISO). Offers only. */
+  from?: string;
+  until?: string;
+  /** The struck-through "statt" price of an offer, never a manufacturer's suggested price. Stored later as an `earlier` row. */
+  earlier?: number;
+  /** The chain's own category, only to drop non-food. Plain text. */
+  category?: string;
+  kind: "offer" | "regular";
+  /** An offer that comes from the page for next week (a preview); it never makes the offers of the current week fresh. */
+  preview?: boolean;
+  /** The product page as a path on the chain's host ("/produkt/zwiebeln-rot-123.html"); regular prices only, so a refresh needs no search. */
+  page?: string;
+}
+
+/** A store of a chain that needs one (Penny, Kaufland, Globus); `null` is passed for chains without markets (Aldi Nord). */
+export interface Market {
+  chain: ChainId;
+  /** The chain's market id, as written to `- Market:`. */
+  id: string;
+  /** Name, street and town for the user to pick from. Plain text. */
+  label: string;
+  zip?: string;
+  town?: string;
+  /** Selling region where the chain prices by region (Penny). */
+  region?: string;
+}
+
+/** A list item whose regular price is wanted. */
+export interface WantedItem {
+  /** The list's key of the item (`ingredientKey`); outcomes refer to it. */
+  key: string;
+  /** The item's name as the list writes it; matched against product names. */
+  name: string;
+  /** The unit of the need ("g", "ml", "Stück"); only used to prefer products of a fitting kind. */
+  unit?: string;
+  /** Product pages stored from earlier fetches (paths, at most `PAGES_PER_ITEM`): read them directly, search only if none gave a price. */
+  pages?: string[];
+}
+
+/** What a run of one chain ended with. */
+export type ChainStatus =
+  /** Everything wanted was read. */
+  | "ok"
+  /** Some of it was read; `note` says what is missing (a limit was reached, the run was cancelled, a part failed). */
+  | "partial"
+  /** The chain refused the request (401, 403, 429, 503, a challenge page). Never retried, never worked around. */
+  | "blocked"
+  /** The page no longer has the expected shape or far fewer products than before; nothing is written. */
+  | "changed"
+  /** No connection, timeout or a server error. */
+  | "offline"
+  /** Anything unexpected (a bug); nothing is written. */
+  | "error";
+
+export interface ChainOutcome {
+  status: ChainStatus;
+  /**
+   * The rows to write. One rule for every chain and for the caller (PR 6): `products` and `misses` are filled only for `ok` and
+   * `partial` (a limit, a cancel, a timeout on a product page; `partial` rows are valid, the missing part is in `note`). `blocked`, `changed`, `offline` and `error`
+   * carry no rows, even if some were read before: nothing is written for them (ADR "Errors"). `failedOutcome` returns them empty.
+   */
+  products: FetchedProduct[];
+  /** Addresses read, in order (for the prices note's `sources`). */
+  urls: string[];
+  /** One short, plain line for the user and the log (English, no markup); never a page's text. */
+  note?: string;
+  /** Offers: the first and last day of the current week's offers (ISO), for the note's front matter. */
+  week?: { from: string; until: string };
+  /** Regular prices: keys of the `WantedItem`s for which no product was found (remembered as misses for 30 days). */
+  misses?: string[];
+}
+
+/** What `get` hands back: the answer of an accepted request. */
+export interface FetchResponse {
+  status: number;
+  text: string;
+  /** Header names in lower case. */
+  headers: Record<string, string>;
+  /** The body size in bytes as read. */
+  bytes: number;
+}
+
+export interface GetOptions {
+  /** The request is a product page: it counts against the per-run limit of product pages. */
+  product?: boolean;
+}
+
+/**
+ * The only way a chain reaches the network (see the head of this file). The caller makes one guarded fetch (`createPriceGet`) per chain
+ * and run and gives the chain its `get` (offers) and `budget(bytes)` (regular prices): the pause per host, the request limit of 100 and the
+ * end after a timeout then hold for the chain as a whole.
+ */
+export type Get = (url: string, options?: GetOptions) => Promise<FetchResponse>;
+
+/** Why `get` did not return an answer. */
+export type FailKind =
+  /** A refusal: 401, 403, 429, 503, `cf-mitigated`, a challenge or "access denied" page. */
+  | "blocked"
+  /** No connection, a server error (other 5xx), or an answer that cannot be read. */
+  | "offline"
+  | "timeout"
+  /** The body is over the size cap and was discarded. */
+  | "tooLarge"
+  /** The run's request, product page or byte budget is spent. */
+  | "limit"
+  | "cancelled"
+  /** The address is not allowed (host not on the chain's list, not public, not https). A bug in a chain module. */
+  | "refused";
+
+export class FetchFailure extends Error {
+  constructor(
+    readonly kind: FailKind,
+    message: string,
+    readonly url?: string,
+  ) {
+    super(message);
+    this.name = "FetchFailure";
+  }
+}
+
+/** A chain. `get` is the guarded fetch of this chain (its hosts are the allowlist), `today` the device's day (ISO). */
+export interface ChainSource {
+  id: ChainId;
+  /** Display name ("Aldi Nord"). */
+  name: string;
+  /** The parser's version ("aldi-nord@1"), written to the prices note; raise it when the parser's output changes, it resets the 30 % baseline. */
+  parser: string;
+  /** The hosts the chain may reach; exact names, https only. The README's "Network use" lists them. */
+  hosts: string[];
+  /** The chain's offers and prices depend on the market (a store); false for national chains. */
+  needsMarket: boolean;
+  /** Markets for a postcode or town; only called on the user's "Find stores". */
+  findMarkets?(query: { zip?: string; town?: string }, get: Get): Promise<Market[]>;
+  /** The current offers (and next week's preview where the chain publishes one). */
+  fetchOffers(market: Market | null, get: Get, today: string): Promise<ChainOutcome>;
+  /** Regular prices for list items; absent for chains that publish none. */
+  fetchRegular?(market: Market | null, wanted: WantedItem[], get: Get, today: string): Promise<ChainOutcome>;
+}

@@ -1,0 +1,242 @@
+// Aldi Nord, regular prices on demand (issue #238, ADR 0012): the products sitemap lists every product page as
+// /produkt/<slug>-<id>.html. The slugs are matched against the list items (productMatch), and for at most three candidates per item the
+// product page is read: schema.org Product/Offer JSON-LD (name, brand, price), plus the page's `PRODUCT_DETAIL_GET` data for the pack, the
+// unit price, the deposit and to tell a regular price from an offer price (a product that is on offer today shows the offer price, so it
+// gives no regular price; a page without that data is not read, because its JSON-LD price may be an offer price). A page that fits the
+// item but is on offer gives no row and no miss. Pages that load but cannot be read, with none read
+// at all, mean the layout changed (`changed`). Only paths of the pattern /produkt/<slug>-<id>.html on www.aldi-nord.de are built; Algolia is never called;
+// images and descriptions are dropped. Product pages that an earlier fetch stored (`WantedItem.pages`, derived by the caller from stored regular rows) are read directly,
+// without the sitemap, and count toward the three per item; the sitemap is used only when none of them gave a price. The sitemap (about 430 kB, 2400 addresses, measured 02.12.2026) is read at most once per run and only when an item needs it.
+// Tests: tests/chains/aldiNordRegular.test.ts, tests/chains/aldiNordRegularCases.test.ts.
+
+import { failedOutcome } from "../fetchStatus";
+import { matchPrepared, matchProducts, prepareCatalog, type CatalogEntry, type MatchProduct } from "../productMatch";
+import { apiEntry, baseUnitPrice, ORIGIN } from "./aldiNordData";
+import {
+  asRecord,
+  cleanText,
+  isoDay,
+  ldJsonBlocks,
+  MAX_BRAND,
+  MAX_SIZE_TEXT,
+  MAX_TITLE,
+  plausibleDeposit,
+  plausiblePrice,
+} from "./common";
+import { FetchFailure, type ChainOutcome, type FetchedProduct, type Get, type WantedItem } from "./types";
+
+/** The products sitemap named in the site's sitemap index (/.aldi-nord-sitemap.xml). */
+export const SITEMAP_PATH = "/sitemaps/.aldi-nord-sitemap-products.xml";
+/** The only product paths that are ever requested. */
+export const PRODUCT_PATH = /^\/produkt\/([a-z0-9-]{1,120})-(\d{1,12})\.html$/;
+/** Product pages tried per list item. */
+export const PAGES_PER_ITEM = 3;
+const MAX_SITEMAP_ENTRIES = 6000;
+
+export interface SitemapProduct extends MatchProduct {
+  /** The path on the host. */
+  page: string;
+}
+
+/** The product pages of the sitemap, titled by their slug ("zwiebeln-rot-123" is "zwiebeln rot"); other addresses are ignored. */
+export function parseSitemap(xml: string): SitemapProduct[] {
+  const out: SitemapProduct[] = [];
+  const seen = new Set<string>();
+  const loc = /<loc>\s*([^<\s]+)\s*<\/loc>/g;
+  for (let m = loc.exec(xml); m && out.length < MAX_SITEMAP_ENTRIES; m = loc.exec(xml)) {
+    if (!m[1].startsWith(`${ORIGIN}/`)) continue;
+    const page = m[1].slice(ORIGIN.length);
+    const parts = PRODUCT_PATH.exec(page);
+    if (!parts || seen.has(page)) continue;
+    seen.add(page);
+    out.push({ title: parts[1].replace(/-/g, " "), page });
+  }
+  return out;
+}
+
+/** A stored or built product path if it has the allowed form, else undefined. */
+export const productPath = (page: string | undefined): string | undefined =>
+  page && PRODUCT_PATH.test(page) ? page : undefined;
+
+export interface PageProduct {
+  id: string;
+  title: string;
+  brand?: string;
+  price: number;
+  sizeText?: string;
+  unitPriceText?: string;
+  deposit?: number;
+}
+
+/**
+ * What a product page gives: the product with its regular price, or `onOffer` (its price today is an offer price, so no regular price;
+ * the title and brand are still read so that the page can be checked against the item), or null when nothing was read.
+ */
+export type PageRead =
+  { onOffer: false; product: PageProduct } | { onOffer: true; title: string; brand?: string } | null;
+
+/** The schema.org Product of a page (a block, a list of blocks or an `@graph`). */
+function ldProduct(html: string): Record<string, unknown> | undefined {
+  const find = (node: unknown): Record<string, unknown> | undefined => {
+    if (Array.isArray(node)) return node.map(find).find((n) => n);
+    const r = asRecord(node);
+    if (!r) return undefined;
+    if (r["@type"] === "Product") return r;
+    return find(r["@graph"]);
+  };
+  return ldJsonBlocks(html)
+    .map(find)
+    .find((n) => n);
+}
+
+/** Is a promotion of the product on today (a promotion price, or a struck-through price)? */
+function onOfferToday(p: Record<string, unknown>, today: string): boolean {
+  const promos = Array.isArray(p.promotionPrices) ? p.promotionPrices : [];
+  for (const q of promos) {
+    const r = asRecord(q);
+    const from = isoDay(r?.validFromLocalDate);
+    const until = isoDay(r?.validUntilLocalDate);
+    if (from && until && from <= today && today <= until) return true;
+  }
+  return asRecord(asRecord(p.currentPrice)?.strikePrice) !== undefined;
+}
+
+/**
+ * Reads a product page (html). `today` is the ISO day. The page's own data (`PRODUCT_DETAIL_GET`) is required: only it tells an offer
+ * price from a regular one, so a page without it is not read (null) instead of taking a possible offer price from the JSON-LD.
+ */
+export function parseProductPage(html: string, today: string): PageRead {
+  const ld = ldProduct(html);
+  const detail = apiEntry(html, "PRODUCT_DETAIL_GET");
+  const list = Array.isArray(detail?.products) ? detail.products : [];
+  const p = asRecord(list[0]);
+  if (!p) return null;
+  const title = cleanText(ld?.name ?? p.name, MAX_TITLE);
+  const brand = cleanText(asRecord(ld?.brand)?.name ?? p.brandName, MAX_BRAND);
+  if (!title) return null;
+  const who = { title, ...(brand ? { brand } : {}) };
+  if (onOfferToday(p, today)) return { onOffer: true, ...who };
+  const offers = asRecord(Array.isArray(ld?.offers) ? ld.offers[0] : ld?.offers);
+  const cur = asRecord(p.currentPrice);
+  const price = plausiblePrice(offers?.price ?? cur?.priceValue);
+  const id = cleanText(ld?.sku ?? p.objectID, 40);
+  if (price === undefined || !id) return null;
+  const sizeText = cleanText(p.salesUnit, MAX_SIZE_TEXT);
+  const unit = baseUnitPrice(cur?.basePrice);
+  const deposit = plausibleDeposit(p.depositValue);
+  return {
+    onOffer: false,
+    product: {
+      id,
+      title,
+      ...(brand ? { brand } : {}),
+      price,
+      ...(sizeText ? { sizeText } : {}),
+      ...(unit ? { unitPriceText: unit } : {}),
+      ...(deposit ? { deposit } : {}),
+    },
+  };
+}
+
+const fits = (item: WantedItem, r: { title: string; brand?: string }): boolean =>
+  matchProducts(item.name, [{ title: r.title, brand: r.brand }], 1, { unit: item.unit }).length > 0;
+
+/** Pages that were read with a 200 but gave nothing: this many with not one page read means the layout is gone. */
+const UNREADABLE_LIMIT = 2;
+
+class LayoutGone extends Error {}
+
+/**
+ * Regular prices for the wanted items; at most `PAGES_PER_ITEM` product pages per item, the sitemap once and only when needed.
+ * `products` and `misses` come back for `ok` and for `partial` (limit, cancel, or a timeout, no connection or oversized answer on a product page); every other status has none (types.ts).
+ */
+export async function fetchAldiRegular(wanted: WantedItem[], get: Get, today: string): Promise<ChainOutcome> {
+  const urls: string[] = [];
+  const products: FetchedProduct[] = [];
+  const misses: string[] = [];
+  const pages = new Map<string, PageRead>();
+  let catalog: CatalogEntry<SitemapProduct>[] | undefined;
+  let onOffer = 0;
+  let parsed = 0;
+  let unreadable = 0;
+
+  async function read(page: string): Promise<PageRead> {
+    if (pages.has(page)) return pages.get(page) ?? null;
+    const url = `${ORIGIN}${page}`;
+    urls.push(url);
+    const res = await get(url, { product: true });
+    const out = res.status === 200 ? parseProductPage(res.text, today) : null;
+    pages.set(page, out);
+    if (out) parsed++;
+    else if (res.status === 200 && ++unreadable >= UNREADABLE_LIMIT && !parsed) throw new LayoutGone();
+    return out;
+  }
+
+  /** Reads the pages for one item; returns whether a page of a product that fits gave a regular price or showed an offer price. */
+  async function tryPages(item: WantedItem, list: string[]): Promise<boolean> {
+    let got = false;
+    for (const page of list) {
+      const r = await read(page);
+      if (!r || !fits(item, r.onOffer ? r : r.product)) continue;
+      got = true;
+      if (r.onOffer) onOffer++;
+      else {
+        if (!products.some((p) => p.id === r.product.id)) products.push({ ...r.product, kind: "regular", page });
+      }
+    }
+    return got;
+  }
+
+  async function sitemap(): Promise<CatalogEntry<SitemapProduct>[] | null> {
+    const url = `${ORIGIN}${SITEMAP_PATH}`;
+    urls.push(url);
+    const res = await get(url);
+    const entries = res.status === 200 ? parseSitemap(res.text) : [];
+    return entries.length ? prepareCatalog(entries) : null;
+  }
+
+  const changed = (note: string): ChainOutcome => ({ status: "changed", products: [], urls, note });
+
+  try {
+    for (const item of wanted) {
+      const stored = [...new Set((item.pages ?? []).map(productPath))]
+        .filter((s): s is string => s !== undefined)
+        .slice(0, PAGES_PER_ITEM);
+      if (stored.length && (await tryPages(item, stored))) continue;
+      if (!catalog) {
+        const c = await sitemap();
+        if (!c) return changed("Aldi Nord: the products sitemap has no product pages.");
+        catalog = c;
+      }
+      const list = matchPrepared(item.name, catalog, PAGES_PER_ITEM, { unit: item.unit })
+        .map((c) => c.product.page)
+        .filter((page) => !stored.includes(page))
+        .slice(0, PAGES_PER_ITEM - stored.length);
+      if (!(await tryPages(item, list))) misses.push(item.key);
+    }
+  } catch (e) {
+    if (e instanceof LayoutGone)
+      return changed("Aldi Nord: the product pages have no product data (PRODUCT_DETAIL_GET).");
+    if (e instanceof FetchFailure && e.kind === "tooLarge" && urls[urls.length - 1]?.endsWith(SITEMAP_PATH))
+      return changed("Aldi Nord: the products sitemap is over the size cap.");
+    const failed = failedOutcome(e, urls);
+    if (failed.status === "partial") return { ...failed, products, misses };
+    // A timeout, no connection or an oversized answer on one product page keeps what was read (the sitemap and refusals do not).
+    const onProductPage = e instanceof FetchFailure && urls[urls.length - 1] !== `${ORIGIN}${SITEMAP_PATH}`;
+    const soft = e instanceof FetchFailure && ["timeout", "offline", "tooLarge"].includes(e.kind);
+    if (soft && onProductPage && (products.length || misses.length))
+      return {
+        status: "partial",
+        products,
+        urls,
+        misses,
+        note: `Aldi Nord: ${failed.note ?? "a page failed"} The rest was kept.`,
+      };
+    return failed;
+  }
+  if (!parsed && unreadable) return changed("Aldi Nord: the product pages have no product data (PRODUCT_DETAIL_GET).");
+  const note = onOffer
+    ? `Aldi Nord: ${onOffer} product page(s) show an offer price today, so no regular price was taken.`
+    : undefined;
+  return { status: "ok", products, urls, misses, ...(note ? { note } : {}) };
+}
