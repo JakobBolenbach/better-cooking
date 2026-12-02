@@ -7,6 +7,7 @@
 // An edit that changes nothing returns the text as it was; the line endings of the note stay as they are.
 // Pure functions without Obsidian, tested in tests/shoppingEdit.test.ts.
 
+import { healSources } from "./shoppingHeal";
 import { language, type Lang } from "./i18n";
 import { hangingEnd } from "./hanging";
 import { shareTexts, withoutRecipe, type Contributions } from "./listRecipes";
@@ -14,6 +15,7 @@ import {
   LINE,
   SECTION,
   SEP,
+  sourcesText,
   addToList,
   amountText,
   itemFromLine,
@@ -75,8 +77,11 @@ export type ShoppingEdit =
   | ({ kind: "remove" } & LineRef)
   | { kind: "add"; text: string }
   | { kind: "clearDone" }
-  /** `known`: what the recipes bring to the list; with it a line shared with other recipes loses the recipe's amount too. */
-  | { kind: "removeRecipe"; recipe: string; known?: Contributions };
+  /**
+   * `known`: what the recipes bring to the list; with it a line shared with other recipes loses the recipe's amount too.
+   * `titles`: the titles of all recipes of the vault, to read a title that an older version cut into pieces as one.
+   */
+  | { kind: "removeRecipe"; recipe: string; known?: Contributions; titles?: ReadonlySet<string> };
 
 /** Key of a row in the page. */
 export const rowKey = (r: LineRef): string => `${r.nth}:${r.raw}`;
@@ -87,8 +92,13 @@ export const split = (text: string) => text.split(/\r?\n/);
 const amountOf = (item: Item): string =>
   item.amount === undefined ? "" : amountText(item.amount, item.unit, language());
 
+/** The titles that heal a line: those of all recipes of the vault and those with an amount on the list. */
+const healTitles = (known?: Contributions, titles?: ReadonlySet<string>): ReadonlySet<string> =>
+  new Set([...(titles ?? []), ...(known?.keys() ?? [])]);
+
 /** The sources of a row, with the amount of each recipe where it is known. */
-function sourcesOf(item: Item, known?: Contributions): Source[] {
+function sourcesOf(raw: Item, known?: Contributions, titles?: ReadonlySet<string>): Source[] {
+  const item = known || titles ? { ...raw, recipes: healSources(raw.recipes, healTitles(known, titles)) } : raw;
   const amounts = known && item.recipes.length > 1 ? shareTexts(item, known, language()) : undefined;
   return item.recipes.map((recipe) => ({ recipe, amount: amounts?.get(recipe) }));
 }
@@ -97,7 +107,7 @@ function sourcesOf(item: Item, known?: Contributions): Source[] {
 const itemEnd = (lines: string[], at: number): number => hangingEnd(lines, at, (l) => LINE.test(l));
 
 /** All checkbox lines of the note as rows, in the order of the note. */
-export function readShoppingRows(text: string, known?: Contributions): ShoppingRow[] {
+export function readShoppingRows(text: string, known?: Contributions, titles?: ReadonlySet<string>): ShoppingRow[] {
   const lines = split(text);
   const seen = new Map<string, number>();
   const rows: ShoppingRow[] = [];
@@ -120,15 +130,15 @@ export function readShoppingRows(text: string, known?: Contributions): ShoppingR
       unit: item.unit,
       name: item.name,
       checked: item.checked,
-      sources: sourcesOf(item, known),
+      sources: sourcesOf(item, known, titles),
       notes: lines.slice(n + 1, itemEnd(lines, n)).map((l) => l.trim()),
     });
   });
   return rows;
 }
 
-export function shoppingView(text: string, known?: Contributions): ShoppingView {
-  const rows = readShoppingRows(text, known);
+export function shoppingView(text: string, known?: Contributions, titles?: ReadonlySet<string>): ShoppingView {
+  const rows = readShoppingRows(text, known, titles);
   const groups: ShoppingGroup[] = [];
   const open = rows.filter((x) => !x.checked);
   for (const r of open) {
@@ -152,9 +162,17 @@ export const rowExists = (text: string, key: string | null): boolean =>
 export const openTitles = (text: string): Set<string> =>
   new Set(readShoppingRows(text).flatMap((r) => (r.checked ? [] : r.sources.map((s) => s.recipe))));
 
-/** Titles of the recipes on any line of a list note, open or done. */
-export const listTitles = (text: string): Set<string> =>
-  new Set(readShoppingRows(text).flatMap((r) => r.sources.map((s) => s.recipe)));
+/**
+ * Titles of the recipes on any line of a list note, open or done. With `known` (the titles of the recipes the page
+ * remembers) a title that an older version wrote as several sources counts as one (see `healSources`).
+ */
+export const listTitles = (text: string, known?: ReadonlySet<string>): Set<string> =>
+  new Set(
+    split(text).flatMap((l) => {
+      const item = readItemLine(l);
+      return item ? (known ? healSources(item.recipes, known) : item.recipes) : [];
+    }),
+  );
 
 /** Number of open items (sidebar and list sheet). */
 export const openCount = (text: string): number => split(text).filter((l) => readItemLine(l)?.checked === false).length;
@@ -201,8 +219,16 @@ export function applyShoppingEdit(
   } else {
     // clearDone and removeRecipe walk the whole note.
     for (let n = 0; n < lines.length; n++) {
-      const item = readItemLine(lines[n]);
-      if (!item) continue;
+      const read = readItemLine(lines[n]);
+      if (!read) continue;
+      // A title an older version wrote as several sources is one again where it is known (`known`, or the recipe itself).
+      const item =
+        edit.kind === "removeRecipe"
+          ? {
+              ...read,
+              recipes: healSources(read.recipes, new Set([...healTitles(edit.known, edit.titles), edit.recipe])),
+            }
+          : read;
       if (edit.kind === "clearDone" ? item.checked : item.recipes.length === 1 && item.recipes[0] === edit.recipe) {
         dropItem(lines, n);
         n--;
@@ -217,7 +243,7 @@ export function applyShoppingEdit(
               /^(\s*[-*]\s+\[[ xX]\]\s+).*$/,
               (_all, head: string) => head + itemLine(less, lang).slice(6),
             )
-          : `${lines[n].slice(0, lines[n].lastIndexOf(SEP))}${SEP}${rest.join(", ")}`;
+          : `${lines[n].slice(0, lines[n].lastIndexOf(SEP))}${SEP}${sourcesText(rest)}`;
         changed = true;
       }
     }

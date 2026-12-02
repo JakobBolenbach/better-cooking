@@ -12,6 +12,7 @@ function RecipeChip(p: { name: string; filtered: boolean; asking: boolean; onFil
         class={`rz-chip rz-ek-chip${p.filtered ? " an" : ""}`}
         aria-pressed={p.filtered}
         data-chip={p.name}
+        title={p.name}
         onClick={p.onFilter}
       >
         {p.name}
