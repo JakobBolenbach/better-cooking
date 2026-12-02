@@ -199,6 +199,16 @@ describe("directionsUrl", () => {
     expect(r!.url.length).toBeLessThanOrEqual(MAX_URL_LENGTH);
     expect(r!.dropped).toBeGreaterThan(0);
   });
+  it("leaves out a hostile long origin instead of the whole link, and a long stop alone still gives a link", () => {
+    const emoji = { address: "\u{1F600}".repeat(200) };
+    const r = directionsUrl({ stops: [emoji, s(2)], origin: emoji, mobile: false });
+    expect(r).not.toBeNull();
+    expect(r!.url).not.toContain("origin=");
+    expect(r!.url.length).toBeLessThanOrEqual(MAX_URL_LENGTH);
+    expect(r!.used).toBeGreaterThan(0);
+    const alone = directionsUrl({ stops: [emoji], mobile: false });
+    expect(alone).toMatchObject({ used: 1, dropped: 0 });
+  });
   it("encodes hostile text: no raw & # | < > quotes in the parameter values", () => {
     const r = directionsUrl({
       stops: [{ address: 'Evil&destination=x#frag|y <script>alert("1")</script>\'' }],

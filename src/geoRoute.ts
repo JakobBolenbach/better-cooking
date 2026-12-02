@@ -1,4 +1,4 @@
-// The route of a shopping trip (issue #320, ADR 0012 "Route"): the order of at most five stops, the travel estimate and the link that opens
+// The route of a shopping trip (issue #320, ADR 0012 "Route"): the order of the stops (every permutation up to five stops, nearest-first beyond), the travel estimate and the link that opens
 // the route in Google Maps. Pure functions, tested in tests/geoRoute.test.ts. Everything here is an approximation by straight lines: the plugin
 // has no road network, so km and minutes are labelled "ca." wherever they are shown.
 
@@ -146,7 +146,7 @@ export function placeText(p: PlacePoint): string | null {
 
 export interface DirectionsLink {
   url: string;
-  /** Stops in the link (the destination counts, unless it is `end`). */
+  /** Stops in the link (the destination counts). */
   used: number;
   /** Stops left out: without a usable place, over the waypoint limit or over the length limit. */
   dropped: number;
@@ -167,7 +167,7 @@ export function directionsUrl(o: {
 }): DirectionsLink | null {
   const all = o.stops.map(placeText).filter((t): t is string => t !== null);
   const unusable = o.stops.length - all.length;
-  const origin = o.origin && !o.mobile ? placeText(o.origin) : null;
+  let origin = o.origin && !o.mobile ? placeText(o.origin) : null;
   const build = (stops: readonly string[]) => {
     const waypoints = stops.slice(0, -1);
     const q = ["api=1"];
@@ -180,6 +180,12 @@ export function directionsUrl(o: {
   // Cut to the stops the link allows (waypoints plus the destination), then, if the address is still too long, drop stops from the end.
   let keep = Math.min(all.length, (o.mobile ? MOBILE_WAYPOINTS : DESKTOP_WAYPOINTS) + 1);
   while (keep > 0 && build(all.slice(0, keep)).length > MAX_URL_LENGTH) keep--;
+  if (keep === 0 && origin) {
+    // The origin is only a convenience on desktop: a long (hostile) one must not take the whole link away.
+    origin = null;
+    keep = Math.min(all.length, DESKTOP_WAYPOINTS + 1);
+    while (keep > 0 && build(all.slice(0, keep)).length > MAX_URL_LENGTH) keep--;
+  }
   if (keep === 0) return null;
   return { url: build(all.slice(0, keep)), used: keep, dropped: unusable + (all.length - keep) };
 }
