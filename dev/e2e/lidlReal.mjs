@@ -245,7 +245,9 @@ try {
   await page.waitForTimeout(1500);
   const downloads = await page.evaluate(() => window.__asked.filter((r) => r.binary).length);
   const buttons = await view
-    .getByRole("button", { name: /^(Fetch the Lidl flyer|Lidl-Prospekt holen|Read the flyer again|Prospekt neu laden)/ })
+    .getByRole("button", {
+      name: /^(Fetch the Lidl flyer|Lidl-Prospekt holen|Read the flyer again|Prospekt neu laden)/,
+    })
     .count();
   const readLine = await view.locator(".rz-holen-gross").first().textContent();
   console.log("AFTER THE READ: Lidl buttons", buttons, "| downloads", downloads, "|", readLine);
