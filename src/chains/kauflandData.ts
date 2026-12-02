@@ -2,10 +2,9 @@
 // (`window.SSR['<id>'] = {component, props}` in a script block), the store's offer list (`.kloffers`), and how its text and prices are
 // written. Pure, no Obsidian, no network. Used by kaufland.ts (offers) and kauflandMarkets.ts (stores). Tests: tests/chains/kaufland.test.ts.
 
-import { entities } from "../htmlText";
 import { scriptBlocks } from "../scriptBlocks";
 import { parseJson } from "../socialText";
-import { asRecord, cleanText, isoDay, plausiblePrice, unitPriceText } from "./common";
+import { asRecord, isoDay, plausiblePrice, text as pageText, unitPriceText } from "./common";
 
 export const HOST = "filiale.kaufland.de";
 export const ORIGIN = `https://${HOST}`;
@@ -13,9 +12,8 @@ export const ORIGIN = `https://${HOST}`;
 /** The store ids the site uses ("DE1430"). */
 export const STORE_ID = /^DE\d{3,5}$/;
 
-/** A text from the page as one plain line: entities decoded first (the site writes `&#x2028;`), then tags and control characters removed. */
-export const pageText = (value: unknown, max: number): string =>
-  typeof value === "string" ? cleanText(entities(value), max) : "";
+/** A text from the page as one plain line (entities decoded first, the site writes `&#x2028;`): the shared `text`. */
+export { pageText };
 
 /** The end (index of the closing brace) of the JSON object that starts at `start`, or -1. One linear scan that knows strings and escapes. */
 function objectEnd(text: string, start: number): number {
