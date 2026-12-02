@@ -18,53 +18,52 @@
 
 import type { TileKey } from "./geo";
 import { isPublicAddress } from "./network";
+import {
+  applyAnswer,
+  BLOCK_PAUSE_MS,
+  createTileStore,
+  DEFAULT_MAX_AGE_S,
+  freshnessMs,
+  isBlockedAnswer,
+  isPngAnswer,
+  MAX_CACHED_TILES,
+  maxAgeSeconds,
+  sessionTileStore,
+  startRequest,
+  type AnswerOutcome,
+  type StoredTile,
+  type TileResponse,
+  type TileStore,
+} from "./tileStore";
+
+export {
+  applyAnswer,
+  BLOCK_PAUSE_MS,
+  createTileStore,
+  DEFAULT_MAX_AGE_S,
+  freshnessMs,
+  isBlockedAnswer,
+  isPngAnswer,
+  MAX_CACHED_TILES,
+  maxAgeSeconds,
+  sessionTileStore,
+  type AnswerOutcome,
+  type StoredTile,
+  type TileResponse,
+  type TileStore,
+};
 
 export const TILE_HOST = "tile.openstreetmap.org";
-export const MAX_CACHED_TILES = 150;
 export const MAX_PARALLEL = 3;
 /** Real requests that may be open at once, hung ones included (a request cannot be cancelled once it is sent). */
 export const MAX_OPEN_REQUESTS = 4;
-/** How long a tile without `max-age` and `Expires` is kept, in seconds (the tile usage policy asks for at least 7 days). */
-export const DEFAULT_MAX_AGE_S = 7 * 24 * 3600;
 /** A tile that was loaded is not asked for again within this time, even if it says `no-cache` (a pan must not ask for the same tiles again). */
 export const MIN_RECHECK_MS = 5 * 60_000;
 /** A request that has no answer after this time counts as failed (as in src/priceFetch.ts); its slot is free again, its connection still counts. */
 export const REQUEST_TIMEOUT_MS = 30_000;
-/** After an "Access blocked" answer the maps do not ask for this long. */
-export const BLOCK_PAUSE_MS = 60 * 60_000;
 /** A failed tile is not asked for again within this time, in milliseconds. */
 export const RETRY_AFTER_MS = 30_000;
 export const PROJECT_URL = "https://github.com/JakobBolenbach/better-cooking";
-
-export interface TileResponse {
-  status: number;
-  /** Header names in lower case. */
-  headers: Record<string, string>;
-  body: ArrayBuffer;
-}
-
-/** One tile kept in memory: the picture bytes, when they expire and what is needed to ask whether they are still good. */
-export interface StoredTile {
-  blob: Blob;
-  expires: number;
-  loadedAt: number;
-  etag?: string;
-  lastModified?: string;
-}
-
-/** The session cache of tile bytes and the block status: at most `maxTiles` tiles, the least recently used go first. Holds no blob addresses. */
-export interface TileStore {
-  tiles: Map<string, StoredTile>;
-  blockedUntil: number;
-  maxTiles: number;
-}
-
-export function createTileStore(maxTiles = MAX_CACHED_TILES): TileStore {
-  return { tiles: new Map(), blockedUntil: 0, maxTiles };
-}
-
-/** The store of the plugin session: it outlives a single map, so closing and opening the map does not load every tile again. */
-export const sessionTileStore: TileStore = createTileStore();
 
 /** One plain GET with the given headers; resolves for any status, rejects when there is no connection. */
 export type TileFetch = (url: string, headers: Record<string, string>) => Promise<TileResponse>;
@@ -105,109 +104,6 @@ export function isAllowedTileAddress(address: string): boolean {
 }
 
 const keyOf = (k: TileKey) => `${k.z}/${k.x}/${k.y}`;
-
-/** `max-age` of a Cache-Control header in seconds; `no-store` and `no-cache` count as 0; null if there is none. */
-export function maxAgeSeconds(cacheControl: string | undefined): number | null {
-  if (!cacheControl) return null;
-  if (/\b(no-store|no-cache)\b/i.test(cacheControl)) return 0;
-  const m = /\bmax-age\s*=\s*(\d{1,9})\b/i.exec(cacheControl);
-  return m ? Number(m[1]) : null;
-}
-
-/** How long an answer may be reused in milliseconds: `max-age`, else `Expires` (an unreadable one counts as already expired), else 7 days. */
-export function freshnessMs(headers: Record<string, string>, now: number): number {
-  const age = maxAgeSeconds(headers["cache-control"]);
-  if (age !== null) return age * 1000;
-  const expires = headers["expires"];
-  if (expires !== undefined) {
-    const t = Date.parse(expires);
-    return Number.isFinite(t) ? Math.max(0, t - now) : 0;
-  }
-  return DEFAULT_MAX_AGE_S * 1000;
-}
-
-/** Does this answer carry the "Access blocked" picture of the tile server (or a refusal)? */
-export function isBlockedAnswer(r: Pick<TileResponse, "status" | "headers">): boolean {
-  return "x-blocked" in r.headers || r.status === 403 || r.status === 429;
-}
-
-const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-
-/** Is this answer a PNG picture: status 200, content type exactly `image/png` (parameters ignored; none counts as wrong) and the PNG signature? */
-export function isPngAnswer(r: TileResponse): boolean {
-  const type = (r.headers["content-type"] ?? "").split(";")[0].trim().toLowerCase();
-  if (r.status !== 200 || type !== "image/png" || r.body.byteLength < PNG_SIGNATURE.length) return false;
-  const head = new Uint8Array(r.body, 0, PNG_SIGNATURE.length);
-  return PNG_SIGNATURE.every((b, i) => head[i] === b);
-}
-
-export type AnswerOutcome = "blocked" | "renewed" | "stored" | "failed";
-
-/**
- * Puts an answer into the store: a block answer sets the pause, a 304 renews the tile that was asked about, a PNG replaces it (the blob type is
- * always `image/png`), anything else changes nothing. The tile goes last in line for eviction when it is renewed or stored.
- */
-export function applyAnswer(
-  store: TileStore,
-  id: string,
-  r: TileResponse,
-  old: StoredTile | undefined,
-  t: number,
-): AnswerOutcome {
-  if (isBlockedAnswer(r)) {
-    store.blockedUntil = t + BLOCK_PAUSE_MS;
-    return "blocked";
-  }
-  if (r.status === 304 && old) {
-    store.tiles.delete(id);
-    store.tiles.set(id, { ...old, expires: t + freshnessMs(r.headers, t), loadedAt: t });
-    return "renewed";
-  }
-  if (!isPngAnswer(r)) return "failed";
-  store.tiles.delete(id);
-  store.tiles.set(id, {
-    blob: new Blob([r.body], { type: "image/png" }),
-    expires: t + freshnessMs(r.headers, t),
-    loadedAt: t,
-    etag: r.headers["etag"],
-    lastModified: r.headers["last-modified"],
-  });
-  return "stored";
-}
-
-/**
- * Sends a request. `answer` settles with the answer or rejects after the timeout; `done` settles when the real request ends (it cannot be
- * cancelled), so that the caller can keep counting it as open.
- */
-function startRequest(
-  call: () => Promise<TileResponse>,
-  timeoutMs: number,
-): { answer: Promise<TileResponse>; done: Promise<void> } {
-  let p: Promise<TileResponse>;
-  try {
-    p = call();
-  } catch (e) {
-    p = Promise.reject(e instanceof Error ? e : new Error("request failed"));
-  }
-  const done = p.then(
-    () => undefined,
-    () => undefined,
-  );
-  const answer = new Promise<TileResponse>((resolve, reject) => {
-    const timer = window.setTimeout(() => reject(new Error("timeout")), timeoutMs);
-    p.then(
-      (r) => {
-        window.clearTimeout(timer);
-        resolve(r);
-      },
-      (e: unknown) => {
-        window.clearTimeout(timer);
-        reject(e instanceof Error ? e : new Error("request failed"));
-      },
-    );
-  });
-  return { answer, done };
-}
 
 export type LoaderState = "ok" | "blocked";
 
