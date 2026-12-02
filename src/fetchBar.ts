@@ -25,8 +25,6 @@ export interface BarModel {
   paused: { name: string; until: string }[];
   /** Fetchable stores whose market is not in the chain's list any more (the last attempt says `unlisted`): "Find stores" fixes it, a fetch cannot. */
   unlisted: string[];
-  /** Stores with a Penny market whose label has no postcode (its region cannot be checked; a fetch cannot help, a postcode in the label does). */
-  noPostcode: string[];
 }
 
 /** The bar's model for a Stores note and the texts of the prices notes (store id to text). */
@@ -40,11 +38,9 @@ export function barModel(storesText: string, catalogs: Record<string, string | u
     staleNoWeek: false,
     paused: [],
     unlisted: [],
-    noPostcode: [],
   };
   for (const s of stores) {
     const t = targetOf(s);
-    if (t?.kind === "noPostcode") model.noPostcode.push(s.name);
     if (t?.kind !== "ready") continue;
     model.fetchable++;
     const text = catalogs[s.id];

@@ -151,16 +151,6 @@ describe("the Fetch prices bar", () => {
     mount(api({ auto: false }), stores, { aldi });
     expect(g.root.textContent).not.toContain("Not fetched automatically for now");
   });
-  it("names a Penny store whose market line has no postcode, apart from the missing ones", () => {
-    const stores = "# Stores\n\n## Penny\n- Chain: penny\n- Market: 555561 · Penny, Weg 9, Köln\n";
-    mount(api(), stores);
-    expect(g.root.textContent).toContain("Penny: the market line has no postcode");
-    expect(g.root.textContent).not.toContain("No prices yet");
-    expect(g.root.querySelector(".rz-holen-alt")).toBeNull();
-    // The line "no market or unknown chain" would contradict it: the only store that cannot be fetched has a market.
-    expect(g.root.textContent).not.toContain("still need a market");
-    expect(g.root.textContent).toContain("postcode and town at the end of the line");
-  });
   it("an unticked box confirms without the automatic fetch", () => {
     const a = api({ confirmed: false });
     mount(a);

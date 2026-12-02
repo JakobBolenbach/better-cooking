@@ -58,14 +58,12 @@ describe("targetOf", () => {
       market: { chain: "penny", id: "12345", label: "Penny, Hauptstr. 1, 50667 Köln", region: "3321" },
     });
   });
-  it("a Penny market whose label has no postcode is noPostcode (not ready); a postcode in the label makes it ready", () => {
+  it("a Penny market is ready whatever its label holds (the region is looked up by id)", () => {
     const text = "## Penny\n- Chain: penny\n- Market: 12345 · Penny, Weg 9, Köln\n- Region: 3321\n";
-    expect(targetOf(store(text))).toMatchObject({ kind: "noPostcode" });
-    expect(targetOf(store(text.replace("Weg 9, Köln", "Weg 9, 50667 Köln")))).toMatchObject({
-      kind: "ready",
+    expect(targetOf(store(text))).toMatchObject({ kind: "ready" });
+    expect(targetOf(store(text.replace("- Market: 12345 · Penny, Weg 9, Köln", "- Market: ")))).toMatchObject({
+      kind: "noMarket",
     });
-    // a label that ends in a postcode without a town (the list gave none) is ready too
-    expect(targetOf(store(text.replace("Weg 9, Köln", "Weg 9, 50667")))).toMatchObject({ kind: "ready" });
     // a chain that needs no region check is ready without a postcode in the label
     expect(targetOf(store("## Globus\n- Chain: globus\n- Market: rie/bochum · Globus Bochum\n"))).toMatchObject({
       kind: "ready",

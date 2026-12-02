@@ -16,7 +16,6 @@ export const fetchDe = {
   fetchError: "{name}: etwas ist schiefgegangen. Die bisherigen Preise bleiben.",
   fetchUnavailable: "{name}: nicht verfügbar (Preise von Hand)",
   fetchNoMarket: "{name}: noch kein Markt gewählt",
-  fetchNoPostcode: "{name}: keine Postleitzahl in der Marktzeile, übersprungen",
   fetchMarketGone: "{name}: Markt nicht mehr gelistet, übersprungen",
   fetchForeign: "{name}: Die Notiz im Preise-Ordner stammt nicht von Better Cooking und bleibt unverändert.",
   fetchCancelled: "{name}: abgebrochen",
@@ -38,8 +37,6 @@ export const fetchDe = {
     "Bei den Läden mit Kette fehlt noch ein Markt („Läden finden“), oder Better Cooking kennt die Kette nicht. Die Preise dort kommen von Hand.",
   fetchUnlistedFor:
     "{stores}: Markt nicht mehr in der Marktliste der Kette. Bitte den Laden auf „Läden & Preise“ entfernen und mit „Läden finden“ einen Markt wählen. Beim Entfernen gehen auch die selbst eingetragenen Preise und Produktwahlen dieses Ladens verloren",
-  fetchNoPostcodeFor:
-    "{stores}: In der Marktzeile fehlt die Postleitzahl. Bitte am Ende der Zeile Postleitzahl und Ort ergänzen (z. B. „50667 Köln“) oder den Laden entfernen (das löscht auch die selbst eingetragenen Preise und Produktwahlen dieses Ladens) und mit „Läden finden“ neu anlegen",
   fetchPausedFor: "Vorerst nicht automatisch geholt (bis zum Tag in Klammern): {stores}",
   fetchMissingFor: "Noch keine Preise für {stores}",
   fetchDamagedFor: "Die Preise für {stores} sind beschädigt, „Preise holen“ schreibt sie neu.",

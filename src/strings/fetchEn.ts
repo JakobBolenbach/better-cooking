@@ -16,7 +16,6 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
   fetchError: "{name}: something went wrong. The earlier prices are kept.",
   fetchUnavailable: "{name}: not available (prices by hand)",
   fetchNoMarket: "{name}: no market chosen yet",
-  fetchNoPostcode: "{name}: no postcode in the market line, skipped",
   fetchMarketGone: "{name}: market no longer listed, skipped",
   fetchForeign: "{name}: The note in the prices folder was not written by Better Cooking and stays as it is.",
   fetchCancelled: "{name}: cancelled",
@@ -38,8 +37,6 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
     "The stores with a chain still need a market (“Find stores”), or Better Cooking does not know the chain. Their prices come by hand.",
   fetchUnlistedFor:
     "{stores}: market not in the chain's list any more. Remove the store on Stores & prices and add a market with “Find stores”. Removing also deletes the prices you wrote for it and its product choices",
-  fetchNoPostcodeFor:
-    "{stores}: the market line has no postcode. Add postcode and town at the end of the line (like “50667 Köln”), or remove the store (that also deletes the prices you wrote for it and its product choices) and add it again with “Find stores”",
   fetchPausedFor: "Not fetched automatically for now (until the day in brackets): {stores}",
   fetchMissingFor: "No prices yet for {stores}",
   fetchDamagedFor: "The prices for {stores} are damaged, “Fetch prices” rewrites them.",

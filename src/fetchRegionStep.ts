@@ -54,14 +54,13 @@ function listGet(chain: ChainSource, get: PriceGet, ctx: RunContext): Get {
   return own;
 }
 
-type Checked =
-  { market: Market | null } | { entry: RunEntry } | { failed: ChainOutcome } | { gone: true } | { noPostcode: true };
+type Checked = { market: Market | null } | { entry: RunEntry } | { failed: ChainOutcome } | { gone: true };
 
 /**
  * The market to fetch for. A Penny region is accepted only from the market list (src/fetchRegion.ts); another region there is used and
  * written to the Stores note, and the market is remembered as confirmed for the week (also when the fetch fails afterwards). `gone`: the
  * market is not in the list: recorded as the attempt with the result `unlisted`, shown as "market not found in the chain's list any more" (remove the store, add a market with "Find stores"), and not looked
- * up again today (`entry`: the same, already recorded). `noPostcode`: the label has no postcode, nothing was asked, no attempt is recorded.
+ * up again today (`entry`: the same, already recorded).
  * `failed`: the list was refused or could not be read, recorded like a failed fetch.
  */
 async function checkedMarket(
@@ -79,7 +78,6 @@ async function checkedMarket(
   d.step(store.id, "offers");
   try {
     const r = await checkRegion(chain, market, listGet(chain, get, ctx));
-    if (r.kind === "noPostcode") return { noPostcode: true };
     if (r.kind === "unknown") {
       d.confirmedRegions?.markGone(market, today);
       return { gone: true };
@@ -121,7 +119,6 @@ export async function regionStep(
     return { entry: skipped(store.name, "marketGone") };
   const checked = await checkedMarket(d, store, at.chain, at.market, get, ctx, at.today);
   if ("market" in checked || "entry" in checked) return checked;
-  if ("noPostcode" in checked) return { entry: skipped(store.name, "noPostcode") };
   const run: StoreRun = {
     ...at,
     wanted: [],

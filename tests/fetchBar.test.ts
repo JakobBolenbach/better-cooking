@@ -117,14 +117,9 @@ describe("the bar's model", () => {
       "# Stores\n\n## Penny Köln\n- Chain: penny\n- Market: 100001 · Penny, Weg 1, 50667 Köln\n- Region: 12A-03-45\n";
     expect(barModel(again, { penny: text }, "2026-12-02")).toMatchObject({ unlisted: [], missing: ["Penny Köln"] });
   });
-  it("a Penny market without a postcode in its label is named apart: not fetchable, not missing, nothing to fetch", () => {
+  it("a Penny market without a postcode in its label is an ordinary fetchable store", () => {
     const stores = "# Stores\n\n## Penny\n- Chain: penny\n- Market: 555561 · Penny, Weg 9, Köln\n- Region: 12A-03-45\n";
-    const m = barModel(stores, {}, "2026-12-02");
-    expect(m).toMatchObject({ withChain: 1, fetchable: 0, noPostcode: ["Penny"], missing: [], unlisted: [] });
-    expect(needsFetch(m)).toBe(false);
-    // with a postcode it is an ordinary fetchable store
-    const fixed = stores.replace("Weg 9, Köln", "Weg 9, 50667 Köln");
-    expect(barModel(fixed, {}, "2026-12-02")).toMatchObject({ fetchable: 1, noPostcode: [], missing: ["Penny"] });
+    expect(barModel(stores, {}, "2026-12-02")).toMatchObject({ withChain: 1, fetchable: 1, missing: ["Penny"] });
   });
   it("writes days short and the weekday in the language", () => {
     expect(shortDay("2026-11-30", "de")).toBe("30.11.");

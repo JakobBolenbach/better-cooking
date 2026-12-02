@@ -151,15 +151,10 @@ export function FetchPricesBar(p: {
           })}
         </p>
       )}
-      {model.noPostcode.length > 0 && (
-        <p class="rz-holen-zeile">{tr("fetchNoPostcodeFor", { stores: model.noPostcode.join(", ") })}</p>
-      )}
       {model.unlisted.length > 0 && (
         <p class="rz-holen-zeile">{tr("fetchUnlistedFor", { stores: model.unlisted.join(", ") })}</p>
       )}
-      {model.fetchable === 0 && model.noPostcode.length < model.withChain && (
-        <p class="rz-leise">{tr("fetchNoFetchable")}</p>
-      )}
+      {model.fetchable === 0 && <p class="rz-leise">{tr("fetchNoFetchable")}</p>}
       {state.entries && (
         <p class="rz-holen-ergebnis" role="status">
           {summarizeRun(state.entries, lang)}
