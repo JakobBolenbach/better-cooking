@@ -5,7 +5,7 @@ import { estimatedGrams } from "./pieceWeights";
 import { countUnit } from "./shopAmount";
 import type { ShopItem } from "./shopPlanTypes";
 import { baseUnit } from "./units";
-import { convertUnit, gramsToMl, isHerb, mlToGrams } from "./unitConversion";
+import { convertUnit, gramsToMl, isHerb, isSpoonUnit, mlToGrams } from "./unitConversion";
 
 type Kind = "weight" | "volume" | "count" | "other" | "none";
 const KINDS: Record<string, Kind> = { g: "weight", ml: "volume", "": "count" };
@@ -23,6 +23,8 @@ interface Converted {
   unit?: string;
   /** Native grams and millilitres are not estimates; everything converted is. */
   estimated: boolean;
+  /** Converted from a spoon or a pinch (not from a cup, ounce or the like): see settleHerbs. */
+  spoon?: true;
   /** A herb unit without a size (a sprig, a bunch, a pot, a sheet): see settleHerbs. */
   herb?: "one" | "count" | "least";
 }
@@ -42,7 +44,14 @@ function convertRow(r: ShopItem): Converted {
   }
   if (!c) return { row: r, kind, amount: r.amount, unit: r.unit, estimated: false };
   const amount = (r.amount ?? 0) * c.factor;
-  return { row: r, kind: c.unit === "g" ? "weight" : "volume", amount, unit: c.unit, estimated: true };
+  return {
+    row: r,
+    kind: c.unit === "g" ? "weight" : "volume",
+    amount,
+    unit: c.unit,
+    estimated: true,
+    ...(isSpoonUnit(r.unit) ? { spoon: true as const } : {}),
+  };
 }
 
 /** The unit all weights and volumes of one need are added in: grams when the list gives grams, else millilitres, else what was converted. */
@@ -73,9 +82,9 @@ const rounded = (it: ShopItem): ShopItem =>
  * only bunches serves with one more, unchecked pack), "1 Bund" and "2 Frühlingszwiebeln" are two needs. The sheets ("Blatt") of an
  * ingredient that is no herb (gelatine) are a count of their own in the same way: kept, added up, never displaced. For a herb of the fixed
  * list (isHerb) a sheet, like a sprig or a handful (any ingredient), is only "at least one pack": it gives way to a bunch or pot and to
- * a firm amount (a herb: grams or millilitres as written; any other ingredient: any amount, spoons included), and without one it stays one
- * need (sheets as a count, else a sprig). Spoons and the like of a herb are covered by a bunch, pot, sheet or sprig that is bought
- * anyway; for any other ingredient they add up as usual.
+ * a firm amount (a herb: grams or millilitres as written, and cups, ounces, pounds and fluid ounces converted to them; any other ingredient:
+ * any amount, spoons included), and without one it stays one need (sheets as a count, else a sprig). Only the spoons and pinches (EL, TL,
+ * Prise) of a herb are covered by a bunch, pot, sheet or sprig that is bought anyway; for any other ingredient they add up as usual.
  */
 function settleHerbs(all: Converted[]): Converted[] {
   const out = new Map<Converted, Converted>();
@@ -88,7 +97,8 @@ function settleHerbs(all: Converted[]): Converted[] {
     const herbKey = isHerb(group[0]?.row.key ?? "");
     const sheets = herbKey ? [] : herbs.filter((c) => c.herb === "least");
     const weak = herbs.filter((c) => c.herb !== "count" && !sheets.includes(c));
-    const firm = rest.some((c) => c.amount !== undefined && !c.estimated);
+    // Only a spoon or a pinch is a small amount; a converted cup, ounce, pound or fluid ounce is a firm amount of the herb.
+    const firm = rest.some((c) => c.amount !== undefined && !c.spoon);
     const spoons = herbKey;
     const weakGone = counts.length > 0 || (spoons ? firm : rest.some((c) => c.amount !== undefined));
     const keep = weakGone
@@ -97,7 +107,7 @@ function settleHerbs(all: Converted[]): Converted[] {
         ? weak.filter((c) => c.herb === "least")
         : weak;
     const bought = counts.length > 0 || keep.length > 0;
-    for (const c of rest) if (!(spoons && !firm && bought && c.estimated)) out.set(c, c);
+    for (const c of rest) if (!(spoons && !firm && bought && c.spoon)) out.set(c, c);
     const sum = (list: Converted[]) => ({ ...list[0], amount: list.reduce((n, c) => n + (c.amount ?? 0), 0) });
     if (counts.length) out.set(counts[0], sum(counts));
     if (sheets.length) out.set(sheets[0], sum(sheets));

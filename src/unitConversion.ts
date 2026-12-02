@@ -108,6 +108,13 @@ const PIECE_UNITS: { units: string[]; stems: string[]; unit: "g" | "ml"; size: n
 export const isSizedPieceUnit = (unit?: string): boolean =>
   !!unit && PIECE_UNITS.some((e) => e.units.includes(lookup(unit)));
 
+/** Spoons and pinches: the units of a small seasoning amount that a herb bought anyway covers (see settleHerbs in src/shopBundle.ts). Cups, ounces and the like are not. */
+const SPOONS = new Set([
+  ...["el", "esslöffel", "tbsp", "tablespoon", "tl", "teelöffel", "tsp", "teaspoon"],
+  ...["prise", "messerspitze", "msp", "pinch"],
+]);
+export const isSpoonUnit = (unit?: string): boolean => !!unit && SPOONS.has(lookup(unit));
+
 /** The ingredient (its ingredientKey) is a herb of the fixed list: the word itself, not a part of another word ("dillgurke"). */
 export const isHerb = (key: string): boolean => {
   const have = words(key);

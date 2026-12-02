@@ -88,19 +88,32 @@ function inHerbPack(item: PriceWish, pack: { unit?: string; loose?: boolean }): 
 
 /**
  * A need in bunches, pots or sheets against a pack that does not count in them: "3 Bund" are three packs of any size, a number of sheets
- * is at least one pack (a pack in sheets is priced exactly before, see priceNeed). Null for any other unit or for loose goods.
+ * is at least one pack (a pack in sheets is priced exactly before, see priceNeed). Both are unchecked, except bunches or pots against a
+ * row in bunches or pots. Null for any other unit or for loose goods.
  */
-function inPacks(item: PriceWish, row: PriceRow, loose: boolean): PricedNeed | null {
+function inPacks(item: PriceWish, row: PriceRow, pack: { unit?: string; loose?: boolean }): PricedNeed | null {
   const c = convertUnit(item.unit, item.key);
-  if (loose || !c || !("pack" in c) || item.amount === undefined) return null;
+  if (pack.loose || !c || !("pack" in c) || item.amount === undefined) return null;
   const packs = c.pack === "count" ? Math.max(1, Math.ceil(item.amount - 1e-9)) : 1;
-  return { price: cents(packs * row.price), packs, ...(c.pack === "least" ? { unchecked: true as const } : {}) };
+  // A count of bunches or pots is checkable only against a row in bunches or pots; a pack of another unit (10 g) has an unknown size.
+  const packUnit = convertUnit(pack.unit, item.key);
+  const own = c.pack === "count" && !!packUnit && "pack" in packUnit;
+  return { price: cents(packs * row.price), packs, ...(own ? {} : { unchecked: true as const }) };
 }
 
-/** A need in sheets against a pack counted in pieces ("6 Stück"): its pieces are sheets, so "12 Blatt" take two of them. */
+/** A need in sheets (of an ingredient that is no herb) against a pack counted in pieces ("6 Stück"): its pieces are sheets, so "12 Blatt" take two of them. */
 function inSheets(item: PriceWish, priced: PackPrice): PricedNeed | null {
   const c = convertUnit(item.unit, item.key);
-  if (!c || !("pack" in c) || c.pack !== "least" || item.amount === undefined || priced.loose || priced.unit)
+  // The leaves of a herb are no countable sheets: a pot sold "je Stück" holds them all, so a herb takes the unchecked pack.
+  if (
+    isHerb(item.key) ||
+    !c ||
+    !("pack" in c) ||
+    c.pack !== "least" ||
+    item.amount === undefined ||
+    priced.loose ||
+    priced.unit
+  )
     return null;
   const r = priceIn(priced, { amount: item.amount });
   return r === null ? null : { ...r, packs: packsNeeded(priced, { amount: item.amount }) ?? undefined };
@@ -135,7 +148,7 @@ export function priceNeed(row: PriceRow, item: PriceWish, estimate = false, unch
   }
   const sheets = inSheets(item, priced);
   if (sheets) return sheets;
-  const packs = inPacks(item, row, !!pack.loose);
+  const packs = inPacks(item, row, pack);
   if (packs && !packs.unchecked) return packs;
   // Only after the checked rows of the store (the first pass of usablePrices): a pack of unknown size never beats an exact row.
   if (!estimate) return null;
@@ -150,9 +163,9 @@ export function priceNeed(row: PriceRow, item: PriceWish, estimate = false, unch
   return est;
 }
 
-/** A price that rests on one pack of unknown size (sheets against a pack without pieces, a herb amount against a pot), or null. */
+/** A price that rests on one pack of unknown size (sheets against a pack without pieces, leaves of a herb, bunches against a sized pack, a herb amount against a pot), or null. */
 function uncheckedPrice(item: PriceWish, row: PriceRow, pack: { unit?: string; loose?: boolean }): PricedNeed | null {
-  const packs = inPacks(item, row, !!pack.loose);
+  const packs = inPacks(item, row, pack);
   if (packs?.unchecked) return packs;
   return inHerbPack(item, pack) ? { price: cents(row.price), packs: 1, unchecked: true } : null;
 }
