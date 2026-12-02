@@ -35,6 +35,8 @@ export interface RunRequest {
    * button that names the size; a run without it (the button "Fetch prices", an automatic fetch) never touches those stores.
    */
   large?: boolean;
+  /** An automatic try (the user opened the shopping plan): only the stores that may be asked, the smaller regular budget, no summary line for the others. */
+  auto?: boolean;
 }
 
 /** What the page "Shopping plan" and the page "Stores & prices" get to fetch prices. */
@@ -48,7 +50,16 @@ export interface PricesApi {
   cancel(): void;
   /** The first-run notice of this device was confirmed. */
   confirmed(): boolean;
-  confirm(): void;
+  /** Confirms the notice on this device; `auto` is the box "fetch automatically when I open the plan" (the switch of this device). */
+  confirm(auto?: boolean): void;
+  /** The automatic fetch is on for this device (confirmed, and the switch is on). */
+  autoOn(): boolean;
+  /** The switch as this device stored it: true or false when the user chose, undefined when nothing was chosen yet. */
+  autoStored(): boolean | undefined;
+  /** The switch of this device; turning it on needs the confirmation. */
+  setAuto(on: boolean): void;
+  /** The user opened the shopping plan: an automatic try, when the rules in src/fetchAuto.ts allow one. Never throws, never starts a second run. */
+  auto(): Promise<void>;
   /** The chains of the stores of this Stores note that a run would ask. */
   chainsInUse(storesText: string): ChainInUse[];
 }

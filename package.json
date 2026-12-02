@@ -32,7 +32,8 @@
     "version:beta": "node scripts/release-manifest.mjs beta",
     "e2e:fetch": "node dev/e2e/fetchReal.mjs",
     "e2e:find": "node dev/e2e/findReal.mjs",
-    "e2e:lidl": "node dev/e2e/lidlReal.mjs"
+    "e2e:lidl": "node dev/e2e/lidlReal.mjs",
+    "e2e:auto": "node dev/e2e/autoReal.mjs"
   },
   "dependencies": {
     "minisearch": "7.2.0",

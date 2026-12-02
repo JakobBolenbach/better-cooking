@@ -48,6 +48,10 @@ const prices: PricesApi = {
   confirmed: () => true,
   confirm: () => undefined,
   chainsInUse: () => [],
+  autoOn: () => false,
+  autoStored: () => undefined,
+  setAuto: () => undefined,
+  auto: () => Promise.resolve(),
 };
 
 let text = "";

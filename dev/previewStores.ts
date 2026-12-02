@@ -10,12 +10,20 @@ import { storeId } from "../src/storesNote";
 import type { StoresResult } from "../src/ui/storesUi";
 
 /** `noKm`: the example without distances (the plan then ranks by prices and per-store cost). */
-export function previewStores(lang: NoteLang, empty: boolean, render: () => void, noKm = false, lidl = false) {
+export function previewStores(
+  lang: NoteLang,
+  empty: boolean,
+  render: () => void,
+  noKm = false,
+  lidl = false,
+  states = false,
+) {
   const example = lang === "de" ? fixture.stores : fixture.storesEn;
   let text = empty ? "" : noKm ? example.replace(/^- (Distance|Entfernung):.*\n/gm, "") : example;
   // ?lidl=1: a Lidl store with its offer region (the Lidl flyer button of the bar).
   if (lidl)
     text += `${text.endsWith("\n") ? "" : "\n"}\n## Lidl Musterstadt\n- Chain: lidl\n- Market: DE90001 · Lidl, Maggistr. 20, 12345 Musterstadt\n- Region: 5\n`;
+  if (states && !empty) text += MARKET_STATES;
   return {
     text: () => text,
     edit: (e: StoresEdit): Promise<StoresResult> => {
@@ -64,5 +72,26 @@ export function lidlReadNote(lang: NoteLang): Record<string, string> {
       "Store",
       lang === "de" ? "de" : "en",
     ),
+  };
+}
+
+/** ?markt=1: two Penny stores (one market that is not in the list any more, one that is) and a paused Aldi, to see the bar's lines. */
+const MARKET_STATES =
+  "\n## Penny Köln\n- Chain: penny\n- Market: 555555 · Penny, Weg 9, 50667 Köln\n- Region: 12A-03-45\n" +
+  "\n## Penny Nord\n- Chain: penny\n- Market: 555556 · Penny, Weg 7\n- Region: 12A-03-45\n";
+
+/** The notes that go with ?markt=1: Penny Köln has the attempt `unlisted`, Aldi was refused the day before (the automatic fetch is paused). */
+export function marketStateCatalogs(today: string): Record<string, string> {
+  const day = addDays(today, -1);
+  const note = (name: string, header: object): string =>
+    formatCatalog({ header: { sources: [], misses: [], ...header } as never, offers: [], regular: [] }, name, "en");
+  return {
+    [storeId("Penny Köln")]: note("Penny Köln", {
+      chain: "penny",
+      market: "555555",
+      region: "12A-03-45",
+      attempt: { day, result: "unlisted" },
+    }),
+    aldi: note("Aldi", { chain: "aldi-nord", attempt: { day, result: "blocked" } }),
   };
 }

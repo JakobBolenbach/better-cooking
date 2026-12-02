@@ -278,6 +278,8 @@ export interface ChainSource {
   large?: { mb: number };
   /** Markets for a postcode or town; only called on the user's "Find stores". Throws `FetchFailure`, or `PageChanged` when the list has not the expected shape (an empty result is only for a query that fits no market). */
   findMarkets?(query: { zip?: string; town?: string }, get: Get): Promise<MarketSearch>;
+  /** One market of the chain's whole list by its id, wherever it is (no postcode filter, no cut to a few); undefined when the list lacks it. Same failures as `findMarkets`. */
+  findMarketById?(id: string, get: Get): Promise<Market | undefined>;
   /** The current offers (and next week's preview where the chain publishes one). */
   fetchOffers(market: Market | null, get: Get, today: string, extras?: OfferExtras): Promise<ChainOutcome>;
   /** Regular prices for list items; absent for chains that publish none. */
