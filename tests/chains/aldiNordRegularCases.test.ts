@@ -27,7 +27,7 @@ describe("fetchAldiRegular, pages that do not fit or cannot be read", () => {
     });
     const out = await fetchAldiRegular([item("Zwiebeln")], get, TODAY);
     expect(out.status).toBe("ok");
-    expect(out.misses).toEqual(["zwiebeln"]);
+    expect(out.misses).toEqual([]); // a read page that does not fit, with nothing else fitting: possible drift, so no miss
     expect(out.note).toBeUndefined();
   });
 
@@ -159,7 +159,21 @@ describe("fetchAldiRegular, pages that do not fit or cannot be read", () => {
     const out = await fetchAldiRegular([item("Butter", { pages: ["/produkt/butter-21.html"] })], get, TODAY);
     expect(out.status).toBe("ok");
     expect(out.gone).toBeUndefined();
-    expect(out.misses).toEqual(["butter"]);
+    expect(out.misses).toEqual([]);
+  });
+
+  it("keeps rows and writes no misses when stored and search pages parse but none fits any item", async () => {
+    const foreign = (id: string) => productPage({ id, name: "Paprika", price: 2 });
+    const { get } = fakeGet({
+      [SITEMAP_PATH]: SITE,
+      "/produkt/butter-21.html": foreign("21"),
+      "/produkt/bio-butter-22.html": foreign("22"),
+      "/produkt/irische-butter-23.html": foreign("23"),
+    });
+    const out = await fetchAldiRegular([item("Butter", { pages: ["/produkt/butter-21.html"] })], get, TODAY);
+    expect(out.status).toBe("ok");
+    expect(out.gone).toBeUndefined();
+    expect(out.misses).toEqual([]);
   });
 
   it("reports a stored page whose title changed as gone when another page of the run fit", async () => {
@@ -287,8 +301,37 @@ describe("fetchAldiRegular, pages that do not fit or cannot be read", () => {
     const { get } = fakeGet({ [SITEMAP_PATH]: SITE, [page]: "<html></html>" });
     const out = await fetchAldiRegular([item("Schokolade", { pages: [page] })], get, TODAY);
     expect(out.status).toBe("ok");
-    expect(out.gone).toEqual([page]);
-    expect(out.misses).toEqual(["schokolade"]);
+    // Nothing in the run was read, so the empty page is no proof: the row stays and no miss is set.
+    expect(out.gone).toBeUndefined();
+    expect(out.misses).toEqual([]);
+  });
+
+  it("keeps rows and sets no miss for stored 200-empty pages of two items when no page was read", async () => {
+    const a = "/produkt/butter-21.html";
+    const b = "/produkt/zwiebeln-rot-11.html";
+    const { get } = fakeGet({ [SITEMAP_PATH]: SITE, [a]: "<html></html>", [b]: "<html></html>" });
+    const out = await fetchAldiRegular([item("Butter", { pages: [a] }), item("Zwiebeln", { pages: [b] })], get, TODAY);
+    expect(out.gone).toBeUndefined();
+    expect(out.misses).toEqual([]);
+  });
+
+  it("keeps rows of 200-empty stored pages on a partial run without any page read", async () => {
+    const a = "/produkt/butter-21.html";
+    const { get } = fakeGet({
+      [SITEMAP_PATH]: SITE,
+      [a]: "<html></html>",
+      "/produkt/zwiebeln-rot-11.html": new FetchFailure("limit", "byte budget spent"),
+    });
+    const out = await fetchAldiRegular([item("Butter", { pages: [a] }), item("Zwiebeln")], get, TODAY);
+    expect(out.status).toBe("partial");
+    expect(out.gone).toBeUndefined();
+    expect(out.misses ?? []).not.toContain("butter");
+  });
+
+  it("is not changed when the only sitemap candidate is a 200-empty page (a delisted product)", async () => {
+    const { get } = fakeGet({ [SITEMAP_PATH]: SITE, "/produkt/zwiebeln-rot-11.html": "<html></html>" });
+    const out = await fetchAldiRegular([item("Zwiebeln")], get, TODAY);
+    expect(out.status).toBe("ok");
   });
 
   it("does not pause the run for stored 200-empty pages; only unreadable search pages mean changed", async () => {
