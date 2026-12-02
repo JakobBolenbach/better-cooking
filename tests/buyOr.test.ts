@@ -121,6 +121,12 @@ describe("an alternative marker without a comma", () => {
     );
     expect(alternativesOf("Walnusskerne ersatzweise Haselnusskerne")).toEqual(["ersatzweise Haselnusskerne"]);
   });
+  it("takes a joining word before the marker with it", () => {
+    expect(buyNames("Butter oder alternativ Margarine")).toEqual(["Butter", "Margarine"]);
+    expect(sameIngredient("Butter oder alternativ Margarine", "Butter")).toBe(true);
+    expect(buyNames("Salz und wahlweise Pfeffer")).toEqual(["Salz", "Pfeffer"]);
+    expect(buyNames("butter or alternatively margarine")).toEqual(["butter", "margarine"]);
+  });
   it("keeps a line without a marker and a marker at the start of a bracket", () => {
     expect(buyNames("Walnusskerne")).toEqual(["Walnusskerne"]);
     expect(buyNames("Walnusskerne (wahlweise Pinienkerne)")).toEqual(["Walnusskerne", "Pinienkerne"]);

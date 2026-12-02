@@ -56,7 +56,11 @@ export function split(name: string): { main: string; tail: string; alternatives:
     return " ";
   });
   // "Walnusskerne ersatzweise Haselnusskerne" works like "Walnusskerne, ersatzweise Haselnusskerne": the marker word starts a part of its own.
-  noBrackets = noBrackets.replace(new RegExp(`([^,;\\s])\\s+(?=${markerWords(ALTERNATIVE_WORDS)})`, "giu"), "$1, ");
+  // A joining word before the marker goes with it ("Butter oder alternativ Margarine" is "Butter, alternativ Margarine").
+  noBrackets = noBrackets.replace(
+    new RegExp(`([^,;\\s])\\s+(?:(?:oder|und|bzw\\.?|or|and)\\s+)?(?=${markerWords(ALTERNATIVE_WORDS)})`, "giu"),
+    "$1, ",
+  );
   // A comma inside a number ("3,5 %") is not a comma tail; every other comma starts a part of its own.
   const i = noBrackets.search(/,(?!\d)/);
   // After a part that offers something else, the comma parts that follow belong to it: "Nudeln, z. B. Penne, Fusilli" has two examples.
