@@ -100,7 +100,7 @@ export function FetchPricesBar(p: {
   const today = todayIso();
   const model = useMemo(() => barModel(p.stores, p.catalogs ?? {}, today), [p.stores, p.catalogs, today]);
   const [asking, setAsking] = useState<{ force: boolean } | null>(null);
-  const [askingLarge, setAskingLarge] = useState(false);
+  const [askingLarge, setAskingLarge] = useState<{ force: boolean } | null>(null);
   const lang = language();
   const start = (force: boolean) => {
     setAsking(null);
@@ -113,8 +113,12 @@ export function FetchPricesBar(p: {
     return (
       <LargeNotice
         large={model.large}
-        onYes={() => (setAskingLarge(false), void api.run({ large: true }))}
-        onNo={() => setAskingLarge(false)}
+        mobile={api.mobile}
+        onYes={() => (
+          setAskingLarge(null),
+          void api.run({ large: true, ...(askingLarge.force ? { force: true } : {}) })
+        )}
+        onNo={() => setAskingLarge(null)}
       />
     );
   if (asking)
@@ -172,7 +176,9 @@ export function FetchPricesBar(p: {
           </details>
         </div>
       )}
-      {model.large && <LargeLine large={model.large} disabled={p.locked} onTap={() => setAskingLarge(true)} />}
+      {model.large && (
+        <LargeLine large={model.large} disabled={p.locked} onTap={(force) => setAskingLarge({ force })} />
+      )}
     </section>
   );
 }

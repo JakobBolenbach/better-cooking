@@ -38,10 +38,22 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
   fetchLargeButton: "Fetch the Lidl flyer (about {mb} MB)",
   fetchLargeTitle: "Download the Lidl flyer?",
   fetchLargeText:
-    "The flyer is a PDF of about {mb} MB. Better Cooking downloads it, reads the offers and throws the file away at once; it is not stored anywhere. It is downloaded only once per week and region, unless you fetch again. Best on Wi-Fi: on mobile data this can use a lot of data, and Cancel only stops the waiting, the transfer may finish in the background.",
+    'The flyer is a PDF of about {mb} MB. Better Cooking downloads it, reads the offers and throws the file away at once; it is not stored anywhere. It is downloaded only once per week and region, unless you tap "Read the flyer again". Best on Wi-Fi: on mobile data this can use a lot of data, and Cancel only stops the waiting, the transfer may finish in the background.',
   fetchLargeSent:
     "Only the addresses of the pages are sent, with the flyer id and the offer region of your store (derived from its town), no cookies and nothing else about you. Lidl hides the download button in its flyer viewer; the address of the file is public all the same.",
   fetchLargeYes: "Yes, download the flyer",
+  fetchLargeAgain: "Read the flyer again (about {mb} MB)",
+  fetchLargeAgainHint: "The flyer of this week was read already. Reading it again downloads it anew.",
+  fetchLargeMobile:
+    "On a phone a file of this size needs a lot of memory, and Obsidian may close while it is read. Use Wi-Fi and close other apps first.",
+  fetchLargeReadBefore:
+    '{name}: this week\'s flyer was read before and gave no usable offers, so it is not downloaded again on every tap. "Read the flyer again" loads it anew.',
+  fetchLargeUnusable:
+    '{name}: the flyer was read, but not enough offers could be taken from it (a flyer of another kind, or a layout that changed), so nothing was changed. "Read the flyer again" loads it anew.',
+  fetchLargeSecond:
+    "{name}: the flyer of another region was read in this run; the flyer for this store follows with the next tap.",
+  fetchLargeBusy:
+    "{name}: the earlier download is still running in the background. Wait until it has finished, then tap again.",
   fetchSummaryTitle: "Last fetch",
   fetchNone: "No prices fetched yet. One tap fetches offers and regular prices for your stores.",
   fetchStale: "Offers of {from}–{until} · new week since {day}",

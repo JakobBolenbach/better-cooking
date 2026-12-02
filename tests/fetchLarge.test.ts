@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { barModel } from "../src/fetchBar";
 import { isLarge, storesForRun } from "../src/fetchLarge";
+import type { CatalogHeader } from "../src/priceCatalogHeader";
+import { formatCatalog } from "../src/priceCatalogWrite";
 import { parseStoresNote } from "../src/storesNote";
 
 const STORES =
@@ -34,7 +36,25 @@ describe("the bar's model", () => {
       mb: 70,
       hosts: ["www.lidl.de", "endpoints.leaflets.schwarz", "assets.leaflets.schwarz"],
       due: true,
+      again: false,
     });
+  });
+  it("offers 'read again' when the note says a flyer was read or tried", () => {
+    const note = (extra: Partial<CatalogHeader>) =>
+      formatCatalog(
+        {
+          header: { chain: "lidl", market: "DE90001", sources: [], misses: [], parser: "lidl@1", ...extra },
+          offers: [],
+          regular: [],
+        },
+        "Store",
+        "en",
+      );
+    const again = (extra: Partial<CatalogHeader>) =>
+      barModel(STORES, Object.fromEntries(stores().map((s) => [s.id, note(extra)])), "2026-12-02").large?.again;
+    expect(again({})).toBe(false);
+    expect(again({ tried: "aktionsprospekt-30-11-2026-reg005@lidl@1" })).toBe(true);
+    expect(again({ flyer: "aktionsprospekt-30-11-2026-reg005" })).toBe(true);
   });
   it("has no large part without a Lidl store with a market", () => {
     expect(barModel("# Stores\n\n## Aldi\n- Chain: aldi-nord\n", {}, "2026-12-02").large).toBeUndefined();

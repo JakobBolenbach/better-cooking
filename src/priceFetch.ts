@@ -171,7 +171,14 @@ export function checkAddress(address: string, hosts: readonly string[]): URL {
 
 export function createPriceGet(
   config: PriceFetchConfig,
-  deps: { transport?: Transport; binaryTransport?: BinaryTransport; clock?: Clock; pace?: HostPace } = {},
+  deps: {
+    transport?: Transport;
+    binaryTransport?: BinaryTransport;
+    clock?: Clock;
+    pace?: HostPace;
+    /** Called with the promise that goes into the request queue, so that a test can see that it holds no answer. */
+    onQueued?: (queued: Promise<unknown>) => void;
+  } = {},
 ): PriceGet {
   const transport = deps.transport ?? obsidianTransport;
   const binaryTransport = deps.binaryTransport ?? obsidianBinaryTransport;
@@ -228,6 +235,8 @@ export function createPriceGet(
     // A request of another run (or one that a cancel stopped waiting for) may still be running to this host: wait for it, at most one timeout.
     const busy = running.get(url.hostname);
     const timeoutMs = binary ? limits.binaryTimeoutMs : limits.timeoutMs;
+    // A big file is never started on top of one that still runs (after a cancel or a timeout the transfer goes on): that would be two files of 70 MB at once.
+    if (busy && binary) return fail("busy", "an earlier download to this host is still running", address);
     if (busy) await unlessCancelled(settledOrTimeout(busy, timeoutMs, clock), address);
     ended(address);
     const wait = (lastDone.get(url.hostname) ?? -Infinity) + limits.gapMs - clock.now();
@@ -319,6 +328,7 @@ export function createPriceGet(
         () => undefined,
         () => undefined,
       );
+      deps.onQueued?.(queue);
       return run;
     };
   };
@@ -332,13 +342,14 @@ export function createPriceGet(
       } catch (e) {
         return Promise.reject(e instanceof Error ? e : new FetchFailure("refused", "address not allowed", address));
       }
-      if (files >= 1) return Promise.reject(new FetchFailure("limit", "one big file per run", address));
+      if (files >= 1) return Promise.reject(new FetchFailure("another", "one big file per run", address));
       files++;
       const run = queue.then(() => request(pool, address, {}, true));
       queue = run.then(
         () => undefined,
         () => undefined,
       );
+      deps.onQueued?.(queue);
       return run.then((res) => ({
         status: res.status,
         headers: res.headers,

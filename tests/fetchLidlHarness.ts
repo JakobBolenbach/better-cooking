@@ -1,0 +1,115 @@
+// The shared set-up of the Lidl service tests: a fake vault that records every call, a fake transport, a fake binary transport and a fake PDF reader.
+// The test file that imports it mocks "obsidian" (the mock must be in the test file itself).
+import { PriceFetcher, type FetchHost } from "../src/fetchPricesService";
+import { PriceCatalogs } from "../src/priceCatalogService";
+import type { BinaryTransport, Transport } from "../src/priceFetch";
+import type { TextItem } from "../src/chains/types";
+import { normalWeek } from "./chains/aldiNordFixtures";
+import { header, sideTile } from "./chains/lidlFixtures";
+import { flyerJson, overview, WEEK1 } from "./chains/lidlFlyerFixtures";
+import { fakeVault } from "./vaultFake";
+
+export const SLUG5 = "aktionsprospekt-30-11-2026-05-12-2026-reg005";
+export const STORES =
+  "# Stores\n\n## Aldi\n- Chain: aldi-nord\n\n## Lidl Musterstadt\n- Chain: lidl\n- Market: DE90001 · Lidl, Beispielstr. 20, 12345 Musterstadt\n- Region: 5\n";
+export const TODAY = new Date(2026, 11, 2, 9, 30);
+export const MARK = 0x5a;
+/** A page with six fresh-produce tiles (a first fetch needs at least five rows). */
+const page = (): TextItem[] => [
+  header(),
+  ...Array.from({ length: 6 }, (_, i) =>
+    sideTile(14 + (i % 3) * 150, 100 + Math.floor(i / 3) * 150, {
+      name: [`Beispiel Obst ${"abcdef"[i]}`],
+      small: ["Ursprung: Spanien", "Klasse I", "Je 1 kg"],
+      price: `${i + 1}.99*`,
+      priceDx: 60,
+    }),
+  ).flat(),
+];
+
+export function setup(
+  opts: {
+    stores?: string;
+    shopping?: string;
+    host?: Partial<FetchHost>;
+    hang?: boolean;
+    pages?: () => TextItem[][];
+    notes?: Record<string, string>;
+  } = {},
+) {
+  const v = fakeVault({ "Stores.md": opts.stores ?? STORES, ...opts.notes });
+  // every call into the vault or its adapter is recorded with its arguments
+  const calls: { name: string; args: unknown[] }[] = [];
+  type Fn = (...a: unknown[]) => unknown;
+  const wrap =
+    (name: string, fn: Fn): Fn =>
+    (...args) => {
+      calls.push({ name, args });
+      return fn(...args);
+    };
+  const vault = new Proxy(v.vault, {
+    get: (t, k) => {
+      const member: unknown = Reflect.get(t, k);
+      return typeof member === "function" ? wrap(String(k), member as Fn) : member;
+    },
+  });
+  const adapter = new Proxy(
+    {},
+    {
+      get:
+        (_, k) =>
+        (...args: unknown[]) =>
+          void calls.push({ name: `adapter.${String(k)}`, args }),
+    },
+  );
+  const lists = { settle: async () => undefined, storesPath: () => "Stores.md" };
+  const catalogs = new PriceCatalogs({
+    app: { vault: Object.assign(vault, { adapter }) } as never,
+    noteLang: () => "en",
+    lists,
+  });
+  const asked: string[] = [];
+  const downloads: string[] = [];
+  const reads: ArrayBuffer[] = [];
+  const transport: Transport = async (url) => {
+    asked.push(url);
+    const path = url.replace("https://endpoints.leaflets.schwarz", "");
+    const text = path.startsWith("/v4/overview")
+      ? overview(WEEK1)
+      : path.startsWith("/v4/flyer")
+        ? flyerJson(path.includes("region_id=5") ? SLUG5 : "aktionsprospekt-30-11-2026-05-12-2026-nat001")
+        : url.endsWith("/angebote.html")
+          ? normalWeek()
+          : "";
+    return { status: text ? 200 : 404, text, headers: {}, bytes: text.length };
+  };
+  const binaryTransport: BinaryTransport = async (url) => {
+    downloads.push(url);
+    if (opts.hang) return new Promise(() => undefined);
+    const data = new ArrayBuffer(64);
+    new Uint8Array(data).fill(MARK);
+    new Uint8Array(data).set(new TextEncoder().encode("%PDF-1.7"));
+    return { status: 200, headers: { "content-type": "application/pdf" }, data, bytes: data.byteLength };
+  };
+  const pdf = async (data: ArrayBuffer): Promise<TextItem[][]> => {
+    reads.push(data);
+    return opts.pages ? opts.pages() : [page()];
+  };
+  const states: { step: string; since?: number }[] = [];
+  const fetcher = new PriceFetcher({
+    shoppingText: async () => opts.shopping ?? "# List\n",
+    storesText: async () => v.texts.get("Stores.md") ?? "",
+    catalogs,
+    confirmation: { load: () => true, save: () => undefined },
+    now: () => TODAY,
+    transport,
+    binaryTransport,
+    pdf,
+    ...opts.host,
+  });
+  fetcher.subscribe(() => {
+    for (const s of fetcher.state().stores)
+      if (s.name === "Lidl Musterstadt") states.push({ step: s.step, since: s.since });
+  });
+  return { ...v, fetcher, asked, downloads, reads, calls, states };
+}

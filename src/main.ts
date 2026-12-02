@@ -1,6 +1,6 @@
 // Obsidian plugin "Better Cooking": its own view of the recipe folder (setting) with overview, search, recipe page,
 // cooking mode and import by link. Docs: docs/architecture.md
-import { Plugin, addIcon, getLanguage } from "obsidian";
+import { Platform, Plugin, addIcon, getLanguage } from "obsidian";
 import { ICON, ICON_SVG, BetterCookingView, VIEW_TYPE } from "./view";
 import { SelfReload } from "./development";
 import { DEFAULTS, type Settings } from "./settings";
@@ -78,6 +78,7 @@ export default class BetterCookingPlugin extends Plugin {
     editStores: (edit) => this.stores.edit(edit),
     confirmedRegions: this.regions,
     gate: this.gate,
+    mobile: Platform.isMobile,
   });
   /** "Find stores": the search of the chains' store lists, started only by the user's "Search" (ADR 0012). */
   storeFinder = new StoreFinder(undefined, this.regions, this.gate);

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { createHostPace } from "../src/hostPace";
 import { FetchFailure, type BinaryResponse } from "../src/chains/types";
 import {
   BINARY_BUDGET_BYTES,
@@ -81,11 +82,11 @@ describe("the binary path", () => {
     expect(s.stats().bytes).toBe(BINARY_MAX_RESPONSE_BYTES + 1);
   });
 
-  it("allows exactly one such file per budget: a second one is a limit", async () => {
+  it("allows exactly one such file per budget: a second one waits for the next run", async () => {
     const s = setup(() => bin(80_000_000));
     const get = s.binary();
     await get(URL1);
-    await expect(get(URL1)).rejects.toMatchObject({ kind: "limit" });
+    await expect(get(URL1)).rejects.toMatchObject({ kind: "another" });
     expect(s.calls).toHaveLength(1);
   });
 
@@ -146,28 +147,51 @@ describe("the binary path", () => {
     expect(order).toEqual(["file", "text"]);
   });
 
-  it("counts the file per run, not per call of binary(): a second binary() of the same run is a limit, also when both are asked at once", async () => {
+  it("counts the file per run, not per call of binary(): a second binary() of the same run waits for the next run, also when both are asked at once", async () => {
     const s = setup(() => bin(80_000_000));
     const [first, second, third] = await Promise.allSettled([s.binary()(URL1), s.binary()(URL1), s.binary()(URL1)]);
     expect(first.status).toBe("fulfilled");
-    expect(second).toMatchObject({ status: "rejected", reason: { kind: "limit" } });
-    expect(third).toMatchObject({ status: "rejected", reason: { kind: "limit" } });
+    expect(second).toMatchObject({ status: "rejected", reason: { kind: "another" } });
+    expect(third).toMatchObject({ status: "rejected", reason: { kind: "another" } });
     expect(s.calls).toHaveLength(1);
   });
 
-  it("does not keep the body after the answer: the queue holds the end of a request, not its value", async () => {
-    const s = setup(() => bin(64));
-    let data: ArrayBuffer | undefined = (await s.binary()(URL1)).data;
-    const WeakRefOf = (globalThis as unknown as { WeakRef: new (o: object) => { deref(): object | undefined } })
-      .WeakRef;
-    const ref = new WeakRefOf(data);
-    data = undefined;
-    for (let i = 0; i < 20 && ref.deref(); i++) {
-      await new Promise((r) => setTimeout(r, 0));
-      (globalThis as { gc?: () => void }).gc?.();
-    }
-    // Without a gc hook the check is only a smoke test of the call; with `node --expose-gc` the buffer must be collected.
-    if ((globalThis as { gc?: () => void }).gc) expect(ref.deref()).toBeUndefined();
+  it("does not keep the body after the answer: what goes into the request queue resolves to nothing, for the file and for a page", async () => {
+    const queued: Promise<unknown>[] = [];
+    const get = createPriceGet(
+      { hosts: HOSTS, maxBytes: 1000 },
+      {
+        binaryTransport: async () => bin(64),
+        transport: async () => ({ status: 200, text: "ok", headers: {}, bytes: 2 }),
+        clock: clockWith().clock,
+        onQueued: (p) => void queued.push(p),
+      },
+    );
+    await get.binary()(URL1);
+    await get.get("https://www.lidl.de/x");
+    expect(queued).toHaveLength(2);
+    expect(await Promise.all(queued)).toEqual([undefined, undefined]);
+  });
+
+  it("starts no second file while an earlier transfer still runs in the background (after a cancel or the timeout), and says so", async () => {
+    const pace = createHostPace();
+    const calls: string[] = [];
+    const hang: BinaryTransport = async (url) => {
+      calls.push(url);
+      return new Promise<BinaryResponse>(() => undefined);
+    };
+    const make = () =>
+      createPriceGet({ hosts: HOSTS, maxBytes: 1000 }, { binaryTransport: hang, clock: clockWith().clock, pace });
+    const first = make();
+    const done = first
+      .binary()(URL1)
+      .catch((e: unknown) => e);
+    await new Promise((r) => setTimeout(r, 0));
+    first.cancel();
+    expect(await done).toMatchObject({ kind: "cancelled" });
+    // the next run (a new `PriceGet`, the same pace) is not made to wait and does not download on top
+    await expect(make().binary()(URL1)).rejects.toMatchObject({ kind: "busy" });
+    expect(calls).toHaveLength(1);
   });
 
   it("sees a challenge page with status 200 as a refusal and never asks that host again", async () => {

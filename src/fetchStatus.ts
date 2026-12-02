@@ -69,13 +69,19 @@ export function countCheck(count: number, baseline: number | undefined): ChainOu
   return count >= baseline * BASELINE_SHARE ? null : "changed";
 }
 
-const FAILED: Record<FailKind, { status: ChainStatus; note: string }> = {
+const FAILED: Record<FailKind, { status: ChainStatus; note: string; docState?: ChainOutcome["docState"] }> = {
   blocked: { status: "blocked", note: "The site refused the request." },
   offline: { status: "offline", note: "No connection or no usable answer." },
   timeout: { status: "offline", note: "The site did not answer in time." },
   tooLarge: { status: "changed", note: "An answer was larger than the size cap and was discarded." },
   limit: { status: "partial", note: "The limit of requests or bytes for this run was reached." },
   cancelled: { status: "partial", note: "Cancelled." },
+  busy: { status: "partial", note: "An earlier download is still running in the background.", docState: "busy" },
+  another: {
+    status: "partial",
+    note: "Another file was read in this run; this one follows with the next tap.",
+    docState: "second",
+  },
   refused: { status: "error", note: "An address was not allowed." },
 };
 
@@ -87,7 +93,7 @@ export const gaveRows = (o: ChainOutcome | undefined): o is ChainOutcome =>
 export function failedOutcome(error: unknown, urls: string[]): ChainOutcome {
   if (error instanceof FetchFailure) {
     const f = FAILED[error.kind];
-    return { status: f.status, products: [], urls, note: f.note };
+    return { status: f.status, products: [], urls, note: f.note, ...(f.docState ? { docState: f.docState } : {}) };
   }
   if (error instanceof PageChanged) return { status: "changed", products: [], urls, note: error.message };
   return { status: "error", products: [], urls, note: "Unexpected error while reading the page." };
@@ -104,6 +110,8 @@ export interface RunEntry {
   keptDay?: string;
   /** Rows of the source that were read but not kept (Lidl's flyer); the line says how many. */
   dropped?: number;
+  /** A big document (Lidl's flyer) gave no rows, and why; the line says what happened and what to do (`fetchLarge*`), instead of "page changed" or "not everything was read". */
+  flyer?: "readBefore" | "second" | "busy" | "unusable";
   /** The store was not fetched: its chain is not built (`unavailable`), it has no market yet, its market is not in the chain's list any more, the note in the way is not ours, or the run was cancelled before it. */
   skipped?: "unavailable" | "noMarket" | "marketGone" | "foreign" | "cancelled";
 }
@@ -131,6 +139,15 @@ export function entryText(e: RunEntry, lang: Lang): string {
       cancelled: "fetchCancelled",
     } as const;
     return trIn(lang, key[e.skipped], { name });
+  }
+  if (e.flyer) {
+    const key = {
+      readBefore: "fetchLargeReadBefore",
+      second: "fetchLargeSecond",
+      busy: "fetchLargeBusy",
+      unusable: "fetchLargeUnusable",
+    } as const;
+    return trIn(lang, key[e.flyer], { name });
   }
   switch (e.outcome.status) {
     case "ok":

@@ -6,6 +6,9 @@ import { h, render } from "preact";
 import type { FetchState, PricesApi } from "../src/fetchProgress";
 import { setLanguage } from "../src/i18n";
 import { FetchPricesBar } from "../src/ui/fetchPricesBar";
+import type { CatalogHeader } from "../src/priceCatalogHeader";
+import { formatCatalog } from "../src/priceCatalogWrite";
+import { parseStoresNote } from "../src/storesNote";
 import { useGuide } from "./setupHarness";
 
 const g = useGuide();
@@ -177,6 +180,66 @@ regular: 0
       const a = api();
       mount(a, LIDL);
       expect(button("Lidl-Prospekt holen (ca. 70 MB)")).toBeTruthy();
+    });
+    describe("reading it again", () => {
+      const note = (extra: Partial<CatalogHeader>) =>
+        formatCatalog(
+          {
+            header: {
+              chain: "lidl",
+              market: "DE90001",
+              region: "5",
+              sources: [],
+              misses: [],
+              parser: "lidl@1",
+              ...extra,
+            },
+            offers: [],
+            regular: [],
+          },
+          "Store",
+          "en",
+        );
+      const AGAIN = "Read the flyer again (about 70 MB)";
+      const mountWith = (a: Fake, extra: Partial<CatalogHeader>) => {
+        const ids = parseStoresNote(LIDL).stores.map((x) => x.id);
+        mount(a, LIDL, Object.fromEntries(ids.map((id) => [id, note(extra)])));
+      };
+      it("is not offered before a flyer was read", () => {
+        mount(api(), LIDL);
+        expect(button(AGAIN)).toBeUndefined();
+      });
+      it("is offered once a flyer was read or tried, asks the same question with the size, and runs with `large` and `force`", () => {
+        const a = api();
+        mountWith(a, { tried: "aktionsprospekt-30-11-2026-reg005@lidl@1" });
+        click(button(AGAIN));
+        expect(a.run).not.toHaveBeenCalled();
+        expect(g.root.textContent).toContain("about 70 MB");
+        click(button("Yes, download the flyer (70 MB)"));
+        expect(a.run).toHaveBeenCalledWith({ large: true, force: true });
+      });
+      it("the first button still runs without `force`, also when a flyer was read", () => {
+        const a = api();
+        mountWith(a, { flyer: "aktionsprospekt-30-11-2026-reg005" });
+        click(button("Fetch the Lidl flyer (about 70 MB)"));
+        click(button("Yes, download the flyer (70 MB)"));
+        expect(a.run).toHaveBeenCalledWith({ large: true });
+      });
+      it("is in German too", () => {
+        setLanguage("de");
+        mountWith(api(), { tried: "aktionsprospekt-30-11-2026-reg005@lidl@1" });
+        expect(button("Prospekt neu laden (ca. 70 MB)")).toBeTruthy();
+      });
+    });
+    it("names the memory use on a phone in the question, and not on a computer", () => {
+      const phone = { ...api().api, mobile: true } as PricesApi;
+      void act(() => render(h(FetchPricesBar, { api: phone, stores: LIDL, catalogs: {} }), g.root));
+      click(button("Fetch the Lidl flyer (about 70 MB)"));
+      expect(g.root.textContent).toContain("needs a lot of memory");
+      void act(() => render(null, g.root));
+      mount(api(), LIDL);
+      click(button("Fetch the Lidl flyer (about 70 MB)"));
+      expect(g.root.textContent).not.toContain("needs a lot of memory");
     });
   });
 });

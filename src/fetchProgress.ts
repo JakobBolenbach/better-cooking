@@ -43,6 +43,8 @@ export interface PricesApi {
   /** Calls back after every change of the state; returns the way to stop. */
   subscribe(listener: () => void): () => void;
   run(request?: RunRequest): Promise<void>;
+  /** The device is a phone or tablet; the question before a big download says what that costs in memory. */
+  readonly mobile?: boolean;
   cancel(): void;
   /** The first-run notice of this device was confirmed. */
   confirmed(): boolean;

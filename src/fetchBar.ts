@@ -32,6 +32,8 @@ export interface LargeModel {
   mb: number;
   hosts: string[];
   due: boolean;
+  /** A flyer was read for one of the stores (its id or the attempt is in the note): "read again" is offered, which downloads it anew. */
+  again: boolean;
 }
 
 /** The bar's model for a Stores note and the texts of the prices notes (store id to text). */
@@ -51,9 +53,16 @@ export function barModel(storesText: string, catalogs: Record<string, string | u
     const text = catalogs[s.id];
     if (t.chain.large) {
       const head = text?.trim() ? parseCatalog(text) : undefined;
-      const big = (model.large ??= { names: [], mb: t.chain.large.mb, hosts: [...t.chain.hosts], due: false });
+      const big = (model.large ??= {
+        names: [],
+        mb: t.chain.large.mb,
+        hosts: [...t.chain.hosts],
+        due: false,
+        again: false,
+      });
       big.names.push(s.name);
       if (!head?.ok || !offersFresh(head.catalog.header, today)) big.due = true;
+      if (head?.ok && (head.catalog.header.flyer || head.catalog.header.tried)) big.again = true;
       continue;
     }
     model.fetchable++;

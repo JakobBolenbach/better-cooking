@@ -118,7 +118,7 @@ describe("fetchLidlOffers", () => {
     });
     expect(again.downloads).toEqual([]);
     expect(out).toMatchObject({ status: "partial", products: [] });
-    expect(out.note).toContain("fetch again");
+    expect(out.note).toContain("read the flyer again");
     // another parser version tries again, and so does a forced fetch (it passes no `known`)
     const next = setup();
     await fetchLidlOffers(MARKET, next.fake.get, TODAY, { ...next.extras, known: { tried: `${SLUG5}@lidl@0` } });

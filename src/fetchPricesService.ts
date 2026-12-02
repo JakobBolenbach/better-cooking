@@ -52,6 +52,8 @@ export interface FetchHost {
   pdf?: PdfReader;
   /** Shared with the store search: only one of the two sends requests at a time. */
   gate?: RequestGate;
+  /** The device is a phone or tablet (Platform.isMobile): the question before the Lidl flyer adds a word about memory. */
+  mobile?: boolean;
 }
 
 const pad = (n: number): string => String(n).padStart(2, "0");
@@ -96,6 +98,10 @@ export class PriceFetcher implements PricesApi {
 
   constructor(private host: FetchHost) {
     this.gate = host.gate ?? new RequestGate();
+  }
+
+  get mobile(): boolean {
+    return this.host.mobile === true;
   }
 
   state(): FetchState {

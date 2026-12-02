@@ -149,6 +149,8 @@ export interface ChainOutcome {
   tried?: string;
   /** Offers: the document is the one the note holds already; nothing was downloaded, `products` is empty and the stored offers stay (their fetch time moves on). */
   same?: boolean;
+  /** Offers, for the summary line: why a big document was not read (Lidl): `readBefore` (read and not accepted earlier this week), `second` (the run reads one file and another store's file came first), `busy` (the earlier download still runs). */
+  docState?: "readBefore" | "second" | "busy";
 }
 
 /** What `get` hands back: the answer of an accepted request. */
@@ -235,6 +237,10 @@ export type FailKind =
   /** The run's request, product page or byte budget is spent. */
   | "limit"
   | "cancelled"
+  /** Another big download to the same host is still running in the background (after a cancel or a timeout); none is started on top of it. */
+  | "busy"
+  /** The run has read its one big file already; this one waits for the next tap. */
+  | "another"
   /** The address is not allowed (host not on the chain's list, not public, not https). A bug in a chain module. */
   | "refused";
 

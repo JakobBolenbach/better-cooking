@@ -1,7 +1,8 @@
 // Lidl, which flyer (issue #238, ADR 0012 "fetched prices"): the overview JSON lists the flyers (`/v4/overview`), each with its offer days and the
 // regions it is for (`offer_region` codes, or `national` code 0); the flyer JSON (`/v4/flyer`) names the PDF. Only the weekly "Aktionsprospekt" of the
 // current week is used, the one for the store's offer region, else the national one. The slug is the flyer's id (the note remembers it). The
-// addresses of the flyer JSON and the PDF are built from fixed hosts and paths; nothing of the answers is followed as an address. Pure. Tests:
+// address of the flyer JSON is built from fixed hosts and a path with the checked slug. The address of the PDF is taken from the flyer JSON (`pdfUrl`) and is
+// accepted only when it matches `https://assets.leaflets.schwarz/leaflets/pdfs/<path>.pdf` and contains no ".."; the transport checks the host again. Pure. Tests:
 // tests/chains/lidlFlyer.test.ts.
 
 import { asRecord, isoDay } from "./common";

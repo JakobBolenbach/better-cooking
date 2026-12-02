@@ -21,7 +21,12 @@ export function Elapsed({ since }: { since: number | undefined }) {
 export const timed = (s: StoreProgress): boolean => s.step === "flyer" || s.step === "reading";
 
 /** The line and the button below the normal buttons. */
-export function LargeLine(p: { large: LargeModel; disabled?: boolean; onTap: () => void }) {
+export function LargeLine(p: {
+  large: LargeModel;
+  disabled?: boolean;
+  /** The tap of a button: a first read, or (`force`) a read anew of a flyer that was read before. */
+  onTap: (force: boolean) => void;
+}) {
   const mb = String(p.large.mb);
   return (
     <div class="rz-holen-gross">
@@ -30,16 +35,24 @@ export function LargeLine(p: { large: LargeModel; disabled?: boolean; onTap: () 
         type="button"
         class={`rz-knopf${p.large.due ? " rz-knopf-haupt" : ""}`}
         disabled={p.disabled}
-        onClick={p.onTap}
+        onClick={() => p.onTap(false)}
       >
         {tr("fetchLargeButton", { mb })}
       </button>
+      {p.large.again && (
+        <p class="rz-holen-knoepfe">
+          <button type="button" class="rz-knopf rz-knopf-klein" disabled={p.disabled} onClick={() => p.onTap(true)}>
+            {tr("fetchLargeAgain", { mb })}
+          </button>
+          <span class="rz-leise">{tr("fetchLargeAgainHint")}</span>
+        </p>
+      )}
     </div>
   );
 }
 
 /** The question before the download: the size, that nothing is stored, the hosts, what is sent. */
-export function LargeNotice(p: { large: LargeModel; onYes: () => void; onNo: () => void }) {
+export function LargeNotice(p: { large: LargeModel; mobile?: boolean; onYes: () => void; onNo: () => void }) {
   const yes = useRef<HTMLButtonElement>(null);
   useEffect(() => yes.current?.focus({ preventScroll: true }), []);
   const mb = String(p.large.mb);
@@ -57,6 +70,7 @@ export function LargeNotice(p: { large: LargeModel; onYes: () => void; onNo: () 
         </li>
       </ul>
       <p>{tr("fetchLargeSent")}</p>
+      {p.mobile && <p>{tr("fetchLargeMobile")}</p>}
       <div class="rz-holen-knoepfe">
         <button type="button" class="rz-knopf rz-knopf-haupt" ref={yes} onClick={p.onYes}>
           {tr("fetchLargeYes")} ({mb} MB)

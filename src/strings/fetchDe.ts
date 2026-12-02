@@ -38,10 +38,22 @@ export const fetchDe = {
   fetchLargeButton: "Lidl-Prospekt holen (ca. {mb} MB)",
   fetchLargeTitle: "Lidl-Prospekt laden?",
   fetchLargeText:
-    "Der Prospekt ist eine PDF-Datei von etwa {mb} MB. Better Cooking lädt sie, liest die Angebote und wirft die Datei sofort weg; sie wird nirgends gespeichert. Pro Woche und Region wird sie nur einmal geladen, außer du holst erneut. Am besten im WLAN: Mit mobilen Daten kann das viel Datenvolumen verbrauchen, und „Abbrechen“ beendet nur das Warten, die Übertragung kann im Hintergrund zu Ende laufen.",
+    "Der Prospekt ist eine PDF-Datei von etwa {mb} MB. Better Cooking lädt sie, liest die Angebote und wirft die Datei sofort weg; sie wird nirgends gespeichert. Pro Woche und Region wird sie nur einmal geladen, außer du tippst auf „Prospekt neu laden“. Am besten im WLAN: Mit mobilen Daten kann das viel Datenvolumen verbrauchen, und „Abbrechen“ beendet nur das Warten, die Übertragung kann im Hintergrund zu Ende laufen.",
   fetchLargeSent:
     "Gesendet werden nur die Adressen der Seiten, darin die Prospekt-ID und die Angebotsregion deines Ladens (aus seinem Ort abgeleitet), ohne Cookies und ohne weitere Angaben zu dir. Lidl blendet in seinem Prospekt-Betrachter den Download-Knopf aus; die Adresse der Datei ist trotzdem öffentlich.",
   fetchLargeYes: "Ja, Prospekt laden",
+  fetchLargeAgain: "Prospekt neu laden (ca. {mb} MB)",
+  fetchLargeAgainHint: "Der Prospekt dieser Woche wurde schon gelesen. Neu laden holt ihn noch einmal.",
+  fetchLargeMobile:
+    "Auf dem Telefon braucht eine Datei dieser Größe viel Arbeitsspeicher, und Obsidian kann sich beim Lesen beenden. Am besten im WLAN und andere Apps vorher schließen.",
+  fetchLargeReadBefore:
+    "{name}: Der Prospekt dieser Woche wurde schon gelesen und lieferte keine brauchbaren Angebote, deshalb wird er nicht bei jedem Tipp neu geladen. „Prospekt neu laden“ holt ihn noch einmal.",
+  fetchLargeUnusable:
+    "{name}: Der Prospekt wurde gelesen, aber es ließen sich nicht genug Angebote übernehmen (ein Prospekt anderer Art, oder das Layout hat sich geändert); es wurde nichts geändert. „Prospekt neu laden“ holt ihn noch einmal.",
+  fetchLargeSecond:
+    "{name}: Der Prospekt einer anderen Region wurde in diesem Lauf gelesen; der Prospekt für diesen Laden folgt beim nächsten Tipp.",
+  fetchLargeBusy:
+    "{name}: Der vorige Download läuft noch im Hintergrund. Warte, bis er fertig ist, und tippe dann erneut.",
   fetchSummaryTitle: "Zuletzt geholt",
   fetchNone: "Noch keine Preise geholt. Ein Tipp holt Angebote und Normalpreise für deine Läden.",
   fetchStale: "Angebote vom {from}–{until} · neue Woche seit {day}",

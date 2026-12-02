@@ -83,7 +83,8 @@ export async function fetchLidlOffers(
       products: [],
       urls,
       week,
-      note: "Lidl: this flyer was read before and gave no usable offers; it is not downloaded again. Use fetch again to read it anew.",
+      docState: "readBefore",
+      note: "Lidl: this flyer was read before and gave no usable offers; it is not downloaded again. Use read the flyer again to read it anew.",
     };
   if (!extras.binary || !extras.pdf)
     return { status: "error", products: [], urls, note: "Lidl: no way to read the flyer." };

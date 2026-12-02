@@ -267,6 +267,7 @@ export function mergeRun(before: string, run: StoreRun): Merged {
       outcome: { status, products: [], urls: [], ...(notes.length ? { note: notes.join(" ") } : {}) },
       offers: offers && !kept ? written.offers : 0,
       ...(offers && !kept && offers.dropped ? { dropped: offers.dropped } : {}),
+      ...flyerEntry(run, status),
       regular: fetched,
       ...(had && prev?.header.fetched ? { keptDay: fetchedDay(prev.header) } : {}),
     },
@@ -321,6 +322,12 @@ function buildHeader(
     misses: mergedMisses(prev, r, r.today),
   };
 }
+
+/** Why a big document gave no rows, for the line: the chain's own reason, or a flyer that was read and not accepted (`tried`, and the run is `changed`). */
+const flyerEntry = (run: StoreRun, status: ChainStatus): Pick<RunEntry, "flyer"> => {
+  const why = run.offers?.docState ?? (run.offers?.tried && status === "changed" ? "unusable" : undefined);
+  return why ? { flyer: why } : {};
+};
 
 const emptyHeader = (): CatalogHeader => ({ chain: "", sources: [], misses: [] });
 const optionalRange = (key: "preview", range: DayRange | undefined): { preview?: DayRange } =>
