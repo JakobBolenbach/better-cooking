@@ -25,7 +25,7 @@ async function trustIfAsked(page) {
 }
 
 /** Waits for the workspace, trusts our own throwaway vault and sets Obsidian's UI language (the plugin follows it on "auto"). */
-async function ready(page, lang) {
+export async function ready(page, lang) {
   await page.waitForFunction(() => window.app?.workspace?.layoutReady, null, { timeout: 30000 });
   await trustIfAsked(page);
   if ((await page.evaluate(() => localStorage.getItem("language") ?? "en")) !== lang) {
@@ -46,7 +46,7 @@ async function ready(page, lang) {
  * the double load came from this harness. Hence: with plugins allowed, only wait (generously); only in restricted mode,
  * where nothing loads by itself, call setEnable(true). If nothing loads in the end, fail with a clear message.
  */
-async function waitForPlugin(page, what) {
+export async function waitForPlugin(page, what) {
   const status = await page.evaluate(async (id) => {
     const p = app.plugins;
     const wait = async (ok, ms) => {

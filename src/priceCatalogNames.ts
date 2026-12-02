@@ -26,10 +26,10 @@ export interface NamedStore {
   market?: string;
 }
 
-/** The market id of a `- Market: <id> · <label>` line: its first word, or undefined when there is none. */
+/** The market id of a `- Market: <id> · <label>` line: its first word (a Globus id is `<code>/<slug>`), or undefined when there is none. */
 export function marketId(line: string | undefined): string | undefined {
   const id = line?.split("·")[0].trim();
-  return id && /^[A-Za-z0-9_.-]{1,40}$/.test(id) ? id : undefined;
+  return id && /^[A-Za-z0-9_.-]{1,40}(?:\/[a-z0-9-]{1,60})?$/.test(id) ? id : undefined;
 }
 
 /** A store of the Stores note as the naming reads it. */

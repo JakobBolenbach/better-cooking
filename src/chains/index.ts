@@ -1,0 +1,30 @@
+// The chains the plugin can fetch from (issue #238, ADR 0012): one registry for the fetch run and the store editor. A chain is named in the
+// Stores note by its slug (`- Chain: aldi-nord`, the form `readLabel` accepts); `chainOf` also reads the spellings a person might write
+// (case, spaces, a missing hyphen). A slug of a chain that is not built (rewe, dm ...) gives `undefined`: the store is "not available" and
+// its prices stay by hand. Pure, no Obsidian, no network. Tested in tests/chains/index.test.ts.
+
+import { aldiNord } from "./aldiNord";
+import { globus } from "./globus";
+import { kaufland } from "./kaufland";
+import { penny } from "./penny";
+import type { ChainId, ChainSource } from "./types";
+
+/** The chains in the order the interface lists them. */
+export const CHAINS: readonly ChainSource[] = [aldiNord, penny, kaufland, globus];
+
+const spelled = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+const ALIASES: Record<string, ChainId> = {
+  aldinord: "aldi-nord",
+  aldi: "aldi-nord",
+  penny: "penny",
+  pennymarkt: "penny",
+  kaufland: "kaufland",
+  globus: "globus",
+};
+
+/** The chain a `- Chain:` value names, or undefined for none or one that is not built. */
+export function chainOf(value: string | undefined): ChainSource | undefined {
+  const id = ALIASES[spelled(value ?? "")];
+  return id ? CHAINS.find((c) => c.id === id) : undefined;
+}

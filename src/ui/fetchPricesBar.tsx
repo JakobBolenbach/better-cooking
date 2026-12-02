@@ -1,0 +1,153 @@
+// The "Fetch prices" bar (issue #238, ADR 0012 "When"), on the page "Shopping plan" and the page "Stores & prices": the button, the progress
+// per store with a cancel, the summary of the last run, the banner for offers of a past week, "Fetch again" (which ignores freshness) and the
+// one-time notice per device that says which hosts are asked, how much is read and what is sent. A run starts only from a tap here. The notice
+// is an inline panel (no dialog layer), the menu a native `details`. Part of the UI from src/ui/subPages.tsx (Preact).
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { barModel, needsFetch, shortDay, weekdayOf } from "../fetchBar";
+import type { PricesApi, Step } from "../fetchProgress";
+import { summarizeRun } from "../fetchStatus";
+import { language, tr } from "../i18n";
+import { todayIso } from "../parse";
+
+const STEP = {
+  waiting: "fetchStepWaiting",
+  offers: "fetchStepOffers",
+  regular: "fetchStepRegular",
+  done: "fetchStepDone",
+} as const satisfies Record<Step, string>;
+
+/** The state of the fetcher, drawn again after every change. */
+function useFetchState(api: PricesApi) {
+  const [, tick] = useState(0);
+  useEffect(() => api.subscribe(() => tick((n) => n + 1)), [api]);
+  return api.state();
+}
+
+function Progress({ api }: { api: PricesApi }) {
+  const state = api.state();
+  return (
+    <section class="rz-holen" aria-label={tr("fetchRunning")}>
+      <p class="rz-holen-kopf" role="status">
+        {tr("fetchRunning")}
+      </p>
+      <ul class="rz-holen-liste">
+        {state.stores.map((s) => (
+          <li key={s.id} data-step={s.step}>
+            <span>{s.name}</span>
+            <span class="rz-leise">{tr(STEP[s.step])}</span>
+          </li>
+        ))}
+      </ul>
+      <button type="button" class="rz-knopf rz-knopf-klein" onClick={() => api.cancel()}>
+        {tr("fetchCancel")}
+      </button>
+    </section>
+  );
+}
+
+/** The notice of the first tap: hosts, what is sent, how much is read. */
+function Notice(p: { api: PricesApi; stores: string; onYes: () => void; onNo: () => void }) {
+  const yes = useRef<HTMLButtonElement>(null);
+  useEffect(() => yes.current?.focus({ preventScroll: true }), []);
+  const chains = p.api.chainsInUse(p.stores);
+  return (
+    <section class="rz-holen rz-holen-frage" role="group" aria-labelledby="rz-holen-titel">
+      <h2 id="rz-holen-titel" class="rz-setup-unter">
+        {tr("fetchConfirmTitle")}
+      </h2>
+      <p>{tr("fetchConfirmIntro")}</p>
+      <p class="rz-holen-kopf">{tr("fetchConfirmHosts")}</p>
+      <ul class="rz-holen-liste">
+        {chains.map((c) => (
+          <li key={c.name}>
+            <span>{c.name}</span>
+            <span class="rz-leise">{c.hosts.join(", ")}</span>
+          </li>
+        ))}
+      </ul>
+      <p>{tr("fetchConfirmSent")}</p>
+      <p>{tr("fetchConfirmSize")}</p>
+      <div class="rz-holen-knoepfe">
+        <button type="button" class="rz-knopf rz-knopf-haupt" ref={yes} onClick={p.onYes}>
+          {tr("fetchConfirmYes")}
+        </button>
+        <button type="button" class="rz-knopf" onClick={p.onNo}>
+          {tr("fetchConfirmNo")}
+        </button>
+      </div>
+    </section>
+  );
+}
+
+export function FetchPricesBar(p: {
+  api: PricesApi;
+  /** Text of the Stores note and the prices notes per store id. */
+  stores: string;
+  catalogs?: Record<string, string>;
+  /** Say so when no store has a chain yet (the page "Stores & prices"). */
+  hint?: boolean;
+}) {
+  const { api } = p;
+  const state = useFetchState(api);
+  const today = todayIso();
+  const model = useMemo(() => barModel(p.stores, p.catalogs ?? {}, today), [p.stores, p.catalogs, today]);
+  const [asking, setAsking] = useState<{ force: boolean } | null>(null);
+  const lang = language();
+  const start = (force: boolean) => {
+    setAsking(null);
+    void api.run({ force });
+  };
+  const tap = (force: boolean) => (api.confirmed() ? start(force) : setAsking({ force }));
+  if (state.running) return <Progress api={api} />;
+  if (model.withChain === 0) return p.hint ? <p class="rz-leise rz-holen-hinweis">{tr("fetchNoChain")}</p> : null;
+  if (asking)
+    return (
+      <Notice
+        api={api}
+        stores={p.stores}
+        onYes={() => (api.confirm(), start(asking.force))}
+        onNo={() => setAsking(null)}
+      />
+    );
+  const need = needsFetch(model);
+  const line = model.missing.length
+    ? tr("fetchMissingFor", { stores: model.missing.join(", ") })
+    : model.stale
+      ? tr("fetchStale", {
+          from: shortDay(model.stale.week.from, lang),
+          until: shortDay(model.stale.week.until, lang),
+          day: weekdayOf(model.stale.since, lang),
+        })
+      : model.staleNoWeek
+        ? tr("fetchStaleNoWeek")
+        : "";
+  return (
+    <section class={`rz-holen${need ? " rz-holen-alt" : ""}`} aria-label={tr("fetchButton")}>
+      {line && <p class="rz-holen-zeile">{line}</p>}
+      {model.fetchable === 0 && <p class="rz-leise">{tr("fetchNoFetchable")}</p>}
+      {state.entries && (
+        <p class="rz-holen-ergebnis" role="status">
+          {summarizeRun(state.entries, lang)}
+        </p>
+      )}
+      {model.fetchable > 0 && (
+        <div class="rz-holen-knoepfe">
+          <button type="button" class={`rz-knopf${need ? " rz-knopf-haupt" : ""}`} onClick={() => tap(false)}>
+            {tr("fetchButton")}
+          </button>
+          <details class="rz-holen-mehr">
+            <summary class="rz-knopf rz-knopf-klein" aria-label={tr("fetchMore")} title={tr("fetchMore")}>
+              ⋯
+            </summary>
+            <div class="rz-holen-menue">
+              <button type="button" class="rz-knopf rz-knopf-klein" onClick={() => tap(true)}>
+                {tr("fetchAgain")}
+              </button>
+              <span class="rz-leise">{tr("fetchAgainHint")}</span>
+            </div>
+          </details>
+        </div>
+      )}
+    </section>
+  );
+}

@@ -107,7 +107,7 @@ const LABEL_LINE =
  */
 const OWNED_FORM: Record<"chain" | "market" | "region" | "prices", RegExp> = {
   chain: /^[a-z0-9][a-z0-9-]{0,31}$/,
-  market: /^[A-Za-z0-9][A-Za-z0-9_.-]{0,39} · \S.*$/,
+  market: /^[A-Za-z0-9][A-Za-z0-9_.-]{0,39}(?:\/[a-z0-9-]{1,60})? · \S.*$/,
   region: /^(?=[^\d]*\d)[A-Za-z0-9][A-Za-z0-9_.-]{0,39}$/,
   prices: /^\[\[[^[\]|\n]+\]\]$/,
 };

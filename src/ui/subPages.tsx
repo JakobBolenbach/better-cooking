@@ -23,6 +23,7 @@ import type { ShopPlanUi } from "./shopPlanUi";
 import type { StoresResult, StoresUi } from "./storesUi";
 import type { StoresEdit } from "../storesEdit";
 import type { CookIdeasApi } from "./cookIdeas";
+import type { PricesApi } from "../fetchProgress";
 import { CardsPage } from "./cardsPage";
 import type { CardsApi, CardsUi } from "./cardsUi";
 
@@ -37,6 +38,8 @@ export interface SubPageProps {
   stores: string;
   /** Text of the fetched-prices note per store id (the shopping plan reads them, src/fetchedRows.ts). */
   catalogs?: Record<string, string>;
+  /** "Fetch prices" (#238): the run, its progress and the first-run notice. Unset without a plugin. */
+  prices?: PricesApi;
   onStoresEdit: (edit: StoresEdit) => Promise<StoresResult>;
   onOpenStoresNote: () => void;
   /** Text of the shopping list note ("" without one), and what the page changes in it (src/shoppingEdit.ts). */
@@ -111,6 +114,7 @@ export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & 
         shopping={p.shopping}
         stores={p.stores}
         catalogs={p.catalogs}
+        prices={p.prices}
         onEdit={p.onStoresEdit}
         settings={p.settings?.settings() ?? DEFAULTS}
         ui={p.shopPlanUi}
@@ -136,6 +140,8 @@ export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & 
     return (
       <StoresPage
         text={p.stores}
+        catalogs={p.catalogs}
+        prices={p.prices}
         onEdit={p.onStoresEdit}
         ui={p.storesUi}
         onOpenNote={p.onOpenStoresNote}

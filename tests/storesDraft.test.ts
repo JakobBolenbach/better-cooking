@@ -29,11 +29,21 @@ describe("storeEditOf", () => {
     expect(storeEditOf(odd, { ...startValues(odd), km: "3" })).toMatchObject({ km: { from: undefined, to: 3 } });
   });
   it("a new store is always written, with the name only when nothing else is typed", () => {
-    expect(storeEditOf(null, { name: " Aldi ", place: "", km: "" })).toEqual({
+    expect(storeEditOf(null, { name: " Aldi ", place: "", km: "", chain: "" })).toEqual({
       kind: "saveStore",
       name: "Aldi",
       was: undefined,
     });
+  });
+  it("a chain chosen or taken away is a change with the value the form started on", () => {
+    expect(storeEditOf(lidl, { ...startValues(lidl), chain: "aldi-nord" })).toMatchObject({
+      chain: { from: "", to: "aldi-nord" },
+    });
+    const aldi = { ...lidl, chain: "aldi-nord" };
+    expect(storeEditOf(aldi, { ...startValues(aldi), chain: "" })).toMatchObject({
+      chain: { from: "aldi-nord", to: "" },
+    });
+    expect(storeEditOf(aldi, startValues(aldi))).toBeNull();
   });
   it("emptying the place removes it", () => {
     expect(storeEditOf(lidl, { ...startValues(lidl), place: "" })).toMatchObject({ place: { from: "Berlin", to: "" } });
@@ -69,7 +79,7 @@ describe("retarget", () => {
       kind: "store",
       target: null,
       initial: startValues(null),
-      values: { name: "lidl", place: "X", km: "" },
+      values: { name: "lidl", place: "X", km: "", chain: "" },
     };
     const r = retarget(draft, parseStoresNote("## Lidl\n- Place: Berlin\n"));
     expect(r).toMatchObject({ existing: true, values: { name: "lidl", place: "X" } });

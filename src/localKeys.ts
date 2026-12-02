@@ -15,6 +15,8 @@ export const LOCAL_KEYS = {
   whatsNewSeen: "better-cooking-whats-new-seen",
   /** Shopping list order (#233, #247): "aisle", "az" or "za"; unset, the old boolean (#233) and anything else read as "aisle". Added with that feature, so not in `LEGACY_KEYS`. */
   shoppingAisles: "better-cooking-shopping-aisles",
+  /** "Fetch prices" (#238): the first-run notice (hosts, sizes, what is sent) was confirmed on this device. Not a sign of an older version. */
+  fetchConfirmed: "better-cooking-fetch-confirmed",
 } as const;
 
 /** Keys that versions before 1.1 write. A value under one of them means the device was used before. */

@@ -8,6 +8,8 @@ import type { Settings } from "../settings";
 import { planInput, runPlan, shopSettingsOf } from "../shopPlanItems";
 import { nothingPriced, planEmpty, planView, type PlanEmpty } from "../shopPlanView";
 import { tr } from "../i18n";
+import type { PricesApi } from "../fetchProgress";
+import { FetchPricesBar } from "./fetchPricesBar";
 import { PageTitle } from "./pageTitle";
 import { Icon } from "./icons";
 import { Missing, Notes, StoreSections, Total, type OnChoice, type PlanChoice } from "./shopPlanParts";
@@ -113,6 +115,8 @@ export function ShopPlanPage(p: {
   stores: string;
   /** Text of the fetched-prices note per store id (none: the plan works from the price book alone). */
   catalogs?: Record<string, string>;
+  /** "Fetch prices" (#238); unset: no button. */
+  prices?: PricesApi;
   /** Writes a product choice to the Stores note ("Not this product", "Always this one"). */
   onEdit?: (edit: StoresEdit) => Promise<unknown>;
   settings: Settings;
@@ -168,6 +172,7 @@ export function ShopPlanPage(p: {
     <div class="rz-uebersicht rz-einkauf rz-sp" role="region" aria-labelledby="rz-titel">
       <PageTitle title={tr("shopPlanTitle")} onBack={p.onBack} backAlways />
       {p.conflict}
+      {p.prices && <FetchPricesBar api={p.prices} stores={p.stores} catalogs={p.catalogs} />}
       {empty ? (
         <>
           <Empty why={empty} onStores={p.onStores} />

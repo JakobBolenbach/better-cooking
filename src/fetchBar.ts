@@ -1,0 +1,67 @@
+// What the "Fetch prices" bar says before and between runs (issue #238, ADR 0012 "When"): which stores can be fetched, for which of them
+// there is no usable note yet, whether the offers are from a past week ("Offers of 30.11.-06.12. · new week since Monday"), and which
+// stores a refusal has paused. Pure, no Obsidian. Tested in tests/fetchBar.test.ts.
+
+import { newWeekSince, offersFresh, pausedUntil, targetOf } from "./fetchPlan";
+import { locale, type Lang } from "./i18n";
+import { parseCatalog, type DayRange } from "./priceCatalog";
+import { parseStoresNote } from "./storesNote";
+
+export interface BarModel {
+  /** Stores with a chain that a run can fetch (a market where one is needed). */
+  fetchable: number;
+  /** Stores with a `- Chain:` line, fetchable or not. */
+  withChain: number;
+  /** Fetchable stores that have no readable prices note (none, or damaged). */
+  missing: string[];
+  /** The offers of a fetchable store are from a past week: that week, and the first day after it. */
+  stale?: { week: DayRange; since: string };
+  /** Offers are not fresh but there is no week to name (a note with only an attempt). */
+  staleNoWeek: boolean;
+  /** Stores a refusal or a changed page has paused, with the day until which nothing is tried automatically. */
+  paused: { name: string; until: string }[];
+}
+
+/** The bar's model for a Stores note and the texts of the prices notes (store id to text). */
+export function barModel(storesText: string, catalogs: Record<string, string | undefined>, today: string): BarModel {
+  const stores = parseStoresNote(storesText).stores.filter((s) => s.chain);
+  const model: BarModel = { fetchable: 0, withChain: stores.length, missing: [], staleNoWeek: false, paused: [] };
+  for (const s of stores) {
+    const t = targetOf(s);
+    if (t?.kind !== "ready") continue;
+    model.fetchable++;
+    const text = catalogs[s.id];
+    const read = text?.trim() ? parseCatalog(text) : undefined;
+    if (!read?.ok) {
+      model.missing.push(s.name);
+      continue;
+    }
+    const header = read.catalog.header;
+    const until = pausedUntil(header, today);
+    if (until) model.paused.push({ name: s.name, until });
+    if (offersFresh(header, today)) continue;
+    const since = newWeekSince(header, today);
+    if (header.week && since) model.stale ??= { week: header.week, since };
+    else if (!model.stale) model.staleNoWeek = true;
+  }
+  return model;
+}
+
+/** Is something missing or stale (the button is the main action)? */
+export const needsFetch = (m: BarModel): boolean => m.missing.length > 0 || !!m.stale || m.staleNoWeek;
+
+/** A day as the bar writes it: "30.11." / "30 Nov". */
+export function shortDay(iso: string, lang: Lang): string {
+  const m = /^\d{4}-(\d{2})-(\d{2})$/.exec(iso);
+  if (!m) return iso;
+  if (lang === "de") return `${m[2]}.${m[1]}.`;
+  return new Date(Date.UTC(2000, +m[1] - 1, +m[2])).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  });
+}
+
+/** The weekday of a day as a word ("Monday"), in the language. */
+export const weekdayOf = (iso: string, lang: Lang): string =>
+  new Date(`${iso}T12:00:00Z`).toLocaleDateString(locale(lang), { weekday: "long", timeZone: "UTC" });

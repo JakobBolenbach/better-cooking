@@ -4663,3 +4663,77 @@ settings:
   font-weight: 600;
   font-size: 16px;
 }
+
+/* ---------- Fetch prices (#238): the bar on the shopping plan and the Stores page ---------- */
+.rz-holen {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0 0 18px;
+  padding: 12px 14px;
+  border-radius: var(--k-r-m);
+  background: var(--k-tief);
+  font-size: 14px;
+  color: var(--k-tinte-weich);
+}
+.rz-holen-alt {
+  background: var(--k-akzent-zart);
+  color: var(--k-tinte);
+}
+.rz-holen p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.rz-holen-hinweis {
+  margin: 0 0 18px;
+}
+.rz-holen-kopf {
+  font-weight: 600;
+  color: var(--k-tinte);
+}
+.rz-holen-zeile {
+  font-weight: 600;
+  color: var(--k-tinte);
+}
+.rz-holen-liste {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+}
+.rz-holen-liste li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--k-linie);
+  overflow-wrap: anywhere;
+}
+.rz-holen-liste li:last-child {
+  border-bottom: 0;
+}
+.rz-holen-liste li[data-step="done"] > span:last-child::before {
+  content: "✓ ";
+}
+.rz-holen-knoepfe {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+}
+.rz-holen-mehr summary {
+  list-style: none;
+  cursor: pointer;
+}
+.rz-holen-mehr summary::-webkit-details-marker {
+  display: none;
+}
+.rz-holen-menue {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 8px;
+}
