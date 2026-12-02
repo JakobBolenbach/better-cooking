@@ -8,7 +8,7 @@
 
 import { CHAINS } from "./chains";
 import type { ChainId } from "./chains/types";
-import { chainGet } from "./fetchStoreRun";
+import { chainGet } from "./fetchChainRun";
 import { parseQuery } from "./findStores";
 import { geocodePlace, postcodeCentroid, type GeoCandidate } from "./geocode";
 import { createGeoGet } from "./geoGet";

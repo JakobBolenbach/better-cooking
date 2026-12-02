@@ -11,6 +11,7 @@ import { SettingsViews } from "./settingsViews";
 import { resolveLanguage, resolveNoteLang, setLanguage, language, tr, type Lang } from "./i18n";
 import { makeNoteFormat, ownFieldNames, type NoteFormat, type NoteLang } from "./noteFormat";
 import { ListNotes } from "./listNotes";
+import { Migration } from "./migrateService";
 import { PriceCatalogs } from "./priceCatalogService";
 import { PriceFetcher } from "./fetchPricesService";
 import { StoreFinder } from "./findStoresService";
@@ -79,10 +80,16 @@ export default class BetterCookingPlugin extends Plugin {
     autoSwitch: localStore(this.app, LOCAL_KEYS.fetchAuto),
     autoTries: localStore(this.app, LOCAL_KEYS.fetchAutoTries),
     largeTries: localStore(this.app, LOCAL_KEYS.fetchLargeTries),
-    editStores: (edit) => this.stores.edit(edit),
     confirmedRegions: this.regions,
     gate: this.gate,
     mobile: Platform.isMobile,
+  });
+  /** The one-time switch to prices per chain (ADR 0012 D15, src/migrateService.ts): the plan for the banner, and the run on the user's tap. */
+  migration = new Migration({
+    app: this.app,
+    noteLang: () => this.noteLang(),
+    lists: this.lists,
+    catalogs: this.priceCatalogs,
   });
   /** "Find stores": the search of the chains' store lists, started only by the user's "Search" (ADR 0012). */
   storeFinder = new StoreFinder(undefined, this.regions, this.gate);
@@ -91,7 +98,6 @@ export default class BetterCookingPlugin extends Plugin {
     noteLang: () => this.noteLang(),
     lists: this.lists,
     pin: (storesNote) => this.save({ storesNote }),
-    catalogs: this.priceCatalogs,
   });
   /** The place and the radius search "Läden in der Nähe": geocoding and the stops table, started only by the user (ADR 0012 D3, D5; the page comes with the next change). */
   radius = new RadiusSearcher({ version: this.manifest.version, gate: this.gate, stores: this.stores });

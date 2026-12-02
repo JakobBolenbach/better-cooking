@@ -10,7 +10,6 @@ export const startValues = (s: StoreInfo | null): StoreValues => ({
   name: s?.name ?? "",
   place: s?.place ?? "",
   km: s?.km === undefined ? "" : String(s.km),
-  chain: s?.chain ?? "",
 });
 
 /** The change for a store form; null when nothing changes (the form is only closed). */
@@ -20,15 +19,13 @@ export function storeEditOf(target: StoreInfo | null, v: StoreValues): StoresEdi
   const km = v.km.trim() === "" ? undefined : parseKm(v.km);
   const placeChanged = place !== (target?.place ?? "");
   const kmChanged = km !== target?.km;
-  const chainChanged = v.chain !== (target?.chain ?? "");
-  if (target && name === target.name && !placeChanged && !kmChanged && !chainChanged) return null;
+  if (target && name === target.name && !placeChanged && !kmChanged) return null;
   return {
     kind: "saveStore",
     name,
     was: target?.name,
     ...(placeChanged ? { place: { from: target?.place ?? "", to: place } } : {}),
     ...(kmChanged ? { km: { from: target?.km, to: km } } : {}),
-    ...(chainChanged ? { chain: { from: target?.chain ?? "", to: v.chain } } : {}),
   };
 }
 
@@ -38,7 +35,7 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 function follow(d: Extract<Draft, { kind: "store" }>, now: StoreInfo): StoreValues {
   const fresh = startValues(now);
   const keep = (k: keyof StoreValues) => (d.values[k] === d.initial[k] ? fresh[k] : d.values[k]);
-  return { name: keep("name"), place: keep("place"), km: keep("km"), chain: keep("chain") };
+  return { name: keep("name"), place: keep("place"), km: keep("km") };
 }
 
 /**

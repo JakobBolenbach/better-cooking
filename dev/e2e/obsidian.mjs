@@ -160,11 +160,11 @@ export function setupVault(repo, runDir, lang = "en") {
   // The Stores note is the same file the preview shows (tests/fixtures/lists); its items match the shopping list.
   const stores = de ? "Läden.md" : "Stores.md";
   fs.copyFileSync(path.join(fx, "lists", stores), path.join(vault, stores));
-  // A hand-written fetched-prices note of the store "Aldi" in the folder next to the Stores note: the plan reads it (ADR 0012).
+  // A hand-written fetched-prices note of the chain Aldi Nord in the folder next to the Stores note: the plan reads it (ADR 0012).
   const folder = de ? "Preise" : "Prices";
   fs.mkdirSync(path.join(vault, folder), { recursive: true });
   const prices = fs.readFileSync(path.join(fx, "lists", `${folder}-Aldi.md`), "utf8");
-  fs.writeFileSync(path.join(vault, folder, "Aldi.md"), datedNote(withUnitsRows(prices, de)));
+  fs.writeFileSync(path.join(vault, folder, "Aldi Nord.md"), datedNote(withUnitsRows(prices, de)));
   // Recipes only the e2e run needs (a recipe with titled ingredient groups in German).
   const extra = path.join(repo, "dev", "e2e", "fixtures", `recipes-${lang}`);
   if (fs.existsSync(extra))

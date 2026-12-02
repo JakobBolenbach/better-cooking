@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { chainOf } from "../src/chains";
 import type { ChainOutcome, FetchedProduct } from "../src/chains/types";
-import { currentCatalog, mergeRun, worthWriting, type StoreRun } from "../src/fetchMerge";
+import { currentCatalog, mergeRun, worthWriting, type ChainRun } from "../src/fetchMerge";
 import { entryText } from "../src/fetchStatus";
 import { parseCatalog } from "../src/priceCatalog";
 import { formatCatalog } from "../src/priceCatalogWrite";
@@ -21,7 +21,7 @@ const offer = (i: number): FetchedProduct => ({
   from: WEEK.from,
   until: WEEK.until,
 });
-const run = (offers: ChainOutcome, today = "2026-12-02"): StoreRun => ({
+const run = (offers: ChainOutcome, today = "2026-12-02"): ChainRun => ({
   chain: lidl,
   market: MARKET,
   today,
@@ -34,7 +34,7 @@ const read = (text: string) => {
   if (!r.ok) throw new Error(r.problem);
   return r.catalog;
 };
-const write = (before: string, r: StoreRun) => formatCatalog(mergeRun(before, r).catalog, "Lidl", "en");
+const write = (before: string, r: ChainRun) => formatCatalog(mergeRun(before, r).catalog, "Lidl", "en");
 const fetched = (): ChainOutcome => ({
   status: "ok",
   products: Array.from({ length: 8 }, (_, i) => offer(i)),
@@ -145,5 +145,13 @@ describe("Lidl in the prices note", () => {
   it("does not take a header with a flyer id that is no slug", () => {
     const text = write("", run(fetched())).replace(`flyer: ${SLUG}`, "flyer: ../../x");
     expect(parseCatalog(text).ok).toBe(false);
+  });
+
+  it("says so when the market has no offer region and the national flyer was read (D5)", () => {
+    const noRegion = { ...MARKET, region: undefined };
+    const merged = mergeRun("", { ...run(fetched()), market: noRegion });
+    expect(entryText(merged.entry, "en")).toContain("Lidl region unknown, national flyer");
+    expect(entryText(merged.entry, "de")).toContain("Lidl-Region unbekannt, nationaler Prospekt");
+    expect(entryText(mergeRun("", run(fetched())).entry, "en")).not.toContain("region unknown");
   });
 });

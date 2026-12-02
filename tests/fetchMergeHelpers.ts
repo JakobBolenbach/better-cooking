@@ -2,7 +2,7 @@
 // of one store, and reading and writing a note.
 import { chainOf } from "../src/chains";
 import type { ChainOutcome, FetchedProduct } from "../src/chains/types";
-import { mergeRun, type StoreRun } from "../src/fetchMerge";
+import { mergeRun, type ChainRun } from "../src/fetchMerge";
 import { parseCatalog } from "../src/priceCatalog";
 import { formatCatalog } from "../src/priceCatalogWrite";
 
@@ -35,7 +35,7 @@ export const outcome = (over: Partial<ChainOutcome>): ChainOutcome => ({
   ...over,
 });
 export const many = (n: number) => Array.from({ length: n }, (_, i) => offer(`o${i}`, 1 + i / 100));
-export const run = (over: Partial<StoreRun>): StoreRun => ({
+export const run = (over: Partial<ChainRun>): ChainRun => ({
   chain: aldi,
   market: null,
   today: TODAY,
@@ -48,7 +48,7 @@ export const read = (text: string) => {
   if (!r.ok) throw new Error(`unreadable: ${r.problem}`);
   return r.catalog;
 };
-export const write = (before: string, r: StoreRun) => {
+export const write = (before: string, r: ChainRun) => {
   const m = mergeRun(before, r);
   return { m, text: formatCatalog(m.catalog, "Aldi", "en") };
 };

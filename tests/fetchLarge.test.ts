@@ -1,44 +1,42 @@
 import { describe, expect, it } from "vitest";
 import { barModel } from "../src/fetchBar";
-import { isLarge, storesForRun } from "../src/fetchLarge";
+import { chainTargets } from "../src/chainUse";
+import { isLarge, targetsForRun } from "../src/fetchLarge";
 import type { CatalogHeader } from "../src/priceCatalogHeader";
 import { formatCatalog } from "../src/priceCatalogWrite";
-import { parseStoresNote } from "../src/storesNote";
 
 const STORES =
-  "# Stores\n\n## Aldi\n- Chain: aldi-nord\n\n## Lidl Musterstadt\n- Chain: lidl\n- Market: DE90001 · Lidl, Beispielstr. 20, 12345 Musterstadt\n- Region: 901\n\n## Lidl ohne Markt\n- Chain: lidl\n\n## Hand\n- Place: Köln\n";
-const stores = () => parseStoresNote(STORES).stores;
+  "# Stores\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Aldi Nord | Aldi | | | | yes |\n\n## Lidl Musterstadt\n- Chain: lidl\n- Market: DE90001 · Lidl, Beispielstr. 20, 12345 Musterstadt\n- Region: 901\n\n## Lidl ohne Markt\n- Chain: lidl\n\n## Hand\n- Place: Köln\n";
+const targets = (text = STORES) => chainTargets(text, {}, "2026-12-02");
 
-describe("which stores a run touches", () => {
-  it("knows the chains with one big download", () => {
-    expect(stores().map((s) => [s.name, isLarge(s)])).toEqual([
-      ["Aldi", false],
-      ["Lidl Musterstadt", true],
-      ["Lidl ohne Markt", true],
-      ["Hand", false],
+describe("which chains a run touches", () => {
+  it("knows the chains with one big download; two stores of Lidl are one chain", () => {
+    expect(targets().map((t) => [t.name, isLarge(t)])).toEqual([
+      ["Aldi Nord", false],
+      ["Lidl", true],
     ]);
   });
   it("a run without `large` (the button, an automatic fetch) never touches them, one with it touches only them", () => {
-    expect(storesForRun(stores(), undefined).map((s) => s.name)).toEqual(["Aldi", "Hand"]);
+    expect(targetsForRun(targets(), undefined).map((t) => t.name)).toEqual(["Aldi Nord"]);
   });
-  it("a run with `large` is bound to that store; the stores of the same flyer follow unless they are current, others never", () => {
-    const [, musterstadt, ohneMarkt] = stores();
-    expect(storesForRun(stores(), musterstadt.id).map((s) => s.name)).toEqual(["Lidl Musterstadt"]);
-    expect(storesForRun(stores(), ohneMarkt.id).map((s) => s.name)).toEqual(["Lidl ohne Markt"]);
-    expect(storesForRun(stores(), "aldi")).toEqual([]);
-    expect(storesForRun(stores(), "gone")).toEqual([]);
-    expect(storesForRun(stores(), musterstadt.id, () => "current")).toEqual([]);
-    const twin = parseStoresNote(
-      STORES.replace(
-        "## Lidl ohne Markt\n- Chain: lidl",
-        "## Lidl Zwilling\n- Chain: lidl\n- Market: DE90002 · Lidl, Nebenstr. 1, 12345 Musterstadt\n- Region: 901",
-      ),
-    ).stores;
-    const t = twin.find((s) => s.name === "Lidl Zwilling")!;
-    expect(storesForRun(twin, musterstadt.id).map((s) => s.name)).toEqual(["Lidl Musterstadt", "Lidl Zwilling"]);
-    expect(storesForRun(twin, musterstadt.id, (s) => (s === t ? "current" : "due")).map((s) => s.name)).toEqual([
-      "Lidl Musterstadt",
+  it("a run with `large` is bound to that chain, exactly one, and never a chain that is current or unknown", () => {
+    expect(targetsForRun(targets(), "lidl").map((t) => t.name)).toEqual(["Lidl"]);
+    expect(targetsForRun(targets(), "aldi-nord")).toEqual([]);
+    expect(targetsForRun(targets(), "gone")).toEqual([]);
+    expect(targetsForRun(targets(), "lidl", () => "current")).toEqual([]);
+  });
+  it("two Lidl stores of different regions are still one chain with one representative market and one flyer (#326)", () => {
+    const two = STORES.replace(
+      "## Lidl ohne Markt\n- Chain: lidl",
+      "## Lidl Zwilling\n- Chain: lidl\n- Market: DE90002 · Lidl, Nebenstr. 1, 12345 Musterstadt\n- Region: 902",
+    );
+    const lidl = targets(two).find((t) => t.id === "lidl")!;
+    expect(lidl.candidates.map((m) => [m.id, m.region])).toEqual([
+      ["DE90001", "901"],
+      ["DE90002", "902"],
     ]);
+    expect(lidl.market).toMatchObject({ id: "DE90001", region: "901" });
+    expect(targetsForRun(targets(two), "lidl")).toHaveLength(1);
   });
 });
 
@@ -46,16 +44,16 @@ describe("the bar's model", () => {
   it("keeps the Lidl store out of the normal buttons and names its size, hosts and whether a flyer is due", () => {
     const m = barModel(STORES, {}, "2026-12-02");
     expect(m.fetchable).toBe(1);
-    expect(m.withChain).toBe(3);
-    expect(m.missing).toEqual(["Aldi"]);
+    expect(m.withChain).toBe(2);
+    expect(m.missing).toEqual(["Aldi Nord"]);
     expect(m.large).toEqual({
-      names: ["Lidl Musterstadt"],
+      names: ["Lidl"],
       mb: 70,
       hosts: ["www.lidl.de", "endpoints.leaflets.schwarz", "assets.leaflets.schwarz"],
       due: true,
       again: false,
       today: false,
-      target: stores()[1].id,
+      target: "lidl",
     });
   });
   describe("'read again' and the main button", () => {
@@ -72,15 +70,24 @@ describe("the bar's model", () => {
     const note = (extra: Partial<CatalogHeader>, withOffers = false) =>
       formatCatalog(
         {
-          header: { chain: "lidl", market: "DE90001", sources: [], misses: [], parser: "lidl@1", ...extra },
+          header: {
+            chain: "lidl",
+            format: "chain",
+            market: "DE90001",
+            region: "901",
+            sources: [],
+            misses: [],
+            parser: "lidl@1",
+            ...extra,
+          },
           offers: withOffers ? [offer] : [],
           regular: [],
         },
-        "Store",
+        "Lidl",
         "en",
       );
     const model = (extra: Partial<CatalogHeader>, today = "2026-12-02", withOffers = false) =>
-      barModel(STORES, Object.fromEntries(stores().map((s) => [s.id, note(extra, withOffers)])), today).large;
+      barModel(STORES, { lidl: note(extra, withOffers) }, today).large;
     const CURRENT = "aktionsprospekt-30-11-2026-05-12-2026-reg901";
     const LAST = "aktionsprospekt-23-11-2026-28-11-2026-reg901";
     const yesterday = { day: "2026-12-01", result: "ok" as const };
@@ -108,10 +115,9 @@ describe("the bar's model", () => {
     });
     it("`today` only when a body really arrived today; after a transfer without a body the one repeat is offered as 'read again'", () => {
       const extra = { tried: `${CURRENT}@lidl@1`, attempt: today };
-      const idle = (body: boolean) =>
-        barModel(STORES, Object.fromEntries(stores().map((s) => [s.id, note(extra)])), "2026-12-02", body).large;
+      const idle = (body: boolean) => barModel(STORES, { lidl: note(extra) }, "2026-12-02", body).large;
       expect(idle(true)).toMatchObject({ again: false, today: true });
-      expect(idle(false)).toMatchObject({ again: true, today: false, target: stores()[1].id });
+      expect(idle(false)).toMatchObject({ again: true, today: false, target: "lidl" });
     });
     it("a flyer that was read and accepted but whose offers are gone from the note is offered anew by 'read again'", () => {
       expect(model({ ...read, attempt: yesterday })).toMatchObject({ due: false, again: true });
@@ -156,19 +162,20 @@ describe("the bar's model", () => {
         again: false,
       });
     });
-    it("with several Lidl stores there is at most one button: a due store wins over one that was read", () => {
+    it("with several Lidl stores there is one chain, one note and so one button (#326: no stores of different regions to mix up)", () => {
       const two =
         "# Stores\n\n## Lidl A\n- Chain: lidl\n- Market: DE90001 · Lidl, Beispielstr. 20, 12345 Musterstadt\n- Region: 901\n\n## Lidl B\n- Chain: lidl\n- Market: DE90002 · Lidl, Beispielstr. 21, 12345 Musterstadt\n- Region: 901\n";
-      const [a, b] = parseStoresNote(two).stores;
-      const m = barModel(
-        two,
-        { [a.id]: note({ tried: `${CURRENT}@lidl@1`, attempt: yesterday }), [b.id]: note({}) },
-        "2026-12-02",
-      ).large;
-      expect(m).toMatchObject({ due: true, again: false, today: false, target: b.id });
+      const m = barModel(two, { lidl: note({ tried: `${CURRENT}@lidl@1`, attempt: yesterday }) }, "2026-12-02").large;
+      expect(m).toMatchObject({ names: ["Lidl"], due: false, again: true, today: false, target: "lidl" });
     });
   });
   it("has no large part without a Lidl store with a market", () => {
-    expect(barModel("# Stores\n\n## Aldi\n- Chain: aldi-nord\n", {}, "2026-12-02").large).toBeUndefined();
+    expect(
+      barModel(
+        "# Stores\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Aldi Nord | Aldi | | | | yes |\n",
+        {},
+        "2026-12-02",
+      ).large,
+    ).toBeUndefined();
   });
 });

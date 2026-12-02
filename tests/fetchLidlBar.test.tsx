@@ -36,16 +36,16 @@ const click = (el: Element | null | undefined): void =>
     (el as HTMLElement).click();
   });
 const LIDL =
-  "# Stores\n\n## Lidl Musterstadt\n- Chain: lidl\n- Market: DE90001 · Lidl, Beispielstr. 20, 12345 Musterstadt\n- Region: 901\n";
+  "# Stores\n\n## Lidl\n- Chain: lidl\n- Market: DE90001 · Lidl, Beispielstr. 20, 12345 Musterstadt\n- Region: 901\n";
 
 describe("the bar over the real fetcher", () => {
   it("a tap reads the flyer; after a flyer that was discarded the first button skips it and says so, and 'Read the flyer again' loads it anew", async () => {
-    expect(STORES).toContain("Lidl Musterstadt");
+    expect(STORES).toContain("Lidl");
     const r = setup({ stores: LIDL, pages: () => [[header()]] });
     const id = parseStoresNote(LIDL).stores[0].id;
     const draw = (): void =>
       void act(() => {
-        const catalogs = { [id]: r.texts.get("Prices/Lidl Musterstadt.md") ?? "" };
+        const catalogs = { [id]: r.texts.get("Prices/Lidl.md") ?? "" };
         render(h(FetchPricesBar, { api: r.fetcher, stores: LIDL, catalogs }), g.root);
       });
     const finished = async (before: unknown) => {

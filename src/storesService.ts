@@ -8,8 +8,6 @@ import { tr } from "./i18n";
 import type { ListFiles } from "./listFiles";
 import { defaultMatches } from "./listNoteResolve";
 import { NOTE_WORDS, type NoteLang } from "./noteFormat";
-import type { PriceCatalogs } from "./priceCatalogService";
-import { cleanStoreName } from "./shopping";
 import type { EditReason } from "./noteEdit";
 import { editStoresNote, type EditResult, type StoresEdit } from "./storesEdit";
 import {
@@ -21,7 +19,7 @@ import {
   type PlaceChange,
   type PlaceField,
 } from "./storesPlace";
-import { detectNoteLang, linesOf, storeId } from "./storesNote";
+import { detectNoteLang, linesOf } from "./storesNote";
 import type { StopUse } from "./stops";
 import type { MergeInput, MergeResult } from "./stopsMerge";
 import { planStops, type PlanStops } from "./stopsPlan";
@@ -36,8 +34,6 @@ export interface StoresHost {
   lists: Pick<ListFiles, "settle" | "storesPath">;
   /** Stores the path of the note in the settings (a note under a name that is no default is only found that way). */
   pin: (path: string) => Promise<void> | void;
-  /** The fetched-prices notes: a renamed store's note is renamed, a removed store's note is trashed (ADR 0012). */
-  catalogs?: Pick<PriceCatalogs, "follow" | "trash">;
 }
 
 export class StoresNotes {
@@ -73,14 +69,11 @@ export class StoresNotes {
         await this.pinIfNeeded(path);
       }
       let reason = "noop" as EditResult["reason"];
-      let seen = "";
       const text = await changeNote(this.vault, path, (before) => {
-        seen = before;
         const r = editStoresNote(before || this.heading, edit, lang);
         reason = r.reason;
         return r.text;
       });
-      if (reason === "written") await this.followCatalogs(edit, seen, text);
       return { text, reason };
     } catch (e) {
       new Notice(tr("storesFailed", { error: errorText(e) }));
@@ -172,23 +165,6 @@ export class StoresNotes {
   /** Switches Use of one row of the stops table as the page read it (`raw`, `nth` of a `StopRow`); no other cell changes. */
   setStopUse(row: { raw: string; nth: number }, use: StopUse): Promise<EditResult | undefined> {
     return this.edit({ kind: "stopUse", raw: row.raw, nth: row.nth, use });
-  }
-
-  /** The note of a store that was renamed or removed follows (the Stores note is written already; a failure here is only a notice). */
-  private async followCatalogs(edit: StoresEdit, before: string, after: string): Promise<void> {
-    const catalogs = this.host.catalogs;
-    if (!catalogs) return;
-    if (edit.kind === "removeStore") await catalogs.trash(before, storeId(cleanStoreName(edit.name)));
-    else if (edit.kind === "saveStore" && edit.was !== undefined) {
-      const stays = await catalogs.follow(
-        before,
-        after,
-        storeId(cleanStoreName(edit.was)),
-        storeId(cleanStoreName(edit.name)),
-      );
-      // The note could not be renamed: the link of the store goes back to it, so the store keeps its prices.
-      if (stays !== undefined) await this.edit({ kind: "pricesLink", name: edit.name, base: stays });
-    }
   }
 
   /** Opens the note itself in a tab (for power users); creates it with its title if missing, never over existing text. */

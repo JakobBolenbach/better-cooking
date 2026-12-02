@@ -7,6 +7,7 @@ vi.mock("obsidian", async () => (await import("./fetchLidlObsidian")).obsidianFa
 
 import { MAX_BINARY_BYTES } from "../src/chains/types";
 import { parseStoresNote } from "../src/storesNote";
+import { formatCatalog } from "../src/priceCatalogWrite";
 import { header } from "./chains/lidlFixtures";
 import { FLYER_SLUG, LIDL_ID, makeTimers, setup, STORES } from "./fetchLidlHarness";
 
@@ -34,7 +35,7 @@ describe("the size before the question", () => {
       expect(r.asked).toHaveLength(2);
       expect(r.downloads).toEqual([]);
       expect(r.reads).toEqual([]);
-      expect(r.texts.get("Prices/Lidl Musterstadt.md")).toBeUndefined();
+      expect(r.texts.get("Prices/Lidl.md")).toBeUndefined();
     }
   });
   it("a flyer JSON without fileSize is not offered and nothing is downloaded, not even by a run", async () => {
@@ -70,9 +71,23 @@ describe("the size before the question", () => {
     });
   });
   it("without a Lidl store there is no flyer to name", async () => {
-    const r = setup({ stores: "# Stores\n\n## Aldi\n- Chain: aldi-nord\n" });
+    const r = setup({
+      stores:
+        "# Stores\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Aldi Nord | Aldi | | | | yes |\n",
+    });
     await expect(r.fetcher.largeSize(LIDL_ID)).resolves.toEqual({ kind: "none" });
     expect(r.asked).toEqual([]);
+  });
+  it("a chain that still has a note per store of the beta says to switch first, before any request", async () => {
+    const old = formatCatalog(
+      { header: { chain: "lidl", market: "DE90001", sources: [], misses: [] }, offers: [], regular: [] },
+      "Lidl Musterstadt",
+      "en",
+    );
+    const r = setup({ notes: { "Prices/Lidl Musterstadt.md": old } });
+    await expect(r.fetcher.largeSize(LIDL_ID)).resolves.toEqual({ kind: "migrate" });
+    expect(r.asked).toEqual([]);
+    expect(r.downloads).toEqual([]);
   });
   it("a failed read of the small documents is an error without a download", async () => {
     const r = setup({ host: { transport: () => Promise.reject(new Error("offline")) } });

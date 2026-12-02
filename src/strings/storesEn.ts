@@ -21,6 +21,8 @@ export const storesEn: Record<keyof typeof storesDe, string> = {
   storesOpenNote: "Open note",
   pricesNoteTaken:
     "A note called {name} already exists in the prices folder. The store keeps its previous prices note.",
+  regionNotSaved:
+    "The store was added, but its offer region could not be saved in the prices note of {chain} (the note is not ours, damaged or waits for the switch to prices per chain). Its offers may be the national ones.",
   storesFailed: "Stores note not changed: {error}",
   storesHeading: "Stores",
   storesEmpty:
@@ -30,10 +32,6 @@ export const storesEn: Record<keyof typeof storesDe, string> = {
   storeName: "Name",
   storePlace: "Place",
   storePlaceHint: "Town, postcode (stays in your note)",
-  storeChain: "Chain",
-  storeChainNone: "None (prices by hand)",
-  storeChainHint:
-    "With a chain, Better Cooking fetches this store's prices. Aldi Nord and Aldi Süd need no market; find the other chains with “Find stores”.",
   storeSave: "Save",
   storeCancel: "Cancel",
   storeRemove: "Remove store",

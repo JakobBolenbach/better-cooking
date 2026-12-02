@@ -75,10 +75,14 @@ const RECIPE_LINES = [
 ];
 
 const list = RECIPE_LINES.map((l) => itemLine(itemFromLine(l, "Rezept"), "de")).join("\n");
-const STORES = "# Stores\n\n## Aldi\n- Chain: aldi-nord\n";
+const STORES =
+  "# Stores\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Aldi Nord | Aldi | | | | yes |\n";
 
 describe("a plan of 17 recipe lines against a discounter's catalog", () => {
-  const input = planInput(list, STORES, { catalogs: { aldi: formatCatalog(catalog, "Aldi", "en") }, today: TODAY });
+  const input = planInput(list, STORES, {
+    catalogs: { "aldi-nord": formatCatalog(catalog, "Aldi", "en") },
+    today: TODAY,
+  });
   const plan = runPlan(input, { mode: "atMost", today: TODAY });
   const priced = new Map(
     (plan.best?.stores ?? []).flatMap((s) => s.items.map((l) => [l.key, l.product ?? ""] as const)),
@@ -156,7 +160,10 @@ describe("goods from a container written in brackets or after a comma", () => {
     regular("Rinderhackfleisch", "26", "500 g", 4.49),
   ];
   const withRows: PriceCatalog = { ...catalog, regular: rows };
-  const input = planInput(text, STORES, { catalogs: { aldi: formatCatalog(withRows, "Aldi", "en") }, today: TODAY });
+  const input = planInput(text, STORES, {
+    catalogs: { "aldi-nord": formatCatalog(withRows, "Aldi", "en") },
+    today: TODAY,
+  });
   const plan = runPlan(input, { mode: "atMost", today: TODAY });
   const priced = new Map(
     (plan.best?.stores ?? []).flatMap((s) => s.items.map((l) => [l.key, l.product ?? ""] as const)),

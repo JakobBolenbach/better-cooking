@@ -68,6 +68,7 @@ export function fakeVault(existing: string[] | Record<string, string>, o: VaultF
       return text;
     },
     cachedRead: async (f: TFile) => texts.get(f.path) ?? "",
+    read: async (f: TFile) => texts.get(f.path) ?? "",
   };
   return { vault, files, folders, texts, created };
 }

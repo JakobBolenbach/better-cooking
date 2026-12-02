@@ -1,0 +1,110 @@
+// The front matter of a chain's note after a run (issue #238, ADR 0012 "Storage", D1, D14): what the offers set anew, what stays from the old header,
+// the attempt, the misses (30 days) and the unlisted markets (30 days; the choice of the market skips them for 7). Split out of src/fetchMerge.ts.
+// Pure, no Obsidian, no network, no clock. Tested through tests/fetchMerge.test.ts.
+
+import type { ChainOutcome, ChainStatus } from "./chains/types";
+import { addDays } from "./dates";
+import { daysBetween, MISS_DAYS } from "./fetchPlan";
+import type { ChainRun } from "./fetchMerge";
+import { withRegion } from "./chainRegions";
+import { gaveRows } from "./fetchStatus";
+import type { CatalogHeader, DayRange, OfferRow, PriceCatalog } from "./priceCatalog";
+import { MAX_UNLISTED } from "./priceCatalogHeader";
+
+const accepted = gaveRows;
+
+/** An entry of the unlisted markets is forgotten after this many days (the choice of the market skips it for 7). */
+const UNLISTED_KEEP_DAYS = 30;
+
+/** The first and last day of the preview rows, at most 31 days wide (the note's limit); undefined without a preview. */
+function previewWeek(rows: readonly OfferRow[], preview: ReadonlySet<string>, week: DayRange): DayRange | undefined {
+  const own = rows.filter((r) => preview.has(r.id));
+  if (!own.length) return undefined;
+  const from = own.reduce((a, r) => (r.from < a ? r.from : a), own[0].from);
+  const until = own.reduce((a, r) => (r.until > a ? r.until : a), own[0].until);
+  const last = addDays(from, 30);
+  return from > week.until ? { from, until: until > last ? last : until } : undefined;
+}
+
+/** The unlisted markets after the run (D14): the ones found gone today, the older ones still within 30 days, those found again dropped. */
+function mergedUnlisted(prev: PriceCatalog | undefined, r: ChainRun): { id: string; day: string }[] {
+  const gone = new Set(r.unlisted ?? []);
+  const listed = new Set(r.listed ?? []);
+  const keep = (prev?.header.unlisted ?? []).filter(
+    (u) => !gone.has(u.id) && !listed.has(u.id) && daysBetween(u.day, r.today) <= UNLISTED_KEEP_DAYS,
+  );
+  return [...keep, ...[...gone].map((id) => ({ id, day: r.today }))].slice(-MAX_UNLISTED);
+}
+
+function mergedMisses(prev: PriceCatalog | undefined, r: ChainRun, today: string): CatalogHeader["misses"] {
+  const asked = new Set(r.wanted.map((w) => w.key));
+  const keep = (prev?.header.misses ?? []).filter((m) => !asked.has(m.key) && daysBetween(m.day, today) <= MISS_DAYS);
+  const fresh = (accepted(r.regular) ? (r.regular.misses ?? []) : []).map((key) => ({ key, day: today }));
+  return [...keep, ...fresh];
+}
+
+/** What the header of the new note is built from: the rows and the week the offers give, and how the run went. */
+export interface HeaderInput {
+  rows: readonly OfferRow[];
+  preview: ReadonlySet<string>;
+  week: DayRange;
+  /** The offers were cut: used, but not written as a fetch. */
+  cut: boolean;
+  /** The document is the one the note holds: its offers, preview and dropped count stay. */
+  kept: boolean;
+  status: ChainStatus;
+}
+
+/** The front matter of the note after a run: what the offers set anew, what stays from the old header, and the attempt. */
+export function buildHeader(
+  prev: PriceCatalog | undefined,
+  r: ChainRun,
+  run: ChainRun,
+  offers: ChainOutcome | undefined,
+  x: HeaderInput,
+): CatalogHeader {
+  const h = prev?.header ?? emptyHeader();
+  const fresh = offers && !x.kept;
+  const unlisted = mergedUnlisted(prev, r);
+  const regions = r.market?.region
+    ? withRegion(h.regions, {
+        id: r.market.id,
+        region: r.market.region,
+        ...(r.market.nextRegion ? { nextRegion: r.market.nextRegion } : {}),
+      })
+    : h.regions;
+  return {
+    chain: r.chain.id,
+    format: "chain",
+    ...(r.market ? { market: r.market.id } : {}),
+    ...(r.market?.region ? { region: r.market.region } : {}),
+    ...(r.market?.nextRegion ? { nextRegion: r.market.nextRegion } : {}),
+    ...(offers && !x.cut ? { fetched: r.stamp } : !offers && h.fetched ? { fetched: h.fetched } : {}),
+    ...(offers ? { week: x.week } : h.week ? { week: h.week } : {}),
+    ...(fresh
+      ? optionalRange("preview", previewWeek(x.rows, x.preview, x.week))
+      : h.preview
+        ? { preview: h.preview }
+        : {}),
+    ...(offers?.docId ? { flyer: offers.docId } : !offers && h.flyer ? { flyer: h.flyer } : {}),
+    // A document that was downloaded and read is remembered also when the run failed or the rows were not accepted (the next tap does not load it again).
+    ...(run.offers?.tried ? { tried: run.offers.tried } : h.tried ? { tried: h.tried } : {}),
+    ...(fresh && offers.dropped !== undefined
+      ? { dropped: Math.min(offers.dropped, 9999) }
+      : h.dropped !== undefined && !fresh
+        ? { dropped: h.dropped }
+        : {}),
+    attempt: { day: r.today, result: r.unlistedAll ? "unlisted" : x.status === "partial" ? "ok" : x.status },
+    ...(h.baseline !== undefined ? { baseline: h.baseline } : {}),
+    sources: fresh ? offers.urls : h.sources,
+    parser: r.chain.parser,
+    misses: mergedMisses(prev, r, r.today),
+    ...(unlisted.length ? { unlisted } : {}),
+    ...(h.migratedLeft?.length ? { migratedLeft: h.migratedLeft } : {}),
+    ...(regions?.length ? { regions } : {}),
+  };
+}
+
+const emptyHeader = (): CatalogHeader => ({ chain: "", sources: [], misses: [] });
+const optionalRange = (key: "preview", range: DayRange | undefined): { preview?: DayRange } =>
+  range ? { [key]: range } : {};

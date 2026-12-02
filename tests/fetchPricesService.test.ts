@@ -1,4 +1,4 @@
-// "Fetch prices" over a fake vault and a fake transport (#238, ADR 0012): the run per store, what it writes, and what it does not.
+// "Fetch prices" over a fake vault and a fake transport (#238, ADR 0012, #327): the run per chain, what it writes, and what it does not.
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 vi.mock("obsidian", () => {
@@ -28,14 +28,15 @@ import { parseCatalog, type FetchResult } from "../src/priceCatalog";
 import { formatCatalog } from "../src/priceCatalogWrite";
 import { PriceCatalogs } from "../src/priceCatalogService";
 import type { Transport } from "../src/priceFetch";
-import { FetchFailure, type ChainSource } from "../src/chains/types";
+import type { ChainSource } from "../src/chains/types";
 import { StoreFinder } from "../src/findStoresService";
 import { RequestGate } from "../src/requestGate";
 import { marketList } from "./chains/pennyFixtures";
 import { normalWeek, productPage, sitemap } from "./chains/aldiNordFixtures";
 import { fakeVault } from "./vaultFake";
 
-const STORES = "# Stores\n\n## Aldi\n- Chain: aldi-nord\n\n## Rewe\n- Chain: rewe\n\n## Lidl\n- Place: Köln\n";
+const STORES =
+  "# Stores\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Aldi Nord | Aldi | | | | yes |\n| Rewe | Rewe | | | | yes |\n\n\n## Lidl\n- Place: Köln\n";
 const TODAY = new Date(2026, 11, 8, 9, 30); // Tuesday, inside the week of the fixture page
 
 function setup(
@@ -76,22 +77,23 @@ describe("a run", () => {
     }),
   );
   afterAll(() => vi.unstubAllGlobals());
-  it("writes the store's note, and says what it did for every store with a chain", async () => {
+  it("writes the chain's note, and says what it did for every chain in use", async () => {
     const r = setup();
     await r.fetcher.run();
     const state = r.fetcher.state();
     expect(state.running).toBe(false);
-    expect(state.entries?.map((e) => e.name)).toEqual(["Aldi", "Rewe"]);
-    const note = r.texts.get("Prices/Aldi.md");
+    expect(state.entries?.map((e) => e.name)).toEqual(["Aldi Nord", "Rewe"]);
+    const note = r.texts.get("Prices/Aldi Nord.md");
     expect(note).toBeTruthy();
     const read = parseCatalog(note!);
     expect(read.ok && read.catalog.offers.length).toBeGreaterThan(0);
     expect(read.ok && read.catalog.header).toMatchObject({
       chain: "aldi-nord",
+      format: "chain",
       attempt: { day: "2026-12-08", result: "ok" },
     });
     expect(summarizeRun(state.entries!, "en")).toContain("Rewe: not available (prices by hand)");
-    expect(summarizeRun(state.entries!, "en")).toMatch(/^Aldi: \d+ offers/);
+    expect(summarizeRun(state.entries!, "en")).toMatch(/^Aldi Nord: \d+ offers/);
   });
   it("a second run in the same week fetches nothing: the offers are fresh", async () => {
     const r = setup();
@@ -99,7 +101,7 @@ describe("a run", () => {
     const first = r.asked.length;
     await r.fetcher.run();
     expect(r.asked.length).toBe(first);
-    expect(summarizeRun(r.fetcher.state().entries!, "en")).toContain("Aldi: nothing new ✓");
+    expect(summarizeRun(r.fetcher.state().entries!, "en")).toContain("Aldi Nord: nothing new ✓");
   });
   it("'fetch again' ignores freshness", async () => {
     const r = setup();
@@ -111,7 +113,7 @@ describe("a run", () => {
   it("a refusal is recorded in the note and shown as not available, the earlier rows stay", async () => {
     const r = setup();
     await r.fetcher.run();
-    const before = parseCatalog(r.texts.get("Prices/Aldi.md")!);
+    const before = parseCatalog(r.texts.get("Prices/Aldi Nord.md")!);
     const blocked = new PriceFetcher({
       shoppingText: async () => "",
       storesText: async () => STORES,
@@ -125,25 +127,28 @@ describe("a run", () => {
       transport: async () => ({ status: 403, text: "no", headers: {}, bytes: 2 }),
     });
     await blocked.run({ force: true });
-    const after = parseCatalog(r.texts.get("Prices/Aldi.md")!);
+    const after = parseCatalog(r.texts.get("Prices/Aldi Nord.md")!);
     expect(after.ok && after.catalog.header.attempt?.result).toBe("blocked");
     expect(after.ok && before.ok && after.catalog.offers.length).toBe(before.ok && before.catalog.offers.length);
-    expect(summarizeRun(blocked.state().entries!, "en")).toContain("Aldi refused the request");
+    expect(summarizeRun(blocked.state().entries!, "en")).toContain("Aldi Nord refused the request");
   });
   it("does not overwrite a note of the user in the prices folder", async () => {
-    const r = setup({ "Prices/Aldi.md": "my own notes" });
+    const r = setup({ "Prices/Aldi Nord.md": "my own notes" });
     await r.fetcher.run();
-    expect(r.texts.get("Prices/Aldi.md")).toBe("my own notes");
+    expect(r.texts.get("Prices/Aldi Nord.md")).toBe("my own notes");
     expect(r.fetcher.state().entries?.[0]).toMatchObject({ skipped: "foreign" });
     expect(r.asked).toEqual([]);
   });
-  it("a store of a chain that needs a market and has none is skipped without a request", async () => {
-    const r = setup({ "Stores.md": "## Penny\n- Chain: penny\n" });
+  it("a chain that needs a market and has no stop with its own market id is skipped without a request", async () => {
+    const r = setup({
+      "Stores.md":
+        "## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Penny | Penny | | | | yes |\n",
+    });
     await r.fetcher.run();
     expect(r.fetcher.state().entries?.[0]).toMatchObject({ skipped: "noMarket" });
     expect(r.asked).toEqual([]);
   });
-  it("progress is reported per store", async () => {
+  it("progress is reported per chain", async () => {
     const r = setup();
     const steps: string[] = [];
     r.fetcher.subscribe(() =>
@@ -155,8 +160,8 @@ describe("a run", () => {
       ),
     );
     await r.fetcher.run();
-    expect(steps.some((s) => s.includes("Aldi:offers"))).toBe(true);
-    expect(steps.at(-1)).toContain("Aldi:done");
+    expect(steps.some((s) => s.includes("Aldi Nord:offers"))).toBe(true);
+    expect(steps.at(-1)).toContain("Aldi Nord:done");
   });
   it("a double tap starts one run: the second asks for nothing (the lock is set before anything is awaited)", async () => {
     const asked: string[] = [];
@@ -175,14 +180,18 @@ describe("a run", () => {
     await r.fetcher.run({ force: true });
     expect(asked.filter((u) => u.endsWith("/angebote.html"))).toHaveLength(2);
   });
-  it("two stores of a chain without a market read the offers once, and both get their note", async () => {
-    const r = setup({ "Stores.md": "## Aldi\n- Chain: aldi-nord\n\n## Aldi 2\n- Chain: aldi-nord\n" });
+  it("two stores of a chain without a market are one chain: the offers are read once, one note, one line", async () => {
+    const r = setup({
+      "Stores.md":
+        "## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Aldi Nord | Aldi | | | | yes |\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Aldi Nord | Aldi 2 | | | | yes |\n",
+    });
     await r.fetcher.run();
     expect(r.asked.filter((u) => u.endsWith("/angebote.html"))).toHaveLength(1);
-    expect(r.texts.get("Prices/Aldi.md")).toBeTruthy();
-    expect(r.texts.get("Prices/Aldi 2.md")).toBeTruthy();
+    expect(r.texts.get("Prices/Aldi Nord.md")).toBeTruthy();
+    expect([...r.texts.keys()].filter((k) => k.startsWith("Prices/"))).toEqual(["Prices/Aldi Nord.md"]);
+    expect(r.fetcher.state().entries).toHaveLength(1);
   });
-  it("after a refusal no second store of the chain is asked: one fetch per chain and run", async () => {
+  it("two Kaufland stops are one chain and one market: after a refusal one request, one line", async () => {
     const stores =
       "## Kaufland A\n- Chain: kaufland\n- Market: DE1430 · A\n\n## Kaufland B\n- Chain: kaufland\n- Market: DE1431 · B\n";
     const asked: string[] = [];
@@ -193,27 +202,33 @@ describe("a run", () => {
     await r.fetcher.run();
     expect(asked).toHaveLength(1);
     const lines = r.fetcher.state().entries!;
-    expect(lines.map((e) => e.outcome.status)).toEqual(["blocked", "blocked"]);
+    expect(lines.map((e) => e.outcome.status)).toEqual(["blocked"]);
   });
   it("stop (the plugin unloads) ends a run and writes nothing more", async () => {
-    const r = setup({ "Stores.md": "## Aldi\n- Chain: aldi-nord\n\n## Aldi 2\n- Chain: aldi-nord\n" });
+    const r = setup({
+      "Stores.md":
+        "## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Aldi Nord | Aldi | | | | yes |\n| Aldi Süd | Aldi Süd | | | | yes |\n",
+    });
     r.fetcher.subscribe(() => {
       if (r.fetcher.state().stores[0]?.step === "offers") r.fetcher.stop();
     });
     await r.fetcher.run();
-    expect(r.texts.get("Prices/Aldi.md")).toBeUndefined();
-    expect(r.texts.get("Prices/Aldi 2.md")).toBeUndefined();
+    expect(r.texts.get("Prices/Aldi Nord.md")).toBeUndefined();
+    expect(r.texts.get("Prices/Aldi Süd.md")).toBeUndefined();
     expect(r.fetcher.state().entries?.[1]).toMatchObject({ skipped: "cancelled" });
   });
-  it("cancel stops the stores that are left", async () => {
-    const r = setup({ "Stores.md": "## Aldi\n- Chain: aldi-nord\n\n## Aldi 2\n- Chain: aldi-nord\n" });
+  it("cancel stops the chains that are left", async () => {
+    const r = setup({
+      "Stores.md":
+        "## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Aldi Nord | Aldi | | | | yes |\n| Aldi Süd | Aldi Süd | | | | yes |\n",
+    });
     r.fetcher.subscribe(() => {
       if (r.fetcher.state().stores[0]?.step === "offers") r.fetcher.cancel();
     });
     await r.fetcher.run();
     expect(r.fetcher.state().entries?.[1]).toMatchObject({ skipped: "cancelled" });
   });
-  it("no store with a chain is an empty run", async () => {
+  it("no chain in use is an empty run", async () => {
     const r = setup({ "Stores.md": "## Lidl\n- Place: Köln\n" });
     await r.fetcher.run();
     expect(r.fetcher.state().entries).toEqual([]);
@@ -256,15 +271,17 @@ describe("the region of a Penny store comes from the market list", () => {
 
   it("looks an unverified region up first, uses the list's and writes it back to the Stores note", async () => {
     const asked: string[] = [];
-    const edits: unknown[] = [];
-    const r = setup({ "Stores.md": PENNY("00X-00-00") }, answer(asked), "# List\n", {
-      editStores: async (e) => void edits.push(e),
-    });
+    const r = setup({ "Stores.md": PENNY("00X-00-00") }, answer(asked), "# List\n");
     await r.fetcher.run();
     expect(asked[0]).toContain("/.rest/market");
     expect(asked.some((u) => u.includes("00X-00-00"))).toBe(false);
     expect(asked.some((u) => u.includes("/angebote/2026-50/12A-03-45"))).toBe(true);
-    expect(edits).toEqual([{ kind: "marketRegion", name: "Penny", id: "100001", region: "12A-03-45" }]);
+    // the region is kept in the chain's note, not in the Stores note
+    expect(r.texts.get("Stores.md")).toBe(PENNY("00X-00-00"));
+    expect(parseCatalog(r.texts.get("Prices/Penny.md") ?? "")).toMatchObject({
+      ok: true,
+      catalog: { header: { chain: "penny", format: "chain", market: "100001", region: "12A-03-45" } },
+    });
   });
   it("does not fetch a store that is not in the market list (market not found), and asks no offers page for it", async () => {
     const asked: string[] = [];
@@ -306,6 +323,7 @@ describe("the region of a Penny store comes from the market list", () => {
       {
         header: {
           chain: "penny",
+          format: "chain",
           market: "100001",
           region,
           fetched,
@@ -326,16 +344,16 @@ describe("the region of a Penny store comes from the market list", () => {
 
   it("a market that moved to its next region at the week change: the list is read and the new region used", async () => {
     const asked: string[] = [];
-    const edits: unknown[] = [];
     const note = HEAD("12A-02-45", "2026-11-30T10:00", "2026-11-30", "2026-12-06");
-    const r = setup({ "Stores.md": MOVING, "Prices/Penny.md": note }, answer(asked), "# List\n", {
-      editStores: async (e) => void edits.push(e),
-    });
+    const r = setup({ "Stores.md": MOVING, "Prices/Penny.md": note }, answer(asked), "# List\n");
     await r.fetcher.run();
     expect(hits(asked)).toBe(1);
     expect(asked.some((u) => u.includes("/angebote/2026-50/12A-03-45"))).toBe(true);
     expect(asked.some((u) => u.includes("/angebote/2026-50/12A-02-45"))).toBe(false);
-    expect(edits).toEqual([{ kind: "marketRegion", name: "Penny", id: "100001", region: "12A-03-45" }]);
+    expect(parseCatalog(r.texts.get("Prices/Penny.md") ?? "")).toMatchObject({
+      ok: true,
+      catalog: { header: { region: "12A-03-45" } },
+    });
   });
   it("a fetch of this week with a next region stays trusted when it is fetched again", async () => {
     const asked: string[] = [];
@@ -381,17 +399,20 @@ describe("the region of a Penny store comes from the market list", () => {
     expect(hits(asked)).toBe(1);
     expect(asked.filter((u) => u.includes("/angebote/")).length).toBeGreaterThan(1);
   });
-  it("a market that is not in the list any more says so, is recorded as the attempt, and the list is not read on every tap", async () => {
+  it("a market that is not in the list any more is listed as unlisted in the chain note, says so, and the list is not read on every tap", async () => {
     const asked: string[] = [];
     const confirmedRegions = new RegionConfirmations();
     const r = setup({ "Stores.md": PENNY("12A-03-45", "555555") }, answer(asked), "# List\n", { confirmedRegions });
     await r.fetcher.run();
     expect(r.fetcher.state().entries?.[0]).toMatchObject({ name: "Penny", skipped: "marketGone" });
-    expect(summarizeRun(r.fetcher.state().entries!, "en")).toContain("market no longer listed, skipped");
-    expect(summarizeRun(r.fetcher.state().entries!, "de")).toContain("Markt nicht mehr gelistet, übersprungen");
+    expect(summarizeRun(r.fetcher.state().entries!, "en")).toContain("its markets are no longer listed, skipped");
+    expect(summarizeRun(r.fetcher.state().entries!, "de")).toContain(
+      "die Märkte sind nicht mehr gelistet, übersprungen",
+    );
     expect(summarizeRun(r.fetcher.state().entries!, "en")).not.toContain("Find stores");
     const note = parseCatalog([...r.texts].find(([k]) => k.startsWith("Prices/"))?.[1] ?? "");
     expect(note.ok && note.catalog.header.attempt).toEqual({ day: "2026-12-08", result: "unlisted" });
+    expect(note.ok && note.catalog.header.unlisted).toEqual([{ id: "555555", day: "2026-12-08" }]);
     await r.fetcher.run();
     expect(hits(asked)).toBe(1);
     expect(r.fetcher.state().entries?.[0]).toMatchObject({ skipped: "marketGone" });
@@ -408,7 +429,7 @@ describe("the region of a Penny store comes from the market list", () => {
       confirmedRegions.isGone({ chain: "penny", id: "555555", label: "x", region: "12A-03-45" }, "2026-12-08"),
     ).toBe(false);
   });
-  it("two Penny stores read the market list once", async () => {
+  it("two Penny stops are one chain: the market list is read once and one market is fetched", async () => {
     const asked: string[] = [];
     const two =
       PENNY("00X-00-00") +
@@ -425,6 +446,44 @@ describe("the region of a Penny store comes from the market list", () => {
     const r = setup({ "Stores.md": two }, transport);
     await r.fetcher.run();
     expect(hits(asked)).toBe(1);
+    expect(r.fetcher.state().entries).toHaveLength(1);
+    expect(parseCatalog(r.texts.get("Prices/Penny.md") ?? "")).toMatchObject({
+      ok: true,
+      catalog: { header: { market: "100001" } },
+    });
+  });
+  it("the first market is gone: the next stop is fetched in the same run, the gone one is listed and is not returned to for 7 days", async () => {
+    const asked: string[] = [];
+    const both =
+      PENNY("00X-00-00", "555555") + "\n## Penny Zwei\n- Chain: penny\n- Market: 100001 · Penny, Weg 1, 50667 Köln\n";
+    const r = setup({ "Stores.md": both }, answer(asked));
+    await r.fetcher.run();
+    expect(hits(asked)).toBe(1);
+    expect(r.fetcher.state().entries?.[0]).toMatchObject({ name: "Penny" });
+    expect(r.fetcher.state().entries?.[0].skipped).toBeUndefined();
+    const note = parseCatalog(r.texts.get("Prices/Penny.md") ?? "");
+    expect(note.ok && note.catalog.header).toMatchObject({
+      market: "100001",
+      region: "12A-03-45",
+      unlisted: [{ id: "555555", day: "2026-12-08" }],
+    });
+    await r.fetcher.run({ force: false });
+    const again = parseCatalog(r.texts.get("Prices/Penny.md") ?? "");
+    expect(again.ok && again.catalog.header.market).toBe("100001");
+  });
+  it("a stop with a hand: id is no market: the nearest stop with the chain's own id is fetched, the list is not asked for the hand: id", async () => {
+    const asked: string[] = [];
+    const table =
+      "# Stores\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n" +
+      "| Penny | Penny Nah | x | 50.94000, 6.96000 | hand:0123abcd | yes |\n" +
+      "| Penny | Penny Weg 1 | Weg 1 | 50.95000, 6.97000 | 100001 | yes |\n";
+    const r = setup({ "Stores.md": table }, answer(asked));
+    await r.fetcher.run();
+    expect(parseCatalog(r.texts.get("Prices/Penny.md") ?? "")).toMatchObject({
+      ok: true,
+      catalog: { header: { market: "100001" } },
+    });
+    expect(asked.some((u) => u.includes("hand"))).toBe(false);
   });
 });
 
@@ -513,17 +572,6 @@ describe("one request at a time for the whole plugin", () => {
     timers();
     expect(pauses.some((ms) => ms > 0 && ms <= 1000)).toBe(true);
   });
-  it("a store whose chain has ended (a timeout at an earlier store) is skipped without an attempt in its note", async () => {
-    const two = "# Stores\n\n## Aldi\n- Chain: aldi-nord\n\n## Aldi Zwei\n- Chain: aldi-nord\n";
-    const r = setup({ "Stores.md": two }, async () => {
-      throw new FetchFailure("timeout", "no answer in time");
-    });
-    await r.fetcher.run();
-    const [a, b] = r.fetcher.state().entries!;
-    expect(a.outcome.status).toBe("offline");
-    expect(b).toMatchObject({ name: "Aldi Zwei", skipped: "cancelled" });
-    expect([...r.texts.keys()].filter((k) => k.startsWith("Prices/")).length).toBe(1);
-  });
 });
 
 describe("regular prices of a store", () => {
@@ -533,7 +581,7 @@ describe("regular prices of a store", () => {
   it("a run whose only result is a dead stored page still writes the note and drops its row", async () => {
     const first = setup();
     await first.fetcher.run();
-    const read = parseCatalog(first.texts.get("Prices/Aldi.md")!);
+    const read = parseCatalog(first.texts.get("Prices/Aldi Nord.md")!);
     if (!read.ok) throw new Error("note not readable");
     const row = {
       product: "Butter",
@@ -550,7 +598,7 @@ describe("regular prices of a store", () => {
     // The stored page answers 404; the search finds the same butter on offer today: no row, no miss, only a dead page.
     const offer = { from: "2026-12-07", until: "2026-12-13", strike: 4.99 };
     const r = setup(
-      { "Prices/Aldi.md": note },
+      { "Prices/Aldi Nord.md": note },
       async (url) => {
         const path = url.replace("https://www.aldi-nord.de", "");
         const body: Record<string, string> = {
@@ -563,7 +611,7 @@ describe("regular prices of a store", () => {
       "# List\n\n- [ ] Butter\n",
     );
     await r.fetcher.run();
-    const after = parseCatalog(r.texts.get("Prices/Aldi.md")!);
+    const after = parseCatalog(r.texts.get("Prices/Aldi Nord.md")!);
     expect(after.ok && after.catalog.regular.map((x) => x.id)).toEqual([]);
   });
 });

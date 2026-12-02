@@ -141,9 +141,9 @@ describe("Find stores", () => {
     await submit();
     expect(g.root.textContent).toContain("Not available: the site refuses the request.");
     await add("Add Penny, Weg 1001, 50667 Köln");
-    expect(text).toContain(
-      "## Penny Köln\n- Chain: penny\n- Market: 1001 · Penny, Weg 1001, 50667 Köln\n- Region: 12A-03-45\n- Next region: 12A-04-45\n- Prices: [[Prices/Penny Köln]]",
-    );
+    expect(text).toContain("## Branches");
+    expect(text).toMatch(/\| Penny \| Penny Köln \| Penny, Weg 1001, 50667 Köln \|\s*\| 1001 \| yes \|/);
+    expect(text).not.toMatch(/- Chain:|- Market:|- Region:|- Prices:/);
     expect(g.root.textContent).toContain("✓ added");
     expect(g.root.textContent).toContain("Penny Köln added.");
   });
@@ -154,7 +154,7 @@ describe("Find stores", () => {
     await submit();
     expect(asked).toEqual([]);
     await add("Add Aldi Nord");
-    expect(text).toContain("## Aldi Nord\n- Chain: aldi-nord\n- Prices: [[Prices/Aldi Nord]]");
+    expect(text).toMatch(/\| Aldi Nord \| Aldi Nord \|\s*\|\s*\|\s*\| yes \|/);
   });
   it("adds Aldi Süd without any request and without a market", async () => {
     await mount("# Stores\n");
@@ -164,7 +164,7 @@ describe("Find stores", () => {
     expect(asked).toEqual([]);
     expect(g.root.textContent).toContain("No store needed.");
     await add("Add Aldi Süd");
-    expect(text).toContain("## Aldi Süd\n- Chain: aldi-sued\n- Prices: [[Prices/Aldi Süd]]");
+    expect(text).toMatch(/\| Aldi Süd \| Aldi Süd \|\s*\|\s*\|\s*\| yes \|/);
   });
   it("offers Aldi Süd and hides Aldi Nord with a reason for a postcode without Aldi Nord stores (München)", async () => {
     await mount("# Stores\n");
@@ -178,7 +178,7 @@ describe("Find stores", () => {
     expect(section("Aldi Nord")).toContain("Aldi Nord probably has no stores here, Aldi Süd serves this area.");
     expect(section("Aldi Nord")).not.toContain("No store needed.");
     await add("Add Aldi Nord");
-    expect(text).toContain("## Aldi Nord\n- Chain: aldi-nord");
+    expect(text).toMatch(/\| Aldi Nord \| Aldi Nord \|/);
   });
   it("offers both Aldi chains inside the region of Aldi Nord: Aldi Süd is never hidden", async () => {
     await mount("# Stores\n");

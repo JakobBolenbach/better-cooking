@@ -15,6 +15,7 @@ import type { ShoppingEdit } from "./shoppingEdit";
 import type { CardEdit, CardResult } from "./cardsNote";
 import type { PlanEdit } from "./planEdit";
 import type { StoresEdit } from "./storesEdit";
+import { foundRegionOf } from "./foundRegion";
 import type { StoresResult } from "./ui/storesUi";
 import { NoteSync } from "./noteSync";
 import { escapeHandling, keyForView } from "./ui/keyboard";
@@ -220,7 +221,7 @@ export class BetterCookingView extends ItemView {
       this.plugin.stores.read(),
       this.plugin.cards.readText(),
     ]);
-    const catalogs = await this.plugin.priceCatalogs.readTexts(stores);
+    const catalogs = await this.plugin.priceCatalogs.readTexts();
     if (storesCurrent()) {
       this.stores = stores;
       this.catalogs = catalogs;
@@ -295,6 +296,10 @@ export class BetterCookingView extends ItemView {
     );
     // A change the note had moved on from: the page reads it again and says so.
     if (done && (done.reason === "notFound" || done.reason === "clash")) void this.refreshLists();
+    // The region of a market found by "Find stores" (Lidl's flyer region, Penny's selling region) lives in the chain's note, not in the stops table.
+    const found = foundRegionOf(edit, done?.reason);
+    if (found && (await this.plugin.priceCatalogs.rememberRegion(found.chain, found.entry)) !== "written")
+      new Notice(tr("regionNotSaved", { chain: found.chain.name }));
     return done?.reason ?? "failed";
   }
 

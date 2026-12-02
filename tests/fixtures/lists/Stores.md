@@ -6,11 +6,16 @@
 - Tip: Plus card at the till
 
 ## Aldi
-- Chain: aldi-nord
 - Distance: 3 km
 
 ## Rewe
 - Distance: 0.8 km
+
+## Branches
+
+| Chain | Store | Address | Coordinates | Id | Use |
+| --- | --- | --- | --- | --- | --- |
+| Aldi Nord | Aldi |  |  |  | yes |
 
 ## Prices
 

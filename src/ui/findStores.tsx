@@ -14,7 +14,8 @@ import type { PricesApi } from "../fetchProgress";
 import type { FindProgress, FindStoresApi } from "../findStoresService";
 import { tr, type Key } from "../i18n";
 import type { StoresEdit } from "../storesEdit";
-import type { StoreInfo } from "../storesNote";
+import type { Stop } from "../stops";
+import { storeId, type StoreInfo } from "../storesNote";
 import { Field } from "./storesFields";
 import type { StoresResult } from "./storesUi";
 
@@ -56,7 +57,7 @@ function AddRow(p: { label: string; added: boolean; busy: boolean; onAdd: () => 
 /** The results of one chain: its markets, or the reason there are none. */
 function ChainResult(p: {
   result: ChainSearch;
-  stores: StoreInfo[];
+  stops: Stop[];
   busy: boolean;
   onAdd: (chain: ChainSource, m: Market) => void;
 }) {
@@ -70,7 +71,7 @@ function ChainResult(p: {
             <AddRow
               key={m.id}
               label={m.label}
-              added={isAdded(p.stores, r.chain, m)}
+              added={isAdded(p.stops, r.chain, m)}
               busy={p.busy}
               onAdd={() => p.onAdd(r.chain, m)}
             />
@@ -98,7 +99,9 @@ function useFetching(api?: PricesApi): boolean {
 
 export function FindStores(p: {
   finder: FindStoresApi;
+  /** The stores of the Stores note (their names are taken) and its stops (a market that is a stop is added already). */
   stores: StoreInfo[];
+  stops: Stop[];
   onEdit: (edit: StoresEdit) => Promise<StoresResult>;
   onClose: () => void;
   /** Drawn under the results once a store was added: the "Fetch prices" bar (told whether a search is on). */
@@ -145,7 +148,7 @@ export function FindStores(p: {
   };
 
   const add = async (chain: ChainSource, m: Market | null) => {
-    const name = storeNameOf(chain, m, new Set(p.stores.map((s) => s.id)));
+    const name = storeNameOf(chain, m, new Set([...p.stores.map((s) => s.id), ...p.stops.map((s) => storeId(s.name))]));
     setBusy(true);
     try {
       const r = await p.onEdit(addStoreEdit(chain, m, name));
@@ -226,7 +229,7 @@ export function FindStores(p: {
             <section key={c.id} class="rz-fi-kette" aria-label={c.name}>
               <h3 class="rz-fi-kopf">{c.name}</h3>
               <ul class="rz-fi-liste">
-                <AddRow label={c.name} added={isAdded(p.stores, c, null)} busy={busy} onAdd={() => void add(c, null)} />
+                <AddRow label={c.name} added={isAdded(p.stops, c, null)} busy={busy} onAdd={() => void add(c, null)} />
               </ul>
               <p class="rz-leise">{tr("findAldiNote")}</p>
             </section>
@@ -238,7 +241,7 @@ export function FindStores(p: {
               <ul class="rz-fi-liste">
                 <AddRow
                   label={h.chain.name}
-                  added={isAdded(p.stores, h.chain, null)}
+                  added={isAdded(p.stops, h.chain, null)}
                   busy={busy}
                   onAdd={() => void add(h.chain, null)}
                 />
@@ -249,7 +252,7 @@ export function FindStores(p: {
             <ChainResult
               key={r.chain.id}
               result={r}
-              stores={p.stores}
+              stops={p.stops}
               busy={busy}
               onAdd={(chain, m) => void add(chain, m)}
             />

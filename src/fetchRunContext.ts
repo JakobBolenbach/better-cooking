@@ -1,8 +1,7 @@
-// What one "Fetch prices" run shares between its stores (src/fetchPricesService.ts): the time stamp of the note, the line for a store that is not
+// What one "Fetch prices" run shares between its chains (src/fetchPricesService.ts): the time stamp of the note, the line for a chain that is not
 // fetched, and the context of the run. Pure, no Obsidian. Tested through tests/fetchPricesService.test.ts.
 
 import type { FetchResponse, Get, PdfReader } from "./chains/types";
-import type { OffersRead } from "./fetchStoreRun";
 import type { ProductChoice } from "./productChoices";
 import type { PriceGet } from "./priceFetch";
 import type { RunEntry } from "./fetchStatus";
@@ -14,7 +13,7 @@ const pad = (n: number): string => String(n).padStart(2, "0");
 /** The fetch time as the note writes it: the day and the minute ("2026-12-02T14:05"). */
 export const stampOf = (d: Date): string => `${todayIso(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 
-/** A line for a store that is not fetched. */
+/** A line for a chain that is not fetched. */
 export const skipped = (name: string, why: NonNullable<RunEntry["skipped"]>): RunEntry => ({
   name,
   outcome: { status: why === "cancelled" ? "partial" : "error", products: [], urls: [] },
@@ -23,16 +22,16 @@ export const skipped = (name: string, why: NonNullable<RunEntry["skipped"]>): Ru
   skipped: why,
 });
 
-/** What the stores of one run share: the guarded fetch of each chain, the offers already read, the choices of the user, the settings of the tap. */
+/** What the chains of one run share: the guarded fetch of each chain, the choices of the user, the settings of the tap, the chains held back by notes of the beta. */
 export interface RunContext {
-  storesText: string;
   wanted: ReturnType<typeof wantedOf>;
   choices: ProductChoice[];
   force: boolean;
   /** An automatic try: the smaller regular budget. */
   auto: boolean;
   gets: Map<string, PriceGet>;
-  offerCache: Map<string, OffersRead>;
+  /** The chains (ids) that still have a note per store of the beta in the prices folder: nothing is written for them until the migration ran. */
+  migrate: ReadonlySet<string>;
   /** The market list of a chain, read at most once per run: the answers (or failures) by address, and the list's own guarded `get`. */
   lists: Map<string, Promise<FetchResponse>>;
   listGets: Map<string, Get>;

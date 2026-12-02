@@ -1,0 +1,134 @@
+// One chain's step of a price fetch run (issue #327, ADR 0012 D1 and D14): what is due for the chain (src/fetchPlan.ts), the region step for a
+// Penny market, the chain's read of its one representative market (src/fetchChainRun.ts) and the write of the chain's note through the catalog
+// service. A note per store of the beta in the way (not migrated yet) or a note that is not the plugin's is not written. A failure of any part is
+// the chain's line, never the run's end. Tested through tests/fetchPricesService.test.ts.
+
+import type { ChainSource, KnownDocument } from "./chains/types";
+import type { ChainTarget } from "./chainUse";
+import { noteKind } from "./chainNotes";
+import { currentCatalog, mergeRun, worthWriting, type ChainRun, type Merged } from "./fetchMerge";
+import { planStore } from "./fetchPlan";
+import type { FetchHost } from "./fetchPricesService";
+import type { StoreProgress } from "./fetchProgress";
+import { regionDue, regionStep, type RegionDeps } from "./fetchRegionStep";
+import { skipped, stampOf, type RunContext } from "./fetchRunContext";
+import type { RunEntry } from "./fetchStatus";
+import { chainGet, runChain } from "./fetchChainRun";
+import { ledgerOver } from "./largeBudget";
+import { todayIso } from "./parse";
+import type { CatalogWrite } from "./priceCatalogService";
+import { AUTO_REGULAR_BUDGET_BYTES, type PriceGet } from "./priceFetch";
+import type { RequestGate } from "./requestGate";
+
+/** What a chain's step needs from the service. */
+export interface StepDeps {
+  host: FetchHost;
+  gate: RequestGate;
+  regionDeps: RegionDeps;
+  /** Marks the chain's progress step. */
+  step: (id: string, step: StoreProgress["step"]) => void;
+  /** The plugin is unloading: nothing more is written. */
+  closed: () => boolean;
+  /** The user cancelled the run. */
+  cancelled: () => boolean;
+}
+
+/** The guarded fetch of a chain for this run: made once per chain. */
+export function getOf(d: StepDeps, chain: ChainSource, gets: Map<string, PriceGet>): PriceGet {
+  let get = gets.get(chain.id);
+  if (!get) {
+    get = chainGet(chain, d.host.transport, d.gate.pace, d.host.binaryTransport);
+    gets.set(chain.id, get);
+    if (d.cancelled()) get.cancel();
+  }
+  return get;
+}
+
+/** The line for a write that did not happen, or undefined when it did. */
+function notWritten(written: CatalogWrite, name: string): RunEntry | undefined {
+  if (written === "foreign") return skipped(name, "foreign");
+  if (written === "old") return skipped(name, "migrate");
+  return undefined;
+}
+
+/** Writes the note of a chain for a run (through the catalog service) and gives the line for the summary. */
+export async function commitChain(d: StepDeps, target: ChainTarget, note: string, run: ChainRun): Promise<RunEntry> {
+  let merged: Merged = mergeRun(note, run);
+  if (!d.closed() && worthWriting(run)) {
+    const written: CatalogWrite = await d.host.catalogs.update(run.chain, (before) => {
+      merged = mergeRun(before, run);
+      return merged.catalog;
+    });
+    const refused = notWritten(written, target.name);
+    if (refused) return refused;
+    if (written === "failed")
+      return { ...merged.entry, name: target.name, outcome: { status: "error", products: [], urls: [] } };
+  }
+  return { ...merged.entry, name: target.name };
+}
+
+/** Why a chain in use is not fetched, or undefined when it can be. */
+function notReady(target: ChainTarget, note: string, ctx: RunContext): RunEntry | undefined {
+  if (target.status === "unknown") return skipped(target.name, "unavailable");
+  if (target.status === "noMarket") return skipped(target.name, "noMarket");
+  if (target.status === "marketGone") return skipped(target.name, "marketGone");
+  const kind = noteKind(note);
+  if (kind === "foreign") return skipped(target.name, "foreign");
+  // A note per store of the beta in the folder (also the one at this chain's own path): nothing is written until the migration ran.
+  if (kind === "old" || ctx.migrate.has(target.id)) return skipped(target.name, "migrate");
+  return undefined;
+}
+
+/** One chain: the line for the summary. A failure of any part of it is that chain's line, never the run's end. */
+export async function fetchChain(d: StepDeps, target: ChainTarget, note: string, ctx: RunContext): Promise<RunEntry> {
+  const refused = notReady(target, note, ctx);
+  if (refused) return refused;
+  const chain = target.chain!;
+  const now = (d.host.now ?? (() => new Date()))();
+  const today = todayIso(now);
+  const stamp = stampOf(now);
+  try {
+    const get = getOf(d, chain, ctx.gets);
+    const options = { force: ctx.force, choices: ctx.choices, store: target.name };
+    let market = target.market;
+    let plan = planStore(chain, currentCatalog(note, chain, market), ctx.wanted, today, options);
+    // What the note says about the chain's document; a forced fetch ("fetch again") passes nothing, so the document is read anew.
+    const here = currentCatalog(note, chain, market);
+    const known: KnownDocument = ctx.force
+      ? {}
+      : {
+          ...(here?.header.flyer ? { flyer: here.header.flyer } : {}),
+          ...(here?.header.tried ? { tried: here.header.tried } : {}),
+          offers: here?.offers.length ?? 0,
+        };
+    // After a cancel or a timeout of this chain nothing more is sent: no attempt is recorded for a chain that was never asked.
+    if (get.ended() && (plan.offers || plan.wanted.length > 0)) return skipped(target.name, "cancelled");
+    // The region is looked up only when offers are to be read, and not when this week's region is known (a fetch of this week, or a search).
+    let seen: Pick<ChainRun, "unlisted" | "listed"> = {};
+    if (plan.offers && regionDue(chain, market, note, today, d.host.confirmedRegions)) {
+      const step = await regionStep(d.regionDeps, target, note, ctx, { chain, today, stamp }, get);
+      if ("entry" in step) return step.entry;
+      market = step.market;
+      seen = {
+        ...(step.unlisted.length ? { unlisted: step.unlisted } : {}),
+        ...(step.listed.length ? { listed: step.listed } : {}),
+      };
+      plan = planStore(chain, currentCatalog(note, chain, market), ctx.wanted, today, options);
+    }
+    if (!plan.offers && plan.wanted.length === 0) {
+      return { name: target.name, outcome: { status: "ok", products: [], urls: [] }, offers: 0, regular: 0 };
+    }
+    const run = await runChain(chain, market, plan, get, {
+      today,
+      stamp,
+      ...(ctx.auto ? { regularBudget: AUTO_REGULAR_BUDGET_BYTES } : {}),
+      known,
+      pdf: ctx.pdf,
+      ...(chain.large ? { ledger: ledgerOver(d.host.largeTries, today) } : {}),
+      onStep: (step) => d.step(target.id, step),
+    });
+    return await commitChain(d, target, note, { ...run, ...seen });
+  } catch {
+    return { name: target.name, outcome: { status: "error", products: [], urls: [] }, offers: 0, regular: 0 };
+  }
+}

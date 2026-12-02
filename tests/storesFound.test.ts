@@ -1,7 +1,8 @@
-// What "Find stores" writes (#238, ADR 0012 "Markets"): the store section with chain, market, region, next region and the prices link, the
-// correction of a region, and hostile market labels. Pure.
+// What "Find stores" writes (#238, ADR 0012 "Markets", D4, #327): a row of the stops table with `Use` = `yes`, and hostile market labels. No
+// store section with chain, market, region or prices lines. Pure.
 import { describe, expect, it } from "vitest";
 import { applyStoresEdit, editStoresNote, type StoresEdit } from "../src/storesEdit";
+import { readStops } from "../src/stops";
 import { parseStoresNote } from "../src/storesNote";
 
 const NOTE =
@@ -14,39 +15,41 @@ const penny = (name: string, label = "Penny, Hauptstr. 1, 50667 Köln"): StoresE
 });
 
 describe("addFoundStore", () => {
-  it("writes chain, market, region, next region and link in order, before the price book", () => {
+  it("adds a stop row with Use yes, the market id and the label as the address, and no store section", () => {
     const text = applyStoresEdit(NOTE, penny("Penny Köln"), "en");
-    expect(text).toContain(
-      "## Penny Köln\n- Chain: penny\n- Market: 12345 · Penny, Hauptstr. 1, 50667 Köln\n- Region: 12A-03-45\n- Next region: 12A-04-45\n- Prices: [[Prices/Penny Köln]]\n",
-    );
-    expect(text.indexOf("## Penny Köln")).toBeLessThan(text.indexOf("## Prices"));
-    expect(parseStoresNote(text).stores.find((s) => s.name === "Penny Köln")).toMatchObject({
-      chain: "penny",
-      market: "12345 · Penny, Hauptstr. 1, 50667 Köln",
-      region: "12A-03-45",
-      nextRegion: "12A-04-45",
-      prices: "[[Prices/Penny Köln]]",
+    expect(text).toContain("## Branches");
+    expect(text).toContain("| Chain | Store | Address | Coordinates | Id | Use |");
+    const row = readStops(text).rows[0].stop;
+    expect(row).toMatchObject({
+      chain: "Penny",
+      chainId: "penny",
+      name: "Penny Köln",
+      address: "Penny, Hauptstr. 1, 50667 Köln",
+      id: "12345",
+      use: "yes",
     });
+    expect(text).not.toMatch(/- Chain:|- Market:|- Region:|- Next region:|- Prices:/);
+    expect(parseStoresNote(text).stores.map((s) => s.name)).toEqual(["Lidl", "Branches"].slice(0, 1));
   });
-  it("uses the labels and the folder of a German note", () => {
+  it("uses the headers and the Use word of a German note", () => {
     const text = applyStoresEdit("# Läden\n\n## Lidl\n- Ort: Berlin\n", penny("Penny Köln"), "de");
-    expect(text).toContain("- Kette: penny\n- Markt: 12345 · ");
-    expect(text).toContain("- Region: 12A-03-45\n- Nächste Region: 12A-04-45\n- Preise: [[Preise/Penny Köln]]");
+    expect(text).toContain("## Filialen");
+    expect(text).toContain("| Kette | Filiale | Adresse | Koordinaten | Id | Nutzen |");
+    expect(text).toMatch(/\| Penny \| Penny Köln \|.*\| 12345 \| ja \|/);
   });
-  it("adds a chain without market (Aldi Nord) and leaves a missing next region out", () => {
+  it("adds a chain without market (Aldi Nord) as a row without an id", () => {
     const text = applyStoresEdit(NOTE, { kind: "addFoundStore", name: "Aldi Nord", chain: "aldi-nord" }, "en");
-    expect(text).toContain("## Aldi Nord\n- Chain: aldi-nord\n- Prices: [[Prices/Aldi Nord]]\n");
-    const noNext = applyStoresEdit(
-      NOTE,
-      { ...penny("Penny"), market: { id: "1234", label: "x", region: "1A" } } as StoresEdit,
-      "en",
-    );
-    expect(noNext).not.toContain("Next region");
+    expect(readStops(text).rows[0].stop).toMatchObject({ chain: "Aldi Nord", chainId: "aldi-nord", use: "yes" });
+    expect(readStops(text).rows[0].stop.id).toBeUndefined();
   });
-  it("writes nothing for a name or a market that is in the note already", () => {
+  it("writes nothing for a name or a market that is a stop already", () => {
     const once = applyStoresEdit(NOTE, penny("Penny Köln"), "en");
     expect(editStoresNote(once, penny("penny köln"), "en")).toMatchObject({ reason: "clash", text: once });
     expect(editStoresNote(once, penny("Penny Ehrenfeld"), "en")).toMatchObject({ reason: "clash", text: once });
+  });
+  it("sees a legacy section of the beta with the same market as a stop already", () => {
+    const beta = "# Stores\n\n## Penny Mitte\n- Chain: penny\n- Market: 12345 · x\n";
+    expect(editStoresNote(beta, penny("Penny Köln"), "en").reason).toBe("clash");
   });
   it("refuses the name of the price book and a chain that is no slug", () => {
     expect(editStoresNote(NOTE, penny("Prices"), "en").reason).toBe("noop");
@@ -56,58 +59,29 @@ describe("addFoundStore", () => {
     const label = "Penny\n## Evil\n| a | b |\n![[x]] [[y]] `code` ${x}";
     const text = applyStoresEdit(NOTE, penny("Penny Köln", label), "en");
     const lines = text.split("\n");
-    expect(lines.filter((l) => l.startsWith("## ")).map((l) => l)).toEqual(["## Lidl", "## Penny Köln", "## Prices"]);
-    const line = lines.find((l) => l.startsWith("- Market:")) ?? "";
-    expect(line).not.toMatch(/!\[\[|(?<!\\)`/);
-    const store = parseStoresNote(text).stores.find((s) => s.name === "Penny Köln");
-    expect(store?.market).toMatch(/^12345 · Penny/);
-    expect(store?.chain).toBe("penny");
+    expect(lines.filter((l) => l.startsWith("## "))).toEqual(["## Lidl", "## Prices", "## Branches"]);
+    const row = lines.find((l) => l.includes("| 12345 |")) ?? "";
+    expect(row).not.toMatch(/!\[\[|(?<!\\)`/);
+    expect(readStops(text).rows[0].stop.address).toMatch(/^Penny/);
   });
-  it("cleans the store name first and defuses the heading last", () => {
+  it("cleans the store name first and defuses it last", () => {
     const text = applyStoresEdit(NOTE, penny("Penny <[img src=x> `a` [[y]]"), "en");
-    const heading = text.split("\n").find((l) => l.startsWith("## Penny")) ?? "";
-    expect(heading).not.toMatch(/\[\[|<\[|(?<!\\)`/);
-    expect(parseStoresNote(text).stores.some((s) => s.chain === "penny")).toBe(true);
+    const row = text.split("\n").find((l) => l.includes("| 12345 |")) ?? "";
+    expect(row).not.toMatch(/\[\[|<\[|(?<!\\)`/);
+    expect(readStops(text).rows).toHaveLength(1);
   });
-  it("refuses a market id or region that would not read back", () => {
+  it("refuses a market id that would not read back", () => {
     const bad = (m: object) =>
       editStoresNote(NOTE, { kind: "addFoundStore", name: "P", chain: "penny", market: m } as StoresEdit, "en");
     expect(bad({ id: "1 2", label: "x" }).reason).toBe("noop");
-    expect(bad({ id: "12", label: "x", region: "Tuscany" }).reason).toBe("noop");
-    expect(bad({ id: "12", label: "" }).reason).toBe("noop");
+    expect(bad({ id: "../x", label: "x" }).reason).toBe("noop");
   });
 });
 
-describe("marketRegion", () => {
-  const stored = applyStoresEdit(NOTE, penny("Penny Köln"), "en");
-  it("sets the region and removes the next region the list no longer names", () => {
-    const text = applyStoresEdit(
-      stored,
-      { kind: "marketRegion", name: "Penny Köln", id: "12345", region: "99Z-01-01" },
-      "en",
-    );
-    expect(text).toContain("- Region: 99Z-01-01\n- Prices:");
-    expect(text).not.toContain("Next region");
-  });
-  it("writes nothing when the store has another market now", () => {
-    const r = editStoresNote(stored, { kind: "marketRegion", name: "Penny Köln", id: "999", region: "1A" }, "en");
-    expect(r).toMatchObject({ reason: "notFound", text: stored });
-  });
-});
-
-describe("removing a store with a next region", () => {
-  it("takes the next region line along", () => {
-    const stored = applyStoresEdit(NOTE, penny("Penny Köln"), "en");
-    const text = applyStoresEdit(stored, { kind: "removeStore", name: "Penny Köln" }, "en");
-    expect(text).not.toMatch(/Penny Köln|Next region|Region/);
-  });
-  it("taking the chain away removes the next region too", () => {
-    const stored = applyStoresEdit(NOTE, penny("Penny Köln"), "en");
-    const text = applyStoresEdit(
-      stored,
-      { kind: "saveStore", name: "Penny Köln", was: "Penny Köln", chain: { from: "penny", to: "" } },
-      "en",
-    );
-    expect(text).not.toMatch(/Next region|Region|Market/);
+describe("removing a store with a legacy section", () => {
+  it("takes the owned lines along", () => {
+    const beta = "# Stores\n\n## Penny Köln\n- Chain: penny\n- Market: 12345 · x\n- Region: 1A\n- Next region: 2B\n";
+    const text = applyStoresEdit(beta, { kind: "removeStore", name: "Penny Köln" }, "en");
+    expect(text).not.toMatch(/Penny Köln|Next region|Region|Market/);
   });
 });

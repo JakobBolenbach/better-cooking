@@ -5,7 +5,7 @@ vi.mock("obsidian", () => ({ requestUrl: vi.fn() }));
 import { FetchFailure, type ChainOutcome, type ChainSource } from "../src/chains/types";
 import { mergeRun } from "../src/fetchMerge";
 import { formatCatalog } from "../src/priceCatalogWrite";
-import { chainGet, runStore, type OffersRead } from "../src/fetchStoreRun";
+import { chainGet, runChain } from "../src/fetchChainRun";
 import type { StorePlan } from "../src/fetchPlan";
 import type { PriceGet, Transport } from "../src/priceFetch";
 import type { FetchResponse } from "../src/chains/types";
@@ -40,9 +40,9 @@ const noPage: Transport = async () => {
 };
 /** One store's run with a guarded fetch of its own (what the service shares per chain). */
 const go = (c: ChainSource, plan: StorePlan, transport: Transport = noPage, extra: object = {}) =>
-  runStore(c, null, plan, chainGet(c, transport), { ...options, ...extra });
+  runChain(c, null, plan, chainGet(c, transport), { ...options, ...extra });
 
-describe("runStore", () => {
+describe("runChain", () => {
   it("runs the offers and the regular prices with the plan's items", async () => {
     const seen: string[] = [];
     const c = chain({
@@ -119,7 +119,7 @@ describe("runStore", () => {
       },
     });
     get = chainGet(c, async () => page());
-    const r = await runStore(c, null, { offers: true, wanted: [] }, get, options);
+    const r = await runChain(c, null, { offers: true, wanted: [] }, get, options);
     expect(r.offers?.status).toBe("partial");
   });
   it("two stores of one chain share the fetch: after a refusal the second store sends no request", async () => {
@@ -134,29 +134,11 @@ describe("runStore", () => {
       asked++;
       return { status: 403, text: "no", headers: {}, bytes: 2 };
     });
-    const first = await runStore(c, null, { offers: true, wanted: [] }, get, options);
-    const second = await runStore(c, null, { offers: true, wanted: [] }, get, options);
+    const first = await runChain(c, null, { offers: true, wanted: [] }, get, options);
+    const second = await runChain(c, null, { offers: true, wanted: [] }, get, options);
     expect(first.offers?.status).toBe("blocked");
     expect(second.offers?.status).toBe("blocked");
     expect(asked).toBe(1);
-  });
-  it("the offers of a market are read once per run (two stores of a chain without a market)", async () => {
-    let read = 0;
-    const c = chain({
-      fetchOffers: async () => {
-        read++;
-        return okOutcome();
-      },
-    });
-    const get = chainGet(c, noPage);
-    const offerCache = new Map<string, OffersRead>();
-    const steps: string[] = [];
-    const extra = { ...options, offerCache, onStep: (s: string) => steps.push(s) };
-    const a = await runStore(c, null, { offers: true, wanted: [] }, get, extra);
-    const b = await runStore(c, null, { offers: true, wanted: [] }, get, extra);
-    expect(read).toBe(1);
-    expect(b.offers).toBe(a.offers);
-    expect(steps).toEqual(["offers"]);
   });
   it("refuses an address that is not on the chain's host", async () => {
     const c = chain({
@@ -304,7 +286,7 @@ describe("runStore", () => {
       asked.n = 0;
       const get = chainGet(cutOffers(regularOk), noPage);
       get.cancel();
-      const r = await runStore(cutOffers(regularOk), null, { offers: true, wanted }, get, options);
+      const r = await runChain(cutOffers(regularOk), null, { offers: true, wanted }, get, options);
       expect(asked.n).toBe(0);
       expect(r.regular).toBeUndefined();
     });

@@ -4,6 +4,8 @@
 // Tests: tests/fetchStatus.test.ts.
 
 import { formatDate, trIn, type Key, type Lang } from "./i18n";
+import { FOLDER_NAMES } from "./priceFolder";
+import { catalogBaseName } from "./priceCatalogNames";
 import {
   FetchFailure,
   PageChanged,
@@ -129,8 +131,10 @@ export interface RunEntry {
   dropped?: number;
   /** A big document (Lidl's flyer) gave no rows, and why; the line says what happened and what to do (`fetchLarge*`), instead of "page changed" or "not everything was read". */
   flyer?: DocState | "unusable";
-  /** The store was not fetched: its chain is not built (`unavailable`), it has no market yet, its market is not in the chain's list any more, the note in the way is not ours, or the run was cancelled before it. */
-  skipped?: "unavailable" | "noMarket" | "marketGone" | "foreign" | "cancelled";
+  /** The offers are the national ones because the representative market has no offer region (a hand-typed id, no region known): the line says so (ADR 0012 D5). */
+  national?: boolean;
+  /** The chain was not fetched: it is not built (`unavailable`), no stop of it has a market id (`noMarket`), its markets are not in the chain's list any more, the note in the way is not ours, a note per store of the beta waits for the migration (`migrate`), or the run was cancelled before it. */
+  skipped?: "unavailable" | "noMarket" | "marketGone" | "foreign" | "migrate" | "cancelled";
 }
 
 const count = (lang: Lang, n: number, one: Key, many: Key): string => trIn(lang, n === 1 ? one : many, { n });
@@ -146,6 +150,11 @@ function parts(e: RunEntry, lang: Lang): string {
 
 /** The user's line for one chain ("Aldi Nord: 306 offers, 14 regular prices", "Penny refused the request ..."). */
 export function entryText(e: RunEntry, lang: Lang): string {
+  const line = entryLine(e, lang);
+  return e.national && !e.skipped ? `${line} (${trIn(lang, "fetchNational")})` : line;
+}
+
+function entryLine(e: RunEntry, lang: Lang): string {
   const name = e.name;
   if (e.skipped) {
     const key = {
@@ -153,9 +162,10 @@ export function entryText(e: RunEntry, lang: Lang): string {
       noMarket: "fetchNoMarket",
       marketGone: "fetchMarketGone",
       foreign: "fetchForeign",
+      migrate: "fetchMigrate",
       cancelled: "fetchCancelled",
     } as const;
-    return trIn(lang, key[e.skipped], { name });
+    return trIn(lang, key[e.skipped], { name, note: `${FOLDER_NAMES[lang]}/${catalogBaseName(name)}.md` });
   }
   if (e.flyer) {
     const key = {

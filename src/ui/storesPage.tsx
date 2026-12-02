@@ -9,8 +9,11 @@ import { blankPrice, entryId, groupPrices } from "../storesView";
 import { language, locale, tr } from "../i18n";
 import type { PricesApi } from "../fetchProgress";
 import type { FindStoresApi } from "../findStoresService";
+import { planStops } from "../stopsPlan";
 import { FindStores } from "./findStores";
+import type { MigrateApi } from "../migrateService";
 import { FetchPricesBar } from "./fetchPricesBar";
+import { MigrateBanner } from "./migrateBanner";
 import { PageTitle } from "./pageTitle";
 import { StoreForm } from "./storesForms";
 import { PriceForm } from "./storesPriceForm";
@@ -60,9 +63,11 @@ function formsFor(p: { note: StoresNote; ui: StoresUi; edits: ReturnType<typeof 
 export function StoresPage(p: {
   /** Text of the Stores note ("" without a note). */
   text: string;
-  /** The text of the prices notes per store id and "Fetch prices" (#238); unset: no button. */
+  /** The text of the prices notes per chain id and "Fetch prices" (#238); unset: no button. */
   catalogs?: Record<string, string>;
   prices?: PricesApi;
+  /** The switch to prices per chain (#327): a banner while a section or a note of the beta waits. */
+  migration?: MigrateApi;
   /** "Find stores" (#238): the search. Unset: only "Add store". */
   finder?: FindStoresApi;
   /** Why the note was or was not written. */
@@ -74,6 +79,7 @@ export function StoresPage(p: {
   conflict?: ComponentChildren;
 }) {
   const note = useMemo(() => parseStoresNote(p.text), [p.text]);
+  const stops = useMemo(() => planStops(p.text).stops.map((s) => s.stop), [p.text]);
   const today = todayIso();
   const groups = useMemo(() => groupPrices(note.prices, today, locale()), [note, today, language()]);
   const root = useRef<HTMLDivElement>(null);
@@ -100,6 +106,7 @@ export function StoresPage(p: {
         <FindStores
           finder={p.finder!}
           stores={note.stores}
+          stops={stops}
           onEdit={p.onEdit}
           onClose={() => ui.setForm(null)}
           prices={p.prices}
@@ -127,6 +134,7 @@ export function StoresPage(p: {
           {ui.draft?.kind === "store" && ui.draft.existing ? ` ${tr("storesNowExists")}` : ""}
         </p>
       )}
+      {p.migration && ui.form !== "find" && <MigrateBanner api={p.migration} stores={p.text} catalogs={p.catalogs} />}
       {p.prices && ui.form !== "find" && <FetchPricesBar api={p.prices} stores={p.text} catalogs={p.catalogs} hint />}
       <StoresSection note={note} ui={ui} form={forms.store} find={find} onOpen={openStore} />
       <PricesSection note={note} groups={groups} today={today} ui={ui} form={forms.price} onOpen={openPrice} />

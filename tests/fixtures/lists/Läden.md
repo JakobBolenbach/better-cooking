@@ -6,11 +6,16 @@
 - Tipp: Plus-Karte an der Kasse
 
 ## Aldi
-- Kette: aldi-nord
 - Entfernung: 3 km
 
 ## Rewe
 - Entfernung: 0,8 km
+
+## Filialen
+
+| Kette | Filiale | Adresse | Koordinaten | Id | Nutzen |
+| --- | --- | --- | --- | --- | --- |
+| Aldi Nord | Aldi |  |  |  | ja |
 
 ## Preise
 

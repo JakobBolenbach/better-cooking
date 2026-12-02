@@ -39,9 +39,11 @@ const note = (c: PriceCatalog): string => formatCatalog(c, "Aldi", "en");
 
 const STORES = `# Stores
 
-## Aldi
-- Chain: aldi-nord
-- Prices: [[Prices/Aldi]]
+## Branches
+
+| Chain | Store | Address | Coordinates | Id | Use |
+| --- | --- | --- | --- | --- | --- |
+| Aldi Nord | Aldi | | | | yes |
 
 ## Rewe
 - Place: Köln
@@ -58,11 +60,11 @@ ${rows.join("\n")}
 /** The plan input for a list, the stores note and the notes of the stores. */
 const input = (list: string, stores: string, aldi?: PriceCatalog | string, extra: { app?: boolean } = {}) =>
   planInput(list, stores, {
-    catalogs: aldi === undefined ? {} : { aldi: typeof aldi === "string" ? aldi : note(aldi) },
+    catalogs: aldi === undefined ? {} : { "aldi-nord": typeof aldi === "string" ? aldi : note(aldi) },
     today: TODAY,
     includeAppOnly: extra.app,
   });
-const rowsOf = (i: ReturnType<typeof input>, store = "aldi") => i.prices.filter((p) => p.store === store);
+const rowsOf = (i: ReturnType<typeof input>, store = "aldi nord") => i.prices.filter((p) => p.store === store);
 
 describe("without a prices note", () => {
   it("the plan input is the one of the price book alone", () => {
@@ -90,7 +92,7 @@ describe("matching and the rows a note gives", () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({
       item: "zwiebel",
-      store: "aldi",
+      store: "aldi nord",
       price: 1.99,
       amount: "2 kg",
       product: "Gemüsezwiebeln",
@@ -109,9 +111,9 @@ describe("matching and the rows a note gives", () => {
     const i = input("- [ ] 2 Zwiebeln\n", HAND([]), c);
     const req = { today: TODAY, mode: "atMost" as const, settings: { perStoreCost: 0 } };
     const view = planView(runPlan(i, req), i, req);
-    const line = view?.stores.find((s) => s.name === "Aldi")?.lines[0];
+    const line = view?.stores.find((s) => s.name === "Aldi Nord")?.lines[0];
     expect(line).toMatchObject({ product: "Gemüsezwiebeln", price: 1.99 });
-    expect(line?.choice).toEqual({ item: "Zwiebeln", store: "Aldi", product: "Gemüsezwiebeln", always: false });
+    expect(line?.choice).toEqual({ item: "Zwiebeln", store: "Aldi Nord", product: "Gemüsezwiebeln", always: false });
     expect(view?.stores[0].known).toEqual({ known: 1, of: 1 });
   });
   it("gives a row without a readable size a price per pack of one", () => {
@@ -223,14 +225,14 @@ describe("one key, two needs (fresh and tinned)", () => {
     const i = input(list, HAND([]), c);
     const req = { today: TODAY, mode: "atMost" as const, settings: { perStoreCost: 0 } };
     const view = planView(runPlan(i, req), i, req);
-    const lines = view?.stores.find((s) => s.name === "Aldi")?.lines ?? [];
+    const lines = view?.stores.find((s) => s.name === "Aldi Nord")?.lines ?? [];
     expect(lines.map((l) => [l.product, l.price]).sort()).toEqual(
       [
         ["Tomaten Dose", 1.18],
         ["Tomaten", 1.5],
       ].sort(),
     );
-    expect(view?.stores.find((s) => s.name === "Aldi")?.known).toEqual({ known: 2, of: 2 });
+    expect(view?.stores.find((s) => s.name === "Aldi Nord")?.known).toEqual({ known: 2, of: 2 });
   });
 });
 
@@ -394,7 +396,7 @@ describe("a note the plan cannot read", () => {
     const stores = HAND(["| Rewe | Butter |  | 1.99 | 250 g |  |  | 2026-11-20 | manual |"]);
     const req = { today: TODAY, mode: "atMost" as const, settings: { perStoreCost: 0 } };
     const damaged = input("- [ ] Butter\n", stores, good.replace("regular: 1", "regular: 5"));
-    expect(planView(runPlan(damaged, req), damaged, req)).toMatchObject({ damaged: ["Aldi"] });
+    expect(planView(runPlan(damaged, req), damaged, req)).toMatchObject({ damaged: ["Aldi Nord"] });
   });
   it("is ignored when it is another note, not ours", () => {
     expect(readCatalog("# My notes about Aldi\n\n- cheap")).toEqual({});

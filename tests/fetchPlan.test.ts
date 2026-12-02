@@ -1,18 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { chainOf } from "../src/chains";
-import {
-  dueItems,
-  freshWindow,
-  newWeekSince,
-  offersFresh,
-  pausedUntil,
-  planStore,
-  targetOf,
-  wantedOf,
-} from "../src/fetchPlan";
-import { parseCatalog, type CatalogHeader, type RegularRow } from "../src/priceCatalog";
-import { formatCatalog } from "../src/priceCatalogWrite";
-import { parseStoresNote } from "../src/storesNote";
+import { dueItems, freshWindow, newWeekSince, offersFresh, pausedUntil, planStore, wantedOf } from "../src/fetchPlan";
+import type { CatalogHeader, RegularRow } from "../src/priceCatalog";
 
 const header = (over: Partial<CatalogHeader> = {}): CatalogHeader => ({
   chain: "aldi-nord",
@@ -31,57 +20,6 @@ const row = (product: string, seen: string, over: Partial<RegularRow> = {}): Reg
   id: product,
   page: `/p/${product.toLowerCase().replace(/ /g, "-")}`,
   ...over,
-});
-const store = (text: string) => parseStoresNote(text).stores[0];
-
-describe("targetOf", () => {
-  it("has nothing for a store without a chain", () => {
-    expect(targetOf(store("## Lidl\n- Place: Berlin\n"))).toBeUndefined();
-  });
-  it("Aldi Nord needs no market", () => {
-    const t = targetOf(store("## Aldi\n- Chain: aldi-nord\n"));
-    expect(t).toMatchObject({ kind: "ready", market: null });
-  });
-  it("a chain written as a person would (case, space) is the chain; 'aldi' alone and an unbuilt chain are unknown", () => {
-    expect(targetOf(store("## A\n- Chain: Aldi Nord\n"))).toMatchObject({ kind: "ready", market: null });
-    expect(targetOf(store("## P\n- Chain: PENNY\n"))).toMatchObject({ kind: "noMarket" });
-    expect(targetOf(store("## A\n- Chain: aldi\n"))).toEqual({ kind: "unknown", slug: "aldi" });
-    expect(targetOf(store("## R\n- Chain: rewe\n"))).toEqual({ kind: "unknown", slug: "rewe" });
-  });
-  it("a chain that needs a market without one is noMarket, with one it is ready with id, label and region", () => {
-    expect(targetOf(store("## Penny\n- Chain: penny\n"))).toMatchObject({ kind: "noMarket" });
-    const t = targetOf(
-      store("## Penny\n- Chain: penny\n- Market: 12345 · Penny, Hauptstr. 1, 50667 Köln\n- Region: 3321\n"),
-    );
-    expect(t).toMatchObject({
-      kind: "ready",
-      market: { chain: "penny", id: "12345", label: "Penny, Hauptstr. 1, 50667 Köln", region: "3321" },
-    });
-  });
-  it("a Penny market is ready whatever its label holds (the region is looked up by id)", () => {
-    const text = "## Penny\n- Chain: penny\n- Market: 12345 · Penny, Weg 9, Köln\n- Region: 3321\n";
-    expect(targetOf(store(text))).toMatchObject({ kind: "ready" });
-    expect(targetOf(store(text.replace("- Market: 12345 · Penny, Weg 9, Köln", "- Market: ")))).toMatchObject({
-      kind: "noMarket",
-    });
-    // a chain that needs no region check is ready without a postcode in the label
-    expect(targetOf(store("## Globus\n- Chain: globus\n- Market: rie/bochum · Globus Bochum\n"))).toMatchObject({
-      kind: "ready",
-    });
-  });
-  it("a Globus market id `<code>/<slug>` is kept whole (note line and prices note)", () => {
-    const t = targetOf(store("## Globus\n- Chain: globus\n- Market: rie/bochum · Globus Bochum, 44801 Bochum\n"));
-    expect(t).toMatchObject({ kind: "ready", market: { id: "rie/bochum", label: "Globus Bochum, 44801 Bochum" } });
-    const note = formatCatalog(
-      { header: { chain: "globus", market: "rie/bochum", sources: [], misses: [] }, offers: [], regular: [] },
-      "Globus",
-      "en",
-    );
-    expect(parseCatalog(note)).toMatchObject({ ok: true, catalog: { header: { market: "rie/bochum" } } });
-  });
-  it("an unknown chain is unknown", () => {
-    expect(targetOf(store("## Rewe\n- Chain: rewe\n"))).toEqual({ kind: "unknown", slug: "rewe" });
-  });
 });
 
 describe("offers are fresh per offer week", () => {
@@ -114,12 +52,15 @@ describe("offers are fresh per offer week", () => {
 
 describe("pause after a refusal", () => {
   it("blocked and changed pause for 7 days from the attempt", () => {
-    const h = (result: "blocked" | "changed" | "ok" | "offline") => header({ attempt: { day: "2026-12-01", result } });
+    const h = (result: "blocked" | "changed" | "ok" | "offline" | "unlisted") =>
+      header({ attempt: { day: "2026-12-01", result } });
     expect(pausedUntil(h("blocked"), "2026-12-02")).toBe("2026-12-08");
     expect(pausedUntil(h("changed"), "2026-12-07")).toBe("2026-12-08");
     expect(pausedUntil(h("changed"), "2026-12-08")).toBeUndefined();
     expect(pausedUntil(h("ok"), "2026-12-02")).toBeUndefined();
     expect(pausedUntil(h("offline"), "2026-12-02")).toBeUndefined();
+    // a market that is not in the chain's list pauses nothing: the next stop is tried (D14), the `unlisted` entries decide
+    expect(pausedUntil(h("unlisted"), "2026-12-02")).toBeUndefined();
     expect(pausedUntil(undefined, "2026-12-02")).toBeUndefined();
   });
 });
