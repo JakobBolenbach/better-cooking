@@ -5,6 +5,8 @@ import fixture from "bc-fixture";
 import type { NoteLang } from "../src/noteFormat";
 import { editStoresNote, type StoresEdit } from "../src/storesEdit";
 import { addDays } from "../src/mealPlan";
+import { formatCatalog } from "../src/priceCatalogWrite";
+import { storeId } from "../src/storesNote";
 import type { StoresResult } from "../src/ui/storesUi";
 
 /** `noKm`: the example without distances (the plan then ranks by prices and per-store cost). */
@@ -43,4 +45,24 @@ export function previewCatalogs(lang: NoteLang, on: boolean, today: string, ageD
   if (!on) return {};
   // `ageDays`: the note is that many days old (its offer week and fetch day lie in the past: the stale banner).
   return { aldi: datedNote(lang === "de" ? fixture.pricesAldi : fixture.pricesAldiEn, addDays(today, -ageDays)) };
+}
+
+/** The prices note of the Lidl store after a flyer was read and not accepted (?lidl=gelesen): only the header with `tried`. */
+export function lidlReadNote(lang: NoteLang): Record<string, string> {
+  const header = {
+    chain: "lidl",
+    market: "DE90001",
+    region: "5",
+    sources: [],
+    misses: [],
+    parser: "lidl@1",
+    tried: "aktionsprospekt-30-11-2026-05-12-2026-reg005@lidl@1",
+  };
+  return {
+    [storeId("Lidl Musterstadt")]: formatCatalog(
+      { header, offers: [], regular: [] },
+      "Store",
+      lang === "de" ? "de" : "en",
+    ),
+  };
 }

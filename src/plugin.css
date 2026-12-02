@@ -4759,9 +4759,10 @@ settings:
 }
 .rz-holen-liste li {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: baseline;
-  gap: 12px;
+  gap: 2px 12px;
   padding: 6px 0;
   border-bottom: 1px solid var(--k-linie);
   overflow-wrap: anywhere;
