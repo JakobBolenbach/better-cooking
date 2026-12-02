@@ -46,7 +46,7 @@ export const fetchDe = {
   fetchLargeYes: "Ja, Prospekt laden",
   fetchLargeAgain: "Prospekt neu laden",
   fetchLargeAgainHint:
-    "Der Prospekt dieser Woche wurde gelesen, es ließen sich aber keine brauchbaren Angebote übernehmen. Neu laden holt ihn noch einmal (nicht am selben Tag, an dem er gelesen wurde).",
+    "Der Prospekt dieser Woche wurde gelesen, es ließen sich aber keine brauchbaren Angebote übernehmen. Neu laden holt ihn noch einmal; eine angekommene Datei wird am selben Tag nicht noch einmal geladen, eine Übertragung ohne Datei darf einmal wiederholt werden.",
   fetchLargeCurrent: "Der Prospekt dieser Woche ist schon gelesen.",
   fetchLargeToday:
     "Der Prospekt dieser Woche wurde heute gelesen, brauchbar war daraus nichts. Morgen ist ein neuer Versuch möglich.",

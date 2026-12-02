@@ -46,7 +46,7 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
   fetchLargeYes: "Yes, download the flyer",
   fetchLargeAgain: "Read the flyer again",
   fetchLargeAgainHint:
-    "This week's flyer was read, but no usable offers were taken from it. Reading it again downloads it anew (not on the day it was read).",
+    "This week's flyer was read, but no usable offers were taken from it. Reading it again downloads it anew; a body that arrived is not downloaded again the same day, a transfer that ended without it may be tried once more.",
   fetchLargeCurrent: "The flyer of this week is read already.",
   fetchLargeToday:
     "The flyer of this week was read today; nothing usable was taken from it. A new try is possible tomorrow.",
