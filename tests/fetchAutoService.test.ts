@@ -36,7 +36,8 @@ import { normalWeek } from "./chains/aldiNordFixtures";
 import { marketList } from "./chains/pennyFixtures";
 import { fakeVault } from "./vaultFake";
 
-const STORES = "# Stores\n\n## Aldi\n- Chain: aldi-nord\n";
+const STORES =
+  "# Stores\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Aldi Nord | Aldi | | | | yes |\n";
 const DAY = (d: number) => new Date(2026, 11, d, 9, 30);
 
 function setup(

@@ -155,9 +155,11 @@ describe("a fetched pack of unknown size never takes a checked hand price away",
   });
   const STORES = `# Stores
 
-## Aldi
-- Chain: aldi-nord
-- Prices: [[Prices/Aldi]]
+## Branches
+
+| Chain | Store | Address | Coordinates | Id | Use |
+| --- | --- | --- | --- | --- | --- |
+| Aldi Nord | Aldi | | | | yes |
 `;
   const make = (list: string, handRows: string[], regulars: RegularRow[]) =>
     planInput(

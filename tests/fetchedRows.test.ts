@@ -39,9 +39,11 @@ const note = (c: PriceCatalog): string => formatCatalog(c, "Aldi", "en");
 
 const STORES = `# Stores
 
-## Aldi
-- Chain: aldi-nord
-- Prices: [[Prices/Aldi]]
+## Branches
+
+| Chain | Store | Address | Coordinates | Id | Use |
+| --- | --- | --- | --- | --- | --- |
+| Aldi Nord | Aldi | | | | yes |
 
 ## Rewe
 - Place: Köln

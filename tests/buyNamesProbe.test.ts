@@ -75,7 +75,8 @@ const RECIPE_LINES = [
 ];
 
 const list = RECIPE_LINES.map((l) => itemLine(itemFromLine(l, "Rezept"), "de")).join("\n");
-const STORES = "# Stores\n\n## Aldi\n- Chain: aldi-nord\n";
+const STORES =
+  "# Stores\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Aldi Nord | Aldi | | | | yes |\n";
 
 describe("a plan of 17 recipe lines against a discounter's catalog", () => {
   const input = planInput(list, STORES, {

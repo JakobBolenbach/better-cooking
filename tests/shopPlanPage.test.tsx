@@ -198,7 +198,8 @@ describe("page Shopping plan, fetched prices", () => {
     "| Vollmilch 3,5% | 0.95 | 1 l | 2026-12-01 | regular | m1 |",
     "| Weizenmehl Type 405 | 0.89 | 1 kg | 2026-12-01 | earlier | f1 |",
   ]).replace("| earlier | f1 |", "| regular | f1 |");
-  const NO_PRICES = "# Stores\n\n## Aldi\n- Chain: aldi-nord\n\n## Lidl\n- Place: Köln\n";
+  const NO_PRICES =
+    "# Stores\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Aldi Nord | Aldi | | | | yes |\n\n## Lidl\n- Place: Köln\n";
 
   const mountFetched = (stores: string, catalogs: Record<string, string>) => {
     const onEdit = vi.fn(async () => "written");

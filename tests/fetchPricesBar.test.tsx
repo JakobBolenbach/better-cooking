@@ -15,7 +15,8 @@ import { useGuide } from "./setupHarness";
 const g = useGuide();
 afterEach(() => setLanguage("en"));
 
-const STORES = "# Stores\n\n## Aldi\n- Chain: aldi-nord\n";
+const STORES =
+  "# Stores\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Aldi Nord | Aldi | | | | yes |\n";
 
 function api(
   over: {
@@ -147,7 +148,8 @@ describe("the Fetch prices bar", () => {
     expect(g.root.textContent).not.toContain("out of date");
   });
   it("names a store the automatic fetch is paused for, with the day, while the automatic fetch is on", () => {
-    const stores = "# Stores\n\n## Aldi\n- Chain: aldi-nord\n";
+    const stores =
+      "# Stores\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Aldi Nord | Aldi | | | | yes |\n";
     const aldi = formatCatalog(
       {
         header: {

@@ -37,7 +37,8 @@ const catalog = (rows: RegularRow[]): PriceCatalog => ({
   offers: [],
   regular: rows,
 });
-const STORES = "# Stores\n\n## Aldi\n- Chain: aldi-nord\n- Prices: [[Prices/Aldi]]\n";
+const STORES =
+  "# Stores\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Aldi Nord | Aldi | | | | yes |\n";
 const ROWS = [regular("Puderzucker Gross", "p1", 1.49, "500 g"), regular("Puderzucker Klein", "p2", 0.99, "250 g")];
 
 function lines(stores: string, rows: RegularRow[] = ROWS) {

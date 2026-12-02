@@ -185,9 +185,9 @@ describe("the Stores note", () => {
       ["Penny Süd", "penny", "100002", "yes"],
       ["Aldi Nord", "aldi-nord", undefined, "auto"],
     ]);
-    // the stops are "not on the route" (no coordinates), valid, and the names still read as the chain: prices and choices keep working
+    // the stops are "not on the route" (no coordinates), valid, and the names still read as the chain: prices and choices keep working; the national Aldi Nord row is `auto` without coordinates, so it is no candidate (D8)
     const input = planInput("# L\n\n- [ ] 1 l Milch\n", text);
-    expect(input.stores.map((s) => s.name).sort()).toEqual(["Aldi Nord", "Corner shop", "Penny"]);
+    expect(input.stores.map((s) => s.name).sort()).toEqual(["Corner shop", "Penny"]);
     expect(input.prices.filter((p) => p.store === "penny").map((p) => p.price)).toEqual([1.09, 0.99]);
     expect(input.choices.map((c) => c.store)).toEqual(["Penny", "Penny"]);
   });
@@ -415,7 +415,10 @@ describe("the notes", () => {
       const old = setup({ [`${folder}/Aldi Nord.md`]: beta(c, "Aldi Nord", lang) }, lang);
       expect((await old.catalogs.readOld()).map((o) => o.path)).toEqual([`${folder}/Aldi Nord.md`]);
       // the old one blocks the fetch (nothing written, nothing asked), the new one does not
-      const f = fetcher(old, "## Aldi\n- Chain: aldi-nord\n");
+      const f = fetcher(
+        old,
+        "## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Aldi Nord | Aldi | | | | yes |\n",
+      );
       await f.run();
       expect(f.state().entries?.[0]).toMatchObject({ skipped: "migrate" });
       expect(old.texts.get(`${folder}/Aldi Nord.md`)).toBe(beta(c, "Aldi Nord", lang));

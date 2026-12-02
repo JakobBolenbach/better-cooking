@@ -6,7 +6,7 @@ import type { CatalogHeader } from "../src/priceCatalogHeader";
 import { formatCatalog } from "../src/priceCatalogWrite";
 
 const STORES =
-  "# Stores\n\n## Aldi\n- Chain: aldi-nord\n\n## Lidl Musterstadt\n- Chain: lidl\n- Market: DE90001 · Lidl, Beispielstr. 20, 12345 Musterstadt\n- Region: 901\n\n## Lidl ohne Markt\n- Chain: lidl\n\n## Hand\n- Place: Köln\n";
+  "# Stores\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Aldi Nord | Aldi | | | | yes |\n\n## Lidl Musterstadt\n- Chain: lidl\n- Market: DE90001 · Lidl, Beispielstr. 20, 12345 Musterstadt\n- Region: 901\n\n## Lidl ohne Markt\n- Chain: lidl\n\n## Hand\n- Place: Köln\n";
 const targets = (text = STORES) => chainTargets(text, {}, "2026-12-02");
 
 describe("which chains a run touches", () => {
@@ -170,6 +170,12 @@ describe("the bar's model", () => {
     });
   });
   it("has no large part without a Lidl store with a market", () => {
-    expect(barModel("# Stores\n\n## Aldi\n- Chain: aldi-nord\n", {}, "2026-12-02").large).toBeUndefined();
+    expect(
+      barModel(
+        "# Stores\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Aldi Nord | Aldi | | | | yes |\n",
+        {},
+        "2026-12-02",
+      ).large,
+    ).toBeUndefined();
   });
 });

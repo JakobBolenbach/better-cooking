@@ -28,12 +28,16 @@ describe("which chains are in use", () => {
     const no = "| Globus | Globus Nein | x | 50.95000, 6.96000 | rie/bochum | no |";
     expect(ids(targets([P1, far, farYes, no]))).toEqual(["penny", "kaufland"]);
   });
-  it("without place coordinates every stop that is not `no` is used", () => {
+  it("without place coordinates a `yes` stop is used and an `auto` stop is not: there is no radius to measure it by", () => {
     const far = "| Lidl | Lidl Weit | x | 53.55000, 10.00000 | DE12345 | auto |";
-    expect(ids(targets([P1, far], {}, ""))).toEqual(["penny", "lidl"]);
+    const yes = "| Lidl | Lidl Ja | x | 53.55000, 10.00000 | DE12346 | yes |";
+    expect(ids(targets([P1, far, yes], {}, ""))).toEqual(["lidl"]);
   });
-  it("an auto row without coordinates (a migrated national entry) counts as used for the fetch", () => {
-    expect(ids(targets(["| Aldi Nord | Aldi Nord |  |  |  | auto |"]))).toEqual(["aldi-nord"]);
+  it("an auto row without coordinates (a migrated national entry) never makes a chain used: not fetched, not a candidate (D8, D15)", () => {
+    const national = "| Aldi Nord | Aldi Nord |  |  |  | auto |";
+    expect(ids(targets([national]))).toEqual([]);
+    expect(ids(targets([national], {}, ""))).toEqual([]);
+    expect(ids(targets(["| Aldi Nord | Aldi Nord |  |  |  | yes |"]))).toEqual(["aldi-nord"]);
   });
   it("stops of one chain are one chain, whatever the spelling of the chain text", () => {
     const rows = ["| Aldi Nord | A | x |  |  | yes |", "| aldi-nord | B | x |  |  | yes |"];

@@ -35,7 +35,8 @@ import { marketList } from "./chains/pennyFixtures";
 import { normalWeek, productPage, sitemap } from "./chains/aldiNordFixtures";
 import { fakeVault } from "./vaultFake";
 
-const STORES = "# Stores\n\n## Aldi\n- Chain: aldi-nord\n\n## Rewe\n- Chain: rewe\n\n## Lidl\n- Place: Köln\n";
+const STORES =
+  "# Stores\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Aldi Nord | Aldi | | | | yes |\n| Rewe | Rewe | | | | yes |\n\n\n## Lidl\n- Place: Köln\n";
 const TODAY = new Date(2026, 11, 8, 9, 30); // Tuesday, inside the week of the fixture page
 
 function setup(
@@ -81,7 +82,7 @@ describe("a run", () => {
     await r.fetcher.run();
     const state = r.fetcher.state();
     expect(state.running).toBe(false);
-    expect(state.entries?.map((e) => e.name)).toEqual(["Aldi Nord", "rewe"]);
+    expect(state.entries?.map((e) => e.name)).toEqual(["Aldi Nord", "Rewe"]);
     const note = r.texts.get("Prices/Aldi Nord.md");
     expect(note).toBeTruthy();
     const read = parseCatalog(note!);
@@ -91,7 +92,7 @@ describe("a run", () => {
       format: "chain",
       attempt: { day: "2026-12-08", result: "ok" },
     });
-    expect(summarizeRun(state.entries!, "en")).toContain("rewe: not available (prices by hand)");
+    expect(summarizeRun(state.entries!, "en")).toContain("Rewe: not available (prices by hand)");
     expect(summarizeRun(state.entries!, "en")).toMatch(/^Aldi Nord: \d+ offers/);
   });
   it("a second run in the same week fetches nothing: the offers are fresh", async () => {
@@ -139,7 +140,10 @@ describe("a run", () => {
     expect(r.asked).toEqual([]);
   });
   it("a chain that needs a market and has no stop with its own market id is skipped without a request", async () => {
-    const r = setup({ "Stores.md": "## Penny\n- Chain: penny\n" });
+    const r = setup({
+      "Stores.md":
+        "## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Penny | Penny | | | | yes |\n",
+    });
     await r.fetcher.run();
     expect(r.fetcher.state().entries?.[0]).toMatchObject({ skipped: "noMarket" });
     expect(r.asked).toEqual([]);
@@ -177,7 +181,10 @@ describe("a run", () => {
     expect(asked.filter((u) => u.endsWith("/angebote.html"))).toHaveLength(2);
   });
   it("two stores of a chain without a market are one chain: the offers are read once, one note, one line", async () => {
-    const r = setup({ "Stores.md": "## Aldi\n- Chain: aldi-nord\n\n## Aldi 2\n- Chain: aldi-nord\n" });
+    const r = setup({
+      "Stores.md":
+        "## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Aldi Nord | Aldi | | | | yes |\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Aldi Nord | Aldi 2 | | | | yes |\n",
+    });
     await r.fetcher.run();
     expect(r.asked.filter((u) => u.endsWith("/angebote.html"))).toHaveLength(1);
     expect(r.texts.get("Prices/Aldi Nord.md")).toBeTruthy();
@@ -198,7 +205,10 @@ describe("a run", () => {
     expect(lines.map((e) => e.outcome.status)).toEqual(["blocked"]);
   });
   it("stop (the plugin unloads) ends a run and writes nothing more", async () => {
-    const r = setup({ "Stores.md": "## Aldi\n- Chain: aldi-nord\n\n## Aldi Süd\n- Chain: aldi-sued\n" });
+    const r = setup({
+      "Stores.md":
+        "## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Aldi Nord | Aldi | | | | yes |\n| Aldi Süd | Aldi Süd | | | | yes |\n",
+    });
     r.fetcher.subscribe(() => {
       if (r.fetcher.state().stores[0]?.step === "offers") r.fetcher.stop();
     });
@@ -208,7 +218,10 @@ describe("a run", () => {
     expect(r.fetcher.state().entries?.[1]).toMatchObject({ skipped: "cancelled" });
   });
   it("cancel stops the chains that are left", async () => {
-    const r = setup({ "Stores.md": "## Aldi\n- Chain: aldi-nord\n\n## Aldi Süd\n- Chain: aldi-sued\n" });
+    const r = setup({
+      "Stores.md":
+        "## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Aldi Nord | Aldi | | | | yes |\n| Aldi Süd | Aldi Süd | | | | yes |\n",
+    });
     r.fetcher.subscribe(() => {
       if (r.fetcher.state().stores[0]?.step === "offers") r.fetcher.cancel();
     });

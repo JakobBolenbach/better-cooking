@@ -1,7 +1,8 @@
 // The chains in use and the market each is fetched for (issue #327, ADR 0012 D1, D8 and D14). Prices are per chain; a stop of the Stores note only
-// says where the user may shop. A chain is in use when it has a used stop: `Use` is `yes` (always, with or without coordinates), or `auto` (a row
-// with coordinates inside the radius when the note has a place, a row without coordinates when the migration made it from an old section);
-// `no` never. This is the fetching side of the candidate rule of D8; the plan decides on its own which chains are on the route.
+// says where the user may shop. A chain is in use when it has a used stop: `Use` is `yes` (always, with or without coordinates), or `auto` with
+// coordinates inside the radius of the place; `no` never. An `auto` row without coordinates (the national entry a migration made from an old
+// section such as "Aldi Nord") or without a place to measure from is a guess and never makes a chain a destination (D4, D8, D15): the radius
+// search and the region rule of D5 (the next PR, with the search itself) decide, or the user switches the row to `yes`. This is the fetching side of the candidate rule of D8; the plan decides on its own which chains are on the route.
 //
 // The representative market of a chain is the nearest used stop to the place coordinates that carries the chain's own market id (`ownId`: a
 // `hand:` or `osm:` id never counts, such stops serve only the route), skipping markets the chain's note lists as `unlisted` for 7 days (D14);
@@ -44,10 +45,11 @@ export interface ChainTarget {
 /** The place of the Stores note (its front matter, read from the text; the same keys the service writes). */
 export const placeOfText = (text: string): Place => readPlace(frontMatterOf(linesOf(text)));
 
-/** Is the stop used for the chain's prices: `yes`, or `auto` inside the radius (an `auto` row without coordinates stays used). */
+/** Is the stop used for the chain's prices: `yes`, or `auto` with coordinates inside the radius of the place (see the head). */
 export function isUsed(stop: Stop, place?: Place): boolean {
   if (stop.use === "no") return false;
-  if (stop.use === "yes" || stop.lat === undefined || stop.lng === undefined || !place?.coords) return true;
+  if (stop.use === "yes") return true;
+  if (stop.lat === undefined || stop.lng === undefined || !place?.coords) return false;
   return distanceKm(place.coords, { lat: stop.lat, lng: stop.lng }) <= place.radius;
 }
 

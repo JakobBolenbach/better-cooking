@@ -14,7 +14,7 @@ import { fakeVault } from "./vaultFake";
 export const FLYER_SLUG = "aktionsprospekt-30-11-2026-05-12-2026-reg901";
 export const NATIONAL_SLUG = "aktionsprospekt-30-11-2026-05-12-2026-nat001";
 export const STORES =
-  "# Stores\n\n## Aldi\n- Chain: aldi-nord\n\n## Lidl Musterstadt\n- Chain: lidl\n- Market: DE90001 · Lidl, Beispielstr. 20, 12345 Musterstadt\n- Region: 901\n";
+  "# Stores\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Aldi Nord | Aldi | | | | yes |\n\n## Lidl Musterstadt\n- Chain: lidl\n- Market: DE90001 · Lidl, Beispielstr. 20, 12345 Musterstadt\n- Region: 901\n";
 /** The id of the chain Lidl (the run, the question and the progress are per chain). */
 export const LIDL_ID = "lidl";
 export const TODAY = new Date(2026, 11, 2, 9, 30);

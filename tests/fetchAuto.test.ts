@@ -7,7 +7,9 @@ import { formatCatalog } from "../src/priceCatalogWrite";
 
 const TUE = "2026-12-08";
 const targetOf = (text: string) => chainTargets(text, {}, TUE)[0];
-const store = targetOf("## Aldi\n- Chain: aldi-nord\n");
+const store = targetOf(
+  "## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Aldi Nord | Aldi | | | | yes |\n",
+);
 const note = (over: Partial<CatalogHeader> = {}): string =>
   formatCatalog(
     { header: { chain: "aldi-nord", format: "chain", sources: [], misses: [], ...over }, offers: [], regular: [] },
@@ -72,9 +74,13 @@ describe("autoSkip", () => {
   });
   it("a note that is not ours is left alone, a store without a market or an unknown chain is not asked", () => {
     expect(autoSkip(store, "my own notes", [], TUE, {})).toBe("not-ours");
-    const penny = targetOf("## Penny\n- Chain: penny\n");
+    const penny = targetOf(
+      "## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Penny | Penny | | | | yes |\n",
+    );
     expect(autoSkip(penny, "", [], TUE, {})).toBe("unavailable");
-    const rewe = targetOf("## Rewe\n- Chain: rewe\n");
+    const rewe = targetOf(
+      "## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Rewe | Rewe | | | | yes |\n",
+    );
     expect(autoSkip(rewe, "", [], TUE, {})).toBe("unavailable");
   });
   it("force is never passed on: an automatic try always honours freshness", () => {
@@ -84,19 +90,31 @@ describe("autoSkip", () => {
 
 describe("autoChains", () => {
   it("keeps the chains that may be asked, in order", () => {
-    const targets = chainTargets("## A\n- Chain: aldi-nord\n\n## B\n- Chain: aldi-sued\n\n## C\n- Place: x\n", {}, TUE);
+    const targets = chainTargets(
+      "## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Aldi Nord | A | | | | yes |\n| Aldi Süd | B | | | | yes |\n\n## C\n- Place: x\n",
+      {},
+      TUE,
+    );
     expect(targets.map((t) => t.id)).toEqual(["aldi-nord", "aldi-sued"]);
     const [a, b] = targets;
     expect(autoChains(targets, { [a.id]: freshNote() }, [], TUE, {}, [])).toEqual([b]);
     expect(autoChains(targets, {}, [], TUE, { [b.id]: TUE }, [])).toEqual([a]);
   });
   it("two stores of one chain are one chain: one try a day, one note", () => {
-    const targets = chainTargets("## A\n- Chain: aldi-nord\n\n## B\n- Chain: Aldi Nord\n", {}, TUE);
+    const targets = chainTargets(
+      "## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Aldi Nord | A | | | | yes |\n| Aldi Nord | B | | | | yes |\n",
+      {},
+      TUE,
+    );
     expect(targets).toHaveLength(1);
     expect(autoChains(targets, {}, [], TUE, { "aldi-nord": TUE }, [])).toEqual([]);
   });
   it("a chain that still has a note per store of the beta waits for the migration", () => {
-    const targets = chainTargets("## A\n- Chain: aldi-nord\n", {}, TUE);
+    const targets = chainTargets(
+      "## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Aldi Nord | A | | | | yes |\n",
+      {},
+      TUE,
+    );
     expect(autoChains(targets, {}, [], TUE, {}, [], new Set(["aldi-nord"]))).toEqual([]);
     expect(autoSkip(targets[0], "", [], TUE, {}, {}, new Set(["aldi-nord"]))).toBe("migrate");
     // a note of the beta at the chain's own path (marker, no `format: chain`) is old too

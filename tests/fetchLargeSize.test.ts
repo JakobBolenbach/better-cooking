@@ -70,7 +70,10 @@ describe("the size before the question", () => {
     });
   });
   it("without a Lidl store there is no flyer to name", async () => {
-    const r = setup({ stores: "# Stores\n\n## Aldi\n- Chain: aldi-nord\n" });
+    const r = setup({
+      stores:
+        "# Stores\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Aldi Nord | Aldi | | | | yes |\n",
+    });
     await expect(r.fetcher.largeSize(LIDL_ID)).resolves.toEqual({ kind: "none" });
     expect(r.asked).toEqual([]);
   });

@@ -4,7 +4,7 @@ import type { PriceCatalog } from "../src/priceCatalog";
 import { formatCatalog } from "../src/priceCatalogWrite";
 
 const STORES =
-  "# Stores\n\n## Aldi\n- Chain: aldi-nord\n\n## Penny\n- Chain: penny\n\n## Rewe\n- Chain: rewe\n\n## Lidl\n";
+  "# Stores\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Aldi Nord | Aldi | | | | yes |\n| Penny | Penny | | | | yes |\n| Rewe | Rewe | | | | yes |\n";
 const note = (header: Partial<PriceCatalog["header"]>): string =>
   formatCatalog(
     { header: { chain: "aldi-nord", format: "chain", sources: [], misses: [], ...header }, offers: [], regular: [] },
@@ -25,7 +25,8 @@ describe("the bar's model", () => {
     expect(needsFetch(m)).toBe(true);
   });
   it("two stores of one chain are one entry", () => {
-    const two = "# Stores\n\n## Aldi A\n- Chain: aldi-nord\n\n## Aldi B\n- Chain: aldi-nord\n";
+    const two =
+      "# Stores\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Aldi Nord | Aldi A | | | | yes |\n| Aldi Nord | Aldi B | | | | yes |\n";
     expect(barModel(two, {}, "2026-12-02")).toMatchObject({ withChain: 1, fetchable: 1, missing: ["Aldi Nord"] });
   });
   it("fresh offers need nothing", () => {

@@ -106,7 +106,7 @@ describe("a Fristo run", () => {
     expect(merged.catalog.regular).toHaveLength(6);
   });
   const STORES =
-    "# Stores\n\n## Fristo Beispielhausen\n- Chain: fristo\n- Market: 9001/x · y\n- Prices: [[Prices/Fristo]]\n";
+    "# Stores\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Fristo | Fristo Beispielhausen | y | | | yes |\n";
   /** The plan lines of a one-item list over the note a run wrote. */
   async function planLines(item: string) {
     const { text } = await run(marketPage());

@@ -225,7 +225,7 @@ describe("the automatic fetch never touches Lidl", () => {
   });
 
   it("also with only a Lidl store: nothing is due for the automatic try, so nothing runs at all", async () => {
-    const only = STORES.replace("## Aldi\n- Chain: aldi-nord\n\n", "");
+    const only = STORES.replace("| Aldi Nord | Aldi | | | | yes |\n", "");
     const r = setup({ stores: only, host: { autoSwitch: { load: () => true, save: () => undefined } } });
     await r.fetcher.auto();
     expect(r.asked).toEqual([]);
