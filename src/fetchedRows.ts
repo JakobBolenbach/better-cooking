@@ -34,7 +34,7 @@ import {
 } from "./productMatch";
 import { parseAmount } from "./shopAmount";
 import type { ShopItem } from "./shopPlanTypes";
-import { isOffer, isoDay, needTag, priceNeed, priceUsable, sameBrand, type PriceRow } from "./shopPrices";
+import { isOffer, isoDay, needTag, priceNeedAny, priceUsable, sameBrand, type PriceRow } from "./shopPrices";
 import { baseUnit } from "./units";
 
 /** What the plan knows of a store's prices note: readable, or damaged (it is ignored until the next fetch rewrites it). */
@@ -163,14 +163,14 @@ function supersedes(hand: PriceRow, fetched: PriceRow): boolean {
 }
 
 /** Can the product be priced for what the item needs (a pack that fits, loose goods only for loose need): any of its rows. */
-const usableFor = (item: ShopItem) => (e: Entry) => e.rows.some((r) => priceNeed(r, item, true) !== null);
+const usableFor = (item: ShopItem) => (e: Entry) => e.rows.some((r) => priceNeedAny(r, item) !== null);
 
 /** The cheapest total any of the entries costs for the need; undefined when none can be priced. */
 function cheapest(item: ShopItem, entries: readonly Entry[]): { product: string; price: number } | undefined {
   let best: { product: string; price: number } | undefined;
   for (const e of entries)
     for (const r of e.rows) {
-      const price = priceNeed(r, item, true)?.price;
+      const price = priceNeedAny(r, item)?.price;
       if (price !== undefined && (!best || price < best.price)) best = { product: e.title, price };
     }
   return best;
@@ -208,8 +208,7 @@ function rowsFor(
     fits,
   );
   const hand = input.hand.filter(
-    (r) =>
-      r.store === store.id && r.item === item.key && !isOffer(r) && !r.fallback && priceNeed(r, item, true) !== null,
+    (r) => r.store === store.id && r.item === item.key && !isOffer(r) && !r.fallback && priceNeedAny(r, item) !== null,
   );
   // Only a regular price that can price this need counts as one (an `ai-no` one that was taken as the last resort supersedes nothing).
   const regular = chosen.filter((e) => e.kind === "regular" && fits(e) && !marked.includes(e));
@@ -231,7 +230,7 @@ function rowsFor(
     })),
   );
   for (const h of hand) {
-    const by = regular.some((e) => e.rows.some((r) => priceNeed(r, item, true) !== null && supersedes(h, r)));
+    const by = regular.some((e) => e.rows.some((r) => priceNeedAny(r, item) !== null && supersedes(h, r)));
     if (by) gone.set(h, (gone.get(h) ?? new Set()).add(need));
   }
   return rows;

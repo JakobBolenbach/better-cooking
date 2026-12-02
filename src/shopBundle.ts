@@ -69,10 +69,13 @@ const rounded = (it: ShopItem): ShopItem =>
 
 /**
  * The size-less units of one ingredient: bunches and pots ("3 Bund", "1 Topf") are whole packs and always count, added up; they are never
- * displaced by another amount ("3 Bund" and "20 g" of a herb are at least three packs; "1 Bund" and "2 Frühlingszwiebeln" are two needs).
- * A sprig, a handful or a sheet is only "at least one pack": it gives way to a bunch or pot and to any firm amount (bought anyway), and
- * without one it stays one need (sheets as a count, else a sprig). Spoons and the like of a herb (a fixed list, isHerb) are covered by a
- * bunch, pot, sheet or sprig that is bought anyway; for any other ingredient they add up as usual.
+ * displaced by another amount: "3 Bund Petersilie" and "20 g Petersilie" stay two needs (three bunches, and 20 g, which a store selling
+ * only bunches serves with one more, unchecked pack), "1 Bund" and "2 Frühlingszwiebeln" are two needs. The sheets ("Blatt") of an
+ * ingredient that is no herb (gelatine) are a count of their own in the same way: kept, added up, never displaced. For a herb of the fixed
+ * list (isHerb) a sheet, like a sprig or a handful (any ingredient), is only "at least one pack": it gives way to a bunch or pot and to
+ * a firm amount (a herb: grams or millilitres as written; any other ingredient: any amount, spoons included), and without one it stays one
+ * need (sheets as a count, else a sprig). Spoons and the like of a herb are covered by a bunch, pot, sheet or sprig that is bought
+ * anyway; for any other ingredient they add up as usual.
  */
 function settleHerbs(all: Converted[]): Converted[] {
   const out = new Map<Converted, Converted>();
@@ -81,9 +84,12 @@ function settleHerbs(all: Converted[]): Converted[] {
     const herbs = group.filter((c) => c.herb);
     const rest = group.filter((c) => !c.herb);
     const counts = herbs.filter((c) => c.herb === "count");
-    const weak = herbs.filter((c) => c.herb !== "count");
+    // The sheets of an ingredient that is no herb (gelatine) are a count like bunches: kept and added up, never displaced.
+    const herbKey = isHerb(group[0]?.row.key ?? "");
+    const sheets = herbKey ? [] : herbs.filter((c) => c.herb === "least");
+    const weak = herbs.filter((c) => c.herb !== "count" && !sheets.includes(c));
     const firm = rest.some((c) => c.amount !== undefined && !c.estimated);
-    const spoons = isHerb(group[0]?.row.key ?? "");
+    const spoons = herbKey;
     const weakGone = counts.length > 0 || (spoons ? firm : rest.some((c) => c.amount !== undefined));
     const keep = weakGone
       ? []
@@ -94,6 +100,7 @@ function settleHerbs(all: Converted[]): Converted[] {
     for (const c of rest) if (!(spoons && !firm && bought && c.estimated)) out.set(c, c);
     const sum = (list: Converted[]) => ({ ...list[0], amount: list.reduce((n, c) => n + (c.amount ?? 0), 0) });
     if (counts.length) out.set(counts[0], sum(counts));
+    if (sheets.length) out.set(sheets[0], sum(sheets));
     if (keep.length) out.set(keep[0], keep[0].herb === "least" ? sum(keep) : keep[0]);
   }
   return all.filter((c) => out.has(c)).map((c) => out.get(c) as Converted);
@@ -106,8 +113,9 @@ const withoutAmount = ({ amount: _a, unit: _u, ...rest }: ShopItem): ShopItem =>
  * millilitres as estimates (src/unitConversion.ts), weight and volume add up in one unit (a row of the other kind goes through the
  * density), amounts in pieces add up as pieces. Pieces and packs with a typical size for the ingredient (Würfel Hefe, stick butter, Becher Sahne) are converted
  * too. A unit with no size for the ingredient (Bund, Topf, Blatt, Päckchen Puddingpulver) stays an item of its own, as a need of its own
- * kind. Bunches and pots add up and are never displaced; a sprig, a handful or a sheet (herb units, "at least one pack") give way to a
- * bunch or pot and to any amount, and the spoons of a herb are covered by a bunch, pot, sheet or sprig (see settleHerbs). A row without
+ * kind. Bunches and pots (and the sheets of an ingredient that is no herb) add up and are never displaced; a sprig or a handful, and the
+ * sheet of a herb ("at least one pack"), give way to a bunch or pot and to an amount, and the spoons of a herb are covered by a bunch, pot,
+ * sheet or sprig (see settleHerbs for the exact rules). A row without
  * amount gives way to any row with an amount. Pieces with a piece weight join the
  * weight item (see mergePieces).
  */

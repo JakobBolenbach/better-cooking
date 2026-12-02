@@ -111,8 +111,9 @@ function inSheets(item: PriceWish, priced: PackPrice): PricedNeed | null {
  * With `estimate`, a need in pieces against a price by weight ("2 Zwiebeln" against "per kg" or a "2-kg-Netz") is priced through the
  * typical piece weight (src/pieceWeights.ts), and a need in grams against a price by volume (or the other way round) through the
  * density of the item (src/unitConversion.ts); without a weight for the item, or for a need from a container, there is no price.
+ * With `unchecked`, only a price that cannot be checked (one pack of unknown size) is made; usablePrices asks for it last.
  */
-export function priceNeed(row: PriceRow, item: PriceWish, estimate = false): PricedNeed | null {
+export function priceNeed(row: PriceRow, item: PriceWish, estimate = false, unchecked = false): PricedNeed | null {
   if (!Number.isFinite(row.price) || row.price < 0) return null;
   const text = row.amount?.trim();
   // An empty amount: the price is for what the list needs ("3 Bund" at 0.99 stay 0.99), whatever the unit.
@@ -121,6 +122,8 @@ export function priceNeed(row: PriceRow, item: PriceWish, estimate = false): Pri
   if (!pack || (pack.loose && item.packOnly)) return null;
   if (item.amount === undefined) return pack.loose ? null : { price: cents(row.price) };
   const priced: PackPrice = { ...pack, price: row.price };
+  // The last pass of a store (see usablePrices): only what cannot be checked, after every checked or estimated price of the store.
+  if (unchecked) return uncheckedPrice(item, row, pack);
   const direct = priceIn(priced, { amount: item.amount, unit: item.unit });
   if (direct !== null) {
     const converted =
@@ -133,7 +136,7 @@ export function priceNeed(row: PriceRow, item: PriceWish, estimate = false): Pri
   const sheets = inSheets(item, priced);
   if (sheets) return sheets;
   const packs = inPacks(item, row, !!pack.loose);
-  if (packs) return packs;
+  if (packs && !packs.unchecked) return packs;
   // Only after the checked rows of the store (the first pass of usablePrices): a pack of unknown size never beats an exact row.
   if (!estimate) return null;
   const dense = viaDensity(item, priced);
@@ -144,8 +147,19 @@ export function priceNeed(row: PriceRow, item: PriceWish, estimate = false): Pri
     r === null || grams === undefined
       ? inPieces(item, priced)
       : { ...r, estimated: grams, need: { amount: grams, unit: "g" } };
-  return est ?? (inHerbPack(item, pack) ? { price: cents(row.price), packs: 1, unchecked: true } : null);
+  return est;
 }
+
+/** A price that rests on one pack of unknown size (sheets against a pack without pieces, a herb amount against a pot), or null. */
+function uncheckedPrice(item: PriceWish, row: PriceRow, pack: { unit?: string; loose?: boolean }): PricedNeed | null {
+  const packs = inPacks(item, row, !!pack.loose);
+  if (packs?.unchecked) return packs;
+  return inHerbPack(item, pack) ? { price: cents(row.price), packs: 1, unchecked: true } : null;
+}
+
+/** Any price of a row for the need, including one that cannot be checked: whether the row is usable at all. */
+export const priceNeedAny = (row: PriceRow, item: PriceWish): PricedNeed | null =>
+  priceNeed(row, item, true) ?? priceNeed(row, item, true, true);
 
 /** EUR for what the item needs from a row, rounded to cents (no piece weights); null: no usable price. */
 export const priceForNeed = (row: PriceRow, item: PriceWish): number | null => priceNeed(row, item)?.price ?? null;

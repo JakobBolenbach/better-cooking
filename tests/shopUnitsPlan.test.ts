@@ -214,6 +214,57 @@ describe("bunches, sheets and units that cannot be converted", () => {
     expect(onions.map((o) => `${o.amount}${o.unit ?? ""}`).sort()).toEqual(["1Bund", "2"]);
   });
 
+  it("never lets a pack of unknown size beat a checked price of the same store, exact or estimated", () => {
+    const row = (item: string, amount: string, price: string) =>
+      `${item} |  | ${price} | ${amount} |  |  | 2026-11-20 | manual`;
+    // 40 g + 1 EL basil (55 g, 15 g of it converted) is priced by the 25 g rows, not by the pot
+    const basil = plan(
+      "- [ ] 40 g Basilikum\n- [ ] 1 EL Basilikum\n",
+      row("Basilikum", "25 g", "1.29"),
+      row("Basilikum", "1 Topf", "1.99"),
+    );
+    expect(basil.line).toMatchObject({ packs: 3, price: 3.87 });
+    expect(basil.line?.unchecked).toBeUndefined();
+    // 12 sheets: the exact pieces row wins over a pack in grams that is cheaper
+    const gelatine = plan(
+      "- [ ] 12 Blatt Gelatine\n",
+      row("Gelatine", "6 Stück", "1.00"),
+      row("Gelatine", "20 g", "1.20"),
+    );
+    expect(gelatine.line).toMatchObject({ packs: 2, price: 2 });
+    expect(gelatine.line?.unchecked).toBeUndefined();
+  });
+
+  it("keeps the sheets of an ingredient that is no herb next to an amount", () => {
+    const sheets = bundle([
+      { key: "gelatine", name: "Gelatine", amount: 6, unit: "Blatt" },
+      { key: "gelatine", name: "Gelatine", amount: 10, unit: "g" },
+      { key: "gelatine", name: "Gelatine", amount: 2, unit: "Blatt" },
+    ]);
+    expect(sheets.map((o) => `${o.amount}${o.unit ?? ""}`).sort()).toEqual(["10g", "8Blatt"]);
+    const { result, line } = plan(
+      "- [ ] 6 Blatt Gelatine\n- [ ] 10 g Gelatine\n",
+      "Gelatine |  | 1.00 | 6 Stück |  |  | 2026-11-20 | manual",
+    );
+    // the sheets are priced, the grams are shown as missing and not dropped
+    expect(line).toMatchObject({ packs: 1, price: 1 });
+    expect(result.best?.missing).toHaveLength(1);
+    // a herb's sheet still gives way to a firm amount
+    expect(
+      bundle([
+        { key: "basilikum", name: "Basilikum", amount: 6, unit: "Blatt" },
+        { key: "basilikum", name: "Basilikum", amount: 10, unit: "g" },
+      ]),
+    ).toHaveLength(1);
+  });
+
+  it("3 Bund Petersilie with 20 g: three bunches and the grams, a bunch-only store takes four packs", () => {
+    const bunch = "Petersilie |  | 0.89 | 1 Bund |  |  | 2026-11-20 | manual";
+    const lines = plan("- [ ] 3 Bund Petersilie\n- [ ] 20 g Petersilie\n", bunch).result.best?.stores[0]?.items ?? [];
+    expect(lines.map((i) => i.packs).sort()).toEqual([1, 3]);
+    expect(lines.reduce((t, i) => t + i.price, 0)).toBeCloseTo(3.56);
+  });
+
   it("reads a bracket of a cup or slice as a size only when it is a weight or volume", () => {
     const keep = (line: string) => shopItemsFromList(line).map((i) => `${i.name}|${i.amount}|${i.unit}`);
     expect(keep("- [ ] 2 Scheiben Ingwer (2 cm)\n")).toEqual(["Ingwer (2 cm)|2|Scheiben"]);

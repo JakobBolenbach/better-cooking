@@ -9,7 +9,7 @@ import { cheapestCover } from "./shopMixedPacks";
 import { normalize } from "./ingredientWords";
 import { priceNeed, packsForNeed, type PricedNeed } from "./shopNeed";
 
-export { priceForNeed, priceNeed, packsForNeed, type PricedNeed } from "./shopNeed";
+export { priceForNeed, priceNeed, priceNeedAny, packsForNeed, type PricedNeed } from "./shopNeed";
 
 export type PriceSource = "manual" | "receipt" | "flyer" | "retailer page";
 
@@ -265,18 +265,21 @@ export function usablePrices(
   today: string,
 ): Map<string, NeedPrice> {
   const best = new Map<string, NeedPrice>();
-  const take = (fallback: boolean, estimate: boolean) => {
-    const own = new Set([...best].filter(([, v]) => fallback || v.estimated === undefined).map(([k]) => k));
+  const take = (fallback: boolean, estimate: boolean, unchecked = false) => {
+    // An unchecked price (one pack of unknown size) only serves a store without any other price, exact or estimated.
+    const own = new Set(
+      [...best].filter(([, v]) => fallback || unchecked || v.estimated === undefined).map(([k]) => k),
+    );
     const cands = new Map<string, Candidate[]>();
     const touched = new Set<string>();
     for (const row of rows) {
       if (
         !!row.fallback !== fallback ||
-        ((fallback || estimate) && own.has(row.store)) ||
+        ((fallback || estimate || unchecked) && own.has(row.store)) ||
         !qualifies(item, row, s, today)
       )
         continue;
-      const priced = priceNeed(row, item, estimate);
+      const priced = priceNeed(row, item, estimate, unchecked);
       if (priced === null) continue;
       if (priced.capacity !== undefined)
         cands.set(row.store, [
@@ -306,6 +309,7 @@ export function usablePrices(
   };
   take(false, false);
   take(false, true);
+  take(false, true, true);
   take(true, false);
   return best;
 }
