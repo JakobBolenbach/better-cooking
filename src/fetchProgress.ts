@@ -3,7 +3,7 @@
 
 import type { RunEntry } from "./fetchStatus";
 
-export type Step = "waiting" | "offers" | "flyer" | "reading" | "regular" | "done";
+export type Step = "waiting" | "offers" | "flyer" | "late" | "reading" | "regular" | "done";
 
 export interface StoreProgress {
   id: string;
@@ -47,6 +47,8 @@ export interface PricesApi {
   run(request?: RunRequest): Promise<void>;
   /** The device is a phone or tablet; the question before a big download says what that costs in memory. */
   readonly mobile?: boolean;
+  /** A transfer of a big file ended today without the file: the next download is the second of the day, and the question says so ("up to 2 downloads"). */
+  largeRepeat?(): boolean;
   cancel(): void;
   /** The first-run notice of this device was confirmed. */
   confirmed(): boolean;

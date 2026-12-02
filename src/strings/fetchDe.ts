@@ -31,6 +31,7 @@ export const fetchDe = {
   fetchStepRegular: "Normalpreise …",
   fetchStepFlyer: "Prospekt wird geladen …",
   fetchStepReading: "Prospekt wird gelesen …",
+  fetchStepLate: "Der Download dauert länger als 180 s und läuft weiter …",
   fetchSeconds: "{n} s",
   fetchStepDone: "fertig",
   fetchLargeLine:
@@ -38,12 +39,16 @@ export const fetchDe = {
   fetchLargeButton: "Lidl-Prospekt holen (ca. {mb} MB)",
   fetchLargeTitle: "Lidl-Prospekt laden?",
   fetchLargeText:
-    "Der Prospekt ist eine PDF-Datei von etwa {mb} MB. Better Cooking lädt sie, liest die Angebote und wirft die Datei sofort weg; sie wird nirgends gespeichert. Pro Woche und Region wird sie nur einmal geladen, außer du tippst auf „Prospekt neu laden“. Am besten im WLAN: Mit mobilen Daten kann das viel Datenvolumen verbrauchen, und „Abbrechen“ beendet nur das Warten, die Übertragung kann im Hintergrund zu Ende laufen.",
+    "Der Prospekt ist eine PDF-Datei von etwa {mb} MB. Better Cooking lädt sie, liest die Angebote und wirft die Datei sofort weg; sie wird nirgends gespeichert. Eine angekommene Prospektdatei wird am selben Tag nicht noch einmal geladen; nur eine Übertragung, die ohne die Datei endete, wird einmal wiederholt (bis zu 2 Downloads am Tag). „Prospekt neu laden“ holt ihn an einem späteren Tag noch einmal. Am besten im WLAN: Mit mobilen Daten kann das viel Datenvolumen verbrauchen, und „Abbrechen“ beendet nur das Warten, die Übertragung kann im Hintergrund zu Ende laufen.",
   fetchLargeSent:
     "Gesendet werden nur die Adressen der Seiten, darin die Prospekt-ID und die Angebotsregion deines Ladens (aus seinem Ort abgeleitet), ohne Cookies und ohne weitere Angaben zu dir. Lidl blendet in seinem Prospekt-Betrachter den Download-Knopf aus; die Adresse der Datei ist trotzdem öffentlich.",
   fetchLargeYes: "Ja, Prospekt laden",
   fetchLargeAgain: "Prospekt neu laden (ca. {mb} MB)",
-  fetchLargeAgainHint: "Der Prospekt dieser Woche wurde schon gelesen. Neu laden holt ihn noch einmal.",
+  fetchLargeAgainHint:
+    "Der Prospekt dieser Woche wurde schon gelesen. Neu laden holt ihn noch einmal (nicht am selben Tag: eine angekommene Datei wird nicht zweimal am Tag geladen).",
+  fetchLargeCurrent: "Der Prospekt dieser Woche ist schon gelesen.",
+  fetchLargeSecondTry:
+    "Ein Versuch heute endete ohne die Datei. Dieser Tipp darf sie noch einmal laden: bis zu 2 Downloads heute, nie zwei gleichzeitig.",
   fetchLargeMobile:
     "Auf dem Telefon braucht eine Datei dieser Größe viel Arbeitsspeicher, und Obsidian kann sich beim Lesen beenden. Am besten im WLAN und andere Apps vorher schließen.",
   fetchLargeReadBefore:
@@ -53,7 +58,17 @@ export const fetchDe = {
   fetchLargeSecond:
     "{name}: Der Prospekt einer anderen Region wurde in diesem Lauf gelesen; der Prospekt für diesen Laden folgt beim nächsten Tipp.",
   fetchLargeBusy:
-    "{name}: Der vorige Download läuft noch im Hintergrund. Warte, bis er fertig ist, und tippe dann erneut.",
+    "{name}: Der erste Download läuft noch, bitte warten. Darauf wird nichts Zweites gestartet; ist er zu Ende, ist ein neuer Tipp erlaubt.",
+  fetchLargeNoFlyer:
+    "{name}: Lidl listet für heute keinen Prospekt, deshalb wurde nichts geändert. Versuch es später noch einmal.",
+  fetchLargeSpentBody:
+    "{name}: Die Prospektdatei ist heute schon angekommen (auch eine, die erst kam, als der Lauf nicht mehr wartete; ihre Angebote wurden nicht übernommen), deshalb wird sie heute nicht noch einmal geladen. Morgen ist ein neuer Tipp möglich.",
+  fetchLargeSpentRefused:
+    "{name}: Der Server von Lidl hat den Download abgelehnt. Heute wird nicht noch einmal gefragt; morgen ist ein neuer Tipp möglich.",
+  fetchLargeSpentTooLarge:
+    "{name}: Die Prospektdatei liegt über dem Größenlimit. Heute wird nicht noch einmal gefragt; morgen ist ein neuer Tipp möglich.",
+  fetchLargeSpentTwice:
+    "{name}: Die Verbindung brach beim Laden des Prospekts zweimal ab. Heute wird nicht noch einmal gefragt; morgen ist ein neuer Tipp möglich.",
   fetchSummaryTitle: "Zuletzt geholt",
   fetchNone: "Noch keine Preise geholt. Ein Tipp holt Angebote und Normalpreise für deine Läden.",
   fetchStale: "Angebote vom {from}–{until} · neue Woche seit {day}",

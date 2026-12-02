@@ -39,7 +39,7 @@ describe("the bar's model", () => {
       again: false,
     });
   });
-  it("offers 'read again' when the note says a flyer was read or tried", () => {
+  describe("'read again'", () => {
     const note = (extra: Partial<CatalogHeader>) =>
       formatCatalog(
         {
@@ -50,11 +50,60 @@ describe("the bar's model", () => {
         "Store",
         "en",
       );
-    const again = (extra: Partial<CatalogHeader>) =>
-      barModel(STORES, Object.fromEntries(stores().map((s) => [s.id, note(extra)])), "2026-12-02").large?.again;
-    expect(again({})).toBe(false);
-    expect(again({ tried: "aktionsprospekt-30-11-2026-reg011@lidl@1" })).toBe(true);
-    expect(again({ flyer: "aktionsprospekt-30-11-2026-reg011" })).toBe(true);
+    const model = (extra: Partial<CatalogHeader>, today = "2026-12-02") =>
+      barModel(STORES, Object.fromEntries(stores().map((s) => [s.id, note(extra)])), today).large;
+    const CURRENT = "aktionsprospekt-30-11-2026-05-12-2026-reg011";
+    const LAST = "aktionsprospekt-23-11-2026-28-11-2026-reg011";
+    const yesterday = { day: "2026-12-01", result: "ok" as const };
+    const today = { day: "2026-12-02", result: "ok" as const };
+    const week = { from: "2026-11-30", until: "2026-12-05" };
+
+    it("is not offered before a flyer was read", () => {
+      expect(model({})?.again).toBe(false);
+    });
+    it("is offered for a flyer of this week that was read and not accepted on an earlier day", () => {
+      expect(model({ tried: `${CURRENT}@lidl@1`, attempt: yesterday })?.again).toBe(true);
+    });
+    it("is offered for offers of this week that are in the note from an earlier day", () => {
+      expect(model({ flyer: CURRENT, fetched: "2026-12-01T09:00", week, attempt: yesterday })).toMatchObject({
+        again: true,
+        due: false,
+      });
+    });
+    it("is not offered on the day the flyer was read: a file that arrived is not loaded twice in a day", () => {
+      expect(model({ tried: `${CURRENT}@lidl@1`, attempt: today })?.again).toBe(false);
+      expect(model({ flyer: CURRENT, fetched: "2026-12-02T09:00", week, attempt: today })).toMatchObject({
+        again: false,
+        due: false,
+      });
+    });
+    it("is not offered for the flyer of a past week: a new flyer is due, and only the first button gets it", () => {
+      expect(model({ tried: `${LAST}@lidl@1`, attempt: yesterday })).toMatchObject({ again: false, due: true });
+      expect(
+        model({
+          flyer: LAST,
+          fetched: "2026-11-25T09:00",
+          week: { from: "2026-11-23", until: "2026-11-28" },
+          attempt: { day: "2026-11-25", result: "ok" },
+        }),
+      ).toMatchObject({ again: false, due: true });
+    });
+    it("is offered on a Sunday for the flyer that ended on the Saturday, and not from Monday on", () => {
+      const sunday = "2026-12-06";
+      expect(model({ tried: `${CURRENT}@lidl@1`, attempt: { day: "2026-12-04", result: "ok" } }, sunday)?.again).toBe(
+        true,
+      );
+      expect(
+        model({ tried: `${CURRENT}@lidl@1`, attempt: { day: "2026-12-04", result: "ok" } }, "2026-12-07")?.again,
+      ).toBe(false);
+    });
+    it("is not offered when the week of the flyer that was read cannot be told (no wrong claim)", () => {
+      expect(model({ tried: "aktionsprospekt-x@lidl@1", attempt: yesterday })?.again).toBe(false);
+      expect(
+        model({ tried: `${CURRENT}`.replace(/\d{2}-\d{2}-\d{4}/, "99-99-9999") + "@lidl@1", attempt: yesterday })
+          ?.again,
+      ).toBe(false);
+    });
   });
   it("has no large part without a Lidl store with a market", () => {
     expect(barModel("# Stores\n\n## Aldi\n- Chain: aldi-nord\n", {}, "2026-12-02").large).toBeUndefined();

@@ -15,7 +15,12 @@ const ORIGIN = "https://endpoints.leaflets.schwarz";
 const OVERVIEW = "/v4/overview?client_locale=lidl%2Fde-DE";
 const SLUG11 = "aktionsprospekt-30-11-2026-05-12-2026-reg011";
 const SLUG0 = "aktionsprospekt-30-11-2026-05-12-2026-nat001";
-const MARKET: Market = { chain: "lidl", id: "DE90001", label: "Lidl, Beispielstr. 20, 12345 Musterstadt", region: "11" };
+const MARKET: Market = {
+  chain: "lidl",
+  id: "DE90001",
+  label: "Lidl, Beispielstr. 20, 12345 Musterstadt",
+  region: "11",
+};
 const TODAY = "2026-12-02";
 /** What a note says that holds this week's flyer, read by this parser, with 100 offers. */
 const HELD = { flyer: SLUG11, tried: `${SLUG11}@lidl@1`, offers: 100 };
@@ -93,7 +98,10 @@ describe("fetchLidlOffers", () => {
 
   it("reads again when the note's flyer came from another parser version, or the note holds no offers of it", async () => {
     const old = setup();
-    await fetchLidlOffers(MARKET, old.fake.get, TODAY, { ...old.extras, known: { ...HELD, tried: `${SLUG11}@lidl@0` } });
+    await fetchLidlOffers(MARKET, old.fake.get, TODAY, {
+      ...old.extras,
+      known: { ...HELD, tried: `${SLUG11}@lidl@0` },
+    });
     expect(old.downloads).toHaveLength(1);
     const empty = setup();
     const out = await fetchLidlOffers(MARKET, empty.fake.get, TODAY, {

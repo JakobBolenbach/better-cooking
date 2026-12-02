@@ -94,6 +94,18 @@ export function pickFlyer(entries: FlyerEntry[], region: string, today: string):
   return { kind: "none", ...(next ? { next } : {}) };
 }
 
+/**
+ * The offer week a flyer slug names ("aktionsprospekt-30-11-2026-05-12-2026-reg011": 30.11. to 05.12.2026), so that the bar knows which week a flyer of
+ * the note belongs to without a request; undefined for a slug of another shape or with impossible days.
+ */
+export function slugWeek(slug: string): { from: string; until: string } | undefined {
+  const m = /-(\d{2})-(\d{2})-(\d{4})-(\d{2})-(\d{2})-(\d{4})(?:-|$)/.exec(slug);
+  if (!m) return undefined;
+  const from = isoDay(`${m[3]}-${m[2]}-${m[1]}`);
+  const until = isoDay(`${m[6]}-${m[5]}-${m[4]}`);
+  return from && until && from <= until ? { from, until } : undefined;
+}
+
 /** The address of a flyer's JSON: a fixed host and path, the slug (checked) and the region. */
 export const flyerUrl = (slug: string, region: string): string =>
   `https://endpoints.leaflets.schwarz/v4/flyer?flyer_identifier=${slug}${region !== "0" ? `&region_id=${region}` : ""}&client=lidl`;

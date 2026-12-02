@@ -17,11 +17,15 @@ import { parseStoresNote } from "../src/storesNote";
 const g = useGuide();
 const real = window.setTimeout.bind(window);
 beforeEach(() => {
+  // today is pinned (the bar compares the week of a flyer with it); only the date is faked
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(2026, 11, 2, 9, 30));
   // the pause per host fires at once; the long timeouts never do
   vi.spyOn(window, "setTimeout").mockImplementation(((fn: () => void, ms?: number) =>
     (ms ?? 0) >= 10_000 ? 0 : real(fn, 0)) as never);
 });
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
   setLanguage("en");
 });
@@ -68,7 +72,13 @@ describe("the bar over the real fetcher", () => {
     expect(r.downloads).toHaveLength(1);
     expect(g.root.textContent).toContain("this week's flyer was read before");
 
-    // the way out exists in the bar and loads it anew
+    // on the day it was read there is no second button (a file that arrived is not loaded twice in a day) ...
+    expect(button("Read the flyer again (about 70 MB)")).toBeUndefined();
+    // ... on a later day of the same week it is there, and loads the flyer anew
+    r.setNow(new Date(2026, 11, 3, 9, 30));
+    vi.setSystemTime(new Date(2026, 11, 3, 9, 30));
+    draw();
+    expect(g.root.textContent).toContain("The flyer of this week was read already");
     await tapYes("Read the flyer again (about 70 MB)");
     expect(r.downloads).toHaveLength(2);
   });

@@ -4,7 +4,14 @@
 // Tests: tests/fetchStatus.test.ts.
 
 import { formatDate, trIn, type Key, type Lang } from "./i18n";
-import { FetchFailure, PageChanged, type ChainOutcome, type ChainStatus, type FailKind } from "./chains/types";
+import {
+  FetchFailure,
+  PageChanged,
+  type ChainOutcome,
+  type ChainStatus,
+  type DocState,
+  type FailKind,
+} from "./chains/types";
 
 /** Statuses of a refusal (rate limit, forbidden, unauthorized, service unavailable). */
 const BLOCKED_STATUS = new Set([401, 403, 429, 503]);
@@ -82,7 +89,16 @@ const FAILED: Record<FailKind, { status: ChainStatus; note: string; docState?: C
     note: "Another file was read in this run; this one follows with the next tap.",
     docState: "second",
   },
+  spent: { status: "partial", note: "This file is not downloaded again today." },
   refused: { status: "error", note: "An address was not allowed." },
+};
+
+/** The state of a file that is spent for today, by the reason `largeBudget` gave. */
+const SPENT: Record<string, NonNullable<ChainOutcome["docState"]>> = {
+  body: "spentBody",
+  refused: "spentRefused",
+  tooLarge: "spentTooLarge",
+  twice: "spentTwice",
 };
 
 /** Did the part give rows to use: `ok` or `partial`? A refusal, a changed page, no connection and an error did not. */
@@ -93,7 +109,8 @@ export const gaveRows = (o: ChainOutcome | undefined): o is ChainOutcome =>
 export function failedOutcome(error: unknown, urls: string[]): ChainOutcome {
   if (error instanceof FetchFailure) {
     const f = FAILED[error.kind];
-    return { status: f.status, products: [], urls, note: f.note, ...(f.docState ? { docState: f.docState } : {}) };
+    const docState = error.kind === "spent" ? SPENT[error.message] : f.docState;
+    return { status: f.status, products: [], urls, note: f.note, ...(docState ? { docState } : {}) };
   }
   if (error instanceof PageChanged) return { status: "changed", products: [], urls, note: error.message };
   return { status: "error", products: [], urls, note: "Unexpected error while reading the page." };
@@ -111,7 +128,7 @@ export interface RunEntry {
   /** Rows of the source that were read but not kept (Lidl's flyer); the line says how many. */
   dropped?: number;
   /** A big document (Lidl's flyer) gave no rows, and why; the line says what happened and what to do (`fetchLarge*`), instead of "page changed" or "not everything was read". */
-  flyer?: "readBefore" | "second" | "busy" | "unusable";
+  flyer?: DocState | "unusable";
   /** The store was not fetched: its chain is not built (`unavailable`), it has no market yet, its market is not in the chain's list any more, the note in the way is not ours, or the run was cancelled before it. */
   skipped?: "unavailable" | "noMarket" | "marketGone" | "foreign" | "cancelled";
 }
@@ -145,6 +162,11 @@ export function entryText(e: RunEntry, lang: Lang): string {
       readBefore: "fetchLargeReadBefore",
       second: "fetchLargeSecond",
       busy: "fetchLargeBusy",
+      noFlyer: "fetchLargeNoFlyer",
+      spentBody: "fetchLargeSpentBody",
+      spentRefused: "fetchLargeSpentRefused",
+      spentTooLarge: "fetchLargeSpentTooLarge",
+      spentTwice: "fetchLargeSpentTwice",
       unusable: "fetchLargeUnusable",
     } as const;
     return trIn(lang, key[e.flyer], { name });

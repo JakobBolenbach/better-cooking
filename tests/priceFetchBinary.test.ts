@@ -4,6 +4,8 @@ import { FetchFailure, type BinaryResponse } from "../src/chains/types";
 import {
   BINARY_BUDGET_BYTES,
   BINARY_MAX_RESPONSE_BYTES,
+  BINARY_SLOW_MS,
+  BINARY_STALE_MS,
   BINARY_TIMEOUT_MS,
   createPriceGet,
   type BinaryTransport,
@@ -72,7 +74,8 @@ describe("the binary path", () => {
     expect(res.data).toBeInstanceOf(ArrayBuffer);
     expect(s.stats()).toMatchObject({ requests: 1, bytes: 70_000_000, urls: [URL1] });
     expect(BINARY_MAX_RESPONSE_BYTES).toBe(100 * 1024 * 1024);
-    expect(BINARY_TIMEOUT_MS).toBe(180_000);
+    expect(BINARY_SLOW_MS).toBe(180_000);
+    expect(BINARY_TIMEOUT_MS).toBe(600_000);
     expect(BINARY_BUDGET_BYTES).toBe(BINARY_MAX_RESPONSE_BYTES);
   });
 
@@ -102,19 +105,81 @@ describe("the binary path", () => {
     expect(s.calls).toEqual([]);
   });
 
-  it("waits 180 s, not 30 s, then ends the run with a timeout", async () => {
+  it("is slow after 180 s and still waited for, and ends the run with a timeout 600 s after the request started", async () => {
     const s = setup(() => new Promise<BinaryResponse>(() => undefined));
+    let slow = 0;
     const done = s
-      .binary()(URL1)
+      .binary(undefined, { onSlow: () => slow++ })(URL1)
       .catch((e: unknown) => e);
     await Promise.resolve();
     await new Promise((r) => setTimeout(r, 0));
-    const timer = s.timers.find((t) => t.live);
-    expect(timer?.ms).toBe(180_000);
-    timer?.fn();
+    const live = s.timers.filter((t) => t.live);
+    expect(live.map((t) => t.ms).sort((x, y) => x - y)).toEqual([180_000, 600_000]);
+    live.find((t) => t.ms === 180_000)?.fn();
+    expect(slow).toBe(1);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(s.ended()).toBe(false);
+    live.find((t) => t.ms === 600_000)?.fn();
     expect(await done).toMatchObject({ kind: "timeout" });
     expect(s.ended()).toBe(true);
     await expect(s.get("https://www.lidl.de/x")).rejects.toMatchObject({ kind: "timeout" });
+  });
+
+  it("parses nothing of a body that arrives after the cap, but tells it (a delivered body that is discarded); a transfer that fails later is told as none", async () => {
+    for (const [late, end] of [
+      [() => bin(70_000_000), "body"],
+      [() => Promise.reject(new Error("lost")), "none"],
+      [() => bin(0, 503), "none"],
+    ] as const) {
+      let release: () => void = () => undefined;
+      const s = setup(
+        () =>
+          new Promise<BinaryResponse>((resolve, reject) => {
+            release = () => void Promise.resolve(late()).then(resolve, reject);
+          }),
+      );
+      const ends: string[] = [];
+      const done = s
+        .binary(undefined, { onLate: (e) => ends.push(e) })(URL1)
+        .catch((e: unknown) => e);
+      await new Promise((r) => setTimeout(r, 0));
+      s.timers.find((t) => t.live && t.ms === 600_000)?.fn();
+      expect(await done).toMatchObject({ kind: "timeout" });
+      expect(ends).toEqual([]);
+      release();
+      await new Promise((r) => setTimeout(r, 0));
+      expect(ends).toEqual([end]);
+    }
+  });
+
+  it("tells nothing late of a transfer that ended before the run gave up", async () => {
+    const s = setup(() => bin(70_000_000));
+    const ends: string[] = [];
+    await s.binary(undefined, { onLate: (e) => ends.push(e) })(URL1);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(ends).toEqual([]);
+  });
+
+  it("a hung transfer no longer holds the host after twice the cap: a later download may start (no lock for the session)", async () => {
+    const pace = createHostPace();
+    const calls: string[] = [];
+    let t = 1_000_000;
+    const clock: Clock = { now: () => t, sleep: async (ms) => void (t += ms), after: () => () => undefined };
+    const hang: BinaryTransport = async (url) => {
+      calls.push(url);
+      return calls.length === 1 ? new Promise<BinaryResponse>(() => undefined) : bin(64);
+    };
+    const make = () => createPriceGet({ hosts: HOSTS, maxBytes: 1000 }, { binaryTransport: hang, clock, pace });
+    const first = make();
+    void first
+      .binary()(URL1)
+      .catch(() => undefined);
+    await new Promise((r) => setTimeout(r, 0));
+    first.cancel();
+    await expect(make().binary()(URL1)).rejects.toMatchObject({ kind: "busy" });
+    t += BINARY_STALE_MS + 1;
+    expect(await make().binary()(URL1)).toMatchObject({ status: 200 });
+    expect(calls).toHaveLength(2);
   });
 
   it("a cancel ends a download in flight at once", async () => {

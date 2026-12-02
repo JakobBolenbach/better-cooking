@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // The "Fetch prices" bar (#238): the button, the first-run notice before the first run, progress with cancel, the summary, the stale banner.
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act } from "preact/test-utils";
 import { h, render } from "preact";
 import type { FetchState, PricesApi } from "../src/fetchProgress";
@@ -288,6 +288,14 @@ regular: 0
       expect(button("Lidl-Prospekt holen (ca. 70 MB)")).toBeTruthy();
     });
     describe("reading it again", () => {
+      // Today is pinned: the bar derives the flyer's week from its id and compares it with today.
+      beforeEach(() => {
+        vi.useFakeTimers({ toFake: ["Date"] });
+        vi.setSystemTime(new Date(2026, 11, 2, 12));
+      });
+      afterEach(() => vi.useRealTimers());
+      const CURRENT = "aktionsprospekt-30-11-2026-05-12-2026-reg011";
+      const LAST = "aktionsprospekt-23-11-2026-28-11-2026-reg011";
       const note = (extra: Partial<CatalogHeader>) =>
         formatCatalog(
           {
@@ -298,6 +306,7 @@ regular: 0
               sources: [],
               misses: [],
               parser: "lidl@1",
+              attempt: { day: "2026-12-01", result: "ok" },
               ...extra,
             },
             offers: [],
@@ -307,34 +316,78 @@ regular: 0
           "en",
         );
       const AGAIN = "Read the flyer again (about 70 MB)";
+      const FIRST = "Fetch the Lidl flyer (about 70 MB)";
       const mountWith = (a: Fake, extra: Partial<CatalogHeader>) => {
         const ids = parseStoresNote(LIDL).stores.map((x) => x.id);
         mount(a, LIDL, Object.fromEntries(ids.map((id) => [id, note(extra)])));
       };
+      const readLastWeek = {
+        flyer: LAST,
+        fetched: "2026-11-25T09:00",
+        week: { from: "2026-11-23", until: "2026-11-28" },
+      };
+      const readThisWeek = {
+        flyer: CURRENT,
+        fetched: "2026-12-01T09:00",
+        week: { from: "2026-11-30", until: "2026-12-05" },
+      };
+
       it("is not offered before a flyer was read", () => {
         mount(api(), LIDL);
         expect(button(AGAIN)).toBeUndefined();
       });
-      it("is offered once a flyer was read or tried, asks the same question with the size, and runs with `large` and `force`", () => {
+      it("is offered once this week's flyer was read, asks the same question with the size, and runs with `large` and `force`", () => {
         const a = api();
-        mountWith(a, { tried: "aktionsprospekt-30-11-2026-reg011@lidl@1" });
+        mountWith(a, { tried: `${CURRENT}@lidl@1` });
         click(button(AGAIN));
         expect(a.run).not.toHaveBeenCalled();
         expect(g.root.textContent).toContain("about 70 MB");
         click(button("Yes, download the flyer (70 MB)"));
         expect(a.run).toHaveBeenCalledWith({ large: true, force: true });
       });
-      it("the first button still runs without `force`, also when a flyer was read", () => {
+      it("with this week's offers in the note there is only the second button (the first would say nothing new), and its hint is true", () => {
+        mountWith(api(), readThisWeek);
+        expect(button(FIRST)).toBeUndefined();
+        expect(button(AGAIN)).toBeTruthy();
+        expect(g.root.textContent).toContain("The flyer of this week was read already");
+      });
+      it("in a new week only the first button is there, with no second 70 MB button and no hint about a flyer read already", () => {
         const a = api();
-        mountWith(a, { flyer: "aktionsprospekt-30-11-2026-reg011" });
-        click(button("Fetch the Lidl flyer (about 70 MB)"));
+        mountWith(a, { ...readLastWeek, tried: `${LAST}@lidl@1` });
+        expect(button(AGAIN)).toBeUndefined();
+        expect(g.root.textContent).not.toContain("read already");
+        click(button(FIRST));
+        click(button("Yes, download the flyer (70 MB)"));
+        expect(a.run).toHaveBeenCalledWith({ large: true });
+      });
+      it("on the day it was read there is no button at all, only the line that it is read", () => {
+        mountWith(api(), {
+          ...readThisWeek,
+          fetched: "2026-12-02T09:00",
+          attempt: { day: "2026-12-02", result: "ok" },
+        });
+        expect(button(FIRST)).toBeUndefined();
+        expect(button(AGAIN)).toBeUndefined();
+        expect(g.root.textContent).toContain("The flyer of this week is read already.");
+      });
+      it("the first button still runs without `force` when a flyer of a past week is in the note", () => {
+        const a = api();
+        mountWith(a, readLastWeek);
+        click(button(FIRST));
         click(button("Yes, download the flyer (70 MB)"));
         expect(a.run).toHaveBeenCalledWith({ large: true });
       });
       it("is in German too", () => {
         setLanguage("de");
-        mountWith(api(), { tried: "aktionsprospekt-30-11-2026-reg011@lidl@1" });
+        mountWith(api(), { tried: `${CURRENT}@lidl@1` });
         expect(button("Prospekt neu laden (ca. 70 MB)")).toBeTruthy();
+      });
+      it("names 'up to 2 downloads' in the question when a transfer of today ended without the file", () => {
+        const a = api();
+        a.api.largeRepeat = () => true;
+        mount(a, LIDL);
+        click(button(FIRST));
+        expect(g.root.textContent).toContain("up to 2 downloads today");
       });
     });
     it("names the memory use on a phone in the question, and not on a computer", () => {

@@ -149,9 +149,18 @@ export interface ChainOutcome {
   tried?: string;
   /** Offers: the document is the one the note holds already; nothing was downloaded, `products` is empty and the stored offers stay (their fetch time moves on). */
   same?: boolean;
-  /** Offers, for the summary line: why a big document was not read (Lidl): `readBefore` (read and not accepted earlier this week), `second` (the run reads one file and another store's file came first), `busy` (the earlier download still runs). */
-  docState?: "readBefore" | "second" | "busy";
+  /**
+   * Offers, for the summary line: why a big document was not read (Lidl): `readBefore` (read and not accepted earlier this week), `second` (the run reads
+   * one file and another store's file came first), `busy` (the earlier download still runs), `noFlyer` (no flyer is listed for today), and the budget of
+   * the day (src/largeBudget.ts): `spentBody` (a body arrived today), `spentRefused` (the host refused), `spentTooLarge` (over the size cap), `spentTwice`
+   * (two transfers ended without a body).
+   */
+  docState?: DocState;
 }
+
+/** Why a big document was not read, for the line of the summary. */
+export type DocState =
+  "readBefore" | "second" | "busy" | "noFlyer" | "spentBody" | "spentRefused" | "spentTooLarge" | "spentTwice";
 
 /** What `get` hands back: the answer of an accepted request. */
 export interface FetchResponse {
@@ -208,7 +217,6 @@ export interface TextItem {
 /** The text items of a PDF, page by page. The reader frees the document before it returns; nothing of the file stays. */
 export type PdfReader = (data: ArrayBuffer) => Promise<TextItem[][]>;
 
-/** What a run gives a chain beyond `get`: for chains that read a big document. */
 /** What the note says about the chain's document: `flyer` (the id the offers were read from), `offers` (how many rows the note holds) and `tried` (the last document read, "id@parser"). */
 export interface KnownDocument {
   flyer?: string;
@@ -216,6 +224,7 @@ export interface KnownDocument {
   tried?: string;
 }
 
+/** What a run gives a chain beyond `get`: for chains that read a big document. */
 export interface OfferExtras {
   /** `flyer` of the note that this run starts from: when the chain's current document has this id, nothing is downloaded. */
   known?: KnownDocument;
@@ -241,6 +250,8 @@ export type FailKind =
   | "busy"
   /** The run has read its one big file already; this one waits for the next tap. */
   | "another"
+  /** The file is spent for today (a body arrived, a refusal, over the cap, two transfers without a body); the message says which (src/largeBudget.ts). Nothing was requested. */
+  | "spent"
   /** The address is not allowed (host not on the chain's list, not public, not https). A bug in a chain module. */
   | "refused";
 
@@ -275,7 +286,7 @@ export interface ChainSource {
   /** The chain's offers and prices depend on the market (a store); false for national chains. */
   needsMarket: boolean;
   /** The chain's offers come as one big file (about `mb` MB, Lidl's PDF): read only on the user's explicit tap, never in an automatic fetch (`fetchOffers` gets `OfferExtras.binary`). */
-  large?: { mb: number };
+  large?: { mb: number; weekOf?: (docId: string) => { from: string; until: string } | undefined };
   /** Markets for a postcode or town; only called on the user's "Find stores". Throws `FetchFailure`, or `PageChanged` when the list has not the expected shape (an empty result is only for a query that fits no market). */
   findMarkets?(query: { zip?: string; town?: string }, get: Get): Promise<MarketSearch>;
   /** One market of the chain's whole list by its id, wherever it is (no postcode filter, no cut to a few); undefined when the list lacks it. Same failures as `findMarkets`. */

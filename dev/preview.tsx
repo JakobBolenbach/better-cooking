@@ -515,7 +515,7 @@ function renderPreview() {
       catalogs: {
         ...previewCatalogs(noteLang, q.get("preise") === "1", todayIso(), q.has("veraltet") ? 7 : 0),
         // ?lidl=gelesen: a flyer was read for the Lidl store (the button "Read the flyer again" appears).
-        ...(q.get("lidl") === "gelesen" ? lidlReadNote(noteLang) : {}),
+        ...(q.get("lidl") === "gelesen" ? lidlReadNote(noteLang, todayIso()) : {}),
         ...(q.get("markt") === "1" ? marketStateCatalogs(todayIso()) : {}),
       },
       prices: pricesApi,

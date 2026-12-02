@@ -15,7 +15,7 @@
 // - Obsidian's default User-Agent and no other header, no cookie sent by us, redirects as `requestUrl` follows them: a redirect to another host is NOT checked against the allowlist and its final address is not visible here
 //   (the response object has no URL);
 // - a refusal (401, 403, 429, 503, a challenge page) is `blocked` and never retried with other headers, cookies or addresses.
-// - one binary path (`PriceGet.binary`) for a single big file (one file per run), Lidl's flyer PDF: `arrayBuffer`, never `.text`; its own size cap (100 MB), timeout (180 s)
+// - one binary path (`PriceGet.binary`) for a single big file (one file per run), Lidl's flyer PDF: `arrayBuffer`, never `.text`; its own size cap (100 MB), a transfer that is slow after 180 s and waited for until 600 s after it started (`BinaryHooks`)
 //   and byte budget (one file), the same host allowlist, public-address rule, queue, pause per host and cancel. The bytes are handed to the caller and
 //   never written anywhere by this module (no vault, no cache, no file);
 // `get` resolves for 2xx, 404 and 410 and throws `FetchFailure` otherwise (src/chains/types.ts). The transport and the clock are injectable
@@ -52,7 +52,11 @@ export const AUTO_REGULAR_BUDGET_BYTES = 4 * 1024 * 1024;
 /** The one big file of a run (Lidl's flyer PDF, 67 to 83 MB in December 2026): the size cap, and the budget that allows exactly one such file. */
 export const BINARY_MAX_RESPONSE_BYTES = MAX_BINARY_BYTES;
 export const BINARY_BUDGET_BYTES = BINARY_MAX_RESPONSE_BYTES;
-export const BINARY_TIMEOUT_MS = 180_000;
+/** The download of the flyer is "slow" after 180 s (the bar says it keeps running) and waited for until 600 s after the request started, then the run ends (ADR 0012 D13, "The late body"). */
+export const BINARY_SLOW_MS = 180_000;
+export const BINARY_TIMEOUT_MS = 600_000;
+/** A request to the host that has not settled after this long (twice the hard cap) no longer holds the host for the next big download: a hung transport must not lock Lidl for the session. */
+export const BINARY_STALE_MS = 2 * BINARY_TIMEOUT_MS;
 
 export interface PriceFetchConfig {
   /** The hosts the chain may reach: exact names, lower case. */
@@ -69,6 +73,7 @@ export interface PriceFetchConfig {
   /** The binary path: size cap per file and timeout. */
   binaryMaxBytes?: number;
   binaryTimeoutMs?: number;
+  binarySlowMs?: number;
 }
 
 export const DEFAULT_LIMITS = {
@@ -80,6 +85,9 @@ export const DEFAULT_LIMITS = {
 } as const;
 
 export type { BinaryTransport, Clock, Transport } from "./priceTransport";
+
+/** When each request to a host started, by the promise that settles it (for `BINARY_STALE_MS`). */
+const startedAt = new WeakMap<Promise<void>, number>();
 
 interface Pool {
   max: number;
@@ -95,6 +103,14 @@ export interface RunStats {
   urls: string[];
 }
 
+/** What a big download tells while it runs and after the run gave up waiting for it. */
+export interface BinaryHooks {
+  /** The transfer takes longer than 180 s and is still waited for (until 600 s after it started). */
+  onSlow?: () => void;
+  /** The run stopped waiting (the cap, a cancel) and the transfer ended later: with a body (discarded, never parsed) or without. */
+  onLate?: (end: "body" | "none") => void;
+}
+
 export interface PriceGet {
   /** The guarded `get` with the byte budget of the config. */
   get: Get;
@@ -105,7 +121,7 @@ export interface PriceGet {
    */
   budget(maxBytes: number): Get;
   /** The guarded binary fetch with a byte budget of its own (one file); shares queue, pause per host, limits and cancel with `get`. */
-  binary(maxBytes?: number): GetBinary;
+  binary(maxBytes?: number, hooks?: BinaryHooks): GetBinary;
   /** Ends the run: no further request is sent and a request in flight stops being waited for (its late answer is ignored). */
   cancel(): void;
   /** Has the whole `PriceGet` ended, by a cancel or a timeout? Every further request of any of its `get`s then fails; a spent byte budget or a lost connection does not end it. */
@@ -150,6 +166,7 @@ export function createPriceGet(
   const limits = {
     binaryMaxBytes: config.binaryMaxBytes ?? BINARY_MAX_RESPONSE_BYTES,
     binaryTimeoutMs: config.binaryTimeoutMs ?? BINARY_TIMEOUT_MS,
+    binarySlowMs: config.binarySlowMs ?? BINARY_SLOW_MS,
     maxRequests: config.maxRequests ?? DEFAULT_LIMITS.maxRequests,
     maxProductPages: config.maxProductPages ?? DEFAULT_LIMITS.maxProductPages,
     timeoutMs: config.timeoutMs ?? DEFAULT_LIMITS.timeoutMs,
@@ -162,6 +179,8 @@ export function createPriceGet(
   let cancelled = false;
   let timedOut = false;
   const blockedHosts = new Set<string>();
+  /** A request that has hung for longer than any transfer is allowed to take. */
+  const stale = (busy: Promise<void>): boolean => clock.now() - (startedAt.get(busy) ?? clock.now()) > BINARY_STALE_MS;
   let queue: Promise<unknown> = Promise.resolve();
   // The big files this run has asked for (the limit is one), shared by every `binary()` of this `PriceGet`.
   let files = 0;
@@ -200,8 +219,9 @@ export function createPriceGet(
     const busy = running.get(url.hostname);
     const timeoutMs = binary ? limits.binaryTimeoutMs : limits.timeoutMs;
     // A big file is never started on top of one that still runs (after a cancel or a timeout the transfer goes on): that would be two files of 70 MB at once.
-    if (busy && binary) return fail("busy", "an earlier download to this host is still running", address);
-    if (busy) await unlessCancelled(settledOrTimeout(busy, timeoutMs, clock), address);
+    if (busy && binary && !stale(busy))
+      return fail("busy", "an earlier download to this host is still running", address);
+    if (busy && !binary) await unlessCancelled(settledOrTimeout(busy, timeoutMs, clock), address);
     ended(address);
     const wait = (lastDone.get(url.hostname) ?? -Infinity) + limits.gapMs - clock.now();
     if (wait > 0) await unlessCancelled(clock.sleep(wait), address);
@@ -213,7 +233,12 @@ export function createPriceGet(
   }
 
   /** The transport call with its timeout and the bookkeeping of the host's request in flight. */
-  async function exchange(url: URL, address: string, binary: boolean): Promise<FetchResponse & { data?: ArrayBuffer }> {
+  async function exchange(
+    url: URL,
+    address: string,
+    binary: boolean,
+    hooks?: BinaryHooks,
+  ): Promise<FetchResponse & { data?: ArrayBuffer }> {
     const timeoutMs = binary ? limits.binaryTimeoutMs : limits.timeoutMs;
     try {
       // The binary body is never turned into text by us: only a small body that is no PDF is decoded, so that a challenge page is seen (`binaryHead`).
@@ -235,8 +260,26 @@ export function createPriceGet(
           lastDone.set(url.hostname, clock.now());
           if (running.get(url.hostname) === settled) running.delete(url.hostname);
         });
+      startedAt.set(settled, clock.now());
       running.set(url.hostname, settled);
-      return await unlessCancelled(withTimeout(call, timeoutMs, address, clock), address);
+      // Slow after 180 s, and given up after 600 s: the transfer itself cannot be aborted, so its end is still watched (`onLate`).
+      const slow = binary && hooks?.onSlow ? clock.after(limits.binarySlowMs, hooks.onSlow) : undefined;
+      let gaveUp = false;
+      if (binary && hooks?.onLate) {
+        const late = hooks.onLate;
+        call.then(
+          (r) => gaveUp && late(r.status >= 200 && r.status < 300 && r.bytes > 0 ? "body" : "none"),
+          () => gaveUp && late("none"),
+        );
+      }
+      try {
+        return await unlessCancelled(withTimeout(call, timeoutMs, address, clock), address);
+      } catch (e) {
+        gaveUp = e instanceof FetchFailure && (e.kind === "timeout" || e.kind === "cancelled");
+        throw e;
+      } finally {
+        slow?.();
+      }
     } catch (e) {
       lastDone.set(url.hostname, clock.now());
       // A request that is still running in the background must not be joined by another one to the same host.
@@ -278,9 +321,10 @@ export function createPriceGet(
     address: string,
     options: GetOptions,
     binary = false,
+    hooks?: BinaryHooks,
   ): Promise<FetchResponse & { data?: ArrayBuffer }> {
     const url = await admit(pool, address, options, binary);
-    return settle(pool, url, address, await exchange(url, address, binary), binary);
+    return settle(pool, url, address, await exchange(url, address, binary, hooks), binary);
   }
 
   const getWith = (maxBytes: number): Get => {
@@ -296,7 +340,7 @@ export function createPriceGet(
       return run;
     };
   };
-  const binaryWith = (maxBytes: number): GetBinary => {
+  const binaryWith = (maxBytes: number, hooks?: BinaryHooks): GetBinary => {
     const pool = { max: maxBytes, used: 0 };
     return (address) => {
       // One big file per run, however many `binary()` the stores of the chain got: counted here, before the request is queued, so that two
@@ -308,7 +352,7 @@ export function createPriceGet(
       }
       if (files >= 1) return Promise.reject(new FetchFailure("another", "one big file per run", address));
       files++;
-      const run = queue.then(() => request(pool, address, {}, true));
+      const run = queue.then(() => request(pool, address, {}, true, hooks));
       queue = run.then(
         () => undefined,
         () => undefined,
@@ -324,7 +368,7 @@ export function createPriceGet(
   };
   return {
     get: getWith(config.maxBytes),
-    binary: (maxBytes = BINARY_BUDGET_BYTES) => binaryWith(maxBytes),
+    binary: (maxBytes = BINARY_BUDGET_BYTES, hooks) => binaryWith(maxBytes, hooks),
     budget: getWith,
     cancel: () => {
       cancelled = true;

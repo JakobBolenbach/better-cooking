@@ -21,6 +21,7 @@ import {
 } from "./fetchProgress";
 import type { RunEntry } from "./fetchStatus";
 import { skipped, stampOf, type RunContext } from "./fetchRunContext";
+import { readLargeTries, repeatable, type Ledger } from "./largeBudget";
 import { chainGet, runStore } from "./fetchStoreRun";
 import type { ChainSource, KnownDocument, PdfReader } from "./chains/types";
 import { readPdfText } from "./pdfText";
@@ -44,6 +45,8 @@ export interface FetchHost {
   /** The switch "fetch automatically when I open the plan" of this device (a stored `true` is on), and the day of the last automatic try per store id. Unset: no automatic fetch. */
   autoSwitch?: LocalStore;
   autoTries?: LocalStore;
+  /** The budget of the day for a big download per file (src/largeBudget.ts), kept on this device only. */
+  largeTries?: LocalStore;
   now?: () => Date;
   /** Writes a change to the Stores note (the region a Penny market has now, from the market list). */
   editStores?: (edit: StoresEdit) => Promise<unknown>;
@@ -89,6 +92,32 @@ export class PriceFetcher implements PricesApi {
 
   get mobile(): boolean {
     return this.host.mobile === true;
+  }
+
+  /** The budget of the day for big downloads: read from and written to this device's value whenever it is used, nothing is held. */
+  private ledger(today: string): Ledger {
+    return {
+      today,
+      read: () => {
+        try {
+          return readLargeTries(this.host.largeTries?.load(), today);
+        } catch {
+          return {};
+        }
+      },
+      write: (tries) => {
+        try {
+          this.host.largeTries?.save(tries);
+        } catch {
+          /* the next tap is then not limited by this device; the host's answer still is */
+        }
+      },
+    };
+  }
+
+  largeRepeat(): boolean {
+    const today = todayIso((this.host.now ?? (() => new Date()))());
+    return repeatable(this.ledger(today).read(), today);
   }
 
   state(): FetchState {
@@ -214,7 +243,13 @@ export class PriceFetcher implements PricesApi {
 
   private step(id: string, step: StoreProgress["step"]): void {
     const since = (this.host.now ?? (() => new Date()))().getTime();
-    this.set({ ...this.current, stores: this.current.stores.map((s) => (s.id === id ? { ...s, step, since } : s)) });
+    // `late` is the same download as `flyer`, still running: its seconds go on counting from the start.
+    this.set({
+      ...this.current,
+      stores: this.current.stores.map((s) =>
+        s.id === id ? { ...s, step, since: step === "late" ? (s.since ?? since) : since } : s,
+      ),
+    });
   }
 
   /** Fetches for every store with a chain, one after the other. Does nothing while a run is on (also not between the tap and the first state). */
@@ -341,6 +376,7 @@ export class PriceFetcher implements PricesApi {
         offerCache: ctx.offerCache,
         known,
         pdf: ctx.pdf,
+        ...(chain.large ? { ledger: this.ledger(today) } : {}),
         onStep: (step) => this.step(store.id, step),
       });
       return await this.commit(store, note, ctx, run);

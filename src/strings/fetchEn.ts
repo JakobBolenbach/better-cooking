@@ -31,6 +31,7 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
   fetchStepRegular: "regular prices …",
   fetchStepFlyer: "downloading the flyer …",
   fetchStepReading: "reading the flyer …",
+  fetchStepLate: "the download takes longer than 180 s and keeps running …",
   fetchSeconds: "{n} s",
   fetchStepDone: "done",
   fetchLargeLine:
@@ -38,12 +39,16 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
   fetchLargeButton: "Fetch the Lidl flyer (about {mb} MB)",
   fetchLargeTitle: "Download the Lidl flyer?",
   fetchLargeText:
-    'The flyer is a PDF of about {mb} MB. Better Cooking downloads it, reads the offers and throws the file away at once; it is not stored anywhere. It is downloaded only once per week and region, unless you tap "Read the flyer again". Best on Wi-Fi: on mobile data this can use a lot of data, and Cancel only stops the waiting, the transfer may finish in the background.',
+    'The flyer is a PDF of about {mb} MB. Better Cooking downloads it, reads the offers and throws the file away at once; it is not stored anywhere. A flyer file that arrived is not downloaded again the same day; only a transfer that ended without the file is tried once more (up to 2 downloads a day). "Read the flyer again" loads it anew on a later day. Best on Wi-Fi: on mobile data this can use a lot of data, and Cancel only stops the waiting, the transfer may finish in the background.',
   fetchLargeSent:
     "Only the addresses of the pages are sent, with the flyer id and the offer region of your store (derived from its town), no cookies and nothing else about you. Lidl hides the download button in its flyer viewer; the address of the file is public all the same.",
   fetchLargeYes: "Yes, download the flyer",
   fetchLargeAgain: "Read the flyer again (about {mb} MB)",
-  fetchLargeAgainHint: "The flyer of this week was read already. Reading it again downloads it anew.",
+  fetchLargeAgainHint:
+    "The flyer of this week was read already. Reading it again downloads it anew (not on the day it was read: a file that arrived is not loaded twice in a day).",
+  fetchLargeCurrent: "The flyer of this week is read already.",
+  fetchLargeSecondTry:
+    "A try today ended without the file. This tap may download it once more: up to 2 downloads today, never two at once.",
   fetchLargeMobile:
     "On a phone a file of this size needs a lot of memory, and Obsidian may close while it is read. Use Wi-Fi and close other apps first.",
   fetchLargeReadBefore:
@@ -53,7 +58,16 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
   fetchLargeSecond:
     "{name}: the flyer of another region was read in this run; the flyer for this store follows with the next tap.",
   fetchLargeBusy:
-    "{name}: the earlier download is still running in the background. Wait until it has finished, then tap again.",
+    "{name}: the first download is still running, please wait. Nothing is started on top of it; when it has ended, a new tap is allowed.",
+  fetchLargeNoFlyer: "{name}: Lidl lists no flyer for today, so nothing was changed. Try again later.",
+  fetchLargeSpentBody:
+    "{name}: the flyer file arrived today already (also one that came after the run had stopped waiting, its offers were not taken over), so it is not downloaded again today. A new tap is possible tomorrow.",
+  fetchLargeSpentRefused:
+    "{name}: Lidl's server refused the download. It is not asked again today; a new tap is possible tomorrow.",
+  fetchLargeSpentTooLarge:
+    "{name}: the flyer file is over the size limit. It is not asked again today; a new tap is possible tomorrow.",
+  fetchLargeSpentTwice:
+    "{name}: the connection was lost twice while the flyer downloaded. It is not asked again today; a new tap is possible tomorrow.",
   fetchSummaryTitle: "Last fetch",
   fetchNone: "No prices fetched yet. One tap fetches offers and regular prices for your stores.",
   fetchStale: "Offers of {from}–{until} · new week since {day}",

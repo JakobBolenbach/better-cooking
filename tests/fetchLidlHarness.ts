@@ -3,7 +3,7 @@
 import { PriceFetcher, type FetchHost } from "../src/fetchPricesService";
 import { PriceCatalogs } from "../src/priceCatalogService";
 import type { BinaryTransport, Transport } from "../src/priceFetch";
-import type { TextItem } from "../src/chains/types";
+import type { BinaryResponse, TextItem } from "../src/chains/types";
 import { normalWeek } from "./chains/aldiNordFixtures";
 import { header, sideTile } from "./chains/lidlFixtures";
 import { flyerJson, overview, WEEK1 } from "./chains/lidlFlyerFixtures";
@@ -33,6 +33,8 @@ export function setup(
     shopping?: string;
     host?: Partial<FetchHost>;
     hang?: boolean;
+    /** What the binary transport does: the default gives the PDF; a function gives a later answer (a delayed body, a refusal, a lost connection). */
+    download?: () => Promise<BinaryResponse>;
     pages?: () => TextItem[][];
     notes?: Record<string, string>;
   } = {},
@@ -86,6 +88,7 @@ export function setup(
   const binaryTransport: BinaryTransport = async (url) => {
     downloads.push(url);
     if (opts.hang) return new Promise(() => undefined);
+    if (opts.download) return opts.download();
     const data = new ArrayBuffer(64);
     new Uint8Array(data).fill(MARK);
     new Uint8Array(data).set(new TextEncoder().encode("%PDF-1.7"));
@@ -96,12 +99,16 @@ export function setup(
     return opts.pages ? opts.pages() : [page()];
   };
   const states: { step: string; since?: number }[] = [];
+  let now = TODAY;
+  // The budget of the day, kept the way the device keeps it (a value that survives the run).
+  let tries: unknown;
   const fetcher = new PriceFetcher({
     shoppingText: async () => opts.shopping ?? "# List\n",
     storesText: async () => v.texts.get("Stores.md") ?? "",
     catalogs,
     confirmation: { load: () => true, save: () => undefined },
-    now: () => TODAY,
+    now: () => now,
+    largeTries: { load: () => tries, save: (v) => void (tries = v) },
     transport,
     binaryTransport,
     pdf,
@@ -111,5 +118,40 @@ export function setup(
     for (const s of fetcher.state().stores)
       if (s.name === "Lidl Musterstadt") states.push({ step: s.step, since: s.since });
   });
-  return { ...v, fetcher, asked, downloads, reads, calls, states };
+  return {
+    ...v,
+    fetcher,
+    asked,
+    downloads,
+    reads,
+    calls,
+    states,
+    /** Moves the clock of the service (a later day, to read a flyer anew). */
+    setNow: (d: Date) => void (now = d),
+    tries: () => tries,
+  };
+}
+
+/**
+ * A stand-in for `window` timers: the pause per host fires at once; the long timers (30 s, 180 s, 600 s) are kept and fired only by a test, never by the
+ * clock. `fire(ms)` fires the live timer of that length.
+ */
+export function makeTimers() {
+  const long: { ms: number; fn: () => void; live: boolean }[] = [];
+  return {
+    window: {
+      setTimeout: (fn: () => void, ms?: number) => {
+        if ((ms ?? 0) < 10_000) return setTimeout(fn, 0);
+        long.push({ ms: ms ?? 0, fn, live: true });
+        return long.length;
+      },
+      clearTimeout: (id: unknown) => {
+        if (typeof id === "number" && long[id - 1]) long[id - 1].live = false;
+        else clearTimeout(id as never);
+      },
+    },
+    fire: (ms: number): void => long.find((x) => x.live && x.ms === ms)?.fn(),
+    live: (): number[] => long.filter((x) => x.live).map((x) => x.ms),
+    reset: (): void => void (long.length = 0),
+  };
 }

@@ -6,10 +6,10 @@
 // never stored. Lidl hides the download button of its viewer (`enableDownload: false`) although the file address is public; the owner decided to read it
 // (ADR 0012). A flyer is read only on the user's explicit tap with the size shown first (`large`), never in an automatic fetch. Regular prices: none (the
 // flyer is the only source). Sent to Lidl: the town for the store search (an address path), nothing else; the postcode never leaves the device.
-// Tests: tests/chains/lidl.test.ts, lidlFetch.test.ts.
+// Tests: tests/chains/lidlFetch.test.ts, tests/fetchLidlService.test.ts.
 
 import { changed } from "./offerWeek";
-import { flyerUrl, OVERVIEW_URL, parseFlyerFile, parseOverview, pickFlyer } from "./lidlFlyer";
+import { flyerUrl, OVERVIEW_URL, parseFlyerFile, parseOverview, pickFlyer, slugWeek } from "./lidlFlyer";
 import { findLidlMarkets, HOST as TOWN_HOST } from "./lidlMarkets";
 import { droppedCount, parseFlyer, summaryNote } from "./lidlRows";
 import {
@@ -58,7 +58,13 @@ export async function fetchLidlOffers(
   const pick = pickFlyer(entries, region, today);
   if (pick.kind === "none") {
     const next = pick.next ? ` The next one starts on ${pick.next}.` : "";
-    return { status: "partial", products: [], urls, note: `Lidl: no flyer is listed for this week.${next}` };
+    return {
+      status: "partial",
+      products: [],
+      urls,
+      docState: "noFlyer",
+      note: `Lidl: no flyer is listed for this week.${next}`,
+    };
   }
   const { entry } = pick;
   const week = { from: entry.from, until: entry.until };
@@ -158,7 +164,7 @@ export const lidl: ChainSource = {
   parser: PARSER,
   hosts: HOSTS,
   needsMarket: true,
-  large: { mb: APPROX_MB },
+  large: { mb: APPROX_MB, weekOf: slugWeek },
   findMarkets: findLidlMarkets,
   fetchOffers: (market, get, today, extras) => fetchLidlOffers(market, get, today, extras),
 };

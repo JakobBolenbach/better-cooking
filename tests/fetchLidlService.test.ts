@@ -1,22 +1,18 @@
 // "Fetch prices" for Lidl's flyer over a fake vault, a fake transport and a fake PDF reader (#238, ADR 0012 "fetched prices"): the flyer is read only by a run
 // with `large` (the user's tap that names the size), once per region and week, and its bytes reach nothing but the reader.
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("obsidian", async () => (await import("./fetchLidlObsidian")).obsidianFake());
 
 import { summarizeRun } from "../src/fetchStatus";
 import { parseCatalog } from "../src/priceCatalog";
 import { header } from "./chains/lidlFixtures";
-import { MARK, setup, SLUG11, STORES, TODAY } from "./fetchLidlHarness";
+import { MARK, makeTimers, setup, SLUG11, STORES, TODAY } from "./fetchLidlHarness";
 
 describe("Lidl's flyer in a run", () => {
-  beforeAll(() =>
-    vi.stubGlobal("window", {
-      // The pause per host fires at once; the long timeouts (30 s, 180 s) never do.
-      setTimeout: (fn: () => void, ms?: number) => ((ms ?? 0) >= 10_000 ? 0 : setTimeout(fn, 0)),
-      clearTimeout: (id: number) => clearTimeout(id),
-    }),
-  );
+  const timers = makeTimers();
+  beforeAll(() => vi.stubGlobal("window", timers.window));
+  beforeEach(timers.reset);
   afterAll(() => vi.unstubAllGlobals());
 
   it("is not touched by a run without `large` (the button 'Fetch prices', an automatic fetch): no request, no line, no note", async () => {
@@ -61,6 +57,14 @@ describe("Lidl's flyer in a run", () => {
     const note = parseCatalog(r.texts.get("Prices/Lidl Musterstadt.md")!);
     expect(note.ok && note.catalog.offers.length).toBe(6);
     expect(summarizeRun(r.fetcher.state().entries!, "en")).toBe("Lidl Musterstadt: nothing new ✓");
+    // "Read the flyer again" the same day: the file arrived today, so it is not loaded twice in a day (ADR 0012 D13, one body per file and day)
+    await r.fetcher.run({ large: true, force: true });
+    expect(r.downloads).toHaveLength(1);
+    expect(summarizeRun(r.fetcher.state().entries!, "en")).toMatch(
+      /Lidl Musterstadt: the flyer file arrived today already/,
+    );
+    // on a later day (still the same week) it reads the flyer anew
+    r.setNow(new Date(2026, 11, 3, 9, 30));
     await r.fetcher.run({ large: true, force: true });
     expect(r.downloads).toHaveLength(2);
   });
@@ -82,6 +86,7 @@ describe("Lidl's flyer in a run", () => {
       /Lidl Musterstadt: this week's flyer was read before.*"Read the flyer again" loads it anew/,
     );
     expect(summarizeRun(r.fetcher.state().entries!, "en")).not.toMatch(/needs an update|not everything was read/);
+    r.setNow(new Date(2026, 11, 3, 9, 30));
     await r.fetcher.run({ large: true, force: true });
     expect(r.downloads).toHaveLength(2);
   });
@@ -160,8 +165,10 @@ describe("Lidl's flyer in a run", () => {
     await r.fetcher.run({ large: true });
     await r.fetcher.run({ large: true, force: true });
     expect(r.downloads).toHaveLength(1);
-    expect(summarizeRun(r.fetcher.state().entries!, "en")).toContain("the earlier download is still running");
-    expect(summarizeRun(r.fetcher.state().entries!, "de")).toContain("läuft noch im Hintergrund");
+    expect(summarizeRun(r.fetcher.state().entries!, "en")).toContain(
+      "the first download is still running, please wait",
+    );
+    expect(summarizeRun(r.fetcher.state().entries!, "de")).toContain("Der erste Download läuft noch, bitte warten");
     expect(r.texts.get("Prices/Lidl Musterstadt.md")).toBeUndefined();
   });
 

@@ -3,9 +3,10 @@
 // stores a refusal has paused. Pure, no Obsidian. Tested in tests/fetchBar.test.ts.
 
 import { currentCatalog } from "./fetchMerge";
-import { newWeekSince, offersFresh, pausedUntil, targetOf } from "./fetchPlan";
+import { freshWindow, newWeekSince, offersFresh, pausedUntil, targetOf } from "./fetchPlan";
 import { locale, type Lang } from "./i18n";
 import { isCatalogText, parseCatalog, type DayRange } from "./priceCatalog";
+import type { CatalogHeader } from "./priceCatalogHeader";
 import { parseStoresNote } from "./storesNote";
 
 export interface BarModel {
@@ -35,8 +36,27 @@ export interface LargeModel {
   mb: number;
   hosts: string[];
   due: boolean;
-  /** A flyer was read for one of the stores (its id or the attempt is in the note): "read again" is offered, which downloads it anew. */
+  /**
+   * This week's flyer was read for one of the stores, on an earlier day than today (its offers are fresh, or the flyer that was read and not accepted
+   * belongs to the current week): "read again" is offered, which downloads it anew. Not for the flyer of a past week (a new flyer is due then, and the
+   * main button gets it), and not on the day it was read (a file that arrived is not loaded twice in a day).
+   */
   again: boolean;
+}
+
+/** Was the flyer of the current week read for this note on an earlier day than today? Without the week of a read flyer there is no way to know, so no. */
+function readEarlier(
+  h: CatalogHeader,
+  weekOf: ((id: string) => DayRange | undefined) | undefined,
+  today: string,
+): boolean {
+  if (h.attempt?.day === today) return false;
+  if (h.flyer && offersFresh(h, today)) return true;
+  const slug = h.tried?.split("@")[0];
+  const week = slug ? weekOf?.(slug) : undefined;
+  if (!week) return false;
+  const window = freshWindow({ ...h, week }, today);
+  return window.from <= today && today <= window.until;
 }
 
 /** The bar's model for a Stores note and the texts of the prices notes (store id to text). */
@@ -66,7 +86,7 @@ export function barModel(storesText: string, catalogs: Record<string, string | u
       });
       big.names.push(s.name);
       if (!head?.ok || !offersFresh(head.catalog.header, today)) big.due = true;
-      if (head?.ok && (head.catalog.header.flyer || head.catalog.header.tried)) big.again = true;
+      if (head?.ok && readEarlier(head.catalog.header, t.chain.large.weekOf, today)) big.again = true;
       continue;
     }
     model.fetchable++;

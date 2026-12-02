@@ -14,6 +14,7 @@ const STEP = {
   waiting: "fetchStepWaiting",
   offers: "fetchStepOffers",
   flyer: "fetchStepFlyer",
+  late: "fetchStepLate",
   reading: "fetchStepReading",
   regular: "fetchStepRegular",
   done: "fetchStepDone",
@@ -130,6 +131,7 @@ export function FetchPricesBar(p: {
       <LargeNotice
         large={model.large}
         mobile={api.mobile}
+        repeat={api.largeRepeat?.() === true}
         onYes={() => (
           setAskingLarge(null),
           void api.run({ large: true, ...(askingLarge.force ? { force: true } : {}) })

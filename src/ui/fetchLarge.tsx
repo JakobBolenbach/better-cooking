@@ -18,7 +18,7 @@ export function Elapsed({ since }: { since: number | undefined }) {
 }
 
 /** The step's seconds are shown for the download and the reading of a flyer. */
-export const timed = (s: StoreProgress): boolean => s.step === "flyer" || s.step === "reading";
+export const timed = (s: StoreProgress): boolean => s.step === "flyer" || s.step === "late" || s.step === "reading";
 
 /** The line and the button below the normal buttons. */
 export function LargeLine(p: {
@@ -31,14 +31,13 @@ export function LargeLine(p: {
   return (
     <div class="rz-holen-gross">
       <p class="rz-leise">{tr("fetchLargeLine", { mb })}</p>
-      <button
-        type="button"
-        class={`rz-knopf${p.large.due ? " rz-knopf-haupt" : ""}`}
-        disabled={p.disabled}
-        onClick={() => p.onTap(false)}
-      >
-        {tr("fetchLargeButton", { mb })}
-      </button>
+      {/* Offers of the current week are in the note already: the first button would only say "nothing new", so it is not shown. */}
+      {p.large.due && (
+        <button type="button" class="rz-knopf rz-knopf-haupt" disabled={p.disabled} onClick={() => p.onTap(false)}>
+          {tr("fetchLargeButton", { mb })}
+        </button>
+      )}
+      {!p.large.due && !p.large.again && <p class="rz-leise">{tr("fetchLargeCurrent")}</p>}
       {p.large.again && (
         <p class="rz-holen-knoepfe">
           <button type="button" class="rz-knopf rz-knopf-klein" disabled={p.disabled} onClick={() => p.onTap(true)}>
@@ -52,7 +51,14 @@ export function LargeLine(p: {
 }
 
 /** The question before the download: the size, that nothing is stored, the hosts, what is sent. */
-export function LargeNotice(p: { large: LargeModel; mobile?: boolean; onYes: () => void; onNo: () => void }) {
+export function LargeNotice(p: {
+  large: LargeModel;
+  mobile?: boolean;
+  /** A transfer of today ended without the file: this one is the second, the question says "up to 2 downloads". */
+  repeat?: boolean;
+  onYes: () => void;
+  onNo: () => void;
+}) {
   const yes = useRef<HTMLButtonElement>(null);
   useEffect(() => yes.current?.focus({ preventScroll: true }), []);
   const mb = String(p.large.mb);
@@ -70,6 +76,7 @@ export function LargeNotice(p: { large: LargeModel; mobile?: boolean; onYes: () 
         </li>
       </ul>
       <p>{tr("fetchLargeSent")}</p>
+      {p.repeat && <p>{tr("fetchLargeSecondTry")}</p>}
       {p.mobile && <p>{tr("fetchLargeMobile")}</p>}
       <div class="rz-holen-knoepfe">
         <button type="button" class="rz-knopf rz-knopf-haupt" ref={yes} onClick={p.onYes}>

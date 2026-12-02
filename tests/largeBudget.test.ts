@@ -1,0 +1,62 @@
+import { describe, expect, it } from "vitest";
+import { FetchFailure } from "../src/chains/types";
+import { afterLate, afterTransfer, endedBy, readLargeTries, repeatable, verdict } from "../src/largeBudget";
+
+const D = "2026-12-02";
+const F = "https://assets.leaflets.schwarz/leaflets/pdfs/a/x.pdf";
+
+describe("the budget of the day for a big file", () => {
+  it("allows the first download, one repeat after a transfer without a body, and nothing more", () => {
+    expect(verdict({}, F, D)).toEqual({ ok: true, second: false });
+    const one = afterTransfer({}, F, D, "none");
+    expect(verdict(one, F, D)).toEqual({ ok: true, second: true });
+    expect(repeatable(one, D)).toBe(true);
+    const two = afterTransfer(one, F, D, "none");
+    expect(verdict(two, F, D)).toEqual({ ok: false, why: "twice" });
+    expect(repeatable(two, D)).toBe(false);
+  });
+
+  it("ends the matter for a body, a refusal and a body over the cap; another day and another file start anew", () => {
+    for (const [ended, why] of [
+      ["body", "body"],
+      ["refused", "refused"],
+      ["tooLarge", "tooLarge"],
+    ] as const) {
+      const t = afterTransfer({}, F, D, ended);
+      expect(verdict(t, F, D)).toEqual({ ok: false, why });
+      expect(verdict(t, F, "2026-12-03")).toEqual({ ok: true, second: false });
+      expect(verdict(t, `${F}2`, D)).toEqual({ ok: true, second: false });
+    }
+  });
+
+  it("counts a body that comes late as the delivered body, and ignores a late end without a body", () => {
+    const one = afterTransfer({}, F, D, "none");
+    expect(verdict(afterLate(one, F, D, "body"), F, D)).toEqual({ ok: false, why: "body" });
+    expect(afterLate(one, F, D, "none")).toBe(one);
+    expect(afterLate({}, F, D, "body")).toEqual({});
+  });
+
+  it("reads only well-formed records of today", () => {
+    const raw = {
+      [F]: { day: D, transfers: 1, ended: "none" },
+      old: { day: "2026-12-01", transfers: 1, ended: "none" },
+      bad1: { day: D, transfers: 0, ended: "none" },
+      bad2: { day: D, transfers: 1, ended: "x" },
+      bad3: { day: D, transfers: "1", ended: "none" },
+      bad4: null,
+    };
+    expect(readLargeTries(raw, D)).toEqual({ [F]: { day: D, transfers: 1, ended: "none" } });
+    expect(readLargeTries("x", D)).toEqual({});
+    expect(readLargeTries([1], D)).toEqual({});
+    expect(readLargeTries(undefined, D)).toEqual({});
+  });
+
+  it("tells how a failure ends the transfer: no transfer for a start that was refused", () => {
+    const f = (kind: ConstructorParameters<typeof FetchFailure>[0]) => endedBy(new FetchFailure(kind, "x"));
+    expect(f("blocked")).toBe("refused");
+    expect(f("tooLarge")).toBe("tooLarge");
+    for (const k of ["offline", "timeout", "cancelled"] as const) expect(f(k)).toBe("none");
+    for (const k of ["busy", "another", "limit", "refused", "spent"] as const) expect(f(k)).toBeUndefined();
+    expect(endedBy(new Error("x"))).toBe("none");
+  });
+});

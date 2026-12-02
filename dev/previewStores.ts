@@ -55,8 +55,18 @@ export function previewCatalogs(lang: NoteLang, on: boolean, today: string, ageD
   return { aldi: datedNote(lang === "de" ? fixture.pricesAldi : fixture.pricesAldiEn, addDays(today, -ageDays)) };
 }
 
-/** The prices note of the Lidl store after a flyer was read and not accepted (?lidl=gelesen): only the header with `tried`. */
-export function lidlReadNote(lang: NoteLang): Record<string, string> {
+/** The id of the flyer of the week that holds `today` (Monday to Saturday), in the shape of Lidl's flyer ids. */
+function flyerIdOf(today: string): string {
+  const dow = (new Date(`${today}T00:00:00Z`).getUTCDay() + 6) % 7;
+  const dmy = (day: string) => day.split("-").reverse().join("-");
+  return `aktionsprospekt-${dmy(addDays(today, -dow))}-${dmy(addDays(today, 5 - dow))}-reg011`;
+}
+
+/**
+ * The prices note of the Lidl store after a flyer of this week was read on an earlier day and not accepted (?lidl=gelesen): only the header with
+ * `tried` and yesterday's attempt, so that the button "Read the flyer again" appears.
+ */
+export function lidlReadNote(lang: NoteLang, today: string): Record<string, string> {
   const header = {
     chain: "lidl",
     market: "DE90001",
@@ -64,11 +74,12 @@ export function lidlReadNote(lang: NoteLang): Record<string, string> {
     sources: [],
     misses: [],
     parser: "lidl@1",
-    tried: "aktionsprospekt-30-11-2026-05-12-2026-reg011@lidl@1",
+    tried: `${flyerIdOf(today)}@lidl@1`,
+    attempt: { day: addDays(today, -1), result: "changed" },
   };
   return {
     [storeId("Lidl Musterstadt")]: formatCatalog(
-      { header, offers: [], regular: [] },
+      { header: header as never, offers: [], regular: [] },
       "Store",
       lang === "de" ? "de" : "en",
     ),
