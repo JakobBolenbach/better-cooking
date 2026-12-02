@@ -5,12 +5,12 @@
 import { isEquipment, sameHead } from "./cooking";
 import { guessedIngredients, nearest } from "./stepContext";
 import { normalize } from "./ingredientWords";
-import { cleanItem, readItem } from "./lineEscape";
+import { cleanItem, defuseInline, readItem, unescapeTicks } from "./lineEscape";
 import type { NoteLang } from "./noteFormat";
 import { ingredientName, splitQuantity } from "./quantities";
 import { likeness } from "./similar";
 import { nameKey, type Hit } from "./stepFilter";
-import type { IngredientGroup, Step, StepRef } from "./types";
+import type { IngredientGroup, Recipe, Step, StepRef } from "./types";
 
 /** The line under a step: bullet, keyword in either language, colon, items. */
 const LINE = /^(\s*)[-*]\s+(?:Zutaten|Ingredients)\s*:\s*(.*)$/i;
@@ -63,13 +63,42 @@ export function capItem(item: string): string {
   return m ? `${m[1].slice(0, STEP_ITEMS.length).trim()}${m[2]}` : item.slice(0, STEP_ITEMS.length);
 }
 
-/** The steps of a read recipe as data for a writer (import data, translation): the items of a step as written, within the limits. */
+/**
+ * The steps of a read recipe as data for a writer (import data, translation): the items of a step within the limits. The tick
+ * escape the writer (`defuseInline`) put there is taken off again, so writing the data again does not add backslashes (#288);
+ * the data is defused by the writer, last.
+ */
 export const stepsAsData = (steps: readonly Step[]) =>
   steps.map((s) => ({
-    ...(s.title ? { title: s.title } : {}),
-    text: s.text,
-    ...(s.ingredients ? { ingredients: s.ingredients.slice(0, STEP_ITEMS.count).map((x) => capItem(x.text)) } : {}),
+    ...(s.title ? { title: unescapeTicks(s.title) } : {}),
+    text: unescapeTicks(s.text),
+    ...(s.ingredients
+      ? { ingredients: s.ingredients.slice(0, STEP_ITEMS.count).map((x) => capItem(unescapeTicks(x.text))) }
+      : {}),
   }));
+
+/** The ingredient groups of a read recipe as data for a writer: the tick escape taken off (#288). */
+export const groupsAsData = (groups: readonly { title?: string; ingredients: string[] }[]) =>
+  groups.map((g) => ({
+    ...(g.title ? { title: unescapeTicks(g.title) } : {}),
+    ingredients: g.ingredients.map(unescapeTicks),
+  }));
+
+/**
+ * The one list of which fields of a read recipe are note text (the tick escape of the writer taken off: title, description, groups,
+ * steps, tips) and which come from the frontmatter and are written raw (`yield`, `category`, `author`: left as they are, a backslash
+ * in them is the user's). Translation and improvement both start from here (#293).
+ */
+export const recipeAsData = (r: Recipe) => ({
+  title: unescapeTicks(r.title),
+  description: r.description === undefined ? undefined : unescapeTicks(r.description),
+  author: r.author,
+  category: r.category,
+  result: r.result,
+  groups: groupsAsData(r.ingredients),
+  steps: stepsAsData(r.steps),
+  tips: r.tips.map(unescapeTicks),
+});
 
 /** A new step is the old one if it shares at least this much of the content words, and the next best is this much behind. */
 const LIKE = { least: 0.5, margin: 0.25 };
@@ -104,7 +133,7 @@ export function withKeptLines<T extends { text: string; ingredients?: string[] }
   }
   return steps.map((s, j) => {
     const from = old[target.get(j) ?? -1];
-    return from?.ingredients ? { ...s, ingredients: from.ingredients.map((x) => x.text) } : s;
+    return from?.ingredients ? { ...s, ingredients: from.ingredients.map((x) => unescapeTicks(x.text)) } : s;
   });
 }
 
@@ -239,7 +268,10 @@ export function guessedItems(
       const line = groups[h.group].ingredients[h.index];
       const title = groups[h.group].title;
       const twin = groups.some((g, gi) => gi !== h.group && g.ingredients.some((z) => nameKey(z) === nameKey(line)));
-      return twin && title ? `${ingredientName(line)} (${title.replace(/[()]/g, "").trim()})` : ingredientName(line);
+      // Back to data, brackets of the title become spaces (nothing may stick together), then defused as a whole, last (#288).
+      const name = unescapeTicks(ingredientName(line));
+      const group = title ? unescapeTicks(title).replace(/[()]/g, " ").replace(/\s+/g, " ").trim() : "";
+      return defuseInline(twin && group ? `${name} (${group})` : name);
     }),
   );
 }

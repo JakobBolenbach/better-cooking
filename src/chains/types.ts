@@ -22,8 +22,10 @@
 //   The writer and the plan never read a missing `price` as 0.
 // - The outcome says which rows were read, not how they link to list items. The writer stores no item-to-product map: it writes each
 //   `regular` row with its `page`. On the next run the caller derives `WantedItem.pages` for an item from the stored regular rows whose
-//   product passes `productMatch` for the item (at most `PAGES_PER_ITEM`, they count toward that limit). A chain reads these pages first
-//   and searches only when none of them gave a price. A page that fits an item but showed an offer price gives no row and is searched
+//   product passes `productMatch(item name)` without the unit (at most `PAGES_PER_ITEM`; a chain checks a stored page with the same call, so the unit/shelf never decides whether a row is dropped). A chain reads these pages first
+//   and searches only when none of them gave a price. Stored pages that are gone (404, 410) or empty (200 without a product record) do not
+//   count toward the limit and come back in `gone`; so do pages whose product no longer matches, but only in a complete run in which another page fit (drift guard); never a page that gave a row for some item, so one item can cost up to twice
+//   `PAGES_PER_ITEM` page requests. A page that fits an item but showed an offer price gives no row and is searched
 //   again next time.
 // - How `ChainStatus` maps to the results of the ADR ("When", "Per-store state", "Errors"): `ok` is ok; `blocked`, `changed` and `offline`
 //   are the results of the same name (rows: none); `error` is a bug (rows: none); `partial` is ok with a gap that the user can retry
@@ -134,6 +136,8 @@ export interface ChainOutcome {
   week?: { from: string; until: string };
   /** Regular prices: keys of the `WantedItem`s for which no product was found (remembered as misses for 30 days). */
   misses?: string[];
+  /** Regular prices: stored product pages (paths) that answered 404 or 410, answered 200 without any product record, or (complete run with another fitting page only) no longer match their item by name; the caller drops their rows, and a page that is in `products` is never in `gone`. */
+  gone?: string[];
 }
 
 /** What `get` hands back: the answer of an accepted request. */

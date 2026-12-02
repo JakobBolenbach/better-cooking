@@ -217,6 +217,7 @@ describe("findKauflandMarkets with slugs of the real sitemap", () => {
   // Slugs as the real store list writes them; the store files give the official town and postcode (written here by hand).
   const real: [string, string, string][] = [
     ["halle-saale--1393", "06108", "Halle (Saale)"],
+    ["halle-saale--sued-neust--3310", "06124", "Halle (Saale)"],
     ["frankfurt-main-griesheim-1483", "65933", "Frankfurt am Main"],
     ["bad-salzungen-1573", "36433", "Bad Salzungen"],
     ["bad-neustadt-a-d-saale-1713", "97616", "Bad Neustadt a.d. Saale"],
@@ -232,6 +233,9 @@ describe("findKauflandMarkets with slugs of the real sitemap", () => {
     ["bad-segeberg-6550", "23795", "Bad Segeberg"],
     ["frankfurt-oder-heilbron-7600", "15232", "Frankfurt (Oder)"],
     ["berlin-spandau-1643", "13581", "Berlin"],
+    ["berlin-mitte-1770", "10115", "Berlin"],
+    ["hamm-mitte-1780", "59065", "Hamm"],
+    ["hamm-heessen-1790", "59073", "Hamm"],
   ];
   const run = async (query: { zip?: string; town?: string }) => {
     const files: Record<string, string> = { [SITEMAP_PATH]: sitemap(real.map(([slug]) => slug)) };
@@ -259,6 +263,18 @@ describe("findKauflandMarkets with slugs of the real sitemap", () => {
     expect(main.ids).not.toContain("DE4660");
   });
 
+  it("finds the real Griesheim, Halle and Spandau stores by town and district without a postcode", async () => {
+    const griesheim = await run({ town: "Frankfurt Griesheim" });
+    expect(griesheim.ids).toContain("DE1483");
+    expect(griesheim.ids).not.toContain("DE4660");
+    const halle = await run({ town: "Halle Neustadt" });
+    expect(halle.ids.sort()).toEqual(["DE1393", "DE3310"]);
+    const spandau = await run({ town: "Berlin Spandau" });
+    expect(spandau.ids).toEqual(["DE1643"]);
+    const mitte = await run({ town: "Hamm Mitte" });
+    expect(mitte.ids).toEqual(["DE1780"]);
+  });
+
   it("flags a bare town name that fits several regions, and drops the flag once a postcode narrows it", async () => {
     const frankfurt = await run({ town: "Frankfurt" });
     expect(frankfurt.ambiguous).toBe(true);
@@ -272,7 +288,7 @@ describe("findKauflandMarkets with slugs of the real sitemap", () => {
   });
 
   it("finds Halle (Saale) by the short name", async () => {
-    expect(await run({ town: "Halle" })).toEqual({ ids: ["DE1393"], ambiguous: false, reads: 1 });
+    expect(await run({ town: "Halle" })).toEqual({ ids: ["DE1393", "DE3310"], ambiguous: false, reads: 2 });
   });
 
   it("does not match another Bad town by the first word alone", async () => {
@@ -286,5 +302,17 @@ describe("findKauflandMarkets with slugs of the real sitemap", () => {
     expect((await run({ town: "Berlin-Spandau" })).ids).toEqual(["DE1643"]);
     expect((await run({ town: "Berlin (Spandau)" })).ids).toEqual(["DE1643"]);
     expect((await run({ zip: "15230", town: "Frankfurt Oder" })).ids).toContain("DE4660");
+  });
+
+  it("finds a multi-word town without a postcode (issue #289)", async () => {
+    // "Berlin Spandau": the store file says only "Berlin"; the slug picks the candidate, the shared search accepts its town.
+    expect(await run({ town: "Berlin Spandau" })).toEqual({ ids: ["DE1643"], ambiguous: false, reads: 1 });
+    const oder = await run({ town: "Frankfurt Oder" });
+    expect(oder.ids.sort()).toEqual(["DE3440", "DE4660", "DE7600"]);
+    expect(oder.ambiguous).toBe(false);
+    expect((await run({ town: "Halle Saale" })).ids).toEqual(["DE1393", "DE3310"]);
+    const hamm = await run({ town: "Hamm Mitte" });
+    expect(hamm.ids).toContain("DE1780");
+    expect(hamm.ambiguous).toBe(false);
   });
 });

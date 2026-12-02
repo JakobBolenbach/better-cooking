@@ -12,6 +12,7 @@ import { FOLDER_NAMES } from "./priceCatalogCells";
 import { catalogBaseName, catalogLink, catalogNames, marketId, namedStore } from "./priceCatalogNames";
 import { foldName } from "./shopPrices";
 import { cleanStoreName } from "./shopping";
+import { storeHeading } from "./storesEdit";
 import { LABELS, PRICE_HEADINGS, cellText, readLabel } from "./storesCells";
 import { CHAIN_SLUG, setChain, setLine, type OwnedKind } from "./storesChain";
 import { fenced, parseStoresNote, storeId, storeSections } from "./storesNote";
@@ -57,7 +58,7 @@ export function addFoundStore(
   e: { name: string; chain: string; market?: FoundMarket },
   lang: NoteLang,
 ): EditReason | undefined {
-  const name = cleanStoreName(cellText(oneLine(e.name)));
+  const { clean: name, heading } = storeHeading(cellText(oneLine(e.name)));
   if (!name || PRICE_HEADINGS.includes(foldName(name)) || !CHAIN_SLUG.test(e.chain)) return "noop";
   const id = storeId(name);
   const stores = parseStoresNote(lines.join("\n")).stores;
@@ -68,7 +69,7 @@ export function addFoundStore(
   const region = e.market?.region ? ownedLine("region", e.market.region, lang) : undefined;
   const next = e.market?.nextRegion ? ownedLine("nextRegion", e.market.nextRegion, lang) : undefined;
   if (e.market && (!market || (e.market.region && !region) || (e.market.nextRegion && !next))) return "noop";
-  const start = insertBlock(lines, [`## ${name}`], newStoreAt(lines));
+  const start = insertBlock(lines, [`## ${heading}`], newStoreAt(lines));
   setChain(lines, start, e.chain, pricesBase(lines, id, name), lang);
   if (market) setLine(lines, start, "market", market);
   if (region) setLine(lines, start, "region", region);

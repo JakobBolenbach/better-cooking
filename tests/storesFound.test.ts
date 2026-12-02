@@ -63,6 +63,12 @@ describe("addFoundStore", () => {
     expect(store?.market).toMatch(/^12345 · Penny/);
     expect(store?.chain).toBe("penny");
   });
+  it("cleans the store name first and defuses the heading last", () => {
+    const text = applyStoresEdit(NOTE, penny("Penny <[img src=x> `a` [[y]]"), "en");
+    const heading = text.split("\n").find((l) => l.startsWith("## Penny")) ?? "";
+    expect(heading).not.toMatch(/\[\[|<\[|(?<!\\)`/);
+    expect(parseStoresNote(text).stores.some((s) => s.chain === "penny")).toBe(true);
+  });
   it("refuses a market id or region that would not read back", () => {
     const bad = (m: object) =>
       editStoresNote(NOTE, { kind: "addFoundStore", name: "P", chain: "penny", market: m } as StoresEdit, "en");

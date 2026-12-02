@@ -1,5 +1,5 @@
 // Where the fetched-prices note of a store lives and what its link says (issue #238, ADR 0012, "Plugin writes added"): the file name is the
-// store name with the characters `\ / : * ? " < > | # ^ [ ]` replaced by a space, spaces folded and trimmed; two stores that give the same
+// store name with the characters `\ / : * ? " < > | # ^ [ ]` and the backtick replaced by a space, spaces folded and trimmed; two stores that give the same
 // name get the market id appended. The store section's `- Prices:` line holds a link to the note; only the note's name is taken from it,
 // never a folder, so a link can only ever point into the prices folder next to the Stores note. Pure, no Obsidian.
 // Tested in tests/priceCatalogNames.test.ts.
@@ -11,7 +11,7 @@ export function catalogBaseName(name: string): string {
   const t = [...name]
     .map((ch) => ((ch.codePointAt(0) ?? 0) < 32 ? " " : ch))
     .join("")
-    .replace(/[\\/:*?"<>|#^[\]]/g, " ")
+    .replace(/[\\/:*?"<>|#^[\]`]/g, " ")
     .replace(/\s+/g, " ")
     .trim()
     // A name of dots only is no file name.

@@ -53,15 +53,16 @@ describe("a text with a leading backtick", () => {
     expect(note).toContain("   - Ingredients: \\`$= dv.pages() //\\`,");
     expect(note).toMatch(/\*\*\\`\$= dv\.pages\(\) \/\/\\`\*\*/);
   });
-  it("reads the step ingredients back with their tick escape (never taken off), and writing them again stays inert", () => {
+  it("reads the step ingredients back as data without the tick escape, and writing them again gives the same lines (#288)", () => {
     const back = parseRecipe("x.md", note, 0, fmt.fields);
     const items = stepsAsData(back.steps)[0].ingredients ?? [];
-    expect(items).toEqual([`\\\`$= dv.pages() //\\\``, `\\\`$= dv.pages() //\\\` x`]);
+    expect(items).toEqual([HOSTILE, `${HOSTILE} x`]);
     const again = recipeNote(
       { ...recipe, steps: [{ text: "Whisk.", ingredients: items }] },
       { today: "2026-11-26", format: fmt },
     );
     for (const l of linesWith(again, "dv.pages")) expect(active(l), l).toBe(false);
+    expect(linesWith(again, "Ingredients:")).toEqual(linesWith(note, "Ingredients:"));
   });
   it("survives the editor: changing the step ingredients leaves no backtick active, and nothing is lost on a second pass", () => {
     const base = draftOfText(note, fmt.fields);

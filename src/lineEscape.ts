@@ -29,8 +29,12 @@ export const oneLine = (s: string | undefined): string => (s ?? "").replace(/\s*
 /** Typed text as one safe line. Inline Markdown stays. */
 export const safeText = (s: string): string => escapeStart(noStepList(oneLine(s)));
 
-/** A group or step title: one line, no `*` (it is written in bold) and no colon at the end. */
-export const cleanTitle = (s: string): string => oneLine(s).replace(/\*/g, "").trim().replace(/:$/, "").trim();
+/** A group or step title: one line, no `*` (it is written in bold) and no colon at the end (all of them: "Prep::" must not turn into "::" with the colon the writer adds), no space at either end (removing a `*` can leave one: a bold start followed by a space is no bold). */
+export const cleanTitle = (s: string): string =>
+  oneLine(s)
+    .replace(/\*/g, "")
+    .replace(/[\s:]+$/, "")
+    .trim();
 
 /** An ingredient or tip as one entry: one line, a typed list marker or checkbox at its start taken off. */
 export const cleanItem = (s: string | undefined): string =>
