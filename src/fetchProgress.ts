@@ -69,7 +69,7 @@ export interface PricesApi {
   /** Confirms the notice on this device; `auto` is the box "fetch automatically when I open the plan" (the switch of this device). */
   confirm(auto?: boolean, reference?: boolean): void;
   /** The setting for reference prices is on, the run would ask for them (Aldi Nord is no chain in use) and this device has not ticked its separate box: the notice asks again, only for that (ADR 0012 D9). Unset: never. */
-  referenceAsk?(storesText: string): boolean;
+  referenceAsk?(storesText: string, catalogs?: Record<string, string | undefined>): boolean;
   /** Remembers the box for reference prices on this device (the notice that came after the first one). */
   confirmReference?(on: boolean): void;
   /** The automatic fetch is on for this device (confirmed, and the switch is on). */
@@ -83,7 +83,7 @@ export interface PricesApi {
   /** The device's answers of the store searches for the place of this Stores note (candidate rule (3), src/chainCandidates.ts): a chain without a market that is a candidate by it is fetched too. Unset: none. */
   searches?(storesText: string): Record<string, SearchState>;
   /** The chains of the stores of this Stores note that a run would ask. */
-  chainsInUse(storesText: string): ChainInUse[];
+  chainsInUse(storesText: string, catalogs?: Record<string, string | undefined>): ChainInUse[];
 }
 
 export const IDLE: FetchState = { running: false, stores: [], entries: null };

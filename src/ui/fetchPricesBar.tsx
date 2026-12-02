@@ -56,6 +56,8 @@ function Progress({ api }: { api: PricesApi }) {
 function Notice(p: {
   api: PricesApi;
   stores: string;
+  /** The texts of the chains' notes (as the bar counts the chains by them). */
+  catalogs?: Record<string, string>;
   /** The device confirmed the notice before: only the new host (reference prices) is asked. */
   onlyReference?: boolean;
   onYes: (auto: boolean, reference: boolean) => void;
@@ -68,7 +70,7 @@ function Notice(p: {
   useEffect(() => yes.current?.focus({ preventScroll: true }), []);
   // The separate box for reference prices (ADR 0012 D9) starts unticked: it is a host the user never chose.
   const [ref, setRef] = useState(false);
-  const chains = p.api.chainsInUse(p.stores);
+  const chains = p.api.chainsInUse(p.stores, p.catalogs);
   const refChain = chains.some((c) => c.reference);
   const refBox = refChain && (
     <>
@@ -177,7 +179,7 @@ export function FetchPricesBar(p: {
     again((n) => n + 1);
   };
   const tap = (force: boolean) =>
-    api.confirmed() && !api.referenceAsk?.(p.stores) ? start(force) : setAsking({ force });
+    api.confirmed() && !api.referenceAsk?.(p.stores, p.catalogs) ? start(force) : setAsking({ force });
   if (state.running) return <Progress api={api} />;
   const idle = (model.idle.length > 0 || model.idleRows.length > 0) && (
     <>
@@ -218,6 +220,7 @@ export function FetchPricesBar(p: {
       <Notice
         api={api}
         stores={p.stores}
+        catalogs={p.catalogs}
         onlyReference={api.confirmed()}
         onYes={(auto, reference) => {
           if (api.confirmed()) api.confirmReference?.(reference);

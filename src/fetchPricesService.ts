@@ -187,10 +187,10 @@ export class PriceFetcher implements PricesApi {
   confirmed = (): boolean => this.device.confirmed();
   confirm = (auto = false, reference = false): void => this.device.confirm(auto, reference);
   /** The setting "Fetch reference prices" is on and this device has not ticked the box for it yet: the notice asks (ADR 0012 D9). */
-  referenceAsk = (storesText: string): boolean =>
+  referenceAsk = (storesText: string, catalogs?: Record<string, string | undefined>): boolean =>
     this.host.reference?.() === true &&
     !this.device.referenceOk() &&
-    this.chainsInUse(storesText).some((c) => c.reference === true);
+    this.chainsInUse(storesText, catalogs).some((c) => c.reference === true);
   /** The reference fetch may run: the setting is on and this device ticked the separate box. */
   private referenceAllowed = (): boolean => this.host.reference?.() === true && this.device.referenceOk();
   confirmReference = (on: boolean): void => this.device.setReference(on);
@@ -223,9 +223,10 @@ export class PriceFetcher implements PricesApi {
     return searchesOfText(this.host.searchRecord?.(), storesText);
   }
 
-  chainsInUse(storesText: string): ChainInUse[] {
+  /** `catalogs` are the texts of the chains' notes (chain id to text), the ones a run reads: they decide, as in the run, whether a chain without a market is a target. */
+  chainsInUse(storesText: string, catalogs: Record<string, string | undefined> = {}): ChainInUse[] {
     const day = todayIso((this.host.now ?? (() => new Date()))());
-    const targets = chainTargets(storesText, {}, day, false, this.searches(storesText));
+    const targets = chainTargets(storesText, headersOf(catalogs), day, false, this.searches(storesText));
     const own = targets.flatMap((t) =>
       t.chain && !t.chain.large ? [{ name: t.name, hosts: [...t.chain.hosts] }] : [],
     );

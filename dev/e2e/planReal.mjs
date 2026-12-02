@@ -31,26 +31,26 @@ if (process.env.SKIP_BUILD !== "1") {
 const appDir = await ensureObsidian();
 const { vault, userdata } = setupVault(repo, runDir, lang);
 
-// 17 lines of a few recipes (a pasta sauce, a cake, a soup), in the form the plugin's own shopping list writes them.
+// 17 lines as real recipes write them (stock from the jar, ground pepper, herbs by the sprig, "Nudeln (z. B. ...)", water, an amount after the name).
 const LINES = de
   ? [
-      "400 g Spaghetti",
-      "2 Zwiebeln",
-      "3 Zehen Knoblauch",
-      "500 g Hackfleisch",
-      "800 g Dosentomaten",
-      "2 EL Olivenöl",
-      "1 TL Salz",
-      "250 ml Sahne",
-      "100 g Parmesan",
-      "1 Bund Petersilie",
-      "500 ml Milch",
-      "250 g Butter",
-      "500 g Mehl",
-      "200 g Zucker",
-      "6 Eier",
-      "300 g Karotten",
-      "1 l Gemüsebrühe",
+      "Geflügelfond aus dem Glas",
+      "frisch gemahlener Pfeffer",
+      "geriebene Muskatnuss",
+      "Walnusskerne ersatzweise Haselnusskerne",
+      "2 Zweige Thymian",
+      "Rosmarin",
+      "Schalotte",
+      "Rosenkohl",
+      "Nudeln (z. B. Pappardelle)",
+      "Wasser",
+      "2 EL Butter",
+      "Salz",
+      "Milch",
+      "Reis",
+      "Zitrone",
+      "Ingwer",
+      "Puderzucker 500 g",
     ]
   : [
       "400 g spaghetti",
@@ -281,6 +281,8 @@ try {
   await shot("7b-emulated-mobile-route");
   await page.evaluate(() => app.emulateMobile(false)).catch(() => undefined);
   await reloaded("desktop");
+  await page.evaluate((id) => app.plugins.plugins[id].open({ page: "shopPlan" }), ID);
+  await page.waitForTimeout(2500);
   await page.setViewportSize({ width: 1400, height: 900 });
   await page.evaluate(() => app.changeTheme("obsidian"));
   await page.waitForTimeout(900);
@@ -290,6 +292,14 @@ try {
     .scrollIntoViewIfNeeded()
     .catch(() => undefined);
   await shot("8-dark-route");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(900);
+  await view
+    .locator(".rz-sp-route")
+    .first()
+    .scrollIntoViewIfNeeded()
+    .catch(() => undefined);
+  await shot("9-phone-dark-route");
   fs.writeFileSync(
     path.join(out, "result.json"),
     JSON.stringify(
