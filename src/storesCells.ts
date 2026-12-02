@@ -84,6 +84,11 @@ export const CHOICE_HEADING: Record<NoteLang, string> = { en: "Product choices",
 /** Headings that are the product choices, not a store (folded). */
 export const CHOICE_HEADINGS = ["product choices", "produktwahl"];
 
+/** Heading of the stops section (ADR 0012 D4: the stores that are route stops) when the plugin creates it. */
+export const STOPS_HEADING: Record<NoteLang, string> = { en: "Branches", de: "Filialen" };
+/** Headings that are the stops section, not a store (folded). */
+export const STOPS_HEADINGS = ["branches", "filialen"];
+
 /** A lookup of the column a header cell names, in either language (case folded, trimmed); undefined for anything else. */
 export function headerLookup<C extends string>(
   columns: readonly C[],

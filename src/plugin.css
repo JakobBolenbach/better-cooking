@@ -4842,6 +4842,271 @@ settings:
   gap: 6px;
   margin-top: 8px;
 }
+
+/* ---------- Stores map (#320): own slippy map, OpenStreetMap tiles, SVG layers, list below ---------- */
+.rz-map-bereich {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+.rz-map-tor {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 14px;
+  border-radius: var(--k-r-m);
+  background: var(--k-tief);
+}
+.rz-map-tor p {
+  margin: 0;
+  font-size: 13px;
+}
+/* The box never widens the page: width and max-width 100%, overflow hidden. touch-action none: a drag moves the map and
+   neither scrolls the page nor starts Obsidian's sidebar swipe (the swipe is also stopped in src/ui/storeMapGestures.ts). */
+.rz-map {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  height: clamp(280px, 56vh, 460px);
+  overflow: hidden;
+  border: 1px solid var(--k-linie);
+  border-radius: var(--k-r-m);
+  background: var(--k-tief);
+  isolation: isolate;
+  contain: layout paint;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  cursor: grab;
+}
+.rz-map:active {
+  cursor: grabbing;
+}
+.rz-map:focus-visible {
+  outline: 2px solid var(--k-akzent);
+  outline-offset: 2px;
+}
+.rz-map-kacheln {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.rz-map-kacheln img {
+  position: absolute;
+  display: block;
+  max-width: none;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  pointer-events: none;
+}
+/* Dark mode: the filter lies on the tile layer only, never on pins, route, circle or the attribution. */
+.rz-root[data-rz-theme="dunkel"] .rz-map-kacheln {
+  filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9);
+}
+.rz-map-svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  overflow: hidden;
+  pointer-events: none;
+}
+.rz-map-radius {
+  fill: color-mix(in srgb, var(--k-akzent) 9%, transparent);
+  stroke: var(--k-akzent);
+  stroke-width: 2;
+  stroke-dasharray: 7 5;
+}
+.rz-map-route,
+.rz-map-route-rand {
+  fill: none;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.rz-map-route-rand {
+  stroke: var(--k-flaeche);
+  stroke-width: 7.5;
+  opacity: 0.85;
+}
+.rz-map-route {
+  stroke: var(--k-akzent);
+  stroke-width: 3.5;
+}
+.rz-map-home circle {
+  fill: var(--k-tinte);
+  stroke: var(--k-flaeche);
+  stroke-width: 2.5;
+}
+.rz-map-home path {
+  fill: none;
+  stroke: var(--k-grund);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.rz-map-pin {
+  pointer-events: auto;
+  cursor: pointer;
+  outline: none;
+}
+.rz-map-pin-hit {
+  fill: transparent;
+}
+.rz-map-pin-fokus {
+  fill: none;
+  stroke: var(--k-tinte);
+  stroke-width: 2.5;
+  opacity: 0;
+}
+.rz-map-pin:focus-visible .rz-map-pin-fokus {
+  opacity: 1;
+}
+.rz-map-pin-ring {
+  fill: none;
+  stroke-width: 2.5;
+}
+.rz-map-pin-kopf {
+  fill: #fff;
+  stroke: #fff;
+  stroke-width: 2.5;
+}
+/* Used: filled in the chain's colour with a ring and a number. Not used: hollow with a dashed outline. */
+.rz-map-pin.frei .rz-map-pin-kopf {
+  fill: var(--k-flaeche);
+  stroke-width: 2.5;
+  stroke-dasharray: 4 3;
+}
+.rz-map-pin.frei {
+  opacity: 0.92;
+}
+.rz-map-pin-text,
+.rz-map-pin-nr text {
+  text-anchor: middle;
+  dominant-baseline: central;
+  font-weight: 700;
+  fill: #fff;
+  pointer-events: none;
+  user-select: none;
+}
+.rz-map-pin-nr circle {
+  fill: var(--k-tinte);
+  stroke: var(--k-flaeche);
+  stroke-width: 1.5;
+}
+.rz-map-pin-nr text {
+  font-size: 10px;
+  fill: var(--k-grund);
+}
+.rz-map-zoom {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.rz-root .rz-map-zoom-knopf {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  --rz-bg: var(--k-flaeche);
+  background: var(--rz-bg);
+  --rz-shadow: var(--k-schatten);
+  box-shadow: var(--rz-shadow);
+  color: var(--k-tinte);
+  border: 1px solid var(--k-linie-stark);
+}
+.rz-map .rz-map-leer {
+  top: 50%;
+  transform: translateY(-50%);
+  text-align: center;
+}
+.rz-map-hinweis {
+  position: absolute;
+  top: 10px;
+  left: 58px;
+  right: 10px;
+  z-index: 2;
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: var(--k-r-m);
+  background: var(--k-flaeche);
+  color: var(--k-tinte-weich);
+  font-size: 13px;
+  box-shadow: var(--k-schatten);
+}
+/* Bottom right, inside the box: the buttons are at the top left, so nothing covers it. */
+.rz-root .rz-map-quelle {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 2px 8px;
+  border-top-left-radius: 8px;
+  background: color-mix(in srgb, var(--k-flaeche) 85%, transparent);
+  color: var(--k-tinte-weich);
+  font-size: 11px;
+  text-decoration: none;
+}
+.rz-root .rz-map-quelle:hover {
+  text-decoration: underline;
+}
+.rz-map-liste ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.rz-root .rz-map-liste-kopf {
+  margin: 0 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.rz-map-zeile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--k-linie);
+  cursor: pointer;
+}
+.rz-map-marke {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  min-width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+.rz-map-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.rz-map-nr {
+  flex: none;
+  font-size: 12px;
+  color: var(--k-leise);
+  white-space: nowrap;
+}
 .rz-holen-auto {
   align-items: flex-start;
   color: var(--k-tinte);

@@ -12,11 +12,15 @@ import { unescapeTicks } from "./lineEscape";
 import { cleanStoreName } from "./shopping";
 import { fenced, linesOf, sectionId, sectionsOf, type Span } from "./noteSections";
 import { foldName } from "./shopPrices";
+import { frontMatter } from "./priceCatalogHeader";
+import { STOP_COLUMNS, STOP_HEADERS, locateStops } from "./stops";
+import { PLACE_KEYS } from "./storesPlace";
 import {
   CHOICE_HEADINGS,
   COLUMNS,
   HEADERS,
   PRICE_HEADINGS,
+  STOPS_HEADINGS,
   columnOf,
   isRow,
   isSeparator,
@@ -99,13 +103,13 @@ export function locateTable(lines: string[], skip: boolean[]): Table | null {
 }
 
 /**
- * Is the section a store? Not the price book or the product choices (a heading of that name, or the section with the table and no store line of its own).
+ * Is the section a store? Not the price book, the product choices or the stops (a heading of that name, or the section with the table and no store line of its own).
  * Otherwise only with a Place, Distance, Tip or Chain line, or named in the price book's Store column, or empty (the heading alone, as the plugin
  * creates it): a section of prose like "## Notes" is no store.
  */
 function isStore(s: Span, lines: string[], skip: boolean[], table: Table | null, priced: Set<string>): boolean {
   const folded = foldName(s.name);
-  if (!s.name || PRICE_HEADINGS.includes(folded) || CHOICE_HEADINGS.includes(folded)) return false;
+  if (!s.name || [...PRICE_HEADINGS, ...CHOICE_HEADINGS, ...STOPS_HEADINGS].includes(folded)) return false;
   const body = lines.map((l, i) => ({ l, i })).filter(({ l, i }) => i > s.start && i <= s.end && !skip[i] && l);
   const labelled = body.some(({ l }) => {
     const k = readLabel(l)?.kind;
@@ -239,9 +243,30 @@ export const storeSections = (lines: string[], skip: boolean[]): Span[] =>
 
 export { fenced, linesOf };
 
+/** The language the stops section shows: the headers of its table, otherwise its heading; undefined when it has neither or they tie. */
+function stopsLang(lines: string[], skip: boolean[]): NoteLang | undefined {
+  const { section, table } = locateStops(lines, skip);
+  if (table) {
+    const words = splitRow(lines[table.header]).map((c) => c.toLowerCase());
+    const count = (lang: NoteLang) =>
+      STOP_COLUMNS.filter((c) => words.includes(STOP_HEADERS[lang][c].toLowerCase())).length;
+    if (count("de") !== count("en")) return count("de") > count("en") ? "de" : "en";
+  }
+  const name = section && foldName(section.name);
+  return name === STOPS_HEADINGS[1] ? "de" : name === STOPS_HEADINGS[0] ? "en" : undefined;
+}
+
+/** The language the place keys of the front matter are written in (`ort`, `umkreis` are German); undefined when the note has none. */
+function placeLang(lines: string[]): NoteLang | undefined {
+  const keys = [...(frontMatter(lines)?.fm.keys() ?? [])];
+  const has = (lang: NoteLang) => Object.values(PLACE_KEYS[lang]).some((k) => keys.includes(k));
+  return has("de") ? "de" : has("en") ? "en" : undefined;
+}
+
 /**
- * The language a Stores note is written in: the headers of its price book table, otherwise its labels (outside code and outside the
- * table), otherwise its title; undefined when it shows none (a new note takes the device's language).
+ * The language a Stores note is written in: the headers of its price book table, otherwise the stops table or its heading, otherwise the
+ * place keys of its front matter, otherwise its labels (outside code and outside the table), otherwise its title; undefined when it shows
+ * none (a new note takes the device's language).
  */
 export function detectNoteLang(lines: string[]): NoteLang | undefined {
   const skip = fenced(lines);
@@ -251,6 +276,8 @@ export function detectNoteLang(lines: string[]): NoteLang | undefined {
     const count = (lang: NoteLang) => COLUMNS.filter((c) => words.includes(HEADERS[lang][c].toLowerCase())).length;
     return count("de") > count("en") ? "de" : "en";
   }
+  const stops = stopsLang(lines, skip) ?? placeLang(lines);
+  if (stops) return stops;
   const label = lines
     .map((l, i) => (skip[i] ? undefined : /^\s*[-*]\s+(place|ort|distance|entfernung)\s*:/i.exec(l)?.[1]))
     .find(Boolean);

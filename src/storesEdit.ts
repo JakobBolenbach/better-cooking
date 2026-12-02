@@ -23,6 +23,7 @@ import {
   LABELS,
   PRICE_HEADING,
   PRICE_HEADINGS,
+  STOPS_HEADINGS,
   cellText,
   formatDate,
   formatKm,
@@ -41,6 +42,8 @@ import type { Column, PriceFields } from "./storesCells";
 import { sectionEnd } from "./noteSections";
 import { CHAIN_SLUG, labelAt, setChain, setLine } from "./storesChain";
 import { addFoundStore, newStoreAt, pricesBase, setMarketRegion, type FoundMarket } from "./storesFound";
+import type { StopUse } from "./stops";
+import { setStopUse } from "./stopsWrite";
 import { fenced, fieldsOf, locateTable, parseStoresNote, storeId, storeSections as sectionsOf } from "./storesNote";
 import type { Table } from "./storesNote";
 
@@ -72,6 +75,8 @@ export type StoresEdit =
   | { kind: "removePrice"; raw: string; nth: number }
   /** Points the `- Prices:` link of a store at the note called `base` (the plugin puts it back where the note is when it could not rename it). */
   | { kind: "pricesLink"; name: string; base: string }
+  /** Sets the Use cell of one row of the stops table (found again by its text, `raw` and `nth` as read); no other cell changes (ADR 0012 D4). */
+  | { kind: "stopUse"; raw: string; nth: number; use: StopUse }
   /** A click on "Not this product" or "Always this one" of the plan: one row of the product choices table (src/productChoices.ts). */
   | { kind: "choice"; edit: ChoiceEdit };
 
@@ -92,7 +97,7 @@ export function priceProblems(f: PriceFields): PriceProblem[] {
 /** A name the page may not give a store: the heading of the price book or of the product choices. */
 export const reservedStoreName = (name: string): boolean => {
   const id = foldName(cleanStoreName(name));
-  return PRICE_HEADINGS.includes(id) || CHOICE_HEADINGS.includes(id);
+  return PRICE_HEADINGS.includes(id) || CHOICE_HEADINGS.includes(id) || STOPS_HEADINGS.includes(id);
 };
 
 /** An amount that cannot be priced by the planner ("Dose 400 g"): only a hint, the row is written. */
@@ -184,7 +189,11 @@ function addRow(lines: Lines, f: PriceFields, lang: NoteLang) {
   insertBlock(lines, [`## ${PRICE_HEADING[lang]}`, "", joinRow(head), joinRow(head.map(() => "---")), row]);
 }
 
-function changeRow(lines: Lines, edit: Extract<StoresEdit, { raw: string }>, lang: NoteLang): EditReason | undefined {
+function changeRow(
+  lines: Lines,
+  edit: Extract<StoresEdit, { kind: "editPrice" | "removePrice" }>,
+  lang: NoteLang,
+): EditReason | undefined {
   const table = locateTable(lines, fenced(lines));
   const at = table ? findRow(lines, table, edit.raw, edit.nth) : -1;
   if (!table || at < 0) return "notFound";
@@ -323,6 +332,7 @@ function run(lines: Lines, edit: StoresEdit, lang: NoteLang): EditReason | undef
   if (edit.kind === "addFoundStore") return addFoundStore(lines, edit, lang);
   if (edit.kind === "marketRegion") return setMarketRegion(lines, edit, lang);
   if (edit.kind === "pricesLink") return pointPrices(lines, edit.name, edit.base, lang);
+  if (edit.kind === "stopUse") return setStopUse(lines, edit, lang);
   if (edit.kind === "choice") return void changeChoiceLines(lines, edit.edit, lang);
   if (edit.kind === "addPrice") {
     if (!priceProblems(edit.fields).length) addRow(lines, edit.fields, lang);
