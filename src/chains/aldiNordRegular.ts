@@ -13,7 +13,8 @@
 // product no longer passes `productMatch` for the item (judged by name, without the item's unit) is reported gone only when the run is complete
 // and at least one other page of the run fit an item; otherwise the parser may have drifted and the row stays, and an item whose pages
 // parsed but did not fit gets no miss while no page of the run fit any item. A stored page without a product record is dropped only
-// when at least one page of the run was read (else the layout may have changed: row stays, no miss for that item). Never a page that gave
+// when at least one page of the run was read (else the layout may have changed: row stays). An item that loaded a page but could parse
+// nothing (stored page without product record or without a usable price, unreadable search page) gets no miss while no page of the run was read. Never a page that gave
 // a row or fit some item. The sitemap (about 430 kB, 2400 addresses, measured 02.12.2026) is read at most once per run and only when an item needs it.
 // Tests: tests/chains/aldiNordRegular.test.ts, tests/chains/aldiNordRegularCases.test.ts.
 
@@ -175,8 +176,10 @@ export interface Run {
   used: Set<string>;
   /** Item keys with a page that was read but whose product did not fit the item. */
   suspect: Set<string>;
-  /** Item keys with a stored page that answered 200 without data. */
-  emptyItems: Set<string>;
+  /** Pages that answered 200 (parsed or not). */
+  loaded: Set<string>;
+  /** Item keys that loaded a page but could parse nothing from it (no product data, no usable price, an unreadable search page). */
+  blind: Set<string>;
   catalog?: CatalogEntry<SitemapProduct>[];
   onOffer: number;
   parsed: number;
@@ -195,7 +198,8 @@ const newRun = (get: Get, today: string): Run => ({
   unfit: new Set(),
   used: new Set(),
   suspect: new Set(),
-  emptyItems: new Set(),
+  loaded: new Set(),
+  blind: new Set(),
   onOffer: 0,
   parsed: 0,
   unreadable: 0,
@@ -209,6 +213,7 @@ async function readPage(run: Run, page: string, stored: boolean): Promise<PageRe
   if (stored && (res.status === 404 || res.status === 410)) run.dead.add(page);
   const out = res.status === 200 ? parseProductPage(res.text, run.today) : null;
   run.pages.set(page, out);
+  if (res.status === 200) run.loaded.add(page);
   if (out) run.parsed++;
   else if (res.status === 200 && stored) {
     if (!hasProductData(res.text)) run.empty.add(page);
@@ -224,7 +229,7 @@ async function tryPages(run: Run, item: WantedItem, list: string[], stored = fal
   let got = false;
   for (const page of list) {
     const r = await readPage(run, page, stored);
-    if (stored && run.empty.has(page)) run.emptyItems.add(item.key);
+    if (!r && run.loaded.has(page)) run.blind.add(item.key);
     const who = r && (r.onOffer ? r : r.product);
     const named = who !== null && fits(item, who, false);
     if (named) run.used.add(page);
@@ -258,12 +263,13 @@ export function goneList(run: Run, complete: boolean): string[] | undefined {
 
 /**
  * The misses to report. An item whose pages were read but did not fit, while no page of the run fit any item, gets no miss: the title
- * parser may have drifted, and a 30-day miss would hide the item. An item with a stored page that answered 200 without data, when no
- * page of the run was read, gets none either (the layout may have changed; see `goneList`).
+ * parser may have drifted, and a 30-day miss would hide the item. A blind item (it loaded a page, stored or searched, but nothing on it
+ * could be parsed: no product data, no usable price, an unreadable page) gets none either while no page of the run was read (the layout
+ * may have changed; see `goneList`).
  */
 function finalMisses(run: Run): string[] {
   const drift = run.used.size === 0 ? run.suspect : new Set<string>();
-  const blind = run.parsed === 0 ? run.emptyItems : new Set<string>();
+  const blind = run.parsed === 0 ? run.blind : new Set<string>();
   return run.misses.filter((k) => !drift.has(k) && !blind.has(k));
 }
 

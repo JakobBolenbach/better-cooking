@@ -205,7 +205,9 @@ function mergedMisses(prev: PriceCatalog | undefined, r: StoreRun, today: string
 
 /** The regular rows of the note after the run: earlier ones, earlier prices of the new offers, rows of the regular run, 180 days at most. */
 function mergedRegular(prev: PriceCatalog | undefined, r: StoreRun, offers: ChainOutcome | undefined): RegularRow[] {
-  const rows: RegularRow[] = [...(prev?.regular ?? [])];
+  // Stored pages the chain reports gone (404, 410, delisted, no longer fitting): their rows go, except those of a page refreshed in this run.
+  const gone = new Set(accepted(r.regular) ? (r.regular.gone ?? []) : []);
+  const rows: RegularRow[] = (prev?.regular ?? []).filter((x) => !x.page || !gone.has(x.page));
   if (offers)
     for (const p of offers.products) rows.push(...[earlierRow(p, r.today)].filter((x): x is RegularRow => !!x));
   if (accepted(r.regular))

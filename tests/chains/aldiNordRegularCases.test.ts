@@ -354,4 +354,31 @@ describe("fetchAldiRegular, pages that do not fit or cannot be read", () => {
     const out = await fetchAldiRegular([item("Schokolade", { pages: [page] })], get, TODAY);
     expect(out.gone ?? []).not.toContain(page);
   });
+
+  it("sets no miss for an item whose only sitemap hit has product data but no usable price, while nothing was parsed", async () => {
+    const { get } = fakeGet({
+      [SITEMAP_PATH]: SITE,
+      "/produkt/zwiebeln-rot-11.html": productPage({ id: "11", name: "Zwiebeln rot", price: 0 }),
+    });
+    const out = await fetchAldiRegular([item("Zwiebeln")], get, TODAY);
+    expect(out.status).toBe("ok");
+    expect(out.misses).toEqual([]);
+  });
+
+  it("sets no miss for an item whose single search page is unreadable, while nothing else was read", async () => {
+    const { get } = fakeGet({ [SITEMAP_PATH]: SITE, "/produkt/zwiebeln-rot-11.html": "<html></html>" });
+    const out = await fetchAldiRegular([item("Zwiebeln")], get, TODAY);
+    expect(out.status).toBe("ok");
+    expect(out.misses).toEqual([]);
+  });
+
+  it("keeps the miss of a blind item once another page of the run was parsed", async () => {
+    const { get } = fakeGet({
+      [SITEMAP_PATH]: SITE,
+      "/produkt/zwiebeln-rot-11.html": "<html></html>",
+      "/produkt/butter-21.html": productPage({ id: "21", name: "Butter", price: 2.19 }),
+    });
+    const out = await fetchAldiRegular([item("Zwiebeln"), item("Butter")], get, TODAY);
+    expect(out.misses).toEqual(["zwiebeln"]);
+  });
 });
