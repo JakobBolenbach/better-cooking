@@ -33,10 +33,10 @@ export const fetchDe = {
   fetchStale: "Angebote vom {from}–{until} · neue Woche seit {day}",
   fetchStaleNoWeek: "Angebote sind nicht mehr aktuell",
   fetchNoFetchable:
-    "Bei den Läden mit Kette fehlt noch ein Markt, oder Better Cooking kennt die Kette nicht. Die Preise dort kommen von Hand.",
+    "Bei den Läden mit Kette fehlt noch ein Markt („Läden finden“), oder Better Cooking kennt die Kette nicht. Die Preise dort kommen von Hand.",
   fetchMissingFor: "Noch keine Preise für {stores}",
   fetchDamagedFor: "Die Preise für {stores} sind beschädigt, „Preise holen“ schreibt sie neu.",
-  fetchNoChain: "Gib einem Laden unter „Läden & Preise“ eine Kette, dann kann Better Cooking seine Preise holen.",
+  fetchNoChain: "Tippe unter „Läden & Preise“ auf „Läden finden“, dann kann Better Cooking die Preise holen.",
   fetchConfirmTitle: "Preise aus dem Netz holen?",
   fetchConfirmIntro:
     "Better Cooking liest die öffentlichen Angebotsseiten deiner Läden und schreibt die Preise in deinen Tresor (Ordner „Preise“). Das passiert nur, wenn du auf „Preise holen“ tippst.",

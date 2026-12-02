@@ -10,10 +10,10 @@ import { catalogLink } from "./priceCatalogNames";
 import { LABELS, readLabel } from "./storesCells";
 import { fenced } from "./storesNote";
 
-export type OwnedKind = "place" | "distance" | "chain" | "market" | "region" | "prices";
+export type OwnedKind = "place" | "distance" | "chain" | "market" | "region" | "nextRegion" | "prices";
 
 /** The order of the owned lines in a section. */
-const ORDER: readonly OwnedKind[] = ["place", "distance", "chain", "market", "region", "prices"];
+const ORDER: readonly OwnedKind[] = ["place", "distance", "chain", "market", "region", "nextRegion", "prices"];
 
 /** The form `readLabel` accepts for a chain line: the chain's slug. */
 export const CHAIN_SLUG = /^[a-z0-9][a-z0-9-]{0,31}$/;
@@ -46,9 +46,9 @@ export function setLine(lines: string[], start: number, kind: OwnedKind, text: s
  * name of the note).
  */
 export function setChain(lines: string[], start: number, slug: string, base: string, lang: NoteLang): void {
-  const label = (k: "chain" | "market" | "region" | "prices", value: string) => `- ${LABELS[lang][k]}: ${value}`;
+  const label = (k: "chain" | "prices", value: string) => `- ${LABELS[lang][k]}: ${value}`;
   if (!slug) {
-    for (const k of ["region", "market", "chain"] as const) setLine(lines, start, k, undefined);
+    for (const k of ["nextRegion", "region", "market", "chain"] as const) setLine(lines, start, k, undefined);
     return;
   }
   setLine(lines, start, "chain", label("chain", slug));

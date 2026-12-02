@@ -23,7 +23,8 @@ export const storesEn: Record<keyof typeof storesDe, string> = {
     "A note called {name} already exists in the prices folder. The store keeps its previous prices note.",
   storesFailed: "Stores note not changed: {error}",
   storesHeading: "Stores",
-  storesEmpty: "No stores yet. Add the stores you shop at; the place is optional.",
+  storesEmpty:
+    "No stores yet. Tap “Find stores” and Better Cooking fetches the prices for you. Another store you enter by hand.",
   storesAdd: "Add store",
   storeEditLabel: "Edit {name}",
   storeName: "Name",
@@ -31,7 +32,8 @@ export const storesEn: Record<keyof typeof storesDe, string> = {
   storePlaceHint: "Town, postcode (stays in your note)",
   storeChain: "Chain",
   storeChainNone: "None (prices by hand)",
-  storeChainHint: "With a chain, Better Cooking fetches this store's prices. Aldi Nord needs no market.",
+  storeChainHint:
+    "With a chain, Better Cooking fetches this store's prices. Aldi Nord needs no market; find the other chains with “Find stores”.",
   storeSave: "Save",
   storeCancel: "Cancel",
   storeRemove: "Remove store",

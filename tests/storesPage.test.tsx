@@ -260,7 +260,7 @@ describe("empty states", () => {
     expect(g.root.textContent).toContain("Noch keine Preise. ");
     await act(() => render(null, g.root));
     await mount("");
-    expect(g.root.textContent).toContain("Noch keine Läden. Trag die Läden ein, in denen du einkaufst");
+    expect(g.root.textContent).toContain("Noch keine Läden. Tippe auf „Läden finden“");
     expect(g.root.textContent).toContain("Preis von Hand");
   });
 });

@@ -13,6 +13,7 @@ import { makeNoteFormat, ownFieldNames, type NoteFormat, type NoteLang } from ".
 import { ListNotes } from "./listNotes";
 import { PriceCatalogs } from "./priceCatalogService";
 import { PriceFetcher } from "./fetchPricesService";
+import { StoreFinder } from "./findStoresService";
 import { StoresNotes } from "./storesService";
 import { CardsService } from "./cardsService";
 import { Refetcher } from "./refetchService";
@@ -68,7 +69,10 @@ export default class BetterCookingPlugin extends Plugin {
     storesText: () => this.stores.read(),
     catalogs: this.priceCatalogs,
     confirmation: localStore(this.app, LOCAL_KEYS.fetchConfirmed),
+    editStores: (edit) => this.stores.edit(edit),
   });
+  /** "Find stores": the search of the chains' store lists, started only by the user's "Search" (ADR 0012). */
+  storeFinder = new StoreFinder();
   stores = new StoresNotes({
     app: this.app,
     noteLang: () => this.noteLang(),
@@ -162,6 +166,7 @@ export default class BetterCookingPlugin extends Plugin {
     this.timers.stop();
     this.improve.stop();
     this.priceFetch.stop();
+    this.storeFinder.cancel();
   }
 
   /** Opens the view; `start` is what to show (it reaches the view before it loads, see src/openRequest.ts). */

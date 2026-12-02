@@ -33,10 +33,10 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
   fetchStale: "Offers of {from}–{until} · new week since {day}",
   fetchStaleNoWeek: "Offers are out of date",
   fetchNoFetchable:
-    "The stores with a chain still need a market, or Better Cooking does not know the chain. Their prices come by hand.",
+    "The stores with a chain still need a market (“Find stores”), or Better Cooking does not know the chain. Their prices come by hand.",
   fetchMissingFor: "No prices yet for {stores}",
   fetchDamagedFor: "The prices for {stores} are damaged, “Fetch prices” rewrites them.",
-  fetchNoChain: "Give a store a chain on Stores & prices and Better Cooking can fetch its prices.",
+  fetchNoChain: "Tap “Find stores” on Stores & prices and Better Cooking can fetch the prices.",
   fetchConfirmTitle: "Fetch prices from the web?",
   fetchConfirmIntro:
     'Better Cooking reads the public offer pages of your stores and writes the prices into your vault (folder "Prices"). This only happens when you tap "Fetch prices".',

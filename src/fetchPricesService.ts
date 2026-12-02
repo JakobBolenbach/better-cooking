@@ -4,7 +4,8 @@
 // or starts by itself: no timer, no start-up, no background. The first-run notice is confirmed per device (`localStore`). Tested in
 // tests/fetchPricesService.test.ts; the pure parts in tests/fetchPlan.test.ts and tests/fetchMerge.test.ts.
 
-import { currentCatalog, mergeRun, worthWriting, type Merged } from "./fetchMerge";
+import { currentCatalog, mergeRun, previousCatalog, worthWriting, type Merged, type StoreRun } from "./fetchMerge";
+import { checkRegion, needsRegionCheck, regionTrusted } from "./fetchRegion";
 import { planStore, targetOf, wantedOf, type Target } from "./fetchPlan";
 import {
   IDLE,
@@ -14,15 +15,17 @@ import {
   type RunRequest,
   type StoreProgress,
 } from "./fetchProgress";
-import type { RunEntry } from "./fetchStatus";
+import { failedOutcome, type RunEntry } from "./fetchStatus";
 import { chainGet, runStore, type OffersRead } from "./fetchStoreRun";
+import type { ChainOutcome, ChainSource, Market } from "./chains/types";
 import type { LocalStore } from "./localStore";
 import { todayIso } from "./parse";
 import { isCatalogText, parseCatalog } from "./priceCatalog";
 import type { CatalogWrite, PriceCatalogs } from "./priceCatalogService";
-import type { PriceGet, Transport } from "./priceFetch";
+import { OFFER_BUDGET_BYTES, type PriceGet, type Transport } from "./priceFetch";
 import { shopItemsFromList } from "./shopPlanItems";
 import { parseProductChoices, type ProductChoice } from "./productChoices";
+import type { StoresEdit } from "./storesEdit";
 import { parseStoresNote, type StoreInfo } from "./storesNote";
 
 /** What the service needs from the plugin. */
@@ -33,6 +36,8 @@ export interface FetchHost {
   /** Where "the first-run notice was confirmed" is kept: this device and vault, not synchronised. */
   confirmation: LocalStore;
   now?: () => Date;
+  /** Writes a change to the Stores note (the region a Penny market has now, from the market list). */
+  editStores?: (edit: StoresEdit) => Promise<unknown>;
   /** The transport of the requests; the real one (`requestUrl`) when absent. */
   transport?: Transport;
 }
@@ -167,49 +172,104 @@ export class PriceFetcher implements PricesApi {
 
   /** One store: the line for the summary. A failure of any part of it is that store's line, never the run's end. */
   private async store(store: StoreInfo, note: string, ctx: RunContext): Promise<RunEntry> {
-    const { storesText } = ctx;
     const target: Target | undefined = targetOf(store);
     if (!target) return skipped(store.name, "unavailable");
     if (target.kind === "unknown") return skipped(store.name, "unavailable");
     if (target.kind === "noMarket") return skipped(store.name, "noMarket");
     if (note.trim() && !parseCatalog(note).ok && !isCatalogText(note)) return skipped(store.name, "foreign");
-    const { chain, market } = target;
+    const { chain } = target;
     const now = (this.host.now ?? (() => new Date()))();
     const today = todayIso(now);
-    const plan = planStore(chain, currentCatalog(note, chain, market), ctx.wanted, today, {
-      force: ctx.force,
-      choices: ctx.choices,
-      store: store.name,
-    });
-    if (!plan.offers && plan.wanted.length === 0) {
-      return { name: store.name, outcome: { status: "ok", products: [], urls: [] }, offers: 0, regular: 0 };
-    }
+    const stamp = stampOf(now);
     try {
-      let get = ctx.gets.get(chain.id);
-      if (!get) {
-        get = chainGet(chain, this.host.transport);
-        ctx.gets.set(chain.id, get);
-        if (this.cancelled) get.cancel();
+      const get = this.getOf(chain, ctx);
+      const checked = await this.checkedMarket(store, chain, target.market, note, get);
+      if ("entry" in checked) return checked.entry;
+      if ("failed" in checked)
+        return await this.commit(store, note, ctx, {
+          chain,
+          market: target.market,
+          today,
+          stamp,
+          offers: checked.failed,
+          wanted: [],
+        });
+      const market = checked.market;
+      const plan = planStore(chain, currentCatalog(note, chain, market), ctx.wanted, today, {
+        force: ctx.force,
+        choices: ctx.choices,
+        store: store.name,
+      });
+      if (!plan.offers && plan.wanted.length === 0) {
+        return { name: store.name, outcome: { status: "ok", products: [], urls: [] }, offers: 0, regular: 0 };
       }
       const run = await runStore(chain, market, plan, get, {
         today,
-        stamp: stampOf(now),
+        stamp,
         offerCache: ctx.offerCache,
         onStep: (step) => this.step(store.id, step),
       });
-      let merged: Merged = mergeRun(note, run);
-      if (!this.closed && worthWriting(run)) {
-        const written: CatalogWrite = await this.host.catalogs.update(storesText, store.id, (before) => {
-          merged = mergeRun(before, run);
-          return merged.catalog;
-        });
-        if (written === "foreign") return skipped(store.name, "foreign");
-        if (written === "failed")
-          return { ...merged.entry, name: store.name, outcome: { status: "error", products: [], urls: [] } };
-      }
-      return { ...merged.entry, name: store.name };
+      return await this.commit(store, note, ctx, run);
     } catch {
       return { name: store.name, outcome: { status: "error", products: [], urls: [] }, offers: 0, regular: 0 };
     }
+  }
+
+  /** The guarded fetch of a chain for this run: made once, shared by the stores of the chain. */
+  private getOf(chain: ChainSource, ctx: RunContext): PriceGet {
+    let get = ctx.gets.get(chain.id);
+    if (!get) {
+      get = chainGet(chain, this.host.transport);
+      ctx.gets.set(chain.id, get);
+      if (this.cancelled) get.cancel();
+    }
+    return get;
+  }
+
+  /**
+   * The market to fetch for. A Penny region is accepted only from the market list (src/fetchRegion.ts): unless the note shows a fetch that
+   * worked for this market and region, the list is read again; another region there is used and written to the Stores note. `entry`: the
+   * store is not fetched (not in the list); `failed`: the list was refused or could not be read, recorded like a failed fetch.
+   */
+  private async checkedMarket(
+    store: StoreInfo,
+    chain: ChainSource,
+    market: Market | null,
+    note: string,
+    get: PriceGet,
+  ): Promise<{ market: Market | null } | { entry: RunEntry } | { failed: ChainOutcome }> {
+    if (!market || !needsRegionCheck(chain) || regionTrusted(previousCatalog(note), market)) return { market };
+    this.step(store.id, "offers");
+    try {
+      const r = await checkRegion(chain, market, get.budget(OFFER_BUDGET_BYTES));
+      if (r.kind === "unknown") return { entry: skipped(store.name, "noMarket") };
+      const fresh = r.market;
+      if (r.kind === "changed" && fresh.region)
+        await this.host.editStores?.({
+          kind: "marketRegion",
+          name: store.name,
+          id: fresh.id,
+          region: fresh.region,
+          ...(fresh.nextRegion ? { nextRegion: fresh.nextRegion } : {}),
+        });
+      return { market: fresh };
+    } catch (e) {
+      return { failed: failedOutcome(e, get.stats().urls) };
+    }
+  }
+
+  /** Writes the note of a store for a run (through the catalog service) and gives the line for the summary. */
+  private async commit(store: StoreInfo, note: string, ctx: RunContext, run: StoreRun): Promise<RunEntry> {
+    let merged: Merged = mergeRun(note, run);
+    if (!this.closed && worthWriting(run)) {
+      const written: CatalogWrite = await this.host.catalogs.update(ctx.storesText, store.id, (before) => {
+        merged = mergeRun(before, run);
+        return merged.catalog;
+      });
+      if (written === "foreign") return skipped(store.name, "foreign");
+      if (written === "failed")
+        return { ...merged.entry, name: store.name, outcome: { status: "error", products: [], urls: [] } };
+    }
+    return { ...merged.entry, name: store.name };
   }
 }

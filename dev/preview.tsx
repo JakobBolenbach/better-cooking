@@ -37,6 +37,7 @@ import { applyShoppingEdit, type ShoppingEdit } from "../src/shoppingEdit";
 import { contributionsOf, recordAdds } from "../src/listRecipes";
 import { applyPlanEdit, type PlanEdit } from "../src/planEdit";
 import { previewCatalogs, previewStores } from "./previewStores";
+import { previewFinder } from "./previewFind";
 import { previewFetch } from "./previewFetch";
 import { addToPlan, dayHeading, days, entryLine } from "../src/mealPlan";
 import { TimerStore } from "../src/timerStore";
@@ -461,6 +462,7 @@ const setup = previewSetup({
   render: () => renderPreview(),
 });
 const pricesApi = previewFetch(q.get("holen"), () => renderPreview());
+const finder = previewFinder();
 const cardsApi = previewCards({ mode: q.get("karten"), english, render: () => renderPreview() });
 const settings = previewSettings({ existing: q.has("bestehend"), render: () => renderPreview() });
 function renderPreview() {
@@ -510,6 +512,7 @@ function renderPreview() {
       // ?preise=1: the plan also reads a hand-written fetched-prices note of "Aldi" (the one of the e2e vault).
       catalogs: previewCatalogs(noteLang, q.get("preise") === "1", todayIso(), q.has("veraltet") ? 7 : 0),
       prices: pricesApi,
+      finder,
       onStoresEdit: storesNote.edit,
       onOpenStoresNote: () => toast("öffnen Läden"),
       onOpenPlanNote: () => toast("öffnen Wochenplan"),

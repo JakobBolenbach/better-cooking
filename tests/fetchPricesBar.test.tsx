@@ -98,7 +98,7 @@ describe("the Fetch prices bar", () => {
   });
   it("says so on the Stores page when no store has a chain, and shows nothing without the hint", () => {
     mount(api(), "# Stores\n\n## Lidl\n");
-    expect(g.root.textContent).toContain("Give a store a chain");
+    expect(g.root.textContent).toContain("Tap “Find stores”");
     void act(() => render(h(FetchPricesBar, { api: api().api, stores: "# Stores\n\n## Lidl\n" }), g.root));
     expect(g.root.textContent).toBe("");
   });

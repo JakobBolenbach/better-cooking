@@ -1,5 +1,5 @@
 // "Fetch prices" over a fake vault and a fake transport (#238, ADR 0012): the run per store, what it writes, and what it does not.
-import { describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 vi.mock("obsidian", () => {
   class TFile {
@@ -21,18 +21,24 @@ vi.mock("obsidian", () => {
   return { TFile, Notice, normalizePath: (p: string) => p, requestUrl: vi.fn() };
 });
 
-import { PriceFetcher } from "../src/fetchPricesService";
+import { PriceFetcher, type FetchHost } from "../src/fetchPricesService";
 import { summarizeRun } from "../src/fetchStatus";
 import { parseCatalog } from "../src/priceCatalog";
 import { PriceCatalogs } from "../src/priceCatalogService";
 import type { Transport } from "../src/priceFetch";
+import { marketList } from "./chains/pennyFixtures";
 import { normalWeek } from "./chains/aldiNordFixtures";
 import { fakeVault } from "./vaultFake";
 
 const STORES = "# Stores\n\n## Aldi\n- Chain: aldi-nord\n\n## Rewe\n- Chain: rewe\n\n## Lidl\n- Place: Köln\n";
 const TODAY = new Date(2026, 11, 8, 9, 30); // Tuesday, inside the week of the fixture page
 
-function setup(files: Record<string, string> = {}, transport?: Transport, shopping = "# List\n") {
+function setup(
+  files: Record<string, string> = {},
+  transport?: Transport,
+  shopping = "# List\n",
+  host: Partial<FetchHost> = {},
+) {
   const v = fakeVault({ "Stores.md": STORES, ...files });
   const lists = { settle: async () => undefined, storesPath: () => "Stores.md" };
   const catalogs = new PriceCatalogs({ app: { vault: v.vault } as never, noteLang: () => "en", lists });
@@ -44,6 +50,7 @@ function setup(files: Record<string, string> = {}, transport?: Transport, shoppi
     catalogs,
     confirmation: { load: () => stored.value, save: (x) => void (stored.value = x) },
     now: () => TODAY,
+    ...host,
     transport:
       transport ??
       (async (url) => {
@@ -210,5 +217,66 @@ describe("first-run notice and chains in use", () => {
   it("lists the hosts of the chains a run would ask, once each, not unknown ones", () => {
     const r = setup();
     expect(r.fetcher.chainsInUse(STORES)).toEqual([{ name: "Aldi Nord", hosts: ["www.aldi-nord.de"] }]);
+  });
+});
+
+describe("the region of a Penny store comes from the market list", () => {
+  const LIST = marketList([{ id: "100001", street: "Weg 1", zip: "50667", city: "Köln", region: "12A-03-45" }]);
+  const PENNY = (region: string, market = "100001") =>
+    `# Stores\n\n## Penny\n- Chain: penny\n- Market: ${market} · Penny, Weg 1, 50667 Köln\n- Region: ${region}\n`;
+  const answer =
+    (asked: string[]): Transport =>
+    async (url) => {
+      asked.push(url);
+      const text = url.endsWith("/.rest/market") ? LIST : "";
+      return { status: text ? 200 : 404, text, headers: {}, bytes: text.length };
+    };
+
+  // The pause of one second between two requests to a host is the device's timer: here it fires at once.
+  beforeAll(() =>
+    vi.stubGlobal("window", {
+      setTimeout: (fn: () => void) => setTimeout(fn, 0),
+      clearTimeout: (id: number) => clearTimeout(id),
+    }),
+  );
+  afterAll(() => vi.unstubAllGlobals());
+
+  it("looks an unverified region up first, uses the list's and writes it back to the Stores note", async () => {
+    const asked: string[] = [];
+    const edits: unknown[] = [];
+    const r = setup({ "Stores.md": PENNY("00X-00-00") }, answer(asked), "# List\n", {
+      editStores: async (e) => void edits.push(e),
+    });
+    await r.fetcher.run();
+    expect(asked[0]).toContain("/.rest/market");
+    expect(asked.some((u) => u.includes("00X-00-00"))).toBe(false);
+    expect(asked.some((u) => u.includes("/angebote/2026-50/12A-03-45"))).toBe(true);
+    expect(edits).toEqual([{ kind: "marketRegion", name: "Penny", id: "100001", region: "12A-03-45" }]);
+  });
+  it("does not fetch a store that is not in the market list, and asks no offers page for it", async () => {
+    const asked: string[] = [];
+    const r = setup({ "Stores.md": PENNY("12A-03-45", "555555") }, answer(asked));
+    await r.fetcher.run();
+    expect(asked).toHaveLength(1);
+    expect(r.fetcher.state().entries?.[0]).toMatchObject({ skipped: "noMarket" });
+  });
+  it("a refusal of the list is recorded like a refused fetch, without rows", async () => {
+    const r = setup({ "Stores.md": PENNY("12A-03-45") }, async () => ({
+      status: 403,
+      text: "",
+      headers: {},
+      bytes: 0,
+    }));
+    await r.fetcher.run();
+    expect(r.fetcher.state().entries?.[0].outcome.status).toBe("blocked");
+    const note = [...r.texts].find(([k]) => k.startsWith("Prices/"))?.[1] ?? "";
+    expect(note).toContain("blocked");
+  });
+  it("a region that a fetch worked for is trusted: the list is not read again", async () => {
+    const asked: string[] = [];
+    const note = `---\nbetter-cooking: prices\nchain: penny\nmarket: 100001\nregion: 12A-03-45\nfetched: 2026-12-07T10:00\nweek: 2026-12-07..2026-12-13\nattempt: 2026-12-07 ok\nparser: penny@1\n---\n`;
+    const r = setup({ "Stores.md": PENNY("12A-03-45"), "Prices/Penny.md": note }, answer(asked));
+    await r.fetcher.run();
+    expect(asked.some((u) => u.endsWith("/.rest/market"))).toBe(false);
   });
 });
