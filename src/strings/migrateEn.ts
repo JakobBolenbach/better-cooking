@@ -15,7 +15,7 @@ export const migrateEn: Record<keyof typeof migrateDe, string> = {
   migrateStopsAliased:
     "The name stays in the table as a row without market number, so prices and choices that use it still count for the chain: {names}",
   migrateStopsAuto:
-    "Without a market number and without coordinates (use: auto) a row is no destination: the chain is neither fetched nor planned for it until you set the row to yes or the radius search finds a store: {names}",
+    "Without a market number and without coordinates (use: auto) a row is no destination: the chain is neither fetched nor planned for it until a store of the chain is found with “Find stores” and has coordinates: {names}",
   migrateSectionsHead: "Sections in the Stores note",
   migrateSectionGone: "“{name}” goes: only chain, market, region and prices lines were in it.",
   migrateSectionKept: "“{name}” stays with its other lines; the chain, market, region and prices lines go.",

@@ -195,16 +195,30 @@ try {
     return f ? await app.vault.read(f) : "";
   });
   console.log("STORES NOTE AFTER:\n" + stores);
-  // The migrated national "Aldi Nord" row is `auto` without coordinates: a guess, no destination (ADR D8, D15). Like the user, set it to yes.
-  await page.evaluate(async () => {
+  // The migrated national "Aldi Nord" row stays `auto` without coordinates (ADR D15): no destination. With no place the bar asks for one; with a place
+  // (a town centre in Köln, written like the place block does) it says the row has no coordinates. Both are shot, the plan at 390 px as well.
+  await page.waitForTimeout(1000);
+  const idleHint = async (name) => {
+    const t = await view
+      .locator(".rz-holen-hinweis")
+      .allInnerTexts()
+      .catch(() => []);
+    console.log(`IDLE HINT (${name}):`, JSON.stringify(t));
+    await shot(`5a-idle-${name}`);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(600);
+    await shot(`5a-idle-${name}-phone`);
+    await page.setViewportSize({ width: 1400, height: 900 });
+    return t;
+  };
+  const idleNoPlace = await idleHint("no-place");
+  const keys = de ? ["ort", "ort-koordinaten", "umkreis"] : ["place", "place-coordinates", "radius"];
+  await page.evaluate(async (k) => {
     const f = app.vault.getMarkdownFiles().find((x) => /^(Stores|Läden)\.md$/.test(x.path));
-    await app.vault.process(f, (t) =>
-      t
-        .replace(/^(\| Aldi Nord \|.*\|) (auto) \|$/m, "$1 yes |")
-        .replace(/^(\| Aldi Nord \|.*\|) (auto|automatisch) \|$/m, "$1 ja |"),
-    );
-  });
+    await app.vault.process(f, (t) => `---\n${k[0]}: Köln\n${k[1]}: "50.94, 6.96"\n${k[2]}: 15\n---\n${t}`);
+  }, keys);
   await page.waitForTimeout(1500);
+  const idleWithPlace = await idleHint("place");
   const limit = Number(process.env.CHAIN_TIMEOUT_S ?? 300) * 1000;
   await named(/^(Fetch prices|Preise holen)$/)
     .first()
@@ -233,7 +247,11 @@ try {
   console.log("AFTER FETCH:", JSON.stringify(after, null, 2));
   fs.writeFileSync(
     path.join(out, "result.json"),
-    JSON.stringify({ before, dialog, stillOld, switched, after, summary, errors }, null, 2),
+    JSON.stringify(
+      { before, dialog, stillOld, switched, after, summary, idleNoPlace, idleWithPlace, stores, errors },
+      null,
+      2,
+    ),
   );
   const bad = errors.filter((e) => !/favicon|DevTools/.test(e));
   failed = bad.length;
