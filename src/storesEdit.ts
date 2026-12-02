@@ -7,7 +7,7 @@
 // a note that shows none. The product choices table is written by src/productChoices.ts (a renamed or removed store takes its rows along). Pure, no Obsidian. Tested in tests/storesEdit.test.ts.
 
 import { parseDateInput } from "./dates";
-import { cutText, defuseInline, oneLine } from "./lineEscape";
+import { cutText, defuseInline, oneLine, unescapeTicks } from "./lineEscape";
 import type { NoteLang } from "./noteFormat";
 import { editLines, insertBlock, type EditReason, type EditResult } from "./noteEdit";
 import { changeChoiceLines, removeStoreChoices, renameStoreChoices, type ChoiceEdit } from "./productChoices";
@@ -289,8 +289,8 @@ function saveStore(lines: Lines, e: SaveStore, lang: NoteLang): EditReason | und
   );
   let start = span?.start ?? insertBlock(lines, [`## ${heading}`], newStoreAt(lines));
   if (span) {
-    const written = cleanStoreName(SECTION.exec(lines[start])![1]);
-    if (written !== clean && written !== heading) lines[start] = `## ${heading}`;
+    const written = cleanStoreName(unescapeTicks(SECTION.exec(lines[start])![1]));
+    if (written !== clean) lines[start] = `## ${heading}`;
   }
   if (id !== oldId && e.was !== undefined) {
     renameRows(lines, oldId, clean);

@@ -114,4 +114,26 @@ describe("recipeAsData: one list of fields to unescape (#293)", () => {
     const s = schemaFromRecipe(back);
     expect([t.title, t.description, t.tips]).toEqual([s.title, s.description, s.tips]);
   });
+  it("a rename with a Prices line and backticks in the name keeps one tick escape and no live backtick in the link", () => {
+    const note = "# Stores\n\n## Lidl\n- Place: Berlin\n- Prices: [[Preise/Lidl]]\n";
+    const name = "M `$=x` ";
+    const out = applyStoresEdit(note, { kind: "saveStore", name, was: "Lidl" } as never, "en");
+    const lines = out.split("\n");
+    expect(lines).toContain("## M \\`$=x\\`");
+    const prices = lines.find((l) => l.startsWith("- Prices:")) ?? "";
+    expect(prices).toBe("- Prices: [[Preise/M $=x]]");
+    expect(prices).not.toContain("`");
+    expect(parseStoresNote(out).stores[0].name).toBe("M `$=x`");
+  });
+
+  it("a name with backticks is read back as plain text from its heading", () => {
+    const out = save("A `b` c");
+    expect(parseStoresNote(out).stores.map((x) => x.name)).toContain("A `b` c");
+    expect(
+      save("A `b` c")
+        .split("\n")
+        .filter((l) => l.startsWith("## A")),
+    ).toEqual(["## A \\`b\\` c"]);
+    expect(applyStoresEdit(out, { kind: "saveStore", name: "A `b` c", was: "A `b` c" } as never, "en")).toBe(out);
+  });
 });
