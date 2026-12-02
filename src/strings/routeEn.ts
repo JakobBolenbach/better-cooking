@@ -12,7 +12,10 @@ export const routeEn: Record<keyof typeof routeDe, string> = {
   shopRouteMapsHintDesktop: "When you tap, the store addresses and your place (as the start) go to Google.",
   shopRouteCut: "Link has the first {used} of {total} stops",
   shopRouteOff:
-    '{stores}: no position known, not on the route. The store costs the per-store charge but no drive. Add a branch with an address under "Stores & prices".',
+    '{stores}: no position known, not on the route. The drive there is not counted. Add a branch with an address under "Stores & prices".',
+  shopPlanMarketNote: "Prices of {market}; the route goes to this branch. Offers can differ there.",
+  shopPlanSearchFailed:
+    '{stores}: search failed, not planned here; reference prices only. Search again under "Stores & prices" or add a branch.',
   shopRouteOffMark: "Not on the route",
   shopPlanBuyAtN: "{n}. Buy at {store}",
   shopRouteMapOpen: "Close map",

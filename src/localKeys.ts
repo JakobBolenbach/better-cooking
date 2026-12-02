@@ -21,6 +21,8 @@ export const LOCAL_KEYS = {
   fetchAuto: "better-cooking-fetch-auto",
   /** "Fetch prices" (#337, ADR 0012 D9): the user ticked the separate box of the notice that allows asking Aldi Nord for reference prices on this device. Not a sign of an older version. */
   fetchReference: "better-cooking-fetch-reference",
+  /** The answer of the last radius search per chain (#337, src/searchState.ts), for the plan's candidate rule (3). Not a sign of an older version. */
+  searchState: "better-cooking-search-state",
   /** "Fetch prices" (#238): the day of the last automatic try per store id on this device. Not a sign of an older version. */
   fetchAutoTries: "better-cooking-fetch-auto-tries",
   fetchLargeTries: "better-cooking-fetch-large-tries",

@@ -12,8 +12,7 @@ import { aldiRegion } from "./chains/aldiRegion";
 import { distanceKm } from "./stopGeo";
 import type { Stop } from "./stops";
 
-/** `none`: the search read the chain's list completely and found no store in the radius. Any other state, or none given, is "could not run". */
-export type SearchState = "none";
+export type { SearchState } from "./searchState";
 
 /** The postcode in a place text ("50667 Köln"), for the region rule. */
 export const postcodeOf = (text: string | undefined): string | undefined =>

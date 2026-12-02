@@ -6,7 +6,7 @@ import { useMemo, useState } from "preact/hooks";
 import { todayIso } from "../parse";
 import type { Settings } from "../settings";
 import { planInput, runPlan, shopSettingsOf } from "../shopPlanItems";
-import { nothingPriced, planEmpty, planView, type PlanEmpty } from "../shopPlanView";
+import { lacking, nothingPriced, planEmpty, planView, type PlanEmpty } from "../shopPlanView";
 import { tr } from "../i18n";
 import type { PricesApi } from "../fetchProgress";
 import type { MigrateApi } from "../migrateService";
@@ -19,6 +19,16 @@ import { ReferenceSection } from "./shopPlanRef";
 import { RouteBlock, type RouteKit } from "./shopPlanRoute";
 import type { StoresEdit } from "../storesEdit";
 import type { PlanMode, ShopPlanUi } from "./shopPlanUi";
+
+/** The text of the first missing thing, as a hint above a plan that holds reference prices only (D9). */
+function Lacking({ why, place }: { why: "noStores" | "noPrices"; place: boolean }) {
+  const key = why === "noStores" ? (place ? "shopPlanEmptyPlaceOnly" : "shopPlanEmptyNoPlace") : "shopPlanEmptyPrices";
+  return (
+    <ul class="rz-sp-hinweise">
+      <li class="rz-hinweis">{tr(key)}</li>
+    </ul>
+  );
+}
 
 function Empty(p: { why: PlanEmpty; onStores: () => void; place?: boolean }) {
   const text = {
@@ -129,6 +139,8 @@ export function ShopPlanPage(p: {
   ui: ShopPlanUi;
   /** The map and the link of the route (#337): the version for the tiles' User-Agent, the tile transport, phone or computer. Unset: no map. */
   routeKit?: RouteKit;
+  /** What the last radius search answered per chain (src/searchState.ts). */
+  searchRecord?: unknown;
   onStores: () => void;
   onBack: () => void;
   /** A notice about two notes for the Stores note, shown under the title. */
@@ -143,8 +155,9 @@ export function ShopPlanPage(p: {
         catalogs: p.catalogs ?? {},
         today,
         includeAppOnly: settings.includeAppOnly,
+        searchRecord: p.searchRecord,
       }),
-    [p.shopping, p.stores, p.catalogs, today, settings.includeAppOnly],
+    [p.shopping, p.stores, p.catalogs, today, settings.includeAppOnly, JSON.stringify(p.searchRecord ?? null)],
   );
   // The product a tap on "Not this product" just rejected, so the tap can be taken back (a mis-tap needs no trip into the note).
   const [rejected, setRejected] = useState<PlanChoice | null>(null);
@@ -214,6 +227,7 @@ export function ShopPlanPage(p: {
                   }}
                 />
               )}
+              {lacking(input) && <Lacking why={lacking(input) ?? "noStores"} place={!!input.home} />}
               {view.route && <RouteBlock route={view.route} kit={p.routeKit} />}
               <StoreSections stores={view.stores} onChoice={choose} />
               {view.reference && <ReferenceSection reference={view.reference} />}

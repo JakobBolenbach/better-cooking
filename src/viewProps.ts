@@ -131,6 +131,7 @@ function listProps({ v, s, p }: Ctx) {
     stores: s.stores,
     catalogs: s.catalogs,
     prices: p.priceFetch,
+    searchRecord: p.searchState.load(),
     routeKit: { version: p.manifest.version, fetchTile: obsidianTileFetch, mobile: Platform.isMobile },
     migration: p.migration,
     finder: p.storeFinder,

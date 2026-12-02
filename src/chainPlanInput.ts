@@ -1,9 +1,8 @@
 // The planner's stores and price rows, keyed by chain (issue #327, #337, ADR 0012 D8). The planner gets one candidate per chain by the candidate rule
 // (src/chainCandidates.ts): the chain's id is `storeId(<display name>)`, its stop the one it chose (position, name and address for the tour and the link;
-// no position: not on the route), its `km` a hand `- Distance:` line of a legacy store section of that chain (the shortest), else the straight line from
-// the place to the nearest used stop with coordinates times the road factor (rounded to 0.1 km; used when the plan has no place). A store that no stop
+// no position: not on the route), its `km` a hand `- Distance:` line of a legacy store section of that chain (the shortest); a stop with a position is measured by the tour. A store that no stop
 // and no section ties to a chain stays as it is (hand-only, a plan candidate through the price book). A chain whose stops are all `no`, or `auto` outside
-// the radius, is no candidate and its rows are inert. Hand price rows whose Store cell names a stop, a legacy store or a
+// the radius, is no candidate and its rows are inert, unless its search failed (rule 3, src/searchState.ts). Hand price rows whose Store cell names a stop, a legacy store or a
 // chain are read as that chain's rows; nothing in the note is rewritten. Pure, no Obsidian. Tested in tests/chainPlanInput.test.ts.
 
 import type { ChainKeyer, ChainRef } from "./chainKeys";
@@ -12,7 +11,6 @@ import { chainOf } from "./chains";
 import { ROAD_FACTOR } from "./geoRoute";
 import type { LatLng } from "./geo";
 import type { CatalogHeader } from "./priceCatalog";
-import { distanceKm } from "./stopGeo";
 import type { Stop } from "./stops";
 import { planStops } from "./stopsPlan";
 import { isUsed, placeOfText } from "./chainUse";
@@ -33,6 +31,8 @@ export interface ChainPlanData {
   prices: PriceRow[];
   /** The price book rows as the planner reads them, by the row of the note. */
   rowMap: Map<PriceRow, PriceRow>;
+  /** Chains whose search failed and that the region rule of D5 excludes: not candidates, only reference prices, and the plan says "search failed" (D8). */
+  searchFailed: string[];
   /** The place of the Stores note (coordinates at 2 decimals) and its text: the start and end of the tour; undefined without them (the plan then has no route). */
   home?: LatLng;
   homeText?: string;
@@ -42,20 +42,6 @@ export interface ChainPlanData {
 export interface CandidateContext {
   headers?: Readonly<Record<string, CatalogHeader | undefined>>;
   searches?: Readonly<Record<string, SearchState | undefined>>;
-}
-
-/** The nearest used stop of each chain, one way in km on the road (straight line times 1.3). */
-function stopKm(storesText: string, keyer: ChainKeyer): Map<string, number> {
-  const place = placeOfText(storesText);
-  const out = new Map<string, number>();
-  if (!place.coords) return out;
-  for (const { stop } of planStops(storesText).stops) {
-    const ref = stop.name ? keyer.refOf(stop.name) : undefined;
-    if (!ref || stop.lat === undefined || stop.lng === undefined || !isUsed(stop, place)) continue;
-    const km = Math.round(distanceKm(place.coords, { lat: stop.lat, lng: stop.lng }) * ROAD_FACTOR * 10) / 10;
-    out.set(ref.id, Math.min(out.get(ref.id) ?? Infinity, km));
-  }
-  return out;
 }
 
 /** Is the chain out for the plan: it has stops and none of them is used. */
@@ -76,6 +62,16 @@ function usedStops(storesText: string): Map<string, Stop[]> {
   return out;
 }
 
+/** The prices come from the market in the head of the chain's note; when the route goes to another stop, the market's name (ADR 0012 D8: "prices of store X, route to store Y"). */
+function differingMarket(
+  stop: Stop | undefined,
+  market: string | undefined,
+  names: ReadonlyMap<string, string>,
+): { priceMarket?: string } {
+  if (!stop || !market || stop.lat === undefined || stop.id === market) return {};
+  return { priceMarket: names.get(market) ?? market };
+}
+
 /** The planner's candidate for a chain: its id and name, the stop it chose (position, name, address), the `yes` mark and the hand or straight-line distance. */
 function chainStore(
   chain: ChainRef,
@@ -83,11 +79,11 @@ function chainStore(
     used: Map<string, Stop[]>;
     place: Place;
     km: Map<string, number>;
-    distances: Map<string, number>;
+    names: ReadonlyMap<string, string>;
     ctx: CandidateContext;
   },
 ): ShopStore {
-  const own = at.km.get(chain.id) ?? at.distances.get(chain.id);
+  const own = at.km.get(chain.id);
   const mine = at.used.get(chain.id) ?? [];
   const stop = chooseStop(mine, at.place.coords, at.ctx.headers?.[chain.id]?.market);
   const named = stop
@@ -100,6 +96,7 @@ function chainStore(
     ...(stop && stop.lat !== undefined && stop.lng !== undefined ? { at: { lat: stop.lat, lng: stop.lng } } : {}),
     ...(named ? { stop: named } : {}),
     ...(mine.some((m) => m.use === "yes") ? { ja: true } : {}),
+    ...differingMarket(stop, at.ctx.headers?.[chain.id]?.market, at.names),
   };
 }
 
@@ -124,9 +121,11 @@ export function chainPlanData(
   base: { stores: ShopStore[]; prices: PriceRow[] },
   ctx: CandidateContext = {},
 ): ChainPlanData {
-  const distances = stopKm(storesText, keyer);
   const place = placeOfText(storesText);
   const used = usedStops(storesText);
+  const names = new Map(
+    planStops(storesText).stops.flatMap(({ stop }) => (stop.id && stop.name ? [[stop.id, stop.name] as const] : [])),
+  );
   const order: ({ hand: ShopStore } | { chain: ChainRef })[] = [];
   const chains = new Map<string, ChainRef>();
   const seen = new Set<string>();
@@ -144,20 +143,36 @@ export function chainPlanData(
       seen.add(s.id);
       continue;
     }
-    if (outOfUse(keyer, ref)) continue;
-    // Candidate rule (3): a chain without any stop whose search is known to have found nothing, or that the region rule excludes, is none.
-    if (!keyer.chains.has(ref.id) && (ctx.searches?.[ref.id] === "none" || regionExcludes(ref.id, place))) continue;
+    // Candidate rule (3): a chain whose stops are all out of use, or that has none, stays when its search could not run (`failed`, which includes an incomplete one that
+    // found nothing) and the region rule does not exclude it; a search that ran completely and found nothing, or the region rule, drops it.
+    const state = ctx.searches?.[ref.id];
+    const kept = state === "failed" && !regionExcludes(ref.id, place);
+    if (outOfUse(keyer, ref) && !kept) continue;
+    if (!keyer.chains.has(ref.id) && (state === "none" || regionExcludes(ref.id, place))) continue;
     if (s.km !== undefined) km.set(ref.id, Math.min(km.get(ref.id) ?? Infinity, s.km));
     add(ref);
   }
-  for (const [, c] of keyer.chains) if (c.used > 0) add(c);
-  const stores = order.map((x) => ("hand" in x ? x.hand : chainStore(x.chain, { used, place, km, distances, ctx })));
+  const failedWithPrices = (id: string): boolean =>
+    ctx.searches?.[id] === "failed" && !!ctx.headers?.[id] && !regionExcludes(id, place);
+  for (const [, c] of keyer.chains) if (c.used > 0 || failedWithPrices(c.id)) add(c);
+  // Rule (3) for a chain with a fetched note and neither a stop nor a price-book row: Aldi Süd always (OpenStreetMap is best effort), any chain whose search failed.
+  const failed: string[] = [];
+  for (const id of Object.keys(ctx.headers ?? {})) {
+    const built = chainOf(id);
+    if (!built || chains.has(candidateId(built)) || keyer.chains.has(built.id)) continue;
+    const state = ctx.searches?.[built.id];
+    if (state !== "failed" && !(built.id === "aldi-sued" && state !== "none")) continue;
+    if (regionExcludes(built.id, place)) failed.push(built.name);
+    else add({ id: built.id, name: built.name, chain: built });
+  }
+  const stores = order.map((x) => ("hand" in x ? x.hand : chainStore(x.chain, { used, place, km, names, ctx })));
   const { rowMap, prices } = chainPrices(note, keyer);
   return {
     stores,
     chains,
     prices,
     rowMap,
+    searchFailed: failed,
     ...(place.coords ? { home: place.coords } : {}),
     ...(place.text ? { homeText: place.text } : {}),
   };

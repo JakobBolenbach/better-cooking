@@ -25,6 +25,8 @@ export interface Context {
   s: ShopSettings;
   /** Tour mode (the place is known): the way of a set is its tour. The cache holds the tour of every set once. */
   tour?: { home: LatLng; cache: Map<string, Tour> };
+  /** A reference price (D9) for the item at this index, or undefined: counted in the ranking instead of the flat price for a missing item nobody sells (coverage stays as it is). */
+  estimate?: (index: number) => number | undefined;
 }
 
 /** A distance that counts: a finite number, not negative. */
@@ -130,7 +132,7 @@ export interface Built {
   at: number[];
 }
 
-/** Counted in the ranking for a missing item that nobody sells. */
+/** Counted in the ranking for a missing item that nobody sells and that has no reference price either. */
 const UNKNOWN_MISSING_PRICE = 2;
 
 /** One plan for a store subset (indices into the candidates); null when a store gets no item and empty stores are not allowed. */
@@ -161,7 +163,9 @@ export function buildPlan(ctx: Context, subset: number[], allowEmpty: boolean): 
   const travelCost = travelOf(ctx, visited);
   const storeCost = cents(Math.max(0, visited.length - 1) * s.perStoreCost);
   const total = cents(smooth(priceSum + travelCost + storeCost));
-  const ranking = cents(smooth(total + missing.reduce((t, m) => t + (m.price ?? UNKNOWN_MISSING_PRICE), 0)));
+  const ranking = cents(
+    smooth(total + missing.reduce((t, m) => t + (m.price ?? ctx.estimate?.(m.index) ?? UNKNOWN_MISSING_PRICE), 0)),
+  );
   const route = tour?.order.length
     ? { route: { order: tour.order.map((i) => stores[i].id), legs: tour.legs, km: tour.km } }
     : {};

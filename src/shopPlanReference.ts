@@ -19,7 +19,7 @@ export interface ReferenceView<L> {
   sum: number;
 }
 
-/** The reference price of every missing item that has one (by the item's index in the list), else nothing. */
+/** The reference price of every missing item that has one and no real price at a candidate chain (by the item's index in the list), else nothing. */
 export function referencePrices(
   missing: readonly MissingItem[],
   items: readonly ShopItem[],
@@ -30,6 +30,8 @@ export function referencePrices(
   const out = new Map<number, ReferencePrice>();
   if (sources.length === 0) return out;
   for (const m of missing) {
+    // A real price at a candidate chain outside the plan is a fact and wins over the estimate; the item stays in "not in this plan" with it.
+    if (m.store !== undefined && m.price !== undefined) continue;
     const item = items[m.index];
     const ref = item ? referenceFor(item, sources, s, today) : null;
     if (ref) out.set(m.index, ref);

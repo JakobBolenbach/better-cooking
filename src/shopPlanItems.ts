@@ -17,12 +17,14 @@ import { isWater } from "./water";
 import type { Settings } from "./settings";
 import { parseAmount } from "./shopAmount";
 import { bundle } from "./shopBundle";
-import { referenceSources, type ReferenceSource } from "./shopReference";
+import { referenceFor, referenceSources, type ReferenceSource } from "./shopReference";
 import { planShopping, type PlanRequest, type ShopItem, type ShopResult, type ShopStore } from "./shopPlan";
 import { resolveSettings, type PriceRow, type ShopSettings } from "./shopPrices";
 import { split } from "./shoppingEdit";
 import { readItemLine, type Item } from "./shopping";
 import { parseStoresNote, plannerData } from "./storesNote";
+import { placeOfText } from "./chainUse";
+import { searchesFor, type SearchState } from "./searchState";
 
 export { amountKind } from "./shopBundle";
 
@@ -93,6 +95,8 @@ export interface PlanInput {
   /** The place of the Stores note (the start and end of the tour) and its text (the origin of the Google Maps link on a computer); none without a place. */
   home?: ChainPlanData["home"];
   homeText?: string;
+  /** Chains whose search failed and that the region rule excludes: named in the plan ("search failed"), priced only as reference. */
+  searchFailed?: string[];
   /** The regular prices of the fetched chains for the items, in the order of preference (src/shopReference.ts). */
   reference?: ReferenceSource[];
 }
@@ -104,8 +108,10 @@ export interface FetchedNotes {
   today: string;
   /** The plan's setting "app prices"; default true. */
   includeAppOnly?: boolean;
-  /** Chains whose store search is known to have found nothing in the radius (candidate rule (3), src/chainCandidates.ts). */
-  searches?: Record<string, "none" | undefined>;
+  /** The answer of the last store search per chain for this place and radius (candidate rule (3), src/chainCandidates.ts); tests give it directly. */
+  searches?: Record<string, SearchState | undefined>;
+  /** The record the device keeps (src/searchState.ts); it counts only for the place and radius of the Stores note. */
+  searchRecord?: unknown;
 }
 
 /**
@@ -137,10 +143,15 @@ export function planInput(listText: string, storesText: string, notes?: FetchedN
   const note = parseStoresNote(storesText);
   const keyer = keyerOf(storesText);
   const headers = headersOf(notes?.catalogs ?? {});
-  const { stores, chains, prices, rowMap, home, homeText } = chainPlanData(note, keyer, storesText, plannerData(note), {
-    headers,
-    ...(notes?.searches ? { searches: notes.searches } : {}),
-  });
+  const place = placeOfText(storesText);
+  const searches = notes?.searches ?? searchesFor(notes?.searchRecord, place.coords, place.radius);
+  const { stores, chains, prices, rowMap, home, homeText, searchFailed } = chainPlanData(
+    note,
+    keyer,
+    storesText,
+    plannerData(note),
+    { headers, searches },
+  );
   const items = shopItemsFromList(listText);
   const choices = keyChoices(parseProductChoices(storesText), keyer);
   const has = !!notes && Object.values(notes.catalogs).some((t) => t?.trim());
@@ -172,6 +183,7 @@ export function planInput(listText: string, storesText: string, notes?: FetchedN
     fetched: found?.stores ?? {},
     ...(home ? { home } : {}),
     ...(homeText ? { homeText } : {}),
+    searchFailed,
     reference: has
       ? referenceSources({
           items,
@@ -186,5 +198,18 @@ export function planInput(listText: string, storesText: string, notes?: FetchedN
 
 /** The plan for a request; `chosen` are the store ids of the mode "chosen". */
 export function runPlan(input: PlanInput, req: PlanRequest): ShopResult {
-  return planShopping(input.items, input.stores, input.prices, { ...(input.home ? { home: input.home } : {}), ...req });
+  const sources = input.reference ?? [];
+  const s = resolveSettings(req.settings);
+  // The reference price of an item is what a missing one counts in the ranking when no candidate sells it (D9); worked out once per item, and only for the items asked for.
+  const memo = new Map<number, number | undefined>();
+  const estimate = (i: number): number | undefined => {
+    if (!memo.has(i))
+      memo.set(i, input.items[i] ? referenceFor(input.items[i], sources, s, req.today)?.line.price : undefined);
+    return memo.get(i);
+  };
+  return planShopping(input.items, input.stores, input.prices, {
+    ...(input.home ? { home: input.home } : {}),
+    ...(sources.length ? { estimate } : {}),
+    ...req,
+  });
 }

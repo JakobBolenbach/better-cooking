@@ -161,6 +161,9 @@ function StoreSection({ store, onChoice }: { store: StoreView; onChoice?: OnChoi
           {[store.stop.name, store.stop.address, store.leg ? legText(store.leg) : ""].filter(Boolean).join(" · ")}
         </p>
       )}
+      {store.priceMarket && (
+        <p class="rz-leise rz-sp-halt">{tr("shopPlanMarketNote", { market: store.priceMarket })}</p>
+      )}
       {store.offRoute && <p class="rz-leise rz-sp-halt">{tr("shopRouteOffMark")}</p>}
       {store.known && (
         <p class="rz-leise rz-sp-bekannt">{tr("shopPlanKnown", { known: store.known.known, total: store.known.of })}</p>
@@ -306,6 +309,7 @@ export function Notes({ view, mode }: { view: PlanView; mode: PlanMode }) {
     view.offRoute.length ? tr("shopRouteOff", { stores: view.offRoute.join(", ") }) : "",
     view.invalidToday ? tr("shopPlanBadToday") : "",
     view.damaged.length ? tr("shopPlanDamaged", { stores: view.damaged.join(", ") }) : "",
+    view.searchFailed.length ? tr("shopPlanSearchFailed", { stores: view.searchFailed.join(", ") }) : "",
   ].filter(Boolean);
   if (lines.length === 0) return null;
   return (

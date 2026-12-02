@@ -33,6 +33,8 @@ export interface ShopStore {
   stop?: { name: string; address?: string };
   /** The user switched a stop of the chain to "yes": a candidate that the bound of eight keeps first (ADR 0012 D8). */
   ja?: boolean;
+  /** The prices of the chain are those of this other market (its name), not of the stop the route goes to (ADR 0012 D8): the plan says so. */
+  priceMarket?: string;
 }
 export interface PlanRequest {
   /** Today as ISO date (YYYY-MM-DD), passed in so the planner never reads the clock. */
@@ -41,6 +43,8 @@ export interface PlanRequest {
   /** Mode "chosen": the ids of the stores to use. */
   chosen?: string[];
   settings?: Partial<ShopSettings>;
+  /** A reference price (ADR 0012 D9) per item index: counted in the ranking for a missing item no candidate sells, never in the total or in the coverage. */
+  estimate?: (index: number) => number | undefined;
   /** The place (2 decimals): with it the travel of a set is its tour (src/shopTour.ts); without it the stores' one-way `km` count as before. */
   home?: LatLng;
 }

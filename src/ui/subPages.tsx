@@ -47,6 +47,8 @@ export interface SubPageProps {
   prices?: PricesApi;
   /** The map and the link of the route on the page "Shopping plan" (#337). */
   routeKit?: RouteKit;
+  /** What the last radius search answered per chain (src/searchState.ts), for the plan's candidate rule (3). */
+  searchRecord?: unknown;
   /** "Find stores" (#238): the search. Unset without a plugin. */
   finder?: FindStoresApi;
   onStoresEdit: (edit: StoresEdit) => Promise<StoresResult>;
@@ -131,6 +133,7 @@ export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & 
         settings={p.settings?.settings() ?? DEFAULTS}
         ui={p.shopPlanUi}
         routeKit={p.routeKit}
+        searchRecord={p.searchRecord}
         conflict={
           <>
             {p.conflict?.shopping && (

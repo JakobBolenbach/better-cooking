@@ -7,11 +7,11 @@
 // the place the old rule holds: travel counts only when EVERY candidate store has a one-way distance (km, doubled, times the cost per km), else it
 // is ignored for all and the result names the stores without distance.
 // Plans rank by the number of missing items first (fewer always wins), then by total plus the missing items' cheapest known prices
-// (2 EUR if unknown), then fewer stores (the earlier set stays). Missing items are listed, with the cheapest store and price
+// (their reference price, D9, else 2 EUR if unknown), then fewer stores (the earlier set stays). Missing items are listed, with the cheapest store and price
 // elsewhere; they add nothing to the displayed total. With at least two stores visited, a store used for one or two items that cost
 // less than its per-store and trip cost comes with a "detour" hint, the plan is not changed. A store that sells
 // nothing of the list is dropped first (atMost), then at most MAX_CANDIDATES (8) candidates are tried as sets: the stores the user said "yes" to first,
-// then those with most prices for the list.
+// then those with most prices for the list, then the lower sum of their own prices.
 // Pack prices become prices for the need with src/shopAmount.ts, offers and brands are filtered in src/shopPrices.ts.
 // Tested in tests/shopPlan.test.ts.
 
@@ -45,10 +45,13 @@ const better = (a: Built, b: Built | null): boolean =>
 const pickBest = (list: (Built | null)[]) => list.reduce<Built | null>((b, p) => (p && better(p, b) ? p : b), null);
 
 /** The candidates of mode "atMost": stores that sell something, at most MAX_CANDIDATES ("yes" stores first, then most priced items, ties: the earlier). */
-function atMostCandidates(all: ShopStore[], counts: number[]) {
+function atMostCandidates(all: ShopStore[], counts: number[], sums: number[]) {
   const priced = all.map((_, i) => i).filter((i) => counts[i] > 0);
   const yes = (i: number) => (all[i].ja ? 1 : 0);
-  const ranked = [...priced].sort((a, b) => yes(b) - yes(a) || counts[b] - counts[a] || a - b);
+  // The strongest by coverage, then the cheaper by the sum of its own prices (a lower sum for the same items), then the earlier.
+  const ranked = [...priced].sort(
+    (a, b) => yes(b) - yes(a) || counts[b] - counts[a] || Math.round((sums[a] - sums[b]) * 100) || a - b,
+  );
   const keep = new Set(ranked.slice(0, MAX_CANDIDATES));
   return {
     picked: priced.filter((i) => keep.has(i)),
@@ -116,6 +119,7 @@ export function planShopping(
   const all = storesIn.filter((st) => !seen.has(st.id) && !!seen.add(st.id));
   const perItem = items.map((it) => usablePrices(it, prices, s, req.today));
   const counts = all.map((st) => perItem.filter((m) => m.has(st.id)).length);
+  const sums = all.map((st) => perItem.reduce((t, m) => t + (m.get(st.id)?.price ?? 0), 0));
   const warnings: ShopResult["warnings"] = isoDay(req.today) === null ? [{ kind: "invalidToday" }] : [];
   let picked: number[],
     noPrices: string[] = [],
@@ -125,7 +129,7 @@ export function planShopping(
     picked = all.map((_, i) => i).filter((i) => ids.includes(all[i].id));
     const unknown = ids.filter((id) => !seen.has(id));
     if (unknown.length) warnings.push({ kind: "unknownStore", ids: unknown });
-  } else ({ picked, noPrices, leftOut } = atMostCandidates(all, counts));
+  } else ({ picked, noPrices, leftOut } = atMostCandidates(all, counts, sums));
   const stores = picked.map((i) => all[i]);
   const tour = req.home && isLatLng(req.home) ? { home: req.home, cache: new Map<string, Tour>() } : undefined;
   // Tour mode: every store is placed by its stop or "not on the route"; the old rule names the stores without a distance.
@@ -156,6 +160,7 @@ export function planShopping(
     ...(tour ? { tour } : {}),
     offers: perItem.map((m) => stores.map((st) => m.get(st.id))),
     elsewhere: cheapestElsewhere(all, perItem),
+    ...(req.estimate ? { estimate: req.estimate } : {}),
   };
   if (req.mode === "chosen" || stores.length === 0) {
     const built = buildPlan(

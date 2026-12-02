@@ -88,6 +88,8 @@ export default class BetterCookingPlugin extends Plugin {
     shopSettings: () => shopSettingsOf(this.settings),
     mobile: Platform.isMobile,
   });
+  /** The answer of the last radius search per chain, kept on this device for the plan (src/searchState.ts). */
+  readonly searchState = localStore(this.app, LOCAL_KEYS.searchState);
   /** The one-time switch to prices per chain (ADR 0012 D15, src/migrateService.ts): the plan for the banner, and the run on the user's tap. */
   migration = new Migration({
     app: this.app,
@@ -104,7 +106,12 @@ export default class BetterCookingPlugin extends Plugin {
     pin: (storesNote) => this.save({ storesNote }),
   });
   /** The place and the radius search "Läden in der Nähe": geocoding and the stops table, started only by the user (ADR 0012 D3, D5; the page comes with the next change). */
-  radius = new RadiusSearcher({ version: this.manifest.version, gate: this.gate, stores: this.stores });
+  radius = new RadiusSearcher({
+    version: this.manifest.version,
+    gate: this.gate,
+    stores: this.stores,
+    searchState: this.searchState,
+  });
   /** Loyalty cards note and card photos (ADR 0012). */
   cards = new CardsService({
     app: this.app,
