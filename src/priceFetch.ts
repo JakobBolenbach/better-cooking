@@ -24,6 +24,7 @@
 import { requestUrl } from "obsidian";
 import { classifyResponse } from "./fetchStatus";
 import { createHostPace, type HostPace } from "./hostPace";
+import { binaryHead, isPdf } from "./binaryBody";
 import { isPublicAddress } from "./network";
 import {
   FetchFailure,
@@ -116,6 +117,11 @@ export const obsidianBinaryTransport: BinaryTransport = async (url) => {
   return { status: r.status, headers, data, bytes: data.byteLength };
 };
 
+interface Pool {
+  max: number;
+  used: number;
+}
+
 export interface RunStats {
   requests: number;
   productPages: number;
@@ -186,6 +192,8 @@ export function createPriceGet(
   let timedOut = false;
   const blockedHosts = new Set<string>();
   let queue: Promise<unknown> = Promise.resolve();
+  // The big files this run has asked for (the limit is one), shared by every `binary()` of this `PriceGet`.
+  let files = 0;
   let cancelNow = (): void => undefined;
   const cancelSignal = new Promise<void>((resolve) => {
     cancelNow = resolve;
@@ -207,14 +215,8 @@ export function createPriceGet(
       }),
     ]);
 
-  async function request(
-    pool: { max: number; used: number },
-    address: string,
-    options: GetOptions,
-    binary = false,
-  ): Promise<FetchResponse & { data?: ArrayBuffer }> {
-    const timeoutMs = binary ? limits.binaryTimeoutMs : limits.timeoutMs;
-    const cap = binary ? limits.binaryMaxBytes : limits.maxResponseBytes;
+  /** Every check that comes before a request is sent, and the waiting for the host; counts the request. Throws `FetchFailure`. */
+  async function admit(pool: Pool, address: string, options: GetOptions, binary: boolean): Promise<URL> {
     ended(address);
     const url = checkAddress(address, config.hosts);
     // A host that refused once is not asked again in this run, whatever the address (ADR: a refusal is never retried).
@@ -225,6 +227,7 @@ export function createPriceGet(
     if (pool.used >= pool.max) return fail("limit", "byte budget spent", address);
     // A request of another run (or one that a cancel stopped waiting for) may still be running to this host: wait for it, at most one timeout.
     const busy = running.get(url.hostname);
+    const timeoutMs = binary ? limits.binaryTimeoutMs : limits.timeoutMs;
     if (busy) await unlessCancelled(settledOrTimeout(busy, timeoutMs, clock), address);
     ended(address);
     const wait = (lastDone.get(url.hostname) ?? -Infinity) + limits.gapMs - clock.now();
@@ -233,15 +236,20 @@ export function createPriceGet(
     stats.requests++;
     if (options.product) stats.productPages++;
     stats.urls.push(address);
-    let res: FetchResponse & { data?: ArrayBuffer };
+    return url;
+  }
+
+  /** The transport call with its timeout and the bookkeeping of the host's request in flight. */
+  async function exchange(url: URL, address: string, binary: boolean): Promise<FetchResponse & { data?: ArrayBuffer }> {
+    const timeoutMs = binary ? limits.binaryTimeoutMs : limits.timeoutMs;
     try {
-      // The binary body is never turned into text: `text` stays empty and the bytes travel as `data`.
+      // The binary body is never turned into text by us: only a small body that is no PDF is decoded, so that a challenge page is seen (`binaryHead`).
       const call: Promise<FetchResponse & { data?: ArrayBuffer }> = binary
         ? binaryTransport(address).then((b) => ({
             status: b.status,
             headers: b.headers,
             bytes: b.bytes,
-            text: "",
+            text: binaryHead(b),
             data: b.data,
           }))
         : transport(address);
@@ -255,50 +263,88 @@ export function createPriceGet(
           if (running.get(url.hostname) === settled) running.delete(url.hostname);
         });
       running.set(url.hostname, settled);
-      res = await unlessCancelled(withTimeout(call, timeoutMs, address, clock), address);
+      return await unlessCancelled(withTimeout(call, timeoutMs, address, clock), address);
     } catch (e) {
       lastDone.set(url.hostname, clock.now());
+      // A request that is still running in the background must not be joined by another one to the same host.
       if (e instanceof FetchFailure) {
-        // A request that is still running in the background must not be joined by another one to the same host.
         if (e.kind === "timeout") timedOut = true;
         throw e;
       }
       throw new FetchFailure("offline", "request failed", address);
     }
+  }
+
+  /** What the answer means: counts its bytes, applies the size cap, and turns a refusal, a challenge or a body that is no PDF into a failure. */
+  function settle(
+    pool: Pool,
+    url: URL,
+    address: string,
+    res: FetchResponse & { data?: ArrayBuffer },
+    binary: boolean,
+  ): FetchResponse & { data?: ArrayBuffer } {
     lastDone.set(url.hostname, clock.now());
     stats.bytes += res.bytes;
     pool.used += res.bytes;
     ended(address);
-    if (res.bytes > cap) throw new FetchFailure("tooLarge", "response over the size cap", address);
+    if (res.bytes > (binary ? limits.binaryMaxBytes : limits.maxResponseBytes))
+      throw new FetchFailure("tooLarge", "response over the size cap", address);
     const failed = classifyResponse(res);
     if (failed) {
       if (failed === "blocked") blockedHosts.add(url.hostname);
       throw new FetchFailure(failed, `answer ${res.status}`, address);
     }
+    // A 2xx answer for the file that is no PDF (an error page, a page of another kind) is not handed to pdf.js.
+    if (binary && res.status >= 200 && res.status < 300 && !isPdf(res.data, res.headers))
+      throw new FetchFailure("offline", "the answer is not a PDF", address);
     return res;
+  }
+
+  async function request(
+    pool: Pool,
+    address: string,
+    options: GetOptions,
+    binary = false,
+  ): Promise<FetchResponse & { data?: ArrayBuffer }> {
+    const url = await admit(pool, address, options, binary);
+    return settle(pool, url, address, await exchange(url, address, binary), binary);
   }
 
   const getWith = (maxBytes: number): Get => {
     const pool = { max: maxBytes, used: 0 };
     return (address, options = {}) => {
       const run = queue.then(() => request(pool, address, options));
-      queue = run.catch(() => undefined);
+      // Only the end of the request is kept for the next one, never its value (a body would stay reachable until the next request).
+      queue = run.then(
+        () => undefined,
+        () => undefined,
+      );
       return run;
     };
   };
   const binaryWith = (maxBytes: number): GetBinary => {
     const pool = { max: maxBytes, used: 0 };
-    let files = 0;
-    return async (address) => {
-      // One big file per run and budget: a second request, whatever the first came to, is a limit (the size cap alone would allow two).
-      if (files >= 1) throw new FetchFailure("limit", "one big file per run", address);
-      const run = queue.then(() => {
-        files++;
-        return request(pool, address, {}, true);
-      });
-      queue = run.catch(() => undefined);
-      const res = await run;
-      return { status: res.status, headers: res.headers, bytes: res.bytes, data: res.data ?? new ArrayBuffer(0) };
+    return (address) => {
+      // One big file per run, however many `binary()` the stores of the chain got: counted here, before the request is queued, so that two
+      // calls at once cannot both pass (the size cap alone would allow two files).
+      try {
+        checkAddress(address, config.hosts);
+      } catch (e) {
+        return Promise.reject(e);
+      }
+      if (files >= 1) return Promise.reject(new FetchFailure("limit", "one big file per run", address));
+      files++;
+      const run = queue.then(() => request(pool, address, {}, true));
+      queue = run.then(
+        () => undefined,
+        () => undefined,
+      );
+      return run.then((res) => ({
+        status: res.status,
+        headers: res.headers,
+        bytes: res.bytes,
+        data: res.data ?? new ArrayBuffer(0),
+      }));
     };
   };
   return {

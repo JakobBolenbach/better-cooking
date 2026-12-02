@@ -13,10 +13,18 @@ const HOSTS = ["assets.leaflets.schwarz", "www.lidl.de"];
 const URL1 = "https://assets.leaflets.schwarz/leaflets/pdfs/a/x.pdf";
 const bin = (bytes: number, status = 200): BinaryResponse => ({
   status,
-  headers: {},
-  data: new ArrayBuffer(Math.min(bytes, 64)),
+  headers: { "content-type": "application/pdf" },
+  data: new TextEncoder().encode("%PDF-1.7 test".padEnd(Math.min(bytes, 64), " ")).buffer as ArrayBuffer,
   bytes,
 });
+const page = (
+  text: string,
+  status = 200,
+  headers: Record<string, string> = { "content-type": "text/html" },
+): BinaryResponse => {
+  const data = new TextEncoder().encode(text).buffer as ArrayBuffer;
+  return { status, headers, data, bytes: data.byteLength };
+};
 
 function clockWith() {
   let t = 1_000_000;
@@ -136,5 +144,51 @@ describe("the binary path", () => {
       s.get("https://www.lidl.de/x").then(() => order.push("text")),
     ]);
     expect(order).toEqual(["file", "text"]);
+  });
+
+  it("counts the file per run, not per call of binary(): a second binary() of the same run is a limit, also when both are asked at once", async () => {
+    const s = setup(() => bin(80_000_000));
+    const [first, second, third] = await Promise.allSettled([s.binary()(URL1), s.binary()(URL1), s.binary()(URL1)]);
+    expect(first.status).toBe("fulfilled");
+    expect(second).toMatchObject({ status: "rejected", reason: { kind: "limit" } });
+    expect(third).toMatchObject({ status: "rejected", reason: { kind: "limit" } });
+    expect(s.calls).toHaveLength(1);
+  });
+
+  it("does not keep the body after the answer: the queue holds the end of a request, not its value", async () => {
+    const s = setup(() => bin(64));
+    let data: ArrayBuffer | undefined = (await s.binary()(URL1)).data;
+    const ref = new WeakRef(data);
+    data = undefined;
+    for (let i = 0; i < 20 && ref.deref(); i++) {
+      await new Promise((r) => setTimeout(r, 0));
+      (globalThis as { gc?: () => void }).gc?.();
+    }
+    // Without a gc hook the check is only a smoke test of the call; with `node --expose-gc` the buffer must be collected.
+    if ((globalThis as { gc?: () => void }).gc) expect(ref.deref()).toBeUndefined();
+  });
+
+  it("sees a challenge page with status 200 as a refusal and never asks that host again", async () => {
+    const s = setup(() => page("<html><title>Just a moment...</title> Checking your browser before accessing</html>"));
+    await expect(s.binary()(URL1)).rejects.toMatchObject({ kind: "blocked" });
+    await expect(s.get("https://assets.leaflets.schwarz/x")).rejects.toMatchObject({ kind: "blocked" });
+    expect(s.calls).toHaveLength(1);
+  });
+
+  it("does not hand a body that is no PDF to the reader, whatever the status 200 says", async () => {
+    for (const answer of [
+      page("<html>nothing to see</html>"),
+      page("not a pdf at all", 200, { "content-type": "application/pdf" }),
+      page("%PDF-1.7 pretend", 200, { "content-type": "text/html" }),
+      page(""),
+    ]) {
+      const s = setup(() => answer);
+      await expect(s.binary()(URL1)).rejects.toMatchObject({ kind: "offline" });
+    }
+  });
+
+  it("lets a 404 of the file through as an answer (the file is gone)", async () => {
+    const s = setup(() => page("gone", 404));
+    expect(await s.binary()(URL1)).toMatchObject({ status: 404 });
   });
 });

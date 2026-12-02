@@ -11,7 +11,7 @@
 import { changed } from "./offerWeek";
 import { flyerUrl, OVERVIEW_URL, parseFlyerFile, parseOverview, pickFlyer } from "./lidlFlyer";
 import { findLidlMarkets, HOST as TOWN_HOST } from "./lidlMarkets";
-import { parseFlyer, summaryNote } from "./lidlRows";
+import { droppedCount, parseFlyer, summaryNote } from "./lidlRows";
 import {
   FetchFailure,
   MAX_BINARY_BYTES,
@@ -111,7 +111,7 @@ async function readFlyer(
   if (pages === "gone") return changed(urls, "Lidl: the flyer file is not there.");
   const rows = parseFlyer(pages, week);
   if (rows.kept === 0) return changed(urls, `Lidl: no offer of the flyer could be read. ${summaryNote(rows)}`);
-  const dropped = Object.values(rows.dropped).reduce((a, b) => a + b, 0);
+  const dropped = droppedCount(rows);
   return {
     status: "ok",
     products: rows.products,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pairPage, priceOf, unitOf, validityOf } from "../../src/chains/lidlLayout";
+import { joinName, MAX_PAGE_ITEMS, pairPage, priceOf, unitOf, validityOf } from "../../src/chains/lidlLayout";
 import { belowTile, header, sideTile, SMALL_FONT, t } from "./lidlFixtures";
 
 describe("priceOf", () => {
@@ -53,7 +53,7 @@ describe("pairPage", () => {
     expect(rows).toEqual([
       {
         page: 1,
-        name: "Fantasie Dattel tomaten",
+        name: "Fantasie Datteltomaten",
         price: 1.89,
         pack: "Je 500 g",
         unit: { per: "kg", value: 3.78 },
@@ -63,7 +63,7 @@ describe("pairPage", () => {
         validity: { fromMonth: 11, fromDay: 30, untilMonth: 12, untilDay: 5 },
       },
     ]);
-    expect(dropped).toEqual({ noText: 0, ambiguous: 0, unclear: 0 });
+    expect(dropped).toEqual({ noText: 0, ambiguous: 0, unclear: 0, crowded: 0 });
   });
 
   it("pairs a price under the text block (layout below) and skips the badge between them", () => {
@@ -133,7 +133,7 @@ describe("pairPage", () => {
     expect(rows).toHaveLength(1);
     expect(rows[0].appPrice).toBe(1.89);
     expect(rows[0].price).toBeUndefined();
-    expect(rows[0].name).toBe("Fantasie Dattel tomaten");
+    expect(rows[0].name).toBe("Fantasie Datteltomaten");
   });
 
   it("reads a tile with a printed normal price: the small normal price and the big Lidl Plus price, each with its own unit price", () => {
@@ -153,7 +153,7 @@ describe("pairPage", () => {
     ]);
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({
-      name: "Beispiel Knabber snacks",
+      name: "Beispiel Knabbersnacks",
       price: 0.85,
       unit: { per: "kg", value: 5.67 },
       appPrice: 0.75,
@@ -223,5 +223,32 @@ describe("pairPage", () => {
       t("1.00*", 70, 111, 40, "g_d0_f229"),
     ]);
     expect(rows[0].name).toContain("script");
+  });
+});
+
+describe("joinName", () => {
+  it("joins a word broken at a hyphen without a space and keeps the hyphen", () => {
+    expect(joinName(["Beispiel Hähnchen-", "Brustfilets"])).toBe("Beispiel Hähnchen-Brustfilets");
+    expect(joinName(["Fantasie GE-", "LATI"])).toBe("Fantasie GE-LATI");
+    expect(joinName(["Beispiel Salat-", "mix"])).toBe("Beispiel Salat-mix");
+  });
+  it("joins the lower case rest of a broken compound and keeps separate parts apart", () => {
+    expect(joinName(["Beispiel Weihnachts", "mann"])).toBe("Beispiel Weihnachtsmann");
+    expect(joinName(["Fantasie Ziegen", "frischkäse"])).toBe("Fantasie Ziegenfrischkäse");
+    expect(joinName(["Fantasie Pizza", "mit"])).toBe("Fantasie Pizza mit");
+    expect(joinName(["Beispiel Kaffee", "ganze Bohnen"])).toBe("Beispiel Kaffee ganze Bohnen");
+    expect(joinName(["Beispiel Paprika", "Mix"])).toBe("Beispiel Paprika Mix");
+    expect(joinName(["Fantasie Riegel 3", "x"])).toBe("Fantasie Riegel 3 x");
+  });
+});
+
+describe("pairPage on a crowded page", () => {
+  it("skips a page with more items than the limit and counts its price tokens instead of pairing it", () => {
+    const filler = Array.from({ length: MAX_PAGE_ITEMS }, (_, i) =>
+      t(`Text ${i}`, (i % 40) * 11, Math.floor(i / 40) * 11),
+    );
+    const { rows, dropped } = pairPage([...filler, t("1.99*", 100, 300, 40)]);
+    expect(rows).toEqual([]);
+    expect(dropped.crowded).toBe(1);
   });
 });

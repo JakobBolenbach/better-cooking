@@ -55,9 +55,9 @@ describe("fetchLidlOffers", () => {
     expect(out.docId).toBe(SLUG5);
     expect(out.week).toEqual({ from: "2026-11-30", until: "2026-12-05" });
     expect(out.products.map((p) => p.title).sort()).toEqual([
-      "Beispiel Lauch zwiebeln",
+      "Beispiel Lauchzwiebeln",
       "Beispiel Paprika Mix",
-      "Fantasie Dattel tomaten",
+      "Fantasie Datteltomaten",
     ]);
     expect(out.dropped).toBe(0);
     expect(out.note).toContain("3 offers kept");

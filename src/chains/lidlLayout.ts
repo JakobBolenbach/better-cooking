@@ -24,6 +24,8 @@ const COLUMN_RIGHT = 16;
 const COLUMN_BAND = 70;
 const APP_LABEL_REACH = 90;
 const MAX_NAME_LINES = 8;
+/** A page with more text items than this is not paired (a real tile page has 100 to 400): the pairing is quadratic per page. */
+export const MAX_PAGE_ITEMS = 3000;
 
 const PRICE = /^(\d{1,3}[.,]\d{2}|[–-]?[.,]\d{2}|\d{1,3}[.,][–-])\*?$/;
 const BADGE = /^[–-]\s?\d{1,2}\s?%$/;
@@ -77,7 +79,7 @@ export interface PairedRow {
 }
 
 /** Why a price token or tile did not become a row. */
-export type DropReason = "noText" | "ambiguous" | "unclear";
+export type DropReason = "noText" | "ambiguous" | "unclear" | "crowded";
 
 export interface PageResult {
   rows: PairedRow[];
@@ -154,8 +156,26 @@ function claimOf(token: TextItem, texts: TextItem[], tokens: TextItem[], labels:
   return { token, anchor, layout: side ? "side" : "below", app, block: block.reverse() };
 }
 
-const joinName = (lines: string[]): string =>
-  lines.reduce((out, l) => (out.endsWith("-") && /^\p{Ll}/u.test(l) ? out + l : out ? `${out} ${l}` : l), "").trim();
+/** Small words that can stand alone on a line of a name: such a line is a part of its own, not the rest of a word. */
+const SMALL_WORDS = new Set(
+  "mit und in im aus von vom für ohne oder auf an zu zum zur je nach bei am der die das den dem ein eine nur ca".split(
+    " ",
+  ),
+);
+
+/**
+ * The name from its lines. A line that ends with "-" is a broken word: the next line follows without a space and the hyphen stays ("Hähnchen-" +
+ * "Brustfilets" is "Hähnchen-Brustfilets"). A next line that is one word in lower case is the rest of a broken compound ("Ziegen" + "frischkäse" is
+ * "Ziegenfrischkäse"), unless it is a small word ("mit"); a lower case line of several words ("ganze Bohnen") stays a part of its own.
+ */
+export const joinName = (lines: string[]): string =>
+  lines
+    .reduce((out, l) => {
+      if (!out) return l;
+      const rest = /^\p{Ll}+$/u.test(l) && !SMALL_WORDS.has(l) && /\p{L}$/u.test(out);
+      return out.endsWith("-") || rest ? out + l : `${out} ${l}`;
+    }, "")
+    .trim();
 
 interface Described {
   name: string;
@@ -237,11 +257,16 @@ function rowOf(claims: Claim[], page: TextItem[]): PairedRow | DropReason {
 
 /** Pairs the price tokens of one page's text items (all items must be of the same page). */
 export function pairPage(items: TextItem[]): PageResult {
+  if (items.length > MAX_PAGE_ITEMS) {
+    const crowded = items.filter((i) => i.height >= PRICE_MIN_HEIGHT && priceOf(i.str) !== undefined).length;
+    return { rows: [], dropped: { noText: 0, ambiguous: 0, unclear: 0, crowded: Math.max(1, crowded) } };
+  }
   const all = items.filter(visible);
   const tokens = all.filter((i) => i.height >= PRICE_MIN_HEIGHT && priceOf(i.str) !== undefined);
-  const texts = all.filter((i) => !tokens.includes(i) && !isNoise(i.str.trim()));
+  const tokenSet = new Set(tokens);
+  const texts = all.filter((i) => !tokenSet.has(i) && !isNoise(i.str.trim()));
   const labels = all.filter((i) => APP_LABEL.test(i.str.trim()));
-  const dropped: Record<DropReason, number> = { noText: 0, ambiguous: 0, unclear: 0 };
+  const dropped: Record<DropReason, number> = { noText: 0, ambiguous: 0, unclear: 0, crowded: 0 };
   const byAnchor = new Map<TextItem, Claim[]>();
   for (const token of tokens) {
     const claim = claimOf(token, texts, tokens, labels);
