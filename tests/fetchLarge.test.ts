@@ -4,14 +4,14 @@ import { isLarge, storesForRun } from "../src/fetchLarge";
 import { parseStoresNote } from "../src/storesNote";
 
 const STORES =
-  "# Stores\n\n## Aldi\n- Chain: aldi-nord\n\n## Lidl Singen\n- Chain: lidl\n- Market: DE90001 · Lidl, Beispielstr. 20, 78224 Singen\n- Region: 5\n\n## Lidl ohne Markt\n- Chain: lidl\n\n## Hand\n- Place: Köln\n";
+  "# Stores\n\n## Aldi\n- Chain: aldi-nord\n\n## Lidl Musterstadt\n- Chain: lidl\n- Market: DE90001 · Lidl, Beispielstr. 20, 12345 Musterstadt\n- Region: 5\n\n## Lidl ohne Markt\n- Chain: lidl\n\n## Hand\n- Place: Köln\n";
 const stores = () => parseStoresNote(STORES).stores;
 
 describe("which stores a run touches", () => {
   it("knows the chains with one big download", () => {
     expect(stores().map((s) => [s.name, isLarge(s)])).toEqual([
       ["Aldi", false],
-      ["Lidl Singen", true],
+      ["Lidl Musterstadt", true],
       ["Lidl ohne Markt", true],
       ["Hand", false],
     ]);
@@ -19,7 +19,7 @@ describe("which stores a run touches", () => {
   it("a run without `large` (the button, an automatic fetch) never touches them, one with it touches only them", () => {
     expect(storesForRun(stores(), undefined).map((s) => s.name)).toEqual(["Aldi", "Hand"]);
     expect(storesForRun(stores(), false).map((s) => s.name)).toEqual(["Aldi", "Hand"]);
-    expect(storesForRun(stores(), true).map((s) => s.name)).toEqual(["Lidl Singen", "Lidl ohne Markt"]);
+    expect(storesForRun(stores(), true).map((s) => s.name)).toEqual(["Lidl Musterstadt", "Lidl ohne Markt"]);
   });
 });
 
@@ -30,7 +30,7 @@ describe("the bar's model", () => {
     expect(m.withChain).toBe(3);
     expect(m.missing).toEqual(["Aldi"]);
     expect(m.large).toEqual({
-      names: ["Lidl Singen"],
+      names: ["Lidl Musterstadt"],
       mb: 70,
       hosts: ["www.lidl.de", "endpoints.leaflets.schwarz", "assets.leaflets.schwarz"],
       due: true,

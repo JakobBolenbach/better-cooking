@@ -129,7 +129,7 @@ regular: 0
 
   describe("the Lidl flyer", () => {
     const LIDL =
-      "# Stores\n\n## Lidl Singen\n- Chain: lidl\n- Market: DE90001 · Lidl, Weg 1, 78224 Singen\n- Region: 5\n";
+      "# Stores\n\n## Lidl Musterstadt\n- Chain: lidl\n- Market: DE90001 · Lidl, Weg 1, 12345 Musterstadt\n- Region: 5\n";
     it("has a button of its own that names the size; the normal button is not there for it", () => {
       const a = api();
       mount(a, LIDL);
@@ -164,7 +164,7 @@ regular: 0
       const a = api({
         state: {
           running: true,
-          stores: [{ id: "lidl", name: "Lidl Singen", step: "flyer", since: Date.now() - 12_000 }],
+          stores: [{ id: "lidl", name: "Lidl Musterstadt", step: "flyer", since: Date.now() - 12_000 }],
           entries: null,
         },
       });

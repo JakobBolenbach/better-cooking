@@ -1,8 +1,8 @@
-// `pnpm e2e:lidl`: one real Lidl run in real Obsidian against the live sites: "Find stores" for Singen (only Lidl ticked), the store added to the throwaway
+// `pnpm e2e:lidl`: one real Lidl run in real Obsidian against the live sites: "Find stores" for a town you name (only Lidl ticked), the store added to the throwaway
 // vault, then the user's tap on "Fetch the Lidl flyer" with its confirmation, the download of the PDF (about 70 MB) and its reading with Obsidian's own
 // pdf.js. Prints the download time, the reading time, the rows kept and dropped, the peak memory of Obsidian's processes (RSS from /proc) and writes
 // screenshots of the question, the progress, the summary and the shopping plan with Lidl rows to dev/e2e/.run/lidl. Local dev tool, not part of CI and not part
-// of `pnpm e2e`; it downloads the flyer once per run. Env: BC_E2E_PORT (default 9418), UI_LANG, HEADLESS=0, SKIP_BUILD=1, TOWN (default Singen), LIMIT_S (default 400).
+// of `pnpm e2e`; it downloads the flyer once per run. Env: BC_E2E_PORT (default 9418), UI_LANG, HEADLESS=0, SKIP_BUILD=1, TOWN (required: the town to search stores in, e.g. one in the offer region you want to check), LIMIT_S (default 400).
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -15,7 +15,11 @@ const runDir = path.join(import.meta.dirname, ".run");
 const out = path.join(runDir, "lidl");
 const port = Number(process.env.BC_E2E_PORT ?? 9418);
 const lang = process.env.UI_LANG ?? "en";
-const town = process.env.TOWN ?? "Singen";
+const town = process.env.TOWN;
+if (!town) {
+  console.error("Set TOWN to the town the store search starts from (no default).");
+  process.exit(2);
+}
 const limit = Number(process.env.LIMIT_S ?? 400) * 1000;
 const ID = "better-cooking";
 const VIEW = '.workspace-leaf-content[data-type="rezepte-view"]';

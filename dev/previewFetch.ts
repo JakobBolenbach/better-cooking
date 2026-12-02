@@ -25,7 +25,7 @@ export function previewFetch(mode: string | null, render: () => void): PricesApi
   if (mode === "lidl")
     state = {
       running: true,
-      stores: [{ id: "lidl", name: "Lidl Singen", step: "flyer", since: Date.now() - 23_000 }],
+      stores: [{ id: "lidl", name: "Lidl Musterstadt", step: "flyer", since: Date.now() - 23_000 }],
       entries: null,
     };
   if (mode === "lauf")
@@ -48,14 +48,14 @@ export function previewFetch(mode: string | null, render: () => void): PricesApi
     subscribe: (l) => (listeners.add(l), () => void listeners.delete(l)),
     run: (request) => {
       if (request?.large) {
-        const lidl = { id: "lidl", name: "Lidl Singen" };
+        const lidl = { id: "lidl", name: "Lidl Musterstadt" };
         set({ running: true, stores: [{ ...lidl, step: "flyer", since: Date.now() }], entries: state.entries });
         window.setTimeout(
           () => set({ running: true, stores: [{ ...lidl, step: "reading", since: Date.now() }], entries: null }),
           4000,
         );
         window.setTimeout(
-          () => set({ running: false, stores: [], entries: [{ ...ok("Lidl Singen", 159, 0), dropped: 280 }] }),
+          () => set({ running: false, stores: [], entries: [{ ...ok("Lidl Musterstadt", 159, 0), dropped: 280 }] }),
           5500,
         );
         return Promise.resolve();

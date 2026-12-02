@@ -48,23 +48,23 @@ export function townPayload(own: FxStore[], nearby: FxStore[] = []): string {
   });
 }
 
-export const SINGEN: FxStore[] = [
-  { id: "DE90001", zip: "78224", city: "Singen", street: "Beispielstr. 20", lat: 47.754714, lon: 8.839301 },
-  { id: "DE90002", zip: "78224", city: "Singen", street: "Probeweg 23", lat: 47.762991, lon: 8.838192 },
+export const MUSTERSTADT: FxStore[] = [
+  { id: "DE90001", zip: "12345", city: "Musterstadt", street: "Beispielstr. 20", lat: 50.123456, lon: 9.654321 },
+  { id: "DE90002", zip: "12345", city: "Musterstadt", street: "Probeweg 23", lat: 50.131002, lon: 9.640508 },
 ];
 export const NEARBY: FxStore[] = [
-  { id: "DE90003", zip: "78244", city: "Gottmadingen", street: "Hauptstr. 5" },
-  { id: "DE90004", zip: "78333", city: "Stockach", street: "Stadtwall 19", region: null },
-  { id: "DE90005", zip: "78315", city: "Radolfzell", street: "Wiesenweg 11", status: "permanently_closed" },
+  { id: "DE90003", zip: "12346", city: "Neudorf", street: "Hauptstr. 5" },
+  { id: "DE90004", zip: "12347", city: "Hinterbach", street: "Stadtwall 19", region: null },
+  { id: "DE90005", zip: "12348", city: "Altdorf", street: "Wiesenweg 11", status: "permanently_closed" },
 ];
 
 export const SITEMAP = `<?xml version="1.0" encoding="UTF-8"?><urlset>
 <url><loc>https://www.lidl.de/s/</loc></url>
 <url><loc>https://www.lidl.de/s/de-DE/filialen/</loc></url>
-<url><loc>https://www.lidl.de/s/de-DE/filialen/singen/</loc></url>
-<url><loc>https://www.lidl.de/s/de-DE/filialen/singen-hohentwiel/</loc></url>
+<url><loc>https://www.lidl.de/s/de-DE/filialen/musterstadt/</loc></url>
+<url><loc>https://www.lidl.de/s/de-DE/filialen/musterstadt-nord/</loc></url>
 <url><loc>https://www.lidl.de/s/de-DE/filialen/koeln/</loc></url>
-<url><loc>https://www.lidl.de/s/de-DE/filialen/singen/beispielstr-20/</loc></url>
+<url><loc>https://www.lidl.de/s/de-DE/filialen/musterstadt/beispielstr-20/</loc></url>
 <url><loc>https://www.lidl.de/s/de-DE/filialen/BAD/</loc></url>
 <url><loc>https://www.lidl.de/s/de-DE/filialen/a.b/</loc></url>
 </urlset>`;

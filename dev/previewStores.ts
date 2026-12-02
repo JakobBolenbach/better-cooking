@@ -13,7 +13,7 @@ export function previewStores(lang: NoteLang, empty: boolean, render: () => void
   let text = empty ? "" : noKm ? example.replace(/^- (Distance|Entfernung):.*\n/gm, "") : example;
   // ?lidl=1: a Lidl store with its offer region (the Lidl flyer button of the bar).
   if (lidl)
-    text += `${text.endsWith("\n") ? "" : "\n"}\n## Lidl Singen\n- Chain: lidl\n- Market: DE04527 · Lidl, Maggistr. 20, 78224 Singen\n- Region: 5\n`;
+    text += `${text.endsWith("\n") ? "" : "\n"}\n## Lidl Musterstadt\n- Chain: lidl\n- Market: DE90001 · Lidl, Maggistr. 20, 12345 Musterstadt\n- Region: 5\n`;
   return {
     text: () => text,
     edit: (e: StoresEdit): Promise<StoresResult> => {

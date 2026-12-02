@@ -15,7 +15,7 @@ const ORIGIN = "https://endpoints.leaflets.schwarz";
 const OVERVIEW = "/v4/overview?client_locale=lidl%2Fde-DE";
 const SLUG5 = "aktionsprospekt-30-11-2026-05-12-2026-reg005";
 const SLUG0 = "aktionsprospekt-30-11-2026-05-12-2026-nat001";
-const MARKET: Market = { chain: "lidl", id: "DE90001", label: "Lidl, Beispielstr. 20, 78224 Singen", region: "5" };
+const MARKET: Market = { chain: "lidl", id: "DE90001", label: "Lidl, Beispielstr. 20, 12345 Musterstadt", region: "5" };
 const TODAY = "2026-12-02";
 /** What a note says that holds this week's flyer, read by this parser, with 100 offers. */
 const HELD = { flyer: SLUG5, tried: `${SLUG5}@lidl@1`, offers: 100 };
