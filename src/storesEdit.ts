@@ -43,7 +43,8 @@ import { sectionEnd } from "./noteSections";
 import { CHAIN_SLUG, labelAt, setChain, setLine } from "./storesChain";
 import { addFoundStore, newStoreAt, pricesBase, setMarketRegion, type FoundMarket } from "./storesFound";
 import type { StopUse } from "./stops";
-import { setStopUse } from "./stopsWrite";
+import { addStop, setStopUse } from "./stopsWrite";
+import { chainOf } from "./chains";
 import { fenced, fieldsOf, locateTable, parseStoresNote, storeId, storeSections as sectionsOf } from "./storesNote";
 import type { Table } from "./storesNote";
 
@@ -77,6 +78,8 @@ export type StoresEdit =
   | { kind: "pricesLink"; name: string; base: string }
   /** Sets the Use cell of one row of the stops table (found again by its text, `raw` and `nth` as read); no other cell changes (ADR 0012 D4). */
   | { kind: "stopUse"; raw: string; nth: number; use: StopUse }
+  /** "Add chain anyway" (ADR 0012 D5): a stop of the chain without position and with Use yes; `chain` names a built chain. */
+  | { kind: "addChainStop"; chain: string }
   /** A click on "Not this product" or "Always this one" of the plan: one row of the product choices table (src/productChoices.ts). */
   | { kind: "choice"; edit: ChoiceEdit };
 
@@ -333,6 +336,12 @@ function run(lines: Lines, edit: StoresEdit, lang: NoteLang): EditReason | undef
   if (edit.kind === "marketRegion") return setMarketRegion(lines, edit, lang);
   if (edit.kind === "pricesLink") return pointPrices(lines, edit.name, edit.base, lang);
   if (edit.kind === "stopUse") return setStopUse(lines, edit, lang);
+  if (edit.kind === "addChainStop") {
+    const chain = chainOf(edit.chain);
+    return chain
+      ? addStop(lines, { chain: chain.name, chainId: chain.id, name: chain.name, address: "", use: "yes" }, lang)
+      : "noop";
+  }
   if (edit.kind === "choice") return void changeChoiceLines(lines, edit.edit, lang);
   if (edit.kind === "addPrice") {
     if (!priceProblems(edit.fields).length) addRow(lines, edit.fields, lang);
