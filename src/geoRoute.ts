@@ -1,12 +1,12 @@
-// The route of a shopping trip (issue #320, ADR 0012 "Route"): the order of at most four stops, the travel estimate and the link that opens
+// The route of a shopping trip (issue #320, ADR 0012 "Route"): the order of at most five stops, the travel estimate and the link that opens
 // the route in Google Maps. Pure functions, tested in tests/geoRoute.test.ts. Everything here is an approximation by straight lines: the plugin
 // has no road network, so km and minutes are labelled "ca." wherever they are shown.
 
 import { haversineKm, isLatLng, type LatLng } from "./geo";
 import { tr } from "./i18n";
 
-/** Most stops whose order is found by trying every permutation (4! = 24 tours); more stops use the nearest-first rule. */
-export const MAX_ROUTE_STOPS = 4;
+/** Most stops whose order is found by trying every permutation (5! = 120 tours, ADR 0012 D7: the plan search checks up to the setting's maximum plus one); more stops use the nearest-first rule. */
+export const MAX_ROUTE_STOPS = 5;
 /** Detour factor from straight line to road: typical values on German roads are 1.2 to 1.4; 1.3 is an approximation, not a measurement. */
 export const ROAD_FACTOR = 1.3;
 /** Average speeds for the time range: town traffic and country road, in km/h. */
@@ -67,7 +67,7 @@ function nearestFirst(home: LatLng, stops: readonly LatLng[]): number[] {
 }
 
 /**
- * The shortest tour from home over the stops (straight lines), as a round trip or one way ending at the last stop. Up to four stops are
+ * The shortest tour from home over the stops (straight lines), as a round trip or one way ending at the last stop. Up to five stops are
  * tried exhaustively; a tour only replaces the best one when it is shorter by more than a micrometre (1e-9 km), so on a tie the permutation that comes
  * first in the input order wins and the result is the same on every run. Stops that are no coordinates are left out.
  */
@@ -154,44 +154,32 @@ export interface DirectionsLink {
 
 /**
  * The Google Maps directions link (https://developers.google.com/maps/documentation/urls/get-started) for stops in visiting order.
- * `end` is where the trip ends if that is not the last stop (home on a round trip); without it the last stop is the destination.
- * `origin` is ignored when `mobile` is true, so that Maps starts from the phone's position; on desktop it is the start if given. Surplus waypoints are dropped from the end of the list
- * (the stops visited last), as are waypoints that would push the address over 2048 characters; `dropped` says how many. null if no stop
- * has a usable place.
+ * The link holds as many stops as it may (3 waypoints and the destination on a phone, 9 and the destination elsewhere, and at most 2048
+ * characters): when there are more, it carries the FIRST stops in route order, and the last of those is the destination; `dropped` says how many
+ * were left out at the end. `origin` is only used on desktop (the place text); on a phone it is left out so that Maps starts at the phone's
+ * position and no home point is sent, and there is no end point at all: the link's last stop is the destination, as ADR 0012 D7 says. null if no
+ * stop has a usable place.
  */
 export function directionsUrl(o: {
   stops: readonly PlacePoint[];
   origin?: PlacePoint;
-  end?: PlacePoint;
   mobile: boolean;
 }): DirectionsLink | null {
-  const texts = o.stops.map(placeText).filter((t): t is string => t !== null);
-  let dropped = o.stops.length - texts.length;
-  const end = o.end ? placeText(o.end) : null;
+  const all = o.stops.map(placeText).filter((t): t is string => t !== null);
+  const unusable = o.stops.length - all.length;
   const origin = o.origin && !o.mobile ? placeText(o.origin) : null;
-  const all = end ? [...texts, end] : texts;
-  if (all.length === 0) return null;
-  const destination = all[all.length - 1];
-  const waypoints = all.slice(0, -1);
-  const limit = o.mobile ? MOBILE_WAYPOINTS : DESKTOP_WAYPOINTS;
-  const build = () => {
+  const build = (stops: readonly string[]) => {
+    const waypoints = stops.slice(0, -1);
     const q = ["api=1"];
     if (origin) q.push(`origin=${encodeURIComponent(origin)}`);
-    q.push(`destination=${encodeURIComponent(destination)}`);
+    q.push(`destination=${encodeURIComponent(stops[stops.length - 1])}`);
     if (waypoints.length > 0) q.push(`waypoints=${waypoints.map(encodeURIComponent).join("%7C")}`);
     q.push("travelmode=driving");
     return `${MAPS_DIR_URL}?${q.join("&")}`;
   };
-  while (waypoints.length > limit) {
-    waypoints.pop();
-    dropped++;
-  }
-  let url = build();
-  while (url.length > MAX_URL_LENGTH && waypoints.length > 0) {
-    waypoints.pop();
-    dropped++;
-    url = build();
-  }
-  if (url.length > MAX_URL_LENGTH) return null;
-  return { url, used: waypoints.length + (end ? 0 : 1), dropped };
+  // Cut to the stops the link allows (waypoints plus the destination), then, if the address is still too long, drop stops from the end.
+  let keep = Math.min(all.length, (o.mobile ? MOBILE_WAYPOINTS : DESKTOP_WAYPOINTS) + 1);
+  while (keep > 0 && build(all.slice(0, keep)).length > MAX_URL_LENGTH) keep--;
+  if (keep === 0) return null;
+  return { url: build(all.slice(0, keep)), used: keep, dropped: unusable + (all.length - keep) };
 }

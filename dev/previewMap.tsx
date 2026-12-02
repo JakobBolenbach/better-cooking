@@ -104,7 +104,7 @@ function MapPage(p: { open: boolean; fetchTile: TileFetch; english: boolean; emp
     stops.filter((s) => s.used),
     true,
   );
-  const link = directionsUrl({ stops: route.order, origin: HOME, end: HOME, mobile: false });
+  const link = directionsUrl({ stops: route.order, origin: HOME, mobile: false });
   const minutes = driveMinutes(route.km);
   const toggle = (id: string) =>
     setUsed((o) => {

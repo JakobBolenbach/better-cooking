@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
+  MAX_ROUTE_STOPS,
   MAX_URL_LENGTH,
   directionsUrl,
   driveMinutes,
@@ -8,6 +9,7 @@ import {
   roadKm,
   routeOrder,
 } from "../src/geoRoute";
+import { haversineKm } from "../src/geo";
 import { setLanguage } from "../src/i18n";
 
 const DEG_KM = 111.19508;
@@ -54,10 +56,24 @@ describe("routeOrder", () => {
     ];
     expect(routeOrder(home, stops, false).order.map((s) => s.id)).toEqual(["a", "b", "c", "d"]);
   });
-  it("uses nearest-first above four stops and the same result on each run", () => {
-    const stops = [5, 1, 4, 2, 3].map(east);
+  it("tries every permutation of five stops: the tour is shorter than the nearest-first one (ADR 0012 D7)", () => {
+    // A set where nearest-first (c, a, d, b, e: 19.6 units) is not the shortest tour (a, c, d, b, e: 18.2 units).
+    const at = (x: number, y: number, id: string) => ({ lat: y / 10, lng: x / 10, id });
+    const stops = [at(-2, 4, "a"), at(3, -3, "b"), at(0, 4, "c"), at(2, 5, "d"), at(4, -4, "e")];
+    const r = routeOrder({ lat: 0, lng: 0 }, stops, false);
+    expect(r.order.map((x) => x.id)).toEqual(["a", "c", "d", "b", "e"]);
+    const greedy = ["c", "a", "d", "b", "e"].map((id) => stops.find((x) => x.id === id)!);
+    const greedyKm = [{ lat: 0, lng: 0 }, ...greedy].reduce(
+      (km, p, i, all) => (i ? km + haversineKm(all[i - 1], p) : 0),
+      0,
+    );
+    expect(r.km).toBeLessThan(greedyKm - 1);
+    expect(MAX_ROUTE_STOPS).toBe(5);
+  });
+  it("uses nearest-first above five stops and the same result on each run", () => {
+    const stops = [6, 1, 5, 2, 4, 3].map(east);
     const r = routeOrder(home, stops, false);
-    expect(r.order).toEqual([1, 2, 3, 4, 5].map(east));
+    expect(r.order).toEqual([1, 2, 3, 4, 5, 6].map(east));
     expect(routeOrder(home, stops, false)).toEqual(r);
   });
   it("leaves out stops that are no coordinates", () => {
@@ -133,17 +149,18 @@ describe("directionsUrl", () => {
     );
     expect(r).toMatchObject({ used: 3, dropped: 0 });
   });
-  it("puts the origin in when given and home as destination on a round trip", () => {
-    const r = directionsUrl({
-      stops: [s(1)],
-      origin: { lat: 50.9375, lng: 6.9603 },
-      end: { lat: 50.9375, lng: 6.9603 },
-      mobile: false,
-    });
+  it("puts the origin in on desktop when given; the last stop stays the destination", () => {
+    const r = directionsUrl({ stops: [s(1), s(2)], origin: { lat: 50.9375, lng: 6.9603 }, mobile: false });
     expect(r?.url).toBe(
-      "https://www.google.com/maps/dir/?api=1&origin=50.93750%2C6.96030&destination=50.93750%2C6.96030&waypoints=Teststra%C3%9Fe%201%2C%2050667%20K%C3%B6ln&travelmode=driving",
+      "https://www.google.com/maps/dir/?api=1&origin=50.93750%2C6.96030&destination=Teststra%C3%9Fe%202%2C%2050667%20K%C3%B6ln&waypoints=Teststra%C3%9Fe%201%2C%2050667%20K%C3%B6ln&travelmode=driving",
     );
-    expect(r?.used).toBe(1);
+    expect(r?.used).toBe(2);
+  });
+  it("sends no home point on a phone: neither as origin nor anywhere else", () => {
+    const r = directionsUrl({ stops: [s(1), s(2)], origin: { lat: 50.9375, lng: 6.9603 }, mobile: true });
+    expect(r?.url).not.toContain("origin");
+    expect(r?.url).not.toContain("50.9375");
+    expect(r?.used).toBe(2);
   });
   it("leaves the origin out on a phone even when it is given", () => {
     const r = directionsUrl({ stops: [s(1)], origin: { lat: 50.9375, lng: 6.9603 }, mobile: true });
@@ -152,22 +169,30 @@ describe("directionsUrl", () => {
   it("has no waypoints parameter for one stop", () => {
     expect(directionsUrl({ stops: [s(1)], mobile: true })?.url).not.toContain("waypoints");
   });
-  it("allows 3 waypoints on a phone and 9 elsewhere, dropping the stops visited last", () => {
+  it("carries the first stops in route order: 4 on a phone, 10 elsewhere, the last of them is the destination", () => {
     const stops = Array.from({ length: 12 }, (_, i) => s(i + 1));
+    const numbers = (url: string) => {
+      const q = new URL(url).searchParams;
+      return [...(q.get("waypoints")?.split("|") ?? []), q.get("destination")!].map((t) =>
+        Number(/Teststraße (\d+)/.exec(t)![1]),
+      );
+    };
     const phone = directionsUrl({ stops, mobile: true });
-    expect(phone?.url.split("%7C")).toHaveLength(3); // 3 waypoints
+    expect(numbers(phone!.url)).toEqual([1, 2, 3, 4]);
     expect(phone).toMatchObject({ used: 4, dropped: 8 });
-    expect(phone?.url).toContain("destination=Teststra%C3%9Fe%2012");
     const desktop = directionsUrl({ stops, mobile: false });
-    expect(desktop?.url.split("%7C")).toHaveLength(9);
+    expect(numbers(desktop!.url)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     expect(desktop).toMatchObject({ used: 10, dropped: 2 });
+    const five = directionsUrl({ stops: stops.slice(0, 5), mobile: true });
+    expect(numbers(five!.url)).toEqual([1, 2, 3, 4]); // "link has the first 4 of 5 stops"
+    expect(five).toMatchObject({ used: 4, dropped: 1 });
   });
   it("counts stops without a place as dropped", () => {
     const r = directionsUrl({ stops: [s(1), {}, s(2)], mobile: false });
     expect(r).toMatchObject({ used: 2, dropped: 1 });
     expect(directionsUrl({ stops: [{}], mobile: false })).toBeNull();
   });
-  it("keeps the address within 2048 characters by dropping waypoints", () => {
+  it("keeps the address within 2048 characters by dropping stops from the end", () => {
     const long = (n: number) => ({ address: `${"ö".repeat(140)} ${n}` });
     const r = directionsUrl({ stops: Array.from({ length: 10 }, (_, i) => long(i)), mobile: false });
     expect(r).not.toBeNull();
