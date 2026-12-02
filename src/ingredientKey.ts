@@ -5,56 +5,41 @@
 
 import {
   ADVERB_WORDS,
-  CONTAINER_WORDS,
-  ARTICLE_WORDS,
   KITCHEN_WORDS,
   NOISE_WORDS,
-  PACKAGED_WORDS,
-  PREPOSITIONS,
   PRODUCT_WORDS,
   SIZE_LEAD_WORDS,
   CRUSH_WORDS,
-  USE_WORDS,
   WORK_NOUNS,
   WORK_WORDS,
+  foldedSet as words,
   normalize,
 } from "./ingredientWords";
+import {
+  UNIT_WORDS,
+  behindPreposition,
+  cutAtContainer,
+  isContainerWord,
+  isPackaged,
+  useIndex,
+  withGuessedContainer,
+  type CountedWord,
+} from "./ingredientContainer";
 import { split } from "./ingredientTail";
-import { FIXED_PAIRS, UNITS, UNIT_FORMS } from "./units";
 
-const words = (...list: string[]) => new Set(list.map(normalize));
+export { UNIT_WORDS };
 
 const NOISE = words(...NOISE_WORDS);
 const KITCHEN = words(...KITCHEN_WORDS);
 const PRODUCT = words(...PRODUCT_WORDS);
 const ADVERBS = words(...ADVERB_WORDS);
-const TAIL = words(...USE_WORDS);
 const WORK = words(...WORK_WORDS);
 const CRUSH = words(...CRUSH_WORDS);
-const PREPOSITION = words(...PREPOSITIONS);
-const ARTICLES = words(...ARTICLE_WORDS);
 
-/** Only after a comma or in brackets: units of an amount ("(1 stick)", "(ca. 4 Tassen)"), size and function words. */
-export const UNIT_WORDS = words(
-  ...UNITS.map((u) => u.replace(".", "")),
-  ...Object.values(UNIT_FORMS),
-  ...FIXED_PAIRS.flat(),
-);
 const FILLER = words(
   ...["größe", "m", "xl", "size", "und", "and", "mit", "at", "into", "very", "sehr", "ggf", "z", "b"],
   ...SIZE_LEAD_WORDS,
 );
-
-/**
- * Where a use starts in these words (from `min` on): the first use word. "je" is one only in front of an amount with a unit ("je 100 g")
- * or "nach"/"Portion"; "(je 1 rote und 1 gelbe)" names kinds, there "je" is a filler.
- */
-function useIndex(ws: string[], min = 0): number {
-  const amount = (i: number) => /^\d/u.test(ws[i + 1] ?? "") && UNIT_WORDS.has(ws[i + 2] ?? "");
-  return ws.findIndex(
-    (w, i) => i >= min && TAIL.has(w) && (w !== "je" || amount(i) || /^(?:nach|portion|person)/u.test(ws[i + 1] ?? "")),
-  );
-}
 
 /** Flour types ("Type 405"): other numbers are amounts. */
 const TYPES = "405|550|630|812|997|1050|1150|1370|1600|1700|1800";
@@ -184,62 +169,21 @@ function countedTail(tail: string, core: string[], kind?: Kind): string[] {
   const found = tail.replace(IN_PIECES, " ").match(new RegExp(pattern, "giu")) ?? [];
   const plain = found.map((raw) => plainWords(raw).join(" "));
   const use = useIndex(plain);
-  const counted: { raw: string; at: number }[] = [];
+  const counted: CountedWord[] = [];
   found.forEach((raw, i) => {
     const w = plain[i];
     // After a use word nothing counts any more.
     if (!w || (use >= 0 && i >= use)) return;
     if (inSet(NOISE, w) || FILLER.has(w) || dropped(w, plain[i + 1] ?? "", kind, true)) return;
     // A container that tells the product apart ("Tomaten, aus der Dose") stays a word; any other unit falls away.
-    if (UNIT_WORDS.has(w) && !(!packaged && CONTAINERS.has(w) && behindPreposition(plain, i))) return;
+    if (UNIT_WORDS.has(w) && !(!packaged && isContainerWord(w) && behindPreposition(plain, i))) return;
     if (/^\d+$/u.test(w)) {
       // "Weizenmehl (405)": a flour type right behind flour, unless a unit follows ("(250 g)").
       const type = new RegExp(`^(?:${TYPES})$`, "u").test(w) && !UNIT_WORDS.has(plain[i + 1] ?? "");
-      if (flour && type) counted.push({ raw: `Type ${w}`, at: i });
-    } else counted.push({ raw, at: i });
+      if (flour && type) counted.push({ raw: `Type ${w}`, word: w, at: i });
+    } else counted.push({ raw, word: w, at: i });
   });
-  return packaged ? cutAtContainer(counted, plain) : withGuessedContainer(counted.map((c) => c.raw));
-}
-
-/** The container a cut-off tail stands for: "der"/"einer" is a "Dose", "dem"/"einem" and "im" a "Glas". */
-const GUESSED: Record<string, string> = { der: "Dose", einer: "Dose", dem: "Glas", einem: "Glas" };
-
-/**
- * A line written before containers were kept ends in "Tomaten, aus der" (the container word fell away as a unit). It is read as the
- * container its article says, so it stays the same ingredient as the line written now ("aus der Dose") and a recipe can still be taken off it.
- */
-function withGuessedContainer(raws: string[]): string[] {
-  const at = raws.findIndex((r) => ["aus", "in", "im", "from"].includes(normalize(r)));
-  if (at < 0) return raws;
-  const rest = raws.slice(at + 1).map(normalize);
-  const guessed =
-    normalize(raws[at]) === "im" && !rest.length ? "Glas" : rest.length === 1 ? GUESSED[rest[0]] : undefined;
-  return guessed && rest.every((w) => ARTICLES.has(w)) ? [...raws, guessed] : raws;
-}
-
-const CONTAINERS = words(...CONTAINER_WORDS);
-/** The things sold packaged anyway, folded like the words they are compared with. */
-const PACKAGED = PACKAGED_WORDS.map(normalize);
-
-/** Does the noun of the name end in one of them, with a plural ending at most ("Gemüsebrühe", "Bratensoße", "Fonds"; "Stockfisch", "Fondant" do not)? */
-const isPackaged = (core: string[]): boolean =>
-  core.some((w) => PACKAGED.some((p) => ["", "n", "s", "e"].some((end) => w.endsWith(p + end))));
-
-/** Does the word at `i` stand right behind a preposition (and an article)? */
-const behindPreposition = (plain: string[], i: number): boolean =>
-  PREPOSITION.has(plain[i - 1] ?? "") || (ARTICLES.has(plain[i - 1] ?? "") && PREPOSITION.has(plain[i - 2] ?? ""));
-
-/**
- * "aus dem Glas", "from a jar" behind a thing that is sold packaged anyway (stock, sauce): a preposition with an article and nothing
- * more (or alone, when the container word fell away as a unit) says where it comes from, not what it is; it goes. "vom Rind" stays a kind.
- */
-function cutAtContainer(counted: { raw: string; at: number }[], plain: string[]): string[] {
-  const at = counted.findIndex(({ raw, at: i }, n) => {
-    if (!PREPOSITION.has(plainWords(raw).join(" "))) return false;
-    const rest = plain.slice(i + 1).filter((w) => w && !ARTICLES.has(w));
-    return n === counted.length - 1 || rest.every((w) => CONTAINERS.has(w) || UNIT_WORDS.has(w));
-  });
-  return (at >= 0 ? counted.slice(0, at) : counted).map((c) => c.raw);
+  return packaged ? cutAtContainer(counted, plain) : withGuessedContainer(counted, plain);
 }
 
 /**

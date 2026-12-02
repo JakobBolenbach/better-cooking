@@ -282,3 +282,6 @@ export const SORTS: [string, string[]][] = [
 
 /** A word without the plural and case endings `ingredientKey` cuts only off longer words ("hefe", but "trockenhef"). */
 export const tail = (w: string): string => w.replace(/(?:en|e|n)$/, "");
+
+/** A set of words folded like the matcher folds them (lower case, no umlauts). */
+export const foldedSet = (...list: string[]): Set<string> => new Set(list.map(normalize));
