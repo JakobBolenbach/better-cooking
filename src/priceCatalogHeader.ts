@@ -30,8 +30,12 @@ export interface DayRange {
 export interface CatalogHeader {
   /** The chain's slug ("penny", "aldi-nord"). */
   chain: string;
+  /** `chain`: the note is a note per chain (ADR 0012 D1); no format line: a note per store of the beta (D15). Exactly this word, in every note language. */
+  format?: "chain";
+  /** The representative market of the chain (D1) and its selling region (Penny); `nextRegion` is the region of next week when the chain moves the market. */
   market?: string;
   region?: string;
+  nextRegion?: string;
   /** The last fetch that worked: a day, or a day with the time ("2026-12-01T18:04"). */
   fetched?: string;
   /** The current offer week of the chain (Monday to Sunday unless the parser says otherwise) and the preview week the page also showed. */
@@ -50,9 +54,17 @@ export interface CatalogHeader {
   /** Addresses the rows came from (https only). */
   sources: string[];
   parser?: string;
-  /** Items remembered as not found at this store: the item key and the day it was looked for. */
+  /** Items remembered as not found at this chain: the item key and the day it was looked for. */
   misses: { key: string; day: string }[];
+  /** Markets that are no longer in the chain's market list, with the day that was found out (D14): the choice of the market skips them for 7 days. */
+  unlisted?: { id: string; day: string }[];
+  /** Paths of the old notes per store that the migration listed and could not remove (D15): they never block the chain's fetch. */
+  migratedLeft?: string[];
 }
+
+/** At most this many unlisted markets and left notes are kept. */
+export const MAX_UNLISTED = 20;
+export const MAX_LEFT = 50;
 
 // ---------------------------------------------------------------- front matter
 
@@ -119,6 +131,28 @@ export function readMiss(s: string): { key: string; day: string } | undefined {
   return key && day && key.length <= 60 && !hasControl(key) ? { key, day } : undefined;
 }
 
+/** An entry of `unlisted:`: "<market id> <YYYY-MM-DD>" (quoted or not). */
+export function readUnlisted(s: string): { id: string; day: string } | undefined {
+  const text = unquote(s);
+  const cut = text?.lastIndexOf(" ") ?? -1;
+  const id = text && readMarket(text.slice(0, cut));
+  const day = text && readDay(text.slice(cut + 1));
+  return id && day ? { id, day } : undefined;
+}
+
+/** An entry of `migrated-left:`: a JSON string, the path of a note as the vault names it. */
+export function readLeftPath(s: string): string | undefined {
+  if (!s.startsWith('"')) return undefined;
+  const path = unquote(s);
+  const ok =
+    path !== undefined &&
+    path.length <= 200 &&
+    /\.md$/i.test(path) &&
+    !hasControl(path) &&
+    !path.split("/").some((p) => p === ".." || p === ".");
+  return ok ? path : undefined;
+}
+
 const COUNT = /^\d{1,4}$/;
 const readCount = (s: string): number | undefined => (COUNT.test(s) ? Number(s) : undefined);
 
@@ -161,12 +195,15 @@ export function readHeader(fm: Fm): Parsed | null {
     return out.filter((x): x is T => x !== undefined);
   };
   const chain = opt("chain", readSlug);
+  const format = opt("format", (v) => (v === "chain" ? ("chain" as const) : undefined));
   const day = opt("attempt", readDay);
   const result = opt("result", readResult);
   const header: CatalogHeader = {
     chain: chain ?? "",
+    ...optional("format", format),
     ...optional("market", opt("market", readMarket)),
     ...optional("region", opt("region", readToken)),
+    ...optional("nextRegion", opt("next-region", readToken)),
     ...optional("fetched", opt("fetched", readStamp)),
     ...optional("week", opt("week", readRange)),
     ...optional("preview", opt("preview", readRange)),
@@ -179,6 +216,10 @@ export function readHeader(fm: Fm): Parsed | null {
     ...optional("parser", opt("parser", readParser)),
     misses: list("misses", readMiss, MAX_MISSES),
   };
+  const unlisted = list("unlisted", readUnlisted, MAX_UNLISTED);
+  const left = list("migrated-left", readLeftPath, MAX_LEFT);
+  if (unlisted.length) header.unlisted = unlisted;
+  if (left.length) header.migratedLeft = left;
   const offers = opt("offers", readCount);
   const regular = opt("regular", readCount);
   if (!ok || !chain || offers === undefined || regular === undefined || !!day !== !!result) return null;
@@ -193,9 +234,11 @@ export const range = (r: DayRange | undefined): string | undefined => {
 /** The front matter lines for a catalog and its two counts; a value that is not in its exact form is left out. */
 export function headerLines(h: CatalogHeader, counts: { offers: number; regular: number }): string[] {
   const out = [`better-cooking: ${MARKER}`, `chain: ${readSlug(h.chain) ?? "unknown"}`];
+  if (h.format === "chain") out.push("format: chain");
   const add = (k: string, v: string | number | undefined) => void (v !== undefined && out.push(`${k}: ${v}`));
   add("market", h.market && readMarket(h.market) ? yaml(h.market) : undefined);
   add("region", h.region && readToken(h.region) ? yaml(h.region) : undefined);
+  add("next-region", h.nextRegion && readToken(h.nextRegion) ? yaml(h.nextRegion) : undefined);
   add("fetched", h.fetched && readStamp(h.fetched));
   add("week", range(h.week));
   add("preview", range(h.preview));
@@ -223,6 +266,11 @@ export function headerLines(h: CatalogHeader, counts: { offers: number; regular:
     return ok;
   });
   if (misses.length) out.push("misses:", ...misses.slice(0, MAX_MISSES).map((m) => `  - ${yaml(`${m.key} ${m.day}`)}`));
+  // Both block lists are one key each (the reader rejects a repeated key): the entries of the old notes are JSON strings, a path may hold ": ".
+  const unlisted = (h.unlisted ?? []).filter((u) => readUnlisted(`${u.id} ${u.day}`)).slice(0, MAX_UNLISTED);
+  if (unlisted.length) out.push("unlisted:", ...unlisted.map((u) => `  - ${u.id} ${u.day}`));
+  const left = (h.migratedLeft ?? []).filter((p) => readLeftPath(JSON.stringify(p))).slice(0, MAX_LEFT);
+  if (left.length) out.push("migrated-left:", ...left.map((p) => `  - ${JSON.stringify(p)}`));
   out.push(`offers: ${counts.offers}`, `regular: ${counts.regular}`);
   return out;
 }

@@ -1,37 +1,37 @@
-// What the "Fetch prices" bar says before and between runs (issue #238, ADR 0012 "When"): which stores can be fetched, for which of them
+// What the "Fetch prices" bar says before and between runs (issue #238, ADR 0012 "When"): which chains can be fetched, for which of them
 // there is no usable note yet, whether the offers are from a past week ("Offers of 30.11.-06.12. · new week since Monday"), and which
 // stores a refusal has paused. Pure, no Obsidian. Tested in tests/fetchBar.test.ts.
 
-import { currentCatalog } from "./fetchMerge";
+import { chainTargets } from "./chainUse";
+import { currentCatalog, headersOf } from "./fetchMerge";
 import { largeStateOf } from "./fetchLarge";
-import { newWeekSince, offersFresh, pausedUntil, targetOf } from "./fetchPlan";
+import { newWeekSince, offersFresh, pausedUntil } from "./fetchPlan";
 import { locale, type Lang } from "./i18n";
 import { isCatalogText, parseCatalog, type DayRange } from "./priceCatalog";
-import { parseStoresNote } from "./storesNote";
 
 export interface BarModel {
-  /** Stores with a chain that a run can fetch (a market where one is needed). */
+  /** Chains in use that a run can fetch (a market where one is needed). */
   fetchable: number;
-  /** Stores with a `- Chain:` line, fetchable or not. */
+  /** Chains in use, fetchable or not. */
   withChain: number;
-  /** Fetchable stores that have no prices note (or one that is not ours). */
+  /** Fetchable chains that have no prices note (or one that is not ours). */
   missing: string[];
-  /** Fetchable stores whose prices note is ours but damaged (a fetch rewrites it). The plan says the same for them. */
+  /** Fetchable chains whose prices note is ours but damaged (a fetch rewrites it). The plan says the same for them. */
   damaged: string[];
-  /** The offers of a fetchable store are from a past week: that week, and the first day after it. */
+  /** The offers of a fetchable chain are from a past week: that week, and the first day after it. */
   stale?: { week: DayRange; since: string };
   /** Offers are not fresh but there is no week to name (a note with only an attempt). */
   staleNoWeek: boolean;
-  /** The stores of chains with one big download (Lidl's flyer): fetched only by their own button (src/fetchLarge.ts), so they are not in `fetchable`. */
+  /** The chains with one big download (Lidl's flyer): fetched only by their own button (src/fetchLarge.ts), so they are not in `fetchable`. */
   large?: LargeModel;
-  /** Stores a refusal or a changed page has paused (this market's note only), with the day until which nothing is tried automatically; the bar says so while the automatic fetch is on. */
+  /** Chains a refusal or a changed page has paused, with the day until which nothing is tried automatically; the bar says so while the automatic fetch is on. */
   paused: { name: string; until: string }[];
-  /** Fetchable stores whose market is not in the chain's list any more (the last attempt says `unlisted`): "Find stores" fixes it, a fetch cannot. */
+  /** Chains in use whose markets are all out of the chain's list (the `unlisted` entries of the note, for 7 days): "Find stores" fixes it, a fetch cannot. */
   unlisted: string[];
 }
 
 export interface LargeModel {
-  /** The stores' names, the approximate size for the line before the tap (MB; the question names the real one), the hosts. */
+  /** The chain's name, the approximate size for the line before the tap (MB; the question names the real one), the hosts. */
   names: string[];
   mb: number;
   hosts: string[];
@@ -45,21 +45,21 @@ export interface LargeModel {
   again: boolean;
   /** This week's flyer was read today and gave nothing usable: no button, a line says a new try is possible tomorrow. */
   today: boolean;
-  /** The one store the button, the question and the run are about (its id): the first one that is due, else the first one to read again. */
+  /** The one chain the button, the question and the run are about (its id): the one that is due, else the one to read again. */
   target?: string;
 }
 
-/** The bar's model for a Stores note and the texts of the prices notes (store id to text). */
+/** The bar's model for a Stores note and the texts of the chains' prices notes (chain id to text). */
 export function barModel(
   storesText: string,
   catalogs: Record<string, string | undefined>,
   today: string,
   bodyToday = true,
 ): BarModel {
-  const stores = parseStoresNote(storesText).stores.filter((s) => s.chain);
+  const targets = chainTargets(storesText, headersOf(catalogs), today);
   const model: BarModel = {
     fetchable: 0,
-    withChain: stores.length,
+    withChain: targets.length,
     missing: [],
     damaged: [],
     staleNoWeek: false,
@@ -68,10 +68,14 @@ export function barModel(
   };
   let dueId: string | undefined;
   let againId: string | undefined;
-  for (const s of stores) {
-    const t = targetOf(s);
-    if (t?.kind !== "ready") continue;
-    const text = catalogs[s.id];
+  for (const t of targets) {
+    if (t.status === "marketGone") {
+      // Every market of the chain is out of its list: "Find stores" fixes it, a fetch cannot. No reason for the red bar.
+      model.unlisted.push(t.name);
+      continue;
+    }
+    if (t.status !== "ready" || !t.chain) continue;
+    const text = catalogs[t.id];
     if (t.chain.large) {
       const big = (model.large ??= {
         names: [],
@@ -81,42 +85,36 @@ export function barModel(
         again: false,
         today: false,
       });
-      big.names.push(s.name);
-      const state = largeStateOf(text, t.chain, today, bodyToday);
+      big.names.push(t.name);
+      const state = largeStateOf(text, t.chain, today, bodyToday, t.market);
       if (state === "due") {
         big.due = true;
-        dueId ??= s.id;
+        dueId ??= t.id;
       } else if (state === "again") {
         big.again = true;
-        againId ??= s.id;
+        againId ??= t.id;
       } else if (state === "today") big.today = true;
       continue;
     }
     model.fetchable++;
     const read = text?.trim() ? parseCatalog(text) : undefined;
     if (!read?.ok) {
-      (text && read && isCatalogText(text) ? model.damaged : model.missing).push(s.name);
+      (text && read && isCatalogText(text) ? model.damaged : model.missing).push(t.name);
       continue;
     }
     const header = read.catalog.header;
-    // Not a stale or missing note, and only while it is the same market (a new search that chose another one clears it): the bar names the
-    // store and points to "Find stores"; it is no reason for the red bar, and the automatic fetch is paused for it.
-    if (header.attempt?.result === "unlisted" && (header.market ?? "") === (t.market?.id ?? "")) {
-      model.unlisted.push(s.name);
-      continue;
-    }
-    // The pause of the current market only (a note of another market is not this store's state).
+    // The pause of the current market only (a note of another market is not this chain's state).
     const until = pausedUntil(currentCatalog(text ?? "", t.chain, t.market)?.header, today);
-    if (until) model.paused.push({ name: s.name, until });
+    if (until) model.paused.push({ name: t.name, until });
     if (offersFresh(header, today)) continue;
     const since = newWeekSince(header, today);
     if (header.week && since) model.stale ??= { week: header.week, since };
     else if (!model.stale) model.staleNoWeek = true;
   }
-  // One button at most: a flyer that is due is read for all the stores (the ones read already are skipped), so "read again" and the line wait for it.
+  // One button at most: "read again" and the line wait for a flyer that is due.
   if (model.large?.due) model.large.again = model.large.today = false;
   else if (model.large?.again) model.large.today = false;
-  // The one button, the question and the run refer to one store: the one that is due, else the one to read again.
+  // The one button, the question and the run refer to one chain: the one that is due, else the one to read again.
   const target = model.large?.due ? dueId : model.large?.again ? againId : undefined;
   if (model.large && target) model.large.target = target;
   return model;

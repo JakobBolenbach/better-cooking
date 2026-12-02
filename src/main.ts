@@ -78,7 +78,6 @@ export default class BetterCookingPlugin extends Plugin {
     autoSwitch: localStore(this.app, LOCAL_KEYS.fetchAuto),
     autoTries: localStore(this.app, LOCAL_KEYS.fetchAutoTries),
     largeTries: localStore(this.app, LOCAL_KEYS.fetchLargeTries),
-    editStores: (edit) => this.stores.edit(edit),
     confirmedRegions: this.regions,
     gate: this.gate,
     mobile: Platform.isMobile,
@@ -90,7 +89,6 @@ export default class BetterCookingPlugin extends Plugin {
     noteLang: () => this.noteLang(),
     lists: this.lists,
     pin: (storesNote) => this.save({ storesNote }),
-    catalogs: this.priceCatalogs,
   });
   /** Loyalty cards note and card photos (ADR 0012). */
   cards = new CardsService({

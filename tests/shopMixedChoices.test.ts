@@ -42,7 +42,7 @@ const ROWS = [regular("Puderzucker Gross", "p1", 1.49, "500 g"), regular("Puderz
 
 function lines(stores: string, rows: RegularRow[] = ROWS) {
   const input = planInput("- [ ] 750 g Puderzucker\n", stores, {
-    catalogs: { aldi: formatCatalog(catalog(rows), "Aldi", "en") },
+    catalogs: { "aldi-nord": formatCatalog(catalog(rows), "Aldi", "en") },
     today: TODAY,
   });
   const req = { today: TODAY, mode: "atMost" as const };
@@ -89,7 +89,7 @@ describe("app-only prices in a mix", () => {
     };
     const c = { ...catalog([ROWS[0]]), offers: [small] };
     const input = planInput("- [ ] 750 g Puderzucker\n", STORES, {
-      catalogs: { aldi: formatCatalog(c, "Aldi", "en") },
+      catalogs: { "aldi-nord": formatCatalog(c, "Aldi", "en") },
       today: TODAY,
     });
     const req = { today: TODAY, mode: "atMost" as const };

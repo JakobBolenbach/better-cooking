@@ -119,8 +119,7 @@ export const TITLE: Record<NoteLang, (store: string) => string> = {
   de: (store) => `${store}: geholte Preise`,
 };
 
-/** The folder next to the Stores note that holds these notes (either language is read, the note language is written). */
-export const FOLDER_NAMES: Record<NoteLang, string> = { en: "Prices", de: "Preise" };
+export { FOLDER_NAMES } from "./priceFolder";
 
 export const MARKER = "fetched-prices";
 export const KINDS = ["regular", "earlier"] as const;

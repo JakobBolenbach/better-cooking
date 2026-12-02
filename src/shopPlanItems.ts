@@ -4,6 +4,8 @@
 
 import { atHomeFrom } from "./cookFromHome";
 import { fetchedRows, type StoreFetch } from "./fetchedRows";
+import { keyChoices, keyerOf } from "./chainKeys";
+import { chainPlanData } from "./chainPlanInput";
 import { parseProductChoices, type ProductChoice } from "./productChoices";
 import { isContainer, sizeOf, splitWithSize } from "./containerSize";
 import { ingredientKey } from "./ingredientKey";
@@ -124,15 +126,18 @@ function generalPrices(items: ShopItem[], named: { name: string; row: PriceRow }
  */
 export function planInput(listText: string, storesText: string, notes?: FetchedNotes): PlanInput {
   const note = parseStoresNote(storesText);
-  const { stores, prices } = plannerData(note);
+  const keyer = keyerOf(storesText);
+  const { stores, chains, prices, rowMap } = chainPlanData(note, keyer, storesText, plannerData(note));
   const items = shopItemsFromList(listText);
-  const choices = parseProductChoices(storesText);
+  const choices = keyChoices(parseProductChoices(storesText), keyer);
   const has = !!notes && Object.values(notes.catalogs).some((t) => t?.trim());
+  // The notes are the chains' (chain id to text); the planner knows its chain candidates by `candidateId`.
+  const catalogs = Object.fromEntries([...chains].map(([id, ref]) => [id, notes?.catalogs[ref.id]]));
   const found = has
     ? fetchedRows({
         items,
-        stores,
-        catalogs: notes.catalogs,
+        stores: stores.filter((s) => chains.has(s.id)),
+        catalogs,
         choices,
         hand: prices,
         today: notes.today,
@@ -141,9 +146,10 @@ export function planInput(listText: string, storesText: string, notes?: FetchedN
     : undefined;
   const gone = found?.superseded ?? new Set<PriceRow>();
   const part = found?.retagged ?? new Map<PriceRow, PriceRow[]>();
-  const named = note.prices.flatMap((e) =>
-    e.row && !gone.has(e.row) ? [{ name: e.fields.item.trim(), row: e.row }] : [],
-  );
+  const named = note.prices.flatMap((e) => {
+    const row = e.row && rowMap.get(e.row);
+    return row && !gone.has(row) ? [{ name: e.fields.item.trim(), row }] : [];
+  });
   const own = prices.flatMap((r) => part.get(r) ?? (gone.has(r) ? [] : [r]));
   return {
     items,

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { chainOf } from "../src/chains";
 import type { ChainOutcome, FetchedProduct } from "../src/chains/types";
-import { currentCatalog, mergeRun, worthWriting, type StoreRun } from "../src/fetchMerge";
+import { currentCatalog, mergeRun, worthWriting, type ChainRun } from "../src/fetchMerge";
 import { entryText } from "../src/fetchStatus";
 import { parseCatalog } from "../src/priceCatalog";
 import { formatCatalog } from "../src/priceCatalogWrite";
@@ -21,7 +21,7 @@ const offer = (i: number): FetchedProduct => ({
   from: WEEK.from,
   until: WEEK.until,
 });
-const run = (offers: ChainOutcome, today = "2026-12-02"): StoreRun => ({
+const run = (offers: ChainOutcome, today = "2026-12-02"): ChainRun => ({
   chain: lidl,
   market: MARKET,
   today,
@@ -34,7 +34,7 @@ const read = (text: string) => {
   if (!r.ok) throw new Error(r.problem);
   return r.catalog;
 };
-const write = (before: string, r: StoreRun) => formatCatalog(mergeRun(before, r).catalog, "Lidl", "en");
+const write = (before: string, r: ChainRun) => formatCatalog(mergeRun(before, r).catalog, "Lidl", "en");
 const fetched = (): ChainOutcome => ({
   status: "ok",
   products: Array.from({ length: 8 }, (_, i) => offer(i)),

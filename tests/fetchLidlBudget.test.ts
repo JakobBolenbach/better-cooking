@@ -10,7 +10,7 @@ import { summarizeRun } from "../src/fetchStatus";
 import { BINARY_MAX_RESPONSE_BYTES } from "../src/priceFetch";
 import { LIDL_ID, MARK, makeTimers, setup, STORES } from "./fetchLidlHarness";
 
-const NOTE = "Prices/Lidl Musterstadt.md";
+const NOTE = "Prices/Lidl.md";
 const LATER = new Date(2026, 11, 3, 9, 30);
 
 const pdf = (status = 200, bytes?: number): BinaryResponse => {
@@ -43,13 +43,13 @@ describe("the budget of the day for the flyer", () => {
 
   it("repeats a transfer that ended without a body once, names the second download in the question, and stops after the second", async () => {
     const r = setup({ download: () => Promise.reject(new Error("lost")) });
-    expect(r.fetcher.largeRepeat()).toBe(false);
+    expect(r.repeat()).toBe(false);
     await r.fetcher.run({ large: LIDL_ID });
     expect(r.downloads).toHaveLength(1);
-    expect(r.fetcher.largeRepeat()).toBe(true);
+    expect(r.repeat()).toBe(true);
     await r.fetcher.run({ large: LIDL_ID });
     expect(r.downloads).toHaveLength(2);
-    expect(r.fetcher.largeRepeat()).toBe(false);
+    expect(r.repeat()).toBe(false);
     await r.fetcher.run({ large: LIDL_ID });
     expect(r.downloads).toHaveLength(2);
     expect(line(r)).toMatch(/the connection was lost twice.*not asked again today/);
@@ -81,7 +81,7 @@ describe("the budget of the day for the flyer", () => {
     expect(r.downloads).toHaveLength(1);
     expect(line(r)).toMatch(/Lidl's server refused the download.*not asked again today/);
     expect(line(r, "de")).toContain("hat den Download abgelehnt");
-    expect(r.fetcher.largeRepeat()).toBe(false);
+    expect(r.repeat()).toBe(false);
   });
 
   it("never repeats a body over the size cap the same day, and says so", async () => {
@@ -99,9 +99,9 @@ describe("the budget of the day for the flyer", () => {
       [Object.keys(r.tries() as object)[0]]: { day: "2026-12-02", transfers: 1, ended: "none" },
     });
     const second = setup({ host: { largeTries: { load: () => r.tries(), save: () => undefined } } });
-    expect(second.fetcher.largeRepeat()).toBe(true);
+    expect(second.repeat()).toBe(true);
     second.setNow(LATER);
-    expect(second.fetcher.largeRepeat()).toBe(false);
+    expect(second.repeat()).toBe(false);
   });
 });
 
@@ -126,7 +126,7 @@ describe("a slow transfer and the late body", () => {
     await run;
     expect(r.reads).toHaveLength(1);
     expect(r.texts.get(NOTE)).toContain("flyer:");
-    expect(line(r)).toBe("Lidl Musterstadt: 6 offers ✓");
+    expect(line(r)).toBe("Lidl: 6 offers ✓");
   });
 
   it("ends the run 600 s after the request started, writes nothing, and discards a body that comes later; that body is the day's body", async () => {
@@ -169,7 +169,7 @@ describe("a slow transfer and the late body", () => {
     d.reject(new Error("lost"));
     await flush();
     await flush();
-    expect(r.fetcher.largeRepeat()).toBe(true);
+    expect(r.repeat()).toBe(true);
     await r.fetcher.run({ large: LIDL_ID });
     expect(r.downloads).toHaveLength(2);
     expect(r.texts.get(NOTE)).toContain("flyer:");
@@ -207,7 +207,7 @@ describe("the automatic fetch never touches Lidl", () => {
       await r.fetcher.auto();
       // the automatic try ran for the other store (it had something due) ...
       expect(r.asked.length).toBeGreaterThan(0);
-      expect(r.fetcher.state().entries?.map((e) => e.name)).toEqual(["Aldi"]);
+      expect(r.fetcher.state().entries?.map((e) => e.name)).toEqual(["Aldi Nord"]);
       // ... and never for Lidl
       expect(r.asked.some((u) => /leaflets|lidl/.test(u))).toBe(false);
       expect(r.downloads).toEqual([]);

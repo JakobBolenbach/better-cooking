@@ -115,15 +115,14 @@ describe("recipeAsData: one list of fields to unescape (#293)", () => {
     const s = schemaFromRecipe(back);
     expect([t.title, t.description, t.tips]).toEqual([s.title, s.description, s.tips]);
   });
-  it("a rename with a Prices line and backticks in the name keeps one tick escape and no live backtick in the link", () => {
+  it("a rename with a Prices line and backticks in the name keeps one tick escape, and the Prices line as it was", () => {
     const note = "# Stores\n\n## Lidl\n- Place: Berlin\n- Prices: [[Preise/Lidl]]\n";
     const name = "M `$=x` ";
     const out = applyStoresEdit(note, { kind: "saveStore", name, was: "Lidl" } as never, "en");
     const lines = out.split("\n");
     expect(lines).toContain("## M \\`$=x\\`");
     const prices = lines.find((l) => l.startsWith("- Prices:")) ?? "";
-    expect(prices).toBe("- Prices: [[Preise/M $=x]]");
-    expect(prices).not.toContain("`");
+    expect(prices).toBe("- Prices: [[Preise/Lidl]]");
     expect(parseStoresNote(out).stores[0].name).toBe("M `$=x`");
   });
 

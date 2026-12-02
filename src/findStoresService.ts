@@ -4,7 +4,7 @@
 // use"). It shares the request gate with the price fetch (src/requestGate.ts): never both at once. Nothing is stored: the results go to the page, and a market the user taps is written by the Stores note's edit. Tested in
 // tests/findStoresService.test.ts.
 
-import { chainGet } from "./fetchStoreRun";
+import { chainGet } from "./fetchChainRun";
 import { failedOf, foundOf, type ChainSearch, type FindQuery } from "./findStores";
 import type { ChainSource } from "./chains/types";
 import { todayIso } from "./parse";

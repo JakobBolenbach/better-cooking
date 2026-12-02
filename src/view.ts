@@ -220,7 +220,7 @@ export class BetterCookingView extends ItemView {
       this.plugin.stores.read(),
       this.plugin.cards.readText(),
     ]);
-    const catalogs = await this.plugin.priceCatalogs.readTexts(stores);
+    const catalogs = await this.plugin.priceCatalogs.readTexts();
     if (storesCurrent()) {
       this.stores = stores;
       this.catalogs = catalogs;

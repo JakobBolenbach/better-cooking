@@ -1,0 +1,135 @@
+// The chains in use and the market each is fetched for (issue #327, ADR 0012 D1, D8 and D14). Prices are per chain; a stop of the Stores note only
+// says where the user may shop. A chain is in use when it has a used stop: `Use` is `yes` (always, with or without coordinates), or `auto` (a row
+// with coordinates inside the radius when the note has a place, a row without coordinates when the migration made it from an old section);
+// `no` never. This is the fetching side of the candidate rule of D8; the plan decides on its own which chains are on the route.
+//
+// The representative market of a chain is the nearest used stop to the place coordinates that carries the chain's own market id (`ownId`: a
+// `hand:` or `osm:` id never counts, such stops serve only the route), skipping markets the chain's note lists as `unlisted` for 7 days (D14);
+// without place coordinates, or for stops without coordinates, the table order decides. A chain without markets (Aldi Nord, Aldi Süd) needs
+// none. All the markets that qualify are given in that order, so a market that turns out to be gone is followed by the next one in the same
+// run. Pure, no Obsidian, no network, no clock (today is passed in). Tested in tests/chainUse.test.ts.
+
+import { chainOf } from "./chains";
+import type { ChainSource, Market } from "./chains/types";
+import { addDays } from "./dates";
+import { linesOf } from "./noteSections";
+import type { CatalogHeader } from "./priceCatalog";
+import { distanceKm, type LatLng } from "./stopGeo";
+import { ownId, type Stop } from "./stops";
+import { planStops, type PlanStop } from "./stopsPlan";
+import { frontMatterOf, readPlace, type Place } from "./storesPlace";
+
+/** A market that is not in the chain's list is not tried again for this many days (ADR 0012 D14). */
+export const UNLISTED_DAYS = 7;
+
+/** Why a chain in use cannot be fetched, or that it can. */
+export type ChainStatus = "ready" | "unknown" | "noMarket" | "marketGone";
+
+export interface ChainTarget {
+  /** The chain's id (`penny`), or the slug of a chain that is not built (`rewe`). */
+  id: string;
+  /** The chain's display name: the name of the note and of the progress line. */
+  name: string;
+  /** Undefined for a chain that is not built: it stays "not available". */
+  chain?: ChainSource;
+  /** The used stops of the chain in note order. */
+  stops: Stop[];
+  status: ChainStatus;
+  /** The markets that qualify, the representative one first; empty for a chain without markets. */
+  candidates: Market[];
+  /** The representative market, null for a chain without markets. */
+  market: Market | null;
+}
+
+/** The place of the Stores note (its front matter, read from the text; the same keys the service writes). */
+export const placeOfText = (text: string): Place => readPlace(frontMatterOf(linesOf(text)));
+
+/** Is the stop used for the chain's prices: `yes`, or `auto` inside the radius (an `auto` row without coordinates stays used). */
+export function isUsed(stop: Stop, place?: Place): boolean {
+  if (stop.use === "no") return false;
+  if (stop.use === "yes" || stop.lat === undefined || stop.lng === undefined || !place?.coords) return true;
+  return distanceKm(place.coords, { lat: stop.lat, lng: stop.lng }) <= place.radius;
+}
+
+/** The chains of a list of stops that are in use, in the order of their first used stop. */
+export function groupUsed(stops: readonly PlanStop[], place?: Place): Map<string, { name: string; stops: Stop[] }> {
+  const out = new Map<string, { name: string; stops: Stop[] }>();
+  for (const { stop } of stops) {
+    if (!stop.chainId || !isUsed(stop, place)) continue;
+    const built = chainOf(stop.chainId) ?? chainOf(stop.chain);
+    const id = built?.id ?? stop.chainId;
+    const group = out.get(id) ?? { name: built?.name ?? (stop.chain || id), stops: [] };
+    group.stops.push(stop);
+    out.set(id, group);
+  }
+  return out;
+}
+
+/** The market an own-id stop stands for in a run; a region the note already holds for that very market is kept (Penny, Lidl), else the one of a store section of the beta. */
+function marketOf(stop: Stop, chain: ChainSource, header: CatalogHeader | undefined): Market {
+  const same = header?.market === stop.id;
+  return {
+    chain: chain.id,
+    id: stop.id ?? "",
+    label: stop.address || stop.name,
+    ...(same && header?.region
+      ? { region: header.region, ...(header.nextRegion ? { nextRegion: header.nextRegion } : {}) }
+      : stop.region
+        ? { region: stop.region, ...(stop.nextRegion ? { nextRegion: stop.nextRegion } : {}) }
+        : {}),
+    ...(stop.lat !== undefined && stop.lng !== undefined ? { lat: stop.lat, lon: stop.lng } : {}),
+  };
+}
+
+/** The markets the note lists as unlisted and whose 7 days have not passed (the market ids). */
+export function unlistedNow(header: CatalogHeader | undefined, today: string): Set<string> {
+  return new Set((header?.unlisted ?? []).filter((u) => addDays(u.day, UNLISTED_DAYS) > today).map((u) => u.id));
+}
+
+/** The used stops that carry the chain's own market id, nearest to home first (stops without coordinates after them, in note order). */
+export function marketStops(stops: readonly Stop[], chainId: string, home: LatLng | undefined): Stop[] {
+  const own = stops.filter((s) => ownId(s.id, chainId));
+  if (!home) return own;
+  const far = (s: Stop): number =>
+    s.lat !== undefined && s.lng !== undefined
+      ? distanceKm(home, { lat: s.lat, lng: s.lng })
+      : Number.POSITIVE_INFINITY;
+  // Array.prototype.sort is stable: equal distances (and all the stops without coordinates) keep the note order.
+  return [...own].sort((a, b) => far(a) - far(b));
+}
+
+/** The chain in use as a target for a run: see the head. `header` is the chain note's header (undefined: no note yet). */
+export function targetOf(
+  id: string,
+  group: { name: string; stops: Stop[] },
+  home: LatLng | undefined,
+  header: CatalogHeader | undefined,
+  today: string,
+  force: boolean,
+): ChainTarget {
+  const chain = chainOf(id);
+  const base = { id, name: chain?.name ?? group.name, ...(chain ? { chain } : {}), stops: group.stops };
+  if (!chain) return { ...base, status: "unknown", candidates: [], market: null };
+  if (!chain.needsMarket) return { ...base, status: "ready", candidates: [], market: null };
+  const own = marketStops(group.stops, chain.id, home);
+  if (!own.length) return { ...base, status: "noMarket", candidates: [], market: null };
+  const skip = force ? new Set<string>() : unlistedNow(header, today);
+  const candidates = own.filter((s) => !skip.has(s.id ?? "")).map((s) => marketOf(s, chain, header));
+  if (!candidates.length) return { ...base, status: "marketGone", candidates: [], market: null };
+  return { ...base, status: "ready", candidates, market: candidates[0] };
+}
+
+/**
+ * The chains of a Stores note that are in use, as targets, in the order of their first used stop. `headers` are the headers of the chain notes
+ * by chain id (what a note says about its market and its unlisted markets); `force` ("fetch again") ignores the unlisted markets.
+ */
+export function chainTargets(
+  storesText: string,
+  headers: Readonly<Record<string, CatalogHeader | undefined>>,
+  today: string,
+  force = false,
+): ChainTarget[] {
+  const place = placeOfText(storesText);
+  const used = groupUsed(planStops(storesText).stops, place);
+  return [...used].map(([id, group]) => targetOf(id, group, place.coords, headers[id], today, force));
+}

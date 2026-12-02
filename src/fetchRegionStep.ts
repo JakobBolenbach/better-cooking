@@ -1,26 +1,27 @@
-// The region step of a price fetch (issue #238, ADR 0012 "Markets"): before the offers of a Penny market are read, the market is looked up in
-// the chain's market list (src/fetchRegion.ts). Split out of src/fetchPricesService.ts; the service passes what it owns (the confirmations of
-// the session, the edit of the Stores note, the progress step and the write of a store's note). Tested through tests/fetchPricesService.test.ts.
+// The region step of a price fetch (issue #238, ADR 0012 "Markets", D1 and D14): before the offers of a Penny market are read, the market is
+// looked up in the chain's market list (src/fetchRegion.ts). The chain's markets that qualify are tried in order (src/chainUse.ts): one that is
+// not in the list is recorded as `unlisted` in the chain note and the next one is tried in the same run; only when none is left the chain is
+// skipped. The region of the market that is used is kept in the chain note's header (and so read by `regionTrusted`), not in the Stores note.
+// Split out of src/fetchPricesService.ts; the service passes what it owns (the confirmations of the session, the progress step and the write of
+// the chain's note). Tested through tests/fetchPricesService.test.ts.
 
 import type { ChainOutcome, ChainSource, Get, Market } from "./chains/types";
-import { currentCatalog, previousCatalog, type StoreRun } from "./fetchMerge";
-import { needsRegionCheck, pausedUntil } from "./fetchPlan";
+import type { ChainTarget } from "./chainUse";
+import { previousCatalog, type ChainRun } from "./fetchMerge";
+import { needsRegionCheck } from "./fetchPlan";
 import { checkRegion, regionTrusted } from "./fetchRegion";
 import { failedOutcome, type RunEntry } from "./fetchStatus";
-import { skipped, type RunContext } from "./fetchRunContext";
+import type { RunContext } from "./fetchRunContext";
 import type { RegionConfirmations } from "./regionConfirmed";
 import { OFFER_BUDGET_BYTES, type PriceGet } from "./priceFetch";
-import type { StoresEdit } from "./storesEdit";
-import type { StoreInfo } from "./storesNote";
 
 /** What the region step needs from the service. */
 export interface RegionDeps {
   confirmedRegions?: RegionConfirmations;
-  editStores?: (edit: StoresEdit) => Promise<unknown>;
-  /** Marks the store's progress step. */
+  /** Marks the chain's progress step. */
   step: (id: string, step: "offers") => void;
-  /** Writes the note of a store for a run and gives the line for the summary. */
-  commit: (store: StoreInfo, note: string, ctx: RunContext, run: StoreRun) => Promise<RunEntry>;
+  /** Writes the note of a chain for a run and gives the line for the summary. */
+  commit: (target: ChainTarget, note: string, run: ChainRun) => Promise<RunEntry>;
 }
 
 /** Does the market's region have to be read from the chain's list before offers are fetched? */
@@ -35,7 +36,7 @@ export function regionDue(
   return !regionTrusted(previousCatalog(note), market, today) && !confirmed?.has(market, today);
 }
 
-/** The market list of a chain, with a byte budget of its own, read once per run however many stores of the chain there are. */
+/** The market list of a chain, with a byte budget of its own, read once per run. */
 function listGet(chain: ChainSource, get: PriceGet, ctx: RunContext): Get {
   let own = ctx.listGets.get(chain.id);
   if (!own) {
@@ -54,76 +55,70 @@ function listGet(chain: ChainSource, get: PriceGet, ctx: RunContext): Get {
   return own;
 }
 
-type Checked = { market: Market | null } | { entry: RunEntry } | { failed: ChainOutcome } | { gone: true };
+/** What the chain's list said about one market: the market to use (with its region), that it is gone, or that the list could not be read. */
+type Checked = { market: Market } | { failed: ChainOutcome } | { gone: true };
 
 /**
- * The market to fetch for. A Penny region is accepted only from the market list (src/fetchRegion.ts); another region there is used and
- * written to the Stores note, and the market is remembered as confirmed for the week (also when the fetch fails afterwards). `gone`: the
- * market is not in the list: recorded as the attempt with the result `unlisted`, shown as "market not found in the chain's list any more" (remove the store, add a market with "Find stores"), and not looked
- * up again today (`entry`: the same, already recorded).
- * `failed`: the list was refused or could not be read, recorded like a failed fetch.
+ * One market looked up in the chain's list. A Penny region is accepted only from the market list (src/fetchRegion.ts); another region there is
+ * used (the chain note keeps it after the run) and the market is remembered as confirmed for the week (also when the fetch fails afterwards).
+ * `gone`: the market is not in the list. `failed`: the list was refused or could not be read, recorded like a failed fetch.
  */
-async function checkedMarket(
+async function checked(
   d: RegionDeps,
-  store: StoreInfo,
+  target: ChainTarget,
   chain: ChainSource,
-  market: Market | null,
+  market: Market,
   get: PriceGet,
   ctx: RunContext,
-  today: string,
 ): Promise<Checked> {
-  if (!market) return { market };
-  // Not in the list earlier today: the attempt is in the note, and the 4 MB list is not read again on every tap (only "Fetch again" does).
-  if (!ctx.force && d.confirmedRegions?.isGone(market, today)) return { entry: skipped(store.name, "marketGone") };
-  d.step(store.id, "offers");
+  d.step(target.id, "offers");
   try {
     const r = await checkRegion(chain, market, listGet(chain, get, ctx));
-    if (r.kind === "unknown") {
-      d.confirmedRegions?.markGone(market, today);
-      return { gone: true };
-    }
-    const fresh = r.market;
-    d.confirmedRegions?.mark(fresh, today);
-    if (r.kind === "changed" && fresh.region)
-      await d.editStores?.({
-        kind: "marketRegion",
-        name: store.name,
-        id: fresh.id,
-        region: fresh.region,
-        ...(fresh.nextRegion ? { nextRegion: fresh.nextRegion } : {}),
-      });
-    return { market: fresh };
+    if (r.kind === "unknown") return { gone: true };
+    return { market: r.market };
   } catch (e) {
     return { failed: failedOutcome(e, get.stats().urls) };
   }
 }
 
-/** Is the market's last attempt `unlisted` and its 7-day pause still on? */
-function unlistedPause(note: string, chain: ChainSource, market: Market, today: string): boolean {
-  const header = currentCatalog(note, chain, market)?.header;
-  return header?.attempt?.result === "unlisted" && !!pausedUntil(header, today);
-}
+/** The result of the region step: the market to fetch for (with the markets found gone and found again on the way), or the line of a chain that is not fetched. */
+export type RegionPick = { market: Market; unlisted: string[]; listed: string[] } | { entry: RunEntry };
 
-/** The region step before offers: the market to fetch for, or the line of a store that is not fetched (its attempt is recorded where it counts). */
+/**
+ * The region step before offers: tries the markets that qualify in order, until one is in the chain's list. A market that is gone is recorded
+ * (`unlisted`, the day) and the next is tried; a market the note listed as unlisted that is found again leaves the list (`listed`). When every
+ * market is gone the chain's note records that and the line says "market no longer listed, skipped"; a list that cannot be read is recorded
+ * like a failed fetch. The memory of the session (a market gone earlier today) is skipped without reading the list again; "Fetch again" ignores it.
+ */
 export async function regionStep(
   d: RegionDeps,
-  store: StoreInfo,
+  target: ChainTarget,
   note: string,
   ctx: RunContext,
-  at: { chain: ChainSource; market: Market | null; today: string; stamp: string },
+  at: { chain: ChainSource; today: string; stamp: string },
   get: PriceGet,
-): Promise<{ market: Market | null } | { entry: RunEntry }> {
-  // A tap that does not force skips a market that is not in the list while the pause of its `unlisted` attempt lasts: the list is read again
-  // only by "Fetch again" (or by the first try after the pause).
-  if (!ctx.force && at.market && unlistedPause(note, at.chain, at.market, at.today))
-    return { entry: skipped(store.name, "marketGone") };
-  const checked = await checkedMarket(d, store, at.chain, at.market, get, ctx, at.today);
-  if ("market" in checked || "entry" in checked) return checked;
-  const run: StoreRun = {
-    ...at,
-    wanted: [],
-    ...("gone" in checked ? { unlisted: true } : { offers: checked.failed }),
-  };
-  const entry = await d.commit(store, note, ctx, run);
-  return { entry: "gone" in checked && !entry.skipped ? { ...entry, skipped: "marketGone" } : entry };
+): Promise<RegionPick> {
+  const known = new Set((previousCatalog(note)?.header.unlisted ?? []).map((u) => u.id));
+  const gone: string[] = [];
+  for (const market of target.candidates) {
+    if (!ctx.force && d.confirmedRegions?.isGone(market, at.today)) {
+      gone.push(market.id);
+      continue;
+    }
+    const c = await checked(d, target, at.chain, market, get, ctx);
+    if ("gone" in c) {
+      d.confirmedRegions?.markGone(market, at.today);
+      gone.push(market.id);
+      continue;
+    }
+    if ("failed" in c) {
+      const run: ChainRun = { ...at, market, wanted: [], offers: c.failed, ...(gone.length ? { unlisted: gone } : {}) };
+      return { entry: await d.commit(target, note, run) };
+    }
+    d.confirmedRegions?.mark(c.market, at.today);
+    return { market: c.market, unlisted: gone, listed: known.has(market.id) ? [market.id] : [] };
+  }
+  const run: ChainRun = { ...at, market: target.candidates[0] ?? null, wanted: [], unlisted: gone, unlistedAll: true };
+  const entry = await d.commit(target, note, run);
+  return { entry: entry.skipped ? entry : { ...entry, skipped: "marketGone" } };
 }

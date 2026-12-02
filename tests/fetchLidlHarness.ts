@@ -7,15 +7,16 @@ import type { BinaryResponse, TextItem } from "../src/chains/types";
 import { normalWeek } from "./chains/aldiNordFixtures";
 import { header, sideTile } from "./chains/lidlFixtures";
 import { flyerJson, overview, WEEK1 } from "./chains/lidlFlyerFixtures";
-import { parseStoresNote } from "../src/storesNote";
+import { ledgerOver, repeatable } from "../src/largeBudget";
+import { todayIso } from "../src/parse";
 import { fakeVault } from "./vaultFake";
 
 export const FLYER_SLUG = "aktionsprospekt-30-11-2026-05-12-2026-reg901";
 export const NATIONAL_SLUG = "aktionsprospekt-30-11-2026-05-12-2026-nat001";
 export const STORES =
   "# Stores\n\n## Aldi\n- Chain: aldi-nord\n\n## Lidl Musterstadt\n- Chain: lidl\n- Market: DE90001 · Lidl, Beispielstr. 20, 12345 Musterstadt\n- Region: 901\n";
-/** The id of the Lidl store of `STORES`. */
-export const LIDL_ID = parseStoresNote(STORES).stores.find((s) => s.chain === "lidl")?.id ?? "";
+/** The id of the chain Lidl (the run, the question and the progress are per chain). */
+export const LIDL_ID = "lidl";
 export const TODAY = new Date(2026, 11, 2, 9, 30);
 export const MARK = 0x5a;
 /** A page with six fresh-produce tiles (a first fetch needs at least five rows). */
@@ -124,8 +125,7 @@ export function setup(
     ...opts.host,
   });
   fetcher.subscribe(() => {
-    for (const s of fetcher.state().stores)
-      if (s.name === "Lidl Musterstadt") states.push({ step: s.step, since: s.since });
+    for (const s of fetcher.state().stores) if (s.name === "Lidl") states.push({ step: s.step, since: s.since });
   });
   return {
     ...v,
@@ -138,6 +138,14 @@ export function setup(
     /** Moves the clock of the service (a later day, to read a flyer anew). */
     setNow: (d: Date) => void (now = d),
     tries: () => tries,
+    /** A transfer ended without a body today: the next download is the second of the day (read from the device's record, as the question does). */
+    repeat: (): boolean => {
+      const day = todayIso(now);
+      return repeatable(
+        ledgerOver(opts.host?.largeTries ?? { load: () => tries, save: (x) => void (tries = x) }, day).read(),
+        day,
+      );
+    },
   };
 }
 

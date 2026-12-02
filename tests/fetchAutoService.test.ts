@@ -21,14 +21,14 @@ vi.mock("obsidian", () => {
   }
   return { TFile, Notice, normalizePath: (p: string) => p, requestUrl: vi.fn() };
 });
-vi.mock("../src/fetchStoreRun", async (original) => {
-  const real = await original<typeof import("../src/fetchStoreRun")>();
-  return { ...real, runStore: vi.fn(real.runStore) };
+vi.mock("../src/fetchChainRun", async (original) => {
+  const real = await original<typeof import("../src/fetchChainRun")>();
+  return { ...real, runChain: vi.fn(real.runChain) };
 });
 
 import { summarizeRun } from "../src/fetchStatus";
 import { PriceFetcher, type FetchHost } from "../src/fetchPricesService";
-import { runStore } from "../src/fetchStoreRun";
+import { runChain } from "../src/fetchChainRun";
 import { parseCatalog } from "../src/priceCatalog";
 import { PriceCatalogs } from "../src/priceCatalogService";
 import { AUTO_REGULAR_BUDGET_BYTES, REGULAR_BUDGET_BYTES, type Transport } from "../src/priceFetch";
@@ -91,8 +91,8 @@ describe("auto()", () => {
     const r = setup();
     await r.fetcher.auto();
     expect(r.asked.some((u) => u.endsWith("/angebote.html"))).toBe(true);
-    expect(r.texts.get("Prices/Aldi.md")).toBeTruthy();
-    expect(r.fetcher.state().entries?.map((e) => e.name)).toEqual(["Aldi"]);
+    expect(r.texts.get("Prices/Aldi Nord.md")).toBeTruthy();
+    expect(r.fetcher.state().entries?.map((e) => e.name)).toEqual(["Aldi Nord"]);
   });
   it("at most one try per store and day, also when the note has not arrived: the device remembers", async () => {
     const r = setup();
@@ -102,7 +102,7 @@ describe("auto()", () => {
     await r.fetcher.auto();
     expect(r.asked.length).toBe(first);
     // the note is gone (an unreadable or not yet synced note), the device's try of today still holds
-    r.texts.delete("Prices/Aldi.md");
+    r.texts.delete("Prices/Aldi Nord.md");
     await r.fetcher.auto();
     expect(r.asked.length).toBe(first);
   });
@@ -136,7 +136,7 @@ describe("auto()", () => {
     await r.fetcher.auto();
     expect(r.asked).toEqual([]);
     expect(r.device.tries).toBeUndefined();
-    expect(r.texts.get("Prices/Aldi.md")).toBeUndefined();
+    expect(r.texts.get("Prices/Aldi Nord.md")).toBeUndefined();
   });
   it("after a refusal there is no automatic fetch for 7 days; the button still works", async () => {
     let refuse = true;
@@ -150,7 +150,7 @@ describe("auto()", () => {
       },
     });
     await r.fetcher.auto();
-    const note = parseCatalog(r.texts.get("Prices/Aldi.md")!);
+    const note = parseCatalog(r.texts.get("Prices/Aldi Nord.md")!);
     expect(note.ok && note.catalog.header.attempt?.result).toBe("blocked");
     refuse = false;
     for (const d of [9, 10, 14]) {
@@ -163,13 +163,13 @@ describe("auto()", () => {
     expect(asked.length).toBeGreaterThan(1);
     r.setDay(10);
     await r.fetcher.run();
-    expect(r.texts.get("Prices/Aldi.md")).toBeTruthy();
+    expect(r.texts.get("Prices/Aldi Nord.md")).toBeTruthy();
   });
   it("uses the smaller regular budget, the button the larger one", async () => {
     const shopping = "# List\n- [ ] Milch\n";
     const r = setup({ shopping });
     await r.fetcher.auto();
-    const opt = (n: number) => vi.mocked(runStore).mock.calls[n][4];
+    const opt = (n: number) => vi.mocked(runChain).mock.calls[n][4];
     expect(opt(0).regularBudget).toBe(AUTO_REGULAR_BUDGET_BYTES);
     await r.fetcher.run({ force: true });
     expect(opt(1).regularBudget ?? REGULAR_BUDGET_BYTES).toBe(REGULAR_BUDGET_BYTES);
@@ -186,27 +186,27 @@ describe("auto()", () => {
 describe("a tap while an automatic try reads the notes", () => {
   it("the tap goes first: the automatic try is dropped and the button's run happens (with the large budget)", async () => {
     const r = setup({ shopping: "# List\n- [ ] Milch\n" });
-    vi.mocked(runStore).mockClear();
+    vi.mocked(runChain).mockClear();
     const auto = r.fetcher.auto();
     const tap = r.fetcher.run({ force: true });
     await Promise.all([auto, tap]);
-    expect(vi.mocked(runStore).mock.calls).toHaveLength(1);
-    expect(vi.mocked(runStore).mock.calls[0][4].regularBudget).toBeUndefined();
+    expect(vi.mocked(runChain).mock.calls).toHaveLength(1);
+    expect(vi.mocked(runChain).mock.calls[0][4].regularBudget).toBeUndefined();
     expect(r.asked.filter((u) => u.endsWith("/angebote.html"))).toHaveLength(1);
     expect(r.fetcher.state().running).toBe(false);
-    expect(r.fetcher.state().entries?.map((e) => e.name)).toEqual(["Aldi"]);
+    expect(r.fetcher.state().entries?.map((e) => e.name)).toEqual(["Aldi Nord"]);
     // the dropped automatic try did not use up the day of this device
     expect(r.device.tries).toBeUndefined();
   });
   it("a second automatic try in that time returns at once and does not take the tap's place", async () => {
     const r = setup({ shopping: "# List\n- [ ] Milch\n" });
-    vi.mocked(runStore).mockClear();
+    vi.mocked(runChain).mockClear();
     const first = r.fetcher.auto();
     const second = r.fetcher.auto();
     const tap = r.fetcher.run({ force: true });
     await Promise.all([first, second, tap]);
-    expect(vi.mocked(runStore).mock.calls).toHaveLength(1);
-    expect(vi.mocked(runStore).mock.calls[0][4].regularBudget).toBeUndefined();
+    expect(vi.mocked(runChain).mock.calls).toHaveLength(1);
+    expect(vi.mocked(runChain).mock.calls[0][4].regularBudget).toBeUndefined();
     expect(r.fetcher.state().running).toBe(false);
   });
   it("two taps in that time start one run", async () => {
@@ -321,7 +321,7 @@ describe("a Penny market that is not in the chain's list any more", () => {
   it("is told as its own line, not as 'no market chosen yet'", async () => {
     const r = setup({ stores, transport: async () => ({ status: 200, text: LIST, headers: {}, bytes: LIST.length }) });
     await r.fetcher.run();
-    expect(summarizeRun(r.fetcher.state().entries!, "en")).toContain("market no longer listed, skipped");
+    expect(summarizeRun(r.fetcher.state().entries!, "en")).toContain("its markets are no longer listed, skipped");
   });
 });
 

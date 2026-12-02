@@ -1,13 +1,10 @@
-// The lines of a store section that the plugin owns (issue #238, ADR 0012): place, distance, and for a store with fetched prices chain, market,
-// region and the link to its prices note. Finding one in a section and setting, changing or removing it, with a new line placed after the
-// lines that come before it in this order. The form of a store sets and removes the `- Chain:` line through `setChain`. Pure, no Obsidian.
-// Used by src/storesEdit.ts. Tested in tests/storesEdit.test.ts.
+// The lines of a store section that the plugin owns (issue #238, ADR 0012): place and distance. A section of the beta may also hold chain, market,
+// region and prices-link lines; they are read (until the migration, src/migrateStores.ts) and never written any more (issue #327, ADR 0012 D1).
+// Finding one in a section and setting, changing or removing it, with a new line placed after the lines that come before it in this order.
+// Pure, no Obsidian. Used by src/storesEdit.ts. Tested in tests/storesEdit.test.ts.
 
-import type { NoteLang } from "./noteFormat";
 import { sectionEnd } from "./noteSections";
-import { FOLDER_NAMES } from "./priceCatalogCells";
-import { catalogLink } from "./priceCatalogNames";
-import { LABELS, readLabel } from "./storesCells";
+import { readLabel } from "./storesCells";
 import { fenced } from "./storesNote";
 
 export type OwnedKind = "place" | "distance" | "chain" | "market" | "region" | "nextRegion" | "prices";
@@ -38,20 +35,4 @@ export function setLine(lines: string[], start: number, kind: OwnedKind, text: s
     .map((k) => labelAt(lines, start, k))
     .filter((i) => i >= 0);
   lines.splice(Math.max(start, ...before) + 1, 0, text);
-}
-
-/**
- * Gives a store a chain (its slug) or takes it away (empty). Taking it away also removes the market and region lines, which mean nothing
- * without it; the prices note and its link stay. A chain that is set gets the `- Prices:` link to its note when it has none (`base` is the
- * name of the note).
- */
-export function setChain(lines: string[], start: number, slug: string, base: string, lang: NoteLang): void {
-  const label = (k: "chain" | "prices", value: string) => `- ${LABELS[lang][k]}: ${value}`;
-  if (!slug) {
-    for (const k of ["nextRegion", "region", "market", "chain"] as const) setLine(lines, start, k, undefined);
-    return;
-  }
-  setLine(lines, start, "chain", label("chain", slug));
-  if (labelAt(lines, start, "prices") < 0)
-    setLine(lines, start, "prices", label("prices", catalogLink(base, FOLDER_NAMES[lang])));
 }

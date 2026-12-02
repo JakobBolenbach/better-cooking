@@ -28,10 +28,6 @@ export const storesDe = {
   storeName: "Name",
   storePlace: "Ort",
   storePlaceHint: "Stadt, PLZ (bleibt in deiner Notiz)",
-  storeChain: "Kette",
-  storeChainNone: "Keine (Preise von Hand)",
-  storeChainHint:
-    "Bei einer Kette holt Better Cooking die Preise dieses Ladens. Aldi Nord und Aldi Süd brauchen keinen Markt; die anderen Ketten findest du mit „Läden finden“.",
   storeSave: "Speichern",
   storeCancel: "Abbrechen",
   storeRemove: "Laden entfernen",

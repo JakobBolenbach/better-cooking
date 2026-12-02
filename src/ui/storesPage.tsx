@@ -9,6 +9,7 @@ import { blankPrice, entryId, groupPrices } from "../storesView";
 import { language, locale, tr } from "../i18n";
 import type { PricesApi } from "../fetchProgress";
 import type { FindStoresApi } from "../findStoresService";
+import { planStops } from "../stopsPlan";
 import { FindStores } from "./findStores";
 import { FetchPricesBar } from "./fetchPricesBar";
 import { PageTitle } from "./pageTitle";
@@ -74,6 +75,7 @@ export function StoresPage(p: {
   conflict?: ComponentChildren;
 }) {
   const note = useMemo(() => parseStoresNote(p.text), [p.text]);
+  const stops = useMemo(() => planStops(p.text).stops.map((s) => s.stop), [p.text]);
   const today = todayIso();
   const groups = useMemo(() => groupPrices(note.prices, today, locale()), [note, today, language()]);
   const root = useRef<HTMLDivElement>(null);
@@ -100,6 +102,7 @@ export function StoresPage(p: {
         <FindStores
           finder={p.finder!}
           stores={note.stores}
+          stops={stops}
           onEdit={p.onEdit}
           onClose={() => ui.setForm(null)}
           prices={p.prices}

@@ -169,7 +169,7 @@ describe("a fetched pack of unknown size never takes a checked hand price away",
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 ${handRows.join("\n")}
 `,
-      { catalogs: { aldi: formatCatalog(cat(regulars), "Aldi", "en") }, today: "2026-12-02" },
+      { catalogs: { "aldi-nord": formatCatalog(cat(regulars), "Aldi", "en") }, today: "2026-12-02" },
     );
 
   it("keeps the hand row in sheets against a newer fetched 20 g pack, and the plan stays checked", () => {

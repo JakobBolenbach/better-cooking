@@ -34,7 +34,7 @@ describe("the size before the question", () => {
       expect(r.asked).toHaveLength(2);
       expect(r.downloads).toEqual([]);
       expect(r.reads).toEqual([]);
-      expect(r.texts.get("Prices/Lidl Musterstadt.md")).toBeUndefined();
+      expect(r.texts.get("Prices/Lidl.md")).toBeUndefined();
     }
   });
   it("a flyer JSON without fileSize is not offered and nothing is downloaded, not even by a run", async () => {

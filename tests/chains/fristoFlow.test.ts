@@ -110,7 +110,7 @@ describe("a Fristo run", () => {
   /** The plan lines of a one-item list over the note a run wrote. */
   async function planLines(item: string) {
     const { text } = await run(marketPage());
-    const i = planInput(`- [ ] ${item}\n`, STORES, { catalogs: { "fristo beispielhausen": text }, today: TODAY });
+    const i = planInput(`- [ ] ${item}\n`, STORES, { catalogs: { fristo: text }, today: TODAY });
     const req = { today: TODAY, mode: "atMost" as const, settings: { perStoreCost: 0 } };
     return planView(runPlan(i, req), i, req)?.stores.flatMap((s) => s.lines) ?? [];
   }

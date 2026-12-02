@@ -45,7 +45,10 @@ function priced(text: string, rows: RegularRow[]): (string | undefined)[] {
     offers: [],
     regular: rows,
   };
-  const input = planInput(text, STORES, { catalogs: { aldi: formatCatalog(catalog, "Aldi", "en") }, today: TODAY });
+  const input = planInput(text, STORES, {
+    catalogs: { "aldi-nord": formatCatalog(catalog, "Aldi", "en") },
+    today: TODAY,
+  });
   const plan = runPlan(input, { mode: "atMost", today: TODAY });
   const by = new Map((plan.best?.stores ?? []).flatMap((s) => s.items.map((l) => [l.key, l.product] as const)));
   return input.items.map((i) => by.get(i.key));

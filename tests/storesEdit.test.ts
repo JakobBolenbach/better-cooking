@@ -377,9 +377,9 @@ describe("stores with fetched prices", () => {
       expect(removed).toContain(kept);
     expect(removed).not.toContain("- Place: Köln");
   });
-  it("points the Prices link at the renamed store's note, keeping its folder", () => {
+  it("a rename leaves the lines of the beta as they are, the Prices link included (the notes are per chain now)", () => {
     const text = applyStoresEdit(FETCHED, { kind: "saveStore", name: "Penny Eigelstein", was: "Penny" }, "en");
-    expect(text).toContain("## Penny Eigelstein\n- Chain: penny\n- Prices: [[Preise/Penny Eigelstein]]");
+    expect(text).toContain("## Penny Eigelstein\n- Chain: penny\n- Prices: [[Preise/Penny]]");
     expect(text).toContain("- Prices: [[Preise/Aldi]]");
   });
   it("leaves the Prices link when the name stays", () => {
