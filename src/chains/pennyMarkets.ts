@@ -1,8 +1,9 @@
 // Penny, the market list (issue #238, ADR 0012 "Markets"): GET /.rest/market is one JSON array of all markets (about 4 MB, read on the user's "Find stores" and, to check a
 // store's region, before a fetch run that has offers due, once per run). A market gives its id (`wwIdent`) and its selling region (`sellingRegion`), which goes into the address of the
-// offers page. Only those fields and the address for the label are kept (no coordinates, opening hours, images). Pure. Tests: tests/chains/penny.test.ts.
+// offers page. Only those fields, the address for the label and the coordinates (`latitude`, `longitude`, strings of 5 decimals; for the radius search, ADR 0012 D5) are kept (no opening hours, images). Pure. Tests: tests/chains/penny.test.ts.
 
 import { asRecord, cleanText } from "./common";
+import { marketCoords } from "./marketCoords";
 import type { Market } from "./types";
 
 /** More entries than this in the list are not read (the real list has about 2100). */
@@ -36,12 +37,16 @@ export function parseMarkets(text: string): Market[] | null {
     const street = cleanText(m.streetWithHouseNumber, 60);
     const town = cleanText(m.city, 60);
     const place = [ZIP.test(zip) ? zip : "", town].filter(Boolean).join(" ");
+    const coords = marketCoords(m.latitude, m.longitude);
     out.push({
       chain: "penny",
       id,
       label: [name || "Penny", street, place].filter(Boolean).join(", "),
+      ...(name ? { name } : {}),
+      ...(street ? { street } : {}),
       ...(ZIP.test(zip) ? { zip } : {}),
       ...(town ? { town } : {}),
+      ...(coords ?? {}),
       region,
       ...(next && next !== region && REGION.test(next) ? { nextRegion: next } : {}),
     });

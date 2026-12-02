@@ -8,6 +8,7 @@ import { searchMarkets, type MarketQuery } from "../marketSearch";
 import { foldName } from "../shopPrices";
 import { FetchFailure, type Get, type Market, type MarketSearch } from "./types";
 import { asRecord, cleanText } from "./common";
+import { marketCoords } from "./marketCoords";
 import { ORIGIN, pageText, STORE_ID } from "./kauflandData";
 import { parseJson } from "../socialText";
 
@@ -110,7 +111,50 @@ export function parseStore(json: string, wantedId: string): Market | null {
   if (!zip || !town) return null;
   const street = pageText(s.sn, 60);
   const label = cleanText([name || "Kaufland", street, `${zip} ${town}`].filter(Boolean).join(", "), 160);
-  return { chain: "kaufland", id: wantedId, label, zip, town };
+  return {
+    chain: "kaufland",
+    id: wantedId,
+    label,
+    ...(name ? { name } : {}),
+    ...(street ? { street } : {}),
+    zip,
+    town,
+    ...(marketCoords(s.lat, s.lng) ?? {}),
+  };
+}
+
+/** The store pages of the sitemap (one request); a sitemap that is not readable or has no store page is a failure (`offline`: the site changed). */
+export async function listKauflandStores(get: Get): Promise<StoreSlug[]> {
+  const sitemap = await get(`${ORIGIN}${SITEMAP_PATH}`);
+  const stores = sitemap.status === 200 ? parseSitemap(sitemap.text) : [];
+  if (!stores.length)
+    throw new FetchFailure("offline", "Kaufland: the store list has no store pages.", `${ORIGIN}${SITEMAP_PATH}`);
+  return stores;
+}
+
+/**
+ * The stores of these store files, one request each (a missing file is skipped). A refusal, no connection or a timeout throws; a limit or a
+ * cancel ends the reading with what was read so far, and `cut` says so; `asked` are the files that were answered (found or missing).
+ */
+export async function readKauflandStores(
+  ids: readonly string[],
+  get: Get,
+): Promise<{ markets: Market[]; cut: boolean; asked: string[] }> {
+  const markets: Market[] = [];
+  const asked: string[] = [];
+  for (const id of ids) {
+    try {
+      const res = await get(`${ORIGIN}${storePath(id)}`);
+      asked.push(id);
+      const market = res.status === 200 ? parseStore(res.text, id) : null;
+      if (market) markets.push(market);
+    } catch (e) {
+      if (e instanceof FetchFailure && (e.kind === "limit" || e.kind === "cancelled"))
+        return { markets, cut: true, asked };
+      throw e;
+    }
+  }
+  return { markets, cut: false, asked };
 }
 
 /**
@@ -128,20 +172,7 @@ export async function findKauflandMarkets(query: MarketQuery, get: Get): Promise
     if (/\d/.test(query.zip ?? "")) throw new NeedsTown("Kaufland");
     return { markets: [] };
   }
-  const sitemap = await get(`${ORIGIN}${SITEMAP_PATH}`);
-  const stores = sitemap.status === 200 ? parseSitemap(sitemap.text) : [];
-  if (!stores.length)
-    throw new FetchFailure("offline", "Kaufland: the store list has no store pages.", `${ORIGIN}${SITEMAP_PATH}`);
-  const found: Market[] = [];
-  for (const c of candidatesFor(stores, query.town ?? "")) {
-    try {
-      const res = await get(`${ORIGIN}${storePath(c.id)}`);
-      const market = res.status === 200 ? parseStore(res.text, c.id) : null;
-      if (market) found.push(market);
-    } catch (e) {
-      if (e instanceof FetchFailure && (e.kind === "limit" || e.kind === "cancelled")) break;
-      throw e;
-    }
-  }
-  return searchMarkets(found, query);
+  const stores = await listKauflandStores(get);
+  const candidates = candidatesFor(stores, query.town ?? "").map((c) => c.id);
+  return searchMarkets((await readKauflandStores(candidates, get)).markets, query);
 }

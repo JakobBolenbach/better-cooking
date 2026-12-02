@@ -16,6 +16,7 @@ import { PriceCatalogs } from "./priceCatalogService";
 import { PriceFetcher } from "./fetchPricesService";
 import { StoreFinder } from "./findStoresService";
 import { RegionConfirmations } from "./regionConfirmed";
+import { RadiusSearcher } from "./radiusService";
 import { RequestGate } from "./requestGate";
 import { StoresNotes } from "./storesService";
 import { CardsService } from "./cardsService";
@@ -98,6 +99,8 @@ export default class BetterCookingPlugin extends Plugin {
     lists: this.lists,
     pin: (storesNote) => this.save({ storesNote }),
   });
+  /** The place and the radius search "Läden in der Nähe": geocoding and the stops table, started only by the user (ADR 0012 D3, D5; the page comes with the next change). */
+  radius = new RadiusSearcher({ version: this.manifest.version, gate: this.gate, stores: this.stores });
   /** Loyalty cards note and card photos (ADR 0012). */
   cards = new CardsService({
     app: this.app,

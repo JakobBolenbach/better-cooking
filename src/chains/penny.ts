@@ -42,7 +42,7 @@ export async function findPennyMarkets(query: { zip?: string; town?: string }, g
 }
 
 /** The whole downloaded list of markets; a list that cannot be read is a `PageChanged`. */
-async function loadMarketList(get: Get): Promise<Market[]> {
+export async function loadMarketList(get: Get): Promise<Market[]> {
   const res = await get(`${ORIGIN}${MARKET_PATH}`);
   const list = res.status === 200 ? parseMarkets(res.text) : null;
   if (!list) throw new PageChanged("Penny: the list of stores could not be read.");

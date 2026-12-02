@@ -1,6 +1,6 @@
 // Lidl, find stores (issue #238, ADR 0012 "Markets"): the store sitemap lists the towns (`/s/de-DE/filialen/<town>/`), a town's page names the
 // build id of its payload, and the payload holds the town's stores and the nearby ones with their offer region (lidlPayload.ts). The sitemap
-// carries no postcodes, so a search needs the town (a postcode alone throws `NeedsTown` and sends nothing). A search reads the sitemap (54 KB) and
+// carries no postcodes, so a search needs the town (a postcode alone throws `NeedsTown` and sends nothing). A search reads the sitemap (855 KB) and
 // two files per candidate town, at most three towns. What is sent is the town's slug in an address; the postcode never leaves the device.
 // Pure parsers, the fetch is the injected `get`. Tests: tests/chains/lidlMarkets.test.ts.
 
@@ -60,7 +60,7 @@ export function townCandidates(slugs: string[], town: string): string[] {
 }
 
 /** One town: its page, then its payload. Null for a town page that is gone (404); a page without a build id or a payload that is not one is a `PageChanged`. */
-async function readTown(slug: string, get: Get): Promise<Market[] | null> {
+export async function readLidlTown(slug: string, get: Get): Promise<Market[] | null> {
   const page = await get(`${ORIGIN}${townPath(slug)}`);
   if (page.status !== 200) return null;
   const build = buildOf(page.text);
@@ -69,6 +69,14 @@ async function readTown(slug: string, get: Get): Promise<Market[] | null> {
   const stores = data.status === 200 ? parsePayload(data.text) : null;
   if (!stores) throw new PageChanged("Lidl: the store data of a town could not be read.");
   return stores;
+}
+
+/** The town slugs of the store sitemap (one request); a sitemap without a town page is a `PageChanged`. */
+export async function listLidlTowns(get: Get): Promise<string[]> {
+  const sitemap = await get(`${ORIGIN}${SITEMAP_PATH}`);
+  const slugs = sitemap.status === 200 ? parseSitemap(sitemap.text) : [];
+  if (!slugs.length) throw new PageChanged("Lidl: the list of towns has no town page.");
+  return slugs;
 }
 
 /**
@@ -82,13 +90,11 @@ export async function findLidlMarkets(query: MarketQuery, get: Get): Promise<Mar
     if (/\d/.test(query.zip ?? "")) throw new NeedsTown("Lidl");
     return { markets: [] };
   }
-  const sitemap = await get(`${ORIGIN}${SITEMAP_PATH}`);
-  const slugs = sitemap.status === 200 ? parseSitemap(sitemap.text) : [];
-  if (!slugs.length) throw new PageChanged("Lidl: the list of towns has no town page.");
+  const slugs = await listLidlTowns(get);
   const found = new Map<string, Market>();
   for (const slug of townCandidates(slugs, town)) {
     try {
-      for (const m of (await readTown(slug, get)) ?? []) if (!found.has(m.id)) found.set(m.id, m);
+      for (const m of (await readLidlTown(slug, get)) ?? []) if (!found.has(m.id)) found.set(m.id, m);
     } catch (e) {
       if (e instanceof FetchFailure && (e.kind === "limit" || e.kind === "cancelled")) break;
       throw e;

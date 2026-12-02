@@ -30,6 +30,7 @@ import {
   REGULAR_BUDGET_BYTES,
   createPriceGet,
   type BinaryTransport,
+  type Clock,
   type PriceGet,
   type Transport,
 } from "./priceFetch";
@@ -98,6 +99,7 @@ export const chainGet = (
   transport?: Transport,
   pace?: HostPace,
   binaryTransport?: BinaryTransport,
+  clock?: Clock,
 ): PriceGet =>
   createPriceGet(
     { hosts: chain.hosts, maxBytes: OFFER_BUDGET_BYTES },
@@ -105,6 +107,7 @@ export const chainGet = (
       ...(transport ? { transport } : {}),
       ...(pace ? { pace } : {}),
       ...(binaryTransport ? { binaryTransport } : {}),
+      ...(clock ? { clock } : {}),
     },
   );
 

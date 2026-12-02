@@ -3,12 +3,13 @@
 // '<phone>','<hours>','/angebote-maerkte/marktfinder/marktdetail/achern-.../',pathToPinIcon,],...]`: longitude, latitude, name, number, route
 // link, street, postcode, town, phone, hours, market page, icon. It is JavaScript, not JSON (single quotes, a trailing comma, a bare name), so
 // it is cut apart by a small scanner that only knows arrays, quoted strings and bare words; nothing is evaluated. Kept: name, number, street,
-// postcode, town, market page, and the coordinates when they lie in Germany. The coordinates of the page's own schema.org data are wrong
+// postcode, town, market page, and the coordinates when they lie in Germany (`marketCoords`). The coordinates of the page's own schema.org data are wrong
 // (a market in Baden shows a place in Bavaria); the ones in this list are the map's own. Phone, hours and route link are dropped. Pure.
 // Tests: tests/chains/fristo.test.ts.
 
 import { searchMarkets } from "../marketSearch";
 import { cleanText } from "./common";
+import { marketCoords } from "./marketCoords";
 import { MARKET_LIST_PATH, marketIdOf, ORIGIN } from "./fristoData";
 import { PageChanged, type Get, type Market, type MarketSearch } from "./types";
 
@@ -16,9 +17,6 @@ const MAX_MARKETS = 1500;
 const MAX_SCAN = 3_000_000;
 const ZIP = /^\d{5}$/;
 const START = "marketslist=[[";
-
-/** Germany's box; a market outside it keeps its place in the list but has no coordinates. */
-const inGermany = (lat: number, lon: number): boolean => lat >= 47 && lat <= 55.2 && lon >= 5.8 && lon <= 15.2;
 
 const ESCAPES: Record<string, string> = { n: " ", t: " ", r: " ", b: " ", f: " " };
 
@@ -95,8 +93,7 @@ export function parseFristoMarkets(html: string): Market[] | null {
     const town = cleanText(r[7], 60);
     const name = cleanText(r[2], 60);
     const street = cleanText(r[5], 60);
-    const lon = Number(r[0]);
-    const lat = Number(r[1]);
+    const coords = marketCoords(r[1], r[0]);
     out.push({
       chain: "fristo",
       id,
@@ -105,17 +102,24 @@ export function parseFristoMarkets(html: string): Market[] | null {
         .join(", "),
       ...(ZIP.test(zip) ? { zip } : {}),
       ...(town ? { town } : {}),
-      ...(inGermany(lat, lon) ? { lat: Math.round(lat * 1e5) / 1e5, lon: Math.round(lon * 1e5) / 1e5 } : {}),
+      ...(name ? { name } : {}),
+      ...(street ? { street } : {}),
+      ...(coords ?? {}),
     });
   }
   return out.length ? out : null;
 }
 
-/** Markets near a postcode or town. Only the downloaded list is searched; a list that cannot be read is a `PageChanged`. */
-export async function findFristoMarkets(query: { zip?: string; town?: string }, get: Get): Promise<MarketSearch> {
-  if (!query.zip?.trim() && !query.town?.trim()) return { markets: [] };
+/** The whole list of markets (one request, with coordinates); a list that cannot be read is a `PageChanged`. */
+export async function listFristoMarkets(get: Get): Promise<Market[]> {
   const res = await get(`${ORIGIN}${MARKET_LIST_PATH}`);
   const list = res.status === 200 ? parseFristoMarkets(res.text) : null;
   if (!list) throw new PageChanged("Fristo: the list of markets could not be read.");
-  return searchMarkets(list, query);
+  return list;
+}
+
+/** Markets near a postcode or town. Only the downloaded list is searched; a list that cannot be read is a `PageChanged`. */
+export async function findFristoMarkets(query: { zip?: string; town?: string }, get: Get): Promise<MarketSearch> {
+  if (!query.zip?.trim() && !query.town?.trim()) return { markets: [] };
+  return searchMarkets(await listFristoMarkets(get), query);
 }

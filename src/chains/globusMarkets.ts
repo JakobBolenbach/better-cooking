@@ -66,21 +66,31 @@ export function joinStores(listed: ListedStore[], codes: Map<string, string>): M
     }
     if (!code) continue;
     const label = [s.name, s.street, `${s.zip} ${s.town}`].filter(Boolean).join(", ");
-    out.push({ chain: "globus", id: `${code}/${s.slug}`, label, zip: s.zip, town: s.town });
+    out.push({
+      chain: "globus",
+      id: `${code}/${s.slug}`,
+      label,
+      name: s.name,
+      ...(s.street ? { street: s.street } : {}),
+      zip: s.zip,
+      town: s.town,
+    });
   }
   return out;
 }
 
-/**
- * Two requests: the flyer codes and the store list; the shared search (src/marketSearch.ts) picks at most ten. A page that is not there or
- * has no stores (the layout changed) throws `PageChanged`; only a query that fits no store gives an empty list.
- */
-export async function findGlobusMarkets(query: { zip?: string; town?: string }, get: Get): Promise<MarketSearch> {
+/** Two requests: the flyer codes and the store list, joined; a page that is not there or has no stores (the layout changed) throws `PageChanged`. */
+export async function listGlobusMarkets(get: Get): Promise<Market[]> {
   const codes = await get(`${ORIGIN_WWW}${MARKETS_PAGE}`);
   const found = codes.status === 200 ? parseCodes(codes.text) : new Map<string, string>();
   if (!found.size) throw new PageChanged("Globus: the store page has no flyer codes.");
   const list = await get(`${ORIGIN_PRODUKTE}${MARKET_LIST_PAGE}`);
   const stores = list.status === 200 ? parseStoreList(list.text) : [];
   if (!stores.length) throw new PageChanged("Globus: the store list has no stores.");
-  return searchMarkets(joinStores(stores, found), query);
+  return joinStores(stores, found);
+}
+
+/** The stores that fit the query: the whole list through the shared search (src/marketSearch.ts), which picks at most ten. */
+export async function findGlobusMarkets(query: { zip?: string; town?: string }, get: Get): Promise<MarketSearch> {
+  return searchMarkets(await listGlobusMarkets(get), query);
 }
