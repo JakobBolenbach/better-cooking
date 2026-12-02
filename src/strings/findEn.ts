@@ -18,9 +18,11 @@ export const findEn: Record<keyof typeof findDe, string> = {
   findNeedQuery: "Enter a postcode or a town.",
   findNeedChain: "Tick at least one chain.",
   findAldiNote:
-    "No branch needed. One entry for every branch of the chain; prices can differ a little from branch to branch.",
-  findAldiNordHidden: "Aldi Nord has no stores here, Aldi Süd serves this area.",
-  findAldiSuedHidden: "This is the area of Aldi Nord, so Aldi Süd is not offered here.",
+    "No store needed. One entry for every store of the chain; prices can differ a little from store to store.",
+  findAldiNordHidden:
+    "Aldi Nord probably has no stores here, Aldi Süd serves this area. You can still add the chain with “Add store”.",
+  findAldiSuedHidden:
+    "This is probably the area of Aldi Nord, so Aldi Süd is not offered. You can still add the chain with “Add store”.",
   findAdd: "Add",
   findAddLabel: "Add {label}",
   findAdded: "added",

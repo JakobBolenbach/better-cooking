@@ -156,7 +156,7 @@ describe("Find stores", () => {
     for (const n of ["Penny", "Kaufland", "Globus"]) await tick(n);
     await submit();
     expect(asked).toEqual([]);
-    expect(g.root.textContent).toContain("No branch needed.");
+    expect(g.root.textContent).toContain("No store needed.");
     await add("Add Aldi Süd");
     expect(text).toContain("## Aldi Süd\n- Chain: aldi-sued\n- Prices: [[Prices/Aldi Süd]]");
   });
@@ -168,7 +168,7 @@ describe("Find stores", () => {
     await submit();
     expect(g.root.querySelector('[aria-label="Add Aldi Süd"]')).not.toBeNull();
     expect(g.root.querySelector('[aria-label="Add Aldi Nord"]')).toBeNull();
-    expect(g.root.textContent).toContain("Aldi Nord has no stores here, Aldi Süd serves this area.");
+    expect(g.root.textContent).toContain("Aldi Nord probably has no stores here, Aldi Süd serves this area.");
   });
   it("offers Aldi Nord and hides Aldi Süd inside the region of Aldi Nord", async () => {
     await mount("# Stores\n");
@@ -178,7 +178,16 @@ describe("Find stores", () => {
     await submit();
     expect(g.root.querySelector('[aria-label="Add Aldi Nord"]')).not.toBeNull();
     expect(g.root.querySelector('[aria-label="Add Aldi Süd"]')).toBeNull();
-    expect(g.root.textContent).toContain("area of Aldi Nord");
+    expect(g.root.textContent).toContain("probably the area of Aldi Nord");
+  });
+  it("offers both Aldi chains where the postcode is not sure (Fulda)", async () => {
+    await mount("# Stores\n");
+    await g.click("Find stores");
+    for (const n of ["Penny", "Kaufland", "Globus"]) await tick(n);
+    await input("36037 Fulda");
+    await submit();
+    expect(g.root.querySelector('[aria-label="Add Aldi Süd"]')).not.toBeNull();
+    expect(g.root.querySelector('[aria-label="Add Aldi Nord"]')).not.toBeNull();
   });
   it("offers both Aldi chains for a town without a postcode", async () => {
     await mount("# Stores\n");

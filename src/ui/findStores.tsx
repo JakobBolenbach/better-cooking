@@ -1,7 +1,8 @@
 // "Find stores" on the page "Stores & prices" (issue #238, ADR 0012 "Markets"): the user types a postcode or a town, ticks the chains (all
 // by default) and taps "Search"; only then is anything asked, only the ticked chains, one after the other, with a cancel. Each chain's result
-// lists at most ten markets to add by a tap (or says why there is none); Aldi Nord needs no market and is one national entry. An added
-// store is written to the Stores note (src/storesFound.ts) and the page offers to fetch its prices at once. Part of the UI from
+// lists at most ten markets to add by a tap (or says why there is none); Aldi Nord and Aldi Süd need no market and are one entry each (one
+// of them is left out only where the postcode makes it unlikely, src/chains/aldiRegion.ts). An added store is written to the Stores note
+// (src/storesFound.ts) and the page offers to fetch its prices at once. Part of the UI from
 // src/ui/storesSections.tsx (Preact). The logic is src/findStores.ts, the search src/findStoresService.ts.
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
@@ -28,7 +29,7 @@ const WHY: Record<Exclude<SearchStatus, "found">, Key> = {
   cancelled: "findCancelled",
 };
 
-/** The sentence for a chain the postcode rules out (Aldi Nord outside its region, Aldi Süd inside it). */
+/** The sentence for a chain the postcode makes unlikely (Aldi Nord in Aldi Süd's area, Aldi Süd in Aldi Nord's). */
 const HIDDEN: Record<AldiHidden, Key> = { nordNoStores: "findAldiNordHidden", suedNordRegion: "findAldiSuedHidden" };
 
 function AddRow(p: { label: string; added: boolean; busy: boolean; onAdd: () => void }) {
