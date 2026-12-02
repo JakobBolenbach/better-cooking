@@ -170,3 +170,114 @@ describe("page Shopping plan, nothing to compare", () => {
     expect(ui.picked).toEqual(["aldi"]);
   });
 });
+
+describe("page Shopping plan, fetched prices", () => {
+  const note = (rows: string[], extra = "") =>
+    [
+      "---",
+      "better-cooking: fetched-prices",
+      "chain: aldi-nord",
+      "offers: 0",
+      `regular: ${rows.length}`,
+      "---",
+      "# Aldi: fetched prices",
+      "",
+      "## Offers",
+      "",
+      "| Product | Price | From | Until | Id |",
+      "| --- | --- | --- | --- | --- |",
+      "",
+      "## Regular prices",
+      "",
+      "| Product | Price | Amount | Seen | Kind | Id |",
+      "| --- | --- | --- | --- | --- | --- |",
+      ...rows,
+      extra,
+    ].join("\n");
+  const CATALOG = note([
+    "| Vollmilch 3,5% | 0.95 | 1 l | 2026-12-01 | regular | m1 |",
+    "| Weizenmehl Type 405 | 0.89 | 1 kg | 2026-12-01 | earlier | f1 |",
+  ]).replace("| earlier | f1 |", "| regular | f1 |");
+  const NO_PRICES = "# Stores\n\n## Aldi\n- Chain: aldi-nord\n\n## Lidl\n- Place: Köln\n";
+
+  const mountFetched = (stores: string, catalogs: Record<string, string>) => {
+    const onEdit = vi.fn(async () => "written");
+    const Page = () =>
+      h(ShopPlanPage, {
+        shopping: LIST,
+        stores,
+        catalogs,
+        onEdit,
+        settings: { ...DEFAULTS, shopStoreCost: 0, shopKmCost: 0 },
+        ui: useShopPlanUi(),
+        onStores: () => undefined,
+        onBack: () => undefined,
+      });
+    void act(() => render(h(Page, {}), g.root));
+    return onEdit;
+  };
+  const button = (label: string) =>
+    [...g.root.querySelectorAll<HTMLElement>(".rz-sp-wahlzeile button")].find((b) => b.textContent === label);
+
+  it("plans from a fetched note alone, names the product and says for how many items prices are known", () => {
+    mountFetched(NO_PRICES, { aldi: CATALOG });
+    expect(text()).toContain("Buy at Aldi");
+    expect(g.root.querySelector(".rz-sp-produkt")?.textContent).toBe("Vollmilch 3,5%");
+    expect(text()).toContain("Prices known for 2 of 3 items");
+    expect(text()).toContain("Kaviar: no price yet");
+  });
+
+  it("writes 'Not this product' and 'Always this one' to the Stores note", async () => {
+    const onEdit = mountFetched(NO_PRICES, { aldi: CATALOG });
+    await click(button("Not this product"));
+    expect(onEdit).toHaveBeenLastCalledWith({
+      kind: "choice",
+      edit: { kind: "set", item: "Milch", store: "Aldi", product: "Vollmilch 3,5%", choice: "no" },
+    });
+    await click(button("Always this one"));
+    expect(onEdit).toHaveBeenLastCalledWith({
+      kind: "choice",
+      edit: { kind: "set", item: "Milch", store: "Aldi", product: "Vollmilch 3,5%", choice: "yes" },
+    });
+  });
+
+  it("offers to take a 'Not this product' back, with the product named", async () => {
+    const onEdit = mountFetched(NO_PRICES, { aldi: CATALOG });
+    expect(g.root.querySelector(".rz-plan-rueckgaengig")).toBeNull();
+    await click(button("Not this product"));
+    const bar = g.root.querySelector<HTMLElement>(".rz-plan-rueckgaengig");
+    expect(bar?.textContent).toContain("Vollmilch 3,5%");
+    await click(bar?.querySelector<HTMLElement>("button"));
+    expect(onEdit).toHaveBeenLastCalledWith({
+      kind: "choice",
+      edit: { kind: "remove", item: "Milch", store: "Aldi", product: "Vollmilch 3,5%" },
+    });
+    expect(g.root.querySelector(".rz-plan-rueckgaengig")).toBeNull();
+  });
+
+  it("shows a choice of the user as set and takes it back on a tap", async () => {
+    const choices =
+      "\n## Product choices\n\n| Item | Store | Product | Choice |\n| --- | --- | --- | --- |\n| Milch | Aldi | Vollmilch 3,5% | yes |\n";
+    const onEdit = mountFetched(NO_PRICES + choices, { aldi: CATALOG });
+    const set = [...g.root.querySelectorAll<HTMLElement>(".rz-sp-wahlzeile button")].find(
+      (b) => b.getAttribute("aria-pressed") === "true",
+    );
+    expect(set?.textContent).toContain("your choice");
+    await click(set);
+    expect(onEdit).toHaveBeenLastCalledWith({
+      kind: "choice",
+      edit: { kind: "remove", item: "Milch", store: "Aldi", product: "Vollmilch 3,5%" },
+    });
+  });
+
+  it("says a note is damaged, and has no product lines from it", () => {
+    mountFetched(NO_PRICES, { aldi: CATALOG.replace("regular: 2", "regular: 9") });
+    expect(text()).toContain("Prices for Aldi are damaged, they are replaced at the next fetch.");
+    expect(g.root.querySelector(".rz-sp-produkt")).toBeNull();
+  });
+
+  it("looks as before without a fetched note: no product line, no actions, no coverage line", () => {
+    mount(LIST, STORES);
+    expect(g.root.querySelector(".rz-sp-produkt, .rz-sp-wahlzeile, .rz-sp-bekannt")).toBeNull();
+  });
+});

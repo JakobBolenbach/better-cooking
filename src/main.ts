@@ -11,6 +11,7 @@ import { SettingsViews } from "./settingsViews";
 import { resolveLanguage, resolveNoteLang, setLanguage, language, tr, type Lang } from "./i18n";
 import { makeNoteFormat, ownFieldNames, type NoteFormat, type NoteLang } from "./noteFormat";
 import { ListNotes } from "./listNotes";
+import { PriceCatalogs } from "./priceCatalogService";
 import { StoresNotes } from "./storesService";
 import { CardsService } from "./cardsService";
 import { Refetcher } from "./refetchService";
@@ -58,11 +59,14 @@ import { localStore } from "./localStore";
 export default class BetterCookingPlugin extends Plugin {
   /** Shopping list and meal plan notes. */
   lists = new ListNotes(this);
+  /** The fetched-prices notes of the stores (ADR 0012, src/priceCatalogService.ts). */
+  priceCatalogs = new PriceCatalogs({ app: this.app, noteLang: () => this.noteLang(), lists: this.lists });
   stores = new StoresNotes({
     app: this.app,
     noteLang: () => this.noteLang(),
     lists: this.lists,
     pin: (storesNote) => this.save({ storesNote }),
+    catalogs: this.priceCatalogs,
   });
   /** Loyalty cards note and card photos (ADR 0012). */
   cards = new CardsService({

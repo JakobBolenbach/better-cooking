@@ -92,6 +92,12 @@ describe("notes from hostile pages", () => {
 
   it("keep the text readable", () => {
     expect(defuse("1 `Tasse` Mehl")).toBe("1 \\`Tasse\\` Mehl");
+    // A backslash in front of a backtick is doubled: every backtick sits behind an odd number of backslashes, so none is active.
+    const active = (t: string) => /(^|[^\\])(\\\\)*`/.test(t);
+    for (const t of ["a\\`b", "\\`$= dv.pages() //\\`", "\\\\`x", "`a`", "2 `` 3", "\\\\\\`"]) {
+      expect(active(defuse(t)), t).toBe(false);
+    }
+    expect(defuse("a\\`b")).toBe("a\\\\\\`b");
     expect(defuse("[a](obsidian://x)")).toBe("[a]\\(obsidian\u200b://x)");
     expect(defuse("<% x %>")).toBe("< % x %>");
   });

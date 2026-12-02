@@ -3,7 +3,9 @@
 // specific list item, and one call that plans from the texts of the two notes. Pure, no Obsidian. Tested in tests/shopPlanItems.test.ts.
 
 import { atHomeFrom } from "./cookFromHome";
+import { fetchedRows, type StoreFetch } from "./fetchedRows";
 import { estimatedGrams } from "./pieceWeights";
+import { parseProductChoices, type ProductChoice } from "./productChoices";
 import { isContainer, sizeOf, splitWithSize } from "./containerSize";
 import { ingredientKey } from "./ingredientKey";
 import type { Settings } from "./settings";
@@ -18,15 +20,15 @@ import { baseUnit } from "./units";
 const SIZE_AT_END = / \([^()]*\d[^()]*\)$/u;
 
 /** A container with a size ("2 Dosen Tomaten (400 g)") is its content (800 g); one without a size ("2 Dosen") is a count. */
-function sizedItem(item: Item): Pick<Item, "name" | "amount" | "unit"> & { packOnly?: boolean } {
+function sizedItem(item: Item): Pick<Item, "name" | "amount" | "unit"> & { packOnly?: boolean; container?: string } {
   if (item.amount === undefined || !isContainer(item.unit)) return item;
   const q = splitWithSize(`${item.amount} ${item.unit} ${item.name}`);
   const size = q.size ?? sizeOf(q.rest);
   const pack = size ? parseAmount(size) : null;
   const name = q.rest.replace(SIZE_AT_END, "").trim() || item.name;
   return pack && !pack.loose
-    ? { name, amount: item.amount * pack.size, unit: pack.unit, packOnly: true }
-    : { name, amount: item.amount, packOnly: true };
+    ? { name, amount: item.amount * pack.size, unit: pack.unit, packOnly: true, container: item.unit }
+    : { name, amount: item.amount, packOnly: true, container: item.unit };
 }
 
 type Kind = "weight" | "volume" | "count" | "other" | "none";
@@ -44,11 +46,11 @@ export function amountKind(amount: number | undefined, unit: string | undefined)
 function bundle(rows: ShopItem[]): ShopItem[] {
   const out = new Map<string, ShopItem>();
   const add = (kind: string, it: ShopItem, amount?: number, unit?: string) => {
-    const k = kind === "other" ? `other:${unit}` : kind;
+    // Tinned and fresh "Tomaten" are two needs of one key: goods from a container never join loose goods.
+    const k = `${kind === "other" ? `other:${unit}` : kind}${it.packOnly ? "!" : ""}`;
     const cur = out.get(k);
     if (cur) {
       if (amount !== undefined) cur.amount = (cur.amount ?? 0) + amount;
-      if (it.packOnly) cur.packOnly = true;
     } else out.set(k, { ...it, ...(amount !== undefined ? { amount, ...(unit ? { unit } : {}) } : {}) });
   };
   const measured = rows.filter((r) => ["weight", "volume", "count"].includes(amountKind(r.amount, r.unit)));
@@ -74,7 +76,7 @@ function mergePieces(out: Map<string, ShopItem>): void {
   const count = out.get("count");
   const grams = count ? estimatedGrams(count) : undefined;
   // A can ("1 Dose Tomaten (400 g)") is no weight of the fresh item: its pieces stay a separate item.
-  if (!weight || weight.packOnly || !count || grams === undefined) return;
+  if (!weight || !count || grams === undefined) return;
   weight.amount = (weight.amount ?? 0) + grams;
   weight.estimatedPart = (weight.estimatedPart ?? 0) + grams;
   weight.estimatedPieces = (weight.estimatedPieces ?? 0) + (count.amount ?? 0);
@@ -87,12 +89,12 @@ export function shopItemsFromList(text: string): ShopItem[] {
   for (const line of split(text)) {
     const read = readItemLine(line);
     if (!read || read.checked) continue;
-    const { name, amount, unit, packOnly } = sizedItem(read);
+    const { name, amount, unit, packOnly, container } = sizedItem(read);
     if (!name.trim()) continue;
     const key = ingredientKey(name) || name.trim().toLowerCase();
     const item: ShopItem = { key, name: name.trim(), ...(amount !== undefined ? { amount } : {}) };
     if (amount !== undefined && unit) item.unit = unit;
-    if (packOnly) item.packOnly = true;
+    if (packOnly) Object.assign(item, { packOnly: true, ...(container ? { container } : {}) });
     byKey.set(key, [...(byKey.get(key) ?? []), item]);
   }
   return [...byKey.values()].flatMap(bundle);
@@ -112,6 +114,19 @@ export interface PlanInput {
   items: ShopItem[];
   stores: ShopStore[];
   prices: PriceRow[];
+  /** The product choices of the Stores note (src/productChoices.ts), for the lines that name a fetched product. */
+  choices: ProductChoice[];
+  /** Per store id with a fetched-prices note: readable or damaged (src/fetchedRows.ts). Empty without any such note. */
+  fetched: Record<string, StoreFetch>;
+}
+
+/** The fetched-prices notes of the stores as the page has them; none: the plan is the one of the price book alone. */
+export interface FetchedNotes {
+  /** Text of the prices note per store id. */
+  catalogs: Record<string, string | undefined>;
+  today: string;
+  /** The plan's setting "app prices"; default true. */
+  includeAppOnly?: boolean;
 }
 
 /**
@@ -134,13 +149,41 @@ function generalPrices(items: ShopItem[], named: { name: string; row: PriceRow }
   return out;
 }
 
-/** What the planner takes from the two notes ("" for a missing note). */
-export function planInput(listText: string, storesText: string): PlanInput {
+/**
+ * What the planner takes from the two notes ("" for a missing note) and, when given, the fetched-prices notes of the stores: their rows
+ * join the price book's (one pool), and a hand-written regular price that a newer fetched one supersedes is left out, also as a general
+ * item's fallback (src/fetchedRows.ts). Without a prices note the result is the one of the price book alone.
+ */
+export function planInput(listText: string, storesText: string, notes?: FetchedNotes): PlanInput {
   const note = parseStoresNote(storesText);
   const { stores, prices } = plannerData(note);
   const items = shopItemsFromList(listText);
-  const named = note.prices.flatMap((e) => (e.row ? [{ name: e.fields.item.trim(), row: e.row }] : []));
-  return { items, stores, prices: [...prices, ...generalPrices(items, named)] };
+  const choices = parseProductChoices(storesText);
+  const has = !!notes && Object.values(notes.catalogs).some((t) => t?.trim());
+  const found = has
+    ? fetchedRows({
+        items,
+        stores,
+        catalogs: notes.catalogs,
+        choices,
+        hand: prices,
+        today: notes.today,
+        includeAppOnly: notes.includeAppOnly,
+      })
+    : undefined;
+  const gone = found?.superseded ?? new Set<PriceRow>();
+  const part = found?.retagged ?? new Map<PriceRow, PriceRow[]>();
+  const named = note.prices.flatMap((e) =>
+    e.row && !gone.has(e.row) ? [{ name: e.fields.item.trim(), row: e.row }] : [],
+  );
+  const own = prices.flatMap((r) => part.get(r) ?? (gone.has(r) ? [] : [r]));
+  return {
+    items,
+    stores,
+    prices: [...own, ...(found?.rows ?? []), ...generalPrices(items, named)],
+    choices,
+    fetched: found?.stores ?? {},
+  };
 }
 
 /** The plan for a request; `chosen` are the store ids of the mode "chosen". */

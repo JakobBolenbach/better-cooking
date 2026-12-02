@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   applyChoiceEdit,
   applyChoices,
+  chooseCandidates,
   editProductChoices,
   effectiveChoices,
   parseProductChoices,
@@ -216,6 +217,24 @@ describe("applying the choices", () => {
     expect(
       applyChoices([a, b], pool, [c("Zwiebeln 1 kg", "yes"), c("Zwiebeln 1 kg", "no")], "Zwiebeln", "Lidl"),
     ).toEqual([b]);
+  });
+  it("ai-no ranks last and is taken, marked, only when no other candidate is usable", () => {
+    const ai = [c("Zwiebeln 1 kg", "ai-no")];
+    expect(chooseCandidates([a, b], pool, ai, "Zwiebeln", "Lidl")).toEqual({ picked: [b], passed: [], marked: [] });
+    expect(chooseCandidates([a], pool, ai, "Zwiebeln", "Lidl")).toEqual({ picked: [a], passed: [], marked: [a] });
+    const onlyA = (p: { title: string }) => p === a;
+    expect(chooseCandidates([a, b], pool, ai, "Zwiebeln", "Lidl", (p) => !onlyA(p))).toMatchObject({ picked: [b] });
+    expect(chooseCandidates([a, b], pool, ai, "Zwiebeln", "Lidl", onlyA)).toEqual({
+      picked: [b, a],
+      passed: [],
+      marked: [a],
+    });
+  });
+  it("ai-yes ranks first, the others are kept as passed over, and a yes of the user beats it", () => {
+    const ai = [c("Gemüsezwiebeln 2 kg", "ai-yes")];
+    expect(chooseCandidates([a, b], pool, ai, "Zwiebeln", "Lidl")).toEqual({ picked: [b], passed: [a], marked: [] });
+    const both = [...ai, c("Zwiebeln 1 kg", "yes")];
+    expect(chooseCandidates([a, b], pool, both, "Zwiebeln", "Lidl")).toEqual({ picked: [a], passed: [b], marked: [] });
   });
   it("only counts the choices of this item and store", () => {
     const other = [c("Zwiebeln 1 kg", "no", "Mehl"), c("Zwiebeln 1 kg", "no", "Zwiebeln", "Aldi")];

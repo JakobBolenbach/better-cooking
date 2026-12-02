@@ -158,3 +158,44 @@ describe("hostile notes", () => {
     expect(parseStoresNote("")).toEqual({ stores: [], prices: [] });
   });
 });
+
+describe("the lines of a store with fetched prices (ADR 0012)", () => {
+  const NOTE = `# Läden
+
+## Aldi
+- Kette: aldi-nord
+- Prices: [[Preise/Aldi]]
+- Place: Köln
+
+## Penny
+- Chain: penny
+- Market: 1930734 · Köln Eigelstein
+- Region: 15A-02-35
+- Prices: [[Preise/Penny 1930734]]
+- Tip: Tuesday is fresh day
+- Chain: another one
+
+## Notes
+Just text, no chain.
+`;
+  it("reads Chain, Market, Region and Prices in either language, as written", () => {
+    const [aldi, penny] = parseStoresNote(NOTE).stores;
+    expect(aldi).toMatchObject({ name: "Aldi", chain: "aldi-nord", prices: "[[Preise/Aldi]]", place: "Köln" });
+    expect(penny).toMatchObject({
+      chain: "penny",
+      market: "1930734 · Köln Eigelstein",
+      region: "15A-02-35",
+      prices: "[[Preise/Penny 1930734]]",
+      tips: ["Tuesday is fresh day"],
+    });
+  });
+  it("counts them as the plugin's lines, not as text of the user, but a second Chain line is text", () => {
+    const [aldi, penny] = parseStoresNote(NOTE).stores;
+    expect(aldi.other).toBe(false);
+    expect(penny.other).toBe(true); // the tip and the second Chain line
+    expect(parseStoresNote("## Aldi\n- Chain: aldi-nord\n").stores[0].other).toBe(false);
+  });
+  it("makes a section with only a chain a store, and prose still none", () => {
+    expect(parseStoresNote(NOTE).stores.map((s) => s.name)).toEqual(["Aldi", "Penny"]);
+  });
+});
