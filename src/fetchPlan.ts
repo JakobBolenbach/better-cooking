@@ -129,7 +129,8 @@ export function wantedOf(items: readonly ShopItem[]): WantedItem[] {
   const out: WantedItem[] = [];
   for (const it of items) {
     const [name, ...alt] = buyNames(it.name);
-    const key = name ? buyKey([name, ...alt]) : "";
+    // A buy name that reads as nothing (all its words neutral) falls back to the list key: the item is asked for, not dropped.
+    const key = (name ? buyKey([name, ...alt]) : "") || it.key;
     if (!key || seen.has(key)) continue;
     seen.add(key);
     out.push({ key, name, ...(alt.length ? { alt } : {}), listName: it.name, ...(it.unit ? { unit: it.unit } : {}) });

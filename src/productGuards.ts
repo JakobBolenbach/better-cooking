@@ -2,7 +2,15 @@
 // aisle. Pure; tested through tests/productMatch.test.ts.
 import { ingredientKeyUncached } from "./ingredientKey";
 import { normalize, tail } from "./ingredientWords";
-import { DIFFERENT_PARTS, KIND_STEMS, NON_FOOD_PARTS, PROCESSED_PREFIXES, PROCESSED_WORDS } from "./productMatchWords";
+import {
+  DIFFERENT_PARTS,
+  EMPTY_MILLS,
+  KIND_STEMS,
+  PLAIN_COMPOUNDS,
+  NON_FOOD_PARTS,
+  PROCESSED_PREFIXES,
+  PROCESSED_WORDS,
+} from "./productMatchWords";
 import type { PreparedItem, PreparedProduct } from "./productMatch";
 
 /** The words of a catalog are thousands of different ones: they get a memo of their own, the shared ingredientKey cache stays for the list. */
@@ -26,14 +34,26 @@ const FROZEN = new Set(["tk", "tiefgekuhlt", "gefroren", "frozen"].map(processed
 const PREFIXES = PROCESSED_PREFIXES.map(normalize);
 export const STEMS = KIND_STEMS.map(normalize);
 export const DIFFERENT = DIFFERENT_PARTS.map(normalize);
-export const NON_FOOD = NON_FOOD_PARTS.map(normalize);
+const NON_FOOD = NON_FOOD_PARTS.map(normalize);
+const PLAIN = PLAIN_COMPOUNDS.map(normalize);
+const MILLS = EMPTY_MILLS.map(normalize);
+/** The same parts as an item's word stems ("seife" as "seif"), so that "Seife" and "Flüssigseife" name the thing themselves. */
+const NON_FOOD_STEMS = NON_FOOD.map((x) => tail(x) || x);
+
+/** Do these (folded) words of a title make it no food; `amount` is its pack, an empty mill has none? */
+export const isNonFood = (words: readonly { raw: string }[], amount?: string): boolean =>
+  words.some((w) => NON_FOOD.some((x) => w.raw.includes(x))) || (!amount && words.some((w) => MILLS.includes(w.raw)));
+
+/** Does the item itself name a non-food thing (a hand-written "Spülmittel", "Seife")? Then such a title is no reason to reject. */
+const namesNonFood = (words: readonly string[]): boolean =>
+  words.some((w) => NON_FOOD_STEMS.some((x) => w.includes(x)) || NON_FOOD.some((x) => w.includes(x)));
 /** Is the item's own word the processed form / kind / prefix: the item has a word that starts with or ends with it. */
 const itemHas = (item: PreparedItem, part: string, how: "start" | "end"): boolean =>
   item.words.some((w) => (how === "start" ? w.startsWith(part) : w.endsWith(part)));
 
 /** Does a guard reject the product: a processed form the item does not have, or numbers the title lacks (for any word of the title). */
 export function rejected(item: PreparedItem, p: PreparedProduct): boolean {
-  if (p.nonFood && !item.words.some((w) => NON_FOOD.some((x) => w.includes(x)))) return true;
+  if (p.nonFood && !namesNonFood(item.words)) return true;
   for (const { key } of p.words) {
     const exempt =
       (FROZEN.has(key) && item.aisle === "frozen") ||
@@ -49,7 +69,7 @@ export function rejected(item: PreparedItem, p: PreparedProduct): boolean {
  */
 export function rejectedBeginning(item: PreparedItem, p: PreparedProduct, used: Set<number>): boolean {
   return p.words.some(({ raw, key }, n) => {
-    if (item.words.includes(key)) return false;
+    if (item.words.includes(key) || PLAIN.some((x) => raw.startsWith(x))) return false;
     const taken = used.has(n);
     return (
       PREFIXES.some((x) => (taken ? raw.startsWith(x) : raw === x) && !itemHas(item, tail(x), "start")) ||

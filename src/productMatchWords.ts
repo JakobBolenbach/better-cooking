@@ -172,8 +172,17 @@ export const NON_FOOD_PARTS = [
   ...["geschirrspül", "spülmittel", "spülmaschine", "duschgel", "duschbad", "shampoo", "waschmittel", "weichspül"],
   ...["reiniger", "entkalker", "seife", "deodorant", "zahnpasta", "zahncreme", "zahnbürste", "mundspül", "haarspray"],
   ...["haarfarbe", "rasier", "windel", "feuchttuch", "katzenfutter", "hundefutter", "tierfutter", "katzenstreu"],
-  ...["toilettenpapier", "taschentuch", "putzmittel", "lufterfrischer", "raumduft", "waschpulver", "mühle"],
+  ...["toilettenpapier", "taschentuch", "putzmittel", "lufterfrischer", "raumduft", "waschpulver"],
 ];
+
+/** Compounds that start with a processed beginning and are the plain thing ("Gewürznelken" are cloves, "Gewürzsalz" is no salt). */
+export const PLAIN_COMPOUNDS = ["gewürznelke"];
+
+/**
+ * A mill is a kitchen tool unless it is filled: the title of an empty one has no weight ("elektrische Salz Pfeffermühle"), "Pfeffer
+ * schwarz Mühle 50 g" and a brand like "Rügenwalder Mühle" are food. Only these compounds count, and only without an amount.
+ */
+export const EMPTY_MILLS = ["pfeffermühle", "salzmühle", "gewürzmühle", "gewuerzmuehle"];
 
 /** Sorts of an item that only the matcher knows (cook-from-home keeps its own `SORTS`): "Milchreis" is no "Reis", "Basmatireis" is. */
 export const MATCH_SORTS: [string, string[]][] = [

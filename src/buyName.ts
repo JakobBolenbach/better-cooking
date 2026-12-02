@@ -17,11 +17,30 @@ const OPTIONAL = new Set([...KITCHEN_WORDS, ...GROUND_WORDS].map(stemOf).filter(
 /** Is this stem (as `prepareItem` writes its words) a preparation word that only counts as a bonus? */
 export const isOptionalStem = (stem: string): boolean => OPTIONAL.has(stem);
 
+/**
+ * Things whose preparation does not change the product: a spice ground or grated (ginger and coriander are not: they are sold fresh and dried). For every other thing the
+ * word stays required: "gehackte Tomaten" are cans, "geriebener Käse" and "gemahlene Mandeln" are other products than "Käse" and
+ * "Mandeln", "Gehacktes" is mince (the exception of docs/shopping-identity.md, "Preparation").
+ */
+const PLAIN_NOUNS = [
+  ...["Pfeffer", "Muskat", "Zimt", "Kümmel", "Kardamom", "Nelken", "Piment", "Kurkuma"],
+  ...["pepper", "nutmeg", "cinnamon", "cumin", "cardamom", "cloves", "allspice", "turmeric"],
+].map(stemOf);
+
+/** May the preparation words of a name be optional, given its other words (stems)? Only when one of them is a plain noun. */
+export const optionalAllowed = (required: readonly string[]): boolean =>
+  required.some((w) => PLAIN_NOUNS.some((n) => w.startsWith(n) || w.endsWith(n)));
+
 /** Words in front of a preparation word that only describe it ("frisch gemahlen", "fein gehackt"); they go with it. */
 const ADVERBS = new Set([...ADVERB_WORDS, "frisch", "freshly"].map(stemOf));
 
 /** The text without its optional preparation words and their adverbs ("frisch gemahlener Pfeffer" → "Pfeffer"); unchanged when nothing else would be left. */
 export function withoutOptional(text: string): string {
+  const stems = text
+    .split(/\s+/)
+    .map((w) => stemOf(w.replace(/[^\p{L}-]+/gu, "")))
+    .filter((w) => w && !isOptionalStem(w) && !ADVERBS.has(w));
+  if (!optionalAllowed(stems)) return text;
   const kept: string[] = [];
   for (const w of text.split(/\s+/)) {
     const bare = w.replace(/[^\p{L}-]+/gu, "");

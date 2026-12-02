@@ -79,6 +79,38 @@ export const FAT_PERCENT = /\d+(?:[.,]\d+)?\s*%(?:\s*fett)?/giu;
 /** From the first of these words on, a text is a use, not part of the ingredient: "Salz nach Geschmack", "oil for frying". "von" and "aus" are not here: "Saft von Orangen". */
 export const USE_WORDS = ["zum", "zur", "zu", "für", "fürs", "nach", "to", "for", "as", "plus", "pro", "per", "je"];
 
+/** Containers a product is sold in; for most things one tells another product apart ("Tomaten, aus der Dose", "Gurken, im Glas"). */
+export const CONTAINER_WORDS = [
+  "dose",
+  "dosen",
+  "glas",
+  "gläser",
+  "can",
+  "cans",
+  "tin",
+  "jar",
+  "jars",
+  "konserve",
+  "tube",
+  "flasche",
+];
+
+/** Things sold in a jar or bottle anyway: where they come from does not make another product ("Fond, aus dem Glas"). */
+export const PACKAGED_WORDS = [
+  "fond",
+  "brühe",
+  "bouillon",
+  "stock",
+  "broth",
+  "sauce",
+  "soße",
+  "senf",
+  "mustard",
+  "ketchup",
+  "essig",
+  "vinegar",
+];
+
 /** Where the name of an ingredient ends ("Tomaten aus der Dose", "tomatoes in juice", "Thunfisch in Öl"). */
 export const PREPOSITIONS = ["aus", "von", "vom", "mit", "im", "für", "zum", "zur", "of", "from", "with", "for", "in"];
 

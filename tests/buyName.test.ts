@@ -18,8 +18,21 @@ describe("buyNames", () => {
     expect(buyNames("frisch gemahlener Pfeffer")).toEqual(["Pfeffer"]);
     expect(buyNames("geriebene Muskatnuss")).toEqual(["Muskatnuss"]);
     expect(buyNames("Muskatnuss, gerieben")).toEqual(["Muskatnuss"]);
-    expect(buyNames("fein gehackter Koriander")).toEqual(["Koriander"]);
     expect(buyNames("freshly ground pepper")).toEqual(["pepper"]);
+  });
+  it("keeps the preparation of anything that is not a plain spice: it makes another product", () => {
+    expect(buyNames("gehackte Tomaten")).toEqual(["gehackte Tomaten"]);
+    expect(buyNames("geriebener Käse")).toEqual(["geriebener Käse"]);
+    expect(buyNames("gehackte Mandeln")).toEqual(["gehackte Mandeln"]);
+    expect(buyNames("gemahlene Mandeln")).toEqual(["gemahlene Mandeln"]);
+    expect(buyNames("fein gehackter Koriander")).toEqual(["gehackter Koriander"]);
+  });
+  it("never reads the noun Gehacktes as a participle", () => {
+    expect(buyNames("gemischtes Gehacktes")).toEqual(["gemischtes Gehacktes"]);
+    expect(buyNames("Gehacktes vom Rind")).toEqual(["Gehacktes vom Rind"]);
+    expect(buyNames("Gehacktes, gemischt")).toEqual(["Gehacktes gemischt"]);
+    expect(prepareItem("gemischtes Gehacktes").words.length).toBeGreaterThan(0);
+    expect(prepareItem("Gehacktes vom Rind").words).toContain("gehackt");
   });
   it("keeps the words that make another product", () => {
     expect(buyNames("getrocknete Petersilie")).toEqual(["getrocknete Petersilie"]);
@@ -67,6 +80,13 @@ describe("a preparation word of the item is optional in the matcher", () => {
     // "gehackt" is a processed word of the product list; the item asked for it as preparation, so a title with it is no reason to reject.
     expect(score("gehackte Mandeln", "Mandeln gehackt")).not.toBeNull();
   });
+  it("keeps the preparation of tomatoes, cheese and almonds required", () => {
+    expect(score("gehackte Tomaten", "Rispentomaten")).toBeNull();
+    expect(score("gehackte Tomaten", "Tomaten gehackt Dose")).not.toBeNull();
+    expect(score("geriebener Käse", "Gouda am Stück")).toBeNull();
+    expect(score("gehackte Mandeln", "Mandeln ganz")).toBeNull();
+    expect(score("gemahlene Mandeln", "Mandeln ganz")).toBeNull();
+  });
   it("reads only the main name of an item with oder", () => {
     expect(prepareItem("Butter oder Margarine").words).toEqual(["butter"]);
   });
@@ -95,6 +115,16 @@ describe("precision before coverage grows", () => {
     expect(score("Reis", "Langkornreis")).not.toBeNull();
     expect(score("Ingwer", "Ingwer")).not.toBeNull();
   });
+  it("does not turn food away: a filled mill, a brand with Mühle, cloves, soap named by the item", () => {
+    expect(score("Pfeffer", "Pfeffer schwarz Mühle 50 g")).not.toBeNull();
+    expect(score("Salz", "Meersalz Mühle 90 g")).not.toBeNull();
+    expect(score("Rapsöl", "Teutoburger Ölmühle Rapsöl")).not.toBeNull();
+    expect(score("Wurst", "Rügenwalder Mühle Wurst")).not.toBeNull();
+    expect(score("Nelken", "Gewürznelken ganz")).not.toBeNull();
+    expect(score("Seife", "Flüssigseife Rose")).not.toBeNull();
+    expect(score("Seife", "Seife")).not.toBeNull();
+    expect(score("Gurke", "Gewürzgurken")).toBeNull();
+  });
   it("reads the slug spelling of a sitemap (ue for ü)", () => {
     expect(score("Salz", "geschirrspuelsalz")).toBeNull();
     expect(score("Salz", "gewuerzsalz")).toBeNull();
@@ -120,6 +150,13 @@ describe("what is wanted from the stores", () => {
     const wanted = wantedOf([item("frisch gemahlener Pfeffer"), item("Pfeffer"), item("geriebene Muskatnuss")]);
     expect(wanted.map((w) => w.name)).toEqual(["Pfeffer", "Muskatnuss"]);
     expect(wanted[0]).toMatchObject({ listName: "frisch gemahlener Pfeffer" });
+  });
+  it("does not drop an item whose words all read as neutral: it falls back to the list key", () => {
+    const wanted = wantedOf([
+      { key: "gemischt", name: "gemischt" },
+      { key: "k2", name: "gemischtes Gehacktes" },
+    ]);
+    expect(wanted.map((w) => w.key)).toEqual(["gemischt", "gehackt"]);
   });
   it("carries the alternative and puts it into the key", () => {
     const [w] = wantedOf([item("schwarze Walnusskerne (ersatzweise normale Walnusskerne)")]);

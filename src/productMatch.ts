@@ -23,7 +23,7 @@
 // Pure, no Obsidian, no network. The list's amount is not needed except its unit. Tested in tests/productMatch.test.ts.
 
 import { aisleOf, type AisleId } from "./aisles";
-import { isOptionalStem, optionalBonus } from "./buyName";
+import { isOptionalStem, optionalAllowed, optionalBonus } from "./buyName";
 import { ingredientKey } from "./ingredientKey";
 import { normalize, SORTS, tail } from "./ingredientWords";
 import { baseUnit } from "./units";
@@ -37,7 +37,7 @@ import {
   SHORT_SORTS,
   SIZE_WORDS,
 } from "./productMatchWords";
-import { aisleFits, canon, rejected, rejectedBeginning, DIFFERENT, NON_FOOD, STEMS } from "./productGuards";
+import { aisleFits, canon, rejected, rejectedBeginning, DIFFERENT, isNonFood, STEMS } from "./productGuards";
 import { countUnit, parseAmount } from "./shopAmount";
 import { foldName } from "./shopPrices";
 
@@ -149,6 +149,7 @@ export function prepareProduct(p: MatchProduct): PreparedProduct {
   }
   const joined = words.slice(1).map((w, i) => ({ key: canon(words[i].raw + w.raw), at: i }));
   const aisle = aisleOf(title);
+  const amount = p.amount ?? titleAmount(title);
   const plain = words.filter((w) => !FLAVOUR.has(w.raw));
   return {
     title: p.title,
@@ -157,8 +158,8 @@ export function prepareProduct(p: MatchProduct): PreparedProduct {
     words,
     joined: joined.filter((j) => j.key),
     numbers: numbersOf(title),
-    nonFood: words.some((w) => NON_FOOD.some((x) => w.raw.includes(x))),
-    amount: p.amount ?? titleAmount(title),
+    nonFood: isNonFood(words, amount),
+    amount,
   };
 }
 
@@ -187,9 +188,10 @@ export function prepareItem(name: string, unit?: string): PreparedItem {
     .map(tail)
     .filter(Boolean);
   const required = all.filter((w) => !isOptionalStem(w));
-  // An item that is nothing but preparation ("gehackt") keeps it as its word.
-  const words = required.length ? required : all;
-  const optional = required.length ? all.filter(isOptionalStem) : [];
+  // Preparation is optional only for a plain noun (a spice); "gehackt" alone, or with a tomato, keeps it as a word of the item.
+  const open = required.length > 0 && optionalAllowed(required);
+  const words = open ? required : all;
+  const optional = open ? all.filter(isOptionalStem) : [];
   const kinds = new Set(words.filter((w) => KINDS.has(w)));
   return { words, optional, kinds, numbers: numbersOf(head), aisle: aisleOf(name, unit), unit };
 }

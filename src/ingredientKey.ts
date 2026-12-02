@@ -5,9 +5,11 @@
 
 import {
   ADVERB_WORDS,
+  CONTAINER_WORDS,
   ARTICLE_WORDS,
   KITCHEN_WORDS,
   NOISE_WORDS,
+  PACKAGED_WORDS,
   PREPOSITIONS,
   PRODUCT_WORDS,
   SIZE_LEAD_WORDS,
@@ -164,7 +166,9 @@ const IN_PIECES =
  * Words after a comma or in brackets that count, as written: no noise, kitchen work, filler, units or plain numbers
  * (but percent values, and flour types unless a unit follows), cut at a use word.
  */
-function countedTail(tail: string, flour: boolean, kind?: Kind): string[] {
+function countedTail(tail: string, core: string[], kind?: Kind): string[] {
+  const flour = isFlour(core);
+  const packaged = isPackaged(core);
   const pattern = `\\d+(?:[.,]\\d+)?\\s*%(?:\\s*fett)?|\\b(?:type|typ|t)\\s*(?:${TYPES})\\b|[\\p{L}\\p{N}-]+`;
   const found = tail.replace(IN_PIECES, " ").match(new RegExp(pattern, "giu")) ?? [];
   const plain = found.map((raw) => plainWords(raw).join(" "));
@@ -174,25 +178,35 @@ function countedTail(tail: string, flour: boolean, kind?: Kind): string[] {
     const w = plain[i];
     // After a use word nothing counts any more.
     if (!w || (use >= 0 && i >= use)) return;
-    if (inSet(NOISE, w) || FILLER.has(w) || UNIT_WORDS.has(w) || dropped(w, plain[i + 1] ?? "", kind, true)) return;
+    if (inSet(NOISE, w) || FILLER.has(w) || dropped(w, plain[i + 1] ?? "", kind, true)) return;
+    // A container that tells the product apart ("Tomaten, aus der Dose") stays a word; any other unit falls away.
+    if (UNIT_WORDS.has(w) && !(!packaged && CONTAINERS.has(w) && behindPreposition(plain, i))) return;
     if (/^\d+$/u.test(w)) {
       // "Weizenmehl (405)": a flour type right behind flour, unless a unit follows ("(250 g)").
       const type = new RegExp(`^(?:${TYPES})$`, "u").test(w) && !UNIT_WORDS.has(plain[i + 1] ?? "");
       if (flour && type) counted.push({ raw: `Type ${w}`, at: i });
     } else counted.push({ raw, at: i });
   });
-  return cutAtContainer(counted, plain);
+  return packaged ? cutAtContainer(counted, plain) : counted.map((c) => c.raw);
 }
 
+const CONTAINERS = words(...CONTAINER_WORDS);
+const isPackaged = (core: string[]): boolean => core.some((w) => PACKAGED_WORDS.some((p) => w.includes(p)));
+
+/** Does the word at `i` stand right behind a preposition (and an article)? */
+const behindPreposition = (plain: string[], i: number): boolean =>
+  PREPOSITION.has(plain[i - 1] ?? "") || (ARTICLES.has(plain[i - 1] ?? "") && PREPOSITION.has(plain[i - 2] ?? ""));
+
 /**
- * "aus dem Glas", "aus der Dose", "from a jar": a preposition with an article (or alone, when the container word fell away as
- * a unit) says where the ingredient comes from, not what it is; it and the rest of the tail go. "vom Rind" stays a kind.
+ * "aus dem Glas", "from a jar" behind a thing that is sold packaged anyway (stock, sauce): a preposition with an article and nothing
+ * more (or alone, when the container word fell away as a unit) says where it comes from, not what it is; it goes. "vom Rind" stays a kind.
  */
 function cutAtContainer(counted: { raw: string; at: number }[], plain: string[]): string[] {
-  const at = counted.findIndex(
-    ({ raw, at: i }, n) =>
-      PREPOSITION.has(plainWords(raw).join(" ")) && (n === counted.length - 1 || ARTICLES.has(plain[i + 1] ?? "")),
-  );
+  const at = counted.findIndex(({ raw, at: i }, n) => {
+    if (!PREPOSITION.has(plainWords(raw).join(" "))) return false;
+    const rest = plain.slice(i + 1).filter((w) => w && !ARTICLES.has(w));
+    return n === counted.length - 1 || rest.every((w) => CONTAINERS.has(w) || UNIT_WORDS.has(w));
+  });
   return (at >= 0 ? counted.slice(0, at) : counted).map((c) => c.raw);
 }
 
@@ -237,7 +251,7 @@ const isFlour = (ws: string[]) => /(?:mehl|flour)$/u.test(ws.at(-1) ?? "");
 function baseKey(name: string): string {
   const { main, tail } = split(name);
   const { words: core, kind } = mainWords(main);
-  const stems = [...core, ...countedTail(tail, isFlour(core), kind).flatMap(plainWords)].map(stem);
+  const stems = [...core, ...countedTail(tail, core, kind).flatMap(plainWords)].map(stem);
   return [...new Set(stems)].sort().join(" ");
 }
 
@@ -313,7 +327,7 @@ export function sameIngredient(a: string, b: string): boolean {
 export const kindsOf = (text: string): string => {
   const { main, tail } = split(text);
   const { words, kind } = mainWords(main);
-  return countedTail(tail, isFlour(words), kind).join(" ");
+  return countedTail(tail, words, kind).join(" ");
 };
 
 /** Name as written, without brackets, comma tail and noise words, but with the kinds that count: "Zucker (braun), fein" → "Zucker, braun". */
@@ -325,7 +339,7 @@ export function plainName(name: string): string {
   const head = cut > 0 ? ws.slice(0, cut) : ws;
   const plain = head.map((w) => plainWords(w).join(""));
   const kept = head.filter((_w, i) => !inSet(NOISE, plain[i]) && !dropped(plain[i], plain[i + 1] ?? "", kind, false));
-  const kinds = countedTail(tail, isFlour(core), kind);
+  const kinds = countedTail(tail, core, kind);
   return [(kept.length ? kept : head).join(" "), ...(kinds.length ? [kinds.join(" ")] : [])].join(", ");
 }
 

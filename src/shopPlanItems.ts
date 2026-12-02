@@ -91,8 +91,9 @@ export function shopItemsFromList(text: string): ShopItem[] {
     const read = readItemLine(line);
     if (!read || read.checked) continue;
     const { name, amount, unit, packOnly, container } = sizedItem(read);
-    // Water on a list written before it was left out: not bought, not planned.
-    if (!name.trim() || isWater(name)) continue;
+    // Water of a recipe on a list written before it was left out: not bought, not planned. A line the shopper wrote ("6 Flaschen
+    // Wasser", "Wasser" without a recipe) is meant to be bought and stays.
+    if (!name.trim() || (read.recipes.length && !container && !isContainer(read.unit) && isWater(name))) continue;
     const key = ingredientKey(name) || name.trim().toLowerCase();
     const item: ShopItem = { key, name: name.trim(), ...(amount !== undefined ? { amount } : {}) };
     if (amount !== undefined && unit) item.unit = unit;

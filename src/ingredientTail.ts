@@ -41,3 +41,7 @@ export const alternativesOf = (text: string): string[] => split(text).alternativ
 /** An alternative without its marker word: "ersatzweise normale Walnusskerne" → "normale Walnusskerne". */
 export const withoutMarker = (alternative: string): string =>
   alternative.replace(new RegExp(ALTERNATIVE.source, "iu"), " ").replace(/\s+/g, " ").trim();
+
+/** The name without its alternatives in brackets: "Walnusskerne (ersatzweise Pinienkerne)" → "Walnusskerne". */
+export const withoutAlternatives = (name: string): string =>
+  name.replace(/\s*\(([^)]*)\)/g, (m, inner: string) => (ALTERNATIVE.test(inner) ? "" : m));

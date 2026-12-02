@@ -11,7 +11,7 @@ import { indentOf } from "./hanging";
 import { isWater } from "./water";
 import { isContainer, sameSize, sizeOf, splitWithSize } from "./containerSize";
 import { kindsOf, nameRank, pluralName, plainName, sameIngredient } from "./ingredientKey";
-import { alternativesOf } from "./ingredientTail";
+import { alternativesOf, withoutAlternatives } from "./ingredientTail";
 import type { IngredientGroup } from "./types";
 
 export interface Item {
@@ -155,6 +155,12 @@ export function readItemLine(line: string): Item | undefined {
  */
 function mergedName(a: Item, b: Item, amount: number, unit: string | undefined): string {
   let name = nameRank(b.name) < nameRank(a.name) ? plainName(b.name) : a.name;
+  // The alternatives of both lines stay (the second search name of the plan): "... (ersatzweise X)" is not lost by a plainer line.
+  const has = alternativesOf(name);
+  const missing = [...alternativesOf(a.name), ...alternativesOf(b.name)].filter(
+    (x, i, all) => all.indexOf(x) === i && !has.includes(x),
+  );
+  if (missing.length) name += ` (${missing.join("; ")})`;
   // The size of a can stays with the line when its name is replaced by a plainer one.
   const size = sizeOf(a.name);
   if (size && !sizeOf(name)) name += ` (${size})`;
@@ -232,7 +238,8 @@ function sectionAt(lines: string[], n: number): string | undefined {
 
 /** German compounds end with the word: "Weizenmehl" is bought where "Mehl" is. */
 function storeByWords(item: Item, stores: Store[]): string | undefined {
-  const words = plain(item.name).split(" ");
+  // The words of the main name only: an alternative in brackets is not where the line is bought.
+  const words = plain(withoutAlternatives(item.name)).split(" ");
   // Also the word without its plural ending: "Kirschtomaten" is bought where "Tomate" is (store words are keys).
   // A compound ends with the store word after a prefix of three letters or more: "Reis" is not "Eis".
   const ends = (x: string, w: string) => x.length >= w.length + 3 && x.endsWith(w);
