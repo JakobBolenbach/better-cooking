@@ -3,6 +3,7 @@ import { chromium } from "playwright-core";
 import fs from "node:fs";
 import path from "node:path";
 import { pagesFor, recipesFor, requireNotes, shootEditor } from "./pages.mjs";
+import { sidewaysOverflow } from "./overflow.mjs";
 import { isIgnoredError, isPluginError } from "./errors.mjs";
 
 const ID = "better-cooking";
@@ -136,6 +137,9 @@ async function round(page, out, tag, lang, problems) {
       const file = path.join(out, `${tag}-${name}.png`);
       await page.screenshot({ path: file });
       console.log("shot", file);
+      // Nothing may reach past the scroller's right edge (a long title once did, #303; see overflow.mjs).
+      const wide = await page.evaluate(sidewaysOverflow, VIEW);
+      if (wide) problems.push(`horizontal overflow on ${tag}-${name} (${wide})`);
     },
   };
   const openPage = async (start) => {

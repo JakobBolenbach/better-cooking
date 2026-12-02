@@ -61,7 +61,7 @@ describe("English example recipes", () => {
   );
 
   it("are read completely", () => {
-    expect(recipes).toHaveLength(5);
+    expect(recipes).toHaveLength(6);
     for (const r of recipes) {
       expect(r.ingredients.length, r.name).toBeGreaterThan(0);
       expect(r.steps.length, r.name).toBeGreaterThan(0);
