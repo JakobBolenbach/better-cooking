@@ -99,9 +99,10 @@ export function StoreMap(p: StoreMapProps) {
     return () => ro.disconnect();
   }, []);
 
+  // While there is no view yet, the data may still arrive (home, stops after the map was opened): try again when it does.
   useEffect(() => {
     if (!view && size.w > 0) setView(firstView(p, size));
-  }, [size, view]);
+  }, [size, view, p.home, p.radiusKm, p.stops]);
 
   now.current = view && size.w > 0 ? { view, size } : null;
   // `set` also updates the ref at once, so that two events before the next render (a pinch ending) start from the newest view.
