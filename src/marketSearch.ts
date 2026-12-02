@@ -74,7 +74,9 @@ function townFit(market: string | undefined, query: string | undefined): "exact"
   // A single typed word is never a prefix of a longer market town ("Bad" is not "Bad Homburg").
   if (!isWordPrefix(wm, wq) && !(wq.length > 1 && isWordPrefix(wq, wm))) return undefined;
   const all = new Set(fullWords(market));
-  return fullWords(query).every((w) => all.has(w)) ? "exact" : "loose";
+  if (fullWords(query).every((w) => all.has(w))) return "exact";
+  // A market with a district or suffix of its own that the query lacks is another place ("Frankfurt am Main" is not "Frankfurt Oder").
+  return all.size > wm.length ? undefined : "loose";
 }
 
 const sameTown = (a: string | undefined, b: string | undefined): boolean => townFit(a, b) !== undefined;
@@ -97,12 +99,8 @@ export function searchMarkets(markets: Market[], query: MarketQuery, max = MAX_M
     if (rank !== undefined) ranked.push({ market, rank });
   }
   const z = digits(query.zip);
-  // A loose fit ("Berlin Spandau" for a market in "Berlin") only counts while no market fits the typed words exactly.
-  if (ranked.some((r) => r.rank === 1 && townFit(r.market.town, query.town) === "exact")) {
-    for (let i = ranked.length - 1; i >= 0; i--)
-      if (ranked[i].rank === 1 && townFit(ranked[i].market.town, query.town) === "loose") ranked.splice(i, 1);
-  }
   // In a big town the whole town has the same rank: the nearer postcode (shared leading digits, then the numeric gap) comes first.
+  const looseness = (m: Market): number => (townFit(m.town, query.town) === "loose" ? 1 : 0);
   const near = (m: Market): [number, number] => {
     const mz = digits(m.zip);
     return [-sharedDigits(z, mz), mz.length === 5 && z.length === 5 ? Math.abs(Number(mz) - Number(z)) : 0];
@@ -110,21 +108,28 @@ export function searchMarkets(markets: Market[], query: MarketQuery, max = MAX_M
   ranked.sort((a, b) => {
     const [pa, ga] = near(a.market);
     const [pb, gb] = near(b.market);
-    return a.rank - b.rank || pa - pb || ga - gb || byLabel(a.market, b.market);
+    // Within the town rank the markets that name the typed words come first, the loose fits ("Berlin" for "Berlin Spandau") behind them.
+    return (
+      a.rank - b.rank || looseness(a.market) - looseness(b.market) || pa - pb || ga - gb || byLabel(a.market, b.market)
+    );
   });
   return {
     markets: ranked.slice(0, Math.max(0, max)).map((r) => r.market),
-    ...(isAmbiguous(ranked, z) ? { ambiguous: true } : {}),
+    ...(isAmbiguous(ranked, z, query.town) ? { ambiguous: true } : {}),
   };
 }
 
 /**
- * A town name without a postcode that fits markets in more than one postcode region (first two digits): "Neustadt", "Frankfurt". The
- * user should give the postcode; the markets shown are only the first ones by label.
+ * A town name without a postcode that fits markets in more than one postcode region (first two digits): "Neustadt", "Frankfurt". Also
+ * when exact and loose fits are mixed ("Berlin Spandau": one market says "Berlin-Spandau", others only "Berlin"): the district is not
+ * in every market's town, so the markets shown may miss some. The user should give the postcode; the markets shown come first by fit.
  */
-function isAmbiguous(ranked: { market: Market; rank: number }[], z: string): boolean {
+function isAmbiguous(ranked: { market: Market; rank: number }[], z: string, town: string | undefined): boolean {
   if (z.length >= 2) return false;
-  const regions = new Set(ranked.filter((r) => r.rank === 1).map((r) => digits(r.market.zip).slice(0, 2)));
+  const same = ranked.filter((r) => r.rank === 1);
+  const regions = new Set(same.map((r) => digits(r.market.zip).slice(0, 2)));
   regions.delete("");
-  return regions.size > 1;
+  if (regions.size > 1) return true;
+  const fits = new Set(same.map((r) => townFit(r.market.town, town)));
+  return fits.has("exact") && fits.has("loose");
 }

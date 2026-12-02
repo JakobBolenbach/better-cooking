@@ -161,23 +161,62 @@ describe("fetchAldiRegular, pages that do not fit or cannot be read", () => {
     expect(out.misses).toEqual(["butter"]);
   });
 
-  it("does not read the sitemap when three stored pages loaded but gave nothing, and no slot is left", async () => {
+  it("does not report a stored page as gone when it gave a row for another item of the run", async () => {
+    const page = "/produkt/butter-21.html";
+    const pages = { [SITEMAP_PATH]: SITE, [page]: productPage({ id: "21", name: "Butter", price: 2.19 }) };
+    for (const order of [
+      ["Butter", "Paprika"],
+      ["Paprika", "Butter"],
+    ]) {
+      const { get } = fakeGet(pages);
+      const out = await fetchAldiRegular(
+        order.map((n) => item(n, { pages: [page] })),
+        get,
+        TODAY,
+      );
+      expect(out.status).toBe("ok");
+      expect(out.products.map((p) => p.page)).toEqual([page]);
+      expect(out.gone).toBeUndefined();
+    }
+  });
+
+  it("ends the run as changed, without a mass of gone pages, when three stored pages no longer fit (parser drift)", async () => {
     const stored = ["/produkt/butter-21.html", "/produkt/bio-butter-22.html", "/produkt/irische-butter-23.html"];
-    const empty = "<html></html>";
-    const { get, calls } = fakeGet({
-      "/produkt/zwiebeln-rot-11.html": productPage({ id: "11", name: "Zwiebeln rot", price: 1.29 }),
+    const { get } = fakeGet({
+      [SITEMAP_PATH]: SITE,
+      ...Object.fromEntries(stored.map((p, i) => [p, productPage({ id: `${i}`, name: "Paprika", price: 2 })])),
+    });
+    const out = await fetchAldiRegular([item("Butter", { pages: stored })], get, TODAY);
+    expect(out.status).toBe("changed");
+    expect(out.products).toEqual([]);
+    expect(out.gone).toBeUndefined();
+  });
+
+  it("drops stored pages that answer 200 without product data while other pages are readable", async () => {
+    const empty = "<html><body>Kategorie</body></html>";
+    const { get } = fakeGet({
+      [SITEMAP_PATH]: SITE,
       "/produkt/butter-21.html": empty,
-      "/produkt/bio-butter-22.html": empty,
-      "/produkt/irische-butter-23.html": empty,
+      "/produkt/zwiebeln-rot-11.html": productPage({ id: "11", name: "Zwiebeln rot", price: 1.29 }),
     });
     const out = await fetchAldiRegular(
-      [item("Zwiebeln", { pages: ["/produkt/zwiebeln-rot-11.html"] }), item("Butter", { pages: stored })],
+      [
+        item("Zwiebeln", { pages: ["/produkt/zwiebeln-rot-11.html"] }),
+        item("Butter", { pages: ["/produkt/butter-21.html"] }),
+      ],
       get,
       TODAY,
     );
     expect(out.status).toBe("ok");
-    expect(out.misses).toEqual(["butter"]);
+    expect(out.gone).toEqual(["/produkt/butter-21.html"]);
+  });
+
+  it("does not pause the run for a stored page that answers 200 without data (a redirect), unless nothing at all is readable", async () => {
+    const empty = "<html></html>";
+    const stored = ["/produkt/butter-21.html", "/produkt/bio-butter-22.html"];
+    const { get } = fakeGet({ [SITEMAP_PATH]: SITE, ...Object.fromEntries(stored.map((p) => [p, empty])) });
+    const out = await fetchAldiRegular([item("Butter", { pages: stored })], get, TODAY);
+    expect(out.status).toBe("changed");
     expect(out.gone).toBeUndefined();
-    expect(calls.some((c) => c.url.endsWith(SITEMAP_PATH))).toBe(false);
   });
 });

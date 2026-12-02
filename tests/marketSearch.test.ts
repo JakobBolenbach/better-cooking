@@ -205,7 +205,8 @@ describe("searchMarkets with a town of several words and no postcode (issue #289
       mk("c", "15230", "Frankfurt (Oder)"),
       mk("d", "60314", "Frankfurt am Main"),
     ];
-    expect(searchMarkets(list, { town: "Berlin Spandau" }).markets.map((x) => x.id)).toEqual(["a"]);
+    // The loose Berlin market of another postcode region is shown behind the exact one, and the user is asked for the postcode.
+    expect(searchMarkets(list, { town: "Berlin Spandau" })).toEqual({ markets: [list[0], list[1]], ambiguous: true });
     expect(searchMarkets(list, { town: "Frankfurt Oder" })).toEqual({ markets: [list[2]] });
   });
 
@@ -217,9 +218,30 @@ describe("searchMarkets with a town of several words and no postcode (issue #289
     expect(searchMarkets(berlin, { zip: "135", town: "Berlin Spandau" }).ambiguous).toBeUndefined();
   });
 
-  it("does not match a town by the start of a word, or by a different second word", () => {
+  it("does not match a town by the start of a word, or a market with a suffix of its own the query lacks", () => {
     const list = [mk("a", "46499", "Hamminkeln"), mk("b", "57577", "Hamm a. d. Sieg")];
-    expect(searchMarkets(list, { town: "Hamm Mitte" }).markets.map((x) => x.id)).toEqual(["b"]);
+    expect(searchMarkets(list, { town: "Hamm Mitte" }).markets).toEqual([]);
     expect(marketRank(mk("x", "46499", "Hamminkeln"), { town: "Hamm Mitte" })).toBeUndefined();
+  });
+
+  it("keeps the real Spandau distribution: one market says Berlin-Spandau, the others only Berlin (Penny list)", () => {
+    const list = [
+      mk("565756", "13585", "Berlin-Spandau"),
+      mk("4030107", "13585", "Berlin"),
+      mk("4030908", "13587", "Berlin"),
+      mk("4030345", "13593", "Berlin"),
+      mk("4030353", "13581", "Berlin"),
+      mk("4030380", "13589", "Berlin"),
+      mk("4030854", "13595", "Berlin"),
+      mk("9", "10115", "Berlin"),
+    ];
+    const out = searchMarkets(list, { town: "Berlin Spandau" });
+    expect(out.markets[0].id).toBe("565756");
+    expect(out.markets.map((x) => x.id)).toHaveLength(8);
+    expect(out.ambiguous).toBe(true);
+    // With the postcode the nearest ones come first and nothing is asked.
+    const near = searchMarkets(list, { zip: "13585", town: "Berlin Spandau" });
+    expect(near.markets.slice(0, 2).map((x) => x.id)).toEqual(["565756", "4030107"]);
+    expect(near.ambiguous).toBeUndefined();
   });
 });
