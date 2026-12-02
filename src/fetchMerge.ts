@@ -68,7 +68,12 @@ const accepted = gaveRows;
 export function worthWriting(r: Pick<StoreRun, "offers" | "regular">): boolean {
   const parts = [r.offers, r.regular].filter((o): o is ChainOutcome => !!o);
   return parts.some(
-    (o) => !accepted(o) || o.products.length > 0 || (o.misses?.length ?? 0) > 0 || (o.gone?.length ?? 0) > 0,
+    (o) =>
+      !accepted(o) ||
+      o.products.length > 0 ||
+      o.same === true ||
+      (o.misses?.length ?? 0) > 0 ||
+      (o.gone?.length ?? 0) > 0,
   );
 }
 
@@ -190,6 +195,8 @@ function newOffers(r: StoreRun, prev: PriceCatalog | undefined): ChainOutcome | 
     h?.fetched && h.baseline ? { count: h.baseline, day: fetchedDay(h) ?? r.today, parser: h.parser } : undefined;
   const week = o.week ?? defaultWeek(r.today);
   const count = o.products.filter((p) => offerRow(p, week)).length;
+  // The document is the one the note holds (Lidl's unchanged flyer): nothing was read, the stored offers stay.
+  if (o.same) return prev?.offers.length ? o : undefined;
   // A partial run without rows replaces nothing, and a cut one never replaces offers that are fresh.
   if (o.status === "partial" && (count === 0 || (r.offersCut && prev && offersFresh(prev.header, r.today))))
     return undefined;
@@ -232,7 +239,13 @@ export function mergeRun(before: string, run: StoreRun): Merged {
   // Offers that were cut are used but not written as a fetch (no `fetched`): the next tap reads them again.
   const cut = offers?.status === "partial" && run.offersCut === true;
   const week = offers?.week ?? defaultWeek(r.today);
-  const rows = offers ? offers.products.map((p) => offerRow(p, week)).filter((o): o is OfferRow => !!o) : [];
+  // An unchanged document: the stored offers stay, only the fetch time, the week and the document id are written anew.
+  const kept = offers?.same === true;
+  const rows = kept
+    ? (prev?.offers ?? [])
+    : offers
+      ? offers.products.map((p) => offerRow(p, week)).filter((o): o is OfferRow => !!o)
+      : [];
   const preview = new Set(offers ? offers.products.filter((p) => p.preview).map((p) => rowId("", p.id)) : []);
   const h = prev?.header ?? emptyHeader();
   const header: CatalogHeader = {
@@ -242,10 +255,20 @@ export function mergeRun(before: string, run: StoreRun): Merged {
     ...(offers && !cut ? { fetched: r.stamp } : !offers && h.fetched ? { fetched: h.fetched } : {}),
     ...(offers ? { week } : {}),
     ...(offers ? {} : h.week ? { week: h.week } : {}),
-    ...(offers ? optionalRange("preview", previewWeek(rows, preview, week)) : h.preview ? { preview: h.preview } : {}),
+    ...(offers && !kept
+      ? optionalRange("preview", previewWeek(rows, preview, week))
+      : h.preview
+        ? { preview: h.preview }
+        : {}),
+    ...(offers?.docId ? { flyer: offers.docId } : !offers && h.flyer ? { flyer: h.flyer } : {}),
+    ...(offers && !kept && offers.dropped !== undefined
+      ? { dropped: Math.min(offers.dropped, 9999) }
+      : h.dropped !== undefined && (!offers || kept)
+        ? { dropped: h.dropped }
+        : {}),
     attempt: { day: r.today, result: status === "partial" ? "ok" : status },
     ...(h.baseline !== undefined ? { baseline: h.baseline } : {}),
-    sources: offers ? offers.urls : h.sources,
+    sources: offers && !kept ? offers.urls : h.sources,
     parser: r.chain.parser,
     misses: mergedMisses(prev, r, r.today),
   };
@@ -266,7 +289,8 @@ export function mergeRun(before: string, run: StoreRun): Merged {
     entry: {
       name: r.chain.name,
       outcome: { status, products: [], urls: [], ...(notes.length ? { note: notes.join(" ") } : {}) },
-      offers: offers ? written.offers : 0,
+      offers: offers && !kept ? written.offers : 0,
+      ...(offers && !kept && offers.dropped ? { dropped: offers.dropped } : {}),
       regular: fetched,
       ...(had && prev?.header.fetched ? { keptDay: fetchedDay(prev.header) } : {}),
     },

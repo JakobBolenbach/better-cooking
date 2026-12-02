@@ -102,6 +102,8 @@ export interface RunEntry {
   regular: number;
   /** The day of the prices that stay (ISO), for a refusal: "Prices of 30.11. are kept." */
   keptDay?: string;
+  /** Rows of the source that were read but not kept (Lidl's flyer); the line says how many. */
+  dropped?: number;
   /** The store was not fetched: its chain is not built (`unavailable`), it has no market yet, its market is not in the chain's list any more, the note in the way is not ours, or the run was cancelled before it. */
   skipped?: "unavailable" | "noMarket" | "marketGone" | "foreign" | "cancelled";
 }
@@ -113,6 +115,7 @@ function parts(e: RunEntry, lang: Lang): string {
   const out: string[] = [];
   if (e.offers) out.push(count(lang, e.offers, "fetchOffer1", "fetchOfferN"));
   if (e.regular) out.push(count(lang, e.regular, "fetchRegular1", "fetchRegularN"));
+  if (e.dropped) out.push(trIn(lang, "fetchDropped", { n: e.dropped }));
   return out.length ? out.join(", ") : trIn(lang, "fetchNothingNew");
 }
 

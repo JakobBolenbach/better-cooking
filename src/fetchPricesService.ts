@@ -4,6 +4,7 @@
 // or starts by itself: no timer, no start-up, no background. The first-run notice is confirmed per device (`localStore`). Tested in
 // tests/fetchPricesService.test.ts; the pure parts in tests/fetchPlan.test.ts and tests/fetchMerge.test.ts.
 
+import { storesForRun } from "./fetchLarge";
 import { currentCatalog, mergeRun, previousCatalog, worthWriting, type Merged, type StoreRun } from "./fetchMerge";
 import type { RegionConfirmations } from "./regionConfirmed";
 import { RequestGate } from "./requestGate";
@@ -19,7 +20,8 @@ import {
 } from "./fetchProgress";
 import { failedOutcome, type RunEntry } from "./fetchStatus";
 import { chainGet, runStore, type OffersRead } from "./fetchStoreRun";
-import type { ChainOutcome, ChainSource, FetchResponse, Get, Market } from "./chains/types";
+import type { ChainOutcome, ChainSource, FetchResponse, Get, Market, PdfReader } from "./chains/types";
+import { readPdfText } from "./pdfText";
 import type { LocalStore } from "./localStore";
 import { todayIso } from "./parse";
 import { isCatalogText, parseCatalog } from "./priceCatalog";
@@ -44,6 +46,8 @@ export interface FetchHost {
   confirmedRegions?: RegionConfirmations;
   /** The transport of the requests; the real one (`requestUrl`) when absent. */
   transport?: Transport;
+  /** Reads the text of a PDF (Lidl's flyer); Obsidian's pdf.js (src/pdfText.ts) when absent. */
+  pdf?: PdfReader;
   /** Shared with the store search: only one of the two sends requests at a time. */
   gate?: RequestGate;
 }
@@ -73,6 +77,7 @@ interface RunContext {
   /** The market list of a chain, read at most once per run: the answers (or failures) by address, and the list's own guarded `get`. */
   lists: Map<string, Promise<FetchResponse>>;
   listGets: Map<string, Get>;
+  pdf: PdfReader;
 }
 
 export class PriceFetcher implements PricesApi {
@@ -125,7 +130,7 @@ export class PriceFetcher implements PricesApi {
     const seen = new Map<string, ChainInUse>();
     for (const s of parseStoresNote(storesText).stores) {
       const t = targetOf(s);
-      if (t?.kind === "ready" && !seen.has(t.chain.id))
+      if (t?.kind === "ready" && !t.chain.large && !seen.has(t.chain.id))
         seen.set(t.chain.id, { name: t.chain.name, hosts: [...t.chain.hosts] });
     }
     return [...seen.values()];
@@ -143,7 +148,8 @@ export class PriceFetcher implements PricesApi {
   }
 
   private step(id: string, step: StoreProgress["step"]): void {
-    this.set({ ...this.current, stores: this.current.stores.map((s) => (s.id === id ? { ...s, step } : s)) });
+    const since = (this.host.now ?? (() => new Date()))().getTime();
+    this.set({ ...this.current, stores: this.current.stores.map((s) => (s.id === id ? { ...s, step, since } : s)) });
   }
 
   /** Fetches for every store with a chain, one after the other. Does nothing while a run is on (also not between the tap and the first state). */
@@ -158,7 +164,10 @@ export class PriceFetcher implements PricesApi {
     const entries: RunEntry[] = [];
     try {
       const [storesText, shopping] = await Promise.all([this.host.storesText(), this.host.shoppingText()]);
-      const stores = parseStoresNote(storesText).stores.filter((s) => s.chain);
+      const stores = storesForRun(
+        parseStoresNote(storesText).stores.filter((s) => s.chain),
+        request.large,
+      );
       this.set({
         running: true,
         stores: stores.map((s) => ({ id: s.id, name: s.name, step: "waiting" })),
@@ -174,6 +183,7 @@ export class PriceFetcher implements PricesApi {
         offerCache: new Map(),
         lists: new Map(),
         listGets: new Map(),
+        pdf: this.host.pdf ?? readPdfText,
       };
       for (const s of stores) {
         if (this.cancelled) entries.push(skipped(s.name, "cancelled"));
@@ -204,6 +214,7 @@ export class PriceFetcher implements PricesApi {
       const options = { force: ctx.force, choices: ctx.choices, store: store.name };
       let market = target.market;
       let plan = planStore(chain, currentCatalog(note, chain, market), ctx.wanted, today, options);
+      const known = { flyer: currentCatalog(note, chain, market)?.header.flyer };
       // After a cancel or a timeout of this chain nothing more is sent: no attempt is recorded for a store that was never asked.
       if (get.ended() && (plan.offers || plan.wanted.length > 0)) return skipped(store.name, "cancelled");
       // The region is looked up only when offers are to be read, and not when this week's region is known (a fetch of this week, or a search).
@@ -232,6 +243,8 @@ export class PriceFetcher implements PricesApi {
         today,
         stamp,
         offerCache: ctx.offerCache,
+        known,
+        pdf: ctx.pdf,
         onStep: (step) => this.step(store.id, step),
       });
       return await this.commit(store, note, ctx, run);

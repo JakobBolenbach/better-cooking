@@ -8,10 +8,13 @@ import type { PricesApi, Step } from "../fetchProgress";
 import { summarizeRun } from "../fetchStatus";
 import { language, tr } from "../i18n";
 import { todayIso } from "../parse";
+import { Elapsed, LargeLine, LargeNotice, timed } from "./fetchLarge";
 
 const STEP = {
   waiting: "fetchStepWaiting",
   offers: "fetchStepOffers",
+  flyer: "fetchStepFlyer",
+  reading: "fetchStepReading",
   regular: "fetchStepRegular",
   done: "fetchStepDone",
 } as const satisfies Record<Step, string>;
@@ -34,7 +37,10 @@ function Progress({ api }: { api: PricesApi }) {
         {state.stores.map((s) => (
           <li key={s.id} data-step={s.step}>
             <span>{s.name}</span>
-            <span class="rz-leise">{tr(STEP[s.step])}</span>
+            <span class="rz-leise">
+              {tr(STEP[s.step])}
+              {timed(s) && <Elapsed since={s.since} />}
+            </span>
           </li>
         ))}
       </ul>
@@ -94,6 +100,7 @@ export function FetchPricesBar(p: {
   const today = todayIso();
   const model = useMemo(() => barModel(p.stores, p.catalogs ?? {}, today), [p.stores, p.catalogs, today]);
   const [asking, setAsking] = useState<{ force: boolean } | null>(null);
+  const [askingLarge, setAskingLarge] = useState(false);
   const lang = language();
   const start = (force: boolean) => {
     setAsking(null);
@@ -102,6 +109,14 @@ export function FetchPricesBar(p: {
   const tap = (force: boolean) => (api.confirmed() ? start(force) : setAsking({ force }));
   if (state.running) return <Progress api={api} />;
   if (model.withChain === 0) return p.hint ? <p class="rz-leise rz-holen-hinweis">{tr("fetchNoChain")}</p> : null;
+  if (askingLarge && model.large)
+    return (
+      <LargeNotice
+        large={model.large}
+        onYes={() => (setAskingLarge(false), void api.run({ large: true }))}
+        onNo={() => setAskingLarge(false)}
+      />
+    );
   if (asking)
     return (
       <Notice
@@ -128,7 +143,7 @@ export function FetchPricesBar(p: {
   return (
     <section class={`rz-holen${need ? " rz-holen-alt" : ""}`} aria-label={tr("fetchButton")}>
       {line && <p class="rz-holen-zeile">{line}</p>}
-      {model.fetchable === 0 && <p class="rz-leise">{tr("fetchNoFetchable")}</p>}
+      {model.fetchable === 0 && !model.large && <p class="rz-leise">{tr("fetchNoFetchable")}</p>}
       {state.entries && (
         <p class="rz-holen-ergebnis" role="status">
           {summarizeRun(state.entries, lang)}
@@ -157,6 +172,7 @@ export function FetchPricesBar(p: {
           </details>
         </div>
       )}
+      {model.large && <LargeLine large={model.large} disabled={p.locked} onTap={() => setAskingLarge(true)} />}
     </section>
   );
 }

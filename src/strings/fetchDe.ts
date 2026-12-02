@@ -5,6 +5,7 @@ export const fetchDe = {
   fetchRegularN: "{n} Normalpreise",
   fetchRegular1: "1 Normalpreis",
   fetchNothingNew: "nichts Neues",
+  fetchDropped: "{n} Zeilen nicht übernommen",
   fetchOk: "{name}: {parts} ✓",
   fetchPartial: "{name}: {parts}, aber nicht alles gelesen",
   fetchBlocked:
@@ -28,7 +29,19 @@ export const fetchDe = {
   fetchStepWaiting: "wartet",
   fetchStepOffers: "Angebote …",
   fetchStepRegular: "Normalpreise …",
+  fetchStepFlyer: "Prospekt wird geladen …",
+  fetchStepReading: "Prospekt wird gelesen …",
+  fetchSeconds: "{n} s",
   fetchStepDone: "fertig",
+  fetchLargeLine:
+    "Lidl-Angebote stehen im Wochenprospekt (PDF, ca. {mb} MB). Es wird nur auf deinen Tipp geholt, nie von selbst.",
+  fetchLargeButton: "Lidl-Prospekt holen (ca. {mb} MB)",
+  fetchLargeTitle: "Lidl-Prospekt laden?",
+  fetchLargeText:
+    "Das Prospekt ist eine PDF-Datei von etwa {mb} MB. Better Cooking lädt sie, liest die Angebote und wirft die Datei sofort weg; sie wird nirgends gespeichert. Pro Woche und Region wird sie nur einmal geladen. Mit mobilen Daten kann das viel Datenvolumen verbrauchen.",
+  fetchLargeSent:
+    "Gesendet wird nur die Adresse der Seiten, ohne Cookies und ohne Angaben zu dir. Lidl blendet in seinem Prospekt-Betrachter den Download-Knopf aus; die Adresse der Datei ist trotzdem öffentlich.",
+  fetchLargeYes: "Ja, Prospekt laden",
   fetchSummaryTitle: "Zuletzt geholt",
   fetchNone: "Noch keine Preise geholt. Ein Tipp holt Angebote und Normalpreise für deine Läden.",
   fetchStale: "Angebote vom {from}–{until} · neue Woche seit {day}",

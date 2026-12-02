@@ -20,8 +20,18 @@ export interface BarModel {
   stale?: { week: DayRange; since: string };
   /** Offers are not fresh but there is no week to name (a note with only an attempt). */
   staleNoWeek: boolean;
+  /** The stores of chains with one big download (Lidl's flyer): fetched only by their own button (src/fetchLarge.ts), so they are not in `fetchable`. */
+  large?: LargeModel;
   /** Stores a refusal or a changed page has paused, with the day until which nothing is tried automatically. */
   paused: { name: string; until: string }[];
+}
+
+export interface LargeModel {
+  /** The stores' names, the size to name before the download (MB), the hosts, and whether a flyer is due (no fresh offers). */
+  names: string[];
+  mb: number;
+  hosts: string[];
+  due: boolean;
 }
 
 /** The bar's model for a Stores note and the texts of the prices notes (store id to text). */
@@ -38,8 +48,15 @@ export function barModel(storesText: string, catalogs: Record<string, string | u
   for (const s of stores) {
     const t = targetOf(s);
     if (t?.kind !== "ready") continue;
-    model.fetchable++;
     const text = catalogs[s.id];
+    if (t.chain.large) {
+      const head = text?.trim() ? parseCatalog(text) : undefined;
+      const big = (model.large ??= { names: [], mb: t.chain.large.mb, hosts: [...t.chain.hosts], due: false });
+      big.names.push(s.name);
+      if (!head?.ok || !offersFresh(head.catalog.header, today)) big.due = true;
+      continue;
+    }
+    model.fetchable++;
     const read = text?.trim() ? parseCatalog(text) : undefined;
     if (!read?.ok) {
       (text && read && isCatalogText(text) ? model.damaged : model.missing).push(s.name);

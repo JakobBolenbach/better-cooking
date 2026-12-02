@@ -10,7 +10,16 @@
 // shared `get` has ended (a cancel or a timeout): the byte budget is per part. A throw from a chain becomes the outcome with `failedOutcome`.
 // The transport is injectable for tests. Tests: tests/fetchStoreRun.test.ts.
 
-import { FetchFailure, type ChainOutcome, type ChainSource, type Get, type Market } from "./chains/types";
+import {
+  FetchFailure,
+  type ChainOutcome,
+  type ChainSource,
+  type Get,
+  type GetBinary,
+  type Market,
+  type OfferExtras,
+  type PdfReader,
+} from "./chains/types";
 import type { HostPace } from "./hostPace";
 import { failedOutcome, gaveRows } from "./fetchStatus";
 import type { StorePlan } from "./fetchPlan";
@@ -24,8 +33,11 @@ export interface RunOptions {
   regularBudget?: number;
   /** What the run read for offers already, by chain and market; the offers of the same market are not asked for twice. */
   offerCache?: Map<string, OffersRead>;
-  /** Called when a part starts. */
-  onStep?: (step: "offers" | "regular") => void;
+  /** The `flyer` the note holds (a chain that reads one big document, Lidl: an unchanged one is not downloaded again), and the PDF text reader. */
+  known?: { flyer?: string };
+  pdf?: PdfReader;
+  /** Called when a part starts, and, for a big document, when its download and its reading start. */
+  onStep?: (step: "offers" | "regular" | "flyer" | "reading") => void;
 }
 
 /** The offers of one market as read in a run, and whether a cancel, a limit, a timeout or a lost connection cut the reading. */
@@ -48,6 +60,29 @@ function watched(get: Get, mark: { cut: boolean }): Get {
   };
 }
 
+/** The binary `get` that notes a cancel, a limit, a timeout or a lost connection like `watched` does. */
+function watchedBinary(get: GetBinary, mark: { cut: boolean }): GetBinary {
+  return async (address) => {
+    try {
+      return await get(address);
+    } catch (e) {
+      if (e instanceof FetchFailure && CUTTING.has(e.kind)) mark.cut = true;
+      throw e;
+    }
+  };
+}
+
+/** What a chain with one big document gets beyond `get`: the binary fetch, the PDF reader, the flyer the note knows, and where the read is. */
+function extrasOf(chain: ChainSource, get: PriceGet, mark: { cut: boolean }, options: RunOptions): OfferExtras {
+  if (!chain.large) return {};
+  return {
+    ...(options.known ? { known: options.known } : {}),
+    binary: watchedBinary(get.binary(), mark),
+    ...(options.pdf ? { pdf: options.pdf } : {}),
+    stage: (stage) => options.onStep?.(stage === "download" ? "flyer" : "reading"),
+  };
+}
+
 /** The guarded fetch of one chain for one run: made once, then given to every store of the chain. */
 export const chainGet = (chain: ChainSource, transport?: Transport, pace?: HostPace): PriceGet =>
   createPriceGet(
@@ -55,8 +90,12 @@ export const chainGet = (chain: ChainSource, transport?: Transport, pace?: HostP
     { ...(transport ? { transport } : {}), ...(pace ? { pace } : {}) },
   );
 
-const offerKey = (chain: ChainSource, market: Market | null): string =>
-  [chain.id, market?.id ?? "", market?.region ?? ""].join("|");
+// A chain with one big document (Lidl's flyer) reads it once per region and run, whichever stores of the region there are.
+const offerKey = (chain: ChainSource, market: Market | null, known?: string): string =>
+  (chain.large
+    ? [chain.id, market?.region ?? "", known ?? ""]
+    : [chain.id, market?.id ?? "", market?.region ?? ""]
+  ).join("|");
 
 async function attempt(get: PriceGet, work: () => Promise<ChainOutcome>): Promise<ChainOutcome> {
   try {
@@ -79,14 +118,15 @@ export async function runStore(
   let offersCut = false;
   let regular: ChainOutcome | undefined;
   if (plan.offers) {
-    const key = offerKey(chain, market);
+    const key = offerKey(chain, market, options.known?.flyer);
     const known = options.offerCache?.get(key);
     if (known) ({ outcome: offers, cut: offersCut } = known);
     else {
       options.onStep?.("offers");
       const mark = { cut: false };
       const budget = watched(get.budget(OFFER_BUDGET_BYTES), mark);
-      offers = await attempt(get, () => chain.fetchOffers(market, budget, today));
+      const extras = extrasOf(chain, get, mark, options);
+      offers = await attempt(get, () => chain.fetchOffers(market, budget, today, extras));
       offersCut = mark.cut;
       options.offerCache?.set(key, { outcome: offers, cut: offersCut });
     }

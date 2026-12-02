@@ -117,6 +117,7 @@ describe("Find stores", () => {
     expect(asked).toEqual([]);
     await tick("Kaufland");
     await tick("Globus");
+    await tick("Lidl");
     await input("50667 Köln");
     await submit();
     expect(asked).toEqual([{ query: { zip: "50667", town: "Köln" }, chains: ["penny"] }]);
@@ -144,7 +145,7 @@ describe("Find stores", () => {
   it("Aldi Nord alone is added without any request", async () => {
     await mount("# Stores\n");
     await g.click("Find stores");
-    for (const n of ["Penny", "Kaufland", "Globus"]) await tick(n);
+    for (const n of ["Penny", "Kaufland", "Globus", "Lidl"]) await tick(n);
     await submit();
     expect(asked).toEqual([]);
     await add("Add Aldi Nord");

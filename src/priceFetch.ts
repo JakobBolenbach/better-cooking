@@ -15,6 +15,9 @@
 // - Obsidian's default User-Agent and no other header, no cookie sent by us, redirects as `requestUrl` follows them: a redirect to another host is NOT checked against the allowlist and its final address is not visible here
 //   (the response object has no URL);
 // - a refusal (401, 403, 429, 503, a challenge page) is `blocked` and never retried with other headers, cookies or addresses.
+// - one binary path (`PriceGet.binary`) for a single big file, Lidl's flyer PDF: `arrayBuffer`, never `.text`; its own size cap (100 MB), timeout (180 s)
+//   and byte budget (one file), the same host allowlist, public-address rule, queue, pause per host and cancel. The bytes are handed to the caller and
+//   never written anywhere by this module (no vault, no cache, no file);
 // `get` resolves for 2xx, 404 and 410 and throws `FetchFailure` otherwise (src/chains/types.ts). The transport and the clock are injectable
 // for tests. Tests: tests/priceFetch.test.ts.
 
@@ -22,12 +25,25 @@ import { requestUrl } from "obsidian";
 import { classifyResponse } from "./fetchStatus";
 import { createHostPace, type HostPace } from "./hostPace";
 import { isPublicAddress } from "./network";
-import { FetchFailure, type FailKind, type FetchResponse, type Get, type GetOptions } from "./chains/types";
+import {
+  FetchFailure,
+  MAX_BINARY_BYTES,
+  type BinaryResponse,
+  type FailKind,
+  type FetchResponse,
+  type Get,
+  type GetBinary,
+  type GetOptions,
+} from "./chains/types";
 
 /** Byte budgets per store and run (initial values of the ADR), used by the caller to configure a run. */
 export const OFFER_BUDGET_BYTES = 6 * 1024 * 1024;
 export const REGULAR_BUDGET_BYTES = 12 * 1024 * 1024;
 export const AUTO_REGULAR_BUDGET_BYTES = 4 * 1024 * 1024;
+/** The one big file of a run (Lidl's flyer PDF, 67 to 83 MB in December 2026): the size cap, and the budget that allows exactly one such file. */
+export const BINARY_MAX_RESPONSE_BYTES = MAX_BINARY_BYTES;
+export const BINARY_BUDGET_BYTES = BINARY_MAX_RESPONSE_BYTES;
+export const BINARY_TIMEOUT_MS = 180_000;
 
 export interface PriceFetchConfig {
   /** The hosts the chain may reach: exact names, lower case. */
@@ -41,6 +57,9 @@ export interface PriceFetchConfig {
   maxResponseBytes?: number;
   /** Least time between two requests to the same host. */
   gapMs?: number;
+  /** The binary path: size cap per file and timeout. */
+  binaryMaxBytes?: number;
+  binaryTimeoutMs?: number;
 }
 
 export const DEFAULT_LIMITS = {
@@ -53,6 +72,9 @@ export const DEFAULT_LIMITS = {
 
 /** One plain GET. No headers are passed: the transport sends Obsidian's defaults. */
 export type Transport = (url: string) => Promise<FetchResponse>;
+
+/** One plain GET for a binary body (`arrayBuffer`). */
+export type BinaryTransport = (url: string) => Promise<BinaryResponse>;
 
 export interface Clock {
   now(): number;
@@ -85,6 +107,15 @@ export const obsidianTransport: Transport = async (url) => {
   return { status: r.status, text, headers, bytes };
 };
 
+/** The real binary transport: `requestUrl`, the body as `arrayBuffer` (never read as text). */
+export const obsidianBinaryTransport: BinaryTransport = async (url) => {
+  const r = await requestUrl({ url, method: "GET", throw: false });
+  const headers: Record<string, string> = {};
+  for (const [k, v] of Object.entries(r.headers ?? {})) headers[k.toLowerCase()] = String(v);
+  const data = r.arrayBuffer ?? new ArrayBuffer(0);
+  return { status: r.status, headers, data, bytes: data.byteLength };
+};
+
 export interface RunStats {
   requests: number;
   productPages: number;
@@ -103,6 +134,8 @@ export interface PriceGet {
    * (6 MB) and regular prices (12 MB or 4 MB) of the same chain are paced and counted together.
    */
   budget(maxBytes: number): Get;
+  /** The guarded binary fetch with a byte budget of its own (one file); shares queue, pause per host, limits and cancel with `get`. */
+  binary(maxBytes?: number): GetBinary;
   /** Ends the run: no further request is sent and a request in flight stops being waited for (its late answer is ignored). */
   cancel(): void;
   /** Has the whole `PriceGet` ended, by a cancel or a timeout? Every further request of any of its `get`s then fails; a spent byte budget or a lost connection does not end it. */
@@ -132,11 +165,14 @@ export function checkAddress(address: string, hosts: readonly string[]): URL {
 
 export function createPriceGet(
   config: PriceFetchConfig,
-  deps: { transport?: Transport; clock?: Clock; pace?: HostPace } = {},
+  deps: { transport?: Transport; binaryTransport?: BinaryTransport; clock?: Clock; pace?: HostPace } = {},
 ): PriceGet {
   const transport = deps.transport ?? obsidianTransport;
+  const binaryTransport = deps.binaryTransport ?? obsidianBinaryTransport;
   const clock = deps.clock ?? realClock;
   const limits = {
+    binaryMaxBytes: config.binaryMaxBytes ?? BINARY_MAX_RESPONSE_BYTES,
+    binaryTimeoutMs: config.binaryTimeoutMs ?? BINARY_TIMEOUT_MS,
     maxRequests: config.maxRequests ?? DEFAULT_LIMITS.maxRequests,
     maxProductPages: config.maxProductPages ?? DEFAULT_LIMITS.maxProductPages,
     timeoutMs: config.timeoutMs ?? DEFAULT_LIMITS.timeoutMs,
@@ -175,7 +211,10 @@ export function createPriceGet(
     pool: { max: number; used: number },
     address: string,
     options: GetOptions,
-  ): Promise<FetchResponse> {
+    binary = false,
+  ): Promise<FetchResponse & { data?: ArrayBuffer }> {
+    const timeoutMs = binary ? limits.binaryTimeoutMs : limits.timeoutMs;
+    const cap = binary ? limits.binaryMaxBytes : limits.maxResponseBytes;
     ended(address);
     const url = checkAddress(address, config.hosts);
     // A host that refused once is not asked again in this run, whatever the address (ADR: a refusal is never retried).
@@ -186,7 +225,7 @@ export function createPriceGet(
     if (pool.used >= pool.max) return fail("limit", "byte budget spent", address);
     // A request of another run (or one that a cancel stopped waiting for) may still be running to this host: wait for it, at most one timeout.
     const busy = running.get(url.hostname);
-    if (busy) await unlessCancelled(settledOrTimeout(busy, limits.timeoutMs, clock), address);
+    if (busy) await unlessCancelled(settledOrTimeout(busy, timeoutMs, clock), address);
     ended(address);
     const wait = (lastDone.get(url.hostname) ?? -Infinity) + limits.gapMs - clock.now();
     if (wait > 0) await unlessCancelled(clock.sleep(wait), address);
@@ -194,9 +233,18 @@ export function createPriceGet(
     stats.requests++;
     if (options.product) stats.productPages++;
     stats.urls.push(address);
-    let res: FetchResponse;
+    let res: FetchResponse & { data?: ArrayBuffer };
     try {
-      const call = transport(address);
+      // The binary body is never turned into text: `text` stays empty and the bytes travel as `data`.
+      const call: Promise<FetchResponse & { data?: ArrayBuffer }> = binary
+        ? binaryTransport(address).then((b) => ({
+            status: b.status,
+            headers: b.headers,
+            bytes: b.bytes,
+            text: "",
+            data: b.data,
+          }))
+        : transport(address);
       const settled: Promise<void> = call
         .then(
           () => undefined,
@@ -207,7 +255,7 @@ export function createPriceGet(
           if (running.get(url.hostname) === settled) running.delete(url.hostname);
         });
       running.set(url.hostname, settled);
-      res = await unlessCancelled(withTimeout(call, limits.timeoutMs, address, clock), address);
+      res = await unlessCancelled(withTimeout(call, timeoutMs, address, clock), address);
     } catch (e) {
       lastDone.set(url.hostname, clock.now());
       if (e instanceof FetchFailure) {
@@ -221,7 +269,7 @@ export function createPriceGet(
     stats.bytes += res.bytes;
     pool.used += res.bytes;
     ended(address);
-    if (res.bytes > limits.maxResponseBytes) throw new FetchFailure("tooLarge", "response over the size cap", address);
+    if (res.bytes > cap) throw new FetchFailure("tooLarge", "response over the size cap", address);
     const failed = classifyResponse(res);
     if (failed) {
       if (failed === "blocked") blockedHosts.add(url.hostname);
@@ -238,8 +286,18 @@ export function createPriceGet(
       return run;
     };
   };
+  const binaryWith = (maxBytes: number): GetBinary => {
+    const pool = { max: maxBytes, used: 0 };
+    return async (address) => {
+      const run = queue.then(() => request(pool, address, {}, true));
+      queue = run.catch(() => undefined);
+      const res = await run;
+      return { status: res.status, headers: res.headers, bytes: res.bytes, data: res.data ?? new ArrayBuffer(0) };
+    };
+  };
   return {
     get: getWith(config.maxBytes),
+    binary: (maxBytes = BINARY_BUDGET_BYTES) => binaryWith(maxBytes),
     budget: getWith,
     cancel: () => {
       cancelled = true;

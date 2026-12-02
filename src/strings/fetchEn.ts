@@ -7,6 +7,7 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
   fetchRegularN: "{n} regular prices",
   fetchRegular1: "1 regular price",
   fetchNothingNew: "nothing new",
+  fetchDropped: "{n} rows not taken over",
   fetchOk: "{name}: {parts} ✓",
   fetchPartial: "{name}: {parts}, but not everything was read",
   fetchBlocked: "{name} refused the request (the site blocks automated requests). The earlier prices are kept.",
@@ -28,7 +29,19 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
   fetchStepWaiting: "waiting",
   fetchStepOffers: "offers …",
   fetchStepRegular: "regular prices …",
+  fetchStepFlyer: "downloading the flyer …",
+  fetchStepReading: "reading the flyer …",
+  fetchSeconds: "{n} s",
   fetchStepDone: "done",
+  fetchLargeLine:
+    "Lidl offers are in the weekly flyer (a PDF of about {mb} MB). It is fetched only when you tap, never by itself.",
+  fetchLargeButton: "Fetch the Lidl flyer (about {mb} MB)",
+  fetchLargeTitle: "Download the Lidl flyer?",
+  fetchLargeText:
+    "The flyer is a PDF of about {mb} MB. Better Cooking downloads it, reads the offers and throws the file away at once; it is not stored anywhere. It is downloaded only once per week and region. On mobile data this can use a lot of data.",
+  fetchLargeSent:
+    "Only the address of the pages is sent, with no cookies and nothing about you. Lidl hides the download button in its flyer viewer; the address of the file is public all the same.",
+  fetchLargeYes: "Yes, download the flyer",
   fetchSummaryTitle: "Last fetch",
   fetchNone: "No prices fetched yet. One tap fetches offers and regular prices for your stores.",
   fetchStale: "Offers of {from}–{until} · new week since {day}",

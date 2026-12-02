@@ -4778,6 +4778,16 @@ settings:
   align-items: flex-start;
   gap: 8px;
 }
+.rz-holen-gross {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 8px;
+}
+.rz-holen-gross p {
+  margin: 0;
+}
 .rz-holen-mehr summary {
   list-style: none;
   cursor: pointer;

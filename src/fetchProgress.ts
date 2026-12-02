@@ -3,12 +3,14 @@
 
 import type { RunEntry } from "./fetchStatus";
 
-export type Step = "waiting" | "offers" | "regular" | "done";
+export type Step = "waiting" | "offers" | "flyer" | "reading" | "regular" | "done";
 
 export interface StoreProgress {
   id: string;
   name: string;
   step: Step;
+  /** When the step began (ms since the epoch): the bar shows how long a download takes. */
+  since?: number;
 }
 
 export interface FetchState {
@@ -28,6 +30,11 @@ export interface ChainInUse {
 export interface RunRequest {
   /** "Fetch again": ignore freshness and remembered misses. */
   force?: boolean;
+  /**
+   * Fetch the stores of the chains with one big download (Lidl's flyer, `ChainSource.large`) and only those. Set only by the user's own tap on the
+   * button that names the size; a run without it (the button "Fetch prices", an automatic fetch) never touches those stores.
+   */
+  large?: boolean;
 }
 
 /** What the page "Shopping plan" and the page "Stores & prices" get to fetch prices. */
