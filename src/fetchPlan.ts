@@ -142,9 +142,11 @@ export function wantedOf(items: readonly ShopItem[]): WantedItem[] {
   const seen = new Set<string>();
   const out: WantedItem[] = [];
   for (const it of items) {
-    const [name, ...alt] = buyNames(it.name);
+    // Items of the list: water that is still on it was written by the shopper and is bought.
+    const [name, ...alt] = buyNames(it.name, false);
+    if (!name) continue;
     const container = it.container ?? containerOf(it.name);
-    const key = name ? buyKey([name, ...alt], container, it.key) : capKey(it.key);
+    const key = buyKey([name, ...alt], container, it.key);
     if (!key || seen.has(key)) continue;
     seen.add(key);
     out.push({

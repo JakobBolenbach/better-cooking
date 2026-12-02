@@ -162,13 +162,21 @@ function splitRaw(text: string): string[] {
     const rightWords = wordsOf(right);
     const noun = rightWords[rightWords.length - 1] ?? "";
     const leftWords = wordsOf(left);
-    if (/-$/u.test(left)) {
+    // Water is dropped beside whatever the other side is, before any other rule ("Wasser oder heißer Fond"): the water side is
+    // never a name to buy. A hyphen part ("Mineral-") and the adjective of a water ("kaltes oder lauwarmes Wasser") are no water side.
+    const hyphen = /-$/u.test(left);
+    const wateryAdjective = leftWords.length === 1 && rightWords.length > 1 && isWater(`${left} ${noun}`);
+    if (isWater(left)) continue;
+    if (!hyphen && !wateryAdjective && isWater(right)) {
+      out[0] = left;
+      continue;
+    }
+    if (hyphen) {
       const head = headOf(noun);
       if (head) out.unshift(`${left.slice(0, -1)}${head}`);
       continue;
     }
     // "kaltes oder lauwarmes Wasser": the adjective of a water gets the noun of the side behind it, whatever the adjective is.
-    const wateryAdjective = leftWords.length === 1 && rightWords.length > 1 && isWater(`${left} ${noun}`);
     if (wateryAdjective) {
       out.unshift(`${left} ${noun}`);
       continue;

@@ -211,7 +211,8 @@ describe("water inside a completed alternative", () => {
   it("is never left as a fragment", () => {
     expect(splitOr("kaltes oder lauwarmes Wasser")).toEqual(["kaltes Wasser", "lauwarmes Wasser"]);
     expect(buyNames("kaltes oder lauwarmes Wasser")).toEqual([]);
-    expect(searchTerm("kaltes oder lauwarmes Wasser")).toBe("");
+    // a list line that only offers water was written by the shopper (a recipe's never gets there): it keeps its own text
+    expect(searchTerm("kaltes oder lauwarmes Wasser")).toBe("kaltes oder lauwarmes Wasser");
     expect(wantedOf(shopItemsFromList("- [ ] 1 l kaltes oder lauwarmes Wasser · A\n"))).toEqual([]);
     expect(buyNames("heißes oder kochendes Wasser")).toEqual([]);
     expect(buyNames("Sprudel- oder Leitungswasser")).toEqual(["Sprudelwasser"]);

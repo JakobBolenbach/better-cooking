@@ -90,9 +90,10 @@ export const withoutContainer = (text: string): string =>
  * The names to try for a list name, the main one first: the name itself, then what it offers as an alternative ("ersatzweise ...",
  * "oder ..."), each without optional preparation words and container phrase and written without comma ("Walnusskerne, schwarz" →
  * "Walnusskerne schwarz"), at most `MAX_BUY_NAMES`. The container goes along as `containerIn` of the list name. Never empty for a name
- * with letters; a name appears once.
+ * with letters; a name appears once. Water of a recipe is no buy name (`[]` when nothing else is left); a list line without a recipe
+ * (`fromRecipe` false: "6 Flaschen Wasser", "Leitungswasser") is meant to be bought and keeps its own name.
  */
-export function buyNames(name: string): string[] {
+export function buyNames(name: string, fromRecipe = true): string[] {
   // plainName drops temperature words ("kaltes oder lauwarmes Wasser" → "oder Wasser"): a separator left at an edge goes with them.
   const edge = (t: string): string => t.replace(/^(?:oder|or)\s+|\s+(?:oder|or)$/iu, "");
   const written = [plainName(name), ...alternativesOf(name).map(withoutMarker)].map(edge).flatMap(splitOr);
@@ -104,7 +105,7 @@ export function buyNames(name: string): string[] {
     if (/\p{L}/u.test(text)) sawText = true;
     if (/\p{L}/u.test(text) && !out.includes(text) && !isWater(text)) out.push(text);
   }
-  return out.length ? out.slice(0, MAX_BUY_NAMES) : sawText ? [] : [name];
+  return out.length ? out.slice(0, MAX_BUY_NAMES) : sawText && fromRecipe ? [] : [name];
 }
 
 /** Is everything the name offers water ("kaltes oder lauwarmes Wasser"): no buy name, the line is not bought. */

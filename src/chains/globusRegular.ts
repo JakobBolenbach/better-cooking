@@ -29,7 +29,7 @@ const UNREADABLE_LIMIT = 2;
 
 /** The search words of a list item: its buy name (no brackets, no commas, no alternative, no preparation words), at most MAX_TERM characters; "" if nothing is left. */
 export function searchTerm(name: string): string {
-  return text(buyNames(name.replace(/\([^)]*\)|\[[^\]]*\]/g, " "))[0] ?? "", MAX_TERM);
+  return text(buyNames(name.replace(/\([^)]*\)|\[[^\]]*\]/g, " "), false)[0] ?? "", MAX_TERM);
 }
 
 /** The pack as the name writes it: its last part after a comma ("..., je kg" is goods by weight), else the whole name; none if no size is in it. */
