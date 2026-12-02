@@ -6,6 +6,7 @@
 - Tipp: Plus-Karte an der Kasse
 
 ## Aldi
+- Kette: aldi-nord
 - Entfernung: 3 km
 
 ## Rewe

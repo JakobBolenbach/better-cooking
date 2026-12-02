@@ -7,6 +7,8 @@ import type { StoresEdit } from "../storesEdit";
 import { parseStoresNote, type PriceEntry, type StoreInfo, type StoresNote } from "../storesNote";
 import { blankPrice, entryId, groupPrices } from "../storesView";
 import { language, locale, tr } from "../i18n";
+import type { PricesApi } from "../fetchProgress";
+import { FetchPricesBar } from "./fetchPricesBar";
 import { PageTitle } from "./pageTitle";
 import { StoreForm } from "./storesForms";
 import { PriceForm } from "./storesPriceForm";
@@ -56,6 +58,9 @@ function formsFor(p: { note: StoresNote; ui: StoresUi; edits: ReturnType<typeof 
 export function StoresPage(p: {
   /** Text of the Stores note ("" without a note). */
   text: string;
+  /** The text of the prices notes per store id and "Fetch prices" (#238); unset: no button. */
+  catalogs?: Record<string, string>;
+  prices?: PricesApi;
   /** Why the note was or was not written. */
   onEdit: (edit: StoresEdit) => Promise<StoresResult>;
   ui: StoresUi;
@@ -104,6 +109,7 @@ export function StoresPage(p: {
           {ui.draft?.kind === "store" && ui.draft.existing ? ` ${tr("storesNowExists")}` : ""}
         </p>
       )}
+      {p.prices && <FetchPricesBar api={p.prices} stores={p.text} catalogs={p.catalogs} hint />}
       <StoresSection note={note} ui={ui} form={forms.store} onOpen={openStore} />
       <PricesSection note={note} groups={groups} today={today} ui={ui} form={forms.price} onOpen={openPrice} />
     </div>

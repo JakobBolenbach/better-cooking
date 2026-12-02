@@ -1,0 +1,129 @@
+// @vitest-environment jsdom
+// The "Fetch prices" bar (#238): the button, the first-run notice before the first run, progress with cancel, the summary, the stale banner.
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { act } from "preact/test-utils";
+import { h, render } from "preact";
+import type { FetchState, PricesApi } from "../src/fetchProgress";
+import { setLanguage } from "../src/i18n";
+import { FetchPricesBar } from "../src/ui/fetchPricesBar";
+import { useGuide } from "./setupHarness";
+
+const g = useGuide();
+afterEach(() => setLanguage("en"));
+
+const STORES = "# Stores\n\n## Aldi\n- Chain: aldi-nord\n";
+
+function api(over: { state?: FetchState; confirmed?: boolean } = {}) {
+  let confirmed = over.confirmed ?? true;
+  const state = over.state ?? { running: false, stores: [], entries: null };
+  const run = vi.fn(async (_request?: unknown): Promise<void> => undefined);
+  const cancel = vi.fn();
+  const confirm = vi.fn(() => void (confirmed = true));
+  const api: PricesApi = {
+    state: () => state,
+    subscribe: () => () => undefined,
+    run,
+    cancel,
+    confirmed: () => confirmed,
+    confirm,
+    chainsInUse: () => [{ name: "Aldi Nord", hosts: ["www.aldi-nord.de"] }],
+  };
+  return { api, run, cancel, confirm };
+}
+type Fake = ReturnType<typeof api>;
+const mount = (a: Fake, stores = STORES, catalogs: Record<string, string> = {}) =>
+  void act(() => render(h(FetchPricesBar, { api: a.api, stores, catalogs, hint: true }), g.root));
+const click = (el: Element | null | undefined): void =>
+  void act(() => {
+    (el as HTMLElement).click();
+  });
+const button = (label: string) => [...g.root.querySelectorAll("button")].find((b) => b.textContent?.trim() === label);
+
+describe("the Fetch prices bar", () => {
+  it("a tap after the notice was confirmed starts the run", () => {
+    const a = api();
+    mount(a);
+    expect(g.root.textContent).toContain("No prices yet for Aldi");
+    click(button("Fetch prices"));
+    expect(a.run).toHaveBeenCalledWith({ force: false });
+  });
+  it("'Fetch again' runs with force", () => {
+    const a = api();
+    mount(a);
+    click(button("Fetch again"));
+    expect(a.run).toHaveBeenCalledWith({ force: true });
+  });
+  it("the first tap shows hosts, size and what is sent, and runs only after the yes", () => {
+    const a = api({ confirmed: false });
+    mount(a);
+    click(button("Fetch prices"));
+    expect(a.run).not.toHaveBeenCalled();
+    const text = g.root.textContent ?? "";
+    expect(text).toContain("www.aldi-nord.de");
+    expect(text).toContain("12 MB");
+    expect(text).toContain("market");
+    click(button("Got it, fetch prices"));
+    expect(a.confirm).toHaveBeenCalled();
+    expect(a.run).toHaveBeenCalledWith({ force: false });
+  });
+  it("'Not now' closes the notice and runs nothing", () => {
+    const a = api({ confirmed: false });
+    mount(a);
+    click(button("Fetch prices"));
+    click(button("Not now"));
+    expect(a.run).not.toHaveBeenCalled();
+    expect(button("Fetch prices")).toBeTruthy();
+  });
+  it("shows progress per store with a cancel while a run is on", () => {
+    const a = api({
+      state: { running: true, stores: [{ id: "aldi", name: "Aldi", step: "offers" }], entries: null },
+    });
+    mount(a);
+    expect(g.root.textContent).toContain("Aldi");
+    expect(g.root.textContent).toContain("offers …");
+    expect(button("Fetch prices")).toBeUndefined();
+    click(button("Cancel"));
+    expect(a.cancel).toHaveBeenCalled();
+  });
+  it("shows the summary of the last run", () => {
+    const a = api({
+      state: {
+        running: false,
+        stores: [],
+        entries: [{ name: "Aldi Nord", outcome: { status: "ok", products: [], urls: [] }, offers: 306, regular: 14 }],
+      },
+    });
+    mount(a);
+    expect(g.root.textContent).toContain("Aldi Nord: 306 offers, 14 regular prices ✓");
+  });
+  it("says so on the Stores page when no store has a chain, and shows nothing without the hint", () => {
+    mount(api(), "# Stores\n\n## Lidl\n");
+    expect(g.root.textContent).toContain("Give a store a chain");
+    void act(() => render(h(FetchPricesBar, { api: api().api, stores: "# Stores\n\n## Lidl\n" }), g.root));
+    expect(g.root.textContent).toBe("");
+  });
+  it("names the past week in the banner", () => {
+    const stale = `---
+better-cooking: fetched-prices
+chain: aldi-nord
+fetched: 2020-01-01
+week: 2020-01-01..2020-01-07
+offers: 0
+regular: 0
+---
+# Aldi
+
+## Offers
+
+| Product | Price | From | Until | Id |
+| --- | --- | --- | --- | --- |
+
+## Regular prices
+
+| Product | Price | Seen | Kind | Id |
+| --- | --- | --- | --- | --- |
+`;
+    mount(api(), STORES, { aldi: stale });
+    expect(g.root.textContent).toContain("Offers of 1 Jan–7 Jan · new week since");
+  });
+});

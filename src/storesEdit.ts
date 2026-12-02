@@ -1,5 +1,5 @@
-// Writing the Stores note (issue #238, ADR 0012): the changes the "Stores & prices" page makes. The plugin owns only the `- Place:` and
-// `- Distance:` lines of a store section, the section heading it creates, and the rows of the price book table (and the columns it appends
+// Writing the Stores note (issue #238, ADR 0012): the changes the "Stores & prices" page makes. The plugin owns only the `- Place:`, `- Distance:` and `- Chain:` lines of a store section (and the `- Prices:` link of a store that gets a chain; the market and region lines are written by "Find stores" and removed with the chain),
+// the section heading it creates, and the rows of the price book table (and the columns it appends
 // when a row needs one the table lacks); every other line (tips, text, other tables) stays byte for byte. A row, a store or a value is
 // found again by what the page saw (`raw`, `nth`, the old values): when the note moved on, nothing is written and the result says why
 // (`notFound`, `clash`) instead of changing the wrong thing. All typed text is defused like imported text, pipes in cells are escaped,
@@ -38,6 +38,7 @@ import {
 } from "./storesCells";
 import type { Column, PriceFields } from "./storesCells";
 import { sectionEnd } from "./noteSections";
+import { CHAIN_SLUG, labelAt, setChain, setLine } from "./storesChain";
 import { fenced, fieldsOf, locateTable, parseStoresNote, storeId, storeSections as sectionsOf } from "./storesNote";
 import type { Table } from "./storesNote";
 
@@ -49,7 +50,15 @@ export interface Change<T> {
 
 export type StoresEdit =
   /** Adds a store (no `was`) or changes the one named `was`; only the fields given are changed, an empty place or no km removes that line. */
-  | { kind: "saveStore"; name: string; was?: string; place?: Change<string>; km?: Change<number | undefined> }
+  | {
+      kind: "saveStore";
+      name: string;
+      was?: string;
+      place?: Change<string>;
+      km?: Change<number | undefined>;
+      /** The chain's slug, empty for none (the store's prices by hand). Writes the `- Chain:` line and the `- Prices:` link of a new chain. */
+      chain?: Change<string>;
+    }
   /** Removes the store's price rows and product choices and its section; lines of the user in the section stay (with the heading). */
   | { kind: "removeStore"; name: string }
   | { kind: "addPrice"; fields: PriceFields }
@@ -218,25 +227,6 @@ function renameRows(lines: Lines, from: string, to: string) {
       lines[i] = replaceCell(lines[i], table.cols.store, cellText(to));
 }
 
-/** Index of the first line of a kind in a section, outside code; -1 if there is none. */
-function labelAt(lines: Lines, start: number, kind: "place" | "distance" | "prices"): number {
-  const skip = fenced(lines);
-  const end = sectionEnd(lines, start);
-  return lines.findIndex((l, i) => i > start && i <= end && !skip[i] && readLabel(l)?.kind === kind);
-}
-
-/** Sets, changes or removes (`text` undefined) the first owned line of a kind in a section. */
-function setLine(lines: Lines, start: number, kind: "place" | "distance", text: string | undefined) {
-  const at = labelAt(lines, start, kind);
-  if (at >= 0) {
-    if (text === undefined) lines.splice(at, 1);
-    else lines[at] = text;
-  } else if (text !== undefined) {
-    const place = kind === "distance" ? labelAt(lines, start, "place") : -1;
-    lines.splice((place >= 0 ? place : start) + 1, 0, text);
-  }
-}
-
 /** Where a new store goes: before the price book section, else at the end. */
 function newStoreAt(lines: Lines): number | undefined {
   return sectionsOf(lines, fenced(lines)).find((s) => PRICE_HEADINGS.includes(foldName(s.name)))?.start;
@@ -245,8 +235,12 @@ function newStoreAt(lines: Lines): number | undefined {
 type SaveStore = Extract<StoresEdit, { kind: "saveStore" }>;
 
 /** Does the note still say what the page saw? */
-function saw(e: SaveStore, now: { place?: string; km?: number } | undefined): boolean {
-  return (!e.place || (now?.place ?? "") === e.place.from) && (!e.km || now?.km === e.km.from);
+function saw(e: SaveStore, now: { place?: string; km?: number; chain?: string } | undefined): boolean {
+  return (
+    (!e.place || (now?.place ?? "") === e.place.from) &&
+    (!e.km || now?.km === e.km.from) &&
+    (!e.chain || (now?.chain ?? "") === e.chain.from)
+  );
 }
 
 /** A renamed store's `- Prices:` link names the store's note under its new name (the folder of the link stays); the plugin renames the note itself. */
@@ -310,6 +304,11 @@ function saveStore(lines: Lines, e: SaveStore, lang: NoteLang): EditReason | und
       "distance",
       km === undefined ? undefined : `- ${LABELS[lang].distance}: ${formatKm(km, lang)}`,
     );
+  }
+  if (e.chain) {
+    if (e.chain.to && !CHAIN_SLUG.test(e.chain.to)) return "noop";
+    const own = catalogNames(parseStoresNote(lines.join("\n")).stores.map(namedStore)).get(id);
+    setChain(lines, start, e.chain.to, own ?? catalogBaseName(clean), lang);
   }
   return undefined;
 }

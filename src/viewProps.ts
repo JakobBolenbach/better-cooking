@@ -119,6 +119,7 @@ function listProps({ v, s, p }: Ctx) {
       void p.save({ shopping: { shoppingList: path }, plan: { mealPlan: path }, stores: { storesNote: path } }[kind]),
     stores: s.stores,
     catalogs: s.catalogs,
+    prices: p.priceFetch,
     onStoresEdit: (edit: StoresEdit) => v.editStores(edit),
     onOpenStoresNote: () => void p.stores.open(),
     onOpenPlanNote: () => void p.lists.openMealPlan(),

@@ -36,7 +36,8 @@ export function datedNote(text: string, today: string): string {
 }
 
 /** The fetched-prices note of "Aldi" in the preview (?preise=1); none without the parameter. */
-export function previewCatalogs(lang: NoteLang, on: boolean, today: string): Record<string, string> {
+export function previewCatalogs(lang: NoteLang, on: boolean, today: string, ageDays = 0): Record<string, string> {
   if (!on) return {};
-  return { aldi: datedNote(lang === "de" ? fixture.pricesAldi : fixture.pricesAldiEn, today) };
+  // `ageDays`: the note is that many days old (its offer week and fetch day lie in the past: the stale banner).
+  return { aldi: datedNote(lang === "de" ? fixture.pricesAldi : fixture.pricesAldiEn, addDays(today, -ageDays)) };
 }

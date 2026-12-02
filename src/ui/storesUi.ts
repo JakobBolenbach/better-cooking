@@ -14,6 +14,8 @@ export interface StoreValues {
   name: string;
   place: string;
   km: string;
+  /** The chain's slug; empty: none (prices by hand). */
+  chain: string;
 }
 /** `lost`: the store or row the form was opened on is gone from the note; saving now adds it as a new one (the user's choice). */
 export type Draft =

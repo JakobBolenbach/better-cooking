@@ -195,6 +195,15 @@ Just text, no chain.
     expect(penny.other).toBe(true); // the tip and the second Chain line
     expect(parseStoresNote("## Aldi\n- Chain: aldi-nord\n").stores[0].other).toBe(false);
   });
+  it("reads a chain in the spelling a person writes, and the store is fetchable", () => {
+    const text = "## A\n- Chain: Aldi Nord\n\n## B\n- Kette: PENNY\n\n## C\n- Chain: rewe\n";
+    expect(parseStoresNote(text).stores.map((s) => s.chain)).toEqual(["Aldi Nord", "PENNY", "rewe"]);
+    expect(parseStoresNote(text).stores.every((s) => !s.other)).toBe(true);
+    // free text under the label stays the user's
+    const free = parseStoresNote("## D\n- Place: Köln\n- Chain: not sure\n").stores[0];
+    expect(free.chain).toBeUndefined();
+    expect(free.other).toBe(true);
+  });
   it("makes a section with only a chain a store, and prose still none", () => {
     expect(parseStoresNote(NOTE).stores.map((s) => s.name)).toEqual(["Aldi", "Penny"]);
   });

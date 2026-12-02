@@ -11,6 +11,7 @@ import {
   readDay,
   readParser,
   readResult,
+  readMarket,
   readSlug,
   readSource,
   readStamp,
@@ -156,7 +157,7 @@ export function readHeader(fm: Fm): Parsed | null {
   const result = opt("result", readResult);
   const header: CatalogHeader = {
     chain: chain ?? "",
-    ...optional("market", opt("market", readToken)),
+    ...optional("market", opt("market", readMarket)),
     ...optional("region", opt("region", readToken)),
     ...optional("fetched", opt("fetched", readStamp)),
     ...optional("week", opt("week", readRange)),
@@ -182,7 +183,7 @@ export const range = (r: DayRange | undefined): string | undefined => {
 export function headerLines(h: CatalogHeader, counts: { offers: number; regular: number }): string[] {
   const out = [`better-cooking: ${MARKER}`, `chain: ${readSlug(h.chain) ?? "unknown"}`];
   const add = (k: string, v: string | number | undefined) => void (v !== undefined && out.push(`${k}: ${v}`));
-  add("market", h.market && readToken(h.market) ? yaml(h.market) : undefined);
+  add("market", h.market && readMarket(h.market) ? yaml(h.market) : undefined);
   add("region", h.region && readToken(h.region) ? yaml(h.region) : undefined);
   add("fetched", h.fetched && readStamp(h.fetched));
   add("week", range(h.week));

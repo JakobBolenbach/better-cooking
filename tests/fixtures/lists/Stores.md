@@ -6,6 +6,7 @@
 - Tip: Plus card at the till
 
 ## Aldi
+- Chain: aldi-nord
 - Distance: 3 km
 
 ## Rewe

@@ -1,0 +1,61 @@
+// Preview of "Fetch prices" (#238): ?holen=1 shows the bar as it is at rest (the first-run notice already confirmed), ?holen=frage with the
+// notice still to confirm (tap the button), ?holen=lauf a run frozen half-way, ?holen=fertig the summary of a finished run. ?veraltet=1 (with
+// ?preise=1) makes the note of Aldi a week old. A tap on the button runs a pretend fetch (no network): offers, then regular prices.
+import { chainOf } from "../src/chains";
+import type { ChainInUse, FetchState, PricesApi } from "../src/fetchProgress";
+import type { RunEntry } from "../src/fetchStatus";
+import { parseStoresNote } from "../src/storesNote";
+
+const ok = (name: string, offers: number, regular: number): RunEntry => ({
+  name,
+  outcome: { status: "ok", products: [], urls: [] },
+  offers,
+  regular,
+});
+
+const DONE: RunEntry[] = [
+  ok("Aldi Nord", 306, 14),
+  { ...ok("Penny", 0, 0), outcome: { status: "blocked", products: [], urls: [] }, keptDay: "2026-11-30" },
+  { name: "Rewe", outcome: { status: "error", products: [], urls: [] }, offers: 0, regular: 0, skipped: "unavailable" },
+];
+
+export function previewFetch(mode: string | null, render: () => void): PricesApi {
+  let confirmed = mode !== "frage";
+  let state: FetchState = { running: false, stores: [], entries: mode === "fertig" ? DONE : null };
+  if (mode === "lauf")
+    state = {
+      running: true,
+      stores: [
+        { id: "aldi", name: "Aldi", step: "regular" },
+        { id: "penny", name: "Penny", step: "waiting" },
+      ],
+      entries: null,
+    };
+  const listeners = new Set<() => void>();
+  const set = (next: FetchState) => {
+    state = next;
+    listeners.forEach((l) => l());
+    render();
+  };
+  return {
+    state: () => state,
+    subscribe: (l) => (listeners.add(l), () => void listeners.delete(l)),
+    run: () => {
+      const stores = [{ id: "aldi", name: "Aldi", step: "offers" as const }];
+      set({ running: true, stores, entries: state.entries });
+      window.setTimeout(() => set({ running: true, stores: [{ ...stores[0], step: "regular" }], entries: null }), 800);
+      window.setTimeout(() => set({ running: false, stores: [], entries: [ok("Aldi", 306, 14)] }), 1600);
+      return Promise.resolve();
+    },
+    cancel: () => set({ ...state, running: false }),
+    confirmed: () => confirmed,
+    confirm: () => void (confirmed = true),
+    chainsInUse: (text): ChainInUse[] =>
+      parseStoresNote(text)
+        .stores.flatMap((s) => {
+          const c = chainOf(s.chain);
+          return c ? [{ name: c.name, hosts: [...c.hosts] }] : [];
+        })
+        .filter((c, i, all) => all.findIndex((x) => x.name === c.name) === i),
+  };
+}

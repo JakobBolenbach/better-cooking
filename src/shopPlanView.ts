@@ -99,9 +99,8 @@ export interface PlanView {
   leftOut: string[];
   noPrices: string[];
   invalidToday: boolean;
-  /** Stores whose fetched-prices note is damaged (ignored until the next fetch), and stores whose offers are from a past week. */
+  /** Stores whose fetched-prices note is damaged (ignored until the next fetch). That the offers are from a past week is the fetch bar's line. */
   damaged: string[];
-  offersOld: string[];
 }
 
 /** What the view needs besides the result: today and the settings the plan was made with. */
@@ -276,6 +275,5 @@ export function planView(result: ShopResult, input: PlanInput, req: ViewRequest)
     noPrices: result.noPrices,
     invalidToday: result.warnings.some((w) => w.kind === "invalidToday"),
     damaged: storesWith(input, (f) => f.state === "damaged"),
-    offersOld: storesWith(input, (f) => f.state === "ok" && f.offersOld),
   };
 }

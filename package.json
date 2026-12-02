@@ -29,7 +29,8 @@
     "preview": "pnpm fixture && pnpm styles && node esbuild.config.mjs preview",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test",
     "version": "node scripts/release-manifest.mjs release && git add manifest.json manifest-beta.json versions.json",
-    "version:beta": "node scripts/release-manifest.mjs beta"
+    "version:beta": "node scripts/release-manifest.mjs beta",
+    "e2e:fetch": "node dev/e2e/fetchReal.mjs"
   },
   "dependencies": {
     "minisearch": "7.2.0",

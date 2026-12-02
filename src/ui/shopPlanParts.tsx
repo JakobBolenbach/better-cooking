@@ -226,7 +226,6 @@ export function Notes({ view, mode }: { view: PlanView; mode: PlanMode }) {
     view.noPrices.length ? tr("shopPlanNoPrices", { stores: view.noPrices.join(", ") }) : "",
     view.invalidToday ? tr("shopPlanBadToday") : "",
     view.damaged.length ? tr("shopPlanDamaged", { stores: view.damaged.join(", ") }) : "",
-    view.offersOld.length ? tr("shopPlanOffersOld", { stores: view.offersOld.join(", ") }) : "",
   ].filter(Boolean);
   if (lines.length === 0) return null;
   return (
