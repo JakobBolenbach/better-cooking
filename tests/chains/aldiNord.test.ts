@@ -1,12 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  aldiNord,
-  fetchAldiOffers,
-  OFFERS_PATH,
-  offerWeek,
-  parseOffers,
-  PREVIEW_PATH,
-} from "../../src/chains/aldiNord";
+import { aldiNord, fetchAldiOffers, OFFERS_PATH, parseOffers, PREVIEW_PATH } from "../../src/chains/aldiNord";
+import { offerWeek } from "../../src/chains/offerWeek";
 import { FetchFailure } from "../../src/chains/types";
 import { fakeGet } from "./fakeGet";
 import { FOOD, nextPage, normalWeek, offersPage, WEEK, type FixtureProduct } from "./aldiNordFixtures";
@@ -247,13 +241,22 @@ describe("fetchAldiOffers", () => {
     expect(out.products.every((p) => !p.preview)).toBe(true);
   });
 
-  it("keeps this week and says partial when the preview is refused or unreadable", async () => {
+  it("is blocked, with no rows, when the preview is refused", async () => {
     const refused = await fetchAldiOffers(
       fakeGet({ [OFFERS_PATH]: week, [PREVIEW_PATH]: new FetchFailure("blocked", "403") }).get,
       TODAY,
     );
-    expect(refused.status).toBe("partial");
-    expect(refused.products).toHaveLength(5);
+    expect(refused.status).toBe("blocked");
+    expect(refused.products).toEqual([]);
+  });
+
+  it("keeps this week and says partial when the preview is offline or unreadable", async () => {
+    const offline = await fetchAldiOffers(
+      fakeGet({ [OFFERS_PATH]: week, [PREVIEW_PATH]: new FetchFailure("offline", "no connection") }).get,
+      TODAY,
+    );
+    expect(offline.status).toBe("partial");
+    expect(offline.products).toHaveLength(5);
     const broken = await fetchAldiOffers(
       fakeGet({ [OFFERS_PATH]: week, [PREVIEW_PATH]: "<html>other</html>" }).get,
       TODAY,
