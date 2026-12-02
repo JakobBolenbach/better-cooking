@@ -94,13 +94,16 @@ function inHerbPack(item: PriceWish, pack: { unit?: string; loose?: boolean }): 
  * is at least one pack (a pack in sheets is priced exactly before, see priceNeed). Both are unchecked, except bunches or pots against a
  * row in bunches or pots. Null for any other unit or for loose goods.
  */
-function inPacks(item: PriceWish, row: PriceRow, pack: { unit?: string; loose?: boolean }): PricedNeed | null {
+function inPacks(item: PriceWish, row: PriceRow, pack: { unit?: string; size?: number; loose?: boolean }): PricedNeed | null {
   const c = convertUnit(item.unit, item.key);
   if (pack.loose || !c || !("pack" in c) || item.amount === undefined) return null;
   const packs = c.pack === "count" ? Math.max(1, Math.ceil(item.amount - 1e-9)) : 1;
-  // A count of bunches or pots is checkable only against a row in bunches or pots (not sprigs or sheets); a pack of another unit (10 g) has an unknown size.
+  // A count of bunches or pots is checkable against a row in bunches or pots, and against one whole pack without a unit ("je Stück", "1": one
+  // bunch or pot of unknown content, ADR 0012 D10); not against sprigs or sheets, and a pack of another unit (10 g) has an unknown size.
   const packUnit = convertUnit(pack.unit, item.key);
-  const own = c.pack === "count" && !!packUnit && "pack" in packUnit && packUnit.pack === "count";
+  const own =
+    c.pack === "count" &&
+    (pack.unit ? !!packUnit && "pack" in packUnit && packUnit.pack === "count" : pack.size === 1);
   return { price: cents(packs * row.price), packs, ...(own ? {} : { unchecked: true as const }) };
 }
 

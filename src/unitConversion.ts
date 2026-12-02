@@ -119,15 +119,17 @@ export const isSpoonUnit = (unit?: string): boolean => !!unit && SPOONS.has(look
  * Words that make a herb name something else than the fresh herb: dried or ground spice, seeds, and products made with a herb (pesto,
  * pickles, sauce, oil, tea, salt). ingredientKey keeps "gemahlen" and "getrocknet" in the key, so they are found here.
  */
-const NOT_FRESH = [
-  ...["getrocknet", "gemahlen", "gerebelt", "gefroren", "tiefgekühlt", "eingelegt", "konserviert"],
-  ...["dried", "ground", "frozen", "pickled", "powder", "pulver", "flocken", "flakes", "extrakt", "extract"],
+const NOT_FRESH_WORDS = [
+  ...["getrocknet", "getr", "gemahlen", "gerebelt", "gefroren", "tiefgekühlt", "tk", "eingelegt", "konserviert"],
+  ...["dried", "dry", "ground", "frozen", "pickled", "powder", "pulver", "flocken", "flakes", "extrakt", "extract"],
   ...["samen", "seed", "körner", "pesto", "pickle", "gurke", "sauce", "soße", "sosse", "senf", "mustard"],
   ...["essig", "vinegar", "öl", "oil", "tee", "tea", "salz", "salt", "paste", "butter", "käse", "cheese"],
   ...["dip", "aufstrich", "spread", "wurst", "sirup", "syrup", "likör", "liqueur", "marmelade", "jam"],
-].map((w) => ingredientKey(w));
-/** A short stem must be the whole word ("tea" is not in "steak"); a long one may be a part of a compound ("Kräutersauce"). */
-const isNotFresh = (word: string): boolean => NOT_FRESH.some((s) => word === s || (s.length >= 5 && word.includes(s)));
+];
+/** The key of each word and whether the word itself has five letters or more: ingredientKey cuts a long word ("sauce" is "sauc"), so the length is taken before. */
+const NOT_FRESH = NOT_FRESH_WORDS.map((w) => ({ stem: ingredientKey(w), long: w.length >= 5 }));
+/** A short word must be the whole word ("tea" is not in "steak"); a long one may be a part of a compound ("Kräutersauce"). Known limit: "in Öl" is cut off before the key. */
+const isNotFresh = (word: string): boolean => NOT_FRESH.some((s) => word === s.stem || (s.long && word.includes(s.stem)));
 
 /**
  * The ingredient (its ingredientKey) is the fresh herb of the fixed list: the word itself, not a part of another word ("dillgurke"), and

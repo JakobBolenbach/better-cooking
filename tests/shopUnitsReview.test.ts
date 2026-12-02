@@ -91,8 +91,10 @@ describe("only the fresh herb is a herb", () => {
   });
 
   it("a pot per piece of fresh coriander is no price for ground coriander", () => {
-    const { line } = plan("- [ ] 2 TL gemahlener Koriander\n", row("gemahlener Koriander", "je Stück", "1.99"));
-    expect(line?.unchecked).toBeUndefined();
+    const { line, result } = plan("- [ ] 2 TL gemahlener Koriander\n", row("gemahlener Koriander", "je Stück", "1.99"));
+    // no row of the herb pot serves the spice: it is missing, and no line is made
+    expect(line).toBeUndefined();
+    expect(result.best?.missing ?? []).toHaveLength(1);
     // the spice is not covered by a herb pot either: it needs its own pack, so the plan does not price it as a herb
     expect(
       plan("- [ ] 20 g Koriander getrocknet\n", row("Koriander getrocknet", "je Stück", "1.99")).line,
@@ -191,5 +193,22 @@ ${handRows.join("\n")}
       [regular({ product: "Gelatine", id: "g", price: 0.8, amount: "20 g" })],
     );
     expect(i.prices.filter((p) => p.source !== "retailer page")).toHaveLength(0);
+  });
+});
+
+describe("round 2 of #314", () => {
+  it("bunches and pots against a row without unit are one checkable pack each: je Stück and 1", () => {
+    expect(plan("- [ ] 2 Bund Petersilie\n", row("Petersilie", "je Stück", "0.99")).line).toMatchObject({ packs: 2 });
+    expect(plan("- [ ] 2 Bund Petersilie\n", row("Petersilie", "je Stück", "0.99")).line?.unchecked).toBeUndefined();
+    expect(plan("- [ ] 1 Topf Basilikum\n", row("Basilikum", "1", "1.49")).line?.unchecked).toBeUndefined();
+    // a pack of several pieces or of a weight is not one bunch of known content
+    expect(plan("- [ ] 2 Bund Petersilie\n", row("Petersilie", "6 Stück", "0.99")).line?.unchecked).toBe(true);
+    expect(plan("- [ ] 2 Bund Petersilie\n", row("Petersilie", "10 g", "0.99")).line?.unchecked).toBe(true);
+  });
+
+  it("frozen and dry herbs are no fresh herb", () => {
+    for (const n of ["TK Petersilie", "dry oregano", "Basilikum getr.", "Kräutersauce Dill", "Dillgurke"])
+      expect(isHerb(ingredientKey(n))).toBe(false);
+    expect(isHerb(ingredientKey("Petersilie"))).toBe(true);
   });
 });
