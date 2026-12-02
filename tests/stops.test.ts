@@ -142,6 +142,13 @@ describe("hostile cells", () => {
     expect(idValid("hand:0123abcd", "penny")).toBe(true);
     expect(idValid("77-a", undefined)).toBe(true);
   });
+  it("takes a Fristo id (uid, a slash and the slug of the market page) and nothing that could be a path", () => {
+    expect(idValid("9001/beispielhausen-musterweg-2", "fristo")).toBe(true);
+    expect(idValid("9001/../x", "fristo")).toBe(false);
+    expect(idValid("9001", "fristo")).toBe(false);
+    expect(idValid("9001/a/b", "fristo")).toBe(false);
+    expect(idValid("x/abc", "fristo")).toBe(false);
+  });
   it("takes a Penny id of digits only, the parser's own pattern", () => {
     expect(idValid("1234", "penny")).toBe(true);
     expect(idValid("12ab", "penny")).toBe(false);

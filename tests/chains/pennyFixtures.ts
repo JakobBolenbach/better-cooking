@@ -139,6 +139,9 @@ export interface FxMarket {
   city: string;
   region?: string;
   nextRegion?: string;
+  /** Coordinates as the list writes them (strings of 5 decimals); the default is a point in Germany. */
+  lat?: unknown;
+  lng?: unknown;
 }
 
 /** The market list /.rest/market: only the fields the parser reads, plus some it must ignore. */
@@ -153,8 +156,8 @@ export function marketList(markets: FxMarket[]): string {
       streetWithHouseNumber: m.street ?? "Teststraße 1",
       zipCode: m.zip,
       city: m.city,
-      latitude: "50.1",
-      longitude: "7.1",
+      latitude: m.lat ?? "50.1",
+      longitude: m.lng ?? "7.1",
       openingHours: [{ day: "Mo", open: "07:00" }],
     })),
   );

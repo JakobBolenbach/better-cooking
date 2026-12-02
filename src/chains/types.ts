@@ -84,9 +84,13 @@ export interface Market {
   region?: string;
   /** Penny: the selling region of next week when the chain moves the market to another one; the preview is then not read. */
   nextRegion?: string;
+  /** The store's own name where the list gives one ("Kaufland Hamm-Mitte"); the label is built from it. Plain text. */
+  name?: string;
+  /** Street and house number where the list gives them. Plain text. */
+  street?: string;
   /**
-   * The place of the market in degrees (WGS 84), where the chain's own list gives a plausible one (Fristo's market finder). Only the
-   * downloaded list carries them: they are not stored in the Stores note yet; a later change uses them for the map.
+   * The place of the market in degrees (WGS 84, 5 decimals, inside Germany), where the chain's own list gives a plausible one (Penny, Kaufland,
+   * Aldi Nord, Fristo). Only the downloaded list carries them; the radius search (src/radiusSearch.ts) writes them to the stops table (ADR 0012 D4, D5).
    */
   lat?: number;
   lon?: number;

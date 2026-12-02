@@ -51,6 +51,8 @@ describe("the market list", () => {
       chain: "fristo",
       id: `9001/${MARKETS[0].slug}`,
       label: "FRISTO Getränkemarkt Beispielhausen, Musterweg 2, 50667 Beispielhausen",
+      name: "FRISTO Getränkemarkt Beispielhausen",
+      street: "Musterweg 2",
       zip: "50667",
       town: "Beispielhausen",
       lat: 50.94,
@@ -59,6 +61,17 @@ describe("the market list", () => {
   });
   it("drops phone, hours and the route link", () => {
     expect(JSON.stringify(markets)).not.toMatch(/01234|Uhr|google/);
+  });
+  it("keeps no coordinates for hostile numbers", () => {
+    for (const [lat, lng] of [
+      ["NaN", "NaN"],
+      ["1e308", "1e308"],
+      ["", ""],
+      ["50.94abc", "6.96"],
+    ]) {
+      const m = parseFristoMarkets(finderPage([{ ...MARKETS[0], lat, lng }]))!;
+      expect([m[0].lat, m[0].lon]).toEqual([undefined, undefined]);
+    }
   });
   it("keeps a market with coordinates outside Germany without them", () => {
     const far = parseFristoMarkets(finderPage([{ ...MARKETS[0], lat: "0", lng: "0" }]))!;
