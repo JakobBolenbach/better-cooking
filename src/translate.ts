@@ -7,7 +7,8 @@ import type { Recipe } from "./types";
 import type { SchemaRecipe } from "./schemaorg";
 import { findJsonObject } from "./ai";
 import { tr } from "./i18n";
-import { STEP_ITEMS, stepsAsData } from "./stepIngredients";
+import { STEP_ITEMS, groupsAsData, stepsAsData } from "./stepIngredients";
+import { unescapeTicks } from "./lineEscape";
 
 export interface Texts {
   title: string;
@@ -30,21 +31,22 @@ export const TRANSLATE_INSTRUCTIONS = [
   "Answer with exactly the same JSON structure and nothing else.",
 ].join("\n");
 
+/** The texts of a read recipe as data (the tick escape of the note taken off, #288): the note builder defuses them again, last. */
 export function texts(r: Recipe): Texts {
   return {
-    title: r.title,
-    ...(r.description ? { description: r.description } : {}),
-    ...(r.result ? { yield: r.result } : {}),
-    ...(r.category ? { category: r.category } : {}),
-    groups: r.ingredients.map((g) => ({ ...(g.title ? { title: g.title } : {}), ingredients: g.ingredients })),
+    title: unescapeTicks(r.title),
+    ...(r.description ? { description: unescapeTicks(r.description) } : {}),
+    ...(r.result ? { yield: unescapeTicks(r.result) } : {}),
+    ...(r.category ? { category: unescapeTicks(r.category) } : {}),
+    groups: groupsAsData(r.ingredients),
     steps: stepsAsData(r.steps).map((s, i) => ({
       ...s,
       // The group in brackets is written again from the translated group title, not translated with the name.
       ...(s.ingredients
-        ? { ingredients: (r.steps[i].ingredients ?? []).map((x) => x.bare.slice(0, STEP_ITEMS.length)) }
+        ? { ingredients: (r.steps[i].ingredients ?? []).map((x) => unescapeTicks(x.bare).slice(0, STEP_ITEMS.length)) }
         : {}),
     })),
-    tips: r.tips,
+    tips: r.tips.map(unescapeTicks),
   };
 }
 
@@ -84,7 +86,7 @@ export function translationFromAnswer(text: string, original: Recipe): { recipe:
     // The structure stays the same; an answer that does not fit keeps the original items instead of refusing the translation.
     const fits = !!refs && named.length === refs.length && named.every(Boolean);
     const items = refs?.map((ref, k) => {
-      if (!fits) return ref.text;
+      if (!fits) return unescapeTicks(ref.text);
       const title = ref.group === undefined ? undefined : outGroups[ref.group]?.title;
       return title ? `${named[k]} (${title})` : (named[k] as string);
     });

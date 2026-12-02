@@ -73,8 +73,8 @@ export function importState(r: SchemaRecipe): "fertig" | "teilweise" {
     : "teilweise";
 }
 
-/** Title or group name for a bold prefix: defused like text (never an escape taken off again, #284), without `*` and colon; a bold prefix is not a line start. */
-const boldTitle = (s: string) => cleanTitle(defuseInline(s));
+/** Title or group name for a bold prefix: cleaned (no `*`, no colon), defused last and never changed afterwards (#284, #288); a bold prefix is not a line start. */
+const boldTitle = (s: string) => defuseInline(cleanTitle(s));
 
 /** The line under the description: yield and times; undefined if there are none. */
 export function keyFactsLine(
