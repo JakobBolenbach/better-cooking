@@ -6,10 +6,13 @@
 // item but is on offer gives no row and no miss. Pages that load but cannot be read, with none read
 // at all, mean the layout changed (`changed`). Only paths of the pattern /produkt/<slug>-<id>.html on www.aldi-nord.de are built; Algolia is never called;
 // images and descriptions are dropped. Product pages that an earlier fetch stored (`WantedItem.pages`, derived by the caller from stored regular rows) are read directly,
-// without the sitemap. At most three live stored pages are tried per item; a stored page that is gone (404, 410), answers 200 without product data while other
-// pages of the run are readable, or fits no item of the run does not count: the search takes its place, so an item can cost up to six page requests. Such pages
-// come back in `ChainOutcome.gone` (never one that gave a row or a price for some item) so that the caller drops their rows. Many stored pages that load but fit no
-// item (the page's data changed, not the products) end the run as `changed` and delete nothing. The sitemap (about 430 kB, 2400 addresses, measured 02.12.2026) is read at most once per run and only when an item needs it.
+// without the sitemap. The first three stored pages of an item are tried (a dead one is not replaced by a fourth). A stored page that
+// is gone (404, 410) or answers 200 without any product record (a delisted product, a redirect) does not count: the search takes its
+// place, so an item can cost up to six page requests, and it never makes the run `changed` (only search pages that load but cannot be
+// read do, see UNREADABLE_LIMIT). Such pages come back in `ChainOutcome.gone` so that the caller drops their rows. A stored page whose
+// product no longer passes `productMatch` for the item (judged by name, without the item's unit) is reported gone only when the run is complete
+// and at least one other page of the run fit an item; otherwise the parser may have drifted and the row stays. Never a page that gave
+// a row or fit some item. The sitemap (about 430 kB, 2400 addresses, measured 02.12.2026) is read at most once per run and only when an item needs it.
 // Tests: tests/chains/aldiNordRegular.test.ts, tests/chains/aldiNordRegularCases.test.ts.
 
 import { failedOutcome } from "../fetchStatus";
@@ -35,9 +38,6 @@ export const PRODUCT_PATH = /^\/produkt\/([a-z0-9-]{1,120})-(\d{1,12})\.html$/;
 /** Product pages tried per list item. */
 export const PAGES_PER_ITEM = 3;
 const MAX_SITEMAP_ENTRIES = 6000;
-/** This many stored pages that load but fit no item, and more than half of the stored pages read, mean the page data changed, not the products. */
-const UNFIT_LIMIT = 3;
-
 export interface SitemapProduct extends MatchProduct {
   /** The path on the host. */
   page: string;
@@ -143,8 +143,15 @@ export function parseProductPage(html: string, today: string): PageRead {
   };
 }
 
-const fits = (item: WantedItem, r: { title: string; brand?: string }): boolean =>
-  matchProducts(item.name, [{ title: r.title, brand: r.brand }], 1, { unit: item.unit }).length > 0;
+/** Does the page's product pass `productMatch` for the item? `withUnit` adds the item's shelf (the search does); stored pages are judged without it (types.ts). */
+const fits = (item: WantedItem, r: { title: string; brand?: string }, withUnit: boolean): boolean =>
+  matchProducts(item.name, [{ title: r.title, brand: r.brand }], 1, withUnit ? { unit: item.unit } : {}).length > 0;
+
+/** Does the page carry a product record at all (`PRODUCT_DETAIL_GET`)? A page that does but gave no price is unreadable, not gone. */
+export function hasProductData(html: string): boolean {
+  const list = apiEntry(html, "PRODUCT_DETAIL_GET")?.products;
+  return Array.isArray(list) && asRecord(list[0]) !== undefined;
+}
 
 /** Pages that were read with a 200 but gave nothing: this many with not one page read means the layout is gone. */
 const UNREADABLE_LIMIT = 2;
@@ -195,8 +202,9 @@ async function readPage(run: Run, page: string, stored: boolean): Promise<PageRe
   const out = res.status === 200 ? parseProductPage(res.text, run.today) : null;
   run.pages.set(page, out);
   if (out) run.parsed++;
-  else if (res.status === 200 && stored) run.empty.add(page);
-  else if (res.status === 200 && ++run.unreadable >= UNREADABLE_LIMIT && !run.parsed) throw new LayoutGone();
+  else if (res.status === 200 && stored) {
+    if (!hasProductData(res.text)) run.empty.add(page);
+  } else if (res.status === 200 && ++run.unreadable >= UNREADABLE_LIMIT && !run.parsed) throw new LayoutGone();
   return out;
 }
 
@@ -208,11 +216,11 @@ async function tryPages(run: Run, item: WantedItem, list: string[], stored = fal
   let got = false;
   for (const page of list) {
     const r = await readPage(run, page, stored);
-    const ok = r !== null && fits(item, r.onOffer ? r : r.product);
-    if (stored && r) {
-      if (ok) run.used.add(page);
-      else run.unfit.add(page);
-    }
+    const who = r && (r.onOffer ? r : r.product);
+    const named = who !== null && fits(item, who, false);
+    if (named) run.used.add(page);
+    else if (stored && r) run.unfit.add(page);
+    const ok = named && who !== null && fits(item, who, true);
     if (!r || !ok) continue;
     got = true;
     if (!r.onOffer && !run.products.some((p) => p.id === r.product.id))
@@ -222,19 +230,16 @@ async function tryPages(run: Run, item: WantedItem, list: string[], stored = fal
   return got;
 }
 
-/** Do most of the stored pages that were read fit no item at all? Then the page data changed, not the products. */
-export function massUnfit(run: Run): boolean {
-  const lost = [...run.unfit].filter((p) => !run.used.has(p)).length;
-  return lost >= UNFIT_LIMIT && lost * 2 > new Set([...run.used, ...run.unfit]).size;
-}
-
-/** The stored pages to drop: dead ones, empty ones while other pages were read, and ones that fit no item (unless a page of the run gave a price or an offer for some item). */
-export function goneList(run: Run): string[] | undefined {
-  if (massUnfit(run)) return undefined;
+/**
+ * The stored pages to drop. Always: pages that answered 404 or 410, and pages that answered 200 without any product record (a delisted
+ * product), however the rest of the run went. Only when the run was complete (`complete`) and at least one page of the run fit an item
+ * (so the parser demonstrably works): pages whose product no longer passes `productMatch` for the item. Without that proof an unfit
+ * page may be parser drift, so nothing is dropped for it. Never a page that gave a row or fit some item.
+ */
+export function goneList(run: Run, complete: boolean): string[] | undefined {
   const rowPages = new Set(run.products.map((p) => p.page));
-  const out = [...run.dead, ...(run.parsed ? run.empty : []), ...run.unfit].filter(
-    (p) => !run.used.has(p) && !rowPages.has(p),
-  );
+  const unfit = complete && run.used.size > 0 ? [...run.unfit] : [];
+  const out = [...run.dead, ...run.empty, ...unfit].filter((p) => !run.used.has(p) && !rowPages.has(p));
   return out.length ? [...new Set(out)] : undefined;
 }
 
@@ -261,7 +266,7 @@ function failureOutcome(run: Run, e: unknown): ChainOutcome {
   if (e instanceof FetchFailure && e.kind === "tooLarge" && urls[urls.length - 1]?.endsWith(SITEMAP_PATH))
     return changedOutcome(run, "Aldi Nord: the products sitemap is over the size cap.");
   const failed = failedOutcome(e, urls);
-  const gone = goneList(run);
+  const gone = goneList(run, false);
   if (failed.status === "partial") return { ...failed, products, misses, ...(gone ? { gone } : {}) };
   // A timeout, no connection or an oversized answer on one product page keeps what was read (the sitemap and refusals do not).
   const onProductPage = e instanceof FetchFailure && urls[urls.length - 1] !== `${ORIGIN}${SITEMAP_PATH}`;
@@ -280,14 +285,9 @@ function failureOutcome(run: Run, e: unknown): ChainOutcome {
 
 /** The outcome of a run that went through all items. */
 function finishOutcome(run: Run): ChainOutcome {
-  if (!run.parsed && (run.unreadable || run.empty.size))
+  if (!run.parsed && run.unreadable)
     return changedOutcome(run, "Aldi Nord: the product pages have no product data (PRODUCT_DETAIL_GET).");
-  if (massUnfit(run))
-    return changedOutcome(
-      run,
-      "Aldi Nord: the stored product pages no longer fit their products, the page data changed.",
-    );
-  const gone = goneList(run);
+  const gone = goneList(run, true);
   const note = run.onOffer
     ? `Aldi Nord: ${run.onOffer} product page(s) show an offer price today, so no regular price was taken.`
     : undefined;

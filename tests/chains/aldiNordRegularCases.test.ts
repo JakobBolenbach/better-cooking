@@ -151,14 +151,86 @@ describe("fetchAldiRegular, pages that do not fit or cannot be read", () => {
     expect(calls.filter((c) => c.options?.product).length).toBeGreaterThan(PAGES_PER_ITEM);
   });
 
-  it("reports a stored page that no longer fits as gone, and a miss when nothing else is found", async () => {
+  it("keeps a stored page that no longer fits when nothing else in the run proves the parser works (drift guard)", async () => {
     const { get } = fakeGet({
       [SITEMAP_PATH]: SITE,
       "/produkt/butter-21.html": productPage({ id: "21", name: "Paprika", price: 2 }),
     });
     const out = await fetchAldiRegular([item("Butter", { pages: ["/produkt/butter-21.html"] })], get, TODAY);
-    expect(out.gone).toEqual(["/produkt/butter-21.html"]);
+    expect(out.status).toBe("ok");
+    expect(out.gone).toBeUndefined();
     expect(out.misses).toEqual(["butter"]);
+  });
+
+  it("reports a stored page whose title changed as gone when another page of the run fit", async () => {
+    const { get } = fakeGet({
+      [SITEMAP_PATH]: SITE,
+      "/produkt/butter-21.html": productPage({ id: "21", name: "Paprika", price: 2 }),
+      "/produkt/zwiebeln-rot-11.html": productPage({ id: "11", name: "Zwiebeln rot", price: 1.29 }),
+    });
+    const out = await fetchAldiRegular(
+      [
+        item("Butter", { pages: ["/produkt/butter-21.html"] }),
+        item("Zwiebeln", { pages: ["/produkt/zwiebeln-rot-11.html"] }),
+      ],
+      get,
+      TODAY,
+    );
+    expect(out.gone).toEqual(["/produkt/butter-21.html"]);
+    // On a partial run the unfit page is not reported: the item that would have used it may not have come.
+    const cut = fakeGet({
+      [SITEMAP_PATH]: SITE,
+      "/produkt/butter-21.html": productPage({ id: "21", name: "Paprika", price: 2 }),
+      "/produkt/zwiebeln-rot-11.html": productPage({ id: "11", name: "Zwiebeln rot", price: 1.29 }),
+      "/produkt/bio-butter-22.html": new FetchFailure("timeout", "slow"),
+    });
+    const part = await fetchAldiRegular(
+      [
+        item("Zwiebeln", { pages: ["/produkt/zwiebeln-rot-11.html"] }),
+        item("Butter", { pages: ["/produkt/butter-21.html"] }),
+      ],
+      cut.get,
+      TODAY,
+    );
+    expect(part.status).toBe("partial");
+    expect(part.gone).toBeUndefined();
+  });
+
+  it("judges a stored page without the item's unit, so a fresh tomato page is not dropped for a tin item", async () => {
+    const page = "/produkt/tomaten-41.html";
+    const { get } = fakeGet({
+      [SITEMAP_PATH]: SITE,
+      [page]: productPage({ id: "41", name: "Tomaten", price: 1.99 }),
+      "/produkt/zwiebeln-rot-11.html": productPage({ id: "11", name: "Zwiebeln rot", price: 1.29 }),
+    });
+    const out = await fetchAldiRegular(
+      [
+        item("Zwiebeln", { pages: ["/produkt/zwiebeln-rot-11.html"] }),
+        item("Tomaten", { unit: "Dose", pages: [page] }),
+      ],
+      get,
+      TODAY,
+    );
+    expect(out.gone ?? []).not.toContain(page);
+  });
+
+  it("does not drop a page that gave an offer for another item of the run", async () => {
+    const page = "/produkt/butter-21.html";
+    const { get } = fakeGet({
+      [SITEMAP_PATH]: SITE,
+      [page]: productPage({ id: "21", name: "Butter", price: 1.99, promo: OFFER }),
+      "/produkt/zwiebeln-rot-11.html": productPage({ id: "11", name: "Zwiebeln rot", price: 1.29 }),
+    });
+    const out = await fetchAldiRegular(
+      [
+        item("Paprika", { pages: [page] }),
+        item("Zwiebeln", { pages: ["/produkt/zwiebeln-rot-11.html"] }),
+        item("Butter"),
+      ],
+      get,
+      TODAY,
+    );
+    expect(out.gone ?? []).not.toContain(page);
   });
 
   it("does not report a stored page as gone when it gave a row for another item of the run", async () => {
@@ -180,15 +252,14 @@ describe("fetchAldiRegular, pages that do not fit or cannot be read", () => {
     }
   });
 
-  it("ends the run as changed, without a mass of gone pages, when three stored pages no longer fit (parser drift)", async () => {
+  it("deletes nothing and never says changed for three unfit stored pages (parser drift)", async () => {
     const stored = ["/produkt/butter-21.html", "/produkt/bio-butter-22.html", "/produkt/irische-butter-23.html"];
     const { get } = fakeGet({
       [SITEMAP_PATH]: SITE,
       ...Object.fromEntries(stored.map((p, i) => [p, productPage({ id: `${i}`, name: "Paprika", price: 2 })])),
     });
     const out = await fetchAldiRegular([item("Butter", { pages: stored })], get, TODAY);
-    expect(out.status).toBe("changed");
-    expect(out.products).toEqual([]);
+    expect(out.status).toBe("ok");
     expect(out.gone).toBeUndefined();
   });
 
@@ -211,12 +282,33 @@ describe("fetchAldiRegular, pages that do not fit or cannot be read", () => {
     expect(out.gone).toEqual(["/produkt/butter-21.html"]);
   });
 
-  it("does not pause the run for a stored page that answers 200 without data (a redirect), unless nothing at all is readable", async () => {
-    const empty = "<html></html>";
+  it("treats one stored page with 200 and no data as gone, never as changed, when the sitemap has no candidate", async () => {
+    const page = "/produkt/butter-21.html";
+    const { get } = fakeGet({ [SITEMAP_PATH]: SITE, [page]: "<html></html>" });
+    const out = await fetchAldiRegular([item("Schokolade", { pages: [page] })], get, TODAY);
+    expect(out.status).toBe("ok");
+    expect(out.gone).toEqual([page]);
+    expect(out.misses).toEqual(["schokolade"]);
+  });
+
+  it("does not pause the run for stored 200-empty pages; only unreadable search pages mean changed", async () => {
     const stored = ["/produkt/butter-21.html", "/produkt/bio-butter-22.html"];
-    const { get } = fakeGet({ [SITEMAP_PATH]: SITE, ...Object.fromEntries(stored.map((p) => [p, empty])) });
+    const { get } = fakeGet({ [SITEMAP_PATH]: SITE, ...Object.fromEntries(stored.map((p) => [p, "<html></html>"])) });
     const out = await fetchAldiRegular([item("Butter", { pages: stored })], get, TODAY);
-    expect(out.status).toBe("changed");
-    expect(out.gone).toBeUndefined();
+    // The search reads the third butter page; it is unreadable too, but one such page is below the limit.
+    expect(out.status).not.toBe("changed");
+    const all = fakeGet({
+      [SITEMAP_PATH]: SITE,
+      ...Object.fromEntries([...stored, "/produkt/irische-butter-23.html"].map((p) => [p, "<html></html>"])),
+    });
+    const two = await fetchAldiRegular([item("Butter", { pages: stored.slice(0, 1) })], all.get, TODAY);
+    expect(two.status).toBe("changed");
+  });
+
+  it("keeps the row of a stored page that has product data but no usable price", async () => {
+    const page = "/produkt/butter-21.html";
+    const { get } = fakeGet({ [SITEMAP_PATH]: SITE, [page]: productPage({ id: "21", name: "Butter", price: 0 }) });
+    const out = await fetchAldiRegular([item("Schokolade", { pages: [page] })], get, TODAY);
+    expect(out.gone ?? []).not.toContain(page);
   });
 });
