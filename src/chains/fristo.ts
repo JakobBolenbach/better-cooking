@@ -4,11 +4,11 @@
 //   ("6x 1,0 l"), the unit price and the deposit. The deposit (`FetchedProduct.deposit`, the pack's own, e.g. one crate) is never part of the price: it goes to the
 //   note's Deposit column and the plan shows "+ 2,40 € Pfand";
 // - the "Highlights" (a wine and a spirit of the month) with the validity the page gives, as offers.
-// Weekly offers of the market are not published on a plain page (the offers page loads them by script), so the offers are only the highlights
+// Weekly offers of the market are not published on a plain page (the offers page loads them by script, the market page links a regional PDF "Regionale Angebote" that is not read), so the offers are only the highlights
 // (none is a quiet week). The count test (ADR 0012) counts the page's rows, the permanent ones too (`ChainOutcome.counted`), and the
 // permanent list is a whole snapshot (`ChainOutcome.complete`): a drink that left it leaves the note. A page without the permanent
-// section, with fewer than 90 % plausible prices, with highlight boxes of which none has a readable validity, or for another market (its
-// canonical address) is `changed`; the market finder's page instead of the market's (a closed market) ends in an error "search again". One page serves both parts: a run that needs the
+// section, with fewer than 90 % plausible prices, or for another market (its
+// canonical address) is `changed`; highlight boxes without a readable validity leave only the highlights out (`partial`, a note; the permanent prices are written); the market finder's page instead of the market's (a closed market) ends in an error "search again". One page serves both parts: a run that needs the
 // offers and the regular rows reads it once (the chain keeps the last parsed page in memory for the same market and day, never on disk).
 // Only the market page is requested, the postcode never leaves the device. Paths follow fristo.de's robots.txt (plain pages, no query).
 // Pure parsers; the fetch is the injected `get`. Tests: tests/chains/fristo.test.ts, fristoHostile.test.ts.
@@ -16,7 +16,7 @@
 import { failedOutcome, implausibleShare } from "../fetchStatus";
 import { packAmount } from "../packText";
 import { matchPrepared, prepareCatalog, TOP_PER_STORE } from "../productMatch";
-import { canonicalSlug, detailPath, ORIGIN, parseMarketId, HOST } from "./fristoData";
+import { canonicalSlug, detailPath, HOST, MARKET_LIST_PATH, ORIGIN, parseMarketId } from "./fristoData";
 import { findFristoMarkets } from "./fristoMarkets";
 import { parseMarketPage, type ParsedMarketPage } from "./fristoPage";
 import { changed, offerWeek, spanRange } from "./offerWeek";
@@ -72,15 +72,15 @@ export async function readMarketPage(
   }
   if (html === null) return { outcome: changed(urls, "Fristo: the market page could not be read.") };
   const own = canonicalSlug(html);
-  // A closed market may be sent on to the market finder, whose canonical address is no market's: the same as a page that is gone.
-  if (own === "") return { outcome: gone(urls) };
+  // A closed market may be sent on to the market finder (exactly its address): the same as a page that is gone. Any other address that is no
+  // market's (another format) is a changed page, not a vanished market.
+  if (own === MARKET_LIST_PATH) return { outcome: gone(urls) };
+  if (own === "") return { outcome: changed(urls, "Fristo: the page names an address of another shape.") };
   if (own !== undefined && own !== id.slug)
     return { outcome: changed(urls, "Fristo: the page is for another market.") };
   const page = parseMarketPage(html);
   if (!page.hasPermanent || !page.permanent.length)
     return { outcome: changed(urls, "Fristo: the market page has no permanent prices.") };
-  if (page.highlightBoxes > 0 && !page.highlights.length)
-    return { outcome: changed(urls, "Fristo: the highlights have no readable validity.") };
   const bad = implausibleShare(page.implausible, page.seen);
   if (bad) return { outcome: changed(urls, `Fristo: ${bad}`) };
   return { page, url };
@@ -90,6 +90,16 @@ export async function readMarketPage(
 export function offersOutcome(page: ParsedMarketPage, url: string, today: string): ChainOutcome {
   const week = weekOf(page.highlights, today);
   const counted = page.permanent.length + page.highlights.length;
+  // Highlight boxes without one readable validity (the date format changed): the highlights are left out with a note, the permanent
+  // prices (the chain's real use) are not held back; a real change of the structure shows in the count.
+  if (page.highlightBoxes > 0 && !page.highlights.length)
+    return {
+      status: "partial",
+      products: [],
+      urls: [url],
+      counted,
+      note: "Fristo: the highlights have no readable validity and were left out.",
+    };
   return { status: "ok", products: page.highlights, urls: [url], counted, ...(week ? { week } : {}) };
 }
 
@@ -105,7 +115,14 @@ export function regularOutcome(page: ParsedMarketPage, url: string, wanted: Want
   const misses = wanted
     .filter((w) => !matchPrepared(w.name, catalog, TOP_PER_STORE, { unit: w.unit }).length)
     .map((w) => w.key);
-  return { status: "ok", products: page.permanent, urls: [url], misses, complete: true };
+  return {
+    status: "ok",
+    products: page.permanent,
+    urls: [url],
+    misses,
+    counted: page.permanent.length,
+    complete: true,
+  };
 }
 
 export function createFristo(): ChainSource {

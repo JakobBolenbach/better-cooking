@@ -1,7 +1,7 @@
 // `pnpm e2e:find`: one real "Find stores" search (default 50667 Köln; FIND_QUERY) against the live sites, one market added per chain, then one real
 // "Fetch prices" run (what a user does by tapping; the first-run notice is confirmed by this script). An empty Stores note and a short
 // shopping list are written into the throwaway vault; screenshots and the counts per store go to dev/e2e/.run/find. Local dev tool, not part of CI and not part of `pnpm e2e`. Env: BC_E2E_PORT (default 9335), UI_LANG, HEADLESS=0, SKIP_BUILD=1,
-// CHAIN_TIMEOUT_S (default 240), FIND_QUERY ("78224 Singen"), FIND_CHAINS (names, comma separated: only these are ticked and added, e.g. "Fristo"),
+// CHAIN_TIMEOUT_S (default 240), FIND_QUERY (the place searched, e.g. a postcode and town), FIND_CHAINS (names, comma separated: only these are ticked and added, e.g. "Fristo"),
 // FIND_MARKET (a regular expression: the market to add instead of the first one), SHOP_LIST (items of the shopping list, separated by "|"). It touches nothing outside dev/e2e/.run.
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";

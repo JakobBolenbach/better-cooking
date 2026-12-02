@@ -1,5 +1,5 @@
 // Fristo, what the parsers share (issue #238, ADR 0012): the host, the market finder and market page addresses, and the market id. A market
-// id is `<uid>/<slug>` ("232/rielasingen-werner-von-siemens-str-2"): the uid is Fristo's own number, the slug the last part of the market
+// id is `<uid>/<slug>` ("232/beispielhausen-musterweg-2"): the uid is Fristo's own number, the slug the last part of the market
 // page's path (`/angebote-maerkte/marktfinder/marktdetail/<slug>/`). The slug is what the address needs; the uid keeps the id short and
 // stable and makes it fit the Stores note's market id (a token of up to 40 characters, then `/` and a slug). Only this shape is ever put
 // into an address (the note's text is the user's and may be edited), and only the plain path: robots.txt of fristo.de disallows
@@ -32,11 +32,16 @@ export function parseMarketId(id: string | undefined): { uid: string; slug: stri
 /** The path of a market's page. */
 export const detailPath = (slug: string): string => `${DETAIL_PREFIX}${slug}/`;
 
-/** The slug the page names as its own address (`<link rel="canonical">`), or undefined when it names none. */
+/**
+ * The slug the page names as its own address (`<link rel="canonical">`), `MARKET_LIST_PATH` when that is exactly the market finder's address
+ * (a closed market is sent on to it; no slug has a `/`), "" for any other address (another format, host or scheme: the page changed), or
+ * undefined when it names none.
+ */
 export function canonicalSlug(html: string): string | undefined {
-  const tag = /<link\s[^>]*rel=["']canonical["'][^>]*>/i.exec(html)?.[0];
+  const tag = /<link\s[^<>]{0,600}?rel=["']canonical["'][^<>]{0,600}>/i.exec(html)?.[0];
   const href = tag ? /href=["']([^"']{1,300})["']/i.exec(tag)?.[1] : undefined;
   if (!href) return undefined;
   const path = href.startsWith(ORIGIN) ? href.slice(ORIGIN.length) : href;
+  if (path === MARKET_LIST_PATH) return MARKET_LIST_PATH;
   return DETAIL_PATH.exec(path)?.[1] ?? "";
 }

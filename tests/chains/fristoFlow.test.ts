@@ -9,7 +9,7 @@ import { formatCatalog } from "../../src/priceCatalogWrite";
 import { planInput, runPlan } from "../../src/shopPlanItems";
 import { planView } from "../../src/shopPlanView";
 import { fakeGet } from "./fakeGet";
-import { MARKETS, marketPage, PERMANENT } from "./fristoFixtures";
+import { HIGHLIGHTS, MARKETS, marketPage, PERMANENT } from "./fristoFixtures";
 
 const TODAY = "2026-12-02";
 const MARKET: Market = { chain: "fristo", id: `232/${MARKETS[0].slug}`, label: "Fristo Beispielhausen" };
@@ -25,6 +25,22 @@ async function run(html: string, before = "") {
   const r = { chain, market: MARKET, today: TODAY, stamp: `${TODAY}T10:00`, offers, regular, wanted: plan.wanted };
   const merged = mergeRun(before, r);
   return { r, merged, text: formatCatalog(merged.catalog, "Fristo", "en") };
+}
+
+/** Only the regular part runs (the offers of the week are fresh), as `planStore` decides. */
+async function runRegular(html: string, before: string) {
+  const chain = createFristo();
+  const { get } = fakeGet({ [PATH]: html }, "https://www.fristo.de");
+  const regular = await chain.fetchRegular!(MARKET, WANTED, get, TODAY);
+  const merged = mergeRun(before, {
+    chain,
+    market: MARKET,
+    today: TODAY,
+    stamp: `${TODAY}T10:00`,
+    regular,
+    wanted: WANTED,
+  });
+  return { merged, text: formatCatalog(merged.catalog, "Fristo", "en") };
 }
 
 describe("a Fristo run", () => {
@@ -71,6 +87,25 @@ describe("a Fristo run", () => {
     const thin = await run(marketPage({ permanent: PERMANENT.slice(0, 2), highlights: [] }), first.text);
     expect(thin.merged.result).toBe("changed");
     expect(thin.merged.catalog.regular).toHaveLength(6);
+  });
+  it("a thin page in a run of the regular part alone (fresh offers) changes nothing and ends changed", async () => {
+    const first = await run(marketPage());
+    const thin = await runRegular(marketPage({ permanent: PERMANENT.slice(0, 1), highlights: [] }), first.text);
+    expect(thin.merged.result).toBe("changed");
+    expect(thin.merged.catalog.regular).toHaveLength(6);
+    expect(thin.merged.catalog.header.misses).toEqual([]);
+    const same = await runRegular(marketPage({ highlights: [] }), first.text);
+    expect(same.merged.result).toBe("ok");
+    expect(same.merged.catalog.regular).toHaveLength(6);
+  });
+  it("highlights with a changed date format leave only the highlights out; the permanent prices are written", async () => {
+    const hl = HIGHLIGHTS.map((h) => ({ ...h, box: { ...h.box, line: "0,75 l | 10,65€/l bis 24.12.2026" } }));
+    const { merged } = await run(marketPage({ highlights: hl }));
+    expect(merged.result).toBe("ok");
+    expect(merged.entry.outcome.status).toBe("partial");
+    expect(merged.entry.outcome.note).toMatch(/highlights/);
+    expect(merged.catalog.offers).toHaveLength(0);
+    expect(merged.catalog.regular).toHaveLength(6);
   });
   it("the plan prices a list item Mineralwasser from the permanent prices and shows the deposit apart", async () => {
     const { text } = await run(marketPage());

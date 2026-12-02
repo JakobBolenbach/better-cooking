@@ -11,6 +11,32 @@ import { boxPrice, boxText, names } from "./fristoText";
 
 /** More boxes than this in one section are not read (a market shows about 20). */
 const MAX_BOXES = 120;
+/** A box is read up to this many characters (a real one has about 1,000), so a pattern inside it never runs far. */
+const MAX_BOX = 6000;
+
+/**
+ * The page without the blocks that open with `open` and end with `close`: one forward scan, each block skipped from its opener to its
+ * closer, so a page made of openers alone (no pattern backtracks over the page) costs one pass. An opener without a closer drops the rest,
+ * as a browser reads it.
+ */
+function without(html: string, open: RegExp, close: RegExp): string {
+  const parts: string[] = [];
+  let at = 0;
+  open.lastIndex = 0;
+  for (let m = open.exec(html); m; m = open.exec(html)) {
+    parts.push(html.slice(at, m.index), " ");
+    close.lastIndex = m.index + m[0].length;
+    const end = close.exec(html);
+    if (!end) return parts.join("");
+    at = end.index + end[0].length;
+    open.lastIndex = at;
+  }
+  parts.push(html.slice(at));
+  return parts.join("");
+}
+
+/** Scripts and comments hold text that looks like markup but is not on the page. */
+const plainPage = (html: string): string => without(without(html, /<script\b/gi, /<\/script\s*>/gi), /<!--/g, /-->/g);
 
 export interface ParsedMarketPage {
   /** "Auf Dauer günstig": regular rows, ids unique. */
@@ -52,25 +78,26 @@ interface Section {
 function sections(html: string): Section[] {
   const end = html.indexOf("</main>");
   const page = end >= 0 ? html.slice(0, end) : html;
-  const heads = [...page.matchAll(/<h2\b[^>]*>([\s\S]{0,300}?)<\/h2>/gi)];
+  const heads = [...page.matchAll(/<h2\b[^<>]{0,400}>([^<]{0,300})<\/h2>/gi)];
   return heads.map((h, i) => ({
     heading: text(h[1], 80),
     body: page.slice((h.index ?? 0) + h[0].length, heads[i + 1]?.index ?? page.length),
   }));
 }
 
-const BOX = /<div class="product(?=[\s"])[^>]*>/g;
+const BOX = /<div class="product(?=[\s"])[^<>]{0,400}>/g;
 
 /** The boxes of a section: [h3, h4, line under the name, price text] each. */
 function boxes(body: string): { h3: string; h4: string; line: string; price: string }[] {
   const starts = [...body.matchAll(BOX)].slice(0, MAX_BOXES);
   return starts.map((m, i) => {
-    const block = body.slice((m.index ?? 0) + m[0].length, starts[i + 1]?.index ?? body.length);
+    const from = (m.index ?? 0) + m[0].length;
+    const block = body.slice(from, Math.min(starts[i + 1]?.index ?? body.length, from + MAX_BOX));
     return {
-      h3: first(/<h3\b[^>]*>([\s\S]{0,400}?)<\/h3>/i, block),
-      h4: first(/<h4\b[^>]*>([\s\S]{0,400}?)<\/h4>/i, block),
-      line: first(/class="product-text"[^>]*>\s*<p>([\s\S]{0,400}?)<\/p>/i, block),
-      price: first(/class="product-price"[^>]*>([\s\S]{0,100}?)<\/div>/i, block),
+      h3: first(/<h3\b[^<>]{0,200}>([\s\S]{0,400}?)<\/h3>/i, block),
+      h4: first(/<h4\b[^<>]{0,200}>([\s\S]{0,400}?)<\/h4>/i, block),
+      line: first(/class="product-text"[^<>]{0,200}>\s*<p>([\s\S]{0,400}?)<\/p>/i, block),
+      price: first(/class="product-price"[^<>]{0,200}>([\s\S]{0,100}?)<\/div>/i, block),
     };
   });
 }
@@ -86,9 +113,7 @@ export function parseMarketPage(html: string): ParsedMarketPage {
     implausible: 0,
   };
   const taken = new Set<string>();
-  // Scripts and comments hold text that looks like markup but is not on the page.
-  const plain = html.replace(/<script\b[\s\S]*?<\/script>/gi, " ").replace(/<!--[\s\S]*?-->/g, " ");
-  for (const { heading, body } of sections(plain)) {
+  for (const { heading, body } of sections(plainPage(html))) {
     const permanent = /^auf dauer g(?:ü|ue)nstig$/i.test(heading);
     if (!permanent && !/highlight$/i.test(heading)) continue;
     if (permanent) out.hasPermanent = true;

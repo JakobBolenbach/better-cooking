@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fristo } from "../../src/chains/fristo";
 import { parseFristoMarkets, scanRows } from "../../src/chains/fristoMarkets";
+import { canonicalSlug } from "../../src/chains/fristoData";
 import { parseMarketPage } from "../../src/chains/fristoPage";
 import type { Market } from "../../src/chains/types";
 import { fakeGet } from "./fakeGet";
@@ -85,6 +86,30 @@ describe("hostile market page", () => {
       }),
     );
     expect(p.permanent).toHaveLength(6);
+  });
+  it("reads pages made of unclosed openers in linear time", () => {
+    const n = 200_000;
+    const t0 = Date.now();
+    for (const piece of [
+      "<script ",
+      "<!--",
+      "<h2 ",
+      '<div class="product ',
+      "<h3 ",
+      '<link rel="canonical" ',
+      "<script>",
+    ]) {
+      const bomb = `<main>${piece.repeat(n)}`;
+      parseMarketPage(bomb);
+      canonicalSlug(bomb);
+      parseMarketPage(`<h2>Auf Dauer günstig</h2>${'<div class="product"><h3 '.repeat(n)}`);
+      parseMarketPage(`<h2>Auf Dauer günstig</h2><div class="product">${piece.repeat(n)}`);
+    }
+    expect(Date.now() - t0).toBeLessThan(3000);
+  });
+  it("still reads the sections around an unclosed script or comment (the browser drops the rest)", () => {
+    expect(parseMarketPage(marketPage({ extra: "<script>var a=1;" })).permanent).toHaveLength(6);
+    expect(parseMarketPage(marketPage({ extra: "<!-- open" })).permanent).toHaveLength(6);
   });
   it("does not hang on a huge page without sections", () => {
     const t0 = Date.now();

@@ -265,7 +265,7 @@ describe("the offers and the regular prices of a market", () => {
     expect(out.week).toEqual({ from: "2026-11-30", until: "2026-12-06" });
     expect(out.counted).toBe(6);
   });
-  it("ends changed when highlight boxes are there but none has a readable validity (a changed date format)", async () => {
+  it("leaves the highlights out with a note when boxes are there but none has a readable validity (a changed date format)", async () => {
     const run = async (line: string) => {
       const hl = HIGHLIGHTS.map((h) => ({ ...h, box: { ...h.box, line } }));
       const { get } = fakeGet({ [PAGE(MARKETS[0].slug)]: marketPage({ highlights: hl }) }, ORIGIN);
@@ -275,8 +275,11 @@ describe("the offers and the regular prices of a market", () => {
       "0,75 l | 10,65€/l (30.11. - 24.12.2026)",
       "0,75 l | 10,65€/l 30.11.2026 – 24.12.2026",
       "0,75 l | 10,65€/l gültig bis 24.12.2026",
-    ])
-      expect(await run(line)).toMatchObject({ status: "changed", products: [] });
+    ]) {
+      const out = await run(line);
+      expect(out).toMatchObject({ status: "partial", products: [], counted: 6 });
+      expect(out.note).toMatch(/highlights/);
+    }
     expect((await run("0,75 l | 10,65€/l (30.11.2026 - 24.12.2026)")).status).toBe("ok");
   });
   it("uses the days of today's week for highlights that started long ago", async () => {
@@ -297,6 +300,18 @@ describe("the offers and the regular prices of a market", () => {
     const bad = marketPage({ permanent: [PERMANENT_BOX(), { ...PERMANENT_BOX(), price: "kostenlos" }] });
     expect(await run(bad)).toBe("changed");
     expect(await run(marketPage({ canonical: null }))).toBe("ok");
+  });
+  it("takes a canonical address in another shape (http, no www, no slash, a query) as a changed page, not a vanished market", async () => {
+    for (const href of [
+      `http://www.fristo.de/angebote-maerkte/marktfinder/`,
+      `https://fristo.de/angebote-maerkte/marktfinder/`,
+      `https://www.fristo.de/angebote-maerkte/marktfinder`,
+      `https://www.fristo.de/angebote-maerkte/marktfinder/?x=1`,
+    ]) {
+      const html = marketPage().replace(/<link rel="canonical"[^>]*>/, `<link rel="canonical" href="${href}" />`);
+      const out = await fristo.fetchOffers(MARKET, fakeGet({ [PAGE(MARKETS[0].slug)]: html }, ORIGIN).get, TODAY);
+      expect(out.status).toBe("changed");
+    }
   });
   it("treats the market finder's canonical address (a closed market sent on) like a page that is gone", async () => {
     const html = marketPage().replace(
