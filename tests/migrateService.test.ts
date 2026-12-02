@@ -689,18 +689,18 @@ describe("what changes between the dialog and the run, and what only waits to be
   });
   it("an old note that grew between the plan and the write is not trashed unmerged: the chain is reported, nothing of it changes", async () => {
     const r = setup({ "Prices/Penny Köln.md": PENNY_A(), "Prices/Penny Süd.md": PENNY_B() });
-    const base = r.vault.process;
-    // the second old note is changed by a sync right when the Stores note is written
-    r.vault.process = async (f: TFile, change: (t: string) => string) => {
-      if (f.path === "Stores.md")
-        r.texts.set(
-          "Prices/Penny Süd.md",
-          beta(
-            cat("penny", { market: "100002" }, [], [reg("b", 2, "2026-12-02"), reg("n", 3, "2026-12-09")]),
-            "Penny Süd",
-          ),
-        );
-      return base(f, change);
+    const readOld = r.catalogs.readOld.bind(r.catalogs);
+    // the second old note is changed by a sync right after the plan read the notes
+    r.catalogs.readOld = async () => {
+      const notes = await readOld();
+      r.texts.set(
+        "Prices/Penny Süd.md",
+        beta(
+          cat("penny", { market: "100002" }, [], [reg("b", 2, "2026-12-02"), reg("n", 3, "2026-12-09")]),
+          "Penny Süd",
+        ),
+      );
+      return notes;
     };
     const done = await r.migration.run();
     expect(done).toMatchObject({ failed: ["Penny"], changed: true, trashed: [] });
@@ -767,6 +767,56 @@ describe("what changes between the dialog and the run, and what only waits to be
     expect(rows.map((x) => x.stop.id)).toEqual(["DE90001", "DE90002", "DE90003"]);
     // the next run sees nothing to do
     expect((await r.migration.plan()).empty).toBe(true);
+  });
+  it("a chain that fails keeps the Stores note as it is, so no region is lost; the next run finds them all", async () => {
+    const stores = `# Stores\n\n## Lidl A\n- Chain: lidl\n- Market: DE90001 · a\n- Region: 901\n`;
+    const r = setup({
+      "Stores.md": stores,
+      "Prices/Lidl DE90001.md": beta(cat("lidl", { market: "DE90001", region: "901" }), "Lidl DE90001"),
+    });
+    const create = r.vault.create;
+    r.vault.create = async (p: string, t?: string) => {
+      if (p === "Prices/Lidl.md") throw new Error("disk full");
+      return create(p, t);
+    };
+    const done = await r.migration.run();
+    expect(done).toMatchObject({ failed: ["Lidl"], storesWaiting: true, stops: 0 });
+    expect(r.texts.get("Stores.md")).toBe(stores);
+    expect((await r.migration.plan()).stores.regions).toEqual([
+      { chainId: "lidl", id: "DE90001", region: "901" },
+    ]);
+    r.vault.create = create;
+    const again = await r.migration.run();
+    expect(again).toMatchObject({ failed: [], storesWaiting: false, stops: 1 });
+    expect(read(r, "Prices/Lidl.md").header.regions).toEqual([{ id: "DE90001", region: "901" }]);
+    expect(r.texts.get("Stores.md")).not.toMatch(/- Region:/);
+  });
+  it("an old note that changes between the check and the trash stays (it was not merged)", async () => {
+    const r = setup({ "Prices/Penny Köln.md": PENNY_A(), "Prices/Penny Süd.md": PENNY_B() });
+    const read0 = r.vault.read;
+    let n = 0;
+    r.vault.read = async (f: TFile) => {
+      const t = await read0(f);
+      // the first reads (the check) see the plan's text; after the merge was read back the note grows
+      return f.path === "Prices/Penny Süd.md" && ++n > 1 ? t + "\n" : t;
+    };
+    const done = await r.migration.run();
+    expect(r.trashed).not.toContain("Prices/Penny Süd.md");
+    expect(done.left).toContain("Prices/Penny Süd.md");
+  });
+  it("a listed note that a beta device wrote into since is merged again, not trashed unmerged", async () => {
+    const r = setup({ "Prices/Penny Köln.md": PENNY_A(), "Prices/Penny Süd.md": PENNY_B() }, "en", {
+      trashFails: ["Prices/Penny Süd.md"],
+    });
+    await r.migration.run();
+    expect(read(r, "Prices/Penny.md").header.migratedLeft).toEqual(["Prices/Penny Süd.md"]);
+    const grown = beta(cat("penny", { market: "100002" }, [], [reg("late", 2, "2026-12-07")]), "Penny Süd");
+    r.texts.set("Prices/Penny Süd.md", grown);
+    r.app.fileManager.trashFile = async (f: TFile) =>
+      void (r.trashed.push(f.path), r.texts.delete(f.path), r.files.delete(f.path));
+    await r.migration.run();
+    expect(read(r, "Prices/Penny.md").regular.map((x) => x.id)).toContain("late");
+    expect(r.trashed).toContain("Prices/Penny Süd.md");
   });
   it("a fetched note's trashed entry is dropped from migrated-left when its file is gone (D15)", async () => {
     const r = setup({ "Prices/Penny Köln.md": PENNY_A(), "Prices/Penny Süd.md": PENNY_B() }, "en", {

@@ -89,6 +89,7 @@ export function previewMigration(
         left: [],
         failed: [],
         storesFailed: false,
+        storesWaiting: false,
         changed: false,
       };
       render();

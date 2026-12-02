@@ -238,7 +238,8 @@ export function planNotes(
     const left = leftPaths(text);
     const regions = entriesOf(sectionRegions, id);
     // Notes listed as left earlier were merged already: they are only trashed again, never merged twice.
-    const retry = notes.filter((n) => left.some((p) => lower(p) === lower(n.path)));
+    // A listed note that holds more than the chain's note (a beta device wrote into it since) is a source again, not a note to trash.
+    const retry = notes.filter((n) => left.some((p) => lower(p) === lower(n.path)) && covered(n, text));
     const fresh = notes.filter((n) => !retry.includes(n));
     if (!fresh.length) {
       if (retry.length) out.merges.push(retryOnly(chain, target, retry, text));
@@ -265,14 +266,27 @@ export function planNotes(
       catalog,
       dropped,
       retry: retry.map((n) => n.path),
-      basis: { target: text ?? "", old: Object.fromEntries(fresh.map((n) => [n.path, n.text])) },
+      basis: { target: text ?? "", old: Object.fromEntries([...fresh, ...retry].map((n) => [n.path, n.text])) },
       regions,
     });
   }
-  // A chain whose notes need no merge, but whose sections name regions the chain's note lacks: only the regions are written.
+  out.merges.push(...regionsOnlyMerges(chains, new Set(groups.keys()), sectionRegions, targets, chainOf, today));
+  return out;
+}
+
+/** A chain whose notes need no merge, but whose sections name regions the chain's note lacks: only the regions are written into its note. */
+function regionsOnlyMerges(
+  chains: Readonly<Record<string, string | undefined>>,
+  skip: ReadonlySet<string>,
+  sectionRegions: readonly SectionRegion[],
+  targets: (chain: ChainSource) => string,
+  chainOf: (id: string) => ChainSource | undefined,
+  today: string,
+): ChainMerge[] {
+  const out: ChainMerge[] = [];
   for (const id of new Set(sectionRegions.map((r) => r.chainId))) {
     const chain = chainOf(id);
-    if (!chain || groups.has(id)) continue;
+    if (!chain || skip.has(id)) continue;
     const target = targets(chain);
     const text = chains[id];
     const kind = noteKind(text);
@@ -287,7 +301,7 @@ export function planNotes(
     const catalog = read.ok
       ? mergeCatalogs(chain, sources, today, leftPaths(text), regions)
       : { ...base, header: { ...base.header, format: "chain" as const, regions: mergeRegions([], regions) } };
-    out.merges.push({
+    out.push({
       chain,
       target,
       sources,
@@ -322,7 +336,20 @@ function retryOnly(
     catalog,
     dropped: 0,
     retry: retry.map((n) => n.path),
-    basis: { target: text ?? "", old: {} },
+    basis: { target: text ?? "", old: Object.fromEntries(retry.map((n) => [n.path, n.text])) },
     regions: [],
   };
+}
+
+/** Is everything a listed old note says (its regular rows and its misses) in the chain's note already: then it was merged, and only the trash is left. */
+function covered(note: OldNote, chainText: string | undefined): boolean {
+  const old = parseCatalog(note.text);
+  const now = parseCatalog(chainText ?? "");
+  if (!old.ok || !now.ok) return false;
+  const seen = new Map(now.catalog.regular.map((r) => [r.id, r.seen]));
+  const days = new Map(now.catalog.header.misses.map((m) => [m.key, m.day]));
+  return (
+    old.catalog.regular.every((r) => (seen.get(r.id) ?? "") >= r.seen && seen.has(r.id)) &&
+    old.catalog.header.misses.every((m) => (days.get(m.key) ?? "") >= m.day && days.has(m.key))
+  );
 }

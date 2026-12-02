@@ -44,6 +44,8 @@ export interface MigrationResult {
   failed: string[];
   /** The Stores note could not be changed. */
   storesFailed: boolean;
+  /** The Stores note was left as it is because a chain that its sections name regions for was not written: the regions are only taken out of the sections once the chain's note holds them. */
+  storesWaiting: boolean;
   /** The notes were not what the dialog showed (a sync, another device): nothing, or nothing more, was changed; the dialog asks again. */
   changed: boolean;
 }
@@ -91,13 +93,17 @@ export class Migration implements MigrateApi {
       left: [],
       failed: [],
       storesFailed: false,
+      storesWaiting: false,
       changed: false,
     };
     const plan = await this.plan();
     if (basis !== undefined && plan.basis !== basis) return { ...result, changed: true };
     if (plan.empty && !plan.retry.length) return result;
-    if (plan.stores.sections.length || plan.stores.added.length) await this.migrateStores(result);
+    // The chains first: the region lines of the sections are taken out of the Stores note only once the chains' notes hold them (D15, nothing lost).
     for (const m of plan.notes.merges) await this.migrateChain(m, result);
+    const wait = plan.notes.merges.some((m) => m.regions.length > 0 && result.failed.includes(m.chain.name));
+    if (wait) result.storesWaiting = true;
+    else if (plan.stores.sections.length || plan.stores.added.length) await this.migrateStores(result);
     return result;
   }
 
@@ -180,19 +186,24 @@ export class Migration implements MigrateApi {
       }
       result.merged.push(m.chain.name);
     }
-    const left = await this.trashAll([...m.trash, ...m.retry], result);
+    const left = await this.trashAll([...m.trash, ...m.retry], m.basis.old, result);
     await this.listLeft(m, left);
   }
 
   /** Trashes the notes that are still notes per store of the beta; returns the paths that stay. */
-  private async trashAll(paths: readonly string[], result: MigrationResult): Promise<string[]> {
+  private async trashAll(
+    paths: readonly string[],
+    merged: Readonly<Record<string, string>>,
+    result: MigrationResult,
+  ): Promise<string[]> {
     const left: string[] = [];
     for (const path of paths) {
       try {
         const file = findFile(this.vault, path);
         if (!file) continue;
-        // Only what is still a note of ours of the old kind goes: a note that changed meanwhile stays.
-        if (!(file instanceof TFile) || noteKind(await this.vault.read(file)) !== "old") {
+        // Only what is still a note of ours of the old kind, with the text that was merged, goes: a note that changed meanwhile stays.
+        const text = file instanceof TFile ? await this.vault.read(file) : "";
+        if (!(file instanceof TFile) || noteKind(text) !== "old" || (path in merged && text !== merged[path])) {
           left.push(path);
           continue;
         }

@@ -136,7 +136,9 @@ export function FetchPricesBar(p: {
   };
   const tap = (force: boolean) => (api.confirmed() ? start(force) : setAsking({ force }));
   if (state.running) return <Progress api={api} />;
-  if (model.withChain === 0) return p.hint ? <p class="rz-leise rz-holen-hinweis">{tr("fetchNoChain")}</p> : null;
+  const idle = model.idle.length > 0 && <p class="rz-leise rz-holen-hinweis">{tr("fetchIdleFor", { stores: model.idle.join(", ") })}</p>;
+  if (model.withChain === 0)
+    return idle || (p.hint ? <p class="rz-leise rz-holen-hinweis">{tr("fetchNoChain")}</p> : null);
   if (askingLarge && model.large)
     return (
       <LargeNotice
@@ -188,6 +190,7 @@ export function FetchPricesBar(p: {
       {model.unlisted.length > 0 && (
         <p class="rz-holen-zeile">{tr("fetchUnlistedFor", { stores: model.unlisted.join(", ") })}</p>
       )}
+      {idle}
       {model.fetchable === 0 && !model.large && <p class="rz-leise">{tr("fetchNoFetchable")}</p>}
       {state.entries && (
         <p class="rz-holen-ergebnis" role="status">

@@ -88,6 +88,7 @@ const DONE: MigrationResult = {
   left: [],
   failed: [],
   storesFailed: false,
+  storesWaiting: false,
   changed: false,
 };
 
@@ -189,5 +190,26 @@ describe("the switch to prices per chain", () => {
     await act(() => button("Switch to prices per chain")!.click());
     expect(g.root.querySelector("img")).toBeNull();
     expect(g.root.textContent).toContain("<img src=x onerror=alert(1)>[[x]]");
+  });
+  it("reads the plan again after a run that reports `changed`, so the dialog shows the notes as they are now", async () => {
+    const m = mount([PLAN, PLAN], { ...DONE, changed: true });
+    await flush();
+    expect(m.plan).toHaveBeenCalledTimes(1);
+    await act(() => button("Switch to prices per chain")!.click());
+    await act(() => button("Switch now")!.click());
+    await flush();
+    expect(m.run).toHaveBeenCalledTimes(1);
+    expect(m.plan).toHaveBeenCalledTimes(2);
+  });
+  it("reads the plan again when a chain note changes without changing its length", async () => {
+    const queue = [PLAN, PLAN];
+    const plan = vi.fn(async () => queue[0]);
+    const api: MigrateApi = { plan, run: vi.fn(async () => DONE) };
+    const view = (t: string) => h(MigrateBanner, { api, stores: "# Stores\n", catalogs: { penny: t } });
+    void act(() => render(view("fetched: 2026-12-01"), g.root));
+    await flush();
+    void act(() => render(view("fetched: 2026-12-02"), g.root));
+    await flush();
+    expect(plan).toHaveBeenCalledTimes(2);
   });
 });

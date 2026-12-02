@@ -47,6 +47,7 @@ export const migrateEn: Record<keyof typeof migrateDe, string> = {
     "The notes changed since they were shown (sync or another device). Nothing more was changed; please check the list and switch again.",
   migrateRetryHint: "Still in the folder, not in the trash ({n} old notes). They block nothing.",
   migrateRetryButton: "Try again",
+  migrateDoneWaiting: "The Stores note was not changed yet, so that no region is lost. Switch again.",
   migrateDoneStores: "The Stores note could not be changed.",
   migrateProblemFormat: "no readable header",
   migrateProblemForeign: "not a note of the plugin",

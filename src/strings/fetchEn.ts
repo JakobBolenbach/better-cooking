@@ -90,6 +90,8 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
     "The chains in use still need a store with the chain's own market number (“Find stores”), or Better Cooking does not know the chain. Their prices come by hand.",
   fetchUnlistedFor:
     "{stores}: the markets are not in the chain's list any more (looked at again after 7 days, or with “Fetch again”). Add a store of the chain with “Find stores”.",
+  fetchIdleFor:
+    "{stores}: the row is on “auto” without a place to measure from, so no prices are fetched and nothing is planned for it. Set its Use to “yes” to fetch it.",
   fetchPausedFor: "Not fetched automatically for now (until the day in brackets): {stores}",
   fetchMissingFor: "No prices yet for {stores}",
   fetchDamagedFor: "The prices for {stores} are damaged, “Fetch prices” rewrites them.",

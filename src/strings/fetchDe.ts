@@ -92,6 +92,8 @@ export const fetchDe = {
     "Bei den Ketten fehlt noch eine Filiale mit der Marktnummer der Kette („Läden finden“), oder Better Cooking kennt die Kette nicht. Die Preise dort kommen von Hand.",
   fetchUnlistedFor:
     "{stores}: die Märkte stehen nicht mehr in der Marktliste der Kette (nach 7 Tagen oder mit „Erneut holen“ wird wieder nachgesehen). Bitte mit „Läden finden“ eine Filiale der Kette hinzufügen.",
+  fetchIdleFor:
+    "{stores}: die Zeile steht auf „auto“ ohne Ort zum Messen, deshalb werden keine Preise geholt und nichts geplant. „Nutzen“ auf „ja“ stellen, damit die Kette geholt wird.",
   fetchPausedFor: "Vorerst nicht automatisch geholt (bis zum Tag in Klammern): {stores}",
   fetchMissingFor: "Noch keine Preise für {stores}",
   fetchDamagedFor: "Die Preise für {stores} sind beschädigt, „Preise holen“ schreibt sie neu.",

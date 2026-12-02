@@ -2,7 +2,9 @@
 // there is no usable note yet, whether the offers are from a past week ("Offers of 30.11.-06.12. · new week since Monday"), and which
 // stores a refusal has paused. Pure, no Obsidian. Tested in tests/fetchBar.test.ts.
 
-import { chainTargets } from "./chainUse";
+import { chainTargets, isUsed, placeOfText } from "./chainUse";
+import { chainOf } from "./chains";
+import { planStops } from "./stopsPlan";
 import { currentCatalog, headersOf } from "./fetchMerge";
 import { largeStateOf } from "./fetchLarge";
 import { newWeekSince, offersFresh, pausedUntil } from "./fetchPlan";
@@ -28,6 +30,8 @@ export interface BarModel {
   paused: { name: string; until: string }[];
   /** Chains in use whose markets are all out of the chain's list (the `unlisted` entries of the note, for 7 days): "Find stores" fixes it, a fetch cannot. */
   unlisted: string[];
+  /** Built chains with a row on `auto` that is not in use (no coordinates, or no place to measure from) and no used stop: nothing is fetched or planned for them until the row says `yes` (D4, D8). */
+  idle: string[];
 }
 
 export interface LargeModel {
@@ -49,6 +53,18 @@ export interface LargeModel {
   target?: string;
 }
 
+/** The built chains that have a row on `auto` which is not in use and no stop that is: the user is told, nothing disappears quietly. */
+function idleChains(storesText: string, inUse: ReadonlySet<string>): string[] {
+  const place = placeOfText(storesText);
+  const names = new Map<string, string>();
+  for (const { stop } of planStops(storesText).stops) {
+    const chain = chainOf(stop.chainId ?? "") ?? chainOf(stop.chain);
+    if (!chain || inUse.has(chain.id) || stop.use !== "auto" || isUsed(stop, place)) continue;
+    names.set(chain.id, chain.name);
+  }
+  return [...names.values()];
+}
+
 /** The bar's model for a Stores note and the texts of the chains' prices notes (chain id to text). */
 export function barModel(
   storesText: string,
@@ -65,6 +81,7 @@ export function barModel(
     staleNoWeek: false,
     paused: [],
     unlisted: [],
+    idle: idleChains(storesText, new Set(targets.map((t) => t.id))),
   };
   let dueId: string | undefined;
   let againId: string | undefined;

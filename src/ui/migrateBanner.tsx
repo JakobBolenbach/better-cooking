@@ -18,6 +18,7 @@ function Result(p: { r: MigrationResult }) {
       {r.left.length > 0 && <p>{tr("migrateDoneLeft", { paths: r.left.join(", ") })}</p>}
       {r.failed.length > 0 && <p>{tr("migrateDoneFailed", { chains: r.failed.join(", ") })}</p>}
       {r.storesFailed && <p>{tr("migrateDoneStores")}</p>}
+      {r.storesWaiting && <p>{tr("migrateDoneWaiting")}</p>}
       {r.changed && <p>{tr("migrateChanged")}</p>}
     </section>
   );
@@ -55,6 +56,16 @@ function Dialog(p: { plan: MigrationPlan; running: boolean; onGo: () => void; on
   );
 }
 
+/** A short digest of the texts the plan depends on: any change of a text changes it, not only its length. */
+function digest(texts: readonly string[]): string {
+  let h = 5381;
+  for (const t of texts) {
+    for (let i = 0; i < t.length; i++) h = (Math.imul(h, 33) ^ t.charCodeAt(i)) | 0;
+    h = (Math.imul(h, 33) ^ 0x2f) | 0;
+  }
+  return `${texts.length}:${h}`;
+}
+
 export function MigrateBanner(p: {
   api: MigrateApi;
   /** The texts the plan depends on: when one changes the plan is read again. */
@@ -66,7 +77,9 @@ export function MigrateBanner(p: {
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState<MigrationResult | null>(null);
   const [failed, setFailed] = useState(false);
-  const key = `${p.stores.length}:${Object.keys(p.catalogs ?? {}).length}:${Object.values(p.catalogs ?? {}).reduce((n, t) => n + t.length, 0)}`;
+  // The plan is read again when a text changes and after every run (a run may report `changed`: the notes were not what the plan showed).
+  const [round, setRound] = useState(0);
+  const key = digest([p.stores, ...Object.keys(p.catalogs ?? {}).sort().flatMap((k) => [k, (p.catalogs ?? {})[k]])]);
   useEffect(() => {
     let alive = true;
     p.api
@@ -76,12 +89,12 @@ export function MigrateBanner(p: {
     return () => {
       alive = false;
     };
-  }, [p.api, p.stores, key]);
+  }, [p.api, key, round]);
   const run = (basis?: string) => {
     setRunning(true);
     void p.api
       .run(basis)
-      .then((r) => setResult(r))
+      .then((r) => (setResult(r), setRound((n) => n + 1)))
       .catch(() => setFailed(true))
       .finally(() => {
         setRunning(false);

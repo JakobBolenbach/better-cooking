@@ -108,3 +108,15 @@ describe("the bar's model", () => {
     expect(weekdayOf("2026-11-30", "en")).toBe("Monday");
   });
 });
+
+describe("a chain whose only row is on auto without a place", () => {
+  const AUTO =
+    "# Stores\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Aldi Nord | Aldi Nord | | | | auto |\n";
+  it("is named as idle instead of vanishing quietly", () => {
+    const m = barModel(AUTO, {}, "2026-12-02");
+    expect(m).toMatchObject({ withChain: 0, idle: ["Aldi Nord"] });
+  });
+  it("is not idle once the row says yes", () => {
+    expect(barModel(AUTO.replace("auto |", "yes |"), {}, "2026-12-02").idle).toEqual([]);
+  });
+});
