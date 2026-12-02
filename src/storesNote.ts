@@ -46,6 +46,8 @@ export interface StoreInfo {
   chain?: string;
   market?: string;
   region?: string;
+  /** Penny: the region the market has next week, when it differs (`- Next region:`). */
+  nextRegion?: string;
   prices?: string;
   /** The store has a section in the note; false: it is only named in the price book. */
   inNote: boolean;
@@ -117,7 +119,7 @@ function readStoreSection(s: Span, lines: string[], table: Table | null): StoreI
   const info: StoreInfo = { id: storeId(s.name), name: s.name, tips: [], inNote: true, other: false };
   let place = false;
   let distance = false;
-  const owned: Partial<Record<"chain" | "market" | "region" | "prices", boolean>> = {};
+  const owned: Partial<Record<"chain" | "market" | "region" | "nextRegion" | "prices", boolean>> = {};
   for (let i = s.start + 1; i <= s.end; i++) {
     const l = lines[i];
     const inTable = !!table && i >= table.header && i <= table.last;

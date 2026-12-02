@@ -1,5 +1,5 @@
-// Penny, the market list (issue #238, ADR 0012 "Markets"): GET /.rest/market is one JSON array of all markets (about 4 MB, read only on
-// the user's "Find stores"). A market gives its id (`wwIdent`) and its selling region (`sellingRegion`), which goes into the address of the
+// Penny, the market list (issue #238, ADR 0012 "Markets"): GET /.rest/market is one JSON array of all markets (about 4 MB, read on the user's "Find stores" and, to check a
+// store's region, before a fetch run that has offers due, once per run). A market gives its id (`wwIdent`) and its selling region (`sellingRegion`), which goes into the address of the
 // offers page. Only those fields and the address for the label are kept (no coordinates, opening hours, images). Pure. Tests: tests/chains/penny.test.ts.
 
 import { asRecord, cleanText } from "./common";

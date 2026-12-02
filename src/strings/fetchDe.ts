@@ -33,10 +33,10 @@ export const fetchDe = {
   fetchStale: "Angebote vom {from}–{until} · neue Woche seit {day}",
   fetchStaleNoWeek: "Angebote sind nicht mehr aktuell",
   fetchNoFetchable:
-    "Bei den Läden mit Kette fehlt noch ein Markt, oder Better Cooking kennt die Kette nicht. Die Preise dort kommen von Hand.",
+    "Bei den Läden mit Kette fehlt noch ein Markt („Läden finden“), oder Better Cooking kennt die Kette nicht. Die Preise dort kommen von Hand.",
   fetchMissingFor: "Noch keine Preise für {stores}",
   fetchDamagedFor: "Die Preise für {stores} sind beschädigt, „Preise holen“ schreibt sie neu.",
-  fetchNoChain: "Gib einem Laden unter „Läden & Preise“ eine Kette, dann kann Better Cooking seine Preise holen.",
+  fetchNoChain: "Tippe unter „Läden & Preise“ auf „Läden finden“, dann kann Better Cooking die Preise holen.",
   fetchConfirmTitle: "Preise aus dem Netz holen?",
   fetchConfirmIntro:
     "Better Cooking liest die öffentlichen Angebotsseiten deiner Läden und schreibt die Preise in deinen Tresor (Ordner „Preise“). Das passiert nur, wenn du auf „Preise holen“ tippst.",
@@ -44,7 +44,7 @@ export const fetchDe = {
   fetchConfirmSent:
     "Gesendet wird nur die Adresse der Seite: bei Penny Region und Woche, bei Kaufland die Markt-Nummer, bei Globus Markt und der Name einer Zutat, bei Aldi Nord nichts davon. Keine Cookies, keine Konten.",
   fetchConfirmSize:
-    "Datenmenge (gelesene Seiten, ohne Kompression): Angebote etwa 1–4 MB je Laden und Woche, Normalpreise etwa 0,2–2 MB je Laden, bei vielen Artikeln auf der Liste etwa 12 MB je Laden; bei mehreren Läden zählt es zusammen. Im Mobilnetz zählt das mit.",
+    "Datenmenge (gelesene Seiten, ohne Kompression): Angebote etwa 1–4 MB je Laden und Woche, Normalpreise etwa 0,2–2 MB je Laden, bei vielen Artikeln auf der Liste etwa 12 MB je Laden; bei mehreren Läden zählt es zusammen. Bei Penny wird zu Beginn eines Laufs einmal die Marktliste (etwa 4 MB) gelesen, wenn die Region eines Ladens für diese Woche nicht feststeht. Im Mobilnetz zählt das mit.",
   fetchConfirmYes: "Verstanden, Preise holen",
   fetchConfirmNo: "Nicht jetzt",
 };

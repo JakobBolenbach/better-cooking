@@ -21,7 +21,8 @@ export const storesDe = {
     "Eine Notiz namens {name} gibt es im Preise-Ordner schon. Der Laden behält seine bisherige Preis-Notiz.",
   storesFailed: "Läden-Notiz nicht geändert: {error}",
   storesHeading: "Läden",
-  storesEmpty: "Noch keine Läden. Trag die Läden ein, in denen du einkaufst; der Ort ist freiwillig.",
+  storesEmpty:
+    "Noch keine Läden. Tippe auf „Läden finden“, dann holt Better Cooking die Preise für dich. Einen anderen Laden trägst du von Hand ein.",
   storesAdd: "Laden hinzufügen",
   storeEditLabel: "{name} bearbeiten",
   storeName: "Name",
@@ -29,7 +30,8 @@ export const storesDe = {
   storePlaceHint: "Stadt, PLZ (bleibt in deiner Notiz)",
   storeChain: "Kette",
   storeChainNone: "Keine (Preise von Hand)",
-  storeChainHint: "Bei einer Kette holt Better Cooking die Preise dieses Ladens. Aldi Nord braucht keinen Markt.",
+  storeChainHint:
+    "Bei einer Kette holt Better Cooking die Preise dieses Ladens. Aldi Nord braucht keinen Markt; die anderen Ketten findest du mit „Läden finden“.",
   storeSave: "Speichern",
   storeCancel: "Abbrechen",
   storeRemove: "Laden entfernen",

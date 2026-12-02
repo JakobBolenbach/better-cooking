@@ -39,6 +39,7 @@ import {
 import type { Column, PriceFields } from "./storesCells";
 import { sectionEnd } from "./noteSections";
 import { CHAIN_SLUG, labelAt, setChain, setLine } from "./storesChain";
+import { addFoundStore, newStoreAt, pricesBase, setMarketRegion, type FoundMarket } from "./storesFound";
 import { fenced, fieldsOf, locateTable, parseStoresNote, storeId, storeSections as sectionsOf } from "./storesNote";
 import type { Table } from "./storesNote";
 
@@ -59,6 +60,10 @@ export type StoresEdit =
       /** The chain's slug, empty for none (the store's prices by hand). Writes the `- Chain:` line and the `- Prices:` link of a new chain. */
       chain?: Change<string>;
     }
+  /** "Find stores": adds a store section with the chain, the market and its regions and the link to its prices note. `clash` when the name or the market is already in the note. */
+  | { kind: "addFoundStore"; name: string; chain: string; market?: FoundMarket }
+  /** Penny: sets the region and the next region of the store with market `id` to what the market list says. */
+  | { kind: "marketRegion"; name: string; id: string; region: string; nextRegion?: string }
   /** Removes the store's price rows and product choices and its section; lines of the user in the section stay (with the heading). */
   | { kind: "removeStore"; name: string }
   | { kind: "addPrice"; fields: PriceFields }
@@ -227,11 +232,6 @@ function renameRows(lines: Lines, from: string, to: string) {
       lines[i] = replaceCell(lines[i], table.cols.store, cellText(to));
 }
 
-/** Where a new store goes: before the price book section, else at the end. */
-function newStoreAt(lines: Lines): number | undefined {
-  return sectionsOf(lines, fenced(lines)).find((s) => PRICE_HEADINGS.includes(foldName(s.name)))?.start;
-}
-
 type SaveStore = Extract<StoresEdit, { kind: "saveStore" }>;
 
 /** Does the note still say what the page saw? */
@@ -307,8 +307,7 @@ function saveStore(lines: Lines, e: SaveStore, lang: NoteLang): EditReason | und
   }
   if (e.chain) {
     if (e.chain.to && !CHAIN_SLUG.test(e.chain.to)) return "noop";
-    const own = catalogNames(parseStoresNote(lines.join("\n")).stores.map(namedStore)).get(id);
-    setChain(lines, start, e.chain.to, own ?? catalogBaseName(clean), lang);
+    setChain(lines, start, e.chain.to, pricesBase(lines, id, clean), lang);
   }
   return undefined;
 }
@@ -339,6 +338,8 @@ function removeStore(lines: Lines, name: string): EditReason | undefined {
 function run(lines: Lines, edit: StoresEdit, lang: NoteLang): EditReason | undefined {
   if (edit.kind === "saveStore") return saveStore(lines, edit, lang);
   if (edit.kind === "removeStore") return removeStore(lines, edit.name);
+  if (edit.kind === "addFoundStore") return addFoundStore(lines, edit, lang);
+  if (edit.kind === "marketRegion") return setMarketRegion(lines, edit, lang);
   if (edit.kind === "pricesLink") return pointPrices(lines, edit.name, edit.base, lang);
   if (edit.kind === "choice") return void changeChoiceLines(lines, edit.edit, lang);
   if (edit.kind === "addPrice") {

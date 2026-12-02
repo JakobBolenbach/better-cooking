@@ -53,8 +53,24 @@ export const HEADERS: Record<NoteLang, Record<Column, string>> = {
 };
 
 export const LABELS: Record<NoteLang, Record<Exclude<LabelKind, "tip">, string>> = {
-  en: { place: "Place", distance: "Distance", chain: "Chain", market: "Market", region: "Region", prices: "Prices" },
-  de: { place: "Ort", distance: "Entfernung", chain: "Kette", market: "Markt", region: "Region", prices: "Preise" },
+  en: {
+    place: "Place",
+    distance: "Distance",
+    chain: "Chain",
+    market: "Market",
+    region: "Region",
+    nextRegion: "Next region",
+    prices: "Prices",
+  },
+  de: {
+    place: "Ort",
+    distance: "Entfernung",
+    chain: "Kette",
+    market: "Markt",
+    region: "Region",
+    nextRegion: "Nächste Region",
+    prices: "Preise",
+  },
 };
 
 /** Heading of the section that holds the price book when the plugin creates it. */
@@ -82,7 +98,7 @@ export function headerLookup<C extends string>(
 export const columnOf = headerLookup(COLUMNS, HEADERS);
 
 /** The lines of a store section: place, distance and tips of the user; chain, market, region and prices link of a store with fetched prices (ADR 0012). */
-export type LabelKind = "place" | "distance" | "tip" | "chain" | "market" | "region" | "prices";
+export type LabelKind = "place" | "distance" | "tip" | "chain" | "market" | "region" | "nextRegion" | "prices";
 const LABEL_KIND: Record<string, LabelKind> = {
   place: "place",
   ort: "place",
@@ -95,20 +111,24 @@ const LABEL_KIND: Record<string, LabelKind> = {
   market: "market",
   markt: "market",
   region: "region",
+  "next region": "nextRegion",
+  "nächste region": "nextRegion",
+  "naechste region": "nextRegion",
   prices: "prices",
   preise: "prices",
 };
 const LABEL_LINE =
-  /^\s*[-*]\s+(place|ort|distance|entfernung|tipp?|chain|kette|market|markt|region|prices|preise)\s*:\s*(.*?)\s*$/i;
+  /^\s*[-*]\s+(place|ort|distance|entfernung|tipp?|chain|kette|market|markt|region|next[ \t]+region|n(?:ä|ae)chste[ \t]+region|prices|preise)\s*:\s*(.*?)\s*$/i;
 
 /**
  * What the plugin writes after the label of a fetched-prices line: the chain's slug (read in any case and with spaces: "Aldi Nord"; `chainOf` names the chain), the market as "<id> · <label>", a region token with a
  * digit, the one link to the store's prices note. A line with the same label and any other text ("- Prices: rather dear", "- Region: Tuscany")
  * is text of the user and no line of the plugin.
  */
-const OWNED_FORM: Record<"market" | "region" | "prices", RegExp> = {
+const OWNED_FORM: Record<"market" | "region" | "nextRegion" | "prices", RegExp> = {
   market: /^[A-Za-z0-9][A-Za-z0-9_.-]{0,39}(?:\/[a-z0-9-]{1,60})? · \S.*$/,
   region: /^(?=[^\d]*\d)[A-Za-z0-9][A-Za-z0-9_.-]{0,39}$/,
+  nextRegion: /^(?=[^\d]*\d)[A-Za-z0-9][A-Za-z0-9_.-]{0,39}$/,
   prices: /^\[\[[^[\]|\n]+\]\]$/,
 };
 /** A chain line: a slug ("aldi-nord", also one that is not built, "rewe"), or a chain's name as a person writes it ("Aldi Nord", "PENNY"). Other text ("not sure") is the user's. */
@@ -122,7 +142,7 @@ const isChainValue = (v: string): boolean => CHAIN_FORM.test(v) || chainOf(v) !=
 export function readLabel(line: string): { kind: LabelKind; value: string } | undefined {
   const m = LABEL_LINE.exec(line);
   if (!m) return undefined;
-  const kind = LABEL_KIND[m[1].toLowerCase()];
+  const kind = LABEL_KIND[m[1].toLowerCase().replace(/[ \t]+/g, " ")];
   const value = readCell(m[2]);
   if (kind === "chain") return isChainValue(value) ? { kind, value } : undefined;
   const form = kind in OWNED_FORM ? OWNED_FORM[kind as keyof typeof OWNED_FORM] : undefined;

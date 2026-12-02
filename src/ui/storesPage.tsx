@@ -8,6 +8,8 @@ import { parseStoresNote, type PriceEntry, type StoreInfo, type StoresNote } fro
 import { blankPrice, entryId, groupPrices } from "../storesView";
 import { language, locale, tr } from "../i18n";
 import type { PricesApi } from "../fetchProgress";
+import type { FindStoresApi } from "../findStoresService";
+import { FindStores } from "./findStores";
 import { FetchPricesBar } from "./fetchPricesBar";
 import { PageTitle } from "./pageTitle";
 import { StoreForm } from "./storesForms";
@@ -61,6 +63,8 @@ export function StoresPage(p: {
   /** The text of the prices notes per store id and "Fetch prices" (#238); unset: no button. */
   catalogs?: Record<string, string>;
   prices?: PricesApi;
+  /** "Find stores" (#238): the search. Unset: only "Add store". */
+  finder?: FindStoresApi;
   /** Why the note was or was not written. */
   onEdit: (edit: StoresEdit) => Promise<StoresResult>;
   ui: StoresUi;
@@ -91,6 +95,17 @@ export function StoresPage(p: {
     const values = e?.fields ?? blankPrice("", today);
     ui.open(e ? `price:${entryId(e)}` : "price:new", { kind: "price", target: e, initial: values, values });
   };
+  const find = p.finder
+    ? () => (
+        <FindStores
+          finder={p.finder!}
+          stores={note.stores}
+          onEdit={p.onEdit}
+          onClose={() => ui.setForm(null)}
+          after={() => p.prices && <FetchPricesBar api={p.prices} stores={p.text} catalogs={p.catalogs} />}
+        />
+      )
+    : undefined;
   return (
     <div class="rz-uebersicht rz-la" ref={root}>
       <PageTitle
@@ -109,8 +124,8 @@ export function StoresPage(p: {
           {ui.draft?.kind === "store" && ui.draft.existing ? ` ${tr("storesNowExists")}` : ""}
         </p>
       )}
-      {p.prices && <FetchPricesBar api={p.prices} stores={p.text} catalogs={p.catalogs} hint />}
-      <StoresSection note={note} ui={ui} form={forms.store} onOpen={openStore} />
+      {p.prices && ui.form !== "find" && <FetchPricesBar api={p.prices} stores={p.text} catalogs={p.catalogs} hint />}
+      <StoresSection note={note} ui={ui} form={forms.store} find={find} onOpen={openStore} />
       <PricesSection note={note} groups={groups} today={today} ui={ui} form={forms.price} onOpen={openPrice} />
     </div>
   );

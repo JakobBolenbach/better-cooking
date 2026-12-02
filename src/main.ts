@@ -13,6 +13,8 @@ import { makeNoteFormat, ownFieldNames, type NoteFormat, type NoteLang } from ".
 import { ListNotes } from "./listNotes";
 import { PriceCatalogs } from "./priceCatalogService";
 import { PriceFetcher } from "./fetchPricesService";
+import { StoreFinder } from "./findStoresService";
+import { RegionConfirmations } from "./regionConfirmed";
 import { StoresNotes } from "./storesService";
 import { CardsService } from "./cardsService";
 import { Refetcher } from "./refetchService";
@@ -62,13 +64,19 @@ export default class BetterCookingPlugin extends Plugin {
   lists = new ListNotes(this);
   /** The fetched-prices notes of the stores (ADR 0012, src/priceCatalogService.ts). */
   priceCatalogs = new PriceCatalogs({ app: this.app, noteLang: () => this.noteLang(), lists: this.lists });
+  /** Markets whose region a search read from a chain's list in this session (memory only). */
+  private regions = new RegionConfirmations();
   /** "Fetch prices": the run over the stores with a chain, started only by the user's tap (ADR 0012). */
   priceFetch = new PriceFetcher({
     shoppingText: () => this.lists.readShoppingText(),
     storesText: () => this.stores.read(),
     catalogs: this.priceCatalogs,
     confirmation: localStore(this.app, LOCAL_KEYS.fetchConfirmed),
+    editStores: (edit) => this.stores.edit(edit),
+    confirmedRegions: this.regions,
   });
+  /** "Find stores": the search of the chains' store lists, started only by the user's "Search" (ADR 0012). */
+  storeFinder = new StoreFinder(undefined, this.regions);
   stores = new StoresNotes({
     app: this.app,
     noteLang: () => this.noteLang(),
@@ -162,6 +170,7 @@ export default class BetterCookingPlugin extends Plugin {
     this.timers.stop();
     this.improve.stop();
     this.priceFetch.stop();
+    this.storeFinder.cancel();
   }
 
   /** Opens the view; `start` is what to show (it reaches the view before it loads, see src/openRequest.ts). */

@@ -33,10 +33,10 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
   fetchStale: "Offers of {from}–{until} · new week since {day}",
   fetchStaleNoWeek: "Offers are out of date",
   fetchNoFetchable:
-    "The stores with a chain still need a market, or Better Cooking does not know the chain. Their prices come by hand.",
+    "The stores with a chain still need a market (“Find stores”), or Better Cooking does not know the chain. Their prices come by hand.",
   fetchMissingFor: "No prices yet for {stores}",
   fetchDamagedFor: "The prices for {stores} are damaged, “Fetch prices” rewrites them.",
-  fetchNoChain: "Give a store a chain on Stores & prices and Better Cooking can fetch its prices.",
+  fetchNoChain: "Tap “Find stores” on Stores & prices and Better Cooking can fetch the prices.",
   fetchConfirmTitle: "Fetch prices from the web?",
   fetchConfirmIntro:
     'Better Cooking reads the public offer pages of your stores and writes the prices into your vault (folder "Prices"). This only happens when you tap "Fetch prices".',
@@ -44,7 +44,7 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
   fetchConfirmSent:
     "Only the address of the page is sent: for Penny the region and week, for Kaufland the market number, for Globus the market and the name of an ingredient, for Aldi Nord none of these. No cookies, no accounts.",
   fetchConfirmSize:
-    "Data (pages read, without compression): offers about 1-4 MB per store and week, regular prices about 0.2-2 MB per store, and about 12 MB per store when many list items need one; with several stores, add them up. On mobile data this counts.",
+    "Data (pages read, without compression): offers about 1-4 MB per store and week, regular prices about 0.2-2 MB per store, and about 12 MB per store when many list items need one; with several stores, add them up. For Penny the store list (about 4 MB) is read once at the start of a run when the region of a store is not known for this week. On mobile data this counts.",
   fetchConfirmYes: "Got it, fetch prices",
   fetchConfirmNo: "Not now",
 };

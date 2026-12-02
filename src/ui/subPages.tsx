@@ -24,6 +24,7 @@ import type { StoresResult, StoresUi } from "./storesUi";
 import type { StoresEdit } from "../storesEdit";
 import type { CookIdeasApi } from "./cookIdeas";
 import type { PricesApi } from "../fetchProgress";
+import type { FindStoresApi } from "../findStoresService";
 import { CardsPage } from "./cardsPage";
 import type { CardsApi, CardsUi } from "./cardsUi";
 
@@ -40,6 +41,8 @@ export interface SubPageProps {
   catalogs?: Record<string, string>;
   /** "Fetch prices" (#238): the run, its progress and the first-run notice. Unset without a plugin. */
   prices?: PricesApi;
+  /** "Find stores" (#238): the search. Unset without a plugin. */
+  finder?: FindStoresApi;
   onStoresEdit: (edit: StoresEdit) => Promise<StoresResult>;
   onOpenStoresNote: () => void;
   /** Text of the shopping list note ("" without one), and what the page changes in it (src/shoppingEdit.ts). */
@@ -142,6 +145,7 @@ export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & 
         text={p.stores}
         catalogs={p.catalogs}
         prices={p.prices}
+        finder={p.finder}
         onEdit={p.onStoresEdit}
         ui={p.storesUi}
         onOpenNote={p.onOpenStoresNote}

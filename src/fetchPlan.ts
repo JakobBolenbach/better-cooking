@@ -39,7 +39,13 @@ export function marketOfStore(store: StoreInfo, chain: ChainSource): Market | nu
   const id = marketId(store.market);
   if (!id) return null;
   const label = (store.market ?? "").split("·").slice(1).join("·").trim();
-  return { chain: chain.id, id, label, ...(store.region ? { region: store.region } : {}) };
+  return {
+    chain: chain.id,
+    id,
+    label,
+    ...(store.region ? { region: store.region } : {}),
+    ...(store.nextRegion ? { nextRegion: store.nextRegion } : {}),
+  };
 }
 
 /** The chain and market of a store with a `- Chain:` line; undefined for a store without one (prices by hand). */

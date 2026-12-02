@@ -4664,6 +4664,61 @@ settings:
   font-size: 16px;
 }
 
+/* ---------- Find stores (#238): the panel on the Stores page ---------- */
+.rz-fi-knoepfe {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.rz-fi-suche {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.rz-fi-suche p {
+  margin: 0;
+}
+.rz-fi-ergebnis {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.rz-root .rz-fi-kopf {
+  margin: 0 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.rz-fi-kette p {
+  margin: 6px 0 0;
+  overflow-wrap: anywhere;
+}
+.rz-fi-liste {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.rz-fi-zeile {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--k-linie);
+}
+.rz-fi-zeile:last-child {
+  border-bottom: 0;
+}
+.rz-fi-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.rz-fi-gespeichert {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
 /* ---------- Fetch prices (#238): the bar on the shopping plan and the Stores page ---------- */
 .rz-holen {
   display: flex;
