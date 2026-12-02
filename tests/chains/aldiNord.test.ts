@@ -1,12 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  aldiNord,
-  fetchAldiOffers,
-  OFFERS_PATH,
-  offerWeek,
-  parseOffers,
-  PREVIEW_PATH,
-} from "../../src/chains/aldiNord";
+import { aldiNord, fetchAldiOffers, OFFERS_PATH, parseOffers, PREVIEW_PATH } from "../../src/chains/aldiNord";
+import { offerWeek } from "../../src/chains/offerWeek";
 import { FetchFailure } from "../../src/chains/types";
 import { fakeGet } from "./fakeGet";
 import { FOOD, nextPage, normalWeek, offersPage, WEEK, type FixtureProduct } from "./aldiNordFixtures";

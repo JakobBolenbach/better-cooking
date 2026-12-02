@@ -5,15 +5,16 @@
 // images, descriptions and every other field are dropped. Block titles of non-food ("Damenmode", "Spielzeug") drop their products.
 // Regular prices are in aldiNordRegular.ts. Parsers are pure; the fetch is the injected `get`. Tests: tests/chains/aldiNord.test.ts.
 
-import { addDays } from "../dates";
 import { failedOutcome, implausibleShare } from "../fetchStatus";
 import type { ChainOutcome, ChainSource, FetchedProduct, Get } from "./types";
+import { addDays, changed, offerWeek, previewRows } from "./offerWeek";
 import { apiEntry, baseUnitPrice, HOST, ORIGIN } from "./aldiNordData";
 import { fetchAldiRegular } from "./aldiNordRegular";
 import {
   asRecord,
   berlinDay,
   cleanText,
+  isNonFoodBlock,
   isoDay,
   MAX_BRAND,
   MAX_SIZE_TEXT,
@@ -26,10 +27,6 @@ export const OFFERS_PATH = "/angebote.html";
 export const PREVIEW_PATH = "/angebote-vorschau.html";
 /** More products than this in one page are not read (the real page has about 300). */
 const MAX_PRODUCTS = 2000;
-
-/** Offer blocks that are not food (block titles of the page): their products are dropped. A block unknown here counts as food. */
-const NON_FOOD_BLOCKS =
-  /pflanz|haushalt|kosmetik|mode$|spielzeug|basteln|schlafzimmer|wohnen|^k(?:ü|ue)che$|deko|feuerwerk|heimwerk|multimedia|alltagshelfer|geschenk|kfz|haustier|wildtier|festtafel|garten|werkzeug|elektro|sport|auto/i;
 
 export interface ParsedOffers {
   products: FetchedProduct[];
@@ -149,7 +146,7 @@ export function parseOffers(html: string, preview: boolean): ParsedOffers | null
     if (!p) continue;
     seen++;
     const mine = blockOf.get(key) ?? [];
-    const own = mine.find((b) => !NON_FOOD_BLOCKS.test(b.title));
+    const own = mine.find((b) => !isNonFoodBlock(b.title));
     if (mine.length && !own) continue;
     const id = cleanText(p.objectID ?? key, 40);
     if (!id) continue;
@@ -175,46 +172,6 @@ function rangesOf(categories: unknown): { from: string; until: string }[] {
   }
   return out;
 }
-
-/**
- * The current offer week (ADR "Offers are fresh"): the span of the categories that contain `today` (the page's own days, about Monday to
- * Saturday), else Monday to Sunday around `today`. The days of single promotions are not used: some run Thursday to Wednesday into the
- * next week and would make an old fetch look fresh until then.
- */
-export function offerWeek(
-  ranges: { from: string; until: string }[],
-  today: string,
-): { from: string; until: string } | undefined {
-  const day = isoDay(today);
-  if (!day) return undefined;
-  const now = ranges.filter((r) => r.from <= day && day <= r.until);
-  if (now.length)
-    return {
-      from: now.reduce((a, r) => (r.from < a ? r.from : a), now[0].from),
-      until: now.reduce((a, r) => (r.until > a ? r.until : a), now[0].until),
-    };
-  const sinceMonday = (new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7;
-  const from = addDays(day, -sinceMonday);
-  return { from, until: addDays(from, 6) };
-}
-
-/**
- * The preview rows that are next week's: they start after `until` of this week. A product on offer in both weeks has the same id; its
- * preview row takes the id with its first day (`-<from>`), and a row whose id is still taken is dropped. `taken` is updated.
- */
-function previewRows(rows: FetchedProduct[], taken: Set<string>, until: string | undefined): FetchedProduct[] {
-  const out: FetchedProduct[] = [];
-  for (const r of rows) {
-    if (!r.from || (until && r.from <= until)) continue;
-    const id = taken.has(r.id) ? `${r.id}-${r.from}` : r.id;
-    if (taken.has(id)) continue;
-    taken.add(id);
-    out.push(id === r.id ? r : { ...r, id });
-  }
-  return out;
-}
-
-const changed = (urls: string[], note: string): ChainOutcome => ({ status: "changed", products: [], urls, note });
 
 /**
  * Offers of this week, and of next week when the preview page is there. Two requests. Preview rows that repeat a row of this week, or

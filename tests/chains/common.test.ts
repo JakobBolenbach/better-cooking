@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { berlinDay, cleanText, isoDay, ldJsonBlocks, plausiblePrice, unitPriceText } from "../../src/chains/common";
+import {
+  berlinDay,
+  cleanText,
+  isoDay,
+  isNonFoodBlock,
+  ldJsonBlocks,
+  plausiblePrice,
+  unitPriceText,
+} from "../../src/chains/common";
 
 describe("cleanText", () => {
   it("makes one plain line", () => {
@@ -45,5 +53,39 @@ describe("embedded JSON", () => {
       '<script type="application/ld+json">{"a":1}</script><script type="application/ld+json">{bad</script><script type="application/ld+json">[2]</script>';
     expect(ldJsonBlocks(html)).toEqual([{ a: 1 }, [2]]);
     expect(ldJsonBlocks("<script type='application/ld+json'>")).toEqual([]);
+  });
+});
+
+describe("isNonFoodBlock", () => {
+  it("knows non-food names of Penny and Aldi blocks, and no food", () => {
+    for (const name of [
+      "drogerie-und-haushalt1",
+      "pflanzen-mo-sa",
+      "Drogerie & Haushalt",
+      "partyspass",
+      "kinderwelt",
+      "garten-und-baumarkt",
+      "sport-und-freizeit",
+      "kochen-und-backen",
+      "Damenmode",
+    ])
+      expect(isNonFoodBlock(name)).toBe(true);
+    for (const name of [
+      "top-angebote",
+      "obst-und-gemuese1",
+      "kuehlregal",
+      "framstag",
+      "best-moments",
+      "dauerhaft-im-preis-gesenkt",
+      "food-highlights-fuer-alle",
+      "sparen-auf-top-marken",
+      "Süßigkeiten & Snacks",
+      // food names that only share a word with a non-food block
+      "Party-Snacks",
+      "Geschenkideen",
+      "Backen & Dekorieren",
+      "Automatenkaffee",
+    ])
+      expect(isNonFoodBlock(name)).toBe(false);
   });
 });

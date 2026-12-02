@@ -80,6 +80,15 @@ export interface Market {
   town?: string;
   /** Selling region where the chain prices by region (Penny). */
   region?: string;
+  /** Penny: the selling region of next week when the chain moves the market to another one; the preview is then not read. */
+  nextRegion?: string;
+}
+
+/** What "Find stores" gives back: the markets to pick from, and a hint when the query was too vague. */
+export interface MarketSearch {
+  markets: Market[];
+  /** A town name (without postcode) that exists in several postcode regions: the UI asks for the postcode ("Please give a postcode"). */
+  ambiguous?: boolean;
 }
 
 /** A list item whose regular price is wanted. */
@@ -175,6 +184,14 @@ export class FetchFailure extends Error {
   }
 }
 
+/** A page or list that was read but has not the shape the parser knows: the run ends `changed` (failedOutcome), never as an empty result. */
+export class PageChanged extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "PageChanged";
+  }
+}
+
 /** A chain. `get` is the guarded fetch of this chain (its hosts are the allowlist), `today` the device's day (ISO). */
 export interface ChainSource {
   id: ChainId;
@@ -186,8 +203,8 @@ export interface ChainSource {
   hosts: string[];
   /** The chain's offers and prices depend on the market (a store); false for national chains. */
   needsMarket: boolean;
-  /** Markets for a postcode or town; only called on the user's "Find stores". */
-  findMarkets?(query: { zip?: string; town?: string }, get: Get): Promise<Market[]>;
+  /** Markets for a postcode or town; only called on the user's "Find stores". Throws `FetchFailure`, or `PageChanged` when the list has not the expected shape (an empty result is only for a query that fits no market). */
+  findMarkets?(query: { zip?: string; town?: string }, get: Get): Promise<MarketSearch>;
   /** The current offers (and next week's preview where the chain publishes one). */
   fetchOffers(market: Market | null, get: Get, today: string): Promise<ChainOutcome>;
   /** Regular prices for list items; absent for chains that publish none. */

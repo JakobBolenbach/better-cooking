@@ -4,7 +4,7 @@
 // Tests: tests/fetchStatus.test.ts.
 
 import { formatDate, trIn, type Key, type Lang } from "./i18n";
-import { FetchFailure, type ChainOutcome, type ChainStatus, type FailKind } from "./chains/types";
+import { FetchFailure, PageChanged, type ChainOutcome, type ChainStatus, type FailKind } from "./chains/types";
 
 /** Statuses of a refusal (rate limit, forbidden, unauthorized, service unavailable). */
 const BLOCKED_STATUS = new Set([401, 403, 429, 503]);
@@ -85,6 +85,7 @@ export function failedOutcome(error: unknown, urls: string[]): ChainOutcome {
     const f = FAILED[error.kind];
     return { status: f.status, products: [], urls, note: f.note };
   }
+  if (error instanceof PageChanged) return { status: "changed", products: [], urls, note: error.message };
   return { status: "error", products: [], urls, note: "Unexpected error while reading the page." };
 }
 

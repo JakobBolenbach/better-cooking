@@ -80,3 +80,13 @@ export function berlinDay(epochSeconds: unknown): string | undefined {
 /** A euro amount as a unit price text the retailer's format: 2.22 and "kg" give "2,22 EUR/kg". */
 export const unitPriceText = (value: number, scale: string): string =>
   `${value.toFixed(2).replace(".", ",")} EUR/${scale}`;
+
+/**
+ * Offer blocks and categories that are not food, by the title or name a page gives them ("Damenmode", "drogerie-und-haushalt"): their
+ * products are dropped (ADR 0012 "Food only"). A name not listed here counts as food, so a page's own food/non-food tag can only add to
+ * this list, never clear it (a retailer's tag is wrong in both directions, issue #238).
+ */
+const NON_FOOD_BLOCKS =
+  /pflanz|haushalt|kosmetik|drogerie|mode$|spielzeug|kinderwelt|basteln|schlafzimmer|wohnen|^k(?:ü|ue)che$|kochen-und-backen|\bdeko\b|dekoration|feuerwerk|heimwerk|baumarkt|multimedia|alltagshelfer|geschenk(?:artikel|set)|kfz|haustier|tierbedarf|wildtier|festtafel|garten|werkzeug|elektro|^sport|sport-und|^auto(?![a-z])|^partyspass|partyzubeh/i;
+
+export const isNonFoodBlock = (name: string): boolean => NON_FOOD_BLOCKS.test(name);
