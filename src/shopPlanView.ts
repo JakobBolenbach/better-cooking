@@ -6,7 +6,7 @@ import { language } from "./i18n";
 import { amountKind, type PlanInput } from "./shopPlanItems";
 import { choiceId } from "./productChoices";
 import { parseAmount } from "./shopAmount";
-import type { PlanLine, ShopHint, ShopItem, ShopPlan, ShopResult } from "./shopPlan";
+import type { PlanLine, PlanPart, ShopHint, ShopItem, ShopPlan, ShopResult } from "./shopPlan";
 import { priceUsable, resolveSettings, rowFits, usablePrices, type PriceRow, type ShopSettings } from "./shopPrices";
 import { amountText } from "./shopping";
 
@@ -22,8 +22,14 @@ export interface LineView {
   packs?: { count: number; pack: string };
   /** The list's amount, when the title shows the packs instead and the amount differs. */
   need?: string;
-  /** The need in pieces was estimated at this weight ("200 g") from typical piece weights, because the store prices by weight. */
+  /** The need in pieces was estimated at this weight ("200 g") from typical piece weights, because the store prices by weight (or g as ml through the density). */
   estimated?: string;
+  /** The whole need is an estimate from spoons, cups or the like ("83 g"): shown as "you need ≈ 83 g (estimated)", `need` is left out. */
+  estimatedNeed?: string;
+  /** A mix of packs ("1 x 500 g + 1 x 250 g"), the largest first; each with its own product and choice. The title names them. */
+  parts?: PartView[];
+  /** A number of sheets ("12 Blatt") against a pack that does not say its sheets: the line is "at least one pack". */
+  unchecked?: boolean;
   /** The need is the sum of weight and this many listed pieces (estimated); the need is shown with "≈" and `estimated` is left out. */
   estimatedPieces?: number;
   /** The need was priced per piece after turning weight into pieces: this many pieces, all estimated; the title shows them with "≈". */
@@ -51,6 +57,24 @@ export interface LineView {
   old: boolean;
   /** A fallback price: the store has a price of its own for the item, but it is not valid today. */
   ownExpired?: boolean;
+}
+/** One kind of pack of a mixed buy. */
+export interface PartView {
+  count: number;
+  pack: string;
+  price: number;
+  brand?: string;
+  product?: string;
+  choice?: LineView["choice"];
+  offer: boolean;
+  from?: string;
+  until?: string;
+  earlier?: boolean;
+  aiNo?: boolean;
+  deposit?: number;
+  appOnly?: boolean;
+  seen?: string;
+  old?: boolean;
 }
 export interface StoreView {
   name: string;
@@ -109,14 +133,47 @@ export interface ViewRequest {
   settings?: Partial<ShopSettings>;
 }
 
-const amountOf = (it: { amount?: number; unit?: string }): string =>
-  it.amount === undefined ? "" : amountText(it.amount, it.unit, language());
+/** The amount as text; an estimate below one gram is "1 g", not "500 mg" (a pinch is no exact weight). */
+function amountOf(it: { amount?: number; unit?: string }, estimate = false): string {
+  if (it.amount === undefined) return "";
+  return estimate && it.unit === "g" && it.amount < 1
+    ? amountText(1, "g", language())
+    : amountText(it.amount, it.unit, language());
+}
 
 /** The click targets of a line that names a fetched product. */
 function choiceFor(l: PlanLine, product: string, store: string, input: PlanInput): NonNullable<LineView["choice"]> {
   const id = choiceId({ item: l.name, store, product });
   const always = input.choices.some((c) => c.choice === "yes" && choiceId(c) === id);
   return { item: l.name, store, product, always };
+}
+
+function partView(p: PlanPart, l: PlanLine, store: string, input: PlanInput): PartView {
+  return {
+    count: p.packs,
+    pack: p.pack,
+    price: p.price,
+    ...(p.brand ? { brand: p.brand } : {}),
+    ...(p.product ? { product: p.product, choice: choiceFor(l, p.product, store, input) } : {}),
+    offer: p.offer,
+    ...(p.from ? { from: p.from } : {}),
+    ...(p.until ? { until: p.until } : {}),
+    ...(p.earlier ? { earlier: true } : {}),
+    ...(p.aiNo ? { aiNo: true } : {}),
+    ...(p.deposit !== undefined ? { deposit: p.deposit } : {}),
+    ...(p.appOnly ? { appOnly: true } : {}),
+    ...(p.seen ? { seen: p.seen } : {}),
+    ...(p.old ? { old: true } : {}),
+  };
+}
+
+/** What the line says about an estimated need: pieces, a converted unit, or g against ml (see LineView). */
+function estimateOf(l: PlanLine, amount: string): Partial<LineView> {
+  if (l.estimatedAll && l.amount !== undefined) return { estimatedAll: l.amount };
+  if (l.estimated === undefined) return {};
+  if (l.estimatedPieces) return { estimatedPieces: l.estimatedPieces };
+  const text = amountOf({ amount: l.estimated, unit: l.estimatedUnit ?? "g" }, true);
+  return text === amount ? { estimatedNeed: text } : { estimated: text };
 }
 
 function lineView(l: PlanLine, store: string, input: PlanInput): LineView {
@@ -126,21 +183,26 @@ function lineView(l: PlanLine, store: string, input: PlanInput): LineView {
     l.packs !== undefined && l.pack && pack && !(pack.size === 1 && !pack.unit)
       ? { count: l.packs, pack: l.pack }
       : undefined;
+  const parts = l.parts?.map((p) => partView(p, l, store, input));
   const merged = l.estimated !== undefined && !!l.estimatedPieces;
-  const amount = merged || l.estimatedAll ? `≈ ${amountOf(l)}` : amountOf(l);
+  const plain = amountOf(l, !!l.converted);
+  const estimate = estimateOf(l, plain);
+  // Spoons, cups and the like are estimates themselves: "≈ 30 ml".
+  const amount = merged || l.estimatedAll || l.converted || estimate.estimatedNeed ? `≈ ${plain}` : plain;
+  const packText = parts
+    ? parts.map((p) => `${p.count} × ${p.pack}`).join(" + ")
+    : packs
+      ? `${packs.count} × ${packs.pack}`
+      : "";
   return {
-    title: packs ? `${packs.count} × ${packs.pack} ${l.name}` : `${amount ? `${amount} ` : ""}${l.name}`,
+    title: packText ? `${packText} ${l.name}` : `${amount ? `${amount} ` : ""}${l.name}`,
     price: l.price,
     ...(l.brand ? { brand: l.brand } : {}),
     ...(packs ? { packs } : {}),
-    ...(packs && amount && amount !== packs.pack ? { need: amount } : {}),
-    ...(l.estimatedAll && l.amount !== undefined
-      ? { estimatedAll: l.amount }
-      : merged
-        ? { estimatedPieces: l.estimatedPieces }
-        : l.estimated !== undefined
-          ? { estimated: amountText(l.estimated, "g", language()) }
-          : {}),
+    ...(parts ? { parts } : {}),
+    ...((packs || parts) && amount && amount !== packs?.pack && !estimate.estimatedNeed ? { need: amount } : {}),
+    ...estimate,
+    ...(l.unchecked ? { unchecked: true } : {}),
     ...(l.label ? { label: l.label } : {}),
     ...(l.product ? { product: l.product, choice: choiceFor(l, l.product, store, input) } : {}),
     ...(l.cheaper && l.cheaper.price < l.price - 0.004
@@ -192,13 +254,24 @@ function missingViews(plan: ShopPlan, input: PlanInput, req: ViewRequest, s: Sho
   });
 }
 
+/** The usable prices of an item per store, computed once per item for the whole view (the cover search is not free). */
+type Prices = (it: ShopItem) => ReturnType<typeof usablePrices>;
+function priceLookup(input: PlanInput, s: ShopSettings, today: string): Prices {
+  const cache = new Map<ShopItem, ReturnType<typeof usablePrices>>();
+  return (it) => {
+    const known = cache.get(it) ?? usablePrices(it, input.prices, s, today);
+    cache.set(it, known);
+    return known;
+  };
+}
+
 /** Another store that sells every item of a detour, the cheapest of them. */
-function alsoAt(h: ShopHint, input: PlanInput, req: ViewRequest, s: ShopSettings): string | undefined {
+function alsoAt(h: ShopHint, input: PlanInput, prices: Prices): string | undefined {
   const items = h.items.flatMap((k) => input.items.filter((i) => i.key === k));
   let best: { name: string; sum: number } | undefined;
   for (const st of input.stores) {
     if (st.name === h.store) continue;
-    const sums = items.map((it) => usablePrices(it, input.prices, s, req.today).get(st.id)?.price);
+    const sums = items.map((it) => prices(it).get(st.id)?.price);
     if (sums.some((p) => p === undefined)) continue;
     const sum = sums.reduce<number>((t, p) => t + (p ?? 0), 0);
     if (!best || sum < best.sum) best = { name: st.name, sum };
@@ -206,9 +279,9 @@ function alsoAt(h: ShopHint, input: PlanInput, req: ViewRequest, s: ShopSettings
   return best?.name;
 }
 
-function hintView(h: ShopHint, input: PlanInput, req: ViewRequest, s: ShopSettings): HintView {
+function hintView(h: ShopHint, input: PlanInput, prices: Prices): HintView {
   const names = h.items.map((k) => input.items.find((i) => i.key === k)?.name ?? k);
-  const also = h.saves === undefined ? alsoAt(h, input, req, s) : undefined;
+  const also = h.saves === undefined ? alsoAt(h, input, prices) : undefined;
   return {
     store: h.store,
     items: names,
@@ -230,9 +303,9 @@ const storesWith = (input: PlanInput, test: (f: PlanInput["fetched"][string]) =>
   input.stores.filter((st) => input.fetched[st.id] && test(input.fetched[st.id])).map((st) => st.name);
 
 /** For how many items a store has a usable price today (only when some store has a fetched-prices note). */
-function known(id: string, input: PlanInput, today: string, s: ShopSettings): { known?: StoreView["known"] } {
+function known(id: string, input: PlanInput, prices: Prices): { known?: StoreView["known"] } {
   if (Object.keys(input.fetched).length === 0) return {};
-  const n = input.items.filter((it) => usablePrices(it, input.prices, s, today).has(id)).length;
+  const n = input.items.filter((it) => prices(it).has(id)).length;
   return { known: { known: n, of: input.items.length } };
 }
 
@@ -252,10 +325,11 @@ export function planView(result: ShopResult, input: PlanInput, req: ViewRequest)
   const plan = result.best;
   if (!plan) return null;
   const s = resolveSettings(req.settings);
+  const prices = priceLookup(input, s, req.today);
   return {
     stores: plan.stores.map((st) => ({
       name: st.name,
-      ...known(st.id, input, req.today, s),
+      ...known(st.id, input, prices),
       lines: st.items.map((l) => ({ ...lineView(l, st.name, input), ...ownExpired(l, st.id, input, req.today) })),
       sum: st.sum,
       nothingToBuy: st.nothingToBuy,
@@ -268,7 +342,7 @@ export function planView(result: ShopResult, input: PlanInput, req: ViewRequest)
     travelCounted: result.travelCounted,
     noDistance: result.noDistance,
     withDistance: result.withDistance,
-    hints: result.hints.map((h) => hintView(h, input, req, s)),
+    hints: result.hints.map((h) => hintView(h, input, prices)),
     extraStoreSaving: result.extraStoreSaving,
     coversMissing: result.coversMissing,
     leftOut: result.leftOut,

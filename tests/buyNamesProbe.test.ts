@@ -101,10 +101,10 @@ describe("a plan of 17 recipe lines against a discounter's catalog", () => {
       ["Schalotte", null],
       ["Rosenkohl", "Rosenkohl"],
       ["Nudeln", "Nudeln Spaghetti"],
-      ["Butter", null],
+      // With the unit conversion (#314) spoons of butter and millilitres of milk are priced, and both salt lines are one need.
+      ["Butter", "Butter"],
       ["Salz", "Jodiertes Speisesalz"],
-      ["Salz", "Jodiertes Speisesalz"],
-      ["Milch", null],
+      ["Milch", "Vollmilch"],
       ["Reis", null],
       ["Zitrone", "Zitronen"],
       ["Ingwer", null],

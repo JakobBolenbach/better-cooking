@@ -8,8 +8,8 @@
 import { EPS, cents } from "./money";
 import { smooth } from "./quantities";
 import { isOffer } from "./shopPrices";
-import type { NeedPrice, ShopSettings } from "./shopPrices";
-import type { MissingItem, PlanLine, PlanStore, ShopItem, ShopPlan, ShopStore } from "./shopPlanTypes";
+import type { NeedPrice, PricePart, ShopSettings } from "./shopPrices";
+import type { MissingItem, PlanLine, PlanPart, PlanStore, ShopItem, ShopPlan, ShopStore } from "./shopPlanTypes";
 
 export interface Context {
   items: ShopItem[];
@@ -42,34 +42,66 @@ export function assign(ctx: Context, subset: number[]): number[] {
   });
 }
 
-const lineOf = (it: ShopItem, p: NeedPrice): PlanLine => ({
-  key: it.key,
-  name: it.name,
-  price: p.price,
-  brand: p.row.brand,
-  label: p.row.label,
-  ...(p.row.product ? { product: p.row.product } : {}),
-  ...(p.row.cheaper && p.row.cheaper.price < p.price ? { cheaper: p.row.cheaper } : {}),
-  ...(p.row.earlier ? { earlier: true } : {}),
-  ...(p.row.aiNo ? { aiNo: true } : {}),
+/** A part of a mixed buy for the plan. */
+const partOf = (part: PricePart): PlanPart => ({
+  pack: part.row.amount ?? "",
+  packs: part.packs,
+  price: part.price,
+  ...(part.row.brand ? { brand: part.row.brand } : {}),
+  ...(part.row.product ? { product: part.row.product } : {}),
+  offer: isOffer(part.row),
+  ...(part.row.from ? { from: part.row.from } : {}),
+  ...(part.row.until ? { until: part.row.until } : {}),
+  ...(part.row.earlier ? { earlier: true } : {}),
+  ...(part.row.aiNo ? { aiNo: true } : {}),
   // The deposit is the pack's own, like the price: two crates carry two deposits.
-  ...(p.row.deposit !== undefined ? { deposit: cents(p.row.deposit * (p.packs ?? 1)) } : {}),
-  appOnly: p.row.appOnly,
-  source: p.row.source,
-  seen: p.row.seen,
-  offer: isOffer(p.row),
-  from: p.row.from,
-  until: p.row.until,
-  amount: p.pieces ?? it.amount,
-  unit: p.pieces === undefined ? it.unit : undefined,
-  ...(p.pieces !== undefined ? { estimatedAll: true } : {}),
-  ...(p.packs !== undefined ? { pack: p.row.amount, packs: p.packs } : {}),
-  ...(p.estimated !== undefined && p.pieces === undefined ? { estimated: p.estimated } : {}),
-  ...(p.estimated !== undefined && p.pieces === undefined && it.estimatedPieces
-    ? { estimatedPieces: it.estimatedPieces }
-    : {}),
-  old: p.old,
+  ...(part.row.deposit !== undefined ? { deposit: cents(part.row.deposit * part.packs) } : {}),
+  ...(part.row.appOnly ? { appOnly: true } : {}),
+  ...(part.row.seen ? { seen: part.row.seen } : {}),
+  ...(part.old ? { old: true } : {}),
 });
+
+/** The oldest day a part of a mix was seen: the line is as old as its oldest price. */
+const oldestSeen = (parts: PricePart[]): string | undefined =>
+  parts
+    .map((x) => x.row.seen)
+    .filter((d): d is string => !!d)
+    .sort()[0];
+
+/** The line of an item at a store. A mixed buy names its brands, products and flags per part, not for the line. */
+function lineOf(it: ShopItem, p: NeedPrice): PlanLine {
+  const one = p.parts ? undefined : p.row;
+  const estimating = p.estimated !== undefined && p.pieces === undefined;
+  return {
+    key: it.key,
+    name: it.name,
+    price: p.price,
+    brand: one?.brand,
+    label: p.row.label,
+    ...(one?.product ? { product: one.product } : {}),
+    ...(one?.cheaper && one.cheaper.price < p.price ? { cheaper: one.cheaper } : {}),
+    ...(one?.earlier ? { earlier: true } : {}),
+    ...(one?.aiNo ? { aiNo: true } : {}),
+    ...(one?.deposit !== undefined ? { deposit: cents(one.deposit * (p.packs ?? 1)) } : {}),
+    appOnly: p.parts ? p.parts.some((x) => x.row.appOnly) : p.row.appOnly,
+    source: one?.source,
+    seen: p.parts ? oldestSeen(p.parts) : p.row.seen,
+    offer: p.offer,
+    from: one?.from,
+    until: one?.until,
+    amount: p.pieces ?? it.amount,
+    unit: p.pieces === undefined ? it.unit : undefined,
+    ...(p.pieces !== undefined ? { estimatedAll: true } : {}),
+    ...(p.packs !== undefined ? { pack: p.row.amount, packs: p.packs } : {}),
+    ...(it.convertedPart ? { converted: true } : {}),
+    ...(p.unchecked ? { unchecked: true } : {}),
+    ...(estimating ? { estimated: p.estimated } : {}),
+    ...(estimating && p.estimatedUnit ? { estimatedUnit: p.estimatedUnit } : {}),
+    ...(estimating && it.estimatedPieces ? { estimatedPieces: it.estimatedPieces } : {}),
+    ...(p.parts ? { parts: p.parts.map(partOf) } : {}),
+    old: p.old,
+  };
+}
 
 /** A plan with the store subset it is for (indices into the candidates) and the position in it per item (-1: missing). */
 export interface Built {
@@ -88,8 +120,10 @@ export function buildPlan(ctx: Context, subset: number[], allowEmpty: boolean): 
   const missing: MissingItem[] = [];
   const at = assign(ctx, subset);
   at.forEach((pos, ii) => {
-    if (pos >= 0) lines[pos].push(lineOf(items[ii], offers[ii][subset[pos]] as NeedPrice));
-    else missing.push({ key: items[ii].key, index: ii, ...ctx.elsewhere[ii] });
+    if (pos >= 0) {
+      const line = lineOf(items[ii], offers[ii][subset[pos]] as NeedPrice);
+      lines[pos].push(line);
+    } else missing.push({ key: items[ii].key, index: ii, ...ctx.elsewhere[ii] });
   });
   if (!allowEmpty && lines.some((l) => l.length === 0)) return null;
   const planStores: PlanStore[] = subset.map((si, pos) => ({

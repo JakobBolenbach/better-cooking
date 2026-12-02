@@ -17,6 +17,8 @@ export interface PackPrice {
   unit?: string;
   /** Loose goods: the price is for `size` `unit` (kg, l), the needed amount is paid proportionally. */
   loose?: boolean;
+  /** "je Stück": one whole pack of unknown content, not a pack of one piece. */
+  perPiece?: true;
 }
 export interface Need {
   amount: number;
@@ -34,9 +36,10 @@ export const countUnit = (unit?: string): string | undefined =>
 const PACK = /^(\d[\d.,]*)\s*([\p{L}.]*)$/u;
 
 /** Reads the Amount column: "per kg", "/kg", "je l", "per 100 g" (loose goods), "500 g", "1.000 g", "6" (a pack). Null when it cannot be read or is zero. */
-export function parseAmount(text: string): Pick<PackPrice, "size" | "unit" | "loose"> | null {
+export function parseAmount(text: string): (Pick<PackPrice, "size" | "unit" | "loose"> & { perPiece?: true }) | null {
   const t = text.trim().replace(/\s+/g, " ");
-  if (PER_PIECE.test(t)) return { size: 1, unit: undefined };
+  // "je Stück" in chain data is the form of a whole pack (a pot, a bag) whose content is not said, unlike "6 Stück" (six pieces).
+  if (PER_PIECE.test(t)) return { size: 1, unit: undefined, perPiece: true };
   const loose = LOOSE.exec(t);
   const m = loose ?? PACK.exec(t);
   if (!m) return null;
@@ -52,8 +55,20 @@ function contentRatio(pack: Pick<PackPrice, "size" | "unit">, need: Need): numbe
   const [needBase, needFactor] = baseUnit(countUnit(need.unit));
   const content = pack.size * packFactor;
   const wanted = need.amount * needFactor;
-  if (packBase !== needBase || !(content > 0) || !(wanted > 0) || !Number.isFinite(content + wanted)) return null;
+  if (
+    packBase.toLowerCase() !== needBase.toLowerCase() ||
+    !(content > 0) ||
+    !(wanted > 0) ||
+    !Number.isFinite(content + wanted)
+  )
+    return null;
   return wanted / content;
+}
+
+/** The share of the needed amount that one pack holds (2 for a pack of 500 g against a need of 250 g); null when the units do not fit. */
+export function packCapacity(pack: Pick<PackPrice, "size" | "unit">, need: Need): number | null {
+  const ratio = contentRatio(pack, need);
+  return ratio === null ? null : 1 / ratio;
 }
 
 /** Number of whole packs that cover the needed amount (at least 1); null when the units do not fit (g against ml, spoons against g) or a number is invalid. */
