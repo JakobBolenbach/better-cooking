@@ -12,7 +12,7 @@ import { FOLDER_NAMES } from "./priceCatalogCells";
 import { catalogBaseName, catalogLink, catalogNames, marketId, namedStore } from "./priceCatalogNames";
 import { foldName } from "./shopPrices";
 import { cleanStoreName } from "./shopping";
-import { LABELS, PRICE_HEADINGS, cellText, readLabel, storeHeading } from "./storesCells";
+import { LABELS, PRICE_HEADINGS, STOPS_HEADINGS, cellText, readLabel, storeHeading } from "./storesCells";
 import { CHAIN_SLUG, setChain, setLine, type OwnedKind } from "./storesChain";
 import { fenced, parseStoresNote, storeId, storeSections } from "./storesNote";
 
@@ -58,7 +58,8 @@ export function addFoundStore(
   lang: NoteLang,
 ): EditReason | undefined {
   const { clean: name, heading } = storeHeading(cellText(oneLine(e.name)));
-  if (!name || PRICE_HEADINGS.includes(foldName(name)) || !CHAIN_SLUG.test(e.chain)) return "noop";
+  if (!name || [...PRICE_HEADINGS, ...STOPS_HEADINGS].includes(foldName(name)) || !CHAIN_SLUG.test(e.chain))
+    return "noop";
   const id = storeId(name);
   const stores = parseStoresNote(lines.join("\n")).stores;
   if (stores.some((s) => s.id === id)) return "clash";

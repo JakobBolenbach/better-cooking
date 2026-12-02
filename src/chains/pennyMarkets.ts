@@ -7,7 +7,7 @@ import type { Market } from "./types";
 
 /** More entries than this in the list are not read (the real list has about 2100). */
 const MAX_MARKETS = 6000;
-const ID = /^\d{3,10}$/;
+export const MARKET_ID = /^\d{3,10}$/;
 const ZIP = /^\d{5}$/;
 /** A selling region such as "12A-03-45": it is put into an address, so nothing else is accepted. */
 export const REGION = /^[A-Za-z0-9]{1,6}(?:-[A-Za-z0-9]{1,6}){0,3}$/;
@@ -30,7 +30,7 @@ export function parseMarkets(text: string): Market[] | null {
     const region = typeof m.sellingRegion === "string" ? m.sellingRegion.trim() : "";
     const next = typeof m.nextWeekSellingRegion === "string" ? m.nextWeekSellingRegion.trim() : "";
     const zip = typeof m.zipCode === "string" ? m.zipCode.trim() : "";
-    if (!ID.test(id) || !REGION.test(region) || ids.has(id)) continue;
+    if (!MARKET_ID.test(id) || !REGION.test(region) || ids.has(id)) continue;
     ids.add(id);
     const name = cleanText(m.marketName, 60);
     const street = cleanText(m.streetWithHouseNumber, 60);
