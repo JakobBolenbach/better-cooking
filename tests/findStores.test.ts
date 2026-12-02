@@ -89,6 +89,6 @@ describe("store name and edit", () => {
     expect(isAdded(parseStoresNote(text).stores, aldi, null)).toBe(true);
   });
   it("knows the five chains", () => {
-    expect(CHAINS.map((c) => c.id)).toEqual(["aldi-nord", "penny", "kaufland", "globus", "fristo"]);
+    expect(CHAINS.map((c) => c.id)).toEqual(["aldi-nord", "aldi-sued", "penny", "kaufland", "globus", "fristo"]);
   });
 });

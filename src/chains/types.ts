@@ -35,7 +35,7 @@
 // - Prices are euros as numbers, dates are ISO days ("2026-12-01"), `today` is the device's day, passed in so a parser stays pure.
 
 /** The chains the plugin knows. The id is what the Stores note and the prices note store (`Chain`, front matter `chain`). */
-export type ChainId = "aldi-nord" | "penny" | "kaufland" | "globus" | "fristo";
+export type ChainId = "aldi-nord" | "aldi-sued" | "penny" | "kaufland" | "globus" | "fristo";
 
 /**
  * A product as a retailer shows it, reduced to facts. The prices note and the matcher read it; they never see the page.
@@ -140,6 +140,8 @@ export interface ChainOutcome {
   note?: string;
   /** Offers: the first and last day of the current week's offers (ISO), for the note's front matter. */
   week?: { from: string; until: string };
+  /** Offers: every row is next week's (the address already led to the next flyer). The caller keeps fresh offers of the current week instead of replacing them. */
+  previewOnly?: boolean;
   /** Regular prices: keys of the `WantedItem`s for which no product was found (remembered as misses for 30 days). */
   misses?: string[];
   /** Regular prices: stored product pages (paths) that answered 404 or 410, answered 200 without any product record, or (complete run with another fitting page only) no longer match their item by name; the caller drops their rows, and a page that is in `products` is never in `gone`. */
