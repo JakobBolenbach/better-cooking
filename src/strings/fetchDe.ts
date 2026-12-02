@@ -16,10 +16,8 @@ export const fetchDe = {
   fetchError: "{name}: etwas ist schiefgegangen. Die bisherigen Preise bleiben.",
   fetchUnavailable: "{name}: nicht verfügbar (Preise von Hand)",
   fetchNoMarket: "{name}: noch kein Markt gewählt",
-  fetchNoPostcode:
-    "{name}: In der Marktzeile der Läden-Notiz fehlt die Postleitzahl, die Region lässt sich so nicht prüfen. Bitte am Ende der Zeile Postleitzahl und Ort ergänzen (z. B. „50667 Köln“) oder den Laden entfernen (das löscht auch die selbst eingetragenen Preise und Produktwahlen dieses Ladens) und mit „Läden finden“ neu anlegen",
-  fetchMarketGone:
-    "{name}: Markt nicht mehr in der Liste der Kette gefunden. Bitte den Laden auf der Seite „Läden“ entfernen und mit „Läden finden“ einen Markt wählen. Beim Entfernen gehen auch die selbst eingetragenen Preise und Produktwahlen dieses Ladens verloren",
+  fetchNoPostcode: "{name}: keine Postleitzahl in der Marktzeile, übersprungen",
+  fetchMarketGone: "{name}: Markt nicht mehr gelistet, übersprungen",
   fetchForeign: "{name}: Die Notiz im Preise-Ordner stammt nicht von Better Cooking und bleibt unverändert.",
   fetchCancelled: "{name}: abgebrochen",
   fetchButton: "Preise holen",
@@ -39,7 +37,7 @@ export const fetchDe = {
   fetchNoFetchable:
     "Bei den Läden mit Kette fehlt noch ein Markt („Läden finden“), oder Better Cooking kennt die Kette nicht. Die Preise dort kommen von Hand.",
   fetchUnlistedFor:
-    "{stores}: Markt nicht mehr in der Marktliste der Kette. Bitte den Laden auf der Seite „Läden“ entfernen und mit „Läden finden“ einen Markt wählen. Beim Entfernen gehen auch die selbst eingetragenen Preise und Produktwahlen dieses Ladens verloren",
+    "{stores}: Markt nicht mehr in der Marktliste der Kette. Bitte den Laden auf „Läden & Preise“ entfernen und mit „Läden finden“ einen Markt wählen. Beim Entfernen gehen auch die selbst eingetragenen Preise und Produktwahlen dieses Ladens verloren",
   fetchNoPostcodeFor:
     "{stores}: In der Marktzeile fehlt die Postleitzahl. Bitte am Ende der Zeile Postleitzahl und Ort ergänzen (z. B. „50667 Köln“) oder den Laden entfernen (das löscht auch die selbst eingetragenen Preise und Produktwahlen dieses Ladens) und mit „Läden finden“ neu anlegen",
   fetchPausedFor: "Vorerst nicht automatisch geholt (bis zum Tag in Klammern): {stores}",
@@ -64,7 +62,7 @@ export const fetchDe = {
   setFetchAuto: "Preise holen, wenn ich den Einkaufsplan öffne",
   briefFetchAuto: "Preise von selbst holen, wenn du den Plan öffnest und sie älter als ein Tag sind. Nur dieses Gerät.",
   setFetchAutoDesc:
-    "Sobald bei einem Laden etwas fällig ist, höchstens ein Versuch am Tag je Laden, nie beim Start oder im Hintergrund und nicht, solange das Gerät offline ist. Es wirkt erst, nachdem du den Hinweis bei „Preise holen“ bestätigt hast. „Aus“ heißt auch, dass du noch nicht gewählt hast: der Hinweis fragt dann mit angehaktem Kästchen. Gilt nur für dieses Gerät, wird nicht synchronisiert.",
+    "Sobald bei einem Laden etwas fällig ist, höchstens ein Versuch am Tag je Laden, nie beim Start oder im Hintergrund und nicht, solange das Gerät offline ist. Es wirkt erst, nachdem du den Hinweis bei „Preise holen“ bestätigt hast. Solange du nicht gewählt hast, fragt der Hinweis mit angehaktem Kästchen; ein von dir gewähltes „Aus“ bleibt aus. Gilt nur für dieses Gerät, wird nicht synchronisiert.",
   fetchAutoOn: "An",
   fetchAutoOff: "Aus",
   fetchConfirmYes: "Verstanden, Preise holen",

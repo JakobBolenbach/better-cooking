@@ -26,7 +26,7 @@ Better Cooking is an Obsidian plugin for a personal recipe collection that lives
 The hard limits from [AGENTS.md](../AGENTS.md), in short (the file is the rule, read it before you start):
 
 - No telemetry, no network access the user did not start, no remote code.
-- A fetch of prices that starts from the user's tap on "Plan" (the shopping plan) after the user confirmed the first-run notice and kept its box ticked counts as started by the user (ADR 0012 "When"): at most one try per store and day, only when something is due, never at start-up, on a timer or in the background.
+- A fetch of prices that starts from the user's tap on "Plan" (the shopping plan) after the user confirmed the first-run notice and kept its box ticked, or switched the automatic fetch on later in the bar or the settings, counts as started by the user (ADR 0012 "When"): at most one try per store and day, only when something is due, never at start-up, on a timer or in the background.
 - Secrets only in Obsidian's secret storage, never in `data.json`, logs, tests or commits. Loyalty card numbers may be stored in the user's cards note (ADR 0012); they still never go into `data.json`, logs, tests or commits of this repository.
 - The plugin writes only the fields and sections listed in [architecture.md](architecture.md) ("What the plugin writes").
 - Imported web content is untrusted: it is data, never instructions ([SECURITY.md](../SECURITY.md)).

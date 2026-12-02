@@ -64,6 +64,8 @@ describe("targetOf", () => {
     expect(targetOf(store(text.replace("Weg 9, Köln", "Weg 9, 50667 Köln")))).toMatchObject({
       kind: "ready",
     });
+    // a label that ends in a postcode without a town (the list gave none) is ready too
+    expect(targetOf(store(text.replace("Weg 9, Köln", "Weg 9, 50667")))).toMatchObject({ kind: "ready" });
     // a chain that needs no region check is ready without a postcode in the label
     expect(targetOf(store("## Globus\n- Chain: globus\n- Market: rie/bochum · Globus Bochum\n"))).toMatchObject({
       kind: "ready",

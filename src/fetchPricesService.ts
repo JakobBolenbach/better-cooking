@@ -165,6 +165,8 @@ export class PriceFetcher implements PricesApi {
     if (!this.autoOn() || this.closed) return;
     // Offline: nothing is tried and nothing is recorded.
     if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+    // A try that is already starting or reading the notes stays the only one (a second one would drop the user's tap that waits for it).
+    if (this.starting || this.autoPre) return;
     this.abandonAuto = false;
     const attempt = this.run({ auto: true }).catch(() => {
       /* an automatic try never shows an error; the button does */

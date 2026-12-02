@@ -3,8 +3,8 @@
 // the session, the edit of the Stores note, the progress step and the write of a store's note). Tested through tests/fetchPricesService.test.ts.
 
 import type { ChainOutcome, ChainSource, Get, Market } from "./chains/types";
-import { previousCatalog, type StoreRun } from "./fetchMerge";
-import { needsRegionCheck } from "./fetchPlan";
+import { currentCatalog, previousCatalog, type StoreRun } from "./fetchMerge";
+import { needsRegionCheck, pausedUntil } from "./fetchPlan";
 import { checkRegion, regionTrusted } from "./fetchRegion";
 import { failedOutcome, type RunEntry } from "./fetchStatus";
 import { skipped, type RunContext } from "./fetchRunContext";
@@ -74,8 +74,8 @@ async function checkedMarket(
   today: string,
 ): Promise<Checked> {
   if (!market) return { market };
-  // Not in the list earlier today: the attempt is in the note, and the 4 MB list is not read again on every tap.
-  if (d.confirmedRegions?.isGone(market, today)) return { entry: skipped(store.name, "marketGone") };
+  // Not in the list earlier today: the attempt is in the note, and the 4 MB list is not read again on every tap (only "Fetch again" does).
+  if (!ctx.force && d.confirmedRegions?.isGone(market, today)) return { entry: skipped(store.name, "marketGone") };
   d.step(store.id, "offers");
   try {
     const r = await checkRegion(chain, market, listGet(chain, get, ctx));
@@ -100,6 +100,12 @@ async function checkedMarket(
   }
 }
 
+/** Is the market's last attempt `unlisted` and its 7-day pause still on? */
+function unlistedPause(note: string, chain: ChainSource, market: Market, today: string): boolean {
+  const header = currentCatalog(note, chain, market)?.header;
+  return header?.attempt?.result === "unlisted" && !!pausedUntil(header, today);
+}
+
 /** The region step before offers: the market to fetch for, or the line of a store that is not fetched (its attempt is recorded where it counts). */
 export async function regionStep(
   d: RegionDeps,
@@ -109,6 +115,10 @@ export async function regionStep(
   at: { chain: ChainSource; market: Market | null; today: string; stamp: string },
   get: PriceGet,
 ): Promise<{ market: Market | null } | { entry: RunEntry }> {
+  // A tap that does not force skips a market that is not in the list while the pause of its `unlisted` attempt lasts: the list is read again
+  // only by "Fetch again" (or by the first try after the pause).
+  if (!ctx.force && at.market && unlistedPause(note, at.chain, at.market, at.today))
+    return { entry: skipped(store.name, "marketGone") };
   const checked = await checkedMarket(d, store, at.chain, at.market, get, ctx, at.today);
   if ("market" in checked || "entry" in checked) return checked;
   if ("noPostcode" in checked) return { entry: skipped(store.name, "noPostcode") };

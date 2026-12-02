@@ -33,7 +33,7 @@ const STORES = `# ${de ? "Läden" : "Stores"}
 
 ## Penny
 - ${de ? "Kette" : "Chain"}: penny
-- ${de ? "Markt" : "Market"}: 530027 · Penny Hasporter Damm 110-114, 27749 Delmenhorst
+- ${de ? "Markt" : "Market"}: 530027 · Penny, Weg 9, 50667 Köln
 - Region: 15A-08-26
 
 ## Kaufland

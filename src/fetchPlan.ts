@@ -39,8 +39,11 @@ export type Target =
 /** The chains whose prices depend on a region that the market list gives. */
 export const needsRegionCheck = (chain: ChainSource): boolean => chain.id === "penny";
 
-/** The postcode at the end of a market label ("Penny, Hauptstr. 1, 50667 Köln"), or undefined. */
-export const zipOfLabel = (label: string): string | undefined => /(?:^|[\s,])(\d{5})\s+[^,\d][^,]*$/.exec(label)?.[1];
+/** The postcode at the end of a market label ("Penny, Hauptstr. 1, 50667 Köln", or "…, 50667" when the list gave no town), or undefined. */
+export const zipOfLabel = (label: string): string | undefined => {
+  const m = /(?:^|[\s,])(\d{5})\s+[^,\d][^,]*$/.exec(label) ?? /,\s*(\d{5})$/.exec(label);
+  return m?.[1];
+};
 
 /** The market of a store line `- Market: <id> · <label>` with the region line, for a chain that needs one. */
 export function marketOfStore(store: StoreInfo, chain: ChainSource): Market | null {

@@ -198,6 +198,17 @@ describe("a tap while an automatic try reads the notes", () => {
     // the dropped automatic try did not use up the day of this device
     expect(r.device.tries).toBeUndefined();
   });
+  it("a second automatic try in that time returns at once and does not take the tap's place", async () => {
+    const r = setup({ shopping: "# List\n- [ ] Milch\n" });
+    vi.mocked(runStore).mockClear();
+    const first = r.fetcher.auto();
+    const second = r.fetcher.auto();
+    const tap = r.fetcher.run({ force: true });
+    await Promise.all([first, second, tap]);
+    expect(vi.mocked(runStore).mock.calls).toHaveLength(1);
+    expect(vi.mocked(runStore).mock.calls[0][4].regularBudget).toBeUndefined();
+    expect(r.fetcher.state().running).toBe(false);
+  });
   it("two taps in that time start one run", async () => {
     const r = setup();
     const auto = r.fetcher.auto();
@@ -269,6 +280,30 @@ describe("a Penny market that is not in the chain's list any more", () => {
     await r.fetcher.auto();
     expect(lists()).toBe(2);
   });
+  it("plain taps on three days read the list once (the pause skips the market); only Fetch again reads it", async () => {
+    const asked: string[] = [];
+    const r = setup({
+      stores,
+      transport: async (url) => {
+        asked.push(url);
+        const text = url.endsWith("/.rest/market") ? LIST : "";
+        return { status: text ? 200 : 404, text, headers: {}, bytes: text.length };
+      },
+    });
+    const lists = () => asked.filter((u) => u.endsWith("/.rest/market")).length;
+    for (const d of [8, 9, 10]) {
+      r.setDay(d);
+      await r.fetcher.run();
+      expect(r.fetcher.state().entries?.[0]).toMatchObject({ skipped: "marketGone" });
+    }
+    expect(lists()).toBe(1);
+    r.setDay(11);
+    await r.fetcher.run({ force: true });
+    expect(lists()).toBe(2);
+    r.setDay(12);
+    await r.fetcher.run();
+    expect(lists()).toBe(2);
+  });
   it("a label without a postcode has its own line (not 'no market chosen'), asks nothing and records no attempt", async () => {
     const asked: string[] = [];
     const r = setup({
@@ -280,7 +315,7 @@ describe("a Penny market that is not in the chain's list any more", () => {
     });
     await r.fetcher.run();
     expect(r.fetcher.state().entries?.[0]).toMatchObject({ name: "Penny", skipped: "noPostcode" });
-    expect(summarizeRun(r.fetcher.state().entries!, "en")).toContain("has no postcode");
+    expect(summarizeRun(r.fetcher.state().entries!, "en")).toContain("no postcode in the market line");
     expect(summarizeRun(r.fetcher.state().entries!, "en")).not.toContain("no market chosen");
     expect(asked).toEqual([]);
     expect(r.texts.get("Prices/Penny.md")).toBeUndefined();
@@ -288,7 +323,7 @@ describe("a Penny market that is not in the chain's list any more", () => {
   it("is told as its own line, not as 'no market chosen yet'", async () => {
     const r = setup({ stores, transport: async () => ({ status: 200, text: LIST, headers: {}, bytes: LIST.length }) });
     await r.fetcher.run();
-    expect(summarizeRun(r.fetcher.state().entries!, "en")).toContain("not found in the chain's list any more");
+    expect(summarizeRun(r.fetcher.state().entries!, "en")).toContain("market no longer listed, skipped");
   });
 });
 
