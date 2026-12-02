@@ -23,6 +23,7 @@ import {
   type TextItem,
 } from "./types";
 
+const PARSER = "lidl@1";
 export const HOSTS = [TOWN_HOST, "endpoints.leaflets.schwarz", "assets.leaflets.schwarz"];
 /** The size the confirmation names ("about 70 MB"); the flyers of December 2026 were 67 to 83 MB. */
 export const APPROX_MB = 70;
@@ -62,7 +63,11 @@ export async function fetchLidlOffers(
   const { entry } = pick;
   const week = { from: entry.from, until: entry.until };
   const fallback = pick.fallback ? "Lidl: the store's region has no flyer this week; the national one is used. " : "";
-  if (extras.known?.flyer === entry.slug)
+  const tried = `${entry.slug}@${PARSER}`;
+  const known = extras.known;
+  // Unchanged: the note holds this flyer's offers, read by this parser. A flyer read before and not accepted (too few rows, no offer, no text) is not
+  // downloaded again by every tap either (only a forced fetch, which passes no `known`, reads it anew); one whose offers are gone from the note is.
+  if (known?.flyer === entry.slug && known.tried === tried && (known.offers ?? 0) > 0)
     return {
       status: "ok",
       products: [],
@@ -72,9 +77,17 @@ export async function fetchLidlOffers(
       same: true,
       note: "Lidl: this week's flyer was read already.",
     };
+  if (known?.tried === tried && known.flyer !== entry.slug)
+    return {
+      status: "partial",
+      products: [],
+      urls,
+      week,
+      note: "Lidl: this flyer was read before and gave no usable offers; it is not downloaded again. Use fetch again to read it anew.",
+    };
   if (!extras.binary || !extras.pdf)
     return { status: "error", products: [], urls, note: "Lidl: no way to read the flyer." };
-  return readFlyer(entry.slug, pick.fallback ? "0" : region, week, urls, fallback, get, {
+  return readFlyer(entry.slug, pick.fallback ? "0" : region, week, urls, fallback, get, tried, {
     binary: extras.binary,
     pdf: extras.pdf,
     stage: extras.stage,
@@ -91,6 +104,7 @@ async function readFlyer(
   urls: string[],
   fallback: string,
   get: Get,
+  tried: string,
   io: Reading,
 ): Promise<ChainOutcome> {
   const jsonUrl = flyerUrl(slug, region);
@@ -106,11 +120,12 @@ async function readFlyer(
     pages = await textOf(file.pdfUrl, io);
   } catch (e) {
     if (e instanceof FetchFailure) throw e;
-    return changed(urls, "Lidl: the text of the flyer could not be read.");
+    return { ...changed(urls, "Lidl: the text of the flyer could not be read."), tried };
   }
   if (pages === "gone") return changed(urls, "Lidl: the flyer file is not there.");
   const rows = parseFlyer(pages, week);
-  if (rows.kept === 0) return changed(urls, `Lidl: no offer of the flyer could be read. ${summaryNote(rows)}`);
+  if (rows.kept === 0)
+    return { ...changed(urls, `Lidl: no offer of the flyer could be read. ${summaryNote(rows)}`), tried };
   const dropped = droppedCount(rows);
   return {
     status: "ok",
@@ -118,6 +133,7 @@ async function readFlyer(
     urls,
     week,
     docId: slug,
+    tried,
     dropped,
     note: `${fallback}${summaryNote(rows)}`,
   };
@@ -138,7 +154,7 @@ async function textOf(url: string, io: Reading): Promise<TextItem[][] | "gone"> 
 export const lidl: ChainSource = {
   id: "lidl",
   name: "Lidl",
-  parser: "lidl@1",
+  parser: PARSER,
   hosts: HOSTS,
   needsMarket: true,
   large: { mb: APPROX_MB },

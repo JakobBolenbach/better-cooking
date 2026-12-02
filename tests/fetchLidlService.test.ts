@@ -51,8 +51,17 @@ const page = (): TextItem[] => [
   ).flat(),
 ];
 
-function setup(opts: { stores?: string; shopping?: string; host?: Partial<FetchHost>; hang?: boolean } = {}) {
-  const v = fakeVault({ "Stores.md": opts.stores ?? STORES });
+function setup(
+  opts: {
+    stores?: string;
+    shopping?: string;
+    host?: Partial<FetchHost>;
+    hang?: boolean;
+    pages?: () => TextItem[][];
+    notes?: Record<string, string>;
+  } = {},
+) {
+  const v = fakeVault({ "Stores.md": opts.stores ?? STORES, ...opts.notes });
   // every call into the vault or its adapter is recorded with its arguments
   const calls: { name: string; args: unknown[] }[] = [];
   type Fn = (...a: unknown[]) => unknown;
@@ -103,11 +112,12 @@ function setup(opts: { stores?: string; shopping?: string; host?: Partial<FetchH
     if (opts.hang) return new Promise(() => undefined);
     const data = new ArrayBuffer(64);
     new Uint8Array(data).fill(MARK);
-    return { status: 200, headers: {}, data, bytes: data.byteLength };
+    new Uint8Array(data).set(new TextEncoder().encode("%PDF-1.7"));
+    return { status: 200, headers: { "content-type": "application/pdf" }, data, bytes: data.byteLength };
   };
   const pdf = async (data: ArrayBuffer): Promise<TextItem[][]> => {
     reads.push(data);
-    return [page()];
+    return opts.pages ? opts.pages() : [page()];
   };
   const states: { step: string; since?: number }[] = [];
   const fetcher = new PriceFetcher({
@@ -169,24 +179,63 @@ describe("Lidl's flyer in a run", () => {
     expect(r.states.find((s) => s.step === "flyer")?.since).toBe(TODAY.getTime());
   });
 
-  it("reads the flyer once per region and week: a second run, also 'fetch again', downloads nothing", async () => {
+  it("reads the flyer once per region and week: a second run downloads nothing, 'fetch again' reads it anew", async () => {
     const r = setup();
     await r.fetcher.run({ large: true });
     await r.fetcher.run({ large: true });
-    await r.fetcher.run({ large: true, force: true });
     expect(r.downloads).toHaveLength(1);
     expect(r.reads).toHaveLength(1);
     const note = parseCatalog(r.texts.get("Prices/Lidl Singen.md")!);
     expect(note.ok && note.catalog.offers.length).toBe(6);
     expect(summarizeRun(r.fetcher.state().entries!, "en")).toBe("Lidl Singen: nothing new ✓");
+    await r.fetcher.run({ large: true, force: true });
+    expect(r.downloads).toHaveLength(2);
   });
 
-  it("reads one flyer for two stores of one region", async () => {
-    const two = `${STORES}\n## Lidl Gottmadingen\n- Chain: lidl\n- Market: DE90003 · Lidl, Hauptstr. 5, 78244 Gottmadingen\n- Region: 5\n`;
+  it("does not load a flyer again that was read and not accepted: the second tap downloads nothing, a forced one does", async () => {
+    const r = setup({ pages: () => [[header()]] });
+    await r.fetcher.run({ large: true });
+    expect(r.downloads).toHaveLength(1);
+    expect(r.texts.get("Prices/Lidl Singen.md")).toContain(`tried: ${SLUG5}@lidl@1`);
+    expect(summarizeRun(r.fetcher.state().entries!, "en")).toContain("Lidl Singen");
+    await r.fetcher.run({ large: true });
+    expect(r.downloads).toHaveLength(1);
+    await r.fetcher.run({ large: true, force: true });
+    expect(r.downloads).toHaveLength(2);
+  });
+
+  it("loads at most one flyer per run: two stores of two regions download once, the second says it was cut", async () => {
+    const two = `${STORES}\n## Lidl Gottmadingen\n- Chain: lidl\n- Market: DE90003 · Lidl, Hauptstr. 5, 78244 Gottmadingen\n- Region: 0\n`;
     const r = setup({ stores: two });
     await r.fetcher.run({ large: true });
     expect(r.downloads).toHaveLength(1);
     expect(r.fetcher.state().entries?.map((e) => e.name)).toEqual(["Lidl Singen", "Lidl Gottmadingen"]);
+    expect(r.texts.get("Prices/Lidl Singen.md")).toContain("flyer: " + SLUG5);
+    expect(r.texts.get("Prices/Lidl Gottmadingen.md")).toBeUndefined();
+    // the next tap reads the other region's flyer (the first one is known now)
+    await r.fetcher.run({ large: true });
+    expect(r.downloads).toHaveLength(2);
+    expect(r.texts.get("Prices/Lidl Gottmadingen.md")).toContain("nat001");
+  });
+
+  it("loads one flyer for two stores of one region whose notes know different flyers", async () => {
+    const two = `${STORES}\n## Lidl Gottmadingen\n- Chain: lidl\n- Market: DE90003 · Lidl, Hauptstr. 5, 78244 Gottmadingen\n- Region: 5\n`;
+    const first = setup();
+    await first.fetcher.run({ large: true });
+    const note = first.texts.get("Prices/Lidl Singen.md")!;
+    const old = (slug: string) =>
+      note
+        .split(SLUG5)
+        .join(slug)
+        .replace(/^fetched: .*$/m, "fetched: 2026-11-24T09:30")
+        .replace(/^week: .*$/m, "week: 2026-11-23..2026-11-28");
+    const r = setup({
+      stores: two,
+      notes: { "Prices/Lidl Singen.md": old("last-week"), "Prices/Lidl Gottmadingen.md": old("week-before") },
+    });
+    await r.fetcher.run({ large: true });
+    expect(r.downloads).toHaveLength(1);
+    expect(r.texts.get("Prices/Lidl Singen.md")).toContain("flyer: " + SLUG5);
     expect(r.texts.get("Prices/Lidl Gottmadingen.md")).toContain("flyer: " + SLUG5);
   });
 

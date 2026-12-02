@@ -189,6 +189,11 @@ export const readToken = (s: string): string | undefined => (TOKEN.test(s) ? s :
 export const readMarket = (s: string): string | undefined => (MARKET.test(s) ? s : undefined);
 /** The id of a flyer (Lidl's slug, "aktionsprospekt-30-11-2026-05-12-2026-d41331"). */
 export const readFlyerId = (s: string): string | undefined => (FLYER_ID.test(s) ? s : undefined);
+/** "id@parser" of the last document read ("aktionsprospekt-30-11-2026-05-12-2026-d41331@lidl@1"). */
+export const readTried = (s: string): string | undefined => {
+  const at = s.indexOf("@");
+  return at > 0 && readFlyerId(s.slice(0, at)) && readParser(s.slice(at + 1)) ? s : undefined;
+};
 export const readParser = (s: string): string | undefined => (PARSER.test(s) ? s : undefined);
 export const readSource = (s: string): string | undefined => (s.length <= 200 && SOURCE.test(s) ? s : undefined);
 

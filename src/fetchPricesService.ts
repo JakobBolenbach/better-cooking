@@ -20,7 +20,7 @@ import {
 } from "./fetchProgress";
 import { failedOutcome, type RunEntry } from "./fetchStatus";
 import { chainGet, runStore, type OffersRead } from "./fetchStoreRun";
-import type { ChainOutcome, ChainSource, FetchResponse, Get, Market, PdfReader } from "./chains/types";
+import type { ChainOutcome, ChainSource, FetchResponse, Get, KnownDocument, Market, PdfReader } from "./chains/types";
 import { readPdfText } from "./pdfText";
 import type { LocalStore } from "./localStore";
 import { todayIso } from "./parse";
@@ -216,7 +216,15 @@ export class PriceFetcher implements PricesApi {
       const options = { force: ctx.force, choices: ctx.choices, store: store.name };
       let market = target.market;
       let plan = planStore(chain, currentCatalog(note, chain, market), ctx.wanted, today, options);
-      const known = { flyer: currentCatalog(note, chain, market)?.header.flyer };
+      // What the note says about the chain's document; a forced fetch ("fetch again") passes nothing, so the document is read anew.
+      const here = currentCatalog(note, chain, market);
+      const known: KnownDocument = ctx.force
+        ? {}
+        : {
+            ...(here?.header.flyer ? { flyer: here.header.flyer } : {}),
+            ...(here?.header.tried ? { tried: here.header.tried } : {}),
+            offers: here?.offers.length ?? 0,
+          };
       // After a cancel or a timeout of this chain nothing more is sent: no attempt is recorded for a store that was never asked.
       if (get.ended() && (plan.offers || plan.wanted.length > 0)) return skipped(store.name, "cancelled");
       // The region is looked up only when offers are to be read, and not when this week's region is known (a fetch of this week, or a search).

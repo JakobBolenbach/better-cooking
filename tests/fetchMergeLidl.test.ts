@@ -45,6 +45,25 @@ const fetched = (): ChainOutcome => ({
 });
 
 describe("Lidl in the prices note", () => {
+  it("remembers the document that was read ('tried') also when its rows were not accepted, and keeps it over a later run", () => {
+    const tried = `${SLUG}@lidl@1`;
+    const ok = write("", run({ ...fetched(), tried }));
+    expect(read(ok).header.tried).toBe(tried);
+    // fewer than 30 % of the last count: the run is `changed`, no rows are written, the document is remembered
+    const few: ChainOutcome = { ...fetched(), products: [offer(1), offer(2)], tried };
+    const cut = write(ok, run(few, "2026-12-03"));
+    expect(read(cut).header).toMatchObject({ tried, attempt: { result: "changed" } });
+    expect(read(cut).offers).toHaveLength(8);
+    // a read that gave nothing at all, on a note without the document
+    const none: ChainOutcome = { status: "changed", products: [], urls: [], note: "Lidl: no offer", tried };
+    const first = write("", run(none));
+    expect(read(first).header.tried).toBe(tried);
+    expect(read(first).header.flyer).toBeUndefined();
+    // a later run that did not read a document (a refusal) keeps it
+    const refused: ChainOutcome = { status: "blocked", products: [], urls: [] };
+    expect(read(write(first, run(refused, "2026-12-03"))).header.tried).toBe(tried);
+  });
+
   it("remembers the flyer's id and the count of dropped rows in the header, and reads them back", () => {
     const text = write("", run(fetched()));
     expect(text).toContain(`flyer: ${SLUG}`);

@@ -16,6 +16,7 @@ import {
   type ChainSource,
   type Get,
   type GetBinary,
+  type KnownDocument,
   type Market,
   type OfferExtras,
   type PdfReader,
@@ -41,7 +42,7 @@ export interface RunOptions {
   /** What the run read for offers already, by chain and market; the offers of the same market are not asked for twice. */
   offerCache?: Map<string, OffersRead>;
   /** The `flyer` the note holds (a chain that reads one big document, Lidl: an unchanged one is not downloaded again), and the PDF text reader. */
-  known?: { flyer?: string };
+  known?: KnownDocument;
   pdf?: PdfReader;
   /** Called when a part starts, and, for a big document, when its download and its reading start. */
   onStep?: (step: "offers" | "regular" | "flyer" | "reading") => void;
@@ -106,12 +107,15 @@ export const chainGet = (
     },
   );
 
-// A chain with one big document (Lidl's flyer) reads it once per region and run, whichever stores of the region there are.
-const offerKey = (chain: ChainSource, market: Market | null, known?: string): string =>
-  (chain.large
-    ? [chain.id, market?.region ?? "", known ?? ""]
-    : [chain.id, market?.id ?? "", market?.region ?? ""]
-  ).join("|");
+// The offers of a market are read once per run. A chain with one big document (Lidl's flyer) reads it once per region and run, whichever stores of the
+// region there are, and at most one document per run (`PriceGet.binary`): the keys are the region alone, for what was really read (a download,
+// also a failed one), and the region with what the store's note says (`known`), for "unchanged" and "read before", which only fit that note.
+const offerKey = (chain: ChainSource, market: Market | null): string =>
+  [chain.id, market?.id ?? "", market?.region ?? ""].join("|");
+const largeKeys = (chain: ChainSource, market: Market | null, known?: KnownDocument): string[] => [
+  [chain.id, market?.region ?? ""].join("|"),
+  [chain.id, market?.region ?? "", known?.flyer ?? "", known?.tried ?? "", known?.offers ? "o" : ""].join("|"),
+];
 
 async function attempt(get: PriceGet, work: () => Promise<ChainOutcome>): Promise<ChainOutcome> {
   try {
@@ -134,8 +138,8 @@ export async function runStore(
   let offersCut = false;
   let regular: ChainOutcome | undefined;
   if (plan.offers) {
-    const key = offerKey(chain, market, options.known?.flyer);
-    const known = options.offerCache?.get(key);
+    const keys = chain.large ? largeKeys(chain, market, options.known) : [offerKey(chain, market)];
+    const known = keys.map((k) => options.offerCache?.get(k)).find((r) => !!r);
     if (known) ({ outcome: offers, cut: offersCut } = known);
     else {
       options.onStep?.("offers");
@@ -144,7 +148,11 @@ export async function runStore(
       const extras = extrasOf(chain, get, mark, options);
       offers = await attempt(get, () => chain.fetchOffers(market, budget, today, extras));
       offersCut = mark.cut;
-      options.offerCache?.set(key, { outcome: offers, cut: offersCut });
+      // What is cached under the region alone must fit every store of it: not "unchanged" and not "read before" (those depend on the store's note).
+      const shared = !offers.same && !(offers.status === "partial" && offers.products.length === 0 && !offersCut);
+      keys.forEach((k, i) => {
+        if (i === keys.length - 1 || shared) options.offerCache?.set(k, { outcome: offers!, cut: offersCut });
+      });
     }
   }
   const fetchRegular = chain.fetchRegular?.bind(chain);

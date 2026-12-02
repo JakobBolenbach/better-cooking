@@ -261,6 +261,8 @@ export function mergeRun(before: string, run: StoreRun): Merged {
         ? { preview: h.preview }
         : {}),
     ...(offers?.docId ? { flyer: offers.docId } : !offers && h.flyer ? { flyer: h.flyer } : {}),
+    // A document that was downloaded and read is remembered also when the run failed or the rows were not accepted (the next tap does not load it again).
+    ...(run.offers?.tried ? { tried: run.offers.tried } : h.tried ? { tried: h.tried } : {}),
     ...(offers && !kept && offers.dropped !== undefined
       ? { dropped: Math.min(offers.dropped, 9999) }
       : h.dropped !== undefined && (!offers || kept)

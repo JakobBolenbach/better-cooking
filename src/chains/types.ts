@@ -145,6 +145,8 @@ export interface ChainOutcome {
   docId?: string;
   /** Offers: rows of the document that were read but not kept, because their layout or price could not be trusted (Lidl); shown in the run's line and written to the note's `dropped`. */
   dropped?: number;
+  /** Offers: the document that was downloaded and read in this run as "id@parser" (Lidl), also when nothing of it was kept; the note remembers it (`tried`) so that a flyer that was read and discarded is not downloaded again by every tap. */
+  tried?: string;
   /** Offers: the document is the one the note holds already; nothing was downloaded, `products` is empty and the stored offers stay (their fetch time moves on). */
   same?: boolean;
 }
@@ -205,9 +207,16 @@ export interface TextItem {
 export type PdfReader = (data: ArrayBuffer) => Promise<TextItem[][]>;
 
 /** What a run gives a chain beyond `get`: for chains that read a big document. */
+/** What the note says about the chain's document: `flyer` (the id the offers were read from), `offers` (how many rows the note holds) and `tried` (the last document read, "id@parser"). */
+export interface KnownDocument {
+  flyer?: string;
+  offers?: number;
+  tried?: string;
+}
+
 export interface OfferExtras {
   /** `flyer` of the note that this run starts from: when the chain's current document has this id, nothing is downloaded. */
-  known?: { flyer?: string };
+  known?: KnownDocument;
   binary?: GetBinary;
   pdf?: PdfReader;
   /** Reports where a long read is: the download of the file, the reading of it. */

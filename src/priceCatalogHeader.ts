@@ -10,6 +10,7 @@ import {
   MAX_SOURCES,
   readDay,
   readFlyerId,
+  readTried,
   readParser,
   readResult,
   readMarket,
@@ -40,6 +41,8 @@ export interface CatalogHeader {
   attempt?: { day: string; result: FetchResult };
   /** The id of the document the offers were read from (Lidl: the flyer's slug); an unchanged one is not read again. */
   flyer?: string;
+  /** The last document that was downloaded and read, "id@parser", also when nothing of it was kept (Lidl): it is not downloaded again for the same parser. */
+  tried?: string;
   /** How many rows of that document were read but not kept (Lidl's flyer: unclear layout, no unit price check). */
   dropped?: number;
   /** The row count the "30 percent" rule compares with. */
@@ -169,6 +172,7 @@ export function readHeader(fm: Fm): Parsed | null {
     ...optional("preview", opt("preview", readRange)),
     ...(day && result ? { attempt: { day, result } } : {}),
     ...optional("flyer", opt("flyer", readFlyerId)),
+    ...optional("tried", opt("tried", readTried)),
     ...optional("dropped", opt("dropped", readCount)),
     ...optional("baseline", opt("baseline", readCount)),
     sources: list("sources", (s) => readSource(unquote(s) ?? ""), MAX_SOURCES),
@@ -200,6 +204,7 @@ export function headerLines(h: CatalogHeader, counts: { offers: number; regular:
     add("result", h.attempt.result);
   }
   add("flyer", h.flyer && readFlyerId(h.flyer));
+  add("tried", h.tried && readTried(h.tried));
   add(
     "dropped",
     h.dropped !== undefined && Number.isInteger(h.dropped) && h.dropped >= 0 && h.dropped <= 9999

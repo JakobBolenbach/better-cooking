@@ -17,6 +17,8 @@ const SLUG5 = "aktionsprospekt-30-11-2026-05-12-2026-reg005";
 const SLUG0 = "aktionsprospekt-30-11-2026-05-12-2026-nat001";
 const MARKET: Market = { chain: "lidl", id: "DE90001", label: "Lidl, Beispielstr. 20, 78224 Singen", region: "5" };
 const TODAY = "2026-12-02";
+/** What a note says that holds this week's flyer, read by this parser, with 100 offers. */
+const HELD = { flyer: SLUG5, tried: `${SLUG5}@lidl@1`, offers: 100 };
 
 const flyerPath = (slug: string, region: string) =>
   `/v4/flyer?flyer_identifier=${slug}${region === "0" ? "" : `&region_id=${region}`}&client=lidl`;
@@ -53,6 +55,7 @@ describe("fetchLidlOffers", () => {
     const out = await fetchLidlOffers(MARKET, s.fake.get, TODAY, s.extras);
     expect(out.status).toBe("ok");
     expect(out.docId).toBe(SLUG5);
+    expect(out.tried).toBe(HELD.tried);
     expect(out.week).toEqual({ from: "2026-11-30", until: "2026-12-05" });
     expect(out.products.map((p) => p.title).sort()).toEqual([
       "Beispiel Lauchzwiebeln",
@@ -69,7 +72,7 @@ describe("fetchLidlOffers", () => {
 
   it("downloads nothing when the flyer's id is the one the note holds (once per region and week)", async () => {
     const s = setup();
-    const out = await fetchLidlOffers(MARKET, s.fake.get, TODAY, { ...s.extras, known: { flyer: SLUG5 } });
+    const out = await fetchLidlOffers(MARKET, s.fake.get, TODAY, { ...s.extras, known: HELD });
     expect(out).toMatchObject({
       status: "ok",
       same: true,
@@ -86,6 +89,43 @@ describe("fetchLidlOffers", () => {
     const out = await fetchLidlOffers(MARKET, s.fake.get, TODAY, { ...s.extras, known: { flyer: "last-week" } });
     expect(out.same).toBeUndefined();
     expect(s.downloads).toHaveLength(1);
+  });
+
+  it("reads again when the note's flyer came from another parser version, or the note holds no offers of it", async () => {
+    const old = setup();
+    await fetchLidlOffers(MARKET, old.fake.get, TODAY, { ...old.extras, known: { ...HELD, tried: `${SLUG5}@lidl@0` } });
+    expect(old.downloads).toHaveLength(1);
+    const empty = setup();
+    const out = await fetchLidlOffers(MARKET, empty.fake.get, TODAY, {
+      ...empty.extras,
+      known: { ...HELD, offers: 0 },
+    });
+    expect(empty.downloads).toHaveLength(1);
+    expect(out.same).toBeUndefined();
+  });
+
+  it("remembers a flyer that was read and not accepted, and does not download it again unless the note holds it", async () => {
+    const empty = setup({ read: async () => [[]] });
+    const first = await fetchLidlOffers(MARKET, empty.fake.get, TODAY, empty.extras);
+    expect(first).toMatchObject({ status: "changed", tried: HELD.tried });
+    const broken = setup({ read: async () => Promise.reject(new Error("bad pdf")) });
+    expect(await fetchLidlOffers(MARKET, broken.fake.get, TODAY, broken.extras)).toMatchObject({ tried: HELD.tried });
+    // the next tap: the note says "tried" and has no such flyer: nothing is downloaded and the user is told how to read it anew
+    const again = setup();
+    const out = await fetchLidlOffers(MARKET, again.fake.get, TODAY, {
+      ...again.extras,
+      known: { tried: HELD.tried, offers: 0 },
+    });
+    expect(again.downloads).toEqual([]);
+    expect(out).toMatchObject({ status: "partial", products: [] });
+    expect(out.note).toContain("fetch again");
+    // another parser version tries again, and so does a forced fetch (it passes no `known`)
+    const next = setup();
+    await fetchLidlOffers(MARKET, next.fake.get, TODAY, { ...next.extras, known: { tried: `${SLUG5}@lidl@0` } });
+    expect(next.downloads).toHaveLength(1);
+    const forced = setup();
+    await fetchLidlOffers(MARKET, forced.fake.get, TODAY, { ...forced.extras, known: {} });
+    expect(forced.downloads).toHaveLength(1);
   });
 
   it("takes the national flyer for a store without an offer region, and says so when the region has no flyer", async () => {

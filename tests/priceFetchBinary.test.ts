@@ -158,7 +158,9 @@ describe("the binary path", () => {
   it("does not keep the body after the answer: the queue holds the end of a request, not its value", async () => {
     const s = setup(() => bin(64));
     let data: ArrayBuffer | undefined = (await s.binary()(URL1)).data;
-    const ref = new WeakRef(data);
+    const WeakRefOf = (globalThis as unknown as { WeakRef: new (o: object) => { deref(): object | undefined } })
+      .WeakRef;
+    const ref = new WeakRefOf(data);
     data = undefined;
     for (let i = 0; i < 20 && ref.deref(); i++) {
       await new Promise((r) => setTimeout(r, 0));
