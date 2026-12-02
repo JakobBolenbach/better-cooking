@@ -1,7 +1,8 @@
 // List names of recipe lines (issue #238, round "buy names"): a tail after a comma or in brackets that is no kind of the ingredient
 // (where it comes from, an alternative, an example, a ratio) does not become part of the name. Rules in docs/shopping-identity.md.
 import { describe, expect, it } from "vitest";
-import { alternativesOf, ingredientKey, sameIngredient } from "../src/ingredientKey";
+import { ingredientKey, sameIngredient } from "../src/ingredientKey";
+import { alternativesOf } from "../src/ingredientTail";
 import { itemFromLine, itemLine, merge, readItemLine } from "../src/shopping";
 import { shopItemsFromList } from "../src/shopPlanItems";
 

@@ -5,7 +5,8 @@
 //   Words that make another product (getrocknet, geschält, TK, crushed, sliced, ...) stay required.
 // - An alternative ("..., ersatzweise normale Walnusskerne", "Butter oder Margarine") is another name to try, after the main one.
 // Pure, tested in tests/buyName.test.ts. Used by prepareItem (src/productMatch.ts), wantedOf (src/fetchPlan.ts) and the chains' searches.
-import { alternativesOf, ingredientKeyUncached, plainName, withoutMarker } from "./ingredientKey";
+import { ingredientKeyUncached, plainName } from "./ingredientKey";
+import { alternativesOf, withoutMarker } from "./ingredientTail";
 import { ADVERB_WORDS, GROUND_WORDS, KITCHEN_WORDS, tail } from "./ingredientWords";
 
 /** One word as the matcher writes it: key form, endings cut. */

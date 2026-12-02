@@ -24,24 +24,20 @@
 
 import { aisleOf, type AisleId } from "./aisles";
 import { isOptionalStem, optionalBonus } from "./buyName";
-import { ingredientKey, ingredientKeyUncached } from "./ingredientKey";
+import { ingredientKey } from "./ingredientKey";
 import { normalize, SORTS, tail } from "./ingredientWords";
 import { baseUnit } from "./units";
 import {
   CAPS_KEEP,
-  DIFFERENT_PARTS,
   FLAVOUR_WORDS,
-  KIND_STEMS,
   KIND_WORDS,
   MARKETING_WORDS,
   MATCH_SORTS,
   NEUTRAL_WORDS,
-  NON_FOOD_PARTS,
-  PROCESSED_PREFIXES,
-  PROCESSED_WORDS,
   SHORT_SORTS,
   SIZE_WORDS,
 } from "./productMatchWords";
+import { aisleFits, canon, rejected, rejectedBeginning, DIFFERENT, NON_FOOD, STEMS } from "./productGuards";
 import { countUnit, parseAmount } from "./shopAmount";
 import { foldName } from "./shopPrices";
 
@@ -82,38 +78,16 @@ const PIECE_BONUS = 3;
 /** A product that has a preparation word of the item ("gemahlen") scores a little higher; it never makes up for a missing word. */
 const OPTIONAL_BONUS = 4;
 
-/** The words of a catalog are thousands of different ones: they get a memo of their own, the shared ingredientKey cache stays for the list. */
-const CANON = new Map<string, string>();
-const CANON_MAX = 20000;
-
-/** One word as ingredientKey writes it (synonyms, plurals), endings cut; "" for a word the key drops as noise. */
-const canon = (w: string): string => {
-  let out = CANON.get(w);
-  if (out === undefined) {
-    out = tail(ingredientKeyUncached(w).replace(/\s+/g, ""));
-    if (CANON.size >= CANON_MAX) CANON.clear();
-    CANON.set(w, out);
-  }
-  return out;
-};
-
 const wordSet = (list: readonly string[]): Set<string> => new Set(list.map((w) => normalize(w)));
 const SIZE = wordSet(SIZE_WORDS);
 const MARKETING = wordSet([...MARKETING_WORDS, ...NEUTRAL_WORDS]);
 const FLAVOUR = wordSet(FLAVOUR_WORDS);
-const processedKey = (w: string): string => canon(w) || tail(normalize(w));
-const PROCESSED = new Set(PROCESSED_WORDS.map(processedKey));
-const FROZEN = new Set(["tk", "tiefgekuhlt", "gefroren", "frozen"].map(processedKey));
-const PREFIXES = PROCESSED_PREFIXES.map(normalize);
-const STEMS = KIND_STEMS.map(normalize);
-const DIFFERENT = DIFFERENT_PARTS.map(normalize);
 const SHORT = SHORT_SORTS.map(([head, firsts]) => ({ head: tail(ingredientKey(head)), firsts: firsts.map(normalize) }));
 /** Items whose compounds are a positive list: only "Weizenmehl" is "Mehl", never "Dinkelmehl", "Paniermehl" or "Traubenzucker". */
 const SORT_HEADS = [...SORTS, ...MATCH_SORTS].map(([head, firsts]) => ({
   head: tail(ingredientKey(head)),
   firsts: firsts.map(normalize),
 }));
-const NON_FOOD = NON_FOOD_PARTS.map(normalize);
 const KINDS = new Set(KIND_WORDS.map((w) => tail(ingredientKey(w) || normalize(w))));
 /** A kind word as a product writes it ("rote", "Roter", "Weißes": the key form or with the ending of a declined adjective). */
 const isKind = (key: string): boolean => KINDS.has(key) || (/(er|es|em)$/.test(key) && KINDS.has(key.slice(0, -2)));
@@ -245,49 +219,6 @@ function freeBefore(item: PreparedItem, p: PreparedProduct, w: string, at: numbe
   const before = p.words[at - 1];
   if (!before || item.words.includes(before.key) || isKind(before.key)) return true;
   return prefixAllowed(w, before.raw);
-}
-
-/** Is the item's own word the processed form / kind / prefix: the item has a word that starts with or ends with it. */
-const itemHas = (item: PreparedItem, part: string, how: "start" | "end"): boolean =>
-  item.words.some((w) => (how === "start" ? w.startsWith(part) : w.endsWith(part)));
-
-/** Does a guard reject the product: a processed form the item does not have, or numbers the title lacks (for any word of the title). */
-function rejected(item: PreparedItem, p: PreparedProduct): boolean {
-  if (p.nonFood && !item.words.some((w) => NON_FOOD.some((x) => w.includes(x)))) return true;
-  for (const { key } of p.words) {
-    const exempt =
-      (FROZEN.has(key) && item.aisle === "frozen") ||
-      [...item.words, ...item.optional].some((w) => w.startsWith(key) || w.endsWith(key));
-    if (PROCESSED.has(key) && !exempt) return true;
-  }
-  return !item.numbers.every((n) => p.numbers.includes(n));
-}
-
-/**
- * Does the beginning of a word that met the item change the product ("Röstzwiebeln", "Hafermilch"): only the words in `used` count, so
- * a free adjective ("backstark", "zum Backen") does not reject "Weizenmehl". A word that is a prefix on its own ("Trocken Hefe") does.
- */
-function rejectedBeginning(item: PreparedItem, p: PreparedProduct, used: Set<number>): boolean {
-  return p.words.some(({ raw, key }, n) => {
-    if (item.words.includes(key)) return false;
-    const taken = used.has(n);
-    return (
-      PREFIXES.some((x) => (taken ? raw.startsWith(x) : raw === x) && !itemHas(item, tail(x), "start")) ||
-      (taken && STEMS.some((x) => raw.startsWith(x) && raw.length > x.length && !itemHas(item, tail(x), "start")))
-    );
-  });
-}
-
-/**
- * The aisle guard: the title's whole aisle is the item's, or one of them is "other". A foreign aisle of the title passes only when it
- * comes from flavour words alone (`FLAVOUR_WORDS`: "Tomatensauce Basilikum" reads as produce, without the herb it is cans). A product
- * word that moves the title ("Milch Schokolade", "Erdbeer Joghurt", "Tomaten Dose") makes another product and is rejected.
- */
-function aisleFits(item: PreparedItem, p: PreparedProduct): boolean {
-  if (item.aisle === "other" || p.aisle === "other" || p.aisle === item.aisle) return true;
-  // Yeast sits in two aisles ("Hefe" dry, "Frischhefe" and the cube dairy) and the key joins them.
-  if (item.words.includes("hef") && [item.aisle, p.aisle].every((a) => a === "dry" || a === "dairy")) return true;
-  return p.core === "other" || p.core === item.aisle;
 }
 
 /** The cost of meeting each item word, or null when one is not met: 0 for an equal word, a bit for a compound; `used` are the product words taken. */

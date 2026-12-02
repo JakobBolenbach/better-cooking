@@ -10,7 +10,8 @@ import { isEquipment } from "./cooking";
 import { indentOf } from "./hanging";
 import { isWater } from "./water";
 import { isContainer, sameSize, sizeOf, splitWithSize } from "./containerSize";
-import { alternativesOf, kindsOf, nameRank, pluralName, plainName, sameIngredient } from "./ingredientKey";
+import { kindsOf, nameRank, pluralName, plainName, sameIngredient } from "./ingredientKey";
+import { alternativesOf } from "./ingredientTail";
 import type { IngredientGroup } from "./types";
 
 export interface Item {

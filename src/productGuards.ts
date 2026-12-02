@@ -1,0 +1,71 @@
+// The guards of the product match (src/productMatch.ts): processed forms, beginnings that change the product, non-food titles and the
+// aisle. Pure; tested through tests/productMatch.test.ts.
+import { ingredientKeyUncached } from "./ingredientKey";
+import { normalize, tail } from "./ingredientWords";
+import { DIFFERENT_PARTS, KIND_STEMS, NON_FOOD_PARTS, PROCESSED_PREFIXES, PROCESSED_WORDS } from "./productMatchWords";
+import type { PreparedItem, PreparedProduct } from "./productMatch";
+
+/** The words of a catalog are thousands of different ones: they get a memo of their own, the shared ingredientKey cache stays for the list. */
+const CANON = new Map<string, string>();
+const CANON_MAX = 20000;
+
+/** One word as ingredientKey writes it (synonyms, plurals), endings cut; "" for a word the key drops as noise. */
+export const canon = (w: string): string => {
+  let out = CANON.get(w);
+  if (out === undefined) {
+    out = tail(ingredientKeyUncached(w).replace(/\s+/g, ""));
+    if (CANON.size >= CANON_MAX) CANON.clear();
+    CANON.set(w, out);
+  }
+  return out;
+};
+
+const processedKey = (w: string): string => canon(w) || tail(normalize(w));
+const PROCESSED = new Set(PROCESSED_WORDS.map(processedKey));
+const FROZEN = new Set(["tk", "tiefgekuhlt", "gefroren", "frozen"].map(processedKey));
+const PREFIXES = PROCESSED_PREFIXES.map(normalize);
+export const STEMS = KIND_STEMS.map(normalize);
+export const DIFFERENT = DIFFERENT_PARTS.map(normalize);
+export const NON_FOOD = NON_FOOD_PARTS.map(normalize);
+/** Is the item's own word the processed form / kind / prefix: the item has a word that starts with or ends with it. */
+const itemHas = (item: PreparedItem, part: string, how: "start" | "end"): boolean =>
+  item.words.some((w) => (how === "start" ? w.startsWith(part) : w.endsWith(part)));
+
+/** Does a guard reject the product: a processed form the item does not have, or numbers the title lacks (for any word of the title). */
+export function rejected(item: PreparedItem, p: PreparedProduct): boolean {
+  if (p.nonFood && !item.words.some((w) => NON_FOOD.some((x) => w.includes(x)))) return true;
+  for (const { key } of p.words) {
+    const exempt =
+      (FROZEN.has(key) && item.aisle === "frozen") ||
+      [...item.words, ...item.optional].some((w) => w.startsWith(key) || w.endsWith(key));
+    if (PROCESSED.has(key) && !exempt) return true;
+  }
+  return !item.numbers.every((n) => p.numbers.includes(n));
+}
+
+/**
+ * Does the beginning of a word that met the item change the product ("Röstzwiebeln", "Hafermilch"): only the words in `used` count, so
+ * a free adjective ("backstark", "zum Backen") does not reject "Weizenmehl". A word that is a prefix on its own ("Trocken Hefe") does.
+ */
+export function rejectedBeginning(item: PreparedItem, p: PreparedProduct, used: Set<number>): boolean {
+  return p.words.some(({ raw, key }, n) => {
+    if (item.words.includes(key)) return false;
+    const taken = used.has(n);
+    return (
+      PREFIXES.some((x) => (taken ? raw.startsWith(x) : raw === x) && !itemHas(item, tail(x), "start")) ||
+      (taken && STEMS.some((x) => raw.startsWith(x) && raw.length > x.length && !itemHas(item, tail(x), "start")))
+    );
+  });
+}
+
+/**
+ * The aisle guard: the title's whole aisle is the item's, or one of them is "other". A foreign aisle of the title passes only when it
+ * comes from flavour words alone (`FLAVOUR_WORDS`: "Tomatensauce Basilikum" reads as produce, without the herb it is cans). A product
+ * word that moves the title ("Milch Schokolade", "Erdbeer Joghurt", "Tomaten Dose") makes another product and is rejected.
+ */
+export function aisleFits(item: PreparedItem, p: PreparedProduct): boolean {
+  if (item.aisle === "other" || p.aisle === "other" || p.aisle === item.aisle) return true;
+  // Yeast sits in two aisles ("Hefe" dry, "Frischhefe" and the cube dairy) and the key joins them.
+  if (item.words.includes("hef") && [item.aisle, p.aisle].every((a) => a === "dry" || a === "dairy")) return true;
+  return p.core === "other" || p.core === item.aisle;
+}
