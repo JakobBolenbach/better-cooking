@@ -17,6 +17,19 @@
 //   numbers and dates that pass `plausiblePrice` and `isoDay`, and build addresses only from fixed paths of the chain's own host.
 //   `defuse` and escaping of pipes happen when a note is written, not here, but nothing a parser returns may carry markup or line breaks.
 // - Facts only: no images, no image addresses, no descriptions.
+// - No placeholder prices: a row has `price`, `appPrice` or both, and a number is only ever one that passed `plausiblePrice` (above 0).
+//   A chain that shows only an app price returns `appPrice` and no `price`; a row with neither is dropped (and counts as implausible).
+//   The writer and the plan never read a missing `price` as 0.
+// - The outcome says which rows were read, not how they link to list items. The writer stores no item-to-product map: it writes each
+//   `regular` row with its `page`. On the next run the caller derives `WantedItem.pages` for an item from the stored regular rows whose
+//   product passes `productMatch` for the item (at most `PAGES_PER_ITEM`, they count toward that limit). A chain reads these pages first
+//   and searches only when none of them gave a price. A page that fits an item but showed an offer price gives no row and is searched
+//   again next time.
+// - How `ChainStatus` maps to the results of the ADR ("When", "Per-store state", "Errors"): `ok` is ok; `blocked`, `changed` and `offline`
+//   are the results of the same name (rows: none); `error` is a bug (rows: none); `partial` is ok with a gap that the user can retry
+//   (a limit, a cancel, a timeout or lost connection on one product page, the unreadable preview of next week) and is stored like ok. A
+//   refusal anywhere in a run, the preview included, is `blocked`, never `partial`: the caller pauses the store for 7 days and
+//   fetches nothing automatically until then. After a refusal `get` throws `blocked` for every later request to that host in the run.
 // - Prices are euros as numbers, dates are ISO days ("2026-12-01"), `today` is the device's day, passed in so a parser stays pure.
 
 /** The chains the plugin knows. The id is what the Stores note and the prices note store (`Chain`, front matter `chain`). */
@@ -32,9 +45,9 @@ export interface FetchedProduct {
   /** The product name as shown, without brand where the chain gives the brand separately. Plain text, at most 120 characters. */
   title: string;
   brand?: string;
-  /** Euros. The price a customer pays without a card or app; for an app-only offer the app price goes into `appPrice` and `price` is 0 only if the chain shows none. */
-  price: number;
-  /** Price that needs the retailer's app or card (Penny app, Kaufland Card), when the chain shows both. */
+  /** Euros, above 0. The price a customer pays without a card or app; absent when the chain shows only an app or card price (then `appPrice` is set). Never 0. */
+  price?: number;
+  /** Price that needs the retailer's app or card (Penny app, Kaufland Card), when the chain shows one. A row has `price` or `appPrice` or both. */
   appPrice?: number;
   /** The pack as the page writes it ("500-g-Packung", "je 1,5-kg-Netz"); read later by `packAmount` (src/packText.ts). */
   sizeText?: string;
@@ -79,8 +92,8 @@ export interface WantedItem {
   name: string;
   /** The unit of the need ("g", "ml", "Stück"); only used to prefer products of a fitting kind. */
   unit?: string;
-  /** The product page stored from an earlier fetch: read it directly, no search. */
-  page?: string;
+  /** Product pages stored from earlier fetches (paths, at most `PAGES_PER_ITEM`): read them directly, search only if none gave a price. */
+  pages?: string[];
 }
 
 /** What a run of one chain ended with. */
@@ -101,8 +114,8 @@ export type ChainStatus =
 export interface ChainOutcome {
   status: ChainStatus;
   /**
-   * The rows to write. One rule for every chain and for the caller (PR 6): `products`, `misses`, `items` and `pages` are filled only for `ok` and
-   * `partial` (a limit or a cancel; `partial` rows are valid, the missing part is in `note`). `blocked`, `changed`, `offline` and `error`
+   * The rows to write. One rule for every chain and for the caller (PR 6): `products` and `misses` are filled only for `ok` and
+   * `partial` (a limit, a cancel, a timeout on a product page; `partial` rows are valid, the missing part is in `note`). `blocked`, `changed`, `offline` and `error`
    * carry no rows, even if some were read before: nothing is written for them (ADR "Errors"). `failedOutcome` returns them empty.
    */
   products: FetchedProduct[];
@@ -114,18 +127,6 @@ export interface ChainOutcome {
   week?: { from: string; until: string };
   /** Regular prices: keys of the `WantedItem`s for which no product was found (remembered as misses for 30 days). */
   misses?: string[];
-  /**
-   * Regular prices: item key to the ids of the `regular` products that fit the item (best first). One product appears once in
-   * `products` however many items it fits; this map is the only link between items and products.
-   */
-  items?: Record<string, string[]>;
-  /**
-   * Regular prices: item key to the product page of a product that fits the item but showed an offer price today, so it gave no
-   * `regular` row; the caller may remember the page so that the next fetch reads it without a search.
-   */
-  pages?: Record<string, string>;
-  /** How many response bytes were read, as `get` counted them (the byte budget). */
-  bytes?: number;
 }
 
 /** What `get` hands back: the answer of an accepted request. */

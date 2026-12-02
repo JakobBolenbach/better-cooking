@@ -6,11 +6,12 @@
 //   is checked before each request: when it is spent the run stops with what it has (`limit`). A response cannot be aborted, so the last one
 //   may push the total over the budget by up to the size cap: the budget is a target, not a ceiling;
 // - timeout 30 s and size cap 8 MB per response: a response over the cap is discarded; a timeout or a cancel ends the run (after a timeout
-//   every further `get` throws `timeout`, so no second request runs next to the one still in flight; a cancel stops waiting at once), the
+//   every further `get` throws `timeout`, after a refusal every further `get` to that host throws `blocked`, so no second request runs next to the one still in flight; a cancel stops waiting at once), the
 //   request in flight may still finish in the background (requestUrl can neither abort nor stream);
 // - one `createPriceGet` per chain and run: `budget(bytes)` gives a second `get` with its own byte budget (offers 6 MB, regular prices
 //   12 MB) that shares the queue, the pause per host, the request limits and the cancel;
-// - Obsidian's default User-Agent and no other header, no cookie sent by us, redirects as `requestUrl` follows them (not visible here);
+// - Obsidian's default User-Agent and no other header, no cookie sent by us, redirects as `requestUrl` follows them: a redirect to another host is NOT checked against the allowlist and its final address is not visible here
+//   (the response object has no URL);
 // - a refusal (401, 403, 429, 503, a challenge page) is `blocked` and never retried with other headers, cookies or addresses.
 // `get` resolves for 2xx, 404 and 410 and throws `FetchFailure` otherwise (src/chains/types.ts). The transport and the clock are injectable
 // for tests. Tests: tests/priceFetch.test.ts.
@@ -141,6 +142,7 @@ export function createPriceGet(
   const lastDone = new Map<string, number>();
   let cancelled = false;
   let timedOut = false;
+  const blockedHosts = new Set<string>();
   let queue: Promise<unknown> = Promise.resolve();
   let cancelNow = (): void => undefined;
   const cancelSignal = new Promise<void>((resolve) => {
@@ -170,6 +172,8 @@ export function createPriceGet(
   ): Promise<FetchResponse> {
     ended(address);
     const url = checkAddress(address, config.hosts);
+    // A host that refused once is not asked again in this run, whatever the address (ADR: a refusal is never retried).
+    if (blockedHosts.has(url.hostname)) return fail("blocked", "the host refused an earlier request", address);
     if (stats.requests >= limits.maxRequests) return fail("limit", "request limit", address);
     if (options.product && stats.productPages >= limits.maxProductPages)
       return fail("limit", "product page limit", address);
@@ -198,7 +202,10 @@ export function createPriceGet(
     ended(address);
     if (res.bytes > limits.maxResponseBytes) throw new FetchFailure("tooLarge", "response over the size cap", address);
     const failed = classifyResponse(res);
-    if (failed) throw new FetchFailure(failed, `answer ${res.status}`, address);
+    if (failed) {
+      if (failed === "blocked") blockedHosts.add(url.hostname);
+      throw new FetchFailure(failed, `answer ${res.status}`, address);
+    }
     return res;
   }
 

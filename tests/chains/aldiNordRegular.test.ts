@@ -172,7 +172,6 @@ describe("fetchAldiRegular", () => {
       ["12", "/produkt/gemuesezwiebeln-12.html", "regular"],
       ["21", "/produkt/butter-21.html", "regular"],
     ]);
-    expect(out.items).toEqual({ gemüsezwiebeln: ["12"], butter: ["21"] });
     expect(calls[0].url).toBe(`https://www.aldi-nord.de${SITEMAP_PATH}`);
     expect(calls[0].options?.product).toBeUndefined();
     expect(calls.slice(1).every((c) => c.options?.product === true)).toBe(true);
@@ -211,18 +210,17 @@ describe("fetchAldiRegular", () => {
     const { get, calls } = fakeGet({
       "/produkt/butter-21.html": page("21", "Butter", 2.29, { unit: "250-g-Packung" }),
     });
-    const out = await fetchAldiRegular([item("Butter", { page: "/produkt/butter-21.html" })], get, TODAY);
+    const out = await fetchAldiRegular([item("Butter", { pages: ["/produkt/butter-21.html"] })], get, TODAY);
     expect(calls.map((c) => c.url)).toEqual(["https://www.aldi-nord.de/produkt/butter-21.html"]);
     expect(out.products).toMatchObject([{ id: "21", price: 2.29 }]);
-    expect(out.items).toEqual({ butter: ["21"] });
   });
 
   it("falls back to the search when a stored page is gone, and ignores a stored page that is not a product path", async () => {
     const { get, calls } = fakeGet({ [SITEMAP_PATH]: SITE, "/produkt/butter-21.html": page("21", "Butter", 2.19) });
     const out = await fetchAldiRegular(
       [
-        item("Butter", { page: "/produkt/old-99.html" }),
-        item("Butter", { key: "b2", page: "https://evil.example/produkt/x-1.html" }),
+        item("Butter", { pages: ["/produkt/old-99.html"] }),
+        item("Butter", { key: "b2", pages: ["https://evil.example/produkt/x-1.html"] }),
       ],
       get,
       TODAY,
@@ -230,7 +228,6 @@ describe("fetchAldiRegular", () => {
     expect(calls.every((c) => c.url.startsWith("https://www.aldi-nord.de/"))).toBe(true);
     expect(calls.filter((c) => c.url.endsWith(SITEMAP_PATH))).toHaveLength(1);
     expect(out.products.map((p) => p.id)).toEqual(["21"]);
-    expect(out.items).toEqual({ butter: ["21"], b2: ["21"] });
   });
 
   it("does not take a page whose product no longer fits the item (slug and page differ)", async () => {
@@ -250,7 +247,6 @@ describe("fetchAldiRegular", () => {
     const out = await fetchAldiRegular([item("Butter")], get, TODAY);
     expect(out.products).toEqual([]);
     expect(out.misses).toEqual([]);
-    expect(out.pages).toEqual({ butter: "/produkt/butter-21.html" });
     expect(out.note).toMatch(/offer price/);
   });
 
@@ -260,7 +256,6 @@ describe("fetchAldiRegular", () => {
     expect(calls.filter((c) => c.url.endsWith("/produkt/butter-21.html"))).toHaveLength(1);
     const ids = out.products.map((p) => p.id);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(out.items).toEqual({ butter: ["21"], butter2: ["21"] });
   });
 
   it("stops with what it has when the limit is reached", async () => {

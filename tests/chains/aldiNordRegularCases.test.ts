@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fetchAldiRegular, SITEMAP_PATH } from "../../src/chains/aldiNordRegular";
+import { fetchAldiRegular, PAGES_PER_ITEM, SITEMAP_PATH } from "../../src/chains/aldiNordRegular";
 import { FetchFailure, type WantedItem } from "../../src/chains/types";
 import { productPage, sitemap } from "./aldiNordFixtures";
 import { fakeGet } from "./fakeGet";
@@ -28,23 +28,42 @@ describe("fetchAldiRegular, pages that do not fit or cannot be read", () => {
     const out = await fetchAldiRegular([item("Zwiebeln")], get, TODAY);
     expect(out.status).toBe("ok");
     expect(out.misses).toEqual(["zwiebeln"]);
-    expect(out.pages).toEqual({});
     expect(out.note).toBeUndefined();
   });
 
-  it("returns the page of an offer that fits, so the next run needs no sitemap", async () => {
-    const { get, calls } = fakeGet({
+  it("gives no row and no miss for a page of an offer that fits the item, and searches again next time", async () => {
+    const { get } = fakeGet({
       [SITEMAP_PATH]: SITE,
       "/produkt/butter-21.html": productPage({ id: "21", name: "Butter", price: 1.99, promo: OFFER }),
     });
     const out = await fetchAldiRegular([item("Butter")], get, TODAY);
-    expect(out.pages).toEqual({ butter: "/produkt/butter-21.html" });
+    expect(out.products).toEqual([]);
     expect(out.misses).toEqual([]);
-    const again = fakeGet({ "/produkt/butter-21.html": productPage({ id: "21", name: "Butter", price: 2.39 }) });
-    const next = await fetchAldiRegular([item("Butter", { page: out.pages?.butter })], again.get, TODAY);
-    expect(again.calls).toHaveLength(1);
-    expect(calls.length).toBeGreaterThan(1);
-    expect(next.products).toMatchObject([{ id: "21", price: 2.39 }]);
+    expect(out).not.toHaveProperty("pages");
+  });
+
+  it("reads the stored pages of an item first, counts them toward three, and searches only when none gave a price", async () => {
+    const table: Record<string, string> = { [SITEMAP_PATH]: SITE };
+    for (const [id, slug] of [
+      ["21", "butter"],
+      ["22", "bio-butter"],
+      ["23", "irische-butter"],
+      ["24", "kraeuterbutter"],
+    ])
+      table[`/produkt/${slug}-${id}.html`] = productPage({ id, name: slug.replace(/-/g, " "), price: 2 });
+    // Two stored pages: one is gone (no data), one still fits. No search, because one stored page gave a price.
+    const first = fakeGet({ ...table, "/produkt/bio-butter-22.html": "<html></html>" });
+    const out = await fetchAldiRegular(
+      [item("Butter", { pages: ["/produkt/butter-21.html", "/produkt/bio-butter-22.html"] })],
+      first.get,
+      TODAY,
+    );
+    expect(first.calls.some((c) => c.url.endsWith(SITEMAP_PATH))).toBe(false);
+    expect(out.products.map((p) => p.id)).toEqual(["21"]);
+    // Three stored pages that no longer fit: the search adds none (0 left), so at most three pages are read.
+    const gone = fakeGet({ ...table, "/produkt/butter-21.html": productPage({ id: "21", name: "Paprika", price: 2 }) });
+    await fetchAldiRegular([item("Butter", { pages: ["/produkt/butter-21.html"] })], gone.get, TODAY);
+    expect(gone.calls.filter((c) => c.options?.product).length).toBeLessThanOrEqual(PAGES_PER_ITEM);
   });
 
   it("says changed, writes no misses and stops early when pages load but have no product data", async () => {
@@ -78,10 +97,9 @@ describe("fetchAldiRegular, pages that do not fit or cannot be read", () => {
     expect(out.misses).toEqual(["butter"]);
   });
 
-  it("returns no rows for changed, offline and error, rows and misses only with partial", async () => {
+  it("returns no rows for blocked, changed and error", async () => {
     for (const [kind, status] of [
-      ["offline", "offline"],
-      ["timeout", "offline"],
+      ["blocked", "blocked"],
       ["refused", "error"],
     ] as const) {
       const { get } = fakeGet({
@@ -94,13 +112,27 @@ describe("fetchAldiRegular, pages that do not fit or cannot be read", () => {
       expect(out.products).toEqual([]);
       expect(out.misses).toBeUndefined();
     }
-    const { get } = fakeGet({
-      [SITEMAP_PATH]: SITE,
-      "/produkt/butter-21.html": productPage({ id: "21", name: "Butter", price: 2.19 }),
-      "/produkt/zwiebeln-rot-11.html": new FetchFailure("cancelled", "x"),
-    });
-    const part = await fetchAldiRegular([item("Butter"), item("Zwiebeln")], get, TODAY);
-    expect(part.status).toBe("partial");
-    expect(part.products).toHaveLength(1);
+  });
+
+  it("keeps the rows read so far when a product page times out, is offline or is too large, or on limit and cancel", async () => {
+    for (const kind of ["timeout", "offline", "tooLarge", "limit", "cancelled"] as const) {
+      const { get } = fakeGet({
+        [SITEMAP_PATH]: SITE,
+        "/produkt/butter-21.html": productPage({ id: "21", name: "Butter", price: 2.19 }),
+        "/produkt/zwiebeln-rot-11.html": new FetchFailure(kind, "x"),
+      });
+      const part = await fetchAldiRegular([item("Butter"), item("Zwiebeln")], get, TODAY);
+      expect(part.status).toBe("partial");
+      expect(part.products.map((p) => p.id)).toEqual(["21"]);
+    }
+  });
+
+  it("is offline without rows when nothing was read before the failure, or when the sitemap fails", async () => {
+    const first = fakeGet({ [SITEMAP_PATH]: SITE, "/produkt/butter-21.html": new FetchFailure("timeout", "x") });
+    expect((await fetchAldiRegular([item("Butter")], first.get, TODAY)).status).toBe("offline");
+    const map = fakeGet({ [SITEMAP_PATH]: new FetchFailure("offline", "x") });
+    const out = await fetchAldiRegular([item("Butter")], map.get, TODAY);
+    expect(out.status).toBe("offline");
+    expect(out.products).toEqual([]);
   });
 });

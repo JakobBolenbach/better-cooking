@@ -119,9 +119,10 @@ describe("summarizeRun", () => {
 
   it("says what went wrong for each status", () => {
     expect(entryText(entry("partial"), "en")).toMatch(/not everything was read/);
-    expect(entryText(entry("blocked", { keptDay: "30.11." }), "en")).toBe(
-      "Aldi Nord refused the request (the site blocks automated requests). Prices of 30.11. are kept.",
+    expect(entryText(entry("blocked", { keptDay: "2026-11-30" }), "en")).toBe(
+      "Aldi Nord refused the request (the site blocks automated requests). Prices of 30 Nov 2026 are kept.",
     );
+    expect(entryText(entry("blocked", { keptDay: "2026-11-30" }), "de")).toMatch(/30\.11\.2026/);
     expect(entryText(entry("blocked"), "de")).toMatch(/abgelehnt/);
     expect(entryText(entry("changed"), "en")).toBe("The page of Aldi Nord changed; Better Cooking needs an update.");
     expect(entryText(entry("offline"), "en")).toMatch(/no connection/);
