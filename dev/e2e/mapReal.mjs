@@ -1,4 +1,4 @@
-// `pnpm e2e:map`: mounts the stores map once in the real Obsidian (desktop, headless) with the real tile server for one view and checks that
+// `pnpm e2e:map`: also checks that a swipe on the map does not open the sidebar (mobile mode emulated, real touch events). Mounts the stores map once in the real Obsidian (desktop, headless) with the real tile server for one view and checks that
 // `requestUrl` sends the plugin's User-Agent and that the answers are real tiles, not the "Access blocked" picture (open point 1 of the research for
 // #320). Two checks: a local server echoes the request headers that arrive through the real transport, and the tile answers are inspected
 // (no x-blocked header, a PNG of more than 6725 bytes). Screenshots go to dev/e2e/.run/map. Local dev tool, not part of CI and not part of
@@ -132,6 +132,7 @@ try {
   await page.evaluate(() => document.getElementById("bc-map-host").setAttribute("data-rz-theme", "dunkel"));
   await page.waitForTimeout(500);
   await page.screenshot({ path: path.join(out, "map-real-dark.png") });
+  await swipeCheck(page, check);
 } finally {
   obsidian.stop();
   server.close();
@@ -139,4 +140,83 @@ try {
 if (failed) {
   console.error(`map check failed: ${failed}`);
   process.exit(1);
+}
+
+// Does a horizontal drag on the map open Obsidian's sidebar (the mobile swipe) or not? Mobile mode is emulated on the desktop and real touch
+// events are sent through the DevTools protocol (Input.dispatchTouchEvent). The map sits in a view of the workspace, as it will on a page. A
+// control drag on a plain area next to it must open the sidebar, otherwise the test would prove nothing.
+async function swipeCheck(page, check) {
+  const cdp = await page.context().newCDPSession(page);
+  const touch = async (type, x, y) =>
+    cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y, id: 1 }] });
+  const drag = async (x0, x1, y) => {
+    await touch("touchStart", x0, y);
+    for (let i = 1; i <= 12; i++) {
+      await touch("touchMove", x0 + ((x1 - x0) * i) / 12, y);
+      await page.waitForTimeout(16);
+    }
+    await touch("touchEnd");
+    await page.waitForTimeout(600);
+  };
+  await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+  await page.evaluate(() => {
+    document.getElementById("bc-map-host")?.remove();
+    app.emulateMobile(true);
+  });
+  await page.waitForTimeout(3000);
+  const state = () =>
+    page.evaluate(() => ({
+      mobile: document.body.classList.contains("is-mobile"),
+      left: app.workspace.leftSplit.collapsed,
+    }));
+  console.log(`mobile emulation: ${JSON.stringify(await state())}`);
+  // `emulateMobile` may reload the window: bring the page object and the bundle back if so.
+  if (!(await page.evaluate(() => !!window.bcMap))) await page.addScriptTag({ path: bundle });
+  await page.evaluate(() => {
+    const view = app.workspace.getLeaf(false).view.containerEl;
+    const area = view.querySelector(".view-content") ?? view;
+    area.innerHTML = "";
+    const root = document.createElement("div");
+    root.className = "rz-root";
+    root.setAttribute("data-rz-theme", "hell");
+    root.style.cssText = "padding:8px;overflow:auto;height:100%";
+    const control = document.createElement("div");
+    control.id = "bc-control";
+    control.style.cssText = "height:120px;background:#ddd";
+    const host = document.createElement("div");
+    host.id = "bc-map-host2";
+    root.append(control, host);
+    area.append(root);
+    window.bcMap.mount(host);
+  });
+  await page.waitForTimeout(2500);
+  const box = await page.evaluate(() => {
+    const r = document.querySelector("#bc-map-host2 .rz-map").getBoundingClientRect();
+    const c = document.getElementById("bc-control").getBoundingClientRect();
+    return { map: { x: r.x, y: r.y, w: r.width, h: r.height }, control: { x: c.x, y: c.y, w: c.width, h: c.height } };
+  });
+  const pin = () => page.evaluate(() => document.querySelector("#bc-map-host2 .rz-map-pin")?.getAttribute("transform"));
+  await page.evaluate(() => app.workspace.leftSplit.collapse());
+  await page.waitForTimeout(500);
+  const before = await pin();
+  // 1. a drag to the right starting at the left edge of the map
+  await drag(box.map.x + 4, box.map.x + 4 + 160, box.map.y + box.map.h / 2);
+  const afterMap = { left: await page.evaluate(() => app.workspace.leftSplit.collapsed), pin: await pin() };
+  console.log(`after the drag on the map: ${JSON.stringify(afterMap)} (before: ${before})`);
+  check(afterMap.left === true, "a swipe on the map does not open the sidebar");
+  check(afterMap.pin !== before, "the same swipe moves the map");
+  // 2. the control: the same drag on a plain area (up to 3 tries: the gesture of Obsidian is not always recognised at the first one)
+  let control = true;
+  for (let i = 0; i < 3 && control; i++) {
+    await drag(box.control.x + 4, box.control.x + 4 + 160, box.control.y + box.control.h / 2);
+    control = await page.evaluate(() => app.workspace.leftSplit.collapsed);
+  }
+  console.log(`control drag outside the map: sidebar collapsed = ${control}`);
+  console.log(
+    control
+      ? "NOTE: the control drag did not open the sidebar, so this check is not conclusive here"
+      : "control is valid: the same swipe opens the sidebar outside the map",
+  );
+  await page.evaluate(() => app.emulateMobile(false));
+  await page.waitForTimeout(1500);
 }

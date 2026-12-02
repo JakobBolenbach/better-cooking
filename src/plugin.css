@@ -5001,7 +5001,7 @@ settings:
   color: var(--k-tinte);
   border: 1px solid var(--k-linie-stark);
 }
-.rz-map-leer {
+.rz-map .rz-map-leer {
   top: 50%;
   transform: translateY(-50%);
   text-align: center;
