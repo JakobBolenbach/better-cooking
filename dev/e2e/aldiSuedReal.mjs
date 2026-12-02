@@ -109,6 +109,24 @@ try {
   const singen = await search("78224 Singen");
   console.log("SINGEN:", JSON.stringify(singen));
   await shot("1-singen");
+  // The result list at phone width and in the dark theme (the hidden chain's reason is the last block).
+  const results = view.locator(".rz-fi-ergebnis");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(800);
+  await results.scrollIntoViewIfNeeded();
+  await shot("1b-singen-390");
+  await page.evaluate(() => app.changeTheme("obsidian"));
+  await page.waitForFunction(() => document.body.classList.contains("theme-dark"));
+  await page.evaluate(() => app.workspace.trigger("css-change"));
+  await page.waitForTimeout(1500);
+  await results.scrollIntoViewIfNeeded();
+  await shot("1c-singen-dark-390");
+  const overflow = await page.evaluate(() => document.scrollingElement.scrollWidth > window.innerWidth + 1);
+  check(!overflow, "390 px: the page does not scroll sideways");
+  await page.evaluate(() => app.changeTheme("moonstone"));
+  await page.evaluate(() => app.workspace.trigger("css-change"));
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.waitForTimeout(800);
   check(
     singen.some((c) => c.chain === "Aldi Süd" && c.rows === 1),
     "78224: Aldi Süd is offered",
