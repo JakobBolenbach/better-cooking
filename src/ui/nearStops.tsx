@@ -1,0 +1,172 @@
+// The stops under "Where do you shop?" (issue #330, ADR 0012 D4, D6): per chain the stops with distance from the place, `Use` as a clear
+// toggle (yes, auto, no), the marks "not on the route" and "outside the radius", and "Show map" that mounts the map only on the tap (tiles
+// only after it). The list is the alternative to the map for keyboards and screen readers: a tap on a pin writes the same Use through the same
+// edit. Names and addresses are untrusted text, shown as text only. Part of the UI from src/ui/storesPage.tsx (Preact).
+import { useMemo, useState } from "preact/hooks";
+import type { LatLng } from "../geo";
+import { language, tr, type Key } from "../i18n";
+import type { NearApi } from "../nearApi";
+import {
+  invalidStopCount,
+  itemByMapId,
+  mapStops,
+  routeIds,
+  stopGroups,
+  toggledUse,
+  type StopGroup,
+  type StopItem,
+} from "../nearView";
+import type { StoresEdit } from "../storesEdit";
+import type { StopUse } from "../stops";
+import { StoreMap } from "./storeMap";
+import type { StoresResult } from "./storesUi";
+
+const USE_KEY = { yes: "nearUseYes", auto: "nearUseAuto", no: "nearUseNo" } as const satisfies Record<StopUse, Key>;
+const USES: StopUse[] = ["yes", "auto", "no"];
+
+function UseToggle(p: { item: StopItem; busy: boolean; onUse: (it: StopItem, use: StopUse) => void }) {
+  const { item } = p;
+  return (
+    <div class="rz-near-nutzen">
+      <span class="rz-leise" aria-hidden="true">
+        {tr("nearUse")}
+      </span>
+      <div class="rz-segment rz-segment-klein" role="radiogroup" aria-label={tr("nearUseLabel", { name: item.name })}>
+        {USES.map((use) => (
+          <button
+            key={use}
+            type="button"
+            role="radio"
+            aria-checked={item.use === use}
+            class={item.use === use ? "an" : ""}
+            disabled={p.busy}
+            data-use={use}
+            onClick={() => item.use !== use && p.onUse(item, use)}
+          >
+            {tr(USE_KEY[use])}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const km = (n: number): string =>
+  n.toLocaleString(language() === "de" ? "de-DE" : "en-GB", { maximumFractionDigits: 1 });
+
+function StopRow(p: { item: StopItem; busy: boolean; onUse: (it: StopItem, use: StopUse) => void }) {
+  const { item } = p;
+  return (
+    <li class="rz-near-stop" data-stop-use={item.use}>
+      <div class="rz-near-stop-text">
+        <span class="rz-near-stop-name">{item.name || item.chain}</span>
+        {item.address && <span class="rz-leise">{item.address}</span>}
+        <span class="rz-near-marken">
+          {item.km !== undefined && <span class="rz-leise">{tr("nearStopKm", { km: km(item.km) })}</span>}
+          {item.notOnRoute && <span class="rz-near-marke">{tr("nearNotOnRoute")}</span>}
+          {item.outside && <span class="rz-near-marke rz-near-marke-warn">{tr("nearOutside")}</span>}
+        </span>
+      </div>
+      {item.row ? (
+        <UseToggle item={item} busy={p.busy} onUse={p.onUse} />
+      ) : (
+        <span class="rz-leise rz-near-alt">{tr("nearLegacy")}</span>
+      )}
+    </li>
+  );
+}
+
+/** The map: nothing is asked for before "Show map"; closing it drops the pictures. */
+function MapGate(p: {
+  api: NearApi;
+  home: LatLng;
+  radius: number;
+  groups: readonly StopGroup[];
+  onToggle: (id: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const stops = useMemo(() => mapStops(p.groups), [p.groups]);
+  const route = useMemo(() => routeIds(p.groups, p.home), [p.groups, p.home]);
+  if (!open)
+    return (
+      <div class="rz-map-tor">
+        <button type="button" class="rz-knopf" data-map-show onClick={() => setOpen(true)}>
+          {tr("mapShow")}
+        </button>
+        <p class="rz-leise">{tr("mapShowHint")}</p>
+      </div>
+    );
+  return (
+    <div class="rz-near-karte">
+      <StoreMap
+        home={p.home}
+        radiusKm={p.radius}
+        stops={stops}
+        route={route}
+        roundTrip
+        onToggle={p.onToggle}
+        version={p.api.tiles.version}
+        fetchTile={p.api.tiles.fetch}
+      />
+      <p class="rz-leise">{tr("nearMapRouteHint")}</p>
+      <button type="button" class="rz-knopf rz-knopf-klein" onClick={() => setOpen(false)}>
+        {tr("nearMapClose")}
+      </button>
+    </div>
+  );
+}
+
+export function NearStops(p: {
+  api: NearApi;
+  text: string;
+  home?: LatLng;
+  radius: number;
+  onEdit: (edit: StoresEdit) => Promise<StoresResult>;
+  /** Said to screen readers after a change (the page's live region). */
+  announce: (text: string) => void;
+}) {
+  const groups = useMemo(() => stopGroups(p.text, p.home, p.radius), [p.text, p.home, p.radius]);
+  const invalid = useMemo(() => invalidStopCount(p.text), [p.text]);
+  const [busy, setBusy] = useState(false);
+  const write = async (it: StopItem, use: StopUse) => {
+    if (!it.row || busy) return;
+    setBusy(true);
+    try {
+      const r = await p.onEdit({ kind: "stopUse", raw: it.row.raw, nth: it.row.nth, use });
+      if (r === "written") p.announce(`${it.name}: ${tr("nearUse")} ${tr(USE_KEY[use])}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const onMap = (id: string) => {
+    const it = itemByMapId(groups, id);
+    if (it) void write(it, toggledUse(it.use));
+  };
+  const onMapStops = groups.some((g) => g.items.some((i) => i.mapId));
+  const osm = groups.some((g) => g.chainId === "aldi-sued" && g.items.some((i) => i.mapId));
+  return (
+    <section class="rz-near-stops" aria-labelledby="rz-near-stops-t" data-near-stops>
+      <h2 id="rz-near-stops-t" class="rz-setup-unter">
+        {tr("nearStopsTitle")}
+      </h2>
+      {groups.length === 0 ? (
+        <p class="rz-ue-info">{tr("nearStopsEmpty")}</p>
+      ) : (
+        <p class="rz-leise">{tr("nearUseHelp")}</p>
+      )}
+      {invalid > 0 && <p class="rz-hinweis rz-hinweis-warn">{tr("nearStopsInvalid", { n: invalid })}</p>}
+      {groups.map((g) => (
+        <section key={g.chainId} class="rz-near-kette" aria-label={g.chain}>
+          <h3 class="rz-near-unter">{g.chain}</h3>
+          <ul class="rz-near-liste">
+            {g.items.map((it) => (
+              <StopRow key={it.key} item={it} busy={busy} onUse={(i, u) => void write(i, u)} />
+            ))}
+          </ul>
+        </section>
+      ))}
+      {osm && <p class="rz-leise">{tr("nearOsmCredit")}</p>}
+      {p.home && onMapStops && <MapGate api={p.api} home={p.home} radius={p.radius} groups={groups} onToggle={onMap} />}
+    </section>
+  );
+}

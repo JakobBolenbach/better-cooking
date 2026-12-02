@@ -74,9 +74,35 @@ describe("page Shopping plan", () => {
     expect(text()).toContain("Best plan (at most 2 stores)");
   });
 
-  it("explains an empty Stores note and leads to Stores & prices", async () => {
+  it("asks for a place or a store when the Stores note has neither, and leads to Stores & prices", async () => {
     const onStores = mount(LIST, "");
+    expect(text()).toContain("The shopping plan still needs your place or a store.");
+    expect(text()).not.toContain("No stores yet");
+    await click(g.root.querySelector("[data-needs-input] button"));
+    expect(onStores).toHaveBeenCalledOnce();
+  });
+
+  it("sends the hint's button to the place block when the host says where", async () => {
+    const onNear = vi.fn();
+    const Page = () =>
+      h(ShopPlanPage, {
+        shopping: LIST,
+        stores: "",
+        settings: { ...DEFAULTS },
+        ui: useShopPlanUi(),
+        onStores: () => undefined,
+        onNear,
+        onBack: () => undefined,
+      });
+    await act(() => render(h(Page, {}), g.root));
+    await click(g.root.querySelector("[data-needs-input] button"));
+    expect(onNear).toHaveBeenCalledOnce();
+  });
+
+  it("explains an empty Stores note that has a place, without the hint", async () => {
+    const onStores = mount(LIST, '---\nplace: "Köln"\nplace-coordinates: [50.94, 6.96]\n---\n# Stores\n');
     expect(text()).toContain("No stores yet");
+    expect(g.root.querySelector("[data-needs-input]")).toBeNull();
     await click(g.root.querySelector(".rz-leer button"));
     expect(onStores).toHaveBeenCalledOnce();
   });
@@ -103,6 +129,8 @@ describe("page Shopping plan, empty texts", () => {
   it("has German texts for no stores, no prices and no match", () => {
     setLanguage("de");
     mount(LIST, "");
+    expect(text()).toContain("Für den Einkaufsplan fehlt noch dein Ort oder ein Laden.");
+    mount(LIST, '---\nort: "Köln"\nort-koordinaten: [50.94, 6.96]\n---\n# Läden\n');
     expect(text()).toContain("Noch keine Läden. Trag auf „Läden & Preise“ die Läden ein");
     mount(LIST, "## Lidl\n- Distance: 1 km\n");
     expect(text()).toContain("Noch keine Preise. ");

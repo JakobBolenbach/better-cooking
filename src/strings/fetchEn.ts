@@ -90,7 +90,8 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
   fetchPausedFor: "Not fetched automatically for now (until the day in brackets): {stores}",
   fetchMissingFor: "No prices yet for {stores}",
   fetchDamagedFor: "The prices for {stores} are damaged, “Fetch prices” rewrites them.",
-  fetchNoChain: "Tap “Find stores” on Stores & prices and Better Cooking can fetch the prices.",
+  fetchNoChain:
+    "Enter your place under “Where do you shop?” on Stores & prices and Better Cooking can fetch the prices.",
   fetchConfirmTitle: "Fetch prices from the web?",
   fetchConfirmIntro:
     'Better Cooking reads the public offer pages of your stores and writes the prices into your vault (folder "Prices"). This happens when you tap "Fetch prices", and, if you tick the box below, also when you open the shopping plan.',

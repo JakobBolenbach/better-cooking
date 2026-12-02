@@ -92,7 +92,8 @@ export const fetchDe = {
   fetchPausedFor: "Vorerst nicht automatisch geholt (bis zum Tag in Klammern): {stores}",
   fetchMissingFor: "Noch keine Preise für {stores}",
   fetchDamagedFor: "Die Preise für {stores} sind beschädigt, „Preise holen“ schreibt sie neu.",
-  fetchNoChain: "Tippe unter „Läden & Preise“ auf „Läden finden“, dann kann Better Cooking die Preise holen.",
+  fetchNoChain:
+    "Gib unter „Läden & Preise“ bei „Wo kaufst du ein?“ deinen Ort an, dann kann Better Cooking die Preise holen.",
   fetchConfirmTitle: "Preise aus dem Netz holen?",
   fetchConfirmIntro:
     "Better Cooking liest die öffentlichen Angebotsseiten deiner Läden und schreibt die Preise in deinen Tresor (Ordner „Preise“). Das passiert, wenn du auf „Preise holen“ tippst, und, wenn du unten das Häkchen setzt, auch, wenn du den Einkaufsplan öffnest.",

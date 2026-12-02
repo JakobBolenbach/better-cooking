@@ -24,7 +24,7 @@ export const storesEn: Record<keyof typeof storesDe, string> = {
   storesFailed: "Stores note not changed: {error}",
   storesHeading: "Stores",
   storesEmpty:
-    "No stores yet. Tap “Find stores” and Better Cooking fetches the prices for you. Another store you enter by hand.",
+    "No stores with prices of their own yet. Above you search for stores nearby; another store you enter by hand.",
   storesAdd: "Add store",
   storeEditLabel: "Edit {name}",
   storeName: "Name",
@@ -33,7 +33,7 @@ export const storesEn: Record<keyof typeof storesDe, string> = {
   storeChain: "Chain",
   storeChainNone: "None (prices by hand)",
   storeChainHint:
-    "With a chain, Better Cooking fetches this store's prices. Aldi Nord and Aldi Süd need no market; find the other chains with “Find stores”.",
+    "With a chain, Better Cooking fetches this store's prices. Aldi Nord and Aldi Süd need no market; find the other chains under “Where do you shop?”.",
   storeSave: "Save",
   storeCancel: "Cancel",
   storeRemove: "Remove store",

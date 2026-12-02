@@ -1,0 +1,118 @@
+// The state of "Where do you shop?" on the Stores page (issue #330): the typed place and what the lookup gave, the ticked chains, the notice of the
+// first search, the search itself with its progress and result. The note stays the storage (place, radius and stops are read from its text);
+// this hook only runs the taps. Nothing is sent before a tap: `lookup` and `search` are called by buttons, `search` first shows the notice once per
+// device. Part of the UI from src/ui/nearBlock.tsx (Preact).
+import { useRef, useState } from "preact/hooks";
+import { CHAINS } from "../chains";
+import type { ChainId } from "../chains/types";
+import type { GeoCandidate } from "../geocode";
+import type { Key } from "../i18n";
+import type { NearApi } from "../nearApi";
+import type { FailReason } from "../radiusSearch";
+import type { RadiusResult } from "../radiusService";
+import type { Place } from "../storesPlace";
+
+/** A message under the place field or the search button: a string key and, for a failure, why. */
+export interface Message {
+  key: Key;
+  reason?: FailReason;
+}
+
+/** The place: the typed text, the lookup with its candidates and messages, picking one, the radius chips. One request at a time (`busy`). */
+function usePlace(api: NearApi, place: Place, busy: { current: boolean }) {
+  const [typed, setTyped] = useState(place.text ?? "");
+  const [looking, setLooking] = useState(false);
+  const [candidates, setCandidates] = useState<GeoCandidate[]>([]);
+  const [offline, setOffline] = useState(false);
+  const [says, setSays] = useState<Message | null>(null);
+
+  const lookup = async () => {
+    if (busy.current) return;
+    if (!typed.trim()) return setSays({ key: "nearPlaceNeedText" });
+    busy.current = true;
+    setLooking(true);
+    setCandidates([]);
+    setSays(null);
+    try {
+      const r = await api.geocode(typed);
+      if (r.status === "found") {
+        setCandidates(r.candidates);
+        setOffline(!!r.offline);
+      } else if (r.status === "none") setSays({ key: "nearPlaceNone" });
+      else if (r.status === "busy") setSays({ key: "nearPlaceBusy" });
+      else setSays({ key: "nearPlaceFailed", reason: r.reason ?? "error" });
+    } finally {
+      busy.current = false;
+      setLooking(false);
+    }
+  };
+
+  const pick = async (c: GeoCandidate) => {
+    const r = await api.setPlace({ text: c.label, coords: { lat: c.lat, lng: c.lng } });
+    if (!r.written) return setSays({ key: "nearPlaceSaveFailed" });
+    setCandidates([]);
+    setOffline(false);
+    setSays(null);
+    setTyped(c.label);
+  };
+
+  const setRadius = async (km: number) => {
+    const r = await api.setPlace({ radius: km });
+    if (!r.written) setSays({ key: "nearPlaceSaveFailed" });
+  };
+  return { typed, setTyped, looking, lookup, candidates, offline, placeSays: says, pick, setRadius };
+}
+
+/** The search: the ticked chains, the notice of the first one, the run with its progress and result. */
+function useSearch(api: NearApi, place: Place, busy: { current: boolean }) {
+  const [ticked, setTicked] = useState<ChainId[]>(CHAINS.map((c) => c.id));
+  const [asking, setAsking] = useState<ChainId | "">("");
+  const [searching, setSearching] = useState(false);
+  const [result, setResult] = useState<RadiusResult | null>(null);
+  const [says, setSays] = useState<Message | null>(null);
+  const [notice, setNotice] = useState(false);
+
+  const run = async () => {
+    if (busy.current || !place.coords) return;
+    busy.current = true;
+    setSearching(true);
+    setResult(null);
+    setSays(null);
+    try {
+      const r = await api.search({ home: place.coords, radius: place.radius, chains: ticked }, setAsking);
+      setResult(r);
+      if (r.status === "busy") setSays({ key: "nearStatusBusy" });
+      else if (r.status === "cancelled") setSays({ key: "nearStatusCancelled" });
+      else if (r.status === "invalid") setSays({ key: "nearStatusInvalid" });
+      else if (r.status === "writeFailed") setSays({ key: "nearStatusWriteFailed" });
+    } finally {
+      busy.current = false;
+      setSearching(false);
+      setAsking("");
+    }
+  };
+
+  /** The tap on "Search stores nearby": checks the input, asks for the notice once per device, then searches. */
+  const search = async () => {
+    if (!place.coords) return setSays({ key: "nearNeedPlace" });
+    if (!ticked.length) return setSays({ key: "nearNeedChain" });
+    setSays(null);
+    if (!api.confirmed()) return setNotice(true);
+    await run();
+  };
+
+  const accept = async () => {
+    api.confirm();
+    setNotice(false);
+    await run();
+  };
+
+  const toggle = (id: ChainId) => setTicked((t) => (t.includes(id) ? t.filter((x) => x !== id) : [...t, id]));
+  return { ticked, toggle, asking, searching, result, says, notice, search, accept, decline: () => setNotice(false) };
+}
+
+export function useNear(api: NearApi, place: Place) {
+  const busy = useRef(false);
+  return { ...usePlace(api, place, busy), ...useSearch(api, place, busy) };
+}
+export type Near = ReturnType<typeof useNear>;

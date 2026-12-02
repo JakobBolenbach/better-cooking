@@ -130,7 +130,7 @@ function listProps({ v, s, p }: Ctx) {
     stores: s.stores,
     catalogs: s.catalogs,
     prices: p.priceFetch,
-    finder: p.storeFinder,
+    near: p.near,
     onStoresEdit: (edit: StoresEdit) => v.editStores(edit),
     onOpenStoresNote: () => void p.stores.open(),
     onOpenPlanNote: () => void p.lists.openMealPlan(),

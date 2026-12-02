@@ -1,0 +1,35 @@
+// The Stores note of the preview for ?nahe=...: the example note plus a place, and for ?nahe=liste a stops table with made-up stores, one of them
+// outside the radius, one without a position and one switched off. Also the note language the preview writes in.
+import fixture from "bc-fixture";
+import type { NoteLang } from "../src/noteFormat";
+import { detectNoteLang, linesOf } from "../src/storesNote";
+
+export const noteLangOf = (text: string, fallback: NoteLang): NoteLang => detectNoteLang(linesOf(text)) ?? fallback;
+
+const ROWS: [string, string, string, string, string, string][] = [
+  ["Aldi Süd", "Aldi Süd Beispielweg 1", "Beispielweg 1, 50667 Köln", "50.95136, 6.94912", "osm:node/900100", "ja"],
+  ["Aldi Süd", "Aldi Süd Beispielweg 2", "Beispielweg 2, 50668 Köln", "50.91220, 7.01010", "osm:node/900101", "auto"],
+  ["Penny", "Penny Köln", "Beispielweg 1, 50661 Köln", "50.93110, 6.97950", "555100", "auto"],
+  ["Lidl", "Lidl Köln", "Beispielweg 1, 50667 Köln", "50.97010, 6.91330", "DE90100", "nein"],
+  ["Kaufland", "Kaufland Köln Beispielweg", "Beispielweg 9, 51149 Köln", "50.80100, 7.19900", "DE5100", "ja"],
+  ["Aldi Nord", "Aldi Nord", "", "", "", "ja"],
+];
+const HEAD_DE = "| Kette | Filiale | Adresse | Koordinaten | Id | Nutzen |\n| --- | --- | --- | --- | --- | --- |";
+const HEAD_EN = "| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |";
+const EN_USE: Record<string, string> = { ja: "yes", nein: "no", auto: "auto" };
+
+/** The preview's Stores note for a mode: `leer` (empty), `ort` (place only), `liste` (place and stops); the example note otherwise. */
+export function nearNote(lang: NoteLang, mode: string | null, base: string): string {
+  const de = lang === "de";
+  const front = `---\n${de ? "ort" : "place"}: "50667 Köln, Nordrhein-Westfalen"\n${de ? "ort-koordinaten" : "place-coordinates"}: [50.94, 6.96]\n${de ? "umkreis" : "radius"}: 15\n---\n`;
+  const title = de ? "# Läden\n" : "# Stores\n";
+  if (mode === "leer") return "";
+  if (mode === "ort") return `${front}${title}`;
+  if (mode !== "liste") return base;
+  const rows = ROWS.map((r) => `| ${[r[0], r[1], r[2], r[3], r[4], de ? r[5] : EN_USE[r[5]]].join(" | ")} |`).join(
+    "\n",
+  );
+  return `${front}${title}\n## ${de ? "Filialen" : "Branches"}\n\n${de ? HEAD_DE : HEAD_EN}\n${rows}\n`;
+}
+
+export const exampleStores = (lang: NoteLang): string => (lang === "de" ? fixture.stores : fixture.storesEn);

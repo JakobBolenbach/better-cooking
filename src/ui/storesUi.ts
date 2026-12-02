@@ -38,6 +38,8 @@ export function useStoresUi() {
   const [draft, setDraft] = useState<Draft | null>(null);
   /** "The note changed in the meantime", shown until the form is closed. */
   const [moved, setMoved] = useState(false);
+  /** The hint on another page asked to start at "Where do you shop?": the Stores page focuses the place field once (#330). */
+  const [nearFocus, setNearFocus] = useState(false);
   const open = (id: string, d: Draft | null) => {
     setFormNow(id);
     setDraft(d);
@@ -51,6 +53,6 @@ export function useStoresUi() {
       setMoved(false);
     } else setFormNow(id);
   };
-  return { form, setForm, draft, setDraft, open, moved, setMoved, dirty: isDirty(draft) };
+  return { form, setForm, draft, setDraft, open, moved, setMoved, nearFocus, setNearFocus, dirty: isDirty(draft) };
 }
 export type StoresUi = ReturnType<typeof useStoresUi>;

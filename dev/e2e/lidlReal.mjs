@@ -1,8 +1,8 @@
-// `pnpm e2e:lidl`: one real Lidl run in real Obsidian against the live sites: "Find stores" for a town you name (only Lidl ticked), the store added to the throwaway
-// vault, then the user's tap on "Fetch the Lidl flyer" with its confirmation, the download of the PDF (about 70 MB) and its reading with Obsidian's own
+// `pnpm e2e:lidl`: one real Lidl run in real Obsidian against the live sites: a Lidl store section (the market you name) written into the throwaway
+// vault (the page has no per-market search any more, see `pnpm e2e:near`), then the user's tap on "Fetch the Lidl flyer" with its confirmation, the download of the PDF (about 70 MB) and its reading with Obsidian's own
 // pdf.js. Prints the download time, the reading time, the rows kept and dropped, the peak memory of Obsidian's processes (RSS from /proc) and writes
 // screenshots of the question, the progress, the summary and the shopping plan with Lidl rows to dev/e2e/.run/lidl. Local dev tool, not part of CI and not part
-// of `pnpm e2e`; it downloads the flyer once per run. Env: BC_E2E_PORT (default 9418), UI_LANG, HEADLESS=0, SKIP_BUILD=1, TOWN (required: the town to search stores in, e.g. one in the offer region you want to check), LIMIT_S (default 400).
+// of `pnpm e2e`; it downloads the flyer once per run. Env: BC_E2E_PORT (default 9418), UI_LANG, HEADLESS=0, SKIP_BUILD=1, LIDL_MARKET (required: the market line of the store, e.g. `DE12345 · Lidl, Beispielweg 1, 12345 Ort`, in the offer region you want to check; its id is in the stops table of a store search), LIMIT_S (default 400).
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -15,9 +15,9 @@ const runDir = path.join(import.meta.dirname, ".run");
 const out = path.join(runDir, "lidl");
 const port = Number(process.env.BC_E2E_PORT ?? 9418);
 const lang = process.env.UI_LANG ?? "en";
-const town = process.env.TOWN;
-if (!town) {
-  console.error("Set TOWN to the town the store search starts from (no default).");
+const market = process.env.LIDL_MARKET;
+if (!market) {
+  console.error("Set LIDL_MARKET to the market line of the Lidl store (no default).");
   process.exit(2);
 }
 const limit = Number(process.env.LIMIT_S ?? 400) * 1000;
@@ -131,7 +131,6 @@ try {
     };
     plugin.priceFetch.host.transport = transport;
     plugin.priceFetch.host.binaryTransport = binaryTransport;
-    plugin.storeFinder.transport = transport;
     plugin.priceFetch.subscribe(() => {
       for (const s of plugin.priceFetch.state().stores) {
         const last = window.__steps.filter((x) => x.id === s.id).pop();
@@ -145,27 +144,19 @@ try {
   await page.waitForTimeout(1500);
   const shot = async (name) => page.screenshot({ path: path.join(out, `${name}.png`) });
   const view = page.locator(VIEW);
-  // 1. find the store (only Lidl ticked)
-  await view.locator('[data-add="find"]').click();
-  await view.locator("#rz-fi-ort").fill(town);
-  for (const label of await view.locator("fieldset.rz-sp-laeden label").allTextContents())
-    if (label.trim() !== "Lidl")
-      await view.locator("fieldset.rz-sp-laeden label", { hasText: label.trim() }).locator("input").uncheck();
-  await view.locator("form.rz-fi-suche button[type=submit]").click();
-  const t0 = Date.now();
-  while (Date.now() - t0 < 120_000 && (await view.locator("form.rz-fi-suche button[type=submit][disabled]").count()))
-    await page.waitForTimeout(500);
-  await page.waitForTimeout(500);
-  const found = await view.locator(".rz-fi-kette").evaluateAll((els) =>
-    els.map((e) => ({
-      chain: e.getAttribute("aria-label"),
-      rows: [...e.querySelectorAll(".rz-fi-zeile")].map((r) => r.textContent),
-    })),
+  // 1. the store: a section with the market, written into the Stores note
+  await page.evaluate(
+    async ({ de, market }) => {
+      const f = app.vault.getMarkdownFiles().find((x) => x.path === (de ? "Läden.md" : "Stores.md"));
+      await app.vault.modify(
+        f,
+        `# ${de ? "Läden" : "Stores"}\n\n## Lidl\n- Chain: lidl\n- Market: ${market}\n- Prices: [[Prices/Lidl]]\n`,
+      );
+    },
+    { de, market },
   );
-  console.log("FOUND:", JSON.stringify(found));
+  await page.waitForTimeout(1500);
   await shot("1-found");
-  await view.locator('.rz-fi-kette[aria-label="Lidl"] button').first().click();
-  await page.waitForTimeout(800);
   const stores = fs.readFileSync(path.join(vault, de ? "Läden.md" : "Stores.md"), "utf8");
   console.log("STORES NOTE:\n" + stores);
   // 2. the question, with the size
@@ -261,7 +252,7 @@ try {
   fs.writeFileSync(
     path.join(out, "result.json"),
     JSON.stringify(
-      { found, summary, timing, mem, asked, noteHeader: header, offerRows: offerRows.length, planText, errors },
+      { summary, timing, mem, asked, noteHeader: header, offerRows: offerRows.length, planText, errors },
       null,
       2,
     ),

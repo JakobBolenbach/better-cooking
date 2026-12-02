@@ -1,15 +1,16 @@
 // The page "Stores & prices" (issue #238, ADR 0012): the stores of the Stores note (name, place, distance) and the price book as a list
 // grouped by item. The note stays the storage; every change goes through src/storesEdit.ts. Part of the UI from src/ui/App.tsx (Preact).
 import type { ComponentChildren } from "preact";
-import { useEffect, useMemo, useRef } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { todayIso } from "../parse";
 import type { StoresEdit } from "../storesEdit";
 import { parseStoresNote, type PriceEntry, type StoreInfo, type StoresNote } from "../storesNote";
 import { blankPrice, entryId, groupPrices } from "../storesView";
 import { language, locale, tr } from "../i18n";
 import type { PricesApi } from "../fetchProgress";
-import type { FindStoresApi } from "../findStoresService";
-import { FindStores } from "./findStores";
+import type { NearApi } from "../nearApi";
+import { needsInput } from "../nearHint";
+import { NearSection } from "./nearSection";
 import { FetchPricesBar } from "./fetchPricesBar";
 import { PageTitle } from "./pageTitle";
 import { StoreForm } from "./storesForms";
@@ -63,8 +64,8 @@ export function StoresPage(p: {
   /** The text of the prices notes per store id and "Fetch prices" (#238); unset: no button. */
   catalogs?: Record<string, string>;
   prices?: PricesApi;
-  /** "Find stores" (#238): the search. Unset: only "Add store". */
-  finder?: FindStoresApi;
+  /** "Where do you shop?" (#330): the place, the radius search and the map. Unset: only "Other store". */
+  near?: NearApi;
   /** Why the note was or was not written. */
   onEdit: (edit: StoresEdit) => Promise<StoresResult>;
   ui: StoresUi;
@@ -80,6 +81,9 @@ export function StoresPage(p: {
   const { ui } = p;
   const edits = useStoresEdits({ ui, onEdit: p.onEdit, root });
   const forms = formsFor({ note, ui, edits });
+  const [nearSaid, setNearSaid] = useState("");
+  // Without a place, a used stop and a store the hint of the block says what is needed; the bar does not say it a second time.
+  const lacking = useMemo(() => !!p.near && needsInput(p.text), [p.near, p.text]);
   // The note moved on while the form was open: the form is pointed at the note as it is now, with what was typed.
   useEffect(() => {
     if (ui.moved && ui.draft) {
@@ -95,20 +99,6 @@ export function StoresPage(p: {
     const values = e?.fields ?? blankPrice("", today);
     ui.open(e ? `price:${entryId(e)}` : "price:new", { kind: "price", target: e, initial: values, values });
   };
-  const find = p.finder
-    ? () => (
-        <FindStores
-          finder={p.finder!}
-          stores={note.stores}
-          onEdit={p.onEdit}
-          onClose={() => ui.setForm(null)}
-          prices={p.prices}
-          after={(searching) =>
-            p.prices && <FetchPricesBar api={p.prices} stores={p.text} catalogs={p.catalogs} locked={searching} />
-          }
-        />
-      )
-    : undefined;
   return (
     <div class="rz-uebersicht rz-la" ref={root}>
       <PageTitle
@@ -127,8 +117,22 @@ export function StoresPage(p: {
           {ui.draft?.kind === "store" && ui.draft.existing ? ` ${tr("storesNowExists")}` : ""}
         </p>
       )}
-      {p.prices && ui.form !== "find" && <FetchPricesBar api={p.prices} stores={p.text} catalogs={p.catalogs} hint />}
-      <StoresSection note={note} ui={ui} form={forms.store} find={find} onOpen={openStore} />
+      <div class="rz-sr" role="status" aria-live="polite" aria-atomic="true">
+        {nearSaid}
+      </div>
+      {p.prices && <FetchPricesBar api={p.prices} stores={p.text} catalogs={p.catalogs} hint={!lacking} />}
+      {p.near && (
+        <NearSection
+          api={p.near}
+          text={p.text}
+          onEdit={p.onEdit}
+          prices={p.prices}
+          focus={ui.nearFocus}
+          onFocused={() => ui.setNearFocus(false)}
+          announce={setNearSaid}
+        />
+      )}
+      <StoresSection note={note} ui={ui} form={forms.store} onOpen={openStore} />
       <PricesSection note={note} groups={groups} today={today} ui={ui} form={forms.price} onOpen={openPrice} />
     </div>
   );

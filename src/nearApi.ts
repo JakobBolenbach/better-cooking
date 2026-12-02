@@ -1,0 +1,23 @@
+// What the page "Stores & prices" gets for "Where do you shop?" (issue #330, ADR 0012 D2, D3, D5, D6): the geocoding of the place, the radius search,
+// the place written to the Stores note, the notice of the first search and what the map needs for its tiles. An interface, so the page and the
+// preview import no Obsidian; the plugin's implementation is src/nearService.ts, the preview has its own stand-in (dev/previewNear.ts).
+
+import type { GeocodeResult, RadiusRequest, RadiusResult } from "./radiusService";
+import type { ChainId } from "./chains/types";
+import type { PlaceChange, PlaceField } from "./storesPlace";
+import type { TileFetch } from "./tileLoader";
+
+export interface NearApi {
+  /** The candidates for a typed place (one tap on "Look up place"); nothing is written. */
+  geocode(typed: string): Promise<GeocodeResult>;
+  /** The radius search; `onStep` names the chain being asked. The stops table is written by the service. */
+  search(req: RadiusRequest, onStep: (asking: ChainId) => void): Promise<RadiusResult>;
+  cancel(): void;
+  /** Writes place text, place coordinates or radius into the front matter of the Stores note (only the fields given). */
+  setPlace(change: PlaceChange): Promise<{ written: boolean; invalid?: PlaceField }>;
+  /** The notice of the first store search was confirmed on this device. */
+  confirmed(): boolean;
+  confirm(): void;
+  /** For the map: the plugin's version (User-Agent of the tile requests) and the transport. */
+  tiles: { version: string; fetch: TileFetch };
+}
