@@ -129,7 +129,8 @@ const NOT_FRESH_WORDS = [
 /** The key of each word and whether the word itself has five letters or more: ingredientKey cuts a long word ("sauce" is "sauc"), so the length is taken before. */
 const NOT_FRESH = NOT_FRESH_WORDS.map((w) => ({ stem: ingredientKey(w), long: w.length >= 5 }));
 /** A short word must be the whole word ("tea" is not in "steak"); a long one may be a part of a compound ("Kräutersauce"). Known limit: "in Öl" is cut off before the key. */
-const isNotFresh = (word: string): boolean => NOT_FRESH.some((s) => word === s.stem || (s.long && word.includes(s.stem)));
+const isNotFresh = (word: string): boolean =>
+  NOT_FRESH.some((s) => word === s.stem || (s.long && word.includes(s.stem)));
 
 /**
  * The ingredient (its ingredientKey) is the fresh herb of the fixed list: the word itself, not a part of another word ("dillgurke"), and

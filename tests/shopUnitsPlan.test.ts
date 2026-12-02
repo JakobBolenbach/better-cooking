@@ -2,10 +2,9 @@
 // Self-written notes and prices.
 import { describe, expect, it } from "vitest";
 import { bundle } from "../src/shopBundle";
-import { planInput, runPlan, shopItemsFromList } from "../src/shopPlanItems";
+import { shopItemsFromList } from "../src/shopPlanItems";
 import { priceNeed } from "../src/shopPrices";
-import { densityOf } from "../src/unitConversion";
-import { HEAD, plan, rows } from "./shopUnitsPlanHelper";
+import { plan } from "./shopUnitsPlanHelper";
 
 describe("the need of an item is at least the sum of its rows", () => {
   const list = "- [ ] 2 EL Butter\n- [ ] 50 g Butter\n- [ ] 1 TL Butter\n";
