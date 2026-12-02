@@ -69,7 +69,10 @@ describe("fetchLidlOffers", () => {
     ]);
     expect(out.dropped).toBe(0);
     expect(out.note).toContain("3 offers kept");
-    expect(s.fake.calls.map((c) => c.url)).toEqual([`${ORIGIN}${OVERVIEW}`, `${ORIGIN}${flyerPath(FLYER_SLUG, "901")}`]);
+    expect(s.fake.calls.map((c) => c.url)).toEqual([
+      `${ORIGIN}${OVERVIEW}`,
+      `${ORIGIN}${flyerPath(FLYER_SLUG, "901")}`,
+    ]);
     expect(s.downloads).toEqual([`https://assets.leaflets.schwarz/leaflets/pdfs/${FLYER_SLUG}/Aktionsprospekt.pdf`]);
     expect(s.stages).toEqual(["download", "read"]);
     expect(out.urls).toEqual([`${ORIGIN}${OVERVIEW}`, `${ORIGIN}${flyerPath(FLYER_SLUG, "901")}`, s.downloads[0]]);

@@ -36,7 +36,11 @@ const store = (s: FxStore, extra: Record<string, unknown> = {}): Record<string, 
     ...(s.lat !== undefined ? { longitude: s.lon, latitude: s.lat } : {}),
   },
   status: { name: s.status ?? "open" },
-  marketingData: { offerRegion: s.region === undefined ? 901 : s.region, offerRegionName: "Beispielstadt", zone: "DE1" },
+  marketingData: {
+    offerRegion: s.region === undefined ? 901 : s.region,
+    offerRegionName: "Beispielstadt",
+    zone: "DE1",
+  },
   ...extra,
 });
 

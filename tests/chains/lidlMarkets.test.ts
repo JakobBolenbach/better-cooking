@@ -50,7 +50,7 @@ describe("stores of a payload", () => {
       town: "Musterstadt",
       region: "901",
       lat: 50.93751,
-      lon: 6.96030,
+      lon: 6.9603,
     });
     expect(stores[1].lat).toBe(50.941);
     expect(stores[2].lat).toBeUndefined();
