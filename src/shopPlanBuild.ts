@@ -55,7 +55,17 @@ const partOf = (part: PricePart): PlanPart => ({
   ...(part.row.earlier ? { earlier: true } : {}),
   ...(part.row.aiNo ? { aiNo: true } : {}),
   ...(part.row.deposit !== undefined ? { deposit: part.row.deposit } : {}),
+  ...(part.row.appOnly ? { appOnly: true } : {}),
+  ...(part.row.seen ? { seen: part.row.seen } : {}),
+  ...(part.old ? { old: true } : {}),
 });
+
+/** The oldest day a part of a mix was seen: the line is as old as its oldest price. */
+const oldestSeen = (parts: PricePart[]): string | undefined =>
+  parts
+    .map((x) => x.row.seen)
+    .filter((d): d is string => !!d)
+    .sort()[0];
 
 /** The line of an item at a store. A mixed buy names its brands, products and flags per part, not for the line. */
 function lineOf(it: ShopItem, p: NeedPrice): PlanLine {
@@ -72,9 +82,9 @@ function lineOf(it: ShopItem, p: NeedPrice): PlanLine {
     ...(one?.earlier ? { earlier: true } : {}),
     ...(one?.aiNo ? { aiNo: true } : {}),
     ...(one?.deposit !== undefined ? { deposit: one.deposit } : {}),
-    appOnly: p.row.appOnly,
+    appOnly: p.parts ? p.parts.some((x) => x.row.appOnly) : p.row.appOnly,
     source: p.row.source,
-    seen: p.row.seen,
+    seen: p.parts ? oldestSeen(p.parts) : p.row.seen,
     offer: p.offer,
     from: p.row.from,
     until: p.row.until,
@@ -82,6 +92,7 @@ function lineOf(it: ShopItem, p: NeedPrice): PlanLine {
     unit: p.pieces === undefined ? it.unit : undefined,
     ...(p.pieces !== undefined ? { estimatedAll: true } : {}),
     ...(p.packs !== undefined ? { pack: p.row.amount, packs: p.packs } : {}),
+    ...(it.convertedPart ? { converted: true } : {}),
     ...(estimating ? { estimated: p.estimated } : {}),
     ...(estimating && p.estimatedUnit ? { estimatedUnit: p.estimatedUnit } : {}),
     ...(estimating && it.estimatedPieces ? { estimatedPieces: it.estimatedPieces } : {}),

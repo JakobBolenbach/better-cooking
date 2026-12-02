@@ -69,6 +69,8 @@ export interface PlanLine {
   /** The need in grams (in `estimatedUnit` when set), estimated: pieces through typical piece weights, spoons and cups through the conversion table, g against ml through the density. */
   estimated?: number;
   estimatedUnit?: "ml";
+  /** The amount is (partly) converted from spoons, cups, pinches or between g and ml: an estimate itself, shown with "≈". */
+  converted?: boolean;
   /** The need joins listed pieces (`estimatedPieces`) and weight: the amount is the sum, the pieces are the estimated part. */
   estimatedPieces?: number;
   /** A merged need priced per piece: `amount` is the number of pieces priced (no unit), all of them estimated. */
@@ -91,6 +93,10 @@ export interface PlanPart {
   earlier?: boolean;
   aiNo?: boolean;
   deposit?: number;
+  /** The price of this part is only valid with the retailer's app; a mix is app-only as soon as one part is. */
+  appOnly?: boolean;
+  seen?: string;
+  old?: boolean;
 }
 export interface PlanStore {
   id: string;

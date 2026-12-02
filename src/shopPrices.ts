@@ -199,6 +199,8 @@ export interface PricePart {
   packs: number;
   /** EUR for these packs, rounded to cents. */
   price: number;
+  /** Seen more than the age in the settings ago. */
+  old: boolean;
 }
 
 /** The frame an estimate was made in (grams, millilitres, pieces): only rows priced in the same frame can be combined. */
@@ -214,24 +216,33 @@ interface Candidate {
 }
 
 /**
- * The cheapest combination of the candidate packs of a store when it costs less than the single best price: "1 x 500 g + 1 x 250 g"
- * (src/shopMixedPacks.ts). Null when one row is as cheap (the single price stays) or fewer than two rows can be combined.
+ * The cheapest combination of the candidate packs of a store when it beats the single best row or ties with it at fewer packs or a
+ * smaller surplus: "1 x 500 g + 1 x 250 g", or one other row ("1 x 750 g" over "3 x 250 g" at the same price); same rule as
+ * cheapestCover (src/shopMixedPacks.ts). Null when the single best row stays or fewer than two rows can be combined.
  */
 function mixedPrice(cur: NeedPrice, cands: Candidate[], today: string, s: ShopSettings): NeedPrice | null {
   const same = cands.filter((c) => frameOf(c.priced) === frameOf(cur));
   const cover = same.length > 1 ? cheapestCover(same) : null;
-  if (!cover || cover.parts.length < 2 || cover.price >= cur.price - EPS) return null;
+  if (!cover || cover.price > cur.price + EPS) return null;
   const parts = cover.parts.map(({ option, packs }) => ({
     row: option.row,
     packs,
     price: cents(packs * option.row.price),
+    old: priceOld(option.row, today, s.oldAfterDays),
   }));
+  if (parts.length === 1) {
+    const [one] = parts;
+    if (one.row === cur.row) return null;
+    return { ...cur, row: one.row, price: cover.price, offer: isOffer(one.row), old: one.old, packs: one.packs };
+  }
+  if (cover.price >= cur.price - EPS && cur.packs !== undefined && parts.reduce((t, p) => t + p.packs, 0) >= cur.packs)
+    return null;
   return {
     ...cur,
     row: parts[0].row,
     price: cover.price,
     offer: parts.some((p) => isOffer(p.row)),
-    old: parts.some((p) => priceOld(p.row, today, s.oldAfterDays)),
+    old: parts.some((p) => p.old),
     packs: undefined,
     parts,
   };

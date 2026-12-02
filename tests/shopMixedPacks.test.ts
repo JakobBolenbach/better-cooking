@@ -86,7 +86,14 @@ describe("usablePrices with mixed packs", () => {
   it("keeps the single row when it is as cheap, and does not mix loose goods with packs", () => {
     const equal = usablePrices(need(750), [row("250 g", 1), row("750 g", 3)], s, "2026-12-01").get("a");
     expect(equal?.parts).toBeUndefined();
-    expect(equal?.row.amount).toBe("250 g");
+    // the same price: fewer packs win over the earlier row
+    expect(equal?.row.amount).toBe("750 g");
+    expect(equal?.packs).toBe(1);
+    const same = usablePrices(need(750), [row("250 g", 1), row("500 g", 2)], s, "2026-12-01").get("a");
+    expect(same?.parts?.map((p) => `${p.packs} x ${p.row.amount}`)).toEqual(["1 x 500 g", "1 x 250 g"]);
+    const one = usablePrices(need(250), [row("250 g", 1), row("500 g", 1)], s, "2026-12-01").get("a");
+    // one 250 g pack covers it exactly: the smaller surplus wins at the same price
+    expect(one?.row.amount).toBe("250 g");
     const loose = usablePrices(need(750), [row("per kg", 1), row("500 g", 1.49), row("250 g", 0.99)], s, "2026-12-01");
     expect(loose.get("a")?.price).toBe(0.75);
     expect(loose.get("a")?.parts).toBeUndefined();

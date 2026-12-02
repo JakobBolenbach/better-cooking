@@ -30,13 +30,16 @@ function offerText(p: Pick<LineView, "offer" | "from" | "until">): string {
 function lineFacts(l: LineView): string {
   // A mixed buy names offers per part.
   const offer = l.parts ? "" : offerText(l);
-  const age = l.old
-    ? l.seen
-      ? tr("shopPlanOld", { date: shortDate(l.seen) })
-      : tr("shopPlanOldNoDate")
-    : l.seen && !l.offer
-      ? tr("priceSeenOn", { date: shortDate(l.seen) })
-      : "";
+  // A mixed buy names offers and age per part.
+  const age = l.parts
+    ? ""
+    : l.old
+      ? l.seen
+        ? tr("shopPlanOld", { date: shortDate(l.seen) })
+        : tr("shopPlanOldNoDate")
+      : l.seen && !l.offer
+        ? tr("priceSeenOn", { date: shortDate(l.seen) })
+        : "";
   return [
     l.need ? tr("shopPlanNeed", { amount: l.need }) : "",
     l.estimatedNeed ? tr("shopPlanNeedEstimated", { amount: l.estimatedNeed }) : "",
@@ -116,6 +119,16 @@ function Parts({ parts, onChoice }: { parts: PartView[]; onChoice?: OnChoice }) 
   );
 }
 
+/** How old the price of a part is: marked when it is old, small for a regular price, nothing for an offer. */
+const partAge = (p: PartView): string =>
+  p.old
+    ? p.seen
+      ? tr("shopPlanOld", { date: shortDate(p.seen) })
+      : tr("shopPlanOldNoDate")
+    : p.seen && !p.offer
+      ? tr("priceSeenOn", { date: shortDate(p.seen) })
+      : "";
+
 /** The facts of one part of a mixed buy: brand, offer, earlier price, AI mark, deposit. */
 const partFacts = (p: PartView): string =>
   [
@@ -124,6 +137,8 @@ const partFacts = (p: PartView): string =>
     p.aiNo ? tr("shopPlanAiNo") : "",
     p.deposit ? tr("shopPlanDeposit", { sum: money(p.deposit) }) : "",
     offerText(p),
+    p.appOnly ? tr("priceApp") : "",
+    partAge(p),
   ]
     .filter(Boolean)
     .join(" · ");

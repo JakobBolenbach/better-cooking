@@ -91,6 +91,61 @@ describe("spoons, cups and pinches", () => {
   });
 });
 
+describe("bunches, sheets and units that cannot be converted", () => {
+  it("prices three bunches as three packs of any size", () => {
+    const { line } = plan(
+      "- [ ] 3 Bund Frühlingszwiebeln\n",
+      "Frühlingszwiebeln |  | 0.99 | 150 g |  |  | 2026-11-20 | manual",
+    );
+    expect(line).toMatchObject({ packs: 3, price: 2.97 });
+    expect(
+      plan("- [ ] 2 Bund Petersilie\n", "Petersilie |  | 0.89 | 1 Bund |  |  | 2026-11-20 | manual").line,
+    ).toMatchObject({
+      packs: 2,
+      price: 1.78,
+    });
+  });
+
+  it("prices 12 sheets of gelatine against a pack of 6 sheets exactly, and at least one pack otherwise", () => {
+    const row = (amount: string) => `Gelatine |  | 1.20 | ${amount} |  |  | 2026-11-20 | manual`;
+    expect(plan("- [ ] 12 Blatt Gelatine\n", row("6 Blatt")).line).toMatchObject({ packs: 2, price: 2.4 });
+    expect(plan("- [ ] 12 Blatt Gelatine\n", row("20 g")).line).toMatchObject({ packs: 1, price: 1.2 });
+  });
+
+  it("keeps 2 Päckchen and 1 TL of one ingredient as two needs, none is left out", () => {
+    const { result } = plan(
+      "- [ ] 2 Päckchen Backpulver\n- [ ] 1 TL Backpulver\n",
+      "Backpulver |  | 0.60 | 4 Päckchen |  |  | 2026-11-20 | manual",
+    );
+    expect(result.best?.stores[0].items.map((l) => `${l.amount}|${l.unit}`)).toEqual(["2|Päckchen"]);
+    expect(result.best?.missing).toHaveLength(1);
+  });
+
+  it("keeps 1 stick of butter next to 100 g of butter", () => {
+    const { result } = plan(
+      "- [ ] 1 stick butter\n- [ ] 100 g butter\n",
+      "butter |  | 2.19 | 250 g |  |  | 2026-11-20 | manual",
+    );
+    expect(result.best?.stores[0].items.map((l) => `${l.amount}|${l.unit}`)).toEqual(["100|g"]);
+    expect(result.best?.missing).toHaveLength(1);
+  });
+});
+
+describe("how the plan says what was estimated", () => {
+  it("marks a converted need with ≈, rounds it, and shows a pinch as 1 g", () => {
+    const flour = plan("- [ ] 2 EL Mehl\n", "Mehl |  | 1.19 | 1 kg |  |  | 2026-11-20 | manual").view?.stores[0]
+      .lines[0];
+    expect(flour?.need).toBe("≈ 30 ml");
+    expect(flour?.estimated).toMatch(/17 g/);
+    const salt = plan("- [ ] 1 Prise Salz\n", "Salz |  | 0.60 | 500 g |  |  | 2026-11-20 | manual").view?.stores[0]
+      .lines[0];
+    expect(salt?.estimatedNeed).toBe("1 g");
+    const honey = plan("- [ ] 4 EL Honig\n", "Honig |  | 8 | per kg |  |  | 2026-11-20 | manual").view?.stores[0]
+      .lines[0];
+    expect(honey?.title).toBe("≈ 60 ml Honig");
+  });
+});
+
 describe("grams against millilitres", () => {
   const milk = { key: "milch", amount: 300, unit: "g" };
   const row = { item: "milch", store: "a", price: 1.1, amount: "1 l" };
