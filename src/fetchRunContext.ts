@@ -1,7 +1,7 @@
 // What one "Fetch prices" run shares between its stores (src/fetchPricesService.ts): the time stamp of the note, the line for a store that is not
 // fetched, and the context of the run. Pure, no Obsidian. Tested through tests/fetchPricesService.test.ts.
 
-import type { FetchResponse, Get } from "./chains/types";
+import type { FetchResponse, Get, PdfReader } from "./chains/types";
 import type { OffersRead } from "./fetchStoreRun";
 import type { ProductChoice } from "./productChoices";
 import type { PriceGet } from "./priceFetch";
@@ -36,4 +36,6 @@ export interface RunContext {
   /** The market list of a chain, read at most once per run: the answers (or failures) by address, and the list's own guarded `get`. */
   lists: Map<string, Promise<FetchResponse>>;
   listGets: Map<string, Get>;
+  /** Reads the text of a PDF (Lidl's flyer). */
+  pdf: PdfReader;
 }

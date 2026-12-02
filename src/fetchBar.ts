@@ -3,6 +3,7 @@
 // stores a refusal has paused. Pure, no Obsidian. Tested in tests/fetchBar.test.ts.
 
 import { currentCatalog } from "./fetchMerge";
+import { largeStateOf } from "./fetchLarge";
 import { newWeekSince, offersFresh, pausedUntil, targetOf } from "./fetchPlan";
 import { locale, type Lang } from "./i18n";
 import { isCatalogText, parseCatalog, type DayRange } from "./priceCatalog";
@@ -21,14 +22,40 @@ export interface BarModel {
   stale?: { week: DayRange; since: string };
   /** Offers are not fresh but there is no week to name (a note with only an attempt). */
   staleNoWeek: boolean;
+  /** The stores of chains with one big download (Lidl's flyer): fetched only by their own button (src/fetchLarge.ts), so they are not in `fetchable`. */
+  large?: LargeModel;
   /** Stores a refusal or a changed page has paused (this market's note only), with the day until which nothing is tried automatically; the bar says so while the automatic fetch is on. */
   paused: { name: string; until: string }[];
   /** Fetchable stores whose market is not in the chain's list any more (the last attempt says `unlisted`): "Find stores" fixes it, a fetch cannot. */
   unlisted: string[];
 }
 
+export interface LargeModel {
+  /** The stores' names, the approximate size for the line before the tap (MB; the question names the real one), the hosts. */
+  names: string[];
+  mb: number;
+  hosts: string[];
+  /** A flyer is due: this week's was not read yet and the note holds no fresh offers. The main button is shown. */
+  due: boolean;
+  /**
+   * This week's flyer was read (by the current parser) on an earlier day and no usable offers were taken from it: "read again" is offered, and the main
+   * button is not (it would ask for 70 MB and download nothing). A flyer that was read and accepted ends the matter for the week (ADR 0012 D13), so it
+   * gets no button, and neither does one that was read today.
+   */
+  again: boolean;
+  /** This week's flyer was read today and gave nothing usable: no button, a line says a new try is possible tomorrow. */
+  today: boolean;
+  /** The one store the button, the question and the run are about (its id): the first one that is due, else the first one to read again. */
+  target?: string;
+}
+
 /** The bar's model for a Stores note and the texts of the prices notes (store id to text). */
-export function barModel(storesText: string, catalogs: Record<string, string | undefined>, today: string): BarModel {
+export function barModel(
+  storesText: string,
+  catalogs: Record<string, string | undefined>,
+  today: string,
+  bodyToday = true,
+): BarModel {
   const stores = parseStoresNote(storesText).stores.filter((s) => s.chain);
   const model: BarModel = {
     fetchable: 0,
@@ -39,11 +66,33 @@ export function barModel(storesText: string, catalogs: Record<string, string | u
     paused: [],
     unlisted: [],
   };
+  let dueId: string | undefined;
+  let againId: string | undefined;
   for (const s of stores) {
     const t = targetOf(s);
     if (t?.kind !== "ready") continue;
-    model.fetchable++;
     const text = catalogs[s.id];
+    if (t.chain.large) {
+      const big = (model.large ??= {
+        names: [],
+        mb: t.chain.large.mb,
+        hosts: [...t.chain.hosts],
+        due: false,
+        again: false,
+        today: false,
+      });
+      big.names.push(s.name);
+      const state = largeStateOf(text, t.chain, today, bodyToday);
+      if (state === "due") {
+        big.due = true;
+        dueId ??= s.id;
+      } else if (state === "again") {
+        big.again = true;
+        againId ??= s.id;
+      } else if (state === "today") big.today = true;
+      continue;
+    }
+    model.fetchable++;
     const read = text?.trim() ? parseCatalog(text) : undefined;
     if (!read?.ok) {
       (text && read && isCatalogText(text) ? model.damaged : model.missing).push(s.name);
@@ -64,6 +113,12 @@ export function barModel(storesText: string, catalogs: Record<string, string | u
     if (header.week && since) model.stale ??= { week: header.week, since };
     else if (!model.stale) model.staleNoWeek = true;
   }
+  // One button at most: a flyer that is due is read for all the stores (the ones read already are skipped), so "read again" and the line wait for it.
+  if (model.large?.due) model.large.again = model.large.today = false;
+  else if (model.large?.again) model.large.today = false;
+  // The one button, the question and the run refer to one store: the one that is due, else the one to read again.
+  const target = model.large?.due ? dueId : model.large?.again ? againId : undefined;
+  if (model.large && target) model.large.target = target;
   return model;
 }
 

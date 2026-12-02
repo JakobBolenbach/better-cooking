@@ -139,7 +139,7 @@ export class RadiusSearcher {
           let g = gets.get(id);
           if (!g) {
             const chain = CHAINS.find((c) => c.id === id)!;
-            g = chainGet(chain, this.host.transport, this.host.gate.pace, this.host.clock);
+            g = chainGet(chain, this.host.transport, this.host.gate.pace, undefined, this.host.clock);
             gets.set(id, g);
             this.gets.add(g);
           }

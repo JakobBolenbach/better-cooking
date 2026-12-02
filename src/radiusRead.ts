@@ -13,8 +13,10 @@ import { listAldiNordStores } from "./chains/aldiNordStores";
 import { listFristoMarkets } from "./chains/fristoMarkets";
 import { listGlobusMarkets } from "./chains/globusMarkets";
 import { listKauflandStores, readKauflandStores } from "./chains/kauflandMarkets";
+import { listLidlTowns, readLidlTown } from "./chains/lidlMarkets";
 import type { StoreSlug } from "./chains/kauflandMarkets";
 import { loadMarketList as listPennyMarkets } from "./chains/penny";
+import { CHAINS } from "./chains";
 import { FetchFailure, type ChainId, type Get, type Market } from "./chains/types";
 import { pinOf } from "./geocode";
 import type { PriceGet } from "./priceFetch";
@@ -22,6 +24,7 @@ import {
   MAX_GLOBUS_PINS,
   MAX_KAUFLAND_FILES,
   KAUFLAND_REACH_KM,
+  LIDL_REACH_KM,
   TOTAL_BYTES,
   addressOf,
   centroids,
@@ -29,6 +32,7 @@ import {
   type FailReason,
   globusPrefilter,
   kauflandCandidates,
+  lidlTownSlugs,
   townIndex,
   type ChainRead,
   type Hint,
@@ -44,6 +48,8 @@ export class RadiusCache {
   private lists = new Map<string, { at: number; markets: Market[] }>();
   private slugs: { at: number; stores: StoreSlug[] } | undefined;
   private stores = new Map<string, { at: number; market: Market | null }>();
+  private towns: { at: number; slugs: string[] } | undefined;
+  private townStores = new Map<string, { at: number; markets: Market[] }>();
   private pins = new Map<string, LatLng | null>();
 
   constructor(private now: () => number = () => Date.now()) {}
@@ -70,6 +76,20 @@ export class RadiusCache {
   }
   setStore(id: string, market: Market | null): void {
     this.stores.set(id, { at: this.now(), market });
+  }
+  lidlTowns(): string[] | undefined {
+    return this.towns && this.fresh(this.towns.at) ? this.towns.slugs : undefined;
+  }
+  setLidlTowns(slugs: string[]): void {
+    this.towns = { at: this.now(), slugs };
+  }
+  /** The stores of a Lidl town's payload (those with a place and those without). */
+  lidlTown(slug: string): Market[] | undefined {
+    const e = this.townStores.get(slug);
+    return e && this.fresh(e.at) ? e.markets : undefined;
+  }
+  setLidlTown(slug: string, markets: Market[]): void {
+    this.townStores.set(slug, { at: this.now(), markets });
   }
   pin(id: string): LatLng | null | undefined {
     return this.pins.get(id);
@@ -148,8 +168,7 @@ export class RadiusReader {
 
   /** The reads of the ticked chains in the order of the chain list; stops early only for a cancel. */
   async run(): Promise<Map<string, ChainRead>> {
-    const order: ChainId[] = ["aldi-nord", "aldi-sued", "penny", "kaufland", "globus", "fristo"];
-    for (const id of order.filter((c) => this.ctx.ticked.includes(c))) {
+    for (const id of CHAINS.map((c) => c.id).filter((c) => this.ctx.ticked.includes(c))) {
       this.ctx.step(id);
       let read: ChainRead;
       try {
@@ -167,6 +186,7 @@ export class RadiusReader {
     if (id === "aldi-sued") return this.aldiSued();
     if (id === "kaufland") return this.kaufland();
     if (id === "globus") return this.globus();
+    if (id === "lidl") return this.lidl();
     return { markets: await this.list(id) };
   }
 
@@ -203,6 +223,46 @@ export class RadiusReader {
     const hints: Hint[] = ["townsOnly"];
     if (kauflandCandidates(slugs, towns, Infinity).length > MAX_KAUFLAND_FILES) hints.push("capped");
     return { markets, ...(cut ? { cut } : {}), hints };
+  }
+
+  /**
+   * Lidl (ADR D5): the town pages of the three nearest towns of the index that have a page of their own (two requests each), the stores of their
+   * payloads that have a place. The stores of nearby towns that a payload lists carry no coordinates and are not placed; their towns are read when
+   * they are in the index. So only towns with known coordinates are searched, and at most three.
+   */
+  private async lidl(): Promise<ChainRead> {
+    const { lists, first } = await this.indexLists();
+    if (!lists.length) throw first;
+    const ctx = this.ctx;
+    let slugs = ctx.cache.lidlTowns();
+    if (!slugs) {
+      if (ctx.bytes() >= TOTAL_BYTES) throw new FetchFailure("limit", "the search's byte budget is spent");
+      slugs = await listLidlTowns(ctx.getFor("lidl").get);
+      ctx.cache.setLidlTowns(slugs);
+    }
+    const { picked, more } = lidlTownSlugs(slugs, townIndex(lists, ctx.home, ctx.radius));
+    const markets = new Map<string, Market>();
+    let cut = false;
+    for (const slug of picked) {
+      let town = ctx.cache.lidlTown(slug);
+      if (!town) {
+        try {
+          town = (await readLidlTown(slug, ctx.getFor("lidl").get)) ?? [];
+          ctx.cache.setLidlTown(slug, town);
+        } catch (e) {
+          if (e instanceof FetchFailure && (e.kind === "limit" || e.kind === "cancelled")) {
+            cut = true;
+            break;
+          }
+          throw e;
+        }
+      }
+      for (const m of town) if (!markets.has(m.id)) markets.set(m.id, m);
+    }
+    const hints: Hint[] = ["townsOnly"];
+    if (more) hints.push("capped");
+    if (ctx.radius > LIDL_REACH_KM) hints.push("reach");
+    return { markets: [...markets.values()], ...(cut ? { cut } : {}), hints };
   }
 
   private async globus(): Promise<ChainRead> {

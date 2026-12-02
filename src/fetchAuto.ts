@@ -8,6 +8,7 @@ import type { WantedItem } from "./chains/types";
 import { currentCatalog } from "./fetchMerge";
 import { pausedUntil, planStore, targetOf, type PlanOptions } from "./fetchPlan";
 import { isCatalogText, parseCatalog } from "./priceCatalog";
+import type { LocalStore } from "./localStore";
 import type { StoreInfo } from "./storesNote";
 
 /** The days of the last automatic try per store id, as this device keeps them. */
@@ -25,6 +26,24 @@ export function readTries(raw: unknown, today: string): AutoTries {
   for (const [id, day] of Object.entries(raw))
     if (typeof day === "string" && DAY.test(day) && day === today) out[id] = day;
   return out;
+}
+
+/** The tries of today on this device; a value that cannot be read is no tries. */
+export function triesFrom(store: LocalStore | undefined, today: string): AutoTries {
+  try {
+    return readTries(store?.load(), today);
+  } catch {
+    return {};
+  }
+}
+
+/** Records that a store was tried today; a value that cannot be saved is left (the note's last attempt still holds the store for the day). */
+export function markTriedIn(store: LocalStore | undefined, id: string, today: string): void {
+  try {
+    store?.save({ ...triesFrom(store, today), [id]: today });
+  } catch {
+    /* see above */
+  }
 }
 
 /** Why a store is not asked by an automatic try; undefined when it may be. */

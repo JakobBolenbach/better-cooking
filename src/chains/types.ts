@@ -35,7 +35,7 @@
 // - Prices are euros as numbers, dates are ISO days ("2026-12-01"), `today` is the device's day, passed in so a parser stays pure.
 
 /** The chains the plugin knows. The id is what the Stores note and the prices note store (`Chain`, front matter `chain`). */
-export type ChainId = "aldi-nord" | "aldi-sued" | "penny" | "kaufland" | "globus" | "fristo";
+export type ChainId = "aldi-nord" | "aldi-sued" | "penny" | "kaufland" | "globus" | "fristo" | "lidl";
 
 /**
  * A product as a retailer shows it, reduced to facts. The prices note and the matcher read it; they never see the page.
@@ -90,7 +90,7 @@ export interface Market {
   street?: string;
   /**
    * The place of the market in degrees (WGS 84, 5 decimals, inside Germany), where the chain's own list gives a plausible one (Penny, Kaufland,
-   * Aldi Nord, Fristo). Only the downloaded list carries them; the radius search (src/radiusSearch.ts) writes them to the stops table (ADR 0012 D4, D5).
+   * Aldi Nord, Fristo, Lidl's store list). Only the downloaded list carries them; the radius search (src/radiusSearch.ts) writes them to the stops table (ADR 0012 D4, D5).
    */
   lat?: number;
   lon?: number;
@@ -156,6 +156,21 @@ export interface ChainOutcome {
   misses?: string[];
   /** Regular prices: stored product pages (paths) that answered 404 or 410, answered 200 without any product record, or (complete run with another fitting page only) no longer match their item by name; the caller drops their rows, and a page that is in `products` is never in `gone`. */
   gone?: string[];
+  /** Offers: the id of the document the rows were read from (Lidl: the flyer's slug); the note remembers it (`flyer`) so that an unchanged one is not read again. */
+  docId?: string;
+  /** Offers: rows of the document that were read but not kept, because their layout or price could not be trusted (Lidl); shown in the run's line and written to the note's `dropped`. */
+  dropped?: number;
+  /** Offers: the document that was downloaded and read in this run as "id@parser" (Lidl), also when nothing of it was kept; the note remembers it (`tried`) so that a flyer that was read and discarded is not downloaded again by every tap. */
+  tried?: string;
+  /** Offers: the document is the one the note holds already; nothing was downloaded, `products` is empty and the stored offers stay (their fetch time moves on). */
+  same?: boolean;
+  /**
+   * Offers, for the summary line: why a big document was not read (Lidl): `readBefore` (read and not accepted earlier this week), `second` (the run reads
+   * one file and another store's file came first), `busy` (the earlier download still runs), `noFlyer` (no flyer is listed for today), and the budget of
+   * the day (src/largeBudget.ts): `spentBody` (a body arrived today), `spentRefused` (the host refused), `spentTooLarge` (over the size cap), `spentTwice`
+   * (two transfers ended without a body).
+   */
+  docState?: DocState;
   /**
    * Offers: the rows of the whole page when the offers are few (Fristo: two highlights, sometimes none, beside about 20 permanent prices).
    * The count test (at least 5 rows, 30 % of the last count) and the note's baseline use this number instead of `products.length`.
@@ -166,6 +181,10 @@ export interface ChainOutcome {
   /** Offers: regular rows (`FetchedProduct.id` and price) that the page showed again in this read (Fristo: its permanent prices); the seen day of a stored row with the same price is renewed so the note's baseline for the whole list stays fresh. */
   seenAgain?: { id: string; price: number }[];
 }
+
+/** Why a big document was not read, for the line of the summary. */
+export type DocState =
+  "readBefore" | "second" | "busy" | "noFlyer" | "spentBody" | "spentRefused" | "spentTooLarge" | "spentTwice";
 
 /** What `get` hands back: the answer of an accepted request. */
 export interface FetchResponse {
@@ -189,6 +208,56 @@ export interface GetOptions {
  */
 export type Get = (url: string, options?: GetOptions) => Promise<FetchResponse>;
 
+/** The size cap of the one binary file of a run (Lidl's flyer PDF, 67 to 83 MB in December 2026). */
+export const MAX_BINARY_BYTES = 100 * 1024 * 1024;
+
+/** What `getBinary` hands back: the body as bytes, held in memory by the caller only as long as it reads them. */
+export interface BinaryResponse {
+  status: number;
+  headers: Record<string, string>;
+  data: ArrayBuffer;
+  /** The body size in bytes. */
+  bytes: number;
+}
+
+/**
+ * The guarded fetch for one big binary file (a PDF, Lidl's flyer): the same checks as `Get` (host allowlist, public address, one request at a
+ * time, pause per host, cancel) with its own size cap, timeout and byte budget. The bytes are never written anywhere (ADR 0012, "fetched prices").
+ */
+export type GetBinary = (url: string) => Promise<BinaryResponse>;
+
+/** One text item of a PDF page as pdf.js gives it: top-left origin (`y` grows downwards), font size in `height`. */
+export interface TextItem {
+  str: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  fontName: string;
+  /** The page number, from 1. */
+  page: number;
+}
+
+/** The text items of a PDF, page by page. The reader frees the document before it returns; nothing of the file stays. */
+export type PdfReader = (data: ArrayBuffer) => Promise<TextItem[][]>;
+
+/** What the note says about the chain's document: `flyer` (the id the offers were read from), `offers` (how many rows the note holds) and `tried` (the last document read, "id@parser"). */
+export interface KnownDocument {
+  flyer?: string;
+  offers?: number;
+  tried?: string;
+}
+
+/** What a run gives a chain beyond `get`: for chains that read a big document. */
+export interface OfferExtras {
+  /** `flyer` of the note that this run starts from: when the chain's current document has this id, nothing is downloaded. */
+  known?: KnownDocument;
+  binary?: GetBinary;
+  pdf?: PdfReader;
+  /** Reports where a long read is: the download of the file, the reading of it. */
+  stage?: (stage: "download" | "read") => void;
+}
+
 /** Why `get` did not return an answer. */
 export type FailKind =
   /** A refusal: 401, 403, 429, 503, `cf-mitigated`, a challenge or "access denied" page. */
@@ -201,6 +270,12 @@ export type FailKind =
   /** The run's request, product page or byte budget is spent. */
   | "limit"
   | "cancelled"
+  /** Another big download to the same host is still running in the background (after a cancel or a timeout); none is started on top of it. */
+  | "busy"
+  /** The run has read its one big file already; this one waits for the next tap. */
+  | "another"
+  /** The file is spent for today (a body arrived, a refusal, over the cap, two transfers without a body); the message says which (src/largeBudget.ts). Nothing was requested. */
+  | "spent"
   /** The address is not allowed (host not on the chain's list, not public, not https). A bug in a chain module. */
   | "refused";
 
@@ -224,6 +299,14 @@ export class PageChanged extends Error {
 }
 
 /** A chain. `get` is the guarded fetch of this chain (its hosts are the allowlist), `today` the device's day (ISO). */
+/** What the small documents say about the big file of the week: its size and address, or why there is nothing to download. */
+export type FlyerSize =
+  | { kind: "size"; bytes: number; file: string; slug: string }
+  | { kind: "none" }
+  | { kind: "unsized" }
+  | { kind: "tooLarge"; bytes: number }
+  | { kind: "unreadable" };
+
 export interface ChainSource {
   id: ChainId;
   /** Display name ("Aldi Nord"). */
@@ -234,12 +317,19 @@ export interface ChainSource {
   hosts: string[];
   /** The chain's offers and prices depend on the market (a store); false for national chains. */
   needsMarket: boolean;
+  /** The chain's offers come as one big file (about `mb` MB, Lidl's PDF): read only on the user's explicit tap, never in an automatic fetch (`fetchOffers` gets `OfferExtras.binary`). */
+  large?: {
+    mb: number;
+    weekOf?: (docId: string) => { from: string; until: string } | undefined;
+    /** The size of the file a run would download, read from small documents before anything big is asked for (the question names it). */
+    size?: (market: Market | null, get: Get, today: string) => Promise<FlyerSize>;
+  };
   /** Markets for a postcode or town; only called on the user's "Find stores". Throws `FetchFailure`, or `PageChanged` when the list has not the expected shape (an empty result is only for a query that fits no market). */
   findMarkets?(query: { zip?: string; town?: string }, get: Get): Promise<MarketSearch>;
   /** One market of the chain's whole list by its id, wherever it is (no postcode filter, no cut to a few); undefined when the list lacks it. Same failures as `findMarkets`. */
   findMarketById?(id: string, get: Get): Promise<Market | undefined>;
   /** The current offers (and next week's preview where the chain publishes one). */
-  fetchOffers(market: Market | null, get: Get, today: string): Promise<ChainOutcome>;
+  fetchOffers(market: Market | null, get: Get, today: string, extras?: OfferExtras): Promise<ChainOutcome>;
   /** Regular prices for list items; absent for chains that publish none. */
   fetchRegular?(market: Market | null, wanted: WantedItem[], get: Get, today: string): Promise<ChainOutcome>;
 }

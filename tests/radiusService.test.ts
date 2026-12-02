@@ -8,9 +8,19 @@ import { RadiusSearcher, type RadiusHost } from "../src/radiusService";
 import { RequestGate } from "../src/requestGate";
 import type { Transport } from "../src/priceFetch";
 import type { MergeInput } from "../src/stopsMerge";
-import { HOME, OVERPASS, instantClock, pages, photonAddress, photonPostcode, recorder } from "./radiusFixtures";
+import { townPage, townPayload } from "./chains/lidlPayloadFixtures";
+import {
+  HOME,
+  OVERPASS,
+  instantClock,
+  lidlSitemap,
+  pages,
+  photonAddress,
+  photonPostcode,
+  recorder,
+} from "./radiusFixtures";
 
-const ALL = ["aldi-nord", "aldi-sued", "penny", "kaufland", "globus", "fristo"] as const;
+const ALL = ["aldi-nord", "aldi-sued", "penny", "kaufland", "globus", "fristo", "lidl"] as const;
 const OVERPASS_URL = "https://overpass-api.de/*";
 const PHOTON_URL = "https://photon.komoot.io/*";
 const refuse = (status: number): FetchResponse => ({ status, text: "", headers: {}, bytes: 0 });
@@ -71,6 +81,7 @@ describe("search", () => {
     expect(by["kaufland"]).toMatchObject({ status: "found", kept: 2, hints: ["townsOnly"] });
     expect(by["globus"]).toMatchObject({ status: "found", kept: 1 });
     expect(by["fristo"]).toMatchObject({ status: "found", kept: 2 });
+    expect(by["lidl"]).toMatchObject({ status: "found", kept: 3, noCoordinates: 1, hints: ["townsOnly"] });
     expect(r.reports.filter((x) => x.status === "notSearchable").map((x) => x.id)).toEqual([
       "edeka",
       "rewe",
@@ -89,16 +100,21 @@ describe("search", () => {
       "https://filiale.kaufland.de/.klstorebygeo.storeName=DE9102.json",
       "https://www.globus.de/maerkte.php",
       "https://produkte.globus.de/netformic/markets/list",
+      "https://www.lidl.de/s/de-DE/filialen/sitemap.xml",
+      "https://www.lidl.de/s/de-DE/filialen/koeln/",
+      "https://www.lidl.de/s/de-DE/filialen/koeln/_payload.json?_b=b1",
+      "https://www.lidl.de/s/de-DE/filialen/bergisch-gladbach/",
+      "https://www.lidl.de/s/de-DE/filialen/bergisch-gladbach/_payload.json?_b=b2",
     ]);
     expect(geo.calls).toHaveLength(2);
-    expect(r.requests).toBe(10);
+    expect(r.requests).toBe(15);
     // One merge, with the stores of the searched chains, nothing failed.
     expect(merges).toHaveLength(1);
     expect(merges[0]).toMatchObject({ home: HOME, radius: 15, failed: [] });
     expect([...merges[0].searched].sort()).toEqual([...ALL].sort());
-    expect(merges[0].found).toHaveLength(4 + 2 + 2 + 1 + 2);
+    expect(merges[0].found).toHaveLength(4 + 2 + 2 + 1 + 2 + 3);
     // Every found store passes the stops checks: nothing is dropped (ids of every chain fit their pattern, Fristo's too).
-    expect(r.merge!.result.counts).toMatchObject({ added: 11, dropped: 0, ignored: 0 });
+    expect(r.merge!.result.counts).toMatchObject({ added: 14, dropped: 0, ignored: 0 });
   });
 
   it("a Kaufland in a town that no list knows is missed, and the report says only towns with known coordinates were searched", async () => {
@@ -300,17 +316,90 @@ describe("search", () => {
     expect((await s.search({ home: HOME, radius: 15, chains: ["penny"] })).status).toBe("writeFailed");
   });
 
-  it("reports each chain's step as it is read", async () => {
+  it("reports each chain's step as it is read, in the order of the chain list", async () => {
     const { s } = setup();
     const steps: string[] = [];
-    await s.search({ home: HOME, radius: 15, chains: ALL }, (id) => steps.push(id));
-    expect(steps).toEqual(
-      [...ALL].sort(
-        (a, b) =>
-          ["aldi-nord", "aldi-sued", "penny", "kaufland", "globus", "fristo"].indexOf(a) -
-          ["aldi-nord", "aldi-sued", "penny", "kaufland", "globus", "fristo"].indexOf(b),
-      ),
-    );
+    await s.search({ home: HOME, radius: 15, chains: [...ALL].reverse() }, (id) => steps.push(id));
+    expect(steps).toEqual(["aldi-nord", "aldi-sued", "penny", "kaufland", "globus", "fristo", "lidl"]);
+  });
+
+  describe("Lidl", () => {
+    it("reads the town pages of the nearest towns of the index that have a page of their own, at most three, and says so", async () => {
+      const { s, chains } = setup({
+        table: {
+          "https://www.lidl.de/s/de-DE/filialen/sitemap.xml": lidlSitemap([
+            "koeln",
+            "bergisch-gladbach",
+            "beispielhausen",
+            "probenau",
+          ]),
+          "https://www.lidl.de/s/de-DE/filialen/beispielhausen/": townPage("b3"),
+          "https://www.lidl.de/s/de-DE/filialen/beispielhausen/_payload.json?_b=b3": townPayload(
+            [{ id: "DE90021", zip: "50667", city: "Beispielhausen", lat: 50.94, lon: 6.96 }],
+            [],
+          ),
+        },
+      });
+      const r = await s.search({ home: HOME, radius: 15, chains: ["lidl"] });
+      const lidl = chains.calls.filter((u) => u.includes("lidl.de") && !u.includes("sitemap"));
+      expect(lidl.filter((u) => u.endsWith("/")).map((u) => u.split("/").at(-2))).toEqual([
+        "beispielhausen",
+        "koeln",
+        "probenau",
+      ]);
+      expect(r.reports.find((x) => x.id === "lidl")).toMatchObject({
+        status: "found",
+        kept: 3,
+        hints: ["townsOnly", "capped"],
+      });
+    });
+
+    it("never guesses a town page by a prefix: Hamm has no page of its own, so none is read for it", async () => {
+      const { s, chains } = setup({
+        table: {
+          "https://www.lidl.de/s/de-DE/filialen/sitemap.xml": lidlSitemap(["hamm-sieg", "hammelburg"]),
+          "https://www.penny.de/.rest/market":
+            '[{"wwIdent":"100001","sellingRegion":"99Z-01-01","zipCode":"59063","city":"Hamm","latitude":"51.68","longitude":"7.82"}]',
+        },
+      });
+      const r = await s.search({ home: { lat: 51.68, lng: 7.82 }, radius: 15, chains: ["lidl"] });
+      expect(chains.calls.filter((u) => u.includes("lidl.de"))).toEqual([
+        "https://www.lidl.de/s/de-DE/filialen/sitemap.xml",
+      ]);
+      expect(r.reports.find((x) => x.id === "lidl")).toMatchObject({ status: "none", hints: ["townsOnly"] });
+    });
+
+    it("says when the radius is larger than the area the town data covers", async () => {
+      const { s } = setup();
+      const wide = await s.search({ home: HOME, radius: 30, chains: ["lidl"] });
+      expect(wide.reports.find((x) => x.id === "lidl")!.hints).toContain("reach");
+      const narrow = await s.search({ home: HOME, radius: 20, chains: ["lidl"] });
+      expect(narrow.reports.find((x) => x.id === "lidl")!.hints).not.toContain("reach");
+    });
+
+    it("takes the town data from the session on a second search", async () => {
+      const { s, chains } = setup();
+      await s.search({ home: HOME, radius: 15, chains: ["lidl"] });
+      const before = chains.calls.length;
+      await s.search({ home: HOME, radius: 10, chains: ["lidl"] });
+      expect(chains.calls.length).toBe(before);
+    });
+
+    it("a town page that is gone is skipped, a payload that changed fails the chain, a refusal fails it with its reason", async () => {
+      const gone = setup({ table: { "https://www.lidl.de/s/de-DE/filialen/koeln/": refuse(404) } });
+      const g = await gone.s.search({ home: HOME, radius: 15, chains: ["lidl"] });
+      expect(g.reports.find((x) => x.id === "lidl")).toMatchObject({ status: "found", kept: 1 });
+      const changed = setup({
+        table: { "https://www.lidl.de/s/de-DE/filialen/koeln/_payload.json?_b=b1": "not a payload" },
+      });
+      expect(
+        (await changed.s.search({ home: HOME, radius: 15, chains: ["lidl"] })).reports.find((x) => x.id === "lidl"),
+      ).toMatchObject({ status: "failed", reason: "changed" });
+      const blocked = setup({ table: { "https://www.lidl.de/s/de-DE/filialen/sitemap.xml": refuse(403) } });
+      expect(
+        (await blocked.s.search({ home: HOME, radius: 15, chains: ["lidl"] })).reports.find((x) => x.id === "lidl"),
+      ).toMatchObject({ status: "failed", reason: "blocked" });
+    });
   });
 });
 

@@ -9,9 +9,11 @@
 
 import { CHAINS } from "./chains";
 import { candidatesFor, MAX_CANDIDATES, type StoreSlug } from "./chains/kauflandMarkets";
+import { MAX_TOWN_PAGES } from "./chains/lidlMarkets";
 import { FetchFailure, PageChanged, type ChainId, type Market } from "./chains/types";
 import { haversineKm } from "./geo";
 import { MAX_MARKETS_PER_CHAIN, townKey } from "./marketSearch";
+import { foldName } from "./shopPrices";
 import { roundTo, type LatLng } from "./stopGeo";
 import type { FoundStop } from "./stopsMerge";
 
@@ -89,6 +91,42 @@ export function kauflandCandidates(
     }
   }
   return out;
+}
+
+/** Lidl's payload names the stores of a town and the nearby ones; only the town's own stores have coordinates, and it covers about this many km around the town. */
+export const LIDL_REACH_KM = 22;
+
+/**
+ * The Lidl town pages to read: for each town of the index (nearest first) the sitemap slug that is exactly its name ("Köln" is `koeln`), each slug once,
+ * at most `cap` (three towns, two requests each, ADR D5). A town without a page of its own of that name is skipped, never guessed by a prefix.
+ * `more` says that further towns of the index had a page and were left out.
+ */
+export function lidlTownSlugs(
+  slugs: readonly string[],
+  towns: readonly IndexTown[],
+  cap = MAX_TOWN_PAGES,
+): { picked: string[]; more: boolean } {
+  // Compared folded on both sides ("Köln" and `koeln`, "Mülheim" and `muelheim` are the same town: `foldName` writes umlauts one way).
+  const folded = (text: string): string =>
+    foldName(text.replace(/-/g, " "))
+      .split(" ")
+      .map((w) => w.replace(/[^a-z0-9]/g, ""))
+      .filter(Boolean)
+      .join("-");
+  const bySlug = new Map<string, string>();
+  for (const slug of slugs) if (!bySlug.has(folded(slug))) bySlug.set(folded(slug), slug);
+  const picked: string[] = [];
+  let more = false;
+  for (const t of towns) {
+    const slug = bySlug.get(folded(t.town));
+    if (!slug || picked.includes(slug)) continue;
+    if (picked.length >= cap) {
+      more = true;
+      break;
+    }
+    picked.push(slug);
+  }
+  return { picked, more };
 }
 
 export interface Coverage {
@@ -191,6 +229,8 @@ export function failReason(e: unknown): FailReason {
   if (e instanceof FetchFailure) {
     if (e.kind === "tooLarge") return "changed";
     if (e.kind === "refused") return "error";
+    // The big-file rules of the price fetch (`busy`, `another`, `spent`) are budgets too; a radius search reads no big file.
+    if (e.kind === "busy" || e.kind === "another" || e.kind === "spent") return "limit";
     return e.kind;
   }
   return "error";
@@ -210,8 +250,10 @@ export const NOT_SEARCHABLE: readonly { id: string; name: string; why: NotSearch
 export type Hint =
   /** Kaufland: only towns with known coordinates were searched (ADR D5). */
   | "townsOnly"
-  /** Kaufland: more candidate files than the cap; the nearest towns were read. */
+  /** Kaufland: more candidate files than the cap; the nearest towns were read. Lidl: more towns than the three read. */
   | "capped"
+  /** Lidl: the radius is larger than the area its town data covers (about 22 km around a town). */
+  | "reach"
   /** The reading was cut by a limit or a cancel; what was read is in the result, rows of earlier searches stay. */
   | "cut"
   /** Aldi Nord: no store in the radius and Aldi Süd stops were found: "no Aldi Nord store here, Aldi Süd is the one here". */

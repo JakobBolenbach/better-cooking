@@ -4798,9 +4798,10 @@ settings:
 }
 .rz-holen-liste li {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: baseline;
-  gap: 12px;
+  gap: 2px 12px;
   padding: 6px 0;
   border-bottom: 1px solid var(--k-linie);
   overflow-wrap: anywhere;
@@ -4816,6 +4817,16 @@ settings:
   flex-wrap: wrap;
   align-items: flex-start;
   gap: 8px;
+}
+.rz-holen-gross {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 8px;
+}
+.rz-holen-gross p {
+  margin: 0;
 }
 .rz-holen-mehr summary {
   list-style: none;

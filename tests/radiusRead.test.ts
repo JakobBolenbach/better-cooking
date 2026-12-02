@@ -54,6 +54,7 @@ function ctx(over: Partial<ReadContext> & { bytes?: () => number } = {}) {
             CHAINS.find((c) => c.id === id)!,
             r.transport,
             undefined,
+            undefined,
             clock,
           ),
         );

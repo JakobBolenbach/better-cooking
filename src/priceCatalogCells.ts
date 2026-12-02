@@ -146,6 +146,7 @@ const SLUG = /^[a-z0-9][a-z0-9-]{0,31}$/;
 const TOKEN = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,39}$/;
 /** A market id: a token, and for Globus `<code>/<slug>` ("rie/bochum"). */
 const MARKET = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,39}(?:\/[a-z0-9][a-z0-9-]{0,59})?$/;
+const FLYER_ID = /^[a-z0-9][a-z0-9-]{0,99}$/;
 const PARSER = /^[a-z0-9][a-z0-9._-]{0,30}@\d{1,4}$/;
 const SOURCE = /^https:\/\/[a-z0-9.-]{1,100}(\/[A-Za-z0-9\-._~%/?=&+,:@!$*;#]{0,150})?$/;
 const PAGE = /^\/(?!\/)[A-Za-z0-9\-._~%/?=&+,:@!$*;]{0,198}$/;
@@ -187,6 +188,13 @@ export const readResult = (s: string): FetchResult | undefined => RESULTS.find((
 export const readSlug = (s: string): string | undefined => (SLUG.test(s) ? s : undefined);
 export const readToken = (s: string): string | undefined => (TOKEN.test(s) ? s : undefined);
 export const readMarket = (s: string): string | undefined => (MARKET.test(s) ? s : undefined);
+/** The id of a flyer (Lidl's slug, "aktionsprospekt-30-11-2026-05-12-2026-d41331"). */
+export const readFlyerId = (s: string): string | undefined => (FLYER_ID.test(s) ? s : undefined);
+/** "id@parser" of the last document read ("aktionsprospekt-30-11-2026-05-12-2026-d41331@lidl@1"). */
+export const readTried = (s: string): string | undefined => {
+  const at = s.indexOf("@");
+  return at > 0 && readFlyerId(s.slice(0, at)) && readParser(s.slice(at + 1)) ? s : undefined;
+};
 export const readParser = (s: string): string | undefined => (PARSER.test(s) ? s : undefined);
 export const readSource = (s: string): string | undefined => (s.length <= 200 && SOURCE.test(s) ? s : undefined);
 

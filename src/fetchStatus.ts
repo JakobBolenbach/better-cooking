@@ -4,7 +4,14 @@
 // Tests: tests/fetchStatus.test.ts.
 
 import { formatDate, trIn, type Key, type Lang } from "./i18n";
-import { FetchFailure, PageChanged, type ChainOutcome, type ChainStatus, type FailKind } from "./chains/types";
+import {
+  FetchFailure,
+  PageChanged,
+  type ChainOutcome,
+  type ChainStatus,
+  type DocState,
+  type FailKind,
+} from "./chains/types";
 
 /** Statuses of a refusal (rate limit, forbidden, unauthorized, service unavailable). */
 const BLOCKED_STATUS = new Set([401, 403, 429, 503]);
@@ -69,14 +76,29 @@ export function countCheck(count: number, baseline: number | undefined): ChainOu
   return count >= baseline * BASELINE_SHARE ? null : "changed";
 }
 
-const FAILED: Record<FailKind, { status: ChainStatus; note: string }> = {
+const FAILED: Record<FailKind, { status: ChainStatus; note: string; docState?: ChainOutcome["docState"] }> = {
   blocked: { status: "blocked", note: "The site refused the request." },
   offline: { status: "offline", note: "No connection or no usable answer." },
   timeout: { status: "offline", note: "The site did not answer in time." },
   tooLarge: { status: "changed", note: "An answer was larger than the size cap and was discarded." },
   limit: { status: "partial", note: "The limit of requests or bytes for this run was reached." },
   cancelled: { status: "partial", note: "Cancelled." },
+  busy: { status: "partial", note: "An earlier download is still running in the background.", docState: "busy" },
+  another: {
+    status: "partial",
+    note: "Another file was read in this run; this one follows with the next tap.",
+    docState: "second",
+  },
+  spent: { status: "partial", note: "This file is not downloaded again today." },
   refused: { status: "error", note: "An address was not allowed." },
+};
+
+/** The state of a file that is spent for today, by the reason `largeBudget` gave. */
+const SPENT: Record<string, NonNullable<ChainOutcome["docState"]>> = {
+  body: "spentBody",
+  refused: "spentRefused",
+  tooLarge: "spentTooLarge",
+  twice: "spentTwice",
 };
 
 /** Did the part give rows to use: `ok` or `partial`? A refusal, a changed page, no connection and an error did not. */
@@ -87,7 +109,8 @@ export const gaveRows = (o: ChainOutcome | undefined): o is ChainOutcome =>
 export function failedOutcome(error: unknown, urls: string[]): ChainOutcome {
   if (error instanceof FetchFailure) {
     const f = FAILED[error.kind];
-    return { status: f.status, products: [], urls, note: f.note };
+    const docState = error.kind === "spent" ? SPENT[error.message] : f.docState;
+    return { status: f.status, products: [], urls, note: f.note, ...(docState ? { docState } : {}) };
   }
   if (error instanceof PageChanged) return { status: "changed", products: [], urls, note: error.message };
   return { status: "error", products: [], urls, note: "Unexpected error while reading the page." };
@@ -102,6 +125,10 @@ export interface RunEntry {
   regular: number;
   /** The day of the prices that stay (ISO), for a refusal: "Prices of 30.11. are kept." */
   keptDay?: string;
+  /** Rows of the source that were read but not kept (Lidl's flyer); the line says how many. */
+  dropped?: number;
+  /** A big document (Lidl's flyer) gave no rows, and why; the line says what happened and what to do (`fetchLarge*`), instead of "page changed" or "not everything was read". */
+  flyer?: DocState | "unusable";
   /** The store was not fetched: its chain is not built (`unavailable`), it has no market yet, its market is not in the chain's list any more, the note in the way is not ours, or the run was cancelled before it. */
   skipped?: "unavailable" | "noMarket" | "marketGone" | "foreign" | "cancelled";
 }
@@ -113,6 +140,7 @@ function parts(e: RunEntry, lang: Lang): string {
   const out: string[] = [];
   if (e.offers) out.push(count(lang, e.offers, "fetchOffer1", "fetchOfferN"));
   if (e.regular) out.push(count(lang, e.regular, "fetchRegular1", "fetchRegularN"));
+  if (e.dropped) out.push(trIn(lang, "fetchDropped", { n: e.dropped }));
   return out.length ? out.join(", ") : trIn(lang, "fetchNothingNew");
 }
 
@@ -128,6 +156,20 @@ export function entryText(e: RunEntry, lang: Lang): string {
       cancelled: "fetchCancelled",
     } as const;
     return trIn(lang, key[e.skipped], { name });
+  }
+  if (e.flyer) {
+    const key = {
+      readBefore: "fetchLargeReadBefore",
+      second: "fetchLargeSecond",
+      busy: "fetchLargeBusy",
+      noFlyer: "fetchLargeNoFlyer",
+      spentBody: "fetchLargeSpentBody",
+      spentRefused: "fetchLargeSpentRefused",
+      spentTooLarge: "fetchLargeSpentTooLarge",
+      spentTwice: "fetchLargeSpentTwice",
+      unusable: "fetchLargeUnusable",
+    } as const;
+    return trIn(lang, key[e.flyer], { name });
   }
   switch (e.outcome.status) {
     case "ok":

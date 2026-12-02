@@ -6,6 +6,7 @@ import { marketList, type FxMarket } from "./chains/pennyFixtures";
 import { nextPage } from "./chains/aldiNordFixtures";
 import { marketsPage, storeList, type FixtureStore } from "./chains/globusFixtures";
 import { finderPage, MARKETS as FRISTO } from "./chains/fristoFixtures";
+import { townPage, townPayload, type FxStore } from "./chains/lidlPayloadFixtures";
 import type { FetchResponse } from "../src/chains/types";
 import type { Clock, Transport } from "../src/priceFetch";
 
@@ -160,6 +161,21 @@ export const OVERPASS = JSON.stringify({
   ],
 });
 
+export const LIDL_KOELN: FxStore[] = [
+  { id: "DE90001", zip: "50667", city: "Köln", street: "Beispielstr. 20", lat: 50.937512, lon: 6.960304 },
+  { id: "DE90002", zip: "50667", city: "Köln", street: "Probeweg 23", lat: 50.941002, lon: 6.951508 },
+];
+export const LIDL_BERGISCH: FxStore[] = [
+  { id: "DE90011", zip: "51465", city: "Bergisch Gladbach", street: "Testring 4", lat: 50.99, lon: 7.12 },
+];
+export const LIDL_NEARBY: FxStore[] = [
+  { id: "DE90003", zip: "50968", city: "Köln", street: "Hauptstr. 5" },
+  { id: "DE90005", zip: "50969", city: "Köln", street: "Wiesenweg 11", status: "permanently_closed" },
+];
+/** The town slugs of Lidl's sitemap: two near the place, one far, one with no store in any list. */
+export const lidlSitemap = (slugs: string[]): string =>
+  `<?xml version="1.0" encoding="UTF-8"?><urlset>${slugs.map((s) => `<url><loc>https://www.lidl.de/s/de-DE/filialen/${s}/</loc></url>`).join("")}</urlset>`;
+
 const ok = (text: string, status = 200): FetchResponse => ({ status, text, headers: {}, bytes: text.length });
 
 /** The pages the four older chains and Fristo answer, by path; a path that is not here answers 404. */
@@ -177,6 +193,19 @@ export function pages(): Record<string, string> {
     "https://www.globus.de/maerkte.php": marketsPage(GLOBUS_CODES),
     "https://produkte.globus.de/netformic/markets/list": storeList(GLOBUS),
     "https://www.fristo.de/angebote-maerkte/marktfinder/": finderPage(FRISTO),
+    "https://www.lidl.de/s/de-DE/filialen/sitemap.xml": lidlSitemap([
+      "koeln",
+      "bergisch-gladbach",
+      "hamburg",
+      "leverkusen",
+    ]),
+    "https://www.lidl.de/s/de-DE/filialen/koeln/": townPage("b1"),
+    "https://www.lidl.de/s/de-DE/filialen/koeln/_payload.json?_b=b1": townPayload(LIDL_KOELN, LIDL_NEARBY),
+    "https://www.lidl.de/s/de-DE/filialen/bergisch-gladbach/": townPage("b2"),
+    "https://www.lidl.de/s/de-DE/filialen/bergisch-gladbach/_payload.json?_b=b2": townPayload(
+      LIDL_BERGISCH,
+      LIDL_NEARBY,
+    ),
   };
 }
 

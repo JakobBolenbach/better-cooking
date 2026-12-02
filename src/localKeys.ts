@@ -21,6 +21,7 @@ export const LOCAL_KEYS = {
   fetchAuto: "better-cooking-fetch-auto",
   /** "Fetch prices" (#238): the day of the last automatic try per store id on this device. Not a sign of an older version. */
   fetchAutoTries: "better-cooking-fetch-auto-tries",
+  fetchLargeTries: "better-cooking-fetch-large-tries",
   /** "Fetch prices" (#238): the markets whose region was read from a chain's list, with the day, so a restart does not read the 4 MB list again. Not a sign of an older version. */
   regionConfirmed: "better-cooking-region-confirmed",
 } as const;

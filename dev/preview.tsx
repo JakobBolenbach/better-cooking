@@ -38,7 +38,7 @@ import { previewCards } from "./previewCards";
 import { applyShoppingEdit, type ShoppingEdit } from "../src/shoppingEdit";
 import { contributionsOf, recordAdds } from "../src/listRecipes";
 import { applyPlanEdit, type PlanEdit } from "../src/planEdit";
-import { marketStateCatalogs, previewCatalogs, previewStores } from "./previewStores";
+import { lidlReadNote, marketStateCatalogs, previewCatalogs, previewStores } from "./previewStores";
 import { unitsList } from "./previewUnits";
 import { previewFinder } from "./previewFind";
 import { previewFetch } from "./previewFetch";
@@ -226,6 +226,7 @@ const storesNote = previewStores(
   q.get("laeden") === "leer",
   () => renderPreview(),
   q.get("einkaufsplan") === "ohneweg",
+  q.get("lidl") === "1" || q.get("lidl") === "gelesen",
   q.get("markt") === "1",
 );
 let mode: ColorMode = q.get("theme") === "dunkel" ? "dunkel" : "hell";
@@ -525,6 +526,8 @@ function renderPreview() {
           q.has("veraltet") ? 7 : 0,
           q.get("einheiten") === "1",
         ),
+        // ?lidl=gelesen: a flyer was read for the Lidl store (the button "Read the flyer again" appears).
+        ...(q.get("lidl") === "gelesen" ? lidlReadNote(noteLang, todayIso()) : {}),
         ...(q.get("markt") === "1" ? marketStateCatalogs(todayIso()) : {}),
       },
       prices: pricesApi,
