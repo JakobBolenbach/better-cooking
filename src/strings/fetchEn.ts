@@ -16,6 +16,7 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
   fetchError: "{name}: something went wrong. The earlier prices are kept.",
   fetchUnavailable: "{name}: not available (prices by hand)",
   fetchNoMarket: "{name}: no market chosen yet",
+  fetchMarketGone: '{name}: market not found in the store list any more, use "Find stores"',
   fetchForeign: "{name}: The note in the prices folder was not written by Better Cooking and stays as it is.",
   fetchCancelled: "{name}: cancelled",
   fetchButton: "Fetch prices",
@@ -49,9 +50,15 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
   fetchAutoWhat:
     'Fetched then: this week\'s offers when the offer week changed since the last fetch (per chain), and regular prices for list items whose regular price is older than 30 days or missing. "Older than 1 day" is the limit of tries, not of freshness: a store is asked at most once a day, and only when something is due. Never at start-up, never on a timer, never in the background, and not while the device is offline. After a refusal or a changed page a store is not asked automatically for 7 days.',
   fetchAutoSize:
-    "Data: offers about 1-4 MB per store and week; regular prices about 0.2-2 MB per store and day in the usual case, at most about 4 MB per store and day; in the worst case about 120 MB a month for a store such as Aldi Nord or Globus. On mobile data this counts. You can turn the box off here at any time, it is kept on this device only.",
+    "Data: offers about 1-4 MB per store and week; regular prices about 0.2-2 MB per store and day in the usual case, at most about 4 MB per store and day; in the worst case about 120 MB a month for a store such as Aldi Nord or Globus. For Penny, add the store list (about 4 MB) when offers are due and the region of a store is not known for this week (at most once a day per store). On mobile data this counts. You can turn the box off here at any time, it is kept on this device only.",
   fetchAutoSwitch: "Fetch prices automatically when I open the shopping plan (this device)",
   fetchAutoSwitchHint: "At most once a day per store, only when something is due.",
+  setFetchAuto: "Fetch prices when I open the shopping plan",
+  briefFetchAuto: "Fetch prices by itself when you open the plan and they are older than a day. This device only.",
+  setFetchAutoDesc:
+    'Once a store is due, at most one try a day per store, never at start-up or in the background, and not while offline. It works only after you confirmed the notice of "Fetch prices". Kept on this device only, not synchronised.',
+  fetchAutoOn: "On",
+  fetchAutoOff: "Off",
   fetchConfirmYes: "Got it, fetch prices",
   fetchConfirmNo: "Not now",
 };

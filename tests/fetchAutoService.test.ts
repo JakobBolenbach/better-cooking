@@ -1,6 +1,6 @@
 // The automatic fetch over a fake vault and a fake transport (#238, ADR 0012 "When"): it starts from `auto()` only, honours the switch, the
 // confirmation, the connection, the once-a-day rule per device and per note, the pause after a refusal, and the smaller regular budget.
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 vi.mock("obsidian", () => {
   class TFile {
@@ -26,21 +26,30 @@ vi.mock("../src/fetchStoreRun", async (original) => {
   return { ...real, runStore: vi.fn(real.runStore) };
 });
 
+import { summarizeRun } from "../src/fetchStatus";
 import { PriceFetcher, type FetchHost } from "../src/fetchPricesService";
 import { runStore } from "../src/fetchStoreRun";
 import { parseCatalog } from "../src/priceCatalog";
 import { PriceCatalogs } from "../src/priceCatalogService";
 import { AUTO_REGULAR_BUDGET_BYTES, REGULAR_BUDGET_BYTES, type Transport } from "../src/priceFetch";
 import { normalWeek } from "./chains/aldiNordFixtures";
+import { marketList } from "./chains/pennyFixtures";
 import { fakeVault } from "./vaultFake";
 
 const STORES = "# Stores\n\n## Aldi\n- Chain: aldi-nord\n";
 const DAY = (d: number) => new Date(2026, 11, d, 9, 30);
 
 function setup(
-  over: { confirmed?: boolean; auto?: boolean; tries?: unknown; transport?: Transport; shopping?: string } = {},
+  over: {
+    confirmed?: boolean;
+    auto?: boolean;
+    tries?: unknown;
+    transport?: Transport;
+    shopping?: string;
+    stores?: string;
+  } = {},
 ) {
-  const v = fakeVault({ "Stores.md": STORES });
+  const v = fakeVault({ "Stores.md": over.stores ?? STORES });
   const catalogs = new PriceCatalogs({
     app: { vault: v.vault } as never,
     noteLang: () => "en",
@@ -169,6 +178,75 @@ describe("auto()", () => {
     await r.fetcher.auto();
     await first;
     expect(r.asked.filter((u) => u.endsWith("/angebote.html"))).toHaveLength(1);
+  });
+});
+
+describe("a tap while an automatic try reads the notes", () => {
+  it("the tap goes first: the automatic try is dropped and the button's run happens (with the large budget)", async () => {
+    const r = setup({ shopping: "# List\n- [ ] Milch\n" });
+    vi.mocked(runStore).mockClear();
+    const auto = r.fetcher.auto();
+    const tap = r.fetcher.run({ force: true });
+    await Promise.all([auto, tap]);
+    expect(vi.mocked(runStore).mock.calls).toHaveLength(1);
+    expect(vi.mocked(runStore).mock.calls[0][4].regularBudget).toBeUndefined();
+    expect(r.asked.filter((u) => u.endsWith("/angebote.html"))).toHaveLength(1);
+    expect(r.fetcher.state().running).toBe(false);
+    expect(r.fetcher.state().entries?.map((e) => e.name)).toEqual(["Aldi"]);
+    // the dropped automatic try did not use up the day of this device
+    expect(r.device.tries).toBeUndefined();
+  });
+  it("two taps in that time start one run", async () => {
+    const r = setup();
+    const auto = r.fetcher.auto();
+    await Promise.all([auto, r.fetcher.run(), r.fetcher.run({ force: true })]);
+    expect(r.asked.filter((u) => u.endsWith("/angebote.html"))).toHaveLength(1);
+  });
+});
+
+describe("a Penny market that is not in the chain's list any more", () => {
+  const LIST = marketList([{ id: "100001", street: "Weg 1", zip: "50667", city: "Köln", region: "12A-03-45" }]);
+  const stores =
+    "# Stores\n\n## Penny\n- Chain: penny\n- Market: 555555 · Penny, Weg 9, 50667 Köln\n- Region: 12A-03-45\n";
+  beforeAll(() =>
+    vi.stubGlobal("window", {
+      setTimeout: (fn: () => void) => setTimeout(fn, 0),
+      clearTimeout: (id: number) => clearTimeout(id),
+    }),
+  );
+  afterAll(() => vi.unstubAllGlobals());
+
+  it("is recorded as an attempt: the list is read at most once per note and day, also from another device", async () => {
+    const asked: string[] = [];
+    const r = setup({
+      stores,
+      transport: async (url) => {
+        asked.push(url);
+        const text = url.endsWith("/.rest/market") ? LIST : "";
+        return { status: text ? 200 : 404, text, headers: {}, bytes: text.length };
+      },
+    });
+    const lists = () => asked.filter((u) => u.endsWith("/.rest/market")).length;
+    await r.fetcher.auto();
+    expect(lists()).toBe(1);
+    expect(r.fetcher.state().entries?.[0]).toMatchObject({ skipped: "marketGone" });
+    const note = parseCatalog(r.texts.get("Prices/Penny.md")!);
+    expect(note.ok && note.catalog.header.attempt).toEqual({ day: "2026-12-08", result: "error" });
+    // another device (no try of its own) on the same day
+    r.device.tries = undefined;
+    await r.fetcher.auto();
+    expect(lists()).toBe(1);
+    // the next day: one more try, and again only one
+    r.setDay(9);
+    await r.fetcher.auto();
+    r.device.tries = undefined;
+    await r.fetcher.auto();
+    expect(lists()).toBe(2);
+  });
+  it("is told as its own line, not as 'no market chosen yet'", async () => {
+    const r = setup({ stores, transport: async () => ({ status: 200, text: LIST, headers: {}, bytes: LIST.length }) });
+    await r.fetcher.run();
+    expect(summarizeRun(r.fetcher.state().entries!, "en")).toContain("not found in the store list any more");
   });
 });
 

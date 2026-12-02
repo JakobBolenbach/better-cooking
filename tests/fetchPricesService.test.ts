@@ -260,7 +260,7 @@ describe("the region of a Penny store comes from the market list", () => {
     const r = setup({ "Stores.md": PENNY("12A-03-45", "555555") }, answer(asked));
     await r.fetcher.run();
     expect(asked).toHaveLength(1);
-    expect(r.fetcher.state().entries?.[0]).toMatchObject({ skipped: "noMarket" });
+    expect(r.fetcher.state().entries?.[0]).toMatchObject({ skipped: "marketGone" });
   });
   it("a refusal of the list is recorded like a refused fetch, without rows", async () => {
     const r = setup({ "Stores.md": PENNY("12A-03-45") }, async () => ({

@@ -16,6 +16,7 @@ export const fetchDe = {
   fetchError: "{name}: etwas ist schiefgegangen. Die bisherigen Preise bleiben.",
   fetchUnavailable: "{name}: nicht verfügbar (Preise von Hand)",
   fetchNoMarket: "{name}: noch kein Markt gewählt",
+  fetchMarketGone: "{name}: Markt nicht mehr in der Marktliste, bitte „Läden finden“ nutzen",
   fetchForeign: "{name}: Die Notiz im Preise-Ordner stammt nicht von Better Cooking und bleibt unverändert.",
   fetchCancelled: "{name}: abgebrochen",
   fetchButton: "Preise holen",
@@ -49,9 +50,15 @@ export const fetchDe = {
   fetchAutoWhat:
     "Dann geholt: die Angebote dieser Woche, wenn die Angebotswoche seit dem letzten Holen gewechselt hat (je Kette), und Normalpreise für Artikel der Liste, deren Normalpreis älter als 30 Tage ist oder fehlt. „Älter als 1 Tag“ ist die Grenze der Versuche, nicht der Frische: ein Laden wird höchstens einmal am Tag gefragt, und nur wenn etwas fällig ist. Nie beim Start, nie nach einem Zeitplan, nie im Hintergrund und nicht, solange das Gerät offline ist. Nach einer Ablehnung oder einer geänderten Seite wird ein Laden 7 Tage lang nicht automatisch gefragt.",
   fetchAutoSize:
-    "Datenmenge: Angebote etwa 1–4 MB je Laden und Woche; Normalpreise im Normalfall etwa 0,2–2 MB je Laden und Tag, höchstens etwa 4 MB je Laden und Tag; im ungünstigsten Fall etwa 120 MB im Monat für einen Laden wie Aldi Nord oder Globus. Im Mobilnetz zählt das mit. Du kannst das Häkchen jederzeit wieder entfernen, es gilt nur für dieses Gerät.",
+    "Datenmenge: Angebote etwa 1–4 MB je Laden und Woche; Normalpreise im Normalfall etwa 0,2–2 MB je Laden und Tag, höchstens etwa 4 MB je Laden und Tag; im ungünstigsten Fall etwa 120 MB im Monat für einen Laden wie Aldi Nord oder Globus. Bei Penny kommt die Marktliste (etwa 4 MB) dazu, wenn Angebote fällig sind und die Region eines Ladens für diese Woche nicht feststeht (höchstens einmal am Tag je Laden). Im Mobilnetz zählt das mit. Du kannst das Häkchen jederzeit wieder entfernen, es gilt nur für dieses Gerät.",
   fetchAutoSwitch: "Preise automatisch holen, wenn ich den Einkaufsplan öffne (dieses Gerät)",
   fetchAutoSwitchHint: "Höchstens einmal am Tag je Laden, nur wenn etwas fällig ist.",
+  setFetchAuto: "Preise holen, wenn ich den Einkaufsplan öffne",
+  briefFetchAuto: "Preise von selbst holen, wenn du den Plan öffnest und sie älter als ein Tag sind. Nur dieses Gerät.",
+  setFetchAutoDesc:
+    "Sobald bei einem Laden etwas fällig ist, höchstens ein Versuch am Tag je Laden, nie beim Start oder im Hintergrund und nicht, solange das Gerät offline ist. Es wirkt erst, nachdem du den Hinweis bei „Preise holen“ bestätigt hast. Gilt nur für dieses Gerät, wird nicht synchronisiert.",
+  fetchAutoOn: "An",
+  fetchAutoOff: "Aus",
   fetchConfirmYes: "Verstanden, Preise holen",
   fetchConfirmNo: "Nicht jetzt",
 };

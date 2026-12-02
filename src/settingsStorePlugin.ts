@@ -26,6 +26,8 @@ export function pluginStore(p: BetterCookingPlugin): SettingsStore {
     volume: () => p.timers.volume(),
     setVolume: (v) => p.timers.setVolume(v),
     testSound: () => p.timers.testSound(),
+    fetchAuto: () => p.priceFetch.autoChosen(),
+    setFetchAuto: (on) => p.priceFetch.setAuto(on),
     ready: () => {
       const r = p.processorInfo().ready;
       return { claude: r.claude, github: r.github };

@@ -98,8 +98,8 @@ export interface RunEntry {
   regular: number;
   /** The day of the prices that stay (ISO), for a refusal: "Prices of 30.11. are kept." */
   keptDay?: string;
-  /** The store was not fetched: its chain is not built (`unavailable`), it has no market yet, the note in the way is not ours, or the run was cancelled before it. */
-  skipped?: "unavailable" | "noMarket" | "foreign" | "cancelled";
+  /** The store was not fetched: its chain is not built (`unavailable`), it has no market yet or the market is not in the chain's list any more, the note in the way is not ours, or the run was cancelled before it. */
+  skipped?: "unavailable" | "noMarket" | "marketGone" | "foreign" | "cancelled";
 }
 
 const count = (lang: Lang, n: number, one: Key, many: Key): string => trIn(lang, n === 1 ? one : many, { n });
@@ -119,6 +119,7 @@ export function entryText(e: RunEntry, lang: Lang): string {
     const key = {
       unavailable: "fetchUnavailable",
       noMarket: "fetchNoMarket",
+      marketGone: "fetchMarketGone",
       foreign: "fetchForeign",
       cancelled: "fetchCancelled",
     } as const;
