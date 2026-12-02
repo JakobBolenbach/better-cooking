@@ -1,6 +1,5 @@
-// `pnpm e2e:aldi`: Aldi Süd against the live flyer site in a throwaway vault. "Find stores" for 80331 München with only the two Aldi chains ticked
-// (Aldi Süd must be offered, Aldi Nord hidden with its reason), for 34117 Kassel both (Aldi Süd is never hidden), and for 36037 Fulda (a border) both; then Aldi Süd is added and one real
-// "Fetch prices" run reads the flyer. Counts (requests, offers, earlier prices, preview rows) and screenshots go to dev/e2e/.run/aldi. Local dev
+// `pnpm e2e:aldi`: Aldi Süd against the live flyer site in a throwaway vault. A store section for Aldi Süd is written into the Stores note (the page
+// has no per-market search any more, see `pnpm e2e:near`), then one real "Fetch prices" run reads the flyer. Counts (requests, offers, earlier prices, preview rows) and screenshots go to dev/e2e/.run/aldi. Local dev
 // tool, not part of CI and not part of `pnpm e2e`. Env: BC_E2E_PORT (default 9336), UI_LANG, HEADLESS=0, SKIP_BUILD=1, CHAIN_TIMEOUT_S (default 240).
 // It touches nothing outside dev/e2e/.run.
 import { spawnSync } from "node:child_process";
@@ -85,77 +84,14 @@ try {
   await page.waitForTimeout(1500);
   const shot = (name) => page.screenshot({ path: path.join(out, `${name}.png`) });
   const view = page.locator(VIEW);
-  const tickOnlyAldi = async () => {
-    for (const n of ["Penny", "Kaufland", "Globus"])
-      await view
-        .locator("fieldset label", { hasText: new RegExp(`^\\s*${n}\\s*$`) })
-        .locator("input")
-        .uncheck();
-  };
-  const search = async (query) => {
-    await view.locator("#rz-fi-ort").fill(query);
-    await view.locator("form.rz-fi-suche button[type=submit]").click();
-    await page.waitForTimeout(800);
-    return view.locator(".rz-fi-kette").evaluateAll((els) =>
-      els.map((e) => ({
-        chain: e.getAttribute("aria-label"),
-        rows: e.querySelectorAll(".rz-fi-zeile").length,
-        text: [...e.querySelectorAll("p")].map((p) => p.textContent).join(" "),
-      })),
+  await page.evaluate(async (de) => {
+    const f = app.vault.getMarkdownFiles().find((x) => x.path === (de ? "Läden.md" : "Stores.md"));
+    await app.vault.modify(
+      f,
+      `# ${de ? "Läden" : "Stores"}\n\n## Aldi Süd\n- Chain: aldi-sued\n- Prices: [[Prices/Aldi Süd]]\n`,
     );
-  };
-  await view.locator('[data-add="find"]').click();
-  await tickOnlyAldi();
-  const munich = await search("80331 München");
-  console.log("MUNICH:", JSON.stringify(munich));
-  await shot("1-munich");
-  // The result list at phone width and in the dark theme (the hidden chain's reason is the last block).
-  const results = view.locator(".rz-fi-ergebnis");
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.waitForTimeout(800);
-  await results.scrollIntoViewIfNeeded();
-  await shot("1b-munich-390");
-  await page.evaluate(() => app.changeTheme("obsidian"));
-  await page.waitForFunction(() => document.body.classList.contains("theme-dark"));
-  await page.evaluate(() => app.workspace.trigger("css-change"));
+  }, de);
   await page.waitForTimeout(1500);
-  await results.scrollIntoViewIfNeeded();
-  await shot("1c-munich-dark-390");
-  const overflow = await page.evaluate(() => document.scrollingElement.scrollWidth > window.innerWidth + 1);
-  check(!overflow, "390 px: the page does not scroll sideways");
-  await page.evaluate(() => app.changeTheme("moonstone"));
-  await page.evaluate(() => app.workspace.trigger("css-change"));
-  await page.setViewportSize({ width: 1400, height: 900 });
-  await page.waitForTimeout(800);
-  check(
-    munich.some((c) => c.chain === "Aldi Süd" && c.rows === 1),
-    "80331: Aldi Süd is offered",
-  );
-  check(
-    munich.some((c) => c.chain === "Aldi Nord" && c.rows === 1 && !/Kein Markt nötig/.test(c.text)),
-    "80331: Aldi Nord is not offered as a result, only as the way out (its own Add row under the reason)",
-  );
-  check(
-    munich.some((c) => c.chain === "Aldi Nord" && /Aldi Süd/.test(c.text)),
-    "80331: Aldi Nord is hidden with a reason",
-  );
-  const kassel = await search("34117 Kassel");
-  console.log("KASSEL:", JSON.stringify(kassel));
-  check(
-    kassel.some((c) => c.chain === "Aldi Nord" && c.rows === 1),
-    "34117: Aldi Nord is offered",
-  );
-  check(
-    kassel.some((c) => c.chain === "Aldi Süd" && c.rows === 1 && /Kein Markt nötig/.test(c.text)),
-    "34117: Aldi Süd is offered too (never hidden)",
-  );
-  const fulda = await search("36037 Fulda");
-  check(fulda.filter((c) => c.rows === 1).length === 2, "36037 Fulda (a border): both Aldi chains are offered");
-  const town = await search("München");
-  check(town.filter((c) => c.rows === 1).length === 2, "town only: both Aldi chains are offered");
-  await search("80331 München");
-  await view.locator('.rz-fi-kette[aria-label="Aldi Süd"] button').first().click();
-  await page.waitForTimeout(700);
   await shot("2-added");
   console.log("STORES NOTE:\n" + fs.readFileSync(path.join(vault, de ? "Läden.md" : "Stores.md"), "utf8"));
   await view
@@ -202,7 +138,7 @@ try {
   await shot("4-plan");
   fs.writeFileSync(
     path.join(out, "result.json"),
-    JSON.stringify({ munich, kassel, summary, stats, requests: asked.length, errors }, null, 2),
+    JSON.stringify({ summary, stats, requests: asked.length, errors }, null, 2),
   );
   const bad = errors.filter((e) => !/favicon|DevTools/.test(e));
   failed += bad.length;

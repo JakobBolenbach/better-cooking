@@ -241,7 +241,7 @@ describe("reference prices on the page", () => {
 describe("reference prices alone", () => {
   it("shows the reference prices and says what is needed when there are no stores", () => {
     mount({ stores: "# Stores\n", catalogs: { "aldi-nord": ALDI_NORD } });
-    expect(text()).toContain("No stores and no place yet");
+    expect(text()).toContain("The shopping plan still needs your place or a store.");
     expect(text()).toContain("reference");
     expect(text()).toContain("Haushaltszucker");
   });
@@ -250,8 +250,8 @@ describe("reference prices alone", () => {
 describe("the minimum input", () => {
   it("says what is needed without stores and without a place: a few stores, or the place and a search", () => {
     mount({ stores: "# Stores\n" });
-    expect(text()).toContain("No stores and no place yet");
-    expect(text()).toContain("enter your place there and search for stores nearby");
+    expect(text()).toContain("The shopping plan still needs your place or a store.");
+    expect(text()).toContain("Enter a postcode or town");
   });
   it("says so when the place is set and there are no stores", () => {
     mount({ stores: "---\nplace: 50667 Musterstadt\nplace-coordinates: [50.94, 6.96]\nradius: 15\n---\n# Stores\n" });

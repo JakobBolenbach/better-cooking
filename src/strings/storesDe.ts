@@ -24,7 +24,7 @@ export const storesDe = {
   storesFailed: "Läden-Notiz nicht geändert: {error}",
   storesHeading: "Läden",
   storesEmpty:
-    "Noch keine Läden. Tippe auf „Läden finden“, dann holt Better Cooking die Preise für dich. Einen anderen Laden trägst du von Hand ein.",
+    "Noch keine Läden mit eigenen Preisen. Oben suchst du Läden in deiner Nähe; einen anderen Laden trägst du von Hand ein.",
   storesAdd: "Laden hinzufügen",
   storeEditLabel: "{name} bearbeiten",
   storeName: "Name",

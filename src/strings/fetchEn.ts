@@ -16,7 +16,7 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
   fetchOffline: "{name}: no connection. The earlier prices are kept.",
   fetchError: "{name}: something went wrong. The earlier prices are kept.",
   fetchUnavailable: "{name}: not available (prices by hand)",
-  fetchNoMarket: "{name}: no store with the chain's own market number yet (add one with “Find stores”)",
+  fetchNoMarket: "{name}: no store with the chain's own market number yet (search under “Where do you shop?”)",
   fetchMarketGone: "{name}: its markets are no longer listed, skipped",
   fetchForeign: "{name}: {note} is not a Better Cooking note and stays as it is; please rename or move it.",
   fetchNational: "Lidl region unknown, national flyer",
@@ -88,18 +88,19 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
   fetchStale: "Offers of {from}–{until} · new week since {day}",
   fetchStaleNoWeek: "Offers are out of date",
   fetchNoFetchable:
-    "The chains in use still need a store with the chain's own market number (“Find stores”), or Better Cooking does not know the chain. Their prices come by hand.",
+    "The chains in use still need a store with the chain's own market number (search under “Where do you shop?”), or Better Cooking does not know the chain. Their prices come by hand.",
   fetchUnlistedFor:
-    "{stores}: the markets are not in the chain's list any more (looked at again after 7 days, or with “Fetch again”). Add a store of the chain with “Find stores”.",
+    "{stores}: the markets are not in the chain's list any more (looked at again after 7 days, or with “Fetch again”). Search for stores near you under “Where do you shop?” and take one of the chain.",
   fetchIdleFor:
     "{stores}: no place to measure from is set, so no prices are fetched and nothing is planned for it. Enter your place.",
   fetchIdlePlace: "Enter your place",
   fetchIdleRows:
-    "{stores}: the row is on “auto” but has no coordinates, so the distance cannot be measured and nothing is fetched or planned for it. Add the store again with “Find stores”.",
+    "{stores}: the row is on “auto” but has no coordinates, so the distance cannot be measured and nothing is fetched or planned for it. Search for it again under “Where do you shop?” and take it.",
   fetchPausedFor: "Not fetched automatically for now (until the day in brackets): {stores}",
   fetchMissingFor: "No prices yet for {stores}",
   fetchDamagedFor: "The prices for {stores} are damaged, “Fetch prices” rewrites them.",
-  fetchNoChain: "Tap “Find stores” on Stores & prices and Better Cooking can fetch the prices.",
+  fetchNoChain:
+    "Better Cooking fetches prices per chain. Enter your place under “Where do you shop?” and search for stores near you, so Better Cooking knows which chains come into question.",
   fetchConfirmTitle: "Fetch prices from the web?",
   fetchConfirmIntro:
     'Better Cooking reads the public offer pages of your stores and writes the prices into your vault (folder "Prices"). This happens when you tap "Fetch prices", and, if you tick the box below, also when you open the shopping plan.',

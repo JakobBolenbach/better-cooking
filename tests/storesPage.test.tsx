@@ -175,7 +175,7 @@ describe("page Stores & prices", () => {
 
   it("adds a store with a place and no distance field", async () => {
     await mount("# Stores\n");
-    await g.click("Add store");
+    await g.click("Other store (prices by hand)");
     expect(g.root.querySelector("#rz-la-km")).toBeNull();
     await input("rz-la-name", "Penny");
     await input("rz-la-ort", "Hamburg");
@@ -202,7 +202,7 @@ describe("page Stores & prices", () => {
 
   it("says what is wrong and writes nothing until it is fixed", async () => {
     await mount(NOTE);
-    await g.click("Add store");
+    await g.click("Other store (prices by hand)");
     await input("rz-la-name", "lidl");
     await submit();
     expect(g.root.querySelector("#rz-la-name-e")?.textContent).toBe("A store with this name exists.");
@@ -260,7 +260,7 @@ describe("empty states", () => {
     expect(g.root.textContent).toContain("Noch keine Preise. ");
     await act(() => render(null, g.root));
     await mount("");
-    expect(g.root.textContent).toContain("Noch keine Läden. Tippe auf „Läden finden“");
+    expect(g.root.textContent).toContain("Noch keine Läden mit eigenen Preisen. Oben suchst du Läden in deiner Nähe");
     expect(g.root.textContent).toContain("Preis von Hand");
   });
 });

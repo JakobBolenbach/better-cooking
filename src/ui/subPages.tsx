@@ -25,8 +25,8 @@ import type { StoresResult, StoresUi } from "./storesUi";
 import type { StoresEdit } from "../storesEdit";
 import type { CookIdeasApi } from "./cookIdeas";
 import type { PricesApi } from "../fetchProgress";
+import type { NearApi } from "../nearApi";
 import type { MigrateApi } from "../migrateService";
-import type { FindStoresApi } from "../findStoresService";
 import { CardsPage } from "./cardsPage";
 import type { CardsApi, CardsUi } from "./cardsUi";
 
@@ -49,8 +49,8 @@ export interface SubPageProps {
   routeKit?: RouteKit;
   /** What the last radius search answered per chain (src/searchState.ts), for the plan's candidate rule (3). */
   searchRecord?: unknown;
-  /** "Find stores" (#238): the search. Unset without a plugin. */
-  finder?: FindStoresApi;
+  /** "Where do you shop?" (#330): place, radius search, stops and map. Unset without a plugin. */
+  near?: NearApi;
   onStoresEdit: (edit: StoresEdit) => Promise<StoresResult>;
   onOpenStoresNote: () => void;
   /** Text of the shopping list note ("" without one), and what the page changes in it (src/shoppingEdit.ts). */
@@ -149,6 +149,10 @@ export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & 
           </>
         }
         onStores={() => p.onPage("stores")}
+        onNear={() => {
+          p.storesUi.setNearFocus(true);
+          p.onPage("stores");
+        }}
         onBack={p.onLeave}
       />
     );
@@ -158,8 +162,8 @@ export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & 
         text={p.stores}
         catalogs={p.catalogs}
         prices={p.prices}
+        near={p.near}
         migration={p.migration}
-        finder={p.finder}
         onEdit={p.onStoresEdit}
         ui={p.storesUi}
         onOpenNote={p.onOpenStoresNote}

@@ -21,8 +21,6 @@ export function StoresSection(p: {
   note: StoresNote;
   ui: StoresUi;
   form: () => ComponentChildren;
-  /** "Find stores" (src/ui/findStores.tsx), drawn instead of the buttons while it is open; unset without a plugin: only the form. */
-  find?: () => ComponentChildren;
   onOpen: (s: StoreInfo | null) => void;
 }) {
   const { note, ui } = p;
@@ -36,23 +34,11 @@ export function StoresSection(p: {
       </h2>
       {!note.stores.length && ui.form !== "store:new" && <p class="rz-ue-info">{tr("storesEmpty")}</p>}
       <StoreRows stores={note.stores} editing={target?.id} form={p.form} onOpen={p.onOpen} />
-      {ui.form === "find" && p.find ? (
-        p.find()
-      ) : ui.form === "store:new" || gone ? (
+      {ui.form === "store:new" || gone ? (
         p.form()
       ) : (
         <div class="rz-fi-knoepfe">
-          {p.find && (
-            <button type="button" class="rz-knopf rz-knopf-haupt" data-add="find" onClick={() => ui.open("find", null)}>
-              <Icon n="suche" large={15} /> {tr("findOpen")}
-            </button>
-          )}
-          <AddButton
-            kind="store"
-            label={tr(p.find ? "findOther" : "storesAdd")}
-            secondary={!!p.find}
-            onClick={() => p.onOpen(null)}
-          />
+          <AddButton kind="store" label={tr("nearOther")} secondary onClick={() => p.onOpen(null)} />
         </div>
       )}
     </section>

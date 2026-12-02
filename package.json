@@ -31,7 +31,7 @@
     "version": "node scripts/release-manifest.mjs release && git add manifest.json manifest-beta.json versions.json",
     "version:beta": "node scripts/release-manifest.mjs beta",
     "e2e:fetch": "node dev/e2e/fetchReal.mjs",
-    "e2e:find": "node dev/e2e/findReal.mjs",
+    "e2e:near": "node dev/e2e/nearReal.mjs",
     "e2e:lidl": "node dev/e2e/lidlReal.mjs",
     "e2e:map": "node dev/e2e/mapReal.mjs",
     "e2e:aldi": "node dev/e2e/aldiSuedReal.mjs",

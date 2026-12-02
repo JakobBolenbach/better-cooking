@@ -6,6 +6,7 @@ import { TOTAL_BYTES } from "../src/radiusSearch";
 import { chainGet } from "../src/fetchChainRun";
 import { createGeoGet } from "../src/geoGet";
 import { CHAINS } from "../src/chains";
+import { searchHosts } from "../src/nearHosts";
 import { HOME, instantClock, pages, photonAddress, recorder } from "./radiusFixtures";
 
 const m = (id: string): Market => ({ chain: "penny", id, label: id, zip: "50667" });
@@ -132,5 +133,16 @@ describe("RadiusReader", () => {
     }).run();
     expect([...reads].map(([id, read]) => [id, read.error])).toEqual([["kaufland", "cancelled"]]);
     expect(r.calls.filter((u) => u.includes("globus.de"))).toEqual([]);
+  });
+  it("asks exactly the servers that the notice before the first search names (searchHosts), for each chain alone", async () => {
+    for (const c of CHAINS) {
+      const { context, r } = ctx({ ticked: [c.id] });
+      await new RadiusReader(context).run();
+      const asked = [...new Set(r.calls.map((u) => new URL(u).host))].sort();
+      const named = searchHosts([c.id])
+        .flatMap((h) => h.hosts)
+        .sort();
+      expect(asked, c.id).toEqual(named);
+    }
   });
 });

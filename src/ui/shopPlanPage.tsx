@@ -6,11 +6,13 @@ import { useMemo, useState } from "preact/hooks";
 import { todayIso } from "../parse";
 import type { Settings } from "../settings";
 import { planInput, runPlan, shopSettingsOf } from "../shopPlanItems";
-import { lacking, nothingPriced, planEmpty, planView, type PlanEmpty } from "../shopPlanView";
+import { lacking as lackingOf, nothingPriced, planEmpty, planView, type PlanEmpty } from "../shopPlanView";
 import { tr } from "../i18n";
 import type { PricesApi } from "../fetchProgress";
 import type { MigrateApi } from "../migrateService";
 import { FetchPricesBar } from "./fetchPricesBar";
+import { needsInput } from "../nearHint";
+import { NeedsInputHint } from "./needsInputHint";
 import { MigrateBanner } from "./migrateBanner";
 import { PageTitle } from "./pageTitle";
 import { Icon } from "./icons";
@@ -142,6 +144,8 @@ export function ShopPlanPage(p: {
   /** What the last radius search answered per chain (src/searchState.ts). */
   searchRecord?: unknown;
   onStores: () => void;
+  /** The hint's button: to "Where do you shop?" on the Stores page (#330). Unset: it leads to the Stores page. */
+  onNear?: () => void;
   onBack: () => void;
   /** A notice about two notes for the Stores note, shown under the title. */
   conflict?: ComponentChildren;
@@ -187,17 +191,22 @@ export function ShopPlanPage(p: {
     return planView(runPlan(input, req), input, req);
   }, [input, key]);
   const why = empty ?? (view && nothingPriced(view) ? "noMatch" : null);
+  const missing = lackingOf(input);
   const damaged = input.stores.filter((st) => input.fetched[st.id]?.state === "damaged").map((st) => st.name);
+  const lacking = useMemo(() => needsInput(p.stores), [p.stores]);
   const toggle = (id: string) => p.ui.setPicked(chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id]);
   return (
     <div class="rz-uebersicht rz-einkauf rz-sp" role="region" aria-labelledby="rz-titel">
       <PageTitle title={tr("shopPlanTitle")} onBack={p.onBack} backAlways />
       {p.conflict}
       {p.migration && <MigrateBanner api={p.migration} stores={p.stores} catalogs={p.catalogs} />}
-      {p.prices && <FetchPricesBar api={p.prices} stores={p.stores} catalogs={p.catalogs} />}
+      {p.prices && (
+        <FetchPricesBar api={p.prices} stores={p.stores} catalogs={p.catalogs} onPlace={p.onNear ?? p.onStores} />
+      )}
+      {lacking && <NeedsInputHint onNear={p.onNear ?? p.onStores} />}
       {empty ? (
         <>
-          <Empty why={empty} onStores={p.onStores} place={!!input.home} />
+          {!(lacking && empty === "noStores") && <Empty why={empty} onStores={p.onStores} place={!!input.home} />}
           <Damaged names={damaged} />
         </>
       ) : (
@@ -227,7 +236,7 @@ export function ShopPlanPage(p: {
                   }}
                 />
               )}
-              {lacking(input) && <Lacking why={lacking(input) ?? "noStores"} place={!!input.home} />}
+              {missing && !(missing === "noStores" && lacking) && <Lacking why={missing} place={!!input.home} />}
               {view.route && <RouteBlock route={view.route} kit={p.routeKit} />}
               <StoreSections stores={view.stores} onChoice={choose} />
               {view.reference && <ReferenceSection reference={view.reference} />}

@@ -13,7 +13,7 @@ export const migrateDe = {
   migrateStopsAliased:
     "Der Name bleibt als Zeile ohne Marktnummer in der Tabelle, damit Preise und Wahlen mit diesem Namen weiter für die Kette gelten: {names}",
   migrateStopsAuto:
-    "Ohne Marktnummer und ohne Koordinaten (Nutzen: auto) zählt eine Zeile nicht als Ziel: die Kette wird dafür nicht geholt und nicht geplant, bis mit „Läden finden“ ein Laden der Kette mit Koordinaten gefunden ist: {names}",
+    "Ohne Marktnummer und ohne Koordinaten (Nutzen: auto) zählt eine Zeile nicht als Ziel: die Kette wird dafür nicht geholt und nicht geplant, bis unter „Wo kaufst du ein?“ ein Laden der Kette mit Koordinaten gefunden ist: {names}",
   migrateSectionsHead: "Abschnitte im Läden-Notizbuch",
   migrateSectionGone: "„{name}“ entfällt, es stand nur Kette, Markt, Region und Preise darin.",
   migrateSectionKept: "„{name}“ bleibt mit seinen übrigen Zeilen; Kette, Markt, Region und Preise entfallen.",

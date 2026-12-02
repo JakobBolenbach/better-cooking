@@ -162,3 +162,23 @@ export function setStopUse(
   }
   return "notFound";
 }
+
+/**
+ * Adds one stop as the last row of the table (the table and its section are created when there is none): what "Add chain anyway" writes, a chain
+ * stop without position (ADR 0012 D4 kind (a), D5). `clash` when a row of the same chain without position and id is there already; nothing else
+ * changes in the note.
+ */
+export function addStop(lines: string[], stop: Stop, lang: NoteLang): EditReason | undefined {
+  const known = readStopsLines(lines).rows.some(
+    (r) => r.stop.chainId === stop.chainId && r.stop.lat === undefined && !r.stop.id,
+  );
+  if (known) return "clash";
+  const found = locateStops(lines, fenced(lines));
+  if (!found.table) {
+    createTable(lines, [stop], lang);
+    return undefined;
+  }
+  const table = ensureColumns(lines, found.table, lang);
+  lines.splice(table.last + 1, 0, joinRow(cellsFor(stop, table.cols, widthOf(lines, table), lang)));
+  return undefined;
+}

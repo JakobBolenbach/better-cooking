@@ -15,6 +15,8 @@ import { GERMANY, inGermany, roundTo, type LatLng } from "./stopGeo";
 import { parseJson } from "./socialText";
 
 export const PHOTON_HOST = "photon.komoot.io";
+/** The host of the Overpass query (Aldi Süd); here so that the UI can name it without pulling in the request code. */
+export const OVERPASS = "overpass-api.de";
 /** The request text is cut here; a longer one is no place name. */
 const QUERY_MAX = 100;
 /** Most features read from one answer, whatever the server sends (the request asks for `LIMIT`). */
