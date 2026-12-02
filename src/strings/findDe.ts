@@ -11,11 +11,13 @@ export const findDe = {
   findClose: "Fertig",
   findAsking: "Suche bei {chain} …",
   findPrivacy:
-    "Beim Suchen lädt Better Cooking die Marktlisten der angekreuzten Ketten und sucht auf deinem Gerät darin. PLZ und Ort werden nicht gesendet. Die Marktliste von Penny ist etwa 4 MB groß, die Sitemap von Kaufland etwa 1,5 MB. Bei Kaufland werden dafür die Seiten der Märkte im Ort gelesen (bis zu 41 Seiten, etwa 41 Sekunden).",
+    "Beim Suchen lädt Better Cooking die Marktlisten der angekreuzten Ketten und sucht auf deinem Gerät darin. PLZ und Ort werden nicht gesendet. Die Marktliste von Penny ist etwa 4 MB groß, die Sitemap von Kaufland etwa 1,5 MB, der Marktfinder von Fristo etwa 140 KB. Bei Kaufland werden dafür die Seiten der Märkte im Ort gelesen (bis zu 41 Seiten, etwa 41 Sekunden).",
   findFetching: "Preise werden gerade geholt. Danach kannst du suchen.",
   findNeedQuery: "Gib eine PLZ oder einen Ort ein.",
   findNeedChain: "Kreuze mindestens eine Kette an.",
-  findAldiNote: "Ganz Deutschland, kein Markt nötig. Ein Eintrag für alle Filialen.",
+  findAldiNote: "Kein Markt nötig. Ein Eintrag für alle Märkte der Kette; die Preise können je Markt etwas abweichen.",
+  findAldiNordHidden:
+    "Aldi Nord hat hier wahrscheinlich keine Märkte, hier ist Aldi Süd. Du kannst die Kette trotzdem hinzufügen.",
   findAdd: "Hinzufügen",
   findAddLabel: "{label} hinzufügen",
   findAdded: "hinzugefügt",

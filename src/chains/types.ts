@@ -35,7 +35,7 @@
 // - Prices are euros as numbers, dates are ISO days ("2026-12-01"), `today` is the device's day, passed in so a parser stays pure.
 
 /** The chains the plugin knows. The id is what the Stores note and the prices note store (`Chain`, front matter `chain`). */
-export type ChainId = "aldi-nord" | "penny" | "kaufland" | "globus" | "lidl";
+export type ChainId = "aldi-nord" | "aldi-sued" | "penny" | "kaufland" | "globus" | "fristo" | "lidl";
 
 /**
  * A product as a retailer shows it, reduced to facts. The prices note and the matcher read it; they never see the page.
@@ -55,7 +55,7 @@ export interface FetchedProduct {
   sizeText?: string;
   /** The retailer's unit price as text ("2,22 EUR/kg"); the cross-check for `sizeText`. */
   unitPriceText?: string;
-  /** Deposit in euros; shown, never added. */
+  /** Deposit in euros for one pack as the price covers it (a crate of 20 bottles: one crate deposit); shown ("+ 2,40 € Pfand", times the packs in the plan), never added to `price`. */
   deposit?: number;
   /** First and last day of an offer (ISO). Offers only. */
   from?: string;
@@ -84,7 +84,10 @@ export interface Market {
   region?: string;
   /** Penny: the selling region of next week when the chain moves the market to another one; the preview is then not read. */
   nextRegion?: string;
-  /** WGS84, 5 decimals, from the chain's own store list. */
+  /**
+   * The place of the market in degrees (WGS 84), where the chain's own list gives a plausible one (Fristo's market finder, Lidl's store list).
+   * Only the downloaded list carries them: they are not stored in the Stores note yet; a later change uses them for the map.
+   */
   lat?: number;
   lon?: number;
 }
@@ -137,6 +140,8 @@ export interface ChainOutcome {
   note?: string;
   /** Offers: the first and last day of the current week's offers (ISO), for the note's front matter. */
   week?: { from: string; until: string };
+  /** Offers: every row is next week's (the address already led to the next flyer). The caller keeps fresh offers of the current week instead of replacing them. */
+  previewOnly?: boolean;
   /** Regular prices: keys of the `WantedItem`s for which no product was found (remembered as misses for 30 days). */
   misses?: string[];
   /** Regular prices: stored product pages (paths) that answered 404 or 410, answered 200 without any product record, or (complete run with another fitting page only) no longer match their item by name; the caller drops their rows, and a page that is in `products` is never in `gone`. */
@@ -156,6 +161,15 @@ export interface ChainOutcome {
    * (two transfers ended without a body).
    */
   docState?: DocState;
+  /**
+   * Offers: the rows of the whole page when the offers are few (Fristo: two highlights, sometimes none, beside about 20 permanent prices).
+   * The count test (at least 5 rows, 30 % of the last count) and the note's baseline use this number instead of `products.length`.
+   */
+  counted?: number;
+  /** Regular prices: `products` is the chain's whole list for this market (a full read, status `ok`); earlier regular rows that are not in it leave the note. */
+  complete?: boolean;
+  /** Offers: regular rows (`FetchedProduct.id` and price) that the page showed again in this read (Fristo: its permanent prices); the seen day of a stored row with the same price is renewed so the note's baseline for the whole list stays fresh. */
+  seenAgain?: { id: string; price: number }[];
 }
 
 /** Why a big document was not read, for the line of the summary. */

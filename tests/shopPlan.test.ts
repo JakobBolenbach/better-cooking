@@ -118,6 +118,13 @@ describe("amounts to prices, end to end", () => {
     expect(ids(loose)).toEqual(["b"]);
     expect(loose.best?.priceSum).toBe(3);
   });
+  it("shows the deposit of every pack: two crates carry two deposits", () => {
+    const water: ShopItem = { key: "wasser", name: "Mineralwasser", amount: 16.8, unit: "l" };
+    const p = [price("wasser", "a", 5.49, { amount: "8.4 l", deposit: 3.3 })]; // 12 x 0,7 l = 8.4 l a crate: 2 crates
+    const line = planShopping([water], [A], p, atMost()).best?.stores[0].items[0];
+    expect(line).toMatchObject({ packs: 2, deposit: 6.6 });
+    expect(line?.price).toBe(10.98);
+  });
   it("lists the item as missing when no store has a usable price for the unit", () => {
     const spoon: ShopItem = { key: "mehl", name: "Mehl", amount: 2, unit: "EL" };
     const r = planShopping([spoon], [A], [price("mehl", "a", 1, { amount: "500 g" })], atMost());

@@ -33,6 +33,7 @@
     "e2e:fetch": "node dev/e2e/fetchReal.mjs",
     "e2e:find": "node dev/e2e/findReal.mjs",
     "e2e:lidl": "node dev/e2e/lidlReal.mjs",
+    "e2e:aldi": "node dev/e2e/aldiSuedReal.mjs",
     "e2e:auto": "node dev/e2e/autoReal.mjs"
   },
   "dependencies": {

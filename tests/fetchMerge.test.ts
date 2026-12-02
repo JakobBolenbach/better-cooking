@@ -1,52 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { chainOf } from "../src/chains";
-import type { ChainOutcome, FetchedProduct } from "../src/chains/types";
-import { combine, currentCatalog, mergeRun, worthWriting, type StoreRun } from "../src/fetchMerge";
+import type { FetchedProduct } from "../src/chains/types";
+import { combine, currentCatalog, worthWriting, type StoreRun } from "../src/fetchMerge";
 import { offersFresh, planStore } from "../src/fetchPlan";
 import { parseCatalog } from "../src/priceCatalog";
-import { formatCatalog } from "../src/priceCatalogWrite";
-
-const aldi = chainOf("aldi-nord")!;
-const TODAY = "2026-12-02";
-const WEEK = { from: "2026-11-30", until: "2026-12-05" };
-
-const offer = (id: string, price: number | undefined, over: Partial<FetchedProduct> = {}): FetchedProduct => ({
-  id,
-  title: `Produkt ${id}`,
-  price,
-  sizeText: "500-g-Packung",
-  kind: "offer",
-  from: "2026-11-30",
-  until: "2026-12-05",
-  ...over,
-});
-const regular = (id: string, price: number, page: string): FetchedProduct => ({
-  id,
-  title: `Zwiebeln ${id}`,
-  price,
-  sizeText: "1-kg-Netz",
-  kind: "regular",
-  page,
-});
-const outcome = (over: Partial<ChainOutcome>): ChainOutcome => ({ status: "ok", products: [], urls: [], ...over });
-const many = (n: number) => Array.from({ length: n }, (_, i) => offer(`o${i}`, 1 + i / 100));
-const run = (over: Partial<StoreRun>): StoreRun => ({
-  chain: aldi,
-  market: null,
-  today: TODAY,
-  stamp: `${TODAY}T14:05`,
-  wanted: [],
-  ...over,
-});
-const read = (text: string) => {
-  const r = parseCatalog(text);
-  if (!r.ok) throw new Error(`unreadable: ${r.problem}`);
-  return r.catalog;
-};
-const write = (before: string, r: StoreRun) => {
-  const m = mergeRun(before, r);
-  return { m, text: formatCatalog(m.catalog, "Aldi", "en") };
-};
+import { aldi, TODAY, WEEK, offer, regular, outcome, many, run, read, write } from "./fetchMergeHelpers";
 
 describe("offers", () => {
   it("writes the offers with the week, fetch time, parser, baseline and result", () => {
