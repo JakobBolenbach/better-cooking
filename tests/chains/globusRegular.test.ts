@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { fetchGlobusRegular, parseSuggest, searchTerm } from "../../src/chains/globusRegular";
+import { fetchGlobusRegular, onFlyer, parseSuggest, searchTerm } from "../../src/chains/globusRegular";
 import { FetchFailure, type Market, type WantedItem } from "../../src/chains/types";
 import { fakeGet } from "./fakeGet";
-import { suggest } from "./globusFixtures";
+import { flyer, FOOD_PAGE, suggest } from "./globusFixtures";
 
+const TODAY = "2026-12-08";
 const BASE = "https://produkte.globus.de";
 const MARKET: Market = { chain: "globus", id: "mus/musterstadt", label: "Musterstadt" };
 const want = (key: string, name: string, unit?: string): WantedItem => ({ key, name, ...(unit ? { unit } : {}) });
@@ -38,6 +39,7 @@ describe("parseSuggest", () => {
       unitPriceText: "7,16 EUR/kg",
       category: "Milchprodukte & Eier",
       kind: "regular",
+      page: "/musterstadt/vorrat/4000000000011/beispiel",
     });
   });
 
@@ -48,6 +50,15 @@ describe("parseSuggest", () => {
     expect(
       parseSuggest(suggest([{ id: "1111111", name: "Frische Milch 1,8% Fett", price: "0,99 €" }]))![0].sizeText,
     ).toBeUndefined();
+  });
+
+  it("is null when the container is there but the product class or the price span is renamed", () => {
+    const renamedClass = BUTTER.split("search-suggest-product js-result").join("search-suggest-item js-result");
+    expect(renamedClass).toContain("search-suggest-container");
+    expect(parseSuggest(renamedClass)).toBeNull();
+    expect(parseSuggest(BUTTER.split("search-suggest-product-price").join("search-suggest-cost"))).toBeNull();
+    expect(parseSuggest(BUTTER.replace("search-suggest-container", "other-container"))).toBeNull();
+    expect(parseSuggest('<div class="search-suggest-container"></div>')).toBeNull();
   });
 
   it("is empty for the no-result answer and null for anything else", () => {
@@ -62,7 +73,7 @@ describe("parseSuggest", () => {
       { id: "5000000000", name: "Ohne Preis", price: "" },
     ]).replace(/<input type="hidden"[^>]*>/g, "");
     const none = parseSuggest(html.replace(/\/0\/beispiel/, "/x/beispiel"))!;
-    expect(none).toEqual([]);
+    expect(none).toBeNull();
     const withUrl = suggest([{ id: "5000000001", name: "Aus Adresse", price: "1,00 €" }]).replace(
       /<input type="hidden"[^>]*>/g,
       "",
@@ -92,6 +103,25 @@ describe("parseSuggest", () => {
   });
 });
 
+describe("onFlyer", () => {
+  const row = (id: string, title: string, price: number, from = "2026-12-07", until = "2026-12-12") =>
+    ({ id, title, price, from, until, kind: "offer" }) as const;
+  const milk = { id: "4045", title: "Frische H-Milch 3,8% Fett", price: 0.99, kind: "regular" } as const;
+
+  it("is true for the same article number, or the same price with a shared word, only while the offer runs", () => {
+    expect(onFlyer(milk, [row("4045", "Etwas anderes", 1.5)], "2026-12-08")).toBe(true);
+    expect(onFlyer(milk, [row("1", "Beispiel H-Milch oder Frische Milch", 0.99)], "2026-12-08")).toBe(true);
+    expect(onFlyer(milk, [row("1", "Beispiel H-Milch", 0.99)], "2026-12-13")).toBe(false);
+    expect(onFlyer(milk, [row("1", "Beispiel H-Milch", 0.99)], "2026-12-06")).toBe(false);
+  });
+
+  it("is false for another price, or the same price of an unrelated product", () => {
+    expect(onFlyer(milk, [row("1", "Beispiel H-Milch", 1.09)], "2026-12-08")).toBe(false);
+    expect(onFlyer(milk, [row("1", "Beispiel-Nudeln", 0.99)], "2026-12-08")).toBe(false);
+    expect(onFlyer(milk, [], "2026-12-08")).toBe(false);
+  });
+});
+
 describe("searchTerm", () => {
   it("drops bracketed text and caps the length", () => {
     expect(searchTerm("Tomaten (Dose) [bio]")).toBe("Tomaten");
@@ -111,6 +141,8 @@ describe("fetchGlobusRegular", () => {
       MARKET,
       [want("butter", "Butter"), want("zw", "Zwiebeln"), want("saf", "Safran")],
       get,
+      TODAY,
+      [],
     );
     expect(out.status).toBe("ok");
     expect(calls.map((c) => c.url)).toEqual([
@@ -129,7 +161,7 @@ describe("fetchGlobusRegular", () => {
 
   it("writes a product once when it fits two items", async () => {
     const { get } = fakeGet({ [url("Butter")]: BUTTER, [url("Markenbutter")]: BUTTER }, BASE);
-    const out = await fetchGlobusRegular(MARKET, [want("a", "Butter"), want("b", "Markenbutter")], get);
+    const out = await fetchGlobusRegular(MARKET, [want("a", "Butter"), want("b", "Markenbutter")], get, TODAY, []);
     const ids = out.products.map((p) => p.id);
     expect(ids.filter((i) => i === "4000000000011")).toHaveLength(1);
     expect(out.items?.a).toContain("4000000000011");
@@ -138,7 +170,7 @@ describe("fetchGlobusRegular", () => {
 
   it("encodes the search words and sends nothing else from the item", async () => {
     const { get, calls } = fakeGet({}, BASE);
-    await fetchGlobusRegular(MARKET, [want("t", "Tomaten & Gurken (Dose) /x?y=1#z")], get);
+    await fetchGlobusRegular(MARKET, [want("t", "Tomaten & Gurken (Dose) /x?y=1#z")], get, TODAY, []);
     expect(calls[0].url).toBe(`${BASE}/musterstadt/suggest?search=Tomaten%20%26%20Gurken%20%2Fx%3Fy%3D1%23z`);
     expect(new URL(calls[0].url).host).toBe("produkte.globus.de");
     expect(calls[0].options).toBeUndefined();
@@ -146,41 +178,116 @@ describe("fetchGlobusRegular", () => {
 
   it("builds no address from a market id of another shape", async () => {
     const { get, calls } = fakeGet({}, BASE);
-    const out = await fetchGlobusRegular({ ...MARKET, id: "mus/../evil" }, [want("a", "Butter")], get);
+    const out = await fetchGlobusRegular({ ...MARKET, id: "mus/../evil" }, [want("a", "Butter")], get, TODAY, []);
     expect(out).toMatchObject({ status: "error", products: [] });
-    expect((await fetchGlobusRegular(null, [want("a", "Butter")], get)).status).toBe("error");
+    expect((await fetchGlobusRegular(null, [want("a", "Butter")], get, TODAY, [])).status).toBe("error");
     expect(calls).toEqual([]);
   });
 
   it("is changed when the answers have no product list, and writes no misses then", async () => {
     const { get } = fakeGet({ [url("Butter")]: "<html>Wartung</html>", [url("Mehl")]: "<html>Wartung</html>" }, BASE);
-    const out = await fetchGlobusRegular(MARKET, [want("a", "Butter"), want("b", "Mehl"), want("c", "Salz")], get);
+    const out = await fetchGlobusRegular(
+      MARKET,
+      [want("a", "Butter"), want("b", "Mehl"), want("c", "Salz")],
+      get,
+      TODAY,
+      [],
+    );
     expect(out).toMatchObject({ status: "changed", products: [] });
     expect(out.misses).toBeUndefined();
   });
 
-  it("does not make an unreadable answer a miss when others are readable", async () => {
+  it("does not make an unreadable answer a miss when others are readable, and says so (partial)", async () => {
     const { get } = fakeGet({ [url("Butter")]: BUTTER }, BASE);
-    const out = await fetchGlobusRegular(MARKET, [want("a", "Butter"), want("b", "Mehl")], get);
-    expect(out.status).toBe("ok");
+    const out = await fetchGlobusRegular(MARKET, [want("a", "Butter"), want("b", "Mehl")], get, TODAY, []);
+    expect(out.status).toBe("partial");
     expect(out.misses).toEqual([]);
+    expect(out.note).toContain("1 search answer(s)");
   });
 
   it("keeps what it read when the limit is reached, and nothing when blocked", async () => {
     const limit = fakeGet({ [url("Butter")]: BUTTER, [url("Mehl")]: new FetchFailure("limit", "100 requests") }, BASE);
-    const partial = await fetchGlobusRegular(MARKET, [want("a", "Butter"), want("b", "Mehl")], limit.get);
+    const partial = await fetchGlobusRegular(MARKET, [want("a", "Butter"), want("b", "Mehl")], limit.get, TODAY, []);
     expect(partial.status).toBe("partial");
     expect(partial.products.length).toBeGreaterThan(0);
     expect(partial.items?.a?.length).toBeGreaterThan(0);
     const blocked = fakeGet({ [url("Butter")]: BUTTER, [url("Mehl")]: new FetchFailure("blocked", "429") }, BASE);
-    const out = await fetchGlobusRegular(MARKET, [want("a", "Butter"), want("b", "Mehl")], blocked.get);
+    const out = await fetchGlobusRegular(MARKET, [want("a", "Butter"), want("b", "Mehl")], blocked.get, TODAY, []);
     expect(out).toMatchObject({ status: "blocked", products: [] });
     expect(out.items).toBeUndefined();
   });
 
+  describe("offer prices of the day", () => {
+    const MILK = suggest([
+      { id: "4045000000001", name: "Frische H-Milch 3,8% Fett, 1 l", price: "0,99 €", unit: "0,99 € / 1&nbsp;l" },
+    ]);
+    const FLYER = flyer([
+      {
+        name: FOOD_PAGE,
+        articles: [{ id: "77", title: "Beispiel H-Milch oder Frische Milch", price: "0,99 €", menge: "je 1 l" }],
+      },
+    ]);
+    const wantMilk = [want("milk", "H-Milch", "ml")];
+
+    it("gives no regular row for a product that is on the flyer today, and keeps its page instead (offers handed in)", async () => {
+      const { get, calls } = fakeGet({ [url("H-Milch")]: MILK }, BASE);
+      const rows = [
+        {
+          id: "77",
+          title: "Beispiel H-Milch oder Frische Milch",
+          price: 0.99,
+          from: "2026-12-07",
+          until: "2026-12-12",
+          kind: "offer" as const,
+        },
+      ];
+      const out = await fetchGlobusRegular(MARKET, wantMilk, get, TODAY, rows);
+      expect(out.status).toBe("ok");
+      expect(out.products).toEqual([]);
+      expect(out.items).toEqual({});
+      expect(out.misses).toEqual([]);
+      expect(out.pages).toEqual({ milk: "/musterstadt/vorrat/4045000000001/beispiel" });
+      expect(out.note).toContain("on this week's flyer");
+      expect(calls).toHaveLength(1);
+    });
+
+    it("reads the flyer once when none is handed in, and takes the regular row when the offer is over", async () => {
+      const table = {
+        [`${BASE}${url("H-Milch")}`]: MILK,
+        "https://www.globus.de/faltblatt_online/aktuelle_woche/mus/pageitems.json": FLYER,
+      };
+      const on = fakeGet(table, "");
+      const withFlyer = await fetchGlobusRegular(MARKET, wantMilk, on.get, TODAY);
+      expect(withFlyer.products).toEqual([]);
+      expect(withFlyer.urls).toHaveLength(2);
+      const after = fakeGet(table, "");
+      const over = await fetchGlobusRegular(MARKET, wantMilk, after.get, "2026-12-20");
+      expect(over.products.map((p) => p.id)).toEqual(["4045000000001"]);
+      expect(over.items).toEqual({ milk: ["4045000000001"] });
+    });
+
+    it("takes the regular row when the flyer is not published, and is changed when the flyer cannot be read", async () => {
+      const none = fakeGet({ [`${BASE}${url("H-Milch")}`]: MILK }, "");
+      const missing = await fetchGlobusRegular(MARKET, wantMilk, none.get, TODAY);
+      expect(missing.status).toBe("ok");
+      expect(missing.products).toHaveLength(1);
+      const odd = fakeGet(
+        {
+          [url("H-Milch")]: MILK,
+          "https://www.globus.de/faltblatt_online/aktuelle_woche/mus/pageitems.json": "<html>",
+        },
+        "",
+      );
+      expect(await fetchGlobusRegular(MARKET, wantMilk, odd.get, TODAY)).toMatchObject({
+        status: "changed",
+        products: [],
+      });
+    });
+  });
+
   it("makes no request for an item with no search words", async () => {
     const { get, calls } = fakeGet({}, BASE);
-    const out = await fetchGlobusRegular(MARKET, [want("a", "(Klammer)")], get);
+    const out = await fetchGlobusRegular(MARKET, [want("a", "(Klammer)")], get, TODAY, []);
     expect(calls).toEqual([]);
     expect(out.misses).toEqual(["a"]);
   });
