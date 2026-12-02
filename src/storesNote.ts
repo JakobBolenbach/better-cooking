@@ -8,6 +8,7 @@ import { parseDateInput } from "./dates";
 import { ingredientKey } from "./ingredientKey";
 import type { PriceRow, ShopStore } from "./shopPlan";
 import type { NoteLang } from "./noteFormat";
+import { unescapeTicks } from "./lineEscape";
 import { cleanStoreName } from "./shopping";
 import { fenced, linesOf, sectionId, sectionsOf, type Span } from "./noteSections";
 import { foldName } from "./shopPrices";
@@ -230,9 +231,9 @@ export function plannerData(note: StoresNote): { stores: ShopStore[]; prices: Pr
   };
 }
 
-/** The level-2 sections outside code, named like a store (see cleanStoreName). */
+/** The level-2 sections outside code, named like a store (see cleanStoreName); the tick escape of a defused heading is taken off, so a name is plain text everywhere (#293). */
 export const storeSections = (lines: string[], skip: boolean[]): Span[] =>
-  sectionsOf(lines, skip).map((s) => ({ ...s, name: cleanStoreName(s.name) }));
+  sectionsOf(lines, skip).map((s) => ({ ...s, name: cleanStoreName(unescapeTicks(s.name)) }));
 
 export { fenced, linesOf };
 
