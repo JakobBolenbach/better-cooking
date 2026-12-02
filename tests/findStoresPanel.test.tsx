@@ -49,6 +49,7 @@ const prices: PricesApi = {
   confirm: () => undefined,
   chainsInUse: () => [],
   autoOn: () => false,
+  autoStored: () => undefined,
   setAuto: () => undefined,
   auto: () => Promise.resolve(),
 };

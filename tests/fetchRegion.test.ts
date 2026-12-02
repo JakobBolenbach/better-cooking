@@ -80,11 +80,13 @@ describe("checkRegion", () => {
     expect(r.kind).toBe("changed");
     expect(r.kind === "changed" && r.market.nextRegion).toBeUndefined();
   });
-  it("a market that is not in the list, or has no postcode in its label: unknown, asking nothing without a postcode", async () => {
-    const { get, calls } = fakeGet({ "/.rest/market": LIST }, ORIGIN);
+  it("a market that is not in the list is unknown", async () => {
+    const { get } = fakeGet({ "/.rest/market": LIST }, ORIGIN);
     expect((await checkRegion(penny, stored({ id: "555555" }), get)).kind).toBe("unknown");
-    calls.length = 0;
-    expect((await checkRegion(penny, stored({ label: "Penny Weg 1" }), get)).kind).toBe("unknown");
+  });
+  it("a label without a postcode is its own kind (not 'not found'), and nothing is asked", async () => {
+    const { get, calls } = fakeGet({ "/.rest/market": LIST }, ORIGIN);
+    expect((await checkRegion(penny, stored({ label: "Penny Weg 1" }), get)).kind).toBe("noPostcode");
     expect(calls).toEqual([]);
   });
   it("a refusal is thrown to the caller", async () => {

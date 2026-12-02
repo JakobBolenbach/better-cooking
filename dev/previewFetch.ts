@@ -52,6 +52,7 @@ export function previewFetch(mode: string | null, render: () => void): PricesApi
     confirmed: () => confirmed,
     confirm: (on) => void ((confirmed = true), (auto = on === true)),
     autoOn: () => confirmed && auto,
+    autoStored: () => undefined,
     setAuto: (on) => void (auto = on),
     auto: () => Promise.resolve(),
     chainsInUse: (text): ChainInUse[] =>

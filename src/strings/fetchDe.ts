@@ -35,6 +35,7 @@ export const fetchDe = {
   fetchStaleNoWeek: "Angebote sind nicht mehr aktuell",
   fetchNoFetchable:
     "Bei den Läden mit Kette fehlt noch ein Markt („Läden finden“), oder Better Cooking kennt die Kette nicht. Die Preise dort kommen von Hand.",
+  fetchUnlistedFor: "{stores}: Markt nicht mehr in der Marktliste der Kette, bitte mit „Läden finden“ neu wählen",
   fetchMissingFor: "Noch keine Preise für {stores}",
   fetchDamagedFor: "Die Preise für {stores} sind beschädigt, „Preise holen“ schreibt sie neu.",
   fetchNoChain: "Tippe unter „Läden & Preise“ auf „Läden finden“, dann kann Better Cooking die Preise holen.",

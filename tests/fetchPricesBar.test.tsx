@@ -5,6 +5,7 @@ import { act } from "preact/test-utils";
 import { h, render } from "preact";
 import type { FetchState, PricesApi } from "../src/fetchProgress";
 import { setLanguage } from "../src/i18n";
+import { formatCatalog } from "../src/priceCatalogWrite";
 import { FetchPricesBar } from "../src/ui/fetchPricesBar";
 import { useGuide } from "./setupHarness";
 
@@ -13,7 +14,7 @@ afterEach(() => setLanguage("en"));
 
 const STORES = "# Stores\n\n## Aldi\n- Chain: aldi-nord\n";
 
-function api(over: { state?: FetchState; confirmed?: boolean } = {}) {
+function api(over: { state?: FetchState; confirmed?: boolean; stored?: boolean } = {}) {
   let confirmed = over.confirmed ?? true;
   const state = over.state ?? { running: false, stores: [], entries: null };
   const run = vi.fn(async (_request?: unknown): Promise<void> => undefined);
@@ -29,6 +30,7 @@ function api(over: { state?: FetchState; confirmed?: boolean } = {}) {
     confirmed: () => confirmed,
     confirm,
     autoOn: () => confirmed && auto,
+    autoStored: () => over.stored,
     setAuto,
     auto: async () => undefined,
     chainsInUse: () => [{ name: "Aldi Nord", hosts: ["www.aldi-nord.de"] }],
@@ -84,6 +86,43 @@ describe("the Fetch prices bar", () => {
     expect(text).toContain("about 4 MB per store and day");
     click(button("Got it, fetch prices"));
     expect(a.confirm).toHaveBeenCalledWith(true);
+  });
+  it("an explicit Off stored on this device stays Off in the notice; an explicit On stays On", () => {
+    for (const stored of [false, true]) {
+      const a = api({ confirmed: false, stored });
+      mount(a);
+      click(button("Fetch prices"));
+      expect(g.root.querySelector<HTMLInputElement>('.rz-holen-auto input[type="checkbox"]')?.checked).toBe(stored);
+      click(button("Got it, fetch prices"));
+      expect(a.confirm).toHaveBeenCalledWith(stored);
+      void act(() => {
+        render(null, g.root);
+      });
+    }
+  });
+  it("names a store whose market is not in the list and points to Find stores", () => {
+    const stores =
+      "# Stores\n\n## Penny\n- Chain: penny\n- Market: 555555 · Penny, Weg 9, 50667 Köln\n- Region: 12A-03-45\n";
+    const note = formatCatalog(
+      {
+        header: {
+          chain: "penny",
+          market: "555555",
+          region: "12A-03-45",
+          attempt: { day: "2026-12-01", result: "unlisted" },
+          sources: [],
+          misses: [],
+        },
+        offers: [],
+        regular: [],
+      },
+      "Penny",
+      "en",
+    );
+    mount(api(), stores, { penny: note });
+    expect(g.root.textContent).toContain("Penny: market not in the chain's list any more, use “Find stores”");
+    expect(g.root.querySelector(".rz-holen-alt")).toBeNull();
+    expect(g.root.textContent).not.toContain("out of date");
   });
   it("an unticked box confirms without the automatic fetch", () => {
     const a = api({ confirmed: false });

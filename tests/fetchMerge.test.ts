@@ -132,6 +132,14 @@ describe("what is not written", () => {
       expect(after.m.entry.keptDay).toBe(TODAY);
     },
   );
+  it("a market that is not in the chain's list keeps the rows and records the attempt as `unlisted`", () => {
+    const after = write(good, { ...run({ today: "2026-12-03" }), offers: undefined, unlisted: true });
+    const c = read(after.text);
+    expect(c.offers).toHaveLength(10);
+    expect(c.header.fetched).toBe(`${TODAY}T14:05`);
+    expect(c.header.attempt).toEqual({ day: "2026-12-03", result: "unlisted" });
+    expect(worthWriting({ unlisted: true })).toBe(true);
+  });
   it("a refusal on a first fetch writes a note with no rows and the attempt", () => {
     const c = read(write("", run({ offers: outcome({ status: "blocked" }) })).text);
     expect(c.offers).toEqual([]);

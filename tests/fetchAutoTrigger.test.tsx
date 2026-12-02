@@ -23,6 +23,7 @@ const prices = (): { api: PricesApi; auto: ReturnType<typeof vi.fn> } => {
       confirmed: () => true,
       confirm: () => undefined,
       autoOn: () => true,
+      autoStored: () => true,
       setAuto: () => undefined,
       auto,
       chainsInUse: () => [],

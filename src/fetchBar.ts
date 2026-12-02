@@ -22,6 +22,8 @@ export interface BarModel {
   staleNoWeek: boolean;
   /** Stores a refusal or a changed page has paused, with the day until which nothing is tried automatically. */
   paused: { name: string; until: string }[];
+  /** Fetchable stores whose market is not in the chain's list any more (the last attempt says `unlisted`): "Find stores" fixes it, a fetch cannot. */
+  unlisted: string[];
 }
 
 /** The bar's model for a Stores note and the texts of the prices notes (store id to text). */
@@ -34,6 +36,7 @@ export function barModel(storesText: string, catalogs: Record<string, string | u
     damaged: [],
     staleNoWeek: false,
     paused: [],
+    unlisted: [],
   };
   for (const s of stores) {
     const t = targetOf(s);
@@ -46,6 +49,12 @@ export function barModel(storesText: string, catalogs: Record<string, string | u
       continue;
     }
     const header = read.catalog.header;
+    // Not a stale or missing note, and only while it is the same market (a new search that chose another one clears it): the bar names the
+    // store and points to "Find stores"; it is no reason for the red bar, and the automatic fetch is paused for it.
+    if (header.attempt?.result === "unlisted" && (header.market ?? "") === (t.market?.id ?? "")) {
+      model.unlisted.push(s.name);
+      continue;
+    }
     const until = pausedUntil(header, today);
     if (until) model.paused.push({ name: s.name, until });
     if (offersFresh(header, today)) continue;

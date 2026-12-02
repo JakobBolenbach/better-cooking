@@ -104,10 +104,10 @@ export function newWeekSince(header: CatalogHeader | undefined, today: string): 
   return today > window.until ? addDays(window.until, 1) : undefined;
 }
 
-/** Until when nothing is fetched automatically after a refusal or a changed page (the day of the attempt plus 7 days); undefined when not paused. */
+/** Until when nothing is fetched automatically after a refusal, a changed page or a market that is not in the chain's list (the day of the attempt plus 7 days); undefined when not paused. */
 export function pausedUntil(header: CatalogHeader | undefined, today: string): string | undefined {
   const a = header?.attempt;
-  if (!a || (a.result !== "blocked" && a.result !== "changed")) return undefined;
+  if (!a || (a.result !== "blocked" && a.result !== "changed" && a.result !== "unlisted")) return undefined;
   const until = addDays(a.day, PAUSE_DAYS);
   return until > today ? until : undefined;
 }

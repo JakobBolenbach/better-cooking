@@ -46,6 +46,39 @@ describe("the bar's model", () => {
     expect(m.paused).toEqual([{ name: "Aldi", until: "2026-12-08" }]);
     expect(m.staleNoWeek).toBe(true);
   });
+  it("a market that is not in the chain's list is named on its own: not stale, not missing, no reason for the red bar", () => {
+    const stores =
+      "# Stores\n\n## Penny\n- Chain: penny\n- Market: 555555 · Penny, Weg 9, 50667 Köln\n- Region: 12A-03-45\n";
+    const text = formatCatalog(
+      {
+        header: {
+          chain: "penny",
+          market: "555555",
+          region: "12A-03-45",
+          attempt: { day: "2026-12-01", result: "unlisted" },
+          sources: [],
+          misses: [],
+        },
+        offers: [],
+        regular: [],
+      },
+      "Penny",
+      "en",
+    );
+    const m = barModel(stores, { penny: text }, "2026-12-02");
+    expect(m).toMatchObject({
+      fetchable: 1,
+      unlisted: ["Penny"],
+      missing: [],
+      damaged: [],
+      paused: [],
+      staleNoWeek: false,
+    });
+    expect(needsFetch(m)).toBe(false);
+    // chosen again (another market) or a note of another market: it is not that market's state
+    const other = stores.replace("555555", "100001");
+    expect(barModel(other, { penny: text }, "2026-12-02").unlisted).toEqual([]);
+  });
   it("writes days short and the weekday in the language", () => {
     expect(shortDay("2026-11-30", "de")).toBe("30.11.");
     expect(shortDay("2026-11-30", "en")).toBe("30 Nov");

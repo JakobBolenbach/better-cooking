@@ -35,6 +35,7 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
   fetchStaleNoWeek: "Offers are out of date",
   fetchNoFetchable:
     "The stores with a chain still need a market (“Find stores”), or Better Cooking does not know the chain. Their prices come by hand.",
+  fetchUnlistedFor: "{stores}: market not in the chain's list any more, use “Find stores” to choose it again",
   fetchMissingFor: "No prices yet for {stores}",
   fetchDamagedFor: "The prices for {stores} are damaged, “Fetch prices” rewrites them.",
   fetchNoChain: "Tap “Find stores” on Stores & prices and Better Cooking can fetch the prices.",

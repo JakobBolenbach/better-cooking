@@ -4,8 +4,9 @@
 // list again (one request, about 4 MB, once per chain and run), by the postcode in its label, unless this week's region is known: a fetch
 // of this very market and region worked in the current offer week, or a search read the list in this week. The week matters because a
 // market moves to its next region at the week change. The list's region (and next region) are used for the run, and written back to the note
-// when they differ (a next region that is gone from the list is removed). A store that is not in the list (or has no postcode in its label)
-// is not fetched ("search for it again"). Pure apart from the injected `get`. Tested in tests/fetchRegion.test.ts.
+// when they differ (a next region that is gone from the list is removed). A store that is not in the list, or has no postcode in its label,
+// is not fetched: one that is not in the list is recorded as the attempt with the result `unlisted` ("search for it again"), one whose label has
+// no postcode is "no market" (nothing is asked, nothing is recorded). Pure apart from the injected `get`. Tested in tests/fetchRegion.test.ts.
 
 import type { ChainSource, Get, Market } from "./chains/types";
 import { defaultWeek, fetchedDay } from "./fetchPlan";
@@ -38,13 +39,15 @@ export type RegionCheck =
   | { kind: "same"; market: Market }
   /** The list gives another region: the market to use, and what to write to the note. */
   | { kind: "changed"; market: Market }
-  /** The market is not in the list, or the label has no postcode to look it up by. */
-  | { kind: "unknown" };
+  /** The market is not in the list. */
+  | { kind: "unknown" }
+  /** The label has no postcode to look the market up by: nothing was asked, the market cannot be checked (not "not found"). */
+  | { kind: "noPostcode" };
 
 /** Looks the store's market up in the chain's market list by its postcode; failures of `get` are thrown. */
 export async function checkRegion(chain: ChainSource, market: Market, get: Get): Promise<RegionCheck> {
   const zip = zipOfLabel(market.label);
-  if (!zip || !chain.findMarkets) return { kind: "unknown" };
+  if (!zip || !chain.findMarkets) return { kind: "noPostcode" };
   const { markets } = await chain.findMarkets({ zip }, get);
   const listed = markets.find((m) => m.id === market.id && m.region);
   if (!listed?.region) return { kind: "unknown" };

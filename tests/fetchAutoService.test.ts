@@ -233,17 +233,55 @@ describe("a Penny market that is not in the chain's list any more", () => {
     expect(lists()).toBe(1);
     expect(r.fetcher.state().entries?.[0]).toMatchObject({ skipped: "marketGone" });
     const note = parseCatalog(r.texts.get("Prices/Penny.md")!);
-    expect(note.ok && note.catalog.header.attempt).toEqual({ day: "2026-12-08", result: "error" });
+    expect(note.ok && note.catalog.header.attempt).toEqual({ day: "2026-12-08", result: "unlisted" });
     // another device (no try of its own) on the same day
     r.device.tries = undefined;
     await r.fetcher.auto();
     expect(lists()).toBe(1);
-    // the next day: one more try, and again only one
-    r.setDay(9);
+    // after the pause of 7 days: one more try, and again only one
+    r.setDay(15);
     await r.fetcher.auto();
     r.device.tries = undefined;
     await r.fetcher.auto();
     expect(lists()).toBe(2);
+  });
+  it("three days in a row read the market list once: the automatic fetch is paused for 7 days, as after a refusal", async () => {
+    const asked: string[] = [];
+    const r = setup({
+      stores,
+      transport: async (url) => {
+        asked.push(url);
+        const text = url.endsWith("/.rest/market") ? LIST : "";
+        return { status: text ? 200 : 404, text, headers: {}, bytes: text.length };
+      },
+    });
+    const lists = () => asked.filter((u) => u.endsWith("/.rest/market")).length;
+    for (const d of [8, 9, 10]) {
+      r.setDay(d);
+      r.device.tries = undefined;
+      await r.fetcher.auto();
+    }
+    expect(lists()).toBe(1);
+    r.setDay(14);
+    await r.fetcher.auto();
+    expect(lists()).toBe(1);
+    r.setDay(15);
+    await r.fetcher.auto();
+    expect(lists()).toBe(2);
+  });
+  it("a label without a postcode is 'no market chosen', asks nothing and records no attempt", async () => {
+    const asked: string[] = [];
+    const r = setup({
+      stores: "# Stores\n\n## Penny\n- Chain: penny\n- Market: 555555 · Penny, Weg 9\n- Region: 12A-03-45\n",
+      transport: async (url) => {
+        asked.push(url);
+        return { status: 404, text: "", headers: {}, bytes: 0 };
+      },
+    });
+    await r.fetcher.run();
+    expect(r.fetcher.state().entries?.[0]).toMatchObject({ name: "Penny", skipped: "noMarket" });
+    expect(asked).toEqual([]);
+    expect(r.texts.get("Prices/Penny.md")).toBeUndefined();
   });
   it("is told as its own line, not as 'no market chosen yet'", async () => {
     const r = setup({ stores, transport: async () => ({ status: 200, text: LIST, headers: {}, bytes: LIST.length }) });

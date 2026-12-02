@@ -48,8 +48,9 @@ function Progress({ api }: { api: PricesApi }) {
 /** The notice of the first tap: hosts, what is sent, how much is read. */
 function Notice(p: { api: PricesApi; stores: string; onYes: (auto: boolean) => void; onNo: () => void }) {
   const yes = useRef<HTMLButtonElement>(null);
-  // Ticked from the start once the user confirms (ADR 0012 "When"); the box is the user's to untick.
-  const [auto, setAuto] = useState(true);
+  // Ticked from the start once the user confirms (ADR 0012 "When"), unless the user already chose on this device (an Off in the settings
+  // stays Off); the box is the user's to untick.
+  const [auto, setAuto] = useState(p.api.autoStored() ?? true);
   useEffect(() => yes.current?.focus({ preventScroll: true }), []);
   const chains = p.api.chainsInUse(p.stores);
   return (
@@ -143,6 +144,9 @@ export function FetchPricesBar(p: {
   return (
     <section class={`rz-holen${need ? " rz-holen-alt" : ""}`} aria-label={tr("fetchButton")}>
       {line && <p class="rz-holen-zeile">{line}</p>}
+      {model.unlisted.length > 0 && (
+        <p class="rz-holen-zeile">{tr("fetchUnlistedFor", { stores: model.unlisted.join(", ") })}</p>
+      )}
       {model.fetchable === 0 && <p class="rz-leise">{tr("fetchNoFetchable")}</p>}
       {state.entries && (
         <p class="rz-holen-ergebnis" role="status">

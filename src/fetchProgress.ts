@@ -45,6 +45,8 @@ export interface PricesApi {
   confirm(auto?: boolean): void;
   /** The automatic fetch is on for this device (confirmed, and the switch is on). */
   autoOn(): boolean;
+  /** The switch as this device stored it: true or false when the user chose, undefined when nothing was chosen yet. */
+  autoStored(): boolean | undefined;
   /** The switch of this device; turning it on needs the confirmation. */
   setAuto(on: boolean): void;
   /** The user opened the shopping plan: an automatic try, when the rules in src/fetchAuto.ts allow one. Never throws, never starts a second run. */
