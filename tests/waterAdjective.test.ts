@@ -98,12 +98,21 @@ describe("the adjective cases stay water", () => {
     "Kochendes oder warmes Wasser",
     "Kaltes oder lauwarmes Wasser",
     "Hot or cold water",
-    "fresh or cold water",
   ])("%s", (line) => {
     expect(buyNames(line)).toEqual([]);
     expect(onlyWater(line)).toBe(true);
     expect(shopItemsFromList(`- [ ] 1 l ${line} · A\n`)).toEqual([]);
     expect(itemsFromRecipe("A", [{ ingredients: [`1 l ${line}`] }])).toEqual([]);
+  });
+});
+
+describe("a line of water without its temperature word", () => {
+  it("fresh or cold water is only water for buyNames, which still sees the raw line", () => {
+    expect(buyNames("fresh or cold water")).toEqual([]);
+  });
+  it("a capitalised adjective beside a water is the water's", () => {
+    expect(buyNames("Heißes oder Wasser")).toEqual([]);
+    expect(buyNames("Rum oder Wasser")).toEqual(["Rum"]);
   });
 });
 

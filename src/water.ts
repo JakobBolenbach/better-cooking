@@ -22,11 +22,11 @@ const DE_FORMS = new Set(
 const EN_WORDS = new Set(WATER_ADJECTIVES_EN);
 
 /**
- * Is this one word only an adjective of a water ("heißes", "kalt", "hot", "ice")? Recognised from the lists the water words come
- * from, so it agrees with `isWater`: a German one is a lower-case form of a stem in WATER_ADJECTIVES_DE, an English one is exactly
+ * Is this one word only an adjective of a water ("heißes", "Heißes", "kalt", "hot", "ice")? Recognised from the lists the water words come
+ * from, so it agrees with `isWater`: a German one is a form of a stem in WATER_ADJECTIVES_DE, an English one is exactly
  * a word of WATER_ADJECTIVES_EN. Anything else ("Rum", "coffee", "juices") is a name. Sparkling and still are no adjective: a
  * "sparkling water" is a product.
  */
 export function isWaterAdjective(word: string): boolean {
-  return EN_WORDS.has(word.toLowerCase()) || (/^\p{Ll}/u.test(word) && DE_FORMS.has(word));
+  return EN_WORDS.has(word.toLowerCase()) || DE_FORMS.has(word.toLowerCase());
 }
