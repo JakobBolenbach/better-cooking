@@ -103,6 +103,19 @@ describe("rows of the table", () => {
     expect(r.rows[0].outside).toBe(true);
     expect(r.counts).toMatchObject({ filled: 1, outside: 1 });
   });
+  it("an auto row without coordinates is filled only inside the radius, so two equal searches keep it", () => {
+    const ex = rowsOf("| Penny | Hand | | | 1111 | auto |");
+    const far = { ...input, radius: 5, found: [penny("1111", 52.7, 13.7)] };
+    const r = mergeStops(ex, far);
+    expect(r.rows[0].stop.lat).toBeUndefined();
+    expect(r.counts).toMatchObject({ filled: 0, removed: 0 });
+    const near = { ...input, found: [penny("1111")] };
+    const once = mergeStops(ex, near);
+    expect(once.rows[0].stop.lat).toBe(52.53);
+    expect(
+      mergeStops(rowsOf("| Penny | Hand | Weg 1111 | 52.53000, 13.41000 | 1111 | auto |"), near).counts.removed,
+    ).toBe(0);
+  });
   it("the same id of two chains is two stores", () => {
     const ex = rowsOf("| Penny | P | | | 1234 | yes |");
     const r = mergeStops(ex, { ...input, found: [{ ...penny("1234"), chain: "Aldi Nord" }] });

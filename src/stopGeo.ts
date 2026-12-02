@@ -31,6 +31,12 @@ export const roundTo = (n: number, decimals: number): number => {
 };
 
 const NUMBER = String.raw`-?\d{1,3}(?:[.,]\d{1,15})?`;
+const SINGLE = new RegExp(String.raw`^\s*${NUMBER}\s*$`);
+
+/** One number as text ("52.5", "52,5"); undefined for anything else. */
+export const parseNumber = (text: string): number | undefined =>
+  SINGLE.test(text) ? Number(text.trim().replace(",", ".")) : undefined;
+
 const PAIR = new RegExp(String.raw`^(${NUMBER})\s*[;,/\s]\s*(${NUMBER})$`);
 
 /**

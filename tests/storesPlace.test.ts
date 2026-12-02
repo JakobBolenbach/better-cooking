@@ -1,6 +1,14 @@
 // Place, coordinates and radius in the front matter of the Stores note (#322, ADR 0012 D2).
 import { describe, expect, it } from "vitest";
-import { DEFAULT_RADIUS, PLACE_KEYS, RADII, applyPlace, checkPlaceChange, readPlace } from "../src/storesPlace";
+import {
+  DEFAULT_RADIUS,
+  PLACE_KEYS,
+  RADII,
+  applyPlace,
+  frontMatterOf,
+  checkPlaceChange,
+  readPlace,
+} from "../src/storesPlace";
 
 describe("reading", () => {
   it("is the default radius and nothing else without front matter", () => {
@@ -123,5 +131,30 @@ describe("writing", () => {
   it("has the same keys for reading and writing", () => {
     expect(PLACE_KEYS.en.text).toBe("place");
     expect(PLACE_KEYS.de.radius).toBe("umkreis");
+  });
+});
+
+describe("frontMatterOf (the fallback reader)", () => {
+  const read = (...fm: string[]) => frontMatterOf(["---", ...fm, "---", "# Stores"]);
+  it("reads single quotes, with '' as one apostrophe", () => {
+    expect(read("ort: '01067'", "place: 'Halle (Saale)'", "x: 'it''s'")).toEqual({
+      ort: "01067",
+      place: "Halle (Saale)",
+      x: "it's",
+    });
+  });
+  it("drops a trailing comment, outside quotes only", () => {
+    expect(read("umkreis: 10 # km", 'ort: "a # b" # c', "ort-koordinaten: [52.52, 13.41] # x")).toEqual({
+      umkreis: "10",
+      ort: "a # b",
+      "ort-koordinaten": ["52.52", "13.41"],
+    });
+    expect(readPlace(read("umkreis: 10 # km"))).toMatchObject({ radius: 10, invalid: [] });
+  });
+  it("reads null and ~ as no value", () => {
+    expect(readPlace(read("ort: null", "place: ~"))).toEqual({ radius: 15, invalid: [] });
+  });
+  it("reports a value it cannot read instead of dropping it", () => {
+    expect(readPlace(read('ort: "\\x41"', "umkreis: 'a")).invalid).toEqual(["text", "radius"]);
   });
 });

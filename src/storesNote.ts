@@ -259,8 +259,8 @@ function stopsLang(lines: string[], skip: boolean[]): NoteLang | undefined {
 /** The language the place keys of the front matter are written in (`ort`, `umkreis` are German); undefined when the note has none. */
 function placeLang(lines: string[]): NoteLang | undefined {
   const keys = [...(frontMatter(lines)?.fm.keys() ?? [])];
-  const has = (lang: NoteLang) => Object.values(PLACE_KEYS[lang]).some((k) => k !== "radius" && keys.includes(k));
-  return keys.includes("umkreis") || has("de") ? "de" : has("en") || keys.includes("radius") ? "en" : undefined;
+  const has = (lang: NoteLang) => Object.values(PLACE_KEYS[lang]).some((k) => keys.includes(k));
+  return has("de") ? "de" : has("en") ? "en" : undefined;
 }
 
 /**

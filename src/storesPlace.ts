@@ -6,9 +6,9 @@
 // Pure, no Obsidian. Tested in tests/storesPlace.test.ts.
 
 import { cutText, plainLine } from "./lineEscape";
-import { frontMatter, unquote } from "./priceCatalogHeader";
+import { frontMatter } from "./priceCatalogHeader";
 import type { NoteLang } from "./noteFormat";
-import { inGermany, parseCoordinates, roundTo, type LatLng } from "./stopGeo";
+import { inGermany, parseCoordinates, parseNumber, roundTo, type LatLng } from "./stopGeo";
 
 /** The radii the page offers (km) and the one used when the note has none (ADR 0012 D2). */
 export const RADII = [5, 10, 15, 20, 30] as const;
@@ -47,11 +47,7 @@ function textOf(v: unknown): string | undefined {
 }
 
 const num = (x: unknown): number | undefined =>
-  typeof x === "number"
-    ? x
-    : typeof x === "string" && /^\s*-?\d{1,3}(?:[.,]\d{1,15})?\s*$/.test(x)
-      ? Number(x.trim().replace(",", "."))
-      : undefined;
+  typeof x === "number" ? x : typeof x === "string" ? parseNumber(x) : undefined;
 
 /** Rounded coordinates from a list of two numbers or a text "lat, lng"; undefined when they are not a pair inside Germany. */
 function coordsOf(v: unknown): LatLng | undefined {
@@ -90,20 +86,52 @@ function pick<T>(
   return { bad };
 }
 
+/** A value that cannot be read as the text it says (a bad escape): it counts as present, so it is reported and not dropped. */
+const UNREADABLE = Number.NaN;
+
+/** The text without a trailing YAML comment (` #` outside quotes). */
+function stripComment(v: string): string {
+  let quote = "";
+  for (let i = 0; i < v.length; i++) {
+    const c = v[i];
+    if (quote) {
+      if (c === "\\" && quote === '"') i++;
+      else if (c === quote) quote = "";
+    } else if ((c === '"' || c === "'") && (i === 0 || /[\s[,]/.test(v[i - 1]))) quote = c;
+    else if (c === "#" && (i === 0 || /\s/.test(v[i - 1]))) return v.slice(0, i).trim();
+  }
+  return v.trim();
+}
+
+/** One YAML scalar of the simple kind: single or double quoted text, `null` and `~` (no value), otherwise the text. */
+function scalar(raw: string): string | null | number {
+  const v = stripComment(raw);
+  if (v === "" || v === "~" || /^null$/i.test(v)) return null;
+  if (v.startsWith("'")) return /^'((?:[^']|'')*)'$/.test(v) ? v.slice(1, -1).replace(/''/g, "'") : UNREADABLE;
+  if (!v.startsWith('"')) return v;
+  try {
+    const s: unknown = JSON.parse(v);
+    return typeof s === "string" ? s : UNREADABLE;
+  } catch {
+    return UNREADABLE;
+  }
+}
+
 /**
- * The front matter of a note's text as an object (flat `key: value` lines and block or `[a, b]` lists; quoted text unquoted), so a place that was
- * just written is read back from the text and not from Obsidian's metadata cache, which is updated later. Undefined when the note has no
- * front matter of this simple shape; the caller then takes the cache.
+ * The front matter of a note's text as an object (flat `key: value` lines and block or `[a, b]` lists; quotes, comments, `null` handled).
+ * It is the fallback for a note that Obsidian's metadata cache has no entry for yet (a note just created); the cache, which reads real YAML,
+ * is taken first. Undefined when the note has no front matter of this simple shape.
  */
 export function frontMatterOf(lines: string[]): Record<string, unknown> | undefined {
   const read = frontMatter(lines);
   if (!read) return undefined;
   const out: Record<string, unknown> = {};
-  const one = (v: string): string => unquote(v.trim()) ?? "";
   for (const [k, v] of read.fm) {
-    if (Array.isArray(v)) out[k] = v.map(one);
-    else if (/^\[.*\]$/.test(v)) out[k] = v.slice(1, -1).split(",").map(one);
-    else out[k] = one(v);
+    if (Array.isArray(v)) out[k] = v.map(scalar);
+    else {
+      const t = stripComment(v);
+      out[k] = /^\[.*\]$/.test(t) ? t.slice(1, -1).split(",").map(scalar) : scalar(v);
+    }
   }
   return out;
 }

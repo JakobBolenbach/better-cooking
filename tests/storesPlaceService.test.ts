@@ -103,12 +103,12 @@ describe("place and radius", () => {
     expect(r.texts.get("Stores.md")).toBe("# Stores\n");
     expect(r.front.get("Stores.md")).toEqual({ radius: 10 });
   });
-  it("read the note text, not the metadata cache that a write updates only later", async () => {
-    const r = service(
-      { "Stores.md": '---\nort: "10115 Berlin"\nort-koordinaten:\n  - 52.52\n  - 13.41\numkreis: 10\n---\n# Stores\n' },
-      { "Stores.md": { place: "old", radius: 5 } },
-    );
-    expect(await r.s.place()).toEqual({
+  it("read the metadata cache (real YAML) first, and the note text when the cache has no entry", async () => {
+    const text = '---\nort: "10115 Berlin"\nort-koordinaten:\n  - 52.52\n  - 13.41\numkreis: 10\n---\n# Stores\n';
+    const cached = service({ "Stores.md": text }, { "Stores.md": { place: "From cache", radius: 5 } });
+    expect(await cached.s.place()).toEqual({ text: "From cache", radius: 5, invalid: [] });
+    const fresh = service({ "Stores.md": text });
+    expect(await fresh.s.place()).toEqual({
       text: "10115 Berlin",
       coords: { lat: 52.52, lng: 13.41 },
       radius: 10,

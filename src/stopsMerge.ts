@@ -149,7 +149,8 @@ export function mergeStops(
       counts.removed++;
       continue;
     }
-    const hit = first && key ? found.get(key) : undefined;
+    // A hand-made row with `auto` is filled only by a store inside the radius; otherwise two equal searches would remove it as a search row.
+    const hit = first && key && (r.stop.use !== "auto" || inside.has(key)) ? found.get(key) : undefined;
     const stop: Stop = hit
       ? {
           ...r.stop,

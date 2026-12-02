@@ -94,10 +94,9 @@ export class StoresNotes {
     await this.host.lists.settle();
     const file = findFile(this.vault, this.host.lists.storesPath());
     if (!file) return readPlace(undefined);
-    // From the text, not from the metadata cache: the cache follows a `processFrontMatter` write later, and a search right after
-    // "save place" must not see the old place or radius.
-    const fm = frontMatterOf(linesOf(await this.vault.cachedRead(file)));
-    return readPlace(fm ?? this.host.app.metadataCache.getFileCache(file)?.frontmatter);
+    // The metadata cache reads real YAML, so it comes first; the text is the fallback for a note the cache has no entry for yet.
+    const cached = this.host.app.metadataCache.getFileCache(file)?.frontmatter;
+    return readPlace(cached ?? frontMatterOf(linesOf(await this.vault.cachedRead(file))));
   }
 
   /**
