@@ -155,6 +155,7 @@ export async function fetchAldiRegular(wanted: WantedItem[], get: Get, today: st
   const products: FetchedProduct[] = [];
   const misses: string[] = [];
   const offerPages: Record<string, string> = {};
+  const itemIds: Record<string, string[]> = {};
   const pages = new Map<string, PageRead>();
   let catalog: CatalogEntry<SitemapProduct>[] | undefined;
   let onOffer = 0;
@@ -183,7 +184,11 @@ export async function fetchAldiRegular(wanted: WantedItem[], get: Get, today: st
       if (r.onOffer) {
         onOffer++;
         offerPages[item.key] = page;
-      } else products.push({ ...r.product, kind: "regular", page, item: item.key });
+      } else {
+        const ids = (itemIds[item.key] ??= []);
+        if (!ids.includes(r.product.id)) ids.push(r.product.id);
+        if (!products.some((p) => p.id === r.product.id)) products.push({ ...r.product, kind: "regular", page });
+      }
     }
     return got;
   }
@@ -218,11 +223,11 @@ export async function fetchAldiRegular(wanted: WantedItem[], get: Get, today: st
     if (e instanceof FetchFailure && e.kind === "tooLarge" && urls[urls.length - 1]?.endsWith(SITEMAP_PATH))
       return changed("Aldi Nord: the products sitemap is over the size cap.");
     const failed = failedOutcome(e, urls);
-    return failed.status === "partial" ? { ...failed, products, misses, pages: offerPages } : failed;
+    return failed.status === "partial" ? { ...failed, products, misses, items: itemIds, pages: offerPages } : failed;
   }
   if (!parsed && unreadable) return changed("Aldi Nord: the product pages have no product data (PRODUCT_DETAIL_GET).");
   const note = onOffer
     ? `Aldi Nord: ${onOffer} product page(s) show an offer price today, so no regular price was taken.`
     : undefined;
-  return { status: "ok", products, urls, misses, pages: offerPages, ...(note ? { note } : {}) };
+  return { status: "ok", products, urls, misses, items: itemIds, pages: offerPages, ...(note ? { note } : {}) };
 }

@@ -54,8 +54,6 @@ export interface FetchedProduct {
   preview?: boolean;
   /** The product page as a path on the chain's host ("/produkt/zwiebeln-rot-123.html"); regular prices only, so a refresh needs no search. */
   page?: string;
-  /** The `WantedItem.key` this regular price was fetched for. */
-  item?: string;
 }
 
 /** A store of a chain that needs one (Penny, Kaufland, Globus); `null` is passed for chains without markets (Aldi Nord). */
@@ -101,7 +99,7 @@ export type ChainStatus =
 export interface ChainOutcome {
   status: ChainStatus;
   /**
-   * The rows to write. One rule for every chain and for the caller (PR 6): `products`, `misses` and `pages` are filled only for `ok` and
+   * The rows to write. One rule for every chain and for the caller (PR 6): `products`, `misses`, `items` and `pages` are filled only for `ok` and
    * `partial` (a limit or a cancel; `partial` rows are valid, the missing part is in `note`). `blocked`, `changed`, `offline` and `error`
    * carry no rows, even if some were read before: nothing is written for them (ADR "Errors"). `failedOutcome` returns them empty.
    */
@@ -114,6 +112,11 @@ export interface ChainOutcome {
   week?: { from: string; until: string };
   /** Regular prices: keys of the `WantedItem`s for which no product was found (remembered as misses for 30 days). */
   misses?: string[];
+  /**
+   * Regular prices: item key to the ids of the `regular` products that fit the item (best first). One product appears once in
+   * `products` however many items it fits; this map is the only link between items and products.
+   */
+  items?: Record<string, string[]>;
   /**
    * Regular prices: item key to the product page of a product that fits the item but showed an offer price today, so it gave no
    * `regular` row; the caller may remember the page so that the next fetch reads it without a search.
