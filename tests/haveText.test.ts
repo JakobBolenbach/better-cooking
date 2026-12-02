@@ -443,3 +443,27 @@ describe("trailing fillers are neutral after every gone marker (#279)", () => {
     expect(haveItems(text)).toEqual(items);
   });
 });
+
+describe("what follows a gone marker is no name (#279)", () => {
+  // Small words that name nothing (time, place, degree) do not make the marker invisible. Without a closing word the
+  // cautious reading stays: a miss is better than a false "there".
+  it.each([
+    ["I have eggs, butter, the milk is out as well", ["eggs"]],
+    ["I have eggs, butter, the milk is out for now", ["eggs"]],
+    ["I have eggs, butter, the milk is gone as well", ["eggs"]],
+    ["Ich habe Eier, Butter, die Milch ist aus seit gestern", ["Eier"]],
+    ["Ich habe Eier, Butter, Milch ist alle bei uns", ["Eier"]],
+    ["Ich habe Eier, Butter, die Milch ist alle seit gestern", ["Eier"]],
+    ["Ich habe Eier, Butter, die Milch ist weg für heute", ["Eier"]],
+    ["Milk is out as well", []],
+    ["Die Milch ist aus seit gestern", []],
+    ["Milch ist alle bei uns", []],
+    // A name after the word keeps it a word of the ingredient.
+    ["Tomaten aus der Dose", ["Tomaten"]],
+    ["Ich habe Tomaten aus Spanien", ["Tomaten"]],
+    ["I have all vegetables", ["all vegetables"]],
+    ["Ich habe alle Zutaten", ["Zutaten"]],
+  ])("%s", (text, items) => {
+    expect(haveItems(text)).toEqual(items);
+  });
+});

@@ -71,7 +71,13 @@ export const SENTENCE = folded(
   ["over", "there", "theres", "is", "are", "was", "were", "it", "its", "just", "only", "maybe", "perhaps"],
   ["um", "uh", "well", "yes", "please", "recipe", "recipes", "idea", "ideas", "today", "tonight", "dinner", "lunch"],
   ["something", "anything", "what", "home", "fridge", "pantry", "cupboard", "kitchen", "now", "right"],
-  ["currently", "took", "take", ...TRAILING],
+  ["currently", "took", "take", "seit", "bei", "since", "yesterday", "gestern", "wieder", ...TRAILING],
+);
+
+/** Articles that open a noun phrase: "aus" in front of one is a preposition ("Tomaten aus der Dose"), not "is out". */
+export const DETERMINERS = folded(
+  ["der", "die", "das", "dem", "den", "des", "ein", "eine", "einer", "einem", "einen"],
+  ["the", "a", "an", "my", "meinem", "meiner", "meinen"],
 );
 
 /** What the user wants to cook: the piece says nothing about what is at home and is left out. */

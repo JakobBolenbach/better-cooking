@@ -50,6 +50,7 @@ import {
   ADDS,
   ADDS_LEAD,
   RESET,
+  DETERMINERS,
 } from "./haveWords";
 
 const tokensOf = (text: string) => text.split(/\s+/).filter(Boolean);
@@ -58,9 +59,16 @@ type Kind = "plain" | "want" | "not" | "after" | "missing" | "without";
 
 const wordOf = (t: string) => fold(t.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ""));
 
-/** Does a word of the end of a piece ("ist alle") stand at the end, with only small words after it? */
-const atEnd = (words: string[], i: number) =>
-  words.slice(i + 1).every((w) => TRAILING.has(w) || AFTER_END.has(w) || SENTENCE.has(w));
+/**
+ * Does a word of the end of a piece ("ist alle") stand at the end? Yes when no name follows it: only small words, also
+ * time, place and degree ("as well", "for now", "seit gestern", "bei uns"). "aus der Dose" is no end: "aus" in front of
+ * an article is a preposition. A name after it ("alle Eier", "aus Spanien") keeps the word a part of the piece.
+ */
+function atEnd(words: string[], i: number): boolean {
+  const rest = words.slice(i + 1);
+  if (words[i] === "aus" && rest.length > 0 && DETERMINERS.has(rest[0])) return false;
+  return nameIn(rest.join(" ")) === "";
+}
 
 /** What a piece is: its first deciding word. */
 function kindOf(text: string): {
