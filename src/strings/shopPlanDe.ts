@@ -62,7 +62,7 @@ export const shopPlanDe = {
   shopPlanEstimatedPieces: "darin {n} Stück geschätzt",
   shopPlanNeed: "du brauchst {amount}",
   shopPlanNeedEstimated: "du brauchst ≈ {amount} (geschätzt)",
-  shopPlanUnchecked: "mind. 1 Packung, Blattzahl nicht prüfbar",
+  shopPlanUnchecked: "mind. 1 Packung, Menge nicht prüfbar",
   shopPlanOldNoDate: "alter Preis",
   shopPlanTotalMissingOne: "ohne 1 Artikel, der nicht im Plan ist",
   shopPlanTotalMissingMany: "ohne {n} Artikel, die nicht im Plan sind",

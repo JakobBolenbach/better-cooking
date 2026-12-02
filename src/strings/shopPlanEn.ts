@@ -62,7 +62,7 @@ export const shopPlanEn: Record<keyof typeof shopPlanDe, string> = {
   shopPlanEstimatedPieces: "incl. {n} pcs estimated",
   shopPlanNeed: "you need {amount}",
   shopPlanNeedEstimated: "you need ≈ {amount} (estimated)",
-  shopPlanUnchecked: "at least 1 pack, the number of sheets is not checked",
+  shopPlanUnchecked: "at least 1 pack, the amount is not checked",
   shopPlanOldNoDate: "old price",
   shopPlanTotalMissingOne: "without 1 item that is not in this plan",
   shopPlanTotalMissingMany: "without {n} items that are not in this plan",

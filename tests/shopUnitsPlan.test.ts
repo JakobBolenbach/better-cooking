@@ -162,6 +162,46 @@ describe("bunches, sheets and units that cannot be converted", () => {
     });
   });
 
+  it("prices mixed rows of one herb against a pot or a bunch, without a missing row", () => {
+    const pot = "Thymian |  | 1.29 | 1 Topf |  |  | 2026-11-20 | manual";
+    const mixed = plan("- [ ] 2 Zweige Thymian\n- [ ] 1 TL Thymian\n", pot);
+    expect(mixed.result.best?.missing).toHaveLength(0);
+    expect(mixed.line).toMatchObject({ price: 1.29 });
+    const bunch = "Petersilie |  | 0.89 | 1 Bund |  |  | 2026-11-20 | manual";
+    const parsley = plan("- [ ] 1 Bund Petersilie\n- [ ] 2 EL Petersilie, gehackt\n", bunch);
+    expect(parsley.result.best?.missing).toHaveLength(0);
+    expect(parsley.line).toMatchObject({ packs: 1, price: 0.89 });
+    const basil = plan(
+      "- [ ] 1 Topf Basilikum\n- [ ] 6 Blätter Basilikum\n",
+      "Basilikum |  | 1.49 | 1 Topf |  |  | 2026-11-20 | manual",
+    );
+    expect(basil.line).toMatchObject({ packs: 1, price: 1.49 });
+    // a firm amount against a pot of unknown size: one pack, marked as not checked
+    const grams = plan("- [ ] 2 Zweige Thymian\n- [ ] 20 g Thymian\n", pot);
+    expect(grams.line).toMatchObject({ packs: 1, price: 1.29, unchecked: true });
+  });
+
+  it("uses a size written on the line before the table: 1 Becher Joghurt (500 g) + 200 g Joghurt", () => {
+    const { line } = plan(
+      "- [ ] 1 Becher Joghurt (500 g)\n- [ ] 200 g Joghurt\n",
+      "Joghurt |  | 0.89 | 500 g |  |  | 2026-11-20 | manual",
+    );
+    expect(line).toMatchObject({ amount: 700, unit: "g", packs: 2, price: 1.78 });
+    const cream = plan(
+      "- [ ] 2 Becher Sahne (à 250 g)\n- [ ] 100 ml Sahne\n",
+      "Sahne |  | 0.99 | 200 ml |  |  | 2026-11-20 | manual",
+    );
+    expect(cream.line).toMatchObject({ unit: "g", amount: 600 });
+  });
+
+  it("marks a price whose pack was read through the table as estimated", () => {
+    const { line, view } = plan("- [ ] 300 g Joghurt\n", "Joghurt |  | 0.40 | 1 Becher |  |  | 2026-11-20 | manual");
+    expect(line).toMatchObject({ packs: 2, price: 0.8, estimated: 300 });
+    expect(view?.stores[0].lines[0].estimatedNeed).toMatch(/300/);
+    const exact = plan("- [ ] 300 g Joghurt\n", "Joghurt |  | 0.40 | 150 g |  |  | 2026-11-20 | manual");
+    expect(exact.line?.estimated).toBeUndefined();
+  });
+
   it("prices a lower-case pack in sheets exactly", () => {
     const { line } = plan("- [ ] 12 Blatt Gelatine\n", "Gelatine |  | 1.20 | 6 blatt |  |  | 2026-11-20 | manual");
     expect(line).toMatchObject({ packs: 2, price: 2.4 });

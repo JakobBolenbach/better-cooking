@@ -163,7 +163,10 @@ describe("one item per ingredient and kind of amount", () => {
 
   it("takes a sprig or a handful as no amount (at least one pack) and lets any amount cover it", () => {
     expect(names("- [ ] 2 Zweige Thymian\n- [ ] 1 Handvoll Thymian\n")).toEqual(["Thymian||"]);
-    expect(names("- [ ] 2 Zweige Thymian\n- [ ] 1 TL Thymian\n")).toEqual(["Thymian|5|ml"]);
+    // a sprig and a spoon of the herb are one need: at least one pack
+    expect(names("- [ ] 2 Zweige Thymian\n- [ ] 1 TL Thymian\n")).toEqual(["Thymian||"]);
+    // a firm amount is bought anyway and covers the herb units
+    expect(names("- [ ] 2 Zweige Thymian\n- [ ] 20 g Thymian\n")).toEqual(["Thymian|20|g"]);
   });
 
   it("counts bunches and pots as packs and keeps sheets as a count", () => {
@@ -171,6 +174,10 @@ describe("one item per ingredient and kind of amount", () => {
       "Frühlingszwiebeln|4|Bund",
     ]);
     expect(names("- [ ] 2 Bund Petersilie\n- [ ] 2 Zweige Petersilie\n")).toEqual(["Petersilie|2|Bund"]);
+    // spoons of a herb that is bought by the bunch or the pot give way to the bunch, a sheet to the pot
+    expect(names("- [ ] 1 Bund Petersilie\n- [ ] 2 EL Petersilie, gehackt\n")).toEqual(["Petersilie|1|Bund"]);
+    expect(names("- [ ] 1 Topf Basilikum\n- [ ] 6 Blätter Basilikum\n")).toEqual(["Basilikum|1|Topf"]);
+    expect(names("- [ ] 6 Blatt Basilikum\n- [ ] 2 EL Basilikum\n")).toEqual(["Basilikum|6|Blatt"]);
     expect(names("- [ ] 1 Topf Basilikum\n")).toEqual(["Basilikum|1|Topf"]);
     expect(names("- [ ] 12 Blatt Gelatine\n")).toEqual(["Gelatine|12|Blatt"]);
   });
@@ -215,7 +222,7 @@ describe("one item per ingredient and kind of amount", () => {
   });
 
   it("keeps the pieces of a fresh item apart from a can of it", () => {
-    expect(names("- [ ] 1 Dose Tomaten (400 g)\n- [ ] 2 Tomaten\n")).toEqual(["Tomaten|400|g", "Tomaten|2|"]);
+    expect(names("- [ ] 1 Dose Tomaten (400 g)\n- [ ] 2 Tomaten\n").sort()).toEqual(["Tomaten|2|", "Tomaten|400|g"]);
   });
 
   it("reads the size of a container: 2 cans of 400 g are 800 g, a can without a size is a count", () => {

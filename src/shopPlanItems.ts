@@ -7,6 +7,7 @@ import { fetchedRows, type StoreFetch } from "./fetchedRows";
 import { parseProductChoices, type ProductChoice } from "./productChoices";
 import { isContainer, sizeOf, splitWithSize } from "./containerSize";
 import { ingredientKey } from "./ingredientKey";
+import { isSizedPieceUnit } from "./unitConversion";
 import type { Settings } from "./settings";
 import { parseAmount } from "./shopAmount";
 import { bundle } from "./shopBundle";
@@ -20,16 +21,23 @@ export { amountKind } from "./shopBundle";
 
 const SIZE_AT_END = / \([^()]*\d[^()]*\)$/u;
 
-/** A container with a size ("2 Dosen Tomaten (400 g)") is its content (800 g); one without a size ("2 Dosen") is a count. */
+/**
+ * A container with a size ("2 Dosen Tomaten (400 g)") is its content (800 g); one without a size ("2 Dosen") is a count. A cup, cube or
+ * packet with a size written on the line ("1 Becher Joghurt (500 g)") is its content too, instead of the typical size of the table; it is
+ * the goods themselves, so it adds to loose amounts ("200 g Joghurt").
+ */
 function sizedItem(item: Item): Pick<Item, "name" | "amount" | "unit"> & { packOnly?: boolean; container?: string } {
-  if (item.amount === undefined || !isContainer(item.unit)) return item;
-  const q = splitWithSize(`${item.amount} ${item.unit} ${item.name}`);
+  const container = isContainer(item.unit);
+  if (item.amount === undefined || !(container || isSizedPieceUnit(item.unit))) return item;
+  const q = splitWithSize(`${item.amount} ${item.unit} ${item.name}`, (u) => isContainer(u) || isSizedPieceUnit(u));
   const size = q.size ?? sizeOf(q.rest);
   const pack = size ? parseAmount(size) : null;
   const name = q.rest.replace(SIZE_AT_END, "").trim() || item.name;
-  return pack && !pack.loose
-    ? { name, amount: item.amount * pack.size, unit: pack.unit, packOnly: true, container: item.unit }
-    : { name, amount: item.amount, packOnly: true, container: item.unit };
+  if (pack && !pack.loose) {
+    const sized = { name, amount: item.amount * pack.size, unit: pack.unit };
+    return container ? { ...sized, packOnly: true, container: item.unit } : sized;
+  }
+  return container ? { name, amount: item.amount, packOnly: true, container: item.unit } : { ...item, name };
 }
 
 /** The open items of the list with their amounts; the key is the one the price book uses (ingredientKey). */

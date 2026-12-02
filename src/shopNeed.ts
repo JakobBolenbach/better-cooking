@@ -3,6 +3,7 @@
 // Tested in tests/shopPrices.test.ts and tests/pieceWeights.test.ts.
 
 import { cents } from "./money";
+import { amountKind } from "./shopBundle";
 import { estimatedGrams } from "./pieceWeights";
 import { convertUnit, gramsToMl, mlToGrams } from "./unitConversion";
 import { packCapacity, packsNeeded, parseAmount, priceForAmount, type Need, type PackPrice } from "./shopAmount";
@@ -10,12 +11,13 @@ import type { PriceRow, PriceWish } from "./shopPrices";
 
 /**
  * The Amount column of a row as a pack of the item. A pack written in a piece unit of the ingredient ("3 Würfel", "4 Päckchen" of baking
- * powder) is read in grams or millilitres, because the need is added up in those (src/unitConversion.ts).
+ * powder) is read in grams or millilitres, because the need is added up in those (src/unitConversion.ts). That size comes from the table,
+ * not from the row, so a price made from it is marked as estimated (`table`).
  */
-function readPack(text: string, key: string): ReturnType<typeof parseAmount> {
+function readPack(text: string, key: string): (NonNullable<ReturnType<typeof parseAmount>> & { table?: true }) | null {
   const pack = parseAmount(text);
   const c = pack && !pack.loose ? convertUnit(pack.unit, key) : null;
-  return pack && c && "factor" in c ? { size: pack.size * c.factor, unit: c.unit } : pack;
+  return pack && c && "factor" in c ? { size: pack.size * c.factor, unit: c.unit, table: true } : pack;
 }
 
 /** Whole packs the item's need takes from a row with a pack amount; undefined otherwise. `need`: the amount the price was made for. */
@@ -75,6 +77,16 @@ function viaDensity(item: PriceWish, priced: PackPrice): PricedNeed | null {
 }
 
 /**
+ * A need in grams or millilitres against a pack of a herb counted in bunches or pots ("1 Topf"): the size of the pot is not known, so
+ * one pack is the least and the amount is not checked. False for any other pack.
+ */
+function inHerbPack(item: PriceWish, pack: { unit?: string; loose?: boolean }): boolean {
+  const kind = amountKind(item.amount, item.unit);
+  const c = pack.loose ? null : convertUnit(pack.unit, item.key);
+  return (kind === "weight" || kind === "volume") && !!c && "pack" in c;
+}
+
+/**
  * A need in bunches, pots or sheets against a pack that does not count in them: "3 Bund" are three packs of any size, a number of sheets
  * is at least one pack (a pack in sheets is priced exactly before, see priceNeed). Null for any other unit or for loose goods.
  */
@@ -111,7 +123,8 @@ export function priceNeed(row: PriceRow, item: PriceWish, estimate = false): Pri
   const priced: PackPrice = { ...pack, price: row.price };
   const direct = priceIn(priced, { amount: item.amount, unit: item.unit });
   if (direct !== null) {
-    const converted = (item.estimatedPart || item.convertedPart) && (item.unit === "g" || item.unit === "ml");
+    const converted =
+      (item.estimatedPart || item.convertedPart || pack.table) && (item.unit === "g" || item.unit === "ml");
     return {
       ...direct,
       ...(converted ? { estimated: item.amount, ...(item.unit === "ml" ? { estimatedUnit: "ml" as const } : {}) } : {}),
@@ -121,6 +134,7 @@ export function priceNeed(row: PriceRow, item: PriceWish, estimate = false): Pri
   if (sheets) return sheets;
   const packs = inPacks(item, row, !!pack.loose);
   if (packs) return packs;
+  if (inHerbPack(item, pack)) return { price: cents(row.price), packs: 1, unchecked: true };
   if (!estimate) return null;
   const dense = viaDensity(item, priced);
   if (dense) return dense;

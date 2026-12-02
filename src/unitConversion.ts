@@ -75,6 +75,10 @@ const PIECE_UNITS: { units: string[]; stems: string[]; unit: "g" | "ml"; size: n
   { units: ["scheibe", "slice"], stems: ["brot", "bread"], unit: "g", size: 40 },
 ];
 
+/** A unit of a piece or pack with a typical size ("Becher", "Würfel", "stick"): a size written on the line ("(500 g)") has priority over the table. */
+export const isSizedPieceUnit = (unit?: string): boolean =>
+  !!unit && PIECE_UNITS.some((e) => e.units.includes(lookup(unit)));
+
 /** What a unit turns into: grams, millilitres, or packs (see PACK_KIND); null for a unit that is none of these (also g, ml and pieces). */
 export type Converted = { unit: "g" | "ml"; factor: number } | { pack: "one" | "count" | "least" } | null;
 

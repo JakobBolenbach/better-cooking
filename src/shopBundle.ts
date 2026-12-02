@@ -23,6 +23,8 @@ interface Converted {
   unit?: string;
   /** Native grams and millilitres are not estimates; everything converted is. */
   estimated: boolean;
+  /** A herb unit without a size (a sprig, a bunch, a pot, a sheet): see settleHerbs. */
+  herb?: "one" | "count" | "least";
 }
 
 function convertRow(r: ShopItem): Converted {
@@ -33,8 +35,12 @@ function convertRow(r: ShopItem): Converted {
   }
   if (kind !== "other") return { row: r, kind, amount: r.amount, unit: r.unit, estimated: false };
   const c = convertUnit(r.unit, r.key);
-  if (c && "pack" in c && c.pack === "one") return { row: r, kind: "none", estimated: false };
-  if (!c || "pack" in c) return { row: r, kind, amount: r.amount, unit: r.unit, estimated: false };
+  if (c && "pack" in c) {
+    return c.pack === "one"
+      ? { row: r, kind: "none", estimated: false, herb: c.pack }
+      : { row: r, kind, amount: r.amount, unit: r.unit, estimated: false, herb: c.pack };
+  }
+  if (!c) return { row: r, kind, amount: r.amount, unit: r.unit, estimated: false };
   const amount = (r.amount ?? 0) * c.factor;
   return { row: r, kind: c.unit === "g" ? "weight" : "volume", amount, unit: c.unit, estimated: true };
 }
@@ -61,6 +67,31 @@ const rounded = (it: ShopItem): ShopItem =>
     ? it
     : { ...it, amount: round2(it.amount), convertedPart: round2(it.convertedPart) };
 
+/**
+ * The herb units of one ingredient ("2 Zweige", "1 Bund", "1 Topf", "6 Blatt") mean at least one pack and are covered by any pack of the
+ * herb. Rows with a firm amount (grams, millilitres, pieces, another unit) are bought anyway, so the herb rows give way to them. Without
+ * one, the herb rows are one need: bunches and pots count as packs, else sheets, else a sprig is one pack; spoons of the herb give way
+ * to them (a pack of the herb holds them). So "1 Bund" and "2 EL gehackt" stay one item, which a "1 Bund" or "1 Topf" row can price.
+ */
+function settleHerbs(all: Converted[]): Converted[] {
+  const out = new Map<Converted, Converted>();
+  for (const packOnly of [false, true]) {
+    const group = all.filter((c) => !!c.row.packOnly === packOnly);
+    const herbs = group.filter((c) => c.herb);
+    const rest = group.filter((c) => !c.herb);
+    if (!herbs.length || rest.some((c) => c.amount !== undefined && !c.estimated)) {
+      for (const c of rest) out.set(c, c);
+      continue;
+    }
+    const pick = (kind: string) => herbs.filter((c) => c.herb === kind);
+    const sized = pick("count").length ? pick("count") : pick("least");
+    const amount = sized.reduce((sum, c) => sum + (c.amount ?? 0), 0);
+    for (const c of rest) if (c.amount === undefined) out.set(c, c);
+    out.set(sized[0] ?? herbs[0], sized.length ? { ...sized[0], amount } : herbs[0]);
+  }
+  return all.filter((c) => out.has(c)).map((c) => out.get(c) as Converted);
+}
+
 const withoutAmount = ({ amount: _a, unit: _u, ...rest }: ShopItem): ShopItem => rest;
 
 /**
@@ -73,7 +104,7 @@ const withoutAmount = ({ amount: _a, unit: _u, ...rest }: ShopItem): ShopItem =>
  * weight item (see mergePieces).
  */
 export function bundle(rows: ShopItem[]): ShopItem[] {
-  const all = rows.map(convertRow);
+  const all = settleHerbs(rows.map(convertRow));
   // A row without amount gives way to a row with an amount, but only within its own group: loose and tinned "Tomaten" are two needs.
   const hasAmount = (packOnly: boolean) => all.some((c) => !!c.row.packOnly === packOnly && c.kind !== "none");
   const pool = all.filter((c) => c.kind !== "none" || !hasAmount(!!c.row.packOnly));

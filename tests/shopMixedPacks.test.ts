@@ -65,7 +65,7 @@ const need = (grams: number) => ({ key: "puderzucker", name: "Puderzucker", amou
 
 describe("usablePrices with mixed packs", () => {
   const s = DEFAULT_SHOP_SETTINGS;
-  it("keeps Jakob's example: 500 g against 2 x 250 g at 0.99 and 1 x 500 g at 2.49 is 2 x 250 g, one row", () => {
+  it("keeps the example: 500 g against 2 x 250 g at 0.99 and 1 x 500 g at 2.49 is 2 x 250 g, one row", () => {
     const rows = [row("500 g", 2.49), row("250 g", 0.99, { from: "2026-11-30", until: "2026-12-06" })];
     const p = usablePrices(need(500), rows, s, "2026-12-01").get("a");
     expect(p).toMatchObject({ price: 1.98, packs: 2 });

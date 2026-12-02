@@ -24,11 +24,14 @@ const cleanSize = (s: string) =>
 /**
  * Splitting of a line like `splitQuantity`, but the size in brackets of a container is kept apart from the name,
  * wherever it stands: "1 (14 oz) can crushed tomatoes", "1 can (14 oz) crushed tomatoes" and "1 can crushed tomatoes
- * (14 oz)" are all 1 can, "crushed tomatoes", "14 oz".
+ * (14 oz)" are all 1 can, "crushed tomatoes", "14 oz". `hasSize`: the units that come with a size (containers by default).
  */
-export function splitWithSize(line: string): ReturnType<typeof splitQuantity> & { size?: string } {
+export function splitWithSize(
+  line: string,
+  hasSize: (unit?: string) => boolean = isContainer,
+): ReturnType<typeof splitQuantity> & { size?: string } {
   const { lead, ...q } = splitQuantity(line);
-  if (q.amount === undefined || !isContainer(q.unit)) return q;
+  if (q.amount === undefined || !hasSize(q.unit)) return q;
   const inRest = SIZE_BRACKET.exec(q.rest);
   const written = lead && SIZE_BRACKET.test(`(${lead})`) ? lead : inRest?.[1];
   if (!written) return q;
