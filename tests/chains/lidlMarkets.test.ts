@@ -49,6 +49,7 @@ describe("stores of a payload", () => {
       zip: "12345",
       town: "Musterstadt",
       region: "901",
+      street: "Beispielstr. 20",
       lat: 50.93751,
       lon: 6.9603,
     });

@@ -226,6 +226,33 @@ describe("search", () => {
     expect(down.merges[0]?.searched ?? []).not.toContain("globus");
   });
 
+  it("a slow Overpass (a timeout) ends only the Aldi Süd search; the Photon pins of Globus still work", async () => {
+    const timers: (() => void)[] = [];
+    const clock = {
+      ...instantClock(),
+      after: (_ms: number, fn: () => void) => {
+        timers.push(fn);
+        return () => undefined;
+      },
+    };
+    const photon = recorder({ [PHOTON_URL]: photonAddress(50.9361, 6.8582) });
+    const { s } = setup();
+    const host = (s as unknown as { host: RadiusHost }).host;
+    host.clock = clock;
+    host.geoTransport = async (url) => {
+      if (url.includes("overpass")) {
+        // Never answers; the timeout of the request fires on the next turn.
+        setTimeout(() => timers.splice(0).forEach((fire) => fire()), 0);
+        return new Promise<FetchResponse>(() => undefined);
+      }
+      return photon.transport(url);
+    };
+    const r = await s.search({ home: HOME, radius: 15, chains: ["aldi-sued", "globus"] });
+    expect(r.reports.find((x) => x.id === "aldi-sued")).toMatchObject({ status: "failed", reason: "timeout" });
+    expect(r.reports.find((x) => x.id === "globus")).toMatchObject({ status: "found", kept: 1 });
+    expect(photon.calls).toHaveLength(1);
+  });
+
   it("Globus asks Photon for at most five stores", async () => {
     const many = Array.from({ length: 8 }, (_, i) => ({
       slug: `ort${i}`,

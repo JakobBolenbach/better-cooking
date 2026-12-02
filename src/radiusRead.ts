@@ -111,8 +111,12 @@ export interface ReadContext {
   known: readonly Stop[];
   /** The guarded fetch of a chain's hosts, made once per run. */
   getFor(id: ChainId): PriceGet;
-  /** The guarded fetch of Photon and Overpass. */
-  geo: PriceGet;
+  /**
+   * The guarded fetch for Photon (the pins of Globus stores) and the one for Overpass (Aldi Süd). Two, because a guarded fetch ends for good after a
+   * timeout: a slow Overpass (it often is) must not take the Photon pins down with it. Both share the host pace.
+   */
+  photon: PriceGet;
+  overpass: PriceGet;
   cache: RadiusCache;
   /** Bytes read in this run by all fetches together. */
   bytes(): number;
@@ -191,7 +195,7 @@ export class RadiusReader {
   }
 
   private async aldiSued(): Promise<ChainRead> {
-    const markets = await findAldiSuedStores(this.ctx.home, this.ctx.radius, this.ctx.geo.get);
+    const markets = await findAldiSuedStores(this.ctx.home, this.ctx.radius, this.ctx.overpass.get);
     if (!markets) return { markets: [], error: "changed" };
     return { markets };
   }
@@ -282,7 +286,7 @@ export class RadiusReader {
       let p: LatLng | null | undefined = known.get(m.id) ?? this.ctx.cache.pin(m.id);
       if (p === undefined && !stop && pins < MAX_GLOBUS_PINS) {
         try {
-          p = (await pinOf(addressOf(m), this.ctx.geo.get)) ?? null;
+          p = (await pinOf(addressOf(m), this.ctx.photon.get)) ?? null;
           pins++;
           this.ctx.cache.setPin(m.id, p);
         } catch (e) {

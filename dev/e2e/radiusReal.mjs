@@ -4,7 +4,7 @@
 // is not written (a stand-in note host collects the merge input and runs the real merge on an empty table). With COVERAGE=1 it also measures how
 // many Kaufland stores the town index of Penny, Aldi Nord and Fristo reaches (by name over the whole sitemap, and by ground truth for a random
 // sample of SAMPLE store files, default 60, one request every 1.5 s). Env: PLACE (default "50667 Köln"), RADIUS (default 15), CHAINS (default all six, comma separated), COVERAGE=1, SAMPLE, GLOBUS=1 (debug).
-// Local dev tool, not part of CI. It sends about 15 requests to the chains' hosts, Photon and Overpass, once (plus SAMPLE for COVERAGE).
+// Run it through `pnpm e2e:radius` (node needs a larger header limit for the Lidl pages). Local dev tool, not part of CI. It sends about 25 requests to the chains' hosts, Photon and Overpass, once (plus SAMPLE for COVERAGE).
 import { build } from "esbuild";
 import fs from "node:fs";
 import path from "node:path";
@@ -93,7 +93,7 @@ const result = await searcher.search(
   {
     home: { lat: home.lat, lng: home.lng },
     radius,
-    chains: (process.env.CHAINS ?? "aldi-nord,aldi-sued,penny,kaufland,globus,fristo").split(","),
+    chains: (process.env.CHAINS ?? "aldi-nord,aldi-sued,penny,kaufland,globus,fristo,lidl").split(","),
   },
   (id) => {
     if (last) steps.push(`${last} ${ms(stepAt)}`);

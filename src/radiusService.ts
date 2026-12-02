@@ -123,11 +123,12 @@ export class RadiusSearcher {
     if (!release) return empty("busy");
     this.stopped = false;
     const gets = new Map<ChainId, PriceGet>();
-    const geo = this.geoGet();
+    const photon = this.geoGet();
+    const overpass = this.geoGet();
     try {
       const known = (await this.host.stores.stops()).stops.map((p) => p.stop);
       const stats = (): { requests: number; bytes: number } => {
-        const all = [...gets.values(), geo].map((g) => g.stats());
+        const all = [...gets.values(), photon, overpass].map((g) => g.stats());
         return { requests: all.reduce((n, s) => n + s.requests, 0), bytes: all.reduce((n, s) => n + s.bytes, 0) };
       };
       const reader = new RadiusReader({
@@ -145,7 +146,8 @@ export class RadiusSearcher {
           }
           return g;
         },
-        geo,
+        photon,
+        overpass,
         cache: this.cache,
         bytes: () => stats().bytes,
         step: onStep,
@@ -172,7 +174,7 @@ export class RadiusSearcher {
         bytes,
       };
     } finally {
-      for (const g of [...gets.values(), geo]) this.gets.delete(g);
+      for (const g of [...gets.values(), photon, overpass]) this.gets.delete(g);
       release();
     }
   }

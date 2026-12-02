@@ -91,6 +91,7 @@ export function marketOfStore(value: unknown): Market | null {
     chain: "lidl",
     id,
     label: ["Lidl", street, `${zip} ${town}`].filter(Boolean).join(", "),
+    ...(street ? { street } : {}),
     zip,
     town,
     region,

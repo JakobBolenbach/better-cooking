@@ -40,7 +40,8 @@ function ctx(over: Partial<ReadContext> & { bytes?: () => number } = {}) {
   const r = recorder({ ...pages(), "https://photon.komoot.io/*": photonAddress(50.9361, 6.8582) });
   const clock = instantClock();
   const gets = new Map<string, ReturnType<typeof chainGet>>();
-  const geo = createGeoGet(r.transport, undefined, clock);
+  const photon = createGeoGet(r.transport, undefined, clock);
+  const overpass = createGeoGet(r.transport, undefined, clock);
   const context: ReadContext = {
     home: HOME,
     radius: 15,
@@ -60,7 +61,8 @@ function ctx(over: Partial<ReadContext> & { bytes?: () => number } = {}) {
         );
       return gets.get(id)!;
     },
-    geo,
+    photon,
+    overpass,
     cache: new RadiusCache(),
     bytes: () => 0,
     step: () => undefined,

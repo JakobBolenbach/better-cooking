@@ -36,7 +36,7 @@
     "e2e:map": "node dev/e2e/mapReal.mjs",
     "e2e:aldi": "node dev/e2e/aldiSuedReal.mjs",
     "e2e:auto": "node dev/e2e/autoReal.mjs",
-    "e2e:radius": "node dev/e2e/radiusReal.mjs"
+    "e2e:radius": "node --max-http-header-size=1000000 dev/e2e/radiusReal.mjs"
   },
   "dependencies": {
     "minisearch": "7.2.0",
