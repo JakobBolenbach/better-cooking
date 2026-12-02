@@ -4,7 +4,7 @@
 // escaped. Pure, no Obsidian. Tested in tests/priceCatalog.test.ts.
 
 import { ingredientKey } from "./ingredientKey";
-import { defuse, oneLine } from "./lineEscape";
+import { defuse, defuseInline, oneLine } from "./lineEscape";
 import { NOTE_WORDS, type NoteLang } from "./noteFormat";
 import { joinRow } from "./storesCells";
 import { headerLines } from "./priceCatalogHeader";
@@ -113,7 +113,7 @@ export function formatCatalog(c: PriceCatalog, store: string, lang: NoteLang): s
     "---",
     ...headerLines(c.header, { offers: rows.offers.length, regular: rows.regular.length }),
     "---",
-    `# ${TITLE[lang](defuse(title).replace(/^\\/, ""))}`,
+    `# ${TITLE[lang](defuseInline(title))}`,
     "",
     BANNER[lang](stores),
     "",
