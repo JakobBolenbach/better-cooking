@@ -87,6 +87,6 @@ export const unitPriceText = (value: number, scale: string): string =>
  * this list, never clear it (a retailer's tag is wrong in both directions, issue #238).
  */
 const NON_FOOD_BLOCKS =
-  /pflanz|haushalt|kosmetik|drogerie|mode$|spielzeug|kinderwelt|basteln|schlafzimmer|wohnen|^k(?:ü|ue)che$|kochen-und-backen|deko|feuerwerk|heimwerk|baumarkt|multimedia|alltagshelfer|geschenk|kfz|haustier|tierbedarf|wildtier|festtafel|garten|werkzeug|elektro|sport|auto|party/i;
+  /pflanz|haushalt|kosmetik|drogerie|mode$|spielzeug|kinderwelt|basteln|schlafzimmer|wohnen|^k(?:ü|ue)che$|kochen-und-backen|\bdeko\b|dekoration|feuerwerk|heimwerk|baumarkt|multimedia|alltagshelfer|geschenk(?:artikel|set)|kfz|haustier|tierbedarf|wildtier|festtafel|garten|werkzeug|elektro|^sport|sport-und|^auto(?![a-z])|^partyspass|partyzubeh/i;
 
 export const isNonFoodBlock = (name: string): boolean => NON_FOOD_BLOCKS.test(name);

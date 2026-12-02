@@ -8,12 +8,21 @@
 
 import { failedOutcome, implausibleShare } from "../fetchStatus";
 import { searchMarkets } from "../marketSearch";
-import { addDays, changed, offerWeek, previewRows } from "./offerWeek";
+import { addDays, changed, offerWeek, previewRows, spanRange } from "./offerWeek";
 import { isoWeek } from "./pennyText";
 import { parseMarkets, REGION } from "./pennyMarkets";
 import { parsePennyOffers, type ParsedPennyPage, type PennyOffer } from "./pennyOffers";
-import { appCategories, applyTiles, parseTiles, type PennyTile } from "./pennyRest";
-import type { ChainOutcome, ChainSource, FetchedProduct, Get, Market } from "./types";
+import { applyTiles, tileCategories } from "./pennyRest";
+import { readTiles } from "./pennyTiles";
+import {
+  PageChanged,
+  type ChainOutcome,
+  type ChainSource,
+  type FetchedProduct,
+  type Get,
+  type Market,
+  type MarketSearch,
+} from "./types";
 
 export const HOST = "www.penny.de";
 const ORIGIN = `https://${HOST}`;
@@ -23,77 +32,96 @@ const offersPath = (week: string, region: string): string => `/angebote/${week}/
 const categoryPath = (week: string, category: string, region: string): string =>
   `/.rest/offers/by-category/${week}/${category}?region=${region}`;
 
-/** Markets near a postcode or town. Only the downloaded list is searched; a list that cannot be read gives none. Failures of `get` are thrown. */
-export async function findPennyMarkets(query: { zip?: string; town?: string }, get: Get): Promise<Market[]> {
-  if (!query.zip?.trim() && !query.town?.trim()) return [];
+/**
+ * Markets near a postcode or town. Only the downloaded list is searched. A list that cannot be read (not 200, not a list, no valid
+ * market) is a `PageChanged`, not "no market near you"; failures of `get` are thrown.
+ */
+export async function findPennyMarkets(query: { zip?: string; town?: string }, get: Get): Promise<MarketSearch> {
+  if (!query.zip?.trim() && !query.town?.trim()) return { markets: [] };
   const res = await get(`${ORIGIN}${MARKET_PATH}`);
-  return res.status === 200 ? searchMarkets(parseMarkets(res.text), query) : [];
+  const list = res.status === 200 ? parseMarkets(res.text) : null;
+  if (!list) throw new PageChanged("Penny: the list of stores could not be read.");
+  return searchMarkets(list, query);
 }
 
-/** The days of the offers of a page as the offer week ranges (one range from the first start to the last end, when it is at most a week). */
+/** The days of the offers of a page as the offer week range (`spanRange`). */
 function ranges(offers: PennyOffer[]): { from: string; until: string }[] {
-  const from = offers
-    .map((o) => o.row.from)
-    .filter((d): d is string => !!d)
-    .sort()[0];
-  const until = offers
-    .map((o) => o.row.until)
-    .filter((d): d is string => !!d)
-    .sort()
-    .reverse()[0];
-  return from && until && until >= from && addDays(from, 8) >= until ? [{ from, until }] : [];
+  const days = (pick: "from" | "until"): string[] =>
+    offers
+      .map((o) => o.row[pick])
+      .filter((d): d is string => !!d)
+      .sort();
+  return spanRange(days("from")[0], days("until").reverse()[0]);
 }
 
-interface TileRun {
-  tiles: Map<string, PennyTile>;
-  /** Set when a category could not be read: the run is `partial` with this note. */
-  note?: string;
-  /** Set when the run must end without rows (a refusal, a bug). */
-  failed?: ChainOutcome;
-}
+const NO_REGION: ChainOutcome = {
+  status: "error",
+  products: [],
+  urls: [],
+  note: "Penny: the store has no valid selling region; search for it again.",
+};
 
-/** The tiles of the categories with app-only offers, one request each; a failure ends the loop and says what is missing. */
-async function readTiles(
-  get: Get,
-  week: string,
-  region: string,
-  categories: string[],
-  urls: string[],
-): Promise<TileRun> {
-  const tiles = new Map<string, PennyTile>();
-  for (const category of categories) {
-    const url = `${ORIGIN}${categoryPath(week, category, region)}`;
-    try {
-      urls.push(url);
-      const res = await get(url);
-      const read = res.status === 200 ? parseTiles(res.text, category) : null;
-      if (!read) return { tiles, note: "Penny: prices without the app are missing for some app offers." };
-      for (const [k, v] of read) tiles.set(k, v);
-    } catch (e) {
-      const f = failedOutcome(e, urls);
-      if (f.status === "blocked" || f.status === "error") return { tiles, failed: f };
-      return { tiles, note: `Penny: prices without the app are missing for some app offers (${f.status}).` };
-    }
-  }
-  return { tiles };
+/**
+ * Whether a page is the one that was asked for: its own address (week and region) and `data-current-week` must match the request, because
+ * Obsidian follows redirects and Penny may answer an unknown region or week with another page. Returns a note on a mismatch, "" when it
+ * matches, undefined when the page names neither (not checkable). Next week's page (`preview`) names this week in `data-current-week`.
+ */
+function pageMismatch(page: ParsedPennyPage, week: string, region: string, preview: boolean): string | undefined {
+  const a = page.address;
+  if (a && (a.week !== week || a.region !== region))
+    return `the page is for ${a.week} / ${a.region}, not ${week} / ${region}`;
+  if (!preview && page.pageWeek && page.pageWeek !== week) return `the page is for week ${page.pageWeek}, not ${week}`;
+  return a || (!preview && page.pageWeek) ? "" : undefined;
 }
 
 /**
- * The offers of the market's region: this week's page, the REST tiles of the categories with app offers, and next week's page (rows
- * marked `preview`). The market must have a valid selling region. Fewer than a plausible share of valid prices, or no offer catalogs, is `changed`.
+ * The offers of the market's region: this week's page, the REST tiles (the categories with app offers first, at most
+ * `MAX_TILE_REQUESTS`), and next week's page (rows marked `preview`). The market must have a valid selling region. A page for another
+ * week or region, fewer than a plausible share of valid prices, or no offer catalogs is `changed`.
  */
 export async function fetchPennyOffers(market: Market | null, get: Get, today: string): Promise<ChainOutcome> {
   const region = market?.region ?? "";
   const week = isoWeek(today);
-  if (!week || !REGION.test(region)) {
-    return {
-      status: "error",
-      products: [],
-      urls: [],
-      note: "Penny: the store has no valid selling region; search for it again.",
-    };
-  }
+  if (!week || !REGION.test(region)) return { ...NO_REGION };
   const urls: string[] = [];
+  const notes: string[] = [];
+  const read = await readCurrent(get, week, region, urls);
+  if ("outcome" in read) return read.outcome;
+  const { page } = read;
+  if (read.note) notes.push(read.note);
+
+  const wanted = tileCategories(page.offers);
+  const run = await readTiles(get, ORIGIN, (c) => categoryPath(week, c, region), wanted.categories, urls);
+  if (run.failed) return run.failed;
+  if (wanted.cut) notes.push("Penny: more categories with app offers than one run reads.");
+  const current = applyTiles(page.offers, run.tiles);
+  const weekDays = offerWeek(ranges(current), today);
+  const products = current.map((o) => o.row);
+  notes.push(...structureNotes(page), ...(run.note ? [run.note] : []));
+  // A market that moves to another region next week would get this region's page; after a lost connection, limit or cancel nothing more is read.
+  if (!market?.nextRegion && !run.stopped) {
+    const next = await readNextWeek(get, addDays(today, 7), region, urls);
+    if (next.failed) return next.failed;
+    if (next.rows.length) products.push(...previewRows(next.rows, new Set(products.map((r) => r.id)), weekDays?.until));
+    if (next.note) notes.push(next.note);
+  }
+  const note = [...new Set(notes)].join(" ");
+  return {
+    status: note ? "partial" : "ok",
+    products,
+    urls,
+    ...(note ? { note } : {}),
+    ...(weekDays ? { week: weekDays } : {}),
+  };
+}
+
+/** This week's page, checked: the page, or the outcome that ends the run. */
+async function readCurrent(
+  get: Get,
+  week: string,
+  region: string,
+  urls: string[],
+): Promise<{ page: ParsedPennyPage; note?: string } | { outcome: ChainOutcome }> {
   let page: ParsedPennyPage | null;
   try {
     urls.push(`${ORIGIN}${offersPath(week, region)}`);
@@ -101,40 +129,30 @@ export async function fetchPennyOffers(market: Market | null, get: Get, today: s
     // The current week's page always exists for a region the chain knows: a 404 means the region is gone, not that the page changed.
     if (res.status === 404 || res.status === 410)
       return {
-        status: "error",
-        products: [],
-        urls,
-        note: "Penny: the selling region of the store is unknown; search for the store again.",
+        outcome: {
+          status: "error",
+          products: [],
+          urls,
+          note: "Penny: the selling region of the store is unknown; search for the store again.",
+        },
       };
     page = res.status === 200 ? parsePennyOffers(res.text, false) : null;
   } catch (e) {
-    return failedOutcome(e, urls);
+    return { outcome: failedOutcome(e, urls) };
   }
-  if (!page) return changed(urls, "Penny: the offers page has no offer data.");
+  if (!page) return { outcome: changed(urls, "Penny: the offers page has no offer data.") };
+  const wrong = pageMismatch(page, week, region, false);
+  if (wrong) return { outcome: changed(urls, `Penny: ${wrong}.`) };
   if (page.catalogs && !page.matched)
-    return changed(urls, "Penny: the sections of the offers page are not described any more.");
-  if (!page.offers.length) return changed(urls, "Penny: the offers page has no food offers.");
+    return { outcome: changed(urls, "Penny: the sections of the offers page are not described any more.") };
+  if (!page.offers.length) return { outcome: changed(urls, "Penny: the offers page has no food offers.") };
   const bad = implausibleShare(page.implausible, page.implausible + page.offers.length);
-  if (bad) return changed(urls, `Penny: ${bad}`);
-
-  const run = await readTiles(get, week, region, appCategories(page.offers), urls);
-  if (run.failed) return run.failed;
-  const current = applyTiles(page.offers, run.tiles);
-  const weekDays = offerWeek(ranges(current), today);
-  const products = current.map((o) => o.row);
-  const notes = [...new Set([...structureNotes(page), ...(run.note ? [run.note] : [])])];
-  // A market that moves to another region next week would get this region's page: the preview is skipped then.
-  const next = market?.nextRegion
-    ? { rows: [] as FetchedProduct[] }
-    : await readNextWeek(get, addDays(today, 7), region, urls);
-  if (next.rows.length) products.push(...previewRows(next.rows, new Set(products.map((r) => r.id)), weekDays?.until));
-  if (next.note) notes.push(next.note);
+  if (bad) return { outcome: changed(urls, `Penny: ${bad}`) };
   return {
-    status: notes.length ? "partial" : "ok",
-    products,
-    urls,
-    ...(notes.length ? { note: notes.join(" ") } : {}),
-    ...(weekDays ? { week: weekDays } : {}),
+    page,
+    ...(wrong === undefined
+      ? { note: "Penny: the page does not name its week and region; they could not be checked." }
+      : {}),
   };
 }
 
@@ -148,13 +166,16 @@ function structureNotes(page: ParsedPennyPage): string[] {
   return notes;
 }
 
-/** Next week's page: its rows, or none with a note when it could not be read; a 404 is "not published yet" and no note. */
+/**
+ * Next week's page: its rows, or none with a note when it could not be read. A 404, or a page that is for another week or region
+ * (a redirect), is "not published yet" and gives no note. A refusal ends the run (`failed`, `blocked`), like for Aldi Nord.
+ */
 async function readNextWeek(
   get: Get,
   day: string,
   region: string,
   urls: string[],
-): Promise<{ rows: FetchedProduct[]; note?: string }> {
+): Promise<{ rows: FetchedProduct[]; note?: string; failed?: ChainOutcome }> {
   const week = isoWeek(day);
   if (!week) return { rows: [] };
   const url = `${ORIGIN}${offersPath(week, region)}`;
@@ -163,11 +184,14 @@ async function readNextWeek(
     const res = await get(url);
     if (res.status !== 200) return { rows: [] };
     const page = parsePennyOffers(res.text, true);
+    if (page && pageMismatch(page, week, region, true)) return { rows: [] };
     if (!page || implausibleShare(page.implausible, page.implausible + page.offers.length))
       return { rows: [], note: "Penny: the page for next week could not be read." };
     return { rows: page.offers.map((o) => o.row) };
   } catch (e) {
-    return { rows: [], note: `Penny: the page for next week was not read (${failedOutcome(e, urls).status}).` };
+    const failed = failedOutcome(e, urls);
+    if (failed.status === "blocked" || failed.status === "error") return { rows: [], failed };
+    return { rows: [], note: `Penny: the page for next week was not read (${failed.status}).` };
   }
 }
 

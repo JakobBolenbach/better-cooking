@@ -80,6 +80,11 @@ describe("isNonFoodBlock", () => {
       "food-highlights-fuer-alle",
       "sparen-auf-top-marken",
       "Süßigkeiten & Snacks",
+      // food names that only share a word with a non-food block
+      "Party-Snacks",
+      "Geschenkideen",
+      "Backen & Dekorieren",
+      "Automatenkaffee",
     ])
       expect(isNonFoodBlock(name)).toBe(false);
   });

@@ -5,7 +5,6 @@
 // images, descriptions and every other field are dropped. Block titles of non-food ("Damenmode", "Spielzeug") drop their products.
 // Regular prices are in aldiNordRegular.ts. Parsers are pure; the fetch is the injected `get`. Tests: tests/chains/aldiNord.test.ts.
 
-import { addDays } from "../dates";
 import { failedOutcome, implausibleShare } from "../fetchStatus";
 import type { ChainOutcome, ChainSource, FetchedProduct, Get } from "./types";
 import { addDays, changed, offerWeek, previewRows } from "./offerWeek";

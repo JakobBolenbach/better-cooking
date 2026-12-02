@@ -65,7 +65,7 @@ function catalog(s: FxSection, week: string, region: string): string {
 }
 
 /** The offers page of one week and region: an organization block, then one section with a catalog per category. */
-export function offersPage(sections: FxSection[], week = "2026-49", region = "15A-02-35"): string {
+export function offersPage(sections: FxSection[], week = "2026-49", region = "99Z-01-01"): string {
   const org = JSON.stringify({
     "@context": "https://schema.org",
     "@graph": [{ "@type": "Organization", name: "PENNY" }],
@@ -86,7 +86,7 @@ style="--category-offers-count: ${s.offers.length}"
 </section>`;
     })
     .join("\n");
-  return `<!DOCTYPE html><html><head><title>Angebote | PENNY.de</title><script type="application/ld+json">${org}</script></head><body>
+  return `<!DOCTYPE html><html><head><title>Angebote | PENNY.de</title><link rel="canonical" href="https://www.penny.de/angebote/${week}/${region}"/><script type="application/ld+json">${org}</script></head><body>
 <span class="js-weeks" data-current-week="${week}" data-next-week="2026-50"></span>
 ${body}
 </body></html>`;
@@ -147,7 +147,7 @@ export function marketList(markets: FxMarket[]): string {
     markets.map((m) => ({
       wwIdent: m.id,
       wawi: "1",
-      sellingRegion: m.region ?? "15A-02-35",
+      sellingRegion: m.region ?? "99Z-01-01",
       nextWeekSellingRegion: m.nextRegion ?? "",
       marketName: m.name ?? `Penny ${m.street ?? "Teststraße"}`,
       streetWithHouseNumber: m.street ?? "Teststraße 1",
@@ -249,6 +249,10 @@ export const NORMAL_EXTRA: FxSection[] = [
 ];
 
 export const NORMAL_TILES: Record<string, FxTile[]> = {
+  // a food category without app offers: its tiles still show the struck-through earlier price
+  getraenke: [
+    { slug: "fantasia-limo", category: "getraenke", price: "0.50", original: { price: "0.79", type: "striketrough" } },
+  ],
   "top-angebote": [
     {
       slug: "fantasia-nuss-creme",

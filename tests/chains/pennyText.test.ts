@@ -56,7 +56,7 @@ describe("texts", () => {
 
   it("takes the slug from the last path segment only if it is one", () => {
     expect(slugOf("https://www.penny.de/angebote/top-angebote/milka-weihnachtsmann")).toBe("milka-weihnachtsmann");
-    expect(slugOf("https://www.penny.de/angebote/15A-02-35/obst/feldsalat/")).toBe("feldsalat");
+    expect(slugOf("https://www.penny.de/angebote/99Z-01-01/obst/feldsalat/")).toBe("feldsalat");
     expect(slugOf("https://www.penny.de/angebote/x/y?utm=1#a")).toBe("y");
     for (const bad of [
       "",

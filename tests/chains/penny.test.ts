@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fetchPennyOffers, penny } from "../../src/chains/penny";
-import { appCategories, applyTiles, parseTiles } from "../../src/chains/pennyRest";
+import { applyTiles, MAX_TILE_REQUESTS, parseTiles, tileCategories } from "../../src/chains/pennyRest";
 import { parsePennyOffers } from "../../src/chains/pennyOffers";
 import { FetchFailure, type Market } from "../../src/chains/types";
 import { fakeGet } from "./fakeGet";
@@ -9,15 +9,15 @@ import { NORMAL, NORMAL_EXTRA, type FxSection, NORMAL_TILES, offersPage, tilesJs
 const ORIGIN = "https://www.penny.de";
 const MARKET: Market = {
   chain: "penny",
-  id: "1930734",
+  id: "100001",
   label: "Penny Test",
   zip: "50668",
   town: "Köln",
-  region: "15A-02-35",
+  region: "99Z-01-01",
 };
 const TODAY = "2026-12-02";
-const PAGE_PATH = "/angebote/2026-49/15A-02-35";
-const tilePath = (c: string): string => `/.rest/offers/by-category/2026-49/${c}?region=15A-02-35`;
+const PAGE_PATH = "/angebote/2026-49/99Z-01-01";
+const tilePath = (c: string): string => `/.rest/offers/by-category/2026-49/${c}?region=99Z-01-01`;
 
 /** A table with the normal week: page, the tiles of the categories with app offers, and next week not published. */
 function normalTable(): Record<string, string> {
@@ -25,6 +25,7 @@ function normalTable(): Record<string, string> {
     [PAGE_PATH]: offersPage(NORMAL),
     [tilePath("top-angebote")]: tilesJson(NORMAL_TILES["top-angebote"]),
     [tilePath("obst-und-gemuese")]: tilesJson(NORMAL_TILES["obst-und-gemuese"]),
+    [tilePath("getraenke")]: tilesJson(NORMAL_TILES["getraenke"]),
   };
 }
 
@@ -78,9 +79,40 @@ describe("parsePennyOffers", () => {
   });
 
   it("gives an app-only offer the app price and no price without the app", () => {
-    expect(byId("fantasia-nuss-creme")).toMatchObject({ appOnly: true, row: { price: 0, appPrice: 2.19 } });
-    expect(byId("beispiel-aepfel")).toMatchObject({ appOnly: true, row: { price: 0, appPrice: 1.49 } });
+    for (const [id, appPrice] of [
+      ["fantasia-nuss-creme", 2.19],
+      ["beispiel-aepfel", 1.49],
+    ] as const) {
+      const o = byId(id)!;
+      expect(o.appOnly).toBe(true);
+      expect(o.row.appPrice).toBe(appPrice);
+      // never 0 and no unit price: the page's unit price belongs to the app price
+      expect("price" in o.row).toBe(false);
+      expect("unitPriceText" in o.row).toBe(false);
+    }
     expect(byId("beispiel-haferflocken")!.appOnly).toBe(false);
+  });
+
+  it("drops a product that is listed twice with the same days", () => {
+    const twice: FxSection[] = [
+      { name: "top-angebote", offers: [{ slug: "a", name: "A", price: "1.00" }] },
+      { name: "obst-und-gemuese", offers: [{ slug: "a", name: "A", price: "1.00" }] },
+    ];
+    expect(parsePennyOffers(offersPage(twice), false)!.offers.map((o) => o.row.id)).toEqual(["a"]);
+  });
+
+  it("reads the address of the page for itself", () => {
+    expect(page.address).toEqual({ week: "2026-49", region: "99Z-01-01" });
+    const jsonLd = offersPage(NORMAL)
+      .replace(/<link rel="canonical"[^>]*>/, "")
+      .replace(
+        "</head>",
+        '<script type="application/ld+json">{"url":"https://www.penny.de/angebote/2026-49/99Z-01-02"}</script></head>',
+      );
+    expect(parsePennyOffers(jsonLd, false)!.address).toEqual({ week: "2026-49", region: "99Z-01-02" });
+    expect(
+      parsePennyOffers(offersPage(NORMAL).replace(/<link rel="canonical"[^>]*>/, ""), false)!.address,
+    ).toBeUndefined();
   });
 
   it("keeps a product that is listed twice once, the second with its first day", () => {
@@ -117,8 +149,24 @@ describe("parsePennyOffers", () => {
     expect(parsePennyOffers("", false)).toBeNull();
   });
 
-  it("lists the categories with app offers once, in page order", () => {
-    expect(appCategories(page.offers)).toEqual(["top-angebote", "obst-und-gemuese"]);
+  it("asks the categories with app offers first, then the other food categories, once each", () => {
+    expect(tileCategories(page.offers)).toEqual({
+      categories: ["top-angebote", "obst-und-gemuese", "getraenke", "framstag"],
+      cut: false,
+    });
+  });
+
+  it("asks at most the cap, app categories first, and says when some of those did not fit", () => {
+    const sections: FxSection[] = Array.from({ length: 20 }, (_, i) => ({
+      name: `kat-${i}`,
+      offers: [{ slug: `p${i}`, name: `P ${i}`, price: "1.00", app: i >= 17 }],
+    }));
+    const many = parsePennyOffers(offersPage(sections), false)!;
+    const got = tileCategories(many.offers);
+    expect(got.categories).toHaveLength(MAX_TILE_REQUESTS);
+    expect(got.categories.slice(0, 3)).toEqual(["kat-17", "kat-18", "kat-19"]);
+    expect(got.cut).toBe(false);
+    expect(tileCategories(many.offers, 2)).toMatchObject({ categories: ["kat-17", "kat-18"], cut: true });
   });
 });
 
@@ -157,7 +205,8 @@ describe("tiles", () => {
       earlier: 3.49,
     });
     const apples = rows.find((r) => r.id === "beispiel-aepfel")!;
-    expect(apples).toMatchObject({ price: 0, appPrice: 1.49 });
+    expect(apples).toMatchObject({ appPrice: 1.49 });
+    expect("price" in apples).toBe(false);
     expect(apples.earlier).toBeUndefined();
   });
 
@@ -199,22 +248,45 @@ describe("fetchPennyOffers", () => {
       appPrice: 2.19,
       earlier: 3.49,
     });
+    // a category without app offers: its tile still gives the earlier price
+    expect(out.products.find((p) => p.id === "fantasia-limo")).toMatchObject({ price: 0.5, earlier: 0.79 });
     expect(out.products.every((p) => !p.preview)).toBe(true);
     expect(fake.calls.map((c) => c.url)).toEqual([
       `${ORIGIN}${PAGE_PATH}`,
       `${ORIGIN}${tilePath("top-angebote")}`,
       `${ORIGIN}${tilePath("obst-und-gemuese")}`,
-      `${ORIGIN}/angebote/2026-50/15A-02-35`,
+      `${ORIGIN}${tilePath("getraenke")}`,
+      `${ORIGIN}/angebote/2026-50/99Z-01-01`,
     ]);
     expect(out.urls).toEqual(fake.calls.map((c) => c.url));
   });
 
-  it("asks for no tiles when no offer is app-only", async () => {
+  it("asks the tiles of food categories without app offers too, for the earlier prices", async () => {
     const plain = NORMAL.map((s) => ({ ...s, offers: s.offers.map((o) => ({ ...o, app: false })) }));
-    const fake = fakeGet({ [PAGE_PATH]: offersPage(plain) }, ORIGIN);
+    const fake = fakeGet(
+      { [PAGE_PATH]: offersPage(plain), [tilePath("getraenke")]: tilesJson(NORMAL_TILES["getraenke"]) },
+      ORIGIN,
+    );
     const out = await fetchPennyOffers(MARKET, fake.get, TODAY);
-    expect(out.status).toBe("ok");
-    expect(fake.calls).toHaveLength(2);
+    expect(fake.calls.map((c) => c.url).slice(1, 4)).toEqual(
+      ["top-angebote", "obst-und-gemuese", "getraenke"].map((c) => `${ORIGIN}${tilePath(c)}`),
+    );
+    // two categories have no tiles in this table: skipped, the third is read
+    expect(out.status).toBe("partial");
+    expect(out.products.find((p) => p.id === "fantasia-limo")!.earlier).toBe(0.79);
+  });
+
+  it("makes at most the capped number of tile requests", async () => {
+    const sections: FxSection[] = Array.from({ length: 25 }, (_, i) => ({
+      name: `kat-${i}`,
+      offers: [{ slug: `p${i}`, name: `P ${i}`, price: "1.00" }],
+    }));
+    const table: Record<string, string> = { [PAGE_PATH]: offersPage(sections) };
+    for (let i = 0; i < 25; i++) table[tilePath(`kat-${i}`)] = tilesJson([]);
+    const fake = fakeGet(table, ORIGIN);
+    await fetchPennyOffers(MARKET, fake.get, TODAY);
+    expect(fake.calls.filter((c) => c.url.includes("/.rest/offers/"))).toHaveLength(MAX_TILE_REQUESTS);
+    expect(MAX_TILE_REQUESTS).toBe(15);
   });
 
   it("adds next week's page as preview rows that start after this week", async () => {
@@ -236,7 +308,7 @@ describe("fetchPennyOffers", () => {
       ],
       "2026-50",
     );
-    const fake = fakeGet({ ...normalTable(), "/angebote/2026-50/15A-02-35": next }, ORIGIN);
+    const fake = fakeGet({ ...normalTable(), "/angebote/2026-50/99Z-01-01": next }, ORIGIN);
     const out = await fetchPennyOffers(MARKET, fake.get, TODAY);
     expect(out.status).toBe("ok");
     const previews = out.products.filter((p) => p.preview);
@@ -251,18 +323,107 @@ describe("fetchPennyOffers", () => {
     delete table[tilePath("obst-und-gemuese")];
     const out = await fetchPennyOffers(MARKET, fakeGet(table, ORIGIN).get, TODAY);
     expect(out.status).toBe("partial");
-    expect(out.note).toMatch(/without the app/);
+    expect(out.note).toMatch(/some categories could not be read/);
     expect(out.products.find((p) => p.id === "fantasia-nuss-creme")).toMatchObject({ price: 2.49, appPrice: 2.19 });
   });
 
-  it("is partial when the request limit ends the run, with the rows read", async () => {
+  it("goes on with the other categories when the first one is missing or unreadable", async () => {
+    for (const bad of [undefined, "<html>nope</html>", '{"offerTiles":"x"}']) {
+      const table: Record<string, string> = { ...normalTable(), ...(bad ? { [tilePath("top-angebote")]: bad } : {}) };
+      if (!bad) delete table[tilePath("top-angebote")];
+      const fake = fakeGet(table, ORIGIN);
+      const out = await fetchPennyOffers(MARKET, fake.get, TODAY);
+      expect(out.status).toBe("partial");
+      expect(out.note).toMatch(/some categories could not be read/);
+      // the later categories were still asked and applied; the app offer of the failed one has no price without the app, not 0
+      expect(fake.calls.map((c) => c.url)).toContain(`${ORIGIN}${tilePath("getraenke")}`);
+      expect(out.products.find((p) => p.id === "fantasia-limo")!.earlier).toBe(0.79);
+      const nut = out.products.find((p) => p.id === "fantasia-nuss-creme")!;
+      expect(nut.appPrice).toBe(2.19);
+      expect("price" in nut).toBe(false);
+      expect("unitPriceText" in nut).toBe(false);
+      expect(out.products.some((p) => p.id === "fantasia-nuss-creme" && p.price === 0)).toBe(false);
+    }
+  });
+
+  it("is partial with the limit's note and reads nothing more when the request limit ends the run", async () => {
     const table: Record<string, string | FetchFailure> = {
       ...normalTable(),
       [tilePath("obst-und-gemuese")]: new FetchFailure("limit", "x"),
     };
-    const out = await fetchPennyOffers(MARKET, fakeGet(table, ORIGIN).get, TODAY);
+    const fake = fakeGet(table, ORIGIN);
+    const out = await fetchPennyOffers(MARKET, fake.get, TODAY);
     expect(out.status).toBe("partial");
+    expect(out.note).toMatch(/limit of requests/);
     expect(out.products.length).toBeGreaterThan(0);
+    expect(fake.calls.some((c) => c.url.includes("getraenke") || c.url.includes("2026-50"))).toBe(false);
+  });
+
+  it("ends the run with the rows read after a timeout or a cancel in the tiles, without next week's page", async () => {
+    for (const kind of ["timeout", "offline", "cancelled"] as const) {
+      const table: Record<string, string | FetchFailure> = {
+        ...normalTable(),
+        [tilePath("top-angebote")]: new FetchFailure(kind, "x"),
+      };
+      const fake = fakeGet(table, ORIGIN);
+      const out = await fetchPennyOffers(MARKET, fake.get, TODAY);
+      expect(out.status).toBe("partial");
+      expect(out.products.length).toBeGreaterThan(0);
+      expect(fake.calls).toHaveLength(2);
+    }
+  });
+
+  it("is blocked when only next week's page is refused", async () => {
+    const table: Record<string, string | FetchFailure> = {
+      ...normalTable(),
+      "/angebote/2026-50/99Z-01-01": new FetchFailure("blocked", "x"),
+    };
+    expect(await fetchPennyOffers(MARKET, fakeGet(table, ORIGIN).get, TODAY)).toMatchObject({
+      status: "blocked",
+      products: [],
+    });
+  });
+
+  it("is changed when the page is for another region or week than asked for, never wrong prices", async () => {
+    for (const html of [
+      offersPage(NORMAL, "2026-49", "99Z-01-02"),
+      offersPage(NORMAL, "2026-48", "99Z-01-01"),
+      offersPage(NORMAL)
+        .replace('data-current-week="2026-49"', 'data-current-week="2026-48"')
+        .replace(/<link rel="canonical"[^>]*>/, ""),
+    ]) {
+      const out = await fetchPennyOffers(MARKET, fakeGet({ ...normalTable(), [PAGE_PATH]: html }, ORIGIN).get, TODAY);
+      expect(out).toMatchObject({ status: "changed", products: [] });
+      expect(out.note).toMatch(/the page is for/);
+    }
+  });
+
+  it("notes a page that names neither its week nor its region, and reads it", async () => {
+    const html = offersPage(NORMAL)
+      .replace(/<link rel="canonical"[^>]*>/, "")
+      .replace(/data-current-week="[^"]*"/, "");
+    const out = await fetchPennyOffers(MARKET, fakeGet({ ...normalTable(), [PAGE_PATH]: html }, ORIGIN).get, TODAY);
+    expect(out.status).toBe("partial");
+    expect(out.note).toMatch(/could not be checked/);
+  });
+
+  it("takes next week's page for another week or region as not published yet, without rows or note", async () => {
+    for (const html of [offersPage(NORMAL, "2026-49", "99Z-01-01"), offersPage(NORMAL, "2026-50", "99Z-01-02")]) {
+      const table = { ...normalTable(), "/angebote/2026-50/99Z-01-01": html };
+      const out = await fetchPennyOffers(MARKET, fakeGet(table, ORIGIN).get, TODAY);
+      expect(out.status).toBe("ok");
+      expect(out.products.some((p) => p.preview)).toBe(false);
+    }
+  });
+
+  it("limits the offer week to a week when one offer runs into the next", async () => {
+    const long = NORMAL.map((s, i) => ({
+      ...s,
+      offers: s.offers.map((o, j) => (i === 0 && j === 0 ? { ...o, until: "2026-12-08" } : o)),
+    }));
+    const table = { ...normalTable(), [PAGE_PATH]: offersPage(long) };
+    const out = await fetchPennyOffers(MARKET, fakeGet(table, ORIGIN).get, TODAY);
+    expect(out.week).toEqual({ from: "2026-11-30", until: "2026-12-06" });
   });
 
   it("is blocked, without rows, when a tile request is refused", async () => {
@@ -330,7 +491,7 @@ describe("fetchPennyOffers", () => {
 
   it("skips next week's page for a market that moves to another region", async () => {
     const fake = fakeGet(normalTable(), ORIGIN);
-    const out = await fetchPennyOffers({ ...MARKET, nextRegion: "15B-01-01" }, fake.get, TODAY);
+    const out = await fetchPennyOffers({ ...MARKET, nextRegion: "99Z-03-03" }, fake.get, TODAY);
     expect(out.status).toBe("ok");
     expect(fake.calls.some((c) => c.url.includes("2026-50"))).toBe(false);
   });
@@ -357,7 +518,7 @@ describe("fetchPennyOffers", () => {
 
   it("refuses a market whose region could not be part of an address, without a request", async () => {
     const fake = fakeGet(normalTable(), ORIGIN);
-    for (const region of ["../../admin", "a b", "", "15A-02-35/../x", "15A-02-35?x=1"]) {
+    for (const region of ["../../admin", "a b", "", "99Z-01-01/../x", "99Z-01-01?x=1"]) {
       const out = await fetchPennyOffers({ ...MARKET, region }, fake.get, TODAY);
       expect(out).toMatchObject({ status: "error", products: [] });
     }

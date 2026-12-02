@@ -41,6 +41,16 @@ export function offerWeek(
 }
 
 /**
+ * The span of a page's single promotions as one offer-week range: from the first start to the last end, at most a week long (from + 6
+ * days). A promotion that runs into the next week (Monday to Tuesday after) must not stretch the week and make old data look fresh.
+ */
+export function spanRange(from: string | undefined, until: string | undefined): { from: string; until: string }[] {
+  if (!from || !until || until < from) return [];
+  const last = addDays(from, 6);
+  return [{ from, until: until > last ? last : until }];
+}
+
+/**
  * The preview rows that are next week's: they start after `until` of this week. A product on offer in both weeks has the same id; its
  * preview row takes the id with its first day (`-<from>`), and a row whose id is still taken is dropped. `taken` is updated.
  */

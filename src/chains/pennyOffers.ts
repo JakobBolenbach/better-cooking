@@ -51,7 +51,7 @@ const NON_FOOD_PRODUCT = /nordmann|weihnachtsbaum|christbaum|tannenbaum/i;
 const nonFoodSection = (section: Section | undefined, catalogName: string): boolean =>
   /^non-?food$/i.test(section?.type ?? "") || isNonFoodBlock(section?.name ?? "") || isNonFoodBlock(catalogName);
 
-/** An offer of the page; `row.price` is 0 for an app-only offer until the REST call gives the price without the app. */
+/** An offer of the page; an app-only offer has `row.appPrice` and no `row.price` until the REST call gives the price without the app. */
 export interface PennyOffer {
   row: FetchedProduct;
   /** The page marks the offer "Nur mit App": its JSON-LD price is the app price. */
@@ -73,6 +73,18 @@ export interface ParsedPennyPage {
   implausible: number;
   /** The week the page names for itself (`data-current-week`), if any. */
   pageWeek?: string;
+  /** The address the page names for itself (the canonical link, else the page's own `url` in the JSON-LD): week and region. */
+  address?: { week: string; region: string };
+}
+
+const OWN_ADDRESS = /https:\/\/www\.penny\.de\/angebote\/(\d{4}-\d{2})\/([A-Za-z0-9-]{1,40})(?=["'?#/])/;
+const OWN_URL = /"url":\s*"https:\/\/www\.penny\.de\/angebote\/(\d{4}-\d{2})\/([A-Za-z0-9-]{1,40})"/;
+
+/** Week and region the page says it is for: the canonical link (bounded tag pattern), else the page's own `"url"` in the JSON-LD. */
+function pageAddress(html: string): { week: string; region: string } | undefined {
+  const link = [...html.matchAll(/<link\b[^>]{0,400}>/gi)].map((m) => m[0]).find((t) => /rel="canonical"/i.test(t));
+  const m = (link ? OWN_ADDRESS.exec(link) : null) ?? OWN_URL.exec(html);
+  return m ? { week: m[1], region: m[2] } : undefined;
 }
 
 /** The last path segment of a product address ("https://www.penny.de/angebote/top-angebote/milka-weihnachtsmann"), if it is a slug. */
@@ -91,6 +103,7 @@ export function parsePennyOffers(html: string, preview: boolean): ParsedPennyPag
   const sections = sectionsOf(html);
   const offers: PennyOffer[] = [];
   const ids = new Set<string>();
+  const days = new Map<string, string>();
   let seen = 0;
   let implausible = 0;
   let catalogs = 0;
@@ -125,17 +138,45 @@ export function parsePennyOffers(html: string, preview: boolean): ParsedPennyPag
           continue;
         }
         const appOnly = /nur mit app/i.test(typeof offer.description === "string" ? offer.description : "");
+        // A product listed twice: the same days make it a repeat (dropped); other days make it a second offer (`-<from>`).
+        const span = `${row.from ?? ""}/${row.until ?? ""}`;
+        if (days.get(slug) === span) continue;
         const id = ids.has(slug) ? `${slug}-${row.from ?? "x"}` : slug;
         if (ids.has(id)) continue;
         ids.add(id);
-        const priced = appOnly ? { ...row, price: 0, appPrice: row.price } : row;
-        offers.push({ row: { ...priced, id }, appOnly, category, key: `${category}/${slug}` });
+        days.set(slug, days.get(slug) ?? span);
+        offers.push({
+          row: { ...(appOnly ? appPriced(row) : row), id },
+          appOnly,
+          category,
+          key: `${category}/${slug}`,
+        });
       }
     }
   }
   if (!catalogs) return null;
   const pageWeek = /data-current-week="(\d{4}-\d{2})"/.exec(html)?.[1];
-  return { offers, seen, implausible, catalogs, matched, ...(pageWeek ? { pageWeek } : {}) };
+  const address = pageAddress(html);
+  return {
+    offers,
+    seen,
+    implausible,
+    catalogs,
+    matched,
+    ...(pageWeek ? { pageWeek } : {}),
+    ...(address ? { address } : {}),
+  };
+}
+
+/**
+ * An app-only offer: the page's price is the app price, the price without the app is unknown (no `price`, never 0). The page's unit
+ * price belongs to the app price, so it is dropped: `unitPriceText` always refers to `price` (pennyRest.ts sets it from the tile).
+ */
+function appPriced(row: FetchedProduct): FetchedProduct {
+  const out: FetchedProduct = { ...row, appPrice: row.price };
+  delete out.price;
+  delete out.unitPriceText;
+  return out;
 }
 
 /** One offer as a row (id is set by the caller), or null for a missing name or an implausible price. */

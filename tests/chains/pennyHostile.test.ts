@@ -203,7 +203,7 @@ describe("hostile market list", () => {
       { id: "123456", name: "Penny | [[x]]\n# y", street: "<b>Weg</b> 1", zip: "50668", city: "Köln\u202e" },
       { id: "123457", name: "x".repeat(500), zip: "50668", city: "Köln" },
     ]);
-    const m = parseMarkets(text);
+    const m = parseMarkets(text)!;
     expect(m).toHaveLength(2);
     for (const x of m) {
       expect(hidden(x.label)).toBe(false);
@@ -216,18 +216,18 @@ describe("hostile market list", () => {
     const text = JSON.stringify(
       Array.from({ length: 9000 }, (_, i) => ({
         wwIdent: String(100000 + i),
-        sellingRegion: "15A-02-35",
+        sellingRegion: "99Z-01-01",
         zipCode: "50668",
         city: "Köln",
       })),
     );
-    expect(parseMarkets(text).length).toBe(6000);
+    expect(parseMarkets(text)!.length).toBe(6000);
   });
 });
 
 describe("hostile run", () => {
   it("does not follow addresses of the page: only fixed paths of the host are requested", async () => {
-    const market: Market = { chain: "penny", id: "1", label: "x", region: "15A-02-35" };
+    const market: Market = { chain: "penny", id: "1", label: "x", region: "99Z-01-01" };
     const page = offersPage([
       {
         name: "top-angebote",
@@ -236,11 +236,11 @@ describe("hostile run", () => {
         ],
       },
     ]);
-    const fake = fakeGet({ "/angebote/2026-49/15A-02-35": page }, "https://www.penny.de");
+    const fake = fakeGet({ "/angebote/2026-49/99Z-01-01": page }, "https://www.penny.de");
     await fetchPennyOffers(market, fake.get, "2026-12-02");
     for (const c of fake.calls)
       expect(c.url).toMatch(
-        /^https:\/\/www\.penny\.de\/(angebote\/2026-\d\d\/15A-02-35|\.rest\/offers\/by-category\/2026-49\/top-angebote\?region=15A-02-35)$/,
+        /^https:\/\/www\.penny\.de\/(angebote\/2026-\d\d\/99Z-01-01|\.rest\/offers\/by-category\/2026-49\/top-angebote\?region=99Z-01-01)$/,
       );
   });
 });

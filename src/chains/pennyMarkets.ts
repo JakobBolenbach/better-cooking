@@ -9,18 +9,18 @@ import type { Market } from "./types";
 const MAX_MARKETS = 6000;
 const ID = /^\d{3,10}$/;
 const ZIP = /^\d{5}$/;
-/** A selling region such as "15A-02-35": it is put into an address, so nothing else is accepted. */
+/** A selling region such as "12A-03-45": it is put into an address, so nothing else is accepted. */
 export const REGION = /^[A-Za-z0-9]{1,6}(?:-[A-Za-z0-9]{1,6}){0,3}$/;
 
-/** The markets of the list's text; [] when it is not a list of markets (the page changed). */
-export function parseMarkets(text: string): Market[] {
+/** The markets of the list's text; null when it is not a list with at least one valid market (the list changed). */
+export function parseMarkets(text: string): Market[] | null {
   let data: unknown;
   try {
     data = JSON.parse(text);
   } catch {
-    return [];
+    return null;
   }
-  if (!Array.isArray(data)) return [];
+  if (!Array.isArray(data)) return null;
   const out: Market[] = [];
   const ids = new Set<string>();
   for (const entry of data.slice(0, MAX_MARKETS)) {
@@ -46,5 +46,5 @@ export function parseMarkets(text: string): Market[] {
       ...(next && next !== region && REGION.test(next) ? { nextRegion: next } : {}),
     });
   }
-  return out;
+  return out.length ? out : null;
 }
