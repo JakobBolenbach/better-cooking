@@ -4,7 +4,8 @@
 // store after a refusal sends no request. Every store has its own byte budgets from it, the offers 6 MB and the regular prices 12 MB (the
 // button) or 4 MB (the automatic fetch, a later change). The offers of a market are read once per run (`offerCache`): two stores of a chain
 // without market (Aldi Nord) share them. A refusal, a changed page, no connection or an error in the offers ends the run of that store (the host
-// would refuse again, or is gone): regular prices are not asked for after it. A throw from a chain becomes the outcome with `failedOutcome`.
+// would refuse again, or is gone): regular prices are not asked for after it. A cut of the offers (a timeout, a cancel, a limit) also
+// ends it but keeps the offers read; no connection in the regular part keeps the offers too (a gap): only a refusal or a changed page voids the run. A throw from a chain becomes the outcome with `failedOutcome`.
 // The transport is injectable for tests. Tests: tests/fetchStoreRun.test.ts.
 
 import { FetchFailure, type ChainOutcome, type ChainSource, type Get, type Market } from "./chains/types";
@@ -87,10 +88,15 @@ export async function runStore(
     }
   }
   const fetchRegular = chain.fetchRegular?.bind(chain);
-  if (fetchRegular && plan.wanted.length && (!offers || ok(offers))) {
+  // Offers cut by a timeout, a cancel, a limit or a lost connection end the run of the store: the shared `get` would fail every further
+  // request, so no regular prices are asked for and the offers read so far stay (the missing part is a gap).
+  if (fetchRegular && plan.wanted.length && (!offers || (ok(offers) && !offersCut))) {
     options.onStep?.("regular");
     const budget = get.budget(options.regularBudget ?? REGULAR_BUDGET_BYTES);
     regular = await attempt(get, () => fetchRegular(market, plan.wanted, budget, today));
+    // Only a refusal or a changed page of the regular part ends the whole run (ADR "Errors"): no connection there is a gap, the offers stay.
+    if (offers && ok(offers) && regular.status === "offline")
+      regular = { ...regular, status: "partial", products: [], note: regular.note ?? "regular prices not read" };
   }
   return { chain, market, today, stamp, offers, offersCut, regular, wanted: regular ? plan.wanted : [] };
 }

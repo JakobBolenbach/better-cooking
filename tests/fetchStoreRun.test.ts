@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("obsidian", () => ({ requestUrl: vi.fn() }));
 
 import { FetchFailure, type ChainOutcome, type ChainSource } from "../src/chains/types";
+import { mergeRun } from "../src/fetchMerge";
 import { chainGet, runStore, type OffersRead } from "../src/fetchStoreRun";
 import type { StorePlan } from "../src/fetchPlan";
 import type { PriceGet, Transport } from "../src/priceFetch";
@@ -165,5 +166,66 @@ describe("runStore", () => {
     });
     const r = await go(c, { offers: true, wanted: [] }, async () => page());
     expect(r.offers?.status).toBe("error");
+  });
+  it("a timeout on the preview keeps the offers read and asks for no regular prices (they would fail too)", async () => {
+    let regularAsked = 0;
+    const row = {
+      id: "o1",
+      title: "Milch",
+      price: 1,
+      sizeText: "1 l",
+      kind: "offer" as const,
+      from: "2026-11-30",
+      until: "2026-12-05",
+    };
+    const c = chain({
+      fetchOffers: async (_m, g) => {
+        try {
+          await g("https://www.aldi-nord.de/preview");
+        } catch (e) {
+          if (!(e instanceof FetchFailure)) throw e;
+        }
+        return { status: "partial", products: [row], urls: [], week: { from: "2026-11-30", until: "2026-12-05" } };
+      },
+      fetchRegular: async () => {
+        regularAsked++;
+        return okOutcome();
+      },
+    });
+    const hang: Transport = async () => {
+      throw new FetchFailure("timeout", "no answer in time");
+    };
+    const r = await go(c, { offers: true, wanted: [{ key: "milch", name: "Milch" }] }, hang);
+    expect(regularAsked).toBe(0);
+    expect(r.offersCut).toBe(true);
+    expect(r.regular).toBeUndefined();
+    const m = mergeRun("", r);
+    expect(m.catalog.offers).toHaveLength(1);
+    expect(m.entry.outcome.status).not.toBe("offline");
+  });
+  it("no connection in the regular part keeps the offers as a gap", async () => {
+    const row = {
+      id: "o1",
+      title: "Milch",
+      price: 1,
+      sizeText: "1 l",
+      kind: "offer" as const,
+      from: "2026-11-30",
+      until: "2026-12-05",
+    };
+    const c = chain({
+      fetchOffers: async () => ({
+        status: "ok",
+        products: Array.from({ length: 6 }, (_, n) => ({ ...row, id: `o${n}` })),
+        urls: [],
+        week: { from: "2026-11-30", until: "2026-12-05" },
+      }),
+      fetchRegular: async () => {
+        throw new FetchFailure("offline", "x");
+      },
+    });
+    const r = await go(c, { offers: true, wanted: [{ key: "milch", name: "Milch" }] });
+    expect(r.regular?.status).toBe("partial");
+    expect(mergeRun("", r).catalog.offers).toHaveLength(6);
   });
 });
