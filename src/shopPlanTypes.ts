@@ -49,7 +49,7 @@ export interface PlanLine {
   earlier?: boolean;
   /** The AI rated the product as a poor match; it is the only one that could be priced. */
   aiNo?: boolean;
-  /** Deposit on top of the price (shown, never compared). */
+  /** Deposit on top of the price, for all the packs of the line (the row's deposit times `packs`); shown, never compared. */
   deposit?: number;
   appOnly?: boolean;
   source?: PriceSource;

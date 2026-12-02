@@ -37,6 +37,7 @@ const ENTITIES: Record<string, string> = {
   rsquo: "’",
   sbquo: "‚",
   times: "×",
+  euro: "€",
   middot: "·",
   shy: "",
 };
