@@ -48,6 +48,21 @@ describe("items", () => {
     expect(itemsFromRecipe("Brot", groups, 1, ["0-1", "1-0"]).map((i) => i.name)).toEqual(["Mehl"]);
   });
 
+  it("keeps a comma, a middle dot and a backslash of a recipe title through a write and a read", () => {
+    const recipes = ["A, B", "A · B", "C\\, D", "E\\", "Plain"];
+    const i = { ...itemFromLine("250 ml Milch", "x"), recipes };
+    const line = itemLine(i);
+    expect(readItemLine(line)).toEqual(i);
+    expect(readItemLine(itemLine({ ...i, recipes: ["A, B"] }))?.recipes).toEqual(["A, B"]);
+    expect(readItemLine(itemLine({ ...i, recipes: ["A · B"] }))?.recipes).toEqual(["A · B"]);
+    expect(line).toContain("A\\, B");
+  });
+
+  it("reads a line written before the escapes as it always did", () => {
+    expect(readItemLine("- [ ] 500 g Mehl · Brot, Kuchen,Torte")?.recipes).toEqual(["Brot", "Kuchen", "Torte"]);
+    expect(readItemLine("- [ ] Salz · C:\\temp")?.recipes).toEqual(["C:\\temp"]);
+  });
+
   it("reads its own lines back", () => {
     const i = itemFromLine("250 ml Milch", "Pfannkuchen");
     expect(readItemLine(itemLine(i))).toEqual(i);

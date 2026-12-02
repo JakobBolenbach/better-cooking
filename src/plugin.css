@@ -1040,6 +1040,8 @@ settings:
 
 /* ---------- Overview ---------- */
 .rz-uebersicht {
+  /* clip, not hidden: hidden makes a scroll container and ends position: sticky of the add field. */
+  overflow-x: clip;
   padding: 20px 20px calc(100px + var(--rz-unten) + var(--rz-tastatur) + var(--rz-kugel));
   max-width: 1800px;
   margin: 0 auto;
@@ -3233,6 +3235,24 @@ settings:
   display: flex;
   align-items: center;
   gap: 2px;
+  min-width: 0;
+  max-width: 100%;
+}
+.rz-ek-chips {
+  min-width: 0;
+  max-width: 100%;
+}
+/* A recipe title can be a whole caption: the chip is as wide as the row at most and the title ends in an ellipsis
+   (the full name is its title attribute and its accessible name). `flex: none` of .rz-chip would keep it on one
+   line at full width and make the page scroll sideways. The 44 px touch target stays: 6 + 30 + 6 + 2 border. */
+.rz-root .rz-ek-rezept .rz-ek-chip {
+  display: block;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  line-height: 30px;
 }
 .rz-root .rz-ek-weg {
   flex: none;

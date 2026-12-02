@@ -14,6 +14,7 @@ import {
   LINE,
   SECTION,
   SEP,
+  sourcesText,
   addToList,
   amountText,
   itemFromLine,
@@ -217,7 +218,7 @@ export function applyShoppingEdit(
               /^(\s*[-*]\s+\[[ xX]\]\s+).*$/,
               (_all, head: string) => head + itemLine(less, lang).slice(6),
             )
-          : `${lines[n].slice(0, lines[n].lastIndexOf(SEP))}${SEP}${rest.join(", ")}`;
+          : `${lines[n].slice(0, lines[n].lastIndexOf(SEP))}${SEP}${sourcesText(rest)}`;
         changed = true;
       }
     }

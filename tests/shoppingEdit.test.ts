@@ -22,6 +22,14 @@ Freitext bleibt.
 const edit = (text: string, e: Parameters<typeof applyShoppingEdit>[1]) =>
   applyShoppingEdit(text, e, "Einkaufsliste", [], "de");
 
+describe("a recipe title with separators", () => {
+  const LIST = "# L\n\n- [ ] 2 Eier · A\\, B, A \\· B\n- [ ] Salz · A\\, B\n";
+  it("is one recipe on the page and is removed whole", () => {
+    expect(readShoppingRows(LIST).map((r) => r.sources.map((s) => s.recipe))).toEqual([["A, B", "A · B"], ["A, B"]]);
+    expect(edit(LIST, { kind: "removeRecipe", recipe: "A, B" })).toBe("# L\n\n- [ ] 2 Eier · A \\· B\n");
+  });
+});
+
 describe("reading the list for the page", () => {
   it("makes a row of every checkbox line with its section, amount and recipes", () => {
     const rows = readShoppingRows(NOTE);
