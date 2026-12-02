@@ -247,33 +247,7 @@ export function mergeRun(before: string, run: StoreRun): Merged {
       ? offers.products.map((p) => offerRow(p, week)).filter((o): o is OfferRow => !!o)
       : [];
   const preview = new Set(offers ? offers.products.filter((p) => p.preview).map((p) => rowId("", p.id)) : []);
-  const h = prev?.header ?? emptyHeader();
-  const header: CatalogHeader = {
-    chain: r.chain.id,
-    ...(r.market ? { market: r.market.id } : {}),
-    ...(r.market?.region ? { region: r.market.region } : {}),
-    ...(offers && !cut ? { fetched: r.stamp } : !offers && h.fetched ? { fetched: h.fetched } : {}),
-    ...(offers ? { week } : {}),
-    ...(offers ? {} : h.week ? { week: h.week } : {}),
-    ...(offers && !kept
-      ? optionalRange("preview", previewWeek(rows, preview, week))
-      : h.preview
-        ? { preview: h.preview }
-        : {}),
-    ...(offers?.docId ? { flyer: offers.docId } : !offers && h.flyer ? { flyer: h.flyer } : {}),
-    // A document that was downloaded and read is remembered also when the run failed or the rows were not accepted (the next tap does not load it again).
-    ...(run.offers?.tried ? { tried: run.offers.tried } : h.tried ? { tried: h.tried } : {}),
-    ...(offers && !kept && offers.dropped !== undefined
-      ? { dropped: Math.min(offers.dropped, 9999) }
-      : h.dropped !== undefined && (!offers || kept)
-        ? { dropped: h.dropped }
-        : {}),
-    attempt: { day: r.today, result: status === "partial" ? "ok" : status },
-    ...(h.baseline !== undefined ? { baseline: h.baseline } : {}),
-    sources: offers && !kept ? offers.urls : h.sources,
-    parser: r.chain.parser,
-    misses: mergedMisses(prev, r, r.today),
-  };
+  const header = buildHeader(prev, r, run, offers, { rows, preview, week, cut, kept, status });
   const catalog: PriceCatalog = {
     header,
     offers: offers ? rows : (prev?.offers ?? []),
@@ -296,6 +270,55 @@ export function mergeRun(before: string, run: StoreRun): Merged {
       regular: fetched,
       ...(had && prev?.header.fetched ? { keptDay: fetchedDay(prev.header) } : {}),
     },
+  };
+}
+
+/** What the header of the new note is built from: the rows and the week the offers give, and how the run went. */
+interface HeaderInput {
+  rows: readonly OfferRow[];
+  preview: ReadonlySet<string>;
+  week: DayRange;
+  /** The offers were cut: used, but not written as a fetch. */
+  cut: boolean;
+  /** The document is the one the note holds: its offers, preview and dropped count stay. */
+  kept: boolean;
+  status: ChainStatus;
+}
+
+/** The front matter of the note after a run: what the offers set anew, what stays from the old header, and the attempt. */
+function buildHeader(
+  prev: PriceCatalog | undefined,
+  r: StoreRun,
+  run: StoreRun,
+  offers: ChainOutcome | undefined,
+  x: HeaderInput,
+): CatalogHeader {
+  const h = prev?.header ?? emptyHeader();
+  const fresh = offers && !x.kept;
+  return {
+    chain: r.chain.id,
+    ...(r.market ? { market: r.market.id } : {}),
+    ...(r.market?.region ? { region: r.market.region } : {}),
+    ...(offers && !x.cut ? { fetched: r.stamp } : !offers && h.fetched ? { fetched: h.fetched } : {}),
+    ...(offers ? { week: x.week } : h.week ? { week: h.week } : {}),
+    ...(fresh
+      ? optionalRange("preview", previewWeek(x.rows, x.preview, x.week))
+      : h.preview
+        ? { preview: h.preview }
+        : {}),
+    ...(offers?.docId ? { flyer: offers.docId } : !offers && h.flyer ? { flyer: h.flyer } : {}),
+    // A document that was downloaded and read is remembered also when the run failed or the rows were not accepted (the next tap does not load it again).
+    ...(run.offers?.tried ? { tried: run.offers.tried } : h.tried ? { tried: h.tried } : {}),
+    ...(fresh && offers.dropped !== undefined
+      ? { dropped: Math.min(offers.dropped, 9999) }
+      : h.dropped !== undefined && !fresh
+        ? { dropped: h.dropped }
+        : {}),
+    attempt: { day: r.today, result: x.status === "partial" ? "ok" : x.status },
+    ...(h.baseline !== undefined ? { baseline: h.baseline } : {}),
+    sources: fresh ? offers.urls : h.sources,
+    parser: r.chain.parser,
+    misses: mergedMisses(prev, r, r.today),
   };
 }
 
