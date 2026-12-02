@@ -4,11 +4,20 @@
 // carry no postcode), so a search needs the town (a postcode alone throws `NeedsTown`); it reads at most 40 store files. Pure parsers; the fetch is the injected `get`.
 // Tests: tests/chains/kauflandMarkets.test.ts.
 
-import { cleanZip, filterMarkets, NeedsTown, townKey, type MarketQuery } from "../marketSearch";
+import { searchMarkets, type MarketQuery } from "../marketSearch";
+import { foldName } from "../shopPrices";
 import { FetchFailure, type Get, type Market } from "./types";
 import { asRecord, cleanText } from "./common";
 import { ORIGIN, pageText, STORE_ID } from "./kauflandData";
 import { parseJson } from "../socialText";
+
+/** The search needs a town: the site lists its stores by town, so a postcode alone selects nothing. The caller shows "enter the town" instead of "no store found". */
+export class NeedsTown extends Error {
+  constructor(readonly chain: string) {
+    super(`${chain}: a search by postcode alone is not possible, the town is needed.`);
+    this.name = "NeedsTown";
+  }
+}
 
 export const SITEMAP_PATH = "/.sitemap.xml";
 export const storePath = (id: string): string => `/.klstorebygeo.storeName=${id}.json`;
@@ -54,24 +63,30 @@ const FILLER = new Set([
   "unter",
 ]);
 
-const wordsOf = (key: string): string[] => key.split("-").filter(Boolean);
+/** The words of a town or slug as comparable words: `foldName` (case, accents; "ä", "ae" and "a" are one) and nothing in parentheses. */
+const townWords = (town: string | undefined): string[] =>
+  foldName((town ?? "").replace(/\([^)]*\)/g, " "))
+    .split(" ")
+    .filter(Boolean);
+
+const wordsOf = (slug: string): string[] => townWords(slug.replace(/-/g, " "));
 
 /**
  * The stores that may be in the town the user typed, best guess first, at most MAX_CANDIDATES. The slugs shorten and drop parts of the
  * official name ("frankfurt-am-main-2553" next to "frankfurt-main-griesheim-1483", "ludwigshafen-5453" for "Ludwigshafen am Rhein",
  * "landsberg-am-penz-feld-6450" for "Landsberg am Lech"), so the first word decides who is a candidate; the order puts those first that
  * start with the whole typed name, then those with the most words in common. The postcode and town in the store's own file then decide
- * (`filterMarkets`). Slugs are never read as addresses.
+ * (`searchMarkets`). Slugs are never read as addresses.
  */
 export function candidatesFor(stores: StoreSlug[], town: string): StoreSlug[] {
-  const key = townKey(town);
-  const wanted = wordsOf(key).filter((w) => !FILLER.has(w));
+  const all = townWords(town);
+  const wanted = townWords(town).filter((w) => !FILLER.has(w));
   if (!wanted.length) return [];
   const scored: { s: StoreSlug; score: number; i: number }[] = [];
   stores.forEach((s, i) => {
     const words = wordsOf(s.slug);
     if (words.find((w) => !FILLER.has(w)) !== wanted[0]) return;
-    const whole = s.slug === key || s.slug.startsWith(`${key}-`);
+    const whole = all.length > 0 && all.every((w, k) => words[k] === w);
     const common = wanted.filter((w) => words.includes(w)).length;
     scored.push({ s, score: (whole ? 100 : 0) + common, i });
   });
@@ -101,8 +116,9 @@ export function parseStore(json: string, wantedId: string): Market | null {
  * 41 requests, about 41 seconds with the pause per host.
  */
 export async function findKauflandMarkets(query: MarketQuery, get: Get): Promise<Market[]> {
-  if (!wordsOf(townKey(query.town)).some((w) => !FILLER.has(w))) {
-    if (cleanZip(query.zip)) throw new NeedsTown("Kaufland");
+  const first = townWords(query.town).find((w) => !FILLER.has(w));
+  if (!first) {
+    if (/^\s*\d{5}\s*$/.test(query.zip ?? "")) throw new NeedsTown("Kaufland");
     return [];
   }
   const sitemap = await get(`${ORIGIN}${SITEMAP_PATH}`);
@@ -121,10 +137,10 @@ export async function findKauflandMarkets(query: MarketQuery, get: Get): Promise
     }
   }
   // A store's town ("Ludwigshafen") and the typed official name ("Ludwigshafen am Rhein") share the first word: count that as the same town.
-  const first = wordsOf(townKey(query.town)).find((w) => !FILLER.has(w));
-  const sameTown = (m: Market): boolean => wordsOf(townKey(m.town)).find((w) => !FILLER.has(w)) === first;
-  return filterMarkets(
-    found.map((m) => ({ m, zip: m.zip, town: sameTown(m) ? query.town : m.town })),
+  const sameTown = (m: Market): boolean => townWords(m.town).find((w) => !FILLER.has(w)) === first;
+  const byId = new Map(found.map((m) => [m.id, m]));
+  return searchMarkets(
+    found.map((m) => (sameTown(m) ? { ...m, town: query.town } : m)),
     query,
-  ).map((x) => x.m);
+  ).flatMap((m) => byId.get(m.id) ?? []);
 }

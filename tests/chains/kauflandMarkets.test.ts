@@ -3,12 +3,12 @@ import {
   candidatesFor,
   findKauflandMarkets,
   MAX_CANDIDATES,
+  NeedsTown,
   parseSitemap,
   parseStore,
   SITEMAP_PATH,
   storePath,
 } from "../../src/chains/kauflandMarkets";
-import { NeedsTown } from "../../src/marketSearch";
 import { FetchFailure } from "../../src/chains/types";
 import { fakeGet } from "./fakeGet";
 import { sitemap, storeJson } from "./kauflandFixtures";
