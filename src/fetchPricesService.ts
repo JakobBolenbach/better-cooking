@@ -38,6 +38,7 @@ import type { PriceCatalogs } from "./priceCatalogService";
 import { OFFER_BUDGET_BYTES, type BinaryTransport, type PriceGet, type Transport } from "./priceFetch";
 import { referenceItems, referenceTarget } from "./fetchReference";
 import { shopItemsFromList } from "./shopPlanItems";
+import type { ShopSettings } from "./shopPrices";
 import { parseProductChoices } from "./productChoices";
 
 /** What the service needs from the plugin. */
@@ -49,6 +50,8 @@ export interface FetchHost {
   confirmation: LocalStore;
   /** The switch "fetch automatically when I open the plan" of this device (a stored `true` is on), and the day of the last automatic try per chain id. Unset: no automatic fetch. */
   autoSwitch?: LocalStore;
+  /** Where "the box for reference prices was ticked" is kept: this device and vault, not synchronised (ADR 0012 D9). Unset: never asked, no reference request. */
+  referenceConfirmation?: LocalStore;
   autoTries?: LocalStore;
   /** The budget of the day for a big download per file (src/largeBudget.ts), kept on this device only. */
   largeTries?: LocalStore;
@@ -65,6 +68,8 @@ export interface FetchHost {
   gate?: RequestGate;
   /** The setting "Fetch reference prices" (ADR 0012 D9): also read Aldi Nord's regular prices for the items no chain of the plan prices, without an Aldi Nord store. Unset: off. */
   reference?: () => boolean;
+  /** The plan's settings (maximum of stores, cost, app prices): the set of items without a price is the one the plan page shows. Unset: the defaults. */
+  shopSettings?: () => ShopSettings;
   /** The device is a phone or tablet (Platform.isMobile): the question before the Lidl flyer adds a word about memory. */
   mobile?: boolean;
 }
@@ -88,7 +93,7 @@ export class PriceFetcher implements PricesApi {
 
   constructor(private host: FetchHost) {
     this.gate = host.gate ?? new RequestGate();
-    this.device = new DeviceChoices(host.confirmation, host.autoSwitch);
+    this.device = new DeviceChoices(host.confirmation, host.autoSwitch, host.referenceConfirmation);
     this.regionDeps = {
       ...(host.confirmedRegions ? { confirmedRegions: host.confirmedRegions } : {}),
       step: (id, step) => this.step(id, step),
@@ -178,7 +183,12 @@ export class PriceFetcher implements PricesApi {
   }
 
   confirmed = (): boolean => this.device.confirmed();
-  confirm = (auto = false): void => this.device.confirm(auto);
+  confirm = (auto = false, reference = false): void => this.device.confirm(auto, reference);
+  /** The setting "Fetch reference prices" is on and this device has not ticked the box for it yet: the notice asks (ADR 0012 D9). */
+  referenceAsk = (): boolean => this.host.reference?.() === true && !this.device.referenceOk();
+  /** The reference fetch may run: the setting is on and this device ticked the separate box. */
+  private referenceAllowed = (): boolean => this.host.reference?.() === true && this.device.referenceOk();
+  confirmReference = (on: boolean): void => this.device.setReference(on);
   autoOn = (): boolean => this.device.autoOn();
   /** The switch as the device stores it (shown in the settings); an automatic try also needs the confirmation (`autoOn`). */
   autoChosen = (): boolean => this.device.autoChosen();
@@ -281,8 +291,18 @@ export class PriceFetcher implements PricesApi {
       for (const t of targets) {
         if (this.cancelled) entries.push(skipped(t.name, "cancelled"));
         else {
+          if (t.reference) {
+            // After the chains of this run: only what no chain of the plan prices with the notes they just wrote (ADR 0012 D9).
+            ctx.referenceWanted = await this.referenceAfter(day);
+            if (!ctx.referenceWanted.length) {
+              this.step(t.id, "done");
+              continue;
+            }
+          }
           if (ctx.auto) markTriedIn(this.host.autoTries, t.id, day);
-          entries.push(await fetchChain(this.deps, t, texts[t.id] ?? "", ctx));
+          entries.push(
+            await fetchChain(this.deps, t, t.reference ? await this.freshNote(t.id) : (texts[t.id] ?? ""), ctx),
+          );
         }
         this.step(t.id, "done");
       }
@@ -292,6 +312,20 @@ export class PriceFetcher implements PricesApi {
       if (shown) this.set({ running: false, stores: this.current.stores, entries });
       release();
     }
+  }
+
+  private async freshNote(id: string): Promise<string> {
+    return (await this.host.catalogs.readTexts())[id] ?? "";
+  }
+
+  /** The items still without a price in the plan, from the notes as the chains of this run left them. */
+  private async referenceAfter(day: string): Promise<ReturnType<typeof wantedOf>> {
+    const [storesText, shopping, texts] = await Promise.all([
+      this.host.storesText(),
+      this.host.shoppingText(),
+      this.host.catalogs.readTexts(),
+    ]);
+    return referenceItems(shopping, storesText, texts, day, this.host.shopSettings?.());
   }
 
   /**
@@ -317,8 +351,9 @@ export class PriceFetcher implements PricesApi {
     const items = wantedOf(shopItemsFromList(shopping));
     const choices = keyChoices(parseProductChoices(storesText), keyerOf(storesText));
     // The reference target (ADR 0012 D9): Aldi Nord's regular prices for the items no chain of the plan prices, only when the setting is on and never in a run of the big download.
-    const ref = request.large === undefined ? referenceTarget(this.host.reference?.() === true, targets) : undefined;
-    const referenceWanted = ref ? referenceItems(shopping, storesText, texts, day) : [];
+    const ref = request.large === undefined ? referenceTarget(this.referenceAllowed(), targets) : undefined;
+    // What the plan lacks before the run: it only decides whether the reference target takes part; the items it asks for are worked out after the chains (`wantedAfter`).
+    const referenceWanted = ref ? referenceItems(shopping, storesText, texts, day, this.host.shopSettings?.()) : [];
     if (ref && referenceWanted.length) targets = [...targets, ref];
     if (request.auto) {
       const tries = triesFrom(this.host.autoTries, day);

@@ -46,7 +46,7 @@ const PAGES: Record<string, string> = {
   "/produkt/butter-32.html": productPage({ id: "32", name: "Butter", price: 1.79, unit: "250 g" }),
 };
 
-function setup(over: { reference?: boolean; stores?: string; shopping?: string } = {}) {
+function setup(over: { reference?: boolean; stores?: string; shopping?: string; ticked?: boolean } = {}) {
   const v = fakeVault({ "Stores.md": over.stores ?? STORES });
   const lists = { settle: async () => undefined, storesPath: () => "Stores.md" };
   const catalogs = new PriceCatalogs({ app: { vault: v.vault } as never, noteLang: () => "en", lists });
@@ -57,7 +57,7 @@ function setup(over: { reference?: boolean; stores?: string; shopping?: string }
     return { status: text ? 200 : 404, text, headers: {}, bytes: text.length };
   };
   const host: Partial<FetchHost> = over.reference === undefined ? {} : { reference: () => over.reference as boolean };
-  const device: Record<string, unknown> = { confirmed: true, auto: true };
+  const device: Record<string, unknown> = { confirmed: true, auto: true, ref: over.ticked ?? true };
   const local = (key: string) => ({ load: () => device[key], save: (x: unknown) => void (device[key] = x) });
   const fetcher = new PriceFetcher({
     shoppingText: async () => over.shopping ?? LIST,
@@ -65,6 +65,7 @@ function setup(over: { reference?: boolean; stores?: string; shopping?: string }
     catalogs,
     confirmation: local("confirmed"),
     autoSwitch: local("auto"),
+    referenceConfirmation: local("ref"),
     autoTries: local("tries"),
     now: () => TODAY,
     transport,
@@ -155,6 +156,24 @@ describe("a run", () => {
     await r.fetcher.run();
     expect(r.asked).toEqual([]);
     expect(r.texts.get("Prices/Aldi Nord.md")).toBeUndefined();
+  });
+  it("does not ask Aldi Nord when the setting is on but this device never ticked the box (also not in an automatic try), and asks for the box", async () => {
+    const r = setup({ reference: true, ticked: false });
+    expect(r.fetcher.referenceAsk()).toBe(true);
+    await r.fetcher.run();
+    await r.fetcher.auto();
+    expect(r.asked).toEqual([]);
+    r.fetcher.confirmReference(true);
+    expect(r.fetcher.referenceAsk()).toBe(false);
+    await r.fetcher.run();
+    expect(r.asked.length).toBeGreaterThan(0);
+  });
+  it("asks only for what no chain of the plan prices after the chains of the same run (first run, no notes yet)", async () => {
+    // Penny answers 404 here, so after its run Milch is priced by the price book row and the rest is missing: Milch is never asked.
+    const r = setup({ reference: true });
+    await r.fetcher.run();
+    expect(r.asked.join(" ")).not.toMatch(/milch/i);
+    expect(r.asked.some((u) => u.includes("weizenmehl") || u.includes("butter"))).toBe(true);
   });
   it("does not ask Aldi Nord when the host has no setting", async () => {
     const r = setup();

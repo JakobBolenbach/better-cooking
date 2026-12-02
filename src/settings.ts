@@ -100,7 +100,7 @@ export const DEFAULTS: Settings = {
   shopStoreCost: DEFAULT_SHOP_SETTINGS.perStoreCost,
   shopKmCost: DEFAULT_SHOP_SETTINGS.perKm,
   shopAppPrices: DEFAULT_SHOP_SETTINGS.includeAppOnly,
-  shopReference: true,
+  shopReference: false,
   shopOldDays: DEFAULT_SHOP_SETTINGS.oldAfterDays,
   storesNote: "",
   cardsNote: "",

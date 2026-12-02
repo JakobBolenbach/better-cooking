@@ -53,13 +53,49 @@ function Progress({ api }: { api: PricesApi }) {
 }
 
 /** The notice of the first tap: hosts, what is sent, how much is read. */
-function Notice(p: { api: PricesApi; stores: string; onYes: (auto: boolean) => void; onNo: () => void }) {
+function Notice(p: {
+  api: PricesApi;
+  stores: string;
+  /** The device confirmed the notice before: only the new host (reference prices) is asked. */
+  onlyReference?: boolean;
+  onYes: (auto: boolean, reference: boolean) => void;
+  onNo: () => void;
+}) {
   const yes = useRef<HTMLButtonElement>(null);
   // Ticked from the start once the user confirms (ADR 0012 "When"), unless the user already chose on this device (an Off in the settings
   // stays Off); the box is the user's to untick.
   const [auto, setAuto] = useState(p.api.autoStored() ?? true);
   useEffect(() => yes.current?.focus({ preventScroll: true }), []);
+  // The separate box for reference prices (ADR 0012 D9) starts unticked: it is a host the user never chose.
+  const [ref, setRef] = useState(false);
   const chains = p.api.chainsInUse(p.stores);
+  const refChain = chains.some((c) => c.reference);
+  const refBox = refChain && (
+    <>
+      <p data-reference-notice>{tr("fetchConfirmReference")}</p>
+      <label class="rz-haken-zeile rz-holen-auto" data-reference-box>
+        <input type="checkbox" checked={ref} onChange={(e) => setRef((e.target as HTMLInputElement).checked)} />
+        {tr("fetchReferenceBox")}
+      </label>
+    </>
+  );
+  if (p.onlyReference)
+    return (
+      <section class="rz-holen rz-holen-frage" role="group" aria-labelledby="rz-holen-titel">
+        <h2 id="rz-holen-titel" class="rz-setup-unter">
+          {tr("fetchReferenceTitle")}
+        </h2>
+        {refBox}
+        <div class="rz-holen-knoepfe">
+          <button type="button" class="rz-knopf rz-knopf-haupt" ref={yes} onClick={() => p.onYes(auto, ref)}>
+            {tr("fetchConfirmYes")}
+          </button>
+          <button type="button" class="rz-knopf" onClick={p.onNo}>
+            {tr("fetchConfirmNo")}
+          </button>
+        </div>
+      </section>
+    );
   return (
     <section class="rz-holen rz-holen-frage" role="group" aria-labelledby="rz-holen-titel">
       <h2 id="rz-holen-titel" class="rz-setup-unter">
@@ -76,7 +112,7 @@ function Notice(p: { api: PricesApi; stores: string; onYes: (auto: boolean) => v
         ))}
       </ul>
       <p>{tr("fetchConfirmSent")}</p>
-      {chains.some((c) => c.reference) && <p data-reference-notice>{tr("fetchConfirmReference")}</p>}
+      {refBox}
       <p>{tr("fetchConfirmSize")}</p>
       <label class="rz-haken-zeile rz-holen-auto">
         <input type="checkbox" checked={auto} onChange={(e) => setAuto((e.target as HTMLInputElement).checked)} />
@@ -85,7 +121,7 @@ function Notice(p: { api: PricesApi; stores: string; onYes: (auto: boolean) => v
       <p class="rz-leise">{tr("fetchAutoWhat")}</p>
       <p class="rz-leise">{tr("fetchAutoSize")}</p>
       <div class="rz-holen-knoepfe">
-        <button type="button" class="rz-knopf rz-knopf-haupt" ref={yes} onClick={() => p.onYes(auto)}>
+        <button type="button" class="rz-knopf rz-knopf-haupt" ref={yes} onClick={() => p.onYes(auto, ref)}>
           {tr("fetchConfirmYes")}
         </button>
         <button type="button" class="rz-knopf" onClick={p.onNo}>
@@ -137,7 +173,7 @@ export function FetchPricesBar(p: {
     api.setAuto(on);
     again((n) => n + 1);
   };
-  const tap = (force: boolean) => (api.confirmed() ? start(force) : setAsking({ force }));
+  const tap = (force: boolean) => (api.confirmed() && !api.referenceAsk?.() ? start(force) : setAsking({ force }));
   if (state.running) return <Progress api={api} />;
   const idle = (model.idle.length > 0 || model.idleRows.length > 0) && (
     <>
@@ -178,7 +214,12 @@ export function FetchPricesBar(p: {
       <Notice
         api={api}
         stores={p.stores}
-        onYes={(auto) => (api.confirm(auto), start(asking.force))}
+        onlyReference={api.confirmed()}
+        onYes={(auto, reference) => {
+          if (api.confirmed()) api.confirmReference?.(reference);
+          else api.confirm(auto, reference);
+          start(asking.force);
+        }}
         onNo={() => setAsking(null)}
       />
     );

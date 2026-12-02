@@ -8,6 +8,7 @@ import type { WantedItem } from "./chains/types";
 import type { ChainTarget } from "./chainUse";
 import { wantedOf } from "./fetchPlan";
 import { planInput, runPlan } from "./shopPlanItems";
+import type { ShopSettings } from "./shopPrices";
 
 /** The reference chain of the fetch: Aldi Nord, whose regular catalog is national. */
 const REFERENCE = aldiNord;
@@ -30,15 +31,24 @@ export function referenceTarget(on: boolean, targets: readonly ChainTarget[]): C
   };
 }
 
-/** The items the plan cannot price with any chain of it (they are "missing" in the plan for today): what a reference price is for. */
+/**
+ * The items the plan cannot price with any chain of it (they are "missing" in the plan for today, with the user's settings): what a reference price is for. The
+ * caller asks after the chains of the run have written their notes, so a first run (no notes yet) asks only for what the chains left unpriced.
+ */
 export function referenceItems(
   shopping: string,
   storesText: string,
   texts: Record<string, string>,
   today: string,
+  settings?: ShopSettings,
 ): WantedItem[] {
-  const input = planInput(shopping, storesText, { catalogs: texts, today });
+  const input = planInput(shopping, storesText, {
+    catalogs: texts,
+    today,
+    ...(settings ? { includeAppOnly: settings.includeAppOnly } : {}),
+  });
   if (input.items.length === 0) return [];
-  const missing = runPlan(input, { today, mode: "atMost" }).best?.missing ?? [];
+  const req = { today, mode: "atMost" as const, ...(settings ? { settings } : {}) };
+  const missing = runPlan(input, req).best?.missing ?? [];
   return wantedOf(missing.flatMap((m) => (input.items[m.index] ? [input.items[m.index]] : [])));
 }

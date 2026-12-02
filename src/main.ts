@@ -8,6 +8,7 @@ import { BetterCookingSettingTab } from "./settingsTab";
 import { migrateSettings } from "./migrate";
 import { SettingsSync } from "./settingsSync";
 import { SettingsViews } from "./settingsViews";
+import { shopSettingsOf } from "./shopPlanItems";
 import { resolveLanguage, resolveNoteLang, setLanguage, language, tr, type Lang } from "./i18n";
 import { makeNoteFormat, ownFieldNames, type NoteFormat, type NoteLang } from "./noteFormat";
 import { ListNotes } from "./listNotes";
@@ -78,11 +79,13 @@ export default class BetterCookingPlugin extends Plugin {
     catalogs: this.priceCatalogs,
     confirmation: localStore(this.app, LOCAL_KEYS.fetchConfirmed),
     autoSwitch: localStore(this.app, LOCAL_KEYS.fetchAuto),
+    referenceConfirmation: localStore(this.app, LOCAL_KEYS.fetchReference),
     autoTries: localStore(this.app, LOCAL_KEYS.fetchAutoTries),
     largeTries: localStore(this.app, LOCAL_KEYS.fetchLargeTries),
     confirmedRegions: this.regions,
     gate: this.gate,
     reference: () => this.settings.shopReference,
+    shopSettings: () => shopSettingsOf(this.settings),
     mobile: Platform.isMobile,
   });
   /** The one-time switch to prices per chain (ADR 0012 D15, src/migrateService.ts): the plan for the banner, and the run on the user's tap. */
