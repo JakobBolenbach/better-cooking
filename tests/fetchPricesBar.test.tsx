@@ -119,7 +119,7 @@ describe("the Fetch prices bar", () => {
       });
     }
   });
-  it("names a store whose market is not in the list and points to Find stores", () => {
+  it("names a store whose market is not in the list and points to the Market line", () => {
     const stores =
       "# Stores\n\n## Penny\n- Chain: penny\n- Market: 555555 · Penny, Weg 9, 50667 Köln\n- Region: 12A-03-45\n";
     const note = formatCatalog(
@@ -140,7 +140,7 @@ describe("the Fetch prices bar", () => {
     );
     mount(api(), stores, { penny: note });
     expect(g.root.textContent).toContain(
-      "Penny: market not in the chain's list any more. Remove the store on Stores & prices and add a market with “Find stores”",
+      "Penny: market not in the chain's list any more. Remove the store on Stores & prices and write another market in a new “- Market:” line of the Stores note",
     );
     expect(g.root.querySelector(".rz-holen-alt")).toBeNull();
     expect(g.root.textContent).not.toContain("out of date");
@@ -223,7 +223,7 @@ describe("the Fetch prices bar", () => {
   });
   it("says so on the Stores page when no store has a chain, and shows nothing without the hint", () => {
     mount(api(), "# Stores\n\n## Lidl\n");
-    expect(g.root.textContent).toContain("Enter your place under “Where do you shop?”");
+    expect(g.root.textContent).toContain("Better Cooking fetches prices for stores with a chain");
     void act(() => render(h(FetchPricesBar, { api: api().api, stores: "# Stores\n\n## Lidl\n" }), g.root));
     expect(g.root.textContent).toBe("");
   });

@@ -5,7 +5,7 @@ import { act } from "preact/test-utils";
 import { h, render } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { StoresPage } from "../src/ui/storesPage";
-import { useStoresUi } from "../src/ui/storesUi";
+import { useStoresUi, type StoresResult } from "../src/ui/storesUi";
 import { editStoresNote, type StoresEdit } from "../src/storesEdit";
 import { IDLE, type PricesApi } from "../src/fetchProgress";
 import type { NearApi } from "../src/nearApi";
@@ -39,6 +39,10 @@ let text = "";
 let confirmed = false;
 let fetching = false;
 let geocodeAnswer: GeocodeResult = FOUND;
+/** When set, the next edits answer this and write nothing (the note changed under the tap). */
+let editAnswer: StoresResult | undefined;
+/** When set, the search answers this and writes nothing. */
+let searchAnswer: RadiusResult | undefined;
 /** The plan page's hint asked to start at the place field. */
 let startAtField = false;
 const calls = { geocode: [] as string[], search: [] as unknown[], setPlace: [] as PlaceChange[], tiles: 0 };
@@ -51,6 +55,7 @@ const api: NearApi = {
   },
   search: (req) => {
     calls.search.push(req);
+    if (searchAnswer) return Promise.resolve(searchAnswer);
     const merged = mergeStopsText(
       text,
       {
@@ -143,6 +148,7 @@ function Page() {
     ...(fetching ? { prices } : {}),
     onEdit: (e: StoresEdit) => {
       edits.push(e);
+      if (editAnswer) return Promise.resolve(editAnswer);
       const r = editStoresNote(text, e, "en");
       if (r.reason === "written") {
         text = r.text;
@@ -183,6 +189,8 @@ afterEach(() => {
   confirmed = false;
   fetching = false;
   geocodeAnswer = FOUND;
+  editAnswer = undefined;
+  searchAnswer = undefined;
   startAtField = false;
   calls.geocode.length = calls.search.length = calls.setPlace.length = 0;
   calls.tiles = 0;
@@ -287,6 +295,21 @@ describe("search", () => {
     ]);
     expect(g.root.querySelector("[data-near-notice]")).toBeNull();
   });
+  it("names the servers the search asks, not those of the price fetch", async () => {
+    await mount(PLACE);
+    for (const n of ["Aldi Nord", "Aldi Süd", "Globus", "Fristo", "Lidl", "Penny"])
+      await act(() =>
+        [...g.root.querySelectorAll<HTMLInputElement>('.rz-near input[type="checkbox"]')]
+          .find((i) => i.parentElement?.textContent?.trim() === n)!
+          .click(),
+      );
+    await click("[data-near-search]");
+    const hosts = g.root.querySelector("[data-near-notice]")!.textContent;
+    for (const h of ["filiale.kaufland.de", "www.penny.de", "www.aldi-nord.de", "www.fristo.de"])
+      expect(hosts).toContain(h);
+    for (const h of ["photon.komoot.io", "overpass-api.de", "leaflets.schwarz", "aldi-sued.de"])
+      expect(hosts).not.toContain(h);
+  });
   it("does not show the notice again once it was confirmed", async () => {
     confirmed = true;
     await mount(PLACE);
@@ -332,6 +355,78 @@ describe("search", () => {
     expect(edits).toEqual([{ kind: "addChainStop", chain: "globus" }]);
     expect(text).toContain("| Globus | Globus |");
     expect(g.root.querySelector('[data-chain="globus"]')?.textContent).toContain("added, not on the route");
+  });
+});
+
+describe("OpenStreetMap credit", () => {
+  const OSM_ROWS = (chain: string) =>
+    `${PLACE}\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| ${chain} | ${chain} Near | Weg 1 | 50.95000, 6.97000 | ${chain === "Globus" ? "ktr/koeln-test" : "77"} | auto |\n`;
+  it("stands under the hits of the place lookup", async () => {
+    await mount("# Stores\n");
+    await lookup("50667");
+    expect(g.root.querySelector(".rz-near-treffer")!.textContent).toContain("© OpenStreetMap contributors");
+  });
+  it("stands under the stops that come from OpenStreetMap data (Aldi Süd, Globus pins), not under others", async () => {
+    await mount(OSM_ROWS("Aldi Süd"));
+    expect(g.root.querySelector("[data-near-stops]")!.textContent).toContain("© OpenStreetMap contributors");
+    await act(() => render(null, g.root));
+    await mount(OSM_ROWS("Globus"));
+    expect(g.root.querySelector("[data-near-stops]")!.textContent).toContain("© OpenStreetMap contributors");
+    await act(() => render(null, g.root));
+    await mount(OSM_ROWS("Penny"));
+    expect(g.root.querySelector("[data-near-stops]")!.textContent).not.toContain("© OpenStreetMap contributors");
+  });
+});
+
+describe("edits that do not write", () => {
+  const AUTO_ROW = `${PLACE}\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Penny | Penny Near | Weg 1 | 50.95000, 6.97000 | 1111 | auto |\n| Aldi Süd | Aldi Süd | | | | auto |\n`;
+  const FAILED_SUED = {
+    status: "done",
+    reports: [report({ id: "aldi-sued", name: "Aldi Süd", status: "failed", reason: "error", inRadius: 0, kept: 0 })],
+    requests: 1,
+    bytes: 1,
+  } as RadiusResult;
+  it("sets a chain row that is there but not yes to yes, instead of a dead button", async () => {
+    confirmed = true;
+    await mount(AUTO_ROW);
+    searchAnswer = FAILED_SUED;
+    await click("[data-near-search]");
+    await click('[data-add-anyway="aldi-sued"]');
+    expect(edits).toEqual([expect.objectContaining({ kind: "stopUse", use: "yes" })]);
+    expect(text).toContain("| Aldi Süd | Aldi Süd | | | | yes |");
+    expect(g.root.querySelector('[data-chain="aldi-sued"]')?.textContent).toContain("added, not on the route");
+  });
+  it("says so when the note changed between reading and the tap, and writes nothing", async () => {
+    await mount(AUTO_ROW);
+    editAnswer = "notFound";
+    await act(async () => {
+      g.root.querySelector<HTMLElement>('[data-use="no"]')!.click();
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(g.root.querySelector("[data-near-edit-said]")!.textContent).toContain("The note changed in the meantime");
+    editAnswer = "written";
+    await act(async () => {
+      g.root.querySelector<HTMLElement>('[data-use="no"]')!.click();
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(g.root.querySelector("[data-near-edit-said]")).toBeNull();
+  });
+  it("says so when the write failed", async () => {
+    await mount(AUTO_ROW);
+    editAnswer = "failed";
+    await act(async () => {
+      g.root.querySelector<HTMLElement>('[data-use="no"]')!.click();
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(g.root.querySelector("[data-near-edit-said]")!.textContent).toContain("could not be written");
+  });
+  it("keeps the focus on the button that was tapped while the write is on", async () => {
+    await mount(AUTO_ROW);
+    const btn = g.root.querySelector<HTMLButtonElement>('[data-use="yes"]')!;
+    btn.focus();
+    await click('[data-use="yes"]');
+    expect(document.activeElement).toBe(btn);
+    expect(btn.disabled).toBe(false);
   });
 });
 

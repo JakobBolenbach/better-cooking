@@ -4905,8 +4905,18 @@ settings:
   gap: 8px;
 }
 .rz-near-nutzen .rz-segment button {
-  min-height: 36px;
+  min-height: 44px;
   min-width: 44px;
+}
+/* The chosen one is told apart by more than a lighter background (3:1 against the track, also in the dark theme). */
+.rz-root .rz-near-nutzen .rz-segment button.an {
+  --rz-bg: var(--k-tinte);
+  color: var(--k-grund);
+}
+.rz-root .rz-near-nutzen .rz-segment button[aria-disabled="true"],
+.rz-root .rz-near-stops .rz-knopf[aria-disabled="true"] {
+  cursor: default;
+  opacity: 0.6;
 }
 .rz-near-alt {
   font-size: 13px;

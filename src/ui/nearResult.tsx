@@ -45,7 +45,7 @@ function Report(p: { r: ChainReport; groups: readonly StopGroup[]; busy: boolean
           <button
             type="button"
             class="rz-knopf rz-knopf-klein"
-            disabled={p.busy}
+            aria-disabled={p.busy}
             aria-label={tr("nearAddAnywayLabel", { chain: r.name })}
             data-add-anyway={r.id}
             onClick={() => p.onAdd(r.id)}

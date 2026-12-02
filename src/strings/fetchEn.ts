@@ -84,14 +84,14 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
   fetchStale: "Offers of {from}–{until} · new week since {day}",
   fetchStaleNoWeek: "Offers are out of date",
   fetchNoFetchable:
-    "The stores with a chain still need a market (“Find stores”), or Better Cooking does not know the chain. Their prices come by hand.",
+    "The stores with a chain still need a market (the line “- Market:” in the Stores note, written by hand), or Better Cooking does not know the chain. Their prices come by hand.",
   fetchUnlistedFor:
-    "{stores}: market not in the chain's list any more. Remove the store on Stores & prices and add a market with “Find stores”. Removing also deletes the prices you wrote for it and its product choices",
+    "{stores}: market not in the chain's list any more. Remove the store on Stores & prices and write another market in a new “- Market:” line of the Stores note. Removing also deletes the prices you wrote for it and its product choices",
   fetchPausedFor: "Not fetched automatically for now (until the day in brackets): {stores}",
   fetchMissingFor: "No prices yet for {stores}",
   fetchDamagedFor: "The prices for {stores} are damaged, “Fetch prices” rewrites them.",
   fetchNoChain:
-    "Enter your place under “Where do you shop?” on Stores & prices and Better Cooking can fetch the prices.",
+    "Better Cooking fetches prices for stores with a chain. Add a store with a chain under Stores & prices (Aldi Nord needs no market; for the other chains the market is the “- Market:” line of the Stores note). Prices per chain from your place only are still to come.",
   fetchConfirmTitle: "Fetch prices from the web?",
   fetchConfirmIntro:
     'Better Cooking reads the public offer pages of your stores and writes the prices into your vault (folder "Prices"). This happens when you tap "Fetch prices", and, if you tick the box below, also when you open the shopping plan.',

@@ -13,6 +13,7 @@ import { idKey, onRoute, readStopsLines, type Stop, type StopUse } from "./stops
 import type { MergeResult } from "./stopsMerge";
 import { planStops } from "./stopsPlan";
 import type { MapStop } from "./ui/storeMapLayers";
+import type { EditReason } from "./storesEdit";
 
 /** A stop as the list shows it. `row` is set for a row of the stops table (its Use can be changed); a legacy store section has none. */
 export interface StopItem {
@@ -33,6 +34,8 @@ export interface StopItem {
   notOnRoute: boolean;
   /** The stop has coordinates, the place is known and the stop lies farther than the radius. */
   outside: boolean;
+  /** No coordinates and no id: what "Add chain anyway" writes, and what `addStop` calls a clash when it is there already. */
+  bare: boolean;
   row?: { raw: string; nth: number };
 }
 
@@ -61,6 +64,7 @@ const itemOf = (s: Stop, home: LatLng | undefined, radius: number, key: string, 
     ...(km !== undefined ? { km } : {}),
     notOnRoute: !on,
     outside: km !== undefined && km > radius,
+    bare: s.lat === undefined && s.lng === undefined && !s.id,
     ...(row ? { row } : {}),
   };
 };
@@ -135,6 +139,26 @@ export const itemByMapId = (groups: readonly StopGroup[], id: string): StopItem 
 /** Does the list already hold a stop of this chain that has no position (what "Add chain anyway" writes)? */
 export const hasChainRow = (groups: readonly StopGroup[], chainId: string): boolean =>
   groups.some((g) => g.chainId === chainId && g.items.some((i) => i.notOnRoute && i.use === "yes"));
+
+/**
+ * The row "Add chain anyway" works on: a row of the table of this chain without position and id (the one `addStop` would clash with). When it
+ * is not `yes` the tap sets it to `yes`; without it the tap adds the row.
+ */
+export const chainStopRow = (groups: readonly StopGroup[], chainId: string): StopItem | undefined =>
+  groups.find((g) => g.chainId === chainId)?.items.find((i) => i.row && i.bare);
+
+/** Do stops with a position from OpenStreetMap data show (Aldi Süd from Overpass, Globus pins from Photon)? Then the credit is due (ADR D3). */
+export const hasOsmStops = (groups: readonly StopGroup[]): boolean =>
+  groups.some((g) => OSM_CHAINS.has(g.chainId) && g.items.some((i) => i.mapId));
+const OSM_CHAINS = new Set(["aldi-sued", "globus"]);
+
+/** What to tell when an edit of the Stores note did not write: undefined for written or nothing to change. */
+export function editSays(result: EditReason | "failed"): Key | undefined {
+  if (result === "notFound") return "nearEditChanged";
+  if (result === "clash") return "nearAddClash";
+  if (result === "failed") return "nearEditFailed";
+  return undefined;
+}
 
 /** The counts of a merge for the line under the search: rows added, removed and kept (the rows that were there and stay). */
 export interface MergeLine {

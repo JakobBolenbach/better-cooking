@@ -7,7 +7,8 @@ export const nearEn: Record<keyof typeof nearDe, string> = {
   nearIntro:
     "Enter a postcode or town and a radius. Better Cooking then looks for the stores nearby and takes them as stops for your shopping trip. Prices are per chain.",
   nearPlaceLabel: "Postcode or town",
-  nearPlaceHint: "For example 50667 Köln. Only the place, accurate to about 1 km, is saved, never a street.",
+  nearPlaceHint:
+    "For example 50667 Köln. “Look up place” sends your text and your IP address to Photon (komoot, OpenStreetMap data). Only the place, accurate to about 1 km, is saved, never a street.",
   nearLookup: "Look up place",
   nearLookingUp: "Looking up the place …",
   nearPick: "Pick your place:",
@@ -38,7 +39,7 @@ export const nearEn: Record<keyof typeof nearDe, string> = {
   nearFetching: "Prices are being fetched. You can search afterwards.",
   nearNoticeTitle: "Before the first search",
   nearNoticeIntro:
-    "The search loads the store lists of the ticked chains and works out on your device which ones lie within your radius. It starts only when you tap “Search stores nearby”.",
+    "The search loads the store lists of the ticked chains. For Kaufland, Lidl and Globus it also reads the lists of Penny, Aldi Nord and Fristo as a town index, even if you did not tick those. Your device works out which stores lie within your radius. It starts only when you tap “Search stores nearby”.",
   nearNoticeHosts: "These servers are asked:",
   nearNoticeSent:
     "Your place is not sent to the chains, but the requests that follow depend on it: Kaufland can see which files of towns near you are read, Lidl the names of up to three towns. Photon gets the addresses of the Globus stores in the radius, Overpass (for Aldi Süd) your place to 2 decimals and the radius, both with your IP address.",
@@ -79,7 +80,11 @@ export const nearEn: Record<keyof typeof nearDe, string> = {
   nearAddAnyway: "Add chain anyway",
   nearAddAnywayLabel: "Add {chain} anyway",
   nearAddedAnyway: "✓ added, not on the route",
-  nearAddClash: "This chain is in the list already.",
+  nearAddClash: "This chain is in the list already, nothing was written.",
+  nearAddedDone: "{chain} added, not on the route.",
+  nearEditChanged:
+    "The note changed in the meantime, so nothing was written. The list shows the current note now; please tap again.",
+  nearEditFailed: "The note could not be written. Check whether it is read-only and try again.",
   nearStopsTitle: "Stores for your route",
   nearStopsEmpty: "No stores yet. Search nearby above or add a chain.",
   nearStopsInvalid: "{n} rows of the stores table cannot be read and are not used. You find them in the note.",
@@ -93,7 +98,7 @@ export const nearEn: Record<keyof typeof nearDe, string> = {
   nearUseLabel: "{name}: use",
   nearUseHelp: "yes: always, no: never, auto: the shopping plan decides.",
   nearLegacy: "from the Stores note (store section)",
-  nearOsmCredit: "Aldi Süd stores: © OpenStreetMap contributors",
+  nearOsmCredit: "Places and positions: © OpenStreetMap contributors",
   nearMapClose: "Close map",
   nearMapRouteHint: "A tap on a pin switches “use” between yes and no. The route runs over the stores set to “yes”.",
   nearNeeded:

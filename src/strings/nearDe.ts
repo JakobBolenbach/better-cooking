@@ -5,7 +5,8 @@ export const nearDe = {
   nearIntro:
     "Gib eine PLZ oder einen Ort und einen Umkreis an. Better Cooking sucht dann die Läden in der Nähe und nimmt sie als Stationen für deinen Einkauf. Die Preise gelten je Kette.",
   nearPlaceLabel: "PLZ oder Ort",
-  nearPlaceHint: "Zum Beispiel 50667 Köln. Gespeichert wird nur der Ort auf etwa 1 km genau, nie eine Straße.",
+  nearPlaceHint:
+    "Zum Beispiel 50667 Köln. „Ort suchen“ schickt deinen Text und deine IP-Adresse an Photon (komoot, OpenStreetMap-Daten). Gespeichert wird nur der Ort auf etwa 1 km genau, nie eine Straße.",
   nearLookup: "Ort suchen",
   nearLookingUp: "Suche den Ort …",
   nearPick: "Wähle deinen Ort:",
@@ -36,7 +37,7 @@ export const nearDe = {
   nearFetching: "Preise werden gerade geholt. Danach kannst du suchen.",
   nearNoticeTitle: "Vor der ersten Suche",
   nearNoticeIntro:
-    "Die Suche lädt die Filiallisten der angekreuzten Ketten und rechnet auf deinem Gerät, welche in deinem Umkreis liegen. Sie startet nur, wenn du auf „Läden in der Nähe suchen“ tippst.",
+    "Die Suche lädt die Filiallisten der angekreuzten Ketten. Für Kaufland, Lidl und Globus liest sie außerdem die Listen von Penny, Aldi Nord und Fristo als Ortsindex, auch wenn du diese nicht angekreuzt hast. Welche Läden in deinem Umkreis liegen, rechnet dein Gerät. Sie startet nur, wenn du auf „Läden in der Nähe suchen“ tippst.",
   nearNoticeHosts: "Diese Server werden gefragt:",
   nearNoticeSent:
     "Dein Ort geht nicht an die Ketten, aber die folgenden Abrufe hängen von ihm ab: Kaufland sieht, welche Dateien von Orten in deiner Nähe gelesen werden, Lidl die Namen von bis zu drei Orten. Photon bekommt die Adressen der Globus-Märkte im Umkreis, Overpass (für Aldi Süd) deinen Ort auf 2 Dezimalen und den Umkreis, beide mit deiner IP-Adresse.",
@@ -77,7 +78,12 @@ export const nearDe = {
   nearAddAnyway: "Kette trotzdem hinzufügen",
   nearAddAnywayLabel: "{chain} trotzdem hinzufügen",
   nearAddedAnyway: "✓ eingetragen, nicht auf der Route",
-  nearAddClash: "Diese Kette steht schon in der Liste.",
+  nearAddClash: "Diese Kette steht schon in der Liste, es wurde nichts geschrieben.",
+  nearAddedDone: "{chain} eingetragen, nicht auf der Route.",
+  nearEditChanged:
+    "Die Notiz hat sich inzwischen geändert, deshalb wurde nichts geschrieben. Die Liste zeigt jetzt den aktuellen Stand, tippe bitte noch einmal.",
+  nearEditFailed:
+    "Die Notiz konnte nicht geschrieben werden. Prüfe, ob sie schreibgeschützt ist, und versuche es noch einmal.",
   nearStopsTitle: "Läden für deine Route",
   nearStopsEmpty: "Noch keine Läden. Such oben in der Nähe oder füge eine Kette hinzu.",
   nearStopsInvalid:
@@ -92,7 +98,7 @@ export const nearDe = {
   nearUseLabel: "{name}: nutzen",
   nearUseHelp: "ja: immer, nein: nie, auto: der Einkaufsplan entscheidet.",
   nearLegacy: "aus der Läden-Notiz (Laden-Abschnitt)",
-  nearOsmCredit: "Aldi-Süd-Läden: © OpenStreetMap contributors",
+  nearOsmCredit: "Orte und Positionen: © OpenStreetMap contributors",
   nearMapClose: "Karte schließen",
   nearMapRouteHint:
     "Ein Tipp auf eine Nadel schaltet „nutzen“ zwischen ja und nein um. Die Route führt über die Läden mit „ja“.",

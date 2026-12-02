@@ -7,6 +7,7 @@ import { useEffect, useRef } from "preact/hooks";
 import { CHAINS } from "../chains";
 import { radiusLabel } from "../geoRoute";
 import { tr } from "../i18n";
+import { searchHosts } from "../nearHosts";
 import { failKey, whyKey } from "../nearView";
 import { NOT_SEARCHABLE } from "../radiusSearch";
 import { RADII, type Place } from "../storesPlace";
@@ -32,6 +33,7 @@ function Candidates(p: { near: Near }) {
           </li>
         ))}
       </ul>
+      <p class="rz-leise">{tr("nearOsmCredit")}</p>
     </div>
   );
 }
@@ -100,11 +102,7 @@ function Notice(p: { near: Near }) {
     yes.current?.scrollIntoView({ block: "center" });
     yes.current?.focus({ preventScroll: true });
   }, []);
-  const hosts = [
-    ...CHAINS.filter((c) => p.near.ticked.includes(c.id)).map((c) => ({ name: c.name, hosts: c.hosts.join(", ") })),
-    { name: "Photon", hosts: "photon.komoot.io" },
-    { name: "Overpass", hosts: "overpass-api.de" },
-  ];
+  const hosts = searchHosts(p.near.ticked);
   return (
     <section class="rz-holen rz-holen-frage" role="group" aria-labelledby="rz-near-notiz-t" data-near-notice>
       <h3 id="rz-near-notiz-t" class="rz-setup-unter">
@@ -116,7 +114,7 @@ function Notice(p: { near: Near }) {
         {hosts.map((h) => (
           <li key={h.name}>
             <span>{h.name}</span>
-            <span class="rz-leise">{h.hosts}</span>
+            <span class="rz-leise">{h.hosts.join(", ")}</span>
           </li>
         ))}
       </ul>

@@ -7,19 +7,18 @@ import type { LatLng } from "../geo";
 import { language, tr, type Key } from "../i18n";
 import type { NearApi } from "../nearApi";
 import {
+  hasOsmStops,
   invalidStopCount,
   itemByMapId,
   mapStops,
   routeIds,
-  stopGroups,
   toggledUse,
   type StopGroup,
   type StopItem,
 } from "../nearView";
-import type { StoresEdit } from "../storesEdit";
 import type { StopUse } from "../stops";
 import { StoreMap } from "./storeMap";
-import type { StoresResult } from "./storesUi";
+import type { NearEdit } from "./useNearEdit";
 
 const USE_KEY = { yes: "nearUseYes", auto: "nearUseAuto", no: "nearUseNo" } as const satisfies Record<StopUse, Key>;
 const USES: StopUse[] = ["yes", "auto", "no"];
@@ -39,7 +38,7 @@ function UseToggle(p: { item: StopItem; busy: boolean; onUse: (it: StopItem, use
             role="radio"
             aria-checked={item.use === use}
             class={item.use === use ? "an" : ""}
-            disabled={p.busy}
+            aria-disabled={p.busy}
             data-use={use}
             onClick={() => item.use !== use && p.onUse(item, use)}
           >
@@ -119,31 +118,28 @@ function MapGate(p: {
 export function NearStops(p: {
   api: NearApi;
   text: string;
+  /** The stops of the note, grouped once by the section. */
+  groups: readonly StopGroup[];
   home?: LatLng;
   radius: number;
-  onEdit: (edit: StoresEdit) => Promise<StoresResult>;
-  /** Said to screen readers after a change (the page's live region). */
-  announce: (text: string) => void;
+  /** The edits of the page: one at a time, what did not write is said. */
+  edit: NearEdit;
 }) {
-  const groups = useMemo(() => stopGroups(p.text, p.home, p.radius), [p.text, p.home, p.radius]);
+  const { groups, edit } = p;
   const invalid = useMemo(() => invalidStopCount(p.text), [p.text]);
-  const [busy, setBusy] = useState(false);
-  const write = async (it: StopItem, use: StopUse) => {
-    if (!it.row || busy) return;
-    setBusy(true);
-    try {
-      const r = await p.onEdit({ kind: "stopUse", raw: it.row.raw, nth: it.row.nth, use });
-      if (r === "written") p.announce(`${it.name}: ${tr("nearUse")} ${tr(USE_KEY[use])}`);
-    } finally {
-      setBusy(false);
-    }
+  const write = (it: StopItem, use: StopUse) => {
+    if (!it.row) return;
+    void edit.run(
+      { kind: "stopUse", raw: it.row.raw, nth: it.row.nth, use },
+      `${it.name}: ${tr("nearUse")} ${tr(USE_KEY[use])}`,
+    );
   };
   const onMap = (id: string) => {
     const it = itemByMapId(groups, id);
-    if (it) void write(it, toggledUse(it.use));
+    if (it) write(it, toggledUse(it.use));
   };
   const onMapStops = groups.some((g) => g.items.some((i) => i.mapId));
-  const osm = groups.some((g) => g.chainId === "aldi-sued" && g.items.some((i) => i.mapId));
+  const osm = hasOsmStops(groups);
   return (
     <section class="rz-near-stops" aria-labelledby="rz-near-stops-t" data-near-stops>
       <h2 id="rz-near-stops-t" class="rz-setup-unter">
@@ -160,7 +156,7 @@ export function NearStops(p: {
           <h3 class="rz-near-unter">{g.chain}</h3>
           <ul class="rz-near-liste">
             {g.items.map((it) => (
-              <StopRow key={it.key} item={it} busy={busy} onUse={(i, u) => void write(i, u)} />
+              <StopRow key={it.key} item={it} busy={edit.busy} onUse={write} />
             ))}
           </ul>
         </section>

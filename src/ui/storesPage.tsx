@@ -81,7 +81,7 @@ export function StoresPage(p: {
   const edits = useStoresEdits({ ui, onEdit: p.onEdit, root });
   const forms = formsFor({ note, ui, edits });
   const [nearSaid, setNearSaid] = useState("");
-  // With "Where do you shop?" on the page the block says what is needed; the bar does not say it a second time.
+  const [searching, setSearching] = useState(false);
   // The note moved on while the form was open: the form is pointed at the note as it is now, with what was typed.
   useEffect(() => {
     if (ui.moved && ui.draft) {
@@ -118,7 +118,10 @@ export function StoresPage(p: {
       <div class="rz-sr" role="status" aria-live="polite" aria-atomic="true">
         {nearSaid}
       </div>
-      {p.prices && <FetchPricesBar api={p.prices} stores={p.text} catalogs={p.catalogs} hint={!p.near} />}
+      {/* With "Where do you shop?" on the page the block says what is needed; the bar does not say it a second time. */}
+      {p.prices && (
+        <FetchPricesBar api={p.prices} stores={p.text} catalogs={p.catalogs} hint={!p.near} locked={searching} />
+      )}
       {p.near && (
         <NearSection
           api={p.near}
@@ -128,6 +131,7 @@ export function StoresPage(p: {
           focus={ui.nearFocus}
           onFocused={() => ui.setNearFocus(false)}
           announce={setNearSaid}
+          onSearching={setSearching}
         />
       )}
       <StoresSection note={note} ui={ui} form={forms.store} onOpen={openStore} />

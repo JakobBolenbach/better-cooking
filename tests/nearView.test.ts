@@ -2,7 +2,10 @@
 import { describe, expect, it } from "vitest";
 import {
   canAddAnyway,
+  chainStopRow,
+  editSays,
   hasChainRow,
+  hasOsmStops,
   invalidStopCount,
   itemByMapId,
   mapStops,
@@ -170,5 +173,30 @@ describe("mergeLine", () => {
       written: [],
     } as unknown as MergeResult;
     expect(mergeLine(result)).toEqual({ added: 1, removed: 1, kept: 2, filled: 1, outside: 0, failed: ["Globus"] });
+  });
+});
+
+describe("rows without position, OpenStreetMap stops and edit results", () => {
+  const groups = stopGroups(
+    `## Branches\n\n${HEAD}| Aldi Nord | Aldi Nord | | | | auto |\n| Penny | Penny Near | Weg 1 | 50.95000, 6.97000 | 1111 | yes |\n`,
+    HOME,
+    15,
+  );
+  it("finds the row Add chain anyway works on, whatever its Use", () => {
+    expect(chainStopRow(groups, "aldi-nord")?.use).toBe("auto");
+    expect(chainStopRow(groups, "penny")).toBeUndefined();
+    expect(chainStopRow(groups, "lidl")).toBeUndefined();
+  });
+  it("tells OpenStreetMap stops from others", () => {
+    expect(hasOsmStops(groups)).toBe(false);
+    const sued = stopGroups(`## Branches\n\n${HEAD}| Aldi Süd | A | W 1 | 50.95000, 6.97000 | 5 | auto |\n`, HOME, 15);
+    expect(hasOsmStops(sued)).toBe(true);
+  });
+  it("says something for every edit that did not write, and nothing for the others", () => {
+    expect(editSays("notFound")).toBe("nearEditChanged");
+    expect(editSays("failed")).toBe("nearEditFailed");
+    expect(editSays("clash")).toBe("nearAddClash");
+    expect(editSays("written")).toBeUndefined();
+    expect(editSays("noop")).toBeUndefined();
   });
 });
