@@ -14,7 +14,7 @@ const URL1 = "https://assets.leaflets.schwarz/leaflets/pdfs/a/x.pdf";
 const bin = (bytes: number, status = 200): BinaryResponse => ({
   status,
   headers: { "content-type": "application/pdf" },
-  data: new TextEncoder().encode("%PDF-1.7 test".padEnd(Math.min(bytes, 64), " ")).buffer as ArrayBuffer,
+  data: new TextEncoder().encode("%PDF-1.7 test".padEnd(Math.min(bytes, 64), " ")).buffer,
   bytes,
 });
 const page = (
@@ -22,7 +22,7 @@ const page = (
   status = 200,
   headers: Record<string, string> = { "content-type": "text/html" },
 ): BinaryResponse => {
-  const data = new TextEncoder().encode(text).buffer as ArrayBuffer;
+  const data = new TextEncoder().encode(text).buffer;
   return { status, headers, data, bytes: data.byteLength };
 };
 

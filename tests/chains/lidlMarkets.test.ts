@@ -38,7 +38,9 @@ describe("decodePayload", () => {
 
 describe("stores of a payload", () => {
   it("reads own stores with coordinates and nearby ones without, each once, the entry with coordinates wins", () => {
-    const stores = storesOfPayload(decodePayload(townPayload([MUSTERSTADT[0], MUSTERSTADT[1]], [MUSTERSTADT[1], NEARBY[0]])));
+    const stores = storesOfPayload(
+      decodePayload(townPayload([MUSTERSTADT[0], MUSTERSTADT[1]], [MUSTERSTADT[1], NEARBY[0]])),
+    );
     expect(stores.map((s) => s.id)).toEqual(["DE90001", "DE90002", "DE90003"]);
     expect(stores[0]).toEqual({
       chain: "lidl",
@@ -96,7 +98,10 @@ describe("sitemap, town page, candidates", () => {
     expect(buildOf("_payload.json?_b=../x")).toBeUndefined();
   });
   it("puts the typed town's own slug first, then towns that start with it, at most three", () => {
-    expect(townCandidates(["musterstadt-nord", "musterstadt", "koeln"], "Musterstadt")).toEqual(["musterstadt", "musterstadt-nord"]);
+    expect(townCandidates(["musterstadt-nord", "musterstadt", "koeln"], "Musterstadt")).toEqual([
+      "musterstadt",
+      "musterstadt-nord",
+    ]);
     expect(townCandidates(["koeln", "musterstadt"], "Köln")).toEqual(["koeln"]);
     expect(townCandidates(["bad-1", "bad-2", "bad-3", "bad-4", "bad-5"], "Bad").length).toBe(3);
     expect(townCandidates(["koeln"], "Hamburg")).toEqual([]);
@@ -138,9 +143,13 @@ describe("findLidlMarkets", () => {
       findLidlMarkets({ town: "Musterstadt" }, fakeGet({ "/s/de-DE/filialen/sitemap.xml": "<urlset/>" }, ORIGIN).get),
     ).rejects.toBeInstanceOf(PageChanged);
     const bad = { ...table(), [payloadPath("musterstadt", "bid_a")]: flatten({ nothing: 1 }) };
-    await expect(findLidlMarkets({ town: "Musterstadt" }, fakeGet(bad, ORIGIN).get)).rejects.toBeInstanceOf(PageChanged);
+    await expect(findLidlMarkets({ town: "Musterstadt" }, fakeGet(bad, ORIGIN).get)).rejects.toBeInstanceOf(
+      PageChanged,
+    );
     const nobuild = { ...table(), [townPath("musterstadt")]: "<html>no data</html>" };
-    await expect(findLidlMarkets({ town: "Musterstadt" }, fakeGet(nobuild, ORIGIN).get)).rejects.toBeInstanceOf(PageChanged);
+    await expect(findLidlMarkets({ town: "Musterstadt" }, fakeGet(nobuild, ORIGIN).get)).rejects.toBeInstanceOf(
+      PageChanged,
+    );
   });
   it("ends with the stores read so far on a cancel, and passes a refusal on", async () => {
     const cancelled = { ...table(), [townPath("musterstadt-nord")]: new FetchFailure("cancelled", "c") };

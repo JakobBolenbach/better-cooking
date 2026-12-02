@@ -330,7 +330,7 @@ export function createPriceGet(
       try {
         checkAddress(address, config.hosts);
       } catch (e) {
-        return Promise.reject(e);
+        return Promise.reject(e instanceof Error ? e : new FetchFailure("refused", "address not allowed", address));
       }
       if (files >= 1) return Promise.reject(new FetchFailure("limit", "one big file per run", address));
       files++;

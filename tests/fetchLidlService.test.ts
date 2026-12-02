@@ -132,7 +132,8 @@ function setup(
     ...opts.host,
   });
   fetcher.subscribe(() => {
-    for (const s of fetcher.state().stores) if (s.name === "Lidl Musterstadt") states.push({ step: s.step, since: s.since });
+    for (const s of fetcher.state().stores)
+      if (s.name === "Lidl Musterstadt") states.push({ step: s.step, since: s.since });
   });
   return { ...v, fetcher, asked, downloads, reads, calls, states };
 }

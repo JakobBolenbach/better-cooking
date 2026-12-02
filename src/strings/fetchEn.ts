@@ -38,9 +38,9 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
   fetchLargeButton: "Fetch the Lidl flyer (about {mb} MB)",
   fetchLargeTitle: "Download the Lidl flyer?",
   fetchLargeText:
-    "The flyer is a PDF of about {mb} MB. Better Cooking downloads it, reads the offers and throws the file away at once; it is not stored anywhere. It is downloaded only once per week and region. On mobile data this can use a lot of data.",
+    "The flyer is a PDF of about {mb} MB. Better Cooking downloads it, reads the offers and throws the file away at once; it is not stored anywhere. It is downloaded only once per week and region, unless you fetch again. Best on Wi-Fi: on mobile data this can use a lot of data, and Cancel only stops the waiting, the transfer may finish in the background.",
   fetchLargeSent:
-    "Only the address of the pages is sent, with no cookies and nothing about you. Lidl hides the download button in its flyer viewer; the address of the file is public all the same.",
+    "Only the addresses of the pages are sent, with the flyer id and the offer region of your store (derived from its town), no cookies and nothing else about you. Lidl hides the download button in its flyer viewer; the address of the file is public all the same.",
   fetchLargeYes: "Yes, download the flyer",
   fetchSummaryTitle: "Last fetch",
   fetchNone: "No prices fetched yet. One tap fetches offers and regular prices for your stores.",
