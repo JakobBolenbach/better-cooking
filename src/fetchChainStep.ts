@@ -17,7 +17,12 @@ import { chainGet, runChain } from "./fetchChainRun";
 import { ledgerOver } from "./largeBudget";
 import { todayIso } from "./parse";
 import type { CatalogWrite } from "./priceCatalogService";
-import { AUTO_REGULAR_BUDGET_BYTES, type PriceGet } from "./priceFetch";
+import {
+  AUTO_REFERENCE_BUDGET_BYTES,
+  AUTO_REGULAR_BUDGET_BYTES,
+  REFERENCE_BUDGET_BYTES,
+  type PriceGet,
+} from "./priceFetch";
 import type { RequestGate } from "./requestGate";
 
 /** What a chain's step needs from the service. */
@@ -79,6 +84,12 @@ function notReady(target: ChainTarget, note: string, ctx: RunContext): RunEntry 
   return undefined;
 }
 
+/** The byte budget of the regular prices: the reference target has its own, smaller one (ADR 0012 D9), the others 4 MB automatically and 12 MB on the button. */
+function regularBudgetOf(target: ChainTarget, ctx: RunContext): number | undefined {
+  if (target.reference) return ctx.auto ? AUTO_REFERENCE_BUDGET_BYTES : REFERENCE_BUDGET_BYTES;
+  return ctx.auto ? AUTO_REGULAR_BUDGET_BYTES : undefined;
+}
+
 /** One chain: the line for the summary. A failure of any part of it is that chain's line, never the run's end. */
 export async function fetchChain(d: StepDeps, target: ChainTarget, note: string, ctx: RunContext): Promise<RunEntry> {
   const refused = notReady(target, note, ctx);
@@ -89,9 +100,15 @@ export async function fetchChain(d: StepDeps, target: ChainTarget, note: string,
   const stamp = stampOf(now);
   try {
     const get = getOf(d, chain, ctx.gets);
-    const options = { force: ctx.force, choices: ctx.choices, store: target.name };
+    const options = {
+      force: ctx.force,
+      choices: ctx.choices,
+      store: target.name,
+      ...(target.reference ? { regularOnly: true } : {}),
+    };
+    const wanted = target.reference ? ctx.referenceWanted : ctx.wanted;
     let market = target.market;
-    let plan = planStore(chain, currentCatalog(note, chain, market), ctx.wanted, today, options);
+    let plan = planStore(chain, currentCatalog(note, chain, market), wanted, today, options);
     // What the note says about the chain's document; a forced fetch ("fetch again") passes nothing, so the document is read anew.
     const here = currentCatalog(note, chain, market);
     const known: KnownDocument = ctx.force
@@ -113,7 +130,7 @@ export async function fetchChain(d: StepDeps, target: ChainTarget, note: string,
         ...(step.unlisted.length ? { unlisted: step.unlisted } : {}),
         ...(step.listed.length ? { listed: step.listed } : {}),
       };
-      plan = planStore(chain, currentCatalog(note, chain, market), ctx.wanted, today, options);
+      plan = planStore(chain, currentCatalog(note, chain, market), wanted, today, options);
     }
     if (!plan.offers && plan.wanted.length === 0) {
       return { name: target.name, outcome: { status: "ok", products: [], urls: [] }, offers: 0, regular: 0 };
@@ -121,13 +138,17 @@ export async function fetchChain(d: StepDeps, target: ChainTarget, note: string,
     const run = await runChain(chain, market, plan, get, {
       today,
       stamp,
-      ...(ctx.auto ? { regularBudget: AUTO_REGULAR_BUDGET_BYTES } : {}),
+      ...(regularBudgetOf(target, ctx) !== undefined ? { regularBudget: regularBudgetOf(target, ctx) } : {}),
       known,
       pdf: ctx.pdf,
       ...(chain.large ? { ledger: ledgerOver(d.host.largeTries, today) } : {}),
       onStep: (step) => d.step(target.id, step),
     });
-    return await commitChain(d, target, note, { ...run, ...seen });
+    return await commitChain(d, target, note, {
+      ...run,
+      ...seen,
+      ...(target.reference ? { reference: true as const } : {}),
+    });
   } catch {
     return { name: target.name, outcome: { status: "error", products: [], urls: [] }, offers: 0, regular: 0 };
   }

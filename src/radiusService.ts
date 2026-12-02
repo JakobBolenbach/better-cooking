@@ -14,9 +14,12 @@ import { geocodePlace, postcodeCentroid, type GeoCandidate } from "./geocode";
 import { createGeoGet } from "./geoGet";
 import { obsidianGeoTransport } from "./geoTransport";
 import type { Clock, PriceGet, Transport } from "./priceFetch";
+import type { LocalStore } from "./localStore";
 import { RadiusCache, RadiusReader } from "./radiusRead";
+import { recordSearch } from "./searchState";
 import { buildOutcome, failReason, roundedPlace, type ChainReport, type FailReason } from "./radiusSearch";
 import { RequestGate } from "./requestGate";
+import { todayIso } from "./parse";
 import { inGermany, type LatLng } from "./stopGeo";
 import type { EditReason } from "./noteEdit";
 import type { MergeResult } from "./stopsMerge";
@@ -62,6 +65,8 @@ export interface RadiusHost {
   geoTransport?: Transport;
   /** Test seam: the clock of the pause per host. */
   clock?: Clock;
+  /** Where the answer per chain is kept for the planner (src/searchState.ts): this device, not synchronised. Unset: not kept. */
+  searchState?: LocalStore;
 }
 
 export class RadiusSearcher {
@@ -113,6 +118,17 @@ export class RadiusSearcher {
     return { status: "failed", candidates: [], reason };
   }
 
+  /** Keeps what each chain's search answered, for rule (3) of the planner; a store that cannot be written changes nothing. */
+  private remember(home: LatLng, radius: number, reports: ChainReport[]): void {
+    const store = this.host.searchState;
+    if (!store) return;
+    try {
+      store.save(recordSearch(store.load(), home, radius, reports, todayIso()));
+    } catch {
+      /* nothing is kept: the plan then has no answer for these chains (a chain with no stop is none, Aldi Süd stays a candidate) */
+    }
+  }
+
   /** The radius search. The result lists every chain: found, none in the radius, failed with a reason, or not searchable. */
   async search(req: RadiusRequest, onStep: (asking: ChainId) => void = () => undefined): Promise<RadiusResult> {
     const empty = (status: RadiusResult["status"]): RadiusResult => ({ status, reports: [], requests: 0, bytes: 0 });
@@ -160,6 +176,7 @@ export class RadiusSearcher {
       const { requests, bytes } = stats();
       if (this.stopped || [...reads.values()].some((r) => r.error === "cancelled"))
         return { status: "cancelled", reports: outcome.reports, requests, bytes };
+      this.remember(home, req.radius, outcome.reports);
       if (!outcome.found.length && !outcome.searched.length)
         return { status: "done", reports: outcome.reports, requests, bytes };
       const merged = await this.host.stores.mergeSearch({

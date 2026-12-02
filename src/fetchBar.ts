@@ -10,6 +10,7 @@ import { largeStateOf } from "./fetchLarge";
 import { newWeekSince, offersFresh, pausedUntil } from "./fetchPlan";
 import { locale, type Lang } from "./i18n";
 import { isCatalogText, parseCatalog, type DayRange } from "./priceCatalog";
+import type { SearchState } from "./searchState";
 
 export interface BarModel {
   /** Chains in use that a run can fetch (a market where one is needed). */
@@ -79,8 +80,9 @@ export function barModel(
   catalogs: Record<string, string | undefined>,
   today: string,
   bodyToday = true,
+  searches: Readonly<Record<string, SearchState | undefined>> = {},
 ): BarModel {
-  const targets = chainTargets(storesText, headersOf(catalogs), today);
+  const targets = chainTargets(storesText, headersOf(catalogs), today, false, searches);
   const idle = idleChains(storesText, new Set(targets.map((t) => t.id)));
   const model: BarModel = {
     fetchable: 0,

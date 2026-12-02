@@ -3,6 +3,8 @@
 // this. No Obsidian import. Tests: tests/tileLoader.test.ts.
 
 export const MAX_CACHED_TILES = 150;
+/** A picture larger than this is not kept (a real tile is 1 to 60 KB); with the 150 tiles of the store it bounds the memory at about 50 MB. */
+export const MAX_TILE_BYTES = 256 * 1024;
 /** How long a tile without `max-age` and `Expires` is kept, in seconds (the tile usage policy asks for at least 7 days). */
 export const DEFAULT_MAX_AGE_S = 7 * 24 * 3600;
 /** After an "Access blocked" answer the maps do not ask for this long. */
@@ -15,16 +17,16 @@ export interface TileResponse {
   body: ArrayBuffer;
 }
 
-/** One tile kept in memory: the picture bytes, when they expire and what is needed to ask whether they are still good. */
+/** One tile kept in memory: the picture as a `data:image/png;base64,` address, when it expires and what is needed to ask whether it is still good. */
 export interface StoredTile {
-  blob: Blob;
+  dataUrl: string;
   expires: number;
   loadedAt: number;
   etag?: string;
   lastModified?: string;
 }
 
-/** The session cache of tile bytes and the block status: at most `maxTiles` tiles, the least recently used go first. Holds no blob addresses. */
+/** The session cache of tile pictures and the block status: at most `maxTiles` tiles, the least recently used go first. */
 export interface TileStore {
   tiles: Map<string, StoredTile>;
   blockedUntil: number;
@@ -70,12 +72,26 @@ export function isBlockedAnswer(r: Pick<TileResponse, "status" | "headers">): bo
   return "x-blocked" in r.headers || r.status === 403 || r.status === 429;
 }
 
+/** The bytes as a `data:image/png` address. Not a `blob:` address: Obsidian copies the page into its startup snapshot, whose CSP (`img-src app: data:`) blocks blob pictures. */
+export function pngDataUrl(body: ArrayBuffer): string {
+  const bytes = new Uint8Array(body);
+  let text = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return `data:image/png;base64,${btoa(text)}`;
+}
+
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
-/** Is this answer a PNG picture: status 200, content type exactly `image/png` (parameters ignored; none counts as wrong) and the PNG signature? */
+/** Is this answer a PNG picture: status 200, content type exactly `image/png` (parameters ignored; none counts as wrong) the PNG signature and at most `MAX_TILE_BYTES`? */
 export function isPngAnswer(r: TileResponse): boolean {
   const type = (r.headers["content-type"] ?? "").split(";")[0].trim().toLowerCase();
-  if (r.status !== 200 || type !== "image/png" || r.body.byteLength < PNG_SIGNATURE.length) return false;
+  if (
+    r.status !== 200 ||
+    type !== "image/png" ||
+    r.body.byteLength < PNG_SIGNATURE.length ||
+    r.body.byteLength > MAX_TILE_BYTES
+  )
+    return false;
   const head = new Uint8Array(r.body, 0, PNG_SIGNATURE.length);
   return PNG_SIGNATURE.every((b, i) => head[i] === b);
 }
@@ -83,8 +99,7 @@ export function isPngAnswer(r: TileResponse): boolean {
 export type AnswerOutcome = "blocked" | "renewed" | "stored" | "failed";
 
 /**
- * Puts an answer into the store: a block answer sets the pause, a 304 renews the tile that was asked about, a PNG replaces it (the blob type is
- * always `image/png`), anything else changes nothing. The tile goes last in line for eviction when it is renewed or stored.
+ * Puts an answer into the store: a block answer sets the pause, a 304 renews the tile that was asked about, a PNG replaces it (always as `image/png`), anything else changes nothing. The tile goes last in line for eviction when it is renewed or stored.
  */
 export function applyAnswer(
   store: TileStore,
@@ -105,7 +120,7 @@ export function applyAnswer(
   if (!isPngAnswer(r)) return "failed";
   store.tiles.delete(id);
   store.tiles.set(id, {
-    blob: new Blob([r.body], { type: "image/png" }),
+    dataUrl: pngDataUrl(r.body),
     expires: t + freshnessMs(r.headers, t),
     loadedAt: t,
     etag: r.headers["etag"],

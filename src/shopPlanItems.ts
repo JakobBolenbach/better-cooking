@@ -4,8 +4,9 @@
 
 import { atHomeFrom } from "./cookFromHome";
 import { fetchedRows, type StoreFetch } from "./fetchedRows";
+import { headersOf } from "./fetchMerge";
 import { keyChoices, keyerOf } from "./chainKeys";
-import { chainPlanData } from "./chainPlanInput";
+import { chainPlanData, type ChainPlanData } from "./chainPlanInput";
 import { parseProductChoices, type ProductChoice } from "./productChoices";
 import { isContainer, sizeOf, splitWithSize } from "./containerSize";
 import { ingredientKey } from "./ingredientKey";
@@ -16,11 +17,14 @@ import { isWater } from "./water";
 import type { Settings } from "./settings";
 import { parseAmount } from "./shopAmount";
 import { bundle } from "./shopBundle";
+import { referenceFor, referenceSources, type ReferenceSource } from "./shopReference";
 import { planShopping, type PlanRequest, type ShopItem, type ShopResult, type ShopStore } from "./shopPlan";
 import { resolveSettings, type PriceRow, type ShopSettings } from "./shopPrices";
 import { split } from "./shoppingEdit";
 import { readItemLine, type Item } from "./shopping";
 import { parseStoresNote, plannerData } from "./storesNote";
+import { placeOfText } from "./chainUse";
+import { searchesFor, type SearchState } from "./searchState";
 
 export { amountKind } from "./shopBundle";
 
@@ -88,6 +92,13 @@ export interface PlanInput {
   choices: ProductChoice[];
   /** Per store id with a fetched-prices note: readable or damaged (src/fetchedRows.ts). Empty without any such note. */
   fetched: Record<string, StoreFetch>;
+  /** The place of the Stores note (the start and end of the tour) and its text (the origin of the Google Maps link on a computer); none without a place. */
+  home?: ChainPlanData["home"];
+  homeText?: string;
+  /** Chains whose search failed and that the region rule excludes: named in the plan ("search failed"), priced only as reference. */
+  searchFailed?: string[];
+  /** The regular prices of the fetched chains for the items, in the order of preference (src/shopReference.ts). */
+  reference?: ReferenceSource[];
 }
 
 /** The fetched-prices notes of the stores as the page has them; none: the plan is the one of the price book alone. */
@@ -97,6 +108,12 @@ export interface FetchedNotes {
   today: string;
   /** The plan's setting "app prices"; default true. */
   includeAppOnly?: boolean;
+  /** The answer of the last store search per chain for this place and radius (candidate rule (3), src/chainCandidates.ts); tests give it directly. */
+  searches?: Record<string, SearchState | undefined>;
+  /** The record the device keeps (src/searchState.ts); it counts only for the place and radius of the Stores note. */
+  searchRecord?: unknown;
+  /** Leaves out the reference sources (src/shopReference.ts): for a caller that only asks which items no candidate prices. */
+  withoutReference?: boolean;
 }
 
 /**
@@ -127,7 +144,16 @@ function generalPrices(items: ShopItem[], named: { name: string; row: PriceRow }
 export function planInput(listText: string, storesText: string, notes?: FetchedNotes): PlanInput {
   const note = parseStoresNote(storesText);
   const keyer = keyerOf(storesText);
-  const { stores, chains, prices, rowMap } = chainPlanData(note, keyer, storesText, plannerData(note));
+  const headers = headersOf(notes?.catalogs ?? {});
+  const place = placeOfText(storesText);
+  const searches = notes?.searches ?? searchesFor(notes?.searchRecord, place.coords, place.radius);
+  const { stores, chains, prices, rowMap, home, homeText, searchFailed } = chainPlanData(
+    note,
+    keyer,
+    storesText,
+    plannerData(note),
+    { headers, searches, ...(notes ? { today: notes.today } : {}) },
+  );
   const items = shopItemsFromList(listText);
   const choices = keyChoices(parseProductChoices(storesText), keyer);
   const has = !!notes && Object.values(notes.catalogs).some((t) => t?.trim());
@@ -157,10 +183,36 @@ export function planInput(listText: string, storesText: string, notes?: FetchedN
     prices: [...own, ...(found?.rows ?? []), ...generalPrices(items, named)],
     choices,
     fetched: found?.stores ?? {},
+    ...(home ? { home } : {}),
+    ...(homeText ? { homeText } : {}),
+    searchFailed,
+    reference:
+      has && !notes.withoutReference
+        ? referenceSources({
+            items,
+            catalogs: notes.catalogs,
+            choices,
+            today: notes.today,
+            includeAppOnly: notes.includeAppOnly,
+          })
+        : [],
   };
 }
 
 /** The plan for a request; `chosen` are the store ids of the mode "chosen". */
 export function runPlan(input: PlanInput, req: PlanRequest): ShopResult {
-  return planShopping(input.items, input.stores, input.prices, req);
+  const sources = input.reference ?? [];
+  const s = resolveSettings(req.settings);
+  // The reference price of an item is what a missing one counts in the ranking when no candidate sells it (D9); worked out once per item, and only for the items asked for.
+  const memo = new Map<number, number | undefined>();
+  const estimate = (i: number): number | undefined => {
+    if (!memo.has(i))
+      memo.set(i, input.items[i] ? referenceFor(input.items[i], sources, s, req.today)?.line.price : undefined);
+    return memo.get(i);
+  };
+  return planShopping(input.items, input.stores, input.prices, {
+    ...(input.home ? { home: input.home } : {}),
+    ...(sources.length ? { estimate } : {}),
+    ...req,
+  });
 }

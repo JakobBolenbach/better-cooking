@@ -109,3 +109,43 @@ describe("the representative market", () => {
     expect(marketStops(stops, "penny", undefined).map((s) => s.id)).toEqual(["100003", "100002", "100001"]);
   });
 });
+
+describe("a chain without a market that is a plan candidate by rule (3) is a fetch target (ADR 0012 D8)", () => {
+  const withSearches = (rows: string[], searches: Record<string, "none" | "failed">, headers = {}, front = FRONT) =>
+    chainTargets(note(rows, front), headers, TODAY, false, searches);
+  it("Aldi Süd, no stop, no note, its search failed: a target without a market, after the chains in use", () => {
+    const t = withSearches([P1], { "aldi-sued": "failed" });
+    expect(ids(t)).toEqual(["penny", "aldi-sued"]);
+    expect(t[1]).toMatchObject({ status: "ready", market: null, stops: [] });
+  });
+  it("is none without an answer and without a note of its own; a complete empty answer drops it", () => {
+    expect(ids(withSearches([P1], {}))).toEqual(["penny"]);
+    expect(ids(withSearches([P1], { "aldi-sued": "none" }))).toEqual(["penny"]);
+  });
+  it("Aldi Süd without an answer stays while a note of its own fetch exists, not for a note of the reference fetch", () => {
+    expect(ids(withSearches([P1], {}, { "aldi-sued": header({ chain: "aldi-sued" }) }))).toEqual([
+      "penny",
+      "aldi-sued",
+    ]);
+    expect(ids(withSearches([P1], {}, { "aldi-sued": header({ chain: "aldi-sued", reference: true }) }))).toEqual([
+      "penny",
+    ]);
+  });
+  it("a chain whose stops are all `no` is never a target; one `no` beside an `auto` stop outside the radius is not off", () => {
+    const no = "| Aldi Süd | Aldi Süd Nein | x | 50.95000, 6.96000 |  | no |";
+    const far = "| Aldi Süd | Aldi Süd Weit | x | 53.55000, 10.00000 |  | auto |";
+    expect(ids(withSearches([P1, no], { "aldi-sued": "failed" }))).toEqual(["penny"]);
+    expect(ids(withSearches([P1, no, far], { "aldi-sued": "failed" }))).toEqual(["penny", "aldi-sued"]);
+  });
+  it("a chain that needs a market is never one, and nothing without a place or a stop", () => {
+    expect(ids(withSearches([P1], { kaufland: "failed" }))).toEqual(["penny"]);
+    expect(ids(withSearches([], { "aldi-sued": "failed" }, {}, ""))).toEqual([]);
+  });
+  it("Aldi Nord by the region rule: not where the table says Aldi Süd's area and no position is known", () => {
+    const sued = "---\nplace: 78050 Villingen\n---\n";
+    expect(ids(withSearches(["| Penny | P | x | | 100001 | yes |"], { "aldi-nord": "failed" }, {}, sued))).toEqual([
+      "penny",
+    ]);
+    expect(ids(withSearches([P1], { "aldi-nord": "failed" }))).toEqual(["penny", "aldi-nord"]);
+  });
+});

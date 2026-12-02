@@ -21,5 +21,6 @@ export const mapEn: Record<keyof typeof mapDe, string> = {
   mapUsed: "used",
   mapUnused: "not used",
   mapStopLabel: "{name}, {state}. Tap to switch.",
+  mapStopLabelJump: "{name}, {state}. Tap to jump to the store in the list.",
   mapRouteStop: "Stop {n}",
 };

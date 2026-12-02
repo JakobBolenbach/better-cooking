@@ -48,11 +48,10 @@ describe("the planner's stores", () => {
     expect(i.stores.map((s) => s.name)).toEqual(["Corner shop", "Penny"]);
     expect(i.stores.map((s) => s.id)).toEqual(["corner shop", "penny"]);
   });
-  it("the chain's distance is the nearest used stop's straight line times 1.3, one way, in km; a stop outside the radius is no stop", () => {
-    const km = planInput(LIST, STORES()).stores.find((s) => s.id === "penny")?.km;
-    // Penny Nah is about 0.15 km from the place
-    expect(km).toBeGreaterThan(0);
-    expect(km).toBeLessThan(0.5);
+  it("a chain with a stop has its position (the tour measures it), no one-way km of its own; a stop outside the radius is no stop", () => {
+    const penny = planInput(LIST, STORES()).stores.find((s) => s.id === "penny");
+    expect(penny?.km).toBeUndefined();
+    expect(penny?.at).toBeDefined();
     expect(planInput(LIST, STORES()).stores.some((s) => s.name === "Kaufland")).toBe(false);
   });
   it("a hand `- Distance:` line of a legacy section of the chain wins over the stops", () => {

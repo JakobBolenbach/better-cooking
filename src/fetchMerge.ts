@@ -42,6 +42,8 @@ export interface ChainRun {
   /** A cancel, a limit, a timeout or a lost connection cut the reading of the offers (`partial` for another reason, a note on a page that was not read, is not a cut). */
   offersCut?: boolean;
   regular?: ChainOutcome;
+  /** The run is the reference fetch (ADR 0012 D9): it marks a note it creates (`reference` in the header), and keeps the mark of a note that has it. */
+  reference?: true;
   /** The items regular prices were asked for. */
   wanted: WantedItem[];
   /** Markets that turned out not to be in the chain's market list in this run (D14): they are recorded in the note's `unlisted` list with today's day. */

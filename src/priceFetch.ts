@@ -49,6 +49,9 @@ import {
 export const OFFER_BUDGET_BYTES = 6 * 1024 * 1024;
 export const REGULAR_BUDGET_BYTES = 12 * 1024 * 1024;
 export const AUTO_REGULAR_BUDGET_BYTES = 4 * 1024 * 1024;
+/** The regular prices read as reference prices (ADR 0012 D9), in addition to the chain budgets: 2 MB per day automatically, 6 MB per run of the button. */
+export const AUTO_REFERENCE_BUDGET_BYTES = 2 * 1024 * 1024;
+export const REFERENCE_BUDGET_BYTES = 6 * 1024 * 1024;
 /** The one big file of a run (Lidl's flyer PDF, 67 to 83 MB in December 2026): the size cap, and the budget that allows exactly one such file. */
 export const BINARY_MAX_RESPONSE_BYTES = MAX_BINARY_BYTES;
 export const BINARY_BUDGET_BYTES = BINARY_MAX_RESPONSE_BYTES;

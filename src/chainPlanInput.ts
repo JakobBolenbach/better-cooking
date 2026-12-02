@@ -1,19 +1,26 @@
-// The planner's stores and price rows, keyed by chain (issue #327, ADR 0012 D8). Until the planner itself is rebuilt around tours (the next PR),
-// the planner gets one candidate per chain: the chain's id is `storeId(<display name>)`, its distance a hand `- Distance:` line of a legacy store
-// section of that chain (the shortest), else the straight line from the place to the nearest used stop with coordinates times the road factor 1.3
-// (rounded to 0.1 km). A store that no stop and no section ties to a chain stays as it is (hand-only, a plan candidate through the price book).
-// A chain whose stops are all `no` is no candidate and its rows are inert. Hand price rows whose Store cell names a stop, a legacy store or a
+// The planner's stores and price rows, keyed by chain (issue #327, #337, ADR 0012 D8). The planner gets one candidate per chain by the candidate rule
+// (src/chainCandidates.ts): the chain's id is `storeId(<display name>)`, its stop the one it chose (position, name and address for the tour and the link;
+// no position: not on the route), its `km` a hand `- Distance:` line of a legacy store section of that chain (the shortest); a stop with a position is measured by the tour. A store that no stop
+// and no section ties to a chain stays as it is (hand-only, a plan candidate through the price book). A chain whose stops are all `no`, or `auto` outside
+// the radius, is no candidate and its rows are inert, unless its search failed (rule 3, src/searchState.ts). Hand price rows whose Store cell names a stop, a legacy store or a
 // chain are read as that chain's rows; nothing in the note is rewritten. Pure, no Obsidian. Tested in tests/chainPlanInput.test.ts.
 
 import type { ChainKeyer, ChainRef } from "./chainKeys";
-import { distanceKm } from "./stopGeo";
+import { chainWide, chooseStop, regionExcludes, type SearchState } from "./chainCandidates";
+import { CHAINS, chainOf } from "./chains";
+import { addDays } from "./dates";
+import { ROAD_FACTOR } from "./geoRoute";
+import type { LatLng } from "./geo";
+import type { CatalogHeader } from "./priceCatalog";
+import type { Stop } from "./stops";
 import { planStops } from "./stopsPlan";
-import { isUsed, placeOfText } from "./chainUse";
+import { isUsed, ownNote, placeOfText } from "./chainUse";
+import { needsInput } from "./nearHint";
+import type { Place } from "./storesPlace";
 import type { PriceRow, ShopStore } from "./shopPlan";
 import { storeId, type StoresNote } from "./storesNote";
 
-/** How much longer the road is than the straight line (ADR 0012 D7, initial value). */
-export const ROAD_FACTOR = 1.3;
+export { ROAD_FACTOR };
 
 /** The id the planner uses for a chain candidate. */
 export const candidateId = (ref: ChainRef): string => storeId(ref.name);
@@ -26,20 +33,32 @@ export interface ChainPlanData {
   prices: PriceRow[];
   /** The price book rows as the planner reads them, by the row of the note. */
   rowMap: Map<PriceRow, PriceRow>;
+  /** Chains whose search failed and that are no candidate (no prices of theirs known, or the region rule of D5 excludes them): the plan says "search failed" (D8). */
+  searchFailed: string[];
+  /** The place of the Stores note (coordinates at 2 decimals) and its text: the start and end of the tour; undefined without them (the plan then has no route). */
+  home?: LatLng;
+  homeText?: string;
 }
 
-/** The nearest used stop of each chain, one way in km on the road (straight line times 1.3). */
-function stopKm(storesText: string, keyer: ChainKeyer): Map<string, number> {
-  const place = placeOfText(storesText);
-  const out = new Map<string, number>();
-  if (!place.coords) return out;
-  for (const { stop } of planStops(storesText).stops) {
-    const ref = stop.name ? keyer.refOf(stop.name) : undefined;
-    if (!ref || stop.lat === undefined || stop.lng === undefined || !isUsed(stop, place)) continue;
-    const km = Math.round(distanceKm(place.coords, { lat: stop.lat, lng: stop.lng }) * ROAD_FACTOR * 10) / 10;
-    out.set(ref.id, Math.min(out.get(ref.id) ?? Infinity, km));
-  }
-  return out;
+/** What the caller knows beyond the Stores note: the chains' notes' headers (the price market of a chain) and the result of earlier store searches. */
+export interface CandidateContext {
+  headers?: Readonly<Record<string, CatalogHeader | undefined>>;
+  searches?: Readonly<Record<string, SearchState | undefined>>;
+  /** Today's day: a note of a chain that needs a market and has no stop in use carries rule (3) only for `NOTE_DAYS` days after its last fetch; without it the age is not checked. */
+  today?: string;
+}
+
+/** How long a note of a chain that needs a market (and has no used stop) keeps the chain a candidate by rule (3): the plugin cannot fetch for it without a market, so the note only gets older (an Engineer choice, D8). */
+export const NOTE_DAYS = 14;
+
+/**
+ * Does the chain's note carry candidacy by rule (3): it is a note of a fetch of the chain proper (not the reference fetch's, which says nothing about a store near
+ * the user) and, when today is known, the last fetch is at most `NOTE_DAYS` old.
+ */
+export function carriesCandidacy(h: CatalogHeader | undefined, today?: string): boolean {
+  if (!h || h.reference) return false;
+  const day = h.fetched?.slice(0, 10);
+  return today === undefined || (!!day && addDays(day, NOTE_DAYS) >= today);
 }
 
 /** Is the chain out for the plan: it has stops and none of them is used. */
@@ -48,13 +67,88 @@ const outOfUse = (keyer: ChainKeyer, ref: ChainRef): boolean => {
   return !!c && c.used === 0;
 };
 
+/** Did the user switch the chain off: all its stops are set to `no` (ADR 0012 (b)). An explicit choice is not undone by a search that failed (D8). */
+const switchedOff = (keyer: ChainKeyer, ref: ChainRef): boolean => {
+  const c = keyer.chains.get(ref.id);
+  return !!c && c.stops > 0 && c.denied === c.stops;
+};
+
+/** The used stops of each chain by chain id, in table order. */
+function usedStops(storesText: string): Map<string, Stop[]> {
+  const place = placeOfText(storesText);
+  const out = new Map<string, Stop[]>();
+  for (const { stop } of planStops(storesText).stops) {
+    if (!stop.chainId || !isUsed(stop, place)) continue;
+    const id = (chainOf(stop.chainId) ?? chainOf(stop.chain))?.id ?? stop.chainId;
+    out.set(id, [...(out.get(id) ?? []), stop]);
+  }
+  return out;
+}
+
+/** The prices come from the market in the head of the chain's note; when the route goes to another stop, the market's name (ADR 0012 D8: "prices of store X, route to store Y"). */
+function differingMarket(
+  stop: Stop | undefined,
+  market: string | undefined,
+  names: ReadonlyMap<string, string>,
+): { priceMarket?: string } {
+  if (!stop || !market || stop.lat === undefined || stop.id === market) return {};
+  return { priceMarket: names.get(market) ?? market };
+}
+
+/** The planner's candidate for a chain: its id and name, the stop it chose (position, name, address), the `yes` mark and the hand or straight-line distance. */
+function chainStore(
+  chain: ChainRef,
+  at: {
+    used: Map<string, Stop[]>;
+    place: Place;
+    km: Map<string, number>;
+    names: ReadonlyMap<string, string>;
+    ctx: CandidateContext;
+  },
+): ShopStore {
+  const own = at.km.get(chain.id);
+  const mine = at.used.get(chain.id) ?? [];
+  const stop = chooseStop(mine, at.place.coords, at.ctx.headers?.[chain.id]?.market);
+  const named = stop
+    ? { name: stop.name || chain.name, ...(stop.address ? { address: stop.address } : {}) }
+    : undefined;
+  return {
+    id: candidateId(chain),
+    name: chain.name,
+    ...(own !== undefined ? { km: own } : {}),
+    ...(stop && stop.lat !== undefined && stop.lng !== undefined ? { at: { lat: stop.lat, lng: stop.lng } } : {}),
+    ...(named ? { stop: named } : {}),
+    ...(mine.some((m) => m.use === "yes") ? { ja: true } : {}),
+    ...differingMarket(stop, at.ctx.headers?.[chain.id]?.market, at.names),
+  };
+}
+
+/** The price book rows with the Store cell read as the chain's candidate id, and the map from the note's rows. */
+function chainPrices(note: StoresNote, keyer: ChainKeyer): Pick<ChainPlanData, "rowMap" | "prices"> {
+  const rowMap = new Map<PriceRow, PriceRow>();
+  const prices: PriceRow[] = [];
+  for (const e of note.prices) {
+    if (!e.row) continue;
+    const ref = keyer.refOf(e.fields.store);
+    const row = ref ? { ...e.row, store: candidateId(ref) } : e.row;
+    rowMap.set(e.row, row);
+    prices.push(row);
+  }
+  return { rowMap, prices };
+}
+
 export function chainPlanData(
   note: StoresNote,
   keyer: ChainKeyer,
   storesText: string,
   base: { stores: ShopStore[]; prices: PriceRow[] },
+  ctx: CandidateContext = {},
 ): ChainPlanData {
-  const distances = stopKm(storesText, keyer);
+  const place = placeOfText(storesText);
+  const used = usedStops(storesText);
+  const names = new Map(
+    planStops(storesText).stops.flatMap(({ stop }) => (stop.id && stop.name ? [[stop.id, stop.name] as const] : [])),
+  );
   const order: ({ hand: ShopStore } | { chain: ChainRef })[] = [];
   const chains = new Map<string, ChainRef>();
   const seen = new Set<string>();
@@ -72,24 +166,46 @@ export function chainPlanData(
       seen.add(s.id);
       continue;
     }
-    if (outOfUse(keyer, ref)) continue;
+    // Candidate rule (3): a chain whose stops are all out of use, or that has none, stays when its search could not run (`failed`, which includes an incomplete one that
+    // found nothing) and the region rule does not exclude it; a search that ran completely and found nothing, or the region rule, drops it.
+    const state = ctx.searches?.[ref.id];
+    const kept = state === "failed" && !regionExcludes(ref.id, place) && !switchedOff(keyer, ref);
+    if (outOfUse(keyer, ref) && !kept) continue;
+    if (!keyer.chains.has(ref.id) && (state === "none" || regionExcludes(ref.id, place))) continue;
     if (s.km !== undefined) km.set(ref.id, Math.min(km.get(ref.id) ?? Infinity, s.km));
     add(ref);
   }
-  for (const [, c] of keyer.chains) if (c.used > 0) add(c);
-  const stores = order.map((x): ShopStore => {
-    if ("hand" in x) return x.hand;
-    const own = km.get(x.chain.id) ?? distances.get(x.chain.id);
-    return { id: candidateId(x.chain), name: x.chain.name, ...(own !== undefined ? { km: own } : {}) };
-  });
-  const rowMap = new Map<PriceRow, PriceRow>();
-  const prices: PriceRow[] = [];
-  for (const e of note.prices) {
-    if (!e.row) continue;
-    const ref = keyer.refOf(e.fields.store);
-    const row = ref ? { ...e.row, store: candidateId(ref) } : e.row;
-    rowMap.set(e.row, row);
-    prices.push(row);
+  // Rule (3) for a chain with no used stop. A chain without a market (Aldi) by `chainWide`, no note needed; a chain that needs a market by a failed search and a note
+  // of its own fetch that is not too old. Never a chain the user switched off, never one the region rule excludes.
+  const input = !needsInput(storesText);
+  const byRuleThree = (id: string): boolean => {
+    const built = chainOf(id);
+    if (!built || regionExcludes(id, place) || switchedOff(keyer, built)) return false;
+    const state = ctx.searches?.[id];
+    if (!built.needsMarket) return chainWide(built, state, place, input, ownNote(ctx.headers?.[id]));
+    return state === "failed" && carriesCandidacy(ctx.headers?.[id], ctx.today);
+  };
+  for (const [, c] of keyer.chains) if (c.used > 0 || byRuleThree(c.id)) add(c);
+  for (const built of CHAINS) {
+    if (chains.has(candidateId(built)) || keyer.chains.has(built.id) || !byRuleThree(built.id)) continue;
+    add({ id: built.id, name: built.name, chain: built });
   }
-  return { stores, chains, prices, rowMap };
+  const stores = order.map((x) => ("hand" in x ? x.hand : chainStore(x.chain, { used, place, km, names, ctx })));
+  // A failed search of a chain that ends up no candidate (no prices known, or the region rule) is named, so the plan never drops it silently.
+  const failed: string[] = [];
+  for (const [id, state] of Object.entries(ctx.searches ?? {})) {
+    const built = state === "failed" ? chainOf(id) : undefined;
+    if (built && !chains.has(candidateId(built)) && !failed.includes(built.name) && !switchedOff(keyer, built))
+      failed.push(built.name);
+  }
+  const { rowMap, prices } = chainPrices(note, keyer);
+  return {
+    stores,
+    chains,
+    prices,
+    rowMap,
+    searchFailed: failed,
+    ...(place.coords ? { home: place.coords } : {}),
+    ...(place.text ? { homeText: place.text } : {}),
+  };
 }

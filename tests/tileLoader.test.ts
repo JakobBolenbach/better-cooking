@@ -13,20 +13,24 @@ import {
   isAllowedTileAddress,
   isBlockedAnswer,
   maxAgeSeconds,
+  MAX_TILE_BYTES,
   tileUrl,
   userAgent,
   type TileFetch,
   type TileResponse,
 } from "../src/tileLoader";
+import { pngDataUrl } from "../src/tileStore";
 
 // The loader uses `window.setTimeout` (popout windows); this test runs without a DOM.
 vi.stubGlobal("window", globalThis);
 
-const png = (headers: Record<string, string> = {}): TileResponse => ({
+const png = (headers: Record<string, string> = {}, tag = 1): TileResponse => ({
   status: 200,
   headers: { "content-type": "image/png", "cache-control": "max-age=3600", ...headers },
-  body: new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]).buffer,
+  body: new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, tag]).buffer,
 });
+/** The address the loader must give for `png(…, tag)`. */
+const pic = (tag = 1) => pngDataUrl(png({}, tag).body);
 const k = (x: number, y = 0, z = 12) => ({ z, x, y });
 
 /** A transport whose answers the test settles by hand. */
@@ -42,23 +46,14 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
 
 function setup(extra: Partial<Parameters<typeof createTileLoader>[0]> = {}) {
   const m = manual();
-  let n = 0;
-  const created: string[] = [];
-  const revoked: string[] = [];
   let time = 1_000_000;
   const loader = createTileLoader({
     version: "1.2.3",
     fetch: m.fetch,
     now: () => time,
-    createUrl: () => {
-      const u = `blob:${++n}`;
-      created.push(u);
-      return u;
-    },
-    revokeUrl: (u) => revoked.push(u),
     ...extra,
   });
-  return { ...m, loader, created, revoked, advance: (ms: number) => (time += ms) };
+  return { ...m, loader, advance: (ms: number) => (time += ms) };
 }
 
 describe("addresses", () => {
@@ -123,7 +118,7 @@ describe("answers", () => {
 });
 
 describe("loading", () => {
-  it("turns a tile into a blob address and tells the listeners", async () => {
+  it("turns a tile into a data address (CSP of the startup snapshot: no blob) and tells the listeners", async () => {
     const t = setup();
     const seen = vi.fn();
     t.loader.subscribe(seen);
@@ -131,7 +126,8 @@ describe("loading", () => {
     expect(t.loader.url(k(1))).toBeUndefined();
     t.calls[0].done(png());
     await tick();
-    expect(t.loader.url(k(1))).toBe("blob:1");
+    expect(t.loader.url(k(1))).toBe(pic(1));
+    expect(t.loader.url(k(1))).toMatch(/^data:image\/png;base64,/);
     expect(seen).toHaveBeenCalled();
   });
   it("runs at most 3 requests at once and starts the next when one ends, middle tile first", async () => {
@@ -163,23 +159,22 @@ describe("loading", () => {
     expect(urls).not.toContain("4");
     expect(urls).toContain("5");
   });
-  it("keeps a tile until max-age has run out, then asks again and revokes the old address", async () => {
+  it("keeps a tile until max-age has run out, then asks again and shows the old picture meanwhile", async () => {
     const t = setup();
     t.loader.show([k(1)]);
-    t.calls[0].done(png({ "cache-control": "max-age=600" }));
+    t.calls[0].done(png({ "cache-control": "max-age=600" }, 1));
     await tick();
-    expect(t.loader.url(k(1))).toBe("blob:1");
+    expect(t.loader.url(k(1))).toBe(pic(1));
     t.advance(599_000);
     t.loader.show([k(1)]);
     expect(t.calls).toHaveLength(1);
     t.advance(2_000);
     t.loader.show([k(1)]);
     expect(t.calls).toHaveLength(2);
-    expect(t.loader.url(k(1))).toBe("blob:1"); // shown until the new one arrives
-    t.calls[1].done(png({ "cache-control": "max-age=600" }));
+    expect(t.loader.url(k(1))).toBe(pic(1)); // shown until the new one arrives
+    t.calls[1].done(png({ "cache-control": "max-age=600" }, 2));
     await tick();
-    expect(t.loader.url(k(1))).toBe("blob:2");
-    expect(t.revoked).toEqual(["blob:1"]);
+    expect(t.loader.url(k(1))).toBe(pic(2));
   });
   it("uses 7 days when there is neither max-age nor Expires", async () => {
     expect(DEFAULT_MAX_AGE_S).toBe(7 * 24 * 3600);
@@ -223,14 +218,13 @@ describe("loading", () => {
       png({ "cache-control": "max-age=600", etag: '"abc"', "last-modified": "Mon, 01 Jan 2024 00:00:00 GMT" }),
     );
     await tick();
-    expect(t.loader.url(k(1))).toBe("blob:1");
+    expect(t.loader.url(k(1))).toBe(pic(1));
     t.advance(601_000);
     t.loader.show([k(1)]);
     expect(t.calls[1].headers).toEqual({ "User-Agent": userAgent("1.2.3"), "If-None-Match": '"abc"' });
     t.calls[1].done({ status: 304, headers: { "cache-control": "max-age=600" }, body: new ArrayBuffer(0) });
     await tick();
-    expect(t.loader.url(k(1))).toBe("blob:1");
-    expect(t.revoked).toEqual([]);
+    expect(t.loader.url(k(1))).toBe(pic(1));
     t.advance(500_000);
     t.loader.show([k(1)]);
     expect(t.calls).toHaveLength(2); // renewed by the 304
@@ -244,19 +238,18 @@ describe("loading", () => {
     t.loader.show([k(1)]);
     expect(t.calls[1].headers["If-Modified-Since"]).toBe("Mon, 01 Jan 2024 00:00:00 GMT");
   });
-  it("holds at most the limit of tiles in the store and revokes the addresses it drops, never a tile in view", async () => {
+  it("holds at most the limit of tiles in the store and drops the oldest, never a tile in view", async () => {
     const store = createTileStore(3);
     const t = setup({ store });
     for (let i = 1; i <= 5; i++) {
       t.loader.show([k(i)]);
-      t.calls[i - 1].done(png());
+      t.calls[i - 1].done(png({}, i));
       await tick();
-      expect(t.loader.url(k(i))).toBe(`blob:${i}`);
+      expect(t.loader.url(k(i))).toBe(pic(i));
     }
     expect(store.tiles.size).toBe(3);
-    expect(t.revoked).toEqual(["blob:1", "blob:2"]);
     expect(t.loader.url(k(1))).toBeUndefined();
-    expect(t.loader.url(k(5))).toBe("blob:5");
+    expect(t.loader.url(k(5))).toBe(pic(5));
   });
   it("has a default limit of 150 tiles", async () => {
     const store = createTileStore();
@@ -268,7 +261,6 @@ describe("loading", () => {
       t.loader.url(k(i));
     }
     expect(store.tiles.size).toBe(150);
-    expect(t.revoked).toEqual(["blob:1"]);
   });
   it("a second map with the same store does not load the tiles again, and a block holds for it too", async () => {
     const store = createTileStore();
@@ -280,7 +272,7 @@ describe("loading", () => {
     const second = setup({ store });
     second.loader.show([k(1)]);
     expect(second.calls).toHaveLength(0);
-    expect(second.loader.url(k(1))).toBe("blob:1");
+    expect(second.loader.url(k(1))).toBe(pic(1));
     second.loader.show([k(2)]);
     second.calls[0].done(png({ "x-blocked": "Access denied" }));
     await tick();
@@ -292,17 +284,15 @@ describe("loading", () => {
     third.advance(BLOCK_PAUSE_MS + 1);
     expect(third.loader.state()).toBe("ok");
   });
-  it("revokes every address on dispose and keeps a late answer without a blob address", async () => {
+  it("keeps a late answer after dispose in the store, without a listener or a new request", async () => {
     const t = setup();
     t.loader.show([k(1), k(2)]);
     t.calls[0].done(png());
     await tick();
-    expect(t.loader.url(k(1))).toBe("blob:1");
+    expect(t.loader.url(k(1))).toBe(pic(1));
     t.loader.dispose();
-    expect(t.revoked).toEqual(["blob:1"]);
     t.calls[1].done(png());
     await tick();
-    expect(t.created).toEqual(["blob:1"]);
     t.loader.show([k(3)]);
     expect(t.calls).toHaveLength(2);
   });
@@ -316,7 +306,6 @@ describe("blocked and failed", () => {
     await tick();
     expect(t.loader.state()).toBe("blocked");
     expect(t.loader.url(k(1))).toBeUndefined();
-    expect(t.created).toEqual([]);
     expect(t.calls).toHaveLength(3); // the fourth was never sent
     t.loader.show([k(9)]);
     expect(t.calls).toHaveLength(3);
@@ -344,12 +333,10 @@ describe("blocked and failed", () => {
     t.calls[1].done({ ...png(), body: new ArrayBuffer(0) });
     t.calls[2].done({ ...png({ "content-type": "text/html" }) });
     await tick();
-    expect(t.created).toEqual([]);
     expect(t.loader.failed()).toBe(3);
   });
-  it("takes only image/png, ignoring parameters, and always makes the blob image/png", async () => {
-    const blobs: Blob[] = [];
-    const t = setup({ parallel: 4, createUrl: (b) => (blobs.push(b), `blob:${blobs.length}`) });
+  it("takes only image/png, ignoring parameters, and always shows it as image/png", async () => {
+    const t = setup({ parallel: 4 });
     t.loader.show([k(1), k(2), k(3), k(4)]);
     t.calls[0].done(png({ "content-type": "image/svg+xml" }));
     const noType = png();
@@ -362,8 +349,28 @@ describe("blocked and failed", () => {
     expect(t.loader.url(k(1))).toBeUndefined();
     expect(t.loader.url(k(2))).toBeUndefined();
     expect(t.loader.url(k(4))).toBeUndefined();
-    expect(t.loader.url(k(3))).toBeDefined();
-    expect(blobs.map((b) => b.type)).toEqual(["image/png"]);
+    expect(t.loader.url(k(3))).toMatch(/^data:image\/png;base64,/);
+  });
+  it("does not keep a picture larger than the bound", async () => {
+    const t = setup();
+    t.loader.show([k(1), k(2)]);
+    const big = (size: number) => {
+      const r = png();
+      const b = new Uint8Array(size);
+      b.set(new Uint8Array(r.body, 0, 8));
+      return { ...r, body: b.buffer };
+    };
+    t.calls[0].done(big(MAX_TILE_BYTES));
+    t.calls[1].done(big(MAX_TILE_BYTES + 1));
+    await tick();
+    expect(t.loader.url(k(1))).toMatch(/^data:image\/png;base64,/);
+    expect(t.loader.url(k(2))).toBeUndefined();
+    expect(t.loader.failed()).toBe(1);
+  });
+  it("encodes a tile of any size as base64 of exactly its bytes", () => {
+    const bytes = new Uint8Array(70_000).map((_, i) => (i * 7) % 256);
+    const url = pngDataUrl(bytes.buffer);
+    expect(Buffer.from(url.slice("data:image/png;base64,".length), "base64").equals(Buffer.from(bytes))).toBe(true);
   });
   it("does not ask for a key outside the allowlist", () => {
     const t = setup();
@@ -404,7 +411,6 @@ describe("two maps in one session", () => {
     a.loader.dispose();
     a.calls[0].done(png());
     await tick();
-    expect(a.created).toEqual([]); // no blob address for a loader that ended
     expect(store.tiles.has("12/1/0")).toBe(true);
     const b = setup({ store });
     b.loader.show([k(1)]);

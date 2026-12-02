@@ -1,13 +1,15 @@
 // Parts of the page "Shopping plan" (#238, ADR 0012): the store sections, the total and the notes under the plan. Display only.
 // Part of the UI from src/ui/shopPlanPage.tsx (Preact).
+import { cents } from "../money";
 import { formatEuro } from "../storesView";
 import { formatDate, locale, tr, type Key } from "../i18n";
 import { todayIso } from "../parse";
-import { MAX_STORES } from "../shopPrices";
+import { MAX_CANDIDATES } from "../shopPrices";
 import type { HintView, LineView, MissingView, MissingWhy, PartView, PlanView, StoreView } from "../shopPlanView";
+import { legText } from "./shopPlanRoute";
 import type { PlanMode } from "./shopPlanUi";
 
-const money = (n: number): string => formatEuro(n, locale());
+export const money = (n: number): string => formatEuro(n, locale());
 
 /** "20.11." or "20 Nov" within this year, the full date otherwise. */
 function shortDate(iso: string): string {
@@ -27,7 +29,7 @@ function offerText(p: Pick<LineView, "offer" | "from" | "until">): string {
 }
 
 /** What is worth knowing about a price: brand, the general item, offer dates, app only, and its age (small for a regular price). */
-function lineFacts(l: LineView): string {
+export function lineFacts(l: LineView): string {
   // A mixed buy names offers per part.
   const offer = l.parts ? "" : offerText(l);
   // A mixed buy names offers and age per part.
@@ -38,7 +40,7 @@ function lineFacts(l: LineView): string {
         ? tr("shopPlanOld", { date: shortDate(l.seen) })
         : tr("shopPlanOldNoDate")
       : l.seen && !l.offer
-        ? tr("priceSeenOn", { date: shortDate(l.seen) })
+        ? tr(l.product ? "shopPlanRegularOn" : "priceSeenOn", { date: shortDate(l.seen) })
         : l.seen && l.offer && l.product
           ? tr("shopPlanFetchedOn", { date: shortDate(l.seen) }) // a fetched offer: the day it was fetched, next to "offer until"
           : "";
@@ -129,7 +131,7 @@ const partAge = (p: PartView): string =>
       ? tr("shopPlanOld", { date: shortDate(p.seen) })
       : tr("shopPlanOldNoDate")
     : p.seen && !p.offer
-      ? tr("priceSeenOn", { date: shortDate(p.seen) })
+      ? tr(p.product ? "shopPlanRegularOn" : "priceSeenOn", { date: shortDate(p.seen) })
       : p.seen && p.offer && p.product
         ? tr("shopPlanFetchedOn", { date: shortDate(p.seen) })
         : "";
@@ -151,7 +153,18 @@ const partFacts = (p: PartView): string =>
 function StoreSection({ store, onChoice }: { store: StoreView; onChoice?: OnChoice }) {
   return (
     <section class="rz-sp-laden">
-      <h2 class="rz-sp-kopf">{tr("shopPlanBuyAt", { store: store.name })}</h2>
+      <h2 class="rz-sp-kopf" data-sp-laden={store.n || undefined}>
+        {store.n ? tr("shopPlanBuyAtN", { n: store.n, store: store.name }) : tr("shopPlanBuyAt", { store: store.name })}
+      </h2>
+      {store.stop && (
+        <p class="rz-leise rz-sp-halt">
+          {[store.stop.name, store.stop.address, store.leg ? legText(store.leg) : ""].filter(Boolean).join(" · ")}
+        </p>
+      )}
+      {store.priceMarket && store.stop && (
+        <p class="rz-leise rz-sp-halt">{tr("shopPlanMarketNote", { market: store.priceMarket })}</p>
+      )}
+      {store.offRoute && <p class="rz-leise rz-sp-halt">{tr("shopRouteOffMark")}</p>}
       {store.known && (
         <p class="rz-leise rz-sp-bekannt">{tr("shopPlanKnown", { known: store.known.known, total: store.known.of })}</p>
       )}
@@ -202,6 +215,14 @@ export function Total({ view }: { view: PlanView }) {
     <section class="rz-sp-gesamt" role="status" aria-live="polite" aria-atomic="true">
       <p class="rz-sp-gesamt-summe">{tr("shopPlanTotal", { sum: money(view.total) })}</p>
       <p class="rz-leise">{parts.join(" · ")}</p>
+      {view.reference && (
+        <p class="rz-leise" data-ref-total>
+          {tr("shopRefTotal", {
+            sum: money(cents(view.total + view.reference.sum)),
+            est: money(view.reference.sum),
+          })}
+        </p>
+      )}
       {n > 0 && (
         <p class="rz-leise">{n === 1 ? tr("shopPlanTotalMissingOne") : tr("shopPlanTotalMissingMany", { n })}</p>
       )}
@@ -275,6 +296,16 @@ function detourText(h: HintView, mode: PlanMode): string {
     .join(" ");
 }
 
+/** The stores not on the route: those with a hand distance have their drive counted, the others not. */
+function offRouteNotes(view: PlanView): string[] {
+  const hand = new Set(view.offRouteHand);
+  const plain = view.offRoute.filter((n) => !hand.has(n));
+  return [
+    plain.length ? tr("shopRouteOff", { stores: plain.join(", ") }) : "",
+    hand.size ? tr("shopRouteOffHand", { stores: view.offRoute.filter((n) => hand.has(n)).join(", ") }) : "",
+  ];
+}
+
 /** Detours, what one more store brings, stores left out, stores without prices and a date that is not valid. */
 export function Notes({ view, mode }: { view: PlanView; mode: PlanMode }) {
   const lines = [
@@ -283,10 +314,12 @@ export function Notes({ view, mode }: { view: PlanView; mode: PlanMode }) {
       ? tr("shopPlanMoreSaves", { sum: money(view.extraStoreSaving) })
       : "",
     view.coversMissing > 0 ? tr("shopPlanMoreCovers", { n: view.coversMissing }) : "",
-    view.leftOut.length ? tr("shopPlanLeftOut", { n: MAX_STORES, stores: view.leftOut.join(", ") }) : "",
+    view.leftOut.length ? tr("shopPlanLeftOut", { n: MAX_CANDIDATES, stores: view.leftOut.join(", ") }) : "",
     view.noPrices.length ? tr("shopPlanNoPrices", { stores: view.noPrices.join(", ") }) : "",
+    ...offRouteNotes(view),
     view.invalidToday ? tr("shopPlanBadToday") : "",
     view.damaged.length ? tr("shopPlanDamaged", { stores: view.damaged.join(", ") }) : "",
+    view.searchFailed.length ? tr("shopPlanSearchFailed", { stores: view.searchFailed.join(", ") }) : "",
   ].filter(Boolean);
   if (lines.length === 0) return null;
   return (

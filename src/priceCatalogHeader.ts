@@ -32,6 +32,8 @@ export interface CatalogHeader {
   chain: string;
   /** `chain`: the note is a note per chain (ADR 0012 D1); no format line: a note per store of the beta (D15). Exactly this word, in every note language. */
   format?: "chain";
+  /** The note was only ever written by the reference fetch (ADR 0012 D9: regular prices for items no chain of the plan prices): it says nothing about a store near the user and makes no plan candidate (src/chainPlanInput.ts). A fetch of the chain proper removes it. */
+  reference?: true;
   /** The representative market of the chain (D1) and its selling region (Penny); `nextRegion` is the region of next week when the chain moves the market. */
   market?: string;
   region?: string;
@@ -210,11 +212,13 @@ export function readHeader(fm: Fm): Parsed | null {
   };
   const chain = opt("chain", readSlug);
   const format = opt("format", (v) => (v === "chain" ? ("chain" as const) : undefined));
+  const reference = opt("reference", (v) => (v === "true" ? ("true" as const) : undefined));
   const day = opt("attempt", readDay);
   const result = opt("result", readResult);
   const header: CatalogHeader = {
     chain: chain ?? "",
     ...optional("format", format),
+    ...(reference ? { reference: true as const } : {}),
     ...optional("market", opt("market", readMarket)),
     ...optional("region", opt("region", readToken)),
     ...optional("nextRegion", opt("next-region", readToken)),
@@ -251,6 +255,7 @@ export const range = (r: DayRange | undefined): string | undefined => {
 export function headerLines(h: CatalogHeader, counts: { offers: number; regular: number }): string[] {
   const out = [`better-cooking: ${MARKER}`, `chain: ${readSlug(h.chain) ?? "unknown"}`];
   if (h.format === "chain") out.push("format: chain");
+  if (h.reference === true) out.push("reference: true");
   const add = (k: string, v: string | number | undefined) => void (v !== undefined && out.push(`${k}: ${v}`));
   add("market", h.market && readMarket(h.market) ? yaml(h.market) : undefined);
   add("region", h.region && readToken(h.region) ? yaml(h.region) : undefined);

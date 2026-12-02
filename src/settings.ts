@@ -41,6 +41,8 @@ export interface Settings {
   shopStoreCost: number;
   shopKmCost: number;
   shopAppPrices: boolean;
+  /** Fetch Aldi Nord regular prices as reference prices for items no chain of the plan prices, also without an Aldi Nord store (ADR 0012 D9). */
+  shopReference: boolean;
   shopOldDays: number;
   /** Path of the cards note (loyalty cards, ADR 0012); "" = "Kundenkarten.md" / "Loyalty cards.md" next to the shopping list. Synced like every note. */
   cardsNote: string;
@@ -98,6 +100,7 @@ export const DEFAULTS: Settings = {
   shopStoreCost: DEFAULT_SHOP_SETTINGS.perStoreCost,
   shopKmCost: DEFAULT_SHOP_SETTINGS.perKm,
   shopAppPrices: DEFAULT_SHOP_SETTINGS.includeAppOnly,
+  shopReference: false,
   shopOldDays: DEFAULT_SHOP_SETTINGS.oldAfterDays,
   storesNote: "",
   cardsNote: "",

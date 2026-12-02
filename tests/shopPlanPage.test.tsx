@@ -10,6 +10,7 @@ import { DEFAULTS } from "../src/settings";
 import { setLanguage } from "../src/i18n";
 import { IDLE, type PricesApi } from "../src/fetchProgress";
 import { useGuide } from "./setupHarness";
+import { formatCatalog } from "../src/priceCatalogWrite";
 
 const g = useGuide();
 
@@ -145,7 +146,7 @@ describe("page Shopping plan", () => {
 
   it("explains an empty Stores note that has a place, without the hint", async () => {
     const onStores = mount(LIST, '---\nplace: "Köln"\nplace-coordinates: [50.94, 6.96]\n---\n# Stores\n');
-    expect(text()).toContain("No stores yet");
+    expect(text()).toContain("Your place is set, but there are no stores yet");
     expect(g.root.querySelector("[data-needs-input]")).toBeNull();
     await click(g.root.querySelector(".rz-leer button"));
     expect(onStores).toHaveBeenCalledOnce();
@@ -175,7 +176,7 @@ describe("page Shopping plan, empty texts", () => {
     mount(LIST, "");
     expect(text()).toContain("Für den Einkaufsplan fehlt noch dein Ort oder ein Laden.");
     mount(LIST, '---\nort: "Köln"\nort-koordinaten: [50.94, 6.96]\n---\n# Läden\n');
-    expect(text()).toContain("Noch keine Läden. Trag auf „Läden & Preise“ die Läden ein");
+    expect(text()).toContain("Dein Ort ist eingetragen, aber noch keine Läden.");
     mount(LIST, "## Lidl\n- Distance: 1 km\n");
     expect(text()).toContain("Noch keine Preise. ");
     mount("- [ ] Kaviar\n", STORES);
@@ -364,5 +365,75 @@ describe("page Shopping plan, fetched prices", () => {
   it("looks as before without a fetched note: no product line, no actions, no coverage line", () => {
     mount(LIST, STORES);
     expect(g.root.querySelector(".rz-sp-produkt, .rz-sp-wahlzeile, .rz-sp-bekannt")).toBeNull();
+  });
+});
+
+describe("page Shopping plan: notes about the route", () => {
+  const HEAD = "| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n";
+  const PRICES =
+    "| Store | Item | Brand | Price | Amount | From | Until | Seen | Source |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n";
+  const FRONT = "---\nplace: 50667 Musterstadt\nplace-coordinates: [50.94, 6.96]\nradius: 15\n---\n";
+  const mountWith = (stores: string, catalogs?: Record<string, string>) => {
+    const settings = { ...DEFAULTS, shopStoreCost: 0, shopKmCost: 0 };
+    const Page = () =>
+      h(ShopPlanPage, {
+        shopping: "# List\n\n- [ ] 1 l Milch\n",
+        stores,
+        settings,
+        ui: useShopPlanUi(),
+        onStores: () => undefined,
+        onBack: () => undefined,
+        ...(catalogs ? { catalogs } : {}),
+      });
+    void act(() => render(h(Page, {}), g.root));
+  };
+  it("a store without a position that has a hand distance says its drive is counted; one without does not", () => {
+    const stores = `${FRONT}# Stores\n\n## Corner shop\n- Distance: 3 km\n\n## Branches\n\n${HEAD}\n## Prices\n\n${PRICES}| Corner shop | Milch |  | 1.00 | 1 l |  |  |  | manual |\n`;
+    mountWith(stores);
+    expect(text()).toContain("no position known, not on the route");
+    expect(text()).toContain("counted with your distance entry");
+    expect(text()).not.toContain("The drive there is not counted");
+    void act(() => render(null, g.root));
+    mountWith(stores.replace("- Distance: 3 km\n", ""));
+    expect(text()).toContain("The drive there is not counted");
+    expect(text()).not.toContain("distance entry");
+  });
+  it("the price market is said only where the route and a stop are shown", () => {
+    const rows = `${HEAD}| Penny | Penny Nord | Weg 1 | 50.95000, 6.96000 | 100001 | ja |\n| Penny | Penny Fern | Weg 2 | 50.99000, 6.96000 | 100002 | ja |\n`;
+    const note = (front: string) => `${front}# Stores\n\n## Branches\n\n${rows}\n## Prices\n\n${PRICES}`;
+    const penny = formatCatalog(
+      {
+        header: {
+          chain: "penny",
+          format: "chain",
+          market: "100002",
+          fetched: "2026-12-01T10:00",
+          week: { from: "2026-11-30", until: "2026-12-06" },
+          sources: [],
+          misses: [],
+        },
+        offers: [],
+        regular: [
+          {
+            product: "Vollmilch",
+            brand: "",
+            price: 1,
+            amount: "1 l",
+            unitPrice: "",
+            seen: "2026-12-01",
+            kind: "regular",
+            id: "m1",
+            page: "",
+          },
+        ],
+      },
+      "Penny",
+      "en",
+    );
+    mountWith(note(FRONT), { penny: penny });
+    expect(text()).toContain("Prices of Penny Fern");
+    void act(() => render(null, g.root));
+    mountWith(note(""), { penny: penny });
+    expect(text()).not.toContain("Prices of Penny Fern");
   });
 });

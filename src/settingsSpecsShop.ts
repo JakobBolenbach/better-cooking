@@ -81,6 +81,7 @@ export const SHOP_SPECS: SettingSpec[] = [
     more: true,
   }),
   toggle("shopAppPrices", "shopping", "setShopApp", "briefShopApp"),
+  toggle("shopReference", "shopping", "setShopReference", "briefShopReference"),
   numberSpec("shopOldDays", "setShopOld", "briefShopOld", { whole: true, example: "90" }),
   FETCH_AUTO,
 ];

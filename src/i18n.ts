@@ -36,6 +36,8 @@ import { fetchDe } from "./strings/fetchDe";
 import { fetchEn } from "./strings/fetchEn";
 import { mapDe } from "./strings/mapDe";
 import { mapEn } from "./strings/mapEn";
+import { routeDe } from "./strings/routeDe";
+import { routeEn } from "./strings/routeEn";
 import { nearDe } from "./strings/nearDe";
 import { nearEn } from "./strings/nearEn";
 import { migrateDe } from "./strings/migrateDe";
@@ -60,6 +62,7 @@ const de = {
   ...videoDe,
   ...fetchDe,
   ...mapDe,
+  ...routeDe,
   ...nearDe,
   ...migrateDe,
 };
@@ -81,6 +84,7 @@ const en: Record<Key, string> = {
   ...videoEn,
   ...fetchEn,
   ...mapEn,
+  ...routeEn,
   ...nearEn,
   ...migrateEn,
 };
@@ -102,6 +106,7 @@ export type Key =
   | keyof typeof cardsDe
   | keyof typeof fetchDe
   | keyof typeof mapDe
+  | keyof typeof routeDe
   | keyof typeof nearDe
   | keyof typeof migrateDe;
 

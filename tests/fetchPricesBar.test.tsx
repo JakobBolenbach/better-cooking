@@ -27,6 +27,10 @@ function api(
     /** What the small documents of the Lidl flyer say (the question names it); 83 MB by default. */
     size?: LargeSize;
     mobile?: boolean;
+    /** The notice also names Aldi Nord as a chain asked only for reference prices (#337). */
+    reference?: boolean;
+    /** The setting is on and the device has not ticked the box for reference prices yet. */
+    referenceAsk?: boolean;
   } = {},
 ) {
   let confirmed = over.confirmed ?? true;
@@ -34,7 +38,9 @@ function api(
   const run = vi.fn(async (_request?: unknown): Promise<void> => undefined);
   const cancel = vi.fn();
   let auto = over.auto ?? false;
-  const confirm = vi.fn((on?: boolean) => void ((confirmed = true), (auto = on === true)));
+  const confirm = vi.fn((on?: boolean, _ref?: boolean) => void ((confirmed = true), (auto = on === true)));
+  const confirmReference = vi.fn();
+  const askedWith: string[] = [];
   const setAuto = vi.fn((on: boolean) => void (auto = on));
   const largeSize = vi.fn(
     async (store: string): Promise<LargeSize> =>
@@ -49,13 +55,18 @@ function api(
     cancel,
     confirmed: () => confirmed,
     confirm,
+    confirmReference,
+    referenceAsk: (stores: string) => (askedWith.push(stores), over.referenceAsk === true),
     autoOn: () => confirmed && auto,
     autoStored: () => over.stored,
     setAuto,
     auto: async () => undefined,
-    chainsInUse: () => [{ name: "Aldi Nord", hosts: ["www.aldi-nord.de"] }],
+    chainsInUse: () =>
+      over.reference
+        ? [{ name: "Aldi Nord", hosts: ["www.aldi-nord.de"], reference: true as const }]
+        : [{ name: "Aldi Nord", hosts: ["www.aldi-nord.de"] }],
   };
-  return { api, run, cancel, confirm, setAuto, largeSize };
+  return { api, run, cancel, confirm, confirmReference, setAuto, largeSize, askedWith };
 }
 type Fake = ReturnType<typeof api>;
 const mount = (a: Fake, stores = STORES, catalogs: Record<string, string> = {}) =>
@@ -93,6 +104,20 @@ describe("the Fetch prices bar", () => {
     expect(a.confirm).toHaveBeenCalled();
     expect(a.run).toHaveBeenCalledWith({ force: false });
   });
+  it("the notice has no reference paragraph when no chain is asked for reference prices only", () => {
+    mount(api({ confirmed: false }));
+    click(button("Fetch prices"));
+    expect(g.root.querySelector("[data-reference-notice]")).toBeNull();
+  });
+  it("the notice names the reference fetch to Aldi Nord, that it happens without a store of it, and that the place is not sent", () => {
+    const a = api({ confirmed: false, reference: true });
+    mount(a);
+    click(button("Fetch prices"));
+    const note = g.root.querySelector("[data-reference-notice]")?.textContent ?? "";
+    expect(note).toContain("www.aldi-nord.de");
+    expect(note).toContain("even when no Aldi Nord store is near you");
+    expect(note).toContain("your place is not sent");
+  });
   it("the notice has the box for the automatic fetch, ticked, with what it fetches and how much", () => {
     const a = api({ confirmed: false });
     mount(a);
@@ -105,7 +130,49 @@ describe("the Fetch prices bar", () => {
     expect(text).toContain("at most once a day, and only when something is due");
     expect(text).toContain("about 4 MB per chain and day");
     click(button("Got it, fetch prices"));
-    expect(a.confirm).toHaveBeenCalledWith(true);
+    expect(a.confirm).toHaveBeenCalledWith(true, false);
+  });
+  it("the box for reference prices is its own and starts unticked; ticking it is handed to confirm", () => {
+    const a = api({ confirmed: false, reference: true });
+    mount(a);
+    click(button("Fetch prices"));
+    const box = g.root.querySelector<HTMLInputElement>("[data-reference-box] input");
+    expect(box?.checked).toBe(false);
+    click(button("Got it, fetch prices"));
+    expect(a.confirm).toHaveBeenCalledWith(true, false);
+    const b = api({ confirmed: false, reference: true });
+    mount(b);
+    click(button("Fetch prices"));
+    click(g.root.querySelector("[data-reference-box] input"));
+    click(button("Got it, fetch prices"));
+    expect(b.confirm).toHaveBeenCalledWith(true, true);
+  });
+  it("a device that confirmed before is asked about the new host alone, and nothing runs before the answer", () => {
+    const a = api({ confirmed: true, reference: true, referenceAsk: true });
+    mount(a);
+    click(button("Fetch prices"));
+    expect(a.run).not.toHaveBeenCalled();
+    expect(g.root.querySelector("[data-reference-notice]")?.textContent).toContain("www.aldi-nord.de");
+    expect(g.root.textContent).not.toContain("12 MB");
+    click(g.root.querySelector("[data-reference-box] input"));
+    click(button("Got it, fetch prices"));
+    expect(a.confirmReference).toHaveBeenCalledWith(true);
+    expect(a.confirm).not.toHaveBeenCalled();
+    expect(a.run).toHaveBeenCalledWith({ force: false });
+  });
+  it("asks the service with the Stores note: a store of Aldi Nord in use (no reference chain) runs at once", () => {
+    const a = api({ confirmed: true, reference: false, referenceAsk: false });
+    mount(a);
+    click(button("Fetch prices"));
+    expect(a.askedWith).toEqual([STORES]);
+    expect(g.root.querySelector("[data-reference-box]")).toBeNull();
+    expect(a.run).toHaveBeenCalledWith({ force: false });
+  });
+  it("a confirmed device with the answer already given runs at once", () => {
+    const a = api({ confirmed: true, reference: true, referenceAsk: false });
+    mount(a);
+    click(button("Fetch prices"));
+    expect(a.run).toHaveBeenCalledWith({ force: false });
   });
   it("an explicit Off stored on this device stays Off in the notice; an explicit On stays On", () => {
     for (const stored of [false, true]) {
@@ -114,7 +181,7 @@ describe("the Fetch prices bar", () => {
       click(button("Fetch prices"));
       expect(g.root.querySelector<HTMLInputElement>('.rz-holen-auto input[type="checkbox"]')?.checked).toBe(stored);
       click(button("Got it, fetch prices"));
-      expect(a.confirm).toHaveBeenCalledWith(stored);
+      expect(a.confirm).toHaveBeenCalledWith(stored, false);
       void act(() => {
         render(null, g.root);
       });
@@ -179,7 +246,7 @@ describe("the Fetch prices bar", () => {
     click(button("Fetch prices"));
     click(g.root.querySelector(".rz-holen-auto input"));
     click(button("Got it, fetch prices"));
-    expect(a.confirm).toHaveBeenCalledWith(false);
+    expect(a.confirm).toHaveBeenCalledWith(false, false);
     expect(a.api.autoOn()).toBe(false);
   });
   it("after the notice the switch of this device is in the bar and turns it off", () => {

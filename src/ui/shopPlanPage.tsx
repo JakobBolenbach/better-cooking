@@ -6,7 +6,7 @@ import { useMemo, useState } from "preact/hooks";
 import { todayIso } from "../parse";
 import type { Settings } from "../settings";
 import { planInput, runPlan, shopSettingsOf } from "../shopPlanItems";
-import { nothingPriced, planEmpty, planView, type PlanEmpty } from "../shopPlanView";
+import { lacking as lackingOf, nothingPriced, planEmpty, planView, type PlanEmpty } from "../shopPlanView";
 import { tr } from "../i18n";
 import type { PricesApi } from "../fetchProgress";
 import type { MigrateApi } from "../migrateService";
@@ -17,12 +17,24 @@ import { MigrateBanner } from "./migrateBanner";
 import { PageTitle } from "./pageTitle";
 import { Icon } from "./icons";
 import { Missing, Notes, StoreSections, Total, type OnChoice, type PlanChoice } from "./shopPlanParts";
+import { ReferenceSection } from "./shopPlanRef";
+import { RouteBlock, type RouteKit } from "./shopPlanRoute";
 import type { StoresEdit } from "../storesEdit";
 import type { PlanMode, ShopPlanUi } from "./shopPlanUi";
 
-function Empty(p: { why: PlanEmpty; onStores: () => void }) {
+/** The text of the first missing thing, as a hint above a plan that holds reference prices only (D9). */
+function Lacking({ why, place }: { why: "noStores" | "noPrices"; place: boolean }) {
+  const key = why === "noStores" ? (place ? "shopPlanEmptyPlaceOnly" : "shopPlanEmptyNoPlace") : "shopPlanEmptyPrices";
+  return (
+    <ul class="rz-sp-hinweise">
+      <li class="rz-hinweis">{tr(key)}</li>
+    </ul>
+  );
+}
+
+function Empty(p: { why: PlanEmpty; onStores: () => void; place?: boolean }) {
   const text = {
-    noStores: "shopPlanEmptyStores",
+    noStores: p.place ? "shopPlanEmptyPlaceOnly" : "shopPlanEmptyNoPlace",
     noPrices: "shopPlanEmptyPrices",
     noItems: "shopPlanEmptyItems",
     noMatch: "shopPlanEmptyMatch",
@@ -127,6 +139,10 @@ export function ShopPlanPage(p: {
   onEdit?: (edit: StoresEdit) => Promise<unknown>;
   settings: Settings;
   ui: ShopPlanUi;
+  /** The map and the link of the route (#337): the version for the tiles' User-Agent, the tile transport, phone or computer. Unset: no map. */
+  routeKit?: RouteKit;
+  /** What the last radius search answered per chain (src/searchState.ts). */
+  searchRecord?: unknown;
   onStores: () => void;
   /** The hint's button: to "Where do you shop?" on the Stores page (#330). Unset: it leads to the Stores page. */
   onNear?: () => void;
@@ -143,8 +159,9 @@ export function ShopPlanPage(p: {
         catalogs: p.catalogs ?? {},
         today,
         includeAppOnly: settings.includeAppOnly,
+        searchRecord: p.searchRecord,
       }),
-    [p.shopping, p.stores, p.catalogs, today, settings.includeAppOnly],
+    [p.shopping, p.stores, p.catalogs, today, settings.includeAppOnly, JSON.stringify(p.searchRecord ?? null)],
   );
   // The product a tap on "Not this product" just rejected, so the tap can be taken back (a mis-tap needs no trip into the note).
   const [rejected, setRejected] = useState<PlanChoice | null>(null);
@@ -174,6 +191,7 @@ export function ShopPlanPage(p: {
     return planView(runPlan(input, req), input, req);
   }, [input, key]);
   const why = empty ?? (view && nothingPriced(view) ? "noMatch" : null);
+  const missing = lackingOf(input);
   const damaged = input.stores.filter((st) => input.fetched[st.id]?.state === "damaged").map((st) => st.name);
   const lacking = useMemo(() => needsInput(p.stores), [p.stores]);
   const toggle = (id: string) => p.ui.setPicked(chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id]);
@@ -188,7 +206,7 @@ export function ShopPlanPage(p: {
       {lacking && <NeedsInputHint onNear={p.onNear ?? p.onStores} />}
       {empty ? (
         <>
-          {!(lacking && empty === "noStores") && <Empty why={empty} onStores={p.onStores} />}
+          {!(lacking && empty === "noStores") && <Empty why={empty} onStores={p.onStores} place={!!input.home} />}
           <Damaged names={damaged} />
         </>
       ) : (
@@ -203,7 +221,7 @@ export function ShopPlanPage(p: {
           />
           {why && (
             <>
-              <Empty why={why} onStores={p.onStores} />
+              <Empty why={why} onStores={p.onStores} place={!!input.home} />
               <Damaged names={damaged} />
             </>
           )}
@@ -218,7 +236,10 @@ export function ShopPlanPage(p: {
                   }}
                 />
               )}
+              {missing && !(missing === "noStores" && lacking) && <Lacking why={missing} place={!!input.home} />}
+              {view.route && <RouteBlock route={view.route} kit={p.routeKit} />}
               <StoreSections stores={view.stores} onChoice={choose} />
+              {view.reference && <ReferenceSection reference={view.reference} />}
               <Total view={view} />
               <Missing items={view.missing} />
               <Notes view={view} mode={mode} />

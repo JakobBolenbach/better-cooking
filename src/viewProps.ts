@@ -3,6 +3,7 @@
 // src/view.ts on every render; it holds no state of its own. `recipes` and the other state of the view are captured per
 // render (like everything the UI sees), `settings` is read live: hand these closures to nothing that outlives a render.
 import { Notice, Platform, type App as ObsidianApp } from "obsidian";
+import { obsidianTileFetch } from "./tileTransport";
 import type BetterCookingPlugin from "./main";
 import { folderMissing } from "./folder";
 import { newsMayShow } from "./setup";
@@ -130,6 +131,8 @@ function listProps({ v, s, p }: Ctx) {
     stores: s.stores,
     catalogs: s.catalogs,
     prices: p.priceFetch,
+    searchRecord: p.searchState.load(),
+    routeKit: { version: p.manifest.version, fetchTile: obsidianTileFetch, mobile: Platform.isMobile },
     near: p.near,
     migration: p.migration,
     onStoresEdit: (edit: StoresEdit) => v.editStores(edit),

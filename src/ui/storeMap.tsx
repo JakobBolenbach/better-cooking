@@ -1,8 +1,8 @@
 // The stores map (issue #320, ADR 0012 "Stores on a map"): a small slippy map of our own (no map library), OpenStreetMap tiles through
 // src/tileLoader.ts, SVG layers for home, radius, route and stops (src/ui/storeMapLayers.tsx), pan/pinch/wheel (src/ui/storeMapGestures.ts), and
-// below it a plain list of the same stops with the same toggle (src/ui/storeMapList.tsx). Not wired into a page yet.
+// below it a plain list of the same stops with the same toggle (src/ui/storeMapList.tsx). The page "Shopping plan" shows it with the route (src/ui/shopPlanRoute.tsx).
 // - `StoreMapGate` is what a page shows: a button "Show map" and the list. Tiles are only asked for after the tap, and only the tiles of the
-//   view; closing the map (the component leaves the page) revokes every picture.
+//   view; closing the map (the component leaves the page) ends its loader.
 // - The box is `width: 100%; max-width: 100%; overflow: hidden`: it never widens the page (src/plugin.css, the overflow guard of dev/e2e).
 // - "© OpenStreetMap" (link to the copyright page) is always shown at the bottom right; the zoom buttons sit at the top left.
 // - Dark mode: a CSS filter on the tile layer only (src/plugin.css).
@@ -27,6 +27,8 @@ export interface StoreMapProps {
   route: readonly string[];
   roundTrip?: boolean;
   onToggle: (id: string) => void;
+  /** A tap on a pin jumps to the store (the plan's map) instead of switching it. */
+  jump?: boolean;
   /** Plugin version for the User-Agent of the tile requests. */
   version: string;
   /** The transport of the tile requests: `obsidianTileFetch` in the plugin, a stand-in in tests and the preview. */
@@ -42,7 +44,7 @@ export function firstView(p: Pick<StoreMapProps, "home" | "radiusKm" | "stops">,
     pts.push(p.home);
     if (p.radiusKm) pts.push(...circleExtent(p.home, p.radiusKm));
   }
-  const fit = fitBounds(pts, size, 32);
+  const fit = fitBounds(pts, size, 56);
   return fit ? { center: fit.center, zoom: clampZoom(fit.zoom) } : null;
 }
 
@@ -72,6 +74,7 @@ export function StoreMap(p: StoreMapProps) {
   const [view, setView] = useState<MapView | null>(null);
   const [, redraw] = useState(0);
   const now = useRef<{ view: MapView; size: Size } | null>(null);
+  const touched = useRef(false); // the user panned or zoomed: the view is theirs, a new size no longer refits it
   const loader = useMemo(
     () => createTileLoader({ version: p.version, fetch: p.fetchTile, store: p.store ?? sessionTileStore }),
     [],
@@ -82,7 +85,7 @@ export function StoreMap(p: StoreMapProps) {
     const off = loader.subscribe(() => redraw((n) => n + 1));
     return () => {
       off();
-      loader.dispose(); // revokes every blob address
+      loader.dispose();
     };
   }, [loader]);
 
@@ -104,6 +107,11 @@ export function StoreMap(p: StoreMapProps) {
     if (!view && size.w > 0) setView(firstView(p, size));
   }, [size, view, p.home, p.radiusKm, p.stops]);
 
+  // The box changed its size (rotation, split pane): fit the first view again as long as the user has not moved the map.
+  useEffect(() => {
+    if (view && !touched.current && size.w > 0) setView(firstView(p, size));
+  }, [size.w, size.h]);
+
   now.current = view && size.w > 0 ? { view, size } : null;
   // `set` also updates the ref at once, so that two events before the next render (a pinch ending) start from the newest view.
   const host = useMemo(
@@ -111,6 +119,7 @@ export function StoreMap(p: StoreMapProps) {
       box,
       get: () => now.current,
       set: (v: MapView) => {
+        touched.current = true;
         if (now.current) now.current = { ...now.current, view: v };
         setView(v);
       },
@@ -125,7 +134,9 @@ export function StoreMap(p: StoreMapProps) {
   }, [loader, view, size]);
 
   const step = (d: number) => {
-    if (view) setView(zoomAt(view, size, { x: size.w / 2, y: size.h / 2 }, Math.round(view.zoom) + d));
+    if (!view) return;
+    touched.current = true;
+    setView(zoomAt(view, size, { x: size.w / 2, y: size.h / 2 }, Math.round(view.zoom) + d));
   };
   const blocked = loader.state() === "blocked";
   const failed =
@@ -153,6 +164,7 @@ export function StoreMap(p: StoreMapProps) {
             roundTrip={p.roundTrip ?? true}
             colors={colors}
             onToggle={p.onToggle}
+            jump={p.jump}
           />
         </>
       )}

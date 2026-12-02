@@ -6,7 +6,7 @@
 // tests/fetchPlan.test.ts and tests/fetchMerge.test.ts.
 
 import { chainsWithOldNotes } from "./chainNotes";
-import { chainTargets, type ChainTarget } from "./chainUse";
+import { chainTargets, searchesOfText, type ChainTarget } from "./chainUse";
 import { isLarge, largeStateOf, targetsForRun, type LargeState } from "./fetchLarge";
 import { autoChains, markTriedIn, triesFrom } from "./fetchAuto";
 import { DeviceChoices } from "./fetchDevice";
@@ -36,7 +36,9 @@ import type { LocalStore } from "./localStore";
 import { todayIso } from "./parse";
 import type { PriceCatalogs } from "./priceCatalogService";
 import { OFFER_BUDGET_BYTES, type BinaryTransport, type PriceGet, type Transport } from "./priceFetch";
+import { referenceItems, referenceTarget } from "./fetchReference";
 import { shopItemsFromList } from "./shopPlanItems";
+import type { ShopSettings } from "./shopPrices";
 import { parseProductChoices } from "./productChoices";
 
 /** What the service needs from the plugin. */
@@ -48,6 +50,8 @@ export interface FetchHost {
   confirmation: LocalStore;
   /** The switch "fetch automatically when I open the plan" of this device (a stored `true` is on), and the day of the last automatic try per chain id. Unset: no automatic fetch. */
   autoSwitch?: LocalStore;
+  /** Where "the box for reference prices was ticked" is kept: this device and vault, not synchronised (ADR 0012 D9). Unset: never asked, no reference request. */
+  referenceConfirmation?: LocalStore;
   autoTries?: LocalStore;
   /** The budget of the day for a big download per file (src/largeBudget.ts), kept on this device only. */
   largeTries?: LocalStore;
@@ -62,6 +66,12 @@ export interface FetchHost {
   pdf?: PdfReader;
   /** Shared with the store search: only one of the two sends requests at a time. */
   gate?: RequestGate;
+  /** The setting "Fetch reference prices" (ADR 0012 D9): also read Aldi Nord's regular prices for the items no chain of the plan prices, without an Aldi Nord store. Unset: off. */
+  reference?: () => boolean;
+  /** The plan's settings (maximum of stores, cost, app prices): the set of items without a price is the one the plan page shows. Unset: the defaults. */
+  shopSettings?: () => ShopSettings;
+  /** The record of the last store searches kept on this device (src/searchState.ts): the items asked for as reference are those the plan page lacks with the same candidates. Unset: none. */
+  searchRecord?: () => unknown;
   /** The device is a phone or tablet (Platform.isMobile): the question before the Lidl flyer adds a word about memory. */
   mobile?: boolean;
 }
@@ -85,7 +95,7 @@ export class PriceFetcher implements PricesApi {
 
   constructor(private host: FetchHost) {
     this.gate = host.gate ?? new RequestGate();
-    this.device = new DeviceChoices(host.confirmation, host.autoSwitch);
+    this.device = new DeviceChoices(host.confirmation, host.autoSwitch, host.referenceConfirmation);
     this.regionDeps = {
       ...(host.confirmedRegions ? { confirmedRegions: host.confirmedRegions } : {}),
       step: (id, step) => this.step(id, step),
@@ -141,7 +151,7 @@ export class PriceFetcher implements PricesApi {
       ]);
       // A chain with a note per store of the beta waits for the switch: no request, no question about a download that the run would refuse.
       if (chainsWithOldNotes(old, texts).has(chainId)) return { kind: "migrate" };
-      const all = chainTargets(storesText, headersOf(texts), day);
+      const all = chainTargets(storesText, headersOf(texts), day, false, this.searches(storesText));
       const found = targetsForRun(all, chainId, this.largeStates(texts, day));
       // A chain that is unknown or no big-download one has nothing to name; one whose flyer is current has nothing to ask for.
       if (!all.some((t) => t.id === chainId && isLarge(t))) return { kind: "none" };
@@ -175,7 +185,15 @@ export class PriceFetcher implements PricesApi {
   }
 
   confirmed = (): boolean => this.device.confirmed();
-  confirm = (auto = false): void => this.device.confirm(auto);
+  confirm = (auto = false, reference = false): void => this.device.confirm(auto, reference);
+  /** The setting "Fetch reference prices" is on and this device has not ticked the box for it yet: the notice asks (ADR 0012 D9). */
+  referenceAsk = (storesText: string, catalogs?: Record<string, string | undefined>): boolean =>
+    this.host.reference?.() === true &&
+    !this.device.referenceOk() &&
+    this.chainsInUse(storesText, catalogs).some((c) => c.reference === true);
+  /** The reference fetch may run: the setting is on and this device ticked the separate box. */
+  private referenceAllowed = (): boolean => this.host.reference?.() === true && this.device.referenceOk();
+  confirmReference = (on: boolean): void => this.device.setReference(on);
   autoOn = (): boolean => this.device.autoOn();
   /** The switch as the device stores it (shown in the settings); an automatic try also needs the confirmation (`autoOn`). */
   autoChosen = (): boolean => this.device.autoChosen();
@@ -200,11 +218,21 @@ export class PriceFetcher implements PricesApi {
     }
   }
 
-  chainsInUse(storesText: string): ChainInUse[] {
+  /** The device's answers of the store searches for the place of this Stores note (src/searchState.ts). */
+  searches(storesText: string) {
+    return searchesOfText(this.host.searchRecord?.(), storesText);
+  }
+
+  /** `catalogs` are the texts of the chains' notes (chain id to text), the ones a run reads: they decide, as in the run, whether a chain without a market is a target. */
+  chainsInUse(storesText: string, catalogs: Record<string, string | undefined> = {}): ChainInUse[] {
     const day = todayIso((this.host.now ?? (() => new Date()))());
-    return chainTargets(storesText, {}, day).flatMap((t) =>
+    const targets = chainTargets(storesText, headersOf(catalogs), day, false, this.searches(storesText));
+    const own = targets.flatMap((t) =>
       t.chain && !t.chain.large ? [{ name: t.name, hosts: [...t.chain.hosts] }] : [],
     );
+    // The reference fetch asks Aldi Nord too when no store of it is in use: the notice names it.
+    const ref = referenceTarget(this.host.reference?.() === true, targets);
+    return ref && ref.chain ? [...own, { name: ref.name, hosts: [...ref.chain.hosts], reference: true as const }] : own;
   }
 
   cancel(): void {
@@ -252,7 +280,7 @@ export class PriceFetcher implements PricesApi {
       const day = todayIso((this.host.now ?? (() => new Date()))());
       const loaded = await this.load(request, day);
       if (!loaded) return;
-      const { items, choices, targets, texts, migrate } = loaded;
+      const { items, referenceWanted, choices, targets, texts, migrate } = loaded;
       shown = true;
       this.set({
         running: true,
@@ -261,6 +289,7 @@ export class PriceFetcher implements PricesApi {
       });
       const ctx: RunContext = {
         wanted: items,
+        referenceWanted,
         choices,
         force: request.force === true,
         auto: request.auto === true,
@@ -273,8 +302,18 @@ export class PriceFetcher implements PricesApi {
       for (const t of targets) {
         if (this.cancelled) entries.push(skipped(t.name, "cancelled"));
         else {
+          if (t.reference) {
+            // After the chains of this run: only what no chain of the plan prices with the notes they just wrote (ADR 0012 D9).
+            ctx.referenceWanted = await this.referenceAfter(day);
+            if (!ctx.referenceWanted.length) {
+              this.step(t.id, "done");
+              continue;
+            }
+          }
           if (ctx.auto) markTriedIn(this.host.autoTries, t.id, day);
-          entries.push(await fetchChain(this.deps, t, texts[t.id] ?? "", ctx));
+          entries.push(
+            await fetchChain(this.deps, t, t.reference ? await this.freshNote(t.id) : (texts[t.id] ?? ""), ctx),
+          );
         }
         this.step(t.id, "done");
       }
@@ -284,6 +323,20 @@ export class PriceFetcher implements PricesApi {
       if (shown) this.set({ running: false, stores: this.current.stores, entries });
       release();
     }
+  }
+
+  private async freshNote(id: string): Promise<string> {
+    return (await this.host.catalogs.readTexts())[id] ?? "";
+  }
+
+  /** The items still without a price in the plan, from the notes as the chains of this run left them. */
+  private async referenceAfter(day: string): Promise<ReturnType<typeof wantedOf>> {
+    const [storesText, shopping, texts] = await Promise.all([
+      this.host.storesText(),
+      this.host.shoppingText(),
+      this.host.catalogs.readTexts(),
+    ]);
+    return referenceItems(shopping, storesText, texts, day, this.host.shopSettings?.(), this.host.searchRecord?.());
   }
 
   /**
@@ -300,7 +353,7 @@ export class PriceFetcher implements PricesApi {
     const migrate = chainsWithOldNotes(old, texts);
     // The chains of big downloads (Lidl) only on the user's own tap with the size shown (`request.large`), never in an automatic try.
     let targets = targetsForRun(
-      chainTargets(storesText, headersOf(texts), day, request.force === true),
+      chainTargets(storesText, headersOf(texts), day, request.force === true, this.searches(storesText)),
       request.large,
       request.large === undefined ? undefined : this.largeStates(texts, day),
     );
@@ -308,10 +361,24 @@ export class PriceFetcher implements PricesApi {
     if (request.large !== undefined && !targets.length) return undefined;
     const items = wantedOf(shopItemsFromList(shopping));
     const choices = keyChoices(parseProductChoices(storesText), keyerOf(storesText));
+    // The reference target (ADR 0012 D9): Aldi Nord's regular prices for the items no chain of the plan prices, only when the setting is on and never in a run of the big download.
+    const ref = request.large === undefined ? referenceTarget(this.referenceAllowed(), targets) : undefined;
+    // What the plan lacks before the run: it only decides whether the reference target takes part; the items it asks for are worked out after the chains (`wantedAfter`).
+    const referenceWanted = ref
+      ? referenceItems(shopping, storesText, texts, day, this.host.shopSettings?.(), this.host.searchRecord?.())
+      : [];
+    if (ref && referenceWanted.length) targets = [...targets, ref];
     if (request.auto) {
-      targets = autoChains(targets, texts, items, day, triesFrom(this.host.autoTries, day), choices, migrate);
+      const tries = triesFrom(this.host.autoTries, day);
+      const plain = targets.filter((t) => !t.reference);
+      const kept = autoChains(plain, texts, items, day, tries, choices, migrate);
+      const keptRef =
+        ref && referenceWanted.length && targets.includes(ref)
+          ? autoChains([ref], texts, referenceWanted, day, tries, choices, migrate, { regularOnly: true })
+          : [];
+      targets = [...kept, ...keptRef];
       if (!targets.length || this.abandonAuto) return undefined;
     }
-    return { targets, items, choices, texts, migrate };
+    return { targets, items, referenceWanted, choices, texts, migrate };
   }
 }

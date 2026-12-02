@@ -23,8 +23,8 @@ const stops: MapStop[] = [
   { id: "b", chain: "Lidl", name: "Lidl Testallee", lat: 50.92, lng: 6.99, used: false },
 ];
 let root: HTMLElement;
-let revoked: string[];
-let made: number;
+let boxSize = { w: 390, h: 300 };
+let resized: (() => void) | null = null;
 const tick = () => act(() => new Promise<void>((r) => setTimeout(r, 0)));
 const inAct = (fn: () => unknown): void =>
   void act(() => {
@@ -33,15 +33,16 @@ const inAct = (fn: () => unknown): void =>
 
 beforeEach(() => {
   setLanguage("en");
+  boxSize = { w: 390, h: 300 };
+  resized = null;
   root = document.createElement("div");
   document.body.append(root);
-  revoked = [];
-  made = 0;
-  URL.createObjectURL = () => `blob:test/${++made}`;
-  URL.revokeObjectURL = (u) => void revoked.push(u);
   vi.stubGlobal(
     "ResizeObserver",
     class {
+      constructor(cb: () => void) {
+        resized = cb;
+      }
       observe() {}
       disconnect() {}
     },
@@ -51,10 +52,10 @@ beforeEach(() => {
     return {
       left: 0,
       top: 0,
-      right: box ? 390 : 0,
-      bottom: box ? 300 : 0,
-      width: box ? 390 : 0,
-      height: box ? 300 : 0,
+      right: box ? boxSize.w : 0,
+      bottom: box ? boxSize.h : 0,
+      width: box ? boxSize.w : 0,
+      height: box ? boxSize.h : 0,
       x: 0,
       y: 0,
       toJSON() {},
@@ -197,12 +198,37 @@ describe("the open map", () => {
     for (let i = 0; i < 20; i++) inAct(() => root.querySelectorAll<HTMLButtonElement>(".rz-map-zoom-knopf")[1].click());
     expect(Number(q(".rz-map")!.dataset.zoom)).toBe(5);
   });
-  it("revokes every picture when the map leaves the page", async () => {
+  it("fits the first view again when the box changes its size, until the user has moved the map", async () => {
     setup({ startOpen: true });
     await tick();
-    expect(made).toBeGreaterThan(0);
+    const pin = () => q(".rz-map-pin")?.getAttribute("transform");
+    const before = pin();
+    const z0 = Number(q(".rz-map")!.dataset.zoom);
+    boxSize = { w: 1400, h: 900 };
+    inAct(() => resized!());
+    await tick();
+    const wide = pin();
+    expect(wide).not.toBe(before);
+    expect(Number(q(".rz-map")!.dataset.zoom)).toBeGreaterThan(z0); // the larger box fits the radius at a higher zoom
+    inAct(() => root.querySelectorAll<HTMLButtonElement>(".rz-map-zoom-knopf")[0].click()); // the user zooms
+    const zoomed = pin();
+    const z = q(".rz-map")!.dataset.zoom;
+    boxSize = { w: 390, h: 300 };
+    inAct(() => resized!());
+    await tick();
+    expect(q(".rz-map")!.dataset.zoom).toBe(z); // theirs now: not refitted
+    expect(pin()).not.toBe(zoomed); // only the centre stays, the box is narrower
+  });
+  it("shows the tiles as data: pictures (Obsidian's startup snapshot blocks blob: ones) and makes no blob address", async () => {
+    const make = vi.fn(() => "blob:never");
+    URL.createObjectURL = make;
+    setup({ startOpen: true });
+    await tick();
+    const srcs = [...root.querySelectorAll<HTMLImageElement>(".rz-map-kacheln img")].map((i) => i.getAttribute("src"));
+    expect(srcs.length).toBeGreaterThan(0);
+    expect(srcs.every((u) => u?.startsWith("data:image/png;base64,"))).toBe(true);
     inAct(() => render(null, root));
-    expect(revoked.length).toBe(made);
+    expect(make).not.toHaveBeenCalled();
   });
 });
 

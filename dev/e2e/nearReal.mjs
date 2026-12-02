@@ -10,6 +10,7 @@ import path from "node:path";
 import { chromium } from "playwright-core";
 import { ensureObsidian, setupVault, startObsidian } from "./obsidian.mjs";
 import { sidewaysOverflow } from "./overflow.mjs";
+import { isCspViolation, loadInSnapshotCsp, visibleTiles } from "./tileCheck.mjs";
 import { ready, waitForPlugin } from "./shoot.mjs";
 
 const repo = path.resolve(import.meta.dirname, "..", "..");
@@ -56,7 +57,7 @@ try {
     .find((p) => p.url().startsWith("app://obsidian.md"));
   if (!page) throw new Error("no Obsidian window");
   const errors = [];
-  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  page.on("console", (m) => (m.type() === "error" || isCspViolation(m.text())) && errors.push(m.text()));
   await ready(page, lang);
   await waitForPlugin(page, "start");
   await page.setViewportSize({ width: 1400, height: 900 });
@@ -202,6 +203,13 @@ try {
     `map: ${tiles} tile pictures shown, banner: ${JSON.stringify(banner)}, pins: ${await view.locator(".rz-map-pin").count()}`,
   );
   check(tiles > 0 && !banner, "the map shows live tiles and no blocked banner");
+  const real = await visibleTiles(page, VIEW);
+  const snap = await loadInSnapshotCsp(page, VIEW);
+  console.log(
+    `map: real visible tiles ${JSON.stringify(real)}, under the CSP of the start-up snapshot ${JSON.stringify(snap)}`,
+  );
+  check(real.real > 0, "at least one real tile picture is visible in the map");
+  check(snap.total > 0 && snap.loaded === snap.total, "every tile picture loads under `img-src app: data:`");
   await view.locator(".rz-map").scrollIntoViewIfNeeded();
   await shot("8-map");
   const pin = view.locator(".rz-map-pin").first();

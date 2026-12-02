@@ -10,8 +10,11 @@
 // none. All the markets that qualify are given in that order, so a market that turns out to be gone is followed by the next one in the same
 // run. Pure, no Obsidian, no network, no clock (today is passed in). Tested in tests/chainUse.test.ts.
 
+import { chainWide } from "./chainCandidates";
+import { needsInput } from "./nearHint";
 import { regionOfMarket } from "./chainRegions";
-import { chainOf } from "./chains";
+import { CHAINS, chainOf } from "./chains";
+import { searchesFor, type SearchState } from "./searchState";
 import type { ChainSource, Market } from "./chains/types";
 import { addDays } from "./dates";
 import { linesOf } from "./noteSections";
@@ -41,6 +44,8 @@ export interface ChainTarget {
   candidates: Market[];
   /** The representative market, null for a chain without markets. */
   market: Market | null;
+  /** Only for reference prices (ADR 0012 D9, issue #337): the chain is not in use, its regular prices are read for the items no chain of the plan prices; no offers, no market. */
+  reference?: true;
 }
 
 /** The place of the Stores note (its front matter, read from the text; the same keys the service writes). */
@@ -100,6 +105,15 @@ export function marketStops(stops: readonly Stop[], chainId: string, home: LatLn
   return [...own].sort((a, b) => far(a) - far(b));
 }
 
+/** Is this the header of a note of a fetch of the chain proper (not the reference fetch's). */
+export const ownNote = (h: CatalogHeader | undefined): boolean => !!h && !h.reference;
+
+/** The device's answers of the store searches that hold for the place and radius of this Stores note (src/searchState.ts). */
+export function searchesOfText(raw: unknown, storesText: string): Record<string, SearchState> {
+  const place = placeOfText(storesText);
+  return searchesFor(raw, place.coords, place.radius);
+}
+
 /** The chain in use as a target for a run: see the head. `header` is the chain note's header (undefined: no note yet). */
 export function targetOf(
   id: string,
@@ -123,15 +137,28 @@ export function targetOf(
 
 /**
  * The chains of a Stores note that are in use, as targets, in the order of their first used stop. `headers` are the headers of the chain notes
- * by chain id (what a note says about its market and its unlisted markets); `force` ("fetch again") ignores the unlisted markets.
+ * by chain id (what a note says about its market and its unlisted markets); `force` ("fetch again") ignores the unlisted markets. `searches` are the device's
+ * answers of the store searches: a chain that needs no market and is a plan candidate by rule (3) (src/chainCandidates.ts `chainWide`) is a target too, so
+ * a device that never fetched it fetches it on the next run (its offers are chain-wide, nothing personal is sent). A chain whose stops are all `no` never is.
  */
 export function chainTargets(
   storesText: string,
   headers: Readonly<Record<string, CatalogHeader | undefined>>,
   today: string,
   force = false,
+  searches: Readonly<Record<string, SearchState | undefined>> = {},
 ): ChainTarget[] {
   const place = placeOfText(storesText);
-  const used = groupUsed(planStops(storesText).stops, place);
-  return [...used].map(([id, group]) => targetOf(id, group, place.coords, headers[id], today, force));
+  const stops = planStops(storesText).stops;
+  const used = groupUsed(stops, place);
+  const input = !needsInput(storesText);
+  const targets = [...used].map(([id, group]) => targetOf(id, group, place.coords, headers[id], today, force));
+  for (const chain of CHAINS) {
+    if (used.has(chain.id)) continue;
+    const mine = stops.filter(({ stop }) => (chainOf(stop.chainId) ?? chainOf(stop.chain))?.id === chain.id);
+    const off = mine.length > 0 && mine.every(({ stop }) => stop.use === "no");
+    if (off || !chainWide(chain, searches[chain.id], place, input, ownNote(headers[chain.id]))) continue;
+    targets.push(targetOf(chain.id, { name: chain.name, stops: [] }, place.coords, headers[chain.id], today, force));
+  }
+  return targets;
 }

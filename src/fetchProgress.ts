@@ -2,6 +2,7 @@
 // run, and the interface the pages get (`PricesApi`, implemented by src/fetchPricesService.ts). Types only, no Obsidian.
 
 import type { RunEntry } from "./fetchStatus";
+import type { SearchState } from "./searchState";
 
 export type Step = "waiting" | "offers" | "flyer" | "late" | "reading" | "regular" | "done";
 
@@ -25,6 +26,8 @@ export interface FetchState {
 export interface ChainInUse {
   name: string;
   hosts: string[];
+  /** The chain is only asked for reference prices (the setting "Fetch reference prices"), not because a store of it is in use. */
+  reference?: true;
 }
 
 export interface RunRequest {
@@ -64,7 +67,11 @@ export interface PricesApi {
   /** The first-run notice of this device was confirmed. */
   confirmed(): boolean;
   /** Confirms the notice on this device; `auto` is the box "fetch automatically when I open the plan" (the switch of this device). */
-  confirm(auto?: boolean): void;
+  confirm(auto?: boolean, reference?: boolean): void;
+  /** The setting for reference prices is on, the run would ask for them (Aldi Nord is no chain in use) and this device has not ticked its separate box: the notice asks again, only for that (ADR 0012 D9). Unset: never. */
+  referenceAsk?(storesText: string, catalogs?: Record<string, string | undefined>): boolean;
+  /** Remembers the box for reference prices on this device (the notice that came after the first one). */
+  confirmReference?(on: boolean): void;
   /** The automatic fetch is on for this device (confirmed, and the switch is on). */
   autoOn(): boolean;
   /** The switch as this device stored it: true or false when the user chose, undefined when nothing was chosen yet. */
@@ -73,8 +80,10 @@ export interface PricesApi {
   setAuto(on: boolean): void;
   /** The user opened the shopping plan: an automatic try, when the rules in src/fetchAuto.ts allow one. Never throws, never starts a second run. */
   auto(): Promise<void>;
+  /** The device's answers of the store searches for the place of this Stores note (candidate rule (3), src/chainCandidates.ts): a chain without a market that is a candidate by it is fetched too. Unset: none. */
+  searches?(storesText: string): Record<string, SearchState>;
   /** The chains of the stores of this Stores note that a run would ask. */
-  chainsInUse(storesText: string): ChainInUse[];
+  chainsInUse(storesText: string, catalogs?: Record<string, string | undefined>): ChainInUse[];
 }
 
 export const IDLE: FetchState = { running: false, stores: [], entries: null };

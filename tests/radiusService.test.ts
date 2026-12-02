@@ -6,6 +6,8 @@ import { mergeStops } from "../src/stopsMerge";
 import type { Stop } from "../src/stops";
 import { RadiusSearcher, type RadiusHost } from "../src/radiusService";
 import { RequestGate } from "../src/requestGate";
+import { roundedPlace } from "../src/radiusSearch";
+import { searchesFor } from "../src/searchState";
 import type { Transport } from "../src/priceFetch";
 import type { MergeInput } from "../src/stopsMerge";
 import { townPage, townPayload } from "./chains/lidlPayloadFixtures";
@@ -31,6 +33,8 @@ function setup(
     geo?: Record<string, string | FetchResponse | Error>;
     known?: Stop[];
     gate?: RequestGate;
+    /** Where the answer per chain is kept (the plan reads it). */
+    kept?: { load(): unknown; save(v: unknown): void };
   } = {},
 ) {
   const chains = recorder({ ...pages(), ...over.table });
@@ -53,6 +57,7 @@ function setup(
     version: "1.2.0",
     gate,
     clock: instantClock(),
+    ...(over.kept ? { searchState: over.kept } : {}),
     transport: watch(chains.transport),
     geoTransport: watch(geo.transport),
     stores: {
@@ -70,6 +75,24 @@ function setup(
 }
 
 describe("search", () => {
+  it("keeps the answer per chain for the plan: failed for Aldi Süd, nothing for a found chain, and a store that throws changes nothing", async () => {
+    let value: unknown;
+    const kept = { load: () => value, save: (v: unknown) => void (value = v) };
+    const { s } = setup({ geo: { [OVERPASS_URL]: refuse(504) }, kept });
+    await s.search({ home: HOME, radius: 15, chains: ALL });
+    const states = searchesFor(value, roundedPlace(HOME), 15);
+    expect(states["aldi-sued"]).toBe("failed");
+    expect(states.penny).toBeUndefined();
+    const again = setup({
+      kept: {
+        load: () => value,
+        save: () => {
+          throw new Error("full");
+        },
+      },
+    });
+    await expect(again.s.search({ home: HOME, radius: 15, chains: ALL })).resolves.toMatchObject({ status: "done" });
+  });
   it("reads every ticked chain around Köln and reports found, none and the chains that are not searched", async () => {
     const { s, chains, geo, merges, overlap } = setup();
     const r = await s.search({ home: HOME, radius: 15, chains: ALL });

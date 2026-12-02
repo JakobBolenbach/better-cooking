@@ -8,6 +8,7 @@ import { BetterCookingSettingTab } from "./settingsTab";
 import { migrateSettings } from "./migrate";
 import { SettingsSync } from "./settingsSync";
 import { SettingsViews } from "./settingsViews";
+import { shopSettingsOf } from "./shopPlanItems";
 import { resolveLanguage, resolveNoteLang, setLanguage, language, tr, type Lang } from "./i18n";
 import { makeNoteFormat, ownFieldNames, type NoteFormat, type NoteLang } from "./noteFormat";
 import { ListNotes } from "./listNotes";
@@ -78,12 +79,18 @@ export default class BetterCookingPlugin extends Plugin {
     catalogs: this.priceCatalogs,
     confirmation: localStore(this.app, LOCAL_KEYS.fetchConfirmed),
     autoSwitch: localStore(this.app, LOCAL_KEYS.fetchAuto),
+    referenceConfirmation: localStore(this.app, LOCAL_KEYS.fetchReference),
     autoTries: localStore(this.app, LOCAL_KEYS.fetchAutoTries),
     largeTries: localStore(this.app, LOCAL_KEYS.fetchLargeTries),
     confirmedRegions: this.regions,
     gate: this.gate,
+    reference: () => this.settings.shopReference,
+    shopSettings: () => shopSettingsOf(this.settings),
+    searchRecord: () => this.searchState.load(),
     mobile: Platform.isMobile,
   });
+  /** The answer of the last radius search per chain, kept on this device for the plan (src/searchState.ts). */
+  readonly searchState = localStore(this.app, LOCAL_KEYS.searchState);
   /** The one-time switch to prices per chain (ADR 0012 D15, src/migrateService.ts): the plan for the banner, and the run on the user's tap. */
   migration = new Migration({
     app: this.app,
@@ -98,7 +105,12 @@ export default class BetterCookingPlugin extends Plugin {
     pin: (storesNote) => this.save({ storesNote }),
   });
   /** The place and the radius search "Läden in der Nähe": geocoding and the stops table, started only by the user (ADR 0012 D3, D5). */
-  radius = new RadiusSearcher({ version: this.manifest.version, gate: this.gate, stores: this.stores });
+  radius = new RadiusSearcher({
+    version: this.manifest.version,
+    gate: this.gate,
+    stores: this.stores,
+    searchState: this.searchState,
+  });
   /** What the page "Stores & prices" gets for "Wo kaufst du ein?": the search, the place, the notice of the first search and the map tiles (#330). */
   near = nearApi({
     searcher: this.radius,

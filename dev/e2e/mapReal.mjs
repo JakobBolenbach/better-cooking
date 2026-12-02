@@ -11,6 +11,7 @@ import path from "node:path";
 import { chromium } from "playwright-core";
 import { ensureObsidian, setupVault, startObsidian } from "./obsidian.mjs";
 import { ready, waitForPlugin } from "./shoot.mjs";
+import { isCspViolation, loadInSnapshotCsp, visibleTiles } from "./tileCheck.mjs";
 
 const repo = path.resolve(import.meta.dirname, "..", "..");
 const runDir = path.join(import.meta.dirname, ".run");
@@ -72,6 +73,8 @@ try {
     .flatMap((c) => c.pages())
     .find((p) => p.url().startsWith("app://obsidian.md"));
   if (!page) throw new Error("no Obsidian window");
+  const csp = [];
+  page.on("console", (m) => isCspViolation(m.text()) && csp.push(m.text()));
   await ready(page, lang);
   await waitForPlugin(page, "map");
   await page.setViewportSize({ width: 1400, height: 900 });
@@ -120,6 +123,19 @@ try {
     "every answer is a PNG",
   );
   check(shown === seen.length && banner === "", "all pictures are shown and no blocked banner");
+  const real = await visibleTiles(page, "#bc-map-host");
+  console.log(`visible real tiles: ${JSON.stringify(real)}`);
+  check(real.real > 0, `at least one real tile picture is visible in the map (${real.real} of ${real.total})`);
+  check(
+    real.sources.every((u) => u === "data:image/png;base64,"),
+    "the pictures are data: addresses (no blob:)",
+  );
+  const snap = await loadInSnapshotCsp(page, "#bc-map-host");
+  console.log(`tiles that load under the CSP of Obsidian's startup snapshot: ${JSON.stringify(snap)}`);
+  check(
+    snap.total > 0 && snap.loaded === snap.total,
+    "every tile picture also loads in a document with `img-src app: data:`",
+  );
   // What really arrives at a server through the real transport with the loader's headers.
   const ua = await page.evaluate(() => window.bcMap.seen[0].sentHeaders["User-Agent"]);
   const status = await page.evaluate(([u, h]) => window.bcMap.probe(u, { "User-Agent": h }), [echoUrl, ua]);
@@ -133,6 +149,9 @@ try {
   await page.waitForTimeout(500);
   await page.screenshot({ path: path.join(out, "map-real-dark.png") });
   await swipeCheck(page, check);
+  await page.waitForTimeout(1500);
+  for (const e of csp) console.log(`CSP: ${e}`);
+  check(csp.length === 0, "no Content-Security-Policy violation in the console");
 } finally {
   obsidian.stop();
   server.close();

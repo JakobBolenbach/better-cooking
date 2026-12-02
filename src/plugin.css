@@ -4419,6 +4419,42 @@ settings:
   flex-direction: column;
   gap: 8px;
 }
+/* Route block and reference prices of the plan (#337): long names and addresses wrap, the map box keeps the width of the page. */
+.rz-sp-route,
+.rz-sp-richt {
+  margin: 0 0 20px;
+}
+.rz-sp-route p,
+.rz-sp-richt p {
+  margin: 0 0 6px;
+  overflow-wrap: anywhere;
+}
+.rz-sp-route .rz-sp-route-summe {
+  font-weight: 600;
+}
+.rz-root .rz-sp-route-knopf {
+  margin: 10px 0 6px;
+}
+.rz-root .rz-sp-route-knopf .rz-knopf {
+  text-decoration: none;
+  white-space: normal;
+  text-align: center;
+}
+.rz-sp-halt {
+  margin: 0 0 6px;
+  overflow-wrap: anywhere;
+}
+.rz-sp-karte {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: 100%;
+  margin-top: 10px;
+}
+.rz-sp-karte > .rz-map {
+  align-self: stretch;
+}
 
 .rz-la section + section {
   margin-top: 28px;

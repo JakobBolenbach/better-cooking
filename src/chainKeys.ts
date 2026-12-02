@@ -22,8 +22,8 @@ export interface ChainRef {
 export interface ChainKeyer {
   /** The chain a Store cell stands for; undefined for a hand-only store. */
   refOf(storeName: string): ChainRef | undefined;
-  /** Every chain a stop names, by id, with the number of its stops and of the used ones (`isUsed`: `yes`, or `auto` inside the radius). */
-  chains: ReadonlyMap<string, ChainRef & { stops: number; used: number }>;
+  /** Every chain a stop names, by id, with the number of its stops of the used ones (`isUsed`: `yes`, or `auto` inside the radius) and of those the user set to `no`. */
+  chains: ReadonlyMap<string, ChainRef & { stops: number; used: number; denied: number }>;
 }
 
 const key = (name: string): string => foldName(cleanStoreName(name));
@@ -31,16 +31,17 @@ const key = (name: string): string => foldName(cleanStoreName(name));
 /** The keyer of a Stores note: stops of the table and legacy store sections with a chain, then the chains' own names. */
 export function keyerOf(storesText: string): ChainKeyer {
   const byName = new Map<string, ChainRef>();
-  const chains = new Map<string, ChainRef & { stops: number; used: number }>();
+  const chains = new Map<string, ChainRef & { stops: number; used: number; denied: number }>();
   const place = placeOfText(storesText);
   for (const { stop } of planStops(storesText).stops) {
     if (!stop.chainId) continue;
     const built = chainOf(stop.chainId) ?? chainOf(stop.chain);
     const id = built?.id ?? stop.chainId;
     const ref: ChainRef = { id, name: built?.name ?? (stop.chain || id), ...(built ? { chain: built } : {}) };
-    const entry = chains.get(id) ?? { ...ref, stops: 0, used: 0 };
+    const entry = chains.get(id) ?? { ...ref, stops: 0, used: 0, denied: 0 };
     entry.stops++;
     if (isUsed(stop, place)) entry.used++;
+    if (stop.use === "no") entry.denied++;
     chains.set(id, entry);
     if (stop.name && !byName.has(key(stop.name))) byName.set(key(stop.name), ref);
   }

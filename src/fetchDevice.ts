@@ -9,6 +9,7 @@ export class DeviceChoices {
   constructor(
     private confirmation: LocalStore,
     private autoSwitch?: LocalStore,
+    private reference?: LocalStore,
   ) {}
 
   confirmed(): boolean {
@@ -19,13 +20,31 @@ export class DeviceChoices {
     }
   }
 
-  confirm(auto = false): void {
+  confirm(auto = false, reference = false): void {
     try {
       this.confirmation.save(true);
     } catch {
       /* the notice is shown again next time */
     }
     this.setAuto(auto);
+    if (reference) this.setReference(true);
+  }
+
+  /** The user ticked the separate box that allows reference prices from Aldi Nord (ADR 0012 D9) on this device; only a stored `true` counts. */
+  referenceOk(): boolean {
+    try {
+      return this.reference?.load() === true;
+    } catch {
+      return false;
+    }
+  }
+
+  setReference(on: boolean): void {
+    try {
+      this.reference?.save(on);
+    } catch {
+      /* the box is shown again next time */
+    }
   }
 
   /** The switch is on and the notice was confirmed. */

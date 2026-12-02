@@ -30,6 +30,7 @@ import { PriceCatalogs } from "../src/priceCatalogService";
 import type { Transport } from "../src/priceFetch";
 import type { ChainSource } from "../src/chains/types";
 import { StoreFinder } from "../src/findStoresService";
+import { recordSearch } from "../src/searchState";
 import { RequestGate } from "../src/requestGate";
 import { marketList } from "./chains/pennyFixtures";
 import { normalWeek, productPage, sitemap } from "./chains/aldiNordFixtures";
@@ -190,6 +191,69 @@ describe("a run", () => {
     expect(r.texts.get("Prices/Aldi Nord.md")).toBeTruthy();
     expect([...r.texts.keys()].filter((k) => k.startsWith("Prices/"))).toEqual(["Prices/Aldi Nord.md"]);
     expect(r.fetcher.state().entries).toHaveLength(1);
+  });
+  it("a device that never fetched Aldi Süd fetches it when its search failed: a chain without a market is a target without a stop", async () => {
+    const stores =
+      "---\nplace: 50667 Köln\nplace-coordinates: [50.94, 6.96]\nradius: 15\n---\n# Stores\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Aldi Nord | Aldi | x | 50.95000, 6.96000 | | auto |\n";
+    const record = recordSearch(
+      undefined,
+      { lat: 50.94, lng: 6.96 },
+      15,
+      [{ id: "aldi-sued", status: "none", incomplete: true }],
+      "2026-12-08",
+    );
+    const asked: string[] = [];
+    const r = setup(
+      { "Stores.md": stores },
+      async (url) => {
+        asked.push(url);
+        return { status: 404, text: "", headers: {}, bytes: 0 };
+      },
+      "# List\n",
+      { searchRecord: () => record },
+    );
+    expect(r.fetcher.chainsInUse(stores).map((c) => c.name)).toEqual(["Aldi Nord", "Aldi Süd"]);
+    await r.fetcher.run();
+    expect(r.fetcher.state().entries?.map((e) => e.name)).toEqual(["Aldi Nord", "Aldi Süd"]);
+    expect(asked.some((u) => u.includes("aldi-sued.de"))).toBe(true);
+  });
+  it("the notice names Aldi Süd with a note of its own and no search answer, as the run asks it (second device)", async () => {
+    const stores =
+      "---\nplace: 50667 Köln\nplace-coordinates: [50.94, 6.96]\nradius: 15\n---\n# Stores\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Aldi Nord | Aldi | x | 50.95000, 6.96000 | | auto |\n";
+    const note = formatCatalog(
+      {
+        header: {
+          chain: "aldi-sued",
+          format: "chain",
+          fetched: "2026-12-01T09:00",
+          attempt: { day: "2026-12-01", result: "ok" },
+          sources: [],
+          misses: [],
+        },
+        offers: [],
+        regular: [],
+      },
+      "Aldi Süd",
+      "en",
+    );
+    const asked: string[] = [];
+    const r = setup({ "Stores.md": stores, "Prices/Aldi Süd.md": note }, async (url) => {
+      asked.push(url);
+      return { status: 404, text: "", headers: {}, bytes: 0 };
+    });
+    expect(r.fetcher.chainsInUse(stores).map((c) => c.name)).toEqual(["Aldi Nord"]);
+    const named = r.fetcher.chainsInUse(stores, { "aldi-sued": note });
+    expect(named.map((c) => c.name)).toEqual(["Aldi Nord", "Aldi Süd"]);
+    expect(named[1].hosts.length).toBeGreaterThan(0);
+    await r.fetcher.run();
+    expect(asked.some((u) => u.includes("aldi-sued.de"))).toBe(true);
+  });
+  it("without a failed search of Aldi Süd it is not fetched", async () => {
+    const stores =
+      "---\nplace: 50667 Köln\nplace-coordinates: [50.94, 6.96]\nradius: 15\n---\n# Stores\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Aldi Nord | Aldi | x | 50.95000, 6.96000 | | auto |\n";
+    const r = setup({ "Stores.md": stores });
+    await r.fetcher.run();
+    expect(r.fetcher.state().entries?.map((e) => e.name)).toEqual(["Aldi Nord"]);
   });
   it("two Kaufland stops are one chain and one market: after a refusal one request, one line", async () => {
     const stores =
