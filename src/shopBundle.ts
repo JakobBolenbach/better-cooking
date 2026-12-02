@@ -73,8 +73,9 @@ const withoutAmount = ({ amount: _a, unit: _u, ...rest }: ShopItem): ShopItem =>
  */
 export function bundle(rows: ShopItem[]): ShopItem[] {
   const all = rows.map(convertRow);
-  const counted = all.filter((c) => c.kind !== "none");
-  const pool = counted.length ? counted : all;
+  // A row without amount gives way to a row with an amount, but only within its own group: loose and tinned "Tomaten" are two needs.
+  const hasAmount = (packOnly: boolean) => all.some((c) => !!c.row.packOnly === packOnly && c.kind !== "none");
+  const pool = all.filter((c) => c.kind !== "none" || !hasAmount(!!c.row.packOnly));
   // Tinned and fresh "Tomaten" are two needs of one key: goods from a container never join loose goods.
   const targets = new Map<boolean, "g" | "ml">(
     [false, true].map((packOnly) => [packOnly, targetUnit(pool.filter((c) => !!c.row.packOnly === packOnly))]),
@@ -100,7 +101,27 @@ export function bundle(rows: ShopItem[]): ShopItem[] {
     });
   }
   mergePieces(out);
+  markSupplements(out);
   return [...out.values()].map(rounded);
+}
+
+/** How firmly a need stands for itself: goods in g, ml or pieces (0), an unconvertible unit such as Päckchen or Würfel (1), an estimate from spoons and the like (2). */
+function firmness(it: ShopItem): number {
+  if (amountKind(it.amount, it.unit) === "other") return 1;
+  return it.convertedPart !== undefined && it.convertedPart >= (it.amount ?? 0) - 1e-9 ? 2 : 0;
+}
+
+/**
+ * Of the needs of one ingredient (loose or from a container), the ones less firm than the firmest are supplements: "1 TL Backpulver"
+ * next to "2 Päckchen Backpulver", "10 g Hefe" next to "1 Würfel Hefe". The plan does not price them on their own: the pack bought for
+ * the firm need covers them, and the line says so. Equally firm needs (300 g and 2 pieces of eggs) all stay.
+ */
+function markSupplements(out: Map<string, ShopItem>): void {
+  for (const packOnly of [false, true]) {
+    const group = [...out.entries()].filter(([k]) => k.endsWith("!") === packOnly);
+    const firmest = Math.min(...group.map(([, it]) => firmness(it)));
+    for (const [, it] of group) if (group.length > 1 && firmness(it) > firmest) it.supplement = true;
+  }
 }
 
 /**

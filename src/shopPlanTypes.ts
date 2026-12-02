@@ -21,6 +21,8 @@ export interface ShopItem {
   estimatedPieces?: number;
   /** Part of `amount` (in `unit`) that is converted from spoons, cups, pinches or between g and ml (src/unitConversion.ts): an estimate. */
   convertedPart?: number;
+  /** A need that a pack bought for another need of the same ingredient covers ("1 TL" next to "2 Päckchen"): never priced on its own, shown at the line of that pack (see bundle in src/shopBundle.ts). */
+  supplement?: boolean;
 }
 export interface ShopStore {
   id: string;
@@ -75,8 +77,12 @@ export interface PlanLine {
   estimatedPieces?: number;
   /** A merged need priced per piece: `amount` is the number of pieces priced (no unit), all of them estimated. */
   estimatedAll?: boolean;
-  /** A mix of pack sizes or products ("1 x 500 g + 1 x 250 g"): the parts, the largest pack first. `pack`, `packs` and `product` are then those of the first part only for the facts of the line; the page shows the parts. */
+  /** A mix of pack sizes or products ("1 x 500 g + 1 x 250 g"): the parts, the largest pack first. `pack`, `packs`, `product`, `brand`, `source`, `from` and `until` are then left out of the line (each part has its own); `offer`, `appOnly`, `seen` (the oldest) and `old` sum the parts up. */
   parts?: PlanPart[];
+  /** A need in sheets ("12 Blatt") against a pack that does not say its sheets: priced as one pack, the count could not be checked. */
+  unchecked?: boolean;
+  /** Needs of the same ingredient that this line's packs cover (`ShopItem.supplement`): amount in unit, `converted` when estimated. */
+  covers?: { amount?: number; unit?: string; converted?: boolean }[];
   /** Seen more than the age in the settings ago (see priceOld in src/shopPrices.ts). */
   old: boolean;
 }

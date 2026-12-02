@@ -46,6 +46,8 @@ function lineFacts(l: LineView): string {
     l.estimated ? tr("shopPlanEstimated", { amount: l.estimated }) : "",
     l.estimatedAll ? tr("shopPlanEstimatedAll", { n: l.estimatedAll }) : "",
     l.estimatedPieces ? tr("shopPlanEstimatedPieces", { n: l.estimatedPieces }) : "",
+    l.unchecked ? tr("shopPlanUnchecked") : "",
+    ...(l.covers ?? []).map((amount) => tr("shopPlanCovers", { amount })),
     l.brand,
     l.cheaper ? tr("shopPlanCostsMore", { extra: money(l.cheaper.extra), product: l.cheaper.product }) : "",
     l.earlier ? tr("shopPlanEarlier") : "",

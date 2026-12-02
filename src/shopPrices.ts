@@ -169,6 +169,8 @@ export interface NeedPrice {
   old: boolean;
   /** Whole packs the need takes, for a priced pack; undefined for loose goods, a row without amount or an item without amount. */
   packs?: number;
+  /** The number of sheets could not be checked against the pack: at least this one pack (see PricedNeed.unchecked). */
+  unchecked?: true;
   /** Grams the need in pieces was estimated at (src/pieceWeights.ts), because the store only has prices by weight. */
   estimated?: number;
   /** Unit of `estimated` when it is not grams. */
@@ -293,6 +295,7 @@ export function usablePrices(
           ...(priced.estimated !== undefined ? { estimated: priced.estimated } : {}),
           ...(priced.estimatedUnit ? { estimatedUnit: priced.estimatedUnit } : {}),
           ...(priced.pieces !== undefined ? { pieces: priced.pieces } : {}),
+          ...(priced.unchecked ? { unchecked: true as const } : {}),
         });
       }
     }

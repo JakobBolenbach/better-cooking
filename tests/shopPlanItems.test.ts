@@ -209,6 +209,17 @@ describe("one item per ingredient and kind of amount", () => {
     expect(shopItemsFromList("- [ ] 200 g Tomaten\n")[0].packOnly).toBeUndefined();
   });
 
+  it("keeps a row without amount of fresh goods next to a can of the same name (never dropped)", () => {
+    expect(names("- [ ] Tomaten\n- [ ] 2 Dosen Tomaten\n")).toEqual(["Tomaten||", "Tomaten|2|"]);
+  });
+
+  it("marks the less firm needs of one ingredient as supplements", () => {
+    const flag = (list: string) => shopItemsFromList(list).map((i) => `${i.amount}${i.unit ?? ""}:${!!i.supplement}`);
+    expect(flag("- [ ] 2 Päckchen Backpulver\n- [ ] 1 TL Backpulver\n")).toEqual(["2Päckchen:false", "5ml:true"]);
+    expect(flag("- [ ] 1 Würfel Hefe\n- [ ] 10 g Hefe\n")).toEqual(["1Würfel:true", "10g:false"]);
+    expect(flag("- [ ] 300 g Eier\n- [ ] 2 Eier\n")).toEqual(["300g:false", "2:false"]);
+  });
+
   it("keeps different kinds apart when pieces have no weight", () => {
     expect(names("- [ ] 300 g Eier\n- [ ] 2 Eier\n")).toEqual(["Eier|300|g", "Eier|2|"]);
   });

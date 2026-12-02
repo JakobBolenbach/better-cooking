@@ -83,16 +83,17 @@ function lineOf(it: ShopItem, p: NeedPrice): PlanLine {
     ...(one?.aiNo ? { aiNo: true } : {}),
     ...(one?.deposit !== undefined ? { deposit: one.deposit } : {}),
     appOnly: p.parts ? p.parts.some((x) => x.row.appOnly) : p.row.appOnly,
-    source: p.row.source,
+    source: one?.source,
     seen: p.parts ? oldestSeen(p.parts) : p.row.seen,
     offer: p.offer,
-    from: p.row.from,
-    until: p.row.until,
+    from: one?.from,
+    until: one?.until,
     amount: p.pieces ?? it.amount,
     unit: p.pieces === undefined ? it.unit : undefined,
     ...(p.pieces !== undefined ? { estimatedAll: true } : {}),
     ...(p.packs !== undefined ? { pack: p.row.amount, packs: p.packs } : {}),
     ...(it.convertedPart ? { converted: true } : {}),
+    ...(p.unchecked ? { unchecked: true } : {}),
     ...(estimating ? { estimated: p.estimated } : {}),
     ...(estimating && p.estimatedUnit ? { estimatedUnit: p.estimatedUnit } : {}),
     ...(estimating && it.estimatedPieces ? { estimatedPieces: it.estimatedPieces } : {}),
@@ -117,9 +118,27 @@ export function buildPlan(ctx: Context, subset: number[], allowEmpty: boolean): 
   const lines = subset.map((): PlanLine[] => []);
   const missing: MissingItem[] = [];
   const at = assign(ctx, subset);
+  const lineAt = new Map<number, PlanLine>();
   at.forEach((pos, ii) => {
-    if (pos >= 0) lines[pos].push(lineOf(items[ii], offers[ii][subset[pos]] as NeedPrice));
-    else missing.push({ key: items[ii].key, index: ii, ...ctx.elsewhere[ii] });
+    if (items[ii].supplement) return;
+    if (pos >= 0) {
+      const line = lineOf(items[ii], offers[ii][subset[pos]] as NeedPrice);
+      lineAt.set(ii, line);
+      lines[pos].push(line);
+    } else missing.push({ key: items[ii].key, index: ii, ...ctx.elsewhere[ii] });
+  });
+  // A supplement is shown at the line of the pack that covers it; when that item is missing, its missing entry stands for both.
+  items.forEach((it) => {
+    if (!it.supplement) return;
+    const jj = items.findIndex(
+      (o, j) => !o.supplement && o.key === it.key && !!o.packOnly === !!it.packOnly && lineAt.has(j),
+    );
+    const line = jj < 0 ? undefined : lineAt.get(jj);
+    if (line)
+      line.covers = [
+        ...(line.covers ?? []),
+        { amount: it.amount, ...(it.unit ? { unit: it.unit } : {}), ...(it.convertedPart ? { converted: true } : {}) },
+      ];
   });
   if (!allowEmpty && lines.some((l) => l.length === 0)) return null;
   const planStores: PlanStore[] = subset.map((si, pos) => ({

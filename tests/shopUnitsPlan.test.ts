@@ -112,22 +112,69 @@ describe("bunches, sheets and units that cannot be converted", () => {
     expect(plan("- [ ] 12 Blatt Gelatine\n", row("20 g")).line).toMatchObject({ packs: 1, price: 1.2 });
   });
 
-  it("keeps 2 Päckchen and 1 TL of one ingredient as two needs, none is left out", () => {
-    const { result } = plan(
+  it("lets the pack of 2 Päckchen cover 1 TL of the same ingredient: shown at the line, not missing", () => {
+    const { result, view } = plan(
       "- [ ] 2 Päckchen Backpulver\n- [ ] 1 TL Backpulver\n",
       "Backpulver |  | 0.60 | 4 Päckchen |  |  | 2026-11-20 | manual",
     );
     expect(result.best?.stores[0].items.map((l) => `${l.amount}|${l.unit}`)).toEqual(["2|Päckchen"]);
-    expect(result.best?.missing).toHaveLength(1);
+    expect(result.best?.missing).toHaveLength(0);
+    expect(result.best?.stores[0].items[0].covers).toEqual([{ amount: 5, unit: "ml", converted: true }]);
+    expect(view?.stores[0].lines[0].covers).toEqual(["≈ 5 ml"]);
   });
 
-  it("keeps 1 stick of butter next to 100 g of butter", () => {
-    const { result } = plan(
+  it("lets 1 stick of butter or 1 Würfel Hefe be covered by the grams of the same ingredient", () => {
+    const butter = plan(
       "- [ ] 1 stick butter\n- [ ] 100 g butter\n",
       "butter |  | 2.19 | 250 g |  |  | 2026-11-20 | manual",
     );
-    expect(result.best?.stores[0].items.map((l) => `${l.amount}|${l.unit}`)).toEqual(["100|g"]);
-    expect(result.best?.missing).toHaveLength(1);
+    expect(butter.result.best?.stores[0].items.map((l) => `${l.amount}|${l.unit}`)).toEqual(["100|g"]);
+    expect(butter.result.best?.missing).toHaveLength(0);
+    expect(butter.view?.stores[0].lines[0].covers).toEqual(["1 stick"]);
+    const yeast = plan("- [ ] 1 Würfel Hefe\n- [ ] 10 g Hefe\n", "Hefe |  | 0.50 | 42 g |  |  | 2026-11-20 | manual");
+    expect(yeast.result.best?.missing).toHaveLength(0);
+    expect(yeast.line).toMatchObject({ packs: 1, price: 0.5 });
+  });
+
+  it("does not take a second store for a supplement that the first store's pack covers (atMost)", () => {
+    const input = planInput(
+      "- [ ] 2 Päckchen Backpulver\n- [ ] 1 TL Backpulver\n",
+      `# Stores
+
+## Lidl
+- Distance: 2 km
+
+## Rewe
+- Distance: 2 km
+
+## Prices
+
+| Store | Item | Brand | Price | Amount | From | Until | Seen | Source |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Lidl | Backpulver |  | 0.60 | 4 Päckchen |  |  | 2026-11-20 | manual |
+| Rewe | Backpulver |  | 0.90 | 20 g |  |  | 2026-11-20 | manual |
+`,
+    );
+    const result = runPlan(input, { today: "2026-12-01", mode: "atMost" });
+    expect(result.best?.stores.filter((s) => s.items.length)).toHaveLength(1);
+    expect(result.best?.missing).toHaveLength(0);
+  });
+
+  it("marks 12 sheets against a pack that does not say its sheets as unchecked, and counts pieces of a pack as sheets", () => {
+    const row = (amount: string) => `Gelatine |  | 1.20 | ${amount} |  |  | 2026-11-20 | manual`;
+    const unchecked = plan("- [ ] 12 Blatt Gelatine\n", row("20 g"));
+    expect(unchecked.line).toMatchObject({ packs: 1, price: 1.2, unchecked: true });
+    expect(unchecked.view?.stores[0].lines[0].unchecked).toBe(true);
+    expect(plan("- [ ] 12 Blatt Gelatine\n", row("6 Stück")).line).toMatchObject({ packs: 2, price: 2.4 });
+    expect(plan("- [ ] 12 Blatt Gelatine\n", row("6 Blatt")).line?.unchecked).toBeUndefined();
+  });
+
+  it("takes an empty Amount as the price for what the list needs, also for bunches", () => {
+    expect(plan("- [ ] 3 Bund Petersilie\n", "Petersilie |  | 0.99 |  |  |  | 2026-11-20 | manual").line).toMatchObject(
+      {
+        price: 0.99,
+      },
+    );
   });
 });
 

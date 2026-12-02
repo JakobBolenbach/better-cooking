@@ -27,6 +27,8 @@ export interface PricedNeed {
   pieces?: number;
   /** Whole packs when the need was counted in packs ("3 Bund": three packs of any size). */
   packs?: number;
+  /** A number of sheets against a pack that does not say its sheets: one pack is the least, the count of sheets could not be checked. */
+  unchecked?: true;
   /** For a pack: how much of the need (in the same frame as `need`) one pack covers; the packs of one store can be combined (src/shopMixedPacks.ts). */
   capacity?: number;
 }
@@ -70,7 +72,16 @@ function inPacks(item: PriceWish, row: PriceRow, loose: boolean): PricedNeed | n
   const c = convertUnit(item.unit);
   if (loose || !c || !("pack" in c) || item.amount === undefined) return null;
   const packs = c.pack === "count" ? Math.max(1, Math.ceil(item.amount - 1e-9)) : 1;
-  return { price: cents(packs * row.price), packs };
+  return { price: cents(packs * row.price), packs, ...(c.pack === "least" ? { unchecked: true as const } : {}) };
+}
+
+/** A need in sheets against a pack counted in pieces ("6 Stück"): its pieces are sheets, so "12 Blatt" take two of them. */
+function inSheets(item: PriceWish, priced: PackPrice): PricedNeed | null {
+  const c = convertUnit(item.unit);
+  if (!c || !("pack" in c) || c.pack !== "least" || item.amount === undefined || priced.loose || priced.unit)
+    return null;
+  const r = priceIn(priced, { amount: item.amount });
+  return r === null ? null : { ...r, packs: packsNeeded(priced, { amount: item.amount }) ?? undefined };
 }
 
 /**
@@ -82,7 +93,8 @@ function inPacks(item: PriceWish, row: PriceRow, loose: boolean): PricedNeed | n
 export function priceNeed(row: PriceRow, item: PriceWish, estimate = false): PricedNeed | null {
   if (!Number.isFinite(row.price) || row.price < 0) return null;
   const text = row.amount?.trim();
-  if (!text) return inPacks(item, row, false) ?? { price: cents(row.price) };
+  // An empty amount: the price is for what the list needs ("3 Bund" at 0.99 stay 0.99), whatever the unit.
+  if (!text) return { price: cents(row.price) };
   const pack = parseAmount(text);
   if (!pack || (pack.loose && item.packOnly)) return null;
   if (item.amount === undefined) return pack.loose ? null : { price: cents(row.price) };
@@ -95,6 +107,8 @@ export function priceNeed(row: PriceRow, item: PriceWish, estimate = false): Pri
       ...(converted ? { estimated: item.amount, ...(item.unit === "ml" ? { estimatedUnit: "ml" as const } : {}) } : {}),
     };
   }
+  const sheets = inSheets(item, priced);
+  if (sheets) return sheets;
   const packs = inPacks(item, row, !!pack.loose);
   if (packs) return packs;
   if (!estimate) return null;
