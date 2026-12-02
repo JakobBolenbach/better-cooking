@@ -1,0 +1,117 @@
+// What the Aldi Süd flyer site (prospekt.aldi-sued.de, a Publitas flyer) has in common for every file the chain reads, issue #238: the host,
+// the flyer page (slug of the week, `cacheToken`, the days of validity), the list of page ranges from `spreads.json`, and the next week's
+// slug. Only the structure is read; the page texts, images and every address in these files are dropped (llms.txt of the retailer: facts
+// only). Pure, no Obsidian, no network. Tests: tests/chains/aldiSued.test.ts.
+
+import { parseJson } from "../socialText";
+import { asRecord, isoDay } from "./common";
+import { addDays } from "./offerWeek";
+
+export const HOST = "prospekt.aldi-sued.de";
+export const ORIGIN = `https://${HOST}`;
+/** The address that redirects to the current week's flyer (the plugin never computes the week). */
+export const ROOT_URL = `${ORIGIN}/`;
+
+/** More page ranges than this are not read (the real flyer has 18). */
+export const MAX_RANGES = 60;
+
+/** A flyer slug as the retailer names it: "kw49-26-op-mp" (this week), "kw50-26-op" (next week), "kw51-26-vop". */
+const SLUG = /^kw(\d{2})-(\d{2})-([a-z]{2,4}(?:-[a-z]{1,3})?)$/;
+/** The flyer's own address in its page data: `"canonicalUrl":"https://prospekt.aldi-sued.de/kw49-26-op-mp/"`. */
+const CANONICAL = /"canonicalUrl":"https:\/\/prospekt\.aldi-sued\.de\/([a-z0-9-]{4,24})\/"/;
+const TOKEN = /"cacheToken":"([A-Za-z0-9+/=_-]{8,200})"/;
+/** The validity sentence of the page: "Aktuelle Angebote für: Montag 30.11.2026 I Donnerstag 03.12.2026 ...". */
+const VALIDITY = /Aktuelle Angebote f(?:ü|ue|&uuml;|&#252;)r:([^"<]{0,300})/;
+const DATE = /(\d{1,2})\.(\d{1,2})\.(\d{4})/g;
+
+export interface FlyerPage {
+  slug: string;
+  /** The `version` parameter of the files of this flyer (a cache key); sent back as the page itself does. */
+  token: string;
+  /** The week of the offers: Monday and the Saturday of that week. */
+  week: { from: string; until: string };
+}
+
+/** The ISO days named in the validity sentence, in order. */
+function validityDays(text: string): string[] {
+  const out: string[] = [];
+  for (const m of text.matchAll(DATE)) {
+    const day = isoDay(`${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`);
+    if (day) out.push(day);
+  }
+  return out;
+}
+
+/** Monday and Saturday of the week that contains `day`. */
+function monToSat(day: string): { from: string; until: string } {
+  const sinceMonday = (new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7;
+  const from = addDays(day, -sinceMonday);
+  return { from, until: addDays(from, 5) };
+}
+
+/** The slug, token and week of a flyer page (the HTML), or null when one of them is missing (the page changed). */
+export function parseFlyerPage(html: string): FlyerPage | null {
+  const slug = CANONICAL.exec(html)?.[1];
+  const token = TOKEN.exec(html)?.[1];
+  const sentence = VALIDITY.exec(html)?.[1];
+  if (!slug || !SLUG.test(slug) || !token || !sentence) return null;
+  const days = validityDays(sentence).sort();
+  if (!days.length) return null;
+  const week = monToSat(days[0]);
+  // The days of one flyer lie in one week; a date far away is not this flyer's validity.
+  if (days[days.length - 1] > addDays(week.until, 1)) return null;
+  return { slug, token, week };
+}
+
+/** The page ranges of the flyer ("1", "2-3" ... "34") from `spreads.json`, or null when the file has not the shape. */
+export function parseSpreadRanges(text: string): string[] | null {
+  const spreads = parseJson(text);
+  if (!Array.isArray(spreads)) return null;
+  const out: string[] = [];
+  for (const s of spreads.slice(0, MAX_RANGES)) {
+    const pages = asRecord(s)?.pages;
+    if (!Array.isArray(pages)) continue;
+    const numbers = pages
+      .map((p) => asRecord(p)?.number)
+      .filter((n): n is number => typeof n === "number" && Number.isInteger(n) && n > 0 && n < 1000);
+    const range = numbers.join("-");
+    if (numbers.length === pages.length && /^\d{1,3}(?:-\d{1,3})?$/.test(range) && !out.includes(range))
+      out.push(range);
+  }
+  return out.length ? out : null;
+}
+
+/** The addresses of the files of a flyer: the page with its slug, `spreads.json` and the hotspot file of one page range. */
+export const flyerUrl = (slug: string): string => `${ORIGIN}/${slug}/`;
+export const spreadsUrl = (f: { slug: string; token: string }): string =>
+  `${ORIGIN}/${f.slug}/spreads.json?version=${encodeURIComponent(f.token)}`;
+export const hotspotsUrl = (f: { slug: string; token: string }, range: string): string =>
+  `${ORIGIN}/${f.slug}/page/${range}/hotspots_data.json?version=${encodeURIComponent(f.token)}`;
+
+/**
+ * The slugs that may be next week's flyer, most likely first ("kw49-26-op-mp" gives "kw50-26-op"). At the turn of the year the number of
+ * weeks (52 or 53) is not known here, so both ways are listed; a slug that is not published answers 404 and the next one is tried.
+ */
+export function nextSlugs(slug: string): string[] {
+  const m = SLUG.exec(slug);
+  if (!m) return [];
+  const week = +m[1];
+  const year = +m[2];
+  const pad = (n: number): string => String(n).padStart(2, "0");
+  const next = (w: number, y: number): string => `kw${pad(w)}-${pad(y % 100)}-op`;
+  if (week < 52) return [next(week + 1, year)];
+  if (week === 52) return [next(53, year), next(1, year + 1)];
+  return [next(1, year + 1)];
+}
+
+/** The ISO day of a flyer's "30.11." (start of an offer) inside the week of the flyer, else the week's first day. */
+export function startDay(label: unknown, week: { from: string; until: string }): string {
+  const m = typeof label === "string" ? /^\s*(\d{1,2})\.(\d{1,2})\.\s*$/.exec(label) : null;
+  if (!m) return week.from;
+  const monthDay = `${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+  for (const year of [week.from.slice(0, 4), week.until.slice(0, 4)]) {
+    const day = isoDay(`${year}-${monthDay}`);
+    if (day && day >= week.from && day <= week.until) return day;
+  }
+  return week.from;
+}

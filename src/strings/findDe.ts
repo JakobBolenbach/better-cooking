@@ -15,7 +15,10 @@ export const findDe = {
   findFetching: "Preise werden gerade geholt. Danach kannst du suchen.",
   findNeedQuery: "Gib eine PLZ oder einen Ort ein.",
   findNeedChain: "Kreuze mindestens eine Kette an.",
-  findAldiNote: "Ganz Deutschland, kein Markt nötig. Ein Eintrag für alle Filialen.",
+  findAldiNote:
+    "Keine Filiale nötig. Ein Eintrag für alle Filialen der Kette; die Preise können je Filiale etwas abweichen.",
+  findAldiNordHidden: "Aldi Nord hat hier keine Filialen, hier ist Aldi Süd.",
+  findAldiSuedHidden: "Hier ist das Gebiet von Aldi Nord, deshalb wird Aldi Süd hier nicht angeboten.",
   findAdd: "Hinzufügen",
   findAddLabel: "{label} hinzufügen",
   findAdded: "hinzugefügt",

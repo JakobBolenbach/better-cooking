@@ -35,7 +35,7 @@
 // - Prices are euros as numbers, dates are ISO days ("2026-12-01"), `today` is the device's day, passed in so a parser stays pure.
 
 /** The chains the plugin knows. The id is what the Stores note and the prices note store (`Chain`, front matter `chain`). */
-export type ChainId = "aldi-nord" | "penny" | "kaufland" | "globus";
+export type ChainId = "aldi-nord" | "aldi-sued" | "penny" | "kaufland" | "globus";
 
 /**
  * A product as a retailer shows it, reduced to facts. The prices note and the matcher read it; they never see the page.

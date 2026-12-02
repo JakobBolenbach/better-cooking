@@ -43,7 +43,7 @@ export const fetchDe = {
     "Better Cooking liest die öffentlichen Angebotsseiten deiner Läden und schreibt die Preise in deinen Tresor (Ordner „Preise“). Das passiert nur, wenn du auf „Preise holen“ tippst.",
   fetchConfirmHosts: "Angefragte Seiten",
   fetchConfirmSent:
-    "Gesendet wird nur die Adresse der Seite: bei Penny Region und Woche, bei Kaufland die Markt-Nummer, bei Globus Markt und der Name einer Zutat, bei Aldi Nord nichts davon. Keine Cookies, keine Konten.",
+    "Gesendet wird nur die Adresse der Seite: bei Penny Region und Woche, bei Kaufland die Markt-Nummer, bei Globus Markt und der Name einer Zutat, bei Aldi Nord und Aldi Süd nichts davon. Keine Cookies, keine Konten.",
   fetchConfirmSize:
     "Datenmenge (gelesene Seiten, ohne Kompression): Angebote etwa 1–4 MB je Laden und Woche, Normalpreise etwa 0,2–2 MB je Laden, bei vielen Artikeln auf der Liste etwa 12 MB je Laden; bei mehreren Läden zählt es zusammen. Bei Penny wird die Marktliste (etwa 4 MB) gelesen, wenn der Penny-Laden geholt wird und seine Region für diese Woche noch nicht bestätigt ist, also höchstens einmal pro Woche und Penny-Laden. Im Mobilnetz zählt das mit.",
   fetchConfirmYes: "Verstanden, Preise holen",

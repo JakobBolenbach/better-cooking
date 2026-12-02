@@ -6,6 +6,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { CHAINS } from "../chains";
+import { splitByAldiRegion, type AldiHidden, type RegionSplit } from "../chains/aldiRegion";
 import type { ChainSource, Market } from "../chains/types";
 import { addStoreEdit, isAdded, parseQuery, storeNameOf, type ChainSearch, type SearchStatus } from "../findStores";
 import type { PricesApi } from "../fetchProgress";
@@ -26,6 +27,9 @@ const WHY: Record<Exclude<SearchStatus, "found">, Key> = {
   error: "findError",
   cancelled: "findCancelled",
 };
+
+/** The sentence for a chain the postcode rules out (Aldi Nord outside its region, Aldi Süd inside it). */
+const HIDDEN: Record<AldiHidden, Key> = { nordNoStores: "findAldiNordHidden", suedNordRegion: "findAldiSuedHidden" };
 
 function AddRow(p: { label: string; added: boolean; busy: boolean; onAdd: () => void }) {
   return (
@@ -78,8 +82,8 @@ function ChainResult(p: {
   );
 }
 
-/** What the page remembers of one search: what came back and which chains were ticked (Aldi Nord is shown without any request). */
-interface Shown {
+/** What the page remembers of one search: what came back and which chains were ticked (the chains without markets are shown without any request). */
+interface Shown extends Pick<RegionSplit, "hidden"> {
   results: ChainSearch[];
   aldi: ChainSource[];
 }
@@ -128,7 +132,11 @@ export function FindStores(p: {
     running.current = true;
     try {
       const results = asks.length ? await p.finder.search(q, asks, setProgress) : [];
-      setShown({ results, aldi: chains.filter((c) => !c.needsMarket) });
+      const split = splitByAldiRegion(
+        chains.filter((c) => !c.needsMarket),
+        q.zip,
+      );
+      setShown({ results, aldi: split.offered, hidden: split.hidden });
     } finally {
       running.current = false;
       setProgress(null);
@@ -220,6 +228,12 @@ export function FindStores(p: {
                 <AddRow label={c.name} added={isAdded(p.stores, c, null)} busy={busy} onAdd={() => void add(c, null)} />
               </ul>
               <p class="rz-leise">{tr("findAldiNote")}</p>
+            </section>
+          ))}
+          {shown.hidden.map((h) => (
+            <section key={h.chain.id} class="rz-fi-kette" aria-label={h.chain.name}>
+              <h3 class="rz-fi-kopf">{h.chain.name}</h3>
+              <p class="rz-leise">{tr(HIDDEN[h.why])}</p>
             </section>
           ))}
           {shown.results.map((r) => (
