@@ -161,6 +161,8 @@ const missed = (header: CatalogHeader | undefined, key: string, today: string): 
 
 /** What a plan needs besides the catalog: "Fetch again" (`force`), and the product choices of the Stores note with this chain's name (`store`). */
 export interface PlanOptions {
+  /** Reference prices (ADR 0012 D9): only the regular prices of the items, never the offers. */
+  regularOnly?: boolean;
   force?: boolean;
   choices?: readonly ProductChoice[];
   store?: string;
@@ -212,7 +214,7 @@ export function planStore(
   options: PlanOptions = {},
 ): StorePlan {
   return {
-    offers: options.force === true || !offersFresh(catalog?.header, today),
+    offers: options.regularOnly !== true && (options.force === true || !offersFresh(catalog?.header, today)),
     wanted: chain.fetchRegular ? dueItems(items, catalog, today, options) : [],
   };
 }

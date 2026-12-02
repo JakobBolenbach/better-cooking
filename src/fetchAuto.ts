@@ -88,8 +88,9 @@ export function autoChains<T extends ChainTarget>(
   tries: AutoTries,
   choices: PlanOptions["choices"],
   old: ReadonlySet<string> = new Set(),
+  extra: Pick<PlanOptions, "regularOnly"> = {},
 ): T[] {
   return targets.filter(
-    (t) => autoSkip(t, texts[t.id] ?? "", items, today, tries, { choices, store: t.name }, old) === undefined,
+    (t) => autoSkip(t, texts[t.id] ?? "", items, today, tries, { choices, store: t.name, ...extra }, old) === undefined,
   );
 }

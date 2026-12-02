@@ -25,6 +25,8 @@ export interface FetchState {
 export interface ChainInUse {
   name: string;
   hosts: string[];
+  /** The chain is only asked for reference prices (the setting "Fetch reference prices"), not because a store of it is in use. */
+  reference?: true;
 }
 
 export interface RunRequest {

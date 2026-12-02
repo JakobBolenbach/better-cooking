@@ -1,0 +1,198 @@
+// The reference fetch (#337, ADR 0012 D9): Aldi Nord's regular prices for the items no chain of the plan prices, also without an Aldi Nord store; the setting, the notice,
+// regular prices only, the smaller budget, no place or list item goes out. Self-written pages (tests/chains/aldiNordFixtures.ts).
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+
+vi.mock("obsidian", () => {
+  class TFile {
+    name: string;
+    basename: string;
+    extension: string;
+    stat = { mtime: 1 };
+    parent: { path: string };
+    constructor(public path: string) {
+      this.name = path.split("/").pop()!;
+      this.extension = this.name.split(".").pop()!;
+      this.basename = this.name.slice(0, -this.extension.length - 1);
+      this.parent = { path: path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "" };
+    }
+  }
+  class Notice {
+    constructor(_message?: string) {}
+  }
+  return { TFile, Notice, normalizePath: (p: string) => p, requestUrl: vi.fn() };
+});
+
+import { PriceFetcher, type FetchHost } from "../src/fetchPricesService";
+import { referenceItems, referenceTarget } from "../src/fetchReference";
+import { planStore } from "../src/fetchPlan";
+import { parseCatalog } from "../src/priceCatalog";
+import { PriceCatalogs } from "../src/priceCatalogService";
+import { AUTO_REFERENCE_BUDGET_BYTES, REFERENCE_BUDGET_BYTES } from "../src/priceFetch";
+import type { Transport } from "../src/priceFetch";
+import { aldiNord } from "../src/chains/aldiNord";
+import { productPage, sitemap } from "./chains/aldiNordFixtures";
+import { fakeVault } from "./vaultFake";
+
+const HEAD = "| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n";
+const PRICE =
+  "| Store | Item | Brand | Price | Amount | From | Until | Seen | Source |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n";
+// A place and one Penny stop that prices the milk by hand; no Aldi Nord store anywhere.
+const STORES = `---\nplace: 50667 Musterstadt\nplace-coordinates: [50.94, 6.96]\nradius: 15\n---\n# Stores\n\n## Branches\n\n${HEAD}| Penny | Penny Nord | | 50.95000, 6.96000 | 100001 | auto |\n\n## Prices\n\n${PRICE}| Penny | Milch | | 1,00 | 1 l | | | 2026-12-01 | manual |\n`;
+const LIST = "# List\n\n- [ ] 1 l Milch\n- [ ] 1 kg Mehl\n- [ ] 250 g Butter\n";
+const TODAY = new Date(2026, 11, 8, 9, 30);
+const PAGES: Record<string, string> = {
+  "/sitemaps/.aldi-nord-sitemap-products.xml": sitemap(["/produkt/weizenmehl-31.html", "/produkt/butter-32.html"]),
+  "/produkt/weizenmehl-31.html": productPage({ id: "31", name: "Weizenmehl Type 405", price: 0.89, unit: "1 kg" }),
+  "/produkt/butter-32.html": productPage({ id: "32", name: "Butter", price: 1.79, unit: "250 g" }),
+};
+
+function setup(over: { reference?: boolean; stores?: string; shopping?: string } = {}) {
+  const v = fakeVault({ "Stores.md": over.stores ?? STORES });
+  const lists = { settle: async () => undefined, storesPath: () => "Stores.md" };
+  const catalogs = new PriceCatalogs({ app: { vault: v.vault } as never, noteLang: () => "en", lists });
+  const all: string[] = [];
+  const transport: Transport = async (url) => {
+    all.push(url);
+    const text = PAGES[url.replace("https://www.aldi-nord.de", "")] ?? "";
+    return { status: text ? 200 : 404, text, headers: {}, bytes: text.length };
+  };
+  const host: Partial<FetchHost> = over.reference === undefined ? {} : { reference: () => over.reference as boolean };
+  const device: Record<string, unknown> = { confirmed: true, auto: true };
+  const local = (key: string) => ({ load: () => device[key], save: (x: unknown) => void (device[key] = x) });
+  const fetcher = new PriceFetcher({
+    shoppingText: async () => over.shopping ?? LIST,
+    storesText: async () => v.texts.get("Stores.md") ?? "",
+    catalogs,
+    confirmation: local("confirmed"),
+    autoSwitch: local("auto"),
+    autoTries: local("tries"),
+    now: () => TODAY,
+    transport,
+    ...host,
+  });
+  // Penny (in use, with a stop) is asked too and answers 404 here; what matters is what goes to Aldi Nord.
+  return {
+    ...v,
+    fetcher,
+    get asked() {
+      return all.filter((u) => u.includes("aldi-nord.de"));
+    },
+    all,
+  };
+}
+
+describe("the target", () => {
+  it("is Aldi Nord without stops or market, for reference only, when the setting is on", () => {
+    const t = referenceTarget(true, []);
+    expect(t).toMatchObject({
+      id: "aldi-nord",
+      name: "Aldi Nord",
+      status: "ready",
+      reference: true,
+      stops: [],
+      market: null,
+    });
+    expect(t?.chain).toBe(aldiNord);
+  });
+  it("is none when the setting is off or when Aldi Nord is in use anyway", () => {
+    expect(referenceTarget(false, [])).toBeUndefined();
+    const own = { ...referenceTarget(true, [])!, reference: undefined };
+    delete own.reference;
+    expect(referenceTarget(true, [own])).toBeUndefined();
+  });
+});
+
+describe("the items it asks for", () => {
+  it("are the ones no chain of the plan prices", () => {
+    const items = referenceItems(LIST, STORES, {}, "2026-12-08");
+    expect(items.map((i) => i.name)).toEqual(["Mehl", "Butter"]);
+  });
+  it("are all of the list when there are no stores", () => {
+    expect(referenceItems(LIST, "# Stores\n", {}, "2026-12-08")).toHaveLength(3);
+  });
+  it("are none for an empty list", () => {
+    expect(referenceItems("# List\n", STORES, {}, "2026-12-08")).toEqual([]);
+  });
+});
+
+describe("a plan for the reference target reads regular prices only", () => {
+  it("has no offers even when the note has none", () => {
+    const wanted = referenceItems(LIST, STORES, {}, "2026-12-08");
+    const plan = planStore(aldiNord, undefined, wanted, "2026-12-08", { regularOnly: true });
+    expect(plan.offers).toBe(false);
+    expect(plan.wanted.map((w) => w.name)).toEqual(["Mehl", "Butter"]);
+    expect(planStore(aldiNord, undefined, wanted, "2026-12-08", {}).offers).toBe(true);
+  });
+  it("has its own budgets: 2 MB automatically, 6 MB on the button", () => {
+    expect(AUTO_REFERENCE_BUDGET_BYTES).toBe(2 * 1024 * 1024);
+    expect(REFERENCE_BUDGET_BYTES).toBe(6 * 1024 * 1024);
+  });
+});
+
+describe("a run", () => {
+  beforeAll(() =>
+    vi.stubGlobal("window", {
+      setTimeout: (fn: () => void) => setTimeout(fn, 0),
+      clearTimeout: (id: number) => clearTimeout(id),
+    }),
+  );
+  afterAll(() => vi.unstubAllGlobals());
+  it("reads Aldi Nord's regular prices for the unpriced items without an Aldi Nord store, and writes no offers", async () => {
+    const r = setup({ reference: true });
+    await r.fetcher.run();
+    expect(r.fetcher.state().entries?.map((e) => e.name)).toContain("Aldi Nord");
+    const note = parseCatalog(r.texts.get("Prices/Aldi Nord.md") ?? "");
+    expect(note.ok && note.catalog.regular.map((x) => x.product).sort()).toEqual(["Butter", "Weizenmehl Type 405"]);
+    expect(note.ok && note.catalog.offers).toEqual([]);
+    // no offers page and no store list: only the sitemap and the product pages
+    expect(r.asked.every((u) => u.startsWith("https://www.aldi-nord.de/"))).toBe(true);
+    expect(r.asked.some((u) => u.includes("angebote"))).toBe(false);
+    // nothing of the place or of the list goes out except the product pages' own addresses
+    expect(r.asked.join(" ")).not.toMatch(/Musterstadt|50667|Milch/);
+  });
+  it("does not ask Aldi Nord when the setting is off", async () => {
+    const r = setup({ reference: false });
+    await r.fetcher.run();
+    expect(r.asked).toEqual([]);
+    expect(r.texts.get("Prices/Aldi Nord.md")).toBeUndefined();
+  });
+  it("does not ask Aldi Nord when the host has no setting", async () => {
+    const r = setup();
+    await r.fetcher.run();
+    expect(r.asked).toEqual([]);
+  });
+  it("does not ask for anything when every item has a price in the plan", async () => {
+    const r = setup({ reference: true, shopping: "# List\n\n- [ ] 1 l Milch\n" });
+    await r.fetcher.run();
+    expect(r.asked).toEqual([]);
+  });
+  it("an automatic try asks it too, at most once a day", async () => {
+    const r = setup({ reference: true });
+    await r.fetcher.auto();
+    const first = r.asked.length;
+    expect(first).toBeGreaterThan(0);
+    expect(parseCatalog(r.texts.get("Prices/Aldi Nord.md") ?? "").ok).toBe(true);
+    await r.fetcher.auto();
+    expect(r.asked.length).toBe(first);
+  });
+  it("an automatic try does not ask it when the setting is off", async () => {
+    const r = setup({ reference: false });
+    await r.fetcher.auto();
+    expect(r.asked).toEqual([]);
+  });
+  it("names Aldi Nord in the notice as a reference chain, with its host", () => {
+    const r = setup({ reference: true });
+    const chains = r.fetcher.chainsInUse(STORES);
+    expect(chains.find((c) => c.reference)).toEqual({
+      name: "Aldi Nord",
+      hosts: [...aldiNord.hosts],
+      reference: true,
+    });
+    expect(aldiNord.hosts).toContain("www.aldi-nord.de");
+    expect(
+      setup({ reference: false })
+        .fetcher.chainsInUse(STORES)
+        .some((c) => c.reference),
+    ).toBe(false);
+  });
+});

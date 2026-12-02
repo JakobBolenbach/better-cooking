@@ -41,6 +41,8 @@ export interface ChainTarget {
   candidates: Market[];
   /** The representative market, null for a chain without markets. */
   market: Market | null;
+  /** Only for reference prices (ADR 0012 D9, issue #337): the chain is not in use, its regular prices are read for the items no chain of the plan prices; no offers, no market. */
+  reference?: true;
 }
 
 /** The place of the Stores note (its front matter, read from the text; the same keys the service writes). */

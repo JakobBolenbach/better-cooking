@@ -82,6 +82,7 @@ export default class BetterCookingPlugin extends Plugin {
     largeTries: localStore(this.app, LOCAL_KEYS.fetchLargeTries),
     confirmedRegions: this.regions,
     gate: this.gate,
+    reference: () => this.settings.shopReference,
     mobile: Platform.isMobile,
   });
   /** The one-time switch to prices per chain (ADR 0012 D15, src/migrateService.ts): the plan for the banner, and the run on the user's tap. */

@@ -27,6 +27,8 @@ function api(
     /** What the small documents of the Lidl flyer say (the question names it); 83 MB by default. */
     size?: LargeSize;
     mobile?: boolean;
+    /** The notice also names Aldi Nord as a chain asked only for reference prices (#337). */
+    reference?: boolean;
   } = {},
 ) {
   let confirmed = over.confirmed ?? true;
@@ -53,7 +55,10 @@ function api(
     autoStored: () => over.stored,
     setAuto,
     auto: async () => undefined,
-    chainsInUse: () => [{ name: "Aldi Nord", hosts: ["www.aldi-nord.de"] }],
+    chainsInUse: () =>
+      over.reference
+        ? [{ name: "Aldi Nord", hosts: ["www.aldi-nord.de"], reference: true as const }]
+        : [{ name: "Aldi Nord", hosts: ["www.aldi-nord.de"] }],
   };
   return { api, run, cancel, confirm, setAuto, largeSize };
 }
@@ -92,6 +97,20 @@ describe("the Fetch prices bar", () => {
     click(button("Got it, fetch prices"));
     expect(a.confirm).toHaveBeenCalled();
     expect(a.run).toHaveBeenCalledWith({ force: false });
+  });
+  it("the notice has no reference paragraph when no chain is asked for reference prices only", () => {
+    mount(api({ confirmed: false }));
+    click(button("Fetch prices"));
+    expect(g.root.querySelector("[data-reference-notice]")).toBeNull();
+  });
+  it("the notice names the reference fetch to Aldi Nord, that it happens without a store of it, and that the place is not sent", () => {
+    const a = api({ confirmed: false, reference: true });
+    mount(a);
+    click(button("Fetch prices"));
+    const note = g.root.querySelector("[data-reference-notice]")?.textContent ?? "";
+    expect(note).toContain("www.aldi-nord.de");
+    expect(note).toContain("even when no Aldi Nord store is near you");
+    expect(note).toContain("your place is not sent");
   });
   it("the notice has the box for the automatic fetch, ticked, with what it fetches and how much", () => {
     const a = api({ confirmed: false });

@@ -76,6 +76,7 @@ function Notice(p: { api: PricesApi; stores: string; onYes: (auto: boolean) => v
         ))}
       </ul>
       <p>{tr("fetchConfirmSent")}</p>
+      {chains.some((c) => c.reference) && <p data-reference-notice>{tr("fetchConfirmReference")}</p>}
       <p>{tr("fetchConfirmSize")}</p>
       <label class="rz-haken-zeile rz-holen-auto">
         <input type="checkbox" checked={auto} onChange={(e) => setAuto((e.target as HTMLInputElement).checked)} />

@@ -106,6 +106,8 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
   fetchConfirmHosts: "Pages asked",
   fetchConfirmSent:
     "Only the address of the page is sent: for Penny the region and week, for Kaufland the market number, for Globus the market and the name of an ingredient, for Fristo the market page, for Aldi Nord and Aldi Süd none of these. No cookies, no accounts.",
+  fetchConfirmReference:
+    'For ingredients no chain in your plan has, Better Cooking also reads the regular prices of Aldi Nord (www.aldi-nord.de), even when no Aldi Nord store is near you. Only the addresses of product pages are sent, so the ingredients on your shopping list can be told from them, and your IP address; your place is not sent. Turn it off in the settings ("Fetch reference prices").',
   fetchConfirmSize:
     "Data (pages read, without compression): offers about 1-4 MB per chain and week, regular prices about 0.2-2 MB per chain, and about 12 MB per chain when many list items need one; with several chains, add them up. For Penny the store list (about 4 MB) is read when Penny's offers are due and the region of its market is not known for this week (once per run; afterwards the region counts for the week). On mobile data this counts.",
   fetchAutoBox: "Fetch prices automatically when I open the shopping plan and they are older than 1 day",

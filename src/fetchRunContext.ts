@@ -25,6 +25,8 @@ export const skipped = (name: string, why: NonNullable<RunEntry["skipped"]>): Ru
 /** What the chains of one run share: the guarded fetch of each chain, the choices of the user, the settings of the tap, the chains held back by notes of the beta. */
 export interface RunContext {
   wanted: ReturnType<typeof wantedOf>;
+  /** The items no chain of the plan prices: what the reference target asks for (ADR 0012 D9), instead of `wanted`. */
+  referenceWanted: ReturnType<typeof wantedOf>;
   choices: ProductChoice[];
   force: boolean;
   /** An automatic try: the smaller regular budget. */

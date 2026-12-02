@@ -36,6 +36,7 @@ import type { LocalStore } from "./localStore";
 import { todayIso } from "./parse";
 import type { PriceCatalogs } from "./priceCatalogService";
 import { OFFER_BUDGET_BYTES, type BinaryTransport, type PriceGet, type Transport } from "./priceFetch";
+import { referenceItems, referenceTarget } from "./fetchReference";
 import { shopItemsFromList } from "./shopPlanItems";
 import { parseProductChoices } from "./productChoices";
 
@@ -62,6 +63,8 @@ export interface FetchHost {
   pdf?: PdfReader;
   /** Shared with the store search: only one of the two sends requests at a time. */
   gate?: RequestGate;
+  /** The setting "Fetch reference prices" (ADR 0012 D9): also read Aldi Nord's regular prices for the items no chain of the plan prices, without an Aldi Nord store. Unset: off. */
+  reference?: () => boolean;
   /** The device is a phone or tablet (Platform.isMobile): the question before the Lidl flyer adds a word about memory. */
   mobile?: boolean;
 }
@@ -202,9 +205,13 @@ export class PriceFetcher implements PricesApi {
 
   chainsInUse(storesText: string): ChainInUse[] {
     const day = todayIso((this.host.now ?? (() => new Date()))());
-    return chainTargets(storesText, {}, day).flatMap((t) =>
+    const targets = chainTargets(storesText, {}, day);
+    const own = targets.flatMap((t) =>
       t.chain && !t.chain.large ? [{ name: t.name, hosts: [...t.chain.hosts] }] : [],
     );
+    // The reference fetch asks Aldi Nord too when no store of it is in use: the notice names it.
+    const ref = referenceTarget(this.host.reference?.() === true, targets);
+    return ref && ref.chain ? [...own, { name: ref.name, hosts: [...ref.chain.hosts], reference: true as const }] : own;
   }
 
   cancel(): void {
@@ -252,7 +259,7 @@ export class PriceFetcher implements PricesApi {
       const day = todayIso((this.host.now ?? (() => new Date()))());
       const loaded = await this.load(request, day);
       if (!loaded) return;
-      const { items, choices, targets, texts, migrate } = loaded;
+      const { items, referenceWanted, choices, targets, texts, migrate } = loaded;
       shown = true;
       this.set({
         running: true,
@@ -261,6 +268,7 @@ export class PriceFetcher implements PricesApi {
       });
       const ctx: RunContext = {
         wanted: items,
+        referenceWanted,
         choices,
         force: request.force === true,
         auto: request.auto === true,
@@ -308,10 +316,21 @@ export class PriceFetcher implements PricesApi {
     if (request.large !== undefined && !targets.length) return undefined;
     const items = wantedOf(shopItemsFromList(shopping));
     const choices = keyChoices(parseProductChoices(storesText), keyerOf(storesText));
+    // The reference target (ADR 0012 D9): Aldi Nord's regular prices for the items no chain of the plan prices, only when the setting is on and never in a run of the big download.
+    const ref = request.large === undefined ? referenceTarget(this.host.reference?.() === true, targets) : undefined;
+    const referenceWanted = ref ? referenceItems(shopping, storesText, texts, day) : [];
+    if (ref && referenceWanted.length) targets = [...targets, ref];
     if (request.auto) {
-      targets = autoChains(targets, texts, items, day, triesFrom(this.host.autoTries, day), choices, migrate);
+      const tries = triesFrom(this.host.autoTries, day);
+      const plain = targets.filter((t) => !t.reference);
+      const kept = autoChains(plain, texts, items, day, tries, choices, migrate);
+      const keptRef =
+        ref && referenceWanted.length && targets.includes(ref)
+          ? autoChains([ref], texts, referenceWanted, day, tries, choices, migrate, { regularOnly: true })
+          : [];
+      targets = [...kept, ...keptRef];
       if (!targets.length || this.abandonAuto) return undefined;
     }
-    return { targets, items, choices, texts, migrate };
+    return { targets, items, referenceWanted, choices, texts, migrate };
   }
 }
