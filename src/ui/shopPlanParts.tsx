@@ -4,7 +4,7 @@ import { formatEuro } from "../storesView";
 import { formatDate, locale, tr, type Key } from "../i18n";
 import { todayIso } from "../parse";
 import { MAX_STORES } from "../shopPrices";
-import type { HintView, LineView, MissingView, MissingWhy, PlanView, StoreView } from "../shopPlanView";
+import type { HintView, LineView, MissingView, MissingWhy, PartView, PlanView, StoreView } from "../shopPlanView";
 import type { PlanMode } from "./shopPlanUi";
 
 const money = (n: number): string => formatEuro(n, locale());
@@ -15,15 +15,21 @@ function shortDate(iso: string): string {
   return iso.slice(0, 4) === todayIso().slice(0, 4) ? full.replace(/\s?\d{4}$/, "") : full;
 }
 
-/** What is worth knowing about a price: brand, the general item, offer dates, app only, and its age (small for a regular price). */
-function lineFacts(l: LineView): string {
-  const offer = l.until
-    ? tr("priceOfferUntil", { date: formatDate(l.until) })
-    : l.from
-      ? tr("priceOfferFrom", { date: formatDate(l.from) })
-      : l.offer
+/** "Offer until 12 Dec", "from ..." or just "offer"; empty for a regular price. */
+function offerText(p: Pick<LineView, "offer" | "from" | "until">): string {
+  return p.until
+    ? tr("priceOfferUntil", { date: formatDate(p.until) })
+    : p.from
+      ? tr("priceOfferFrom", { date: formatDate(p.from) })
+      : p.offer
         ? tr("shopPlanOffer")
         : "";
+}
+
+/** What is worth knowing about a price: brand, the general item, offer dates, app only, and its age (small for a regular price). */
+function lineFacts(l: LineView): string {
+  // A mixed buy names offers per part.
+  const offer = l.parts ? "" : offerText(l);
   const age = l.old
     ? l.seen
       ? tr("shopPlanOld", { date: shortDate(l.seen) })
@@ -33,6 +39,7 @@ function lineFacts(l: LineView): string {
       : "";
   return [
     l.need ? tr("shopPlanNeed", { amount: l.need }) : "",
+    l.estimatedNeed ? tr("shopPlanNeedEstimated", { amount: l.estimatedNeed }) : "",
     l.estimated ? tr("shopPlanEstimated", { amount: l.estimated }) : "",
     l.estimatedAll ? tr("shopPlanEstimatedAll", { n: l.estimatedAll }) : "",
     l.estimatedPieces ? tr("shopPlanEstimatedPieces", { n: l.estimatedPieces }) : "",
@@ -88,6 +95,39 @@ function ChoiceActions({
   );
 }
 
+/** The packs of a mixed buy, one row each with its product, price and choice. */
+function Parts({ parts, onChoice }: { parts: PartView[]; onChoice?: OnChoice }) {
+  return (
+    <ul class="rz-sp-teile">
+      {parts.map((p, i) => (
+        <li key={i} class="rz-sp-teil">
+          <span class="rz-sp-text">
+            <span class="rz-sp-name">{`${p.count} × ${p.pack}`}</span>
+            {p.product && <span class="rz-sp-produkt">{p.product}</span>}
+            {partFacts(p) && <span class="rz-leise rz-sp-fakten">{partFacts(p)}</span>}
+            {p.choice && p.product && onChoice && (
+              <ChoiceActions choice={p.choice} product={p.product} onChoice={onChoice} />
+            )}
+          </span>
+          <span class="rz-sp-preis">{money(p.price)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The facts of one part of a mixed buy: brand, offer, earlier price, AI mark, deposit. */
+const partFacts = (p: PartView): string =>
+  [
+    p.brand,
+    p.earlier ? tr("shopPlanEarlier") : "",
+    p.aiNo ? tr("shopPlanAiNo") : "",
+    p.deposit ? tr("shopPlanDeposit", { sum: money(p.deposit) }) : "",
+    offerText(p),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
 function StoreSection({ store, onChoice }: { store: StoreView; onChoice?: OnChoice }) {
   return (
     <section class="rz-sp-laden">
@@ -105,6 +145,7 @@ function StoreSection({ store, onChoice }: { store: StoreView; onChoice?: OnChoi
                 <span class="rz-sp-name">{l.title}</span>
                 {l.product && <span class="rz-sp-produkt">{l.product}</span>}
                 {lineFacts(l) && <span class="rz-leise rz-sp-fakten">{lineFacts(l)}</span>}
+                {l.parts && <Parts parts={l.parts} onChoice={onChoice} />}
                 {l.choice && onChoice && (
                   <ChoiceActions choice={l.choice} product={l.product ?? l.title} onChoice={onChoice} />
                 )}

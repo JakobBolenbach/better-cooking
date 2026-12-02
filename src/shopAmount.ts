@@ -56,6 +56,12 @@ function contentRatio(pack: Pick<PackPrice, "size" | "unit">, need: Need): numbe
   return wanted / content;
 }
 
+/** The share of the needed amount that one pack holds (2 for a pack of 500 g against a need of 250 g); null when the units do not fit. */
+export function packCapacity(pack: Pick<PackPrice, "size" | "unit">, need: Need): number | null {
+  const ratio = contentRatio(pack, need);
+  return ratio === null ? null : 1 / ratio;
+}
+
 /** Number of whole packs that cover the needed amount (at least 1); null when the units do not fit (g against ml, spoons against g) or a number is invalid. */
 export function packsNeeded(pack: Pick<PackPrice, "size" | "unit">, need: Need): number | null {
   const ratio = contentRatio(pack, need);

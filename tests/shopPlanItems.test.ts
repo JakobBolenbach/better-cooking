@@ -132,10 +132,41 @@ describe("one item per ingredient and kind of amount", () => {
     expect(names("- [ ] 2 Zwiebeln\n- [ ] 3 Zwiebeln\n")).toEqual(["Zwiebeln|5|"]);
   });
 
-  it("merges a row without amount into one with an amount, and drops spoons when a priceable row exists", () => {
+  it("merges a row without amount into one with an amount", () => {
     expect(names("- [ ] Mehl\n- [ ] 500 g Mehl\n")).toEqual(["Mehl|500|g"]);
-    expect(names("- [ ] 2 EL Zucker\n- [ ] 200 g Zucker\n")).toEqual(["Zucker|200|g"]);
-    expect(names("- [ ] 2 EL Zucker\n- [ ] 1 TL Zucker\n- [ ] 3 EL Zucker\n")).toEqual(["Zucker|5|EL", "Zucker|1|TL"]);
+  });
+
+  it("converts spoons, cups, pinches and imperial units into g or ml and never drops a row", () => {
+    // 2 EL = 30 ml of sugar at 0.85 g/ml
+    expect(names("- [ ] 2 EL Zucker\n- [ ] 200 g Zucker\n")).toEqual(["Zucker|225.5|g"]);
+    expect(names("- [ ] 2 EL Zucker\n- [ ] 1 TL Zucker\n- [ ] 3 EL Zucker\n")).toEqual(["Zucker|80|ml"]);
+    expect(names("- [ ] 1 Prise Salz\n- [ ] 2 Messerspitzen Salz\n")).toEqual(["Salz|1.5|g"]);
+    expect(names("- [ ] 1 Tasse Wasser\n")).toEqual(["Wasser|200|ml"]);
+    expect(names("- [ ] 1 cup Wasser\n")).toEqual(["Wasser|240|ml"]);
+    expect(names("- [ ] 8 oz Quark\n- [ ] 1 lb Quark\n")).toEqual(["Quark|680.4|g"]);
+  });
+
+  it("adds a need in g and one in ml of one ingredient through the density, estimated", () => {
+    expect(names("- [ ] 200 g Milch\n- [ ] 100 ml Milch\n")).toEqual(["Milch|300|g"]);
+    const [oil] = shopItemsFromList("- [ ] 200 ml Olivenöl\n- [ ] 1 EL Olivenöl\n");
+    expect(oil).toMatchObject({ unit: "ml", convertedPart: 15 });
+    expect(oil.amount).toBeCloseTo(215);
+  });
+
+  it("marks what was converted as estimated and leaves exact amounts alone", () => {
+    const [butter] = shopItemsFromList("- [ ] 2 EL Butter\n- [ ] 50 g Butter\n- [ ] 1 TL Butter\n");
+    expect(butter.unit).toBe("g");
+    expect(butter.amount).toBeCloseTo(50 + 30 * 0.95 + 5 * 0.95);
+    expect(butter.convertedPart).toBeCloseTo(33.25);
+    expect(shopItemsFromList("- [ ] 500 g Mehl\n")[0].convertedPart).toBeUndefined();
+  });
+
+  it("takes a sprig or a bunch as no amount (at least one pack) and lets any amount cover it", () => {
+    expect(names("- [ ] 2 Zweige Thymian\n")).toEqual(["Thymian||"]);
+    expect(names("- [ ] 1 Bund Petersilie\n- [ ] 1 Handvoll Petersilie\n")).toEqual(["Petersilie||"]);
+    expect(names("- [ ] 2 Zweige Thymian\n- [ ] 1 TL Thymian\n")).toEqual(["Thymian|5|ml"]);
+    expect(names("- [ ] 1 Päckchen Vanillezucker\n")).toEqual(["Vanillezucker|1|Päckchen"]);
+    expect(names("- [ ] 1 Päckchen Vanillezucker\n- [ ] 5 g Vanillezucker\n")).toEqual(["Vanillezucker|5|g"]);
   });
 
   it("keeps the amount undefined for two rows without amount", () => {

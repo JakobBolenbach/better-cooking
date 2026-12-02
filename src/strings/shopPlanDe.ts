@@ -61,6 +61,7 @@ export const shopPlanDe = {
   shopPlanEstimatedAll: "≈ {n} Stück, geschätzt",
   shopPlanEstimatedPieces: "darin {n} Stück geschätzt",
   shopPlanNeed: "du brauchst {amount}",
+  shopPlanNeedEstimated: "du brauchst ≈ {amount} (geschätzt)",
   shopPlanOldNoDate: "alter Preis",
   shopPlanTotalMissingOne: "ohne 1 Artikel, der nicht im Plan ist",
   shopPlanTotalMissingMany: "ohne {n} Artikel, die nicht im Plan sind",

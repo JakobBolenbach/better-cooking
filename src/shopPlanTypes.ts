@@ -19,6 +19,8 @@ export interface ShopItem {
   estimatedPart?: number;
   /** The number of those pieces: a store that prices by piece gets the need back in pieces. */
   estimatedPieces?: number;
+  /** Part of `amount` (in `unit`) that is converted from spoons, cups, pinches or between g and ml (src/unitConversion.ts): an estimate. */
+  convertedPart?: number;
 }
 export interface ShopStore {
   id: string;
@@ -64,14 +66,31 @@ export interface PlanLine {
   unit?: string;
   pack?: string;
   packs?: number;
-  /** Grams the need in pieces was estimated at (typical piece weight), because the store only has prices by weight. */
+  /** The need in grams (in `estimatedUnit` when set), estimated: pieces through typical piece weights, spoons and cups through the conversion table, g against ml through the density. */
   estimated?: number;
+  estimatedUnit?: "ml";
   /** The need joins listed pieces (`estimatedPieces`) and weight: the amount is the sum, the pieces are the estimated part. */
   estimatedPieces?: number;
   /** A merged need priced per piece: `amount` is the number of pieces priced (no unit), all of them estimated. */
   estimatedAll?: boolean;
+  /** A mix of pack sizes or products ("1 x 500 g + 1 x 250 g"): the parts, the largest pack first. `pack`, `packs` and `product` are then those of the first part only for the facts of the line; the page shows the parts. */
+  parts?: PlanPart[];
   /** Seen more than the age in the settings ago (see priceOld in src/shopPrices.ts). */
   old: boolean;
+}
+/** One kind of pack of a mixed buy: how many, which pack and product, what they cost. */
+export interface PlanPart {
+  pack: string;
+  packs: number;
+  price: number;
+  brand?: string;
+  product?: string;
+  offer: boolean;
+  from?: string;
+  until?: string;
+  earlier?: boolean;
+  aiNo?: boolean;
+  deposit?: number;
 }
 export interface PlanStore {
   id: string;

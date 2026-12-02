@@ -5,6 +5,7 @@ import { estimatedGrams } from "./pieceWeights";
 import { countUnit } from "./shopAmount";
 import type { ShopItem } from "./shopPlanTypes";
 import { baseUnit } from "./units";
+import { convertUnit, gramsToMl, mlToGrams } from "./unitConversion";
 
 type Kind = "weight" | "volume" | "count" | "other" | "none";
 const KINDS: Record<string, Kind> = { g: "weight", ml: "volume", "": "count" };
@@ -14,32 +15,91 @@ export function amountKind(amount: number | undefined, unit: string | undefined)
   return amount === undefined ? "none" : (KINDS[baseUnit(countUnit(unit))[0]] ?? "other");
 }
 
+/** A row with what it counts after conversion: spoons and the like are grams or millilitres (`estimated`), a sprig has no amount. */
+interface Converted {
+  row: ShopItem;
+  kind: Kind;
+  amount?: number;
+  unit?: string;
+  /** Native grams and millilitres are not estimates; everything converted is. */
+  estimated: boolean;
+}
+
+function convertRow(r: ShopItem): Converted {
+  const kind = amountKind(r.amount, r.unit);
+  if (kind === "weight" || kind === "volume") {
+    const [base, factor] = baseUnit(r.unit);
+    return { row: r, kind, amount: (r.amount ?? 0) * factor, unit: base, estimated: false };
+  }
+  if (kind !== "other") return { row: r, kind, amount: r.amount, unit: r.unit, estimated: false };
+  const c = convertUnit(r.unit);
+  if (c && "pack" in c) return { row: r, kind: "none", estimated: false };
+  if (!c) return { row: r, kind, amount: r.amount, unit: r.unit, estimated: false };
+  const amount = (r.amount ?? 0) * c.factor;
+  return { row: r, kind: c.unit === "g" ? "weight" : "volume", amount, unit: c.unit, estimated: true };
+}
+
+/** The unit all weights and volumes of one need are added in: grams when the list gives grams, else millilitres, else what was converted. */
+function targetUnit(rows: Converted[]): "g" | "ml" {
+  const native = (kind: Kind) => rows.some((c) => c.kind === kind && !c.estimated);
+  if (native("weight")) return "g";
+  if (native("volume")) return "ml";
+  return rows.some((c) => c.kind === "weight") ? "g" : "ml";
+}
+
+/** The amount of a weight or volume row in the target unit; a row of the other kind goes through the density of the ingredient. */
+function inTarget(c: Converted, target: "g" | "ml", key: string): Converted {
+  if (c.unit === target || c.amount === undefined) return c;
+  const amount = target === "g" ? mlToGrams(key, c.amount) : gramsToMl(key, c.amount);
+  return { ...c, kind: target === "g" ? "weight" : "volume", amount, unit: target, estimated: true };
+}
+
+/** Converted amounts are kitchen figures: two decimals are plenty and keep float noise out of the plan. */
+const round2 = (n: number): number => Math.round(n * 100) / 100;
+const rounded = (it: ShopItem): ShopItem =>
+  it.convertedPart === undefined || it.amount === undefined
+    ? it
+    : { ...it, amount: round2(it.amount), convertedPart: round2(it.convertedPart) };
+
+const MEASURED = new Set<Kind>(["weight", "volume", "count"]);
+const withoutAmount = ({ amount: _a, unit: _u, ...rest }: ShopItem): ShopItem => rest;
+
 /**
- * The rows of one ingredient as items. Amounts of one kind add up (in g, ml or pieces); a row without amount and an amount that cannot
- * be priced (spoons) are dropped when a row with a priceable amount exists; amounts of different kinds stay separate items (pieces with a piece weight join the weight item, see mergePieces).
+ * The rows of one ingredient as items. Every row counts: spoons, cups, pinches and imperial units become grams or millilitres as
+ * estimates (src/unitConversion.ts), weight and volume add up in one unit (a row of the other kind goes through the density), amounts
+ * in pieces add up as pieces. A row without amount, a sprig or a bunch ("at least one pack") and a unit that cannot be converted
+ * (Päckchen) only count when nothing else has an amount, because any amount takes at least one pack. Pieces with a piece weight join the weight item (see mergePieces).
  */
 export function bundle(rows: ShopItem[]): ShopItem[] {
+  const all = rows.map(convertRow);
+  const measured = all.filter((c) => MEASURED.has(c.kind));
+  const pool = measured.length ? measured : all;
+  // Tinned and fresh "Tomaten" are two needs of one key: goods from a container never join loose goods.
+  const targets = new Map<boolean, "g" | "ml">(
+    [false, true].map((packOnly) => [packOnly, targetUnit(pool.filter((c) => !!c.row.packOnly === packOnly))]),
+  );
   const out = new Map<string, ShopItem>();
-  const add = (kind: string, it: ShopItem, amount?: number, unit?: string) => {
-    // Tinned and fresh "Tomaten" are two needs of one key: goods from a container never join loose goods.
-    const k = `${kind === "other" ? `other:${unit}` : kind}${it.packOnly ? "!" : ""}`;
+  for (const c0 of pool) {
+    const packOnly = !!c0.row.packOnly;
+    const c =
+      c0.kind === "weight" || c0.kind === "volume" ? inTarget(c0, targets.get(packOnly) ?? "g", c0.row.key) : c0;
+    const k = `${c.kind === "other" ? `other:${c.unit}` : c.kind}${packOnly ? "!" : ""}`;
     const cur = out.get(k);
     if (cur) {
-      if (amount !== undefined) cur.amount = (cur.amount ?? 0) + amount;
-    } else out.set(k, { ...it, ...(amount !== undefined ? { amount, ...(unit ? { unit } : {}) } : {}) });
-  };
-  const measured = rows.filter((r) => ["weight", "volume", "count"].includes(amountKind(r.amount, r.unit)));
-  const pool = measured.length ? measured : rows;
-  for (const r of pool) {
-    const kind = amountKind(r.amount, r.unit);
-    if (kind === "weight" || kind === "volume") {
-      const [base, factor] = baseUnit(r.unit);
-      add(kind, r, (r.amount ?? 0) * factor, base);
-    } else if (kind === "count") add(kind, r, r.amount);
-    else add(kind, r, r.amount, r.unit);
+      if (c.amount === undefined) continue;
+      cur.amount = (cur.amount ?? 0) + c.amount;
+      if (c.estimated) cur.convertedPart = (cur.convertedPart ?? 0) + c.amount;
+      continue;
+    }
+    const item = c.kind === "none" ? withoutAmount(c.row) : c.row;
+    out.set(k, {
+      ...item,
+      ...(c.amount !== undefined ? { amount: c.amount, ...(c.unit ? { unit: c.unit } : {}) } : {}),
+      ...(c.estimated && c.amount !== undefined ? { convertedPart: c.amount } : {}),
+    });
   }
   mergePieces(out);
-  return [...out.values()];
+  return [...out.values()].map(rounded);
 }
 
 /**

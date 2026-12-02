@@ -6,7 +6,7 @@ import { language } from "./i18n";
 import { amountKind, type PlanInput } from "./shopPlanItems";
 import { choiceId } from "./productChoices";
 import { parseAmount } from "./shopAmount";
-import type { PlanLine, ShopHint, ShopItem, ShopPlan, ShopResult } from "./shopPlan";
+import type { PlanLine, PlanPart, ShopHint, ShopItem, ShopPlan, ShopResult } from "./shopPlan";
 import { priceUsable, resolveSettings, rowFits, usablePrices, type PriceRow, type ShopSettings } from "./shopPrices";
 import { amountText } from "./shopping";
 
@@ -22,8 +22,12 @@ export interface LineView {
   packs?: { count: number; pack: string };
   /** The list's amount, when the title shows the packs instead and the amount differs. */
   need?: string;
-  /** The need in pieces was estimated at this weight ("200 g") from typical piece weights, because the store prices by weight. */
+  /** The need in pieces was estimated at this weight ("200 g") from typical piece weights, because the store prices by weight (or g as ml through the density). */
   estimated?: string;
+  /** The whole need is an estimate from spoons, cups or the like ("83 g"): shown as "you need ≈ 83 g (estimated)", `need` is left out. */
+  estimatedNeed?: string;
+  /** A mix of packs ("1 x 500 g + 1 x 250 g"), the largest first; each with its own product and choice. The title names them. */
+  parts?: PartView[];
   /** The need is the sum of weight and this many listed pieces (estimated); the need is shown with "≈" and `estimated` is left out. */
   estimatedPieces?: number;
   /** The need was priced per piece after turning weight into pieces: this many pieces, all estimated; the title shows them with "≈". */
@@ -51,6 +55,21 @@ export interface LineView {
   old: boolean;
   /** A fallback price: the store has a price of its own for the item, but it is not valid today. */
   ownExpired?: boolean;
+}
+/** One kind of pack of a mixed buy. */
+export interface PartView {
+  count: number;
+  pack: string;
+  price: number;
+  brand?: string;
+  product?: string;
+  choice?: LineView["choice"];
+  offer: boolean;
+  from?: string;
+  until?: string;
+  earlier?: boolean;
+  aiNo?: boolean;
+  deposit?: number;
 }
 export interface StoreView {
   name: string;
@@ -119,6 +138,31 @@ function choiceFor(l: PlanLine, product: string, store: string, input: PlanInput
   return { item: l.name, store, product, always };
 }
 
+function partView(p: PlanPart, l: PlanLine, store: string, input: PlanInput): PartView {
+  return {
+    count: p.packs,
+    pack: p.pack,
+    price: p.price,
+    ...(p.brand ? { brand: p.brand } : {}),
+    ...(p.product ? { product: p.product, choice: choiceFor(l, p.product, store, input) } : {}),
+    offer: p.offer,
+    ...(p.from ? { from: p.from } : {}),
+    ...(p.until ? { until: p.until } : {}),
+    ...(p.earlier ? { earlier: true } : {}),
+    ...(p.aiNo ? { aiNo: true } : {}),
+    ...(p.deposit !== undefined ? { deposit: p.deposit } : {}),
+  };
+}
+
+/** What the line says about an estimated need: pieces, a converted unit, or g against ml (see LineView). */
+function estimateOf(l: PlanLine, amount: string): Partial<LineView> {
+  if (l.estimatedAll && l.amount !== undefined) return { estimatedAll: l.amount };
+  if (l.estimated === undefined) return {};
+  if (l.estimatedPieces) return { estimatedPieces: l.estimatedPieces };
+  const text = amountText(l.estimated, l.estimatedUnit ?? "g", language());
+  return text === amount ? { estimatedNeed: text } : { estimated: text };
+}
+
 function lineView(l: PlanLine, store: string, input: PlanInput): LineView {
   // A pack of one piece ("per piece", "1 Stück") is no pack to show: the amount says it.
   const pack = l.pack ? parseAmount(l.pack) : null;
@@ -126,21 +170,24 @@ function lineView(l: PlanLine, store: string, input: PlanInput): LineView {
     l.packs !== undefined && l.pack && pack && !(pack.size === 1 && !pack.unit)
       ? { count: l.packs, pack: l.pack }
       : undefined;
+  const parts = l.parts?.map((p) => partView(p, l, store, input));
   const merged = l.estimated !== undefined && !!l.estimatedPieces;
-  const amount = merged || l.estimatedAll ? `≈ ${amountOf(l)}` : amountOf(l);
+  const plain = amountOf(l);
+  const estimate = estimateOf(l, plain);
+  const amount = merged || l.estimatedAll || estimate.estimatedNeed ? `≈ ${plain}` : plain;
+  const packText = parts
+    ? parts.map((p) => `${p.count} × ${p.pack}`).join(" + ")
+    : packs
+      ? `${packs.count} × ${packs.pack}`
+      : "";
   return {
-    title: packs ? `${packs.count} × ${packs.pack} ${l.name}` : `${amount ? `${amount} ` : ""}${l.name}`,
+    title: packText ? `${packText} ${l.name}` : `${amount ? `${amount} ` : ""}${l.name}`,
     price: l.price,
     ...(l.brand ? { brand: l.brand } : {}),
     ...(packs ? { packs } : {}),
-    ...(packs && amount && amount !== packs.pack ? { need: amount } : {}),
-    ...(l.estimatedAll && l.amount !== undefined
-      ? { estimatedAll: l.amount }
-      : merged
-        ? { estimatedPieces: l.estimatedPieces }
-        : l.estimated !== undefined
-          ? { estimated: amountText(l.estimated, "g", language()) }
-          : {}),
+    ...(parts ? { parts } : {}),
+    ...((packs || parts) && amount && amount !== packs?.pack && !estimate.estimatedNeed ? { need: amount } : {}),
+    ...estimate,
     ...(l.label ? { label: l.label } : {}),
     ...(l.product ? { product: l.product, choice: choiceFor(l, l.product, store, input) } : {}),
     ...(l.cheaper && l.cheaper.price < l.price - 0.004

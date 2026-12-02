@@ -8,8 +8,8 @@
 import { EPS, cents } from "./money";
 import { smooth } from "./quantities";
 import { isOffer } from "./shopPrices";
-import type { NeedPrice, ShopSettings } from "./shopPrices";
-import type { MissingItem, PlanLine, PlanStore, ShopItem, ShopPlan, ShopStore } from "./shopPlanTypes";
+import type { NeedPrice, PricePart, ShopSettings } from "./shopPrices";
+import type { MissingItem, PlanLine, PlanPart, PlanStore, ShopItem, ShopPlan, ShopStore } from "./shopPlanTypes";
 
 export interface Context {
   items: ShopItem[];
@@ -42,33 +42,53 @@ export function assign(ctx: Context, subset: number[]): number[] {
   });
 }
 
-const lineOf = (it: ShopItem, p: NeedPrice): PlanLine => ({
-  key: it.key,
-  name: it.name,
-  price: p.price,
-  brand: p.row.brand,
-  label: p.row.label,
-  ...(p.row.product ? { product: p.row.product } : {}),
-  ...(p.row.cheaper && p.row.cheaper.price < p.price ? { cheaper: p.row.cheaper } : {}),
-  ...(p.row.earlier ? { earlier: true } : {}),
-  ...(p.row.aiNo ? { aiNo: true } : {}),
-  ...(p.row.deposit !== undefined ? { deposit: p.row.deposit } : {}),
-  appOnly: p.row.appOnly,
-  source: p.row.source,
-  seen: p.row.seen,
-  offer: isOffer(p.row),
-  from: p.row.from,
-  until: p.row.until,
-  amount: p.pieces ?? it.amount,
-  unit: p.pieces === undefined ? it.unit : undefined,
-  ...(p.pieces !== undefined ? { estimatedAll: true } : {}),
-  ...(p.packs !== undefined ? { pack: p.row.amount, packs: p.packs } : {}),
-  ...(p.estimated !== undefined && p.pieces === undefined ? { estimated: p.estimated } : {}),
-  ...(p.estimated !== undefined && p.pieces === undefined && it.estimatedPieces
-    ? { estimatedPieces: it.estimatedPieces }
-    : {}),
-  old: p.old,
+/** A part of a mixed buy for the plan. */
+const partOf = (part: PricePart): PlanPart => ({
+  pack: part.row.amount ?? "",
+  packs: part.packs,
+  price: part.price,
+  ...(part.row.brand ? { brand: part.row.brand } : {}),
+  ...(part.row.product ? { product: part.row.product } : {}),
+  offer: isOffer(part.row),
+  ...(part.row.from ? { from: part.row.from } : {}),
+  ...(part.row.until ? { until: part.row.until } : {}),
+  ...(part.row.earlier ? { earlier: true } : {}),
+  ...(part.row.aiNo ? { aiNo: true } : {}),
+  ...(part.row.deposit !== undefined ? { deposit: part.row.deposit } : {}),
 });
+
+/** The line of an item at a store. A mixed buy names its brands, products and flags per part, not for the line. */
+function lineOf(it: ShopItem, p: NeedPrice): PlanLine {
+  const one = p.parts ? undefined : p.row;
+  const estimating = p.estimated !== undefined && p.pieces === undefined;
+  return {
+    key: it.key,
+    name: it.name,
+    price: p.price,
+    brand: one?.brand,
+    label: p.row.label,
+    ...(one?.product ? { product: one.product } : {}),
+    ...(one?.cheaper && one.cheaper.price < p.price ? { cheaper: one.cheaper } : {}),
+    ...(one?.earlier ? { earlier: true } : {}),
+    ...(one?.aiNo ? { aiNo: true } : {}),
+    ...(one?.deposit !== undefined ? { deposit: one.deposit } : {}),
+    appOnly: p.row.appOnly,
+    source: p.row.source,
+    seen: p.row.seen,
+    offer: p.offer,
+    from: p.row.from,
+    until: p.row.until,
+    amount: p.pieces ?? it.amount,
+    unit: p.pieces === undefined ? it.unit : undefined,
+    ...(p.pieces !== undefined ? { estimatedAll: true } : {}),
+    ...(p.packs !== undefined ? { pack: p.row.amount, packs: p.packs } : {}),
+    ...(estimating ? { estimated: p.estimated } : {}),
+    ...(estimating && p.estimatedUnit ? { estimatedUnit: p.estimatedUnit } : {}),
+    ...(estimating && it.estimatedPieces ? { estimatedPieces: it.estimatedPieces } : {}),
+    ...(p.parts ? { parts: p.parts.map(partOf) } : {}),
+    old: p.old,
+  };
+}
 
 /** A plan with the store subset it is for (indices into the candidates) and the position in it per item (-1: missing). */
 export interface Built {
