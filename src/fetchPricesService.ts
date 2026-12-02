@@ -244,7 +244,7 @@ export class PriceFetcher implements PricesApi {
   private getOf(chain: ChainSource, ctx: RunContext): PriceGet {
     let get = ctx.gets.get(chain.id);
     if (!get) {
-      get = chainGet(chain, this.host.transport);
+      get = chainGet(chain, this.host.transport, this.gate.pace);
       ctx.gets.set(chain.id, get);
       if (this.cancelled) get.cancel();
     }

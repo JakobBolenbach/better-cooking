@@ -68,6 +68,14 @@ function setup(
 }
 
 describe("a run", () => {
+  // Two runs of one test share the pause per host (the plugin's gate): the pause is the device's timer, here it fires at once.
+  beforeAll(() =>
+    vi.stubGlobal("window", {
+      setTimeout: (fn: () => void) => setTimeout(fn, 0),
+      clearTimeout: (id: number) => clearTimeout(id),
+    }),
+  );
+  afterAll(() => vi.unstubAllGlobals());
   it("writes the store's note, and says what it did for every store with a chain", async () => {
     const r = setup();
     await r.fetcher.run();
@@ -477,6 +485,29 @@ describe("one request at a time for the whole plugin", () => {
     const r = setup({}, undefined, "# List\n", { gate });
     await r.fetcher.run();
     expect(gate.held()).toBeNull();
+  });
+  it("the search after a run keeps the pause of one second to the host the run asked last", async () => {
+    const gate = new RequestGate();
+    const r = setup({}, undefined, "# List\n", { gate });
+    await r.fetcher.run();
+    const pauses: number[] = [];
+    vi.stubGlobal("window", {
+      setTimeout: (fn: () => void, ms: number) => (pauses.push(ms), setTimeout(fn, 0)),
+      clearTimeout: (id: number) => clearTimeout(id),
+    });
+    const finder = new StoreFinder(async () => ({ status: 200, text: "x", headers: {}, bytes: 1 }), undefined, gate);
+    const chain: ChainSource = {
+      id: "aldi-nord",
+      name: "Aldi",
+      parser: "x@1",
+      hosts: ["www.aldi-nord.de"],
+      needsMarket: false,
+      findMarkets: async (_q, get) => (await get("https://www.aldi-nord.de/filialen"), { markets: [] }),
+      fetchOffers: async () => ({ status: "ok", products: [], urls: [] }),
+    };
+    await finder.search({ town: "Köln" }, [chain], () => undefined);
+    timers();
+    expect(pauses.some((ms) => ms > 0 && ms <= 1000)).toBe(true);
   });
   it("a store whose chain has ended (a timeout at an earlier store) is skipped without an attempt in its note", async () => {
     const two = "# Stores\n\n## Aldi\n- Chain: aldi-nord\n\n## Aldi Zwei\n- Chain: aldi-nord\n";

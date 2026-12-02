@@ -89,7 +89,7 @@ export class StoreFinder implements FindStoresApi {
         continue;
       }
       onProgress({ asking: chain.id, done: [...done] });
-      const get = chainGet(chain, this.transport);
+      const get = chainGet(chain, this.transport, this.gate.pace);
       this.gets.add(get);
       try {
         const found = foundOf(chain, await chain.findMarkets(query, get.get));

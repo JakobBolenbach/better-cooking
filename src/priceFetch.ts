@@ -8,6 +8,8 @@
 // - timeout 30 s and size cap 8 MB per response: a response over the cap is discarded; a timeout or a cancel ends the run (after a timeout
 //   every further `get` throws `timeout`, after a refusal every further `get` to that host throws `blocked`, so no second request runs next to the one still in flight; a cancel stops waiting at once), the
 //   request in flight may still finish in the background (requestUrl can neither abort nor stream);
+// - the pause and the request in flight per host can be shared between several `createPriceGet`s (`pace`, src/hostPace.ts), so the store search
+//   and the price fetch never send two requests to one host side by side;
 // - one `createPriceGet` per chain and run: `budget(bytes)` gives a second `get` with its own byte budget (offers 6 MB, regular prices
 //   12 MB) that shares the queue, the pause per host, the request limits and the cancel;
 // - Obsidian's default User-Agent and no other header, no cookie sent by us, redirects as `requestUrl` follows them: a redirect to another host is NOT checked against the allowlist and its final address is not visible here
@@ -18,6 +20,7 @@
 
 import { requestUrl } from "obsidian";
 import { classifyResponse } from "./fetchStatus";
+import { createHostPace, type HostPace } from "./hostPace";
 import { isPublicAddress } from "./network";
 import { FetchFailure, type FailKind, type FetchResponse, type Get, type GetOptions } from "./chains/types";
 
@@ -129,7 +132,7 @@ export function checkAddress(address: string, hosts: readonly string[]): URL {
 
 export function createPriceGet(
   config: PriceFetchConfig,
-  deps: { transport?: Transport; clock?: Clock } = {},
+  deps: { transport?: Transport; clock?: Clock; pace?: HostPace } = {},
 ): PriceGet {
   const transport = deps.transport ?? obsidianTransport;
   const clock = deps.clock ?? realClock;
@@ -141,7 +144,8 @@ export function createPriceGet(
     gapMs: config.gapMs ?? DEFAULT_LIMITS.gapMs,
   };
   const stats: RunStats = { requests: 0, productPages: 0, bytes: 0, urls: [] };
-  const lastDone = new Map<string, number>();
+  // The pause and the request in flight per host: shared with other `PriceGet`s when the caller passes one `pace` (src/hostPace.ts).
+  const { lastDone, running } = deps.pace ?? createHostPace();
   let cancelled = false;
   let timedOut = false;
   const blockedHosts = new Set<string>();
@@ -180,6 +184,10 @@ export function createPriceGet(
     if (options.product && stats.productPages >= limits.maxProductPages)
       return fail("limit", "product page limit", address);
     if (pool.used >= pool.max) return fail("limit", "byte budget spent", address);
+    // A request of another run (or one that a cancel stopped waiting for) may still be running to this host: wait for it, at most one timeout.
+    const busy = running.get(url.hostname);
+    if (busy) await unlessCancelled(settledOrTimeout(busy, limits.timeoutMs, clock), address);
+    ended(address);
     const wait = (lastDone.get(url.hostname) ?? -Infinity) + limits.gapMs - clock.now();
     if (wait > 0) await unlessCancelled(clock.sleep(wait), address);
     ended(address);
@@ -188,7 +196,18 @@ export function createPriceGet(
     stats.urls.push(address);
     let res: FetchResponse;
     try {
-      res = await unlessCancelled(withTimeout(transport(address), limits.timeoutMs, address, clock), address);
+      const call = transport(address);
+      const settled: Promise<void> = call
+        .then(
+          () => undefined,
+          () => undefined,
+        )
+        .then(() => {
+          lastDone.set(url.hostname, clock.now());
+          if (running.get(url.hostname) === settled) running.delete(url.hostname);
+        });
+      running.set(url.hostname, settled);
+      res = await unlessCancelled(withTimeout(call, limits.timeoutMs, address, clock), address);
     } catch (e) {
       lastDone.set(url.hostname, clock.now());
       if (e instanceof FetchFailure) {
@@ -239,6 +258,19 @@ async function withTimeout<T>(p: Promise<T>, ms: number, url: string, clock: Clo
   });
   try {
     return await Promise.race([p, late]);
+  } finally {
+    cancel();
+  }
+}
+
+/** Resolves when `p` has settled or after `ms`, whichever comes first. */
+async function settledOrTimeout(p: Promise<void>, ms: number, clock: Clock): Promise<void> {
+  let cancel = (): void => undefined;
+  const late = new Promise<void>((resolve) => {
+    cancel = clock.after(ms, resolve);
+  });
+  try {
+    await Promise.race([p, late]);
   } finally {
     cancel();
   }

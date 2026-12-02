@@ -11,6 +11,7 @@
 // The transport is injectable for tests. Tests: tests/fetchStoreRun.test.ts.
 
 import { FetchFailure, type ChainOutcome, type ChainSource, type Get, type Market } from "./chains/types";
+import type { HostPace } from "./hostPace";
 import { failedOutcome, gaveRows } from "./fetchStatus";
 import type { StorePlan } from "./fetchPlan";
 import type { StoreRun } from "./fetchMerge";
@@ -48,8 +49,11 @@ function watched(get: Get, mark: { cut: boolean }): Get {
 }
 
 /** The guarded fetch of one chain for one run: made once, then given to every store of the chain. */
-export const chainGet = (chain: ChainSource, transport?: Transport): PriceGet =>
-  createPriceGet({ hosts: chain.hosts, maxBytes: OFFER_BUDGET_BYTES }, transport ? { transport } : {});
+export const chainGet = (chain: ChainSource, transport?: Transport, pace?: HostPace): PriceGet =>
+  createPriceGet(
+    { hosts: chain.hosts, maxBytes: OFFER_BUDGET_BYTES },
+    { ...(transport ? { transport } : {}), ...(pace ? { pace } : {}) },
+  );
 
 const offerKey = (chain: ChainSource, market: Market | null): string =>
   [chain.id, market?.id ?? "", market?.region ?? ""].join("|");
