@@ -38,6 +38,13 @@ export const cleanItem = (s: string | undefined): string =>
     .replace(/^([-*•]\s+)?(\[[ xX/-]\]\s+)?/, "")
     .trim();
 
+/**
+ * The reverse of the backtick escape in `defuseInline`: a backtick behind an odd number of backslashes (2n+1) is text behind n
+ * backslashes. A backtick behind an even number was not written by `defuseInline` and stays as it is.
+ */
+export const unescapeTicks = (s: string): string =>
+  s.replace(/(\\+)`/g, (m, b: string) => (b.length % 2 === 1 ? `${b.slice(0, (b.length - 1) / 2)}\`` : m));
+
 /** Text from the page as harmless inline text: no embeds, wikilinks, HTML. Block markers at the start stay (see `defuse`). */
 export function defuseInline(s: string): string {
   const t = s
@@ -46,7 +53,7 @@ export function defuseInline(s: string): string {
     .replace(/\]\]/g, "]​]")
     // No Markdown links (they could point to obsidian:// or javascript:) and no inline code (Dataview queries).
     .replace(/\]\(/g, "]\\(")
-    .replace(/`/g, "\\`")
+    .replace(/(\\*)`/g, (_m, b: string) => `${b}${b}\\\``)
     // Addresses that trigger actions (obsidian://, javascript: …) stay text, even where Obsidian would link them.
     .replace(/\b(obsidian|javascript|vbscript|data|file):/gi, "$1\u200b:")
     // No Dataview inline fields (`key:: value`, also in [] and ()) and no Obsidian comments (`%% … %%`).

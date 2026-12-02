@@ -249,7 +249,16 @@ describe("hostile cells", () => {
   });
   it("is the same text after reading and writing again (no growing backslashes, no active inline code)", () => {
     const c = sample();
-    const texts = [...hostile, "`$= dv.pages()` and `x`", "`start", "a\\`b", "\\`lead", "2 `` 3"];
+    const texts = [
+      ...hostile,
+      "`$= dv.pages()` and `x`",
+      "`start",
+      "a\\`b",
+      "\\`lead",
+      "2 `` 3",
+      "\\\\`x",
+      "\\`$= dv.pages() //\\`",
+    ];
     c.offers = texts.map((product, i) => ({
       ...c.offers[0],
       product,
@@ -268,7 +277,13 @@ describe("hostile cells", () => {
     expect(again.ok && again.catalog).toEqual(read.catalog);
     // The text is read as it was typed, and every backtick in the note is escaped.
     expect(read.catalog.offers[texts.indexOf("`$= dv.pages()` and `x`") + 0].product).toBe("`$= dv.pages()` and `x`");
-    expect(once).not.toMatch(/(^|[^\\])`/m);
+    // Every backtick sits behind an odd number of backslashes (an even number would leave it active).
+    expect(once).not.toMatch(/(^|[^\\])(\\\\)*`/m);
+    const dv = "\\`$= dv.pages() //\\`";
+    c.offers[0].product = dv;
+    const dvRead = parseCatalog(formatCatalog(c, "Penny", "en"));
+    expect(dvRead.ok && dvRead.catalog.offers[0].product).toBe(dv);
+    expect(formatCatalog(c, "Penny", "en")).not.toMatch(/(^|[^\\])(\\\\)*`/m);
   });
   it("cuts long texts", () => {
     const c = sample();

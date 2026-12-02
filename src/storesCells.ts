@@ -4,7 +4,7 @@
 
 import { parseDateInput } from "./dates";
 import { decimalSeparator } from "./i18n";
-import { unescapeLead } from "./lineEscape";
+import { unescapeLead, unescapeTicks } from "./lineEscape";
 import type { NoteLang } from "./noteFormat";
 import { defuse } from "./recipeNote";
 import type { PriceSource } from "./shopPrices";
@@ -221,9 +221,9 @@ export const joinRow = (cells: string[]): string => `| ${cells.map(escapeCell).j
 export const cellText = (s: string): string => defuse(s);
 /**
  * The text of a cell as it was typed: the escape at its start taken off, and the backslash that `defuse` puts in front of every backtick
- * (no inline code from imported text) taken off again, so a text that is written, read and written again stays the same.
+ * (no inline code from imported text; backslashes in front of a backtick are doubled) taken off again, so a text that is written, read and written again stays the same.
  */
-export const readCell = (s: string): string => unescapeLead(s).replace(/\\`/g, "`");
+export const readCell = (s: string): string => unescapeTicks(unescapeLead(s));
 
 // ---------------------------------------------------------------- numbers
 
