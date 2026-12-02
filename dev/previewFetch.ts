@@ -1,5 +1,5 @@
 // Preview of "Fetch prices" (#238): ?holen=1 shows the bar as it is at rest (the first-run notice already confirmed), ?holen=frage with the
-// notice still to confirm (tap the button), ?holen=lauf a run frozen half-way, ?holen=fertig the summary of a finished run. ?veraltet=1 (with
+// notice still to confirm (tap the button), ?holen=lauf a run frozen half-way, ?holen=fertig the summary of a finished run, ?holen=lidl the download of the Lidl flyer half-way (with ?lidl=1 the Stores note has a Lidl store and its button runs a pretend download). ?veraltet=1 (with
 // ?preise=1) makes the note of Aldi a week old. A tap on the button runs a pretend fetch (no network): offers, then regular prices.
 import { chainOf } from "../src/chains";
 import type { ChainInUse, FetchState, PricesApi } from "../src/fetchProgress";
@@ -22,6 +22,12 @@ const DONE: RunEntry[] = [
 export function previewFetch(mode: string | null, render: () => void): PricesApi {
   let confirmed = mode !== "frage";
   let state: FetchState = { running: false, stores: [], entries: mode === "fertig" ? DONE : null };
+  if (mode === "lidl")
+    state = {
+      running: true,
+      stores: [{ id: "lidl", name: "Lidl Singen", step: "flyer", since: Date.now() - 23_000 }],
+      entries: null,
+    };
   if (mode === "lauf")
     state = {
       running: true,
@@ -40,7 +46,20 @@ export function previewFetch(mode: string | null, render: () => void): PricesApi
   return {
     state: () => state,
     subscribe: (l) => (listeners.add(l), () => void listeners.delete(l)),
-    run: () => {
+    run: (request) => {
+      if (request?.large) {
+        const lidl = { id: "lidl", name: "Lidl Singen" };
+        set({ running: true, stores: [{ ...lidl, step: "flyer", since: Date.now() }], entries: state.entries });
+        window.setTimeout(
+          () => set({ running: true, stores: [{ ...lidl, step: "reading", since: Date.now() }], entries: null }),
+          4000,
+        );
+        window.setTimeout(
+          () => set({ running: false, stores: [], entries: [{ ...ok("Lidl Singen", 159, 0), dropped: 280 }] }),
+          5500,
+        );
+        return Promise.resolve();
+      }
       const stores = [{ id: "aldi", name: "Aldi", step: "offers" as const }];
       set({ running: true, stores, entries: state.entries });
       window.setTimeout(() => set({ running: true, stores: [{ ...stores[0], step: "regular" }], entries: null }), 800);

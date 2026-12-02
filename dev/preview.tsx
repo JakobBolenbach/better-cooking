@@ -221,6 +221,7 @@ const storesNote = previewStores(
   q.get("laeden") === "leer",
   () => renderPreview(),
   q.get("einkaufsplan") === "ohneweg",
+  q.get("lidl") === "1",
 );
 let mode: ColorMode = q.get("theme") === "dunkel" ? "dunkel" : "hell";
 /** What the pretend page gives for a recipe: its own data plus one ingredient and one step. */

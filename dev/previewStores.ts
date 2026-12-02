@@ -8,9 +8,12 @@ import { addDays } from "../src/mealPlan";
 import type { StoresResult } from "../src/ui/storesUi";
 
 /** `noKm`: the example without distances (the plan then ranks by prices and per-store cost). */
-export function previewStores(lang: NoteLang, empty: boolean, render: () => void, noKm = false) {
+export function previewStores(lang: NoteLang, empty: boolean, render: () => void, noKm = false, lidl = false) {
   const example = lang === "de" ? fixture.stores : fixture.storesEn;
   let text = empty ? "" : noKm ? example.replace(/^- (Distance|Entfernung):.*\n/gm, "") : example;
+  // ?lidl=1: a Lidl store with its offer region (the Lidl flyer button of the bar).
+  if (lidl)
+    text += `${text.endsWith("\n") ? "" : "\n"}\n## Lidl Singen\n- Chain: lidl\n- Market: DE04527 · Lidl, Maggistr. 20, 78224 Singen\n- Region: 5\n`;
   return {
     text: () => text,
     edit: (e: StoresEdit): Promise<StoresResult> => {
