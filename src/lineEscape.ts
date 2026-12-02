@@ -29,6 +29,24 @@ export const oneLine = (s: string | undefined): string => (s ?? "").replace(/\s*
 /** Typed text as one safe line. Inline Markdown stays. */
 export const safeText = (s: string): string => escapeStart(noStepList(oneLine(s)));
 
+/** One line without control characters and bidirectional marks (they can hide or reorder text). Zero-width spaces stay: `defuseInline` writes them, so a defused text reads back as it was written. */
+export function plainLine(s: string): string {
+  let out = "";
+  for (const ch of oneLine(s)) {
+    const c = ch.codePointAt(0) ?? 0;
+    const hidden =
+      c < 0x20 ||
+      (c >= 0x7f && c <= 0x9f) ||
+      c === 0x61c ||
+      c === 0x200e ||
+      c === 0x200f ||
+      (c >= 0x202a && c <= 0x202e) ||
+      (c >= 0x2066 && c <= 0x2069);
+    if (!hidden) out += ch;
+  }
+  return out;
+}
+
 /** A group or step title: one line, no `*` (it is written in bold) and no colon at the end (all of them: "Prep::" must not turn into "::" with the colon the writer adds), no space at either end (removing a `*` can leave one: a bold start followed by a space is no bold). */
 export const cleanTitle = (s: string): string =>
   oneLine(s)

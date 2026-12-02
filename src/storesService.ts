@@ -11,7 +11,10 @@ import { NOTE_WORDS, type NoteLang } from "./noteFormat";
 import type { PriceCatalogs } from "./priceCatalogService";
 import { cleanStoreName } from "./shopping";
 import { editStoresNote, type EditResult, type StoresEdit } from "./storesEdit";
-import { storeId } from "./storesNote";
+import { applyPlace, checkPlaceChange, readPlace, type Place, type PlaceChange, type PlaceField } from "./storesPlace";
+import { detectNoteLang, linesOf, storeId } from "./storesNote";
+import type { StopUse } from "./stops";
+import { planStops, type PlanStops } from "./stopsPlan";
 import { changeNote, findFile } from "./vaultNames";
 
 /** What the service needs from the plugin. */
@@ -55,9 +58,7 @@ export class StoresNotes {
       if (!findFile(this.vault, path)) {
         const would = editStoresNote(this.heading, edit, lang);
         if (would.reason !== "written") return { text: "", reason: would.reason };
-        // A name that is no default name (the defaults are held by recipes) is stored with the first write, so it is found again.
-        if (defaultMatches([path.slice(path.lastIndexOf("/") + 1)], "storesNote").length === 0)
-          await this.host.pin(path);
+        await this.pinIfNeeded(path);
       }
       let reason = "noop" as EditResult["reason"];
       let seen = "";
@@ -73,6 +74,56 @@ export class StoresNotes {
       new Notice(tr("storesFailed", { error: errorText(e) }));
       return undefined;
     }
+  }
+
+  /** A name that is no default name (the defaults are held by recipes) is stored with the first write, so it is found again. */
+  private async pinIfNeeded(path: string): Promise<void> {
+    if (defaultMatches([path.slice(path.lastIndexOf("/") + 1)], "storesNote").length === 0) await this.host.pin(path);
+  }
+
+  /** Place, place coordinates and radius from the front matter of the note (ADR 0012 D2); the defaults without a note. */
+  async place(): Promise<Place> {
+    await this.host.lists.settle();
+    const file = findFile(this.vault, this.host.lists.storesPath());
+    const fm = file ? this.host.app.metadataCache.getFileCache(file)?.frontmatter : undefined;
+    return readPlace(fm);
+  }
+
+  /**
+   * Writes place, coordinates or radius (only the fields given) into the front matter, through `processFrontMatter` and only the keys of
+   * those fields. A value that is not allowed writes nothing and names the field; a missing note is created with its title.
+   */
+  async setPlace(change: PlaceChange): Promise<{ written: boolean; invalid?: PlaceField }> {
+    const checked = checkPlaceChange(change);
+    if (!checked.ok) return { written: false, invalid: checked.field };
+    await this.host.lists.settle();
+    const path = this.host.lists.storesPath();
+    try {
+      if (!findFile(this.vault, path)) {
+        await this.pinIfNeeded(path);
+        await changeNote(this.vault, path, (t) => t || this.heading);
+      }
+      const file = findFile(this.vault, path);
+      if (!file) return { written: false };
+      const lang = detectNoteLang(linesOf(await this.vault.cachedRead(file))) ?? this.host.noteLang();
+      await this.host.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
+        applyPlace(fm, lang, checked.change);
+      });
+      return { written: true };
+    } catch (e) {
+      new Notice(tr("storesFailed", { error: errorText(e) }));
+      return { written: false };
+    }
+  }
+
+  /** The stops the planner sees: the stops table and the legacy store sections, each store once (ADR 0012 D4); reads only. */
+  async stops(): Promise<PlanStops> {
+    return planStops(await this.read());
+  }
+
+  /** Switches Use of one row of the stops table as the page read it (`raw`, `nth` of a `StopRow`); no other cell changes. */
+  setStopUse(row: { raw: string; nth: number }, use: StopUse): Promise<EditResult | undefined> {
+    return this.edit({ kind: "stopUse", raw: row.raw, nth: row.nth, use });
   }
 
   /** The note of a store that was renamed or removed follows (the Stores note is written already; a failure here is only a notice). */

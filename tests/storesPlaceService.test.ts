@@ -1,0 +1,136 @@
+// Place, radius and stops through the Stores note service (#322): front matter by processFrontMatter (only the place keys), the stops the planner
+// sees, and the toggle of Use through the edit path.
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("obsidian", () => {
+  class TFile {
+    name: string;
+    extension: string;
+    stat = { mtime: 1 };
+    constructor(public path: string) {
+      this.name = path.split("/").pop()!;
+      this.extension = this.name.split(".").pop()!;
+    }
+  }
+  class Notice {
+    constructor(_message?: string) {}
+  }
+  return { TFile, Notice, normalizePath: (p: string) => p };
+});
+
+import { ListNotes } from "../src/listNotes";
+import { DEFAULTS } from "../src/settings";
+import { StoresNotes } from "../src/storesService";
+import { fakeVault } from "./vaultFake";
+
+const HEAD = "| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n";
+
+function service(
+  existing: Record<string, string>,
+  fm: Record<string, Record<string, unknown>> = {},
+  lang: "de" | "en" = "en",
+) {
+  const v = fakeVault(existing);
+  const front = new Map(Object.entries(fm));
+  const touched: string[][] = [];
+  const plugin = {
+    app: {
+      vault: v.vault,
+      metadataCache: { getFileCache: (f: { path: string }) => ({ frontmatter: front.get(f.path) }) },
+      fileManager: {
+        processFrontMatter: async (f: { path: string }, change: (fm: Record<string, unknown>) => void) => {
+          const now = front.get(f.path) ?? {};
+          const before = structuredClone(now);
+          change(now);
+          front.set(f.path, now);
+          touched.push(Object.keys(now).filter((k) => JSON.stringify(now[k]) !== JSON.stringify(before[k])));
+        },
+      },
+    },
+    settings: { ...DEFAULTS, storesNote: "", shoppingList: "" },
+    noteLang: () => lang,
+    noteFormat: () => ({ fields: { type: "typ" } }),
+    save: vi.fn(async () => {}),
+  };
+  const lists = new ListNotes(plugin as never);
+  const s = new StoresNotes({ app: plugin.app as never, noteLang: plugin.noteLang, lists, pin: () => {} });
+  return { ...v, s, front, touched };
+}
+
+describe("place and radius", () => {
+  it("are the defaults without a note", async () => {
+    expect(await service({}).s.place()).toEqual({ radius: 15, invalid: [] });
+  });
+  it("are read from the front matter of the note", async () => {
+    const r = service(
+      { "Stores.md": "---\n---\n# Stores\n" },
+      { "Stores.md": { place: "10115 Berlin", "place-coordinates": [52.52, 13.41], radius: 10 } },
+    );
+    expect(await r.s.place()).toEqual({
+      text: "10115 Berlin",
+      coords: { lat: 52.52, lng: 13.41 },
+      radius: 10,
+      invalid: [],
+    });
+  });
+  it("are written through processFrontMatter, only the keys of the fields given, and the body stays", async () => {
+    const r = service(
+      { "Stores.md": "# Stores\n\n## Lidl\n" },
+      { "Stores.md": { title: "Mine", tags: ["a"], place: "alt" } },
+    );
+    const res = await r.s.setPlace({ coords: { lat: 52.5234, lng: 13.4098 }, radius: 20 });
+    expect(res).toEqual({ written: true });
+    expect(r.front.get("Stores.md")).toEqual({
+      title: "Mine",
+      tags: ["a"],
+      place: "alt",
+      "place-coordinates": [52.52, 13.41],
+      radius: 20,
+    });
+    expect(r.touched[0].sort()).toEqual(["place-coordinates", "radius"]);
+    expect(r.texts.get("Stores.md")).toBe("# Stores\n\n## Lidl\n");
+  });
+  it("use the German keys in a German note", async () => {
+    const r = service({ "Läden.md": "# Läden\n" }, {}, "de");
+    await r.s.setPlace({ text: "Köln", radius: 5 });
+    expect(r.front.get("Läden.md")).toEqual({ ort: "Köln", umkreis: 5 });
+  });
+  it("create the note with its title when there is none, and write nothing for a value that is not allowed", async () => {
+    const r = service({});
+    expect(await r.s.setPlace({ radius: 99999 })).toEqual({ written: false, invalid: "radius" });
+    expect(r.files.size).toBe(0);
+    expect(await r.s.setPlace({ radius: 10 })).toEqual({ written: true });
+    expect(r.texts.get("Stores.md")).toBe("# Stores\n");
+    expect(r.front.get("Stores.md")).toEqual({ radius: 10 });
+  });
+  it("report a value in the note that cannot be used", async () => {
+    const r = service(
+      { "Stores.md": "# Stores\n" },
+      { "Stores.md": { radius: 99999, "place-coordinates": [48.85, 2.35] } },
+    );
+    expect(await r.s.place()).toEqual({ radius: 15, invalid: ["coordinates", "radius"] });
+  });
+});
+
+describe("stops", () => {
+  const NOTE = `# Stores\n\n## Aldi Nord\n- Chain: aldi-nord\n\n## Branches\n\n${HEAD}| Penny | Penny A | | 52.53000, 13.41000 | 1111 | auto |\n`;
+  it("lists what the planner sees", async () => {
+    const r = service({ "Stores.md": NOTE });
+    expect((await r.s.stops()).stops.map((x) => x.stop.name)).toEqual(["Penny A", "Aldi Nord"]);
+  });
+  it("switches Use of one row, nothing else in the note changes", async () => {
+    const r = service({ "Stores.md": NOTE });
+    const row = (await r.s.stops()).stops[0];
+    const raw = NOTE.split("\n").find((l) => l.includes("Penny A"))!;
+    const res = await r.s.setStopUse({ raw, nth: 0 }, "yes");
+    expect(res?.reason).toBe("written");
+    expect(r.texts.get("Stores.md")).toBe(NOTE.replace("| auto |", "| yes |"));
+    expect(row.stop.use).toBe("auto");
+  });
+  it("says why nothing was written when the row moved on", async () => {
+    const r = service({ "Stores.md": NOTE });
+    const res = await r.s.setStopUse({ raw: "| Penny | gone |", nth: 0 }, "no");
+    expect(res?.reason).toBe("notFound");
+    expect(r.texts.get("Stores.md")).toBe(NOTE);
+  });
+});
