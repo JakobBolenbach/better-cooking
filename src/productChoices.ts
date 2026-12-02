@@ -159,17 +159,27 @@ export function effectiveChoices(
   return new Map([...kinds].map(([title, k]) => [title, k.endsWith("yes") ? "yes" : "no"] as const));
 }
 
-/** What the choices leave of the candidates: `picked` are the candidates to price, `passed` the usable ones a `yes` choice passed over. */
+/**
+ * What the choices leave of the candidates: `picked` are the candidates to price, `passed` the usable ones a `yes` or `ai-yes` choice
+ * passed over, `marked` the `ai-no` candidates among `picked` (they are taken only because no other candidate is usable).
+ */
 export interface Chosen<T> {
   picked: T[];
   passed: T[];
+  marked: T[];
 }
 
+/** True when the user or the AI made a choice for the item at the store (the pool is only needed then). */
+export const hasChoices = (choices: readonly ProductChoice[], item: string, store: string): boolean =>
+  effectiveKinds(choices, item, store).size > 0;
+
 /**
- * The candidates for an item at a store after the choices: `auto` are the products the matching found, `pool` all products of the store.
- * A `no` product is dropped. The user's `yes` product that the store has (in `pool`) and that is `usable` for the need is then the only
- * candidate, even if the matching would not have found it; else an `ai-yes` one that is usable; else the automatic candidates (without
- * the `no` ones) stay and the planner takes the cheapest usable one. `passed` are the automatic candidates a `yes` choice left out.
+ * The candidates for an item at a store after the choices: `auto` are the products the matching found, `pool` the products of the store
+ * that pass the matching for this need (the caller filters; a product that never passed is no candidate). A `no` product is dropped.
+ * The user's `yes` product in `pool` that is `usable` for the need is then the only candidate, even if the top of the matching would not
+ * have kept it; else an `ai-yes` one that is usable (ranked first); else the automatic candidates stay and the planner takes the cheapest
+ * usable one. An `ai-no` candidate is never removed or hidden: it ranks last, and it is taken (and marked) only when no other
+ * candidate is usable. `passed` are the usable automatic candidates a `yes` or `ai-yes` choice left out.
  */
 export function chooseCandidates<T extends { title: string }>(
   auto: readonly T[],
@@ -180,14 +190,18 @@ export function chooseCandidates<T extends { title: string }>(
   usable: (p: T) => boolean = () => true,
 ): Chosen<T> {
   const kinds = effectiveKinds(choices, item, store);
-  if (!kinds.size) return { picked: [...auto], passed: [] };
+  if (!kinds.size) return { picked: [...auto], passed: [], marked: [] };
   const kind = (p: T) => kinds.get(foldName(p.title));
-  const rest = auto.filter((p) => kind(p) !== "no" && kind(p) !== "ai-no");
+  const rest = auto.filter((p) => kind(p) !== "no");
+  const plain = rest.filter((p) => kind(p) !== "ai-no");
   for (const tier of ["yes", "ai-yes"] as const) {
     const wanted = pool.filter((p) => kind(p) === tier && usable(p));
-    if (wanted.length) return { picked: wanted, passed: rest.filter((p) => !wanted.includes(p) && usable(p)) };
+    if (wanted.length)
+      return { picked: wanted, passed: plain.filter((p) => !wanted.includes(p) && usable(p)), marked: [] };
   }
-  return { picked: rest, passed: [] };
+  const last = rest.filter((p) => kind(p) === "ai-no");
+  if (plain.some(usable) || !last.some(usable)) return { picked: plain, passed: [], marked: [] };
+  return { picked: [...plain, ...last], passed: [], marked: last };
 }
 
 /** The candidates after the choices without a check of the need (see `chooseCandidates`). */

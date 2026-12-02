@@ -465,3 +465,93 @@ describe("hostile products", () => {
     );
   });
 });
+
+describe("choices and superseding stay within the need (review of #284)", () => {
+  const choices = (rows: string[]) =>
+    `\n## Product choices\n\n| Item | Store | Product | Choice |\n| --- | --- | --- | --- |\n${rows.join("\n")}\n`;
+  const tomatoes = catalog(
+    [],
+    [
+      regular({ product: "Tomaten", id: "t1", price: 2.99, amount: "per kg" }),
+      regular({ product: "Tomaten Dose", id: "t2", price: 0.59, amount: "400 g" }),
+    ],
+  );
+  const both = "- [ ] 500 g Tomaten\n- [ ] 2 Dosen Tomaten (400 g)\n";
+
+  it("a yes on a tin does not affect the fresh need of the same key", () => {
+    const stores = HAND([]) + choices(["| Tomaten | Aldi | Tomaten Dose | yes |"]);
+    const i = input(both, stores, tomatoes);
+    expect(i.prices.filter((p) => p.need === "g").map((p) => p.product)).toEqual(["Tomaten"]);
+    expect(i.prices.filter((p) => p.need === "g!").map((p) => p.product)).toEqual(["Tomaten Dose"]);
+  });
+  it("a yes for a product that never passed the matching is no candidate and supersedes no hand price", () => {
+    const stores =
+      HAND(["| Aldi | Zwiebeln |  | 0.99 | 1 kg |  |  | 2026-11-20 | manual |"]) +
+      choices(["| Zwiebeln | Aldi | Zwiebelbrot | yes |"]);
+    const bread = catalog([], [regular({ product: "Zwiebelbrot", id: "b", price: 1.29, amount: "1 kg" })]);
+    const i = input("- [ ] Zwiebeln\n", stores, bread);
+    expect(i.prices.map((p) => [p.product, p.price])).toEqual([[undefined, 0.99]]);
+  });
+  it("a fetched row without an amount (a pack of one) does not supersede a hand price for a weight", () => {
+    const stores = HAND(["| Aldi | Mehl |  | 0.99 | 1 kg |  |  | 2026-11-20 | manual |"]);
+    const noAmount = catalog([], [regular({ product: "Weizenmehl", id: "m", price: 1.19, amount: "" })]);
+    const i = input("- [ ] 1 kg Mehl\n", stores, noAmount);
+    expect(i.prices.filter((p) => p.source !== "retailer page").map((p) => p.price)).toEqual([0.99]);
+  });
+  it("a regular row that cannot price the need does not suppress a usable statt price", () => {
+    const rows = [
+      regular({ product: "Weizenmehl", id: "m", price: 1.19, amount: "" }),
+      regular({ product: "Weizenmehl", id: "e", price: 1.39, amount: "1 kg", kind: "earlier" }),
+    ];
+    const i = input("- [ ] 1 kg Mehl\n", HAND([]), catalog([], rows));
+    expect(rowsOf(i).some((r) => r.earlier && r.price === 1.39)).toBe(true);
+  });
+  it("supersedes a hand price only for the need the fetched row can price; the other need keeps it", () => {
+    const stores = HAND(["| Aldi | Tomaten |  | 0.69 | 400 g |  |  | 2026-11-20 | manual |"]);
+    const tinOnly = catalog([], [tomatoes.regular[1]]);
+    const i = input(both, stores, tinOnly);
+    const hand = i.prices.filter((p) => p.source !== "retailer page");
+    expect(hand.map((p) => [p.price, p.need])).toEqual([[0.69, "g"]]);
+  });
+  it("supersedes the hand price completely when every need of the key is priced by a fetched row", () => {
+    const stores = HAND(["| Aldi | Tomaten |  | 0.69 | 400 g |  |  | 2026-11-20 | manual |"]);
+    const i = input("- [ ] 2 Dosen Tomaten (400 g)\n", stores, tomatoes);
+    expect(i.prices.filter((p) => p.source !== "retailer page")).toEqual([]);
+  });
+
+  describe("ai-no", () => {
+    const onions = catalog(
+      [],
+      [
+        regular({ product: "Gemüsezwiebeln", id: "r1", price: 1.2, amount: "1 kg" }),
+        regular({ product: "Speisezwiebeln", id: "r2", price: 1.9, amount: "1 kg" }),
+      ],
+    );
+    it("is never removed: as the only candidate it is priced and marked", () => {
+      const one = catalog([], [onions.regular[0]]);
+      const i = input(
+        "- [ ] 1 kg Zwiebeln\n",
+        HAND([]) + choices(["| Zwiebeln | Aldi | Gemüsezwiebeln | ai-no |"]),
+        one,
+      );
+      expect(rowsOf(i).map((r) => [r.product, r.aiNo])).toEqual([["Gemüsezwiebeln", true]]);
+      const req = { today: TODAY, mode: "atMost" as const, settings: { perStoreCost: 0 } };
+      expect(planView(runPlan(i, req), i, req)?.stores[0].lines[0].aiNo).toBe(true);
+    });
+    it("is left out of the pricing while another candidate is usable", () => {
+      const i = input(
+        "- [ ] 1 kg Zwiebeln\n",
+        HAND([]) + choices(["| Zwiebeln | Aldi | Gemüsezwiebeln | ai-no |"]),
+        onions,
+      );
+      expect(rowsOf(i).map((r) => [r.product, r.aiNo])).toEqual([["Speisezwiebeln", undefined]]);
+    });
+    it("as the last resort never supersedes a hand price", () => {
+      const stores =
+        HAND(["| Aldi | Zwiebeln |  | 0.99 | 1 kg |  |  | 2026-11-20 | manual |"]) +
+        choices(["| Zwiebeln | Aldi | Gemüsezwiebeln | ai-no |"]);
+      const i = input("- [ ] 1 kg Zwiebeln\n", stores, catalog([], [onions.regular[0]]));
+      expect(i.prices.filter((p) => p.source !== "retailer page")).toHaveLength(1);
+    });
+  });
+});

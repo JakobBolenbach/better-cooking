@@ -79,6 +79,9 @@ export const shopPlanEn: Record<keyof typeof shopPlanDe, string> = {
   shopPlanCostsMore: "{extra} more than {product}",
   shopPlanRejected: "“{product}” will not be suggested again.",
   shopPlanKnown: "Prices known for {known} of {total} items",
-  shopPlanDamaged: "Prices for {stores} are damaged, fetch again.",
+  shopPlanDamaged: "Prices for {stores} are damaged, they are replaced at the next fetch.",
+  shopPlanAiNo: "AI: poor match",
+  shopPlanNotThisFor: "Not this product: {product}",
+  shopPlanAlwaysFor: "Always this product: {product}",
   shopPlanOffersOld: "The offers for {stores} are from a past week.",
 };

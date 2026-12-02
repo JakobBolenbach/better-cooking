@@ -42,6 +42,8 @@ export interface PriceRow {
   need?: string;
   /** The cheapest usable candidate the user's choice passed over at this store (a total for the need): the plan says what the choice costs. */
   cheaper?: { product: string; price: number };
+  /** The AI rated this product as a poor match (`ai-no`); it was taken because no other candidate was usable. */
+  aiNo?: boolean;
   /** A copy of a general item's row for a more specific item: only used by a store that has no usable row of its own for the item. */
   fallback?: boolean;
 }

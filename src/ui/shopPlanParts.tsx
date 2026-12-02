@@ -39,6 +39,7 @@ function lineFacts(l: LineView): string {
     l.brand,
     l.cheaper ? tr("shopPlanCostsMore", { extra: money(l.cheaper.extra), product: l.cheaper.product }) : "",
     l.earlier ? tr("shopPlanEarlier") : "",
+    l.aiNo ? tr("shopPlanAiNo") : "",
     l.deposit ? tr("shopPlanDeposit", { sum: money(l.deposit) }) : "",
     l.label ? tr("shopPlanFor", { item: l.label }) : "",
     l.ownExpired ? tr("shopPlanOwnExpired") : "",
@@ -55,15 +56,29 @@ export type PlanChoice = NonNullable<LineView["choice"]>;
 export type OnChoice = (choice: PlanChoice, what: "no" | "yes" | "undo") => void;
 
 /** "Not this product" and "Always this one" of a line that names a fetched product (written to the Stores note, src/productChoices.ts). */
-function ChoiceActions({ choice, onChoice }: { choice: NonNullable<LineView["choice"]>; onChoice: OnChoice }) {
+function ChoiceActions({
+  choice,
+  product,
+  onChoice,
+}: {
+  choice: NonNullable<LineView["choice"]>;
+  product: string;
+  onChoice: OnChoice;
+}) {
   return (
     <span class="rz-sp-wahlzeile">
-      <button type="button" class="rz-knopf rz-knopf-klein" onClick={() => onChoice(choice, "no")}>
+      <button
+        type="button"
+        class="rz-knopf rz-knopf-klein"
+        aria-label={tr("shopPlanNotThisFor", { product })}
+        onClick={() => onChoice(choice, "no")}
+      >
         {tr("shopPlanNotThis")}
       </button>
       <button
         type="button"
         class="rz-knopf rz-knopf-klein"
+        aria-label={tr("shopPlanAlwaysFor", { product })}
         aria-pressed={choice.always}
         onClick={() => onChoice(choice, choice.always ? "undo" : "yes")}
       >
@@ -90,7 +105,9 @@ function StoreSection({ store, onChoice }: { store: StoreView; onChoice?: OnChoi
                 <span class="rz-sp-name">{l.title}</span>
                 {l.product && <span class="rz-sp-produkt">{l.product}</span>}
                 {lineFacts(l) && <span class="rz-leise rz-sp-fakten">{lineFacts(l)}</span>}
-                {l.choice && onChoice && <ChoiceActions choice={l.choice} onChoice={onChoice} />}
+                {l.choice && onChoice && (
+                  <ChoiceActions choice={l.choice} product={l.product ?? l.title} onChoice={onChoice} />
+                )}
               </span>
               <span class={l.old ? "rz-sp-preis rz-sp-alt" : "rz-sp-preis"}>{money(l.price)}</span>
             </li>

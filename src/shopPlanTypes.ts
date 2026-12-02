@@ -47,6 +47,8 @@ export interface PlanLine {
   cheaper?: { product: string; price: number };
   /** The price is a struck-through "statt" price kept as a regular price. */
   earlier?: boolean;
+  /** The AI rated the product as a poor match; it is the only one that could be priced. */
+  aiNo?: boolean;
   /** Deposit on top of the price (shown, never compared). */
   deposit?: number;
   appOnly?: boolean;

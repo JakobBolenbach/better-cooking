@@ -34,6 +34,8 @@ export interface LineView {
   product?: string;
   /** The price is a struck-through "statt" price: shown as "earlier price". */
   earlier?: boolean;
+  /** The AI rated the product as a poor match: marked "AI". */
+  aiNo?: boolean;
   /** Deposit on top of the price (EUR). */
   deposit?: number;
   /** The user's choice costs more than the cheapest usable candidate of the store: `extra` EUR more than this `product`. */
@@ -146,6 +148,7 @@ function lineView(l: PlanLine, store: string, input: PlanInput): LineView {
       ? { cheaper: { product: l.cheaper.product, extra: Math.round((l.price - l.cheaper.price) * 100) / 100 } }
       : {}),
     ...(l.earlier ? { earlier: true } : {}),
+    ...(l.aiNo ? { aiNo: true } : {}),
     ...(l.deposit !== undefined ? { deposit: l.deposit } : {}),
     ...(l.from ? { from: l.from } : {}),
     ...(l.until ? { until: l.until } : {}),

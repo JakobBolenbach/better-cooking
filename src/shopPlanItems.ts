@@ -172,10 +172,11 @@ export function planInput(listText: string, storesText: string, notes?: FetchedN
       })
     : undefined;
   const gone = found?.superseded ?? new Set<PriceRow>();
+  const part = found?.retagged ?? new Map<PriceRow, PriceRow[]>();
   const named = note.prices.flatMap((e) =>
     e.row && !gone.has(e.row) ? [{ name: e.fields.item.trim(), row: e.row }] : [],
   );
-  const own = prices.filter((r) => !gone.has(r));
+  const own = prices.flatMap((r) => part.get(r) ?? (gone.has(r) ? [] : [r]));
   return {
     items,
     stores,

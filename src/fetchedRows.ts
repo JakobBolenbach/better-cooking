@@ -12,19 +12,24 @@
 // - A fetched `regular` row supersedes a hand-written regular price of the same store and list item key when it is newer than the hand
 //   row's Seen (the same day: the hand price wins; a hand row without Seen is never superseded). A hand price with a brand is superseded
 //   only by a fetched row of that brand. Only a candidate that passed the matching and the choices can supersede, so a product the user
-//   rejected never takes a hand price away. Offers are never superseded.
+//   rejected never takes a hand price away. It supersedes only for a need it can price (`priceNeed` is not null), and only a hand row that
+//   fits that need; a hand row stays for the other needs of its key. Offers are never superseded.
+// - A `yes` (or `ai-yes`) choice applies only to a product that passes the matching for the need, not to any product of the store.
+//   An `ai-no` candidate is ranked last and marked (`aiNo`), taken only when no other candidate is usable.
 // - A note that cannot be read is treated as missing for the plan (`damaged`), a note of another kind is ignored.
 // - A row without a readable amount is a price per pack of one ("1"): it fits an item without amount, never a weight.
 // Pure, no Obsidian, no network, no clock (today is passed in). Tested in tests/fetchedRows.test.ts.
 
 import { isCatalogText, parseCatalog, type OfferRow, type PriceCatalog, type RegularRow } from "./priceCatalog";
-import { chooseCandidates, type ProductChoice } from "./productChoices";
+import { chooseCandidates, hasChoices, type ProductChoice } from "./productChoices";
 import {
   TOP_PER_STORE,
   matchPrepared,
   prepareCatalog,
   prepareItem,
+  scoreProduct,
   type CatalogEntry,
+  type PreparedItem,
   type MatchProduct,
 } from "./productMatch";
 import { parseAmount } from "./shopAmount";
@@ -54,8 +59,10 @@ export interface FetchedInput {
 
 export interface FetchedResult {
   rows: PriceRow[];
-  /** The hand rows (the very objects of `hand`) that a fetched regular price supersedes. */
+  /** The hand rows (the very objects of `hand`) that a fetched regular price supersedes for every need of their key. */
   superseded: Set<PriceRow>;
+  /** A hand row superseded for some needs of its key only: the copies (tagged with the need) for the needs it still stands for. */
+  retagged: Map<PriceRow, PriceRow[]>;
   /** Per store id that has a note the plan reads or knows to be damaged. */
   stores: Record<string, StoreFetch>;
 }
@@ -177,28 +184,43 @@ function cheapest(item: ShopItem, entries: readonly Entry[]): { product: string;
   return best;
 }
 
-/** The rows of one item (one need of its key) at one store, and the hand rows they supersede. */
+/** The hand rows a fetch supersedes, per need tag of the key. */
+type Gone = Map<PriceRow, Set<string>>;
+
+/** The products of the store that pass the matching for the need (not cut to the best few): the only ones a `yes` choice may take. */
+const passing = (wanted: PreparedItem, ready: readonly CatalogEntry<Entry>[]): Entry[] =>
+  ready.filter((c) => scoreProduct(wanted, c.prepared) !== null).map((c) => c.product);
+
+/** The rows of one item (one need of its key) at one store, and the hand rows they supersede (into `gone`). */
 function rowsFor(
   item: ShopItem,
-  entries: readonly Entry[],
   ready: readonly CatalogEntry<Entry>[],
   store: { id: string; name: string },
   input: FetchedInput,
-  superseded: Set<PriceRow>,
+  gone: Gone,
 ): PriceRow[] {
   // The container tells the aisle ("2 Dosen Tomaten" is tinned, "500 g Tomaten" is fresh); the unit alone does not.
   const wanted = prepareItem(item.name, item.container ?? item.unit);
   const auto = matchPrepared(wanted, ready, TOP_PER_STORE, { unit: item.unit, compare: (a, b) => a.cost - b.cost });
-  const { picked: chosen, passed } = chooseCandidates(
+  const fits = usableFor(item);
+  const {
+    picked: chosen,
+    passed,
+    marked,
+  } = chooseCandidates(
     auto.map((m) => m.product),
-    entries,
+    hasChoices(input.choices, item.name, store.name) ? passing(wanted, ready) : [],
     input.choices,
     item.name,
     store.name,
-    usableFor(item),
+    fits,
   );
-  const hand = input.hand.filter((r) => r.store === store.id && r.item === item.key && !isOffer(r) && !r.fallback);
-  const regular = chosen.filter((e) => e.kind === "regular");
+  const hand = input.hand.filter(
+    (r) =>
+      r.store === store.id && r.item === item.key && !isOffer(r) && !r.fallback && priceNeed(r, item, true) !== null,
+  );
+  // Only a regular price that can price this need counts as one (an `ai-no` one that was taken as the last resort supersedes nothing).
+  const regular = chosen.filter((e) => e.kind === "regular" && fits(e) && !marked.includes(e));
   // A statt price is a stopgap: only where nothing better says what the item costs here.
   const keep = chosen.filter((e) => e.kind !== "earlier" || (regular.length === 0 && hand.length === 0));
   // What the user's choice costs: the cheapest usable candidate it passed over (a statt price is no real price to compare with).
@@ -208,22 +230,47 @@ function rowsFor(
   );
   const need = needTag(item);
   const rows = keep.flatMap((e) =>
-    e.rows.map((r): PriceRow => ({ ...r, item: item.key, need, ...(cheaper ? { cheaper } : {}) })),
+    e.rows.map((r): PriceRow => ({
+      ...r,
+      item: item.key,
+      need,
+      ...(cheaper ? { cheaper } : {}),
+      ...(marked.includes(e) ? { aiNo: true } : {}),
+    })),
   );
-  for (const h of hand) if (regular.some((e) => e.rows.some((r) => supersedes(h, r)))) superseded.add(h);
+  for (const h of hand) {
+    const by = regular.some((e) => e.rows.some((r) => priceNeed(r, item, true) !== null && supersedes(h, r)));
+    if (by) gone.set(h, (gone.get(h) ?? new Set()).add(need));
+  }
   return rows;
+}
+
+/** Splits `gone` into the hand rows that are superseded for every need of their key and those for some needs only (see `FetchedResult`). */
+function settle(gone: Gone, items: readonly ShopItem[], out: FetchedResult): void {
+  for (const [h, tags] of gone) {
+    const all = new Set(items.filter((i) => i.key === h.item).map(needTag));
+    const left = [...all].filter((t) => !tags.has(t));
+    if (!left.length) out.superseded.add(h);
+    else
+      out.retagged.set(
+        h,
+        left.map((t) => ({ ...h, need: t })),
+      );
+  }
 }
 
 /** The fetched rows for a shopping list: see the head for the rules. Without any note it is empty (the plan works as before). */
 export function fetchedRows(input: FetchedInput): FetchedResult {
-  const out: FetchedResult = { rows: [], superseded: new Set(), stores: {} };
+  const out: FetchedResult = { rows: [], superseded: new Set(), retagged: new Map(), stores: {} };
+  const gone: Gone = new Map();
   for (const store of input.stores) {
     const { catalog, state } = readCatalog(input.catalogs[store.id], input.today);
     if (state) out.stores[store.id] = state;
     if (!catalog) continue;
     const entries = usableEntries(catalog, store.id, input.today, input.includeAppOnly !== false);
     const ready = prepareCatalog(entries);
-    for (const item of input.items) out.rows.push(...rowsFor(item, entries, ready, store, input, out.superseded));
+    for (const item of input.items) out.rows.push(...rowsFor(item, ready, store, input, gone));
   }
+  settle(gone, input.items, out);
   return out;
 }
