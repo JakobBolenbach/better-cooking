@@ -193,3 +193,7 @@ export function runTable(
   }
   return table;
 }
+
+/** The same products, all starting on `day` ("21.12."): a fixture of another week than the one its labels name. */
+export const startingOn = <T extends { customLabel1?: unknown }>(products: readonly T[], day: string): T[] =>
+  products.map((p) => ({ ...p, customLabel1: day }));

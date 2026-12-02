@@ -107,8 +107,11 @@ export function nextSlugs(slug: string): string[] {
   return [next(1, year + 1)];
 }
 
-/** The ISO day of a flyer's "30.11." (start of an offer) inside the week of the flyer, else the week's first day. */
-export function startDay(label: unknown, week: { from: string; until: string }): string {
+/**
+ * The ISO day of a flyer's "30.11." (start of an offer) inside the week of the flyer. No label or no date in it gives the week's first day;
+ * a real date outside the week (the day after a Christmas Saturday) gives null: the row has no trustworthy start and is left out.
+ */
+export function startDay(label: unknown, week: { from: string; until: string }): string | null {
   const m = typeof label === "string" ? /^\s*(\d{1,2})\.(\d{1,2})\.\s*$/.exec(label) : null;
   if (!m) return week.from;
   const monthDay = `${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
@@ -116,5 +119,7 @@ export function startDay(label: unknown, week: { from: string; until: string }):
     const day = isoDay(`${year}-${monthDay}`);
     if (day && day >= week.from && day <= week.until) return day;
   }
-  return week.from;
+  return isoDay(`${week.from.slice(0, 4)}-${monthDay}`) || isoDay(`${week.until.slice(0, 4)}-${monthDay}`)
+    ? null
+    : week.from;
 }

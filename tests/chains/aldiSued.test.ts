@@ -26,6 +26,7 @@ import {
   REIS,
   runTable,
   spreads,
+  startingOn,
   THIS,
   TOKEN,
   WEEK49_ALL,
@@ -85,9 +86,10 @@ describe("page ranges and addresses", () => {
     expect(startDay("30.11.", WEEK)).toBe("2026-11-30");
     expect(startDay("3.12.", WEEK)).toBe("2026-12-03");
     expect(startDay("2.1.", { from: "2026-12-28", until: "2027-01-02" })).toBe("2027-01-02");
-    expect(startDay("15.6.", WEEK)).toBe(WEEK.from);
+    expect(startDay("15.6.", WEEK)).toBeNull();
     expect(startDay(undefined, WEEK)).toBe(WEEK.from);
     expect(startDay("31.2.", WEEK)).toBe(WEEK.from);
+    expect(startDay("27.12.", { from: "2026-12-21", until: "2026-12-26" })).toBeNull();
   });
 });
 
@@ -259,7 +261,9 @@ describe("fetchAldiSuedOffers", () => {
         {
           "/": root,
           [`/kw52-26-op-mp/spreads.json?version=${encodeURIComponent(TOKEN)}`]: spreads(["1"]),
-          [`/kw52-26-op-mp/page/1/hotspots_data.json?version=${encodeURIComponent(TOKEN)}`]: hotspots(WEEK49_FOOD),
+          [`/kw52-26-op-mp/page/1/hotspots_data.json?version=${encodeURIComponent(TOKEN)}`]: hotspots(
+            startingOn(WEEK49_FOOD, "21.12."),
+          ),
           [url("kw01-27-op", "")]: flyerPage("kw01-27-op", NEXT.token, "Montag 28.12.2026 I Samstag 02.01.2027"),
           [`/kw01-27-op/spreads.json?version=${encodeURIComponent(NEXT.token)}`]: spreads(["1"]),
           [`/kw01-27-op/page/1/hotspots_data.json?version=${encodeURIComponent(NEXT.token)}`]: hotspots([

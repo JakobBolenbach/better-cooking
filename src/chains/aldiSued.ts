@@ -23,15 +23,22 @@ import {
 } from "./aldiSuedData";
 import { parseHotspots } from "./aldiSuedRows";
 
+const outsideNote = (n: number): string =>
+  n
+    ? `Aldi Süd: ${n === 1 ? "1 offer starts" : `${n} offers start`} on a day outside the flyer's week and were left out.`
+    : "";
+
 interface Read {
   products: FetchedProduct[];
   /** Page ranges whose file could not be read (a gap of the flyer). */
   gaps: number;
   seen: number;
   implausible: number;
+  /** Offers left out because they start on a day outside the flyer's week. */
+  outside: number;
 }
 
-const emptyRead = (): Read => ({ products: [], gaps: 0, seen: 0, implausible: 0 });
+const emptyRead = (): Read => ({ products: [], gaps: 0, seen: 0, implausible: 0, outside: 0 });
 
 /**
  * Reads the flyer of `page` (its spreads and every hotspot file) into `out`, which keeps what was read when `get` throws. Null when
@@ -65,6 +72,7 @@ async function readFlyer(
     out.products.push(...parsed.products);
     out.seen += parsed.seen;
     out.implausible += parsed.implausible;
+    out.outside += parsed.outside;
   }
   return out;
 }
@@ -99,7 +107,13 @@ async function readPreview(
   if (!later || implausibleShare(later.implausible, later.implausible + later.products.length))
     return { rows: [], note: "Aldi Süd: the preview flyer could not be read." };
   const rows = previewRows(later.products, taken, now.week.until);
-  return { rows, ...(later.gaps ? { note: "Aldi Süd: some pages of the preview flyer could not be read." } : {}) };
+  const note = [
+    later.gaps ? "Aldi Süd: some pages of the preview flyer could not be read." : "",
+    outsideNote(later.outside),
+  ]
+    .filter(Boolean)
+    .join(" ");
+  return { rows, ...(note ? { note } : {}) };
 }
 
 /** Where the flyer the address led to lies against today: its week and the rows' state. */
@@ -155,7 +169,9 @@ function partialFromCut(e: unknown, page: FlyerPage | null, read: Read, urls: st
   const bad = implausibleShare(read.implausible, read.implausible + read.products.length);
   if (bad) return changed(urls, `Aldi Süd: ${bad}`);
   const t = timingOf(page, today);
-  const note = [`Aldi Süd: the flyer was read only in part (${failed.status}).`, t.note].filter(Boolean).join(" ");
+  const note = [`Aldi Süd: the flyer was read only in part (${failed.status}).`, t.note, outsideNote(read.outside)]
+    .filter(Boolean)
+    .join(" ");
   return {
     status: "partial",
     products: markPreview(read.products, t),
@@ -193,6 +209,7 @@ export async function fetchAldiSuedOffers(get: Get, today: string): Promise<Chai
   const notes: string[] = [];
   if (t.note) notes.push(t.note);
   if (now.gaps) notes.push("Aldi Süd: some pages of the flyer could not be read.");
+  if (now.outside) notes.push(outsideNote(now.outside));
   // The flyer is already next week's: there is no next flyer to look for.
   if (!t.preview)
     try {

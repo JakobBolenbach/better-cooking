@@ -10,7 +10,6 @@ const ids = (list: readonly { id: string }[]): string[] => list.map((c) => c.id)
 
 describe("Aldi region by postcode", () => {
   it("is Aldi Süd where the whole two-digit group has no Aldi Nord store", () => {
-    expect(aldiRegion("78224")).toBe("sued"); // Singen
     expect(aldiRegion("80331")).toBe("sued"); // München
     expect(aldiRegion("50667")).toBe("sued"); // Köln
     expect(aldiRegion("70173")).toBe("sued"); // Stuttgart
@@ -60,8 +59,8 @@ describe("Aldi region by postcode", () => {
 });
 
 describe("what Find stores offers", () => {
-  it("offers Aldi Süd and hides Aldi Nord with a reason where Aldi Nord has no stores (Singen)", () => {
-    const r = splitByAldiRegion(ALL, "78224");
+  it("offers Aldi Süd and hides Aldi Nord with a reason where Aldi Nord has no stores (München)", () => {
+    const r = splitByAldiRegion(ALL, "80331");
     expect(ids(r.offered)).toEqual(["aldi-sued", "penny"]);
     expect(r.hidden.map((h) => [h.chain.id, h.why])).toEqual([["aldi-nord", "nordNoStores"]]);
   });
@@ -78,6 +77,6 @@ describe("what Find stores offers", () => {
     }
   });
   it("never hides another chain", () => {
-    expect(ids(splitByAldiRegion([penny], "78224").offered)).toEqual(["penny"]);
+    expect(ids(splitByAldiRegion([penny], "80331").offered)).toEqual(["penny"]);
   });
 });

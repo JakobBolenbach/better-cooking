@@ -64,6 +64,8 @@ export interface ParsedHotspots {
   seen: number;
   /** Food products whose price (or offer price) is not plausible. */
   implausible: number;
+  /** Food products that start on a day outside the flyer's week (left out: their start is not known). */
+  outside: number;
   /** The file is a list, so it has the shape (also when it has no product). */
   shaped: boolean;
 }
@@ -72,7 +74,7 @@ function rowOf(
   p: Record<string, unknown>,
   week: { from: string; until: string },
   preview: boolean,
-): FetchedProduct | "implausible" | null {
+): FetchedProduct | "implausible" | "outside" | null {
   const title = cleanText(p.title, MAX_TITLE);
   const brand = cleanText(p.brand, MAX_BRAND);
   const size = cleanText(p.customLabel2, MAX_SIZE_TEXT);
@@ -84,6 +86,8 @@ function rowOf(
   const hasOffer = p.discountedPrice !== undefined && p.discountedPrice !== null && p.discountedPrice !== "";
   const offer = hasOffer ? priceOf(p.discountedPrice) : before;
   if (!id || offer === undefined || (hasOffer && before === undefined)) return "implausible";
+  const from = startDay(p.customLabel1, week);
+  if (!from) return "outside";
   const pfand = /pfand\s*(\d{1,3}(?:[.,]\d{1,2})?)/i.exec(unit);
   const deposit = pfand ? plausibleDeposit(Number(pfand[1].replace(",", "."))) : undefined;
   const unitText = unit.replace(/;?\s*zzgl\.?\s*pfand.*$/i, "").trim();
@@ -96,7 +100,7 @@ function rowOf(
     ...(size ? { sizeText: size } : {}),
     ...(unitText && WEIGHT_OR_VOLUME.test(unitText) ? { unitPriceText: unitText } : {}),
     ...(deposit ? { deposit } : {}),
-    from: startDay(p.customLabel1, week),
+    from,
     until: week.until,
     ...(hasOffer && before !== undefined && before > offer ? { earlier: before } : {}),
     ...(category ? { category } : {}),
@@ -117,8 +121,8 @@ export function parseHotspots(
   taken: Set<string>,
 ): ParsedHotspots {
   const list = parseJson(text);
-  if (!Array.isArray(list)) return { products: [], seen: 0, implausible: 0, shaped: false };
-  const out: ParsedHotspots = { products: [], seen: 0, implausible: 0, shaped: true };
+  if (!Array.isArray(list)) return { products: [], seen: 0, implausible: 0, outside: 0, shaped: false };
+  const out: ParsedHotspots = { products: [], seen: 0, implausible: 0, outside: 0, shaped: true };
   for (const hotspot of list.slice(0, MAX_HOTSPOTS)) {
     const h = asRecord(hotspot);
     if (h?.type !== "product" || !Array.isArray(h.products)) continue;
@@ -128,6 +132,7 @@ export function parseHotspots(
       out.seen++;
       const row = rowOf(p, week, preview);
       if (row === "implausible") out.implausible++;
+      else if (row === "outside") out.outside++;
       else if (row && !taken.has(row.id)) {
         taken.add(row.id);
         out.products.push(row);

@@ -5,7 +5,7 @@ import { fetchAldiSuedOffers } from "../../src/chains/aldiSued";
 import { flyerUrl, hotspotsUrl, parseFlyerPage, ROOT_URL, spreadsUrl } from "../../src/chains/aldiSuedData";
 import { ORIGIN } from "../../src/chains/aldiSuedData";
 import { fakeGet } from "./fakeGet";
-import { CLEMENTINEN, flyerPage, hotspots, REIS, spreads, TOKEN } from "./aldiSuedFixtures";
+import { CLEMENTINEN, flyerPage, hotspots, REIS, spreads, startingOn, TOKEN } from "./aldiSuedFixtures";
 
 const path = (url: string): string => url.replace(ORIGIN, "");
 const NEW_YEAR = { slug: "kw53-26-op-mp", token: TOKEN };
@@ -13,7 +13,11 @@ const NEW_YEAR_DAYS = "Montag 28.12.2026 I Donnerstag 31.12.2026 I Samstag 02.01
 const WEEK53 = { from: "2026-12-28", until: "2027-01-02" };
 
 /** A run for one flyer at the root: its page, spreads.json and one page range; no next flyer is published. */
-const run = (slug: string, days: string, products = [CLEMENTINEN, REIS]): Record<string, string> => {
+const run = (
+  slug: string,
+  days: string,
+  products = startingOn([CLEMENTINEN, REIS], /\d\d\.\d\d\./.exec(days)?.[0] ?? ""),
+): Record<string, string> => {
   const f = { slug, token: TOKEN };
   return {
     [path(ROOT_URL)]: flyerPage(slug, TOKEN, days),
@@ -32,7 +36,7 @@ describe("a week 53 flyer over the new year", () => {
   });
 
   it("is a normal run: ok, the week across the year, start days in the new year, no note", async () => {
-    const products = [CLEMENTINEN, { ...REIS, customLabel1: "02.01." }];
+    const products = [...startingOn([CLEMENTINEN], "28.12."), { ...REIS, customLabel1: "02.01." }];
     const get = fakeGet(run(NEW_YEAR.slug, NEW_YEAR_DAYS, products), ORIGIN).get;
     const out = await fetchAldiSuedOffers(get, "2026-12-30");
     expect(out.status).toBe("ok");
@@ -75,6 +79,15 @@ describe("a Christmas week with a day after Saturday", () => {
     expect(out.products).toHaveLength(2);
     expect(out.week).toEqual({ from: "2026-12-21", until: "2026-12-26" });
     expect(out.note).toMatch(/days outside its week \(2026-12-27\)/);
+  });
+
+  it("leaves out a product that starts on the day after the Saturday instead of giving it the week's first day", async () => {
+    const products = [...startingOn([CLEMENTINEN], "21.12."), { ...REIS, customLabel1: "27.12." }];
+    const out = await fetchAldiSuedOffers(fakeGet(run("kw52-26-op-mp", DAYS, products), ORIGIN).get, "2026-12-23");
+    expect(out.products.map((p) => p.title)).toEqual([CLEMENTINEN.title]);
+    expect(out.products.every((p) => (p.from ?? "") >= "2026-12-21" && p.until === "2026-12-26")).toBe(true);
+    expect(out.note).toMatch(/1 offer starts on a day outside the flyer's week and were left out/);
+    expect(out.status).toBe("partial");
   });
 
   it("does the same for a date far away: a note, the week from the first day", async () => {
