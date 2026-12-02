@@ -59,9 +59,9 @@ describe("targetOf", () => {
     });
   });
   it("a Penny market whose label has no postcode is noPostcode (not ready); a postcode in the label makes it ready", () => {
-    const text = "## Penny\n- Chain: penny\n- Market: 12345 · Penny Hasporter Damm, Delmenhorst\n- Region: 3321\n";
+    const text = "## Penny\n- Chain: penny\n- Market: 12345 · Penny, Weg 9, Köln\n- Region: 3321\n";
     expect(targetOf(store(text))).toMatchObject({ kind: "noPostcode" });
-    expect(targetOf(store(text.replace("Damm, Delmenhorst", "Damm, 27749 Delmenhorst")))).toMatchObject({
+    expect(targetOf(store(text.replace("Weg 9, Köln", "Weg 9, 50667 Köln")))).toMatchObject({
       kind: "ready",
     });
     // a chain that needs no region check is ready without a postcode in the label

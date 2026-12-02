@@ -5,7 +5,7 @@
 // of this very market and region worked in the current offer week, or a search read the list in this week. The week matters because a
 // market moves to its next region at the week change. The list's region (and next region) are used for the run, and written back to the note
 // when they differ (a next region that is gone from the list is removed). A store that is not in the list, or has no postcode in its label,
-// is not fetched: one that is not in the list is recorded as the attempt with the result `unlisted` ("search for it again"), one whose label has
+// is not fetched: one that is not in the list is recorded as the attempt with the result `unlisted` ("remove the store, add a market with Find stores"), one whose label has
 // no postcode is not a fetch target at all (`noPostcode` in src/fetchPlan.ts: nothing is asked, nothing is recorded, the bar names it). Pure apart from the injected `get`. Tested in tests/fetchRegion.test.ts.
 
 import type { ChainSource, Get, Market } from "./chains/types";
@@ -40,8 +40,10 @@ export type RegionCheck =
 
 /** Looks the store's market up in the chain's market list by its postcode; failures of `get` are thrown. */
 export async function checkRegion(chain: ChainSource, market: Market, get: Get): Promise<RegionCheck> {
+  // A chain without a list has nothing to check the market against: it is used as it is.
+  if (!chain.findMarkets) return { kind: "same", market };
   const zip = zipOfLabel(market.label);
-  if (!zip || !chain.findMarkets) return { kind: "noPostcode" };
+  if (!zip) return { kind: "noPostcode" };
   const { markets } = await chain.findMarkets({ zip }, get);
   const listed = markets.find((m) => m.id === market.id && m.region);
   if (!listed?.region) return { kind: "unknown" };

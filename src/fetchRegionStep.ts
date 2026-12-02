@@ -60,7 +60,7 @@ type Checked =
 /**
  * The market to fetch for. A Penny region is accepted only from the market list (src/fetchRegion.ts); another region there is used and
  * written to the Stores note, and the market is remembered as confirmed for the week (also when the fetch fails afterwards). `gone`: the
- * market is not in the list: recorded as the attempt with the result `unlisted`, shown as "market not found, search again", and not looked
+ * market is not in the list: recorded as the attempt with the result `unlisted`, shown as "market not found in the chain's list any more" (remove the store, add a market with "Find stores"), and not looked
  * up again today (`entry`: the same, already recorded). `noPostcode`: the label has no postcode, nothing was asked, no attempt is recorded.
  * `failed`: the list was refused or could not be read, recorded like a failed fetch.
  */
@@ -111,7 +111,7 @@ export async function regionStep(
 ): Promise<{ market: Market | null } | { entry: RunEntry }> {
   const checked = await checkedMarket(d, store, at.chain, at.market, get, ctx, at.today);
   if ("market" in checked || "entry" in checked) return checked;
-  if ("noPostcode" in checked) return { entry: skipped(store.name, "noMarket") };
+  if ("noPostcode" in checked) return { entry: skipped(store.name, "noPostcode") };
   const run: StoreRun = {
     ...at,
     wanted: [],

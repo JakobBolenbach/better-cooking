@@ -90,6 +90,13 @@ describe("checkRegion", () => {
     expect((await checkRegion(penny, stored({ label: "Penny Weg 1" }), get)).kind).toBe("noPostcode");
     expect(calls).toEqual([]);
   });
+  it("a chain without a market list has nothing to check against: the market is used as it is (not 'no postcode')", async () => {
+    const { get, calls } = fakeGet({}, ORIGIN);
+    const noList = { ...penny, findMarkets: undefined } as unknown as typeof penny;
+    const market = stored({ label: "Somewhere" });
+    expect(await checkRegion(noList, market, get)).toEqual({ kind: "same", market });
+    expect(calls).toEqual([]);
+  });
   it("a refusal is thrown to the caller", async () => {
     const { get } = fakeGet({ "/.rest/market": new FetchFailure("blocked", "no") }, ORIGIN);
     await expect(checkRegion(penny, stored(), get)).rejects.toBeInstanceOf(FetchFailure);

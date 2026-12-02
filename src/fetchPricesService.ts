@@ -220,18 +220,11 @@ export class PriceFetcher implements PricesApi {
     const entries: RunEntry[] = [];
     let shown = false;
     try {
-      const [storesText, shopping] = await Promise.all([this.host.storesText(), this.host.shoppingText()]);
-      let stores = parseStoresNote(storesText).stores.filter((s) => s.chain);
-      const items = wantedOf(shopItemsFromList(shopping));
-      const choices = parseProductChoices(storesText);
-      let texts: Record<string, string> | undefined;
       const day = todayIso((this.host.now ?? (() => new Date()))());
-      if (request.auto) {
-        // Only the stores the rules of an automatic try allow; when none, nothing is shown and nothing changes.
-        texts = await this.host.catalogs.readTexts(storesText);
-        stores = autoStores(stores, texts, items, day, this.triesOf(day), choices);
-        if (!stores.length || this.abandonAuto) return;
-      }
+      const loaded = await this.load(request, day);
+      if (!loaded) return;
+      const { storesText, items, choices, stores } = loaded;
+      let { texts } = loaded;
       shown = true;
       this.set({
         running: true,
@@ -264,6 +257,24 @@ export class PriceFetcher implements PricesApi {
       if (shown) this.set({ running: false, stores: this.current.stores, entries });
       release();
     }
+  }
+
+  /**
+   * What a run works on: the stores with a chain, the wanted items and the user's product choices. An automatic try keeps only the stores the
+   * rules of src/fetchAuto.ts allow (and reads the notes for that); with none, or when the user's tap took over, there is nothing to run.
+   */
+  private async load(request: RunRequest, day: string) {
+    const [storesText, shopping] = await Promise.all([this.host.storesText(), this.host.shoppingText()]);
+    let stores = parseStoresNote(storesText).stores.filter((s) => s.chain);
+    const items = wantedOf(shopItemsFromList(shopping));
+    const choices = parseProductChoices(storesText);
+    let texts: Record<string, string> | undefined;
+    if (request.auto) {
+      texts = await this.host.catalogs.readTexts(storesText);
+      stores = autoStores(stores, texts, items, day, this.triesOf(day), choices);
+      if (!stores.length || this.abandonAuto) return undefined;
+    }
+    return { storesText, stores, items, choices, texts };
   }
 
   /** One store: the line for the summary. A failure of any part of it is that store's line, never the run's end. */

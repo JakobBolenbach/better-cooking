@@ -17,9 +17,9 @@ export const fetchDe = {
   fetchUnavailable: "{name}: nicht verfügbar (Preise von Hand)",
   fetchNoMarket: "{name}: noch kein Markt gewählt",
   fetchNoPostcode:
-    "{name}: In der Marktzeile der Läden-Notiz fehlt die Postleitzahl, die Region lässt sich so nicht prüfen. Bitte ergänzen (z. B. „50667 Köln“) oder den Laden entfernen und mit „Läden finden“ neu anlegen",
+    "{name}: In der Marktzeile der Läden-Notiz fehlt die Postleitzahl, die Region lässt sich so nicht prüfen. Bitte am Ende der Zeile Postleitzahl und Ort ergänzen (z. B. „50667 Köln“) oder den Laden entfernen (das löscht auch die selbst eingetragenen Preise und Produktwahlen dieses Ladens) und mit „Läden finden“ neu anlegen",
   fetchMarketGone:
-    "{name}: Markt nicht mehr in der Liste der Kette gefunden. Bitte den Laden auf der Seite „Läden“ entfernen und mit „Läden finden“ einen Markt wählen",
+    "{name}: Markt nicht mehr in der Liste der Kette gefunden. Bitte den Laden auf der Seite „Läden“ entfernen und mit „Läden finden“ einen Markt wählen. Beim Entfernen gehen auch die selbst eingetragenen Preise und Produktwahlen dieses Ladens verloren",
   fetchForeign: "{name}: Die Notiz im Preise-Ordner stammt nicht von Better Cooking und bleibt unverändert.",
   fetchCancelled: "{name}: abgebrochen",
   fetchButton: "Preise holen",
@@ -39,9 +39,9 @@ export const fetchDe = {
   fetchNoFetchable:
     "Bei den Läden mit Kette fehlt noch ein Markt („Läden finden“), oder Better Cooking kennt die Kette nicht. Die Preise dort kommen von Hand.",
   fetchUnlistedFor:
-    "{stores}: Markt nicht mehr in der Marktliste der Kette. Bitte den Laden auf der Seite „Läden“ entfernen und mit „Läden finden“ einen Markt wählen",
+    "{stores}: Markt nicht mehr in der Marktliste der Kette. Bitte den Laden auf der Seite „Läden“ entfernen und mit „Läden finden“ einen Markt wählen. Beim Entfernen gehen auch die selbst eingetragenen Preise und Produktwahlen dieses Ladens verloren",
   fetchNoPostcodeFor:
-    "{stores}: In der Marktzeile fehlt die Postleitzahl. Bitte ergänzen (z. B. „50667 Köln“) oder den Laden entfernen und mit „Läden finden“ neu anlegen",
+    "{stores}: In der Marktzeile fehlt die Postleitzahl. Bitte am Ende der Zeile Postleitzahl und Ort ergänzen (z. B. „50667 Köln“) oder den Laden entfernen (das löscht auch die selbst eingetragenen Preise und Produktwahlen dieses Ladens) und mit „Läden finden“ neu anlegen",
   fetchPausedFor: "Vorerst nicht automatisch geholt (bis zum Tag in Klammern): {stores}",
   fetchMissingFor: "Noch keine Preise für {stores}",
   fetchDamagedFor: "Die Preise für {stores} sind beschädigt, „Preise holen“ schreibt sie neu.",
@@ -53,10 +53,10 @@ export const fetchDe = {
   fetchConfirmSent:
     "Gesendet wird nur die Adresse der Seite: bei Penny Region und Woche, bei Kaufland die Markt-Nummer, bei Globus Markt und der Name einer Zutat, bei Aldi Nord nichts davon. Keine Cookies, keine Konten.",
   fetchConfirmSize:
-    "Datenmenge (gelesene Seiten, ohne Kompression): Angebote etwa 1–4 MB je Laden und Woche, Normalpreise etwa 0,2–2 MB je Laden, bei vielen Artikeln auf der Liste etwa 12 MB je Laden; bei mehreren Läden zählt es zusammen. Bei Penny wird die Marktliste (etwa 4 MB) gelesen, wenn der Penny-Laden geholt wird und seine Region für diese Woche noch nicht bestätigt ist, also höchstens einmal pro Woche und Penny-Laden. Im Mobilnetz zählt das mit.",
+    "Datenmenge (gelesene Seiten, ohne Kompression): Angebote etwa 1–4 MB je Laden und Woche, Normalpreise etwa 0,2–2 MB je Laden, bei vielen Artikeln auf der Liste etwa 12 MB je Laden; bei mehreren Läden zählt es zusammen. Bei Penny wird die Marktliste (etwa 4 MB) gelesen, wenn Angebote eines Penny-Ladens fällig sind und seine Region für diese Woche noch nicht feststeht (einmal pro Lauf; danach gilt die Region für die Woche). Im Mobilnetz zählt das mit.",
   fetchAutoBox: "Preise automatisch holen, wenn ich den Einkaufsplan öffne und sie älter als 1 Tag sind",
   fetchAutoWhat:
-    "Dann geholt: die Angebote dieser Woche, wenn die Angebotswoche seit dem letzten Holen gewechselt hat (je Kette), und Normalpreise für Artikel der Liste, deren Normalpreis älter als 30 Tage ist oder fehlt. „Älter als 1 Tag“ ist die Grenze der Versuche, nicht der Frische: ein Laden wird höchstens einmal am Tag gefragt, und nur wenn etwas fällig ist. Nie beim Start, nie nach einem Zeitplan, nie im Hintergrund und nicht, solange das Gerät offline ist. Nach einer Ablehnung oder einer geänderten Seite wird ein Laden 7 Tage lang nicht automatisch gefragt.",
+    "Dann geholt: die Angebote dieser Woche, wenn die Angebotswoche seit dem letzten Holen gewechselt hat (je Kette), und Normalpreise für Artikel der Liste, deren Normalpreis älter als 30 Tage ist oder fehlt. „Älter als 1 Tag“ ist die Grenze der Versuche, nicht der Frische: ein Laden wird höchstens einmal am Tag gefragt, und nur wenn etwas fällig ist. Nie beim Start, nie nach einem Zeitplan, nie im Hintergrund und nicht, solange das Gerät offline ist. Nach einer Ablehnung, einer geänderten Seite oder einem Markt, der nicht mehr in der Liste der Kette steht, wird ein Laden 7 Tage lang nicht automatisch gefragt.",
   fetchAutoSize:
     "Datenmenge: Angebote etwa 1–4 MB je Laden und Woche; Normalpreise im Normalfall etwa 0,2–2 MB je Laden und Tag, höchstens etwa 4 MB je Laden und Tag; im ungünstigsten Fall etwa 120 MB im Monat für einen Laden wie Aldi Nord oder Globus. Bei Penny kommt die Marktliste (etwa 4 MB) dazu, wenn Angebote fällig sind und die Region eines Ladens für diese Woche nicht feststeht (höchstens einmal am Tag je Laden). Im Mobilnetz zählt das mit. Du kannst das Häkchen jederzeit wieder entfernen, es gilt nur für dieses Gerät.",
   fetchAutoSwitch: "Preise automatisch holen, wenn ich den Einkaufsplan öffne (dieses Gerät)",
