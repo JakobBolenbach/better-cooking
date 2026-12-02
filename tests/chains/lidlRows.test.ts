@@ -47,7 +47,7 @@ describe("parseFlyer", () => {
     // checked by the unit price (1.89 / 0.5 kg = 3.78): the Lidl Plus price
     expect(byTitle["Fantasie Dattel tomaten"]).toMatchObject({
       appPrice: 1.89,
-      sizeText: "Je 500 g",
+      sizeText: "500 g",
       unitPriceText: "3,78 EUR/kg",
       kind: "offer",
     });
@@ -60,6 +60,7 @@ describe("parseFlyer", () => {
       until: "2026-12-05",
     });
     expect(byTitle["Beispiel Lauch zwiebeln"]).toMatchObject({ price: 0.45, sizeText: "Je Bund" });
+    expect(byTitle["Fantasie Dattel tomaten"].sizeText).toBe("500 g");
     expect(r.kept).toBe(3);
   });
 

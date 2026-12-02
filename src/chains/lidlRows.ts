@@ -109,7 +109,10 @@ function productOf(row: PairedRow, v: Extract<Verdict, { keep: true }>, week: We
   const title = cleanText(row.name, MAX_TITLE);
   if (!title || (price === undefined && appPrice === undefined)) return undefined;
   const days = validityDays(row.validity, week) ?? week;
-  const sizeText = cleanText(row.pack, MAX_SIZE_TEXT);
+  // "Je 100 g" is a pack of 100 g on the flyer, but the writer reads "je 100 g" as goods sold by weight: the "Je" goes when the pack is a
+  // quantity other than exactly 1 kg or 1 l ("Je 1 kg" is read as "per kg", which is right for the produce sold by the kilo).
+  const q = packQuantity(row.pack);
+  const sizeText = cleanText(q && q.amount !== 1 ? row.pack?.replace(/^Je\s+/i, "") : row.pack, MAX_SIZE_TEXT);
   // The writer checks the pack against `price ?? appPrice`; the unit price given is the one printed for that price.
   const unit = price !== undefined ? row.unit : row.appUnit;
   return {
