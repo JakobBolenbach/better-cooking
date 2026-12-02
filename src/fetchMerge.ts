@@ -43,6 +43,8 @@ export interface StoreRun {
   regular?: ChainOutcome;
   /** The items regular prices were asked for. */
   wanted: WantedItem[];
+  /** The market is not in the chain's market list: nothing was fetched, only the attempt is recorded (result `unlisted`). */
+  unlisted?: boolean;
 }
 
 export interface Merged {
@@ -65,7 +67,8 @@ export function combine(parts: (ChainStatus | undefined)[]): ChainStatus {
 const accepted = gaveRows;
 
 /** Is there anything to write for the run: rows were read, pages are gone (their rows must drop), or the run failed (the attempt is recorded). A cancel or limit with no rows is not. */
-export function worthWriting(r: Pick<StoreRun, "offers" | "regular">): boolean {
+export function worthWriting(r: Pick<StoreRun, "offers" | "regular" | "unlisted">): boolean {
+  if (r.unlisted) return true;
   const parts = [r.offers, r.regular].filter((o): o is ChainOutcome => !!o);
   return parts.some(
     (o) => !accepted(o) || o.products.length > 0 || (o.misses?.length ?? 0) > 0 || (o.gone?.length ?? 0) > 0,
@@ -248,7 +251,7 @@ export function mergeRun(before: string, run: StoreRun): Merged {
     ...(offers ? { week } : {}),
     ...(offers ? {} : h.week ? { week: h.week } : {}),
     ...(offers ? optionalRange("preview", previewWeek(rows, preview, week)) : h.preview ? { preview: h.preview } : {}),
-    attempt: { day: r.today, result: status === "partial" ? "ok" : status },
+    attempt: { day: r.today, result: r.unlisted ? "unlisted" : status === "partial" ? "ok" : status },
     ...(h.baseline !== undefined ? { baseline: h.baseline } : {}),
     sources: offers ? offers.urls : h.sources,
     parser: r.chain.parser,

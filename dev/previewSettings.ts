@@ -15,6 +15,7 @@ export const previewCategory = (param: string | null): SettingsStart | undefined
 export function previewSettings(o: { existing: boolean; render: () => void }): SettingsStore {
   let settings: Settings = { ...DEFAULTS, folder: "Recipes", processor: o.existing ? "claude" : "auto" };
   let volume: TimerVolume = "normal";
+  let fetchAuto = true;
   const secrets = new Set<string>(o.existing ? ["rezepte-claude-token"] : []);
   return {
     settings: () => settings,
@@ -34,6 +35,10 @@ export function previewSettings(o: { existing: boolean; render: () => void }): S
     volume: () => volume,
     setVolume: (v) => {
       volume = v;
+    },
+    fetchAuto: () => fetchAuto,
+    setFetchAuto: (on) => {
+      fetchAuto = on;
     },
     testSound: () => toast("gong"),
     ready: () => ({ claude: o.existing, github: false }),

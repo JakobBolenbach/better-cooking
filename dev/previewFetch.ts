@@ -21,6 +21,7 @@ const DONE: RunEntry[] = [
 
 export function previewFetch(mode: string | null, render: () => void): PricesApi {
   let confirmed = mode !== "frage";
+  let auto = mode !== "frage";
   let state: FetchState = { running: false, stores: [], entries: mode === "fertig" ? DONE : null };
   if (mode === "lauf")
     state = {
@@ -49,7 +50,11 @@ export function previewFetch(mode: string | null, render: () => void): PricesApi
     },
     cancel: () => set({ ...state, running: false }),
     confirmed: () => confirmed,
-    confirm: () => void (confirmed = true),
+    confirm: (on) => void ((confirmed = true), (auto = on === true)),
+    autoOn: () => confirmed && auto,
+    autoStored: () => undefined,
+    setAuto: (on) => void (auto = on),
+    auto: () => Promise.resolve(),
     chainsInUse: (text): ChainInUse[] =>
       parseStoresNote(text)
         .stores.flatMap((s) => {

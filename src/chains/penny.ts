@@ -38,10 +38,20 @@ const categoryPath = (week: string, category: string, region: string): string =>
  */
 export async function findPennyMarkets(query: { zip?: string; town?: string }, get: Get): Promise<MarketSearch> {
   if (!query.zip?.trim() && !query.town?.trim()) return { markets: [] };
+  return searchMarkets(await loadMarketList(get), query);
+}
+
+/** The whole downloaded list of markets; a list that cannot be read is a `PageChanged`. */
+async function loadMarketList(get: Get): Promise<Market[]> {
   const res = await get(`${ORIGIN}${MARKET_PATH}`);
   const list = res.status === 200 ? parseMarkets(res.text) : null;
   if (!list) throw new PageChanged("Penny: the list of stores could not be read.");
-  return searchMarkets(list, query);
+  return list;
+}
+
+/** One market of the whole downloaded list by its id (not cut to the nearest few); undefined when the list lacks it. */
+export async function findPennyMarketById(id: string, get: Get): Promise<Market | undefined> {
+  return (await loadMarketList(get)).find((m) => m.id === id);
 }
 
 /** The days of the offers of a page as the offer week range (`spanRange`). */
@@ -202,5 +212,6 @@ export const penny: ChainSource = {
   hosts: [HOST],
   needsMarket: true,
   findMarkets: findPennyMarkets,
+  findMarketById: findPennyMarketById,
   fetchOffers: (market, get, today) => fetchPennyOffers(market, get, today),
 };
