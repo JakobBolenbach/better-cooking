@@ -155,6 +155,58 @@ describe("Find stores", () => {
     await add("Add Aldi Nord");
     expect(text).toContain("## Aldi Nord\n- Chain: aldi-nord\n- Prices: [[Prices/Aldi Nord]]");
   });
+  it("adds Aldi Süd without any request and without a market", async () => {
+    await mount("# Stores\n");
+    await g.click("Find stores");
+    for (const n of ["Penny", "Kaufland", "Globus", "Fristo"]) await tick(n);
+    await submit();
+    expect(asked).toEqual([]);
+    expect(g.root.textContent).toContain("No store needed.");
+    await add("Add Aldi Süd");
+    expect(text).toContain("## Aldi Süd\n- Chain: aldi-sued\n- Prices: [[Prices/Aldi Süd]]");
+  });
+  it("offers Aldi Süd and hides Aldi Nord with a reason for a postcode without Aldi Nord stores (München)", async () => {
+    await mount("# Stores\n");
+    await g.click("Find stores");
+    for (const n of ["Penny", "Kaufland", "Globus", "Fristo"]) await tick(n);
+    await input("80331 München");
+    await submit();
+    const section = (name: string) => g.root.querySelector(`section[aria-label="${name}"]`)?.textContent ?? "";
+    expect(section("Aldi Süd")).toContain("No store needed.");
+    // The hidden chain says why and keeps its own Add button (the way out of a wrong guess).
+    expect(section("Aldi Nord")).toContain("Aldi Nord probably has no stores here, Aldi Süd serves this area.");
+    expect(section("Aldi Nord")).not.toContain("No store needed.");
+    await add("Add Aldi Nord");
+    expect(text).toContain("## Aldi Nord\n- Chain: aldi-nord");
+  });
+  it("offers both Aldi chains inside the region of Aldi Nord: Aldi Süd is never hidden", async () => {
+    await mount("# Stores\n");
+    await g.click("Find stores");
+    for (const n of ["Penny", "Kaufland", "Globus", "Fristo"]) await tick(n);
+    await input("34117");
+    await submit();
+    for (const n of ["Aldi Nord", "Aldi Süd"]) {
+      expect(g.root.querySelector(`section[aria-label="${n}"]`)?.textContent, n).toContain("No store needed.");
+    }
+  });
+  it("offers both Aldi chains where the postcode is not sure (Fulda)", async () => {
+    await mount("# Stores\n");
+    await g.click("Find stores");
+    for (const n of ["Penny", "Kaufland", "Globus", "Fristo"]) await tick(n);
+    await input("36037 Fulda");
+    await submit();
+    expect(g.root.querySelector('[aria-label="Add Aldi Süd"]')).not.toBeNull();
+    expect(g.root.querySelector('[aria-label="Add Aldi Nord"]')).not.toBeNull();
+  });
+  it("offers both Aldi chains for a town without a postcode", async () => {
+    await mount("# Stores\n");
+    await g.click("Find stores");
+    for (const n of ["Penny", "Kaufland", "Globus", "Fristo"]) await tick(n);
+    await input("München");
+    await submit();
+    expect(g.root.querySelector('[aria-label="Add Aldi Süd"]')).not.toBeNull();
+    expect(g.root.querySelector('[aria-label="Add Aldi Nord"]')).not.toBeNull();
+  });
   it("cannot search while prices are being fetched (one request at a time)", async () => {
     fetching = true;
     await mount("# Stores\n");

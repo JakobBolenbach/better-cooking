@@ -190,6 +190,11 @@ export function currentCatalog(before: string, chain: ChainSource, market: Marke
 function newOffers(r: StoreRun, prev: PriceCatalog | undefined): ChainOutcome | "changed" | undefined {
   const o = r.offers;
   if (!accepted(o)) return undefined;
+  // Rows that are all next week's never replace the offers of this week while those are fresh.
+  if (o.previewOnly && prev && offersFresh(prev.header, r.today)) return undefined;
+  // Neither does an older week's flyer (a CDN edge that still serves it): a result whose week ends before the week of a fresh note replaces nothing.
+  const kept = prev?.header.week;
+  if (o.week && kept && o.week.until < kept.from && prev && offersFresh(prev.header, r.today)) return undefined;
   const h = prev?.header;
   const last =
     h?.fetched && h.baseline ? { count: h.baseline, day: fetchedDay(h) ?? r.today, parser: h.parser } : undefined;

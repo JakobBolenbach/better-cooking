@@ -1,11 +1,13 @@
 // "Find stores" on the page "Stores & prices" (issue #238, ADR 0012 "Markets"): the user types a postcode or a town, ticks the chains (all
 // by default) and taps "Search"; only then is anything asked, only the ticked chains, one after the other, with a cancel. Each chain's result
-// lists at most ten markets to add by a tap (or says why there is none); Aldi Nord needs no market and is one national entry. An added
-// store is written to the Stores note (src/storesFound.ts) and the page offers to fetch its prices at once. Part of the UI from
+// lists at most ten markets to add by a tap (or says why there is none); Aldi Nord and Aldi Süd need no market and are one entry each (one
+// of them is left out only where the postcode makes it unlikely, src/chains/aldiRegion.ts). An added store is written to the Stores note
+// (src/storesFound.ts) and the page offers to fetch its prices at once. Part of the UI from
 // src/ui/storesSections.tsx (Preact). The logic is src/findStores.ts, the search src/findStoresService.ts.
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { CHAINS } from "../chains";
+import { splitByAldiRegion, type AldiHidden, type RegionSplit } from "../chains/aldiRegion";
 import type { ChainSource, Market } from "../chains/types";
 import { addStoreEdit, isAdded, parseQuery, storeNameOf, type ChainSearch, type SearchStatus } from "../findStores";
 import type { PricesApi } from "../fetchProgress";
@@ -26,6 +28,9 @@ const WHY: Record<Exclude<SearchStatus, "found">, Key> = {
   error: "findError",
   cancelled: "findCancelled",
 };
+
+/** The sentence for a chain the postcode makes unlikely (Aldi Nord in Aldi Süd's area, Aldi Süd in Aldi Nord's). */
+const HIDDEN: Record<AldiHidden, Key> = { nordNoStores: "findAldiNordHidden" };
 
 function AddRow(p: { label: string; added: boolean; busy: boolean; onAdd: () => void }) {
   return (
@@ -78,8 +83,8 @@ function ChainResult(p: {
   );
 }
 
-/** What the page remembers of one search: what came back and which chains were ticked (Aldi Nord is shown without any request). */
-interface Shown {
+/** What the page remembers of one search: what came back and which chains were ticked (the chains without markets are shown without any request). */
+interface Shown extends Pick<RegionSplit, "hidden"> {
   results: ChainSearch[];
   aldi: ChainSource[];
 }
@@ -128,7 +133,11 @@ export function FindStores(p: {
     running.current = true;
     try {
       const results = asks.length ? await p.finder.search(q, asks, setProgress) : [];
-      setShown({ results, aldi: chains.filter((c) => !c.needsMarket) });
+      const split = splitByAldiRegion(
+        chains.filter((c) => !c.needsMarket),
+        q.zip,
+      );
+      setShown({ results, aldi: split.offered, hidden: split.hidden });
     } finally {
       running.current = false;
       setProgress(null);
@@ -220,6 +229,20 @@ export function FindStores(p: {
                 <AddRow label={c.name} added={isAdded(p.stores, c, null)} busy={busy} onAdd={() => void add(c, null)} />
               </ul>
               <p class="rz-leise">{tr("findAldiNote")}</p>
+            </section>
+          ))}
+          {shown.hidden.map((h) => (
+            <section key={h.chain.id} class="rz-fi-kette" aria-label={h.chain.name}>
+              <h3 class="rz-fi-kopf">{h.chain.name}</h3>
+              <p class="rz-leise">{tr(HIDDEN[h.why])}</p>
+              <ul class="rz-fi-liste">
+                <AddRow
+                  label={h.chain.name}
+                  added={isAdded(p.stores, h.chain, null)}
+                  busy={busy}
+                  onAdd={() => void add(h.chain, null)}
+                />
+              </ul>
             </section>
           ))}
           {shown.results.map((r) => (

@@ -39,7 +39,9 @@ function lineFacts(l: LineView): string {
         : tr("shopPlanOldNoDate")
       : l.seen && !l.offer
         ? tr("priceSeenOn", { date: shortDate(l.seen) })
-        : "";
+        : l.seen && l.offer && l.product
+          ? tr("shopPlanFetchedOn", { date: shortDate(l.seen) }) // a fetched offer: the day it was fetched, next to "offer until"
+          : "";
   return [
     l.need ? tr("shopPlanNeed", { amount: l.need }) : "",
     l.estimatedNeed ? tr("shopPlanNeedEstimated", { amount: l.estimatedNeed }) : "",
@@ -128,7 +130,9 @@ const partAge = (p: PartView): string =>
       : tr("shopPlanOldNoDate")
     : p.seen && !p.offer
       ? tr("priceSeenOn", { date: shortDate(p.seen) })
-      : "";
+      : p.seen && p.offer && p.product
+        ? tr("shopPlanFetchedOn", { date: shortDate(p.seen) })
+        : "";
 
 /** The facts of one part of a mixed buy: brand, offer, earlier price, AI mark, deposit. */
 const partFacts = (p: PartView): string =>
