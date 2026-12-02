@@ -231,6 +231,7 @@ describe("findKauflandMarkets with slugs of the real sitemap", () => {
     ["neustadt-in-sachsen-5680", "01844", "Neustadt in Sachsen"],
     ["bad-segeberg-6550", "23795", "Bad Segeberg"],
     ["frankfurt-oder-heilbron-7600", "15232", "Frankfurt (Oder)"],
+    ["berlin-spandau-1643", "13581", "Berlin"],
   ];
   const run = async (query: { zip?: string; town?: string }) => {
     const files: Record<string, string> = { [SITEMAP_PATH]: sitemap(real.map(([slug]) => slug)) };
@@ -278,5 +279,12 @@ describe("findKauflandMarkets with slugs of the real sitemap", () => {
     const res = await run({ town: "Bad Segeberg" });
     expect(res.ids).toEqual(["DE6550"]);
     expect(res.reads).toBe(1);
+  });
+
+  it('finds a district store by a postcode or by the spelling with a hyphen or bracket (store file: town "Berlin")', async () => {
+    expect((await run({ zip: "13581", town: "Berlin Spandau" })).ids).toEqual(["DE1643"]);
+    expect((await run({ town: "Berlin-Spandau" })).ids).toEqual(["DE1643"]);
+    expect((await run({ town: "Berlin (Spandau)" })).ids).toEqual(["DE1643"]);
+    expect((await run({ zip: "15230", town: "Frankfurt Oder" })).ids).toContain("DE4660");
   });
 });
