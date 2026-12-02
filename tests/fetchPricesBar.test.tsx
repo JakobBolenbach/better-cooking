@@ -5,6 +5,8 @@ import { act } from "preact/test-utils";
 import { h, render } from "preact";
 import type { FetchState, PricesApi } from "../src/fetchProgress";
 import { setLanguage } from "../src/i18n";
+import { todayIso } from "../src/parse";
+import { formatCatalog } from "../src/priceCatalogWrite";
 import { FetchPricesBar } from "../src/ui/fetchPricesBar";
 import { useGuide } from "./setupHarness";
 
@@ -13,12 +15,14 @@ afterEach(() => setLanguage("en"));
 
 const STORES = "# Stores\n\n## Aldi\n- Chain: aldi-nord\n";
 
-function api(over: { state?: FetchState; confirmed?: boolean } = {}) {
+function api(over: { state?: FetchState; confirmed?: boolean; stored?: boolean; auto?: boolean } = {}) {
   let confirmed = over.confirmed ?? true;
   const state = over.state ?? { running: false, stores: [], entries: null };
   const run = vi.fn(async (_request?: unknown): Promise<void> => undefined);
   const cancel = vi.fn();
-  const confirm = vi.fn(() => void (confirmed = true));
+  let auto = over.auto ?? false;
+  const confirm = vi.fn((on?: boolean) => void ((confirmed = true), (auto = on === true)));
+  const setAuto = vi.fn((on: boolean) => void (auto = on));
   const api: PricesApi = {
     state: () => state,
     subscribe: () => () => undefined,
@@ -26,9 +30,13 @@ function api(over: { state?: FetchState; confirmed?: boolean } = {}) {
     cancel,
     confirmed: () => confirmed,
     confirm,
+    autoOn: () => confirmed && auto,
+    autoStored: () => over.stored,
+    setAuto,
+    auto: async () => undefined,
     chainsInUse: () => [{ name: "Aldi Nord", hosts: ["www.aldi-nord.de"] }],
   };
-  return { api, run, cancel, confirm };
+  return { api, run, cancel, confirm, setAuto };
 }
 type Fake = ReturnType<typeof api>;
 const mount = (a: Fake, stores = STORES, catalogs: Record<string, string> = {}) =>
@@ -65,6 +73,105 @@ describe("the Fetch prices bar", () => {
     click(button("Got it, fetch prices"));
     expect(a.confirm).toHaveBeenCalled();
     expect(a.run).toHaveBeenCalledWith({ force: false });
+  });
+  it("the notice has the box for the automatic fetch, ticked, with what it fetches and how much", () => {
+    const a = api({ confirmed: false });
+    mount(a);
+    click(button("Fetch prices"));
+    const box = g.root.querySelector<HTMLInputElement>('.rz-holen-auto input[type="checkbox"]');
+    expect(box?.checked).toBe(true);
+    const text = g.root.textContent ?? "";
+    expect(text).toContain("Fetch prices automatically when I open the shopping plan and they are older than 1 day");
+    expect(text).toContain("this week's offers when the offer week changed");
+    expect(text).toContain("at most once a day, and only when something is due");
+    expect(text).toContain("about 4 MB per store and day");
+    click(button("Got it, fetch prices"));
+    expect(a.confirm).toHaveBeenCalledWith(true);
+  });
+  it("an explicit Off stored on this device stays Off in the notice; an explicit On stays On", () => {
+    for (const stored of [false, true]) {
+      const a = api({ confirmed: false, stored });
+      mount(a);
+      click(button("Fetch prices"));
+      expect(g.root.querySelector<HTMLInputElement>('.rz-holen-auto input[type="checkbox"]')?.checked).toBe(stored);
+      click(button("Got it, fetch prices"));
+      expect(a.confirm).toHaveBeenCalledWith(stored);
+      void act(() => {
+        render(null, g.root);
+      });
+    }
+  });
+  it("names a store whose market is not in the list and points to Find stores", () => {
+    const stores =
+      "# Stores\n\n## Penny\n- Chain: penny\n- Market: 555555 · Penny, Weg 9, 50667 Köln\n- Region: 12A-03-45\n";
+    const note = formatCatalog(
+      {
+        header: {
+          chain: "penny",
+          market: "555555",
+          region: "12A-03-45",
+          attempt: { day: "2026-12-01", result: "unlisted" },
+          sources: [],
+          misses: [],
+        },
+        offers: [],
+        regular: [],
+      },
+      "Penny",
+      "en",
+    );
+    mount(api(), stores, { penny: note });
+    expect(g.root.textContent).toContain(
+      "Penny: market not in the chain's list any more. Remove the store on Stores & prices and add a market with “Find stores”",
+    );
+    expect(g.root.querySelector(".rz-holen-alt")).toBeNull();
+    expect(g.root.textContent).not.toContain("out of date");
+  });
+  it("names a store the automatic fetch is paused for, with the day, while the automatic fetch is on", () => {
+    const stores = "# Stores\n\n## Aldi\n- Chain: aldi-nord\n";
+    const aldi = formatCatalog(
+      {
+        header: {
+          chain: "aldi-nord",
+          fetched: "2026-12-01T10:00",
+          week: { from: "2026-11-30", until: "2026-12-06" },
+          attempt: { day: todayIso(), result: "blocked" },
+          sources: [],
+          misses: [],
+        },
+        offers: [],
+        regular: [],
+      },
+      "Aldi",
+      "en",
+    );
+    mount(api({ auto: true }), stores, { aldi });
+    expect(g.root.textContent).toContain("Not fetched automatically for now");
+    expect(g.root.textContent).toContain("Aldi (");
+    mount(api({ auto: false }), stores, { aldi });
+    expect(g.root.textContent).not.toContain("Not fetched automatically for now");
+  });
+  it("an unticked box confirms without the automatic fetch", () => {
+    const a = api({ confirmed: false });
+    mount(a);
+    click(button("Fetch prices"));
+    click(g.root.querySelector(".rz-holen-auto input"));
+    click(button("Got it, fetch prices"));
+    expect(a.confirm).toHaveBeenCalledWith(false);
+    expect(a.api.autoOn()).toBe(false);
+  });
+  it("after the notice the switch of this device is in the bar and turns it off", () => {
+    const a = api({ confirmed: false });
+    mount(a);
+    expect(g.root.querySelector(".rz-holen-auto")).toBeNull();
+    click(button("Fetch prices"));
+    click(button("Got it, fetch prices"));
+    void act(() => render(h(FetchPricesBar, { api: a.api, stores: STORES, catalogs: {}, hint: true }), g.root));
+    const box = g.root.querySelector<HTMLInputElement>(".rz-holen-auto input");
+    expect(box?.checked).toBe(true);
+    click(box);
+    expect(a.setAuto).toHaveBeenCalledWith(false);
+    expect(g.root.querySelector<HTMLInputElement>(".rz-holen-auto input")?.checked).toBe(false);
   });
   it("'Not now' closes the notice and runs nothing", () => {
     const a = api({ confirmed: false });

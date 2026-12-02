@@ -34,6 +34,9 @@ export type Target =
   | { kind: "unknown"; slug: string }
   | { kind: "noMarket"; chain: ChainSource };
 
+/** The chains whose prices depend on a region that the market list gives. */
+export const needsRegionCheck = (chain: ChainSource): boolean => chain.id === "penny";
+
 /** The market of a store line `- Market: <id> · <label>` with the region line, for a chain that needs one. */
 export function marketOfStore(store: StoreInfo, chain: ChainSource): Market | null {
   const id = marketId(store.market);
@@ -55,7 +58,8 @@ export function targetOf(store: StoreInfo): Target | undefined {
   if (!chain) return { kind: "unknown", slug: store.chain };
   if (!chain.needsMarket) return { kind: "ready", chain, market: null };
   const market = marketOfStore(store, chain);
-  return market ? { kind: "ready", chain, market } : { kind: "noMarket", chain };
+  if (!market) return { kind: "noMarket", chain };
+  return { kind: "ready", chain, market };
 }
 
 /** The Sunday of the Monday-to-Sunday week that holds `day`. */
@@ -104,10 +108,10 @@ export function newWeekSince(header: CatalogHeader | undefined, today: string): 
   return today > window.until ? addDays(window.until, 1) : undefined;
 }
 
-/** Until when nothing is fetched automatically after a refusal or a changed page (the day of the attempt plus 7 days); undefined when not paused. */
+/** Until when nothing is fetched automatically after a refusal, a changed page or a market that is not in the chain's list (the day of the attempt plus 7 days); undefined when not paused. */
 export function pausedUntil(header: CatalogHeader | undefined, today: string): string | undefined {
   const a = header?.attempt;
-  if (!a || (a.result !== "blocked" && a.result !== "changed")) return undefined;
+  if (!a || (a.result !== "blocked" && a.result !== "changed" && a.result !== "unlisted")) return undefined;
   const until = addDays(a.day, PAUSE_DAYS);
   return until > today ? until : undefined;
 }

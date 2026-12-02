@@ -7,6 +7,9 @@
 - [[Overnight Oats]] · 1 serving
 - [[Weeknight Tomato Pasta]] · 4 servings
 
+## +2
+- [[Lentil-Soup-long]] · 4 servings
+
 ## +3
 - [[Banana Bread]] · 8 servings
   For the visit

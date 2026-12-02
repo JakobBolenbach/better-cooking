@@ -16,7 +16,7 @@ export const fetchDe = {
   fetchError: "{name}: etwas ist schiefgegangen. Die bisherigen Preise bleiben.",
   fetchUnavailable: "{name}: nicht verfügbar (Preise von Hand)",
   fetchNoMarket: "{name}: noch kein Markt gewählt",
-  fetchMarketGone: "{name}: Markt nicht mehr gefunden, bitte neu suchen",
+  fetchMarketGone: "{name}: Markt nicht mehr gelistet, übersprungen",
   fetchForeign: "{name}: Die Notiz im Preise-Ordner stammt nicht von Better Cooking und bleibt unverändert.",
   fetchCancelled: "{name}: abgebrochen",
   fetchButton: "Preise holen",
@@ -35,17 +35,33 @@ export const fetchDe = {
   fetchStaleNoWeek: "Angebote sind nicht mehr aktuell",
   fetchNoFetchable:
     "Bei den Läden mit Kette fehlt noch ein Markt („Läden finden“), oder Better Cooking kennt die Kette nicht. Die Preise dort kommen von Hand.",
+  fetchUnlistedFor:
+    "{stores}: Markt nicht mehr in der Marktliste der Kette. Bitte den Laden auf „Läden & Preise“ entfernen und mit „Läden finden“ einen Markt wählen. Beim Entfernen gehen auch die selbst eingetragenen Preise und Produktwahlen dieses Ladens verloren",
+  fetchPausedFor: "Vorerst nicht automatisch geholt (bis zum Tag in Klammern): {stores}",
   fetchMissingFor: "Noch keine Preise für {stores}",
   fetchDamagedFor: "Die Preise für {stores} sind beschädigt, „Preise holen“ schreibt sie neu.",
   fetchNoChain: "Tippe unter „Läden & Preise“ auf „Läden finden“, dann kann Better Cooking die Preise holen.",
   fetchConfirmTitle: "Preise aus dem Netz holen?",
   fetchConfirmIntro:
-    "Better Cooking liest die öffentlichen Angebotsseiten deiner Läden und schreibt die Preise in deinen Tresor (Ordner „Preise“). Das passiert nur, wenn du auf „Preise holen“ tippst.",
+    "Better Cooking liest die öffentlichen Angebotsseiten deiner Läden und schreibt die Preise in deinen Tresor (Ordner „Preise“). Das passiert, wenn du auf „Preise holen“ tippst, und, wenn du unten das Häkchen setzt, auch, wenn du den Einkaufsplan öffnest.",
   fetchConfirmHosts: "Angefragte Seiten",
   fetchConfirmSent:
     "Gesendet wird nur die Adresse der Seite: bei Penny Region und Woche, bei Kaufland die Markt-Nummer, bei Globus Markt und der Name einer Zutat, bei Fristo die Marktseite, bei Aldi Nord nichts davon. Keine Cookies, keine Konten.",
   fetchConfirmSize:
-    "Datenmenge (gelesene Seiten, ohne Kompression): Angebote etwa 1–4 MB je Laden und Woche, Normalpreise etwa 0,2–2 MB je Laden, bei vielen Artikeln auf der Liste etwa 12 MB je Laden; bei mehreren Läden zählt es zusammen. Bei Penny wird die Marktliste (etwa 4 MB) gelesen, wenn der Penny-Laden geholt wird und seine Region für diese Woche noch nicht bestätigt ist, also höchstens einmal pro Woche und Penny-Laden. Im Mobilnetz zählt das mit.",
+    "Datenmenge (gelesene Seiten, ohne Kompression): Angebote etwa 1–4 MB je Laden und Woche, Normalpreise etwa 0,2–2 MB je Laden, bei vielen Artikeln auf der Liste etwa 12 MB je Laden; bei mehreren Läden zählt es zusammen. Bei Penny wird die Marktliste (etwa 4 MB) gelesen, wenn Angebote eines Penny-Ladens fällig sind und seine Region für diese Woche noch nicht feststeht (einmal pro Lauf; danach gilt die Region für die Woche). Im Mobilnetz zählt das mit.",
+  fetchAutoBox: "Preise automatisch holen, wenn ich den Einkaufsplan öffne und sie älter als 1 Tag sind",
+  fetchAutoWhat:
+    "Dann geholt: die Angebote dieser Woche, wenn die Angebotswoche seit dem letzten Holen gewechselt hat (je Kette), und Normalpreise für Artikel der Liste, deren Normalpreis älter als 30 Tage ist oder fehlt. „Älter als 1 Tag“ ist die Grenze der Versuche, nicht der Frische: ein Laden wird höchstens einmal am Tag gefragt, und nur wenn etwas fällig ist. Nie beim Start, nie nach einem Zeitplan, nie im Hintergrund und nicht, solange das Gerät offline ist. Nach einer Ablehnung, einer geänderten Seite oder einem Markt, der nicht mehr in der Liste der Kette steht, wird ein Laden 7 Tage lang nicht automatisch gefragt.",
+  fetchAutoSize:
+    "Datenmenge: Angebote etwa 1–4 MB je Laden und Woche; Normalpreise im Normalfall etwa 0,2–2 MB je Laden und Tag, höchstens etwa 4 MB je Laden und Tag; im ungünstigsten Fall etwa 120 MB im Monat für einen Laden wie Aldi Nord oder Globus. Bei Penny kommt die Marktliste (etwa 4 MB) dazu, wenn Angebote fällig sind und die Region eines Ladens für diese Woche nicht feststeht (höchstens einmal am Tag je Laden). Im Mobilnetz zählt das mit. Du kannst das Häkchen jederzeit wieder entfernen, es gilt nur für dieses Gerät.",
+  fetchAutoSwitch: "Preise automatisch holen, wenn ich den Einkaufsplan öffne (dieses Gerät)",
+  fetchAutoSwitchHint: "Höchstens einmal am Tag je Laden, nur wenn etwas fällig ist.",
+  setFetchAuto: "Preise holen, wenn ich den Einkaufsplan öffne",
+  briefFetchAuto: "Preise von selbst holen, wenn du den Plan öffnest und sie älter als ein Tag sind. Nur dieses Gerät.",
+  setFetchAutoDesc:
+    "Sobald bei einem Laden etwas fällig ist, höchstens ein Versuch am Tag je Laden, nie beim Start oder im Hintergrund und nicht, solange das Gerät offline ist. Es wirkt erst, nachdem du den Hinweis bei „Preise holen“ bestätigt hast. Solange du nicht gewählt hast, fragt der Hinweis mit angehaktem Kästchen; ein von dir gewähltes „Aus“ bleibt aus. Gilt nur für dieses Gerät, wird nicht synchronisiert.",
+  fetchAutoOn: "An",
+  fetchAutoOff: "Aus",
   fetchConfirmYes: "Verstanden, Preise holen",
   fetchConfirmNo: "Nicht jetzt",
 };
