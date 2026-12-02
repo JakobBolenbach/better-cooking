@@ -32,6 +32,8 @@ const NON_FOOD_BLOCKS =
 
 export interface ParsedOffers {
   products: FetchedProduct[];
+  /** The days of the page's offer categories (`res.categories`), where both are real dates. */
+  ranges: { from: string; until: string }[];
   /** Products seen in the page (before dropping non-food and implausible ones). */
   seen: number;
   /** Food products whose price is not plausible. */
@@ -138,6 +140,7 @@ export function parseOffers(html: string, preview: boolean): ParsedOffers | null
   const blockOf = new Map<string, Block[]>();
   for (const b of blocksOf(res.categories)) for (const id of b.ids) blockOf.set(id, [...(blockOf.get(id) ?? []), b]);
   const products: FetchedProduct[] = [];
+  const ids = new Set<string>();
   let seen = 0;
   let implausible = 0;
   for (const [key, value] of Object.entries(map).slice(0, MAX_PRODUCTS)) {
@@ -151,25 +154,77 @@ export function parseOffers(html: string, preview: boolean): ParsedOffers | null
     if (!id) continue;
     periods(p, own).forEach((period, n) => {
       const row = offerRow(n === 0 ? id : `${id}-${period.from ?? n}`, p, period, own?.title, preview);
-      if (row) products.push(row);
-      else if (n === 0) implausible++;
+      if (!row) {
+        if (n === 0) implausible++;
+      } else if (!ids.has(row.id)) {
+        ids.add(row.id);
+        products.push(row);
+      }
     });
   }
-  return { products, seen, implausible };
+  return { products, ranges: rangesOf(res.categories), seen, implausible };
 }
 
-/** First and last day over the rows' periods, or undefined without any. */
-function weekOf(rows: FetchedProduct[]): { from: string; until: string } | undefined {
-  const froms = rows.map((r) => r.from).filter((d): d is string => !!d);
-  const untils = rows.map((r) => r.until).filter((d): d is string => !!d);
-  if (!froms.length || !untils.length) return undefined;
-  return { from: froms.reduce((a, b) => (a < b ? a : b)), until: untils.reduce((a, b) => (a > b ? a : b)) };
+const DAY_MS = 86_400_000;
+const addDays = (day: string, n: number): string =>
+  new Date(Date.parse(`${day}T00:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
+
+/** The days of the offer categories; ranges over 8 days (permanent ranges such as "always cheap") are no offer week. */
+function rangesOf(categories: unknown): { from: string; until: string }[] {
+  const out: { from: string; until: string }[] = [];
+  for (const b of blocksOf(categories)) {
+    if (!b.from || !b.until || b.until < b.from || addDays(b.from, 8) < b.until) continue;
+    if (!out.some((r) => r.from === b.from && r.until === b.until)) out.push({ from: b.from, until: b.until });
+  }
+  return out;
+}
+
+/**
+ * The current offer week (ADR "Offers are fresh"): the span of the categories that contain `today` (the page's own days, about Monday to
+ * Saturday), else Monday to Sunday around `today`. The days of single promotions are not used: some run Thursday to Wednesday into the
+ * next week and would make an old fetch look fresh until then.
+ */
+export function offerWeek(
+  ranges: { from: string; until: string }[],
+  today: string,
+): { from: string; until: string } | undefined {
+  const day = isoDay(today);
+  if (!day) return undefined;
+  const now = ranges.filter((r) => r.from <= day && day <= r.until);
+  if (now.length)
+    return {
+      from: now.reduce((a, r) => (r.from < a ? r.from : a), now[0].from),
+      until: now.reduce((a, r) => (r.until > a ? r.until : a), now[0].until),
+    };
+  const sinceMonday = (new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7;
+  const from = addDays(day, -sinceMonday);
+  return { from, until: addDays(from, 6) };
+}
+
+/**
+ * The preview rows that are next week's: they start after `until` of this week. A product on offer in both weeks has the same id; its
+ * preview row takes the id with its first day (`-<from>`), and a row whose id is still taken is dropped. `taken` is updated.
+ */
+function previewRows(rows: FetchedProduct[], taken: Set<string>, until: string | undefined): FetchedProduct[] {
+  const out: FetchedProduct[] = [];
+  for (const r of rows) {
+    if (!r.from || (until && r.from <= until)) continue;
+    const id = taken.has(r.id) ? `${r.id}-${r.from}` : r.id;
+    if (taken.has(id)) continue;
+    taken.add(id);
+    out.push(id === r.id ? r : { ...r, id });
+  }
+  return out;
 }
 
 const changed = (urls: string[], note: string): ChainOutcome => ({ status: "changed", products: [], urls, note });
 
-/** Offers of this week, and of next week when the preview page is there. Two requests. */
-export async function fetchAldiOffers(get: Get): Promise<ChainOutcome> {
+/**
+ * Offers of this week, and of next week when the preview page is there. Two requests. Preview rows that repeat a row of this week, or
+ * that start inside this week (the page may show this week's offers while next week's are not published), are dropped, so every id is
+ * unique in the outcome.
+ */
+export async function fetchAldiOffers(get: Get, today: string): Promise<ChainOutcome> {
   const urls: string[] = [];
   const current = `${ORIGIN}${OFFERS_PATH}`;
   let now: ParsedOffers | null;
@@ -184,7 +239,9 @@ export async function fetchAldiOffers(get: Get): Promise<ChainOutcome> {
   if (!now.products.length) return changed(urls, "Aldi Nord: the offers page has no food offers.");
   const bad = implausibleShare(now.implausible, now.implausible + now.products.length);
   if (bad) return changed(urls, `Aldi Nord: ${bad}`);
+  const week = offerWeek(now.ranges, today);
   const products = [...now.products];
+  const ids = new Set(products.map((r) => r.id));
   let note: string | undefined;
   const next = `${ORIGIN}${PREVIEW_PATH}`;
   try {
@@ -194,13 +251,12 @@ export async function fetchAldiOffers(get: Get): Promise<ChainOutcome> {
     if (res.status === 200) {
       const later = parseOffers(res.text, true);
       if (later && !implausibleShare(later.implausible, later.implausible + later.products.length))
-        products.push(...later.products);
+        products.push(...previewRows(later.products, ids, week?.until));
       else note = "Aldi Nord: the preview page could not be read.";
     }
   } catch (e) {
     note = `Aldi Nord: the preview page was not read (${failedOutcome(e, urls).status}).`;
   }
-  const week = weekOf(now.products);
   return { status: note ? "partial" : "ok", products, urls, ...(note ? { note } : {}), ...(week ? { week } : {}) };
 }
 
@@ -210,6 +266,6 @@ export const aldiNord: ChainSource = {
   parser: "aldi-nord@1",
   hosts: [HOST],
   needsMarket: false,
-  fetchOffers: (_market, get) => fetchAldiOffers(get),
+  fetchOffers: (_market, get, today) => fetchAldiOffers(get, today),
   fetchRegular: (_market, wanted, get, today) => fetchAldiRegular(wanted, get, today),
 };

@@ -1,13 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  berlinDay,
-  cleanText,
-  isoDay,
-  ldJsonBlocks,
-  plausiblePrice,
-  scriptById,
-  unitPriceText,
-} from "../../src/chains/common";
+import { berlinDay, cleanText, isoDay, ldJsonBlocks, plausiblePrice, unitPriceText } from "../../src/chains/common";
 
 describe("cleanText", () => {
   it("makes one plain line", () => {
@@ -48,11 +40,6 @@ describe("plausiblePrice and isoDay", () => {
 });
 
 describe("embedded JSON", () => {
-  it("finds a script by id and returns null when it is not there or not closed", () => {
-    expect(scriptById('<script id="a" type="x">{"v":1}</script>', "a")).toBe('{"v":1}');
-    expect(scriptById("<p></p>", "a")).toBeNull();
-    expect(scriptById('<script id="a">{"v":1}', "a")).toBeNull();
-  });
   it("lists the JSON-LD blocks that parse, in order", () => {
     const html =
       '<script type="application/ld+json">{"a":1}</script><script type="application/ld+json">{bad</script><script type="application/ld+json">[2]</script>';

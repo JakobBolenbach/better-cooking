@@ -79,7 +79,7 @@ const FAILED: Record<FailKind, { status: ChainStatus; note: string }> = {
   refused: { status: "error", note: "An address was not allowed." },
 };
 
-/** The outcome for an error thrown by `get` (or by a parser): the caller adds the products it has so far where the status is `partial`. */
+/** The outcome for an error thrown by `get` (or by a parser): only `partial` (limit, cancel) keeps rows, the chain adds the ones it has so far (types.ts, ChainOutcome). */
 export function failedOutcome(error: unknown, urls: string[]): ChainOutcome {
   if (error instanceof FetchFailure) {
     const f = FAILED[error.kind];

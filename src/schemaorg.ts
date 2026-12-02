@@ -7,6 +7,7 @@ import { metaContents, plainText } from "./htmlText";
 import type { NoteLang } from "./noteFormat";
 import { trIn } from "./i18n";
 import { isSafeKey } from "./ownKeys";
+import { scriptBlocks } from "./scriptBlocks";
 import { cookingSteps, type RawStep } from "./stepSplit";
 import { STEP_ITEMS } from "./stepIngredients";
 
@@ -61,16 +62,23 @@ type Obj = Record<string, Json>;
 export const isObject = (x: Json): x is Obj => typeof x === "object" && x !== null && !Array.isArray(x);
 const asList = (x: Json): Json[] => (Array.isArray(x) ? x : x === undefined || x === null ? [] : [x]);
 
-/** Finds the first Recipe object in the JSON-LD blocks of the page; null if there is none. */
-export function findRecipeJsonLd(html: string): Obj | null {
-  const block = /<script\b[^>]*type\s*=\s*["']?application\/ld\+json["']?[^>]*>([\s\S]*?)<\/script\s*>/gi;
-  for (let m = block.exec(html); m; m = block.exec(html)) {
-    let data: Json;
+/** The JSON of every `<script type="application/ld+json">` block of a page that parses, in page order. */
+export function jsonLdBlocks(html: string): Json[] {
+  const out: Json[] = [];
+  for (const { attrs, body } of scriptBlocks(html)) {
+    if (!/\btype\s*=\s*["']?application\/ld\+json/i.test(attrs)) continue;
     try {
-      data = JSON.parse(m[1].trim().replace(/^<!--|-->$/g, ""));
+      out.push(JSON.parse(body.trim().replace(/^<!--|-->$/g, "")) as Json);
     } catch {
       continue;
     }
+  }
+  return out;
+}
+
+/** Finds the first Recipe object in the JSON-LD blocks of the page; null if there is none. */
+export function findRecipeJsonLd(html: string): Obj | null {
+  for (const data of jsonLdBlocks(html)) {
     const r = searchRecipes(data, 0);
     if (r) return resolveLinks(r, idIndex(data));
   }

@@ -105,7 +105,7 @@ describe("parseProductPage", () => {
         }),
         TODAY,
       ),
-    ).toEqual({ onOffer: true });
+    ).toMatchObject({ onOffer: true, title: "Probe" });
     const later = parseProductPage(
       productPage({ id: "9", name: "Probe", price: 1.29, promo: { from: "2026-12-07", until: "2026-12-12" } }),
       TODAY,
@@ -113,13 +113,11 @@ describe("parseProductPage", () => {
     expect(later).toMatchObject({ onOffer: false, product: { price: 1.29 } });
   });
 
-  it("falls back to the page data without JSON-LD, and to the JSON-LD without page data", () => {
+  it("reads the page data without JSON-LD, but takes no price from JSON-LD alone (it may be an offer price)", () => {
     expect(parseProductPage(productPage({ id: "9", name: "Probe", price: 2.5, noLd: true }), TODAY)).toMatchObject({
       product: { id: "9", price: 2.5 },
     });
-    expect(parseProductPage(productPage({ id: "9", name: "Probe", price: 2.5, noApi: true }), TODAY)).toMatchObject({
-      product: { id: "9", title: "Probe", price: 2.5 },
-    });
+    expect(parseProductPage(productPage({ id: "9", name: "Probe", price: 2.5, noApi: true }), TODAY)).toBeNull();
   });
 
   it("returns null when nothing usable is there", () => {
@@ -249,6 +247,7 @@ describe("fetchAldiRegular", () => {
     const out = await fetchAldiRegular([item("Butter")], get, TODAY);
     expect(out.products).toEqual([]);
     expect(out.misses).toEqual([]);
+    expect(out.pages).toEqual({ butter: "/produkt/butter-21.html" });
     expect(out.note).toMatch(/offer price/);
   });
 
@@ -267,6 +266,7 @@ describe("fetchAldiRegular", () => {
     const out = await fetchAldiRegular([item("Butter"), item("Zwiebeln"), item("Mehl")], get, TODAY);
     expect(out.status).toBe("partial");
     expect(out.products.map((p) => p.id)).toEqual(["21"]);
+    expect(out.misses).toEqual([]);
   });
 
   it("maps a refusal and a changed sitemap", async () => {
@@ -292,7 +292,7 @@ describe("fetchAldiRegular", () => {
     expect(big.note).toMatch(/sitemap/);
   });
 
-  it("keeps the products read before a refusal", async () => {
+  it("returns no rows for a refusal, even when some were read before (one rule: rows only for ok and partial)", async () => {
     const { get } = fakeGet({
       [SITEMAP_PATH]: SITE,
       "/produkt/butter-21.html": page("21", "Butter", 2.19),
@@ -300,7 +300,8 @@ describe("fetchAldiRegular", () => {
     });
     const out = await fetchAldiRegular([item("Butter"), item("Zwiebeln")], get, TODAY);
     expect(out.status).toBe("blocked");
-    expect(out.products.map((p) => p.id)).toEqual(["21"]);
+    expect(out.products).toEqual([]);
+    expect(out.misses).toBeUndefined();
   });
 
   it("asks nothing when nothing is wanted", async () => {

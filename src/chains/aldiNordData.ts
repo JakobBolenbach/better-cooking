@@ -2,7 +2,8 @@
 // unit price text of a product. The offers parser (aldiNord.ts) and the regular-price parser (aldiNordRegular.ts) both read it.
 // Pure, no Obsidian, no network. Tests: tests/chains/aldiNord.test.ts.
 
-import { asRecord, parseJson, scriptById, unitPriceText } from "./common";
+import { parseJson } from "../socialText";
+import { asRecord, scriptJson, unitPriceText } from "./common";
 
 export const HOST = "www.aldi-nord.de";
 export const ORIGIN = `https://${HOST}`;
@@ -12,9 +13,9 @@ export const ORIGIN = `https://${HOST}`;
  * string holding a list of `[name, { req, res }]`) -> the entry's `res`. Undefined when any step is missing (the page changed).
  */
 export function apiEntry(html: string, name: string): Record<string, unknown> | undefined {
-  const next = asRecord(parseJson(scriptById(html, "__NEXT_DATA__")));
+  const next = asRecord(scriptJson(html, "__NEXT_DATA__"));
   const pageProps = asRecord(asRecord(next?.props)?.pageProps);
-  const data = parseJson(typeof pageProps?.apiData === "string" ? pageProps.apiData : undefined);
+  const data = typeof pageProps?.apiData === "string" ? parseJson(pageProps.apiData) : undefined;
   if (!Array.isArray(data)) return undefined;
   for (const entry of data) {
     if (Array.isArray(entry) && entry[0] === name) return asRecord(asRecord(entry[1])?.res);

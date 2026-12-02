@@ -242,4 +242,40 @@ describe("createPriceGet", () => {
     await expect(s.get("https://www.aldi-nord.de/c")).rejects.toMatchObject({ kind: "cancelled" });
     expect(s.calls.map((c) => c.url.slice(-1))).toEqual(["a"]);
   });
+
+  it("cancel ends a request in flight at once, without waiting for its answer", async () => {
+    const s = setup(() => new Promise<FetchResponse>(() => undefined));
+    const first = expect(s.get("https://www.aldi-nord.de/a")).rejects.toMatchObject({ kind: "cancelled" });
+    await Promise.resolve();
+    await Promise.resolve();
+    s.cancel();
+    await first;
+  });
+
+  it("a timeout ends the run: no second request is sent next to the one still in flight", async () => {
+    const s = setup(() => new Promise<FetchResponse>(() => undefined), { timeoutMs: 5000 });
+    const first = expect(s.get("https://www.aldi-nord.de/a")).rejects.toMatchObject({ kind: "timeout" });
+    await Promise.resolve();
+    await Promise.resolve();
+    s.timers[0].fn();
+    await first;
+    await expect(s.get("https://www.aldi-nord.de/b")).rejects.toMatchObject({ kind: "timeout" });
+    await expect(s.budget(1000)("https://www.aldi-nord.de/c")).rejects.toMatchObject({ kind: "timeout" });
+    expect(s.calls.map((c) => c.url.slice(-1))).toEqual(["a"]);
+  });
+
+  it("budget() gives a get with its own byte budget but the same pause, request limit and cancel", async () => {
+    const s = setup(() => page("x".repeat(100)), { maxBytes: 100, maxRequests: 3 });
+    const other = s.budget(1000);
+    await s.get("https://www.aldi-nord.de/a");
+    await expect(s.get("https://www.aldi-nord.de/b")).rejects.toMatchObject({ kind: "limit" });
+    await other("https://www.aldi-nord.de/c");
+    // The pause between the two gets of the same host was kept, the request counter is shared.
+    expect(s.calls[1].at - s.calls[0].at).toBeGreaterThanOrEqual(1000);
+    await other("https://www.aldi-nord.de/d");
+    await expect(other("https://www.aldi-nord.de/e")).rejects.toMatchObject({ kind: "limit" });
+    expect(s.stats().requests).toBe(3);
+    s.cancel();
+    await expect(other("https://www.aldi-nord.de/f")).rejects.toMatchObject({ kind: "cancelled" });
+  });
 });

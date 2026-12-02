@@ -5,8 +5,11 @@
 // - limits per run (initial values): 100 requests, 60 of them product pages, and a byte budget (6 MB offers, 12 MB regular prices) that
 //   is checked before each request: when it is spent the run stops with what it has (`limit`). A response cannot be aborted, so the last one
 //   may push the total over the budget by up to the size cap: the budget is a target, not a ceiling;
-// - timeout 30 s and size cap 8 MB per response: a response over the cap is discarded; a timeout or a cancel ends the run, the request in
-//   flight may still finish in the background (requestUrl can neither abort nor stream);
+// - timeout 30 s and size cap 8 MB per response: a response over the cap is discarded; a timeout or a cancel ends the run (after a timeout
+//   every further `get` throws `timeout`, so no second request runs next to the one still in flight; a cancel stops waiting at once), the
+//   request in flight may still finish in the background (requestUrl can neither abort nor stream);
+// - one `createPriceGet` per chain and run: `budget(bytes)` gives a second `get` with its own byte budget (offers 6 MB, regular prices
+//   12 MB) that shares the queue, the pause per host, the request limits and the cancel;
 // - Obsidian's default User-Agent and no other header, no cookie sent by us, redirects as `requestUrl` follows them (not visible here);
 // - a refusal (401, 403, 429, 503, a challenge page) is `blocked` and never retried with other headers, cookies or addresses.
 // `get` resolves for 2xx, 404 and 410 and throws `FetchFailure` otherwise (src/chains/types.ts). The transport and the clock are injectable
@@ -15,7 +18,7 @@
 import { requestUrl } from "obsidian";
 import { classifyResponse } from "./fetchStatus";
 import { isPublicAddress } from "./network";
-import { FetchFailure, type FetchResponse, type Get, type GetOptions } from "./chains/types";
+import { FetchFailure, type FailKind, type FetchResponse, type Get, type GetOptions } from "./chains/types";
 
 /** Byte budgets per store and run (initial values of the ADR), used by the caller to configure a run. */
 export const OFFER_BUDGET_BYTES = 6 * 1024 * 1024;
@@ -88,8 +91,15 @@ export interface RunStats {
 }
 
 export interface PriceGet {
+  /** The guarded `get` with the byte budget of the config. */
   get: Get;
-  /** Ends the run: no further request is sent; one in flight is ignored when it returns. */
+  /**
+   * A `get` with a budget of its own that shares everything else with this one: the one-at-a-time queue, the pause per host, the
+   * limits of requests and product pages, the cancel and the end after a timeout. One `PriceGet` per chain and run, so that offers
+   * (6 MB) and regular prices (12 MB or 4 MB) of the same chain are paced and counted together.
+   */
+  budget(maxBytes: number): Get;
+  /** Ends the run: no further request is sent and a request in flight stops being waited for (its late answer is ignored). */
   cancel(): void;
   stats(): RunStats;
 }
@@ -121,7 +131,6 @@ export function createPriceGet(
   const transport = deps.transport ?? obsidianTransport;
   const clock = deps.clock ?? realClock;
   const limits = {
-    maxBytes: config.maxBytes,
     maxRequests: config.maxRequests ?? DEFAULT_LIMITS.maxRequests,
     maxProductPages: config.maxProductPages ?? DEFAULT_LIMITS.maxProductPages,
     timeoutMs: config.timeoutMs ?? DEFAULT_LIMITS.timeoutMs,
@@ -131,51 +140,82 @@ export function createPriceGet(
   const stats: RunStats = { requests: 0, productPages: 0, bytes: 0, urls: [] };
   const lastDone = new Map<string, number>();
   let cancelled = false;
+  let timedOut = false;
   let queue: Promise<unknown> = Promise.resolve();
+  let cancelNow = (): void => undefined;
+  const cancelSignal = new Promise<void>((resolve) => {
+    cancelNow = resolve;
+  });
 
-  const stop = (kind: "cancelled" | "limit", message: string, url?: string): never => {
+  const fail = (kind: FailKind, message: string, url?: string): never => {
     throw new FetchFailure(kind, message, url);
   };
+  const ended = (address: string): void => {
+    if (cancelled) fail("cancelled", "cancelled", address);
+    if (timedOut) fail("timeout", "the run ended after a timeout", address);
+  };
+  /** The promise, or a `cancelled` failure as soon as the run is cancelled. */
+  const unlessCancelled = <T>(p: Promise<T>, address: string): Promise<T> =>
+    Promise.race([
+      p,
+      cancelSignal.then(() => {
+        throw new FetchFailure("cancelled", "cancelled", address);
+      }),
+    ]);
 
-  async function request(address: string, options: GetOptions): Promise<FetchResponse> {
-    if (cancelled) return stop("cancelled", "cancelled", address);
+  async function request(
+    pool: { max: number; used: number },
+    address: string,
+    options: GetOptions,
+  ): Promise<FetchResponse> {
+    ended(address);
     const url = checkAddress(address, config.hosts);
-    if (stats.requests >= limits.maxRequests) return stop("limit", "request limit", address);
+    if (stats.requests >= limits.maxRequests) return fail("limit", "request limit", address);
     if (options.product && stats.productPages >= limits.maxProductPages)
-      return stop("limit", "product page limit", address);
-    if (stats.bytes >= limits.maxBytes) return stop("limit", "byte budget spent", address);
+      return fail("limit", "product page limit", address);
+    if (pool.used >= pool.max) return fail("limit", "byte budget spent", address);
     const wait = (lastDone.get(url.hostname) ?? -Infinity) + limits.gapMs - clock.now();
-    if (wait > 0) await clock.sleep(wait);
-    if (cancelled) return stop("cancelled", "cancelled", address);
+    if (wait > 0) await unlessCancelled(clock.sleep(wait), address);
+    ended(address);
     stats.requests++;
     if (options.product) stats.productPages++;
     stats.urls.push(address);
     let res: FetchResponse;
     try {
-      res = await withTimeout(transport(address), limits.timeoutMs, address, clock);
+      res = await unlessCancelled(withTimeout(transport(address), limits.timeoutMs, address, clock), address);
     } catch (e) {
       lastDone.set(url.hostname, clock.now());
-      if (e instanceof FetchFailure) throw e;
+      if (e instanceof FetchFailure) {
+        // A request that is still running in the background must not be joined by another one to the same host.
+        if (e.kind === "timeout") timedOut = true;
+        throw e;
+      }
       throw new FetchFailure("offline", "request failed", address);
     }
     lastDone.set(url.hostname, clock.now());
     stats.bytes += res.bytes;
-    if (cancelled) return stop("cancelled", "cancelled", address);
+    pool.used += res.bytes;
+    ended(address);
     if (res.bytes > limits.maxResponseBytes) throw new FetchFailure("tooLarge", "response over the size cap", address);
     const failed = classifyResponse(res);
     if (failed) throw new FetchFailure(failed, `answer ${res.status}`, address);
     return res;
   }
 
-  const get: Get = (address, options = {}) => {
-    const run = queue.then(() => request(address, options));
-    queue = run.catch(() => undefined);
-    return run;
+  const getWith = (maxBytes: number): Get => {
+    const pool = { max: maxBytes, used: 0 };
+    return (address, options = {}) => {
+      const run = queue.then(() => request(pool, address, options));
+      queue = run.catch(() => undefined);
+      return run;
+    };
   };
   return {
-    get,
+    get: getWith(config.maxBytes),
+    budget: getWith,
     cancel: () => {
       cancelled = true;
+      cancelNow();
     },
     stats: () => ({ ...stats, urls: [...stats.urls] }),
   };

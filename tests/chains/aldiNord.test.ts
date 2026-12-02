@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { aldiNord, fetchAldiOffers, OFFERS_PATH, parseOffers, PREVIEW_PATH } from "../../src/chains/aldiNord";
+import {
+  aldiNord,
+  fetchAldiOffers,
+  OFFERS_PATH,
+  offerWeek,
+  parseOffers,
+  PREVIEW_PATH,
+} from "../../src/chains/aldiNord";
 import { FetchFailure } from "../../src/chains/types";
 import { fakeGet } from "./fakeGet";
 import { FOOD, nextPage, normalWeek, offersPage, WEEK, type FixtureProduct } from "./aldiNordFixtures";
@@ -39,7 +46,7 @@ describe("parseOffers", () => {
   });
 
   it("takes the days from the product's own promotion, else from its block", () => {
-    expect(read.products.find((p) => p.id === "104")).toMatchObject({ from: "2026-12-10", until: WEEK.end });
+    expect(read.products.find((p) => p.id === "104")).toMatchObject({ from: "2026-12-10", until: "2026-12-16" });
     expect(read.products.find((p) => p.id === "105")).toMatchObject({ from: WEEK.start, until: WEEK.end });
   });
 
@@ -169,6 +176,8 @@ describe("parseOffers with hostile content", () => {
   });
 });
 
+const TODAY = "2026-12-08";
+
 describe("fetchAldiOffers", () => {
   const week = normalWeek();
   const next = offersPage(FOOD.slice(0, 2), [
@@ -177,7 +186,7 @@ describe("fetchAldiOffers", () => {
 
   it("reads this week and the preview with two requests, in order", async () => {
     const { get, calls } = fakeGet({ [OFFERS_PATH]: week, [PREVIEW_PATH]: next });
-    const out = await fetchAldiOffers(get);
+    const out = await fetchAldiOffers(get, TODAY);
     expect(out.status).toBe("ok");
     expect(calls.map((c) => c.url)).toEqual([`${ORIGIN}${OFFERS_PATH}`, `${ORIGIN}${PREVIEW_PATH}`]);
     expect(out.urls).toEqual(calls.map((c) => c.url));
@@ -186,8 +195,54 @@ describe("fetchAldiOffers", () => {
     expect(out.week).toEqual({ from: "2026-12-07", until: "2026-12-12" });
   });
 
+  it("states the week of the categories, not the days of promotions that run into the next week", async () => {
+    // Product 104 runs Thursday to Wednesday (until 12-16), as promotions do on the real page.
+    const out = await fetchAldiOffers(fakeGet({ [OFFERS_PATH]: week }).get, TODAY);
+    expect(out.products.find((p) => p.id === "104")?.until).toBe("2026-12-16");
+    expect(out.week).toEqual({ from: "2026-12-07", until: "2026-12-12" });
+  });
+
+  it("falls back to Monday to Sunday around today when no category contains today", () => {
+    expect(offerWeek([], "2026-12-06")).toEqual({ from: "2026-11-30", until: "2026-12-06" });
+    expect(offerWeek([{ from: "2026-12-07", until: "2026-12-12" }], "2026-12-13")).toEqual({
+      from: "2026-12-07",
+      until: "2026-12-13",
+    });
+    expect(offerWeek([], "not a day")).toBeUndefined();
+  });
+
+  it("ignores permanent category ranges when it states the week", () => {
+    const page = offersPage(FOOD.slice(0, 1), [
+      { start: "2026-01-01", end: "2026-12-31", blocks: [{ title: "Immer da", ids: ["101"] }] },
+    ]);
+    expect(parseOffers(page, false)!.ranges).toEqual([]);
+  });
+
+  it("leaves out preview rows that repeat this week or start inside it, and ids stay unique", async () => {
+    const out = await fetchAldiOffers(fakeGet({ [OFFERS_PATH]: week, [PREVIEW_PATH]: week }).get, TODAY);
+    expect(out.status).toBe("ok");
+    expect(out.products.filter((p) => p.preview)).toEqual([]);
+    const ids = out.products.map((p) => p.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    // A preview that is a different week is kept even when it shares a product id with this week.
+    const later = offersPage(FOOD.slice(0, 2), [
+      { start: "2026-12-14", end: "2026-12-19", blocks: [{ title: "Haltbare Produkte", ids: ["101", "102"] }] },
+    ]);
+    const kept = await fetchAldiOffers(fakeGet({ [OFFERS_PATH]: week, [PREVIEW_PATH]: later }).get, TODAY);
+    expect(kept.products.filter((p) => p.preview).map((p) => p.id)).toEqual(["101-2026-12-14", "102-2026-12-14"]);
+    expect(new Set(kept.products.map((p) => p.id)).size).toBe(kept.products.length);
+  });
+
+  it("gives one row per id when a product lists the same promotion more than once", () => {
+    const page = offersPage(
+      [{ ...FOOD[0], repeatPromo: 3 }],
+      [{ start: WEEK.start, end: WEEK.end, blocks: [{ title: "Frische", ids: ["101"] }] }],
+    );
+    expect(parseOffers(page, false)!.products.map((p) => p.id)).toEqual(["101", "101-2026-12-07"]);
+  });
+
   it("treats a missing preview (404) as not published yet", async () => {
-    const out = await fetchAldiOffers(fakeGet({ [OFFERS_PATH]: week }).get);
+    const out = await fetchAldiOffers(fakeGet({ [OFFERS_PATH]: week }).get, TODAY);
     expect(out.status).toBe("ok");
     expect(out.products.every((p) => !p.preview)).toBe(true);
   });
@@ -195,10 +250,14 @@ describe("fetchAldiOffers", () => {
   it("keeps this week and says partial when the preview is refused or unreadable", async () => {
     const refused = await fetchAldiOffers(
       fakeGet({ [OFFERS_PATH]: week, [PREVIEW_PATH]: new FetchFailure("blocked", "403") }).get,
+      TODAY,
     );
     expect(refused.status).toBe("partial");
     expect(refused.products).toHaveLength(5);
-    const broken = await fetchAldiOffers(fakeGet({ [OFFERS_PATH]: week, [PREVIEW_PATH]: "<html>other</html>" }).get);
+    const broken = await fetchAldiOffers(
+      fakeGet({ [OFFERS_PATH]: week, [PREVIEW_PATH]: "<html>other</html>" }).get,
+      TODAY,
+    );
     expect(broken.status).toBe("partial");
     expect(broken.products).toHaveLength(5);
   });
@@ -210,20 +269,22 @@ describe("fetchAldiOffers", () => {
       ["timeout", "offline"],
       ["tooLarge", "changed"],
     ] as const) {
-      const out = await fetchAldiOffers(fakeGet({ [OFFERS_PATH]: new FetchFailure(kind, "x") }).get);
+      const out = await fetchAldiOffers(fakeGet({ [OFFERS_PATH]: new FetchFailure(kind, "x") }).get, TODAY);
       expect(out.status).toBe(status);
       expect(out.products).toEqual([]);
     }
   });
 
   it("says changed when the markers are missing, the page has no food or the prices are not plausible", async () => {
-    expect((await fetchAldiOffers(fakeGet({ [OFFERS_PATH]: "<html>new design</html>" }).get)).status).toBe("changed");
-    expect((await fetchAldiOffers(fakeGet({}).get)).status).toBe("changed");
+    expect((await fetchAldiOffers(fakeGet({ [OFFERS_PATH]: "<html>new design</html>" }).get, TODAY)).status).toBe(
+      "changed",
+    );
+    expect((await fetchAldiOffers(fakeGet({}).get, TODAY)).status).toBe("changed");
     const nonFood = offersPage(
       [{ id: "1", name: "Pullover-Probe", price: 9 }],
       [{ start: WEEK.start, end: WEEK.end, blocks: [{ title: "Damenmode", ids: ["1"] }] }],
     );
-    expect((await fetchAldiOffers(fakeGet({ [OFFERS_PATH]: nonFood }).get)).status).toBe("changed");
+    expect((await fetchAldiOffers(fakeGet({ [OFFERS_PATH]: nonFood }).get, TODAY)).status).toBe("changed");
     const bad: FixtureProduct[] = Array.from({ length: 10 }, (_, i) => ({
       id: String(i),
       name: `P${i}`,
@@ -232,7 +293,7 @@ describe("fetchAldiOffers", () => {
     const page = offersPage(bad, [
       { start: WEEK.start, end: WEEK.end, blocks: [{ title: "Getränke", ids: bad.map((p) => p.id) }] },
     ]);
-    const out = await fetchAldiOffers(fakeGet({ [OFFERS_PATH]: page }).get);
+    const out = await fetchAldiOffers(fakeGet({ [OFFERS_PATH]: page }).get, TODAY);
     expect(out.status).toBe("changed");
     expect(out.note).toMatch(/not plausible/);
   });
@@ -245,7 +306,7 @@ describe("fetchAldiOffers", () => {
 
   it("only asks for the two offer pages", async () => {
     const { get, calls } = fakeGet({ [OFFERS_PATH]: week, [PREVIEW_PATH]: week });
-    await fetchAldiOffers(get);
+    await fetchAldiOffers(get, TODAY);
     expect(
       calls.every((c) => [OFFERS_PATH, PREVIEW_PATH].includes(c.url.replace(ORIGIN, "")) && c.url.startsWith(ORIGIN)),
     ).toBe(true);

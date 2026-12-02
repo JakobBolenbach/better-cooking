@@ -1,5 +1,7 @@
 // Helpers every chain parser needs for text from a retailer's page (untrusted, issue #238, ADR 0012 "Errors"): plain text with a cap,
-// plausible prices, ISO days, and cutting embedded JSON out of an HTML page. Pure, no Obsidian, no network. Tests: tests/chains/common.test.ts.
+// plausible prices, ISO days, and reading embedded JSON of an HTML page (re-exported). Pure, no Obsidian, no network. Tests: tests/chains/common.test.ts.
+
+import { isObject } from "../schemaorg";
 
 export const MAX_TITLE = 120;
 export const MAX_BRAND = 60;
@@ -57,47 +59,13 @@ export function isoDay(value: unknown): string | undefined {
   return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3] ? value : undefined;
 }
 
-/** The first `<script id="..."...>` block with this id, as text; null if there is none. Linear, no backtracking on page size. */
-export function scriptById(html: string, id: string): string | null {
-  const open = html.indexOf(`id="${id}"`);
-  if (open < 0) return null;
-  const start = html.indexOf(">", open);
-  if (start < 0) return null;
-  const end = html.indexOf("</script>", start);
-  return end < 0 ? null : html.slice(start + 1, end);
-}
+// One implementation of the page-data helpers for the whole plugin: JSON in a script tag and JSON-LD blocks (src/socialText.ts,
+// src/schemaorg.ts), and the record check, re-exported under the names the chain parsers use.
+export { jsonLdBlocks as ldJsonBlocks } from "../schemaorg";
+export { scriptJson } from "../socialText";
 
-/** JSON.parse that returns undefined instead of throwing. */
-export function parseJson(text: string | null | undefined): unknown {
-  if (!text) return undefined;
-  try {
-    return JSON.parse(text) as unknown;
-  } catch {
-    return undefined;
-  }
-}
-
-/** The JSON of every `<script type="application/ld+json">` block of a page that parses, in page order. */
-export function ldJsonBlocks(html: string): unknown[] {
-  const out: unknown[] = [];
-  const marker = "application/ld+json";
-  let at = 0;
-  for (;;) {
-    const tag = html.indexOf(marker, at);
-    if (tag < 0) break;
-    const start = html.indexOf(">", tag);
-    const end = start < 0 ? -1 : html.indexOf("</script>", start);
-    if (end < 0) break;
-    const json = parseJson(html.slice(start + 1, end));
-    if (json !== undefined) out.push(json);
-    at = end + 9;
-  }
-  return out;
-}
-
-/** An object's field as a record, or undefined (for walking parsed JSON without casts). */
-export const asRecord = (v: unknown): Record<string, unknown> | undefined =>
-  v !== null && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : undefined;
+/** The value as a record, or undefined (for walking parsed JSON without casts). */
+export const asRecord = (v: unknown): Record<string, unknown> | undefined => (isObject(v) ? v : undefined);
 
 /** The epoch seconds as an ISO day in Europe/Berlin, or undefined. */
 export function berlinDay(epochSeconds: unknown): string | undefined {

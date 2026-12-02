@@ -100,6 +100,11 @@ export type ChainStatus =
 
 export interface ChainOutcome {
   status: ChainStatus;
+  /**
+   * The rows to write. One rule for every chain and for the caller (PR 6): `products`, `misses` and `pages` are filled only for `ok` and
+   * `partial` (a limit or a cancel; `partial` rows are valid, the missing part is in `note`). `blocked`, `changed`, `offline` and `error`
+   * carry no rows, even if some were read before: nothing is written for them (ADR "Errors"). `failedOutcome` returns them empty.
+   */
   products: FetchedProduct[];
   /** Addresses read, in order (for the prices note's `sources`). */
   urls: string[];
@@ -109,6 +114,11 @@ export interface ChainOutcome {
   week?: { from: string; until: string };
   /** Regular prices: keys of the `WantedItem`s for which no product was found (remembered as misses for 30 days). */
   misses?: string[];
+  /**
+   * Regular prices: item key to the product page of a product that fits the item but showed an offer price today, so it gave no
+   * `regular` row; the caller may remember the page so that the next fetch reads it without a search.
+   */
+  pages?: Record<string, string>;
   /** How many response bytes were read, as `get` counted them (the byte budget). */
   bytes?: number;
 }
@@ -128,7 +138,11 @@ export interface GetOptions {
   product?: boolean;
 }
 
-/** The only way a chain reaches the network (see the head of this file). */
+/**
+ * The only way a chain reaches the network (see the head of this file). The caller makes one guarded fetch (`createPriceGet`) per chain
+ * and run and gives the chain its `get` (offers) and `budget(bytes)` (regular prices): the pause per host, the request limit of 100 and the
+ * end after a timeout then hold for the chain as a whole.
+ */
 export type Get = (url: string, options?: GetOptions) => Promise<FetchResponse>;
 
 /** Why `get` did not return an answer. */

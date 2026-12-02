@@ -14,6 +14,8 @@ export interface FixtureProduct {
   until?: string;
   /** No promotionPrices: the days come from the block. */
   noPromo?: boolean;
+  /** The same promotion this many times in `promotionPrices` (default 1). */
+  repeatPromo?: number;
 }
 
 export interface FixtureBlock {
@@ -61,9 +63,13 @@ function algoliaProduct(p: FixtureProduct, week: { from: string; until: string }
     ...(p.noPromo
       ? {}
       : {
-          promotionPrices: [
-            { ...current, validFromLocalDate: from, validUntilLocalDate: until, validFrom: 3, validUntil: 4 },
-          ],
+          promotionPrices: Array.from({ length: p.repeatPromo ?? 1 }, () => ({
+            ...current,
+            validFromLocalDate: from,
+            validUntilLocalDate: until,
+            validFrom: 3,
+            validUntil: 4,
+          })),
         }),
     categoryIDs: ["Angebote"],
   };
@@ -110,7 +116,7 @@ export const FOOD: FixtureProduct[] = [
     deposit: 0.25,
     base: { value: 1.32, scale: "Liter" },
   },
-  { id: "104", name: "Wochenend-Kekse", unit: "300-g-Packung", price: 1.49, from: "2026-12-10", until: WEEK.end },
+  { id: "104", name: "Wochenend-Kekse", unit: "300-g-Packung", price: 1.49, from: "2026-12-10", until: "2026-12-16" },
   { id: "105", name: "Block-Tage-Joghurt", unit: "150-g-Becher", price: 0.35, noPromo: true },
 ];
 export const NON_FOOD: FixtureProduct[] = [
