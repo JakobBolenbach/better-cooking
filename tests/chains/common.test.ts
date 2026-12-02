@@ -88,4 +88,46 @@ describe("isNonFoodBlock", () => {
     ])
       expect(isNonFoodBlock(name)).toBe(false);
   });
+
+  it("sorts the real block titles of both Aldi Nord offer pages (02.12.2026), including Weihnachtsdeko and Kleine Geschenke", () => {
+    const nonFood = [
+      "Basteln",
+      "Damenmode",
+      "Feuerwerk",
+      "Haushalt",
+      "Herrenmode",
+      "Kindermode",
+      "Kosmetik",
+      "Küche",
+      "Pflanzen",
+      "Schlafzimmer",
+      "Spielzeug",
+      "Weihnachtsdeko",
+      "Wohnen",
+      "Alltagshelfer",
+      "Arbeitsmode",
+      "Haustierbedarf",
+      "Heimwerken",
+      "KfZ-Pflege",
+      "Kleine Geschenke",
+      "Multimedia",
+      "Wildtierfutter",
+    ];
+    const food = [
+      "Aktion Mo. 30.11.",
+      "Frische-Aktion: Fleisch, Fisch",
+      "Frische-Aktion: Obst",
+      "Gekühlte",
+      "Getränke",
+      "Gourmet-Aktion",
+      "Haltbare Produkte",
+      "Nikolaus-Aktion",
+      "Snacks",
+      "Wochen-Aktion",
+      "Wochenend-Angebote",
+      "XXL-Aktion",
+    ];
+    for (const name of nonFood) expect(isNonFoodBlock(name), name).toBe(true);
+    for (const name of food) expect(isNonFoodBlock(name), name).toBe(false);
+  });
 });

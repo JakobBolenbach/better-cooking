@@ -234,7 +234,7 @@ describe("fetchAldiRegular", () => {
     const { get } = fakeGet({ [SITEMAP_PATH]: SITE, "/produkt/butter-21.html": page("21", "Paprika rot", 3.33) });
     const out = await fetchAldiRegular([item("Butter")], get, TODAY);
     expect(out.products).toEqual([]);
-    expect(out.misses).toEqual(["butter"]);
+    expect(out.misses).toEqual([]); // nothing in the run fit: possible parser drift, so no 30-day miss
   });
 
   it("takes no price of a product that is on offer today, and says so without calling it a miss", async () => {
