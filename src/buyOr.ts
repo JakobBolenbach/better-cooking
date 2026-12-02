@@ -4,7 +4,7 @@
 import { ingredientKeyUncached } from "./ingredientKey";
 import { KIND_WORDS } from "./productMatchWords";
 import { inflectionOf, lettersOf, tail } from "./ingredientWords";
-import { isWater } from "./water";
+import { isWater, isWaterAdjective } from "./water";
 
 const SEPARATOR = /\s(?:oder|or)\s/iu;
 
@@ -129,24 +129,14 @@ const ENGLISH_NOUNS = new Set(
   ),
 );
 
-/** English words that only describe a water ("hot or cold water"); any other English word beside a water is a name ("coffee or water"). */
-const WATER_ADJECTIVES = new Set(
-  "hot,cold,boiling,lukewarm,warm,filtered,tap,sparkling,still,ice,iced,cool,room-temperature".split(","),
-);
-
 /**
- * Is the side beside a water only an adjective of that water ("heißes", "hot")? The adjective is recognised, not the noun. A German
- * one is a single word in lower case in the form of the neuter "Wasser" ("heißes", "kaltes", "sprudelndes": ends in "es"; nouns are
- * capitalised, so "Rum" is a name), or a bare stem the plugin knows as a water word ("heiß", "kalt"). An English one only if it is in
- * WATER_ADJECTIVES. Everything else ("lemon juice", "coffee", "Rum", "frische Brühe") is a name and replaces the water.
+ * Is the side beside a water only an adjective of that water ("heißes", "hot")? The adjective is recognised, not the noun: one
+ * word that `isWaterAdjective` (src/water.ts) knows. Everything else ("lemon juice", "coffee", "Rum", "frische Brühe") is a name and
+ * replaces the water.
  */
-function isWaterAdjective(side: string): boolean {
+function isWaterSide(side: string): boolean {
   const words = wordsOf(side);
-  if (words.length !== 1) return false;
-  const word = words[0];
-  const lower = word.toLowerCase();
-  if (WATER_ADJECTIVES.has(lower)) return true;
-  return /^\p{Ll}/u.test(word) && (/.es$/iu.test(word) || isWater(`${word} Wasser`));
+  return words.length === 1 && isWaterAdjective(words[0]);
 }
 
 /** The compound head the word ends in ("Rinderhack" → "hack"), if it is a known one with something in front of it. */
@@ -189,7 +179,7 @@ function splitRaw(text: string): string[] {
     if (isWater(left)) continue;
     if (!hyphen && !wateryAdjective && isWater(right)) {
       // A name replaces the water; a bare adjective ("heißes oder Wasser") belongs to the water.
-      if (!isWaterAdjective(left)) out[0] = left;
+      if (!isWaterSide(left)) out[0] = left;
       continue;
     }
     if (hyphen) {

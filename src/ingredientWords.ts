@@ -195,11 +195,20 @@ export const BASIC_NAMES = [
   ...WATER_NAMES,
 ];
 
-/** Words that may stand with a basic ("schwarzer Pfeffer", "lauwarmes Wasser", "tap water"). */
+/** German temperature and state words of a water, as stems ("heiß" for "heißes", "heißer", "heiße Wasser"). */
+export const WATER_ADJECTIVES_DE = ["lauwarm", "warm", "kalt", "heiß", "kochend", "eiskalt", "gefiltert", "abgekocht"];
+
+/** English words that only describe a water ("hot or cold water", "ice water"); every other English word beside a water is a name. */
+export const WATER_ADJECTIVES_EN = [
+  ...["hot", "cold", "boiling", "lukewarm", "warm", "filtered", "tap", "ice", "iced", "cool", "room-temperature"],
+];
+
+/** Words that may stand with a basic ("schwarzer Pfeffer", "lauwarmes Wasser", "tap water", "ice water"). */
 export const BASIC_WITH = [
-  ...["schwarz", "weiß", "frisch", "gemahlen", "grob", "fein", "lauwarm", "warm", "kalt", "heiß", "extra", "vergine"],
-  ...["nativ", "black", "white", "ground", "freshly", "fresh", "coarse", "fine", "lukewarm", "cold", "hot", "virgin"],
-  ...["kochend", "eiskalt", "gefiltert", "boiling", "filtered", "tap"],
+  ...["schwarz", "weiß", "frisch", "gemahlen", "grob", "fein", "extra", "vergine", "nativ"],
+  ...["black", "white", "ground", "freshly", "fresh", "coarse", "fine", "virgin"],
+  ...WATER_ADJECTIVES_DE,
+  ...WATER_ADJECTIVES_EN,
 ];
 
 /** Words that appear in almost every step and do not mean an ingredient. */
