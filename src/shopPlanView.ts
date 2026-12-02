@@ -4,6 +4,7 @@
 
 import { language } from "./i18n";
 import { amountKind, type PlanInput } from "./shopPlanItems";
+import { choiceId } from "./productChoices";
 import { parseAmount } from "./shopAmount";
 import type { PlanLine, ShopHint, ShopItem, ShopPlan, ShopResult } from "./shopPlan";
 import { priceUsable, resolveSettings, usablePrices, type PriceRow, type ShopSettings } from "./shopPrices";
@@ -29,6 +30,14 @@ export interface LineView {
   estimatedAll?: number;
   /** The price is the one of a general item in the price book ("Mehl" for "Weizenmehl"). */
   label?: string;
+  /** The retailer's product the line priced (a fetched price). */
+  product?: string;
+  /** The price is a struck-through "statt" price: shown as "earlier price". */
+  earlier?: boolean;
+  /** Deposit on top of the price (EUR). */
+  deposit?: number;
+  /** What a click on "Not this product" and "Always this one" writes (src/productChoices.ts); `always`: the user chose it already. */
+  choice?: { item: string; store: string; product: string; always: boolean };
   from?: string;
   until?: string;
   offer: boolean;
@@ -41,6 +50,8 @@ export interface LineView {
 }
 export interface StoreView {
   name: string;
+  /** For how many of the list's items the store has a usable price; only when fetched prices are in use ("prices known for 12 of 30 items"). */
+  known?: { known: number; of: number };
   lines: LineView[];
   sum: number;
   nothingToBuy: boolean;
@@ -84,6 +95,9 @@ export interface PlanView {
   leftOut: string[];
   noPrices: string[];
   invalidToday: boolean;
+  /** Stores whose fetched-prices note is damaged (ignored until the next fetch), and stores whose offers are from a past week. */
+  damaged: string[];
+  offersOld: string[];
 }
 
 /** What the view needs besides the result: today and the settings the plan was made with. */
@@ -95,7 +109,14 @@ export interface ViewRequest {
 const amountOf = (it: { amount?: number; unit?: string }): string =>
   it.amount === undefined ? "" : amountText(it.amount, it.unit, language());
 
-function lineView(l: PlanLine): LineView {
+/** The click targets of a line that names a fetched product. */
+function choiceFor(l: PlanLine, product: string, store: string, input: PlanInput): NonNullable<LineView["choice"]> {
+  const id = choiceId({ item: l.name, store, product });
+  const always = input.choices.some((c) => c.choice === "yes" && choiceId(c) === id);
+  return { item: l.name, store, product, always };
+}
+
+function lineView(l: PlanLine, store: string, input: PlanInput): LineView {
   // A pack of one piece ("per piece", "1 Stück") is no pack to show: the amount says it.
   const pack = l.pack ? parseAmount(l.pack) : null;
   const packs =
@@ -118,6 +139,9 @@ function lineView(l: PlanLine): LineView {
           ? { estimated: amountText(l.estimated, "g", language()) }
           : {}),
     ...(l.label ? { label: l.label } : {}),
+    ...(l.product ? { product: l.product, choice: choiceFor(l, l.product, store, input) } : {}),
+    ...(l.earlier ? { earlier: true } : {}),
+    ...(l.deposit !== undefined ? { deposit: l.deposit } : {}),
     ...(l.from ? { from: l.from } : {}),
     ...(l.until ? { until: l.until } : {}),
     offer: l.offer,
@@ -194,6 +218,17 @@ function ownExpired(l: PlanLine, storeId: string, input: PlanInput, today: strin
   return own.length > 0 && own.every((r) => !priceUsable(r, today)) ? { ownExpired: true } : {};
 }
 
+/** Names of the stores whose fetched-prices note is in the given state. */
+const storesWith = (input: PlanInput, test: (f: PlanInput["fetched"][string]) => boolean): string[] =>
+  input.stores.filter((st) => input.fetched[st.id] && test(input.fetched[st.id])).map((st) => st.name);
+
+/** For how many items a store has a usable price today (only when some store has a fetched-prices note). */
+function known(id: string, input: PlanInput, today: string, s: ShopSettings): { known?: StoreView["known"] } {
+  if (Object.keys(input.fetched).length === 0) return {};
+  const n = input.items.filter((it) => usablePrices(it, input.prices, s, today).has(id)).length;
+  return { known: { known: n, of: input.items.length } };
+}
+
 /** The empty state, or null when there is something to plan. */
 export function planEmpty(input: PlanInput): PlanEmpty | null {
   if (input.stores.length === 0) return "noStores";
@@ -213,7 +248,8 @@ export function planView(result: ShopResult, input: PlanInput, req: ViewRequest)
   return {
     stores: plan.stores.map((st) => ({
       name: st.name,
-      lines: st.items.map((l) => ({ ...lineView(l), ...ownExpired(l, st.id, input, req.today) })),
+      ...known(st.id, input, req.today, s),
+      lines: st.items.map((l) => ({ ...lineView(l, st.name, input), ...ownExpired(l, st.id, input, req.today) })),
       sum: st.sum,
       nothingToBuy: st.nothingToBuy,
     })),
@@ -231,5 +267,7 @@ export function planView(result: ShopResult, input: PlanInput, req: ViewRequest)
     leftOut: result.leftOut,
     noPrices: result.noPrices,
     invalidToday: result.warnings.some((w) => w.kind === "invalidToday"),
+    damaged: storesWith(input, (f) => f.state === "damaged"),
+    offersOld: storesWith(input, (f) => f.state === "ok" && f.offersOld),
   };
 }

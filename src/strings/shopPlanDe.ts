@@ -71,4 +71,12 @@ export const shopPlanDe = {
   shopPlanKindLoose: "nur lose, je kg oder l",
   shopPlanFixPack: "Trag einen Preis für die Packung ein.",
   shopPlanOwnExpired: "eigener Preis heute nicht gültig",
+  shopPlanEarlier: "früherer Preis",
+  shopPlanDeposit: "+ {sum} Pfand",
+  shopPlanNotThis: "Nicht dieses Produkt",
+  shopPlanAlways: "Immer dieses",
+  shopPlanAlwaysSet: "Immer dieses (deine Wahl, zum Aufheben tippen)",
+  shopPlanKnown: "Preise bekannt für {known} von {total} Artikeln",
+  shopPlanDamaged: "Die Preise für {stores} sind beschädigt, bitte neu holen.",
+  shopPlanOffersOld: "Die Angebote für {stores} sind aus einer vergangenen Woche.",
 };

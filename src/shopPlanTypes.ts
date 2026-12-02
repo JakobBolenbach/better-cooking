@@ -39,6 +39,12 @@ export interface PlanLine {
   price: number;
   brand?: string;
   label?: string;
+  /** The retailer's product this line priced (a fetched price). */
+  product?: string;
+  /** The price is a struck-through "statt" price kept as a regular price. */
+  earlier?: boolean;
+  /** Deposit on top of the price (shown, never compared). */
+  deposit?: number;
   appOnly?: boolean;
   source?: PriceSource;
   /** Day the price was seen. */

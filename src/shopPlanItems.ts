@@ -3,7 +3,9 @@
 // specific list item, and one call that plans from the texts of the two notes. Pure, no Obsidian. Tested in tests/shopPlanItems.test.ts.
 
 import { atHomeFrom } from "./cookFromHome";
+import { fetchedRows, type StoreFetch } from "./fetchedRows";
 import { estimatedGrams } from "./pieceWeights";
+import { parseProductChoices, type ProductChoice } from "./productChoices";
 import { isContainer, sizeOf, splitWithSize } from "./containerSize";
 import { ingredientKey } from "./ingredientKey";
 import type { Settings } from "./settings";
@@ -112,6 +114,19 @@ export interface PlanInput {
   items: ShopItem[];
   stores: ShopStore[];
   prices: PriceRow[];
+  /** The product choices of the Stores note (src/productChoices.ts), for the lines that name a fetched product. */
+  choices: ProductChoice[];
+  /** Per store id with a fetched-prices note: readable or damaged (src/fetchedRows.ts). Empty without any such note. */
+  fetched: Record<string, StoreFetch>;
+}
+
+/** The fetched-prices notes of the stores as the page has them; none: the plan is the one of the price book alone. */
+export interface FetchedNotes {
+  /** Text of the prices note per store id. */
+  catalogs: Record<string, string | undefined>;
+  today: string;
+  /** The plan's setting "app prices"; default true. */
+  includeAppOnly?: boolean;
 }
 
 /**
@@ -134,13 +149,40 @@ function generalPrices(items: ShopItem[], named: { name: string; row: PriceRow }
   return out;
 }
 
-/** What the planner takes from the two notes ("" for a missing note). */
-export function planInput(listText: string, storesText: string): PlanInput {
+/**
+ * What the planner takes from the two notes ("" for a missing note) and, when given, the fetched-prices notes of the stores: their rows
+ * join the price book's (one pool), and a hand-written regular price that a newer fetched one supersedes is left out, also as a general
+ * item's fallback (src/fetchedRows.ts). Without a prices note the result is the one of the price book alone.
+ */
+export function planInput(listText: string, storesText: string, notes?: FetchedNotes): PlanInput {
   const note = parseStoresNote(storesText);
   const { stores, prices } = plannerData(note);
   const items = shopItemsFromList(listText);
-  const named = note.prices.flatMap((e) => (e.row ? [{ name: e.fields.item.trim(), row: e.row }] : []));
-  return { items, stores, prices: [...prices, ...generalPrices(items, named)] };
+  const choices = parseProductChoices(storesText);
+  const has = !!notes && Object.values(notes.catalogs).some((t) => t?.trim());
+  const found = has
+    ? fetchedRows({
+        items,
+        stores,
+        catalogs: notes.catalogs,
+        choices,
+        hand: prices,
+        today: notes.today,
+        includeAppOnly: notes.includeAppOnly,
+      })
+    : undefined;
+  const gone = found?.superseded ?? new Set<PriceRow>();
+  const named = note.prices.flatMap((e) =>
+    e.row && !gone.has(e.row) ? [{ name: e.fields.item.trim(), row: e.row }] : [],
+  );
+  const own = prices.filter((r) => !gone.has(r));
+  return {
+    items,
+    stores,
+    prices: [...own, ...(found?.rows ?? []), ...generalPrices(items, named)],
+    choices,
+    fetched: found?.stores ?? {},
+  };
 }
 
 /** The plan for a request; `chosen` are the store ids of the mode "chosen". */

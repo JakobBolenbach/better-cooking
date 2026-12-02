@@ -37,6 +37,8 @@ function lineFacts(l: LineView): string {
     l.estimatedAll ? tr("shopPlanEstimatedAll", { n: l.estimatedAll }) : "",
     l.estimatedPieces ? tr("shopPlanEstimatedPieces", { n: l.estimatedPieces }) : "",
     l.brand,
+    l.earlier ? tr("shopPlanEarlier") : "",
+    l.deposit ? tr("shopPlanDeposit", { sum: money(l.deposit) }) : "",
     l.label ? tr("shopPlanFor", { item: l.label }) : "",
     l.ownExpired ? tr("shopPlanOwnExpired") : "",
     offer,
@@ -47,10 +49,35 @@ function lineFacts(l: LineView): string {
     .join(" · ");
 }
 
-function StoreSection({ store }: { store: StoreView }) {
+/** What a click on a line's product actions asks for: the choice of the line, and "no", "yes" or taking back a "yes". */
+export type OnChoice = (choice: NonNullable<LineView["choice"]>, what: "no" | "yes" | "undo") => void;
+
+/** "Not this product" and "Always this one" of a line that names a fetched product (written to the Stores note, src/productChoices.ts). */
+function ChoiceActions({ choice, onChoice }: { choice: NonNullable<LineView["choice"]>; onChoice: OnChoice }) {
+  return (
+    <span class="rz-sp-wahlzeile">
+      <button type="button" class="rz-knopf rz-knopf-klein" onClick={() => onChoice(choice, "no")}>
+        {tr("shopPlanNotThis")}
+      </button>
+      <button
+        type="button"
+        class="rz-knopf rz-knopf-klein"
+        aria-pressed={choice.always}
+        onClick={() => onChoice(choice, choice.always ? "undo" : "yes")}
+      >
+        {choice.always ? tr("shopPlanAlwaysSet") : tr("shopPlanAlways")}
+      </button>
+    </span>
+  );
+}
+
+function StoreSection({ store, onChoice }: { store: StoreView; onChoice?: OnChoice }) {
   return (
     <section class="rz-sp-laden">
       <h2 class="rz-sp-kopf">{tr("shopPlanBuyAt", { store: store.name })}</h2>
+      {store.known && (
+        <p class="rz-leise rz-sp-bekannt">{tr("shopPlanKnown", { known: store.known.known, total: store.known.of })}</p>
+      )}
       {store.nothingToBuy ? (
         <p class="rz-leise">{tr("shopPlanNothingHere")}</p>
       ) : (
@@ -59,7 +86,9 @@ function StoreSection({ store }: { store: StoreView }) {
             <li key={i} class="rz-sp-zeile">
               <span class="rz-sp-text">
                 <span class="rz-sp-name">{l.title}</span>
+                {l.product && <span class="rz-sp-produkt">{l.product}</span>}
                 {lineFacts(l) && <span class="rz-leise rz-sp-fakten">{lineFacts(l)}</span>}
+                {l.choice && onChoice && <ChoiceActions choice={l.choice} onChoice={onChoice} />}
               </span>
               <span class={l.old ? "rz-sp-preis rz-sp-alt" : "rz-sp-preis"}>{money(l.price)}</span>
             </li>
@@ -71,11 +100,11 @@ function StoreSection({ store }: { store: StoreView }) {
   );
 }
 
-export function StoreSections({ stores }: { stores: StoreView[] }) {
+export function StoreSections({ stores, onChoice }: { stores: StoreView[]; onChoice?: OnChoice }) {
   return (
     <>
       {stores.map((s) => (
-        <StoreSection key={s.name} store={s} />
+        <StoreSection key={s.name} store={s} onChoice={onChoice} />
       ))}
     </>
   );
@@ -177,6 +206,8 @@ export function Notes({ view, mode }: { view: PlanView; mode: PlanMode }) {
     view.leftOut.length ? tr("shopPlanLeftOut", { n: MAX_STORES, stores: view.leftOut.join(", ") }) : "",
     view.noPrices.length ? tr("shopPlanNoPrices", { stores: view.noPrices.join(", ") }) : "",
     view.invalidToday ? tr("shopPlanBadToday") : "",
+    view.damaged.length ? tr("shopPlanDamaged", { stores: view.damaged.join(", ") }) : "",
+    view.offersOld.length ? tr("shopPlanOffersOld", { stores: view.offersOld.join(", ") }) : "",
   ].filter(Boolean);
   if (lines.length === 0) return null;
   return (

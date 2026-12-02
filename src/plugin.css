@@ -4330,6 +4330,20 @@ settings:
 .rz-sp-fakten {
   font-size: 13px;
 }
+.rz-sp-produkt {
+  font-size: 14px;
+  color: var(--k-tinte);
+}
+.rz-sp-bekannt {
+  margin: 0 0 6px;
+  font-size: 13px;
+}
+.rz-sp-wahlzeile {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
 .rz-sp-preis {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;

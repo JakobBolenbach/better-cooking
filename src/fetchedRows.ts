@@ -1,0 +1,205 @@
+// From the fetched-prices notes to the planner's price rows (issue #238, ADR 0012 "Amended 01.12.2026: fetched prices", Matching and
+// Amounts and prices): every store's catalog (src/priceCatalog.ts) is matched against the items of the shopping list (src/productMatch.ts),
+// the product choices of the user are applied (src/productChoices.ts: a `no` product is dropped, a `yes` product is the only candidate
+// while the store has it), and each candidate becomes a `PriceRow` that names its product. One pool: offers and regular prices are rows
+// like any other, the planner takes the cheapest usable one.
+//
+// Rules of this module (the numbers are the ADR's initial values, TOP_PER_STORE and MIN_SCORE live in src/productMatch.ts):
+// - Only rows that are usable today are matched (an offer within From..Until, an app price only when the setting allows it), so an expired
+//   offer never uses up a place among the candidates.
+// - A "statt" price (Kind `earlier`) is a regular row marked `earlier`. It never supersedes anything, and it counts only for a store and item
+//   that has no hand-written regular price and no `regular` row among the candidates. A UVP is never in the note.
+// - A fetched `regular` row supersedes a hand-written regular price of the same store and list item key when it is newer than the hand
+//   row's Seen (the same day: the hand price wins; a hand row without Seen is never superseded). A hand price with a brand is superseded
+//   only by a fetched row of that brand. Only a candidate that passed the matching and the choices can supersede, so a product the user
+//   rejected never takes a hand price away. Offers are never superseded.
+// - A note that cannot be read is treated as missing for the plan (`damaged`), a note of another kind is ignored.
+// - A row without a readable amount is a price per pack of one ("1"): it fits an item without amount, never a weight.
+// Pure, no Obsidian, no network, no clock (today is passed in). Tested in tests/fetchedRows.test.ts.
+
+import { isCatalogText, parseCatalog, type OfferRow, type PriceCatalog, type RegularRow } from "./priceCatalog";
+import { applyChoices, type ProductChoice } from "./productChoices";
+import {
+  TOP_PER_STORE,
+  matchPrepared,
+  prepareCatalog,
+  prepareItem,
+  type CatalogEntry,
+  type MatchProduct,
+} from "./productMatch";
+import { parseAmount } from "./shopAmount";
+import type { ShopItem } from "./shopPlanTypes";
+import { isOffer, isoDay, priceUsable, sameBrand, type PriceRow } from "./shopPrices";
+import { baseUnit } from "./units";
+
+/** What the plan knows of a store's prices note: readable, or damaged (it is ignored until the next fetch rewrites it). */
+export interface StoreFetch {
+  state: "ok" | "damaged";
+  /** Every offer in the note is from a week that has passed (and no preview week covers today). */
+  offersOld: boolean;
+}
+
+export interface FetchedInput {
+  items: ShopItem[];
+  stores: { id: string; name: string }[];
+  /** The text of the prices note per store id; no entry, or undefined: the store has no note. */
+  catalogs: Record<string, string | undefined>;
+  choices: readonly ProductChoice[];
+  /** The rows of the price book in the Stores note (no general-item copies). */
+  hand: readonly PriceRow[];
+  today: string;
+  /** The plan's setting; an app-only price is left out when false. Default true. */
+  includeAppOnly?: boolean;
+}
+
+export interface FetchedResult {
+  rows: PriceRow[];
+  /** The hand rows (the very objects of `hand`) that a fetched regular price supersedes. */
+  superseded: Set<PriceRow>;
+  /** Per store id that has a note the plan reads or knows to be damaged. */
+  stores: Record<string, StoreFetch>;
+}
+
+/** A product of a catalog: what the matcher reads, and the price rows it gives (an offer with an app price gives two). */
+interface Entry extends MatchProduct {
+  kind: "offer" | "regular" | "earlier";
+  rows: PriceRow[];
+  /** What it costs per base unit (per piece without a unit), to order products of the same score cheapest first. */
+  cost: number;
+}
+
+/** The day a note was fetched ("2026-12-01T18:04" gives "2026-12-01"). */
+const fetchDay = (c: PriceCatalog): string | undefined => c.header.fetched?.slice(0, 10);
+
+function unitCost(price: number, amount: string): number {
+  const pack = parseAmount(amount);
+  if (!pack) return price;
+  const [, factor] = baseUnit(pack.unit);
+  return price / (pack.size * (pack.unit ? factor : 1));
+}
+
+function offerEntry(o: OfferRow, store: string, day: string | undefined): Entry {
+  const amount = o.amount || "1";
+  const row = (price: number, appOnly: boolean): PriceRow => ({
+    item: "",
+    store,
+    price,
+    amount,
+    ...(o.brand ? { brand: o.brand } : {}),
+    from: o.from,
+    until: o.until,
+    ...(day ? { seen: day } : {}),
+    source: "retailer page",
+    product: o.product,
+    ...(o.deposit !== undefined ? { deposit: o.deposit } : {}),
+    ...(appOnly ? { appOnly: true } : {}),
+  });
+  const rows: PriceRow[] = [];
+  if (o.price !== undefined) rows.push(row(o.price, false));
+  if (o.appPrice !== undefined && (o.price === undefined || o.appPrice < o.price)) rows.push(row(o.appPrice, true));
+  return {
+    title: o.product,
+    brand: o.brand,
+    amount: o.amount || undefined,
+    kind: "offer",
+    rows,
+    cost: Math.min(...rows.map((r) => unitCost(r.price, amount))),
+  };
+}
+
+function regularEntry(r: RegularRow, store: string): Entry {
+  const amount = r.amount || "1";
+  return {
+    title: r.product,
+    brand: r.brand,
+    amount: r.amount || undefined,
+    kind: r.kind,
+    rows: [
+      {
+        item: "",
+        store,
+        price: r.price,
+        amount,
+        ...(r.brand ? { brand: r.brand } : {}),
+        seen: r.seen,
+        source: "retailer page",
+        product: r.product,
+        ...(r.kind === "earlier" ? { earlier: true } : {}),
+        ...(r.deposit !== undefined ? { deposit: r.deposit } : {}),
+      },
+    ],
+    cost: unitCost(r.price, amount),
+  };
+}
+
+/** The products of a catalog that can be priced today: offers inside their days, app prices only when allowed. */
+function usableEntries(c: PriceCatalog, store: string, today: string, includeAppOnly: boolean): Entry[] {
+  const day = fetchDay(c);
+  const entries = [...c.offers.map((o) => offerEntry(o, store, day)), ...c.regular.map((r) => regularEntry(r, store))];
+  return entries
+    .map((e) => ({ ...e, rows: e.rows.filter((r) => priceUsable(r, today) && (includeAppOnly || !r.appOnly)) }))
+    .filter((e) => e.rows.length > 0);
+}
+
+/** The state of a note for the plan: readable, damaged (our note, but it breaks an invariant), or nothing the plan reads. */
+export function readCatalog(text: string | undefined, today: string): { catalog?: PriceCatalog; state?: StoreFetch } {
+  if (!text?.trim()) return {};
+  const read = parseCatalog(text);
+  if (!read.ok) return isCatalogText(text) ? { state: { state: "damaged", offersOld: false } } : {};
+  const { week, preview } = read.catalog.header;
+  const last = [week?.until, preview?.until]
+    .filter((d): d is string => !!d)
+    .sort()
+    .at(-1);
+  const old = !!last && (isoDay(last) ?? 0) < (isoDay(today) ?? 0);
+  return { catalog: read.catalog, state: { state: "ok", offersOld: old } };
+}
+
+/** The hand row is not newer than the fetched price, or its brand is not the one of the fetched row. */
+function supersedes(hand: PriceRow, fetched: PriceRow): boolean {
+  const seen = isoDay(hand.seen);
+  const now = isoDay(fetched.seen);
+  if (seen === null || now === null || seen >= now) return false;
+  return !hand.brand || (!!fetched.brand && sameBrand(hand.brand, fetched.brand));
+}
+
+/** The rows of one item at one store, and the hand rows they supersede. */
+function rowsFor(
+  item: ShopItem,
+  entries: readonly Entry[],
+  ready: readonly CatalogEntry<Entry>[],
+  store: { id: string; name: string },
+  input: FetchedInput,
+  superseded: Set<PriceRow>,
+): PriceRow[] {
+  const wanted = prepareItem(item.name, item.unit);
+  const auto = matchPrepared(wanted, ready, TOP_PER_STORE, { unit: item.unit, compare: (a, b) => a.cost - b.cost });
+  const chosen = applyChoices(
+    auto.map((m) => m.product),
+    entries,
+    input.choices,
+    item.name,
+    store.name,
+  );
+  const hand = input.hand.filter((r) => r.store === store.id && r.item === item.key && !isOffer(r) && !r.fallback);
+  const regular = chosen.filter((e) => e.kind === "regular");
+  // A statt price is a stopgap: only where nothing better says what the item costs here.
+  const keep = chosen.filter((e) => e.kind !== "earlier" || (regular.length === 0 && hand.length === 0));
+  const rows = keep.flatMap((e) => e.rows.map((r): PriceRow => ({ ...r, item: item.key })));
+  for (const h of hand) if (regular.some((e) => e.rows.some((r) => supersedes(h, r)))) superseded.add(h);
+  return rows;
+}
+
+/** The fetched rows for a shopping list: see the head for the rules. Without any note it is empty (the plan works as before). */
+export function fetchedRows(input: FetchedInput): FetchedResult {
+  const out: FetchedResult = { rows: [], superseded: new Set(), stores: {} };
+  for (const store of input.stores) {
+    const { catalog, state } = readCatalog(input.catalogs[store.id], input.today);
+    if (state) out.stores[store.id] = state;
+    if (!catalog) continue;
+    const entries = usableEntries(catalog, store.id, input.today, input.includeAppOnly !== false);
+    const ready = prepareCatalog(entries);
+    for (const item of input.items) out.rows.push(...rowsFor(item, entries, ready, store, input, out.superseded));
+  }
+  return out;
+}

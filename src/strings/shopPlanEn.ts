@@ -71,4 +71,12 @@ export const shopPlanEn: Record<keyof typeof shopPlanDe, string> = {
   shopPlanKindLoose: "only loose, per kg or l",
   shopPlanFixPack: "Add a price for the pack.",
   shopPlanOwnExpired: "own price not valid today",
+  shopPlanEarlier: "earlier price",
+  shopPlanDeposit: "+ {sum} deposit",
+  shopPlanNotThis: "Not this product",
+  shopPlanAlways: "Always this one",
+  shopPlanAlwaysSet: "Always this one (your choice, tap to undo)",
+  shopPlanKnown: "Prices known for {known} of {total} items",
+  shopPlanDamaged: "Prices for {stores} are damaged, fetch again.",
+  shopPlanOffersOld: "The offers for {stores} are from a past week.",
 };

@@ -32,6 +32,12 @@ export interface PriceRow {
   /** Price only with the store's app. */
   appOnly?: boolean;
   label?: string;
+  /** The retailer's product this price is for (a fetched price, src/fetchedRows.ts): the plan names it and offers "Not this product". */
+  product?: string;
+  /** A struck-through "statt" price of an offer, kept as a regular price (never a UVP): the plan says "earlier price". */
+  earlier?: boolean;
+  /** The deposit that comes on top (shown, never compared). */
+  deposit?: number;
   /** A copy of a general item's row for a more specific item: only used by a store that has no usable row of its own for the item. */
   fallback?: boolean;
 }

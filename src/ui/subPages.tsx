@@ -35,6 +35,8 @@ export interface SubPageProps {
   registerSettingsBack?: (back: (() => void) | null) => void;
   /** Text of the Stores note ("" without one) and what the page "Stores & prices" changes in it (src/storesEdit.ts). */
   stores: string;
+  /** Text of the fetched-prices note per store id (the shopping plan reads them, src/fetchedRows.ts). */
+  catalogs?: Record<string, string>;
   onStoresEdit: (edit: StoresEdit) => Promise<StoresResult>;
   onOpenStoresNote: () => void;
   /** Text of the shopping list note ("" without one), and what the page changes in it (src/shoppingEdit.ts). */
@@ -108,6 +110,8 @@ export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & 
       <ShopPlanPage
         shopping={p.shopping}
         stores={p.stores}
+        catalogs={p.catalogs}
+        onEdit={p.onStoresEdit}
         settings={p.settings?.settings() ?? DEFAULTS}
         ui={p.shopPlanUi}
         conflict={
