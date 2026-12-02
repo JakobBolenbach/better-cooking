@@ -23,7 +23,8 @@
 // Pure, no Obsidian, no network. The list's amount is not needed except its unit. Tested in tests/productMatch.test.ts.
 
 import { aisleOf, type AisleId } from "./aisles";
-import { isOptionalStem, optionalAllowed, optionalBonus } from "./buyName";
+import { containerIn, isOptionalStem, optionalAllowed, optionalBonus, withoutContainer } from "./buyName";
+import { splitOr } from "./buyOr";
 import { ingredientKey } from "./ingredientKey";
 import { normalize, SORTS, tail } from "./ingredientWords";
 import { baseUnit } from "./units";
@@ -180,8 +181,12 @@ export interface PreparedItem {
  * Only the main name is read: an alternative ("... oder Margarine") is another call (src/buyName.ts). Preparation words are optional.
  */
 export function prepareItem(name: string, unit?: string): PreparedItem {
-  const head = name.split(/\s(?:oder|or)\s/iu)[0];
-  const plain = head.replace(NUMBERS, " ").replace(/\bfett\b/giu, " ");
+  const head = splitOr(name)[0];
+  // "Kichererbsen aus der Dose": the container is the hint for the aisle (like "1 Dose"), not words of the item.
+  const container = containerIn(head);
+  const plain = withoutContainer(head)
+    .replace(NUMBERS, " ")
+    .replace(/\bfett\b/giu, " ");
   const all = ingredientKey(plain)
     .split(" ")
     .filter((w) => w && !/\d/.test(w) && !SIZE.has(w) && !MARKETING.has(w))
@@ -193,7 +198,7 @@ export function prepareItem(name: string, unit?: string): PreparedItem {
   const words = open ? required : all;
   const optional = open ? all.filter(isOptionalStem) : [];
   const kinds = new Set(words.filter((w) => KINDS.has(w)));
-  return { words, optional, kinds, numbers: numbersOf(head), aisle: aisleOf(name, unit), unit };
+  return { words, optional, kinds, numbers: numbersOf(head), aisle: aisleOf(name, container ?? unit), unit };
 }
 
 /** The word of the item meets the word of the product: equal, or the product word ends with it behind a stem of 4 letters or more. */

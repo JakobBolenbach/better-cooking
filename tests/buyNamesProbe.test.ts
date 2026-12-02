@@ -138,3 +138,43 @@ describe("a plan of 17 recipe lines against a discounter's catalog", () => {
       expect(all).not.toContain(bad);
   });
 });
+
+describe("goods from a container written in brackets or after a comma", () => {
+  const lines = [
+    "Kichererbsen (aus der Dose)",
+    "Gurken, im Glas",
+    "rote oder gelbe Paprika",
+    "Schweine- oder Rinderhack",
+  ];
+  const text = lines.map((l) => itemLine(itemFromLine(l, "Rezept"), "de")).join("\n");
+  const rows = [
+    regular("Kichererbsen", "21", "400 g Dose", 0.69),
+    regular("Gewürzgurken", "22", "720 ml Glas", 1.19),
+    regular("Rote Zwiebeln", "23", "1 kg", 1.49),
+    regular("Rote Paprika", "24", "500 g", 1.99),
+    regular("Schweine Schnitzel", "25", "400 g", 3.49),
+    regular("Rinderhackfleisch", "26", "500 g", 4.49),
+  ];
+  const withRows: PriceCatalog = { ...catalog, regular: rows };
+  const input = planInput(text, STORES, { catalogs: { aldi: formatCatalog(withRows, "Aldi", "en") }, today: TODAY });
+  const plan = runPlan(input, { mode: "atMost", today: TODAY });
+  const priced = new Map(
+    (plan.best?.stores ?? []).flatMap((s) => s.items.map((l) => [l.key, l.product ?? ""] as const)),
+  );
+
+  it("searches the plain name and gives the container as the hint", () => {
+    const wanted = wantedOf(input.items);
+    expect(wanted.map((w) => [w.name, w.container ?? null])).toEqual([
+      ["Kichererbsen", "Dose"],
+      ["Gurken", "Glas"],
+      ["rote Paprika", null],
+      ["Schweinehack", null],
+    ]);
+    expect(wanted[3].alt).toEqual(["Rinderhack"]);
+  });
+  it("prices the tinned peas and never a fragment's product", () => {
+    expect(priced.get(input.items[0].key)).toBe("Kichererbsen");
+    const all = new Set(priced.values());
+    for (const bad of ["Rote Zwiebeln", "Schweine Schnitzel"]) expect(all).not.toContain(bad);
+  });
+});

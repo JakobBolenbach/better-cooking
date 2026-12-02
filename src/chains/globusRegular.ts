@@ -141,7 +141,9 @@ async function searchName(name: string, item: WantedItem, slug: string, get: Get
     return run.unreadable >= UNREADABLE_LIMIT && !run.parsed ? changed(run.urls, gone) : undefined;
   }
   run.parsed++;
-  return { fits: matchProducts(name, found, TOP_PER_STORE, { unit: item.unit }).slice(0, TOP_PER_STORE) };
+  return {
+    fits: matchProducts(name, found, TOP_PER_STORE, { unit: item.container ?? item.unit }).slice(0, TOP_PER_STORE),
+  };
 }
 
 /**

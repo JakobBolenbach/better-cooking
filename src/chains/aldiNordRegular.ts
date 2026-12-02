@@ -150,7 +150,12 @@ export function parseProductPage(html: string, today: string): PageRead {
 const fits = (item: WantedItem, r: { title: string; brand?: string }, withUnit: boolean): boolean =>
   [item.name, ...(item.alt ?? [])].some(
     (name) =>
-      matchProducts(name, [{ title: r.title, brand: r.brand }], 1, withUnit ? { unit: item.unit } : {}).length > 0,
+      matchProducts(
+        name,
+        [{ title: r.title, brand: r.brand }],
+        1,
+        withUnit ? { unit: item.container ?? item.unit } : {},
+      ).length > 0,
   );
 
 /** Does the page carry a product record at all (`PRODUCT_DETAIL_GET`)? A page that does but gave no price is unreadable, not gone. */
@@ -343,7 +348,7 @@ async function doItem(run: Run, item: WantedItem): Promise<ChainOutcome | undefi
   }
   // The buy name first, an alternative only when the pages of the one before gave no price.
   for (const name of [item.name, ...(item.alt ?? [])]) {
-    const list = matchPrepared(name, run.catalog, PAGES_PER_ITEM, { unit: item.unit })
+    const list = matchPrepared(name, run.catalog, PAGES_PER_ITEM, { unit: item.container ?? item.unit })
       .map((c) => c.product.page)
       .filter((page) => !stored.includes(page))
       .slice(0, PAGES_PER_ITEM);

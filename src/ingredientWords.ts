@@ -57,6 +57,7 @@ export const SIZE_LEAD_WORDS = ["à", "je", "each", "ca", "about"];
 /** Words that start an example, not a kind of the ingredient ("Nudeln, z. B. Pappardelle", "pasta such as penne"): dropped for the identity and the buy name. */
 export const EXAMPLE_WORDS = [
   "statt",
+  "anstatt",
   "z. B.",
   "zB",
   "z.B.",

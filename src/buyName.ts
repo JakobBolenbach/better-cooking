@@ -6,8 +6,9 @@
 // - An alternative ("..., ersatzweise normale Walnusskerne", "Butter oder Margarine") is another name to try, after the main one.
 // Pure, tested in tests/buyName.test.ts. Used by prepareItem (src/productMatch.ts), wantedOf (src/fetchPlan.ts) and the chains' searches.
 import { ingredientKeyUncached, plainName } from "./ingredientKey";
+import { splitOr } from "./buyOr";
 import { alternativesOf, withoutMarker } from "./ingredientTail";
-import { ADVERB_WORDS, GROUND_WORDS, KITCHEN_WORDS, tail } from "./ingredientWords";
+import { ADVERB_WORDS, ARTICLE_WORDS, CONTAINER_WORDS, GROUND_WORDS, KITCHEN_WORDS, tail } from "./ingredientWords";
 
 /** One word as the matcher writes it: key form, endings cut. */
 const stemOf = (w: string): string => tail(ingredientKeyUncached(w).replace(/\s+/g, ""));
@@ -50,21 +51,40 @@ export function withoutOptional(text: string): string {
   return kept.some((w) => /\p{L}/u.test(w)) ? kept.join(" ") : text;
 }
 
-const SEPARATOR = /\s(?:oder|or)\s/iu;
+/** The names a buy name offers at most: the main one and one alternative (a store is asked twice per item, see README "Network use"). */
+export const MAX_BUY_NAMES = 2;
+
+const CONTAINER = CONTAINER_WORDS.join("|");
+const ARTICLE = ARTICLE_WORDS.join("|");
+/** "aus der Dose", "im Glas", "from a jar": where a thing is sold, not what it is called. */
+const CONTAINER_PHRASE = new RegExp(
+  `(?:^|\\s)(?:aus|in|im|from)\\s+(?:(?:${ARTICLE})\\s+)?(${CONTAINER})(?![\\p{L}])`,
+  "iu",
+);
+/** The same cut short, as lines written before the container word was kept have it ("Tomaten, aus der"). */
+const DANGLING = new RegExp(`\\s(?:aus|in|im|from)(?:\\s+(?:${ARTICLE}))?$`, "iu");
+
+/** The container word a text names ("Kichererbsen aus der Dose" → "Dose"), as the hint for the aisle of the item. */
+export const containerIn = (text: string): string | undefined => CONTAINER_PHRASE.exec(text)?.[1];
+
+/** The text without its container phrase: the name to search for ("Kichererbsen aus der Dose" → "Kichererbsen"). */
+export const withoutContainer = (text: string): string =>
+  text.replace(CONTAINER_PHRASE, " ").replace(DANGLING, "").replace(/\s+/g, " ").trim();
 
 /**
  * The names to try for a list name, the main one first: the name itself, then what it offers as an alternative ("ersatzweise ...",
- * "oder ..."), each without optional preparation words and written without comma ("Walnusskerne, schwarz" → "Walnusskerne schwarz").
- * Never empty for a name with letters; a name appears once.
+ * "oder ..."), each without optional preparation words and container phrase and written without comma ("Walnusskerne, schwarz" →
+ * "Walnusskerne schwarz"), at most `MAX_BUY_NAMES`. The container goes along as `containerIn` of the list name. Never empty for a name
+ * with letters; a name appears once.
  */
 export function buyNames(name: string): string[] {
-  const written = [plainName(name), ...alternativesOf(name).map(withoutMarker)].flatMap((n) => n.split(SEPARATOR));
+  const written = [plainName(name), ...alternativesOf(name).map(withoutMarker)].flatMap(splitOr);
   const out: string[] = [];
   for (const raw of written) {
-    const text = withoutOptional(raw.replace(/,/g, " ").replace(/\s+/g, " ").trim());
+    const text = withoutOptional(withoutContainer(raw.replace(/,/g, " ").replace(/\s+/g, " ").trim()));
     if (/\p{L}/u.test(text) && !out.includes(text)) out.push(text);
   }
-  return out.length ? out : [name];
+  return out.length ? out.slice(0, MAX_BUY_NAMES) : [name];
 }
 
 /**

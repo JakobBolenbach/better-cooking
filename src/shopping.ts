@@ -160,7 +160,12 @@ function mergedName(a: Item, b: Item, amount: number, unit: string | undefined):
   const missing = [...alternativesOf(a.name), ...alternativesOf(b.name)].filter(
     (x, i, all) => all.indexOf(x) === i && !has.includes(x),
   );
-  if (missing.length) name += ` (${missing.join("; ")})`;
+  if (missing.length) {
+    // In front of the size of a can ("Tomaten (400 g)"), which stays the last bracket (sizeOf reads only that one).
+    const own = sizeOf(name);
+    const front = own ? name.slice(0, name.length - own.length - 3) : name;
+    name = `${front} (${missing.join("; ")})${own ? ` (${own})` : ""}`;
+  }
   // The size of a can stays with the line when its name is replaced by a plainer one.
   const size = sizeOf(a.name);
   if (size && !sizeOf(name)) name += ` (${size})`;

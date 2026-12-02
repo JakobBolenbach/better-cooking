@@ -45,6 +45,17 @@ const FILLER = words(
   ...SIZE_LEAD_WORDS,
 );
 
+/**
+ * Where a use starts in these words (from `min` on): the first use word. "je" is one only in front of an amount with a unit ("je 100 g")
+ * or "nach"/"Portion"; "(je 1 rote und 1 gelbe)" names kinds, there "je" is a filler.
+ */
+function useIndex(ws: string[], min = 0): number {
+  const amount = (i: number) => /^\d/u.test(ws[i + 1] ?? "") && UNIT_WORDS.has(ws[i + 2] ?? "");
+  return ws.findIndex(
+    (w, i) => i >= min && TAIL.has(w) && (w !== "je" || amount(i) || /^(?:nach|portion|person)/u.test(ws[i + 1] ?? "")),
+  );
+}
+
 /** Flour types ("Type 405"): other numbers are amounts. */
 const TYPES = "405|550|630|812|997|1050|1150|1370|1600|1700|1800";
 
@@ -172,7 +183,7 @@ function countedTail(tail: string, core: string[], kind?: Kind): string[] {
   const pattern = `\\d+(?:[.,]\\d+)?\\s*%(?:\\s*fett)?|\\b(?:type|typ|t)\\s*(?:${TYPES})\\b|[\\p{L}\\p{N}-]+`;
   const found = tail.replace(IN_PIECES, " ").match(new RegExp(pattern, "giu")) ?? [];
   const plain = found.map((raw) => plainWords(raw).join(" "));
-  const use = plain.findIndex((w) => TAIL.has(w));
+  const use = useIndex(plain);
   const counted: { raw: string; at: number }[] = [];
   found.forEach((raw, i) => {
     const w = plain[i];
@@ -187,11 +198,32 @@ function countedTail(tail: string, core: string[], kind?: Kind): string[] {
       if (flour && type) counted.push({ raw: `Type ${w}`, at: i });
     } else counted.push({ raw, at: i });
   });
-  return packaged ? cutAtContainer(counted, plain) : counted.map((c) => c.raw);
+  return packaged ? cutAtContainer(counted, plain) : withGuessedContainer(counted.map((c) => c.raw));
+}
+
+/** The container a cut-off tail stands for: "der"/"einer" is a "Dose", "dem"/"einem" and "im" a "Glas". */
+const GUESSED: Record<string, string> = { der: "Dose", einer: "Dose", dem: "Glas", einem: "Glas" };
+
+/**
+ * A line written before containers were kept ends in "Tomaten, aus der" (the container word fell away as a unit). It is read as the
+ * container its article says, so it stays the same ingredient as the line written now ("aus der Dose") and a recipe can still be taken off it.
+ */
+function withGuessedContainer(raws: string[]): string[] {
+  const at = raws.findIndex((r) => ["aus", "in", "im", "from"].includes(normalize(r)));
+  if (at < 0) return raws;
+  const rest = raws.slice(at + 1).map(normalize);
+  const guessed =
+    normalize(raws[at]) === "im" && !rest.length ? "Glas" : rest.length === 1 ? GUESSED[rest[0]] : undefined;
+  return guessed && rest.every((w) => ARTICLES.has(w)) ? [...raws, guessed] : raws;
 }
 
 const CONTAINERS = words(...CONTAINER_WORDS);
-const isPackaged = (core: string[]): boolean => core.some((w) => PACKAGED_WORDS.some((p) => w.includes(p)));
+/** The things sold packaged anyway, folded like the words they are compared with. */
+const PACKAGED = PACKAGED_WORDS.map(normalize);
+
+/** Does the noun of the name end in one of them, with a plural ending at most ("Gemüsebrühe", "Bratensoße", "Fonds"; "Stockfisch", "Fondant" do not)? */
+const isPackaged = (core: string[]): boolean =>
+  core.some((w) => PACKAGED.some((p) => ["", "n", "s", "e"].some((end) => w.endsWith(p + end))));
 
 /** Does the word at `i` stand right behind a preposition (and an article)? */
 const behindPreposition = (plain: string[], i: number): boolean =>
@@ -230,8 +262,8 @@ const dropped = (w: string, next: string, kind: Kind | undefined, tail: boolean)
 function mainWords(main: string): { words: string[]; kind?: Kind; work: number } {
   const head = (text: string) => {
     const all = plainWords(text);
-    const cut = all.findIndex((w, i) => i > 0 && TAIL.has(w));
-    return cut > 0 ? all.slice(0, cut) : all;
+    const cut = useIndex(all, 1);
+    return (cut > 0 ? all.slice(0, cut) : all).filter((w) => w !== "je");
   };
   const bare = head(main.replace(IN_PIECES, " "));
   // The noun is the last word that is no state, work or adverb word for any kind (garlic ignores the most).
@@ -335,8 +367,8 @@ export function plainName(name: string): string {
   const { main, tail } = split(name);
   const { words: core, kind } = mainWords(main);
   const ws = (kind ? main.replace(IN_PIECES, " ") : main).split(/\s+/).filter(Boolean);
-  const cut = ws.findIndex((w, i) => i > 0 && TAIL.has(normalize(w)));
-  const head = cut > 0 ? ws.slice(0, cut) : ws;
+  const cut = useIndex(ws.map(normalize), 1);
+  const head = (cut > 0 ? ws.slice(0, cut) : ws).filter((w) => normalize(w) !== "je");
   const plain = head.map((w) => plainWords(w).join(""));
   const kept = head.filter((_w, i) => !inSet(NOISE, plain[i]) && !dropped(plain[i], plain[i + 1] ?? "", kind, false));
   const kinds = countedTail(tail, core, kind);

@@ -105,6 +105,8 @@ export interface WantedItem {
   listName?: string;
   /** The unit of the need ("g", "ml", "Stück"); only used to prefer products of a fitting kind. */
   unit?: string;
+  /** The container of the need ("Dose", "Glas"), from its line or its name ("Kichererbsen, aus der Dose"): tells tinned goods from fresh ones. */
+  container?: string;
   /** Product pages stored from earlier fetches (paths, at most `PAGES_PER_ITEM`): read them directly, search only if none gave a price. */
   pages?: string[];
 }
