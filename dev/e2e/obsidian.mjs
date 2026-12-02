@@ -80,6 +80,24 @@ export function datedPlan(text, lang, today = new Date()) {
   });
 }
 
+/**
+ * The example prices note has day placeholders: {{mon}} and {{sun}} (this week), {{today}}, {{fetched}} and {{-1}} (days from today), so its
+ * offers always lie in the current week. The same rule as `datedNote` in dev/previewStores.ts (the preview is TypeScript, this is not).
+ */
+export function datedNote(text, today = new Date()) {
+  const iso = (n) => {
+    const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + n);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  };
+  const dow = (today.getDay() + 6) % 7;
+  return text
+    .replace(/\{\{mon\}\}/g, iso(-dow))
+    .replace(/\{\{sun\}\}/g, iso(6 - dow))
+    .replace(/\{\{today\}\}/g, iso(0))
+    .replace(/\{\{fetched\}\}/g, `${iso(0)}T08:00`)
+    .replace(/\{\{(-?\d+)\}\}/g, (_, n) => iso(Number(n)));
+}
+
 /** Builds <runDir>/vault and <runDir>/userdata from the self-written fixtures and the build in `repo`. */
 export function setupVault(repo, runDir, lang = "en") {
   assertThrowaway(runDir, repo);
@@ -111,6 +129,11 @@ export function setupVault(repo, runDir, lang = "en") {
   // The Stores note is the same file the preview shows (tests/fixtures/lists); its items match the shopping list.
   const stores = de ? "Läden.md" : "Stores.md";
   fs.copyFileSync(path.join(fx, "lists", stores), path.join(vault, stores));
+  // A hand-written fetched-prices note of the store "Aldi" in the folder next to the Stores note: the plan reads it (ADR 0012).
+  const folder = de ? "Preise" : "Prices";
+  fs.mkdirSync(path.join(vault, folder), { recursive: true });
+  const prices = fs.readFileSync(path.join(fx, "lists", `${folder}-Aldi.md`), "utf8");
+  fs.writeFileSync(path.join(vault, folder, "Aldi.md"), datedNote(prices));
   // Recipes only the e2e run needs (a recipe with titled ingredient groups in German).
   const extra = path.join(repo, "dev", "e2e", "fixtures", `recipes-${lang}`);
   if (fs.existsSync(extra))

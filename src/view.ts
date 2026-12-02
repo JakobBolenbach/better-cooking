@@ -50,6 +50,8 @@ export class BetterCookingView extends ItemView {
   private plan = "";
   /** Text of the Stores note, for the page "Stores & prices". */
   private stores = "";
+  /** Text of the fetched-prices note per store id, for the shopping plan. */
+  private catalogs: Record<string, string> = {};
   private goto: GoTo | undefined;
   private renamed: { id: number; from: string; to: string } | undefined;
   /** Which read or write of the list note may still set the state (src/noteSync.ts). */
@@ -112,7 +114,8 @@ export class BetterCookingView extends ItemView {
     this.registerEvent(this.app.workspace.on("css-change", () => this.render()));
     // The shopping list note lives outside the recipe folder; the page follows it (also when sync changes it).
     const shoppingFresh = debounce(() => void this.refreshLists(), 150, true);
-    const isList = (path: string) => this.plugin.lists.isListNote(path);
+    const isList = (path: string) =>
+      this.plugin.lists.isListNote(path) || this.plugin.priceCatalogs.isCatalogPath(path);
     this.registerEvent(this.app.vault.on("modify", (f) => isList(f.path) && shoppingFresh()));
     this.registerEvent(this.app.vault.on("create", (f) => isList(f.path) && shoppingFresh()));
     this.registerEvent(this.app.vault.on("delete", (f) => isList(f.path) && shoppingFresh()));
@@ -217,7 +220,11 @@ export class BetterCookingView extends ItemView {
       this.plugin.stores.read(),
       this.plugin.cards.readText(),
     ]);
-    if (storesCurrent()) this.stores = stores;
+    const catalogs = await this.plugin.priceCatalogs.readTexts(stores);
+    if (storesCurrent()) {
+      this.stores = stores;
+      this.catalogs = catalogs;
+    }
     if (shoppingCurrent()) this.shopping = shopping;
     if (planCurrent()) this.plan = plan;
     if (cardsCurrent()) this.cards = cards;
@@ -344,6 +351,7 @@ export class BetterCookingView extends ItemView {
             shopping: this.shopping,
             plan: this.plan,
             stores: this.stores,
+            catalogs: this.catalogs,
             cards: this.cards,
             start: this.start,
             goto: this.goto,

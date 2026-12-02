@@ -1,7 +1,7 @@
 // The product choices of the Stores note (issue #238, ADR 0012, price design section 4): the section `## Produktwahl` / `## Product choices`
 // with the table `| Item | Store | Product | Choice |`. A click on "Not this product" or "Always this one" writes a row (choice yes / no; the
 // check with the user's own AI writes ai-yes / ai-no, which a choice of the user always overrides). A `no` is matched by the folded product
-// title, so it holds across weeks; a `yes` makes the product the only candidate at its store while the store has it, otherwise the
+// title, so it holds across weeks; a `yes` makes the product the only candidate at its store while the store has it and it is usable for the need, otherwise the
 // automatic matching decides (applyChoices). The plugin owns only this section's table rows (and the section with its table when it creates
 // them); every other line of the note stays byte for byte. Typed text is defused and pipes are escaped like every other write to the
 // note, and a note that has moved on is never changed in a wrong place (the key of a row is item, store and product). Choice words are read
@@ -136,11 +136,7 @@ export function parseProductChoices(text: string): ProductChoice[] {
 }
 
 /** The effective choice per folded product title for an item at a store: a choice of the user beats an ai one; of equal kind the later row. */
-export function effectiveChoices(
-  choices: readonly ProductChoice[],
-  item: string,
-  store: string,
-): Map<string, "yes" | "no"> {
+function effectiveKinds(choices: readonly ProductChoice[], item: string, store: string): Map<string, ChoiceKind> {
   const key = ingredientKey(item);
   const id = storeId(cleanStoreName(store));
   const best = new Map<string, ProductChoice>();
@@ -150,27 +146,72 @@ export function effectiveChoices(
     const old = best.get(title);
     if (!old || isAi(old.choice) || !isAi(c.choice)) best.set(title, c);
   }
-  return new Map([...best].map(([title, c]) => [title, c.choice.endsWith("yes") ? "yes" : "no"] as const));
+  return new Map([...best].map(([title, c]) => [title, c.choice] as const));
+}
+
+/** The effective choice per folded product title for an item at a store, as yes or no (the kind of the ai is dropped). */
+export function effectiveChoices(
+  choices: readonly ProductChoice[],
+  item: string,
+  store: string,
+): Map<string, "yes" | "no"> {
+  const kinds = effectiveKinds(choices, item, store);
+  return new Map([...kinds].map(([title, k]) => [title, k.endsWith("yes") ? "yes" : "no"] as const));
 }
 
 /**
- * The candidates for an item at a store after the choices: `auto` are the products the matching found, `pool` all products of the store.
- * A `no` product is dropped. A `yes` product that the store has (in `pool`, not marked `no`) is then the only candidate, even if the
- * matching would not have found it; when the store has none, the automatic candidates stay.
+ * What the choices leave of the candidates: `picked` are the candidates to price, `passed` the usable ones a `yes` or `ai-yes` choice
+ * passed over, `marked` the `ai-no` candidates among `picked` (they are taken only because no other candidate is usable).
  */
-export function applyChoices<T extends { title: string }>(
+export interface Chosen<T> {
+  picked: T[];
+  passed: T[];
+  marked: T[];
+}
+
+/** True when the user or the AI made a choice for the item at the store (the pool is only needed then). */
+export const hasChoices = (choices: readonly ProductChoice[], item: string, store: string): boolean =>
+  effectiveKinds(choices, item, store).size > 0;
+
+/**
+ * The candidates for an item at a store after the choices: `auto` are the products the matching found, `pool` the products of the store
+ * that pass the matching for this need (the caller filters; a product that never passed is no candidate). A `no` product is dropped.
+ * The user's `yes` product in `pool` that is `usable` for the need is then the only candidate, even if the top of the matching would not
+ * have kept it; else an `ai-yes` one that is usable (ranked first); else the automatic candidates stay and the planner takes the cheapest
+ * usable one. An `ai-no` candidate is never removed or hidden: it ranks last, and it is taken (and marked) only when no other
+ * candidate is usable. `passed` are the usable automatic candidates a `yes` or `ai-yes` choice left out.
+ */
+export function chooseCandidates<T extends { title: string }>(
   auto: readonly T[],
   pool: readonly T[],
   choices: readonly ProductChoice[],
   item: string,
   store: string,
-): T[] {
-  const effective = effectiveChoices(choices, item, store);
-  if (!effective.size) return [...auto];
-  const verdict = (p: T) => effective.get(foldName(p.title));
-  const wanted = pool.filter((p) => verdict(p) === "yes");
-  return wanted.length ? wanted : auto.filter((p) => verdict(p) !== "no");
+  usable: (p: T) => boolean = () => true,
+): Chosen<T> {
+  const kinds = effectiveKinds(choices, item, store);
+  if (!kinds.size) return { picked: [...auto], passed: [], marked: [] };
+  const kind = (p: T) => kinds.get(foldName(p.title));
+  const rest = auto.filter((p) => kind(p) !== "no");
+  const plain = rest.filter((p) => kind(p) !== "ai-no");
+  for (const tier of ["yes", "ai-yes"] as const) {
+    const wanted = pool.filter((p) => kind(p) === tier && usable(p));
+    if (wanted.length)
+      return { picked: wanted, passed: plain.filter((p) => !wanted.includes(p) && usable(p)), marked: [] };
+  }
+  const last = rest.filter((p) => kind(p) === "ai-no");
+  if (plain.some(usable) || !last.some(usable)) return { picked: plain, passed: [], marked: [] };
+  return { picked: [...plain, ...last], passed: [], marked: last };
 }
+
+/** The candidates after the choices without a check of the need (see `chooseCandidates`). */
+export const applyChoices = <T extends { title: string }>(
+  auto: readonly T[],
+  pool: readonly T[],
+  choices: readonly ProductChoice[],
+  item: string,
+  store: string,
+): T[] => chooseCandidates(auto, pool, choices, item, store).picked;
 
 // ---------------------------------------------------------------- writing
 
@@ -262,17 +303,22 @@ export function removeStoreChoices(lines: Lines, id: string): void {
   removeChoices(lines, (c) => storeId(cleanStoreName(c.store)) === id);
 }
 
+/** One change on the lines of the Stores note; `own` is the language the note shows (see `editLines`). */
+export function changeChoiceLines(lines: Lines, edit: ChoiceEdit, own: NoteLang): void {
+  if (edit.kind === "set") setChoice(lines, edit, own);
+  else if (edit.kind === "remove") {
+    const id = choiceId(edit);
+    removeChoices(lines, (c) => choiceId(c) === id);
+  } else removeChoices(lines, (c) => isAi(c.choice));
+}
+
 /**
  * Applies one change of the page to the text of the note. `lang` is the device's language, used only for a note that shows none of its own.
  * The text is the same one when nothing was written (`noop`).
  */
 export function editProductChoices(text: string, edit: ChoiceEdit, lang: NoteLang): EditResult {
   return editLines(text, lang, (lines, own) => {
-    if (edit.kind === "set") setChoice(lines, edit, own);
-    else if (edit.kind === "remove") {
-      const id = choiceId(edit);
-      removeChoices(lines, (c) => choiceId(c) === id);
-    } else removeChoices(lines, (c) => isAi(c.choice));
+    changeChoiceLines(lines, edit, own);
     return undefined;
   });
 }

@@ -10,7 +10,9 @@ import { parseDateInput } from "./dates";
 import { oneLine, unescapeLead } from "./lineEscape";
 import type { NoteLang } from "./noteFormat";
 import { editLines, insertBlock, type EditReason, type EditResult } from "./noteEdit";
-import { removeStoreChoices, renameStoreChoices } from "./productChoices";
+import { changeChoiceLines, removeStoreChoices, renameStoreChoices, type ChoiceEdit } from "./productChoices";
+import { FOLDER_NAMES } from "./priceCatalogCells";
+import { catalogBaseName, catalogLink, catalogNames, namedStore, retargetLink } from "./priceCatalogNames";
 import { parseAmount } from "./shopAmount";
 import { foldName } from "./shopPrices";
 import { SECTION, cleanStoreName } from "./shopping";
@@ -52,7 +54,11 @@ export type StoresEdit =
   | { kind: "removeStore"; name: string }
   | { kind: "addPrice"; fields: PriceFields }
   | { kind: "editPrice"; raw: string; nth: number; fields: PriceFields }
-  | { kind: "removePrice"; raw: string; nth: number };
+  | { kind: "removePrice"; raw: string; nth: number }
+  /** Points the `- Prices:` link of a store at the note called `base` (the plugin puts it back where the note is when it could not rename it). */
+  | { kind: "pricesLink"; name: string; base: string }
+  /** A click on "Not this product" or "Always this one" of the plan: one row of the product choices table (src/productChoices.ts). */
+  | { kind: "choice"; edit: ChoiceEdit };
 
 export type { EditReason, EditResult } from "./noteEdit";
 
@@ -184,7 +190,7 @@ function changeRow(lines: Lines, edit: Extract<StoresEdit, { raw: string }>, lan
 
 const isOwned = (l: string) => {
   const k = readLabel(l)?.kind;
-  return k === "place" || k === "distance";
+  return !!k && k !== "tip";
 };
 
 /** Rewrites the store cell of the rows of store `from` to `to`; other rows stay as they are. */
@@ -197,7 +203,7 @@ function renameRows(lines: Lines, from: string, to: string) {
 }
 
 /** Index of the first line of a kind in a section, outside code; -1 if there is none. */
-function labelAt(lines: Lines, start: number, kind: "place" | "distance"): number {
+function labelAt(lines: Lines, start: number, kind: "place" | "distance" | "prices"): number {
   const skip = fenced(lines);
   const end = sectionEnd(lines, start);
   return lines.findIndex((l, i) => i > start && i <= end && !skip[i] && readLabel(l)?.kind === kind);
@@ -227,6 +233,30 @@ function saw(e: SaveStore, now: { place?: string; km?: number } | undefined): bo
   return (!e.place || (now?.place ?? "") === e.place.from) && (!e.km || now?.km === e.km.from);
 }
 
+/** A renamed store's `- Prices:` link names the store's note under its new name (the folder of the link stays); the plugin renames the note itself. */
+function retargetPrices(lines: Lines, start: number, id: string, lang: NoteLang) {
+  const at = labelAt(lines, start, "prices");
+  const label = at >= 0 ? readLabel(lines[at]) : undefined;
+  if (!label) return;
+  const stores = parseStoresNote(lines.join("\n")).stores;
+  const base = catalogNames(stores.map(namedStore)).get(id);
+  if (base) lines[at] = `- ${LABELS[lang].prices}: ${retargetLink(label.value, base, FOLDER_NAMES[lang])}`;
+}
+
+function pointPrices(lines: Lines, name: string, base: string, lang: NoteLang): EditReason | undefined {
+  const id = storeId(cleanStoreName(name));
+  const span = sectionsOf(lines, fenced(lines)).find(
+    (s) => storeId(s.name) === id && !PRICE_HEADINGS.includes(foldName(s.name)),
+  );
+  if (!span) return "notFound";
+  const at = labelAt(lines, span.start, "prices");
+  const label = at >= 0 ? readLabel(lines[at]) : undefined;
+  const text = (value: string) => `- ${LABELS[lang].prices}: ${value}`;
+  if (label) lines[at] = text(retargetLink(label.value, catalogBaseName(base), FOLDER_NAMES[lang]));
+  else lines.splice(span.start + 1, 0, text(catalogLink(catalogBaseName(base), FOLDER_NAMES[lang])));
+  return undefined;
+}
+
 function saveStore(lines: Lines, e: SaveStore, lang: NoteLang): EditReason | undefined {
   const name = headingText(e.name);
   if (!name || reservedStoreName(name)) return "noop";
@@ -246,6 +276,7 @@ function saveStore(lines: Lines, e: SaveStore, lang: NoteLang): EditReason | und
   if (id !== oldId && e.was !== undefined) {
     renameRows(lines, oldId, name);
     renameStoreChoices(lines, oldId, name);
+    retargetPrices(lines, Math.max(start, 0), id, lang);
   }
   start = Math.max(start, 0);
   if (e.place) {
@@ -290,6 +321,8 @@ function removeStore(lines: Lines, name: string): EditReason | undefined {
 function run(lines: Lines, edit: StoresEdit, lang: NoteLang): EditReason | undefined {
   if (edit.kind === "saveStore") return saveStore(lines, edit, lang);
   if (edit.kind === "removeStore") return removeStore(lines, edit.name);
+  if (edit.kind === "pricesLink") return pointPrices(lines, edit.name, edit.base, lang);
+  if (edit.kind === "choice") return void changeChoiceLines(lines, edit.edit, lang);
   if (edit.kind === "addPrice") {
     if (!priceProblems(edit.fields).length) addRow(lines, edit.fields, lang);
     return undefined;

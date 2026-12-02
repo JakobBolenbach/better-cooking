@@ -4,7 +4,7 @@
 // (no embeds, links to notes, headings or frontmatter from the page).
 import { hostOf } from "./source";
 import { filledSteps, hasPreparation, onlyPeripheralSteps } from "./prepCheck";
-import { cleanTitle, defuse, oneLine, unescapeLead } from "./lineEscape";
+import { cleanTitle, defuse, defuseInline, oneLine } from "./lineEscape";
 import type { SchemaRecipe } from "./schemaorg";
 import type { ReadWay } from "./readWay";
 import { yaml } from "./yamlValue";
@@ -73,8 +73,8 @@ export function importState(r: SchemaRecipe): "fertig" | "teilweise" {
     : "teilweise";
 }
 
-/** Title or group name for a bold prefix: defused like text, without the protective backslash, `*` and colon. */
-const boldTitle = (s: string) => cleanTitle(unescapeLead(defuse(s)));
+/** Title or group name for a bold prefix: defused like text (never an escape taken off again, #284), without `*` and colon; a bold prefix is not a line start. */
+const boldTitle = (s: string) => cleanTitle(defuseInline(s));
 
 /** The line under the description: yield and times; undefined if there are none. */
 export function keyFactsLine(
@@ -104,7 +104,7 @@ export const stepLine = (n: number, step: { title?: string; text: string }) =>
  */
 export function stepIngredientLines(steps: { ingredients?: string[] }[], lang: NoteLang): string[][] {
   const lines = steps.map((s) => {
-    const list = (s.ingredients ?? []).slice(0, STEP_ITEMS.count).map((z) => unescapeLead(defuse(capItem(z))));
+    const list = (s.ingredients ?? []).slice(0, STEP_ITEMS.count).map((z) => defuseInline(capItem(z)));
     return ingredientLine(list, lang);
   });
   const out = lines.map((l) => (l ? [l] : []));
@@ -179,7 +179,7 @@ export function recipeNote(r: SchemaRecipe, o: NoteOptions): string {
     `${k.updated}: ${o.today}`,
     "---",
   ];
-  const header = [`# ${defuse(r.title).replace(/^\\/, "")}`, ""];
+  const header = [`# ${defuseInline(r.title)}`, ""];
   if (o.image) header.push(`![[${o.image}]]`, "", ...(o.coverCredit ? [oneLine(o.coverCredit), ""] : []));
   if (r.description) header.push(defuse(r.description), "");
   const keyFacts = keyFactsLine(r, f.lang);

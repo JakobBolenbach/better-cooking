@@ -464,6 +464,17 @@ describe("what follows a gone marker is no name (#279)", () => {
     ["Milch ist alle bei Oma", []],
     ["The milk is out for the weekend", []],
     ["Ich habe Eier, Butter, Milch ist alle wegen der Party", ["Eier", "Butter"]],
+    // The nouns of the adverbial are no name: the earlier clause's Milch is still matched.
+    ["Die Milch ist alle seit der Party", []],
+    ["Ich habe Milch und Eier, aber die Milch ist alle bei Oma", ["Eier"]],
+    ["I have milk and eggs, but the milk is out since the party", ["eggs"]],
+    ["I have milk and eggs, but the milk is out at grandma's", ["eggs"]],
+    ["I have milk and eggs, but the milk is gone until Friday", ["eggs"]],
+    ["I have milk and eggs, but the milk is out because of the party", ["eggs"]],
+    // "out of" in front of an article or packaging is a preposition like "aus".
+    ["Tomatoes out of a tin", ["Tomatoes"]],
+    ["I have beans out of a can", ["beans"]],
+    ["Beans out of a can", ["Beans"]],
     // Packaging, numbers and amounts after "aus" or "alle" make a preposition or a quantity, not "gone".
     ["Tomaten aus Dose", ["Tomaten"]],
     ["Mais aus Glas", ["Mais"]],

@@ -47,6 +47,8 @@ export interface ViewState {
   shopping: string;
   plan: string;
   stores: string;
+  /** Text of the fetched-prices note per store id (src/priceCatalogService.ts); empty without such notes. */
+  catalogs: Record<string, string>;
   cards: string;
   start: AppProps["start"];
   goto: GoTo | undefined;
@@ -116,6 +118,7 @@ function listProps({ v, s, p }: Ctx) {
     onChooseList: (kind: "shopping" | "plan" | "stores", path: string) =>
       void p.save({ shopping: { shoppingList: path }, plan: { mealPlan: path }, stores: { storesNote: path } }[kind]),
     stores: s.stores,
+    catalogs: s.catalogs,
     onStoresEdit: (edit: StoresEdit) => v.editStores(edit),
     onOpenStoresNote: () => void p.stores.open(),
     onOpenPlanNote: () => void p.lists.openMealPlan(),

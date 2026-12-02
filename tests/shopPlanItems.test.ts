@@ -143,8 +143,12 @@ describe("one item per ingredient and kind of amount", () => {
   });
 
   it("marks a need from a container as pack-only", () => {
-    const [cans] = shopItemsFromList("- [ ] 2 Dosen Tomaten (400 g)\n- [ ] 200 g Tomaten\n");
-    expect(cans).toMatchObject({ amount: 1000, unit: "g", packOnly: true });
+    const [cans, fresh, ...more] = shopItemsFromList("- [ ] 2 Dosen Tomaten (400 g)\n- [ ] 200 g Tomaten\n");
+    // Tinned and fresh goods of one key are two items: loose goods never join the packs, and the container is kept for the matching.
+    expect(cans).toMatchObject({ amount: 800, unit: "g", packOnly: true, container: "Dosen" });
+    expect(fresh).toMatchObject({ amount: 200, unit: "g" });
+    expect(fresh.packOnly).toBeUndefined();
+    expect(more).toEqual([]);
     expect(shopItemsFromList("- [ ] 200 g Tomaten\n")[0].packOnly).toBeUndefined();
   });
 

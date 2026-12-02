@@ -32,6 +32,18 @@ export interface PriceRow {
   /** Price only with the store's app. */
   appOnly?: boolean;
   label?: string;
+  /** The retailer's product this price is for (a fetched price, src/fetchedRows.ts): the plan names it and offers "Not this product". */
+  product?: string;
+  /** A struck-through "statt" price of an offer, kept as a regular price (never a UVP): the plan says "earlier price". */
+  earlier?: boolean;
+  /** The deposit that comes on top (shown, never compared). */
+  deposit?: number;
+  /** Which need of the key this fetched row was matched for (`needTag`): a list can hold fresh and tinned "Tomaten" as two items. Absent: every need of the key. */
+  need?: string;
+  /** The cheapest usable candidate the user's choice passed over at this store (a total for the need): the plan says what the choice costs. */
+  cheaper?: { product: string; price: number };
+  /** The AI rated this product as a poor match (`ai-no`); it was taken because no other candidate was usable. */
+  aiNo?: boolean;
   /** A copy of a general item's row for a more specific item: only used by a store that has no usable row of its own for the item. */
   fallback?: boolean;
 }
@@ -217,8 +229,16 @@ export function priceNeed(row: PriceRow, item: PriceWish, estimate = false): Pri
 /** EUR for what the item needs from a row, rounded to cents (no piece weights); null: no usable price. */
 export const priceForNeed = (row: PriceRow, item: PriceWish): number | null => priceNeed(row, item)?.price ?? null;
 
+/** Tells the items of one key apart: the unit of the need, and "!" for a need from a container. Unique among the items of a key. */
+export const needTag = (item: Pick<PriceWish, "unit" | "packOnly">): string =>
+  `${item.unit ?? ""}${item.packOnly ? "!" : ""}`;
+
+/** The row is for this item: the same key, and when the row says which need it was matched for, that one. */
+export const rowFits = (item: PriceWish, p: PriceRow): boolean =>
+  p.item === item.key && (p.need === undefined || p.need === needTag(item));
+
 function qualifies(item: PriceWish, p: PriceRow, s: ShopSettings, today: string): boolean {
-  if (p.item !== item.key || (p.appOnly && !s.includeAppOnly) || !priceUsable(p, today)) return false;
+  if (!rowFits(item, p) || (p.appOnly && !s.includeAppOnly) || !priceUsable(p, today)) return false;
   if (s.brand === "same" && item.brand && brandWords(item.brand) !== "") return sameBrand(item.brand, p.brand ?? "");
   return true;
 }

@@ -18,6 +18,9 @@ declare module "bc-fixture" {
     planEn: string;
     stores: string;
     storesEn: string;
+    /** A hand-written fetched-prices note of "Aldi" with {{mon}}, {{sun}}, {{fetched}}, {{today}} and {{-1}} for days (see dev/previewStores.ts). */
+    pricesAldi: string;
+    pricesAldiEn: string;
   };
   export default fixture;
 }

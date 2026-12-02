@@ -1,0 +1,92 @@
+// Helpers every chain parser needs for text from a retailer's page (untrusted, issue #238, ADR 0012 "Errors"): plain text with a cap,
+// plausible prices, ISO days, and reading embedded JSON of an HTML page (re-exported). Pure, no Obsidian, no network. Tests: tests/chains/common.test.ts.
+
+import { isObject } from "../schemaorg";
+
+export const MAX_TITLE = 120;
+export const MAX_BRAND = 60;
+export const MAX_SIZE_TEXT = 60;
+
+/** Prices above this (euros) or at or below 0 are implausible; more than 10 % of them in a page means the page changed. */
+export const MAX_PRICE = 500;
+
+/** Control characters, zero-width and bidirectional marks as spaces (they can hide or reorder text in a note). */
+function stripInvisible(text: string): string {
+  let out = "";
+  for (const ch of text) {
+    const c = ch.codePointAt(0) ?? 0;
+    const hidden =
+      c < 0x20 ||
+      (c >= 0x7f && c <= 0x9f) ||
+      (c >= 0x200b && c <= 0x200f) ||
+      (c >= 0x2028 && c <= 0x202e) ||
+      (c >= 0x2066 && c <= 0x2069) ||
+      c === 0xfeff;
+    out += hidden ? " " : ch;
+  }
+  return out;
+}
+
+/** Text from a page as one plain line: tags, control characters and line breaks gone, spaces folded, cut at `max`; "" if nothing is left. */
+export function cleanText(value: unknown, max: number): string {
+  if (typeof value !== "string") return "";
+  return stripInvisible(value.replace(/<[^>]*>/g, " "))
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, max)
+    .trim();
+}
+
+/** A price in euros: a finite number above 0 and up to MAX_PRICE, rounded to cents; undefined otherwise. Strings are not accepted. */
+export function plausiblePrice(value: unknown): number | undefined {
+  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0 || value > MAX_PRICE) return undefined;
+  return Math.round(value * 100) / 100;
+}
+
+/** A deposit: the same rule as a price (0 or nothing means none, undefined). */
+export const plausibleDeposit = plausiblePrice;
+
+const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** The day if it is a real ISO date ("2026-12-01"), else undefined (no "2026-02-31"). */
+export function isoDay(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const m = ISO_DAY.exec(value);
+  if (!m) return undefined;
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3] ? value : undefined;
+}
+
+// One implementation of the page-data helpers for the whole plugin: JSON in a script tag and JSON-LD blocks (src/socialText.ts,
+// src/schemaorg.ts), and the record check, re-exported under the names the chain parsers use.
+export { jsonLdBlocks as ldJsonBlocks } from "../schemaorg";
+export { scriptJson } from "../socialText";
+
+/** The value as a record, or undefined (for walking parsed JSON without casts). */
+export const asRecord = (v: unknown): Record<string, unknown> | undefined => (isObject(v) ? v : undefined);
+
+/** The epoch seconds as an ISO day in Europe/Berlin, or undefined. */
+export function berlinDay(epochSeconds: unknown): string | undefined {
+  if (typeof epochSeconds !== "number" || !Number.isFinite(epochSeconds)) return undefined;
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Berlin",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date(epochSeconds * 1000));
+  return isoDay(parts);
+}
+
+/** A euro amount as a unit price text the retailer's format: 2.22 and "kg" give "2,22 EUR/kg". */
+export const unitPriceText = (value: number, scale: string): string =>
+  `${value.toFixed(2).replace(".", ",")} EUR/${scale}`;
+
+/**
+ * Offer blocks and categories that are not food, by the title or name a page gives them ("Damenmode", "drogerie-und-haushalt"): their
+ * products are dropped (ADR 0012 "Food only"). A name not listed here counts as food, so a page's own food/non-food tag can only add to
+ * this list, never clear it (a retailer's tag is wrong in both directions, issue #238).
+ */
+const NON_FOOD_BLOCKS =
+  /pflanz|haushalt|kosmetik|drogerie|mode$|spielzeug|kinderwelt|basteln|schlafzimmer|wohnen|^k(?:ü|ue)che$|kochen-und-backen|\bdeko\b|dekoration|feuerwerk|heimwerk|baumarkt|multimedia|alltagshelfer|geschenk(?:artikel|set)|kfz|haustier|tierbedarf|wildtier|festtafel|garten|werkzeug|elektro|^sport|sport-und|^auto(?![a-z])|^partyspass|partyzubeh/i;
+
+export const isNonFoodBlock = (name: string): boolean => NON_FOOD_BLOCKS.test(name);

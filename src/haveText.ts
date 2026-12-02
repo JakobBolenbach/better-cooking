@@ -63,7 +63,9 @@ const wordOf = (t: string) => fold(t.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu
 /**
  * Does a word of the end of a piece ("ist alle") stand at the end? Yes when no name follows it: only small words, also
  * time, place and degree ("as well", "for now", "seit gestern", "bei uns"). A word of time, place or purpose (`GONE_LEAD`)
- * right after it opens an adverbial, so the marker counts whatever noun follows ("ist aus seit dem Wochenende"). No end:
+ * right after it opens an adverbial, so the marker counts whatever noun follows ("ist aus seit dem Wochenende"; `nameIn`
+ * also stops there, so "die Milch ist alle seit der Party" names Milch only). "out of" in front of an article or
+ * packaging is a preposition like "aus" ("beans out of a can"). No end:
  * "aus" in front of an article, number, amount or packaging word is a preposition ("Tomaten aus der Dose", "Mais aus
  * Glas", "Kichererbsen aus 1 Dose"), and "alle" in front of a number or amount counts ("Eier, alle 10 Stück"). A name
  * after it ("alle Eier", "aus Spanien") keeps the word a part of the piece.
@@ -73,6 +75,11 @@ function atEnd(words: string[], i: number): boolean {
   const next = rest[0] ?? "";
   const measure = () => AMOUNT.has(next) || NUMBER.test(next) || UNIT_WORDS.has(next);
   if (words[i] === "aus" && (DETERMINERS.has(next) || measure())) return false;
+  // "Tomatoes out of a tin", "beans out of a can": "out of" in front of an article or packaging is a preposition like "aus".
+  if (words[i] === "out" && next === "of") {
+    const after = rest[1] ?? "";
+    if (DETERMINERS.has(after) || AMOUNT.has(after) || NUMBER.test(after) || UNIT_WORDS.has(after)) return false;
+  }
   if (words[i] === "alle" && measure()) return false;
   if (GONE_LEAD.has(next)) return true;
   return nameIn(rest.join(" ")) === "";
@@ -122,9 +129,13 @@ function nameIn(text: string, stopAtMarker = false): string {
   const tokens = tokensOf(text);
   const kept: string[] = [];
   let measured = false;
+  let gone = false;
   for (const [i, t] of tokens.entries()) {
     const w = wordOf(t);
     if (!w) continue;
+    // After a gone marker a word of time, place or purpose opens an adverbial: its nouns are no part of the name.
+    if (gone && GONE_LEAD.has(w)) break;
+    if (AFTER.has(w) || AFTER_END.has(w)) gone = true;
     if ((w === "of" || w === "von") && measured) continue; // "a pack of spaghetti", "eine Packung von den Spaghetti"
     if (PREPOSITION_WORDS.has(w)) {
       if (kept.length) break;
