@@ -5,6 +5,10 @@ import { fakeGet } from "./fakeGet";
 import { flyer, FOOD_PAGE, suggest } from "./globusFixtures";
 
 const TODAY = "2026-12-08";
+/** A flyer of this week with one article that no test item meets: it covers today and hides nothing. */
+const COVER = [
+  { id: "999", title: "Zzz Beispiel", price: 9.99, from: "2026-12-07", until: "2026-12-12", kind: "offer" as const },
+];
 const BASE = "https://produkte.globus.de";
 const MARKET: Market = { chain: "globus", id: "mus/musterstadt", label: "Musterstadt" };
 const want = (key: string, name: string, unit?: string): WantedItem => ({ key, name, ...(unit ? { unit } : {}) });
@@ -142,7 +146,7 @@ describe("fetchGlobusRegular", () => {
       [want("butter", "Butter"), want("zw", "Zwiebeln"), want("saf", "Safran")],
       get,
       TODAY,
-      [],
+      COVER,
     );
     expect(out.status).toBe("ok");
     expect(calls.map((c) => c.url)).toEqual([
@@ -161,7 +165,7 @@ describe("fetchGlobusRegular", () => {
 
   it("writes a product once when it fits two items", async () => {
     const { get } = fakeGet({ [url("Butter")]: BUTTER, [url("Markenbutter")]: BUTTER }, BASE);
-    const out = await fetchGlobusRegular(MARKET, [want("a", "Butter"), want("b", "Markenbutter")], get, TODAY, []);
+    const out = await fetchGlobusRegular(MARKET, [want("a", "Butter"), want("b", "Markenbutter")], get, TODAY, COVER);
     const ids = out.products.map((p) => p.id);
     expect(ids.filter((i) => i === "4000000000011")).toHaveLength(1);
     expect(out.items?.a).toContain("4000000000011");
@@ -170,7 +174,7 @@ describe("fetchGlobusRegular", () => {
 
   it("encodes the search words and sends nothing else from the item", async () => {
     const { get, calls } = fakeGet({}, BASE);
-    await fetchGlobusRegular(MARKET, [want("t", "Tomaten & Gurken (Dose) /x?y=1#z")], get, TODAY, []);
+    await fetchGlobusRegular(MARKET, [want("t", "Tomaten & Gurken (Dose) /x?y=1#z")], get, TODAY, COVER);
     expect(calls[0].url).toBe(`${BASE}/musterstadt/suggest?search=Tomaten%20%26%20Gurken%20%2Fx%3Fy%3D1%23z`);
     expect(new URL(calls[0].url).host).toBe("produkte.globus.de");
     expect(calls[0].options).toBeUndefined();
@@ -178,9 +182,9 @@ describe("fetchGlobusRegular", () => {
 
   it("builds no address from a market id of another shape", async () => {
     const { get, calls } = fakeGet({}, BASE);
-    const out = await fetchGlobusRegular({ ...MARKET, id: "mus/../evil" }, [want("a", "Butter")], get, TODAY, []);
+    const out = await fetchGlobusRegular({ ...MARKET, id: "mus/../evil" }, [want("a", "Butter")], get, TODAY, COVER);
     expect(out).toMatchObject({ status: "error", products: [] });
-    expect((await fetchGlobusRegular(null, [want("a", "Butter")], get, TODAY, [])).status).toBe("error");
+    expect((await fetchGlobusRegular(null, [want("a", "Butter")], get, TODAY, COVER)).status).toBe("error");
     expect(calls).toEqual([]);
   });
 
@@ -199,7 +203,7 @@ describe("fetchGlobusRegular", () => {
 
   it("does not make an unreadable answer a miss when others are readable, and says so (partial)", async () => {
     const { get } = fakeGet({ [url("Butter")]: BUTTER }, BASE);
-    const out = await fetchGlobusRegular(MARKET, [want("a", "Butter"), want("b", "Mehl")], get, TODAY, []);
+    const out = await fetchGlobusRegular(MARKET, [want("a", "Butter"), want("b", "Mehl")], get, TODAY, COVER);
     expect(out.status).toBe("partial");
     expect(out.misses).toEqual([]);
     expect(out.note).toContain("1 search answer(s)");
@@ -207,12 +211,12 @@ describe("fetchGlobusRegular", () => {
 
   it("keeps what it read when the limit is reached, and nothing when blocked", async () => {
     const limit = fakeGet({ [url("Butter")]: BUTTER, [url("Mehl")]: new FetchFailure("limit", "100 requests") }, BASE);
-    const partial = await fetchGlobusRegular(MARKET, [want("a", "Butter"), want("b", "Mehl")], limit.get, TODAY, []);
+    const partial = await fetchGlobusRegular(MARKET, [want("a", "Butter"), want("b", "Mehl")], limit.get, TODAY, COVER);
     expect(partial.status).toBe("partial");
     expect(partial.products.length).toBeGreaterThan(0);
     expect(partial.items?.a?.length).toBeGreaterThan(0);
     const blocked = fakeGet({ [url("Butter")]: BUTTER, [url("Mehl")]: new FetchFailure("blocked", "429") }, BASE);
-    const out = await fetchGlobusRegular(MARKET, [want("a", "Butter"), want("b", "Mehl")], blocked.get, TODAY, []);
+    const out = await fetchGlobusRegular(MARKET, [want("a", "Butter"), want("b", "Mehl")], blocked.get, TODAY, COVER);
     expect(out).toMatchObject({ status: "blocked", products: [] });
     expect(out.items).toBeUndefined();
   });
@@ -260,17 +264,24 @@ describe("fetchGlobusRegular", () => {
       const withFlyer = await fetchGlobusRegular(MARKET, wantMilk, on.get, TODAY);
       expect(withFlyer.products).toEqual([]);
       expect(withFlyer.urls).toHaveLength(2);
-      const after = fakeGet(table, "");
-      const over = await fetchGlobusRegular(MARKET, wantMilk, after.get, "2026-12-20");
+      const other = flyer([
+        { name: FOOD_PAGE, articles: [{ id: "78", title: "Beispiel Nudeln", price: "1,29 €", menge: "500 g" }] },
+      ]);
+      const after = fakeGet(
+        { ...table, "https://www.globus.de/faltblatt_online/aktuelle_woche/mus/pageitems.json": other },
+        "",
+      );
+      const over = await fetchGlobusRegular(MARKET, wantMilk, after.get, TODAY);
       expect(over.products.map((p) => p.id)).toEqual(["4045000000001"]);
       expect(over.items).toEqual({ milk: ["4045000000001"] });
     });
 
-    it("takes the regular row when the flyer is not published, and is changed when the flyer cannot be read", async () => {
+    it("is changed when the flyer is not published (as for the offers) or cannot be read", async () => {
       const none = fakeGet({ [`${BASE}${url("H-Milch")}`]: MILK }, "");
-      const missing = await fetchGlobusRegular(MARKET, wantMilk, none.get, TODAY);
-      expect(missing.status).toBe("ok");
-      expect(missing.products).toHaveLength(1);
+      expect(await fetchGlobusRegular(MARKET, wantMilk, none.get, TODAY)).toMatchObject({
+        status: "changed",
+        products: [],
+      });
       const odd = fakeGet(
         {
           [url("H-Milch")]: MILK,
@@ -285,9 +296,55 @@ describe("fetchGlobusRegular", () => {
     });
   });
 
+  describe("Sunday and Monday morning (the flyer file is still last week's)", () => {
+    const MILK = suggest([
+      { id: "4045000000001", name: "Frische H-Milch 3,8% Fett, 1 l", price: "0,89 €", unit: "0,89 € / 1&nbsp;l" },
+    ]);
+    const FLYER = flyer([
+      { name: FOOD_PAGE, articles: [{ id: "78", title: "Beispiel Nudeln", price: "1,29 €", menge: "500 g" }] },
+    ]);
+    const table = {
+      [`${BASE}${url("H-Milch")}`]: MILK,
+      [`${BASE}${url("Qqqxyz")}`]: ZWIEBELN,
+      "https://www.globus.de/faltblatt_online/aktuelle_woche/mus/pageitems.json": FLYER,
+    };
+    const wantMilk = [want("milk", "H-Milch", "ml"), want("none", "Qqqxyz")];
+
+    it("takes no regular row and no miss for found items, with a note, and is not changed", async () => {
+      for (const day of ["2026-12-13", "2026-12-14"]) {
+        const out = await fetchGlobusRegular(MARKET, wantMilk, fakeGet(table, "").get, day);
+        expect(out.status).toBe("ok");
+        expect(out.products).toEqual([]);
+        expect(out.items).toEqual({});
+        expect(out.misses).toEqual(["none"]);
+        expect(out.note).toContain("wait until the new flyer");
+      }
+    });
+
+    it("holds the items when the caller hands in last week's rows", async () => {
+      const rows = [
+        {
+          id: "78",
+          title: "Beispiel Nudeln",
+          price: 1.29,
+          from: "2026-12-07",
+          until: "2026-12-12",
+          kind: "offer" as const,
+        },
+      ];
+      const out = await fetchGlobusRegular(MARKET, wantMilk, fakeGet(table, "").get, "2026-12-13", rows);
+      expect(out).toMatchObject({ status: "ok", products: [], items: {} });
+    });
+
+    it("is changed for a file older than the gap", async () => {
+      const out = await fetchGlobusRegular(MARKET, wantMilk, fakeGet(table, "").get, "2026-12-15");
+      expect(out).toMatchObject({ status: "changed", products: [] });
+    });
+  });
+
   it("makes no request for an item with no search words", async () => {
     const { get, calls } = fakeGet({}, BASE);
-    const out = await fetchGlobusRegular(MARKET, [want("a", "(Klammer)")], get, TODAY, []);
+    const out = await fetchGlobusRegular(MARKET, [want("a", "(Klammer)")], get, TODAY, COVER);
     expect(calls).toEqual([]);
     expect(out.misses).toEqual(["a"]);
   });

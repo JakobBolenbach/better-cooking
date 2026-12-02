@@ -15,7 +15,7 @@ import { readPackText } from "../packText";
 import { foldName } from "../shopPrices";
 import { asRecord, MAX_TITLE, plausiblePrice } from "./common";
 import { euro, idText, ORIGIN_PRODUKTE, ORIGIN_WWW, parseMarketId, suggestUnitPrice, text } from "./globusData";
-import { OFFERS_PATH, parseOffers } from "./globusOffers";
+import { flyerState, OFFERS_PATH, parseOffers, weekRanges } from "./globusOffers";
 import type { ChainOutcome, FetchedProduct, Get, Market, WantedItem } from "./types";
 
 const MAX_PRODUCTS = 12;
@@ -111,8 +111,9 @@ const changed = (urls: string[], note: string): ChainOutcome => ({ status: "chan
 
 /**
  * Regular prices for the wanted items, one suggest request per item. `offers` are the store's flyer rows if the caller has them from the
- * same day; without them the flyer is read once, when the first product fits (a flyer that is not published means no offers; one that cannot
- * be read ends the run as `changed`, nothing is written). `products`, `misses`, `items` and `pages` come back for `ok` and for `partial`
+ * same day; without them the flyer is read once, when the first product fits. A flyer that is not there, cannot be
+ * read or is older than the weekend gap ends the run as `changed` (as for the offers; nothing is written). On a Sunday or Monday morning the
+ * file still is last week's: the items found are neither a miss nor a regular row, they wait for the new flyer. `products`, `misses`, `items` and `pages` come back for `ok` and for `partial`
  * (limit, cancel, unreadable answers); every other status has none (types.ts). A stored product page (`WantedItem.page`) is not used: a
  * suggest answer is smaller than a product page.
  */
@@ -131,6 +132,7 @@ export async function fetchGlobusRegular(
   const items: Record<string, string[]> = {};
   const pages: Record<string, string> = {};
   let flyer = offers;
+  let held = 0;
   let parsed = 0;
   let unreadable = 0;
   let onOffer = 0;
@@ -138,14 +140,18 @@ export async function fetchGlobusRegular(
     const failed = failedOutcome(e, urls);
     return failed.status === "partial" ? { ...failed, products: [...products.values()], misses, items, pages } : failed;
   };
-  const flyerRows = async (): Promise<FetchedProduct[] | null> => {
-    if (flyer) return flyer;
-    const url = `${ORIGIN_WWW}${OFFERS_PATH(id.code)}`;
-    urls.push(url);
-    const res = await get(url);
-    if (res.status !== 200) return (flyer = []);
-    const read = parseOffers(res.text);
-    return read ? (flyer = read.products) : null;
+  // The flyer of the store, read once: its rows and whether it is this week's ("current"), last week's before the new file ("gap"), or
+  // neither ("stale"). A file that is not there or not readable is null (the same `changed` as for the offers).
+  const flyerRows = async (): Promise<{ rows: FetchedProduct[]; state: string } | null> => {
+    if (!flyer) {
+      const url = `${ORIGIN_WWW}${OFFERS_PATH(id.code)}`;
+      urls.push(url);
+      const res = await get(url);
+      const read = res.status === 200 ? parseOffers(res.text) : null;
+      if (!read) return null;
+      flyer = read.products;
+    }
+    return { rows: flyer, state: flyerState(weekRanges(flyer), today).state };
   };
   try {
     for (const item of wanted) {
@@ -170,10 +176,23 @@ export async function fetchGlobusRegular(
         misses.push(item.key);
         continue;
       }
-      const rows = await flyerRows();
-      if (!rows)
-        return changed(urls, "Globus: the flyer file has no pages, so offer prices cannot be told from regular ones.");
-      const regular = fits.filter((f) => !onFlyer(f.product, rows, today));
+      const read = await flyerRows();
+      if (!read)
+        return changed(
+          urls,
+          "Globus: the flyer file is missing or has no pages, so offer prices cannot be told from regular ones.",
+        );
+      if (read.state === "stale")
+        return changed(
+          urls,
+          "Globus: no offer of the flyer covers today, so offer prices cannot be told from regular ones.",
+        );
+      if (read.state === "gap") {
+        // Last week's file (Sunday, Monday morning): the suggest may already show the new week's offer prices, so none is taken as regular.
+        held++;
+        continue;
+      }
+      const regular = fits.filter((f) => !onFlyer(f.product, read.rows, today));
       onOffer += fits.length - regular.length;
       if (!regular.length) {
         const page = fits.find((f) => f.product.page)?.product.page;
@@ -189,6 +208,9 @@ export async function fetchGlobusRegular(
   if (!parsed && unreadable) return changed(urls, "Globus: the product search has no product list.");
   const notes = [
     onOffer ? `${onOffer} product(s) are on this week's flyer, so no regular price was taken.` : "",
+    held
+      ? `${held} item(s) wait until the new flyer is published (it was not yet, so offer prices cannot be told from regular ones).`
+      : "",
     unreadable ? `${unreadable} search answer(s) could not be read.` : "",
   ].filter(Boolean);
   return {

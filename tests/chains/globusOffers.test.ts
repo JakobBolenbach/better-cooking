@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { currentWeek, fetchGlobusOffers, OFFERS_PATH, parseOffers } from "../../src/chains/globusOffers";
+import { currentWeek, fetchGlobusOffers, flyerState, OFFERS_PATH, parseOffers } from "../../src/chains/globusOffers";
 import { FetchFailure, type Market } from "../../src/chains/types";
 import { fakeGet } from "./fakeGet";
 import { FOOD_PAGE, flyer, normalFlyer } from "./globusFixtures";
@@ -144,6 +144,19 @@ describe("currentWeek", () => {
   });
 });
 
+describe("flyerState", () => {
+  const r = [{ from: "2026-11-30", until: "2026-12-05" }];
+  it("is current inside the week, gap on Sunday and Monday, stale before, later or without a day", () => {
+    expect(flyerState(r, "2026-12-05").state).toBe("current");
+    expect(flyerState(r, "2026-12-06")).toEqual({ state: "gap", week: r[0] });
+    expect(flyerState(r, "2026-12-07").state).toBe("gap");
+    expect(flyerState(r, "2026-12-08").state).toBe("stale");
+    expect(flyerState(r, "2026-11-29").state).toBe("stale");
+    expect(flyerState(r, "x").state).toBe("stale");
+    expect(flyerState([], "2026-12-06").state).toBe("stale");
+  });
+});
+
 describe("fetchGlobusOffers", () => {
   const path = OFFERS_PATH("mus");
 
@@ -195,8 +208,21 @@ describe("fetchGlobusOffers", () => {
     expect(calls).toHaveLength(1);
   });
 
-  it("is changed, with no rows and no guessed week, for last week's file (Monday morning)", async () => {
-    const out = await fetchGlobusOffers(MARKET, fakeGet({ [path]: normalFlyer() }, WWW).get, "2026-12-14");
+  it("is ok with last week's rows and its week on a Sunday and on a Monday morning (the flyer ends on Saturday)", async () => {
+    for (const day of ["2026-12-13", "2026-12-14"]) {
+      const out = await fetchGlobusOffers(MARKET, fakeGet({ [path]: normalFlyer() }, WWW).get, day);
+      expect(out.status).toBe("ok");
+      expect(out.products).toHaveLength(4);
+      expect(out.week).toEqual({ from: "2026-12-07", until: "2026-12-12" });
+      expect(out.note).toContain("last week's flyer");
+    }
+    const sat = await fetchGlobusOffers(MARKET, fakeGet({ [path]: normalFlyer() }, WWW).get, "2026-12-12");
+    expect(sat.status).toBe("ok");
+    expect(sat.note).toBeUndefined();
+  });
+
+  it("is changed, with no rows and no guessed week, for a file older than the weekend gap", async () => {
+    const out = await fetchGlobusOffers(MARKET, fakeGet({ [path]: normalFlyer() }, WWW).get, "2026-12-15");
     expect(out.status).toBe("changed");
     expect(out.products).toEqual([]);
     expect(out.week).toBeUndefined();
