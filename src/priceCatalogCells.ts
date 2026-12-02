@@ -125,7 +125,8 @@ export const FOLDER_NAMES: Record<NoteLang, string> = { en: "Prices", de: "Preis
 export const MARKER = "fetched-prices";
 export const KINDS = ["regular", "earlier"] as const;
 export type RegularKind = (typeof KINDS)[number];
-export const RESULTS = ["ok", "blocked", "changed", "offline", "error"] as const;
+/** `unlisted`: the market is not in the chain's market list any more (nothing was fetched, nothing is wrong with the chain; "Find stores" fixes it). */
+export const RESULTS = ["ok", "blocked", "changed", "offline", "error", "unlisted"] as const;
 export type FetchResult = (typeof RESULTS)[number];
 
 /** Limits: the whole note holds at most this many rows (food only, ADR 0012); texts are cut at these lengths. */
