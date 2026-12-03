@@ -15,10 +15,11 @@ const REFERENCE = aldiNord;
 
 /**
  * The target that asks Aldi Nord for reference prices, or undefined: the setting is off, or Aldi Nord is a chain in use anyway (its run already asks for
- * regular prices, for every list item).
+ * regular prices, for every list item). A `wide` Aldi Nord (a plan candidate by rule 3 only, no store in use) is not "in use": its run asks for offers and no
+ * regular prices (src/fetchChainStep.ts), so the reference target still comes, after it, and reads the fresh note that run wrote (the note stays one of the chain proper).
  */
 export function referenceTarget(on: boolean, targets: readonly ChainTarget[]): ChainTarget | undefined {
-  if (!on || targets.some((t) => t.id === REFERENCE.id)) return undefined;
+  if (!on || targets.some((t) => t.id === REFERENCE.id && !t.wide)) return undefined;
   return {
     id: REFERENCE.id,
     name: REFERENCE.name,

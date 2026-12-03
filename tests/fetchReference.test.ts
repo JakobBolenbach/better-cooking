@@ -46,7 +46,9 @@ const PAGES: Record<string, string> = {
   "/produkt/butter-32.html": productPage({ id: "32", name: "Butter", price: 1.79, unit: "250 g" }),
 };
 
-function setup(over: { reference?: boolean; stores?: string; shopping?: string; ticked?: boolean } = {}) {
+function setup(
+  over: { reference?: boolean; stores?: string; shopping?: string; ticked?: boolean; record?: unknown } = {},
+) {
   const v = fakeVault({ "Stores.md": over.stores ?? STORES });
   const lists = { settle: async () => undefined, storesPath: () => "Stores.md" };
   const catalogs = new PriceCatalogs({ app: { vault: v.vault } as never, noteLang: () => "en", lists });
@@ -56,7 +58,10 @@ function setup(over: { reference?: boolean; stores?: string; shopping?: string; 
     const text = PAGES[url.replace("https://www.aldi-nord.de", "")] ?? "";
     return { status: text ? 200 : 404, text, headers: {}, bytes: text.length };
   };
-  const host: Partial<FetchHost> = over.reference === undefined ? {} : { reference: () => over.reference as boolean };
+  const host: Partial<FetchHost> = {
+    ...(over.reference === undefined ? {} : { reference: () => over.reference as boolean }),
+    ...(over.record === undefined ? {} : { searchRecord: () => over.record }),
+  };
   const device: Record<string, unknown> = { confirmed: true, auto: true, ref: over.ticked ?? true };
   const local = (key: string) => ({ load: () => device[key], save: (x: unknown) => void (device[key] = x) });
   const fetcher = new PriceFetcher({
@@ -100,6 +105,11 @@ describe("the target", () => {
     const own = { ...referenceTarget(true, [])!, reference: undefined };
     delete own.reference;
     expect(referenceTarget(true, [own])).toBeUndefined();
+  });
+  it("still comes when Aldi Nord is only a wide target (rule 3, no store in use): that run asks for offers, no regular prices", () => {
+    const wide = { ...referenceTarget(true, [])!, reference: undefined, wide: true as const };
+    delete wide.reference;
+    expect(referenceTarget(true, [wide])?.reference).toBe(true);
   });
 });
 
@@ -150,6 +160,16 @@ describe("a run", () => {
     expect(r.asked.some((u) => u.includes("angebote"))).toBe(false);
     // nothing of the place or of the list goes out except the product pages' own addresses
     expect(r.asked.join(" ")).not.toMatch(/Musterstadt|50667|Milch/);
+  });
+  it("asks product pages when Aldi Nord is a wide target too (its search failed, no store in use), and keeps one note of the chain proper", async () => {
+    const record = { at: "50.94,6.96,15", day: "2026-12-08", chains: { "aldi-nord": "failed" } };
+    const r = setup({ reference: true, record });
+    await r.fetcher.run();
+    expect(r.asked.some((u) => u.includes("/produkt/"))).toBe(true);
+    const text = r.texts.get("Prices/Aldi Nord.md") ?? "";
+    expect(text).not.toContain("reference: true");
+    const note = parseCatalog(text);
+    expect(note.ok && note.catalog.regular.map((x) => x.product).sort()).toEqual(["Butter", "Weizenmehl Type 405"]);
   });
   it("marks the note it creates as a note of the reference fetch (it carries no candidacy for the plan)", async () => {
     const r = setup({ reference: true });
