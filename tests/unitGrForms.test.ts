@@ -42,9 +42,12 @@ describe("Stange keeps the stick form", () => {
     ["1 Stange Zimt", "Zimtstange"],
     ["2 Stangen Zimt", "Zimtstangen"],
     ["1 Stange Vanille", "Vanilleschote"],
-    ["2 Stangen Sellerie", "Stangensellerie"],
   ])("%s is searched as %s", (line, name) => {
     expect(itemFromLine(line, "R")).toMatchObject({ unit: undefined, name });
+  });
+
+  it("keeps celery as a stalk, not a stick", () => {
+    expect(itemFromLine("2 Stangen Sellerie", "R")).toMatchObject({ unit: "Stangen", name: "Sellerie" });
   });
 
   it("keeps leek as a stalk", () => {

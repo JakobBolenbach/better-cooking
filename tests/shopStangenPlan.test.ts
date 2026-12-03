@@ -25,11 +25,14 @@ describe("Stangen Lauch in the plan", () => {
 describe("Stangen of an item without a piece weight are not N packs", () => {
   it.each([
     ["2 Stangen Staudensellerie", "Staudensellerie", 2],
+    ["2 Stangen Sellerie", "Sellerie", 2],
     ["12 Stangen grüner Spargel", "grüner Spargel", 12],
     ["2 Stangen Zitronengras", "Zitronengras", 2],
   ])("%s against a per-piece row", (need, name, n) => {
-    const { line } = plan(`- [ ] ${need}\n`, row(name, "1.99", "1 Stück"));
-    expect(line?.packs).not.toBe(n);
-    expect(line).toBeUndefined();
+    for (const amount of ["1 Stück", "je Stück"]) {
+      const { line } = plan(`- [ ] ${need}\n`, row(name, "1.99", amount));
+      expect(line?.packs).not.toBe(n);
+      expect(line).toBeUndefined();
+    }
   });
 });

@@ -6,14 +6,13 @@ import { ingredientKey } from "./ingredientKey";
 const STICKS: [string, string, string][] = [
   [ingredientKey("Zimt"), "Zimtstange", "Zimtstangen"],
   [ingredientKey("Vanille"), "Vanilleschote", "Vanilleschoten"],
-  [ingredientKey("Sellerie"), "Stangensellerie", "Stangensellerie"],
 ];
 
 const STALK = /^stangen?$/iu;
 
 /**
  * The name for a stalk or stick unit in front of an item sold as sticks: "1 Stange Zimt" → "Zimtstange", "2 Stangen Vanille" →
- * "Vanilleschoten", "2 Stangen Sellerie" → "Stangensellerie". The unit then falls away (the pieces are the sticks). Undefined for
+ * "Vanilleschoten". The unit then falls away (the pieces are the sticks). Undefined for
  * any other item or unit, which keep their reading ("1 Stange Lauch").
  */
 export function stickName(unit: string | undefined, name: string, amount: number | undefined): string | undefined {
