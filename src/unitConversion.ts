@@ -40,10 +40,7 @@ const G: Record<string, number> = {
  */
 const PACK_KIND: Record<string, "one" | "count" | "least"> = {
   ...Object.fromEntries(
-    ["zweig", "stiel", "stängel", "handvoll", "sprig", "stem", "stalk", "handful", "stange", "stangen"].map((u) => [
-      u,
-      "one",
-    ]),
+    ["zweig", "stiel", "stängel", "handvoll", "sprig", "stem", "stalk", "handful"].map((u) => [u, "one"]),
   ),
   ...Object.fromEntries(["bund", "topf", "bunch"].map((u) => [u, "count"])),
   blatt: "least",
