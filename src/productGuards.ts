@@ -58,7 +58,7 @@ const itemHas = (item: PreparedItem, part: string, how: "start" | "end"): boolea
 export function rejected(item: PreparedItem, p: PreparedProduct): boolean {
   if (p.nonFood && !namesNonFood(item.words)) return true;
   const raws = p.words.map((w) => w.raw);
-  if (formClashes(item.forms, raws) || (item.spice && spiceClashes(item.words, raws))) return true;
+  if (formClashes(item.forms, raws) || (item.spice && spiceClashes(raws))) return true;
   for (const { key } of p.words) {
     const exempt =
       (FROZEN.has(key) && item.aisle === "frozen") ||

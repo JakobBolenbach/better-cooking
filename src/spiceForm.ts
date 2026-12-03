@@ -43,49 +43,19 @@ export function formClashes(forms: readonly string[] | undefined, rawWords: read
   return (forms ?? []).some((f) => rawWords.some((w) => OPPOSITE[f]?.some((x) => w.startsWith(x))));
 }
 
-/** Words (folded) of a baked or prepared product that carries a spice only as a flavour: such a title is no spice, whatever its aisle says. */
-const FLAVOURED = [
-  ...[
-    "stollen",
-    "schnecke",
-    "kuchen",
-    "geback",
-    "keks",
-    "platzchen",
-    "lebkuchen",
-    "spekulatius",
-    "brot",
-    "brotchen",
-    "riegel",
-    "waffel",
-  ],
-  ...[
-    "mark",
-    "paste",
-    "sauce",
-    "sosse",
-    "creme",
-    "pudding",
-    "joghurt",
-    "eis",
-    "tee",
-    "bonbon",
-    "likor",
-    "chips",
-    "wurst",
-    "schinken",
-  ],
-];
-
 /**
- * Does the title name another thing than the plain spice of a split item? Either a word that only ends with the head ("Kreuzkümmel" for
- * "Kümmelpulver", "Sternanis", "Cayennepfeffer", "Gewürznelken") or a flavoured product ("Zimt Stollen", "Paprika Mark"). `stems` are
- * the item's words; a word that starts with a stem ("Pfefferkörner") or is a split spice itself ("Paprikapulver") is no foreign one.
+ * Words (folded) that make a title another thing than the plain spice of a split item and that the shared lists do not cover: the
+ * PROCESSED words (mark, paste, sauce, chips ...) and the aisle of the title (the rightmost word, "Zimt Plätzchen") already reject the rest, and a foreign
+ * beginning ("Kreuzkümmel", "Sternanis", "Cayennepfeffer") is in DIFFERENT_PARTS. Salt is a head of its own: "Chili Salz" is a salt.
  */
-export function spiceClashes(stems: readonly string[], rawWords: readonly string[]): boolean {
+const OTHER_THING = ["stollen", "schnecke", "creme", "pudding", "joghurt", "likor", "wurst", "schinken", "salz"];
+/** The same for words that are short or common as the end of others ("Reis", "Eis"): the whole word, and the biscuit words wherever they stand ("Plätzchen Zimt"). */
+const OTHER_WORD = new Set(["eis", "tee"]);
+const OTHER_START = ["platzchen", "geback", "lebkuchen", "spekulatius", "keks"];
+
+/** Does the title name another thing than the plain spice of a split item ("Zimt Stollen", "Chili Salz")? A word may carry it anywhere ("Chili-Salz"). */
+export function spiceClashes(rawWords: readonly string[]): boolean {
   return rawWords.some(
-    (w) =>
-      FLAVOURED.some((x) => w.startsWith(x)) ||
-      (!splitSpiceForm(w) && stems.some((s) => HEADS.has(s) && w.includes(s) && !w.startsWith(s))),
+    (w) => OTHER_WORD.has(w) || OTHER_START.some((x) => w.startsWith(x)) || OTHER_THING.some((x) => w.includes(x)),
   );
 }

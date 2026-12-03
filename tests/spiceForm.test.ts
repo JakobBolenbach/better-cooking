@@ -105,11 +105,28 @@ describe("a split spice is not another thing", () => {
     ["Kümmelpulver", "Kreuzkümmel gemahlen 30 g"],
     ["Anispulver", "Sternanis 25 g"],
     ["Pfefferkörner", "Cayennepfeffer 50 g"],
-    ["Nelkenpulver", "Gewürznelken 30 g"],
     ["Vanillepulver", "Vanille Eis 500 ml"],
     ["Zimtpulver", "Zimt Plätzchen 200 g"],
     ["Paprikapulver", "Paprika Chips 100 g"],
+    ["Vanillepulver", "Eis Vanille 500 ml"],
+    ["Zimtpulver", "Plätzchen Zimt 200 g"],
+    ["Chiliflocken", "Chili Salz 100 g"],
+    ["Chiliflocken", "Chili-Salz 100 g"],
+    ["Paprikapulver", "Paprika Salz 100 g"],
   ])("%s does not meet %s", (item, title) => expect(hit(item, title)).toBe(false));
+
+  it.each([
+    ["Nelkenpulver", "Gewürznelken gemahlen 30 g"],
+    ["Zimtpulver", "Ceylonzimt gemahlen 40 g"],
+    ["Zimtpulver", "Cassiazimt 40 g"],
+  ])("%s meets the true variety %s", (item, title) => expect(hit(item, title)).toBe(true));
+
+  it("keeps the plain item from a foreign spice", () => {
+    expect(hit("Kümmel", "Kreuzkümmel gemahlen 30 g")).toBe(false);
+    expect(hit("Anis", "Sternanis 25 g")).toBe(false);
+    expect(hit("Pfeffer", "Cayennepfeffer 50 g")).toBe(false);
+    expect(hit("Nelken", "Gewürznelken 30 g")).toBe(true);
+  });
 
   it("meets a split spice written whole in the title", () => {
     expect(hit("Paprikapulver", "Paprikapulver edelsüß 50 g")).toBe(true);
