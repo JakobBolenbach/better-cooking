@@ -1,4 +1,4 @@
-// Preview of "Fetch prices" (#238): ?holen=1 shows the bar as it is at rest (the first-run notice already confirmed), ?holen=referenz the question about the reference host alone (Aldi Nord, own box), ?holen=frage with the
+// Preview of "Fetch prices" (#238): ?holen=1 shows the bar as it is at rest (the first-run notice already confirmed), ?holen=referenz the question about the reference host alone (Aldi Nord, own box), ?holen=abgelehnt a device that said no to the reference box (the menu has the way back), ?holen=frage with the
 // notice still to confirm (tap the button), ?holen=lauf a run frozen half-way, ?holen=fertig the summary of a finished run, ?holen=lidlzu the line of a flyer that gave nothing usable (with ?lidl=gelesen the button "Read the flyer again"), ?holen=lidlspaet the same download after 180 s, ?holen=lidl the download of the Lidl flyer half-way (with ?lidl=1 the Stores note has a Lidl store and its button runs a pretend download). ?veraltet=1 (with
 // ?preise=1) makes the note of Aldi a week old. A tap on the button runs a pretend fetch (no network): offers, then regular prices.
 import { chainOf } from "../src/chains";
@@ -23,7 +23,8 @@ export function previewFetch(mode: string | null, render: () => void): PricesApi
   // ?holen=referenz: a device that confirmed the first-run notice before is asked about Aldi Nord (reference prices) alone; ?holen=frage also names it.
   let confirmed = mode !== "frage";
   let auto = mode !== "frage";
-  let referenceTicked = mode !== "referenz" && mode !== "frage";
+  let referenceTicked = mode !== "referenz" && mode !== "frage" && mode !== "abgelehnt";
+  let answered = mode === "abgelehnt";
   let state: FetchState = { running: false, stores: [], entries: mode === "fertig" ? DONE : null };
   if (mode === "lidl")
     state = {
@@ -95,8 +96,9 @@ export function previewFetch(mode: string | null, render: () => void): PricesApi
     cancel: () => set({ ...state, running: false }),
     confirmed: () => confirmed,
     confirm: (on, reference) => void ((confirmed = true), (auto = on === true), (referenceTicked = reference === true)),
-    referenceAsk: () => !referenceTicked,
-    confirmReference: (on) => void (referenceTicked = on),
+    referenceAsk: () => !referenceTicked && !answered,
+    referenceDeclined: () => answered && !referenceTicked,
+    confirmReference: (on) => void ((referenceTicked = on), (answered = true)),
     autoOn: () => confirmed && auto,
     autoStored: () => undefined,
     setAuto: (on) => void (auto = on),
@@ -109,7 +111,7 @@ export function previewFetch(mode: string | null, render: () => void): PricesApi
         })
         .filter((c, i, all) => all.findIndex((x) => x.name === c.name) === i);
       const ref: ChainInUse[] =
-        mode === "frage" || mode === "referenz"
+        mode === "frage" || mode === "referenz" || mode === "abgelehnt"
           ? [{ name: "Aldi Nord", hosts: ["www.aldi-nord.de"], reference: true }]
           : [];
       return [...own, ...ref];
