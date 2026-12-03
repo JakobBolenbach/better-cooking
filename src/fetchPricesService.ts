@@ -52,6 +52,8 @@ export interface FetchHost {
   autoSwitch?: LocalStore;
   /** Where "the box for reference prices was ticked" is kept: this device and vault, not synchronised (ADR 0012 D9). Unset: never asked, no reference request. */
   referenceConfirmation?: LocalStore;
+  /** Where the version of the confirmed notice is kept (src/fetchDevice.ts, NOTICE_VERSION). Unset: the confirmation alone counts. */
+  hostsConfirmation?: LocalStore;
   autoTries?: LocalStore;
   /** The budget of the day for a big download per file (src/largeBudget.ts), kept on this device only. */
   largeTries?: LocalStore;
@@ -95,7 +97,12 @@ export class PriceFetcher implements PricesApi {
 
   constructor(private host: FetchHost) {
     this.gate = host.gate ?? new RequestGate();
-    this.device = new DeviceChoices(host.confirmation, host.autoSwitch, host.referenceConfirmation);
+    this.device = new DeviceChoices(
+      host.confirmation,
+      host.autoSwitch,
+      host.referenceConfirmation,
+      host.hostsConfirmation,
+    );
     this.regionDeps = {
       ...(host.confirmedRegions ? { confirmedRegions: host.confirmedRegions } : {}),
       step: (id, step) => this.step(id, step),
