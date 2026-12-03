@@ -1,5 +1,5 @@
 // `pnpm e2e:aldi`: Aldi Süd against the live flyer site in a throwaway vault. A store section for Aldi Süd is written into the Stores note (the page
-// has no per-market search any more, see `pnpm e2e:near`), then one real "Fetch prices" run reads the flyer. Counts (requests, offers, earlier prices, preview rows) and screenshots go to dev/e2e/.run/aldi. Local dev
+// has no per-market search any more, see `pnpm e2e:near`), then one real "Fetch prices" run reads the flyer and, for the list items, the products sitemap and product pages of www.aldi-sued.de. Counts (requests, offers, earlier prices, regular rows, preview rows) and screenshots go to dev/e2e/.run/aldi. Local dev
 // tool, not part of CI and not part of `pnpm e2e`. Env: BC_E2E_PORT (default 9336), UI_LANG, HEADLESS=0, SKIP_BUILD=1, CHAIN_TIMEOUT_S (default 240).
 // It touches nothing outside dev/e2e/.run.
 import { spawnSync } from "node:child_process";
@@ -25,7 +25,13 @@ const appDir = await ensureObsidian();
 const { vault, userdata } = setupVault(repo, runDir, lang);
 const de = lang === "de";
 const LIST = `# ${de ? "Einkaufsliste" : "Shopping list"}\n\n- [ ] 1 kg Clementinen\n- [ ] 1 kg Reis\n- [ ] 400 ml Ketchup\n- [ ] 500 g Hackfleisch\n- [ ] 1 l Milch\n`;
-fs.writeFileSync(path.join(vault, de ? "Läden.md" : "Stores.md"), `# ${de ? "Läden" : "Stores"}\n`);
+// The Stores note in the model of the stops table (ADR 0012 D4): a place (a town centre) and one row for the chain, `Use` = yes.
+const KEYS = de ? ["ort", "ort-koordinaten", "umkreis"] : ["place", "place-coordinates", "radius"];
+const HEAD = de
+  ? "| Kette | Filiale | Adresse | Koordinaten | Id | Nutzen |"
+  : "| Chain | Branch | Address | Coordinates | Id | Use |";
+const STORES = `---\n${KEYS[0]}: Köln\n${KEYS[1]}: "50.94, 6.96"\n${KEYS[2]}: 15\n---\n# ${de ? "Läden" : "Stores"}\n\n## ${de ? "Filialen" : "Branches"}\n\n${HEAD}\n| --- | --- | --- | --- | --- | --- |\n| Aldi Süd | Aldi Süd |  |  |  | ${de ? "ja" : "yes"} |\n`;
+fs.writeFileSync(path.join(vault, de ? "Läden.md" : "Stores.md"), STORES);
 fs.writeFileSync(path.join(vault, de ? "Einkaufsliste.md" : "Shopping list.md"), LIST);
 fs.rmSync(path.join(vault, de ? "Preise" : "Prices"), { recursive: true, force: true });
 fs.rmSync(out, { recursive: true, force: true });
@@ -66,8 +72,11 @@ try {
     const log = (window.__asked = []);
     const plugin = app.plugins.plugins[id];
     plugin.priceFetch.host.transport = async (url) => {
-      log.push({ url, at: Date.now() });
+      const entry = { url, at: Date.now() };
+      log.push(entry);
       const r = await requestUrl({ url, method: "GET", throw: false });
+      entry.status = r.status;
+      entry.bytes = r.arrayBuffer?.byteLength ?? 0;
       const headers = {};
       for (const [k, v] of Object.entries(r.headers ?? {})) headers[k.toLowerCase()] = String(v);
       let text = "";
@@ -84,13 +93,6 @@ try {
   await page.waitForTimeout(1500);
   const shot = (name) => page.screenshot({ path: path.join(out, `${name}.png`) });
   const view = page.locator(VIEW);
-  await page.evaluate(async (de) => {
-    const f = app.vault.getMarkdownFiles().find((x) => x.path === (de ? "Läden.md" : "Stores.md"));
-    await app.vault.modify(
-      f,
-      `# ${de ? "Läden" : "Stores"}\n\n## Aldi Süd\n- Chain: aldi-sued\n- Prices: [[Prices/Aldi Süd]]\n`,
-    );
-  }, de);
   await page.waitForTimeout(1500);
   await shot("2-added");
   console.log("STORES NOTE:\n" + fs.readFileSync(path.join(vault, de ? "Läden.md" : "Stores.md"), "utf8"));
@@ -124,15 +126,29 @@ try {
     note: note?.path,
     offerRows: count(/^\|.*\|\s*(Offer|Angebot)\s*\|/i),
     earlierRows: count(/\|\s*(Earlier|Früher|Vorher)\s*\|/i),
+    regularRows: count(/\/produkt\//),
     bytes: note?.text.length,
   };
   console.log("NOTE STATS:", JSON.stringify(stats));
   console.log("NOTE HEAD:\n" + rows.slice(0, 30).join("\n"));
   check(!!note, "the prices note of Aldi Süd was written");
-  check(
-    asked.every((u) => new URL(u).hostname === "prospekt.aldi-sued.de"),
-    "only prospekt.aldi-sued.de was asked",
+  const own = (u) => {
+    const x = new URL(u);
+    return (
+      x.hostname === "prospekt.aldi-sued.de" ||
+      (x.hostname === "www.aldi-sued.de" &&
+        (x.pathname === "/sitemap_products.xml" || /^\/produkt\/[a-z0-9-]+$/.test(x.pathname)))
+    );
+  };
+  check(asked.every(own), "only the flyer host, the products sitemap and product pages of www.aldi-sued.de were asked");
+  const www = asked.filter((u) => new URL(u).hostname === "www.aldi-sued.de");
+  const answers = await page.evaluate(() =>
+    (window.__asked ?? [])
+      .filter((r) => r.url.includes("www."))
+      .map((r) => `${r.status} ${r.bytes} ${new URL(r.url).pathname.slice(0, 60)}`),
   );
+  console.log("WWW ANSWERS:\n" + answers.join("\n"));
+  console.log("WWW REQUESTS:", www.length, "of them product pages:", www.filter((u) => u.includes("/produkt/")).length);
   await page.evaluate((id) => app.plugins.plugins[id].open({ page: "shopPlan" }), ID);
   await page.waitForTimeout(2500);
   await shot("4-plan");
