@@ -60,6 +60,18 @@ describe("neutral oil", () => {
     expect(buyNames("neutrales Bratöl zum Braten")).toEqual(["Bratöl"]);
     expect(buyNames("geschmacksneutrales Rapsöl")).toEqual(["Rapsöl"]);
   });
+  it("keeps neutral where it tells the variety apart (coconut, sesame)", () => {
+    for (const n of [
+      "geschmacksneutrales Kokosöl",
+      "neutrales Kokosöl",
+      "neutrales Sesamöl",
+      "neutral coconut oil",
+      "neutral sesame oil",
+      "neutrales Olivenöl",
+    ])
+      expect(buyNames(n)).toEqual([n]);
+    expect(buyNames("neutral canola oil")).toEqual(["canola oil"]);
+  });
   it("keeps the alternatives of the recipe before the second oil", () => {
     expect(buyNames("neutrales Öl oder Butter")).toEqual(["Sonnenblumenöl", "Butter"]);
     expect(buyNames("Butter, ersatzweise neutrales Öl")).toEqual(["Butter", "Sonnenblumenöl"]);
