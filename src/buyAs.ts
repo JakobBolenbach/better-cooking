@@ -19,11 +19,16 @@ const piecesOnly = (unit: string | undefined): boolean => !unit || /^(?:stück|s
 /** What may follow the name of a part without making it another thing: where it comes from, what it is for, the size of the egg. */
 const HARMLESS_TAIL = /^(?:von|vom|zum|zur|für|from|for|größe|grösse|size)(?![\p{L}])/iu;
 
+/** A count in the note ("von 3 Eiern", "von zwei Eiern") is an amount the line would lose: such a line stays as it is. */
+const COUNTED =
+  /\d|½|(?:^|[^\p{L}])(?:zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|zwölf|two|three|four|five|six)(?![\p{L}])/iu;
+
 /** The name before the first comma or bracket; undefined when what follows says something else ("Eigelb, gekocht"). */
 function headOf(name: string): string | undefined {
   const at = name.search(/[,(]/u);
   if (at < 0) return name.trim();
-  return HARMLESS_TAIL.test(name.slice(at).replace(/^[\s,(]+/u, "")) ? name.slice(0, at).trim() : undefined;
+  const tail = name.slice(at).replace(/^[\s,(]+/u, "");
+  return HARMLESS_TAIL.test(tail) && !COUNTED.test(tail) ? name.slice(0, at).trim() : undefined;
 }
 
 /** The fruits, singular (the plural is the singular plus "n"; Grapefruit has no plural ending), German and English. */
@@ -66,23 +71,30 @@ function fruit(word: string, n: number): string {
  * "Saft/Abrieb/Schale (von|einer) X" and "Zitronenabrieb" are the fruit in pieces. A unit other than pieces ("200 ml Zitronensaft",
  * "1 EL Zitronenschale", "100 g Eiweiß") says what is bought: the ready-made product stays.
  */
-export function boughtAs(item: { name: string; amount?: number; unit?: string }): BoughtAs | undefined {
+export function boughtAs(item: {
+  name: string;
+  amount?: number;
+  unit?: string;
+  recipes?: number;
+}): BoughtAs | undefined {
   if (!piecesOnly(item.unit)) return undefined;
   const head = headOf(item.name);
   if (!head) return undefined;
   const amount = item.amount;
+  // Lines without an amount that were merged keep no sum, only their recipes: the count of one line is what each recipe needs.
+  const times = amount === undefined ? Math.max(1, item.recipes ?? 1) : 1;
   const key = ingredientKey(head);
   if (key && (key === YOLK || key === WHITE))
-    return { name: "Eier", amount: amount ?? 1, part: key === YOLK ? "yolk" : "white" };
+    return { name: "Eier", amount: (amount ?? 1) * times, part: key === YOLK ? "yolk" : "white" };
   const phrase = PHRASE.exec(head);
   if (phrase) {
     const inName = phrase[1] ? 1 : phrase[2] ? count(phrase[2]) : undefined;
     if (inName !== undefined && amount !== undefined) return undefined;
-    const n = inName ?? amount ?? 1;
+    const n = (inName ?? amount ?? 1) * (inName !== undefined ? times : 1);
     return n > 0 ? { name: fruit(phrase[3], n), amount: n } : undefined;
   }
   const compound = COMPOUND.exec(head);
-  return compound ? { name: fruit(compound[1], amount ?? 1), amount: amount ?? 1 } : undefined;
+  return compound ? { name: fruit(compound[1], (amount ?? 1) * times), amount: (amount ?? 1) * times } : undefined;
 }
 
 /** A yolk or white line as the plan has it: how many, and for which recipes. */
@@ -94,8 +106,9 @@ export interface EggPart {
 
 /**
  * The eggs that yolks and whites need together. A yolk and a white of the same recipe are one egg ("2 Eigelb" and "2 Eiweiß" of a
- * cake are 2 eggs, not 4); parts of different recipes are separate eggs. The list does not keep the amount per recipe, so lines that
- * share a recipe are taken as the same eggs as far as both reach (the smaller amount is the shared one).
+ * cake are 2 eggs, not 4). That is known only when both lines belong to that one recipe and no other; the list keeps no amount per
+ * recipe, so a line of several recipes could be yolks of one and whites of another. In doubt the amounts add up (too many eggs is
+ * safer than too few).
  */
 export function eggsNeeded(parts: readonly EggPart[]): number {
   const left = parts.map((p) => p.amount);
@@ -103,7 +116,8 @@ export function eggsNeeded(parts: readonly EggPart[]): number {
   let shared = 0;
   for (const y of of("yolk"))
     for (const w of of("white")) {
-      if (!parts[y].recipes.some((r) => parts[w].recipes.includes(r))) continue;
+      if (parts[y].recipes.length !== 1 || parts[w].recipes.length !== 1 || parts[y].recipes[0] !== parts[w].recipes[0])
+        continue;
       const m = Math.min(left[y], left[w]);
       left[y] -= m;
       left[w] -= m;

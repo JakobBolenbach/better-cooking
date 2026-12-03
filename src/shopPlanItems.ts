@@ -72,7 +72,7 @@ export function shopItemsFromList(text: string): ShopItem[] {
     )
       continue;
     // A part is bought as the whole (src/buyAs.ts): the plan asks for eggs and lemons, the list line stays as written.
-    const whole = packOnly ? undefined : boughtAs({ name, amount, unit });
+    const whole = packOnly ? undefined : boughtAs({ name, amount, unit, recipes: read.recipes.length });
     if (whole?.part) {
       eggParts.push({ part: whole.part, amount: whole.amount, recipes: read.recipes });
       continue;

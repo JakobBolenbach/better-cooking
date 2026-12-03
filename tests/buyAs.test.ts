@@ -55,6 +55,11 @@ describe("eggs needed for yolks and whites", () => {
     expect(eggsNeeded([y(2, "Cake"), w(2, "Cake")])).toBe(2);
     expect(eggsNeeded([y(3, "Cake"), w(2, "Cake")])).toBe(3);
   });
+  it("shares eggs only when both lines belong to the one same recipe", () => {
+    // A: 1 yolk and 3 whites, B: 3 yolks. The list has "4 Eigelb · A, B" and "3 Eiweiß · A": 6 eggs, not 4.
+    expect(eggsNeeded([y(4, "A", "B"), w(3, "A")])).toBe(7);
+    expect(eggsNeeded([y(2, "A", "B"), w(2, "A", "B")])).toBe(4);
+  });
   it("does not merge different recipes or lines without a recipe", () => {
     expect(eggsNeeded([y(2, "A"), w(2, "B")])).toBe(4);
     expect(eggsNeeded([y(1), w(1)])).toBe(2);
@@ -67,6 +72,19 @@ describe("the plan's items", () => {
     const items = shopItemsFromList("- [ ] 2 Eigelb · Cake\n- [ ] 2 Eiweiß · Cake\n");
     expect(items).toHaveLength(1);
     expect(items[0]).toMatchObject({ name: "Eier", amount: 2 });
+  });
+  it("counts a line without an amount once per recipe", () => {
+    const one = (text: string) => shopItemsFromList(text)[0];
+    expect(one("- [ ] Saft einer Zitrone · A, B\n")).toMatchObject({ name: "Zitronen", amount: 2 });
+    expect(one("- [ ] Saft von 2 Zitronen · A, B\n")).toMatchObject({ name: "Zitronen", amount: 4 });
+    expect(one("- [ ] Zitronenabrieb · A, B\n")).toMatchObject({ amount: 2 });
+    expect(one("- [ ] Eigelb · A, B\n")).toMatchObject({ name: "Eier", amount: 2 });
+    expect(one("- [ ] 3 Eigelb · A, B\n")).toMatchObject({ name: "Eier", amount: 3 });
+  });
+  it("leaves a count in the note alone", () => {
+    expect(as("Eiweiß (von 3 Eiern)")).toBeUndefined();
+    expect(as("Eigelb, von zwei Eiern")).toBeUndefined();
+    expect(as("Eiweiß, von einem Ei")).toMatchObject({ name: "Eier", amount: 1 });
   });
   it("adds to plain eggs", () => {
     const items = shopItemsFromList("- [ ] 3 Eier · A\n- [ ] 1 Eigelb · B\n");
