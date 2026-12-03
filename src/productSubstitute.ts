@@ -3,12 +3,13 @@
 // product under another name) a substitute is a different product, so:
 // - A substitute never beats a real match: it is tried only when none of the item's names has a real product at the store, and the plan
 //   drops a store's substitute row when any store (or a hand price) has a real price for the item (src/fetchedRows.ts).
-// - Two kinds. A table entry names the shelf words of the substitute, met by equal title words, with veto words (never a fish stock for
-//   poultry) and an allowlist `only`, like an alias. A variant word (light, lactose-free, a red onion for an onion) is a product the
+// - Two kinds. A table entry names the shelf words of the substitute, met by equal title words, with veto words and an allowlist `only`,
+//   like an alias (a bare "Fond" is no entry: its kind is not known). A variant word (light, lactose-free, a red onion for an onion) is a product the
 //   matcher already meets with a lower score; a title with it is a substitute for a name that did not ask for it, and is dropped as
 //   soon as a product without it exists.
 // - No request of its own: substitutes are matched in what the catalogs hold. Pure, tested in tests/productSubstitute.test.ts.
 
+import { replaceWith, tableEntries } from "./productAlias";
 import { canon } from "./productGuards";
 import {
   matchPrepared,
@@ -24,51 +25,22 @@ import {
 const SUBSTITUTES: readonly { from: string; to: readonly string[]; not?: string; only?: string }[] = [
   { from: "vanillezucker", to: ["vanillinzucker"], not: "bourbon pudding sauce", only: "vanillinzucker" },
   { from: "magerquark", to: ["speisequark magerstufe"], only: "speisequark magerstufe" },
-  {
-    from: "geflugelfond",
-    to: ["fond"],
-    not: "fisch krebs hummer gemuse wild kalb rind lamm schwein pilz",
-    only: "fond klassisch kochfertig",
-  },
-  {
-    from: "huhnerfond",
-    to: ["fond"],
-    not: "fisch krebs hummer gemuse wild kalb rind lamm schwein pilz",
-    only: "fond klassisch kochfertig",
-  },
-  {
-    from: "rinderfond",
-    to: ["fond"],
-    not: "fisch krebs hummer gemuse wild geflugel huhn hahnchen lamm schwein pilz kalb",
-    only: "fond klassisch kochfertig",
-  },
 ];
 
-const keys = (text: string): string[] => text.split(" ").map((w) => canon(w) || w);
-const ENTRIES = SUBSTITUTES.map((s) => ({
-  from: keys(s.from),
-  to: s.to.map(keys),
-  not: s.not ? keys(s.not) : [],
-  only: s.only ? keys(s.only) : undefined,
-}));
+const ENTRIES = tableEntries(SUBSTITUTES);
 
 /** The substitutes of a prepared item: the item with the words of an entry put in place of the entry's name; each shelf name is one item. */
 export function substituteItems(wanted: PreparedItem): PreparedItem[] {
-  const out: PreparedItem[] = [];
-  for (const { from, to, not, only } of ENTRIES) {
-    if (!from.every((w) => wanted.words.includes(w))) continue;
-    const rest = wanted.words.filter((w) => !from.includes(w));
-    for (const shelf of to)
-      out.push({
-        ...wanted,
-        variants: undefined,
-        words: [...rest, ...shelf],
-        kinds: new Set([...wanted.kinds, ...shelf]),
-        veto: not,
-        only,
-      });
-  }
-  return out;
+  return ENTRIES.flatMap((e) =>
+    replaceWith(e, wanted.words).map((r) => ({
+      ...wanted,
+      variants: undefined,
+      words: r.words,
+      kinds: new Set([...wanted.kinds, ...r.shelf]),
+      veto: e.not,
+      only: e.only,
+    })),
+  );
 }
 
 const LIGHT = /^(light|(?:laktose|lactose)frei\p{L}*)$/u;
@@ -93,30 +65,33 @@ export interface Found<T extends MatchProduct> {
 }
 
 /**
- * The first names that find a real product win (the main name, then its alternatives). Without one: the first name whose matches are
- * all variants (they are marked), then a table substitute of any name. Nothing: the first name with no matches.
+ * The first names that find a real product win (the main name, then its alternatives). A real product counts only when `usable` says the
+ * store can price the need with it; real products none of which is usable are the last resort (the line stays unpriced as before). Without
+ * one: the first name whose matches are all variants (they are marked), then a table substitute of any name. Variants are left out before
+ * the score bands are counted, so one never pushes a real product out of the top bands.
  */
 export function matchSubstituting<T extends MatchProduct>(
   names: readonly PreparedItem[],
   ready: readonly CatalogEntry<T>[],
   need: MatchNeed<T>,
   limit: number,
+  usable: (p: T) => boolean = () => true,
 ): Found<T> {
   let variant: Found<T> | undefined;
+  let unusable: Found<T> | undefined;
   for (const wanted of names) {
-    const found = matchPrepared(wanted, ready, limit, need);
-    const real = found.filter((m) => !isVariant(wanted, preparedOf(ready, m.product)));
-    if (real.length) return { wanted, auto: real, substitute: false };
-    if (found.length && !variant) variant = { wanted, auto: found, substitute: true };
+    const real = matchPrepared(wanted, ready, limit, { ...need, skip: (_, p) => isVariant(wanted, p) });
+    if (real.some((m) => usable(m.product))) return { wanted, auto: real, substitute: false };
+    if (real.length && !unusable) unusable = { wanted, auto: real, substitute: false };
+    if (variant) continue;
+    const found = matchPrepared(wanted, ready, limit, { ...need, skip: (_, p) => !isVariant(wanted, p) });
+    if (found.length) variant = { wanted, auto: found, substitute: true };
   }
-  if (variant) return variant;
+  if (variant?.auto.some((m) => usable(m.product))) return variant;
   for (const name of names)
     for (const wanted of substituteItems(name)) {
       const auto = matchPrepared(wanted, ready, limit, need);
-      if (auto.length) return { wanted, auto, substitute: true };
+      if (auto.some((m) => usable(m.product))) return { wanted, auto, substitute: true };
     }
-  return { wanted: names[0], auto: [], substitute: false };
+  return unusable ?? variant ?? { wanted: names[0], auto: [], substitute: false };
 }
-
-const preparedOf = <T extends MatchProduct>(ready: readonly CatalogEntry<T>[], product: T): PreparedProduct =>
-  (ready.find((e) => e.product === product) as CatalogEntry<T>).prepared;

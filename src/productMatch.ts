@@ -63,6 +63,8 @@ export interface MatchNeed<T extends MatchProduct = MatchProduct> {
   unit?: string;
   /** Decides between products of the same score before the per-store cap (the cheapest first); without it catalog order decides there. */
   compare?: (a: T, b: T) => number;
+  /** Leaves a product out before the bands are counted (a variant must not push a real product out of the top bands). */
+  skip?: (product: T, prepared: PreparedProduct) => boolean;
 }
 
 /** How many score bands are kept per store (all products of a band stay, up to `MAX_PER_STORE`). */
@@ -354,6 +356,7 @@ export function matchPrepared<T extends MatchProduct>(
   const wanted = typeof item === "string" ? prepareItem(item, need?.unit) : item;
   const found: ProductMatch<T>[] = [];
   for (const { product, prepared } of catalog) {
+    if (need?.skip?.(product, prepared)) continue;
     const score = scoreProduct(wanted, prepared);
     if (score !== null) found.push({ product, score });
   }
