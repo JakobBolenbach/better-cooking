@@ -79,6 +79,7 @@ export default class BetterCookingPlugin extends Plugin {
     catalogs: this.priceCatalogs,
     confirmation: localStore(this.app, LOCAL_KEYS.fetchConfirmed),
     autoSwitch: localStore(this.app, LOCAL_KEYS.fetchAuto),
+    hostsConfirmation: localStore(this.app, LOCAL_KEYS.fetchHosts),
     referenceConfirmation: localStore(this.app, LOCAL_KEYS.fetchReference),
     autoTries: localStore(this.app, LOCAL_KEYS.fetchAutoTries),
     largeTries: localStore(this.app, LOCAL_KEYS.fetchLargeTries),
