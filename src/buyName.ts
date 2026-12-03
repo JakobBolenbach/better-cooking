@@ -115,7 +115,7 @@ function mainText(name: string): string {
 export function buyNames(name: string, fromRecipe = true): string[] {
   // plainName drops temperature words ("kaltes oder lauwarmes Wasser" → "oder Wasser"): a separator left at an edge goes with them.
   const edge = (t: string): string => t.replace(/^(?:oder|or)\s+|\s+(?:oder|or)$/iu, "");
-  // A product the recipe's source names ("laut Quelle Sonnenblumenöl") is tried before the general name ("Öl").
+  // A product the recipe's source names ("laut Quelle Weinessig") is tried before the general name ("Essig").
   const alternatives = alternativesOf(name);
   const fromSource = alternatives.filter((a) => SOURCE_LEAD.test(a)).map(withoutMarker);
   const others = alternatives.filter((a) => !SOURCE_LEAD.test(a)).map(withoutMarker);

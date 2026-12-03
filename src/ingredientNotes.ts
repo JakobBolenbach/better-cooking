@@ -1,7 +1,7 @@
 // Notes in a list name that are no part of what is bought: a clause with a verb or a function word ("Menge nicht angegeben"), an amount
 // note ("10 bis 15 g", "ggf. 10 ml mehr"), a source note ("laut Quelle besser", "Original: ...") and a place note ("aus dem Kühlregal").
 // `split` (src/ingredientTail.ts) drops them before the comma parts and brackets are read as kinds, so none of their words becomes a
-// word every product title must have. A product the source names ("in der Quelle Sonnenblumenöl") is kept as "laut Quelle Sonnenblumenöl":
+// word every product title must have. A product the source names ("in der Quelle Weinessig") is kept as "laut Quelle Weinessig":
 // an alternative that is tried first (src/buyName.ts). Pure, tested in tests/ingredientNotes.test.ts.
 
 import { KIND_CHANGER_WORDS, PRODUCT_WORDS, foldedSet, inSetOrDeclined, normalize } from "./ingredientWords";
@@ -41,7 +41,7 @@ const NOTE_WORDS = wordSet([
 /** "10 bis 15 g", "10 ml mehr": a number with one of these is an amount note. */
 const RANGE_WORDS = wordSet(["bis", "mehr", "weniger", "to", "more", "less"]);
 
-/** "Original: harina": the foreign name of the source. Without the colon "original" can be a kind ("original di Bufala"). */
+/** "Original: arroz": the foreign name of the source. Without the colon "original" can be a kind ("original di Bufala"). */
 const ORIGINAL_NOTE = /\boriginal\s*:/iu;
 /** A fat level or a flour type: a number the product has to carry. */
 const NUMBER_KIND = /\d+(?:[.,]\d+)?\s*%|\b(?:type|typ)\s*\d+/giu;
@@ -60,7 +60,7 @@ const SOURCE_WORDS = wordSet([
 
 const wordsOf = (clause: string): string[] => clause.toLowerCase().match(/[\p{L}]+/gu) ?? [];
 
-/** The marker of a source clause and the one word that follows it ("in der Quelle Sonnenblumenöl", "laut Quelle: ungesalzen"). */
+/** The marker of a source clause and the one word that follows it ("in der Quelle Weinessig", "laut Quelle: ungesalzen"). */
 const SOURCE_WORD = /^(?:in\s+der\s+|laut\s+)quelle:?\s+(\p{L}[\p{L}-]*)$/iu;
 
 const sourceWord = (clause: string): string | undefined => {
@@ -131,6 +131,6 @@ const CHILLED_PLACE = /\b(?:aus|von|im|vom)\s+(?:dem\s+|der\s+)?Kühl(?:regal|th
 /** The frozen shelf: the word "TK" stays, so frozen is not mixed with fresh. */
 const FROZEN_PLACE = /\b(?:aus|von|im|vom)\s+(?:dem\s+|der\s+)?(?:Tiefkühl|Gefrier)\w*/giu;
 
-/** The text without the place of the shelf ("Gnocchi aus dem Kühlregal" → "Gnocchi"); the frozen shelf becomes "TK". */
+/** The text without the place of the shelf ("Tortellini aus dem Kühlregal" → "Tortellini"); the frozen shelf becomes "TK". */
 export const withoutPlaceNote = (text: string): string =>
   text.replace(FROZEN_PLACE, " TK ").replace(CHILLED_PLACE, " ");

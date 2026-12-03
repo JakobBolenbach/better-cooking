@@ -96,8 +96,8 @@ export function split(name: string): { main: string; tail: string; alternatives:
 }
 
 /**
- * A product the source names stays only when it is a closer form of the main name (the same head as a compound: "Öl" and
- * "Sonnenblumenöl"). One that replaces the written product ("Dinkelmehl" with "Weizenmehl") or is no product is dropped, so it is never
+ * A product the source names stays only when it is a closer form of the main name (the same head as a compound: "Essig" and
+ * "Weinessig"). One that replaces the written product ("Dinkelmehl" with "Weizenmehl") or is no product is dropped, so it is never
  * searched before the written name and never travels with the name when lines are merged.
  */
 function refiningSources(part: string, main: string): string {
