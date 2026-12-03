@@ -94,7 +94,7 @@ export const withoutContainer = (text: string): string =>
  */
 const WATER_PRODUCT = /sprudel|still|mineral|sparkling|kohlens|medium|classic|prickel|soda|tonic|quell|heil/iu;
 function mainText(name: string): string {
-  // Water with a preparation ("Wasser (abgekocht)", "Wasser, gefiltert") is water; sparkling, still and mineral water are products.
+  // Water with a preparation ("Wasser (gekocht)", "Wasser, gefiltert") is water; sparkling, still and mineral water are products.
   const { main, tail } = split(name);
   if (tail && !WATER_PRODUCT.test(tail) && isWater(main)) return main;
   const withWater = plainName(name, true);
@@ -112,7 +112,7 @@ function mainText(name: string): string {
 export function buyNames(name: string, fromRecipe = true): string[] {
   // plainName drops temperature words ("kaltes oder lauwarmes Wasser" → "oder Wasser"): a separator left at an edge goes with them.
   const edge = (t: string): string => t.replace(/^(?:oder|or)\s+|\s+(?:oder|or)$/iu, "");
-  // A product the recipe's source names ("laut Quelle Weinessig") is tried before the general name ("Essig").
+  // A product the recipe's source names ("laut Quelle Himbeeressig") is tried before the general name ("Essig").
   const alternatives = alternativesOf(name);
   const fromSource = alternatives.filter((a) => isSourceAlternative(a)).map(withoutMarker);
   const others = alternatives.filter((a) => !isSourceAlternative(a)).map(withoutMarker);

@@ -1,7 +1,7 @@
 // Notes in a list name that are no part of what is bought: a clause with a verb or a function word ("Gewicht ist unbekannt"), an amount
 // note ("3 bis 5 g", "evtl. 20 ml weniger"), a source note ("laut Quelle besser", "Original: ...") and a place note ("aus dem Kühlregal").
 // `split` (src/ingredientTail.ts) drops them before the comma parts and brackets are read as kinds, so none of their words becomes a
-// word every product title must have. A product the source names ("in der Quelle Weinessig") is kept as "laut Quelle Weinessig":
+// word every product title must have. A product the source names ("in der Quelle Himbeeressig") is kept as "laut Quelle Himbeeressig":
 // an alternative that is tried first (src/buyName.ts). Pure, tested in tests/ingredientNotes.test.ts.
 
 import {
@@ -68,7 +68,7 @@ const ORIGINAL_NOTE = /\boriginal\s*:/iu;
 const NUMBER_KIND = /\d+(?:[.,]\d+)?\s*%|\b(?:type|typ)\s*\d+/giu;
 const wordsOf = (clause: string): string[] => clause.toLowerCase().match(/[\p{L}]+/gu) ?? [];
 
-/** The marker of a source clause and the one word that follows it ("in der Quelle Weinessig", "laut Quelle: ungesalzen"). */
+/** The marker of a source clause and the one word that follows it ("in der Quelle Himbeeressig", "laut Quelle: ungesalzen"). */
 const SOURCE_WORD = /^(?:in\s+der\s+|laut\s+)quelle:?\s+(\p{L}[\p{L}-]*)$/iu;
 
 const SALT_KIND = new Set(["gesalzen", "ungesalzen", "natur"]);
@@ -91,7 +91,7 @@ export const sourceProduct = (clause: string): string | undefined => {
   return word && /^\p{Lu}/u.test(word) ? word : undefined;
 };
 
-/** Is a list alternative one that names a product of the source ("laut Quelle Weinessig")? */
+/** Is a list alternative one that names a product of the source ("laut Quelle Himbeeressig")? */
 export const isSourceAlternative = (alternative: string): boolean =>
   new RegExp(`^${SOURCE_MARKER}`, "iu").test(alternative);
 
@@ -129,6 +129,33 @@ const REJECTION_WORDS = wordSet([
 const ZU_RECOMMENDS = /\bzu\s+(?:bevorzugen|empfehlen|verwenden|nehmen|wählen)\b/giu;
 const rejects = (clause: string): boolean =>
   wordsOf(clause.replace(ZU_RECOMMENDS, " ")).some((w) => REJECTION_WORDS.has(w));
+/** Words of a note on the amount or the recipe: "Menge nicht angegeben", "laut Quelle zu salzig" say nothing about the product. */
+const AMOUNT_WORDS = wordSet([
+  "menge",
+  "angabe",
+  "angegeben",
+  "gewicht",
+  "amount",
+  "bis",
+  "mehr",
+  "weniger",
+  "to",
+  "more",
+  "less",
+]);
+
+/**
+ * A clause that rejects a kind of the product ("TK sind nicht geeignet"): it names a kind (`carriesKind`) and has no source or amount
+ * word. Every other clause with a negation or "zu" is a note ("Menge nicht angegeben", "laut Quelle zu salzig") and drops.
+ */
+export function isRejection(clause: string): boolean {
+  const ws = wordsOf(clause);
+  if (ORIGINAL_NOTE.test(clause) || ws.some((w) => SOURCE_WORDS.has(w) || AMOUNT_WORDS.has(w))) return false;
+  return isNoteClause(clause) && rejects(clause) && carriesKind(clause);
+}
+
+/** Has the name (brackets, comma and semicolon parts) a rejecting clause? Such a name stays as written (`plainName`). */
+export const hasRejection = (name: string): boolean => name.split(/[()]|\s*[;,](?!\d)\s*/).some(isRejection);
 
 /** Words after "ist"/"sind" that recommend the subject. */
 const RECOMMENDS = wordSet([
@@ -190,10 +217,18 @@ function keptKinds(clause: string): string {
 /** What of the dropped clauses of a whole name (brackets and comma parts) still says what the product is, when no other part does. */
 export const keptKindsOf = (dropped: string[]): string => dropped.map(keptKinds).filter(Boolean).join(" ");
 
+/** The name of a line with a rejecting clause as written, each bracket as a comma part in its place ("Joghurt (laktosefreier ist nicht nötig)" is "Joghurt, laktosefreier ist nicht nötig"). */
+export const asWritten = (text: string): string =>
+  text
+    .replace(/\s*\(([^)]*)\)/g, (_m, inner: string) => `, ${inner.trim()}`)
+    .replace(/\s+/g, " ")
+    .replace(/\s+,/g, ",")
+    .trim();
+
 /**
  * The text without its note clauses; a clause that names a product of the source becomes "laut Quelle X". Commas inside numbers stay.
- * A note that rejects ("TK sind nicht geeignet") stays as written: its words are required, so nothing is matched wider (no gain, no
- * harm). The dropped clauses go to `dropped` when given, so the caller can read the kind they recommend once it has seen all parts.
+ * A clause that rejects a kind ("TK sind nicht geeignet", `isRejection`) stays as written: its words are required, so nothing is matched wider (no gain, no
+ * harm); `plainName` keeps the whole name then. The dropped clauses go to `dropped` when given, so the caller can read the kind they recommend once it has seen all parts.
  */
 export function withoutNotes(text: string, dropped: string[] = []): string {
   const out: string[] = [];
@@ -204,7 +239,7 @@ export function withoutNotes(text: string, dropped: string[] = []): string {
     const word = sourceWord(c);
     if (product) out.push(`${SOURCE_MARKER} ${product}`);
     else if (word) out.push(word);
-    else if (isNoteClause(c) && !rejects(c)) dropped.push(c);
+    else if (isNoteClause(c) && !isRejection(c)) dropped.push(c);
     else out.push(c);
   }
   return out.join(", ");

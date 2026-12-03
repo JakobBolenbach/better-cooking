@@ -30,6 +30,7 @@ import {
   type CountedWord,
 } from "./ingredientContainer";
 import { split } from "./ingredientTail";
+import { hasRejection } from "./ingredientNotes";
 
 export { UNIT_WORDS };
 
@@ -322,6 +323,8 @@ export const kindsOf = (text: string): string => {
  * a line is only water ("Heißes oder kaltes Wasser").
  */
 export function plainName(name: string, keepWaterWords = false): string {
+  // A clause that rejects a kind ("TK sind nicht geeignet") keeps the whole name as written: none of its words is read or moved, so no product meets it.
+  if (hasRejection(name)) return name.trim();
   const { main, tail } = split(name);
   const { words: core, kind } = mainWords(main);
   const ws = (kind ? main.replace(IN_PIECES, " ") : main).split(/\s+/).filter(Boolean);

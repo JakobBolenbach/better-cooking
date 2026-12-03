@@ -13,7 +13,7 @@ import { isWater } from "./water";
 import { isContainer, sameSize, sizeOf, splitWithSize } from "./containerSize";
 import { kindsOf, nameRank, pluralName, plainName, sameIngredient } from "./ingredientKey";
 import { alternativesOf, withoutAlternatives } from "./ingredientTail";
-import { isSourceAlternative } from "./ingredientNotes";
+import { asWritten, hasRejection, isSourceAlternative } from "./ingredientNotes";
 import type { IngredientGroup } from "./types";
 
 export interface Item {
@@ -81,8 +81,10 @@ export function itemFromLine(line: string, recipe: string | undefined, factor = 
   // Without state and use words ("weiche Butter", "Salz nach Geschmack"); kitchen work in front of the noun falls away for the ingredients of WORK_NOUNS only.
   const base = plainName(writtenPlural(line, ingredientName(line) || q.rest || line.trim(), amount));
   // Kinds after a comma or in brackets ("Zucker, braun", "Milch (3,5 %)") are part of the ingredient.
-  const kinds = kindsOf(q.rest);
-  let name = kinds ? `${base}, ${kinds}` : base;
+  // A clause that rejects a kind ("TK sind nicht geeignet") keeps the whole name as written, in place (not read as kinds): no product meets it.
+  const rejecting = hasRejection(q.rest);
+  const kinds = rejecting ? "" : kindsOf(q.rest);
+  let name = rejecting ? asWritten(q.rest) : kinds ? `${base}, ${kinds}` : base;
   // "..., ersatzweise normale Walnusskerne" is no kind, but the buyer may take it: it stays on the line in brackets, the identity ignores it.
   const alternatives = alternativesOf(q.rest);
   if (alternatives.length) name += ` (${alternatives.join("; ")})`;

@@ -37,7 +37,7 @@ export function prefixAllowed(item: string, prefix: string): boolean {
   return !DIFFERENT.some((x) => whole.startsWith(x)) && !STEMS.some((x) => whole.startsWith(x));
 }
 
-/** Is `product` a compound of `head` that the matcher takes as the same thing ("Weinessig" for "Essig")? */
+/** Is `product` a compound of `head` that the matcher takes as the same thing ("Himbeeressig" for "Essig")? */
 export function closerForm(head: string, product: string): boolean {
   const item = tail(ingredientKey(head)) || normalize(head);
   const word = tail(ingredientKey(product) || normalize(product));
