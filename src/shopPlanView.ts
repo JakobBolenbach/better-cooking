@@ -3,15 +3,17 @@
 // Tested in tests/shopPlanView.test.ts.
 
 import { language } from "./i18n";
-import { amountKind, type PlanInput } from "./shopPlanItems";
+import type { PlanInput } from "./shopPlanItems";
 import { choiceId } from "./productChoices";
 import { parseAmount } from "./shopAmount";
-import type { PlanLine, PlanPart, PlanStore, ShopHint, ShopItem, ShopPlan, ShopResult } from "./shopPlan";
-import { priceUsable, resolveSettings, rowFits, usablePrices, type PriceRow, type ShopSettings } from "./shopPrices";
+import type { PlanLine, PlanPart, PlanStore, ShopHint, ShopItem, ShopResult } from "./shopPlan";
+import { priceUsable, resolveSettings, usablePrices, type ShopSettings } from "./shopPrices";
 import { amountText } from "./shopping";
 import { referencePrices, referenceSum, type ReferenceView } from "./shopPlanReference";
 export { lacking, nothingPriced, onlyReference, planEmpty, type PlanEmpty } from "./shopPlanEmpty";
 import { routeView, type Leg, type RouteView } from "./shopPlanRoute";
+import { missingViews, type MissingView } from "./shopPlanMissing";
+export type { MissingView, MissingWhy } from "./shopPlanMissing";
 
 export interface LineView {
   /** The list's amount and name, e.g. "250 g red lentils". */
@@ -91,19 +93,6 @@ export interface StoreView {
   lines: LineView[];
   sum: number;
   nothingToBuy: boolean;
-}
-/** Why an item has no price in any store: no price row, only offers that are not valid, or prices that do not fit the amount. */
-export type MissingWhy =
-  | { kind: "none" }
-  | { kind: "expired" }
-  | { kind: "appOnly" }
-  | { kind: "unit"; have: string[]; need: string; needText: string };
-export interface MissingView {
-  name: string;
-  /** Cheapest store and price elsewhere, when one sells it. */
-  elsewhere?: { store: string; price: number };
-  /** Only without `elsewhere`. */
-  why?: MissingWhy;
 }
 export interface HintView {
   store: string;
@@ -238,48 +227,6 @@ export function lineView(l: PlanLine, store: string, input: PlanInput): LineView
   };
 }
 
-/** What the prices of an item are priced by, as kinds ("weight", "count", ...), for the rows that are valid today. */
-function haveKinds(rows: PriceRow[], packOnly: boolean): string[] {
-  const kinds = rows.map((r) => {
-    const pack = r.amount?.trim() ? parseAmount(r.amount) : null;
-    if (pack?.loose && packOnly) return "loose";
-    return pack ? amountKind(pack.size, pack.unit) : "unreadable";
-  });
-  return [...new Set(kinds)];
-}
-
-function whyMissing(it: ShopItem, input: PlanInput, today: string, s: ShopSettings): MissingWhy {
-  const rows = input.prices.filter((r) => rowFits(it, r) && !r.fallback);
-  if (rows.length === 0) return { kind: "none" };
-  const dated = rows.filter((r) => priceUsable(r, today));
-  if (dated.length === 0) return { kind: "expired" };
-  const valid = dated.filter((r) => s.includeAppOnly || !r.appOnly);
-  if (valid.length === 0) return { kind: "appOnly" };
-  return {
-    kind: "unit",
-    have: haveKinds(valid, !!it.packOnly),
-    need: amountKind(it.amount, it.unit),
-    needText: amountOf(it),
-  };
-}
-
-/** The missing items with the list's name; the planner says which item each one is. */
-function missingViews(
-  plan: ShopPlan,
-  input: PlanInput,
-  req: ViewRequest,
-  s: ShopSettings,
-  priced: ReadonlyMap<number, unknown>,
-): MissingView[] {
-  return plan.missing
-    .filter((m) => !priced.has(m.index))
-    .map((m) => {
-      const it = input.items[m.index] ?? { key: m.key, name: m.key };
-      const elsewhere = m.store !== undefined && m.price !== undefined ? { store: m.store, price: m.price } : undefined;
-      return { name: it.name, ...(elsewhere ? { elsewhere } : { why: whyMissing(it, input, req.today, s) }) };
-    });
-}
-
 /** The usable prices of an item per store, computed once per item for the whole view (the cover search is not free). */
 type Prices = (it: ShopItem) => ReturnType<typeof usablePrices>;
 function priceLookup(input: PlanInput, s: ShopSettings, today: string): Prices {
@@ -379,7 +326,7 @@ export function planView(result: ShopResult, input: PlanInput, req: ViewRequest)
           sum: referenceSum(refLines.map((r) => r.line)),
         }
       : null,
-    missing: missingViews(plan, input, req, s, refs),
+    missing: missingViews(plan, input, req.today, s, refs),
     priceSum: plan.priceSum,
     total: plan.total,
     travelCost: plan.travelCost,
