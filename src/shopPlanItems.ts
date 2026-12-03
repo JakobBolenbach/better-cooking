@@ -11,7 +11,7 @@ import { parseProductChoices, type ProductChoice } from "./productChoices";
 import { isContainer, sizeOf, splitWithSize } from "./containerSize";
 import { ingredientKey } from "./ingredientKey";
 import { baseUnit } from "./units";
-import { isSizedPieceUnit } from "./unitConversion";
+import { isSizedPieceUnit, isYeastPacket } from "./unitConversion";
 import { boughtAs, eggsNeeded, type EggPart } from "./buyAs";
 import { onlyWater } from "./buyName";
 import { isWater } from "./water";
@@ -84,6 +84,7 @@ export function shopItemsFromList(text: string): ShopItem[] {
     const key = ingredientKey(name) || name.trim().toLowerCase();
     const item: ShopItem = { key, name: name.trim(), ...(amount !== undefined ? { amount } : {}) };
     if (amount !== undefined && unit) item.unit = unit;
+    if (amount !== undefined && unit && isYeastPacket(unit, name)) item.packet = unit;
     if (packOnly) Object.assign(item, { packOnly: true, ...(container ? { container } : {}) });
     add(item);
   }

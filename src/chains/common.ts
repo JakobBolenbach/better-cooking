@@ -2,7 +2,7 @@
 // plausible prices, ISO days, and reading embedded JSON of an HTML page (re-exported). Pure, no Obsidian, no network. Tests: tests/chains/common.test.ts.
 
 import { entities } from "../htmlText";
-import { isObject } from "../schemaorg";
+import { isObject, jsonLdBlocks } from "../schemaorg";
 
 export const MAX_TITLE = 120;
 export const MAX_BRAND = 60;
@@ -69,6 +69,20 @@ export { scriptJson } from "../socialText";
 
 /** The value as a record, or undefined (for walking parsed JSON without casts). */
 export const asRecord = (v: unknown): Record<string, unknown> | undefined => (isObject(v) ? v : undefined);
+
+/** The schema.org Product of a page (a block, a list of blocks or an `@graph`). */
+export function ldProduct(html: string): Record<string, unknown> | undefined {
+  const find = (node: unknown): Record<string, unknown> | undefined => {
+    if (Array.isArray(node)) return node.map(find).find((n) => n);
+    const r = asRecord(node);
+    if (!r) return undefined;
+    if (r["@type"] === "Product") return r;
+    return find(r["@graph"]);
+  };
+  return jsonLdBlocks(html)
+    .map(find)
+    .find((n) => n);
+}
 
 /** The epoch seconds as an ISO day in Europe/Berlin, or undefined. */
 export function berlinDay(epochSeconds: unknown): string | undefined {
