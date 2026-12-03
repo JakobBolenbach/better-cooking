@@ -53,6 +53,7 @@ function setup(
   const lists = { settle: async () => undefined, storesPath: () => "Stores.md" };
   const catalogs = new PriceCatalogs({ app: { vault: v.vault } as never, noteLang: () => "en", lists });
   const all: string[] = [];
+  const clock = { day: TODAY };
   const transport: Transport = async (url) => {
     all.push(url);
     const text = PAGES[url.replace("https://www.aldi-nord.de", "")] ?? "";
@@ -72,7 +73,7 @@ function setup(
     autoSwitch: local("auto"),
     referenceConfirmation: local("ref"),
     autoTries: local("tries"),
-    now: () => TODAY,
+    now: () => clock.day,
     transport,
     ...host,
   });
@@ -80,6 +81,7 @@ function setup(
   return {
     ...v,
     fetcher,
+    clock,
     get asked() {
       return all.filter((u) => u.includes("aldi-nord.de"));
     },
@@ -170,6 +172,16 @@ describe("a run", () => {
     expect(text).not.toContain("reference: true");
     const note = parseCatalog(text);
     expect(note.ok && note.catalog.regular.map((x) => x.product).sort()).toEqual(["Butter", "Weizenmehl Type 405"]);
+  });
+  it("asks the product pages again after 30 days when Aldi Nord stays a wide target: its own rows are no price of the plan for the reference check", async () => {
+    const record = { at: "50.94,6.96,15", day: "2026-12-08", chains: { "aldi-nord": "failed" } };
+    const r = setup({ reference: true, record });
+    await r.fetcher.run();
+    expect(r.asked.some((u) => u.includes("/produkt/"))).toBe(true);
+    const before = r.asked.length;
+    r.clock.day = new Date(2027, 0, 17, 9, 30);
+    await r.fetcher.run();
+    expect(r.asked.slice(before).some((u) => u.includes("/produkt/"))).toBe(true);
   });
   it("marks the note it creates as a note of the reference fetch (it carries no candidacy for the plan)", async () => {
     const r = setup({ reference: true });
