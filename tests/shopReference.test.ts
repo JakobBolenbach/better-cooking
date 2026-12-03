@@ -68,6 +68,18 @@ describe("reference sources", () => {
     const i = input({ "aldi-nord": cat("aldi-nord", "Aldi Nord", [], [offer("Vollmilch", 0.99, "1 l")]) });
     expect(i.reference).toEqual([]);
   });
+  it("leave out substitute products: a real price of a later chain wins over a substitute of an earlier one", () => {
+    const list = "# List\n\n- [ ] 500 g Magerquark\n";
+    const i = planInput(list, "# Stores\n", {
+      catalogs: {
+        "aldi-nord": cat("aldi-nord", "Aldi Nord", [reg("Speisequark Magerstufe", 0.99, "500 g", "sq")]),
+        globus: cat("globus", "Globus", [reg("Magerquark", 1.19, "500 g", "mq")]),
+      },
+      today: TODAY,
+    });
+    expect(i.reference?.map((s) => s.id)).toEqual(["globus"]);
+    expect(referenceFor(i.items[0], i.reference ?? [], settings, TODAY)?.chain).toBe("Globus");
+  });
   it("are empty without any chain note", () => {
     expect(input({}).reference).toEqual([]);
   });

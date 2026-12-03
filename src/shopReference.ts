@@ -2,7 +2,7 @@
 // fetched chain, in this order: the Aldi Nord catalog (national), Globus regular prices, Fristo's permanent prices (drinks; Fristo sells nothing else). The first
 // chain of the order that prices the item gives the price; it is shown "≈ ... Richtpreis (Aldi Nord)" and summed apart ("davon geschätzt"). It never takes the
 // place of a chain's own price: the item stays "missing" for coverage, ranking and tie-break (the plan only reads `elsewhere` from the chains of the plan),
-// and a missing price is never 0. Offers and "statt" prices are no reference (they are not a price one can count on). The rows come from the chains' notes
+// and a missing price is never 0. Offers, "statt" prices and substitute products are no reference (not a price one can count on, not the product). The rows come from the chains' notes
 // through the same matching, packs and mixed-pack search as every other price (src/fetchedRows.ts, src/shopPrices.ts). Pure, no Obsidian, no network.
 // Tested in tests/shopReference.test.ts.
 
@@ -54,7 +54,7 @@ export function referenceSources(input: ReferenceInput): ReferenceSource[] {
       today: input.today,
       ...(input.includeAppOnly !== undefined ? { includeAppOnly: input.includeAppOnly } : {}),
     });
-    const rows = found.rows.filter((r) => !isOffer(r) && !r.earlier);
+    const rows = found.rows.filter((r) => !isOffer(r) && !r.earlier && !r.substitute);
     if (rows.length) out.push({ id, name, rows });
   }
   return out;

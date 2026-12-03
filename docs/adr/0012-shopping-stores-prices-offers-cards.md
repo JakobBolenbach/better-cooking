@@ -644,3 +644,12 @@ Sequential requests of a plain client, a few seconds apart, from a fixed line (a
 - The cost at the first read is the sitemap once a day and start of Obsidian and about one page (0.85 MB) per item; this is the heaviest per-item cost of the built chains. The notice, the README and the user guide say so (3 to 4 MB a day for Aldi Süd, not "0.2 to 2 MB").
 - Every device with an older confirmation is asked once more after the update.
 - The README, the first-run notice (hosts, sizes, what is sent), the user guide and the CHANGELOG say so. `www.aldi-sued.de` is not on the host list of the radius search.
+
+## Addendum 03.12.2026: substitute products (#369)
+
+Owner decision of Jakob Bolenbach, 03.12.2026: a close substitute product may price a line when no real product of that name exists, shown as an estimate ("Ersatz: <product>, geschätzt"). This relaxes, for a short table and a few variant words, the rule "when in doubt different; a wrong price is worse than none" (Matching); the points below are Engineer decisions, **to be confirmed by the owner before the merge**.
+
+1. **What is a substitute.** A table entry (Vanillinzucker for Vanillezucker, Speisequark Magerstufe for Magerquark, each with veto words and an allowlist) or a variant word of the product the name did not ask for (light, lactose-free, red for an onion). A bare "Fond" is **not** an entry: nothing in a title says whether it is a poultry, beef or neutral stock.
+2. **A substitute never beats a real price.** It is dropped for an item and need when any store of the plan has a real fetched row that can price the need, or a hand row of a store of the plan that is valid today and can price it. A real product that cannot price the need (a pack of unknown size for a weight) does not count. It never supersedes a hand price, and it is no reference price (Richtpreis): a reference is a real regular price of a chain.
+3. **In the totals.** The substitute price is **summed like a price of the plan** and the store counts as having the item for coverage, ranking and tie-break. The line says it is an estimate. This differs from reference prices (summed apart, the item stays missing). **Open question for the owner:** keep it so, or sum it apart ("davon geschätzt") and count the item as missing?
+4. **Request.** None of its own: substitutes are matched in what the catalogs hold.
