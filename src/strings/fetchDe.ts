@@ -76,7 +76,7 @@ export const fetchDe = {
   fetchLargeBusy:
     "{name}: Der erste Download läuft noch, bitte warten. Darauf wird nichts Zweites gestartet; ist er zu Ende, ist ein neuer Tipp erlaubt.",
   fetchLargeFlyerChanged:
-    "{name}: Lidl führt jetzt einen anderen Prospekt als den in der Frage genannten, deshalb wurde nichts geladen. Tippe erneut auf „Lidl-Prospekt holen“, um seine Größe zu sehen.",
+    "{name}: Jetzt ist ein anderer Prospekt gelistet als der in der Frage genannte, deshalb wurde nichts geladen. Tippe noch einmal auf den Prospekt-Knopf, um seine Größe zu sehen.",
   fetchLargeNoFlyer:
     "{name}: Lidl listet für heute keinen Prospekt, deshalb wurde nichts geändert. Versuch es später noch einmal.",
   fetchLargeSpentBody:

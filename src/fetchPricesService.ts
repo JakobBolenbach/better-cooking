@@ -363,13 +363,13 @@ export class PriceFetcher implements PricesApi {
     ]);
     const migrate = chainsWithOldNotes(old, texts);
     // The chains of big downloads (Lidl) only on the user's own tap with the size shown (`request.large`), never in an automatic try.
-    const tries = ledgerOver(this.host.largeTries, day).read();
+    const largeTries = ledgerOver(this.host.largeTries, day).read();
     const all = chainTargets(storesText, headersOf(texts), day, request.force === true, this.searches(storesText));
-    const states = request.large === undefined ? undefined : largeStatesOf(texts, tries, day);
+    const states = request.large === undefined ? undefined : largeStatesOf(texts, largeTries, day);
     let targets = targetsForRun(all, request.large, states);
     // A tap that names a chain that is gone, current or closed for today (the note or the day changed since the button was drawn) runs nothing and makes no request; a closed day says so.
     if (request.large !== undefined && !targets.length) {
-      const entry = states && closedEntry(all, request.large, states, tries, day);
+      const entry = states && closedEntry(all, request.large, states, largeTries, day);
       if (entry) this.set({ running: false, stores: [], entries: [entry] });
       return undefined;
     }
