@@ -228,6 +228,20 @@ describe("sorts of short and plain heads (yeast, sugar)", () => {
   });
 });
 
+describe("a packet of yeast is the dry bag", () => {
+  it.each(["Frischbackhefe 42 g", "Würfelhefe 42 g", "Frischhefe 42 g"])("Päckchen Hefe does not meet %s", (title) => {
+    expect(hit("Hefe", title, undefined, "Päckchen")).toBe(false);
+    expect(hit("Hefe", title, undefined, "Pck.")).toBe(false);
+  });
+  it.each(["Hefe 7 g", "Hefe 42 g"])("Päckchen Hefe still meets %s", (title) => {
+    expect(hit("Hefe", title, undefined, "Päckchen")).toBe(true);
+  });
+  it("a cube or no unit keeps the fresh yeast", () => {
+    expect(hit("Hefe", "Frischbackhefe 42 g", undefined, "Würfel")).toBe(true);
+    expect(hit("Hefe", "Frischbackhefe 42 g")).toBe(true);
+  });
+});
+
 describe("no match", () => {
   it.each(NO_MATCH)("%s does not meet %s", (item, title) => {
     expect(hit(item, title)).toBe(false);

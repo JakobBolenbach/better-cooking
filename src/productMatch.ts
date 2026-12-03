@@ -38,7 +38,16 @@ import {
   SHORT_SORTS,
   SIZE_WORDS,
 } from "./productMatchWords";
-import { aisleFits, canon, rejected, rejectedBeginning, DIFFERENT, isNonFood, STEMS } from "./productGuards";
+import {
+  aisleFits,
+  canon,
+  freshYeastForPacket,
+  rejected,
+  rejectedBeginning,
+  DIFFERENT,
+  isNonFood,
+  STEMS,
+} from "./productGuards";
 import { countUnit, parseAmount } from "./shopAmount";
 import { foldName } from "./shopPrices";
 
@@ -261,7 +270,7 @@ function fitBonus(item: PreparedItem, p: PreparedProduct): number {
 
 /** The score of a product for an item, or null when it is no match. */
 export function scoreProduct(item: PreparedItem, p: PreparedProduct): number | null {
-  if (!item.words.length || rejected(item, p)) return null;
+  if (!item.words.length || rejected(item, p) || freshYeastForPacket(item, p)) return null;
   const used = new Set<number>();
   const cost = wordCost(item, p, used);
   if (cost === null || rejectedBeginning(item, p, used) || !aisleFits(item, p)) return null;

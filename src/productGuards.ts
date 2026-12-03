@@ -11,6 +11,7 @@ import {
   PROCESSED_PREFIXES,
   PROCESSED_WORDS,
 } from "./productMatchWords";
+import { isPacketUnit } from "./unitConversion";
 import type { PreparedItem, PreparedProduct } from "./productMatch";
 
 /** The words of a catalog are thousands of different ones: they get a memo of their own, the shared ingredientKey cache stays for the list. */
@@ -80,6 +81,15 @@ export function rejectedBeginning(item: PreparedItem, p: PreparedProduct, used: 
     );
   });
 }
+
+/**
+ * "1 Päckchen Hefe" is the bag of dry yeast (7 g, see src/unitConversion.ts), the aisle guard does not tell the two yeasts apart: a
+ * title that names the fresh cube ("Frischbackhefe", "Würfelhefe") is no match for it.
+ */
+export const freshYeastForPacket = (item: PreparedItem, p: PreparedProduct): boolean =>
+  item.words.includes("hef") &&
+  isPacketUnit(item.unit) &&
+  p.words.some((w) => w.raw.startsWith("frisch") || w.raw.startsWith("wurfel"));
 
 /**
  * The aisle guard: the title's whole aisle is the item's, or one of them is "other". A foreign aisle of the title passes only when it

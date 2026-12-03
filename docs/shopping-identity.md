@@ -57,7 +57,7 @@ Variety and kind words are never dropped, so these are different ingredients: Di
 
 Fat levels stay apart: Milch, Vollmilch (also "Milch 3,5 %"), fettarme Milch (also "Milch 1,5 %") and Milch 1,5 % are different lines.
 
-A plain "Mehl" is not "Weizenmehl": the list does not guess which flour is meant. Compound words are different words, so "Weizenmehl" is also not "Mehl" (stores still match compounds by their last word, see "Stores" above, after a prefix of three letters or more: "Reis" is not "Eis"). A short head word (three letters or fewer after folding, such as Ei, Öl, Käse, Hefe) takes a compound only with a listed beginning (`SHORT_SORTS`; Hefe: frisch, frischback, würfel, so "Frischbackhefe" is "Hefe" but "Trockenbackhefe" and "Hefe Weissbier" are not), and a sugar sort is Kristall or Raffinade (`SORTS`).
+A plain "Mehl" is not "Weizenmehl": the list does not guess which flour is meant. Compound words are different words, so "Weizenmehl" is also not "Mehl" (stores still match compounds by their last word, see "Stores" above, after a prefix of three letters or more: "Reis" is not "Eis"). A short head word (three letters or fewer after folding, such as Ei, Öl, Käse, Hefe) takes a compound only with a listed beginning (`SHORT_SORTS`; Hefe: frisch, frischback, würfel, so "Frischbackhefe" is "Hefe" but "Trockenbackhefe" and "Hefe Weissbier" are not), and a sugar sort is Kristall or Raffinade (`SORTS`). A "Päckchen Hefe" is the bag of dry yeast (7 g), so a fresh-yeast title ("Frischbackhefe", "Würfelhefe", "Frischhefe") is no match for it (`freshYeastForPacket`).
 
 ## Cans and jars with a size
 
