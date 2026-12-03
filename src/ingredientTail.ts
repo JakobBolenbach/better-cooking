@@ -11,6 +11,7 @@ import {
   inSetOrDeclined,
   normalize,
 } from "./ingredientWords";
+import { withoutNotes, withoutPlaceNote } from "./ingredientNotes";
 import { KIND_WORDS } from "./productMatchWords";
 
 const markerWords = (list: string[]) =>
@@ -49,12 +50,15 @@ const TEMPERATURE = /\d+(?:[.,]\d+)?\s*(?:°(?:\s*[CF]\b)?|(?:grad|degrees?)\b(?
 export function split(name: string): { main: string; tail: string; alternatives: string[] } {
   const segments: string[] = [];
   const written = /^(?:er|en|n|e|s)$/u;
-  let noBrackets = name.replace(TEMPERATURE, " ").replace(/\(([^)]*)\)/g, (_m, inner: string) => {
-    // "Ei(er)" is a written plural, not a bracket with a kind.
-    if (written.test(inner)) return "";
-    segments.push(inner);
-    return " ";
-  });
+  let noBrackets = withoutPlaceNote(name)
+    .replace(TEMPERATURE, " ")
+    .replace(/\(([^)]*)\)/g, (_m, inner: string) => {
+      // "Ei(er)" is a written plural, not a bracket with a kind.
+      if (written.test(inner)) return "";
+      const kept = withoutNotes(inner);
+      if (kept) segments.push(kept);
+      return " ";
+    });
   // "Walnusskerne ersatzweise Haselnusskerne" works like "Walnusskerne, ersatzweise Haselnusskerne": the marker word starts a part of its own.
   // A joining word before the marker goes with it ("Butter oder alternativ Margarine" is "Butter, alternativ Margarine").
   noBrackets = noBrackets.replace(
@@ -68,7 +72,14 @@ export function split(name: string): { main: string; tail: string; alternatives:
   const kindAfter: ("or" | "example" | "alternative" | undefined)[] = [];
   let sticky: "or" | "example" | "alternative" | undefined;
   let previousKind = false;
-  const commaParts = i >= 0 ? noBrackets.slice(i + 1).split(/,(?!\d)/) : [];
+  const commaParts =
+    i >= 0
+      ? noBrackets
+          .slice(i + 1)
+          .split(/,(?!\d)/)
+          .map(withoutNotes)
+          .filter(Boolean)
+      : [];
   for (const part of commaParts) {
     const own = kindOf(part);
     if (own) sticky = own;

@@ -17,7 +17,11 @@ import {
   lettersOf,
   tail,
 } from "./ingredientWords";
+import { SOURCE_MARKER } from "./ingredientNotes";
 import { isWater } from "./water";
+
+/** An alternative that names a product of the recipe's source (`SOURCE_MARKER`). */
+const SOURCE_LEAD = new RegExp(`^${SOURCE_MARKER}`, "iu");
 
 /** One word as the matcher writes it: key form, endings cut. */
 const stemOf = (w: string): string => tail(ingredientKeyUncached(w).replace(/\s+/g, ""));
@@ -107,7 +111,11 @@ function mainText(name: string): string {
 export function buyNames(name: string, fromRecipe = true): string[] {
   // plainName drops temperature words ("kaltes oder lauwarmes Wasser" → "oder Wasser"): a separator left at an edge goes with them.
   const edge = (t: string): string => t.replace(/^(?:oder|or)\s+|\s+(?:oder|or)$/iu, "");
-  const written = [mainText(name), ...alternativesOf(name).map(withoutMarker)].map(edge).flatMap(splitOr);
+  // A product the recipe's source names ("laut Quelle Sonnenblumenöl") is tried before the general name ("Öl").
+  const alternatives = alternativesOf(name);
+  const fromSource = alternatives.filter((a) => SOURCE_LEAD.test(a)).map(withoutMarker);
+  const others = alternatives.filter((a) => !SOURCE_LEAD.test(a)).map(withoutMarker);
+  const written = [...fromSource, mainText(name), ...others].map(edge).flatMap(splitOr);
   const out: string[] = [];
   let sawText = false;
   for (const raw of written) {

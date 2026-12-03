@@ -69,7 +69,7 @@ export const EXAMPLE_WORDS = [
 ];
 
 /** Words that start an alternative the buyer may take instead ("..., ersatzweise normale Walnusskerne"): not part of the identity, kept for the buy name. */
-export const ALTERNATIVE_WORDS = ["ersatzweise", "alternativ", "wahlweise", "alternatively"];
+export const ALTERNATIVE_WORDS = ["ersatzweise", "alternativ", "wahlweise", "alternatively", "laut Quelle"];
 
 /** Articles after a preposition that make it a container or a source ("aus dem Glas", "from a jar"), see `countedTail` in src/ingredientKey.ts. */
 export const ARTICLE_WORDS = ["dem", "der", "den", "des", "einem", "einer", "einen", "eines", "the", "a", "an"];
