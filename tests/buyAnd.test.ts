@@ -1,22 +1,21 @@
-// "und" between two nouns and "neutrales Öl" in a buy name (#342 class "pairs" and "adjective as required word").
+// "und" pairs and "neutrales Öl" in a buy name (#342 class "pairs" and "adjective as required word").
 import { describe, expect, it } from "vitest";
 import { buyNames } from "../src/buyName";
 import { splitOr } from "../src/buyOr";
 
-describe("'und' between two known nouns", () => {
-  it("cuts into two names", () => {
-    expect(splitOr("Salz und Pfeffer")).toEqual(["Salz", "Pfeffer"]);
-    expect(splitOr("Salz und schwarzer Pfeffer")).toEqual(["Salz", "schwarzer Pfeffer"]);
-    expect(buyNames("Zucker und Zimt")).toEqual(["Zucker", "Zimt"]);
-  });
-  it("keeps a name whole where a side is no noun of its own", () => {
+describe("'und' is not cut at buy-name level", () => {
+  // Cutting would make the second noun a fallback for the first (a pepper price for the line "Salz und Pfeffer"); two items need a
+  // split where list lines are built (follow-up). Until then the text stays one name.
+  it("keeps every pair whole", () => {
     for (const t of [
+      "Salz und Pfeffer",
+      "Knoblauch und Ingwer",
+      "Öl und Essig",
       "Bio oder normale Eier",
       "Dinkel oder Weizen Tortillas",
       "Frucht und Nuss Mischung",
       "Dinkel und Weizen Tortillas",
       "rote und gelbe Paprika",
-      "Salz und Pfeffer Mischung",
       "Salz, Pfeffer und Zucker",
       "Wolle und Pfeffer",
     ]) {
@@ -30,6 +29,21 @@ describe("neutral oil", () => {
     expect(buyNames("neutrales Öl")).toEqual(["Sonnenblumenöl", "Rapsöl"]);
     expect(buyNames("Ghee oder neutrales Öl")).toEqual(["Ghee", "Sonnenblumenöl"]);
     expect(buyNames("neutral oil")).toEqual(["Sonnenblumenöl", "Rapsöl"]);
+  });
+  it("reads the common variants", () => {
+    for (const t of [
+      "neutrales Pflanzenöl",
+      "neutrales Speiseöl",
+      "neutral cooking oil",
+      "neutrales Öl zum Anbraten",
+      "neutral oil for frying",
+    ]) {
+      expect(buyNames(t), t).toEqual(["Sonnenblumenöl", "Rapsöl"]);
+    }
+  });
+  it("keeps the alternatives of the recipe before the second oil", () => {
+    expect(buyNames("neutrales Öl oder Butter")).toEqual(["Sonnenblumenöl", "Butter"]);
+    expect(buyNames("Butter, ersatzweise neutrales Öl")).toEqual(["Butter", "Sonnenblumenöl"]);
   });
   it("leaves other oils alone", () => {
     expect(buyNames("Olivenöl")).toEqual(["Olivenöl"]);

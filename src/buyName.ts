@@ -107,10 +107,10 @@ function mainText(name: string): string {
 export function buyNames(name: string, fromRecipe = true): string[] {
   // plainName drops temperature words ("kaltes oder lauwarmes Wasser" → "oder Wasser"): a separator left at an edge goes with them.
   const edge = (t: string): string => t.replace(/^(?:oder|or)\s+|\s+(?:oder|or)$/iu, "");
-  const written = [mainText(name), ...alternativesOf(name).map(withoutMarker)]
-    .map(edge)
-    .flatMap(splitOr)
-    .flatMap(neutralOilNames);
+  const base = [mainText(name), ...alternativesOf(name).map(withoutMarker)].map(edge).flatMap(splitOr);
+  // A name the plugin adds ("neutrales Öl" → Sonnenblumenöl, then Rapsöl) comes behind everything the recipe wrote itself.
+  const expanded = base.map(neutralOilNames);
+  const written = [...expanded.map((n) => n[0]), ...expanded.flatMap((n) => n.slice(1))];
   const out: string[] = [];
   let sawText = false;
   for (const raw of written) {
