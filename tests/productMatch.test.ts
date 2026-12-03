@@ -80,6 +80,25 @@ const MATCH_MORE: [string, string][] = [
   ["Mehl", "Mehl zum Backen 1 kg"],
 ];
 
+const SORT_YES: [string, string][] = [
+  ["Hefe", "Frischbackhefe 42 g"],
+  ["Hefe", "Frischhefe Würfel 42 g"],
+  ["Hefe", "Würfelhefe 42 g"],
+  ["frische Hefe", "Frischbackhefe 42 g"],
+  ["Zucker", "Raffinade Zucker 1 kg"],
+  ["Zucker", "Raffinadezucker 1 kg"],
+];
+const SORT_NO: [string, string][] = [
+  ["Hefe", "Hefe Weissbier 0,5 l"],
+  ["Hefe", "Weissbier Hefe 0,5 l"],
+  ["Hefe", "Trockenbackhefe 7 g"],
+  ["Hefe", "Backhefe trocken 7 g"],
+  ["frische Hefe", "Trockenbackhefe 7 g"],
+  ["Zucker", "Puderzucker 500 g"],
+  ["Zucker", "Vanillinzucker 8 g"],
+  ["Zucker", "Hagelzucker 250 g"],
+];
+
 const NO_MATCH: [string, string][] = [
   ["Mehl", "Dinkelmehl Type 630"],
   ["Mehl", "Roggenmehl Type 997"],
@@ -197,6 +216,15 @@ describe("matches", () => {
 describe("marketing words and free adjectives", () => {
   it.each(MATCH_MORE)("%s meets %s", (item, title) => {
     expect(hit(item, title)).toBe(true);
+  });
+});
+
+describe("sorts of short and plain heads (yeast, sugar)", () => {
+  it.each(SORT_YES)("%s meets %s", (item, title) => {
+    expect(hit(item, title)).toBe(true);
+  });
+  it.each(SORT_NO)("%s does not meet %s", (item, title) => {
+    expect(hit(item, title)).toBe(false);
   });
 });
 

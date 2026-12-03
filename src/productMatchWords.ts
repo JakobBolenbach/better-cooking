@@ -121,6 +121,7 @@ export const SHORT_SORTS: [string, string[]][] = [
   ["Öl", ["sonnenblumen", "raps", "oliven", "pflanzen", "speise"]],
   ["Käse", ["reibe", "scheiben", "streu", "schnitt"]],
   ["Sahne", ["schlag", "koch"]],
+  ["Hefe", ["frisch", "frischback", "würfel"]],
 ];
 
 /**
