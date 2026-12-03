@@ -4,7 +4,7 @@ import { buyNames, onlyWater } from "../src/buyName";
 import { kindsOf, plainName } from "../src/ingredientKey";
 import { isNoteClause, sourceProduct, withoutNotes, withoutPlaceNote } from "../src/ingredientNotes";
 import { prepareItem, prepareProduct, scoreProduct } from "../src/productMatch";
-import { itemFromLine } from "../src/shopping";
+import { itemFromLine, merge } from "../src/shopping";
 import { isWater } from "../src/water";
 
 const name = (line: string) => itemFromLine(line, "r").name;
@@ -13,34 +13,36 @@ const meets = (line: string, title: string): boolean =>
 
 describe("note clauses", () => {
   it("are told from kinds", () => {
-    expect(isNoteClause("10 bis 15 g nach Geschmack")).toBe(true);
-    expect(isNoteClause("grobe Angabe")).toBe(true);
-    expect(isNoteClause("Menge nicht angegeben")).toBe(true);
-    expect(isNoteClause("frisch ist laut Quelle besser")).toBe(true);
+    expect(isNoteClause("3 bis 5 g nach Gefühl")).toBe(true);
+    expect(isNoteClause("ungefähre Angabe")).toBe(true);
+    expect(isNoteClause("Gewicht ist unbekannt")).toBe(true);
+    expect(isNoteClause("gerebelt ist laut Autor aromatischer")).toBe(true);
     expect(isNoteClause("von einer Limette")).toBe(false);
     expect(isNoteClause("festkochend")).toBe(false);
     expect(isNoteClause("nicht gesalzen")).toBe(false);
     expect(isNoteClause("3,5 %")).toBe(false);
   });
   it("drop as a clause, the rest of a bracket stays", () => {
-    expect(withoutNotes("getrocknet; frisch ist laut Quelle besser, Menge offen")).toBe("getrocknet");
-    expect(withoutNotes("festkochend, grobe Angabe")).toBe("festkochend");
+    expect(withoutNotes("getrocknet; gerebelt ist laut Autor aromatischer, Gewicht ist offen")).toBe("getrocknet");
+    expect(withoutNotes("festkochend, ungefähre Angabe")).toBe("festkochend");
     expect(withoutNotes("3,5 %")).toBe("3,5 %");
   });
   it("leave no word of an amount note in the buy name", () => {
-    expect(buyNames(name("8 g Pfeffer (5 bis 10 g nach Geschmack)"))).toEqual(["Pfeffer"]);
-    expect(buyNames(name("650 g Dinkelmehl Type 630 (9 bis 12 % Eiweiß)"))).toEqual(["Dinkelmehl Type 630"]);
-    expect(kindsOf("Milch (ca. 2 EL mehr)")).toBe("");
+    expect(buyNames(name("8 g Paprikapulver (2 bis 4 EL nach Gefühl)"))).toEqual(["Paprikapulver"]);
+    expect(buyNames(name("350 g Roggenmehl Type 997 (ca. 7 bis 9 % Protein)"))).toEqual(["Roggenmehl Type 997"]);
+    expect(kindsOf("Kakao (ca. 1 EL weniger)")).toBe("");
   });
   it("leave no word of a source note in the buy name", () => {
-    expect(buyNames(name("200 g Reis, rund (Original: arroz, entspricht etwa Risottoreis)"))).toEqual(["Reis rund"]);
-    expect(buyNames(name("Honig (im Text genannt, Menge nicht angegeben)"))).toEqual(["Honig"]);
+    expect(buyNames(name("200 g Grieß, fein (Original: sémola, entspricht etwa Hartweizengrieß)"))).toEqual([
+      "Grieß fein",
+    ]);
+    expect(buyNames(name("Zimt (vom Autor genannt, Gewicht ist unbekannt)"))).toEqual(["Zimt"]);
   });
   it("keep a kind that sits next to a note", () => {
-    expect(plainName("Kartoffeln (festkochend, grobe Angabe)")).toBe("Kartoffeln, festkochend");
-    expect(plainName("Thymian (getrocknet; frisch ist laut Quelle besser)")).toBe("Thymian, getrocknet");
-    expect(buyNames(name("500 g Kartoffeln (festkochend, grobe Angabe)"))).toEqual(["Kartoffeln festkochend"]);
-    expect(meets("500 g Kartoffeln (festkochend, grobe Angabe)", "Kartoffeln mehligkochend")).toBe(false);
+    expect(plainName("Kartoffeln (festkochend, ungefähre Angabe)")).toBe("Kartoffeln, festkochend");
+    expect(plainName("Oregano (getrocknet; gerebelt ist laut Autor aromatischer)")).toBe("Oregano, getrocknet");
+    expect(buyNames(name("500 g Kartoffeln (festkochend, ungefähre Angabe)"))).toEqual(["Kartoffeln festkochend"]);
+    expect(meets("500 g Kartoffeln (festkochend, ungefähre Angabe)", "Kartoffeln mehligkochend")).toBe(false);
   });
   it("keep a negated kind: it can change the product", () => {
     expect(kindsOf("Butter (nicht gesalzen)")).toBe("nicht gesalzen");
@@ -51,7 +53,7 @@ describe("a product the source names", () => {
   it("is read from the clause and tried before the general name", () => {
     expect(sourceProduct("in der Quelle Weinessig")).toBe("Weinessig");
     expect(sourceProduct("laut Quelle besser")).toBeUndefined();
-    expect(sourceProduct("frisch ist laut Quelle besser")).toBeUndefined();
+    expect(sourceProduct("gerebelt ist laut Autor aromatischer")).toBeUndefined();
     expect(name("100 ml Essig (in der Quelle Weinessig)")).toBe("Essig (laut Quelle Weinessig)");
     expect(buyNames(name("100 ml Essig (in der Quelle Weinessig)"))).toEqual(["Weinessig", "Essig"]);
     expect(buyNames("Joghurt (laut Quelle Naturjoghurt)")).toEqual(["Naturjoghurt", "Joghurt"]);
@@ -91,7 +93,7 @@ describe("a kind that stands in a note clause", () => {
     expect(kindsOf("Schokolade (ca. 70 % Kakao)")).toContain("70 %");
   });
   it("does not make an equivalent type of a note a kind", () => {
-    expect(buyNames(name("200 g Reis, rund (entspricht etwa Type 405)"))).toEqual(["Reis rund"]);
+    expect(buyNames(name("200 g Grieß, fein (entspricht etwa Type 405)"))).toEqual(["Grieß fein"]);
   });
   it("keeps 'original' without a colon as a kind", () => {
     expect(kindsOf("Mozzarella (original di Bufala)")).toContain("original");
@@ -100,15 +102,15 @@ describe("a kind that stands in a note clause", () => {
 
 describe("a place note", () => {
   it("of the chilled shelf goes, also in the main name", () => {
-    expect(withoutPlaceNote("500 g Tortellini aus dem Kühlregal")).not.toMatch(/Kühl/);
-    expect(buyNames(name("500 g Tortellini aus dem Kühlregal"))).toEqual(["Tortellini"]);
-    expect(buyNames(name("500 g Tortellini (aus der Kühltheke)"))).toEqual(["Tortellini"]);
+    expect(withoutPlaceNote("500 g Gnocchi von der Kühltheke")).not.toMatch(/Kühl/);
+    expect(buyNames(name("500 g Gnocchi von der Kühltheke"))).toEqual(["Gnocchi"]);
+    expect(buyNames(name("500 g Gnocchi (aus dem Kühlfach)"))).toEqual(["Gnocchi"]);
   });
   it("of the frozen shelf stays as TK and does not meet fresh", () => {
-    expect(buyNames(name("300 g Erbsen (aus dem Tiefkühlregal)"))).toEqual(["Erbsen TK"]);
-    expect(buyNames(name("300 g Erbsen aus dem Tiefkühlfach"))).toEqual(["Erbsen TK"]);
-    expect(meets("300 g Erbsen (aus dem Tiefkühlregal)", "Erbsen TK")).toBe(true);
-    expect(meets("300 g Erbsen (aus dem Tiefkühlregal)", "Erbsen")).toBe(false);
+    expect(buyNames(name("450 g Spinat (aus dem Tiefkühlregal)"))).toEqual(["Spinat TK"]);
+    expect(buyNames(name("450 g Spinat aus dem Tiefkühlfach"))).toEqual(["Spinat TK"]);
+    expect(meets("450 g Spinat (aus dem Tiefkühlregal)", "Spinat TK")).toBe(true);
+    expect(meets("450 g Spinat (aus dem Tiefkühlregal)", "Spinat")).toBe(false);
   });
 });
 
@@ -124,8 +126,47 @@ describe("water with a preparation", () => {
 
 describe("water with a note", () => {
   it("is water without the note, so it stays off the list", () => {
-    const line = "250 ml Wasser, lauwarm (grobe Angabe, ggf. 10 bis 20 ml mehr)";
+    const line = "250 ml Wasser, lauwarm (ungefähre Angabe, evtl. 20 ml weniger)";
     expect(isWater(name(line))).toBe(true);
     expect(onlyWater(name(line))).toBe(true);
+  });
+});
+
+describe("a rejecting note clause", () => {
+  it("gives back no kind, so the opposite product is not bought", () => {
+    expect(buyNames(name("300 g Erbsen (TK sind nicht geeignet)"))).toEqual(["Erbsen"]);
+    expect(buyNames(name("300 g Erbsen (frische sind nicht nötig)"))).toEqual(["Erbsen"]);
+    expect(buyNames(name("200 g Tomaten (getrocknete sind zu salzig)"))).toEqual(["Tomaten"]);
+    expect(buyNames(name("500 g Mehl (Vollkorn wird nicht empfohlen)"))).toEqual(["Mehl"]);
+    expect(meets("300 g Erbsen (TK sind nicht geeignet)", "Erbsen TK")).toBe(true);
+  });
+  it("keeps a recommended number like a recommended word", () => {
+    expect(kindsOf("Schokolade (70 % ist ideal)")).toContain("70 %");
+    expect(kindsOf("Milch (3,5 % ist besser)")).toContain("3,5 %");
+    expect(kindsOf("Kartoffeln (festkochende sind besser)")).toContain("festkochende");
+  });
+});
+
+describe("a source product that is no closer form", () => {
+  it("is dropped when the matcher takes it for another thing", () => {
+    expect(buyNames(name("100 g Zucker (in der Quelle Puderzucker)"))).toEqual(["Zucker"]);
+    expect(buyNames(name("200 ml Milch (in der Quelle Kokosmilch)"))).toEqual(["Milch"]);
+    expect(buyNames(name("500 g Kartoffeln (in der Quelle Süßkartoffeln)"))).toEqual(["Kartoffeln"]);
+    expect(buyNames(name("2 Zwiebeln (in der Quelle Lauchzwiebeln)"))).toEqual(["Zwiebeln"]);
+    expect(buyNames(name("50 g Butter (in der Quelle Erdnussbutter)"))).toEqual(["Butter"]);
+  });
+  it("does not travel into a merged line that never named it", () => {
+    const a = itemFromLine("200 ml Essig (in der Quelle Weinessig)", "a");
+    const b = itemFromLine("100 ml Essig", "b");
+    expect(merge(b, a)?.name).not.toMatch(/Weinessig/);
+    expect(merge(a, b)?.name).toMatch(/Weinessig/);
+  });
+});
+
+describe("a word after the source marker", () => {
+  it("is a kind only when it is one", () => {
+    expect(buyNames(name("100 g Zucker (laut Quelle weniger)"))).toEqual(["Zucker"]);
+    expect(buyNames(name("100 g Butter (laut Quelle doppelt)"))).toEqual(["Butter"]);
+    expect(buyNames(name("1 TL Salz (laut Quelle reichlich)"))).toEqual(["Salz"]);
   });
 });
