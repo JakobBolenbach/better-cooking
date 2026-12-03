@@ -6,7 +6,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ### Added
 
-- **Shopping: substitute products price a line as an estimate (#369, Refs #342).** When no product of the name exists, a close substitute may price the line: Vanillinzucker for Vanillezucker, Speisequark Magerstufe for Magerquark, a light or lactose-free product for the plain name, a red onion for an onion. A substitute never beats a real match: it is dropped as soon as any store of the plan has a usable real price for the item or a usable price of your own stands, and it is no reference price (Richtpreis). The plan marks the line "Ersatz: <product>, geschätzt" ("Substitute: <product>, estimated"). No new request is made.
+- **Shopping: substitute products price a line as an estimate (#369, Refs #342).** When no product of the name exists, a close substitute may price the line: Vanillinzucker for Vanillezucker, Speisequark Magerstufe for Magerquark, a light or lactose-free product for the plain name, a red onion for an onion. A substitute never beats a real match: it is dropped as soon as a store of the plan (in the mode "chosen": a chosen store) has a usable real price for the item, one of a market or shop of your own included, and it is no reference price (Richtpreis). The plan marks the line "Ersatz: <product>, geschätzt" ("Substitute: <product>, estimated"). No new request is made.
 
 ### Fixed
 

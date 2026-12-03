@@ -4,7 +4,9 @@ import { describe, expect, it } from "vitest";
 import type { RegularRow } from "../src/priceCatalog";
 import { formatCatalog } from "../src/priceCatalogWrite";
 import { planInput, runPlan } from "../src/shopPlanItems";
+import { resolveSettings, usablePrices, type PriceRow } from "../src/shopPrices";
 import { planView } from "../src/shopPlanView";
+import type { ShopSettings } from "../src/shopPrices";
 
 const TODAY = "2026-12-02";
 const regular = (product: string, price: number, amount = "500 g"): RegularRow => ({
@@ -54,6 +56,18 @@ ${hand.join("\n")}
 const input = (list: string, rows: RegularRow[], hand: string[] = []) =>
   planInput(list, STORES(hand), { catalogs: { "aldi-nord": note(rows) }, today: TODAY });
 const fetched = (i: ReturnType<typeof input>) => i.prices.filter((p) => p.source === "retailer page");
+type Input = ReturnType<typeof input>;
+/** What the plan buys where: [store, product, price, substitute] per line, over the stores the request names. */
+const lines = (i: Input, chosen?: string[], settings: Partial<ShopSettings> = {}) => {
+  const req = {
+    today: TODAY,
+    mode: chosen ? ("chosen" as const) : ("atMost" as const),
+    ...(chosen ? { chosen } : {}),
+    settings: { perStoreCost: 0, ...settings },
+  };
+  const view = planView(runPlan(i, req), i, req);
+  return (view?.stores ?? []).flatMap((st) => st.lines.map((l) => [st.name, l.product ?? "", l.price, l.substitute]));
+};
 
 describe("fetched rows", () => {
   it("a substitute prices the line and is marked", () => {
@@ -66,31 +80,39 @@ describe("fetched rows", () => {
     );
     expect(rows.map((r) => [r.product, r.substitute])).toEqual([["Magerquark", undefined]]);
   });
-  it("a usable hand price of a store of the plan is a real price: the substitute is dropped, the hand price stays", () => {
+  it("a usable hand price of a store of the plan is a real price: the substitute does not price the line, the hand price does", () => {
     const hand = ["| Aldi | Magerquark |  | 1.29 | 500 g |  |  | 2026-11-20 | manual |"];
     const i = input("- [ ] 500 g Magerquark\n", [regular("Speisequark Magerstufe", 0.99)], hand);
-    expect(fetched(i)).toEqual([]);
-    expect(i.prices.map((p) => p.price)).toEqual([1.29]);
+    expect(lines(i)).toEqual([["Aldi Nord", "", 1.29, undefined]]);
   });
   it("a substitute never supersedes a newer-seen hand price without a brand", () => {
     const hand = ["| Aldi | Magerquark |  | 1.29 | 500 g |  |  | 2026-11-20 | manual |"];
     const i = input("- [ ] 500 g Magerquark\n", [regular("Speisequark Magerstufe", 0.99)], hand);
     expect(i.prices.some((p) => p.source === "manual" && p.price === 1.29)).toBe(true);
   });
-  it("a hand price of a store outside the plan is no real price here", () => {
-    const hand = ["| Rewe | Magerquark |  | 1.29 | 500 g |  |  | 2026-11-20 | manual |"];
-    const rows = fetched(input("- [ ] 500 g Magerquark\n", [regular("Speisequark Magerstufe", 0.99)], hand));
-    expect(rows.map((r) => r.substitute)).toEqual([true]);
+  it("a hand price of a store with no chain (a market) is a real price of the plan: the substitute does not price the line", () => {
+    const hand = ["| Wochenmarkt | Magerquark |  | 1.29 | 500 g |  |  | 2026-11-20 | manual |"];
+    const i = input("- [ ] 500 g Magerquark\n", [regular("Speisequark Magerstufe", 0.99)], hand);
+    expect(lines(i).map((l) => l[3])).toEqual([undefined]);
+    expect(lines(i, ["wochenmarkt"])).toEqual([["Wochenmarkt", "", 1.29, undefined]]);
+  });
+  it("an app-only hand price is no real price while app prices are off; with them on it is", () => {
+    const hand = ["| Wochenmarkt | Magerquark |  | 1.29 | 500 g |  |  | 2026-11-20 | manual (app) |"];
+    const i = input("- [ ] 500 g Magerquark\n", [regular("Speisequark Magerstufe", 0.99)], hand);
+    expect(lines(i, undefined, { includeAppOnly: false })).toEqual([
+      ["Aldi Nord", "Speisequark Magerstufe", 0.99, true],
+    ]);
+    expect(lines(i, undefined, { includeAppOnly: true }).map((l) => l[3])).toEqual([undefined]);
   });
   it("an expired hand offer is no real price", () => {
     const hand = ["| Aldi | Magerquark |  | 0.89 | 500 g | 2026-11-01 | 2026-11-10 | 2026-11-01 | manual |"];
-    const rows = fetched(input("- [ ] 500 g Magerquark\n", [regular("Speisequark Magerstufe", 0.99)], hand));
-    expect(rows.map((r) => r.substitute)).toEqual([true]);
+    const i = input("- [ ] 500 g Magerquark\n", [regular("Speisequark Magerstufe", 0.99)], hand);
+    expect(lines(i)).toEqual([["Aldi Nord", "Speisequark Magerstufe", 0.99, true]]);
   });
   it("a hand price that cannot price the need (pieces against grams) is no real price", () => {
     const hand = ["| Aldi | Magerquark |  | 1.29 | 1 |  |  | 2026-11-20 | manual |"];
-    const rows = fetched(input("- [ ] 500 g Magerquark\n", [regular("Speisequark Magerstufe", 0.99)], hand));
-    expect(rows.map((r) => r.substitute)).toEqual([true]);
+    const i = input("- [ ] 500 g Magerquark\n", [regular("Speisequark Magerstufe", 0.99)], hand);
+    expect(lines(i)).toEqual([["Aldi Nord", "Speisequark Magerstufe", 0.99, true]]);
   });
   it("a bare stock is no substitute for a poultry stock", () => {
     expect(fetched(input("- [ ] 400 ml Geflügelfond\n", [regular("Fond", 1.5, "400 ml")]))).toEqual([]);
@@ -107,23 +129,25 @@ describe("two stores", () => {
 | Aldi Nord | Aldi | | | | yes |
 | Globus | Globus | | | | yes |
 `;
-  const two = (aldi: RegularRow[], globus: RegularRow[]) =>
-    planInput("- [ ] 500 g Magerquark\n", TWO, {
+  const two = (aldi: RegularRow[], globus: RegularRow[], hand = "") =>
+    planInput("- [ ] 500 g Magerquark\n", TWO + hand, {
       catalogs: { "aldi-nord": note(aldi), globus: note(globus).replace("aldi-nord", "globus") },
       today: TODAY,
     });
-  const products = (i: ReturnType<typeof two>) => fetched(i).map((r) => [r.store, r.product, r.substitute]);
+  const ids = (i: ReturnType<typeof two>) => i.stores.map((s) => s.id);
   it("a real price in one store drops the substitute of the other", () => {
     const i = two([regular("Magerquark", 1.19)], [regular("Speisequark Magerstufe", 0.99)]);
-    expect(products(i).map((r) => r[1])).toEqual(["Magerquark"]);
+    expect(lines(i).map((l) => [l[1], l[3]])).toEqual([["Magerquark", undefined]]);
   });
   it("a real product that cannot price the need in one store does not drop the substitute of the other", () => {
     const i = two([regular("Magerquark", 1.19, "1")], [regular("Speisequark Magerstufe", 0.99)]);
-    expect(
-      products(i)
-        .filter((r) => r[2])
-        .map((r) => r[1]),
-    ).toEqual(["Speisequark Magerstufe"]);
+    expect(lines(i).map((l) => [l[1], l[3]])).toEqual([["Speisequark Magerstufe", true]]);
+  });
+  it("mode chosen: a real price of a store that is not chosen does not drop the substitute of a chosen one", () => {
+    const i = two([regular("Magerquark", 1.19)], [regular("Speisequark Magerstufe", 0.99)]);
+    const globus = ids(i).find((id) => id.startsWith("globus")) as string;
+    expect(lines(i, [globus]).map((l) => [l[1], l[3]])).toEqual([["Speisequark Magerstufe", true]]);
+    expect(lines(i, ids(i)).map((l) => l[3])).toEqual([undefined]);
   });
 });
 
@@ -138,5 +162,24 @@ describe("the plan", () => {
     const i = input("- [ ] 500 g Magerquark\n", [regular("Magerquark", 1.19)]);
     const req = { today: TODAY, mode: "atMost" as const, settings: { perStoreCost: 0 } };
     expect(planView(runPlan(i, req), i, req)?.stores[0].lines[0].substitute).toBeUndefined();
+  });
+});
+
+describe("what is a real price (usablePrices)", () => {
+  const herb = { key: "basilikum", amount: 20, unit: "g" };
+  const sub: PriceRow = { item: "basilikum", store: "b", price: 0.8, amount: "30 g", substitute: true };
+  const at = (rows: PriceRow[], scope?: string[]) =>
+    [...usablePrices(herb, rows, resolveSettings({}), TODAY, scope ? new Set(scope) : undefined)].map(([store, p]) => [
+      store,
+      p.row.substitute === true,
+    ]);
+  it("a pot of unknown size is a real price (the amount cannot be checked, but it is a real product): it drops the substitute", () => {
+    const pot: PriceRow = { item: "basilikum", store: "a", price: 1.5, amount: "1 Topf" };
+    expect(at([pot, sub])).toEqual([["a", false]]);
+  });
+  it("without a real price the substitute stands; a statt price or an ai-no row is no real price", () => {
+    const earlier: PriceRow = { item: "basilikum", store: "a", price: 1.5, amount: "30 g", earlier: true };
+    expect(at([sub])).toEqual([["b", true]]);
+    expect(at([earlier, sub])).toContainEqual(["b", true]);
   });
 });

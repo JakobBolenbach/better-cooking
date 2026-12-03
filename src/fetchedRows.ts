@@ -290,33 +290,5 @@ export function fetchedRows(input: FetchedInput): FetchedResult {
     for (const item of input.items) out.rows.push(...rowsFor(item, ready, store, input, gone));
   }
   settle(gone, input.items, out);
-  out.rows = withoutBeatenSubstitutes(out.rows, input);
   return out;
-}
-
-/**
- * A substitute never beats a real match: its rows are dropped when a real price that the plan can use stands for the same item and need:
- * a fetched row of any store that can price the need (no `statt` price, no `ai-no` one taken as the last resort), or a hand row of a
- * store of the plan that is valid today and can price it (a regular or offer row of the price book).
- */
-function withoutBeatenSubstitutes(rows: PriceRow[], input: FetchedInput): PriceRow[] {
-  const stores = new Set(input.stores.map((s) => s.id));
-  const need = (r: PriceRow) => `${r.item}|${r.need ?? ""}`;
-  const items = new Map(input.items.map((i) => [`${i.key}|${needTag(i)}`, i]));
-  const real = new Set<string>();
-  for (const r of rows) {
-    const item = items.get(need(r));
-    if (item && !r.substitute && !r.earlier && !r.aiNo && priceNeedAny(r, item) !== null) real.add(need(r));
-  }
-  for (const [tag, item] of items)
-    for (const h of input.hand)
-      if (
-        h.item === item.key &&
-        stores.has(h.store) &&
-        !h.fallback &&
-        priceUsable(h, input.today) &&
-        priceNeedAny(h, item) !== null
-      )
-        real.add(tag);
-  return rows.filter((r) => !r.substitute || !real.has(need(r)));
 }

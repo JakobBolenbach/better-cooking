@@ -1,8 +1,9 @@
 // Substitutes (issue #369, ADR 0012, owner decision 2026-12-03): a close product on the shelf that prices a line when no real product
 // of that name exists, shown in the plan as an estimate ("Ersatz: <product>, geschätzt"). Unlike an alias (src/productAlias.ts, the same
 // product under another name) a substitute is a different product, so:
-// - A substitute never beats a real match: it is tried only when none of the item's names has a real product at the store, and the plan
-//   drops a store's substitute row when any store (or a hand price) has a real price for the item (src/fetchedRows.ts).
+// - A substitute never beats a real match: it is tried only when none of the item's names has a real product at the store, and the
+//   planner drops a substitute row when a store in scope (every store of the plan, the chosen ones in the mode "chosen") has a real
+//   usable price for the item, a hand price included (`usablePrices` in src/shopPrices.ts, the same rules as for any price).
 // - Two kinds. A table entry names the shelf words of the substitute, met by equal title words, with veto words and an allowlist `only`,
 //   like an alias (a bare "Fond" is no entry: its kind is not known). A variant word (light, lactose-free, a red onion for an onion) is a product the
 //   matcher already meets with a lower score; a title with it is a substitute for a name that did not ask for it, and is dropped as

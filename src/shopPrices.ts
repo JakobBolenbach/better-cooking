@@ -256,6 +256,10 @@ function mixedPrice(cur: NeedPrice, cands: Candidate[], today: string, s: ShopSe
   };
 }
 
+/** The stores whose real prices can beat a substitute: the chosen ones in the mode "chosen", else every store of the plan. */
+export const realScope = (stores: readonly { id: string }[], req: { mode?: string; chosen?: string[] }): Set<string> =>
+  new Set(req.mode === "chosen" ? (req.chosen ?? []) : stores.map((st) => st.id));
+
 /**
  * The cheapest usable price for the item's need per store id (first one wins on a tie); computed once per item. A store with no exact
  * price gets one through the piece weights (a need in pieces, prices by weight) or the density (grams against millilitres); a price that
@@ -269,7 +273,19 @@ export function usablePrices(
   rows: PriceRow[],
   s: ShopSettings,
   today: string,
+  scope?: ReadonlySet<string>,
 ): Map<string, NeedPrice> {
+  // A substitute never beats a real price (src/productSubstitute.ts): its rows count only when no real row of a store in `scope` (the
+  // stores of the plan; the chosen ones in the mode "chosen"; without it, every store) is usable under the same rules as below.
+  if (rows.some((r) => r.substitute && rowFits(item, r))) {
+    const real = rows.filter((r) => !r.substitute);
+    const counts = real.filter((r) => !r.fallback && !r.earlier && !r.aiNo && (!scope || scope.has(r.store)));
+    if (usableOf(item, counts, s, today).size) return usableOf(item, real, s, today);
+  }
+  return usableOf(item, rows, s, today);
+}
+
+function usableOf(item: PriceWish, rows: PriceRow[], s: ShopSettings, today: string): Map<string, NeedPrice> {
   const best = new Map<string, NeedPrice>();
   const take = (fallback: boolean, estimate: boolean, unchecked = false) => {
     // An unchecked price (one pack of unknown size) only serves a store without any other price, exact or estimated.

@@ -7,7 +7,15 @@ import { amountKind, type PlanInput } from "./shopPlanItems";
 import { choiceId } from "./productChoices";
 import { parseAmount } from "./shopAmount";
 import type { PlanLine, PlanPart, PlanStore, ShopHint, ShopItem, ShopPlan, ShopResult } from "./shopPlan";
-import { priceUsable, resolveSettings, rowFits, usablePrices, type PriceRow, type ShopSettings } from "./shopPrices";
+import {
+  priceUsable,
+  resolveSettings,
+  realScope,
+  rowFits,
+  usablePrices,
+  type PriceRow,
+  type ShopSettings,
+} from "./shopPrices";
 import { amountText } from "./shopping";
 import { referencePrices, referenceSum, type ReferenceView } from "./shopPlanReference";
 export { lacking, nothingPriced, onlyReference, planEmpty, type PlanEmpty } from "./shopPlanEmpty";
@@ -152,6 +160,9 @@ export interface PlanView {
 export interface ViewRequest {
   today: string;
   settings?: Partial<ShopSettings>;
+  /** The mode and the chosen stores of the plan: which stores' real prices beat a substitute (see usablePrices). */
+  mode?: "chosen" | "atMost";
+  chosen?: string[];
 }
 
 /** The amount as text; an estimate below one gram is "1 g", not "500 mg" (a pinch is no exact weight). */
@@ -287,10 +298,11 @@ function missingViews(
 
 /** The usable prices of an item per store, computed once per item for the whole view (the cover search is not free). */
 type Prices = (it: ShopItem) => ReturnType<typeof usablePrices>;
-function priceLookup(input: PlanInput, s: ShopSettings, today: string): Prices {
+function priceLookup(input: PlanInput, s: ShopSettings, req: ViewRequest): Prices {
+  const scope = realScope(input.stores, req);
   const cache = new Map<ShopItem, ReturnType<typeof usablePrices>>();
   return (it) => {
-    const known = cache.get(it) ?? usablePrices(it, input.prices, s, today);
+    const known = cache.get(it) ?? usablePrices(it, input.prices, s, req.today, scope);
     cache.set(it, known);
     return known;
   };
@@ -359,7 +371,7 @@ export function planView(result: ShopResult, input: PlanInput, req: ViewRequest)
   const plan = result.best;
   if (!plan) return null;
   const s = resolveSettings(req.settings);
-  const prices = priceLookup(input, s, req.today);
+  const prices = priceLookup(input, s, req);
   const route = result.tour ? routeView(plan, input.home, input.homeText, result.offRoute) : null;
   const refs = referencePrices(plan.missing, input.items, input.reference ?? [], s, req.today);
   const refLines = [...refs.values()];
