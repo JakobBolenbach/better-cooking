@@ -10,8 +10,9 @@
 // otherwise the parser may have drifted and the row stays, and an item whose pages parsed but did not fit gets no miss while no page of the
 // run fit any item. A stored page without a product record is dropped only when at least one page of the run was read (else the layout may
 // have changed: row stays). An item that loaded a page but could parse nothing gets no miss while no page of the run was read. Never a
-// page that gave a row or fit some item. A record without a price (`noPrice`) is like an offer price: no row, no miss, no sign of a changed layout.
-// A `Site` with `stopAtHit` (Aldi Süd) reads an item's pages one by one up to the first that fits and reports its offer/no-price items as `later`. Pure apart from the injected `get`. Tests: tests/chains/aldiNordRegular*.test.ts,
+// page that gave a row or fit some item. A record without a price (`noPrice`) gives no row and no miss; it is no `parsed` page (no proof that the parser works), and two of them
+// with not one page that has a price are a changed layout. A `Site` with `stopAtHit` (Aldi Süd) reads an item's pages one by one up to the first that gives a price or
+// shows an offer price (a page without a price goes on to the next candidate) and reports its offer/no-price items as `later`. Pure apart from the injected `get`. Tests: tests/chains/aldiNordRegular*.test.ts,
 // tests/chains/aldiSuedRegular*.test.ts.
 
 import { failedOutcome } from "../fetchStatus";
