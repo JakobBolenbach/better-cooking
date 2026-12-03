@@ -6,6 +6,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ### Fixed
 
+- **Shopping plan: notes in brackets or after a comma no longer become required words (#348, Refs #342).** "Salz (10 bis 15 g nach Geschmack)", "Gnocchi aus dem Kühlregal" and "Wasser, lauwarm (grobe Angabe, ggf. 10 ml mehr)" lose the note clause (verb or function word, amount note, source note, shelf of the store); "aus dem Tiefkühlregal" stays as TK. A product the recipe's source names ("Öl (in der Quelle Sonnenblumenöl)") is the first name the plan searches for.
 - **Map tiles no longer log a Content-Security-Policy violation, and Obsidian's start-up snapshot can show them (#238).** The tiles were `blob:` pictures; Obsidian copies the visible page into a start-up snapshot with the policy `img-src app: data:`, which blocks them. They are now `data:` pictures of at most 256 KB each. The e2e run fails on such a violation and on a map without a real tile.
 - **Shopping: "Walnusskerne ersatzweise Haselnusskerne" without a comma (#238).** "ersatzweise", "alternativ" and "wahlweise" in the middle of a line start the alternative as they do after a comma: Walnusskerne are bought, Haselnusskerne are the alternative.
 - **The map fits its view again when its size changes (#238).** Rotating the phone or opening a split pane refits the first view as long as you have not moved or zoomed the map.
