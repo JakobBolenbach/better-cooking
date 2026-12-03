@@ -55,10 +55,15 @@ describe("eggs needed for yolks and whites", () => {
     expect(eggsNeeded([y(2, "Cake"), w(2, "Cake")])).toBe(2);
     expect(eggsNeeded([y(3, "Cake"), w(2, "Cake")])).toBe(3);
   });
-  it("shares eggs only when both lines belong to the one same recipe", () => {
-    // A: 1 yolk and 3 whites, B: 3 yolks. The list has "4 Eigelb · A, B" and "3 Eiweiß · A": 6 eggs, not 4.
-    expect(eggsNeeded([y(4, "A", "B"), w(3, "A")])).toBe(7);
-    expect(eggsNeeded([y(2, "A", "B"), w(2, "A", "B")])).toBe(4);
+  it("shares one egg per recipe that is on both lines", () => {
+    // A: 1 yolk and 3 whites, B: 3 yolks. The list has "4 Eigelb · A, B" and "3 Eiweiß · A": 6 eggs, not 4 (only A is shared).
+    expect(eggsNeeded([y(4, "A", "B"), w(3, "A")])).toBe(6);
+    expect(eggsNeeded([y(2, "A", "B"), w(2, "A", "B")])).toBe(2);
+    expect(eggsNeeded([y(1, "A"), w(2, "A", "B")])).toBe(2);
+    expect(eggsNeeded([y(3, "A", "B"), w(2, "A", "B")])).toBe(3);
+  });
+  it("counts a recipe once when several lines name it", () => {
+    expect(eggsNeeded([y(1, "A"), y(1, "A"), w(1, "A")])).toBe(2);
   });
   it("does not merge different recipes or lines without a recipe", () => {
     expect(eggsNeeded([y(2, "A"), w(2, "B")])).toBe(4);
@@ -72,6 +77,13 @@ describe("the plan's items", () => {
     const items = shopItemsFromList("- [ ] 2 Eigelb · Cake\n- [ ] 2 Eiweiß · Cake\n");
     expect(items).toHaveLength(1);
     expect(items[0]).toMatchObject({ name: "Eier", amount: 2 });
+  });
+  it("shares eggs of lines without an amount per recipe", () => {
+    expect(shopItemsFromList("- [ ] Eigelb · A, B\n- [ ] Eiweiß · A, B\n")[0]).toMatchObject({
+      name: "Eier",
+      amount: 2,
+    });
+    expect(shopItemsFromList("- [ ] Eigelb · A\n- [ ] Eiweiß · A, B\n")[0]).toMatchObject({ name: "Eier", amount: 2 });
   });
   it("counts a line without an amount once per recipe", () => {
     const one = (text: string) => shopItemsFromList(text)[0];

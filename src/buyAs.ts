@@ -105,20 +105,23 @@ export interface EggPart {
 }
 
 /**
- * The eggs that yolks and whites need together. A yolk and a white of the same recipe are one egg ("2 Eigelb" and "2 Eiweiß" of a
- * cake are 2 eggs, not 4). That is known only when both lines belong to that one recipe and no other; the list keeps no amount per
- * recipe, so a line of several recipes could be yolks of one and whites of another. In doubt the amounts add up (too many eggs is
- * safer than too few).
+ * The eggs that yolks and whites need together. A recipe that names a yolk and a white needs at least one of each, and they are
+ * one egg ("2 Eigelb" and "2 Eiweiß" of a cake are 2 eggs, not 4). So each recipe on both lines lets one yolk and one white share an
+ * egg. For lines without an amount that is exact (each recipe brings 1), for lines with an amount it is a lower bound: the list keeps
+ * no amount per recipe, so more could be shared, and in doubt the rest adds up (too many eggs is safer than too few).
  */
 export function eggsNeeded(parts: readonly EggPart[]): number {
   const left = parts.map((p) => p.amount);
   const of = (kind: EggPart["part"]): number[] => parts.flatMap((p, i) => (p.part === kind ? [i] : []));
+  const used = new Set<string>();
   let shared = 0;
   for (const y of of("yolk"))
     for (const w of of("white")) {
-      if (parts[y].recipes.length !== 1 || parts[w].recipes.length !== 1 || parts[y].recipes[0] !== parts[w].recipes[0])
-        continue;
-      const m = Math.min(left[y], left[w]);
+      const both = parts[y].recipes.filter((r) => parts[w].recipes.includes(r) && !used.has(r));
+      // Both lines of the one same recipe: every amount on them is that recipe's, so all of it is shared.
+      const whole = parts[y].recipes.length === 1 && parts[w].recipes.length === 1 && both.length === 1;
+      const m = Math.min(whole ? Infinity : both.length, left[y], left[w]);
+      both.slice(0, m).forEach((r) => used.add(r));
       left[y] -= m;
       left[w] -= m;
       shared += m;
