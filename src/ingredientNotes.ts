@@ -142,6 +142,7 @@ const RECOMMENDS = wordSet([
   "empfehlen",
   "vorzuziehen",
   "best",
+  "besten",
   "better",
   "recommended",
   "preferred",
@@ -149,6 +150,12 @@ const RECOMMENDS = wordSet([
   "nehmen",
   "wählen",
 ]);
+/** The recommending word stands right behind the verb ("sind besser", "ist am besten"); any other word between them ("weniger zu empfehlen", "kaum besser", "less recommended") turns it round or weakens it. */
+const recommendsRight = (rest: string): boolean => {
+  const ws = wordsOf(rest);
+  const at = ws.findIndex((w) => w !== "am" && w !== "zu");
+  return at >= 0 && RECOMMENDS.has(ws[at]);
+};
 const VERB = /^(.*?)\b(?:ist|sind|wird|werden|is|are)\b(.*)$/isu;
 /** A word that makes a clause an option or an example, not a plain statement. */
 const OPEN_WORDS = foldedSet(
@@ -172,7 +179,7 @@ function keptKinds(clause: string): string {
   const all = [...wordsOf(subject), ...wordsOf(rest)];
   if (all.some((w) => SOURCE_WORDS.has(w) || OPEN_WORDS.has(w) || w === "bis" || w === "to" || w === "entspricht"))
     return "";
-  if (!wordsOf(rest).some((w) => RECOMMENDS.has(w))) return "";
+  if (!recommendsRight(rest)) return "";
   const numbers = subject.match(NUMBER_KIND) ?? [];
   const bare = subject.replace(NUMBER_KIND, " ");
   const words = bare.match(/[\p{L}]+/gu) ?? [];
