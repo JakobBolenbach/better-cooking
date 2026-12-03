@@ -309,7 +309,7 @@ export function planView(result: ShopResult, input: PlanInput, req: ViewRequest)
   const route = result.tour ? routeView(plan, input.home, input.homeText, result.offRoute) : null;
   const refs = referencePrices(plan.missing, input.items, input.reference ?? [], s, req.today);
   const refLines = [...refs.values()];
-  const missing = missingViews(plan, input, req.today, s, refs);
+  const missing = missingViews(plan, input, req.today, s, refs, req.reference);
   const hint = referenceHint(req.reference, input, missing);
   return {
     stores: plan.stores.map((st) => ({

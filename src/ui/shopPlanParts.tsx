@@ -265,6 +265,8 @@ function missingText(m: MissingView): string {
   if (m.why?.kind === "expired") return tr("shopPlanMissingExpired", { item: m.name });
   if (m.why?.kind === "appOnly") return tr("shopPlanMissingApp", { item: m.name });
   if (m.why?.kind === "notAsked") return tr("shopPlanMissingNotAsked", { item: m.name });
+  if (m.why?.kind === "offersOnly")
+    return tr("shopPlanMissingOffersOnly", { item: m.name, stores: m.why.stores.join(", ") });
   if (m.why?.kind === "noSource")
     return tr("shopPlanMissingNoSource", { item: m.name, stores: m.why.searched.join(", ") });
   if (m.why?.kind === "noMatch")
@@ -276,6 +278,7 @@ const REFERENCE_HINT: Record<ReferenceHint, Key> = {
   off: "shopPlanRefOff",
   unticked: "shopPlanRefUnticked",
   notFetched: "shopPlanRefNotFetched",
+  unreadable: "shopPlanRefUnreadable",
 };
 
 /** Why the items without a price have no reference price either; the button only opens the setting (a fetch starts from "Fetch prices"). */

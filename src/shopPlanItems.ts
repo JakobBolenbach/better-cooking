@@ -17,7 +17,7 @@ import { isWater } from "./water";
 import type { Settings } from "./settings";
 import { parseAmount } from "./shopAmount";
 import { bundle } from "./shopBundle";
-import { referenceFor, referenceScan, type ReferenceSource } from "./shopReference";
+import { FETCHED_REFERENCE_ID, referenceFor, referenceScan, type ReferenceSource } from "./shopReference";
 import { sourceNotes, type SourceNote } from "./shopPlanSources";
 import { planShopping, type PlanRequest, type ShopItem, type ShopResult, type ShopStore } from "./shopPlan";
 import { resolveSettings, type PriceRow, type ShopSettings } from "./shopPrices";
@@ -104,6 +104,8 @@ export interface PlanInput {
   notes?: SourceNote[];
   /** The ids of the chains the plan asks (its candidates): the reference hint is not needed when the reference chain is one of them. */
   chainIds?: string[];
+  /** The reference chain's note exists but cannot be read (damaged): "Fetch prices" would not simply give it (src/shopPlanMissing.ts). */
+  referenceUnreadable?: boolean;
 }
 
 /** The fetched-prices notes of the stores as the page has them; none: the plan is the one of the price book alone. */
@@ -203,6 +205,10 @@ export function planInput(listText: string, storesText: string, notes?: FetchedN
     searchFailed,
     reference: reference?.sources ?? [],
     chainIds: [...new Set([...chains.values()].map((r) => r.id))],
+    referenceUnreadable:
+      !!reference &&
+      !!notes?.catalogs[FETCHED_REFERENCE_ID]?.trim() &&
+      !reference.notes.some((n) => n.id === FETCHED_REFERENCE_ID),
     notes: sourceNotes({
       chains,
       ...(found ? { found } : {}),

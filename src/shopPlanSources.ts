@@ -3,7 +3,7 @@
 // src/shopReference.ts), no request and no second parse. Pure, no Obsidian. Tested in tests/shopPlanMissing.test.ts.
 
 import type { ChainRef } from "./chainKeys";
-import { daysBetween, MISS_DAYS } from "./fetchPlan";
+import { daysBetween, MISS_DAYS, pausedUntil } from "./fetchPlan";
 import type { FetchedResult } from "./fetchedRows";
 import type { CatalogHeader } from "./priceCatalog";
 import type { ReferenceScan } from "./shopReference";
@@ -18,6 +18,15 @@ export interface SourceNote {
   titles: string[];
   /** The keys the last fetches looked for without finding them, still valid today (src/fetchPlan.ts). */
   misses: string[];
+  /**
+   * Whether a fetch of this chain looks for list items (the chain has regular prices to fetch and is not paused), so that an item without a miss was not asked
+   * yet. A chain with offers only never writes a miss. False for a reference note: `viaReference` says it asks only when the setting and this device's box are on.
+   */
+  asks: boolean;
+  /** The chain fetches offers only (no regular prices): it never writes a miss and never looks for an item. */
+  offersOnly: boolean;
+  /** The note is a reference chain's that is no candidate of the plan. */
+  viaReference?: true;
 }
 
 export interface SourcesInput {
@@ -44,8 +53,20 @@ export function sourceNotes(input: SourcesInput): SourceNote[] {
         name: ref.name,
         titles: input.found.titles[candidate] ?? [],
         misses: missesOf(ref.id),
+        offersOnly: !ref.chain?.fetchRegular,
+        asks:
+          !!ref.chain?.fetchRegular && (input.today === undefined || !pausedUntil(input.headers[ref.id], input.today)),
       });
   for (const r of input.reference ?? [])
-    if (!out.has(r.id)) out.set(r.id, { id: r.id, name: r.name, titles: r.titles, misses: missesOf(r.id) });
+    if (!out.has(r.id))
+      out.set(r.id, {
+        id: r.id,
+        name: r.name,
+        titles: r.titles,
+        misses: missesOf(r.id),
+        offersOnly: false,
+        asks: false,
+        viaReference: true,
+      });
   return [...out.values()];
 }

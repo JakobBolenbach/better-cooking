@@ -74,9 +74,9 @@ const mount = (over: {
 const missing = () => g.root.querySelector(".rz-sp-fehlt")?.textContent ?? "";
 
 describe("the list of items without a price", () => {
-  it("says not looked for yet for a thing no product names and the nearest product for one the matching refused", () => {
+  it("says what an offers-only chain gives for a thing no product names, and the nearest product for one the matching refused", () => {
     mount({ reference: false, ticked: false });
-    expect(missing()).toContain("Thymian: not looked for yet");
+    expect(missing()).toContain("Thymian: Penny only fetches offers, none this week is for it");
     expect(missing()).toContain("Zimt: not recognised, similar: “Zimtstollen” at Penny");
     expect(missing()).not.toContain("no price yet");
   });

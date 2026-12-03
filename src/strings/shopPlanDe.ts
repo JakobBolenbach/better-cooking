@@ -88,6 +88,7 @@ export const shopPlanDe = {
   shopPlanNotThisFor: "Nicht dieses Produkt: {product}",
   shopPlanAlwaysFor: "Immer dieses Produkt: {product}",
   shopPlanMissingNotAsked: "{item}: noch nicht gesucht, „Preise holen“ fragt danach",
+  shopPlanMissingOffersOnly: "{item}: {stores} holt nur Angebote, diese Woche ist keins dafür dabei",
   shopPlanMissingNoSource: "{item}: keine Quelle hat es (gesucht bei {stores})",
   shopPlanMissingNoMatch: "{item}: nicht erkannt, ähnlich: „{title}“ bei {store}",
   shopPlanRefOff:
@@ -96,5 +97,7 @@ export const shopPlanDe = {
     "Richtpreise sind an, aber auf diesem Gerät nicht erlaubt: bei „Preise holen“ fragt das Plugin danach. Bis dahin bleiben {n} Artikel ohne Preis.",
   shopPlanRefNotFetched:
     "Richtpreise sind an, aber noch nicht geholt: „Preise holen“ holt sie. Bis dahin bleiben {n} Artikel ohne Preis.",
+  shopPlanRefUnreadable:
+    "Richtpreise sind an, aber die Notiz der Richtpreis-Kette ist nicht lesbar: ein neuer Abruf ersetzt sie nicht von selbst. {n} Artikel bleiben ohne Preis.",
   shopPlanRefSetting: "Einstellung öffnen",
 };
