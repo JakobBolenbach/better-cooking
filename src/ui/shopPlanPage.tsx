@@ -2,12 +2,10 @@
 // with a subtotal, the total and notes. Display only: it takes the two notes' texts and the settings and has no way to change a note.
 // Part of the UI from src/ui/App.tsx (Preact).
 import type { ComponentChildren } from "preact";
-import { useMemo, useState } from "preact/hooks";
+import { useMemo } from "preact/hooks";
 import { todayIso } from "../parse";
 import type { Settings } from "../settings";
 import { planInput, runPlan, shopSettingsOf } from "../shopPlanItems";
-import { sourcesView } from "../shopPlanMissing";
-import { barModel } from "../fetchBar";
 import { lacking as lackingOf, nothingPriced, planEmpty, planView, type PlanEmpty } from "../shopPlanView";
 import { tr } from "../i18n";
 import type { PricesApi } from "../fetchProgress";
@@ -18,9 +16,10 @@ import { NeedsInputHint } from "./needsInputHint";
 import { MigrateBanner } from "./migrateBanner";
 import { PageTitle } from "./pageTitle";
 import { Icon } from "./icons";
-import { Missing, Notes, StoreSections, Total, type OnChoice, type PlanChoice } from "./shopPlanParts";
+import { Missing, Notes, StoreSections, Total, type PlanChoice } from "./shopPlanParts";
 import { ReferenceSection } from "./shopPlanRef";
-import { SourcesNote, type RefStep } from "./shopPlanSources";
+import { referenceFlags, useSourcesNote } from "./useSourcesNote";
+import { useChoice } from "./useChoice";
 import { RouteBlock, type RouteKit } from "./shopPlanRoute";
 import type { StoresEdit } from "../storesEdit";
 import type { PlanMode, ShopPlanUi } from "./shopPlanUi";
@@ -168,36 +167,13 @@ export function ShopPlanPage(p: {
       }),
     [p.shopping, p.stores, p.catalogs, today, settings.includeAppOnly, JSON.stringify(p.searchRecord ?? null)],
   );
-  // The product a tap on "Not this product" just rejected, so the tap can be taken back (a mis-tap needs no trip into the note).
-  const [rejected, setRejected] = useState<PlanChoice | null>(null);
-  // Counts the taps on the hint's button that asks the way back of the fetch bar (the bar opens the notice; it fetches nothing).
-  const [backAsk, setBackAsk] = useState(0);
-  // Counts the answers of the fetch bar's notices, so the hint reads the device's answer again.
-  const [, setAnswered] = useState(0);
-  const write = (c: PlanChoice, what: "no" | "yes" | "undo") =>
-    p.onEdit?.({
-      kind: "choice",
-      edit:
-        what === "undo"
-          ? { kind: "remove", item: c.item, store: c.store, product: c.product }
-          : { kind: "set", item: c.item, store: c.store, product: c.product, choice: what },
-    });
-  const choose: OnChoice | undefined =
-    p.onEdit &&
-    ((c, what) => {
-      setRejected(what === "no" ? c : null);
-      void write(c, what);
-    });
+  const { rejected, undo, choose } = useChoice(p.onEdit);
   const ids = input.stores.map((s) => s.id);
   // Until the user ticks, every store is used; a store that is gone from the note is dropped.
   const chosen = (picked ?? ids).filter((id) => ids.includes(id));
   const empty = planEmpty(input);
   const none = mode === "chosen" && chosen.length === 0;
-  // The setting and this device's answer to the reference box (the fetch API knows the device); asked each time, a change draws the page again.
-  const reference = {
-    on: p.settings.shopReference,
-    declined: p.prices?.referenceDeclined?.(p.stores, p.catalogs) === true,
-  };
+  const reference = referenceFlags({ ...p, today });
   const key = JSON.stringify([settings, today, mode, chosen, reference]);
   const view = useMemo(() => {
     if (empty || none) return null;
@@ -205,32 +181,8 @@ export function ShopPlanPage(p: {
     return planView(runPlan(input, req), input, req);
   }, [input, key]);
   const why = empty ?? (view && nothingPriced(view) ? "noMatch" : null);
-  // The summary of what was searched and the hint: under the plan, under "no match" and under "no prices". `step` is what "Fetch prices" does next for reference
-  // prices (it asks first, or it fetches); unset where the button cannot (no fetch API, no chain to fetch for), so the hint promises nothing.
-  const sources =
-    view?.sources ??
-    (empty === "noPrices"
-      ? sourcesView(
-          input,
-          input.items.map((it) => ({ name: it.name })),
-          reference,
-        )
-      : undefined);
-  const fetchable =
-    !!p.prices && barModel(p.stores, p.catalogs ?? {}, today, true, p.prices.searches?.(p.stores)).fetchable > 0;
-  const step: RefStep | undefined = !fetchable
-    ? undefined
-    : p.prices?.referenceAsk?.(p.stores, p.catalogs)
-      ? "ask"
-      : "fetch";
-  const sourcesNote = sources && (
-    <SourcesNote
-      sources={sources}
-      step={step}
-      onSettings={p.onSettings}
-      onAllow={p.prices?.referenceDeclined ? () => setBackAsk((n) => n + 1) : undefined}
-    />
-  );
+  // The summary of what was searched and the hint: under the plan, under "no match" and under "no prices".
+  const sources = useSourcesNote({ ...p, today }, reference, input, view?.sources, empty);
   const missing = lackingOf(input);
   const damaged = input.stores.filter((st) => input.fetched[st.id]?.state === "damaged").map((st) => st.name);
   const lacking = useMemo(() => needsInput(p.stores), [p.stores]);
@@ -246,8 +198,8 @@ export function ShopPlanPage(p: {
           stores={p.stores}
           catalogs={p.catalogs}
           onPlace={p.onNear ?? p.onStores}
-          openBack={backAsk}
-          onAnswer={() => setAnswered((n) => n + 1)}
+          openBack={sources.bar.openBack}
+          onAnswer={sources.bar.onAnswer}
         />
       )}
       {lacking && <NeedsInputHint onNear={p.onNear ?? p.onStores} />}
@@ -255,7 +207,7 @@ export function ShopPlanPage(p: {
         <>
           {!(lacking && empty === "noStores") && <Empty why={empty} onStores={p.onStores} place={!!input.home} />}
           <Damaged names={damaged} />
-          {sourcesNote}
+          {sources.note}
         </>
       ) : (
         <>
@@ -271,26 +223,18 @@ export function ShopPlanPage(p: {
             <>
               <Empty why={why} onStores={p.onStores} place={!!input.home} />
               <Damaged names={damaged} />
-              {sourcesNote}
+              {sources.note}
             </>
           )}
           {view && !why && (
             <>
-              {rejected && choose && (
-                <RejectedBar
-                  choice={rejected}
-                  onUndo={() => {
-                    setRejected(null);
-                    void write(rejected, "undo");
-                  }}
-                />
-              )}
+              {rejected && choose && <RejectedBar choice={rejected} onUndo={undo} />}
               {missing && !(missing === "noStores" && lacking) && <Lacking why={missing} place={!!input.home} />}
               {view.route && <RouteBlock route={view.route} kit={p.routeKit} />}
               <StoreSections stores={view.stores} onChoice={choose} />
               {view.reference && <ReferenceSection reference={view.reference} />}
               <Total view={view} />
-              {sourcesNote}
+              {sources.note}
               <Missing items={view.missing} />
               <Notes view={view} mode={mode} />
             </>

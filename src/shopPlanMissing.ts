@@ -18,6 +18,8 @@ export type MissingWhy =
   | { kind: "unit"; have: string[]; need: string; needText: string };
 export interface MissingView {
   name: string;
+  /** The item's place in `PlanInput.items`. */
+  index: number;
   /** Cheapest store and price elsewhere, when one sells it. */
   elsewhere?: { store: string; price: number };
   /** Only without `elsewhere`. */
@@ -61,7 +63,11 @@ export function missingViews(
     .map((m) => {
       const it = input.items[m.index] ?? { key: m.key, name: m.key };
       const elsewhere = m.store !== undefined && m.price !== undefined ? { store: m.store, price: m.price } : undefined;
-      return { name: it.name, ...(elsewhere ? { elsewhere } : { why: whyMissing(it, input, today, s) }) };
+      return {
+        name: it.name,
+        index: m.index,
+        ...(elsewhere ? { elsewhere } : { why: whyMissing(it, input, today, s) }),
+      };
     });
 }
 
@@ -104,4 +110,29 @@ export function sourcesView(
             : "notFetched";
   if (!hint && sources.chains.length === 0 && sources.reference.length === 0) return undefined;
   return { ...sources, ...(hint ? { hint } : {}), unpriced };
+}
+
+/** What "Fetch prices" does next for reference prices that are not fetched yet: it asks first (the second notice) or it fetches. Unset where it cannot (no button, no chain). */
+export type RefStep = "ask" | "fetch";
+
+/** The step for the hint: unset where the button cannot fetch (`fetchable` false: no fetch API, no chain to fetch for), so the hint promises nothing. */
+export const refStep = (fetchable: boolean, ask: boolean): RefStep | undefined =>
+  !fetchable ? undefined : ask ? "ask" : "fetch";
+
+/**
+ * The summary the page draws: the plan's own (`inPlan`), or, where the plan is empty because no item has a price (`empty` "noPrices"), the one over all the
+ * items. Under "no match" the plan's view exists and holds it.
+ */
+export function pageSources(
+  inPlan: SourcesView | undefined,
+  empty: string | null,
+  input: PlanInput,
+  flags: ReferenceFlags,
+): SourcesView | undefined {
+  if (inPlan || empty !== "noPrices") return inPlan;
+  return sourcesView(
+    input,
+    input.items.map((it, index) => ({ name: it.name, index })),
+    flags,
+  );
 }
