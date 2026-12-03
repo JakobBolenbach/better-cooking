@@ -4,7 +4,7 @@
 
 import type { ChainOutcome, ChainStatus } from "./chains/types";
 import { addDays } from "./dates";
-import { daysBetween, MISS_DAYS } from "./fetchPlan";
+import { daysBetween, LATER_DAYS, MISS_DAYS } from "./fetchPlan";
 import type { ChainRun } from "./fetchMerge";
 import { withRegion } from "./chainRegions";
 import { gaveRows } from "./fetchStatus";
@@ -40,7 +40,12 @@ function mergedMisses(prev: PriceCatalog | undefined, r: ChainRun, today: string
   const asked = new Set(r.wanted.map((w) => w.key));
   const keep = (prev?.header.misses ?? []).filter((m) => !asked.has(m.key) && daysBetween(m.day, today) <= MISS_DAYS);
   const fresh = (accepted(r.regular) ? (r.regular.misses ?? []) : []).map((key) => ({ key, day: today }));
-  return [...keep, ...fresh];
+  // An item that showed an offer price or no price is a short miss: dated so that it ends after LATER_DAYS (see ChainOutcome.later).
+  const soon = (accepted(r.regular) ? (r.regular.later ?? []) : []).map((key) => ({
+    key,
+    day: addDays(today, LATER_DAYS - MISS_DAYS),
+  }));
+  return [...keep, ...fresh, ...soon.filter((m) => !fresh.some((f) => f.key === m.key))];
 }
 
 /** What the header of the new note is built from: the rows and the week the offers give, and how the run went. */
@@ -53,6 +58,8 @@ export interface HeaderInput {
   /** The document is the one the note holds: its offers, preview and dropped count stay. */
   kept: boolean;
   status: ChainStatus;
+  /** The day the regular prices were refused or could not be read and are held back (ChainSource.regularApart). */
+  hold?: string;
 }
 
 /** The front matter of the note after a run: what the offers set anew, what stays from the old header, and the attempt. */
@@ -97,6 +104,7 @@ export function buildHeader(
         ? { dropped: h.dropped }
         : {}),
     attempt: { day: r.today, result: r.unlistedAll ? "unlisted" : x.status === "partial" ? "ok" : x.status },
+    ...(x.hold ? { regularHold: x.hold } : {}),
     ...(h.baseline !== undefined ? { baseline: h.baseline } : {}),
     sources: fresh ? offers.urls : h.sources,
     parser: r.chain.parser,

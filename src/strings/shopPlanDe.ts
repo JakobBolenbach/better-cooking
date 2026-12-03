@@ -42,7 +42,7 @@ export const shopPlanDe = {
   briefShopApp: "Preise zählen, die nur mit der App des Ladens gelten.",
   setShopReference: "Richtpreise holen",
   briefShopReference:
-    "Aldi Nords normale Preise für Zutaten ohne Preis im Plan holen. Dafür fragt ein Hinweis beim nächsten Holen um Erlaubnis.",
+    "Aldi Nords normale Preise holen. Ein Hinweis fragt einmal pro Gerät; nach einem Nein führt das Menü ⋯ zurück.",
   setShopOld: "Regulären Preis als alt markieren nach (Tagen)",
   briefShopOld: "Ein regulärer Preis, der länger her ist, wird im Plan als alt markiert.",
   shopSettingBad: "Gib eine gültige Zahl ein.",
@@ -87,17 +87,4 @@ export const shopPlanDe = {
   shopPlanAiNo: "KI: eher nicht passend",
   shopPlanNotThisFor: "Nicht dieses Produkt: {product}",
   shopPlanAlwaysFor: "Immer dieses Produkt: {product}",
-  shopPlanMissingNotAsked: "{item}: noch nicht gesucht, „Preise holen“ fragt danach",
-  shopPlanMissingOffersOnly: "{item}: {stores} holt nur Angebote, diese Woche ist keins dafür dabei",
-  shopPlanMissingNoSource: "{item}: keine Quelle hat es (gesucht bei {stores})",
-  shopPlanMissingNoMatch: "{item}: nicht erkannt, ähnlich: „{title}“ bei {store}",
-  shopPlanRefOff:
-    "Richtpreise holen ist aus: ohne Richtpreis bleiben {n} Artikel ohne Preis. Mit der Einstellung kann der Plan sie schätzen.",
-  shopPlanRefUnticked:
-    "Richtpreise sind an, aber auf diesem Gerät nicht erlaubt: bei „Preise holen“ fragt das Plugin danach. Bis dahin bleiben {n} Artikel ohne Preis.",
-  shopPlanRefNotFetched:
-    "Richtpreise sind an, aber noch nicht geholt: „Preise holen“ holt sie. Bis dahin bleiben {n} Artikel ohne Preis.",
-  shopPlanRefUnreadable:
-    "Richtpreise sind an, aber die Notiz der Richtpreis-Kette ist nicht lesbar: ein neuer Abruf ersetzt sie nicht von selbst. {n} Artikel bleiben ohne Preis.",
-  shopPlanRefSetting: "Einstellung öffnen",
 };

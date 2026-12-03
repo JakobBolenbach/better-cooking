@@ -106,7 +106,8 @@ export async function fetchChain(d: StepDeps, target: ChainTarget, note: string,
       store: target.name,
       ...(target.reference ? { regularOnly: true } : {}),
     };
-    const wanted = target.reference ? ctx.referenceWanted : ctx.wanted;
+    // A target that is only chain-wide (rule 3, no used stop) gets its offers, not the regular part: that sends the list items to the chain.
+    const wanted = target.reference ? ctx.referenceWanted : target.wide ? [] : ctx.wanted;
     let market = target.market;
     let plan = planStore(chain, currentCatalog(note, chain, market), wanted, today, options);
     // What the note says about the chain's document; a forced fetch ("fetch again") passes nothing, so the document is read anew.

@@ -46,6 +46,8 @@ export interface ChainTarget {
   market: Market | null;
   /** Only for reference prices (ADR 0012 D9, issue #337): the chain is not in use, its regular prices are read for the items no chain of the plan prices; no offers, no market. */
   reference?: true;
+  /** The chain is a target only by rule (3), chain-wide (src/chainCandidates.ts `chainWide`): the user has no used stop of it. Only its offers are read, no list item is sent (the regular part needs a chain the user shops at). */
+  wide?: true;
 }
 
 /** The place of the Stores note (its front matter, read from the text; the same keys the service writes). */
@@ -139,7 +141,8 @@ export function targetOf(
  * The chains of a Stores note that are in use, as targets, in the order of their first used stop. `headers` are the headers of the chain notes
  * by chain id (what a note says about its market and its unlisted markets); `force` ("fetch again") ignores the unlisted markets. `searches` are the device's
  * answers of the store searches: a chain that needs no market and is a plan candidate by rule (3) (src/chainCandidates.ts `chainWide`) is a target too, so
- * a device that never fetched it fetches it on the next run (its offers are chain-wide, nothing personal is sent). A chain whose stops are all `no` never is.
+ * a device that never fetched it fetches its offers on the next run (they are chain-wide, nothing personal is sent). Such a target is marked `wide`: its regular
+ * prices are not asked for (the product paths would show the shopping list to a chain the user may not shop at). A chain whose stops are all `no` never is.
  */
 export function chainTargets(
   storesText: string,
@@ -158,7 +161,10 @@ export function chainTargets(
     const mine = stops.filter(({ stop }) => (chainOf(stop.chainId) ?? chainOf(stop.chain))?.id === chain.id);
     const off = mine.length > 0 && mine.every(({ stop }) => stop.use === "no");
     if (off || !chainWide(chain, searches[chain.id], place, input, ownNote(headers[chain.id]))) continue;
-    targets.push(targetOf(chain.id, { name: chain.name, stops: [] }, place.coords, headers[chain.id], today, force));
+    targets.push({
+      ...targetOf(chain.id, { name: chain.name, stops: [] }, place.coords, headers[chain.id], today, force),
+      wide: true as const,
+    });
   }
   return targets;
 }

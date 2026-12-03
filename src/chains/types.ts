@@ -69,6 +69,8 @@ export interface FetchedProduct {
   preview?: boolean;
   /** The product page as a path on the chain's host ("/produkt/zwiebeln-rot-123.html"); regular prices only, so a refresh needs no search. */
   page?: string;
+  /** The key of the list item that asked for this regular row (`WantedItem.key`), when the chain knows it; never written to a note. */
+  item?: string;
 }
 
 /** A store of a chain that needs one (Penny, Kaufland, Globus); `null` is passed for chains without markets (Aldi Nord). */
@@ -180,6 +182,8 @@ export interface ChainOutcome {
   complete?: boolean;
   /** Offers: regular rows (`FetchedProduct.id` and price) that the page showed again in this read (Fristo: its permanent prices); the seen day of a stored row with the same price is renewed so the note's baseline for the whole list stays fresh. */
   seenAgain?: { id: string; price: number }[];
+  /** Regular prices: keys of items whose page showed an offer price or no price today (no row, no miss): remembered as a short miss (7 days), so that they do not use the budget of every run and the items behind them come to be read. */
+  later?: string[];
 }
 
 /** Why a big document was not read, for the line of the summary. */
@@ -330,6 +334,12 @@ export interface ChainSource {
   findMarketById?(id: string, get: Get): Promise<Market | undefined>;
   /** The current offers (and next week's preview where the chain publishes one). */
   fetchOffers(market: Market | null, get: Get, today: string, extras?: OfferExtras): Promise<ChainOutcome>;
+  /**
+   * The regular prices come from another host than the offers (Aldi Süd: the product pages of www.aldi-sued.de beside the flyer host), so that
+   * a refusal or a changed page there voids only the regular part: the offers of the same run stay, and the regular part is not asked
+   * again for 7 days (`CatalogHeader.regularHold`; "Fetch again" asks anyway). Regular rows that equal a current flyer offer are not kept.
+   */
+  regularApart?: true;
   /** Regular prices for list items; absent for chains that publish none. */
   fetchRegular?(market: Market | null, wanted: WantedItem[], get: Get, today: string): Promise<ChainOutcome>;
 }

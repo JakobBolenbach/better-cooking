@@ -215,10 +215,6 @@ export function App(p: AppProps) {
             storesUi={storesUi}
             shopPlanUi={shopPlanUi}
             onPage={goTracked}
-            onSettings={() => {
-              setSettingsCat("shopping");
-              goTracked("settings");
-            }}
             planUi={planUi}
             cardsUi={cardsUi}
             onLeave={leave}

@@ -17,8 +17,7 @@ import { isWater } from "./water";
 import type { Settings } from "./settings";
 import { parseAmount } from "./shopAmount";
 import { bundle } from "./shopBundle";
-import { FETCHED_REFERENCE_ID, referenceFor, referenceScan, type ReferenceSource } from "./shopReference";
-import { sourceNotes, type SourceNote } from "./shopPlanSources";
+import { referenceFor, referenceSources, type ReferenceSource } from "./shopReference";
 import { planShopping, type PlanRequest, type ShopItem, type ShopResult, type ShopStore } from "./shopPlan";
 import { resolveSettings, type PriceRow, type ShopSettings } from "./shopPrices";
 import { split } from "./shoppingEdit";
@@ -100,12 +99,6 @@ export interface PlanInput {
   searchFailed?: string[];
   /** The regular prices of the fetched chains for the items, in the order of preference (src/shopReference.ts). */
   reference?: ReferenceSource[];
-  /** The prices notes of the chains the plan read: why an item has no price (src/shopPlanMissing.ts). Empty without any note. */
-  notes?: SourceNote[];
-  /** The ids of the chains the plan asks (its candidates): the reference hint is not needed when the reference chain is one of them. */
-  chainIds?: string[];
-  /** The reference chain's note exists but cannot be read (damaged): "Fetch prices" would not simply give it (src/shopPlanMissing.ts). */
-  referenceUnreadable?: boolean;
 }
 
 /** The fetched-prices notes of the stores as the page has them; none: the plan is the one of the price book alone. */
@@ -184,16 +177,6 @@ export function planInput(listText: string, storesText: string, notes?: FetchedN
     return row && !gone.has(row) ? [{ name: e.fields.item.trim(), row }] : [];
   });
   const own = prices.flatMap((r) => part.get(r) ?? (gone.has(r) ? [] : [r]));
-  const reference =
-    has && !notes.withoutReference
-      ? referenceScan({
-          items,
-          catalogs: notes.catalogs,
-          choices,
-          today: notes.today,
-          includeAppOnly: notes.includeAppOnly,
-        })
-      : undefined;
   return {
     items,
     stores,
@@ -203,19 +186,16 @@ export function planInput(listText: string, storesText: string, notes?: FetchedN
     ...(home ? { home } : {}),
     ...(homeText ? { homeText } : {}),
     searchFailed,
-    reference: reference?.sources ?? [],
-    chainIds: [...new Set([...chains.values()].map((r) => r.id))],
-    referenceUnreadable:
-      !!reference &&
-      !!notes?.catalogs[FETCHED_REFERENCE_ID]?.trim() &&
-      !reference.notes.some((n) => n.id === FETCHED_REFERENCE_ID),
-    notes: sourceNotes({
-      chains,
-      ...(found ? { found } : {}),
-      ...(reference ? { reference: reference.notes } : {}),
-      headers,
-      ...(notes ? { today: notes.today } : {}),
-    }),
+    reference:
+      has && !notes.withoutReference
+        ? referenceSources({
+            items,
+            catalogs: notes.catalogs,
+            choices,
+            today: notes.today,
+            includeAppOnly: notes.includeAppOnly,
+          })
+        : [],
   };
 }
 

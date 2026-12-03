@@ -5,35 +5,57 @@
 import { readAutoSwitch } from "./fetchAuto";
 import type { LocalStore } from "./localStore";
 
+/**
+ * The version of the first-run notice: the day its list of hosts last grew (www.aldi-sued.de, 03.12.2026). A device that confirmed an older
+ * notice is asked again before the next fetch, and no automatic fetch runs until it confirmed: the host was not in the notice it saw.
+ */
+export const NOTICE_VERSION = "2026-12-03";
+
 export class DeviceChoices {
   constructor(
     private confirmation: LocalStore,
     private autoSwitch?: LocalStore,
     private reference?: LocalStore,
+    private version?: LocalStore,
   ) {}
 
+  /** The notice was confirmed, in its current version (without a store for the version, the confirmation alone counts). */
   confirmed(): boolean {
     try {
-      return this.confirmation.load() === true;
+      return this.confirmation.load() === true && (!this.version || this.version.load() === NOTICE_VERSION);
     } catch {
       return false;
     }
   }
 
-  confirm(auto = false, reference = false): void {
+  confirm(auto = false, reference?: boolean): void {
     try {
       this.confirmation.save(true);
     } catch {
       /* the notice is shown again next time */
     }
+    try {
+      this.version?.save(NOTICE_VERSION);
+    } catch {
+      /* the notice is shown again next time */
+    }
     this.setAuto(auto);
-    if (reference) this.setReference(true);
+    if (reference !== undefined) this.setReference(reference);
   }
 
   /** The user ticked the separate box that allows reference prices from Aldi Nord (ADR 0012 D9) on this device; only a stored `true` counts. */
   referenceOk(): boolean {
     try {
       return this.reference?.load() === true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** The user answered the box on this device, yes or no (a stored boolean); a no is remembered so the notice does not come back at every tap. */
+  referenceAnswered(): boolean {
+    try {
+      return typeof this.reference?.load() === "boolean";
     } catch {
       return false;
     }

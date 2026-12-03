@@ -298,7 +298,7 @@ describe("page Shopping plan, fetched prices", () => {
     expect(text()).toContain("Buy at Aldi");
     expect(g.root.querySelector(".rz-sp-produkt")?.textContent).toBe("Vollmilch 3,5%");
     expect(text()).toContain("Prices known for 2 of 3 items");
-    expect(text()).toContain("Kaviar: not looked for yet");
+    expect(text()).toContain("Kaviar: no price yet");
   });
 
   it("writes 'Not this product' and 'Always this one' to the Stores note", async () => {

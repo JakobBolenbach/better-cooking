@@ -44,7 +44,7 @@ export const shopPlanEn: Record<keyof typeof shopPlanDe, string> = {
   briefShopApp: "Count prices that only apply with the store's app.",
   setShopReference: "Fetch reference prices",
   briefShopReference:
-    "Get Aldi Nord's regular prices for items without a plan price. A notice asks your permission at the next fetch.",
+    "Get Aldi Nord's regular prices. A notice asks once per device; after a no, the ⋯ menu leads back.",
   setShopOld: "Mark regular prices as old after (days)",
   briefShopOld: "A regular price seen longer ago than this is marked old in the plan.",
   shopSettingBad: "Enter a valid number.",
@@ -89,17 +89,4 @@ export const shopPlanEn: Record<keyof typeof shopPlanDe, string> = {
   shopPlanAiNo: "AI: poor match",
   shopPlanNotThisFor: "Not this product: {product}",
   shopPlanAlwaysFor: "Always this product: {product}",
-  shopPlanMissingNotAsked: "{item}: not looked for yet, “Fetch prices” asks for it",
-  shopPlanMissingOffersOnly: "{item}: {stores} only fetches offers, none this week is for it",
-  shopPlanMissingNoSource: "{item}: no source has it (looked at {stores})",
-  shopPlanMissingNoMatch: "{item}: not recognised, similar: “{title}” at {store}",
-  shopPlanRefOff:
-    "Fetch reference prices is off: without a reference price {n} items stay without a price. With the setting the plan can estimate them.",
-  shopPlanRefUnticked:
-    "Reference prices are on but not allowed on this device: “Fetch prices” asks for it. Until then {n} items stay without a price.",
-  shopPlanRefNotFetched:
-    "Reference prices are on but not fetched yet: “Fetch prices” gets them. Until then {n} items stay without a price.",
-  shopPlanRefUnreadable:
-    "Reference prices are on but the note of the reference chain cannot be read: a new fetch does not replace it by itself. {n} items stay without a price.",
-  shopPlanRefSetting: "Open the setting",
 };
