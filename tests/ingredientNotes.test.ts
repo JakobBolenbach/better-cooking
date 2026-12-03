@@ -170,3 +170,9 @@ describe("a word after the source marker", () => {
     expect(buyNames(name("1 TL Salz (laut Quelle reichlich)"))).toEqual(["Salz"]);
   });
 });
+
+describe("a source product with a short head", () => {
+  it("is kept when the matcher takes it for the head (Sahne, Schlagsahne)", () => {
+    expect(buyNames(name("200 g Sahne (in der Quelle Schlagsahne)"))).toEqual(["Schlagsahne", "Sahne"]);
+  });
+});
