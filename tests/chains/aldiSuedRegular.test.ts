@@ -103,6 +103,11 @@ describe("parseProductPage", () => {
     });
   });
 
+  it("is not misled by another product on offer that the page lists, and cannot read a page without its own price block", () => {
+    expect(parseProductPage(productPage(BUTTER))).toMatchObject({ onOffer: false, product: { price: 2.19 } });
+    expect(parseProductPage(productPage({ ...BUTTER, noBlock: true }))).toBeNull();
+  });
+
   it("gives no regular price for a product in an offer category, also without a struck-through price", () => {
     for (const categories of [["Wochenangebote"], ["Probe-Lebensmittel", "Aktionsartikel"], ["Angebote der Woche"]])
       expect(parseProductPage(productPage({ ...BUTTER, categories }))).toMatchObject({ onOffer: true });

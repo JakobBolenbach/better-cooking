@@ -22,6 +22,8 @@ export interface PageSpec {
   /** Breadcrumb categories (default: a food category). */
   categories?: string[];
   noLd?: boolean;
+  /** No price block of the page's own product. */
+  noBlock?: boolean;
   currency?: string;
 }
 
@@ -65,7 +67,10 @@ export function productPage(p: PageSpec): string {
   const ld = p.noLd
     ? ""
     : `<script type="application/ld+json">${embed({ "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: crumbs })}</script><script type="application/ld+json">${embed(product)}</script>`;
-  return `<!DOCTYPE html><html><head><title>Test</title>${ld}</head><body>${unit}<div class="base-price${p.was ? " base-price--on-sale" : ""}">${price}${deposit}</div></body></html>`;
+  // The page also lists another product that is on offer (a recommendation tile): its markup must not count for this product.
+  const tile = `<div class="product-tile"><div class="base-price base-price--on-sale"><span class="base-price__regular"><ins class="base-price__discounted">0,75 €</ins></span><span class="base-price__was-price"><del>0,89 €</del></span></div></div>`;
+  const block = `<div class="product-details__weight-and-price"><div class="base-price${p.was ? " base-price--on-sale" : ""}">${price}${deposit}</div></div><div class="product-details__text-badges"></div>`;
+  return `<!DOCTYPE html><html><head><title>Test</title>${ld}</head><body>${unit}${p.noBlock ? "" : block}${tile}</body></html>`;
 }
 
 /** A products sitemap. */

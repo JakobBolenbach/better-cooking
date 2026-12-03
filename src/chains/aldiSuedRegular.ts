@@ -73,6 +73,17 @@ export const hasProductData = (html: string): boolean => ldProduct(html) !== und
 /** Signs of a reduction in the price block: a struck-through earlier price, the "Spare" tag, the discounted price, the on-sale class. */
 const REDUCED = /base-price__was-price|base-price__discounted|base-price__discount-tag|base-price--on-sale/;
 
+/**
+ * The price block of the page's own product (`product-details__weight-and-price` up to the badges). The page also lists other products
+ * (tiles that are on offer), so a sign of a reduction counts only inside this block; a page without it cannot be read.
+ */
+function priceBlock(html: string): string | undefined {
+  const start = html.indexOf('product-details__weight-and-price"');
+  if (start < 0) return undefined;
+  const end = html.indexOf("product-details__text-badges", start);
+  return html.slice(start, end > start && end - start < 4000 ? end : start + 4000);
+}
+
 /** The category names of the page's breadcrumb (schema.org BreadcrumbList). */
 function crumbs(html: string): string[] {
   const names: string[] = [];
@@ -92,12 +103,12 @@ function crumbs(html: string): string[] {
 const OFFER_CATEGORY = /angebot|aktion/i;
 
 /** The price the page shows in its price block ("4,29 €"), and the pack and unit price of its unit line ("200 g (21,45 €/1 kg)"). */
-function shown(html: string): { price?: number; size?: string; unit?: string; deposit?: number } {
-  const price = euros(/class="base-price__regular"><span>([^<]{1,20})<\/span>/.exec(html)?.[1]);
+function shown(html: string, block: string): { price?: number; size?: string; unit?: string; deposit?: number } {
+  const price = euros(/class="base-price__regular"><span>([^<]{1,20})<\/span>/.exec(block)?.[1]);
   const line = /product-details__unit-of-measurement">([^<]{1,100})</.exec(html)?.[1] ?? "";
   const size = cleanText(line.replace(/\s*\(.*$/, ""), MAX_SIZE_TEXT);
   const per = /\((\d{1,4}),(\d{2})(?:\s)*€\/1 (kg|l)\)/.exec(line);
-  const dep = /class="base-price__deposit">\+(?:\s)*(\d{1,3},\d{2})/.exec(html)?.[1];
+  const dep = /class="base-price__deposit">\+(?:\s)*(\d{1,3},\d{2})/.exec(block)?.[1];
   return {
     ...(price ? { price } : {}),
     ...(size ? { size } : {}),
@@ -114,8 +125,10 @@ export function parseProductPage(html: string): PageRead {
   const brand = cleanText(asRecord(o.ld.brand)?.name, MAX_BRAND);
   if (!title) return null;
   const who = { title, ...(brand ? { brand } : {}) };
-  if (REDUCED.test(html) || crumbs(html).some((c) => OFFER_CATEGORY.test(c))) return { onOffer: true, ...who };
-  const page = shown(html);
+  const block = priceBlock(html);
+  if (block === undefined) return null;
+  if (REDUCED.test(block) || crumbs(html).some((c) => OFFER_CATEGORY.test(c))) return { onOffer: true, ...who };
+  const page = shown(html, block);
   // The page must show the price it states: two readings of one number, or no row.
   if (page.price === undefined || page.price !== o.price) return null;
   return {
