@@ -65,6 +65,10 @@ describe("eggs needed for yolks and whites", () => {
   it("counts a recipe once when several lines name it", () => {
     expect(eggsNeeded([y(1, "A"), y(1, "A"), w(1, "A")])).toBe(2);
   });
+  it("shares a recipe only once across several pairs of lines", () => {
+    // A: 1 yolk and 2 whites, B: 3 yolks. Without the set of used recipes the second white line would share A again: 4 instead of 5.
+    expect(eggsNeeded([y(4, "A", "B"), w(1, "A"), w(1, "A")])).toBe(5);
+  });
   it("does not merge different recipes or lines without a recipe", () => {
     expect(eggsNeeded([y(2, "A"), w(2, "B")])).toBe(4);
     expect(eggsNeeded([y(1), w(1)])).toBe(2);

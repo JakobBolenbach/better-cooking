@@ -107,8 +107,8 @@ export interface EggPart {
 /**
  * The eggs that yolks and whites need together. A recipe that names a yolk and a white needs at least one of each, and they are
  * one egg ("2 Eigelb" and "2 Eiweiß" of a cake are 2 eggs, not 4). So each recipe on both lines lets one yolk and one white share an
- * egg. For lines without an amount that is exact (each recipe brings 1), for lines with an amount it is a lower bound: the list keeps
- * no amount per recipe, so more could be shared, and in doubt the rest adds up (too many eggs is safer than too few).
+ * egg. For lines without an amount that is exact (each recipe brings 1), for lines with an amount the number of shared eggs is a lower bound: the
+ * list keeps no amount per recipe, so more could be shared, and in doubt the rest adds up. So the egg count may be too high, never too low.
  */
 export function eggsNeeded(parts: readonly EggPart[]): number {
   const left = parts.map((p) => p.amount);
