@@ -67,7 +67,7 @@ export interface ReferencePrice {
   line: PlanLine;
 }
 
-/** The first chain of the order that prices the item with a real product, else the first with a substitute product (marked on the line), or null: then the item has no price at all. */
+/** The first chain of the order that prices the item with a real product, else the first with a substitute product (marked on the line), else with an ai-no row, or null: then the item has no price at all. */
 export function referenceFor(
   item: ShopItem,
   sources: readonly ReferenceSource[],
@@ -82,5 +82,6 @@ export function referenceFor(
     }
     return null;
   };
-  return pass((r) => !r.substitute) ?? pass(() => true);
+  // real (no substitute, no ai-no row), then a substitute (the approved estimate), then an ai-no row (the last resort)
+  return pass((r) => !r.substitute && !r.aiNo) ?? pass((r) => !r.aiNo) ?? pass(() => true);
 }

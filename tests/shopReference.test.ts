@@ -92,6 +92,21 @@ describe("reference sources", () => {
     expect(r?.chain).toBe("Aldi Nord");
     expect(r?.line).toMatchObject({ substitute: true, product: "Zwiebeln Rot" });
   });
+  it("take a substitute of one chain before an ai-no row of another, and a real row anywhere before both", () => {
+    const list = "# List\n\n- [ ] 2 Zwiebel\n";
+    const stores =
+      "# Stores\n\n## Product choices\n\n| Item | Store | Product | Choice |\n| --- | --- | --- | --- |\n| Zwiebel | Globus | Zwiebeln | ai-no |\n";
+    const aldi = cat("aldi-nord", "Aldi Nord", [reg("Zwiebeln Rot", 1.49, "500 g", "zr")]);
+    const globus = cat("globus", "Globus", [reg("Zwiebeln", 1.19, "1 kg", "z")]);
+    const i = planInput(list, stores, { catalogs: { "aldi-nord": aldi, globus }, today: TODAY });
+    const r = referenceFor(i.items[0], i.reference ?? [], settings, TODAY);
+    expect(r?.chain).toBe("Aldi Nord");
+    expect(r?.line.substitute).toBe(true);
+    const j = planInput(list, "# Stores\n", { catalogs: { "aldi-nord": aldi, globus }, today: TODAY });
+    const real = referenceFor(j.items[0], j.reference ?? [], settings, TODAY);
+    expect(real?.chain).toBe("Globus");
+    expect(real?.line.substitute).toBeUndefined();
+  });
   it("let a real reference row win over a variant row of the same chain", () => {
     const list = "# List\n\n- [ ] 2 Zwiebel\n";
     const i = planInput(list, "# Stores\n", {

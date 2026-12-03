@@ -72,12 +72,18 @@ const kit = (mobile: boolean): RouteKit => ({
 });
 
 const mount = (
-  over: { stores?: string; catalogs?: Record<string, string>; mobile?: boolean; noKit?: boolean } = {},
+  over: {
+    shopping?: string;
+    stores?: string;
+    catalogs?: Record<string, string>;
+    mobile?: boolean;
+    noKit?: boolean;
+  } = {},
 ) => {
   const settings = { ...DEFAULTS, shopStoreCost: 0 };
   const Page = () =>
     h(ShopPlanPage, {
-      shopping: LIST,
+      shopping: over.shopping ?? LIST,
       stores: over.stores ?? STORES,
       ...(over.catalogs ? { catalogs: over.catalogs } : {}),
       settings,
@@ -228,6 +234,19 @@ describe("reference prices on the page", () => {
     // only the item without any price stays under "not in this plan"
     expect(q(".rz-sp-fehlt")?.textContent).toContain("Kaviar");
     expect(q(".rz-sp-fehlt")?.textContent).not.toContain("Zucker");
+  });
+  it("marks a reference price made of a substitute product as an estimate", () => {
+    const aldi = formatCatalog(
+      {
+        header: { chain: "aldi-nord", format: "chain", fetched: "2026-12-01T10:00", sources: [], misses: [] },
+        offers: [],
+        regular: [reg("Haushaltszucker", 0.99, "1 kg"), { ...reg("Zwiebeln Rot", 1.49, "500 g"), id: "zr" }],
+      },
+      "Aldi Nord",
+      "en",
+    );
+    mount({ catalogs: { "aldi-nord": aldi }, shopping: `${LIST}- [ ] 2 Zwiebel\n` });
+    expect(q("[data-reference]")?.textContent).toContain("Substitute: Zwiebeln Rot, estimated");
   });
   it("shows no reference section without a chain note", () => {
     mount();
