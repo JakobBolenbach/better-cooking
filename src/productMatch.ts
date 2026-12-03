@@ -177,6 +177,8 @@ export interface PreparedItem {
   unit?: string;
   /** The item read with an alias of its words (src/productAlias.ts): the shelf name of the same product; each is scored as well. */
   variants?: PreparedItem[];
+  /** Words of a product title that rule it out for this alias variant (src/productAlias.ts). */
+  veto?: string[];
 }
 
 /**
@@ -213,6 +215,7 @@ export function prepareItem(name: string, unit?: string): PreparedItem {
     ...item,
     words: v.words,
     kinds: new Set([...kinds, ...v.exact]),
+    veto: v.veto,
   }));
   return variants.length ? { ...item, variants } : item;
 }
@@ -287,6 +290,8 @@ export function scoreProduct(item: PreparedItem, p: PreparedProduct): number | n
 
 function scoreWords(item: PreparedItem, p: PreparedProduct): number | null {
   if (!item.words.length || rejected(item, p)) return null;
+  if (item.veto?.length && p.words.some((w) => item.veto?.includes(w.key) || item.veto?.includes(canon(w.raw))))
+    return null;
   const used = new Set<number>();
   const cost = wordCost(item, p, used);
   if (cost === null || rejectedBeginning(item, p, used) || !aisleFits(item, p)) return null;
