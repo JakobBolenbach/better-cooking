@@ -193,7 +193,7 @@ const passing = (wanted: PreparedItem, ready: readonly CatalogEntry<Entry>[]): E
  * fetch (`wantedOf`), so what was fetched for an item is what the plan matches it with. Only when no name has a real product does a
  * substitute price the item (src/productSubstitute.ts); `substitute` says so.
  */
-function firstMatch(item: ShopItem, ready: readonly CatalogEntry<Entry>[]) {
+function firstMatch(item: ShopItem, ready: readonly CatalogEntry<Entry>[], usable: (e: Entry) => boolean) {
   const need = { unit: item.unit, compare: (a: Entry, b: Entry) => a.cost - b.cost };
   const hint = item.container ?? containerOf(item.name) ?? item.unit;
   const names = buyNames(item.name, false);
@@ -203,6 +203,7 @@ function firstMatch(item: ShopItem, ready: readonly CatalogEntry<Entry>[]) {
     ready,
     need,
     TOP_PER_STORE,
+    usable,
   );
 }
 
@@ -216,8 +217,8 @@ function rowsFor(
 ): PriceRow[] {
   // The container tells the aisle ("2 Dosen Tomaten" is tinned, "500 g Tomaten" is fresh); the unit alone does not.
   // The name itself first; an alternative ("..., ersatzweise normale Walnusskerne") only when the store has nothing for the one before.
-  const { wanted, auto, substitute } = firstMatch(item, ready);
   const fits = usableFor(item);
+  const { wanted, auto, substitute } = firstMatch(item, ready, fits);
   const {
     picked: chosen,
     passed,
@@ -234,7 +235,8 @@ function rowsFor(
     (r) => r.store === store.id && r.item === item.key && !isOffer(r) && !r.fallback && priceNeedAny(r, item) !== null,
   );
   // Only a regular price that can price this need counts as one (an `ai-no` one that was taken as the last resort supersedes nothing).
-  const regular = chosen.filter((e) => e.kind === "regular" && fits(e) && !marked.includes(e));
+  // A substitute is no real price: it never takes a hand price away.
+  const regular = substitute ? [] : chosen.filter((e) => e.kind === "regular" && fits(e) && !marked.includes(e));
   // A statt price is a stopgap: only where nothing better says what the item costs here.
   const keep = chosen.filter((e) => e.kind !== "earlier" || (regular.length === 0 && hand.length === 0));
   // What the user's choice costs: the cheapest usable candidate it passed over (a statt price is no real price to compare with).
@@ -288,16 +290,33 @@ export function fetchedRows(input: FetchedInput): FetchedResult {
     for (const item of input.items) out.rows.push(...rowsFor(item, ready, store, input, gone));
   }
   settle(gone, input.items, out);
-  out.rows = withoutBeatenSubstitutes(out.rows, input.hand);
+  out.rows = withoutBeatenSubstitutes(out.rows, input);
   return out;
 }
 
 /**
- * A substitute never beats a real match: its rows are dropped when any store has a real fetched row for the same item and need, or a hand
- * price for the item stands (a regular or offer row of the price book, which is a real price).
+ * A substitute never beats a real match: its rows are dropped when a real price that the plan can use stands for the same item and need:
+ * a fetched row of any store that can price the need (no `statt` price, no `ai-no` one taken as the last resort), or a hand row of a
+ * store of the plan that is valid today and can price it (a regular or offer row of the price book).
  */
-function withoutBeatenSubstitutes(rows: PriceRow[], hand: readonly PriceRow[]): PriceRow[] {
-  const real = new Set(rows.filter((r) => !r.substitute).map((r) => `${r.item}|${r.need ?? ""}`));
-  const handKeys = new Set(hand.filter((r) => !r.fallback).map((r) => r.item));
-  return rows.filter((r) => !r.substitute || !(real.has(`${r.item}|${r.need ?? ""}`) || handKeys.has(r.item)));
+function withoutBeatenSubstitutes(rows: PriceRow[], input: FetchedInput): PriceRow[] {
+  const stores = new Set(input.stores.map((s) => s.id));
+  const need = (r: PriceRow) => `${r.item}|${r.need ?? ""}`;
+  const items = new Map(input.items.map((i) => [`${i.key}|${needTag(i)}`, i]));
+  const real = new Set<string>();
+  for (const r of rows) {
+    const item = items.get(need(r));
+    if (item && !r.substitute && !r.earlier && !r.aiNo && priceNeedAny(r, item) !== null) real.add(need(r));
+  }
+  for (const [tag, item] of items)
+    for (const h of input.hand)
+      if (
+        h.item === item.key &&
+        stores.has(h.store) &&
+        !h.fallback &&
+        priceUsable(h, input.today) &&
+        priceNeedAny(h, item) !== null
+      )
+        real.add(tag);
+  return rows.filter((r) => !r.substitute || !real.has(need(r)));
 }
