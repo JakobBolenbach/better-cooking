@@ -156,6 +156,8 @@ export interface PriceWish {
   /** Needed amount; none: one pack (loose goods cannot be priced then). */
   amount?: number;
   unit?: string;
+  /** The need is a packet of yeast (the dry bag), see `ShopItem.packet`: part of `needTag`. */
+  packet?: string;
   /** Grams of the need (in g) that are pieces counted through typical piece weights: the price is an estimate. */
   estimatedPart?: number;
   /** The listed pieces inside `estimatedPart`: a price per piece gets the need back in pieces. */
@@ -185,9 +187,12 @@ export interface NeedPrice {
   parts?: PricePart[];
 }
 
-/** Tells the items of one key apart: the unit of the need, and "!" for a need from a container. Unique among the items of a key. */
-export const needTag = (item: Pick<PriceWish, "unit" | "packOnly">): string =>
-  `${item.unit ?? ""}${item.packOnly ? "!" : ""}`;
+/**
+ * Tells the items of one key apart: the unit of the need, "!" for a need from a container and "~" for a packet of yeast (its amount is
+ * grams like a cube's, see `ShopItem.packet`). Unique among the items of a key: the bundle keeps exactly these needs apart.
+ */
+export const needTag = (item: Pick<PriceWish, "unit" | "packOnly" | "packet">): string =>
+  `${item.unit ?? ""}${item.packOnly ? "!" : ""}${item.packet ? "~" : ""}`;
 
 /** The row is for this item: the same key, and when the row says which need it was matched for, that one. */
 export const rowFits = (item: PriceWish, p: PriceRow): boolean =>

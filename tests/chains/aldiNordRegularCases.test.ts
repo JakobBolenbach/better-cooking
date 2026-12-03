@@ -1,3 +1,4 @@
+import { forgetSitemaps } from "../../src/chains/aldiRegularRun";
 import { describe, expect, it } from "vitest";
 import { fetchAldiRegular, PAGES_PER_ITEM, SITEMAP_PATH } from "../../src/chains/aldiNordRegular";
 import { FetchFailure, type WantedItem } from "../../src/chains/types";
@@ -130,6 +131,7 @@ describe("fetchAldiRegular, pages that do not fit or cannot be read", () => {
   it("is offline without rows when nothing was read before the failure, or when the sitemap fails", async () => {
     const first = fakeGet({ [SITEMAP_PATH]: SITE, "/produkt/butter-21.html": new FetchFailure("timeout", "x") });
     expect((await fetchAldiRegular([item("Butter")], first.get, TODAY)).status).toBe("offline");
+    forgetSitemaps();
     const map = fakeGet({ [SITEMAP_PATH]: new FetchFailure("offline", "x") });
     const out = await fetchAldiRegular([item("Butter")], map.get, TODAY);
     expect(out.status).toBe("offline");

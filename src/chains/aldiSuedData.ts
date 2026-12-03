@@ -11,6 +11,9 @@ export const HOST = "prospekt.aldi-sued.de";
 export const ORIGIN = `https://${HOST}`;
 /** The address that redirects to the current week's flyer (the plugin never computes the week). */
 export const ROOT_URL = `${ORIGIN}/`;
+/** The retailer's main site: only its products sitemap and the product pages of list items are asked (regular prices, aldiSuedRegular.ts). */
+export const WWW_HOST = "www.aldi-sued.de";
+export const WWW_ORIGIN = `https://${WWW_HOST}`;
 
 /** More page ranges than this are not read (the real flyer has 18). */
 export const MAX_RANGES = 60;
