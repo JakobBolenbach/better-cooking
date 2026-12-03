@@ -8,7 +8,9 @@
 import type { ChainSource, Market } from "./chains/types";
 import type { ChainTarget } from "./chainUse";
 import { offersFresh } from "./fetchPlan";
-import { closedToday, type LargeTries } from "./largeBudget";
+import type { LargeSize } from "./fetchProgress";
+import type { RunEntry } from "./fetchStatus";
+import { closedToday, verdict, type LargeTries, type Spent } from "./largeBudget";
 import { parseCatalog } from "./priceCatalog";
 
 /** Does the chain read one big download? */
@@ -49,7 +51,7 @@ export function largeStateOf(
 
 /**
  * The chains a run with this request touches. Without `large` all the chains that are not big-download ones. With `large` (a chain id): that
- * chain; nothing when it is unknown, no big-download one, or current (`stateOf`).
+ * chain; nothing when it is unknown, no big-download one, current or closed for today (`stateOf`: no request is made then).
  */
 export function targetsForRun<T extends ChainTarget>(
   targets: readonly T[],
@@ -58,7 +60,8 @@ export function targetsForRun<T extends ChainTarget>(
 ): T[] {
   if (large === undefined) return targets.filter((t) => !isLarge(t));
   const target = targets.find((t) => t.id === large && isLarge(t));
-  return !target || stateOf(target) === "current" ? [] : [target];
+  const state = target && stateOf(target);
+  return !target || state === "current" || state === "today" ? [] : [target];
 }
 
 /** How the big-download chains stand today (by the notes and the day's record `tries`), for choosing the chain of one run. */
@@ -66,3 +69,45 @@ export const largeStatesOf =
   (texts: Record<string, string>, tries: LargeTries, day: string) =>
   (t: ChainTarget): LargeState | undefined =>
     t.chain?.large ? largeStateOf(texts[t.id], t.chain, day, closedToday(tries, day), t.market) : undefined;
+
+const SPENT_FLYER = {
+  body: "spentBody",
+  refused: "spentRefused",
+  tooLarge: "spentTooLarge",
+  twice: "spentTwice",
+} as const;
+
+/** Why the day's record closes a file (the first one that is closed), if it does. */
+const closedWhy = (tries: LargeTries, day: string): Spent | undefined => {
+  for (const f of Object.keys(tries)) {
+    const v = verdict(tries, f, day);
+    if (!v.ok) return v.why;
+  }
+  return undefined;
+};
+
+/** What the question answers for a chain that is not to be asked for: a file closed for today says why, otherwise the flyer is current. */
+export function idleAnswer(state: LargeState | undefined, tries: LargeTries, day: string): LargeSize {
+  const why = state === "today" ? closedWhy(tries, day) : undefined;
+  return why ? { kind: "spent", why } : { kind: "current" };
+}
+
+/** The summary line of a tap on a chain whose file is closed for today: it says why, without any request; undefined otherwise. */
+export function closedEntry(
+  all: readonly ChainTarget[],
+  large: string,
+  states: (t: ChainTarget) => LargeState | undefined,
+  tries: LargeTries,
+  day: string,
+): RunEntry | undefined {
+  const target = all.find((t) => t.id === large && isLarge(t));
+  const idle = target ? idleAnswer(states(target), tries, day) : undefined;
+  if (!target || idle?.kind !== "spent") return undefined;
+  return {
+    name: target.name,
+    outcome: { status: "partial", products: [], urls: [] },
+    offers: 0,
+    regular: 0,
+    flyer: SPENT_FLYER[idle.why],
+  };
+}

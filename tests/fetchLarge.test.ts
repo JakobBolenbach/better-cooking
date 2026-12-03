@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { barModel } from "../src/fetchBar";
 import { chainTargets } from "../src/chainUse";
-import { isLarge, targetsForRun } from "../src/fetchLarge";
+import { isLarge, largeStateOf, targetsForRun } from "../src/fetchLarge";
 import type { CatalogHeader } from "../src/priceCatalogHeader";
 import { formatCatalog } from "../src/priceCatalogWrite";
 
@@ -24,6 +24,8 @@ describe("which chains a run touches", () => {
     expect(targetsForRun(targets(), "aldi-nord")).toEqual([]);
     expect(targetsForRun(targets(), "gone")).toEqual([]);
     expect(targetsForRun(targets(), "lidl", () => "current")).toEqual([]);
+    expect(targetsForRun(targets(), "lidl", () => "today")).toEqual([]);
+    expect(targetsForRun(targets(), "lidl", () => "again").map((t) => t.name)).toEqual(["Lidl"]);
   });
   it("two Lidl stores of different regions are still one chain with one representative market and one flyer (#326)", () => {
     const two = STORES.replace(
@@ -113,11 +115,18 @@ describe("the bar's model", () => {
       });
       expect(model({ ...read, attempt: yesterday }, "2026-12-04", true)).toMatchObject({ due: false, again: false });
     });
-    it("`today` only when a body really arrived today; after a transfer without a body the one repeat is offered as 'read again'", () => {
+    it("`today` only when the day's record closes the file (a body, a refusal, a body over the cap, two transfers without an answer); after one transfer without an answer the one repeat is offered as 'read again'", () => {
       const extra = { tried: `${CURRENT}@lidl@1`, attempt: today };
       const idle = (body: boolean) => barModel(STORES, { lidl: note(extra) }, "2026-12-02", body).large;
       expect(idle(true)).toMatchObject({ again: false, today: true });
       expect(idle(false)).toMatchObject({ again: true, today: false, target: "lidl" });
+    });
+    it("no flyer remembered (the first try was refused or over the cap): today's closed file is `today`, an open one stays `due`", () => {
+      const chain = targets()[1].chain!;
+      const text = note({ attempt: today });
+      expect(largeStateOf(text, chain, "2026-12-02", true)).toBe("today");
+      expect(largeStateOf(text, chain, "2026-12-02", false)).toBe("due");
+      expect(largeStateOf(note({ attempt: yesterday }), chain, "2026-12-02", true)).toBe("due");
     });
     it("a flyer that was read and accepted but whose offers are gone from the note is offered anew by 'read again'", () => {
       expect(model({ ...read, attempt: yesterday })).toMatchObject({ due: false, again: true });

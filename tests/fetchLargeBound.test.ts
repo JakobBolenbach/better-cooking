@@ -146,6 +146,24 @@ describe("a refusal or a body over the cap closes the day (#326)", () => {
   });
 });
 
+describe("an open question on a closed day (#326)", () => {
+  const one =
+    "# Stores\n\n## Lidl B\n- Chain: lidl\n- Market: DE90002 · Lidl, Nebenstr. 5, 12399 Beispieldorf\n- Region: 902\n";
+  it("a size question and a run answered yes after a refusal make no request at all", async () => {
+    const r = setup({
+      stores: one,
+      flyerSize: sizes,
+      download: () => Promise.resolve({ status: 403, headers: {}, data: new ArrayBuffer(0), bytes: 0 }),
+    });
+    await r.fetcher.run({ large: LIDL_ID });
+    const before = r.asked.length;
+    await expect(r.fetcher.largeSize(LIDL_ID)).resolves.toEqual({ kind: "spent", why: "refused" });
+    await r.fetcher.run({ large: LIDL_ID });
+    expect(r.asked).toHaveLength(before);
+    expect(r.downloads).toHaveLength(1);
+  });
+});
+
 describe("a refusal after an earlier try (#326)", () => {
   const one =
     "# Stores\n\n## Lidl B\n- Chain: lidl\n- Market: DE90002 · Lidl, Nebenstr. 5, 12399 Beispieldorf\n- Region: 902\n";
