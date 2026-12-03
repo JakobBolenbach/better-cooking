@@ -71,9 +71,20 @@ describe("planSources: what is read per chain", () => {
     expect(of(input(["Aldi Nord"], { "aldi-nord": misses }), "aldi-nord")?.regular).toBe("byName");
   });
 
-  it("a chain without a note, or with a damaged one, has no note", () => {
+  it("a chain without a note, or with a foreign text in its place, has no note", () => {
     expect(of(input(["Lidl"], {}), "lidl")?.noNote).toBe(true);
     expect(of(input(["Lidl"], { lidl: "---\nbetter-cooking: x\n---\nnot a note" }), "lidl")?.noNote).toBe(true);
+  });
+
+  it("a damaged note is damaged, not missing, and is not paused or promised to be created", () => {
+    const bad = note("lidl", "Lidl", {
+      regular: [row("Vollmilch")],
+      attempt: { day: "2026-12-01", result: "blocked" },
+    }).replace("regular: 1", "regular: 5");
+    const c = of(input(["Lidl"], { lidl: bad }), "lidl");
+    expect(c?.damaged).toBe(true);
+    expect(c?.noNote).toBeUndefined();
+    expect(c?.paused).toBeUndefined();
   });
 
   it("a refusal pauses the chain for a week from the day of the attempt", () => {
@@ -109,6 +120,45 @@ describe("planSources: what is read per chain", () => {
 
   it("Aldi Nord as a chain of the plan covers the reference fetch, with or without a note", () => {
     expect(input(["Aldi Nord"], {}).sources?.referenceCovered).toBe(true);
+  });
+
+  it("a chain by rule 3 only (no stop in use) is wide: its run asks for offers, never regular prices", () => {
+    const wide = (id: string, name: string, over: Over = {}) =>
+      planInput(LIST, stores("Penny"), {
+        catalogs: { [id]: note(id, name, over) },
+        today: TODAY,
+        searches: { [id]: "failed" },
+      });
+    for (const [id, name] of [
+      ["aldi-nord", "Aldi Nord"],
+      ["aldi-sued", "Aldi Süd"],
+    ] as const) {
+      const i = wide(id, name);
+      expect(of(i, id)?.regular).toBe("wide");
+      // the same chain with a stop in use is asked for regular prices
+      expect(of(input(["Penny", name], { [id]: note(id, name) }), id)?.regular).toBe("notYet");
+    }
+  });
+
+  it("a wide Aldi Nord is no chain in use: the reference fetch is not covered until its note was asked, and its rows are named", () => {
+    const wide = (over: Over) =>
+      planInput(LIST, stores("Penny"), {
+        catalogs: { "aldi-nord": note("aldi-nord", "Aldi Nord", over) },
+        today: TODAY,
+        searches: { "aldi-nord": "failed" },
+      }).sources;
+    expect(wide({})).toMatchObject({ referenceCovered: false, reference: [] });
+    expect(wide({ regular: [row("Vollmilch")] })).toMatchObject({ referenceCovered: true, reference: ["Aldi Nord"] });
+    expect(wide({ misses: ["thymian"] })).toMatchObject({ referenceCovered: true });
+  });
+
+  it("a reference note that was not asked (offers only, a refusal) neither covers nor is named; a pause is carried", () => {
+    const only = input(["Penny"], { "aldi-nord": note("aldi-nord", "Aldi Nord") }).sources;
+    expect(only).toMatchObject({ referenceCovered: false, reference: [] });
+    expect(only?.referencePaused).toBeUndefined();
+    const blocked = note("aldi-nord", "Aldi Nord", { attempt: { day: "2026-12-01", result: "blocked" } });
+    const s = input(["Penny"], { "aldi-nord": blocked }).sources;
+    expect(s).toMatchObject({ referenceCovered: false, reference: [], referencePaused: "2026-12-08" });
   });
 
   it("a caller that only asks which items no candidate prices gets no summary", () => {
@@ -157,6 +207,27 @@ describe("the summary and the hint in the view", () => {
     const nord = { ...penny, "aldi-nord": note("aldi-nord", "Aldi Nord", { regular: [row("Vollmilch")] }) };
     expect(viewOf(input(["Penny"], nord), { on: true, declined: false }).sources?.hint).toBeUndefined();
     expect(viewOf(input(["Penny", "Aldi Nord"], penny), { on: false, declined: false }).sources?.hint).toBe(undefined);
+  });
+
+  it("a wide Aldi Nord with offers only still gets the hint, a paused one gets the paused hint", () => {
+    const wide = (catalog: string, flags: ReferenceFlags) =>
+      viewOf(
+        planInput(LIST, stores("Penny"), {
+          catalogs: { penny: penny.penny, "aldi-nord": catalog },
+          today: TODAY,
+          searches: { "aldi-nord": "failed" },
+        }),
+        flags,
+      ).sources;
+    const offers = note("aldi-nord", "Aldi Nord");
+    expect(wide(offers, { on: false, declined: false })?.hint).toBe("off");
+    expect(wide(offers, { on: true, declined: true })?.hint).toBe("declined");
+    expect(wide(offers, { on: true, declined: false })?.hint).toBe("notFetched");
+    const blocked = note("aldi-nord", "Aldi Nord", { attempt: { day: "2026-12-01", result: "blocked" } });
+    expect(wide(blocked, { on: true, declined: false })).toMatchObject({
+      hint: "paused",
+      referencePaused: "2026-12-08",
+    });
   });
 
   it("a plan without a chain still says the hint", () => {

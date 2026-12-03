@@ -207,6 +207,8 @@ export function planInput(listText: string, storesText: string, notes?: FetchedN
             chains,
             catalogs: notes?.catalogs ?? {},
             headers,
+            // A candidate with no stop in use (rule 3) is a `wide` fetch target: its run asks for offers only (src/chainUse.ts).
+            wide: new Set([...chains.values()].filter((c) => !(keyer.chains.get(c.id)?.used ?? 0)).map((c) => c.id)),
             ...(notes ? { today: notes.today } : {}),
           }),
         }),

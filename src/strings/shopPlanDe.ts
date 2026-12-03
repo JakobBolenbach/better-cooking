@@ -91,6 +91,8 @@ export const shopPlanDe = {
   shopPlanSrcIntro: "Fehlt ein Preis, kann die Quelle der Grund sein. Das hat der Plan je Kette gelesen:",
   shopPlanSrcLine: "{chain}: {what}",
   shopPlanSrcNoNote: "noch keine Preisnotiz, „Preise holen“ legt sie an",
+  shopPlanSrcDamaged: "Preisnotiz beschädigt, „Preise holen“ schreibt sie neu",
+  shopPlanSrcWide: "nur Angebote abgefragt",
   shopPlanSrcOffersOnly: "nur Angebote",
   shopPlanSrcOffers: "Angebote",
   shopPlanSrcEarlier: "frühere Preise",
@@ -99,12 +101,22 @@ export const shopPlanDe = {
   shopPlanSrcHeld: "Normalpreise pausiert",
   shopPlanSrcPaused: "pausiert bis {date}",
   shopPlanSrcReference: "Richtpreise: Normalpreise von {chains}, nach Name",
-  shopPlanRefOff:
+  shopPlanRefOffOne:
+    "Richtpreise holen ist aus: ohne Richtpreis bleibt 1 Artikel ohne Preis. Mit der Einstellung kann der Plan ihn schätzen.",
+  shopPlanRefOffMany:
     "Richtpreise holen ist aus: ohne Richtpreis bleiben {n} Artikel ohne Preis. Mit der Einstellung kann der Plan sie schätzen.",
-  shopPlanRefDeclined:
+  shopPlanRefDeclinedOne:
+    "Richtpreise sind auf diesem Gerät nicht erlaubt: 1 Artikel bleibt ohne Preis. Du kannst sie hier erlauben, geholt wird dabei nichts.",
+  shopPlanRefDeclinedMany:
     "Richtpreise sind auf diesem Gerät nicht erlaubt: {n} Artikel bleiben ohne Preis. Du kannst sie hier erlauben, geholt wird dabei nichts.",
-  shopPlanRefNotFetched:
-    "Richtpreise sind an, aber noch nicht geholt: „Preise holen“ holt sie. Bis dahin bleiben {n} Artikel ohne Preis.",
+  shopPlanRefPausedOne:
+    "Richtpreise sind an, aber das Holen ist bis {date} pausiert: bis dahin bleibt 1 Artikel ohne Preis.",
+  shopPlanRefPausedMany:
+    "Richtpreise sind an, aber das Holen ist bis {date} pausiert: bis dahin bleiben {n} Artikel ohne Preis.",
+  shopPlanRefNotFetchedOne: "Richtpreise sind an, aber noch nicht geholt: bis dahin bleibt 1 Artikel ohne Preis.",
+  shopPlanRefNotFetchedMany: "Richtpreise sind an, aber noch nicht geholt: bis dahin bleiben {n} Artikel ohne Preis.",
+  shopPlanRefStepFetch: "„Preise holen“ holt sie.",
+  shopPlanRefStepAsk: "„Preise holen“ fragt dich vorher, ob sie geholt werden dürfen.",
   shopPlanRefSetting: "Einstellung öffnen",
   shopPlanRefAllow: "Richtpreise erlauben …",
 };

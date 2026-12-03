@@ -67,9 +67,9 @@ export function missingViews(
 
 /**
  * Where reference prices stand, for the hint: the setting "Fetch reference prices" is off, this device was asked and said no (the way back is in the
- * fetch bar's menu), or they are on and not fetched yet. No hint where they are in or the setting changes nothing (Aldi Nord is a chain of the plan).
+ * fetch bar's menu), they are on but the reference chain's note pauses the fetch, or they are on and not fetched yet. No hint where they are in or the setting changes nothing (Aldi Nord is a chain of the plan).
  */
-export type ReferenceHint = "off" | "declined" | "notFetched";
+export type ReferenceHint = "off" | "declined" | "paused" | "notFetched";
 /** The setting and the device's answer, as the fetch API reports them (`PricesApi.referenceDeclined`). */
 export interface ReferenceFlags {
   on: boolean;
@@ -93,7 +93,15 @@ export function sourcesView(
   const sources = input.sources;
   if (!sources || unpriced === 0) return undefined;
   const hint: ReferenceHint | undefined =
-    !flags || sources.referenceCovered ? undefined : !flags.on ? "off" : flags.declined ? "declined" : "notFetched";
+    !flags || sources.referenceCovered
+      ? undefined
+      : !flags.on
+        ? "off"
+        : flags.declined
+          ? "declined"
+          : sources.referencePaused
+            ? "paused"
+            : "notFetched";
   if (!hint && sources.chains.length === 0 && sources.reference.length === 0) return undefined;
   return { ...sources, ...(hint ? { hint } : {}), unpriced };
 }

@@ -62,8 +62,6 @@ export function FetchPricesBar(p: {
     again((n) => n + 1);
   };
   if (state.running) return <Progress api={api} />;
-  if (model.withChain === 0) return <NoChain model={model} hint={p.hint} onPlace={p.onPlace} />;
-  if (large.asking && model.large) return <LargeAsk api={api} model={model} ask={large} />;
   if (notice.open)
     return (
       <Notice
@@ -81,6 +79,9 @@ export function FetchPricesBar(p: {
         }}
       />
     );
+  // The notice comes first: the way back from the plan page asks also where there is no chain to fetch for.
+  if (model.withChain === 0) return <NoChain model={model} hint={p.hint} onPlace={p.onPlace} />;
+  if (large.asking && model.large) return <LargeAsk api={api} model={model} ask={large} />;
   const need = needsFetch(model);
   return (
     <section class={`rz-holen${need ? " rz-holen-alt" : ""}`} aria-label={tr("fetchButton")}>

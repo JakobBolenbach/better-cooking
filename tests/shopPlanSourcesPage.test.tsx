@@ -61,13 +61,17 @@ const mount = (over: {
   declined: boolean;
   run?: ReturnType<typeof vi.fn>;
   onSettings?: () => void;
+  list?: string;
+  stores?: string;
+  catalogs?: Record<string, string>;
+  ask?: boolean;
 }) => {
   const Page = () =>
     h(ShopPlanPage, {
-      shopping: LIST,
-      stores: STORES,
-      catalogs: { penny: PENNY },
-      prices: api(over.declined, over.run as never),
+      shopping: over.list ?? LIST,
+      stores: over.stores ?? STORES,
+      catalogs: over.catalogs ?? { penny: PENNY },
+      prices: { ...api(over.declined, over.run as never), ...(over.ask ? { referenceAsk: () => true } : {}) },
       settings: { ...DEFAULTS, shopStoreCost: 0, shopKmCost: 0, shopReference: over.reference },
       ui: useShopPlanUi(),
       onStores: () => undefined,
@@ -103,6 +107,10 @@ describe("the summary of what was searched", () => {
     expect(chainWhat({ ...base, regular: "notYet" })).toBe("offers, regular prices not fetched yet");
     expect(chainWhat({ ...base, regular: "held", paused: "2026-12-08" })).toBe(
       "offers, regular prices paused, paused until 8 Dec 2026",
+    );
+    expect(chainWhat({ ...base, regular: "wide" })).toBe("only offers asked");
+    expect(chainWhat({ ...base, regular: "notYet", damaged: true, paused: "2026-12-08" })).toBe(
+      "prices note damaged, “Fetch prices” rewrites it",
     );
     expect(chainWhat({ ...base, regular: "notYet", noNote: true })).toBe(
       "no prices note yet, “Fetch prices” creates it",
@@ -142,5 +150,56 @@ describe("the reference hint", () => {
     const hint = g.root.querySelector("[data-reference-hint]");
     expect(hint?.getAttribute("data-reference-hint")).toBe("notFetched");
     expect(hint?.querySelector("button")).toBeNull();
+  });
+});
+
+describe("the hint's words and where the block stands", () => {
+  const ONE = "# List\n\n- [ ] 1 l Milch\n- [ ] 1 Zweig Thymian\n";
+  const hint = () => g.root.querySelector("[data-reference-hint]")?.textContent ?? "";
+
+  it("one item has its own words, in all three hints", () => {
+    mount({ reference: false, declined: false, list: ONE });
+    expect(hint()).toContain("1 item stays without a price");
+    expect(hint()).toContain("estimate it");
+    mount({ reference: true, declined: true, list: ONE });
+    expect(hint()).toContain("1 item stays without a price");
+    mount({ reference: true, declined: false, list: ONE });
+    expect(hint()).toContain("1 item stays without a price");
+  });
+
+  it("not fetched: says what “Fetch prices” does next, asks first on a device not yet asked", () => {
+    // a chain without a market is fetchable, so the button is there
+    const sued = STORES.replace("Penny | Penny", "Aldi Süd | Aldi Süd");
+    const note = PENNY.replace("chain: penny", "chain: aldi-sued");
+    mount({ reference: true, declined: false, list: ONE, stores: sued, catalogs: { "aldi-sued": note } });
+    expect(hint()).toContain("“Fetch prices” gets them.");
+    mount({ reference: true, declined: false, list: ONE, stores: sued, catalogs: { "aldi-sued": note }, ask: true });
+    expect(hint()).toContain("asks you first");
+  });
+
+  it("not fetched, no chain that can be fetched: promises nothing", () => {
+    const none =
+      "# Stores\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Corner shop | Corner shop | | | | yes |\n";
+    mount({ reference: true, declined: false, list: ONE, stores: none, catalogs: { penny: PENNY } });
+    expect(hint()).toContain("not fetched yet");
+    expect(hint()).not.toContain("Fetch prices");
+  });
+
+  it("declined with nothing to fetch for: the button still opens the notice", () => {
+    const none =
+      "# Stores\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Corner shop | Corner shop | | | | yes |\n";
+    mount({ reference: true, declined: true, list: ONE, stores: none, catalogs: { penny: PENNY } });
+    const button = g.root.querySelector("[data-reference-hint] button") as HTMLElement;
+    void act(() => button.click());
+    expect(g.root.querySelector("[data-reference-notice]")).not.toBeNull();
+  });
+
+  it("stands under “no match” (no price for anything) and under “no prices” (no note yet)", () => {
+    mount({ reference: false, declined: false, list: "# List\n\n- [ ] 1 Zweig Thymian\n" });
+    expect(sources()).not.toBeNull();
+    expect(hint()).toContain("off");
+    mount({ reference: false, declined: false, list: ONE, catalogs: {} });
+    expect(sources()?.textContent).toContain("no prices note yet");
+    expect(hint()).toContain("Fetch reference prices is off");
   });
 });

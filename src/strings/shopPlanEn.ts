@@ -93,6 +93,8 @@ export const shopPlanEn: Record<keyof typeof shopPlanDe, string> = {
   shopPlanSrcIntro: "When a price is missing, the source can be the reason. This is what the plan read per chain:",
   shopPlanSrcLine: "{chain}: {what}",
   shopPlanSrcNoNote: "no prices note yet, “Fetch prices” creates it",
+  shopPlanSrcDamaged: "prices note damaged, “Fetch prices” rewrites it",
+  shopPlanSrcWide: "only offers asked",
   shopPlanSrcOffersOnly: "offers only",
   shopPlanSrcOffers: "offers",
   shopPlanSrcEarlier: "earlier prices",
@@ -101,12 +103,22 @@ export const shopPlanEn: Record<keyof typeof shopPlanDe, string> = {
   shopPlanSrcHeld: "regular prices paused",
   shopPlanSrcPaused: "paused until {date}",
   shopPlanSrcReference: "Reference prices: regular prices of {chains}, by name",
-  shopPlanRefOff:
+  shopPlanRefOffOne:
+    "Fetch reference prices is off: without a reference price 1 item stays without a price. With the setting the plan can estimate it.",
+  shopPlanRefOffMany:
     "Fetch reference prices is off: without a reference price {n} items stay without a price. With the setting the plan can estimate them.",
-  shopPlanRefDeclined:
+  shopPlanRefDeclinedOne:
+    "Reference prices are not allowed on this device: 1 item stays without a price. You can allow them here, nothing is fetched by that.",
+  shopPlanRefDeclinedMany:
     "Reference prices are not allowed on this device: {n} items stay without a price. You can allow them here, nothing is fetched by that.",
-  shopPlanRefNotFetched:
-    "Reference prices are on but not fetched yet: “Fetch prices” gets them. Until then {n} items stay without a price.",
+  shopPlanRefPausedOne:
+    "Reference prices are on, but fetching them is paused until {date}: until then 1 item stays without a price.",
+  shopPlanRefPausedMany:
+    "Reference prices are on, but fetching them is paused until {date}: until then {n} items stay without a price.",
+  shopPlanRefNotFetchedOne: "Reference prices are on but not fetched yet: until then 1 item stays without a price.",
+  shopPlanRefNotFetchedMany: "Reference prices are on but not fetched yet: until then {n} items stay without a price.",
+  shopPlanRefStepFetch: "“Fetch prices” gets them.",
+  shopPlanRefStepAsk: "“Fetch prices” asks you first whether they may be fetched.",
   shopPlanRefSetting: "Open the setting",
   shopPlanRefAllow: "Allow reference prices …",
 };
