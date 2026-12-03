@@ -82,13 +82,14 @@ const LONG_FRONTS = new Set(
  * (`before`), among these the bound ones (`bound`), and the heads that need the middle (`needs`). A bound word is no product with
  * these heads without the middle ("Rotessig", "Erdöl", "Walöl", "Traubenöl", "Pekanöl"), so as a stem it shares the middle with the front of the next
  * word ("Rot-" beside "Weißweinessig" is Rotweinessig, "Erd-" beside "Walnussöl" is Erdnussöl, "Pekan-" beside "Walnussöl" is
- * Pekannussöl). Where the front of the next word carries no middle ("Erd- oder Sonnenblumenöl") and the head is one that needs it, the
- * bound stem gives nothing instead of an invented word; with any other head the plain cut stays ("Rot- oder Weißkohl" is Rotkohl,
+ * Pekannussöl). Where the front of the next word carries no middle ("Erd- oder Sonnenblumenöl") and the head is one that needs it (`needs`;
+ * for the nuts the list is turned round: only the heads in `real` are words without the middle, every other head needs it, so "Erd- oder
+ * Sesampaste" never gives "Erdpaste"), the bound stem gives nothing instead of an invented word; with any other head the plain cut stays ("Rot- oder Weißkohl" is Rotkohl,
  * "Trauben- oder Apfelsaft" is Traubensaft, "Rot- oder Weißwein" is Rotwein; "Rot- oder Weißbrot" gives Rotbrot, which only a list of
  * word pairs could tell from them). A free word ("Sonnenblumen", "Macadamia", "Cashew") is a product of its own ("Sonnenblumenöl") and
  * keeps the plain cut: "Sonnenblumen- oder Traubenkernöl" is "Sonnenblumenöl", not "Sonnenblumenkernöl".
  */
-const MIDDLES: Record<string, { before: Set<string>; bound: Set<string>; needs: Set<string> }> = {
+const MIDDLES: Record<string, { before: Set<string>; bound: Set<string>; needs?: Set<string>; real?: Set<string> }> = {
   wein: {
     before: new Set(["weiß", "weiss", "rot", "rosé", "rose"]),
     bound: new Set(["weiß", "weiss", "rot", "rosé", "rose"]),
@@ -97,7 +98,8 @@ const MIDDLES: Record<string, { before: Set<string>; bound: Set<string>; needs: 
   nuss: {
     before: new Set(["hasel", "wal", "erd", "pekan", "cashew", "macadamia", "para"]),
     bound: new Set(["hasel", "wal", "erd", "pekan", "para"]),
-    needs: new Set(["öl", "mus", "mehl", "milch", "butter", "creme", "kerne"]),
+    // Turned round: beside a bound nut stem only "nüsse" is a word without the middle ("Haselnüsse"), any other head invents one.
+    real: new Set(["nüsse"]),
   },
   kern: {
     before: new Set(["kürbis", "trauben", "sonnenblumen"]),
@@ -120,7 +122,7 @@ function sharedMiddle(stem: string, front: string, rest: string, word: string): 
     const x = front.slice(0, -middle.length);
     return before.has(x) && bound.has(lowStem) ? `${stem}${word.slice(x.length)}` : "";
   }
-  return own.some((m) => m.needs.has(rest)) ? "" : undefined;
+  return own.some((m) => (m.real ? !m.real.has(rest) : m.needs?.has(rest))) ? "" : undefined;
 }
 
 /** An elided stem ("Zimt-") has at least this many letters; shared with src/stepFilter.ts. */

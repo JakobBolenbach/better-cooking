@@ -47,6 +47,10 @@ describe("splitTitleOr", () => {
     expect(splitTitleOr("Erd- oder Mandelbutter")).toEqual(["Mandelbutter"]);
     expect(splitTitleOr("Wal- oder Pinienkerne")).toEqual(["Pinienkerne"]);
     expect(splitTitleOr("Trauben- oder Weizenmehl")).toEqual(["Weizenmehl"]);
+    expect(splitTitleOr("Erd- oder Mandelpaste")).toEqual(["Mandelpaste"]);
+    expect(splitTitleOr("Hasel- oder Kokosflocken")).toEqual(["Kokosflocken"]);
+    expect(splitTitleOr("Hasel- oder Mandelsirup")).toEqual(["Mandelsirup"]);
+    expect(splitTitleOr("Hasel- oder Mandelpulver")).toEqual(["Mandelpulver"]);
     expect(splitTitleOr("Erd- oder Walnussbutter")).toEqual(["Erdnussbutter", "Walnussbutter"]);
     expect(splitTitleOr("Sonnenblumen- oder Kürbiskernöl")).toEqual(["Sonnenblumenöl", "Kürbiskernöl"]);
     expect(splitTitleOr("Oliven- oder Sonnenblumenöl")).toEqual(["Sonnenblumenöl"]);

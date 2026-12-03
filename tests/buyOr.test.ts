@@ -63,6 +63,10 @@ describe("oder cuts only where both sides carry a noun", () => {
     expect(splitOr("Erd- oder Mandelbutter").join(" ")).not.toContain("Erdbutter");
     expect(splitOr("Wal- oder Pinienkerne").join(" ")).not.toContain("Walkerne");
     expect(splitOr("Trauben- oder Weizenmehl").join(" ")).not.toContain("Traubenmehl");
+    expect(splitOr("Erd- oder Sesampaste").join(" ")).not.toContain("Erdpaste");
+    expect(splitOr("Hasel- oder Kokosflocken").join(" ")).not.toContain("Haselflocken");
+    expect(splitOr("Hasel- oder Mandelsirup").join(" ")).not.toContain("Haselsirup");
+    expect(splitOr("Hasel- oder Mandelpulver").join(" ")).not.toContain("Haselpulver");
     expect(splitOr("Hasel- oder Walnüsse")).toEqual(["Haselnüsse", "Walnüsse"]);
     expect(splitOr("Erd- oder Walnussbutter")).toEqual(["Erdnussbutter", "Walnussbutter"]);
     expect(splitOr("Balsamico- oder Rotweinessig")).toEqual(["Balsamicoessig", "Rotweinessig"]);
