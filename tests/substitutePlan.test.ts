@@ -181,7 +181,7 @@ describe("a substitute is never the best price elsewhere", () => {
   it("a store outside the choice with only a substitute is not the cheapest elsewhere when another store has a real price", () => {
     const i = three(MQ, [regular("Speisequark Magerstufe", 0.49)], [regular("Magerquark", 0.99)], []);
     const v = view(i, [idOf(i, "lidl")]);
-    expect(v?.missing).toEqual([{ name: "Magerquark", elsewhere: { store: "Globus", price: 0.99 } }]);
+    expect(v?.missing).toEqual([{ name: "Magerquark", index: 0, elsewhere: { store: "Globus", price: 0.99 } }]);
   });
   it("a store outside the choice with only a substitute is not named as the cheapest elsewhere at all", () => {
     const i = three(MQ, [regular("Speisequark Magerstufe", 0.49)], [], []);
