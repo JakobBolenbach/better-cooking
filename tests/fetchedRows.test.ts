@@ -92,6 +92,36 @@ describe("a packet of yeast on the list", () => {
     expect(products("- [ ] 1 Päckchen Hefe\n", c)).toEqual([]);
     expect(products("- [ ] 1 Päckchen Hefe\n", dry)).toEqual(["Hefe"]);
   });
+  it("keeps the packet apart from a cube or grams of the same list: no fresh yeast for it, no dry bag for the cube", () => {
+    const both = catalog(
+      [],
+      [
+        regular({ product: "Frischbackhefe", id: "h1", price: 0.4, amount: "42 g" }),
+        regular({ product: "Hefe", id: "h4", price: 0.69, amount: "7 g" }),
+      ],
+    );
+    for (const second of ["1 Würfel Hefe", "20 g Hefe"]) {
+      const i = input(`- [ ] 1 Päckchen Hefe\n- [ ] ${second}\n`, HAND([]), both);
+      const tags = i.prices.map((p) => p.need);
+      expect(new Set(tags).size).toBe(2);
+      const bag = i.prices.filter((p) => p.need?.endsWith("~")).map((p) => p.product);
+      const cube = i.prices.filter((p) => !p.need?.endsWith("~")).map((p) => p.product);
+      expect(bag).toEqual(["Hefe"]);
+      expect(cube).toContain("Frischbackhefe");
+    }
+  });
+  it("reads the amount column: a plain title with 42 g and a Hefewürfel are cubes, no packet match", () => {
+    const cubes = catalog(
+      [],
+      [
+        regular({ product: "Hefe", id: "h5", price: 0.4, amount: "42 g" }),
+        regular({ product: "Hefewürfel", id: "h6", price: 0.45, amount: "2 x 42 g" }),
+        regular({ product: "Bio Hefewürfel 2x42g", id: "h7", price: 0.9, amount: "84 g" }),
+      ],
+    );
+    expect(products("- [ ] 1 Päckchen Hefe\n", cubes)).toEqual([]);
+    expect(products("- [ ] 1 Würfel Hefe\n", cubes).length).toBeGreaterThan(0);
+  });
   it("keeps the fresh yeast for a cube, grams and a fresh packet", () => {
     expect(products("- [ ] 1 Würfel Hefe\n", c).length).toBeGreaterThan(0);
     expect(products("- [ ] 20 g Hefe\n", c).length).toBeGreaterThan(0);

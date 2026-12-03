@@ -236,9 +236,19 @@ describe("a packet of yeast is the dry bag", () => {
     "Frische Hefe 42 g",
     "Hefe frisch 42 g",
     "Hefe 42 g",
+    "Hefewürfel",
+    "Bio Hefewürfel 2x42g",
   ])("Päckchen Hefe does not meet %s", (title) => {
     expect(hit("Hefe", title, undefined, "Päckchen")).toBe(false);
     expect(hit("Hefe", title, undefined, "Pck.")).toBe(false);
+  });
+  it("reads the amount column too", () => {
+    const p = (amount: string) => prepareProduct({ title: "Hefe", amount });
+    const bag = prepareItem("Hefe", "Päckchen");
+    expect(scoreProduct(bag, p("42 g"))).toBeNull();
+    expect(scoreProduct(bag, p("84 g"))).toBeNull();
+    expect(scoreProduct(bag, p("7 g"))).not.toBeNull();
+    expect(scoreProduct(bag, p("3 x 7 g"))).not.toBeNull();
   });
   it("Päckchen Hefe still meets the dry bag", () => {
     expect(hit("Hefe", "Hefe 7 g", undefined, "Päckchen")).toBe(true);
