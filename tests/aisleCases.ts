@@ -50,7 +50,7 @@ export const CASES: Record<AisleId, string[]> = {
   cans: list(
     `Dosentomaten|Tomaten (Dose)|Tomaten, aus der Dose|canned tomatoes|gehackte Tomaten|passierte Tomaten|` +
       `Tomaten, gehackt|crushed tomatoes|diced tomatoes|Tomatenmark|tomato paste|Passata|Tomatensauce|` +
-      `Kokosmilch|coconut milk|Kokosmilch (Dose)|Gemüsebrühe|Hühnerbrühe|chicken stock|beef broth|Brühe|Senf|` +
+      `Kokosmilch|Kokosnussmilch|coconut milk|Kokosmilch (Dose)|Gemüsebrühe|Hühnerbrühe|chicken stock|beef broth|Brühe|Senf|` +
       `Dijonsenf|mustard|Ketchup|Mayonnaise|Pesto|Sojasauce|soy sauce|Worcestersauce|Salsa|Honig|honey|` +
       `Ahornsirup|maple syrup|Marmelade|Erdnussbutter|peanut butter|Nutella|Oliven|olives|Kapern|` +
       `Gewürzgurken|Mais|Mais (Dose)|Kidneybohnen|kidney beans|weiße Bohnen|black beans|Kichererbsen|` +
