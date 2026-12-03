@@ -8,3 +8,4 @@ tests/fixtures/
 LICENSE
 CHANGELOG.md
 dev/e2e/.run/
+.playwright-mcp/

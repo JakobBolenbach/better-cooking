@@ -19,3 +19,6 @@ data.json
 
 # Real-Obsidian check (pnpm e2e): throwaway vault, user data, screenshots
 dev/e2e/.run/
+
+# Local Playwright MCP output
+.playwright-mcp/
