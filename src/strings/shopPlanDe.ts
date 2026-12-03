@@ -87,6 +87,7 @@ export const shopPlanDe = {
   shopPlanAiNo: "KI: eher nicht passend",
   shopPlanNotThisFor: "Nicht dieses Produkt: {product}",
   shopPlanAlwaysFor: "Immer dieses Produkt: {product}",
+  shopPlanMissingNotAsked: "{item}: noch nicht gesucht, „Preise holen“ fragt danach",
   shopPlanMissingNoSource: "{item}: keine Quelle hat es (gesucht bei {stores})",
   shopPlanMissingNoMatch: "{item}: nicht erkannt, ähnlich: „{title}“ bei {store}",
   shopPlanRefOff:

@@ -264,6 +264,7 @@ function missingText(m: MissingView): string {
   if (m.why?.kind === "unit") return unitText(m.name, m.why);
   if (m.why?.kind === "expired") return tr("shopPlanMissingExpired", { item: m.name });
   if (m.why?.kind === "appOnly") return tr("shopPlanMissingApp", { item: m.name });
+  if (m.why?.kind === "notAsked") return tr("shopPlanMissingNotAsked", { item: m.name });
   if (m.why?.kind === "noSource")
     return tr("shopPlanMissingNoSource", { item: m.name, stores: m.why.searched.join(", ") });
   if (m.why?.kind === "noMatch")

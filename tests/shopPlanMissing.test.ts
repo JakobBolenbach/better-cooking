@@ -73,27 +73,51 @@ describe("the reason a line has no price", () => {
     expect(whyOf(view, "Zimt")).toEqual({ kind: "noMatch", near: { store: "Penny", title: "Zimtstollen" } });
   });
 
-  it("is noSource, naming the chains read, when no product of any note holds a word of the item", () => {
+  const keyOf = (name: string) => wantedOf(planInput(LIST, STORES).items.filter((i) => i.name === name))[0].key;
+
+  it("is notAsked, not noSource, when no note carries a miss for the item (a new line, or cut by the budget)", () => {
     const { view } = plan({
       penny: note("penny", "Penny", PENNY),
       kaufland: note("kaufland", "Kaufland", [reg("Vollmilch", 1.2, "1 l")]),
     });
-    expect(whyOf(view, "Thymian")).toEqual({ kind: "noSource", searched: ["Penny", "Kaufland"] });
+    expect(whyOf(view, "Thymian")).toEqual({ kind: "notAsked" });
   });
 
-  it("names the chains whose note carries the item as a miss, not all of them", () => {
-    const key = wantedOf(planInput(LIST, STORES).items.filter((i) => i.name === "Thymian"))[0].key;
+  it("is noSource, naming only the chains whose note carries the item as a miss", () => {
     const { view } = plan({
-      penny: note("penny", "Penny", PENNY, [key]),
+      penny: note("penny", "Penny", PENNY, [keyOf("Thymian")]),
       kaufland: note("kaufland", "Kaufland", [reg("Vollmilch", 1.2, "1 l")]),
     });
     expect(whyOf(view, "Thymian")).toEqual({ kind: "noSource", searched: ["Penny"] });
   });
 
+  it("prefers noSource over a near product when a chain recorded the miss", () => {
+    const { view } = plan({ penny: note("penny", "Penny", PENNY, [keyOf("Zimt")]) });
+    expect(whyOf(view, "Zimt")).toEqual({ kind: "noSource", searched: ["Penny"] });
+  });
+
   it("looks at the reference chains' notes too", () => {
-    const { view } = plan({ "aldi-nord": note("aldi-nord", "Aldi Nord", [reg("Zimtstollen", 2, "500 g")]) });
+    const { view } = plan({
+      "aldi-nord": note("aldi-nord", "Aldi Nord", [reg("Zimtstollen", 2, "500 g")], [keyOf("Thymian")]),
+    });
     expect(whyOf(view, "Zimt")).toEqual({ kind: "noMatch", near: { store: "Aldi Nord", title: "Zimtstollen" } });
     expect(whyOf(view, "Thymian")).toEqual({ kind: "noSource", searched: ["Aldi Nord"] });
+  });
+
+  it("finds no near product in the middle of a word (Reis is no part of Preiselbeeren)", () => {
+    const { view } = plan(
+      { penny: note("penny", "Penny", [reg("Preiselbeeren", 2, "200 g")]) },
+      undefined,
+      "- [ ] 200 g Reis\n",
+    );
+    expect(whyOf(view, "Reis")).toEqual({ kind: "notAsked" });
+  });
+
+  it("does not offer a product the user rejected for the item", () => {
+    const choices =
+      "\n## Product choices\n\n| Item | Store | Product | Choice |\n| --- | --- | --- | --- |\n| Zimt | Penny | Zimtstollen | no |\n";
+    const { view } = plan({ penny: note("penny", "Penny", PENNY) }, undefined, LIST, STORES + choices);
+    expect(whyOf(view, "Zimt")).toEqual({ kind: "notAsked" });
   });
 
   it("keeps the other reasons: an item that has a price row is not in the list of reasons", () => {
@@ -122,15 +146,34 @@ describe("the reference hint", () => {
     expect(plan(catalogs, { on: true, ticked: false }).view.referenceHint).toBe("unticked");
     expect(plan(catalogs, { on: true, ticked: true }).view.referenceHint).toBe("notFetched");
   });
-  it("is gone once the chain's note was fetched (the state is ready)", () => {
-    const c = { ...catalogs, "aldi-nord": note("aldi-nord", "Aldi Nord", [reg("Vollmilch", 1.1, "1 l")]) };
-    expect(plan(c, { on: true, ticked: true }).view.referenceHint).toBeUndefined();
-  });
-  it("is gone when a reference source prices an item, whatever the flags say", () => {
-    const c = { "aldi-nord": note("aldi-nord", "Aldi Nord", [reg("Thymian", 1.5, "1")]) };
-    const { input, view } = plan(c, { on: false, ticked: false });
-    expect(input.reference?.length).toBeGreaterThan(0);
+  it("is gone once the chain's note was fetched and still prices nothing of the missing items (ready)", () => {
+    const c = { ...catalogs, "aldi-nord": note("aldi-nord", "Aldi Nord", [reg("Kokosöl", 3, "200 g")]) };
+    const { input, view } = plan(c, { on: true, ticked: true });
+    expect(input.reference).toEqual([]);
+    expect(input.notes?.map((n) => n.id)).toContain("aldi-nord");
+    expect(view.missing.length).toBeGreaterThan(0);
     expect(view.referenceHint).toBeUndefined();
+    // With the box not ticked the same notes still say so: only the fetched note makes it ready.
+    expect(plan(c, { on: true, ticked: false }).view.referenceHint).toBe("unticked");
+  });
+  it("depends on the missing items: gone when a reference price covers them, shown when one stays unpriced", () => {
+    const c = { "aldi-nord": note("aldi-nord", "Aldi Nord", [reg("Thymian", 1.5, "1")]) };
+    const only = plan(c, { on: false, ticked: false }, "- [ ] 1 Zweig Thymian\n");
+    expect(only.input.reference?.length).toBeGreaterThan(0);
+    expect(only.view.referenceHint).toBeUndefined();
+    expect(plan(c, { on: false, ticked: false }).view.referenceHint).toBe("off");
+  });
+  it("is gone when Aldi Nord is a chain of the plan: its run asks for every item, the setting adds nothing", () => {
+    const stores = STORES + "| Aldi Nord | Aldi | | | | yes |\n";
+    const c = {
+      penny: note("penny", "Penny", PENNY),
+      "aldi-nord": note("aldi-nord", "Aldi Nord", [reg("Kokosöl", 3, "200 g")]),
+    };
+    const { input, view } = plan(c, { on: false, ticked: false }, LIST, stores);
+    expect(input.chainIds).toContain("aldi-nord");
+    expect(view.missing.length).toBeGreaterThan(0);
+    expect(view.referenceHint).toBeUndefined();
+    expect(plan(c, { on: true, ticked: false }, LIST, stores).view.referenceHint).toBeUndefined();
   });
   it("is gone when nothing is missing", () => {
     const { view } = plan(catalogs, { on: false, ticked: false }, "- [ ] 1 l Milch\n");

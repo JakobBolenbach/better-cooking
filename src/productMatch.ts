@@ -228,6 +228,9 @@ function freeBefore(item: PreparedItem, p: PreparedProduct, w: string, at: numbe
   return prefixAllowed(w, before.raw);
 }
 
+/** The product word (key form) meets the item word as the matching reads it: equal, or a compound that ends with it. */
+export const wordMeets = (item: string, word: string): boolean => equal(item, word) || compound(item, word);
+
 /** The cost of meeting each item word, or null when one is not met: 0 for an equal word, a bit for a compound; `used` are the product words taken. */
 function wordCost(item: PreparedItem, p: PreparedProduct, used: Set<number>): number | null {
   let cost = 0;

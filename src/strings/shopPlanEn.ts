@@ -89,6 +89,7 @@ export const shopPlanEn: Record<keyof typeof shopPlanDe, string> = {
   shopPlanAiNo: "AI: poor match",
   shopPlanNotThisFor: "Not this product: {product}",
   shopPlanAlwaysFor: "Always this product: {product}",
+  shopPlanMissingNotAsked: "{item}: not looked for yet, “Fetch prices” asks for it",
   shopPlanMissingNoSource: "{item}: no source has it (looked at {stores})",
   shopPlanMissingNoMatch: "{item}: not recognised, similar: “{title}” at {store}",
   shopPlanRefOff:

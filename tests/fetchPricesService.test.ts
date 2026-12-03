@@ -686,13 +686,13 @@ describe("the plan's hint about reference prices", () => {
   const REWE_ONLY =
     "# Stores\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Rewe | Rewe | | | | yes |\n";
   const LIST = "# List\n\n- [ ] 1 Zweig Thymian\n";
-  it("starts no request: showing it, and a run with the setting off, never ask Aldi Nord", async () => {
-    const r = setup({ "Stores.md": REWE_ONLY }, undefined, LIST, { reference: () => false });
+  it("starts no request: with the setting on and the box not ticked the hint is shown and a run never asks Aldi Nord", async () => {
+    const r = setup({ "Stores.md": REWE_ONLY }, undefined, LIST, { reference: () => true });
     const input = planInput(LIST, REWE_ONLY, { catalogs: {}, today: "2026-12-08" });
     const req = { today: "2026-12-08", mode: "atMost" as const };
-    const reference = { on: false, ticked: r.fetcher.referenceTicked() };
+    const reference = { on: true, ticked: r.fetcher.referenceTicked() };
     const view = planView(runPlan(input, req), input, { ...req, reference });
-    expect(view?.referenceHint).toBe("off");
+    expect(view?.referenceHint).toBe("unticked");
     expect(r.asked).toEqual([]);
     await r.fetcher.run();
     expect(r.asked.filter((u) => u.includes("aldi-nord.de"))).toEqual([]);

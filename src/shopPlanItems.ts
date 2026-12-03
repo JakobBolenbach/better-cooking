@@ -102,6 +102,8 @@ export interface PlanInput {
   reference?: ReferenceSource[];
   /** The prices notes of the chains the plan read: why an item has no price (src/shopPlanMissing.ts). Empty without any note. */
   notes?: SourceNote[];
+  /** The ids of the chains the plan asks (its candidates): the reference hint is not needed when the reference chain is one of them. */
+  chainIds?: string[];
 }
 
 /** The fetched-prices notes of the stores as the page has them; none: the plan is the one of the price book alone. */
@@ -200,6 +202,7 @@ export function planInput(listText: string, storesText: string, notes?: FetchedN
     ...(homeText ? { homeText } : {}),
     searchFailed,
     reference: reference?.sources ?? [],
+    chainIds: [...new Set([...chains.values()].map((r) => r.id))],
     notes: sourceNotes({
       chains,
       ...(found ? { found } : {}),
