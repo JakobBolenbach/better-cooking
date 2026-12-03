@@ -1,7 +1,11 @@
 // A retailer title with "oder" ("Pfirsiche oder Birnen", "Zimt- oder Rumstollen") offers several products: each part is judged on its own
 // (src/productMatch.ts). Pure; tested in tests/productOr.test.ts.
 
+import { MARKETING_WORDS, NEUTRAL_WORDS } from "./productMatchWords";
 import { completeStem, MIN_STEM } from "./stemHeads";
+
+/** Words that do not name the product of a part: marketing and neutral words. */
+const SKIP = new Set([...MARKETING_WORDS, ...NEUTRAL_WORDS].map((w) => w.toLowerCase()));
 
 /** The words that join the parts of a list in recipe texts (src/stepFilter.ts); a retailer title is split at "oder" only. */
 export const LIST_SEPARATORS = "oder|und|bzw\\.?|sowie";
@@ -36,18 +40,21 @@ export function splitTitleOr(title: string, bare: (word: string) => boolean = ()
     const near = at.filter((i) => i < n).pop() ?? at[0];
     return near === undefined ? [] : words(parts[near]).filter((w) => !bare(w));
   };
-  // "<Produkt> Apfel oder Banane": a one-word part behind a longer one is a variant of the product the first part names, not a bare fruit.
-  // The first word of the longer part leads it when that is a noun (capital, no adjective ending), never "Rote" in "Rote Linsen oder Kichererbsen".
+  // "<Produkt> Apfel oder Banane": a one-word part (a size or number beside it does not count) behind a longer one is a variant of the
+  // product the first longer part names, not a bare fruit. That part's first word that is no marketing, neutral or kind word and starts
+  // with a capital leads it ("Bio Fruchtquark Apfel" gives "Fruchtquark"); it needs one more such word to lead.
+  const content = (p: string): string[] =>
+    words(p).filter((w) => !/^\d|^(?:g|kg|mg|ml|cl|l|stk|st|x)$/iu.test(w) && !SKIP.has(w.toLowerCase()));
+  /** The word and its stem without a case ending: "Rote" is the kind word "rot" inflected, "Frischkäse" no kind word. */
+  const inflected = (w: string): string[] => [
+    w,
+    ...["e", "en", "er", "es", "em"].filter((e) => w.toLowerCase().endsWith(e)).map((e) => w.slice(0, -e.length)),
+  ];
   const leadOf = (n: number): string[] => {
-    const before = n > 0 && !/-$/.test(parts[n - 1]) ? words(parts[n - 1]) : [];
-    const one = words(parts[n]).length === 1;
-    return one &&
-      before.length > 1 &&
-      /^\p{Lu}\p{L}*[^e\P{L}]$/u.test(before[0]) &&
-      !bare(before[0]) &&
-      !/(er|es|en|em)$/iu.test(before[0])
-      ? [before[0]]
-      : [];
+    if (content(parts[n]).length !== 1) return [];
+    const from = parts.slice(0, n).findIndex((p) => !/-$|[,;/]/.test(p) && content(p).length > 1);
+    const head = from < 0 ? undefined : content(parts[from]).find(() => true);
+    return head && /^\p{Lu}/u.test(head) && !inflected(head).some(bare) ? [head] : [];
   };
   const out: string[] = [];
   parts.forEach((part, n) => {

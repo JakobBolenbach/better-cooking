@@ -154,9 +154,37 @@ describe("a one-word last part behind a longer first part is a variant of its pr
     expect(hit("Äpfel", "Fruchtquark Apfel oder Banane")).toBe(false);
   });
   it("an adjective in front is no product head", () => {
-    expect(splitTitleOr("Rote Linsen oder Kichererbsen")).toEqual(["Rote Linsen", "Kichererbsen"]);
+    const kind = (w: string): boolean => w.toLowerCase() === "rot";
+    expect(splitTitleOr("Rote Linsen oder Kichererbsen", kind)).toEqual(["Rote Linsen", "Kichererbsen"]);
+    expect(hit("Kichererbsen", "Rote Linsen oder Kichererbsen")).toBe(true);
   });
   it("two plain fruits stay both offered", () => {
     expect(hit("Birnen", "Pfirsiche oder Birnen")).toBe(true);
+  });
+});
+
+describe("the head of the first longer part leads a one-word last part", () => {
+  const split = (t: string): string[] => splitTitleOr(t, (w) => ["rot", "gelb"].includes(w.toLowerCase()));
+  it("a qualifier in front of the head is skipped", () => {
+    expect(split("Bio Fruchtquark Apfel oder Banane")).toEqual(["Bio Fruchtquark Apfel", "Fruchtquark Banane"]);
+    expect(hit("Bananen", "Bio Fruchtquark Apfel oder Banane")).toBe(false);
+  });
+  it("a head ending in e counts", () => {
+    expect(split("Frischkäse Kräuter oder Paprika")).toEqual(["Frischkäse Kräuter", "Frischkäse Paprika"]);
+    expect(split("Smoothie Mango oder Banane")).toEqual(["Smoothie Mango", "Smoothie Banane"]);
+  });
+  it("a size behind the last part does not make it longer", () => {
+    expect(split("Fruchtquark Apfel oder Banane 150 g")).toEqual(["Fruchtquark Apfel", "Fruchtquark Banane 150 g"]);
+    expect(hit("Bananen", "Fruchtquark Apfel oder Banane 150 g")).toBe(false);
+  });
+  it("every later one-word part gets the head", () => {
+    expect(split("Fruchtquark Apfel oder Banane oder Kirsch")).toEqual([
+      "Fruchtquark Apfel",
+      "Fruchtquark Banane",
+      "Fruchtquark Kirsch",
+    ]);
+  });
+  it("a plain pair with only a qualifier stays two fruits", () => {
+    expect(split("Bio Apfel oder Banane")).toEqual(["Bio Apfel", "Banane"]);
   });
 });

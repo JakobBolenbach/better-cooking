@@ -45,6 +45,12 @@ describe("oder cuts only where both sides carry a noun", () => {
     expect(splitOr("Apfel- oder Weißweinessig")).toEqual(["Apfelessig", "Weißweinessig"]);
     expect(splitOr("Balsamico- oder Rotweinessig")).toEqual(["Balsamicoessig", "Rotweinessig"]);
   });
+  it("never invents a compound from a long front that holds two components", () => {
+    expect(splitOr("Rinder- oder Kalbsbratwurst")).not.toContain("Rinderwurst");
+    expect(splitOr("Schweine- oder Rinderleberwurst")).not.toContain("Schweinewurst");
+    expect(splitOr("Weizen- oder Dinkelvollkornmehl")).not.toContain("Weizenmehl");
+    expect(splitOr("Weizen- oder Dinkelvollkornnudeln")).not.toContain("Weizennudeln");
+  });
   it("never invents a compound where the cut is not certain", () => {
     expect(splitOr("Schweine- oder Rinderhackfleisch")).toEqual(["Schweinehackfleisch", "Rinderhackfleisch"]);
     expect(splitOr("Hähnchen- oder Putenbrustfilet")).toEqual(["Putenbrustfilet"]);

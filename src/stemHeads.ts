@@ -67,6 +67,16 @@ export const HEADS = [
   ],
 ].sort((a, b) => b.length - a.length);
 
+/**
+ * Long first components a shopping list may elide in front of a shorter one ("Oliven- oder Sonnenblumenöl"): single components only, a
+ * deliberate list. Any other long front may hold two components ("Kalbsbrat|wurst", "Dinkelvollkorn|mehl") and gives no cut.
+ */
+const LONG_FRONTS = new Set(
+  "sonnenblumen,kürbiskern,traubenkern,weißwein,rotwein,weisswein,haselnuss,erdnuss,walnuss,balsamico,sesam,kokos,mandel".split(
+    ",",
+  ),
+);
+
 /** An elided stem ("Zimt-") has at least this many letters; shared with src/stepFilter.ts. */
 export const MIN_STEM = 3;
 /** The first component of the next word that the stem replaces is not longer than the stem by more than this many letters. */
@@ -77,7 +87,7 @@ const SPREAD = 2;
  * certain. The head must be a known one and start where the first component of the word ends, which is not much longer than the stem ("Weizen-" beside
  * "Dinkelvollkornmehl" has no such cut and gets nothing, never "Weizenmehl"). A cut whose front part ends in a known head itself
  * ("Rinderhack|fleisch", "Putenbrust|filet") is no cut. `loose` is for the names of a shopping list, where the first choice must stay ("Oliven- oder
- * Sonnenblumenöl" gives "Olivenöl"): the front part may be of any length, the rest of the rules hold. Two cuts or none give nothing: a missing completion is a miss, a guess a wrong price.
+ * Sonnenblumenöl" gives "Olivenöl"): the front part may be longer when it is a known single component ("Sonnenblumen"), the rest of the rules hold. Two cuts or none give nothing: a missing completion is a miss, a guess a wrong price.
  */
 export function completeStem(stem: string, word: string, loose = false): string | undefined {
   const lower = word.toLowerCase();
@@ -85,6 +95,7 @@ export function completeStem(stem: string, word: string, loose = false): string 
   for (let at = MIN_STEM; (loose || at <= stem.length + SPREAD) && at < word.length; at++) {
     const front = lower.slice(0, at);
     const rest = lower.slice(at);
+    if (at > stem.length + SPREAD && !LONG_FRONTS.has(front)) continue;
     // Loose (names of a shopping list): any front length, and "Rotwein|essig" is a cut ("Balsamico- oder Rotweinessig" gives Balsamicoessig).
     const wine = loose && rest === "essig" && front.endsWith("wein");
     if (HEADS.includes(rest) && (wine || !HEADS.some((h) => front.length > h.length && front.endsWith(h))))
