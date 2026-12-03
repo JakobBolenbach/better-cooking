@@ -30,3 +30,16 @@ const PROCESSED = [
   "marinated",
 ].map((w) => ingredientKey(w));
 export const isProcessed = (word: string): boolean => PROCESSED.some((p) => word.includes(p));
+
+/** Product forms that make a mass of the food, as opposed to cooking states: "5 gr getrocknete Tomaten" is grams, "2 gr gekochte Kartoffeln" are pieces. */
+const PRODUCT_FORMS = [
+  "getrocknet",
+  "eingelegt",
+  "kandiert",
+  "geräuchert",
+  "dried",
+  "pickled",
+  "candied",
+  "smoked",
+].map((w) => ingredientKey(w));
+export const isProductForm = (word: string): boolean => PRODUCT_FORMS.some((p) => word.includes(p));

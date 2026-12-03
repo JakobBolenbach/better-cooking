@@ -160,7 +160,11 @@ export function scaleLine(line: string, faktor: number, lang: Lang = language())
   let fromStart = 0;
   if (start) {
     const after = line.slice(start[0].length);
-    const unit = new RegExp(`^\\s*(${UNIT_RE})(?![\\p{L}])`, "u").exec(after);
+    let unit = new RegExp(`^\\s*(${UNIT_RE})(?![\\p{L}])`, "u").exec(after);
+    // "1 gr. Zwiebel" is "groß", as in splitQuantity: counted in pieces, "gr." stays as text.
+    const amount = readNumber(start[2] ?? start[1], unit?.[1]);
+    if (unit && amount !== undefined && GR_UNIT.test(unit[1]) && largeMark(amount, after.slice(unit[0].length)))
+      unit = null;
     const replacement = compute(start[1], start[2], unit?.[1]);
     if (replacement !== undefined) {
       const end = start[0].length + (unit ? unit[0].length : 0);

@@ -150,3 +150,47 @@ describe("Stange as a unit", () => {
     expect(formatQuantity(2.4, "Stangen", "de")).toBe("2 ½");
   });
 });
+
+describe("gr as large: tails, forms and compounds", () => {
+  it.each([
+    "1 gr. Zitrone, Saft und Schale",
+    "1 gr. Zitrone (Saft und Schale)",
+    "4 gr. Kartoffeln für Püree",
+    "4 gr. Kartoffeln, gekocht",
+    "2 gr. Eier, hartgekocht",
+    "2 gr. Zwiebeln, gegrillt",
+    "3 gr. gekochte Kartoffeln",
+    "2 gr. Äpfel",
+    "1 gr. Bio-Zitrone",
+    "1 gr. Bio-Orange",
+    "1 gr. rote Paprika",
+    "2 gr. Paprikaschoten",
+  ])("%s stays pieces", (line) => {
+    expect(splitQuantity(line).unit).toBeUndefined();
+  });
+
+  it.each([
+    "5 gr Paprika",
+    "5 gr. Paprika, edelsüß",
+    "5 gr Paprika edelsüß",
+    "5 gr getrocknete Tomaten",
+    "5 gr Bio-Zwiebelpulver",
+  ])("%s stays grams", (line) => {
+    expect(splitQuantity(line).unit).toBe("g");
+  });
+});
+
+describe("scaleLine reads gr as large like splitQuantity", () => {
+  const text = (line: string, f: number) =>
+    scaleLine(line, f, "de")
+      .map((p) => p.text)
+      .join("");
+  it("counts in pieces, keeps gr as text", () => {
+    expect(text("1 gr. Zwiebel", 0.5)).toBe("½ gr. Zwiebel");
+    expect(text("1 gr. Zwiebel", 1.5)).toBe("1 ½ gr. Zwiebel");
+    expect(text("2 gr. Tomaten", 2)).toBe("4 gr. Tomaten");
+  });
+  it("scales grams as grams", () => {
+    expect(text("200 gr Mehl", 2)).toBe("400 gr Mehl");
+  });
+});
