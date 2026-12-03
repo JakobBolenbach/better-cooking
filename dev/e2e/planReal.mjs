@@ -12,7 +12,7 @@ import path from "node:path";
 import { chromium } from "playwright-core";
 import { ensureObsidian, setupVault, startObsidian } from "./obsidian.mjs";
 import { ready, waitForPlugin } from "./shoot.mjs";
-import { isCspViolation, visibleTiles } from "./tileCheck.mjs";
+import { isCspViolation, loadInSnapshotCsp, visibleTiles } from "./tileCheck.mjs";
 
 const repo = path.resolve(import.meta.dirname, "..", "..");
 const runDir = path.join(import.meta.dirname, ".run");
@@ -261,6 +261,20 @@ try {
     console.log(`MAP: ${tiles} tiles shown, real and visible: ${real.real}, notes: ${JSON.stringify(blocked)}`);
     plan.mapTiles = tiles;
     plan.mapRealTiles = real.real;
+    const snap = await loadInSnapshotCsp(page, VIEW);
+    plan.mapSnapshot = snap;
+    if (!(snap.total > 0 && snap.loaded === snap.total)) {
+      console.error(
+        `FAIL: not every tile picture loads under the CSP of the start-up snapshot ${JSON.stringify(snap)}`,
+      );
+      failed++;
+    }
+    if (!(real.sources.length > 0 && real.sources.every((u) => u === "data:image/png;base64,"))) {
+      console.error(
+        `FAIL: a visible tile source is not a data:image/png;base64 address ${JSON.stringify(real.sources)}`,
+      );
+      failed++;
+    }
     if (real.real === 0) {
       console.error("FAIL: the map shows no real tile picture");
       failed++;

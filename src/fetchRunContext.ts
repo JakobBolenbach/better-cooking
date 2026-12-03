@@ -16,7 +16,11 @@ export const stampOf = (d: Date): string => `${todayIso(d)}T${pad(d.getHours())}
 /** A line for a chain that is not fetched. */
 export const skipped = (name: string, why: NonNullable<RunEntry["skipped"]>): RunEntry => ({
   name,
-  outcome: { status: why === "cancelled" ? "partial" : "error", products: [], urls: [] },
+  outcome: {
+    status: why === "cancelled" ? "partial" : why === "nothingToAsk" ? "ok" : "error",
+    products: [],
+    urls: [],
+  },
   offers: 0,
   regular: 0,
   skipped: why,
