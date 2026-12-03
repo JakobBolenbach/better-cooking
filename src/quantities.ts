@@ -314,6 +314,9 @@ export function ingredientName(line: string): string {
   if (start) t = t.slice(start[0].length);
   const unit = UNIT_AFTER.exec(t);
   if (unit) t = afterUnit(t.slice(unit[0].length));
+  // "1 gr. Stück Ingwer": the unit noun after "gr." is a unit as well.
+  const second = unit && GR_UNIT.test(unit.groups!.unit) ? UNIT_AFTER.exec(t) : null;
+  if (second && isCountable(second.groups!.unit)) t = afterUnit(t.slice(second[0].length));
   return t
     .replace(/,(?!\d).*$/, "")
     .replace(/\s+/g, " ")
@@ -334,12 +337,15 @@ export function splitQuantity(line: string): { amount?: number; unit?: string; r
   if (amount === undefined) return { rest: t };
   // "1 gr. Zwiebel" is "groß", not a gram: the piece stays one piece.
   const large = found && GR_UNIT.test(found.groups!.unit) && largeMark(amount, after.slice(found[0].length));
-  const unit = large ? null : found;
+  // After "gr." a unit noun is the real unit ("1 gr. Stück Ingwer" → 1 Stück Ingwer).
+  const next = large ? UNIT_AFTER.exec(after.slice(found.index + found[0].length)) : null;
+  const unit = large ? next : found;
+  const restFrom = large ? found[0].length + (next?.[0].length ?? 0) : found?.[0].length;
   const lead = unit?.groups?.lead;
   return {
     amount,
     unit: unit?.groups?.unit ? canonicalUnit(unit.groups.unit) : undefined,
-    rest: (found ? afterUnit(after.slice(found[0].length)) : after).trim(),
+    rest: (restFrom !== undefined ? afterUnit(after.slice(restFrom)) : after).trim(),
     // The bracket in front of the unit ("1 (14 oz) can ..."), for callers that keep it (container sizes).
     ...(lead?.trim() ? { lead: lead.trim() } : {}),
   };
