@@ -109,6 +109,10 @@ export const DIFFERENT_PARTS = [
     "hunde",
     "katzen",
     "wasser",
+    // A spice of its own, not the one behind it ("Kreuzkümmel" is no Kümmel, "Sternanis" no Anis, "Cayennepfeffer" no Pfeffer).
+    "kreuz",
+    "stern",
+    "cayenne",
   ],
 ];
 
@@ -204,4 +208,6 @@ export const MATCH_SORTS: [string, string[]][] = [
       "thai",
     ],
   ],
+  // "Rosenpaprika" is the ground spice; its aisle word (spices) keeps it from the fresh "Paprika".
+  ["Paprika", ["rosen"]],
 ];
