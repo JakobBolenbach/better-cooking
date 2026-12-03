@@ -177,6 +177,8 @@ export interface PreparedItem {
   unit?: string;
   /** A spice compound was split ("Paprikapulver"): only a product of the aisle "spices" meets it (src/spiceForm.ts). */
   spice?: boolean;
+  /** The forms cut off ("pulver", "flock", "korner"); a title that says the opposite form is rejected. */
+  forms?: string[];
   /** The split heads with the compound as written ("paprika" → "paprikapulver"): a title that writes the compound whole meets it as well. */
   whole?: Record<string, string>;
 }
@@ -221,7 +223,7 @@ export function prepareItem(name: string, unit?: string): PreparedItem {
     numbers: numbersOf(head),
     aisle,
     unit,
-    ...(forms.length ? { spice: true, whole } : {}),
+    ...(forms.length ? { spice: true, whole, forms } : {}),
   };
 }
 

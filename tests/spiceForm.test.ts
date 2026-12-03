@@ -68,3 +68,31 @@ describe("spice compound with a form suffix", () => {
     expect(hit("Zimt", "Zimt gemahlen 40 g")).toBe(true);
   });
 });
+
+describe("form contrast", () => {
+  it.each([
+    ["Pfefferkörner", "Pfeffer schwarz gemahlen 50 g"],
+    ["Pimentkörner", "Piment gemahlen 30 g"],
+    ["Pfefferkörner", "Pfeffer Pulver 50 g"],
+    ["Zimtpulver", "Ceylon Zimt Stangen 20 g"],
+    ["Zimtpulver", "Zimt ganz 20 g"],
+    ["Chiliflocken", "Chili gemahlen 40 g"],
+  ])("%s does not meet %s", (item, title) => expect(hit(item, title)).toBe(false));
+
+  it("still meets the same form", () => {
+    expect(hit("Pfefferkörner", "Pfeffer schwarz ganz 50 g")).toBe(true);
+    expect(hit("Zimtpulver", "Zimt gemahlen 40 g")).toBe(true);
+  });
+});
+
+describe("heads with an ending and heads sold fresh", () => {
+  it.each(["Nelken", "Vanille", "Cayenne", "Zimt", "Piment", "Muskat", "Kümmel", "Anis"])(
+    "%spulver meets the plain spice",
+    (head) => expect(hit(`${head}pulver`, `${head} gemahlen 30 g`)).toBe(true),
+  );
+  it.each([
+    ["Kurkumapulver", "Bio Kurkuma 150 g"],
+    ["Curcumapulver", "Curcuma 100 g"],
+    ["Fenchelpulver", "Fenchel 2 Stück"],
+  ])("%s does not meet %s", (item, title) => expect(hit(item, title)).toBe(false));
+});
