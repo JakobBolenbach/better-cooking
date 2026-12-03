@@ -68,9 +68,9 @@ export function pieceWeight(key: string): number | undefined {
   return best?.grams;
 }
 
-/** The unit of a need: a stalk of an item with a piece weight ("3 Stangen Lauch") is a count of pieces, so no unit; otherwise as read. */
-export function pieceUnit(key: string, unit: string | undefined): string | undefined {
-  return unit !== undefined && STALKS.has(unit.toLowerCase()) && pieceWeight(key) !== undefined ? undefined : unit;
+/** The unit of a need: a stalk ("3 Stangen Lauch", "2 Stangen Rhabarber") is a count of pieces, so no unit; otherwise as read. */
+export function pieceUnit(unit: string | undefined): string | undefined {
+  return unit !== undefined && STALKS.has(unit.toLowerCase()) ? undefined : unit;
 }
 
 /**

@@ -68,8 +68,8 @@ export function shopItemsFromList(text: string): ShopItem[] {
       continue;
     const key = ingredientKey(name) || name.trim().toLowerCase();
     const item: ShopItem = { key, name: name.trim(), ...(amount !== undefined ? { amount } : {}) };
-    // A stalk of leek is a piece of it: the exact price per piece is used before any estimate by weight (as estimatedGrams reads it).
-    const each = pieceUnit(key, unit);
+    // A stalk is a piece: the exact price per piece is used before any estimate by weight (as estimatedGrams reads it).
+    const each = pieceUnit(unit);
     if (amount !== undefined && each) item.unit = each;
     if (packOnly) Object.assign(item, { packOnly: true, ...(container ? { container } : {}) });
     byKey.set(key, [...(byKey.get(key) ?? []), item]);

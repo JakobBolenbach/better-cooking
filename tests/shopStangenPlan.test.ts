@@ -12,3 +12,10 @@ describe("Stangen Lauch in the plan", () => {
     expect(line).toMatchObject({ packs: 3, price: 2.4 });
   });
 });
+
+describe("Stangen of an item without a piece weight in the plan", () => {
+  it("2 Stangen Rhabarber against a per-piece row is 2 pieces, priced", () => {
+    const { line } = plan("- [ ] 2 Stangen Rhabarber\n", "Rhabarber |  | 1.99 | 1 Stück |  |  | 2026-11-20 | manual");
+    expect(line).toMatchObject({ packs: 2, price: 3.98 });
+  });
+});
