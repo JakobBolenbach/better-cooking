@@ -7,6 +7,42 @@ import { inflectionOf, lettersOf, tail } from "./ingredientWords";
 import { isWater, isWaterAdjective } from "./water";
 
 const SEPARATOR = /\s(?:oder|or)\s/iu;
+const AND = /\s+und\s+/u;
+
+/**
+ * Nouns that stand alone beside "und" ("Salz und Pfeffer"). A deliberate list: "und" joins nouns as often as it joins parts of one
+ * name ("Frucht und Nuss Mischung", "Dinkel und Weizen Tortillas"), so only two known nouns make two names.
+ */
+const AND_NOUNS = new Set(
+  [
+    ...[
+      "Salz",
+      "Pfeffer",
+      "Zucker",
+      "Zimt",
+      "Muskat",
+      "Honig",
+      "Mehl",
+      "Butter",
+      "Öl",
+      "Essig",
+      "Knoblauch",
+      "Paprikapulver",
+    ],
+    ...[
+      "Zitrone",
+      "Limette",
+      "Ingwer",
+      "Kurkuma",
+      "Kümmel",
+      "Oregano",
+      "Thymian",
+      "Petersilie",
+      "Schnittlauch",
+      "Margarine",
+    ],
+  ].map((w) => w.toLowerCase()),
+);
 
 /** Heads of German compounds, longest first: what "Schweine-" gets from the word behind "oder" ("Rinderhack" → "hack"). */
 const HEADS = [
@@ -139,6 +175,13 @@ function isWaterSide(side: string): boolean {
   return words.length === 1 && isWaterAdjective(words[0]);
 }
 
+/** "neutrales Öl": no product is called so, what a recipe means by it is sunflower or rapeseed oil. */
+const NEUTRAL_OIL = /^neutral(?:e|er|es|en|em)?\s+(?:öl|oil)$/iu;
+
+/** The names a name stands for: "neutrales Öl" is "Sonnenblumenöl" and "Rapsöl"; any other name is its own. */
+export const neutralOilNames = (name: string): string[] =>
+  NEUTRAL_OIL.test(name.trim()) ? ["Sonnenblumenöl", "Rapsöl"] : [name];
+
 /** The compound head the word ends in ("Rinderhack" → "hack"), if it is a known one with something in front of it. */
 const headOf = (word: string): string | undefined => {
   const lower = word.toLowerCase();
@@ -159,7 +202,28 @@ export function splitOr(text: string): string[] {
   return dry.length ? dry : names;
 }
 
+/**
+ * "Salz und Pfeffer" → "Salz", "Pfeffer": cut at "und" only where each side is a known noun of its own, the right one with at most
+ * adjectives in front of it ("Salz und schwarzer Pfeffer"). Anything else ("Bio und normale Eier", "Frucht und Nuss Mischung") is
+ * left as it is.
+ */
+function splitAnd(text: string): string[] | undefined {
+  const parts = text.split(AND).map((p) => p.trim());
+  if (parts.length !== 2 || !parts[0] || !parts[1]) return undefined;
+  const [left, right] = parts.map(wordsOf);
+  const last = right[right.length - 1]?.toLowerCase() ?? "";
+  const isName = left.length === 1 && AND_NOUNS.has(left[0].toLowerCase()) && /^\p{Lu}/u.test(left[0]);
+  const rightOk =
+    right.length > 0 &&
+    AND_NOUNS.has(last) &&
+    /^\p{Lu}/u.test(right[right.length - 1]) &&
+    right.slice(0, -1).every(isAdjective);
+  return isName && rightOk ? parts : undefined;
+}
+
 function splitRaw(text: string): string[] {
+  const andNames = splitAnd(text);
+  if (andNames) return andNames;
   const parts = text
     .split(SEPARATOR)
     .map((p) => p.trim())

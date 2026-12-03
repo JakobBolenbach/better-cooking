@@ -6,6 +6,8 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ### Fixed
 
+- **Shopping: "Salz und Pfeffer" and "neutrales Öl" are recognized (#352, Refs #342).** "und" between two known nouns ("Salz und schwarzer Pfeffer", "Zucker und Zimt") gives two buy names (the second is tried when the first has no price); "Frucht und Nuss Mischung" and "Bio oder normale Eier" stay one name. "neutrales Öl" is bought as sunflower oil, then rapeseed oil.
+
 - **Map tiles no longer log a Content-Security-Policy violation, and Obsidian's start-up snapshot can show them (#238).** The tiles were `blob:` pictures; Obsidian copies the visible page into a start-up snapshot with the policy `img-src app: data:`, which blocks them. They are now `data:` pictures of at most 256 KB each. The e2e run fails on such a violation and on a map without a real tile.
 - **Shopping: "Walnusskerne ersatzweise Haselnusskerne" without a comma (#238).** "ersatzweise", "alternativ" and "wahlweise" in the middle of a line start the alternative as they do after a comma: Walnusskerne are bought, Haselnusskerne are the alternative.
 - **The map fits its view again when its size changes (#238).** Rotating the phone or opening a split pane refits the first view as long as you have not moved or zoomed the map.

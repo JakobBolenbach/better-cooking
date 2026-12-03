@@ -6,7 +6,7 @@
 // - An alternative ("..., ersatzweise normale Walnusskerne", "Butter oder Margarine") is another name to try, after the main one.
 // Pure, tested in tests/buyName.test.ts. Used by prepareItem (src/productMatch.ts), wantedOf (src/fetchPlan.ts) and the chains' searches.
 import { ingredientKeyUncached, plainName } from "./ingredientKey";
-import { splitOr } from "./buyOr";
+import { neutralOilNames, splitOr } from "./buyOr";
 import { alternativesOf, withoutMarker } from "./ingredientTail";
 import {
   ADVERB_WORDS,
@@ -107,7 +107,10 @@ function mainText(name: string): string {
 export function buyNames(name: string, fromRecipe = true): string[] {
   // plainName drops temperature words ("kaltes oder lauwarmes Wasser" → "oder Wasser"): a separator left at an edge goes with them.
   const edge = (t: string): string => t.replace(/^(?:oder|or)\s+|\s+(?:oder|or)$/iu, "");
-  const written = [mainText(name), ...alternativesOf(name).map(withoutMarker)].map(edge).flatMap(splitOr);
+  const written = [mainText(name), ...alternativesOf(name).map(withoutMarker)]
+    .map(edge)
+    .flatMap(splitOr)
+    .flatMap(neutralOilNames);
   const out: string[] = [];
   let sawText = false;
   for (const raw of written) {
