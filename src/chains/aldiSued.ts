@@ -1,10 +1,11 @@
 // Aldi Süd, the offers (issue #238, ADR 0012 "Aldi Süd"): the digital flyer at https://prospekt.aldi-sued.de/ . The address redirects to the
 // current week's flyer (`/kw49-26-op-mp/`); its page holds the `cacheToken` and the days of validity, `spreads.json` the page ranges, and
-// `page/<range>/hotspots_data.json` the products (the retailer's llms.txt names these files as the source for structured offers; the main
-// site www.aldi-sued.de refuses automated requests and is never asked). One flyer for all of Aldi Süd, so the chain has no market. About 20
-// requests and 1.5 MB for this week, as many again for next week's preview. Prices of a store can differ; the page says so, and the offers carry
-// the fetch date. Regular prices: none (the site shows none); the flyer's "price before the offer" is an `earlier` row. Facts only: no
-// descriptions, images or addresses. Parsers: aldiSuedData.ts, aldiSuedRows.ts. Tests: tests/chains/aldiSued.test.ts.
+// `page/<range>/hotspots_data.json` the products (the retailer's llms.txt names these files as the source for structured offers). One flyer
+// for all of Aldi Süd, so the chain has no market. About 20 requests and 1.5 MB for this week, as many again for next week's preview.
+// Prices of a store can differ; the page says so, and the offers carry the fetch date. The flyer's "price before the offer" is an `earlier`
+// row. Regular prices come from the product pages of www.aldi-sued.de, only for items of the list (aldiSuedRegular.ts, ADR 0012 addendum of
+// 03.12.2026); the offers never ask that host. Facts only: no descriptions, images or addresses. Parsers: aldiSuedData.ts, aldiSuedRows.ts.
+// Tests: tests/chains/aldiSued.test.ts.
 
 import { failedOutcome, implausibleShare } from "../fetchStatus";
 import type { ChainOutcome, ChainSource, FetchedProduct, Get } from "./types";
@@ -19,8 +20,10 @@ import {
   parseSpreadRanges,
   ROOT_URL,
   spreadsUrl,
+  WWW_HOST,
   type FlyerPage,
 } from "./aldiSuedData";
+import { fetchAldiSuedRegular } from "./aldiSuedRegular";
 import { parseHotspots } from "./aldiSuedRows";
 
 const outsideNote = (n: number): string =>
@@ -237,7 +240,8 @@ export const aldiSued: ChainSource = {
   id: "aldi-sued",
   name: "Aldi Süd",
   parser: "aldi-sued@1",
-  hosts: [HOST],
+  hosts: [HOST, WWW_HOST],
   needsMarket: false,
   fetchOffers: (_market, get, today) => fetchAldiSuedOffers(get, today),
+  fetchRegular: (_market, wanted, get, today) => fetchAldiSuedRegular(wanted, get, today),
 };
