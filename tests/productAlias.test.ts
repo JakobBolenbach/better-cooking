@@ -16,6 +16,8 @@ describe("aliases: the same product under another name", () => {
     ["Hähnchenbrustfleisch", "Hähnchenbrustfilet 400 g"],
     ["Olivenöl extra vergine", "Natives Olivenöl extra 0,5 l"],
     ["Fior di Latte", "Mozzarella 125 g"],
+    ["Fior di Latte", "Mini Mozzarella Kugeln light 150 g"],
+    ["Fior di Latte", "Mozzarella Fior di Latte laktosefrei 125 g"],
   ];
   it.each(MATCH)("%s meets %s", (item, title) => expect(hit(item, title)).toBe(true));
 
@@ -38,6 +40,14 @@ describe("aliases: the same product under another name", () => {
     ["Backkakao", "Trink Kakaopulver 400 g"],
     ["Backkakao", "Kakaopulver leicht löslich 400 g"],
     ["Semmelbrösel", "Panko Paniermehl 200 g"],
+    ["Fior di Latte", "Reibekäse Mozzarella 200 g"],
+    ["Fior di Latte", "Mozzarella Pizzakäse 200 g"],
+    ["Fior di Latte", "Mozzarella geraspelt 200 g"],
+    ["Fior di Latte", "Mozzarella Scheiben 150 g"],
+    ["Fior di Latte", "Mozzarella am Block 1 kg"],
+    ["Fior di Latte", "Mozzarella Stange 1 kg"],
+    ["Fior di Latte", "Mozzarella gewürfelt 200 g"],
+    ["Backkakao", "Kakaopulver für Trinkschokolade 400 g"],
     ["Geflügelfond", "Fischfond 400 ml"],
     ["Olivenöl extra vergine", "Sonnenblumenöl extra"],
     ["Olivenöl extra vergine", "Olivenöl mild"],

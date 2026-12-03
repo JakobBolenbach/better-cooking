@@ -179,6 +179,8 @@ export interface PreparedItem {
   variants?: PreparedItem[];
   /** Words of a product title that rule it out for this alias variant (src/productAlias.ts). */
   veto?: string[];
+  /** When set, the only free words a product title may carry beside the alias words (src/productAlias.ts). */
+  only?: string[];
 }
 
 /**
@@ -216,6 +218,7 @@ export function prepareItem(name: string, unit?: string): PreparedItem {
     words: v.words,
     kinds: new Set([...kinds, ...v.exact]),
     veto: v.veto,
+    only: v.only,
   }));
   return variants.length ? { ...item, variants } : item;
 }
@@ -288,12 +291,20 @@ export function scoreProduct(item: PreparedItem, p: PreparedProduct): number | n
   }, own);
 }
 
+/** A title word that is a veto word of the alias, or begins with one (a stem of 4 letters or more): another product. */
+function vetoed(item: PreparedItem, p: PreparedProduct): boolean {
+  const veto = item.veto;
+  if (!veto?.length) return false;
+  const hit = (k: string): boolean => veto.some((v) => k === v || (v.length >= 4 && k.startsWith(v)));
+  return p.words.some((w) => hit(w.key) || hit(canon(w.raw)));
+}
+
 function scoreWords(item: PreparedItem, p: PreparedProduct): number | null {
   if (!item.words.length || rejected(item, p)) return null;
-  if (item.veto?.length && p.words.some((w) => item.veto?.includes(w.key) || item.veto?.includes(canon(w.raw))))
-    return null;
+  if (vetoed(item, p)) return null;
   const used = new Set<number>();
   const cost = wordCost(item, p, used);
+  if (cost !== null && item.only && p.words.some((w, i) => !used.has(i) && !item.only?.includes(w.key))) return null;
   if (cost === null || rejectedBeginning(item, p, used) || !aisleFits(item, p)) return null;
   const bonus = optionalBonus(item.optional, p.words, used, OPTIONAL_BONUS);
   const score = 100 - cost - (p.words.length - used.size) * EXTRA_COST + fitBonus(item, p) + bonus;
