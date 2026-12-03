@@ -5,73 +5,9 @@ import { ingredientKeyUncached } from "./ingredientKey";
 import { KIND_WORDS } from "./productMatchWords";
 import { inflectionOf, lettersOf, tail } from "./ingredientWords";
 import { isWater, isWaterAdjective } from "./water";
+import { completeStem, HEADS } from "./stemHeads";
 
 const SEPARATOR = /\s(?:oder|or)\s/iu;
-
-/** Heads of German compounds, longest first: what "Schweine-" gets from the word behind "oder" ("Rinderhack" → "hack"). */
-const HEADS = [
-  ...[
-    "hackfleisch",
-    "bouillon",
-    "wasser",
-    "schinken",
-    "schnitzel",
-    "joghurt",
-    "paprika",
-    "brühe",
-    "nudeln",
-    "zucker",
-    "butter",
-    "fleisch",
-  ],
-  ...[
-    "wurst",
-    "käse",
-    "salat",
-    "soße",
-    "sauce",
-    "essig",
-    "saft",
-    "milch",
-    "sahne",
-    "creme",
-    "quark",
-    "brot",
-    "reis",
-    "kerne",
-  ],
-  ...[
-    "nüsse",
-    "pilze",
-    "zwiebeln",
-    "mehl",
-    "hack",
-    "fond",
-    "öl",
-    "wein",
-    "bier",
-    "salz",
-    "senf",
-    "honig",
-    "sirup",
-    "pulver",
-  ],
-  ...[
-    "paste",
-    "mus",
-    "gurken",
-    "bohnen",
-    "linsen",
-    "erbsen",
-    "filet",
-    "brust",
-    "speck",
-    "flocken",
-    "schoten",
-    "kohl",
-    "tee",
-  ],
-].sort((a, b) => b.length - a.length);
 
 /** Adjectives that stand in front of a noun without being one ("rote", "frische", "große"); the kind words of the matcher and a few more. */
 const ADJECTIVES = new Set(
@@ -165,12 +101,6 @@ export function neutralOilNames(name: string): string[] {
   return NEUTRAL_BY_NATURE.test(oil) ? [oil] : [name];
 }
 
-/** The compound head the word ends in ("Rinderhack" → "hack"), if it is a known one with something in front of it. */
-const headOf = (word: string): string | undefined => {
-  const lower = word.toLowerCase();
-  return HEADS.find((h) => lower.endsWith(h) && lower.length > h.length + 1);
-};
-
 /**
  * The names a text offers at "oder"/"or", each a name of its own. A side without a noun gets the one of the side behind it: "rote oder
  * gelbe Paprika" → "rote Paprika", "gelbe Paprika"; "Weizen- oder Dinkelmehl" → "Weizenmehl", "Dinkelmehl". A hyphen part whose head
@@ -209,8 +139,8 @@ function splitRaw(text: string): string[] {
       continue;
     }
     if (hyphen) {
-      const head = headOf(noun);
-      if (head) out.unshift(`${left.slice(0, -1)}${head}`);
+      const completed = completeStem(left.slice(0, -1), noun, true);
+      if (completed) out.unshift(completed);
       continue;
     }
     // "kaltes oder lauwarmes Wasser": the adjective of a water gets the noun of the side behind it, whatever the adjective is.
