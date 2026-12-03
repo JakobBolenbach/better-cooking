@@ -4,6 +4,7 @@
 // It touches nothing outside dev/e2e/.run.
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
+import http from "node:http";
 import path from "node:path";
 import { chromium } from "playwright-core";
 import { ensureObsidian, setupVault, startObsidian } from "./obsidian.mjs";
@@ -88,6 +89,17 @@ try {
       return { status: r.status, text, headers, bytes: r.arrayBuffer?.byteLength ?? 0 };
     };
   }, ID);
+  // The User-Agent that Obsidian's `requestUrl` (the plugin's transport) really sends: a local echo server answers with what it received.
+  let sentAgent = null;
+  const echo = http.createServer((req, res) => {
+    sentAgent = req.headers["user-agent"] ?? null;
+    res.end("ok");
+  });
+  await new Promise((resolve) => echo.listen(0, "127.0.0.1", resolve));
+  const echoUrl = `http://127.0.0.1:${echo.address().port}/`;
+  await page.evaluate((u) => requestUrl({ url: u, method: "GET", throw: false }), echoUrl);
+  echo.close();
+  console.log("USER-AGENT SENT BY requestUrl:", sentAgent);
   await page.evaluate((id) => app.plugins.plugins[id].open({ page: "stores" }), ID);
   await page.waitForSelector(VIEW, { state: "visible" });
   await page.waitForTimeout(1500);
@@ -154,7 +166,7 @@ try {
   await shot("4-plan");
   fs.writeFileSync(
     path.join(out, "result.json"),
-    JSON.stringify({ summary, stats, requests: asked.length, errors }, null, 2),
+    JSON.stringify({ summary, stats, requests: asked.length, userAgent: sentAgent, errors }, null, 2),
   );
   const bad = errors.filter((e) => !/favicon|DevTools/.test(e));
   failed += bad.length;

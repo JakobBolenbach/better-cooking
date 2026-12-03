@@ -4,7 +4,7 @@
 // for all of Aldi Süd, so the chain has no market. About 20 requests and 1.5 MB for this week, as many again for next week's preview.
 // Prices of a store can differ; the page says so, and the offers carry the fetch date. The flyer's "price before the offer" is an `earlier`
 // row. Regular prices come from the product pages of www.aldi-sued.de, only for items of the list (aldiSuedRegular.ts, ADR 0012 addendum of
-// 03.12.2026); the offers never ask that host. Facts only: no descriptions, images or addresses. Parsers: aldiSuedData.ts, aldiSuedRows.ts.
+// 03.12.2026); the offers never ask that host, and a refusal of that host voids only the regular part (`regularApart`). Facts only: no descriptions, images or addresses. Parsers: aldiSuedData.ts, aldiSuedRows.ts.
 // Tests: tests/chains/aldiSued.test.ts.
 
 import { failedOutcome, implausibleShare } from "../fetchStatus";
