@@ -121,7 +121,8 @@ export function wantedOf(items: readonly ShopItem[]): WantedItem[] {
     // Items of the list: water that is still on it was written by the shopper and is bought.
     const [name, ...alt] = buyNames(it.name, false);
     if (!name) continue;
-    const container = it.container ?? containerOf(it.name);
+    // A packet of yeast travels as the container hint, so the key and the matching tell the dry bag from the fresh cube.
+    const container = it.container ?? containerOf(it.name) ?? it.packet;
     const key = buyKey([name, ...alt], container, it.key);
     if (!key || seen.has(key)) continue;
     seen.add(key);

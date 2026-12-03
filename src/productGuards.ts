@@ -11,6 +11,9 @@ import {
   PROCESSED_PREFIXES,
   PROCESSED_WORDS,
 } from "./productMatchWords";
+import { parseAmount } from "./shopAmount";
+import { foldName } from "./shopPrices";
+import { isPacketUnit } from "./unitConversion";
 import type { PreparedItem, PreparedProduct } from "./productMatch";
 import { formClashes, spiceClashes } from "./spiceForm";
 
@@ -83,6 +86,23 @@ export function rejectedBeginning(item: PreparedItem, p: PreparedProduct, used: 
     );
   });
 }
+
+/** The cube of fresh yeast: 42 g, or a few of them in a pack (the amount column or the size in the title). */
+const isCubeSize = (amount?: string): boolean => {
+  const a = amount ? parseAmount(amount) : null;
+  return !!a && !a.loose && a.unit === "g" && a.size >= 42 && Number.isInteger(a.size / 42);
+};
+
+/**
+ * "1 Päckchen Hefe" is the bag of dry yeast (7 g, see src/unitConversion.ts), the aisle guard does not tell the two yeasts apart: a
+ * title that names the fresh cube ("Frischbackhefe", "Würfelhefe", "Hefewürfel", "Frische Hefe", "Hefe frisch") is no match for it. The
+ * whole folded title is read, as the marketing word "frisch" is no word of `p.words`. A cube size (42 g, or a multiple, in the amount
+ * column or the title: "Hefe", amount "42 g"; "Hefe 2x42g") counts as fresh too.
+ */
+export const freshYeastForPacket = (item: PreparedItem, p: PreparedProduct): boolean =>
+  item.words.includes("hef") &&
+  isPacketUnit(item.unit) &&
+  (/(?:^|\s)frisch|wurfel/u.test(foldName(p.title)) || isCubeSize(p.amount));
 
 /**
  * The aisle guard: the title's whole aisle is the item's, or one of them is "other". A foreign aisle of the title passes only when it

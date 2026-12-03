@@ -40,7 +40,16 @@ import {
   SHORT_SORTS,
   SIZE_WORDS,
 } from "./productMatchWords";
-import { aisleFits, canon, rejected, rejectedBeginning, DIFFERENT, isNonFood, STEMS } from "./productGuards";
+import {
+  aisleFits,
+  canon,
+  freshYeastForPacket,
+  rejected,
+  rejectedBeginning,
+  DIFFERENT,
+  isNonFood,
+  STEMS,
+} from "./productGuards";
 import { countUnit, parseAmount } from "./shopAmount";
 import { foldName } from "./shopPrices";
 
@@ -323,7 +332,7 @@ function vetoed(item: PreparedItem, p: PreparedProduct): boolean {
 }
 
 function scoreWords(item: PreparedItem, p: PreparedProduct): number | null {
-  if (!item.words.length || rejected(item, p)) return null;
+  if (!item.words.length || rejected(item, p) || freshYeastForPacket(item, p)) return null;
   if (vetoed(item, p)) return null;
   const used = new Set<number>();
   const cost = wordCost(item, p, used);

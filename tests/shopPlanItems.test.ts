@@ -202,6 +202,12 @@ describe("one item per ingredient and kind of amount", () => {
     expect(one("- [ ] 1 Würfel Hefe\n- [ ] 1 TL Hefe\n")).toEqual(["47g"]);
   });
 
+  it("marks a packet of yeast as the dry bag and keeps it apart from the fresh cube", () => {
+    const out = shopItemsFromList("- [ ] 1 Päckchen Hefe\n- [ ] 1 Würfel Hefe\n- [ ] 1 Päckchen frische Hefe\n");
+    expect(out.filter((i) => i.packet).map((i) => `${i.amount}${i.unit}|${i.packet}`)).toEqual(["7g|Päckchen"]);
+    expect(out.filter((i) => !i.packet).map((i) => i.name)).toEqual(["Hefe", "frische Hefe"]);
+  });
+
   it("keeps a unit without a size for the ingredient as a need of its own, never dropped", () => {
     expect(names("- [ ] 2 Scheiben Zitrone\n- [ ] 50 g Zitrone\n")).toEqual(["Zitrone|2|Scheiben", "Zitrone|50|g"]);
   });
