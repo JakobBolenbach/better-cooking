@@ -2,7 +2,7 @@
 // The examples are written for this file: other foods, units and amounts, notes at the front, in brackets and after commas.
 import { describe, expect, it } from "vitest";
 import { buyNames, onlyWater } from "../src/buyName";
-import { kindsOf, plainName } from "../src/ingredientKey";
+import { kindsOf, plainName, sameIngredient } from "../src/ingredientKey";
 import { isNoteClause, isRejection, sourceProduct, withoutNotes, withoutPlaceNote } from "../src/ingredientNotes";
 import { prepareItem, prepareProduct, scoreProduct } from "../src/productMatch";
 import { itemFromLine, itemLine, merge, readItemLine } from "../src/shopping";
@@ -106,6 +106,23 @@ describe("a clause that rejects a kind", () => {
     expect(meetsAny(b, "Pilze TK")).toBe(false);
     expect(meetsAny(b, "Pilze Dose")).toBe(false);
     expect(meetsAny(b, "Pilze")).toBe(false);
+  });
+  it("is its own identity with and without 'oder', so no merge drops the rejection", () => {
+    const plain = itemFromLine("500 g Brokkoli", "a");
+    for (const text of [
+      "Brokkoli, keine TK oder Dosenware",
+      "Brokkoli (TK oder Dose nicht verwenden)",
+      "Brokkoli, TK oder Dosenware ist nicht geeignet",
+      "Brokkoli, keine TK",
+      "Brokkoli, TK nicht verwenden",
+    ]) {
+      expect(sameIngredient("Brokkoli", text)).toBe(false);
+      expect(merge(plain, itemFromLine(`1 kg ${text}`, "b"))).toBeUndefined();
+    }
+    const rejecting = itemFromLine("1 kg Brokkoli, keine TK oder Dosenware", "b");
+    expect(merge(rejecting, itemFromLine("2 kg Brokkoli, keine TK oder Dosenware", "c"))?.name).toBe(
+      "Brokkoli, keine TK oder Dosenware",
+    );
   });
   it("keeps 'nicht gesalzen' and 'ohne Haut' as kinds of the name", () => {
     expect(buyNames(name("250 g Butter, nicht gesalzen"))).toEqual(["Butter nicht gesalzen"]);

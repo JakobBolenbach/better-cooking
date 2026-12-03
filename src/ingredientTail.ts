@@ -10,7 +10,14 @@ import {
   normalize,
 } from "./ingredientWords";
 import { closerForm } from "./compoundSorts";
-import { SOURCE_MARKER, carriesKind, keptKindsOf, withoutNotes, withoutPlaceNote } from "./ingredientNotes";
+import {
+  SOURCE_MARKER,
+  carriesKind,
+  isRejection,
+  keptKindsOf,
+  withoutNotes,
+  withoutPlaceNote,
+} from "./ingredientNotes";
 
 const markerWords = (list: string[]) =>
   `(?:${list.map((w) => w.replace(/[.]/g, "\\.").replace(/ /g, "\\s*")).join("|")})(?=[\\s,:;]|$)`;
@@ -131,7 +138,8 @@ const alternativePieces = (part: string): string[] =>
 function kindOf(part: string): "or" | "example" | "alternative" | undefined {
   if (ALTERNATIVE.test(part)) return "alternative";
   if (EXAMPLE.test(part)) return "example";
-  return OR.test(part) ? "or" : undefined;
+  // A clause that rejects a kind ("keine TK oder Dosenware") is no alternative: its words stay, so the name is its own identity.
+  return OR.test(part) && !isRejection(part) ? "or" : undefined;
 }
 
 /** The alternatives a text offers ("..., ersatzweise normale Walnusskerne", "(wahlweise Pinienkerne)"), as written with their marker. */
