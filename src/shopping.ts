@@ -9,7 +9,9 @@ import { baseUnit as base, unitFor } from "./units";
 import { isEquipment } from "./cooking";
 import { indentOf } from "./hanging";
 import { onlyWater } from "./buyName";
+import { stickName } from "./stickForms";
 import { isWater } from "./water";
+import { isEquipmentName } from "./equipmentLine";
 import { isContainer, sameSize, sizeOf, splitWithSize } from "./containerSize";
 import { kindsOf, nameRank, pluralName, plainName, sameIngredient } from "./ingredientKey";
 import { alternativesOf, withoutAlternatives } from "./ingredientTail";
@@ -56,8 +58,8 @@ export function itemsFromRecipe(
     g.ingredients.forEach((line, zi) => {
       if (skip.includes(`${gi}-${zi}`)) return;
       const item = itemFromLine(line, title, factor);
-      // Water comes from the tap: never on the list.
-      if (!isWater(item.name) && !onlyWater(item.name)) out.push(item);
+      // Water comes from the tap and a mould or a mortar is kitchen equipment: never on the list.
+      if (!isWater(item.name) && !onlyWater(item.name) && !isEquipmentName(item.name)) out.push(item);
     });
   });
   return out;
@@ -87,6 +89,12 @@ export function itemFromLine(line: string, recipe: string | undefined, factor = 
   if (alternatives.length) name += ` (${alternatives.join("; ")})`;
   if (q.size) name += ` (${q.size})`;
   let unit = q.amount !== undefined ? q.unit : undefined;
+  // "1 Stange Zimt" is a cinnamon stick: the stick form stays in the name, the sticks are the pieces.
+  const stick = stickName(unit, base, q.amount);
+  if (stick) {
+    unit = undefined;
+    name = kinds ? `${stick}, ${kinds}` : stick;
+  }
   const compound = q.amount !== undefined && !unit && !kinds ? COMPOUND_UNIT.exec(name) : null;
   if (compound) {
     const [, noun, word] = compound;

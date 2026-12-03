@@ -33,6 +33,9 @@ const PIECE_UNIT = new RegExp(`^(?:${PIECE_WORD})$`, "iu");
 /** The unit of pieces is no unit ("Stück", "pcs"): counts have none. */
 export const countUnit = (unit?: string): string | undefined =>
   unit && PIECE_UNIT.test(unit.trim()) ? undefined : unit;
+const STALK = /^stangen?$/i;
+/** "Stange"/"Stangen" as written in a need or in the Amount column (the same spelling on both sides). */
+export const isStalk = (unit?: string): boolean => unit !== undefined && STALK.test(unit.trim());
 const PACK = /^(\d[\d.,]*)\s*([\p{L}.]*)$/u;
 
 /** Reads the Amount column: "per kg", "/kg", "je l", "per 100 g" (loose goods), "500 g", "1.000 g", "6" (a pack). Null when it cannot be read or is zero. */
@@ -51,7 +54,9 @@ export function parseAmount(text: string): (Pick<PackPrice, "size" | "unit" | "l
 
 /** Needed amount divided by pack content in the same base unit; null when the units do not fit or a number is invalid. */
 function contentRatio(pack: Pick<PackPrice, "size" | "unit">, need: Need): number | null {
-  const [packBase, packFactor] = baseUnit(countUnit(pack.unit));
+  // A need in pieces that has a piece weight lost its "Stange" (pieceUnit); a row "1 Stange" is a pack of those pieces then.
+  const packUnit = need.unit === undefined && isStalk(pack.unit) ? undefined : pack.unit;
+  const [packBase, packFactor] = baseUnit(countUnit(packUnit));
   const [needBase, needFactor] = baseUnit(countUnit(need.unit));
   const content = pack.size * packFactor;
   const wanted = need.amount * needFactor;
