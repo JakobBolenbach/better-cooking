@@ -4,7 +4,7 @@
 // is not touched. The shelf words of an alias must be met by an equal title word (no compound: "Büffelmozzarella", "Trinkkakaopulver").
 // A free word beside them is not asked for its place, so every alias has its own veto words: a title with one of them as a word
 // is another product ("Mozzarella di Bufala", "Instant Kakaopulver", "Panko Paniermehl"). A veto word also stops a compound that
-// begins with it ("Pizzakäse", "Trinkschokolade"). An alias with `only` is stricter: any other free word rules the title out. Pure, tested in tests/productAlias.test.ts.
+// begins with it ("Pizzakäse", "Trinkschokolade"). An alias with `only` is stricter: any other free word rules the title out. Veto and `only` hold for the item's own reading too (a title with "Fior di Latte" and "gerieben"). Pure, tested in tests/productAlias.test.ts.
 
 import { canon } from "./productGuards";
 
@@ -12,7 +12,12 @@ import { canon } from "./productGuards";
 const ALIASES: readonly { from: string; to: readonly string[]; not?: string; only?: string }[] = [
   { from: "parmesan", to: ["parmigiano reggiano"] },
   { from: "trockenhefe", to: ["trockenbackhefe"] },
-  { from: "backkakao", to: ["kakaopulver"], not: "instant trink loslich getrank drink schoko" },
+  {
+    from: "backkakao",
+    to: ["kakaopulver"],
+    not: "instant trink loslich getrank drink schoko zucker gezuckert",
+    only: "backkakao kakaopulver kakao pulver stark schwach entolt",
+  },
   { from: "semmelbrosel", to: ["paniermehl"], not: "panko" },
   { from: "hahnchenbrustfleisch", to: ["hahnchenbrust", "hahnchenbrustfilet"] },
   { from: "extra vergine", to: ["nativ extra"] },
@@ -20,7 +25,7 @@ const ALIASES: readonly { from: string; to: readonly string[]; not?: string; onl
     from: "fior di latte",
     to: ["mozzarella"],
     not: "bufala buffel gerieben geraspelt raspel reibe pizza scheibe block stange stick",
-    only: "mini kugel kugeln light laktosefrei bio frisch klassisch italienisch fior di latte",
+    only: "mini kugel kugeln klassisch italienisch fior di latte mozzarella",
   },
 ];
 

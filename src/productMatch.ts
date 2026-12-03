@@ -283,8 +283,11 @@ function fitBonus(item: PreparedItem, p: PreparedProduct): number {
 
 /** The score of a product for an item, or null when it is no match. */
 export function scoreProduct(item: PreparedItem, p: PreparedProduct): number | null {
-  const own = scoreWords(item, p);
-  if (!item.variants) return own;
+  if (!item.variants) return scoreWords(item, p);
+  // The item's own reading follows the veto words and the allowlist of its alias too: a title with the recipe name itself
+  // and a word of another product ("Fior di Latte gerieben") is no match either.
+  const { veto, only } = item.variants[0];
+  const own = scoreWords({ ...item, veto, only }, p);
   return item.variants.reduce<number | null>((best, v) => {
     const s = scoreWords(v, p);
     return s !== null && (best === null || s > best) ? s : best;
