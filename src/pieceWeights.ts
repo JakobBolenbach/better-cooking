@@ -4,6 +4,7 @@
 // pieces. Pure, no Obsidian. Tested in tests/pieceWeights.test.ts.
 
 import { ingredientKey } from "./ingredientKey";
+import { isProcessed } from "./processedWords";
 import { countUnit } from "./shopAmount";
 
 /** Grams of one medium piece, rounded up; every name in German and English (ingredientKey folds plural and spelling). */
@@ -45,37 +46,9 @@ const WEIGHTS: [string[], number][] = [
 ];
 /** Units that are a part of one thing, not a count of pieces: a clove of garlic. */
 const CLOVES = new Set(["zehe", "zehen", "clove", "cloves"]);
+/** The unit "Stange" in front of a vegetable counts pieces. */
+const STALKS = new Set(["stange", "stangen"]);
 const GARLIC = ingredientKey("Knoblauch");
-
-/** Processed goods weigh nothing like the fresh piece ("getrocknete Tomaten", "geröstete Paprika"): a word with one of these stems blocks the match. */
-const PROCESSED = [
-  "getrocknet",
-  "eingelegt",
-  "geröstet",
-  "gegrillt",
-  "kandiert",
-  "gekocht",
-  "geräuchert",
-  "püriert",
-  "passiert",
-  "tiefgekühlt",
-  "gefroren",
-  "mariniert",
-  "gefüllt",
-  "konserviert",
-  "dried",
-  "pickled",
-  "roasted",
-  "grilled",
-  "candied",
-  "smoked",
-  "frozen",
-  "cooked",
-  "canned",
-  "stuffed",
-  "marinated",
-].map((w) => ingredientKey(w));
-const isProcessed = (word: string): boolean => PROCESSED.some((p) => word.includes(p));
 
 const words = (key: string): string[] => key.split(" ").filter(Boolean);
 const TABLE = WEIGHTS.flatMap(([names, grams]) => names.map((n) => ({ words: words(ingredientKey(n)), grams })));
@@ -108,6 +81,11 @@ export function estimatedGrams(item: {
   if (item.amount === undefined || !(item.amount > 0) || item.packOnly) return undefined;
   const unit = countUnit(item.unit);
   if (unit !== undefined) {
+    // A stalk of leek or celery is one piece of it ("1 Stange Lauch"); a cinnamon stick has no weight in the table.
+    if (STALKS.has(unit.toLowerCase())) {
+      const each = pieceWeight(item.key);
+      return each === undefined ? undefined : item.amount * each;
+    }
     return CLOVES.has(unit.toLowerCase()) && item.key === GARLIC ? item.amount * 5 : undefined;
   }
   const each = pieceWeight(item.key);

@@ -51,7 +51,10 @@ export function readNumber(s: string, unit?: string): number | undefined {
 }
 
 /** Weight and volume are rounded, spoons and pieces shown as fractions (lengths are rounded too). */
-const METRIC = new RegExp(`^(${[...Object.keys(METRIC_BASE), "cm"].join("|")})$`, "i");
+const METRIC = new RegExp(
+  `^(${[...Object.keys(METRIC_BASE), "cm"].map((u) => u.replace(".", "\\.")).join("|")})$`,
+  "i",
+);
 
 const decimal = (n: number, lang: Lang) => String(n).replace(".", decimalSeparator(lang));
 

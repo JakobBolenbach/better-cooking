@@ -2,7 +2,9 @@
 import { describe, expect, it } from "vitest";
 import { ingredientKey } from "../src/ingredientKey";
 import { pieceWeight } from "../src/pieceWeights";
-import { ingredientName, splitQuantity } from "../src/quantities";
+import { estimatedGrams } from "../src/pieceWeights";
+import { baseUnit } from "../src/units";
+import { ingredientName, scaleLine, splitQuantity, readNumber, formatQuantity } from "../src/quantities";
 import { itemFromLine, itemsFromRecipe } from "../src/shopping";
 import { isEquipmentName } from "../src/equipmentLine";
 
@@ -96,5 +98,55 @@ describe("piece weights", () => {
     expect(pieceWeight(ingredientKey("rote Spitzpaprika"))).toBe(160);
     expect(pieceWeight(ingredientKey("Walnusskerne"))).toBe(5);
     expect(pieceWeight(ingredientKey("Paprika"))).toBe(160);
+  });
+});
+
+describe("gr with a thousands group", () => {
+  it("reads 1.000 gr as 1000 g", () => {
+    expect(readNumber("1.000", "gr")).toBe(1000);
+    expect(splitQuantity("1.000 gr Mehl")).toMatchObject({ amount: 1000, unit: "g", rest: "Mehl" });
+    expect(splitQuantity("1.500 gr. Kartoffeln")).toMatchObject({ amount: 1500, unit: "g" });
+  });
+  it("scales and shows it like g", () => {
+    const text = (f: number) =>
+      scaleLine("1.000 gr Mehl", f, "de")
+        .map((p) => (typeof p === "string" ? p : p.text))
+        .join("");
+    expect(text(1)).toBe("1.000 gr Mehl");
+    expect(text(2)).toBe("2000 gr Mehl");
+  });
+  it("rounds and adds up like g", () => {
+    expect(formatQuantity(41.6667, "gr", "de")).toBe(formatQuantity(41.6667, "g", "de"));
+    expect(baseUnit("gr")).toEqual(["g", 1]);
+    expect(baseUnit("gr.")).toEqual(["g", 1]);
+  });
+});
+
+describe("gr is no large mark for a mass", () => {
+  it.each([
+    "5 gr Paprika edelsüß",
+    "8 gr Paprika geräuchert",
+    "10 gr getrocknete Tomaten",
+    "5 gr Zwiebel getrocknet",
+    "2,5 gr Zwiebel",
+    "5 gr Zwiebelpulver",
+    "5 gr gemahlener Pfeffer",
+  ])("%s", (line) => {
+    expect(splitQuantity(line).unit).toBe("g");
+  });
+  it("a large piece stays", () => {
+    expect(splitQuantity("2 gr. Tomaten").unit).toBeUndefined();
+    expect(splitQuantity("1 gr. rote Zwiebel").unit).toBeUndefined();
+  });
+});
+
+describe("Stange as a unit", () => {
+  it("a stalk of leek is one piece of leek", () => {
+    expect(estimatedGrams({ key: ingredientKey("Lauch"), amount: 1, unit: "Stange" })).toBe(200);
+    expect(estimatedGrams({ key: ingredientKey("Lauch"), amount: 2, unit: "Stangen" })).toBe(400);
+    expect(estimatedGrams({ key: ingredientKey("Zimt"), amount: 1, unit: "Stange" })).toBeUndefined();
+  });
+  it("is counted, not rounded to thirds", () => {
+    expect(formatQuantity(2.4, "Stangen", "de")).toBe("2 ½");
   });
 });
