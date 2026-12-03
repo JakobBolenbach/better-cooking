@@ -26,8 +26,33 @@ describe("splitTitleOr", () => {
     expect(splitTitleOr("Sonnenblumen- oder Kürbiskernöl")).toContain("Sonnenblumenöl");
     expect(splitTitleOr("Sonnenblumen- oder Kürbiskernöl")).not.toContain("Sonnenblumenkernöl");
     expect(splitTitleOr("Macadamia- oder Walnussöl")).toContain("Macadamiaöl");
-    expect(splitTitleOr("Sonnenblumen-, Trauben- oder Kürbiskernöl")).toContain("Sonnenblumenöl");
+    expect(splitTitleOr("Sonnenblumen-, Trauben- oder Kürbiskernöl")).toEqual([
+      "Sonnenblumenöl",
+      "Traubenkernöl",
+      "Kürbiskernöl",
+    ]);
     expect(splitTitleOr("Hasel- oder Walnussöl")).toContain("Haselnussöl");
+  });
+  it("a retailer title shares the middle of a long front, exact parts", () => {
+    expect(splitTitleOr("Trauben- oder Kürbiskernöl")).toEqual(["Traubenkernöl", "Kürbiskernöl"]);
+    expect(splitTitleOr("Kürbis- oder Traubenkernöl")).toEqual(["Kürbiskernöl", "Traubenkernöl"]);
+    expect(splitTitleOr("Rot- oder Weißweinessig")).toEqual(["Rotweinessig", "Weißweinessig"]);
+    expect(splitTitleOr("Pekan- oder Walnussöl")).toEqual(["Pekannussöl", "Walnussöl"]);
+  });
+  it("a bound stem without a shared middle gives no part, a free one keeps the plain cut", () => {
+    expect(splitTitleOr("Trauben- oder Walnussöl")).toEqual(["Walnussöl"]);
+    expect(splitTitleOr("Erd- oder Sonnenblumenöl")).toEqual(["Sonnenblumenöl"]);
+    expect(splitTitleOr("Sonnenblumen- oder Kürbiskernöl")).toEqual(["Sonnenblumenöl", "Kürbiskernöl"]);
+    expect(splitTitleOr("Oliven- oder Sonnenblumenöl")).toEqual(["Sonnenblumenöl"]);
+  });
+  it("a bound stem beside a head that needs no middle keeps its plain cut", () => {
+    expect(splitTitleOr("Rot- oder Weißkohl")).toEqual(["Rotkohl", "Weißkohl"]);
+    expect(splitTitleOr("Weiß- oder Rotkohl")).toEqual(["Weißkohl", "Rotkohl"]);
+    expect(splitTitleOr("Trauben- oder Apfelsaft")).toEqual(["Traubensaft", "Apfelsaft"]);
+    expect(splitTitleOr("Trauben- oder Rohrzucker")).toEqual(["Traubenzucker", "Rohrzucker"]);
+    expect(splitTitleOr("Weiß- oder Graubrot")).toEqual(["Weißbrot", "Graubrot"]);
+    expect(splitTitleOr("Hasel- oder Walnüsse")).toEqual(["Haselnüsse", "Walnüsse"]);
+    expect(splitTitleOr("Rot- oder Weißwein")).toEqual(["Rotwein", "Weißwein"]);
   });
   it("gives no split for a part without words", () => {
     expect(splitTitleOr("Brot oder 3")).toEqual([]);
