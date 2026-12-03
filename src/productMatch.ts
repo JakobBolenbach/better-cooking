@@ -4,7 +4,7 @@
 // none), and has these parts:
 // - Words: the item's key words (ingredientKey) must each be met by a product word that equals it, or ends with it behind a stem of
 //   at least 4 letters (German compounds: the last part decides). A word that only starts with it ("Zwiebelbrot") does not count. So
-//   a more specific product fits a general item, never the other way round. Kind words of the item ("rote") must be met exactly. A
+//   a more specific product fits a general item, never the other way round (one exception, the split spice compound, see spiceForm.ts). Kind words of the item ("rote") must be met exactly. A
 //   free word right before a word equal to the item ("Dinkel Mehl", "Kräuter-Butter") counts like a compound prefix. A
 //   compound does not count when its beginning names another thing (Lauch-, Süß-, Puder-, Knoblauch-), and a short item (Ei, Öl, Käse)
 //   takes only the compounds of a short list. For items with a list of sorts (SORTS: Mehl, Zucker, Tomate, ...) that list is
@@ -27,6 +27,7 @@ import { containerIn, isOptionalStem, optionalAllowed, optionalBonus, withoutCon
 import { splitOr } from "./buyOr";
 import { aliasVariants } from "./productAlias";
 import { ingredientKey } from "./ingredientKey";
+import { splitSpiceForm } from "./spiceForm";
 import { normalize, SORTS, tail } from "./ingredientWords";
 import { baseUnit } from "./units";
 import {
@@ -175,6 +176,12 @@ export interface PreparedItem {
   numbers: string[];
   aisle: AisleId;
   unit?: string;
+  /** A spice compound was split ("Paprikapulver"): only a product of the aisle "spices" meets it (src/spiceForm.ts). */
+  spice?: boolean;
+  /** The forms cut off ("pulver", "flock", "korner"); a title that says the opposite form is rejected. */
+  forms?: string[];
+  /** The split heads with the compound as written ("paprika" → "paprikapulver"): a title that writes the compound whole meets it as well. */
+  whole?: Record<string, string>;
   /** The item read with an alias of its words (src/productAlias.ts): the shelf name of the same product; each is scored as well. */
   variants?: PreparedItem[];
   /** Words of a product title that rule it out for this alias variant (src/productAlias.ts). */
@@ -199,11 +206,21 @@ export function prepareItem(name: string, unit?: string): PreparedItem {
     .filter((w) => w && !/\d/.test(w) && !SIZE.has(w) && !MARKETING.has(w))
     .map(tail)
     .filter(Boolean);
-  const required = all.filter((w) => !isOptionalStem(w));
+  const forms: string[] = [];
+  const whole: Record<string, string> = {};
+  const parts = all.map((w) => {
+    const split = splitSpiceForm(w);
+    if (split) {
+      forms.push(split.form);
+      whole[split.head] = w;
+    }
+    return split?.head ?? w;
+  });
+  const required = parts.filter((w) => !isOptionalStem(w));
   // Preparation is optional only for a plain noun (a spice); "gehackt" alone, or with a tomato, keeps it as a word of the item.
   const open = required.length > 0 && optionalAllowed(required);
-  const words = open ? required : all;
-  const optional = open ? all.filter(isOptionalStem) : [];
+  const words = open ? required : parts;
+  const optional = [...(open ? parts.filter(isOptionalStem) : []), ...forms];
   const kinds = new Set(words.filter((w) => KINDS.has(w)));
   const item: PreparedItem = {
     words,
@@ -212,6 +229,7 @@ export function prepareItem(name: string, unit?: string): PreparedItem {
     numbers: numbersOf(head),
     aisle: aisleOf(name, container ?? unit),
     unit,
+    ...(forms.length ? { spice: true, whole, forms } : {}),
   };
   const variants = aliasVariants(words).map((v) => ({
     ...item,
@@ -228,8 +246,9 @@ const equal = (item: string, word: string): boolean => word === item;
 function prefixAllowed(item: string, prefix: string): boolean {
   if (item.length < 4) return SHORT.some((s) => s.head === item && s.firsts.some((f) => prefix.startsWith(f)));
   // An item with a list of sorts takes only those, the whole prefix must be one of them ("Weizenvollkorn" is none).
-  const sorts = SORT_HEADS.find((s) => s.head === item);
-  if (sorts) return sorts.firsts.includes(prefix);
+  // The lists of cook-from-home and of the matcher for one head add up ("Paprika": spitz, gemüse and rosen).
+  const sorts = SORT_HEADS.filter((s) => s.head === item);
+  if (sorts.length) return sorts.some((s) => s.firsts.includes(prefix));
   // "Knoblauch" is no "Lauch" although its kind stem is the whole word; "Lauchzwiebeln", "Süßkartoffeln", "Puderzucker" name another thing.
   const whole = prefix + item;
   return !DIFFERENT.some((x) => whole.startsWith(x)) && !STEMS.some((x) => whole.startsWith(x));
@@ -254,7 +273,8 @@ function freeBefore(item: PreparedItem, p: PreparedProduct, w: string, at: numbe
 function wordCost(item: PreparedItem, p: PreparedProduct, used: Set<number>): number | null {
   let cost = 0;
   for (const w of item.words) {
-    const exact = p.words.findIndex((x) => equal(w, x.key));
+    let exact = p.words.findIndex((x) => equal(w, x.key));
+    if (exact < 0 && item.whole?.[w]) exact = p.words.findIndex((x) => equal(item.whole?.[w] ?? "", x.key));
     const asJoined = p.joined.find((j) => equal(w, j.key));
     if (exact >= 0 || asJoined) {
       if (exact >= 0) {

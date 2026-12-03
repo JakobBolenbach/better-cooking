@@ -93,7 +93,7 @@ export const AISLE_WORDS: Record<Exclude<AisleId, "other">, string> = {
     pimentkorner, nelkenpfeffer, wacholderkorner,
     ground ginger, gemahlener ingwer,
     salz, salt, pfeffer, pepper, peppercorn, pfefferkorner, cayenne, chiliflocken, chili flakes, chilli flakes,
-    chili powder, pepper flakes, paprika edelsuss, paprika rosenscharf, edelsuss, rosenscharf, smoked paprika,
+    chili powder, pepper flakes, paprika edelsuss, paprika rosenscharf, rosenpaprika, edelsuss, rosenscharf, smoked paprika,
     geraucherter paprika, pulver, powder, kurkuma, turmeric, kummel, cumin, cumin seeds, fennel seeds, mustard seeds,
     coriander seeds, caraway seeds, celery seed, senfkorner, senfsaat, koriandersamen, korianderkorner, kummelsamen,
     senfsamen, anissamen, fenchelsamen, zimt, zimtstange, cinnamon, cinnamon stick, muskat, muskatnuss, nutmeg,
