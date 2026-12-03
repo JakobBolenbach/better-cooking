@@ -45,6 +45,15 @@ describe("splitTitleOr", () => {
     expect(splitTitleOr("Sonnenblumen- oder Kürbiskernöl")).toEqual(["Sonnenblumenöl", "Kürbiskernöl"]);
     expect(splitTitleOr("Oliven- oder Sonnenblumenöl")).toEqual(["Sonnenblumenöl"]);
   });
+  it("a bound stem beside a head that needs no middle keeps its plain cut", () => {
+    expect(splitTitleOr("Rot- oder Weißkohl")).toEqual(["Rotkohl", "Weißkohl"]);
+    expect(splitTitleOr("Weiß- oder Rotkohl")).toEqual(["Weißkohl", "Rotkohl"]);
+    expect(splitTitleOr("Trauben- oder Apfelsaft")).toEqual(["Traubensaft", "Apfelsaft"]);
+    expect(splitTitleOr("Trauben- oder Rohrzucker")).toEqual(["Traubenzucker", "Rohrzucker"]);
+    expect(splitTitleOr("Weiß- oder Graubrot")).toEqual(["Weißbrot", "Graubrot"]);
+    expect(splitTitleOr("Hasel- oder Walnüsse")).toEqual(["Haselnüsse", "Walnüsse"]);
+    expect(splitTitleOr("Rot- oder Weißwein")).toEqual(["Rotwein", "Weißwein"]);
+  });
   it("gives no split for a part without words", () => {
     expect(splitTitleOr("Brot oder 3")).toEqual([]);
   });

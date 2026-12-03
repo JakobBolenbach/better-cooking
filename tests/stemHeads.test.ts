@@ -72,9 +72,16 @@ describe("completeStem", () => {
     expect(completeStem("Wal", "Sesamöl", true)).toBeUndefined();
     expect(completeStem("Hasel", "Mandelöl", true)).toBeUndefined();
   });
-  it("a bound stem whose middle the head brings itself keeps the plain cut", () => {
-    expect(completeStem("Rot", "Weißwein", true)).toBe("Rotwein");
-    expect(completeStem("Hasel", "Walnüsse", true)).toBe("Haselnüsse");
+  it("a bound stem beside a head that needs no middle keeps the plain cut, loose and strict", () => {
+    for (const loose of [true, false]) {
+      expect(completeStem("Rot", "Weißkohl", loose)).toBe("Rotkohl");
+      expect(completeStem("Weiß", "Rotkohl", loose)).toBe("Weißkohl");
+      expect(completeStem("Trauben", "Apfelsaft", loose)).toBe("Traubensaft");
+      expect(completeStem("Trauben", "Rohrzucker", loose)).toBe("Traubenzucker");
+      expect(completeStem("Weiß", "Graubrot", loose)).toBe("Weißbrot");
+      expect(completeStem("Rot", "Weißwein", loose)).toBe("Rotwein");
+      expect(completeStem("Hasel", "Walnüsse", loose)).toBe("Haselnüsse");
+    }
     expect(completeStem("Trauben", "Sonnenblumenkerne", true)).toBe("Traubenkerne");
   });
   it("an unknown head gives nothing", () => {

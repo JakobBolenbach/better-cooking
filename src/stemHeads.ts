@@ -79,42 +79,48 @@ const LONG_FRONTS = new Set(
 
 /**
  * Middle components of a compound front ("Weiß|wein|essig", "Wal|nuss|öl", "Kürbis|kern|öl") with the words that may stand before them
- * (`before`) and, among these, the bound ones (`bound`): a bound word is no product without the middle ("Rot", "Wal", "Erd", "Trauben",
- * "Pekan", "Para"), so as a stem it shares the middle with the front of the next word ("Rot-" beside "Weißweinessig" is Rotweinessig,
- * "Erd-" beside "Walnussöl" is Erdnussöl, "Pekan-" beside "Walnussöl" is Pekannussöl), never "Rotessig" or "Erdöl". Where the front of the
- * next word carries no middle ("Erd- oder Sonnenblumenöl"), a bound stem gives nothing: its plain cut would be an invented word
- * ("Erdöl"), unless the head itself starts with the stem's middle ("Rot- oder Weißwein", "Hasel- oder Walnüsse"). A free word
- * ("Sonnenblumen", "Macadamia", "Cashew") is a product of its own ("Sonnenblumenöl") and keeps the plain cut: "Sonnenblumen- oder
- * Traubenkernöl" is "Sonnenblumenöl", not "Sonnenblumenkernöl".
+ * (`before`), among these the bound ones (`bound`), and the heads that need the middle (`needs`). A bound word is no product with
+ * these heads without the middle ("Rotessig", "Erdöl", "Walöl", "Traubenöl", "Pekanöl"), so as a stem it shares the middle with the front of the next
+ * word ("Rot-" beside "Weißweinessig" is Rotweinessig, "Erd-" beside "Walnussöl" is Erdnussöl, "Pekan-" beside "Walnussöl" is
+ * Pekannussöl). Where the front of the next word carries no middle ("Erd- oder Sonnenblumenöl") and the head is one that needs it, the
+ * bound stem gives nothing instead of an invented word; with any other head the plain cut stays ("Rot- oder Weißkohl" is Rotkohl,
+ * "Trauben- oder Apfelsaft" is Traubensaft, "Rot- oder Weißwein" is Rotwein; "Rot- oder Weißbrot" gives Rotbrot, which only a list of
+ * word pairs could tell from them). A free word ("Sonnenblumen", "Macadamia", "Cashew") is a product of its own ("Sonnenblumenöl") and
+ * keeps the plain cut: "Sonnenblumen- oder Traubenkernöl" is "Sonnenblumenöl", not "Sonnenblumenkernöl".
  */
-const MIDDLES: Record<string, { before: Set<string>; bound: Set<string> }> = {
+const MIDDLES: Record<string, { before: Set<string>; bound: Set<string>; needs: Set<string> }> = {
   wein: {
     before: new Set(["weiß", "weiss", "rot", "rosé", "rose"]),
     bound: new Set(["weiß", "weiss", "rot", "rosé", "rose"]),
+    needs: new Set(["essig", "öl"]),
   },
   nuss: {
     before: new Set(["hasel", "wal", "erd", "pekan", "cashew", "macadamia", "para"]),
     bound: new Set(["hasel", "wal", "erd", "pekan", "para"]),
+    needs: new Set(["öl", "mus"]),
   },
-  kern: { before: new Set(["kürbis", "trauben", "sonnenblumen"]), bound: new Set(["kürbis", "trauben"]) },
+  kern: {
+    before: new Set(["kürbis", "trauben", "sonnenblumen"]),
+    bound: new Set(["kürbis", "trauben"]),
+    needs: new Set(["öl"]),
+  },
 };
 
 /**
  * The stem + the whole rest of the word when the front is "X + middle" and X and the stem belong to that middle (the stem a bound one);
- * "" (no completion) when the stem is a bound one but does not fit, or the front has no middle and the head does not start with one of
- * the stem's; undefined when the stem is free or of no group, or the head brings the middle itself (the plain cut counts).
+ * "" (no completion) when the stem is a bound one but does not fit, or the front has no middle and the head is one that needs it;
+ * undefined when the stem is free or of no group, or the front has no middle and the head does not need one (the plain cut counts).
  */
 function sharedMiddle(stem: string, front: string, rest: string, word: string): string | undefined {
   const lowStem = stem.toLowerCase();
-  if (!Object.values(MIDDLES).some((m) => m.bound.has(lowStem))) return undefined;
+  const own = Object.values(MIDDLES).filter((m) => m.bound.has(lowStem));
+  if (own.length === 0) return undefined;
   for (const [middle, { before, bound }] of Object.entries(MIDDLES)) {
     if (!front.endsWith(middle) || front.length - middle.length < MIN_STEM) continue;
     const x = front.slice(0, -middle.length);
     return before.has(x) && bound.has(lowStem) ? `${stem}${word.slice(x.length)}` : "";
   }
-  const own = Object.entries(MIDDLES).filter(([, m]) => m.bound.has(lowStem));
-  const forms = (middle: string): string[] => (middle === "nuss" ? [middle, "nüss"] : [middle]);
-  return own.some(([middle]) => forms(middle).some((f) => rest.startsWith(f))) ? undefined : "";
+  return own.some((m) => m.needs.has(rest)) ? "" : undefined;
 }
 
 /** An elided stem ("Zimt-") has at least this many letters; shared with src/stepFilter.ts. */
@@ -126,7 +132,9 @@ const SPREAD = 2;
  * The stem completed with the head of `word` ("Schweine" + "Rinderhackfleisch" gives "Schweinehackfleisch"), or undefined when that is not
  * certain. The head must be a known one and start where the first component of the word ends, which is not much longer than the stem ("Weizen-" beside
  * "Dinkelvollkornmehl" has no such cut and gets nothing, never "Weizenmehl"). A cut whose front part ends in a known head itself
- * ("Rinderhack|fleisch", "Putenbrust|filet") is no cut. `loose` is for the names of a shopping list, where the first choice must stay ("Oliven- oder
+ * ("Rinderhack|fleisch", "Putenbrust|filet") is no cut. Strict also takes a long front (a known single component) when a bound stem shares its middle
+ * ("Trauben- oder Kürbiskernöl"); a bound stem beside a front without a middle gives nothing for a head that needs the middle ("Erd- oder Sonnenblumenöl"),
+ * and keeps the plain cut for any other ("Rot- oder Weißkohl", "Rot- oder Weißwein"). `loose` is for the names of a shopping list, where the first choice must stay ("Oliven- oder
  * Sonnenblumenöl" gives "Olivenöl"): the front part may be longer when it is a known single component ("Sonnenblumen"), the rest of the rules hold. Two cuts or none give nothing: a missing completion is a miss, a guess a wrong price.
  */
 export function completeStem(stem: string, word: string, loose = false): string | undefined {
@@ -145,6 +153,7 @@ export function completeStem(stem: string, word: string, loose = false): string 
     // ("Trauben- oder Kürbiskernöl"). Loose (names of a shopping list): "Rotwein|essig" is a cut too ("Balsamico- oder Rotweinessig").
     if (long && !loose && !viaMiddle) continue;
     const wine = loose && rest === "essig" && front.endsWith("wein");
+    // A front ending in a head is no cut, so a stem is never refused ("") at a position that main skips anyway: this check comes first.
     if (!wine && !viaMiddle && HEADS.some((h) => front.length > h.length && front.endsWith(h))) continue;
     if (shared !== undefined) return shared || undefined;
     cuts.push(at);
