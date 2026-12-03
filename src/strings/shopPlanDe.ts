@@ -42,7 +42,7 @@ export const shopPlanDe = {
   briefShopApp: "Preise zählen, die nur mit der App des Ladens gelten.",
   setShopReference: "Richtpreise holen",
   briefShopReference:
-    "Aldi Nords normale Preise für Zutaten ohne Preis im Plan holen. Dafür fragt ein Hinweis beim nächsten Holen um Erlaubnis.",
+    "Aldi Nords normale Preise holen. Ein Hinweis fragt einmal pro Gerät; nach einem Nein führt das Menü ⋯ zurück.",
   setShopOld: "Regulären Preis als alt markieren nach (Tagen)",
   briefShopOld: "Ein regulärer Preis, der länger her ist, wird im Plan als alt markiert.",
   shopSettingBad: "Gib eine gültige Zahl ein.",

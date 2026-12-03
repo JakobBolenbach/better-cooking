@@ -4,7 +4,7 @@
 // none), and has these parts:
 // - Words: the item's key words (ingredientKey) must each be met by a product word that equals it, or ends with it behind a stem of
 //   at least 4 letters (German compounds: the last part decides). A word that only starts with it ("Zwiebelbrot") does not count. So
-//   a more specific product fits a general item, never the other way round. Kind words of the item ("rote") must be met exactly. A
+//   a more specific product fits a general item, never the other way round (one exception, the split spice compound, see spiceForm.ts). Kind words of the item ("rote") must be met exactly. A
 //   free word right before a word equal to the item ("Dinkel Mehl", "Kräuter-Butter") counts like a compound prefix. A
 //   compound does not count when its beginning names another thing (Lauch-, Süß-, Puder-, Knoblauch-), and a short item (Ei, Öl, Käse)
 //   takes only the compounds of a short list. For items with a list of sorts (SORTS: Mehl, Zucker, Tomate, ...) that list is
@@ -25,12 +25,15 @@
 import { aisleOf, type AisleId } from "./aisles";
 import { containerIn, isOptionalStem, optionalAllowed, optionalBonus, withoutContainer } from "./buyName";
 import { splitOr } from "./buyOr";
+import { aliasVariants } from "./productAlias";
+import { flourTypes } from "./flourType";
 import { ingredientKey } from "./ingredientKey";
+import { splitSpiceForm } from "./spiceForm";
 import { normalize, tail } from "./ingredientWords";
+import { prefixAllowed } from "./compoundSorts";
 import { baseUnit } from "./units";
 import { CAPS_KEEP, FLAVOUR_WORDS, KIND_WORDS, MARKETING_WORDS, NEUTRAL_WORDS, SIZE_WORDS } from "./productMatchWords";
-import { prefixAllowed } from "./compoundSorts";
-import { aisleFits, canon, rejected, rejectedBeginning, isNonFood } from "./productGuards";
+import { aisleFits, canon, freshYeastForPacket, rejected, rejectedBeginning, isNonFood } from "./productGuards";
 import { countUnit, parseAmount } from "./shopAmount";
 import { foldName } from "./shopPrices";
 
@@ -79,10 +82,10 @@ const KINDS = new Set(KIND_WORDS.map((w) => tail(ingredientKey(w) || normalize(w
 /** A kind word as a product writes it ("rote", "Roter", "Weißes": the key form or with the ending of a declined adjective). */
 const isKind = (key: string): boolean => KINDS.has(key) || (/(er|es|em)$/.test(key) && KINDS.has(key.slice(0, -2)));
 
-const NUMBERS = /(?:type|typ)\s*(\d{3,4})|(\d+(?:[.,]\d+)?)\s*%/giu;
+const PERCENT = /(\d+(?:[.,]\d+)?)\s*%/giu;
 /** Type and percent numbers of a text ("Type 405" t405, "3,5 %" p3.5), the ones a title must repeat. */
 function numbersOf(text: string): string[] {
-  return [...text.matchAll(NUMBERS)].map((m) => (m[1] ? `t${m[1]}` : `p${m[2].replace(",", ".")}`));
+  return [...flourTypes(text), ...[...text.matchAll(PERCENT)].map((m) => `p${m[1].replace(",", ".")}`)];
 }
 
 /** The title without its brand: the brand's words, else leading ALL-CAPS words ("PENNY Zwiebeln"; TK, BIO and XXL stay). */
@@ -160,6 +163,18 @@ export interface PreparedItem {
   numbers: string[];
   aisle: AisleId;
   unit?: string;
+  /** A spice compound was split ("Paprikapulver"): only a product of the aisle "spices" meets it (src/spiceForm.ts). */
+  spice?: boolean;
+  /** The forms cut off ("pulver", "flock", "korner"); a title that says the opposite form is rejected. */
+  forms?: string[];
+  /** The split heads with the compound as written ("paprika" → "paprikapulver"): a title that writes the compound whole meets it as well. */
+  whole?: Record<string, string>;
+  /** The item read with an alias of its words (src/productAlias.ts): the shelf name of the same product; each is scored as well. */
+  variants?: PreparedItem[];
+  /** Words of a product title that rule it out for this alias variant (src/productAlias.ts). */
+  veto?: string[];
+  /** When set, the only free words a product title may carry beside the alias words (src/productAlias.ts). */
+  only?: string[];
 }
 
 /**
@@ -171,20 +186,46 @@ export function prepareItem(name: string, unit?: string): PreparedItem {
   // "Kichererbsen aus der Dose": the container is the hint for the aisle (like "1 Dose"), not words of the item.
   const container = containerIn(head);
   const plain = withoutContainer(head)
-    .replace(NUMBERS, " ")
+    .replace(PERCENT, " ")
     .replace(/\bfett\b/giu, " ");
   const all = ingredientKey(plain)
     .split(" ")
     .filter((w) => w && !/\d/.test(w) && !SIZE.has(w) && !MARKETING.has(w))
     .map(tail)
     .filter(Boolean);
-  const required = all.filter((w) => !isOptionalStem(w));
+  const forms: string[] = [];
+  const whole: Record<string, string> = {};
+  const parts = all.map((w) => {
+    const split = splitSpiceForm(w);
+    if (split) {
+      forms.push(split.form);
+      whole[split.head] = w;
+    }
+    return split?.head ?? w;
+  });
+  const required = parts.filter((w) => !isOptionalStem(w));
   // Preparation is optional only for a plain noun (a spice); "gehackt" alone, or with a tomato, keeps it as a word of the item.
   const open = required.length > 0 && optionalAllowed(required);
-  const words = open ? required : all;
-  const optional = open ? all.filter(isOptionalStem) : [];
+  const words = open ? required : parts;
+  const optional = [...(open ? parts.filter(isOptionalStem) : []), ...forms];
   const kinds = new Set(words.filter((w) => KINDS.has(w)));
-  return { words, optional, kinds, numbers: numbersOf(head), aisle: aisleOf(name, container ?? unit), unit };
+  const item: PreparedItem = {
+    words,
+    optional,
+    kinds,
+    numbers: numbersOf(head),
+    aisle: aisleOf(name, container ?? unit),
+    unit,
+    ...(forms.length ? { spice: true, whole, forms } : {}),
+  };
+  const variants = aliasVariants(words).map((v) => ({
+    ...item,
+    words: v.words,
+    kinds: new Set([...kinds, ...v.exact]),
+    veto: v.veto,
+    only: v.only,
+  }));
+  return variants.length ? { ...item, variants } : item;
 }
 
 /** The word of the item meets the word of the product: equal, or the product word ends with it behind a stem of 4 letters or more. */
@@ -209,7 +250,8 @@ function freeBefore(item: PreparedItem, p: PreparedProduct, w: string, at: numbe
 function wordCost(item: PreparedItem, p: PreparedProduct, used: Set<number>): number | null {
   let cost = 0;
   for (const w of item.words) {
-    const exact = p.words.findIndex((x) => equal(w, x.key));
+    let exact = p.words.findIndex((x) => equal(w, x.key));
+    if (exact < 0 && item.whole?.[w]) exact = p.words.findIndex((x) => equal(item.whole?.[w] ?? "", x.key));
     const asJoined = p.joined.find((j) => equal(w, j.key));
     if (exact >= 0 || asJoined) {
       if (exact >= 0) {
@@ -238,9 +280,31 @@ function fitBonus(item: PreparedItem, p: PreparedProduct): number {
 
 /** The score of a product for an item, or null when it is no match. */
 export function scoreProduct(item: PreparedItem, p: PreparedProduct): number | null {
-  if (!item.words.length || rejected(item, p)) return null;
+  if (!item.variants) return scoreWords(item, p);
+  // The item's own reading follows the veto words and the allowlist of its alias too: a title with the recipe name itself
+  // and a word of another product ("Fior di Latte gerieben") is no match either.
+  const { veto, only } = item.variants[0];
+  const own = scoreWords({ ...item, veto, only }, p);
+  return item.variants.reduce<number | null>((best, v) => {
+    const s = scoreWords(v, p);
+    return s !== null && (best === null || s > best) ? s : best;
+  }, own);
+}
+
+/** A title word that is a veto word of the alias, or begins with one (a stem of 4 letters or more): another product. */
+function vetoed(item: PreparedItem, p: PreparedProduct): boolean {
+  const veto = item.veto;
+  if (!veto?.length) return false;
+  const hit = (k: string): boolean => veto.some((v) => k === v || (v.length >= 4 && k.startsWith(v)));
+  return p.words.some((w) => hit(w.key) || hit(canon(w.raw)));
+}
+
+function scoreWords(item: PreparedItem, p: PreparedProduct): number | null {
+  if (!item.words.length || rejected(item, p) || freshYeastForPacket(item, p)) return null;
+  if (vetoed(item, p)) return null;
   const used = new Set<number>();
   const cost = wordCost(item, p, used);
+  if (cost !== null && item.only && p.words.some((w, i) => !used.has(i) && !item.only?.includes(w.key))) return null;
   if (cost === null || rejectedBeginning(item, p, used) || !aisleFits(item, p)) return null;
   const bonus = optionalBonus(item.optional, p.words, used, OPTIONAL_BONUS);
   const score = 100 - cost - (p.words.length - used.size) * EXTRA_COST + fitBonus(item, p) + bonus;

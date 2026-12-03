@@ -6,7 +6,7 @@
 // - An alternative ("..., ersatzweise normale Walnusskerne", "Butter oder Margarine") is another name to try, after the main one.
 // Pure, tested in tests/buyName.test.ts. Used by prepareItem (src/productMatch.ts), wantedOf (src/fetchPlan.ts) and the chains' searches.
 import { ingredientKeyUncached, plainName } from "./ingredientKey";
-import { splitOr } from "./buyOr";
+import { neutralOilNames, splitOr } from "./buyOr";
 import { alternativesOf, split, withoutAlternatives, withoutMarker } from "./ingredientTail";
 import {
   ADVERB_WORDS,
@@ -122,11 +122,23 @@ export function buyNames(name: string, fromRecipe = true): string[] {
   const alternatives = alternativesOf(name);
   const fromSource = alternatives.filter((a) => isSourceAlternative(a)).map(withoutMarker);
   const others = alternatives.filter((a) => !isSourceAlternative(a)).map(withoutMarker);
-  const written = [...fromSource, mainText(name), ...others].map(edge).flatMap(splitOr);
+  const base = [...fromSource, mainText(name), ...others].map(edge).flatMap(splitOr);
+  // A name the plugin adds ("neutrales Öl" → Sonnenblumenöl, then Rapsöl) comes behind everything the recipe wrote itself.
+  const clean = (raw: string): string =>
+    withoutOptional(
+      withoutContainer(
+        raw
+          .replace(/(\d),(?=\d)|,/g, (m, d?: string) => (d ? m : " "))
+          .replace(/\s+/g, " ")
+          .trim(),
+      ),
+    );
+  const expanded = base.map((n) => neutralOilNames(clean(n)));
+  const written = [...expanded.map((n) => n[0]), ...expanded.flatMap((n) => n.slice(1))];
   const out: string[] = [];
   let sawText = false;
   for (const raw of written) {
-    const text = withoutOptional(withoutContainer(raw.replace(/,/g, " ").replace(/\s+/g, " ").trim()));
+    const text = clean(raw);
     // Water is never bought: "Wasser oder Brühe" buys the stock, whichever side the water is on.
     if (/\p{L}/u.test(text)) sawText = true;
     if (/\p{L}/u.test(text) && !out.includes(text) && !isWater(text)) out.push(text);

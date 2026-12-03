@@ -2,6 +2,7 @@
 // and detect ingredients that appear in a step (matching here; the choice between ingredients of one name by amount
 // and group is in stepFilter.ts). Pure functions, tested in tests/core.test.ts and tests/stepIngredients.test.ts.
 import { ingredientName } from "./quantities";
+import { PREFIXED } from "./flourType";
 import { FAT_PERCENT, STEP_STOP_WORDS as STOP, USE_WORDS, normalize } from "./ingredientWords";
 import {
   completeCompounds,
@@ -162,12 +163,7 @@ function infinitives(text: string): Set<string> {
 
 /** Name of an ingredient line for matching: no amount, no type number, no fat level ("Milch 3,5 % Fett" is "Milch"). */
 const plainOf = (line: string) =>
-  completeCompounds(
-    ingredientName(line)
-      .replace(/\bType\s*\d+\b/gi, "")
-      .replace(FAT_PERCENT, " "),
-    [],
-  );
+  completeCompounds(ingredientName(line).replace(new RegExp(PREFIXED, "giu"), "").replace(FAT_PERCENT, " "), []);
 
 /** Do a written name and an ingredient line have the same head word ("Öl" and "30 ml Olivenöl extra vergine")? */
 export function sameHead(name: string, line: string): boolean {

@@ -12,7 +12,8 @@
 // Tested in tests/fetchMerge.test.ts.
 
 import type { ChainOutcome, ChainSource, ChainStatus, FetchedProduct, Market, WantedItem } from "./chains/types";
-import { daysBetween, defaultWeek, fetchedDay, offersFresh, ROW_KEEP_DAYS } from "./fetchPlan";
+import { daysBetween, defaultWeek, fetchedDay, offersFresh, PAUSE_DAYS, ROW_KEEP_DAYS } from "./fetchPlan";
+import { addDays } from "./dates";
 import { countCheck, gaveRows, usableBaseline, type RunEntry } from "./fetchStatus";
 import { packAmount } from "./packText";
 import {
@@ -30,6 +31,7 @@ import {
 import { readId, readPrice } from "./priceCatalogCells";
 import { catalogId, formatCatalog } from "./priceCatalogWrite";
 import { buildHeader } from "./fetchMergeHeader";
+import { withoutOffers, type OfferLike } from "./fetchOfferCheck";
 
 /** What the chain gave in a run (one representative market per chain); a part that was not due is absent. */
 export interface ChainRun {
@@ -83,6 +85,7 @@ export function worthWriting(r: Pick<ChainRun, "offers" | "regular" | "unlisted"
       (o.counted ?? o.products.length) > 0 ||
       o.same === true ||
       (o.misses?.length ?? 0) > 0 ||
+      (o.later?.length ?? 0) > 0 ||
       (o.gone?.length ?? 0) > 0,
   );
 }
@@ -186,6 +189,7 @@ export function currentCatalog(before: string, chain: ChainSource, market: Marke
       chain: id,
       ...(h.format ? { format: h.format } : {}),
       ...(attempt ? { attempt } : {}),
+      ...(h.regularHold ? { regularHold: h.regularHold } : {}),
       sources: [],
       misses,
       ...(parser ? { parser } : {}),
@@ -260,9 +264,53 @@ function mergedRegular(prev: PriceCatalog | undefined, r: ChainRun, offers: Chai
 
 const note = (o: ChainOutcome | undefined): string[] => (o?.note ? [o.note] : []);
 
+/**
+ * A chain whose regular prices come from another host than its offers (`ChainSource.regularApart`, Aldi Süd): a refusal, a changed page or an
+ * error there voids only the regular part. The offers of the run stay, the regular part is dropped (and not counted as asked, so remembered
+ * misses stay), and it is not asked for again for 7 days (`regularHold`, see src/fetchPlan.ts). The hold is renewed by a refusal, kept while it
+ * lasts and cleared by a regular part that was read.
+ */
+function separated(before: string, run: ChainRun): { run: ChainRun; hold?: string; apartNote?: string } {
+  if (run.chain.regularApart !== true) return { run };
+  const prevHold = currentCatalog(before, run.chain, run.market)?.header.regularHold;
+  const r = run.regular;
+  if (r && ["blocked", "changed", "error"].includes(r.status))
+    return {
+      run: { ...run, regular: undefined, wanted: [] },
+      hold: run.today,
+      apartNote: `${run.chain.name}: the regular prices were refused or could not be read (${r.status}); the offers were kept and the regular prices are not asked for again for ${PAUSE_DAYS} days.`,
+    };
+  const held = prevHold && !r && addDays(prevHold, PAUSE_DAYS) > run.today ? prevHold : undefined;
+  return { run, ...(held ? { hold: held } : {}) };
+}
+
+/**
+ * A chain whose regular prices come from another host than its offers: a regular row that is a current offer of the chain at the same price is not kept
+ * (src/fetchOfferCheck.ts). The offers are those this run read, or, when the offers part did not run (it runs about once a week), the fresh ones the note holds.
+ */
+function withoutCurrentOffers(run: ChainRun, prev: PriceCatalog | undefined): ChainRun {
+  const regular = run.regular;
+  if (run.chain.regularApart !== true || !regular || !accepted(regular) || !regular.products.length) return run;
+  const current: OfferLike[] = run.offers
+    ? accepted(run.offers)
+      ? run.offers.products
+      : []
+    : prev && offersFresh(prev.header, run.today)
+      ? prev.offers.map((o) => ({
+          title: o.product,
+          brand: o.brand,
+          ...(o.price !== undefined ? { price: o.price } : {}),
+        }))
+      : [];
+  return { ...run, regular: withoutOffers(regular, current) };
+}
+
 /** The note to write for a run, built on `before` (the text in the note now, "" for none), and the line for the summary. */
-export function mergeRun(before: string, run: ChainRun): Merged {
-  const prev = currentCatalog(before, run.chain, run.market);
+export function mergeRun(before: string, input: ChainRun): Merged {
+  const split = separated(before, input);
+  const { hold, apartNote } = split;
+  const prev = currentCatalog(before, split.run.chain, split.run.market);
+  const run = withoutCurrentOffers(split.run, prev);
   const checked = newOffers(run, prev);
   const shrunk = wholeShrunk(run, prev);
   const status = combine([
@@ -284,7 +332,7 @@ export function mergeRun(before: string, run: ChainRun): Merged {
       ? offers.products.map((p) => offerRow(p, week)).filter((o): o is OfferRow => !!o)
       : [];
   const preview = new Set(offers ? offers.products.filter((p) => p.preview).map((p) => rowId("", p.id)) : []);
-  const header = buildHeader(prev, r, run, offers, { rows, preview, week, cut, kept, status });
+  const header = buildHeader(prev, r, run, offers, { rows, preview, week, cut, kept, status, hold });
   const catalog: PriceCatalog = {
     header,
     offers: offers ? rows : (prev?.offers ?? []),
@@ -297,6 +345,7 @@ export function mergeRun(before: string, run: ChainRun): Merged {
   const notes = [
     ...note(run.offers),
     ...note(run.regular),
+    ...(apartNote ? [apartNote] : []),
     ...(shrunk ? ["The list on the page is much shorter than before."] : []),
   ];
   const had = (prev?.offers.length ?? 0) + (prev?.regular.length ?? 0) > 0;

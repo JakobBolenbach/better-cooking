@@ -217,6 +217,69 @@ describe("a run", () => {
     expect(r.fetcher.state().entries?.map((e) => e.name)).toEqual(["Aldi Nord", "Aldi Süd"]);
     expect(asked.some((u) => u.includes("aldi-sued.de"))).toBe(true);
   });
+  describe("Aldi Süd's regular prices send the list's product paths: only for a chain the user shops at", () => {
+    const front =
+      "---\nplace: 50667 Köln\nplace-coordinates: [50.94, 6.96]\nradius: 15\n---\n# Stores\n\n## Branches\n\n";
+    const head = "| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n";
+    const record = recordSearch(
+      undefined,
+      { lat: 50.94, lng: 6.96 },
+      15,
+      [{ id: "aldi-sued", status: "none", incomplete: true }],
+      "2026-12-08",
+    );
+    const list = "# List\n\n- [ ] 250 g Butter\n";
+    // A note whose offers are fresh: only the regular part is due.
+    const fresh = formatCatalog(
+      {
+        header: {
+          chain: "aldi-sued",
+          format: "chain",
+          fetched: "2026-12-08T08:00",
+          week: { from: "2026-12-07", until: "2026-12-13" },
+          attempt: { day: "2026-12-08", result: "ok" },
+          sources: [],
+          misses: [],
+        },
+        offers: [
+          {
+            product: "Probe-Quark",
+            brand: "",
+            price: 1.29,
+            amount: "",
+            unitPrice: "",
+            from: "2026-12-07",
+            until: "2026-12-13",
+            id: "o1",
+          },
+        ],
+        regular: [],
+      },
+      "Aldi Süd",
+      "en",
+    );
+    const run = async (rows: string) => {
+      const asked: string[] = [];
+      const r = setup(
+        { "Stores.md": `${front}${head}${rows}`, "Prices/Aldi Süd.md": fresh },
+        async (url) => {
+          asked.push(url);
+          return { status: 404, text: "", headers: {}, bytes: 0 };
+        },
+        list,
+        { searchRecord: () => record },
+      );
+      await r.fetcher.run();
+      return asked.filter((u) => u.includes("www.aldi-sued.de"));
+    };
+    it("a failed search alone (no stop of Aldi Süd) asks the product host for nothing", async () => {
+      expect(await run("| Aldi Nord | Aldi | x | 50.95000, 6.96000 | | auto |\n")).toEqual([]);
+    });
+    it("a stop the user set to yes does ask it (sitemap first)", async () => {
+      const asked = await run("| Aldi Süd | Aldi Süd | x | 50.95000, 6.96000 | | yes |\n");
+      expect(asked[0]).toMatch(/sitemap_products\.xml$/);
+    });
+  });
   it("the notice names Aldi Süd with a note of its own and no search answer, as the run asks it (second device)", async () => {
     const stores =
       "---\nplace: 50667 Köln\nplace-coordinates: [50.94, 6.96]\nradius: 15\n---\n# Stores\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Aldi Nord | Aldi | x | 50.95000, 6.96000 | | auto |\n";

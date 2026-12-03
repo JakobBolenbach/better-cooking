@@ -13,6 +13,7 @@ import {
   inSetOrDeclined,
   normalize,
 } from "./ingredientWords";
+import { namesPrefixedType } from "./flourType";
 import { KIND_WORDS } from "./productMatchWords";
 
 /** The marker written for a product a source names; one of ALTERNATIVE_WORDS (src/ingredientWords.ts). */
@@ -117,7 +118,8 @@ export function isNoteClause(clause: string): boolean {
 /** Does the part carry a kind or product word, a fat level or a flour type? */
 export const carriesKind = (part: string): boolean =>
   (normalize(part).match(/[\p{L}]+/gu) ?? []).some((w) => inSetOrDeclined(KIND_PART, w)) ||
-  /\d\s*%|\b(?:type|typ)\s*\d/iu.test(part);
+  /\d\s*%|\b(?:type|typ)\s*\d/iu.test(part) ||
+  namesPrefixedType(part);
 
 /** A clause that rejects or warns ("TK sind nicht geeignet", "frische sind zu salzig"): what it names is not wanted. */
 const REJECTION_WORDS = wordSet([

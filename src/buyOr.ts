@@ -140,6 +140,32 @@ function isWaterSide(side: string): boolean {
   return words.length === 1 && isWaterAdjective(words[0]);
 }
 
+/**
+ * "neutral" in front of an oil: "neutrales Öl", "geschmacksneutrales Speiseöl", "neutral-tasting oil", "neutral cooking oil", with a use
+ * phrase of any length behind it ("zum Braten und Frittieren", "für die Pfanne", "for deep-frying").
+ */
+const NEUTRAL_LEAD = /^(?:geschmacks)?neutral(?:e|er|es|en|em)?(?:[\s-]+tasting)?\s+/iu;
+const USE_PHRASE = /\s+(?:zum|zur|fürs|für|for)\s+.+$/iu;
+const GENERIC_OIL = /^(?:öl|pflanzenöl|speiseöl|(?:cooking\s+|vegetable\s+)?oil)$/iu;
+// Oils that are neutral by nature: "neutral" is no variety there and goes. For any other oil it is the word that tells the product apart
+// (Kokosöl desodoriert/geschmacksneutral vs. nativ, Sesamöl neutral vs. geröstet) and stays in the name as a required word.
+const NEUTRAL_BY_NATURE =
+  /^(?:raps|sonnenblumen|brat|maiskeim|distel|soja)öl$|^(?:rapeseed|canola|sunflower|corn|safflower|soybean)\s+oil$/iu;
+
+/**
+ * The names a (cleaned) name stands for: a generic "neutrales Öl" is "Sonnenblumenöl", then "Rapsöl"; "neutral" in front of a concrete oil
+ * ("neutrales Rapsöl") is only an optional word and goes, the oil stays, but only for an oil that is neutral by nature; for Kokosöl or Sesamöl
+ * "neutral" tells the variety apart and stays; any other name is its own.
+ */
+export function neutralOilNames(name: string): string[] {
+  const text = name.trim();
+  const lead = NEUTRAL_LEAD.exec(text);
+  if (!lead) return [name];
+  const oil = text.slice(lead[0].length).replace(USE_PHRASE, "").trim();
+  if (GENERIC_OIL.test(oil)) return ["Sonnenblumenöl", "Rapsöl"];
+  return NEUTRAL_BY_NATURE.test(oil) ? [oil] : [name];
+}
+
 /** The compound head the word ends in ("Rinderhack" → "hack"), if it is a known one with something in front of it. */
 const headOf = (word: string): string | undefined => {
   const lower = word.toLowerCase();
