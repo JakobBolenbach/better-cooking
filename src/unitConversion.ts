@@ -78,6 +78,8 @@ const HERBS = [
 const words = (key: string): string[] => key.split(" ").filter(Boolean);
 const lookup = (unit: string): string => singularUnit(unit.trim().replace(/\.$/, "")).toLowerCase();
 
+const PACKET_UNITS = ["päckchen", "pck", "pkg", "packet", "pack"];
+
 /**
  * Units that are a pack or a piece of a known size for one kind of ingredient: a cube of yeast is 42 g, a packet of dry yeast 7 g, of
  * baking powder 15 g, of vanilla sugar 8 g, a stick of butter 113 g (a quarter pound), a cup (Becher) of cream 200 ml and of yoghurt
@@ -86,10 +88,10 @@ const lookup = (unit: string): string => singularUnit(unit.trim().replace(/\.$/,
  */
 const PIECE_UNITS: { units: string[]; stems: string[]; unit: "g" | "ml"; size: number }[] = [
   { units: ["würfel", "cube"], stems: ["hefe", "yeast"], unit: "g", size: 42 },
-  { units: ["päckchen", "pck", "pkg", "packet", "pack"], stems: ["hefe", "yeast"], unit: "g", size: 7 },
-  { units: ["päckchen", "pck", "pkg", "packet", "pack"], stems: ["backpulver", "baking powder"], unit: "g", size: 15 },
+  { units: PACKET_UNITS, stems: ["hefe", "yeast"], unit: "g", size: 7 },
+  { units: PACKET_UNITS, stems: ["backpulver", "baking powder"], unit: "g", size: 15 },
   {
-    units: ["päckchen", "pck", "pkg", "packet", "pack"],
+    units: PACKET_UNITS,
     stems: ["vanillezucker", "vanillinzucker", "vanilla sugar"],
     unit: "g",
     size: 8,
@@ -103,6 +105,13 @@ const PIECE_UNITS: { units: string[]; stems: string[]; unit: "g" | "ml"; size: n
   { units: ["scheibe", "slice"], stems: ["schinken", "ham"], unit: "g", size: 25 },
   { units: ["scheibe", "slice"], stems: ["brot", "bread"], unit: "g", size: 40 },
 ];
+
+/** A packet ("Päckchen", "Pck."): for yeast the little bag of dry yeast, 7 g. */
+export const isPacketUnit = (unit?: string): boolean => !!unit && PACKET_UNITS.includes(lookup(unit));
+
+/** A packet of yeast as the line writes it ("1 Päckchen Hefe", not "frische Hefe" or "Würfel"): the dry bag, 7 g (see `freshYeastForPacket`). */
+export const isYeastPacket = (unit: string | undefined, name: string): boolean =>
+  isPacketUnit(unit) && /hefe|yeast/iu.test(name) && !/frisch|fresh|würfel|wurfel|cube/iu.test(name);
 
 /** A unit of a piece or pack with a typical size ("Becher", "Würfel", "stick"): a size written on the line ("(500 g)") has priority over the table. */
 export const isSizedPieceUnit = (unit?: string): boolean =>

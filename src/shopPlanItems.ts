@@ -11,7 +11,8 @@ import { parseProductChoices, type ProductChoice } from "./productChoices";
 import { isContainer, sizeOf, splitWithSize } from "./containerSize";
 import { ingredientKey } from "./ingredientKey";
 import { baseUnit } from "./units";
-import { isSizedPieceUnit } from "./unitConversion";
+import { isSizedPieceUnit, isYeastPacket } from "./unitConversion";
+import { boughtAs, eggsNeeded, type EggPart } from "./buyAs";
 import { onlyWater } from "./buyName";
 import { isWater } from "./water";
 import type { Settings } from "./settings";
@@ -55,10 +56,15 @@ function sizedItem(item: Item): Pick<Item, "name" | "amount" | "unit"> & { packO
 /** The open items of the list with their amounts; the key is the one the price book uses (ingredientKey). */
 export function shopItemsFromList(text: string): ShopItem[] {
   const byKey = new Map<string, ShopItem[]>();
+  const eggParts: EggPart[] = [];
+  const add = (item: ShopItem): void => {
+    byKey.set(item.key, [...(byKey.get(item.key) ?? []), item]);
+  };
   for (const line of split(text)) {
     const read = readItemLine(line);
     if (!read || read.checked) continue;
-    const { name, amount, unit, packOnly, container } = sizedItem(read);
+    const sized = sizedItem(read);
+    const { name, amount, unit, packOnly, container } = sized;
     // Water of a recipe on a list written before it was left out: not bought, not planned. A line the shopper wrote ("6 Flaschen
     // Wasser", "Wasser" without a recipe) is meant to be bought and stays.
     if (
@@ -66,12 +72,24 @@ export function shopItemsFromList(text: string): ShopItem[] {
       (read.recipes.length && !container && !isContainer(read.unit) && (isWater(name) || onlyWater(name)))
     )
       continue;
+    // A part is bought as the whole (src/buyAs.ts): the plan asks for eggs and lemons, the list line stays as written.
+    const whole = packOnly ? undefined : boughtAs({ name, amount, unit, recipes: read.recipes.length });
+    if (whole?.part) {
+      eggParts.push({ part: whole.part, amount: whole.amount, recipes: read.recipes });
+      continue;
+    }
+    if (whole) {
+      add({ key: ingredientKey(whole.name) || whole.name.toLowerCase(), name: whole.name, amount: whole.amount });
+      continue;
+    }
     const key = ingredientKey(name) || name.trim().toLowerCase();
     const item: ShopItem = { key, name: name.trim(), ...(amount !== undefined ? { amount } : {}) };
     if (amount !== undefined && unit) item.unit = unit;
+    if (amount !== undefined && unit && isYeastPacket(unit, name)) item.packet = unit;
     if (packOnly) Object.assign(item, { packOnly: true, ...(container ? { container } : {}) });
-    byKey.set(key, [...(byKey.get(key) ?? []), item]);
+    add(item);
   }
+  if (eggParts.length) add({ key: ingredientKey("Eier"), name: "Eier", amount: eggsNeeded(eggParts) });
   return [...byKey.values()].flatMap(bundle);
 }
 

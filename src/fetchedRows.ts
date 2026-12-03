@@ -194,7 +194,7 @@ const passing = (wanted: PreparedItem, ready: readonly CatalogEntry<Entry>[]): E
  */
 function firstMatch(item: ShopItem, ready: readonly CatalogEntry<Entry>[]) {
   const need = { unit: item.unit, compare: (a: Entry, b: Entry) => a.cost - b.cost };
-  const hint = item.container ?? containerOf(item.name) ?? item.unit;
+  const hint = item.container ?? containerOf(item.name) ?? item.packet ?? item.unit;
   const [main, ...alts] = buyNames(item.name, false);
   if (main === undefined) return { wanted: prepareItem(item.name, hint), auto: [] };
   let wanted = prepareItem(main, hint);

@@ -319,6 +319,7 @@ export class PriceFetcher implements PricesApi {
             // After the chains of this run: only what no chain of the plan prices with the notes they just wrote (ADR 0012 D9).
             ctx.referenceWanted = await this.referenceAfter(day);
             if (!ctx.referenceWanted.length) {
+              entries.push(skipped(t.name, "nothingToAsk"));
               this.step(t.id, "done");
               continue;
             }
@@ -380,7 +381,8 @@ export class PriceFetcher implements PricesApi {
     const referenceWanted = ref
       ? referenceItems(shopping, storesText, texts, day, this.host.shopSettings?.(), this.host.searchRecord?.())
       : [];
-    if (ref && referenceWanted.length) targets = [...targets, ref];
+    // With nothing lacking before the run the target still takes part in the user's own tap, so the summary ends with its line (`nothingToAsk`, no request); an automatic try keeps it out.
+    if (ref && (referenceWanted.length || !request.auto)) targets = [...targets, ref];
     if (request.auto) {
       const tries = triesFrom(this.host.autoTries, day);
       const plain = targets.filter((t) => !t.reference);

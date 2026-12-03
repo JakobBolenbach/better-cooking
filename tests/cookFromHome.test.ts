@@ -64,6 +64,14 @@ describe("what is at home", () => {
   });
 });
 
+describe("sugar sorts at home", () => {
+  it("Raffinadezucker and Zucker count as the same, in both directions; Puderzucker stays apart", () => {
+    expect(there("500 g Raffinadezucker", "Zucker")).toBe(true);
+    expect(there("500 g Zucker", "Raffinadezucker")).toBe(true);
+    expect(there("500 g Zucker", "Puderzucker")).toBe(false);
+  });
+});
+
 describe("basics: salt, pepper, water and cooking oil, by their whole name", () => {
   it.each(["Salz", "1 Prise Salz", "Salz und Pfeffer", "schwarzer Pfeffer", "lauwarmes Wasser", "2 EL Olivenöl"])(
     "%s is a basic",
