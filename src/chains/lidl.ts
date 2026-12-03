@@ -49,7 +49,13 @@ const regionOf = (market: Market | null): string =>
   /^\d{1,3}$/.test(market?.region ?? "") ? (market?.region ?? "0") : "0";
 
 /** The checks that end a run before any download: another flyer than the one asked about, a flyer read already, a flyer read before and not accepted. */
-function checkBeforeDownload(entry: FlyerEntry, extras: OfferExtras, urls: string[]): ChainOutcome | null {
+function checkBeforeDownload(
+  entry: FlyerEntry,
+  week: { from: string; until: string },
+  tried: string,
+  extras: OfferExtras,
+  urls: string[],
+): ChainOutcome | null {
   // The question named one flyer; another one is listed now (the week turned, Lidl swapped the entry): nothing is downloaded, the user asks again.
   if (extras.flyer !== undefined && extras.flyer !== entry.slug)
     return {
@@ -59,8 +65,6 @@ function checkBeforeDownload(entry: FlyerEntry, extras: OfferExtras, urls: strin
       docState: "flyerChanged",
       note: "Lidl: the flyer changed since the question; nothing was downloaded.",
     };
-  const week = { from: entry.from, until: entry.until };
-  const tried = `${entry.slug}@${PARSER}`;
   const known = extras.known;
   // Unchanged: the note holds this flyer's offers, read by this parser. A flyer read before and not accepted (too few rows, no offer, no text) is not
   // downloaded again by every tap either (only a forced fetch, which passes no `known`, reads it anew); one whose offers are gone from the note is.
@@ -114,11 +118,11 @@ export async function fetchLidlOffers(
     };
   }
   const { entry } = pick;
-  const early = checkBeforeDownload(entry, extras, urls);
-  if (early) return early;
   const week = { from: entry.from, until: entry.until };
-  const fallback = pick.fallback ? "Lidl: the store's region has no flyer this week; the national one is used. " : "";
   const tried = `${entry.slug}@${PARSER}`;
+  const early = checkBeforeDownload(entry, week, tried, extras, urls);
+  if (early) return early;
+  const fallback = pick.fallback ? "Lidl: the store's region has no flyer this week; the national one is used. " : "";
   if (!extras.binary || !extras.pdf)
     return { status: "error", products: [], urls, note: "Lidl: no way to read the flyer." };
   return readFlyer(entry.slug, pick.fallback ? "0" : region, week, urls, fallback, get, tried, {

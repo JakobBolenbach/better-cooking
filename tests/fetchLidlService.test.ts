@@ -76,9 +76,11 @@ describe("Lidl's flyer in a run", () => {
       /Lidl: the flyer was read, but not enough offers.*Read the flyer again/,
     );
     expect(summarizeRun(r.fetcher.state().entries!, "de")).toContain("Prospekt neu laden");
+    const before = r.asked.length;
     await r.fetcher.run({ large: LIDL_ID });
     expect(r.downloads).toHaveLength(1);
-    // the day is closed by the body: the second tap makes no request and says so
+    // the day is closed by the body: the second tap makes no request (no read of the overview either) and says so
+    expect(r.asked).toHaveLength(before);
     expect(summarizeRun(r.fetcher.state().entries!, "en")).toMatch(
       /flyer file arrived today already.*not downloaded again today/,
     );

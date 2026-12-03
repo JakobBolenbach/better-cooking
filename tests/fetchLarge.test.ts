@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { barModel } from "../src/fetchBar";
 import { chainTargets } from "../src/chainUse";
-import { isLarge, largeStateOf, targetsForRun } from "../src/fetchLarge";
+import { closedEntry, idleAnswer, isLarge, largeStateOf, targetsForRun, type LargeState } from "../src/fetchLarge";
+import type { Ended, LargeTries } from "../src/largeBudget";
 import type { CatalogHeader } from "../src/priceCatalogHeader";
 import { formatCatalog } from "../src/priceCatalogWrite";
 
@@ -186,5 +187,44 @@ describe("the bar's model", () => {
         "2026-12-02",
       ).large,
     ).toBeUndefined();
+  });
+});
+
+describe("a chain that is not asked for: the answer and the summary line", () => {
+  const day = "2026-12-02";
+  const file = (ended: Ended, transfers = 1): LargeTries => ({
+    "https://example.test/flyer.pdf": { day, transfers, ended },
+  });
+  const reasons: [string, LargeTries, string][] = [
+    ["body", file("body"), "spentBody"],
+    ["refused", file("refused"), "spentRefused"],
+    ["tooLarge", file("tooLarge"), "spentTooLarge"],
+    ["twice", file("none", 2), "spentTwice"],
+  ];
+
+  it.each(reasons)("a closed day (%s) says why, in the answer and in the line", (why, tries, flyer) => {
+    expect(idleAnswer("today", tries, day)).toEqual({ kind: "spent", why });
+    const entry = closedEntry(targets(), "lidl", () => "today", tries, day);
+    expect(entry).toMatchObject({ name: "Lidl", flyer, offers: 0, regular: 0, outcome: { status: "partial" } });
+  });
+
+  it("a flyer that is current gives no reason and no line, whatever the record holds", () => {
+    expect(idleAnswer("current", file("body"), day)).toEqual({ kind: "current" });
+    expect(idleAnswer(undefined, file("body"), day)).toEqual({ kind: "current" });
+    expect(closedEntry(targets(), "lidl", () => "current", file("body"), day)).toBeUndefined();
+  });
+
+  it("a day that is not closed gives no line: a state other than today, an empty record, a transfer that left the one repeat", () => {
+    for (const state of ["due", "again"] as LargeState[]) {
+      expect(closedEntry(targets(), "lidl", () => state, file("body"), day)).toBeUndefined();
+    }
+    expect(idleAnswer("today", {}, day)).toEqual({ kind: "current" });
+    expect(closedEntry(targets(), "lidl", () => "today", {}, day)).toBeUndefined();
+    expect(closedEntry(targets(), "lidl", () => "today", file("none", 1), day)).toBeUndefined();
+  });
+
+  it("a chain that is unknown or no big-download one has no line", () => {
+    expect(closedEntry(targets(), "nope", () => "today", file("body"), day)).toBeUndefined();
+    expect(closedEntry(targets(), "aldi-nord", () => "today", file("body"), day)).toBeUndefined();
   });
 });
