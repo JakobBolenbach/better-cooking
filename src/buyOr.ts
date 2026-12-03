@@ -2,6 +2,7 @@
 // one noun with two adjectives, "Schweine- oder Rinderhack" one compound with two beginnings; cutting those at "oder" leaves a
 // fragment ("rote", "Schweine-") that the matcher would read as a whole name. Pure, tested in tests/buyOr.test.ts.
 import { ingredientKeyUncached } from "./ingredientKey";
+import { hasRejection } from "./ingredientNotes";
 import { KIND_WORDS } from "./productMatchWords";
 import { inflectionOf, lettersOf, tail } from "./ingredientWords";
 import { isWater, isWaterAdjective } from "./water";
@@ -152,6 +153,8 @@ const headOf = (word: string): string | undefined => {
  * frische Kräuter": both sides end like adjectives), nothing is cut: the text stays one name that no product meets by chance.
  */
 export function splitOr(text: string): string[] {
+  // A name with a rejecting clause ("TK sind nicht geeignet") is one name: a side cut off from the clause would search for the rejected kind.
+  if (hasRejection(text)) return [text];
   const names = splitRaw(text);
   // Water is never bought, on whichever side: dropped from the finished names ("kaltes oder lauwarmes Wasser" has been completed
   // first, "Mineral- oder Leitungswasser" buys the Mineralwasser). Only water: the text stays one name, the callers drop it.

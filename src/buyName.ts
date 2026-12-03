@@ -7,7 +7,7 @@
 // Pure, tested in tests/buyName.test.ts. Used by prepareItem (src/productMatch.ts), wantedOf (src/fetchPlan.ts) and the chains' searches.
 import { ingredientKeyUncached, plainName } from "./ingredientKey";
 import { splitOr } from "./buyOr";
-import { alternativesOf, split, withoutMarker } from "./ingredientTail";
+import { alternativesOf, split, withoutAlternatives, withoutMarker } from "./ingredientTail";
 import {
   ADVERB_WORDS,
   ARTICLE_WORDS,
@@ -17,7 +17,7 @@ import {
   lettersOf,
   tail,
 } from "./ingredientWords";
-import { isSourceAlternative } from "./ingredientNotes";
+import { hasRejection, isSourceAlternative } from "./ingredientNotes";
 import { isWater } from "./water";
 
 /** One word as the matcher writes it: key form, endings cut. */
@@ -110,6 +110,12 @@ function mainText(name: string): string {
  * (`fromRecipe` false: "6 Flaschen Wasser", "Leitungswasser") is meant to be bought and keeps its own name.
  */
 export function buyNames(name: string, fromRecipe = true): string[] {
+  // A name with a rejecting clause ("TK sind nicht geeignet") is never cut at "oder" and has no alternative: every part would have to carry the
+  // rejection, and a side without it would search for the rejected kind. It is searched as written (its words are required), so no product meets it.
+  if (hasRejection(name)) {
+    const whole = withoutAlternatives(name).replace(/,/g, " ").replace(/\s+/g, " ").trim();
+    return fromRecipe && !/\p{L}/u.test(whole) ? [] : [whole];
+  }
   // plainName drops temperature words ("kaltes oder lauwarmes Wasser" → "oder Wasser"): a separator left at an edge goes with them.
   const edge = (t: string): string => t.replace(/^(?:oder|or)\s+|\s+(?:oder|or)$/iu, "");
   // A product the recipe's source names ("laut Quelle Himbeeressig") is tried before the general name ("Essig").

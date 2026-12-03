@@ -60,10 +60,10 @@ describe("a clause that rejects a kind", () => {
     expect(isRejection("festkochende sind zu bevorzugen")).toBe(false);
   });
   it("keeps the exact name as written, so no product meets it", () => {
-    const line = "2 Becher Joghurt (laktosefreier ist nicht nötig)";
-    expect(name(line)).toBe("Joghurt, laktosefreier ist nicht nötig");
-    expect(meets(line, "Joghurt")).toBe(false);
-    expect(meets(line, "Joghurt laktosefrei")).toBe(false);
+    const line = "3 Stück Kürbis, TK nicht verwenden";
+    expect(name(line)).toBe("Kürbis, TK nicht verwenden");
+    expect(meets(line, "Kürbis")).toBe(false);
+    expect(meets(line, "Kürbis TK")).toBe(false);
   });
   it("keeps the whole text in its place beside kinds and other notes", () => {
     const line = "4 Pfirsiche, reif (Dosenobst ist zu süß; Gewicht ist offen)";
@@ -71,9 +71,23 @@ describe("a clause that rejects a kind", () => {
     expect(meets(line, "Pfirsiche reif Dosenobst")).toBe(false);
     expect(meets(line, "Pfirsiche reif")).toBe(false);
   });
+  it("is never cut at 'oder': no search name is the rejected kind", () => {
+    const meetsAny = (line: string, title: string): boolean =>
+      buyNames(name(line)).some((n) => (scoreProduct(prepareItem(n), prepareProduct({ title })) ?? 0) > 0);
+    const clause = "1 Glas Erbsen, TK oder Dosenware ist nicht geeignet";
+    expect(name(clause)).toBe("Erbsen, TK oder Dosenware ist nicht geeignet");
+    expect(buyNames(name(clause))).toEqual(["Erbsen TK oder Dosenware ist nicht geeignet"]);
+    expect(meetsAny(clause, "Erbsen TK")).toBe(false);
+    expect(meetsAny(clause, "Erbsen")).toBe(false);
+    const main = "250 g Butter oder Margarine (gesalzene ist nicht geeignet)";
+    expect(buyNames(name(main))).toHaveLength(1);
+    expect(meetsAny(main, "Butter")).toBe(false);
+    expect(meetsAny(main, "Margarine")).toBe(false);
+    expect(meetsAny(main, "Butter gesalzen")).toBe(false);
+  });
   it("reads again as the same name from the list line", () => {
-    const item = itemFromLine("1 Glas Spargel (weißer ist nicht nötig)", "r");
-    expect(item.name).toBe("Spargel, weißer ist nicht nötig");
+    const item = itemFromLine("1 Glas Spargel, weißer nicht nötig", "r");
+    expect(item.name).toBe("Spargel, weißer nicht nötig");
     expect(readItemLine(itemLine(item, "de"))?.name).toBe(item.name);
   });
   it("is no rejection when it is a note on the amount or the source", () => {

@@ -23,7 +23,19 @@ const wordSet = (list: string[]): Set<string> => new Set(list);
 /** Words of a part that make another product ("Vollkorn", "getrocknet", "rot", "TK"): such a part after an example is a kind of the thing, not another example. */
 export const KIND_PART = foldedSet(
   ...[...PRODUCT_WORDS, ...KIND_WORDS, ...KIND_CHANGER_WORDS],
-  ...["vollkorn", "getrocknet", "gefroren", "dried", "whole", "wholegrain", "wholewheat", "glutenfrei", "laktosefrei"],
+  ...[
+    "vollkorn",
+    "getrocknet",
+    "gefroren",
+    "dried",
+    "whole",
+    "wholegrain",
+    "wholewheat",
+    "glutenfrei",
+    "laktosefrei",
+    "gesalzen",
+    "ungesalzen",
+  ],
 );
 
 /** Words that tell a clause is about the source of the recipe: what such a clause names is not a kind of the product. */
