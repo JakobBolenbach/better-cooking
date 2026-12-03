@@ -40,6 +40,13 @@ describe("completeStem", () => {
   it("a stem of no group keeps the plain cut", () => {
     expect(completeStem("Sesam", "Walnussöl", true)).toBe("Sesamöl");
   });
+  it("a free stem keeps the plain cut: sunflower, macadamia, cashew are products of their own", () => {
+    expect(completeStem("Sonnenblumen", "Traubenkernöl", true)).toBe("Sonnenblumenöl");
+    expect(completeStem("Sonnenblumen", "Kürbiskernöl", true)).toBe("Sonnenblumenöl");
+    expect(completeStem("Macadamia", "Walnussöl", true)).toBe("Macadamiaöl");
+    expect(completeStem("Cashew", "Haselnussöl", true)).toBe("Cashewöl");
+    expect(completeStem("Pekan", "Walnussöl", true)).toBe("Pekanöl");
+  });
   it("an unknown head gives nothing", () => {
     expect(completeStem("Zimt", "Rumxyz", true)).toBeUndefined();
   });

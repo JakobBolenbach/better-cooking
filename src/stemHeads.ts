@@ -78,27 +78,36 @@ const LONG_FRONTS = new Set(
 );
 
 /**
- * Middle components of a compound front ("Weiß|wein|essig", "Wal|nuss|öl", "Kürbis|kern|öl") with the words that go before them. A stem
- * ("Rot-", "Erd-") from one of these groups shares the middle component with the front of the next word ("Rot-" beside "Weißweinessig" is
- * Rotweinessig, "Erd-" beside "Walnussöl" is Erdnussöl), never "Rotessig" or "Erdöl", which are other things.
+ * Middle components of a compound front ("Weiß|wein|essig", "Wal|nuss|öl", "Kürbis|kern|öl") with the words that may stand before them
+ * (`before`) and, among these, the bound ones (`bound`): a bound word is no product without the middle ("Rot", "Wal", "Erd", "Trauben"),
+ * so as a stem it shares the middle with the front of the next word ("Rot-" beside "Weißweinessig" is Rotweinessig, "Erd-" beside
+ * "Walnussöl" is Erdnussöl), never "Rotessig" or "Erdöl". A free word ("Sonnenblumen", "Macadamia", "Cashew") is a product of its own
+ * ("Sonnenblumenöl") and keeps the plain cut: "Sonnenblumen- oder Traubenkernöl" is "Sonnenblumenöl", not "Sonnenblumenkernöl".
  */
-const MIDDLES: Record<string, Set<string>> = {
-  wein: new Set(["weiß", "weiss", "rot", "rosé", "rose"]),
-  nuss: new Set(["hasel", "wal", "erd", "pekan", "cashew", "macadamia", "para"]),
-  kern: new Set(["kürbis", "trauben", "sonnenblumen"]),
+const MIDDLES: Record<string, { before: Set<string>; bound: Set<string> }> = {
+  wein: {
+    before: new Set(["weiß", "weiss", "rot", "rosé", "rose"]),
+    bound: new Set(["weiß", "weiss", "rot", "rosé", "rose"]),
+  },
+  nuss: {
+    before: new Set(["hasel", "wal", "erd", "pekan", "cashew", "macadamia", "para"]),
+    bound: new Set(["hasel", "wal", "erd"]),
+  },
+  kern: { before: new Set(["kürbis", "trauben", "sonnenblumen"]), bound: new Set(["kürbis", "trauben"]) },
 };
 
 /**
- * The stem + the whole rest of the word when the front is "X + middle" and X and the stem are of that middle's group; "" (no completion)
- * when the stem is of a group but does not fit; undefined when the stem is of no group or the front has no middle (the plain cut counts).
+ * The stem + the whole rest of the word when the front is "X + middle" and X and the stem belong to that middle (the stem a bound one);
+ * "" (no completion) when the stem is a bound one but does not fit; undefined when the stem is free or of no group or the front has no
+ * middle (the plain cut counts).
  */
 function sharedMiddle(stem: string, front: string, word: string): string | undefined {
   const lowStem = stem.toLowerCase();
-  if (!Object.values(MIDDLES).some((g) => g.has(lowStem))) return undefined;
-  for (const [middle, group] of Object.entries(MIDDLES)) {
+  if (!Object.values(MIDDLES).some((m) => m.bound.has(lowStem))) return undefined;
+  for (const [middle, { before, bound }] of Object.entries(MIDDLES)) {
     if (!front.endsWith(middle) || front.length - middle.length < MIN_STEM) continue;
     const x = front.slice(0, -middle.length);
-    return group.has(x) && group.has(lowStem) ? `${stem}${word.slice(x.length)}` : "";
+    return before.has(x) && bound.has(lowStem) ? `${stem}${word.slice(x.length)}` : "";
   }
   return undefined;
 }

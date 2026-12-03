@@ -45,6 +45,16 @@ describe("oder cuts only where both sides carry a noun", () => {
     expect(splitOr("Apfel- oder Weißweinessig")).toEqual(["Apfelessig", "Weißweinessig"]);
     expect(splitOr("Rot- oder Weißweinessig")).toEqual(["Rotweinessig", "Weißweinessig"]);
     expect(splitOr("Weiß- oder Rotweinessig")).toEqual(["Weißweinessig", "Rotweinessig"]);
+    expect(splitOr("Sonnenblumen- oder Traubenkernöl")).toEqual(["Sonnenblumenöl", "Traubenkernöl"]);
+    expect(splitOr("Sonnenblumen- oder Kürbiskernöl")).toEqual(["Sonnenblumenöl", "Kürbiskernöl"]);
+    expect(splitOr("Macadamia- oder Walnussöl")).toEqual(["Macadamiaöl", "Walnussöl"]);
+    expect(splitOr("Sonnenblumen- oder Trauben- oder Kürbiskernöl")).toEqual([
+      "Sonnenblumenöl",
+      "Traubenkernöl",
+      "Kürbiskernöl",
+    ]);
+    expect(splitOr("Erd- oder Walnussöl")).toEqual(["Erdnussöl", "Walnussöl"]);
+    expect(splitOr("Hasel- oder Walnussöl")).toEqual(["Haselnussöl", "Walnussöl"]);
     expect(splitOr("Rot- oder Weißweinessig").join(" ")).not.toMatch(/Rotessig|Weißessig/);
     expect(splitOr("Balsamico- oder Rotweinessig")).toEqual(["Balsamicoessig", "Rotweinessig"]);
   });

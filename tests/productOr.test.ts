@@ -21,6 +21,14 @@ describe("splitTitleOr", () => {
     expect(parts).toContain("Rumstollen");
     expect(parts).not.toContain("Zimt-");
   });
+  it("a free stem keeps the plain cut, a bound one shares the middle", () => {
+    expect(splitTitleOr("Sonnenblumen- oder Traubenkernöl")).toContain("Sonnenblumenöl");
+    expect(splitTitleOr("Sonnenblumen- oder Kürbiskernöl")).toContain("Sonnenblumenöl");
+    expect(splitTitleOr("Sonnenblumen- oder Kürbiskernöl")).not.toContain("Sonnenblumenkernöl");
+    expect(splitTitleOr("Macadamia- oder Walnussöl")).toContain("Macadamiaöl");
+    expect(splitTitleOr("Sonnenblumen-, Trauben- oder Kürbiskernöl")).toContain("Sonnenblumenöl");
+    expect(splitTitleOr("Hasel- oder Walnussöl")).toContain("Haselnussöl");
+  });
   it("gives no split for a part without words", () => {
     expect(splitTitleOr("Brot oder 3")).toEqual([]);
   });
