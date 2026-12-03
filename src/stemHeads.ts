@@ -82,13 +82,14 @@ const LONG_FRONTS = new Set(
  * (`before`), among these the bound ones (`bound`), and the heads that need the middle (`needs`). A bound word is no product with
  * these heads without the middle ("Rotessig", "Erdöl", "Walöl", "Traubenöl", "Pekanöl"), so as a stem it shares the middle with the front of the next
  * word ("Rot-" beside "Weißweinessig" is Rotweinessig, "Erd-" beside "Walnussöl" is Erdnussöl, "Pekan-" beside "Walnussöl" is
- * Pekannussöl). Where the front of the next word carries no middle ("Erd- oder Sonnenblumenöl") and the head is one that needs it, the
- * bound stem gives nothing instead of an invented word; with any other head the plain cut stays ("Rot- oder Weißkohl" is Rotkohl,
+ * Pekannussöl). Where the front of the next word carries no middle ("Erd- oder Sonnenblumenöl") and the head is one that needs it (`needs`;
+ * for the nuts the list is turned round: only the heads in `real` are words without the middle, every other head needs it, so "Erd- oder
+ * Sesampaste" never gives "Erdpaste"), the bound stem gives nothing instead of an invented word; with any other head the plain cut stays ("Rot- oder Weißkohl" is Rotkohl,
  * "Trauben- oder Apfelsaft" is Traubensaft, "Rot- oder Weißwein" is Rotwein; "Rot- oder Weißbrot" gives Rotbrot, which only a list of
  * word pairs could tell from them). A free word ("Sonnenblumen", "Macadamia", "Cashew") is a product of its own ("Sonnenblumenöl") and
  * keeps the plain cut: "Sonnenblumen- oder Traubenkernöl" is "Sonnenblumenöl", not "Sonnenblumenkernöl".
  */
-const MIDDLES: Record<string, { before: Set<string>; bound: Set<string>; needs: Set<string> }> = {
+const MIDDLES: Record<string, { before: Set<string>; bound: Set<string>; needs?: Set<string>; real?: Set<string> }> = {
   wein: {
     before: new Set(["weiß", "weiss", "rot", "rosé", "rose"]),
     bound: new Set(["weiß", "weiss", "rot", "rosé", "rose"]),
@@ -97,12 +98,13 @@ const MIDDLES: Record<string, { before: Set<string>; bound: Set<string>; needs: 
   nuss: {
     before: new Set(["hasel", "wal", "erd", "pekan", "cashew", "macadamia", "para"]),
     bound: new Set(["hasel", "wal", "erd", "pekan", "para"]),
-    needs: new Set(["öl", "mus"]),
+    // Turned round: beside a bound nut stem only "nüsse" is a word without the middle ("Haselnüsse"), any other head invents one.
+    real: new Set(["nüsse"]),
   },
   kern: {
     before: new Set(["kürbis", "trauben", "sonnenblumen"]),
     bound: new Set(["kürbis", "trauben"]),
-    needs: new Set(["öl"]),
+    needs: new Set(["öl", "mehl"]),
   },
 };
 
@@ -120,7 +122,7 @@ function sharedMiddle(stem: string, front: string, rest: string, word: string): 
     const x = front.slice(0, -middle.length);
     return before.has(x) && bound.has(lowStem) ? `${stem}${word.slice(x.length)}` : "";
   }
-  return own.some((m) => m.needs.has(rest)) ? "" : undefined;
+  return own.some((m) => (m.real ? !m.real.has(rest) : m.needs?.has(rest))) ? "" : undefined;
 }
 
 /** An elided stem ("Zimt-") has at least this many letters; shared with src/stepFilter.ts. */
@@ -146,14 +148,14 @@ export function completeStem(stem: string, word: string, loose = false): string 
     const long = at > stem.length + SPREAD;
     if (long && !LONG_FRONTS.has(front)) continue;
     if (!HEADS.includes(rest)) continue;
-    // A stem of a middle group ("Rot-", "Erd-") beside "Weißweinessig" / "Walnussöl": the middle is shared or nothing is completed.
+    // A stem of a middle group ("Rot-", "Erd-") beside "Weißweinessig" / "Walnussöl": the middle is shared, refused for a head that needs it, or the plain cut.
     const shared = sharedMiddle(stem, front, rest, word);
     const viaMiddle = shared !== undefined && shared !== "";
     // A long front (a known single component) is a cut for the names of a shopping list, and strict only through a shared middle
     // ("Trauben- oder Kürbiskernöl"). Loose (names of a shopping list): "Rotwein|essig" is a cut too ("Balsamico- oder Rotweinessig").
     if (long && !loose && !viaMiddle) continue;
     const wine = loose && rest === "essig" && front.endsWith("wein");
-    // A front ending in a head is no cut, so a stem is never refused ("") at a position that main skips anyway: this check comes first.
+    // A front ending in a head is no cut, the front-ends-in-a-head check comes before the return, so a stem is never refused ("") at a position that is no cut anyway.
     if (!wine && !viaMiddle && HEADS.some((h) => front.length > h.length && front.endsWith(h))) continue;
     if (shared !== undefined) return shared || undefined;
     cuts.push(at);

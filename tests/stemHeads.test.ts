@@ -3,6 +3,21 @@ import { describe, expect, it } from "vitest";
 import { completeStem } from "../src/stemHeads";
 
 describe("completeStem", () => {
+  it("a bound nut or kernel stem invents no word beside a head that needs its middle", () => {
+    for (const [stem, word] of [
+      ["Hasel", "Mandelmehl"],
+      ["Hasel", "Mandelmilch"],
+      ["Erd", "Mandelbutter"],
+      ["Wal", "Pinienkerne"],
+      ["Trauben", "Weizenmehl"],
+    ]) {
+      expect(completeStem(stem, word)).toBeUndefined();
+      expect(completeStem(stem, word, true)).toBeUndefined();
+    }
+    expect(completeStem("Hasel", "Walnüsse")).toBe("Haselnüsse");
+    expect(completeStem("Erd", "Walnussbutter")).toBe("Erdnussbutter");
+    expect(completeStem("Rot", "Weißkohl")).toBe("Rotkohl");
+  });
   it("completes at a certain cut", () => {
     expect(completeStem("Schweine", "Rinderhackfleisch")).toBe("Schweinehackfleisch");
     expect(completeStem("Zimt", "Rumstollen")).toBe("Zimtstollen");

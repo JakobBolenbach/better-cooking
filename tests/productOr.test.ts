@@ -42,6 +42,16 @@ describe("splitTitleOr", () => {
   it("a bound stem without a shared middle gives no part, a free one keeps the plain cut", () => {
     expect(splitTitleOr("Trauben- oder Walnussöl")).toEqual(["Walnussöl"]);
     expect(splitTitleOr("Erd- oder Sonnenblumenöl")).toEqual(["Sonnenblumenöl"]);
+    expect(splitTitleOr("Hasel- oder Mandelmehl")).toEqual(["Mandelmehl"]);
+    expect(splitTitleOr("Hasel- oder Mandelmilch")).toEqual(["Mandelmilch"]);
+    expect(splitTitleOr("Erd- oder Mandelbutter")).toEqual(["Mandelbutter"]);
+    expect(splitTitleOr("Wal- oder Pinienkerne")).toEqual(["Pinienkerne"]);
+    expect(splitTitleOr("Trauben- oder Weizenmehl")).toEqual(["Weizenmehl"]);
+    expect(splitTitleOr("Erd- oder Mandelpaste")).toEqual(["Mandelpaste"]);
+    expect(splitTitleOr("Hasel- oder Kokosflocken")).toEqual(["Kokosflocken"]);
+    expect(splitTitleOr("Hasel- oder Mandelsirup")).toEqual(["Mandelsirup"]);
+    expect(splitTitleOr("Hasel- oder Mandelpulver")).toEqual(["Mandelpulver"]);
+    expect(splitTitleOr("Erd- oder Walnussbutter")).toEqual(["Erdnussbutter", "Walnussbutter"]);
     expect(splitTitleOr("Sonnenblumen- oder Kürbiskernöl")).toEqual(["Sonnenblumenöl", "Kürbiskernöl"]);
     expect(splitTitleOr("Oliven- oder Sonnenblumenöl")).toEqual(["Sonnenblumenöl"]);
   });
