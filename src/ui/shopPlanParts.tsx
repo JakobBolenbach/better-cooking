@@ -6,6 +6,7 @@ import { formatDate, locale, tr, type Key } from "../i18n";
 import { todayIso } from "../parse";
 import { MAX_CANDIDATES } from "../shopPrices";
 import type { HintView, LineView, MissingView, MissingWhy, PartView, PlanView, StoreView } from "../shopPlanView";
+import type { ReferenceHint } from "../shopPlanMissing";
 import { legText } from "./shopPlanRoute";
 import type { PlanMode } from "./shopPlanUi";
 
@@ -263,14 +264,40 @@ function missingText(m: MissingView): string {
   if (m.why?.kind === "unit") return unitText(m.name, m.why);
   if (m.why?.kind === "expired") return tr("shopPlanMissingExpired", { item: m.name });
   if (m.why?.kind === "appOnly") return tr("shopPlanMissingApp", { item: m.name });
+  if (m.why?.kind === "noSource")
+    return tr("shopPlanMissingNoSource", { item: m.name, stores: m.why.searched.join(", ") });
+  if (m.why?.kind === "noMatch")
+    return tr("shopPlanMissingNoMatch", { item: m.name, title: m.why.near.title, store: m.why.near.store });
   return tr("shopPlanMissingNone", { item: m.name });
 }
 
-export function Missing({ items }: { items: MissingView[] }) {
+const REFERENCE_HINT: Record<ReferenceHint, Key> = {
+  off: "shopPlanRefOff",
+  unticked: "shopPlanRefUnticked",
+  notFetched: "shopPlanRefNotFetched",
+};
+
+/** Why the items without a price have no reference price either; the button only opens the setting (a fetch starts from "Fetch prices"). */
+function ReferenceNote(p: { hint: ReferenceHint; n: number; onSettings?: () => void }) {
+  return (
+    <div class="rz-hinweis" role="note" data-reference-hint={p.hint}>
+      <p>{tr(REFERENCE_HINT[p.hint], { n: p.n })}</p>
+      {p.hint === "off" && p.onSettings && (
+        <button type="button" class="rz-knopf rz-knopf-klein" onClick={p.onSettings}>
+          {tr("shopPlanRefSetting")}
+        </button>
+      )}
+    </div>
+  );
+}
+
+export function Missing(p: { items: MissingView[]; hint?: ReferenceHint; onSettings?: () => void }) {
+  const { items } = p;
   if (items.length === 0) return null;
   return (
     <section class="rz-sp-fehlt">
       <h2 class="rz-sp-kopf">{tr("shopPlanMissing")}</h2>
+      {p.hint && <ReferenceNote hint={p.hint} n={items.filter((m) => !m.elsewhere).length} onSettings={p.onSettings} />}
       <ul class="rz-sp-liste">
         {items.map((m, i) => (
           <li key={i} class="rz-sp-zeile">

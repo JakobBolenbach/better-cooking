@@ -35,6 +35,8 @@ import { RequestGate } from "../src/requestGate";
 import { marketList } from "./chains/pennyFixtures";
 import { normalWeek, productPage, sitemap } from "./chains/aldiNordFixtures";
 import { fakeVault } from "./vaultFake";
+import { planInput, runPlan } from "../src/shopPlanItems";
+import { planView } from "../src/shopPlanView";
 
 const STORES =
   "# Stores\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Aldi Nord | Aldi | | | | yes |\n| Rewe | Rewe | | | | yes |\n\n\n## Lidl\n- Place: Köln\n";
@@ -677,5 +679,22 @@ describe("regular prices of a store", () => {
     await r.fetcher.run();
     const after = parseCatalog(r.texts.get("Prices/Aldi Nord.md")!);
     expect(after.ok && after.catalog.regular.map((x) => x.id)).toEqual([]);
+  });
+});
+
+describe("the plan's hint about reference prices", () => {
+  const REWE_ONLY =
+    "# Stores\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Rewe | Rewe | | | | yes |\n";
+  const LIST = "# List\n\n- [ ] 1 Zweig Thymian\n";
+  it("starts no request: showing it, and a run with the setting off, never ask Aldi Nord", async () => {
+    const r = setup({ "Stores.md": REWE_ONLY }, undefined, LIST, { reference: () => false });
+    const input = planInput(LIST, REWE_ONLY, { catalogs: {}, today: "2026-12-08" });
+    const req = { today: "2026-12-08", mode: "atMost" as const };
+    const reference = { on: false, ticked: r.fetcher.referenceTicked() };
+    const view = planView(runPlan(input, req), input, { ...req, reference });
+    expect(view?.referenceHint).toBe("off");
+    expect(r.asked).toEqual([]);
+    await r.fetcher.run();
+    expect(r.asked.filter((u) => u.includes("aldi-nord.de"))).toEqual([]);
   });
 });

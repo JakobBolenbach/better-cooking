@@ -146,6 +146,8 @@ export function ShopPlanPage(p: {
   onStores: () => void;
   /** The hint's button: to "Where do you shop?" on the Stores page (#330). Unset: it leads to the Stores page. */
   onNear?: () => void;
+  /** The reference hint's button: opens the setting "Fetch reference prices". Unset: no button. */
+  onSettings?: () => void;
   onBack: () => void;
   /** A notice about two notes for the Stores note, shown under the title. */
   conflict?: ComponentChildren;
@@ -184,10 +186,14 @@ export function ShopPlanPage(p: {
   const chosen = (picked ?? ids).filter((id) => ids.includes(id));
   const empty = planEmpty(input);
   const none = mode === "chosen" && chosen.length === 0;
-  const key = JSON.stringify([settings, today, mode, chosen]);
+  // The device's box for reference prices is only known with the fetch API (without it the plan gives no hint).
+  const reference = p.prices?.referenceTicked
+    ? { on: p.settings.shopReference, ticked: p.prices.referenceTicked() }
+    : undefined;
+  const key = JSON.stringify([settings, today, mode, chosen, reference ?? null]);
   const view = useMemo(() => {
     if (empty || none) return null;
-    const req = { today, mode, chosen, settings };
+    const req = { today, mode, chosen, settings, ...(reference ? { reference } : {}) };
     return planView(runPlan(input, req), input, req);
   }, [input, key]);
   const why = empty ?? (view && nothingPriced(view) ? "noMatch" : null);
@@ -241,7 +247,7 @@ export function ShopPlanPage(p: {
               <StoreSections stores={view.stores} onChoice={choose} />
               {view.reference && <ReferenceSection reference={view.reference} />}
               <Total view={view} />
-              <Missing items={view.missing} />
+              <Missing items={view.missing} hint={view.referenceHint} onSettings={p.onSettings} />
               <Notes view={view} mode={mode} />
             </>
           )}

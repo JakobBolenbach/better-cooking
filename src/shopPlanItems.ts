@@ -17,7 +17,8 @@ import { isWater } from "./water";
 import type { Settings } from "./settings";
 import { parseAmount } from "./shopAmount";
 import { bundle } from "./shopBundle";
-import { referenceFor, referenceSources, type ReferenceSource } from "./shopReference";
+import { referenceFor, referenceScan, type ReferenceSource } from "./shopReference";
+import { sourceNotes, type SourceNote } from "./shopPlanSources";
 import { planShopping, type PlanRequest, type ShopItem, type ShopResult, type ShopStore } from "./shopPlan";
 import { resolveSettings, type PriceRow, type ShopSettings } from "./shopPrices";
 import { split } from "./shoppingEdit";
@@ -99,6 +100,8 @@ export interface PlanInput {
   searchFailed?: string[];
   /** The regular prices of the fetched chains for the items, in the order of preference (src/shopReference.ts). */
   reference?: ReferenceSource[];
+  /** The prices notes of the chains the plan read: why an item has no price (src/shopPlanMissing.ts). Empty without any note. */
+  notes?: SourceNote[];
 }
 
 /** The fetched-prices notes of the stores as the page has them; none: the plan is the one of the price book alone. */
@@ -177,6 +180,16 @@ export function planInput(listText: string, storesText: string, notes?: FetchedN
     return row && !gone.has(row) ? [{ name: e.fields.item.trim(), row }] : [];
   });
   const own = prices.flatMap((r) => part.get(r) ?? (gone.has(r) ? [] : [r]));
+  const reference =
+    has && !notes.withoutReference
+      ? referenceScan({
+          items,
+          catalogs: notes.catalogs,
+          choices,
+          today: notes.today,
+          includeAppOnly: notes.includeAppOnly,
+        })
+      : undefined;
   return {
     items,
     stores,
@@ -186,16 +199,14 @@ export function planInput(listText: string, storesText: string, notes?: FetchedN
     ...(home ? { home } : {}),
     ...(homeText ? { homeText } : {}),
     searchFailed,
-    reference:
-      has && !notes.withoutReference
-        ? referenceSources({
-            items,
-            catalogs: notes.catalogs,
-            choices,
-            today: notes.today,
-            includeAppOnly: notes.includeAppOnly,
-          })
-        : [],
+    reference: reference?.sources ?? [],
+    notes: sourceNotes({
+      chains,
+      ...(found ? { found } : {}),
+      ...(reference ? { reference: reference.notes } : {}),
+      headers,
+      ...(notes ? { today: notes.today } : {}),
+    }),
   };
 }
 

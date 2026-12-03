@@ -70,6 +70,8 @@ export interface PricesApi {
   confirm(auto?: boolean, reference?: boolean): void;
   /** The setting for reference prices is on, the run would ask for them (Aldi Nord is no chain in use) and this device has not ticked its separate box: the notice asks again, only for that (ADR 0012 D9). Unset: never. */
   referenceAsk?(storesText: string, catalogs?: Record<string, string | undefined>): boolean;
+  /** This device ticked the separate box for reference prices (only that, whatever the setting says). Unset: not known. */
+  referenceTicked?(): boolean;
   /** Remembers the box for reference prices on this device (the notice that came after the first one). */
   confirmReference?(on: boolean): void;
   /** The automatic fetch is on for this device (confirmed, and the switch is on). */

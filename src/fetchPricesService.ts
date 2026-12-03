@@ -191,6 +191,7 @@ export class PriceFetcher implements PricesApi {
     this.host.reference?.() === true &&
     !this.device.referenceOk() &&
     this.chainsInUse(storesText, catalogs).some((c) => c.reference === true);
+  referenceTicked = (): boolean => this.device.referenceOk();
   /** The reference fetch may run: the setting is on and this device ticked the separate box. */
   private referenceAllowed = (): boolean => this.host.reference?.() === true && this.device.referenceOk();
   confirmReference = (on: boolean): void => this.device.setReference(on);

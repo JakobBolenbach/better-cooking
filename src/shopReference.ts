@@ -38,9 +38,21 @@ export interface ReferenceInput {
   includeAppOnly?: boolean;
 }
 
+/** The chain the reference fetch asks (ADR 0012 D9): the first of the order; the others are only read when a note of them exists. */
+export const FETCHED_REFERENCE_ID = REFERENCE_CHAINS[0].id;
+
+/** The sources of the chains that have a readable note, and the titles of the products of every such note (also of one without a regular row). */
+export interface ReferenceScan {
+  sources: ReferenceSource[];
+  notes: { id: string; name: string; titles: string[] }[];
+}
+
 /** The sources of the chains that have a readable note, in the order of the preference; a chain without a note or without a regular row is left out. */
-export function referenceSources(input: ReferenceInput): ReferenceSource[] {
+export const referenceSources = (input: ReferenceInput): ReferenceSource[] => referenceScan(input).sources;
+
+export function referenceScan(input: ReferenceInput): ReferenceScan {
   const out: ReferenceSource[] = [];
+  const notes: ReferenceScan["notes"] = [];
   for (const { id, name } of REFERENCE_CHAINS) {
     const text = input.catalogs[id];
     if (!text?.trim()) continue;
@@ -56,8 +68,9 @@ export function referenceSources(input: ReferenceInput): ReferenceSource[] {
     });
     const rows = found.rows.filter((r) => !isOffer(r) && !r.earlier);
     if (rows.length) out.push({ id, name, rows });
+    if (found.stores[store]?.state === "ok") notes.push({ id, name, titles: found.titles[store] ?? [] });
   }
-  return out;
+  return { sources: out, notes };
 }
 
 /** A reference price for an item: the chain that gave it and the line as the plan shows a line (the price is for the need, in packs). */

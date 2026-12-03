@@ -64,6 +64,8 @@ export interface FetchedResult {
   retagged: Map<PriceRow, PriceRow[]>;
   /** Per store id that has a note the plan reads or knows to be damaged. */
   stores: Record<string, StoreFetch>;
+  /** Per store id with a readable note: the titles of its products that can be priced today (the plan says "similar: ..." for an item it did not recognise, src/shopPlanMissing.ts). */
+  titles: Record<string, string[]>;
 }
 
 /** A product of a catalog: what the matcher reads, and the price rows it gives (an offer with an app price gives two). */
@@ -278,13 +280,14 @@ function settle(gone: Gone, items: readonly ShopItem[], out: FetchedResult): voi
 
 /** The fetched rows for a shopping list: see the head for the rules. Without any note it is empty (the plan works as before). */
 export function fetchedRows(input: FetchedInput): FetchedResult {
-  const out: FetchedResult = { rows: [], superseded: new Set(), retagged: new Map(), stores: {} };
+  const out: FetchedResult = { rows: [], superseded: new Set(), retagged: new Map(), stores: {}, titles: {} };
   const gone: Gone = new Map();
   for (const store of input.stores) {
     const { catalog, state } = readCatalog(input.catalogs[store.id]);
     if (state) out.stores[store.id] = state;
     if (!catalog) continue;
     const entries = usableEntries(catalog, store.id, input.today, input.includeAppOnly !== false);
+    out.titles[store.id] = entries.map((e) => e.title);
     const ready = prepareCatalog(entries);
     for (const item of input.items) out.rows.push(...rowsFor(item, ready, store, input, gone));
   }

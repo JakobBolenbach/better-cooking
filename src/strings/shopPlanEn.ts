@@ -89,4 +89,13 @@ export const shopPlanEn: Record<keyof typeof shopPlanDe, string> = {
   shopPlanAiNo: "AI: poor match",
   shopPlanNotThisFor: "Not this product: {product}",
   shopPlanAlwaysFor: "Always this product: {product}",
+  shopPlanMissingNoSource: "{item}: no source has it (looked at {stores})",
+  shopPlanMissingNoMatch: "{item}: not recognised, similar: “{title}” at {store}",
+  shopPlanRefOff:
+    "Fetch reference prices is off: without a reference price {n} items stay without a price. With the setting the plan can estimate them.",
+  shopPlanRefUnticked:
+    "Reference prices are on but not allowed on this device: “Fetch prices” asks for it. Until then {n} items stay without a price.",
+  shopPlanRefNotFetched:
+    "Reference prices are on but not fetched yet: “Fetch prices” gets them. Until then {n} items stay without a price.",
+  shopPlanRefSetting: "Open the setting",
 };

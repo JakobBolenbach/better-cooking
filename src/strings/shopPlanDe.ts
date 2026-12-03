@@ -87,4 +87,13 @@ export const shopPlanDe = {
   shopPlanAiNo: "KI: eher nicht passend",
   shopPlanNotThisFor: "Nicht dieses Produkt: {product}",
   shopPlanAlwaysFor: "Immer dieses Produkt: {product}",
+  shopPlanMissingNoSource: "{item}: keine Quelle hat es (gesucht bei {stores})",
+  shopPlanMissingNoMatch: "{item}: nicht erkannt, ähnlich: „{title}“ bei {store}",
+  shopPlanRefOff:
+    "Richtpreise holen ist aus: ohne Richtpreis bleiben {n} Artikel ohne Preis. Mit der Einstellung kann der Plan sie schätzen.",
+  shopPlanRefUnticked:
+    "Richtpreise sind an, aber auf diesem Gerät nicht erlaubt: bei „Preise holen“ fragt das Plugin danach. Bis dahin bleiben {n} Artikel ohne Preis.",
+  shopPlanRefNotFetched:
+    "Richtpreise sind an, aber noch nicht geholt: „Preise holen“ holt sie. Bis dahin bleiben {n} Artikel ohne Preis.",
+  shopPlanRefSetting: "Einstellung öffnen",
 };

@@ -12,7 +12,7 @@ import { amountText } from "./shopping";
 import { referencePrices, referenceSum, type ReferenceView } from "./shopPlanReference";
 export { lacking, nothingPriced, onlyReference, planEmpty, type PlanEmpty } from "./shopPlanEmpty";
 import { routeView, type Leg, type RouteView } from "./shopPlanRoute";
-import { missingViews, type MissingView } from "./shopPlanMissing";
+import { missingViews, referenceHint, type MissingView, type ReferenceHint } from "./shopPlanMissing";
 export type { MissingView, MissingWhy } from "./shopPlanMissing";
 
 export interface LineView {
@@ -132,12 +132,16 @@ export interface PlanView {
   route: RouteView | null;
   /** Reference prices for the items no chain of the plan prices (D9); null when there are none. */
   reference: ReferenceView<LineView> | null;
+  /** Why the items without a price have no reference price either, when that can change by the user's hand (the setting, this device's box, a fetch); once above the list "not in this plan". */
+  referenceHint?: ReferenceHint;
 }
 
 /** What the view needs besides the result: today and the settings the plan was made with. */
 export interface ViewRequest {
   today: string;
   settings?: Partial<ShopSettings>;
+  /** The setting "Fetch reference prices" and this device's box; unset: the plan does not know, it gives no hint. */
+  reference?: { on: boolean; ticked: boolean };
 }
 
 /** The amount as text; an estimate below one gram is "1 g", not "500 mg" (a pinch is no exact weight). */
@@ -305,6 +309,8 @@ export function planView(result: ShopResult, input: PlanInput, req: ViewRequest)
   const route = result.tour ? routeView(plan, input.home, input.homeText, result.offRoute) : null;
   const refs = referencePrices(plan.missing, input.items, input.reference ?? [], s, req.today);
   const refLines = [...refs.values()];
+  const missing = missingViews(plan, input, req.today, s, refs);
+  const hint = referenceHint(req.reference, input, missing);
   return {
     stores: plan.stores.map((st) => ({
       name: st.name,
@@ -326,7 +332,8 @@ export function planView(result: ShopResult, input: PlanInput, req: ViewRequest)
           sum: referenceSum(refLines.map((r) => r.line)),
         }
       : null,
-    missing: missingViews(plan, input, req.today, s, refs),
+    missing,
+    ...(hint ? { referenceHint: hint } : {}),
     priceSum: plan.priceSum,
     total: plan.total,
     travelCost: plan.travelCost,
