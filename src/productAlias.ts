@@ -1,5 +1,5 @@
 // One-way aliases for the matcher (issue #346): a recipe name and the shelf name of the same product differ ("Parmesan" is
-// "Parmigiano Reggiano" on the shelf). Only true synonyms stand here, never a substitute (vanilla sugar for vanilla, quark by fat level).
+// "Parmigiano Reggiano" on the shelf). Only true synonyms stand here, never a substitute (vanilla sugar for vanilla, quark by fat level: src/productSubstitute.ts).
 // The table is read in one direction, recipe to shelf, and only by the matcher; the list's identity (SYNONYMS in src/ingredientKey.ts)
 // is not touched. The shelf words of an alias must be met by an equal title word (no compound: "Büffelmozzarella", "Trinkkakaopulver").
 // A free word beside them is not asked for its place, so every alias has its own veto words: a title with one of them as a word

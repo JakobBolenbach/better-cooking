@@ -25,7 +25,6 @@ import { buyNames, containerOf } from "./buyName";
 import { chooseCandidates, hasChoices, type ProductChoice } from "./productChoices";
 import {
   TOP_PER_STORE,
-  matchPrepared,
   prepareCatalog,
   prepareItem,
   scoreProduct,
@@ -33,6 +32,7 @@ import {
   type PreparedItem,
   type MatchProduct,
 } from "./productMatch";
+import { matchSubstituting } from "./productSubstitute";
 import { parseAmount } from "./shopAmount";
 import type { ShopItem } from "./shopPlanTypes";
 import { isOffer, isoDay, needTag, priceNeed, priceNeedAny, priceUsable, sameBrand, type PriceRow } from "./shopPrices";
@@ -190,22 +190,20 @@ const passing = (wanted: PreparedItem, ready: readonly CatalogEntry<Entry>[]): E
 
 /**
  * The products of the first name that finds any: the buy names of the item (src/buyName.ts), the main one first. The same path as the
- * fetch (`wantedOf`), so what was fetched for an item is what the plan matches it with.
+ * fetch (`wantedOf`), so what was fetched for an item is what the plan matches it with. Only when no name has a real product does a
+ * substitute price the item (src/productSubstitute.ts); `substitute` says so.
  */
 function firstMatch(item: ShopItem, ready: readonly CatalogEntry<Entry>[]) {
   const need = { unit: item.unit, compare: (a: Entry, b: Entry) => a.cost - b.cost };
   const hint = item.container ?? containerOf(item.name) ?? item.unit;
-  const [main, ...alts] = buyNames(item.name, false);
-  if (main === undefined) return { wanted: prepareItem(item.name, hint), auto: [] };
-  let wanted = prepareItem(main, hint);
-  let auto = matchPrepared(wanted, ready, TOP_PER_STORE, need);
-  for (const alt of alts) {
-    if (auto.length) break;
-    const next = prepareItem(alt, hint);
-    const found = matchPrepared(next, ready, TOP_PER_STORE, need);
-    if (found.length) ({ wanted, auto } = { wanted: next, auto: found });
-  }
-  return { wanted, auto };
+  const names = buyNames(item.name, false);
+  if (!names.length) return { wanted: prepareItem(item.name, hint), auto: [], substitute: false };
+  return matchSubstituting(
+    names.map((n) => prepareItem(n, hint)),
+    ready,
+    need,
+    TOP_PER_STORE,
+  );
 }
 
 /** The rows of one item (one need of its key) at one store, and the hand rows they supersede (into `gone`). */
@@ -218,7 +216,7 @@ function rowsFor(
 ): PriceRow[] {
   // The container tells the aisle ("2 Dosen Tomaten" is tinned, "500 g Tomaten" is fresh); the unit alone does not.
   // The name itself first; an alternative ("..., ersatzweise normale Walnusskerne") only when the store has nothing for the one before.
-  const { wanted, auto } = firstMatch(item, ready);
+  const { wanted, auto, substitute } = firstMatch(item, ready);
   const fits = usableFor(item);
   const {
     picked: chosen,
@@ -252,6 +250,7 @@ function rowsFor(
       need: tag,
       ...(cheaper ? { cheaper } : {}),
       ...(marked.includes(e) ? { aiNo: true } : {}),
+      ...(substitute ? { substitute: true } : {}),
     })),
   );
   for (const h of hand) {
@@ -289,5 +288,16 @@ export function fetchedRows(input: FetchedInput): FetchedResult {
     for (const item of input.items) out.rows.push(...rowsFor(item, ready, store, input, gone));
   }
   settle(gone, input.items, out);
+  out.rows = withoutBeatenSubstitutes(out.rows, input.hand);
   return out;
+}
+
+/**
+ * A substitute never beats a real match: its rows are dropped when any store has a real fetched row for the same item and need, or a hand
+ * price for the item stands (a regular or offer row of the price book, which is a real price).
+ */
+function withoutBeatenSubstitutes(rows: PriceRow[], hand: readonly PriceRow[]): PriceRow[] {
+  const real = new Set(rows.filter((r) => !r.substitute).map((r) => `${r.item}|${r.need ?? ""}`));
+  const handKeys = new Set(hand.filter((r) => !r.fallback).map((r) => r.item));
+  return rows.filter((r) => !r.substitute || !(real.has(`${r.item}|${r.need ?? ""}`) || handKeys.has(r.item)));
 }

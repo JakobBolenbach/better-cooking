@@ -42,6 +42,8 @@ export interface LineView {
   earlier?: boolean;
   /** The AI rated the product as a poor match: marked "AI". */
   aiNo?: boolean;
+  /** A substitute product, shown as an estimate. */
+  substitute?: boolean;
   /** Deposit on top of the price (EUR). */
   deposit?: number;
   /** The user's choice costs more than the cheapest usable candidate of the store: `extra` EUR more than this `product`. */
@@ -71,6 +73,7 @@ export interface PartView {
   until?: string;
   earlier?: boolean;
   aiNo?: boolean;
+  substitute?: boolean;
   deposit?: number;
   appOnly?: boolean;
   seen?: string;
@@ -178,6 +181,7 @@ function partView(p: PlanPart, l: PlanLine, store: string, input: PlanInput): Pa
     ...(p.until ? { until: p.until } : {}),
     ...(p.earlier ? { earlier: true } : {}),
     ...(p.aiNo ? { aiNo: true } : {}),
+    ...(p.substitute ? { substitute: true } : {}),
     ...(p.deposit !== undefined ? { deposit: p.deposit } : {}),
     ...(p.appOnly ? { appOnly: true } : {}),
     ...(p.seen ? { seen: p.seen } : {}),
@@ -228,6 +232,7 @@ export function lineView(l: PlanLine, store: string, input: PlanInput): LineView
       : {}),
     ...(l.earlier ? { earlier: true } : {}),
     ...(l.aiNo ? { aiNo: true } : {}),
+    ...(l.substitute ? { substitute: true } : {}),
     ...(l.deposit !== undefined ? { deposit: l.deposit } : {}),
     ...(l.from ? { from: l.from } : {}),
     ...(l.until ? { until: l.until } : {}),

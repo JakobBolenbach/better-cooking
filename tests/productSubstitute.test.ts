@@ -1,0 +1,81 @@
+// Self-written lines and product titles. Substitutes of the matcher (src/productSubstitute.ts): a real match always wins, a substitute
+// is marked, and the veto words keep another product out.
+import { describe, expect, it } from "vitest";
+import { prepareCatalog, prepareItem, type MatchProduct } from "../src/productMatch";
+import { matchSubstituting } from "../src/productSubstitute";
+
+const find = (item: string, titles: string[], alts: string[] = []) => {
+  const ready = prepareCatalog<MatchProduct>(titles.map((title) => ({ title })));
+  const names = [item, ...alts].map((n) => prepareItem(n));
+  const r = matchSubstituting(names, ready, {}, 3);
+  return { titles: r.auto.map((m) => m.product.title), substitute: r.substitute };
+};
+
+describe("table substitutes", () => {
+  it.each([
+    ["Vanillezucker", "Vanillinzucker 8 g"],
+    ["Magerquark", "Speisequark Magerstufe 500 g"],
+    ["Geflügelfond", "Fond 400 ml"],
+    ["Rinderfond", "Fond 400 ml"],
+    ["Hühnerfond", "Fond 400 ml"],
+  ])("%s is priced with %s, marked", (item, title) => {
+    expect(find(item, [title])).toEqual({ titles: [title], substitute: true });
+  });
+
+  it.each([
+    ["Geflügelfond", "Fischfond 400 ml"],
+    ["Geflügelfond", "Gemüsefond 400 ml"],
+    ["Geflügelfond", "Fond Fisch 400 ml"],
+    ["Geflügelfond", "Kalbsfond 400 ml"],
+    ["Geflügelfond", "Wildfond 400 ml"],
+    ["Rinderfond", "Fond Geflügel 400 ml"],
+    ["Vanillezucker", "Zucker 1 kg"],
+    ["Vanillezucker", "Vanillinzucker Pudding"],
+    ["Magerquark", "Speisequark 40 % 500 g"],
+    ["Magerquark", "Speisequark Magerstufe Erdbeer 500 g"],
+    ["Rinderfond", "Fond Schwein 400 ml"],
+  ])("%s is not priced with %s", (item, title) => {
+    expect(find(item, [title]).titles).toEqual([]);
+  });
+
+  it("a real match wins, the substitute is not even named", () => {
+    expect(find("Magerquark", ["Speisequark Magerstufe 500 g", "Magerquark 250 g"])).toEqual({
+      titles: ["Magerquark 250 g"],
+      substitute: false,
+    });
+    expect(find("Vanillezucker", ["Vanillinzucker 8 g", "Bourbon Vanillezucker 8 g"]).substitute).toBe(false);
+  });
+
+  it("a real product of an alternative name wins over a substitute of the main name", () => {
+    const r = find("Geflügelfond", ["Fond 400 ml", "Hühnerbrühe 500 ml"], ["Hühnerbrühe"]);
+    expect(r).toEqual({ titles: ["Hühnerbrühe 500 ml"], substitute: false });
+  });
+});
+
+describe("variants", () => {
+  it("a light or lactose-free product prices the plain name, marked", () => {
+    expect(find("Joghurt", ["Joghurt light 500 g"])).toEqual({ titles: ["Joghurt light 500 g"], substitute: true });
+    expect(find("Frischkäse", ["Frischkäse laktosefrei 200 g"]).substitute).toBe(true);
+  });
+  it("is dropped as soon as the plain product exists", () => {
+    expect(find("Joghurt", ["Joghurt light 500 g", "Joghurt 500 g"])).toEqual({
+      titles: ["Joghurt 500 g"],
+      substitute: false,
+    });
+  });
+  it("is no substitute when the name asks for it", () => {
+    expect(find("Joghurt light", ["Joghurt light 500 g"]).substitute).toBe(false);
+    expect(find("Frischkäse laktosefrei", ["Frischkäse laktosefrei 200 g"]).substitute).toBe(false);
+  });
+  it("a red onion prices an onion only when no plain onion exists", () => {
+    expect(find("Zwiebel", ["Rote Zwiebeln 500 g"])).toEqual({ titles: ["Rote Zwiebeln 500 g"], substitute: true });
+    expect(find("Zwiebeln", ["Rote Zwiebeln 500 g", "Zwiebeln 1 kg"])).toEqual({
+      titles: ["Zwiebeln 1 kg"],
+      substitute: false,
+    });
+    expect(find("Rote Zwiebel", ["Rote Zwiebeln 500 g"]).substitute).toBe(false);
+  });
+  it("a red product of another name is no substitute", () => {
+    expect(find("Paprika", ["Rote Paprika 500 g"]).substitute).toBe(false);
+  });
+});

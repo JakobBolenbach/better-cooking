@@ -46,6 +46,8 @@ export interface PriceRow {
   cheaper?: { product: string; price: number };
   /** The AI rated this product as a poor match (`ai-no`); it was taken because no other candidate was usable. */
   aiNo?: boolean;
+  /** The product is a substitute (src/productSubstitute.ts): the plan marks the price as an estimate. */
+  substitute?: boolean;
   /** A copy of a general item's row for a more specific item: only used by a store that has no usable row of its own for the item. */
   fallback?: boolean;
 }
