@@ -3,16 +3,13 @@ import {
   ADVERB_WORDS,
   ALTERNATIVE_WORDS,
   EXAMPLE_WORDS,
-  KIND_CHANGER_WORDS,
   KITCHEN_WORDS,
   NOISE_WORDS,
-  PRODUCT_WORDS,
   foldedSet,
   inSetOrDeclined,
   normalize,
 } from "./ingredientWords";
-import { withoutNotes, withoutPlaceNote } from "./ingredientNotes";
-import { KIND_WORDS } from "./productMatchWords";
+import { KIND_PART, SOURCE_MARKER, withoutNotes, withoutPlaceNote } from "./ingredientNotes";
 
 const markerWords = (list: string[]) =>
   `(?:${list.map((w) => w.replace(/[.]/g, "\\.").replace(/ /g, "\\s*")).join("|")})(?=[\\s,:;]|$)`;
@@ -21,11 +18,6 @@ const ALTERNATIVE = marker(ALTERNATIVE_WORDS);
 const EXAMPLE = marker(EXAMPLE_WORDS);
 const OR = /(?:^|\s)(?:oder|or)(?:\s|$)/iu;
 
-/** Words of a part that make another product ("Vollkorn", "getrocknet", "rot", "TK"): such a part after an example is a kind of the thing, not another example. */
-const KIND_PART = foldedSet(
-  ...[...PRODUCT_WORDS, ...KIND_WORDS, ...KIND_CHANGER_WORDS],
-  ...["vollkorn", "getrocknet", "gefroren", "dried", "whole", "wholegrain", "wholewheat", "glutenfrei", "laktosefrei"],
-);
 /** Words that are only preparation or filler: a part of them after an alternative is no alternative either. */
 const PREPARATION = foldedSet(...KITCHEN_WORDS, ...NOISE_WORDS, ...ADVERB_WORDS, "und", "and");
 
@@ -72,12 +64,13 @@ export function split(name: string): { main: string; tail: string; alternatives:
   const kindAfter: ("or" | "example" | "alternative" | undefined)[] = [];
   let sticky: "or" | "example" | "alternative" | undefined;
   let previousKind = false;
+  const mainPart = i >= 0 ? noBrackets.slice(0, i) : noBrackets;
   const commaParts =
     i >= 0
       ? noBrackets
           .slice(i + 1)
           .split(/,(?!\d)/)
-          .map(withoutNotes)
+          .map((part) => refiningSources(withoutNotes(part), mainPart))
           .filter(Boolean)
       : [];
   for (const part of commaParts) {
@@ -88,16 +81,39 @@ export function split(name: string): { main: string; tail: string; alternatives:
     previousKind = carriesKind(part);
     kindAfter.push(own ?? (sticky === "alternative" && onlyPreparation(part) ? "example" : sticky));
   }
+  const bracketParts = segments.map((seg) => refiningSources(seg, mainPart)).filter(Boolean);
+  segments.length = 0;
+  segments.push(...bracketParts);
   const bracketKinds = segments.map(kindOf);
   segments.push(...commaParts);
   const kinds = [...bracketKinds, ...kindAfter];
   const alternatives = segments.flatMap((s, n) => (kinds[n] === "alternative" ? alternativePieces(s) : []));
   return {
-    main: i >= 0 ? noBrackets.slice(0, i) : noBrackets,
+    main: mainPart,
     tail: segments.filter((_s, n) => !kinds[n]).join(" "),
     alternatives,
   };
 }
+
+/**
+ * A product the source names stays only when it is a closer form of the main name (the same head as a compound: "Öl" and
+ * "Sonnenblumenöl"). One that replaces the written product ("Dinkelmehl" with "Weizenmehl") or is no product is dropped, so it is never
+ * searched before the written name and never travels with the name when lines are merged.
+ */
+function refiningSources(part: string, main: string): string {
+  const head =
+    (main.match(/[\p{L}]+/gu) ?? [])
+      .filter((w) => !/^(?:type|typ)$/iu.test(w))
+      .pop()
+      ?.toLowerCase() ?? "";
+  const refines = (product: string): boolean =>
+    head.length >= 2 && product.toLowerCase().endsWith(head) && product.length > head.length;
+  return part
+    .split(/\s*,(?!\d)\s*/)
+    .filter((p) => !SOURCE_PART.test(p) || refines(p.replace(SOURCE_PART, "").trim()))
+    .join(", ");
+}
+const SOURCE_PART = new RegExp(`^${SOURCE_MARKER}\\s+`, "iu");
 
 /** The alternatives one part names, each with its marker: "(ersatzweise X; wahlweise Y)" has two; a piece without a marker is preparation or a note. */
 const alternativePieces = (part: string): string[] =>

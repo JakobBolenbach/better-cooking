@@ -7,7 +7,7 @@
 // Pure, tested in tests/buyName.test.ts. Used by prepareItem (src/productMatch.ts), wantedOf (src/fetchPlan.ts) and the chains' searches.
 import { ingredientKeyUncached, plainName } from "./ingredientKey";
 import { splitOr } from "./buyOr";
-import { alternativesOf, withoutMarker } from "./ingredientTail";
+import { alternativesOf, split, withoutMarker } from "./ingredientTail";
 import {
   ADVERB_WORDS,
   ARTICLE_WORDS,
@@ -95,7 +95,11 @@ export const withoutContainer = (text: string): string =>
  * oder kaltes Wasser" and "Kochendes oder warmes Wasser" are water whatever the case of the first word; otherwise they are noise
  * as everywhere ("lauwarme Milch" is "Milch").
  */
+const WATER_PRODUCT = /sprudel|still|mineral|sparkling|kohlens|medium|classic|prickel|soda|tonic|quell|heil/iu;
 function mainText(name: string): string {
+  // Water with a preparation ("Wasser (abgekocht)", "Wasser, gefiltert") is water; sparkling, still and mineral water are products.
+  const { main, tail } = split(name);
+  if (tail && !WATER_PRODUCT.test(tail) && isWater(main)) return main;
   const withWater = plainName(name, true);
   const parts = splitOr(withWater);
   return parts.length > 1 && parts.every(isWater) ? withWater : plainName(name);
