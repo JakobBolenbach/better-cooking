@@ -3,6 +3,7 @@
 // Pure functions without Obsidian, tested in tests/ingredientKey.test.ts. German and English are kept apart: no translation.
 // Rule of thumb: when in doubt the names are different (two lines are better than one wrong line).
 
+import { TYPES, TYPE_WORDS } from "./flourType";
 import {
   ADVERB_WORDS,
   KITCHEN_WORDS,
@@ -45,9 +46,6 @@ const FILLER = words(
   ...["größe", "m", "xl", "size", "und", "and", "mit", "at", "into", "very", "sehr", "ggf", "z", "b"],
   ...SIZE_LEAD_WORDS,
 );
-
-/** Flour types ("Type 405"): other numbers are amounts. */
-const TYPES = "405|550|630|812|997|1050|1150|1370|1600|1700|1800";
 
 /** Irregular plurals and adjective forms as endings → base. */
 const IRREGULAR: [RegExp, string][] = [
@@ -137,7 +135,7 @@ function plainWords(text: string): string[] {
     .replace(/(\d+)[.,](\d+)\s*%(?:\s*fett)?/g, "$1.$2%")
     .replace(/(\d+)\s*%(?:\s*fett)?/g, "$1%")
     // Flour type: "Type 405", "Typ 405", "T405", "Mehl 405" are one notation; "Mehl 250 g" is an amount.
-    .replace(new RegExp(`\\b(?:type|typ|t)\\s*(${TYPES})\\b`, "gu"), "type$1")
+    .replace(new RegExp(`\\b(?:${TYPE_WORDS})\\s*(${TYPES})\\b`, "gu"), "type$1")
     .replace(new RegExp(`(mehl|flour)\\s+(${TYPES})\\b(?!\\s*(?:g|kg|gramm|ml|l)\\b)`, "gu"), "$1 type$2")
     .replace(/(\d\.\d)|\./g, (m: string) => (m.length > 1 ? m : " "))
     .replace(/[^\p{L}\p{N}%.\- ]+/gu, " ")
@@ -170,7 +168,7 @@ const IN_PIECES =
 function countedTail(tail: string, core: string[], kind?: Kind): string[] {
   const flour = isFlour(core);
   const packaged = isPackaged(core);
-  const pattern = `\\d+(?:[.,]\\d+)?\\s*%(?:\\s*fett)?|\\b(?:type|typ|t)\\s*(?:${TYPES})\\b|[\\p{L}\\p{N}-]+`;
+  const pattern = `\\d+(?:[.,]\\d+)?\\s*%(?:\\s*fett)?|\\b(?:${TYPE_WORDS})\\s*(?:${TYPES})\\b|[\\p{L}\\p{N}-]+`;
   const found = tail.replace(IN_PIECES, " ").match(new RegExp(pattern, "giu")) ?? [];
   const plain = found.map((raw) => plainWords(raw).join(" "));
   const use = useIndex(plain);
