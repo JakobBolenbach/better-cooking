@@ -43,6 +43,8 @@ export interface RunOptions {
   /** The `flyer` the note holds (a chain that reads one big document, Lidl: an unchanged one is not downloaded again), and the PDF text reader. */
   known?: KnownDocument;
   pdf?: PdfReader;
+  /** The flyer the user was asked about (`RunRequest.flyer`): a chain whose current document is another one reads nothing. */
+  flyer?: string;
   /** The budget of the day for the big download (src/largeBudget.ts); without it the file is not limited here. */
   ledger?: Ledger;
   /** Called when a part starts, and, for a big document, when its download starts, runs long (`late`) and its reading starts. */
@@ -87,6 +89,7 @@ function extrasOf(chain: ChainSource, get: PriceGet, mark: { cut: boolean }, opt
   if (!chain.large) return {};
   return {
     ...(options.known ? { known: options.known } : {}),
+    ...(options.flyer !== undefined ? { flyer: options.flyer } : {}),
     binary: watchedBinary(binaryOf(get, options), mark),
     ...(options.pdf ? { pdf: options.pdf } : {}),
     stage: (stage) => options.onStep?.(stage === "download" ? "flyer" : "reading"),

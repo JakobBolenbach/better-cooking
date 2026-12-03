@@ -11,6 +11,7 @@ import { formatCatalog } from "../src/priceCatalogWrite";
 import type { CatalogHeader } from "../src/priceCatalogHeader";
 import { header } from "./chains/lidlFixtures";
 import { FLYER_SLUG, LIDL_ID, makeTimers, NATIONAL_SLUG, setup } from "./fetchLidlHarness";
+import type { BinaryResponse } from "../src/chains/types";
 
 const timers = makeTimers();
 beforeAll(() => vi.stubGlobal("window", timers.window));
@@ -103,6 +104,74 @@ describe("one Lidl chain with two stores: one region, one flyer (#326)", () => {
   });
 });
 
+describe("the run is bound to the flyer the question named (#326)", () => {
+  const stale = () => Promise.resolve<BinaryResponse>({ status: 200, headers: {}, data: new ArrayBuffer(1), bytes: 1 });
+  it("a run for a flyer that is not the listed one downloads nothing, writes nothing and says why", async () => {
+    const r = setup({ stores: TWO, notes: { "Prices/Lidl.md": READ_BEFORE }, flyerSize: sizes, download: stale });
+    await r.fetcher.run({ large: LIDL_ID, force: true, flyer: "aktionsprospekt-23-11-2026-28-11-2026-reg901" });
+    expect(r.downloads).toEqual([]);
+    expect(r.fetcher.state().entries?.[0]?.flyer).toBe("flyerChanged");
+    expect(r.texts.get("Prices/Lidl.md")).toBe(READ_BEFORE);
+  });
+  it("a run for the flyer the question named downloads it", async () => {
+    const r = setup({
+      stores: TWO,
+      notes: { "Prices/Lidl.md": READ_BEFORE },
+      flyerSize: sizes,
+      pages: () => [[header()]],
+    });
+    await r.fetcher.run({ large: LIDL_ID, force: true, flyer: FLYER_SLUG });
+    expect(r.downloads).toHaveLength(1);
+    expect(r.downloads[0]).toContain(FLYER_SLUG);
+  });
+});
+
+describe("a refusal or a body over the cap closes the day (#326)", () => {
+  const one =
+    "# Stores\n\n## Lidl B\n- Chain: lidl\n- Market: DE90002 · Lidl, Nebenstr. 5, 12399 Beispieldorf\n- Region: 902\n";
+  it("after a refusal the bar shows 'today' and no button, so no tap reads small documents again", async () => {
+    const r = setup({
+      stores: one,
+      flyerSize: sizes,
+      download: () => Promise.resolve({ status: 403, headers: {}, data: new ArrayBuffer(0), bytes: 0 }),
+    });
+    await r.fetcher.run({ large: LIDL_ID });
+    expect(r.downloads).toHaveLength(1);
+    const text = r.texts.get("Prices/Lidl.md") ?? "";
+    expect(r.fetcher.largeClosed()).toBe(true);
+    expect(barModel(one, { lidl: text }, "2026-12-02", r.fetcher.largeClosed()).large).toMatchObject({
+      again: false,
+      today: true,
+    });
+  });
+});
+
+describe("a refusal after an earlier try (#326)", () => {
+  const one =
+    "# Stores\n\n## Lidl B\n- Chain: lidl\n- Market: DE90002 · Lidl, Nebenstr. 5, 12399 Beispieldorf\n- Region: 902\n";
+  it("a note tried yesterday and refused today is 'today', not 'again'", async () => {
+    const r = setup({
+      stores: one,
+      notes: {
+        "Prices/Lidl.md": note(
+          { market: "DE90002", region: "902", tried: `${NATIONAL_SLUG}@lidl@1`, attempt: yesterday },
+          false,
+        ),
+      },
+      flyerSize: sizes,
+      download: () => Promise.resolve({ status: 403, headers: {}, data: new ArrayBuffer(0), bytes: 0 }),
+    });
+    await r.fetcher.run({ large: LIDL_ID, force: true });
+    const text = r.texts.get("Prices/Lidl.md") ?? "";
+    const read = parseCatalog(text);
+    expect(read.ok && read.catalog.header.attempt?.day).toBe("2026-12-02");
+    expect(barModel(one, { lidl: text }, "2026-12-02", r.fetcher.largeClosed()).large).toMatchObject({
+      again: false,
+      today: true,
+    });
+  });
+});
+
 describe("`today` and the repeat", () => {
   const one =
     "# Stores\n\n## Lidl B\n- Chain: lidl\n- Market: DE90002 · Lidl, Nebenstr. 5, 12399 Beispieldorf\n- Region: 902\n";
@@ -126,9 +195,9 @@ describe("`today` and the repeat", () => {
     // the precondition of the claim: the note carries today's attempt, so only the day's record tells 'again' from 'today'
     const read = parseCatalog(text);
     expect(read.ok && read.catalog.header.attempt?.day).toBe("2026-12-03");
-    expect(r.fetcher.largeBody()).toBe(false);
+    expect(r.fetcher.largeClosed()).toBe(false);
     expect(r.repeat()).toBe(true);
-    expect(barModel(one, { lidl: text }, "2026-12-03", r.fetcher.largeBody()).large).toMatchObject({
+    expect(barModel(one, { lidl: text }, "2026-12-03", r.fetcher.largeClosed()).large).toMatchObject({
       again: true,
       today: false,
       target: LIDL_ID,
@@ -139,9 +208,9 @@ describe("`today` and the repeat", () => {
   it("a body that gave nothing usable is today's end: no button until tomorrow", async () => {
     const r = setup({ stores: one, flyerSize: sizes, pages: () => [[header()]] });
     await r.fetcher.run({ large: LIDL_ID });
-    expect(r.fetcher.largeBody()).toBe(true);
+    expect(r.fetcher.largeClosed()).toBe(true);
     const text = r.texts.get("Prices/Lidl.md") ?? "";
-    expect(barModel(one, { lidl: text }, "2026-12-02", r.fetcher.largeBody()).large).toMatchObject({
+    expect(barModel(one, { lidl: text }, "2026-12-02", r.fetcher.largeClosed()).large).toMatchObject({
       again: false,
       today: true,
     });

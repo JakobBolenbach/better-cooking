@@ -396,7 +396,7 @@ regular: 0
       expect(text).toContain("assets.leaflets.schwarz");
       expect(text).toContain("download button");
       click(button("Yes, download the flyer (83 MB)"));
-      expect(a.run).toHaveBeenCalledWith({ large: "lidl" });
+      expect(a.run).toHaveBeenCalledWith({ large: "lidl", flyer: "flyer" });
     });
     it("a flyer that states no size, one over the limit, no flyer and a failed read give no question and no download", async () => {
       const kinds: LargeSize["kind"][] = ["unsized", "tooLarge", "none", "unreadable", "error", "busy"];
@@ -463,7 +463,7 @@ regular: 0
       expect(text).toContain("Needs a lot of memory (about 0.5 GB). More reliable on a computer. Use Wi-Fi.");
       expect(a.run).not.toHaveBeenCalled();
       click(button("Yes, download the flyer (83 MB)"));
-      expect(a.run).toHaveBeenCalledWith({ large: "lidl" });
+      expect(a.run).toHaveBeenCalledWith({ large: "lidl", flyer: "flyer" });
     });
     it("on a computer the question has no word about memory", async () => {
       const a = api();
@@ -548,7 +548,7 @@ regular: 0
         expect(a.run).not.toHaveBeenCalled();
         expect(g.root.textContent).toContain("a PDF of 83 MB");
         click(button("Yes, download the flyer (83 MB)"));
-        expect(a.run).toHaveBeenCalledWith({ large: "lidl", force: true });
+        expect(a.run).toHaveBeenCalledWith({ large: "lidl", flyer: "flyer", force: true });
       });
       it("never shows two buttons: with a flyer of this week read and not accepted there is no second 70 MB button and no wrong hint", () => {
         mountWith(api(), { tried: `${CURRENT}@lidl@1` });
@@ -563,7 +563,7 @@ regular: 0
         expect(g.root.textContent).not.toContain("read already");
         await tapAsync(FIRST);
         click(button("Yes, download the flyer (83 MB)"));
-        expect(a.run).toHaveBeenCalledWith({ large: "lidl" });
+        expect(a.run).toHaveBeenCalledWith({ large: "lidl", flyer: "flyer" });
       });
       it("on the day it was read and not accepted there is no button at all, only the line that a new try is possible tomorrow", () => {
         mountWith(api(), { tried: `${CURRENT}@lidl@1`, attempt: { day: "2026-12-02", result: "ok" } });

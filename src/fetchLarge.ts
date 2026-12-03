@@ -19,14 +19,14 @@ export type LargeState = "due" | "current" | "again" | "today";
 /**
  * The state of a chain's flyer for the representative market (its offer region). The week of the flyer the note tried (same parser) is read from its slug, and today must lie inside it (the Sunday that
  * follows a flyer's week does not extend it: no new flyer is listed then, a download would find none). A flyer that was read and gave nothing usable is
- * `today` only when a body really arrived today (`bodyToday`, from the day's record of this device); after a transfer without a body the one repeat that
+ * `today` only when today's record of this device closes the file (`closedToday`: a body arrived, the host refused, a body was over the cap: nothing more is asked today); after a transfer without any answer the one repeat that
  * is allowed is `again`.
  */
 export function largeStateOf(
   text: string | undefined,
   chain: ChainSource,
   today: string,
-  bodyToday: boolean,
+  closedToday: boolean,
   market: Market | null = null,
 ): LargeState {
   const read = text?.trim() ? parseCatalog(text) : undefined;
@@ -39,9 +39,11 @@ export function largeStateOf(
   const week = slug ? chain.large?.weekOf?.(slug) : undefined;
   if (slug && week && week.from <= today && today <= week.until) {
     if (h.flyer === slug && read.catalog.offers.length > 0) return "current";
-    return h.attempt?.day === today && bodyToday ? "today" : "again";
+    return h.attempt?.day === today && closedToday ? "today" : "again";
   }
-  return offersFresh(h, today) ? "current" : "due";
+  if (offersFresh(h, today)) return "current";
+  // No flyer of the week is remembered (the first try ended in a refusal or over the cap, so nothing was read): today's closed file is still no reason for another tap.
+  return h.attempt?.day === today && closedToday ? "today" : "due";
 }
 
 /**

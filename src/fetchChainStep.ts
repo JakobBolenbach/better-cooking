@@ -142,6 +142,7 @@ export async function fetchChain(d: StepDeps, target: ChainTarget, note: string,
       ...(regularBudgetOf(target, ctx) !== undefined ? { regularBudget: regularBudgetOf(target, ctx) } : {}),
       known,
       pdf: ctx.pdf,
+      ...(ctx.flyer !== undefined ? { flyer: ctx.flyer } : {}),
       ...(chain.large ? { ledger: ledgerOver(d.host.largeTries, today) } : {}),
       onStep: (step) => d.step(target.id, step),
     });

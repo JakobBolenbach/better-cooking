@@ -170,7 +170,7 @@ export function LargeAsk(p: { api: PricesApi; model: BarModel; ask: ReturnType<t
       onYes={() => {
         ask.setAsking(null);
         if (size !== "loading" && size.kind === "size")
-          void api.run({ large: size.store, ...(force ? { force } : {}) });
+          void api.run({ large: size.store, ...(size.slug ? { flyer: size.slug } : {}), ...(force ? { force } : {}) });
       }}
       onNo={() => (size === "loading" && api.cancel(), ask.setAsking(null))}
     />

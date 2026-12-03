@@ -39,10 +39,10 @@ export function FetchPricesBar(p: {
 }) {
   const { api } = p;
   const state = useFetchState(api);
-  const body = api.largeBody?.() ?? true;
+  const closed = api.largeClosed?.() ?? true;
   const model = useMemo(
-    () => barModel(p.stores, p.catalogs ?? {}, todayIso(), body, api.searches?.(p.stores)),
-    [p.stores, p.catalogs, body, api],
+    () => barModel(p.stores, p.catalogs ?? {}, todayIso(), closed, api.searches?.(p.stores)),
+    [p.stores, p.catalogs, closed, api],
   );
   const notice = useNotice(api, p.stores, p.catalogs);
   const large = useAskLarge(api, model);

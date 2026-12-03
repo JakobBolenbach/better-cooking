@@ -51,7 +51,7 @@ export const fetchDe = {
     "Der Prospekt dieser Woche wurde gelesen, es ließen sich aber keine brauchbaren Angebote übernehmen. Neu laden holt ihn noch einmal; eine angekommene Datei wird am selben Tag nicht noch einmal geladen, eine Übertragung ohne Datei darf einmal wiederholt werden.",
   fetchLargeCurrent: "Der Prospekt dieser Woche ist schon gelesen.",
   fetchLargeToday:
-    "Der Prospekt dieser Woche wurde heute gelesen, brauchbar war daraus nichts. Morgen ist ein neuer Versuch möglich.",
+    "Der Lidl-Prospekt wurde heute versucht, brauchbar war daraus nichts. Morgen ist ein neuer Versuch möglich.",
   fetchLargeMemory: "Braucht viel Arbeitsspeicher (etwa 0,5 GB). Am Computer zuverlässiger. Im WLAN laden.",
   fetchLargeSizing: "Die Größe des Prospekts wird gelesen …",
   fetchLargeSizeNone: "Lidl listet für heute keinen Prospekt. Es wird nichts geladen.",
@@ -76,6 +76,8 @@ export const fetchDe = {
     "{name}: Der Prospekt einer anderen Region wurde in diesem Lauf gelesen; der Prospekt für diesen Laden folgt beim nächsten Tipp.",
   fetchLargeBusy:
     "{name}: Der erste Download läuft noch, bitte warten. Darauf wird nichts Zweites gestartet; ist er zu Ende, ist ein neuer Tipp erlaubt.",
+  fetchLargeFlyerChanged:
+    "{name}: Lidl führt jetzt einen anderen Prospekt als den in der Frage genannten, deshalb wurde nichts geladen. Frage erneut stellen, um seine Größe zu sehen.",
   fetchLargeNoFlyer:
     "{name}: Lidl listet für heute keinen Prospekt, deshalb wurde nichts geändert. Versuch es später noch einmal.",
   fetchLargeSpentBody:

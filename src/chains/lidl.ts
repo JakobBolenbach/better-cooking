@@ -68,6 +68,15 @@ export async function fetchLidlOffers(
     };
   }
   const { entry } = pick;
+  // The question named one flyer; another one is listed now (the week turned, Lidl swapped the entry): nothing is downloaded, the user asks again.
+  if (extras.flyer !== undefined && extras.flyer !== entry.slug)
+    return {
+      status: "partial",
+      products: [],
+      urls,
+      docState: "flyerChanged",
+      note: "Lidl: the flyer changed since the question; nothing was downloaded.",
+    };
   const week = { from: entry.from, until: entry.until };
   const fallback = pick.fallback ? "Lidl: the store's region has no flyer this week; the national one is used. " : "";
   const tried = `${entry.slug}@${PARSER}`;

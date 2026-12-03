@@ -27,7 +27,7 @@ import {
 } from "./fetchProgress";
 import type { RunEntry } from "./fetchStatus";
 import { skipped, type RunContext } from "./fetchRunContext";
-import { bodyToday, ledgerOver } from "./largeBudget";
+import { closedToday, ledgerOver } from "./largeBudget";
 import { largeSizeOf } from "./fetchLargeSize";
 import { commitChain, fetchChain, getOf, type StepDeps } from "./fetchChainStep";
 import type { PdfReader } from "./chains/types";
@@ -126,14 +126,14 @@ export class PriceFetcher implements PricesApi {
     return this.host.mobile === true;
   }
 
-  largeBody(): boolean {
+  largeClosed(): boolean {
     const today = todayIso((this.host.now ?? (() => new Date()))());
-    return bodyToday(ledgerOver(this.host.largeTries, today).read(), today);
+    return closedToday(ledgerOver(this.host.largeTries, today).read(), today);
   }
 
   /** How the big-download chains stand today (by the notes and the day's record), for choosing the chain of one run. */
   private largeStates(texts: Record<string, string>, day: string): (t: ChainTarget) => LargeState | undefined {
-    const body = bodyToday(ledgerOver(this.host.largeTries, day).read(), day);
+    const body = closedToday(ledgerOver(this.host.largeTries, day).read(), day);
     return (t) => (t.chain?.large ? largeStateOf(texts[t.id], t.chain, day, body, t.market) : undefined);
   }
 
@@ -311,6 +311,7 @@ export class PriceFetcher implements PricesApi {
         lists: new Map(),
         listGets: new Map(),
         pdf: this.host.pdf ?? readPdfText,
+        ...(request.flyer !== undefined ? { flyer: request.flyer } : {}),
       };
       for (const t of targets) {
         if (this.cancelled) entries.push(skipped(t.name, "cancelled"));
