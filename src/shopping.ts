@@ -10,6 +10,7 @@ import { isEquipment } from "./cooking";
 import { indentOf } from "./hanging";
 import { onlyWater } from "./buyName";
 import { isWater } from "./water";
+import { isEquipmentName } from "./equipmentLine";
 import { isContainer, sameSize, sizeOf, splitWithSize } from "./containerSize";
 import { kindsOf, nameRank, pluralName, plainName, sameIngredient } from "./ingredientKey";
 import { alternativesOf, withoutAlternatives } from "./ingredientTail";
@@ -56,8 +57,8 @@ export function itemsFromRecipe(
     g.ingredients.forEach((line, zi) => {
       if (skip.includes(`${gi}-${zi}`)) return;
       const item = itemFromLine(line, title, factor);
-      // Water comes from the tap: never on the list.
-      if (!isWater(item.name) && !onlyWater(item.name)) out.push(item);
+      // Water comes from the tap and a mould or a mortar is kitchen equipment: never on the list.
+      if (!isWater(item.name) && !onlyWater(item.name) && !isEquipmentName(item.name)) out.push(item);
     });
   });
   return out;

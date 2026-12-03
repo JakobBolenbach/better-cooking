@@ -35,6 +35,8 @@ export const UNITS = [
   "Blatt",
   "Zweige",
   "Zweig",
+  "Stangen",
+  "Stange",
   "Stiele",
   "Stiel",
   "Stängel",
@@ -117,6 +119,10 @@ export const UNITS = [
   "EL",
   "Tl",
   "El",
+  "gr.",
+  "Gr.",
+  "gr",
+  "Gr",
   "Msp",
   "Pck",
   "Pkg",
@@ -136,6 +142,7 @@ export const UNIT_FORMS: Record<string, string> = {
   Tasse: "Tassen",
   Scheibe: "Scheiben",
   Zweig: "Zweige",
+  Stange: "Stangen",
   Stiel: "Stiele",
   Topf: "Töpfe",
   tablespoon: "tablespoons",
@@ -202,7 +209,7 @@ export const singularUnit = (unit: string): string => UNIT_SINGULAR[unit] ?? uni
 
 /** The unit in the form for the amount: more than 1 → plural ("2 Prisen"), 1 and less → singular ("1 Prise"). */
 export function unitFor(unit: string, amount: number): string {
-  const one = singularUnit(unit);
+  const one = singularUnit(CANONICAL.get(unit.toLowerCase()) ?? unit);
   const many = UNIT_FORMS[one];
   if (!many) return one;
   return amount > 1 + 1e-9 ? many : one;
@@ -300,3 +307,26 @@ export const baseUnit = (unit?: string): [string, number] => {
   const one = singularUnit(unit);
   return METRIC_BASE[one.toLowerCase()] ?? BASE[one.toLowerCase()] ?? [one, 1];
 };
+
+/** Spellings of "gram" that are no unit symbol: "250 gr Mandeln", "250 Gr. Zucker". */
+export const GR_UNIT = /^gr\.?$/i;
+
+/** Unit nouns ("Prise", "Zweig", "Msp") are read in any case; single letters and spoons ("l", "g", "EL") are not, they would flip. */
+const CASE_FREE = new Set(UNITS.filter((u) => /^\p{Lu}\p{Ll}{2,}/u.test(u) && !GR_UNIT.test(u)));
+// A noun that is also a unit in lower case ("milliliter", "Tbsp"/"tbsp") keeps the spelling as written.
+const CANONICAL = new Map(
+  [...CASE_FREE].filter((u) => !UNITS.includes(u.toLowerCase())).map((u) => [u.toLowerCase(), u]),
+);
+
+/** Regular expression source that matches the units: nouns in any case, the other ones as written. */
+export const UNIT_SOURCE = UNITS.map((u) => {
+  const escaped = u.replace(".", "\\.");
+  if (!CASE_FREE.has(u)) return escaped;
+  return [...escaped]
+    .map((c) => (c.toLowerCase() === c.toUpperCase() ? c : `[${c.toUpperCase()}${c.toLowerCase()}]`))
+    .join("");
+}).join("|");
+
+/** A unit in its written form of the table: "prise" → "Prise", "gr." → "g"; any other text stays as it is. */
+export const canonicalUnit = (unit: string): string =>
+  GR_UNIT.test(unit) ? "g" : (CANONICAL.get(unit.toLowerCase()) ?? unit);
