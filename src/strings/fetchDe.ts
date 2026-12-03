@@ -22,6 +22,7 @@ export const fetchDe = {
   fetchNational: "Lidl-Region unbekannt, nationaler Prospekt",
   fetchMigrate: "{name}: Bitte erst auf Preise je Kette umstellen (Läden & Preise)",
   fetchCancelled: "{name}: abgebrochen",
+  fetchNothingToAsk: "{name}: nichts zu fragen, jeder Artikel hat einen Preis",
   fetchButton: "Preise holen",
   fetchAgain: "Erneut holen",
   fetchAgainHint: "Holt alles noch einmal, auch was frisch ist.",
@@ -108,18 +109,24 @@ export const fetchDe = {
     "Better Cooking liest die öffentlichen Angebotsseiten deiner Läden und schreibt die Preise in deinen Tresor (Ordner „Preise“). Das passiert, wenn du auf „Preise holen“ tippst, und, wenn du unten das Häkchen setzt, auch, wenn du den Einkaufsplan öffnest.",
   fetchConfirmHosts: "Angefragte Seiten",
   fetchConfirmSent:
-    "Gesendet wird nur die Adresse der Seite: bei Penny Region und Woche, bei Kaufland die Markt-Nummer, bei Globus Markt und der Name einer Zutat, bei Fristo die Marktseite, bei Aldi Nord und Aldi Süd nichts davon. Keine Cookies, keine Konten.",
+    "Gesendet wird nur die Adresse der Seite: bei Penny Region und Woche, bei Kaufland die Markt-Nummer, bei Globus Markt und der Name einer Zutat, bei Fristo die Marktseite, und für die Normalpreise von Aldi Nord und Aldi Süd (nur einer Kette, die du nutzt) die Adressen von Produktseiten, an denen man die Zutaten deiner Einkaufsliste erkennen kann (nie dein Ort). Keine Cookies, keine Konten.",
   fetchConfirmReference:
     "Für Zutaten, die keine Kette in deinem Plan hat, liest Better Cooking auch die normalen Preise von Aldi Nord (www.aldi-nord.de), selbst wenn kein Aldi-Nord-Laden in deiner Nähe ist. Gesendet werden nur die Adressen von Produktseiten, an denen man die Zutaten deiner Einkaufsliste erkennen kann, und deine IP-Adresse; dein Ort wird nicht gesendet. Ohne das Häkchen darunter geht keine Anfrage dorthin.",
+  fetchConfirmReferenceBack:
+    "Für Zutaten, die keine Kette in deinem Plan hat, liest Better Cooking auch die normalen Preise von Aldi Nord (www.aldi-nord.de), selbst wenn kein Aldi-Nord-Laden in deiner Nähe ist. Gesendet werden nur die Adressen von Produktseiten, an denen man die Zutaten deiner Einkaufsliste erkennen kann, und deine IP-Adresse; dein Ort wird nicht gesendet. „Richtpreise erlauben“ speichert nur deine Antwort auf diesem Gerät; es startet kein Abruf. Bis dahin geht keine Anfrage dorthin.",
   fetchReferenceBox: "Aldi Nord (www.aldi-nord.de) nach Richtpreisen fragen",
   fetchReferenceTitle: "Richtpreise von Aldi Nord?",
+  fetchReferenceNo: "Keine Richtpreise",
+  fetchReferenceAgain: "Richtpreise von Aldi Nord erlauben",
+  fetchReferenceAllow: "Richtpreise erlauben",
+  fetchReferenceCancel: "Abbrechen",
   fetchConfirmSize:
-    "Datenmenge (gelesene Seiten, ohne Kompression): Angebote etwa 1–4 MB je Kette und Woche, Normalpreise etwa 0,2–2 MB je Kette, bei vielen Artikeln auf der Liste etwa 12 MB je Kette; bei mehreren Ketten zählt es zusammen. Bei Penny wird die Marktliste (etwa 4 MB) gelesen, wenn Pennys Angebote fällig sind und die Region seines Marktes für diese Woche noch nicht feststeht (einmal pro Lauf; danach gilt die Region für die Woche). Im Mobilnetz zählt das mit.",
+    "Datenmenge (gelesene Seiten, ohne Kompression): Angebote etwa 1–4 MB je Kette und Woche, Normalpreise etwa 0,2–2 MB je Kette, bei vielen Artikeln auf der Liste etwa 12 MB je Kette; bei mehreren Ketten zählt es zusammen. Bei Penny wird die Marktliste (etwa 4 MB) gelesen, wenn Pennys Angebote fällig sind und die Region seines Marktes für diese Woche noch nicht feststeht (einmal pro Lauf; danach gilt die Region für die Woche). Aldi Süd: seine Sitemap (etwa 0,84 MB, einmal am Tag und Start von Obsidian) und jede Produktseite (etwa 0,85 MB, meist eine je Artikel der Liste, höchstens zwei je Kandidatenliste, also bis zu vier bis sechs für einen Artikel, zu dem nichts passt) zählen mit, ein Lauf für viele Artikel erreicht das Budget von 12 MB (automatisch 4 MB am Tag: die Sitemap und etwa 3 Seiten) nach etwa 13 Seiten und macht beim nächsten Versuch weiter. Im Mobilnetz zählt das mit.",
   fetchAutoBox: "Preise automatisch holen, wenn ich den Einkaufsplan öffne und sie älter als 1 Tag sind",
   fetchAutoWhat:
     "Dann geholt: die Angebote dieser Woche, wenn die Angebotswoche seit dem letzten Holen gewechselt hat (je Kette), und Normalpreise für Artikel der Liste, deren Normalpreis älter als 30 Tage ist oder fehlt. „Älter als 1 Tag“ ist die Grenze der Versuche, nicht der Frische: eine Kette wird höchstens einmal am Tag gefragt, und nur wenn etwas fällig ist. Nie beim Start, nie nach einem Zeitplan, nie im Hintergrund und nicht, solange das Gerät offline ist. Nach einer Ablehnung oder einer geänderten Seite wird eine Kette 7 Tage lang nicht automatisch gefragt.",
   fetchAutoSize:
-    "Datenmenge: Angebote etwa 1–4 MB je Kette und Woche; Normalpreise im Normalfall etwa 0,2–2 MB je Kette und Tag, höchstens etwa 4 MB je Kette und Tag; im ungünstigsten Fall etwa 120 MB im Monat für eine Kette wie Aldi Nord oder Globus. Bei Penny kommt die Marktliste (etwa 4 MB) dazu, wenn Angebote fällig sind und die Region des Marktes der Kette für diese Woche nicht feststeht (höchstens einmal am Tag). Im Mobilnetz zählt das mit. Du kannst das Häkchen jederzeit wieder entfernen, es gilt nur für dieses Gerät.",
+    "Datenmenge: Angebote etwa 1–4 MB je Kette und Woche; Normalpreise im Normalfall etwa 0,2–2 MB je Kette und Tag (Aldi Süd: 3–4 MB, seine Seiten sind groß), höchstens etwa 4 MB je Kette und Tag; im ungünstigsten Fall etwa 120 MB im Monat für eine Kette wie Aldi Nord oder Globus. Bei Penny kommt die Marktliste (etwa 4 MB) dazu, wenn Angebote fällig sind und die Region des Marktes der Kette für diese Woche nicht feststeht (höchstens einmal am Tag). Im Mobilnetz zählt das mit. Du kannst das Häkchen jederzeit wieder entfernen, es gilt nur für dieses Gerät.",
   fetchAutoSwitch: "Preise automatisch holen, wenn ich den Einkaufsplan öffne (dieses Gerät)",
   fetchAutoSwitchHint: "Höchstens einmal am Tag je Kette, nur wenn etwas fällig ist.",
   setFetchAuto: "Preise holen, wenn ich den Einkaufsplan öffne",

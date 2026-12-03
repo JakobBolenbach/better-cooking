@@ -17,6 +17,8 @@ import type { ShopItem } from "./shopPlanTypes";
 export const REGULAR_FRESH_DAYS = 30;
 /** A product that was not found is not asked for again for this many days. */
 export const MISS_DAYS = 30;
+/** An item whose page showed an offer price or no price is not asked for again for this many days (a short miss, `ChainOutcome.later`). */
+export const LATER_DAYS = 7;
 /** A regular row that was not refreshed for this many days is dropped. */
 export const ROW_KEEP_DAYS = 180;
 /** After a refusal or a changed page nothing is fetched automatically for this many days. */
@@ -198,6 +200,20 @@ export function dueItems(
   return out;
 }
 
+/**
+ * Is the regular part held back: the chain reads it from its own host (`regularApart`, Aldi Süd) and that host refused or changed within the
+ * last PAUSE_DAYS (`header.regularHold`)? "Fetch again" (`force`) asks anyway; the offers are never held.
+ */
+export function regularHeld(
+  chain: ChainSource,
+  header: CatalogHeader | undefined,
+  today: string,
+  options: PlanOptions = {},
+): boolean {
+  const day = header?.regularHold;
+  return chain.regularApart === true && !!day && options.force !== true && addDays(day, PAUSE_DAYS) > today;
+}
+
 /** What one store needs in this run. */
 export interface StorePlan {
   /** The offers are fetched (not fresh, or forced). */
@@ -216,6 +232,9 @@ export function planStore(
 ): StorePlan {
   return {
     offers: options.regularOnly !== true && (options.force === true || !offersFresh(catalog?.header, today)),
-    wanted: chain.fetchRegular ? dueItems(items, catalog, today, options) : [],
+    wanted:
+      chain.fetchRegular && !regularHeld(chain, catalog?.header, today, options)
+        ? dueItems(items, catalog, today, options)
+        : [],
   };
 }

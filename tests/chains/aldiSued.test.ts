@@ -344,14 +344,13 @@ describe("fetchAldiSuedOffers", () => {
 });
 
 describe("the chain", () => {
-  it("is chain-wide, offers only, on its own host", () => {
+  it("is chain-wide, with the flyer host and the main site (regular prices: aldiSuedRegular.test.ts)", () => {
     expect(aldiSued).toMatchObject({
       id: "aldi-sued",
       name: "Aldi Süd",
       needsMarket: false,
-      hosts: ["prospekt.aldi-sued.de"],
+      hosts: ["prospekt.aldi-sued.de", "www.aldi-sued.de"],
     });
-    expect(Object.keys(aldiSued)).not.toContain("fetchRegular");
     expect(Object.keys(aldiSued)).not.toContain("findMarkets");
   });
   it("fetches through its ChainSource", async () => {
