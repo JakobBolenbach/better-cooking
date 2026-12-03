@@ -283,7 +283,7 @@ export const SORTS: [string, string[]][] = [
   ["Milch", ["voll", "frisch"]],
   ["Käse", ["reibe"]],
   ["Hefe", ["trocken"]],
-  ["Zucker", ["kristall"]],
+  ["Zucker", ["kristall", "raffinade"]],
   ["Kartoffel", ["speise"]],
   ["Paprika", ["spitz", "gemüse"]],
   ["Hackfleisch", ["rinder", "schweine"]],

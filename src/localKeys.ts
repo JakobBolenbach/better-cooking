@@ -17,6 +17,8 @@ export const LOCAL_KEYS = {
   shoppingAisles: "better-cooking-shopping-aisles",
   /** "Fetch prices" (#238): the first-run notice (hosts, sizes, what is sent) was confirmed on this device. Not a sign of an older version. */
   fetchConfirmed: "better-cooking-fetch-confirmed",
+  /** "Fetch prices" (#367): the version of the first-run notice (its list of hosts) that was confirmed on this device. A device that confirmed an older notice is asked again. Not a sign of an older version. */
+  fetchHosts: "better-cooking-fetch-hosts",
   /** "Fetch prices" (#238): the switch "fetch automatically when I open the shopping plan" of this device (ADR 0012 "When"). Not a sign of an older version. */
   fetchAuto: "better-cooking-fetch-auto",
   /** "Fetch prices" (#337, ADR 0012 D9): the user ticked the separate box of the notice that allows asking Aldi Nord for reference prices on this device. Not a sign of an older version. */

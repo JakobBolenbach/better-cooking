@@ -116,7 +116,13 @@ describe("a chain without a market that is a plan candidate by rule (3) is a fet
   it("Aldi Süd, no stop, no note, its search failed: a target without a market, after the chains in use", () => {
     const t = withSearches([P1], { "aldi-sued": "failed" });
     expect(ids(t)).toEqual(["penny", "aldi-sued"]);
-    expect(t[1]).toMatchObject({ status: "ready", market: null, stops: [] });
+    expect(t[1]).toMatchObject({ status: "ready", market: null, stops: [], wide: true });
+    expect(t[0].wide).toBeUndefined();
+  });
+  it("a chain with a used stop is no `wide` target: only that one may send the list's product paths", () => {
+    const own = "| Aldi Süd | Aldi Süd Nah | x | 50.95000, 6.96000 |  | yes |";
+    const t = withSearches([P1, own], { "aldi-sued": "failed" });
+    expect(t.find((x) => x.id === "aldi-sued")?.wide).toBeUndefined();
   });
   it("is none without an answer and without a note of its own; a complete empty answer drops it", () => {
     expect(ids(withSearches([P1], {}))).toEqual(["penny"]);

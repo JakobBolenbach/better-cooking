@@ -52,6 +52,8 @@ export interface FetchHost {
   autoSwitch?: LocalStore;
   /** Where "the box for reference prices was ticked" is kept: this device and vault, not synchronised (ADR 0012 D9). Unset: never asked, no reference request. */
   referenceConfirmation?: LocalStore;
+  /** Where the version of the confirmed notice is kept (src/fetchDevice.ts, NOTICE_VERSION). Unset: the confirmation alone counts. */
+  hostsConfirmation?: LocalStore;
   autoTries?: LocalStore;
   /** The budget of the day for a big download per file (src/largeBudget.ts), kept on this device only. */
   largeTries?: LocalStore;
@@ -95,7 +97,12 @@ export class PriceFetcher implements PricesApi {
 
   constructor(private host: FetchHost) {
     this.gate = host.gate ?? new RequestGate();
-    this.device = new DeviceChoices(host.confirmation, host.autoSwitch, host.referenceConfirmation);
+    this.device = new DeviceChoices(
+      host.confirmation,
+      host.autoSwitch,
+      host.referenceConfirmation,
+      host.hostsConfirmation,
+    );
     this.regionDeps = {
       ...(host.confirmedRegions ? { confirmedRegions: host.confirmedRegions } : {}),
       step: (id, step) => this.step(id, step),
@@ -185,14 +192,20 @@ export class PriceFetcher implements PricesApi {
   }
 
   confirmed = (): boolean => this.device.confirmed();
-  confirm = (auto = false, reference = false): void => this.device.confirm(auto, reference);
-  /** The setting "Fetch reference prices" is on and this device has not ticked the box for it yet: the notice asks (ADR 0012 D9). */
+  confirm = (auto = false, reference?: boolean): void => this.device.confirm(auto, reference);
+  /** The setting "Fetch reference prices" is on and this device has not answered the box yet (neither ticked nor declined): the notice asks once (ADR 0012 D9). */
   referenceAsk = (storesText: string, catalogs?: Record<string, string | undefined>): boolean =>
     this.host.reference?.() === true &&
-    !this.device.referenceOk() &&
+    !this.device.referenceAnswered() &&
     this.chainsInUse(storesText, catalogs).some((c) => c.reference === true);
   /** The reference fetch may run: the setting is on and this device ticked the separate box. */
   private referenceAllowed = (): boolean => this.host.reference?.() === true && this.device.referenceOk();
+  /** This device was asked and said no: nothing is fetched, nothing is asked again; the bar offers a quiet way back. */
+  referenceDeclined = (storesText: string, catalogs?: Record<string, string | undefined>): boolean =>
+    this.host.reference?.() === true &&
+    this.device.referenceAnswered() &&
+    !this.device.referenceOk() &&
+    this.chainsInUse(storesText, catalogs).some((c) => c.reference === true);
   confirmReference = (on: boolean): void => this.device.setReference(on);
   autoOn = (): boolean => this.device.autoOn();
   /** The switch as the device stores it (shown in the settings); an automatic try also needs the confirmation (`autoOn`). */
@@ -306,6 +319,7 @@ export class PriceFetcher implements PricesApi {
             // After the chains of this run: only what no chain of the plan prices with the notes they just wrote (ADR 0012 D9).
             ctx.referenceWanted = await this.referenceAfter(day);
             if (!ctx.referenceWanted.length) {
+              entries.push(skipped(t.name, "nothingToAsk"));
               this.step(t.id, "done");
               continue;
             }
@@ -367,7 +381,8 @@ export class PriceFetcher implements PricesApi {
     const referenceWanted = ref
       ? referenceItems(shopping, storesText, texts, day, this.host.shopSettings?.(), this.host.searchRecord?.())
       : [];
-    if (ref && referenceWanted.length) targets = [...targets, ref];
+    // With nothing lacking before the run the target still takes part in the user's own tap, so the summary ends with its line (`nothingToAsk`, no request); an automatic try keeps it out.
+    if (ref && (referenceWanted.length || !request.auto)) targets = [...targets, ref];
     if (request.auto) {
       const tries = triesFrom(this.host.autoTries, day);
       const plain = targets.filter((t) => !t.reference);

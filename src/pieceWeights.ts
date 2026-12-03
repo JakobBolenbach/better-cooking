@@ -5,7 +5,7 @@
 
 import { ingredientKey } from "./ingredientKey";
 import { isProcessed } from "./processedWords";
-import { countUnit } from "./shopAmount";
+import { countUnit, isStalk } from "./shopAmount";
 
 /** Grams of one medium piece, rounded up; every name in German and English (ingredientKey folds plural and spelling). */
 const WEIGHTS: [string[], number][] = [
@@ -46,8 +46,6 @@ const WEIGHTS: [string[], number][] = [
 ];
 /** Units that are a part of one thing, not a count of pieces: a clove of garlic. */
 const CLOVES = new Set(["zehe", "zehen", "clove", "cloves"]);
-/** The unit "Stange" in front of a vegetable counts pieces. */
-const STALKS = new Set(["stange", "stangen"]);
 const GARLIC = ingredientKey("Knoblauch");
 
 const words = (key: string): string[] => key.split(" ").filter(Boolean);
@@ -68,9 +66,13 @@ export function pieceWeight(key: string): number | undefined {
   return best?.grams;
 }
 
-/** The unit of a need: a stalk ("3 Stangen Lauch", "2 Stangen Rhabarber") is a count of pieces, so no unit; otherwise as read. */
-export function pieceUnit(unit: string | undefined): string | undefined {
-  return unit !== undefined && STALKS.has(unit.toLowerCase()) ? undefined : unit;
+/**
+ * The unit of a need: a stalk ("3 Stangen Lauch") is a count of pieces, so no unit, only when the item has a piece weight (leek).
+ * Any other item keeps "Stange" as its unit ("2 Stangen Staudensellerie", "12 Stangen grüner Spargel", Zitronengras): a stalk of
+ * it is part of a larger unit sold in the shop, so a price per piece is no price per stalk.
+ */
+export function pieceUnit(key: string, unit: string | undefined): string | undefined {
+  return unit !== undefined && isStalk(unit) && pieceWeight(key) !== undefined ? undefined : unit;
 }
 
 /**
@@ -86,8 +88,8 @@ export function estimatedGrams(item: {
   if (item.amount === undefined || !(item.amount > 0) || item.packOnly) return undefined;
   const unit = countUnit(item.unit);
   if (unit !== undefined) {
-    // A stalk of leek or celery is one piece of it ("1 Stange Lauch"); a cinnamon stick has no weight in the table.
-    if (STALKS.has(unit.toLowerCase())) {
+    // A stalk of leek is one piece of it (the plan has already dropped the unit then); a cinnamon stick has no weight in the table.
+    if (isStalk(unit)) {
       const each = pieceWeight(item.key);
       return each === undefined ? undefined : item.amount * each;
     }
