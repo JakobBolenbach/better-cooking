@@ -106,38 +106,61 @@ describe("items that showed an offer price or no price", () => {
   });
 });
 
-describe("a regular row that is this week's offer", () => {
-  const row = (title: string, price: number): FetchedProduct => ({
+describe("a regular row that is a current offer", () => {
+  const row = (title: string, price: number, item?: string): FetchedProduct => ({
     id: title,
     title,
     price,
     kind: "regular",
     page: "/p",
+    ...(item ? { item } : {}),
   });
-  const flyer = (title: string, price: number): FetchedProduct => ({ id: `o-${title}`, title, price, kind: "offer" });
+  const flyer = (title: string, price: number) => ({ title, price });
 
-  it("is not kept when a flyer offer is the same product at the same price", () => {
+  it("is not kept when an offer is the same product at the same price, and its item rests (later)", () => {
     const out = withoutOffers(
-      outcome({ products: [row("Probe-Butter 250 g", 1.79), row("Probe-Honig 500 g", 3.49)] }),
-      outcome({ products: [flyer("Probe-Butter", 1.79)] }),
+      outcome({ products: [row("Probe-Butter 250 g", 1.79, "butter"), row("Probe-Honig 500 g", 3.49, "honig")] }),
+      [flyer("Probe-Butter", 1.79)],
     );
     expect(out.products.map((p) => p.title)).toEqual(["Probe-Honig 500 g"]);
-    expect(out.note).toMatch(/1 regular price\(s\) equal a current flyer offer/);
+    expect(out.later).toEqual(["butter"]);
+    expect(out.note).toMatch(/1 regular price\(s\) equal a current offer/);
   });
 
-  it("is kept at another price, for another product, and without flyer rows", () => {
+  it("is kept at another price, for another product, and without offers", () => {
     const rows = [row("Probe-Butter 250 g", 2.19)];
+    expect(withoutOffers(outcome({ products: rows }), [flyer("Probe-Butter", 1.79)])).toMatchObject({ products: rows });
+    expect(withoutOffers(outcome({ products: rows }), [flyer("Probe-Quark", 2.19)])).toMatchObject({ products: rows });
+    expect(withoutOffers(outcome({ products: rows }), []).products).toEqual(rows);
+  });
+
+  const butter = (price: number) => outcome({ products: [{ ...row("Probe-Butter 250 g", price, "butter") }] });
+  const note = () =>
+    write("", {
+      offers: outcome({
+        products: [
+          ...many(6),
+          { id: "ob", title: "Probe-Butter", price: 1.79, kind: "offer", from: "2026-11-30", until: "2026-12-05" },
+        ],
+        week: WEEK,
+      }),
+    }).text;
+  const wantedButter = [{ key: "butter", name: "Probe-Butter" }];
+
+  it("is checked against the fresh offers of the note when this run read no offers", () => {
+    const m = write(note(), { regular: butter(1.79), wanted: wantedButter });
+    const c = read(m.text);
+    expect(c.regular).toHaveLength(0);
+    expect(c.header.misses.map((x) => x.key)).toEqual(["butter"]);
+    expect(dueItems(wantedButter, c, "2026-12-04")).toHaveLength(0);
+    expect(m.m.entry.regular).toBe(0);
+  });
+
+  it("is kept when the note's offers are not fresh any more, or the price differs", () => {
     expect(
-      withoutOffers(outcome({ products: rows }), outcome({ products: [flyer("Probe-Butter", 1.79)] })),
-    ).toMatchObject({
-      products: rows,
-    });
-    expect(
-      withoutOffers(outcome({ products: rows }), outcome({ products: [flyer("Probe-Quark", 2.19)] })),
-    ).toMatchObject({
-      products: rows,
-    });
-    expect(withoutOffers(outcome({ products: rows }), undefined).products).toEqual(rows);
+      read(write(note(), { today: "2026-12-20", regular: butter(1.79), wanted: wantedButter }).text).regular,
+    ).toHaveLength(1);
+    expect(read(write(note(), { regular: butter(2.19), wanted: wantedButter }).text).regular).toHaveLength(1);
   });
 });
 

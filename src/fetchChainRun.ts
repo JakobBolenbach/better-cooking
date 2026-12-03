@@ -22,7 +22,6 @@ import {
 } from "./chains/types";
 import type { HostPace } from "./hostPace";
 import { failedOutcome, gaveRows } from "./fetchStatus";
-import { withoutOffers } from "./fetchOfferCheck";
 import { budgeted, type Ledger } from "./largeBudget";
 import type { StorePlan } from "./fetchPlan";
 import type { ChainRun } from "./fetchMerge";
@@ -148,8 +147,6 @@ export async function runChain(
     options.onStep?.("regular");
     const budget = get.budget(options.regularBudget ?? REGULAR_BUDGET_BYTES);
     regular = await attempt(get, () => fetchRegular(market, plan.wanted, budget, today));
-    // A regular row that is this week's offer of the same run (the page does not always mark it) is not kept (src/fetchOfferCheck.ts).
-    if (chain.regularApart === true && gaveRows(regular)) regular = withoutOffers(regular, offers);
     // No connection in the regular part is a gap, the offers stay; a refusal, a changed page or an error there void the run (ADR "Errors").
     if (gaveRows(offers) && regular.status === "offline")
       regular = { ...regular, status: "partial", products: [], note: regular.note ?? "regular prices not read" };

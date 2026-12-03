@@ -31,6 +31,7 @@ import {
 import { readId, readPrice } from "./priceCatalogCells";
 import { catalogId, formatCatalog } from "./priceCatalogWrite";
 import { buildHeader } from "./fetchMergeHeader";
+import { withoutOffers, type OfferLike } from "./fetchOfferCheck";
 
 /** What the chain gave in a run (one representative market per chain); a part that was not due is absent. */
 export interface ChainRun {
@@ -283,10 +284,33 @@ function separated(before: string, run: ChainRun): { run: ChainRun; hold?: strin
   return { run, ...(held ? { hold: held } : {}) };
 }
 
+/**
+ * A chain whose regular prices come from another host than its offers: a regular row that is a current offer of the chain at the same price is not kept
+ * (src/fetchOfferCheck.ts). The offers are those this run read, or, when the offers part did not run (it runs about once a week), the fresh ones the note holds.
+ */
+function withoutCurrentOffers(run: ChainRun, prev: PriceCatalog | undefined): ChainRun {
+  const regular = run.regular;
+  if (run.chain.regularApart !== true || !regular || !accepted(regular) || !regular.products.length) return run;
+  const current: OfferLike[] = run.offers
+    ? accepted(run.offers)
+      ? run.offers.products
+      : []
+    : prev && offersFresh(prev.header, run.today)
+      ? prev.offers.map((o) => ({
+          title: o.product,
+          brand: o.brand,
+          ...(o.price !== undefined ? { price: o.price } : {}),
+        }))
+      : [];
+  return { ...run, regular: withoutOffers(regular, current) };
+}
+
 /** The note to write for a run, built on `before` (the text in the note now, "" for none), and the line for the summary. */
 export function mergeRun(before: string, input: ChainRun): Merged {
-  const { run, hold, apartNote } = separated(before, input);
-  const prev = currentCatalog(before, run.chain, run.market);
+  const split = separated(before, input);
+  const { hold, apartNote } = split;
+  const prev = currentCatalog(before, split.run.chain, split.run.market);
+  const run = withoutCurrentOffers(split.run, prev);
   const checked = newOffers(run, prev);
   const shrunk = wholeShrunk(run, prev);
   const status = combine([
