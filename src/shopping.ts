@@ -191,14 +191,15 @@ export function readItemLine(line: string): Item | undefined {
  */
 function mergedName(a: Item, b: Item, amount: number, unit: string | undefined): string {
   let name = nameRank(b.name) < nameRank(a.name) ? plainName(b.name) : a.name;
+  // A product a source names belongs to the recipe of that line only: it stays when both lines have it, whichever line comes first.
+  const altsA = alternativesOf(a.name);
+  const altsB = alternativesOf(b.name);
+  const shared = (x: string): boolean => altsA.includes(x) && altsB.includes(x);
+  const stays = (x: string): boolean => !isSourceAlternative(x) || shared(x);
+  if (alternativesOf(name).some((x) => !stays(x))) name = withoutAlternatives(name);
   // The alternatives of both lines stay (the second search name of the plan): "... (ersatzweise X)" is not lost by a plainer line.
   const has = alternativesOf(name);
-  // A product a source names belongs to the recipe of that line only: it goes along when both lines have it.
-  const onlyOne = (x: string): boolean =>
-    isSourceAlternative(x) && !(alternativesOf(a.name).includes(x) && alternativesOf(b.name).includes(x));
-  const missing = [...alternativesOf(a.name), ...alternativesOf(b.name)].filter(
-    (x, i, all) => all.indexOf(x) === i && !has.includes(x) && !onlyOne(x),
-  );
+  const missing = [...altsA, ...altsB].filter((x, i, all) => all.indexOf(x) === i && !has.includes(x) && stays(x));
   if (missing.length) {
     // In front of the size of a can ("Tomaten (400 g)"), which stays the last bracket (sizeOf reads only that one).
     const own = sizeOf(name);

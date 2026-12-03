@@ -33,8 +33,8 @@ describe("note clauses", () => {
     expect(kindsOf("Kakao (ca. 1 EL weniger)")).toBe("");
   });
   it("leave no word of a source note in the buy name", () => {
-    expect(buyNames(name("200 g Grieß, fein (Original: sémola, entspricht etwa Hartweizengrieß)"))).toEqual([
-      "Grieß fein",
+    expect(buyNames(name("120 g Couscous, fein (Original: cuscús, entspricht etwa Instantcouscous)"))).toEqual([
+      "Couscous fein",
     ]);
     expect(buyNames(name("Zimt (vom Autor genannt, Gewicht ist unbekannt)"))).toEqual(["Zimt"]);
   });
@@ -93,7 +93,7 @@ describe("a kind that stands in a note clause", () => {
     expect(kindsOf("Schokolade (ca. 70 % Kakao)")).toContain("70 %");
   });
   it("does not make an equivalent type of a note a kind", () => {
-    expect(buyNames(name("200 g Grieß, fein (entspricht etwa Type 405)"))).toEqual(["Grieß fein"]);
+    expect(buyNames(name("90 g Hirse, fein (entspricht etwa Type 550)"))).toEqual(["Hirse fein"]);
   });
   it("keeps 'original' without a colon as a kind", () => {
     expect(kindsOf("Mozzarella (original di Bufala)")).toContain("original");
@@ -102,9 +102,17 @@ describe("a kind that stands in a note clause", () => {
 
 describe("a place note", () => {
   it("of the chilled shelf goes, also in the main name", () => {
-    expect(withoutPlaceNote("500 g Gnocchi von der Kühltheke")).not.toMatch(/Kühl/);
-    expect(buyNames(name("500 g Gnocchi von der Kühltheke"))).toEqual(["Gnocchi"]);
-    expect(buyNames(name("500 g Gnocchi (aus dem Kühlfach)"))).toEqual(["Gnocchi"]);
+    expect(withoutPlaceNote("400 g Penne von der Kühltheke")).not.toMatch(/Kühl/);
+    expect(buyNames(name("400 g Penne von der Kühltheke"))).toEqual(["Penne"]);
+    expect(buyNames(name("400 g Penne (aus dem Kühlfach)"))).toEqual(["Penne"]);
+  });
+  it("of the chilled shelf goes with a hyphen and with other letters", () => {
+    expect(buyNames(name("400 g Penne (im Kühlschrank-Regal)"))).toEqual(["Penne"]);
+    expect(buyNames(name("400 g Penne aus dem Kühlschrank-Regal"))).toEqual(["Penne"]);
+    expect(buyNames(name("400 g Penne aus der Kühlschrankabteilung"))).toEqual(["Penne"]);
+  });
+  it("of a chest is no shelf of chilled goods: its word stays, so nothing is matched wider", () => {
+    expect(meets("450 g Spinat aus der Kühltruhe", "Spinat")).toBe(false);
   });
   it("of the frozen shelf stays as TK and does not meet fresh", () => {
     expect(buyNames(name("450 g Spinat (aus dem Tiefkühlregal)"))).toEqual(["Spinat TK"]);
@@ -133,17 +141,48 @@ describe("water with a note", () => {
 });
 
 describe("a rejecting note clause", () => {
-  it("gives back no kind, so the opposite product is not bought", () => {
-    expect(buyNames(name("300 g Erbsen (TK sind nicht geeignet)"))).toEqual(["Erbsen"]);
-    expect(buyNames(name("300 g Erbsen (frische sind nicht nötig)"))).toEqual(["Erbsen"]);
-    expect(buyNames(name("200 g Tomaten (getrocknete sind zu salzig)"))).toEqual(["Tomaten"]);
-    expect(buyNames(name("500 g Mehl (Vollkorn wird nicht empfohlen)"))).toEqual(["Mehl"]);
-    expect(meets("300 g Erbsen (TK sind nicht geeignet)", "Erbsen TK")).toBe(true);
+  it("keeps the original name: its words stay required, nothing is matched wider", () => {
+    for (const line of [
+      "300 g Erbsen (TK sind nicht geeignet)",
+      "300 g Erbsen (frische sind nicht nötig)",
+      "500 g Mehl (Vollkorn wird nicht empfohlen)",
+    ]) {
+      expect(meets(line, "Erbsen TK")).toBe(false);
+      expect(meets(line, "Erbsen")).toBe(false);
+      expect(buyNames(name(line))[0]).toMatch(/nicht|zu/);
+    }
+  });
+  it("does not let a rejected kind match", () => {
+    expect(meets("200 g Tomaten (getrocknete sind zu salzig)", "Tomaten getrocknet")).toBe(false);
+  });
+  it("lets a recommendation with 'zu' keep its kind and not match the other one", () => {
+    const line = "500 g Kartoffeln (festkochende sind zu bevorzugen)";
+    expect(buyNames(name(line))).toEqual(["Kartoffeln festkochende"]);
+    expect(meets(line, "Kartoffeln mehligkochend")).toBe(false);
   });
   it("keeps a recommended number like a recommended word", () => {
     expect(kindsOf("Schokolade (70 % ist ideal)")).toContain("70 %");
     expect(kindsOf("Milch (3,5 % ist besser)")).toContain("3,5 %");
     expect(kindsOf("Kartoffeln (festkochende sind besser)")).toContain("festkochende");
+  });
+});
+
+describe("a kind word in a note that is no kind", () => {
+  it("is not kept as an adverb or an option", () => {
+    expect(kindsOf("Sahne (Menge ist leicht anpassbar)")).toBe("");
+    expect(kindsOf("Salz (Menge ist grob geschätzt)")).toBe("");
+    expect(kindsOf("Reis (Gewicht ist gekocht angegeben)")).toBe("");
+    expect(kindsOf("Mehl (evtl. Vollkorn)")).toBe("");
+    expect(kindsOf("Milch (optional laktosefrei)")).toBe("");
+    expect(kindsOf("Erbsen (alternativ sind TK-Erbsen möglich)")).toBe("");
+    expect(kindsOf("Erbsen (TK oder frisch ist egal)")).toBe("");
+    expect(kindsOf("Erbsen (TK ist auch ok)")).toBe("");
+  });
+  it("is judged together with the other brackets and comma parts", () => {
+    expect(kindsOf("Erbsen, frisch, TK ist auch ok")).toBe("frisch");
+    expect(kindsOf("Erbsen, frisch (TK ist auch ok)")).toBe("frisch");
+    expect(kindsOf("Erbsen (frisch, TK ist auch ok)")).toBe("frisch");
+    expect(kindsOf("Kartoffeln, festkochende sind besser (ungefähre Angabe)")).toContain("festkochende");
   });
 });
 
@@ -155,11 +194,12 @@ describe("a source product that is no closer form", () => {
     expect(buyNames(name("2 Zwiebeln (in der Quelle Lauchzwiebeln)"))).toEqual(["Zwiebeln"]);
     expect(buyNames(name("50 g Butter (in der Quelle Erdnussbutter)"))).toEqual(["Butter"]);
   });
-  it("does not travel into a merged line that never named it", () => {
+  it("does not travel into a merged line that never named it, in either order", () => {
     const a = itemFromLine("200 ml Essig (in der Quelle Weinessig)", "a");
     const b = itemFromLine("100 ml Essig", "b");
     expect(merge(b, a)?.name).not.toMatch(/Weinessig/);
-    expect(merge(a, b)?.name).toMatch(/Weinessig/);
+    expect(merge(a, b)?.name).not.toMatch(/Weinessig/);
+    expect(merge(a, a)?.name).toMatch(/Weinessig/);
   });
 });
 
@@ -173,6 +213,7 @@ describe("a word after the source marker", () => {
 
 describe("a source product with a short head", () => {
   it("is kept when the matcher takes it for the head (Sahne, Schlagsahne)", () => {
-    expect(buyNames(name("200 g Sahne (in der Quelle Schlagsahne)"))).toEqual(["Schlagsahne", "Sahne"]);
+    expect(buyNames(name("80 g Käse (laut Quelle Reibekäse)"))).toEqual(["Reibekäse", "Käse"]);
+    expect(buyNames(name("3 EL Öl (laut Quelle Rapsöl)"))).toEqual(["Rapsöl", "Öl"]);
   });
 });

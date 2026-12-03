@@ -10,7 +10,7 @@ import {
   normalize,
 } from "./ingredientWords";
 import { closerForm } from "./compoundSorts";
-import { KIND_PART, SOURCE_MARKER, withoutNotes, withoutPlaceNote } from "./ingredientNotes";
+import { SOURCE_MARKER, carriesKind, keptKindsOf, withoutNotes, withoutPlaceNote } from "./ingredientNotes";
 
 const markerWords = (list: string[]) =>
   `(?:${list.map((w) => w.replace(/[.]/g, "\\.").replace(/ /g, "\\s*")).join("|")})(?=[\\s,:;]|$)`;
@@ -24,9 +24,6 @@ const PREPARATION = foldedSet(...KITCHEN_WORDS, ...NOISE_WORDS, ...ADVERB_WORDS,
 
 const wordsOfPart = (part: string): string[] => normalize(part).match(/[\p{L}]+/gu) ?? [];
 const inWords = inSetOrDeclined;
-/** Does the part carry a kind or product word, a fat level or a flour type? */
-const carriesKind = (part: string): boolean =>
-  wordsOfPart(part).some((w) => inWords(KIND_PART, w)) || /\d\s*%|\b(?:type|typ)\s*\d/iu.test(part);
 const onlyPreparation = (part: string): boolean => {
   const ws = wordsOfPart(part);
   return ws.length > 0 && ws.every((w) => inWords(PREPARATION, w));
@@ -42,13 +39,14 @@ const TEMPERATURE = /\d+(?:[.,]\d+)?\s*(?:°(?:\s*[CF]\b)?|(?:grad|degrees?)\b(?
  */
 export function split(name: string): { main: string; tail: string; alternatives: string[] } {
   const segments: string[] = [];
+  const dropped: string[] = [];
   const written = /^(?:er|en|n|e|s)$/u;
   let noBrackets = withoutPlaceNote(name)
     .replace(TEMPERATURE, " ")
     .replace(/\(([^)]*)\)/g, (_m, inner: string) => {
       // "Ei(er)" is a written plural, not a bracket with a kind.
       if (written.test(inner)) return "";
-      const kept = withoutNotes(inner);
+      const kept = withoutNotes(inner, dropped);
       if (kept) segments.push(kept);
       return " ";
     });
@@ -71,7 +69,7 @@ export function split(name: string): { main: string; tail: string; alternatives:
       ? noBrackets
           .slice(i + 1)
           .split(/,(?!\d)/)
-          .map((part) => refiningSources(withoutNotes(part), mainPart))
+          .map((part) => refiningSources(withoutNotes(part, dropped), mainPart))
           .filter(Boolean)
       : [];
   for (const part of commaParts) {
@@ -88,6 +86,13 @@ export function split(name: string): { main: string; tail: string; alternatives:
   const bracketKinds = segments.map(kindOf);
   segments.push(...commaParts);
   const kinds = [...bracketKinds, ...kindAfter];
+  // A kind that only a dropped note recommends ("festkochende sind besser") stays, when no part of the whole name (brackets and
+  // comma parts together) names a kind; judged on the whole name, so "Erbsen, frisch, TK ist auch ok" never mixes TK and fresh.
+  const recommended = keptKindsOf(dropped);
+  if (recommended && !carriesKind(mainPart) && !segments.some((seg, n) => !kinds[n] && carriesKind(seg))) {
+    segments.push(recommended);
+    kinds.push(undefined);
+  }
   const alternatives = segments.flatMap((s, n) => (kinds[n] === "alternative" ? alternativePieces(s) : []));
   return {
     main: mainPart,

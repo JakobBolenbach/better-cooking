@@ -4,7 +4,15 @@
 // word every product title must have. A product the source names ("in der Quelle Weinessig") is kept as "laut Quelle Weinessig":
 // an alternative that is tried first (src/buyName.ts). Pure, tested in tests/ingredientNotes.test.ts.
 
-import { KIND_CHANGER_WORDS, PRODUCT_WORDS, foldedSet, inSetOrDeclined, normalize } from "./ingredientWords";
+import {
+  ALTERNATIVE_WORDS,
+  EXAMPLE_WORDS,
+  KIND_CHANGER_WORDS,
+  PRODUCT_WORDS,
+  foldedSet,
+  inSetOrDeclined,
+  normalize,
+} from "./ingredientWords";
 import { KIND_WORDS } from "./productMatchWords";
 
 /** The marker written for a product a source names; one of ALTERNATIVE_WORDS (src/ingredientWords.ts). */
@@ -18,9 +26,22 @@ export const KIND_PART = foldedSet(
   ...["vollkorn", "getrocknet", "gefroren", "dried", "whole", "wholegrain", "wholewheat", "glutenfrei", "laktosefrei"],
 );
 
+/** Words that tell a clause is about the source of the recipe: what such a clause names is not a kind of the product. */
+const SOURCE_WORDS = wordSet([
+  "quelle",
+  "quellen",
+  "autor",
+  "autoren",
+  "source",
+  "genannt",
+  "schritten",
+  "schritt",
+  "steps",
+]);
+
 /** Words that make a clause a note on the recipe or the amount, not a description of the product. */
 const NOTE_WORDS = wordSet([
-  ...["quelle", "quellen", "autor", "autoren", "source", "genannt", "schritten", "schritt", "steps"],
+  ...SOURCE_WORDS,
   ...[
     "ist",
     "sind",
@@ -45,19 +66,6 @@ const RANGE_WORDS = wordSet(["bis", "mehr", "weniger", "to", "more", "less"]);
 const ORIGINAL_NOTE = /\boriginal\s*:/iu;
 /** A fat level or a flour type: a number the product has to carry. */
 const NUMBER_KIND = /\d+(?:[.,]\d+)?\s*%|\b(?:type|typ)\s*\d+/giu;
-/** Words that tell a clause is about the source of the recipe: what such a clause names is not a kind of the product. */
-const SOURCE_WORDS = wordSet([
-  "quelle",
-  "quellen",
-  "autor",
-  "autoren",
-  "source",
-  "genannt",
-  "schritten",
-  "schritt",
-  "steps",
-]);
-
 const wordsOf = (clause: string): string[] => clause.toLowerCase().match(/[\p{L}]+/gu) ?? [];
 
 /** The marker of a source clause and the one word that follows it ("in der Quelle Weinessig", "laut Quelle: ungesalzen"). */
@@ -94,11 +102,12 @@ export function isNoteClause(clause: string): boolean {
   return /\d/.test(clause) && ws.some((w) => RANGE_WORDS.has(w));
 }
 
-const carriesKindWord = (clause: string): boolean =>
-  (clause.match(/[\p{L}]+/gu) ?? []).some((w) => inSetOrDeclined(KIND_PART, normalize(w))) ||
-  /\d\s*%|\b(?:type|typ)\s*\d/iu.test(clause);
+/** Does the part carry a kind or product word, a fat level or a flour type? */
+export const carriesKind = (part: string): boolean =>
+  (normalize(part).match(/[\p{L}]+/gu) ?? []).some((w) => inSetOrDeclined(KIND_PART, w)) ||
+  /\d\s*%|\b(?:type|typ)\s*\d/iu.test(part);
 
-/** A clause that rejects or warns ("TK sind nicht geeignet", "frische sind zu salzig"): what it names is not wanted, so it is no kind. */
+/** A clause that rejects or warns ("TK sind nicht geeignet", "frische sind zu salzig"): what it names is not wanted. */
 const REJECTION_WORDS = wordSet([
   ...[
     "nicht",
@@ -116,29 +125,71 @@ const REJECTION_WORDS = wordSet([
   ],
   ...["not", "no", "never", "avoid", "unsuitable", "unnecessary", "without"],
 ]);
+/** "zu bevorzugen" recommends, it does not reject like "zu salzig". */
+const ZU_RECOMMENDS = /\bzu\s+(?:bevorzugen|empfehlen|verwenden|nehmen|wählen)\b/giu;
+const rejects = (clause: string): boolean =>
+  wordsOf(clause.replace(ZU_RECOMMENDS, " ")).some((w) => REJECTION_WORDS.has(w));
+
+/** Words after "ist"/"sind" that recommend the subject. */
+const RECOMMENDS = wordSet([
+  "besser",
+  "empfohlen",
+  "empfehlenswert",
+  "ideal",
+  "optimal",
+  "bevorzugt",
+  "bevorzugen",
+  "empfehlen",
+  "vorzuziehen",
+  "best",
+  "better",
+  "recommended",
+  "preferred",
+  "verwenden",
+  "nehmen",
+  "wählen",
+]);
+const VERB = /^(.*?)\b(?:ist|sind|wird|werden|is|are)\b(.*)$/isu;
+/** A word that makes a clause an option or an example, not a plain statement. */
+const OPEN_WORDS = foldedSet(
+  ...["oder", "or", "auch", "also", "evtl", "ggf", "optional", "und", "and", "egal", "möglich", "alternativ"],
+  ...ALTERNATIVE_WORDS.flatMap((w) => w.split(" ")),
+  ...EXAMPLE_WORDS.flatMap((w) => w.split(" ")),
+);
 
 /**
- * What of a dropped clause still says what the product is, when nothing else of the bracket does: "festkochende sind besser" keeps
- * "festkochende", "70 % ist ideal" keeps "70 %". A clause about the source, a range ("7 bis 9 %"), a conversion ("entspricht ...")
- * or a rejection ("TK sind nicht geeignet") keeps nothing: the recall is lost, but no opposite product is bought.
+ * The kind a note recommends: only "<kind> ist/sind/wird besser|empfohlen|ideal" with the kind as the subject before the verb
+ * ("festkochende sind besser" is "festkochende", "70 % ist ideal" is "70 %"). Everything else gives nothing: an adverb ("leicht
+ * anpassbar", "gekocht angegeben"), an option ("TK ist auch ok", "evtl. Vollkorn"), a source note, a range, a conversion.
  */
 function keptKinds(clause: string): string {
-  const ws = wordsOf(clause);
-  if (ws.some((w) => SOURCE_WORDS.has(w) || REJECTION_WORDS.has(w) || w === "bis" || w === "to" || w === "entspricht"))
+  // "30 % oder mehr": a minimum is still the fat level the product has to carry.
+  const minimum = /^\s*(\d+(?:[.,]\d+)?\s*%)\s+(?:oder|or)\s+(?:mehr|more)\s*$/iu.exec(clause);
+  if (minimum) return minimum[1];
+  const m = VERB.exec(clause.replace(ZU_RECOMMENDS, " empfehlen "));
+  if (!m || rejects(clause) || ORIGINAL_NOTE.test(clause)) return "";
+  const [subject, rest] = [m[1], m[2]];
+  const all = [...wordsOf(subject), ...wordsOf(rest)];
+  if (all.some((w) => SOURCE_WORDS.has(w) || OPEN_WORDS.has(w) || w === "bis" || w === "to" || w === "entspricht"))
     return "";
-  if (ORIGINAL_NOTE.test(clause)) return "";
-  const numbers = clause.match(NUMBER_KIND) ?? [];
-  const words = (clause.match(/[\p{L}]+/gu) ?? []).filter((w) => inSetOrDeclined(KIND_PART, normalize(w)));
+  if (!wordsOf(rest).some((w) => RECOMMENDS.has(w))) return "";
+  const numbers = subject.match(NUMBER_KIND) ?? [];
+  const bare = subject.replace(NUMBER_KIND, " ");
+  const words = bare.match(/[\p{L}]+/gu) ?? [];
+  if (words.length + numbers.length === 0 || !words.every((w) => inSetOrDeclined(KIND_PART, normalize(w)))) return "";
   return [...words, ...numbers].join(" ");
 }
 
+/** What of the dropped clauses of a whole name (brackets and comma parts) still says what the product is, when no other part does. */
+export const keptKindsOf = (dropped: string[]): string => dropped.map(keptKinds).filter(Boolean).join(" ");
+
 /**
  * The text without its note clauses; a clause that names a product of the source becomes "laut Quelle X". Commas inside numbers stay.
- * A note that is the only place a kind stands ("festkochende sind besser") gives the kind back, so the line is not matched wider.
+ * A note that rejects ("TK sind nicht geeignet") stays as written: its words are required, so nothing is matched wider (no gain, no
+ * harm). The dropped clauses go to `dropped` when given, so the caller can read the kind they recommend once it has seen all parts.
  */
-export function withoutNotes(text: string): string {
+export function withoutNotes(text: string, dropped: string[] = []): string {
   const out: string[] = [];
-  const dropped: string[] = [];
   for (const clause of text.split(/\s*[;,](?!\d)\s*/)) {
     const c = clause.trim();
     if (!c) continue;
@@ -146,21 +197,18 @@ export function withoutNotes(text: string): string {
     const word = sourceWord(c);
     if (product) out.push(`${SOURCE_MARKER} ${product}`);
     else if (word) out.push(word);
-    else if (isNoteClause(c)) dropped.push(c);
+    else if (isNoteClause(c) && !rejects(c)) dropped.push(c);
     else out.push(c);
-  }
-  if (!out.some(carriesKindWord)) {
-    const kept = dropped.map(keptKinds).filter(Boolean);
-    if (kept.length) out.push(kept.join(" "));
   }
   return out.join(", ");
 }
 
-/** "aus dem Kühlregal", "im Kühlschrank-Regal", "von der Kühltheke": a shelf of a store; nothing is told about the product. */
-const CHILLED_PLACE = /\b(?:aus|von|im|vom)\s+(?:dem\s+|der\s+)?Kühl(?:regal|theke|schrank|fach)\w*/giu;
+/** "aus dem Kühlregal", "im Kühlschrank-Regal", "von der Kühltheke": a shelf of a store; nothing is told about the product. "Kühltruhe" is not listed: it can be a freezer. */
+const CHILLED_PLACE =
+  /(^|[^\p{L}-])(?:aus|von|im|vom)\s+(?:dem\s+|der\s+)?Kühl(?:regal|theke|schrank|fach)[\p{L}-]*/giu;
 /** The frozen shelf: the word "TK" stays, so frozen is not mixed with fresh. */
-const FROZEN_PLACE = /\b(?:aus|von|im|vom)\s+(?:dem\s+|der\s+)?(?:Tiefkühl|Gefrier)\w*/giu;
+const FROZEN_PLACE = /(^|[^\p{L}-])(?:aus|von|im|vom)\s+(?:dem\s+|der\s+)?(?:Tiefkühl|Gefrier)[\p{L}-]*/giu;
 
-/** The text without the place of the shelf ("Gnocchi von der Kühltheke" → "Tortellini"); the frozen shelf becomes "TK". */
+/** The text without the place of the shelf ("Pasta von der Kühltheke" is "Pasta"); the frozen shelf becomes "TK". */
 export const withoutPlaceNote = (text: string): string =>
-  text.replace(FROZEN_PLACE, " TK ").replace(CHILLED_PLACE, " ");
+  text.replace(FROZEN_PLACE, "$1 TK ").replace(CHILLED_PLACE, "$1 ");
