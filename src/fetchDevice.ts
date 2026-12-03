@@ -20,20 +20,29 @@ export class DeviceChoices {
     }
   }
 
-  confirm(auto = false, reference = false): void {
+  confirm(auto = false, reference?: boolean): void {
     try {
       this.confirmation.save(true);
     } catch {
       /* the notice is shown again next time */
     }
     this.setAuto(auto);
-    if (reference) this.setReference(true);
+    if (reference !== undefined) this.setReference(reference);
   }
 
   /** The user ticked the separate box that allows reference prices from Aldi Nord (ADR 0012 D9) on this device; only a stored `true` counts. */
   referenceOk(): boolean {
     try {
       return this.reference?.load() === true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** The user answered the box on this device, yes or no (a stored boolean); a no is remembered so the notice does not come back at every tap. */
+  referenceAnswered(): boolean {
+    try {
+      return typeof this.reference?.load() === "boolean";
     } catch {
       return false;
     }
