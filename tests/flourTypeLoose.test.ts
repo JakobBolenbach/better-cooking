@@ -50,3 +50,43 @@ describe("Italian grades", () => {
     expect(meets("Weizenmehl Tipo 0", "Weizenmehl Tipo 0 1 kg")).toBe(true);
   });
 });
+
+describe("00 behind the flour word, Typ 0, rye Types, loose x and units", () => {
+  it("reads 00 directly behind the flour word, not elsewhere", () => {
+    expect(flourTypes("Weizenmehl 00 1 kg")).toEqual(["t00"]);
+    expect(flourTypes("Weizenmehl (00)")).toEqual(["t00"]);
+    expect(flourTypes("Mehl 00 g")).toEqual([]);
+    expect(flourTypes("Weizenmehl 1 kg 00")).toEqual([]);
+    expect(flourTypes("Weizenmehl 0,5 kg")).toEqual([]);
+  });
+  it("rejects a bare 00 against Type 405 and meets Tipo 00", () => {
+    expect(meets("Weizenmehl Type 405", "Weizenmehl 00 1 kg")).toBe(false);
+    expect(meets("Weizenmehl Type 405", "Weizenmehl (00)")).toBe(false);
+    expect(meets("Weizenmehl Tipo 00", "Weizenmehl 00 1 kg")).toBe(true);
+    expect(meets("Weizenmehl Tipo 00", "Weizenmehl 405 1 kg")).toBe(false);
+  });
+  it("reads Typ 0 and Type 0, but no other single digit", () => {
+    expect(flourTypes("Weizenmehl Typ 0 1 kg")).toEqual(["t0"]);
+    expect(flourTypes("Weizenmehl Type 0")).toEqual(["t0"]);
+    expect(flourTypes("Weizenmehl Typ 2")).toEqual([]);
+    expect(meets("Weizenmehl Type 405", "Weizenmehl Typ 0")).toBe(false);
+    expect(meets("Weizenmehl Typ 0", "Weizenmehl Tipo 00")).toBe(false);
+    expect(meets("Weizenmehl Typ 0", "Weizenmehl Type 0 1 kg")).toBe(true);
+  });
+  it("knows the rye Types 815 and 1740", () => {
+    expect(flourTypes("Roggenmehl 1740 1 kg")).toEqual(["t1740"]);
+    expect(flourTypes("Roggenmehl 815er")).toEqual(["t815"]);
+    expect(flourTypes("Roggenmehl T815")).toEqual(["t815"]);
+    expect(meets("Roggenmehl Type 1150", "Roggenmehl 1740 1 kg")).toBe(false);
+    expect(meets("Roggenmehl Type 1150", "Roggenmehl T815")).toBe(false);
+    expect(meets("Roggenmehl Type 1150", "Roggenmehl 1150 1 kg")).toBe(true);
+  });
+  it("a pack written 2x405 or with more unit words is no Type", () => {
+    expect(flourTypes("Weizenmehl 2x 405 g")).toEqual([]);
+    expect(flourTypes("Weizenmehl 2x 405")).toEqual([]);
+    expect(flourTypes("Weizenmehl 2 × 405")).toEqual([]);
+    expect(flourTypes("Weizenmehl 405 gr")).toEqual([]);
+    expect(flourTypes("Weizenmehl 1050 Stück")).toEqual([]);
+    expect(flourTypes("Weizenmehl Mix 405")).toEqual(["t405"]);
+  });
+});
