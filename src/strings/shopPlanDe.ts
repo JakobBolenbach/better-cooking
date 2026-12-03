@@ -87,4 +87,24 @@ export const shopPlanDe = {
   shopPlanAiNo: "KI: eher nicht passend",
   shopPlanNotThisFor: "Nicht dieses Produkt: {product}",
   shopPlanAlwaysFor: "Immer dieses Produkt: {product}",
+  shopPlanSrcHead: "Was der Plan gesucht hat",
+  shopPlanSrcIntro: "Fehlt ein Preis, kann die Quelle der Grund sein. Das hat der Plan je Kette gelesen:",
+  shopPlanSrcLine: "{chain}: {what}",
+  shopPlanSrcNoNote: "noch keine Preisnotiz, „Preise holen“ legt sie an",
+  shopPlanSrcOffersOnly: "nur Angebote",
+  shopPlanSrcOffers: "Angebote",
+  shopPlanSrcEarlier: "frühere Preise",
+  shopPlanSrcRegular: "Normalpreise nach Name",
+  shopPlanSrcNotYet: "Normalpreise noch nicht geholt",
+  shopPlanSrcHeld: "Normalpreise pausiert",
+  shopPlanSrcPaused: "pausiert bis {date}",
+  shopPlanSrcReference: "Richtpreise: Normalpreise von {chains}, nach Name",
+  shopPlanRefOff:
+    "Richtpreise holen ist aus: ohne Richtpreis bleiben {n} Artikel ohne Preis. Mit der Einstellung kann der Plan sie schätzen.",
+  shopPlanRefDeclined:
+    "Richtpreise sind auf diesem Gerät nicht erlaubt: {n} Artikel bleiben ohne Preis. Du kannst sie hier erlauben, geholt wird dabei nichts.",
+  shopPlanRefNotFetched:
+    "Richtpreise sind an, aber noch nicht geholt: „Preise holen“ holt sie. Bis dahin bleiben {n} Artikel ohne Preis.",
+  shopPlanRefSetting: "Einstellung öffnen",
+  shopPlanRefAllow: "Richtpreise erlauben …",
 };

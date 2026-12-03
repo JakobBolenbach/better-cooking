@@ -89,4 +89,24 @@ export const shopPlanEn: Record<keyof typeof shopPlanDe, string> = {
   shopPlanAiNo: "AI: poor match",
   shopPlanNotThisFor: "Not this product: {product}",
   shopPlanAlwaysFor: "Always this product: {product}",
+  shopPlanSrcHead: "What the plan searched",
+  shopPlanSrcIntro: "When a price is missing, the source can be the reason. This is what the plan read per chain:",
+  shopPlanSrcLine: "{chain}: {what}",
+  shopPlanSrcNoNote: "no prices note yet, “Fetch prices” creates it",
+  shopPlanSrcOffersOnly: "offers only",
+  shopPlanSrcOffers: "offers",
+  shopPlanSrcEarlier: "earlier prices",
+  shopPlanSrcRegular: "regular prices by name",
+  shopPlanSrcNotYet: "regular prices not fetched yet",
+  shopPlanSrcHeld: "regular prices paused",
+  shopPlanSrcPaused: "paused until {date}",
+  shopPlanSrcReference: "Reference prices: regular prices of {chains}, by name",
+  shopPlanRefOff:
+    "Fetch reference prices is off: without a reference price {n} items stay without a price. With the setting the plan can estimate them.",
+  shopPlanRefDeclined:
+    "Reference prices are not allowed on this device: {n} items stay without a price. You can allow them here, nothing is fetched by that.",
+  shopPlanRefNotFetched:
+    "Reference prices are on but not fetched yet: “Fetch prices” gets them. Until then {n} items stay without a price.",
+  shopPlanRefSetting: "Open the setting",
+  shopPlanRefAllow: "Allow reference prices …",
 };

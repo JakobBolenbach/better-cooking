@@ -18,6 +18,7 @@ import { PageTitle } from "./pageTitle";
 import { Icon } from "./icons";
 import { Missing, Notes, StoreSections, Total, type OnChoice, type PlanChoice } from "./shopPlanParts";
 import { ReferenceSection } from "./shopPlanRef";
+import { SourcesNote } from "./shopPlanSources";
 import { RouteBlock, type RouteKit } from "./shopPlanRoute";
 import type { StoresEdit } from "../storesEdit";
 import type { PlanMode, ShopPlanUi } from "./shopPlanUi";
@@ -146,6 +147,8 @@ export function ShopPlanPage(p: {
   onStores: () => void;
   /** The hint's button: to "Where do you shop?" on the Stores page (#330). Unset: it leads to the Stores page. */
   onNear?: () => void;
+  /** The reference hint's button: opens the setting "Fetch reference prices". Unset: no button. */
+  onSettings?: () => void;
   onBack: () => void;
   /** A notice about two notes for the Stores note, shown under the title. */
   conflict?: ComponentChildren;
@@ -165,6 +168,10 @@ export function ShopPlanPage(p: {
   );
   // The product a tap on "Not this product" just rejected, so the tap can be taken back (a mis-tap needs no trip into the note).
   const [rejected, setRejected] = useState<PlanChoice | null>(null);
+  // Counts the taps on the hint's button that asks the way back of the fetch bar (the bar opens the notice; it fetches nothing).
+  const [backAsk, setBackAsk] = useState(0);
+  // Counts the answers of the fetch bar's notices, so the hint reads the device's answer again.
+  const [, setAnswered] = useState(0);
   const write = (c: PlanChoice, what: "no" | "yes" | "undo") =>
     p.onEdit?.({
       kind: "choice",
@@ -184,10 +191,15 @@ export function ShopPlanPage(p: {
   const chosen = (picked ?? ids).filter((id) => ids.includes(id));
   const empty = planEmpty(input);
   const none = mode === "chosen" && chosen.length === 0;
-  const key = JSON.stringify([settings, today, mode, chosen]);
+  // The setting and this device's answer to the reference box (the fetch API knows the device); asked each time, a change draws the page again.
+  const reference = {
+    on: p.settings.shopReference,
+    declined: p.prices?.referenceDeclined?.(p.stores, p.catalogs) === true,
+  };
+  const key = JSON.stringify([settings, today, mode, chosen, reference]);
   const view = useMemo(() => {
     if (empty || none) return null;
-    const req = { today, mode, chosen, settings };
+    const req = { today, mode, chosen, settings, reference };
     return planView(runPlan(input, req), input, req);
   }, [input, key]);
   const why = empty ?? (view && nothingPriced(view) ? "noMatch" : null);
@@ -201,7 +213,14 @@ export function ShopPlanPage(p: {
       {p.conflict}
       {p.migration && <MigrateBanner api={p.migration} stores={p.stores} catalogs={p.catalogs} />}
       {p.prices && (
-        <FetchPricesBar api={p.prices} stores={p.stores} catalogs={p.catalogs} onPlace={p.onNear ?? p.onStores} />
+        <FetchPricesBar
+          api={p.prices}
+          stores={p.stores}
+          catalogs={p.catalogs}
+          onPlace={p.onNear ?? p.onStores}
+          openBack={backAsk}
+          onAnswer={() => setAnswered((n) => n + 1)}
+        />
       )}
       {lacking && <NeedsInputHint onNear={p.onNear ?? p.onStores} />}
       {empty ? (
@@ -241,6 +260,13 @@ export function ShopPlanPage(p: {
               <StoreSections stores={view.stores} onChoice={choose} />
               {view.reference && <ReferenceSection reference={view.reference} />}
               <Total view={view} />
+              {view.sources && (
+                <SourcesNote
+                  sources={view.sources}
+                  onSettings={p.onSettings}
+                  onAllow={p.prices?.referenceDeclined ? () => setBackAsk((n) => n + 1) : undefined}
+                />
+              )}
               <Missing items={view.missing} />
               <Notes view={view} mode={mode} />
             </>

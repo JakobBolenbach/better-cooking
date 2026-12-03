@@ -98,6 +98,8 @@ export interface SubPageState {
   shopPlanUi: ShopPlanUi;
   /** Shows another page. */
   onPage: (page: Page) => void;
+  /** Opens the page "Settings" on the category "shopping" (the hint of the shopping plan). */
+  onSettings: () => void;
   cardsUi: CardsUi;
   /** Back from the page "Stores & prices" or "Cards" to the page it was opened from. */
   onLeave: () => void;
@@ -153,6 +155,7 @@ export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & 
           p.storesUi.setNearFocus(true);
           p.onPage("stores");
         }}
+        onSettings={p.setup && p.settings ? p.onSettings : undefined}
         onBack={p.onLeave}
       />
     );
