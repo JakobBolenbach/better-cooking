@@ -12,7 +12,7 @@ import {
   PROCESSED_WORDS,
 } from "./productMatchWords";
 import type { PreparedItem, PreparedProduct } from "./productMatch";
-import { formClashes } from "./spiceForm";
+import { formClashes, spiceClashes } from "./spiceForm";
 
 /** The words of a catalog are thousands of different ones: they get a memo of their own, the shared ingredientKey cache stays for the list. */
 const CANON = new Map<string, string>();
@@ -58,7 +58,7 @@ const itemHas = (item: PreparedItem, part: string, how: "start" | "end"): boolea
 export function rejected(item: PreparedItem, p: PreparedProduct): boolean {
   if (p.nonFood && !namesNonFood(item.words)) return true;
   const raws = p.words.map((w) => w.raw);
-  if (formClashes(item.forms, raws)) return true;
+  if (formClashes(item.forms, raws) || (item.spice && spiceClashes(item.words, raws))) return true;
   for (const { key } of p.words) {
     const exempt =
       (FROZEN.has(key) && item.aisle === "frozen") ||

@@ -42,3 +42,50 @@ const OPPOSITE: Record<string, string[]> = {
 export function formClashes(forms: readonly string[] | undefined, rawWords: readonly string[]): boolean {
   return (forms ?? []).some((f) => rawWords.some((w) => OPPOSITE[f]?.some((x) => w.startsWith(x))));
 }
+
+/** Words (folded) of a baked or prepared product that carries a spice only as a flavour: such a title is no spice, whatever its aisle says. */
+const FLAVOURED = [
+  ...[
+    "stollen",
+    "schnecke",
+    "kuchen",
+    "geback",
+    "keks",
+    "platzchen",
+    "lebkuchen",
+    "spekulatius",
+    "brot",
+    "brotchen",
+    "riegel",
+    "waffel",
+  ],
+  ...[
+    "mark",
+    "paste",
+    "sauce",
+    "sosse",
+    "creme",
+    "pudding",
+    "joghurt",
+    "eis",
+    "tee",
+    "bonbon",
+    "likor",
+    "chips",
+    "wurst",
+    "schinken",
+  ],
+];
+
+/**
+ * Does the title name another thing than the plain spice of a split item? Either a word that only ends with the head ("Kreuzkümmel" for
+ * "Kümmelpulver", "Sternanis", "Cayennepfeffer", "Gewürznelken") or a flavoured product ("Zimt Stollen", "Paprika Mark"). `stems` are
+ * the item's words; a word that starts with a stem ("Pfefferkörner") or is a split spice itself ("Paprikapulver") is no foreign one.
+ */
+export function spiceClashes(stems: readonly string[], rawWords: readonly string[]): boolean {
+  return rawWords.some(
+    (w) =>
+      FLAVOURED.some((x) => w.startsWith(x)) ||
+      (!splitSpiceForm(w) && stems.some((s) => HEADS.has(s) && w.includes(s) && !w.startsWith(s))),
+  );
+}

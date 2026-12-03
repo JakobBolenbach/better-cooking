@@ -4,7 +4,7 @@
 // none), and has these parts:
 // - Words: the item's key words (ingredientKey) must each be met by a product word that equals it, or ends with it behind a stem of
 //   at least 4 letters (German compounds: the last part decides). A word that only starts with it ("Zwiebelbrot") does not count. So
-//   a more specific product fits a general item, never the other way round. Kind words of the item ("rote") must be met exactly. A
+//   a more specific product fits a general item, never the other way round (one exception, the split spice compound, see spiceForm.ts). Kind words of the item ("rote") must be met exactly. A
 //   free word right before a word equal to the item ("Dinkel Mehl", "Kräuter-Butter") counts like a compound prefix. A
 //   compound does not count when its beginning names another thing (Lauch-, Süß-, Puder-, Knoblauch-), and a short item (Ei, Öl, Käse)
 //   takes only the compounds of a short list. For items with a list of sorts (SORTS: Mehl, Zucker, Tomate, ...) that list is

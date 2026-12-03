@@ -54,6 +54,9 @@ describe("spice compound with a form suffix", () => {
     ["Chiliflocken", "Chili rot 100 g"],
     ["Zimtpulver", "Weihnachtsstollen 500 g"],
     ["Zimtpulver", "Zimtschnecken 4 Stück"],
+    ["Zimtpulver", "Zimt Stollen 750 g"],
+    ["Zimtpulver", "Zimt Schnecken 4 Stück"],
+    ["Paprikapulver", "Paprika Mark 200 g"],
   ])("%s does not meet %s", (item, title) => expect(hit(item, title)).toBe(false));
 
   it("keeps proper names whole", () => {
@@ -95,4 +98,29 @@ describe("heads with an ending and heads sold fresh", () => {
     ["Curcumapulver", "Curcuma 100 g"],
     ["Fenchelpulver", "Fenchel 2 Stück"],
   ])("%s does not meet %s", (item, title) => expect(hit(item, title)).toBe(false));
+});
+
+describe("a split spice is not another thing", () => {
+  it.each([
+    ["Kümmelpulver", "Kreuzkümmel gemahlen 30 g"],
+    ["Anispulver", "Sternanis 25 g"],
+    ["Pfefferkörner", "Cayennepfeffer 50 g"],
+    ["Nelkenpulver", "Gewürznelken 30 g"],
+    ["Vanillepulver", "Vanille Eis 500 ml"],
+    ["Zimtpulver", "Zimt Plätzchen 200 g"],
+    ["Paprikapulver", "Paprika Chips 100 g"],
+  ])("%s does not meet %s", (item, title) => expect(hit(item, title)).toBe(false));
+
+  it("meets a split spice written whole in the title", () => {
+    expect(hit("Paprikapulver", "Paprikapulver edelsüß 50 g")).toBe(true);
+    expect(hit("Pfefferkörner", "Pfefferkörner schwarz 50 g")).toBe(true);
+  });
+
+  it("does not take a title of the aisle other", () => {
+    // "Wacholder" has no aisle of its own, so its title is "other": the plain item meets it, the split spice must not.
+    const title = prepareProduct({ title: "Wacholder Xyz 50 g" });
+    expect(title.aisle).toBe("other");
+    expect(scoreProduct(prepareItem("Wacholder"), title)).not.toBeNull();
+    expect(scoreProduct(prepareItem("Wacholderkörner"), title)).toBeNull();
+  });
 });
