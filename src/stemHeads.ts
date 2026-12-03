@@ -77,6 +77,9 @@ const LONG_FRONTS = new Set(
   ),
 );
 
+/** Colour words that open a wine compound: with them "Rot-" is no stem of "essig" ("Rotessig" does not exist), only of "wein" + the rest. */
+const WINE_COLOURS = new Set(["weiß", "weiss", "rot", "rosé", "rose"]);
+
 /** An elided stem ("Zimt-") has at least this many letters; shared with src/stepFilter.ts. */
 export const MIN_STEM = 3;
 /** The first component of the next word that the stem replaces is not longer than the stem by more than this many letters. */
@@ -91,6 +94,7 @@ const SPREAD = 2;
  */
 export function completeStem(stem: string, word: string, loose = false): string | undefined {
   const lower = word.toLowerCase();
+  const colour = loose && WINE_COLOURS.has(stem.toLowerCase());
   const cuts: number[] = [];
   for (let at = MIN_STEM; (loose || at <= stem.length + SPREAD) && at < word.length; at++) {
     const front = lower.slice(0, at);
@@ -98,6 +102,12 @@ export function completeStem(stem: string, word: string, loose = false): string 
     if (at > stem.length + SPREAD && !LONG_FRONTS.has(front)) continue;
     // Loose (names of a shopping list): any front length, and "Rotwein|essig" is a cut ("Balsamico- oder Rotweinessig" gives Balsamicoessig).
     const wine = loose && rest === "essig" && front.endsWith("wein");
+    // A colour stem ("Rot-") beside "Weißweinessig": the wine is shared, "Rot" + "wein" + "essig", never "Rotessig"; no fitting colour, no cut.
+    if (wine && colour) {
+      const x = front.slice(0, -4);
+      if (Math.abs(x.length - stem.length) <= SPREAD && WINE_COLOURS.has(x)) return `${stem}${word.slice(x.length)}`;
+      return undefined;
+    }
     if (HEADS.includes(rest) && (wine || !HEADS.some((h) => front.length > h.length && front.endsWith(h))))
       cuts.push(at);
   }

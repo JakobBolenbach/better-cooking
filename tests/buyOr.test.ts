@@ -43,6 +43,9 @@ describe("oder cuts only where both sides carry a noun", () => {
     expect(splitOr("Oliven- oder Sonnenblumenöl")).toEqual(["Olivenöl", "Sonnenblumenöl"]);
     expect(splitOr("Raps- oder Sonnenblumenöl")).toEqual(["Rapsöl", "Sonnenblumenöl"]);
     expect(splitOr("Apfel- oder Weißweinessig")).toEqual(["Apfelessig", "Weißweinessig"]);
+    expect(splitOr("Rot- oder Weißweinessig")).toEqual(["Rotweinessig", "Weißweinessig"]);
+    expect(splitOr("Weiß- oder Rotweinessig")).toEqual(["Weißweinessig", "Rotweinessig"]);
+    expect(splitOr("Rot- oder Weißweinessig").join(" ")).not.toMatch(/Rotessig|Weißessig/);
     expect(splitOr("Balsamico- oder Rotweinessig")).toEqual(["Balsamicoessig", "Rotweinessig"]);
   });
   it("never invents a compound from a long front that holds two components", () => {
