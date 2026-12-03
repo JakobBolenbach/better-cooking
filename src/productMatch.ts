@@ -149,7 +149,9 @@ export function prepareProduct(p: MatchProduct): PreparedProduct {
   const amount = p.amount ?? titleAmount(title);
   const numbers = numbersOf(title);
   const whole = prepareText(p.title, title, amount, numbers);
-  const parts = splitTitleOr(title).map((text) => prepareText(p.title, text, amount, numbers));
+  const parts = splitTitleOr(title, (w) => isKind(canon(foldName(w)))).map((text) =>
+    prepareText(p.title, text, amount, numbers),
+  );
   return parts.length ? { ...whole, parts } : whole;
 }
 
@@ -275,7 +277,7 @@ function fitBonus(item: PreparedItem, p: PreparedProduct): number {
 /** The score of a product for an item, or null when it is no match. */
 export function scoreProduct(item: PreparedItem, p: PreparedProduct): number | null {
   // An offer with "oder": the aisle of the whole title must fit as well ("Vollmilch-Schokolade oder Karamell-Bonbons" is sweets, not milk).
-  if (p.parts) return aisleFits(item, p) ? bestOf(p.parts.map((part) => scoreProduct(item, part))) : null;
+  if (p.parts) return scoreParts(item, p, p.parts);
   if (!item.words.length || rejected(item, p)) return null;
   const used = new Set<number>();
   const cost = wordCost(item, p, used);
@@ -355,6 +357,16 @@ export const matchPerStore = <T extends MatchProduct & { store: string }>(
   limit = TOP_PER_STORE,
   need?: MatchNeed<T>,
 ): Map<string, ProductMatch<T>[]> => matchPerStorePrepared(item, prepareCatalog(products), limit, need);
+
+/**
+ * The best part of an offer with "oder". What holds for the whole title holds for every part: no non-food word anywhere, the aisle of the
+ * whole title, and the guards on the words behind the last part ("Tomaten oder Paprika getrocknet" is dried for both).
+ */
+function scoreParts(item: PreparedItem, p: PreparedProduct, parts: PreparedProduct[]): number | null {
+  const behind = parts[parts.length - 1];
+  if (!aisleFits(item, p) || rejected(item, { ...behind, nonFood: p.nonFood })) return null;
+  return bestOf(parts.map((part) => scoreProduct(item, part)));
+}
 
 /** The best of several scores; null when no part is a match. */
 function bestOf(scores: (number | null)[]): number | null {

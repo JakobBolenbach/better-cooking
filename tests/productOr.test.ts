@@ -53,3 +53,60 @@ describe("a title with oder is judged part by part", () => {
     expect(hit("Kürbiskernöl", "Kürbis oder Kernöl")).toBe(false);
   });
 });
+
+describe("what holds for the whole title holds for every part", () => {
+  it("a non-food word anywhere rejects every part", () => {
+    expect(hit("Limetten", "Duschgel Zitrone oder Limette")).toBe(false);
+    expect(hit("Zitrone", "Duschgel Zitrone oder Limette")).toBe(false);
+  });
+  it("a processed word behind the last part counts for all parts", () => {
+    expect(hit("Lachs", "Lachs oder Forelle geräuchert")).toBe(false);
+    expect(hit("Tomaten", "Tomaten oder Paprika getrocknet")).toBe(false);
+    expect(hit("Hähnchenbrust", "Hähnchenbrust oder Putenbrust paniert")).toBe(false);
+  });
+  it("the plain offer still meets", () => {
+    expect(hit("Lachs", "Lachs oder Forelle")).toBe(true);
+    expect(hit("Tomaten", "Tomaten oder Paprika")).toBe(true);
+  });
+});
+
+describe("a stem is not completed with a middle component", () => {
+  it("Weizen- oder Dinkelvollkornmehl is no plain Mehl", () => {
+    expect(hit("Mehl", "Weizen- oder Dinkelvollkornmehl")).toBe(false);
+    expect(hit("Mehl", "Roggen- oder Dinkelvollkornmehl")).toBe(false);
+  });
+  it("Weizen- oder Roggenmehl keeps Weizenmehl", () => {
+    expect(hit("Mehl", "Weizen- oder Roggenmehl")).toBe(true);
+  });
+});
+
+describe("a part of kind words takes the noun of its neighbour", () => {
+  it("noun in front", () => {
+    expect(hit("gelbe Paprika", "Paprika rot oder gelb")).toBe(true);
+    expect(hit("festkochende Kartoffeln", "Kartoffeln mehligkochend oder festkochend")).toBe(true);
+    expect(hit("Trauben dunkel", "Trauben hell oder dunkel")).toBe(true);
+  });
+  it("noun behind", () => {
+    expect(hit("gelbe Paprika", "rote oder gelbe Paprika")).toBe(true);
+  });
+  it("the kind of the other part stays out", () => {
+    expect(hit("grüne Paprika", "Paprika rot oder gelb")).toBe(false);
+  });
+});
+
+describe("every way to write an elided stem", () => {
+  const titles = [
+    "Zimt-, Mohn- oder Rumstollen",
+    "Zimt-/Rumstollen oder Mohnstollen",
+    "Zimt- und Rumstollen",
+    "Zimt-, Mohn- und Rumstollen",
+  ];
+  it.each(titles)("%s is no Zimt but a Stollen", (title) => {
+    expect(hit("Zimt", title)).toBe(false);
+    expect(hit("Stollen", title)).toBe(true);
+  });
+  it("a title without a stem is not split at und or a slash", () => {
+    expect(splitTitleOr("Spaghetti und Soße")).toEqual([]);
+    expect(splitTitleOr("Zimt/Rum")).toEqual([]);
+  });
+});

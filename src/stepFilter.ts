@@ -2,6 +2,7 @@
 // and a choice between ingredients of the same name by amount and by group. Pure functions, tested in tests/stepIngredients.test.ts.
 import { ingredientKey } from "./ingredientKey";
 import { STEP_STOP_WORDS, normalize } from "./ingredientWords";
+import { LIST_SEPARATORS, MIN_STEM } from "./productOr";
 import { amountsIn, ingredientName, splitQuantity } from "./quantities";
 import { baseUnit } from "./units";
 import type { IngredientGroup } from "./types";
@@ -56,7 +57,7 @@ export function gerunds(text: string): Set<string> {
   return new Set([...text.matchAll(re)].map((m) => normalize(m[1])));
 }
 
-const TRUNCATED = /(\p{L}{3,})-(\s+(?:oder|und|bzw\.?|sowie|or|and)\s+)(\p{L}+)/gu;
+const TRUNCATED = new RegExp(`(\\p{L}{${MIN_STEM},})-(\\s+(?:${LIST_SEPARATORS}|or|and)\\s+)(\\p{L}+)`, "gu");
 
 /** Truncated compounds in a text, normalized: "Vollmilch- oder Zartbitterschokolade" → first "vollmilch", full "zartbitterschokolade". */
 export const truncatedPairs = (text: string) =>
