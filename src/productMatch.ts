@@ -359,12 +359,13 @@ export const matchPerStore = <T extends MatchProduct & { store: string }>(
 ): Map<string, ProductMatch<T>[]> => matchPerStorePrepared(item, prepareCatalog(products), limit, need);
 
 /**
- * The best part of an offer with "oder". What holds for the whole title holds for every part: no non-food word anywhere, the aisle of the
- * whole title, and the guards on the words behind the last part ("Tomaten oder Paprika getrocknet" is dried for both).
+ * The best part of an offer with "oder". What holds for the whole title holds for every part: no non-food word and no processing word
+ * anywhere ("Geräucherter Lachs oder Forelle", "Tomaten oder Paprika getrocknet"), the aisle of the whole title, and no part in the cans aisle for
+ * an item of another aisle ("Tomaten, Pizzasauce oder Tomatenmark" is a range with cans, no offer of fresh tomatoes).
  */
 function scoreParts(item: PreparedItem, p: PreparedProduct, parts: PreparedProduct[]): number | null {
-  const behind = parts[parts.length - 1];
-  if (!aisleFits(item, p) || rejected(item, { ...behind, nonFood: p.nonFood })) return null;
+  const cans = item.aisle !== "cans" && item.aisle !== "other" && parts.some((part) => part.aisle === "cans");
+  if (!aisleFits(item, p) || rejected(item, p) || cans) return null;
   return bestOf(parts.map((part) => scoreProduct(item, part)));
 }
 

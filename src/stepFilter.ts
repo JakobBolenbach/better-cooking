@@ -2,7 +2,8 @@
 // and a choice between ingredients of the same name by amount and by group. Pure functions, tested in tests/stepIngredients.test.ts.
 import { ingredientKey } from "./ingredientKey";
 import { STEP_STOP_WORDS, normalize } from "./ingredientWords";
-import { LIST_SEPARATORS, MIN_STEM } from "./productOr";
+import { LIST_SEPARATORS } from "./productOr";
+import { MIN_STEM } from "./stemHeads";
 import { amountsIn, ingredientName, splitQuantity } from "./quantities";
 import { baseUnit } from "./units";
 import type { IngredientGroup } from "./types";

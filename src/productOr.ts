@@ -1,25 +1,17 @@
 // A retailer title with "oder" ("Pfirsiche oder Birnen", "Zimt- oder Rumstollen") offers several products: each part is judged on its own
 // (src/productMatch.ts). Pure; tested in tests/productOr.test.ts.
 
-/** The words that join the parts of a list; src/stepFilter.ts completes elided stems of recipe texts with the same ones. */
+import { completeStem, MIN_STEM } from "./stemHeads";
+
+/** The words that join the parts of a list in recipe texts (src/stepFilter.ts); a retailer title is split at "oder" only. */
 export const LIST_SEPARATORS = "oder|und|bzw\\.?|sowie";
-/** An elided stem ("Zimt-") has at least this many letters; shared with src/stepFilter.ts. */
-export const MIN_STEM = 3;
 
 const OR = /\s+oder\s+/iu;
-/** "Zimt-, Mohn- und Rumstollen", "Zimt-/Rumstollen": after an elided stem the comma, the slash and the other separators read as "oder". */
-const ELIDED = new RegExp(`(\\p{L}{${MIN_STEM},}-)(?:\\s*[,/]\\s*|\\s+(?:${LIST_SEPARATORS})\\s+)(?=\\p{L})`, "giu");
-const MIN_HEAD = 4;
-/** The first component of the next word that the stem replaces is about as long as the stem: this many letters more or less. */
-const SPREAD = 2;
-
-/** The cuts a stem can take: the head of `word` from a first component about as long as the stem ("Weizen-" with "Dinkelvollkornmehl" cuts near 6, never at "mehl"). */
-function heads(stem: string, word: string): string[] {
-  const out: string[] = [];
-  const from = Math.max(MIN_STEM, stem.length - SPREAD);
-  for (let at = from; at <= stem.length + SPREAD && at + MIN_HEAD <= word.length; at++) out.push(word.slice(at));
-  return out;
-}
+/**
+ * "Zimt-, Mohn- oder Rumstollen", "Zimt-/Rumstollen oder Mohnstollen": inside a title with "oder" the comma and the slash after an elided stem
+ * read as "oder". "und" does not ("Rinder- und Schweinehackfleisch" is one mixed product), and a title without "oder" is not split at all.
+ */
+const ELIDED = new RegExp(`(\\p{L}{${MIN_STEM},}-)\\s*[,/]\\s*(?=\\p{L})`, "giu");
 
 /** The first word of the first part from `from` on that is no elided stem itself, without its own elided beginning ("Rum-Zimtstollen" gives "Zimtstollen"). */
 function headWord(parts: string[], from: number): string {
@@ -30,16 +22,12 @@ function headWord(parts: string[], from: number): string {
 
 /**
  * The texts a title with "oder" offers, one per part; `[]` for a title without "oder" and without an elided stem, or one that would give a part
- * without words. An elided stem ("Zimt-") is completed with the head of the next part's first word; where the head starts is not known, so
- * the cuts near the stem's length each give a text ("Zimtstollen", "Zimttollen"), and an article that is met by none of them is not met.
+ * without words. An elided stem ("Zimt-") is completed with the head of the next part's first word (src/stemHeads.ts finds the cut); where it is not certain the stem gives no text ("Zimt" is no article of "Zimt- oder Rumstollen" either way).
  * A part of kind words only ("gelb" in "Paprika rot oder gelb") takes the other words of its neighbour ("Paprika gelb"): `bare` tells
  * such a word. The last text is always the last part, the words that stand behind all parts.
  */
 export function splitTitleOr(title: string, bare: (word: string) => boolean = () => false): string[] {
-  const parts = title
-    .replace(ELIDED, "$1 oder ")
-    .split(OR)
-    .map((p) => p.trim());
+  const parts = (OR.test(title) ? title.replace(ELIDED, "$1 oder ") : title).split(OR).map((p) => p.trim());
   if (parts.length < 2 || parts.some((p) => !/\p{L}/u.test(p.replace(/-$/, "")))) return [];
   const words = (p: string): string[] => p.split(/\s+/).filter((w) => /\p{L}/u.test(w));
   const isBare = (p: string): boolean => words(p).every(bare);
@@ -51,7 +39,10 @@ export function splitTitleOr(title: string, bare: (word: string) => boolean = ()
   const out: string[] = [];
   parts.forEach((part, n) => {
     const stem = /^(.*?)(\p{L}+)-$/u.exec(part);
-    if (stem) return void heads(stem[2], headWord(parts, n + 1)).forEach((h) => out.push(`${stem[1]}${stem[2]}${h}`));
+    if (stem) {
+      const done = completeStem(stem[2], headWord(parts, n + 1));
+      return void (done && out.push(`${stem[1]}${done}`));
+    }
     out.push(isBare(part) ? [...donor(n), part].join(" ") : part);
   });
   return out;

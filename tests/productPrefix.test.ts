@@ -7,7 +7,7 @@ const hit = (item: string, title: string): boolean =>
 
 describe("the prefix unge", () => {
   it("is no prefix of the item", () => {
-    expect(hit("Salz", "Streichfein Ungesalzen")).toBe(false);
+    expect(hit("Salz", "Streichcreme Ungesalzen")).toBe(false);
     expect(hit("Salz", "Ungesalzene Butter")).toBe(false);
     expect(hit("Salz", "Speisesalz")).toBe(true);
   });

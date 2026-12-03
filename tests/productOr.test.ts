@@ -95,18 +95,54 @@ describe("a part of kind words takes the noun of its neighbour", () => {
 });
 
 describe("every way to write an elided stem", () => {
-  const titles = [
-    "Zimt-, Mohn- oder Rumstollen",
-    "Zimt-/Rumstollen oder Mohnstollen",
-    "Zimt- und Rumstollen",
-    "Zimt-, Mohn- und Rumstollen",
-  ];
+  const titles = ["Zimt-, Mohn- oder Rumstollen", "Zimt-/Rumstollen oder Mohnstollen"];
   it.each(titles)("%s is no Zimt but a Stollen", (title) => {
     expect(hit("Zimt", title)).toBe(false);
     expect(hit("Stollen", title)).toBe(true);
   });
+  it("und is no oder: a mixed product is not offered as its parts", () => {
+    expect(hit("Rinderhackfleisch", "Rinder- und Schweinehackfleisch")).toBe(false);
+    expect(splitTitleOr("Rinder- und Schweinehackfleisch")).toEqual([]);
+    expect(splitTitleOr("Obst- und Gemüsesaft")).toEqual([]);
+    expect(hit("Gemüsesaft", "Obst- und Gemüsesaft")).toBe(true);
+  });
   it("a title without a stem is not split at und or a slash", () => {
     expect(splitTitleOr("Spaghetti und Soße")).toEqual([]);
     expect(splitTitleOr("Zimt/Rum")).toEqual([]);
+  });
+});
+
+describe("a qualifier in front of the first part holds for every part", () => {
+  it("processed or smoked in front", () => {
+    expect(hit("Forelle", "Geräucherter Lachs oder Forelle")).toBe(false);
+    expect(hit("Putenschnitzel", "Panierte Hähnchen- oder Putenschnitzel")).toBe(false);
+    expect(hit("Lachsfilet", "Geräucherte Forellen- oder Lachsfilets")).toBe(false);
+  });
+  it("the item that names the quality meets it", () => {
+    expect(hit("geräucherter Lachs", "Geräucherter Lachs oder Forelle")).toBe(true);
+  });
+});
+
+describe("a stem is completed only where the cut is certain", () => {
+  it("a short middle component is not skipped", () => {
+    expect(splitTitleOr("Schweine- oder Rinderhackfleisch")).toEqual(["Schweinehackfleisch", "Rinderhackfleisch"]);
+    expect(hit("Schweinefleisch", "Schweine- oder Rinderhackfleisch")).toBe(false);
+    expect(hit("Hähnchenfilet", "Hähnchen- oder Putenbrustfilet")).toBe(false);
+    expect(splitTitleOr("Hähnchen- oder Putenbrustfilet")).toEqual(["Putenbrustfilet"]);
+  });
+  it("a stem longer than the first component of the next word is completed", () => {
+    expect(hit("Putenschnitzel", "Hähnchen- oder Putenschnitzel")).toBe(true);
+    expect(hit("Hähnchenschnitzel", "Hähnchen- oder Putenschnitzel")).toBe(true);
+    expect(hit("Rapsöl", "Sonnenblumen- oder Rapsöl")).toBe(true);
+  });
+  it("makes no junk text", () => {
+    expect(splitTitleOr("Zimt- oder Rumstollen")).toEqual(["Zimtstollen", "Rumstollen"]);
+  });
+});
+
+describe("a part in the cans aisle makes the offer no fresh one", () => {
+  it("Tomaten, Pizzasauce oder Tomatenmark is no offer of tomatoes", () => {
+    expect(hit("Tomaten", "Tomaten, Pizzasauce oder Tomatenmark")).toBe(false);
+    expect(hit("Tomatenmark", "Tomaten, Pizzasauce oder Tomatenmark")).toBe(false);
   });
 });

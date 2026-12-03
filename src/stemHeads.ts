@@ -1,0 +1,90 @@
+// Heads of German compounds and the completion of an elided stem ("Schweine-" beside "Rinderhackfleisch"): one rule for the names of a
+// shopping list (src/buyOr.ts) and for the titles of a retailer (src/productOr.ts). Pure; tested in tests/productOr.test.ts.
+
+/** Heads of German compounds, longest first: what "Schweine-" gets from the word behind "oder" ("Rinderhack" → "hack"). */
+export const HEADS = [
+  ...[
+    "hackfleisch",
+    "stollen",
+    "bouillon",
+    "wasser",
+    "schinken",
+    "schnitzel",
+    "joghurt",
+    "paprika",
+    "brühe",
+    "nudeln",
+    "zucker",
+    "butter",
+    "fleisch",
+  ],
+  ...[
+    "wurst",
+    "käse",
+    "salat",
+    "soße",
+    "sauce",
+    "essig",
+    "saft",
+    "milch",
+    "sahne",
+    "creme",
+    "quark",
+    "brot",
+    "reis",
+    "kerne",
+  ],
+  ...[
+    "nüsse",
+    "pilze",
+    "zwiebeln",
+    "mehl",
+    "hack",
+    "fond",
+    "öl",
+    "wein",
+    "bier",
+    "salz",
+    "senf",
+    "honig",
+    "sirup",
+    "pulver",
+  ],
+  ...[
+    "paste",
+    "mus",
+    "gurken",
+    "bohnen",
+    "linsen",
+    "erbsen",
+    "filet",
+    "brust",
+    "speck",
+    "flocken",
+    "schoten",
+    "kohl",
+    "tee",
+  ],
+].sort((a, b) => b.length - a.length);
+
+/** An elided stem ("Zimt-") has at least this many letters; shared with src/stepFilter.ts. */
+export const MIN_STEM = 3;
+/** The first component of the next word that the stem replaces is not longer than the stem by more than this many letters. */
+const SPREAD = 2;
+
+/**
+ * The stem completed with the head of `word` ("Schweine" + "Rinderhackfleisch" gives "Schweinehackfleisch"), or undefined when that is not
+ * certain. The head must be a known one and start where the first component of the word ends, which is not much longer than the stem ("Weizen-" beside
+ * "Dinkelvollkornmehl" has no such cut and gets nothing, never "Weizenmehl"). A cut whose front part ends in a known head itself
+ * ("Rinderhack|fleisch", "Putenbrust|filet") is no cut. Two cuts or none give nothing: a missing completion is a miss, a guess a wrong price.
+ */
+export function completeStem(stem: string, word: string): string | undefined {
+  const lower = word.toLowerCase();
+  const cuts: number[] = [];
+  for (let at = MIN_STEM; at <= stem.length + SPREAD && at < word.length; at++) {
+    const front = lower.slice(0, at);
+    if (HEADS.includes(lower.slice(at)) && !HEADS.some((h) => front.length > h.length && front.endsWith(h)))
+      cuts.push(at);
+  }
+  return cuts.length === 1 ? `${stem}${word.slice(cuts[0])}` : undefined;
+}
