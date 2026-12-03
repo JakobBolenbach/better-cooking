@@ -44,7 +44,7 @@ export const shopPlanEn: Record<keyof typeof shopPlanDe, string> = {
   briefShopApp: "Count prices that only apply with the store's app.",
   setShopReference: "Fetch reference prices",
   briefShopReference:
-    "Get Aldi Nord's regular prices for items without a plan price. A notice asks your permission at the next fetch.",
+    "Get Aldi Nord's regular prices. A notice asks once per device; after a no, the ⋯ menu leads back.",
   setShopOld: "Mark regular prices as old after (days)",
   briefShopOld: "A regular price seen longer ago than this is marked old in the plan.",
   shopSettingBad: "Enter a valid number.",
