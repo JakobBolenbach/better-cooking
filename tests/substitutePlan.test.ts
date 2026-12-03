@@ -185,9 +185,14 @@ describe("a substitute is never the best price elsewhere", () => {
   });
   it("a store outside the choice with only a substitute is not named as the cheapest elsewhere at all", () => {
     const i = three(MQ, [regular("Speisequark Magerstufe", 0.49)], [], []);
-    const m = view(i, [idOf(i, "lidl")])?.missing;
-    expect(m?.map((x) => [x.name, x.elsewhere])).toEqual([["Magerquark", undefined]]);
-    expect(m?.[0].why).toBeDefined();
+    const v = view(i, [idOf(i, "lidl")]);
+    expect(v?.missing.some((x) => x.elsewhere)).toBe(false);
+  });
+  it("the item with only a substitute somewhere is shown as a marked reference estimate, not as a price elsewhere", () => {
+    const i = three(MQ, [regular("Speisequark Magerstufe", 0.49)], [], []);
+    const v = view(i, [idOf(i, "lidl")]);
+    expect(v?.missing).toEqual([]);
+    expect(v?.reference?.items.map((r) => [r.line.title, r.line.substitute])).toEqual([["1 × 500 g Magerquark", true]]);
   });
   it("inside one store a real hand price beats the cheaper substitute row of the catalog", () => {
     const hand = ["| Aldi | Magerquark |  | 1.29 | 500 g |  |  | 2026-11-20 | manual |"];

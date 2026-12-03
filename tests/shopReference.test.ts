@@ -68,7 +68,7 @@ describe("reference sources", () => {
     const i = input({ "aldi-nord": cat("aldi-nord", "Aldi Nord", [], [offer("Vollmilch", 0.99, "1 l")]) });
     expect(i.reference).toEqual([]);
   });
-  it("leave out substitute products: a real price of a later chain wins over a substitute of an earlier one", () => {
+  it("keep substitute rows, but a real price of a later chain wins over a substitute of an earlier one", () => {
     const list = "# List\n\n- [ ] 500 g Magerquark\n";
     const i = planInput(list, "# Stores\n", {
       catalogs: {
@@ -77,8 +77,35 @@ describe("reference sources", () => {
       },
       today: TODAY,
     });
-    expect(i.reference?.map((s) => s.id)).toEqual(["globus"]);
-    expect(referenceFor(i.items[0], i.reference ?? [], settings, TODAY)?.chain).toBe("Globus");
+    expect(i.reference?.map((s) => s.id)).toEqual(["aldi-nord", "globus"]);
+    const r = referenceFor(i.items[0], i.reference ?? [], settings, TODAY);
+    expect(r?.chain).toBe("Globus");
+    expect(r?.line.substitute).toBeUndefined();
+  });
+  it("price a plain item by a variant row as a marked estimate when no real row exists", () => {
+    const list = "# List\n\n- [ ] 2 Zwiebel\n";
+    const i = planInput(list, "# Stores\n", {
+      catalogs: { "aldi-nord": cat("aldi-nord", "Aldi Nord", [reg("Zwiebeln Rot", 1.49, "500 g", "zr")]) },
+      today: TODAY,
+    });
+    const r = referenceFor(i.items[0], i.reference ?? [], settings, TODAY);
+    expect(r?.chain).toBe("Aldi Nord");
+    expect(r?.line).toMatchObject({ substitute: true, product: "Zwiebeln Rot" });
+  });
+  it("let a real reference row win over a variant row of the same chain", () => {
+    const list = "# List\n\n- [ ] 2 Zwiebel\n";
+    const i = planInput(list, "# Stores\n", {
+      catalogs: {
+        "aldi-nord": cat("aldi-nord", "Aldi Nord", [
+          reg("Zwiebeln Rot", 1.49, "500 g", "zr"),
+          reg("Zwiebeln", 1.19, "1 kg", "z"),
+        ]),
+      },
+      today: TODAY,
+    });
+    const r = referenceFor(i.items[0], i.reference ?? [], settings, TODAY);
+    expect(r?.line.substitute).toBeUndefined();
+    expect(r?.line.product).toBe("Zwiebeln");
   });
   it("are empty without any chain note", () => {
     expect(input({}).reference).toEqual([]);
