@@ -96,6 +96,7 @@ export function previewFetch(mode: string | null, render: () => void): PricesApi
     confirmed: () => confirmed,
     confirm: (on, reference) => void ((confirmed = true), (auto = on === true), (referenceTicked = reference === true)),
     referenceAsk: () => !referenceTicked,
+    referenceTicked: () => referenceTicked,
     confirmReference: (on) => void (referenceTicked = on),
     autoOn: () => confirmed && auto,
     autoStored: () => undefined,
