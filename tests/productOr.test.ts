@@ -46,8 +46,8 @@ describe("a title with oder is judged part by part", () => {
     expect(hit("Milch 3,5 %", "Frische Vollmilch 3,5 % oder Bio Milch")).toBe(true);
   });
   it("rejects a part when the aisle of the whole title is another one", () => {
-    expect(hit("Milch", "Vollmilch-Brocken oder Schoko-Toffees")).toBe(false);
-    expect(hit("Tomatenmark", "Tomaten, Pizzasauce oder Tomatenmark")).toBe(false);
+    expect(hit("Milch", "Vollmilch-Schokolade oder Karamell-Bonbons")).toBe(false);
+    expect(hit("Tomatenmark", "Tomaten, Pastasauce oder Tomatenmark")).toBe(false);
   });
   it("does not let a word of another part complete a missing word", () => {
     expect(hit("Kürbiskernöl", "Kürbis oder Kernöl")).toBe(false);

@@ -274,7 +274,7 @@ function fitBonus(item: PreparedItem, p: PreparedProduct): number {
 
 /** The score of a product for an item, or null when it is no match. */
 export function scoreProduct(item: PreparedItem, p: PreparedProduct): number | null {
-  // An offer with "oder": the aisle of the whole title must fit as well ("Vollmilch-Brocken oder Schoko-Toffees" is sweets, not milk).
+  // An offer with "oder": the aisle of the whole title must fit as well ("Vollmilch-Schokolade oder Karamell-Bonbons" is sweets, not milk).
   if (p.parts) return aisleFits(item, p) ? bestOf(p.parts.map((part) => scoreProduct(item, part))) : null;
   if (!item.words.length || rejected(item, p)) return null;
   const used = new Set<number>();
