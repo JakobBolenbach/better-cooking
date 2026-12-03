@@ -6,6 +6,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 vi.mock("obsidian", async () => (await import("./fetchLidlObsidian")).obsidianFake());
 
 import { barModel } from "../src/fetchBar";
+import { summarizeRun } from "../src/fetchStatus";
 import { parseCatalog } from "../src/priceCatalog";
 import { formatCatalog } from "../src/priceCatalogWrite";
 import type { CatalogHeader } from "../src/priceCatalogHeader";
@@ -111,6 +112,11 @@ describe("the run is bound to the flyer the question named (#326)", () => {
     await r.fetcher.run({ large: LIDL_ID, force: true, flyer: "aktionsprospekt-23-11-2026-28-11-2026-reg901" });
     expect(r.downloads).toEqual([]);
     expect(r.fetcher.state().entries?.[0]?.flyer).toBe("flyerChanged");
+    for (const lang of ["de", "en"] as const) {
+      const line = summarizeRun(r.fetcher.state().entries ?? [], lang);
+      expect(line).not.toMatch(/Lidl: Lidl/);
+      expect(line).not.toMatch(/Lidl-Prospekt holen|Fetch the Lidl flyer/);
+    }
     expect(r.texts.get("Prices/Lidl.md")).toBe(READ_BEFORE);
   });
   it("a run for the flyer the question named downloads it", async () => {
