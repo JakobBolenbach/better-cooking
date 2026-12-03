@@ -231,7 +231,7 @@ const storesNote = previewStores(
   q.get("laeden") === "leer",
   () => renderPreview(),
   q.get("einkaufsplan") === "ohneweg",
-  q.get("lidl") === "1" || q.get("lidl") === "gelesen",
+  q.get("lidl") === "1" || q.get("lidl") === "gelesen" || q.get("lidl") === "heute",
   q.get("markt") === "1",
   q.get("nahe"),
 );
@@ -552,6 +552,8 @@ function renderPreview() {
         ),
         // ?lidl=gelesen: a flyer was read for the Lidl store (the button "Read the flyer again" appears).
         ...(q.get("lidl") === "gelesen" ? lidlReadNote(noteLang, todayIso()) : {}),
+        // ?lidl=heute: today's try for the Lidl store ended in a refusal (the day is closed: the line says so, no button).
+        ...(q.get("lidl") === "heute" ? lidlReadNote(noteLang, todayIso(), true) : {}),
         ...(q.get("markt") === "1" ? marketStateCatalogs(todayIso()) : {}),
       },
       prices: pricesApi,

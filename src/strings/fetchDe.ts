@@ -50,8 +50,7 @@ export const fetchDe = {
   fetchLargeAgainHint:
     "Der Prospekt dieser Woche wurde gelesen, es ließen sich aber keine brauchbaren Angebote übernehmen. Neu laden holt ihn noch einmal; eine angekommene Datei wird am selben Tag nicht noch einmal geladen, eine Übertragung ohne Datei darf einmal wiederholt werden.",
   fetchLargeCurrent: "Der Prospekt dieser Woche ist schon gelesen.",
-  fetchLargeToday:
-    "Der Lidl-Prospekt wurde heute versucht, brauchbar war daraus nichts. Morgen ist ein neuer Versuch möglich.",
+  fetchLargeToday: "Der Lidl-Prospekt ist für heute erledigt. Morgen ist ein neuer Versuch möglich.",
   fetchLargeMemory: "Braucht viel Arbeitsspeicher (etwa 0,5 GB). Am Computer zuverlässiger. Im WLAN laden.",
   fetchLargeSizing: "Die Größe des Prospekts wird gelesen …",
   fetchLargeSizeNone: "Lidl listet für heute keinen Prospekt. Es wird nichts geladen.",

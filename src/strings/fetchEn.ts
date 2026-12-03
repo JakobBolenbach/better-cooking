@@ -50,7 +50,7 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
   fetchLargeAgainHint:
     "This week's flyer was read, but no usable offers were taken from it. Reading it again downloads it anew; a body that arrived is not downloaded again the same day, a transfer that ended without it may be tried once more.",
   fetchLargeCurrent: "The flyer of this week is read already.",
-  fetchLargeToday: "Lidl's flyer was tried today and gave nothing usable. A new try is possible tomorrow.",
+  fetchLargeToday: "Lidl's flyer is done for today. A new try is possible tomorrow.",
   fetchLargeMemory: "Needs a lot of memory (about 0.5 GB). More reliable on a computer. Use Wi-Fi.",
   fetchLargeSizing: "Reading the size of the flyer …",
   fetchLargeSizeNone: "Lidl lists no flyer for today. Nothing is downloaded.",
