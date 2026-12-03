@@ -206,7 +206,7 @@ export function ShopPlanPage(p: {
       {empty ? (
         <>
           {!(lacking && empty === "noStores") && <Empty why={empty} onStores={p.onStores} place={!!input.home} />}
-          <Damaged names={damaged} />
+          <Damaged names={sources.note ? [] : damaged} />
           {sources.note}
         </>
       ) : (
@@ -222,7 +222,7 @@ export function ShopPlanPage(p: {
           {why && (
             <>
               <Empty why={why} onStores={p.onStores} place={!!input.home} />
-              <Damaged names={damaged} />
+              <Damaged names={sources.note ? [] : damaged} />
               {sources.note}
             </>
           )}
@@ -236,7 +236,7 @@ export function ShopPlanPage(p: {
               <Total view={view} />
               {sources.note}
               <Missing items={view.missing} />
-              <Notes view={view} mode={mode} />
+              <Notes view={view} mode={mode} sourced={!!sources.note} />
             </>
           )}
         </>

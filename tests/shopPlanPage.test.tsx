@@ -358,7 +358,8 @@ describe("page Shopping plan, fetched prices", () => {
 
   it("says a note is damaged, and has no product lines from it", () => {
     mountFetched(NO_PRICES, { "aldi-nord": CATALOG.replace("regular: 2", "regular: 9") });
-    expect(text()).toContain("Prices for Aldi Nord are damaged, “Fetch prices” rewrites them.");
+    expect(text()).toContain("Aldi Nord: prices note damaged");
+    expect(text()).not.toContain("are damaged");
     expect(g.root.querySelector(".rz-sp-produkt")).toBeNull();
   });
 

@@ -1,8 +1,11 @@
 // What the plan searched, per chain of the plan, to say it once above "Not in this plan" (#342, ADR 0012): offers only, earlier ("statt") prices, the
-// regular catalog searched by name, paused, not fetched yet, no note, a damaged note. Only what the plan has read already (the prices notes and their headers), no
-// request and no matching: it says where a gap can lie, never why one line has no price. Pure, no Obsidian. Tested in tests/shopPlanSources.test.ts.
+// regular catalog searched by name, paused, not fetched yet, no note, a damaged note, and whether "Fetch prices" can ask the chain at all. Only what the plan has
+// read already (the prices notes and their headers) and the fetch's own targets (src/chainUse.ts), no request and no matching: it says where a gap can lie, never
+// why one line has no price. Pure, no Obsidian. Tested in tests/shopPlanSources.test.ts.
 
 import type { ChainRef } from "./chainKeys";
+import { noteKind } from "./chainNotes";
+import type { ChainTarget } from "./chainUse";
 import { pausedUntil, regularHeld } from "./fetchPlan";
 import { readCatalog } from "./fetchedRows";
 import type { CatalogHeader } from "./priceCatalogHeader";
@@ -10,20 +13,26 @@ import type { PriceCatalog } from "./priceCatalog";
 import { FETCHED_REFERENCE_ID, REFERENCE_CHAINS } from "./shopReference";
 
 /**
- * One chain of the plan. `regular` says how the chain's normal prices are asked: `none` the chain publishes offers only, `byName` its regular catalog
- * was searched for list items by name (a note holds such rows or misses), `notYet` the chain does that but no fetch has yet, `held` the chain's own
- * host for them refused lately (Aldi Süd), `wide` the chain is a candidate by rule 3 only (no stop in use): only its offers are asked, never the regular part.
+ * One chain of the plan. `fetch` says whether "Fetch prices" can ask the chain: `ready`, `blocked` (a chain in use that is skipped: no market, its markets gone,
+ * not built, a note per store of the beta in the way, a text that is no prices note at its path) or `notTarget` (a candidate by rule 3 that the fetch does not
+ * ask, as it needs a market: only the note it has is read). `regular` says how the chain's normal prices are asked: `none` the chain publishes offers only,
+ * `byName` its regular catalog was searched for list items by name (its note holds such rows or misses), `notYet` the chain does that but no fetch has yet,
+ * `held` the chain's own host for them refused lately (Aldi Süd), `wide` the chain is a fetch target by rule 3 only (no stop in use): only its offers are asked,
+ * `unknown` the fetch does not ask the chain and its note holds none.
  */
 export interface ChainSources {
   id: string;
   name: string;
+  fetch: "ready" | "blocked" | "notTarget";
   /** No prices note: nothing was fetched yet. */
   noNote?: true;
-  /** The prices note exists but cannot be read; "Fetch prices" rewrites it. */
+  /** The prices note exists but cannot be read; "Fetch prices" rewrites it (where the chain is `ready`). */
   damaged?: true;
-  /** Nothing is fetched automatically until this day (a refusal or a changed page). */
+  /** The text at the note's path is no prices note: nothing is written there. */
+  foreign?: true;
+  /** Nothing is fetched automatically until this day (a refusal or a changed page); the button asks all the same. */
   paused?: string;
-  regular: "none" | "byName" | "notYet" | "held" | "wide";
+  regular: "none" | "byName" | "notYet" | "held" | "wide" | "unknown";
   /** The note holds earlier ("statt") prices of offers. */
   earlier: boolean;
 }
@@ -32,9 +41,15 @@ export interface PlanSources {
   chains: ChainSources[];
   /** The reference chains that are no chain of the plan and whose note was read: their regular catalog was searched by name for the items no chain prices. */
   reference: string[];
-  /** The reference fetch of the setting has nothing to add: its chain (Aldi Nord) is a chain in use, or its note holds regular rows or misses (it was asked). */
-  referenceCovered: boolean;
-  /** Not covered, and the reference chain's note says nothing is fetched automatically until this day. */
+  /** The reference fetch of the setting has nothing to add: its chain (Aldi Nord) is a chain in use. */
+  referenceInUse: boolean;
+  /** The reference chain's note holds regular rows or misses (it was asked). */
+  referenceAsked: boolean;
+  /** The reference chain's note (readable), to see which items are still due; unset: no note, or one the plan cannot read. */
+  referenceNote?: PriceCatalog;
+  /** The reference chain's note is one nothing is written to (a foreign text, a note per store of the beta): the fetch skips it. */
+  referenceBlocked: boolean;
+  /** Not in use, and the reference chain's note says nothing is fetched automatically until this day. */
   referencePaused?: string;
 }
 
@@ -44,8 +59,8 @@ export interface SourcesInput {
   /** The text of the prices note per chain id. */
   catalogs: Readonly<Record<string, string | undefined>>;
   headers: Readonly<Record<string, CatalogHeader | undefined>>;
-  /** The ids of the chains of the plan that have no stop in use (rule 3 only): their run asks for offers, not for regular prices. */
-  wide?: ReadonlySet<string>;
+  /** What a run fetches (src/chainUse.ts `chainTargets`): a chain with `wide` is a candidate by rule 3 only, its run asks for offers, not for regular prices. */
+  targets: readonly ChainTarget[];
   today?: string;
 }
 
@@ -53,27 +68,50 @@ export interface SourcesInput {
 const askedOf = (catalog: PriceCatalog | undefined): boolean =>
   !!catalog && (catalog.regular.some((r) => r.kind === "regular") || catalog.header.misses.length > 0);
 
+/** A text at the note's path that a fetch writes nothing to: not a prices note, or a note per store of the beta. */
+const writtenNot = (text: string | undefined): boolean => ["foreign", "old"].includes(noteKind(text));
+
+function fetchOf(target: ChainTarget | undefined, text: string | undefined): ChainSources["fetch"] {
+  if (!target) return "notTarget";
+  return target.status !== "ready" || writtenNot(text) ? "blocked" : "ready";
+}
+
 function sourcesOf(ref: ChainRef, input: SourcesInput): ChainSources {
-  const { catalog, state } = readCatalog(input.catalogs[ref.id]);
+  const text = input.catalogs[ref.id];
+  const { catalog, state } = readCatalog(text);
   const damaged = state?.state === "damaged";
+  const target = input.targets.find((t) => t.id === ref.id);
   const header = input.headers[ref.id];
   const paused = input.today === undefined || damaged ? undefined : pausedUntil(header, input.today);
   const held = !!ref.chain && input.today !== undefined && regularHeld(ref.chain, header, input.today);
   const asked = askedOf(catalog);
-  return {
-    id: ref.id,
-    name: ref.name,
-    ...(damaged ? { damaged: true as const } : catalog ? {} : { noNote: true as const }),
-    ...(paused ? { paused } : {}),
-    regular: !ref.chain?.fetchRegular
-      ? "none"
-      : input.wide?.has(ref.id)
-        ? "wide"
+  const regular: ChainSources["regular"] = !ref.chain?.fetchRegular
+    ? "none"
+    : !target
+      ? asked
+        ? "byName"
+        : "unknown"
+      : target.wide
+        ? asked
+          ? "byName"
+          : "wide"
         : held
           ? "held"
           : asked
             ? "byName"
-            : "notYet",
+            : "notYet";
+  return {
+    id: ref.id,
+    name: ref.name,
+    fetch: fetchOf(target, text),
+    ...(damaged ? { damaged: true as const } : {}),
+    ...(!damaged && !catalog
+      ? noteKind(text) === "foreign"
+        ? { foreign: true as const }
+        : { noNote: true as const }
+      : {}),
+    ...(paused ? { paused } : {}),
+    regular,
     earlier: !!catalog?.regular.some((r) => r.kind === "earlier"),
   };
 }
@@ -85,15 +123,22 @@ function sourcesOf(ref: ChainRef, input: SourcesInput): ChainSources {
 export function planSources(input: SourcesInput): PlanSources {
   const refs = new Map<string, ChainRef>();
   for (const ref of input.chains.values()) if (!refs.has(ref.id)) refs.set(ref.id, ref);
-  const inUse = (id: string): boolean => refs.has(id) && !input.wide?.has(id);
+  const inUse = (id: string): boolean => input.targets.some((t) => t.id === id && !t.wide);
   const asked = (id: string): boolean => askedOf(readCatalog(input.catalogs[id]).catalog);
-  const covered = inUse(FETCHED_REFERENCE_ID) || asked(FETCHED_REFERENCE_ID);
+  const own = input.catalogs[FETCHED_REFERENCE_ID];
+  const referenceInUse = inUse(FETCHED_REFERENCE_ID);
+  const note = readCatalog(own).catalog;
   const paused =
-    covered || input.today === undefined ? undefined : pausedUntil(input.headers[FETCHED_REFERENCE_ID], input.today);
+    referenceInUse || input.today === undefined
+      ? undefined
+      : pausedUntil(input.headers[FETCHED_REFERENCE_ID], input.today);
   return {
     chains: [...refs.values()].map((r) => sourcesOf(r, input)),
     reference: REFERENCE_CHAINS.filter((r) => !inUse(r.id) && asked(r.id)).map((r) => r.name),
-    referenceCovered: covered,
+    referenceInUse,
+    referenceAsked: asked(FETCHED_REFERENCE_ID),
+    ...(note ? { referenceNote: note } : {}),
+    referenceBlocked: writtenNot(own),
     ...(paused ? { referencePaused: paused } : {}),
   };
 }

@@ -24,7 +24,7 @@ import { resolveSettings, type PriceRow, type ShopSettings } from "./shopPrices"
 import { split } from "./shoppingEdit";
 import { readItemLine, type Item } from "./shopping";
 import { parseStoresNote, plannerData } from "./storesNote";
-import { placeOfText } from "./chainUse";
+import { chainTargets, placeOfText } from "./chainUse";
 import { searchesFor, type SearchState } from "./searchState";
 
 export { amountKind } from "./shopBundle";
@@ -207,8 +207,8 @@ export function planInput(listText: string, storesText: string, notes?: FetchedN
             chains,
             catalogs: notes?.catalogs ?? {},
             headers,
-            // A candidate with no stop in use (rule 3) is a `wide` fetch target: its run asks for offers only (src/chainUse.ts).
-            wide: new Set([...chains.values()].filter((c) => !(keyer.chains.get(c.id)?.used ?? 0)).map((c) => c.id)),
+            // What a run fetches, the way the fetch bar and the run find it: a candidate by rule 3 with no stop in use is a `wide` target (offers only).
+            targets: chainTargets(storesText, headers, notes?.today ?? "", false, searches),
             ...(notes ? { today: notes.today } : {}),
           }),
         }),

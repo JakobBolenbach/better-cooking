@@ -306,8 +306,8 @@ function offRouteNotes(view: PlanView): string[] {
   ];
 }
 
-/** Detours, what one more store brings, stores left out, stores without prices and a date that is not valid. */
-export function Notes({ view, mode }: { view: PlanView; mode: PlanMode }) {
+/** Detours, what one more store brings, stores left out, stores without prices and a date that is not valid. A damaged note is named here unless the summary of sources (`sourced`) already says it per chain. */
+export function Notes({ view, mode, sourced }: { view: PlanView; mode: PlanMode; sourced?: boolean }) {
   const lines = [
     ...view.hints.map((h) => detourText(h, mode)),
     view.extraStoreSaving !== null && view.extraStoreSaving > 0
@@ -318,7 +318,7 @@ export function Notes({ view, mode }: { view: PlanView; mode: PlanMode }) {
     view.noPrices.length ? tr("shopPlanNoPrices", { stores: view.noPrices.join(", ") }) : "",
     ...offRouteNotes(view),
     view.invalidToday ? tr("shopPlanBadToday") : "",
-    view.damaged.length ? tr("shopPlanDamaged", { stores: view.damaged.join(", ") }) : "",
+    view.damaged.length && !sourced ? tr("shopPlanDamaged", { stores: view.damaged.join(", ") }) : "",
     view.searchFailed.length ? tr("shopPlanSearchFailed", { stores: view.searchFailed.join(", ") }) : "",
   ].filter(Boolean);
   if (lines.length === 0) return null;

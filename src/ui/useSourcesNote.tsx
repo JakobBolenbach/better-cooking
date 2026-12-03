@@ -45,7 +45,7 @@ export function useSourcesNote(
   const [backAsk, setBackAsk] = useState(0);
   const [answered, setAnswered] = useState(0);
   const { prices } = k;
-  const sources = pageSources(inPlan, empty, input, reference);
+  const sources = pageSources(inPlan, empty, input, reference, k.today);
   const hint = sources?.hint;
   // Worked out only where the hint needs it: the bar's model parses every note.
   const step = useMemo(
@@ -62,6 +62,7 @@ export function useSourcesNote(
     <SourcesNote
       sources={sources}
       step={step}
+      canFetch={!!prices}
       onSettings={k.onSettings}
       onAllow={prices?.referenceDeclined ? () => setBackAsk((n) => n + 1) : undefined}
     />

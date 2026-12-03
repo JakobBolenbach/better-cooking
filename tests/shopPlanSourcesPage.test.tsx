@@ -9,6 +9,7 @@ import { useShopPlanUi } from "../src/ui/shopPlanUi";
 import { DEFAULTS } from "../src/settings";
 import { IDLE, type PricesApi } from "../src/fetchProgress";
 import { formatCatalog } from "../src/priceCatalogWrite";
+import { todayIso } from "../src/parse";
 import { chainWhat } from "../src/ui/shopPlanSources";
 import { useGuide } from "./setupHarness";
 
@@ -98,7 +99,7 @@ describe("the summary of what was searched", () => {
   });
 
   it("the words for one chain", () => {
-    const base = { id: "x", name: "X", earlier: false } as const;
+    const base = { id: "x", name: "X", earlier: false, fetch: "ready" } as const;
     expect(chainWhat({ ...base, regular: "none" })).toBe("offers only");
     expect(chainWhat({ ...base, regular: "none", earlier: true })).toBe("offers, earlier prices");
     expect(chainWhat({ ...base, regular: "byName", earlier: true })).toBe(
@@ -106,7 +107,7 @@ describe("the summary of what was searched", () => {
     );
     expect(chainWhat({ ...base, regular: "notYet" })).toBe("offers, regular prices not fetched yet");
     expect(chainWhat({ ...base, regular: "held", paused: "2026-12-08" })).toBe(
-      "offers, regular prices paused, paused until 8 Dec 2026",
+      "offers, regular prices paused, automatic fetch only from 8 Dec 2026",
     );
     expect(chainWhat({ ...base, regular: "wide" })).toBe("only offers asked");
     expect(chainWhat({ ...base, regular: "notYet", damaged: true, paused: "2026-12-08" })).toBe(
@@ -114,6 +115,28 @@ describe("the summary of what was searched", () => {
     );
     expect(chainWhat({ ...base, regular: "notYet", noNote: true })).toBe(
       "no prices note yet, “Fetch prices” creates it",
+    );
+  });
+
+  it("promises what “Fetch prices” does only for a chain it can ask", () => {
+    const cannot = { id: "x", name: "X", earlier: false, fetch: "blocked", regular: "notYet" } as const;
+    expect(chainWhat({ ...cannot, noNote: true })).toBe("no prices note yet");
+    expect(chainWhat({ ...cannot, damaged: true })).toBe("prices note damaged");
+    expect(chainWhat({ ...cannot, foreign: true })).toBe(
+      "the path of the prices note holds another text, nothing is written there",
+    );
+    // no button on the page (no fetch API): no promise either
+    const ready = { ...cannot, fetch: "ready" } as const;
+    expect(chainWhat({ ...ready, noNote: true }, false)).toBe("no prices note yet");
+    expect(chainWhat({ ...ready, damaged: true }, false)).toBe("prices note damaged");
+    const not = { ...cannot, fetch: "notTarget" } as const;
+    expect(chainWhat({ ...not, regular: "byName" })).toBe(
+      "offers, regular prices by name, not asked, state of the note",
+    );
+    expect(chainWhat({ ...not, regular: "unknown", noNote: true })).toBe("no prices note yet");
+    // the pause of the automatic fetch is no word about a chain nothing asks
+    expect(chainWhat({ ...not, regular: "unknown", paused: "2026-12-08" })).toBe(
+      "offers, not asked, state of the note",
     );
   });
 });
@@ -175,6 +198,43 @@ describe("the hint's words and where the block stands", () => {
     expect(hint()).toContain("“Fetch prices” gets them.");
     mount({ reference: true, declined: false, list: ONE, stores: sued, catalogs: { "aldi-sued": note }, ask: true });
     expect(hint()).toContain("asks you first");
+  });
+
+  it("paused: the automatic fetch rests, but the button asks now (or asks first), and the hint says so", () => {
+    const sued = STORES.replace("Penny | Penny", "Aldi Süd | Aldi Süd");
+    const south = PENNY.replace("chain: penny", "chain: aldi-sued");
+    const stopped = formatCatalog(
+      {
+        header: {
+          chain: "aldi-nord",
+          format: "chain",
+          fetched: "2026-12-01T10:00",
+          sources: [],
+          misses: [{ key: "kardamom", day: "2026-12-01" }],
+          attempt: { day: todayIso(), result: "blocked" },
+        },
+        offers: [],
+        regular: [],
+      },
+      "Aldi Nord",
+      "en",
+    );
+    const catalogs = { "aldi-sued": south, "aldi-nord": stopped };
+    mount({ reference: true, declined: false, list: ONE, stores: sued, catalogs });
+    expect(g.root.querySelector("[data-reference-hint]")?.getAttribute("data-reference-hint")).toBe("paused");
+    expect(hint()).toContain("the automatic fetch rests until");
+    expect(hint()).toContain("“Fetch prices” gets them right now.");
+    expect(hint()).not.toContain("until then");
+    mount({ reference: true, declined: false, list: ONE, stores: sued, catalogs, ask: true });
+    expect(hint()).toContain("asks you first");
+  });
+
+  it("a damaged note is said once, in the chain's line of the summary", () => {
+    const bad = PENNY.replace("regular: 1", "regular: 5");
+    mount({ reference: true, declined: false, list: ONE, catalogs: { penny: bad } });
+    expect(sources()?.textContent).toContain("Penny: prices note damaged");
+    expect(g.root.textContent?.match(/damaged/g)).toHaveLength(1);
+    expect(g.root.textContent).not.toContain("are damaged");
   });
 
   it("not fetched, no chain that can be fetched: promises nothing", () => {

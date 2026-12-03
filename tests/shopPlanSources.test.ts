@@ -71,9 +71,11 @@ describe("planSources: what is read per chain", () => {
     expect(of(input(["Aldi Nord"], { "aldi-nord": misses }), "aldi-nord")?.regular).toBe("byName");
   });
 
-  it("a chain without a note, or with a foreign text in its place, has no note", () => {
+  it("a chain without a note has no note; a foreign text in its place is its own state", () => {
     expect(of(input(["Lidl"], {}), "lidl")?.noNote).toBe(true);
-    expect(of(input(["Lidl"], { lidl: "---\nbetter-cooking: x\n---\nnot a note" }), "lidl")?.noNote).toBe(true);
+    const foreign = of(input(["Lidl"], { lidl: "---\nbetter-cooking: x\n---\nnot a note" }), "lidl");
+    expect(foreign?.foreign).toBe(true);
+    expect(foreign?.noNote).toBeUndefined();
   });
 
   it("a damaged note is damaged, not missing, and is not paused or promised to be created", () => {
@@ -113,13 +115,13 @@ describe("planSources: what is read per chain", () => {
     const globus = note("globus", "Globus", { regular: [row("Vollmilch")] });
     const i = input(["Penny"], { penny: note("penny", "Penny"), globus });
     expect(i.sources?.reference).toEqual(["Globus"]);
-    expect(i.sources?.referenceCovered).toBe(false);
+    expect(i.sources?.referenceInUse).toBe(false);
     const nord = input(["Penny"], { "aldi-nord": note("aldi-nord", "Aldi Nord", { regular: [row("Vollmilch")] }) });
-    expect(nord.sources).toMatchObject({ reference: ["Aldi Nord"], referenceCovered: true });
+    expect(nord.sources).toMatchObject({ reference: ["Aldi Nord"], referenceInUse: false, referenceAsked: true });
   });
 
-  it("Aldi Nord as a chain of the plan covers the reference fetch, with or without a note", () => {
-    expect(input(["Aldi Nord"], {}).sources?.referenceCovered).toBe(true);
+  it("Aldi Nord as a chain of the plan is in use for the reference fetch, with or without a note", () => {
+    expect(input(["Aldi Nord"], {}).sources?.referenceInUse).toBe(true);
   });
 
   it("a chain by rule 3 only (no stop in use) is wide: its run asks for offers, never regular prices", () => {
@@ -147,18 +149,18 @@ describe("planSources: what is read per chain", () => {
         today: TODAY,
         searches: { "aldi-nord": "failed" },
       }).sources;
-    expect(wide({})).toMatchObject({ referenceCovered: false, reference: [] });
-    expect(wide({ regular: [row("Vollmilch")] })).toMatchObject({ referenceCovered: true, reference: ["Aldi Nord"] });
-    expect(wide({ misses: ["thymian"] })).toMatchObject({ referenceCovered: true });
+    expect(wide({})).toMatchObject({ referenceInUse: false, referenceAsked: false, reference: [] });
+    expect(wide({ regular: [row("Vollmilch")] })).toMatchObject({ referenceAsked: true, reference: ["Aldi Nord"] });
+    expect(wide({ misses: ["thymian"] })).toMatchObject({ referenceAsked: true });
   });
 
   it("a reference note that was not asked (offers only, a refusal) neither covers nor is named; a pause is carried", () => {
     const only = input(["Penny"], { "aldi-nord": note("aldi-nord", "Aldi Nord") }).sources;
-    expect(only).toMatchObject({ referenceCovered: false, reference: [] });
+    expect(only).toMatchObject({ referenceAsked: false, reference: [] });
     expect(only?.referencePaused).toBeUndefined();
     const blocked = note("aldi-nord", "Aldi Nord", { attempt: { day: "2026-12-01", result: "blocked" } });
     const s = input(["Penny"], { "aldi-nord": blocked }).sources;
-    expect(s).toMatchObject({ referenceCovered: false, reference: [], referencePaused: "2026-12-08" });
+    expect(s).toMatchObject({ referenceAsked: false, reference: [], referencePaused: "2026-12-08" });
   });
 
   it("a caller that only asks which items no candidate prices gets no summary", () => {
@@ -171,6 +173,60 @@ const viewOf = (i: PlanInput, reference?: ReferenceFlags): PlanView => {
   const req = { today: TODAY, mode: "atMost" as const, ...(reference ? { reference } : {}) };
   return planView(runPlan(i, req), i, req)!;
 };
+
+describe('planSources: whether "Fetch prices" can ask the chain', () => {
+  it("a chain without a market that is in use is ready; one that needs a market and has none is blocked", () => {
+    const i = input(["Aldi Nord", "Penny"], {});
+    expect(of(i, "aldi-nord")?.fetch).toBe("ready");
+    expect(of(i, "penny")?.fetch).toBe("blocked");
+  });
+
+  it("a candidate by rule 3 that needs a market is no fetch target: its note is read as it stands", () => {
+    const globus = note("globus", "Globus", { regular: [row("Vollmilch")] });
+    const i = planInput(LIST, stores("Penny"), {
+      catalogs: { penny: note("penny", "Penny"), globus },
+      today: TODAY,
+      searches: { globus: "failed" },
+    });
+    expect(of(i, "globus")).toMatchObject({ fetch: "notTarget", regular: "byName" });
+    // without regular rows it is not said to be "not fetched yet" either: nothing asks it
+    const bare = planInput(LIST, stores("Penny"), {
+      catalogs: { penny: note("penny", "Penny"), globus: note("globus", "Globus") },
+      today: TODAY,
+      searches: { globus: "failed" },
+    });
+    expect(of(bare, "globus")).toMatchObject({ fetch: "notTarget", regular: "unknown" });
+  });
+
+  it("a wide chain whose note holds regular rows (earlier use, the reference run) is read by name, not 'only offers asked'", () => {
+    const i = planInput(LIST, stores("Penny"), {
+      catalogs: {
+        penny: note("penny", "Penny"),
+        "aldi-nord": note("aldi-nord", "Aldi Nord", { regular: [row("Vollmilch")] }),
+      },
+      today: TODAY,
+      searches: { "aldi-nord": "failed" },
+    });
+    expect(of(i, "aldi-nord")).toMatchObject({ fetch: "ready", regular: "byName" });
+  });
+
+  it("a text at the note's path that is no prices note blocks the chain", () => {
+    expect(
+      of(input(["Aldi Nord"], { "aldi-nord": "---\nbetter-cooking: x\n---\nnot a note" }), "aldi-nord"),
+    ).toMatchObject({
+      fetch: "blocked",
+      foreign: true,
+    });
+  });
+
+  it("the pause is a fact of the automatic fetch; the chain stays ready", () => {
+    const blocked = note("aldi-nord", "Aldi Nord", { attempt: { day: "2026-12-01", result: "blocked" } });
+    expect(of(input(["Aldi Nord"], { "aldi-nord": blocked }), "aldi-nord")).toMatchObject({
+      fetch: "ready",
+      paused: "2026-12-08",
+    });
+  });
+});
 
 describe("the summary and the hint in the view", () => {
   const penny = { penny: note("penny", "Penny", { regular: [row("Vollmilch", "earlier")] }) };
@@ -203,10 +259,27 @@ describe("the summary and the hint in the view", () => {
     expect(viewOf(i, { on: true, declined: false }).sources?.hint).toBe("notFetched");
   });
 
-  it("no hint once the reference note was read, or when Aldi Nord is a chain of the plan", () => {
-    const nord = { ...penny, "aldi-nord": note("aldi-nord", "Aldi Nord", { regular: [row("Vollmilch")] }) };
-    expect(viewOf(input(["Penny"], nord), { on: true, declined: false }).sources?.hint).toBeUndefined();
+  it("no hint once every item without a price was asked of the reference note, or when Aldi Nord is a chain of the plan", () => {
+    const asked = { ...penny, "aldi-nord": note("aldi-nord", "Aldi Nord", { misses: ["milch", "thymia"] }) };
+    expect(viewOf(input(["Penny"], asked), { on: true, declined: false }).sources?.hint).toBeUndefined();
     expect(viewOf(input(["Penny", "Aldi Nord"], penny), { on: false, declined: false }).sources?.hint).toBe(undefined);
+  });
+
+  it("an item that came onto the list after the reference run is not covered by the note: not fetched yet, or paused", () => {
+    // the note was asked for the milk and missed another item, the thyme was never asked
+    const later = { ...penny, "aldi-nord": note("aldi-nord", "Aldi Nord", { misses: ["kardamom"] }) };
+    const flags = { on: true, declined: false };
+    expect(viewOf(input(["Penny"], later), flags).sources).toMatchObject({ hint: "notFetched", referenceAsked: true });
+    const stopped = note("aldi-nord", "Aldi Nord", {
+      misses: ["kardamom"],
+      attempt: { day: "2026-12-01", result: "blocked" },
+    });
+    expect(viewOf(input(["Penny"], { ...penny, "aldi-nord": stopped }), flags).sources?.hint).toBe("paused");
+  });
+
+  it("a reference note that nothing is written to promises no fetch", () => {
+    const foreign = { ...penny, "aldi-nord": "---\nbetter-cooking: x\n---\nnot a note" };
+    expect(viewOf(input(["Penny"], foreign), { on: true, declined: false }).sources?.hint).toBeUndefined();
   });
 
   it("a wide Aldi Nord with offers only still gets the hint, a paused one gets the paused hint", () => {

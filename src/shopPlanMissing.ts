@@ -6,7 +6,9 @@ import { parseAmount } from "./shopAmount";
 import { amountText } from "./shopping";
 import { language } from "./i18n";
 import type { PlanInput } from "./shopPlanItems";
+import { dueItems, wantedOf } from "./fetchPlan";
 import type { PlanSources } from "./shopPlanSources";
+import { FETCHED_REFERENCE_ID, REFERENCE_CHAINS } from "./shopReference";
 import type { ShopItem, ShopPlan } from "./shopPlan";
 import { priceUsable, rowFits, type PriceRow, type ShopSettings } from "./shopPrices";
 
@@ -89,27 +91,52 @@ export interface SourcesView extends PlanSources {
   unpriced: number;
 }
 
+/**
+ * Is a reference fetch due for the items without a price anywhere: the reference chain's note holds neither a fresh price nor a remembered miss for one of them
+ * (the same due check the fetch makes, src/fetchPlan.ts `dueItems`). An item added to the list after the last fetch is due; one that was asked and not found is not.
+ */
+function referenceDue(input: PlanInput, sources: PlanSources, items: readonly ShopItem[], today: string): boolean {
+  const store = REFERENCE_CHAINS.find((r) => r.id === FETCHED_REFERENCE_ID)?.name;
+  const options = { choices: input.choices, ...(store ? { store } : {}) };
+  return dueItems(wantedOf(items), sources.referenceNote, today, options).length > 0;
+}
+
+/** Which hint says why items stay without a price, from the setting, the device and what the reference chain's note holds. */
+function hintOf(
+  input: PlanInput,
+  sources: PlanSources,
+  items: readonly ShopItem[],
+  flags: ReferenceFlags,
+  today: string,
+): ReferenceHint | undefined {
+  if (sources.referenceInUse) return undefined;
+  if (!flags.on) return sources.referenceAsked ? undefined : "off";
+  if (flags.declined) return sources.referenceAsked ? undefined : "declined";
+  if (sources.referenceBlocked || !referenceDue(input, sources, items, today)) return undefined;
+  return sources.referencePaused ? "paused" : "notFetched";
+}
+
 /** The summary above the list: only when an item has no price anywhere; without the page's flags there is no hint. */
 export function sourcesView(
   input: PlanInput,
   missing: readonly MissingView[],
+  today: string,
   flags?: ReferenceFlags,
 ): SourcesView | undefined {
-  const unpriced = missing.filter((m) => !m.elsewhere).length;
+  const open = missing.filter((m) => !m.elsewhere);
   const sources = input.sources;
-  if (!sources || unpriced === 0) return undefined;
-  const hint: ReferenceHint | undefined =
-    !flags || sources.referenceCovered
-      ? undefined
-      : !flags.on
-        ? "off"
-        : flags.declined
-          ? "declined"
-          : sources.referencePaused
-            ? "paused"
-            : "notFetched";
+  if (!sources || open.length === 0) return undefined;
+  const hint = flags
+    ? hintOf(
+        input,
+        sources,
+        open.flatMap((m) => input.items[m.index] ?? []),
+        flags,
+        today,
+      )
+    : undefined;
   if (!hint && sources.chains.length === 0 && sources.reference.length === 0) return undefined;
-  return { ...sources, ...(hint ? { hint } : {}), unpriced };
+  return { ...sources, ...(hint ? { hint } : {}), unpriced: open.length };
 }
 
 /** What "Fetch prices" does next for reference prices that are not fetched yet: it asks first (the second notice) or it fetches. Unset where it cannot (no button, no chain). */
@@ -128,11 +155,13 @@ export function pageSources(
   empty: string | null,
   input: PlanInput,
   flags: ReferenceFlags,
+  today: string,
 ): SourcesView | undefined {
   if (inPlan || empty !== "noPrices") return inPlan;
   return sourcesView(
     input,
     input.items.map((it, index) => ({ name: it.name, index })),
+    today,
     flags,
   );
 }

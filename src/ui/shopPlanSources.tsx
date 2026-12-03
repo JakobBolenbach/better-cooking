@@ -2,29 +2,35 @@
 // regular catalog by name, paused, not fetched yet, no note, damaged) and a hint for reference prices. Display only: its buttons open the setting or the way
 // back of the fetch bar's menu (a notice that answers and never fetches); nothing here starts a fetch.
 import { formatDate, tr, type Key } from "../i18n";
+import type { RefStep } from "../shopPlanMissing";
 import type { ReferenceHint, SourcesView } from "../shopPlanView";
 import type { ChainSources } from "../shopPlanSources";
 
+/** What a chain's note and the fetch say besides the rows: the words that follow when "Fetch prices" can ask the chain (a promise only where it holds). */
+function noteKeys(c: ChainSources, canFetch: boolean): Key[] {
+  const ready = c.fetch === "ready" && canFetch;
+  if (c.foreign) return ["shopPlanSrcForeign"];
+  if (c.damaged) return ["shopPlanSrcDamaged", ...(ready ? (["shopPlanSrcRewrites"] as Key[]) : [])];
+  if (c.noNote) return ["shopPlanSrcNoNote", ...(ready ? (["shopPlanSrcCreates"] as Key[]) : [])];
+  if (c.regular === "none" && !c.earlier) return ["shopPlanSrcOffersOnly"];
+  if (c.regular === "wide" && !c.earlier) return ["shopPlanSrcWide"];
+  return [
+    "shopPlanSrcOffers",
+    ...(c.earlier ? (["shopPlanSrcEarlier"] as Key[]) : []),
+    ...(c.regular === "byName" ? (["shopPlanSrcRegular"] as Key[]) : []),
+    ...(c.regular === "notYet" ? (["shopPlanSrcNotYet"] as Key[]) : []),
+    ...(c.regular === "held" ? (["shopPlanSrcHeld"] as Key[]) : []),
+    ...(c.regular === "wide" ? (["shopPlanSrcWide"] as Key[]) : []),
+  ];
+}
+
 /** The words for what was read of one chain, in the order offers, earlier prices, regular prices. */
-export function chainWhat(c: ChainSources): string {
-  const keys: Key[] = c.damaged
-    ? ["shopPlanSrcDamaged"]
-    : c.noNote
-      ? ["shopPlanSrcNoNote"]
-      : c.regular === "none" && !c.earlier
-        ? ["shopPlanSrcOffersOnly"]
-        : c.regular === "wide" && !c.earlier
-          ? ["shopPlanSrcWide"]
-          : [
-              "shopPlanSrcOffers",
-              ...(c.earlier ? (["shopPlanSrcEarlier"] as Key[]) : []),
-              ...(c.regular === "byName" ? (["shopPlanSrcRegular"] as Key[]) : []),
-              ...(c.regular === "notYet" ? (["shopPlanSrcNotYet"] as Key[]) : []),
-              ...(c.regular === "held" ? (["shopPlanSrcHeld"] as Key[]) : []),
-              ...(c.regular === "wide" ? (["shopPlanSrcWide"] as Key[]) : []),
-            ];
-  const words = keys.map((k) => tr(k));
-  if (c.paused && !c.damaged) words.push(tr("shopPlanSrcPaused", { date: formatDate(c.paused) }));
+export function chainWhat(c: ChainSources, canFetch = true): string {
+  const words = noteKeys(c, canFetch).map((k) => tr(k));
+  const noteless = c.damaged || c.noNote || c.foreign;
+  if (c.fetch === "notTarget" && !noteless) words.push(tr("shopPlanSrcNotTarget"));
+  if (c.paused && !noteless && c.fetch !== "notTarget")
+    words.push(tr("shopPlanSrcPaused", { date: formatDate(c.paused) }));
   return words.join(", ");
 }
 
@@ -36,12 +42,19 @@ const HINT: Record<ReferenceHint, readonly [one: Key, many: Key]> = {
   notFetched: ["shopPlanRefNotFetchedOne", "shopPlanRefNotFetchedMany"],
 };
 
-/** What "Fetch prices" does next for reference prices that are not fetched yet: it asks first (the second notice) or it fetches. Unset where it cannot (no button, no chain). */
-export type RefStep = "ask" | "fetch";
+/** The sentence after the hint that says what "Fetch prices" does next (only where the hint is about fetching and the button can fetch); the pause says it asks all the same. */
+function nextText(hint: ReferenceHint | undefined, step: RefStep | undefined): string {
+  if (!step || (hint !== "notFetched" && hint !== "paused")) return "";
+  const key: Key =
+    step === "ask" ? "shopPlanRefStepAsk" : hint === "paused" ? "shopPlanRefStepNow" : "shopPlanRefStepFetch";
+  return ` ${tr(key)}`;
+}
 
 export function SourcesNote(p: {
   sources: SourcesView;
   step?: RefStep;
+  /** The page has a "Fetch prices" button; unset counts as yes. Without it no line promises that a fetch creates or rewrites a note. */
+  canFetch?: boolean;
   onSettings?: () => void;
   onAllow?: () => void;
 }) {
@@ -52,10 +65,9 @@ export function SourcesNote(p: {
       : s.hint === "declined" && p.onAllow
         ? { label: "shopPlanRefAllow" as const, onClick: p.onAllow }
         : undefined;
-  const next =
-    s.hint === "notFetched" && p.step ? ` ${tr(p.step === "ask" ? "shopPlanRefStepAsk" : "shopPlanRefStepFetch")}` : "";
+  const next = nextText(s.hint, p.step);
   const lines = [
-    ...s.chains.map((c) => tr("shopPlanSrcLine", { chain: c.name, what: chainWhat(c) })),
+    ...s.chains.map((c) => tr("shopPlanSrcLine", { chain: c.name, what: chainWhat(c, p.canFetch !== false) })),
     ...(s.reference.length > 0 ? [tr("shopPlanSrcReference", { chains: s.reference.join(", ") })] : []),
   ];
   return (

@@ -310,7 +310,7 @@ export function planView(result: ShopResult, input: PlanInput, req: ViewRequest)
   const refs = referencePrices(plan.missing, input.items, input.reference ?? [], s, req.today);
   const refLines = [...refs.values()];
   const missing = missingViews(plan, input, req.today, s, refs);
-  const sources = sourcesView(input, missing, req.reference);
+  const sources = sourcesView(input, missing, req.today, req.reference);
   return {
     stores: plan.stores.map((st) => ({
       name: st.name,
