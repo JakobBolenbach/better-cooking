@@ -113,6 +113,8 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
   fetchReferenceTitle: "Reference prices from Aldi Nord?",
   fetchReferenceNo: "No reference prices",
   fetchReferenceAgain: "Allow reference prices from Aldi Nord",
+  fetchReferenceAllow: "Allow reference prices",
+  fetchReferenceCancel: "Cancel",
   fetchConfirmSize:
     "Data (pages read, without compression): offers about 1-4 MB per chain and week, regular prices about 0.2-2 MB per chain, and about 12 MB per chain when many list items need one; with several chains, add them up. For Penny the store list (about 4 MB) is read when Penny's offers are due and the region of its market is not known for this week (once per run; afterwards the region counts for the week). On mobile data this counts.",
   fetchAutoBox: "Fetch prices automatically when I open the shopping plan and they are older than 1 day",

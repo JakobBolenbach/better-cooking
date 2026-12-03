@@ -178,15 +178,26 @@ describe("the Fetch prices bar", () => {
     expect(a.confirmReference).toHaveBeenCalledWith(false);
     expect(a.run).toHaveBeenCalledWith({ force: false });
   });
-  it("a device that declined is not asked at the tap and gets a quiet way back", () => {
+  it("a device that declined is not asked at the tap and gets a way back in the menu; Allow saves the answer and starts no fetch", () => {
     const a = api({ confirmed: true, reference: true, referenceAsk: false, referenceDeclined: true });
     mount(a);
     click(button("Allow reference prices from Aldi Nord"));
     expect(a.run).not.toHaveBeenCalled();
     expect(g.root.querySelector("[data-reference-box]")).not.toBeNull();
     click(g.root.querySelector("[data-reference-box] input"));
-    click(button("Got it, fetch prices"));
+    click(button("Allow reference prices"));
     expect(a.confirmReference).toHaveBeenCalledWith(true);
+    expect(a.run).not.toHaveBeenCalled();
+    expect(g.root.querySelector("[data-reference-box]")).toBeNull();
+  });
+  it("on the way back Cancel closes the notice: nothing is saved and no fetch starts", () => {
+    const a = api({ confirmed: true, reference: true, referenceAsk: false, referenceDeclined: true });
+    mount(a);
+    click(button("Allow reference prices from Aldi Nord"));
+    click(button("Cancel"));
+    expect(a.run).not.toHaveBeenCalled();
+    expect(a.confirmReference).not.toHaveBeenCalled();
+    expect(g.root.querySelector("[data-reference-box]")).toBeNull();
   });
   it("asks the service with the Stores note: a store of Aldi Nord in use (no reference chain) runs at once", () => {
     const a = api({ confirmed: true, reference: false, referenceAsk: false });

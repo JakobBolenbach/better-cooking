@@ -60,6 +60,8 @@ function Notice(p: {
   catalogs?: Record<string, string>;
   /** The device confirmed the notice before: only the new host (reference prices) is asked. */
   onlyReference?: boolean;
+  /** Opened from the way back in the menu, not by a fetch: the buttons only answer, they never start a fetch. */
+  back?: boolean;
   onYes: (auto: boolean, reference?: boolean) => void;
   onNo: () => void;
 }) {
@@ -95,10 +97,10 @@ function Notice(p: {
             ref={yes}
             onClick={() => p.onYes(auto, refChain ? ref : undefined)}
           >
-            {tr("fetchConfirmYes")}
+            {tr(p.back ? "fetchReferenceAllow" : "fetchConfirmYes")}
           </button>
           <button type="button" class="rz-knopf" onClick={p.onNo}>
-            {tr("fetchReferenceNo")}
+            {tr(p.back ? "fetchReferenceCancel" : "fetchReferenceNo")}
           </button>
         </div>
       </section>
@@ -164,7 +166,7 @@ export function FetchPricesBar(p: {
     () => barModel(p.stores, p.catalogs ?? {}, today, body, api.searches?.(p.stores)),
     [p.stores, p.catalogs, today, body, api],
   );
-  const [asking, setAsking] = useState<{ force: boolean } | null>(null);
+  const [asking, setAsking] = useState<{ force: boolean; back?: boolean } | null>(null);
   const [askingLarge, setAskingLarge] = useState<{ force: boolean; size: AskedSize } | null>(null);
   // The first tap reads the small documents and the question then names the size the flyer states (a stub api without it names the approximate one).
   const askLarge = (force: boolean) => {
@@ -232,15 +234,19 @@ export function FetchPricesBar(p: {
         stores={p.stores}
         catalogs={p.catalogs}
         onlyReference={api.confirmed()}
+        back={asking.back}
         onYes={(auto, reference) => {
           if (api.confirmed()) {
             if (reference !== undefined) api.confirmReference?.(reference);
           } else api.confirm(auto, reference);
-          start(asking.force);
+          // From the way back only the answer is saved: the user did not ask for a fetch.
+          if (asking.back) setAsking(null);
+          else start(asking.force);
         }}
-        // On the second notice "No" declines only the reference prices (remembered on this device) and the fetch the user asked for still runs.
+        // On the second notice "No" declines only the reference prices (remembered on this device) and the fetch the user asked for still runs;
+        // from the way back a No (Cancel) just closes the notice.
         onNo={() => {
-          if (!api.confirmed()) return setAsking(null);
+          if (!api.confirmed() || asking.back) return setAsking(null);
           api.confirmReference?.(false);
           start(asking.force);
         }}
@@ -307,21 +313,19 @@ export function FetchPricesBar(p: {
                 {tr("fetchAgain")}
               </button>
               <span class="rz-leise">{tr("fetchAgainHint")}</span>
+              {api.referenceDeclined?.(p.stores, p.catalogs) && (
+                <button
+                  type="button"
+                  class="rz-knopf rz-knopf-klein"
+                  disabled={p.locked}
+                  onClick={() => setAsking({ force: false, back: true })}
+                >
+                  {tr("fetchReferenceAgain")}
+                </button>
+              )}
             </div>
           </details>
         </div>
-      )}
-      {api.referenceDeclined?.(p.stores, p.catalogs) && (
-        <p class="rz-leise rz-holen-hinweis">
-          <button
-            type="button"
-            class="rz-knopf rz-knopf-klein"
-            disabled={p.locked}
-            onClick={() => setAsking({ force: false })}
-          >
-            {tr("fetchReferenceAgain")}
-          </button>
-        </p>
       )}
       {model.large && <LargeLine large={model.large} disabled={p.locked} onTap={askLarge} />}
     </section>

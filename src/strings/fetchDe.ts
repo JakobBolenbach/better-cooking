@@ -115,6 +115,8 @@ export const fetchDe = {
   fetchReferenceTitle: "Richtpreise von Aldi Nord?",
   fetchReferenceNo: "Keine Richtpreise",
   fetchReferenceAgain: "Richtpreise von Aldi Nord erlauben",
+  fetchReferenceAllow: "Richtpreise erlauben",
+  fetchReferenceCancel: "Abbrechen",
   fetchConfirmSize:
     "Datenmenge (gelesene Seiten, ohne Kompression): Angebote etwa 1–4 MB je Kette und Woche, Normalpreise etwa 0,2–2 MB je Kette, bei vielen Artikeln auf der Liste etwa 12 MB je Kette; bei mehreren Ketten zählt es zusammen. Bei Penny wird die Marktliste (etwa 4 MB) gelesen, wenn Pennys Angebote fällig sind und die Region seines Marktes für diese Woche noch nicht feststeht (einmal pro Lauf; danach gilt die Region für die Woche). Im Mobilnetz zählt das mit.",
   fetchAutoBox: "Preise automatisch holen, wenn ich den Einkaufsplan öffne und sie älter als 1 Tag sind",
