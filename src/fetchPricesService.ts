@@ -306,6 +306,7 @@ export class PriceFetcher implements PricesApi {
             // After the chains of this run: only what no chain of the plan prices with the notes they just wrote (ADR 0012 D9).
             ctx.referenceWanted = await this.referenceAfter(day);
             if (!ctx.referenceWanted.length) {
+              entries.push(skipped(t.name, "nothingToAsk"));
               this.step(t.id, "done");
               continue;
             }

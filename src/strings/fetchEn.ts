@@ -22,6 +22,7 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
   fetchNational: "Lidl region unknown, national flyer",
   fetchMigrate: "{name}: please switch to prices per chain first (Stores & prices)",
   fetchCancelled: "{name}: cancelled",
+  fetchNothingToAsk: "{name}: nothing to ask, every item has a price",
   fetchButton: "Fetch prices",
   fetchAgain: "Fetch again",
   fetchAgainHint: "Fetches everything again, also what is fresh.",
