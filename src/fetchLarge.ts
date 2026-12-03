@@ -8,6 +8,7 @@
 import type { ChainSource, Market } from "./chains/types";
 import type { ChainTarget } from "./chainUse";
 import { offersFresh } from "./fetchPlan";
+import { closedToday, type LargeTries } from "./largeBudget";
 import { parseCatalog } from "./priceCatalog";
 
 /** Does the chain read one big download? */
@@ -59,3 +60,9 @@ export function targetsForRun<T extends ChainTarget>(
   const target = targets.find((t) => t.id === large && isLarge(t));
   return !target || stateOf(target) === "current" ? [] : [target];
 }
+
+/** How the big-download chains stand today (by the notes and the day's record `tries`), for choosing the chain of one run. */
+export const largeStatesOf =
+  (texts: Record<string, string>, tries: LargeTries, day: string) =>
+  (t: ChainTarget): LargeState | undefined =>
+    t.chain?.large ? largeStateOf(texts[t.id], t.chain, day, closedToday(tries, day), t.market) : undefined;

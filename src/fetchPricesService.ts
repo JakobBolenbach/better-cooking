@@ -6,8 +6,8 @@
 // tests/fetchPlan.test.ts and tests/fetchMerge.test.ts.
 
 import { chainsWithOldNotes } from "./chainNotes";
-import { chainTargets, searchesOfText, type ChainTarget } from "./chainUse";
-import { isLarge, largeStateOf, targetsForRun, type LargeState } from "./fetchLarge";
+import { chainTargets, searchesOfText } from "./chainUse";
+import { isLarge, largeStatesOf, targetsForRun } from "./fetchLarge";
 import { autoChains, markTriedIn, triesFrom } from "./fetchAuto";
 import { DeviceChoices } from "./fetchDevice";
 import type { RegionConfirmations } from "./regionConfirmed";
@@ -131,12 +131,6 @@ export class PriceFetcher implements PricesApi {
     return closedToday(ledgerOver(this.host.largeTries, today).read(), today);
   }
 
-  /** How the big-download chains stand today (by the notes and the day's record), for choosing the chain of one run. */
-  private largeStates(texts: Record<string, string>, day: string): (t: ChainTarget) => LargeState | undefined {
-    const body = closedToday(ledgerOver(this.host.largeTries, day).read(), day);
-    return (t) => (t.chain?.large ? largeStateOf(texts[t.id], t.chain, day, body, t.market) : undefined);
-  }
-
   /**
    * The size the question before the Lidl flyer names, for exactly one chain (the one the button is about): the small documents are read (the shared
    * queue is held for that), nothing big. Not while a run or the store search is on (`busy`: a second tap while the host is held starts nothing).
@@ -159,7 +153,11 @@ export class PriceFetcher implements PricesApi {
       // A chain with a note per store of the beta waits for the switch: no request, no question about a download that the run would refuse.
       if (chainsWithOldNotes(old, texts).has(chainId)) return { kind: "migrate" };
       const all = chainTargets(storesText, headersOf(texts), day, false, this.searches(storesText));
-      const found = targetsForRun(all, chainId, this.largeStates(texts, day));
+      const found = targetsForRun(
+        all,
+        chainId,
+        largeStatesOf(texts, ledgerOver(this.host.largeTries, day).read(), day),
+      );
       // A chain that is unknown or no big-download one has nothing to name; one whose flyer is current has nothing to ask for.
       if (!all.some((t) => t.id === chainId && isLarge(t))) return { kind: "none" };
       if (!found.length) return { kind: "current" };
@@ -370,7 +368,7 @@ export class PriceFetcher implements PricesApi {
     let targets = targetsForRun(
       chainTargets(storesText, headersOf(texts), day, request.force === true, this.searches(storesText)),
       request.large,
-      request.large === undefined ? undefined : this.largeStates(texts, day),
+      request.large === undefined ? undefined : largeStatesOf(texts, ledgerOver(this.host.largeTries, day).read(), day),
     );
     // A tap that names a chain that is gone or current (the note changed since the button was drawn) runs nothing.
     if (request.large !== undefined && !targets.length) return undefined;
