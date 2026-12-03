@@ -39,6 +39,17 @@ describe("oder cuts only where both sides carry a noun", () => {
     expect(splitOr("Olivenöl oder Rapsöl")).toEqual(["Olivenöl", "Rapsöl"]);
     expect(splitOr("Butter oder weiche Margarine")).toEqual(["Butter", "weiche Margarine"]);
   });
+  it("keeps the first choice of an elided stem, whatever the length of the next word's front part", () => {
+    expect(splitOr("Oliven- oder Sonnenblumenöl")).toEqual(["Olivenöl", "Sonnenblumenöl"]);
+    expect(splitOr("Raps- oder Sonnenblumenöl")).toEqual(["Rapsöl", "Sonnenblumenöl"]);
+    expect(splitOr("Apfel- oder Weißweinessig")).toEqual(["Apfelessig", "Weißweinessig"]);
+    expect(splitOr("Balsamico- oder Rotweinessig")).toEqual(["Balsamicoessig", "Rotweinessig"]);
+  });
+  it("never invents a compound where the cut is not certain", () => {
+    expect(splitOr("Schweine- oder Rinderhackfleisch")).toEqual(["Schweinehackfleisch", "Rinderhackfleisch"]);
+    expect(splitOr("Hähnchen- oder Putenbrustfilet")).toEqual(["Putenbrustfilet"]);
+    expect(splitOr("Zimt- oder Rumstollen")).toEqual(["Zimtstollen", "Rumstollen"]);
+  });
   it("does not cut where it cannot tell", () => {
     expect(splitOr("Pilze oder frische Kräuter")).toEqual(["Pilze oder frische Kräuter"]);
   });

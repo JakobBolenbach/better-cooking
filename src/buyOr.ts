@@ -113,7 +113,7 @@ function splitRaw(text: string): string[] {
       continue;
     }
     if (hyphen) {
-      const completed = completeStem(left.slice(0, -1), noun);
+      const completed = completeStem(left.slice(0, -1), noun, true);
       if (completed) out.unshift(completed);
       continue;
     }

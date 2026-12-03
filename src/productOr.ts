@@ -21,7 +21,7 @@ function headWord(parts: string[], from: number): string {
 }
 
 /**
- * The texts a title with "oder" offers, one per part; `[]` for a title without "oder" and without an elided stem, or one that would give a part
+ * The texts a title with "oder" offers, one per part; `[]` for a title without "oder", or one that would give a part
  * without words. An elided stem ("Zimt-") is completed with the head of the next part's first word (src/stemHeads.ts finds the cut); where it is not certain the stem gives no text ("Zimt" is no article of "Zimt- oder Rumstollen" either way).
  * A part of kind words only ("gelb" in "Paprika rot oder gelb") takes the other words of its neighbour ("Paprika gelb"): `bare` tells
  * such a word. The last text is always the last part, the words that stand behind all parts.
@@ -36,6 +36,19 @@ export function splitTitleOr(title: string, bare: (word: string) => boolean = ()
     const near = at.filter((i) => i < n).pop() ?? at[0];
     return near === undefined ? [] : words(parts[near]).filter((w) => !bare(w));
   };
+  // "<Produkt> Apfel oder Banane": a one-word part behind a longer one is a variant of the product the first part names, not a bare fruit.
+  // The first word of the longer part leads it when that is a noun (capital, no adjective ending), never "Rote" in "Rote Linsen oder Kichererbsen".
+  const leadOf = (n: number): string[] => {
+    const before = n > 0 && !/-$/.test(parts[n - 1]) ? words(parts[n - 1]) : [];
+    const one = words(parts[n]).length === 1;
+    return one &&
+      before.length > 1 &&
+      /^\p{Lu}\p{L}*[^e\P{L}]$/u.test(before[0]) &&
+      !bare(before[0]) &&
+      !/(er|es|en|em)$/iu.test(before[0])
+      ? [before[0]]
+      : [];
+  };
   const out: string[] = [];
   parts.forEach((part, n) => {
     const stem = /^(.*?)(\p{L}+)-$/u.exec(part);
@@ -43,7 +56,7 @@ export function splitTitleOr(title: string, bare: (word: string) => boolean = ()
       const done = completeStem(stem[2], headWord(parts, n + 1));
       return void (done && out.push(`${stem[1]}${done}`));
     }
-    out.push(isBare(part) ? [...donor(n), part].join(" ") : part);
+    out.push(isBare(part) ? [...donor(n), part].join(" ") : [...leadOf(n), part].join(" "));
   });
   return out;
 }

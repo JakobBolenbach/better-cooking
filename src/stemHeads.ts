@@ -76,14 +76,18 @@ const SPREAD = 2;
  * The stem completed with the head of `word` ("Schweine" + "Rinderhackfleisch" gives "Schweinehackfleisch"), or undefined when that is not
  * certain. The head must be a known one and start where the first component of the word ends, which is not much longer than the stem ("Weizen-" beside
  * "Dinkelvollkornmehl" has no such cut and gets nothing, never "Weizenmehl"). A cut whose front part ends in a known head itself
- * ("Rinderhack|fleisch", "Putenbrust|filet") is no cut. Two cuts or none give nothing: a missing completion is a miss, a guess a wrong price.
+ * ("Rinderhack|fleisch", "Putenbrust|filet") is no cut. `loose` is for the names of a shopping list, where the first choice must stay ("Oliven- oder
+ * Sonnenblumenöl" gives "Olivenöl"): the front part may be of any length, the rest of the rules hold. Two cuts or none give nothing: a missing completion is a miss, a guess a wrong price.
  */
-export function completeStem(stem: string, word: string): string | undefined {
+export function completeStem(stem: string, word: string, loose = false): string | undefined {
   const lower = word.toLowerCase();
   const cuts: number[] = [];
-  for (let at = MIN_STEM; at <= stem.length + SPREAD && at < word.length; at++) {
+  for (let at = MIN_STEM; (loose || at <= stem.length + SPREAD) && at < word.length; at++) {
     const front = lower.slice(0, at);
-    if (HEADS.includes(lower.slice(at)) && !HEADS.some((h) => front.length > h.length && front.endsWith(h)))
+    const rest = lower.slice(at);
+    // Loose (names of a shopping list): any front length, and "Rotwein|essig" is a cut ("Balsamico- oder Rotweinessig" gives Balsamicoessig).
+    const wine = loose && rest === "essig" && front.endsWith("wein");
+    if (HEADS.includes(rest) && (wine || !HEADS.some((h) => front.length > h.length && front.endsWith(h))))
       cuts.push(at);
   }
   return cuts.length === 1 ? `${stem}${word.slice(cuts[0])}` : undefined;

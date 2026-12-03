@@ -146,3 +146,17 @@ describe("a part in the cans aisle makes the offer no fresh one", () => {
     expect(hit("Tomatenmark", "Tomaten, Pizzasauce oder Tomatenmark")).toBe(false);
   });
 });
+
+describe("a one-word last part behind a longer first part is a variant of its product", () => {
+  it("is no bare fruit", () => {
+    expect(splitTitleOr("Fruchtquark Apfel oder Banane")).toEqual(["Fruchtquark Apfel", "Fruchtquark Banane"]);
+    expect(hit("Bananen", "Fruchtquark Apfel oder Banane")).toBe(false);
+    expect(hit("Äpfel", "Fruchtquark Apfel oder Banane")).toBe(false);
+  });
+  it("an adjective in front is no product head", () => {
+    expect(splitTitleOr("Rote Linsen oder Kichererbsen")).toEqual(["Rote Linsen", "Kichererbsen"]);
+  });
+  it("two plain fruits stay both offered", () => {
+    expect(hit("Birnen", "Pfirsiche oder Birnen")).toBe(true);
+  });
+});
