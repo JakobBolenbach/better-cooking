@@ -9,6 +9,7 @@ import {
   inSetOrDeclined,
   normalize,
 } from "./ingredientWords";
+import { closerForm } from "./compoundSorts";
 import { KIND_PART, SOURCE_MARKER, withoutNotes, withoutPlaceNote } from "./ingredientNotes";
 
 const markerWords = (list: string[]) =>
@@ -96,8 +97,8 @@ export function split(name: string): { main: string; tail: string; alternatives:
 }
 
 /**
- * A product the source names stays only when it is a closer form of the main name (the same head as a compound: "Essig" and
- * "Weinessig"). One that replaces the written product ("Dinkelmehl" with "Weizenmehl") or is no product is dropped, so it is never
+ * A product the source names stays only when it is a closer form of the main name that the matcher takes as the same thing
+ * (`closerForm`: "Essig" and "Weinessig", not "Zucker" and "Puderzucker"). One that replaces the written product ("Dinkelmehl" with "Weizenmehl") or is no product is dropped, so it is never
  * searched before the written name and never travels with the name when lines are merged.
  */
 function refiningSources(part: string, main: string): string {
@@ -106,8 +107,7 @@ function refiningSources(part: string, main: string): string {
       .filter((w) => !/^(?:type|typ)$/iu.test(w))
       .pop()
       ?.toLowerCase() ?? "";
-  const refines = (product: string): boolean =>
-    head.length >= 2 && product.toLowerCase().endsWith(head) && product.length > head.length;
+  const refines = (product: string): boolean => head.length >= 2 && closerForm(head, product);
   return part
     .split(/\s*,(?!\d)\s*/)
     .filter((p) => !SOURCE_PART.test(p) || refines(p.replace(SOURCE_PART, "").trim()))

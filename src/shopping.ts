@@ -13,6 +13,7 @@ import { isWater } from "./water";
 import { isContainer, sameSize, sizeOf, splitWithSize } from "./containerSize";
 import { kindsOf, nameRank, pluralName, plainName, sameIngredient } from "./ingredientKey";
 import { alternativesOf, withoutAlternatives } from "./ingredientTail";
+import { isSourceAlternative } from "./ingredientNotes";
 import type { IngredientGroup } from "./types";
 
 export interface Item {
@@ -192,8 +193,11 @@ function mergedName(a: Item, b: Item, amount: number, unit: string | undefined):
   let name = nameRank(b.name) < nameRank(a.name) ? plainName(b.name) : a.name;
   // The alternatives of both lines stay (the second search name of the plan): "... (ersatzweise X)" is not lost by a plainer line.
   const has = alternativesOf(name);
+  // A product a source names belongs to the recipe of that line only: it goes along when both lines have it.
+  const onlyOne = (x: string): boolean =>
+    isSourceAlternative(x) && !(alternativesOf(a.name).includes(x) && alternativesOf(b.name).includes(x));
   const missing = [...alternativesOf(a.name), ...alternativesOf(b.name)].filter(
-    (x, i, all) => all.indexOf(x) === i && !has.includes(x),
+    (x, i, all) => all.indexOf(x) === i && !has.includes(x) && !onlyOne(x),
   );
   if (missing.length) {
     // In front of the size of a can ("Tomaten (400 g)"), which stays the last bracket (sizeOf reads only that one).

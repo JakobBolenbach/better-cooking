@@ -1,5 +1,5 @@
-// Notes in a list name that are no part of what is bought: a clause with a verb or a function word ("Menge nicht angegeben"), an amount
-// note ("10 bis 15 g", "ggf. 10 ml mehr"), a source note ("laut Quelle besser", "Original: ...") and a place note ("aus dem Kühlregal").
+// Notes in a list name that are no part of what is bought: a clause with a verb or a function word ("Gewicht ist unbekannt"), an amount
+// note ("3 bis 5 g", "evtl. 20 ml weniger"), a source note ("laut Quelle besser", "Original: ...") and a place note ("aus dem Kühlregal").
 // `split` (src/ingredientTail.ts) drops them before the comma parts and brackets are read as kinds, so none of their words becomes a
 // word every product title must have. A product the source names ("in der Quelle Weinessig") is kept as "laut Quelle Weinessig":
 // an alternative that is tried first (src/buyName.ts). Pure, tested in tests/ingredientNotes.test.ts.
@@ -38,7 +38,7 @@ const NOTE_WORDS = wordSet([
   ...["angegeben", "angabe", "menge", "ggf", "evtl", "optional", "gehäuft", "gehäufte", "gestrichen"],
   ...["is", "are", "was", "see", "note", "amount", "depending"],
 ]);
-/** "10 bis 15 g", "10 ml mehr": a number with one of these is an amount note. */
+/** "3 bis 5 g", "10 ml mehr": a number with one of these is an amount note. */
 const RANGE_WORDS = wordSet(["bis", "mehr", "weniger", "to", "more", "less"]);
 
 /** "Original: arroz": the foreign name of the source. Without the colon "original" can be a kind ("original di Bufala"). */
@@ -63,9 +63,15 @@ const wordsOf = (clause: string): string[] => clause.toLowerCase().match(/[\p{L}
 /** The marker of a source clause and the one word that follows it ("in der Quelle Weinessig", "laut Quelle: ungesalzen"). */
 const SOURCE_WORD = /^(?:in\s+der\s+|laut\s+)quelle:?\s+(\p{L}[\p{L}-]*)$/iu;
 
+const SALT_KIND = new Set(["gesalzen", "ungesalzen", "natur"]);
+
+/** The word after the marker: a product (capitalised), or a kind ("laut Quelle ungesalzen"); an amount or a verb word is no kind. */
 const sourceWord = (clause: string): string | undefined => {
   const word = SOURCE_WORD.exec(clause.trim())?.[1];
-  return word && !wordsOf(word).some((w) => NOTE_WORDS.has(w)) ? word : undefined;
+  if (!word) return undefined;
+  if (/^\p{Lu}/u.test(word)) return wordsOf(word).some((w) => NOTE_WORDS.has(w)) ? undefined : word;
+  const w = word.toLowerCase();
+  return SALT_KIND.has(w) || inSetOrDeclined(KIND_PART, normalize(w)) ? word : undefined;
 };
 
 /**
@@ -76,6 +82,10 @@ export const sourceProduct = (clause: string): string | undefined => {
   const word = sourceWord(clause);
   return word && /^\p{Lu}/u.test(word) ? word : undefined;
 };
+
+/** Is a list alternative one that names a product of the source ("laut Quelle Weinessig")? */
+export const isSourceAlternative = (alternative: string): boolean =>
+  new RegExp(`^${SOURCE_MARKER}`, "iu").test(alternative);
 
 /** Is this one clause (no comma, no semicolon) a note on the recipe or the amount? A negation alone ("nicht mehlig") is a kind and stays. */
 export function isNoteClause(clause: string): boolean {
@@ -88,18 +98,38 @@ const carriesKindWord = (clause: string): boolean =>
   (clause.match(/[\p{L}]+/gu) ?? []).some((w) => inSetOrDeclined(KIND_PART, normalize(w))) ||
   /\d\s*%|\b(?:type|typ)\s*\d/iu.test(clause);
 
+/** A clause that rejects or warns ("TK sind nicht geeignet", "frische sind zu salzig"): what it names is not wanted, so it is no kind. */
+const REJECTION_WORDS = wordSet([
+  ...[
+    "nicht",
+    "kein",
+    "keine",
+    "keinen",
+    "keiner",
+    "zu",
+    "nie",
+    "niemals",
+    "ungeeignet",
+    "vermeiden",
+    "unnötig",
+    "ohne",
+  ],
+  ...["not", "no", "never", "avoid", "unsuitable", "unnecessary", "without"],
+]);
+
 /**
  * What of a dropped clause still says what the product is, when nothing else of the bracket does: "festkochende sind besser" keeps
- * "festkochende", "30 % oder mehr" keeps "30 %". A clause about the source, and a range ("11 bis 15 %"), keeps nothing.
+ * "festkochende", "70 % ist ideal" keeps "70 %". A clause about the source, a range ("7 bis 9 %"), a conversion ("entspricht ...")
+ * or a rejection ("TK sind nicht geeignet") keeps nothing: the recall is lost, but no opposite product is bought.
  */
 function keptKinds(clause: string): string {
   const ws = wordsOf(clause);
-  if (ws.some((w) => SOURCE_WORDS.has(w)) || ORIGINAL_NOTE.test(clause)) return "";
-  // Numbers only from a clause that is a note by its amount alone ("30 % oder mehr"), not by a verb ("entspricht etwa Type 405").
-  const range = ws.some((w) => w === "bis" || w === "to" || NOTE_WORDS.has(w));
-  const numbers = range ? [] : (clause.match(NUMBER_KIND) ?? []);
+  if (ws.some((w) => SOURCE_WORDS.has(w) || REJECTION_WORDS.has(w) || w === "bis" || w === "to" || w === "entspricht"))
+    return "";
+  if (ORIGINAL_NOTE.test(clause)) return "";
+  const numbers = clause.match(NUMBER_KIND) ?? [];
   const words = (clause.match(/[\p{L}]+/gu) ?? []).filter((w) => inSetOrDeclined(KIND_PART, normalize(w)));
-  return [...words, ...(range ? [] : numbers)].join(" ");
+  return [...words, ...numbers].join(" ");
 }
 
 /**
@@ -131,6 +161,6 @@ const CHILLED_PLACE = /\b(?:aus|von|im|vom)\s+(?:dem\s+|der\s+)?Kühl(?:regal|th
 /** The frozen shelf: the word "TK" stays, so frozen is not mixed with fresh. */
 const FROZEN_PLACE = /\b(?:aus|von|im|vom)\s+(?:dem\s+|der\s+)?(?:Tiefkühl|Gefrier)\w*/giu;
 
-/** The text without the place of the shelf ("Tortellini aus dem Kühlregal" → "Tortellini"); the frozen shelf becomes "TK". */
+/** The text without the place of the shelf ("Gnocchi von der Kühltheke" → "Tortellini"); the frozen shelf becomes "TK". */
 export const withoutPlaceNote = (text: string): string =>
   text.replace(FROZEN_PLACE, " TK ").replace(CHILLED_PLACE, " ");
