@@ -113,6 +113,8 @@ export const fetchDe = {
     "Für Zutaten, die keine Kette in deinem Plan hat, liest Better Cooking auch die normalen Preise von Aldi Nord (www.aldi-nord.de), selbst wenn kein Aldi-Nord-Laden in deiner Nähe ist. Gesendet werden nur die Adressen von Produktseiten, an denen man die Zutaten deiner Einkaufsliste erkennen kann, und deine IP-Adresse; dein Ort wird nicht gesendet. Ohne das Häkchen darunter geht keine Anfrage dorthin.",
   fetchReferenceBox: "Aldi Nord (www.aldi-nord.de) nach Richtpreisen fragen",
   fetchReferenceTitle: "Richtpreise von Aldi Nord?",
+  fetchReferenceNo: "Keine Richtpreise",
+  fetchReferenceAgain: "Richtpreise von Aldi Nord erlauben",
   fetchConfirmSize:
     "Datenmenge (gelesene Seiten, ohne Kompression): Angebote etwa 1–4 MB je Kette und Woche, Normalpreise etwa 0,2–2 MB je Kette, bei vielen Artikeln auf der Liste etwa 12 MB je Kette; bei mehreren Ketten zählt es zusammen. Bei Penny wird die Marktliste (etwa 4 MB) gelesen, wenn Pennys Angebote fällig sind und die Region seines Marktes für diese Woche noch nicht feststeht (einmal pro Lauf; danach gilt die Region für die Woche). Im Mobilnetz zählt das mit.",
   fetchAutoBox: "Preise automatisch holen, wenn ich den Einkaufsplan öffne und sie älter als 1 Tag sind",

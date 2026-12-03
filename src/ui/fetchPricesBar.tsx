@@ -60,7 +60,7 @@ function Notice(p: {
   catalogs?: Record<string, string>;
   /** The device confirmed the notice before: only the new host (reference prices) is asked. */
   onlyReference?: boolean;
-  onYes: (auto: boolean, reference: boolean) => void;
+  onYes: (auto: boolean, reference?: boolean) => void;
   onNo: () => void;
 }) {
   const yes = useRef<HTMLButtonElement>(null);
@@ -89,11 +89,16 @@ function Notice(p: {
         </h2>
         {refBox}
         <div class="rz-holen-knoepfe">
-          <button type="button" class="rz-knopf rz-knopf-haupt" ref={yes} onClick={() => p.onYes(auto, ref)}>
+          <button
+            type="button"
+            class="rz-knopf rz-knopf-haupt"
+            ref={yes}
+            onClick={() => p.onYes(auto, refChain ? ref : undefined)}
+          >
             {tr("fetchConfirmYes")}
           </button>
           <button type="button" class="rz-knopf" onClick={p.onNo}>
-            {tr("fetchConfirmNo")}
+            {tr("fetchReferenceNo")}
           </button>
         </div>
       </section>
@@ -123,7 +128,12 @@ function Notice(p: {
       <p class="rz-leise">{tr("fetchAutoWhat")}</p>
       <p class="rz-leise">{tr("fetchAutoSize")}</p>
       <div class="rz-holen-knoepfe">
-        <button type="button" class="rz-knopf rz-knopf-haupt" ref={yes} onClick={() => p.onYes(auto, ref)}>
+        <button
+          type="button"
+          class="rz-knopf rz-knopf-haupt"
+          ref={yes}
+          onClick={() => p.onYes(auto, refChain ? ref : undefined)}
+        >
           {tr("fetchConfirmYes")}
         </button>
         <button type="button" class="rz-knopf" onClick={p.onNo}>
@@ -223,11 +233,17 @@ export function FetchPricesBar(p: {
         catalogs={p.catalogs}
         onlyReference={api.confirmed()}
         onYes={(auto, reference) => {
-          if (api.confirmed()) api.confirmReference?.(reference);
-          else api.confirm(auto, reference);
+          if (api.confirmed()) {
+            if (reference !== undefined) api.confirmReference?.(reference);
+          } else api.confirm(auto, reference);
           start(asking.force);
         }}
-        onNo={() => setAsking(null)}
+        // On the second notice "No" declines only the reference prices (remembered on this device) and the fetch the user asked for still runs.
+        onNo={() => {
+          if (!api.confirmed()) return setAsking(null);
+          api.confirmReference?.(false);
+          start(asking.force);
+        }}
       />
     );
   const need = needsFetch(model);
@@ -294,6 +310,18 @@ export function FetchPricesBar(p: {
             </div>
           </details>
         </div>
+      )}
+      {api.referenceDeclined?.(p.stores, p.catalogs) && (
+        <p class="rz-leise rz-holen-hinweis">
+          <button
+            type="button"
+            class="rz-knopf rz-knopf-klein"
+            disabled={p.locked}
+            onClick={() => setAsking({ force: false })}
+          >
+            {tr("fetchReferenceAgain")}
+          </button>
+        </p>
       )}
       {model.large && <LargeLine large={model.large} disabled={p.locked} onTap={askLarge} />}
     </section>

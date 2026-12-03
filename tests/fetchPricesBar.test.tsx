@@ -31,6 +31,8 @@ function api(
     reference?: boolean;
     /** The setting is on and the device has not ticked the box for reference prices yet. */
     referenceAsk?: boolean;
+    /** The device said no to the box before. */
+    referenceDeclined?: boolean;
   } = {},
 ) {
   let confirmed = over.confirmed ?? true;
@@ -56,6 +58,7 @@ function api(
     confirmed: () => confirmed,
     confirm,
     confirmReference,
+    referenceDeclined: () => over.referenceDeclined === true,
     referenceAsk: (stores: string) => (askedWith.push(stores), over.referenceAsk === true),
     autoOn: () => confirmed && auto,
     autoStored: () => over.stored,
@@ -130,7 +133,7 @@ describe("the Fetch prices bar", () => {
     expect(text).toContain("at most once a day, and only when something is due");
     expect(text).toContain("about 4 MB per chain and day");
     click(button("Got it, fetch prices"));
-    expect(a.confirm).toHaveBeenCalledWith(true, false);
+    expect(a.confirm).toHaveBeenCalledWith(true, undefined);
   });
   it("the box for reference prices is its own and starts unticked; ticking it is handed to confirm", () => {
     const a = api({ confirmed: false, reference: true });
@@ -167,6 +170,24 @@ describe("the Fetch prices bar", () => {
     expect(a.confirm).not.toHaveBeenCalled();
     expect(a.run).toHaveBeenCalledWith({ force: false });
   });
+  it("on the second notice 'No reference prices' declines only them (remembered) and the fetch still runs", () => {
+    const a = api({ confirmed: true, reference: true, referenceAsk: true });
+    mount(a);
+    click(button("Fetch prices"));
+    click(button("No reference prices"));
+    expect(a.confirmReference).toHaveBeenCalledWith(false);
+    expect(a.run).toHaveBeenCalledWith({ force: false });
+  });
+  it("a device that declined is not asked at the tap and gets a quiet way back", () => {
+    const a = api({ confirmed: true, reference: true, referenceAsk: false, referenceDeclined: true });
+    mount(a);
+    click(button("Allow reference prices from Aldi Nord"));
+    expect(a.run).not.toHaveBeenCalled();
+    expect(g.root.querySelector("[data-reference-box]")).not.toBeNull();
+    click(g.root.querySelector("[data-reference-box] input"));
+    click(button("Got it, fetch prices"));
+    expect(a.confirmReference).toHaveBeenCalledWith(true);
+  });
   it("asks the service with the Stores note: a store of Aldi Nord in use (no reference chain) runs at once", () => {
     const a = api({ confirmed: true, reference: false, referenceAsk: false });
     mount(a);
@@ -188,7 +209,7 @@ describe("the Fetch prices bar", () => {
       click(button("Fetch prices"));
       expect(g.root.querySelector<HTMLInputElement>('.rz-holen-auto input[type="checkbox"]')?.checked).toBe(stored);
       click(button("Got it, fetch prices"));
-      expect(a.confirm).toHaveBeenCalledWith(stored, false);
+      expect(a.confirm).toHaveBeenCalledWith(stored, undefined);
       void act(() => {
         render(null, g.root);
       });
@@ -253,7 +274,7 @@ describe("the Fetch prices bar", () => {
     click(button("Fetch prices"));
     click(g.root.querySelector(".rz-holen-auto input"));
     click(button("Got it, fetch prices"));
-    expect(a.confirm).toHaveBeenCalledWith(false, false);
+    expect(a.confirm).toHaveBeenCalledWith(false, undefined);
     expect(a.api.autoOn()).toBe(false);
   });
   it("after the notice the switch of this device is in the bar and turns it off", () => {

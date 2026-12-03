@@ -185,14 +185,20 @@ export class PriceFetcher implements PricesApi {
   }
 
   confirmed = (): boolean => this.device.confirmed();
-  confirm = (auto = false, reference = false): void => this.device.confirm(auto, reference);
-  /** The setting "Fetch reference prices" is on and this device has not ticked the box for it yet: the notice asks (ADR 0012 D9). */
+  confirm = (auto = false, reference?: boolean): void => this.device.confirm(auto, reference);
+  /** The setting "Fetch reference prices" is on and this device has not answered the box yet (neither ticked nor declined): the notice asks once (ADR 0012 D9). */
   referenceAsk = (storesText: string, catalogs?: Record<string, string | undefined>): boolean =>
     this.host.reference?.() === true &&
-    !this.device.referenceOk() &&
+    !this.device.referenceAnswered() &&
     this.chainsInUse(storesText, catalogs).some((c) => c.reference === true);
   /** The reference fetch may run: the setting is on and this device ticked the separate box. */
   private referenceAllowed = (): boolean => this.host.reference?.() === true && this.device.referenceOk();
+  /** This device was asked and said no: nothing is fetched, nothing is asked again; the bar offers a quiet way back. */
+  referenceDeclined = (storesText: string, catalogs?: Record<string, string | undefined>): boolean =>
+    this.host.reference?.() === true &&
+    this.device.referenceAnswered() &&
+    !this.device.referenceOk() &&
+    this.chainsInUse(storesText, catalogs).some((c) => c.reference === true);
   confirmReference = (on: boolean): void => this.device.setReference(on);
   autoOn = (): boolean => this.device.autoOn();
   /** The switch as the device stores it (shown in the settings); an automatic try also needs the confirmation (`autoOn`). */
