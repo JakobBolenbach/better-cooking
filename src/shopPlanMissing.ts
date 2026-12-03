@@ -1,5 +1,7 @@
 // Why an item of the shopping list is "not in this plan" (#342, ADR 0012): the item names, the cheapest store elsewhere, or the reason no
-// price fits. Split out of src/shopPlanView.ts. Pure, no Obsidian. Tested in tests/shopPlanView.test.ts.
+// price fits (a substitute row is no existing price there). Also the page's summary of what was searched (`sourcesView`), the usable prices per store
+// (`priceLookup`, with the scope of a substitute), the detour hint (`hintView`, `alsoAt`: a substitute price never names the other store) and
+// the amount as text (`amountOf`). Split out of src/shopPlanView.ts. Pure, no Obsidian. Tested in tests/shopPlanView.test.ts.
 
 import { amountKind } from "./shopBundle";
 import { parseAmount } from "./shopAmount";
@@ -19,7 +21,6 @@ import {
   type PriceRow,
   type ShopSettings,
 } from "./shopPrices";
-import type { HintView, ViewRequest } from "./shopPlanView";
 
 /** Why an item has no price in any store: no price row, only offers that are not valid, or prices that do not fit the amount. */
 export type MissingWhy =
@@ -36,6 +37,21 @@ export interface MissingView {
   /** Only without `elsewhere`. */
   why?: MissingWhy;
 }
+export interface HintView {
+  store: string;
+  items: string[];
+  saves?: number;
+  costs: number;
+  /** Another store that sells all these items (only for a hint without `saves`). */
+  alsoAt?: string;
+}
+/** What the price lookup reads of a view request: the day, and the mode and chosen stores of the plan (the scope of a substitute). */
+export interface PriceRequest {
+  today: string;
+  mode?: "chosen" | "atMost";
+  chosen?: string[];
+}
+
 /** The amount as text; an estimate below one gram is "1 g", not "500 mg" (a pinch is no exact weight). */
 export function amountOf(it: { amount?: number; unit?: string }, estimate = false): string {
   if (it.amount === undefined) return "";
@@ -185,7 +201,7 @@ export function pageSources(
 
 /** The usable prices of an item per store, computed once per item for the whole view (the cover search is not free). */
 export type Prices = (it: ShopItem) => ReturnType<typeof usablePrices>;
-export function priceLookup(input: PlanInput, s: ShopSettings, req: ViewRequest): Prices {
+export function priceLookup(input: PlanInput, s: ShopSettings, req: PriceRequest): Prices {
   const scope = realScope(input.stores, req);
   const cache = new Map<ShopItem, ReturnType<typeof usablePrices>>();
   return (it) => {

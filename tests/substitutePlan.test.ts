@@ -183,6 +183,16 @@ describe("a substitute is never the best price elsewhere", () => {
     const v = view(i, [idOf(i, "lidl")]);
     expect(v?.missing).toEqual([{ name: "Magerquark", index: 0, elsewhere: { store: "Globus", price: 0.99 } }]);
   });
+  it("an item with only a substitute row outside the choice is missing without a reason about units or dates: the substitute is no existing price", () => {
+    const i = planInput(MQ, THREE, {
+      catalogs: { "aldi-nord": note([regular("Speisequark Magerstufe", 0.49)]) },
+      today: TODAY,
+      withoutReference: true,
+    });
+    expect(i.prices.some((p) => p.substitute)).toBe(true);
+    const m = view(i, [idOf(i, "lidl")])?.missing;
+    expect(m?.map((x) => [x.name, x.why])).toEqual([["Magerquark", { kind: "none" }]]);
+  });
   it("a store outside the choice with only a substitute is not named as the cheapest elsewhere at all", () => {
     const i = three(MQ, [regular("Speisequark Magerstufe", 0.49)], [], []);
     const v = view(i, [idOf(i, "lidl")]);

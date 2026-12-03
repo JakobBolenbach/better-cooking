@@ -17,11 +17,12 @@ import {
   priceLookup,
   sourcesView,
   type MissingView,
+  type HintView,
   type Prices,
   type ReferenceFlags,
   type SourcesView,
 } from "./shopPlanMissing";
-export type { MissingView, MissingWhy, ReferenceHint, SourcesView } from "./shopPlanMissing";
+export type { HintView, MissingView, MissingWhy, ReferenceHint, SourcesView } from "./shopPlanMissing";
 
 export interface LineView {
   /** The list's amount and name, e.g. "250 g red lentils". */
@@ -104,14 +105,6 @@ export interface StoreView {
   lines: LineView[];
   sum: number;
   nothingToBuy: boolean;
-}
-export interface HintView {
-  store: string;
-  items: string[];
-  saves?: number;
-  costs: number;
-  /** Another store that sells all these items (only for a hint without `saves`). */
-  alsoAt?: string;
 }
 export interface PlanView {
   stores: StoreView[];
