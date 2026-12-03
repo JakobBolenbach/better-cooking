@@ -1,16 +1,9 @@
 // The guards of the product match (src/productMatch.ts): processed forms, beginnings that change the product, non-food titles and the
 // aisle. Pure; tested through tests/productMatch.test.ts.
+import { STEMS } from "./compoundSorts";
 import { ingredientKeyUncached } from "./ingredientKey";
 import { normalize, tail } from "./ingredientWords";
-import {
-  DIFFERENT_PARTS,
-  EMPTY_MILLS,
-  KIND_STEMS,
-  PLAIN_COMPOUNDS,
-  NON_FOOD_PARTS,
-  PROCESSED_PREFIXES,
-  PROCESSED_WORDS,
-} from "./productMatchWords";
+import { EMPTY_MILLS, PLAIN_COMPOUNDS, NON_FOOD_PARTS, PROCESSED_PREFIXES, PROCESSED_WORDS } from "./productMatchWords";
 import type { PreparedItem, PreparedProduct } from "./productMatch";
 
 /** The words of a catalog are thousands of different ones: they get a memo of their own, the shared ingredientKey cache stays for the list. */
@@ -34,8 +27,6 @@ const PROCESSED = new Set(PROCESSED_WORDS.map(processedKey));
 const DRINK_ONLY = new Set(["mix"].map(processedKey));
 const FROZEN = new Set(["tk", "tiefgekuhlt", "gefroren", "frozen"].map(processedKey));
 const PREFIXES = PROCESSED_PREFIXES.map(normalize);
-export const STEMS = KIND_STEMS.map(normalize);
-export const DIFFERENT = DIFFERENT_PARTS.map(normalize);
 const NON_FOOD = NON_FOOD_PARTS.map(normalize);
 const PLAIN = PLAIN_COMPOUNDS.map(normalize);
 const MILLS = EMPTY_MILLS.map(normalize);
