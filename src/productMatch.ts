@@ -26,6 +26,7 @@ import { aisleOf, type AisleId } from "./aisles";
 import { containerIn, isOptionalStem, optionalAllowed, optionalBonus, withoutContainer } from "./buyName";
 import { splitOr } from "./buyOr";
 import { ingredientKey } from "./ingredientKey";
+import { splitSpiceForm } from "./spiceForm";
 import { normalize, SORTS, tail } from "./ingredientWords";
 import { baseUnit } from "./units";
 import {
@@ -174,6 +175,10 @@ export interface PreparedItem {
   numbers: string[];
   aisle: AisleId;
   unit?: string;
+  /** A spice compound was split ("Paprikapulver"): only a product of the aisle "spices" meets it (src/spiceForm.ts). */
+  spice?: boolean;
+  /** The split heads with the compound as written ("paprika" → "paprikapulver"): a title that writes the compound whole meets it as well. */
+  whole?: Record<string, string>;
 }
 
 /**
@@ -192,13 +197,32 @@ export function prepareItem(name: string, unit?: string): PreparedItem {
     .filter((w) => w && !/\d/.test(w) && !SIZE.has(w) && !MARKETING.has(w))
     .map(tail)
     .filter(Boolean);
-  const required = all.filter((w) => !isOptionalStem(w));
+  const forms: string[] = [];
+  const whole: Record<string, string> = {};
+  const parts = all.map((w) => {
+    const split = splitSpiceForm(w);
+    if (split) {
+      forms.push(split.form);
+      whole[split.head] = w;
+    }
+    return split?.head ?? w;
+  });
+  const required = parts.filter((w) => !isOptionalStem(w));
   // Preparation is optional only for a plain noun (a spice); "gehackt" alone, or with a tomato, keeps it as a word of the item.
   const open = required.length > 0 && optionalAllowed(required);
-  const words = open ? required : all;
-  const optional = open ? all.filter(isOptionalStem) : [];
+  const words = open ? required : parts;
+  const optional = [...(open ? parts.filter(isOptionalStem) : []), ...forms];
   const kinds = new Set(words.filter((w) => KINDS.has(w)));
-  return { words, optional, kinds, numbers: numbersOf(head), aisle: aisleOf(name, container ?? unit), unit };
+  const aisle = aisleOf(name, container ?? unit);
+  return {
+    words,
+    optional,
+    kinds,
+    numbers: numbersOf(head),
+    aisle,
+    unit,
+    ...(forms.length ? { spice: true, whole } : {}),
+  };
 }
 
 /** The word of the item meets the word of the product: equal, or the product word ends with it behind a stem of 4 letters or more. */
@@ -232,7 +256,8 @@ function freeBefore(item: PreparedItem, p: PreparedProduct, w: string, at: numbe
 function wordCost(item: PreparedItem, p: PreparedProduct, used: Set<number>): number | null {
   let cost = 0;
   for (const w of item.words) {
-    const exact = p.words.findIndex((x) => equal(w, x.key));
+    let exact = p.words.findIndex((x) => equal(w, x.key));
+    if (exact < 0 && item.whole?.[w]) exact = p.words.findIndex((x) => equal(item.whole?.[w] ?? "", x.key));
     const asJoined = p.joined.find((j) => equal(w, j.key));
     if (exact >= 0 || asJoined) {
       if (exact >= 0) {

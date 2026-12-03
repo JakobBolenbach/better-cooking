@@ -87,6 +87,8 @@ export function rejectedBeginning(item: PreparedItem, p: PreparedProduct, used: 
  * word that moves the title ("Milch Schokolade", "Erdbeer Joghurt", "Tomaten Dose") makes another product and is rejected.
  */
 export function aisleFits(item: PreparedItem, p: PreparedProduct): boolean {
+  // A split spice compound ("Paprikapulver" read as "Paprika") is a spice, never fresh produce or a dish: "other" does not pass.
+  if (item.spice) return p.aisle === "spices";
   if (item.aisle === "other" || p.aisle === "other" || p.aisle === item.aisle) return true;
   // Yeast sits in two aisles ("Hefe" dry, "Frischhefe" and the cube dairy) and the key joins them.
   if (item.words.includes("hef") && [item.aisle, p.aisle].every((a) => a === "dry" || a === "dairy")) return true;
