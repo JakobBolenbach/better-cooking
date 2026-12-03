@@ -14,6 +14,12 @@ import { suggest } from "./chains/globusFixtures";
 const score = (item: string, title: string) => scoreProduct(prepareItem(item), prepareProduct({ title }));
 
 describe("buyNames", () => {
+  it("keeps a decimal comma between digits, any other comma goes", () => {
+    expect(buyNames("Joghurt (3,5%)")).toEqual(["Joghurt 3,5%"]);
+    expect(buyNames("Milch, 1,5%")).toEqual(["Milch 1,5%"]);
+    expect(buyNames("Walnusskerne, schwarz")).toEqual(["Walnusskerne schwarz"]);
+    expect(prepareItem(buyNames("Joghurt 3,5%")[0]).numbers).toEqual(["p3.5"]);
+  });
   it("is the plain name, the preparation words go", () => {
     expect(buyNames("frisch gemahlener Pfeffer")).toEqual(["Pfeffer"]);
     expect(buyNames("geriebene Muskatnuss")).toEqual(["Muskatnuss"]);
@@ -270,5 +276,25 @@ describe("the Globus search", () => {
 describe("matchProducts with an alternative is the caller's loop", () => {
   it("the alternative name matches by itself", () => {
     expect(matchProducts("normale Walnusskerne", [{ title: "Walnusskerne" }]).length).toBe(1);
+  });
+});
+
+describe("Type and percent numbers in the match", () => {
+  const meets = (item: string, title: string) => score(item, title) !== null;
+  it("a title without a Type leaves the item's Type open", () => {
+    expect(meets("Dinkelmehl Type 630", "Dinkelmehl 1 kg")).toBe(true);
+    expect(meets("Weizenmehl Type 550", "Weizenmehl 1 kg")).toBe(true);
+    expect(meets("Weizenmehl Type 1050", "Weizenmehl")).toBe(true);
+  });
+  it("a contradicting Type rejects, two digits are read", () => {
+    expect(meets("Weizenmehl Type 1050", "Weizenmehl Type 405")).toBe(false);
+    expect(meets("Weizenmehl Type 00", "Weizenmehl Type 405")).toBe(false);
+    expect(meets("Weizenmehl Type 550", "Weizenmehl Type 550")).toBe(true);
+  });
+  it("a percent stays mandatory", () => {
+    expect(meets("Milch 1,5%", "Frische Vollmilch 3,5% 1 l")).toBe(false);
+    expect(meets("Milch 1,5%", "H-Milch 1,5% 1 l")).toBe(true);
+    expect(meets("Schokolade 70%", "Milka Alpenmilch Schokolade 100 g")).toBe(false);
+    expect(meets("Quark 40%", "Magerquark 250 g")).toBe(false);
   });
 });
