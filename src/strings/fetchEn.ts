@@ -50,8 +50,7 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
   fetchLargeAgainHint:
     "This week's flyer was read, but no usable offers were taken from it. Reading it again downloads it anew; a body that arrived is not downloaded again the same day, a transfer that ended without it may be tried once more.",
   fetchLargeCurrent: "The flyer of this week is read already.",
-  fetchLargeToday:
-    "The flyer of this week was read today; nothing usable was taken from it. A new try is possible tomorrow.",
+  fetchLargeToday: "Lidl's flyer is done for today. A new try is possible tomorrow.",
   fetchLargeMemory: "Needs a lot of memory (about 0.5 GB). More reliable on a computer. Use Wi-Fi.",
   fetchLargeSizing: "Reading the size of the flyer …",
   fetchLargeSizeNone: "Lidl lists no flyer for today. Nothing is downloaded.",
@@ -75,6 +74,8 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
     "{name}: the flyer of another region was read in this run; the flyer for this store follows with the next tap.",
   fetchLargeBusy:
     "{name}: the first download is still running, please wait. Nothing is started on top of it; when it has ended, a new tap is allowed.",
+  fetchLargeFlyerChanged:
+    '{name}: Lidl lists another flyer now than the one the question named, so nothing was downloaded. Tap "Fetch the Lidl flyer" again to see its size.',
   fetchLargeNoFlyer: "{name}: Lidl lists no flyer for today, so nothing was changed. Try again later.",
   fetchLargeSpentBody:
     "{name}: the flyer file arrived today already (also one that came after the run had stopped waiting, its offers were not taken over), so it is not downloaded again today. A new tap is possible tomorrow.",

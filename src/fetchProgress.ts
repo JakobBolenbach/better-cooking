@@ -34,11 +34,12 @@ export interface RunRequest {
   /** "Fetch again": ignore freshness and remembered misses. */
   force?: boolean;
   /**
-   * Fetch one store of a chain with one big download (Lidl's flyer, `ChainSource.large`), by its id, and the stores of the same flyer that are not current;
-   * no other. Set only by the user's own tap on the button that names the size of that store's flyer; a run without it (the button "Fetch prices", an
+   * Fetch the chain with one big download (Lidl's flyer, `ChainSource.large`), by its id; no other. Set only by the user's own tap on the button that names the size of that chain's flyer; a run without it (the button "Fetch prices", an
    * automatic fetch) never touches those stores. `force` then reads that flyer anew.
    */
   large?: string;
+  /** With `large`: the flyer the question named (`LargeSize.slug`). If the chain lists another one when the run starts, nothing is downloaded and the line says so. */
+  flyer?: string;
   /** An automatic try (the user opened the shopping plan): only the stores that may be asked, the smaller regular budget, no summary line for the others. */
   auto?: boolean;
 }
@@ -57,10 +58,8 @@ export interface PricesApi {
   run(request?: RunRequest): Promise<void>;
   /** The device is a phone or tablet; the question before a big download adds what that costs in memory. */
   readonly mobile?: boolean;
-  /** A transfer of a big file ended today without the file: the next download is the second of the day, and the question says so ("up to 2 downloads"). */
-  largeRepeat?(): boolean;
-  /** A body of a big file arrived today on this device (a flyer that gave nothing usable is then read again tomorrow, not today). */
-  largeBody?(): boolean;
+  /** A big file is closed for today on this device by an answer (a body, a refusal, a body over the cap, or two transfers without an answer): it is read again tomorrow, not today. */
+  largeClosed?(): boolean;
   /** Reads the small documents of the big download of one store (Lidl's overview and flyer JSON) and gives the size the question names, with the store and the flyer. Nothing big is requested. */
   largeSize?(store: string): Promise<LargeSize>;
   cancel(): void;

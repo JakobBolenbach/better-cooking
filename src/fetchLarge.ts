@@ -8,6 +8,9 @@
 import type { ChainSource, Market } from "./chains/types";
 import type { ChainTarget } from "./chainUse";
 import { offersFresh } from "./fetchPlan";
+import type { LargeSize } from "./fetchProgress";
+import type { RunEntry } from "./fetchStatus";
+import { closedToday, verdict, type LargeTries, type Spent } from "./largeBudget";
 import { parseCatalog } from "./priceCatalog";
 
 /** Does the chain read one big download? */
@@ -19,14 +22,14 @@ export type LargeState = "due" | "current" | "again" | "today";
 /**
  * The state of a chain's flyer for the representative market (its offer region). The week of the flyer the note tried (same parser) is read from its slug, and today must lie inside it (the Sunday that
  * follows a flyer's week does not extend it: no new flyer is listed then, a download would find none). A flyer that was read and gave nothing usable is
- * `today` only when a body really arrived today (`bodyToday`, from the day's record of this device); after a transfer without a body the one repeat that
+ * `today` only when today's record of this device closes the file (`closedToday`: the day is spent for the file: a body, a refusal, a body over the cap or two transfers without an answer); after a transfer without any answer the one repeat that
  * is allowed is `again`.
  */
 export function largeStateOf(
   text: string | undefined,
   chain: ChainSource,
   today: string,
-  bodyToday: boolean,
+  closedToday: boolean,
   market: Market | null = null,
 ): LargeState {
   const read = text?.trim() ? parseCatalog(text) : undefined;
@@ -39,14 +42,16 @@ export function largeStateOf(
   const week = slug ? chain.large?.weekOf?.(slug) : undefined;
   if (slug && week && week.from <= today && today <= week.until) {
     if (h.flyer === slug && read.catalog.offers.length > 0) return "current";
-    return h.attempt?.day === today && bodyToday ? "today" : "again";
+    return h.attempt?.day === today && closedToday ? "today" : "again";
   }
-  return offersFresh(h, today) ? "current" : "due";
+  if (offersFresh(h, today)) return "current";
+  // No flyer of the week is remembered (the first try ended in a refusal or over the cap, so nothing was read): today's closed file is still no reason for another tap.
+  return h.attempt?.day === today && closedToday ? "today" : "due";
 }
 
 /**
  * The chains a run with this request touches. Without `large` all the chains that are not big-download ones. With `large` (a chain id): that
- * chain; nothing when it is unknown, no big-download one, or current (`stateOf`).
+ * chain; nothing when it is unknown, no big-download one, current or closed for today (`stateOf`: no request is made then).
  */
 export function targetsForRun<T extends ChainTarget>(
   targets: readonly T[],
@@ -55,5 +60,54 @@ export function targetsForRun<T extends ChainTarget>(
 ): T[] {
   if (large === undefined) return targets.filter((t) => !isLarge(t));
   const target = targets.find((t) => t.id === large && isLarge(t));
-  return !target || stateOf(target) === "current" ? [] : [target];
+  const state = target && stateOf(target);
+  return !target || state === "current" || state === "today" ? [] : [target];
+}
+
+/** How the big-download chains stand today (by the notes and the day's record `tries`), for choosing the chain of one run. */
+export const largeStatesOf =
+  (texts: Record<string, string>, tries: LargeTries, day: string) =>
+  (t: ChainTarget): LargeState | undefined =>
+    t.chain?.large ? largeStateOf(texts[t.id], t.chain, day, closedToday(tries, day), t.market) : undefined;
+
+const SPENT_FLYER = {
+  body: "spentBody",
+  refused: "spentRefused",
+  tooLarge: "spentTooLarge",
+  twice: "spentTwice",
+} as const;
+
+/** Why the day's record closes a file (the first one that is closed), if it does. */
+const closedWhy = (tries: LargeTries, day: string): Spent | undefined => {
+  for (const f of Object.keys(tries)) {
+    const v = verdict(tries, f, day);
+    if (!v.ok) return v.why;
+  }
+  return undefined;
+};
+
+/** What the question answers for a chain that is not to be asked for: a file closed for today says why, otherwise the flyer is current. */
+export function idleAnswer(state: LargeState | undefined, tries: LargeTries, day: string): LargeSize {
+  const why = state === "today" ? closedWhy(tries, day) : undefined;
+  return why ? { kind: "spent", why } : { kind: "current" };
+}
+
+/** The summary line of a tap on a chain whose file is closed for today: it says why, without any request; undefined otherwise. */
+export function closedEntry(
+  all: readonly ChainTarget[],
+  large: string,
+  states: (t: ChainTarget) => LargeState | undefined,
+  tries: LargeTries,
+  day: string,
+): RunEntry | undefined {
+  const target = all.find((t) => t.id === large && isLarge(t));
+  const idle = target ? idleAnswer(states(target), tries, day) : undefined;
+  if (!target || idle?.kind !== "spent") return undefined;
+  return {
+    name: target.name,
+    outcome: { status: "partial", products: [], urls: [] },
+    offers: 0,
+    regular: 0,
+    flyer: SPENT_FLYER[idle.why],
+  };
 }

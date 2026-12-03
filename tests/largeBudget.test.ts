@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { FetchFailure } from "../src/chains/types";
-import { afterLate, afterTransfer, endedBy, ledgerOver, readLargeTries, repeatable, verdict } from "../src/largeBudget";
+import {
+  closedToday,
+  afterLate,
+  afterTransfer,
+  endedBy,
+  ledgerOver,
+  readLargeTries,
+  repeatable,
+  verdict,
+} from "../src/largeBudget";
 
 const D = "2026-12-02";
 const F = "https://assets.leaflets.schwarz/leaflets/pdfs/a/x.pdf";
@@ -81,5 +90,19 @@ describe("ledgerOver", () => {
     expect(broken.read()).toEqual({});
     expect(() => broken.write({})).not.toThrow();
     expect(ledgerOver(undefined, "2026-12-02").read()).toEqual({});
+  });
+});
+
+describe("closedToday", () => {
+  it("is true for a body, a refusal and a body over the cap, not for a transfer without an answer or another day", () => {
+    for (const ended of ["body", "refused", "tooLarge"] as const)
+      expect(closedToday(afterTransfer({}, "f", D, ended), D)).toBe(true);
+    expect(closedToday(afterTransfer({}, "f", D, "none"), D)).toBe(false);
+    expect(closedToday(afterTransfer({}, "f", "2026-01-01", "refused"), D)).toBe(false);
+  });
+
+  it("is true after two transfers without a body (the day is spent, as verdict says), false after one", () => {
+    const once = afterTransfer({}, "f", D, "none");
+    expect(closedToday(afterTransfer(once, "f", D, "none"), D)).toBe(true);
   });
 });

@@ -76,9 +76,10 @@ function flyerIdOf(today: string): string {
 
 /**
  * The prices note of the Lidl store after a flyer of this week was read on an earlier day and not accepted (?lidl=gelesen): only the header with
- * `tried` and yesterday's attempt, so that the button "Read the flyer again" appears.
+ * `tried` and yesterday's attempt, so that the button "Read the flyer again" appears. With `refusedToday` (?lidl=heute) there is no flyer and
+ * today's attempt ended in a refusal: the day is closed.
  */
-export function lidlReadNote(lang: NoteLang, today: string): Record<string, string> {
+export function lidlReadNote(lang: NoteLang, today: string, refusedToday = false): Record<string, string> {
   const header = {
     chain: "lidl",
     format: "chain",
@@ -87,8 +88,9 @@ export function lidlReadNote(lang: NoteLang, today: string): Record<string, stri
     sources: [],
     misses: [],
     parser: "lidl@1",
-    tried: `${flyerIdOf(today)}@lidl@1`,
-    attempt: { day: addDays(today, -1), result: "changed" },
+    // ?lidl=heute: nothing was read, the answer today was a refusal, so the day is closed and the bar has no button.
+    ...(refusedToday ? {} : { tried: `${flyerIdOf(today)}@lidl@1` }),
+    attempt: refusedToday ? { day: today, result: "blocked" } : { day: addDays(today, -1), result: "changed" },
   };
   return {
     lidl: formatCatalog({ header: header as never, offers: [], regular: [] }, "Lidl", lang === "de" ? "de" : "en"),

@@ -6,8 +6,8 @@
 // tests/fetchPlan.test.ts and tests/fetchMerge.test.ts.
 
 import { chainsWithOldNotes } from "./chainNotes";
-import { chainTargets, searchesOfText, type ChainTarget } from "./chainUse";
-import { isLarge, largeStateOf, targetsForRun, type LargeState } from "./fetchLarge";
+import { chainTargets, searchesOfText } from "./chainUse";
+import { closedEntry, idleAnswer, isLarge, largeStatesOf, targetsForRun } from "./fetchLarge";
 import { autoChains, markTriedIn, triesFrom } from "./fetchAuto";
 import { DeviceChoices } from "./fetchDevice";
 import type { RegionConfirmations } from "./regionConfirmed";
@@ -27,7 +27,7 @@ import {
 } from "./fetchProgress";
 import type { RunEntry } from "./fetchStatus";
 import { skipped, type RunContext } from "./fetchRunContext";
-import { bodyToday, ledgerOver } from "./largeBudget";
+import { closedToday, ledgerOver } from "./largeBudget";
 import { largeSizeOf } from "./fetchLargeSize";
 import { commitChain, fetchChain, getOf, type StepDeps } from "./fetchChainStep";
 import type { PdfReader } from "./chains/types";
@@ -126,15 +126,9 @@ export class PriceFetcher implements PricesApi {
     return this.host.mobile === true;
   }
 
-  largeBody(): boolean {
+  largeClosed(): boolean {
     const today = todayIso((this.host.now ?? (() => new Date()))());
-    return bodyToday(ledgerOver(this.host.largeTries, today).read(), today);
-  }
-
-  /** How the big-download chains stand today (by the notes and the day's record), for choosing the chain of one run. */
-  private largeStates(texts: Record<string, string>, day: string): (t: ChainTarget) => LargeState | undefined {
-    const body = bodyToday(ledgerOver(this.host.largeTries, day).read(), day);
-    return (t) => (t.chain?.large ? largeStateOf(texts[t.id], t.chain, day, body, t.market) : undefined);
+    return closedToday(ledgerOver(this.host.largeTries, today).read(), today);
   }
 
   /**
@@ -159,12 +153,14 @@ export class PriceFetcher implements PricesApi {
       // A chain with a note per store of the beta waits for the switch: no request, no question about a download that the run would refuse.
       if (chainsWithOldNotes(old, texts).has(chainId)) return { kind: "migrate" };
       const all = chainTargets(storesText, headersOf(texts), day, false, this.searches(storesText));
-      const found = targetsForRun(all, chainId, this.largeStates(texts, day));
-      // A chain that is unknown or no big-download one has nothing to name; one whose flyer is current has nothing to ask for.
-      if (!all.some((t) => t.id === chainId && isLarge(t))) return { kind: "none" };
-      if (!found.length) return { kind: "current" };
+      const tries = ledgerOver(this.host.largeTries, day).read();
+      const states = largeStatesOf(texts, tries, day);
+      // A chain that is unknown or no big-download one has nothing to name; one whose flyer is current or closed for today has nothing to ask for (no request).
+      const target = all.find((t) => t.id === chainId && isLarge(t));
+      if (!target) return { kind: "none" };
+      if (!targetsForRun(all, chainId, states).length) return idleAnswer(states(target), tries, day);
       return await largeSizeOf(
-        found[0],
+        target,
         (chain) => getOf(this.deps, chain, gets).budget(OFFER_BUDGET_BYTES),
         ledgerOver(this.host.largeTries, day),
       );
@@ -311,6 +307,7 @@ export class PriceFetcher implements PricesApi {
         lists: new Map(),
         listGets: new Map(),
         pdf: this.host.pdf ?? readPdfText,
+        ...(request.flyer !== undefined ? { flyer: request.flyer } : {}),
       };
       for (const t of targets) {
         if (this.cancelled) entries.push(skipped(t.name, "cancelled"));
@@ -366,13 +363,16 @@ export class PriceFetcher implements PricesApi {
     ]);
     const migrate = chainsWithOldNotes(old, texts);
     // The chains of big downloads (Lidl) only on the user's own tap with the size shown (`request.large`), never in an automatic try.
-    let targets = targetsForRun(
-      chainTargets(storesText, headersOf(texts), day, request.force === true, this.searches(storesText)),
-      request.large,
-      request.large === undefined ? undefined : this.largeStates(texts, day),
-    );
-    // A tap that names a chain that is gone or current (the note changed since the button was drawn) runs nothing.
-    if (request.large !== undefined && !targets.length) return undefined;
+    const tries = ledgerOver(this.host.largeTries, day).read();
+    const all = chainTargets(storesText, headersOf(texts), day, request.force === true, this.searches(storesText));
+    const states = request.large === undefined ? undefined : largeStatesOf(texts, tries, day);
+    let targets = targetsForRun(all, request.large, states);
+    // A tap that names a chain that is gone, current or closed for today (the note or the day changed since the button was drawn) runs nothing and makes no request; a closed day says so.
+    if (request.large !== undefined && !targets.length) {
+      const entry = states && closedEntry(all, request.large, states, tries, day);
+      if (entry) this.set({ running: false, stores: [], entries: [entry] });
+      return undefined;
+    }
     const items = wantedOf(shopItemsFromList(shopping));
     const choices = keyChoices(parseProductChoices(storesText), keyerOf(storesText));
     // The reference target (ADR 0012 D9): Aldi Nord's regular prices for the items no chain of the plan prices, only when the setting is on and never in a run of the big download.

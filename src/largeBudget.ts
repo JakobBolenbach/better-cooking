@@ -67,9 +67,12 @@ export function verdict(tries: LargeTries, file: string, today: string): Verdict
 export const repeatable = (tries: LargeTries, today: string): boolean =>
   Object.keys(tries).some((f) => verdict(tries, f, today).ok && tries[f].transfers >= 1);
 
-/** Did a body of a file arrive today (the file is read; a flyer that gave nothing usable is read again tomorrow)? */
-export const bodyToday = (tries: LargeTries, today: string): boolean =>
-  Object.values(tries).some((t) => t.day === today && t.ended === "body");
+/**
+ * Is a file spent for today (`verdict` says no: a body arrived, the host refused, a body was over the cap, or two transfers ended without a body)? Such
+ * a file is not read again today whatever the note says; only a first transfer without any answer leaves the one repeat. One rule, kept in `verdict`.
+ */
+export const closedToday = (tries: LargeTries, today: string): boolean =>
+  Object.keys(tries).some((f) => !verdict(tries, f, today).ok);
 
 /** The record after one more transfer that ended like `ended`. */
 export const afterTransfer = (tries: LargeTries, file: string, today: string, ended: Ended): LargeTries => ({

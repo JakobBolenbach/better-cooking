@@ -79,7 +79,7 @@ export function barModel(
   storesText: string,
   catalogs: Record<string, string | undefined>,
   today: string,
-  bodyToday = true,
+  closedToday = true,
   searches: Readonly<Record<string, SearchState | undefined>> = {},
 ): BarModel {
   const targets = chainTargets(storesText, headersOf(catalogs), today, false, searches);
@@ -115,7 +115,7 @@ export function barModel(
         today: false,
       });
       big.names.push(t.name);
-      const state = largeStateOf(text, t.chain, today, bodyToday, t.market);
+      const state = largeStateOf(text, t.chain, today, closedToday, t.market);
       if (state === "due") {
         big.due = true;
         dueId ??= t.id;

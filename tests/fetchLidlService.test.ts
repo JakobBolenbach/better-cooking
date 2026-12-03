@@ -78,9 +78,9 @@ describe("Lidl's flyer in a run", () => {
     expect(summarizeRun(r.fetcher.state().entries!, "de")).toContain("Prospekt neu laden");
     await r.fetcher.run({ large: LIDL_ID });
     expect(r.downloads).toHaveLength(1);
-    // the skip of the second tap says so, in words that name the way out
+    // the day is closed by the body: the second tap makes no request and says so
     expect(summarizeRun(r.fetcher.state().entries!, "en")).toMatch(
-      /Lidl: this week's flyer was read before.*"Read the flyer again" loads it anew/,
+      /flyer file arrived today already.*not downloaded again today/,
     );
     expect(summarizeRun(r.fetcher.state().entries!, "en")).not.toMatch(/needs an update|not everything was read/);
     r.setNow(new Date(2026, 11, 3, 9, 30));
