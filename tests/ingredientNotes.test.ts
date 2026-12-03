@@ -85,6 +85,32 @@ describe("a clause that rejects a kind", () => {
     expect(meetsAny(main, "Margarine")).toBe(false);
     expect(meetsAny(main, "Butter gesalzen")).toBe(false);
   });
+  it("rejects without a verb too", () => {
+    expect(isRejection("keine TK")).toBe(false);
+    expect(isRejection("nicht gesalzen")).toBe(false);
+    expect(isRejection("ohne Haut")).toBe(false);
+    expect(isRejection("TK nicht verwenden")).toBe(true);
+    expect(isRejection("keine TK oder Dosenware")).toBe(true);
+    expect(isRejection("TK oder Dose nicht verwenden")).toBe(true);
+    expect(isRejection("Menge nicht angegeben")).toBe(false);
+  });
+  it("is never cut at 'oder' without a verb", () => {
+    const meetsAny = (line: string, title: string): boolean =>
+      buyNames(name(line)).some((n) => (scoreProduct(prepareItem(n), prepareProduct({ title })) ?? 0) > 0);
+    const a = "500 g Brokkoli, keine TK oder Dosenware";
+    expect(buyNames(name(a))).toEqual(["Brokkoli keine TK oder Dosenware"]);
+    expect(meetsAny(a, "Brokkoli TK")).toBe(false);
+    expect(meetsAny(a, "Brokkoli Dose")).toBe(false);
+    const b = "300 g Pilze (TK oder Dose nicht verwenden)";
+    expect(buyNames(name(b))).toEqual(["Pilze TK oder Dose nicht verwenden"]);
+    expect(meetsAny(b, "Pilze TK")).toBe(false);
+    expect(meetsAny(b, "Pilze Dose")).toBe(false);
+    expect(meetsAny(b, "Pilze")).toBe(false);
+  });
+  it("keeps 'nicht gesalzen' and 'ohne Haut' as kinds of the name", () => {
+    expect(buyNames(name("250 g Butter, nicht gesalzen"))).toEqual(["Butter nicht gesalzen"]);
+    expect(buyNames(name("2 Hähnchenbrust, ohne Haut"))).toEqual(["Hähnchenbrust ohne Haut"]);
+  });
   it("reads again as the same name from the list line", () => {
     const item = itemFromLine("1 Glas Spargel, weißer nicht nötig", "r");
     expect(item.name).toBe("Spargel, weißer nicht nötig");

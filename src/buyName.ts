@@ -113,7 +113,7 @@ export function buyNames(name: string, fromRecipe = true): string[] {
   // A name with a rejecting clause ("TK sind nicht geeignet") is never cut at "oder" and has no alternative: every part would have to carry the
   // rejection, and a side without it would search for the rejected kind. It is searched as written (its words are required), so no product meets it.
   if (hasRejection(name)) {
-    const whole = withoutAlternatives(name).replace(/,/g, " ").replace(/\s+/g, " ").trim();
+    const whole = withoutAlternatives(name).replace(/[,()]/g, " ").replace(/\s+/g, " ").trim();
     return fromRecipe && !/\p{L}/u.test(whole) ? [] : [whole];
   }
   // plainName drops temperature words ("kaltes oder lauwarmes Wasser" → "oder Wasser"): a separator left at an edge goes with them.

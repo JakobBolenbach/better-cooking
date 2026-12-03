@@ -159,14 +159,17 @@ const AMOUNT_WORDS = wordSet([
 ]);
 
 /**
- * A clause that rejects a kind of the product ("TK sind nicht geeignet"): it names a kind (`carriesKind`) and has no source or amount
- * word. Every other clause with a negation or "zu" is a note ("Menge nicht angegeben", "laut Quelle zu salzig") and drops.
+ * A clause that rejects a kind of the product ("TK sind nicht geeignet", "keine TK oder Dosenware"): it names a kind (`carriesKind`) and has no
+ * source or amount word; a verb is not needed. A negated kind alone without "oder" ("nicht gesalzen", "ohne Haut") stays a kind. Every other clause with a negation or "zu" is a note ("Menge nicht angegeben", "laut Quelle zu salzig") and drops.
  */
 export function isRejection(clause: string): boolean {
   const ws = wordsOf(clause);
   if (ORIGINAL_NOTE.test(clause) || ws.some((w) => SOURCE_WORDS.has(w) || AMOUNT_WORDS.has(w))) return false;
-  return isNoteClause(clause) && rejects(clause) && carriesKind(clause);
+  return rejects(clause) && carriesKind(clause) && !(!OR_WORD.test(clause) && ws.every(negationOrKind));
 }
+const OR_WORD = /(?:^|\s)(?:oder|or)(?:\s|$)/iu;
+/** A negation word or a kind word: with nothing else a clause is a negated kind ("nicht gesalzen", "ohne Haut"), no rejection. */
+const negationOrKind = (w: string): boolean => REJECTION_WORDS.has(w) || inSetOrDeclined(KIND_PART, w);
 
 /** Has the name (brackets, comma and semicolon parts) a rejecting clause? Such a name stays as written (`plainName`). */
 export const hasRejection = (name: string): boolean => name.split(/[()]|\s*[;,](?!\d)\s*/).some(isRejection);
