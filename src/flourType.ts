@@ -1,22 +1,37 @@
-// The one reader of flour Types ("Type 405", "Typ 1050", "T550", "Tipo 00", "Weizenmehl 1050", "Mehl (405)"). The identity layer
-// (src/ingredientKey.ts) and the product matcher (src/productMatch.ts) both use it, so they agree on what names a Type.
+// The one reader of flour Types ("Type 405", "Typ-550", "T550", "Tipo 00", "Weizenmehl Bio 1050", "1050er", "Mehl (405)"). The
+// identity layer (src/ingredientKey.ts), the product matcher (src/productMatch.ts) and the head word of a line (src/cooking.ts,
+// src/ingredientTail.ts) all build on the patterns here, so they agree on what names a Type.
 
 /** Flour types: other numbers are amounts. "00" is the Italian grade. */
 export const TYPES = "405|550|630|812|997|1050|1150|1370|1600|1700|1800|00";
+/** Standing alone (no Type word in front), "00" is no Type: it is too often just digits. */
+const BARE_TYPES = "405|550|630|812|997|1050|1150|1370|1600|1700|1800";
 
-/** The words that write the Type in front of its number. */
-export const TYPE_WORDS = "type|typ|tipo|t";
-
+/** Units that make a number an amount ("Mehl 1800 g"). */
 const UNIT = "(?:g|kg|gramm|ml|l)";
-/** "Type 45" (any 2 to 4 digits behind the full word), "T405" (a known Type behind the letter). */
-const PREFIXED = `\\b(?:(?:type|typ|tipo)\\s*(\\d{2,4})|t\\s*(${TYPES}))\\b`;
-/** "Weizenmehl 1050", "Mehl (405)": a known Type right behind a flour word, unless a unit follows ("Mehl 1800 g"). */
-const AFTER_FLOUR = `(?:mehl|flour)\\s*\\(?\\s*(${TYPES})\\b(?!\\s*${UNIT}\\b)`;
+
+/** A Type written with its word: "Type 45" (2 to 4 digits), "Tipo 0" (1 to 4 digits), "T405" (a known Type behind the letter); "-", ":" and blanks may sit between. */
+export const PREFIXED = `\\b(?:(?:type|typ)[\\s:-]*\\d{2,4}|tipo[\\s:-]*\\d{1,4}|t[\\s:-]*(?:${TYPES}))(?:er)?(?!\\d)`;
+/** A known Type standing alone ("Weizenmehl Bio 1050", "1050er"), not part of a bigger number, a product ("2 x 405 g") or an amount ("1800 g"). */
+const BARE = `(?<![\\p{L}\\p{N}.,])(?<!\\bx\\s*)(?:${BARE_TYPES})(?:er)?(?![\\d%]|[.,]\\d)(?!\\s*${UNIT}\\b)`;
+
+const FLOUR = /mehl|flour/iu;
+const DIGITS = /(\d+)\D*$/u;
+
+/** The text with every Type notation written as one word "type405" (a bare number only in a text that names flour). */
+export function normalizeTypes(text: string): string {
+  const read = (m: string) => `type${DIGITS.exec(m)?.[1] ?? m}`;
+  const out = text.replace(new RegExp(PREFIXED, "giu"), read);
+  return FLOUR.test(out) ? out.replace(new RegExp(BARE, "giu"), read) : out;
+}
 
 /** The flour Types a text names, as "t405". Empty: the text names no Type in any of these notations. */
 export function flourTypes(text: string): string[] {
-  const out: string[] = [];
-  for (const m of text.matchAll(new RegExp(PREFIXED, "giu"))) out.push(`t${m[1] ?? m[2]}`);
-  for (const m of text.matchAll(new RegExp(AFTER_FLOUR, "giu"))) out.push(`t${m[1]}`);
-  return out;
+  return [...normalizeTypes(text).matchAll(/\btype(\d+)/gu)].map((m) => `t${m[1]}`);
 }
+
+/** Does the text write a Type with its word ("Type 405", "T550", "Tipo 00")? */
+export const namesPrefixedType = (text: string): boolean => new RegExp(PREFIXED, "iu").test(text);
+
+/** Is the word one of the known Type numbers? */
+export const isTypeNumber = (w: string): boolean => new RegExp(`^(?:${TYPES})$`, "u").test(w);
