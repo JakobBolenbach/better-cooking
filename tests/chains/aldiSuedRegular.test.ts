@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { forgetSitemaps } from "../../src/chains/aldiRegularRun";
 import {
   fetchAldiSuedRegular,
   parseProductPage,
@@ -226,6 +227,7 @@ describe("fetchAldiSuedRegular", () => {
     );
     expect(lost.status).toBe("changed");
     expect(lost.note).toMatch(/Aldi Süd: .*schema\.org Offer/);
+    forgetSitemaps();
     const refused = await fetchAldiSuedRegular(
       [item("Butter")],
       get({ [SITEMAP_PATH]: new FetchFailure("blocked", "403") }).get,

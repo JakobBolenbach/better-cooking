@@ -1,6 +1,6 @@
 // The run of the regular prices of an Aldi site (issue #367, ADR 0012): the one engine behind Aldi Nord (aldiNordRegular.ts) and Aldi Süd
 // (aldiSuedRegular.ts). A `Site` says where the products sitemap is, which paths are product pages, and how a page and a sitemap are read;
-// the run is the same for both: stored product pages first (`WantedItem.pages`), then the sitemap (read at most once per run, only when an
+// the run is the same for both: stored product pages first (`WantedItem.pages`), then the sitemap (read at most once per run and, kept in memory, once a day per host, only when an
 // item needs it) matched against the items (productMatch), at most `PAGES_PER_ITEM` pages per item. A page that fits the item but shows an
 // offer price gives no row and no miss. Pages that load but cannot be read (at least UNREADABLE_LIMIT of them, none parsed at all) mean the
 // layout changed (`changed`). A stored page that is gone (404, 410) or answers 200 without any product record does not count: the search
@@ -10,7 +10,8 @@
 // otherwise the parser may have drifted and the row stays, and an item whose pages parsed but did not fit gets no miss while no page of the
 // run fit any item. A stored page without a product record is dropped only when at least one page of the run was read (else the layout may
 // have changed: row stays). An item that loaded a page but could parse nothing gets no miss while no page of the run was read. Never a
-// page that gave a row or fit some item. Pure apart from the injected `get`. Tests: tests/chains/aldiNordRegular*.test.ts,
+// page that gave a row or fit some item. A record without a price (`noPrice`) is like an offer price: no row, no miss, no sign of a changed layout.
+// A `Site` with `stopAtHit` (Aldi Süd) reads an item's pages one by one up to the first that fits and reports its offer/no-price items as `later`. Pure apart from the injected `get`. Tests: tests/chains/aldiNordRegular*.test.ts,
 // tests/chains/aldiSuedRegular*.test.ts.
 
 import { failedOutcome } from "../fetchStatus";
@@ -37,10 +38,11 @@ export interface PageProduct {
 
 /**
  * What a product page gives: the product with its regular price, or `onOffer` (its price today is an offer price, so no regular price;
- * the title and brand are still read so that the page can be checked against the item), or null when nothing was read.
+ * the title and brand are still read so that the page can be checked against the item; `noPrice`: the product record is complete but states no
+ * price today, a variant that is not sold: no row, no miss, and never a sign of a changed layout), or null when nothing was read.
  */
 export type PageRead =
-  { onOffer: false; product: PageProduct } | { onOffer: true; title: string; brand?: string } | null;
+  { onOffer: false; product: PageProduct } | { onOffer: true; title: string; brand?: string; noPrice?: true } | null;
 
 /** Where and how one Aldi site is read. */
 export interface Site {
@@ -58,6 +60,13 @@ export interface Site {
   parsePage(html: string, today: string): PageRead;
   /** Does the page carry a product record at all? A page that does but gave no price is unreadable, not gone. */
   hasData(html: string): boolean;
+  /** Product pages tried per item (default `PAGES_PER_ITEM`). */
+  pagesPerItem?: number;
+  /**
+   * The pages of an item are read one after the other and the item ends at the first one that fits it (a regular price or an offer price): a page
+   * is large (Aldi Süd, 0.85 MB), so the rest is not read. An item that ended on an offer price or no price is also reported as `later`.
+   */
+  stopAtHit?: boolean;
 }
 
 /** Does the page's product pass `productMatch` for the item? `withUnit` adds the item's shelf (the search does); stored pages are judged without it (types.ts). */
@@ -99,6 +108,9 @@ export interface Run {
   blind: Set<string>;
   catalog?: CatalogEntry<SitemapProduct>[];
   onOffer: number;
+  noPrice: number;
+  /** Item keys that ended on an offer price or no price (stopAtHit only). */
+  later: Set<string>;
   parsed: number;
   unreadable: number;
 }
@@ -119,6 +131,8 @@ const newRun = (site: Site, get: Get, today: string): Run => ({
   loaded: new Set(),
   blind: new Set(),
   onOffer: 0,
+  noPrice: 0,
+  later: new Set(),
   parsed: 0,
   unreadable: 0,
 });
@@ -160,7 +174,12 @@ async function tryPages(run: Run, item: WantedItem, list: string[], stored = fal
     got = true;
     if (!r.onOffer && !run.products.some((p) => p.id === r.product.id))
       run.products.push({ ...r.product, kind: "regular", page });
-    else if (r.onOffer) run.onOffer++;
+    else if (r.onOffer) {
+      if (r.noPrice) run.noPrice++;
+      else run.onOffer++;
+      if (run.site.stopAtHit) run.later.add(item.key);
+    }
+    if (run.site.stopAtHit) break;
   }
   return got;
 }
@@ -191,12 +210,26 @@ function finalMisses(run: Run): string[] {
   return run.misses.filter((k) => !drift.has(k) && !blind.has(k));
 }
 
+/**
+ * The parsed sitemaps of this session, per host and day (in memory only, never in a note): the sitemap is asked for at most once a day, however
+ * often the user taps. Only a sitemap that gave addresses is kept.
+ */
+const SITEMAPS = new Map<string, { day: string; catalog: CatalogEntry<SitemapProduct>[] }>();
+
+/** Forgets the sitemaps of this session (the plugin starts again; tests). */
+export const forgetSitemaps = (): void => SITEMAPS.clear();
+
 async function loadSitemap(run: Run): Promise<CatalogEntry<SitemapProduct>[] | null> {
+  const known = SITEMAPS.get(run.site.origin);
+  if (known && known.day === run.today) return known.catalog;
   const url = `${run.site.origin}${run.site.sitemapPath}`;
   run.urls.push(url);
   const res = await run.get(url);
   const entries = res.status === 200 ? run.site.parseSitemap(res.text) : [];
-  return entries.length ? prepareCatalog(entries) : null;
+  if (!entries.length) return null;
+  const catalog = prepareCatalog(entries);
+  SITEMAPS.set(run.site.origin, { day: run.today, catalog });
+  return catalog;
 }
 
 const changedOutcome = (run: Run, note: string): ChainOutcome => ({
@@ -216,7 +249,8 @@ function failureOutcome(run: Run, e: unknown): ChainOutcome {
     return changedOutcome(run, `${run.site.name}: the products sitemap is over the size cap.`);
   const failed = failedOutcome(e, urls);
   const gone = goneList(run, false);
-  if (failed.status === "partial") return { ...failed, products, misses, ...(gone ? { gone } : {}) };
+  const later = run.later.size ? { later: [...run.later] } : {};
+  if (failed.status === "partial") return { ...failed, products, misses, ...later, ...(gone ? { gone } : {}) };
   // A timeout, no connection or an oversized answer on one product page keeps what was read (the sitemap and refusals do not).
   const onProductPage =
     e instanceof FetchFailure && urls[urls.length - 1] !== `${run.site.origin}${run.site.sitemapPath}`;
@@ -227,6 +261,7 @@ function failureOutcome(run: Run, e: unknown): ChainOutcome {
       products,
       urls,
       misses,
+      ...later,
       ...(gone ? { gone } : {}),
       note: `${run.site.name}: ${failed.note ?? "a page failed"} The rest was kept.`,
     };
@@ -238,19 +273,34 @@ function finishOutcome(run: Run): ChainOutcome {
   if (!run.parsed && run.unreadable >= UNREADABLE_LIMIT)
     return changedOutcome(run, `${run.site.name}: the product pages have no product data (${run.site.dataName}).`);
   const gone = goneList(run, true);
-  const note = run.onOffer
-    ? `${run.site.name}: ${run.onOffer} product page(s) show an offer price today, so no regular price was taken.`
-    : undefined;
+  const notes = [
+    run.onOffer
+      ? `${run.site.name}: ${run.onOffer} product page(s) show an offer price today, so no regular price was taken.`
+      : "",
+    run.noPrice
+      ? `${run.site.name}: ${run.noPrice} product page(s) state no price today, so no regular price was taken.`
+      : "",
+  ].filter(Boolean);
   const { products, urls } = run;
   const misses = finalMisses(run);
-  return { status: "ok", products, urls, misses, ...(gone ? { gone } : {}), ...(note ? { note } : {}) };
+  const later = run.later.size ? [...run.later] : undefined;
+  return {
+    status: "ok",
+    products,
+    urls,
+    misses,
+    ...(later ? { later } : {}),
+    ...(gone ? { gone } : {}),
+    ...(notes.length ? { note: notes.join(" ") } : {}),
+  };
 }
 
 /** Does one item: its stored pages first, then the sitemap search. Returns an outcome only when the run ends. */
 async function doItem(run: Run, item: WantedItem): Promise<ChainOutcome | undefined> {
+  const pages = run.site.pagesPerItem ?? PAGES_PER_ITEM;
   const stored = [...new Set((item.pages ?? []).map((p) => run.site.productPath(p)))]
     .filter((s): s is string => s !== undefined)
-    .slice(0, PAGES_PER_ITEM);
+    .slice(0, pages);
   if (stored.length && (await tryPages(run, item, stored, true))) return undefined;
   if (!run.catalog) {
     const c = await loadSitemap(run);
@@ -259,10 +309,10 @@ async function doItem(run: Run, item: WantedItem): Promise<ChainOutcome | undefi
   }
   // The buy name first, an alternative only when the pages of the one before gave no price.
   for (const name of [item.name, ...(item.alt ?? [])]) {
-    const list = matchPrepared(name, run.catalog, PAGES_PER_ITEM, { unit: item.container ?? item.unit })
+    const list = matchPrepared(name, run.catalog, pages, { unit: item.container ?? item.unit })
       .map((c) => c.product.page)
       .filter((page) => !stored.includes(page))
-      .slice(0, PAGES_PER_ITEM);
+      .slice(0, pages);
     if (await tryPages(run, item, list)) return undefined;
   }
   run.misses.push(item.key);

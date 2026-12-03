@@ -5,16 +5,24 @@
 import { readAutoSwitch } from "./fetchAuto";
 import type { LocalStore } from "./localStore";
 
+/**
+ * The version of the first-run notice: the day its list of hosts last grew (www.aldi-sued.de, 03.12.2026). A device that confirmed an older
+ * notice is asked again before the next fetch, and no automatic fetch runs until it confirmed: the host was not in the notice it saw.
+ */
+export const NOTICE_VERSION = "2026-12-03";
+
 export class DeviceChoices {
   constructor(
     private confirmation: LocalStore,
     private autoSwitch?: LocalStore,
     private reference?: LocalStore,
+    private version?: LocalStore,
   ) {}
 
+  /** The notice was confirmed, in its current version (without a store for the version, the confirmation alone counts). */
   confirmed(): boolean {
     try {
-      return this.confirmation.load() === true;
+      return this.confirmation.load() === true && (!this.version || this.version.load() === NOTICE_VERSION);
     } catch {
       return false;
     }
@@ -23,6 +31,11 @@ export class DeviceChoices {
   confirm(auto = false, reference = false): void {
     try {
       this.confirmation.save(true);
+    } catch {
+      /* the notice is shown again next time */
+    }
+    try {
+      this.version?.save(NOTICE_VERSION);
     } catch {
       /* the notice is shown again next time */
     }

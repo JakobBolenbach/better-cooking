@@ -1,9 +1,9 @@
 // Aldi Süd, regular prices on demand (issue #367, ADR 0012 addendum of 03.12.2026): the products sitemap of www.aldi-sued.de lists every
-// product page as /produkt/<slug>-<id>. The slugs are matched against the list items (productMatch), and for at most three candidates per
-// item the product page is read (the run is aldiRegularRun.ts, as for Aldi Nord). A page gives a regular price only when four things agree:
+// product page as /produkt/<slug>-<id>. The slugs are matched against the list items (productMatch), and for at most two candidates per
+// item, and only up to the first that fits, the product page is read (the run is aldiRegularRun.ts, as for Aldi Nord). A page gives a regular price only when four things agree:
 // the schema.org Offer of the page (name, brand, price in EUR, the product's own address), the price the page shows in its price block,
 // no sign of a reduction (a struck-through earlier price, a "Spare ..." tag, a discounted price) and a category that is not an offer
-// category ("Wochenangebote"); a page that shows an offer gives no row and no miss. The pack ("200 g"), the unit price ("21,45 €/1 kg") and
+// category ("Wochenangebote"); a page that shows an offer, or a complete record without any price (a variant that is not sold), gives no row and no miss. The pack ("200 g"), the unit price ("21,45 €/1 kg") and
 // the deposit come from the same price block. Only paths of the pattern /produkt/<slug>-<id> on www.aldi-sued.de are built; images and
 // descriptions are dropped. The retailer's pages are about 850 kB each and the sitemap about 840 kB (5800 addresses, measured 03.12.2026).
 // Tests: tests/chains/aldiSuedRegular.test.ts.
@@ -57,14 +57,17 @@ const euros = (s: string | undefined): number | undefined => {
 };
 
 /** The ld+json Product with an Offer, and the product's article number from the Offer's own address. */
-function ldOffer(html: string): { ld: Record<string, unknown>; id: string; price: number } | undefined {
+function ldOffer(html: string): { ld: Record<string, unknown>; id: string; price?: number } | undefined {
   const ld = ldProduct(html);
   const offers = asRecord(Array.isArray(ld?.offers) ? ld.offers[0] : ld?.offers);
   const id = new RegExp(`^${WWW_ORIGIN}/produkt/[a-z0-9-]{1,140}?-(\\d{12,20})$`).exec(String(offers?.url))?.[1];
-  const raw = typeof offers?.price === "string" ? /^\d{1,4}(?:\.\d{1,2})?$/.exec(offers.price)?.[0] : undefined;
+  if (!ld || offers?.priceCurrency !== "EUR" || !id) return undefined;
+  // An empty or missing price is a record without a price (a variant that is not sold); a price that is there must read as one.
+  const given = offers.price;
+  if (given === undefined || given === null || (typeof given === "string" && given.trim() === "")) return { ld, id };
+  const raw = typeof given === "string" ? /^\d{1,4}(?:\.\d{1,2})?$/.exec(given)?.[0] : undefined;
   const price = raw ? plausiblePrice(Number(raw)) : undefined;
-  if (!ld || offers?.priceCurrency !== "EUR" || !id || price === undefined) return undefined;
-  return { ld, id, price };
+  return price === undefined ? undefined : { ld, id, price };
 }
 
 /** Does the page carry a product with an Offer at all? A page that does but gave no price is unreadable, not gone. */
@@ -129,6 +132,8 @@ export function parseProductPage(html: string): PageRead {
   if (block === undefined) return null;
   if (REDUCED.test(block) || crumbs(html).some((c) => OFFER_CATEGORY.test(c))) return { onOffer: true, ...who };
   const page = shown(html, block);
+  // A record without a price whose price block shows none either: no price today (two readings agree); a price shown beside it is not trusted.
+  if (o.price === undefined) return page.price === undefined ? { onOffer: true, noPrice: true, ...who } : null;
   // The page must show the price it states: two readings of one number, or no row.
   if (page.price === undefined || page.price !== o.price) return null;
   return {
@@ -154,8 +159,10 @@ const SITE: Site = {
   productPath,
   parsePage: parseProductPage,
   hasData: hasProductData,
+  pagesPerItem: 2,
+  stopAtHit: true,
 };
 
-/** Regular prices for the wanted items; at most three product pages per item, the sitemap once and only when needed (aldiRegularRun.ts). */
+/** Regular prices for the wanted items; at most two product pages per item and the first that fits ends it, the sitemap once a day and only when needed (aldiRegularRun.ts). */
 export const fetchAldiSuedRegular = (wanted: WantedItem[], get: Get, today: string): Promise<ChainOutcome> =>
   fetchRegularPrices(SITE, wanted, get, today);

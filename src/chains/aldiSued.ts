@@ -241,6 +241,7 @@ export const aldiSued: ChainSource = {
   name: "Aldi Süd",
   parser: "aldi-sued@1",
   hosts: [HOST, WWW_HOST],
+  regularApart: true,
   needsMarket: false,
   fetchOffers: (_market, get, today) => fetchAldiSuedOffers(get, today),
   fetchRegular: (_market, wanted, get, today) => fetchAldiSuedRegular(wanted, get, today),
