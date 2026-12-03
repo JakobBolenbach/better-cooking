@@ -19,7 +19,7 @@ export type LargeState = "due" | "current" | "again" | "today";
 /**
  * The state of a chain's flyer for the representative market (its offer region). The week of the flyer the note tried (same parser) is read from its slug, and today must lie inside it (the Sunday that
  * follows a flyer's week does not extend it: no new flyer is listed then, a download would find none). A flyer that was read and gave nothing usable is
- * `today` only when today's record of this device closes the file (`closedToday`: a body arrived, the host refused, a body was over the cap: nothing more is asked today); after a transfer without any answer the one repeat that
+ * `today` only when today's record of this device closes the file (`closedToday`: the day is spent for the file: a body, a refusal, a body over the cap or two transfers without an answer); after a transfer without any answer the one repeat that
  * is allowed is `again`.
  */
 export function largeStateOf(

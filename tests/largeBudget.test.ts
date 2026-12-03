@@ -100,4 +100,9 @@ describe("closedToday", () => {
     expect(closedToday(afterTransfer({}, "f", D, "none"), D)).toBe(false);
     expect(closedToday(afterTransfer({}, "f", "2026-01-01", "refused"), D)).toBe(false);
   });
+
+  it("is true after two transfers without a body (the day is spent, as verdict says), false after one", () => {
+    const once = afterTransfer({}, "f", D, "none");
+    expect(closedToday(afterTransfer(once, "f", D, "none"), D)).toBe(true);
+  });
 });
