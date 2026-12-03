@@ -208,4 +208,6 @@ export const MATCH_SORTS: [string, string[]][] = [
       "thai",
     ],
   ],
+  // "Rosenpaprika" is the ground spice; its aisle word (spices) keeps it from the fresh "Paprika".
+  ["Paprika", ["rosen"]],
 ];

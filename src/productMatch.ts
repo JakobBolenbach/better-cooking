@@ -232,8 +232,9 @@ const equal = (item: string, word: string): boolean => word === item;
 function prefixAllowed(item: string, prefix: string): boolean {
   if (item.length < 4) return SHORT.some((s) => s.head === item && s.firsts.some((f) => prefix.startsWith(f)));
   // An item with a list of sorts takes only those, the whole prefix must be one of them ("Weizenvollkorn" is none).
-  const sorts = SORT_HEADS.find((s) => s.head === item);
-  if (sorts) return sorts.firsts.includes(prefix);
+  // The lists of cook-from-home and of the matcher for one head add up ("Paprika": spitz, gemüse and rosen).
+  const sorts = SORT_HEADS.filter((s) => s.head === item);
+  if (sorts.length) return sorts.some((s) => s.firsts.includes(prefix));
   // "Knoblauch" is no "Lauch" although its kind stem is the whole word; "Lauchzwiebeln", "Süßkartoffeln", "Puderzucker" name another thing.
   const whole = prefix + item;
   return !DIFFERENT.some((x) => whole.startsWith(x)) && !STEMS.some((x) => whole.startsWith(x));

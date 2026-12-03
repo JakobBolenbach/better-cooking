@@ -119,7 +119,14 @@ describe("a split spice is not another thing", () => {
     ["Nelkenpulver", "Gewürznelken gemahlen 30 g"],
     ["Zimtpulver", "Ceylonzimt gemahlen 40 g"],
     ["Zimtpulver", "Cassiazimt 40 g"],
+    ["Paprikapulver", "Rosenpaprika 50 g"],
+    ["Paprikapulver", "Rosenpaprika edelsüß 50 g"],
   ])("%s meets the true variety %s", (item, title) => expect(hit(item, title)).toBe(true));
+
+  it("keeps fresh Paprika from the Rosenpaprika spice", () => {
+    expect(hit("Paprika", "Rosenpaprika 50 g")).toBe(false);
+    expect(hit("Paprika rot", "Rosenpaprika 50 g")).toBe(false);
+  });
 
   it("keeps the plain item from a foreign spice", () => {
     expect(hit("Kümmel", "Kreuzkümmel gemahlen 30 g")).toBe(false);
