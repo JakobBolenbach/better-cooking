@@ -6,6 +6,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ### Fixed
 
+- **Shopping: flour with a Type and fat levels with a decimal comma find their product (#354).** "Weizenmehl Type 550" now meets a plain "Weizenmehl" (a title without a Type leaves it open, a different Type still rejects; Types with 2 to 4 digits are read), and "Joghurt (3,5%)" keeps its comma, so the percent is compared instead of being lost. A percent stays mandatory.
 - **Map tiles no longer log a Content-Security-Policy violation, and Obsidian's start-up snapshot can show them (#238).** The tiles were `blob:` pictures; Obsidian copies the visible page into a start-up snapshot with the policy `img-src app: data:`, which blocks them. They are now `data:` pictures of at most 256 KB each. The e2e run fails on such a violation and on a map without a real tile.
 - **Shopping: "Walnusskerne ersatzweise Haselnusskerne" without a comma (#238).** "ersatzweise", "alternativ" and "wahlweise" in the middle of a line start the alternative as they do after a comma: Walnusskerne are bought, Haselnusskerne are the alternative.
 - **The map fits its view again when its size changes (#238).** Rotating the phone or opening a split pane refits the first view as long as you have not moved or zoomed the map.

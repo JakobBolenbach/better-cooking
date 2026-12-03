@@ -111,7 +111,14 @@ export function buyNames(name: string, fromRecipe = true): string[] {
   const out: string[] = [];
   let sawText = false;
   for (const raw of written) {
-    const text = withoutOptional(withoutContainer(raw.replace(/,/g, " ").replace(/\s+/g, " ").trim()));
+    const text = withoutOptional(
+      withoutContainer(
+        raw
+          .replace(/(\d),(?=\d)|,/g, (m, d?: string) => (d ? m : " "))
+          .replace(/\s+/g, " ")
+          .trim(),
+      ),
+    );
     // Water is never bought: "Wasser oder Brühe" buys the stock, whichever side the water is on.
     if (/\p{L}/u.test(text)) sawText = true;
     if (/\p{L}/u.test(text) && !out.includes(text) && !isWater(text)) out.push(text);

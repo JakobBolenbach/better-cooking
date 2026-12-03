@@ -93,7 +93,7 @@ const KINDS = new Set(KIND_WORDS.map((w) => tail(ingredientKey(w) || normalize(w
 /** A kind word as a product writes it ("rote", "Roter", "Weißes": the key form or with the ending of a declined adjective). */
 const isKind = (key: string): boolean => KINDS.has(key) || (/(er|es|em)$/.test(key) && KINDS.has(key.slice(0, -2)));
 
-const NUMBERS = /(?:type|typ)\s*(\d{3,4})|(\d+(?:[.,]\d+)?)\s*%/giu;
+const NUMBERS = /(?:type|typ)\s*(\d{2,4})|(\d+(?:[.,]\d+)?)\s*%/giu;
 /** Type and percent numbers of a text ("Type 405" t405, "3,5 %" p3.5), the ones a title must repeat. */
 function numbersOf(text: string): string[] {
   return [...text.matchAll(NUMBERS)].map((m) => (m[1] ? `t${m[1]}` : `p${m[2].replace(",", ".")}`));

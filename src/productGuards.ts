@@ -53,7 +53,7 @@ const namesNonFood = (words: readonly string[]): boolean =>
 const itemHas = (item: PreparedItem, part: string, how: "start" | "end"): boolean =>
   item.words.some((w) => (how === "start" ? w.startsWith(part) : w.endsWith(part)));
 
-/** Does a guard reject the product: a processed form the item does not have, or numbers the title lacks (for any word of the title). */
+/** Does a guard reject the product: a processed form the item does not have, or a percent the title lacks / a Type it contradicts. */
 export function rejected(item: PreparedItem, p: PreparedProduct): boolean {
   if (p.nonFood && !namesNonFood(item.words)) return true;
   for (const { key } of p.words) {
@@ -63,8 +63,12 @@ export function rejected(item: PreparedItem, p: PreparedProduct): boolean {
     if (PROCESSED.has(key) && !exempt) return true;
     if (DRINK_ONLY.has(key) && item.aisle === "drinks" && !exempt) return true;
   }
-  return !item.numbers.every((n) => p.numbers.includes(n));
+  return !item.numbers.every((n) => numberFits(n, p.numbers));
 }
+
+/** A percent of the item must be in the title; a flour Type is only contradicted: a title without any Type ("Weizenmehl") leaves it open. */
+const numberFits = (n: string, title: readonly string[]): boolean =>
+  title.includes(n) || (n.startsWith("t") && !title.some((x) => x.startsWith("t")));
 
 /**
  * Does the beginning of a word that met the item change the product ("Röstzwiebeln", "Hafermilch"): only the words in `used` count, so
