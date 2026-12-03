@@ -47,22 +47,29 @@ export function useSourcesNote(
   const { prices } = k;
   const sources = pageSources(inPlan, empty, input, reference, k.today);
   const hint = sources?.hint;
-  // Worked out only where the hint needs it: the bar's model parses every note.
+  // What the bar shows: worked out only where a line needs it (the hint's step, a note that "Fetch prices" or the flyer button would write); it parses every note.
+  const needsBar =
+    !!prices &&
+    (hint === "notFetched" ||
+      hint === "paused" ||
+      !!sources?.chains.some((c) => (c.noNote || c.damaged) && (c.fetch === "ready" || c.fetch === "large")));
+  const bar = useMemo(
+    () => (needsBar ? barModel(k.stores, k.catalogs ?? {}, k.today, true, prices?.searches?.(k.stores)) : undefined),
+    [needsBar, prices, k.stores, k.catalogs, k.today],
+  );
   const step = useMemo(
     () =>
       hint === "notFetched" || hint === "paused"
-        ? refStep(
-            !!prices && barModel(k.stores, k.catalogs ?? {}, k.today, true, prices.searches?.(k.stores)).fetchable > 0,
-            prices?.referenceAsk?.(k.stores, k.catalogs) === true,
-          )
+        ? refStep((bar?.fetchable ?? 0) > 0, prices?.referenceAsk?.(k.stores, k.catalogs) === true)
         : undefined,
-    [hint, prices, k.stores, k.catalogs, k.today, answered],
+    [hint, bar, prices, k.stores, k.catalogs, answered],
   );
   const note = sources && (
     <SourcesNote
       sources={sources}
       step={step}
-      canFetch={!!prices}
+      canFetch={!!prices && (bar?.fetchable ?? 0) > 0}
+      canLarge={bar?.large?.due === true}
       onSettings={k.onSettings}
       onAllow={prices?.referenceDeclined ? () => setBackAsk((n) => n + 1) : undefined}
     />

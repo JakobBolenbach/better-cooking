@@ -95,6 +95,7 @@ export const shopPlanEn: Record<keyof typeof shopPlanDe, string> = {
   shopPlanSrcNoNote: "no prices note yet",
   shopPlanSrcCreates: "“Fetch prices” creates it",
   shopPlanSrcForeign: "the path of the prices note holds another text, nothing is written there",
+  shopPlanSrcLargeButton: "“{button}” fetches the prices",
   shopPlanSrcNotTarget: "not asked, state of the note",
   shopPlanSrcDamaged: "prices note damaged",
   shopPlanSrcRewrites: "“Fetch prices” rewrites it",

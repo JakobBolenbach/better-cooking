@@ -181,6 +181,20 @@ describe('planSources: whether "Fetch prices" can ask the chain', () => {
     expect(of(i, "penny")?.fetch).toBe("blocked");
   });
 
+  it('a chain with one big download is its own state: "Fetch prices" never asks it, with a market or without', () => {
+    const withMarket = planInput(
+      LIST,
+      `${stores("Penny")}\n## Lidl Muster\n- Chain: lidl\n- Market: DE90001 · Lidl, Beispielstr. 20, 12345 Musterstadt\n`,
+      {
+        catalogs: {},
+        today: TODAY,
+      },
+    );
+    expect(of(withMarket, "lidl")).toMatchObject({ fetch: "large", noNote: true });
+    // no market: the run skips it for that reason, whatever button there is
+    expect(of(input(["Lidl"], {}), "lidl")?.fetch).toBe("blocked");
+  });
+
   it("a candidate by rule 3 that needs a market is no fetch target: its note is read as it stands", () => {
     const globus = note("globus", "Globus", { regular: [row("Vollmilch")] });
     const i = planInput(LIST, stores("Penny"), {

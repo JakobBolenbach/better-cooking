@@ -98,6 +98,19 @@ describe("the summary of what was searched", () => {
     expect(missing()).not.toContain("no source");
   });
 
+  it("a chain with one big download names its own button, never “Fetch prices”", () => {
+    const lidl = { id: "lidl", name: "Lidl", earlier: false, fetch: "large", regular: "none" } as const;
+    expect(chainWhat({ ...lidl, noNote: true }, true, true)).toBe(
+      "no prices note yet, “Fetch the Lidl flyer” fetches the prices",
+    );
+    expect(chainWhat({ ...lidl, damaged: true }, true, true)).toBe(
+      "prices note damaged, “Fetch the Lidl flyer” fetches the prices",
+    );
+    // the button is not on the page: no promise
+    expect(chainWhat({ ...lidl, noNote: true }, true, false)).toBe("no prices note yet");
+    expect(chainWhat({ ...lidl, damaged: true }, false, false)).toBe("prices note damaged");
+  });
+
   it("the words for one chain", () => {
     const base = { id: "x", name: "X", earlier: false, fetch: "ready" } as const;
     expect(chainWhat({ ...base, regular: "none" })).toBe("offers only");
@@ -261,5 +274,30 @@ describe("the hint's words and where the block stands", () => {
     mount({ reference: false, declined: false, list: ONE, catalogs: {} });
     expect(sources()?.textContent).toContain("no prices note yet");
     expect(hint()).toContain("Fetch reference prices is off");
+  });
+});
+
+const LIDL_ONLY =
+  "# Stores\n\n## Lidl Muster\n- Chain: lidl\n- Market: DE90001 · Lidl, Beispielstr. 20, 12345 Musterstadt\n";
+const chainLines = () => g.root.querySelector(".rz-sp-liste")?.textContent ?? "";
+
+describe("a chain with one big download on the page", () => {
+  it("with a market and no note: names the flyer button and never promises “Fetch prices”", () => {
+    mount({ reference: false, declined: false, stores: LIDL_ONLY, catalogs: {} });
+    expect(chainLines()).toContain("Lidl: no prices note yet, “Fetch the Lidl flyer” fetches the prices");
+    expect(chainLines()).not.toContain("“Fetch prices”");
+  });
+
+  it("beside a chain the button fetches, each line names its own button", () => {
+    const aldi =
+      "| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Aldi Nord | Aldi | | | | yes |\n";
+    mount({
+      reference: false,
+      declined: false,
+      stores: `# Stores\n\n## Branches\n\n${aldi}\n${LIDL_ONLY.split("\n\n").pop()}`,
+      catalogs: {},
+    });
+    expect(chainLines()).toContain("Aldi Nord: no prices note yet, “Fetch prices” creates it");
+    expect(chainLines()).toContain("Lidl: no prices note yet, “Fetch the Lidl flyer” fetches the prices");
   });
 });
