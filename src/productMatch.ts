@@ -30,28 +30,11 @@ import { aliasVariants } from "./productAlias";
 import { flourTypes } from "./flourType";
 import { ingredientKey } from "./ingredientKey";
 import { splitSpiceForm } from "./spiceForm";
-import { normalize, SORTS, tail } from "./ingredientWords";
+import { normalize, tail } from "./ingredientWords";
+import { prefixAllowed } from "./compoundSorts";
 import { baseUnit } from "./units";
-import {
-  CAPS_KEEP,
-  FLAVOUR_WORDS,
-  KIND_WORDS,
-  MARKETING_WORDS,
-  MATCH_SORTS,
-  NEUTRAL_WORDS,
-  SHORT_SORTS,
-  SIZE_WORDS,
-} from "./productMatchWords";
-import {
-  aisleFits,
-  canon,
-  freshYeastForPacket,
-  rejected,
-  rejectedBeginning,
-  DIFFERENT,
-  isNonFood,
-  STEMS,
-} from "./productGuards";
+import { CAPS_KEEP, FLAVOUR_WORDS, KIND_WORDS, MARKETING_WORDS, NEUTRAL_WORDS, SIZE_WORDS } from "./productMatchWords";
+import { aisleFits, canon, freshYeastForPacket, rejected, rejectedBeginning, isNonFood } from "./productGuards";
 import { countUnit, parseAmount } from "./shopAmount";
 import { foldName } from "./shopPrices";
 
@@ -96,12 +79,6 @@ const wordSet = (list: readonly string[]): Set<string> => new Set(list.map((w) =
 const SIZE = wordSet(SIZE_WORDS);
 const MARKETING = wordSet([...MARKETING_WORDS, ...NEUTRAL_WORDS]);
 const FLAVOUR = wordSet(FLAVOUR_WORDS);
-const SHORT = SHORT_SORTS.map(([head, firsts]) => ({ head: tail(ingredientKey(head)), firsts: firsts.map(normalize) }));
-/** Items whose compounds are a positive list: only "Weizenmehl" is "Mehl", never "Dinkelmehl", "Paniermehl" or "Traubenzucker". */
-const SORT_HEADS = [...SORTS, ...MATCH_SORTS].map(([head, firsts]) => ({
-  head: tail(ingredientKey(head)),
-  firsts: firsts.map(normalize),
-}));
 const KINDS = new Set(KIND_WORDS.map((w) => tail(ingredientKey(w) || normalize(w))));
 /** A kind word as a product writes it ("rote", "Roter", "Weißes": the key form or with the ending of a declined adjective). */
 const isKind = (key: string): boolean => KINDS.has(key) || (/(er|es|em)$/.test(key) && KINDS.has(key.slice(0, -2)));
@@ -266,16 +243,6 @@ export function prepareItem(name: string, unit?: string): PreparedItem {
 
 /** The word of the item meets the word of the product: equal, or the product word ends with it behind a stem of 4 letters or more. */
 const equal = (item: string, word: string): boolean => word === item;
-function prefixAllowed(item: string, prefix: string): boolean {
-  if (item.length < 4) return SHORT.some((s) => s.head === item && s.firsts.some((f) => prefix.startsWith(f)));
-  // An item with a list of sorts takes only those, the whole prefix must be one of them ("Weizenvollkorn" is none).
-  // The lists of cook-from-home and of the matcher for one head add up ("Paprika": spitz, gemüse and rosen).
-  const sorts = SORT_HEADS.filter((s) => s.head === item);
-  if (sorts.length) return sorts.some((s) => s.firsts.includes(prefix));
-  // "Knoblauch" is no "Lauch" although its kind stem is the whole word; "Lauchzwiebeln", "Süßkartoffeln", "Puderzucker" name another thing.
-  const whole = prefix + item;
-  return !DIFFERENT.some((x) => whole.startsWith(x)) && !STEMS.some((x) => whole.startsWith(x));
-}
 
 /** "Ungesalzen" is no "Salz" (a spread, not the spice); "Gemüsebrühe", "Geflügelwürstchen" and "Genießerschinken" keep their "ge". */
 const UNGE = "unge";

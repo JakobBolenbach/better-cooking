@@ -7,7 +7,7 @@
 // Pure, tested in tests/buyName.test.ts. Used by prepareItem (src/productMatch.ts), wantedOf (src/fetchPlan.ts) and the chains' searches.
 import { ingredientKeyUncached, plainName } from "./ingredientKey";
 import { neutralOilNames, splitOr } from "./buyOr";
-import { alternativesOf, withoutMarker } from "./ingredientTail";
+import { alternativesOf, split, withoutAlternatives, withoutMarker } from "./ingredientTail";
 import {
   ADVERB_WORDS,
   ARTICLE_WORDS,
@@ -17,6 +17,7 @@ import {
   lettersOf,
   tail,
 } from "./ingredientWords";
+import { hasRejection, isSourceAlternative } from "./ingredientNotes";
 import { isWater } from "./water";
 
 /** One word as the matcher writes it: key form, endings cut. */
@@ -91,7 +92,11 @@ export const withoutContainer = (text: string): string =>
  * oder kaltes Wasser" and "Kochendes oder warmes Wasser" are water whatever the case of the first word; otherwise they are noise
  * as everywhere ("lauwarme Milch" is "Milch").
  */
+const WATER_PRODUCT = /sprudel|still|mineral|sparkling|kohlens|medium|classic|prickel|soda|tonic|quell|heil/iu;
 function mainText(name: string): string {
+  // Water with a preparation ("Wasser (gekocht)", "Wasser, gefiltert") is water; sparkling, still and mineral water are products.
+  const { main, tail } = split(name);
+  if (tail && !WATER_PRODUCT.test(tail) && isWater(main)) return main;
   const withWater = plainName(name, true);
   const parts = splitOr(withWater);
   return parts.length > 1 && parts.every(isWater) ? withWater : plainName(name);
@@ -105,9 +110,19 @@ function mainText(name: string): string {
  * (`fromRecipe` false: "6 Flaschen Wasser", "Leitungswasser") is meant to be bought and keeps its own name.
  */
 export function buyNames(name: string, fromRecipe = true): string[] {
+  // A name with a rejecting clause ("TK sind nicht geeignet") is never cut at "oder" and has no alternative: every part would have to carry the
+  // rejection, and a side without it would search for the rejected kind. It is searched as written (its words are required), so no product meets it.
+  if (hasRejection(name)) {
+    const whole = withoutAlternatives(name).replace(/[,()]/g, " ").replace(/\s+/g, " ").trim();
+    return fromRecipe && !/\p{L}/u.test(whole) ? [] : [whole];
+  }
   // plainName drops temperature words ("kaltes oder lauwarmes Wasser" → "oder Wasser"): a separator left at an edge goes with them.
   const edge = (t: string): string => t.replace(/^(?:oder|or)\s+|\s+(?:oder|or)$/iu, "");
-  const base = [mainText(name), ...alternativesOf(name).map(withoutMarker)].map(edge).flatMap(splitOr);
+  // A product the recipe's source names ("laut Quelle Himbeeressig") is tried before the general name ("Essig").
+  const alternatives = alternativesOf(name);
+  const fromSource = alternatives.filter((a) => isSourceAlternative(a)).map(withoutMarker);
+  const others = alternatives.filter((a) => !isSourceAlternative(a)).map(withoutMarker);
+  const base = [...fromSource, mainText(name), ...others].map(edge).flatMap(splitOr);
   // A name the plugin adds ("neutrales Öl" → Sonnenblumenöl, then Rapsöl) comes behind everything the recipe wrote itself.
   const clean = (raw: string): string =>
     withoutOptional(

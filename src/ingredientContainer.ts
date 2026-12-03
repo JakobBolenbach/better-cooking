@@ -31,9 +31,15 @@ export const isContainerWord = (w: string): boolean => CONTAINERS.has(w);
  * or "nach"/"Portion"; "(je 1 rote und 1 gelbe)" names kinds, there "je" is a filler.
  */
 export function useIndex(ws: string[], min = 0): number {
+  // "sind zu weich": after a verb "zu" is a degree word of a note ("zu bevorzugen" too), not the start of a use.
+  const degree = (i: number) => ws[i] === "zu" && /^(?:ist|sind|wird|werden|is|are)$/u.test(ws[i - 1] ?? "");
   const amount = (i: number) => /^\d/u.test(ws[i + 1] ?? "") && UNIT_WORDS.has(ws[i + 2] ?? "");
   return ws.findIndex(
-    (w, i) => i >= min && TAIL.has(w) && (w !== "je" || amount(i) || /^(?:nach|portion|person)/u.test(ws[i + 1] ?? "")),
+    (w, i) =>
+      i >= min &&
+      TAIL.has(w) &&
+      !degree(i) &&
+      (w !== "je" || amount(i) || /^(?:nach|portion|person)/u.test(ws[i + 1] ?? "")),
   );
 }
 
