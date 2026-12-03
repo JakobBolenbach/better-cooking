@@ -14,6 +14,8 @@ export interface ShopItem {
   unit?: string;
   /** The amount comes from a container ("2 Dosen"): only pack prices fit, never loose goods. */
   packOnly?: boolean;
+  /** The packet unit of a line "1 Päckchen Hefe" (the dry bag): the amount is converted to grams, this tells the matching it is no fresh cube. */
+  packet?: string;
   /** The container the need was written in ("Dosen", "Glas"): it tells the matching the aisle ("Dose" is tinned). Only with `packOnly`. */
   container?: string;
   /** Grams of `amount` that come from pieces of the same ingredient through typical piece weights (src/pieceWeights.ts). */

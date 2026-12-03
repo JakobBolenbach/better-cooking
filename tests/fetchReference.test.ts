@@ -30,6 +30,7 @@ import { parseCatalog } from "../src/priceCatalog";
 import { PriceCatalogs } from "../src/priceCatalogService";
 import { AUTO_REFERENCE_BUDGET_BYTES, REFERENCE_BUDGET_BYTES } from "../src/priceFetch";
 import type { Transport } from "../src/priceFetch";
+import { summarizeRun } from "../src/fetchStatus";
 import { aldiNord } from "../src/chains/aldiNord";
 import { productPage, sitemap } from "./chains/aldiNordFixtures";
 import { fakeVault } from "./vaultFake";
@@ -48,7 +49,13 @@ const PAGES: Record<string, string> = {
 };
 
 function setup(
-  over: { reference?: boolean; stores?: string; shopping?: string; ticked?: boolean | "never"; record?: unknown } = {},
+  over: {
+    reference?: boolean;
+    stores?: string;
+    shopping?: string | (() => string);
+    ticked?: boolean | "never";
+    record?: unknown;
+  } = {},
 ) {
   const v = fakeVault({ "Stores.md": over.stores ?? STORES });
   const lists = { settle: async () => undefined, storesPath: () => "Stores.md" };
@@ -71,7 +78,7 @@ function setup(
   };
   const local = (key: string) => ({ load: () => device[key], save: (x: unknown) => void (device[key] = x) });
   const fetcher = new PriceFetcher({
-    shoppingText: async () => over.shopping ?? LIST,
+    shoppingText: async () => (typeof over.shopping === "function" ? over.shopping() : (over.shopping ?? LIST)),
     storesText: async () => v.texts.get("Stores.md") ?? "",
     catalogs,
     confirmation: local("confirmed"),
@@ -251,6 +258,32 @@ describe("a run", () => {
     await r.fetcher.run();
     expect(r.asked.join(" ")).not.toMatch(/milch/i);
     expect(r.asked.some((u) => u.includes("weizenmehl") || u.includes("butter"))).toBe(true);
+  });
+  it("ends with a final state for Aldi Nord when the chains of the run left nothing to ask", async () => {
+    // The first read of the list (the plan before the run) has unpriced items, the second (after the chains) has only the milk the price book prices.
+    let reads = 0;
+    const r = setup({ reference: true, shopping: () => (++reads === 1 ? LIST : "# List\n\n- [ ] 1 l Milch\n") });
+    const fetcher = r.fetcher;
+    await fetcher.run();
+    const entry = fetcher.state().entries?.find((e) => e.name === "Aldi Nord");
+    expect(entry?.skipped).toBe("nothingToAsk");
+    expect(summarizeRun(fetcher.state().entries ?? [], "en")).toContain("Aldi Nord: nothing to ask");
+    expect(r.asked).toEqual([]);
+    expect(reads).toBe(2);
+  });
+  it("ends with the same final state when every item had a price before the run", async () => {
+    const r = setup({ reference: true, shopping: "# List\n\n- [ ] 1 l Milch\n" });
+    await r.fetcher.run();
+    const entry = r.fetcher.state().entries?.find((e) => e.name === "Aldi Nord");
+    expect(entry?.skipped).toBe("nothingToAsk");
+    expect(summarizeRun(r.fetcher.state().entries ?? [], "en")).toContain("Aldi Nord: nothing to ask");
+    expect(r.asked).toEqual([]);
+  });
+  it("an automatic try with every item priced shows no line and uses no try", async () => {
+    const r = setup({ reference: true, shopping: "# List\n\n- [ ] 1 l Milch\n" });
+    await r.fetcher.auto();
+    expect(r.fetcher.state().entries?.find((e) => e.name === "Aldi Nord")).toBeUndefined();
+    expect(r.asked).toEqual([]);
   });
   it("with the setting as shipped (on) and no tick on this device: the notice offers the box, an automatic try and the button ask Aldi Nord nothing", async () => {
     const r = setup({ reference: DEFAULTS.shopReference, ticked: "never" });

@@ -148,7 +148,7 @@ export function bundle(rows: ShopItem[]): ShopItem[] {
     const packOnly = !!c0.row.packOnly;
     const c =
       c0.kind === "weight" || c0.kind === "volume" ? inTarget(c0, targets.get(packOnly) ?? "g", c0.row.key) : c0;
-    const k = `${c.kind === "other" ? `other:${baseUnit(c.unit)[0]}` : c.kind}${packOnly ? "!" : ""}`;
+    const k = `${c.kind === "other" ? `other:${baseUnit(c.unit)[0]}` : c.kind}${packOnly ? "!" : ""}${c.row.packet ? "~" : ""}`;
     const cur = out.get(k);
     if (cur) {
       if (c.amount === undefined) continue;

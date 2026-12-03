@@ -195,7 +195,7 @@ const passing = (wanted: PreparedItem, ready: readonly CatalogEntry<Entry>[]): E
  */
 function firstMatch(item: ShopItem, ready: readonly CatalogEntry<Entry>[], usable: (e: Entry) => boolean) {
   const need = { unit: item.unit, compare: (a: Entry, b: Entry) => a.cost - b.cost };
-  const hint = item.container ?? containerOf(item.name) ?? item.unit;
+  const hint = item.container ?? containerOf(item.name) ?? item.packet ?? item.unit;
   const names = buyNames(item.name, false);
   if (!names.length) return { wanted: prepareItem(item.name, hint), auto: [], substitute: false };
   return matchSubstituting(

@@ -22,6 +22,7 @@ export const fetchDe = {
   fetchNational: "Lidl-Region unbekannt, nationaler Prospekt",
   fetchMigrate: "{name}: Bitte erst auf Preise je Kette umstellen (Läden & Preise)",
   fetchCancelled: "{name}: abgebrochen",
+  fetchNothingToAsk: "{name}: nichts zu fragen, jeder Artikel hat einen Preis",
   fetchButton: "Preise holen",
   fetchAgain: "Erneut holen",
   fetchAgainHint: "Holt alles noch einmal, auch was frisch ist.",

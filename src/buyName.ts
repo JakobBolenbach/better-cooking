@@ -110,7 +110,14 @@ export function buyNames(name: string, fromRecipe = true): string[] {
   const base = [mainText(name), ...alternativesOf(name).map(withoutMarker)].map(edge).flatMap(splitOr);
   // A name the plugin adds ("neutrales Öl" → Sonnenblumenöl, then Rapsöl) comes behind everything the recipe wrote itself.
   const clean = (raw: string): string =>
-    withoutOptional(withoutContainer(raw.replace(/,/g, " ").replace(/\s+/g, " ").trim()));
+    withoutOptional(
+      withoutContainer(
+        raw
+          .replace(/(\d),(?=\d)|,/g, (m, d?: string) => (d ? m : " "))
+          .replace(/\s+/g, " ")
+          .trim(),
+      ),
+    );
   const expanded = base.map((n) => neutralOilNames(clean(n)));
   const written = [...expanded.map((n) => n[0]), ...expanded.flatMap((n) => n.slice(1))];
   const out: string[] = [];

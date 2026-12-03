@@ -26,6 +26,7 @@ import { aisleOf, type AisleId } from "./aisles";
 import { containerIn, isOptionalStem, optionalAllowed, optionalBonus, withoutContainer } from "./buyName";
 import { splitOr } from "./buyOr";
 import { aliasVariants } from "./productAlias";
+import { flourTypes } from "./flourType";
 import { ingredientKey } from "./ingredientKey";
 import { splitSpiceForm } from "./spiceForm";
 import { normalize, SORTS, tail } from "./ingredientWords";
@@ -40,7 +41,16 @@ import {
   SHORT_SORTS,
   SIZE_WORDS,
 } from "./productMatchWords";
-import { aisleFits, canon, rejected, rejectedBeginning, DIFFERENT, isNonFood, STEMS } from "./productGuards";
+import {
+  aisleFits,
+  canon,
+  freshYeastForPacket,
+  rejected,
+  rejectedBeginning,
+  DIFFERENT,
+  isNonFood,
+  STEMS,
+} from "./productGuards";
 import { countUnit, parseAmount } from "./shopAmount";
 import { foldName } from "./shopPrices";
 
@@ -97,10 +107,10 @@ const KINDS = new Set(KIND_WORDS.map((w) => tail(ingredientKey(w) || normalize(w
 /** A kind word as a product writes it ("rote", "Roter", "Weißes": the key form or with the ending of a declined adjective). */
 const isKind = (key: string): boolean => KINDS.has(key) || (/(er|es|em)$/.test(key) && KINDS.has(key.slice(0, -2)));
 
-const NUMBERS = /(?:type|typ)\s*(\d{3,4})|(\d+(?:[.,]\d+)?)\s*%/giu;
+const PERCENT = /(\d+(?:[.,]\d+)?)\s*%/giu;
 /** Type and percent numbers of a text ("Type 405" t405, "3,5 %" p3.5), the ones a title must repeat. */
 function numbersOf(text: string): string[] {
-  return [...text.matchAll(NUMBERS)].map((m) => (m[1] ? `t${m[1]}` : `p${m[2].replace(",", ".")}`));
+  return [...flourTypes(text), ...[...text.matchAll(PERCENT)].map((m) => `p${m[1].replace(",", ".")}`)];
 }
 
 /** The title without its brand: the brand's words, else leading ALL-CAPS words ("PENNY Zwiebeln"; TK, BIO and XXL stay). */
@@ -201,7 +211,7 @@ export function prepareItem(name: string, unit?: string): PreparedItem {
   // "Kichererbsen aus der Dose": the container is the hint for the aisle (like "1 Dose"), not words of the item.
   const container = containerIn(head);
   const plain = withoutContainer(head)
-    .replace(NUMBERS, " ")
+    .replace(PERCENT, " ")
     .replace(/\bfett\b/giu, " ");
   const all = ingredientKey(plain)
     .split(" ")
@@ -325,7 +335,7 @@ function vetoed(item: PreparedItem, p: PreparedProduct): boolean {
 }
 
 function scoreWords(item: PreparedItem, p: PreparedProduct): number | null {
-  if (!item.words.length || rejected(item, p)) return null;
+  if (!item.words.length || rejected(item, p) || freshYeastForPacket(item, p)) return null;
   if (vetoed(item, p)) return null;
   const used = new Set<number>();
   const cost = wordCost(item, p, used);
