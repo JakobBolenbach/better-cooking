@@ -97,12 +97,12 @@ const MIDDLES: Record<string, { before: Set<string>; bound: Set<string>; needs: 
   nuss: {
     before: new Set(["hasel", "wal", "erd", "pekan", "cashew", "macadamia", "para"]),
     bound: new Set(["hasel", "wal", "erd", "pekan", "para"]),
-    needs: new Set(["öl", "mus"]),
+    needs: new Set(["öl", "mus", "mehl", "milch", "butter", "creme", "kerne"]),
   },
   kern: {
     before: new Set(["kürbis", "trauben", "sonnenblumen"]),
     bound: new Set(["kürbis", "trauben"]),
-    needs: new Set(["öl"]),
+    needs: new Set(["öl", "mehl"]),
   },
 };
 
@@ -146,14 +146,14 @@ export function completeStem(stem: string, word: string, loose = false): string 
     const long = at > stem.length + SPREAD;
     if (long && !LONG_FRONTS.has(front)) continue;
     if (!HEADS.includes(rest)) continue;
-    // A stem of a middle group ("Rot-", "Erd-") beside "Weißweinessig" / "Walnussöl": the middle is shared or nothing is completed.
+    // A stem of a middle group ("Rot-", "Erd-") beside "Weißweinessig" / "Walnussöl": the middle is shared, refused for a head that needs it, or the plain cut.
     const shared = sharedMiddle(stem, front, rest, word);
     const viaMiddle = shared !== undefined && shared !== "";
     // A long front (a known single component) is a cut for the names of a shopping list, and strict only through a shared middle
     // ("Trauben- oder Kürbiskernöl"). Loose (names of a shopping list): "Rotwein|essig" is a cut too ("Balsamico- oder Rotweinessig").
     if (long && !loose && !viaMiddle) continue;
     const wine = loose && rest === "essig" && front.endsWith("wein");
-    // A front ending in a head is no cut, so a stem is never refused ("") at a position that main skips anyway: this check comes first.
+    // A front ending in a head is no cut, the front-ends-in-a-head check comes before the return, so a stem is never refused ("") at a position that is no cut anyway.
     if (!wine && !viaMiddle && HEADS.some((h) => front.length > h.length && front.endsWith(h))) continue;
     if (shared !== undefined) return shared || undefined;
     cuts.push(at);
