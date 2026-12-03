@@ -147,6 +147,13 @@ describe("the Fetch prices bar", () => {
     click(button("Got it, fetch prices"));
     expect(b.confirm).toHaveBeenCalledWith(true, true);
   });
+  it("with the setting on (the default) the first-fetch notice offers the reference box, unticked, whatever the chains of the Stores note", () => {
+    const a = api({ confirmed: false, reference: true });
+    mount(a);
+    click(button("Fetch prices"));
+    expect(g.root.querySelector("[data-reference-notice]")).not.toBeNull();
+    expect(g.root.querySelector<HTMLInputElement>("[data-reference-box] input")?.checked).toBe(false);
+  });
   it("a device that confirmed before is asked about the new host alone, and nothing runs before the answer", () => {
     const a = api({ confirmed: true, reference: true, referenceAsk: true });
     mount(a);

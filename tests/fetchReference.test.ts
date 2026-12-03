@@ -23,6 +23,7 @@ vi.mock("obsidian", () => {
 });
 
 import { PriceFetcher, type FetchHost } from "../src/fetchPricesService";
+import { DEFAULTS } from "../src/settings";
 import { referenceItems, referenceTarget } from "../src/fetchReference";
 import { planStore } from "../src/fetchPlan";
 import { parseCatalog } from "../src/priceCatalog";
@@ -193,6 +194,15 @@ describe("a run", () => {
     await r.fetcher.run();
     expect(r.asked.join(" ")).not.toMatch(/milch/i);
     expect(r.asked.some((u) => u.includes("weizenmehl") || u.includes("butter"))).toBe(true);
+  });
+  it("with the setting as shipped (on) and no tick on this device: the notice offers the box, an automatic try and the button ask Aldi Nord nothing", async () => {
+    const r = setup({ reference: DEFAULTS.shopReference, ticked: false });
+    expect(r.fetcher.chainsInUse(STORES).some((c) => c.reference && c.name === "Aldi Nord")).toBe(true);
+    expect(r.fetcher.referenceAsk(STORES)).toBe(true);
+    await r.fetcher.auto();
+    await r.fetcher.run();
+    expect(r.asked).toEqual([]);
+    expect(r.texts.get("Prices/Aldi Nord.md")).toBeUndefined();
   });
   it("does not ask Aldi Nord when the host has no setting", async () => {
     const r = setup();
