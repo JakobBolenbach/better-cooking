@@ -4,7 +4,8 @@
 // pieces. Pure, no Obsidian. Tested in tests/pieceWeights.test.ts.
 
 import { ingredientKey } from "./ingredientKey";
-import { countUnit } from "./shopAmount";
+import { isProcessed } from "./processedWords";
+import { countUnit, isStalk } from "./shopAmount";
 
 /** Grams of one medium piece, rounded up; every name in German and English (ingredientKey folds plural and spelling). */
 const WEIGHTS: [string[], number][] = [
@@ -19,6 +20,9 @@ const WEIGHTS: [string[], number][] = [
   [["Möhre", "Karotte", "carrot"], 80],
   [["Tomate", "tomato"], 80],
   [["Paprika", "bell pepper"], 160],
+  // Estimates like the others: a pointed pepper is a little lighter than a bell pepper; a walnut kernel (half of a nut) is about 5 g.
+  [["Spitzpaprika", "pointed pepper"], 160],
+  [["Walnusskern", "Walnuss", "walnut kernel"], 5],
   [["Chilischote", "chili"], 15],
   [["Zucchini", "courgette"], 250],
   [["Gurke", "cucumber"], 400],
@@ -44,36 +48,6 @@ const WEIGHTS: [string[], number][] = [
 const CLOVES = new Set(["zehe", "zehen", "clove", "cloves"]);
 const GARLIC = ingredientKey("Knoblauch");
 
-/** Processed goods weigh nothing like the fresh piece ("getrocknete Tomaten", "geröstete Paprika"): a word with one of these stems blocks the match. */
-const PROCESSED = [
-  "getrocknet",
-  "eingelegt",
-  "geröstet",
-  "gegrillt",
-  "kandiert",
-  "gekocht",
-  "geräuchert",
-  "püriert",
-  "passiert",
-  "tiefgekühlt",
-  "gefroren",
-  "mariniert",
-  "gefüllt",
-  "konserviert",
-  "dried",
-  "pickled",
-  "roasted",
-  "grilled",
-  "candied",
-  "smoked",
-  "frozen",
-  "cooked",
-  "canned",
-  "stuffed",
-  "marinated",
-].map((w) => ingredientKey(w));
-const isProcessed = (word: string): boolean => PROCESSED.some((p) => word.includes(p));
-
 const words = (key: string): string[] => key.split(" ").filter(Boolean);
 const TABLE = WEIGHTS.flatMap(([names, grams]) => names.map((n) => ({ words: words(ingredientKey(n)), grams })));
 
@@ -93,6 +67,15 @@ export function pieceWeight(key: string): number | undefined {
 }
 
 /**
+ * The unit of a need: a stalk ("3 Stangen Lauch") is a count of pieces, so no unit, only when the item has a piece weight (leek).
+ * Any other item keeps "Stange" as its unit ("2 Stangen Staudensellerie", "12 Stangen grüner Spargel", Zitronengras): a stalk of
+ * it is part of a larger unit sold in the shop, so a price per piece is no price per stalk.
+ */
+export function pieceUnit(key: string, unit: string | undefined): string | undefined {
+  return unit !== undefined && isStalk(unit) && pieceWeight(key) !== undefined ? undefined : unit;
+}
+
+/**
  * What a need in pieces weighs, in grams: undefined when the need is not in pieces (weight, volume, spoons), has no amount, comes from a
  * container ("2 Dosen": the can is no piece of the fresh item) or the item is not in the table. A clove of garlic counts as a clove.
  */
@@ -105,6 +88,11 @@ export function estimatedGrams(item: {
   if (item.amount === undefined || !(item.amount > 0) || item.packOnly) return undefined;
   const unit = countUnit(item.unit);
   if (unit !== undefined) {
+    // A stalk of leek is one piece of it (the plan has already dropped the unit then); a cinnamon stick has no weight in the table.
+    if (isStalk(unit)) {
+      const each = pieceWeight(item.key);
+      return each === undefined ? undefined : item.amount * each;
+    }
     return CLOVES.has(unit.toLowerCase()) && item.key === GARLIC ? item.amount * 5 : undefined;
   }
   const each = pieceWeight(item.key);

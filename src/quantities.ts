@@ -3,10 +3,11 @@
 import type { Servings } from "./types";
 import { AMBIGUOUS_NUMBER, decimalSeparator, language, localizeNumbers, trIn, type Lang } from "./i18n";
 import { servingsUnitText } from "./servingsWords";
-import { METRIC_BASE, UNITS, isCountable, unitFor } from "./units";
+import { GR_UNIT, METRIC_BASE, UNIT_SOURCE, canonicalUnit, isCountable, unitFor } from "./units";
+import { largeMark } from "./largeMark";
 import { MEASURE } from "./ingredientWords";
 
-const UNIT_RE = UNITS.map((e) => e.replace(".", "\\.")).join("|");
+const UNIT_RE = UNIT_SOURCE;
 const FRACTION: Record<string, number> = {
   "½": 0.5,
   "¼": 0.25,
@@ -50,7 +51,10 @@ export function readNumber(s: string, unit?: string): number | undefined {
 }
 
 /** Weight and volume are rounded, spoons and pieces shown as fractions (lengths are rounded too). */
-const METRIC = new RegExp(`^(${[...Object.keys(METRIC_BASE), "cm"].join("|")})$`, "i");
+const METRIC = new RegExp(
+  `^(${[...Object.keys(METRIC_BASE), "cm"].map((u) => u.replace(".", "\\.")).join("|")})$`,
+  "i",
+);
 
 const decimal = (n: number, lang: Lang) => String(n).replace(".", decimalSeparator(lang));
 
@@ -156,7 +160,11 @@ export function scaleLine(line: string, faktor: number, lang: Lang = language())
   let fromStart = 0;
   if (start) {
     const after = line.slice(start[0].length);
-    const unit = new RegExp(`^\\s*(${UNIT_RE})(?![\\p{L}])`, "u").exec(after);
+    let unit = new RegExp(`^\\s*(${UNIT_RE})(?![\\p{L}])`, "u").exec(after);
+    // "1 gr. Zwiebel" is "groß", as in splitQuantity: counted in pieces, "gr." stays as text.
+    const amount = readNumber(start[2] ?? start[1], unit?.[1]);
+    if (unit && amount !== undefined && GR_UNIT.test(unit[1]) && largeMark(amount, after.slice(unit[0].length)))
+      unit = null;
     const replacement = compute(start[1], start[2], unit?.[1]);
     if (replacement !== undefined) {
       const end = start[0].length + (unit ? unit[0].length : 0);
@@ -306,6 +314,9 @@ export function ingredientName(line: string): string {
   if (start) t = t.slice(start[0].length);
   const unit = UNIT_AFTER.exec(t);
   if (unit) t = afterUnit(t.slice(unit[0].length));
+  // "1 gr. Stück Ingwer": the unit noun after "gr." is a unit as well.
+  const second = unit && GR_UNIT.test(unit.groups!.unit) ? UNIT_AFTER.exec(t) : null;
+  if (second && isCountable(second.groups!.unit)) t = afterUnit(t.slice(second[0].length));
   return t
     .replace(/,(?!\d).*$/, "")
     .replace(/\s+/g, " ")
@@ -321,14 +332,20 @@ export function splitQuantity(line: string): { amount?: number; unit?: string; r
   const start = QUANTITY_AT_START.exec(t);
   if (!start) return { rest: t };
   const after = t.slice(start[0].length);
-  const unit = UNIT_AFTER.exec(after);
-  const amount = readNumber(start[2] ?? start[1], unit?.groups?.unit);
+  const found = UNIT_AFTER.exec(after);
+  const amount = readNumber(start[2] ?? start[1], found?.groups?.unit);
   if (amount === undefined) return { rest: t };
+  // "1 gr. Zwiebel" is "groß", not a gram: the piece stays one piece.
+  const large = found && GR_UNIT.test(found.groups!.unit) && largeMark(amount, after.slice(found[0].length));
+  // After "gr." a unit noun is the real unit ("1 gr. Stück Ingwer" → 1 Stück Ingwer).
+  const next = large ? UNIT_AFTER.exec(after.slice(found.index + found[0].length)) : null;
+  const unit = large ? next : found;
+  const restFrom = large ? found[0].length + (next?.[0].length ?? 0) : found?.[0].length;
   const lead = unit?.groups?.lead;
   return {
     amount,
-    unit: unit?.groups?.unit,
-    rest: (unit ? afterUnit(after.slice(unit[0].length)) : after).trim(),
+    unit: unit?.groups?.unit ? canonicalUnit(unit.groups.unit) : undefined,
+    rest: (restFrom !== undefined ? afterUnit(after.slice(restFrom)) : after).trim(),
     // The bracket in front of the unit ("1 (14 oz) can ..."), for callers that keep it (container sizes).
     ...(lead?.trim() ? { lead: lead.trim() } : {}),
   };

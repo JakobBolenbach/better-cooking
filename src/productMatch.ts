@@ -25,32 +25,16 @@
 import { aisleOf, type AisleId } from "./aisles";
 import { containerIn, isOptionalStem, optionalAllowed, optionalBonus, withoutContainer } from "./buyName";
 import { splitOr } from "./buyOr";
+import { splitTitleOr } from "./productOr";
 import { aliasVariants } from "./productAlias";
 import { flourTypes } from "./flourType";
 import { ingredientKey } from "./ingredientKey";
 import { splitSpiceForm } from "./spiceForm";
-import { normalize, SORTS, tail } from "./ingredientWords";
+import { normalize, tail } from "./ingredientWords";
+import { prefixAllowed } from "./compoundSorts";
 import { baseUnit } from "./units";
-import {
-  CAPS_KEEP,
-  FLAVOUR_WORDS,
-  KIND_WORDS,
-  MARKETING_WORDS,
-  MATCH_SORTS,
-  NEUTRAL_WORDS,
-  SHORT_SORTS,
-  SIZE_WORDS,
-} from "./productMatchWords";
-import {
-  aisleFits,
-  canon,
-  freshYeastForPacket,
-  rejected,
-  rejectedBeginning,
-  DIFFERENT,
-  isNonFood,
-  STEMS,
-} from "./productGuards";
+import { CAPS_KEEP, FLAVOUR_WORDS, KIND_WORDS, MARKETING_WORDS, NEUTRAL_WORDS, SIZE_WORDS } from "./productMatchWords";
+import { aisleFits, canon, freshYeastForPacket, rejected, rejectedBeginning, isNonFood } from "./productGuards";
 import { countUnit, parseAmount } from "./shopAmount";
 import { foldName } from "./shopPrices";
 
@@ -95,12 +79,6 @@ const wordSet = (list: readonly string[]): Set<string> => new Set(list.map((w) =
 const SIZE = wordSet(SIZE_WORDS);
 const MARKETING = wordSet([...MARKETING_WORDS, ...NEUTRAL_WORDS]);
 const FLAVOUR = wordSet(FLAVOUR_WORDS);
-const SHORT = SHORT_SORTS.map(([head, firsts]) => ({ head: tail(ingredientKey(head)), firsts: firsts.map(normalize) }));
-/** Items whose compounds are a positive list: only "Weizenmehl" is "Mehl", never "Dinkelmehl", "Paniermehl" or "Traubenzucker". */
-const SORT_HEADS = [...SORTS, ...MATCH_SORTS].map(([head, firsts]) => ({
-  head: tail(ingredientKey(head)),
-  firsts: firsts.map(normalize),
-}));
 const KINDS = new Set(KIND_WORDS.map((w) => tail(ingredientKey(w) || normalize(w))));
 /** A kind word as a product writes it ("rote", "Roter", "Weißes": the key form or with the ending of a declined adjective). */
 const isKind = (key: string): boolean => KINDS.has(key) || (/(er|es|em)$/.test(key) && KINDS.has(key.slice(0, -2)));
@@ -144,6 +122,8 @@ export interface PreparedProduct {
   nonFood: boolean;
   /** The pack the amount kind is read from. */
   amount?: string;
+  /** A title with "oder" offers several products: each part is prepared on its own and only the best part counts (src/productOr.ts). */
+  parts?: PreparedProduct[];
 }
 
 /** A size in the title ("2 kg", "500 g", "0,75 l") in the Amount syntax; undefined when there is none. */
@@ -155,6 +135,17 @@ function titleAmount(title: string): string | undefined {
 /** A retailer product ready to be matched against any number of items. */
 export function prepareProduct(p: MatchProduct): PreparedProduct {
   const title = withoutBrand(p.title, p.brand);
+  const amount = p.amount ?? titleAmount(title);
+  const numbers = numbersOf(title);
+  const whole = prepareText(p.title, title, amount, numbers);
+  const parts = splitTitleOr(title, (w) => isKind(canon(foldName(w)))).map((text) =>
+    prepareText(p.title, text, amount, numbers),
+  );
+  return parts.length ? { ...whole, parts } : whole;
+}
+
+/** One text of a product ready: the whole title, or one part of an offer with "oder" (which keeps the size and numbers of the title). */
+function prepareText(full: string, title: string, amount: string | undefined, numbers: string[]): PreparedProduct {
   const words: PreparedProduct["words"] = [];
   for (const raw of foldName(title).split(" ")) {
     if (raw.length < 2 || /^\d/.test(raw) || SIZE.has(raw) || MARKETING.has(raw)) continue;
@@ -162,15 +153,14 @@ export function prepareProduct(p: MatchProduct): PreparedProduct {
   }
   const joined = words.slice(1).map((w, i) => ({ key: canon(words[i].raw + w.raw), at: i }));
   const aisle = aisleOf(title);
-  const amount = p.amount ?? titleAmount(title);
   const plain = words.filter((w) => !FLAVOUR.has(w.raw));
   return {
-    title: p.title,
+    title: full,
     aisle,
     core: plain.length === words.length ? aisle : aisleOf(plain.map((w) => w.raw).join(" ")),
     words,
     joined: joined.filter((j) => j.key),
-    numbers: numbersOf(title),
+    numbers,
     nonFood: isNonFood(words, amount),
     amount,
   };
@@ -253,19 +243,11 @@ export function prepareItem(name: string, unit?: string): PreparedItem {
 
 /** The word of the item meets the word of the product: equal, or the product word ends with it behind a stem of 4 letters or more. */
 const equal = (item: string, word: string): boolean => word === item;
-function prefixAllowed(item: string, prefix: string): boolean {
-  if (item.length < 4) return SHORT.some((s) => s.head === item && s.firsts.some((f) => prefix.startsWith(f)));
-  // An item with a list of sorts takes only those, the whole prefix must be one of them ("Weizenvollkorn" is none).
-  // The lists of cook-from-home and of the matcher for one head add up ("Paprika": spitz, gemüse and rosen).
-  const sorts = SORT_HEADS.filter((s) => s.head === item);
-  if (sorts.length) return sorts.some((s) => s.firsts.includes(prefix));
-  // "Knoblauch" is no "Lauch" although its kind stem is the whole word; "Lauchzwiebeln", "Süßkartoffeln", "Puderzucker" name another thing.
-  const whole = prefix + item;
-  return !DIFFERENT.some((x) => whole.startsWith(x)) && !STEMS.some((x) => whole.startsWith(x));
-}
 
+/** "Ungesalzen" is no "Salz" (a spread, not the spice); "Gemüsebrühe", "Geflügelwürstchen" and "Genießerschinken" keep their "ge". */
+const UNGE = "unge";
 function compound(item: string, word: string): boolean {
-  if (word.length - item.length < 4 || !word.endsWith(item)) return false;
+  if (word.length - item.length < 4 || !word.endsWith(item) || word.startsWith(UNGE)) return false;
   return prefixAllowed(item, word.slice(0, word.length - item.length));
 }
 
@@ -313,6 +295,8 @@ function fitBonus(item: PreparedItem, p: PreparedProduct): number {
 
 /** The score of a product for an item, or null when it is no match. */
 export function scoreProduct(item: PreparedItem, p: PreparedProduct): number | null {
+  // An offer with "oder": the aisle of the whole title must fit as well ("Vollmilch-Schokolade oder Karamell-Bonbons" is sweets, not milk).
+  if (p.parts) return scoreParts(item, p, p.parts);
   if (!item.variants) return scoreWords(item, p);
   // The item's own reading follows the veto words and the allowlist of its alias too: a title with the recipe name itself
   // and a word of another product ("Fior di Latte gerieben") is no match either.
@@ -414,3 +398,20 @@ export const matchPerStore = <T extends MatchProduct & { store: string }>(
   limit = TOP_PER_STORE,
   need?: MatchNeed<T>,
 ): Map<string, ProductMatch<T>[]> => matchPerStorePrepared(item, prepareCatalog(products), limit, need);
+
+/**
+ * The best part of an offer with "oder". What holds for the whole title holds for every part: no non-food word and no processing word
+ * anywhere ("Geräucherter Lachs oder Forelle", "Tomaten oder Paprika getrocknet"), the aisle of the whole title, and no part in the cans aisle for
+ * an item of another aisle ("Tomaten, Pizzasauce oder Tomatenmark" is a range with cans, no offer of fresh tomatoes).
+ */
+function scoreParts(item: PreparedItem, p: PreparedProduct, parts: PreparedProduct[]): number | null {
+  const cans = item.aisle !== "cans" && item.aisle !== "other" && parts.some((part) => part.aisle === "cans");
+  if (!aisleFits(item, p) || rejected(item, p) || cans) return null;
+  return bestOf(parts.map((part) => scoreProduct(item, part)));
+}
+
+/** The best of several scores; null when no part is a match. */
+function bestOf(scores: (number | null)[]): number | null {
+  const found = scores.filter((s): s is number => s !== null);
+  return found.length ? Math.max(...found) : null;
+}

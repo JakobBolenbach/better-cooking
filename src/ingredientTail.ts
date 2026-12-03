@@ -3,16 +3,21 @@ import {
   ADVERB_WORDS,
   ALTERNATIVE_WORDS,
   EXAMPLE_WORDS,
-  KIND_CHANGER_WORDS,
   KITCHEN_WORDS,
   NOISE_WORDS,
-  PRODUCT_WORDS,
   foldedSet,
   inSetOrDeclined,
   normalize,
 } from "./ingredientWords";
-import { KIND_WORDS } from "./productMatchWords";
-import { namesPrefixedType } from "./flourType";
+import { closerForm } from "./compoundSorts";
+import {
+  SOURCE_MARKER,
+  carriesKind,
+  isRejection,
+  keptKindsOf,
+  withoutNotes,
+  withoutPlaceNote,
+} from "./ingredientNotes";
 
 const markerWords = (list: string[]) =>
   `(?:${list.map((w) => w.replace(/[.]/g, "\\.").replace(/ /g, "\\s*")).join("|")})(?=[\\s,:;]|$)`;
@@ -21,19 +26,11 @@ const ALTERNATIVE = marker(ALTERNATIVE_WORDS);
 const EXAMPLE = marker(EXAMPLE_WORDS);
 const OR = /(?:^|\s)(?:oder|or)(?:\s|$)/iu;
 
-/** Words of a part that make another product ("Vollkorn", "getrocknet", "rot", "TK"): such a part after an example is a kind of the thing, not another example. */
-const KIND_PART = foldedSet(
-  ...[...PRODUCT_WORDS, ...KIND_WORDS, ...KIND_CHANGER_WORDS],
-  ...["vollkorn", "getrocknet", "gefroren", "dried", "whole", "wholegrain", "wholewheat", "glutenfrei", "laktosefrei"],
-);
 /** Words that are only preparation or filler: a part of them after an alternative is no alternative either. */
 const PREPARATION = foldedSet(...KITCHEN_WORDS, ...NOISE_WORDS, ...ADVERB_WORDS, "und", "and");
 
 const wordsOfPart = (part: string): string[] => normalize(part).match(/[\p{L}]+/gu) ?? [];
 const inWords = inSetOrDeclined;
-/** Does the part carry a kind or product word, a fat level or a flour type? */
-const carriesKind = (part: string): boolean =>
-  wordsOfPart(part).some((w) => inWords(KIND_PART, w)) || /\d\s*%/u.test(part) || namesPrefixedType(part);
 const onlyPreparation = (part: string): boolean => {
   const ws = wordsOfPart(part);
   return ws.length > 0 && ws.every((w) => inWords(PREPARATION, w));
@@ -49,13 +46,17 @@ const TEMPERATURE = /\d+(?:[.,]\d+)?\s*(?:°(?:\s*[CF]\b)?|(?:grad|degrees?)\b(?
  */
 export function split(name: string): { main: string; tail: string; alternatives: string[] } {
   const segments: string[] = [];
+  const dropped: string[] = [];
   const written = /^(?:er|en|n|e|s)$/u;
-  let noBrackets = name.replace(TEMPERATURE, " ").replace(/\(([^)]*)\)/g, (_m, inner: string) => {
-    // "Ei(er)" is a written plural, not a bracket with a kind.
-    if (written.test(inner)) return "";
-    segments.push(inner);
-    return " ";
-  });
+  let noBrackets = withoutPlaceNote(name)
+    .replace(TEMPERATURE, " ")
+    .replace(/\(([^)]*)\)/g, (_m, inner: string) => {
+      // "Ei(er)" is a written plural, not a bracket with a kind.
+      if (written.test(inner)) return "";
+      const kept = withoutNotes(inner, dropped);
+      if (kept) segments.push(kept);
+      return " ";
+    });
   // "Walnusskerne ersatzweise Haselnusskerne" works like "Walnusskerne, ersatzweise Haselnusskerne": the marker word starts a part of its own.
   // A joining word before the marker goes with it ("Butter oder alternativ Margarine" is "Butter, alternativ Margarine").
   noBrackets = noBrackets.replace(
@@ -69,7 +70,15 @@ export function split(name: string): { main: string; tail: string; alternatives:
   const kindAfter: ("or" | "example" | "alternative" | undefined)[] = [];
   let sticky: "or" | "example" | "alternative" | undefined;
   let previousKind = false;
-  const commaParts = i >= 0 ? noBrackets.slice(i + 1).split(/,(?!\d)/) : [];
+  const mainPart = i >= 0 ? noBrackets.slice(0, i) : noBrackets;
+  const commaParts =
+    i >= 0
+      ? noBrackets
+          .slice(i + 1)
+          .split(/,(?!\d)/)
+          .map((part) => refiningSources(withoutNotes(part, dropped), mainPart))
+          .filter(Boolean)
+      : [];
   for (const part of commaParts) {
     const own = kindOf(part);
     if (own) sticky = own;
@@ -78,16 +87,45 @@ export function split(name: string): { main: string; tail: string; alternatives:
     previousKind = carriesKind(part);
     kindAfter.push(own ?? (sticky === "alternative" && onlyPreparation(part) ? "example" : sticky));
   }
+  const bracketParts = segments.map((seg) => refiningSources(seg, mainPart)).filter(Boolean);
+  segments.length = 0;
+  segments.push(...bracketParts);
   const bracketKinds = segments.map(kindOf);
   segments.push(...commaParts);
   const kinds = [...bracketKinds, ...kindAfter];
+  // A kind that only a dropped note recommends ("festkochende sind besser") stays, when no part of the whole name (brackets and
+  // comma parts together) names a kind; judged on the whole name, so "Erbsen, frisch, TK ist auch ok" never mixes TK and fresh.
+  const recommended = keptKindsOf(dropped);
+  if (recommended && !carriesKind(mainPart) && !segments.some((seg, n) => !kinds[n] && carriesKind(seg))) {
+    segments.push(recommended);
+    kinds.push(undefined);
+  }
   const alternatives = segments.flatMap((s, n) => (kinds[n] === "alternative" ? alternativePieces(s) : []));
   return {
-    main: i >= 0 ? noBrackets.slice(0, i) : noBrackets,
+    main: mainPart,
     tail: segments.filter((_s, n) => !kinds[n]).join(" "),
     alternatives,
   };
 }
+
+/**
+ * A product the source names stays only when it is a closer form of the main name that the matcher takes as the same thing
+ * (`closerForm`: "Essig" and "Himbeeressig", not "Zucker" and "Puderzucker"). One that replaces the written product ("Dinkelmehl" with "Weizenmehl") or is no product is dropped, so it is never
+ * searched before the written name and never travels with the name when lines are merged.
+ */
+function refiningSources(part: string, main: string): string {
+  const head =
+    (main.match(/[\p{L}]+/gu) ?? [])
+      .filter((w) => !/^(?:type|typ)$/iu.test(w))
+      .pop()
+      ?.toLowerCase() ?? "";
+  const refines = (product: string): boolean => head.length >= 2 && closerForm(head, product);
+  return part
+    .split(/\s*,(?!\d)\s*/)
+    .filter((p) => !SOURCE_PART.test(p) || refines(p.replace(SOURCE_PART, "").trim()))
+    .join(", ");
+}
+const SOURCE_PART = new RegExp(`^${SOURCE_MARKER}\\s+`, "iu");
 
 /** The alternatives one part names, each with its marker: "(ersatzweise X; wahlweise Y)" has two; a piece without a marker is preparation or a note. */
 const alternativePieces = (part: string): string[] =>
@@ -100,7 +138,8 @@ const alternativePieces = (part: string): string[] =>
 function kindOf(part: string): "or" | "example" | "alternative" | undefined {
   if (ALTERNATIVE.test(part)) return "alternative";
   if (EXAMPLE.test(part)) return "example";
-  return OR.test(part) ? "or" : undefined;
+  // A clause that rejects a kind ("keine TK oder Dosenware") is no alternative: its words stay, so the name is its own identity.
+  return OR.test(part) && !isRejection(part) ? "or" : undefined;
 }
 
 /** The alternatives a text offers ("..., ersatzweise normale Walnusskerne", "(wahlweise Pinienkerne)"), as written with their marker. */

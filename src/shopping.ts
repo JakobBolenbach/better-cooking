@@ -9,10 +9,13 @@ import { baseUnit as base, unitFor } from "./units";
 import { isEquipment } from "./cooking";
 import { indentOf } from "./hanging";
 import { onlyWater } from "./buyName";
+import { stickName } from "./stickForms";
 import { isWater } from "./water";
+import { isEquipmentName } from "./equipmentLine";
 import { isContainer, sameSize, sizeOf, splitWithSize } from "./containerSize";
 import { kindsOf, nameRank, pluralName, plainName, sameIngredient } from "./ingredientKey";
 import { alternativesOf, withoutAlternatives } from "./ingredientTail";
+import { asWritten, hasRejection, isSourceAlternative } from "./ingredientNotes";
 import type { IngredientGroup } from "./types";
 
 export interface Item {
@@ -56,8 +59,8 @@ export function itemsFromRecipe(
     g.ingredients.forEach((line, zi) => {
       if (skip.includes(`${gi}-${zi}`)) return;
       const item = itemFromLine(line, title, factor);
-      // Water comes from the tap: never on the list.
-      if (!isWater(item.name) && !onlyWater(item.name)) out.push(item);
+      // Water comes from the tap and a mould or a mortar is kitchen equipment: never on the list.
+      if (!isWater(item.name) && !onlyWater(item.name) && !isEquipmentName(item.name)) out.push(item);
     });
   });
   return out;
@@ -80,13 +83,21 @@ export function itemFromLine(line: string, recipe: string | undefined, factor = 
   // Without state and use words ("weiche Butter", "Salz nach Geschmack"); kitchen work in front of the noun falls away for the ingredients of WORK_NOUNS only.
   const base = plainName(writtenPlural(line, ingredientName(line) || q.rest || line.trim(), amount));
   // Kinds after a comma or in brackets ("Zucker, braun", "Milch (3,5 %)") are part of the ingredient.
-  const kinds = kindsOf(q.rest);
-  let name = kinds ? `${base}, ${kinds}` : base;
+  // A clause that rejects a kind ("TK sind nicht geeignet") keeps the whole name as written, in place (not read as kinds): no product meets it.
+  const rejecting = hasRejection(q.rest);
+  const kinds = rejecting ? "" : kindsOf(q.rest);
+  let name = rejecting ? asWritten(q.rest) : kinds ? `${base}, ${kinds}` : base;
   // "..., ersatzweise normale Walnusskerne" is no kind, but the buyer may take it: it stays on the line in brackets, the identity ignores it.
   const alternatives = alternativesOf(q.rest);
   if (alternatives.length) name += ` (${alternatives.join("; ")})`;
   if (q.size) name += ` (${q.size})`;
   let unit = q.amount !== undefined ? q.unit : undefined;
+  // "1 Stange Zimt" is a cinnamon stick: the stick form stays in the name, the sticks are the pieces.
+  const stick = stickName(unit, base, q.amount);
+  if (stick) {
+    unit = undefined;
+    name = kinds ? `${stick}, ${kinds}` : stick;
+  }
   const compound = q.amount !== undefined && !unit && !kinds ? COMPOUND_UNIT.exec(name) : null;
   if (compound) {
     const [, noun, word] = compound;
@@ -190,11 +201,15 @@ export function readItemLine(line: string): Item | undefined {
  */
 function mergedName(a: Item, b: Item, amount: number, unit: string | undefined): string {
   let name = nameRank(b.name) < nameRank(a.name) ? plainName(b.name) : a.name;
+  // A product a source names belongs to the recipe of that line only: it stays when both lines have it, whichever line comes first.
+  const altsA = alternativesOf(a.name);
+  const altsB = alternativesOf(b.name);
+  const shared = (x: string): boolean => altsA.includes(x) && altsB.includes(x);
+  const stays = (x: string): boolean => !isSourceAlternative(x) || shared(x);
+  if (alternativesOf(name).some((x) => !stays(x))) name = withoutAlternatives(name);
   // The alternatives of both lines stay (the second search name of the plan): "... (ersatzweise X)" is not lost by a plainer line.
   const has = alternativesOf(name);
-  const missing = [...alternativesOf(a.name), ...alternativesOf(b.name)].filter(
-    (x, i, all) => all.indexOf(x) === i && !has.includes(x),
-  );
+  const missing = [...altsA, ...altsB].filter((x, i, all) => all.indexOf(x) === i && !has.includes(x) && stays(x));
   if (missing.length) {
     // In front of the size of a can ("Tomaten (400 g)"), which stays the last bracket (sizeOf reads only that one).
     const own = sizeOf(name);

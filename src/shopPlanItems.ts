@@ -10,6 +10,7 @@ import { chainPlanData, type ChainPlanData } from "./chainPlanInput";
 import { parseProductChoices, type ProductChoice } from "./productChoices";
 import { isContainer, sizeOf, splitWithSize } from "./containerSize";
 import { ingredientKey } from "./ingredientKey";
+import { pieceUnit } from "./pieceWeights";
 import { baseUnit } from "./units";
 import { isSizedPieceUnit, isYeastPacket } from "./unitConversion";
 import { boughtAs, eggsNeeded, type EggPart } from "./buyAs";
@@ -84,7 +85,9 @@ export function shopItemsFromList(text: string): ShopItem[] {
     }
     const key = ingredientKey(name) || name.trim().toLowerCase();
     const item: ShopItem = { key, name: name.trim(), ...(amount !== undefined ? { amount } : {}) };
-    if (amount !== undefined && unit) item.unit = unit;
+    // A stalk of an item with a piece weight is a piece: the exact price per piece is used before any estimate by weight.
+    const each = pieceUnit(key, unit);
+    if (amount !== undefined && each) item.unit = each;
     if (amount !== undefined && unit && isYeastPacket(unit, name)) item.packet = unit;
     if (packOnly) Object.assign(item, { packOnly: true, ...(container ? { container } : {}) });
     add(item);
