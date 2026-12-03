@@ -109,6 +109,8 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
     "Only the address of the page is sent: for Penny the region and week, for Kaufland the market number, for Globus the market and the name of an ingredient, for Fristo the market page, for Aldi Nord and Aldi Süd none of these. No cookies, no accounts.",
   fetchConfirmReference:
     "For ingredients no chain in your plan has, Better Cooking also reads the regular prices of Aldi Nord (www.aldi-nord.de), even when no Aldi Nord store is near you. Only the addresses of product pages are sent, so the ingredients on your shopping list can be told from them, and your IP address; your place is not sent. Without the tick below, no request goes there.",
+  fetchConfirmReferenceBack:
+    'For ingredients no chain in your plan has, Better Cooking also reads the regular prices of Aldi Nord (www.aldi-nord.de), even when no Aldi Nord store is near you. Only the addresses of product pages are sent, so the ingredients on your shopping list can be told from them, and your IP address; your place is not sent. "Allow reference prices" only saves your answer on this device; no fetch starts. Until then, no request goes there.',
   fetchReferenceBox: "Ask Aldi Nord (www.aldi-nord.de) for reference prices",
   fetchReferenceTitle: "Reference prices from Aldi Nord?",
   fetchReferenceNo: "No reference prices",

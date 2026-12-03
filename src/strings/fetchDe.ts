@@ -111,6 +111,8 @@ export const fetchDe = {
     "Gesendet wird nur die Adresse der Seite: bei Penny Region und Woche, bei Kaufland die Markt-Nummer, bei Globus Markt und der Name einer Zutat, bei Fristo die Marktseite, bei Aldi Nord und Aldi Süd nichts davon. Keine Cookies, keine Konten.",
   fetchConfirmReference:
     "Für Zutaten, die keine Kette in deinem Plan hat, liest Better Cooking auch die normalen Preise von Aldi Nord (www.aldi-nord.de), selbst wenn kein Aldi-Nord-Laden in deiner Nähe ist. Gesendet werden nur die Adressen von Produktseiten, an denen man die Zutaten deiner Einkaufsliste erkennen kann, und deine IP-Adresse; dein Ort wird nicht gesendet. Ohne das Häkchen darunter geht keine Anfrage dorthin.",
+  fetchConfirmReferenceBack:
+    "Für Zutaten, die keine Kette in deinem Plan hat, liest Better Cooking auch die normalen Preise von Aldi Nord (www.aldi-nord.de), selbst wenn kein Aldi-Nord-Laden in deiner Nähe ist. Gesendet werden nur die Adressen von Produktseiten, an denen man die Zutaten deiner Einkaufsliste erkennen kann, und deine IP-Adresse; dein Ort wird nicht gesendet. „Richtpreise erlauben“ speichert nur deine Antwort auf diesem Gerät; es startet kein Abruf. Bis dahin geht keine Anfrage dorthin.",
   fetchReferenceBox: "Aldi Nord (www.aldi-nord.de) nach Richtpreisen fragen",
   fetchReferenceTitle: "Richtpreise von Aldi Nord?",
   fetchReferenceNo: "Keine Richtpreise",

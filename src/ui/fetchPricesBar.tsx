@@ -3,6 +3,7 @@
 // one-time notice per device that says which hosts are asked, how much is read and what is sent. A run starts only from a tap here. The notice
 // is an inline panel (no dialog layer), the menu a native `details`. Part of the UI from src/ui/subPages.tsx (Preact).
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { decide, noticeKind, type Outcome } from "../fetchAnswer";
 import { barModel, needsFetch, shortDay, weekdayOf } from "../fetchBar";
 import type { LargeSize, PricesApi, Step } from "../fetchProgress";
 import { summarizeRun } from "../fetchStatus";
@@ -74,13 +75,16 @@ function Notice(p: {
   const [ref, setRef] = useState(false);
   const chains = p.api.chainsInUse(p.stores, p.catalogs);
   const refChain = chains.some((c) => c.reference);
+  // The way back has no box: its main button is the consent itself (and says so).
   const refBox = refChain && (
     <>
-      <p data-reference-notice>{tr("fetchConfirmReference")}</p>
-      <label class="rz-haken-zeile rz-holen-auto" data-reference-box>
-        <input type="checkbox" checked={ref} onChange={(e) => setRef((e.target as HTMLInputElement).checked)} />
-        {tr("fetchReferenceBox")}
-      </label>
+      <p data-reference-notice>{tr(p.back ? "fetchConfirmReferenceBack" : "fetchConfirmReference")}</p>
+      {!p.back && (
+        <label class="rz-haken-zeile rz-holen-auto" data-reference-box>
+          <input type="checkbox" checked={ref} onChange={(e) => setRef((e.target as HTMLInputElement).checked)} />
+          {tr("fetchReferenceBox")}
+        </label>
+      )}
     </>
   );
   if (p.onlyReference)
@@ -95,7 +99,7 @@ function Notice(p: {
             type="button"
             class="rz-knopf rz-knopf-haupt"
             ref={yes}
-            onClick={() => p.onYes(auto, refChain ? ref : undefined)}
+            onClick={() => p.onYes(auto, refChain && !p.back ? ref : undefined)}
           >
             {tr(p.back ? "fetchReferenceAllow" : "fetchConfirmYes")}
           </button>
@@ -134,7 +138,7 @@ function Notice(p: {
           type="button"
           class="rz-knopf rz-knopf-haupt"
           ref={yes}
-          onClick={() => p.onYes(auto, refChain ? ref : undefined)}
+          onClick={() => p.onYes(auto, refChain && !p.back ? ref : undefined)}
         >
           {tr("fetchConfirmYes")}
         </button>
@@ -190,6 +194,13 @@ export function FetchPricesBar(p: {
     api.setAuto(on);
     again((n) => n + 1);
   };
+  const kind = noticeKind(api.confirmed(), asking?.back === true);
+  const apply = (o: Outcome, force: boolean) => {
+    if (o.confirm) api.confirm(o.confirm.auto, o.confirm.reference);
+    if (o.reference !== undefined) api.confirmReference?.(o.reference);
+    if (o.run) start(force);
+    else setAsking(null);
+  };
   const tap = (force: boolean) =>
     api.confirmed() && !api.referenceAsk?.(p.stores, p.catalogs) ? start(force) : setAsking({ force });
   if (state.running) return <Progress api={api} />;
@@ -233,23 +244,12 @@ export function FetchPricesBar(p: {
         api={api}
         stores={p.stores}
         catalogs={p.catalogs}
-        onlyReference={api.confirmed()}
-        back={asking.back}
-        onYes={(auto, reference) => {
-          if (api.confirmed()) {
-            if (reference !== undefined) api.confirmReference?.(reference);
-          } else api.confirm(auto, reference);
-          // From the way back only the answer is saved: the user did not ask for a fetch.
-          if (asking.back) setAsking(null);
-          else start(asking.force);
-        }}
+        onlyReference={kind !== "first"}
+        back={kind === "back"}
+        onYes={(auto, reference) => apply(decide(kind, { yes: true, auto, reference }), asking.force)}
         // On the second notice "No" declines only the reference prices (remembered on this device) and the fetch the user asked for still runs;
-        // from the way back a No (Cancel) just closes the notice.
-        onNo={() => {
-          if (!api.confirmed() || asking.back) return setAsking(null);
-          api.confirmReference?.(false);
-          start(asking.force);
-        }}
+        // from the way back a No (Cancel) just closes the notice (src/fetchAnswer.ts).
+        onNo={() => apply(decide(kind, { yes: false }), asking.force)}
       />
     );
   const need = needsFetch(model);

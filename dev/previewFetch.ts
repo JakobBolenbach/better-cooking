@@ -95,7 +95,13 @@ export function previewFetch(mode: string | null, render: () => void): PricesApi
     },
     cancel: () => set({ ...state, running: false }),
     confirmed: () => confirmed,
-    confirm: (on, reference) => void ((confirmed = true), (auto = on === true), (referenceTicked = reference === true)),
+    confirm: (on, reference) =>
+      void (
+        (confirmed = true),
+        (auto = on === true),
+        (referenceTicked = reference === true),
+        (answered = answered || reference !== undefined)
+      ),
     referenceAsk: () => !referenceTicked && !answered,
     referenceDeclined: () => answered && !referenceTicked,
     confirmReference: (on) => void ((referenceTicked = on), (answered = true)),
