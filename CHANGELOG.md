@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added
+
+- **Shopping: substitute products price a line as an estimate (#369, Refs #342).** When no product of the name exists, a close substitute may price the line: Vanillinzucker for Vanillezucker, Speisequark Magerstufe for Magerquark, a generic Fond for Geflügelfond, Hühnerfond and Rinderfond (never a fish or vegetable stock), a light or lactose-free product for the plain name, a red onion for an onion. A substitute never beats a real match: it is dropped as soon as any store has a real product for the item or a price of your own stands. The plan marks the line "Ersatz: <product>, geschätzt" ("Substitute: <product>, estimated"). No new request is made.
+
 ### Fixed
 
 - **Shopping: "neutrales Öl" is recognized (#352, Refs #342).** "neutrales Öl", "geschmacksneutrales Öl", "neutrales Speiseöl", "neutral cooking oil" and "neutral-tasting oil" (also with a use phrase such as "zum Braten und Frittieren" or "aus der Flasche") are bought as sunflower oil, then rapeseed oil, behind any alternative the recipe wrote. In front of an oil that is neutral by nature ("neutrales Rapsöl", Sonnenblumen-, Brat-, Maiskeim-, Distel-, Sojaöl) "neutral" is only dropped; for Kokos- or Sesamöl and any other oil it stays, as it tells the variety apart.
