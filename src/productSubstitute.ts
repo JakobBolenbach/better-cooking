@@ -2,8 +2,9 @@
 // of that name exists, shown in the plan as an estimate ("Ersatz: <product>, geschätzt"). Unlike an alias (src/productAlias.ts, the same
 // product under another name) a substitute is a different product, so:
 // - A substitute never beats a real match: it is tried only when none of the item's names has a real product at the store, and the
-//   planner drops a substitute row when a store in scope (every store of the plan, the chosen ones in the mode "chosen") has a real
-//   usable price for the item, a hand price included (`usablePrices` in src/shopPrices.ts, the same rules as for any price).
+//   planner drops a substitute row when a real usable price stands (`usablePrices` in src/shopPrices.ts, the same rules as for any price, a
+//   hand price included): at a store with a real price of its own, or, outside the scope (the chosen stores in the mode "chosen"), at any
+//   store; inside the scope it stays while no store of it has a real price. A substitute price is never the best price elsewhere.
 // - Two kinds. A table entry names the shelf words of the substitute, met by equal title words, with veto words and an allowlist `only`,
 //   like an alias (a bare "Fond" is no entry: its kind is not known). A variant word (light, lactose-free, a red onion for an onion) is a product the
 //   matcher already meets with a lower score; a title with it is a substitute for a name that did not ask for it, and is dropped as

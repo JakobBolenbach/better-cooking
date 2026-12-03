@@ -280,15 +280,34 @@ export function usablePrices(
   today: string,
   scope?: ReadonlySet<string>,
 ): Map<string, NeedPrice> {
-  // A substitute never beats a real price (src/productSubstitute.ts): its rows count only when no real row of a store in `scope` (the
-  // stores of the plan; the chosen ones in the mode "chosen"; without it, every store) is usable under the same rules as below.
-  if (rows.some((r) => r.substitute && rowFits(item, r))) {
-    const real = rows.filter((r) => !r.substitute);
-    const counts = real.filter((r) => !r.fallback && !r.earlier && !r.aiNo && (!scope || scope.has(r.store)));
-    if (usableOf(item, counts, s, today).size) return usableOf(item, real, s, today);
+  // A substitute never beats a real price (src/productSubstitute.ts). Where any real row is usable (same rules as below; a fallback, a
+  // `statt` or an ai-no row is none): a store with a real price of its own takes that one, a store with only a substitute keeps it only
+  // when it is in `scope` (the chosen stores in the mode "chosen", else every store) and no store in `scope` has a real price.
+  if (!rows.some((r) => r.substitute && rowFits(item, r))) return usableOf(item, rows, s, today);
+  const all = usableOf(item, rows, s, today);
+  const real = rows.filter((r) => !r.substitute);
+  const strict = usableOf(
+    item,
+    real.filter((r) => !r.fallback && !r.earlier && !r.aiNo),
+    s,
+    today,
+  );
+  if (!strict.size) return all;
+  const realAll = usableOf(item, real, s, today);
+  const covered = !scope || [...strict.keys()].some((id) => scope.has(id));
+  const out = new Map<string, NeedPrice>();
+  for (const [store, p] of all) {
+    const own = isSubstitutePrice(p) && strict.has(store) ? realAll.get(store) : undefined;
+    if (!isSubstitutePrice(p)) out.set(store, p);
+    else if (own) out.set(store, own);
+    else if (scope?.has(store) && !covered) out.set(store, p);
   }
-  return usableOf(item, rows, s, today);
+  return out;
 }
+
+/** A price made of a substitute product (wholly or in part): an estimate, never a store's best price elsewhere. */
+export const isSubstitutePrice = (p: NeedPrice): boolean =>
+  p.row.substitute === true || !!p.parts?.some((x) => x.row.substitute);
 
 function usableOf(item: PriceWish, rows: PriceRow[], s: ShopSettings, today: string): Map<string, NeedPrice> {
   const best = new Map<string, NeedPrice>();

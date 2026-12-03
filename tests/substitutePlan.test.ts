@@ -151,6 +151,77 @@ describe("two stores", () => {
   });
 });
 
+describe("a substitute is never the best price elsewhere", () => {
+  const THREE = `# Stores
+
+## Branches
+
+| Chain | Store | Address | Coordinates | Id | Use |
+| --- | --- | --- | --- | --- | --- |
+| Aldi Nord | Aldi | | | | yes |
+| Globus | Globus | | | | yes |
+| Lidl | Lidl | | | | yes |
+`;
+  const three = (list: string, aldi: RegularRow[], globus: RegularRow[], lidl: RegularRow[], hand = "") =>
+    planInput(list, THREE + hand, {
+      catalogs: {
+        "aldi-nord": note(aldi),
+        globus: note(globus).replace("aldi-nord", "globus"),
+        lidl: note(lidl).replace("aldi-nord", "lidl"),
+      },
+      today: TODAY,
+    });
+  const idOf = (i: ReturnType<typeof three>, start: string) =>
+    i.stores.find((s) => s.id.startsWith(start))?.id as string;
+  const view = (i: ReturnType<typeof three>, chosen: string[], perStoreCost = 0) => {
+    const req = { today: TODAY, mode: "chosen" as const, chosen, settings: { perStoreCost } };
+    return planView(runPlan(i, req), i, req);
+  };
+  const MQ = "- [ ] 500 g Magerquark\n";
+  it("a store outside the choice with only a substitute is not the cheapest elsewhere when another store has a real price", () => {
+    const i = three(MQ, [regular("Speisequark Magerstufe", 0.49)], [regular("Magerquark", 0.99)], []);
+    const v = view(i, [idOf(i, "lidl")]);
+    expect(v?.missing).toEqual([{ name: "Magerquark", elsewhere: { store: "Globus", price: 0.99 } }]);
+  });
+  it("a store outside the choice with only a substitute is not named as the cheapest elsewhere at all", () => {
+    const i = three(MQ, [regular("Speisequark Magerstufe", 0.49)], [], []);
+    const m = view(i, [idOf(i, "lidl")])?.missing;
+    expect(m?.map((x) => [x.name, x.elsewhere])).toEqual([["Magerquark", undefined]]);
+    expect(m?.[0].why).toBeDefined();
+  });
+  it("inside one store a real hand price beats the cheaper substitute row of the catalog", () => {
+    const hand = ["| Aldi | Magerquark |  | 1.29 | 500 g |  |  | 2026-11-20 | manual |"];
+    const i = three(
+      MQ,
+      [regular("Speisequark Magerstufe", 0.49)],
+      [],
+      [],
+      "\n## Prices\n\n| Store | Item | Brand | Price | Amount | From | Until | Seen | Source |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n" +
+        hand.join("\n"),
+    );
+    const v = view(i, [idOf(i, "aldi")]);
+    expect(v?.stores[0].lines.map((l) => [l.price, l.substitute])).toEqual([[1.29, undefined]]);
+  });
+  it("a chosen store keeps its substitute while no chosen store has a real price", () => {
+    const i = three(MQ, [regular("Speisequark Magerstufe", 0.49)], [regular("Magerquark", 0.99)], []);
+    const v = view(i, [idOf(i, "aldi")]);
+    expect(v?.stores[0].lines.map((l) => [l.price, l.substitute])).toEqual([[0.49, true]]);
+  });
+  it("a detour hint does not name a store that has the item only as a substitute", () => {
+    const list = MQ + "- [ ] 250 g Butter\n";
+    const butter = regular("Butter", 1.99, "250 g");
+    const i = three(
+      list,
+      [regular("Speisequark Magerstufe", 0.49)],
+      [butter],
+      [regular("Speisequark Magerstufe", 0.59)],
+    );
+    const v = view(i, [idOf(i, "aldi"), idOf(i, "globus")], 5);
+    expect(v?.hints.length).toBeGreaterThan(0);
+    expect(v?.hints.every((h) => h.alsoAt === undefined)).toBe(true);
+  });
+});
+
 describe("the plan", () => {
   it("marks the line as a substitute with the product", () => {
     const i = input("- [ ] 500 g Magerquark\n", [regular("Speisequark Magerstufe", 0.99)]);

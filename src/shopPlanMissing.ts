@@ -5,7 +5,15 @@ import { language } from "./i18n";
 import { amountKind, type PlanInput } from "./shopPlanItems";
 import { parseAmount } from "./shopAmount";
 import type { ShopHint, ShopItem, ShopPlan } from "./shopPlan";
-import { priceUsable, realScope, rowFits, usablePrices, type PriceRow, type ShopSettings } from "./shopPrices";
+import {
+  isSubstitutePrice,
+  priceUsable,
+  realScope,
+  rowFits,
+  usablePrices,
+  type PriceRow,
+  type ShopSettings,
+} from "./shopPrices";
 import { amountText } from "./shopping";
 import type { HintView, MissingView, MissingWhy, ViewRequest } from "./shopPlanView";
 
@@ -77,7 +85,10 @@ function alsoAt(h: ShopHint, input: PlanInput, prices: Prices): string | undefin
   let best: { name: string; sum: number } | undefined;
   for (const st of input.stores) {
     if (st.name === h.store) continue;
-    const sums = items.map((it) => prices(it).get(st.id)?.price);
+    const sums = items.map((it) => {
+      const p = prices(it).get(st.id);
+      return p && !isSubstitutePrice(p) ? p.price : undefined;
+    });
     if (sums.some((p) => p === undefined)) continue;
     const sum = sums.reduce<number>((t, p) => t + (p ?? 0), 0);
     if (!best || sum < best.sum) best = { name: st.name, sum };

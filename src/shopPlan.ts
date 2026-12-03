@@ -21,6 +21,7 @@ import {
   MAX_CANDIDATES,
   MAX_STORES,
   isoDay,
+  isSubstitutePrice,
   realScope,
   resolveSettings,
   usablePrices,
@@ -103,13 +104,14 @@ function hintsFor(ctx: Context, { subset, at }: Built): ShopHint[] {
   return hints;
 }
 
-/** Per item, the cheapest store (name) and price among all stores that sell it. */
+/** Per item, the cheapest store (name) and price among all stores that sell it; a substitute price is an estimate and never counts. */
 function cheapestElsewhere(all: ShopStore[], perItem: Map<string, NeedPrice>[]): Context["elsewhere"] {
   return perItem.map((m) => {
     let best: { store: string; price: number } | undefined;
     for (const st of all) {
       const p = m.get(st.id);
-      if (p && (!best || p.price < best.price - EPS)) best = { store: st.name, price: p.price };
+      if (p && !isSubstitutePrice(p) && (!best || p.price < best.price - EPS))
+        best = { store: st.name, price: p.price };
     }
     return best;
   });
