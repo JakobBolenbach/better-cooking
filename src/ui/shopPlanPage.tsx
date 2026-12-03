@@ -2,7 +2,7 @@
 // with a subtotal, the total and notes. Display only: it takes the two notes' texts and the settings and has no way to change a note.
 // Part of the UI from src/ui/App.tsx (Preact).
 import type { ComponentChildren } from "preact";
-import { useMemo, useState } from "preact/hooks";
+import { useMemo } from "preact/hooks";
 import { todayIso } from "../parse";
 import type { Settings } from "../settings";
 import { planInput, runPlan, shopSettingsOf } from "../shopPlanItems";
@@ -16,8 +16,10 @@ import { NeedsInputHint } from "./needsInputHint";
 import { MigrateBanner } from "./migrateBanner";
 import { PageTitle } from "./pageTitle";
 import { Icon } from "./icons";
-import { Missing, Notes, StoreSections, Total, type OnChoice, type PlanChoice } from "./shopPlanParts";
+import { Missing, Notes, StoreSections, Total, type PlanChoice } from "./shopPlanParts";
 import { ReferenceSection } from "./shopPlanRef";
+import { referenceFlags, useSourcesNote } from "./useSourcesNote";
+import { useChoice } from "./useChoice";
 import { RouteBlock, type RouteKit } from "./shopPlanRoute";
 import type { StoresEdit } from "../storesEdit";
 import type { PlanMode, ShopPlanUi } from "./shopPlanUi";
@@ -146,6 +148,8 @@ export function ShopPlanPage(p: {
   onStores: () => void;
   /** The hint's button: to "Where do you shop?" on the Stores page (#330). Unset: it leads to the Stores page. */
   onNear?: () => void;
+  /** The reference hint's button: opens the setting "Fetch reference prices". Unset: no button. */
+  onSettings?: () => void;
   onBack: () => void;
   /** A notice about two notes for the Stores note, shown under the title. */
   conflict?: ComponentChildren;
@@ -163,34 +167,22 @@ export function ShopPlanPage(p: {
       }),
     [p.shopping, p.stores, p.catalogs, today, settings.includeAppOnly, JSON.stringify(p.searchRecord ?? null)],
   );
-  // The product a tap on "Not this product" just rejected, so the tap can be taken back (a mis-tap needs no trip into the note).
-  const [rejected, setRejected] = useState<PlanChoice | null>(null);
-  const write = (c: PlanChoice, what: "no" | "yes" | "undo") =>
-    p.onEdit?.({
-      kind: "choice",
-      edit:
-        what === "undo"
-          ? { kind: "remove", item: c.item, store: c.store, product: c.product }
-          : { kind: "set", item: c.item, store: c.store, product: c.product, choice: what },
-    });
-  const choose: OnChoice | undefined =
-    p.onEdit &&
-    ((c, what) => {
-      setRejected(what === "no" ? c : null);
-      void write(c, what);
-    });
+  const { rejected, undo, choose } = useChoice(p.onEdit);
   const ids = input.stores.map((s) => s.id);
   // Until the user ticks, every store is used; a store that is gone from the note is dropped.
   const chosen = (picked ?? ids).filter((id) => ids.includes(id));
   const empty = planEmpty(input);
   const none = mode === "chosen" && chosen.length === 0;
-  const key = JSON.stringify([settings, today, mode, chosen]);
+  const reference = referenceFlags({ ...p, today });
+  const key = JSON.stringify([settings, today, mode, chosen, reference]);
   const view = useMemo(() => {
     if (empty || none) return null;
-    const req = { today, mode, chosen, settings };
+    const req = { today, mode, chosen, settings, reference };
     return planView(runPlan(input, req), input, req);
   }, [input, key]);
   const why = empty ?? (view && nothingPriced(view) ? "noMatch" : null);
+  // The summary of what was searched and the hint: under the plan, under "no match" and under "no prices".
+  const sources = useSourcesNote({ ...p, today }, reference, input, view?.sources, empty);
   const missing = lackingOf(input);
   const damaged = input.stores.filter((st) => input.fetched[st.id]?.state === "damaged").map((st) => st.name);
   const lacking = useMemo(() => needsInput(p.stores), [p.stores]);
@@ -201,13 +193,21 @@ export function ShopPlanPage(p: {
       {p.conflict}
       {p.migration && <MigrateBanner api={p.migration} stores={p.stores} catalogs={p.catalogs} />}
       {p.prices && (
-        <FetchPricesBar api={p.prices} stores={p.stores} catalogs={p.catalogs} onPlace={p.onNear ?? p.onStores} />
+        <FetchPricesBar
+          api={p.prices}
+          stores={p.stores}
+          catalogs={p.catalogs}
+          onPlace={p.onNear ?? p.onStores}
+          openBack={sources.bar.openBack}
+          onAnswer={sources.bar.onAnswer}
+        />
       )}
       {lacking && <NeedsInputHint onNear={p.onNear ?? p.onStores} />}
       {empty ? (
         <>
           {!(lacking && empty === "noStores") && <Empty why={empty} onStores={p.onStores} place={!!input.home} />}
-          <Damaged names={damaged} />
+          <Damaged names={sources.note ? [] : damaged} />
+          {sources.note}
         </>
       ) : (
         <>
@@ -222,27 +222,21 @@ export function ShopPlanPage(p: {
           {why && (
             <>
               <Empty why={why} onStores={p.onStores} place={!!input.home} />
-              <Damaged names={damaged} />
+              <Damaged names={sources.note ? [] : damaged} />
+              {sources.note}
             </>
           )}
           {view && !why && (
             <>
-              {rejected && choose && (
-                <RejectedBar
-                  choice={rejected}
-                  onUndo={() => {
-                    setRejected(null);
-                    void write(rejected, "undo");
-                  }}
-                />
-              )}
+              {rejected && choose && <RejectedBar choice={rejected} onUndo={undo} />}
               {missing && !(missing === "noStores" && lacking) && <Lacking why={missing} place={!!input.home} />}
               {view.route && <RouteBlock route={view.route} kit={p.routeKit} />}
               <StoreSections stores={view.stores} onChoice={choose} />
               {view.reference && <ReferenceSection reference={view.reference} />}
               <Total view={view} />
+              {sources.note}
               <Missing items={view.missing} />
-              <Notes view={view} mode={mode} />
+              <Notes view={view} mode={mode} sourced={!!sources.note} />
             </>
           )}
         </>

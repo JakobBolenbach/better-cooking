@@ -89,4 +89,42 @@ export const shopPlanEn: Record<keyof typeof shopPlanDe, string> = {
   shopPlanAiNo: "AI: poor match",
   shopPlanNotThisFor: "Not this product: {product}",
   shopPlanAlwaysFor: "Always this product: {product}",
+  shopPlanSrcHead: "What the plan searched",
+  shopPlanSrcIntro: "When a price is missing, the source can be the reason. This is what the plan read per chain:",
+  shopPlanSrcLine: "{chain}: {what}",
+  shopPlanSrcNoNote: "no prices note yet",
+  shopPlanSrcCreates: "“Fetch prices” creates it",
+  shopPlanSrcForeign: "the path of the prices note holds another text, nothing is written there",
+  shopPlanSrcLargeButton: "“{button}” fetches the prices",
+  shopPlanSrcNotTarget: "not asked, state of the note",
+  shopPlanSrcDamaged: "prices note damaged",
+  shopPlanSrcRewrites: "“Fetch prices” rewrites it",
+  shopPlanSrcWide: "only offers asked",
+  shopPlanSrcOffersOnly: "offers only",
+  shopPlanSrcOffers: "offers",
+  shopPlanSrcEarlier: "earlier prices",
+  shopPlanSrcRegular: "regular prices by name",
+  shopPlanSrcNotYet: "regular prices not fetched yet",
+  shopPlanSrcHeld: "regular prices paused",
+  shopPlanSrcPaused: "automatic fetch only from {date}",
+  shopPlanSrcReference: "Reference prices: regular prices of {chains}, by name",
+  shopPlanRefOffOne:
+    "Fetch reference prices is off: without a reference price 1 item stays without a price. With the setting the plan can estimate it.",
+  shopPlanRefOffMany:
+    "Fetch reference prices is off: without a reference price {n} items stay without a price. With the setting the plan can estimate them.",
+  shopPlanRefDeclinedOne:
+    "Reference prices are not allowed on this device: 1 item stays without a price. You can allow them here, nothing is fetched by that.",
+  shopPlanRefDeclinedMany:
+    "Reference prices are not allowed on this device: {n} items stay without a price. You can allow them here, nothing is fetched by that.",
+  shopPlanRefPausedOne:
+    "Reference prices are on, but the automatic fetch rests until {date}: 1 item stays without a price as long as nothing is fetched.",
+  shopPlanRefPausedMany:
+    "Reference prices are on, but the automatic fetch rests until {date}: {n} items stay without a price as long as nothing is fetched.",
+  shopPlanRefNotFetchedOne: "Reference prices are on but not fetched yet: until then 1 item stays without a price.",
+  shopPlanRefNotFetchedMany: "Reference prices are on but not fetched yet: until then {n} items stay without a price.",
+  shopPlanRefStepFetch: "“Fetch prices” gets them.",
+  shopPlanRefStepNow: "“Fetch prices” gets them right now.",
+  shopPlanRefStepAsk: "“Fetch prices” asks you first whether they may be fetched.",
+  shopPlanRefSetting: "Open the setting",
+  shopPlanRefAllow: "Allow reference prices …",
 };

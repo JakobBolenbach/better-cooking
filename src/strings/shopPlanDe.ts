@@ -87,4 +87,42 @@ export const shopPlanDe = {
   shopPlanAiNo: "KI: eher nicht passend",
   shopPlanNotThisFor: "Nicht dieses Produkt: {product}",
   shopPlanAlwaysFor: "Immer dieses Produkt: {product}",
+  shopPlanSrcHead: "Was der Plan gesucht hat",
+  shopPlanSrcIntro: "Fehlt ein Preis, kann die Quelle der Grund sein. Das hat der Plan je Kette gelesen:",
+  shopPlanSrcLine: "{chain}: {what}",
+  shopPlanSrcNoNote: "noch keine Preisnotiz",
+  shopPlanSrcCreates: "„Preise holen“ legt sie an",
+  shopPlanSrcForeign: "am Pfad der Preisnotiz liegt ein anderer Text, dort wird nichts geschrieben",
+  shopPlanSrcLargeButton: "„{button}“ holt die Preise",
+  shopPlanSrcNotTarget: "wird nicht abgefragt, Stand der Notiz",
+  shopPlanSrcDamaged: "Preisnotiz beschädigt",
+  shopPlanSrcRewrites: "„Preise holen“ schreibt sie neu",
+  shopPlanSrcWide: "nur Angebote abgefragt",
+  shopPlanSrcOffersOnly: "nur Angebote",
+  shopPlanSrcOffers: "Angebote",
+  shopPlanSrcEarlier: "frühere Preise",
+  shopPlanSrcRegular: "Normalpreise nach Name",
+  shopPlanSrcNotYet: "Normalpreise noch nicht geholt",
+  shopPlanSrcHeld: "Normalpreise pausiert",
+  shopPlanSrcPaused: "automatischer Abruf erst ab {date}",
+  shopPlanSrcReference: "Richtpreise: Normalpreise von {chains}, nach Name",
+  shopPlanRefOffOne:
+    "Richtpreise holen ist aus: ohne Richtpreis bleibt 1 Artikel ohne Preis. Mit der Einstellung kann der Plan ihn schätzen.",
+  shopPlanRefOffMany:
+    "Richtpreise holen ist aus: ohne Richtpreis bleiben {n} Artikel ohne Preis. Mit der Einstellung kann der Plan sie schätzen.",
+  shopPlanRefDeclinedOne:
+    "Richtpreise sind auf diesem Gerät nicht erlaubt: 1 Artikel bleibt ohne Preis. Du kannst sie hier erlauben, geholt wird dabei nichts.",
+  shopPlanRefDeclinedMany:
+    "Richtpreise sind auf diesem Gerät nicht erlaubt: {n} Artikel bleiben ohne Preis. Du kannst sie hier erlauben, geholt wird dabei nichts.",
+  shopPlanRefPausedOne:
+    "Richtpreise sind an, aber der automatische Abruf ruht bis {date}: 1 Artikel bleibt ohne Preis, solange nichts geholt wird.",
+  shopPlanRefPausedMany:
+    "Richtpreise sind an, aber der automatische Abruf ruht bis {date}: {n} Artikel bleiben ohne Preis, solange nichts geholt wird.",
+  shopPlanRefNotFetchedOne: "Richtpreise sind an, aber noch nicht geholt: bis dahin bleibt 1 Artikel ohne Preis.",
+  shopPlanRefNotFetchedMany: "Richtpreise sind an, aber noch nicht geholt: bis dahin bleiben {n} Artikel ohne Preis.",
+  shopPlanRefStepFetch: "„Preise holen“ holt sie.",
+  shopPlanRefStepNow: "„Preise holen“ holt sie schon jetzt.",
+  shopPlanRefStepAsk: "„Preise holen“ fragt dich vorher, ob sie geholt werden dürfen.",
+  shopPlanRefSetting: "Einstellung öffnen",
+  shopPlanRefAllow: "Richtpreise erlauben …",
 };

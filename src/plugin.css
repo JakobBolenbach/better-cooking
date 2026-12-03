@@ -4325,7 +4325,8 @@ settings:
   color: var(--k-tinte);
 }
 .rz-sp-laden,
-.rz-sp-fehlt {
+.rz-sp-fehlt,
+.rz-sp-quellen {
   margin: 0 0 20px;
 }
 .rz-root .rz-sp-kopf {
