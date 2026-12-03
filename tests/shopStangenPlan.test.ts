@@ -9,6 +9,6 @@ describe("Stangen Lauch in the plan", () => {
   });
   it("3 Stangen Lauch against a per-piece row never prices one leek for three", () => {
     const { line } = plan("- [ ] 3 Stangen Lauch\n", "Lauch |  | 0.80 | 1 Stück |  |  | 2026-11-20 | manual");
-    expect(line?.price ?? 0).not.toBe(0.8);
+    expect(line).toMatchObject({ packs: 3, price: 2.4 });
   });
 });

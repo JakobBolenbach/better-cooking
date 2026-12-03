@@ -68,6 +68,11 @@ export function pieceWeight(key: string): number | undefined {
   return best?.grams;
 }
 
+/** The unit of a need: a stalk of an item with a piece weight ("3 Stangen Lauch") is a count of pieces, so no unit; otherwise as read. */
+export function pieceUnit(key: string, unit: string | undefined): string | undefined {
+  return unit !== undefined && STALKS.has(unit.toLowerCase()) && pieceWeight(key) !== undefined ? undefined : unit;
+}
+
 /**
  * What a need in pieces weighs, in grams: undefined when the need is not in pieces (weight, volume, spoons), has no amount, comes from a
  * container ("2 Dosen": the can is no piece of the fresh item) or the item is not in the table. A clove of garlic counts as a clove.

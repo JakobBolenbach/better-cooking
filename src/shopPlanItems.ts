@@ -10,6 +10,7 @@ import { chainPlanData, type ChainPlanData } from "./chainPlanInput";
 import { parseProductChoices, type ProductChoice } from "./productChoices";
 import { isContainer, sizeOf, splitWithSize } from "./containerSize";
 import { ingredientKey } from "./ingredientKey";
+import { pieceUnit } from "./pieceWeights";
 import { baseUnit } from "./units";
 import { isSizedPieceUnit } from "./unitConversion";
 import { onlyWater } from "./buyName";
@@ -67,7 +68,9 @@ export function shopItemsFromList(text: string): ShopItem[] {
       continue;
     const key = ingredientKey(name) || name.trim().toLowerCase();
     const item: ShopItem = { key, name: name.trim(), ...(amount !== undefined ? { amount } : {}) };
-    if (amount !== undefined && unit) item.unit = unit;
+    // A stalk of leek is a piece of it: the exact price per piece is used before any estimate by weight (as estimatedGrams reads it).
+    const each = pieceUnit(key, unit);
+    if (amount !== undefined && each) item.unit = each;
     if (packOnly) Object.assign(item, { packOnly: true, ...(container ? { container } : {}) });
     byKey.set(key, [...(byKey.get(key) ?? []), item]);
   }
