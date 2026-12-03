@@ -12,8 +12,8 @@ import { amountText } from "./shopping";
 import { referencePrices, referenceSum, type ReferenceView } from "./shopPlanReference";
 export { lacking, nothingPriced, onlyReference, planEmpty, type PlanEmpty } from "./shopPlanEmpty";
 import { routeView, type Leg, type RouteView } from "./shopPlanRoute";
-import { missingViews, type MissingView } from "./shopPlanMissing";
-export type { MissingView, MissingWhy } from "./shopPlanMissing";
+import { missingViews, sourcesView, type MissingView, type ReferenceFlags, type SourcesView } from "./shopPlanMissing";
+export type { MissingView, MissingWhy, ReferenceHint, SourcesView } from "./shopPlanMissing";
 
 export interface LineView {
   /** The list's amount and name, e.g. "250 g red lentils". */
@@ -113,6 +113,8 @@ export interface PlanView {
   noDistance: string[];
   withDistance: number;
   missing: MissingView[];
+  /** What was searched per chain and the hint for reference prices, once above "Not in this plan"; only when an item has no price anywhere. */
+  sources?: SourcesView;
   hints: HintView[];
   /** What one more store saves (atMost), or null. */
   extraStoreSaving: number | null;
@@ -138,6 +140,8 @@ export interface PlanView {
 export interface ViewRequest {
   today: string;
   settings?: Partial<ShopSettings>;
+  /** The setting "Fetch reference prices" and this device's answer; unset: the plan gives no hint for reference prices. */
+  reference?: ReferenceFlags;
 }
 
 /** The amount as text; an estimate below one gram is "1 g", not "500 mg" (a pinch is no exact weight). */
@@ -305,6 +309,8 @@ export function planView(result: ShopResult, input: PlanInput, req: ViewRequest)
   const route = result.tour ? routeView(plan, input.home, input.homeText, result.offRoute) : null;
   const refs = referencePrices(plan.missing, input.items, input.reference ?? [], s, req.today);
   const refLines = [...refs.values()];
+  const missing = missingViews(plan, input, req.today, s, refs);
+  const sources = sourcesView(input, missing, req.reference);
   return {
     stores: plan.stores.map((st) => ({
       name: st.name,
@@ -326,7 +332,8 @@ export function planView(result: ShopResult, input: PlanInput, req: ViewRequest)
           sum: referenceSum(refLines.map((r) => r.line)),
         }
       : null,
-    missing: missingViews(plan, input, req.today, s, refs),
+    missing,
+    ...(sources ? { sources } : {}),
     priceSum: plan.priceSum,
     total: plan.total,
     travelCost: plan.travelCost,

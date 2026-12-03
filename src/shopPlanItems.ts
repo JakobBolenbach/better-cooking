@@ -18,6 +18,7 @@ import type { Settings } from "./settings";
 import { parseAmount } from "./shopAmount";
 import { bundle } from "./shopBundle";
 import { referenceFor, referenceSources, type ReferenceSource } from "./shopReference";
+import { planSources, type PlanSources } from "./shopPlanSources";
 import { planShopping, type PlanRequest, type ShopItem, type ShopResult, type ShopStore } from "./shopPlan";
 import { resolveSettings, type PriceRow, type ShopSettings } from "./shopPrices";
 import { split } from "./shoppingEdit";
@@ -99,6 +100,8 @@ export interface PlanInput {
   searchFailed?: string[];
   /** The regular prices of the fetched chains for the items, in the order of preference (src/shopReference.ts). */
   reference?: ReferenceSource[];
+  /** What the plan searched per chain, for the summary above "Not in this plan" (src/shopPlanSources.ts). */
+  sources?: PlanSources;
 }
 
 /** The fetched-prices notes of the stores as the page has them; none: the plan is the one of the price book alone. */
@@ -196,6 +199,17 @@ export function planInput(listText: string, storesText: string, notes?: FetchedN
             includeAppOnly: notes.includeAppOnly,
           })
         : [],
+    // Only the page's plan says what it searched; a caller that asks which items no candidate prices does not need it.
+    ...(notes?.withoutReference
+      ? {}
+      : {
+          sources: planSources({
+            chains,
+            catalogs: notes?.catalogs ?? {},
+            headers,
+            ...(notes ? { today: notes.today } : {}),
+          }),
+        }),
   };
 }
 

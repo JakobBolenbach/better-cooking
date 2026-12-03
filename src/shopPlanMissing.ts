@@ -6,6 +6,7 @@ import { parseAmount } from "./shopAmount";
 import { amountText } from "./shopping";
 import { language } from "./i18n";
 import type { PlanInput } from "./shopPlanItems";
+import type { PlanSources } from "./shopPlanSources";
 import type { ShopItem, ShopPlan } from "./shopPlan";
 import { priceUsable, rowFits, type PriceRow, type ShopSettings } from "./shopPrices";
 
@@ -62,4 +63,37 @@ export function missingViews(
       const elsewhere = m.store !== undefined && m.price !== undefined ? { store: m.store, price: m.price } : undefined;
       return { name: it.name, ...(elsewhere ? { elsewhere } : { why: whyMissing(it, input, today, s) }) };
     });
+}
+
+/**
+ * Where reference prices stand, for the hint: the setting "Fetch reference prices" is off, this device was asked and said no (the way back is in the
+ * fetch bar's menu), or they are on and not fetched yet. No hint where they are in or the setting changes nothing (Aldi Nord is a chain of the plan).
+ */
+export type ReferenceHint = "off" | "declined" | "notFetched";
+/** The setting and the device's answer, as the fetch API reports them (`PricesApi.referenceDeclined`). */
+export interface ReferenceFlags {
+  on: boolean;
+  declined: boolean;
+}
+
+/** What the page says once above "Not in this plan": the per-chain summary of what was searched, and the hint for reference prices. */
+export interface SourcesView extends PlanSources {
+  hint?: ReferenceHint;
+  /** How many items have no price anywhere (not even elsewhere). */
+  unpriced: number;
+}
+
+/** The summary above the list: only when an item has no price anywhere; without the page's flags there is no hint. */
+export function sourcesView(
+  input: PlanInput,
+  missing: readonly MissingView[],
+  flags?: ReferenceFlags,
+): SourcesView | undefined {
+  const unpriced = missing.filter((m) => !m.elsewhere).length;
+  const sources = input.sources;
+  if (!sources || unpriced === 0) return undefined;
+  const hint: ReferenceHint | undefined =
+    !flags || sources.referenceCovered ? undefined : !flags.on ? "off" : flags.declined ? "declined" : "notFetched";
+  if (!hint && sources.chains.length === 0 && sources.reference.length === 0) return undefined;
+  return { ...sources, ...(hint ? { hint } : {}), unpriced };
 }
