@@ -210,6 +210,10 @@ try {
   );
   check(real.real > 0, "at least one real tile picture is visible in the map");
   check(snap.total > 0 && snap.loaded === snap.total, "every tile picture loads under `img-src app: data:`");
+  check(
+    real.sources.length > 0 && real.sources.every((u) => u === "data:image/png;base64,"),
+    "every visible tile source is a data: address (no blob:)",
+  );
   await view.locator(".rz-map").scrollIntoViewIfNeeded();
   await shot("8-map");
   const pin = view.locator(".rz-map-pin").first();

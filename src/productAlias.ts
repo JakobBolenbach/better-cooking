@@ -1,0 +1,54 @@
+// One-way aliases for the matcher (issue #346): a recipe name and the shelf name of the same product differ ("Parmesan" is
+// "Parmigiano Reggiano" on the shelf). Only true synonyms stand here, never a substitute (vanilla sugar for vanilla, quark by fat level).
+// The table is read in one direction, recipe to shelf, and only by the matcher; the list's identity (SYNONYMS in src/ingredientKey.ts)
+// is not touched. The shelf words of an alias must be met by an equal title word (no compound: "Büffelmozzarella", "Trinkkakaopulver").
+// A free word beside them is not asked for its place, so every alias has its own veto words: a title with one of them as a word
+// is another product ("Mozzarella di Bufala", "Instant Kakaopulver", "Panko Paniermehl"). A veto word also stops a compound that
+// begins with it ("Pizzakäse", "Trinkschokolade"). An alias with `only` is stricter: any other free word rules the title out. Veto and `only` hold for the item's own reading too (a title with "Fior di Latte" and "gerieben"). Pure, tested in tests/productAlias.test.ts.
+
+import { canon } from "./productGuards";
+
+/** The words of the recipe name (all must be in the item) and the shelf names it may be bought as (each a word list met exactly). */
+const ALIASES: readonly { from: string; to: readonly string[]; not?: string; only?: string }[] = [
+  { from: "parmesan", to: ["parmigiano reggiano"] },
+  { from: "trockenhefe", to: ["trockenbackhefe"] },
+  {
+    from: "backkakao",
+    to: ["kakaopulver"],
+    not: "instant trink loslich getrank drink schoko zucker gezuckert",
+    only: "backkakao kakaopulver kakao pulver stark schwach entolt",
+  },
+  { from: "semmelbrosel", to: ["paniermehl"], not: "panko" },
+  { from: "hahnchenbrustfleisch", to: ["hahnchenbrust", "hahnchenbrustfilet"] },
+  { from: "extra vergine", to: ["nativ extra"] },
+  {
+    from: "fior di latte",
+    to: ["mozzarella"],
+    not: "bufala buffel gerieben geraspelt raspel reibe pizza scheibe block stange stick",
+    only: "mini kugel kugeln klassisch italienisch fior di latte mozzarella",
+  },
+];
+
+const keys = (text: string): string[] => text.split(" ").map((w) => canon(w) || w);
+const ENTRIES = ALIASES.map((a) => ({
+  from: keys(a.from),
+  to: a.to.map(keys),
+  not: a.not ? keys(a.not) : [],
+  only: a.only ? keys(a.only) : undefined,
+}));
+
+/**
+ * The item's words with an alias put in place of the words it replaces: one list per alias and shelf name; empty when no alias
+ * applies. `exact` are the shelf words of the alias, met by an equal title word only; `veto` are words that make a title another product.
+ */
+export function aliasVariants(
+  words: readonly string[],
+): { words: string[]; exact: string[]; veto: string[]; only?: string[] }[] {
+  const out: { words: string[]; exact: string[]; veto: string[]; only?: string[] }[] = [];
+  for (const { from, to, not, only } of ENTRIES) {
+    if (!from.every((w) => words.includes(w))) continue;
+    const rest = words.filter((w) => !from.includes(w));
+    for (const shelf of to) out.push({ words: [...rest, ...shelf], exact: shelf, veto: not, only });
+  }
+  return out;
+}

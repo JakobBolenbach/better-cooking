@@ -12,6 +12,7 @@ import {
   normalize,
 } from "./ingredientWords";
 import { KIND_WORDS } from "./productMatchWords";
+import { namesPrefixedType } from "./flourType";
 
 const markerWords = (list: string[]) =>
   `(?:${list.map((w) => w.replace(/[.]/g, "\\.").replace(/ /g, "\\s*")).join("|")})(?=[\\s,:;]|$)`;
@@ -32,7 +33,7 @@ const wordsOfPart = (part: string): string[] => normalize(part).match(/[\p{L}]+/
 const inWords = inSetOrDeclined;
 /** Does the part carry a kind or product word, a fat level or a flour type? */
 const carriesKind = (part: string): boolean =>
-  wordsOfPart(part).some((w) => inWords(KIND_PART, w)) || /\d\s*%|\b(?:type|typ)\s*\d/iu.test(part);
+  wordsOfPart(part).some((w) => inWords(KIND_PART, w)) || /\d\s*%/u.test(part) || namesPrefixedType(part);
 const onlyPreparation = (part: string): boolean => {
   const ws = wordsOfPart(part);
   return ws.length > 0 && ws.every((w) => inWords(PREPARATION, w));

@@ -45,6 +45,8 @@ export interface CatalogHeader {
   preview?: DayRange;
   /** The last attempt and what came of it. */
   attempt?: { day: string; result: FetchResult };
+  /** The day the regular prices of a chain with its own host for them (Aldi Süd) were refused or changed: they are not asked for again for 7 days; the offers go on. */
+  regularHold?: string;
   /** The id of the document the offers were read from (Lidl: the flyer's slug); an unchanged one is not read again. */
   flyer?: string;
   /** The last document that was downloaded and read, "id@parser", also when nothing of it was kept (Lidl): it is not downloaded again for the same parser. */
@@ -226,6 +228,7 @@ export function readHeader(fm: Fm): Parsed | null {
     ...optional("week", opt("week", readRange)),
     ...optional("preview", opt("preview", readRange)),
     ...(day && result ? { attempt: { day, result } } : {}),
+    ...optional("regularHold", opt("regular-hold", readDay)),
     ...optional("flyer", opt("flyer", readFlyerId)),
     ...optional("tried", opt("tried", readTried)),
     ...optional("dropped", opt("dropped", readCount)),
@@ -267,6 +270,7 @@ export function headerLines(h: CatalogHeader, counts: { offers: number; regular:
     add("attempt", h.attempt.day);
     add("result", h.attempt.result);
   }
+  add("regular-hold", h.regularHold && readDay(h.regularHold));
   add("flyer", h.flyer && readFlyerId(h.flyer));
   add("tried", h.tried && readTried(h.tried));
   add(

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cleanCoverUrls, cleanListRecipes, migrateSettings } from "../src/migrate";
+import { DEFAULTS } from "../src/settings";
 
 describe("migrateSettings", () => {
   it("maps settings saved with German keys (0.2.1 and earlier)", () => {
@@ -200,5 +201,19 @@ describe("the note of a job (#171)", () => {
     });
     expect(s.jobs?.map((j) => j.note)).toEqual(["Rezepte/A.md", undefined, undefined, undefined, undefined]);
     expect(s.jobs?.map((j) => "note" in j)).toEqual([true, false, false, false, false]);
+  });
+});
+
+describe("shopReference (reference prices, ADR 0012 D9)", () => {
+  const merged = (saved: unknown) => ({ ...DEFAULTS, ...migrateSettings(saved) });
+  it("is on by default", () => {
+    expect(DEFAULTS.shopReference).toBe(true);
+  });
+  it("a saved data.json without the key gets the default, a new installation too", () => {
+    expect(merged({ shopMaxStores: 2 }).shopReference).toBe(true);
+    expect(merged(null).shopReference).toBe(true);
+  });
+  it("a saved false stays false: whoever turned it off keeps it off", () => {
+    expect(merged({ shopReference: false }).shopReference).toBe(false);
   });
 });

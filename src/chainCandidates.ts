@@ -6,7 +6,7 @@
 // price market (D1), stops without a position by table order; a candidate without a position is "not on the route". Rule (3) reads the stored answer of the
 // last search (src/searchState.ts: `none` ran completely and found nothing, `failed` could not run, failed or was incomplete); without an answer a chain
 // with no stop is none, except Aldi Süd (found only through OpenStreetMap, best effort). A chain that needs no market (Aldi Nord, Aldi Süd) is a candidate by
-// rule (3) with or without a note and is a fetch target too (its offers are chain-wide, nothing personal is sent: src/chainUse.ts). A chain that needs a market
+// rule (3) with or without a note and is a fetch target too, for its offers only (they are chain-wide, nothing personal is sent); its regular prices need a used stop (rule (1) or (2)), as the product paths show list items: src/chainUse.ts `wide`. A chain that needs a market
 // cannot be fetched without one, so there rule (3) also needs a note of a fetch of the chain proper that is not older than 14 days (an Engineer choice, D8),
 // never one of the reference fetch alone. Never a chain the user switched off (all its stops are `no`).
 // Pure, no Obsidian. Tested in tests/chainCandidates.test.ts.
@@ -30,7 +30,7 @@ export function regionExcludes(chainId: string, place: { text?: string; coords?:
 }
 
 /**
- * Rule (3) for a chain that needs no market: its offers are chain-wide, so it is a candidate (and a fetch target) without a note and without a stop when the
+ * Rule (3) for a chain that needs no market: its offers are chain-wide, so it is a candidate (and a fetch target for the offers) without a note and without a stop when the
  * region rule does not exclude it and its search could not run (`failed`: the user ticked the chain in the search, which found no store or was incomplete; Aldi Süd, found
  * only through OpenStreetMap, is always incomplete). A search that ran completely and found nothing (`none`) drops it. Aldi Süd with no stored answer at all (another
  * place or radius, a device that never searched) stays while a note of a fetch of the chain proper (`note`, not the reference fetch's) exists: the user fetched it before.
