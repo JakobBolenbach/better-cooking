@@ -109,12 +109,14 @@ export function buyNames(name: string, fromRecipe = true): string[] {
   const edge = (t: string): string => t.replace(/^(?:oder|or)\s+|\s+(?:oder|or)$/iu, "");
   const base = [mainText(name), ...alternativesOf(name).map(withoutMarker)].map(edge).flatMap(splitOr);
   // A name the plugin adds ("neutrales Öl" → Sonnenblumenöl, then Rapsöl) comes behind everything the recipe wrote itself.
-  const expanded = base.map(neutralOilNames);
+  const clean = (raw: string): string =>
+    withoutOptional(withoutContainer(raw.replace(/,/g, " ").replace(/\s+/g, " ").trim()));
+  const expanded = base.map((n) => neutralOilNames(clean(n)));
   const written = [...expanded.map((n) => n[0]), ...expanded.flatMap((n) => n.slice(1))];
   const out: string[] = [];
   let sawText = false;
   for (const raw of written) {
-    const text = withoutOptional(withoutContainer(raw.replace(/,/g, " ").replace(/\s+/g, " ").trim()));
+    const text = clean(raw);
     // Water is never bought: "Wasser oder Brühe" buys the stock, whichever side the water is on.
     if (/\p{L}/u.test(text)) sawText = true;
     if (/\p{L}/u.test(text) && !out.includes(text) && !isWater(text)) out.push(text);

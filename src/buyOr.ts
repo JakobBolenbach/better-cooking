@@ -139,13 +139,27 @@ function isWaterSide(side: string): boolean {
   return words.length === 1 && isWaterAdjective(words[0]);
 }
 
-/** "neutrales Öl", "neutrales Speiseöl", "neutral cooking oil", each with a use phrase ("zum Anbraten") behind it. */
-const NEUTRAL_OIL =
-  /^neutral(?:e|er|es|en|em)?\s+(?:öl|pflanzenöl|speiseöl|(?:cooking\s+|vegetable\s+)?oil)(?:\s+(?:zum|zur|für|for)\s+\p{L}+)?$/iu;
+/**
+ * "neutral" in front of an oil: "neutrales Öl", "geschmacksneutrales Speiseöl", "neutral-tasting oil", "neutral cooking oil", with a use
+ * phrase of any length behind it ("zum Braten und Frittieren", "für die Pfanne", "for deep-frying").
+ */
+const NEUTRAL_LEAD = /^(?:geschmacks)?neutral(?:e|er|es|en|em)?(?:[\s-]+tasting)?\s+/iu;
+const USE_PHRASE = /\s+(?:zum|zur|fürs|für|for)\s+.+$/iu;
+const GENERIC_OIL = /^(?:öl|pflanzenöl|speiseöl|(?:cooking\s+|vegetable\s+)?oil)$/iu;
+const CONCRETE_OIL = /^\p{L}+öl$|^(?:\p{L}+\s+)?oil$/iu;
 
-/** The names a name stands for: "neutrales Öl" is "Sonnenblumenöl", then "Rapsöl"; any other name is its own. */
-export const neutralOilNames = (name: string): string[] =>
-  NEUTRAL_OIL.test(name.trim()) ? ["Sonnenblumenöl", "Rapsöl"] : [name];
+/**
+ * The names a (cleaned) name stands for: a generic "neutrales Öl" is "Sonnenblumenöl", then "Rapsöl"; "neutral" in front of a concrete oil
+ * ("neutrales Rapsöl") is only an optional word and goes, the oil stays; any other name is its own.
+ */
+export function neutralOilNames(name: string): string[] {
+  const text = name.trim();
+  const lead = NEUTRAL_LEAD.exec(text);
+  if (!lead) return [name];
+  const oil = text.slice(lead[0].length).replace(USE_PHRASE, "").trim();
+  if (GENERIC_OIL.test(oil)) return ["Sonnenblumenöl", "Rapsöl"];
+  return CONCRETE_OIL.test(oil) ? [oil] : [name];
+}
 
 /** The compound head the word ends in ("Rinderhack" → "hack"), if it is a known one with something in front of it. */
 const headOf = (word: string): string | undefined => {

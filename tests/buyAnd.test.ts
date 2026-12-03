@@ -41,6 +41,25 @@ describe("neutral oil", () => {
       expect(buyNames(t), t).toEqual(["Sonnenblumenöl", "Rapsöl"]);
     }
   });
+  it("reads geschmacksneutral, neutral-tasting, long use phrases and container phrases", () => {
+    for (const t of [
+      "geschmacksneutrales Öl",
+      "geschmacksneutrales Pflanzenöl",
+      "neutral-tasting oil",
+      "neutrales Öl zum Braten und Frittieren",
+      "neutrales Öl für die Pfanne",
+      "neutral oil for deep-frying",
+      "neutrales Öl aus der Flasche",
+    ]) {
+      expect(buyNames(t), t).toEqual(["Sonnenblumenöl", "Rapsöl"]);
+    }
+  });
+  it("drops only the adjective before a concrete oil", () => {
+    expect(buyNames("neutrales Rapsöl")).toEqual(["Rapsöl"]);
+    expect(buyNames("neutrales Sonnenblumenöl")).toEqual(["Sonnenblumenöl"]);
+    expect(buyNames("neutrales Bratöl zum Braten")).toEqual(["Bratöl"]);
+    expect(buyNames("geschmacksneutrales Rapsöl")).toEqual(["Rapsöl"]);
+  });
   it("keeps the alternatives of the recipe before the second oil", () => {
     expect(buyNames("neutrales Öl oder Butter")).toEqual(["Sonnenblumenöl", "Butter"]);
     expect(buyNames("Butter, ersatzweise neutrales Öl")).toEqual(["Butter", "Sonnenblumenöl"]);
@@ -48,5 +67,6 @@ describe("neutral oil", () => {
   it("leaves other oils alone", () => {
     expect(buyNames("Olivenöl")).toEqual(["Olivenöl"]);
     expect(buyNames("neutraler Essig")).toEqual(["neutraler Essig"]);
+    expect(buyNames("neutrales Olivenöl extra vergine")).toEqual(["neutrales Olivenöl extra vergine"]);
   });
 });
