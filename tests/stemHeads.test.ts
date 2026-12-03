@@ -19,6 +19,27 @@ describe("completeStem", () => {
     expect(completeStem("Balsamico", "Rotweinessig")).toBeUndefined();
     expect(completeStem("Balsamico", "Rotweinessig", true)).toBe("Balsamicoessig");
   });
+  it("a stem of a middle group shares the middle, never invents a compound", () => {
+    expect(completeStem("Rot", "Weißweinessig", true)).toBe("Rotweinessig");
+    expect(completeStem("Weiß", "Rotweinessig", true)).toBe("Weißweinessig");
+    expect(completeStem("Wal", "Haselnussöl", true)).toBe("Walnussöl");
+    expect(completeStem("Erd", "Walnussöl", true)).toBe("Erdnussöl");
+    expect(completeStem("Hasel", "Walnussöl", true)).toBe("Haselnussöl");
+    expect(completeStem("Hasel", "Walnussöl")).toBe("Haselnussöl");
+    expect(completeStem("Trauben", "Kürbiskernöl", true)).toBe("Traubenkernöl");
+    expect(completeStem("Kürbis", "Traubenkernöl", true)).toBe("Kürbiskernöl");
+  });
+  it("a stem of a group beside a front of another group gives nothing (no Rotessig, Walöl, Erdöl, Haselöl, Traubenöl)", () => {
+    expect(completeStem("Rot", "Walnussöl", true)).toBeUndefined();
+    expect(completeStem("Wal", "Kürbiskernöl", true)).toBeUndefined();
+    expect(completeStem("Erd", "Kürbiskernöl", true)).toBeUndefined();
+    expect(completeStem("Hasel", "Traubenkernöl", true)).toBeUndefined();
+    expect(completeStem("Trauben", "Haselnussöl", true)).toBeUndefined();
+    expect(completeStem("Kürbis", "Walnussöl", true)).toBeUndefined();
+  });
+  it("a stem of no group keeps the plain cut", () => {
+    expect(completeStem("Sesam", "Walnussöl", true)).toBe("Sesamöl");
+  });
   it("an unknown head gives nothing", () => {
     expect(completeStem("Zimt", "Rumxyz", true)).toBeUndefined();
   });

@@ -77,8 +77,31 @@ const LONG_FRONTS = new Set(
   ),
 );
 
-/** Colour words that open a wine compound: with them "Rot-" is no stem of "essig" ("Rotessig" does not exist), only of "wein" + the rest. */
-const WINE_COLOURS = new Set(["weiß", "weiss", "rot", "rosé", "rose"]);
+/**
+ * Middle components of a compound front ("Weiß|wein|essig", "Wal|nuss|öl", "Kürbis|kern|öl") with the words that go before them. A stem
+ * ("Rot-", "Erd-") from one of these groups shares the middle component with the front of the next word ("Rot-" beside "Weißweinessig" is
+ * Rotweinessig, "Erd-" beside "Walnussöl" is Erdnussöl), never "Rotessig" or "Erdöl", which are other things.
+ */
+const MIDDLES: Record<string, Set<string>> = {
+  wein: new Set(["weiß", "weiss", "rot", "rosé", "rose"]),
+  nuss: new Set(["hasel", "wal", "erd", "pekan", "cashew", "macadamia", "para"]),
+  kern: new Set(["kürbis", "trauben", "sonnenblumen"]),
+};
+
+/**
+ * The stem + the whole rest of the word when the front is "X + middle" and X and the stem are of that middle's group; "" (no completion)
+ * when the stem is of a group but does not fit; undefined when the stem is of no group or the front has no middle (the plain cut counts).
+ */
+function sharedMiddle(stem: string, front: string, word: string): string | undefined {
+  const lowStem = stem.toLowerCase();
+  if (!Object.values(MIDDLES).some((g) => g.has(lowStem))) return undefined;
+  for (const [middle, group] of Object.entries(MIDDLES)) {
+    if (!front.endsWith(middle) || front.length - middle.length < MIN_STEM) continue;
+    const x = front.slice(0, -middle.length);
+    return group.has(x) && group.has(lowStem) ? `${stem}${word.slice(x.length)}` : "";
+  }
+  return undefined;
+}
 
 /** An elided stem ("Zimt-") has at least this many letters; shared with src/stepFilter.ts. */
 export const MIN_STEM = 3;
@@ -94,7 +117,6 @@ const SPREAD = 2;
  */
 export function completeStem(stem: string, word: string, loose = false): string | undefined {
   const lower = word.toLowerCase();
-  const colour = loose && WINE_COLOURS.has(stem.toLowerCase());
   const cuts: number[] = [];
   for (let at = MIN_STEM; (loose || at <= stem.length + SPREAD) && at < word.length; at++) {
     const front = lower.slice(0, at);
@@ -102,14 +124,11 @@ export function completeStem(stem: string, word: string, loose = false): string 
     if (at > stem.length + SPREAD && !LONG_FRONTS.has(front)) continue;
     // Loose (names of a shopping list): any front length, and "Rotwein|essig" is a cut ("Balsamico- oder Rotweinessig" gives Balsamicoessig).
     const wine = loose && rest === "essig" && front.endsWith("wein");
-    // A colour stem ("Rot-") beside "Weißweinessig": the wine is shared, "Rot" + "wein" + "essig", never "Rotessig"; no fitting colour, no cut.
-    if (wine && colour) {
-      const x = front.slice(0, -4);
-      if (Math.abs(x.length - stem.length) <= SPREAD && WINE_COLOURS.has(x)) return `${stem}${word.slice(x.length)}`;
-      return undefined;
-    }
-    if (HEADS.includes(rest) && (wine || !HEADS.some((h) => front.length > h.length && front.endsWith(h))))
-      cuts.push(at);
+    if (!HEADS.includes(rest) || (!wine && HEADS.some((h) => front.length > h.length && front.endsWith(h)))) continue;
+    // A stem of a middle group ("Rot-", "Erd-") beside "Weißweinessig" / "Walnussöl": the middle is shared or nothing is completed.
+    const shared = sharedMiddle(stem, front, word);
+    if (shared !== undefined) return shared || undefined;
+    cuts.push(at);
   }
   return cuts.length === 1 ? `${stem}${word.slice(cuts[0])}` : undefined;
 }
