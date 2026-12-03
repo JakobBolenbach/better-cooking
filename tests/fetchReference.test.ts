@@ -207,6 +207,21 @@ describe("a run", () => {
     expect(entry?.skipped).toBe("nothingToAsk");
     expect(summarizeRun(fetcher.state().entries ?? [], "en")).toContain("Aldi Nord: nothing to ask");
     expect(r.asked).toEqual([]);
+    expect(reads).toBe(2);
+  });
+  it("ends with the same final state when every item had a price before the run", async () => {
+    const r = setup({ reference: true, shopping: "# List\n\n- [ ] 1 l Milch\n" });
+    await r.fetcher.run();
+    const entry = r.fetcher.state().entries?.find((e) => e.name === "Aldi Nord");
+    expect(entry?.skipped).toBe("nothingToAsk");
+    expect(summarizeRun(r.fetcher.state().entries ?? [], "en")).toContain("Aldi Nord: nothing to ask");
+    expect(r.asked).toEqual([]);
+  });
+  it("an automatic try with every item priced shows no line and uses no try", async () => {
+    const r = setup({ reference: true, shopping: "# List\n\n- [ ] 1 l Milch\n" });
+    await r.fetcher.auto();
+    expect(r.fetcher.state().entries?.find((e) => e.name === "Aldi Nord")).toBeUndefined();
+    expect(r.asked).toEqual([]);
   });
   it("does not ask Aldi Nord when the host has no setting", async () => {
     const r = setup();
