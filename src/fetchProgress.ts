@@ -68,6 +68,8 @@ export interface PricesApi {
   confirmed(): boolean;
   /** Confirms the notice on this device; `auto` is the box "fetch automatically when I open the plan" (the switch of this device). */
   confirm(auto?: boolean, reference?: boolean): void;
+  /** The setting is on, the run would ask for reference prices and this device said no to the box: no notice comes again, the bar offers a way back (ADR 0012 D9). Unset: never. */
+  referenceDeclined?(storesText: string, catalogs?: Record<string, string | undefined>): boolean;
   /** The setting for reference prices is on, the run would ask for them (Aldi Nord is no chain in use) and this device has not ticked its separate box: the notice asks again, only for that (ADR 0012 D9). Unset: never. */
   referenceAsk?(storesText: string, catalogs?: Record<string, string | undefined>): boolean;
   /** Remembers the box for reference prices on this device (the notice that came after the first one). */

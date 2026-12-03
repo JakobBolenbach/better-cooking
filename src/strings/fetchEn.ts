@@ -109,8 +109,14 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
     "Only the address of the page is sent: for Penny the region and week, for Kaufland the market number, for Globus the market and the name of an ingredient, for Fristo the market page, and for the regular prices of Aldi Nord and Aldi Süd (only of a chain you use) the addresses of product pages, from which the ingredients of your shopping list can be told (never your place). No cookies, no accounts.",
   fetchConfirmReference:
     "For ingredients no chain in your plan has, Better Cooking also reads the regular prices of Aldi Nord (www.aldi-nord.de), even when no Aldi Nord store is near you. Only the addresses of product pages are sent, so the ingredients on your shopping list can be told from them, and your IP address; your place is not sent. Without the tick below, no request goes there.",
+  fetchConfirmReferenceBack:
+    'For ingredients no chain in your plan has, Better Cooking also reads the regular prices of Aldi Nord (www.aldi-nord.de), even when no Aldi Nord store is near you. Only the addresses of product pages are sent, so the ingredients on your shopping list can be told from them, and your IP address; your place is not sent. "Allow reference prices" only saves your answer on this device; no fetch starts. Until then, no request goes there.',
   fetchReferenceBox: "Ask Aldi Nord (www.aldi-nord.de) for reference prices",
   fetchReferenceTitle: "Reference prices from Aldi Nord?",
+  fetchReferenceNo: "No reference prices",
+  fetchReferenceAgain: "Allow reference prices from Aldi Nord",
+  fetchReferenceAllow: "Allow reference prices",
+  fetchReferenceCancel: "Cancel",
   fetchConfirmSize:
     "Data (pages read, without compression): offers about 1-4 MB per chain and week, regular prices about 0.2-2 MB per chain, and about 12 MB per chain when many list items need one; with several chains, add them up. For Penny the store list (about 4 MB) is read when Penny's offers are due and the region of its market is not known for this week (once per run; afterwards the region counts for the week). Aldi Süd: its sitemap (about 0.84 MB, once a day and start of Obsidian) and each product page (about 0.85 MB, usually one per list item, at most two per candidate list, so up to four to six for an item that nothing fits) count, so a run for many list items reaches the budget of 12 MB (automatically 4 MB a day: the sitemap and about 3 pages) after about 13 pages and continues on the next try. On mobile data this counts.",
   fetchAutoBox: "Fetch prices automatically when I open the shopping plan and they are older than 1 day",

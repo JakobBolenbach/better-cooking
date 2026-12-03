@@ -23,6 +23,7 @@ vi.mock("obsidian", () => {
 });
 
 import { PriceFetcher, type FetchHost } from "../src/fetchPricesService";
+import { DEFAULTS } from "../src/settings";
 import { referenceItems, referenceTarget } from "../src/fetchReference";
 import { planStore } from "../src/fetchPlan";
 import { parseCatalog } from "../src/priceCatalog";
@@ -47,7 +48,7 @@ const PAGES: Record<string, string> = {
 };
 
 function setup(
-  over: { reference?: boolean; stores?: string; shopping?: string; ticked?: boolean; record?: unknown } = {},
+  over: { reference?: boolean; stores?: string; shopping?: string; ticked?: boolean | "never"; record?: unknown } = {},
 ) {
   const v = fakeVault({ "Stores.md": over.stores ?? STORES });
   const lists = { settle: async () => undefined, storesPath: () => "Stores.md" };
@@ -63,7 +64,11 @@ function setup(
     ...(over.reference === undefined ? {} : { reference: () => over.reference as boolean }),
     ...(over.record === undefined ? {} : { searchRecord: () => over.record }),
   };
-  const device: Record<string, unknown> = { confirmed: true, auto: true, ref: over.ticked ?? true };
+  const device: Record<string, unknown> = {
+    confirmed: true,
+    auto: true,
+    ref: over.ticked === "never" ? undefined : (over.ticked ?? true),
+  };
   const local = (key: string) => ({ load: () => device[key], save: (x: unknown) => void (device[key] = x) });
   const fetcher = new PriceFetcher({
     shoppingText: async () => over.shopping ?? LIST,
@@ -198,7 +203,7 @@ describe("a run", () => {
     expect(r.texts.get("Prices/Aldi Nord.md")).toBeUndefined();
   });
   it("does not ask Aldi Nord when the setting is on but this device never ticked the box (also not in an automatic try), and asks for the box", async () => {
-    const r = setup({ reference: true, ticked: false });
+    const r = setup({ reference: true, ticked: "never" });
     expect(r.fetcher.referenceAsk(STORES)).toBe(true);
     await r.fetcher.run();
     await r.fetcher.auto();
@@ -208,16 +213,37 @@ describe("a run", () => {
     await r.fetcher.run();
     expect(r.asked.length).toBeGreaterThan(0);
   });
+  it("a no is its own state: after the device declined the box, no notice comes again, nothing is asked of Aldi Nord, and the way back is offered", async () => {
+    const r = setup({ reference: true, ticked: "never" });
+    expect(r.fetcher.referenceDeclined(STORES)).toBe(false);
+    r.fetcher.confirmReference(false);
+    expect(r.fetcher.referenceAsk(STORES)).toBe(false);
+    expect(r.fetcher.referenceDeclined(STORES)).toBe(true);
+    await r.fetcher.run();
+    await r.fetcher.auto();
+    expect(r.asked).toEqual([]);
+    r.fetcher.confirmReference(true);
+    expect(r.fetcher.referenceDeclined(STORES)).toBe(false);
+    await r.fetcher.run();
+    expect(r.asked.length).toBeGreaterThan(0);
+  });
+  it("confirm without an answer for the box (no reference chain in the notice) stores nothing for it; with an answer it stores it", () => {
+    const r = setup({ reference: true, ticked: "never", stores: STORES });
+    r.fetcher.confirm(false, undefined);
+    expect(r.fetcher.referenceAsk(STORES)).toBe(true);
+    r.fetcher.confirm(false, false);
+    expect(r.fetcher.referenceAsk(STORES)).toBe(false);
+  });
   it("asks for the box only when the run would ask Aldi Nord as a reference chain: not when a store of Aldi Nord is in use, whatever the setting says", () => {
     const own = STORES.replace(
       "| Penny | Penny Nord |",
       "| Aldi Nord | Aldi Nord Nord | | 50.94500, 6.96000 | 200001 | auto |\n| Penny | Penny Nord |",
     );
-    const r = setup({ reference: true, ticked: false, stores: own });
+    const r = setup({ reference: true, ticked: "never", stores: own });
     expect(r.fetcher.chainsInUse(own).some((c) => c.reference)).toBe(false);
     expect(r.fetcher.referenceAsk(own)).toBe(false);
-    expect(setup({ reference: true, ticked: false }).fetcher.referenceAsk(own)).toBe(false);
-    expect(setup({ reference: false, ticked: false }).fetcher.referenceAsk(STORES)).toBe(false);
+    expect(setup({ reference: true, ticked: "never" }).fetcher.referenceAsk(own)).toBe(false);
+    expect(setup({ reference: false, ticked: "never" }).fetcher.referenceAsk(STORES)).toBe(false);
   });
   it("asks only for what no chain of the plan prices after the chains of the same run (first run, no notes yet)", async () => {
     // Penny answers 404 here, so after its run Milch is priced by the price book row and the rest is missing: Milch is never asked.
@@ -225,6 +251,15 @@ describe("a run", () => {
     await r.fetcher.run();
     expect(r.asked.join(" ")).not.toMatch(/milch/i);
     expect(r.asked.some((u) => u.includes("weizenmehl") || u.includes("butter"))).toBe(true);
+  });
+  it("with the setting as shipped (on) and no tick on this device: the notice offers the box, an automatic try and the button ask Aldi Nord nothing", async () => {
+    const r = setup({ reference: DEFAULTS.shopReference, ticked: "never" });
+    expect(r.fetcher.chainsInUse(STORES).some((c) => c.reference && c.name === "Aldi Nord")).toBe(true);
+    expect(r.fetcher.referenceAsk(STORES)).toBe(true);
+    await r.fetcher.auto();
+    await r.fetcher.run();
+    expect(r.asked).toEqual([]);
+    expect(r.texts.get("Prices/Aldi Nord.md")).toBeUndefined();
   });
   it("does not ask Aldi Nord when the host has no setting", async () => {
     const r = setup();
