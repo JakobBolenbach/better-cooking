@@ -20,6 +20,9 @@ export const REFERENCE_CHAINS: readonly { id: string; name: string }[] = [
   { id: "fristo", name: "Fristo" },
 ];
 
+/** The chain the reference fetch asks (ADR 0012 D9): the first of the order; the others are only read when a note of them exists. */
+export const FETCHED_REFERENCE_ID = REFERENCE_CHAINS[0].id;
+
 /** The store id of a reference chain's rows: no real store can have it. */
 export const referenceStoreId = (chainId: string): string => `ref:${chainId}`;
 

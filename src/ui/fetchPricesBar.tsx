@@ -3,7 +3,7 @@
 // one-time notice per device that says which hosts are asked, how much is read and what is sent. A run starts only from a tap here. The notice
 // is an inline panel (no dialog layer), the menu a native `details`. Part of the UI from src/ui/subPages.tsx (Preact). The notices are in
 // src/ui/fetchNotice.tsx, the lines and the menu in src/ui/fetchBarParts.tsx.
-import { useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useState } from "preact/hooks";
 import { barModel, needsFetch } from "../fetchBar";
 import type { PricesApi } from "../fetchProgress";
 import { tr } from "../i18n";
@@ -32,6 +32,10 @@ export function FetchPricesBar(p: {
   onPlace?: () => void;
   /** The store search is on: the buttons are off (only one of the two sends requests at a time). */
   locked?: boolean;
+  /** A number that grows with each tap of the plan's hint "Allow reference prices": the bar then opens the notice of the way back (never a fetch). */
+  openBack?: number;
+  /** The user answered a notice (the device's answer about reference prices may have changed): the page reads it again. */
+  onAnswer?: () => void;
 }) {
   const { api } = p;
   const state = useFetchState(api);
@@ -42,6 +46,14 @@ export function FetchPricesBar(p: {
   );
   const notice = useNotice(api, p.stores, p.catalogs);
   const large = useAskLarge(api, model);
+  useEffect(() => {
+    if (!p.openBack) return;
+    notice.back();
+    // The notice replaces the bar at the top of the page; bring it into view when the tap came from the hint further down.
+    window.requestAnimationFrame(() =>
+      activeDocument.querySelector("[data-reference-notice]")?.scrollIntoView?.({ block: "center" }),
+    );
+  }, [p.openBack]);
   // Read from the device each time (the notice may have just switched it on); a change draws the bar again.
   const [, again] = useState(0);
   const auto = api.autoOn();
@@ -50,8 +62,6 @@ export function FetchPricesBar(p: {
     again((n) => n + 1);
   };
   if (state.running) return <Progress api={api} />;
-  if (model.withChain === 0) return <NoChain model={model} hint={p.hint} onPlace={p.onPlace} />;
-  if (large.asking && model.large) return <LargeAsk api={api} model={model} ask={large} />;
   if (notice.open)
     return (
       <Notice
@@ -59,10 +69,19 @@ export function FetchPricesBar(p: {
         stores={p.stores}
         catalogs={p.catalogs}
         kind={notice.kind}
-        onYes={notice.yes}
-        onNo={notice.no}
+        onYes={(auto, reference) => {
+          notice.yes(auto, reference);
+          p.onAnswer?.();
+        }}
+        onNo={() => {
+          notice.no();
+          p.onAnswer?.();
+        }}
       />
     );
+  // The notice comes first: the way back from the plan page asks also where there is no chain to fetch for.
+  if (model.withChain === 0) return <NoChain model={model} hint={p.hint} onPlace={p.onPlace} />;
+  if (large.asking && model.large) return <LargeAsk api={api} model={model} ask={large} />;
   const need = needsFetch(model);
   return (
     <section class={`rz-holen${need ? " rz-holen-alt" : ""}`} aria-label={tr("fetchButton")}>
