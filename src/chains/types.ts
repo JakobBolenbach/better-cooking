@@ -69,6 +69,8 @@ export interface FetchedProduct {
   preview?: boolean;
   /** The product page as a path on the chain's host ("/produkt/zwiebeln-rot-123.html"); regular prices only, so a refresh needs no search. */
   page?: string;
+  /** The key of the list item that asked for this regular row (`WantedItem.key`), when the chain knows it; never written to a note. */
+  item?: string;
 }
 
 /** A store of a chain that needs one (Penny, Kaufland, Globus); `null` is passed for chains without markets (Aldi Nord). */

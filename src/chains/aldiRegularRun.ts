@@ -111,6 +111,8 @@ export interface Run {
   noPrice: number;
   /** Item keys that ended on an offer price or no price (stopAtHit only). */
   later: Set<string>;
+  /** Pages read as a complete record that states no price today (not counted in `parsed`: two missing readings are no proof that the parser works). */
+  noPricePages: number;
   parsed: number;
   unreadable: number;
 }
@@ -133,6 +135,7 @@ const newRun = (site: Site, get: Get, today: string): Run => ({
   onOffer: 0,
   noPrice: 0,
   later: new Set(),
+  noPricePages: 0,
   parsed: 0,
   unreadable: 0,
 });
@@ -146,7 +149,8 @@ async function readPage(run: Run, page: string, stored: boolean): Promise<PageRe
   const out = res.status === 200 ? run.site.parsePage(res.text, run.today) : null;
   run.pages.set(page, out);
   if (res.status === 200) run.loaded.add(page);
-  if (out) run.parsed++;
+  if (out && out.onOffer && out.noPrice) run.noPricePages++;
+  else if (out) run.parsed++;
   else if (res.status === 200 && stored) {
     if (!run.site.hasData(res.text)) run.empty.add(page);
   } else if (res.status === 200 && ++run.unreadable >= UNREADABLE_LIMIT && !run.parsed) throw new LayoutGone();
@@ -164,17 +168,27 @@ async function tryPages(run: Run, item: WantedItem, list: string[], stored = fal
     if (!r && run.loaded.has(page)) run.blind.add(item.key);
     const who = r && (r.onOffer ? r : r.product);
     const named = who !== null && fits(item, who, false);
-    if (named) run.used.add(page);
-    else if (r) {
+    const noPrice = !!r && r.onOffer && r.noPrice === true;
+    // A page without a price proves nothing about the parser, so it is no `used` page.
+    if (named) {
+      if (!noPrice) run.used.add(page);
+    } else if (r) {
       run.suspect.add(item.key);
       if (stored) run.unfit.add(page);
     }
     const ok = named && who !== null && fits(item, who, true);
     if (!r || !ok) continue;
+    if (noPrice && run.site.stopAtHit) {
+      // A variant that is not sold: the next candidate may be the one on the shelf; the item rests if none gives a price.
+      run.noPrice++;
+      run.later.add(item.key);
+      continue;
+    }
     got = true;
-    if (!r.onOffer && !run.products.some((p) => p.id === r.product.id))
-      run.products.push({ ...r.product, kind: "regular", page });
-    else if (r.onOffer) {
+    if (!r.onOffer && !run.products.some((p) => p.id === r.product.id)) {
+      run.products.push({ ...r.product, kind: "regular", page, item: item.key });
+      run.later.delete(item.key);
+    } else if (r.onOffer) {
       if (r.noPrice) run.noPrice++;
       else run.onOffer++;
       if (run.site.stopAtHit) run.later.add(item.key);
@@ -272,6 +286,12 @@ function failureOutcome(run: Run, e: unknown): ChainOutcome {
 function finishOutcome(run: Run): ChainOutcome {
   if (!run.parsed && run.unreadable >= UNREADABLE_LIMIT)
     return changedOutcome(run, `${run.site.name}: the product pages have no product data (${run.site.dataName}).`);
+  // Only pages without a price and none with one: prices may now load by script or sit elsewhere, so the layout is taken as changed.
+  if (!run.parsed && run.noPricePages >= UNREADABLE_LIMIT)
+    return changedOutcome(
+      run,
+      `${run.site.name}: ${run.noPricePages} product pages state no price and none shows one (${run.site.dataName}).`,
+    );
   const gone = goneList(run, true);
   const notes = [
     run.onOffer
@@ -315,7 +335,8 @@ async function doItem(run: Run, item: WantedItem): Promise<ChainOutcome | undefi
       .slice(0, pages);
     if (await tryPages(run, item, list)) return undefined;
   }
-  run.misses.push(item.key);
+  // An item that met only pages without a price rests as `later` (a short miss), not as a 30-day miss.
+  if (!run.later.has(item.key)) run.misses.push(item.key);
   return undefined;
 }
 

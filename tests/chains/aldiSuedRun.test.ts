@@ -32,7 +32,7 @@ describe("a record without a price", () => {
     expect(parseProductPage(productPage(spec(1, "Probe-Butter", { ld: "abc", shown: "" })))).toBeNull();
   });
 
-  it("two such pages as the first pages of a run do not make the run `changed`", async () => {
+  it("two such pages before a page with a price do not make the run `changed`", async () => {
     const a = unsold(1, "Probe-Butter");
     const b = unsold(2, "Probe-Honig");
     const c = spec(3, "Probe-Quark");
@@ -52,6 +52,39 @@ describe("a record without a price", () => {
     expect(out.misses).toEqual([]);
     expect(out.later?.sort()).toEqual(["probe-butter", "probe-honig"]);
     expect(out.note).toMatch(/2 product page\(s\) state no price today/);
+  });
+});
+
+describe("pages without a price", () => {
+  const sold = (n: number, name: string): PageSpec => spec(n, name);
+  const run = (pages: PageSpec[], wanted: string[]) => {
+    const table: Record<string, string> = { [SITEMAP_PATH]: sitemap(pages.map(pathOf)) };
+    for (const p of pages) table[pathOf(p)] = productPage(p);
+    return fetchAldiSuedRegular(wanted.map(item), fakeGet(table, ORIGIN).get, TODAY);
+  };
+
+  it("a variant that is not sold does not end the item: the next candidate gives the row", async () => {
+    const out = await run([unsold(1, "Probe-Butter"), sold(2, "Probe-Butter Bio")], ["Probe-Butter"]);
+    expect(out.products.map((p) => p.title)).toEqual(["Probe-Butter Bio"]);
+    expect(out.later ?? []).toEqual([]);
+    expect(out.misses).toEqual([]);
+  });
+
+  it("an item that met only a variant that is not sold rests as `later`, not as a 30-day miss", async () => {
+    const out = await run([unsold(1, "Probe-Butter"), sold(3, "Probe-Quark")], ["Probe-Butter", "Probe-Quark"]);
+    expect(out).toMatchObject({ status: "ok", misses: [], later: ["probe-butter"] });
+    expect(out.products).toHaveLength(1);
+  });
+
+  it("two such pages and not one page with a price are a changed layout, not 'ok' (the prices may sit elsewhere now)", async () => {
+    const out = await run([unsold(1, "Probe-Butter"), unsold(2, "Probe-Honig")], ["Probe-Butter", "Probe-Honig"]);
+    expect(out.status).toBe("changed");
+    expect(out.products).toEqual([]);
+  });
+
+  it("one such page alone is still 'no price today'", async () => {
+    const out = await run([unsold(1, "Probe-Butter")], ["Probe-Butter"]);
+    expect(out).toMatchObject({ status: "ok", later: ["probe-butter"] });
   });
 });
 
