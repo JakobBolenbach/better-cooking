@@ -204,7 +204,7 @@ Engineer decision 01.12.2026, to be confirmed by the owner (database right): **t
 
 ### Matching
 
-A list item is matched to products by its `ingredientKey` words (Engineer): _(amended 02.12.2026, D12: the match uses a buy name derived from the list name, at most two buy names are tried and the container stays part of the key; the rules below stand)_
+A list item is matched to products by its `ingredientKey` words (Engineer): _(amended 02.12.2026, D12: the match uses a buy name derived from the list name, at most two buy names are tried and the container stays part of the key; the rules below stand)_ _(02.12.2026, #349, to be confirmed by the owner: for a spice compound with a form suffix, "Paprikapulver" read as "Paprika" and the form, the item may meet the general spice product and needs the aisle "spices", "other" does not pass; the rules below stand otherwise)_
 
 - German compounds count by their last part, so a more specific product fits a general item ("Mehl" takes "Weizenmehl"), never the reverse.
 - A product whose word only begins with the item's word does not fit ("Zwiebelbrot", "Paprikapulver" for "Paprika").

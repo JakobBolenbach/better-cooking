@@ -81,7 +81,7 @@ The list name is the identity; a store sells things under plainer names. For the
 
 ## Spice with its form
 
-A recipe writes "Paprikapulver", "Chiliflocken", "Pimentkörner"; the shelf says "Paprika Edelsüß", "Chili", "Piment". For the product match only (the list keeps the name as written), the form pulver, flocken or körner is cut off a hand-picked list of spice heads (not Salz, Senf, Ingwer, Zwiebel, Knoblauch) and is a bonus word: a product that has it scores a little higher. Such an item meets only a product of the aisle "spices", an unknown aisle does not pass, so fresh coriander, "Chili con Carne", "Paprikamark" and a stollen are no "Korianderpulver", "Chiliflocken", "Paprikapulver", "Zimtpulver". Names of their own (Backpulver, Haferflocken) stay whole.
+A recipe writes "Paprikapulver", "Chiliflocken", "Pimentkörner"; the shelf says "Paprika Edelsüß", "Chili", "Piment". For the product match only (the list keeps the name as written), the form pulver, flocken or körner is cut off a hand-picked list of spice heads (not Salz, Senf, Ingwer, Zwiebel, Knoblauch, nor Kurkuma and Fenchel, which are sold fresh) and is a bonus word: a product that has it scores a little higher. Such an item meets only a product of the aisle "spices", an unknown aisle does not pass, so fresh coriander, "Chili con Carne", "Paprikamark" and a stollen are no "Korianderpulver", "Chiliflocken", "Paprikapulver", "Zimtpulver". Names of their own (Backpulver, Haferflocken) stay whole. A title that says the opposite form is rejected: "Pfefferkörner" does not meet "Pfeffer gemahlen", "Zimtpulver" not "Zimt Stangen".
 
 ## Synonyms
 
