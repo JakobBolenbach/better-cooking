@@ -617,6 +617,8 @@ Five sequential requests of a plain client, three seconds apart, from a fixed li
 - **Terms of use** (`/unternehmen/nutzungsbedingungen`, with `/neu` and `/alt`): **the terms of the ALDI SÜD customer account** only ("Die nachfolgenden Nutzungsbedingungen regeln die Nutzung des ALDI SÜD Kundenkontos", valid from 29.10.2025, the earlier ones until 28.10.2025). A keyword check of the page text (automatisier, crawl, scrap, robot, bot, spider, maschinell, Data Mining, systematisch, auslesen) found **no clause on automated reading**, and the same for the imprint. The footer names a "Security Policy" and a privacy statement that were **not read** (the address of the first one answered 404).
 - `llms.txt` is as before (point 1, no concrete price statements from cached data, is met as for the flyer: the fetch date is always shown).
 
+**The plugin's own request (desktop, Obsidian 1.15.1, `pnpm e2e:aldi`, 03.12.2026):** with Obsidian's default User-Agent the host answered 200 to the sitemap and to all 14 product pages asked for five sample list items; 9 of the 14 gave a regular row, 3 showed a reduction (no row), 2 were pages of products with an empty price (no row). The run asked 41 requests in all (26 for the flyer, 15 for `www.aldi-sued.de`). **A mobile network and a phone were not tested** (the development machine has no mobile network); the check on mobile stays pending, as for Aldi Nord.
+
 The one open risk is **the host's bot protection**, not a text: Akamai answers a browser-like User-Agent with 403. It decides by something the plugin cannot see. If the plugin's request is answered 403 on a device, the chain is `blocked`, paused for 7 days and not retried with other headers, as for every chain.
 
 ### Decision
