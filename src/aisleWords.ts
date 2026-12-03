@@ -83,7 +83,7 @@ export const AISLE_WORDS: Record<Exclude<AisleId, "other">, string> = {
     ketchup, senf, mustard, mayonnaise, mayo, remoulade, dressing, pesto, salsa, relish, paste, sambal, harissa,
     sriracha, tabasco, teriyaki, miso, tahini, tahin, meerrettich, horseradish, curry paste, marmelade, marmalade,
     konfiture, jam, gelee, honig, honey, sirup, syrup, maple syrup, nutella, nougat, nussnougatcreme, erdnussbutter,
-    peanut butter, +mus, dicksaft, bruhwurfel, kokosmilch, coconut milk, kokoscreme, coconut cream, bruhe, bouillon,
+    peanut butter, +mus, dicksaft, bruhwurfel, kokosmilch, kokosnussmilch, coconut milk, kokoscreme, coconut cream, bruhe, bouillon,
     broth, =stock, fond, suppe, soup, olive, oliven, kapern, kaper, capers, gewurzgurke, essiggurke, cornichon,
     pickle, pickles, sauerkraut, mais, sweetcorn, sweet corn, kichererbse, chickpea, chickpeas, garbanzo, bohne, bean,
     beans, thunfisch, tuna, sardelle, sardellen, anchovy, anchovies, sardine, sardinen, artischockenherzen,
