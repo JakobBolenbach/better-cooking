@@ -46,6 +46,8 @@ export interface PriceRow {
   cheaper?: { product: string; price: number };
   /** The AI rated this product as a poor match (`ai-no`); it was taken because no other candidate was usable. */
   aiNo?: boolean;
+  /** The product is a substitute (src/productSubstitute.ts): the plan marks the price as an estimate. */
+  substitute?: boolean;
   /** A copy of a general item's row for a more specific item: only used by a store that has no usable row of its own for the item. */
   fallback?: boolean;
 }
@@ -259,6 +261,10 @@ function mixedPrice(cur: NeedPrice, cands: Candidate[], today: string, s: ShopSe
   };
 }
 
+/** The stores whose real prices can beat a substitute: the chosen ones in the mode "chosen", else every store of the plan. */
+export const realScope = (stores: readonly { id: string }[], req: { mode?: string; chosen?: string[] }): Set<string> =>
+  new Set(req.mode === "chosen" ? (req.chosen ?? []) : stores.map((st) => st.id));
+
 /**
  * The cheapest usable price for the item's need per store id (first one wins on a tie); computed once per item. A store with no exact
  * price gets one through the piece weights (a need in pieces, prices by weight) or the density (grams against millilitres); a price that
@@ -272,7 +278,38 @@ export function usablePrices(
   rows: PriceRow[],
   s: ShopSettings,
   today: string,
+  scope?: ReadonlySet<string>,
 ): Map<string, NeedPrice> {
+  // A substitute never beats a real price (src/productSubstitute.ts). Where any real row is usable (same rules as below; a fallback, a
+  // `statt` or an ai-no row is none): a store with a real price of its own takes that one, a store with only a substitute keeps it only
+  // when it is in `scope` (the chosen stores in the mode "chosen", else every store) and no store in `scope` has a real price.
+  if (!rows.some((r) => r.substitute && rowFits(item, r))) return usableOf(item, rows, s, today);
+  const all = usableOf(item, rows, s, today);
+  const real = rows.filter((r) => !r.substitute);
+  const strict = usableOf(
+    item,
+    real.filter((r) => !r.fallback && !r.earlier && !r.aiNo),
+    s,
+    today,
+  );
+  if (!strict.size) return all;
+  const realAll = usableOf(item, real, s, today);
+  const covered = !scope || [...strict.keys()].some((id) => scope.has(id));
+  const out = new Map<string, NeedPrice>();
+  for (const [store, p] of all) {
+    const own = isSubstitutePrice(p) && strict.has(store) ? realAll.get(store) : undefined;
+    if (!isSubstitutePrice(p)) out.set(store, p);
+    else if (own) out.set(store, own);
+    else if (scope?.has(store) && !covered) out.set(store, p);
+  }
+  return out;
+}
+
+/** A price made of a substitute product (wholly or in part): an estimate, never a store's best price elsewhere. */
+export const isSubstitutePrice = (p: NeedPrice): boolean =>
+  p.row.substitute === true || !!p.parts?.some((x) => x.row.substitute);
+
+function usableOf(item: PriceWish, rows: PriceRow[], s: ShopSettings, today: string): Map<string, NeedPrice> {
   const best = new Map<string, NeedPrice>();
   const take = (fallback: boolean, estimate: boolean, unchecked = false) => {
     // An unchecked price (one pack of unknown size) only serves a store without any other price, exact or estimated.

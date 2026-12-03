@@ -65,6 +65,8 @@ export interface PlanLine {
   earlier?: boolean;
   /** The AI rated the product as a poor match; it is the only one that could be priced. */
   aiNo?: boolean;
+  /** The product is a substitute (src/productSubstitute.ts): "Ersatz: <product>, geschätzt". */
+  substitute?: boolean;
   /** Deposit on top of the price, for all the packs of the line (the row's deposit times `packs`); shown, never compared. */
   deposit?: number;
   appOnly?: boolean;
@@ -108,6 +110,7 @@ export interface PlanPart {
   until?: string;
   earlier?: boolean;
   aiNo?: boolean;
+  substitute?: boolean;
   deposit?: number;
   /** The price of this part is only valid with the retailer's app; a mix is app-only as soon as one part is. */
   appOnly?: boolean;

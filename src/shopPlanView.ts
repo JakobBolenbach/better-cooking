@@ -2,18 +2,27 @@
 // come from the list, never from the planner's keys. Money and dates stay numbers and ISO days; the page formats them. Pure, no Obsidian.
 // Tested in tests/shopPlanView.test.ts.
 
-import { language } from "./i18n";
 import type { PlanInput } from "./shopPlanItems";
 import { choiceId } from "./productChoices";
 import { parseAmount } from "./shopAmount";
-import type { PlanLine, PlanPart, PlanStore, ShopHint, ShopItem, ShopResult } from "./shopPlan";
-import { priceUsable, resolveSettings, usablePrices, type ShopSettings } from "./shopPrices";
-import { amountText } from "./shopping";
+import type { PlanLine, PlanPart, PlanStore, ShopResult } from "./shopPlan";
+import { priceUsable, resolveSettings, type ShopSettings } from "./shopPrices";
 import { referencePrices, referenceSum, type ReferenceView } from "./shopPlanReference";
 export { lacking, nothingPriced, onlyReference, planEmpty, type PlanEmpty } from "./shopPlanEmpty";
 import { routeView, type Leg, type RouteView } from "./shopPlanRoute";
-import { missingViews, sourcesView, type MissingView, type ReferenceFlags, type SourcesView } from "./shopPlanMissing";
-export type { MissingView, MissingWhy, ReferenceHint, SourcesView } from "./shopPlanMissing";
+import {
+  amountOf,
+  hintView,
+  missingViews,
+  priceLookup,
+  sourcesView,
+  type MissingView,
+  type HintView,
+  type Prices,
+  type ReferenceFlags,
+  type SourcesView,
+} from "./shopPlanMissing";
+export type { HintView, MissingView, MissingWhy, ReferenceHint, SourcesView } from "./shopPlanMissing";
 
 export interface LineView {
   /** The list's amount and name, e.g. "250 g red lentils". */
@@ -44,6 +53,8 @@ export interface LineView {
   earlier?: boolean;
   /** The AI rated the product as a poor match: marked "AI". */
   aiNo?: boolean;
+  /** A substitute product, shown as an estimate. */
+  substitute?: boolean;
   /** Deposit on top of the price (EUR). */
   deposit?: number;
   /** The user's choice costs more than the cheapest usable candidate of the store: `extra` EUR more than this `product`. */
@@ -73,6 +84,7 @@ export interface PartView {
   until?: string;
   earlier?: boolean;
   aiNo?: boolean;
+  substitute?: boolean;
   deposit?: number;
   appOnly?: boolean;
   seen?: string;
@@ -93,14 +105,6 @@ export interface StoreView {
   lines: LineView[];
   sum: number;
   nothingToBuy: boolean;
-}
-export interface HintView {
-  store: string;
-  items: string[];
-  saves?: number;
-  costs: number;
-  /** Another store that sells all these items (only for a hint without `saves`). */
-  alsoAt?: string;
 }
 export interface PlanView {
   stores: StoreView[];
@@ -142,14 +146,9 @@ export interface ViewRequest {
   settings?: Partial<ShopSettings>;
   /** The setting "Fetch reference prices" and this device's answer; unset: the plan gives no hint for reference prices. */
   reference?: ReferenceFlags;
-}
-
-/** The amount as text; an estimate below one gram is "1 g", not "500 mg" (a pinch is no exact weight). */
-function amountOf(it: { amount?: number; unit?: string }, estimate = false): string {
-  if (it.amount === undefined) return "";
-  return estimate && it.unit === "g" && it.amount < 1
-    ? amountText(1, "g", language())
-    : amountText(it.amount, it.unit, language());
+  /** The mode and the chosen stores of the plan: which stores' real prices beat a substitute (see usablePrices). */
+  mode?: "chosen" | "atMost";
+  chosen?: string[];
 }
 
 /** The click targets of a line that names a fetched product. */
@@ -171,6 +170,7 @@ function partView(p: PlanPart, l: PlanLine, store: string, input: PlanInput): Pa
     ...(p.until ? { until: p.until } : {}),
     ...(p.earlier ? { earlier: true } : {}),
     ...(p.aiNo ? { aiNo: true } : {}),
+    ...(p.substitute ? { substitute: true } : {}),
     ...(p.deposit !== undefined ? { deposit: p.deposit } : {}),
     ...(p.appOnly ? { appOnly: true } : {}),
     ...(p.seen ? { seen: p.seen } : {}),
@@ -221,6 +221,7 @@ export function lineView(l: PlanLine, store: string, input: PlanInput): LineView
       : {}),
     ...(l.earlier ? { earlier: true } : {}),
     ...(l.aiNo ? { aiNo: true } : {}),
+    ...(l.substitute ? { substitute: true } : {}),
     ...(l.deposit !== undefined ? { deposit: l.deposit } : {}),
     ...(l.from ? { from: l.from } : {}),
     ...(l.until ? { until: l.until } : {}),
@@ -228,43 +229,6 @@ export function lineView(l: PlanLine, store: string, input: PlanInput): LineView
     appOnly: !!l.appOnly,
     ...(l.seen ? { seen: l.seen } : {}),
     old: l.old,
-  };
-}
-
-/** The usable prices of an item per store, computed once per item for the whole view (the cover search is not free). */
-type Prices = (it: ShopItem) => ReturnType<typeof usablePrices>;
-function priceLookup(input: PlanInput, s: ShopSettings, today: string): Prices {
-  const cache = new Map<ShopItem, ReturnType<typeof usablePrices>>();
-  return (it) => {
-    const known = cache.get(it) ?? usablePrices(it, input.prices, s, today);
-    cache.set(it, known);
-    return known;
-  };
-}
-
-/** Another store that sells every item of a detour, the cheapest of them. */
-function alsoAt(h: ShopHint, input: PlanInput, prices: Prices): string | undefined {
-  const items = h.items.flatMap((k) => input.items.filter((i) => i.key === k));
-  let best: { name: string; sum: number } | undefined;
-  for (const st of input.stores) {
-    if (st.name === h.store) continue;
-    const sums = items.map((it) => prices(it).get(st.id)?.price);
-    if (sums.some((p) => p === undefined)) continue;
-    const sum = sums.reduce<number>((t, p) => t + (p ?? 0), 0);
-    if (!best || sum < best.sum) best = { name: st.name, sum };
-  }
-  return best?.name;
-}
-
-function hintView(h: ShopHint, input: PlanInput, prices: Prices): HintView {
-  const names = h.items.map((k) => input.items.find((i) => i.key === k)?.name ?? k);
-  const also = h.saves === undefined ? alsoAt(h, input, prices) : undefined;
-  return {
-    store: h.store,
-    items: names,
-    ...(h.saves !== undefined ? { saves: h.saves } : {}),
-    costs: h.costs,
-    ...(also ? { alsoAt: also } : {}),
   };
 }
 
@@ -305,7 +269,7 @@ export function planView(result: ShopResult, input: PlanInput, req: ViewRequest)
   const plan = result.best;
   if (!plan) return null;
   const s = resolveSettings(req.settings);
-  const prices = priceLookup(input, s, req.today);
+  const prices = priceLookup(input, s, req);
   const route = result.tour ? routeView(plan, input.home, input.homeText, result.offRoute) : null;
   const refs = referencePrices(plan.missing, input.items, input.reference ?? [], s, req.today);
   const refLines = [...refs.values()];

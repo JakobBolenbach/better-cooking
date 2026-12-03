@@ -25,7 +25,6 @@ import { buyNames, containerOf } from "./buyName";
 import { chooseCandidates, hasChoices, type ProductChoice } from "./productChoices";
 import {
   TOP_PER_STORE,
-  matchPrepared,
   prepareCatalog,
   prepareItem,
   scoreProduct,
@@ -33,6 +32,7 @@ import {
   type PreparedItem,
   type MatchProduct,
 } from "./productMatch";
+import { matchSubstituting } from "./productSubstitute";
 import { parseAmount } from "./shopAmount";
 import type { ShopItem } from "./shopPlanTypes";
 import { isOffer, isoDay, needTag, priceNeed, priceNeedAny, priceUsable, sameBrand, type PriceRow } from "./shopPrices";
@@ -190,22 +190,21 @@ const passing = (wanted: PreparedItem, ready: readonly CatalogEntry<Entry>[]): E
 
 /**
  * The products of the first name that finds any: the buy names of the item (src/buyName.ts), the main one first. The same path as the
- * fetch (`wantedOf`), so what was fetched for an item is what the plan matches it with.
+ * fetch (`wantedOf`), so what was fetched for an item is what the plan matches it with. Only when no name has a real product does a
+ * substitute price the item (src/productSubstitute.ts); `substitute` says so.
  */
-function firstMatch(item: ShopItem, ready: readonly CatalogEntry<Entry>[]) {
+function firstMatch(item: ShopItem, ready: readonly CatalogEntry<Entry>[], usable: (e: Entry) => boolean) {
   const need = { unit: item.unit, compare: (a: Entry, b: Entry) => a.cost - b.cost };
   const hint = item.container ?? containerOf(item.name) ?? item.packet ?? item.unit;
-  const [main, ...alts] = buyNames(item.name, false);
-  if (main === undefined) return { wanted: prepareItem(item.name, hint), auto: [] };
-  let wanted = prepareItem(main, hint);
-  let auto = matchPrepared(wanted, ready, TOP_PER_STORE, need);
-  for (const alt of alts) {
-    if (auto.length) break;
-    const next = prepareItem(alt, hint);
-    const found = matchPrepared(next, ready, TOP_PER_STORE, need);
-    if (found.length) ({ wanted, auto } = { wanted: next, auto: found });
-  }
-  return { wanted, auto };
+  const names = buyNames(item.name, false);
+  if (!names.length) return { wanted: prepareItem(item.name, hint), auto: [], substitute: false };
+  return matchSubstituting(
+    names.map((n) => prepareItem(n, hint)),
+    ready,
+    need,
+    TOP_PER_STORE,
+    usable,
+  );
 }
 
 /** The rows of one item (one need of its key) at one store, and the hand rows they supersede (into `gone`). */
@@ -218,8 +217,8 @@ function rowsFor(
 ): PriceRow[] {
   // The container tells the aisle ("2 Dosen Tomaten" is tinned, "500 g Tomaten" is fresh); the unit alone does not.
   // The name itself first; an alternative ("..., ersatzweise normale Walnusskerne") only when the store has nothing for the one before.
-  const { wanted, auto } = firstMatch(item, ready);
   const fits = usableFor(item);
+  const { wanted, auto, substitute } = firstMatch(item, ready, fits);
   const {
     picked: chosen,
     passed,
@@ -236,7 +235,8 @@ function rowsFor(
     (r) => r.store === store.id && r.item === item.key && !isOffer(r) && !r.fallback && priceNeedAny(r, item) !== null,
   );
   // Only a regular price that can price this need counts as one (an `ai-no` one that was taken as the last resort supersedes nothing).
-  const regular = chosen.filter((e) => e.kind === "regular" && fits(e) && !marked.includes(e));
+  // A substitute is no real price: it never takes a hand price away.
+  const regular = substitute ? [] : chosen.filter((e) => e.kind === "regular" && fits(e) && !marked.includes(e));
   // A statt price is a stopgap: only where nothing better says what the item costs here.
   const keep = chosen.filter((e) => e.kind !== "earlier" || (regular.length === 0 && hand.length === 0));
   // What the user's choice costs: the cheapest usable candidate it passed over (a statt price is no real price to compare with).
@@ -252,6 +252,7 @@ function rowsFor(
       need: tag,
       ...(cheaper ? { cheaper } : {}),
       ...(marked.includes(e) ? { aiNo: true } : {}),
+      ...(substitute ? { substitute: true } : {}),
     })),
   );
   for (const h of hand) {

@@ -16,7 +16,16 @@
 // Tested in tests/shopPlan.test.ts.
 
 import { EPS, cents } from "./money";
-import { DEFAULT_SHOP_SETTINGS, MAX_CANDIDATES, MAX_STORES, isoDay, resolveSettings, usablePrices } from "./shopPrices";
+import {
+  DEFAULT_SHOP_SETTINGS,
+  MAX_CANDIDATES,
+  MAX_STORES,
+  isoDay,
+  isSubstitutePrice,
+  realScope,
+  resolveSettings,
+  usablePrices,
+} from "./shopPrices";
 import type { NeedPrice, PriceRow, PriceSource, ShopSettings } from "./shopPrices";
 import { buildPlan, marginalTravel, validKm } from "./shopPlanBuild";
 import type { Built, Context } from "./shopPlanBuild";
@@ -95,13 +104,14 @@ function hintsFor(ctx: Context, { subset, at }: Built): ShopHint[] {
   return hints;
 }
 
-/** Per item, the cheapest store (name) and price among all stores that sell it. */
+/** Per item, the cheapest store (name) and price among all stores that sell it; a substitute price is an estimate and never counts. */
 function cheapestElsewhere(all: ShopStore[], perItem: Map<string, NeedPrice>[]): Context["elsewhere"] {
   return perItem.map((m) => {
     let best: { store: string; price: number } | undefined;
     for (const st of all) {
       const p = m.get(st.id);
-      if (p && (!best || p.price < best.price - EPS)) best = { store: st.name, price: p.price };
+      if (p && !isSubstitutePrice(p) && (!best || p.price < best.price - EPS))
+        best = { store: st.name, price: p.price };
     }
     return best;
   });
@@ -117,7 +127,8 @@ export function planShopping(
   const s = resolveSettings(req.settings);
   const seen = new Set<string>();
   const all = storesIn.filter((st) => !seen.has(st.id) && !!seen.add(st.id));
-  const perItem = items.map((it) => usablePrices(it, prices, s, req.today));
+  const scope = realScope(all, req);
+  const perItem = items.map((it) => usablePrices(it, prices, s, req.today, scope));
   const counts = all.map((st) => perItem.filter((m) => m.has(st.id)).length);
   const sums = all.map((st) => perItem.reduce((t, m) => t + (m.get(st.id)?.price ?? 0), 0));
   const warnings: ShopResult["warnings"] = isoDay(req.today) === null ? [{ kind: "invalidToday" }] : [];

@@ -1,5 +1,5 @@
 // One-way aliases for the matcher (issue #346): a recipe name and the shelf name of the same product differ ("Parmesan" is
-// "Parmigiano Reggiano" on the shelf). Only true synonyms stand here, never a substitute (vanilla sugar for vanilla, quark by fat level).
+// "Parmigiano Reggiano" on the shelf). Only true synonyms stand here, never a substitute (vanilla sugar for vanilla, quark by fat level: src/productSubstitute.ts).
 // The table is read in one direction, recipe to shelf, and only by the matcher; the list's identity (SYNONYMS in src/ingredientKey.ts)
 // is not touched. The shelf words of an alias must be met by an equal title word (no compound: "Büffelmozzarella", "Trinkkakaopulver").
 // A free word beside them is not asked for its place, so every alias has its own veto words: a title with one of them as a word
@@ -29,13 +29,35 @@ const ALIASES: readonly { from: string; to: readonly string[]; not?: string; onl
   },
 ];
 
-const keys = (text: string): string[] => text.split(" ").map((w) => canon(w) || w);
-const ENTRIES = ALIASES.map((a) => ({
-  from: keys(a.from),
-  to: a.to.map(keys),
-  not: a.not ? keys(a.not) : [],
-  only: a.only ? keys(a.only) : undefined,
-}));
+/** One row of a replacement table, words normalized like the matcher's words (`canon`). */
+export interface TableEntry {
+  from: string[];
+  to: string[][];
+  not: string[];
+  only?: string[];
+}
+
+/** The shared reading of a table of `{ from, to, not, only }` rows (aliases here, substitutes in src/productSubstitute.ts). */
+export function tableEntries(
+  table: readonly { from: string; to: readonly string[]; not?: string; only?: string }[],
+): TableEntry[] {
+  const keys = (text: string): string[] => text.split(" ").map((w) => canon(w) || w);
+  return table.map((a) => ({
+    from: keys(a.from),
+    to: a.to.map(keys),
+    not: a.not ? keys(a.not) : [],
+    only: a.only ? keys(a.only) : undefined,
+  }));
+}
+
+/** The words with an entry's name put in place by each of its shelf names (`shelf` is the shelf name); empty when the entry does not apply. */
+export function replaceWith(entry: TableEntry, words: readonly string[]): { words: string[]; shelf: string[] }[] {
+  if (!entry.from.every((w) => words.includes(w))) return [];
+  const rest = words.filter((w) => !entry.from.includes(w));
+  return entry.to.map((shelf) => ({ words: [...rest, ...shelf], shelf }));
+}
+
+const ENTRIES = tableEntries(ALIASES);
 
 /**
  * The item's words with an alias put in place of the words it replaces: one list per alias and shelf name; empty when no alias
@@ -44,11 +66,7 @@ const ENTRIES = ALIASES.map((a) => ({
 export function aliasVariants(
   words: readonly string[],
 ): { words: string[]; exact: string[]; veto: string[]; only?: string[] }[] {
-  const out: { words: string[]; exact: string[]; veto: string[]; only?: string[] }[] = [];
-  for (const { from, to, not, only } of ENTRIES) {
-    if (!from.every((w) => words.includes(w))) continue;
-    const rest = words.filter((w) => !from.includes(w));
-    for (const shelf of to) out.push({ words: [...rest, ...shelf], exact: shelf, veto: not, only });
-  }
-  return out;
+  return ENTRIES.flatMap((e) =>
+    replaceWith(e, words).map((r) => ({ words: r.words, exact: r.shelf, veto: e.not, only: e.only })),
+  );
 }

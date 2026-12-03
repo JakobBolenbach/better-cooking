@@ -2,7 +2,8 @@
 // fetched chain, in this order: the Aldi Nord catalog (national), Globus regular prices, Fristo's permanent prices (drinks; Fristo sells nothing else). The first
 // chain of the order that prices the item gives the price; it is shown "≈ ... Richtpreis (Aldi Nord)" and summed apart ("davon geschätzt"). It never takes the
 // place of a chain's own price: the item stays "missing" for coverage, ranking and tie-break (the plan only reads `elsewhere` from the chains of the plan),
-// and a missing price is never 0. Offers and "statt" prices are no reference (they are not a price one can count on). The rows come from the chains' notes
+// and a missing price is never 0. Offers and "statt" prices are no reference (not a price one can count on). A substitute product (src/productSubstitute.ts) is a
+// reference only when no reference chain has a real usable row for the item; the line then carries `substitute` and is marked "Ersatz: ..., geschätzt" like a chain's. The rows come from the chains' notes
 // through the same matching, packs and mixed-pack search as every other price (src/fetchedRows.ts, src/shopPrices.ts). Pure, no Obsidian, no network.
 // Tested in tests/shopReference.test.ts.
 
@@ -69,16 +70,21 @@ export interface ReferencePrice {
   line: PlanLine;
 }
 
-/** The first chain of the order that prices the item, or null: then the item has no price at all. */
+/** The first chain of the order that prices the item with a real product, else the first with a substitute product (marked on the line), else with an ai-no row, or null: then the item has no price at all. */
 export function referenceFor(
   item: ShopItem,
   sources: readonly ReferenceSource[],
   s: ShopSettings,
   today: string,
 ): ReferencePrice | null {
-  for (const src of sources) {
-    const priced = usablePrices(item, src.rows, s, today).get(referenceStoreId(src.id));
-    if (priced) return { chain: src.name, line: lineOf(item, priced) };
-  }
-  return null;
+  const pass = (keep: (r: PriceRow) => boolean): ReferencePrice | null => {
+    for (const src of sources) {
+      const rows = src.rows.filter(keep);
+      const priced = rows.length ? usablePrices(item, rows, s, today).get(referenceStoreId(src.id)) : undefined;
+      if (priced) return { chain: src.name, line: lineOf(item, priced) };
+    }
+    return null;
+  };
+  // real (no substitute, no ai-no row), then a substitute (the approved estimate), then an ai-no row (the last resort)
+  return pass((r) => !r.substitute && !r.aiNo) ?? pass((r) => !r.aiNo) ?? pass(() => true);
 }
