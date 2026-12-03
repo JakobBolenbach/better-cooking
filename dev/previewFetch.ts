@@ -13,6 +13,15 @@ const ok = (name: string, offers: number, regular: number): RunEntry => ({
   regular,
 });
 
+/** The summary entry of a Lidl run that gave no rows, as a real run writes it (the chain's name, the status of the merge). */
+const lidlEntry = (flyer: NonNullable<RunEntry["flyer"]>, status: "changed" | "partial"): RunEntry => ({
+  name: "Lidl",
+  outcome: { status, products: [], urls: [] },
+  offers: 0,
+  regular: 0,
+  flyer,
+});
+
 const DONE: RunEntry[] = [
   ok("Aldi Nord", 306, 14),
   { ...ok("Penny", 0, 0), outcome: { status: "blocked", products: [], urls: [] }, keptDay: "2026-11-30" },
@@ -39,35 +48,9 @@ export function previewFetch(mode: string | null, render: () => void): PricesApi
       stores: [{ id: "lidl", name: "Lidl Musterstadt", step: "late", since: Date.now() - 200_000 }],
       entries: null,
     };
-  if (mode === "lidlzu")
-    state = {
-      running: false,
-      stores: [],
-      entries: [
-        {
-          name: "Lidl Musterstadt",
-          outcome: { status: "changed", products: [], urls: [] },
-          offers: 0,
-          regular: 0,
-          flyer: "unusable",
-        },
-      ],
-    };
-  // ?holen=lidlwechsel: Lidl lists another flyer now than the one the question named (nothing was downloaded).
-  if (mode === "lidlwechsel")
-    state = {
-      running: false,
-      stores: [],
-      entries: [
-        {
-          name: "Lidl Musterstadt",
-          outcome: { status: "changed", products: [], urls: [] },
-          offers: 0,
-          regular: 0,
-          flyer: "flyerChanged",
-        },
-      ],
-    };
+  if (mode === "lidlzu") state = { running: false, stores: [], entries: [lidlEntry("unusable", "changed")] };
+  // ?holen=lidlwechsel: Lidl lists another flyer now than the one the question named (nothing was downloaded; the entry a real run writes).
+  if (mode === "lidlwechsel") state = { running: false, stores: [], entries: [lidlEntry("flyerChanged", "partial")] };
   if (mode === "lauf")
     state = {
       running: true,

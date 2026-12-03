@@ -75,7 +75,7 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
   fetchLargeBusy:
     "{name}: the first download is still running, please wait. Nothing is started on top of it; when it has ended, a new tap is allowed.",
   fetchLargeFlyerChanged:
-    "{name}: Lidl lists another flyer now than the one the question named, so nothing was downloaded. Ask again to see its size.",
+    '{name}: Lidl lists another flyer now than the one the question named, so nothing was downloaded. Tap "Fetch the Lidl flyer" again to see its size.',
   fetchLargeNoFlyer: "{name}: Lidl lists no flyer for today, so nothing was changed. Try again later.",
   fetchLargeSpentBody:
     "{name}: the flyer file arrived today already (also one that came after the run had stopped waiting, its offers were not taken over), so it is not downloaded again today. A new tap is possible tomorrow.",

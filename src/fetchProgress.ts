@@ -34,8 +34,7 @@ export interface RunRequest {
   /** "Fetch again": ignore freshness and remembered misses. */
   force?: boolean;
   /**
-   * Fetch one store of a chain with one big download (Lidl's flyer, `ChainSource.large`), by its id, and the stores of the same flyer that are not current;
-   * no other. Set only by the user's own tap on the button that names the size of that store's flyer; a run without it (the button "Fetch prices", an
+   * Fetch the chain with one big download (Lidl's flyer, `ChainSource.large`), by its id; no other. Set only by the user's own tap on the button that names the size of that chain's flyer; a run without it (the button "Fetch prices", an
    * automatic fetch) never touches those stores. `force` then reads that flyer anew.
    */
   large?: string;
@@ -59,7 +58,7 @@ export interface PricesApi {
   run(request?: RunRequest): Promise<void>;
   /** The device is a phone or tablet; the question before a big download adds what that costs in memory. */
   readonly mobile?: boolean;
-  /** A big file is closed for today on this device by an answer (a body, a refusal, a body over the cap): it is read again tomorrow, not today. */
+  /** A big file is closed for today on this device by an answer (a body, a refusal, a body over the cap, or two transfers without an answer): it is read again tomorrow, not today. */
   largeClosed?(): boolean;
   /** Reads the small documents of the big download of one store (Lidl's overview and flyer JSON) and gives the size the question names, with the store and the flyer. Nothing big is requested. */
   largeSize?(store: string): Promise<LargeSize>;
