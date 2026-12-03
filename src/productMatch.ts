@@ -25,6 +25,7 @@
 import { aisleOf, type AisleId } from "./aisles";
 import { containerIn, isOptionalStem, optionalAllowed, optionalBonus, withoutContainer } from "./buyName";
 import { splitOr } from "./buyOr";
+import { aliasVariants } from "./productAlias";
 import { ingredientKey } from "./ingredientKey";
 import { normalize, SORTS, tail } from "./ingredientWords";
 import { baseUnit } from "./units";
@@ -174,6 +175,8 @@ export interface PreparedItem {
   numbers: string[];
   aisle: AisleId;
   unit?: string;
+  /** The item read with an alias of its words (src/productAlias.ts): the shelf name of the same product; each is scored as well. */
+  variants?: PreparedItem[];
 }
 
 /**
@@ -198,7 +201,20 @@ export function prepareItem(name: string, unit?: string): PreparedItem {
   const words = open ? required : all;
   const optional = open ? all.filter(isOptionalStem) : [];
   const kinds = new Set(words.filter((w) => KINDS.has(w)));
-  return { words, optional, kinds, numbers: numbersOf(head), aisle: aisleOf(name, container ?? unit), unit };
+  const item: PreparedItem = {
+    words,
+    optional,
+    kinds,
+    numbers: numbersOf(head),
+    aisle: aisleOf(name, container ?? unit),
+    unit,
+  };
+  const variants = aliasVariants(words).map((v) => ({
+    ...item,
+    words: v.words,
+    kinds: new Set([...kinds, ...v.exact]),
+  }));
+  return variants.length ? { ...item, variants } : item;
 }
 
 /** The word of the item meets the word of the product: equal, or the product word ends with it behind a stem of 4 letters or more. */
@@ -261,6 +277,15 @@ function fitBonus(item: PreparedItem, p: PreparedProduct): number {
 
 /** The score of a product for an item, or null when it is no match. */
 export function scoreProduct(item: PreparedItem, p: PreparedProduct): number | null {
+  const own = scoreWords(item, p);
+  if (!item.variants) return own;
+  return item.variants.reduce<number | null>((best, v) => {
+    const s = scoreWords(v, p);
+    return s !== null && (best === null || s > best) ? s : best;
+  }, own);
+}
+
+function scoreWords(item: PreparedItem, p: PreparedProduct): number | null {
   if (!item.words.length || rejected(item, p)) return null;
   const used = new Set<number>();
   const cost = wordCost(item, p, used);

@@ -1,0 +1,53 @@
+// Self-written lines and product titles. One-way aliases of the matcher (src/productAlias.ts): the shelf name is met exactly.
+import { describe, expect, it } from "vitest";
+import { prepareItem, prepareProduct, scoreProduct } from "../src/productMatch";
+
+const hit = (item: string, title: string, unit?: string): boolean =>
+  scoreProduct(prepareItem(item, unit), prepareProduct({ title })) !== null;
+
+describe("aliases: the same product under another name", () => {
+  const MATCH: [string, string][] = [
+    ["Parmesan", "Parmigiano Reggiano 200 g"],
+    ["Parmesan, gerieben", "Parmigiano Reggiano DOP gerieben"],
+    ["Trockenhefe", "Trockenbackhefe 7 g"],
+    ["Backkakao", "Kakaopulver 125 g"],
+    ["Semmelbrösel", "Paniermehl 400 g"],
+    ["Hähnchenbrustfleisch", "Hähnchenbrust 500 g"],
+    ["Hähnchenbrustfleisch", "Hähnchenbrustfilet 400 g"],
+    ["Olivenöl extra vergine", "Natives Olivenöl extra 0,5 l"],
+    ["Fior di Latte", "Mozzarella 125 g"],
+  ];
+  it.each(MATCH)("%s meets %s", (item, title) => expect(hit(item, title)).toBe(true));
+
+  const NOT: [string, string][] = [
+    ["Backkakao", "Trinkkakaopulver 400 g"],
+    ["Backkakao", "Kakaopulver Instant Trinkschokolade"],
+    ["Fior di Latte", "Büffelmozzarella 125 g"],
+    ["Fior di Latte", "Mozzarella Sticks paniert"],
+    ["Parmesan", "Parmigiano Reggiano Chips"],
+    ["Parmesan", "Reggiano Wurst"],
+    ["Trockenhefe", "Hefe Weissbier"],
+    ["Trockenhefe", "Frischbackhefe"],
+    ["Semmelbrösel", "Paniermehlbrot"],
+    ["Hähnchenbrustfleisch", "Hähnchen-Ofenschale"],
+    ["Geflügelfond", "Fischfond 400 ml"],
+    ["Olivenöl extra vergine", "Sonnenblumenöl extra"],
+    ["Olivenöl extra vergine", "Olivenöl mild"],
+  ];
+  it.each(NOT)("%s does not meet %s", (item, title) => expect(hit(item, title)).toBe(false));
+
+  it("the alias works one way only: the shelf name does not take the recipe name", () => {
+    expect(hit("Paniermehl", "Semmelbrösel 400 g")).toBe(false);
+    expect(hit("Kakaopulver", "Backkakao")).toBe(false);
+  });
+
+  it("an item without an alias has no variants", () => {
+    expect(prepareItem("Mehl").variants).toBeUndefined();
+  });
+});
+
+describe("kokosnussmilch is a can", () => {
+  it("meets a can of coconut milk", () => {
+    expect(hit("Kokosnussmilch", "Kokosnussmilch Dose 400 ml")).toBe(true);
+  });
+});
