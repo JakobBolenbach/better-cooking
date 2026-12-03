@@ -11,6 +11,7 @@ import {
   PROCESSED_PREFIXES,
   PROCESSED_WORDS,
 } from "./productMatchWords";
+import { foldName } from "./shopPrices";
 import { isPacketUnit } from "./unitConversion";
 import type { PreparedItem, PreparedProduct } from "./productMatch";
 
@@ -84,12 +85,13 @@ export function rejectedBeginning(item: PreparedItem, p: PreparedProduct, used: 
 
 /**
  * "1 Päckchen Hefe" is the bag of dry yeast (7 g, see src/unitConversion.ts), the aisle guard does not tell the two yeasts apart: a
- * title that names the fresh cube ("Frischbackhefe", "Würfelhefe") is no match for it.
+ * title that names the fresh cube ("Frischbackhefe", "Würfelhefe", "Frische Hefe", "Hefe frisch") is no match for it. The whole folded
+ * title is read, as the marketing word "frisch" is no word of `p.words`. A plain "Hefe 42 g" is the size of the cube, so 42 g counts as fresh too.
  */
 export const freshYeastForPacket = (item: PreparedItem, p: PreparedProduct): boolean =>
   item.words.includes("hef") &&
   isPacketUnit(item.unit) &&
-  p.words.some((w) => w.raw.startsWith("frisch") || w.raw.startsWith("wurfel"));
+  /(?:^|\s)(?:frisch|wurfel)|(?:^|\s)42\s?g(?:\s|$)/u.test(foldName(p.title));
 
 /**
  * The aisle guard: the title's whole aisle is the item's, or one of them is "other". A foreign aisle of the title passes only when it

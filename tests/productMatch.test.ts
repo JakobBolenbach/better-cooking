@@ -229,16 +229,26 @@ describe("sorts of short and plain heads (yeast, sugar)", () => {
 });
 
 describe("a packet of yeast is the dry bag", () => {
-  it.each(["Frischbackhefe 42 g", "Würfelhefe 42 g", "Frischhefe 42 g"])("Päckchen Hefe does not meet %s", (title) => {
+  it.each([
+    "Frischbackhefe 42 g",
+    "Würfelhefe 42 g",
+    "Frischhefe 42 g",
+    "Frische Hefe 42 g",
+    "Hefe frisch 42 g",
+    "Hefe 42 g",
+  ])("Päckchen Hefe does not meet %s", (title) => {
     expect(hit("Hefe", title, undefined, "Päckchen")).toBe(false);
     expect(hit("Hefe", title, undefined, "Pck.")).toBe(false);
   });
-  it.each(["Hefe 7 g", "Hefe 42 g"])("Päckchen Hefe still meets %s", (title) => {
-    expect(hit("Hefe", title, undefined, "Päckchen")).toBe(true);
+  it("Päckchen Hefe still meets the dry bag", () => {
+    expect(hit("Hefe", "Hefe 7 g", undefined, "Päckchen")).toBe(true);
+    expect(hit("Hefe", "Hefe 3 x 7 g", undefined, "Päckchen")).toBe(true);
   });
   it("a cube or no unit keeps the fresh yeast", () => {
-    expect(hit("Hefe", "Frischbackhefe 42 g", undefined, "Würfel")).toBe(true);
-    expect(hit("Hefe", "Frischbackhefe 42 g")).toBe(true);
+    for (const title of ["Frischbackhefe 42 g", "Frische Hefe 42 g", "Hefe 42 g"]) {
+      expect(hit("Hefe", title, undefined, "Würfel")).toBe(true);
+      expect(hit("Hefe", title)).toBe(true);
+    }
   });
 });
 

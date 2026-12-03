@@ -109,6 +109,10 @@ const PIECE_UNITS: { units: string[]; stems: string[]; unit: "g" | "ml"; size: n
 /** A packet ("Päckchen", "Pck."): for yeast the little bag of dry yeast, 7 g. */
 export const isPacketUnit = (unit?: string): boolean => !!unit && PACKET_UNITS.includes(lookup(unit));
 
+/** A packet of yeast as the line writes it ("1 Päckchen Hefe", not "frische Hefe" or "Würfel"): the dry bag, 7 g (see `freshYeastForPacket`). */
+export const isYeastPacket = (unit: string | undefined, name: string): boolean =>
+  isPacketUnit(unit) && /hefe|yeast/iu.test(name) && !/frisch|fresh|würfel|wurfel|cube/iu.test(name);
+
 /** A unit of a piece or pack with a typical size ("Becher", "Würfel", "stick"): a size written on the line ("(500 g)") has priority over the table. */
 export const isSizedPieceUnit = (unit?: string): boolean =>
   !!unit && PIECE_UNITS.some((e) => e.units.includes(lookup(unit)));

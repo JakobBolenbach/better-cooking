@@ -77,6 +77,28 @@ describe("without a prices note", () => {
   });
 });
 
+describe("a packet of yeast on the list", () => {
+  const c = catalog(
+    [],
+    [
+      regular({ product: "Frischbackhefe", id: "h1", price: 0.49, amount: "42 g" }),
+      regular({ product: "Würfelhefe", id: "h2", price: 0.45, amount: "42 g" }),
+      regular({ product: "Frische Hefe", id: "h3", price: 0.5, amount: "42 g" }),
+    ],
+  );
+  const dry = catalog([], [regular({ product: "Hefe", id: "h4", price: 0.69, amount: "7 g" })]);
+  const products = (list: string, cat: PriceCatalog) => rowsOf(input(list, HAND([]), cat)).map((r) => r.product);
+  it("meets no fresh yeast through the whole plan input", () => {
+    expect(products("- [ ] 1 Päckchen Hefe\n", c)).toEqual([]);
+    expect(products("- [ ] 1 Päckchen Hefe\n", dry)).toEqual(["Hefe"]);
+  });
+  it("keeps the fresh yeast for a cube, grams and a fresh packet", () => {
+    expect(products("- [ ] 1 Würfel Hefe\n", c).length).toBeGreaterThan(0);
+    expect(products("- [ ] 20 g Hefe\n", c).length).toBeGreaterThan(0);
+    expect(products("- [ ] 1 Päckchen frische Hefe\n", c).length).toBeGreaterThan(0);
+  });
+});
+
 describe("matching and the rows a note gives", () => {
   const c = catalog(
     [offer({ product: "Gemüsezwiebeln", id: "o1", price: 1.99, amount: "2 kg" })],
