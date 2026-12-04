@@ -42,6 +42,15 @@ const noPage: Transport = async () => {
 const go = (c: ChainSource, plan: StorePlan, transport: Transport = noPage, extra: object = {}) =>
   runChain(c, null, plan, chainGet(c, transport), { ...options, ...extra });
 
+// The timers of the guarded fetch (timeout, hold of the host) are the device's: a timer that is cleared at the end of a request never fires here.
+beforeAll(() =>
+  vi.stubGlobal("window", {
+    setTimeout: (fn: () => void, ms?: number) => setTimeout(fn, ms),
+    clearTimeout: (id: number) => clearTimeout(id),
+  }),
+);
+afterAll(() => vi.unstubAllGlobals());
+
 describe("runChain", () => {
   it("runs the offers and the regular prices with the plan's items", async () => {
     const seen: string[] = [];

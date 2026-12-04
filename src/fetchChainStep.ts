@@ -20,6 +20,7 @@ import type { CatalogWrite } from "./priceCatalogService";
 import {
   AUTO_REFERENCE_BUDGET_BYTES,
   AUTO_REGULAR_BUDGET_BYTES,
+  FETCH_GAP_MS,
   REFERENCE_BUDGET_BYTES,
   type PriceGet,
 } from "./priceFetch";
@@ -42,7 +43,7 @@ export interface StepDeps {
 export function getOf(d: StepDeps, chain: ChainSource, gets: Map<string, PriceGet>): PriceGet {
   let get = gets.get(chain.id);
   if (!get) {
-    get = chainGet(chain, d.host.transport, d.gate.pace, d.host.binaryTransport);
+    get = chainGet(chain, d.host.transport, d.gate.pace, d.host.binaryTransport, undefined, FETCH_GAP_MS);
     gets.set(chain.id, get);
     if (d.cancelled()) get.cancel();
   }
