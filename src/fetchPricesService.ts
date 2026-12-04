@@ -20,6 +20,7 @@ import {
   type FetchState,
   type LargeSize,
   type PricesApi,
+  type RequestEvent,
   type RunRequest,
   type StoreProgress,
 } from "./fetchProgress";
@@ -34,6 +35,8 @@ import type { LocalStore } from "./localStore";
 import { todayIso } from "./parse";
 import type { PriceCatalogs } from "./priceCatalogService";
 import { OFFER_BUDGET_BYTES, type BinaryTransport, type PriceGet, type Transport } from "./priceFetch";
+import { withRequest, withStep } from "./fetchCounts";
+import { Tell } from "./fetchTell";
 import { referenceTarget } from "./fetchReference";
 import { runSideBySide } from "./fetchSideBySide";
 import { freshNote, loadRun, referenceAfter } from "./fetchRunLoad";
@@ -78,7 +81,7 @@ export interface FetchHost {
 
 export class PriceFetcher implements PricesApi {
   private current: FetchState = IDLE;
-  private listeners = new Set<() => void>();
+  private tell = new Tell();
   private cancelled = false;
   /** Set at once by `run`, before anything is awaited: a second tap cannot start a second run. */
   private starting = false;
@@ -114,7 +117,8 @@ export class PriceFetcher implements PricesApi {
       host: this.host,
       gate: this.gate,
       regionDeps: this.regionDeps,
-      step: (id, step) => this.step(id, step),
+      step: (id, step, later) => this.step(id, step, later),
+      request: (id, event) => this.counted(id, event),
       closed: () => this.closed,
       cancelled: () => this.cancelled,
     };
@@ -176,13 +180,20 @@ export class PriceFetcher implements PricesApi {
   }
 
   subscribe(listener: () => void): () => void {
-    this.listeners.add(listener);
-    return () => void this.listeners.delete(listener);
+    return this.tell.subscribe(listener);
   }
 
   private set(next: FetchState): void {
     this.current = next;
-    for (const l of [...this.listeners]) l();
+    this.tell.tell();
+  }
+
+  /** A request of a chain was sent or ended: the count of its line, drawn at most 4 times a second. */
+  private counted(id: string, event: RequestEvent): void {
+    // Only a run that is on counts: the lines of the last run stay as they were (a size query of the Lidl flyer sends requests too).
+    if (!this.current.running || !this.current.stores.some((s) => s.id === id)) return;
+    this.current = { ...this.current, stores: withRequest(this.current.stores, id, event) };
+    this.tell.tell(true);
   }
 
   confirmed = (): boolean => this.device.confirmed();
@@ -253,14 +264,12 @@ export class PriceFetcher implements PricesApi {
     this.cancel();
   }
 
-  private step(id: string, step: StoreProgress["step"]): void {
+  private step(id: string, step: StoreProgress["step"], later?: boolean): void {
     const since = (this.host.now ?? (() => new Date()))().getTime();
     // `late` is the same download as `flyer`, still running: its seconds go on counting from the start.
     this.set({
       ...this.current,
-      stores: this.current.stores.map((s) =>
-        s.id === id ? { ...s, step, since: step === "late" ? (s.since ?? since) : since } : s,
-      ),
+      stores: withStep(this.current.stores, id, { step, since, ...(later !== undefined ? { later } : {}) }),
     });
   }
 

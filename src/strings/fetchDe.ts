@@ -37,6 +37,12 @@ export const fetchDe = {
   fetchStepLate: "Der Download dauert länger als 180 s und läuft weiter …",
   fetchSeconds: "{n} s",
   fetchStepDone: "fertig",
+  fetchReqOf: "{n} von {total} Anfragen",
+  fetchReqOne: "1 Anfrage",
+  fetchReqMany: "{n} Anfragen",
+  fetchLeftS: "noch etwa {n} s",
+  fetchLeftMin: "noch etwa {n} min",
+  fetchChainsDone: "{done} von {all} Ketten fertig",
   fetchLargeLine:
     "Lidl-Angebote stehen im Wochenprospekt (PDF, ca. 70 bis 85 MB, je nach Region). Ein Tipp liest zuerst, wie groß er ist; geladen wird erst nach deiner Bestätigung, nie von selbst.",
   fetchLargeButton: "Lidl-Prospekt holen",

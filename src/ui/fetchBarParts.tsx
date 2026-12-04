@@ -1,20 +1,11 @@
 // Parts of the "Fetch prices" bar (src/ui/fetchPricesBar.tsx): the progress, the status and hint lines and the ⋯ menu.
 import { useEffect, useState } from "preact/hooks";
 import { shortDay, weekdayOf, type BarModel } from "../fetchBar";
-import type { LargeSize, PricesApi, Step } from "../fetchProgress";
+import type { LargeSize, PricesApi } from "../fetchProgress";
 import { summarizeRun } from "../fetchStatus";
 import { language, tr } from "../i18n";
-import { Elapsed, LargeNotice, timed, type AskedSize } from "./fetchLarge";
-
-const STEP = {
-  waiting: "fetchStepWaiting",
-  offers: "fetchStepOffers",
-  flyer: "fetchStepFlyer",
-  late: "fetchStepLate",
-  reading: "fetchStepReading",
-  regular: "fetchStepRegular",
-  done: "fetchStepDone",
-} as const satisfies Record<Step, string>;
+import { LargeNotice, type AskedSize } from "./fetchLarge";
+import { ProgressList } from "./fetchProgressList";
 
 /** The state of the fetcher, drawn again after every change. */
 export function useFetchState(api: PricesApi) {
@@ -27,20 +18,7 @@ export function Progress({ api }: { api: PricesApi }) {
   const state = api.state();
   return (
     <section class="rz-holen" aria-label={tr("fetchRunning")}>
-      <p class="rz-holen-kopf" role="status">
-        {tr("fetchRunning")}
-      </p>
-      <ul class="rz-holen-liste">
-        {state.stores.map((s) => (
-          <li key={s.id} data-step={s.step}>
-            <span>{s.name}</span>
-            <span class="rz-leise">
-              {tr(STEP[s.step])}
-              {timed(s) && <Elapsed since={s.since} />}
-            </span>
-          </li>
-        ))}
-      </ul>
+      <ProgressList stores={state.stores} />
       <button type="button" class="rz-knopf rz-knopf-klein" onClick={() => api.cancel()}>
         {tr("fetchCancel")}
       </button>

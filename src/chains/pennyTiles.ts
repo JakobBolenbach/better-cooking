@@ -25,14 +25,16 @@ export async function readTiles(
   categoryPath: (category: string) => string,
   categories: string[],
   urls: string[],
+  /** Requests the caller makes after the tiles (next week's page): they count into what the bar says is still to come. */
+  afterwards = 0,
 ): Promise<TileRun> {
   const tiles = new Map<string, PennyTile>();
   let note: string | undefined;
-  for (const category of categories) {
+  for (const [i, category] of categories.entries()) {
     const url = `${origin}${categoryPath(category)}`;
     try {
       urls.push(url);
-      const res = await get(url);
+      const res = await get(url, { ahead: categories.length - 1 - i + afterwards });
       const read = res.status === 200 ? parseTiles(res.text, category) : null;
       if (!read) {
         note = SKIPPED;

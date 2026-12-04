@@ -62,7 +62,7 @@ export async function readMarketPage(
   const urls = [url];
   let html: string | null = null;
   try {
-    const res = await get(url);
+    const res = await get(url, { ahead: 0 });
     // A market page that is gone (404, 410): the market closed or moved; the user searches again.
     if (res.status === 404 || res.status === 410) return { outcome: gone(urls) };
     html = res.status === 200 ? res.text : null;

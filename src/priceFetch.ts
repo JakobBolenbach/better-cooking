@@ -23,6 +23,7 @@
 // for tests. Tests: tests/priceFetch.test.ts.
 
 import { classifyResponse } from "./fetchStatus";
+import type { RequestEvent } from "./fetchProgress";
 import { createHostPace, holdUntilSettled, type HostClaim, type HostPace } from "./hostPace";
 import { binaryHead, isPdf } from "./binaryBody";
 import {
@@ -86,9 +87,6 @@ export const DEFAULT_LIMITS = {
   maxResponseBytes: 8 * 1024 * 1024,
   gapMs: 1000,
 } as const;
-
-/** The pause per host in a price fetch run (ADR 0012, amended 04.12.2026 "chains side by side"): measured from the end of the last response of the host. */
-export const FETCH_GAP_MS = 500;
 
 export type { BinaryTransport, Clock, Transport } from "./priceTransport";
 
@@ -161,6 +159,8 @@ export function createPriceGet(
     pace?: HostPace;
     /** Called with the promise that goes into the request queue, so that a test can see that it holds no answer. */
     onQueued?: (queued: Promise<unknown>) => void;
+    /** Called when a request is sent and when it is done; never carries an address or a body. */
+    onRequest?: (event: RequestEvent) => void;
   } = {},
 ): PriceGet {
   const transport = deps.transport ?? obsidianTransport;
@@ -334,7 +334,16 @@ export function createPriceGet(
     hooks?: BinaryHooks,
   ): Promise<FetchResponse & { data?: ArrayBuffer }> {
     const { url, claim } = await admit(pool, address, options, binary);
-    return settle(pool, url, address, await exchange(url, claim, address, binary, hooks), binary);
+    deps.onRequest?.({ phase: "sent", ahead: options.ahead, open: options.open });
+    const sentAt = clock.now();
+    let answered = false;
+    try {
+      const res = await exchange(url, claim, address, binary, hooks);
+      answered = true;
+      return settle(pool, url, address, res, binary);
+    } finally {
+      deps.onRequest?.({ phase: "done", ...(answered ? { ms: clock.now() - sentAt } : {}) });
+    }
   }
 
   const getWith = (maxBytes: number): Get => {

@@ -227,6 +227,12 @@ function PERMANENT_BOX() {
 }
 
 describe("the offers and the regular prices of a market", () => {
+  it("tells the bar that its one request has none after it (#393)", async () => {
+    const { get, calls } = fakeGet(table(), ORIGIN);
+    await fristo.fetchOffers(MARKET, get, TODAY);
+    expect(calls.map((c) => c.options?.ahead)).toEqual([0]);
+  });
+
   it("reads the market page by its plain path and gives the highlights with the week of today", async () => {
     const { get, calls } = fakeGet(table(), ORIGIN);
     const out = await fristo.fetchOffers(MARKET, get, TODAY);

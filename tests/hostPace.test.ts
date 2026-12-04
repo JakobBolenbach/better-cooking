@@ -4,7 +4,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 vi.mock("obsidian", () => ({ requestUrl: vi.fn() }));
 
 import { createHostPace } from "../src/hostPace";
-import { createPriceGet, FETCH_GAP_MS, type Transport } from "../src/priceFetch";
+import { createPriceGet, type Transport } from "../src/priceFetch";
+import { FETCH_GAP_MS } from "../src/hostPace";
 
 const HOSTS = ["www.aldi-nord.de", "www.penny.de"];
 const GAP = 30;
