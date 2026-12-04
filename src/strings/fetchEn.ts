@@ -48,7 +48,11 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
   fetchLargeButton: "Fetch the Lidl flyer",
   fetchLargeTitle: "Download the Lidl flyer?",
   fetchLargeText:
-    'The flyer is a PDF of {mb} MB. Better Cooking downloads it, reads the offers and throws the file away at once; it is not stored anywhere. A flyer file that arrived is not downloaded again the same day; only a transfer that ended without the file is tried once more (up to 2 downloads a day). "Read the flyer again" loads it anew on a later day. Best on Wi-Fi: on mobile data this can use a lot of data, and Cancel only stops the waiting, the transfer may finish in the background.',
+    'The flyer is a PDF of {mb} MB. Better Cooking downloads it, reads the offers and throws the file away at once; it is not stored anywhere. A flyer file that arrived is not downloaded again the same day; only a transfer that ended without the file is tried once more (up to 2 downloads a day). "Read the flyer again" loads it anew on a later day.',
+  fetchLargeDataDesktop:
+    "Best on Wi-Fi: on mobile data this can use a lot of data, and Cancel only stops the waiting, the transfer may finish in the background.",
+  fetchLargeDataMobile:
+    "On mobile data this can use a lot of data, and Cancel only stops the waiting, the transfer may finish in the background.",
   fetchLargeSent:
     "Only the addresses of the pages are sent, with the flyer id and the offer region of your store (derived from its town), no cookies and nothing else about you. Lidl hides the download button in its flyer viewer; the address of the file is public all the same.",
   fetchLargeYes: "Yes, download the flyer",
