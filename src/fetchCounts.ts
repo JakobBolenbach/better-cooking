@@ -95,8 +95,9 @@ export const withRequest = (stores: readonly StoreProgress[], id: string, e: Req
   stores.map((s) => (s.id === id ? { ...s, requests: countRequest(s.requests, e) } : s));
 
 /**
- * The stores after chain `id` moved to a step. `since` is when it began; `later` says whether another part of the chain is planned (kept only when given: a
- * new step forgets the old answer, and so does the total of the requests: the part that starts knows its own length only once it says so). A chain that is done keeps its counts and gets its end time, so its line stays as it was.
+ * The stores after chain `id` moved to a step. `since` is when it began; `later` says whether another part of the chain is planned (set anew at every
+ * step, kept only when given). Only the move to the regular prices starts a new part and forgets the total and the open end of the requests; the steps
+ * of one download (flyer, late, reading) keep them. A chain that is done keeps its counts and gets its end time, so its line stays as it was.
  */
 export function withStep(
   stores: readonly StoreProgress[],

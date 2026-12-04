@@ -28,7 +28,11 @@ function useSecond(): number {
   return now;
 }
 
-/** The right side of a line: the step, then (not for the download of a flyer, which counts its own seconds) the requests and the seconds. */
+/**
+ * The right side of a line: the step, then (not for the download of a flyer, which counts its own seconds) the requests and the seconds. The total is
+ * shown only in the last planned part or when the chain is done; a chain cancelled in its offers then shows the offers' total ("12 von 26"), which
+ * reads as the stop it is.
+ */
 function Detail({ s, now }: { s: StoreProgress; now: number }) {
   const lang = language();
   const parts = timed(s)
