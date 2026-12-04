@@ -349,7 +349,6 @@ export class PriceFetcher implements PricesApi {
         ...(await runSideBySide(
           targets.filter((t) => !t.reference),
           one,
-          failed,
         )),
       );
       for (const t of targets.filter((x) => x.reference)) entries.push(await one(t));
