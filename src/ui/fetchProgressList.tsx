@@ -31,7 +31,9 @@ function useSecond(): number {
 /** The right side of a line: the step, then (not for the download of a flyer, which counts its own seconds) the requests and the seconds. */
 function Detail({ s, now }: { s: StoreProgress; now: number }) {
   const lang = language();
-  const parts = timed(s) ? [] : [requestsText(s.requests, lang), secondsText(chainSeconds(s, now))];
+  const parts = timed(s)
+    ? []
+    : [requestsText(s.requests, lang, s.later === false || s.step === "done"), secondsText(chainSeconds(s, now))];
   return (
     <span class="rz-leise rz-holen-zahlen">
       {[tr(STEP[s.step]), ...parts.filter(Boolean)].join(" · ")}

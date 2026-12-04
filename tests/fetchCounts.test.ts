@@ -54,36 +54,44 @@ describe("countRequest", () => {
 
 describe("requestsText", () => {
   it("says nothing before a request ended", () => {
-    expect(requestsText(undefined, "de")).toBe("");
-    expect(requestsText(run(sent()), "de")).toBe("");
+    expect(requestsText(undefined, "de", true)).toBe("");
+    expect(requestsText(run(sent()), "de", true)).toBe("");
   });
 
   it("names the requests done, of the total where it is known, in German and in English", () => {
     const some = run(sent(), done(1), sent(), done(1), sent(), done(1));
-    expect(requestsText(some, "de")).toBe("3 Anfragen");
-    expect(requestsText(some, "en")).toBe("3 requests");
-    expect(requestsText(run(sent(), done(1)), "de")).toBe("1 Anfrage");
-    expect(requestsText(run(sent(), done(1)), "en")).toBe("1 request");
+    expect(requestsText(some, "de", true)).toBe("3 Anfragen");
+    expect(requestsText(some, "en", true)).toBe("3 requests");
+    expect(requestsText(run(sent(), done(1)), "de", true)).toBe("1 Anfrage");
+    expect(requestsText(run(sent(), done(1)), "en", true)).toBe("1 request");
     const known = run(sent(), done(1), sent(16), done(1), sent(), done(1));
-    expect(requestsText(known, "de")).toBe("3 von 18 Anfragen");
-    expect(requestsText(known, "en")).toBe("3 of 18 requests");
+    expect(requestsText(known, "de", true)).toBe("3 von 18 Anfragen");
+    expect(requestsText(known, "en", true)).toBe("3 of 18 requests");
   });
 
   it("names only the count when more follows beyond the total, so the total is no promise", () => {
     const open = run(sent(), done(1), sent(25, true), done(1));
     expect(open).toMatchObject({ total: 27, open: true });
-    expect(requestsText(open, "de")).toBe("2 Anfragen");
-    expect(requestsText(open, "en")).toBe("2 requests");
+    expect(requestsText(open, "de", true)).toBe("2 Anfragen");
+    expect(requestsText(open, "en", true)).toBe("2 requests");
+  });
+
+  it("names only the count while a later part follows, even for an exact total", () => {
+    const offers = run(sent(), done(1), sent(24), done(1));
+    expect(offers.total).toBe(26);
+    expect(requestsText(offers, "de", false)).toBe("2 Anfragen");
+    expect(requestsText(offers, "en", false)).toBe("2 requests");
+    expect(requestsText(offers, "en", true)).toBe("2 of 26 requests");
   });
 
   it("says '1 request' and not '1 of 1 requests' for a total of one", () => {
     const one = run(sent(0), done(1));
-    expect(requestsText(one, "de")).toBe("1 Anfrage");
-    expect(requestsText(one, "en")).toBe("1 request");
+    expect(requestsText(one, "de", true)).toBe("1 Anfrage");
+    expect(requestsText(one, "en", true)).toBe("1 request");
   });
 
   it("falls back to the plain count when the total is below what is done", () => {
-    expect(requestsText({ sent: 4, done: 4, total: 3, answers: 4, answerMs: 4 }, "en")).toBe("4 requests");
+    expect(requestsText({ sent: 4, done: 4, total: 3, answers: 4, answerMs: 4 }, "en", true)).toBe("4 requests");
   });
 });
 
@@ -218,6 +226,14 @@ describe("withStep and withRequest", () => {
     // the part that starts says its own length with its first request
     s = withRequest(s, "a", sent(3));
     expect(s[0].requests?.total).toBe(6);
+  });
+
+  it("keeps the total from offers to flyer to reading: those steps are one download, not a new part", () => {
+    let s = withStep(base, "a", { step: "offers", since: 500 });
+    s = withRequest(s, "a", sent(4));
+    s = withStep(s, "a", { step: "flyer", since: 600 });
+    s = withStep(s, "a", { step: "reading", since: 700 });
+    expect(s[0].requests?.total).toBe(5);
   });
 
   it("keeps the total within one step and at the end of the download that runs long", () => {

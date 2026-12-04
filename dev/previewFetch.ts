@@ -60,11 +60,12 @@ export function previewFetch(mode: string | null, render: () => void): PricesApi
       ],
       entries: null,
     };
-  // ?holen=zaehlt: three chains side by side, one done (Kaufland, two requests of two) and two running (Penny and Aldi Süd, both in their last part with an exact total, so the time left is given; only states a run can reach); ?holen=zaehlt2: the same with a chain that knows no total (the regular prices of Aldi Süd), so no time left.
-  if (mode === "zaehlt" || mode === "zaehlt2") {
+  // ?holen=zaehlt: three chains side by side, one done (Kaufland, two requests of two) and two running (Penny and Aldi Süd, both in their last part with an exact total, so the time left is given; only states a run can reach); ?holen=zaehlt2: the same with a chain that knows no total (the regular prices of Aldi Süd), so no time left; ?holen=zaehlt3: Aldi Süd in its offers with the regular prices still to follow, so only the count and no time left.
+  if (mode === "zaehlt" || mode === "zaehlt2" || mode === "zaehlt3") {
     const began = Date.now() - 9_000;
-    const count = (done: number, total: number | undefined, answers = done) => ({
-      sent: done + 1,
+    // A running chain has one request out (sent = done + 1), a chain that is done has none.
+    const count = (done: number, total: number | undefined, answers = done, running = true) => ({
+      sent: done + (running ? 1 : 0),
       done,
       ...(total !== undefined ? { total } : {}),
       answers,
@@ -73,16 +74,23 @@ export function previewFetch(mode: string | null, render: () => void): PricesApi
     state = {
       running: true,
       stores: [
-        { id: "kaufland", name: "Kaufland", step: "done", began, until: began + 3_000, requests: count(2, 2) },
+        {
+          id: "kaufland",
+          name: "Kaufland",
+          step: "done",
+          began,
+          until: began + 3_000,
+          requests: count(2, 2, 2, false),
+        },
         { id: "penny", name: "Penny", step: "offers", began, since: began, later: false, requests: count(7, 18) },
-        mode === "zaehlt"
+        mode !== "zaehlt2"
           ? {
               id: "aldi-sued",
               name: "Aldi Süd",
               step: "offers",
               began,
               since: began,
-              later: false,
+              later: mode === "zaehlt3",
               requests: count(12, 26),
             }
           : {
@@ -90,7 +98,7 @@ export function previewFetch(mode: string | null, render: () => void): PricesApi
               name: "Aldi Süd",
               step: "regular",
               began,
-              since: began,
+              since: Date.now() - 2_000,
               later: false,
               requests: count(12, undefined),
             },

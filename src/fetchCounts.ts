@@ -11,7 +11,7 @@ export interface RequestCount {
   sent: number;
   /** Requests that ended, with an answer or without one. */
   done: number;
-  /** The requests the chain will make in all, as far as it knows (requests sent when it said so plus those it knew were to follow); absent when unknown. */
+  /** The requests of the part that runs, as far as it knows (requests sent when it said so plus those it knew were to follow); absent when unknown. It is the chain's whole count only when no later part is planned (`StoreProgress.later`). */
   total?: number;
   /** More requests follow beyond `total`, and nobody knows how many. */
   open?: true;
@@ -39,11 +39,14 @@ export function countRequest(count: RequestCount | undefined, e: RequestEvent): 
   return c.total !== undefined && sent <= c.total ? { ...c, sent } : { ...rest, sent };
 }
 
-/** "7 of 18 requests", "7 requests", "1 request" (also for a total of one, and for a total that more may follow); empty before the first request ended. */
-export function requestsText(c: RequestCount | undefined, lang: Lang): string {
+/**
+ * "7 of 18 requests", "7 requests", "1 request" (also for a total of one, and for a total that more may follow); empty before the first request ended.
+ * `last` says that no later part of the chain is planned: only then is the total the chain's own, else it would be passed (the regular prices follow).
+ */
+export function requestsText(c: RequestCount | undefined, lang: Lang, last: boolean): string {
   if (!c || c.done === 0) return "";
-  // A total with more to follow beyond it is no promise: only the count is shown. One request of one is no plural.
-  if (c.total !== undefined && !c.open && c.total >= c.done && c.total > 1)
+  // A total with more to follow beyond it, or before a later part, is no promise: only the count is shown. One request of one is no plural.
+  if (last && c.total !== undefined && !c.open && c.total >= c.done && c.total > 1)
     return trIn(lang, "fetchReqOf", { n: c.done, total: c.total });
   return trIn(lang, c.done === 1 ? "fetchReqOne" : "fetchReqMany", { n: c.done });
 }
@@ -104,7 +107,8 @@ export function withStep(
     if (s.id !== id) return s;
     const { later: _before, ...rest } = s;
     // A new part of the chain (the regular prices after the offers) forgets the total and the open end of the one before: they would be read as its own.
-    const fresh = to.step !== "done" && to.step !== "late" && to.step !== s.step;
+    // Only that move is a new part: the steps of one download (flyer, late, reading) are not.
+    const fresh = to.step === "regular" && s.step !== "regular";
     const { total: _total, open: _open, ...counts } = s.requests ?? NO_REQUESTS;
     return {
       ...rest,
