@@ -9,6 +9,13 @@ updates:
       dev-tooling:
         dependency-type: development
         update-types: [minor, patch]
+    ignore:
+      # Matches the Node of Obsidian's Electron.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      # The move to preact 11 is the rework issue #398.
+      - dependency-name: preact
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
