@@ -1,8 +1,9 @@
-// One request at a time for the whole plugin (issue #238, ADR 0012 "Request limits"): the store search and the price fetch each build their own
-// guarded fetch per chain, and the queue and the pause of one second per host hold only inside one of those. Two of them at once would send
-// requests to the same host next to each other. The gate lets only one of the two services be on: the other does nothing while it is held
-// (the pages disable their buttons by the same state). It also carries the `HostPace` that both services give their guarded fetches, so the
-// pause per host and the request still in flight hold across the hand-over (a run that ended, a cancel). In memory only. Pure. Tested in tests/requestGate.test.ts.
+// The store search and the price fetch never run together (issue #238, ADR 0012 "Request limits", amended 04.12.2026 "chains side by side"): each builds
+// its own guarded fetch per chain, and the gate lets only one of the two services be on; the other does nothing while it is held (the pages disable
+// their buttons by the same state). What it does not do any more is serialise the requests: inside a price fetch the chains run side by side, and the
+// lock and the pause per host (half a second in a fetch, one second in the store search) are the `HostPace` the gate carries. Both services give it
+// to their guarded fetches, so a request still in flight and the pause hold across the hand-over (a run that ended, a cancel). In memory only. Pure.
+// Tested in tests/requestGate.test.ts.
 
 import { createHostPace, type HostPace } from "./hostPace";
 

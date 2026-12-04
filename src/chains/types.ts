@@ -6,7 +6,7 @@
 //   of the embedded JSON. Parsers are pure functions from text to `FetchedProduct[]`, tested with self-written fixtures that copy the
 //   structure of the real page with invented products, plus hostile ones (script tags, pipes, `[[links]]`, line starts such as `# `).
 // - A chain never calls `requestUrl`. It calls the `get` it is given. `get` checks the host allowlist (`ChainSource.hosts`) and
-//   `isPublicAddress` for every address, runs one request at a time with at least one second between requests to a host, applies
+//   `isPublicAddress` for every address, runs the requests of a chain one at a time, gives a host one request at a time from all chains with a pause between requests to it (half a second in a fetch), applies
 //   timeout, size cap, request limit and byte budget, and sends Obsidian's default User-Agent with no cookies and no other headers.
 //   A chain must not try to get around a refusal (no other headers, cookies or addresses).
 // - `get` resolves for every answer that a parser may read: any 2xx, and 404 or 410 (a page that is not there, for example next
