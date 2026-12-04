@@ -7,15 +7,13 @@
 
 import { chainsWithOldNotes } from "./chainNotes";
 import { chainTargets, searchesOfText } from "./chainUse";
-import { closedEntry, idleAnswer, isLarge, largeStatesOf, targetsForRun } from "./fetchLarge";
-import { autoChains, markTriedIn, triesFrom } from "./fetchAuto";
+import { idleAnswer, isLarge, largeStatesOf, targetsForRun } from "./fetchLarge";
+import { markTriedIn } from "./fetchAuto";
 import { DeviceChoices } from "./fetchDevice";
 import type { RegionConfirmations } from "./regionConfirmed";
 import { RequestGate } from "./requestGate";
 import type { RegionDeps } from "./fetchRegionStep";
-import { keyChoices, keyerOf } from "./chainKeys";
 import { headersOf } from "./fetchMerge";
-import { wantedOf } from "./fetchPlan";
 import {
   IDLE,
   type ChainInUse,
@@ -36,10 +34,9 @@ import type { LocalStore } from "./localStore";
 import { todayIso } from "./parse";
 import type { PriceCatalogs } from "./priceCatalogService";
 import { OFFER_BUDGET_BYTES, type BinaryTransport, type PriceGet, type Transport } from "./priceFetch";
-import { referenceItems, referenceTarget } from "./fetchReference";
-import { shopItemsFromList } from "./shopPlanItems";
+import { referenceTarget } from "./fetchReference";
+import { freshNote, loadRun, referenceAfter } from "./fetchRunLoad";
 import type { ShopSettings } from "./shopPrices";
-import { parseProductChoices } from "./productChoices";
 
 /** What the service needs from the plugin. */
 export interface FetchHost {
@@ -287,7 +284,11 @@ export class PriceFetcher implements PricesApi {
     let shown = false;
     try {
       const day = todayIso((this.host.now ?? (() => new Date()))());
-      const loaded = await this.load(request, day);
+      const loaded = await loadRun(this.host, request, day, {
+        referenceAllowed: this.referenceAllowed(),
+        abandoned: () => this.abandonAuto,
+        show: (state) => this.set(state),
+      });
       if (!loaded) return;
       const { items, referenceWanted, choices, targets, texts, migrate } = loaded;
       shown = true;
@@ -314,7 +315,7 @@ export class PriceFetcher implements PricesApi {
         else {
           if (t.reference) {
             // After the chains of this run: only what no chain of the plan prices with the notes they just wrote (ADR 0012 D9).
-            ctx.referenceWanted = await this.referenceAfter(day);
+            ctx.referenceWanted = await referenceAfter(this.host, day);
             if (!ctx.referenceWanted.length) {
               entries.push(skipped(t.name, "nothingToAsk"));
               this.step(t.id, "done");
@@ -323,7 +324,7 @@ export class PriceFetcher implements PricesApi {
           }
           if (ctx.auto) markTriedIn(this.host.autoTries, t.id, day);
           entries.push(
-            await fetchChain(this.deps, t, t.reference ? await this.freshNote(t.id) : (texts[t.id] ?? ""), ctx),
+            await fetchChain(this.deps, t, t.reference ? await freshNote(this.host, t.id) : (texts[t.id] ?? ""), ctx),
           );
         }
         this.step(t.id, "done");
@@ -334,66 +335,5 @@ export class PriceFetcher implements PricesApi {
       if (shown) this.set({ running: false, stores: this.current.stores, entries });
       release();
     }
-  }
-
-  private async freshNote(id: string): Promise<string> {
-    return (await this.host.catalogs.readTexts())[id] ?? "";
-  }
-
-  /** The items still without a price in the plan, from the notes as the chains of this run left them. */
-  private async referenceAfter(day: string): Promise<ReturnType<typeof wantedOf>> {
-    const [storesText, shopping, texts] = await Promise.all([
-      this.host.storesText(),
-      this.host.shoppingText(),
-      this.host.catalogs.readTexts(),
-    ]);
-    return referenceItems(shopping, storesText, texts, day, this.host.shopSettings?.(), this.host.searchRecord?.());
-  }
-
-  /**
-   * What a run works on: the chains in use, the wanted items and the user's product choices (read as the chains'). An automatic try keeps only the
-   * chains the rules of src/fetchAuto.ts allow; with none, or when the user's tap took over, there is nothing to run.
-   */
-  private async load(request: RunRequest, day: string) {
-    const [storesText, shopping, texts, old] = await Promise.all([
-      this.host.storesText(),
-      this.host.shoppingText(),
-      this.host.catalogs.readTexts(),
-      this.host.catalogs.readOld(),
-    ]);
-    const migrate = chainsWithOldNotes(old, texts);
-    // The chains of big downloads (Lidl) only on the user's own tap with the size shown (`request.large`), never in an automatic try.
-    const largeTries = ledgerOver(this.host.largeTries, day).read();
-    const all = chainTargets(storesText, headersOf(texts), day, request.force === true, this.searches(storesText));
-    const states = request.large === undefined ? undefined : largeStatesOf(texts, largeTries, day);
-    let targets = targetsForRun(all, request.large, states);
-    // A tap that names a chain that is gone, current or closed for today (the note or the day changed since the button was drawn) runs nothing and makes no request; a closed day says so.
-    if (request.large !== undefined && !targets.length) {
-      const entry = states && closedEntry(all, request.large, states, largeTries, day);
-      if (entry) this.set({ running: false, stores: [], entries: [entry] });
-      return undefined;
-    }
-    const items = wantedOf(shopItemsFromList(shopping));
-    const choices = keyChoices(parseProductChoices(storesText), keyerOf(storesText));
-    // The reference target (ADR 0012 D9): Aldi Nord's regular prices for the items no chain of the plan prices, only when the setting is on and never in a run of the big download.
-    const ref = request.large === undefined ? referenceTarget(this.referenceAllowed(), targets) : undefined;
-    // What the plan lacks before the run: it only decides whether the reference target takes part; the items it asks for are worked out after the chains (`wantedAfter`).
-    const referenceWanted = ref
-      ? referenceItems(shopping, storesText, texts, day, this.host.shopSettings?.(), this.host.searchRecord?.())
-      : [];
-    // With nothing lacking before the run the target still takes part in the user's own tap, so the summary ends with its line (`nothingToAsk`, no request); an automatic try keeps it out.
-    if (ref && (referenceWanted.length || !request.auto)) targets = [...targets, ref];
-    if (request.auto) {
-      const tries = triesFrom(this.host.autoTries, day);
-      const plain = targets.filter((t) => !t.reference);
-      const kept = autoChains(plain, texts, items, day, tries, choices, migrate);
-      const keptRef =
-        ref && referenceWanted.length && targets.includes(ref)
-          ? autoChains([ref], texts, referenceWanted, day, tries, choices, migrate, { regularOnly: true })
-          : [];
-      targets = [...kept, ...keptRef];
-      if (!targets.length || this.abandonAuto) return undefined;
-    }
-    return { targets, items, referenceWanted, choices, texts, migrate };
   }
 }
