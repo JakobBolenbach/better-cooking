@@ -1,5 +1,5 @@
 // Preview of "Fetch prices" (#238): ?holen=1 shows the bar as it is at rest (the first-run notice already confirmed), ?holen=referenz the question about the reference host alone (Aldi Nord, own box), ?holen=abgelehnt a device that said no to the reference box (the menu has the way back), ?holen=frage with the
-// notice still to confirm (tap the button), ?holen=lauf a run frozen half-way, ?holen=fertig the summary of a finished run, ?holen=lidlzu the line of a flyer that gave nothing usable (with ?lidl=gelesen the button "Read the flyer again"), ?holen=lidlwechsel the line when Lidl lists another flyer than the one asked about, ?lidl=heute a Lidl store whose day is closed after a refusal (the line "for today done", no button), ?holen=lidlspaet the same download after 180 s, ?holen=lidl the download of the Lidl flyer half-way (with ?lidl=1 the Stores note has a Lidl store and its button runs a pretend download). ?veraltet=1 (with
+// notice still to confirm (tap the button), ?holen=lauf a run frozen half-way, ?holen=zaehlt (and zaehlt2) the same with the requests, seconds and time left of each chain, ?holen=fertig the summary of a finished run, ?holen=lidlzu the line of a flyer that gave nothing usable (with ?lidl=gelesen the button "Read the flyer again"), ?holen=lidlwechsel the line when Lidl lists another flyer than the one asked about, ?lidl=heute a Lidl store whose day is closed after a refusal (the line "for today done", no button), ?holen=lidlspaet the same download after 180 s, ?holen=lidl the download of the Lidl flyer half-way (with ?lidl=1 the Stores note has a Lidl store and its button runs a pretend download). ?veraltet=1 (with
 // ?preise=1) makes the note of Aldi a week old. A tap on the button runs a pretend fetch (no network): offers, then regular prices.
 import { chainOf } from "../src/chains";
 import type { ChainInUse, FetchState, PricesApi } from "../src/fetchProgress";
@@ -60,6 +60,36 @@ export function previewFetch(mode: string | null, render: () => void): PricesApi
       ],
       entries: null,
     };
+  // ?holen=zaehlt: three chains side by side, one done and two running with their requests (n of N), the seconds and the time left; ?holen=zaehlt2: the same with a chain that does not know its total, so no time left.
+  if (mode === "zaehlt" || mode === "zaehlt2") {
+    const began = Date.now() - 9_000;
+    const count = (done: number, total: number | undefined, answers = done) => ({
+      sent: done + 1,
+      done,
+      ...(total !== undefined ? { total } : {}),
+      answers,
+      answerMs: answers * 800,
+    });
+    state = {
+      running: true,
+      stores: [
+        { id: "kaufland", name: "Kaufland", step: "done", began, until: began + 3_000, requests: count(2, 2) },
+        { id: "penny", name: "Penny", step: "offers", began, since: began, later: false, requests: count(7, 18) },
+        mode === "zaehlt"
+          ? { id: "globus", name: "Globus", step: "offers", began, since: began, later: false, requests: count(2, 5) }
+          : {
+              id: "aldi-sued",
+              name: "Aldi Süd",
+              step: "regular",
+              began,
+              since: began,
+              later: false,
+              requests: count(12, undefined),
+            },
+      ],
+      entries: null,
+    };
+  }
   const listeners = new Set<() => void>();
   const set = (next: FetchState) => {
     state = next;

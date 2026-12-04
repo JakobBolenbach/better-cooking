@@ -87,8 +87,7 @@ export const DEFAULT_LIMITS = {
   gapMs: 1000,
 } as const;
 
-/** The pause per host in a price fetch run (ADR 0012, amended 04.12.2026 "chains side by side"): measured from the end of the last response of the host. */
-export const FETCH_GAP_MS = 500;
+export { FETCH_GAP_MS } from "./hostPace";
 
 export type { BinaryTransport, Clock, Transport } from "./priceTransport";
 
@@ -96,6 +95,10 @@ interface Pool {
   max: number;
   used: number;
 }
+
+/** What the guarded fetch tells per request (the progress of the bar, src/fetchCounts.ts): sent (with the hint of the chain) and done (with the answer time when an answer came). */
+export type RequestEvent =
+  { phase: "sent"; ahead?: number | undefined; open?: true | undefined } | { phase: "done"; ms?: number };
 
 export interface RunStats {
   requests: number;
@@ -161,6 +164,8 @@ export function createPriceGet(
     pace?: HostPace;
     /** Called with the promise that goes into the request queue, so that a test can see that it holds no answer. */
     onQueued?: (queued: Promise<unknown>) => void;
+    /** Called when a request is sent and when it is done; never carries an address or a body. */
+    onRequest?: (event: RequestEvent) => void;
   } = {},
 ): PriceGet {
   const transport = deps.transport ?? obsidianTransport;
@@ -334,7 +339,16 @@ export function createPriceGet(
     hooks?: BinaryHooks,
   ): Promise<FetchResponse & { data?: ArrayBuffer }> {
     const { url, claim } = await admit(pool, address, options, binary);
-    return settle(pool, url, address, await exchange(url, claim, address, binary, hooks), binary);
+    deps.onRequest?.({ phase: "sent", ahead: options.ahead, open: options.open });
+    const sentAt = clock.now();
+    let answered = false;
+    try {
+      const res = await exchange(url, claim, address, binary, hooks);
+      answered = true;
+      return settle(pool, url, address, res, binary);
+    } finally {
+      deps.onRequest?.({ phase: "done", ...(answered ? { ms: clock.now() - sentAt } : {}) });
+    }
   }
 
   const getWith = (maxBytes: number): Get => {

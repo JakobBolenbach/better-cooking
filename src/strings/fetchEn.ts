@@ -37,6 +37,12 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
   fetchStepLate: "the download takes longer than 180 s and keeps running …",
   fetchSeconds: "{n} s",
   fetchStepDone: "done",
+  fetchReqOf: "{n} of {total} requests",
+  fetchReqOne: "1 request",
+  fetchReqMany: "{n} requests",
+  fetchLeftS: "about {n} s left",
+  fetchLeftMin: "about {n} min left",
+  fetchChainsDone: "{done} of {all} chains done",
   fetchLargeLine:
     "Lidl offers are in the weekly flyer (a PDF of about 70 to 85 MB, depending on the region). A tap first reads how big it is; it is downloaded only after you confirm, never by itself.",
   fetchLargeButton: "Fetch the Lidl flyer",

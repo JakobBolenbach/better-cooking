@@ -211,6 +211,13 @@ export interface FetchResponse {
 export interface GetOptions {
   /** The request is a product page: it counts against the per-run limit of product pages. */
   product?: boolean;
+  /**
+   * A hint for the progress, nothing else: this many requests of the chain are known to follow this one (Penny: the other category pages, Aldi Süd: the other
+   * hotspot files). The bar shows "n of N" from it; a hint that proves too low is dropped, not trusted.
+   */
+  ahead?: number;
+  /** With `ahead`: more requests follow beyond those, and their number is not known (so no time left is estimated). */
+  open?: true;
 }
 
 /**

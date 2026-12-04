@@ -6,6 +6,9 @@
 // flight cannot be aborted) and right after one run ended and the other began. Requests to different hosts overlap freely. In memory only. Pure.
 // Tested in tests/hostPace.test.ts and tests/priceFetch.test.ts.
 
+/** The pause per host in a price fetch run (ADR 0012, amended 04.12.2026 "chains side by side"): measured from the end of the last response of the host. */
+export const FETCH_GAP_MS = 500;
+
 /** The place of one caller in the queue of a host. */
 export interface HostClaim {
   /** The host was free and is this caller's already (no waiting, not even a tick). */

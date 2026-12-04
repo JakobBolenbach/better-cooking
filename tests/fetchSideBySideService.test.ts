@@ -27,6 +27,7 @@ import { parseCatalog } from "../src/priceCatalog";
 import { PriceCatalogs } from "../src/priceCatalogService";
 import { RequestGate } from "../src/requestGate";
 import { recordSearch } from "../src/searchState";
+import type { StoreProgress } from "../src/fetchProgress";
 import type { Transport } from "../src/priceFetch";
 import { normalWeek } from "./chains/aldiNordFixtures";
 import { COLA, runTable } from "./chains/aldiSuedFixtures";
@@ -284,5 +285,44 @@ describe("two chains of one run", () => {
         .entries?.map((e) => e.name)
         .slice(-1),
     ).toEqual(["Aldi Nord"]);
+  });
+
+  it("counts the requests of each chain in the bar, with the seconds and the end of a chain that is done (#393)", async () => {
+    const w = watch();
+    const r = setup(w.transport);
+    const snaps: StoreProgress[][] = [];
+    r.fetcher.subscribe(() => snaps.push(r.fetcher.state().stores));
+    await r.fetcher.run();
+    const last = r.fetcher.state().stores;
+    for (const s of last) {
+      const host = s.id === "aldi-nord" ? "www.aldi-nord.de" : "prospekt.aldi-sued.de";
+      const asked = w.log.filter((x) => x.host === host || (s.id === "aldi-sued" && x.host.endsWith("aldi-sued.de")));
+      // every request sent has ended, and the count is the number of requests the chain really made
+      expect(s.requests?.sent, s.id).toBe(s.requests?.done);
+      expect(s.requests?.done, s.id).toBe(asked.length);
+      expect(s.requests?.answers, s.id).toBe(asked.length);
+      expect(s.began, s.id).toBeDefined();
+      expect(s.until, s.id).toBeGreaterThanOrEqual(s.began!);
+    }
+    // while the run goes on the count only grows, never falls back, and the later part of a chain is known by its step
+    for (const id of ["aldi-nord", "aldi-sued"]) {
+      const done = snaps.map((x) => x.find((s) => s.id === id)?.requests?.done ?? 0);
+      expect(done).toEqual([...done].sort((a, b) => a - b));
+    }
+    expect(snaps.some((x) => x.some((s) => s.step === "offers" && s.later !== undefined))).toBe(true);
+  });
+
+  it("tells the bar of a chain's total as soon as the chain knows it: Aldi Süd at its first hotspot file", async () => {
+    const w = watch();
+    let seen: StoreProgress | undefined;
+    const spy: Transport = async (url) => {
+      // the count of the bar is in the state when the request leaves, not only after the throttled call to the listeners
+      if (url.includes("hotspots_data")) seen ??= r.fetcher.state().stores.find((s) => s.id === "aldi-sued");
+      return w.transport(url);
+    };
+    const r = setup(spy);
+    await r.fetcher.run();
+    // the page, spreads.json and this file are sent; the one file is the whole flyer, more (next week's) is not counted
+    expect(seen?.requests).toMatchObject({ sent: 3, total: 3, open: true });
   });
 });

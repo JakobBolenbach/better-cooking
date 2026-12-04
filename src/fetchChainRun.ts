@@ -32,6 +32,7 @@ import {
   type BinaryTransport,
   type Clock,
   type PriceGet,
+  type RequestEvent,
   type Transport,
 } from "./priceFetch";
 
@@ -48,7 +49,7 @@ export interface RunOptions {
   /** The budget of the day for the big download (src/largeBudget.ts); without it the file is not limited here. */
   ledger?: Ledger;
   /** Called when a part starts, and, for a big document, when its download starts, runs long (`late`) and its reading starts. */
-  onStep?: (step: "offers" | "regular" | "flyer" | "late" | "reading") => void;
+  onStep?: (step: "offers" | "regular" | "flyer" | "late" | "reading", later?: boolean) => void;
 }
 
 const CUTTING = new Set(["limit", "cancelled", "timeout", "offline"]);
@@ -104,6 +105,7 @@ export const chainGet = (
   binaryTransport?: BinaryTransport,
   clock?: Clock,
   gapMs?: number,
+  onRequest?: (event: RequestEvent) => void,
 ): PriceGet =>
   createPriceGet(
     { hosts: chain.hosts, maxBytes: OFFER_BUDGET_BYTES, ...(gapMs !== undefined ? { gapMs } : {}) },
@@ -112,6 +114,7 @@ export const chainGet = (
       ...(pace ? { pace } : {}),
       ...(binaryTransport ? { binaryTransport } : {}),
       ...(clock ? { clock } : {}),
+      ...(onRequest ? { onRequest } : {}),
     },
   );
 
@@ -135,8 +138,10 @@ export async function runChain(
   let offers: ChainOutcome | undefined;
   let offersCut = false;
   let regular: ChainOutcome | undefined;
+  // Whether the regular prices follow the offers: the bar then does not estimate the time left from the offers alone.
+  const regularFollows = Boolean(chain.fetchRegular && plan.wanted.length);
   if (plan.offers) {
-    options.onStep?.("offers");
+    options.onStep?.("offers", regularFollows);
     const mark = { cut: false };
     const budget = watched(get.budget(OFFER_BUDGET_BYTES), mark);
     const extras = extrasOf(chain, get, mark, options);
@@ -148,7 +153,7 @@ export async function runChain(
   // (their rows stay, the missing part is a gap). A spent offers budget or a lost connection on the offers page does not: the regular
   // prices have their own budget and their own pages. A refusal, a changed page or an error in the offers void the run: nothing more is asked.
   if (fetchRegular && plan.wanted.length && !get.ended() && (!offers || gaveRows(offers))) {
-    options.onStep?.("regular");
+    options.onStep?.("regular", false);
     const budget = get.budget(options.regularBudget ?? REGULAR_BUDGET_BYTES);
     regular = await attempt(get, () => fetchRegular(market, plan.wanted, budget, today));
     // No connection in the regular part is a gap, the offers stay; a refusal, a changed page or an error there void the run (ADR "Errors").
