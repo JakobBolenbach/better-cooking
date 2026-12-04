@@ -7,6 +7,7 @@
 
 import type { ChainSource, Market } from "./chains/types";
 import type { ChainTarget } from "./chainUse";
+import { trIn, type Lang } from "./i18n";
 import { offersFresh } from "./fetchPlan";
 import type { LargeSize } from "./fetchProgress";
 import type { RunEntry } from "./fetchStatus";
@@ -110,4 +111,12 @@ export function closedEntry(
     regular: 0,
     flyer: SPENT_FLYER[idle.why],
   };
+}
+
+/**
+ * The text of the Lidl size question. On a phone or tablet the memory line below it already says "use Wi-Fi", so this text keeps
+ * the facts (data volume, Cancel only ends the waiting) without the Wi-Fi advice: the word stands once.
+ */
+export function largeQuestionText(lang: Lang, mobile: boolean, mb: string): string {
+  return `${trIn(lang, "fetchLargeText", { mb })} ${trIn(lang, mobile ? "fetchLargeDataMobile" : "fetchLargeDataDesktop")}`;
 }

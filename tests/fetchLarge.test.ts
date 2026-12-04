@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { barModel } from "../src/fetchBar";
 import { chainTargets } from "../src/chainUse";
-import { closedEntry, idleAnswer, isLarge, largeStateOf, targetsForRun, type LargeState } from "../src/fetchLarge";
+import {
+  closedEntry,
+  idleAnswer,
+  isLarge,
+  largeQuestionText,
+  largeStateOf,
+  targetsForRun,
+  type LargeState,
+} from "../src/fetchLarge";
 import type { Ended, LargeTries } from "../src/largeBudget";
 import type { CatalogHeader } from "../src/priceCatalogHeader";
 import { formatCatalog } from "../src/priceCatalogWrite";
@@ -227,4 +235,22 @@ describe("a chain that is not asked for: the answer and the summary line", () =>
     expect(closedEntry(targets(), "nope", () => "today", file("body"), day)).toBeUndefined();
     expect(closedEntry(targets(), "aldi-nord", () => "today", file("body"), day)).toBeUndefined();
   });
+});
+
+describe("the Lidl size question names Wi-Fi once", () => {
+  const wifi = /WLAN|Wi-Fi/g;
+  const memory = { de: "Im WLAN laden.", en: "Use Wi-Fi." };
+  for (const lang of ["de", "en"] as const) {
+    it(`${lang}: on a phone the text has no Wi-Fi advice, with the memory line the word stands once`, () => {
+      const text = largeQuestionText(lang, true, "83");
+      expect(text.match(wifi)).toBeNull();
+      expect(text).toContain("83");
+      expect(`${text} ${memory[lang]}`.match(wifi)).toHaveLength(1);
+    });
+    it(`${lang}: on a computer the text still carries the Wi-Fi advice`, () => {
+      const text = largeQuestionText(lang, false, "83");
+      expect(text.match(wifi)).toHaveLength(1);
+      expect(text).toContain(lang === "de" ? "Am besten im WLAN: Mit mobilen Daten" : "Best on Wi-Fi: on mobile data");
+    });
+  }
 });
