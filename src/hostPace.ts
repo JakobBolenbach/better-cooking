@@ -13,7 +13,7 @@ export interface HostClaim {
   /** Resolves when the host is this caller's. */
   readonly granted: Promise<void>;
   /** Gives the host to the next in the queue, or leaves the queue when the host was never granted. Safe to call twice. */
-  release(): void;
+  readonly release: () => void;
 }
 
 export interface HostPace {

@@ -1,17 +1,18 @@
 // The only module that asks the network for prices (issue #238, ADR 0012 "Sources", "Request limits"). A chain module gets the `get` of
 // `createPriceGet` and nothing else; it checks every request before it is sent:
 // - the address is https, on the chain's host list (exact names) and `isPublicAddress`, with no port, credentials or fragment trick;
-// - requests run one at a time, with at least one second between two requests to the same host;
+// - the requests of one `createPriceGet` run one at a time; a host gets at most one request in flight from all of them (the lock per host, src/hostPace.ts), with a
+//   pause after the end of the last response of the host (`gapMs`: one second, half a second in a price fetch, `FETCH_GAP_MS`); requests to different hosts may overlap;
 // - limits per run (initial values): 100 requests, 60 of them product pages, and a byte budget (6 MB offers, 12 MB regular prices) that
 //   is checked before each request: when it is spent the run stops with what it has (`limit`). A response cannot be aborted, so the last one
 //   may push the total over the budget by up to the size cap: the budget is a target, not a ceiling;
 // - timeout 30 s and size cap 8 MB per response: a response over the cap is discarded; a timeout or a cancel ends the run (after a timeout
 //   every further `get` throws `timeout`, after a refusal every further `get` to that host throws `blocked`, so no second request runs next to the one still in flight; a cancel stops waiting at once), the
 //   request in flight may still finish in the background (requestUrl can neither abort nor stream);
-// - the pause and the request in flight per host can be shared between several `createPriceGet`s (`pace`, src/hostPace.ts), so the store search
-//   and the price fetch never send two requests to one host side by side;
+// - the pause and the lock per host are shared between the `createPriceGet`s that get one `pace` (src/hostPace.ts): the chains of a price fetch run side by
+//   side, and neither they nor the store search send two requests to one host at once;
 // - one `createPriceGet` per chain and run: `budget(bytes)` gives a second `get` with its own byte budget (offers 6 MB, regular prices
-//   12 MB) that shares the queue, the pause per host, the request limits and the cancel;
+//   12 MB) that shares the queue, the pause and the lock per host, the request limits and the cancel;
 // - Obsidian's default User-Agent and no other header, no cookie sent by us, redirects as `requestUrl` follows them: a redirect to another host is NOT checked against the allowlist and its final address is not visible here
 //   (the response object has no URL);
 // - a refusal (401, 403, 429, 503, a challenge page) is `blocked` and never retried with other headers, cookies or addresses.
@@ -117,7 +118,7 @@ export interface PriceGet {
   /** The guarded `get` with the byte budget of the config. */
   get: Get;
   /**
-   * A `get` with a budget of its own that shares everything else with this one: the one-at-a-time queue, the pause per host, the
+   * A `get` with a budget of its own that shares everything else with this one: the one-at-a-time queue, the pause and the lock per host, the
    * limits of requests and product pages, the cancel and the end after a timeout. One `PriceGet` per chain and run, so that offers
    * (6 MB) and regular prices (12 MB or 4 MB) of the same chain are paced and counted together.
    */

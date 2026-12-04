@@ -1,12 +1,12 @@
 // "Fetch prices" in the vault (issue #238, ADR 0012 "When", D1): for every chain in use of the Stores note (a chain with a used stop, src/chainUse.ts),
 // decide what is due (src/fetchPlan.ts), let the chain read its one representative market (src/fetchChainRun.ts) and write the chain's own note in
-// `Preise/` through the catalog service, one chain after the other, with progress and a cancel. A run starts only from the user's tap (or the
+// `Preise/` through the catalog service, the chains side by side (src/fetchSideBySide.ts), with progress and a cancel. A run starts only from the user's tap (or the
 // automatic try the rules of src/fetchAuto.ts allow). Nothing here reads the clock on its own or starts by itself: no timer, no start-up, no
 // background. The first-run notice is confirmed per device (`localStore`). Tested in tests/fetchPricesService.test.ts; the pure parts in
 // tests/fetchPlan.test.ts and tests/fetchMerge.test.ts.
 
 import { chainsWithOldNotes } from "./chainNotes";
-import { chainTargets, searchesOfText } from "./chainUse";
+import { chainTargets, searchesOfText, type ChainTarget } from "./chainUse";
 import { idleAnswer, isLarge, largeStatesOf, targetsForRun } from "./fetchLarge";
 import { markTriedIn } from "./fetchAuto";
 import { DeviceChoices } from "./fetchDevice";
@@ -35,6 +35,7 @@ import { todayIso } from "./parse";
 import type { PriceCatalogs } from "./priceCatalogService";
 import { OFFER_BUDGET_BYTES, type BinaryTransport, type PriceGet, type Transport } from "./priceFetch";
 import { referenceTarget } from "./fetchReference";
+import { runSideBySide } from "./fetchSideBySide";
 import { freshNote, loadRun, referenceAfter } from "./fetchRunLoad";
 import type { ShopSettings } from "./shopPrices";
 
@@ -263,7 +264,30 @@ export class PriceFetcher implements PricesApi {
     });
   }
 
-  /** Fetches for every chain in use, one after the other. Does nothing while a run is on (also not between the tap and the first state). */
+  /** One chain of a run (or the reference target): its line for the summary, and its progress step "done". Never throws for a chain's own failure. */
+  private async runTarget(t: ChainTarget, texts: Record<string, string | undefined>, ctx: RunContext, day: string) {
+    let entry: RunEntry;
+    if (this.cancelled) entry = skipped(t.name, "cancelled");
+    else {
+      // The reference target asks only what no chain of the plan prices with the notes the chains of this run just wrote (ADR 0012 D9).
+      if (t.reference) ctx = { ...ctx, referenceWanted: await referenceAfter(this.host, day) };
+      if (t.reference && !ctx.referenceWanted.length) entry = skipped(t.name, "nothingToAsk");
+      else {
+        // One synchronous read and write of the device's tries: two chains marking in turn never lose each other's day.
+        if (ctx.auto) markTriedIn(this.host.autoTries, t.id, day);
+        entry = await fetchChain(
+          this.deps,
+          t,
+          t.reference ? await freshNote(this.host, t.id) : (texts[t.id] ?? ""),
+          ctx,
+        );
+      }
+    }
+    this.step(t.id, "done");
+    return entry;
+  }
+
+  /** Fetches for every chain in use, side by side (each host one request at a time). Does nothing while a run is on (also not between the tap and the first state). */
   async run(request: RunRequest = {}): Promise<void> {
     // The big download is never automatic, on any device: nothing is asked, whatever a caller passes.
     if (request.large !== undefined && request.auto) return;
@@ -310,25 +334,15 @@ export class PriceFetcher implements PricesApi {
         pdf: this.host.pdf ?? readPdfText,
         ...(request.flyer !== undefined ? { flyer: request.flyer } : {}),
       };
-      for (const t of targets) {
-        if (this.cancelled) entries.push(skipped(t.name, "cancelled"));
-        else {
-          if (t.reference) {
-            // After the chains of this run: only what no chain of the plan prices with the notes they just wrote (ADR 0012 D9).
-            ctx.referenceWanted = await referenceAfter(this.host, day);
-            if (!ctx.referenceWanted.length) {
-              entries.push(skipped(t.name, "nothingToAsk"));
-              this.step(t.id, "done");
-              continue;
-            }
-          }
-          if (ctx.auto) markTriedIn(this.host.autoTries, t.id, day);
-          entries.push(
-            await fetchChain(this.deps, t, t.reference ? await freshNote(this.host, t.id) : (texts[t.id] ?? ""), ctx),
-          );
-        }
-        this.step(t.id, "done");
-      }
+      // The chains side by side, the cheapest first (src/fetchSideBySide.ts); the reference step after all of them (ADR 0012 D9).
+      const one = (t: ChainTarget) => this.runTarget(t, texts, ctx, day);
+      entries.push(
+        ...(await runSideBySide(
+          targets.filter((t) => !t.reference),
+          one,
+        )),
+      );
+      for (const t of targets.filter((x) => x.reference)) entries.push(await one(t));
     } finally {
       this.active = new Map();
       this.starting = false;
