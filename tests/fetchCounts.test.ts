@@ -69,6 +69,19 @@ describe("requestsText", () => {
     expect(requestsText(known, "en")).toBe("3 of 18 requests");
   });
 
+  it("names only the count when more follows beyond the total, so the total is no promise", () => {
+    const open = run(sent(), done(1), sent(25, true), done(1));
+    expect(open).toMatchObject({ total: 27, open: true });
+    expect(requestsText(open, "de")).toBe("2 Anfragen");
+    expect(requestsText(open, "en")).toBe("2 requests");
+  });
+
+  it("says '1 request' and not '1 of 1 requests' for a total of one", () => {
+    const one = run(sent(0), done(1));
+    expect(requestsText(one, "de")).toBe("1 Anfrage");
+    expect(requestsText(one, "en")).toBe("1 request");
+  });
+
   it("falls back to the plain count when the total is below what is done", () => {
     expect(requestsText({ sent: 4, done: 4, total: 3, answers: 4, answerMs: 4 }, "en")).toBe("4 requests");
   });
@@ -188,6 +201,41 @@ describe("withStep and withRequest", () => {
     s = withStep(s, "a", { step: "regular", since: 900 });
     expect(s[0].later).toBeUndefined();
     expect(s[0].requests?.sent).toBe(1);
+  });
+
+  it("forgets the total and the open end at a new part, so exact offers give no estimate for the regular prices", () => {
+    let s = withStep(base, "a", { step: "offers", since: 500, later: true });
+    s = withRequest(s, "a", sent());
+    s = withRequest(s, "a", { phase: "done", ms: 300 });
+    s = withRequest(s, "a", sent(0));
+    s = withRequest(s, "a", { phase: "done", ms: 300 });
+    expect(s[0].requests).toMatchObject({ total: 2, done: 2 });
+    s = withStep(s, "a", { step: "regular", since: 900, later: false });
+    expect(s[0].requests).toMatchObject({ sent: 2, done: 2, answers: 2 });
+    expect(s[0].requests?.total).toBeUndefined();
+    expect(s[0].requests?.open).toBeUndefined();
+    expect(remainingSeconds([s[0]], 500)).toBeUndefined();
+    // the part that starts says its own length with its first request
+    s = withRequest(s, "a", sent(3));
+    expect(s[0].requests?.total).toBe(6);
+  });
+
+  it("keeps the total within one step and at the end of the download that runs long", () => {
+    let s = withStep(base, "a", { step: "flyer", since: 500 });
+    s = withRequest(s, "a", sent(4));
+    s = withStep(s, "a", { step: "late", since: 190_500 });
+    expect(s[0].requests?.total).toBe(5);
+  });
+
+  it("starts the seconds with the first step, not with the run: a chain that waits has none", () => {
+    const waiting: StoreProgress[] = [{ id: "a", name: "A", step: "waiting" }];
+    expect(chainSeconds(waiting[0], 40_000)).toBeUndefined();
+    const going = withStep(waiting, "a", { step: "offers", since: 41_000 });
+    expect(going[0].began).toBe(41_000);
+    const end = withStep(going, "a", { step: "done", since: 45_000 });
+    expect(chainSeconds(end[0], 99_000)).toBe(4);
+    // a chain skipped without a request has no seconds either
+    expect(chainSeconds(withStep(waiting, "a", { step: "done", since: 50_000 })[0], 99_000)).toBeUndefined();
   });
 
   it("gives a chain that is done its end time and keeps its counts; its seconds then stop", () => {

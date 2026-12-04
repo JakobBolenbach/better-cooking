@@ -60,7 +60,7 @@ export function previewFetch(mode: string | null, render: () => void): PricesApi
       ],
       entries: null,
     };
-  // ?holen=zaehlt: three chains side by side, one done and two running with their requests (n of N), the seconds and the time left; ?holen=zaehlt2: the same with a chain that does not know its total, so no time left.
+  // ?holen=zaehlt: three chains side by side, one done (Kaufland, two requests of two) and two running (Penny and Aldi Süd, both in their last part with an exact total, so the time left is given; only states a run can reach); ?holen=zaehlt2: the same with a chain that knows no total (the regular prices of Aldi Süd), so no time left.
   if (mode === "zaehlt" || mode === "zaehlt2") {
     const began = Date.now() - 9_000;
     const count = (done: number, total: number | undefined, answers = done) => ({
@@ -76,7 +76,15 @@ export function previewFetch(mode: string | null, render: () => void): PricesApi
         { id: "kaufland", name: "Kaufland", step: "done", began, until: began + 3_000, requests: count(2, 2) },
         { id: "penny", name: "Penny", step: "offers", began, since: began, later: false, requests: count(7, 18) },
         mode === "zaehlt"
-          ? { id: "globus", name: "Globus", step: "offers", began, since: began, later: false, requests: count(2, 5) }
+          ? {
+              id: "aldi-sued",
+              name: "Aldi Süd",
+              step: "offers",
+              began,
+              since: began,
+              later: false,
+              requests: count(12, 26),
+            }
           : {
               id: "aldi-sued",
               name: "Aldi Süd",

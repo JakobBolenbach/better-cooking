@@ -213,11 +213,11 @@ export async function fetchKauflandOffers(market: Market | null, get: Get): Prom
   let mine: ReturnType<typeof storeOfferList>;
   try {
     urls.push(`${ORIGIN}${OFFERS_PATH}`);
-    const res = await get(urls[0]);
+    const res = await get(urls[0], { ahead: 1 });
     page = res.status === 200 ? parseOffers(res.text) : null;
     if (!page) return changed(urls, "Kaufland: the offers page has no offer data.");
     urls.push(`${ORIGIN}${storeOffersPath(market.id)}`);
-    const list = await get(urls[1]);
+    const list = await get(urls[1], { ahead: 0 });
     mine = list.status === 200 ? storeOfferList(list.text) : undefined;
   } catch (e) {
     return failedOutcome(e, urls);

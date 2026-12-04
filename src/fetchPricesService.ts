@@ -190,7 +190,8 @@ export class PriceFetcher implements PricesApi {
 
   /** A request of a chain was sent or ended: the count of its line, drawn at most 4 times a second. */
   private counted(id: string, event: RequestEvent): void {
-    if (!this.current.stores.some((s) => s.id === id)) return;
+    // Only a run that is on counts: the lines of the last run stay as they were (a size query of the Lidl flyer sends requests too).
+    if (!this.current.running || !this.current.stores.some((s) => s.id === id)) return;
     this.current = { ...this.current, stores: withRequest(this.current.stores, id, event) };
     this.tell.tell(true);
   }
@@ -324,10 +325,9 @@ export class PriceFetcher implements PricesApi {
       if (!loaded) return;
       const { items, referenceWanted, choices, targets, texts, migrate } = loaded;
       shown = true;
-      const startedAt = (this.host.now ?? (() => new Date()))().getTime();
       this.set({
         running: true,
-        stores: targets.map((t) => ({ id: t.id, name: t.name, step: "waiting", began: startedAt })),
+        stores: targets.map((t) => ({ id: t.id, name: t.name, step: "waiting" })),
         entries: this.current.entries,
       });
       const ctx: RunContext = {

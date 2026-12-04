@@ -287,6 +287,26 @@ describe("two chains of one run", () => {
     ).toEqual(["Aldi Nord"]);
   });
 
+  it("starts the seconds of the reference chain when it starts, not with the run (#393)", async () => {
+    const stores = `${FRONT}${HEAD}| Kaufland | Kaufland | x | 50.95500, 6.96000 | DE1234 | auto |\n`;
+    const w = watch();
+    const r = setup(
+      w.transport,
+      { reference: () => true, shoppingText: async () => "# List\n\n- [ ] 1 kg Mehl\n" },
+      stores,
+      { ref: true },
+    );
+    const waiting: StoreProgress[] = [];
+    r.fetcher.subscribe(() => {
+      const row = r.fetcher.state().stores.find((s) => s.id === "aldi-nord");
+      if (row?.step === "waiting") waiting.push(row);
+    });
+    await r.fetcher.run();
+    expect(waiting.length).toBeGreaterThan(0);
+    expect(waiting.every((s) => s.began === undefined)).toBe(true);
+    expect(r.fetcher.state().stores.find((s) => s.id === "aldi-nord")?.began).toBeDefined();
+  });
+
   it("counts the requests of each chain in the bar, with the seconds and the end of a chain that is done (#393)", async () => {
     const w = watch();
     const r = setup(w.transport);

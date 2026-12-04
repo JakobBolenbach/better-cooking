@@ -44,10 +44,6 @@ interface Read {
 const emptyRead = (): Read => ({ products: [], gaps: 0, seen: 0, implausible: 0, outside: 0 });
 
 /**
- * Reads the flyer of `page` (its spreads and every hotspot file) into `out`, which keeps what was read when `get` throws. Null when
- * `spreads.json` has not the shape.
- */
-/**
  * What the bar is told with a hotspot file: the files still to come. This week's flyer is followed by next week's pages (not counted: `open`); next week's
  * flyer stops after `probe` files that have no priced product, so only those are sure until a product was seen.
  */
@@ -56,6 +52,10 @@ function hotspotHint(left: number, preview: boolean, probe: number, n: number, s
   return probe && !seen && n < probe ? { ahead: Math.min(left, probe - 1 - n), open: true as const } : { ahead: left };
 }
 
+/**
+ * Reads the flyer of `page` (its spreads and every hotspot file) into `out`, which keeps what was read when `get` throws. Null when
+ * `spreads.json` has not the shape.
+ */
 async function readFlyer(
   page: FlyerPage,
   get: Get,

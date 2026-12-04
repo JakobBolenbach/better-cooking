@@ -213,6 +213,12 @@ describe("parseOffers", () => {
 describe("fetchKauflandOffers", () => {
   const table = (list: string, page = normalWeek()) => ({ [OFFERS_PATH]: page, [storeOffersPath("DE1234")]: list });
 
+  it("tells the bar its two requests: one follows the page, none the list (#393)", async () => {
+    const { get, calls } = fakeGet(table(storeList(["00100001"])), ORIGIN);
+    await fetchKauflandOffers(market, get);
+    expect(calls.map((c) => c.options?.ahead)).toEqual([1, 0]);
+  });
+
   it("keeps the offers of the store and reads exactly the page and the store's list", async () => {
     const { get, calls } = fakeGet(
       table(storeList(["00100001", "00100002", "00100003", "00100004", "00100009"])),

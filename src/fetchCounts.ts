@@ -39,10 +39,12 @@ export function countRequest(count: RequestCount | undefined, e: RequestEvent): 
   return c.total !== undefined && sent <= c.total ? { ...c, sent } : { ...rest, sent };
 }
 
-/** "7 of 18 requests", "7 requests", "1 request"; empty before the first request ended. */
+/** "7 of 18 requests", "7 requests", "1 request" (also for a total of one, and for a total that more may follow); empty before the first request ended. */
 export function requestsText(c: RequestCount | undefined, lang: Lang): string {
   if (!c || c.done === 0) return "";
-  if (c.total !== undefined && c.total >= c.done) return trIn(lang, "fetchReqOf", { n: c.done, total: c.total });
+  // A total with more to follow beyond it is no promise: only the count is shown. One request of one is no plural.
+  if (c.total !== undefined && !c.open && c.total >= c.done && c.total > 1)
+    return trIn(lang, "fetchReqOf", { n: c.done, total: c.total });
   return trIn(lang, c.done === 1 ? "fetchReqOne" : "fetchReqMany", { n: c.done });
 }
 
@@ -91,7 +93,7 @@ export const withRequest = (stores: readonly StoreProgress[], id: string, e: Req
 
 /**
  * The stores after chain `id` moved to a step. `since` is when it began; `later` says whether another part of the chain is planned (kept only when given: a
- * new step forgets the old answer). A chain that is done keeps its counts and gets its end time, so its line stays as it was.
+ * new step forgets the old answer, and so does the total of the requests: the part that starts knows its own length only once it says so). A chain that is done keeps its counts and gets its end time, so its line stays as it was.
  */
 export function withStep(
   stores: readonly StoreProgress[],
@@ -101,9 +103,15 @@ export function withStep(
   return stores.map((s) => {
     if (s.id !== id) return s;
     const { later: _before, ...rest } = s;
+    // A new part of the chain (the regular prices after the offers) forgets the total and the open end of the one before: they would be read as its own.
+    const fresh = to.step !== "done" && to.step !== "late" && to.step !== s.step;
+    const { total: _total, open: _open, ...counts } = s.requests ?? NO_REQUESTS;
     return {
       ...rest,
       step: to.step,
+      ...(fresh && s.requests ? { requests: counts } : {}),
+      // The seconds of a chain count from its first step, not from the start of the run (a chain that waits, the reference one, has none yet).
+      ...(to.step !== "waiting" && (to.step !== "done" || s.began !== undefined) ? { began: s.began ?? to.since } : {}),
       // `late` is the same download as `flyer`, still running: its seconds go on counting from the start.
       since: to.step === "late" ? (s.since ?? to.since) : to.since,
       ...(to.step === "done" ? { until: to.since } : {}),
