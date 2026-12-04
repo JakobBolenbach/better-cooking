@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { LargeModel } from "../fetchBar";
 import type { LargeSize, StoreProgress } from "../fetchProgress";
-import { largeQuestionText } from "../fetchLarge";
+import { largeQuestionParagraphs } from "../fetchLarge";
 import { language, tr, type Key } from "../i18n";
 
 /** The seconds since a step began, counted up while it is on (a download cannot show bytes). */
@@ -111,8 +111,9 @@ export function LargeNotice(p: {
   return (
     <section class="rz-holen rz-holen-frage" role="group" aria-labelledby="rz-gross-titel">
       {title}
-      <p>{largeQuestionText(language(), !!p.mobile, mb)}</p>
-      {p.mobile && <p>{tr("fetchLargeMemory")}</p>}
+      {largeQuestionParagraphs(language(), !!p.mobile, mb).map((text) => (
+        <p>{text}</p>
+      ))}
       <p class="rz-holen-kopf">{tr("fetchConfirmHosts")}</p>
       <ul class="rz-holen-liste">
         <li>

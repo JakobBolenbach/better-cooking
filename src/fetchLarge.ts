@@ -3,7 +3,7 @@
 // never by an automatic fetch, on a phone or on a computer. That run is bound to exactly one chain, the one whose state is due (or again) and whose
 // size the question named (`RunRequest.large` is the chain's id). A chain has one representative market and so one offer region and one flyer
 // (prices per chain), so there are no sibling stores that share a download. A chain whose state is current is never fetched, forced or not. Pure, no
-// Obsidian. Tests: tests/fetchLarge.test.ts.
+// Obsidian. It also builds the paragraphs of the size question (`largeQuestionParagraphs`: the phone version names Wi-Fi once). Tests: tests/fetchLarge.test.ts.
 
 import type { ChainSource, Market } from "./chains/types";
 import type { ChainTarget } from "./chainUse";
@@ -114,9 +114,12 @@ export function closedEntry(
 }
 
 /**
- * The text of the Lidl size question. On a phone or tablet the memory line below it already says "use Wi-Fi", so this text keeps
- * the facts (data volume, Cancel only ends the waiting) without the Wi-Fi advice: the word stands once.
+ * The paragraphs of the Lidl size question before its host list: the text and, on a phone or tablet, the memory line. That line already
+ * says "use Wi-Fi", so on a phone the text keeps the facts (data volume, Cancel only ends the waiting) without the Wi-Fi advice and the word
+ * stands once. The UI and the test both read this one list. Strings: `fetchLargeText`, `fetchLargeDataDesktop` / `fetchLargeDataMobile`
+ * (the same sentence with and without the Wi-Fi lead-in: change the facts in both), `fetchLargeMemory`.
  */
-export function largeQuestionText(lang: Lang, mobile: boolean, mb: string): string {
-  return `${trIn(lang, "fetchLargeText", { mb })} ${trIn(lang, mobile ? "fetchLargeDataMobile" : "fetchLargeDataDesktop")}`;
+export function largeQuestionParagraphs(lang: Lang, mobile: boolean, mb: string): string[] {
+  const text = `${trIn(lang, "fetchLargeText", { mb })} ${trIn(lang, mobile ? "fetchLargeDataMobile" : "fetchLargeDataDesktop")}`;
+  return mobile ? [text, trIn(lang, "fetchLargeMemory")] : [text];
 }
