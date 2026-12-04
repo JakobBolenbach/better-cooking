@@ -20,6 +20,7 @@ import {
   type FetchState,
   type LargeSize,
   type PricesApi,
+  type RequestEvent,
   type RunRequest,
   type StoreProgress,
 } from "./fetchProgress";
@@ -33,13 +34,7 @@ import { readPdfText } from "./pdfText";
 import type { LocalStore } from "./localStore";
 import { todayIso } from "./parse";
 import type { PriceCatalogs } from "./priceCatalogService";
-import {
-  OFFER_BUDGET_BYTES,
-  type BinaryTransport,
-  type PriceGet,
-  type RequestEvent,
-  type Transport,
-} from "./priceFetch";
+import { OFFER_BUDGET_BYTES, type BinaryTransport, type PriceGet, type Transport } from "./priceFetch";
 import { withRequest, withStep } from "./fetchCounts";
 import { Tell } from "./fetchTell";
 import { referenceTarget } from "./fetchReference";

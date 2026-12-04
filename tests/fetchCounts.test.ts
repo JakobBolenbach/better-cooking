@@ -12,7 +12,7 @@ import {
   type RequestCount,
 } from "../src/fetchCounts";
 import type { StoreProgress } from "../src/fetchProgress";
-import type { RequestEvent } from "../src/priceFetch";
+import type { RequestEvent } from "../src/fetchProgress";
 
 const run = (...events: RequestEvent[]): RequestCount => events.reduce(countRequest, NO_REQUESTS);
 const sent = (ahead?: number, open?: true): RequestEvent => ({ phase: "sent", ahead, open });

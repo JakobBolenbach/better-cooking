@@ -1,11 +1,10 @@
 // The counts the "Fetch prices" bar shows while a run is on (issue #393): the requests of a chain (sent, done, the total where the chain knows it), the seconds
 // a chain has run, and the time left of the run, which is given only when it can be worked out from known requests (never guessed). Pure, no Obsidian, no
-// clock: the caller passes the time. The events come from the guarded fetch (`RequestEvent`, src/priceFetch.ts); the service keeps one count per chain.
+// clock: the caller passes the time. The events come from the guarded fetch (`RequestEvent`, src/fetchProgress.ts); the service keeps one count per chain.
 // Tested in tests/fetchCounts.test.ts.
 
-import type { StoreProgress } from "./fetchProgress";
+import type { RequestEvent, StoreProgress } from "./fetchProgress";
 import { trIn, type Lang } from "./i18n";
-import type { RequestEvent } from "./priceFetch";
 
 /** What one chain's requests have been in this run. */
 export interface RequestCount {

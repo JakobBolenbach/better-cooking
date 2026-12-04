@@ -2,7 +2,8 @@
 // of the answer only when one came; a request that was refused before it was sent makes no event.
 import { describe, expect, it } from "vitest";
 import { FetchFailure, type FetchResponse } from "../src/chains/types";
-import { createPriceGet, type Clock, type RequestEvent, type Transport } from "../src/priceFetch";
+import { createPriceGet, type Clock, type Transport } from "../src/priceFetch";
+import type { RequestEvent } from "../src/fetchProgress";
 
 const HOSTS = ["www.aldi-nord.de"];
 const URL1 = "https://www.aldi-nord.de/a";

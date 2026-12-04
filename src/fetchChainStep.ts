@@ -20,11 +20,11 @@ import type { CatalogWrite } from "./priceCatalogService";
 import {
   AUTO_REFERENCE_BUDGET_BYTES,
   AUTO_REGULAR_BUDGET_BYTES,
-  FETCH_GAP_MS,
   REFERENCE_BUDGET_BYTES,
   type PriceGet,
-  type RequestEvent,
 } from "./priceFetch";
+import { FETCH_GAP_MS } from "./hostPace";
+import type { RequestEvent } from "./fetchProgress";
 import type { RequestGate } from "./requestGate";
 
 /** What a chain's step needs from the service. */

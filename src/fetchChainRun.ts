@@ -32,9 +32,9 @@ import {
   type BinaryTransport,
   type Clock,
   type PriceGet,
-  type RequestEvent,
   type Transport,
 } from "./priceFetch";
+import type { RequestEvent } from "./fetchProgress";
 
 export interface RunOptions {
   today: string;

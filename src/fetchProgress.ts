@@ -22,6 +22,10 @@ export interface StoreProgress {
   later?: boolean;
 }
 
+/** What the guarded fetch tells per request (the progress of the bar, src/fetchCounts.ts): sent (with the hint of the chain) and done (with the answer time when an answer came). */
+export type RequestEvent =
+  { phase: "sent"; ahead?: number | undefined; open?: true | undefined } | { phase: "done"; ms?: number };
+
 export interface FetchState {
   running: boolean;
   /** The stores of the run in order, with where each is. Empty when no run has started. */

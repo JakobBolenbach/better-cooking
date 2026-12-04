@@ -23,6 +23,7 @@
 // for tests. Tests: tests/priceFetch.test.ts.
 
 import { classifyResponse } from "./fetchStatus";
+import type { RequestEvent } from "./fetchProgress";
 import { createHostPace, holdUntilSettled, type HostClaim, type HostPace } from "./hostPace";
 import { binaryHead, isPdf } from "./binaryBody";
 import {
@@ -87,18 +88,12 @@ export const DEFAULT_LIMITS = {
   gapMs: 1000,
 } as const;
 
-export { FETCH_GAP_MS } from "./hostPace";
-
 export type { BinaryTransport, Clock, Transport } from "./priceTransport";
 
 interface Pool {
   max: number;
   used: number;
 }
-
-/** What the guarded fetch tells per request (the progress of the bar, src/fetchCounts.ts): sent (with the hint of the chain) and done (with the answer time when an answer came). */
-export type RequestEvent =
-  { phase: "sent"; ahead?: number | undefined; open?: true | undefined } | { phase: "done"; ms?: number };
 
 export interface RunStats {
   requests: number;
