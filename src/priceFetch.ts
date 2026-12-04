@@ -23,7 +23,7 @@
 // for tests. Tests: tests/priceFetch.test.ts.
 
 import { classifyResponse } from "./fetchStatus";
-import { createHostPace, type HostClaim, type HostPace } from "./hostPace";
+import { createHostPace, holdUntilSettled, type HostClaim, type HostPace } from "./hostPace";
 import { binaryHead, isPdf } from "./binaryBody";
 import {
   obsidianBinaryTransport,
@@ -265,20 +265,7 @@ export function createPriceGet(
             data: b.data,
           }))
         : transport(address);
-      // The host stays this request's until the transport settled (also when the caller gave up on it by a cancel or a timeout), but not longer than
-      // a request may take at most (the timeout, for a big file the stale limit): then the next one in the queue goes.
       started = true;
-      let hold = (): void => undefined;
-      void call
-        .then(
-          () => undefined,
-          () => undefined,
-        )
-        .then(() => {
-          lastDone.set(url.hostname, clock.now());
-          hold();
-          claim.release();
-        });
       // Slow after 180 s, and given up after 600 s: the transfer itself cannot be aborted, so its end is still watched (`onLate`).
       const slow = binary && hooks?.onSlow ? clock.after(limits.binarySlowMs, hooks.onSlow) : undefined;
       let gaveUp = false;
@@ -290,7 +277,10 @@ export function createPriceGet(
         );
       }
       const timed = withTimeout(call, timeoutMs, address, clock);
-      hold = clock.after(binary ? BINARY_STALE_MS : timeoutMs, claim.release);
+      // The host stays this request's until the transport settled, but not longer than a request may take at most (src/hostPace.ts).
+      holdUntilSettled(claim, call, binary ? BINARY_STALE_MS : timeoutMs, clock, () =>
+        lastDone.set(url.hostname, clock.now()),
+      );
       try {
         return await unlessCancelled(timed, address);
       } catch (e) {

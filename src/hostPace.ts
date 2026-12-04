@@ -73,3 +73,28 @@ export const createHostPace = (): HostPace => {
     },
   };
 };
+
+/**
+ * Keeps a host for the request `call` until it settled (whatever its result, also when the caller gave up on it by a cancel or a timeout), but not
+ * longer than `staleMs`: then the next in the queue goes (a hung transport must not lock a host for the session). `onSettled` runs first, when the
+ * transport ended. The claim is released at most once.
+ */
+export function holdUntilSettled(
+  claim: HostClaim,
+  call: Promise<unknown>,
+  staleMs: number,
+  clock: { after(ms: number, fn: () => void): () => void },
+  onSettled: () => void,
+): void {
+  const stale = clock.after(staleMs, claim.release);
+  void call
+    .then(
+      () => undefined,
+      () => undefined,
+    )
+    .then(() => {
+      onSettled();
+      stale();
+      claim.release();
+    });
+}
