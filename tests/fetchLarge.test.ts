@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vitest";
+import { trIn } from "../src/i18n";
 import { barModel } from "../src/fetchBar";
 import { chainTargets } from "../src/chainUse";
-import { closedEntry, idleAnswer, isLarge, largeStateOf, targetsForRun, type LargeState } from "../src/fetchLarge";
+import {
+  closedEntry,
+  idleAnswer,
+  isLarge,
+  largeQuestionParagraphs,
+  largeStateOf,
+  targetsForRun,
+  type LargeState,
+} from "../src/fetchLarge";
 import type { Ended, LargeTries } from "../src/largeBudget";
 import type { CatalogHeader } from "../src/priceCatalogHeader";
 import { formatCatalog } from "../src/priceCatalogWrite";
@@ -227,4 +236,26 @@ describe("a chain that is not asked for: the answer and the summary line", () =>
     expect(closedEntry(targets(), "nope", () => "today", file("body"), day)).toBeUndefined();
     expect(closedEntry(targets(), "aldi-nord", () => "today", file("body"), day)).toBeUndefined();
   });
+});
+
+describe("the Lidl size question names Wi-Fi once", () => {
+  const wifi = /WLAN|Wi-Fi/g;
+  for (const lang of ["de", "en"] as const) {
+    it(`${lang}: on a phone the question has the memory line and the word stands once, the facts stay`, () => {
+      const paragraphs = largeQuestionParagraphs(lang, true, "83");
+      expect(paragraphs).toHaveLength(2);
+      expect(paragraphs[1]).toBe(trIn(lang, "fetchLargeMemory"));
+      expect(paragraphs[0]).toContain("83");
+      expect(paragraphs[0].match(wifi)).toBeNull();
+      expect(paragraphs.join(" ").match(wifi)).toHaveLength(1);
+    });
+    it(`${lang}: on a computer the text still carries the Wi-Fi advice, once, and no memory line`, () => {
+      const paragraphs = largeQuestionParagraphs(lang, false, "83");
+      expect(paragraphs).toHaveLength(1);
+      expect(paragraphs[0].match(wifi)).toHaveLength(1);
+      expect(paragraphs[0]).toContain(
+        lang === "de" ? "Am besten im WLAN: Mit mobilen Daten" : "Best on Wi-Fi: on mobile data",
+      );
+    });
+  }
 });
