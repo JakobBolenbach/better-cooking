@@ -33,3 +33,4 @@ Template:
 | [0011](0011-the-ai-watches-the-video.md)              | The AI watches the video                           | Accepted                  |
 | [0012](0012-shopping-stores-prices-offers-cards.md)   | Shopping: stores, prices, offers and loyalty cards | Accepted, amended         |
 | [0013](0013-pictures-for-recipes-from-ai-ideas.md)    | Pictures for recipes saved from AI ideas           | Accepted                  |
+| [0014](0014-receipts-and-purchase-history.md)         | Receipts and purchase history                      | Proposed                  |
