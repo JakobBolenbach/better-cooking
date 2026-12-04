@@ -335,11 +335,21 @@ export class PriceFetcher implements PricesApi {
         ...(request.flyer !== undefined ? { flyer: request.flyer } : {}),
       };
       // The chains side by side, the cheapest first (src/fetchSideBySide.ts); the reference step after all of them (ADR 0012 D9).
-      const one = (t: ChainTarget) => this.runTarget(t, texts, ctx, day);
+      // A chain whose own code throws (a listener, a storage error) becomes an error line; the lines of the other chains stay.
+      const failed = (t: ChainTarget): RunEntry => {
+        try {
+          this.step(t.id, "done");
+        } catch {
+          /* the listener that threw is the reason we are here; the line below is what counts */
+        }
+        return { name: t.name, outcome: { status: "error", products: [], urls: [] }, offers: 0, regular: 0 };
+      };
+      const one = (t: ChainTarget) => this.runTarget(t, texts, ctx, day).catch(() => failed(t));
       entries.push(
         ...(await runSideBySide(
           targets.filter((t) => !t.reference),
           one,
+          failed,
         )),
       );
       for (const t of targets.filter((x) => x.reference)) entries.push(await one(t));

@@ -6,8 +6,8 @@ const t = (id: string) => ({ id });
 describe("startOrder", () => {
   it("starts the chain that asks the fewest requests first, the Stores note's order among equals", () => {
     const order = startOrder(["aldi-sued", "penny", "kaufland", "aldi-nord", "fristo", "globus"].map(t));
-    expect(order.map((x) => x.id)).toEqual(["kaufland", "fristo", "globus", "penny", "aldi-sued", "aldi-nord"]);
-    expect(startOrder(["aldi-nord", "aldi-sued"].map(t)).map((x) => x.id)).toEqual(["aldi-nord", "aldi-sued"]);
+    expect(order.map((x) => x.id)).toEqual(["kaufland", "fristo", "globus", "penny", "aldi-nord", "aldi-sued"]);
+    expect(startOrder(["lidl", "other"].map(t)).map((x) => x.id)).toEqual(["lidl", "other"]);
   });
   it("puts a chain it does not know after the known ones and does not change its input", () => {
     const input = [t("new"), t("aldi-sued"), t("kaufland")];
@@ -42,6 +42,17 @@ describe("runSideBySide", () => {
     });
     await expect(out).rejects.toThrow("boom");
     expect(ended).toEqual(["penny"]);
+  });
+  it("turns a failure into that target's own result with `onError` and keeps the others", async () => {
+    const out = await runSideBySide(
+      ["kaufland", "penny"].map(t),
+      async (x) => {
+        if (x.id === "kaufland") throw new Error("boom");
+        return `ok ${x.id}`;
+      },
+      (x, e) => `failed ${x.id}: ${(e as Error).message}`,
+    );
+    expect(out).toEqual(["failed kaufland: boom", "ok penny"]);
   });
   it("does nothing for no target", async () => {
     expect(await runSideBySide([], async () => 1)).toEqual([]);

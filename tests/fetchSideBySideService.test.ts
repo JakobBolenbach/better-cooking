@@ -206,21 +206,49 @@ describe("two chains of one run", () => {
     expect(gate.held()).toBeNull();
   });
 
-  it("are both ended by a cancel, none is left running, and the gate is let go", async () => {
+  it("are both ended by a cancel, none is left running, no request starts after it, and the gate is let go", async () => {
     const gate = new RequestGate();
     const w = watch();
     const r = setup(w.transport, { gate });
     const run = r.fetcher.run();
     await new Promise((x) => setTimeout(x, 5));
+    const cancelledAt = Date.now();
     r.fetcher.cancel();
     await run;
     expect(r.fetcher.state().running).toBe(false);
-    expect(r.fetcher.state().entries).toHaveLength(2);
+    const entries = r.fetcher.state().entries ?? [];
+    expect(entries).toHaveLength(2);
+    // Both chains were cut short: neither ended as a normal "ok".
+    expect(entries.map((e) => e.outcome.status)).not.toContain("ok");
     expect(gate.held()).toBeNull();
-    // Nothing new is sent after the cancel (a request in flight may still end).
-    const after = w.log.length;
-    await new Promise((x) => setTimeout(x, 60));
-    expect(w.log.length).toBeLessThanOrEqual(after + 2);
+    // Whatever is still in flight may end, but nothing new is sent after the cancel.
+    await new Promise((x) => setTimeout(x, 80));
+    expect(w.log.filter((x) => x.start > cancelledAt)).toEqual([]);
+  });
+
+  it("keeps the other chains and the lines of the summary when the code of one chain throws", async () => {
+    // A listener of the state throws once, when the first chain is shown as done: the run goes on with the other chain.
+    const gate = new RequestGate();
+    const w = watch();
+    const r = setup(w.transport, { gate });
+    let thrown = false;
+    r.fetcher.subscribe(() => {
+      if (thrown || !r.fetcher.state().stores.some((s) => s.step === "done")) return;
+      thrown = true;
+      throw new Error("listener");
+    });
+    await r.fetcher.run();
+    const entries = r.fetcher.state().entries ?? [];
+    expect(entries.map((e) => e.name)).toEqual(["Aldi Nord", "Aldi Süd"]);
+    // One line is the error of the chain whose code threw; the other chain was fetched and wrote its note.
+    const errors = entries.filter((e) => e.outcome.status === "error");
+    expect(errors).toHaveLength(1);
+    const other = entries.find((e) => e.outcome.status !== "error")!;
+    const read = parseCatalog(r.texts.get(`Prices/${other.name}.md`) ?? "");
+    expect(read.ok && read.catalog.offers.length).toBeGreaterThan(0);
+    expect(r.fetcher.state().running).toBe(false);
+    expect(r.fetcher.state().stores.map((s) => s.step)).toEqual(["done", "done"]);
+    expect(gate.held()).toBeNull();
   });
 
   it("start with the chain that asks the fewest requests", async () => {
