@@ -224,8 +224,8 @@ describe("createPriceGet", () => {
     const done = expect(s.get("https://www.aldi-nord.de/a")).rejects.toMatchObject({ kind: "timeout" });
     await Promise.resolve();
     await Promise.resolve();
-    expect(s.timers).toHaveLength(1);
-    expect(s.timers[0].ms).toBe(5000);
+    // The timeout, and the hold of the host that ends at the same time (a hung transport must not lock a host for the session).
+    expect(s.timers.map((t) => t.ms)).toEqual([5000, 5000]);
     s.timers[0].fn();
     await done;
   });

@@ -1,17 +1,18 @@
 // The only module that asks the network for prices (issue #238, ADR 0012 "Sources", "Request limits"). A chain module gets the `get` of
 // `createPriceGet` and nothing else; it checks every request before it is sent:
 // - the address is https, on the chain's host list (exact names) and `isPublicAddress`, with no port, credentials or fragment trick;
-// - requests run one at a time, with at least one second between two requests to the same host;
+// - the requests of one `createPriceGet` run one at a time; a host gets at most one request in flight from all of them (the lock per host, src/hostPace.ts), with a
+//   pause after the end of the last response of the host (`gapMs`: one second, half a second in a price fetch, `FETCH_GAP_MS`); requests to different hosts may overlap;
 // - limits per run (initial values): 100 requests, 60 of them product pages, and a byte budget (6 MB offers, 12 MB regular prices) that
 //   is checked before each request: when it is spent the run stops with what it has (`limit`). A response cannot be aborted, so the last one
 //   may push the total over the budget by up to the size cap: the budget is a target, not a ceiling;
 // - timeout 30 s and size cap 8 MB per response: a response over the cap is discarded; a timeout or a cancel ends the run (after a timeout
 //   every further `get` throws `timeout`, after a refusal every further `get` to that host throws `blocked`, so no second request runs next to the one still in flight; a cancel stops waiting at once), the
 //   request in flight may still finish in the background (requestUrl can neither abort nor stream);
-// - the pause and the request in flight per host can be shared between several `createPriceGet`s (`pace`, src/hostPace.ts), so the store search
-//   and the price fetch never send two requests to one host side by side;
+// - the pause and the lock per host are shared between the `createPriceGet`s that get one `pace` (src/hostPace.ts): the chains of a price fetch run side by
+//   side, and neither they nor the store search send two requests to one host at once;
 // - one `createPriceGet` per chain and run: `budget(bytes)` gives a second `get` with its own byte budget (offers 6 MB, regular prices
-//   12 MB) that shares the queue, the pause per host, the request limits and the cancel;
+//   12 MB) that shares the queue, the pause and the lock per host, the request limits and the cancel;
 // - Obsidian's default User-Agent and no other header, no cookie sent by us, redirects as `requestUrl` follows them: a redirect to another host is NOT checked against the allowlist and its final address is not visible here
 //   (the response object has no URL);
 // - a refusal (401, 403, 429, 503, a challenge page) is `blocked` and never retried with other headers, cookies or addresses.
@@ -22,13 +23,12 @@
 // for tests. Tests: tests/priceFetch.test.ts.
 
 import { classifyResponse } from "./fetchStatus";
-import { createHostPace, type HostPace } from "./hostPace";
+import { createHostPace, holdUntilSettled, type HostClaim, type HostPace } from "./hostPace";
 import { binaryHead, isPdf } from "./binaryBody";
 import {
   obsidianBinaryTransport,
   obsidianTransport,
   realClock,
-  settledOrTimeout,
   withTimeout,
   type BinaryTransport,
   type Clock,
@@ -87,10 +87,10 @@ export const DEFAULT_LIMITS = {
   gapMs: 1000,
 } as const;
 
-export type { BinaryTransport, Clock, Transport } from "./priceTransport";
+/** The pause per host in a price fetch run (ADR 0012, amended 04.12.2026 "chains side by side"): measured from the end of the last response of the host. */
+export const FETCH_GAP_MS = 500;
 
-/** When each request to a host started, by the promise that settles it (for `BINARY_STALE_MS`). */
-const startedAt = new WeakMap<Promise<void>, number>();
+export type { BinaryTransport, Clock, Transport } from "./priceTransport";
 
 interface Pool {
   max: number;
@@ -118,7 +118,7 @@ export interface PriceGet {
   /** The guarded `get` with the byte budget of the config. */
   get: Get;
   /**
-   * A `get` with a budget of its own that shares everything else with this one: the one-at-a-time queue, the pause per host, the
+   * A `get` with a budget of its own that shares everything else with this one: the one-at-a-time queue, the pause and the lock per host, the
    * limits of requests and product pages, the cancel and the end after a timeout. One `PriceGet` per chain and run, so that offers
    * (6 MB) and regular prices (12 MB or 4 MB) of the same chain are paced and counted together.
    */
@@ -178,12 +178,11 @@ export function createPriceGet(
   };
   const stats: RunStats = { requests: 0, productPages: 0, bytes: 0, urls: [] };
   // The pause and the request in flight per host: shared with other `PriceGet`s when the caller passes one `pace` (src/hostPace.ts).
-  const { lastDone, running } = deps.pace ?? createHostPace();
+  const pace = deps.pace ?? createHostPace();
+  const { lastDone } = pace;
   let cancelled = false;
   let timedOut = false;
   const blockedHosts = new Set<string>();
-  /** A request that has hung for longer than any transfer is allowed to take. */
-  const stale = (busy: Promise<void>): boolean => clock.now() - (startedAt.get(busy) ?? clock.now()) > BINARY_STALE_MS;
   let queue: Promise<unknown> = Promise.resolve();
   // The big files this run has asked for (the limit is one), shared by every `binary()` of this `PriceGet`.
   let files = 0;
@@ -209,7 +208,12 @@ export function createPriceGet(
     ]);
 
   /** Every check that comes before a request is sent, and the waiting for the host; counts the request. Throws `FetchFailure`. */
-  async function admit(pool: Pool, address: string, options: GetOptions, binary: boolean): Promise<URL> {
+  async function admit(
+    pool: Pool,
+    address: string,
+    options: GetOptions,
+    binary: boolean,
+  ): Promise<{ url: URL; claim: HostClaim }> {
     ended(address);
     const url = checkAddress(address, config.hosts);
     // A host that refused once is not asked again in this run, whatever the address (ADR: a refusal is never retried).
@@ -218,31 +222,38 @@ export function createPriceGet(
     if (options.product && stats.productPages >= limits.maxProductPages)
       return fail("limit", "product page limit", address);
     if (pool.used >= pool.max) return fail("limit", "byte budget spent", address);
-    // A request of another run (or one that a cancel stopped waiting for) may still be running to this host: wait for it, at most one timeout.
-    const busy = running.get(url.hostname);
-    const timeoutMs = binary ? limits.binaryTimeoutMs : limits.timeoutMs;
-    // A big file is never started on top of one that still runs (after a cancel or a timeout the transfer goes on): that would be two files of 70 MB at once.
-    if (busy && binary && !stale(busy))
-      return fail("busy", "an earlier download to this host is still running", address);
-    if (busy && !binary) await unlessCancelled(settledOrTimeout(busy, timeoutMs, clock), address);
-    ended(address);
-    const wait = (lastDone.get(url.hostname) ?? -Infinity) + limits.gapMs - clock.now();
-    if (wait > 0) await unlessCancelled(clock.sleep(wait), address);
-    ended(address);
+    // A big file is never started on top of a request that still runs or waits for the host (after a cancel or a timeout the transfer goes on): that would be two files of 70 MB at once.
+    if (binary && pace.busy(url.hostname))
+      return fail("busy", "an earlier request to this host is still running", address);
+    // The host is one request at a time for everybody (the other chains of the run, the other run): wait in its queue. The holder lets go when its
+    // request settled, or at the latest after its timeout (a hung transport must not lock a host for the session).
+    const claim = pace.claim(url.hostname);
+    try {
+      if (!claim.immediate) await unlessCancelled(claim.granted, address);
+      ended(address);
+      const wait = (lastDone.get(url.hostname) ?? -Infinity) + limits.gapMs - clock.now();
+      if (wait > 0) await unlessCancelled(clock.sleep(wait), address);
+      ended(address);
+    } catch (e) {
+      claim.release();
+      throw e;
+    }
     stats.requests++;
     if (options.product) stats.productPages++;
     stats.urls.push(address);
-    return url;
+    return { url, claim };
   }
 
   /** The transport call with its timeout and the bookkeeping of the host's request in flight. */
   async function exchange(
     url: URL,
+    claim: HostClaim,
     address: string,
     binary: boolean,
     hooks?: BinaryHooks,
   ): Promise<FetchResponse & { data?: ArrayBuffer }> {
     const timeoutMs = binary ? limits.binaryTimeoutMs : limits.timeoutMs;
+    let started = false;
     try {
       // The binary body is never turned into text by us: only a small body that is no PDF is decoded, so that a challenge page is seen (`binaryHead`).
       const call: Promise<FetchResponse & { data?: ArrayBuffer }> = binary
@@ -254,17 +265,7 @@ export function createPriceGet(
             data: b.data,
           }))
         : transport(address);
-      const settled: Promise<void> = call
-        .then(
-          () => undefined,
-          () => undefined,
-        )
-        .then(() => {
-          lastDone.set(url.hostname, clock.now());
-          if (running.get(url.hostname) === settled) running.delete(url.hostname);
-        });
-      startedAt.set(settled, clock.now());
-      running.set(url.hostname, settled);
+      started = true;
       // Slow after 180 s, and given up after 600 s: the transfer itself cannot be aborted, so its end is still watched (`onLate`).
       const slow = binary && hooks?.onSlow ? clock.after(limits.binarySlowMs, hooks.onSlow) : undefined;
       let gaveUp = false;
@@ -275,8 +276,13 @@ export function createPriceGet(
           () => gaveUp && late("none"),
         );
       }
+      const timed = withTimeout(call, timeoutMs, address, clock);
+      // The host stays this request's until the transport settled, but not longer than a request may take at most (src/hostPace.ts).
+      holdUntilSettled(claim, call, binary ? BINARY_STALE_MS : timeoutMs, clock, () =>
+        lastDone.set(url.hostname, clock.now()),
+      );
       try {
-        return await unlessCancelled(withTimeout(call, timeoutMs, address, clock), address);
+        return await unlessCancelled(timed, address);
       } catch (e) {
         gaveUp = e instanceof FetchFailure && (e.kind === "timeout" || e.kind === "cancelled");
         throw e;
@@ -285,7 +291,8 @@ export function createPriceGet(
       }
     } catch (e) {
       lastDone.set(url.hostname, clock.now());
-      // A request that is still running in the background must not be joined by another one to the same host.
+      // The transport was never called: nothing runs in the background, the host goes on. (A request that is still running keeps the host until it settles.)
+      if (!started) claim.release();
       if (e instanceof FetchFailure) {
         if (e.kind === "timeout") timedOut = true;
         throw e;
@@ -326,8 +333,8 @@ export function createPriceGet(
     binary = false,
     hooks?: BinaryHooks,
   ): Promise<FetchResponse & { data?: ArrayBuffer }> {
-    const url = await admit(pool, address, options, binary);
-    return settle(pool, url, address, await exchange(url, address, binary, hooks), binary);
+    const { url, claim } = await admit(pool, address, options, binary);
+    return settle(pool, url, address, await exchange(url, claim, address, binary, hooks), binary);
   }
 
   const getWith = (maxBytes: number): Get => {

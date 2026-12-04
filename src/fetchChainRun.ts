@@ -103,9 +103,10 @@ export const chainGet = (
   pace?: HostPace,
   binaryTransport?: BinaryTransport,
   clock?: Clock,
+  gapMs?: number,
 ): PriceGet =>
   createPriceGet(
-    { hosts: chain.hosts, maxBytes: OFFER_BUDGET_BYTES },
+    { hosts: chain.hosts, maxBytes: OFFER_BUDGET_BYTES, ...(gapMs !== undefined ? { gapMs } : {}) },
     {
       ...(transport ? { transport } : {}),
       ...(pace ? { pace } : {}),

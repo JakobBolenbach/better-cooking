@@ -114,7 +114,7 @@ describe("the binary path", () => {
     await Promise.resolve();
     await new Promise((r) => setTimeout(r, 0));
     const live = s.timers.filter((t) => t.live);
-    expect(live.map((t) => t.ms).sort((x, y) => x - y)).toEqual([180_000, 600_000]);
+    expect(live.map((t) => t.ms).sort((x, y) => x - y)).toEqual([180_000, 600_000, BINARY_STALE_MS]);
     live.find((t) => t.ms === 180_000)?.fn();
     expect(slow).toBe(1);
     await new Promise((r) => setTimeout(r, 0));
@@ -164,7 +164,12 @@ describe("the binary path", () => {
     const pace = createHostPace();
     const calls: string[] = [];
     let t = 1_000_000;
-    const clock: Clock = { now: () => t, sleep: async (ms) => void (t += ms), after: () => () => undefined };
+    const timers: { ms: number; fn: () => void }[] = [];
+    const clock: Clock = {
+      now: () => t,
+      sleep: async (ms) => void (t += ms),
+      after: (ms, fn) => (timers.push({ ms, fn }), () => undefined),
+    };
     const hang: BinaryTransport = async (url) => {
       calls.push(url);
       return calls.length === 1 ? new Promise<BinaryResponse>(() => undefined) : bin(64);
@@ -177,7 +182,9 @@ describe("the binary path", () => {
     await new Promise((r) => setTimeout(r, 0));
     first.cancel();
     await expect(make().binary()(URL1)).rejects.toMatchObject({ kind: "busy" });
+    // The hold of the host ends at the stale limit: the transport never answered, the host is free again.
     t += BINARY_STALE_MS + 1;
+    timers.find((x) => x.ms === BINARY_STALE_MS)?.fn();
     expect(await make().binary()(URL1)).toMatchObject({ status: 200 });
     expect(calls).toHaveLength(2);
   });
