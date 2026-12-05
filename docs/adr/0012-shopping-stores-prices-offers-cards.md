@@ -1,6 +1,6 @@
 # 0012: Shopping: stores, prices, offers and loyalty cards
 
-- Status: Accepted, amended 01.12.2026, 02.12.2026, 03.12.2026, 04.12.2026 and 05.12.2026 (EDEKA offers, owner decision); owner confirmations 05.12.2026 and 06.12.2026 (the three engineer choices of the EDEKA amendment)
+- Status: Accepted, amended 01.12.2026, 02.12.2026, 03.12.2026, 04.12.2026 and 05.12.2026 (EDEKA offers, owner decision); owner confirmations 05.12.2026 and 06.12.2026 (the two engineer choices and the open owner question of the EDEKA amendment)
 - Date: 2026-12-01 (proposed 2026-11-30)
 - Decided by: Jakob Bolenbach (the owner's decisions); choices by the Engineer are listed separately and stand until the owner says otherwise
 
@@ -696,7 +696,7 @@ Owner decision of Jakob Bolenbach, 05.12.2026 (issue #406): **EDEKA offers are f
 
 This replaces the decision "EDEKA is left out" (Engineer decision of 01.12.2026, owner input 8 of 02.12.2026, "Not built"). The places that carry it are marked "superseded 05.12.2026" in the text; they are not deleted. What is built is the Engineer's design of this decision; the points marked "(Engineer choice)" are for the owner to confirm.
 
-**Confirmed by the owner 06.12.2026:** the three engineer choices of this amendment: the chain is removed again if EDEKA asks ("Consequences"); markets without an offer page are not listed ("Results left out, closed markets and the search after a block"); the prices are stored in one note per chain, not per market ("What is stored"). Nothing else of this amendment is decided by this line.
+**Confirmed by the owner 06.12.2026:** two engineer choices and one open owner question of this amendment: the chain is removed again if EDEKA asks ("Consequences", engineer choice); the owner question whether markets without an offer page are shown disabled is answered: they are not listed ("Results left out, closed markets and the search after a block"); the prices are stored in one note per chain, not per market ("What is stored", engineer choice). Nothing else of this amendment is decided by this line.
 
 ### The conflict with EDEKA's terms, stated plainly
 
@@ -733,7 +733,7 @@ The terms of use "Nutzungsbedingungen für Inhalte von EDEKA.de" (https://www.ed
 
 ### Results left out, closed markets and the search after a block
 
-- **Results without an offer page.** The market search lists a market only when its box links the market's page and its offer page. Whether a market without that link has no offer page is **unverified** (in a sample of three results, one was left out). The search therefore counts what it leaves out and says it: "Nicht aufgeführt: {n} Treffer ohne Angebotsseite." beside the list, or "EDEKA nennt hier {n} Treffer, aber keinen mit Angebotsseite." when nothing is left, so the user can tell "not found" from "found, but not usable". Whether to show such markets disabled with the reason was open; **confirmed by the owner 06.12.2026: they are not listed** (the count beside the list stays).
+- **Results without an offer page.** The market search lists a market only when its box links the market's page and its offer page. Whether a market without that link has no offer page is **unverified** (in a sample of three results, one was left out). The search therefore counts what it leaves out and says it: "Nicht aufgeführt: {n} Treffer ohne Angebotsseite." beside the list, or "EDEKA nennt hier {n} Treffer, aber keinen mit Angebotsseite." when nothing is left, so the user can tell "not found" from "found, but not usable". Whether to show such markets disabled with the reason is an **owner decision, open**. _(confirmed by the owner 06.12.2026: such markets are not listed; the count beside the list stays)_
 - **A closed market.** A page that is gone (404, 410) is "search for the market again". If EDEKA answers a closed market with 200 and another page (a search or the list of markets), the page has no validity line and no offer and ends as `changed` (7 days of pause), not as "search for the market again", as Fristo's closed market does. Chosen for now: `changed` is the safe result (nothing is written); a dedicated check is open until the real behaviour is known.
 - **The search after a block.** The market search keeps no memory of a `blocked` answer: every new tap sends a request again, like the market searches of the other chains. It is one request per tap by the user, never automatic. Remembering a block per session is open.
 
