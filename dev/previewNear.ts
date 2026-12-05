@@ -5,6 +5,7 @@
 // reason, failed, best effort). ?nahe=leer: empty note, ?nahe=ort: place set, ?nahe=liste: place and stops, ?nahe=bestaetigt: the notice of the
 // first search is confirmed already.
 import { buildOutcome, type ChainRead } from "../src/radiusSearch";
+import { edeka } from "../src/chains/edeka";
 import type { Market } from "../src/chains/types";
 import { frontMatterOf, applyPlace, type PlaceChange } from "../src/storesPlace";
 import { mergeStopsText } from "../src/stopsWrite";
@@ -85,6 +86,25 @@ function reads(): Map<string, ChainRead> {
   return out;
 }
 
+/** Made-up EDEKA markets of the market search (invented names and addresses). */
+function edekaMarkets(): Market[] {
+  return [
+    { name: "EDEKA Beispiel", street: "Musterweg 1", id: "300101" },
+    { name: "EDEKA Probe", street: "Testallee 22", id: "300102" },
+    { name: "Marktkauf Muster", street: "Erfundener Platz 3", id: "300103" },
+  ].map((m, n) => ({
+    chain: "edeka" as const,
+    id: m.id,
+    label: `${m.name}, ${m.street}, 50667 Köln`,
+    name: m.name,
+    street: m.street,
+    zip: "50667",
+    town: "Köln",
+    lat: 50.94 + n * 0.01,
+    lon: 6.96 + n * 0.01,
+  }));
+}
+
 const wait = (ms: number) => new Promise((r) => window.setTimeout(r, ms));
 
 /** The pretend near API over the note text of the preview. */
@@ -134,6 +154,12 @@ export function previewNear(o: {
       };
     },
     cancel: () => void (cancelled = true),
+    findEdeka: async (typed) => {
+      await wait(350);
+      const t = typed.trim().toLowerCase();
+      const status = t === "nirgendwo" ? "none" : t === "fehler" ? "offline" : "found";
+      return { chain: edeka, status, markets: status === "found" ? edekaMarkets() : [] };
+    },
     setPlace: (change: PlaceChange) => {
       o.set(withPlace(o.text(), o.lang, change));
       o.render();

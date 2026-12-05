@@ -1,5 +1,6 @@
 // The plugin's implementation of the near API (#330): it delegates, keeps the notice per device and never throws on a broken device store.
 import { describe, expect, it, vi } from "vitest";
+import { edeka } from "../src/chains/edeka";
 import { nearApi } from "../src/nearService";
 
 const host = (over: Partial<Parameters<typeof nearApi>[0]> = {}) => {
@@ -10,11 +11,14 @@ const host = (over: Partial<Parameters<typeof nearApi>[0]> = {}) => {
     cancel: vi.fn(),
   };
   const stores = { setPlace: vi.fn(() => Promise.resolve({ written: true })) };
+  const finder = { search: vi.fn(() => Promise.resolve([])), cancel: vi.fn() };
   return {
     searcher,
     stores,
+    finder,
     h: {
       searcher,
+      finder,
       stores,
       confirmation: { load: () => stored, save: (v: unknown) => void (stored = v) },
       version: "1.2.0",
@@ -36,6 +40,18 @@ describe("nearApi", () => {
     expect(searcher.search).toHaveBeenCalledTimes(1);
     expect(searcher.cancel).toHaveBeenCalledTimes(1);
     expect(stores.setPlace).toHaveBeenCalledWith({ radius: 10 });
+  });
+  it("asks the market search of EDEKA for the typed text through the finder, and cancels it with the search", async () => {
+    const { h, finder, searcher } = host();
+    const answer = { chain: edeka, status: "found" as const, markets: [] };
+    finder.search.mockResolvedValueOnce([answer] as never);
+    const api = nearApi(h);
+    expect(await api.findEdeka("50667 Köln")).toBe(answer);
+    expect(finder.search).toHaveBeenCalledWith({ zip: "50667", town: "Köln" }, [edeka], expect.any(Function));
+    expect((await api.findEdeka("x")).status).toBe("error");
+    api.cancel();
+    expect(finder.cancel).toHaveBeenCalledTimes(1);
+    expect(searcher.cancel).toHaveBeenCalledTimes(1);
   });
   it("shows the notice until it was confirmed on this device", () => {
     const api = nearApi(host().h);

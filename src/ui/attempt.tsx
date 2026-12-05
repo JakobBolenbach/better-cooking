@@ -1,6 +1,6 @@
 // Modal for writing down an attempt.
 // Part of the UI from src/ui/App.tsx (Preact), without Obsidian.
-import type { JSX } from "preact";
+import type { TargetedEvent } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { todayIso, isoToGerman, parseDateInput } from "../parse";
 import type { RecipeView } from "../types";
@@ -45,7 +45,7 @@ export function AttemptModal({
   }, [v]);
   useEffect(() => () => onDirty?.(false), []);
   const iso = parseDateInput(v.date);
-  const field = (k: "modified" | "result") => (ev: JSX.TargetedEvent<HTMLTextAreaElement>) =>
+  const field = (k: "modified" | "result") => (ev: TargetedEvent<HTMLTextAreaElement>) =>
     setV({ ...v, [k]: (ev.target as HTMLTextAreaElement).value });
   return (
     <Modal

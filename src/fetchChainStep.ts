@@ -23,6 +23,8 @@ import {
   REFERENCE_BUDGET_BYTES,
   type PriceGet,
 } from "./priceFetch";
+import { FETCH_GAP_MS } from "./hostPace";
+import type { RequestEvent } from "./fetchProgress";
 import type { RequestGate } from "./requestGate";
 
 /** What a chain's step needs from the service. */
@@ -31,7 +33,9 @@ export interface StepDeps {
   gate: RequestGate;
   regionDeps: RegionDeps;
   /** Marks the chain's progress step. */
-  step: (id: string, step: StoreProgress["step"]) => void;
+  step: (id: string, step: StoreProgress["step"], later?: boolean) => void;
+  /** Counts a request of the chain's guarded fetch (the bar shows the counts). */
+  request: (id: string, event: RequestEvent) => void;
   /** The plugin is unloading: nothing more is written. */
   closed: () => boolean;
   /** The user cancelled the run. */
@@ -42,7 +46,9 @@ export interface StepDeps {
 export function getOf(d: StepDeps, chain: ChainSource, gets: Map<string, PriceGet>): PriceGet {
   let get = gets.get(chain.id);
   if (!get) {
-    get = chainGet(chain, d.host.transport, d.gate.pace, d.host.binaryTransport);
+    get = chainGet(chain, d.host.transport, d.gate.pace, d.host.binaryTransport, undefined, FETCH_GAP_MS, (e) =>
+      d.request(chain.id, e),
+    );
     gets.set(chain.id, get);
     if (d.cancelled()) get.cancel();
   }
@@ -144,7 +150,7 @@ export async function fetchChain(d: StepDeps, target: ChainTarget, note: string,
       pdf: ctx.pdf,
       ...(ctx.flyer !== undefined ? { flyer: ctx.flyer } : {}),
       ...(chain.large ? { ledger: ledgerOver(d.host.largeTries, today) } : {}),
-      onStep: (step) => d.step(target.id, step),
+      onStep: (step, later) => d.step(target.id, step, later),
     });
     return await commitChain(d, target, note, {
       ...run,

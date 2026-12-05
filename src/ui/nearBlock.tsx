@@ -4,7 +4,7 @@
 // src/ui/nearStops.tsx). Part of the UI from src/ui/storesPage.tsx (Preact).
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef } from "preact/hooks";
-import { CHAINS } from "../chains";
+import { CHAINS, RADIUS_CHAINS } from "../chains";
 import { radiusLabel } from "../geoRoute";
 import { tr } from "../i18n";
 import { searchHosts } from "../nearHosts";
@@ -80,7 +80,7 @@ function Chains(p: { near: Near }) {
     <>
       <fieldset class="rz-sp-laeden rz-near-ketten">
         <legend class="rz-feld-name">{tr("nearChains")}</legend>
-        {CHAINS.map((c) => (
+        {RADIUS_CHAINS.map((c) => (
           <label key={c.id} class="rz-haken-zeile rz-sp-wahl">
             <input type="checkbox" checked={p.near.ticked.includes(c.id)} onChange={() => p.near.toggle(c.id)} />
             {c.name}

@@ -2,6 +2,7 @@
 // the place written to the Stores note, the notice of the first search and what the map needs for its tiles. An interface, so the page and the
 // preview import no Obsidian; the plugin's implementation is src/nearService.ts, the preview has its own stand-in (dev/previewNear.ts).
 
+import type { ChainSearch } from "./findStores";
 import type { GeocodeResult, RadiusRequest, RadiusResult } from "./radiusService";
 import type { ChainId } from "./chains/types";
 import type { PlaceChange, PlaceField } from "./storesPlace";
@@ -13,6 +14,11 @@ export interface NearApi {
   /** The radius search; `onStep` names the chain being asked. The stops table is written by the service. */
   search(req: RadiusRequest, onStep: (asking: ChainId) => void): Promise<RadiusResult>;
   cancel(): void;
+  /**
+   * EDEKA's markets for a typed postcode or place: one request to the market search of www.edeka.de, on the tap of the button of the EDEKA block
+   * (ADR 0012 "Amended 05.12.2026"). Nothing is written; the market the user picks is added by the Stores note's edit `addFoundStore`.
+   */
+  findEdeka(typed: string): Promise<ChainSearch>;
   /** Writes place text, place coordinates or radius into the front matter of the Stores note (only the fields given). */
   setPlace(change: PlaceChange): Promise<{ written: boolean; invalid?: PlaceField }>;
   /** The notice of the first store search was confirmed on this device. */

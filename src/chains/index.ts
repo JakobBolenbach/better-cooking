@@ -5,6 +5,7 @@
 
 import { aldiNord } from "./aldiNord";
 import { aldiSued } from "./aldiSued";
+import { edeka } from "./edeka";
 import { fristo } from "./fristo";
 import { globus } from "./globus";
 import { kaufland } from "./kaufland";
@@ -13,7 +14,10 @@ import { penny } from "./penny";
 import type { ChainId, ChainSource } from "./types";
 
 /** The chains in the order the interface lists them. */
-export const CHAINS: readonly ChainSource[] = [aldiNord, aldiSued, penny, kaufland, globus, fristo, lidl];
+export const CHAINS: readonly ChainSource[] = [aldiNord, aldiSued, penny, kaufland, globus, fristo, lidl, edeka];
+
+/** The chains the radius search reads and "Where do you shop?" lists as checkboxes: every chain with a list of its stores (not EDEKA, which has only a search by postcode). */
+export const RADIUS_CHAINS: readonly ChainSource[] = CHAINS.filter((c) => !c.noRadius);
 
 const spelled = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 
@@ -28,6 +32,7 @@ const ALIASES: Record<string, ChainId> = {
   globus: "globus",
   fristo: "fristo",
   lidl: "lidl",
+  edeka: "edeka",
 };
 
 /** The chain a `- Chain:` value names, or undefined for none or one that is not built. */

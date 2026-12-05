@@ -4,7 +4,8 @@
 // price covers) and is kept apart from the price. Pure, no Obsidian, no network. Tests: tests/chains/fristo.test.ts.
 
 import {
-  isoDay,
+  euroAmount,
+  germanDay,
   MAX_BRAND,
   MAX_SIZE_TEXT,
   MAX_TITLE,
@@ -15,21 +16,10 @@ import {
 } from "./common";
 
 const AMOUNT = String.raw`(\d{1,3}(?:\.\d{3})*|\d{1,4}),(\d{2})`;
-const PRICE = new RegExp(String.raw`^${AMOUNT}\s*€$`);
-
 const number = (whole: string, cents: string): number => Number(`${whole.replace(/\./g, "")}.${cents}`);
 
-/** "5,49 €" as euros; undefined for anything else (a price range, a word, no euro sign). The plausibility check is the caller's. */
-export function euroText(value: string): number | undefined {
-  const m = PRICE.exec(value.trim());
-  return m ? number(m[1], m[2]) : undefined;
-}
-
-/** "30.11.2026" as an ISO day, or undefined. */
-export function germanDay(value: string): string | undefined {
-  const m = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(value);
-  return m ? isoDay(`${m[3]}-${m[2]}-${m[1]}`) : undefined;
-}
+/** "5,49 €" as euros; undefined for anything else (a price range, a word, no euro sign, a dot as decimal point: Fristo writes commas, never guessed). The plausibility check is the caller's. */
+export const euroText = (value: string): number | undefined => euroAmount(value, true, false);
 
 export interface BoxText {
   sizeText?: string;

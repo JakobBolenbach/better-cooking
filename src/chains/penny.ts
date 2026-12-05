@@ -101,7 +101,14 @@ export async function fetchPennyOffers(market: Market | null, get: Get, today: s
   if (read.note) notes.push(read.note);
 
   const wanted = tileCategories(page.offers);
-  const run = await readTiles(get, ORIGIN, (c) => categoryPath(week, c, region), wanted.categories, urls);
+  const run = await readTiles(
+    get,
+    ORIGIN,
+    (c) => categoryPath(week, c, region),
+    wanted.categories,
+    urls,
+    market?.nextRegion ? 0 : 1,
+  );
   if (run.failed) return run.failed;
   if (wanted.cut) notes.push("Penny: more categories with app offers than one run reads.");
   const current = applyTiles(page.offers, run.tiles);
@@ -191,7 +198,7 @@ async function readNextWeek(
   const url = `${ORIGIN}${offersPath(week, region)}`;
   try {
     urls.push(url);
-    const res = await get(url);
+    const res = await get(url, { ahead: 0 });
     if (res.status !== 200) return { rows: [] };
     const page = parsePennyOffers(res.text, true);
     if (page && pageMismatch(page, week, region, true)) return { rows: [] };

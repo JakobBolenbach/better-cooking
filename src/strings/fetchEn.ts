@@ -37,12 +37,22 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
   fetchStepLate: "the download takes longer than 180 s and keeps running …",
   fetchSeconds: "{n} s",
   fetchStepDone: "done",
+  fetchReqOf: "{n} of {total} requests",
+  fetchReqOne: "1 request",
+  fetchReqMany: "{n} requests",
+  fetchLeftS: "about {n} s left",
+  fetchLeftMin: "about {n} min left",
+  fetchChainsDone: "{done} of {all} chains done",
   fetchLargeLine:
     "Lidl offers are in the weekly flyer (a PDF of about 70 to 85 MB, depending on the region). A tap first reads how big it is; it is downloaded only after you confirm, never by itself.",
   fetchLargeButton: "Fetch the Lidl flyer",
   fetchLargeTitle: "Download the Lidl flyer?",
   fetchLargeText:
-    'The flyer is a PDF of {mb} MB. Better Cooking downloads it, reads the offers and throws the file away at once; it is not stored anywhere. A flyer file that arrived is not downloaded again the same day; only a transfer that ended without the file is tried once more (up to 2 downloads a day). "Read the flyer again" loads it anew on a later day. Best on Wi-Fi: on mobile data this can use a lot of data, and Cancel only stops the waiting, the transfer may finish in the background.',
+    'The flyer is a PDF of {mb} MB. Better Cooking downloads it, reads the offers and throws the file away at once; it is not stored anywhere. A flyer file that arrived is not downloaded again the same day; only a transfer that ended without the file is tried once more (up to 2 downloads a day). "Read the flyer again" loads it anew on a later day.',
+  fetchLargeDataDesktop:
+    "Best on Wi-Fi: on mobile data this can use a lot of data, and Cancel only stops the waiting, the transfer may finish in the background.",
+  fetchLargeDataMobile:
+    "On mobile data this can use a lot of data, and Cancel only stops the waiting, the transfer may finish in the background.",
   fetchLargeSent:
     "Only the addresses of the pages are sent, with the flyer id and the offer region of your store (derived from its town), no cookies and nothing else about you. Lidl hides the download button in its flyer viewer; the address of the file is public all the same.",
   fetchLargeYes: "Yes, download the flyer",
@@ -108,7 +118,7 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
     'Better Cooking reads the public offer pages of your stores and writes the prices into your vault (folder "Prices"). This happens when you tap "Fetch prices", and, if you tick the box below, also when you open the shopping plan.',
   fetchConfirmHosts: "Pages asked",
   fetchConfirmSent:
-    "Only the address of the page is sent: for Penny the region and week, for Kaufland the market number, for Globus the market and the name of an ingredient, for Fristo the market page, and for the regular prices of Aldi Nord and Aldi Süd (only of a chain you use) the addresses of product pages, from which the ingredients of your shopping list can be told (never your place). No cookies, no accounts.",
+    "Only the address of the page is sent: for Penny the region and week, for Kaufland the market number, for Globus the market and the name of an ingredient, for Fristo the market page, for EDEKA the offer page of your market, and for the regular prices of Aldi Nord and Aldi Süd (only of a chain you use) the addresses of product pages, from which the ingredients of your shopping list can be told (never your place). No cookies, no accounts.",
   fetchConfirmReference:
     "For ingredients no chain in your plan has, Better Cooking also reads the regular prices of Aldi Nord (www.aldi-nord.de), even when no Aldi Nord store is near you. Only the addresses of product pages are sent, so the ingredients on your shopping list can be told from them, and your IP address; your place is not sent. Without the tick below, no request goes there.",
   fetchConfirmReferenceBack:

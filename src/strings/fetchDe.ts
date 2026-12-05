@@ -37,12 +37,22 @@ export const fetchDe = {
   fetchStepLate: "Der Download dauert länger als 180 s und läuft weiter …",
   fetchSeconds: "{n} s",
   fetchStepDone: "fertig",
+  fetchReqOf: "{n} von {total} Anfragen",
+  fetchReqOne: "1 Anfrage",
+  fetchReqMany: "{n} Anfragen",
+  fetchLeftS: "noch etwa {n} s",
+  fetchLeftMin: "noch etwa {n} min",
+  fetchChainsDone: "{done} von {all} Ketten fertig",
   fetchLargeLine:
     "Lidl-Angebote stehen im Wochenprospekt (PDF, ca. 70 bis 85 MB, je nach Region). Ein Tipp liest zuerst, wie groß er ist; geladen wird erst nach deiner Bestätigung, nie von selbst.",
   fetchLargeButton: "Lidl-Prospekt holen",
   fetchLargeTitle: "Lidl-Prospekt laden?",
   fetchLargeText:
-    "Der Prospekt ist eine PDF-Datei von {mb} MB. Better Cooking lädt sie, liest die Angebote und wirft die Datei sofort weg; sie wird nirgends gespeichert. Eine angekommene Prospektdatei wird am selben Tag nicht noch einmal geladen; nur eine Übertragung, die ohne die Datei endete, wird einmal wiederholt (bis zu 2 Downloads am Tag). „Prospekt neu laden“ holt ihn an einem späteren Tag noch einmal. Am besten im WLAN: Mit mobilen Daten kann das viel Datenvolumen verbrauchen, und „Abbrechen“ beendet nur das Warten, die Übertragung kann im Hintergrund zu Ende laufen.",
+    "Der Prospekt ist eine PDF-Datei von {mb} MB. Better Cooking lädt sie, liest die Angebote und wirft die Datei sofort weg; sie wird nirgends gespeichert. Eine angekommene Prospektdatei wird am selben Tag nicht noch einmal geladen; nur eine Übertragung, die ohne die Datei endete, wird einmal wiederholt (bis zu 2 Downloads am Tag). „Prospekt neu laden“ holt ihn an einem späteren Tag noch einmal.",
+  fetchLargeDataDesktop:
+    "Am besten im WLAN: Mit mobilen Daten kann das viel Datenvolumen verbrauchen, und „Abbrechen“ beendet nur das Warten, die Übertragung kann im Hintergrund zu Ende laufen.",
+  fetchLargeDataMobile:
+    "Mit mobilen Daten kann das viel Datenvolumen verbrauchen, und „Abbrechen“ beendet nur das Warten, die Übertragung kann im Hintergrund zu Ende laufen.",
   fetchLargeSent:
     "Gesendet werden nur die Adressen der Seiten, darin die Prospekt-ID und die Angebotsregion deines Ladens (aus seinem Ort abgeleitet), ohne Cookies und ohne weitere Angaben zu dir. Lidl blendet in seinem Prospekt-Betrachter den Download-Knopf aus; die Adresse der Datei ist trotzdem öffentlich.",
   fetchLargeYes: "Ja, Prospekt laden",
@@ -110,7 +120,7 @@ export const fetchDe = {
     "Better Cooking liest die öffentlichen Angebotsseiten deiner Läden und schreibt die Preise in deinen Tresor (Ordner „Preise“). Das passiert, wenn du auf „Preise holen“ tippst, und, wenn du unten das Häkchen setzt, auch, wenn du den Einkaufsplan öffnest.",
   fetchConfirmHosts: "Angefragte Seiten",
   fetchConfirmSent:
-    "Gesendet wird nur die Adresse der Seite: bei Penny Region und Woche, bei Kaufland die Markt-Nummer, bei Globus Markt und der Name einer Zutat, bei Fristo die Marktseite, und für die Normalpreise von Aldi Nord und Aldi Süd (nur einer Kette, die du nutzt) die Adressen von Produktseiten, an denen man die Zutaten deiner Einkaufsliste erkennen kann (nie dein Ort). Keine Cookies, keine Konten.",
+    "Gesendet wird nur die Adresse der Seite: bei Penny Region und Woche, bei Kaufland die Markt-Nummer, bei Globus Markt und der Name einer Zutat, bei Fristo die Marktseite, bei EDEKA die Angebotsseite deines Marktes, und für die Normalpreise von Aldi Nord und Aldi Süd (nur einer Kette, die du nutzt) die Adressen von Produktseiten, an denen man die Zutaten deiner Einkaufsliste erkennen kann (nie dein Ort). Keine Cookies, keine Konten.",
   fetchConfirmReference:
     "Für Zutaten, die keine Kette in deinem Plan hat, liest Better Cooking auch die normalen Preise von Aldi Nord (www.aldi-nord.de), selbst wenn kein Aldi-Nord-Laden in deiner Nähe ist. Gesendet werden nur die Adressen von Produktseiten, an denen man die Zutaten deiner Einkaufsliste erkennen kann, und deine IP-Adresse; dein Ort wird nicht gesendet. Ohne das Häkchen darunter geht keine Anfrage dorthin.",
   fetchConfirmReferenceBack:

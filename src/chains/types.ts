@@ -6,7 +6,7 @@
 //   of the embedded JSON. Parsers are pure functions from text to `FetchedProduct[]`, tested with self-written fixtures that copy the
 //   structure of the real page with invented products, plus hostile ones (script tags, pipes, `[[links]]`, line starts such as `# `).
 // - A chain never calls `requestUrl`. It calls the `get` it is given. `get` checks the host allowlist (`ChainSource.hosts`) and
-//   `isPublicAddress` for every address, runs one request at a time with at least one second between requests to a host, applies
+//   `isPublicAddress` for every address, runs the requests of a chain one at a time, gives a host one request at a time from all chains with a pause between requests to it (half a second in a fetch), applies
 //   timeout, size cap, request limit and byte budget, and sends Obsidian's default User-Agent with no cookies and no other headers.
 //   A chain must not try to get around a refusal (no other headers, cookies or addresses).
 // - `get` resolves for every answer that a parser may read: any 2xx, and 404 or 410 (a page that is not there, for example next
@@ -35,7 +35,7 @@
 // - Prices are euros as numbers, dates are ISO days ("2026-12-01"), `today` is the device's day, passed in so a parser stays pure.
 
 /** The chains the plugin knows. The id is what the Stores note and the prices note store (`Chain`, front matter `chain`). */
-export type ChainId = "aldi-nord" | "aldi-sued" | "penny" | "kaufland" | "globus" | "fristo" | "lidl";
+export type ChainId = "aldi-nord" | "aldi-sued" | "penny" | "kaufland" | "globus" | "fristo" | "lidl" | "edeka";
 
 /**
  * A product as a retailer shows it, reduced to facts. The prices note and the matcher read it; they never see the page.
@@ -103,6 +103,8 @@ export interface MarketSearch {
   markets: Market[];
   /** A town name (without postcode) that exists in several postcode regions: the UI asks for the postcode ("Please give a postcode"). */
   ambiguous?: boolean;
+  /** Results the chain's search showed but that cannot be used (EDEKA: no market page or no offer page); the UI says how many were left out. */
+  skipped?: number;
 }
 
 /** A list item whose regular price is wanted. */
@@ -211,6 +213,13 @@ export interface FetchResponse {
 export interface GetOptions {
   /** The request is a product page: it counts against the per-run limit of product pages. */
   product?: boolean;
+  /**
+   * A hint for the progress, nothing else: this many requests of the chain are known to follow this one (Penny: the other category pages, Aldi Süd: the other
+   * hotspot files). The bar shows "n of N" from it; a hint that proves too low is dropped, not trusted.
+   */
+  ahead?: number;
+  /** With `ahead`: more requests follow beyond those, and their number is not known (so no time left is estimated). */
+  open?: true;
 }
 
 /**
@@ -331,6 +340,11 @@ export interface ChainSource {
   hosts: string[];
   /** The chain's offers and prices depend on the market (a store); false for national chains. */
   needsMarket: boolean;
+  /**
+   * The chain publishes no list of its stores, only a search by postcode (EDEKA): the radius search (src/radiusRead.ts) never reads it and the
+   * checkbox list of "Where do you shop?" leaves it out. Its market is picked on its own (`findMarkets` on the user's tap, src/ui/edekaPick.tsx).
+   */
+  noRadius?: true;
   /** The chain's offers come as one big file (about `mb` MB, Lidl's PDF): read only on the user's explicit tap, never in an automatic fetch (`fetchOffers` gets `OfferExtras.binary`). */
   large?: {
     mb: number;

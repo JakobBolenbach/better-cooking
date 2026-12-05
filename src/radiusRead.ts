@@ -16,7 +16,7 @@ import { listKauflandStores, readKauflandStores } from "./chains/kauflandMarkets
 import { listLidlTowns, readLidlTown } from "./chains/lidlMarkets";
 import type { StoreSlug } from "./chains/kauflandMarkets";
 import { loadMarketList as listPennyMarkets } from "./chains/penny";
-import { CHAINS } from "./chains";
+import { RADIUS_CHAINS } from "./chains";
 import { FetchFailure, type ChainId, type Get, type Market } from "./chains/types";
 import { pinOf } from "./geocode";
 import type { PriceGet } from "./priceFetch";
@@ -180,7 +180,7 @@ export class RadiusReader {
 
   /** The reads of the ticked chains in the order of the chain list; stops early only for a cancel. */
   async run(): Promise<Map<string, ChainRead>> {
-    for (const id of CHAINS.map((c) => c.id).filter((c) => this.ctx.ticked.includes(c))) {
+    for (const id of RADIUS_CHAINS.map((c) => c.id).filter((c) => this.ctx.ticked.includes(c))) {
       if (this.ctx.stopped()) break;
       this.ctx.step(id);
       let read: ChainRead;

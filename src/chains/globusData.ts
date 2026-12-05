@@ -1,7 +1,7 @@
 // Globus, what the offer, market and suggest parsers share (issue #238, ADR 0012): the two hosts, the market id, prices and unit prices
 // as the pages write them. Pure, no Obsidian, no network. Tests: tests/chains/globus.test.ts.
 
-import { text, unitPriceText } from "./common";
+import { scaledUnitPrice, text } from "./common";
 
 /** The chain's own site: markets, flyers (`pageitems.json`). */
 export const HOST_WWW = "www.globus.de";
@@ -42,20 +42,14 @@ export function euro(value: unknown): number | undefined {
   return all.length > 0 && all.every((n) => n === all[0]) ? all[0] : undefined;
 }
 
-const SCALES: Record<string, string> = { "1 kg": "kg", "1 l": "l", "100 g": "100 g", "100 ml": "100 ml" };
-
 /** "1 kg = 29.88" in the flyer's subtitle: the unit price as "29,88 EUR/kg"; other scales (pieces, metres) are not kept. */
 export function flyerUnitPrice(subtitle: string): string | undefined {
   const m = /(\d+)\s*(kg|g|l|ml)\s*=\s*(\d{1,4}(?:[.,]\d{1,2})?)(?![\d.,])/i.exec(subtitle);
-  const scale = m ? SCALES[`${m[1]} ${m[2].toLowerCase()}`] : undefined;
-  const value = m ? Number(m[3].replace(",", ".")) : NaN;
-  return scale && value > 0 && value <= 5000 ? unitPriceText(value, scale) : undefined;
+  return m ? scaledUnitPrice(m[1], m[2], Number(m[3].replace(",", "."))) : undefined;
 }
 
 /** "(19,95 € / 1 kg)" under a suggested product: the unit price as "19,95 EUR/kg"; other scales are not kept. */
 export function suggestUnitPrice(value: string): string | undefined {
   const m = /(\d{1,4}[.,]\d{2})\s*€\s*\/\s*(\d+)\s*(kg|g|l|ml)(?![\p{L}])/iu.exec(value.replace(/\s+/g, " "));
-  const scale = m ? SCALES[`${m[2]} ${m[3].toLowerCase()}`] : undefined;
-  const n = m ? Number(m[1].replace(",", ".")) : NaN;
-  return scale && n > 0 && n <= 5000 ? unitPriceText(n, scale) : undefined;
+  return m ? scaledUnitPrice(m[2], m[3], Number(m[1].replace(",", "."))) : undefined;
 }

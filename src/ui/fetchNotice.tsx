@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import { decide, noticeKind, type NoticeKind, type Outcome } from "../fetchAnswer";
 import type { PricesApi } from "../fetchProgress";
+import { HOST as EDEKA_HOST } from "../chains/edekaData";
 import { tr } from "../i18n";
 
 const LABELS = {
@@ -57,6 +58,11 @@ function Hosts({ chains }: { chains: ReturnType<PricesApi["chainsInUse"]> }) {
         ))}
       </ul>
       <p>{tr("fetchConfirmSent")}</p>
+      {chains.some((c) => c.hosts.includes(EDEKA_HOST)) && (
+        <p class="rz-hinweis" data-edeka-info>
+          {tr("edekaNoticeInfo")}
+        </p>
+      )}
     </>
   );
 }

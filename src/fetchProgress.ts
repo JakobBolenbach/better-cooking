@@ -1,6 +1,7 @@
 // What the price fetch shows while it runs and after it (issue #238, ADR 0012 "When"): the state of a run per store, the lines of the last
 // run, and the interface the pages get (`PricesApi`, implemented by src/fetchPricesService.ts). Types only, no Obsidian.
 
+import type { RequestCount } from "./fetchCounts";
 import type { RunEntry } from "./fetchStatus";
 import type { SearchState } from "./searchState";
 
@@ -12,7 +13,18 @@ export interface StoreProgress {
   step: Step;
   /** When the step began (ms since the epoch): the bar shows how long a download takes. */
   since?: number;
+  /** When the chain's run began and, once it is done, when it ended (ms since the epoch): the bar shows the seconds the chain has run. */
+  began?: number;
+  until?: number;
+  /** The requests of the chain so far (src/fetchCounts.ts); absent before its first request. */
+  requests?: RequestCount;
+  /** What is known of the chain's later parts: true when one is still planned (the regular prices after the offers), false when the part that runs is the last. Absent: unknown. */
+  later?: boolean;
 }
+
+/** What the guarded fetch tells per request (the progress of the bar, src/fetchCounts.ts): sent (with the hint of the chain) and done (with the answer time when an answer came). */
+export type RequestEvent =
+  { phase: "sent"; ahead?: number | undefined; open?: true | undefined } | { phase: "done"; ms?: number };
 
 export interface FetchState {
   running: boolean;

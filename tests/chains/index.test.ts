@@ -11,6 +11,7 @@ describe("chain registry", () => {
       "globus",
       "fristo",
       "lidl",
+      "edeka",
     ]);
     for (const c of CHAINS) expect(chainOf(c.id)?.id).toBe(c.id);
   });
@@ -24,6 +25,8 @@ describe("chain registry", () => {
     expect(chainOf("aldi-sued")?.id).toBe("aldi-sued");
     expect(chainOf("ALDI SÜD")?.id).toBe("aldi-sued");
     expect(chainOf(" FRISTO ")?.id).toBe("fristo");
+    expect(chainOf("EDEKA")?.id).toBe("edeka");
+    expect(chainOf(" edeka ")?.id).toBe("edeka");
     expect(chainOf("aldi")).toBeUndefined();
   });
   it("gives nothing for a chain that is not built or no value", () => {

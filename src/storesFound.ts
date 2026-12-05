@@ -15,6 +15,7 @@ import { foldName } from "./shopPrices";
 import { PRICE_HEADINGS, STOPS_HEADINGS, cellText, storeHeading } from "./storesCells";
 import { CHAIN_SLUG } from "./storesChain";
 import { fenced, storeSections } from "./storesNote";
+import { inGermany } from "./stopGeo";
 import { chainIdOf, idKey, idValid, type Stop } from "./stops";
 import { planStops } from "./stopsPlan";
 import { applyStopsMerge } from "./stopsWrite";
@@ -25,6 +26,9 @@ export interface FoundMarket {
   label: string;
   region?: string;
   nextRegion?: string;
+  /** The market's position where the chain's list gives one (EDEKA's search page); written to the Coordinates cell, so the stop is on the route. */
+  lat?: number;
+  lng?: number;
 }
 
 /** Where a new store section goes: before the price book section, else at the end (undefined). */
@@ -57,6 +61,7 @@ export function addFoundStore(
     name: cleanText(name, 80),
     address: cleanText(e.market?.label ?? "", 160),
     ...(id ? { id } : {}),
+    ...(e.market && placed(e.market) ? { lat: e.market.lat, lng: e.market.lng } : {}),
     use: "yes",
   };
   applyStopsMerge(
@@ -66,5 +71,8 @@ export function addFoundStore(
   );
   return undefined;
 }
+
+const placed = (m: FoundMarket): m is FoundMarket & { lat: number; lng: number } =>
+  m.lat !== undefined && m.lng !== undefined && inGermany(m.lat, m.lng);
 
 const noCounts = () => ({ added: 1, filled: 0, removed: 0, outside: 0, dropped: 0, ignored: 0, failed: [] });

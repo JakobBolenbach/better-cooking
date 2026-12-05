@@ -38,7 +38,12 @@ export function Field(p: {
         autocomplete="off"
         aria-invalid={p.error ? "true" : undefined}
         aria-describedby={note}
-        ref={(el) => p.autofocus && el && !el.dataset.done && ((el.dataset.done = "1"), el.focus())}
+        ref={(el) => {
+          if (p.autofocus && el && !el.dataset.done) {
+            el.dataset.done = "1";
+            el.focus();
+          }
+        }}
         onInput={(e) => p.onInput(text(e))}
       />
       {p.error ? (

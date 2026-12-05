@@ -3,7 +3,8 @@ import { createFristo, fristo, readMarketPage } from "../../src/chains/fristo";
 import { canonicalSlug, detailPath, marketIdOf, parseMarketId } from "../../src/chains/fristoData";
 import { findFristoMarkets, parseFristoMarkets, scanRows } from "../../src/chains/fristoMarkets";
 import { parseMarketPage } from "../../src/chains/fristoPage";
-import { boxText, euroText, germanDay } from "../../src/chains/fristoText";
+import { germanDay } from "../../src/chains/common";
+import { boxText, euroText } from "../../src/chains/fristoText";
 import { FetchFailure, PageChanged, type Market } from "../../src/chains/types";
 import { fakeGet } from "./fakeGet";
 import { finderPage, HIGHLIGHTS, MARKETS, marketPage } from "./fristoFixtures";
@@ -113,6 +114,7 @@ describe("the texts of a box", () => {
   it("reads prices strictly", () => {
     expect(euroText("5,49 €")).toBe(5.49);
     expect(euroText("1.234,50 €")).toBe(1234.5);
+    expect(euroText("5.49 €")).toBeUndefined();
     for (const bad of ["5,49", "ab 5,49 €", "5,49 € 6,49 €", "5 €", "5,4 €", "-5,49 €", ""])
       expect(euroText(bad)).toBeUndefined();
   });
@@ -227,6 +229,12 @@ function PERMANENT_BOX() {
 }
 
 describe("the offers and the regular prices of a market", () => {
+  it("tells the bar that its one request has none after it (#393)", async () => {
+    const { get, calls } = fakeGet(table(), ORIGIN);
+    await fristo.fetchOffers(MARKET, get, TODAY);
+    expect(calls.map((c) => c.options?.ahead)).toEqual([0]);
+  });
+
   it("reads the market page by its plain path and gives the highlights with the week of today", async () => {
     const { get, calls } = fakeGet(table(), ORIGIN);
     const out = await fristo.fetchOffers(MARKET, get, TODAY);
