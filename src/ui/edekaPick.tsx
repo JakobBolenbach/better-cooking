@@ -56,7 +56,7 @@ function Results(p: { markets: Market[]; text: string; busy: boolean; onPick: (m
                 class="rz-knopf"
                 data-edeka-market={m.id}
                 aria-disabled={added || p.busy}
-                aria-label={tr("edekaChooseLabel", { name: m.label })}
+                aria-label={tr(added ? "edekaAddedLabel" : "edekaChooseLabel", { name: m.label })}
                 onClick={() => !added && p.onPick(m)}
               >
                 {added ? `${tr("edekaAdded")} ` : ""}
@@ -80,7 +80,7 @@ export function EdekaPick(p: {
   locked: boolean;
 }) {
   const e = useEdeka(p.api, p.placeText);
-  const says = e.result ? edekaSays(e.result.status) : undefined;
+  const says = e.result ? edekaSays(e.result.status, e.result.skipped) : undefined;
   const pick = (m: Market) => {
     const edit: StoresEdit = edekaAddEdit(p.text, m);
     void p.edit.run(edit, tr("edekaDone", { name: m.name ?? m.label }));
@@ -123,7 +123,7 @@ export function EdekaPick(p: {
       )}
       {says && (
         <p class="rz-hinweis" role="status" data-edeka-says>
-          {tr(says)}
+          {tr(says, { n: e.result?.skipped ?? 0 })}
         </p>
       )}
       {e.result?.status === "found" && (

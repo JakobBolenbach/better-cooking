@@ -60,7 +60,7 @@ function Hosts({ chains }: { chains: ReturnType<PricesApi["chainsInUse"]> }) {
       <p>{tr("fetchConfirmSent")}</p>
       {chains.some((c) => c.hosts.includes(EDEKA_HOST)) && (
         <p class="rz-hinweis" data-edeka-info>
-          {tr("edekaInfo")}
+          {tr("edekaNoticeInfo")}
         </p>
       )}
     </>

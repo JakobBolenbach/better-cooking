@@ -10,7 +10,7 @@ const ORIGIN = "https://www.edeka.de";
 
 describe("EDEKA market search page", () => {
   it("reads the markets that have a page and an offer page, with address and position", () => {
-    const markets = parseMarketSearch(searchPage())!;
+    const { markets } = parseMarketSearch(searchPage())!;
     expect(markets.map((m) => m.id)).toEqual(["700101", "700102"]);
     expect(markets[0]).toEqual({
       chain: "edeka",
@@ -27,12 +27,16 @@ describe("EDEKA market search page", () => {
     expect(markets[1].name).toBe("Probe & Co");
   });
   it("leaves out a market without its own page (no id) and one without an offer page", () => {
-    const names = parseMarketSearch(searchPage())!.map((m) => m.name);
+    const names = parseMarketSearch(searchPage())!.markets.map((m) => m.name);
     expect(names).not.toContain("Ohne Seite");
     expect(names).not.toContain("Ohne Angebote");
   });
+  it('counts the markets it leaves out, so the user can tell "not found" from "found, but not usable"', () => {
+    expect(parseMarketSearch(searchPage())!.skipped).toBe(2);
+    expect(parseMarketSearch(searchPage([MARKETS[0], MARKETS[0]]))!.skipped).toBe(0);
+  });
   it("gives an empty list for a page that says it found nothing, and null for a page it does not know", () => {
-    expect(parseMarketSearch(searchPage([]))).toEqual([]);
+    expect(parseMarketSearch(searchPage([]))).toEqual({ markets: [], skipped: 0 });
     expect(parseMarketSearch("<html><body>Wartungsarbeiten</body></html>")).toBeNull();
     expect(parseMarketSearch("")).toBeNull();
   });
@@ -42,7 +46,7 @@ describe("EDEKA market search page", () => {
         { ...MARKETS[0], lat: undefined, lng: undefined },
         { ...MARKETS[1], lat: "0.5", lng: "0.5" },
       ]),
-    )!;
+    )!.markets;
     expect(m).toHaveLength(2);
     for (const x of m) expect(x.lat).toBeUndefined();
   });
@@ -52,14 +56,14 @@ describe("EDEKA market search page", () => {
       name: "<script>x</script>Markt | [[Link]]\n# Kopf",
       address: "Weg 1\n, 50667 <b>Stadt</b>",
     };
-    const m = parseMarketSearch(searchPage([evil, evil, MARKETS[1]]))!;
+    const m = parseMarketSearch(searchPage([evil, evil, MARKETS[1]]))!.markets;
     expect(m.map((x) => x.id)).toEqual(["700101", "700102"]);
     expect(m[0].label).not.toMatch(/[<>\n]/);
     expect(m[0].name).not.toMatch(/<|\n/);
   });
   it("accepts only digits as an id, so nothing else reaches an address", () => {
     const html = searchPage([{ ...MARKETS[0], id: "70010x" }, MARKETS[1]]);
-    expect(parseMarketSearch(html)!.map((m) => m.id)).toEqual(["700102"]);
+    expect(parseMarketSearch(html)!.markets.map((m) => m.id)).toEqual(["700102"]);
   });
 });
 
@@ -69,6 +73,7 @@ describe("EDEKA find markets", () => {
     const out = await findEdekaMarkets({ zip: "50667" }, get);
     expect(calls.map((c) => c.url)).toEqual([`${ORIGIN}/maerkte/suche/?suchbegriff=50667`]);
     expect(out.markets).toHaveLength(2);
+    expect(out.skipped).toBe(2);
   });
   it("sends a typed place as text, encoded, and nothing that is not a letter, digit, space or hyphen", async () => {
     expect(searchTerm("  Bad  Beispiel-Stadt; DROP/../ ")).toBe("Bad Beispiel-Stadt DROP");

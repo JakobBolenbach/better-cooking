@@ -109,6 +109,8 @@ export const nearDe = {
     "EDEKA hat keine Liste aller Märkte. Gib deine PLZ oder deinen Ort ein, Better Cooking fragt die Marktsuche von edeka.de, und du wählst einen Markt. Von ihm werden dann die Angebote geholt.",
   edekaInfo:
     "EDEKAs Nutzungsbedingungen untersagen das automatische Auslesen und Speichern. Wenn du EDEKA hier einschaltest, rufst du die Angebotsseite deines Marktes auf eigene Verantwortung ab.",
+  edekaNoticeInfo:
+    "EDEKAs Nutzungsbedingungen untersagen das automatische Auslesen und Speichern. Mit Bestätigen rufst du die Angebotsseite deines EDEKA-Marktes auf eigene Verantwortung ab.",
   edekaLabel: "PLZ oder Ort für EDEKA",
   edekaSent:
     "Gesendet werden dein Text und deine IP-Adresse an www.edeka.de, eine Anfrage, nur wenn du auf „EDEKA-Märkte suchen“ tippst.",
@@ -118,6 +120,9 @@ export const nearDe = {
   edekaPick: "Wähle deinen EDEKA-Markt:",
   edekaChooseLabel: "{name} wählen",
   edekaAdded: "✓",
+  edekaAddedLabel: "{name}, eingetragen",
+  edekaSkipped: "Nicht aufgeführt: {n} Treffer ohne Angebotsseite.",
+  edekaNoneSkipped: "EDEKA nennt hier {n} Treffer, aber keinen mit Angebotsseite. Versuche eine andere PLZ.",
   edekaNone: "EDEKA nennt hier keinen Markt mit Angebotsseite. Prüfe die Schreibweise oder versuche eine andere PLZ.",
   edekaDone: "{name} eingetragen.",
 } as const;

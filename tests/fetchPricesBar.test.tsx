@@ -121,7 +121,10 @@ describe("the Fetch prices bar", () => {
     mount(a);
     click(button("Fetch prices"));
     expect(g.root.textContent).toContain("www.edeka.de");
-    expect(g.root.querySelector("[data-edeka-info]")!.textContent).toContain("on your own responsibility");
+    // The notice has its own sentence: there is nothing to switch on there, the chain is chosen already.
+    const info = g.root.querySelector("[data-edeka-info]")!.textContent;
+    expect(info).toContain("By confirming, you fetch the offer page of your EDEKA market on your own responsibility");
+    expect(info).not.toContain("switch EDEKA on");
     expect(g.root.textContent).toContain("for EDEKA the offer page of your market");
   });
   it("the notice has no reference paragraph when no chain is asked for reference prices only", () => {

@@ -95,6 +95,25 @@ describe("EDEKA block", () => {
       expect(g.root.querySelector("[data-edeka-results]")).toBeNull();
     }
   });
+  it("says how many results were left out, beside the list or when nothing is left", async () => {
+    st.edekaAnswer = { chain: edeka, status: "found", markets: [EDEKA_MARKET], skipped: 2 };
+    await mount(PLACE);
+    await search();
+    expect(g.root.querySelector("[data-edeka-says]")!.textContent).toBe("Not listed: 2 results without an offer page.");
+    expect(g.root.querySelector("[data-edeka-results]")).not.toBeNull();
+    st.edekaAnswer = { chain: edeka, status: "none", markets: [], skipped: 3 };
+    await mount(PLACE);
+    await search();
+    expect(g.root.querySelector("[data-edeka-says]")!.textContent).toContain("EDEKA names 3 results here");
+  });
+  it("tells a screen reader that a market is added already", async () => {
+    await mount(PLACE);
+    await search();
+    const label = () => g.root.querySelector(`[data-edeka-market="123456"]`)!.getAttribute("aria-label");
+    expect(label()).toBe(`Choose ${EDEKA_MARKET.label}`);
+    await click(`[data-edeka-market="123456"]`);
+    expect(label()).toBe(`${EDEKA_MARKET.label}, added`);
+  });
   it("waits while a price fetch is on", async () => {
     st.fetching = true;
     await mount(PLACE);

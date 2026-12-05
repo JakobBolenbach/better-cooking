@@ -26,6 +26,11 @@ describe("EDEKA view", () => {
     for (const s of ["none", "blocked", "changed", "offline", "error", "cancelled"] as const)
       expect(edekaSays(s)).toBeTruthy();
   });
+  it("names the left out results: beside a list, or instead of one", () => {
+    expect(edekaSays("found", 2)).toBe("edekaSkipped");
+    expect(edekaSays("none", 2)).toBe("edekaNoneSkipped");
+    expect(edekaSays("none", 0)).toBe("edekaNone");
+  });
   it("adds the market with the chain, the id, the label and the position as a stop of the note", () => {
     const edit = edekaAddEdit("# Stores\n", M);
     expect(edit).toMatchObject({

@@ -25,8 +25,15 @@ const SAYS: Partial<Record<SearchStatus, Key>> = {
   needsTown: "edekaNone",
 };
 
-/** The message for a search that found no market to pick from; undefined for `found`. */
-export const edekaSays = (status: SearchStatus): Key | undefined => SAYS[status];
+/**
+ * The message for a search: why no market can be picked, or (for `found`) that some results were left out because they have no offer page, so the user can
+ * tell "not found" from "found, but not usable". `{n}` is the number left out. undefined when there is nothing to say.
+ */
+export function edekaSays(status: SearchStatus, skipped = 0): Key | undefined {
+  if (status === "none" && skipped > 0) return "edekaNoneSkipped";
+  if (status === "found") return skipped > 0 ? "edekaSkipped" : undefined;
+  return SAYS[status];
+}
 
 /** The stops of the Stores note's text (the rows of the stops table and the old store sections). */
 export const stopsOf = (text: string): Stop[] => planStops(text).stops.map((s) => s.stop);

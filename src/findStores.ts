@@ -48,13 +48,20 @@ export interface ChainSearch {
   chain: ChainSource;
   status: SearchStatus;
   markets: Market[];
+  /** Results left out because they cannot be used (`MarketSearch.skipped`). */
+  skipped?: number;
 }
 
 /** The result of a search that was read. */
 export function foundOf(chain: ChainSource, search: MarketSearch): ChainSearch {
   if (search.ambiguous) return { chain, status: "ambiguous", markets: [] };
   const markets = search.markets.slice(0, MAX_MARKETS_PER_CHAIN);
-  return { chain, status: markets.length ? "found" : "none", markets };
+  return {
+    chain,
+    status: markets.length ? "found" : "none",
+    markets,
+    ...(search.skipped ? { skipped: search.skipped } : {}),
+  };
 }
 
 /** The result of a search that ended with an error. */

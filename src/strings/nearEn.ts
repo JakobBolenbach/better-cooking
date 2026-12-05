@@ -109,6 +109,8 @@ export const nearEn: Record<keyof typeof nearDe, string> = {
     "EDEKA has no list of all its markets. Enter your postcode or place, Better Cooking asks the market search of edeka.de, and you pick a market. Its offers are then fetched.",
   edekaInfo:
     "EDEKA's terms of use forbid automatic reading and storing. If you switch EDEKA on here, you fetch the offer page of your market on your own responsibility.",
+  edekaNoticeInfo:
+    "EDEKA's terms of use forbid automatic reading and storing. By confirming, you fetch the offer page of your EDEKA market on your own responsibility.",
   edekaLabel: "Postcode or place for EDEKA",
   edekaSent:
     'Your text and your IP address are sent to www.edeka.de, one request, only when you tap "Search EDEKA markets".',
@@ -118,6 +120,9 @@ export const nearEn: Record<keyof typeof nearDe, string> = {
   edekaPick: "Pick your EDEKA market:",
   edekaChooseLabel: "Choose {name}",
   edekaAdded: "✓",
+  edekaAddedLabel: "{name}, added",
+  edekaSkipped: "Not listed: {n} results without an offer page.",
+  edekaNoneSkipped: "EDEKA names {n} results here, but none with an offer page. Try another postcode.",
   edekaNone: "EDEKA names no market with an offer page here. Check the spelling or try another postcode.",
   edekaDone: "{name} added.",
 };

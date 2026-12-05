@@ -103,6 +103,8 @@ export interface MarketSearch {
   markets: Market[];
   /** A town name (without postcode) that exists in several postcode regions: the UI asks for the postcode ("Please give a postcode"). */
   ambiguous?: boolean;
+  /** Results the chain's search showed but that cannot be used (EDEKA: no market page or no offer page); the UI says how many were left out. */
+  skipped?: number;
 }
 
 /** A list item whose regular price is wanted. */
