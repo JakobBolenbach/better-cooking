@@ -3,7 +3,7 @@
 // (src/chains/edekaOffers.ts), one request per market and day, only when something is due and only on the user's tap or the confirmed automatic fetch.
 // No regular prices (the page has none), no list of all stores (so no radius search: `noRadius`), no big file. EDEKA's terms of use forbid automated reading
 // and storing; the owner decided to offer it nonetheless, the user is told where the chain is chosen and in the first-run notice and is responsible
-// (ADR 0012, "Amended 05.12.2026"). A refusal (403, 429, a challenge page) is `blocked` and never retried or worked around. Tests: tests/chains/edeka.test.ts.
+// (ADR 0012, "Amended 05.12.2026"). A refusal (403, 429, a challenge page) is `blocked` and never retried or worked around. Tests: tests/chains/edekaMarkets.test.ts, edekaOffers.test.ts, edekaFlow.test.ts.
 
 import { HOST } from "./edekaData";
 import { findEdekaMarkets } from "./edekaMarkets";

@@ -235,7 +235,7 @@ export type Hint =
 export type ReportStatus = "found" | "none" | "failed" | "notSearchable";
 
 export interface ChainReport {
-  /** The chain id ("penny") or, for a chain that is not searched, its short name ("edeka"). */
+  /** The chain id ("penny") or, for a chain that is not searched, its short name ("rewe"). */
   id: string;
   name: string;
   status: ReportStatus;
