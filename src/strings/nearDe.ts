@@ -104,4 +104,20 @@ export const nearDe = {
   nearNeeded:
     "Für den Einkaufsplan fehlt noch dein Ort oder ein Laden. Gib eine PLZ oder einen Ort und einen Umkreis an, dann nehmen wir alle passenden Läden in der Nähe, oder wähle Läden aus.",
   nearNeededButton: "Ort und Umkreis angeben",
+  edekaTitle: "EDEKA",
+  edekaIntro:
+    "EDEKA hat keine Liste aller Märkte. Gib deine PLZ oder deinen Ort ein, Better Cooking fragt die Marktsuche von edeka.de, und du wählst einen Markt. Von ihm werden dann die Angebote geholt.",
+  edekaInfo:
+    "EDEKAs Nutzungsbedingungen untersagen das automatische Auslesen und Speichern. Wenn du EDEKA hier einschaltest, rufst du die Angebotsseite deines Marktes auf eigene Verantwortung ab.",
+  edekaLabel: "PLZ oder Ort für EDEKA",
+  edekaSent:
+    "Gesendet werden dein Text und deine IP-Adresse an www.edeka.de, eine Anfrage, nur wenn du auf „EDEKA-Märkte suchen“ tippst.",
+  edekaSearch: "EDEKA-Märkte suchen",
+  edekaSearching: "Suche bei EDEKA …",
+  edekaNeedText: "Gib eine PLZ oder einen Ort ein.",
+  edekaPick: "Wähle deinen EDEKA-Markt:",
+  edekaChooseLabel: "{name} wählen",
+  edekaAdded: "✓",
+  edekaNone: "EDEKA nennt hier keinen Markt mit Angebotsseite. Prüfe die Schreibweise oder versuche eine andere PLZ.",
+  edekaDone: "{name} eingetragen.",
 } as const;

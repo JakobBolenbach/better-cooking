@@ -17,6 +17,7 @@ import { PriceCatalogs } from "./priceCatalogService";
 import { PriceFetcher } from "./fetchPricesService";
 import { RegionConfirmations } from "./regionConfirmed";
 import { RadiusSearcher } from "./radiusService";
+import { StoreFinder } from "./findStoresService";
 import { nearApi } from "./nearService";
 import { RequestGate } from "./requestGate";
 import { StoresNotes } from "./storesService";
@@ -112,9 +113,12 @@ export default class BetterCookingPlugin extends Plugin {
     stores: this.stores,
     searchState: this.searchState,
   });
+  /** The search of EDEKA's markets by postcode or place, on the tap of the EDEKA block (ADR 0012, "Amended 05.12.2026"). */
+  private finder = new StoreFinder(undefined, undefined, this.gate);
   /** What the page "Stores & prices" gets for "Wo kaufst du ein?": the search, the place, the notice of the first search and the map tiles (#330). */
   near = nearApi({
     searcher: this.radius,
+    finder: this.finder,
     stores: this.stores,
     confirmation: localStore(this.app, LOCAL_KEYS.nearConfirmed),
     version: this.manifest.version,

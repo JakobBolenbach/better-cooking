@@ -9,6 +9,9 @@ import { StoresPage } from "../src/ui/storesPage";
 import { useStoresUi, type StoresResult } from "../src/ui/storesUi";
 import { editStoresNote, type StoresEdit } from "../src/storesEdit";
 import { IDLE, type PricesApi } from "../src/fetchProgress";
+import { edeka } from "../src/chains/edeka";
+import type { Market } from "../src/chains/types";
+import type { ChainSearch } from "../src/findStores";
 import type { NearApi } from "../src/nearApi";
 import type { GeocodeResult, RadiusResult } from "../src/radiusService";
 import type { ChainReport } from "../src/radiusSearch";
@@ -18,6 +21,18 @@ import { setLanguage } from "../src/i18n";
 import { useGuide } from "./setupHarness";
 
 export const g = useGuide();
+/** An invented EDEKA market, as the market search gives it. */
+export const EDEKA_MARKET: Market = {
+  chain: "edeka",
+  id: "123456",
+  label: "EDEKA Beispiel, Musterweg 1, 50667 Köln",
+  name: "EDEKA Beispiel",
+  street: "Musterweg 1",
+  zip: "50667",
+  town: "Köln",
+  lat: 50.94,
+  lon: 6.96,
+};
 export const FOUND: GeocodeResult = {
   status: "found",
   candidates: [
@@ -52,6 +67,8 @@ export const st: {
   startAtField: boolean;
   /** When set, a search waits for it (the search is "on" meanwhile). */
   searchGate: Promise<void> | undefined;
+  /** What the search of EDEKA's markets answers. */
+  edekaAnswer: ChainSearch;
 } = {
   text: "",
   confirmed: false,
@@ -62,8 +79,15 @@ export const st: {
   searchAnswer: undefined,
   startAtField: false,
   searchGate: undefined,
+  edekaAnswer: { chain: edeka, status: "found", markets: [EDEKA_MARKET] },
 };
-export const calls = { geocode: [] as string[], search: [] as unknown[], setPlace: [] as PlaceChange[], tiles: 0 };
+export const calls = {
+  geocode: [] as string[],
+  search: [] as unknown[],
+  setPlace: [] as PlaceChange[],
+  tiles: 0,
+  edeka: [] as string[],
+};
 
 /** The fake plugin: the same note functions as the plugin, so what the page shows is what the note holds. */
 const api: NearApi = {
@@ -93,7 +117,7 @@ const api: NearApi = {
         report({}),
         report({ id: "aldi-nord", name: "Aldi Nord", status: "none", inRadius: 0, kept: 0, hints: ["suedHere"] }),
         report({ id: "globus", name: "Globus", status: "failed", reason: "blocked", inRadius: 0, kept: 0 }),
-        report({ id: "edeka", name: "EDEKA", status: "notSearchable", why: "terms", inRadius: 0, kept: 0 }),
+        report({ id: "rewe", name: "REWE", status: "notSearchable", why: "bot", inRadius: 0, kept: 0 }),
       ],
       merge: { result: merged.result, reason: merged.reason },
       requests: 3,
@@ -102,6 +126,10 @@ const api: NearApi = {
     return Promise.resolve(result);
   },
   cancel: () => undefined,
+  findEdeka: (typed) => {
+    calls.edeka.push(typed);
+    return Promise.resolve(st.edekaAnswer);
+  },
   setPlace: (change) => {
     calls.setPlace.push(change);
     const lines = st.text.split("\n");
@@ -213,7 +241,8 @@ afterEach(() => {
   st.searchAnswer = undefined;
   st.startAtField = false;
   st.searchGate = undefined;
-  calls.geocode.length = calls.search.length = calls.setPlace.length = 0;
+  st.edekaAnswer = { chain: edeka, status: "found", markets: [EDEKA_MARKET] };
+  calls.geocode.length = calls.search.length = calls.setPlace.length = calls.edeka.length = 0;
   calls.tiles = 0;
   edits.length = 0;
   setLanguage("en");

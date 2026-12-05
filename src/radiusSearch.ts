@@ -7,7 +7,7 @@
 // gives codes. `buildOutcome` turns what the readers (src/radiusRead.ts) got into the stores to write and the input of `mergeSearch`
 // (src/stopsMerge.ts). Pure. Tests: tests/radiusSearch.test.ts, tests/radiusCoverage.test.ts.
 
-import { CHAINS } from "./chains";
+import { CHAINS, RADIUS_CHAINS } from "./chains";
 import { candidatesFor, MAX_CANDIDATES, type StoreSlug } from "./chains/kauflandMarkets";
 import { MAX_TOWN_PAGES } from "./chains/lidlMarkets";
 import { FetchFailure, PageChanged, type ChainId, type Market } from "./chains/types";
@@ -207,7 +207,6 @@ export function failReason(e: unknown): FailReason {
 /** Chains the search never reads, with the one-line reason (ADR 0012 D5, owner input 8). */
 export type NotSearchableWhy = "terms" | "bot" | "noPrices";
 export const NOT_SEARCHABLE: readonly { id: string; name: string; why: NotSearchableWhy }[] = [
-  { id: "edeka", name: "EDEKA", why: "terms" },
   { id: "rewe", name: "REWE", why: "bot" },
   { id: "netto", name: "Netto", why: "bot" },
   { id: "dm", name: "dm", why: "noPrices" },
@@ -356,7 +355,7 @@ export function buildOutcome(
   const found: FoundStop[] = [];
   const failed: string[] = [];
   const searched: string[] = [];
-  for (const id of CHAINS.map((c) => c.id).filter((c) => ticked.includes(c))) {
+  for (const id of RADIUS_CHAINS.map((c) => c.id).filter((c) => ticked.includes(c))) {
     const read = reads.get(id);
     if (!read) continue;
     const { report, stops, removes } = chainReport(id, NAME.get(id) ?? id, read, home, radiusKm);

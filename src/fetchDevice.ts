@@ -6,10 +6,10 @@ import { readAutoSwitch } from "./fetchAuto";
 import type { LocalStore } from "./localStore";
 
 /**
- * The version of the first-run notice: the day its list of hosts last grew (www.aldi-sued.de, 03.12.2026). A device that confirmed an older
- * notice is asked again before the next fetch, and no automatic fetch runs until it confirmed: the host was not in the notice it saw.
+ * The version of the first-run notice: the day its list of hosts last grew (www.edeka.de, 05.12.2026; before: www.aldi-sued.de, 03.12.2026). A device
+ * that confirmed an older notice is asked again before the next fetch, and no automatic fetch runs until it confirmed: the host was not in the notice it saw.
  */
-export const NOTICE_VERSION = "2026-12-03";
+export const NOTICE_VERSION = "2026-12-05";
 
 export class DeviceChoices {
   constructor(

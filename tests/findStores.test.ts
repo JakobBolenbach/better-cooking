@@ -91,7 +91,7 @@ describe("store name and edit", () => {
     expect(stops[0]).toMatchObject({ name: "Aldi Nord", chainId: "aldi-nord" });
     expect(isAdded(stops, aldi, null)).toBe(true);
   });
-  it("knows the five chains", () => {
+  it("knows the chains", () => {
     expect(CHAINS.map((c) => c.id)).toEqual([
       "aldi-nord",
       "aldi-sued",
@@ -100,6 +100,7 @@ describe("store name and edit", () => {
       "globus",
       "fristo",
       "lidl",
+      "edeka",
     ]);
   });
 });

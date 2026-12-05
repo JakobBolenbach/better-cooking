@@ -26,6 +26,13 @@ async function scrollToIngredients({ page, shot, view }) {
   await shot("recipe-groups-ingredients");
 }
 
+/** The EDEKA block lies below the fold: scroll to it and look at the sentence about EDEKA's terms. Nothing is tapped: the search would ask edeka.de. */
+async function scrollToEdeka({ page, shot, view }) {
+  await page.locator(`${view} #rz-edeka`).scrollIntoViewIfNeeded({ timeout: 5000 });
+  await page.waitForTimeout(300);
+  await shot("stores-edeka");
+}
+
 /** Every step of the first-start guide: "Next" up to the step with the three ways, then "just look around" to the last step. */
 async function shootSetupSteps({ page, shot, view }) {
   const next = page.locator(`${view} button`).filter({ hasText: /^(Next|Weiter)$/ });
@@ -113,7 +120,7 @@ export function pagesFor(lang) {
     { name: "shopping", start: { page: "shopping" }, after: shootRecipeNameStates },
     { name: "plan", start: { page: "plan" } },
     { name: "what-to-cook", start: { page: "cook" } },
-    { name: "stores", start: { page: "stores" } },
+    { name: "stores", start: { page: "stores" }, after: scrollToEdeka },
     { name: "shopping-plan", start: { page: "shopPlan" }, after: rejectFirstProduct },
     { name: "whats-new", start: { whatsNew: true } },
     { name: "setup", start: { setup: true }, after: shootSetupSteps },

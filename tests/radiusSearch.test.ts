@@ -211,7 +211,6 @@ describe("buildOutcome", () => {
   it("names each chain that is not searched with its one-line reason", () => {
     const out = buildOutcome(HOME, 15, [], reads([]));
     expect(out.reports.map((r) => [r.name, r.why])).toEqual([
-      ["EDEKA", "terms"],
       ["REWE", "bot"],
       ["Netto", "bot"],
       ["dm", "noPrices"],

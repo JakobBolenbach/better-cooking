@@ -103,6 +103,7 @@ export function addStoreEdit(chain: ChainSource, m: Market | null, name: string)
             label: m.label,
             ...(m.region ? { region: m.region } : {}),
             ...(m.nextRegion ? { nextRegion: m.nextRegion } : {}),
+            ...(m.lat !== undefined && m.lon !== undefined ? { lat: m.lat, lng: m.lon } : {}),
           },
         }
       : {}),
