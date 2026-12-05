@@ -63,6 +63,7 @@ export const shopPlanEn: Record<keyof typeof shopPlanDe, string> = {
   shopPlanFor: "price for {item}",
   shopPlanEstimated: "≈ {amount} (estimated)",
   shopPlanEstimatedAll: "≈ {n} pcs, estimated",
+  shopPlanEstimatedAllWeight: "≈ {n} pcs, estimated, 1 pc ≈ {g} g",
   shopPlanEstimatedPieces: "incl. {n} pcs estimated",
   shopPlanNeed: "you need {amount}",
   shopPlanNeedEstimated: "you need ≈ {amount} (estimated)",

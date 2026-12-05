@@ -185,6 +185,8 @@ export interface NeedPrice {
   estimatedUnit?: "ml";
   /** A merged need priced per piece: the pieces actually priced, all of them estimated (the weight was turned into pieces). */
   pieces?: number;
+  /** Grams of one piece behind `pieces` (the estimate hint names it). */
+  pieceGrams?: number;
   /** A mix of pack sizes or products that covers the need cheaper than one row ("1 x 500 g + 1 x 250 g"); `row` is the first part. */
   parts?: PricePart[];
 }
@@ -344,6 +346,7 @@ function usableOf(item: PriceWish, rows: PriceRow[], s: ShopSettings, today: str
           ...(priced.estimated !== undefined ? { estimated: priced.estimated } : {}),
           ...(priced.estimatedUnit ? { estimatedUnit: priced.estimatedUnit } : {}),
           ...(priced.pieces !== undefined ? { pieces: priced.pieces } : {}),
+          ...(priced.pieceGrams !== undefined ? { pieceGrams: priced.pieceGrams } : {}),
           ...(priced.unchecked ? { unchecked: true as const } : {}),
         });
       }

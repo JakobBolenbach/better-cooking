@@ -48,7 +48,12 @@ export function lineFacts(l: LineView): string {
     l.need ? tr("shopPlanNeed", { amount: l.need }) : "",
     l.estimatedNeed ? tr("shopPlanNeedEstimated", { amount: l.estimatedNeed }) : "",
     l.estimated ? tr("shopPlanEstimated", { amount: l.estimated }) : "",
-    l.estimatedAll ? tr("shopPlanEstimatedAll", { n: l.estimatedAll }) : "",
+    l.estimatedAll
+      ? tr(l.pieceGrams ? "shopPlanEstimatedAllWeight" : "shopPlanEstimatedAll", {
+          n: l.estimatedAll,
+          g: l.pieceGrams ?? "",
+        })
+      : "",
     l.estimatedPieces ? tr("shopPlanEstimatedPieces", { n: l.estimatedPieces }) : "",
     l.unchecked ? tr("shopPlanUnchecked") : "",
     l.brand,

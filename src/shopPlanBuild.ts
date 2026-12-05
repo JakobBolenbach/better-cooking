@@ -116,6 +116,7 @@ export function lineOf(it: ShopItem, p: NeedPrice): PlanLine {
     amount: p.pieces ?? it.amount,
     unit: p.pieces === undefined ? it.unit : undefined,
     ...(p.pieces !== undefined ? { estimatedAll: true } : {}),
+    ...(p.pieces !== undefined && p.pieceGrams !== undefined ? { pieceGrams: p.pieceGrams } : {}),
     ...(p.packs !== undefined ? { pack: p.row.amount, packs: p.packs } : {}),
     ...(it.convertedPart ? { converted: true } : {}),
     ...(p.unchecked ? { unchecked: true } : {}),

@@ -212,3 +212,48 @@ describe("the plan shows the estimate", () => {
     expect(l.estimated).toBeUndefined();
   });
 });
+
+describe("a weight on the list against a market that sells by the piece (#410)", () => {
+  const lemons = { key: ingredientKey("Zitronen"), amount: 200, unit: "g" };
+  const garlic = { key: ingredientKey("Knoblauch"), amount: 100, unit: "g" };
+  const pack = (item: string, price: number, amount: string): PriceRow =>
+    row({ item: ingredientKey(item), price, amount });
+  it("turns 200 g lemons into 2 pieces (rounded up) and prices the pack of 5", () => {
+    const r = pack("Zitronen", 1.49, "5 Stück");
+    expect(priceNeed(r, lemons)).toBeNull();
+    expect(priceNeed(r, lemons, true)).toMatchObject({
+      price: 1.49,
+      estimated: 200,
+      pieces: 2,
+      pieceGrams: 100,
+    });
+  });
+  it("turns 100 g garlic into 2 bulbs and prices the pack of 3", () => {
+    expect(priceNeed(pack("Knoblauch", 0.99, "3 Stück"), garlic, true)).toMatchObject({
+      price: 0.99,
+      pieces: 2,
+    });
+  });
+  it("rounds up and counts the packs: 550 g lemons are 6 pieces, two packs of 5", () => {
+    const rows = [pack("Zitronen", 1.49, "5 Stück")];
+    const got = usablePrices({ ...lemons, amount: 550 }, rows, DEFAULT_SHOP_SETTINGS, "2026-12-01").get("a");
+    expect(got).toMatchObject({ price: 2.98, pieces: 6, packs: 2, pieceGrams: 100 });
+  });
+  it("prices a row per piece", () => {
+    expect(priceNeed(pack("Zitronen", 0.4, "per piece"), lemons, true)).toMatchObject({ price: 0.8, pieces: 2 });
+  });
+  it("keeps an item without a piece weight, and a need from a container, unpriced", () => {
+    expect(
+      priceNeed(pack("Eier", 2, "6 Stück"), { key: ingredientKey("Eier"), amount: 200, unit: "g" }, true),
+    ).toBeNull();
+    expect(priceNeed(pack("Zitronen", 1.49, "5 Stück"), { ...lemons, packOnly: true }, true)).toBeNull();
+  });
+  it("shows the plan line in pieces with the piece weight", () => {
+    const stores = `# Stores\n\n## Rewe\n\n## Prices\n\n| Store | Item | Brand | Price | Amount | From | Until | Seen | Source |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n| Rewe | Zitronen |  | 1.49 | 5 Stück |  |  | 2026-11-20 | retailer page |\n`;
+    const input = planInput("- [ ] 200 g Zitronen\n", stores);
+    const req = { today: "2026-12-01", mode: "atMost" as const };
+    const v = planView(runPlan(input, req), input, req)!;
+    expect(v.missing).toEqual([]);
+    expect(v.stores[0].lines[0]).toMatchObject({ price: 1.49, estimatedAll: 2, pieceGrams: 100 });
+  });
+});

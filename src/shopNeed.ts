@@ -4,7 +4,7 @@
 
 import { cents } from "./money";
 import { amountKind } from "./shopBundle";
-import { estimatedGrams } from "./pieceWeights";
+import { estimatedGrams, pieceWeight } from "./pieceWeights";
 import { convertUnit, gramsToMl, isHerb, mlToGrams } from "./unitConversion";
 import { packCapacity, packsNeeded, parseAmount, priceForAmount, type Need, type PackPrice } from "./shopAmount";
 import type { PriceRow, PriceWish } from "./shopPrices";
@@ -35,8 +35,10 @@ export interface PricedNeed {
   estimated?: number;
   estimatedUnit?: "ml";
   need?: Need;
-  /** The pieces priced when a merged need of weight and pieces was priced per piece. */
+  /** The pieces priced when a merged need of weight and pieces was priced per piece, or a weight against a pack in pieces. */
   pieces?: number;
+  /** Grams of one piece the conversion into `pieces` used (src/pieceWeights.ts): named in the estimate hint so a wrong assumption shows. */
+  pieceGrams?: number;
   /** Whole packs when the need was counted in packs ("3 Bund": three packs of any size). */
   packs?: number;
   /** A number of sheets against a pack that does not say its sheets: one pack is the least, the count of sheets could not be checked. */
@@ -62,7 +64,23 @@ function inPieces(item: PriceWish, priced: PackPrice): PricedNeed | null {
   if (item.unit !== "g" || amount === undefined || !part || !pieces) return null;
   const count = pieces + Math.ceil((amount - part) / (part / pieces) - 1e-9);
   const r = priceIn(priced, { amount: count });
-  return r === null ? null : { ...r, estimated: amount, need: { amount: count }, pieces: count };
+  return r === null
+    ? null
+    : { ...r, estimated: amount, need: { amount: count }, pieces: count, pieceGrams: part / pieces };
+}
+
+/**
+ * A need in grams ("200 g Zitronen") against a price per piece or a pack in pieces ("5 Stück"): the weight becomes pieces through the
+ * typical piece weight (rounded up: 200 g are 2 lemons), so the pack still counts. Not for a need from a container, nor for an item
+ * without a piece weight.
+ */
+function weightInPieces(item: PriceWish, priced: PackPrice): PricedNeed | null {
+  if (item.unit !== "g" || item.amount === undefined || item.packOnly || item.estimatedPart) return null;
+  const each = pieceWeight(item.key);
+  if (each === undefined) return null;
+  const count = Math.max(1, Math.ceil(item.amount / each - 1e-9));
+  const r = priceIn(priced, { amount: count });
+  return r === null ? null : { ...r, estimated: item.amount, need: { amount: count }, pieces: count, pieceGrams: each };
 }
 
 /** A need in grams against a price per millilitre or the other way round ("300 g Milch" against "1 l"): through the density of the item. */
@@ -167,11 +185,9 @@ export function priceNeed(row: PriceRow, item: PriceWish, estimate = false, unch
   if (dense) return dense;
   const grams = estimatedGrams(item);
   const r = grams === undefined ? null : priceIn(priced, { amount: grams, unit: "g" });
-  const est =
-    r === null || grams === undefined
-      ? inPieces(item, priced)
-      : { ...r, estimated: grams, need: { amount: grams, unit: "g" } };
-  return est;
+  return r === null || grams === undefined
+    ? (inPieces(item, priced) ?? weightInPieces(item, priced))
+    : { ...r, estimated: grams, need: { amount: grams, unit: "g" } };
 }
 
 /** A price that rests on one pack of unknown size (sheets against a pack without pieces, leaves of a herb, bunches against a sized pack, a herb amount against a pot), or null. */

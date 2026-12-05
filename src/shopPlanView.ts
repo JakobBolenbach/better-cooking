@@ -45,6 +45,8 @@ export interface LineView {
   estimatedPieces?: number;
   /** The need was priced per piece after turning weight into pieces: this many pieces, all estimated; the title shows them with "≈". */
   estimatedAll?: number;
+  /** Grams of one piece behind `estimatedAll`. */
+  pieceGrams?: number;
   /** The price is the one of a general item in the price book ("Mehl" for "Weizenmehl"). */
   label?: string;
   /** The retailer's product the line priced (a fetched price). */
@@ -180,7 +182,8 @@ function partView(p: PlanPart, l: PlanLine, store: string, input: PlanInput): Pa
 
 /** What the line says about an estimated need: pieces, a converted unit, or g against ml (see LineView). */
 function estimateOf(l: PlanLine, amount: string): Partial<LineView> {
-  if (l.estimatedAll && l.amount !== undefined) return { estimatedAll: l.amount };
+  if (l.estimatedAll && l.amount !== undefined)
+    return { estimatedAll: l.amount, ...(l.pieceGrams !== undefined ? { pieceGrams: l.pieceGrams } : {}) };
   if (l.estimated === undefined) return {};
   if (l.estimatedPieces) return { estimatedPieces: l.estimatedPieces };
   const text = amountOf({ amount: l.estimated, unit: l.estimatedUnit ?? "g" }, true);
