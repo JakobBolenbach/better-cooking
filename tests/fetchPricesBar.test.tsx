@@ -33,6 +33,8 @@ function api(
     referenceAsk?: boolean;
     /** The device said no to the box before. */
     referenceDeclined?: boolean;
+    /** A store of EDEKA is in use: the notice names its host and the sentence about its terms. */
+    edeka?: boolean;
   } = {},
 ) {
   let confirmed = over.confirmed ?? true;
@@ -64,10 +66,12 @@ function api(
     autoStored: () => over.stored,
     setAuto,
     auto: async () => undefined,
-    chainsInUse: () =>
+    chainsInUse: () => [
       over.reference
-        ? [{ name: "Aldi Nord", hosts: ["www.aldi-nord.de"], reference: true as const }]
-        : [{ name: "Aldi Nord", hosts: ["www.aldi-nord.de"] }],
+        ? { name: "Aldi Nord", hosts: ["www.aldi-nord.de"], reference: true as const }
+        : { name: "Aldi Nord", hosts: ["www.aldi-nord.de"] },
+      ...(over.edeka ? [{ name: "EDEKA", hosts: ["www.edeka.de"] }] : []),
+    ],
   };
   return { api, run, cancel, confirm, confirmReference, setAuto, largeSize, askedWith };
 }
@@ -106,6 +110,22 @@ describe("the Fetch prices bar", () => {
     click(button("Got it, fetch prices"));
     expect(a.confirm).toHaveBeenCalled();
     expect(a.run).toHaveBeenCalledWith({ force: false });
+  });
+  it("the notice names EDEKA's host and the sentence about its terms only when a store of EDEKA is in use", () => {
+    mount(api({ confirmed: false }));
+    click(button("Fetch prices"));
+    expect(g.root.querySelector("[data-edeka-info]")).toBeNull();
+    expect(g.root.textContent).not.toContain("www.edeka.de");
+    click(button("Not now"));
+    const a = api({ confirmed: false, edeka: true });
+    mount(a);
+    click(button("Fetch prices"));
+    expect(g.root.textContent).toContain("www.edeka.de");
+    // The notice has its own sentence: there is nothing to switch on there, the chain is chosen already.
+    const info = g.root.querySelector("[data-edeka-info]")!.textContent;
+    expect(info).toContain("By confirming, you fetch the offer page of your EDEKA market on your own responsibility");
+    expect(info).not.toContain("switch EDEKA on");
+    expect(g.root.textContent).toContain("for EDEKA the offer page of your market");
   });
   it("the notice has no reference paragraph when no chain is asked for reference prices only", () => {
     mount(api({ confirmed: false }));

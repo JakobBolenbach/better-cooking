@@ -2,10 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
   berlinDay,
   cleanText,
+  euroAmount,
+  germanDay,
   isoDay,
   isNonFoodBlock,
   ldJsonBlocks,
   plausiblePrice,
+  scaledUnitPrice,
   text,
   unitPriceText,
 } from "../../src/chains/common";
@@ -137,5 +140,29 @@ describe("text", () => {
   it("decodes entities (the euro sign too) before it strips tags and invisible characters", () => {
     expect(text("5,49 &euro; <b>St&#x00fc;ck</b>​", 50)).toBe("5,49 € Stück");
     expect(text(5, 10)).toBe("");
+  });
+});
+
+describe("shared price and day text", () => {
+  it("reads one euro amount, German or with a dot, and the sign when it is required", () => {
+    expect(euroAmount("5,49")).toBe(5.49);
+    expect(euroAmount("1.234,50 €")).toBe(1234.5);
+    expect(euroAmount("0.69€")).toBe(0.69);
+    expect(euroAmount("5,49", true)).toBeUndefined();
+    expect(euroAmount("5,49 €", true)).toBe(5.49);
+    for (const bad of ["", "2,5", "2,50 - 3,00", "abc", undefined]) expect(euroAmount(bad)).toBeUndefined();
+  });
+  it("reads a German day as a real ISO day", () => {
+    expect(germanDay("30.11.2026")).toBe("2026-11-30");
+    expect(germanDay("5.1.2026")).toBe("2026-01-05");
+    expect(germanDay("31.02.2026")).toBeUndefined();
+    expect(germanDay("2026-11-30")).toBeUndefined();
+  });
+  it("keeps only the scales 1 kg, 1 l, 100 g and 100 ml", () => {
+    expect(scaledUnitPrice("1", "KG", 4.37)).toBe("4,37 EUR/kg");
+    expect(scaledUnitPrice("100", "ml", 1.5)).toBe("1,50 EUR/100 ml");
+    expect(scaledUnitPrice("1", "m", 1)).toBeUndefined();
+    expect(scaledUnitPrice("1", "kg", 6000)).toBeUndefined();
+    expect(scaledUnitPrice("1", "kg", 0)).toBeUndefined();
   });
 });

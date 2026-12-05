@@ -1,0 +1,105 @@
+import { describe, expect, it } from "vitest";
+import { edeka } from "../../src/chains/edeka";
+import { searchPath, searchTerm } from "../../src/chains/edekaData";
+import { findEdekaMarkets, parseMarketSearch } from "../../src/chains/edekaMarkets";
+import { FetchFailure, PageChanged } from "../../src/chains/types";
+import { MARKETS, searchPage } from "./edekaFixtures";
+import { fakeGet } from "./fakeGet";
+
+const ORIGIN = "https://www.edeka.de";
+
+describe("EDEKA market search page", () => {
+  it("reads the markets that have a page and an offer page, with address and position", () => {
+    const { markets } = parseMarketSearch(searchPage())!;
+    expect(markets.map((m) => m.id)).toEqual(["700101", "700102"]);
+    expect(markets[0]).toEqual({
+      chain: "edeka",
+      id: "700101",
+      label: "EDEKA Beispiel, Musterweg 1, 50667 Beispielstadt",
+      name: "EDEKA Beispiel",
+      street: "Musterweg 1",
+      zip: "50667",
+      town: "Beispielstadt",
+      lat: 50.94,
+      lon: 6.96,
+    });
+    // The name of the second market has an ampersand, which the page writes as an entity in its tracking attribute.
+    expect(markets[1].name).toBe("Probe & Co");
+  });
+  it("leaves out a market without its own page (no id) and one without an offer page", () => {
+    const names = parseMarketSearch(searchPage())!.markets.map((m) => m.name);
+    expect(names).not.toContain("Ohne Seite");
+    expect(names).not.toContain("Ohne Angebote");
+  });
+  it('counts the markets it leaves out, so the user can tell "not found" from "found, but not usable"', () => {
+    expect(parseMarketSearch(searchPage())!.skipped).toBe(2);
+    expect(parseMarketSearch(searchPage([MARKETS[0], MARKETS[0]]))!.skipped).toBe(0);
+    expect(parseMarketSearch(searchPage([MARKETS[3], MARKETS[3]]))!.skipped).toBe(1);
+  });
+  it("gives an empty list for a page that says it found nothing, and null for a page it does not know", () => {
+    expect(parseMarketSearch(searchPage([]))).toEqual({ markets: [], skipped: 0 });
+    expect(parseMarketSearch("<html><body>Wartungsarbeiten</body></html>")).toBeNull();
+    expect(parseMarketSearch("")).toBeNull();
+  });
+  it("keeps a market without a usable position in the list (not on the route) and drops coordinates outside Germany", () => {
+    const m = parseMarketSearch(
+      searchPage([
+        { ...MARKETS[0], lat: undefined, lng: undefined },
+        { ...MARKETS[1], lat: "0.5", lng: "0.5" },
+      ]),
+    )!.markets;
+    expect(m).toHaveLength(2);
+    for (const x of m) expect(x.lat).toBeUndefined();
+  });
+  it("takes each market once and cleans hostile text (tags, line breaks, pipes stay text)", () => {
+    const evil = {
+      ...MARKETS[0],
+      name: "<script>x</script>Markt | [[Link]]\n# Kopf",
+      address: "Weg 1\n, 50667 <b>Stadt</b>",
+    };
+    const m = parseMarketSearch(searchPage([evil, evil, MARKETS[1]]))!.markets;
+    expect(m.map((x) => x.id)).toEqual(["700101", "700102"]);
+    expect(m[0].label).not.toMatch(/[<>\n]/);
+    expect(m[0].name).not.toMatch(/<|\n/);
+  });
+  it("accepts only digits as an id, so nothing else reaches an address", () => {
+    const html = searchPage([{ ...MARKETS[0], id: "70010x" }, MARKETS[1]]);
+    expect(parseMarketSearch(html)!.markets.map((m) => m.id)).toEqual(["700102"]);
+  });
+});
+
+describe("EDEKA find markets", () => {
+  it("asks the search page once for the typed postcode and gives the markets", async () => {
+    const { get, calls } = fakeGet({ [searchPath("50667")]: searchPage() }, ORIGIN);
+    const out = await findEdekaMarkets({ zip: "50667" }, get);
+    expect(calls.map((c) => c.url)).toEqual([`${ORIGIN}/maerkte/suche/?suchbegriff=50667`]);
+    expect(out.markets).toHaveLength(2);
+    expect(out.skipped).toBe(2);
+  });
+  it("sends a typed place as text, encoded, and nothing that is not a letter, digit, space or hyphen", async () => {
+    expect(searchTerm("  Bad  Beispiel-Stadt; DROP/../ ")).toBe("Bad Beispiel-Stadt DROP");
+    expect(searchPath("Köln Süd")).toBe("/maerkte/suche/?suchbegriff=K%C3%B6ln%20S%C3%BCd");
+    const { get, calls } = fakeGet({}, ORIGIN);
+    await findEdekaMarkets({ town: "Köln & Co" }, get).catch(() => undefined);
+    expect(calls[0].url).toBe(`${ORIGIN}/maerkte/suche/?suchbegriff=K%C3%B6ln%20Co`);
+  });
+  it("sends no request for a text without a usable character", async () => {
+    const { get, calls } = fakeGet({}, ORIGIN);
+    expect(await findEdekaMarkets({ town: "///" }, get)).toEqual({ markets: [] });
+    expect(await findEdekaMarkets({}, get)).toEqual({ markets: [] });
+    expect(calls).toHaveLength(0);
+  });
+  it("throws PageChanged for a page it does not know and passes a refusal on", async () => {
+    const odd = fakeGet({ [searchPath("50667")]: "<html>neu</html>" }, ORIGIN);
+    await expect(findEdekaMarkets({ zip: "50667" }, odd.get)).rejects.toBeInstanceOf(PageChanged);
+    const gone = fakeGet({}, ORIGIN);
+    await expect(findEdekaMarkets({ zip: "50667" }, gone.get)).rejects.toBeInstanceOf(PageChanged);
+    const blocked = fakeGet({ [searchPath("50667")]: new FetchFailure("blocked", "403") }, ORIGIN);
+    await expect(findEdekaMarkets({ zip: "50667" }, blocked.get)).rejects.toMatchObject({ kind: "blocked" });
+  });
+  it("is the chain's market search, for a chain that needs a market and has no radius search", () => {
+    expect(edeka).toMatchObject({ id: "edeka", needsMarket: true, noRadius: true, hosts: ["www.edeka.de"] });
+    expect(typeof edeka.findMarkets).toBe("function");
+    expect("fetchRegular" in edeka).toBe(false);
+  });
+});

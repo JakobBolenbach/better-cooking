@@ -109,3 +109,38 @@ const NON_FOOD_BLOCKS =
   /pflanz|haushalt|kosmetik|drogerie|mode$|spielzeug|kinderwelt|basteln|schlafzimmer|wohnen|^k(?:ü|ue)che$|kochen-und-backen|deko\b|dekoration|feuerwerk|heimwerk|baumarkt|multimedia|alltagshelfer|geschenk(?:artikel|set)|^kleine geschenke$|kfz|haustier|tierbedarf|wildtier|festtafel|garten|werkzeug|elektro|^sport|sport-und|^auto(?![a-z])|^partyspass|partyzubeh/i;
 
 export const isNonFoodBlock = (name: string): boolean => NON_FOOD_BLOCKS.test(name);
+
+const SCALES: Record<string, string> = { "1 kg": "kg", "1 l": "l", "100 g": "100 g", "100 ml": "100 ml" };
+
+/** Unit prices above this (euros per scale) are implausible. */
+const MAX_UNIT_PRICE = 5000;
+
+/**
+ * A unit price from "<count> <unit> = <amount>" as the chains write it ("1 kg", 4.37 gives "4,37 EUR/kg"). Only the scales 1 kg, 1 l, 100 g and
+ * 100 ml are kept (pieces, metres and washes are not); undefined for another scale or an implausible amount. A unit price only cross-checks the
+ * pack, so a guess would do harm.
+ */
+export function scaledUnitPrice(count: string, unit: string, amount: number): string | undefined {
+  const scale = SCALES[`${count} ${unit.toLowerCase()}`];
+  return scale && amount > 0 && amount <= MAX_UNIT_PRICE ? unitPriceText(amount, scale) : undefined;
+}
+
+/** "30.11.2026" (or "5.1.2026") as the ISO day "2026-11-30"; undefined when it is not that shape or not a real day. */
+export function germanDay(value: string | undefined): string | undefined {
+  const m = /^\s*(\d{1,2})\.(\d{1,2})\.(\d{4})\s*$/.exec(value ?? "");
+  return m ? isoDay(`${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`) : undefined;
+}
+
+const COMMA_AMOUNT = /^(\d{1,3}(?:\.\d{3})*|\d{1,4}),(\d{2})$/;
+const DOT_AMOUNT = /^(\d{1,4})\.(\d{2})$/;
+
+/**
+ * A euro amount of one price text: "5,49", "1.234,50" (German) or, unless `allowDot` is false, "0.69" (a dot as decimal point), with two decimals and, when `requireSign`, a
+ * trailing "€"; undefined for anything else (a range, a word, one decimal). The plausibility check (`plausiblePrice`) is the caller's.
+ */
+export function euroAmount(value: string | undefined, requireSign = false, allowDot = true): number | undefined {
+  const m = /^\s*(\S+?)\s*(€?)\s*$/.exec(value ?? "");
+  if (!m || (requireSign && !m[2])) return undefined;
+  const a = COMMA_AMOUNT.exec(m[1]) ?? (allowDot ? DOT_AMOUNT.exec(m[1]) : null);
+  return a ? Number(`${a[1].replace(/\./g, "")}.${a[2]}`) : undefined;
+}

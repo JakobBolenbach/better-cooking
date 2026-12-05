@@ -3,7 +3,7 @@
 // this hook only runs the taps. Nothing is sent before a tap: `lookup` and `search` are called by buttons, `search` first shows the notice once per
 // device. Part of the UI from src/ui/nearBlock.tsx (Preact).
 import { useRef, useState } from "preact/hooks";
-import { CHAINS } from "../chains";
+import { RADIUS_CHAINS } from "../chains";
 import type { ChainId } from "../chains/types";
 import type { GeoCandidate } from "../geocode";
 import type { Key } from "../i18n";
@@ -72,7 +72,7 @@ function usePlace(api: NearApi, place: Place, busy: { current: boolean }) {
 
 /** The search: the ticked chains, the notice of the first one, the run with its progress and result. */
 function useSearch(api: NearApi, place: Place, busy: { current: boolean }, onStart: () => void) {
-  const [ticked, setTicked] = useState<ChainId[]>(CHAINS.map((c) => c.id));
+  const [ticked, setTicked] = useState<ChainId[]>(RADIUS_CHAINS.map((c) => c.id));
   const [asking, setAsking] = useState<ChainId | "">("");
   const [searching, setSearching] = useState(false);
   const [result, setResult] = useState<RadiusResult | null>(null);

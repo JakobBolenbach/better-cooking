@@ -106,7 +106,6 @@ describe("search", () => {
     expect(by["fristo"]).toMatchObject({ status: "found", kept: 2 });
     expect(by["lidl"]).toMatchObject({ status: "found", kept: 3, noCoordinates: 1, hints: ["townsOnly"] });
     expect(r.reports.filter((x) => x.status === "notSearchable").map((x) => x.id)).toEqual([
-      "edeka",
       "rewe",
       "netto",
       "dm",
@@ -427,7 +426,7 @@ describe("search", () => {
     const r = await s.search({ home: HOME, radius: 15, chains: [] });
     expect(r.status).toBe("done");
     expect(merges).toHaveLength(0);
-    expect(r.reports.map((x) => x.status)).toEqual(Array(5).fill("notSearchable"));
+    expect(r.reports.map((x) => x.status)).toEqual(Array(4).fill("notSearchable"));
   });
 
   it("says the write failed when the note could not be changed", async () => {

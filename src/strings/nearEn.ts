@@ -104,4 +104,27 @@ export const nearEn: Record<keyof typeof nearDe, string> = {
   nearNeeded:
     "The shopping plan still needs your place or a store. Enter a postcode or town and a radius and we take all matching stores nearby, or choose stores.",
   nearNeededButton: "Enter place and radius",
+  edekaTitle: "EDEKA",
+  edekaIntro:
+    "EDEKA has no list of all its markets. Enter your postcode or place, Better Cooking asks the market search of edeka.de, and you pick a market. Its offers are then fetched.",
+  edekaInfo:
+    "EDEKA's terms of use forbid automatic reading and storing. If you switch EDEKA on here, you fetch the offer page of your market on your own responsibility.",
+  edekaNoticeInfo:
+    "EDEKA's terms of use forbid automatic reading and storing. By confirming, you fetch the offer page of your EDEKA market on your own responsibility.",
+  edekaLabel: "Postcode or place for EDEKA",
+  edekaSent:
+    'Your text and your IP address are sent to www.edeka.de, one request, only when you tap "Search EDEKA markets".',
+  edekaSearch: "Search EDEKA markets",
+  edekaSearching: "Asking EDEKA ...",
+  edekaNeedText: "Enter a postcode or a place.",
+  edekaPick: "Pick your EDEKA market:",
+  edekaChooseLabel: "Choose {name}",
+  edekaAdded: "✓",
+  edekaAddedLabel: "{name}, added",
+  edekaSkippedOne: "Not listed: 1 result without an offer page.",
+  edekaSkippedMany: "Not listed: {n} results without an offer page.",
+  edekaNoneSkippedOne: "EDEKA names 1 result here, but none with an offer page. Try another postcode.",
+  edekaNoneSkippedMany: "EDEKA names {n} results here, but none with an offer page. Try another postcode.",
+  edekaNone: "EDEKA names no market with an offer page here. Check the spelling or try another postcode.",
+  edekaDone: "{name} added.",
 };

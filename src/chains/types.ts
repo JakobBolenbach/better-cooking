@@ -35,7 +35,7 @@
 // - Prices are euros as numbers, dates are ISO days ("2026-12-01"), `today` is the device's day, passed in so a parser stays pure.
 
 /** The chains the plugin knows. The id is what the Stores note and the prices note store (`Chain`, front matter `chain`). */
-export type ChainId = "aldi-nord" | "aldi-sued" | "penny" | "kaufland" | "globus" | "fristo" | "lidl";
+export type ChainId = "aldi-nord" | "aldi-sued" | "penny" | "kaufland" | "globus" | "fristo" | "lidl" | "edeka";
 
 /**
  * A product as a retailer shows it, reduced to facts. The prices note and the matcher read it; they never see the page.
@@ -103,6 +103,8 @@ export interface MarketSearch {
   markets: Market[];
   /** A town name (without postcode) that exists in several postcode regions: the UI asks for the postcode ("Please give a postcode"). */
   ambiguous?: boolean;
+  /** Results the chain's search showed but that cannot be used (EDEKA: no market page or no offer page); the UI says how many were left out. */
+  skipped?: number;
 }
 
 /** A list item whose regular price is wanted. */
@@ -338,6 +340,11 @@ export interface ChainSource {
   hosts: string[];
   /** The chain's offers and prices depend on the market (a store); false for national chains. */
   needsMarket: boolean;
+  /**
+   * The chain publishes no list of its stores, only a search by postcode (EDEKA): the radius search (src/radiusRead.ts) never reads it and the
+   * checkbox list of "Where do you shop?" leaves it out. Its market is picked on its own (`findMarkets` on the user's tap, src/ui/edekaPick.tsx).
+   */
+  noRadius?: true;
   /** The chain's offers come as one big file (about `mb` MB, Lidl's PDF): read only on the user's explicit tap, never in an automatic fetch (`fetchOffers` gets `OfferExtras.binary`). */
   large?: {
     mb: number;

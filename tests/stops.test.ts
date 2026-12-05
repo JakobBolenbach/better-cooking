@@ -149,6 +149,11 @@ describe("hostile cells", () => {
     expect(idValid("9001/a/b", "fristo")).toBe(false);
     expect(idValid("x/abc", "fristo")).toBe(false);
   });
+  it("takes an EDEKA id of four to eight digits, the parser's own pattern, and nothing that could be a path", () => {
+    for (const id of ["700101", "012345", "96229", "12345678"]) expect(idValid(id, "edeka")).toBe(true);
+    for (const id of ["123", "123456789", "40257x", "4025/74", "../700101", "700101/"])
+      expect(idValid(id, "edeka")).toBe(false);
+  });
   it("takes a Penny id of digits only, the parser's own pattern", () => {
     expect(idValid("1234", "penny")).toBe(true);
     expect(idValid("12ab", "penny")).toBe(false);

@@ -14,6 +14,42 @@ const penny = (name: string, label = "Penny, Hauptstr. 1, 50667 Köln"): StoresE
   market: { id: "12345", label, region: "12A-03-45", nextRegion: "12A-04-45" },
 });
 
+const edekaEdit = (market: { lat?: number; lng?: number } = {}): StoresEdit => ({
+  kind: "addFoundStore",
+  name: "EDEKA Beispielstadt",
+  chain: "edeka",
+  market: { id: "700101", label: "EDEKA Beispiel, Musterweg 1, 50667 Beispielstadt", ...market },
+});
+
+describe("addFoundStore with a position (EDEKA's search page gives one)", () => {
+  it("writes the coordinates, so the stop is on the route", () => {
+    const text = applyStoresEdit(NOTE, edekaEdit({ lat: 50.94, lng: 6.96 }), "en");
+    expect(readStops(text).rows[0].stop).toMatchObject({
+      chainId: "edeka",
+      id: "700101",
+      lat: 50.94,
+      lng: 6.96,
+      use: "yes",
+    });
+  });
+  it("writes a stop without position when there is none or it lies outside Germany", () => {
+    for (const m of [{}, { lat: 50.94 }, { lat: 0.5, lng: 0.5 }]) {
+      const row = readStops(applyStoresEdit(NOTE, edekaEdit(m), "en")).rows[0].stop;
+      expect(row).toMatchObject({ chainId: "edeka", id: "700101" });
+      expect(row.lat).toBeUndefined();
+    }
+  });
+  it("refuses an id that is no EDEKA market id", () => {
+    const bad: StoresEdit = {
+      kind: "addFoundStore",
+      name: "EDEKA Böse",
+      chain: "edeka",
+      market: { id: "7001/../x", label: "x" },
+    };
+    expect(editStoresNote(NOTE, bad, "en")).toMatchObject({ reason: "noop", text: NOTE });
+  });
+});
+
 describe("addFoundStore", () => {
   it("adds a stop row with Use yes, the market id and the label as the address, and no store section", () => {
     const text = applyStoresEdit(NOTE, penny("Penny Köln"), "en");

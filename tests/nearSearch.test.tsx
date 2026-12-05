@@ -105,7 +105,7 @@ describe("search", () => {
     expect(r.querySelector('[data-chain="aldi-nord"]')?.textContent).toContain("Aldi Nord");
     expect(r.textContent).toContain("Not searched.");
     expect(r.textContent).toContain("The site refuses the request.");
-    expect(r.querySelector('[data-chain="edeka"]')).toBeNull();
+    expect(r.querySelector('[data-chain="rewe"]')).toBeNull();
     expect(r.querySelector("[data-near-merge]")?.textContent).toContain("New: 1, removed: 0, kept: 0.");
   });
   it("adds a chain anyway as a stop without position and then says so", async () => {
