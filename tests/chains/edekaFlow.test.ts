@@ -47,15 +47,15 @@ describe("an EDEKA run", () => {
     expect(read.catalog.offers).toHaveLength(6);
     const milk = read.catalog.offers.find((o) => o.product === "Probe Milchdrink")!;
     expect(milk).toMatchObject({
-      price: 0.69,
-      appPrice: 0.59,
-      amount: "400 ml",
+      price: 1.15,
+      appPrice: 0.95,
+      amount: "330 ml",
       from: "2026-11-30",
       until: "2026-12-05",
     });
     const app = read.catalog.offers.find((o) => o.product === "Nur App Joghurt")!;
     expect(app.price).toBeUndefined();
-    expect(app.appPrice).toBe(0.49);
+    expect(app.appPrice).toBe(0.45);
     expect(read.catalog.regular).toHaveLength(0);
   });
   it("keeps the earlier note when the next page is not understood", async () => {

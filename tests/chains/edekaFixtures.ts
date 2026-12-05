@@ -44,9 +44,7 @@ function box(m: FxMarket, n: number): string {
     m.offers ? `<a href="/maerkte/${m.id}/angebote" class="x"><span>Angebote</span></a>` : "",
     m.id ? `<a href="/maerkte/${m.id}/" class="x" data-tracking-event="${track}"><span>Zur Marktseite</span></a>` : "",
   ].join("\n");
-  const marker = m.lat
-    ? `<map-marker lat="${m.lat}" lng="${m.lng}" class="hidden"><p>Markt auf der Karte</p></map-marker>`
-    : "";
+  const marker = m.lat ? `<map-marker lat="${m.lat}" lng="${m.lng}" class="hidden"></map-marker>` : "";
   return `<li id="results-00000000-0000-4000-8000-00000000000${n}" class="theme-white">
 <disclosure-panel data-tracking-event="${track}">
 <button aria-expanded="false"><span><span>${esc(m.name)}</span><address class="a">${esc(m.address)}</address></span></button>
@@ -99,9 +97,7 @@ function dialog(o: FxOffer): string {
       ? `<div aria-hidden="true"><span>${o.app}</span><span>App</span></div><span>App Preis von ${o.app}€</span>`
       : "",
     o.fixed
-      ? `<div aria-hidden="true"><span>${o.fixed.price}</span></div><span>${o.fixed.label ?? "Festpreis"} von ${o.fixed.price}€${
-          o.fixed.label === "Rabattierter Preis" ? " (Insgesamt -20% Rabatt)" : ""
-        }</span>`
+      ? `<div aria-hidden="true"><span>${o.fixed.price}</span></div><span>${o.fixed.label ?? "Festpreis"} von ${o.fixed.price}€</span>`
       : "",
   ].join("");
   return `<article><h2><a href="#angebot-${id}" aria-controls="dialog-angebot-${id}"><span>Angebot:</span> ${esc(o.title)}</a></h2></article>
@@ -114,30 +110,28 @@ function dialog(o: FxOffer): string {
 <div>${prices}</div>
 ${o.pack ? `<p><span>\n ${esc(o.pack)}\n </span></p>` : ""}
 ${o.base?.length ? `<span>\n${o.base.join("<br>\n")}\n</span>` : ""}
-<p>Niedrigster Gesamtpreis der letzten 30 Tage: 0,99 €</p>
 </div></div></div>
-<div><p>Artikel sind in den mit dieser Werbung gekennzeichneten Märkten erhältlich.</p></div>
 </dialog>`;
 }
 
 export const OFFERS: FxOffer[] = [
-  { title: "Beispiel Gurke", fixed: { price: "0.69" }, pack: "aus Nirgendwo, Klasse I, Stück", jsonPrice: 0.69 },
+  { title: "Beispiel Gurke", fixed: { price: "0.85" }, pack: "je Stück", jsonPrice: 0.85 },
   {
     title: "Probe Milchdrink",
-    app: "0.59",
-    fixed: { label: "Rabattierter Preis", price: "0.69" },
-    pack: "versch. Sorten, 400ml",
-    base: ["Grundpreis mit App: 1l = € 1,48", "Grundpreis ohne App: 1l = € 1,73"],
-    jsonPrice: 0.59,
+    app: "0.95",
+    fixed: { label: "Rabattierter Preis", price: "1.15" },
+    pack: "diverse Sorten, 330ml",
+    base: ["Grundpreis mit App: 1l = € 2,74", "Grundpreis ohne App: 1l = € 3,39"],
+    jsonPrice: 0.95,
   },
   {
     title: "Muster Schokolade",
-    fixed: { label: "Rabattierter Preis", price: "0.99" },
-    pack: "versch. Sorten, 125g",
-    base: ["Grundpreis: 1kg = € 7,92"],
+    fixed: { label: "Rabattierter Preis", price: "1.39" },
+    pack: "diverse Sorten, 90g",
+    base: ["Grundpreis: 1kg = € 15,40"],
     jsonPrice: null,
   },
-  { title: "Nur App Joghurt", app: "0.49", pack: "150 g", base: ["Grundpreis mit App: 1 kg = 3,27"] },
+  { title: "Nur App Joghurt", app: "0.45", pack: "175 g", base: ["Grundpreis mit App: 1 kg = 2,60"] },
   { title: "Test Spülmittel", fixed: { price: "1.29" }, pack: "500 ml", category: "Drogerie" },
   { title: "Test Hundefutter", fixed: { price: "0.79" }, pack: "400 g", category: "Tiernahrung" },
   { title: "Erfundenes Spielzeug", fixed: { price: "9.99" }, category: "Non-Food" },

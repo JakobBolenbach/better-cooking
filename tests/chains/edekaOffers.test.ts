@@ -36,30 +36,30 @@ describe("EDEKA offer page", () => {
     expect(new Set(read.products.map((p) => p.id)).size).toBe(read.products.length);
   });
   it("takes the fixed price from the label, also when the page's JSON has none", () => {
-    expect(by("Beispiel Gurke")).toMatchObject({ price: 0.69 });
-    expect(by("Muster Schokolade")).toMatchObject({ price: 0.99 });
+    expect(by("Beispiel Gurke")).toMatchObject({ price: 0.85 });
+    expect(by("Muster Schokolade")).toMatchObject({ price: 1.39 });
   });
   it("flags the app price beside the price without the app, and an app-only offer has no price", () => {
-    expect(by("Probe Milchdrink")).toMatchObject({ price: 0.69, appPrice: 0.59 });
+    expect(by("Probe Milchdrink")).toMatchObject({ price: 1.15, appPrice: 0.95 });
     const only = by("Nur App Joghurt");
-    expect(only.appPrice).toBe(0.49);
+    expect(only.appPrice).toBe(0.45);
     expect(only.price).toBeUndefined();
   });
   it("never invents a regular price: the 30 day low and the percentage are no statt price", () => {
     for (const p of read.products) expect(p.earlier).toBeUndefined();
   });
   it("keeps the pack line and the base price that goes with the price", () => {
-    expect(by("Muster Schokolade")).toMatchObject({ sizeText: "versch. Sorten, 125g", unitPriceText: "7,92 EUR/kg" });
+    expect(by("Muster Schokolade")).toMatchObject({ sizeText: "diverse Sorten, 90g", unitPriceText: "15,40 EUR/kg" });
     // With an app price the price without the app takes "ohne App"; an app-only offer takes "mit App".
-    expect(by("Probe Milchdrink").unitPriceText).toBe("1,73 EUR/l");
-    expect(by("Nur App Joghurt").unitPriceText).toBe("3,27 EUR/kg");
+    expect(by("Probe Milchdrink").unitPriceText).toBe("3,39 EUR/l");
+    expect(by("Nur App Joghurt").unitPriceText).toBe("2,60 EUR/kg");
     expect(by("Beispiel Gurke").unitPriceText).toBeUndefined();
   });
   it("gives packs the existing helper can read", () => {
     const s = by("Muster Schokolade");
-    expect(packAmount(s.sizeText, { price: s.price, unitPrice: s.unitPriceText, item: s.title }).amount).toBe("125 g");
+    expect(packAmount(s.sizeText, { price: s.price, unitPrice: s.unitPriceText, item: s.title }).amount).toBe("90 g");
     const m = by("Probe Milchdrink");
-    expect(packAmount(m.sizeText, { price: m.price, unitPrice: m.unitPriceText, item: m.title }).amount).toBe("400 ml");
+    expect(packAmount(m.sizeText, { price: m.price, unitPrice: m.unitPriceText, item: m.title }).amount).toBe("330 ml");
   });
   it("drops non-food by the page's category", () => {
     const titles = read.products.map((p) => p.title);
@@ -105,7 +105,7 @@ describe("EDEKA offer page", () => {
     expect(germanDay("2026-01-05")).toBeUndefined();
   });
   it("reads base prices only when they are one clear price", () => {
-    expect(baseUnitPrice("Grundpreis: 1kg = € 7,92")).toBe("7,92 EUR/kg");
+    expect(baseUnitPrice("Grundpreis: 1kg = € 15,40")).toBe("15,40 EUR/kg");
     expect(baseUnitPrice("1 L = 2,50")).toBe("2,50 EUR/l");
     expect(baseUnitPrice("100 g = 1,29")).toBe("1,29 EUR/100 g");
     expect(baseUnitPrice("1 kg = 2,50 - 3,00")).toBeUndefined();
