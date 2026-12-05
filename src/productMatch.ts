@@ -27,13 +27,13 @@ import { containerIn, isOptionalStem, optionalAllowed, optionalBonus, withoutCon
 import { splitOr } from "./buyOr";
 import { splitTitleOr } from "./productOr";
 import { aliasVariants } from "./productAlias";
-import { flourTypes } from "./flourType";
+import { PERCENT, numbersOf, titleAmount, withoutBrand } from "./productTitle";
 import { ingredientKey } from "./ingredientKey";
 import { splitSpiceForm } from "./spiceForm";
 import { normalize, tail } from "./ingredientWords";
 import { prefixAllowed } from "./compoundSorts";
 import { baseUnit } from "./units";
-import { CAPS_KEEP, FLAVOUR_WORDS, KIND_WORDS, MARKETING_WORDS, NEUTRAL_WORDS, SIZE_WORDS } from "./productMatchWords";
+import { FLAVOUR_WORDS, KIND_WORDS, MARKETING_WORDS, NEUTRAL_WORDS, SIZE_WORDS } from "./productMatchWords";
 import { aisleFits, canon, freshYeastForPacket, rejected, rejectedBeginning, isNonFood } from "./productGuards";
 import { countUnit, parseAmount } from "./shopAmount";
 import { foldName } from "./shopPrices";
@@ -85,31 +85,6 @@ const KINDS = new Set(KIND_WORDS.map((w) => tail(ingredientKey(w) || normalize(w
 /** A kind word as a product writes it ("rote", "Roter", "Weißes": the key form or with the ending of a declined adjective). */
 const isKind = (key: string): boolean => KINDS.has(key) || (/(er|es|em)$/.test(key) && KINDS.has(key.slice(0, -2)));
 
-const PERCENT = /(\d+(?:[.,]\d+)?)\s*%/giu;
-/** Type and percent numbers of a text ("Type 405" t405, "3,5 %" p3.5), the ones a title must repeat. */
-function numbersOf(text: string): string[] {
-  return [...flourTypes(text), ...[...text.matchAll(PERCENT)].map((m) => `p${m[1].replace(",", ".")}`)];
-}
-
-/** The title without its brand: the brand's words, else leading ALL-CAPS words ("PENNY Zwiebeln"; TK, BIO and XXL stay). */
-function withoutBrand(title: string, brand?: string): string {
-  const words = title.trim().split(/\s+/).filter(Boolean);
-  const own = foldName(brand ?? "")
-    .split(" ")
-    .filter(Boolean);
-  if (own.length) {
-    const folded = words.map((w) => foldName(w));
-    for (let i = 0; i + own.length <= words.length; i++)
-      if (own.every((b, n) => folded[i + n] === b))
-        return [...words.slice(0, i), ...words.slice(i + own.length)].join(" ");
-    return title;
-  }
-  const caps = (w: string) => /^\p{Lu}{2,}$/u.test(w) && !CAPS_KEEP.includes(w);
-  let n = 0;
-  while (n < words.length && caps(words[n])) n++;
-  return n > 0 && n < words.length ? words.slice(n).join(" ") : title;
-}
-
 export interface PreparedProduct {
   title: string;
   aisle: AisleId;
@@ -126,12 +101,6 @@ export interface PreparedProduct {
   amount?: string;
   /** A title with "oder" offers several products: each part is prepared on its own and only the best part counts (src/productOr.ts). */
   parts?: PreparedProduct[];
-}
-
-/** A size in the title ("2 kg", "500 g", "0,75 l") in the Amount syntax; undefined when there is none. */
-function titleAmount(title: string): string | undefined {
-  const m = /(\d+(?:[.,]\d+)?)\s*(kg|g|ml|l)(?![\p{L}])/iu.exec(title);
-  return m ? `${m[1]} ${m[2]}` : undefined;
 }
 
 /** A retailer product ready to be matched against any number of items. */
