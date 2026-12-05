@@ -15,7 +15,7 @@ const ALIASES: readonly { from: string; to: readonly string[]; not?: string; onl
   {
     from: "backkakao",
     to: ["kakaopulver"],
-    not: "instant trink loslich getrank drink schoko zucker gezuckert",
+    not: "instant trink loslich getrank drink schoko zucker gezuckert haltbar",
     only: "backkakao kakaopulver kakao pulver stark schwach entolt",
   },
   { from: "semmelbrosel", to: ["paniermehl"], not: "panko" },
@@ -28,6 +28,19 @@ const ALIASES: readonly { from: string; to: readonly string[]; not?: string; onl
     only: "mini kugel kugeln klassisch italienisch fior di latte mozzarella",
   },
 ];
+
+/** Units in which a recipe asks for cocoa as a powder ("2 EL Kakao", "30 g Kakao"): spoons and weights, never a volume or no unit. */
+const COCOA_UNITS = /^(el|tl|tbsp|tsp|essloffel|teeloffel|g|gramm|kg)$/u;
+
+/**
+ * "Kakao" with a spoon or a weight is baking cocoa ("Backkakao", the alias to "Kakaopulver" with its veto and `only` words), so a
+ * long-life cocoa drink ("Haltbarer Kakao") no longer fits it. Without a unit, or with a volume, "Kakao" may be the drink: unchanged.
+ */
+function asBakingCocoa(words: readonly string[], unit?: string): readonly string[] {
+  const folded = unit?.trim().toLowerCase().replace(/ß/gu, "ss").normalize("NFD").replace(/\p{M}/gu, "");
+  if (!folded || !words.includes("kakao") || !COCOA_UNITS.test(folded)) return words;
+  return words.map((w) => (w === "kakao" ? "backkakao" : w));
+}
 
 /** One row of a replacement table, words normalized like the matcher's words (`canon`). */
 export interface TableEntry {
@@ -65,8 +78,10 @@ const ENTRIES = tableEntries(ALIASES);
  */
 export function aliasVariants(
   words: readonly string[],
+  unit?: string,
 ): { words: string[]; exact: string[]; veto: string[]; only?: string[] }[] {
+  const read = asBakingCocoa(words, unit);
   return ENTRIES.flatMap((e) =>
-    replaceWith(e, words).map((r) => ({ words: r.words, exact: r.shelf, veto: e.not, only: e.only })),
+    replaceWith(e, read).map((r) => ({ words: r.words, exact: r.shelf, veto: e.not, only: e.only })),
   );
 }

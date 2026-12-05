@@ -233,7 +233,7 @@ export function prepareItem(name: string, unit?: string): PreparedItem {
     unit,
     ...(forms.length ? { spice: true, whole, forms } : {}),
   };
-  const variants = aliasVariants(words).map((v) => ({
+  const variants = aliasVariants(words, unit).map((v) => ({
     ...item,
     words: v.words,
     kinds: new Set([...kinds, ...v.exact]),
@@ -315,7 +315,11 @@ function vetoed(item: PreparedItem, p: PreparedProduct): boolean {
   const veto = item.veto;
   if (!veto?.length) return false;
   const hit = (k: string): boolean => veto.some((v) => k === v || (v.length >= 4 && k.startsWith(v)));
-  return p.words.some((w) => hit(w.key) || hit(canon(w.raw)));
+  // The title's own words, not only the kept ones: "haltbar" is a neutral word (dropped from p.words, "Haltbare Milch" is milk) but makes cocoa a drink.
+  return (
+    p.words.some((w) => hit(w.key) || hit(canon(w.raw))) ||
+    p.title.split(/[^\p{L}]+/u).some((w) => !!w && hit(canon(w.toLowerCase())))
+  );
 }
 
 function scoreWords(item: PreparedItem, p: PreparedProduct): number | null {
