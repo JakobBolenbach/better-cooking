@@ -18,8 +18,8 @@ importers:
         specifier: 7.2.0
         version: 7.2.0
       preact:
-        specifier: 10.24.3
-        version: 10.24.3
+        specifier: 10.29.8
+        version: 10.29.8
     devDependencies:
       '@eslint/js':
         specifier: ^9.39.5
@@ -1482,8 +1482,13 @@ packages:
     resolution: {integrity: sha512-P1Qzj0XXZjMda74C7qiVnBG90UKNbyNUAOeQRBW8X63RsIMV57gevRqjnkELdwtZ/S2/uQFksJhmwuN8xShLPw==}
     engines: {node: ^10 || ^12 || >=14}
 
-  preact@10.24.3:
-    resolution: {integrity: sha512-Z2dPnBnMUfyQfSQ+GBdsGa16hz35YmLmtTLhM169uW944hYL6xzTYkJjC07j+Wosz733pMWx0fgON3JNw1jJQA==}
+  preact@10.29.8:
+    resolution: {integrity: sha512-ej2aVZ+vZ8WO7tvlQWRM9N63A0KzF9q4mWJfDUHgYaIofWY9hu74QdnQrjoPMmZi2/nZ5gN0bJCQF49xQqx09Q==}
+    peerDependencies:
+      preact-render-to-string: '>=5'
+    peerDependenciesMeta:
+      preact-render-to-string:
+        optional: true
 
   prelude-ls@1.2.1:
     resolution: {integrity: sha512-vkcDPrRZo1QZLbn5RLGPpg/WmIQ65qoWWhcGKf/b5eplkkarX0m9z8ppCat4mlOqUsWpyNuYgO3VRyrYHSzX5g==}
@@ -3384,7 +3389,7 @@ snapshots:
       picocolors: 1.1.1
       source-map-js: 1.2.4
 
-  preact@10.24.3: {}
+  preact@10.29.8: {}
 
   prelude-ls@1.2.1: {}
 
