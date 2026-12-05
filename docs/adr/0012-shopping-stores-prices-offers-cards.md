@@ -1,6 +1,6 @@
 # 0012: Shopping: stores, prices, offers and loyalty cards
 
-- Status: Accepted, amended 01.12.2026, 02.12.2026, 03.12.2026, 04.12.2026 and 05.12.2026 (EDEKA offers, owner decision); owner confirmations 05.12.2026 and 06.12.2026 (the two engineer choices and the open owner question of the EDEKA amendment)
+- Status: Accepted, amended 01.12.2026, 02.12.2026, 03.12.2026, 04.12.2026 and 05.12.2026 (EDEKA offers, owner decision); amended 06.12.2026 by ADR 0016 (prices without an offer); owner confirmations 05.12.2026 and 06.12.2026 (the two engineer choices and the open owner question of the EDEKA amendment)
 - Date: 2026-12-01 (proposed 2026-11-30)
 - Decided by: Jakob Bolenbach (the owner's decisions); choices by the Engineer are listed separately and stand until the owner says otherwise
 
