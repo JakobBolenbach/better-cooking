@@ -13,7 +13,9 @@ On 04.12.2026 the owner asked to scan and keep receipts and to track his purchas
 1. **Nobody types a receipt by hand.** Manual entry is removed as an input route. Corrections in the review screen stay.
 2. **Receipts come in by import of a file or by a scan.** The scan is done by the phone's own document scanner (iOS: Files or Notes; Android: Google Drive) or by Obsidian's own mobile scanner (Obsidian 1.16, early access for Catalyst users on 06.12.2026) into the vault; the plugin then imports the file. A plugin cannot reach the native auto-capture (VisionKit on iOS, ML Kit on Android), so the plugin does not build a scanner.
 3. **Text PDFs** (e-receipts) are read offline with pdf.js, which the plugin already uses (`src/pdfText.ts`). **Photos and screenshots** (for example the receipt image that a loyalty app shows) are read only by the user's own vision AI (`src/ai.ts`, which needs image input for it). **There is no built-in OCR.**
-4. **Storage follows ADR 0015:** `Better Cooking/Privat/Kassenbons/<year>/` for new installations (`Better Cooking/Private/Receipts/<year>/` in an English note language).
+4. **Storage follows ADR 0015** (accepted 06.12.2026; its pull request must be merged before this one, as this ADR refers to it): `Better Cooking/Privat/Kassenbons/<year>/` for new installations (`Better Cooking/Private/Receipts/<year>/` in an English note language). For existing installations the owner has not decided; see "Receipts folder" below, it is an owner question.
+5. **Receipt originals** (the PDF or photo) are kept only if the user chooses, in an optional attachments folder of ADR 0015 (owner decision 3 there).
+6. **The vision AI route may send a photo or screenshot** to the user's own provider on their click (owner decision of 06.12.2026, with the loyalty-app receipt as the example). What is still open is only the text the review shows before the click.
 
 Facts checked on 04.12.2026 (read-only, no login, no bot check passed; "unverified" means no source was seen):
 
@@ -50,7 +52,7 @@ Facts checked on 04.12.2026 (read-only, no login, no bot check passed; "unverifi
 1. A digital file picked by the user, read locally: PDF with text layer (pdf.js), CSV where a chain offers it. No network, no login.
 2. A photo or an image-only PDF, sent to the user's own AI on their click (ADR 0005, 0012 stage 2).
 3. Manual entry. **Dropped by the owner decision of 05.12.2026:** nobody types a receipt by hand; the review screen still allows corrections.
-4. On-device OCR in the bundle. Rejected: size (Tesseract.js with its WASM core and the German language data would add about 5.5 MB to a `main.js` of about 1.2 MB, release 1.2.0-beta.8; bundle size matters on mobile), and downloading it at runtime is remote code, against the Obsidian developer policies (ADR 0005, option 5). At most a later companion plugin (ADR 0005, option 4), only on demand.
+4. On-device OCR in the bundle. Rejected: size (Tesseract.js with its WASM core and the German language data would add about 5.5 MB to a `main.js` of about 1.2 MB, release measured on release 1.3.0-beta.1; bundle size matters on mobile), and downloading it at runtime is remote code, against the Obsidian developer policies (ADR 0005, option 5). At most a later companion plugin (ADR 0005, option 4), only on demand.
 5. A scanner of our own with automatic capture. Not possible for a plugin: Obsidian's plugin API has no camera or scan function, and the native auto-capture of the systems (VisionKit, ML Kit) is out of reach; an own edge detection in JavaScript would be worse than the systems' and needs a live camera that is not assured on mobile. The phone's scanner or Obsidian's own scanner puts the scan into the vault instead.
 6. Logging into retailer accounts, private app APIs, or a third-party downloader as a built-in dependency. Rejected by ADR 0012 principle 1.
 
@@ -66,7 +68,7 @@ The owner decisions listed in the Context stand. Every other point is proposed a
 
 ### Receipt notes
 
-One note per purchase in a folder (setting "Receipts folder"; default for a new installation `Better Cooking/Privat/Kassenbons/` with a note language of German and `Better Cooking/Private/Receipts/` otherwise, per ADR 0015; the notes lie in a folder per year, `<folder>/<year>/`, and the plugin reads the folder recursively and recognises a receipt by its marker). File name `YYYY-MM-DD <Chain> <short id>.md`. Headers are written in the same device language and read in both languages, as in the Stores note.
+One note per purchase in a folder (setting "Receipts folder"; empty means automatic, and the automatic place is `Privat/Kassenbons` (German) or `Private/Receipts` (English) **next to the shopping list**, per ADR 0015: `Better Cooking/Privat/Kassenbons/` in a new installation, `Privat/Kassenbons/` at the top of the vault in an existing one. The second is an Engineer choice and an owner question, see the end; the notes lie in a folder per year, `<folder>/<year>/`, and the plugin reads the folder recursively and recognises a receipt by its marker). File name `YYYY-MM-DD <Chain> <short id>.md`. Headers are written in the note language (`noteFormat`, as the folder names of ADR 0015) and read in both languages, as in the Stores note.
 
 **Untrusted text in names and frontmatter.** `chain` and the file name never take free text from a PDF or an AI answer as is: the chain is normalised against the chains the plugin knows and the stores of the Stores note; anything else is cut to a safe set (letters, digits, space, `.` and `-`, at most 30 characters; no `/`, `\`, `..`, `:`, `#`, `[`, `]`, `|`). The `short id` is the first 6 hex characters of the `dedup` hash; if the file name exists for another receipt, it grows to 8 characters, then gets a counter. Frontmatter is written through Obsidian's `processFrontMatter` (serialised, never by string concatenation), so YAML special characters cannot break it.
 
@@ -92,7 +94,7 @@ Body: a title line, then one section `## Lines` / `## Positionen` with a table, 
 - A line carries the discount that belongs to it (Lidl's per-item discount, Kaufland's `Mengenrabatt`). A discount that the bon sums per VAT class (REWE's `Mitarbeiterrabatt`) belongs to no line; it is kept as its own row with an empty item, counts in the sum check through its `Total` because it stands before the total, and never counts for a price. Payments, Bonus credit included, are no rows.
 - **`Kind` is not derived from the bon's structure alone.** Some chains print an offer price like a normal line price with no discount line of its own, so a line without a discount is not known to be regular. The plugin proposes `offer` when the line has a discount of its own, or when an offer row of the same chain is in the vault and matches the line (ADR 0012 matching rules, on names, not on keys, with From and Until holding the purchase date; no network). **This check has limits that are stated, not hidden:** REWE and EDEKA are not built chains (`src/chains/index.ts`), so for the first receipts there are no offer notes at all, and an older receipt has no offer note of its week if old weeks are not kept in the vault (PR 7 checks whether they are; it is not assumed). So the safeguard is the user: `Kind` stays empty until the user confirms it as `regular` in the review (one action for a selection of lines). Only a line the user confirmed is `regular`. The review says that the plugin cannot tell an offer price from a regular one here. A plausibility check against earlier prices is later, to be specified with real receipts.
 - Matching a printed name to an item key is a proposal: the earlier choices of the user (the same printed name at the same chain in an earlier receipt note) come first, then `ingredientKey` and the matching rules of ADR 0012. Nothing is stored apart from the notes: the mapping is read back from them, so there is no second place to keep true. To avoid reading every earlier note at every review, the mapping (printed name and chain to item key and `Pack`) is built once into an in-memory index keyed by file modification time, the same cache the history uses; only changed notes are re-read. An unmatched line stays valid; it counts in totals and in the category "other".
-- The original PDF or photo is kept **only if the user chooses**: a box in the review ("Keep the original with this receipt"), whose preset is a setting that is off by default. Unlike the card dialog, the bytes are held **in memory until the user confirms** and are written only on "Save" (into the optional attachments folder of ADR 0015, `Better Cooking/Privat/Anhänge/` (`Private/Attachments/` for English), created with the first original that is kept, written with `createBinary` under a free name, linked from `original`). If the review is closed, the app is closed or it crashes before that, no file exists, so no orphaned file with card digits and TSE data is left in a synced vault. This **amends ADR 0012 for receipts** (see Consequences for every place): the statements that photos are not stored by the plugin no longer hold for receipts the user chose to keep. Flyers stay as they are. The user guide and the review say that the original contains everything on the bon (see Privacy).
+- The original PDF or photo is kept **only if the user chooses**: a box in the review ("Keep the original with this receipt"), whose preset is a setting that is off by default. Unlike the card dialog, the bytes are held **in memory until the user confirms** and are written only on "Save" (into the optional attachments folder of ADR 0015, `Anhänge/` (`Attachments/` for English) beside the receipts folder, so `Better Cooking/Privat/Anhänge/` in a new installation, created with the first original that is kept, written with `createBinary` under a free name, linked from `original`). If the review is closed, the app is closed or it crashes before that, no file exists, so no orphaned file with card digits and TSE data is left in a synced vault. This **amends ADR 0012 for receipts** (see Consequences for every place): the statements that photos are not stored by the plugin no longer hold for receipts the user chose to keep. Flyers stay as they are. The user guide and the review say that the original contains everything on the bon (see Privacy).
 
 ### Input routes
 
@@ -114,13 +116,13 @@ Two routes, in this order. Each route ends in the same review screen and the sam
 **Getting a scan into the vault (documented in the user guide, not built):**
 
 - **iPhone:** the Files app ("Scan Documents", with the vault's folder as the place to save) or Notes ("Scan Documents", then save to Files). Both scan automatically.
-- **Android:** Google Drive's scan, saved into the vault folder. That works only if the vault is in device storage; a vault in app storage is closed to other apps, and the user picks the file in the plugin's picker instead.
+- **Android:** Google Drive's (or Files by Google's) scanner, saved into the vault folder **(unverified: only search hits and a report, no vendor page read for this ADR)**. Saving into the vault works only if the vault is in device storage (verified in the Obsidian help); a vault in app storage is closed to other apps, and the user picks the file in the plugin's picker instead.
 - **Obsidian 1.16 mobile** (early access for Catalyst users today; public later): the attachment menu scans pages as a PDF or as images into the vault. Whether the plugin can start it, or only point the user to it, is not verified and is not relied on.
 - The plugin's picker works on every Obsidian version the plugin supports (minimum 1.11.4). Whether a file picker opened from a modal works in the new separate document of Obsidian 1.16 (`el.doc`, `el.win`) is to be tested on both systems.
 
 **Not done:** manual entry of a receipt, a scanner or camera of our own, on-device OCR in the bundle, logins to retailer accounts, private app APIs, a built-in dependency on a third-party downloader (the Kassensturz route for Lidl would need its own addendum), any server of ours.
 
-**Later options:** an import of the Art. 15 and Art. 20 exports (REWE Bonus HTML): the rows are day-level observations, never receipts, so they would live apart from receipt notes and feed only the history and price view, marked as such; the exact format needs a real export. A TSE data block read as **text** may serve the dedup key; reading the QR image waits for a reason to add a decoder.
+**Later options:** an import of the Art. 15 and Art. 20 exports (REWE Bonus HTML): the rows are day-level observations, never receipts, so they would live apart from receipt notes and feed only the history and price view, marked as such; the exact format needs a real export. TSE data is not used for the dedup key, not even as a hash (see Privacy); reading the QR image of a receipt is not planned.
 
 ### Review screen and sum check
 
@@ -161,9 +163,9 @@ Because the frontmatter and the table are plain, a user who prefers Dataview or 
 
 - **Everything stays in the vault.** Receipt notes and kept originals are personal data like the shopping list, synced like any note; the developers never see them. A vault in a public repository or a shared folder exposes them; the docs say so, as for the cards note.
 - **Never** in `data.json`, logs, tests or this repository. Only the folder and the keep-original preset are in `data.json`. No receipt text goes to the console. Fixtures are written by hand with invented products and no real chain's data beyond the layout.
-- **Folder and honesty.** The receipts lie in `Privat/` (`Private/`), which is a naming convention to help the user exclude the folder from a sync, a share or a publication; **the plugin does not encrypt** (ADR 0015).
+- **Folder and honesty.** The receipts lie in `Privat/` (`Private/`; in an existing vault beside the shopping list, until the user runs the move command of ADR 0015, so the user has two places to exclude until then: this folder and the cards note), which is a naming convention to help the user exclude the folder from a sync, a share or a publication; **the plugin does not encrypt** (ADR 0015).
 - **What the note stores:** items, prices, date, chain, payment kind. **What it does not store, ever:** payment card digits, the loyalty card number, TSE data (signature, serial number, transaction counter), cashier and till identity, the store's address and phone. The parser drops them; the AI prompt asks for lines only. These stay in the original if the user keeps it, and in the picture sent to the AI route, which the review says before the click.
-- **Dedup** uses a hash of chain, date, time, total and line count (and, where the TSE data is present as text, of its transaction number and TSE identity); only the hash is stored, never the TSE data itself.
+- **Dedup** uses a hash of chain, date, time, total and line count and **nothing else: no TSE data and no card or customer number go into it**, not even as a hash, because a stored hash of a small counter and a serial number that someone else knows could be tried out. Every input of the hash is already in the frontmatter in plain text, so the hash tells nothing new. It is not salted and not secret; it is a duplicate check, nothing more. The price: two different purchases at one chain with the same minute, total and line count look like duplicates; the review names it and the user may still save.
 - **Network.** Route 1 makes no request. Route 2 sends the picture to the user's own AI provider only on the click on "Read with my AI" (also for a screenshot of a loyalty app's receipt); the README gets its own entry in "Network use, accounts and privacy" (sent: the receipt picture, including whatever the bon prints; the provider's terms apply) in the PR that ships it.
 - Loyalty numbers may be kept in the cards note (ADR 0012); they are not copied into receipt notes.
 
@@ -182,7 +184,8 @@ Because the frontmatter and the table are plain, a user who prefers Dataview or 
 - The PDF route needs no network and no account, and is checked against the total. Parsers depend on layouts that the chains change; each has fixtures and a visible "cannot read" fallback to the AI route (an image of the receipt).
 - Chains without a digital bon (Aldi), with an image only (Lidl app), or with an unknown format (dm, Netto, Rossmann, Globus) depend on route 2 until samples exist. Route 2 costs the user's AI quota and is only as good as the model; the review and the sum check are the safeguard, and its text-only `src/ai.ts` needs image blocks.
 - Writing one note per purchase gives thousands of small notes over years; this is accepted for sync safety and Dataview use. The history reads frontmatter through the metadata cache to stay fast.
-- Receipts are stored as ADR 0015 lays out (parent folder, `Privat/`, year folders, optional attachments folder), so the ADR 0014 setting "Receipts folder" has a new default and no other. Nothing about a receipt is typed by hand any more.
+- Receipts are stored as ADR 0015 lays out (parent folder, `Privat/`, year folders, optional attachments folder), so the ADR 0014 setting "Receipts folder" has a new default and no other for a new installation; for an existing one the place beside the shopping list is proposed (owner question). No receipt is typed in as a whole: the review still lets the user correct a cell and fill in `Pack`.
+- **The limit that follows from the owner decisions, said plainly:** a user without a vision AI of their own cannot capture a receipt that exists only as a photo, a screenshot or an image-only PDF (a Lidl Plus or Aldi receipt, a loyalty app's receipt). There is no manual entry and no built-in OCR. Such a user can import text PDFs only (chains that send an e-receipt). The user guide and the import dialog say so before anything is read.
 - Amends ADR 0012 in these places: "The photos are sent to the AI and not stored by the plugin" (stage 2, ~line 104) and "Receipt and flyer photos are not stored by the plugin" (~line 133) no longer hold for receipts the user chose to keep (flyers unchanged); stage 2 of ADR 0012 is limited to "chains that cannot be fetched" (~line 152) and the consequences at ~138 and ~139 (regular prices from receipts), which these routes replace for receipts of **all** chains, not only those that cannot be fetched. No new runtime dependency in the first versions. If the law of Bundestag printed paper 21/8867 passes, a standardized format may appear from 2028; this ADR neither depends on it nor blocks it.
 - Docs to update when accepted: ADR 0012 itself (an amendment note at ~104, ~133, ~138, ~139 and ~152, in the style of its other amendments) and its status line in `docs/adr/README.md` (stays "Accepted, amended", with this ADR named), `architecture.md`, README (network entry for route 2, the receipts folder and the sentence that `Privat/` does not encrypt), SECURITY.md (untrusted images and receipt text), the user guide, CHANGELOG.
 
@@ -190,21 +193,21 @@ Because the frontmatter and the table are plain, a user who prefers Dataview or 
 
 Each with its own issue and branch, small, each passing `pnpm check`:
 
-1. This ADR (docs only).
+1. This ADR (docs only; ADR 0015 first).
 2. Receipt note format and reader/writer (`src/receiptNote.ts`, pure, tests, the folder setting).
 3. Parser framework, the sum check and the REWE and Penny layout with fixtures.
-4. Import flow for a picked PDF: file picker, review screen, writing the note, the optional original (held in memory until Save). No price book feed yet.
+4. Import flow for a picked PDF: the command and the button "Import a receipt" with the file picker (file from the vault first, then from the device), review screen, writing the note, the optional original (held in memory until Save). No price book feed yet. From here the flow can be reached by users and by the end-to-end run.
 5. History view, first version (month, chain, aisle).
 6. Kaufland parser, then EDEKA parser (two PRs, each with fixtures and a sample the owner checked).
 7. Price book feed, on its own because it is the riskiest part. First, in its own PR (7a), the structured Source (`receipt [[note]]`) in reader, writer and the Stores page, with the failing test; then the feed (7b): the store mapping through the Stops table, the kind confirmation, `Pack` as a suggestion, the replacement key with `Pack`, tests that hand rows (including `Kassenbon` ones) are never changed.
-8. The import entry points: the command and the button "Import a receipt" (file from the vault or the device), the user guide text on the phone scanners and Obsidian's scanner, and the check of the picker in the separate document of Obsidian 1.16.
+8. The user guide text on the phone scanners and Obsidian's scanner, the statement of the limit above, and the check of the picker in the separate document of Obsidian 1.16 (the picker itself is in 4).
 9. Route 2: image content blocks in `src/ai.ts`, strips, the JSON answer, the review, the README entry; image-only PDF after a mobile test.
 10. Item price over time in the history view.
 11. Later, each decided on its own: CSV where a sample exists, the Art. 15 and Art. 20 exports, TSE text for dedup, a Lidl route.
 
 ### Open points for the owner
 
-Decided and so no longer open: the input routes (file or scan, no manual entry, no built-in OCR), the folder and its year folders (ADR 0015).
+Decided and so no longer open: the input routes (file or scan, no manual entry, no built-in OCR), the folder and its year folders for new installations (ADR 0015), that originals are optional, and that the vision AI route exists.
 
 Remaining:
 
@@ -212,13 +215,15 @@ Remaining:
 - Whether "keep the original" is off by default (proposed) and whether a receipt may be saved with a sum difference (proposed: yes, marked).
 - Whether the price book box is on by default (proposed: yes, but only for lines the user confirmed as regular and gave a pack size) and whether offer lines should ever become offer rows.
 - Whether the history stays in the plugin page (proposed) or only as notes for Dataview.
-- Whether the vision AI route may send a screenshot or photo to the user's own provider on the click (as ADR 0012 stage 2 already says for photos), and what the review says before the click (proposed: that the picture contains everything printed on the receipt).
+- What the review says before the click on "Read with my AI" (proposed: that the picture contains everything printed on the receipt). That the route exists is decided (owner decision 6).
+- **Where the receipts of an existing vault go** (Engineer choice, also in ADR 0015): `Privat/Kassenbons` next to the shopping list (proposed), or `Better Cooking/Privat/Kassenbons` for everyone.
 - A sample of a real REWE CSV, a dm and a Lidl receipt (kept out of the repository) before those parsers.
 - Test of `loadPdfJs` on Obsidian mobile before the PDF route ships there.
 
 ### Choices by the Engineer (pending the owner's confirmation)
 
 - The two import entry points (vault file first, then device file) and no attempt to start Obsidian's own scanner from the plugin.
-- Original files in `Privat/Anhänge/` (`Private/Attachments/`) instead of Obsidian's attachment setting, because ADR 0015 names this folder; card photos keep the attachment setting (ADR 0015).
+- That receipt originals always go to the attachments folder of ADR 0015 (the folder itself is the owner's decision there) and not to Obsidian's attachment setting; card photos keep the setting (ADR 0015).
+- The dedup hash without TSE data (Privacy), and the receipts folder of an existing vault (open point above).
 - Folder names follow the note language, as in ADR 0015.
 - The sum check, the price book feed and the limits above stay as proposed on 04.12.2026.
