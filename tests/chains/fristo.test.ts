@@ -114,6 +114,7 @@ describe("the texts of a box", () => {
   it("reads prices strictly", () => {
     expect(euroText("5,49 €")).toBe(5.49);
     expect(euroText("1.234,50 €")).toBe(1234.5);
+    expect(euroText("5.49 €")).toBeUndefined();
     for (const bad of ["5,49", "ab 5,49 €", "5,49 € 6,49 €", "5 €", "5,4 €", "-5,49 €", ""])
       expect(euroText(bad)).toBeUndefined();
   });

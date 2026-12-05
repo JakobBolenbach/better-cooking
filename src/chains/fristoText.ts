@@ -18,8 +18,8 @@ import {
 const AMOUNT = String.raw`(\d{1,3}(?:\.\d{3})*|\d{1,4}),(\d{2})`;
 const number = (whole: string, cents: string): number => Number(`${whole.replace(/\./g, "")}.${cents}`);
 
-/** "5,49 €" as euros; undefined for anything else (a price range, a word, no euro sign). The plausibility check is the caller's. */
-export const euroText = (value: string): number | undefined => euroAmount(value, true);
+/** "5,49 €" as euros; undefined for anything else (a price range, a word, no euro sign, a dot as decimal point: Fristo writes commas, never guessed). The plausibility check is the caller's. */
+export const euroText = (value: string): number | undefined => euroAmount(value, true, false);
 
 export interface BoxText {
   sizeText?: string;

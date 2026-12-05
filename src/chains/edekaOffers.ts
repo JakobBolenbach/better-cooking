@@ -17,7 +17,6 @@ import {
   euroAmount,
   germanDay,
   isNonFoodBlock,
-  isoDay,
   MAX_SIZE_TEXT,
   MAX_TITLE,
   plausiblePrice,
@@ -119,8 +118,8 @@ export function validity(html: string): { from: string; until: string } | undefi
     /Gültig vom\s*(?:<strong\b[^>]*>)?\s*(\d{1,2}\.\d{1,2}\.\d{4})\s*(?:<\/strong>)?\s*bis zum\s*(?:<strong\b[^>]*>)?\s*(\d{1,2}\.\d{1,2}\.\d{4})/.exec(
       html,
     );
-  const from = isoDay(germanDay(m?.[1]));
-  const until = isoDay(germanDay(m?.[2]));
+  const from = germanDay(m?.[1]);
+  const until = germanDay(m?.[2]);
   return from && until && from <= until && until <= addDays(from, 14) ? { from, until } : undefined;
 }
 

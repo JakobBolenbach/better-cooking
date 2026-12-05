@@ -35,12 +35,13 @@ export function parseMarketSearch(html: string): { markets: Market[]; skipped: n
   const understood = /Anzahl der Suchergebnisse:\s*\d+/.test(html) || html.includes('id="search-results-markets-list"');
   if (!understood) return null;
   const out: Market[] = [];
-  const ids = new Set<string>();
+  const seen = new Set<string>();
   let skipped = 0;
   for (const part of html.split('<li id="results-').slice(1, MAX_RESULTS + 1)) {
     const box = part.slice(0, MAX_BOX);
     const id = /href="\/maerkte\/(\d{4,8})\/"/.exec(box)?.[1];
-    if (id && ids.has(id)) continue;
+    if (id && seen.has(id)) continue;
+    if (id) seen.add(id);
     if (!id || !MARKET_ID.test(id) || !box.includes(`href="/maerkte/${id}/angebote`)) {
       skipped++;
       continue;
@@ -50,7 +51,6 @@ export function parseMarketSearch(html: string): { markets: Market[]; skipped: n
     const name = nameOf(box) || "EDEKA";
     const marker = /<map-marker\b[^>]*\blat="([^"]{1,20})"[^>]*\blng="([^"]{1,20})"/.exec(box);
     const coords = marker ? marketCoords(marker[1], marker[2]) : undefined;
-    ids.add(id);
     out.push({
       chain: "edeka",
       id,

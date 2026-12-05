@@ -34,6 +34,7 @@ describe("EDEKA market search page", () => {
   it('counts the markets it leaves out, so the user can tell "not found" from "found, but not usable"', () => {
     expect(parseMarketSearch(searchPage())!.skipped).toBe(2);
     expect(parseMarketSearch(searchPage([MARKETS[0], MARKETS[0]]))!.skipped).toBe(0);
+    expect(parseMarketSearch(searchPage([MARKETS[3], MARKETS[3]]))!.skipped).toBe(1);
   });
   it("gives an empty list for a page that says it found nothing, and null for a page it does not know", () => {
     expect(parseMarketSearch(searchPage([]))).toEqual({ markets: [], skipped: 0 });

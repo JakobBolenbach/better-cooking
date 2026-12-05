@@ -116,7 +116,7 @@ const SCALES: Record<string, string> = { "1 kg": "kg", "1 l": "l", "100 g": "100
 const MAX_UNIT_PRICE = 5000;
 
 /**
- * A unit price from "<count> <unit> = <amount>" as the chains write it ("1 kg", 7.92 gives "7,92 EUR/kg"). Only the scales 1 kg, 1 l, 100 g and
+ * A unit price from "<count> <unit> = <amount>" as the chains write it ("1 kg", 4.37 gives "4,37 EUR/kg"). Only the scales 1 kg, 1 l, 100 g and
  * 100 ml are kept (pieces, metres and washes are not); undefined for another scale or an implausible amount. A unit price only cross-checks the
  * pack, so a guess would do harm.
  */
@@ -135,12 +135,12 @@ const COMMA_AMOUNT = /^(\d{1,3}(?:\.\d{3})*|\d{1,4}),(\d{2})$/;
 const DOT_AMOUNT = /^(\d{1,4})\.(\d{2})$/;
 
 /**
- * A euro amount of one price text: "5,49", "1.234,50" (German) or "0.69" (a dot as decimal point), with two decimals and, when `requireSign`, a
+ * A euro amount of one price text: "5,49", "1.234,50" (German) or, unless `allowDot` is false, "0.69" (a dot as decimal point), with two decimals and, when `requireSign`, a
  * trailing "€"; undefined for anything else (a range, a word, one decimal). The plausibility check (`plausiblePrice`) is the caller's.
  */
-export function euroAmount(value: string | undefined, requireSign = false): number | undefined {
+export function euroAmount(value: string | undefined, requireSign = false, allowDot = true): number | undefined {
   const m = /^\s*(\S+?)\s*(€?)\s*$/.exec(value ?? "");
   if (!m || (requireSign && !m[2])) return undefined;
-  const a = COMMA_AMOUNT.exec(m[1]) ?? DOT_AMOUNT.exec(m[1]);
+  const a = COMMA_AMOUNT.exec(m[1]) ?? (allowDot ? DOT_AMOUNT.exec(m[1]) : null);
   return a ? Number(`${a[1].replace(/\./g, "")}.${a[2]}`) : undefined;
 }

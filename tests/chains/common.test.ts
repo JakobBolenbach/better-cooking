@@ -159,7 +159,7 @@ describe("shared price and day text", () => {
     expect(germanDay("2026-11-30")).toBeUndefined();
   });
   it("keeps only the scales 1 kg, 1 l, 100 g and 100 ml", () => {
-    expect(scaledUnitPrice("1", "KG", 7.92)).toBe("7,92 EUR/kg");
+    expect(scaledUnitPrice("1", "KG", 4.37)).toBe("4,37 EUR/kg");
     expect(scaledUnitPrice("100", "ml", 1.5)).toBe("1,50 EUR/100 ml");
     expect(scaledUnitPrice("1", "m", 1)).toBeUndefined();
     expect(scaledUnitPrice("1", "kg", 6000)).toBeUndefined();

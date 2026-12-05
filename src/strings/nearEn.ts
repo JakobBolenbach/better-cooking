@@ -121,8 +121,10 @@ export const nearEn: Record<keyof typeof nearDe, string> = {
   edekaChooseLabel: "Choose {name}",
   edekaAdded: "✓",
   edekaAddedLabel: "{name}, added",
-  edekaSkipped: "Not listed: {n} results without an offer page.",
-  edekaNoneSkipped: "EDEKA names {n} results here, but none with an offer page. Try another postcode.",
+  edekaSkippedOne: "Not listed: 1 result without an offer page.",
+  edekaSkippedMany: "Not listed: {n} results without an offer page.",
+  edekaNoneSkippedOne: "EDEKA names 1 result here, but none with an offer page. Try another postcode.",
+  edekaNoneSkippedMany: "EDEKA names {n} results here, but none with an offer page. Try another postcode.",
   edekaNone: "EDEKA names no market with an offer page here. Check the spelling or try another postcode.",
   edekaDone: "{name} added.",
 };

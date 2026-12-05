@@ -32,7 +32,7 @@ export function searchTerm(typed: string): string {
 export const searchPath = (term: string): string => `/maerkte/suche/?suchbegriff=${encodeURIComponent(term)}`;
 
 /**
- * The unit price of a line such as "Grundpreis: 1kg = € 7,92" or "1 L = 2,50": "7,92 EUR/kg". A range ("2,50 - 3,00") and several prices
+ * The unit price of a line such as "Basispreis: 1kg = € 3,47" or "1 L = 2,50": "3,47 EUR/kg". A range ("2,50 - 3,00") and several prices
  * ("1 kg = 3,00 / 1 L = 2,00") give undefined, as do other scales (`scaledUnitPrice`).
  */
 export function baseUnitPrice(line: string): string | undefined {
@@ -42,7 +42,7 @@ export function baseUnitPrice(line: string): string | undefined {
   return scaledUnitPrice(m[1], m[2], Number(m[3].replace(",", ".")));
 }
 
-/** A pack text of at most `max` characters: a longer one keeps its end at a word boundary, because the pack stands last ("versch. Sorten, 4 x 20 g"). */
+/** A pack text of at most `max` characters: a longer one keeps its end at a word boundary, because the pack stands last ("gemischt, 3 x 25 g"). */
 export function packText(value: string | undefined, max: number): string {
   const t = text(value, 400);
   if (t.length <= max) return t;

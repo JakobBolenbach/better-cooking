@@ -27,8 +27,10 @@ describe("EDEKA view", () => {
       expect(edekaSays(s)).toBeTruthy();
   });
   it("names the left out results: beside a list, or instead of one", () => {
-    expect(edekaSays("found", 2)).toBe("edekaSkipped");
-    expect(edekaSays("none", 2)).toBe("edekaNoneSkipped");
+    expect(edekaSays("found", 2)).toBe("edekaSkippedMany");
+    expect(edekaSays("found", 1)).toBe("edekaSkippedOne");
+    expect(edekaSays("none", 2)).toBe("edekaNoneSkippedMany");
+    expect(edekaSays("none", 1)).toBe("edekaNoneSkippedOne");
     expect(edekaSays("none", 0)).toBe("edekaNone");
   });
   it("adds the market with the chain, the id, the label and the position as a stop of the note", () => {

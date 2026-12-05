@@ -30,8 +30,8 @@ const SAYS: Partial<Record<SearchStatus, Key>> = {
  * tell "not found" from "found, but not usable". `{n}` is the number left out. undefined when there is nothing to say.
  */
 export function edekaSays(status: SearchStatus, skipped = 0): Key | undefined {
-  if (status === "none" && skipped > 0) return "edekaNoneSkipped";
-  if (status === "found") return skipped > 0 ? "edekaSkipped" : undefined;
+  if (status === "none" && skipped > 0) return skipped === 1 ? "edekaNoneSkippedOne" : "edekaNoneSkippedMany";
+  if (status === "found") return skipped > 0 ? (skipped === 1 ? "edekaSkippedOne" : "edekaSkippedMany") : undefined;
   return SAYS[status];
 }
 

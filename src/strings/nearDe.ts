@@ -121,8 +121,10 @@ export const nearDe = {
   edekaChooseLabel: "{name} wählen",
   edekaAdded: "✓",
   edekaAddedLabel: "{name}, eingetragen",
-  edekaSkipped: "Nicht aufgeführt: {n} Treffer ohne Angebotsseite.",
-  edekaNoneSkipped: "EDEKA nennt hier {n} Treffer, aber keinen mit Angebotsseite. Versuche eine andere PLZ.",
+  edekaSkippedOne: "Nicht aufgeführt: 1 Treffer ohne Angebotsseite.",
+  edekaSkippedMany: "Nicht aufgeführt: {n} Treffer ohne Angebotsseite.",
+  edekaNoneSkippedOne: "EDEKA nennt hier 1 Treffer, aber keinen mit Angebotsseite. Versuche eine andere PLZ.",
+  edekaNoneSkippedMany: "EDEKA nennt hier {n} Treffer, aber keinen mit Angebotsseite. Versuche eine andere PLZ.",
   edekaNone: "EDEKA nennt hier keinen Markt mit Angebotsseite. Prüfe die Schreibweise oder versuche eine andere PLZ.",
   edekaDone: "{name} eingetragen.",
 } as const;
