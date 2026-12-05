@@ -239,8 +239,16 @@ describe("a weight on the list against a market that sells by the piece (#410)",
     const got = usablePrices({ ...lemons, amount: 550 }, rows, DEFAULT_SHOP_SETTINGS, "2026-12-01").get("a");
     expect(got).toMatchObject({ price: 2.98, pieces: 6, packs: 2, pieceGrams: 100 });
   });
-  it("prices a row per piece", () => {
-    expect(priceNeed(pack("Zitronen", 0.4, "per piece"), lemons, true)).toMatchObject({ price: 0.8, pieces: 2 });
+  it('does not read "je Stück" as one piece: a tray of tomatoes is a pack of unknown content', () => {
+    const tomatoes = { key: ingredientKey("Tomaten"), amount: 500, unit: "g" };
+    expect(priceNeed(pack("Tomaten", 1.99, "je Stück"), tomatoes, true)).toBeNull();
+    expect(priceNeed(pack("Zitronen", 0.4, "per piece"), lemons, true)).toBeNull();
+  });
+  it("does not turn a weight of a spice form into pieces", () => {
+    const spice = { key: ingredientKey("Paprika edelsüß"), amount: 10, unit: "g" };
+    expect(w("Paprika edelsüß")).toBeUndefined();
+    expect(w("Knoblauch granuliert")).toBeUndefined();
+    expect(priceNeed(pack("Paprika edelsüß", 1.5, "3 Stück"), spice, true)).toBeNull();
   });
   it("keeps an item without a piece weight, and a need from a container, unpriced", () => {
     expect(

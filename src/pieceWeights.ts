@@ -48,16 +48,30 @@ const WEIGHTS: [string[], number][] = [
 const CLOVES = new Set(["zehe", "zehen", "clove", "cloves"]);
 const GARLIC = ingredientKey("Knoblauch");
 
+/** Spice and powder forms ("Paprika edelsüß", "Knoblauch granuliert"): a mass of spice, not a piece of the fresh food. */
+const SPICE_FORMS = [
+  "gemahlen",
+  "granuliert",
+  "edelsüß",
+  "gerebelt",
+  "pulver",
+  "flocken",
+  "ground",
+  "powder",
+  "granulated",
+].map((w) => ingredientKey(w));
+const isSpiceForm = (word: string): boolean => SPICE_FORMS.some((f) => word.includes(f));
+
 const words = (key: string): string[] => key.split(" ").filter(Boolean);
 const TABLE = WEIGHTS.flatMap(([names, grams]) => names.map((n) => ({ words: words(ingredientKey(n)), grams })));
 
 /**
  * Grams of one piece of the item (its ingredientKey); undefined when the table has none. An exact match wins; otherwise the entry with
  * the most words that all appear in the key ("festkochende Kartoffeln" is a potato), so "gelbe Zwiebel" is an onion, never the other
- * way round. A processed good (dried, pickled, roasted ...) has no weight.
+ * way round. A processed good (dried, pickled, roasted ...) or a spice form (ground, granulated) has no weight.
  */
 export function pieceWeight(key: string): number | undefined {
-  if (words(key).some(isProcessed)) return undefined;
+  if (words(key).some((w) => isProcessed(w) || isSpiceForm(w))) return undefined;
   const have = new Set(words(key));
   let best: { words: string[]; grams: number } | undefined;
   for (const e of TABLE)
