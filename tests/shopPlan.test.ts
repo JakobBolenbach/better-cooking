@@ -13,12 +13,20 @@ const price = (item: string, store: string, p: number, extra: Partial<PriceRow> 
   price: p,
   ...extra,
 });
-const atMost = (extra: Partial<PlanRequest> = {}): PlanRequest => ({ today: TODAY, mode: "atMost", ...extra });
+// The planner's own defaults are 0 (no hidden cost); these tests are about costs, so they pin the old 2 EUR and 0.30 EUR per km.
+const COSTS = { perStoreCost: 2, perKm: 0.3 };
+const atMost = (extra: Partial<PlanRequest> = {}): PlanRequest => ({
+  today: TODAY,
+  mode: "atMost",
+  ...extra,
+  settings: { ...COSTS, ...extra.settings },
+});
 const chosen = (ids: string[], extra: Partial<PlanRequest> = {}): PlanRequest => ({
   today: TODAY,
   mode: "chosen",
   chosen: ids,
   ...extra,
+  settings: { ...COSTS, ...extra.settings },
 });
 const keys = (r: { best: { missing: { key: string }[] } | null }) => r.best?.missing.map((m) => m.key);
 const ids = (r: { best: { stores: { id: string }[] } | null }) => r.best?.stores.map((s) => s.id);

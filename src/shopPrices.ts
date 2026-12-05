@@ -69,8 +69,8 @@ export interface ShopSettings {
 
 export const DEFAULT_SHOP_SETTINGS: ShopSettings = {
   maxStores: 3,
-  perStoreCost: 2,
-  perKm: 0.3,
+  perStoreCost: 0,
+  perKm: 0,
   brand: "any",
   includeAppOnly: true,
   oldAfterDays: 90,

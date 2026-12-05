@@ -24,6 +24,10 @@ describe("merge3: settings", () => {
   it("a setting changed on both sides: the file wins", () => {
     expect(merge3(s(), s({ folder: "A" }), s({ folder: "B" })).folder).toBe("B");
   });
+  it("the reset of the old costs counts as done from any side", () => {
+    expect(merge3(s(), s({ shopCostsReset: true }), s({ shopCostsReset: false })).shopCostsReset).toBe(true);
+    expect(merge3(s(), s({ shopCostsReset: false }), s({ shopCostsReset: true })).shopCostsReset).toBe(true);
+  });
   it("seen hint counts as seen from any side", () => {
     expect(merge3(s(), s({ cookingTapHintSeen: true }), s()).cookingTapHintSeen).toBe(true);
     expect(merge3(s(), s(), s({ cookingTapHintSeen: true })).cookingTapHintSeen).toBe(true);

@@ -80,7 +80,7 @@ const mount = (
     noKit?: boolean;
   } = {},
 ) => {
-  const settings = { ...DEFAULTS, shopStoreCost: 0 };
+  const settings = { ...DEFAULTS, shopStoreCost: 0, shopKmCost: 0.3 };
   const Page = () =>
     h(ShopPlanPage, {
       shopping: over.shopping ?? LIST,

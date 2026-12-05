@@ -182,7 +182,7 @@ describe("one store with the settings tab", () => {
   it("always shows the cost per km under More, with the default", async () => {
     await mount(fakeStore(), { page: "settings" }, { settingsStart: "shopping" });
     const sel = ".rz-setup-aendern > details.rz-set-weitere #rz-set-shopKmCost";
-    expect((g.root.querySelector(sel) as HTMLInputElement).value).toBe("0.3");
+    expect((g.root.querySelector(sel) as HTMLInputElement).value).toBe("0");
   });
 
   it("shows a stored cost per km under More", async () => {
