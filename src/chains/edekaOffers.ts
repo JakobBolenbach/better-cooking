@@ -1,19 +1,29 @@
 // EDEKA, the offers (ADR 0012 "Amended 05.12.2026: EDEKA offers (owner decision)"): GET /maerkte/<id>/angebote/ is one server-rendered page (Phoenix LiveView,
 // about 120 KB compressed, 2 MB read) with every offer of the market's week. Per offer it holds a card and a `<dialog id="dialog-angebot-<uuid>">` with the
-// full text: the title (`<h3><span>Angebot:</span> Title</h3>`), price labels as plain text ("Festpreis von 0.69€", "Rabattierter Preis von 0.99€ (Insgesamt
-// -34% Rabatt)", "App Preis von 0.59€"), the pack line, "Grundpreis: 1kg = € 7,92" (with an app price "Grundpreis mit App" and "Grundpreis ohne App") and a
+// full text: the title (`<h3><span>Angebot:</span> Title</h3>`), price labels as plain text ("Festpreis von 1.00€", "Rabattierter Preis von 2.00€", "App Preis von
+// 1.50€"), the pack line, "Grundpreis: 1kg = € 9,99" (with an app price "Grundpreis mit App" and "Grundpreis ohne App") and a
 // tracking attribute with JSON (the category). One line says "Gültig vom <strong>30.11.2026</strong> bis zum <strong>05.12.2026</strong>" for all offers, and
 // "Marktadresse" links the market's own page. Reading rules:
 // - The price is the visible label: "Festpreis" and "Rabattierter Preis" are what a customer pays; "App Preis" is `appPrice` (needs the EDEKA app, flagged like Penny's).
-//   An offer with only an app label is an app-only row. The JSON price is not used (18 of 233 offers lack it in the real page, and it does not tell the app price).
+//   An offer with only an app label is an app-only row. The JSON price is not used (some offers of a real page lack it, and it does not tell the app price).
 // - No `earlier` price: the page shows "Niedrigster Gesamtpreis der letzten 30 Tage" and a percentage, which is no "statt" price of the retailer.
 // - Only the page's own validity line gives days; a page without it, with another market's address or without a single readable offer is not understood
 //   (`parseOffersPage` gives null, the run ends `changed`, nothing is written). Non-food categories ("Non-Food", "Drogerie", "Tiernahrung") are dropped.
 // - Facts only: no images, no image addresses, no PAYBACK or coupon texts. Pure; the fetch is the injected `get`. Tests: tests/chains/edekaOffers.test.ts.
 
 import { failedOutcome, implausibleShare } from "../fetchStatus";
-import { asRecord, isNonFoodBlock, isoDay, MAX_SIZE_TEXT, MAX_TITLE, plausiblePrice, text } from "./common";
-import { baseUnitPrice, euroAmount, germanDay, offersPath, ORIGIN, packText, parseMarketId } from "./edekaData";
+import {
+  asRecord,
+  euroAmount,
+  germanDay,
+  isNonFoodBlock,
+  isoDay,
+  MAX_SIZE_TEXT,
+  MAX_TITLE,
+  plausiblePrice,
+  text,
+} from "./common";
+import { baseUnitPrice, offersPath, ORIGIN, packText, parseMarketId } from "./edekaData";
 import { flyerState } from "./globusOffers";
 import { addDays, changed } from "./offerWeek";
 import type { ChainOutcome, FetchedProduct, Get, Market } from "./types";

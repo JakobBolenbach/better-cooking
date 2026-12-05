@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { edeka } from "../../src/chains/edeka";
-import { baseUnitPrice, germanDay, packText } from "../../src/chains/edekaData";
+import { germanDay } from "../../src/chains/common";
+import { baseUnitPrice, packText } from "../../src/chains/edekaData";
 import { fetchEdekaOffers, parseOffersPage, validity } from "../../src/chains/edekaOffers";
 import { FetchFailure, type Market } from "../../src/chains/types";
 import { packAmount } from "../../src/packText";

@@ -1,7 +1,7 @@
 // EDEKA, what the market search and the offer parser share (ADR 0012 "Amended 05.12.2026: EDEKA offers (owner decision)"): the host, the market id as
-// the plugin stores it, the two addresses it asks and the price and unit price texts of the page. Pure, no Obsidian, no network. Tests: tests/chains/edeka.test.ts.
+// the plugin stores it, the two addresses it asks and the price and unit price texts of the page. Pure, no Obsidian, no network. Tests: tests/chains/edekaOffers.test.ts and edekaMarkets.test.ts.
 
-import { text, unitPriceText } from "./common";
+import { scaledUnitPrice, text } from "./common";
 
 export const HOST = "www.edeka.de";
 export const ORIGIN = `https://${HOST}`;
@@ -31,31 +31,15 @@ export function searchTerm(typed: string): string {
 /** The address of the market search for a term (the page the site's own search form leads to). */
 export const searchPath = (term: string): string => `/maerkte/suche/?suchbegriff=${encodeURIComponent(term)}`;
 
-/** "0.69€", "2,49 €": a euro amount as the page writes it; undefined when it is no amount of one or two decimals. */
-export function euroAmount(value: string | undefined): number | undefined {
-  const m = /^\s*(\d{1,4})[.,](\d{2})\s*€?\s*$/.exec(value ?? "");
-  return m ? Number(`${m[1]}.${m[2]}`) : undefined;
-}
-
-const SCALES: Record<string, string> = { "1 kg": "kg", "1 l": "l", "100 g": "100 g", "100 ml": "100 ml" };
-
 /**
- * The unit price of a line such as "Grundpreis: 1kg = € 7,92" or "1 L = 2,50": "7,92 EUR/kg". A range ("2,50 - 3,00"), several prices ("1 kg = 3,00 / 1 L =
- * 2,00") and other scales (washes, pieces) give undefined: a unit price only cross-checks the pack, a guess would do harm.
+ * The unit price of a line such as "Grundpreis: 1kg = € 7,92" or "1 L = 2,50": "7,92 EUR/kg". A range ("2,50 - 3,00") and several prices
+ * ("1 kg = 3,00 / 1 L = 2,00") give undefined, as do other scales (`scaledUnitPrice`).
  */
 export function baseUnitPrice(line: string): string | undefined {
   const t = line.replace(/\s+/g, " ").replace(/€/g, " ").trim();
   const m = /(\d+)\s*(kg|g|l|ml)\s*=\s*(\d{1,4}[.,]\d{2})(?![\d.,])(.*)$/i.exec(t);
   if (!m || /[-/=]/.test(m[4])) return undefined;
-  const scale = SCALES[`${m[1]} ${m[2].toLowerCase()}`];
-  const value = Number(m[3].replace(",", "."));
-  return scale && value > 0 && value <= 5000 ? unitPriceText(value, scale) : undefined;
-}
-
-/** "30.11.2026" as the ISO day "2026-11-30" (the caller checks it with `isoDay`). */
-export function germanDay(value: string | undefined): string | undefined {
-  const m = /^\s*(\d{1,2})\.(\d{1,2})\.(\d{4})\s*$/.exec(value ?? "");
-  return m ? `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}` : undefined;
+  return scaledUnitPrice(m[1], m[2], Number(m[3].replace(",", ".")));
 }
 
 /** A pack text of at most `max` characters: a longer one keeps its end at a word boundary, because the pack stands last ("versch. Sorten, 4 x 20 g"). */
