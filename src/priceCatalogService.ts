@@ -131,15 +131,20 @@ export class PriceCatalogs {
    * A note that is not readable, not ours, or a note per store of the beta is left as it is; the result says so and the caller tells the user (the table has no region column).
    */
   async rememberRegion(chain: ChainSource, entry: RegionEntry): Promise<CatalogWrite> {
-    return this.rememberRegions(chain, [entry]);
+    return this.rememberRegions(chain, [entry], true);
   }
 
-  /** The same for several markets in one write (the stores a radius search found, #402). */
-  async rememberRegions(chain: ChainSource, entries: readonly RegionEntry[]): Promise<CatalogWrite> {
+  /**
+   * The same for several markets in one write (the stores a radius search found, #402). A search never creates a note: it adds to a note that is
+   * there (a chain whose prices were fetched), as an empty note would read as "offers only" on the plan. `create` is for "Find stores".
+   */
+  async rememberRegions(chain: ChainSource, entries: readonly RegionEntry[], create = false): Promise<CatalogWrite> {
+    if (!create && !findFile(this.vault, this.pathOf(chain))) return "written"; // nothing to add to: no note, no folder is made
     let damaged = false;
     const done = await this.update(
       chain,
       (before) => {
+        if (!create && !before.trim()) return undefined;
         const read = before.trim() ? parseCatalog(before) : undefined;
         if (read && !read.ok) {
           damaged = true;

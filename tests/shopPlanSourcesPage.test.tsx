@@ -162,7 +162,7 @@ describe("the summary of what was searched", () => {
       regionUnknown: true,
     } as const;
     expect(chainWhat({ ...base, noNote: true }, true, true)).toBe(
-      "no prices note yet, “Fetch the Lidl flyer” fetches the prices, region unknown, so the national flyer is used (run “Search stores nearby” again)",
+      "no prices note yet, “Fetch the Lidl flyer” fetches the prices, region unknown, so the national flyer is used (after the first fetch, run “Search stores nearby” again)",
     );
     expect(chainWhat({ ...base, regionUnknown: undefined, noNote: true }, true, true)).not.toContain("region unknown");
   });

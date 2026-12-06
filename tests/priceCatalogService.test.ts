@@ -216,8 +216,27 @@ describe("remembering the region of a market (Find stores)", () => {
       { id: "DE90001", region: "905" },
     ]);
   });
-  it("writes the regions of several markets in one write", async () => {
+  it("does not create the note of a chain that was never fetched when it remembers the regions of a search (#402)", async () => {
     const r = make();
+    const done = await r.catalogs.rememberRegions(lidl, [{ id: "DE90001", region: "901" }]);
+    expect(done).toBe("written");
+    expect(r.texts.has("Prices/Lidl.md")).toBe(false);
+  });
+  it("writes the regions of a search into the note that is there, and keeps its rows", async () => {
+    const r = make({ "Prices/Aldi Nord.md": formatCatalog(CAT, "Aldi Nord", "en") });
+    await r.catalogs.rememberRegions(ALDI, [{ id: "X1", region: "1" }]);
+    const p = parseCatalog(r.texts.get("Prices/Aldi Nord.md") ?? "");
+    expect(p.ok && p.catalog.regular).toHaveLength(1);
+    expect(regionsOf(r.texts.get("Prices/Aldi Nord.md"))).toEqual([{ id: "X1", region: "1" }]);
+  });
+  it("writes the regions of several markets in one write", async () => {
+    const r = make({
+      "Prices/Lidl.md": formatCatalog(
+        { header: { chain: "lidl", format: "chain", sources: [], misses: [] }, offers: [], regular: [] },
+        "Lidl",
+        "en",
+      ),
+    });
     await r.catalogs.rememberRegions(lidl, [
       { id: "DE90001", region: "901" },
       { id: "DE90002", region: "902" },
