@@ -103,6 +103,36 @@ describe("a substitute in a store the selected variant does not use", () => {
   });
 });
 
+describe("a substitute is no known price (ADR 0016, A2)", () => {
+  it("does not count a store that has only a substitute for an item in 'Prices known for n of m items'", async () => {
+    mount({ globus: note("globus", "Globus", 1.5) });
+    await act(() => {
+      buttons()[1].click();
+    });
+    // Globus is in the plan and buys the Magerquark by substitute: that is covered, but the price is a guess, so no price is known for it
+    expect(g.root.textContent).toContain("Buy at GlobusPrices known for 0 of 2 items");
+    expect(g.root.textContent?.match(/Prices known for/g)).toHaveLength(2);
+  });
+});
+
+describe("the parts of the total add up, with an estimate bought or only counted", () => {
+  const parts = () => q(".rz-sp-gesamt .rz-leise")?.textContent ?? "";
+  it("1 store: the substitute is counted, not bought, so it is its own term; 2 stores: it is bought and inside the bought items; the estimate is named in both", async () => {
+    mount({ globus: note("globus", "Globus", 1.5) });
+    expect(q(".rz-sp-gesamt-summe")?.textContent).toBe("Total €4.50");
+    // 3,00 bought + 1,50 not bought = 4,50; "of which estimated 1,50" is a part of the total, not a third term
+    expect(parts()).toBe("bought items €3.00 · not bought €1.50");
+    expect(q("[data-stand-in]")?.textContent).toBe("of which estimated €1.50");
+    await act(() => {
+      buttons()[1].click();
+    });
+    // 4,50 bought, nothing left over: the same estimate is inside the bought items and named under the total
+    expect(q(".rz-sp-gesamt-summe")?.textContent).toBe("Total €4.50");
+    expect(parts()).toBe("bought items €4.50");
+    expect(q("[data-stand-in]")?.textContent).toBe("of which estimated €1.50");
+  });
+});
+
 describe("a substitute that the plan itself buys", () => {
   it("offers the store that only has the substitute as the 2-store variant ('covers 1 more'); at the same number the 1-store plan stays selected", () => {
     mount({ globus: note("globus", "Globus", 1.5) });

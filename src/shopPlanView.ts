@@ -8,7 +8,7 @@ import { parseAmount } from "./shopAmount";
 import type { PlanLine, PlanPart, PlanStore, ShopResult } from "./shopPlan";
 import { cents } from "./money";
 import { estimatedIn, standIns, variantChoices, type VariantView } from "./shopVariants";
-import { priceUsable, resolveSettings, type ShopSettings } from "./shopPrices";
+import { isSubstitutePrice, priceUsable, resolveSettings, type ShopSettings } from "./shopPrices";
 import { referencePrices, type ReferenceView } from "./shopPlanReference";
 export { lacking, nothingPriced, onlyReference, planEmpty, type PlanEmpty } from "./shopPlanEmpty";
 import { routeView, type Leg, type RouteView } from "./shopPlanRoute";
@@ -119,12 +119,10 @@ export interface PlanView {
   total: number;
   /** The number the page shows as the total: with variant buttons the number of the pressed button (the one that orders the variants and "spart" is made of), else `total` plus the estimate. */
   shown: number;
-  /** The part of `shown` that is an estimate ("davon geschätzt"): a reference price, or a substitute product's price whether the plan buys the item or only counts it; never a real price. The buttons name it per variant; the page names it under the total only without buttons. */
+  /** The part of `shown` that is an estimate ("davon geschätzt"): a reference price, or a substitute product's price whether the plan buys the item or only counts it; never a real price. The total names it, and the button of each variant names its own. */
   estimated: number;
-  /** What `shown` holds for the items the plan does not buy (ranking minus total): the amount of "darin n Artikel, die dieser Plan nicht kauft", so the parts of the total add up. */
-  countedSum: number;
-  /** How many items the plan does not buy that `shown` still counts (a real price of another store only beside variant buttons, an estimate always): "darin n Artikel, die dieser Plan nicht kauft". */
-  missingCounted: number;
+  /** The part of `shown` that is a real price of a store outside this plan ("davon nicht in diesem Plan"): only beside variant buttons (without them such an item stays out of `shown`), else 0. */
+  elsewhere: number;
   /** How many items the plan does not buy that `shown` leaves out, listed or not (a real price of another store without buttons, or no price at all). */
   missingLeftOut: number;
   travelCost: number;
@@ -274,7 +272,11 @@ const storesWith = (input: PlanInput, test: (f: PlanInput["fetched"][string]) =>
 /** For how many items a store has a usable price today (only when some store has a fetched-prices note). */
 function known(id: string, input: PlanInput, prices: Prices): { known?: StoreView["known"] } {
   if (Object.keys(input.fetched).length === 0) return {};
-  const n = input.items.filter((it) => prices(it).has(id)).length;
+  // A substitute product is an estimate (ADR 0016, A2): it never counts as a price that is known.
+  const n = input.items.filter((it) => {
+    const p = prices(it).get(id);
+    return p !== undefined && !isSubstitutePrice(p);
+  }).length;
   return { known: { known: n, of: input.items.length } };
 }
 
@@ -331,11 +333,10 @@ export function planView(result: ShopResult, input: PlanInput, req: ViewRequest)
     ...(sources ? { sources } : {}),
     priceSum: plan.priceSum,
     total: plan.total,
-    // Beside variant buttons the number of the pressed button; without them there is nothing to compare, and a real price of a store the plan does not use stays out.
-    shown: variants.length > 0 ? plan.ranking : cents(plan.total + standIn.estimated),
-    estimated: estimatedIn(plan),
-    countedSum: cents(plan.ranking - plan.total),
-    missingCounted: counted,
+    // Beside variant buttons the number of the pressed button; without them there is nothing to compare, and a price of a store the plan does not use stays out, a converted one too (it is not in "davon geschätzt" either).
+    shown: variants.length > 0 ? plan.ranking : cents(plan.total + standIn.estimated - standIn.convertedElsewhere),
+    estimated: cents(estimatedIn(plan) - (variants.length > 0 ? 0 : standIn.convertedElsewhere)),
+    elsewhere: variants.length > 0 ? standIn.elsewhere : 0,
     missingLeftOut: missing.length + refLines.length - counted,
     travelCost: plan.travelCost,
     storeCost: plan.storeCost,

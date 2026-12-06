@@ -21,7 +21,7 @@ export interface PlanVariant {
   total: number;
   /** The part of `total` that is a real price of a store outside this plan (the cheapest any store has for an item the plan cannot buy), "davon nicht in diesem Plan"; absent when nothing. */
   elsewhere?: number;
-  /** The part of `total` that is an estimate (a reference price or a substitute product's price, whether the plan buys the item or only counts it), "davon geschätzt"; absent when nothing. Never a real price. */
+  /** The part of `total` that is an estimate (a reference price, a substitute product's price or a price from a piece weight, a density or a conversion, whether the plan buys the item or only counts it), "davon geschätzt"; absent when nothing. Never a real price. */
   estimated?: number;
   /** What it saves against the variant shown before it (positive only; only when both miss the same number of items; the difference of the two numbers). */
   saving?: number;
@@ -47,27 +47,34 @@ export const planBetter = (a: ShopPlan, b: ShopPlan | null): boolean =>
 const worthShowing = (a: ShopPlan, b: ShopPlan | null): boolean =>
   !b || unbought(a) < unbought(b) || (unbought(a) === unbought(b) && a.ranking < b.ranking - EPS);
 
-/** The two parts of `ranking - total`, in cents: the missing items counted at a real price of another store, and those counted at an estimate. */
-export function standIns(p: ShopPlan): { elsewhere: number; estimated: number } {
-  const elsewhere = cents(p.missing.reduce((t, m) => t + (m.price ?? 0), 0));
-  return { elsewhere, estimated: Math.max(0, cents(p.ranking - p.total - elsewhere)) };
+/** The two parts of `ranking - total`, in cents: the missing items counted at a real price of another store, and those counted at an estimate (a reference or substitute price, or another store's price that rests on a conversion). `convertedElsewhere` is the part of `estimated` that is the latter, a price of a store outside the plan; a page without variant buttons leaves it out like any real price of another store. */
+export function standIns(p: ShopPlan): { elsewhere: number; estimated: number; convertedElsewhere: number } {
+  const convertedElsewhere = cents(
+    p.missing.reduce((t, m) => t + (m.price !== undefined && m.converted ? m.price : 0), 0),
+  );
+  const elsewhere = cents(p.missing.reduce((t, m) => t + (m.price !== undefined && !m.converted ? m.price : 0), 0));
+  return { elsewhere, estimated: Math.max(0, cents(p.ranking - p.total - elsewhere)), convertedElsewhere };
 }
 
-/** What the plan buys at a substitute product's price (an estimate in the total): the same estimate a variant without that store counts as stand-in, so the two read alike. */
-export function boughtSubstitutes(p: ShopPlan): number {
+/**
+ * What the plan buys at an estimated price (an estimate in the total): a line whose need was turned into pieces, grams or millilitres, or converted from spoons or cups, counts whole;
+ * any other line counts the parts bought at a substitute product's price. A substitute is the same estimate a variant without that store counts as stand-in, so the two read alike.
+ */
+export function boughtEstimates(p: ShopPlan): number {
   const own = p.stores
     .flatMap((s) => s.items)
-    .reduce(
-      (t, l) =>
+    .reduce((t, l) => {
+      if (l.estimated !== undefined || l.estimatedAll || l.converted) return t + l.price;
+      return (
         t +
-        (l.parts ? l.parts.filter((x) => x.substitute).reduce((u, x) => u + x.price, 0) : l.substitute ? l.price : 0),
-      0,
-    );
+        (l.parts ? l.parts.filter((x) => x.substitute).reduce((u, x) => u + x.price, 0) : l.substitute ? l.price : 0)
+      );
+    }, 0);
   return cents(own);
 }
 
-/** "davon geschätzt" of a plan: the stand-ins at an estimate plus what it buys at a substitute's price, so an item counts the same whether the plan buys it or leaves it. */
-export const estimatedIn = (p: ShopPlan): number => cents(standIns(p).estimated + boughtSubstitutes(p));
+/** "davon geschätzt" of a plan: the stand-ins at an estimate plus what it buys at an estimated price (substitute, piece weight, density, conversion), so an item counts the same whether the plan buys it or leaves it. */
+export const estimatedIn = (p: ShopPlan): number => cents(standIns(p).estimated + boughtEstimates(p));
 
 /** The straight km of a plan's route, when every store that is visited is on it (else the distance is not known). */
 function routeKm(p: ShopPlan): number | undefined {

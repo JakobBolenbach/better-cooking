@@ -21,7 +21,8 @@ export const shopPlanDe = {
   shopPlanNothingHere: "Hier gibt es nichts zu kaufen.",
   shopPlanSubtotal: "Zwischensumme {sum}",
   shopPlanTotal: "Gesamt {sum}",
-  shopPlanTotalItems: "Artikel {sum}",
+  shopPlanTotalItems: "gekaufte Artikel {sum}",
+  shopPlanTotalNotBought: "nicht gekauft {sum}",
   shopPlanTotalStores: "weitere Läden {sum}",
   shopPlanTotalTravel: "Fahrt {sum}",
   shopPlanNoDistance:
@@ -76,8 +77,6 @@ export const shopPlanDe = {
   shopPlanNeedEstimated: "du brauchst ≈ {amount} (geschätzt)",
   shopPlanUnchecked: "Packungsgröße unbekannt, Menge nicht prüfbar",
   shopPlanOldNoDate: "alter Preis",
-  shopPlanTotalIncludesOne: "darin 1 Artikel, den dieser Plan nicht kauft, {sum}",
-  shopPlanTotalIncludesMany: "darin {n} Artikel, die dieser Plan nicht kauft, {sum}",
   shopPlanTotalNoPriceOne: "ohne 1 Artikel ohne Preis",
   shopPlanTotalNoPriceMany: "ohne {n} Artikel ohne Preis",
   shopPlanMissingSubstitute: "{item}: Ersatz bei {store} ≈ {price}, geschätzt",

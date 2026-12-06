@@ -170,6 +170,8 @@ export interface MissingItem {
   price?: number;
   /** The price is an offer without a comparison price (ADR 0016, choice 4): the item is not counted as left out (coverage) and did not take part in choosing the stores; its offer price is the stand-in, as for every missing item. */
   noComparison?: boolean;
+  /** `price` rests on a conversion (a piece weight, a density, spoons or cups): an estimate, so the totals name it "davon geschätzt", not "davon nicht in diesem Plan" (ADR 0016, choice 6, rule 2). Only with `price`. */
+  converted?: true;
   /** Only without `price`: the cheapest substitute (an estimate) any given store has for it; it counts in the ranking, so the page names it. */
   substitute?: { store: string; price: number };
 }

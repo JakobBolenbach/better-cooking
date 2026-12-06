@@ -30,7 +30,7 @@ import {
   usablePrices,
 } from "./shopPrices";
 import type { NeedPrice, PriceRow, PriceSource, ShopSettings } from "./shopPrices";
-import { buildPlan, marginalTravel, validKm } from "./shopPlanBuild";
+import { buildPlan, marginalTravel, needConverted, validKm } from "./shopPlanBuild";
 import type { Built, Context } from "./shopPlanBuild";
 import { isLatLng } from "./geo";
 import type { Tour } from "./shopTour";
@@ -105,13 +105,17 @@ function hintsFor(ctx: Context, { subset, at }: Built): ShopHint[] {
 }
 
 /** Per item, the cheapest store (name) and price among all stores that sell it; a substitute price is an estimate and never counts. */
-function cheapestElsewhere(all: ShopStore[], perItem: Map<string, NeedPrice>[]): Context["elsewhere"] {
-  return perItem.map((m) => {
-    let best: { store: string; price: number } | undefined;
+function cheapestElsewhere(
+  all: ShopStore[],
+  perItem: Map<string, NeedPrice>[],
+  items: readonly ShopItem[],
+): Context["elsewhere"] {
+  return perItem.map((m, i) => {
+    let best: { store: string; price: number; converted?: true } | undefined;
     for (const st of all) {
       const p = m.get(st.id);
       if (p && !isSubstitutePrice(p) && (!best || p.price < best.price - EPS))
-        best = { store: st.name, price: p.price };
+        best = { store: st.name, price: p.price, ...(needConverted(p, items[i]) ? { converted: true as const } : {}) };
     }
     return best;
   });
@@ -215,7 +219,7 @@ export function planShopping(
     s,
     ...(tour ? { tour } : {}),
     offers: perItem.map((m) => stores.map((st) => m.get(st.id))),
-    elsewhere: cheapestElsewhere(all, perItem),
+    elsewhere: cheapestElsewhere(all, perItem, items),
     substitute: cheapestSubstitute(all, perItem),
     ...(req.estimate ? { estimate: req.estimate } : {}),
   };
