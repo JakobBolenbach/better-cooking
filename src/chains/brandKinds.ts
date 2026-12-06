@@ -7,8 +7,10 @@
 // To extend it: add the brand to a row of BRANDS (spelling and case do not matter, "Beck's" and "becks" are one). Add only a brand from public
 // knowledge, never from a guess; a wrong price is worse than none. The rule is the explicit variety list: every row has `only`, the whole words
 // of the plain varieties, and a drink gets the kind only when its title has one of them. `except` is the second guard: words of another drink
-// that cancel the kind even then ("Radler", "Schorle", "Nektar", "Alkoholfrei" is not plain beer). A brand with several product lines (Rauch:
-// Ice Tea, Bluna, juice) stays out. A row without `only` is refused when the table is built. Add a test row in tests/chains/brandKinds.test.ts.
+// that cancel the kind even then ("Radler", "Schorle", "Nektar", "Alkoholfrei" is not plain beer, nor is "0,0 %").
+// A mix drink ("Mezzo Mix", "Cola Mix") is no kind at all: "mix" and "cola" cancel Limonade, and Cola cancels "mix" too. Fruits that are
+// sold as nectar (banana, peach, mango, multivitamin) are not in the juice list. A brand with several product lines (Rauch: Ice Tea and
+// juice) stays out. A row without `only` is refused when the table is built. Add a test row in tests/chains/brandKinds.test.ts.
 // Pure data and one lookup, no Obsidian, no network.
 
 import { foldName } from "../shopPrices";
@@ -30,12 +32,12 @@ const FLAVOURED = [
 ]; // prettier-ignore
 const MIXED_BEER = [
   "radler", "shandy", "limo", "cola", "spezi", "lemon", "grapefruit", "fassbrause", "alster", "mix", "zitrone", "orange", "limette", "apfel",
-  "apple", "kirsche", "cherry", "himbeere", "curuba", "energy", "tee", "tea", "schorle", "alkoholfrei",
+  "apple", "kirsche", "cherry", "himbeere", "curuba", "energy", "tee", "tea", "schorle", "alkoholfrei", "frei", "free",
 ]; // prettier-ignore
 const NOT_JUICE = [
   "schorle", "limo", "limonade", "eistee", "tee", "tea", "ice", "water", "cola", "mix", "drink", "sprudel", "near", "energy", "bluna", "nektar",
 ]; // prettier-ignore
-const NOT_LEMONADE = ["tee", "tea", "schorle", "water", "wasser", "saft", "energy", "bier", "near", "mineral"]; // prettier-ignore
+const NOT_LEMONADE = ["tee", "tea", "schorle", "water", "wasser", "saft", "energy", "bier", "near", "mineral", "cola", "mezzo", "spezi", "mix"]; // prettier-ignore
 const NOT_ENERGY = ["rehab", "java", "tee", "tea", "juiced", "coffee", "kaffee", "mule", "aqua", "saft", "schorle"]; // prettier-ignore
 
 const ROWS: readonly KindRow[] = [
@@ -68,16 +70,15 @@ const ROWS: readonly KindRow[] = [
   {
     kind: "Limonade",
     only: [
-      "orange", "zitrone", "lemon", "limette", "mandarine", "mango", "maracuja", "exotic", "mix", "original", "classic", "zero", "limonade", "kirsche",
+      "orange", "zitrone", "lemon", "limette", "mandarine", "mango", "maracuja", "exotic", "original", "classic", "zero", "limonade", "kirsche",
     ],
     except: NOT_LEMONADE,
-    brands: ["Fanta", "Sprite", "Mezzo Mix", "Sinalco", "Libella"],
+    brands: ["Fanta", "Sprite", "Sinalco", "Libella"],
   },
   {
     kind: "Saft",
     only: [
-      "saft", "direktsaft", "multivitamin", "multi", "mehrfrucht", "orange", "apfel", "ananas", "traube", "tomate", "karotte",
-      "banane", "kirsch", "johannisbeere", "mango", "grapefruit", "maracuja", "pfirsich",
+      "saft", "direktsaft", "orange", "apfel", "ananas", "traube", "tomate", "karotte", "grapefruit",
     ],
     except: NOT_JUICE,
     brands: ["Granini", "Hohes C", "Valensina", "Beckers Bester"],
@@ -90,6 +91,8 @@ const ROWS: readonly KindRow[] = [
   },
 ]; // prettier-ignore
 
+/** "0,0%" and "0.0 %" fold to "0 0": a drink that names no alcohol is no plain beer, whatever the brand. */
+const NON_ALCOHOLIC = /(^| )0 0( |$)/;
 const key = (s: string): string => foldName(s).replace(/ /g, "");
 const folded = (ws: readonly string[] | undefined): string[] => (ws ?? []).map((w) => foldName(w));
 
@@ -126,7 +129,7 @@ export function kindOf(chain: string | undefined, brand: string | undefined, tit
   if (!row) return undefined;
   const words = foldName(title).split(" ");
   const hit = (w: string): boolean => words.some((t) => (w.length >= 4 ? t.includes(w) : t === w || t.endsWith(w)));
-  if (row.except.some(hit)) return undefined;
+  if (NON_ALCOHOLIC.test(foldName(title)) || row.except.some(hit)) return undefined;
   if (!row.only.some((w) => words.includes(w))) return undefined;
   return row.kind;
 }

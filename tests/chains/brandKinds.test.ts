@@ -53,7 +53,7 @@ describe("the brand table of Fristo drinks", () => {
     expect(kindOf("fristo", "Vilsa", "Naturell")).toBe("Mineralwasser");
     expect(kindOf("fristo", "Erdinger", "Weißbier")).toBe("Bier");
   });
-  it("gives Rauch no kind: Ice Tea, Bluna and juice share one brand, so the brand is out of the table", () => {
+  it("gives Rauch no kind: Ice Tea and juice share one brand, so the brand is out of the table", () => {
     expect(kindOf("fristo", "Rauch", "Ice Tea Pfirsich")).toBeUndefined();
     expect(kindOf("fristo", "Rauch", "Ice Tea Zitrone")).toBeUndefined();
     expect(kindOf("fristo", "Rauch", "Orange")).toBeUndefined();
@@ -90,9 +90,37 @@ describe("the brand table of Fristo drinks", () => {
     expect(kindOf("fristo", "Granini", "Trinkgenuss Nektar")).toBeUndefined();
     expect(kindOf("fristo", "Granini", "Orange")).toBe("Saft");
   });
+  it("catches non-alcoholic beer written as 0,0 %", () => {
+    expect(kindOf("fristo", "Paulaner", "Weißbier 0,0%")).toBeUndefined();
+    expect(kindOf("fristo", "Krombacher", "Pils 0,0 %")).toBeUndefined();
+    expect(kindOf("fristo", "Warsteiner", "Pils 0.0")).toBeUndefined();
+    expect(kindOf("fristo", "Bitburger", "Drive Pils free")).toBeUndefined();
+    expect(kindOf("fristo", "Krombacher", "Pils 0,33 l")).toBe("Bier");
+    expect(kindOf("fristo", "Krombacher", "Pils 0,5 l")).toBe("Bier");
+  });
+  it("gives a juice brand no kind for fruits that are sold as nectar", () => {
+    for (const v of [
+      "Banane",
+      "Pfirsich",
+      "Johannisbeere",
+      "Kirsch",
+      "Mango",
+      "Maracuja",
+      "Multivitamin",
+      "Mehrfrucht",
+    ]) {
+      expect(kindOf("fristo", "Granini", v)).toBeUndefined();
+      expect(kindOf("fristo", "Hohes C", v)).toBeUndefined();
+    }
+    expect(kindOf("fristo", "Hohes C", "Apfel")).toBe("Saft");
+  });
   it("gives a lemonade brand its kind only for a listed variety", () => {
     expect(kindOf("fristo", "Fanta", "Orange")).toBe("Limonade");
-    expect(kindOf("fristo", "Mezzo Mix", "Mix")).toBe("Limonade");
+    expect(kindOf("fristo", "Mezzo Mix", "Mix")).toBeUndefined();
+    expect(kindOf("fristo", "Sinalco", "Cola Zero")).toBeUndefined();
+    expect(kindOf("fristo", "Sinalco", "Cola Mix")).toBeUndefined();
+    expect(kindOf("fristo", "Libella", "Spezi")).toBeUndefined();
+    expect(kindOf("fristo", "Sinalco", "Zero")).toBe("Limonade");
     expect(kindOf("fristo", "Fanta", "Neue Sorte")).toBeUndefined();
   });
   it("rejects a brand in two rows", () => {
