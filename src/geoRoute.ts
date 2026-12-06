@@ -96,6 +96,9 @@ export function routeOrder<T extends LatLng>(home: LatLng, stops: readonly T[], 
 /** Road km estimated from straight-line km. */
 export const roadKm = (straightKm: number): number => straightKm * ROAD_FACTOR;
 
+/** The road km as shown to the user: one decimal. Differences of shown km are made from these, so the numbers on a page agree. */
+export const roadKmShown = (straightKm: number): number => Math.round(roadKm(straightKm) * 10) / 10;
+
 /** Drive time in minutes as a range (60 to 40 km/h on the estimated road km), rounded to whole minutes. */
 export function driveMinutes(straightKm: number): { min: number; max: number } {
   const road = roadKm(straightKm);

@@ -2,9 +2,10 @@
 // Google Maps" (a plain link, opened by the user's tap; what it sends is named under it) and "Karte zeigen" with the route on the map (nothing is loaded before the tap).
 // Display only. Part of the UI from src/ui/shopPlanPage.tsx (Preact).
 import { useRef, useState } from "preact/hooks";
-import { locale, tr } from "../i18n";
+import { tr } from "../i18n";
 import { routeLink, type Leg, type RouteView } from "../shopPlanRoute";
 import type { TileFetch } from "../tileLoader";
+import { formatKm } from "./formatKm";
 import { StoreMap } from "./storeMap";
 
 /** What the page needs for the map and the link: the plugin's version (the tiles' User-Agent), the tile transport and whether this is a phone or tablet. */
@@ -14,7 +15,7 @@ export interface RouteKit {
   mobile: boolean;
 }
 
-const km = (n: number): string => n.toLocaleString(locale(), { maximumFractionDigits: 1, minimumFractionDigits: 0 });
+const km = (n: number): string => formatKm(n);
 
 /** "ca. 8,7 km, ca. 10–14 Min." */
 export const legText = (leg: Leg): string => tr("shopRouteLeg", { km: km(leg.km), min: leg.min, max: leg.max });

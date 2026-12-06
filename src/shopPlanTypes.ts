@@ -45,10 +45,12 @@ export interface PlanRequest {
   /** Mode "chosen": the ids of the stores to use. */
   chosen?: string[];
   settings?: Partial<ShopSettings>;
-  /** A reference price (ADR 0012 D9) per item index: counted in the ranking for a missing item no candidate sells, never in the total or in the coverage. */
+  /** A reference price (ADR 0012 D9) per item index: the stand-in in the ranking of a missing item no candidate sells at a real price, counted in the number of the page (the shown total), never in the plan's own `total` or in the coverage. */
   estimate?: (index: number) => number | undefined;
   /** The place (2 decimals): with it the travel of a set is its tour (src/shopTour.ts); without it the stores' one-way `km` count as before. */
   home?: LatLng;
+  /** Mode "atMost": the number of stores of the variant to show as the plan (src/shopVariants.ts); one that is not offered is ignored and the best one is shown. */
+  storeCount?: number;
 }
 
 export interface PlanLine {
@@ -149,7 +151,7 @@ export interface ShopPlan {
   storeCost: number;
   /** Prices + travel + store cost; missing items add nothing (they are only listed). */
   total: number;
-  /** total + the cheapest known prices of the missing items (2 EUR if unknown): breaks ties in the missing count; not for display. */
+  /** total + a stand-in for every missing item (its cheapest real price in any store, else its estimate, else nothing; ADR 0016): the number that orders the variants and that their buttons show. `ranking - total` is the part that is not bought in this plan. */
   ranking: number;
   /** Items that no store of the plan sells. */
   missing: MissingItem[];
@@ -162,6 +164,8 @@ export interface MissingItem {
   /** Name of the cheapest store that sells it, among all given stores. */
   store?: string;
   price?: number;
+  /** Only without `price`: the cheapest substitute (an estimate) any given store has for it; it counts in the ranking, so the page names it. */
+  substitute?: { store: string; price: number };
 }
 export type ShopWarning =
   | { kind: "invalidToday" }
@@ -182,14 +186,10 @@ export interface ShopHint {
 }
 export interface ShopResult {
   mode: "chosen" | "atMost";
-  /** Null only without items. Without any store that sells something, a plan with all items missing. Mode "atMost" ranks fewer missing items first, then ranking (total + the missing items' cheapest known prices), then fewer stores. */
+  /** Null only without items. Without any store that sells something, a plan with all items missing. Mode "atMost" ranks fewer missing items first, then ranking (total + the stand-ins of the missing items), then fewer stores. */
   best: ShopPlan | null;
   /** Mode "atMost": index 0 = best plan with 1 store, 1 = with 2, ... up to N (null: no plan with that count). */
   byStoreCount: (ShopPlan | null)[];
-  /** Mode "atMost": best ranking minus the ranking of the best plan with N + 1 stores (never negative); null when there is none or when that plan misses a different number of items (then see coversMissing). */
-  extraStoreSaving: number | null;
-  /** Mode "atMost": how many missing items the best plan with N + 1 stores covers more. */
-  coversMissing: number;
   travelCounted: boolean;
   /** Tour mode (the request had a home): travel is the tour. Stores of the plan that are not on the route (no position) are named in `offRoute`; they cost the per-store cost and no km. */
   tour: boolean;
