@@ -1,7 +1,9 @@
 // One shopping plan for a set of stores (issue #238, ADR 0012), the part of src/shopPlan.ts that prices a given set.
 // Each item goes to its cheapest store of the set. Items no store of the set sells are missing: they are listed (with the cheapest
-// store and price elsewhere) and add nothing to the total, because the ranking puts fewer missing items first (src/shopPlan.ts).
-// Ranking (to break ties in the missing count) = total + the cheapest known prices of the missing items, 2 EUR if unknown.
+// store and price elsewhere) and add nothing to the plan's own `total`, because the ranking puts fewer missing items first (src/shopPlan.ts); the page's shown total adds their stand-ins (src/shopVariants.ts).
+// Ranking = total + a stand-in for every missing item (ADR 0016, choice 6): the cheapest real price any store has for it, else the cheapest substitute price, else its reference price (D9), else
+// nothing (an item without any price is in no number). The stand-in depends on the item only, so every plan is judged on the same items, and an
+// estimate never makes a plan look cheaper than a real price. The ranking is the number the variant buttons show and "spart" is made of.
 // Total = prices + travel (one-way km doubled, only when travel counts) + cost of every visited store after the first.
 // Tested in tests/shopPlan.test.ts.
 
@@ -21,11 +23,13 @@ export interface Context {
   offers: (NeedPrice | undefined)[][];
   /** Per item: the cheapest store (name) and price among all given stores, if any sells it. */
   elsewhere: ({ store: string; price: number } | undefined)[];
+  /** Per item: the cheapest substitute price (an estimate) and its store among all given stores; counts for a missing item only when no store has a real price. */
+  substitute: ({ store: string; price: number } | undefined)[];
   travelCounted: boolean;
   s: ShopSettings;
   /** Tour mode (the place is known): the way of a set is its tour. The cache holds the tour of every set once. */
   tour?: { home: LatLng; cache: Map<string, Tour> };
-  /** A reference price (D9) for the item at this index, or undefined: counted in the ranking instead of the flat price for a missing item nobody sells (coverage stays as it is). */
+  /** A reference price (D9) for the item at this index, or undefined: the stand-in of a missing item that no store sells at a real price (coverage stays as it is). */
   estimate?: (index: number) => number | undefined;
 }
 
@@ -137,8 +141,9 @@ export interface Built {
   at: number[];
 }
 
-/** Counted in the ranking for a missing item that nobody sells and that has no reference price either. */
-const UNKNOWN_MISSING_PRICE = 2;
+/** What a missing item counts in the ranking: the same in every plan (a real price of any store, else a substitute price, else the reference price), undefined without any price. */
+const standIn = (ctx: Context, m: MissingItem): number | undefined =>
+  m.price ?? ctx.substitute[m.index]?.price ?? ctx.estimate?.(m.index);
 
 /** One plan for a store subset (indices into the candidates); null when a store gets no item and empty stores are not allowed. */
 export function buildPlan(ctx: Context, subset: number[], allowEmpty: boolean): Built | null {
@@ -150,7 +155,11 @@ export function buildPlan(ctx: Context, subset: number[], allowEmpty: boolean): 
     if (pos >= 0) {
       const line = lineOf(items[ii], offers[ii][subset[pos]] as NeedPrice);
       lines[pos].push(line);
-    } else missing.push({ key: items[ii].key, index: ii, ...ctx.elsewhere[ii] });
+    } else {
+      const real = ctx.elsewhere[ii];
+      const substitute = ctx.substitute[ii];
+      missing.push({ key: items[ii].key, index: ii, ...real, ...(!real && substitute ? { substitute } : {}) });
+    }
   });
   if (!allowEmpty && lines.some((l) => l.length === 0)) return null;
   const built: PlanStore[] = subset.map((si, pos) => ({
@@ -168,9 +177,7 @@ export function buildPlan(ctx: Context, subset: number[], allowEmpty: boolean): 
   const travelCost = travelOf(ctx, visited);
   const storeCost = cents(Math.max(0, visited.length - 1) * s.perStoreCost);
   const total = cents(smooth(priceSum + travelCost + storeCost));
-  const ranking = cents(
-    smooth(total + missing.reduce((t, m) => t + (m.price ?? ctx.estimate?.(m.index) ?? UNKNOWN_MISSING_PRICE), 0)),
-  );
+  const ranking = cents(smooth(total + missing.reduce((t, m) => t + (standIn(ctx, m) ?? 0), 0)));
   const route = tour?.order.length
     ? { route: { order: tour.order.map((i) => stores[i].id), legs: tour.legs, km: tour.km } }
     : {};

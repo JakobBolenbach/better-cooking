@@ -75,9 +75,9 @@ const FETCH_AUTO: SettingSpec = {
 
 export const SHOP_SPECS: SettingSpec[] = [
   numberSpec("shopMaxStores", "setShopMax", "briefShopMax", { whole: true, min: 1, max: MAX_STORES, example: "3" }),
-  numberSpec("shopStoreCost", "setShopStoreCost", "briefShopStoreCost", { example: "2", more: true }),
+  numberSpec("shopStoreCost", "setShopStoreCost", "briefShopStoreCost", { example: "0", more: true }),
   numberSpec("shopKmCost", "setShopKmCost", "briefShopKmCost", {
-    example: "0.30",
+    example: "0",
     more: true,
   }),
   toggle("shopAppPrices", "shopping", "setShopApp", "briefShopApp"),

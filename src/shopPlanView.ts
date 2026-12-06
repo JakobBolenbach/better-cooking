@@ -6,8 +6,10 @@ import type { PlanInput } from "./shopPlanItems";
 import { choiceId } from "./productChoices";
 import { parseAmount } from "./shopAmount";
 import type { PlanLine, PlanPart, PlanStore, ShopResult } from "./shopPlan";
+import { cents } from "./money";
+import { estimatedIn, standIns, variantChoices, type VariantView } from "./shopVariants";
 import { priceUsable, resolveSettings, type ShopSettings } from "./shopPrices";
-import { referencePrices, referenceSum, type ReferenceView } from "./shopPlanReference";
+import { referencePrices, type ReferenceView } from "./shopPlanReference";
 export { lacking, nothingPriced, onlyReference, planEmpty, type PlanEmpty } from "./shopPlanEmpty";
 import { routeView, type Leg, type RouteView } from "./shopPlanRoute";
 import {
@@ -113,7 +115,18 @@ export interface StoreView {
 export interface PlanView {
   stores: StoreView[];
   priceSum: number;
+  /** What the plan buys plus travel and store costs. */
   total: number;
+  /** The number the page shows as the total: with variant buttons the number of the pressed button (the one that orders the variants and "spart" is made of), else `total` plus the estimate. */
+  shown: number;
+  /** The part of `shown` that is an estimate ("davon geschätzt"): a reference price, or a substitute product's price whether the plan buys the item or only counts it; never a real price. The buttons name it per variant; the page names it under the total only without buttons. */
+  estimated: number;
+  /** What `shown` holds for the items the plan does not buy (ranking minus total): the amount of "darin n Artikel, die dieser Plan nicht kauft", so the parts of the total add up. */
+  countedSum: number;
+  /** How many items the plan does not buy that `shown` still counts (a real price of another store only beside variant buttons, an estimate always): "darin n Artikel, die dieser Plan nicht kauft". */
+  missingCounted: number;
+  /** How many items the plan does not buy that `shown` leaves out, listed or not (a real price of another store without buttons, or no price at all). */
+  missingLeftOut: number;
   travelCost: number;
   storeCost: number;
   travelCounted: boolean;
@@ -124,9 +137,8 @@ export interface PlanView {
   /** What was searched per chain and the hint for reference prices, once above "Not in this plan"; only when an item has no price anywhere. */
   sources?: SourcesView;
   hints: HintView[];
-  /** What one more store saves (atMost), or null. */
-  extraStoreSaving: number | null;
-  coversMissing: number;
+  /** The plans for 1, 2, ... stores side by side (mode atMost, at least two that are worth showing, else empty); the shown one is marked. */
+  variants: VariantView[];
   leftOut: string[];
   noPrices: string[];
   invalidToday: boolean;
@@ -290,6 +302,10 @@ export function planView(result: ShopResult, input: PlanInput, req: ViewRequest)
   const refs = referencePrices(plan.missing, input.items, input.reference ?? [], s, req.today);
   const refLines = [...refs.values()];
   const missing = missingViews(plan, input, req.today, s, refs);
+  const variants = variantChoices(result.byStoreCount, plan);
+  const standIn = standIns(plan);
+  // Beside variant buttons the shown number is the ranking, which counts every item that has a price somewhere; without them a real price elsewhere stays out.
+  const counted = refLines.length + missing.filter((m) => (variants.length > 0 && m.elsewhere) || m.substitute).length;
   const sources = sourcesView(input, missing, req.today, req.reference);
   return {
     stores: plan.stores.map((st) => ({
@@ -309,21 +325,25 @@ export function planView(result: ShopResult, input: PlanInput, req: ViewRequest)
     reference: refLines.length
       ? {
           items: refLines.map((r) => ({ chain: r.chain, line: lineView(r.line, r.chain, input) })),
-          sum: referenceSum(refLines.map((r) => r.line)),
         }
       : null,
     missing,
     ...(sources ? { sources } : {}),
     priceSum: plan.priceSum,
     total: plan.total,
+    // Beside variant buttons the number of the pressed button; without them there is nothing to compare, and a real price of a store the plan does not use stays out.
+    shown: variants.length > 0 ? plan.ranking : cents(plan.total + standIn.estimated),
+    estimated: estimatedIn(plan),
+    countedSum: cents(plan.ranking - plan.total),
+    missingCounted: counted,
+    missingLeftOut: missing.length + refLines.length - counted,
     travelCost: plan.travelCost,
     storeCost: plan.storeCost,
     travelCounted: result.travelCounted,
     noDistance: result.noDistance,
     withDistance: result.withDistance,
     hints: result.hints.map((h) => hintView(h, input, prices)),
-    extraStoreSaving: result.extraStoreSaving,
-    coversMissing: result.coversMissing,
+    variants,
     leftOut: result.leftOut,
     noPrices: result.noPrices,
     invalidToday: result.warnings.some((w) => w.kind === "invalidToday"),

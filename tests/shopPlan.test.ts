@@ -13,12 +13,20 @@ const price = (item: string, store: string, p: number, extra: Partial<PriceRow> 
   price: p,
   ...extra,
 });
-const atMost = (extra: Partial<PlanRequest> = {}): PlanRequest => ({ today: TODAY, mode: "atMost", ...extra });
+// The planner's own defaults are 0 (no hidden cost); these tests are about costs, so they pin the old 2 EUR and 0.30 EUR per km.
+const COSTS = { perStoreCost: 2, perKm: 0.3 };
+const atMost = (extra: Partial<PlanRequest> = {}): PlanRequest => ({
+  today: TODAY,
+  mode: "atMost",
+  ...extra,
+  settings: { ...COSTS, ...extra.settings },
+});
 const chosen = (ids: string[], extra: Partial<PlanRequest> = {}): PlanRequest => ({
   today: TODAY,
   mode: "chosen",
   chosen: ids,
   ...extra,
+  settings: { ...COSTS, ...extra.settings },
 });
 const keys = (r: { best: { missing: { key: string }[] } | null }) => r.best?.missing.map((m) => m.key);
 const ids = (r: { best: { stores: { id: string }[] } | null }) => r.best?.stores.map((s) => s.id);
@@ -239,6 +247,11 @@ describe("mode chosen", () => {
     expect(ids(r)).toEqual(["a", "b"]); // the plan stays as chosen
     expect(r.hints).toContainEqual({ kind: "detour", store: "Markt A", items: ["milch"], saves: 0.01, costs: 2.6 });
   });
+  it("gives no detour hint without a cost per store and per km (the defaults are 0)", () => {
+    const p = [price("milch", "a", 1.0), price("milch", "b", 1.01), price("brot", "b", 1)];
+    const r = planShopping([milk, bread], [A, B], p, chosen(["a", "b"], { settings: { perStoreCost: 0, perKm: 0 } }));
+    expect(r.hints).toEqual([]);
+  });
   it("gives no hint for a store that saves more than it costs, and none for a store with three items", () => {
     const p = [price("milch", "a", 1.0), price("milch", "b", 9), price("brot", "b", 1)];
     expect(planShopping([milk, bread], [A, B], p, chosen(["a", "b"])).hints.map((h) => h.store)).not.toContain(
@@ -264,37 +277,24 @@ describe("mode at most", () => {
     expect(r.best?.total).toBe(4);
     expect(r.byStoreCount[1]?.total).toBe(4.5);
     expect(r.noPrices).toEqual(["Markt C"]);
-    expect(r.extraStoreSaving).toBeNull();
     expect(
       ids(planShopping([milk, bread], shops, p, atMost({ settings: { perStoreCost: 0.2, maxStores: 2 } }))),
     ).toEqual(["a", "b"]);
   });
-  it("says what one extra store saves", () => {
+  it("does not look past the maximum number of stores (ADR 0016: no line about one more store)", () => {
     const p = [price("milch", "a", 1), price("brot", "a", 9), price("milch", "b", 9), price("brot", "b", 1)];
     const r = planShopping([milk, bread], shops, p, atMost({ settings: { maxStores: 1 } }));
     expect(r.best?.total).toBe(10);
-    expect(r.extraStoreSaving).toBe(10 - 4); // 1 + 1 + 2 EUR for the second store
     expect(r.byStoreCount).toHaveLength(1);
+    expect(r).not.toHaveProperty("extraStoreSaving");
+    expect(r).not.toHaveProperty("coversMissing");
   });
-  it("says how many missing items one more store covers instead of a saving", () => {
+  it("with a limit of one store takes the first store on a tie and names the missing item", () => {
     const p = [price("milch", "a", 1), price("brot", "b", 1.5)];
     const r = planShopping([milk, bread], shops, p, atMost({ settings: { maxStores: 1 } }));
     // with one store each plan misses an item (A first on the tie); A + B misses nothing
     expect(ids(r)).toEqual(["a"]);
     expect(r.best?.missing).toEqual([{ key: "brot", index: 1, store: "Markt B", price: 1.5 }]);
-    expect(r.extraStoreSaving).toBeNull();
-    expect(r.coversMissing).toBe(1);
-  });
-  it("never reports a negative saving", () => {
-    const p = [price("milch", "a", 1), price("brot", "a", 1), price("milch", "b", 0.5), price("brot", "b", 2)];
-    const r = planShopping([milk, bread], shops, p, atMost({ settings: { maxStores: 1 } }));
-    expect(r.extraStoreSaving).toBe(0); // A + B costs 2 EUR more than A alone
-    expect(r.coversMissing).toBe(0);
-  });
-  it("has no extra-store saving when there is no further store", () => {
-    const r = planShopping([milk], [A], [price("milch", "a", 1)], atMost());
-    expect(r.extraStoreSaving).toBeNull();
-    expect(r.coversMissing).toBe(0);
   });
   it("respects the maximum number of stores", () => {
     const p = [price("milch", "a", 1), price("brot", "b", 1), price("kaese", "c", 1), price("kaese", "a", 9)];
@@ -313,7 +313,7 @@ describe("mode at most", () => {
   });
   it("chooses a nearby store for the one item the other store lacks", () => {
     const p = [price("milch", "a", 1), price("brot", "b", 1.5)];
-    const r = planShopping([milk, bread], [A, B], p, atMost());
+    const r = planShopping([milk, bread], [A, B], p, atMost({ storeCount: 2 }));
     expect(ids(r)).toEqual(["a", "b"]);
     expect(keys(r)).toEqual([]);
     expect(r.best?.total).toBe(2.5 + 1.8 + 2);
@@ -321,7 +321,7 @@ describe("mode at most", () => {
   it("chooses a store 30 km away for its one item but flags the detour", () => {
     const far: ShopStore = { id: "f", name: "Far", km: 30 };
     const p = [price("milch", "a", 1), price("brot", "f", 1)];
-    const r = planShopping([milk, bread], [A, far], p, atMost({ settings: { perKm: 0.2 } }));
+    const r = planShopping([milk, bread], [A, far], p, atMost({ settings: { perKm: 0.2 }, storeCount: 2 }));
     expect(ids(r)).toEqual(["a", "f"]);
     expect(keys(r)).toEqual([]);
     expect(r.hints).toContainEqual({ kind: "detour", store: "Far", items: ["brot"], saves: undefined, costs: 14 }); // 2 + 12 EUR
@@ -414,15 +414,14 @@ describe("candidate limit", () => {
     expect(r.noPrices).toEqual(["Store 0", "Store 1"]);
     expect(r.leftOut).toEqual([]);
   });
-  it("tries every set of up to maxStores of 8 candidates and checks one more store", () => {
+  it("tries every set of up to maxStores of 8 candidates", () => {
     const eight = many.slice(0, 8);
     const items: ShopItem[] = eight.slice(0, 5).map((_, i) => ({ key: `k${i}`, name: `K${i}` }));
     const p = eight.slice(0, 5).map((s, i) => price(`k${i}`, s.id, 1));
     const r = planShopping(items, eight, p, atMost({ settings: { maxStores: 4 } }));
     expect(r.byStoreCount).toHaveLength(4);
     expect(r.byStoreCount[3]?.stores).toHaveLength(4);
-    // the fifth store covers one more item: the plan with one more store is checked and named
-    expect(r.coversMissing).toBe(1);
+    expect(r.byStoreCount[3]?.missing).toHaveLength(1);
   });
   it("reads a stored maximum of 8 as 4", () => {
     const r = planShopping(

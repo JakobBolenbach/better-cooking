@@ -190,19 +190,37 @@ describe("a substitute is never the best price elsewhere", () => {
       withoutReference: true,
     });
     expect(i.prices.some((p) => p.substitute)).toBe(true);
-    const m = view(i, [idOf(i, "lidl")])?.missing;
-    expect(m?.map((x) => [x.name, x.why])).toEqual([["Magerquark", { kind: "none" }]]);
+    const v = view(i, [idOf(i, "lidl")]);
+    // the item has a price (the estimate of the store outside the choice, counted in the number): it names it instead of "no price yet", and counts as priced
+    expect(v?.missing).toEqual([{ name: "Magerquark", index: 0, substitute: { store: "Aldi Nord", price: 0.49 } }]);
+    expect(v?.sources?.unpriced ?? 0).toBe(0);
   });
   it("a store outside the choice with only a substitute is not named as the cheapest elsewhere at all", () => {
     const i = three(MQ, [regular("Speisequark Magerstufe", 0.49)], [], []);
     const v = view(i, [idOf(i, "lidl")]);
     expect(v?.missing.some((x) => x.elsewhere)).toBe(false);
   });
-  it("the item with only a substitute somewhere is shown as a marked reference estimate, not as a price elsewhere", () => {
+  it("the item with only a substitute in a store outside the plan is listed with that store and price as an estimate, not as a price elsewhere", () => {
     const i = three(MQ, [regular("Speisequark Magerstufe", 0.49)], [], []);
     const v = view(i, [idOf(i, "lidl")]);
-    expect(v?.missing).toEqual([]);
-    expect(v?.reference?.items.map((r) => [r.line.title, r.line.substitute])).toEqual([["1 × 500 g Magerquark", true]]);
+    expect(v?.missing).toEqual([{ name: "Magerquark", index: 0, substitute: { store: "Aldi Nord", price: 0.49 } }]);
+    expect(v?.reference).toBeNull();
+    expect([v?.estimated, v?.shown]).toEqual([0.49, 0.49]);
+  });
+  it("shows the estimate that is counted: a substitute in the store Z beats the reference price of another chain, and the reference section does not show a second number", () => {
+    // Lidl has the substitute for 0,49, Aldi (a reference chain too) one for 0,79; the plan has Globus only, which sells nothing of it
+    const i = three(
+      MQ + "- [ ] 250 g Butter\n",
+      [regular("Speisequark Magerstufe", 0.79)],
+      [regular("Butter", 1.99, "250 g")],
+      [regular("Speisequark Magerstufe", 0.49)],
+    );
+    const v = view(i, [idOf(i, "globus")]);
+    expect(v?.missing).toEqual([{ name: "Magerquark", index: 0, substitute: { store: "Lidl", price: 0.49 } }]);
+    expect(v?.reference).toBeNull();
+    expect(v?.estimated).toBe(0.49);
+    expect(v?.shown).toBe(2.48);
+    expect(v?.sources?.unpriced ?? 0).toBe(0);
   });
   it("inside one store a real hand price beats the cheaper substitute row of the catalog", () => {
     const hand = ["| Aldi | Magerquark |  | 1.29 | 500 g |  |  | 2026-11-20 | manual |"];

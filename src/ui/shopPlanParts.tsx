@@ -1,6 +1,5 @@
 // Parts of the page "Shopping plan" (#238, ADR 0012): the store sections, the total and the notes under the plan. Display only.
 // Part of the UI from src/ui/shopPlanPage.tsx (Preact).
-import { cents } from "../money";
 import { formatEuro } from "../storesView";
 import { formatDate, locale, tr, type Key } from "../i18n";
 import { todayIso } from "../parse";
@@ -214,6 +213,22 @@ export function StoreSections({ stores, onChoice }: { stores: StoreView[]; onCho
   );
 }
 
+/** Without variant buttons (Only these stores, one variant) the estimate in the total is named under it; beside buttons the pressed button names its parts. */
+function estimateLine(view: PlanView) {
+  if (view.variants.length > 0 || view.estimated <= 0) return null;
+  return (
+    <p class="rz-leise" data-stand-in>
+      {tr("shopVariantEstimated", { sum: money(view.estimated) })}
+    </p>
+  );
+}
+
+/** What the total leaves out: beside variant buttons only items without any price (the others are in the number), else every item the plan does not buy that the number does not hold. */
+function leftOutText(n: number, buttons: boolean): string {
+  if (buttons) return n === 1 ? tr("shopPlanTotalNoPriceOne") : tr("shopPlanTotalNoPriceMany", { n });
+  return n === 1 ? tr("shopPlanTotalMissingOne") : tr("shopPlanTotalMissingMany", { n });
+}
+
 /** Total with its parts (items, extra stores, travel when it counts), what it leaves out, and the travel note when it does not count. */
 export function Total({ view }: { view: PlanView }) {
   const parts = [
@@ -221,22 +236,22 @@ export function Total({ view }: { view: PlanView }) {
     view.storeCost > 0 ? tr("shopPlanTotalStores", { sum: money(view.storeCost) }) : "",
     view.travelCounted && view.travelCost > 0 ? tr("shopPlanTotalTravel", { sum: money(view.travelCost) }) : "",
   ].filter(Boolean);
-  const n = view.missing.length;
+  const buttons = view.variants.length > 0;
+  const n = view.missingLeftOut;
+  const inN = view.missingCounted;
   return (
     <section class="rz-sp-gesamt" role="status" aria-live="polite" aria-atomic="true">
-      <p class="rz-sp-gesamt-summe">{tr("shopPlanTotal", { sum: money(view.total) })}</p>
+      <p class="rz-sp-gesamt-summe">{tr("shopPlanTotal", { sum: money(view.shown) })}</p>
       <p class="rz-leise">{parts.join(" · ")}</p>
-      {view.reference && (
-        <p class="rz-leise" data-ref-total>
-          {tr("shopRefTotal", {
-            sum: money(cents(view.total + view.reference.sum)),
-            est: money(view.reference.sum),
-          })}
+      {estimateLine(view)}
+      {buttons && inN > 0 && (
+        <p class="rz-leise">
+          {inN === 1
+            ? tr("shopPlanTotalIncludesOne", { sum: money(view.countedSum) })
+            : tr("shopPlanTotalIncludesMany", { n: inN, sum: money(view.countedSum) })}
         </p>
       )}
-      {n > 0 && (
-        <p class="rz-leise">{n === 1 ? tr("shopPlanTotalMissingOne") : tr("shopPlanTotalMissingMany", { n })}</p>
-      )}
+      {n > 0 && <p class="rz-leise">{leftOutText(n, buttons)}</p>}
       {!view.travelCounted && view.withDistance > 0 && view.noDistance.length > 0 && (
         <p class="rz-leise">{tr("shopPlanNoDistance", { stores: view.noDistance.join(", ") })}</p>
       )}
@@ -269,6 +284,12 @@ function unitText(item: string, why: Extract<MissingWhy, { kind: "unit" }>): str
 }
 
 function missingText(m: MissingView): string {
+  if (m.substitute)
+    return tr("shopPlanMissingSubstitute", {
+      item: m.name,
+      price: money(m.substitute.price),
+      store: m.substitute.store,
+    });
   if (m.elsewhere)
     return tr("shopPlanMissingElsewhere", { item: m.name, price: money(m.elsewhere.price), store: m.elsewhere.store });
   if (m.why?.kind === "unit") return unitText(m.name, m.why);
@@ -317,14 +338,10 @@ function offRouteNotes(view: PlanView): string[] {
   ];
 }
 
-/** Detours, what one more store brings, stores left out, stores without prices and a date that is not valid. A damaged note is named here unless the summary of sources (`sourced`) already says it per chain. */
+/** Detours, stores left out, stores without prices and a date that is not valid. A damaged note is named here unless the summary of sources (`sourced`) already says it per chain. */
 export function Notes({ view, mode, sourced }: { view: PlanView; mode: PlanMode; sourced?: boolean }) {
   const lines = [
     ...view.hints.map((h) => detourText(h, mode)),
-    view.extraStoreSaving !== null && view.extraStoreSaving > 0
-      ? tr("shopPlanMoreSaves", { sum: money(view.extraStoreSaving) })
-      : "",
-    view.coversMissing > 0 ? tr("shopPlanMoreCovers", { n: view.coversMissing }) : "",
     view.leftOut.length ? tr("shopPlanLeftOut", { n: MAX_CANDIDATES, stores: view.leftOut.join(", ") }) : "",
     view.noPrices.length ? tr("shopPlanNoPrices", { stores: view.noPrices.join(", ") }) : "",
     ...offRouteNotes(view),

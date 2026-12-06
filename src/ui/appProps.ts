@@ -98,6 +98,8 @@ export interface AppProps extends SubPageProps {
   timerBubble?: LocalStore;
   /** Where the shopping list order (category, A to Z, Z to A) is kept, per device (#233, #247); unset: not kept. */
   aisleStore?: LocalStore;
+  /** The number of stores of the plan variant chosen last, per device (ADR 0016). */
+  planStoresStore?: LocalStore;
   /** One-time hint on the tap zones in cooking mode (issue #57). */
   tapHintSeen?: boolean;
   /** The device is a phone or tablet (the tap zone hint is shown); unset: the browser decides. */

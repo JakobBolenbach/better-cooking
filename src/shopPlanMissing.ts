@@ -34,7 +34,9 @@ export interface MissingView {
   index: number;
   /** Cheapest store and price elsewhere, when one sells it. */
   elsewhere?: { store: string; price: number };
-  /** Only without `elsewhere`. */
+  /** Only without `elsewhere`: the cheapest substitute of a store outside the plan, the estimate the totals count for it. */
+  substitute?: { store: string; price: number };
+  /** Only without `elsewhere` and `substitute`. */
   why?: MissingWhy;
 }
 export interface HintView {
@@ -101,7 +103,11 @@ export function missingViews(
       return {
         name: it.name,
         index: m.index,
-        ...(elsewhere ? { elsewhere } : { why: whyMissing(it, input, today, s) }),
+        ...(elsewhere
+          ? { elsewhere }
+          : m.substitute
+            ? { substitute: m.substitute }
+            : { why: whyMissing(it, input, today, s) }),
       };
     });
 }
@@ -156,7 +162,7 @@ export function sourcesView(
   today: string,
   flags?: ReferenceFlags,
 ): SourcesView | undefined {
-  const open = missing.filter((m) => !m.elsewhere);
+  const open = missing.filter((m) => !m.elsewhere && !m.substitute);
   const sources = input.sources;
   if (!sources || open.length === 0) return undefined;
   const hint = flags
