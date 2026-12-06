@@ -120,4 +120,25 @@ describe("Kaufland layout", () => {
     expect(r.lines[1]).toMatchObject({ name: "Mitarbeiterrabatt 5%", totalCents: -10, kind: "" });
     expect(difference(r)).toBe(0);
   });
+
+  it("keeps an unknown negative line right before Summe as a row of its own, not the last item's discount", () => {
+    const r = read(bon("Brot 2,00 B\nKaufland Card Coupon -0,50", "1,50"));
+    expect(r.lines[0]).toMatchObject({ name: "Brot", totalCents: 200, kind: "" });
+    expect(r.lines[0].discountCents).toBeUndefined();
+    expect(r.lines[1]).toMatchObject({ name: "Kaufland Card Coupon", totalCents: -50, kind: "" });
+    expect(difference(r)).toBe(0);
+  });
+
+  it("takes the line with date and time as the purchase date, not a validity date before it", () => {
+    const text = bon("Brot 2,00 B", "2,00").replace(
+      "04.12.26 12:34 Bon-Nr 0000",
+      "Coupon gueltig bis 31.12.26\n04.12.26 12:34 Bon-Nr 0000",
+    );
+    expect(read(text).date).toBe("2026-12-04");
+  });
+
+  it("ignores a date with an impossible day or month", () => {
+    const text = bon("Brot 2,00 B", "2,00").replace("04.12.26 12:34", "Nr 45.13.26\n04.12.26 12:34");
+    expect(read(text).date).toBe("2026-12-04");
+  });
 });

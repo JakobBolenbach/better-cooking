@@ -31,6 +31,11 @@ export interface BillOptions {
    * it every negative line below an item is that item's discount. Per chain, because only the chain's bon says which discounts are summed.
    */
   summed?: RegExp;
+  /**
+   * The safe default for a layout nobody has checked against a real bon: only a negative line whose name matches is a discount of the item above;
+   * any other negative line stays a row of its own that the user can assign. Without it, every negative line below an item attaches (REWE, Penny).
+   */
+  attach?: RegExp;
 }
 
 /** REWE and Penny sum the staff discount and any percent discount per tax class (ADR 0014, the two REWE samples). */
@@ -52,12 +57,17 @@ function paymentOf(label: string): Payment {
   return "other";
 }
 
-/** The date of the bon: the line named `Datum`, else the first line with a date; the time from `Uhrzeit`, else from the date's line. */
+/** The date of the bon: the line named `Datum`, else the first line with a valid date and a time, else the first with a valid date; the time from `Uhrzeit`, else from the date's line. */
 function dateTime(lines: string[]): { date?: string; time?: string } {
-  const at = lines.findIndex((l) => /datum/i.test(l) && DATE.test(l));
-  const line = lines[at >= 0 ? at : lines.findIndex((l) => DATE.test(l))];
+  const valid = (l: string) => {
+    const d = DATE.exec(l);
+    return !!d && +d[1] >= 1 && +d[1] <= 31 && +d[2] >= 1 && +d[2] <= 12;
+  };
+  // The line named `Datum` first, then a line with a date and a time (a validity date of a coupon has none), then any line with a valid date.
+  const line =
+    lines.find((l) => /datum/i.test(l) && valid(l)) ?? lines.find((l) => valid(l) && TIME.test(l)) ?? lines.find(valid);
   const m = line ? DATE.exec(line) : null;
-  if (!m) return {};
+  if (!line || !m) return {};
   const year = m[3].length === 2 ? `20${m[3]}` : m[3];
   const labelled = lines.find((l) => /uhrzeit/i.test(l));
   const t = labelled
@@ -67,7 +77,7 @@ function dateTime(lines: string[]): { date?: string; time?: string } {
 }
 
 /** The lines between the start and the total, as rows. A line that is none of the known kinds is skipped (an address, a heading). */
-function rowsOf(lines: string[], item: RegExp, summed?: RegExp): ReceiptLine[] {
+function rowsOf(lines: string[], item: RegExp, summed?: RegExp, attach?: RegExp): ReceiptLine[] {
   const rows: ReceiptLine[] = [];
   let last: ReceiptLine | undefined;
   let discountable = false;
@@ -95,7 +105,7 @@ function rowsOf(lines: string[], item: RegExp, summed?: RegExp): ReceiptLine[] {
     if (cents === undefined) continue;
     const name = m[1].trim();
     const deposit = DEPOSIT.test(name);
-    if (cents < 0 && last && discountable && !deposit && !summed?.test(name)) {
+    if (cents < 0 && last && discountable && !deposit && !summed?.test(name) && (!attach || attach.test(name))) {
       // A discount directly below an item belongs to it: the line total is the printed amount less the discount.
       last.discountCents = (last.discountCents ?? 0) + cents;
       last.totalCents = (last.totalCents ?? 0) + cents;
@@ -131,7 +141,7 @@ export function readBill(lines: string[], o: BillOptions): ReadResult {
   const at = lines.findIndex((l) => o.total.test(l.trim()));
   if (at < 0) return { ok: false, reason: "total" };
   const total = parseCents(o.total.exec(lines[at].trim())![1]);
-  const rows = rowsOf(lines.slice(0, at), o.item, o.summed);
+  const rows = rowsOf(lines.slice(0, at), o.item, o.summed, o.attach);
   const after = lines.slice(at + 1);
   const { date, time } = dateTime(after);
   if (total === undefined || !rows.length || !date) return { ok: false, reason: rows.length ? "layout" : "lines" };
