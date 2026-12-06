@@ -22,18 +22,23 @@ function readPack(text: string, key: string): (NonNullable<ReturnType<typeof par
 }
 
 /**
- * A row "je Stück" whose product names its weight ("Rispentomaten 500 g", also "Rispentomaten 1 kg") is a pack of that weight, not one
- * piece: a need in grams is priced by it, never as a count of pieces (500 g of tomatoes against that tray are one tray, not seven
- * pieces). The title always names a pack, never loose goods, so it is read without the item (the 1-kg rule of readPackText is for the
- * Amount field). Only for a need in grams. The row comes back with that size as its Amount, so the price, the packs and the plan line
+ * A row "je Stück" whose product names its size ("Rispentomaten 500 g", also "Rispentomaten 1 kg", "Limetten 5 Stück") is a pack of that
+ * size, not one piece: a need in grams is priced by it, never as a count of pieces (500 g of tomatoes against that tray are one tray,
+ * not seven pieces; 150 g of limes against a net of 5 are one net, not three pieces). A need in pieces ("6 Tomaten") uses a titled
+ * weight through the piece weight of the item (6 x 80 g are one 500-g tray; without a piece weight the row stays per piece), and a
+ * titled count as it is. The title always names a pack, never loose goods, so it is read without the item (the 1-kg rule of
+ * readPackText is for the Amount field). The row comes back with that size as its Amount, so the price, the packs and the plan line
  * all read the same pack ("2 × 500 g"); any other row comes back unchanged.
  */
 export function withTitledPack(row: PriceRow, item: PriceWish): PriceRow {
   const text = row.amount?.trim();
-  if (!text || item.unit !== "g" || !row.product || !parseAmount(text)?.perPiece) return row;
+  const grams = item.unit === "g";
+  if (!text || !(grams || item.unit === undefined) || !row.product || !parseAmount(text)?.perPiece) return row;
   const read = readPackText(row.product);
   const titled = read ? parseAmount(read.amount) : null;
-  return read && titled && !titled.loose && titled.unit ? { ...row, amount: read.amount } : row;
+  if (!read || !titled || titled.loose) return row;
+  const fits = titled.unit ? grams || pieceWeight(item.key) !== undefined : true;
+  return fits ? { ...row, amount: read.amount } : row;
 }
 
 /** Whole packs the item's need takes from a row with a pack amount; undefined otherwise. `need`: the amount the price was made for. */

@@ -1,6 +1,7 @@
 // Piece weights and their use in the plan's prices (#238): pieces against prices by weight.
 import { describe, expect, it } from "vitest";
 import { ingredientKey } from "../src/ingredientKey";
+import { aisleOf } from "../src/aisles";
 import { estimatedGrams, pieceWeight } from "../src/pieceWeights";
 import { priceForNeed, priceNeed, usablePrices, DEFAULT_SHOP_SETTINGS } from "../src/shopPrices";
 import type { PriceRow } from "../src/shopPrices";
@@ -261,11 +262,34 @@ describe("a weight on the list against a market that sells by the piece (#410)",
     const plain = row({ item: tomatoes.key, price: 0.4, amount: "je Stück", product: "Tomate" });
     expect(priceNeed(plain, tomatoes, true)).toMatchObject({ price: 2.8, pieces: 7 });
   });
-  it('reads a 1 kg title as a pack, too: "Rispentomaten 1 kg" sold "je Stück" is one tray, not seven pieces', () => {
-    const tomatoes = { key: ingredientKey("Tomaten"), amount: 500, unit: "g" };
-    const tray = row({ item: tomatoes.key, price: 2.99, amount: "je Stück", product: "Rispentomaten 1 kg" });
-    expect(priceNeed(tray, tomatoes, true)).toMatchObject({ price: 2.99 });
-    expect(priceNeed(tray, { ...tomatoes, amount: 1500 }, true)).toMatchObject({ price: 5.98 });
+  it('reads a 1 kg title as a pack for produce, too: "Zwiebeln 1 kg" sold "je Stück" is one net, not five pieces', () => {
+    const onions = { key: ingredientKey("Zwiebeln"), amount: 500, unit: "g" };
+    expect(aisleOf(onions.key)).toBe("produce");
+    expect(pieceWeight(onions.key)).toBeDefined();
+    const net = row({ item: onions.key, price: 2.99, amount: "je Stück", product: "Zwiebeln 1 kg" });
+    expect(priceNeed(net, onions, true)).toMatchObject({ price: 2.99 });
+    expect(priceNeed(net, { ...onions, amount: 1500 }, true)).toMatchObject({ price: 5.98 });
+  });
+  it('reads a count in the title as the pack: 150 g of limes against "Limetten 5 Stück" are one net, not three pieces', () => {
+    const limes = { key: ingredientKey("Limetten"), amount: 150, unit: "g" };
+    expect(pieceWeight(limes.key)).toBeDefined();
+    const net = row({ item: limes.key, price: 1.29, amount: "je Stück", product: "Limetten 5 Stück" });
+    expect(priceNeed(net, limes, true)).toMatchObject({ price: 1.29 });
+    expect(priceNeed(net, { ...limes, amount: 300 }, true)).toMatchObject({ price: 1.29 });
+    expect(priceNeed(net, { key: limes.key, amount: 6 }, true)).toMatchObject({ price: 2.58 });
+  });
+  it("reads a titled weight for a need in pieces through the piece weight: 6 tomatoes are one 500 g tray", () => {
+    const tray = row({
+      item: ingredientKey("Tomaten"),
+      price: 1.99,
+      amount: "je Stück",
+      product: "Rispentomaten 500 g",
+    });
+    expect(priceNeed(tray, { key: ingredientKey("Tomaten"), amount: 6 }, true)).toMatchObject({ price: 1.99 });
+    expect(priceNeed(tray, { key: ingredientKey("Tomaten"), amount: 12 }, true)).toMatchObject({ price: 3.98 });
+    // An item without a piece weight keeps the row per piece.
+    const odd = row({ item: "quark", price: 1.99, amount: "je Stück", product: "Quark 500 g" });
+    expect(priceNeed(odd, { key: "quark", amount: 2 }, true)).toMatchObject({ price: 3.98 });
   });
   it("shows the packs of a tray priced by its title: 900 g are 2 x 500 g, also in a mixed buy", () => {
     const tomatoes = { key: ingredientKey("Tomaten"), amount: 900, unit: "g" };
