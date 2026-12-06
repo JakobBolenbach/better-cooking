@@ -165,6 +165,16 @@ describe("light and leicht are one marker (issue #363)", () => {
     expect(find("Butter", ["Butter leicht gesalzen 250 g"]).substitute).toBe(false);
     expect(find("Lachs", ["Lachs leicht geräuchert 100 g"]).substitute).toBe(false);
   });
+  it("a line that says leicht before gesalzen or geräuchert meets the same product title as a real match", () => {
+    expect(find("Butter leicht gesalzen", ["Butter leicht gesalzen 250 g"])).toEqual({
+      titles: ["Butter leicht gesalzen 250 g"],
+      substitute: false,
+    });
+    expect(find("Lachs, leicht geräuchert", ["Lachs leicht geräuchert 100 g"])).toEqual({
+      titles: ["Lachs leicht geräuchert 100 g"],
+      substitute: false,
+    });
+  });
   it("a light line without a light product keeps the alias readings of its plain name", () => {
     expect(find("Light Parmesan", ["Parmigiano Reggiano 200 g"])).toEqual({
       titles: ["Parmigiano Reggiano 200 g"],

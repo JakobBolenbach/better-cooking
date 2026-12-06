@@ -17,3 +17,12 @@ export function lightAt(words: readonly string[]): boolean[] {
   const drink = words.some((w) => DRINK.test(w));
   return words.map((w, i) => LIGHT.test(w) && (w === "light" || (!drink && !NOT_FAT.test(words[i + 1] ?? ""))));
 }
+
+/**
+ * The light markers among the keys of an item. The keys are sorted (src/ingredientKey.ts), so the reading order is lost there: it is read
+ * on the folded words as written, and when one of them is a fat marker, the marker keys ("light", "leicht" with its endings) are the key.
+ */
+export function lightKeys(written: readonly string[], keys: readonly string[]): boolean[] {
+  const fat = lightAt(written).some(Boolean);
+  return keys.map((k) => fat && LIGHT.test(k));
+}

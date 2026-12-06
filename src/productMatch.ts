@@ -27,7 +27,7 @@ import { containerIn, isOptionalStem, optionalAllowed, optionalBonus, withoutCon
 import { splitOr } from "./buyOr";
 import { splitTitleOr } from "./productOr";
 import { aliasVariants } from "./productAlias";
-import { LIGHT_KEY, lightAt } from "./lightWord";
+import { LIGHT_KEY, lightAt, lightKeys } from "./lightWord";
 import { PERCENT, numbersOf, rawKeysOf, withoutBrand } from "./productTitle";
 import { ingredientKey } from "./ingredientKey";
 import { splitSpiceForm } from "./spiceForm";
@@ -196,7 +196,7 @@ export function prepareItem(name: string, unit?: string): PreparedItem {
     .filter((w) => w && !/\d/.test(w) && !SIZE.has(w) && !MARKETING.has(w))
     .map(tail)
     .filter(Boolean);
-  const light = lightAt(keys);
+  const light = lightKeys(foldName(plain).split(" "), keys);
   const all = keys.map((w, i) => (light[i] ? LIGHT_KEY : w));
   const forms: string[] = [];
   const whole: Record<string, string> = {};
