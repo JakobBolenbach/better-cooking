@@ -40,6 +40,8 @@ interface Setup {
   /** Obsidian has not read the links yet. */
   indexing?: boolean;
   canvas?: string;
+  /** Where the recipes are (default `Rezepte`); the stored setting stays the stale legacy value with `folderAuto` true. */
+  root?: string;
   jobs?: { id: string; improve?: true; dropped?: true; review?: { proposal: string; target: string } }[];
 }
 
@@ -60,14 +62,16 @@ const FILES = [
 ];
 
 function fake(o: Setup = {}) {
-  const tfiles = new Map(FILES.map((p) => [p, new (TFile as unknown as new (p: string) => TFile)(p)]));
+  const root = o.root ?? "Rezepte";
+  const at = (p: string) => p.replace(/^Rezepte\//, `${root}/`);
+  const tfiles = new Map(FILES.map((p) => [at(p), new (TFile as unknown as new (p: string) => TFile)(at(p))]));
   const trashed: string[] = [];
   let plan = o.plan ?? "";
   const edits: PlanEdit[] = [];
   const reads = { count: 0 };
   const plugin = {
-    settings: { folder: "Rezepte", jobs: o.jobs ?? [] },
-    resolvedFolder: () => "Rezepte",
+    settings: { folder: "Recipes", folderAuto: true, jobs: o.jobs ?? [] },
+    resolvedFolder: () => root,
     save: async (x: { jobs: NonNullable<Setup["jobs"]> }) => void (plugin.settings.jobs = x.jobs),
     noteFormat: () => DEFAULT_FORMAT,
     lists: {
@@ -93,7 +97,7 @@ function fake(o: Setup = {}) {
       },
       metadataCache: {
         getFileCache: (f: { path: string }) =>
-          o.indexing && f.path === "Rezepte/Kuchen.md"
+          o.indexing && f.path === at("Rezepte/Kuchen.md")
             ? null
             : {
                 frontmatter: o.frontmatter?.[f.path],
@@ -101,7 +105,7 @@ function fake(o: Setup = {}) {
               },
         resolvedLinks: o.resolved ?? {},
         getFirstLinkpathDest: (t: string) =>
-          tfiles.get(`Rezepte/${t.replace(/^Rezepte\//, "")}.md`) ?? tfiles.get(`Rezepte/Bilder/${t}`) ?? null,
+          tfiles.get(`${root}/${t.replace(/^Rezepte\//, "")}.md`) ?? tfiles.get(`${root}/Bilder/${t}`) ?? null,
       },
       fileManager: {
         trashFile: async (f: { path: string }) => {
@@ -187,6 +191,15 @@ describe("RecipeDeleter.preview", () => {
       ok: false,
     });
     expect(await f.deleter.preview("Rezepte/Fehlt.md")).toMatchObject({ ok: false });
+  });
+});
+
+describe("RecipeDeleter with the layout's folder (ADR 0015 point 2)", () => {
+  it("deletes in a new install: the stored folder is the legacy value, the recipes are in Better Cooking/Recipes", async () => {
+    const f = fake({ root: "Better Cooking/Recipes" });
+    const p = await f.deleter.preview("Better Cooking/Recipes/Brot.md", false);
+    expect(p).toMatchObject({ ok: true, title: "Brot", backups: 1 });
+    expect(await f.deleter.preview("Recipes/Brot.md", false)).toMatchObject({ ok: false });
   });
 });
 

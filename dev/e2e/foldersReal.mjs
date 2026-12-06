@@ -256,6 +256,23 @@ const state = (page) =>
       `new install: data.json holds no path (${paths.join(", ") || "none"}) and folderAuto is ${data.folderAuto}`,
     );
     check(data.folderAuto === true, "new install: data.json has folderAuto true");
+    // A recipe of the tree can be deleted: the delete service looks in the resolved folder, not in the stored legacy value (ADR 0015 point 2).
+    const gone = await page.evaluate(async (id) => {
+      const p = app.plugins.plugins[id];
+      const path = `${p.resolvedFolder()}/E2E Brot.md`;
+      if (!app.vault.getFolderByPath(p.resolvedFolder())) await app.vault.createFolder(p.resolvedFolder());
+      await app.vault.create(path, "# E2E Brot\n");
+      const pre = await p.deleter.preview(path, false);
+      if (!pre.ok) return `refused: ${pre.message}`;
+      const res = await p.deleter.run(path, {
+        translations: false,
+        title: pre.title,
+        shown: { files: [], targets: [] },
+      });
+      // Whether Obsidian's trash setting removes the file in this sandbox is not the point: the service accepted the path and trashed it.
+      return res.ok && res.deleted.includes(path) ? "deleted" : JSON.stringify(res);
+    }, ID);
+    check(gone === "deleted", `new install: a recipe in Better Cooking/Recipes can be deleted (${gone})`);
     await page.evaluate((id) => app.plugins.plugins[id].open(), ID);
     await page.waitForSelector(VIEW, { state: "visible" });
     await page.waitForTimeout(1500);

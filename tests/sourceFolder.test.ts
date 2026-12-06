@@ -4,9 +4,10 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 const SRC = path.resolve(import.meta.dirname, "..", "src");
-/** The resolver reads the stored value from `s.folder` (src/layoutState.ts); the row that edits it is the only other place. */
-const ALLOWED = new Set(["settingsRows.ts"]);
-const READS = /\bsettings(?:\(\))?\.folder\b|\bsettings\)\.folder\b/;
+/** The resolver reads the stored value (layoutState.ts), the move command writes it (moveNotesService.ts), the row edits it (settingsRows.ts). */
+const ALLOWED = new Set(["settingsRows.ts", "layoutState.ts", "moveNotesService.ts"]);
+const READS =
+  /\b(?:settings(?:\(\))?|s)\.folder\b|\bsettings\)\.folder\b|\{[^}]*\bfolder\b[^}]*\}\s*=\s*[\w.()]*settings\b/;
 
 function files(dir: string): string[] {
   return readdirSync(dir).flatMap((n) => {
@@ -30,8 +31,13 @@ describe("the recipe folder has one reader", () => {
       "this.plugin.settings.folder",
       "host.settings().folder",
       "(await load()).settings.folder",
+      "const { folder } = this.plugin.settings;",
+      "const { folderAuto, folder } = p.settings;",
+      "if (s.folder !== m.to)",
     ])
       expect(READS.test(code), code).toBe(true);
     expect(READS.test("p.resolvedFolder()")).toBe(false);
+    expect(READS.test("const { folderAuto } = p.settings;")).toBe(false);
+    expect(READS.test("this.plugin.settings.folderAuto")).toBe(false);
   });
 });

@@ -51,15 +51,19 @@ function move(files: Record<string, string> = OLD, o: { failOn?: string; setting
   const getFile = v.vault.getAbstractFileByPath;
   v.vault.getAbstractFileByPath = ((p: string) => getFile(p) ?? v.vault.getFolderByPath(p)) as never;
   const renames: [string, string][] = [];
+  /** The four stored note paths right after each rename, once Obsidian's listeners (`follow`) have run and before the command's own write. */
+  const stored: string[] = [];
   const fileManager = {
     renameFile: async (f: { path: string }, to: string) => {
-      if (o.failOn && f.path === o.failOn) throw new Error("Disk full.");
-      renames.push([f.path, to]);
+      // The file object takes the new path below, like Obsidian's: the old one is kept for the events.
+      const from = f.path;
+      if (o.failOn && from === o.failOn) throw new Error("Disk full.");
+      renames.push([from, to]);
       for (const p of [...v.files.keys()]) {
-        if (p === f.path || p.startsWith(`${f.path}/`)) {
+        if (p === from || p.startsWith(`${from}/`)) {
           const file = v.files.get(p)!;
           v.files.delete(p);
-          const now = to + p.slice(f.path.length);
+          const now = to + p.slice(from.length);
           (file as { path: string }).path = now;
           v.files.set(now, file);
           v.texts.set(now, v.texts.get(p) ?? "");
@@ -67,12 +71,16 @@ function move(files: Record<string, string> = OLD, o: { failOn?: string; setting
         }
       }
       for (const d of [...v.folders]) {
-        if (d === f.path || d.startsWith(`${f.path}/`)) {
+        if (d === from || d.startsWith(`${from}/`)) {
           v.folders.delete(d);
-          v.folders.add(to + d.slice(f.path.length));
+          v.folders.add(to + d.slice(from.length));
         }
       }
-      r.lists.vaultEvent("other", to, f.path);
+      // The two listeners of main.ts for Obsidian's rename event: the layout's, then the one that stores a renamed note's path (`follow`).
+      r.lists.vaultEvent("other", to, from);
+      r.lists.follow(from, to);
+      const k = r.plugin.settings;
+      stored.push([k.shoppingList, k.mealPlan, k.storesNote, k.cardsNote].filter(Boolean).join("|"));
     },
   };
   (r.plugin.app as Record<string, unknown>).fileManager = fileManager;
@@ -90,7 +98,7 @@ function move(files: Record<string, string> = OLD, o: { failOn?: string; setting
     save: (c) => r.save(c),
     recipeFolder: () => r.plugin.resolvedFolder(),
   });
-  return { ...r, mover, renames, catalogs, v };
+  return { ...r, mover, renames, stored, catalogs, v };
 }
 
 describe("the plan", () => {
@@ -164,6 +172,24 @@ describe("the run", () => {
     );
     // The second run has nothing to do.
     expect((await r.mover.plan()).items).toEqual([]);
+  });
+
+  it("with follow active the stored path is the new one after each move, and the command's own write agrees", async () => {
+    const r = move();
+    await r.mover.run(await r.mover.plan());
+    // After the first move (the list) the list key holds the new path while the others are still the pins of the old places.
+    expect(r.stored[0]).toBe("Better Cooking/Einkaufsliste.md|Wochenplan.md|Läden.md|Kundenkarten.md");
+    expect(r.stored[3]).toBe(
+      "Better Cooking/Einkaufsliste.md|Better Cooking/Wochenplan.md|Better Cooking/Läden.md|Better Cooking/Privat/Kundenkarten.md",
+    );
+    const s = r.plugin.settings;
+    expect([s.shoppingList, s.mealPlan, s.storesNote, s.cardsNote]).toEqual([
+      "Better Cooking/Einkaufsliste.md",
+      "Better Cooking/Wochenplan.md",
+      "Better Cooking/Läden.md",
+      "Better Cooking/Privat/Kundenkarten.md",
+    ]);
+    expect(s.moveUnfinished).toBe("");
   });
 
   it("the keys that are paths follow the moved folder and list, whatever events Obsidian sends", async () => {
