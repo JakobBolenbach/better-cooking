@@ -31,6 +31,7 @@ Template:
 | [0009](0009-ingredients-per-step.md)                  | Ingredients per step are written explicitly        | Accepted                  |
 | [0010](0010-agpl-with-a-commercial-license-option.md) | AGPL-3.0 with a commercial license option          | Accepted, amended by 0017 |
 | [0011](0011-the-ai-watches-the-video.md)              | The AI watches the video                           | Accepted                  |
-| [0012](0012-shopping-stores-prices-offers-cards.md)   | Shopping: stores, prices, offers and loyalty cards | Accepted, amended         |
+| [0012](0012-shopping-stores-prices-offers-cards.md)   | Shopping: stores, prices, offers and loyalty cards | Accepted, amended by 0018 |
 | [0013](0013-pictures-for-recipes-from-ai-ideas.md)    | Pictures for recipes saved from AI ideas           | Accepted                  |
 | [0017](0017-a-qr-decoder-under-apache-2.md)           | A QR decoder under Apache-2.0                      | Accepted                  |
+| [0018](0018-rewe-prices-from-stationary-search.md)    | REWE prices from the stationary product search     | Accepted                  |
