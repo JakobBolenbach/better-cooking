@@ -56,6 +56,7 @@ export const storesDe = {
   priceDateHint: "JJJJ-MM-TT oder TT.MM.JJJJ",
   priceSource: "Quelle",
   priceSourceNone: "nicht angegeben",
+  priceSourceNote: "Verknüpft mit dem Kassenbon {note}. Eine andere Quelle löst die Verknüpfung.",
   priceSrcManual: "Von Hand",
   priceSrcReceipt: "Kassenbon",
   priceSrcFlyer: "Prospekt",

@@ -33,6 +33,10 @@ function setup(existing: Record<string, string>, o: Parameters<typeof layoutSetu
     noteLang: r.plugin.noteLang,
     settings: () => r.plugin.settings,
     lists: r.lists,
+    stores: {
+      read: async () => "",
+      feedReceipt: async () => ({ added: 0, updated: 0, removed: 0, skipped: 0 }),
+    },
   });
   return { ...r, receipts, history: new ReceiptHistoryService(receipts) };
 }

@@ -150,6 +150,7 @@ export default class BetterCookingPlugin extends Plugin {
     noteLang: () => this.noteLang(),
     settings: () => this.settings,
     lists: this.lists,
+    stores: this.stores,
   });
   /** The history of the receipts, read only (ADR 0014, src/receiptHistoryService.ts). */
   receiptHistory = new ReceiptHistoryService(this.receipts);

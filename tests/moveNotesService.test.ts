@@ -105,6 +105,7 @@ function move(files: Record<string, string> = OLD, o: { failOn?: string; setting
     noteLang: () => "de",
     settings: () => r.plugin.settings,
     lists: r.lists,
+    stores: r.stores,
   });
   const mover = new MoveNotes({
     app: r.plugin.app as never,

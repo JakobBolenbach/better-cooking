@@ -166,7 +166,8 @@ function listProps({ v, s, p }: Ctx) {
       readPdf: (f) => p.receipts.readPdf(f.name, f.size, f.read),
       readText: (text: string) => p.receipts.readText(text),
       duplicate: (r) => p.receipts.duplicate(r),
-      save: (draft, receipt, keep) => p.receipts.save(draft, receipt, keep),
+      save: (draft, receipt, keep, feed) => p.receipts.save(draft, receipt, keep, feed),
+      priceBookStop: (chain: string) => p.receipts.priceBookStop(chain),
       openNote: (path: string) => void p.receipts.open(path),
     },
   } satisfies Partial<AppProps>;

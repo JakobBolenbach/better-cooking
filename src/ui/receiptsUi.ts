@@ -20,7 +20,9 @@ export interface ReceiptsApi {
   readText: (text: string) => Promise<ReadOutcome>;
   /** The path of a marked note with the same dedup hash in any place; undefined when there is none. */
   duplicate: (r: Receipt) => Promise<string | undefined>;
-  /** Writes the confirmed receipt (and the original only if kept). Nothing is written before this call. */
-  save: (draft: ReceiptDraft, receipt: Receipt, keepOriginal: boolean) => Promise<SaveOutcome>;
+  /** Writes the confirmed receipt (and the original only if kept, and the price book rows only if `feed`). Nothing is written before this call. */
+  save: (draft: ReceiptDraft, receipt: Receipt, keepOriginal: boolean, feed: boolean) => Promise<SaveOutcome>;
+  /** The stop of the Stores note whose name carries the receipt's prices (ADR 0014 "Store"); undefined when no stop of the chain is in use. */
+  priceBookStop: (chain: string) => Promise<string | undefined>;
   openNote: (path: string) => void;
 }
