@@ -1,0 +1,96 @@
+import { describe, expect, it } from "vitest";
+import { planShopping } from "../src/shopPlan";
+import type { PlanRequest, PriceRow, ShopItem, ShopStore } from "../src/shopPlan";
+import { pickVariant, planBetter, variantList } from "../src/shopVariants";
+
+// ADR 0016, choice 4 and A9: an offer that has no comparison price (no regular price anywhere, no estimate) takes no part in choosing the stores. It is not in the coverage
+// and not in the number the stores are chosen by; after the stores are chosen it is added at its offer price where a store of the plan has it. Fixed data, no clock.
+const TODAY = "2026-12-01";
+const item = (key: string): ShopItem => ({ key, name: key });
+const store = (id: string): ShopStore => ({ id, name: id.toUpperCase() });
+const price = (itemKey: string, s: string, p: number, extra: Partial<PriceRow> = {}): PriceRow => ({
+  item: itemKey,
+  store: s,
+  price: p,
+  ...extra,
+});
+const offer = (itemKey: string, s: string, p: number): PriceRow =>
+  price(itemKey, s, p, { from: "2026-11-30", until: "2026-12-06" });
+const req = (extra: Partial<PlanRequest> = {}): PlanRequest => ({ today: TODAY, mode: "atMost", ...extra });
+const stores = [store("a"), store("b")];
+
+describe("an offer without a comparison price", () => {
+  const items = [item("x"), item("y")];
+  // x costs the same in both stores; y is on offer in b only and has no regular price anywhere.
+  const rows = [price("x", "a", 1), price("x", "b", 1), offer("y", "b", 0.5)];
+
+  it("does not put the store that has it first (the test point of ADR 0016)", () => {
+    const r = planShopping(items, stores, rows, req());
+    expect(r.best?.stores.map((s) => s.id)).toEqual(["a"]);
+    expect(r.best?.missing).toMatchObject([{ key: "y", store: "B", price: 0.5, noComparison: true }]);
+    const v = variantList(r.byStoreCount);
+    expect(pickVariant(v)?.plan.stores.map((s) => s.id)).toEqual(["a"]);
+  });
+
+  it("is not counted as covered: a variant without it does not show a lower coverage", () => {
+    const r = planShopping(items, stores, rows, req());
+    const [one, two] = r.byStoreCount;
+    expect(one?.missing.filter((m) => !m.noComparison)).toEqual([]);
+    expect(two).toBeNull();
+    const asBought = { ...(one as NonNullable<typeof one>), missing: [] };
+    expect(planBetter(asBought, one)).toBe(false);
+  });
+
+  it("counts at its offer price in every variant, so none looks cheaper by lacking it", () => {
+    const r = planShopping(items, stores, rows, req());
+    expect(r.best?.ranking).toBe(1.5);
+    const b = planShopping(items, stores, rows, req({ mode: "chosen", chosen: ["b"] }));
+    expect(b.best?.ranking).toBe(1.5);
+  });
+
+  it("is bought after the stores are chosen when a store of the plan has the offer", () => {
+    const more = [item("x"), item("w"), item("y")];
+    const p = [price("x", "a", 1), price("x", "b", 0.8), price("w", "a", 1), price("w", "b", 1.5), offer("y", "b", 1)];
+    const r = planShopping(more, stores, p, req());
+    expect(r.best?.stores.map((s) => s.id).sort()).toEqual(["a", "b"]);
+    const bought = r.best?.stores.find((s) => s.id === "b")?.items.map((l) => l.key);
+    expect(bought).toContain("y");
+    expect(r.best?.stores.flatMap((s) => s.items).find((l) => l.key === "y")).toMatchObject({
+      offer: true,
+      noComparison: true,
+    });
+    expect(r.best?.missing).toEqual([]);
+  });
+
+  it("is bought in a store the user chose, even when it is the only thing there", () => {
+    const r = planShopping(items, stores, rows, req({ mode: "chosen", chosen: ["a", "b"] }));
+    expect(r.best?.stores.find((s) => s.id === "b")).toMatchObject({ nothingToBuy: false });
+    expect(r.best?.stores.find((s) => s.id === "b")?.items.map((l) => l.key)).toContain("y");
+  });
+
+  it("still takes part in the choice when it is the only thing on the list (nothing else to choose by)", () => {
+    const r = planShopping([item("y")], stores, [offer("y", "b", 0.5)], req());
+    expect(r.best?.stores.map((s) => s.id)).toEqual(["b"]);
+    expect(r.best?.missing).toEqual([]);
+  });
+});
+
+describe("an offer with a comparison price still counts as bought", () => {
+  const items = [item("x"), item("y")];
+  it("a regular price of the item in another store is the comparison", () => {
+    const rows = [price("x", "a", 1), price("x", "b", 1), offer("y", "b", 0.5), price("y", "c", 2)];
+    const r = planShopping(items, [...stores, store("c")], rows, req());
+    expect(r.best?.stores.map((s) => s.id)).toEqual(["b"]);
+    expect(r.best?.missing).toEqual([]);
+  });
+  it("a regular price of the same store is the comparison", () => {
+    const rows = [price("x", "a", 1), price("x", "b", 1), offer("y", "b", 0.5), price("y", "b", 0.9)];
+    const r = planShopping(items, stores, rows, req());
+    expect(r.best?.stores.map((s) => s.id)).toEqual(["b"]);
+  });
+  it("a reference price (an estimate) is the comparison", () => {
+    const rows = [price("x", "a", 1), price("x", "b", 1), offer("y", "b", 0.5)];
+    const r = planShopping(items, stores, rows, req({ estimate: (i) => (i === 1 ? 2 : undefined) }));
+    expect(r.best?.stores.map((s) => s.id)).toEqual(["b"]);
+  });
+});

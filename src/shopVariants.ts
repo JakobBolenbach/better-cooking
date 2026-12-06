@@ -33,9 +33,10 @@ export interface PlanVariant {
 /**
  * The items a plan cannot buy: the ones it leaves out. An item bought by a substitute product counts as covered (ADR 0012 addendum 03.12.2026, point 3,
  * confirmed by the owner 05.12.2026: the store counts as having the item for coverage, ranking and tie-break), like an item bought by another estimate.
+ * An offer without a comparison price (ADR 0016, choice 4) is never counted: it took no part in choosing the stores, so it neither lifts a variant nor weighs against it.
  * The order holds for one, two and three stores alike, because the winner of every store count is picked with it (src/shopPlan.ts).
  */
-export const unbought = (p: ShopPlan): number => p.missing.length;
+export const unbought = (p: ShopPlan): number => p.missing.filter((m) => !m.noComparison).length;
 
 /** Fewer items left out first (a substitute covers an item), then a lower ranking (total plus the missing items' prices); on a tie the other plan stays. */
 export const planBetter = (a: ShopPlan, b: ShopPlan | null): boolean =>

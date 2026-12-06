@@ -8,6 +8,7 @@
 // is ignored for all and the result names the stores without distance.
 // Plans rank by the number of missing items first (fewer always wins), then by total plus a stand-in for every missing item (the same for the item in every
 // plan: its cheapest real price in any store, else its cheapest substitute price, else its reference price, D9, else nothing; ADR 0016, choice 6), then fewer stores (the earlier set stays).
+// An offer without a comparison price (no regular price anywhere, no estimate) takes no part in choosing the stores: it is not in the coverage and not in the number, and is added after the stores are chosen (ADR 0016, choice 4, A9).
 // Missing items are listed, with the cheapest store and price elsewhere; they add nothing to the plan's own `total` (the page's shown total adds their stand-ins). With at least two stores visited, a store used for one or two items that cost
 // less than its per-store and trip cost comes with a "detour" hint, the plan is not changed. A store that sells
 // nothing of the list is dropped first (atMost), then at most MAX_CANDIDATES (8) candidates are tried as sets: the stores the user said "yes" to first,
@@ -21,6 +22,7 @@ import {
   DEFAULT_SHOP_SETTINGS,
   MAX_CANDIDATES,
   MAX_STORES,
+  isOffer,
   isoDay,
   isSubstitutePrice,
   realScope,
@@ -126,6 +128,36 @@ function cheapestSubstitute(all: ShopStore[], perItem: Map<string, NeedPrice>[])
   });
 }
 
+/**
+ * Per item: is it an offer without a comparison price (ADR 0016, choice 4, A9)? Its usable prices are offers only, no store has a regular price for it (a "statt" price
+ * counts as one) and the request has no estimate. Such an item takes no part in choosing the stores. When that holds for every item nothing is left to choose by, so
+ * all of them take part as before.
+ */
+function offersWithoutComparison(
+  items: ShopItem[],
+  perItem: Map<string, NeedPrice>[],
+  prices: PriceRow[],
+  s: ShopSettings,
+  req: PlanRequest,
+  scope: ReadonlySet<string> | undefined,
+): boolean[] {
+  const flags = items.map((it, ii) => {
+    const own = [...perItem[ii].values()];
+    if (!own.some((p) => p.offer && !isSubstitutePrice(p)) || own.some((p) => !p.offer)) return false;
+    if (req.estimate?.(ii) !== undefined) return false;
+    return (
+      usablePrices(
+        it,
+        prices.filter((r) => !isOffer(r)),
+        s,
+        req.today,
+        scope,
+      ).size === 0
+    );
+  });
+  return flags.every(Boolean) ? flags.map(() => false) : flags;
+}
+
 /** Plans for the request: see the header of this file. Stores with the same id as an earlier one are ignored. */
 export function planShopping(
   items: ShopItem[],
@@ -173,6 +205,7 @@ export function planShopping(
   const ctx: Context = {
     items,
     stores,
+    noCompare: offersWithoutComparison(items, perItem, prices, s, req, scope),
     travelCounted,
     s,
     ...(tour ? { tour } : {}),

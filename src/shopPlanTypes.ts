@@ -65,6 +65,8 @@ export interface PlanLine {
   cheaper?: { product: string; price: number };
   /** The price is a struck-through "statt" price kept as a regular price. */
   earlier?: boolean;
+  /** An offer that has no comparison price (no regular price, no estimate; ADR 0016, choice 4): it took no part in choosing the stores and claims no saving. */
+  noComparison?: boolean;
   /** The AI rated the product as a poor match; it is the only one that could be priced. */
   aiNo?: boolean;
   /** The product is a substitute (src/productSubstitute.ts): "Ersatz: <product>, geschätzt". */
@@ -164,6 +166,8 @@ export interface MissingItem {
   /** Name of the cheapest store that sells it, among all given stores. */
   store?: string;
   price?: number;
+  /** The price is an offer without a comparison price (ADR 0016, choice 4): the item is not counted as left out (coverage) and did not take part in choosing the stores; its offer price is the stand-in, as for every missing item. */
+  noComparison?: boolean;
   /** Only without `price`: the cheapest substitute (an estimate) any given store has for it; it counts in the ranking, so the page names it. */
   substitute?: { store: string; price: number };
 }
