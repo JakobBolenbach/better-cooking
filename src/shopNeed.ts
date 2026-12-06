@@ -71,12 +71,12 @@ function inPieces(item: PriceWish, priced: PackPrice): PricedNeed | null {
 
 /**
  * A need in grams ("200 g Zitronen") against a price per piece or a pack in pieces ("5 Stück"): the weight becomes pieces through the
- * typical piece weight (rounded up: 200 g are 2 lemons), so the pack still counts. Not for a need from a container, nor for an item
- * without a piece weight, nor for "je Stück": that is one whole pack of unknown content (a tray of tomatoes), not one piece.
+ * typical piece weight (rounded up: 200 g are 2 lemons), so the pack still counts. "je Stück" is one piece here, as in inPieces and in
+ * a need in pieces ("3 Zwiebeln" against "je Stück"): the line names the pieces and their weight, so a wrong assumption shows. Not for
+ * a need from a container, nor for an item without a piece weight.
  */
 function weightInPieces(item: PriceWish, priced: PackPrice): PricedNeed | null {
-  if (item.unit !== "g" || item.amount === undefined || item.packOnly || item.estimatedPart || priced.perPiece)
-    return null;
+  if (item.unit !== "g" || item.amount === undefined || item.packOnly || item.estimatedPart) return null;
   const each = pieceWeight(item.key);
   if (each === undefined) return null;
   const count = Math.max(1, Math.ceil(item.amount / each - 1e-9));

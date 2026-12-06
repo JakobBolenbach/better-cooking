@@ -43,3 +43,17 @@ const PRODUCT_FORMS = [
   "smoked",
 ].map((w) => ingredientKey(w));
 export const isProductForm = (word: string): boolean => PRODUCT_FORMS.some((p) => word.includes(p));
+
+/** Stems of a seasoning or powder form: the name is then a mass of spice, never a fresh piece ("Paprika edelsüß", "Knoblauch granuliert"). */
+const MASS_FORMS = [
+  ...["gemahlen", "granuliert", "granulat", "edelsüß", "rosenscharf", "gerebelt", "pulver", "flocken", "flakes"],
+  ...["ground", "powder", "granulated"],
+].map((w) => ingredientKey(w));
+/** Is this word (an ingredientKey word) a spice or powder form? A word that starts with the stem; a compound ("Knoblauchpulver") is a word of its own. */
+export const isMassForm = (word: string): boolean => MASS_FORMS.some((f) => word.startsWith(f));
+
+/** Words that make "Paprika" the ground spice: "Paprika scharf", "Paprika mild", "Paprika ungarisch" (a fresh pepper is never sold so). */
+const PAPRIKA_SEASONING = new Set(["scharf", "mild", "ungarisch"]);
+/** Is this key (the words of an ingredientKey) the ground spice Paprika by a seasoning word ("paprika scharf")? */
+export const isSpicePaprikaKey = (words: string[]): boolean =>
+  words.includes("paprika") && words.some((w) => PAPRIKA_SEASONING.has(w));
