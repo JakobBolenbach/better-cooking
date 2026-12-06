@@ -80,14 +80,15 @@ const mount = (
     noKit?: boolean;
   } = {},
 ) => {
-  const settings = { ...DEFAULTS, shopStoreCost: 0 };
+  const settings = { ...DEFAULTS, shopStoreCost: 0, shopKmCost: 0.3 };
   const Page = () =>
     h(ShopPlanPage, {
       shopping: over.shopping ?? LIST,
       stores: over.stores ?? STORES,
       ...(over.catalogs ? { catalogs: over.catalogs } : {}),
       settings,
-      ui: useShopPlanUi(),
+      // the device remembers the tap on the 2 stores variant (the first selection is the cheapest one, which is the plan with one store here)
+      ui: useShopPlanUi({ load: () => 2, save: () => undefined }),
       ...(over.noKit ? {} : { routeKit: kit(over.mobile ?? false) }),
       onStores: () => undefined,
       onBack: () => undefined,
@@ -227,13 +228,27 @@ describe("reference prices on the page", () => {
     expect(ref.textContent).toContain("1 kg sugar".replace("sugar", "Zucker"));
     expect(ref.textContent).toContain("reference price (Aldi Nord)");
     expect(ref.querySelector(".rz-sp-preis")?.textContent).toBe("≈ €0.99");
-    expect(ref.textContent).toContain("Reference prices about €0.99");
-    expect(q("[data-ref-total]")?.textContent).toMatch(
-      /^With reference prices about €[\d.]+, of which estimated €0\.99$/,
-    );
+    // the estimate is named once as a sum, on the pressed variant button whose number is the total; not again in the section or under the total
+    expect(ref.textContent).not.toContain("Reference prices about");
+    expect(q("[data-stand-in]")).toBeNull();
+    expect(q(".rz-sp-variante[aria-pressed=true]")?.textContent).toContain("of which estimated €0.99");
+    expect(q(".rz-sp-gesamt")?.textContent).not.toContain("estimated");
+    // the intro under the section agrees with the big total: the estimate is in it
+    expect(ref.textContent).toContain("part of the big total");
+    expect(ref.textContent).not.toContain("not in the plan's total");
     // only the item without any price stays under "not in this plan"
     expect(q(".rz-sp-fehlt")?.textContent).toContain("Kaviar");
     expect(q(".rz-sp-fehlt")?.textContent).not.toContain("Zucker");
+  });
+  it("keeps the line with the estimate under the total where there is no variant to compare (Only these stores)", () => {
+    mount({ catalogs: { "aldi-nord": ALDI_NORD } });
+    const only = [...g.root.querySelectorAll<HTMLElement>("button")].find((b) =>
+      /Only these stores/.test(b.textContent ?? ""),
+    );
+    expect(only).toBeDefined();
+    void act(() => only!.click());
+    expect(q(".rz-sp-varianten")).toBeNull();
+    expect(q("[data-stand-in]")?.textContent).toBe("of which estimated €0.99");
   });
   it("marks a reference price made of a substitute product as an estimate", () => {
     const aldi = formatCatalog(

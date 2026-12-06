@@ -4,7 +4,7 @@
 // Tested in tests/shopPlanRoute.test.ts.
 
 import type { LatLng } from "./geo";
-import { directionsUrl, driveMinutes, roadKm, type DirectionsLink, type PlacePoint } from "./geoRoute";
+import { directionsUrl, driveMinutes, roadKmShown, type DirectionsLink, type PlacePoint } from "./geoRoute";
 import type { PlanStore, ShopPlan } from "./shopPlanTypes";
 import type { MapStop } from "./ui/storeMapLayers";
 
@@ -46,7 +46,7 @@ export interface RouteView {
 
 const leg = (straight: number): Leg => {
   const { min, max } = driveMinutes(straight);
-  return { km: Math.round(roadKm(straight) * 10) / 10, min, max };
+  return { km: roadKmShown(straight), min, max };
 };
 
 type Placed = PlanStore & { stop: NonNullable<PlanStore["stop"]> };
