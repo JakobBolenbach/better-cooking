@@ -27,7 +27,7 @@ function readPack(text: string, key: string): (NonNullable<ReturnType<typeof par
  * size, not one piece. A need in grams or millilitres is priced by it, never as a count of pieces (500 g of tomatoes against that tray
  * are one tray, not seven pieces; 150 g of limes against a net of 5 are one net; 400 ml of cream against "Schlagsahne 200 ml" are two
  * packs). A title with "ca." is an approximation, so that price is marked as estimated. A need in pieces ("6 Tomaten") reads a titled
- * count as it is. A titled weight is the pack or the piece by the one decision of `isPack`, which looks at both sides; an item without
+ * count as it is. A titled weight is the pack or the piece by the one decision of `isPack`, which looks at the title and the piece weight; an item without
  * a piece weight keeps the row per piece. Millilitres of a titled volume are no piece weight, so a need in pieces never reads them.
  * The title always names a pack, never loose goods, so it is read without the item (the 1-kg rule of readPackText is for the Amount
  * field). The row comes back with that size as its Amount, so the price, the packs and the plan line all read the same pack
@@ -53,18 +53,31 @@ const TITLED = new WeakMap<PriceRow, Map<string, PriceRow>>();
 const APPROXIMATE = new WeakSet<PriceRow>();
 const ABOUT = /(?:^|[^\p{L}])(?:ca\.?|circa|etwa|ungefähr)(?![\p{L}])|~/iu;
 
+/** "Schale" as the peel of a citrus fruit ("Schale unbehandelt", "Schale zum Verzehr nicht geeignet") is no tray. */
+const PEEL =
+  /schale\s+(?:unbehandelt|ungewachst|gewachst|zum|nicht|essbar)|(?:unbehandelte|ungewachste|essbare)\s+schale/iu;
+/** A count of two or more in the title ("2er", "4 Stück"): the title names a multipack. */
+const TITLE_COUNT = /(?:^|[^\p{L}\d])(?:[2-9]|[1-9]\d+)\s*(?:er|stück|stk\.?)(?![\p{L}])/iu;
+
+/** Does the product title itself name a pack: a pack word (not the peel), a multipack ("2 x 500 g") or a count ("4er", "6 Stück")? */
+function titleNamesPack(title: string): boolean {
+  const t = title.replace(PEEL, " ");
+  return namesPack(t) || TITLE_COUNT.test(t);
+}
+
 /**
  * Can a titled weight (`grams`) be one piece of `each` grams, or is it a pack? It is decided from the title and the piece weight alone,
- * never from the count, so one row reads the same for every need and the price never falls as the count grows. The table is rounded up,
- * so a single piece seldom weighs more than 1.5 times its table weight: from there on the title is a pack (of two or more), below it one
- * piece. For one or two pieces the price is the same either way. A word for a pack in the title ("Schale", "Netz", "Beutel", "2 x 500 g")
- * settles it at once.
+ * never from the count, so one row reads the same for every need and the price never falls as the count grows. A word or a count for a
+ * pack in the title ("Schale", "Netz", "2 x 500 g", "4er") settles it at once. Otherwise the weight counts only with a margin on both
+ * sides: from twice the piece weight a title is a pack; below that it stays one piece, the old reading. The table is rounded up, so a
+ * heavy single piece ("Lauch ca. 300 g", "Mango ca. 550 g") lies between 1 and 2 times its table weight and must not read as a pack,
+ * and a light pack of two lies there, too, and is priced per piece (a little too high, never too low).
  */
 function isPack(grams: number, each: number, title: string): boolean {
-  return namesPack(title) || grams / each >= PACK_RATIO;
+  return titleNamesPack(title) || grams / each >= PACK_RATIO;
 }
-/** A titled weight is a pack from this many piece weights on (the piece table is rounded up, a single piece lies seldom above it). */
-const PACK_RATIO = 1.5;
+/** A titled weight without a pack word is a pack from this many piece weights on. */
+const PACK_RATIO = 2;
 
 function readTitledPack(row: PriceRow, item: PriceWish, text: string, measured: boolean): PriceRow {
   if (!parseAmount(text)?.perPiece) return row;
