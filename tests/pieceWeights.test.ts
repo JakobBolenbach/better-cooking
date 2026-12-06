@@ -6,6 +6,7 @@ import { priceForNeed, priceNeed, usablePrices, DEFAULT_SHOP_SETTINGS } from "..
 import type { PriceRow } from "../src/shopPrices";
 import { planInput, runPlan } from "../src/shopPlanItems";
 import { planView } from "../src/shopPlanView";
+import { lineFacts } from "../src/ui/shopPlanParts";
 
 const w = (name: string) => pieceWeight(ingredientKey(name));
 const row = (extra: Partial<PriceRow>): PriceRow => ({
@@ -252,6 +253,14 @@ describe("a weight on the list against a market that sells by the piece (#410)",
       pieceGrams: 100,
     });
   });
+  it('prices a tray sold "je Stück" by the weight its product names, not as seven pieces', () => {
+    const tomatoes = { key: ingredientKey("Tomaten"), amount: 500, unit: "g" };
+    const tray = row({ item: tomatoes.key, price: 1.99, amount: "je Stück", product: "Rispentomaten 500 g" });
+    expect(priceNeed(tray, tomatoes, true)).toMatchObject({ price: 1.99 });
+    expect(priceNeed(tray, { ...tomatoes, amount: 900 }, true)).toMatchObject({ price: 3.98 });
+    const plain = row({ item: tomatoes.key, price: 0.4, amount: "je Stück", product: "Tomate" });
+    expect(priceNeed(plain, tomatoes, true)).toMatchObject({ price: 2.8, pieces: 7 });
+  });
   it("does not turn a weight of a spice form into pieces", () => {
     const spice = { key: ingredientKey("Paprika edelsüß"), amount: 10, unit: "g" };
     expect(w("Paprika edelsüß")).toBeUndefined();
@@ -283,5 +292,16 @@ describe("a weight on the list against a market that sells by the piece (#410)",
     const v = planView(runPlan(input, req), input, req)!;
     expect(v.missing).toEqual([]);
     expect(v.stores[0].lines[0]).toMatchObject({ price: 1.49, estimatedAll: 2, pieceGrams: 100 });
+  });
+  it("says the need once, with its unit, and the pieces with their weight", () => {
+    const stores = `# Stores\n\n## Rewe\n\n## Prices\n\n| Store | Item | Brand | Price | Amount | From | Until | Seen | Source |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n| Rewe | Zitronen |  | 1.49 | 5 Stück |  |  | 2026-11-20 | retailer page |\n`;
+    const input = planInput("- [ ] 200 g Zitronen\n", stores);
+    const req = { today: "2026-12-01", mode: "atMost" as const };
+    const line = planView(runPlan(input, req), input, req)!.stores[0].lines[0];
+    expect(line.need).toBe("200 g");
+    const facts = lineFacts(line);
+    expect(facts).toContain("you need 200 g, ≈ 2 pcs (1 pc ≈ 100 g, estimated)");
+    expect(facts).not.toContain("you need ≈ 2");
+    expect(facts.match(/2 pcs/g)).toHaveLength(1);
   });
 });

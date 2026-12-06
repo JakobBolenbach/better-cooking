@@ -3,6 +3,7 @@
 // Tested in tests/shopPrices.test.ts and tests/pieceWeights.test.ts.
 
 import { cents } from "./money";
+import { readPackText } from "./packText";
 import { amountKind } from "./shopBundle";
 import { estimatedGrams, pieceWeight } from "./pieceWeights";
 import { convertUnit, gramsToMl, isHerb, mlToGrams } from "./unitConversion";
@@ -18,6 +19,17 @@ function readPack(text: string, key: string): (NonNullable<ReturnType<typeof par
   const pack = parseAmount(text);
   const c = pack && !pack.loose ? convertUnit(pack.unit, key) : null;
   return pack && c && "factor" in c ? { size: pack.size * c.factor, unit: c.unit, table: true } : pack;
+}
+
+/**
+ * A row "je Stück" whose product names its weight ("Rispentomaten 500 g") is a pack of that weight, not one piece: a need in grams is
+ * priced by it, never as a count of pieces (500 g of tomatoes against that tray are one tray, not seven pieces). Only for a need in grams.
+ */
+function titledPack(pack: NonNullable<ReturnType<typeof readPack>>, row: PriceRow, item: PriceWish) {
+  if (!pack.perPiece || item.unit !== "g" || !row.product) return pack;
+  const read = readPackText(row.product, item.key);
+  const titled = read ? parseAmount(read.amount) : null;
+  return read && titled && !titled.loose && titled.unit ? (readPack(read.amount, item.key) ?? pack) : pack;
 }
 
 /** Whole packs the item's need takes from a row with a pack amount; undefined otherwise. `need`: the amount the price was made for. */
@@ -161,7 +173,8 @@ export function priceNeed(row: PriceRow, item: PriceWish, estimate = false, unch
   const text = row.amount?.trim();
   // An empty amount: the price is for what the list needs ("3 Bund" at 0.99 stay 0.99), whatever the unit.
   if (!text) return { price: cents(row.price) };
-  const pack = readPack(text, item.key);
+  const read = readPack(text, item.key);
+  const pack = read && titledPack(read, row, item);
   if (!pack || (pack.loose && item.packOnly)) return null;
   if (item.amount === undefined) return pack.loose ? null : { price: cents(row.price) };
   const priced: PackPrice = { ...pack, price: row.price };

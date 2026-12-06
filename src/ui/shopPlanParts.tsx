@@ -45,10 +45,14 @@ export function lineFacts(l: LineView): string {
           ? tr("shopPlanFetchedOn", { date: shortDate(l.seen) }) // a fetched offer: the day it was fetched, next to "offer until"
           : "";
   return [
-    l.need ? tr("shopPlanNeed", { amount: l.need }) : "",
+    l.need && l.estimatedAll && l.pieceGrams
+      ? tr("shopPlanNeedPieces", { amount: l.need, n: l.estimatedAll, g: l.pieceGrams })
+      : l.need
+        ? tr("shopPlanNeed", { amount: l.need })
+        : "",
     l.estimatedNeed ? tr("shopPlanNeedEstimated", { amount: l.estimatedNeed }) : "",
     l.estimated ? tr("shopPlanEstimated", { amount: l.estimated }) : "",
-    l.estimatedAll
+    l.estimatedAll && !(l.need && l.pieceGrams)
       ? tr(l.pieceGrams ? "shopPlanEstimatedAllWeight" : "shopPlanEstimatedAll", {
           n: l.estimatedAll,
           g: l.pieceGrams ?? "",
