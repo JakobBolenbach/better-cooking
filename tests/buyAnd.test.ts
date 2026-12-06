@@ -5,7 +5,7 @@ import { splitOr } from "../src/buyOr";
 
 describe("'und' is not cut at buy-name level", () => {
   // Cutting would make the second noun a fallback for the first (a pepper price for the line "Salz und Pfeffer"); two items need a
-  // split where list lines are built (follow-up). Until then the text stays one name.
+  // split where list lines are built (src/splitAnd.ts). The buy name itself stays one name.
   it("keeps every pair whole", () => {
     for (const t of [
       "Salz und Pfeffer",
