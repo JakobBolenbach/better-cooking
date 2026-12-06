@@ -4,7 +4,7 @@
 import { tr } from "../i18n";
 import { formatKm } from "./formatKm";
 import type { VariantView } from "../shopVariants";
-import { money } from "./shopPlanParts";
+import { money, standInText } from "./shopPlanParts";
 
 /** "1 Laden: 34,20 €": the number of stores and the total. */
 export const variantHead = (v: VariantView): string =>
@@ -16,8 +16,7 @@ export const variantHead = (v: VariantView): string =>
 export const variantDetail = (v: VariantView): string =>
   [
     v.saving !== undefined ? tr("shopVariantSaves", { sum: money(v.saving) }) : "",
-    v.elsewhere !== undefined ? tr("shopVariantElsewhere", { sum: money(v.elsewhere) }) : "",
-    v.estimated !== undefined ? tr("shopVariantEstimated", { sum: money(v.estimated) }) : "",
+    standInText(v),
     v.covers ? (v.covers === 1 ? tr("shopVariantCoversOne") : tr("shopVariantCovers", { n: v.covers })) : "",
     v.extraKm === undefined
       ? ""

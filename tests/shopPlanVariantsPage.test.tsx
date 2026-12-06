@@ -7,6 +7,7 @@ import { h, render } from "preact";
 import { ShopPlanPage } from "../src/ui/shopPlanPage";
 import { useShopPlanUi } from "../src/ui/shopPlanUi";
 import { variantDetail } from "../src/ui/shopPlanVariants";
+import { standInText } from "../src/ui/shopPlanParts";
 import { DEFAULTS } from "../src/settings";
 import { setLanguage } from "../src/i18n";
 import type { LocalStore } from "../src/localStore";
@@ -76,31 +77,34 @@ describe("the number of a plan that cannot buy everything", () => {
     // the 2-store plan buys everything; the 1-store plan (Rewe) leaves the milk, which Penny sells for 1,00:
     // the same number on both buttons (items 1,20 plus the milk at 1,00), and a tie goes to the plan with fewer stores (ADR 0016, choice 1)
     expect(buttons().map((b) => b.getAttribute("aria-pressed"))).toEqual(["true", "false"]);
-    expect(g.root.querySelector("[data-stand-in]")).toBeNull();
+    // the same two parts as on the pressed button stand under the one total, so the total and the number it is made of read alike
+    expect(g.root.querySelector("[data-stand-in]")?.textContent).toBe("of which not in this plan €1.00");
     const total = () => g.root.querySelector(".rz-sp-gesamt-summe")?.textContent;
     expect(total()).toBe("Total €2.20");
     await click(buttons()[0]);
     // the big line is the number on the pressed button (the one that orders the variants and "saves" is made of), the plan's own total stays in the parts line
     expect(total()).toBe("Total €2.20");
     expect(buttons()[0].textContent).toContain("€2.20");
-    expect(g.root.querySelector(".rz-sp-gesamt")?.textContent).toContain("items €1.20");
-    // named once: on the pressed button, not again under the total
-    expect(g.root.querySelector("[data-stand-in]")).toBeNull();
+    expect(g.root.querySelector(".rz-sp-gesamt")?.textContent).toContain("bought items €1.20");
+    // named on the pressed button and under the total (one line, no second total)
+    expect(g.root.querySelector("[data-stand-in]")?.textContent).toBe("of which not in this plan €1.00");
     expect(buttons()[0].textContent).toContain("of which not in this plan €1.00");
-    expect(g.root.textContent?.match(/of which not in this plan/g)).toHaveLength(1);
+    expect(g.root.textContent?.match(/of which not in this plan/g)).toHaveLength(2);
+    expect(g.root.textContent?.match(/Total €/g)).toHaveLength(1);
     expect(g.root.textContent).not.toContain("Comparison total");
-    // the big number holds the milk: the line under it says so, it never says "without" for an item that is in the number
+    // the big number holds the milk: the box shows its amount, so the parts add up to the big line (bought items 1,20 plus 1,00 not bought is 2,20), and never says "without" for an item that is in the number
     const gesamt = g.root.querySelector(".rz-sp-gesamt")?.textContent ?? "";
-    // with its amount, so the parts of the box add up to the big line (items 1,20 plus 1,00 is 2,20)
-    expect(gesamt).toContain("including 1 item this plan does not buy, €1.00");
+    expect(gesamt).toContain("bought items €1.20 · not bought €1.00");
+    expect(gesamt).toContain("of which not in this plan €1.00");
     expect(gesamt).not.toContain("without 1 item");
+    expect(gesamt).not.toContain("including");
   });
   it("names an item without any price apart from the ones in the number (beside the buttons)", async () => {
     setLanguage("en");
     mount(`# Stores\n\n## Penny\n\n## Rewe\n\n${TWO}\n`, undefined, { shopMaxStores: 2 }, `${LIST}- [ ] Salz\n`);
     await click(buttons()[0]);
     const gesamt = g.root.querySelector(".rz-sp-gesamt")?.textContent ?? "";
-    expect(gesamt).toContain("including 1 item this plan does not buy, €");
+    expect(gesamt).toContain("of which not in this plan €1.00");
     expect(gesamt).toContain("without 1 item that has no price");
   });
   it("leaves the real price of another store out of the total in the mode Only these stores, where the plan has no counterpart (one total on the page)", async () => {
@@ -213,5 +217,17 @@ describe("variants on the page", () => {
       [...g.root.querySelectorAll<HTMLElement>("[role=radio]")].find((b) => /Only these/.test(b.textContent ?? "")),
     );
     expect(buttons()).toHaveLength(0);
+  });
+});
+
+describe("the two parts of a total (ADR 0016, A2)", () => {
+  it("names them with the labels the owner confirmed, in this order, and nothing for a part that is 0", () => {
+    setLanguage("de");
+    expect(standInText({ elsewhere: 1, estimated: 5.88 })).toBe(
+      "davon nicht in diesem Plan 1,00\u00a0€, davon geschätzt 5,88\u00a0€",
+    );
+    expect(standInText({ estimated: 9.8 })).toBe("davon geschätzt 9,80\u00a0€");
+    expect(standInText({ elsewhere: 0, estimated: 0 })).toBe("");
+    setLanguage("en");
   });
 });

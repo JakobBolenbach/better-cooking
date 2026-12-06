@@ -2,8 +2,7 @@
 // taps (src/ui/useNear.ts), the block (src/ui/nearBlock.tsx), the result (src/ui/nearResult.tsx) and the stops with the map
 // (src/ui/nearStops.tsx). Place, radius and stops are read from the text of the Stores note, so what is shown is what the note holds. The hint
 // for a plan without place and store sits on top. Part of the UI from src/ui/storesPage.tsx (Preact).
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import type { PricesApi } from "../fetchProgress";
+import { useEffect, useMemo, useRef } from "preact/hooks";
 import { needsInput, placeOfText } from "../nearHint";
 import { CHAINS } from "../chains";
 import type { NearApi } from "../nearApi";
@@ -17,36 +16,29 @@ import { NeedsInputHint } from "./needsInputHint";
 import type { StoresResult } from "./storesUi";
 import { useNear } from "./useNear";
 import { useNearEdit } from "./useNearEdit";
+import { useGate } from "./useGate";
 import { tr } from "../i18n";
-
-/** Is a price fetch on? Drawn again when it starts or ends. */
-function useFetching(api?: PricesApi): boolean {
-  const [, tick] = useState(0);
-  useEffect(() => api?.subscribe(() => tick((n) => n + 1)), [api]);
-  return api?.state().running ?? false;
-}
 
 export function NearSection(p: {
   api: NearApi;
   /** Text of the Stores note ("" without a note). */
   text: string;
   onEdit: (edit: StoresEdit) => Promise<StoresResult>;
-  prices?: PricesApi;
   /** The plan page's hint button asked to start here: the place field is focused once. */
   focus: boolean;
   onFocused: () => void;
   announce: (text: string) => void;
-  /** A store search is on: the price fetch of the page waits for it. */
-  onSearching?: (on: boolean) => void;
 }) {
   const place = useMemo(() => placeOfText(p.text), [p.text]);
   const near = useNear(p.api, place);
   const root = useRef<HTMLDivElement>(null);
-  const fetching = useFetching(p.prices);
+  // The one source for "something else is on": whoever holds the gate (a fetch, a search of a panel that is gone) switches the buttons off and
+  // names the reason (#300).
+  const holder = useGate(p.api.requests);
+  const held = holder !== null;
   const groups = useMemo(() => stopGroups(p.text, place.coords, place.radius), [p.text, place.coords, place.radius]);
   const lacking = useMemo(() => needsInput(p.text), [p.text]);
   const edit = useNearEdit(p.onEdit, p.announce);
-  useEffect(() => p.onSearching?.(near.searching), [near.searching]);
   // A new search starts from a clean page: an earlier "tap once more" no longer fits.
   useEffect(() => {
     if (near.runs > 0) edit.clear();
@@ -72,7 +64,7 @@ export function NearSection(p: {
   return (
     <div ref={root}>
       {lacking && <NeedsInputHint onNear={goHere} />}
-      <NearBlock place={place} near={near} fetching={fetching} onCancel={() => p.api.cancel()}>
+      <NearBlock place={place} near={near} holder={holder} onCancel={() => p.api.cancel()}>
         {near.result && <NearResult result={near.result} groups={groups} busy={edit.busy} onAdd={addAnyway} />}
       </NearBlock>
       <EdekaPick
@@ -80,14 +72,14 @@ export function NearSection(p: {
         text={p.text}
         placeText={place.text}
         edit={edit}
-        locked={near.searching || near.looking || fetching}
+        locked={near.searching || near.looking || held}
       />
       <RewePick
         api={p.api}
         text={p.text}
         placeText={place.text}
         edit={edit}
-        locked={near.searching || near.looking || fetching}
+        locked={near.searching || near.looking || held}
       />
       {edit.said && (
         <p key={edit.times} class="rz-hinweis rz-hinweis-warn" role="alert" data-near-edit-said>

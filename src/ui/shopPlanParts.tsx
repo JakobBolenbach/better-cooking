@@ -1,5 +1,6 @@
 // Parts of the page "Shopping plan" (#238, ADR 0012): the store sections, the total and the notes under the plan. Display only.
 // Part of the UI from src/ui/shopPlanPage.tsx (Preact).
+import { EPS, cents } from "../money";
 import { formatEuro } from "../storesView";
 import { formatDate, locale, tr, type Key } from "../i18n";
 import { todayIso } from "../parse";
@@ -213,14 +214,23 @@ export function StoreSections({ stores, onChoice }: { stores: StoreView[]; onCho
   );
 }
 
-/** Without variant buttons (Only these stores, one variant) the estimate in the total is named under it; beside buttons the pressed button names its parts. */
-function estimateLine(view: PlanView) {
-  if (view.variants.length > 0 || view.estimated <= 0) return null;
-  return (
+/** "davon nicht in diesem Plan 1,00 €, davon geschätzt 5,88 €": the two parts of a number that are not bought here, named as the owner confirmed them (ADR 0016, A2); the total and the button use it alike. */
+export const standInText = (p: { elsewhere?: number; estimated?: number }): string =>
+  [
+    p.elsewhere ? tr("shopVariantElsewhere", { sum: money(p.elsewhere) }) : "",
+    p.estimated ? tr("shopVariantEstimated", { sum: money(p.estimated) }) : "",
+  ]
+    .filter(Boolean)
+    .join(", ");
+
+/** The two parts of the total that the plan does not buy at a real price of its own stores, once under the number ("davon nicht in diesem Plan 1,00 €, davon geschätzt 5,88 €"). */
+function partsLine(view: PlanView) {
+  const text = standInText(view);
+  return text ? (
     <p class="rz-leise" data-stand-in>
-      {tr("shopVariantEstimated", { sum: money(view.estimated) })}
+      {text}
     </p>
-  );
+  ) : null;
 }
 
 /** What the total leaves out: beside variant buttons only items without any price (the others are in the number), else every item the plan does not buy that the number does not hold. */
@@ -229,28 +239,25 @@ function leftOutText(n: number, buttons: boolean): string {
   return n === 1 ? tr("shopPlanTotalMissingOne") : tr("shopPlanTotalMissingMany", { n });
 }
 
-/** Total with its parts (items, extra stores, travel when it counts), what it leaves out, and the travel note when it does not count. */
+/**
+ * Total with the parts that add up to it (bought items, not bought, extra stores, travel when it counts), the two "davon" parts under it (they are parts of the
+ * total, not further terms: an estimate the plan buys is inside "bought items" and inside "davon geschätzt"), what it leaves out, and the travel note when it does not count.
+ */
 export function Total({ view }: { view: PlanView }) {
+  const notBought = cents(view.shown - view.total);
   const parts = [
     tr("shopPlanTotalItems", { sum: money(view.priceSum) }),
+    notBought > EPS ? tr("shopPlanTotalNotBought", { sum: money(notBought) }) : "",
     view.storeCost > 0 ? tr("shopPlanTotalStores", { sum: money(view.storeCost) }) : "",
     view.travelCounted && view.travelCost > 0 ? tr("shopPlanTotalTravel", { sum: money(view.travelCost) }) : "",
   ].filter(Boolean);
   const buttons = view.variants.length > 0;
   const n = view.missingLeftOut;
-  const inN = view.missingCounted;
   return (
     <section class="rz-sp-gesamt" role="status" aria-live="polite" aria-atomic="true">
       <p class="rz-sp-gesamt-summe">{tr("shopPlanTotal", { sum: money(view.shown) })}</p>
       <p class="rz-leise">{parts.join(" · ")}</p>
-      {estimateLine(view)}
-      {buttons && inN > 0 && (
-        <p class="rz-leise">
-          {inN === 1
-            ? tr("shopPlanTotalIncludesOne", { sum: money(view.countedSum) })
-            : tr("shopPlanTotalIncludesMany", { n: inN, sum: money(view.countedSum) })}
-        </p>
-      )}
+      {partsLine(view)}
       {n > 0 && <p class="rz-leise">{leftOutText(n, buttons)}</p>}
       {!view.travelCounted && view.withDistance > 0 && view.noDistance.length > 0 && (
         <p class="rz-leise">{tr("shopPlanNoDistance", { stores: view.noDistance.join(", ") })}</p>

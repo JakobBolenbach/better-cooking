@@ -10,6 +10,7 @@ import { tr } from "../i18n";
 import { searchHosts } from "../nearHosts";
 import { failKey, whyKey } from "../nearView";
 import { NOT_SEARCHABLE } from "../radiusSearch";
+import type { GateHolder } from "../requestGate";
 import { RADII, type Place } from "../storesPlace";
 import { Icon } from "./icons";
 import { Field } from "./storesFields";
@@ -61,7 +62,9 @@ function Radius(p: { place: Place; locked: boolean; onRadius: (km: number) => vo
               class={`rz-near-chip${on ? " an" : ""}`}
               data-radius={km}
               aria-disabled={p.locked}
-              onClick={() => p.onRadius(km)}
+              onClick={() => {
+                if (!p.locked) p.onRadius(km);
+              }}
             >
               {tr("nearRadiusChip", { km })}
             </button>
@@ -178,16 +181,35 @@ function PlaceForm(p: { near: Near }) {
   );
 }
 
+/** Why the buttons are off while someone else holds the gate: a price fetch, or a store search of a panel that is gone or of another block. */
+function HolderHint(p: { holder?: GateHolder | null; quiet: boolean }) {
+  if (p.holder === "fetch")
+    return (
+      <p class="rz-leise" role="status">
+        {tr("nearFetching")}
+      </p>
+    );
+  if (p.holder === "search" && !p.quiet)
+    return (
+      <p class="rz-leise" role="status" data-near-search-on>
+        {tr("nearSearchOn")}
+      </p>
+    );
+  return null;
+}
+
 export function NearBlock(p: {
   place: Place;
   near: Near;
   onCancel: () => void;
-  /** A price fetch is on: only one of the two sends requests at a time. */
-  fetching: boolean;
+  /** Who holds the shared request gate (#300): a price fetch or a store search (of another block, or of a panel that is gone). The button waits and the block says why. */
+  holder?: GateHolder | null;
   /** The result of a search, drawn under the button. */
   children?: ComponentChildren;
 }) {
   const { near, place } = p;
+  // A search that is on but not this block's own (a panel that is gone, or another block) can still be cancelled: the cancel stops the service.
+  const foreignSearch = p.holder === "search" && !near.searching;
   return (
     <section class="rz-near" id="rz-near" aria-labelledby="rz-near-titel" data-near>
       <h2 id="rz-near-titel" class="rz-setup-unter">
@@ -200,28 +222,24 @@ export function NearBlock(p: {
       <p class="rz-near-ort-ist" role="status" data-place={place.coords ? "set" : "unset"}>
         {place.coords && place.text ? tr("nearPlaceSet", { text: place.text }) : tr("nearPlaceNotSet")}
       </p>
-      <Radius place={place} locked={near.searching} onRadius={(km) => void near.setRadius(km)} />
+      <Radius place={place} locked={near.searching || p.holder != null} onRadius={(km) => void near.setRadius(km)} />
       <Chains near={near} />
       {near.notice && <Notice near={near} />}
-      {p.fetching && (
-        <p class="rz-leise" role="status">
-          {tr("nearFetching")}
-        </p>
-      )}
+      <HolderHint holder={p.holder} quiet={near.searching || near.looking} />
       <div class="rz-la-knoepfe">
         <button
           type="button"
           class="rz-knopf rz-knopf-haupt"
           data-near-search
-          aria-disabled={near.searching || near.looking || p.fetching || near.notice}
+          aria-disabled={near.searching || near.looking || p.holder != null || near.notice}
           onClick={() => {
-            if (!p.fetching) void near.search();
+            if (!p.holder) void near.search();
           }}
         >
           <Icon n="suche" large={15} /> {tr("nearSearch")}
         </button>
-        {near.searching && (
-          <button type="button" class="rz-knopf" onClick={p.onCancel}>
+        {(near.searching || foreignSearch) && (
+          <button type="button" class="rz-knopf" data-near-cancel onClick={p.onCancel}>
             {tr("nearCancel")}
           </button>
         )}
