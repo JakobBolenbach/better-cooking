@@ -3,6 +3,7 @@
 import { useState } from "preact/hooks";
 import type { CardEdit, CardEntry, CardResult } from "../cardsNote";
 import type { ListFile } from "../listNoteResolve";
+import type { QrRead } from "../qrRead";
 
 /** What the host (Obsidian view or preview) gives the cards page. */
 export interface CardsApi {
@@ -20,6 +21,8 @@ export interface CardsApi {
   /** The address to show a photo from; null if the link is no image of the vault. */
   photoUrl: (target: string) => string | null;
   onOpenNote: () => void;
+  /** Reads a QR code out of a picked picture (default: src/qrPixels.ts; tests and the preview may give their own). */
+  readQr?: (file: Blob) => Promise<QrRead>;
 }
 
 /** The dialog: a new card, or one to change (`card` is the card as the dialog opened with it, for compare and set). */

@@ -4650,7 +4650,8 @@ settings:
   display: flex;
   flex-direction: column;
   padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
-    max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    max(16px, var(--rz-unten, env(safe-area-inset-bottom))) max(16px, env(safe-area-inset-left));
+  /* --rz-unten is measured (src/insets.ts): the floating bar of Obsidian mobile lies over this layer, and the toggle sits at its foot */
   background: #fff;
   color: #000;
 }
@@ -4693,6 +4694,13 @@ settings:
   display: block;
   width: min(100%, 640px);
   height: auto;
+  background: #fff;
+}
+.rz-kk-voll-qr {
+  display: block;
+  width: min(100%, 560px, 70vh);
+  height: auto;
+  aspect-ratio: 1;
   background: #fff;
 }
 .rz-root .rz-kk-voll-nummer {

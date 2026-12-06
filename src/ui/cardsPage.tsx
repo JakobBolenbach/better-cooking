@@ -26,7 +26,7 @@ function Row(p: { c: CardEntry; ui: CardsUi }) {
         aria-label={tr("cardsOpenCard", { name: c.name })}
         onClick={() => ui.setShown({ index: c.index, name: c.name })}
       >
-        <Icon n="etikett" large={20} />
+        <Icon n="karte" large={20} />
         <span class="rz-kk-text">
           <span class="rz-kk-name">{c.name}</span>
           <span class="rz-leise">{subtitle(c)}</span>
