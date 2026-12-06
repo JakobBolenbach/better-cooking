@@ -27,7 +27,7 @@ import { containerIn, isOptionalStem, optionalAllowed, optionalBonus, withoutCon
 import { splitOr } from "./buyOr";
 import { splitTitleOr } from "./productOr";
 import { aliasVariants } from "./productAlias";
-import { PERCENT, numbersOf, titleAmount, withoutBrand } from "./productTitle";
+import { PERCENT, numbersOf, rawKeysOf, titleAmount, withoutBrand } from "./productTitle";
 import { ingredientKey } from "./ingredientKey";
 import { splitSpiceForm } from "./spiceForm";
 import { normalize, tail } from "./ingredientWords";
@@ -110,36 +110,22 @@ export function prepareProduct(p: MatchProduct): PreparedProduct {
   const title = withoutBrand(p.title, p.brand);
   const amount = p.amount ?? titleAmount(title);
   const numbers = numbersOf(title);
-  // Read once, from the title without the brand: a brand that begins with a veto word ("Schoko...") must not rule its products out.
-  const rawKeys = [
-    ...new Set(
-      title
-        .split(/[^\p{L}]+/u)
-        .filter(Boolean)
-        .map((w) => canon(w.toLowerCase())),
-    ),
-  ];
-  const whole = prepareText(p.title, title, amount, numbers, rawKeys);
+  const whole = prepareText(p.title, title, amount, numbers);
   const parts = splitTitleOr(title, (w) => isKind(canon(foldName(w)))).map((text) =>
-    prepareText(p.title, text, amount, numbers, rawKeys),
+    prepareText(p.title, text, amount, numbers),
   );
   return parts.length ? { ...whole, parts } : whole;
 }
 
 /** One text of a product ready: the whole title, or one part of an offer with "oder" (which keeps the size and numbers of the title). */
-function prepareText(
-  full: string,
-  title: string,
-  amount: string | undefined,
-  numbers: string[],
-  rawKeys: string[],
-): PreparedProduct {
+function prepareText(full: string, title: string, amount: string | undefined, numbers: string[]): PreparedProduct {
   const words: PreparedProduct["words"] = [];
   for (const raw of foldName(title).split(" ")) {
     if (raw.length < 2 || /^\d/.test(raw) || SIZE.has(raw) || MARKETING.has(raw)) continue;
     words.push({ raw, key: canon(raw) || tail(raw) });
   }
   const joined = words.slice(1).map((w, i) => ({ key: canon(words[i].raw + w.raw), at: i }));
+  const rawKeys = rawKeysOf(title);
   const aisle = aisleOf(title, undefined, amount);
   const plain = words.filter((w) => !FLAVOUR.has(w.raw));
   return {

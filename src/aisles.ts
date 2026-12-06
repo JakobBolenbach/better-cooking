@@ -18,6 +18,10 @@
 // - Nothing known: a few animal words at the start of a compound ("Putenstreifen") count as meat, else Other.
 
 import { normalize, PREPOSITIONS, USE_WORDS } from "./ingredientWords";
+import { isMassForm, isSpicePaprikaKey } from "./processedWords";
+import { titleAmount } from "./productTitle";
+import { parseAmount } from "./shopAmount";
+import { baseUnit } from "./units";
 import {
   AISLE_WORDS,
   DRIED_WHEN_SPOONED,
@@ -25,7 +29,6 @@ import {
   FROZEN_WORDS,
   MEAT_BEGINNINGS,
   PAPRIKA_FRESH_BEGINNINGS,
-  PAPRIKA_SPICE_WORDS,
   SPOON_UNITS,
   TIN_BEGINNINGS,
   TIN_UNITS,
@@ -107,23 +110,24 @@ const TIN = set(TIN_WORDS);
 const TIN_UNIT = set(TIN_UNITS);
 const SPOONS = set(SPOON_UNITS);
 const DRIED = set(DRIED_WHEN_SPOONED);
-const PAPRIKA_SPICE = set(PAPRIKA_SPICE_WORDS);
 const PAPRIKA_FRESH = PAPRIKA_FRESH_BEGINNINGS.map(fold);
-const PACK_WEIGHT = /(\d+(?:[.,]\d+)?)\s*(kg|g)(?![\p{L}])/iu;
 
 /** Pack weight from which Paprika with a seasoning word is a pack of the fresh pod ("Paprika süß aus Spanien 500 g"), not a spice jar; a jar or refill bag is below. */
 const FRESH_PACK_GRAMS = 250;
 
-/** The pack weight in grams written in a text ("500 g", "1,5 kg"), or undefined. */
+/** The pack weight in grams written in a text ("500 g", "0,25 kg"), or undefined (no weight, or a volume). */
 function packGrams(text: string | undefined): number | undefined {
-  const m = text ? PACK_WEIGHT.exec(text) : null;
-  return m ? Number(m[1].replace(",", ".")) * (m[2].toLowerCase() === "kg" ? 1000 : 1) : undefined;
+  const amount = text ? titleAmount(text) : undefined;
+  const pack = amount ? parseAmount(amount) : null;
+  if (!pack?.unit) return undefined;
+  const [base, factor] = baseUnit(pack.unit);
+  return base === "g" ? pack.size * factor : undefined;
 }
 
-/** Paprika with a seasoning word and no sign of the fresh pod (see `PAPRIKA_SPICE_WORDS`): the ground spice, not the vegetable. */
+/** Paprika with a seasoning or powder word and no sign of the fresh pod (see `PAPRIKA_FRESH_BEGINNINGS`): the ground spice, not the vegetable. */
 const isSpicePaprika = (texts: string[], grams: number | undefined): boolean =>
   texts.some((t) => t.endsWith("paprika")) &&
-  texts.some((t) => PAPRIKA_SPICE.has(t)) &&
+  (isSpicePaprikaKey(texts) || texts.some(isMassForm)) &&
   !texts.some((t) => startsWithAny(t, PAPRIKA_FRESH)) &&
   !(grams !== undefined && grams >= FRESH_PACK_GRAMS);
 const ENDS = set([...PREPOSITIONS, ...USE_WORDS]);

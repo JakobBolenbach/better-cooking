@@ -215,25 +215,10 @@ export const DRIED_WHEN_SPOONED = [
 ];
 
 /**
- * A spice paprika is told by a seasoning word anywhere in the title ("Paprika scharf", "Paprika extra scharf", "Gemahlene Paprika",
- * "Paprika ungarisch") and no sign of the fresh pod: a colour, a kind of pod, or a pack of 100 g or more ("Mini Paprika süß 250 g").
+ * Paprika with a seasoning word ("Paprika scharf", "Gemahlene Paprika", "Paprika granuliert") is the ground spice unless the title shows
+ * the fresh pod: a colour, a kind of pod, or a pack of 250 g or more ("Mini Paprika süß 250 g"). The seasoning and powder words are the
+ * shared `isSpicePaprikaKey` and `isMassForm` of src/processedWords.ts; only the signs of the fresh pod are listed here.
  */
-export const PAPRIKA_SPICE_WORDS = [
-  ...[
-    "scharf",
-    "suss",
-    "süß",
-    "edelsuss",
-    "edelsüß",
-    "mild",
-    "delikatess",
-    "ungarisch",
-    "gemahlen",
-    "gemahlene",
-    "gemahlener",
-  ],
-  ...["rosenscharf", "geräuchert", "geraeuchert", "pulver"],
-];
 /** Beginnings of the words of a fresh pod ("rote", "Spitzpaprika", "Snack-Paprika", "Mini"). */
 export const PAPRIKA_FRESH_BEGINNINGS = [
   "rot",

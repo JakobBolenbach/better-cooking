@@ -24,7 +24,7 @@ describe("Paprika: vegetable and spice", () => {
     ])
       expect(aisleOf(t)).toBe("spices");
   });
-  it("keeps a fresh pod with such a word in produce: a colour, a kind of pod or a pack of 100 g or more", () => {
+  it("keeps a fresh pod with such a word in produce: a colour, a kind of pod or a pack of 250 g or more", () => {
     for (const t of [
       "Mini Paprika süß 250 g",
       "Snack-Paprika süß",
@@ -116,5 +116,28 @@ describe("the veto words of the other alias tables still bind (every title word 
       matchSubstituting([prepareItem("Vanillezucker")], prepareCatalog<MatchProduct>([{ title }]), {}, 3).auto.length;
     expect(sub("Vanillinzucker 8 g")).toBe(1);
     expect(sub("Pudding Vanillinzucker 8 g")).toBe(0);
+  });
+});
+
+describe("one list of spice words (round 3)", () => {
+  it("reads the seasoning and powder forms of the shared helpers, English too", () => {
+    for (const t of ["Paprika sweet 50 g", "Paprika hot 50 g", "Paprika granuliert 50 g", "Paprika Flocken 50 g"])
+      expect(aisleOf(t)).toBe("spices");
+    expect(aisleOf("Paprika sweet 500 g")).toBe("produce");
+  });
+  it("keeps the pack limit at 250 g: 249 g is a jar or bag, 250 g the pod", () => {
+    expect(aisleOf("Paprika süß 249 g")).toBe("spices");
+    expect(aisleOf("Paprika süß 250 g")).toBe("produce");
+    expect(aisleOf("Paprika süß", undefined, "0,25 kg")).toBe("produce");
+    expect(aisleOf("Paprika süß", undefined, "0,2 kg")).toBe("spices");
+    expect(aisleOf("Paprika süß 500 ml")).toBe("spices");
+  });
+});
+
+describe("a title with oder is vetoed part by part (round 3)", () => {
+  it("meets the baking cocoa part of an offer whose other part is a drink", () => {
+    expect(hit("Kakao", "Haltbarer Kakao oder Kakaopulver 125 g", "EL")).toBe(true);
+    expect(hit("Kakao", "Haltbarer Kakao oder Kakao Drink 1 l", "EL")).toBe(false);
+    expect(hit("Kakao", "Haltbarer Kakao 1 l", "EL")).toBe(false);
   });
 });

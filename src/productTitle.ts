@@ -2,6 +2,7 @@
 // the size in it. Pure; tested through tests/productMatch.test.ts.
 import { flourTypes } from "./flourType";
 import { CAPS_KEEP } from "./productMatchWords";
+import { canon } from "./productGuards";
 import { foldName } from "./shopPrices";
 
 export const PERCENT = /(\d+(?:[.,]\d+)?)\s*%/giu;
@@ -34,3 +35,13 @@ export function titleAmount(title: string): string | undefined {
   const m = /(\d+(?:[.,]\d+)?)\s*(kg|g|ml|l)(?![\p{L}])/iu.exec(title);
   return m ? `${m[1]} ${m[2]}` : undefined;
 }
+
+/** Every word of one text (the title without its brand, or one part of an offer with "oder") in key form: the words a veto of the alias is checked against, each text on its own. */
+export const rawKeysOf = (text: string): string[] => [
+  ...new Set(
+    text
+      .split(/[^\p{L}]+/u)
+      .filter(Boolean)
+      .map((w) => canon(w.toLowerCase())),
+  ),
+];
