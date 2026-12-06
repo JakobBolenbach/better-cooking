@@ -119,6 +119,7 @@ export default class BetterCookingPlugin extends Plugin {
   near = nearApi({
     searcher: this.radius,
     finder: this.finder,
+    gate: this.gate,
     stores: this.stores,
     confirmation: localStore(this.app, LOCAL_KEYS.nearConfirmed),
     version: this.manifest.version,

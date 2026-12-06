@@ -184,6 +184,8 @@ export function NearBlock(p: {
   onCancel: () => void;
   /** A price fetch is on: only one of the two sends requests at a time. */
   fetching: boolean;
+  /** The search of another block (EDEKA, REWE) or of a panel that is gone holds the gate: the button waits and the block says why (#300). */
+  searchOn?: boolean;
   /** The result of a search, drawn under the button. */
   children?: ComponentChildren;
 }) {
@@ -208,14 +210,19 @@ export function NearBlock(p: {
           {tr("nearFetching")}
         </p>
       )}
+      {p.searchOn && !near.searching && !near.looking && (
+        <p class="rz-leise" role="status" data-near-search-on>
+          {tr("nearSearchOn")}
+        </p>
+      )}
       <div class="rz-la-knoepfe">
         <button
           type="button"
           class="rz-knopf rz-knopf-haupt"
           data-near-search
-          aria-disabled={near.searching || near.looking || p.fetching || near.notice}
+          aria-disabled={near.searching || near.looking || p.fetching || p.searchOn || near.notice}
           onClick={() => {
-            if (!p.fetching) void near.search();
+            if (!p.fetching && !p.searchOn) void near.search();
           }}
         >
           <Icon n="suche" large={15} /> {tr("nearSearch")}

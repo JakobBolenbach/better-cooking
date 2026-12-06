@@ -20,6 +20,7 @@ import {
 } from "./fetchBarParts";
 import { LargeLine } from "./fetchLarge";
 import { Notice, useNotice } from "./fetchNotice";
+import { useGate } from "./useGate";
 
 export function FetchPricesBar(p: {
   api: PricesApi;
@@ -39,6 +40,9 @@ export function FetchPricesBar(p: {
 }) {
   const { api } = p;
   const state = useFetchState(api);
+  // A store search holds the gate (it may have been started on a panel that is gone): the buttons wait for it and the bar says why (#300).
+  const searchOn = useGate(api.requests) === "search";
+  const locked = p.locked || searchOn;
   // While a run is on the bar shows only the progress: the day ledger is not read at every drawing of the counts.
   const closed = state.running ? true : (api.largeClosed?.() ?? true);
   const model = useMemo(
@@ -93,19 +97,24 @@ export function FetchPricesBar(p: {
           <button
             type="button"
             class={`rz-knopf${need ? " rz-knopf-haupt" : ""}`}
-            disabled={p.locked}
+            disabled={locked}
             onClick={() => notice.tap(false)}
           >
             {tr("fetchButton")}
           </button>
           <MoreMenu
-            locked={p.locked}
+            locked={locked}
             again={() => notice.tap(true)}
             back={api.referenceDeclined?.(p.stores, p.catalogs) ? notice.back : undefined}
           />
         </div>
       )}
-      {model.large && <LargeLine large={model.large} disabled={p.locked} onTap={large.ask} />}
+      {searchOn && model.fetchable > 0 && (
+        <p class="rz-hinweis" role="status" data-fetch-search-on>
+          {tr("fetchSearchOn")}
+        </p>
+      )}
+      {model.large && <LargeLine large={model.large} disabled={locked} onTap={large.ask} />}
     </section>
   );
 }

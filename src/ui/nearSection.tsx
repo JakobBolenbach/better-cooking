@@ -17,6 +17,7 @@ import { NeedsInputHint } from "./needsInputHint";
 import type { StoresResult } from "./storesUi";
 import { useNear } from "./useNear";
 import { useNearEdit } from "./useNearEdit";
+import { useGate } from "./useGate";
 import { tr } from "../i18n";
 
 /** Is a price fetch on? Drawn again when it starts or ends. */
@@ -43,6 +44,9 @@ export function NearSection(p: {
   const near = useNear(p.api, place);
   const root = useRef<HTMLDivElement>(null);
   const fetching = useFetching(p.prices);
+  // Another service holds the gate (a search that started on a panel that is gone, or a fetch): the market buttons wait (#300).
+  const holder = useGate(p.api.requests);
+  const held = holder !== null;
   const groups = useMemo(() => stopGroups(p.text, place.coords, place.radius), [p.text, place.coords, place.radius]);
   const lacking = useMemo(() => needsInput(p.text), [p.text]);
   const edit = useNearEdit(p.onEdit, p.announce);
@@ -72,7 +76,13 @@ export function NearSection(p: {
   return (
     <div ref={root}>
       {lacking && <NeedsInputHint onNear={goHere} />}
-      <NearBlock place={place} near={near} fetching={fetching} onCancel={() => p.api.cancel()}>
+      <NearBlock
+        place={place}
+        near={near}
+        fetching={fetching}
+        searchOn={holder === "search"}
+        onCancel={() => p.api.cancel()}
+      >
         {near.result && <NearResult result={near.result} groups={groups} busy={edit.busy} onAdd={addAnyway} />}
       </NearBlock>
       <EdekaPick
@@ -80,14 +90,14 @@ export function NearSection(p: {
         text={p.text}
         placeText={place.text}
         edit={edit}
-        locked={near.searching || near.looking || fetching}
+        locked={near.searching || near.looking || fetching || held}
       />
       <RewePick
         api={p.api}
         text={p.text}
         placeText={place.text}
         edit={edit}
-        locked={near.searching || near.looking || fetching}
+        locked={near.searching || near.looking || fetching || held}
       />
       {edit.said && (
         <p key={edit.times} class="rz-hinweis rz-hinweis-warn" role="alert" data-near-edit-said>

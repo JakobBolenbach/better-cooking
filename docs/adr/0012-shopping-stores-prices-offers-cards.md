@@ -756,3 +756,11 @@ The market the user picks becomes a stop of the Stores note (`Use` = `yes`, the 
 - EDEKA is the only chain whose terms of use forbid what the plugin does, and the plugin does it. This is the owner's decision (the user is responsible). If EDEKA asks to stop, or a court or an authority says so, the chain is removed in the next release (Engineer choice, confirmed by the owner 06.12.2026); an asked-for consent (an e-mail to EDEKA) is still possible and would make this addendum's conflict section obsolete.
 - The README ("Network use, accounts and privacy"), `docs/architecture.md` (a row for each new file), the user guide, the CHANGELOG ("Unreleased") and the first-run notice say so.
 - Tests use self-written pages that copy the structure of the two pages with invented markets, names and addresses; no text of the real pages is committed.
+
+## Addendum 06.12.2026: the pages follow the request gate (#300)
+
+No decision changes: this states what the UI does so that the text matches the code.
+
+- The gate (`src/requestGate.ts`) is the one place that says which service is on. Both "Fetch prices" bars (the shopping plan and Stores & prices) and every search button of "Where do you shop?" (the radius search, the EDEKA block, the REWE block) read it with `held()` and `subscribe()` through the `requests` member of `PricesApi` and `NearApi`, so they follow it also when the search was started on a panel that has been closed since.
+- While a store search holds the gate, "Fetch prices" (and "Fetch again", and the Lidl button) is off and the bar says "Läden werden gesucht …". The search buttons are off with the same hint. While a price fetch holds it, the search buttons are off as before ("Preise werden gerade geholt").
+- A search is not cancelled when its panel goes away: it was started by a tap and is allowed to finish (it is short, one request per chain). A panel mounted again meanwhile does not start a search that could only answer "cancelled" for every chain.
