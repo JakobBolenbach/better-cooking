@@ -1,6 +1,7 @@
 // What the price fetch shows while it runs and after it (issue #238, ADR 0012 "When"): the state of a run per store, the lines of the last
 // run, and the interface the pages get (`PricesApi`, implemented by src/fetchPricesService.ts). Types only, no Obsidian.
 
+import type { GateView } from "./requestGate";
 import type { RequestCount } from "./fetchCounts";
 import type { RunEntry } from "./fetchStatus";
 import type { SearchState } from "./searchState";
@@ -64,6 +65,8 @@ export type LargeSize =
 
 /** What the page "Shopping plan" and the page "Stores & prices" get to fetch prices. */
 export interface PricesApi {
+  /** The shared request gate as the pages see it: while the store search holds it a run does nothing, so the bar waits and says why. Unset: never held. */
+  readonly requests?: GateView;
   state(): FetchState;
   /** Calls back after every change of the state; returns the way to stop. */
   subscribe(listener: () => void): () => void;

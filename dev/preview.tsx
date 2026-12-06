@@ -46,6 +46,7 @@ import { variantsPreview } from "./previewVariants";
 import { placeholderFetch } from "./previewMapTiles";
 import { lidlReadNote, marketStateCatalogs, previewCatalogs, previewStores } from "./previewStores";
 import { unitsList } from "./previewUnits";
+import type { NearApi } from "../src/nearApi";
 import { previewNear } from "./previewNear";
 import { previewFetch } from "./previewFetch";
 import { addToPlan, dayHeading, days, entryLine } from "../src/mealPlan";
@@ -494,13 +495,15 @@ const setup = previewSetup({
   render: () => renderPreview(),
 });
 const pricesApi = previewFetch(q.get("holen"), () => renderPreview());
-const near = previewNear({
+const near: NearApi = previewNear({
   lang: noteLang,
   text: () => storesNote.text(),
   set: (t) => storesNote.set(t),
   render: () => renderPreview(),
   confirmed: q.get("nahe") === "bestaetigt" || q.get("bestaetigt") === "1",
 });
+// The search buttons follow the same gate as the bar (?holen=sucht holds it, #300).
+if (pricesApi.requests) Object.assign(near, { requests: pricesApi.requests });
 const cardsApi = previewCards({ mode: q.get("karten"), english, render: () => renderPreview() });
 const settings = previewSettings({
   existing: q.has("bestehend"),

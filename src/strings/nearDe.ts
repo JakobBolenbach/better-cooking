@@ -35,6 +35,7 @@ export const nearDe = {
   nearNeedChain: "Kreuze mindestens eine Kette an.",
   nearAsking: "Suche bei {chain} …",
   nearFetching: "Preise werden gerade geholt. Danach kannst du suchen.",
+  nearSearchOn: "Läden werden gesucht … Danach kannst du suchen.",
   nearNoticeTitle: "Vor der ersten Suche",
   nearNoticeIntro:
     "Die Suche lädt die Filiallisten der angekreuzten Ketten. Für Kaufland, Lidl und Globus liest sie außerdem die Listen von Penny, Aldi Nord und Fristo als Ortsindex, auch wenn du diese nicht angekreuzt hast. Welche Läden in deinem Umkreis liegen, rechnet dein Gerät. Sie startet nur, wenn du auf „Läden in der Nähe suchen“ tippst.",
