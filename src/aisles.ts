@@ -18,6 +18,7 @@
 // - Nothing known: a few animal words at the start of a compound ("Putenstreifen") count as meat, else Other.
 
 import { normalize, PREPOSITIONS, USE_WORDS } from "./ingredientWords";
+import { ingredientKey } from "./ingredientKey";
 import { isMassForm, isSpicePaprikaKey } from "./processedWords";
 import { parseAmount, titleAmount } from "./shopAmount";
 import { baseUnit } from "./units";
@@ -114,23 +115,40 @@ const PAPRIKA_FRESH = PAPRIKA_FRESH_BEGINNINGS.map(fold);
 /** Pack weight from which Paprika with a seasoning word is a pack of the fresh pod ("Paprika süß aus Spanien 500 g"), not a spice jar; a jar or refill bag is below. */
 const FRESH_PACK_GRAMS = 250;
 
-/** The pack weight in grams written in a text ("500 g", "0,25 kg"), or undefined (no weight, or a volume). */
-function packGrams(text: string | undefined): number | undefined {
-  const amount = text ? titleAmount(text) : undefined;
-  const pack = amount ? parseAmount(amount) : null;
-  if (!pack?.unit) return undefined;
+/** Weight of a pack that is not a pack: loose goods ("per kg") and "je Stück" are the fresh pod, whatever the title says. */
+const LOOSE_GRAMS = Infinity;
+
+/** The grams of a pack as `parseAmount` reads it, `LOOSE_GRAMS` for loose or per piece, or undefined (no weight, or a volume). */
+function gramsOf(pack: NonNullable<ReturnType<typeof parseAmount>>): number | undefined {
+  if (pack.loose || pack.perPiece) return LOOSE_GRAMS;
+  if (!pack.unit) return undefined;
   const [base, factor] = baseUnit(pack.unit);
   return base === "g" ? pack.size * factor : undefined;
 }
 
+/** The pack weight of a line: the pack field of the shop first (read as an Amount column), else the title ("500 g", "0,25 kg"). */
+function packGrams(name: string, pack: string | undefined): number | undefined {
+  const field = pack ? parseAmount(pack) : null;
+  const fromField = field ? gramsOf(field) : undefined;
+  if (fromField !== undefined) return fromField;
+  const title = titleAmount(name);
+  const read = title ? parseAmount(title) : null;
+  return read && !read.loose && !read.perPiece ? gramsOf(read) : undefined;
+}
+
 /**
- * Paprika with a powder form (ground, granulated, flakes: always the spice, at any pack size) or with an ambiguous seasoning word
- * (sweet, hot, mild: the spice below `FRESH_PACK_GRAMS`), and no sign of the fresh pod (see `PAPRIKA_FRESH_BEGINNINGS`).
+ * Paprika with a powder form (ground, granulated, flakes: always the spice, at any pack size, also "frisch gemahlen") or with a seasoning
+ * word (sweet, hot, mild ...: the spice below `FRESH_PACK_GRAMS`), and no sign of the fresh pod (see `PAPRIKA_FRESH_BEGINNINGS`).
+ * The words are the folded words of the title; the shared helpers read ingredientKey words, so each word goes through `ingredientKey`
+ * ("scharfe" is "scharf") and a compound ending in "paprika" ("Gewürzpaprika") is the head word.
  */
-const isSpicePaprika = (texts: string[], grams: number | undefined): boolean =>
-  texts.some((t) => t.endsWith("paprika")) &&
-  !texts.some((t) => startsWithAny(t, PAPRIKA_FRESH)) &&
-  (texts.some(isMassForm) || (isSpicePaprikaKey(texts) && !(grams !== undefined && grams >= FRESH_PACK_GRAMS)));
+function isSpicePaprika(texts: string[], grams: number | undefined): boolean {
+  if (!texts.some((t) => t.endsWith("paprika"))) return false;
+  const keys = texts.map((t) => (t.endsWith("paprika") ? "paprika" : ingredientKey(t)));
+  if (keys.some(isMassForm)) return true;
+  if (texts.some((t) => startsWithAny(t, PAPRIKA_FRESH))) return false;
+  return isSpicePaprikaKey(keys) && !(grams !== undefined && grams >= FRESH_PACK_GRAMS);
+}
 const ENDS = set([...PREPOSITIONS, ...USE_WORDS]);
 const startsWithAny = (word: string, list: string[]) => list.some((b) => word.startsWith(b));
 
@@ -237,7 +255,7 @@ export function aisleOf(name: string, unit?: string, pack?: string): AisleId {
   const words = wordsOf(name);
   const texts = words.map((w) => w.text);
   const u = fold(unit ?? "");
-  let aisle = shelfOf(words, u, packGrams(pack) ?? packGrams(name));
+  let aisle = shelfOf(words, u, packGrams(name, pack));
   // Frozen wins; a "Tiefkühlbeutel" is a bag.
   if (texts.some((t) => !t.endsWith("beutel") && (FROZEN.has(t) || startsWithAny(t, FROZEN_BEGINNINGS))))
     aisle = "frozen";

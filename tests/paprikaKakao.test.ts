@@ -157,3 +157,28 @@ describe("a powder form is the spice at any pack size (round 4)", () => {
     expect(aisleOf("Paprika mild 50 g")).toBe("spices");
   });
 });
+
+describe("declined words, the pack field and fresh ground (round 5)", () => {
+  it("reads the seasoning word in its declined form, in front of Paprika too", () => {
+    for (const t of [
+      "Süße Paprika 50 g",
+      "Scharfe Paprika 50 g",
+      "Milde Paprika 50 g",
+      "Ungarische Paprika 50 g",
+      "Gewürzpaprika scharf 50 g",
+    ])
+      expect(aisleOf(t)).toBe("spices");
+    expect(aisleOf("Scharfe Paprika 500 g")).toBe("produce");
+    expect(hit("Paprika", "Scharfe Paprika 50 g")).toBe(false);
+  });
+  it("takes loose goods and a piece as the fresh pod, whatever the title says", () => {
+    expect(aisleOf("Paprika süß", undefined, "per kg")).toBe("produce");
+    expect(aisleOf("Paprika süß", undefined, "je Stück")).toBe("produce");
+    expect(aisleOf("Paprika süß", undefined, "per 100 g")).toBe("produce");
+    expect(aisleOf("Paprika süß", undefined, "50 g")).toBe("spices");
+  });
+  it("keeps freshly ground Paprika a spice: a powder form beats the word frisch", () => {
+    expect(aisleOf("Paprika scharf, frisch gemahlen 50 g")).toBe("spices");
+    expect(aisleOf("Frische Paprika")).toBe("produce");
+  });
+});
