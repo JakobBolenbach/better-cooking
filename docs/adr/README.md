@@ -37,3 +37,4 @@ Template:
 | [0016](0016-prices-without-an-offer.md)               | Prices without an offer                            | Accepted                           |
 | [0017](0017-a-qr-decoder-under-apache-2.md)           | A QR decoder under Apache-2.0                      | Accepted                           |
 | [0018](0018-rewe-prices-from-stationary-search.md)    | REWE prices from the stationary product search     | Accepted                           |
+| [0019](0019-own-stores-and-imported-flyers.md)        | Own stores and imported flyers                     | Proposed                           |
