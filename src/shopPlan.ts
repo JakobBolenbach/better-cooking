@@ -7,7 +7,7 @@
 // the place the old rule holds: travel counts only when EVERY candidate store has a one-way distance (km, doubled, times the cost per km), else it
 // is ignored for all and the result names the stores without distance.
 // Plans rank by the number of missing items first (fewer always wins), then by total plus a stand-in for every missing item (the same for the item in every
-// plan: its cheapest real price in any store, else its reference price, D9, else nothing; ADR 0016, choice 6), then fewer stores (the earlier set stays).
+// plan: its cheapest real price in any store, else its cheapest substitute price, else its reference price, D9, else nothing; ADR 0016, choice 6), then fewer stores (the earlier set stays).
 // Missing items are listed, with the cheapest store and price elsewhere; they add nothing to the total of the page. With at least two stores visited, a store used for one or two items that cost
 // less than its per-store and trip cost comes with a "detour" hint, the plan is not changed. A store that sells
 // nothing of the list is dropped first (atMost), then at most MAX_CANDIDATES (8) candidates are tried as sets: the stores the user said "yes" to first,
@@ -114,6 +114,17 @@ function cheapestElsewhere(all: ShopStore[], perItem: Map<string, NeedPrice>[]):
   });
 }
 
+/** Per item, the cheapest substitute price (an estimate) in any store; the stand-in of an item no store prices for real, so a variant without that store counts it the same. */
+function cheapestSubstitute(all: ShopStore[], perItem: Map<string, NeedPrice>[]): Context["substitute"] {
+  return perItem.map((m) => {
+    const prices = all.flatMap((st) => {
+      const p = m.get(st.id);
+      return p && isSubstitutePrice(p) ? [p.price] : [];
+    });
+    return prices.length ? Math.min(...prices) : undefined;
+  });
+}
+
 /** Plans for the request: see the header of this file. Stores with the same id as an earlier one are ignored. */
 export function planShopping(
   items: ShopItem[],
@@ -166,6 +177,7 @@ export function planShopping(
     ...(tour ? { tour } : {}),
     offers: perItem.map((m) => stores.map((st) => m.get(st.id))),
     elsewhere: cheapestElsewhere(all, perItem),
+    substitute: cheapestSubstitute(all, perItem),
     ...(req.estimate ? { estimate: req.estimate } : {}),
   };
   if (req.mode === "chosen" || stores.length === 0) {

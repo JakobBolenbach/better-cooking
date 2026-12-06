@@ -13,7 +13,6 @@ export const shopPlanDe = {
   shopVariantCovers: "deckt {n} Artikel mehr ab",
   shopVariantElsewhere: "davon nicht in diesem Plan {sum}",
   shopVariantEstimated: "davon geschätzt {sum}",
-  shopPlanCompare: "Vergleichssumme ca. {sum}",
   shopVariantKmMore: "{km} km mehr",
   shopVariantKmLess: "{km} km weniger",
   shopPlanPick: "Läden, in denen du einkaufst",

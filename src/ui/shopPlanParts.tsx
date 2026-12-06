@@ -1,6 +1,5 @@
 // Parts of the page "Shopping plan" (#238, ADR 0012): the store sections, the total and the notes under the plan. Display only.
 // Part of the UI from src/ui/shopPlanPage.tsx (Preact).
-import { cents } from "../money";
 import { formatEuro } from "../storesView";
 import { formatDate, locale, tr, type Key } from "../i18n";
 import { todayIso } from "../parse";
@@ -205,22 +204,12 @@ export function StoreSections({ stores, onChoice }: { stores: StoreView[]; onCho
   );
 }
 
-/**
- * The line under the total with what the plan does not buy. With variant buttons it is the number of the buttons (comparison total with both parts);
- * without them (Only these stores, one variant) there is nothing to compare, but an estimate in the plan is still shown: total plus the estimate and the estimate.
- */
-function compareLine(view: PlanView) {
-  const compare = view.variants.length > 0;
-  const elsewhere = compare ? view.standInElsewhere : 0;
-  if (elsewhere + view.standInEstimated <= 0) return null;
-  const parts = [
-    tr("shopPlanCompare", { sum: money(cents(view.total + elsewhere + view.standInEstimated)) }),
-    elsewhere > 0 ? tr("shopVariantElsewhere", { sum: money(elsewhere) }) : "",
-    view.standInEstimated > 0 ? tr("shopVariantEstimated", { sum: money(view.standInEstimated) }) : "",
-  ].filter(Boolean);
+/** Without variant buttons (Only these stores, one variant) the estimate in the total is named under it; beside buttons the pressed button names its parts. */
+function estimateLine(view: PlanView) {
+  if (view.variants.length > 0 || view.standInEstimated <= 0) return null;
   return (
-    <p class="rz-leise" data-compare-total>
-      {parts.join(", ")}
+    <p class="rz-leise" data-stand-in>
+      {tr("shopVariantEstimated", { sum: money(view.standInEstimated) })}
     </p>
   );
 }
@@ -235,9 +224,9 @@ export function Total({ view }: { view: PlanView }) {
   const n = view.missing.length;
   return (
     <section class="rz-sp-gesamt" role="status" aria-live="polite" aria-atomic="true">
-      <p class="rz-sp-gesamt-summe">{tr("shopPlanTotal", { sum: money(view.total) })}</p>
+      <p class="rz-sp-gesamt-summe">{tr("shopPlanTotal", { sum: money(view.shown) })}</p>
       <p class="rz-leise">{parts.join(" · ")}</p>
-      {compareLine(view)}
+      {estimateLine(view)}
       {n > 0 && (
         <p class="rz-leise">{n === 1 ? tr("shopPlanTotalMissingOne") : tr("shopPlanTotalMissingMany", { n })}</p>
       )}

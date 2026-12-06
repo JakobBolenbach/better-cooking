@@ -253,20 +253,26 @@ describe("an estimate never makes a store or a variant look cheaper than a real 
   const shops = [store("x", 2), store("y", 3)];
   const settings = { maxStores: 2 };
   const estimate = (i: number) => [1.79, 1.5][i];
-  it("counts what a variant cannot buy at the cheapest real price of any store, not at the estimate: X has the butter for 3,00, Y has only milk", () => {
-    const r = planShopping(two, shops, [price("butter", "x", 3), price("milk", "y", 1)], req({ settings, estimate }));
-    const [x, y] = r.byStoreCount[0] ? [r.byStoreCount[0], r.byStoreCount[0]] : [null, null];
-    expect(x).not.toBeNull();
-    expect(y).not.toBeNull();
-    // both single stores count the same items at real prices: 3,00 + 1,00; neither wins by an estimate of 1,79
+  it("counts what a variant cannot buy at the cheapest real price of any store, not at the estimate: X has the butter for 3,00, Y only the milk for 1,00", () => {
+    const rows = [price("butter", "x", 3), price("milk", "y", 1)];
+    // both single stores count the same items at real prices (3,00 + 1,00): neither wins by an estimate of 1,79, so the earlier store of the list stays
+    const r = planShopping(two, shops, rows, req({ settings, estimate }));
     expect(r.byStoreCount[0]?.ranking).toBe(4);
-    const flipped = planShopping(
-      two,
-      [shops[1], shops[0]],
-      [price("butter", "x", 3), price("milk", "y", 1)],
-      req({ settings, estimate }),
-    );
+    expect(r.byStoreCount[0]?.stores.map((s) => s.id)).toEqual(["x"]);
+    const flipped = planShopping(two, [shops[1], shops[0]], rows, req({ settings, estimate }));
     expect(flipped.byStoreCount[0]?.ranking).toBe(4);
+    expect(flipped.byStoreCount[0]?.stores.map((s) => s.id)).toEqual(["y"]);
+  });
+  it("counts an item that only a substitute prices in the store Z the same in a variant without Z (like for like)", () => {
+    const sub: PriceRow = { ...price("milk", "y", 1.5), substitute: true };
+    const rows = [price("butter", "x", 3), sub];
+    // Y alone would buy the milk by substitute for 1,50 and count the butter at the real 3,00 of X (4,50); X alone buys the butter and must count the milk at the same 1,50
+    const withX = planShopping(two, shops, rows, req({ settings }));
+    expect(withX.byStoreCount[0]?.ranking).toBe(4.5);
+    expect(withX.byStoreCount[0]?.stores.map((s) => s.id)).toEqual(["x"]);
+    // the part for the milk is an estimate, never named as a real price of another store
+    const v = variantList(withX.byStoreCount)[0];
+    expect([v.total, v.elsewhere, v.estimated]).toEqual([4.5, undefined, 1.5]);
   });
   it("counts the estimate only for an item that no store sells, and leaves an item without any price out of the number", () => {
     const r = planShopping(two, shops, [price("butter", "x", 3)], req({ settings, estimate }));

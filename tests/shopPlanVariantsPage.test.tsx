@@ -70,23 +70,29 @@ describe("the number of a plan that cannot buy everything", () => {
     "| Rewe | Brot |  | 0.5 |  |  |  | 2026-11-20 | manual |",
     "| Rewe | Mehl |  | 0.7 |  |  |  | 2026-11-20 | manual |",
   ].join("\n");
-  it("shows the comparison total with the part for the item that is not in the plan, from the real price elsewhere", async () => {
+  it("shows the number of the variant as the total, with the part for the item that is not in the plan named once, from the real price elsewhere", async () => {
     setLanguage("en");
     mount(`# Stores\n\n## Penny\n\n## Rewe\n\n${TWO}\n`, undefined, { shopMaxStores: 2 });
     // the 2-store plan buys everything; the 1-store plan (Rewe) leaves the milk, which Penny sells for 1,00
     expect(buttons().map((b) => b.getAttribute("aria-pressed"))).toEqual(["false", "true"]);
-    expect(g.root.querySelector("[data-compare-total]")).toBeNull();
+    expect(g.root.querySelector("[data-stand-in]")).toBeNull();
+    const total = () => g.root.querySelector(".rz-sp-gesamt-summe")?.textContent;
+    expect(total()).toBe("Total €2.20");
     await click(buttons()[0]);
-    expect(g.root.textContent).toContain("Total €1.20");
-    expect(g.root.querySelector("[data-compare-total]")?.textContent).toBe(
-      "Comparison total about €2.20, of which not in this plan €1.00",
-    );
+    // the big line is the number on the pressed button (the one that orders the variants and "saves" is made of), the plan's own total stays in the parts line
+    expect(total()).toBe("Total €2.20");
+    expect(buttons()[0].textContent).toContain("€2.20");
+    expect(g.root.querySelector(".rz-sp-gesamt")?.textContent).toContain("items €1.20");
+    // named once: on the pressed button, not again under the total
+    expect(g.root.querySelector("[data-stand-in]")).toBeNull();
+    expect(buttons()[0].textContent).toContain("of which not in this plan €1.00");
+    expect(g.root.textContent?.match(/of which not in this plan/g)).toHaveLength(1);
+    expect(g.root.textContent).not.toContain("Comparison total");
   });
-  it("leaves the comparison total out in the mode Only these stores, where the plan has no counterpart (one total on the page)", async () => {
+  it("leaves the real price of another store out of the total in the mode Only these stores, where the plan has no counterpart (one total on the page)", async () => {
     setLanguage("en");
     mount(`# Stores\n\n## Penny\n\n## Rewe\n\n${TWO}\n`, undefined, { shopMaxStores: 2 });
     await click(buttons()[0]);
-    expect(g.root.querySelector("[data-compare-total]")).not.toBeNull();
     const only = [...g.root.querySelectorAll<HTMLElement>("button")].find((b) =>
       /Only these stores/.test(b.textContent ?? ""),
     );
@@ -98,7 +104,8 @@ describe("the number of a plan that cannot buy everything", () => {
     );
     await click(rewe);
     expect(g.root.querySelectorAll(".rz-sp-wahl input:checked")).toHaveLength(1);
-    expect(g.root.querySelector("[data-compare-total]")).toBeNull();
+    expect(g.root.querySelector("[data-stand-in]")).toBeNull();
+    expect(g.root.querySelector(".rz-sp-gesamt-summe")?.textContent).toBe("Total €2.00");
   });
 });
 

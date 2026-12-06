@@ -6,6 +6,7 @@ import type { PlanInput } from "./shopPlanItems";
 import { choiceId } from "./productChoices";
 import { parseAmount } from "./shopAmount";
 import type { PlanLine, PlanPart, PlanStore, ShopResult } from "./shopPlan";
+import { cents } from "./money";
 import { standIns, variantChoices, type VariantView } from "./shopVariants";
 import { priceUsable, resolveSettings, type ShopSettings } from "./shopPrices";
 import { referencePrices, referenceSum, type ReferenceView } from "./shopPlanReference";
@@ -110,10 +111,11 @@ export interface StoreView {
 export interface PlanView {
   stores: StoreView[];
   priceSum: number;
+  /** What the plan buys plus travel and store costs. */
   total: number;
-  /** What this plan does not buy, counted at the cheapest real price of another store ("davon nicht in diesem Plan"). With `standInEstimated` it makes the comparison total (`total` plus both), the number of the variant buttons. */
-  standInElsewhere: number;
-  /** What this plan does not buy, counted at an estimate ("davon geschätzt"); never a real price. */
+  /** The number the page shows as the total: with variant buttons the number of the pressed button (the one that orders the variants and "spart" is made of), else `total` plus the estimate. */
+  shown: number;
+  /** The part of `shown` that is an estimate (a substitute or a reference price for an item the plan does not buy, "davon geschätzt"), never a real price. The buttons name it per variant; the page names it under the total only without buttons. */
   standInEstimated: number;
   travelCost: number;
   storeCost: number;
@@ -278,6 +280,9 @@ export function planView(result: ShopResult, input: PlanInput, req: ViewRequest)
   const refs = referencePrices(plan.missing, input.items, input.reference ?? [], s, req.today);
   const refLines = [...refs.values()];
   const missing = missingViews(plan, input, req.today, s, refs);
+  const variants = variantChoices(result.byStoreCount, plan);
+  const standIn = standIns(plan);
+  // Beside variant buttons the total is the number of the buttons; without them there is nothing to compare, and a real price of a store the plan does not use stays out.
   const sources = sourcesView(input, missing, req.today, req.reference);
   return {
     stores: plan.stores.map((st) => ({
@@ -304,15 +309,15 @@ export function planView(result: ShopResult, input: PlanInput, req: ViewRequest)
     ...(sources ? { sources } : {}),
     priceSum: plan.priceSum,
     total: plan.total,
-    standInElsewhere: standIns(plan).elsewhere,
-    standInEstimated: standIns(plan).estimated,
+    shown: variants.length > 0 ? plan.ranking : cents(plan.total + standIn.estimated),
+    standInEstimated: standIn.estimated,
     travelCost: plan.travelCost,
     storeCost: plan.storeCost,
     travelCounted: result.travelCounted,
     noDistance: result.noDistance,
     withDistance: result.withDistance,
     hints: result.hints.map((h) => hintView(h, input, prices)),
-    variants: variantChoices(result.byStoreCount, plan),
+    variants,
     leftOut: result.leftOut,
     noPrices: result.noPrices,
     invalidToday: result.warnings.some((w) => w.kind === "invalidToday"),

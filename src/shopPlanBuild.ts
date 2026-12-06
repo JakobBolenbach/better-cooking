@@ -1,7 +1,7 @@
 // One shopping plan for a set of stores (issue #238, ADR 0012), the part of src/shopPlan.ts that prices a given set.
 // Each item goes to its cheapest store of the set. Items no store of the set sells are missing: they are listed (with the cheapest
 // store and price elsewhere) and add nothing to the total of the page, because the ranking puts fewer missing items first (src/shopPlan.ts).
-// Ranking = total + a stand-in for every missing item (ADR 0016, choice 6): the cheapest real price any store has for it, else its estimate (D9), else
+// Ranking = total + a stand-in for every missing item (ADR 0016, choice 6): the cheapest real price any store has for it, else the cheapest substitute price, else its reference price (D9), else
 // nothing (an item without any price is in no number). The stand-in depends on the item only, so every plan is judged on the same items, and an
 // estimate never makes a plan look cheaper than a real price. The ranking is the number the variant buttons show and "spart" is made of.
 // Total = prices + travel (one-way km doubled, only when travel counts) + cost of every visited store after the first.
@@ -23,6 +23,8 @@ export interface Context {
   offers: (NeedPrice | undefined)[][];
   /** Per item: the cheapest store (name) and price among all given stores, if any sells it. */
   elsewhere: ({ store: string; price: number } | undefined)[];
+  /** Per item: the cheapest substitute price (an estimate) among all given stores; counts for a missing item only when no store has a real price. */
+  substitute: (number | undefined)[];
   travelCounted: boolean;
   s: ShopSettings;
   /** Tour mode (the place is known): the way of a set is its tour. The cache holds the tour of every set once. */
@@ -136,8 +138,9 @@ export interface Built {
   at: number[];
 }
 
-/** What a missing item counts in the ranking: the same in every plan (a real price of any store before the estimate), undefined without any price. */
-const standIn = (ctx: Context, m: MissingItem): number | undefined => m.price ?? ctx.estimate?.(m.index);
+/** What a missing item counts in the ranking: the same in every plan (a real price of any store, else a substitute price, else the reference price), undefined without any price. */
+const standIn = (ctx: Context, m: MissingItem): number | undefined =>
+  m.price ?? ctx.substitute[m.index] ?? ctx.estimate?.(m.index);
 
 /** One plan for a store subset (indices into the candidates); null when a store gets no item and empty stores are not allowed. */
 export function buildPlan(ctx: Context, subset: number[], allowEmpty: boolean): Built | null {

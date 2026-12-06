@@ -227,10 +227,11 @@ describe("reference prices on the page", () => {
     expect(ref.textContent).toContain("1 kg sugar".replace("sugar", "Zucker"));
     expect(ref.textContent).toContain("reference price (Aldi Nord)");
     expect(ref.querySelector(".rz-sp-preis")?.textContent).toBe("≈ €0.99");
-    expect(ref.textContent).toContain("Reference prices about €0.99");
-    expect(q("[data-compare-total]")?.textContent).toMatch(
-      /^Comparison total about €[\d.]+, of which estimated €0\.99$/,
-    );
+    // the estimate is named once as a sum, on the pressed variant button whose number is the total; not again in the section or under the total
+    expect(ref.textContent).not.toContain("Reference prices about");
+    expect(q("[data-stand-in]")).toBeNull();
+    expect(q(".rz-sp-variante[aria-pressed=true]")?.textContent).toContain("of which estimated €0.99");
+    expect(q(".rz-sp-gesamt")?.textContent).not.toContain("estimated");
     // only the item without any price stays under "not in this plan"
     expect(q(".rz-sp-fehlt")?.textContent).toContain("Kaviar");
     expect(q(".rz-sp-fehlt")?.textContent).not.toContain("Zucker");
@@ -243,9 +244,7 @@ describe("reference prices on the page", () => {
     expect(only).toBeDefined();
     void act(() => only!.click());
     expect(q(".rz-sp-varianten")).toBeNull();
-    expect(q("[data-compare-total]")?.textContent).toMatch(
-      /^Comparison total about €[\d.]+, of which estimated €0\.99$/,
-    );
+    expect(q("[data-stand-in]")?.textContent).toBe("of which estimated €0.99");
   });
   it("marks a reference price made of a substitute product as an estimate", () => {
     const aldi = formatCatalog(
