@@ -118,7 +118,24 @@ describe("a Fristo run", () => {
     const lines = await planLines("3 l Orangenlimonade");
     expect(lines.find((l) => l.product?.includes("Orangenlimonade"))).toMatchObject({ price: 10.99, deposit: 3.3 });
   });
-  it("a generic list item (Mineralwasser) gets no Fristo price: the real page has no kind word, only brand and variety", async () => {
+  it("a list item Mineralwasser gets the price of a brand of the table (SilberQuelle Naturell) with its deposit, shown under the page's own name", async () => {
+    const page = marketPage({
+      permanent: [
+        { brand: "SilberQuelle", name: "Naturell", line: "6x 1,0 l | 0,92 €/l | 2,40 € Pfand", price: "5,49 &euro;" },
+        ...PERMANENT.slice(1),
+      ],
+    });
+    const { text } = await run(page);
+    expect(text).not.toMatch(/Mineralwasser/);
+    const i = planInput("- [ ] 3 l Mineralwasser\n", STORES, { catalogs: { fristo: text }, today: TODAY });
+    const req = { today: TODAY, mode: "atMost" as const, settings: { perStoreCost: 0 } };
+    const lines = planView(runPlan(i, req), i, req)?.stores.flatMap((s) => s.lines) ?? [];
+    expect(lines.filter((l) => l.price !== undefined)).toHaveLength(1);
+    const priced = lines.find((l) => l.price !== undefined);
+    expect(priced?.product).toContain("Naturell");
+    expect(priced?.deposit).toBe(2.4);
+  });
+  it("a generic list item (Mineralwasser) gets no Fristo price when the brand is not in the table: the real page has no kind word, only brand and variety", async () => {
     const lines = await planLines("3 l Mineralwasser");
     expect(lines.filter((l) => l.price !== undefined)).toEqual([]);
   });

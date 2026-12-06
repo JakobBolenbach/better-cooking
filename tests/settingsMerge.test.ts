@@ -154,7 +154,8 @@ describe("applyExternal", () => {
   it("migrates old keys like at the start", () => {
     const r = applyExternal(s(), s(), { ordner: "Neu", noteFormat: "de" })!;
     expect(r.settings.folder).toBe("Neu");
-    expect(r.changed).toEqual(["folder"]);
+    // A file without folderAuto reads as an explicit folder (ADR 0015).
+    expect(r.changed).toEqual(["folder", "folderAuto"]);
   });
   it("does nothing for the file this device wrote itself, also after a JSON roundtrip with undefined fields", () => {
     const own = s({ jobs: [job("a", { device: undefined, key: undefined })], list: undefined });

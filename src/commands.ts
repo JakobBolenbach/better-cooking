@@ -6,6 +6,8 @@ import { tr } from "./i18n";
 
 type Host = Plugin & {
   lists: ListNotes;
+  /** The preview dialog of the move into `Better Cooking/` (ADR 0015). */
+  openMove(): Promise<void>;
   open(start?: OpenStart): Promise<void>;
 };
 
@@ -25,6 +27,11 @@ export function registerCommands(p: Host) {
     id: "run-setup",
     name: tr("setupCommand"),
     callback: () => void p.open({ setup: true }),
+  });
+  p.addCommand({
+    id: "move-notes",
+    name: tr("moveCommand"),
+    callback: () => void p.openMove(),
   });
   p.addCommand({
     id: "shopping-list",
