@@ -288,6 +288,18 @@ describe("reading a QR code from a picture (#413)", () => {
     expect(dialog().querySelector('[role="alert"]')!.textContent).toContain("not stored as UTF-8");
   });
 
+  it.each(["encoding", "unchecked"] as const)(
+    "does not tell to type the content when the code is refused as %s (typed text is UTF-8 and would not give the same bytes)",
+    async (reason) => {
+      await mount(withReader({ ok: false, reason }));
+      await tap(g.button("Add card"));
+      await pick(file);
+      const text = dialog().querySelector('[role="alert"]')!.textContent;
+      expect(text).not.toMatch(/type the content|you can type/i);
+      expect(text).toContain("photo");
+    },
+  );
+
   it("warns and blocks the save when a long QR content meets a type that keeps less, nothing is cut silently", async () => {
     const long = "L".repeat(100);
     const a = api("# Cards\n\n## Qr\n- Number: " + long + "\n- Type: QR\n");

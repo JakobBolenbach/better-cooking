@@ -2,8 +2,8 @@
 // and pixels (RGBA, at most 1600 px on the long side) for jsQR. Memory is kept down as far as the platform lets us: a large picture is
 // decoded with a resize request, so a browser that honours it never holds the full-size bitmap. The request is not a guarantee (an
 // engine may decode in full size first and scale afterwards, or ignore it); this is not measured on a phone, see the pull request.
-// Nothing leaves the device and nothing is stored: the bitmap is closed afterwards. Needs a browser (canvas, createImageBitmap), so it has no unit test; src/qrRead.ts holds the logic and is tested.
-// The real path is checked in the preview (dev/e2e) with a generated code.
+// Nothing leaves the device and nothing is stored: the bitmap is closed afterwards. Needs a browser (canvas, createImageBitmap): the unit test runs it with stubs, src/qrRead.ts holds the logic and is tested.
+// The real path (canvas, createImageBitmap) is checked by `pnpm e2e` in the real Obsidian with a generated code.
 import { readQr, type DetectorClass, type Pixels, type QrRead, type Source } from "./qrRead";
 
 /** The longest side of the pixels given to jsQR: larger pictures are scaled down (it gets slow and no better above this). */

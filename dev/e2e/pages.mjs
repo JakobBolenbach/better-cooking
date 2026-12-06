@@ -79,6 +79,40 @@ async function readQrPicture({ page, shot, view }) {
       await shot("cards-qr-read");
     }
   }
+  await showQrFull({ page, shot, view });
+}
+
+/**
+ * Saves the read card, taps it and looks at the full screen (#436 review): the card name and the close cross must be inside the
+ * window (on a phone the bar of the view and the navigation bar once seemed to cover them), then the cross closes it.
+ */
+async function showQrFull({ page, shot, view }) {
+  await page
+    .locator(".rz-fenster button")
+    .filter({ hasText: /^(Save|Speichern)$/ })
+    .click();
+  await page.locator(".rz-fenster").waitFor({ state: "detached", timeout: 5000 });
+  await page.locator(`${view} .rz-kk-knopf`).first().click();
+  const full = page.locator(".rz-kk-voll");
+  await full.waitFor({ state: "visible", timeout: 5000 });
+  await page.waitForTimeout(400);
+  await shot("cards-qr-full");
+  const inWindow = await page.evaluate(() => {
+    const out = [];
+    for (const sel of [".rz-kk-voll-name", ".rz-kk-voll-zu", ".rz-kk-voll-qr"]) {
+      const el = document.querySelector(sel);
+      const r = el?.getBoundingClientRect();
+      const top = el ? document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) : null;
+      if (!r || r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth || !top || !el.contains(top))
+        out.push(
+          `${sel} ${r ? [r.left, r.top, r.right, r.bottom].map(Math.round) : "missing"} (covered: ${!!r && !el.contains(top)})`,
+        );
+    }
+    return out;
+  });
+  if (inWindow.length) throw new Error(`QR full screen: not fully visible or covered: ${inWindow.join("; ")}`);
+  await page.locator(".rz-kk-voll-zu").click();
+  await full.waitFor({ state: "detached", timeout: 5000 });
 }
 
 /** Every step of the first-start guide: "Next" up to the step with the three ways, then "just look around" to the last step. */

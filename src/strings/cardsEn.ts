@@ -68,9 +68,9 @@ export const cardsEn: Record<keyof typeof cardsDe, string> = {
   cardReadQrFailed: "The picture could not be read. You can also type the content.",
   cardReadQrLong: "The code holds more than 2000 characters, more than a card keeps. You can type the content instead.",
   cardReadQrEncoding:
-    "This code is not stored as UTF-8 text (for example Latin-1 or Kanji), so it cannot be copied exactly. Type the content or use the card's photo.",
+    "This code is not stored as UTF-8 text (for example Latin-1 or Kanji), so it cannot be copied exactly. A typed text would give other bytes. Keep the card as a photo or use the store's app.",
   cardReadQrUnchecked:
-    "The code has special characters and its encoding could not be checked, so it might not be copied exactly. Type the content or use the card's photo.",
+    "The code has special characters and its encoding could not be checked, so it might not be copied exactly. A typed text would give the same bytes and does not help. Try a sharper picture, keep the card as a photo or use the store's app.",
   cardReadQrNote:
     "The picture is read on this device only and is not saved, only the text of the code goes into the card.",
   cardNumberHintQr: "The content of the QR code as text",
