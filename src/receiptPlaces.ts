@@ -85,11 +85,17 @@ export function writeFolder(f: FolderFacts): string {
   return other.holds ? other.path : own.path;
 }
 
-/** The folder of kept originals: `Anhänge`/`Attachments` beside the receipts folder (its parent), the language of the receipts folder's name. */
+/**
+ * The folder of kept originals. At an automatic place (`.../Privat/Kassenbons`, either language, either layout) `Anhänge`/`Attachments` lies beside
+ * the receipts folder, in the language of its name. A folder the user named gets it inside, in the note language: its parent may be the vault's
+ * own attachments folder or hold other notes, and the originals (card digits, TSE data) belong where the user excludes the receipts from sync.
+ */
 export function attachmentsFolder(receiptsFolder: string, lang: NoteLang): string {
   const clean = cleanPath(receiptsFolder);
+  const key = nameKey(clean);
+  const auto = (["tree", "old"] as const).some((layout) => LANGS.some((l) => nameKey(autoPlace(layout, l)) === key));
+  if (!auto) return joinPath(clean, ATTACHMENTS_FOLDER[lang]);
   const cut = clean.lastIndexOf("/");
-  const last = clean.slice(cut + 1);
-  const own = LANGS.find((l) => nameKey(RECEIPTS_FOLDER[l]) === nameKey(last));
-  return joinPath(cut < 0 ? "" : clean.slice(0, cut), ATTACHMENTS_FOLDER[own ?? lang]);
+  const own = LANGS.find((l) => nameKey(RECEIPTS_FOLDER[l]) === nameKey(clean.slice(cut + 1)));
+  return joinPath(clean.slice(0, cut), ATTACHMENTS_FOLDER[own ?? lang]);
 }

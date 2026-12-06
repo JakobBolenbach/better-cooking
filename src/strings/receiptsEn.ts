@@ -70,7 +70,7 @@ export const receiptsEn: Record<keyof typeof receiptsDe, string> = {
   receiptsSaveDifference: "Save with difference",
   receiptsCancel: "Discard",
   receiptsSaved: "Receipt saved: {path}",
-  receiptsOriginalLeft: "The original could not be removed again: {file}",
+  receiptsFileLeft: "The file could not be removed again: {file}",
   receiptsSaveFailed: "The receipt could not be saved: {error}",
   receiptsOpenNote: "Open note",
   receiptsAnother: "Import another receipt",

@@ -26,8 +26,11 @@ describe("the automatic places", () => {
     expect(attachmentsFolder("Better Cooking/Privat/Kassenbons", "en")).toBe("Better Cooking/Privat/Anhänge");
     expect(attachmentsFolder("Better Cooking/Private/Receipts", "de")).toBe("Better Cooking/Private/Attachments");
     expect(attachmentsFolder("Privat/Kassenbons/", "de")).toBe("Privat/Anhänge");
-    expect(attachmentsFolder("Bons", "en")).toBe(ATTACHMENTS_FOLDER.en);
-    expect(attachmentsFolder("Haushalt/Bons", "de")).toBe("Haushalt/Anhänge");
+    // A folder the user named lies inside it: never next to it, where it may be the vault's own attachments folder.
+    expect(attachmentsFolder("Bons", "en")).toBe(`Bons/${ATTACHMENTS_FOLDER.en}`);
+    expect(attachmentsFolder("Privat", "de")).toBe("Privat/Anhänge");
+    expect(attachmentsFolder("Haushalt/Bons", "de")).toBe("Haushalt/Bons/Anhänge");
+    expect(attachmentsFolder("Haushalt/Kassenbons", "en")).toBe("Haushalt/Kassenbons/Attachments");
   });
 });
 

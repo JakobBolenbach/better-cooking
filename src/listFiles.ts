@@ -53,8 +53,13 @@ export class ListFiles {
     // Read at the time of use: the plugin sets it in onload.
     memory: () => this.plugin.newInstallMemory,
     flipped: () => this.plugin.layoutFlipped(),
-    receipts: () => this.receipts.state(evidenceFolders()),
+    receipts: () => this.receipts.state(this.evidence()),
   });
+
+  /** The folders whose marked notes are evidence for the old layout: none while `receiptsFolder` is set (ADR 0015 point 3 (d): a place the user named proves nothing). */
+  private evidence(): string[] {
+    return this.plugin.settings.receiptsFolder.trim() ? [] : evidenceFolders();
+  }
 
   /** Registers the vault events that decide the layout and the resolved paths (ADR 0015 point 4). */
   watchVault() {
@@ -71,10 +76,11 @@ export class ListFiles {
     const hit = this.layout.event(kind, path, old);
     // A receipt note at the top level that changed or went: its head is read again (src/receiptMarkers.ts).
     for (const p of [path, old]) if (p !== undefined && this.receipts.inEvidence(p)) this.receipts.forget(p);
-    if (this.receipts.inEvidence(path)) this.layout.invalidate();
+    const receipt = this.evidence().length > 0 && this.receipts.inEvidence(path);
+    if (receipt) this.layout.invalidate();
     if (hit || kind === "other") this.forget();
-    // A changed list note at the top is unread until it is counted again, and an unread note counts as old evidence: read it now, so the window is short.
-    if (hit && kind === "modify") void this.settle().catch(() => undefined);
+    // A changed list note or receipt note at the top is unread until it is read again, and an unread note counts as old evidence: read it now, so the window is short.
+    if ((hit && kind === "modify") || receipt) void this.settle().catch(() => undefined);
   }
 
   /** The recipe folder for a write: the notes the layout depends on are read first (ADR 0015 point 4), so a write never lands in a layout that a note not read yet would have changed. */
@@ -225,7 +231,7 @@ export class ListFiles {
    * user set no path. Cheap otherwise, and a note is counted again only after it changed.
    */
   async settle(): Promise<void> {
-    await this.receipts.settle(evidenceFolders());
+    await this.receipts.settle(this.evidence());
     for (const kind of KINDS) {
       if (this.own(kind)) continue;
       // The cards note is counted also when it is alone: a default name proves nothing, the cards do. The notes at the top of the vault

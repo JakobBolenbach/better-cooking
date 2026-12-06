@@ -119,4 +119,33 @@ describe("the layout evidence of ADR 0015 candidate (d)", () => {
     await r.lists.settle();
     expect(r.lists.layout.current()).toBe("old");
   });
+
+  it("an explicit receipts folder is no evidence for either layout, even at the automatic place of the old one", async () => {
+    const r = layoutSetup(
+      { "Better Cooking/Stores.md": "", "Privat/Kassenbons/2026/a.md": BON },
+      { settings: { receiptsFolder: "Privat/Kassenbons" } },
+    );
+    expect(r.lists.layout.current()).toBe("tree");
+    await r.lists.settle();
+    expect(r.lists.layout.current()).toBe("tree");
+  });
+
+  it("a change of the receipts folder setting works the layout out again", async () => {
+    const r = layoutSetup({ "Better Cooking/Stores.md": "", "Privat/Kassenbons/2026/a.md": BON });
+    await r.lists.settle();
+    expect(r.lists.layout.current()).toBe("old");
+    r.plugin.settings.receiptsFolder = "Privat/Kassenbons";
+    expect(r.lists.layout.current()).toBe("tree");
+  });
+
+  it("editing a note without the marker in that place gives no flip: it is read again at once", async () => {
+    const r = layoutSetup({ "Better Cooking/Stores.md": "", "Privat/Kassenbons/own.md": "# my own\n" });
+    await r.lists.settle();
+    expect(r.lists.layout.current()).toBe("tree");
+    r.vaultFake.texts.set("Privat/Kassenbons/own.md", "# my own, edited\n");
+    r.lists.vaultEvent("modify", "Privat/Kassenbons/own.md");
+    await new Promise((done) => setTimeout(done, 0));
+    expect(r.lists.layout.current()).toBe("tree");
+    expect(r.plugin.layoutFlipped).not.toHaveBeenCalled();
+  });
 });

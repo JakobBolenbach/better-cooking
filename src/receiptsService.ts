@@ -1,6 +1,6 @@
 // Receipts in the vault (ADR 0014, part 1): reads a picked PDF or pasted text into a draft for the review, proposes items from the earlier receipts,
 // names a duplicate, and on "Save" writes one note per receipt into `<receipts folder>/<year>/` and, only if the user chose, the original into the
-// attachments folder beside it. Nothing is written before the user confirms; a failed save leaves no half note and no stray original. The pure parts are
+// attachments folder beside it. Nothing is written before the user confirms; a failed save leaves no half note and no stray original (the note is written first, the original after it). The pure parts are
 // src/receiptNote.ts, src/receiptPlaces.ts, src/receiptMatch.ts and src/receipts/. Tested in tests/receiptsService.test.ts.
 import { Notice, normalizePath, type App, type TFile } from "obsidian";
 import { joinPath } from "./folder";
@@ -175,31 +175,40 @@ export class ReceiptsService {
 
   // ---------------------------------------------------------------- saving
 
-  /** Writes the receipt the user confirmed. The original is written first (the note links it) and trashed again if the note cannot be written. */
+  /**
+   * Writes the receipt the user confirmed: the note with all its fields first, then the original if the user chose it, then the link to the
+   * original in the note. If a step fails, what was written before is trashed again, so there is no half note and no stray original.
+   */
   async save(draft: ReceiptDraft, edited: Receipt, keepOriginal: boolean): Promise<SaveOutcome> {
     const receipt = finalize(edited);
     if (problems(receipt).length) return { ok: false, message: tr("receiptsSaveFailed", { error: tr("failed") }) };
-    let original: TFile | undefined;
+    const written: TFile[] = [];
     try {
       const folder = await this.folder();
       const dedup = dedupOf(receipt);
       const year = await ensureFolder(this.vault, joinPath(folder, yearOf(receipt)));
       const base = this.freeBase(year, receipt, dedup);
-      if (keepOriginal && draft.original) original = await this.writeOriginal(folder, base, draft.original.data);
-      const meta = { source: draft.source, ...(original ? { original: `[[${original.path}]]` } : {}) };
       const file = await createNote(this.vault, year, base, base, noteText(receipt, this.host.noteLang()));
-      await this.host.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
-        for (const [k, v] of Object.entries(frontMatterOf(receipt, meta))) fm[k] = v;
-      });
+      written.push(file);
+      await this.setFields(file, frontMatterOf(receipt, { source: draft.source }));
+      if (keepOriginal && draft.original) {
+        const original = await this.writeOriginal(folder, base, draft.original.data);
+        written.push(original);
+        await this.setFields(file, { original: `[[${original.path}]]` });
+      }
       this.cache.delete(file.path);
       return { ok: true, path: file.path, folder };
     } catch (e) {
-      if (original)
-        await this.host.app.fileManager
-          .trashFile(original)
-          .catch(() => new Notice(tr("receiptsOriginalLeft", { file: original!.path })));
+      for (const f of written)
+        await this.host.app.fileManager.trashFile(f).catch(() => new Notice(tr("receiptsFileLeft", { file: f.path })));
       return { ok: false, message: tr("receiptsSaveFailed", { error: errorText(e) }) };
     }
+  }
+
+  private setFields(file: TFile, fields: Record<string, unknown>): Promise<void> {
+    return this.host.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
+      for (const [k, v] of Object.entries(fields)) fm[k] = v;
+    });
   }
 
   /** The first file name that is free in the year folder: 6 characters of the id, then 8, then a counter. */

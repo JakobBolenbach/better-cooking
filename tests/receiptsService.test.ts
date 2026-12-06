@@ -226,13 +226,34 @@ describe("the original", () => {
     expect(s.created.some((p) => /Attachments|Anhänge/.test(p))).toBe(false);
   });
 
-  it("is trashed again when the note cannot be written, so no stray original stays", async () => {
+  it("leaves no half note when the fields cannot be written: the note is trashed, and no original was written yet", async () => {
     const s = setup();
     const d = await draftOf(s, REWE_BON, "pdf");
     s.processFrontMatter.mockRejectedValueOnce(new Error("Disk full."));
     const out = await s.service.save(d, d.receipt, true);
     expect(out.ok).toBe(false);
-    expect(s.trashed.some((p) => p.endsWith(".pdf"))).toBe(true);
+    expect(s.trashed.some((p) => p.endsWith(".md"))).toBe(true);
+    expect([...s.files.keys()].some((p) => p.endsWith(".pdf"))).toBe(false);
+  });
+
+  it("trashes the note and the original when the link to the original cannot be written", async () => {
+    const s = setup();
+    const d = await draftOf(s, REWE_BON, "pdf");
+    s.processFrontMatter.mockImplementationOnce(async () => undefined);
+    s.processFrontMatter.mockRejectedValueOnce(new Error("Disk full."));
+    const out = await s.service.save(d, d.receipt, true);
+    expect(out.ok).toBe(false);
+    expect(s.trashed.filter((p) => p.endsWith(".md"))).toHaveLength(1);
+    expect(s.trashed.filter((p) => p.endsWith(".pdf"))).toHaveLength(1);
+  });
+
+  it("keeps the original inside a folder the user named, not beside it", async () => {
+    const s = setup({}, { newInstall: true, settings: { receiptsFolder: "Bons" } });
+    const d = await draftOf(s, REWE_BON, "pdf");
+    await s.service.save(d, d.receipt, true);
+    expect([...s.files.keys()].filter((p) => p.endsWith(".pdf"))).toEqual([
+      expect.stringMatching(/^Bons\/Attachments\/.+\.pdf$/),
+    ]);
   });
 
   it("is never written for pasted text", async () => {
