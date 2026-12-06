@@ -85,7 +85,7 @@ describe("place", () => {
   it("lists the chains that cannot be searched, each with its reason", async () => {
     await mount(PLACE);
     const t = g.root.querySelector(".rz-near-nicht")!.textContent;
-    for (const n of ["REWE", "Netto", "dm", "Rossmann"]) expect(t).toContain(n);
+    for (const n of ["Netto", "dm", "Rossmann"]) expect(t).toContain(n);
     // EDEKA is picked in its own block (no list of its markets), not listed as "not searched".
     expect(t).not.toContain("EDEKA");
   });

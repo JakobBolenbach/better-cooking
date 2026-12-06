@@ -8,9 +8,11 @@ export const RELEASES: Release[] = [
     version: "1.3.0",
     en: [
       'EDEKA: pick your market in "Where do you shop?", and "Fetch prices" gets the current offers of that market. EDEKA\'s terms of use do not allow automated reading; you decide whether to switch it on.',
+      'REWE: pick your market in "Where do you shop?", and "Fetch prices" reads the shelf prices of that market for the items on your list, one search per item. REWE has not agreed and its terms of use could not be checked; you decide whether to switch it on.',
     ],
     de: [
       "EDEKA: Wähle unter „Wo kaufst du ein?“ deinen Markt, und „Preise holen“ lädt die aktuellen Angebote dieses Marktes. EDEKAs Nutzungsbedingungen erlauben kein automatisches Auslesen; du entscheidest selbst, ob du es einschaltest.",
+      "REWE: Wähle unter „Wo kaufst du ein?“ deinen Markt, und „Preise holen“ liest die Regalpreise dieses Marktes für die Zutaten deiner Liste, eine Suche je Zutat. REWE hat nicht zugestimmt, und die Nutzungsbedingungen konnten nicht geprüft werden; du entscheidest selbst, ob du es einschaltest.",
     ],
   },
   {

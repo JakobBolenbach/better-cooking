@@ -15,7 +15,11 @@ export const fetchDe = {
   fetchChanged: "Die Seite von {name} hat sich geändert; Better Cooking braucht ein Update.",
   fetchOffline: "{name}: keine Verbindung. Die bisherigen Preise bleiben.",
   fetchError: "{name}: etwas ist schiefgegangen. Die bisherigen Preise bleiben.",
+  fetchMarketSearch:
+    "{name}: der Markt antwortet nicht mehr. Die bisherigen Preise bleiben. Suche den Markt unter „Wo kaufst du ein?“ neu.",
   fetchUnavailable: "{name}: nicht verfügbar (Preise von Hand)",
+  fetchThisDevice:
+    "{name}: auf diesem Gerät noch nicht verfügbar (Preise von Hand), der Test der Cookies steht für das Handy noch aus",
   fetchNoMarket: "{name}: noch keine Filiale mit der Marktnummer der Kette (Suche unter „Wo kaufst du ein?“)",
   fetchMarketGone: "{name}: die Märkte sind nicht mehr gelistet, übersprungen",
   fetchForeign: "{name}: {note} gehört nicht dem Plugin und bleibt unverändert; bitte umbenennen oder verschieben.",
@@ -120,7 +124,7 @@ export const fetchDe = {
     "Better Cooking liest die öffentlichen Angebotsseiten deiner Läden und schreibt die Preise in deinen Tresor (Ordner „Preise“). Das passiert, wenn du auf „Preise holen“ tippst, und, wenn du unten das Häkchen setzt, auch, wenn du den Einkaufsplan öffnest.",
   fetchConfirmHosts: "Angefragte Seiten",
   fetchConfirmSent:
-    "Gesendet wird nur die Adresse der Seite: bei Penny Region und Woche, bei Kaufland die Markt-Nummer, bei Globus Markt und der Name einer Zutat, bei Fristo die Marktseite, bei EDEKA die Angebotsseite deines Marktes, und für die Normalpreise von Aldi Nord und Aldi Süd (nur einer Kette, die du nutzt) die Adressen von Produktseiten, an denen man die Zutaten deiner Einkaufsliste erkennen kann (nie dein Ort). Keine Cookies, keine Konten.",
+    "Gesendet wird nur die Adresse der Seite: bei Penny Region und Woche, bei Kaufland die Markt-Nummer, bei Globus Markt und der Name einer Zutat, bei Fristo die Marktseite, bei EDEKA die Angebotsseite deines Marktes, bei REWE die Nummer deines Marktes und der Name einer Zutat je Anfrage, und für die Normalpreise von Aldi Nord und Aldi Süd (nur einer Kette, die du nutzt) die Adressen von Produktseiten, an denen man die Zutaten deiner Einkaufsliste erkennen kann (nie dein Ort). Keine Cookies, keine Konten.",
   fetchConfirmReference:
     "Für Zutaten, die keine Kette in deinem Plan hat, liest Better Cooking auch die normalen Preise von Aldi Nord (www.aldi-nord.de), selbst wenn kein Aldi-Nord-Laden in deiner Nähe ist. Gesendet werden nur die Adressen von Produktseiten, an denen man die Zutaten deiner Einkaufsliste erkennen kann, und deine IP-Adresse; dein Ort wird nicht gesendet. Ohne das Häkchen darunter geht keine Anfrage dorthin.",
   fetchConfirmReferenceBack:

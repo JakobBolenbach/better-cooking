@@ -12,25 +12,20 @@
 // Product pages are never read, images are dropped. Tests: tests/chains/globusRegular.test.ts.
 
 import { failedOutcome } from "../fetchStatus";
-import { buyNames } from "../buyName";
 import { changed } from "./offerWeek";
 import { matchProducts, TOP_PER_STORE } from "../productMatch";
 import { readPackText } from "../packText";
 import { foldName } from "../shopPrices";
-import { asRecord, MAX_TITLE, plausiblePrice, text } from "./common";
+import { asRecord, MAX_TITLE, plausiblePrice, searchTerm, text } from "./common";
+
+export { searchTerm };
 import { euro, idText, ORIGIN_PRODUKTE, parseMarketId, suggestUnitPrice } from "./globusData";
 import { type Flyer, flyerState, readFlyer, weekRanges } from "./globusOffers";
 import { FetchFailure, type ChainOutcome, type FetchedProduct, type Get, type Market, type WantedItem } from "./types";
 
 const MAX_PRODUCTS = 12;
-const MAX_TERM = 60;
 /** Unreadable answers with none readable before (counted over the whole run): the layout is gone. */
 const UNREADABLE_LIMIT = 2;
-
-/** The search words of a list item: its buy name (no brackets, no commas, no alternative, no preparation words), at most MAX_TERM characters; "" if nothing is left. */
-export function searchTerm(name: string): string {
-  return text(buyNames(name.replace(/\([^)]*\)|\[[^\]]*\]/g, " "), false)[0] ?? "", MAX_TERM);
-}
 
 /** The pack as the name writes it: its last part after a comma ("..., je kg" is goods by weight), else the whole name; none if no size is in it. */
 function sizeOf(title: string): string | undefined {
