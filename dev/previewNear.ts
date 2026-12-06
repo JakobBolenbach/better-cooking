@@ -6,6 +6,7 @@
 // first search is confirmed already.
 import { buildOutcome, type ChainRead } from "../src/radiusSearch";
 import { edeka } from "../src/chains/edeka";
+import { rewe } from "../src/chains/rewe";
 import type { Market } from "../src/chains/types";
 import { frontMatterOf, applyPlace, type PlaceChange } from "../src/storesPlace";
 import { mergeStopsText } from "../src/stopsWrite";
@@ -105,6 +106,25 @@ function edekaMarkets(): Market[] {
   }));
 }
 
+/** Made-up REWE pickup markets of the market selection (invented names and addresses). */
+function reweMarkets(): Market[] {
+  return [
+    { street: "Musterweg 2", id: "4300101", town: "Köln / Mitte" },
+    { street: "Testallee 33", id: "4300102", town: "Köln / Nord" },
+    { street: "Erfundener Platz 4", id: "4300103", town: "Köln / Süd" },
+  ].map((m, n) => ({
+    chain: "rewe" as const,
+    id: m.id,
+    label: `REWE Markt, ${m.street}, 50667 ${m.town}`,
+    name: "REWE Markt",
+    street: m.street,
+    zip: "50667",
+    town: m.town,
+    lat: 50.94 + n * 0.01,
+    lon: 6.96 + n * 0.01,
+  }));
+}
+
 const wait = (ms: number) => new Promise((r) => window.setTimeout(r, ms));
 
 /** The pretend near API over the note text of the preview. */
@@ -159,6 +179,14 @@ export function previewNear(o: {
       const t = typed.trim().toLowerCase();
       const status = t === "nirgendwo" ? "none" : t === "fehler" ? "offline" : "found";
       return { chain: edeka, status, markets: status === "found" ? edekaMarkets() : [] };
+    },
+    // Like the service: not on a phone (`?mobil=1` is the phone of the preview), ADR 0018 choice 7.
+    reweOffered: () => !new URLSearchParams(location.search).has("mobil"),
+    findRewe: async (typed) => {
+      await wait(350);
+      const t = typed.trim().toLowerCase();
+      const status = !/\d{5}/.test(t) ? "ambiguous" : t === "00000" ? "none" : t === "99999" ? "offline" : "found";
+      return { chain: rewe, status, markets: status === "found" ? reweMarkets() : [] };
     },
     setPlace: (change: PlaceChange) => {
       o.set(withPlace(o.text(), o.lang, change));

@@ -104,6 +104,7 @@ export const shopPlanDe = {
   shopPlanSrcOffersOnly: "nur Angebote",
   shopPlanSrcOffers: "Angebote",
   shopPlanSrcEarlier: "frühere Preise",
+  shopPlanSrcDayOffers: "Tagesangebote vom Abruftag",
   shopPlanSrcRegular: "Normalpreise nach Name",
   shopPlanSrcNotYet: "Normalpreise noch nicht geholt",
   shopPlanSrcHeld: "Normalpreise pausiert",

@@ -169,6 +169,11 @@ export interface PlanOptions {
   force?: boolean;
   choices?: readonly ProductChoice[];
   store?: string;
+  /**
+   * At most this many items (a chain that costs one request per item, `ChainSource.maxItems`): the items without any fitting stored price first, then those whose
+   * newest stored price is oldest; the rest stay due and are not dropped.
+   */
+  cap?: number;
 }
 
 /** The folded titles the choices refuse for an item at a store. */
@@ -190,14 +195,28 @@ export function dueItems(
   const rows = catalog?.regular ?? [];
   const force = options.force === true;
   const out: WantedItem[] = [];
+  const newest = new Map<string, string>();
   for (const item of items) {
     const found = matching(item, rows, refusedTitles(options, item));
     const fresh = found.some((r) => daysBetween(r.seen, today) <= REGULAR_FRESH_DAYS);
     if (!force && (fresh || missed(catalog?.header, item.key, today))) continue;
     const pages = [...new Set(found.map((r) => r.page).filter(Boolean))].slice(0, PAGES_PER_ITEM);
+    newest.set(
+      item.key,
+      found.reduce((a, r) => (r.seen > a ? r.seen : a), ""),
+    );
     out.push({ ...item, ...(pages.length ? { pages } : {}) });
   }
-  return out;
+  return options.cap === undefined ? out : cut(out, newest, options.cap);
+}
+
+/** The first `cap` of the due items: no stored price (day "") first, then the oldest price; the list order decides between equals. */
+function cut(due: WantedItem[], newest: ReadonlyMap<string, string>, cap: number): WantedItem[] {
+  return due
+    .map((item, i) => ({ item, i, day: newest.get(item.key) ?? "" }))
+    .sort((a, b) => a.day.localeCompare(b.day) || a.i - b.i)
+    .slice(0, cap)
+    .map((x) => x.item);
 }
 
 /**
@@ -231,10 +250,13 @@ export function planStore(
   options: PlanOptions = {},
 ): StorePlan {
   return {
-    offers: options.regularOnly !== true && (options.force === true || !offersFresh(catalog?.header, today)),
+    offers:
+      chain.noOffers !== true &&
+      options.regularOnly !== true &&
+      (options.force === true || !offersFresh(catalog?.header, today)),
     wanted:
       chain.fetchRegular && !regularHeld(chain, catalog?.header, today, options)
-        ? dueItems(items, catalog, today, options)
+        ? dueItems(items, catalog, today, { ...options, ...(chain.maxItems ? { cap: chain.maxItems } : {}) })
         : [],
   };
 }
