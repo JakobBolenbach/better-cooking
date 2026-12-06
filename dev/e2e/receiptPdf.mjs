@@ -53,6 +53,8 @@ export async function readReceiptPdf({ page }) {
     const stored = file ? (await app.vault.readBinary(file)).byteLength : -1;
     // The bytes must be ours, not only the length: compare the head of the file.
     const head = file ? new TextDecoder().decode((await app.vault.readBinary(file)).slice(0, 8)) : "";
+    // The test vault has no system trash (headless Linux): Obsidian would show "Failed to move 2 items to the system trash" over the page. The vault's own `.trash` takes them.
+    app.vault.setConfig("trashOption", "local");
     if (file) await app.fileManager.trashFile(file);
     if (note) await app.fileManager.trashFile(note);
     return { stored, path: link, head };

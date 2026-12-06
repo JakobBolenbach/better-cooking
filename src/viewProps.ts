@@ -154,6 +154,12 @@ function listProps({ v, s, p }: Ctx) {
       photoUrl: (target: string) => p.cards.photoUrl(target),
       onOpenNote: () => void p.cards.openNote(),
     },
+    receiptHistory: {
+      heads: (progress, live) => p.receiptHistory.heads(progress, live),
+      bodies: (progress, live) => p.receiptHistory.bodies(progress, live),
+      onChange: (f) => p.receiptHistory.onChange(f),
+      openNote: (path: string) => void p.receipts.open(path),
+    },
     receipts: {
       keepOriginalPreset: p.settings.keepReceiptOriginal,
       pickFromVault: () => pickPdfFromVault(p.app),

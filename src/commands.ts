@@ -49,6 +49,11 @@ export function registerCommands(p: Host) {
     callback: () => void p.open({ page: "receipts" }),
   });
   p.addCommand({
+    id: "receipt-history",
+    name: tr("receiptHistoryCommand"),
+    callback: () => void p.open({ page: "receiptHistory" }),
+  });
+  p.addCommand({
     id: "shopping-list-note",
     name: tr("openShoppingNote"),
     callback: () => void p.lists.openShoppingList(),
