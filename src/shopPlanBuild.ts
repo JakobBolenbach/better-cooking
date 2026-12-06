@@ -22,7 +22,7 @@ export interface Context {
   /** Per item, per candidate store: the cheapest usable price for the need. */
   offers: (NeedPrice | undefined)[][];
   /** Per item: the cheapest store (name) and price among all given stores, if any sells it. */
-  elsewhere: ({ store: string; price: number } | undefined)[];
+  elsewhere: ({ store: string; price: number; converted?: true } | undefined)[];
   /** Per item: the cheapest substitute price (an estimate) and its store among all given stores; counts for a missing item only when no store has a real price. */
   substitute: ({ store: string; price: number } | undefined)[];
   travelCounted: boolean;
@@ -133,6 +133,10 @@ export function lineOf(it: ShopItem, p: NeedPrice): PlanLine {
     old: p.old,
   };
 }
+
+/** The price of a need rests on a conversion: pieces from a weight or a weight from pieces or a density (the price carries `estimated` or `pieces`), or spoons, cups and the like in the need (`convertedPart`). */
+export const needConverted = (p: NeedPrice, it: ShopItem): boolean =>
+  p.estimated !== undefined || p.pieces !== undefined || !!it.convertedPart;
 
 /** A plan with the store subset it is for (indices into the candidates) and the position in it per item (-1: missing). */
 export interface Built {
