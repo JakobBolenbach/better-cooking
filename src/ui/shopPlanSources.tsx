@@ -14,7 +14,7 @@ function noOffersKeys(c: ChainSources): Key[] {
     held: "shopPlanSrcHeld",
   };
   const key = regular[c.regular];
-  return [...(key ? [key] : []), ...(c.earlier ? (["shopPlanSrcDayOffers"] as Key[]) : [])];
+  return [...(key ? [key] : []), ...(c.dayOffers ? (["shopPlanSrcDayOffers"] as Key[]) : [])];
 }
 
 /** What a chain's note and the fetch say besides the rows: the words that follow when "Fetch prices" can ask the chain (a promise only where it holds). */

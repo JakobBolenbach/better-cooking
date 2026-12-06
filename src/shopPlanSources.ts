@@ -32,6 +32,8 @@ export interface ChainSources {
   damaged?: true;
   /** The chain has no offers page (REWE): its note holds regular prices, and the offers of the fetch day at most. */
   noOffers?: true;
+  /** A chain without an offers page: its note holds an offer row that is still valid today (REWE writes the lower price of the fetch day as one, never an earlier price). */
+  dayOffers?: boolean;
   /** The text at the note's path is no prices note: nothing is written there. */
   foreign?: true;
   /** Nothing is fetched automatically until this day (a refusal or a changed page); the button asks all the same. */
@@ -111,7 +113,9 @@ function sourcesOf(ref: ChainRef, input: SourcesInput): ChainSources {
     id: ref.id,
     name: ref.name,
     fetch: fetchOf(target, text, !(input.mobile && ref.chain?.desktopOnly)),
-    ...(ref.chain?.noOffers ? { noOffers: true as const } : {}),
+    ...(ref.chain?.noOffers
+      ? { noOffers: true as const, dayOffers: !!catalog?.offers.some((o) => !input.today || o.until >= input.today) }
+      : {}),
     ...(damaged ? { damaged: true as const } : {}),
     ...(!damaged && !catalog
       ? noteKind(text) === "foreign"

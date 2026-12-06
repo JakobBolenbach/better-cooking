@@ -112,9 +112,16 @@ describe("the summary of what was searched", () => {
   });
 
   it("a chain without an offers page never says offers, and a phone is not promised a fetch", () => {
-    const rewe = { id: "rewe", name: "REWE", earlier: false, fetch: "ready", noOffers: true } as const;
+    const rewe = {
+      id: "rewe",
+      name: "REWE",
+      earlier: false,
+      dayOffers: false,
+      fetch: "ready",
+      noOffers: true,
+    } as const;
     expect(chainWhat({ ...rewe, regular: "byName" })).toBe("regular prices by name");
-    expect(chainWhat({ ...rewe, regular: "byName", earlier: true })).toBe(
+    expect(chainWhat({ ...rewe, regular: "byName", dayOffers: true })).toBe(
       "regular prices by name, offers of the fetch day",
     );
     expect(chainWhat({ ...rewe, regular: "notYet" })).toBe("regular prices not fetched yet");

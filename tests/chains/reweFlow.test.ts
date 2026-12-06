@@ -5,6 +5,7 @@ import { rewe } from "../../src/chains/rewe";
 import type { Market, WantedItem } from "../../src/chains/types";
 import { mergeRun } from "../../src/fetchMerge";
 import { dueItems, planStore } from "../../src/fetchPlan";
+import { planInput } from "../../src/shopPlanItems";
 import { parseCatalog, type PriceCatalog } from "../../src/priceCatalog";
 import { formatCatalog } from "../../src/priceCatalogWrite";
 import { fakeGet } from "./fakeGet";
@@ -161,5 +162,17 @@ describe("the plan for a chain that costs one request per item", () => {
     const due = dueItems(items, catalog, "2026-12-20", { cap: 3 });
     expect(due.map((d) => d.key)).toEqual(["m", "e", "b"]);
     expect(dueItems(items, catalog, "2026-12-20").map((d) => d.key)).toEqual(["z", "b", "m", "e"]);
+  });
+
+  it("the plan's source line names the offers of the day only while the note holds one that is valid", async () => {
+    const { text } = await run("2026-12-08", "", ANSWERS);
+    const stores = `# Stores\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| REWE | REWE Markt | | | ${MARKET.id} | yes |\n`;
+    const sourceOn = (today: string) =>
+      planInput("# List\n\n- [ ] Butter\n", stores, { catalogs: { rewe: text }, today }).sources?.chains.find(
+        (c) => c.id === "rewe",
+      );
+    expect(sourceOn("2026-12-08")).toMatchObject({ noOffers: true, regular: "byName", dayOffers: true });
+    // the next day the offer row is over: the line says regular prices only
+    expect(sourceOn("2026-12-09")).toMatchObject({ noOffers: true, regular: "byName", dayOffers: false });
   });
 });
