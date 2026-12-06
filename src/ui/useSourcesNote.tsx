@@ -54,7 +54,17 @@ export function useSourcesNote(
       hint === "paused" ||
       !!sources?.chains.some((c) => (c.noNote || c.damaged) && (c.fetch === "ready" || c.fetch === "large")));
   const bar = useMemo(
-    () => (needsBar ? barModel(k.stores, k.catalogs ?? {}, k.today, true, prices?.searches?.(k.stores)) : undefined),
+    () =>
+      needsBar
+        ? barModel(
+            k.stores,
+            k.catalogs ?? {},
+            k.today,
+            true,
+            prices?.searches?.(k.stores),
+            prices?.foundRegions?.(k.stores),
+          )
+        : undefined,
     [needsBar, prices, k.stores, k.catalogs, k.today],
   );
   const step = useMemo(

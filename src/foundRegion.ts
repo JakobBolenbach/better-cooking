@@ -29,14 +29,14 @@ export function foundRegionOf(edit: StoresEdit, reason: string | undefined): Fou
 }
 
 /**
- * The regions to remember after a radius search (#402): per chain, the entries of the found stores that are in the table now (`ids`, the ids of its rows).
- * Without them every Lidl stop of the search would have no region and read the national flyer. A chain the plugin does not know is left out.
+ * The regions to remember after a radius search (#402): per chain, the entries of the found stores, only those in the table now when `ids` (the ids of its
+ * rows) is given. Without them every Lidl stop of the search would have no region and read the national flyer. A chain the plugin does not know is left out.
  */
-export function foundRegionsOf(found: readonly FoundStop[], ids: ReadonlySet<string>): FoundRegions[] {
+export function foundRegionsOf(found: readonly FoundStop[], ids?: ReadonlySet<string>): FoundRegions[] {
   const out = new Map<string, FoundRegions>();
   for (const f of found) {
     const chain = chainOf(f.chain);
-    if (!chain || !f.region || !ids.has(f.id)) continue;
+    if (!chain || !f.region || (ids && !ids.has(f.id))) continue;
     const entry: RegionEntry = { id: f.id, region: f.region, ...(f.nextRegion ? { nextRegion: f.nextRegion } : {}) };
     const held = out.get(chain.id);
     if (held) held.entries.push(entry);

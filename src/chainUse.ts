@@ -12,9 +12,9 @@
 
 import { chainWide } from "./chainCandidates";
 import { needsInput } from "./nearHint";
-import { regionOfStop } from "./chainRegions";
+import { regionOfStop, type RegionEntry } from "./chainRegions";
 import { CHAINS, chainOf } from "./chains";
-import { searchesFor, type SearchState } from "./searchState";
+import { foundRegionsFor, searchesFor, type RegionsByChain, type SearchState } from "./searchState";
 import type { ChainSource, Market } from "./chains/types";
 import { addDays } from "./dates";
 import { linesOf } from "./noteSections";
@@ -76,8 +76,13 @@ export function groupUsed(stops: readonly PlanStop[], place?: Place): Map<string
 }
 
 /** The market an own-id stop stands for in a run; its region is the one the chain's note holds for that market id (src/chainRegions.ts), else the one of a store section of the beta. */
-function marketOf(stop: Stop, chain: ChainSource, header: CatalogHeader | undefined): Market {
-  const own = regionOfStop(stop, header);
+function marketOf(
+  stop: Stop,
+  chain: ChainSource,
+  header: CatalogHeader | undefined,
+  found: readonly RegionEntry[],
+): Market {
+  const own = regionOfStop(stop, header, found);
   return {
     chain: chain.id,
     id: stop.id ?? "",
@@ -113,6 +118,12 @@ export function searchesOfText(raw: unknown, storesText: string): Record<string,
   return searchesFor(raw, place.coords, place.radius);
 }
 
+/** The regions the device's store searches found that hold for the place and radius of this Stores note (src/searchState.ts). */
+export function foundRegionsOfText(raw: unknown, storesText: string): RegionsByChain {
+  const place = placeOfText(storesText);
+  return foundRegionsFor(raw, place.coords, place.radius);
+}
+
 /** The chain in use as a target for a run: see the head. `header` is the chain note's header (undefined: no note yet). */
 export function targetOf(
   id: string,
@@ -121,6 +132,7 @@ export function targetOf(
   header: CatalogHeader | undefined,
   today: string,
   force: boolean,
+  found: readonly RegionEntry[] = [],
 ): ChainTarget {
   const chain = chainOf(id);
   const base = { id, name: chain?.name ?? group.name, ...(chain ? { chain } : {}), stops: group.stops };
@@ -129,7 +141,7 @@ export function targetOf(
   const own = marketStops(group.stops, chain.id, home);
   if (!own.length) return { ...base, status: "noMarket", candidates: [], market: null };
   const skip = force ? new Set<string>() : unlistedNow(header, today);
-  const candidates = own.filter((s) => !skip.has(s.id ?? "")).map((s) => marketOf(s, chain, header));
+  const candidates = own.filter((s) => !skip.has(s.id ?? "")).map((s) => marketOf(s, chain, header, found));
   if (!candidates.length) return { ...base, status: "marketGone", candidates: [], market: null };
   return { ...base, status: "ready", candidates, market: candidates[0] };
 }
@@ -147,19 +159,30 @@ export function chainTargets(
   today: string,
   force = false,
   searches: Readonly<Record<string, SearchState | undefined>> = {},
+  found: RegionsByChain = {},
 ): ChainTarget[] {
   const place = placeOfText(storesText);
   const stops = planStops(storesText).stops;
   const used = groupUsed(stops, place);
   const input = !needsInput(storesText);
-  const targets = [...used].map(([id, group]) => targetOf(id, group, place.coords, headers[id], today, force));
+  const targets = [...used].map(([id, group]) =>
+    targetOf(id, group, place.coords, headers[id], today, force, found[id]),
+  );
   for (const chain of CHAINS) {
     if (used.has(chain.id)) continue;
     const mine = stops.filter(({ stop }) => (chainOf(stop.chainId) ?? chainOf(stop.chain))?.id === chain.id);
     const off = mine.length > 0 && mine.every(({ stop }) => stop.use === "no");
     if (off || !chainWide(chain, searches[chain.id], place, input, ownNote(headers[chain.id]))) continue;
     targets.push({
-      ...targetOf(chain.id, { name: chain.name, stops: [] }, place.coords, headers[chain.id], today, force),
+      ...targetOf(
+        chain.id,
+        { name: chain.name, stops: [] },
+        place.coords,
+        headers[chain.id],
+        today,
+        force,
+        found[chain.id],
+      ),
       wide: true as const,
     });
   }

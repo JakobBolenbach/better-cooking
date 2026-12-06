@@ -142,7 +142,7 @@ describe("a Lidl stop without a known region (#402)", () => {
   it("says in one line that the national flyer is used, and where to pick the store", async () => {
     await mount(LIDL("yes"));
     expect(hint()).toBe(
-      "The region of the Lidl store is unknown, so the national flyer is used. Once Lidl’s prices are fetched, run “Search stores nearby” with Lidl ticked and this store in the radius: the flyer of its region is read from then on.",
+      "The region of the Lidl store is unknown, so the national flyer is used. If the store is in your radius, run “Search stores nearby” again with Lidl ticked: the flyer of this store’s region is read from then on.",
     );
     expect(g.root.querySelectorAll("[data-lidl-region]")).toHaveLength(1);
   });

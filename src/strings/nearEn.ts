@@ -90,7 +90,7 @@ export const nearEn: Record<keyof typeof nearDe, string> = {
   nearStopsInvalid: "{n} rows of the stores table cannot be read and are not used. You find them in the note.",
   nearStopKm: "{km} km straight line",
   nearLidlRegion:
-    "The region of the Lidl store is unknown, so the national flyer is used. Once Lidl’s prices are fetched, run “{search}” with Lidl ticked and this store in the radius: the flyer of its region is read from then on.",
+    "The region of the Lidl store is unknown, so the national flyer is used. If the store is in your radius, run “{search}” again with Lidl ticked: the flyer of this store’s region is read from then on.",
   nearNotOnRoute: "not on the route",
   nearOutside: "outside the radius",
   nearUse: "use",

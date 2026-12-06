@@ -4,6 +4,7 @@
 // data; the page draws it. Tested in tests/nearView.test.ts.
 
 import { lidlRegionUnknown } from "./chainRegions";
+import type { RegionsByChain } from "./searchState";
 import { chainTargets } from "./chainUse";
 import { CHAINS, chainOf } from "./chains";
 import type { CatalogHeader } from "./priceCatalog";
@@ -106,8 +107,10 @@ export function stopGroups(text: string, home: LatLng | undefined, radius: numbe
  * market the plan uses (src/chainUse.ts `chainTargets`: the used stop nearest to the place), so a stop the run does not read (`no`, `auto` outside the
  * radius, or farther away than a stop with a region) does not raise it. `header` is the header of Lidl's prices note.
  */
-export function lidlRegionHint(text: string, header: CatalogHeader | undefined): boolean {
-  return lidlRegionUnknown(chainTargets(text, { lidl: header }, todayIso()).find((t) => t.id === "lidl"));
+export function lidlRegionHint(text: string, header: CatalogHeader | undefined, found: RegionsByChain = {}): boolean {
+  return lidlRegionUnknown(
+    chainTargets(text, { lidl: header }, todayIso(), false, {}, found).find((t) => t.id === "lidl"),
+  );
 }
 
 /** The stops the map draws: those with a position. Used means `Use` is not `no`. */

@@ -13,6 +13,7 @@ import { roundedPlace } from "../src/radiusSearch";
 import { searchesFor } from "../src/searchState";
 import type { Transport } from "../src/priceFetch";
 import type { MergeInput } from "../src/stopsMerge";
+import { foundRegionsFor } from "../src/searchState";
 import { notices } from "./stubs/obsidianFake";
 import { townPage, townPayload } from "./chains/lidlPayloadFixtures";
 import {
@@ -132,6 +133,17 @@ describe("search", () => {
     expect(calls[0].chain).toBe("lidl");
     expect(calls[0].entries.map((e) => e.id).sort()).toEqual([...added].sort());
     expect(calls[0].entries.every((e) => /^\d+$/.test(e.region))).toBe(true);
+  });
+  it("keeps the regions of the found stores on the device, with no prices note to write to (#402)", async () => {
+    let value: unknown;
+    const kept = { load: () => value, save: (v: unknown) => void (value = v) };
+    const { s } = setup({ kept }); // no host for the notes: the device record alone holds them
+    const r = await s.search({ home: HOME, radius: 15, chains: ["lidl"] });
+    const ids = (r.merge?.result.rows ?? []).map((x) => x.stop.id).sort();
+    expect(ids.length).toBeGreaterThan(0);
+    const found = foundRegionsFor(value, HOME, 15).lidl ?? [];
+    expect(found.map((e) => e.id).sort()).toEqual(ids);
+    expect(found.every((e) => /^\d+$/.test(e.region))).toBe(true);
   });
   it("keeps the answer per chain for the plan: failed for Aldi Süd, nothing for a found chain, and a store that throws changes nothing", async () => {
     let value: unknown;

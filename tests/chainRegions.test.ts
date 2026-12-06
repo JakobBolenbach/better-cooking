@@ -214,6 +214,17 @@ describe("a Lidl run whose market has no known offer region (#402)", () => {
   it("a store list's national region 0 is a region that is known", () => {
     expect(unknown(lidl("DE90001"), head({ regions: [{ id: "DE90001", region: "0" }] }))).toBe(false);
   });
+  it("a region a store search found counts with no note at all: the first run of a new user reads the regional flyer, no second download follows (#402)", () => {
+    const text = `${TABLE}${lidl("DE90001")}\n`;
+    const found = { lidl: [{ id: "DE90001", region: "901", nextRegion: "902" }] };
+    const target = chainTargets(text, {}, "2026-12-08", false, {}, found).find((t) => t.id === "lidl");
+    expect(target?.market).toMatchObject({ id: "DE90001", region: "901", nextRegion: "902" });
+    expect(lidlRegionUnknown(target)).toBe(false);
+    // the note's own entry wins over the search's
+    const own = head({ regions: [{ id: "DE90001", region: "903" }] });
+    const noted = chainTargets(text, { lidl: own }, "2026-12-08", false, {}, found).find((t) => t.id === "lidl");
+    expect(noted?.market?.region).toBe("903");
+  });
   it("is known by a store section of the beta", () => {
     const stop: Stop = {
       chain: "Lidl",

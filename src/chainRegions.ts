@@ -31,13 +31,18 @@ export function mergeRegions(earlier: readonly RegionEntry[], later: readonly Re
   return later.reduce<RegionEntry[]>((acc, e) => withRegion(acc, e), [...earlier]);
 }
 
-/** The region of a stop's market: the chain's note first (`regionOfMarket`), else the one of a store section of the beta. */
+/**
+ * The region of a stop's market: the chain's note first (`regionOfMarket`), then the one a store search found (`found`, kept on the device while
+ * the note does not hold it, src/searchState.ts), else the one of a store section of the beta.
+ */
 export function regionOfStop(
   stop: Pick<Stop, "id" | "region" | "nextRegion">,
   header: CatalogHeader | undefined,
+  found: readonly RegionEntry[] = [],
 ): RegionEntry | undefined {
   return (
     regionOfMarket(header, stop.id ?? "") ??
+    found.find((r) => r.id === stop.id) ??
     (stop.region
       ? { id: stop.id ?? "", region: stop.region, ...(stop.nextRegion ? { nextRegion: stop.nextRegion } : {}) }
       : undefined)

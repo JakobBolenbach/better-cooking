@@ -48,8 +48,8 @@ export function NearSection(p: {
   const fetching = useFetching(p.prices);
   const groups = useMemo(() => stopGroups(p.text, place.coords, place.radius), [p.text, place.coords, place.radius]);
   const lidlRegion = useMemo(
-    () => lidlRegionHint(p.text, headersOf({ lidl: p.catalogs?.lidl }).lidl),
-    [p.text, p.catalogs?.lidl],
+    () => lidlRegionHint(p.text, headersOf({ lidl: p.catalogs?.lidl }).lidl, p.prices?.foundRegions?.(p.text)),
+    [p.text, p.catalogs?.lidl, near.searching, near.runs],
   );
   const lacking = useMemo(() => needsInput(p.text), [p.text]);
   const edit = useNearEdit(p.onEdit, p.announce);

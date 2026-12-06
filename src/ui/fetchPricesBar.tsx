@@ -42,7 +42,8 @@ export function FetchPricesBar(p: {
   // While a run is on the bar shows only the progress: the day ledger is not read at every drawing of the counts.
   const closed = state.running ? true : (api.largeClosed?.() ?? true);
   const model = useMemo(
-    () => barModel(p.stores, p.catalogs ?? {}, todayIso(), closed, api.searches?.(p.stores)),
+    () =>
+      barModel(p.stores, p.catalogs ?? {}, todayIso(), closed, api.searches?.(p.stores), api.foundRegions?.(p.stores)),
     [p.stores, p.catalogs, closed, api],
   );
   const notice = useNotice(api, p.stores, p.catalogs);

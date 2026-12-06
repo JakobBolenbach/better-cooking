@@ -243,4 +243,10 @@ describe("lidlRegionHint (#402)", () => {
     expect(lidlRegionHint(text, known("DE90002"))).toBe(true);
     expect(lidlRegionHint(text, known("DE90001"))).toBe(false);
   });
+  it("is off when a search found the region and no prices note exists yet: a new user's first search raises no hint", () => {
+    const text = table(lidl("DE90001", "yes"));
+    expect(lidlRegionHint(text, undefined)).toBe(true);
+    expect(lidlRegionHint(text, undefined, { lidl: [{ id: "DE90001", region: "901" }] })).toBe(false);
+    expect(lidlRegionHint(text, undefined, { lidl: [{ id: "DE90009", region: "901" }] })).toBe(true);
+  });
 });

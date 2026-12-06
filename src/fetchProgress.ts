@@ -3,7 +3,7 @@
 
 import type { RequestCount } from "./fetchCounts";
 import type { RunEntry } from "./fetchStatus";
-import type { SearchState } from "./searchState";
+import type { RegionsByChain, SearchState } from "./searchState";
 
 export type Step = "waiting" | "offers" | "flyer" | "late" | "reading" | "regular" | "done";
 
@@ -95,6 +95,8 @@ export interface PricesApi {
   auto(): Promise<void>;
   /** The device's answers of the store searches for the place of this Stores note (candidate rule (3), src/chainCandidates.ts): a chain without a market that is a candidate by it is fetched too. Unset: none. */
   searches?(storesText: string): Record<string, SearchState>;
+  /** The regions the device's store searches found for the place of this Stores note (#402): a market's region while no prices note holds it. Unset: none. */
+  foundRegions?(storesText: string): RegionsByChain;
   /** The chains of the stores of this Stores note that a run would ask. */
   chainsInUse(storesText: string, catalogs?: Record<string, string | undefined>): ChainInUse[];
 }
