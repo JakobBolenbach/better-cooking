@@ -1,11 +1,12 @@
 // Typical weights of produce sold by weight but listed in pieces ("2 Zwiebeln") (issue #238, ADR 0012): the shopping plan uses them to
 // choose a pack or a loose price when a store only has prices by weight ("2-kg-Netz", "per kg"). The weights are for a medium piece,
 // rounded up, so the estimate is rather a pack too much than one too little. Eggs, avocados and the like are not here: they stay
-// pieces. Pure, no Obsidian. Tested in tests/pieceWeights.test.ts.
+// pieces. The bunch weights of fresh herbs (#429) live here, too. Pure, no Obsidian. Tested in tests/pieceWeights.test.ts.
 
 import { ingredientKey } from "./ingredientKey";
 import { isMassForm, isProcessed, isSpicePaprikaKey } from "./processedWords";
 import { countUnit, isStalk } from "./shopAmount";
+import { isHerb } from "./unitConversion";
 
 /** Grams of one medium piece, rounded up; every name in German and English (ingredientKey folds plural and spelling). */
 const WEIGHTS: [string[], number][] = [
@@ -49,7 +50,19 @@ const CLOVES = new Set(["zehe", "zehen", "clove", "cloves"]);
 const GARLIC = ingredientKey("Knoblauch");
 
 const words = (key: string): string[] => key.split(" ").filter(Boolean);
-const TABLE = WEIGHTS.flatMap(([names, grams]) => names.map((n) => ({ words: words(ingredientKey(n)), grams })));
+const entries = (table: [string[], number][]) =>
+  table.flatMap(([names, grams]) => names.map((n) => ({ words: words(ingredientKey(n)), grams })));
+const TABLE = entries(WEIGHTS);
+
+/** The entry with the most words that all appear in the key ("festkochende Kartoffeln" is a potato); an exact match wins. */
+function lookup(table: { words: string[]; grams: number }[], key: string): number | undefined {
+  const have = new Set(words(key));
+  let best: { words: string[]; grams: number } | undefined;
+  for (const e of table)
+    if (e.words.length > 0 && e.words.every((w) => have.has(w)) && (!best || e.words.length > best.words.length))
+      best = e;
+  return best?.grams;
+}
 
 /**
  * Grams of one piece of the item (its ingredientKey); undefined when the table has none. An exact match wins; otherwise the entry with
@@ -59,13 +72,33 @@ const TABLE = WEIGHTS.flatMap(([names, grams]) => names.map((n) => ({ words: wor
 export function pieceWeight(key: string): number | undefined {
   const all = words(key);
   if (all.some((w) => isProcessed(w) || isMassForm(w)) || isSpicePaprikaKey(all)) return undefined;
-  const have = new Set(words(key));
-  let best: { words: string[]; grams: number } | undefined;
-  for (const e of TABLE)
-    if (e.words.length > 0 && e.words.every((w) => have.has(w)) && (!best || e.words.length > best.words.length))
-      best = e;
-  return best?.grams;
+  return lookup(TABLE, key);
 }
+
+/**
+ * Grams of one bunch of a fresh herb, as sold at the greengrocer and in the supermarket. A bunch is no standard unit, so the weights are
+ * estimates and rounded DOWN to the light end of the public ranges (the other way round than the piece weights: a lighter bunch means
+ * more bunches, so the estimate is rather a bunch too much than one too little). Sources (public, retrieved 06.12.2026): the kitchen
+ * conversion tables "Wie viel Gramm wiegt ein Bund Kräuter" of myHOMEBOOK (parsley 50 to 70 g, chives 30, basil 30 to 50, mint 30 to
+ * 50, oregano 20 to 50, rosemary 30 to 40, dill 25) and of eat.de (parsley 50 to 60, chives 30, basil 30, dill 25, coriander 25, mint 40,
+ * sage 40). A herb without a published figure (thyme, marjoram, tarragon, chervil, lovage, lemon balm) has none: its weight stays "pack
+ * size unknown". Pots have none either, no source gives the content of a pot.
+ */
+const BUNCHES: [string[], number][] = [
+  [["Petersilie", "parsley"], 50],
+  [["Schnittlauch", "chives"], 30],
+  [["Basilikum", "basil"], 30],
+  [["Dill"], 25],
+  [["Koriander", "cilantro", "coriander"], 25],
+  [["Minze", "mint"], 30],
+  [["Salbei", "sage"], 40],
+  [["Oregano"], 20],
+  [["Rosmarin", "rosemary"], 30],
+];
+const BUNCH_TABLE = entries(BUNCHES);
+
+/** Grams of one bunch of the item (its ingredientKey): only a fresh herb of the fixed list (isHerb) with a published weight; undefined otherwise. */
+export const bunchWeight = (key: string): number | undefined => (isHerb(key) ? lookup(BUNCH_TABLE, key) : undefined);
 
 /**
  * The unit of a need: a stalk ("3 Stangen Lauch") is a count of pieces, so no unit, only when the item has a piece weight (leek).

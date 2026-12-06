@@ -95,6 +95,8 @@ export interface PlanLine {
   estimatedAll?: boolean;
   /** Grams of one piece behind `estimatedAll`: the hint names it ("1 Stück ≈ 100 g"). */
   pieceGrams?: number;
+  /** Grams of one bunch when a weight of a herb was priced in bunches: the hint names it ("1 Bund ≈ 50 g"). */
+  bunchGrams?: number;
   /** A mix of pack sizes or products ("1 x 500 g + 1 x 250 g"): the parts, the largest pack first. `pack`, `packs`, `product`, `brand`, `source`, `from` and `until` are then left out of the line (each part has its own); `offer`, `appOnly`, `seen` (the oldest) and `old` sum the parts up. */
   parts?: PlanPart[];
   /** A need in sheets ("12 Blatt") against a pack that does not say its sheets: priced as one pack, the count could not be checked. */

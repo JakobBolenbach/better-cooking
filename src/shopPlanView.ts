@@ -49,6 +49,8 @@ export interface LineView {
   estimatedAll?: number;
   /** Grams of one piece behind `estimatedAll`. */
   pieceGrams?: number;
+  /** Grams of one bunch behind a weight priced in bunches. */
+  bunchGrams?: number;
   /** The weight on the list that `estimatedAll` pieces were made from ("150 g"): `need` is this weight, never the piece count. */
   needWeight?: string;
   /** The price is the one of a general item in the price book ("Mehl" for "Weizenmehl"). */
@@ -239,6 +241,7 @@ export function lineView(l: PlanLine, store: string, input: PlanInput): LineView
     ...(parts ? { parts } : {}),
     ...needOf(estimate, !!(packs || parts), amount, packs?.pack),
     ...estimate,
+    ...(l.bunchGrams !== undefined ? { bunchGrams: l.bunchGrams } : {}),
     ...(l.unchecked ? { unchecked: true } : {}),
     ...(l.label ? { label: l.label } : {}),
     ...(l.product ? { product: l.product, choice: choiceFor(l, l.product, store, input) } : {}),

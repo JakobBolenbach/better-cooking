@@ -6,8 +6,8 @@ import { cents } from "./money";
 import { baseUnit } from "./units";
 import { namesPack, readPackText } from "./packText";
 import { amountKind } from "./shopBundle";
-import { estimatedGrams, pieceWeight } from "./pieceWeights";
-import { convertUnit, gramsToMl, isHerb, mlToGrams } from "./unitConversion";
+import { bunchWeight, estimatedGrams, pieceWeight } from "./pieceWeights";
+import { convertUnit, gramsToMl, isBunchUnit, isHerb, mlToGrams } from "./unitConversion";
 import { packCapacity, packsNeeded, parseAmount, priceForAmount, type Need, type PackPrice } from "./shopAmount";
 import type { PriceRow, PriceWish } from "./shopPrices";
 
@@ -115,6 +115,8 @@ export interface PricedNeed {
   pieces?: number;
   /** Grams of one piece the conversion into `pieces` used (src/pieceWeights.ts): named in the estimate hint so a wrong assumption shows. */
   pieceGrams?: number;
+  /** Grams of one bunch the conversion of a weight into the bunches of a row used (src/pieceWeights.ts): named in the estimate hint. */
+  bunchGrams?: number;
   /** Whole packs when the need was counted in packs ("3 Bund": three packs of any size). */
   packs?: number;
   /** A number of sheets against a pack that does not say its sheets: one pack is the least, the count of sheets could not be checked. */
@@ -143,6 +145,24 @@ function inPieces(item: PriceWish, priced: PackPrice): PricedNeed | null {
   return r === null
     ? null
     : { ...r, estimated: amount, need: { amount: count }, pieces: count, pieceGrams: part / pieces };
+}
+
+/**
+ * A need in grams of a herb against a row in bunches ("80 g Petersilie" against "1 Bund"): the weight becomes bunches through the typical
+ * bunch weight (rounded up, bunchWeight), so the bunches are counted instead of one unchecked pack. Not for a pot, a herb without a bunch
+ * weight, a need in millilitres or from a container.
+ */
+function weightInBunches(
+  item: PriceWish,
+  row: PriceRow,
+  pack: { unit?: string; size?: number; loose?: boolean },
+): PricedNeed | null {
+  const each = bunchWeight(item.key);
+  if (item.unit !== "g" || item.amount === undefined || item.packOnly || each === undefined) return null;
+  if (pack.loose || !isBunchUnit(pack.unit) || !pack.size) return null;
+  const bunches = Math.max(1, Math.ceil(item.amount / each - 1e-9));
+  const packs = Math.ceil(bunches / pack.size - 1e-9);
+  return { price: cents(packs * row.price), packs, estimated: item.amount, bunchGrams: each };
 }
 
 /**
@@ -261,6 +281,8 @@ export function priceNeed(source: PriceRow, item: PriceWish, estimate = false, u
   if (packs && !packs.unchecked) return packs;
   // Only after the checked rows of the store (the first pass of usablePrices): a pack of unknown size never beats an exact row.
   if (!estimate) return null;
+  const bunches = weightInBunches(item, row, pack);
+  if (bunches) return bunches;
   const dense = viaDensity(item, priced);
   if (dense) return dense;
   const grams = estimatedGrams(item);

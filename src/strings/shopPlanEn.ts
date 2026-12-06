@@ -74,6 +74,7 @@ export const shopPlanEn: Record<keyof typeof shopPlanDe, string> = {
   shopPlanEstimatedAll: "≈ {n} pcs, estimated",
   shopPlanEstimatedAllWeight: "≈ {n} pcs (1 pc ≈ {g} g, estimated)",
   shopPlanNeedPieces: "you need {amount}, ≈ {n} pcs (1 pc ≈ {g} g, estimated)",
+  shopPlanBunch: "1 bunch ≈ {g} g, estimated",
   shopPlanEstimatedPieces: "incl. {n} pcs estimated",
   shopPlanNeed: "you need {amount}",
   shopPlanNeedEstimated: "you need ≈ {amount} (estimated)",

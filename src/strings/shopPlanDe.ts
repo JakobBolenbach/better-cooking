@@ -72,6 +72,7 @@ export const shopPlanDe = {
   shopPlanEstimatedAll: "≈ {n} Stück, geschätzt",
   shopPlanEstimatedAllWeight: "≈ {n} Stück (1 Stück ≈ {g} g, geschätzt)",
   shopPlanNeedPieces: "du brauchst {amount}, ≈ {n} Stück (1 Stück ≈ {g} g, geschätzt)",
+  shopPlanBunch: "1 Bund ≈ {g} g, geschätzt",
   shopPlanEstimatedPieces: "darin {n} Stück geschätzt",
   shopPlanNeed: "du brauchst {amount}",
   shopPlanNeedEstimated: "du brauchst ≈ {amount} (geschätzt)",

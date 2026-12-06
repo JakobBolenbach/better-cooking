@@ -58,6 +58,7 @@ export function lineFacts(l: LineView): string {
           g: l.pieceGrams ?? "",
         })
       : "",
+    l.bunchGrams ? tr("shopPlanBunch", { g: l.bunchGrams }) : "",
     l.estimatedPieces ? tr("shopPlanEstimatedPieces", { n: l.estimatedPieces }) : "",
     l.unchecked ? tr("shopPlanUnchecked") : "",
     l.brand,
