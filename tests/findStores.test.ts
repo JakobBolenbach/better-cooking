@@ -101,6 +101,7 @@ describe("store name and edit", () => {
       "fristo",
       "lidl",
       "edeka",
+      "rewe",
     ]);
   });
 });

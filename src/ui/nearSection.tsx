@@ -9,7 +9,7 @@ import { CHAINS } from "../chains";
 import type { NearApi } from "../nearApi";
 import { chainStopRow, stopGroups } from "../nearView";
 import type { StoresEdit } from "../storesEdit";
-import { EdekaPick } from "./edekaPick";
+import { EdekaPick, RewePick } from "./chainPick";
 import { NearBlock } from "./nearBlock";
 import { NearResult } from "./nearResult";
 import { NearStops } from "./nearStops";
@@ -76,6 +76,13 @@ export function NearSection(p: {
         {near.result && <NearResult result={near.result} groups={groups} busy={edit.busy} onAdd={addAnyway} />}
       </NearBlock>
       <EdekaPick
+        api={p.api}
+        text={p.text}
+        placeText={place.text}
+        edit={edit}
+        locked={near.searching || near.looking || fetching}
+      />
+      <RewePick
         api={p.api}
         text={p.text}
         placeText={place.text}

@@ -58,9 +58,17 @@ export interface HeaderInput {
   /** The document is the one the note holds: its offers, preview and dropped count stay. */
   kept: boolean;
   status: ChainStatus;
+  /** A chain without an offers page (REWE) wrote offers of the day: the note's week is that day (the writer keeps only offers inside the week). */
+  dayWeek?: DayRange;
   /** The day the regular prices were refused or could not be read and are held back (ChainSource.regularApart). */
   hold?: string;
 }
+
+/** A chain without an offers page (REWE) has read prices or misses of list items: that is its fetch (the note's `fetched`, which the plan and the candidate rules read). */
+const readRegularOnly = (r: ChainRun): boolean =>
+  r.chain.noOffers === true &&
+  accepted(r.regular) &&
+  (r.regular.products.length > 0 || (r.regular.misses?.length ?? 0) > 0);
 
 /** The front matter of the note after a run: what the offers set anew, what stays from the old header, and the attempt. */
 export function buildHeader(
@@ -88,8 +96,12 @@ export function buildHeader(
     ...(r.market ? { market: r.market.id } : {}),
     ...(r.market?.region ? { region: r.market.region } : {}),
     ...(r.market?.nextRegion ? { nextRegion: r.market.nextRegion } : {}),
-    ...(offers && !x.cut ? { fetched: r.stamp } : !offers && h.fetched ? { fetched: h.fetched } : {}),
-    ...(offers ? { week: x.week } : h.week ? { week: h.week } : {}),
+    ...((offers && !x.cut) || readRegularOnly(r)
+      ? { fetched: r.stamp }
+      : !offers && h.fetched
+        ? { fetched: h.fetched }
+        : {}),
+    ...(offers ? { week: x.week } : x.dayWeek ? { week: x.dayWeek } : h.week ? { week: h.week } : {}),
     ...(fresh
       ? optionalRange("preview", previewWeek(x.rows, x.preview, x.week))
       : h.preview

@@ -113,7 +113,7 @@ export default class BetterCookingPlugin extends Plugin {
     stores: this.stores,
     searchState: this.searchState,
   });
-  /** The search of EDEKA's markets by postcode or place, on the tap of the EDEKA block (ADR 0012, "Amended 05.12.2026"). */
+  /** The search of EDEKA's and REWE's markets by postcode or place, on the tap of their blocks (ADR 0012, "Amended 05.12.2026"; ADR 0018). */
   private finder = new StoreFinder(undefined, undefined, this.gate);
   /** What the page "Stores & prices" gets for "Wo kaufst du ein?": the search, the place, the notice of the first search and the map tiles (#330). */
   near = nearApi({
@@ -122,6 +122,7 @@ export default class BetterCookingPlugin extends Plugin {
     stores: this.stores,
     confirmation: localStore(this.app, LOCAL_KEYS.nearConfirmed),
     version: this.manifest.version,
+    mobile: Platform.isMobile,
   });
   /** Loyalty cards note and card photos (ADR 0012). */
   cards = new CardsService({
