@@ -83,6 +83,20 @@ describe("parseProducts", () => {
     expect(parseProducts(searchAnswer([...ok, row(20, 1.5)]), TODAY)).toHaveLength(12);
     expect(parseProducts(searchAnswer([...ok, row(20, 1.5), row(21, 2.5)]), TODAY)).toBeNull();
   });
+  it("does not fall back to the current price when a regular price is there but unreadable: the product counts as odd", () => {
+    const row = (i: number, regular: unknown) => ({ id: String(100 + i), title: `P${i}`, current: 100, regular });
+    const ok = Array.from({ length: 12 }, (_, i) => row(i, 150));
+    // one odd product is dropped (it is no offer of the day either), two of fourteen are over the share
+    const one = parseProducts(searchAnswer([...ok, row(20, 1.5)]), TODAY)!;
+    expect(one).toHaveLength(12);
+    expect(one.map((h) => h.product.id)).not.toContain("120");
+    expect(parseProducts(searchAnswer([...ok, row(20, 1.5), row(21, "1,50")]), TODAY)).toBeNull();
+  });
+  it("takes the shelf price when current is above regular, and no offer", () => {
+    const [h] = parseProducts(searchAnswer([{ id: "7", title: "Teurer", current: 250, regular: 199 }]), TODAY)!;
+    expect(h.product).toMatchObject({ price: 2.5, kind: "regular" });
+    expect(h.offer).toBeUndefined();
+  });
   it("is null for another shape, and an empty list is an empty answer", () => {
     expect(parseProducts("{}", TODAY)).toBeNull();
     expect(parseProducts('{"items": []}', TODAY)).toBeNull();
@@ -173,10 +187,23 @@ describe("fetchReweRegular", () => {
     const { get } = fakeGet({ [path("Butter")]: new FetchFailure("offline", "x") }, ORIGIN);
     expect((await fetchReweRegular(MARKET, [want("a", "Butter")], get, TODAY)).status).toBe("offline");
   });
-  it("ends changed when two answers in a row are not of the known shape and none was read", async () => {
-    const { get } = fakeGet({ [path("Butter")]: '{"x":1}', [path("Zwiebeln")]: "[]" }, ORIGIN);
+  it("ends changed at the first answer that is not understood when none was read before, however few items are due (ADR 0018 Errors)", async () => {
+    const { get, calls } = fakeGet({ [path("Butter")]: '{"x":1}', [path("Zwiebeln")]: "[]" }, ORIGIN);
     const out = await fetchReweRegular(MARKET, [want("a", "Butter"), want("b", "Zwiebeln")], get, TODAY);
     expect(out).toMatchObject({ status: "changed", products: [] });
+    expect(calls).toHaveLength(1);
+    const single = fakeGet({ [path("Butter")]: '{"x":1}' }, ORIGIN);
+    const one = await fetchReweRegular(MARKET, [want("a", "Butter")], single.get, TODAY);
+    expect(one).toMatchObject({ status: "changed", products: [] });
+    expect(one.misses).toBeUndefined();
+  });
+  it("ends changed, nothing kept, when more answers are not understood than were read", async () => {
+    const answers = { [path("Butter")]: searchAnswer(BUTTER), [path("Zwiebeln")]: "[]", [path("Milch")]: "{}" };
+    const { get, calls } = fakeGet({ ...answers, [path("Salz")]: searchAnswer(BUTTER) }, ORIGIN);
+    const items = ["Butter", "Zwiebeln", "Milch", "Salz"].map((n) => want(n.toLowerCase(), n));
+    const out = await fetchReweRegular(MARKET, items, get, TODAY);
+    expect(out).toMatchObject({ status: "changed", products: [] });
+    expect(calls).toHaveLength(3);
   });
   it("is partial when one answer is unreadable among readable ones, without a miss for that item", async () => {
     const { get } = fakeGet({ [path("Butter")]: searchAnswer(BUTTER), [path("Zwiebeln")]: '{"x":1}' }, ORIGIN);
@@ -191,11 +218,6 @@ describe("fetchReweRegular", () => {
     expect(out.note).toMatch(/search for the market again/);
     expect(out.misses).toBeUndefined();
     expect(out.urls).toHaveLength(1);
-  });
-  it("keeps a single unreadable answer as partial, not changed (changed needs UNREADABLE_LIMIT with none read)", async () => {
-    const { get } = fakeGet({ [path("Butter")]: '{"x":1}' }, ORIGIN);
-    const out = await fetchReweRegular(MARKET, [want("a", "Butter")], get, TODAY);
-    expect(out).toMatchObject({ status: "partial", products: [], misses: [] });
   });
   it("gives the item without search words a miss and sends nothing for it", async () => {
     const { get, calls } = fakeGet({}, ORIGIN);

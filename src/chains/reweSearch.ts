@@ -5,8 +5,8 @@
 // text, the commodity group, `availableInOnlineShop`. Only the first buy name of an item is searched (no second try). The products are matched against the item by `productMatch`, at most
 // three per item. The regular price is stored as the product's regular row; when `current` is below `regular` the lower price is a day offer (`ChainOutcome.dayOffers`, valid on the fetch
 // day only, REWE gives no end day) so the plan does not carry an unknown end into the next week. A refusal (also a web page where JSON is expected) is `blocked` and stops the run; a 404 or
-// 410 (the market is gone) is `error` with the hint to search for the market again; an answer of another shape is unreadable (a price field in euro instead of cents is no price), and once
-// UNREADABLE_LIMIT of them came with none readable before, the run is `changed` (a single unreadable answer is `partial`). Pure apart from the injected `get`. Tests: tests/chains/reweSearch.test.ts, reweFlow.test.ts.
+// 410 (the market is gone) is `error` with the hint to search for the market again; an answer of another shape is unreadable (a price field in euro instead of cents is no price): the first one with none read before is `changed`
+// (nothing is written, the old prices stay), one among readable answers is skipped (`partial`), and the run is `changed` once more answers were unreadable than readable. Pure apart from the injected `get`. Tests: tests/chains/reweSearch.test.ts, reweFlow.test.ts.
 
 import { failedOutcome, implausibleShare } from "../fetchStatus";
 import { matchProducts, TOP_PER_STORE } from "../productMatch";
@@ -26,9 +26,6 @@ import { FetchFailure, type ChainOutcome, type FetchedProduct, type Get, type Ma
 
 /** More products than this in one answer are not read (the service gave 12). */
 const MAX_PRODUCTS = 40;
-/** Unreadable answers with none readable before (counted over the whole run) that end the run as `changed`: the layout is gone. */
-const UNREADABLE_LIMIT = 2;
-
 const ARTICLE = /^\d{1,12}$/;
 /** A price field in whole cents. A fraction is not cents (a service that moved to euro would write 1.79, which would read as 0,02 EUR), so it is no price. */
 const cents = (v: unknown): number | undefined =>
@@ -75,7 +72,9 @@ export function parseProducts(body: string, today: string): ReweHit[] | null {
     const id = typeof r?.id === "string" ? r.id.trim() : "";
     const title = text(r?.title, MAX_TITLE);
     const current = cents(pricing?.current);
-    const regular = cents(pricing?.regular) ?? current;
+    // No `regular` at all means the current price is the regular one; one that is there and unreadable (a fraction, a text) is no price, the product is odd.
+    const given = pricing?.regular !== undefined && pricing.regular !== null;
+    const regular = given ? cents(pricing?.regular) : current;
     if (r && (current === undefined || regular === undefined)) bad++;
     if (!ARTICLE.test(id) || !title || regular === undefined || current === undefined) continue;
     const sizeText = packOf(pricing?.grammage);
@@ -89,7 +88,8 @@ export function parseProducts(body: string, today: string): ReweHit[] | null {
       ...(deposit ? { deposit } : {}),
     };
     out.push({
-      product: { ...common, price: regular, kind: "regular" },
+      // A shelf price above `regular` (the shelf asks more): that is the price to plan with, and no offer.
+      product: { ...common, price: Math.max(regular, current), kind: "regular" },
       ...(current < regular
         ? { offer: { ...common, price: current, earlier: regular, from: today, until: today, kind: "offer" } }
         : {}),
@@ -144,7 +144,9 @@ async function searchItem(
   const hits = res.status === 200 ? parseProducts(res.text, today) : null;
   if (!hits) {
     run.unreadable++;
-    return run.unreadable >= UNREADABLE_LIMIT && !run.parsed ? changed(run.urls, gone) : undefined;
+    // ADR 0018 "Errors": an answer that is not understood is `changed`, nothing is written. Once answers were read, a single odd one is skipped (`partial`), until more
+    // answers were not understood than were read: then the layout is gone, the run ends and writes nothing.
+    return run.unreadable > run.parsed ? changed(run.urls, gone) : undefined;
   }
   run.parsed++;
   const byId = new Map(hits.map((h) => [h.product.id, h]));
