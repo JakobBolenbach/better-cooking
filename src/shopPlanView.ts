@@ -333,9 +333,9 @@ export function planView(result: ShopResult, input: PlanInput, req: ViewRequest)
     ...(sources ? { sources } : {}),
     priceSum: plan.priceSum,
     total: plan.total,
-    // Beside variant buttons the number of the pressed button; without them there is nothing to compare, and a real price of a store the plan does not use stays out.
-    shown: variants.length > 0 ? plan.ranking : cents(plan.total + standIn.estimated),
-    estimated: estimatedIn(plan),
+    // Beside variant buttons the number of the pressed button; without them there is nothing to compare, and a price of a store the plan does not use stays out, a converted one too (it is not in "davon geschätzt" either).
+    shown: variants.length > 0 ? plan.ranking : cents(plan.total + standIn.estimated - standIn.convertedElsewhere),
+    estimated: cents(estimatedIn(plan) - (variants.length > 0 ? 0 : standIn.convertedElsewhere)),
     elsewhere: variants.length > 0 ? standIn.elsewhere : 0,
     missingLeftOut: missing.length + refLines.length - counted,
     travelCost: plan.travelCost,

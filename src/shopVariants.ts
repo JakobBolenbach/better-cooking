@@ -41,10 +41,13 @@ export const unbought = (p: ShopPlan): number => p.missing.length;
 export const planBetter = (a: ShopPlan, b: ShopPlan | null): boolean =>
   !b || unbought(a) < unbought(b) || (unbought(a) === unbought(b) && a.ranking < b.ranking - EPS);
 
-/** The two parts of `ranking - total`, in cents: the missing items counted at a real price of another store, and those counted at an estimate (a reference or substitute price, or another store's price that rests on a conversion). */
-export function standIns(p: ShopPlan): { elsewhere: number; estimated: number } {
+/** The two parts of `ranking - total`, in cents: the missing items counted at a real price of another store, and those counted at an estimate (a reference or substitute price, or another store's price that rests on a conversion). `convertedElsewhere` is the part of `estimated` that is the latter, a price of a store outside the plan; a page without variant buttons leaves it out like any real price of another store. */
+export function standIns(p: ShopPlan): { elsewhere: number; estimated: number; convertedElsewhere: number } {
+  const convertedElsewhere = cents(
+    p.missing.reduce((t, m) => t + (m.price !== undefined && m.converted ? m.price : 0), 0),
+  );
   const elsewhere = cents(p.missing.reduce((t, m) => t + (m.price !== undefined && !m.converted ? m.price : 0), 0));
-  return { elsewhere, estimated: Math.max(0, cents(p.ranking - p.total - elsewhere)) };
+  return { elsewhere, estimated: Math.max(0, cents(p.ranking - p.total - elsewhere)), convertedElsewhere };
 }
 
 /**
