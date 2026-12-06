@@ -59,8 +59,10 @@ export function itemsFromRecipe(
     g.ingredients.forEach((line, zi) => {
       if (skip.includes(`${gi}-${zi}`)) return;
       const item = itemFromLine(line, title, factor);
-      // Water comes from the tap and a mould or a mortar is kitchen equipment: never on the list.
-      if (!isWater(item.name) && !onlyWater(item.name) && !isEquipmentName(item.name)) out.push(item);
+      // Water comes from the tap and a mould or a mortar is kitchen equipment: never on the list. The raw name is asked too: the list
+      // name has lost the temperature words ("fresh or cold water" → "fresh or water"), which would no longer read as water.
+      const water = isWater(item.name) || onlyWater(item.name) || onlyWater(ingredientName(line));
+      if (!water && !isEquipmentName(item.name)) out.push(item);
     });
   });
   return out;

@@ -113,6 +113,10 @@ describe("a line of water without its temperature word", () => {
   it("fresh or cold water is only water for buyNames, which still sees the raw line", () => {
     expect(buyNames("fresh or cold water")).toEqual([]);
   });
+  it("a recipe line of it is water too and never reaches the list as 'fresh or water'", () => {
+    for (const line of ["fresh or cold water", "frisches oder kaltes Wasser"])
+      expect(itemsFromRecipe("A", [{ ingredients: [`1 l ${line}`] }])).toEqual([]);
+  });
   it("a capitalised adjective beside a water is the water's", () => {
     expect(buyNames("Heißes oder Wasser")).toEqual([]);
     expect(buyNames("Rum oder Wasser")).toEqual(["Rum"]);

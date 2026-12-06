@@ -116,7 +116,8 @@ export function buyNames(name: string, fromRecipe = true): string[] {
     const whole = withoutAlternatives(name).replace(/[,()]/g, " ").replace(/\s+/g, " ").trim();
     return fromRecipe && !/\p{L}/u.test(whole) ? [] : [whole];
   }
-  // plainName drops temperature words ("kaltes oder lauwarmes Wasser" → "oder Wasser"): a separator left at an edge goes with them.
+  // plainName drops temperature words ("kalte oder warme Milch" → "oder Milch"): a separator left at an edge goes with them. (A water
+  // keeps its words through mainText, see above.)
   const edge = (t: string): string => t.replace(/^(?:oder|or)\s+|\s+(?:oder|or)$/iu, "");
   // A product the recipe's source names ("laut Quelle Himbeeressig") is tried before the general name ("Essig").
   const alternatives = alternativesOf(name);
