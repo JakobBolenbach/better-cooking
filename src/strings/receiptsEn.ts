@@ -126,5 +126,8 @@ export const receiptsEn: Record<keyof typeof receiptsDe, string> = {
   receiptHistoryDoubles:
     "These notes have the same check value and are both counted. They may be two purchases or a copy made by a sync tool. Delete one copy if it is one.",
   receiptHistoryMore: "and {count} more notes",
+  receiptHistoryMoreOne: "and 1 more note",
+  receiptHistoryMoreGroups: "and {count} more groups",
+  receiptHistoryMoreGroupsOne: "and 1 more group",
   receiptHistoryOpen: "Open note: {path}",
 };

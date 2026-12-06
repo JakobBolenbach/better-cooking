@@ -124,5 +124,8 @@ export const receiptsDe = {
   receiptHistoryDoubles:
     "Diese Notizen haben denselben Prüfwert und sind beide gezählt. Es können zwei Einkäufe sein oder eine Kopie, die ein Sync Werkzeug angelegt hat. Lösche eine Kopie, wenn es eine ist.",
   receiptHistoryMore: "und {count} weitere Notizen",
+  receiptHistoryMoreOne: "und 1 weitere Notiz",
+  receiptHistoryMoreGroups: "und {count} weitere Gruppen",
+  receiptHistoryMoreGroupsOne: "und 1 weitere Gruppe",
   receiptHistoryOpen: "Notiz öffnen: {path}",
 } as const;
