@@ -165,6 +165,7 @@ export const fieldsOf = (cells: string[], cols: ColumnIndex): PriceFields => {
     until: get("until"),
     seen: get("seen"),
     source: src.source,
+    ...(src.note ? { note: src.note } : {}),
     appOnly: src.appOnly,
   };
 };

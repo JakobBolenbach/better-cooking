@@ -239,6 +239,27 @@ describe("page Stores & prices", () => {
     expect(text).not.toContain("Bread");
   });
 
+  it("keeps the link of a receipt row when the row is edited, and drops it when the source is changed", async () => {
+    const linked = NOTE.replace("| 2026-11-20 | receipt |", "| 2026-11-20 | receipt [[2026-11-20 REWE a1b2c3]] |");
+    await mount(linked);
+    await press("Edit price: Milk at Lidl");
+    expect(g.root.querySelector("#rz-pr-source-h")?.textContent).toContain("2026-11-20 REWE a1b2c3");
+    await input("rz-pr-amount", "500 ml");
+    await submit();
+    expect(text).toContain("| 500 ml |  |  | 2026-11-20 | receipt [[2026-11-20 REWE a1b2c3]] |");
+    expect(text).not.toContain("\u200b");
+    await press("Edit price: Milk at Lidl");
+    await act(() => {
+      const el = g.root.querySelector<HTMLSelectElement>("#rz-pr-source")!;
+      el.value = "manual";
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(g.root.querySelector("#rz-pr-source-h")).toBeNull();
+    await submit();
+    expect(text).toContain("| 2026-11-20 | manual |");
+    expect(text).not.toContain("[[");
+  });
+
   it("removes a store with its prices after asking", async () => {
     await mount(NOTE);
     await press("Edit Lidl");

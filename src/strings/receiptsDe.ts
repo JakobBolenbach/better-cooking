@@ -65,6 +65,23 @@ export const receiptsDe = {
   receiptsKeepOriginalHint:
     "Das Original enthält alles, was auf dem Bon steht, auch Kartennummern und TSE Daten. Es wird nur beim Speichern abgelegt.",
   receiptsNoOriginalForText: "Eingefügter Text hat kein Original.",
+  receiptsLineFed: "Kommt ins Preisbuch.",
+  receiptsFeed: "Normalpreise in mein Preisbuch übernehmen",
+  receiptsFeedLines: "Zeilen für das Preisbuch: {count}, im Laden {store}.",
+  receiptsFeedNone:
+    "Noch keine Zeile ist als Normalpreis mit Packungsgröße bestätigt. Bestätige Zeilen und trage die Packungsgröße ein, dann werden sie übernommen.",
+  receiptsFeedNoStop:
+    "Nicht möglich: Keine Filiale von {chain} ist in Benutzung. Lege unter Läden und Preise eine Filiale dieser Kette an und prüfe den Bon dann noch einmal.",
+  receiptsFeedHint:
+    "Übernommen werden nur Zeilen, die du als Normalpreis mit Packungsgröße bestätigt hast, und Zeilen mit Gewicht. Eine Angebotszeile nie.",
+  receiptsFed: "Preisbuch: {parts}.",
+  receiptsFedAdded: "{count} neu",
+  receiptsFedUpdated: "{count} aktualisiert",
+  receiptsFedRemoved: "{count} entfernt",
+  receiptsFedSkipped: "{count} ausgelassen, weil ein neuerer Preis da ist",
+  receiptsFedNothing: "nichts geändert",
+  receiptsFedNoStop: "Das Preisbuch wurde nicht geändert: Keine Filiale dieser Kette ist mehr in Benutzung.",
+  receiptsFedFailed: "Der Kassenbon ist gespeichert, aber das Preisbuch konnte nicht aktualisiert werden: {error}",
   receiptsSave: "Speichern",
   receiptsSaveDifference: "Mit Abweichung speichern",
   receiptsCancel: "Verwerfen",

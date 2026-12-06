@@ -30,54 +30,9 @@ vi.mock("../src/receipts/readPdf", async () => {
   };
 });
 
-import { ReceiptsService, type ReceiptDraft } from "../src/receiptsService";
 import { MARKER_HEAD, dedupOf, hasReceiptMarker, readHead, readLines } from "../src/receiptNote";
-import { layoutSetup } from "./layoutHarness";
+import { draftOf, pdf, setup } from "./receiptsHarness";
 import { PENNY_BON, REWE_BON } from "./receipts/fixtures";
-
-type Setup = ReturnType<typeof layoutSetup>;
-
-/** The service on a layout harness; `processFrontMatter` writes the keys into the head of the stored text like Obsidian does. */
-function setup(
-  existing: string[] | Record<string, string> = {},
-  o: Parameters<typeof layoutSetup>[1] = { newInstall: true },
-) {
-  const r: Setup = layoutSetup(existing, o);
-  const trashed: string[] = [];
-  const processFrontMatter = vi.fn(async (f: { path: string }, fn: (fm: Record<string, unknown>) => void) => {
-    const text = r.texts.get(f.path) ?? "";
-    const fm: Record<string, unknown> = { ...(readHead(text) ?? {}) };
-    fn(fm);
-    const body = text.replace(/^---\n[\s\S]*?\n---\n/, "");
-    const head = Object.entries(fm).map(([k, v]) =>
-      Array.isArray(v) ? `${k}:\n${v.map((x) => `  - ${x}`).join("\n")}` : `${k}: ${String(v)}`,
-    );
-    r.texts.set(f.path, `---\n${head.join("\n")}\n---\n${body}`);
-  });
-  const app = {
-    ...r.plugin.app,
-    fileManager: { processFrontMatter, trashFile: vi.fn(async (f: { path: string }) => void trashed.push(f.path)) },
-  };
-  const service = new ReceiptsService({
-    app: app as never,
-    noteLang: r.plugin.noteLang,
-    settings: () => r.plugin.settings,
-    lists: r.lists,
-  });
-  return { ...r, service, trashed, processFrontMatter };
-}
-
-const pdf = (n = 8) => new ArrayBuffer(n);
-
-async function draftOf(
-  s: ReturnType<typeof setup>,
-  text = REWE_BON,
-  source: "pdf" | "text" = "text",
-): Promise<ReceiptDraft> {
-  const r = await s.service.readText(text);
-  if (!r.ok) throw new Error(r.message);
-  return { ...r.draft, source, ...(source === "pdf" ? { original: { name: "bon.pdf", data: pdf() } } : {}) };
-}
 
 /** The notes (path to text) that exist below a folder. */
 const notesIn = (s: ReturnType<typeof setup>, dir: string) =>
