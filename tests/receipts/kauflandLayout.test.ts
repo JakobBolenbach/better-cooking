@@ -95,4 +95,29 @@ describe("Kaufland layout", () => {
     const p = readReceiptText(PENNY_BON);
     expect(p.ok && p.receipt.chain).toBe("Penny");
   });
+
+  const bon = (body: string, total: string) =>
+    `Kaufland\nMusterweg 5\n${body}\nSumme EUR ${total}\nKartenzahlung EUR ${total}\n04.12.26 12:34 Bon-Nr 0000\n`;
+
+  it("reads the quantity line under a deposit or a returned deposit onto it, never as an item of its own", () => {
+    const r = read(
+      bon("Mineralwasser 6 x 0,69 4,14 B\nPfand 1,50 A\n  6 x 0,25\nLeergut -1,00 A\n  4 x -0,25", "4,64"),
+    );
+    expect(r.lines.map((l) => l.name)).toEqual(["Mineralwasser 6 x 0,69", "Pfand", "Leergut"]);
+    expect(r.lines[1]).toMatchObject({ depositCents: 150, qty: 6, unitCents: 25 });
+    expect(r.lines[2]).toMatchObject({ depositCents: -100, qty: 4, unitCents: -25 });
+    expect(difference(r)).toBe(0);
+  });
+
+  it("does not read a quantity or weight line without an item above it as an item", () => {
+    const r = read(bon("  3 x 0,50\n  0,500 kg x 2,00 EUR/kg\nBrot 2,00 B", "2,00"));
+    expect(r.lines.map((l) => l.name)).toEqual(["Brot"]);
+  });
+
+  it("attaches a percent discount below an item to it (Kaufland prints it per item), a staff discount stays a row of its own", () => {
+    const r = read(bon("Joghurt 2,00 B\n30% Rabatt -0,60\nMitarbeiterrabatt 5% -0,10", "1,30"));
+    expect(r.lines[0]).toMatchObject({ name: "Joghurt", discountCents: -60, totalCents: 140, kind: "offer" });
+    expect(r.lines[1]).toMatchObject({ name: "Mitarbeiterrabatt 5%", totalCents: -10, kind: "" });
+    expect(difference(r)).toBe(0);
+  });
 });

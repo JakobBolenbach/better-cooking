@@ -17,6 +17,12 @@ const PAID = new RegExp(
 /** Kaufland printed its name among the first lines. */
 const chainOfHeader = (head: string): string | undefined => (/\bKAUFLAND\b/i.test(head) ? "Kaufland" : undefined);
 
+/**
+ * Only the staff discount is summed per tax class. A percent discount (`30% Rabatt -0,60`) sits below its item and is that item's own discount
+ * (ADR 0014: "Kaufland's Mengenrabatt"); a real bon may differ, which the owner's check of a sample settles.
+ */
+const SUMMED = /mitarbeiter/i;
+
 /** Reads a Kaufland bon from its lines; the reason when the lines are not this layout. */
 export const readKaufland = (lines: string[]): ReadResult =>
   readBill(lines, {
@@ -25,4 +31,5 @@ export const readKaufland = (lines: string[]): ReadResult =>
     total: TOTAL_PLAIN,
     item: ITEM_CLASS_OPTIONAL,
     paid: PAID,
+    summed: SUMMED,
   });
