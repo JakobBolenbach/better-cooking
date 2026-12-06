@@ -114,3 +114,39 @@ describe("round 2 of review: the offer does not decide the store count", () => {
     expect(r.best?.missing.map((m) => m.key)).toEqual(["z"]);
   });
 });
+
+describe("round 3 of review: the shown number orders the variants, the offer does not pick the candidates", () => {
+  it("a variant whose shown number is not lower than the one before is not shown, though its choice number is lower", () => {
+    // x: a 1.00, b 0.90. w: a 1.00, d 0.50. y: only offers, c 0.50 and b 2.00.
+    const rows = [
+      price("x", "a", 1),
+      price("x", "b", 0.9),
+      price("w", "a", 1),
+      price("w", "d", 0.5),
+      offer("y", "c", 0.5),
+      offer("y", "b", 2),
+    ];
+    const all = [store("a"), store("b"), store("c"), store("d")];
+    const r = planShopping([item("x"), item("w"), item("y")], all, rows, req({ storeCount: 2 }));
+    const [one, two] = r.byStoreCount;
+    expect(one?.ranking).toBe(2.5);
+    expect(two?.stores.map((s) => s.id).sort()).toEqual(["b", "d"]);
+    expect(two).toMatchObject({ choice: 1.4, ranking: 3.4 });
+    expect(variantList(r.byStoreCount).map((v) => v.stores)).toEqual([1]);
+    expect(r.best?.stores.map((s) => s.id)).toEqual(["a"]);
+  });
+
+  it("with 9 stores, a store that has only offers without a comparison price does not take a candidate place", () => {
+    const nine = ["s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8", "z"].map(store);
+    const rows = [
+      ...nine.slice(0, 8).map((s) => price("x", s.id, 1)),
+      offer("o1", "z", 0.5),
+      offer("o2", "z", 0.5),
+      offer("o3", "z", 0.5),
+    ];
+    const r = planShopping([item("x"), item("o1"), item("o2"), item("o3")], nine, rows, req());
+    expect(r.leftOut).toEqual([]);
+    expect(r.noPrices).toEqual(["Z"]);
+    expect(r.best?.stores.map((s) => s.id)).toEqual(["s1"]);
+  });
+});

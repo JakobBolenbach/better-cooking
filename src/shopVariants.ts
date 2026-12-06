@@ -1,9 +1,10 @@
 // The variants of a plan (ADR 0016): the best plan for each number of stores, side by side ("1 Laden: 34,20 €" | "2 Läden: 32,10 €, spart 2,10 €,
 // 3,1 km mehr"). Pure functions, no Obsidian, no network, no clock. The planner (src/shopPlan.ts) makes one plan per store count; this file says which
 // of them are worth showing, what each saves against the variant before it and how many km it adds, and which one is shown first or after the user's tap.
-// A variant is shown only when it exists and is better than every variant with fewer stores (more items covered, or a lower ranking): a plan with more
-// stores that costs the same or more, with the user's own cost per store and km counted, is no choice.
-// One number (Engineer choice 6): the ranking orders the variants, the button shows it and "spart" is the difference of two of them. It is the plan's total plus
+// A variant is shown only when it exists and is better than every variant shown before it, judged by the number on its button (more items covered, or a lower ranking): a plan
+// with more stores that costs the same or more, with the user's own cost per store and km counted, is no choice (ADR 0016, choice 7).
+// The winner of a store count is picked by `choice` (the ranking without the offers that have no comparison price, choice 4), so those offers do not decide the stores; what is shown
+// and compared is always the ranking. One number on the page (Engineer choice 6): the ranking orders the variants, the button shows it and "spart" is the difference of two of them. It is the plan's total plus
 // a stand-in for every item the plan cannot buy (the same for the item in every plan, a real price before an estimate; `standIns` names the two kinds apart), so no variant looks cheaper by lacking
 // a real price and a variant shown as preselected is never dearer than a smaller one that misses as many items. An item bought by a substitute product counts as covered, like one bought by any estimate (ADR 0012 addendum 03.12.2026, point 3); the owner's order of 06.12.2026 is: items covered first, then the number, then fewer stores. Tested in tests/shopVariants.test.ts.
 
@@ -38,9 +39,13 @@ export interface PlanVariant {
  */
 export const unbought = (p: ShopPlan): number => p.missing.filter((m) => !m.noComparison).length;
 
-/** Fewer items left out first (a substitute covers an item), then a lower choice number (the ranking without the offers that have no comparison price, ADR 0016, choice 4); on a tie the other plan stays. */
+/** Which of two plans of the same store count wins: fewer items left out first (a substitute covers an item), then a lower choice number (the ranking without the offers that have no comparison price, ADR 0016, choice 4); on a tie the other plan stays. */
 export const planBetter = (a: ShopPlan, b: ShopPlan | null): boolean =>
   !b || unbought(a) < unbought(b) || (unbought(a) === unbought(b) && a.choice < b.choice - EPS);
+
+/** Whether a variant is worth showing after the one before it: fewer items left out, or a lower number on its button (the ranking, ADR 0016, choice 7); the same or dearer is no choice. */
+const worthShowing = (a: ShopPlan, b: ShopPlan | null): boolean =>
+  !b || unbought(a) < unbought(b) || (unbought(a) === unbought(b) && a.ranking < b.ranking - EPS);
 
 /** The two parts of `ranking - total`, in cents: the missing items counted at a real price of another store, and those counted at an estimate. */
 export function standIns(p: ShopPlan): { elsewhere: number; estimated: number } {
@@ -76,7 +81,7 @@ export function variantList(byStoreCount: readonly (ShopPlan | null)[]): PlanVar
   const kept: PlanVariant[] = [];
   let top: ShopPlan | null = null;
   byStoreCount.forEach((p, i) => {
-    if (!p || !planBetter(p, top)) return;
+    if (!p || !worthShowing(p, top)) return;
     top = p;
     const { elsewhere } = standIns(p);
     const estimated = estimatedIn(p);

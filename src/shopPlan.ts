@@ -6,8 +6,8 @@
 // (src/shopTour.ts), straight km times 1.3, times the cost per km; a store without a position is "not on the route" (named, per-store cost only). Without
 // the place the old rule holds: travel counts only when EVERY candidate store has a one-way distance (km, doubled, times the cost per km), else it
 // is ignored for all and the result names the stores without distance.
-// Plans rank by the number of missing items first (fewer always wins), then by total plus a stand-in for every missing item (the same for the item in every
-// plan: its cheapest real price in any store, else its cheapest substitute price, else its reference price, D9, else nothing; ADR 0016, choice 6), then fewer stores (the earlier set stays).
+// The winner of a store count is picked by the number of missing items first (fewer always wins), then by `choice` (the ranking without the offers that have no comparison price), then fewer stores. The ranking is total plus a stand-in for every missing item (the same for the item in every
+// plan: its cheapest real price in any store, else its cheapest substitute price, else its reference price, D9, else nothing; ADR 0016, choice 6); on a tie the earlier set stays.
 // An offer without a comparison price (no regular price anywhere, no estimate) takes no part in choosing the stores: it is not in the coverage and not in the number, and is added after the stores are chosen (ADR 0016, choice 4, A9).
 // Missing items are listed, with the cheapest store and price elsewhere; they add nothing to the plan's own `total` (the page's shown total adds their stand-ins). With at least two stores visited, a store used for one or two items that cost
 // less than its per-store and trip cost comes with a "detour" hint, the plan is not changed. A store that sells
@@ -49,7 +49,7 @@ function* combinations(n: number, k: number, from = 0, acc: number[] = []): Gene
   for (let i = from; i <= n - (k - acc.length); i++) yield* combinations(n, k, i + 1, [...acc, i]);
 }
 
-/** Fewer missing items first, then a lower ranking (total + missing prices); on a tie the earlier plan stays (fewer stores, then store order). */
+/** Fewer missing items first, then a lower choice number (the ranking without the offers that have no comparison price); on a tie the earlier plan stays (fewer stores, then store order). */
 const better = (a: Built, b: Built | null): boolean => planBetter(a.plan, b?.plan ?? null);
 
 /** The candidates of mode "atMost": stores that sell something, at most MAX_CANDIDATES ("yes" stores first, then most priced items, ties: the earlier). */
@@ -74,7 +74,8 @@ function hintsFor(ctx: Context, { subset, at }: Built): ShopHint[] {
   if (visited.length < 2) return [];
   const hints: ShopHint[] = [];
   for (const pos of visited) {
-    const mine = at.flatMap((p, ii) => (p === pos ? [ii] : []));
+    // An offer without a comparison price took no part in choosing the stores, so it neither argues for a store nor against a hint.
+    const mine = at.flatMap((p, ii) => (p === pos && !ctx.noCompare[ii] ? [ii] : []));
     if (mine.length > 2) continue;
     const price = (ii: number, si: number) => ctx.offers[ii][si]?.price ?? Infinity;
     const here = mine.reduce((t, ii) => t + price(ii, subset[pos]), 0);
@@ -171,8 +172,11 @@ export function planShopping(
   const all = storesIn.filter((st) => !seen.has(st.id) && !!seen.add(st.id));
   const scope = realScope(all, req);
   const perItem = items.map((it) => usablePrices(it, prices, s, req.today, scope));
-  const counts = all.map((st) => perItem.filter((m) => m.has(st.id)).length);
-  const sums = all.map((st) => perItem.reduce((t, m) => t + (m.get(st.id)?.price ?? 0), 0));
+  // Decided before the candidates: an offer without a comparison price takes no part in picking them either (ADR 0016, choice 4).
+  const noCompare = offersWithoutComparison(items, perItem, prices, s, req, scope);
+  const taking = perItem.filter((_, ii) => !noCompare[ii]);
+  const counts = all.map((st) => taking.filter((m) => m.has(st.id)).length);
+  const sums = all.map((st) => taking.reduce((t, m) => t + (m.get(st.id)?.price ?? 0), 0));
   const warnings: ShopResult["warnings"] = isoDay(req.today) === null ? [{ kind: "invalidToday" }] : [];
   let picked: number[],
     noPrices: string[] = [],
@@ -206,7 +210,7 @@ export function planShopping(
   const ctx: Context = {
     items,
     stores,
-    noCompare: offersWithoutComparison(items, perItem, prices, s, req, scope),
+    noCompare,
     travelCounted,
     s,
     ...(tour ? { tour } : {}),

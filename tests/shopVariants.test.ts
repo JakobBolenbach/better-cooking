@@ -412,3 +412,18 @@ describe("parseStoreCount", () => {
       expect(parseStoreCount(v)).toBeUndefined();
   });
 });
+
+describe("variantList judges by the shown number, not by the choice number (ADR 0016, choice 7)", () => {
+  it("a plan with more stores whose ranking is higher is not shown, though its choice is lower", () => {
+    const one = plan(2.5);
+    const two = plan(1.4, { ranking: 3.4, choice: 1.4 });
+    expect(planBetter(two, one)).toBe(true);
+    expect(variantList([one, two]).map((v) => v.stores)).toEqual([1]);
+  });
+  it("a plan with a lower ranking but a higher choice is shown", () => {
+    const one = plan(3);
+    const two = plan(2, { ranking: 2.5, choice: 3.5 });
+    expect(variantList([one, two]).map((v) => v.stores)).toEqual([1, 2]);
+    expect(variantList([one, two])[1].saving).toBe(0.5);
+  });
+});
