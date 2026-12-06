@@ -18,6 +18,18 @@ vi.mock("obsidian", () => {
   return { TFile, Notice, normalizePath: (p: string) => p };
 });
 
+// pdf.js transfers the bytes it is given to its worker, which empties that buffer: the fake reader does the same to what it gets.
+vi.mock("../src/receipts/readPdf", async () => {
+  const { readReceiptText } = await import("../src/receipts/readReceipt");
+  const { REWE_BON } = await import("./receipts/fixtures");
+  return {
+    readReceiptPdf: async (data: ArrayBuffer) => {
+      structuredClone(data, { transfer: [data] });
+      return readReceiptText(REWE_BON);
+    },
+  };
+});
+
 import { ReceiptsService, type ReceiptDraft } from "../src/receiptsService";
 import { MARKER_HEAD, dedupOf, hasReceiptMarker, readHead, readLines } from "../src/receiptNote";
 import { layoutSetup } from "./layoutHarness";
@@ -76,10 +88,15 @@ describe("reading", () => {
     const s = setup();
     const r = await s.service.readPdf("bon.pdf", 8, async () => pdf());
     await s.service.readText(REWE_BON);
-    expect(r.ok).toBe(false);
+    expect(r.ok).toBe(true);
     expect(s.created).toEqual([]);
     expect(s.files.size).toBe(0);
     expect(s.save).not.toHaveBeenCalled();
+  });
+
+  it("keeps the bytes of the original whole although the reader detaches the buffer it is given", async () => {
+    const r = await setup().service.readPdf("bon.pdf", 8, async () => pdf(8));
+    expect(r.ok && r.draft.original?.data.byteLength).toBe(8);
   });
 
   it("refuses a PDF over 5 MB by its size, before its bytes are read", async () => {

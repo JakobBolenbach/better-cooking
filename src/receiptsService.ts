@@ -21,7 +21,7 @@ import {
   receiptFileBase,
   yearOf,
 } from "./receiptNote";
-import { attachmentsFolder, placeSet, writeFolder } from "./receiptPlaces";
+import { attachmentsFolder, autoPlaces, placeSet, writeFolder } from "./receiptPlaces";
 import { readReceiptPdf } from "./receipts/readPdf";
 import { readReceiptText, type ImportFailure, type ImportResult } from "./receipts/readReceipt";
 import { RECEIPT_MAX_BYTES } from "./receipts/textLines";
@@ -97,13 +97,24 @@ export class ReceiptsService {
     });
   }
 
+  /** The top-level receipts folder that holds marked receipts while no folder is set: the one the move command pins as `receiptsFolder` (ADR 0015 step 1). */
+  async oldPlaceInUse(): Promise<string | null> {
+    if (this.host.settings().receiptsFolder.trim()) return null;
+    const names = autoPlaces("old", this.host.noteLang());
+    await this.host.lists.settle();
+    await this.host.lists.receipts.settle(names);
+    const held = names.find((n) => this.host.lists.receipts.holds(n));
+    return held === undefined ? null : (findFolder(this.vault, held) ?? held);
+  }
+
   // ---------------------------------------------------------------- reading a file or a text
 
   /** A PDF: a file over the size cap is refused before its bytes are read at all. */
   async readPdf(name: string, size: number, read: () => Promise<ArrayBuffer>): Promise<ReadOutcome> {
     if (size > RECEIPT_MAX_BYTES) return this.draftOf({ ok: false, reason: "size" }, "pdf");
     const data = await read();
-    return this.draftOf(await readReceiptPdf(data), "pdf", { name, data });
+    // pdf.js transfers the buffer it is given to its worker and leaves it empty: it reads a copy, and the original keeps its bytes.
+    return this.draftOf(await readReceiptPdf(data.slice(0)), "pdf", { name, data });
   }
 
   async readText(text: string): Promise<ReadOutcome> {

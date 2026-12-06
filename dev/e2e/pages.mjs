@@ -2,6 +2,7 @@
 // of the plugin's open() and, if the screen needs a click or a scroll first, an `after` hook that takes more shots.
 // `ctx` is { page, shot, view } (see shoot.mjs); `shot(name)` saves a screenshot of the window.
 import { QR_TEXT, qrPng } from "./qrPicture.mjs";
+import { readReceiptPdf } from "./receiptPdf.mjs";
 
 /** The recipes the shots use, by vault path and UI language. Fixed on purpose: a renamed fixture fails with a clear message. */
 const RECIPES = {
@@ -280,6 +281,7 @@ async function readReceiptText({ page, shot, view }) {
     throw new Error(`the marker is not the first key: ${head.slice(0, 80)}`);
   console.log("receipt note:", note);
   await shot("receipts-saved");
+  await readReceiptPdf({ page });
 }
 
 export function pagesFor(lang) {
