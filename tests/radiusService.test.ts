@@ -105,12 +105,7 @@ describe("search", () => {
     expect(by["globus"]).toMatchObject({ status: "found", kept: 1 });
     expect(by["fristo"]).toMatchObject({ status: "found", kept: 2 });
     expect(by["lidl"]).toMatchObject({ status: "found", kept: 3, noCoordinates: 1, hints: ["townsOnly"] });
-    expect(r.reports.filter((x) => x.status === "notSearchable").map((x) => x.id)).toEqual([
-      "rewe",
-      "netto",
-      "dm",
-      "rossmann",
-    ]);
+    expect(r.reports.filter((x) => x.status === "notSearchable").map((x) => x.id)).toEqual(["netto", "dm", "rossmann"]);
     // One at a time over both fetches of the run, and the requests the ADR names.
     expect(overlap()).toBe(1);
     expect(chains.calls).toEqual([
@@ -426,7 +421,7 @@ describe("search", () => {
     const r = await s.search({ home: HOME, radius: 15, chains: [] });
     expect(r.status).toBe("done");
     expect(merges).toHaveLength(0);
-    expect(r.reports.map((x) => x.status)).toEqual(Array(4).fill("notSearchable"));
+    expect(r.reports.map((x) => x.status)).toEqual(Array(3).fill("notSearchable"));
   });
 
   it("says the write failed when the note could not be changed", async () => {

@@ -1,6 +1,7 @@
 // The plugin's implementation of the near API (#330): it delegates, keeps the notice per device and never throws on a broken device store.
 import { describe, expect, it, vi } from "vitest";
 import { edeka } from "../src/chains/edeka";
+import { rewe } from "../src/chains/rewe";
 import { nearApi } from "../src/nearService";
 
 const host = (over: Partial<Parameters<typeof nearApi>[0]> = {}) => {
@@ -52,6 +53,15 @@ describe("nearApi", () => {
     api.cancel();
     expect(finder.cancel).toHaveBeenCalledTimes(1);
     expect(searcher.cancel).toHaveBeenCalledTimes(1);
+  });
+  it("asks the market selection of REWE for the typed postcode through the finder", async () => {
+    const { h, finder } = host();
+    const answer = { chain: rewe, status: "found" as const, markets: [] };
+    finder.search.mockResolvedValueOnce([answer] as never);
+    const api = nearApi(h);
+    expect(await api.findRewe("10115")).toBe(answer);
+    expect(finder.search).toHaveBeenCalledWith({ zip: "10115" }, [rewe], expect.any(Function));
+    expect((await api.findRewe("x")).chain).toBe(rewe);
   });
   it("shows the notice until it was confirmed on this device", () => {
     const api = nearApi(host().h);

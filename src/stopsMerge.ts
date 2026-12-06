@@ -33,7 +33,7 @@ export interface MergeInput {
   failed?: readonly string[];
   /**
    * The chains this search covered; only their rows can be removed. Required, so that a caller never forgets it: a chain that is not
-   * searched (REWE, EDEKA, Netto, dm, Rossmann, ADR 0012 D5) keeps all its rows, also the ones that carry an id and coordinates.
+   * searched (EDEKA, REWE, Netto, dm, Rossmann, ADR 0012 D5) keeps all its rows, also the ones that carry an id and coordinates.
    */
   searched: readonly string[];
   /** The id keys (`idKey`) of the rows an earlier search added, from the front matter list `stops-search`; only these rows can be removed. */

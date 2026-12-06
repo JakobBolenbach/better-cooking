@@ -95,7 +95,7 @@ describe("equipment words are no ingredients", () => {
 
 describe("piece weights", () => {
   it("Spitzpaprika and Walnusskerne have an estimate", () => {
-    expect(pieceWeight(ingredientKey("rote Spitzpaprika"))).toBe(160);
+    expect(pieceWeight(ingredientKey("rote Spitzpaprika"))).toBe(120);
     expect(pieceWeight(ingredientKey("Walnusskerne"))).toBe(5);
     expect(pieceWeight(ingredientKey("Paprika"))).toBe(160);
   });

@@ -4,7 +4,7 @@
 // pieces. Pure, no Obsidian. Tested in tests/pieceWeights.test.ts.
 
 import { ingredientKey } from "./ingredientKey";
-import { isProcessed } from "./processedWords";
+import { isMassForm, isProcessed, isSpicePaprikaKey } from "./processedWords";
 import { countUnit, isStalk } from "./shopAmount";
 
 /** Grams of one medium piece, rounded up; every name in German and English (ingredientKey folds plural and spelling). */
@@ -20,8 +20,8 @@ const WEIGHTS: [string[], number][] = [
   [["Möhre", "Karotte", "carrot"], 80],
   [["Tomate", "tomato"], 80],
   [["Paprika", "bell pepper"], 160],
-  // Estimates like the others: a pointed pepper is a little lighter than a bell pepper; a walnut kernel (half of a nut) is about 5 g.
-  [["Spitzpaprika", "pointed pepper"], 160],
+  // Estimates like the others: a pointed pepper is lighter than a bell pepper (about 100 to 120 g); a walnut kernel (half of a nut) is about 5 g.
+  [["Spitzpaprika", "pointed pepper"], 120],
   [["Walnusskern", "Walnuss", "walnut kernel"], 5],
   [["Chilischote", "chili"], 15],
   [["Zucchini", "courgette"], 250],
@@ -54,10 +54,11 @@ const TABLE = WEIGHTS.flatMap(([names, grams]) => names.map((n) => ({ words: wor
 /**
  * Grams of one piece of the item (its ingredientKey); undefined when the table has none. An exact match wins; otherwise the entry with
  * the most words that all appear in the key ("festkochende Kartoffeln" is a potato), so "gelbe Zwiebel" is an onion, never the other
- * way round. A processed good (dried, pickled, roasted ...) has no weight.
+ * way round. A processed good (dried, pickled, roasted ...) or a spice form (ground, granulated) has no weight.
  */
 export function pieceWeight(key: string): number | undefined {
-  if (words(key).some(isProcessed)) return undefined;
+  const all = words(key);
+  if (all.some((w) => isProcessed(w) || isMassForm(w)) || isSpicePaprikaKey(all)) return undefined;
   const have = new Set(words(key));
   let best: { words: string[]; grams: number } | undefined;
   for (const e of TABLE)

@@ -47,3 +47,15 @@ describe("numberProblem", () => {
     expect(numberProblem("ean13", "4006381333930")).toBe("check-digit");
   });
 });
+
+describe("QR cards (#413)", () => {
+  it("makes a QR code of the content, and shows a text too long for one with the reason", () => {
+    const r = showCard(c({ type: "qr", number: " LP-0000-1111-2222 " }));
+    expect(r.kind).toBe("qr");
+    if (r.kind === "qr") expect(r.text).toBe("LP-0000-1111-2222");
+    const long = "x".repeat(5000);
+    expect(showCard(c({ type: "qr", number: long }))).toEqual({ kind: "invalid", reason: "qr-long", number: long });
+    expect(numberProblem("qr", long)).toBe("qr-long");
+    expect(numberProblem("qr", "LP-1")).toBeNull();
+  });
+});

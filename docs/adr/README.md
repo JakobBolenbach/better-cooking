@@ -29,8 +29,11 @@ Template:
 | [0007](0007-improvements-arrive-as-proposals.md)      | Improvements arrive as proposals                   | Accepted, amended by 0011 |
 | [0008](0008-record-how-a-recipe-was-read.md)          | Record how a recipe was read                       | Accepted                  |
 | [0009](0009-ingredients-per-step.md)                  | Ingredients per step are written explicitly        | Accepted                  |
-| [0010](0010-agpl-with-a-commercial-license-option.md) | AGPL-3.0 with a commercial license option          | Accepted                  |
+| [0010](0010-agpl-with-a-commercial-license-option.md) | AGPL-3.0 with a commercial license option          | Accepted, amended by 0017 |
 | [0011](0011-the-ai-watches-the-video.md)              | The AI watches the video                           | Accepted                  |
-| [0012](0012-shopping-stores-prices-offers-cards.md)   | Shopping: stores, prices, offers and loyalty cards | Accepted, amended         |
+| [0012](0012-shopping-stores-prices-offers-cards.md)   | Shopping: stores, prices, offers and loyalty cards | Accepted, amended by 0018 |
 | [0013](0013-pictures-for-recipes-from-ai-ideas.md)    | Pictures for recipes saved from AI ideas           | Accepted                  |
-| [0014](0014-receipts-and-purchase-history.md)         | Receipts and purchase history                      | Proposed                  |
+| [0014](0014-receipts-and-purchase-history.md)         | Receipts and purchase history                      | Accepted                  |
+| [0015](0015-folders-for-the-plugins-notes.md)         | Folders for the plugin's notes                     | Accepted                  |
+| [0017](0017-a-qr-decoder-under-apache-2.md)           | A QR decoder under Apache-2.0                      | Accepted                  |
+| [0018](0018-rewe-prices-from-stationary-search.md)    | REWE prices from the stationary product search     | Accepted                  |

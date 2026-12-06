@@ -5,6 +5,7 @@ import type { ComponentChildren } from "preact";
 import { decide, noticeKind, type NoticeKind, type Outcome } from "../fetchAnswer";
 import type { PricesApi } from "../fetchProgress";
 import { HOST as EDEKA_HOST } from "../chains/edekaData";
+import { HOST as REWE_HOST } from "../chains/reweData";
 import { tr } from "../i18n";
 
 const LABELS = {
@@ -61,6 +62,11 @@ function Hosts({ chains }: { chains: ReturnType<PricesApi["chainsInUse"]> }) {
       {chains.some((c) => c.hosts.includes(EDEKA_HOST)) && (
         <p class="rz-hinweis" data-edeka-info>
           {tr("edekaNoticeInfo")}
+        </p>
+      )}
+      {chains.some((c) => c.hosts.includes(REWE_HOST)) && (
+        <p class="rz-hinweis" data-rewe-info>
+          {tr("reweNoticeInfo")}
         </p>
       )}
     </>
