@@ -1,5 +1,6 @@
 // From the lines of a receipt to a read receipt (ADR 0014, route 1): the layouts the plugin reads and why one does not fit. Pure, no Obsidian (the PDF
 // side is src/receipts/readPdf.ts, which needs pdf.js). Tested in tests/receipts/readReceipt.test.ts.
+import { readEdeka } from "./edekaLayout";
 import { readKaufland } from "./kauflandLayout";
 import { readRewePenny } from "./reweLayout";
 import { linesFromText } from "./textLines";
@@ -9,8 +10,8 @@ import type { ReadResult, Receipt } from "./types";
 export type ImportFailure = "size" | "pages" | "items" | "scan" | "failed" | "empty" | "layout" | "total" | "lines";
 export type ImportResult = { ok: true; receipt: Receipt } | { ok: false; reason: ImportFailure };
 
-/** The layouts the plugin reads, tried in order (REWE and Penny, Kaufland; EDEKA is a later part of ADR 0014). */
-const LAYOUTS: ((lines: string[]) => ReadResult)[] = [readRewePenny, readKaufland];
+/** The layouts the plugin reads, tried in order (REWE and Penny first, then Kaufland and EDEKA). */
+const LAYOUTS: ((lines: string[]) => ReadResult)[] = [readRewePenny, readKaufland, readEdeka];
 
 /** The receipt in the lines of a text layer or a paste; the reason of the first layout that recognised its chain but could not read it, else "layout". */
 export function readReceiptLines(lines: string[]): ImportResult {

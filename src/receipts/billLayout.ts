@@ -1,8 +1,8 @@
-// What the REWE, Penny and Kaufland bons share (ADR 0014 "Digital receipts by chain"): item lines `NAME   3,16 B`, a quantity or weight line under
+// What the REWE, Penny, Kaufland and EDEKA bons share (ADR 0014 "Digital receipts by chain"): item lines `NAME   3,16 B`, a quantity or weight line under
 // the item (`4 Stk x 0,79`, `0,792 kg x 2,49 EUR/kg`), a discount line below the item it belongs to, a total line, the payments after it, a tax
 // table, and the date and time near the end. A layout file only says how its chain differs (the header, the total's label, whether the tax class
-// letter may be missing). Only these facts are read; the loyalty and payment card numbers, the TSE data, the cashier and the store's address are
-// never taken (they stay in the file). Pure, tested in tests/receipts/billLayout.test.ts and through the layouts' tests (reweLayout, kauflandLayout); the discount and date judgements are in billRules.ts.
+// letter may be missing, which negative lines are an item's discount). Only these facts are read; the loyalty and payment card numbers, the TSE data, the cashier and the store's address are
+// never taken (they stay in the file). Pure, tested in tests/receipts/billLayout.test.ts and through the layouts' tests (reweLayout, kauflandLayout, edekaLayout); the discount and date judgements are in billRules.ts.
 import { parseCents, parseQty } from "./amounts";
 import { billDate } from "./billRules";
 import type { Payment, ReadResult, Receipt, ReceiptLine, VatRow } from "./types";
@@ -27,7 +27,7 @@ export interface BillOptions {
   item: RegExp;
   /** The payments are read from lines of this shape: label, amount. */
   paid?: RegExp;
-  /** The date needs no `Datum` label: the first line with a date and a time that is no coupon or bonus line (Kaufland may print it bare). */
+  /** The date needs no `Datum` label: the first line with a date and a time that is no coupon or bonus line (EDEKA and Kaufland may print it bare). */
   looseDate?: boolean;
   /**
    * A negative line whose name matches is a discount that the bon sums per tax class: it belongs to no item and stays a row of its own. Without
@@ -35,10 +35,11 @@ export interface BillOptions {
    */
   summed?: RegExp;
   /**
-   * The safe default for a layout nobody has checked against a real bon: only a negative line whose name the predicate accepts is a discount of the item above;
-   * any other negative line stays a row of its own that the user can assign. Without it, every negative line below an item attaches (REWE, Penny).
+   * The safe default for a layout nobody has checked against a real bon: a negative line below an item is that item's discount only when this
+   * says so, given the line's name, its tax class and the item's tax class; any other negative line stays a row of its own (a bon discount, a
+   * coupon, a staff discount) with its tax class kept, so the user can assign it. Without it every negative line attaches (REWE, Penny).
    */
-  attach?: (name: string) => boolean;
+  attach?: (name: string, vat: string | undefined, itemVat: string | undefined) => boolean;
 }
 
 /** REWE and Penny sum the staff discount and any percent discount per tax class (ADR 0014, the two REWE samples). */
@@ -108,7 +109,14 @@ function rowsOf(lines: string[], o: Pick<BillOptions, "item" | "summed" | "attac
     // letter to vouch for it, a 0,00 line (a bonus or card line before the total).
     if (/\d{8,}/.test(name) || (cents === 0 && !m[3] && !deposit)) continue;
     const vat = !m[3] || m[3] === "*" ? undefined : m[3];
-    if (cents < 0 && last && discountable && !deposit && !summed?.test(name) && (!attach || attach(name))) {
+    if (
+      cents < 0 &&
+      last &&
+      discountable &&
+      !deposit &&
+      !summed?.test(name) &&
+      (!attach || attach(name, vat, last.vat))
+    ) {
       // A discount directly below an item belongs to it: the line total is the printed amount less the discount.
       last.discountCents = (last.discountCents ?? 0) + cents;
       last.totalCents = (last.totalCents ?? 0) + cents;

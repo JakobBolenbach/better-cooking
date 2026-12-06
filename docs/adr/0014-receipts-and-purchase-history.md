@@ -232,6 +232,7 @@ Remaining:
 - What the review says before the click on "Read with my AI" (proposed: that the picture contains everything printed on the receipt). That the route exists is decided (owner decision 6).
 - **Where the receipts of an existing vault go** is decided in ADR 0015 (Engineer choice 7 there, still waiting for the owner's confirmation in that ADR): `Privat/Kassenbons` at the top of the vault while the layout is old.
 - A real dm receipt and a REWE CSV, kept out of the repository, before those readers are built (decision 7).
+- **Proposed addendum (part 4, EDEKA; needs the owner's decision):** `edeka@1` is built without a sample the owner checked, because no real EDEKA receipt may enter the repository. Proposal: the parser may be merged behind the same review screen and sum check as the others, but a release that contains it waits until the owner has imported one of his own EDEKA eBons and looked at the review; any difference becomes an invented fixture. Until the owner decides, the pull request stays a draft.
 - Test of `loadPdfJs` on Obsidian mobile before the PDF route ships there.
 
 ### Choices by the Engineer (stand until the owner changes them)

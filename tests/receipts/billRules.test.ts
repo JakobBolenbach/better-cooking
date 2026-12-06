@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { billDate, isItemDiscount } from "../../src/receipts/billRules";
+import { billDate, isItemDiscount, itemDiscountNames } from "../../src/receipts/billRules";
 
 describe("isItemDiscount", () => {
   it.each(["Mengenrabatt", "Rabatt", "30% Rabatt", "30 % Rabatt", "Rabatt 30%", "10% Mengenrabatt", "rabatt"])(
@@ -20,6 +20,23 @@ describe("isItemDiscount", () => {
     "Pfand",
     "",
   ])("%s is not", (name) => expect(isItemDiscount(name)).toBe(false));
+});
+
+describe("itemDiscountNames", () => {
+  const test = itemDiscountNames(["aktionsrabatt", "preisvorteil"]);
+
+  it.each(["Rabatt", "30% Rabatt", "Aktionsrabatt", "20 % Aktionsrabatt", "Preisvorteil", "Preisvorteil 20%"])(
+    "%s counts with the extra words",
+    (name) => expect(test(name)).toBe(true),
+  );
+
+  it.each(["Sofortrabatt", "Bonrabatt", "Preisvorteil Coupon", "Aktion"])("%s does not", (name) =>
+    expect(test(name)).toBe(false),
+  );
+
+  it("keeps the base rule for every list, so a fix there reaches all chains", () => {
+    for (const name of ["Mengenrabatt", "rabatt 30%"]) expect(test(name)).toBe(isItemDiscount(name));
+  });
 });
 
 describe("billDate", () => {

@@ -6,7 +6,7 @@ export const receiptsEn: Record<keyof typeof receiptsDe, string> = {
   receiptsCommand: "Import a receipt",
   receiptsImportButton: "Import a receipt",
   receiptsIntro:
-    "Read a digital receipt (a PDF with text, for example the eBon of REWE, Penny or Kaufland) or pasted text. You check the lines and correct single fields. A note is only made in your vault when you save. Nothing is sent over the network.",
+    "Read a digital receipt (a PDF with text, for example the eBon of REWE, Penny, Kaufland or EDEKA) or pasted text. You check the lines and correct single fields. A note is only made in your vault when you save. Nothing is sent over the network.",
   receiptsWarn:
     "The notes hold what you bought and lie in the folder Private, which is not encrypted. If your vault is in a public git repository or a shared folder, others can see your purchases. The plugin never copies card numbers, payment data or TSE data into the note.",
   receiptsFromVault: "Choose a file from the vault",
@@ -27,7 +27,7 @@ export const receiptsEn: Record<keyof typeof receiptsDe, string> = {
   receiptsErrFailed: "The PDF could not be opened.",
   receiptsErrEmpty: "No text was found.",
   receiptsErrLayout:
-    "The plugin does not know this layout yet. So far it reads the eBons of REWE and Penny and the digital bon of Kaufland.",
+    "The plugin does not know this layout yet. So far it reads the eBons of REWE, Penny and EDEKA and the digital bon of Kaufland.",
   receiptsErrTotal: "The total (SUMME EUR) was not found, so this is not a complete receipt.",
   receiptsErrLines: "No item lines were found.",
   receiptsReviewTitle: "Check the receipt",
