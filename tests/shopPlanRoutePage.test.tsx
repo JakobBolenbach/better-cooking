@@ -235,6 +235,18 @@ describe("reference prices on the page", () => {
     expect(q(".rz-sp-fehlt")?.textContent).toContain("Kaviar");
     expect(q(".rz-sp-fehlt")?.textContent).not.toContain("Zucker");
   });
+  it("keeps the line with the estimate under the total where there is no variant to compare (Only these stores)", () => {
+    mount({ catalogs: { "aldi-nord": ALDI_NORD } });
+    const only = [...g.root.querySelectorAll<HTMLElement>("button")].find((b) =>
+      /Only these stores/.test(b.textContent ?? ""),
+    );
+    expect(only).toBeDefined();
+    void act(() => only!.click());
+    expect(q(".rz-sp-varianten")).toBeNull();
+    expect(q("[data-compare-total]")?.textContent).toMatch(
+      /^Comparison total about €[\d.]+, of which estimated €0\.99$/,
+    );
+  });
   it("marks a reference price made of a substitute product as an estimate", () => {
     const aldi = formatCatalog(
       {

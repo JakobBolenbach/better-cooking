@@ -205,6 +205,26 @@ export function StoreSections({ stores, onChoice }: { stores: StoreView[]; onCho
   );
 }
 
+/**
+ * The line under the total with what the plan does not buy. With variant buttons it is the number of the buttons (comparison total with both parts);
+ * without them (Only these stores, one variant) there is nothing to compare, but an estimate in the plan is still shown: total plus the estimate and the estimate.
+ */
+function compareLine(view: PlanView) {
+  const compare = view.variants.length > 0;
+  const elsewhere = compare ? view.standInElsewhere : 0;
+  if (elsewhere + view.standInEstimated <= 0) return null;
+  const parts = [
+    tr("shopPlanCompare", { sum: money(cents(view.total + elsewhere + view.standInEstimated)) }),
+    elsewhere > 0 ? tr("shopVariantElsewhere", { sum: money(elsewhere) }) : "",
+    view.standInEstimated > 0 ? tr("shopVariantEstimated", { sum: money(view.standInEstimated) }) : "",
+  ].filter(Boolean);
+  return (
+    <p class="rz-leise" data-compare-total>
+      {parts.join(", ")}
+    </p>
+  );
+}
+
 /** Total with its parts (items, extra stores, travel when it counts), what it leaves out, and the travel note when it does not count. */
 export function Total({ view }: { view: PlanView }) {
   const parts = [
@@ -217,17 +237,7 @@ export function Total({ view }: { view: PlanView }) {
     <section class="rz-sp-gesamt" role="status" aria-live="polite" aria-atomic="true">
       <p class="rz-sp-gesamt-summe">{tr("shopPlanTotal", { sum: money(view.total) })}</p>
       <p class="rz-leise">{parts.join(" · ")}</p>
-      {view.variants.length > 0 && view.standInElsewhere + view.standInEstimated > 0 && (
-        <p class="rz-leise" data-compare-total>
-          {[
-            tr("shopPlanCompare", { sum: money(cents(view.total + view.standInElsewhere + view.standInEstimated)) }),
-            view.standInElsewhere > 0 ? tr("shopVariantElsewhere", { sum: money(view.standInElsewhere) }) : "",
-            view.standInEstimated > 0 ? tr("shopVariantEstimated", { sum: money(view.standInEstimated) }) : "",
-          ]
-            .filter(Boolean)
-            .join(", ")}
-        </p>
-      )}
+      {compareLine(view)}
       {n > 0 && (
         <p class="rz-leise">{n === 1 ? tr("shopPlanTotalMissingOne") : tr("shopPlanTotalMissingMany", { n })}</p>
       )}
