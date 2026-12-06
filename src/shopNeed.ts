@@ -308,7 +308,25 @@ export function priceNeed(source: PriceRow, item: PriceWish, estimate = false, u
 function uncheckedPrice(item: PriceWish, row: PriceRow, pack: { unit?: string; loose?: boolean }): PricedNeed | null {
   const packs = inPacks(item, row, pack);
   if (packs?.unchecked) return packs;
-  return inHerbPack(item, pack) ? { price: cents(row.price), packs: 1, unchecked: true } : null;
+  if (inHerbPack(item, pack)) return { price: cents(row.price), packs: 1, unchecked: true };
+  return inOneBunch(item, row, pack);
+}
+
+/**
+ * A herb need in no unit the table knows ("1 Petersilie", "2 Stück Basilikum", "1 Pck. Schnittlauch", "1 Schale Basilikum") against a row of exactly
+ * one bunch or pot (what "Je Bund" and "Je Topf" of a chain are for a herb, readPackText): one pack that cannot be checked, the least. Before
+ * readPackText gave these rows an amount, such a row had none and was priced for whatever the list needed (ADR 0012); this keeps that for
+ * the herbs only. A need in grams or millilitres is handled by weightInBunches and inHerbPack, any other ingredient keeps its unit match.
+ */
+function inOneBunch(
+  item: PriceWish,
+  row: PriceRow,
+  pack: { unit?: string; size?: number; loose?: boolean },
+): PricedNeed | null {
+  const own = convertUnit(pack.unit, item.key);
+  if (pack.loose || pack.size !== 1 || !own || !("pack" in own) || own.pack !== "count") return null;
+  if (item.amount === undefined || !isHerb(item.key)) return null;
+  return { price: cents(row.price), packs: 1, unchecked: true };
 }
 
 /** Any price of a row for the need, including one that cannot be checked: whether the row is usable at all. */

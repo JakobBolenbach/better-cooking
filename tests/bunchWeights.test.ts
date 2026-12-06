@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { ingredientKey } from "../src/ingredientKey";
 import { bunchWeight } from "../src/pieceWeights";
+import { prepareItem, prepareProduct, scoreProduct } from "../src/productMatch";
 import { HEAD, plan, rows } from "./shopUnitsPlanHelper";
 import { planInput, runPlan } from "../src/shopPlanItems";
 import { planView } from "../src/shopPlanView";
@@ -223,6 +224,28 @@ describe("a row of a chain that says Bund or Topf as its size (#429)", () => {
       bunchGrams: 50,
       bunches: 2,
     });
+  });
+
+  it.each([
+    ["Petersilie", "Je Bund", { key: ingredientKey("Petersilie"), amount: 1 }],
+    ["Basilikum", "Je Topf", { key: ingredientKey("Basilikum"), amount: 1, unit: "Stück" }],
+    ["Basilikum", "Je Topf", { key: ingredientKey("Basilikum"), amount: 2, unit: "Stück" }],
+    ["Schnittlauch", "Je Bund", { key: ingredientKey("Schnittlauch"), amount: 1, unit: "Pck." }],
+    ["Basilikum", "Je Topf", { key: ingredientKey("Basilikum"), amount: 1, unit: "Schale" }],
+  ])("still prices %s against %s for a need in a unit of its own: %j", (name, text, wish) => {
+    const row = sized(text, name);
+    const any = priceNeed(row, wish, true) ?? priceNeed(row, wish, true, true);
+    expect(any).toMatchObject({ price: 0.99, packs: 1 });
+  });
+  it("never pairs the list item Blattpetersilie (no herb by the table) with the title Petersilie glatt, so that row is not asked", () => {
+    expect(scoreProduct(prepareItem("Blattpetersilie"), prepareProduct({ title: "Petersilie glatt" }))).toBeNull();
+    // The other way round the row keeps its empty amount (title no herb) and is priced for what the list needs, as before.
+    expect(packAmount("Je Bund", { item: "Blattpetersilie" }).amount).toBeUndefined();
+    expect(scoreProduct(prepareItem("Petersilie"), prepareProduct({ title: "Blattpetersilie" }))).not.toBeNull();
+  });
+  it("does not price a need of another ingredient against a hand written 1 Bund by this fallback", () => {
+    const row = { item: "radieschen", store: "a", price: 0.99, amount: "1 Bund" };
+    expect(priceNeed(row, { key: "radieschen", amount: 200, unit: "g" }, true, true)).toBeNull();
   });
 
   it("keeps a pot unchecked: 20 g basil against Je Topf is one pack that cannot be checked", () => {
