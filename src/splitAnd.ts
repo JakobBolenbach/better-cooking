@@ -5,14 +5,17 @@
 // cook-from-home (src/cookFromHome.ts), which only separates what is at home or not: a wrong split there costs a tick, here it
 // puts a wrong item and amount on the list. Pure, tests in tests/splitAnd.test.ts.
 
-import { BASIC_NAMES, INGREDIENT_NOTE_WORDS, WATER_NAMES } from "./ingredientWords";
+import { BASIC_NAMES, INGREDIENT_NOTE_WORDS } from "./ingredientWords";
 import { splitQuantity } from "./quantities";
+import { isSpoonUnit } from "./unitConversion";
 
-const WATER = new Set(WATER_NAMES.map((w) => w.toLowerCase()));
-
-/** Nouns that stand alone on a list line and are bought apart ("Salz und Pfeffer"): the basics, without water (it is never bought), and a few more. */
+/**
+ * Nouns that stand alone on a list line and are bought apart ("Salz und Pfeffer"): the basics and a few more. Water is one too: a
+ * recipe's water is dropped from the list (itemsFromRecipe), so "Mehl und Wasser" leaves "Mehl" instead of one item named for both.
+ */
 const NOUNS = new Set([
-  ...BASIC_NAMES.map((n) => n.toLowerCase()).filter((n) => !WATER.has(n)),
+  ...BASIC_NAMES.map((n) => n.toLowerCase()),
+  ...["schwarzer pfeffer", "weißer pfeffer"],
   ...["zucker", "zimt", "muskat", "knoblauch", "ingwer", "essig", "butter", "mehl", "honig"],
   ...["sugar", "cinnamon", "nutmeg", "garlic", "ginger", "vinegar", "flour", "honey"],
 ]);
@@ -22,20 +25,6 @@ const NOTE_TAIL = new RegExp(String.raw`(?:\s*,\s*|\s+)(${INGREDIENT_NOTE_WORDS}
 
 const SEPARATOR = /\s*,\s*|\s+(?:und|and|&)\s+/iu;
 
-/** Small units: an amount in them in front of "X und Y" is read as an amount of each ("1 TL Salz und Pfeffer"). */
-const SEASONING_UNITS = new Set(
-  ["prise", "prisen", "messerspitze", "messerspitzen", "msp", "tl", "el", "teelöffel", "esslöffel"].concat([
-    "tsp",
-    "tbsp",
-    "teaspoon",
-    "teaspoons",
-    "tablespoon",
-    "tablespoons",
-    "pinch",
-    "pinches",
-  ]),
-);
-
 /** "je" / "each" in front of the amount: it says the amount is for every piece. */
 const EACH = /^(?:je|each)\s+/iu;
 
@@ -43,7 +32,7 @@ const EACH = /^(?:je|each)\s+/iu;
  * The lines a recipe line stands for: the line itself, or one line per noun for "Salz und Pfeffer", "Salz, Pfeffer und
  * Zucker", "1 TL Salz und Pfeffer". A tail of use ("nach Geschmack", also "..., nach Geschmack") is repeated on each line.
  * An amount is copied to every line only where it reads as one of each: after "je" ("je 1 TL Salz und Pfeffer": the "je" is
- * dropped) or in a small unit (Prise, TL, EL). "200 g Butter und Zucker" is unclear (200 g of both, or together?) and stays one
+ * dropped) or in a spoon or pinch unit (isSpoonUnit: Prise, Msp, TL, EL, tsp, tbsp). "200 g Butter und Zucker" is unclear (200 g of both, or together?) and stays one
  * line, as does any amount in another unit. Anything else, also a noun with a word before or after it, stays one line.
  */
 export function splitAnd(line: string): string[] {
@@ -52,7 +41,7 @@ export function splitAnd(line: string): string[] {
   const { rest, unit } = splitQuantity(text);
   if (!text.endsWith(rest)) return [line];
   const prefix = text.slice(0, text.length - rest.length);
-  if (prefix && !each && !SEASONING_UNITS.has((unit ?? "").toLowerCase())) return [line];
+  if (prefix && !each && !isSpoonUnit(unit)) return [line];
   const note = NOTE_TAIL.exec(rest);
   const tail = note ? ` ${note[1]}` : "";
   const pieces = (note ? rest.slice(0, note.index) : rest).split(SEPARATOR);

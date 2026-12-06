@@ -52,11 +52,21 @@ describe("splitAnd", () => {
     expect(splitAnd(", nach Geschmack")).toEqual([", nach Geschmack"]);
   });
   it("takes the basics of the shared list, and the ampersand", () => {
-    expect(splitAnd("Meersalz und schwarzer Pfeffer")).toEqual(["Meersalz und schwarzer Pfeffer"]);
+    expect(splitAnd("Meersalz und schwarzer Pfeffer")).toEqual(["Meersalz", "schwarzer Pfeffer"]);
+    expect(splitAnd("Salz und weißer Pfeffer")).toEqual(["Salz", "weißer Pfeffer"]);
     expect(splitAnd("Meersalz und Pfeffer")).toEqual(["Meersalz", "Pfeffer"]);
     expect(splitAnd("Olivenöl und Essig")).toEqual(["Olivenöl", "Essig"]);
     expect(splitAnd("olive oil and black pepper")).toEqual(["olive oil", "black pepper"]);
     expect(splitAnd("Salz & Pfeffer")).toEqual(["Salz", "Pfeffer"]);
+  });
+  it("splits water off: the recipe water is dropped from the list anyway", () => {
+    expect(splitAnd("Mehl und Wasser")).toEqual(["Mehl", "Wasser"]);
+    expect(itemsFromRecipe("R", [{ ingredients: ["Mehl und Wasser"] }], 1, []).map((i) => i.name)).toEqual(["Mehl"]);
+  });
+  it("reads the small units as isSpoonUnit does, also their plurals", () => {
+    expect(splitAnd("2 Prisen Salz und Pfeffer")).toEqual(["2 Prisen Salz", "2 Prisen Pfeffer"]);
+    expect(splitAnd("2 teaspoons salt and pepper")).toEqual(["2 teaspoons salt", "2 teaspoons pepper"]);
+    expect(splitAnd("2 cups flour and sugar")).toEqual(["2 cups flour and sugar"]);
   });
   it("keeps compounds, fixed pairs and described nouns whole", () => {
     for (const t of [
@@ -65,13 +75,12 @@ describe("splitAnd", () => {
       "rote und gelbe Paprika",
       "Kirschtomaten, rote und gelbe",
       "Salz und Pfeffer aus der Mühle",
-      "Salz und schwarzer Pfeffer",
+      "Salz und schwarzer Pfeffer aus der Mühle",
       "Wolle und Pfeffer",
       "Butter und Mehl für die Form",
       "Zucker, braun",
       "Salz, Pfeffer und frische Kräuter",
       "Sahne und Milch gemischt",
-      "Mehl und Wasser",
       "Salz",
       "Salz und",
       "",
