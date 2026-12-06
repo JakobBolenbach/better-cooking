@@ -361,6 +361,8 @@ describe("a weight on the list against a market that sells by the piece (#410)",
     expect(one("Süßkartoffel", "Süßkartoffel ca. 400 g", 3)).toMatchObject({ price: 2.07 });
     expect(one("Aubergine", "Aubergine ca. 450 g", 3)).toMatchObject({ price: 2.07 });
     expect(one("Brokkoli", "Brokkoli ca. 700 g", 3)).toMatchObject({ price: 2.07 });
+    // Twice the piece weight is a pack with "ca." too: a tray of two (2.4 times) for 2 Zucchini is one tray, not two.
+    expect(one("Zucchini", "Zucchini ca. 600 g", 2)).toMatchObject({ price: 0.69 });
     // Without ca. a weight of twice the piece is a pack.
     expect(one("Zucchini", "Zucchini 500 g", 3)).toMatchObject({ price: 0.69 * 2 });
   });
