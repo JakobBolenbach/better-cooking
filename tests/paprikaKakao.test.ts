@@ -63,6 +63,13 @@ describe("Paprika: the pack decides, wherever the shop writes it (round 2)", () 
     expect(fresh({ title: "Paprika süß", amount: "500 g" })).toBe(true);
     expect(fresh({ title: "Paprika süß", amount: "50 g" })).toBe(false);
   });
+  it('reads "je Stück" in the pack field as a pack of unknown content: a weight in the title still decides', () => {
+    expect(aisleOf("Paprika süß 50 g", undefined, "je Stück")).toBe("spices");
+    expect(aisleOf("Paprika süß 500 g", undefined, "je Stück")).toBe("produce");
+    expect(aisleOf("Paprika süß", undefined, "je Stück")).toBe("produce");
+    expect(aisleOf("Paprika süß", undefined, "per kg")).toBe("produce");
+    expect(aisleOf("Paprika süß 50 g", undefined, "per kg")).toBe("produce");
+  });
   it("keeps a refill bag of the spice from 100 g in the spices, and a pack of the pod from 250 g in produce", () => {
     expect(aisleOf("Paprika scharf 100 g")).toBe("spices");
     expect(aisleOf("Paprika süß 250 g")).toBe("produce");
@@ -171,7 +178,7 @@ describe("declined words, the pack field and fresh ground (round 5)", () => {
     expect(aisleOf("Scharfe Paprika 500 g")).toBe("produce");
     expect(hit("Paprika", "Scharfe Paprika 50 g")).toBe(false);
   });
-  it("takes loose goods and a piece as the fresh pod, whatever the title says", () => {
+  it("takes loose goods and a piece without a title weight as the fresh pod", () => {
     expect(aisleOf("Paprika süß", undefined, "per kg")).toBe("produce");
     expect(aisleOf("Paprika süß", undefined, "je Stück")).toBe("produce");
     expect(aisleOf("Paprika süß", undefined, "per 100 g")).toBe("produce");

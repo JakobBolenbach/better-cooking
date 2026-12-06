@@ -115,25 +115,29 @@ const PAPRIKA_FRESH = PAPRIKA_FRESH_BEGINNINGS.map(fold);
 /** Pack weight from which Paprika with a seasoning word is a pack of the fresh pod ("Paprika süß aus Spanien 500 g"), not a spice jar; a jar or refill bag is below. */
 const FRESH_PACK_GRAMS = 250;
 
-/** Weight of a pack that is not a pack: loose goods ("per kg") and "je Stück" are the fresh pod, whatever the title says. */
+/** Weight of loose goods ("per kg"): the fresh pod, whatever the title says. ("je Stück" is a pack of unknown content, see `packGrams`.) */
 const LOOSE_GRAMS = Infinity;
 
-/** The grams of a pack as `parseAmount` reads it, `LOOSE_GRAMS` for loose or per piece, or undefined (no weight, or a volume). */
+/** The grams of a pack as `parseAmount` reads it, `LOOSE_GRAMS` for loose goods, or undefined (no weight, or a volume). */
 function gramsOf(pack: NonNullable<ReturnType<typeof parseAmount>>): number | undefined {
-  if (pack.loose || pack.perPiece) return LOOSE_GRAMS;
+  if (pack.loose) return LOOSE_GRAMS;
   if (!pack.unit) return undefined;
   const [base, factor] = baseUnit(pack.unit);
   return base === "g" ? pack.size * factor : undefined;
 }
 
-/** The pack weight of a line: the pack field of the shop first (read as an Amount column), else the title ("500 g", "0,25 kg"). */
+/**
+ * The pack weight of a line: the pack field of the shop first (read as an Amount column), else the title ("500 g", "0,25 kg").
+ * "je Stück" in the field is a whole pack of unknown content, so it gives no weight and the title is read (as `withTitledPack` does); only without a weight in the title it is the sign of fresh goods.
+ */
 function packGrams(name: string, pack: string | undefined): number | undefined {
   const field = pack ? parseAmount(pack) : null;
-  const fromField = field ? gramsOf(field) : undefined;
+  const fromField = field && !field.perPiece ? gramsOf(field) : undefined;
   if (fromField !== undefined) return fromField;
   const title = titleAmount(name);
   const read = title ? parseAmount(title) : null;
-  return read && !read.loose && !read.perPiece ? gramsOf(read) : undefined;
+  const fromTitle = read && !read.loose && !read.perPiece ? gramsOf(read) : undefined;
+  return fromTitle ?? (field?.perPiece ? LOOSE_GRAMS : undefined);
 }
 
 /**
