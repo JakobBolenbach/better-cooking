@@ -1,0 +1,85 @@
+// The variants of a plan (ADR 0016): the best plan for each number of stores, side by side ("1 Laden: 34,20 €" | "2 Läden: 32,10 €, spart 2,10 €,
+// 3,1 km mehr"). Pure functions, no Obsidian, no network, no clock. The planner (src/shopPlan.ts) makes one plan per store count; this file says which
+// of them are worth showing, what each saves against the 1-store plan and how many km it adds, and which one is shown first or after the user's tap.
+// A variant is shown only when it exists and is better than every variant with fewer stores (fewer missing items, or a lower ranking): a plan with more
+// stores that costs the same or more, with the user's own cost per store and km counted, is no choice. Tested in tests/shopVariants.test.ts.
+
+import { EPS, cents } from "./money";
+import { ROAD_FACTOR } from "./geoRoute";
+import { MAX_STORES } from "./shopPrices";
+import type { ShopPlan } from "./shopPlanTypes";
+
+export interface PlanVariant {
+  /** The number of stores of the plan. */
+  stores: number;
+  plan: ShopPlan;
+  total: number;
+  /** What it saves against the 1-store plan (positive only; only when both miss the same number of items). */
+  saving?: number;
+  /** How many more of the missing items of the 1-store plan it covers. */
+  covers?: number;
+  /** Km of the road (straight times 1.3, one decimal) it adds to the 1-store route; negative: fewer. Only when every visited store of both plans is on the route. */
+  extraKm?: number;
+}
+
+/** Fewer missing items first, then a lower ranking (total plus the missing items' prices); on a tie the other plan stays. */
+export const planBetter = (a: ShopPlan, b: ShopPlan | null): boolean =>
+  !b || a.missing.length < b.missing.length || (a.missing.length === b.missing.length && a.ranking < b.ranking - EPS);
+
+/** The straight km of a plan's route, when every store that is visited is on it (else the distance is not known). */
+function routeKm(p: ShopPlan): number | undefined {
+  if (!p.route) return undefined;
+  const visited = p.stores.filter((s) => !s.nothingToBuy).length;
+  return p.route.order.length === visited ? p.route.km : undefined;
+}
+
+/** The variants worth showing, fewest stores first. `byStoreCount`: index 0 = the best plan with 1 store, 1 = with 2, ... (null: none). */
+export function variantList(byStoreCount: readonly (ShopPlan | null)[]): PlanVariant[] {
+  const kept: PlanVariant[] = [];
+  let top: ShopPlan | null = null;
+  byStoreCount.forEach((p, i) => {
+    if (!p || !planBetter(p, top)) return;
+    top = p;
+    kept.push({ stores: i + 1, plan: p, total: p.total });
+  });
+  const base = kept[0]?.stores === 1 ? kept[0].plan : null;
+  if (!base) return kept;
+  const baseKm = routeKm(base);
+  return kept.map((v, i) => {
+    if (i === 0) return v;
+    const out = { ...v };
+    if (v.plan.missing.length === base.missing.length) {
+      const saving = cents(base.total - v.total);
+      if (saving > EPS) out.saving = saving;
+    } else if (v.plan.missing.length < base.missing.length) out.covers = base.missing.length - v.plan.missing.length;
+    const km = routeKm(v.plan);
+    if (km !== undefined && baseKm !== undefined) {
+      const extra = Math.round((km - baseKm) * ROAD_FACTOR * 10) / 10;
+      if (extra !== 0) out.extraKm = extra;
+    }
+    return out;
+  });
+}
+
+/** The variant to show: the remembered number of stores when that variant exists, else the cheapest (ties: fewer stores). Null without variants. */
+export function pickVariant(variants: readonly PlanVariant[], remembered?: number): PlanVariant | null {
+  const own = remembered === undefined ? undefined : variants.find((v) => v.stores === remembered);
+  if (own) return own;
+  return variants.reduce<PlanVariant | null>((best, v) => (!best || planBetter(v.plan, best.plan) ? v : best), null);
+}
+
+/** What the page shows per variant: the numbers of a variant and whether its plan is the one below. */
+export type VariantView = Omit<PlanVariant, "plan"> & { selected: boolean };
+
+/** The buttons of the page: the variants with the one whose plan is `shown` marked; none when fewer than two are worth showing (there is nothing to choose). */
+export function variantChoices(byStoreCount: readonly (ShopPlan | null)[], shown: ShopPlan | null): VariantView[] {
+  const list = variantList(byStoreCount);
+  if (list.length < 2) return [];
+  return list.map(({ plan, ...v }) => ({ ...v, selected: plan === shown }));
+}
+
+/** The remembered number of stores read from the device's storage (a number or its text); anything else is nothing remembered. */
+export function parseStoreCount(v: unknown): number | undefined {
+  const n = typeof v === "string" && v.trim() !== "" ? Number(v) : v;
+  return typeof n === "number" && Number.isInteger(n) && n >= 1 && n <= MAX_STORES ? n : undefined;
+}

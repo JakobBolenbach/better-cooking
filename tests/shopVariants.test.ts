@@ -1,0 +1,224 @@
+import { describe, expect, it } from "vitest";
+import { planShopping } from "../src/shopPlan";
+import type { PlanRequest, PriceRow, ShopItem, ShopPlan, ShopStore } from "../src/shopPlan";
+import { planInput, runPlan } from "../src/shopPlanItems";
+import { planView } from "../src/shopPlanView";
+import { parseStoreCount, pickVariant, planBetter, variantChoices, variantList } from "../src/shopVariants";
+
+const TODAY = "2026-12-01";
+const home = { lat: 51, lng: 7 };
+const north = (km: number) => ({ lat: 51 + km / 111.195, lng: 7 });
+const store = (id: string, km: number | undefined): ShopStore => ({
+  id,
+  name: id.toUpperCase(),
+  ...(km !== undefined ? { at: north(km), stop: { name: `${id} stop` } } : {}),
+});
+const item = (key: string): ShopItem => ({ key, name: key });
+const price = (itemKey: string, s: string, p: number): PriceRow => ({ item: itemKey, store: s, price: p });
+const req = (extra: Partial<PlanRequest> = {}): PlanRequest => ({ today: TODAY, mode: "atMost", home, ...extra });
+
+// a sells everything at 1.00 (3.00), b is 0.50 cheaper for y, c is 0.30 cheaper for z.
+const items = [item("x"), item("y"), item("z")];
+const prices = [price("x", "a", 1), price("y", "a", 1), price("z", "a", 1), price("y", "b", 0.5), price("z", "c", 0.7)];
+const stores = [store("a", 2), store("b", 6), store("c", 10)];
+
+/** A bare plan for the pure functions. */
+const plan = (total: number, over: Partial<ShopPlan> = {}): ShopPlan => ({
+  stores: [],
+  priceSum: total,
+  travelCost: 0,
+  storeCost: 0,
+  total,
+  ranking: total,
+  missing: [],
+  ...over,
+});
+const withRoute = (total: number, km: number, ids: string[], over: Partial<ShopPlan> = {}): ShopPlan =>
+  plan(total, {
+    route: { order: ids, legs: [], km },
+    stores: ids.map((id) => ({ id, name: id, items: [], sum: 0, nothingToBuy: false })),
+    ...over,
+  });
+
+describe("variantList", () => {
+  it("names the best plan per store count with the saving against the 1-store plan", () => {
+    const v = variantList([plan(34.2), plan(32.1), plan(31.5)]);
+    expect(v.map((x) => [x.stores, x.total, x.saving])).toEqual([
+      [1, 34.2, undefined],
+      [2, 32.1, 2.1],
+      [3, 31.5, 2.7],
+    ]);
+  });
+  it("leaves out counts without a plan and plans that are no better than one with fewer stores", () => {
+    expect(variantList([plan(10), null, plan(9)]).map((x) => x.stores)).toEqual([1, 3]);
+    expect(variantList([plan(10), plan(10), plan(10.5)]).map((x) => x.stores)).toEqual([1]);
+    expect(variantList([plan(10), plan(8), plan(8)]).map((x) => x.stores)).toEqual([1, 2]);
+  });
+  it("gives no saving for a variant that covers more items instead (a different number of missing items)", () => {
+    const gone = { key: "k", index: 0 };
+    const v = variantList([plan(5, { ranking: 7, missing: [gone] }), plan(9, { ranking: 9 })]);
+    expect(v.map((x) => [x.stores, x.saving, x.covers])).toEqual([
+      [1, undefined, undefined],
+      [2, undefined, 1],
+    ]);
+  });
+  it("gives the extra km of the route (road km, straight times 1.3) against the 1-store plan, only when both routes are known", () => {
+    const v = variantList([withRoute(10, 4, ["a"]), withRoute(9, 12, ["a", "b"]), withRoute(8, 4, ["a", "b", "c"])]);
+    expect(v[1].extraKm).toBeCloseTo(8 * 1.3, 5);
+    expect(v[2].extraKm).toBeUndefined();
+  });
+  it("leaves the km out when a visited store is not on the route or there is no route", () => {
+    const off = withRoute(9, 12, ["a"], {
+      stores: [
+        { id: "a", name: "a", items: [], sum: 0, nothingToBuy: false },
+        { id: "b", name: "b", items: [], sum: 0, nothingToBuy: false },
+      ],
+    });
+    expect(variantList([withRoute(10, 4, ["a"]), off])[1].extraKm).toBeUndefined();
+    expect(variantList([plan(10), plan(9)])[1].extraKm).toBeUndefined();
+    expect(variantList([withRoute(10, 4, ["a"]), plan(9)])[1].extraKm).toBeUndefined();
+  });
+  it("gives no saving or km when there is no 1-store plan to compare with", () => {
+    const v = variantList([null, withRoute(9, 12, ["a", "b"]), withRoute(8, 14, ["a", "b", "c"])]);
+    expect(v.map((x) => [x.stores, x.saving, x.extraKm])).toEqual([
+      [2, undefined, undefined],
+      [3, undefined, undefined],
+    ]);
+  });
+  it("leaves out a km difference that rounds to nothing", () => {
+    const v = variantList([withRoute(10, 4, ["a"]), withRoute(9, 4.01, ["a", "b"])]);
+    expect(v[1].extraKm).toBeUndefined();
+  });
+});
+
+describe("planBetter", () => {
+  it("fewer missing items first, then a lower ranking, a tie stays with the other", () => {
+    const gone = { key: "k", index: 0 };
+    expect(planBetter(plan(9, { missing: [] }), plan(5, { missing: [gone] }))).toBe(true);
+    expect(planBetter(plan(9), plan(9.2))).toBe(true);
+    expect(planBetter(plan(9), plan(9))).toBe(false);
+    expect(planBetter(plan(9), null)).toBe(true);
+  });
+});
+
+describe("pickVariant", () => {
+  const v = variantList([plan(34.2), plan(32.1), plan(31.5)]);
+  it("first selection: the cheapest total", () => {
+    expect(pickVariant(v)?.stores).toBe(3);
+  });
+  it("ties go to fewer stores", () => {
+    expect(pickVariant(variantList([plan(10), plan(9), plan(9)]))?.stores).toBe(2);
+  });
+  it("uses the remembered number when that variant exists", () => {
+    expect(pickVariant(v, 1)?.stores).toBe(1);
+    expect(pickVariant(v, 2)?.stores).toBe(2);
+  });
+  it("falls back to the cheapest when the remembered number is not offered", () => {
+    expect(pickVariant(v, 4)?.stores).toBe(3);
+    expect(pickVariant(variantList([plan(10), null, plan(9)]), 2)?.stores).toBe(3);
+    expect(pickVariant(v, 0)?.stores).toBe(3);
+  });
+  it("is null without variants", () => {
+    expect(pickVariant([])).toBeNull();
+  });
+});
+
+describe("the planner with a chosen number of stores", () => {
+  const settings = { maxStores: 3 };
+  it("has the variants per store count and picks the cheapest first", () => {
+    const r = planShopping(items, stores, prices, req({ settings }));
+    expect(r.byStoreCount.map((p) => p?.stores.length)).toEqual([1, 2, 3]);
+    expect(variantList(r.byStoreCount).map((x) => x.stores)).toEqual([1, 2, 3]);
+    expect(r.best?.stores).toHaveLength(3);
+  });
+  it("shows the plan of the chosen number and follows it in route, hints and totals", () => {
+    const r = planShopping(items, stores, prices, req({ settings, storeCount: 2 }));
+    expect(r.best).toBe(r.byStoreCount[1]);
+    expect(r.best?.stores).toHaveLength(2);
+    expect(r.best?.route?.order).toHaveLength(2);
+    const one = planShopping(items, stores, prices, req({ settings, storeCount: 1 }));
+    expect(one.best?.stores.map((s) => s.id)).toEqual(["a"]);
+    expect(one.best?.total).toBe(3);
+    expect(one.extraStoreSaving).toBeNull();
+  });
+  it("ignores a number that is not offered", () => {
+    const auto = planShopping(items, stores, prices, req({ settings }));
+    const r = planShopping(items, stores, prices, req({ settings, storeCount: 9 }));
+    expect(r.best).toEqual(auto.best);
+  });
+  it("counts a cost per store the user set: the variant with more stores that no longer saves is not offered", () => {
+    const r = planShopping(items, stores, prices, req({ settings: { ...settings, perStoreCost: 5 } }));
+    expect(variantList(r.byStoreCount).map((x) => x.stores)).toEqual([1]);
+    expect(r.best?.stores).toHaveLength(1);
+  });
+  it("counts a cost per km the user set in the totals of the variants", () => {
+    const free = planShopping(items, stores, prices, req({ settings }));
+    const dear = planShopping(items, stores, prices, req({ settings: { ...settings, perKm: 0.2 } }));
+    expect(dear.byStoreCount[1]!.total).toBeGreaterThan(free.byStoreCount[1]!.total);
+    expect(dear.byStoreCount[1]!.travelCost).toBeGreaterThan(0);
+  });
+});
+
+describe("variantChoices", () => {
+  it("marks the shown plan and gives nothing when there is only one variant", () => {
+    const list = [plan(34.2), plan(32.1)];
+    expect(variantChoices(list, list[1]).map((v) => [v.stores, v.selected])).toEqual([
+      [1, false],
+      [2, true],
+    ]);
+    expect(variantChoices([plan(10), plan(11)], null)).toEqual([]);
+    expect(variantChoices([null, null], null)).toEqual([]);
+  });
+});
+
+describe("the variants in the view of the plan", () => {
+  const input = planInput(
+    "- [ ] Milch\n- [ ] Brot\n- [ ] Mehl\n",
+    [
+      "## A\n- Distance: 2 km\n",
+      "## B\n- Distance: 3 km\n",
+      "## Prices\n",
+      "| Store | Item | Brand | Price | Amount | From | Until | Seen | Source |",
+      "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+      "| A | Milch |  | 1 |  |  |  | 2026-11-20 | manual |",
+      "| A | Brot |  | 1 |  |  |  | 2026-11-20 | manual |",
+      "| A | Mehl |  | 1 |  |  |  | 2026-11-20 | manual |",
+      "| B | Brot |  | 0.5 |  |  |  | 2026-11-20 | manual |",
+    ].join("\n"),
+  );
+  const view = (storeCount?: number) => {
+    const r = {
+      today: TODAY,
+      mode: "atMost" as const,
+      settings: { maxStores: 3 },
+      ...(storeCount ? { storeCount } : {}),
+    };
+    return planView(runPlan(input, r), input, r)!;
+  };
+  it("has two variants, the cheaper one shown first and marked", () => {
+    const v = view();
+    expect(v.variants.map((x) => [x.stores, x.total, x.saving, x.selected])).toEqual([
+      [1, 3, undefined, false],
+      [2, 2.5, 0.5, true],
+    ]);
+    expect(v.stores).toHaveLength(2);
+  });
+  it("follows the chosen number: the plan below is the 1-store plan, its totals and stores", () => {
+    const v = view(1);
+    expect(v.variants.map((x) => x.selected)).toEqual([true, false]);
+    expect(v.stores.map((s) => s.name)).toEqual(["A"]);
+    expect(v.total).toBe(3);
+  });
+});
+
+describe("parseStoreCount", () => {
+  it("reads a stored number of stores, as a number or as text, within 1 to the most the setting allows", () => {
+    expect(parseStoreCount(2)).toBe(2);
+    expect(parseStoreCount("3")).toBe(3);
+    expect(parseStoreCount(4)).toBe(4);
+  });
+  it("reads anything else as nothing remembered", () => {
+    for (const v of [0, 5, 1.5, "", " ", "x", "2.5", null, undefined, {}, [2], NaN, -1])
+      expect(parseStoreCount(v)).toBeUndefined();
+  });
+});

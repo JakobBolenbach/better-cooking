@@ -16,6 +16,7 @@
 // Tested in tests/shopPlan.test.ts.
 
 import { EPS, cents } from "./money";
+import { pickVariant, planBetter, variantList } from "./shopVariants";
 import {
   DEFAULT_SHOP_SETTINGS,
   MAX_CANDIDATES,
@@ -47,11 +48,7 @@ function* combinations(n: number, k: number, from = 0, acc: number[] = []): Gene
 }
 
 /** Fewer missing items first, then a lower ranking (total + missing prices); on a tie the earlier plan stays (fewer stores, then store order). */
-const better = (a: Built, b: Built | null): boolean =>
-  !b ||
-  a.plan.missing.length < b.plan.missing.length ||
-  (a.plan.missing.length === b.plan.missing.length && a.plan.ranking < b.plan.ranking - EPS);
-const pickBest = (list: (Built | null)[]) => list.reduce<Built | null>((b, p) => (p && better(p, b) ? p : b), null);
+const better = (a: Built, b: Built | null): boolean => planBetter(a.plan, b?.plan ?? null);
 
 /** The candidates of mode "atMost": stores that sell something, at most MAX_CANDIDATES ("yes" stores first, then most priced items, ties: the earlier). */
 function atMostCandidates(all: ShopStore[], counts: number[], sums: number[]) {
@@ -181,7 +178,7 @@ export function planShopping(
     );
     return finish({ ...base, best: built?.plan ?? null, hints: built ? hintsFor(ctx, built) : [] }, stores);
   }
-  const { best, ...found } = searchSets(ctx);
+  const { best, ...found } = searchSets(ctx, req.storeCount);
   return finish({ ...base, ...found, best: best?.plan ?? null, hints: best ? hintsFor(ctx, best) : [] }, stores);
 }
 
@@ -193,11 +190,14 @@ function finish(r: ShopResult, stores: ShopStore[]): ShopResult {
 }
 
 /**
- * Mode "atMost": the best plan per store count up to N, the best overall, and the best plan with exactly N + 1 stores by the same
- * ranking. The saving is only given when that plan misses as many items as the best one; otherwise it covers more (coversMissing).
+ * Mode "atMost": the best plan per store count up to N, the plan to show, and the best plan with exactly N + 1 stores by the same
+ * ranking. The plan to show is the variant of the requested store count when it is offered (src/shopVariants.ts), else the best overall.
+ * The saving is only given when that plan misses as many items as the best one; otherwise it covers more (coversMissing). Both belong to
+ * the best overall: for another variant that the user picked they are empty.
  */
 function searchSets(
   ctx: Context,
+  storeCount?: number,
 ): Pick<ShopResult, "byStoreCount" | "extraStoreSaving" | "coversMissing"> & { best: Built | null } {
   const n = Math.min(ctx.s.maxStores, ctx.stores.length);
   const kMax = Math.min(n + 1, ctx.stores.length);
@@ -207,11 +207,16 @@ function searchSets(
       const built = buildPlan(ctx, subset, false);
       if (built && better(built, byCount[k - 1])) byCount[k - 1] = built;
     }
-  const best = pickBest(byCount.slice(0, n));
-  const plus = kMax > n ? byCount[n] : null;
+  const shown = byCount.slice(0, n);
+  const byStoreCount = shown.map((b) => b?.plan ?? null);
+  const variants = variantList(byStoreCount);
+  const auto = pickVariant(variants);
+  const picked = pickVariant(variants, storeCount);
+  const best = picked ? shown[picked.stores - 1] : null;
+  const plus = kMax > n && picked === auto ? byCount[n] : null;
   const result = {
     best,
-    byStoreCount: byCount.slice(0, n).map((b) => b?.plan ?? null),
+    byStoreCount,
     extraStoreSaving: null,
     coversMissing: 0,
   };

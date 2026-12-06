@@ -71,8 +71,23 @@ async function openVideoHelp({ page, shot, view }) {
   await shot("video-help-bottom");
 }
 
+/** The variants above the plan (ADR 0016), when the example list has more than one: a shot, a tap on the first one, a shot (the number is kept in this vault's local storage only). */
+async function shootVariants({ page, shot, view }) {
+  const buttons = page.locator(`${view} .rz-sp-variante`);
+  if ((await buttons.count()) < 2) return;
+  await buttons.first().scrollIntoViewIfNeeded();
+  await page.waitForTimeout(300);
+  await shot("shopping-plan-variants");
+  await buttons.first().click();
+  await page.waitForTimeout(400);
+  if ((await buttons.first().getAttribute("aria-pressed")) !== "true")
+    throw new Error("the tapped variant is not pressed");
+  await shot("shopping-plan-variants-tapped");
+}
+
 /** The mix of two pack sizes ("1 x 500 g + 1 x 250 g") of the example list: its parts with their prices, in the real Obsidian. */
 async function shootMix({ page, shot, view }) {
+  await shootVariants({ page, shot, view });
   const parts = page.locator(`${view} .rz-sp-teile`).first();
   await parts.waitFor({ timeout: 5000 });
   await parts.scrollIntoViewIfNeeded();

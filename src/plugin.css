@@ -438,7 +438,8 @@ settings:
     .rz-menue-punkt,
     .rz-kk-knopf,
     .rz-kk-voll-knopf,
-    .rz-near-chip
+    .rz-near-chip,
+    .rz-sp-variante
   ) {
   padding: var(--rz-pad);
 }
@@ -4318,6 +4319,49 @@ settings:
   padding: 0;
   border: 0;
   min-width: 0;
+}
+/* The plans for 1, 2, ... stores side by side (ADR 0016): a column on a phone, a row from 600 px. */
+.rz-sp-varianten {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 18px;
+}
+.rz-root .rz-sp-variante {
+  --rz-pad: 10px 14px;
+  --rz-bg: var(--k-flaeche);
+  background: var(--rz-bg);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 44px;
+  border: 1px solid var(--k-linie-stark);
+  border-radius: 12px;
+  text-align: left;
+  color: var(--k-tinte);
+  font-size: 14px;
+}
+.rz-root .rz-sp-variante.an {
+  --rz-bg: var(--k-kraut-zart);
+  border-color: var(--k-kraut);
+}
+.rz-sp-variante-kopf {
+  font-weight: 600;
+}
+.rz-sp-variante-rest {
+  color: var(--k-leise);
+  font-size: 13px;
+}
+@media (min-width: 600px) {
+  .rz-sp-varianten {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+  .rz-root .rz-sp-variante {
+    flex: 1 1 0;
+    min-width: 170px;
+  }
 }
 .rz-sp-wahl {
   min-height: 44px;

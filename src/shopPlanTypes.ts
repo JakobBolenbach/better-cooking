@@ -49,6 +49,8 @@ export interface PlanRequest {
   estimate?: (index: number) => number | undefined;
   /** The place (2 decimals): with it the travel of a set is its tour (src/shopTour.ts); without it the stores' one-way `km` count as before. */
   home?: LatLng;
+  /** Mode "atMost": the number of stores of the variant to show as the plan (src/shopVariants.ts); one that is not offered is ignored and the cheapest is shown. */
+  storeCount?: number;
 }
 
 export interface PlanLine {

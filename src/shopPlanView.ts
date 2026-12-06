@@ -6,6 +6,7 @@ import type { PlanInput } from "./shopPlanItems";
 import { choiceId } from "./productChoices";
 import { parseAmount } from "./shopAmount";
 import type { PlanLine, PlanPart, PlanStore, ShopResult } from "./shopPlan";
+import { variantChoices, type VariantView } from "./shopVariants";
 import { priceUsable, resolveSettings, type ShopSettings } from "./shopPrices";
 import { referencePrices, referenceSum, type ReferenceView } from "./shopPlanReference";
 export { lacking, nothingPriced, onlyReference, planEmpty, type PlanEmpty } from "./shopPlanEmpty";
@@ -120,6 +121,8 @@ export interface PlanView {
   /** What was searched per chain and the hint for reference prices, once above "Not in this plan"; only when an item has no price anywhere. */
   sources?: SourcesView;
   hints: HintView[];
+  /** The plans for 1, 2, ... stores side by side (mode atMost, at least two that are worth showing, else empty); the shown one is marked. */
+  variants: VariantView[];
   /** What one more store saves (atMost), or null. */
   extraStoreSaving: number | null;
   coversMissing: number;
@@ -306,6 +309,7 @@ export function planView(result: ShopResult, input: PlanInput, req: ViewRequest)
     noDistance: result.noDistance,
     withDistance: result.withDistance,
     hints: result.hints.map((h) => hintView(h, input, prices)),
+    variants: variantChoices(result.byStoreCount, plan),
     extraStoreSaving: result.extraStoreSaving,
     coversMissing: result.coversMissing,
     leftOut: result.leftOut,
