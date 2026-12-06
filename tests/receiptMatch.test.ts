@@ -27,9 +27,9 @@ describe("what the review proposes for a line", () => {
     expect(propose(memory, "rewe", line({ name: " haferdrink " })).packHint).toBe("1 l");
   });
 
-  it("proposes the key of the name without an earlier choice, and nothing for a deposit or a row without a price", () => {
+  it("proposes nothing without an earlier choice (no guessed key), and nothing for a deposit or a row without a price", () => {
     const empty = buildMemory([]);
-    expect(propose(empty, "REWE", line({ name: "Mehl" })).item).not.toBe("");
+    expect(propose(empty, "REWE", line({ name: "BANANEN" }))).toEqual({ item: "", packHint: "" });
     expect(propose(empty, "REWE", line({ name: "PFAND", totalCents: undefined, depositCents: 25 }))).toEqual({
       item: "",
       packHint: "",

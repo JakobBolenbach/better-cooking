@@ -1,8 +1,8 @@
 // What the review proposes for a line (ADR 0014 "Receipt notes", matching): the earlier choice of the user for the same printed name at the same chain,
-// read back from the receipt notes, comes first; else the list item key of the printed name (`ingredientKey`). A pack size from an earlier receipt is only a
+// read back from the receipt notes. The ADR then names `ingredientKey` of the printed name, but it cuts abbreviated names to stems ("BANANEN" gives "bana"),
+// so no key is guessed: the item stays empty until the user fills it in (a deviation, reported in the pull request). A pack size from an earlier receipt is only a
 // suggestion the review shows marked; it is never filled in silently. Nothing is stored apart from the notes. Pure, tested in tests/receiptMatch.test.ts.
 import { nameKey } from "./folder";
-import { ingredientKey } from "./ingredientKey";
 import type { ReceiptLine } from "./receipts/types";
 
 /** What an earlier receipt of a chain said about a printed name. */
@@ -44,12 +44,9 @@ export function buildMemory(notes: readonly NoteChoices[]): Memory {
 /** A line the review proposes something for: it has a price and is no deposit. */
 const proposable = (l: ReceiptLine): boolean => l.totalCents !== undefined && l.depositCents === undefined && !!l.name;
 
-/** The item key for a printed name when the memory has none: empty for a name without letters. */
-export const guessItem = (name: string): string => ingredientKey(name.toLowerCase());
-
-/** The proposal for one line: the remembered item, else the key of the name; the remembered pack as a suggestion only. */
+/** The proposal for one line: the remembered item (else none); the remembered pack as a suggestion only. */
 export function propose(memory: Memory, chain: string, line: ReceiptLine): { item: string; packHint: string } {
   if (!proposable(line)) return { item: "", packHint: "" };
   const known = memory.get(keyOf(chain, line.name));
-  return { item: known?.item || guessItem(line.name), packHint: known?.pack ?? "" };
+  return { item: known?.item ?? "", packHint: known?.pack ?? "" };
 }

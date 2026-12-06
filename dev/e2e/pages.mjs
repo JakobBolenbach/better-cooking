@@ -245,6 +245,43 @@ async function shootRecipeNameStates({ page, shot, view }) {
   await page.locator(`${view} .rz-ek-frage-knoepfe button`).last().click();
 }
 
+/** An invented REWE bon (nothing real): pasted into the page "Receipts", read, checked in the review and saved; the note must exist in the vault with the marker. */
+const BON = [
+  "REWE Markt GmbH",
+  "Beispielweg 1",
+  "EUR",
+  "KIWI GOLD                     3,16 B",
+  "  4 Stk x                     0,79",
+  "BROT DUNKEL                   2,49 B",
+  "SUMME            EUR          5,65",
+  "Geg. BAR         EUR          5,65",
+  "Datum:   04.12.2026",
+  "Uhrzeit: 12:34:56 Uhr",
+].join("\n");
+
+async function readReceiptText({ page, shot, view }) {
+  await page.locator(`${view} textarea`).fill(BON);
+  await page
+    .locator(`${view} .rz-bon-seite .rz-knopf`)
+    .filter({ hasText: /^(Read text|Text lesen)$/ })
+    .click();
+  await page.locator(`${view} .rz-bon-zeile`).first().waitFor({ timeout: 10000 });
+  await shot("receipts-review");
+  await page.locator(`${view} .rz-bon-fuss .rz-knopf-haupt`).click();
+  await page.locator(`${view} .rz-hinweis-ok`).waitFor({ timeout: 10000 });
+  const files = await page.evaluate(() => app.vault.getMarkdownFiles().map((f) => f.path));
+  const note = files.find((f) => /\/2026\/2026-12-04 REWE [0-9a-f]{6}\.md$/.test(f));
+  if (!note)
+    throw new Error(
+      `receipt note missing in the vault: ${files.filter((f) => /Receipts|Kassenbons/.test(f)).join(", ")}`,
+    );
+  const head = await page.evaluate((path) => app.vault.cachedRead(app.vault.getFileByPath(path)), note);
+  if (!head.startsWith("---\nbetter-cooking: receipt\n"))
+    throw new Error(`the marker is not the first key: ${head.slice(0, 80)}`);
+  console.log("receipt note:", note);
+  await shot("receipts-saved");
+}
+
 export function pagesFor(lang) {
   const r = recipesFor(lang);
   return [
@@ -253,6 +290,7 @@ export function pagesFor(lang) {
     { name: "recipe-groups", start: { recipe: r.groups }, after: scrollToIngredients },
     { name: "shopping", start: { page: "shopping" }, after: shootRecipeNameStates },
     { name: "cards", start: { page: "cards" }, after: readQrPicture },
+    { name: "receipts", start: { page: "receipts" }, after: readReceiptText },
     { name: "plan", start: { page: "plan" } },
     { name: "what-to-cook", start: { page: "cook" } },
     { name: "stores", start: { page: "stores" }, after: scrollToEdeka },

@@ -22,7 +22,8 @@ import {
   yearOf,
 } from "./receiptNote";
 import { attachmentsFolder, placeSet, writeFolder } from "./receiptPlaces";
-import { readReceiptPdf, readReceiptText, type ImportFailure, type ImportResult } from "./receipts/readReceipt";
+import { readReceiptPdf } from "./receipts/readPdf";
+import { readReceiptText, type ImportFailure, type ImportResult } from "./receipts/readReceipt";
 import { RECEIPT_MAX_BYTES } from "./receipts/textLines";
 import type { Receipt, ReceiptSource } from "./receipts/types";
 import { createNote, ensureFolder, findFile, findFolder, pathTaken } from "./vaultNames";

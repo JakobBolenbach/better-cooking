@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PdfReader, TextItem } from "../../src/chains/types";
-import { readReceiptPdf, readReceiptText } from "../../src/receipts/readReceipt";
+import { readReceiptPdf } from "../../src/receipts/readPdf";
+import { readReceiptText } from "../../src/receipts/readReceipt";
 import { RECEIPT_MAX_BYTES, RECEIPT_MAX_ITEMS, RECEIPT_MAX_PAGES } from "../../src/receipts/textLines";
 import { OTHER_BON, REWE_BON } from "./fixtures";
 
