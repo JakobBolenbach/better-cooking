@@ -260,7 +260,58 @@ const BON = [
   "Uhrzeit: 12:34:56 Uhr",
 ].join("\n");
 
-async function readReceiptText({ page, shot, view }) {
+/** The path and text of the Stores note of the throwaway vault. */
+const storesNote = (page) =>
+  page.evaluate(async () => {
+    const f = app.vault.getMarkdownFiles().find((x) => /(^|\/)(Stores|Läden)\.md$/.test(x.path));
+    return { path: f.path, text: await app.vault.cachedRead(f) };
+  });
+
+/** A stop of REWE in use, so that the price book box of the review is on (ADR 0014, part 6); the rest of the note stays. */
+async function addReweStop(page) {
+  await page.evaluate(async () => {
+    const f = app.vault.getMarkdownFiles().find((x) => /(^|\/)(Stores|Läden)\.md$/.test(x.path));
+    await app.vault.process(f, (t) =>
+      t.replace(/^(\| Aldi Nord \|.*)$/m, "$1\n| REWE | REWE Teststadt |  |  |  | yes |"),
+    );
+  });
+}
+
+/** The price book feed: the Kiwi line gets an item and a pack and is confirmed as regular price; after Save the Stores note has its row with the link and every other line is as it was. */
+async function feedPriceBook({ page, shot, view }, before) {
+  const line = page.locator(`${view} .rz-bon-zeile`).first();
+  const box = page.locator(`${view} .rz-haken-zeile input`).first();
+  await page.locator(`${view} .rz-haken-zeile input:not([disabled])`).first().waitFor({ timeout: 5000 });
+  if (!(await box.isChecked())) throw new Error("the price book box is not on although a stop of REWE is in use");
+  await line.locator('input[type="text"]').nth(4).fill("Kiwi");
+  await line.locator('input[type="text"]').nth(5).fill("1");
+  await line.locator(".rz-bon-haken").check();
+  await page
+    .locator(`${view} .rz-bon-seite .rz-knopf`)
+    .filter({ hasText: /^(Confirm marked lines as regular price|Markierte als Normalpreis bestätigen)$/ })
+    .click();
+  await page.locator(`${view} .rz-bon-preisbuch`).waitFor({ timeout: 5000 });
+  await shot("receipts-price-book");
+  await page.locator(`${view} .rz-bon-fuss .rz-knopf-haupt`).click();
+  await page.locator(`${view} .rz-hinweis-ok`).waitFor({ timeout: 10000 });
+  await shot("receipts-fed");
+  const after = await storesNote(page);
+  const added = after.text.split("\n").filter((l) => l.includes("REWE Teststadt") && l.includes("Kiwi"));
+  // The run saves the same bon once per round (light, dark, phone); an identical receipt of the same day adds its own row (ADR 0014: the lowest price counts).
+  const link = /(receipt|Kassenbon) \[\[2026-12-04 REWE [0-9a-f]{6,8}( \d+)?\]\]/;
+  if (!added.length || !added.every((l) => link.test(l)))
+    throw new Error(`the price book row of the receipt is missing or wrong: ${added.join(" / ")}`);
+  const rest = (t) => t.split("\n").filter((l) => !(l.includes("REWE Teststadt") && l.includes("Kiwi")));
+  const old = rest(before.text);
+  if (rest(after.text).join("\n") !== old.join("\n"))
+    throw new Error("the feed changed a line of the Stores note that is not its own");
+  console.log("price book row:", added[added.length - 1]);
+}
+
+async function readReceiptText(ctx) {
+  const { page, shot, view } = ctx;
+  await addReweStop(page);
+  const before = await storesNote(page);
   await page.locator(`${view} textarea`).fill(BON);
   await page
     .locator(`${view} .rz-bon-seite .rz-knopf`)
@@ -268,8 +319,7 @@ async function readReceiptText({ page, shot, view }) {
     .click();
   await page.locator(`${view} .rz-bon-zeile`).first().waitFor({ timeout: 10000 });
   await shot("receipts-review");
-  await page.locator(`${view} .rz-bon-fuss .rz-knopf-haupt`).click();
-  await page.locator(`${view} .rz-hinweis-ok`).waitFor({ timeout: 10000 });
+  await feedPriceBook(ctx, before);
   const files = await page.evaluate(() => app.vault.getMarkdownFiles().map((f) => f.path));
   const note = files.find((f) => /\/2026\/2026-12-04 REWE [0-9a-f]{6}\.md$/.test(f));
   if (!note)

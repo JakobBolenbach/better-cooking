@@ -1,6 +1,7 @@
 // Preview of the page "Receipts" (ADR 0014): ?bons=1 opens the import, ?bons=pruefen the review of an invented REWE bon (with a pack size suggested for the
 // oat drink), ?bons=abweichung the review of a bon with a line missing and a duplicate, ?bons=original a file with the box "Keep the original", ?bons=penny
-// the Penny bon. The reader is the real one (src/receipts/); nothing is written, "Save" answers with an example path.
+// the Penny bon (no stop of its chain is in use, so the price book box is off with the reason), ?bons=preisbuch the review of a REWE bon with lines confirmed
+// as regular price (the box is on and counts them). The reader is the real one (src/receipts/); nothing is written, "Save" answers with an example path.
 import { buildMemory, propose } from "../src/receiptMatch";
 import type { ReceiptDraft } from "../src/receiptsService";
 import { readReceiptText } from "../src/receipts/readReceipt";
@@ -16,12 +17,27 @@ const memory = buildMemory([
   },
 ]);
 
-function draftOf(text: string, original: boolean): ReceiptDraft {
+/** The lines of REWE_BON the review of the preview shows as confirmed regular prices with a pack size (what the user does in the review by hand). */
+const confirmed = (r: ReceiptDraft["receipt"]): ReceiptDraft["receipt"] => ({
+  ...r,
+  lines: r.lines.map((l) =>
+    l.name === "KIWI GOLD"
+      ? { ...l, item: "Kiwi", pack: "1", kind: "regular" as const }
+      : l.name === "BANANEN"
+        ? { ...l, item: "Banane", kind: "regular" as const }
+        : l,
+  ),
+});
+
+function draftOf(text: string, original: boolean, confirm = false): ReceiptDraft {
   const r = readReceiptText(text);
   if (!r.ok) throw new Error(r.reason);
   const proposed = r.receipt.lines.map((l) => propose(memory, r.receipt.chain, l));
   return {
-    receipt: { ...r.receipt, lines: r.receipt.lines.map((l, i) => ({ ...l, item: proposed[i].item })) },
+    receipt: (confirm ? confirmed : (x: ReceiptDraft["receipt"]) => x)({
+      ...r.receipt,
+      lines: r.receipt.lines.map((l, i) => ({ ...l, item: proposed[i].item })),
+    }),
     source: original ? "pdf" : "text",
     packHints: proposed.map((x) => x.packHint),
     ...(original ? { original: { name: "bon.pdf", data: new ArrayBuffer(4) } } : {}),
@@ -34,6 +50,7 @@ export function previewReceiptStart(mode: string | null): ReceiptDraft | undefin
   if (mode === "abweichung") return draftOf(REWE_BON_MISSING_LINE, false);
   if (mode === "original") return draftOf(REWE_BON, true);
   if (mode === "penny") return draftOf(PENNY_BON, false);
+  if (mode === "preisbuch") return draftOf(REWE_BON, false, true);
   return undefined;
 }
 
@@ -48,8 +65,10 @@ export function previewReceipts(o: { mode: string | null }): ReceiptsApi {
     },
     duplicate: async () =>
       o.mode === "abweichung" ? "Better Cooking/Private/Receipts/2026/2026-12-04 REWE a1b2c3.md" : undefined,
-    save: async () => ({
+    priceBookStop: async (chain) => (/penny/i.test(chain) ? undefined : "REWE Südstadt"),
+    save: async (_draft, _receipt, _keep, feed) => ({
       ok: true,
+      ...(feed ? { fed: { added: 2, updated: 0, removed: 0, skipped: 0 } } : {}),
       path: "Better Cooking/Private/Receipts/2026/2026-12-04 REWE a1b2c3.md",
       folder: "Better Cooking/Private/Receipts",
     }),

@@ -2,14 +2,17 @@
 // Reading makes no request and writes nothing; `start` lets the browser preview open on a review. The notes are the storage. Part of the UI from src/ui/App.tsx (Preact), without Obsidian.
 import { useRef, useState } from "preact/hooks";
 import { tr } from "../i18n";
-import type { ReadOutcome, ReceiptDraft } from "../receiptsService";
+import type { FeedOutcome, ReadOutcome, ReceiptDraft } from "../receiptsService";
 import { Icon } from "./icons";
 import { PageTitle } from "./pageTitle";
+import { fedMessage } from "./receiptFeedBox";
 import { ReceiptReview } from "./receiptReview";
 import type { ReceiptsApi } from "./receiptsUi";
 
 type Step =
-  { kind: "import" } | { kind: "review"; draft: ReceiptDraft } | { kind: "saved"; path: string; folder: string };
+  | { kind: "import" }
+  | { kind: "review"; draft: ReceiptDraft }
+  | { kind: "saved"; path: string; folder: string; fed?: FeedOutcome };
 
 function ImportStep(p: { api: ReceiptsApi; onDraft: (d: ReceiptDraft) => void }) {
   const [busy, setBusy] = useState(false);
@@ -114,7 +117,7 @@ export function ReceiptsPage(p: {
         <ReceiptReview
           draft={step.draft}
           api={p.api}
-          onSaved={(r) => setStep({ kind: "saved", path: r.path, folder: r.folder })}
+          onSaved={(r) => setStep({ kind: "saved", path: r.path, folder: r.folder, fed: r.fed })}
           onCancel={() => setStep({ kind: "import" })}
         />
       )}
@@ -124,6 +127,11 @@ export function ReceiptsPage(p: {
             <Icon n="haken" large={16} />
             {tr("receiptsSaved", { path: step.path })}
           </p>
+          {step.fed && (
+            <p class="rz-leise" role="status">
+              {fedMessage(step.fed)}
+            </p>
+          )}
           <div class="rz-bon-wahl">
             <button type="button" class="rz-knopf" onClick={() => p.api.openNote(step.path)}>
               {tr("receiptsOpenNote")}

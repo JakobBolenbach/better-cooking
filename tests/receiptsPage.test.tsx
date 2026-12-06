@@ -38,6 +38,7 @@ function api(over: Partial<ReceiptsApi> & { hints?: string[]; original?: boolean
     readPdf: vi.fn(() => read(REWE_BON)),
     readText: vi.fn(read),
     duplicate: vi.fn(async () => undefined),
+    priceBookStop: vi.fn(async () => undefined),
     openNote: vi.fn(),
     ...over,
     save,
@@ -65,6 +66,10 @@ const cell = (label: string, i = 0) =>
   [...g.root.querySelectorAll<HTMLLabelElement>("label.rz-bon-zelle")]
     .filter((l) => l.querySelector(".rz-feld-name")?.textContent === label)
     .map((l) => l.querySelector("input,select")!)[i] as HTMLInputElement;
+const keepBox = () =>
+  [...g.root.querySelectorAll<HTMLLabelElement>(".rz-haken-zeile")]
+    .find((l) => l.textContent?.includes("original"))
+    ?.querySelector("input") as HTMLInputElement;
 const toReview = async (a: ReceiptsApi) => {
   await mount(a);
   await type(g.root.querySelector("textarea")!, REWE_BON);
@@ -209,7 +214,7 @@ describe("review", () => {
 
   it("offers to keep the original only for a file, off unless the setting presets it", async () => {
     await toReview(api({ original: true }));
-    const box = g.root.querySelector<HTMLInputElement>(".rz-haken-zeile input")!;
+    const box = keepBox();
     expect(box.disabled).toBe(false);
     expect(box.checked).toBe(false);
     expect(g.root.textContent).toContain("card numbers and TSE data included");
@@ -218,7 +223,7 @@ describe("review", () => {
   it("presets the box from the setting, and the user can still switch it off for this receipt", async () => {
     const a = api({ original: true, keepOriginalPreset: true });
     await toReview(a);
-    const box = g.root.querySelector<HTMLInputElement>(".rz-haken-zeile input")!;
+    const box = keepBox();
     expect(box.checked).toBe(true);
     await tap(box);
     await tap(byLabel("Save"));
@@ -227,7 +232,7 @@ describe("review", () => {
 
   it("has no original for pasted text", async () => {
     await toReview(api({ keepOriginalPreset: true }));
-    const box = g.root.querySelector<HTMLInputElement>(".rz-haken-zeile input")!;
+    const box = keepBox();
     expect(box.disabled).toBe(true);
     expect(box.checked).toBe(false);
     expect(g.root.textContent).toContain("Pasted text has no original");
