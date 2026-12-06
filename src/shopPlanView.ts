@@ -51,6 +51,8 @@ export interface LineView {
   pieceGrams?: number;
   /** Grams of one bunch behind a weight priced in bunches. */
   bunchGrams?: number;
+  /** The bunches the weight on the list makes (`need` is the weight, never this count). */
+  bunches?: number;
   /** The weight on the list that `estimatedAll` pieces were made from ("150 g"): `need` is this weight, never the piece count. */
   needWeight?: string;
   /** The price is the one of a general item in the price book ("Mehl" for "Weizenmehl"). */
@@ -210,6 +212,8 @@ function estimateOf(l: PlanLine, amount: string): Partial<LineView> {
     };
   }
   if (l.estimated === undefined) return {};
+  // A weight priced in bunches: the weight on the list is exact, only the bunches are an estimate.
+  if (l.bunchGrams !== undefined) return { bunches: Math.max(1, Math.ceil(l.estimated / l.bunchGrams - 1e-9)) };
   if (l.estimatedPieces) return { estimatedPieces: l.estimatedPieces };
   const text = amountOf({ amount: l.estimated, unit: l.estimatedUnit ?? "g" }, true);
   return text === amount ? { estimatedNeed: text } : { estimated: text };

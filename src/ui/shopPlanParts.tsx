@@ -47,9 +47,11 @@ export function lineFacts(l: LineView): string {
   return [
     l.need && l.estimatedAll && l.pieceGrams
       ? tr("shopPlanNeedPieces", { amount: l.need, n: l.estimatedAll, g: l.pieceGrams })
-      : l.need
-        ? tr("shopPlanNeed", { amount: l.need })
-        : "",
+      : l.need && l.bunches && l.bunchGrams
+        ? tr("shopPlanNeedBunches", { amount: l.need, n: l.bunches, g: l.bunchGrams })
+        : l.need
+          ? tr("shopPlanNeed", { amount: l.need })
+          : "",
     l.estimatedNeed ? tr("shopPlanNeedEstimated", { amount: l.estimatedNeed }) : "",
     l.estimated ? tr("shopPlanEstimated", { amount: l.estimated }) : "",
     l.estimatedAll && !(l.need && l.pieceGrams)
@@ -58,7 +60,7 @@ export function lineFacts(l: LineView): string {
           g: l.pieceGrams ?? "",
         })
       : "",
-    l.bunchGrams ? tr("shopPlanBunch", { g: l.bunchGrams }) : "",
+    l.bunchGrams && !(l.need && l.bunches) ? tr("shopPlanBunch", { g: l.bunchGrams }) : "",
     l.estimatedPieces ? tr("shopPlanEstimatedPieces", { n: l.estimatedPieces }) : "",
     l.unchecked ? tr("shopPlanUnchecked") : "",
     l.brand,

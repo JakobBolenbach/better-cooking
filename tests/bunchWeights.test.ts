@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { ingredientKey } from "../src/ingredientKey";
 import { bunchWeight } from "../src/pieceWeights";
 import { plan } from "./shopUnitsPlanHelper";
+import { lineFacts } from "../src/ui/shopPlanParts";
 import { estimatedIn } from "../src/shopVariants";
 
 const row = (item: string, amount: string, price: string) =>
@@ -38,6 +39,17 @@ describe("a weight of a herb against a row in bunches", () => {
     expect(line).toMatchObject({ packs: 2, price: 1.98, estimated: 80, bunchGrams: 50 });
     expect(line?.unchecked).toBeUndefined();
     expect(view?.stores[0].lines[0]).toMatchObject({ bunchGrams: 50 });
+  });
+
+  it("says the exact weight once and marks only the bunches as estimated", () => {
+    const { view } = plan("- [ ] 80 g Petersilie\n", row("Petersilie", "1 Bund", "0.99"));
+    const line = view!.stores[0].lines[0];
+    expect(line).toMatchObject({ need: "80 g", bunches: 2, bunchGrams: 50 });
+    expect(line.estimatedNeed).toBeUndefined();
+    const facts = lineFacts(line);
+    expect(facts).toContain("you need 80 g, ≈ 2 bunches (1 bunch ≈ 50 g, estimated)");
+    expect(facts).not.toContain("you need ≈");
+    expect(facts.match(/estimated/g)).toHaveLength(1);
   });
 
   it("rounds the bunches up and counts a row of several bunches as packs", () => {
