@@ -59,3 +59,53 @@ export const OTHER_BON = `Beispielmarkt AG
 Hauptstr. 3
 SUMME            EUR          1,00
 `;
+
+// The EDEKA layout is NOT verified against a real receipt: these two bons are built from the layout description of ADR 0014 and from what is
+// publicly known (item lines with a tax class, `SUMME` with `EUR` or `€`, the payment as its own line, the date as dd.mm.yy, a tax table whose
+// columns may start with the gross amount). Invented products, prices and numbers; the card and TSE numbers are obviously fake.
+
+/** An EDEKA bon in the long form: labels for date and time, a quantity, a weight, a discount, a deposit, the tax table with the gross amount first. */
+export const EDEKA_BON = `EDEKA Beispielmarkt
+Teststrasse 7
+12345 Musterstadt
+
+EUR
+BIO MILCH 1L                  2,58 B
+  2 Stk x                     1,29
+Aktionsrabatt                -0,40 B
+BANANEN                       1,97 B
+  0,792 kg x   2,49 EUR/kg
+PFAND EINWEG                  0,25 A
+SHAMPOO MILD                  3,99 A
+BROT DUNKEL                   2,49 B
+-------------------------------------
+SUMME            EUR         10,88
+Kartenzahlung    EUR         10,88
+
+Steuer %    Brutto    Netto    Steuer
+B =  7,0%     6,64     6,21      0,43
+A = 19,0%     4,24     3,56      0,68
+
+Datum:   05.12.2026
+Uhrzeit: 14:32:10 Uhr
+Bon-Nr.  0000
+Deutschland Card: 9999999999999
+Kartennummer: ************0000
+TSE-Signatur: ABCDEFGHIJKLMNOPQRSTUVWXYZ000000
+Vielen Dank fuer Ihren Einkauf
+`;
+
+/** An EDEKA bon in a short form: `E center` in the header, a two digit year without labels, the total with `€`, cash and change. */
+export const EDEKA_BON_SHORT = `E center Beispielstadt
+Musterweg 9
+EUR
+KAFFEE GEMAHLEN               4,99 B
+TOMATEN                       2,29 B
+SUMME             €           7,28
+Bar               €          10,00
+Rückgeld          €           2,72
+05.12.26  09:05
+`;
+
+/** The long EDEKA bon with the bread line missing: the lines do not add up. */
+export const EDEKA_BON_MISSING_LINE = EDEKA_BON.replace("BROT DUNKEL                   2,49 B\n", "");

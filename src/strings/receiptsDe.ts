@@ -4,7 +4,7 @@ export const receiptsDe = {
   receiptsCommand: "Kassenbon importieren",
   receiptsImportButton: "Kassenbon importieren",
   receiptsIntro:
-    "Lies einen digitalen Kassenbon (PDF mit Text, zum Beispiel der eBon von REWE oder Penny) oder eingefügten Text. Du prüfst die Zeilen und korrigierst einzelne Felder. Erst wenn du speicherst, entsteht eine Notiz im Vault. Nichts wird ins Netz gesendet.",
+    "Lies einen digitalen Kassenbon (PDF mit Text, zum Beispiel der eBon von REWE, Penny oder EDEKA) oder eingefügten Text. Du prüfst die Zeilen und korrigierst einzelne Felder. Erst wenn du speicherst, entsteht eine Notiz im Vault. Nichts wird ins Netz gesendet.",
   receiptsWarn:
     "Die Notizen enthalten, was du gekauft hast, und liegen im Ordner Privat, der nicht verschlüsselt ist. Liegt dein Vault in einem öffentlichen Git Repository oder einem geteilten Ordner, sehen andere die Einkäufe. Kartennummern, Zahlungsdaten und TSE Daten übernimmt das Plugin nie in die Notiz.",
   receiptsFromVault: "Datei aus dem Vault wählen",
@@ -24,7 +24,8 @@ export const receiptsDe = {
     "Das PDF hat keine Textebene, es ist ein Scan oder ein Foto. Das Lesen von Bildern mit deiner eigenen KI ist geplant und noch nicht eingebaut.",
   receiptsErrFailed: "Das PDF konnte nicht geöffnet werden.",
   receiptsErrEmpty: "Es wurde kein Text gefunden.",
-  receiptsErrLayout: "Dieses Layout kennt das Plugin noch nicht. Gelesen werden bisher die eBons von REWE und Penny.",
+  receiptsErrLayout:
+    "Dieses Layout kennt das Plugin noch nicht. Gelesen werden bisher die eBons von REWE, Penny und EDEKA.",
   receiptsErrTotal: "Die Summe (SUMME EUR) wurde nicht gefunden. Dann ist es kein vollständiger Kassenbon.",
   receiptsErrLines: "Es wurden keine Artikelzeilen gefunden.",
   receiptsReviewTitle: "Kassenbon prüfen",
