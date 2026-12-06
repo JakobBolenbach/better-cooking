@@ -46,11 +46,20 @@ export async function readReceiptPdf({ page }) {
     if (!read.ok) return { error: read.message };
     const saved = await service.save(read.draft, read.draft.receipt, true);
     if (!saved.ok) return { error: saved.message };
-    const files = app.vault.getFiles().filter((f) => f.extension === "pdf" && /Anh(ä|ae)nge|Attachments/.test(f.path));
-    const stored = files.length ? (await app.vault.readBinary(files[0])).byteLength : -1;
-    return { stored, path: files[0]?.path ?? "" };
+    // The original this run kept: the file its own note links, never one an earlier run (another device size, theme) left in the shared vault.
+    const note = app.vault.getFileByPath(saved.path);
+    const link = /^original:\s*"?\[\[([^\]|]+)/m.exec(note ? await app.vault.read(note) : "")?.[1] ?? "";
+    const file = link ? app.vault.getFileByPath(link) : null;
+    const stored = file ? (await app.vault.readBinary(file)).byteLength : -1;
+    // The bytes must be ours, not only the length: compare the head of the file.
+    const head = file ? new TextDecoder().decode((await app.vault.readBinary(file)).slice(0, 8)) : "";
+    if (file) await app.fileManager.trashFile(file);
+    if (note) await app.fileManager.trashFile(note);
+    return { stored, path: link, head };
   }, pdf);
   if (result.error) throw new Error(`receipt PDF route failed: ${result.error}`);
+  if (result.head !== pdf.slice(0, 8))
+    throw new Error(`kept original starts with "${result.head}", not with the invented PDF (${result.path})`);
   if (result.stored !== pdf.length)
     throw new Error(`kept original has ${result.stored} bytes, expected ${pdf.length} (${result.path})`);
   console.log(`receipt original kept: ${result.path} (${result.stored} bytes)`);

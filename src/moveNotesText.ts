@@ -11,6 +11,7 @@ const KIND_KEYS = {
   cardsNote: "moveKindCardsNote",
   prices: "moveKindPrices",
   recipes: "moveKindRecipes",
+  receipts: "moveKindReceipts",
 } as const satisfies Record<MoveKind, string>;
 
 const COLLISION_KEYS = {
@@ -23,8 +24,20 @@ const COLLISION_KEYS = {
 /** One move as a line, and the reason below it if a collision blocks it. */
 export function moveLines(m: MoveItem, lang: Lang): string[] {
   const links = m.links === 1 ? trIn(lang, "moveLinksOne") : trIn(lang, "moveLinksMany", { n: m.links });
-  const line = trIn(lang, "moveLine", { kind: trIn(lang, KIND_KEYS[m.kind]), from: m.from, to: m.to, links });
-  return m.collision ? [line, trIn(lang, COLLISION_KEYS[m.collision])] : [line];
+  const kind = trIn(lang, KIND_KEYS[m.kind]);
+  const moves = m.receipts ?? [];
+  const line =
+    m.kind === "receipts"
+      ? trIn(lang, "moveReceiptsLine", {
+          n: moves.filter((r) => r.noteTo).length,
+          o: moves.filter((r) => r.original).length,
+          from: m.from,
+          to: m.to,
+          links,
+        })
+      : trIn(lang, "moveLine", { kind, from: m.from, to: m.to, links });
+  if (m.collision) return [line, trIn(lang, COLLISION_KEYS[m.collision])];
+  return m.blocked ? [line, trIn(lang, "moveReceiptsBlocked", { n: m.blocked })] : [line];
 }
 
 /** What the plugin cannot see (the preview names it), and the state of Obsidian's setting for links. */

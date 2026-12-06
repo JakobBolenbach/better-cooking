@@ -13,7 +13,12 @@ export const moveEn: Record<keyof typeof moveDe, string> = {
   moveKindCardsNote: "Loyalty cards note",
   moveKindPrices: "Folder with the fetched prices",
   moveKindRecipes: "Recipe folder",
+  moveKindReceipts: "Receipts",
   moveLine: "{kind}: “{from}” to “{to}” ({links})",
+  moveReceiptsLine:
+    "Receipts: {n} notes and {o} originals from “{from}” to “{to}” ({links}). The setting “Receipts folder” then names the new folder.",
+  moveReceiptsBlocked:
+    "{n} receipts stay where they are: a file with the target name is already there. Then the receipts folder setting is not changed, so nothing points at a place they did not reach.",
   moveLinksOne: "1 link",
   moveLinksMany: "{n} links",
   moveCollisionExists: "A file or folder is already there. It is not overwritten, this move is left out.",

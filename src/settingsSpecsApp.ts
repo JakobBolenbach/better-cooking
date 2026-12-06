@@ -177,7 +177,7 @@ export const APP_SPECS: SettingSpec[] = [
     type: "text",
     placeholder: () => tr("listAutomatic"),
     get: (s) => s.receiptsFolder,
-    // Empty stays empty (automatic): a path is only ever the user's own (ADR 0015 "Defaults are never written as explicit paths").
+    // Empty stays empty (automatic): a path is the user's own or the one the move command sets after the receipts reached it (ADR 0015 "Defaults are never written as explicit paths").
     parse: (v) => ({ ok: true, patch: { receiptsFolder: cleanReceiptsPath(v) } }),
   },
   toggle("keepReceiptOriginal", "shopping", "setKeepReceipt", "briefKeepReceipt", "setKeepReceiptDesc"),
