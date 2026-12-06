@@ -117,6 +117,7 @@ export const shopPlanEn: Record<keyof typeof shopPlanDe, string> = {
   shopPlanSrcOffersOnly: "offers only",
   shopPlanSrcOffers: "offers",
   shopPlanSrcEarlier: "earlier prices",
+  shopPlanSrcDayOffers: "offers of the fetch day",
   shopPlanSrcRegular: "regular prices by name",
   shopPlanSrcNotYet: "regular prices not fetched yet",
   shopPlanSrcHeld: "regular prices paused",

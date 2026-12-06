@@ -165,8 +165,17 @@ export function ShopPlanPage(p: {
         today,
         includeAppOnly: settings.includeAppOnly,
         searchRecord: p.searchRecord,
+        mobile: p.prices?.mobile === true,
       }),
-    [p.shopping, p.stores, p.catalogs, today, settings.includeAppOnly, JSON.stringify(p.searchRecord ?? null)],
+    [
+      p.shopping,
+      p.stores,
+      p.catalogs,
+      today,
+      settings.includeAppOnly,
+      JSON.stringify(p.searchRecord ?? null),
+      p.prices?.mobile,
+    ],
   );
   const { rejected, undo, choose } = useChoice(p.onEdit);
   const ids = input.stores.map((s) => s.id);
