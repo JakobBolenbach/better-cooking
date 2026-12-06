@@ -180,7 +180,7 @@ export class Refetcher {
       let image: string | undefined;
       if (fresh.coverUrl && coverChanged(old, this.plugin.settings.coverUrls[path], fresh.coverUrl)) {
         const current = old.image ? this.app.metadataCache.getFirstLinkpathDest(old.image, path) : null;
-        cover = await refreshCover(this.app, this.plugin.settings.folder, file.basename, fresh.coverUrl, current);
+        cover = await refreshCover(this.app, this.plugin.resolvedFolder(), file.basename, fresh.coverUrl, current);
         image = cover?.name;
       }
       const result = await writeMerged(this.plugin, file, fresh.recipe, {
@@ -227,7 +227,7 @@ export class Refetcher {
 /** Copies the old note into `<recipe folder>/Vorversionen/` (src/refetch.ts backupText); returns the new file. */
 async function saveBackup(plugin: BetterCookingPlugin, file: TFile, text: string, today: string): Promise<TFile> {
   const vault = plugin.app.vault;
-  const folder = plugin.settings.folder;
+  const folder = plugin.resolvedFolder();
   const dir = await ensureFolder(vault, joinPath(folder, BACKUP_FOLDER), folder);
   const base = backupName(file.basename, today);
   return createNote(

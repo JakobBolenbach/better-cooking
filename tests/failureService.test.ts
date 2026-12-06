@@ -29,6 +29,7 @@ function fake(files: Record<string, string>, jobs: Job[], broken: string[] = [])
   const tfiles = new Map(Object.keys(files).map((p) => [p, new (TFile as unknown as new (p: string) => TFile)(p)]));
   const plugin = {
     settings: { folder: "Rezepte", jobs },
+    resolvedFolder: () => "Rezepte",
     save: async (s: { jobs: Job[] }) => void (plugin.settings.jobs = s.jobs),
     lists: { isListNote: () => false },
     noteFormat: () => DEFAULT_FORMAT,
