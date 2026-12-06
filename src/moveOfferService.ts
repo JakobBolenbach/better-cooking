@@ -17,6 +17,6 @@ export async function offerMove(p: BetterCookingPlugin) {
     hasMoves: plan.items.some((m) => !m.collision),
   });
   if (!offer) return;
-  new Notice(tr(offer === "offer" ? "moveOffer" : "moveTwoPlaces"), 20000);
+  new Notice(tr(offer === "offer" ? "moveOffer" : "moveTwoPlaces"), 12000);
   if (offer === "offer") seen.save("1");
 }
