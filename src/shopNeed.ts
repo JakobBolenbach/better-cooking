@@ -36,12 +36,15 @@ function readPack(text: string, key: string): (NonNullable<ReturnType<typeof par
 export function withTitledPack(row: PriceRow, item: PriceWish): PriceRow {
   const text = row.amount?.trim();
   const measured = item.unit === "g" || item.unit === "ml";
-  if (!text || !(measured || item.unit === undefined) || !row.product) return row;
+  if (!text || !row.product) return row;
+  // A fetched "1 Bund" or "1 Topf" read from the title of a product the item is not (wrongBunch) has no amount, whatever the unit of the need.
+  const wrong = wrongBunch(text, item.key);
+  if (!wrong && !(measured || item.unit === undefined)) return row;
   const id = `${item.key}|${item.unit ?? ""}`;
   let seen = TITLED.get(row);
   const hit = seen?.get(id);
   if (hit) return hit;
-  const out = readTitledPack(row, item, text, measured);
+  const out = wrong ? { ...row, amount: undefined } : readTitledPack(row, item, text, measured);
   if (!seen) TITLED.set(row, (seen = new Map<string, PriceRow>()));
   seen.set(id, out);
   return out;
@@ -271,9 +274,6 @@ export function priceNeed(source: PriceRow, item: PriceWish, estimate = false, u
   const text = row.amount?.trim();
   // An empty amount: the price is for what the list needs ("3 Bund" at 0.99 stay 0.99), whatever the unit.
   if (!text) return { price: cents(row.price) };
-  // A fetched row whose title read as a herb ("Suppengrün mit Petersilie" Je Bund = "1 Bund") for a need that is no herb: the item decides, so
-  // the row is what it was before (ADR 0012): no amount, priced for what the list needs. A hand written row (no product) keeps its amount.
-  if (row.product && wrongBunch(text, item.key)) return { price: cents(row.price) };
   const pack = readPack(text, item.key);
   if (!pack || (pack.loose && item.packOnly)) return null;
   if (item.amount === undefined) return pack.loose ? null : { price: cents(row.price) };
@@ -307,7 +307,7 @@ export function priceNeed(source: PriceRow, item: PriceWish, estimate = false, u
     : { ...r, estimated: grams, need: { amount: grams, unit: "g" } };
 }
 
-/** "1 Bund" or "1 Topf" of a retailer row for a list item that has no bunch weight (Bund) or is no herb (Topf): readPackText read the title, not the item. */
+/** "1 Bund" or "1 Topf" of a retailer row (the title read as a herb, "Suppengrün mit Petersilie" Je Bund) for a list item that has no bunch weight (Bund) or is no herb (Topf): readPackText read the title, not the item. */
 const wrongBunch = (text: string, key: string): boolean =>
   /^1 (Bund|Topf)$/.test(text) && !(text === "1 Topf" ? isHerb(key) : bunchWeight(key) !== undefined);
 

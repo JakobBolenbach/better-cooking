@@ -267,6 +267,27 @@ describe("a row of a chain that says Bund or Topf as its size (#429)", () => {
     // A hand written row (no retailer product) keeps its amount: a gram need against 1 Bund is no price.
     expect(priceNeed({ ...row, product: undefined }, { key, amount: 200, unit: "g" }, true, true)).toBeNull();
   });
+  it.each([
+    ["2 Bund Suppengrün", "Suppengrün mit Petersilie", "Je Bund"],
+    ["2 Bund Möhren", "Möhren mit Grün", "Je Bund"],
+    ["2 Topf Rucola", "Rucola im Topf", "Je Topf"],
+  ])(
+    "price and packs of %s against %s agree: the row has no amount, one price and no pack count",
+    (line, title, text) => {
+      const name = line.replace(/^\d+ \S+ /, "");
+      const input = planInput(`- [ ] ${line}\n`, HEAD + rows(row(name, text, "0.99")));
+      input.prices = input.prices.map((p) => ({
+        ...p,
+        product: title,
+        amount: packAmount(text, { item: title }).amount,
+      }));
+      const req = { today: "2026-12-01", mode: "atMost" as const, settings: { perStoreCost: 0, perKm: 0 } };
+      const view = planView(runPlan(input, req), input, req);
+      const l = view?.stores[0].lines[0];
+      expect(l).toMatchObject({ price: 0.99 });
+      expect(l?.packs).toBeUndefined();
+    },
+  );
   it("never pairs the list item Blattpetersilie (no herb by the table) with the title Petersilie glatt, so that row is not asked", () => {
     expect(scoreProduct(prepareItem("Blattpetersilie"), prepareProduct({ title: "Petersilie glatt" }))).toBeNull();
     // The other way round the row keeps its empty amount (title no herb) and is priced for what the list needs, as before.
