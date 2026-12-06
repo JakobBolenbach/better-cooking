@@ -16,6 +16,7 @@ const READ_PROBLEM = {
   failed: "cardReadQrFailed",
   long: "cardReadQrLong",
   encoding: "cardReadQrEncoding",
+  unchecked: "cardReadQrUnchecked",
 } as const;
 
 const EMPTY: Card = { name: "", number: "", type: "ean13", photo: "" };

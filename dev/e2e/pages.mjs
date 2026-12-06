@@ -1,6 +1,7 @@
 // The screens `pnpm e2e` photographs. To cover a screen you changed, add an entry to `pagesFor()`: a name, the argument
 // of the plugin's open() and, if the screen needs a click or a scroll first, an `after` hook that takes more shots.
 // `ctx` is { page, shot, view } (see shoot.mjs); `shot(name)` saves a screenshot of the window.
+import { QR_TEXT, qrPng } from "./qrPicture.mjs";
 
 /** The recipes the shots use, by vault path and UI language. Fixed on purpose: a renamed fixture fails with a clear message. */
 const RECIPES = {
@@ -31,6 +32,49 @@ async function scrollToEdeka({ page, shot, view }) {
   await page.locator(`${view} #rz-edeka`).scrollIntoViewIfNeeded({ timeout: 5000 });
   await page.waitForTimeout(300);
   await shot("stores-edeka");
+}
+
+/**
+ * The card dialog in the real Obsidian reads a generated QR code from a picture (#413, ADR 0017): add card, the file input gets a PNG,
+ * the number must become the text of the code and the type QR. This is the path no unit test reaches (canvas, createImageBitmap, activeDocument).
+ * A second picture, light on dark, goes through the inverted run. Throws (the run fails) if the text does not arrive.
+ */
+async function readQrPicture({ page, shot, view }) {
+  await page.locator(`${view} .rz-kk > div > .rz-knopf-haupt`).first().click();
+  const dialog = page.locator(".rz-kk-datei").first();
+  await dialog.waitFor({ state: "attached", timeout: 5000 });
+  console.log(
+    "QR picture: BarcodeDetector in this Obsidian:",
+    await page.evaluate(() => typeof window.BarcodeDetector),
+  );
+  const number = page.locator(".rz-kk-felder .rz-feld input[type=text]").nth(1);
+  for (const [name, o] of [
+    ["qr-read", {}],
+    ["qr-read-inverted", { invert: true }],
+  ]) {
+    await number.fill("");
+    const buffer = await qrPng(page, QR_TEXT, o);
+    await dialog.setInputFiles({ name: `${name}.png`, mimeType: "image/png", buffer });
+    // the number field fills when the reader is done (the status line is the same text both times, so it cannot tell)
+    for (
+      let i = 0;
+      i < 60 && // up to 15 s
+      !(await number.inputValue());
+      i++
+    )
+      await page.waitForTimeout(250);
+    const got = await number.inputValue();
+    if (got !== QR_TEXT)
+      throw new Error(
+        `QR picture (${name}): the dialog shows ${JSON.stringify(got)}, expected ${JSON.stringify(QR_TEXT)}`,
+      );
+    const type = await page.locator(".rz-kk-felder select").inputValue();
+    if (type !== "qr") throw new Error(`QR picture (${name}): the type is ${type}, expected qr`);
+    if (name === "qr-read") {
+      await page.waitForTimeout(600); // the sheet slides up on a phone
+      await shot("cards-qr-read");
+    }
+  }
 }
 
 /** Every step of the first-start guide: "Next" up to the step with the three ways, then "just look around" to the last step. */
@@ -118,6 +162,7 @@ export function pagesFor(lang) {
     { name: "recipe", start: { recipe: r.plain } },
     { name: "recipe-groups", start: { recipe: r.groups }, after: scrollToIngredients },
     { name: "shopping", start: { page: "shopping" }, after: shootRecipeNameStates },
+    { name: "cards", start: { page: "cards" }, after: readQrPicture },
     { name: "plan", start: { page: "plan" } },
     { name: "what-to-cook", start: { page: "cook" } },
     { name: "stores", start: { page: "stores" }, after: scrollToEdeka },

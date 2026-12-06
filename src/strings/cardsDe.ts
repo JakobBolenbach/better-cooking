@@ -68,6 +68,8 @@ export const cardsDe = {
     "Der Code enthält mehr als 2000 Zeichen, mehr als eine Karte aufnimmt. Du kannst den Inhalt stattdessen eintippen.",
   cardReadQrEncoding:
     "Dieser Code ist nicht als UTF-8-Text gespeichert (zum Beispiel Latin-1 oder Kanji) und lässt sich nicht genau übernehmen. Tippe den Inhalt ein oder nimm das Foto der Karte.",
+  cardReadQrUnchecked:
+    "Der Code enthält Sonderzeichen, und seine Kodierung ließ sich nicht prüfen, deshalb wäre er vielleicht nicht genau übernommen. Tippe den Inhalt ein oder nimm das Foto der Karte.",
   cardReadQrNote:
     "Das Bild wird nur auf diesem Gerät gelesen und nicht gespeichert, nur der Text des Codes landet in der Karte.",
   cardNumberHintQr: "Der Inhalt des QR-Codes als Text",

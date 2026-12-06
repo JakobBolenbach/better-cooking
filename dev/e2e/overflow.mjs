@@ -6,7 +6,8 @@
 /**
  * Elements of the active scroller (the open detail layer, else the main area of the view) that reach past its right edge.
  * Left out: what sits inside a deliberate sideways scroller or clipper (overflow-x auto, scroll or hidden, such as the
- * category chips) and what is fixed to the window (the bubble, the bottom bar).
+ * category chips) and what is fixed to the window (the bubble, the bottom bar) or covers the whole view on purpose (the layer
+ * of a dialog, `.rz-fenster-grund`, which also lies over the scroll bar and so ends at the view's edge).
  * @returns {string} empty when nothing sticks out, else a short description
  */
 export function sidewaysOverflow(view) {
@@ -17,7 +18,9 @@ export function sidewaysOverflow(view) {
   const edge = box.left + scroller.clientLeft + scroller.clientWidth;
   const inside = (el, name) => {
     const s = getComputedStyle(el);
-    return name === "fixed" ? s.position === "fixed" : ["auto", "scroll", "hidden"].includes(s.overflowX);
+    return name === "fixed"
+      ? s.position === "fixed" || el.classList.contains("rz-fenster-grund")
+      : ["auto", "scroll", "hidden"].includes(s.overflowX);
   };
   const out = [];
   if (scroller.scrollWidth > scroller.clientWidth + 1)

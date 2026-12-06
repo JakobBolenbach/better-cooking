@@ -117,8 +117,34 @@ describe("a code that is not UTF-8", () => {
     expect(await reading("M\u00fc", [utf8])).toEqual({ ok: true, text: "M\u00fc" });
   });
 
-  it("a browser detector text is taken as the browser gives it", async () => {
+  it("an ASCII detector text needs no check (same bytes in any encoding), so jsQR stays unloaded", async () => {
+    const d = detector(["qr_code"], [{ rawValue: "LP-1" }]);
+    const load = vi.fn(jsqr);
+    expect(await readQr(source(), { detector: d.cls, jsqr: load })).toEqual({ ok: true, text: "LP-1" });
+    expect(load).not.toHaveBeenCalled();
+  });
+
+  it("a detector text with non-ASCII characters is taken only when jsQR confirms UTF-8 segments (the text is jsQR's)", async () => {
     const d = detector(["qr_code"], [{ rawValue: "M\u00fcller" }]);
-    expect(await readQr(source(), { detector: d.cls, jsqr })).toEqual({ ok: true, text: "M\u00fcller" });
+    expect(await readQr(source(qrPixels("M\u00fcller")), { detector: d.cls, jsqr })).toEqual({
+      ok: true,
+      text: "M\u00fcller",
+    });
+  });
+
+  it("a Latin-1 code the detector reads right is refused, not copied as other bytes", async () => {
+    const d = detector(["qr_code"], [{ rawValue: "M\u00fcller" }]);
+    const latin1 = { type: "byte", bytes: [0x4d, 0xfc, 0x6c], text: "" };
+    const lib: Readers["jsqr"] = async () => () => ({ data: "", chunks: [latin1] });
+    expect(await readQr(source(), { detector: d.cls, jsqr: lib })).toEqual({ ok: false, reason: "encoding" });
+  });
+
+  it("a non-ASCII detector text that jsQR cannot confirm is refused as unchecked, also when jsQR breaks", async () => {
+    const d = detector(["qr_code"], [{ rawValue: "M\u00fcller" }]);
+    expect(await readQr(source(blankPixels()), { detector: d.cls, jsqr })).toEqual({ ok: false, reason: "unchecked" });
+    expect(await readQr(source(), { detector: d.cls, jsqr: () => Promise.reject(new Error("x")) })).toEqual({
+      ok: false,
+      reason: "unchecked",
+    });
   });
 });

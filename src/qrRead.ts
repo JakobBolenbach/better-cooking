@@ -86,7 +86,8 @@ export interface Readers {
   pause?: () => Promise<void>;
 }
 
-export type QrRead = { ok: true; text: string } | { ok: false; reason: "none" | "failed" | "long" | "encoding" };
+export type QrRead =
+  { ok: true; text: string } | { ok: false; reason: "none" | "failed" | "long" | "encoding" | "unchecked" };
 
 /** The text of a code as read, only without spaces at its ends (the card dialog trims a number the same way). */
 export const cleanQrText = (raw: string): string => raw.trim();
@@ -104,32 +105,51 @@ async function withDetector(cls: DetectorClass, image: unknown): Promise<string 
   return found.map((f) => f.rawValue ?? "").find((v) => v) ?? null;
 }
 
-/** The text of the first QR code in the picture, or why there is none ("none": no code found; "failed": a reader broke; "long", "encoding": a code that cannot be kept exactly). */
+/** Whether a text has a character outside ASCII (its bytes at the till depend on the encoding of the code). */
+const nonAscii = (text: string): boolean => text.split("").some((ch) => ch.charCodeAt(0) > 127);
+
+/** The first jsQR result over the runs (dark on light at full and half size, light on dark), or null; a broken run throws. */
+async function runJsqr(source: Source, readers: Readers): Promise<{ data: string; chunks?: Chunk[] } | null> {
+  const jsQR = await readers.jsqr();
+  const made = new Map<number, Pixels | null>();
+  for (const [n, pass] of PASSES.entries()) {
+    if (!made.has(pass.scale)) made.set(pass.scale, source.pixels(pass.scale));
+    const base = made.get(pass.scale);
+    if (!base) continue;
+    const px = pass.invert ? inverted(base) : base;
+    if (n) await readers.pause?.();
+    const hit = jsQR(px.data, px.width, px.height, { inversionAttempts: "dontInvert" });
+    if (hit && (notUtf8(hit.chunks) || hit.data)) return hit;
+  }
+  return null;
+}
+
+/**
+ * The text of the first QR code in the picture, or why there is none ("none": no code found; "failed": a reader broke; "long",
+ * "encoding": a code that cannot be kept exactly; "unchecked": the browser read a text with non-ASCII characters and jsQR could not
+ * confirm from the segments that it is UTF-8). The browser's detector gives only a text, never the bytes: a Latin-1 code comes back
+ * as the right text and would be drawn with other bytes. So a detector text with non-ASCII characters is taken only when jsQR
+ * reads the same picture and its segments are UTF-8 (the text is then jsQR's); an ASCII text is the same bytes in any encoding.
+ */
 export async function readQr(source: Source, readers: Readers): Promise<QrRead> {
   let broke = false;
+  let unsure = false;
   if (readers.detector && source.image) {
     try {
       const text = await withDetector(readers.detector, source.image);
-      if (text) return found(text);
+      if (text && !nonAscii(text)) return found(text);
+      unsure = !!text;
     } catch {
       broke = true; // the picture or the detector failed; jsQR may still read it
     }
   }
   try {
-    const jsQR = await readers.jsqr();
-    const made = new Map<number, Pixels | null>();
-    for (const [n, pass] of PASSES.entries()) {
-      if (!made.has(pass.scale)) made.set(pass.scale, source.pixels(pass.scale));
-      const base = made.get(pass.scale);
-      if (!base) continue;
-      const px = pass.invert ? inverted(base) : base;
-      if (n) await readers.pause?.();
-      const hit = jsQR(px.data, px.width, px.height, { inversionAttempts: "dontInvert" });
-      if (hit && notUtf8(hit.chunks)) return { ok: false, reason: "encoding" };
-      if (hit?.data) return found(hit.data);
-    }
+    const hit = await runJsqr(source, readers);
+    if (hit && notUtf8(hit.chunks)) return { ok: false, reason: "encoding" };
+    if (hit?.data) return found(hit.data);
+    if (unsure) return { ok: false, reason: "unchecked" };
     return broke ? { ok: false, reason: "failed" } : { ok: false, reason: "none" };
   } catch {
-    return { ok: false, reason: "failed" };
+    return { ok: false, reason: unsure ? "unchecked" : "failed" };
   }
 }
