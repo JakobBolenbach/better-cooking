@@ -117,4 +117,44 @@ describe("the pages follow the request gate", () => {
     expect(g.root.querySelector("[data-near-search-on]")).toBeNull();
     expect(g.root.querySelector("[data-edeka-search]")?.getAttribute("aria-disabled")).not.toBe("true");
   });
+
+  it("with only Lidl due the off button says why while a search holds the gate", () => {
+    setLanguage("de");
+    const gate = new RequestGate();
+    const p = prices(gate);
+    p.api.chainsInUse = () => [{ name: "Lidl", hosts: ["www.lidl.de"] }];
+    const lidl =
+      "# Stores\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Lidl | Lidl | x | 53.55000, 10.00000 | DE12345 | yes |\n";
+    void act(() => render(h(FetchPricesBar, { api: p.api, stores: lidl, catalogs: {}, hint: true }), g.root));
+    expect(g.root.querySelector("[data-fetch-search-on]")).toBeNull();
+    void act(() => void gate.acquire("search"));
+    expect(g.root.querySelector("button[disabled]")).not.toBeNull();
+    expect(g.root.querySelector("[data-fetch-search-on]")?.textContent).toContain("Läden werden gesucht");
+  });
+
+  it("a fetch that holds the gate without a running state (the pre-phase) switches the market buttons off and says why", () => {
+    setLanguage("de");
+    const gate = new RequestGate();
+    const n = near(gate);
+    void act(() =>
+      render(
+        h(NearSection, {
+          api: n.api,
+          text: "",
+          onEdit: async (): Promise<StoresResult> => "written",
+          focus: false,
+          onFocused: () => undefined,
+          announce: () => undefined,
+        }),
+        g.root,
+      ),
+    );
+    let release: (() => void) | undefined;
+    void act(() => void (release = gate.acquire("fetch")));
+    expect(g.root.textContent).toContain("Preise werden gerade geholt");
+    for (const sel of ["[data-near-search]", "[data-edeka-search]", "[data-rewe-search]"])
+      expect(g.root.querySelector(sel)?.getAttribute("aria-disabled")).toBe("true");
+    void act(() => release?.());
+    expect(g.root.textContent).not.toContain("Preise werden gerade geholt");
+  });
 });

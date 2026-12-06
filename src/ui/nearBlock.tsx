@@ -10,6 +10,7 @@ import { tr } from "../i18n";
 import { searchHosts } from "../nearHosts";
 import { failKey, whyKey } from "../nearView";
 import { NOT_SEARCHABLE } from "../radiusSearch";
+import type { GateHolder } from "../requestGate";
 import { RADII, type Place } from "../storesPlace";
 import { Icon } from "./icons";
 import { Field } from "./storesFields";
@@ -182,14 +183,14 @@ export function NearBlock(p: {
   place: Place;
   near: Near;
   onCancel: () => void;
-  /** A price fetch is on: only one of the two sends requests at a time. */
-  fetching: boolean;
-  /** The search of another block (EDEKA, REWE) or of a panel that is gone holds the gate: the button waits and the block says why (#300). */
-  searchOn?: boolean;
+  /** Who holds the shared request gate (#300): a price fetch or a store search (of another block, or of a panel that is gone). The button waits and the block says why. */
+  holder?: GateHolder | null;
   /** The result of a search, drawn under the button. */
   children?: ComponentChildren;
 }) {
   const { near, place } = p;
+  const fetching = p.holder === "fetch";
+  const searchOn = p.holder === "search";
   return (
     <section class="rz-near" id="rz-near" aria-labelledby="rz-near-titel" data-near>
       <h2 id="rz-near-titel" class="rz-setup-unter">
@@ -202,15 +203,15 @@ export function NearBlock(p: {
       <p class="rz-near-ort-ist" role="status" data-place={place.coords ? "set" : "unset"}>
         {place.coords && place.text ? tr("nearPlaceSet", { text: place.text }) : tr("nearPlaceNotSet")}
       </p>
-      <Radius place={place} locked={near.searching} onRadius={(km) => void near.setRadius(km)} />
+      <Radius place={place} locked={near.searching || p.holder != null} onRadius={(km) => void near.setRadius(km)} />
       <Chains near={near} />
       {near.notice && <Notice near={near} />}
-      {p.fetching && (
+      {fetching && (
         <p class="rz-leise" role="status">
           {tr("nearFetching")}
         </p>
       )}
-      {p.searchOn && !near.searching && !near.looking && (
+      {searchOn && !near.searching && !near.looking && (
         <p class="rz-leise" role="status" data-near-search-on>
           {tr("nearSearchOn")}
         </p>
@@ -220,9 +221,9 @@ export function NearBlock(p: {
           type="button"
           class="rz-knopf rz-knopf-haupt"
           data-near-search
-          aria-disabled={near.searching || near.looking || p.fetching || p.searchOn || near.notice}
+          aria-disabled={near.searching || near.looking || p.holder != null || near.notice}
           onClick={() => {
-            if (!p.fetching && !p.searchOn) void near.search();
+            if (!p.holder) void near.search();
           }}
         >
           <Icon n="suche" large={15} /> {tr("nearSearch")}

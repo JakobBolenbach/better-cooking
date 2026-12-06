@@ -139,7 +139,6 @@ export function StoresPage(p: {
           api={p.near}
           text={p.text}
           onEdit={p.onEdit}
-          prices={p.prices}
           focus={ui.nearFocus}
           onFocused={() => ui.setNearFocus(false)}
           announce={setNearSaid}

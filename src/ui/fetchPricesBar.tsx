@@ -109,7 +109,7 @@ export function FetchPricesBar(p: {
           />
         </div>
       )}
-      {searchOn && model.fetchable > 0 && (
+      {searchOn && (model.fetchable > 0 || model.large) && (
         <p class="rz-hinweis" role="status" data-fetch-search-on>
           {tr("fetchSearchOn")}
         </p>
