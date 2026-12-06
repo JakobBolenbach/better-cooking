@@ -109,3 +109,46 @@ Rückgeld          €           2,72
 
 /** The long EDEKA bon with the bread line missing: the lines do not add up. */
 export const EDEKA_BON_MISSING_LINE = EDEKA_BON.replace("BROT DUNKEL                   2,49 B\n", "");
+
+/** An invented Kaufland bon (built from the ADR's layout description, not from a real bon): quantity and weight lines, a `Mengenrabatt` under an item, a deposit, a returned deposit, the total as `Summe`, a two-digit year, a Kaufland Card line and TSE data that must never be read. */
+export const KAUFLAND_BON = `Kaufland
+Musterweg 5
+12345 Beispielstadt
+Tel.: 000 000000
+Haferdrink                    2,58 B
+  2 x  1,29
+Mengenrabatt                 -0,40
+Bananen                       1,97 B
+  0,792 kg x 2,49 EUR/kg
+Pfand                         0,25 A
+Leergutbon                   -0,25 A
+Bio Butter                    2,19 B
+-------------------------------------
+Summe                  EUR    6,34
+Kartenzahlung          EUR    6,34
+
+Steuer %        Netto    Steuer   Brutto
+B =  7,0%       5,92     0,42     6,34
+A = 19,0%       0,00     0,00     0,00
+
+Kaufland Card: 0000000000000
+04.12.26 12:34 Bon-Nr 0000
+Markt 0000 Kasse 00
+TSE-Signatur: ABCDEFGHIJKLMNOPQRSTUVWXYZ000000
+TSE-Transaktion: 000000
+Vielen Dank fuer Ihren Einkauf
+`;
+
+/** The same bon with the total as `SUMME EUR`, a four-digit year with the label `Datum`, cash and no tax class letters. */
+export const KAUFLAND_BON_PLAIN = `KAUFLAND
+Musterweg 5
+Milch 1,5%   1,09
+Brot   2,49
+SUMME EUR   3,58
+Bar   EUR   5,00
+Rückgeld   EUR   1,42
+Datum: 05.12.2026  Uhrzeit: 08:15:10
+`;
+
+/** A Kaufland bon with one line missing: the lines do not add up. */
+export const KAUFLAND_BON_MISSING_LINE = KAUFLAND_BON.replace("Bio Butter                    2,19 B\n", "");

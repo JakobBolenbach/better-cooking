@@ -4,14 +4,10 @@
 // dd.mm.yy with or without the label `Datum`, the time sits next to it or under `Uhrzeit`, and the tax table may start with the gross amount.
 // A bon that does not fit is refused with a reason and takes route 2 (ADR 0014). Shared reading is in `billLayout.ts`; tested with invented
 // bons in tests/receipts/edekaLayout.test.ts.
-import { ITEM_WITH_CLASS, paidLine, readBill, TOTAL_ANY } from "./billLayout";
+import { ITEM_WITH_CLASS, paidLine, PAY_LABELS, readBill, TOTAL_ANY } from "./billLayout";
 import type { ReadResult } from "./types";
 
 export const EDEKA_PARSER = "edeka@1";
-
-/** The ways to pay a payment line may start with (after an optional `Geg.`); anything else after SUMME is no payment. */
-const PAY =
-  "bar|barzahlung|karte|kartenzahlung|kreditkarte|girocard|ec[ -]?karte|ec[ -]?cash|visa|mastercard|maestro|debit|amex|gutschein|guthaben";
 
 /** EDEKA's own market names (EDEKA, E center, E neukauf, E aktiv markt); Marktkauf and Netto are other chains. */
 const chainOfHeader = (head: string): string | undefined =>
@@ -24,6 +20,6 @@ export const readEdeka = (lines: string[]): ReadResult =>
     chainOf: chainOfHeader,
     total: TOTAL_ANY,
     item: ITEM_WITH_CLASS,
-    paid: paidLine("(?:Geg\\.?\\s+)?", PAY),
+    paid: paidLine("(?:Geg\\.?\\s+)?", PAY_LABELS),
     looseDate: true,
   });
