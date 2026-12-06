@@ -84,7 +84,7 @@ Each place is marked in ADR 0012 in its style ("superseded 06.12.2026 by ADR 001
 - **Network.** The wider fetch (A8) adds requests to a chain host for a user who has not chosen that chain. They start only as ADR 0012 allows (the tap on "Plan" after the notice, or the confirmed automatic fetch), only after the new notice, and are named in the README before the code ships.
 - **Honesty of the total.** The total now contains estimates, but never without saying how much and from when. Real prices are counted apart in "Preise bekannt für n von m".
 - **A user sees the answer instead of a hidden rule.** Whether a second or third store pays off is on the page, with the kilometres, and the user decides. Users who liked the old default of 2 EUR per store lose it once (Engineer choice 2) and can set it again.
-- **Open for later:** an own table of typical prices (A5) after measuring how much Aldi covers; stores the plugin does not support and own flyers (#414).
+- **Open for later:** an own table of typical prices (A5) after measuring how much Aldi covers; stores the plugin does not support and own flyers (#414, proposed in [ADR 0019](0019-own-stores-and-imported-flyers.md)).
 
 ## Questions for the owner
 

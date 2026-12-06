@@ -24,7 +24,7 @@ The facts that shape the decision (checked against the source and the Obsidian h
 2. **A folder `Privat/` inside it** for what is personal: the loyalty cards note and the receipts, the receipts in year folders (`Kassenbons/<year>/`, ADR 0014).
 3. **Receipt originals** (the PDF or photo, only if the user chooses to keep it, ADR 0014) get an optional attachments folder in the same place. It is created only when the first original is kept.
 4. **Own stores** (issue #414, its own ADR) are sections in the Stores note, not folders.
-5. **Flyers the user imports are read, not stored.** The PDF is not copied into the vault. Where the prices read from it go is not decided here (issue #414).
+5. **Flyers the user imports are read, not stored.** The PDF is not copied into the vault. Where the prices read from it go is not decided here (issue #414); see the proposal in [ADR 0019](0019-own-stores-and-imported-flyers.md).
 6. **The recipe folder keeps its name `Recipes` in all languages** (the owner followed the recommendation). Inside it nothing changes: `Bilder/`, `Vorversionen/` and `Verbesserungen/` stay as the import contract fixes them.
 7. **Existing vaults stay as they are.** Nothing moves by itself. Moving happens only by an explicit command that first shows a preview of every move and then moves with Obsidian's `fileManager`, so links follow.
 8. **Two rules, carried over from icm-architect** (MIT, https://github.com/RinDig/icm-architect; taken as inspiration only, no code or text copied):
@@ -206,4 +206,4 @@ These go beyond the owner's decision and need Jakob's yes (or a change):
 - **Stamps, refusals and a moving base in the synchronised settings (first draft):** protects the receiver, but needs state in `data.json` and grew a hole with every review round (pinned paths, a test at every start, two base rules); refused for the rule "derived from the vault".
 - **Explicit paths written at the first start:** protects against a later language change, which `noteFormat` already does; it writes a vault-dependent default into a file that other devices read; refused.
 - **Move without a preview, or copy and delete:** links and sync suffer; refused.
-- **Own stores as prices notes with their own folders, and where the prices of a flyer from an own store go:** left to the ADR of issue #414.
+- **Own stores as prices notes with their own folders, and where the prices of a flyer from an own store go:** left to the ADR of issue #414 (proposed in [ADR 0019](0019-own-stores-and-imported-flyers.md), not yet decided).
