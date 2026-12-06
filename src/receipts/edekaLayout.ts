@@ -2,9 +2,9 @@
 // description in the ADR and from what is publicly known of the bon, and it is tolerant where the sources differ: the payment is its own line
 // (`Kartenzahlung EUR 10,88`, `Bar € 20,00`, with or without `Geg.`), the total is `SUMME EUR` or `SUMME €`, the date is dd.mm.yyyy or
 // dd.mm.yy with or without the label `Datum`, the time sits next to it or under `Uhrzeit`, and the tax table may start with the gross amount.
-// A bon that does not fit is refused with a reason and takes route 2 (ADR 0014). Shared reading is in `bonLayout.ts`; tested with invented
+// A bon that does not fit is refused with a reason and takes route 2 (ADR 0014). Shared reading is in `billLayout.ts`; tested with invented
 // bons in tests/receipts/edekaLayout.test.ts.
-import { paidLine, readBon, type Layout } from "./bonLayout";
+import { ITEM_WITH_CLASS, paidLine, readBill, TOTAL_ANY } from "./billLayout";
 import type { ReadResult } from "./types";
 
 export const EDEKA_PARSER = "edeka@1";
@@ -12,13 +12,17 @@ export const EDEKA_PARSER = "edeka@1";
 const PAY =
   "bar|barzahlung|karte|kartenzahlung|girocard|ec-karte|visa|mastercard|maestro|debit|amex|gutschein|guthaben";
 
-const LAYOUT: Layout = {
-  parser: EDEKA_PARSER,
-  // EDEKA's own market names (EDEKA, E center, E neukauf, E aktiv markt); Marktkauf and Netto are other chains.
-  chainOf: (head) => (/\bEDEKA\b|\bE[ -]?(?:center|neukauf|aktiv markt)\b/i.test(head) ? "EDEKA" : undefined),
-  paid: paidLine("(?:Geg\\.?\\s+)?", PAY),
-  looseDate: true,
-};
+/** EDEKA's own market names (EDEKA, E center, E neukauf, E aktiv markt); Marktkauf and Netto are other chains. */
+const chainOfHeader = (head: string): string | undefined =>
+  /\bEDEKA\b|\bE[ -]?(?:center|neukauf|aktiv markt)\b/i.test(head) ? "EDEKA" : undefined;
 
 /** Reads an EDEKA eBon from its lines; the reason when the lines are not this layout. */
-export const readEdeka = (lines: string[]): ReadResult => readBon(lines, LAYOUT);
+export const readEdeka = (lines: string[]): ReadResult =>
+  readBill(lines, {
+    parser: EDEKA_PARSER,
+    chainOf: chainOfHeader,
+    total: TOTAL_ANY,
+    item: ITEM_WITH_CLASS,
+    paid: paidLine("(?:Geg\\.?\\s+)?", PAY),
+    looseDate: true,
+  });

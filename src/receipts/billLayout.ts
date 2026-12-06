@@ -10,7 +10,9 @@ export const AMOUNT = "-?\\d{1,5},\\d{2}";
 const QTY = new RegExp(`^(\\d{1,3})\\s*(?:Stk|St)?\\.?\\s*x\\s*(${AMOUNT})$`, "i");
 const WEIGHT = new RegExp(`^(\\d{1,3},\\d{1,3})\\s*kg\\s*x\\s*(${AMOUNT})\\s*EUR\\s*/\\s*kg$`, "i");
 const PAID = new RegExp(`^Geg\\.?\\s+(.+?)\\s+EUR\\s+(${AMOUNT})$`, "i");
-const VAT_ROW = new RegExp(`^([A-D])\\s*=?\\s*\\d{1,2}(?:,\\d{1,2})?\\s*%\\s+${AMOUNT}\\s+${AMOUNT}\\s+(${AMOUNT})$`);
+const VAT_ROW = new RegExp(
+  `^([A-D])\\s*=?\\s*\\d{1,2}(?:,\\d{1,2})?\\s*%\\s+(${AMOUNT})\\s+(${AMOUNT})\\s+(${AMOUNT})$`,
+);
 const DATE = /\b(\d{2})\.(\d{2})\.(\d{4}|\d{2})\b/;
 const TIME = /\b(\d{2}):(\d{2})(?::\d{2})?\b/;
 const DEPOSIT = /^(pfand|leergut)/i;
@@ -28,6 +30,8 @@ export interface BillOptions {
   item: RegExp;
   /** The payments are read from lines of this shape: label, amount. */
   paid?: RegExp;
+  /** The date needs no `Datum` label: the first line with a date and a time that is no coupon or bonus line (an EDEKA eBon may print it bare). */
+  looseDate?: boolean;
 }
 
 /** `ITEM` of a bon whose every item line ends in a tax class letter. */
@@ -36,8 +40,16 @@ export const ITEM_WITH_CLASS = new RegExp(`^(.*\\S)\\s+(${AMOUNT})\\s+([A-D*])$`
 export const ITEM_CLASS_OPTIONAL = new RegExp(`^(.*\\S)\\s+(${AMOUNT})(?:\\s+([A-D*]))?$`);
 /** A total line `SUMME EUR 13,05`. */
 export const TOTAL_EUR = new RegExp(`^SUMME\\s+EUR\\s+(${AMOUNT})$`, "i");
+/** A total line `SUMME 13,05`, with `EUR`, with `€` or with no currency. */
+export const TOTAL_ANY = new RegExp(`^SUMME\\s+(?:EUR|€)?\\s*(${AMOUNT})$`, "i");
 /** A total line `SUMME 13,05`, with or without `EUR`. */
 export const TOTAL_PLAIN = new RegExp(`^SUMME(?:\\s+EUR)?\\s+(${AMOUNT})$`, "i");
+
+const CURRENCY = "(?:EUR|€)";
+
+/** A payment line `<prefix> <label> EUR 10,88`; the label must name a way to pay, so a change line (Rückgeld) never counts. */
+export const paidLine = (prefix: string, labels: string): RegExp =>
+  new RegExp(`^${prefix}(.*?\\b(?:${labels})\\b.*?)\\s+${CURRENCY}?\\s*(${AMOUNT})$`, "i");
 
 function paymentOf(label: string): Payment {
   if (/\bbar(?:zahlung)?\b/i.test(label)) return "cash";
@@ -46,18 +58,34 @@ function paymentOf(label: string): Payment {
   return "other";
 }
 
-/** The date of the bon: the line named `Datum`, else the first line with a date; the time from `Uhrzeit`, else from the date's line. */
-function dateTime(lines: string[]): { date?: string; time?: string } {
-  const at = lines.findIndex((l) => /datum/i.test(l) && DATE.test(l));
-  const line = lines[at >= 0 ? at : lines.findIndex((l) => DATE.test(l))];
-  const m = line ? DATE.exec(line) : null;
-  if (!m) return {};
-  const year = m[3].length === 2 ? `20${m[3]}` : m[3];
-  const labelled = lines.find((l) => /uhrzeit/i.test(l));
-  const t = labelled
-    ? TIME.exec(labelled.slice(labelled.search(/uhrzeit/i)))
-    : TIME.exec(line.slice((m.index ?? 0) + m[0].length));
-  return { date: `${year}-${m[2]}-${m[1]}`, ...(t ? { time: `${t[1]}:${t[2]}` } : {}) };
+/** A line that names a validity or a bonus balance, not the day of purchase. */
+const NOT_PURCHASE = /gültig|gueltig|\bbis\b|\bab\b|\bvom\b|\bpunkt|\bbonus|\bcoupon|\baktion/i;
+
+/** The date of a regex match as `yyyy-mm-dd`, or undefined when the month or the day cannot exist. */
+function isoDate(m: RegExpExecArray): string | undefined {
+  const day = Number(m[1]);
+  const month = Number(m[2]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return undefined;
+  return `${m[3].length === 2 ? `20${m[3]}` : m[3]}-${m[2]}-${m[1]}`;
+}
+
+/**
+ * The date of the bon: the line named `Datum`; only for a layout that asks for it (`looseDate`) else the first line with a date and a time that
+ * is no coupon or bonus line. The time comes from `Uhrzeit`, else from the date's line.
+ */
+function dateTime(lines: string[], loose: boolean): { date?: string; time?: string } {
+  const found = (l: string): { date: string; end: number } | undefined => {
+    const m = DATE.exec(l);
+    const date = m ? isoDate(m) : undefined;
+    return m && date ? { date, end: m.index + m[0].length } : undefined;
+  };
+  const labelled = lines.find((l) => /datum/i.test(l) && found(l));
+  const line = labelled ?? (loose ? lines.find((l) => TIME.test(l) && !NOT_PURCHASE.test(l) && found(l)) : undefined);
+  const hit = line === undefined ? undefined : found(line);
+  if (line === undefined || !hit) return {};
+  const clock = lines.find((l) => /uhrzeit/i.test(l));
+  const t = clock ? TIME.exec(clock.slice(clock.search(/uhrzeit/i))) : TIME.exec(line.slice(hit.end));
+  return { date: hit.date, ...(t ? { time: `${t[1]}:${t[2]}` } : {}) };
 }
 
 /** The lines between the start and the total, as rows. A line that is none of the known kinds is skipped (an address, a heading). */
@@ -102,12 +130,15 @@ function rowsOf(lines: string[], item: RegExp): ReceiptLine[] {
   return rows;
 }
 
+/** The tax table: the gross amount of a row is its amount furthest from zero, with its sign, so the order of the columns does not matter. */
 function vatTable(lines: string[]): VatRow[] {
   const out: VatRow[] = [];
   for (const l of lines) {
     const m = VAT_ROW.exec(l.trim());
-    const gross = m ? parseCents(m[2]) : undefined;
-    if (m && gross !== undefined) out.push({ vat: m[1], grossCents: gross });
+    const amounts = m ? [m[2], m[3], m[4]].map(parseCents) : [];
+    if (!m || amounts.some((a) => a === undefined)) continue;
+    const gross = (amounts as number[]).reduce((best, a) => (Math.abs(a) > Math.abs(best) ? a : best));
+    out.push({ vat: m[1], grossCents: gross });
   }
   return out;
 }
@@ -122,7 +153,7 @@ export function readBill(lines: string[], o: BillOptions): ReadResult {
   const total = parseCents(o.total.exec(lines[at].trim())![1]);
   const rows = rowsOf(lines.slice(0, at), o.item);
   const after = lines.slice(at + 1);
-  const { date, time } = dateTime(after);
+  const { date, time } = dateTime(after, !!o.looseDate);
   if (total === undefined || !rows.length || !date) return { ok: false, reason: rows.length ? "layout" : "lines" };
   const payment = [
     ...new Set(
