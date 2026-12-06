@@ -201,8 +201,8 @@ function finish(r: ShopResult, stores: ShopStore[]): ShopResult {
 }
 
 /**
- * Mode "atMost": the best plan per store count up to N (ADR 0016: the search stops at N, the variants replace the line "one more store would
- * save"), and the plan to show: the variant of the requested store count when it is offered (src/shopVariants.ts), else the best overall.
+ * Mode "atMost": the winner per store count (most items bought at a real price, then the lowest number) up to N (ADR 0016: the search stops at N, the variants replace the line "one more store would
+ * save"), and the plan to show: the variant of the requested store count when it is offered (src/shopVariants.ts), else the cheapest variant (lowest number, a tie to fewer stores).
  */
 function searchSets(ctx: Context, storeCount?: number): Pick<ShopResult, "byStoreCount"> & { best: Built | null } {
   const n = Math.min(ctx.s.maxStores, ctx.stores.length);

@@ -73,7 +73,8 @@ describe("the number of a plan that cannot buy everything", () => {
   it("shows the number of the variant as the total, with the part for the item that is not in the plan named once, from the real price elsewhere", async () => {
     setLanguage("en");
     mount(`# Stores\n\n## Penny\n\n## Rewe\n\n${TWO}\n`, undefined, { shopMaxStores: 2 });
-    // the 2-store plan buys everything; the 1-store plan (Rewe) leaves the milk, which Penny sells for 1,00: the same number on both buttons, so the first selection is the plan with fewer stores
+    // the 2-store plan buys everything; the 1-store plan (Rewe) leaves the milk, which Penny sells for 1,00:
+    // the same number on both buttons (items 1,20 plus the milk at 1,00), and a tie goes to the plan with fewer stores (ADR 0016, choice 1)
     expect(buttons().map((b) => b.getAttribute("aria-pressed"))).toEqual(["true", "false"]);
     expect(g.root.querySelector("[data-stand-in]")).toBeNull();
     const total = () => g.root.querySelector(".rz-sp-gesamt-summe")?.textContent;
@@ -113,7 +114,7 @@ describe("the number of a plan that cannot buy everything", () => {
     await click(only);
     // leave Rewe out: its Mehl is then a real price of a store the user took off, not a number to compare
     const rewe = [...g.root.querySelectorAll<HTMLInputElement>(".rz-sp-wahl input")].find((i) =>
-      /Rewe/.test(i.parentElement?.textContent ?? ""),
+      /Rewe/i.test(i.parentElement?.textContent ?? ""),
     );
     await click(rewe);
     expect(g.root.querySelectorAll(".rz-sp-wahl input:checked")).toHaveLength(1);
