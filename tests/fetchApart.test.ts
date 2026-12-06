@@ -180,7 +180,14 @@ describe("the notice and the hosts it names", () => {
     const before = new DeviceChoices(store(true), store(true), undefined, store("2026-12-03"));
     expect(before.confirmed()).toBe(false);
     expect(before.autoOn()).toBe(false);
-    expect(NOTICE_VERSION >= "2026-12-05").toBe(true);
+    expect(NOTICE_VERSION >= "2026-12-06").toBe(true);
+  });
+
+  it("a device that confirmed the notice of 05.12.2026 has not seen REWE's host: it is asked again", () => {
+    const before = new DeviceChoices(store(true), store(true), undefined, store("2026-12-05"));
+    expect(before.confirmed()).toBe(false);
+    expect(before.autoOn()).toBe(false);
+    expect(NOTICE_VERSION).toBe("2026-12-06");
   });
 
   it("confirming writes the version, and the same version stays confirmed", () => {

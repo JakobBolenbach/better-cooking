@@ -27,11 +27,15 @@ async function scrollToIngredients({ page, shot, view }) {
   await shot("recipe-groups-ingredients");
 }
 
-/** The EDEKA block lies below the fold: scroll to it and look at the sentence about EDEKA's terms. Nothing is tapped: the search would ask edeka.de. */
+/** The EDEKA and REWE blocks lie below the fold: scroll to each and look at its sentence about the terms. Nothing is tapped: the search would ask edeka.de or rewe.de. */
 async function scrollToEdeka({ page, shot, view }) {
   await page.locator(`${view} #rz-edeka`).scrollIntoViewIfNeeded({ timeout: 5000 });
   await page.waitForTimeout(300);
   await shot("stores-edeka");
+  // The block goes to the top of the view, not just into it: on a phone the navigation bar would otherwise cover the note under the block.
+  await page.locator(`${view} #rz-rewe`).evaluate((el) => el.scrollIntoView({ block: "start" }));
+  await page.waitForTimeout(300);
+  await shot("stores-rewe");
 }
 
 /**

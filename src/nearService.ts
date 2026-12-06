@@ -4,6 +4,8 @@
 // again). Tested through tests/nearService.test.ts.
 
 import { edeka } from "./chains/edeka";
+import { rewe } from "./chains/rewe";
+import type { ChainSource } from "./chains/types";
 import type { StoreFinder } from "./findStoresService";
 import type { LocalStore } from "./localStore";
 import type { NearApi } from "./nearApi";
@@ -15,16 +17,22 @@ import type { TileFetch } from "./tileLoader";
 
 export interface NearHost {
   searcher: Pick<RadiusSearcher, "geocode" | "search" | "cancel">;
-  /** The search of one chain's markets by postcode or place (EDEKA's block); shares the request gate with the price fetch and the radius search. */
+  /** The search of one chain's markets by postcode or place (the EDEKA and REWE blocks); shares the request gate with the price fetch and the radius search. */
   finder: Pick<StoreFinder, "search" | "cancel">;
   stores: Pick<StoresNotes, "setPlace">;
   confirmation: LocalStore;
   version: string;
+  /** The device is a phone or tablet (Platform.isMobile): REWE is not offered there yet (ADR 0018 choice 7). */
+  mobile?: boolean;
   /** Test seam: the transport of the tiles (the plugin's `requestUrl`). */
   fetchTile?: TileFetch;
 }
 
 export function nearApi(host: NearHost): NearApi {
+  const markets = async (chain: ChainSource, typed: string) => {
+    const found = await host.finder.search(parseQuery(typed), [chain], () => undefined);
+    return found[0] ?? { chain, status: "error" as const, markets: [] };
+  };
   return {
     geocode: (typed) => host.searcher.geocode(typed),
     search: (req, onStep) => host.searcher.search(req, onStep),
@@ -32,10 +40,9 @@ export function nearApi(host: NearHost): NearApi {
       host.searcher.cancel();
       host.finder.cancel();
     },
-    findEdeka: async (typed) => {
-      const found = await host.finder.search(parseQuery(typed), [edeka], () => undefined);
-      return found[0] ?? { chain: edeka, status: "error", markets: [] };
-    },
+    findEdeka: (typed) => markets(edeka, typed),
+    findRewe: (typed) => markets(rewe, typed),
+    reweOffered: () => host.mobile !== true,
     setPlace: (change) => host.stores.setPlace(change),
     confirmed: () => {
       try {

@@ -134,7 +134,8 @@ export interface RunEntry {
   /** The offers are the national ones because the representative market has no offer region (a hand-typed id, no region known): the line says so (ADR 0012 D5). */
   national?: boolean;
   /** The chain was not fetched: it is not built (`unavailable`), no stop of it has a market id (`noMarket`), its markets are not in the chain's list any more, the note in the way is not ours, a note per store of the beta waits for the migration (`migrate`), the run was cancelled before it, or (reference target) no item was left to ask after the chains of the run (`nothingToAsk`). */
-  skipped?: "unavailable" | "noMarket" | "marketGone" | "foreign" | "migrate" | "cancelled" | "nothingToAsk";
+  skipped?:
+    "unavailable" | "thisDevice" | "noMarket" | "marketGone" | "foreign" | "migrate" | "cancelled" | "nothingToAsk";
 }
 
 const count = (lang: Lang, n: number, one: Key, many: Key): string => trIn(lang, n === 1 ? one : many, { n });
@@ -159,6 +160,7 @@ function entryLine(e: RunEntry, lang: Lang): string {
   if (e.skipped) {
     const key = {
       unavailable: "fetchUnavailable",
+      thisDevice: "fetchThisDevice",
       noMarket: "fetchNoMarket",
       marketGone: "fetchMarketGone",
       foreign: "fetchForeign",
@@ -197,7 +199,7 @@ function entryLine(e: RunEntry, lang: Lang): string {
     case "offline":
       return trIn(lang, "fetchOffline", { name });
     case "error":
-      return trIn(lang, "fetchError", { name });
+      return trIn(lang, e.outcome.marketGone ? "fetchMarketSearch" : "fetchError", { name });
   }
 }
 

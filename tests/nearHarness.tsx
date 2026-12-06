@@ -10,6 +10,7 @@ import { useStoresUi, type StoresResult } from "../src/ui/storesUi";
 import { editStoresNote, type StoresEdit } from "../src/storesEdit";
 import { IDLE, type PricesApi } from "../src/fetchProgress";
 import { edeka } from "../src/chains/edeka";
+import { rewe } from "../src/chains/rewe";
 import type { Market } from "../src/chains/types";
 import type { ChainSearch } from "../src/findStores";
 import type { NearApi } from "../src/nearApi";
@@ -30,6 +31,18 @@ export const EDEKA_MARKET: Market = {
   street: "Musterweg 1",
   zip: "50667",
   town: "Köln",
+  lat: 50.94,
+  lon: 6.96,
+};
+/** An invented REWE market, as the market selection gives it. */
+export const REWE_MARKET: Market = {
+  chain: "rewe",
+  id: "1234567",
+  label: "REWE Markt, Musterweg 2, 50667 Köln / Mitte",
+  name: "REWE Markt",
+  street: "Musterweg 2",
+  zip: "50667",
+  town: "Köln / Mitte",
   lat: 50.94,
   lon: 6.96,
 };
@@ -69,6 +82,10 @@ export const st: {
   searchGate: Promise<void> | undefined;
   /** What the search of EDEKA's markets answers. */
   edekaAnswer: ChainSearch;
+  /** What the search of REWE's markets answers. */
+  reweAnswer: ChainSearch;
+  /** REWE is offered on this device (false: a phone). */
+  reweOffered: boolean;
 } = {
   text: "",
   confirmed: false,
@@ -80,6 +97,8 @@ export const st: {
   startAtField: false,
   searchGate: undefined,
   edekaAnswer: { chain: edeka, status: "found", markets: [EDEKA_MARKET] },
+  reweAnswer: { chain: rewe, status: "found", markets: [REWE_MARKET] },
+  reweOffered: true,
 };
 export const calls = {
   geocode: [] as string[],
@@ -87,6 +106,7 @@ export const calls = {
   setPlace: [] as PlaceChange[],
   tiles: 0,
   edeka: [] as string[],
+  rewe: [] as string[],
 };
 
 /** The fake plugin: the same note functions as the plugin, so what the page shows is what the note holds. */
@@ -117,7 +137,7 @@ const api: NearApi = {
         report({}),
         report({ id: "aldi-nord", name: "Aldi Nord", status: "none", inRadius: 0, kept: 0, hints: ["suedHere"] }),
         report({ id: "globus", name: "Globus", status: "failed", reason: "blocked", inRadius: 0, kept: 0 }),
-        report({ id: "rewe", name: "REWE", status: "notSearchable", why: "bot", inRadius: 0, kept: 0 }),
+        report({ id: "netto", name: "Netto", status: "notSearchable", why: "bot", inRadius: 0, kept: 0 }),
       ],
       merge: { result: merged.result, reason: merged.reason },
       requests: 3,
@@ -129,6 +149,11 @@ const api: NearApi = {
   findEdeka: (typed) => {
     calls.edeka.push(typed);
     return Promise.resolve(st.edekaAnswer);
+  },
+  reweOffered: () => st.reweOffered,
+  findRewe: (typed) => {
+    calls.rewe.push(typed);
+    return Promise.resolve(st.reweAnswer);
   },
   setPlace: (change) => {
     calls.setPlace.push(change);
@@ -242,7 +267,9 @@ afterEach(() => {
   st.startAtField = false;
   st.searchGate = undefined;
   st.edekaAnswer = { chain: edeka, status: "found", markets: [EDEKA_MARKET] };
-  calls.geocode.length = calls.search.length = calls.setPlace.length = calls.edeka.length = 0;
+  st.reweAnswer = { chain: rewe, status: "found", markets: [REWE_MARKET] };
+  st.reweOffered = true;
+  calls.geocode.length = calls.search.length = calls.setPlace.length = calls.edeka.length = calls.rewe.length = 0;
   calls.tiles = 0;
   edits.length = 0;
   setLanguage("en");
