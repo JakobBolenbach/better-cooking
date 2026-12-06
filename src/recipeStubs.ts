@@ -46,9 +46,9 @@ export function stubOf(p: BetterCookingPlugin, file: TFile): NoteStub {
 }
 
 export function recipeStubs(p: BetterCookingPlugin): NoteStub[] {
-  const { app, settings, lists } = p;
+  const { app, lists } = p;
   return app.vault
     .getMarkdownFiles()
-    .filter((f) => !lists.isListNote(f.path) && isRecipeFile(f.path, settings.folder))
+    .filter((f) => !lists.isListNote(f.path) && isRecipeFile(f.path, p.resolvedFolder()))
     .map((file) => stubOf(p, file));
 }

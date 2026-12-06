@@ -3,6 +3,7 @@
 // product pages the chain reads first for them (derived from the stored regular rows that pass the product match, never stored as a link).
 // Also the pause after a refusal. Pure, no Obsidian, no network, no clock (today is passed in). Tested in tests/fetchPlan.test.ts.
 
+import { kindOf } from "./chains/brandKinds";
 import { PAGES_PER_ITEM } from "./chains/aldiNordRegular";
 import type { ChainSource, WantedItem } from "./chains/types";
 import { addDays } from "./dates";
@@ -142,7 +143,12 @@ export function wantedOf(items: readonly ShopItem[]): WantedItem[] {
  * The rows of Kind `regular` of a catalog that pass the product match for an item, best first (newest on a tie). A product the user or the
  * AI refused ("Not this product", `no` / `ai-no`) is no match: it neither makes the item fresh nor gives a page to read first.
  */
-function matching(item: WantedItem, rows: readonly RegularRow[], refused: ReadonlySet<string>): RegularRow[] {
+function matching(
+  item: WantedItem,
+  rows: readonly RegularRow[],
+  refused: ReadonlySet<string>,
+  chain?: string,
+): RegularRow[] {
   const wanted = [item.name, ...(item.alt ?? [])].map((n) => prepareItem(n, item.container ?? item.unit));
   const scored: { row: RegularRow; score: number }[] = [];
   for (const row of rows) {
@@ -151,6 +157,7 @@ function matching(item: WantedItem, rows: readonly RegularRow[], refused: Readon
       title: row.product,
       brand: row.brand || undefined,
       amount: row.amount || undefined,
+      extra: kindOf(chain, row.brand, row.product),
     });
     const score = Math.max(-1, ...wanted.map((w) => scoreProduct(w, product) ?? -1));
     if (score >= 0) scored.push({ row, score });
@@ -197,7 +204,7 @@ export function dueItems(
   const out: WantedItem[] = [];
   const newest = new Map<string, string>();
   for (const item of items) {
-    const found = matching(item, rows, refusedTitles(options, item));
+    const found = matching(item, rows, refusedTitles(options, item), catalog?.header.chain);
     const fresh = found.some((r) => daysBetween(r.seen, today) <= REGULAR_FRESH_DAYS);
     if (!force && (fresh || missed(catalog?.header, item.key, today))) continue;
     const pages = [...new Set(found.map((r) => r.page).filter(Boolean))].slice(0, PAGES_PER_ITEM);

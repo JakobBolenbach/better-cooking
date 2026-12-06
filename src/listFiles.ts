@@ -1,7 +1,10 @@
 // Which file each plugin note uses (issue #76, ADR 0012): the shopping list, the meal plan, the Stores note and the cards note. Nothing is stored for
-// this: the choice is made again at every access from the files that exist (`resolveListNote`), see src/listNoteResolve.ts. The Stores
-// note and the cards note lie next to the shopping list by default, and a default-named file that is a recipe (type field
-// `rezept`/`recipe`) is not adopted; a default-named file is the cards note only if it has cards (`countCards`). `ListNotes` (src/listNotes.ts) builds the note operations on this.
+// this: the choice is made again at every access from the files that exist (`resolveListNote`), see src/listNoteResolve.ts. Where the
+// default notes lie depends on the layout of the device (ADR 0015, src/layout.ts): the old places (the top of the vault; the Stores and cards
+// notes next to the place the shopping list SETTING names, never next to where a list was found) or the tree under `Better Cooking/`. The
+// layout's place is looked at first, then the other layout's; a note found at the other place is used where it lies and never pinned.
+// A default-named file that is a recipe (type field `rezept`/`recipe`) is not adopted; a default-named file at an old place is the cards
+// note only if it has cards (`countCards`), in `Privat/` of the tree any one is. `ListNotes` (src/listNotes.ts) builds the note operations on this.
 import { TFile, normalizePath, type TFolder } from "obsidian";
 import type BetterCookingPlugin from "./main";
 import { joinPath, nameKey } from "./folder";
@@ -19,6 +22,8 @@ import {
 } from "./listNoteResolve";
 import { findFile, findFolder, freeNoteName } from "./vaultNames";
 import { NOTE_WORDS, type NoteLang } from "./noteFormat";
+import { LayoutState } from "./layoutState";
+import { PRIVATE_FOLDER, TREE_FOLDER, type Layout } from "./layout";
 
 const KINDS = ["shoppingList", "mealPlan", "storesNote", "cardsNote"] as const satisfies readonly ListKind[];
 /** The notes that lie next to the shopping list by default and have a name of their own (a recipe may hold the default). */
@@ -36,6 +41,39 @@ export class ListFiles {
   private lastUsed: Partial<Record<ListKind, string>> = {};
   /** Paths resolved by `peek`, dropped when a note is created, renamed or deleted or a setting changed (`forget`). */
   private peeked = new Map<string, string>();
+  /** The layout of this device and the recipe folder it gives (ADR 0015). */
+  readonly layout = new LayoutState({
+    app: this.plugin.app,
+    settings: () => this.plugin.settings,
+    entries: (path) => this.entriesAt(path),
+    // Read at the time of use: the plugin sets it in onload.
+    memory: () => this.plugin.newInstallMemory,
+    flipped: () => this.plugin.layoutFlipped(),
+  });
+
+  /** Registers the vault events that decide the layout and the resolved paths (ADR 0015 point 4). */
+  watchVault() {
+    const vault = this.plugin.app.vault;
+    this.plugin.registerEvent(vault.on("create", (f) => this.vaultEvent("other", f.path)));
+    this.plugin.registerEvent(vault.on("delete", (f) => this.vaultEvent("other", f.path)));
+    this.plugin.registerEvent(vault.on("rename", (f, old) => this.vaultEvent("other", f.path, old)));
+    this.plugin.registerEvent(vault.on("modify", (f) => this.vaultEvent("modify", f.path)));
+  }
+
+  /** A vault event: worked out again if it touches a place the layout depends on, and the resolved paths are dropped. */
+  vaultEvent(kind: "modify" | "other", path: string, old?: string) {
+    // A change of a note's text only matters where entries are counted; created, deleted and renamed files always drop the resolved paths.
+    const hit = this.layout.event(kind, path, old);
+    if (hit || kind === "other") this.forget();
+    // A changed list note at the top is unread until it is counted again, and an unread note counts as old evidence: read it now, so the window is short.
+    if (hit && kind === "modify") void this.settle().catch(() => undefined);
+  }
+
+  /** The recipe folder for a write: the notes the layout depends on are read first (ADR 0015 point 4), so a write never lands in a layout that a note not read yet would have changed. */
+  async recipeFolderForWrite(): Promise<string> {
+    await this.settle();
+    return this.layout.recipeFolder();
+  }
 
   /** A note was created, renamed or deleted: resolved paths are worked out again. */
   forget() {
@@ -54,18 +92,21 @@ export class ListFiles {
    */
   pinBeside(fresh: Partial<Settings>): Partial<Settings> {
     const s = this.plugin.settings;
-    if (!("shoppingList" in fresh)) return fresh;
+    // Only the old layout puts these notes next to the list; in the tree their places do not depend on it and nothing is pinned.
+    if (!("shoppingList" in fresh) || this.layout.current() !== "old") return fresh;
     // Only a move to another folder takes the default place away.
     const to = (fresh.shoppingList ?? "").trim();
     const newDir = to ? normalizePath(withExtension(to)).replace(/\/?[^/]*$/, "") : "";
-    if (nameKey(newDir) === nameKey(this.dirOf("storesNote"))) return fresh;
+    if (nameKey(newDir) === nameKey(this.besideDir())) return fresh;
     const vault = this.plugin.app.vault;
     let out = fresh;
     for (const kind of BESIDE) {
       if (kind in fresh || s[kind].trim()) continue;
       const path = [this.lastUsed[kind], this.peek(kind)].find((p) => p !== undefined && findFile(vault, p));
       // A cards note that was found (not made by the plugin, which pins its own) is pinned only if it has cards: the name alone proves nothing.
-      if (path && (kind !== "cardsNote" || this.hasEntries(path))) out = { ...out, [kind]: path };
+      // A note at the tree's place (the fallback) is read where it lies and never pinned.
+      if (path && this.atOldPlace(kind, path) && (kind !== "cardsNote" || this.hasEntries(path)))
+        out = { ...out, [kind]: path };
     }
     return out;
   }
@@ -76,11 +117,53 @@ export class ListFiles {
     return !!c && c.entries > 0 && c.mtime === findFile(this.plugin.app.vault, path)?.stat.mtime;
   }
 
-  /** The folder a kind's default notes are looked for in: the top of the vault; the Stores note: next to the shopping list. */
+  /** The folder of the old layout where the Stores and cards notes lie: next to the shopping list's SETTING (never to where a list was found). */
+  private besideDir(): string {
+    const own = this.plugin.settings.shoppingList.trim();
+    return own ? normalizePath(withExtension(own)).replace(/\/?[^/]*$/, "") : "";
+  }
+
+  /** The folders a kind's default notes may lie in at a layout's place, the one a new note goes to first. */
+  private placeDirs(kind: ListKind, layout: Layout): string[] {
+    if (layout === "old") return [isBeside(kind) ? this.besideDir() : ""];
+    if (kind !== "cardsNote") return [TREE_FOLDER];
+    const lang = this.plugin.noteLang();
+    const names = [PRIVATE_FOLDER[lang], PRIVATE_FOLDER[lang === "de" ? "en" : "de"]].map((n) => `${TREE_FOLDER}/${n}`);
+    const vault = this.plugin.app.vault;
+    return [
+      ...names.filter((n) => findFolder(vault, n) !== null),
+      ...names.filter((n) => findFolder(vault, n) === null),
+    ];
+  }
+
+  /** The two places of a kind, the current layout's first. */
+  private places(kind: ListKind): { layout: Layout; dirs: string[] }[] {
+    const now = this.layout.current();
+    return [now, now === "old" ? "tree" : "old"].map((layout) => ({
+      layout: layout as Layout,
+      dirs: this.placeDirs(kind, layout as Layout),
+    }));
+  }
+
+  /** The folder a new note of a kind is created in: the layout's place (for the cards note the `Privat/` folder that exists, else the note language's). */
   private dirOf(kind: ListKind): string {
-    if (!isBeside(kind)) return "";
-    const list = this.compute("shoppingList").choice.path;
-    return list.includes("/") ? list.slice(0, list.lastIndexOf("/")) : "";
+    return this.places(kind)[0].dirs[0];
+  }
+
+  private atOldPlace(kind: ListKind, path: string): boolean {
+    const dir = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
+    return this.placeDirs(kind, "old").some((d) => nameKey(d) === nameKey(dir));
+  }
+
+  /** May the path of a note be written into the settings? Only a note at its old place, in the old layout (ADR 0015 point 7). */
+  pinnable(kind: ListKind, path: string): boolean {
+    return this.layout.current() === "old" && this.atOldPlace(kind, path);
+  }
+
+  /** Entries of a note counted at its present change time; undefined if not counted (yet). */
+  entriesAt(path: string): number | undefined {
+    const c = this.counted.get(path);
+    return c && c.mtime === findFile(this.plugin.app.vault, path)?.stat.mtime ? c.entries : undefined;
   }
 
   private isRecipe(file: TFile): boolean {
@@ -90,27 +173,43 @@ export class ListFiles {
     return [...keys].some((k) => ["rezept", "recipe"].includes(String(fm[k] ?? "").toLowerCase()));
   }
 
-  /** The notes with a default name of either language in the kind's folder; entries only as far as counted. */
-  private foundDefaults(kind: ListKind): ListFile[] {
-    const dir = this.dirOf(kind);
+  /** The default-named notes of either language directly in the folders `dirs`; entries only as far as counted. */
+  private defaultsIn(kind: ListKind, dirs: string[], needCards: boolean): ListFile[] {
     const vault = this.plugin.app.vault;
-    const folder: TFolder | null = dir ? vault.getFolderByPath(findFolder(vault, dir) ?? dir) : vault.getRoot();
-    const files = (folder?.children ?? []).filter(
-      (f): f is TFile => f instanceof TFile && f.extension.toLowerCase() === "md",
-    );
-    const names = new Set(
-      defaultMatches(
-        files.map((f) => f.name),
-        kind,
-      ),
-    );
-    return files
-      .filter((f) => names.has(f.name) && (!isBeside(kind) || !this.isRecipe(f)))
-      .map((f) => {
-        const c = this.counted.get(f.path);
-        return { path: f.path, mtime: f.stat.mtime, ...(c?.mtime === f.stat.mtime ? { entries: c.entries } : {}) };
-      })
-      .filter((f) => kind !== "cardsNote" || f.entries === undefined || f.entries > 0);
+    return dirs.flatMap((dir) => {
+      const folder: TFolder | null = dir ? vault.getFolderByPath(findFolder(vault, dir) ?? dir) : vault.getRoot();
+      const files = (folder?.children ?? []).filter(
+        (f): f is TFile => f instanceof TFile && f.extension.toLowerCase() === "md",
+      );
+      const names = new Set(
+        defaultMatches(
+          files.map((f) => f.name),
+          kind,
+        ),
+      );
+      return files
+        .filter((f) => names.has(f.name) && (!isBeside(kind) || !this.isRecipe(f)))
+        .map((f) => {
+          const c = this.counted.get(f.path);
+          return { path: f.path, mtime: f.stat.mtime, ...(c?.mtime === f.stat.mtime ? { entries: c.entries } : {}) };
+        })
+        .filter((f) => !needCards || f.entries === undefined || f.entries > 0);
+    });
+  }
+
+  /**
+   * The notes with a default name that count for a kind, the layout's place first. The shopping list and the meal plan: the notes of both
+   * places (they compete by entries, `resolveListNote`). The Stores and cards notes: those of the first place that holds one (the other
+   * layout's place is the fallback). A cards note at an old place needs a card; in `Privat/` of the tree an empty one is the plugin's.
+   */
+  private foundDefaults(kind: ListKind): ListFile[] {
+    const lists = !isBeside(kind);
+    const found: ListFile[] = [];
+    for (const p of this.places(kind)) {
+      found.push(...this.defaultsIn(kind, p.dirs, kind === "cardsNote" && p.layout === "old"));
+      if (!lists && found.length) break;
+    }
+    return found;
   }
 
   /**
@@ -120,14 +219,21 @@ export class ListFiles {
   async settle(): Promise<void> {
     for (const kind of KINDS) {
       if (this.own(kind)) continue;
-      // The cards note is counted also when it is alone: a default name proves nothing, the cards do.
-      for (const f of kind === "cardsNote" || this.foundDefaults(kind).length > 1 ? this.foundDefaults(kind) : []) {
+      // The cards note is counted also when it is alone: a default name proves nothing, the cards do. The notes at the top of the vault
+      // are counted too: they are evidence for the old layout only with entries (ADR 0015 point 4).
+      const found = this.foundDefaults(kind);
+      const top = this.defaultsIn(kind, [""], false);
+      for (const f of kind === "cardsNote" || found.length > 1
+        ? [...found, ...top.filter((t) => !found.some((x) => x.path === t.path))]
+        : top) {
         if (f.entries !== undefined) continue;
         const file = this.plugin.app.vault.getFileByPath(f.path);
         if (!file) continue;
         try {
           const entries = countListEntries(kind, await this.plugin.app.vault.cachedRead(file));
           this.counted.set(f.path, { mtime: file.stat.mtime, entries });
+          // A counted note can change the layout (an empty list is no evidence), so the layout is looked at again too.
+          this.layout.invalidate();
           this.forget();
         } catch {
           // Not readable now: stays uncounted (not 0), the one of the note language is used.
@@ -182,7 +288,7 @@ export class ListFiles {
   /** The path a note uses now, without remembering anything (a question, not a use); kept until `forget`. */
   peek(kind: ListKind): string {
     const s = this.plugin.settings;
-    const key = `${kind}|${s.storesNote}|${s.cardsNote}|${s.shoppingList}|${s.mealPlan}|${this.plugin.noteLang()}`;
+    const key = `${kind}|${s.storesNote}|${s.cardsNote}|${s.shoppingList}|${s.mealPlan}|${this.plugin.noteLang()}|${this.layout.current()}`;
     let path = this.peeked.get(key);
     if (path === undefined) {
       path = this.compute(kind).choice.path;
@@ -238,8 +344,10 @@ export class ListFiles {
       const own = this.plugin.settings[kind].trim();
       if (own && nameKey(path) === nameKey(normalizePath(withExtension(own)))) return true;
       if (defaultMatches([base], kind).length === 0) return false;
-      // The lists are looked for at the top of the vault only; the Stores and cards notes next to the shopping list.
-      return isBeside(kind) ? nameKey(this.peek(kind)) === nameKey(path) : !path.includes("/") && !own;
+      // The lists lie at the places of either layout; the Stores and cards notes where the lookup finds them.
+      if (isBeside(kind)) return nameKey(this.peek(kind)) === nameKey(path);
+      const dir = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
+      return !own && this.places(kind).some((p) => p.dirs.some((d) => nameKey(d) === nameKey(dir)));
     });
   }
 }
