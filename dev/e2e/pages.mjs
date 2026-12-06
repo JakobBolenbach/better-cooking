@@ -1,6 +1,7 @@
 // The screens `pnpm e2e` photographs. To cover a screen you changed, add an entry to `pagesFor()`: a name, the argument
 // of the plugin's open() and, if the screen needs a click or a scroll first, an `after` hook that takes more shots.
 // `ctx` is { page, shot, view } (see shoot.mjs); `shot(name)` saves a screenshot of the window.
+import { QR_TEXT, qrPng } from "./qrPicture.mjs";
 
 /** The recipes the shots use, by vault path and UI language. Fixed on purpose: a renamed fixture fails with a clear message. */
 const RECIPES = {
@@ -26,11 +27,123 @@ async function scrollToIngredients({ page, shot, view }) {
   await shot("recipe-groups-ingredients");
 }
 
-/** The EDEKA block lies below the fold: scroll to it and look at the sentence about EDEKA's terms. Nothing is tapped: the search would ask edeka.de. */
+/** The EDEKA and REWE blocks lie below the fold: scroll to each and look at its sentence about the terms. Nothing is tapped: the search would ask edeka.de or rewe.de. */
 async function scrollToEdeka({ page, shot, view }) {
   await page.locator(`${view} #rz-edeka`).scrollIntoViewIfNeeded({ timeout: 5000 });
   await page.waitForTimeout(300);
   await shot("stores-edeka");
+  // The block goes to the top of the view, not just into it: on a phone the navigation bar would otherwise cover the note under the block.
+  await page.locator(`${view} #rz-rewe`).evaluate((el) => el.scrollIntoView({ block: "start" }));
+  await page.waitForTimeout(300);
+  await shot("stores-rewe");
+}
+
+/**
+ * The card dialog in the real Obsidian reads a generated QR code from a picture (#413, ADR 0017): add card, the file input gets a PNG,
+ * the number must become the text of the code and the type QR. This is the path no unit test reaches (canvas, createImageBitmap, activeDocument).
+ * A second picture, light on dark, goes through the inverted run. Throws (the run fails) if the text does not arrive.
+ */
+async function readQrPicture({ page, shot, view }) {
+  await page.locator(`${view} .rz-kk > div > .rz-knopf-haupt`).first().click();
+  const dialog = page.locator(".rz-kk-datei").first();
+  await dialog.waitFor({ state: "attached", timeout: 5000 });
+  console.log(
+    "QR picture: BarcodeDetector in this Obsidian:",
+    await page.evaluate(() => typeof window.BarcodeDetector),
+  );
+  const number = page.locator(".rz-kk-felder .rz-feld input[type=text]").nth(1);
+  for (const [name, o] of [
+    ["qr-read", {}],
+    ["qr-read-inverted", { invert: true }],
+  ]) {
+    await number.fill("");
+    const buffer = await qrPng(page, QR_TEXT, o);
+    await dialog.setInputFiles({ name: `${name}.png`, mimeType: "image/png", buffer });
+    // the number field fills when the reader is done (the status line is the same text both times, so it cannot tell)
+    for (
+      let i = 0;
+      i < 60 && // up to 15 s
+      !(await number.inputValue());
+      i++
+    )
+      await page.waitForTimeout(250);
+    const got = await number.inputValue();
+    if (got !== QR_TEXT)
+      throw new Error(
+        `QR picture (${name}): the dialog shows ${JSON.stringify(got)}, expected ${JSON.stringify(QR_TEXT)}`,
+      );
+    const type = await page.locator(".rz-kk-felder select").inputValue();
+    if (type !== "qr") throw new Error(`QR picture (${name}): the type is ${type}, expected qr`);
+    if (name === "qr-read") {
+      await page.waitForTimeout(600); // the sheet slides up on a phone
+      await shot("cards-qr-read");
+    }
+  }
+  await showQrFull({ page, shot, view });
+}
+
+/**
+ * Saves the read card, taps it and looks at the full screen (#436 review): the card name, the close cross, the toggle and the corners of the code must be inside the
+ * window (on a phone the bar of the view and the navigation bar once seemed to cover them), then the cross closes it.
+ */
+async function showQrFull({ page, shot, view }) {
+  // a photo as well, so that the full screen has the toggle at its foot (it sits where the bar of Obsidian mobile lies)
+  await page
+    .locator(".rz-kk-datei")
+    .nth(1)
+    .setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: await qrPng(page, QR_TEXT, {}) });
+  await page.locator(".rz-kk-felder .rz-feld input[type=text]").first().fill(`Muster ${Date.now()}`); // every round adds one card to the same vault, so the name must be new;
+  await page
+    .locator(".rz-fenster button")
+    .filter({ hasText: /^(Save|Speichern)$/ })
+    .click();
+  await page.locator(".rz-fenster").waitFor({ state: "detached", timeout: 5000 });
+  await page.locator(`${view} .rz-kk-knopf`).first().click();
+  const full = page.locator(".rz-kk-voll");
+  await full.waitFor({ state: "visible", timeout: 5000 });
+  await page.waitForTimeout(400);
+  await shot("cards-qr-full");
+  const inWindow = await page.evaluate(() => {
+    const out = [];
+    // The toggle at the foot (only a card with code and photo has one) and the four corners of the code and the edges of the toggle: a bar of Obsidian lies over the bottom.
+    for (const [sel, probe] of [
+      [".rz-kk-voll-name", "center"],
+      [".rz-kk-voll-zu", "center"],
+      [".rz-kk-voll-qr", "corners"],
+      [".rz-kk-voll-knopf", "edges"], // a pill: its corners are not part of its shape
+    ]) {
+      const el = document.querySelector(sel);
+      const r = el?.getBoundingClientRect();
+      if (!r) {
+        out.push(`${sel} missing`);
+        continue;
+      }
+      const [cx, cy] = [r.left + r.width / 2, r.top + r.height / 2];
+      const points = [[cx, cy]];
+      if (probe === "corners")
+        points.push(
+          [r.left + 2, r.top + 2],
+          [r.right - 2, r.top + 2],
+          [r.left + 2, r.bottom - 2],
+          [r.right - 2, r.bottom - 2],
+        );
+      if (probe === "edges") points.push([r.left + 4, cy], [r.right - 4, cy], [cx, r.top + 2], [cx, r.bottom - 2]);
+      const by = [];
+      const covered = points.filter(([x, y]) => {
+        const top = document.elementFromPoint(x, y);
+        if (top && !el.contains(top)) by.push(`${top.tagName}.${String(top.className).split(" ")[0]}`);
+        return !top || !el.contains(top);
+      }).length;
+      if (r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth || covered)
+        out.push(
+          `${sel} ${[r.left, r.top, r.right, r.bottom].map(Math.round)} (covered points: ${covered} by ${[...new Set(by)].join(", ")})`,
+        );
+    }
+    return out;
+  });
+  if (inWindow.length) throw new Error(`QR full screen: not fully visible or covered: ${inWindow.join("; ")}`);
+  await page.locator(".rz-kk-voll-zu").click();
+  await full.waitFor({ state: "detached", timeout: 5000 });
 }
 
 /** Every step of the first-start guide: "Next" up to the step with the three ways, then "just look around" to the last step. */
@@ -118,6 +231,7 @@ export function pagesFor(lang) {
     { name: "recipe", start: { recipe: r.plain } },
     { name: "recipe-groups", start: { recipe: r.groups }, after: scrollToIngredients },
     { name: "shopping", start: { page: "shopping" }, after: shootRecipeNameStates },
+    { name: "cards", start: { page: "cards" }, after: readQrPicture },
     { name: "plan", start: { page: "plan" } },
     { name: "what-to-cook", start: { page: "cook" } },
     { name: "stores", start: { page: "stores" }, after: scrollToEdeka },

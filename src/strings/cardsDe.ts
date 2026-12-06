@@ -1,10 +1,10 @@
 // German interface strings of the loyalty cards (#238, ADR 0012); added to src/strings/de.ts by src/i18n.ts.
 export const cardsDe = {
-  pageCards: "Karten",
+  pageCards: "Kundenkarten",
   cardsLink: "Kundenkarten",
   cardsLinkLabel: "Kundenkarten öffnen",
   cardsIntro:
-    "Deine Kundenkarten für die Kasse: Tippe eine Karte an, dann steht der Strichcode groß auf weißem Grund. Die Karten stehen in einer Notiz.",
+    "Deine Kundenkarten für die Kasse: Tippe eine Karte an, dann steht der Strich- oder QR-Code groß auf weißem Grund. Die Karten stehen in einer Notiz.",
   cardsWarn:
     "Die Notiz und die Fotos werden synchronisiert wie jede Notiz. Liegt dein Vault in einem öffentlichen Git-Repository oder einem geteilten Ordner, sehen andere die Nummern. PIN oder Passwörter gehören nicht hinein.",
   cardsEmpty: "Noch keine Karten. Lege deine erste an.",
@@ -55,6 +55,24 @@ export const cardsDe = {
   cardBadLength: "Die Ziffernzahl stimmt nicht.",
   cardBadCheck: "Die Prüfziffer stimmt nicht.",
   cardBadCharset: "Code 128 erlaubt nur Zeichen ohne Umlaute und Sonderzeichen.",
+  cardTypeQr: "QR-Code",
+  cardNumberLong:
+    "Dieser Typ nimmt höchstens {max} Zeichen auf, der Inhalt ist länger. Kürze ihn oder wähle einen anderen Typ, es wird nichts abgeschnitten.",
+  cardBadQrLong: "Der Text ist zu lang für einen QR-Code.",
+  cardReadQr: "QR-Code aus Bild lesen",
+  cardReadQrBusy: "Das Bild wird gelesen …",
+  cardReadQrDone: "Der Code wurde gelesen. Prüfe den Text, bevor du speicherst.",
+  cardReadQrNone: "In diesem Bild wurde kein QR-Code gefunden. Du kannst den Inhalt auch eintippen.",
+  cardReadQrFailed: "Das Bild konnte nicht gelesen werden. Du kannst den Inhalt auch eintippen.",
+  cardReadQrLong:
+    "Der Code enthält mehr als 2000 Zeichen, mehr als eine Karte aufnimmt. Du kannst den Inhalt stattdessen eintippen.",
+  cardReadQrEncoding:
+    "Dieser Code ist nicht als UTF-8-Text gespeichert (zum Beispiel Latin-1 oder Kanji) und lässt sich nicht genau übernehmen. Ein eingetippter Text ergäbe andere Bytes. Behalte die Karte als Foto oder nutze die App des Ladens.",
+  cardReadQrUnchecked:
+    "Der Code enthält Sonderzeichen, und seine Kodierung ließ sich nicht prüfen, deshalb wäre er vielleicht nicht genau übernommen. Ein eingetippter Text ergäbe dieselben Bytes und hilft nicht. Versuche ein schärferes Bild, behalte die Karte als Foto oder nutze die App des Ladens.",
+  cardReadQrNote:
+    "Das Bild wird nur auf diesem Gerät gelesen und nicht gespeichert, nur der Text des Codes landet in der Karte.",
+  cardNumberHintQr: "Der Inhalt des QR-Codes als Text",
   cardsConflict: "Die Karte wurde inzwischen in der Notiz geändert. Sie ist neu geladen, bitte versuch es noch einmal.",
   cardsFailed: "Die Karten konnten nicht gespeichert werden: {error}",
   cardsPhotoType: "Das ist kein Bild, das Obsidian zeigen kann (PNG, JPG, GIF, WebP, BMP, SVG oder AVIF).",

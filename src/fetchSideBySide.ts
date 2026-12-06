@@ -7,7 +7,7 @@
 
 /**
  * The requests a full run of a chain asks, from the README ("Network use") and the end-to-end run of 03.12.2026: Kaufland the offers page and the
- * store's offer list; Fristo the market page and its permanent prices; EDEKA the offer page of the market; Globus the flyer file and one search per item; Penny about 18 (the market list,
+ * store's offer list; Fristo the market page and its permanent prices; EDEKA the offer page of the market; REWE one search per due list item, at most 40; Globus the flyer file and one search per item; Penny about 18 (the market list,
  * the offers page, up to 15 category tiles, next week's page); Aldi Süd about 33 (26 flyer files, 7 pages of the main site); Aldi Nord two pages of offers,
  * the sitemap and one page per list item, so about as many as Aldi Süd for a normal list. This is a start-order hint and a tie-breaker, not a measure: chains of
  * different hosts do not wait for each other, so it only decides which chain's first request is sent first and who is served first when two chains wait
@@ -18,6 +18,7 @@ export const EXPECTED_REQUESTS: Readonly<Record<string, number>> = {
   kaufland: 2,
   fristo: 2,
   edeka: 1,
+  rewe: 40,
   globus: 5,
   penny: 18,
   "aldi-sued": 33,

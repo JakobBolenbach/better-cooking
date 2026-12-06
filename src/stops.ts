@@ -9,6 +9,7 @@
 
 import { chainOf } from "./chains";
 import { MARKET_ID as EDEKA_MARKET_ID } from "./chains/edekaData";
+import { MARKET_ID as REWE_MARKET_ID } from "./chains/reweData";
 import { MARKET_ID as FRISTO_MARKET_ID } from "./chains/fristoData";
 import { MARKET_ID as GLOBUS_MARKET_ID } from "./chains/globusData";
 import { STORE_ID } from "./chains/kauflandData";
@@ -101,6 +102,7 @@ const CHAIN_ID = new Map<string, RegExp>([
   ["penny", PENNY_MARKET_ID],
   ["fristo", FRISTO_MARKET_ID],
   ["edeka", EDEKA_MARKET_ID],
+  ["rewe", REWE_MARKET_ID],
 ]);
 const OSM_ID = /^osm:(node|way)\/\d{1,12}$/;
 const HAND_ID = /^hand:[0-9a-f]{8,16}$/;

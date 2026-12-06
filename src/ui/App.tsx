@@ -186,6 +186,7 @@ export function App(p: AppProps) {
     onPage: goPage,
     shoppingOpen,
     setupRow: !!p.setup && !!p.settings,
+    cardsRow: !!p.cards,
   };
   const running = p.jobs.filter((a) => !jobFailed(a)).length;
 

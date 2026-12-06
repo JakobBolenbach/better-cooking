@@ -1,7 +1,7 @@
 // The fields of the card dialog (issue #238): name, type, number and the optional photo. Part of the UI from
 // src/ui/cardDialog.tsx, without Obsidian.
 import { useEffect, useMemo, useRef } from "preact/hooks";
-import { CARD_TYPES, cardTypeLabel, type Card, type CardType } from "../cardsNote";
+import { CARD_TYPES, cardTypeLabel, maxNumber, type Card, type CardType } from "../cardsNote";
 import { language, tr, type Key } from "../i18n";
 import type { CardForm } from "./cardForm";
 import { reasonText } from "./cardScreen";
@@ -12,6 +12,7 @@ const TYPE_NAME: Record<CardType, Key> = {
   ean13: "cardTypeEan13",
   ean8: "cardTypeEan8",
   code128: "cardTypeCode128",
+  qr: "cardTypeQr",
   app: "cardTypeApp",
 };
 
@@ -55,6 +56,46 @@ function PhotoField(p: { form: CardForm; api: CardsApi }) {
   );
 }
 
+/** Reading the content of a QR code out of a picked picture (a photo or a screenshot); the file is read in memory and not saved. */
+function ReadQrField(p: { form: CardForm }) {
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <div class="rz-feld">
+      <input
+        ref={input}
+        type="file"
+        accept="image/*"
+        class="rz-kk-datei"
+        tabIndex={-1}
+        aria-hidden="true"
+        onChange={(e) => {
+          const el = e.target as HTMLInputElement;
+          const file = el.files?.[0] ?? null;
+          el.value = "";
+          void p.form.readQr(file);
+        }}
+      />
+      <div class="rz-kk-fotoknoepfe">
+        <button
+          type="button"
+          class="rz-knopf rz-knopf-klein"
+          disabled={p.form.reading}
+          onClick={() => input.current?.click()}
+        >
+          <Icon n="bild" large={14} />
+          {tr("cardReadQr")}
+        </button>
+      </div>
+      {p.form.info && (
+        <p class="rz-leise" role="status">
+          {p.form.info}
+        </p>
+      )}
+      <p class="rz-leise">{tr("cardReadQrNote")}</p>
+    </div>
+  );
+}
+
 export function CardFields(p: { form: CardForm; api: CardsApi; onEnter: (e: KeyboardEvent) => void }) {
   const { form } = p;
   const { card } = form;
@@ -94,7 +135,7 @@ export function CardFields(p: { form: CardForm; api: CardsApi; onEnter: (e: Keyb
         <input
           type="text"
           value={card.number}
-          maxLength={64}
+          maxLength={maxNumber(card.type)}
           inputMode={numeric ? "numeric" : "text"}
           autocomplete="off"
           aria-describedby="rz-kk-nummer-hinweis"
@@ -102,9 +143,16 @@ export function CardFields(p: { form: CardForm; api: CardsApi; onEnter: (e: Keyb
           onKeyDown={p.onEnter}
         />
         <span id="rz-kk-nummer-hinweis" class="rz-leise">
-          {tr("cardNumberHint")}
+          {tr(card.type === "qr" ? "cardNumberHintQr" : "cardNumberHint")}
         </span>
       </label>
+      {form.tooLong > 0 && (
+        <p class="rz-hinweis rz-hinweis-warn" role="alert">
+          <Icon n="warnung" large={16} />
+          {tr("cardNumberLong", { max: String(form.tooLong) })}
+        </p>
+      )}
+      <ReadQrField form={form} />
       {form.problem && card.number.trim() && (
         <p class="rz-hinweis rz-hinweis-warn">
           <Icon n="warnung" large={16} />

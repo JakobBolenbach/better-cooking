@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-01
-- Decided by: Jakob Bolenbach (owner decision 01.12.2026, issue #267); the choices of the Engineer and the Developer are listed in their own section and stand only until the owner confirms or changes them
+- Decided by: Jakob Bolenbach (owner decision 01.12.2026, issue #267); the choices of the Engineer and the Developer are listed in their own section and were confirmed by the owner on 06.12.2026 ("Ja passt" to the list of open decisions, i.e. as recommended)
 
 ## Context
 
@@ -22,12 +22,12 @@ Never a photo from a recipe website, never Unsplash or Pexels.
 
 **Marked as made by the AI.** The note says where its picture comes from in a quote line (`> …`) directly under the cover, in the note's language: "Picture made by your AI (model), not a photo of the real dish", the photo credit with title, author, licence (linked to its text on creativecommons.org) and the source page, or "Illustration by Better Cooking, not a photo". The recipe is still `import_weg: suggested` (ADR 0008).
 
-## Choices by the Engineer and the Developer (pending the owner's confirmation)
+## Choices by the Engineer and the Developer (confirmed by the owner 06.12.2026)
 
-The owner's decision names the endpoint of the own AI and `api.openverse.org`. These details go beyond it and need Jakob's yes (or a change):
+The owner's decision names the endpoint of the own AI and `api.openverse.org`. These details go beyond it; Jakob said yes to all of them on 06.12.2026:
 
 1. **The photo download goes to another host.** Openverse names the host of the image file (Flickr, Wikimedia and others). The plugin downloads from it, if it is a public https address (`isPublicAddress`, never the local network), so that host sees the device's address. The original is loaded only if Openverse says (`filesize`) that it is at most 5 MB and at most 4000 px wide; with the size missing, or bigger, the smaller picture at `api.openverse.org` stands in, and a candidate without one is skipped. If the file cannot be loaded, the thumbnail at Openverse is tried.
-2. **"Look for a free photo" (`findPhotos`) is on by default**, also for users with a local AI (Ollama, LM Studio) who may expect that nothing leaves the device. It only runs on the click on "Save as recipe" and sends one English search term. Alternative: off by default, asked once like the cost.
+2. **"Look for a free photo" (`findPhotos`) is on by default**, also for users with a local AI (Ollama, LM Studio) who may expect that nothing leaves the device (owner decision 06.12.2026: it stays on, also with a local AI). It only runs on the click on "Save as recipe" and sends one English search term. Alternative: off by default, asked once like the cost.
 3. **Relevance rule:** the title or tags of a photo must contain at least half of the words of the search term (otherwise no photo, the drawing stands).
 4. **The cost question** stands directly under the clicked idea, not in a dialog; its price comes from numbers in the preset and is worded in the interface language.
 5. **Time limits:** the AI's picture may take 90 seconds (it runs together with the text request), the photo search with its download 20 seconds; after that the recipe is saved with the next step (photo or drawing) and the user is told. A hanging picture request never holds back the recipe.

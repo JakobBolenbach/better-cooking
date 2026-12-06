@@ -204,10 +204,9 @@ export function failReason(e: unknown): FailReason {
   return "error";
 }
 
-/** Chains the search never reads, with the one-line reason (ADR 0012 D5, owner input 8). */
+/** Chains the search never reads, with the one-line reason (ADR 0012 D5, owner input 8). EDEKA and REWE are not here: their market is picked on its own (ADR 0012 "Amended 05.12.2026", ADR 0018). */
 export type NotSearchableWhy = "terms" | "bot" | "noPrices";
 export const NOT_SEARCHABLE: readonly { id: string; name: string; why: NotSearchableWhy }[] = [
-  { id: "rewe", name: "REWE", why: "bot" },
   { id: "netto", name: "Netto", why: "bot" },
   { id: "dm", name: "dm", why: "noPrices" },
   { id: "rossmann", name: "Rossmann", why: "bot" },

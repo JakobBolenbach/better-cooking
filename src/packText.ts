@@ -97,6 +97,9 @@ function piecesRead(t: string): (PackRead & { at: number }) | null {
 /** Words of a pack ("1-kg-Netz", "Beutel") and multipacks ("2 x 500 g"): such a 1 kg is a pack, not loose goods. */
 const PACKAGED = /netz|beutel|packung|pack(?![\p{L}])|schale|sack|kiste|karton|tüte|\d\s*[x×]\s*\d/iu;
 
+/** Does a retailer text name a pack ("Netz", "Beutel", "Schale", "2 x 500 g")? Also used for a product title. */
+export const namesPack = (text: string): boolean => PACKAGED.test(text);
+
 /**
  * The size in a retailer text as Amount, or null when there is none. The first size in the text wins: "je 400/450 g Becher" is "400 g"
  * (guessed), "je 670 g, Abtr.-Gew. 360 g" is "670 g". Only the whole field "je 100 g", "per kg", "je l" means goods by weight; "je 350 g" is a pack.
