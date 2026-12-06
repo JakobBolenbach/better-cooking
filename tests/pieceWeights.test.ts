@@ -261,6 +261,41 @@ describe("a weight on the list against a market that sells by the piece (#410)",
     const plain = row({ item: tomatoes.key, price: 0.4, amount: "je Stück", product: "Tomate" });
     expect(priceNeed(plain, tomatoes, true)).toMatchObject({ price: 2.8, pieces: 7 });
   });
+  it('reads a 1 kg title as a pack, too: "Rispentomaten 1 kg" sold "je Stück" is one tray, not seven pieces', () => {
+    const tomatoes = { key: ingredientKey("Tomaten"), amount: 500, unit: "g" };
+    const tray = row({ item: tomatoes.key, price: 2.99, amount: "je Stück", product: "Rispentomaten 1 kg" });
+    expect(priceNeed(tray, tomatoes, true)).toMatchObject({ price: 2.99 });
+    expect(priceNeed(tray, { ...tomatoes, amount: 1500 }, true)).toMatchObject({ price: 5.98 });
+  });
+  it("shows the packs of a tray priced by its title: 900 g are 2 x 500 g, also in a mixed buy", () => {
+    const tomatoes = { key: ingredientKey("Tomaten"), amount: 900, unit: "g" };
+    const tray = (store: string, price: number, product: string) =>
+      row({ item: tomatoes.key, store, price, amount: "je Stück", product });
+    const m = usablePrices(tomatoes, [tray("a", 1.99, "Rispentomaten 500 g")], DEFAULT_SHOP_SETTINGS, "2026-12-01").get(
+      "a",
+    );
+    expect(m).toMatchObject({ price: 3.98, packs: 2 });
+    expect(m?.row.amount).toBe("500 g");
+    const stores = "# Stores\n\n## Rewe\n\n## Prices\n";
+    const input = {
+      ...planInput("- [ ] 900 g Tomaten\n", stores),
+      prices: [tray("rewe", 1.99, "Rispentomaten 500 g")],
+    };
+    const req = { today: "2026-12-01", mode: "atMost" as const };
+    const line = planView(runPlan(input, req), input, req)!.stores[0].lines[0];
+    expect(line).toMatchObject({ price: 3.98, packs: { count: 2, pack: "500 g" }, title: "2 × 500 g Tomaten" });
+    expect(lineFacts(line)).not.toContain("per piece");
+    const mixed = {
+      ...input,
+      prices: [
+        tray("rewe", 1.99, "Rispentomaten 500 g"),
+        row({ item: tomatoes.key, store: "rewe", price: 1.29, amount: "400 g" }),
+      ],
+    };
+    const mv = planView(runPlan(mixed, req), mixed, req)!.stores[0].lines[0];
+    expect(mv.title).not.toContain("per piece");
+    expect(mv.title).toMatch(/× 500 g/);
+  });
   it("does not turn a weight of a spice form into pieces", () => {
     const spice = { key: ingredientKey("Paprika edelsüß"), amount: 10, unit: "g" };
     expect(w("Paprika edelsüß")).toBeUndefined();

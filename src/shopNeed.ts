@@ -22,19 +22,23 @@ function readPack(text: string, key: string): (NonNullable<ReturnType<typeof par
 }
 
 /**
- * A row "je Stück" whose product names its weight ("Rispentomaten 500 g") is a pack of that weight, not one piece: a need in grams is
- * priced by it, never as a count of pieces (500 g of tomatoes against that tray are one tray, not seven pieces). Only for a need in grams.
+ * A row "je Stück" whose product names its weight ("Rispentomaten 500 g", also "Rispentomaten 1 kg") is a pack of that weight, not one
+ * piece: a need in grams is priced by it, never as a count of pieces (500 g of tomatoes against that tray are one tray, not seven
+ * pieces). The title always names a pack, never loose goods, so it is read without the item (the 1-kg rule of readPackText is for the
+ * Amount field). Only for a need in grams. The row comes back with that size as its Amount, so the price, the packs and the plan line
+ * all read the same pack ("2 × 500 g"); any other row comes back unchanged.
  */
-function titledPack(pack: NonNullable<ReturnType<typeof readPack>>, row: PriceRow, item: PriceWish) {
-  if (!pack.perPiece || item.unit !== "g" || !row.product) return pack;
-  const read = readPackText(row.product, item.key);
+export function withTitledPack(row: PriceRow, item: PriceWish): PriceRow {
+  const text = row.amount?.trim();
+  if (!text || item.unit !== "g" || !row.product || !parseAmount(text)?.perPiece) return row;
+  const read = readPackText(row.product);
   const titled = read ? parseAmount(read.amount) : null;
-  return read && titled && !titled.loose && titled.unit ? (readPack(read.amount, item.key) ?? pack) : pack;
+  return read && titled && !titled.loose && titled.unit ? { ...row, amount: read.amount } : row;
 }
 
 /** Whole packs the item's need takes from a row with a pack amount; undefined otherwise. `need`: the amount the price was made for. */
-export function packsForNeed(row: PriceRow, item: PriceWish, need?: Need): number | undefined {
-  const text = row.amount?.trim();
+export function packsForNeed(source: PriceRow, item: PriceWish, need?: Need): number | undefined {
+  const text = withTitledPack(source, item).amount?.trim();
   const pack = text ? readPack(text, item.key) : null;
   if (!pack || pack.loose || item.amount === undefined) return undefined;
   return packsNeeded(pack, need ?? { amount: item.amount, unit: item.unit }) ?? undefined;
@@ -168,13 +172,13 @@ function inSheets(item: PriceWish, priced: PackPrice): PricedNeed | null {
  * density of the item (src/unitConversion.ts); without a weight for the item, or for a need from a container, there is no price.
  * With `unchecked`, only a price that cannot be checked (one pack of unknown size) is made; usablePrices asks for it last.
  */
-export function priceNeed(row: PriceRow, item: PriceWish, estimate = false, unchecked = false): PricedNeed | null {
+export function priceNeed(source: PriceRow, item: PriceWish, estimate = false, unchecked = false): PricedNeed | null {
+  const row = withTitledPack(source, item);
   if (!Number.isFinite(row.price) || row.price < 0) return null;
   const text = row.amount?.trim();
   // An empty amount: the price is for what the list needs ("3 Bund" at 0.99 stay 0.99), whatever the unit.
   if (!text) return { price: cents(row.price) };
-  const read = readPack(text, item.key);
-  const pack = read && titledPack(read, row, item);
+  const pack = readPack(text, item.key);
   if (!pack || (pack.loose && item.packOnly)) return null;
   if (item.amount === undefined) return pack.loose ? null : { price: cents(row.price) };
   const priced: PackPrice = { ...pack, price: row.price };
