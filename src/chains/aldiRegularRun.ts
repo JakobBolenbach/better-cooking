@@ -4,7 +4,7 @@
 // item needs it) matched against the items (productMatch), at most `PAGES_PER_ITEM` pages per item. A page that fits the item but shows an
 // offer price gives no row and no miss. Pages that load but cannot be read (at least UNREADABLE_LIMIT of them, none parsed at all) mean the
 // layout changed (`changed`). A stored page that is gone (404, 410) or answers 200 without any product record does not count: the search
-// takes its place, so an item can cost up to six page requests, and it never makes the run `changed`. Such pages come back in
+// takes its place, so an item can cost up to six page requests (a "light" line that nothing fits as asked reads one more candidate list without the light word: up to nine at the default of three pages, plus the alternative names), and it never makes the run `changed`. Such pages come back in
 // `ChainOutcome.gone` so that the caller drops their rows. A stored page whose product no longer passes `productMatch` for the item (judged
 // by name, without the item's unit) is reported gone only when the run is complete and at least one other page of the run fit an item;
 // otherwise the parser may have drifted and the row stays, and an item whose pages parsed but did not fit gets no miss while no page of the
