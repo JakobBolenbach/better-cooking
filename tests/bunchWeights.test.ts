@@ -178,15 +178,41 @@ describe("a row of a chain that says Bund or Topf as its size (#429)", () => {
   });
   const need = (name: string, amount: number) => ({ key: ingredientKey(name), amount, unit: "g" });
 
-  it.each(["Je Bund", "Bund", "je Bund", "1 Bund", "Je 1 Bd."])("reads %s as one bunch", (text) => {
-    expect(packAmount(text).amount).toBe("1 Bund");
-  });
-  it.each(["Je Topf", "Topf"])("reads %s as one pot", (text) => {
-    expect(packAmount(text).amount).toBe("1 Topf");
+  it.each(["Je Bund", "Bund", "je Bund", "1 Bund", "Je 1 Bd."])(
+    "reads %s as one bunch for a herb with a bunch weight",
+    (text) => {
+      expect(packAmount(text, { item: "Petersilie glatt" }).amount).toBe("1 Bund");
+    },
+  );
+  it.each(["Je Topf", "Topf"])("reads %s as one pot for a herb", (text) => {
+    expect(packAmount(text, { item: "Basilikum" }).amount).toBe("1 Topf");
   });
   it("does not read a size that only contains the word", () => {
-    expect(packAmount("Bundle 3 Stück").amount).toBe("3");
-    expect(packAmount("Topfpflanze").amount).toBeUndefined();
+    expect(packAmount("Bundle 3 Stück", { item: "Petersilie" }).amount).toBe("3");
+    expect(packAmount("Topfpflanze", { item: "Basilikum" }).amount).toBeUndefined();
+  });
+  it.each(["Beispiel Lauchzwiebeln", "Radieschen", "Suppengrün", "Möhren", "Thymian"])(
+    "keeps the empty amount of %s for Je Bund (ADR 0012: priced for what the list needs)",
+    (item) => {
+      expect(packAmount("Je Bund", { item }).amount).toBeUndefined();
+      expect(packAmount("Je Bund").amount).toBeUndefined();
+    },
+  );
+  it("keeps the empty amount of a pot of something that is no herb", () => {
+    expect(packAmount("Je Topf", { item: "Lauchzwiebeln" }).amount).toBeUndefined();
+  });
+  it.each([
+    ["Lauchzwiebeln", { key: "fruhlingszwiebel", amount: 2 }],
+    ["Radieschen", { key: ingredientKey("Radieschen"), amount: 200, unit: "g" }],
+    ["Möhren", { key: ingredientKey("Möhren"), amount: 300, unit: "g" }],
+  ])("prices %s against Je Bund for what the list needs, as before", (name, wish) => {
+    const row = {
+      item: ingredientKey(name),
+      store: "a",
+      price: 0.45,
+      amount: packAmount("Je Bund", { item: name }).amount ?? "",
+    };
+    expect(priceNeed(row, wish, true)).toMatchObject({ price: 0.45 });
   });
 
   it("prices 80 g parsley against Je Bund as 2 bunches, estimated, like a hand written 1 Bund", () => {

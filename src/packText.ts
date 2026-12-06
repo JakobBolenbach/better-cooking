@@ -5,7 +5,10 @@
 // (src/shopAmount.ts). Pure, no Obsidian, no network. Tested in tests/packText.test.ts.
 
 import { aisleOf } from "./aisles";
+import { ingredientKey } from "./ingredientKey";
+import { bunchWeight } from "./pieceWeights";
 import { parseAmount } from "./shopAmount";
+import { isHerb } from "./unitConversion";
 import { baseUnit } from "./units";
 
 /** A size read from a retailer text, in the Amount syntax. */
@@ -45,7 +48,7 @@ const QUANTITY = new RegExp(
 /** "10er", "10 Stück", "6 St.": a pack of pieces. */
 const PIECES = new RegExp(`(?<![\\p{L}\\d.,])(\\d+)\\s*-?\\s*(?:er(?![\\p{L}])|(?:${PIECE})(?![\\p{L}]))`, "iu");
 const PER_PIECE = new RegExp(`(?:^|[\\s,(])(?:${LEAD}\\s+)?(?:${PIECE})\\s*[),]?(?:\\s|$)`, "iu");
-/** The whole size field names one bunch or pot ("Je Bund", "Bund", "1 Bd.", "je Topf"): a pack of one, in the unit of its own (see shopNeed). */
+/** The whole size field names one bunch or pot ("Je Bund", "Bund", "1 Bd.", "je Topf"): a pack of one in the unit of its own (see shopNeed), but only for a herb (readPackText). */
 const BUNCH_FIELD = new RegExp(`^(?:${LEAD}\\s+)?1?\\s*(bund|bd\\.?|topf)$`, "iu");
 /** The whole size field says "per kg", "je 100 g": goods sold by weight, not a pack. "je 1 kg" is a pack (chains write "je" before packs). */
 const LOOSE = new RegExp(`^(?:${LEAD}\\s*(1000|100|1)?\\s*(kg|kilo|g|l|liter|ml)|(kg|kilo|l|liter))\\.?$`, "iu");
@@ -106,7 +109,8 @@ export const namesPack = (text: string): boolean => PACKAGED.test(text);
  * The size in a retailer text as Amount, or null when there is none. The first size in the text wins: "je 400/450 g Becher" is "400 g"
  * (guessed), "je 670 g, Abtr.-Gew. 360 g" is "670 g". Only the whole field "je 100 g", "per kg", "je l" means goods by weight; "je 350 g" is a pack.
  * With `item` (the product name), a size of exactly 1 kg for produce is a price per kg (loose goods: "Bananen, 1 kg 1,99"), as bananas are
- * sold by the kilo; other aisles and texts naming a pack ("1-kg-Netz", "2 x 500 g") keep it as a pack.
+ * sold by the kilo; other aisles and texts naming a pack ("1-kg-Netz", "2 x 500 g") keep it as a pack. The whole field "Je Bund" is "1 Bund" only
+ * for a herb with a bunch weight and "Je Topf" only for a herb; for any other item (or without `item`) it has no amount, as before.
  */
 export function readPackText(text: string | undefined, item?: string): PackRead | null {
   const t = (text ?? "").replace(DRAINED, " ").replace(/\s+/g, " ").trim();
@@ -114,7 +118,12 @@ export function readPackText(text: string | undefined, item?: string): PackRead 
   const loose = looseText(t);
   if (loose) return { amount: loose };
   const whole = BUNCH_FIELD.exec(t)?.[1].toLowerCase();
-  if (whole) return { amount: whole === "topf" ? "1 Topf" : "1 Bund" };
+  if (whole && item !== undefined) {
+    const key = ingredientKey(item);
+    // Only a herb: "Je Bund" of Radieschen or Lauchzwiebeln stays an empty amount, priced for what the list needs (ADR 0012).
+    if (whole === "topf" ? isHerb(key) : bunchWeight(key) !== undefined)
+      return { amount: whole === "topf" ? "1 Topf" : "1 Bund" };
+  }
   const found = [measureRead(t), piecesRead(t)].filter((r): r is PackRead & { at: number } => r !== null);
   if (found.length > 0) {
     const best = found.sort((a, b) => a.at - b.at)[0];
