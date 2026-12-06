@@ -78,17 +78,19 @@ const buttons = () => [...g.root.querySelectorAll<HTMLButtonElement>(".rz-sp-var
 
 beforeEach(() => setLanguage("en"));
 
-describe("a substitute in a store the variant does not use", () => {
+describe("a substitute in a store the selected variant does not use", () => {
   it("names the substitute with its store and price in 'Not in this plan', counts it as an estimate, and does not list the item as unpriced", async () => {
     mount({ globus: note("globus", "Globus", 1.5) });
-    // a store that only has a substitute is no variant: it covers no item at a real price more than the plan without it
-    expect(buttons()).toHaveLength(0);
+    // the store with the substitute covers the item (ADR 0012 addendum 03.12.2026, point 3): it is a variant, at the same number, and the 1-store plan is selected first
+    expect(buttons().map((b) => b.textContent)).toEqual([
+      "1 store: €4.50of which estimated €1.50",
+      "2 stores: €4.50of which estimated €1.50, covers 1 more item",
+    ]);
     const missing = q(".rz-sp-fehlt")?.textContent ?? "";
     expect(missing).toContain("Magerquark: substitute at Globus ≈ €1.50, estimated");
     expect(missing).not.toContain("no price yet");
     // the number of the button is the one in the big line, the 1,50 is the estimate named once, there is no hint about missing prices
     expect(q(".rz-sp-gesamt-summe")?.textContent).toBe("Total €4.50");
-    expect(q("[data-stand-in]")?.textContent).toContain("of which estimated €1.50");
     expect(q(".rz-sp-gesamt")?.textContent).not.toContain("without 1 item");
     expect(q("[data-reference]")).toBeNull();
   });
@@ -102,10 +104,11 @@ describe("a substitute in a store the variant does not use", () => {
 });
 
 describe("a substitute that the plan itself buys", () => {
-  it("offers no second variant for the store that only has the substitute, so no 'covers 1 more' and no preselected variant with the same total", () => {
+  it("offers the store that only has the substitute as the 2-store variant ('covers 1 more'); at the same number the 1-store plan stays selected", () => {
     mount({ globus: note("globus", "Globus", 1.5) });
-    expect(buttons()).toHaveLength(0);
-    expect(g.root.textContent).not.toContain("covers 1 more");
+    expect(buttons()).toHaveLength(2);
+    expect(buttons().map((b) => b.classList.contains("an"))).toEqual([true, false]);
+    expect(g.root.textContent).toContain("covers 1 more");
     expect(q(".rz-sp-gesamt-summe")?.textContent).toBe("Total €4.50");
   });
   it("names the estimate under the total in the mode Only these stores, where no button names it", async () => {

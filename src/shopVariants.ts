@@ -1,11 +1,11 @@
 // The variants of a plan (ADR 0016): the best plan for each number of stores, side by side ("1 Laden: 34,20 €" | "2 Läden: 32,10 €, spart 2,10 €,
 // 3,1 km mehr"). Pure functions, no Obsidian, no network, no clock. The planner (src/shopPlan.ts) makes one plan per store count; this file says which
 // of them are worth showing, what each saves against the variant before it and how many km it adds, and which one is shown first or after the user's tap.
-// A variant is shown only when it exists and is better than every variant with fewer stores (more items bought at a real price, or a lower ranking): a plan with more
+// A variant is shown only when it exists and is better than every variant with fewer stores (more items covered, or a lower ranking): a plan with more
 // stores that costs the same or more, with the user's own cost per store and km counted, is no choice.
 // One number (Engineer choice 6): the ranking orders the variants, the button shows it and "spart" is the difference of two of them. It is the plan's total plus
 // a stand-in for every item the plan cannot buy (the same for the item in every plan, a real price before an estimate; `standIns` names the two kinds apart), so no variant looks cheaper by lacking
-// a real price and a variant shown as preselected is never dearer than a smaller one that misses as many items. An item bought by a substitute product is an estimate, not an item bought at a real price: it counts in the ranking like in a plan that leaves it out, but not for the order (the owner's order of 06.12.2026: items bought at a real price first, then the number, then fewer stores), so a store that only adds a substitute is no variant and never wins a store count. Tested in tests/shopVariants.test.ts.
+// a real price and a variant shown as preselected is never dearer than a smaller one that misses as many items. An item bought by a substitute product counts as covered, like one bought by any estimate (ADR 0012 addendum 03.12.2026, point 3); the owner's order of 06.12.2026 is: items covered first, then the number, then fewer stores. Tested in tests/shopVariants.test.ts.
 
 import { EPS, cents } from "./money";
 import { roadKmShown } from "./geoRoute";
@@ -31,18 +31,13 @@ export interface PlanVariant {
 }
 
 /**
- * The items a plan does not buy at a real price: the ones it leaves out and the ones it buys by a substitute product (an estimate counts for the ranking
- * but never as a real price; the order of ADR 0016, choice 6, rule 3: items bought at a real price first). A line whose parts include a substitute counts once.
+ * The items a plan cannot buy: the ones it leaves out. An item bought by a substitute product counts as covered (ADR 0012 addendum 03.12.2026, point 3,
+ * confirmed by the owner 05.12.2026: the store counts as having the item for coverage, ranking and tie-break), like an item bought by another estimate.
  * The order holds for one, two and three stores alike, because the winner of every store count is picked with it (src/shopPlan.ts).
  */
-export function unbought(p: ShopPlan): number {
-  const bySubstitute = p.stores
-    .flatMap((s) => s.items)
-    .filter((l) => (l.parts ? l.parts.some((x) => x.substitute) : l.substitute));
-  return p.missing.length + bySubstitute.length;
-}
+export const unbought = (p: ShopPlan): number => p.missing.length;
 
-/** Fewer items without a real price first, then a lower ranking (total plus the missing items' prices); on a tie the other plan stays. */
+/** Fewer items left out first (a substitute covers an item), then a lower ranking (total plus the missing items' prices); on a tie the other plan stays. */
 export const planBetter = (a: ShopPlan, b: ShopPlan | null): boolean =>
   !b || unbought(a) < unbought(b) || (unbought(a) === unbought(b) && a.ranking < b.ranking - EPS);
 
