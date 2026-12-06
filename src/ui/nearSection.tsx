@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef } from "preact/hooks";
 import { needsInput, placeOfText } from "../nearHint";
 import { CHAINS } from "../chains";
 import type { NearApi } from "../nearApi";
+import type { RegionsByChain } from "../searchState";
 import { headersOf } from "../fetchMerge";
 import { chainStopRow, lidlRegionHint, stopGroups } from "../nearView";
 import type { StoresEdit } from "../storesEdit";
@@ -26,6 +27,8 @@ export function NearSection(p: {
   text: string;
   /** The text of the prices notes per chain id: Lidl's note knows the offer region of its stores. Unset: no note read. */
   catalogs?: Record<string, string>;
+  /** The regions the device's store searches found for this place and radius (src/searchState.ts): a Lidl store with one needs no hint. Unset: none. */
+  foundRegions?: (storesText: string) => RegionsByChain;
   onEdit: (edit: StoresEdit) => Promise<StoresResult>;
   /** The plan page's hint button asked to start here: the place field is focused once. */
   focus: boolean;
@@ -41,7 +44,7 @@ export function NearSection(p: {
   const held = holder !== null;
   const groups = useMemo(() => stopGroups(p.text, place.coords, place.radius), [p.text, place.coords, place.radius]);
   const lidlRegion = useMemo(
-    () => lidlRegionHint(p.text, headersOf({ lidl: p.catalogs?.lidl }).lidl, p.prices?.foundRegions?.(p.text)),
+    () => lidlRegionHint(p.text, headersOf({ lidl: p.catalogs?.lidl }).lidl, p.foundRegions?.(p.text)),
     [p.text, p.catalogs?.lidl, near.searching, near.runs],
   );
   const lacking = useMemo(() => needsInput(p.text), [p.text]);

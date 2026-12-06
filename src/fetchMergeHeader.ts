@@ -6,7 +6,7 @@ import type { ChainOutcome, ChainStatus } from "./chains/types";
 import { addDays } from "./dates";
 import { daysBetween, LATER_DAYS, MISS_DAYS } from "./fetchPlan";
 import type { ChainRun } from "./fetchMerge";
-import { withRegion } from "./chainRegions";
+import { mergeRegions, withRegion } from "./chainRegions";
 import { gaveRows } from "./fetchStatus";
 import type { CatalogHeader, DayRange, OfferRow, PriceCatalog } from "./priceCatalog";
 import { MAX_UNLISTED } from "./priceCatalogHeader";
@@ -81,13 +81,17 @@ export function buildHeader(
   const h = prev?.header ?? emptyHeader();
   const fresh = offers && !x.kept;
   const unlisted = mergedUnlisted(prev, r);
+  // The regions a store search found stay under the ones the note holds; the market of the run is set over both.
+  const held = h.regions ?? [];
+  const known = (r.found ?? []).filter((f) => !held.some((e) => e.id === f.id));
+  const base = known.length ? mergeRegions(held, known) : h.regions;
   const regions = r.market?.region
-    ? withRegion(h.regions, {
+    ? withRegion(base, {
         id: r.market.id,
         region: r.market.region,
         ...(r.market.nextRegion ? { nextRegion: r.market.nextRegion } : {}),
       })
-    : h.regions;
+    : base;
   return {
     chain: r.chain.id,
     format: "chain",

@@ -154,4 +154,18 @@ describe("Lidl in the prices note", () => {
     expect(entryText(merged.entry, "de")).toContain("Lidl-Region unbekannt, nationaler Prospekt");
     expect(entryText(mergeRun("", run(fetched())).entry, "en")).not.toContain("region unknown");
   });
+
+  it("the first run writes the regions a store search found for the chain's other stores into the note it creates; the run's market and an entry the note holds win (#402)", () => {
+    const found = [
+      { id: "DE90002", region: "902", nextRegion: "903" },
+      { id: "DE90001", region: "999" },
+    ];
+    const first = write("", { ...run(fetched()), found });
+    expect(read(first).header.regions).toEqual([
+      { id: "DE90002", region: "902", nextRegion: "903" },
+      { id: "DE90001", region: "901" },
+    ]);
+    const later = write(first, { ...run(fetched(), "2026-12-03"), found: [{ id: "DE90002", region: "777" }] });
+    expect(read(later).header.regions).toContainEqual({ id: "DE90002", region: "902", nextRegion: "903" });
+  });
 });

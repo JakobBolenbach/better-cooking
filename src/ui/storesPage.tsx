@@ -137,6 +137,7 @@ export function StoresPage(p: {
           api={p.near}
           text={p.text}
           catalogs={p.catalogs}
+          foundRegions={(text) => p.prices?.foundRegions?.(text) ?? {}}
           onEdit={p.onEdit}
           focus={ui.nearFocus}
           onFocused={() => ui.setNearFocus(false)}

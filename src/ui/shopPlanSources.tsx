@@ -44,7 +44,7 @@ export function chainWhat(c: ChainSources, canFetch = true, canLarge = false): s
   const words = noteKeys(c, canFetch, canLarge).map((k) => tr(k, { button: tr("fetchLargeButton") }));
   const noteless = c.damaged || c.noNote || c.foreign;
   if (c.fetch === "notTarget" && !noteless) words.push(tr("shopPlanSrcNotTarget"));
-  if (c.regionUnknown) words.push(tr("shopPlanSrcRegionUnknown", { search: tr("nearSearch") }));
+  if (c.regionUnknown) words.push(tr("shopPlanSrcRegionUnknown", { where: tr("nearTitle") }));
   if (c.paused && !noteless && c.fetch !== "notTarget")
     words.push(tr("shopPlanSrcPaused", { date: formatDate(c.paused) }));
   return words.join(", ");

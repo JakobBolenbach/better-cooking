@@ -154,4 +154,18 @@ describe("a chain without a market that is a plan candidate by rule (3) is a fet
     ]);
     expect(ids(withSearches([P1], { "aldi-nord": "failed" }))).toEqual(["penny", "aldi-nord"]);
   });
+
+  it("a target carries the regions the device's search found for its chain, and its market reads them (#402)", () => {
+    const lidl = "| Lidl | Lidl Nah | x | 50.95000, 6.96000 | DE90001 | auto |";
+    const found = {
+      lidl: [
+        { id: "DE90001", region: "901" },
+        { id: "DE90002", region: "902" },
+      ],
+    };
+    const [t] = chainTargets(note([lidl], FRONT), {}, TODAY, false, {}, found);
+    expect(t.found).toEqual(found.lidl);
+    expect(t.market?.region).toBe("901");
+    expect(chainTargets(note([lidl], FRONT), {}, TODAY)[0].found).toBeUndefined();
+  });
 });

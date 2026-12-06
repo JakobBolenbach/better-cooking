@@ -44,6 +44,8 @@ export interface ChainTarget {
   candidates: Market[];
   /** The representative market, null for a chain without markets. */
   market: Market | null;
+  /** The regions the device's store search found for the chain's stores (src/searchState.ts): the first run writes them into the note it creates (src/fetchMergeHeader.ts). */
+  found?: RegionEntry[];
   /** Only for reference prices (ADR 0012 D9, issue #337): the chain is not in use, its regular prices are read for the items no chain of the plan prices; no offers, no market. */
   reference?: true;
   /** The chain is a target only by rule (3), chain-wide (src/chainCandidates.ts `chainWide`): the user has no used stop of it. Only its offers are read, no list item is sent (the regular part needs a chain the user shops at). */
@@ -75,7 +77,7 @@ export function groupUsed(stops: readonly PlanStop[], place?: Place): Map<string
   return out;
 }
 
-/** The market an own-id stop stands for in a run; its region is the one the chain's note holds for that market id (src/chainRegions.ts), else the one of a store section of the beta. */
+/** The market an own-id stop stands for in a run; its region is the one the chain's note holds for that market id (src/chainRegions.ts), then the one a store search found (src/searchState.ts), else the one of a store section of the beta. */
 function marketOf(
   stop: Stop,
   chain: ChainSource,
@@ -143,7 +145,13 @@ export function targetOf(
   const skip = force ? new Set<string>() : unlistedNow(header, today);
   const candidates = own.filter((s) => !skip.has(s.id ?? "")).map((s) => marketOf(s, chain, header, found));
   if (!candidates.length) return { ...base, status: "marketGone", candidates: [], market: null };
-  return { ...base, status: "ready", candidates, market: candidates[0] };
+  return {
+    ...base,
+    status: "ready",
+    candidates,
+    market: candidates[0],
+    ...(found.length ? { found: [...found] } : {}),
+  };
 }
 
 /**
