@@ -83,10 +83,15 @@ async function readQrPicture({ page, shot, view }) {
 }
 
 /**
- * Saves the read card, taps it and looks at the full screen (#436 review): the card name and the close cross must be inside the
+ * Saves the read card, taps it and looks at the full screen (#436 review): the card name, the close cross, the toggle and the corners of the code must be inside the
  * window (on a phone the bar of the view and the navigation bar once seemed to cover them), then the cross closes it.
  */
 async function showQrFull({ page, shot, view }) {
+  // a photo as well, so that the full screen has the toggle at its foot (it sits where the bar of Obsidian mobile lies)
+  await page
+    .locator(".rz-kk-datei")
+    .nth(1)
+    .setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: await qrPng(page, QR_TEXT, {}) });
   await page.locator(".rz-kk-felder .rz-feld input[type=text]").first().fill(`Muster ${Date.now()}`); // every round adds one card to the same vault, so the name must be new;
   await page
     .locator(".rz-fenster button")
@@ -100,13 +105,38 @@ async function showQrFull({ page, shot, view }) {
   await shot("cards-qr-full");
   const inWindow = await page.evaluate(() => {
     const out = [];
-    for (const sel of [".rz-kk-voll-name", ".rz-kk-voll-zu", ".rz-kk-voll-qr"]) {
+    // The toggle at the foot (only a card with code and photo has one) and the four corners of the code and the edges of the toggle: a bar of Obsidian lies over the bottom.
+    for (const [sel, probe] of [
+      [".rz-kk-voll-name", "center"],
+      [".rz-kk-voll-zu", "center"],
+      [".rz-kk-voll-qr", "corners"],
+      [".rz-kk-voll-knopf", "edges"], // a pill: its corners are not part of its shape
+    ]) {
       const el = document.querySelector(sel);
       const r = el?.getBoundingClientRect();
-      const top = el ? document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) : null;
-      if (!r || r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth || !top || !el.contains(top))
+      if (!r) {
+        out.push(`${sel} missing`);
+        continue;
+      }
+      const [cx, cy] = [r.left + r.width / 2, r.top + r.height / 2];
+      const points = [[cx, cy]];
+      if (probe === "corners")
+        points.push(
+          [r.left + 2, r.top + 2],
+          [r.right - 2, r.top + 2],
+          [r.left + 2, r.bottom - 2],
+          [r.right - 2, r.bottom - 2],
+        );
+      if (probe === "edges") points.push([r.left + 4, cy], [r.right - 4, cy], [cx, r.top + 2], [cx, r.bottom - 2]);
+      const by = [];
+      const covered = points.filter(([x, y]) => {
+        const top = document.elementFromPoint(x, y);
+        if (top && !el.contains(top)) by.push(`${top.tagName}.${String(top.className).split(" ")[0]}`);
+        return !top || !el.contains(top);
+      }).length;
+      if (r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth || covered)
         out.push(
-          `${sel} ${r ? [r.left, r.top, r.right, r.bottom].map(Math.round) : "missing"} (covered: ${!!r && !el.contains(top)})`,
+          `${sel} ${[r.left, r.top, r.right, r.bottom].map(Math.round)} (covered points: ${covered} by ${[...new Set(by)].join(", ")})`,
         );
     }
     return out;
