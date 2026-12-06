@@ -4,22 +4,24 @@
 // (src/ui/appKeyboard.ts); Tab stays inside and the focus goes back to the card that was tapped. Part of the UI from
 // src/ui/cardsPage.tsx, without Obsidian.
 import { useEffect, useRef, useState } from "preact/hooks";
-import { barcodeGeometry, type BarcodeModel, type BarcodeReason } from "../barcode";
-import { hasBoth, showCard } from "../cardShow";
+import { barcodeGeometry, type BarcodeModel } from "../barcode";
+import { qrGeometry, type QrModel } from "../qrModel";
+import { hasBoth, showCard, type CardProblem } from "../cardShow";
 import type { Card } from "../cardsNote";
 import { tr, type Key } from "../i18n";
 import type { CardsApi } from "./cardsUi";
 import { useFocusReturn, useFocusTrap } from "./useFocusReturn";
 import { Icon } from "./icons";
 
-const REASON: Record<BarcodeReason, Key> = {
+const REASON: Record<CardProblem, Key> = {
+  "qr-long": "cardBadQrLong",
   empty: "cardBadEmpty",
   digits: "cardBadDigits",
   length: "cardBadLength",
   "check-digit": "cardBadCheck",
   charset: "cardBadCharset",
 };
-export const reasonText = (r: BarcodeReason): string => tr(REASON[r]);
+export const reasonText = (r: CardProblem): string => tr(REASON[r]);
 
 /** Height of the bars in modules: tall bars scan better than the usual proportion. */
 const BAR_MODULES = 60;
@@ -37,6 +39,24 @@ function Bars(p: { model: BarcodeModel; label: string }) {
     >
       <title>{p.label}</title>
       <rect width={width} height={BAR_MODULES} fill="#fff" />
+      <path d={path} fill="#000" />
+    </svg>
+  );
+}
+
+/** The QR code as an SVG element: black modules on white with the quiet zone of four modules, square, as large as the screen allows. */
+function QrCode(p: { model: QrModel; label: string }) {
+  const { width, path } = qrGeometry(p.model);
+  return (
+    <svg
+      class="rz-kk-voll-qr"
+      viewBox={`0 0 ${width} ${width}`}
+      role="img"
+      aria-label={p.label}
+      shape-rendering="crispEdges"
+    >
+      <title>{p.label}</title>
+      <rect width={width} height={width} fill="#fff" />
       <path d={path} fill="#000" />
     </svg>
   );
@@ -69,6 +89,7 @@ export function CardScreen(p: { card: Card; api: CardsApi; onClose: () => void }
             <p class="rz-kk-voll-nummer">{view.number}</p>
           </>
         )}
+        {view.kind === "qr" && <QrCode model={view.model} label={p.card.name} />}
         {view.kind === "number" && <p class="rz-kk-voll-nummer gross">{view.number}</p>}
         {view.kind === "photo" &&
           (url ? (

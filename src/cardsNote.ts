@@ -10,9 +10,10 @@ import { withEndings } from "./lineEndings";
 import { cutText, unescapeLead } from "./lineEscape";
 import type { NoteLang } from "./noteFormat";
 import { fenced, linesOf, sectionId, sectionsOf } from "./noteSections";
+import { escapeQr, unescapeQr } from "./qrNumber";
 import { defuse } from "./recipeNote";
 
-export type CardType = "ean13" | "ean8" | "code128" | "app";
+export type CardType = "ean13" | "ean8" | "code128" | "qr" | "app";
 
 export interface Card {
   name: string;
@@ -33,11 +34,21 @@ export interface CardEntry extends Card {
   extra: number;
 }
 
-export const CARD_TYPES: readonly CardType[] = ["ean13", "ean8", "code128", "app"];
+export const CARD_TYPES: readonly CardType[] = ["ean13", "ean8", "code128", "qr", "app"];
 
 /** How a type is written in the note (the same in both languages, except "app"). */
 export const cardTypeLabel = (t: CardType, lang: NoteLang): string =>
-  t === "ean13" ? "EAN-13" : t === "ean8" ? "EAN-8" : t === "code128" ? "Code 128" : lang === "de" ? "App" : "app";
+  t === "ean13"
+    ? "EAN-13"
+    : t === "ean8"
+      ? "EAN-8"
+      : t === "code128"
+        ? "Code 128"
+        : t === "qr"
+          ? "QR"
+          : lang === "de"
+            ? "App"
+            : "app";
 
 const LABELS = { de: { number: "Nummer", type: "Typ" }, en: { number: "Number", type: "Type" } } as const;
 
@@ -48,11 +59,24 @@ const IMAGE_EXT = /\.(png|jpe?g|gif|webp|bmp|svg|avif)$/i;
 
 export const MAX_NAME = 80;
 export const MAX_NUMBER = 64;
+/** The content of a QR code may be long (a read code holds up to this many characters, ADR 0017 choice 6); every other number stays short. */
+export const MAX_QR_NUMBER = 2000;
+/** The longest number a card of this type may have. */
+export const maxNumber = (type: CardType | ""): number => (type === "qr" ? MAX_QR_NUMBER : MAX_NUMBER);
 
 /** The type a text names ("EAN-13", "ean13", "Code 128", "App"); "" if it names none. */
 export function parseCardType(text: string): CardType | "" {
   const t = text.toLowerCase().replace(/[\s_-]+/g, "");
-  return t === "ean13" ? "ean13" : t === "ean8" ? "ean8" : t === "code128" ? "code128" : t === "app" ? "app" : "";
+  if (t === "qrcode") return "qr";
+  return t === "ean13"
+    ? "ean13"
+    : t === "ean8"
+      ? "ean8"
+      : t === "code128"
+        ? "code128"
+        : t === "qr" || t === "app"
+          ? t
+          : "";
 }
 
 /**
@@ -147,6 +171,9 @@ function sigOf(lines: string[], s: Sec): string {
   return fingerprintOf(lines.slice(s.start, end).join("\n"));
 }
 
+/** The number as written in the note: a QR content is kept by `escapeQr`, every other number by the usual start escape. */
+const numberOf = (line: string, type: CardType | ""): string => (type === "qr" ? unescapeQr(line) : unescapeLead(line));
+
 function entryOf(lines: string[], s: Sec): CardEntry {
   const f = ownLines(lines, s);
   const at = (i: number | undefined, re: RegExp) => (i === undefined ? "" : (re.exec(lines[i])?.[1] ?? ""));
@@ -155,7 +182,7 @@ function entryOf(lines: string[], s: Sec): CardEntry {
   for (let i = s.start + 1; i < s.end; i++) if (lines[i].trim() && !own.has(i)) extra++;
   return {
     name: s.name,
-    number: unescapeLead(at(f.number, NUMBER_LINE)),
+    number: numberOf(at(f.number, NUMBER_LINE), parseCardType(at(f.type, TYPE_LINE))),
     type: parseCardType(at(f.type, TYPE_LINE)),
     photo: imageTarget(at(f.photo, EMBED_LINE)),
     index: s.index,
@@ -201,13 +228,17 @@ function ownText(c: Card, lang: NoteLang): Record<keyof Found, string | null> {
 }
 
 const cleanName = (s: string) => cutText(defuse(s), MAX_NAME).trim();
-const cleanNumber = (s: string) => cutText(defuse(s), MAX_NUMBER).trim();
+const cleanNumber = (s: string, type: CardType | "") =>
+  type === "qr" ? escapeQr(cutText(s, MAX_QR_NUMBER).trim()) : cutText(defuse(s), MAX_NUMBER).trim();
+
+/** A QR content and any other number are kept differently, so a change between the two rewrites the number line. */
+const sameKind = (a: CardType | "", b: CardType | "") => (a === "qr") === (b === "qr");
 
 /** Only the fields the user changed are cleaned (defused, cut, a photo only as an image link); the others stay as they are. */
 function cleanChanged(c: Card, was?: Card): Card {
   return {
     name: was && c.name === was.name ? c.name : cleanName(c.name),
-    number: was && c.number === was.number ? c.number : cleanNumber(c.number),
+    number: was && c.number === was.number && sameKind(c.type, was.type) ? c.number : cleanNumber(c.number, c.type),
     type: c.type,
     photo: was && c.photo === was.photo ? c.photo : imageTarget(c.photo),
   };
@@ -223,10 +254,21 @@ function appendCard(lines: string[], c: Card, lang: NoteLang, title: string): st
 }
 
 /** Rewrites the changed lines of a section; a line whose value the user did not change keeps its own text. */
-function changeCard(lines: string[], s: Sec, was: CardEntry, now: Card, lang: NoteLang): string[] {
+function changeCard(
+  lines: string[],
+  s: Sec,
+  was: CardEntry,
+  now: Card,
+  lang: NoteLang,
+  numberChanged: boolean,
+): string[] {
   const found = ownLines(lines, s);
   const fresh = ownText(now, lang);
-  const changed = { number: was.number !== now.number, type: was.type !== now.type, photo: was.photo !== now.photo };
+  const changed = {
+    number: numberChanged,
+    type: was.type !== now.type,
+    photo: was.photo !== now.photo,
+  };
   const out = [...lines];
   const dropped = new Set<number>();
   const missing: string[] = [];
@@ -286,5 +328,7 @@ export function applyCardEdit(
   if (!card.name.trim()) return stop("invalid");
   if (renamed && secs.some((s) => s !== sec && sameName(s.name, card.name))) return stop("exists");
   if (!edit.before) return done(appendCard(lines, card, lang, title));
-  return done(changeCard(lines, sec!, edit.before, card, lang));
+  // decided on what the dialog gave, not on the cleaned (escaped) text: the stored "%5B" and a typed "[" both clean to "%5B"
+  const numberChanged = edit.card.number !== edit.before.number || !sameKind(edit.card.type, edit.before.type);
+  return done(changeCard(lines, sec!, edit.before, card, lang, numberChanged));
 }

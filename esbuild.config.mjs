@@ -21,6 +21,12 @@ const NOTICES = [
   "MiniSearch (MIT)",
   text("MIT-MiniSearch.txt"),
   "",
+  "qrcode-generator (MIT)",
+  text("MIT-qrcode-generator.txt"),
+  "",
+  "jsQR (Apache-2.0). Copyright jsQR contributors (package.json: Cosmo Wolfe, Jefff Nelson); the license file names no holder. Its Reed-Solomon code is a port of ZXing (Apache-2.0): Copyright ZXing authors (the NOTICE of ZXing names only Barcode4J and JCommander, not used here). Used unmodified. jsQR has no NOTICE file.",
+  text("Apache-2.0-jsQR.txt"),
+  "",
   "Icon paths from Lucide in the icons of the interface (src/ui/icons.tsx) and the app icon (src/view.ts); license of Lucide, with the MIT license of the parts derived from Feather:",
   text("Lucide-ISC-and-MIT.txt"),
 ].join("\n");

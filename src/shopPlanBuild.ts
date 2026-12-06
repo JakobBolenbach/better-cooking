@@ -99,6 +99,8 @@ const oldestSeen = (parts: PricePart[]): string | undefined =>
 export function lineOf(it: ShopItem, p: NeedPrice): PlanLine {
   const one = p.parts ? undefined : p.row;
   const estimating = p.estimated !== undefined && p.pieces === undefined;
+  // A weight turned into pieces keeps its weight: the line names the need in its own unit next to the pieces.
+  const weighed = p.estimated !== undefined && p.pieces !== undefined && p.pieceGrams !== undefined;
   return {
     key: it.key,
     name: it.name,
@@ -120,10 +122,11 @@ export function lineOf(it: ShopItem, p: NeedPrice): PlanLine {
     amount: p.pieces ?? it.amount,
     unit: p.pieces === undefined ? it.unit : undefined,
     ...(p.pieces !== undefined ? { estimatedAll: true } : {}),
+    ...(p.pieces !== undefined && p.pieceGrams !== undefined ? { pieceGrams: p.pieceGrams } : {}),
     ...(p.packs !== undefined ? { pack: p.row.amount, packs: p.packs } : {}),
     ...(it.convertedPart ? { converted: true } : {}),
     ...(p.unchecked ? { unchecked: true } : {}),
-    ...(estimating ? { estimated: p.estimated } : {}),
+    ...(estimating || weighed ? { estimated: p.estimated } : {}),
     ...(estimating && p.estimatedUnit ? { estimatedUnit: p.estimatedUnit } : {}),
     ...(estimating && it.estimatedPieces ? { estimatedPieces: it.estimatedPieces } : {}),
     ...(p.parts ? { parts: p.parts.map(partOf) } : {}),

@@ -186,6 +186,10 @@ export const P = {
       },
     ],
   ],
+  karte: [
+    ["rect", { x: "2", y: "5", width: "20", height: "14", rx: "2" }],
+    ["line", { x1: "2", x2: "22", y1: "10", y2: "10" }],
+  ],
   etikett: [
     [
       "path",

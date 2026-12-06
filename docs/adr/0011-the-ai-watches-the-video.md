@@ -110,7 +110,7 @@ The markers stay in the step text as the honest record. Confirmed does not mean 
   - Large files on mobile.
   - Free-tier limits that only AI Studio shows.
 
-Amendment (review of #260, part B), Engineer decisions to be confirmed by the owner:
+Amendment (review of #260, part B), Engineer decisions, confirmed by the owner 06.12.2026:
 
 - **Undo restores the exact text.** Undo of a merge, an edit or a confirmation gives back the note as it was before, byte for byte, and does not apply the assumption part again; only closing a first version that said `offen` goes through the rule.
 - **Confirming is bound to what the user saw.** The recipe page passes the steps hash it displayed; the write happens only if the current steps hash to it, otherwise nothing is written and the page says that the steps changed. A confirmation field of another version (`v2;…`) is never overwritten; the write refuses with its own message.
@@ -121,4 +121,4 @@ Amendment (review of #260, part B), Engineer decisions to be confirmed by the ow
 
 01.12.2026, Jakob Bolenbach (issue #222): build as proposed, processor first, then the own AI in the plugin. Marker format and "one assumed step makes the recipe `teilweise`" accepted. The user can confirm assumptions (design above). The setup must be explained inside the plugin. The default eye and the order of stage 2 were left to the engineering side and are decided above.
 
-Engineer decision 01.12.2026 (review of #255), to be confirmed by the owner: the amendments to the read rule above (a processor-written confirmation and `import_hash` are discarded on arrival, the limitation without `import_hash`, the contract for `teilweise`, the plural sentence, `readersAgree`).
+Engineer decision 01.12.2026 (review of #255), confirmed by the owner 06.12.2026: the amendments to the read rule above (a processor-written confirmation and `import_hash` are discarded on arrival, the limitation without `import_hash`, the contract for `teilweise`, the plural sentence, `readersAgree`).

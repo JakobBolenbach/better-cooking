@@ -1,7 +1,7 @@
 // "1 gr. Zwiebel": the abbreviation "gr." in front of a countable item means "groß", not "Gramm". Pure, no Obsidian.
 // Tested in tests/unitGr.test.ts.
 import { ingredientKey } from "./ingredientKey";
-import { isProductForm } from "./processedWords";
+import { isMassForm, isProductForm } from "./processedWords";
 import { isCountable } from "./units";
 
 /** Countable foods that a recipe counts in pieces and calls "groß" (stems; plural endings are allowed). */
@@ -11,14 +11,14 @@ const COUNTABLE =
 /** A colour in front of "Paprika" rules out the spice ("rote Paprika" is a pepper, "Paprika edelsüß" is not). */
 const COLOUR = /^(?:rot|gelb|grün|orange)(?:e|en|er|es|em)?$/iu;
 
-/** Words of a product form of a spice or a food that turn the name into a mass: ground, powder ... */
-const MASS_WORD = /^(?:gemahlen\p{L}*|pulver|flocken|edelsüß|rosenscharf|granulat|püree|saft|schale|abrieb)$/iu;
+/** Words of a product form that turn the name into a mass, besides the spice forms of `isMassForm` (ground, powder ...). */
+const MASS_WORD = /^(?:püree|saft|schale|abrieb)$/iu;
 
 /** Words that start a purpose or an addition: the name ends in front of them ("Kartoffeln für Püree"). */
 const HEAD_END = /^(?:für|zum|zur|for|to|mit|with)$/iu;
 
 /** Mass forms that count in the tail after a comma or bracket too ("Chilischoten, getrocknet", "Tomaten (passiert)"); cooking states and fruit parts do not. */
-const TAIL_FORM = /^(?:gemahlen\p{L}*|pulver|flocken|passiert\p{L}*|püriert\p{L}*)$/iu;
+const TAIL_FORM = /^(?:passiert\p{L}*|püriert\p{L}*)$/iu;
 
 /** A processing prefix in front of a hyphen: "TK-Zwiebeln" is frozen and "Röst-Zwiebeln" roasted onions, not a fresh piece. */
 const PROCESSING_PREFIX = /^(?:tk|röst|trocken|dörr)$/iu;
@@ -65,8 +65,10 @@ export function largeMark(amount: number, text: string): boolean {
   if (!Number.isInteger(amount) || amount < 1 || amount > MAX_PIECES) return false;
   const all = headWords(text);
   // Dried, ground, smoked, powder ...: a mass, not a fresh piece. Cooking states, fruit parts and purposes after the name do not count.
-  if (all.some((w) => isProductForm(ingredientKey(w)) || MASS_WORD.test(w) || TAIL_FORM.test(w))) return false;
-  if (tailWords(text).some((w) => isProductForm(ingredientKey(w)) || TAIL_FORM.test(w))) return false;
+  const isMass = (w: string): boolean => isMassForm(ingredientKey(w));
+  if (all.some((w) => isProductForm(ingredientKey(w)) || isMass(w) || MASS_WORD.test(w) || TAIL_FORM.test(w)))
+    return false;
+  if (tailWords(text).some((w) => isProductForm(ingredientKey(w)) || isMass(w) || TAIL_FORM.test(w))) return false;
   // A unit noun or container after "gr." ("1 gr. Stück Ingwer", "1 gr. Dose Kichererbsen") is a clear "groß": the noun is the unit.
   if (all.length > 0 && isCountable(all[0]) && all[0] !== "") return true;
   const words = all.slice(0, 2);

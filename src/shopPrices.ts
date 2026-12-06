@@ -7,7 +7,7 @@ import { parseDateInput } from "./dates";
 import { EPS, cents } from "./money";
 import { cheapestCover } from "./shopMixedPacks";
 import { normalize } from "./ingredientWords";
-import { priceNeed, packsForNeed, type PricedNeed } from "./shopNeed";
+import { priceNeed, packsForNeed, withTitledPack, type PricedNeed } from "./shopNeed";
 
 export { priceForNeed, priceNeed, priceNeedAny, packsForNeed, type PricedNeed } from "./shopNeed";
 
@@ -185,6 +185,8 @@ export interface NeedPrice {
   estimatedUnit?: "ml";
   /** A merged need priced per piece: the pieces actually priced, all of them estimated (the weight was turned into pieces). */
   pieces?: number;
+  /** Grams of one piece behind `pieces` (the estimate hint names it). */
+  pieceGrams?: number;
   /** A mix of pack sizes or products that covers the need cheaper than one row ("1 x 500 g + 1 x 250 g"); `row` is the first part. */
   parts?: PricePart[];
 }
@@ -311,6 +313,8 @@ export const isSubstitutePrice = (p: NeedPrice): boolean =>
 
 function usableOf(item: PriceWish, rows: PriceRow[], s: ShopSettings, today: string): Map<string, NeedPrice> {
   const best = new Map<string, NeedPrice>();
+  // The size a title names ("Rispentomaten 500 g" sold "je Stück") is read here (kept per row and need by withTitledPack), so price, packs and plan line agree.
+  const sized = rows.map((r) => withTitledPack(r, item));
   const take = (fallback: boolean, estimate: boolean, unchecked = false) => {
     // An unchecked price (one pack of unknown size) only serves a store without any other price, exact or estimated.
     const own = new Set(
@@ -318,7 +322,7 @@ function usableOf(item: PriceWish, rows: PriceRow[], s: ShopSettings, today: str
     );
     const cands = new Map<string, Candidate[]>();
     const touched = new Set<string>();
-    for (const row of rows) {
+    for (const row of sized) {
       if (
         !!row.fallback !== fallback ||
         ((fallback || estimate || unchecked) && own.has(row.store)) ||
@@ -344,6 +348,7 @@ function usableOf(item: PriceWish, rows: PriceRow[], s: ShopSettings, today: str
           ...(priced.estimated !== undefined ? { estimated: priced.estimated } : {}),
           ...(priced.estimatedUnit ? { estimatedUnit: priced.estimatedUnit } : {}),
           ...(priced.pieces !== undefined ? { pieces: priced.pieces } : {}),
+          ...(priced.pieceGrams !== undefined ? { pieceGrams: priced.pieceGrams } : {}),
           ...(priced.unchecked ? { unchecked: true as const } : {}),
         });
       }

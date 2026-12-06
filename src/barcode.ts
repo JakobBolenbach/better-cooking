@@ -1,6 +1,6 @@
 // Barcodes as pure data (issue #238, ADR 0012; shown full screen on the page "Cards", src/ui/cardScreen.tsx). EAN-13, EAN-8 and Code 128 are turned into a list of
 // bars (position and width in modules) and rendered as an SVG string. No DOM, no Obsidian, no dependency. Tested in tests/barcode.test.ts.
-// QR code is deliberately not part of this file: it is deferred (ADR 0012, stage 1 shows barcode, typed number and photo).
+// A QR code is not part of this file: it comes from src/qrModel.ts (ADR 0012, ADR 0017).
 // Invalid input never throws; the encoders return { ok: false, reason, message }.
 
 /** Bars of one barcode: [x, width] in modules, from the left edge of the first bar; width is the total module count without quiet zone. */

@@ -47,6 +47,10 @@ export interface LineView {
   estimatedPieces?: number;
   /** The need was priced per piece after turning weight into pieces: this many pieces, all estimated; the title shows them with "≈". */
   estimatedAll?: number;
+  /** Grams of one piece behind `estimatedAll`. */
+  pieceGrams?: number;
+  /** The weight on the list that `estimatedAll` pieces were made from ("150 g"): `need` is this weight, never the piece count. */
+  needWeight?: string;
   /** The price is the one of a general item in the price book ("Mehl" for "Weizenmehl"). */
   label?: string;
   /** The retailer's product the line priced (a fetched price). */
@@ -190,9 +194,21 @@ function partView(p: PlanPart, l: PlanLine, store: string, input: PlanInput): Pa
   };
 }
 
+/** The list's amount of a line whose title shows packs: never the piece count of an estimate from a weight (it names the weight instead). */
+function needOf(estimate: Partial<LineView>, packed: boolean, amount: string, pack?: string): { need?: string } {
+  if (estimate.estimatedAll !== undefined) return estimate.needWeight ? { need: estimate.needWeight } : {};
+  return packed && amount && amount !== pack && !estimate.estimatedNeed ? { need: amount } : {};
+}
+
 /** What the line says about an estimated need: pieces, a converted unit, or g against ml (see LineView). */
 function estimateOf(l: PlanLine, amount: string): Partial<LineView> {
-  if (l.estimatedAll && l.amount !== undefined) return { estimatedAll: l.amount };
+  if (l.estimatedAll && l.amount !== undefined) {
+    const weight = l.pieceGrams !== undefined && l.estimated !== undefined;
+    return {
+      estimatedAll: l.amount,
+      ...(weight ? { pieceGrams: l.pieceGrams, needWeight: amountOf({ amount: l.estimated, unit: "g" }, false) } : {}),
+    };
+  }
   if (l.estimated === undefined) return {};
   if (l.estimatedPieces) return { estimatedPieces: l.estimatedPieces };
   const text = amountOf({ amount: l.estimated, unit: l.estimatedUnit ?? "g" }, true);
@@ -223,7 +239,7 @@ export function lineView(l: PlanLine, store: string, input: PlanInput): LineView
     ...(l.brand ? { brand: l.brand } : {}),
     ...(packs ? { packs } : {}),
     ...(parts ? { parts } : {}),
-    ...((packs || parts) && amount && amount !== packs?.pack && !estimate.estimatedNeed ? { need: amount } : {}),
+    ...needOf(estimate, !!(packs || parts), amount, packs?.pack),
     ...estimate,
     ...(l.unchecked ? { unchecked: true } : {}),
     ...(l.label ? { label: l.label } : {}),

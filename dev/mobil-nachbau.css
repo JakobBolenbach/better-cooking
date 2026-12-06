@@ -37,6 +37,11 @@ body.mobil-nachbau {
   color: #dadada;
   font: 600 15px sans-serif;
 }
+/* The full screen of a loyalty card is a fixed layer over the whole window, header included, as in Obsidian (#413). */
+:root:has(.rz-kk-voll) .mobil-nachbau .view-header,
+:root:has(.rz-kk-voll).mobil-nachbau .view-header {
+  visibility: hidden;
+}
 .mobil-nachbau .mobile-navbar {
   position: fixed;
   z-index: 100;
