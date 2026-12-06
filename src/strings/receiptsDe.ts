@@ -73,8 +73,12 @@ export const receiptsDe = {
     "Nicht möglich: Keine Filiale von {chain} ist in Benutzung. Lege unter Läden und Preise eine Filiale dieser Kette an und prüfe den Bon dann noch einmal.",
   receiptsFeedHint:
     "Übernommen werden nur Zeilen, die du als Normalpreis mit Packungsgröße bestätigt hast, und Zeilen mit Gewicht. Eine Angebotszeile nie.",
-  receiptsFed:
-    "Preisbuch: {added} neu, {updated} aktualisiert, {removed} entfernt, {skipped} ausgelassen (ein neuerer Preis ist da).",
+  receiptsFed: "Preisbuch: {parts}.",
+  receiptsFedAdded: "{count} neu",
+  receiptsFedUpdated: "{count} aktualisiert",
+  receiptsFedRemoved: "{count} entfernt",
+  receiptsFedSkipped: "{count} ausgelassen, weil ein neuerer Preis da ist",
+  receiptsFedNothing: "nichts geändert",
   receiptsFedNoStop: "Das Preisbuch wurde nicht geändert: Keine Filiale dieser Kette ist mehr in Benutzung.",
   receiptsFedFailed: "Der Kassenbon ist gespeichert, aber das Preisbuch konnte nicht aktualisiert werden: {error}",
   receiptsSave: "Speichern",

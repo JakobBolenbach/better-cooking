@@ -50,10 +50,13 @@ export function PriceBookBox(p: { receipt: Receipt; book: ReturnType<typeof useP
 export function fedMessage(fed: FeedOutcome): string {
   if ("error" in fed) return tr("receiptsFedFailed", { error: fed.error });
   if (fed.noStop) return tr("receiptsFedNoStop");
-  return tr("receiptsFed", {
-    added: String(fed.added),
-    updated: String(fed.updated),
-    removed: String(fed.removed),
-    skipped: String(fed.skipped),
-  });
+  const parts = (
+    [
+      ["receiptsFedAdded", fed.added],
+      ["receiptsFedUpdated", fed.updated],
+      ["receiptsFedRemoved", fed.removed],
+      ["receiptsFedSkipped", fed.skipped],
+    ] as const
+  ).flatMap(([key, count]) => (count > 0 ? [tr(key, { count: String(count) })] : []));
+  return tr("receiptsFed", { parts: parts.length ? parts.join(", ") : tr("receiptsFedNothing") });
 }

@@ -75,8 +75,12 @@ export const receiptsEn: Record<keyof typeof receiptsDe, string> = {
     "Not possible: no stop of {chain} is in use. Add a stop of this chain under Stores & prices, then review the receipt again.",
   receiptsFeedHint:
     "Only lines you confirmed as regular price with a pack size, and weighed lines, are added. An offer line never is.",
-  receiptsFed:
-    "Price book: {added} added, {updated} updated, {removed} removed, {skipped} left out (a newer price is there).",
+  receiptsFed: "Price book: {parts}.",
+  receiptsFedAdded: "{count} added",
+  receiptsFedUpdated: "{count} updated",
+  receiptsFedRemoved: "{count} removed",
+  receiptsFedSkipped: "{count} left out because a newer price is there",
+  receiptsFedNothing: "nothing changed",
   receiptsFedNoStop: "The price book was not changed: no stop of this chain is in use any more.",
   receiptsFedFailed: "The receipt is saved, but the price book could not be updated: {error}",
   receiptsSave: "Save",

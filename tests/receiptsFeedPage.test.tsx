@@ -115,7 +115,14 @@ describe("the saved page says what the feed did", () => {
   it("names the counts", async () => {
     await review(api("REWE Süd", saved({ added: 2, updated: 1, removed: 1, skipped: 3 }) as never));
     await tap(byLabel("Save"));
-    expect(g.root.textContent).toContain("Price book: 2 added, 1 updated, 1 removed, 3 left out");
+    expect(g.root.textContent).toContain(
+      "Price book: 2 added, 1 updated, 1 removed, 3 left out because a newer price is there.",
+    );
+  });
+  it("names only what happened, and says when nothing changed", async () => {
+    await review(api("REWE Süd", saved({ added: 0, updated: 0, removed: 0, skipped: 0 }) as never));
+    await tap(byLabel("Save"));
+    expect(g.root.textContent).toContain("Price book: nothing changed.");
   });
   it("says so when the receipt is saved and the price book is not", async () => {
     await review(api("REWE Süd", saved({ error: "Disk full." }) as never));
