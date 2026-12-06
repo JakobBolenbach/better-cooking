@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-01
-- Decided by: Jakob Bolenbach (owner decision 01.12.2026, issue #267); the choices of the Engineer and the Developer are listed in their own section and stand only until the owner confirms or changes them
+- Decided by: Jakob Bolenbach (owner decision 01.12.2026, issue #267); the choices of the Engineer and the Developer are listed in their own section and were confirmed by the owner on 06.12.2026 ("Ja passt" to the list of open decisions, i.e. as recommended)
 
 ## Context
 
