@@ -229,13 +229,43 @@ describe("a row of a chain that says Bund or Topf as its size (#429)", () => {
   it.each([
     ["Petersilie", "Je Bund", { key: ingredientKey("Petersilie"), amount: 1 }],
     ["Basilikum", "Je Topf", { key: ingredientKey("Basilikum"), amount: 1, unit: "Stück" }],
-    ["Basilikum", "Je Topf", { key: ingredientKey("Basilikum"), amount: 2, unit: "Stück" }],
     ["Schnittlauch", "Je Bund", { key: ingredientKey("Schnittlauch"), amount: 1, unit: "Pck." }],
     ["Basilikum", "Je Topf", { key: ingredientKey("Basilikum"), amount: 1, unit: "Schale" }],
   ])("still prices %s against %s for a need in a unit of its own: %j", (name, text, wish) => {
     const row = sized(text, name);
     const any = priceNeed(row, wish, true) ?? priceNeed(row, wish, true, true);
     expect(any).toMatchObject({ price: 0.99, packs: 1 });
+  });
+  it("counts a herb need in pieces as that many packs, any other unknown unit as one", () => {
+    const row = sized("Je Topf", "Basilikum");
+    const any = (wish: Parameters<typeof priceNeed>[1]) => priceNeed(row, wish, true, true);
+    expect(any({ key: ingredientKey("Basilikum"), amount: 2, unit: "Stück" })).toMatchObject({ price: 1.98, packs: 2 });
+    expect(any({ key: ingredientKey("Basilikum"), amount: 3 })).toMatchObject({ price: 2.97, packs: 3 });
+    expect(any({ key: ingredientKey("Basilikum"), amount: 2, unit: "Schale" })).toMatchObject({
+      price: 0.99,
+      packs: 1,
+    });
+  });
+  it("prices a need of Suppengrün against Je Bund of the title Suppengrün mit Petersilie as before (the item decides, not the title)", () => {
+    const title = "Suppengrün mit Petersilie";
+    expect(packAmount("Je Bund", { item: title }).amount).toBe("1 Bund");
+    const row: PriceRow = {
+      item: ingredientKey("Suppengrün"),
+      store: "a",
+      price: 0.99,
+      amount: "1 Bund",
+      product: title,
+    };
+    const key = ingredientKey("Suppengrün");
+    for (const wish of [
+      { key, amount: 1 },
+      { key, amount: 200, unit: "g" },
+    ]) {
+      const any = priceNeed(row, wish, true) ?? priceNeed(row, wish, true, true);
+      expect(any).toMatchObject({ price: 0.99 });
+    }
+    // A hand written row (no retailer product) keeps its amount: a gram need against 1 Bund is no price.
+    expect(priceNeed({ ...row, product: undefined }, { key, amount: 200, unit: "g" }, true, true)).toBeNull();
   });
   it("never pairs the list item Blattpetersilie (no herb by the table) with the title Petersilie glatt, so that row is not asked", () => {
     expect(scoreProduct(prepareItem("Blattpetersilie"), prepareProduct({ title: "Petersilie glatt" }))).toBeNull();
