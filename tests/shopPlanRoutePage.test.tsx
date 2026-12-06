@@ -228,8 +228,8 @@ describe("reference prices on the page", () => {
     expect(ref.textContent).toContain("reference price (Aldi Nord)");
     expect(ref.querySelector(".rz-sp-preis")?.textContent).toBe("≈ €0.99");
     expect(ref.textContent).toContain("Reference prices about €0.99");
-    expect(q("[data-ref-total]")?.textContent).toMatch(
-      /^With reference prices about €[\d.]+, of which estimated €0\.99$/,
+    expect(q("[data-compare-total]")?.textContent).toMatch(
+      /^Comparison total about €[\d.]+, of which estimated €0\.99$/,
     );
     // only the item without any price stays under "not in this plan"
     expect(q(".rz-sp-fehlt")?.textContent).toContain("Kaviar");

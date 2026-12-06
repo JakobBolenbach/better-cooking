@@ -2,7 +2,10 @@
 // 3,1 km mehr"). Pure functions, no Obsidian, no network, no clock. The planner (src/shopPlan.ts) makes one plan per store count; this file says which
 // of them are worth showing, what each saves against the variant before it and how many km it adds, and which one is shown first or after the user's tap.
 // A variant is shown only when it exists and is better than every variant with fewer stores (fewer missing items, or a lower ranking): a plan with more
-// stores that costs the same or more, with the user's own cost per store and km counted, is no choice. Tested in tests/shopVariants.test.ts.
+// stores that costs the same or more, with the user's own cost per store and km counted, is no choice.
+// One number (Engineer choice 6): the ranking orders the variants, the button shows it and "spart" is the difference of two of them. It is the plan's total plus
+// a stand-in for every item the plan cannot buy (the same for the item in every plan, a real price before an estimate), so no variant looks cheaper by lacking
+// a real price and a variant shown as preselected is never dearer than a smaller one that misses as many items. Tested in tests/shopVariants.test.ts.
 
 import { EPS, cents } from "./money";
 import { roadKmShown } from "./geoRoute";
@@ -13,8 +16,11 @@ export interface PlanVariant {
   /** The number of stores of the plan. */
   stores: number;
   plan: ShopPlan;
+  /** The number of the variant: what the plan buys plus the stand-ins of the items it cannot buy (the ranking of the plan), travel and store costs the user set included. */
   total: number;
-  /** What it saves against the variant shown before it (positive only; only when both miss the same number of items). */
+  /** The part of `total` that is not bought in this plan (stand-ins: the cheapest real price elsewhere or an estimate), "davon geschätzt"; absent when nothing. */
+  estimated?: number;
+  /** What it saves against the variant shown before it (positive only; only when both miss the same number of items; the difference of the two numbers). */
   saving?: number;
   /** How many more of the missing items of the variant shown before it it covers. */
   covers?: number;
@@ -40,15 +46,17 @@ export function variantList(byStoreCount: readonly (ShopPlan | null)[]): PlanVar
   byStoreCount.forEach((p, i) => {
     if (!p || !planBetter(p, top)) return;
     top = p;
-    kept.push({ stores: i + 1, plan: p, total: p.total });
+    const estimated = cents(p.ranking - p.total);
+    kept.push({ stores: i + 1, plan: p, total: p.ranking, ...(estimated > EPS ? { estimated } : {}) });
   });
   // Every number is against the variant shown before it, so the gain of each further store can be read (ADR 0016, "spart 0,60 €").
   return kept.map((v, i) => {
     if (i === 0) return v;
     const prev = kept[i - 1].plan;
+    const prevNumber = kept[i - 1].total;
     const out = { ...v };
     if (v.plan.missing.length === prev.missing.length) {
-      const saving = cents(prev.total - v.total);
+      const saving = cents(prevNumber - v.total);
       if (saving > EPS) out.saving = saving;
     } else if (v.plan.missing.length < prev.missing.length) out.covers = prev.missing.length - v.plan.missing.length;
     const km = routeKm(v.plan);

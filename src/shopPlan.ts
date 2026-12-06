@@ -1,14 +1,14 @@
 // Shopping plan (issue #238, ADR 0012). Pure functions, no Obsidian, no network, no clock.
 // Two modes. "chosen": the stores are fixed, each item goes to its cheapest chosen store. "atMost": every set of up to N stores is
-// tried (N = maxStores, default 3) and ranked; the result also says what one more store would save.
+// tried (N = maxStores, default 3) and ranked; the best plan per store count goes to the variants (src/shopVariants.ts, ADR 0016).
 // Total = prices + travel + cost per extra store. The first visited store is free of the per-store cost.
 // Travel, tour mode (the request has the place, ADR 0012 D7 and D8): the shortest round trip from home over the visited stores that have a position
 // (src/shopTour.ts), straight km times 1.3, times the cost per km; a store without a position is "not on the route" (named, per-store cost only). Without
 // the place the old rule holds: travel counts only when EVERY candidate store has a one-way distance (km, doubled, times the cost per km), else it
 // is ignored for all and the result names the stores without distance.
-// Plans rank by the number of missing items first (fewer always wins), then by total plus the missing items' cheapest known prices
-// (their reference price, D9, else 2 EUR if unknown), then fewer stores (the earlier set stays). Missing items are listed, with the cheapest store and price
-// elsewhere; they add nothing to the displayed total. With at least two stores visited, a store used for one or two items that cost
+// Plans rank by the number of missing items first (fewer always wins), then by total plus a stand-in for every missing item (the same for the item in every
+// plan: its cheapest real price in any store, else its reference price, D9, else nothing; ADR 0016, choice 6), then fewer stores (the earlier set stays).
+// Missing items are listed, with the cheapest store and price elsewhere; they add nothing to the total of the page. With at least two stores visited, a store used for one or two items that cost
 // less than its per-store and trip cost comes with a "detour" hint, the plan is not changed. A store that sells
 // nothing of the list is dropped first (atMost), then at most MAX_CANDIDATES (8) candidates are tried as sets: the stores the user said "yes" to first,
 // then those with most prices for the list, then the lower sum of their own prices.

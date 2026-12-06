@@ -11,6 +11,8 @@ export const shopPlanDe = {
   shopVariantSaves: "spart {sum}",
   shopVariantCoversOne: "deckt 1 Artikel mehr ab",
   shopVariantCovers: "deckt {n} Artikel mehr ab",
+  shopVariantEstimated: "davon geschätzt {sum}",
+  shopPlanCompare: "Vergleichssumme ca. {sum}, davon geschätzt {est}",
   shopVariantKmMore: "{km} km mehr",
   shopVariantKmLess: "{km} km weniger",
   shopPlanPick: "Läden, in denen du einkaufst",

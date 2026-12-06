@@ -59,6 +59,27 @@ const click = (el: Element | undefined) =>
     (el as HTMLElement).click();
   });
 
+describe("the number of a plan that cannot buy everything", () => {
+  const TWO = [
+    "## Prices",
+    "",
+    "| Store | Item | Brand | Price | Amount | From | Until | Seen | Source |",
+    "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    "| Penny | Milch |  | 1 |  |  |  | 2026-11-20 | manual |",
+    "| Penny | Brot |  | 1 |  |  |  | 2026-11-20 | manual |",
+    "| Rewe | Brot |  | 0.5 |  |  |  | 2026-11-20 | manual |",
+    "| Rewe | Mehl |  | 0.7 |  |  |  | 2026-11-20 | manual |",
+  ].join("\n");
+  it("shows the comparison total with the part for the item that is not in the plan, from the real price elsewhere", () => {
+    setLanguage("en");
+    mount(`# Stores\n\n## Penny\n\n## Rewe\n\n${TWO}\n`, undefined, { shopMaxStores: 1 });
+    expect(g.root.textContent).toContain("Total €1.20");
+    expect(g.root.querySelector("[data-compare-total]")?.textContent).toBe(
+      "Comparison total about €2.20, of which estimated €1.00",
+    );
+  });
+});
+
 describe("variants on the page", () => {
   it("shows one button per number of stores, the cheapest pressed first, the saving against the variant before, no cost counted by default", () => {
     setLanguage("en");
@@ -78,6 +99,7 @@ describe("variants on the page", () => {
     setLanguage("en");
     expect(variantDetail({ ...v, covers: 1 })).toBe("covers 1 more item");
     expect(variantDetail({ ...v, covers: 2, extraKm: 3 })).toBe("covers 2 more items, 3.0 km more");
+    expect(variantDetail({ ...v, estimated: 1, saving: 0.5 })).toBe("saves €0.50, of which estimated €1.00");
     setLanguage("de");
     expect(variantDetail({ ...v, covers: 2 })).toBe("deckt 2 Artikel mehr ab");
     setLanguage("en");

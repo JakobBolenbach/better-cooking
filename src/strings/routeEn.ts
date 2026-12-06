@@ -27,7 +27,6 @@ export const routeEn: Record<keyof typeof routeDe, string> = {
     "No chain in the plan has a price for these ingredients. The reference price is the regular price at another chain, only an estimate, and not in the plan's total.",
   shopRefPrice: "≈ {sum}",
   shopRefSum: "Reference prices about {sum}",
-  shopRefTotal: "With reference prices about {sum}, of which estimated {est}",
   shopRefSource: "reference price ({chain})",
   shopPlanRegularOn: "regular price, as of {date}",
   shopPlanEmptyPlaceOnly:

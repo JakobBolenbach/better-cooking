@@ -2,6 +2,7 @@
 // come from the list, never from the planner's keys. Money and dates stay numbers and ISO days; the page formats them. Pure, no Obsidian.
 // Tested in tests/shopPlanView.test.ts.
 
+import { cents } from "./money";
 import type { PlanInput } from "./shopPlanItems";
 import { choiceId } from "./productChoices";
 import { parseAmount } from "./shopAmount";
@@ -111,6 +112,8 @@ export interface PlanView {
   stores: StoreView[];
   priceSum: number;
   total: number;
+  /** The part of the comparison total (`total + standIn`, the number of the variant buttons) that this plan does not buy: its missing items at their cheapest real price elsewhere or their estimate. */
+  standIn: number;
   travelCost: number;
   storeCost: number;
   travelCounted: boolean;
@@ -300,6 +303,7 @@ export function planView(result: ShopResult, input: PlanInput, req: ViewRequest)
     ...(sources ? { sources } : {}),
     priceSum: plan.priceSum,
     total: plan.total,
+    standIn: cents(plan.ranking - plan.total),
     travelCost: plan.travelCost,
     storeCost: plan.storeCost,
     travelCounted: result.travelCounted,

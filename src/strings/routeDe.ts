@@ -26,7 +26,6 @@ export const routeDe = {
     "Für diese Zutaten hat keine Kette im Plan einen Preis. Der Richtpreis ist der normale Preis einer anderen Kette, nur eine Schätzung und nicht in der Summe des Plans.",
   shopRefPrice: "≈ {sum}",
   shopRefSum: "Richtpreise ca. {sum}",
-  shopRefTotal: "Mit Richtpreisen ca. {sum}, davon geschätzt {est}",
   shopRefSource: "Richtpreis ({chain})",
   shopPlanRegularOn: "Normalpreis, Stand {date}",
   shopPlanEmptyPlaceOnly:

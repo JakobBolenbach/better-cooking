@@ -58,16 +58,51 @@ describe("variantList", () => {
     ]);
     expect(v.map((x) => x.covers)).toEqual([undefined, 1, 1]);
   });
-  it("gives a saving between plans that miss the same number of different items (the ADR: same number of counted items)", () => {
+  it("gives a saving between plans that miss the same number of different items, from the numbers shown (total plus what the missing items count)", () => {
     const gone = (k: string) => ({ key: k, index: 0 });
     const v = variantList([
       plan(5, { ranking: 7, missing: [gone("a")] }),
       plan(4, { ranking: 6.5, missing: [gone("b")] }),
     ]);
-    expect(v.map((x) => [x.stores, x.saving, x.covers])).toEqual([
-      [1, undefined, undefined],
-      [2, 1, undefined],
+    expect(v.map((x) => [x.stores, x.total, x.saving, x.covers, x.estimated])).toEqual([
+      [1, 7, undefined, undefined, 2],
+      [2, 6.5, 0.5, undefined, 2.5],
     ]);
+  });
+  it("shows the number that orders the variants: 1 store with 5,00 and a missing item counted 2,00 against 2 stores with 6,00 and one counted 0,50", () => {
+    const gone = (k: string) => ({ key: k, index: 0 });
+    const v = variantList([
+      plan(5, { ranking: 7, missing: [gone("a")] }),
+      plan(6, { ranking: 6.5, missing: [gone("b")] }),
+    ]);
+    // the 2-store variant is shown and preselected because it is cheaper on the same items: its button says 6,50 against 7,00 and "spart 0,50"
+    expect(v.map((x) => [x.stores, x.total, x.saving, x.estimated])).toEqual([
+      [1, 7, undefined, 2],
+      [2, 6.5, 0.5, 0.5],
+    ]);
+    expect(pickVariant(v)?.stores).toBe(2);
+  });
+  it("never preselects a variant with a higher number than a smaller one that misses as many items", () => {
+    const gone = (k: string) => ({ key: k, index: 0 });
+    const cases = [
+      [plan(5, { ranking: 7, missing: [gone("a")] }), plan(6, { ranking: 6.5, missing: [gone("b")] })],
+      [plan(5, { ranking: 6, missing: [gone("a")] }), plan(6, { ranking: 6.5, missing: [gone("b")] })],
+      [plan(5), plan(5.5), plan(4.9)],
+    ];
+    for (const list of cases) {
+      const v = variantList(list);
+      const picked = pickVariant(v)!;
+      for (const o of v)
+        if (o.plan.missing.length === picked.plan.missing.length) expect(picked.total).toBeLessThanOrEqual(o.total);
+    }
+  });
+  it("a tie in the shown number keeps the variant with fewer stores, whatever the parts are", () => {
+    const gone = (k: string) => ({ key: k, index: 0 });
+    const v = variantList([
+      plan(5, { ranking: 7, missing: [gone("a")] }),
+      plan(6, { ranking: 7, missing: [gone("b")] }),
+    ]);
+    expect(v.map((x) => x.stores)).toEqual([1]);
   });
   it("leaves out counts without a plan and plans that are no better than one with fewer stores", () => {
     expect(variantList([plan(10), null, plan(9)]).map((x) => x.stores)).toEqual([1, 3]);
@@ -194,6 +229,43 @@ describe("the planner with a chosen number of stores", () => {
     const dear = planShopping(items, stores, prices, req({ settings: { ...settings, perKm: 0.2 } }));
     expect(dear.byStoreCount[1]!.total).toBeGreaterThan(free.byStoreCount[1]!.total);
     expect(dear.byStoreCount[1]!.travelCost).toBeGreaterThan(0);
+  });
+});
+
+describe("an estimate never makes a store or a variant look cheaper than a real price (ADR 0016, choice 6)", () => {
+  const two = [item("butter"), item("milk")];
+  const shops = [store("x", 2), store("y", 3)];
+  const settings = { maxStores: 2 };
+  const estimate = (i: number) => [1.79, 1.5][i];
+  it("counts what a variant cannot buy at the cheapest real price of any store, not at the estimate: X has the butter for 3,00, Y has only milk", () => {
+    const r = planShopping(two, shops, [price("butter", "x", 3), price("milk", "y", 1)], req({ settings, estimate }));
+    const [x, y] = r.byStoreCount[0] ? [r.byStoreCount[0], r.byStoreCount[0]] : [null, null];
+    expect(x).not.toBeNull();
+    expect(y).not.toBeNull();
+    // both single stores count the same items at real prices: 3,00 + 1,00; neither wins by an estimate of 1,79
+    expect(r.byStoreCount[0]?.ranking).toBe(4);
+    const flipped = planShopping(
+      two,
+      [shops[1], shops[0]],
+      [price("butter", "x", 3), price("milk", "y", 1)],
+      req({ settings, estimate }),
+    );
+    expect(flipped.byStoreCount[0]?.ranking).toBe(4);
+  });
+  it("counts the estimate only for an item that no store sells, and leaves an item without any price out of the number", () => {
+    const r = planShopping(two, shops, [price("butter", "x", 3)], req({ settings, estimate }));
+    expect(r.byStoreCount[0]?.total).toBe(3);
+    expect(r.byStoreCount[0]?.ranking).toBe(4.5);
+    const none = planShopping(two, shops, [price("butter", "x", 3)], req({ settings }));
+    expect(none.byStoreCount[0]?.ranking).toBe(3);
+  });
+  it("shows the same number on the variant button that orders it, with the part that is not bought named", () => {
+    const list = variantList(
+      planShopping(two, shops, [price("butter", "x", 3), price("milk", "y", 1)], req({ settings, estimate }))
+        .byStoreCount,
+    );
+    for (const v of list) expect(v.total).toBe(v.plan.ranking);
+    expect(list[0].estimated).toBe(1);
   });
 });
 

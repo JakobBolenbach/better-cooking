@@ -188,13 +188,14 @@ describe("a reference price and a real one", () => {
     expect(v.missing).toEqual([{ name: "Mehl", index: 2, elsewhere: { store: "Shop B", price: 1.29 } }]);
     expect(v.reference).toBeNull();
   });
-  it("counts as the price of a missing item in the ranking instead of the flat 2 EUR; coverage is not changed", () => {
+  it("counts as the stand-in of a missing item in the ranking, none without it (no flat 2 EUR); coverage is not changed", () => {
     const text = book([row("Shop A", "Milch", "1,00", "1 l"), row("Shop A", "Eier", "2,00", "6")]);
     const without = planInput(LIST2, text, { catalogs: {}, today: TODAY });
     const withRef = planInput(LIST2, text, { catalogs: aldi, today: TODAY });
     const a = runPlan(without, { today: TODAY, mode: "atMost" }).best!;
     const b = runPlan(withRef, { today: TODAY, mode: "atMost" }).best!;
-    expect(b.ranking).toBe(Math.round((a.ranking - 2 + 0.89) * 100) / 100);
+    expect(a.ranking).toBe(a.total);
+    expect(b.ranking).toBe(Math.round((a.total + 0.89) * 100) / 100);
     expect(b.missing.map((m) => m.key)).toEqual(a.missing.map((m) => m.key));
     expect(b.total).toBe(a.total);
   });

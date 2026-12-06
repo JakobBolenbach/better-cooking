@@ -45,7 +45,7 @@ export interface PlanRequest {
   /** Mode "chosen": the ids of the stores to use. */
   chosen?: string[];
   settings?: Partial<ShopSettings>;
-  /** A reference price (ADR 0012 D9) per item index: counted in the ranking for a missing item no candidate sells, never in the total or in the coverage. */
+  /** A reference price (ADR 0012 D9) per item index: the stand-in in the ranking of a missing item no candidate sells at a real price, never in the total of the page or in the coverage. */
   estimate?: (index: number) => number | undefined;
   /** The place (2 decimals): with it the travel of a set is its tour (src/shopTour.ts); without it the stores' one-way `km` count as before. */
   home?: LatLng;
@@ -149,7 +149,7 @@ export interface ShopPlan {
   storeCost: number;
   /** Prices + travel + store cost; missing items add nothing (they are only listed). */
   total: number;
-  /** total + the cheapest known prices of the missing items (2 EUR if unknown): breaks ties in the missing count; not for display. */
+  /** total + a stand-in for every missing item (its cheapest real price in any store, else its estimate, else nothing; ADR 0016): the number that orders the variants and that their buttons show. `ranking - total` is the part that is not bought in this plan. */
   ranking: number;
   /** Items that no store of the plan sells. */
   missing: MissingItem[];
@@ -182,7 +182,7 @@ export interface ShopHint {
 }
 export interface ShopResult {
   mode: "chosen" | "atMost";
-  /** Null only without items. Without any store that sells something, a plan with all items missing. Mode "atMost" ranks fewer missing items first, then ranking (total + the missing items' cheapest known prices), then fewer stores. */
+  /** Null only without items. Without any store that sells something, a plan with all items missing. Mode "atMost" ranks fewer missing items first, then ranking (total + the stand-ins of the missing items), then fewer stores. */
   best: ShopPlan | null;
   /** Mode "atMost": index 0 = best plan with 1 store, 1 = with 2, ... up to N (null: no plan with that count). */
   byStoreCount: (ShopPlan | null)[];

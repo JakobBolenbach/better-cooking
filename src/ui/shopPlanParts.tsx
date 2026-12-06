@@ -217,12 +217,9 @@ export function Total({ view }: { view: PlanView }) {
     <section class="rz-sp-gesamt" role="status" aria-live="polite" aria-atomic="true">
       <p class="rz-sp-gesamt-summe">{tr("shopPlanTotal", { sum: money(view.total) })}</p>
       <p class="rz-leise">{parts.join(" · ")}</p>
-      {view.reference && (
-        <p class="rz-leise" data-ref-total>
-          {tr("shopRefTotal", {
-            sum: money(cents(view.total + view.reference.sum)),
-            est: money(view.reference.sum),
-          })}
+      {view.standIn > 0 && (
+        <p class="rz-leise" data-compare-total>
+          {tr("shopPlanCompare", { sum: money(cents(view.total + view.standIn)), est: money(view.standIn) })}
         </p>
       )}
       {n > 0 && (
