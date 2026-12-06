@@ -10,6 +10,8 @@ import { formatCents } from "../receipts/amounts";
 import { checkValue, difference, linesSum, vatMismatches } from "../receipts/sumCheck";
 import type { Receipt } from "../receipts/types";
 import { Icon } from "./icons";
+import { feedRowOf } from "../receiptFeed";
+import { PriceBookBox, usePriceBook } from "./receiptFeedBox";
 import { ReviewLine } from "./receiptLine";
 import { useReview } from "./receiptReviewState";
 import type { ReceiptsApi } from "./receiptsUi";
@@ -72,13 +74,14 @@ export function ReceiptReview(p: {
 }) {
   const v = useReview(p.draft, p.api);
   const r = v.receipt;
+  const book = usePriceBook(p.api, r.chain);
   const [keep, setKeep] = useState(p.api.keepOriginalPreset && !!p.draft.original);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const save = async () => {
     setBusy(true);
     setMessage("");
-    const out = await p.api.save(p.draft, r, keep && !!p.draft.original);
+    const out = await p.api.save(p.draft, r, keep && !!p.draft.original, book.feed);
     setBusy(false);
     if (out.ok) p.onSaved(out);
     else setMessage(out.message);
@@ -103,6 +106,7 @@ export function ReceiptReview(p: {
             packHint={v.hints[i] ?? ""}
             rev={v.revs[i] ?? 0}
             selected={v.selected.has(i)}
+            fed={book.feed && !!feedRowOf(l)}
             onSelect={(on) => v.select(i, on)}
             onPatch={(patch) => v.patch(i, patch)}
             onRemove={() => v.remove(i)}
@@ -115,6 +119,7 @@ export function ReceiptReview(p: {
           {tr("receiptsDuplicate", { path: v.duplicate })} {!r.time && tr("receiptsDuplicateWeak")}
         </p>
       )}
+      <PriceBookBox receipt={r} book={book} chain={r.chain} />
       <label class="rz-haken-zeile">
         <input
           type="checkbox"
