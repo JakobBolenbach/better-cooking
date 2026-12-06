@@ -98,6 +98,9 @@ describe("the adjective cases stay water", () => {
     "Kochendes oder warmes Wasser",
     "Kaltes oder lauwarmes Wasser",
     "Hot or cold water",
+    "Heisses oder kaltes Wasser",
+    "heisses oder kaltes Wasser",
+    "Kochendes oder heisses Wasser",
   ])("%s", (line) => {
     expect(buyNames(line)).toEqual([]);
     expect(onlyWater(line)).toBe(true);
