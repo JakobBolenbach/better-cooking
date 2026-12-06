@@ -1,14 +1,27 @@
 // The two judgements every bon layout needs and that must not drift apart between chains (ADR 0014): whether a negative line is the discount
-// of the item above it, and which line carries the date of the purchase. Pure, tested in tests/receipts/billRules.test.ts.
+// of the item above it, and which line carries the date of the purchase. A chain may add discount words (EDEKA) but never changes the shape.
+// Pure, tested in tests/receipts/billRules.test.ts.
 
 /**
  * An item discount by its whole name: `Rabatt`, `Mengenrabatt`, with an optional percent before or after (`30% Rabatt`, `Rabatt 30%`).
  * Anything else (`5% Mitarbeiterrabatt`, `Bonrabatt`, `Rabatt Kaufland Card`, `Rabattcoupon`) is a discount of the bon, not of an item.
  */
-const ITEM_DISCOUNT = /^(?:\d{1,3}\s*%\s*)?(?:mengen)?rabatt(?:\s*\d{1,3}\s*%)?$/i;
+const itemDiscountRule = (words: string): RegExp =>
+  new RegExp(`^(?:\\d{1,3}\\s*%\\s*)?(?:${words})(?:\\s*\\d{1,3}\\s*%)?$`, "i");
+
+const ITEM_DISCOUNT = itemDiscountRule("(?:mengen)?rabatt");
 
 /** True when the name of a negative line is the discount of the item above it. */
 export const isItemDiscount = (name: string): boolean => ITEM_DISCOUNT.test(name.trim());
+
+/**
+ * The same rule for a chain that names more discounts of one item (EDEKA: `Aktionsrabatt`, `Preisvorteil`): the extra whole words (lower case,
+ * plain letters) join the base words, the percent forms stay the one defined above.
+ */
+export const itemDiscountNames = (extra: string[]): ((name: string) => boolean) => {
+  const rule = itemDiscountRule(`(?:mengen)?rabatt|${extra.join("|")}`);
+  return (name) => rule.test(name.trim());
+};
 
 const DATE = /\b(\d{2})\.(\d{2})\.(\d{4}|\d{2})\b/;
 const TIME = /\b(\d{2}):(\d{2})(?::\d{2})?\b/;
