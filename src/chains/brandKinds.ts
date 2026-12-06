@@ -6,7 +6,8 @@
 //
 // To extend it: add the brand to a row of BRANDS (spelling and case do not matter, "Beck's" and "becks" are one). Add only a brand whose range is
 // (nearly) one kind, from public knowledge of the brand, never from a guess; a wrong price is worse than none. A brand with a flavoured or
-// mixed variant lists the words of the variety that cancel the kind in `except` (a "Krombacher Radler" is no plain beer). Add a test row in
+// mixed variant lists the words of the variety that cancel the kind in `except` (a "Krombacher Radler" is no plain beer; "Apfelschorle" is caught
+// as a compound). A brand whose range is mixed (a juice maker with lemonades and iced teas) needs those words in `except`, or stays out. Add a test row in
 // tests/chains/brandKinds.test.ts. Pure data and one lookup, no Obsidian, no network.
 
 import { foldName } from "../shopPrices";
@@ -14,7 +15,7 @@ import { foldName } from "../shopPrices";
 interface KindRow {
   /** The generic word the drink is called ("Mineralwasser"), as a shopping list writes it. */
   kind: string;
-  /** Words of the variety (folded, whole words) that make it another drink: no kind is given then. */
+  /** Words of the variety (folded) that make it another drink: no kind is given then. Fristo writes varieties as compounds ("Apfelschorle"), so a word of 4 letters or more counts when any word of the title contains it, a shorter one as a whole word or a word ending ("Eistee"). */
   except?: readonly string[];
   brands: readonly string[];
 }
@@ -31,8 +32,39 @@ const FLAVOURED = [
   "kirsche",
   "pfirsich",
   "tee",
+  "eistee",
+  "lemon",
+  "grapefruit",
+  "mandarine",
+  "maracuja",
+  "himbeere",
+  "johannisbeere",
+  "ananas",
+  "mango",
+  "kiwi",
+  "mix",
+  "limo",
+  "cola",
+  "saft",
+  "aroma",
+  "wellness",
 ];
-const MIXED_BEER = ["radler", "shandy", "limo", "cola", "spezi"];
+const MIXED_BEER = [
+  "radler",
+  "shandy",
+  "limo",
+  "cola",
+  "spezi",
+  "lemon",
+  "grapefruit",
+  "fassbrause",
+  "alster",
+  "mix",
+  "zitrone",
+  "orange",
+  "limette",
+];
+const NOT_JUICE = ["schorle", "limo", "limonade", "eistee", "tee", "water", "cola", "mix", "drink", "sprudel", "near"];
 
 const ROWS: readonly KindRow[] = [
   {
@@ -72,7 +104,7 @@ const ROWS: readonly KindRow[] = [
   },
   { kind: "Cola", brands: ["Coca-Cola", "Pepsi"] },
   { kind: "Limonade", brands: ["Fanta", "Sprite", "Mezzo Mix", "Sinalco", "Libella"] },
-  { kind: "Saft", except: ["schorle"], brands: ["Granini", "Hohes C", "Rauch", "Valensina", "Beckers Bester"] },
+  { kind: "Saft", except: NOT_JUICE, brands: ["Granini", "Hohes C", "Rauch", "Valensina", "Beckers Bester"] },
   { kind: "Energydrink", brands: ["Red Bull", "Monster"] },
 ];
 
@@ -86,5 +118,7 @@ export function kindOf(chain: string | undefined, brand: string | undefined, tit
   const row = BY_BRAND.get(key(brand));
   if (!row) return undefined;
   const words = foldName(title).split(" ");
-  return row.except?.some((w) => words.includes(w)) ? undefined : row.kind;
+  return row.except?.some((w) => words.some((t) => (w.length >= 4 ? t.includes(w) : t === w || t.endsWith(w))))
+    ? undefined
+    : row.kind;
 }

@@ -28,7 +28,29 @@ describe("the brand table of Fristo drinks", () => {
     expect(kindOf("fristo", "Gerolsteiner", "Medium")).toBe("Mineralwasser");
     expect(kindOf("fristo", "Granini", "Apfel Schorle")).toBeUndefined();
   });
-  it("never lets a word of the variety count as a part of another word", () => {
-    expect(kindOf("fristo", "Krombacher", "Radlerhelles Pils")).toBe("Bier");
+  it("sees a variety written as a compound, as Fristo writes it", () => {
+    expect(kindOf("fristo", "Vilsa", "Apfelschorle")).toBeUndefined();
+    expect(kindOf("fristo", "Rhönsprudel", "Zitronenlimonade")).toBeUndefined();
+    expect(kindOf("fristo", "Gerolsteiner", "Orangenlimonade")).toBeUndefined();
+    expect(kindOf("fristo", "Granini", "Apfelschorle")).toBeUndefined();
+    expect(kindOf("fristo", "Krombacher", "Radlerhelles Pils")).toBeUndefined();
+    expect(kindOf("fristo", "Rauch", "Eistee Pfirsich")).toBeUndefined();
+    expect(kindOf("fristo", "Lipton", "Eistee")).toBeUndefined();
+  });
+  it("sees the common mixes and flavours of beer, water and juice", () => {
+    expect(kindOf("fristo", "Beck's", "Green Lemon")).toBeUndefined();
+    expect(kindOf("fristo", "Veltins", "V+ Lemon")).toBeUndefined();
+    expect(kindOf("fristo", "Erdinger", "Grapefruit")).toBeUndefined();
+    expect(kindOf("fristo", "Krombacher", "Fassbrause")).toBeUndefined();
+    expect(kindOf("fristo", "Bitburger", "Alster")).toBeUndefined();
+    expect(kindOf("fristo", "Hohes C", "Water")).toBeUndefined();
+    expect(kindOf("fristo", "Granini", "Die Limo")).toBeUndefined();
+    expect(kindOf("fristo", "Vilsa", "Mix")).toBeUndefined();
+    expect(kindOf("fristo", "Hohes C", "Orange")).toBe("Saft");
+  });
+  it("keeps plain varieties", () => {
+    expect(kindOf("fristo", "Krombacher", "Pils")).toBe("Bier");
+    expect(kindOf("fristo", "Vilsa", "Naturell")).toBe("Mineralwasser");
+    expect(kindOf("fristo", "Erdinger", "Weißbier")).toBe("Bier");
   });
 });
