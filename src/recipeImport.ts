@@ -87,7 +87,7 @@ export async function importRecipe(
   const { ready, status } = info;
   const format = p.noteFormat();
   const folder = await p.writeFolder();
-  const social = await importSocialPost(p, e, info, format, recipes);
+  const social = await importSocialPost(p, e, info, format, recipes, folder);
   if (social && "done" in social) return social.done;
   let local: (LocalMiss & { detail?: string }) | undefined;
   if (social) {

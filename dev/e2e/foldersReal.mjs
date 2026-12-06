@@ -163,6 +163,26 @@ const state = (page) =>
       "old vault: the preview names the old and the new path of the list",
     );
     check(!fs.existsSync(path.join(vault, "Better Cooking")), "old vault: the preview moved nothing");
+    // An open job that waits for a review keeps paths in the recipe folder (note, failure note, proposal, target); Obsidian's rename events for the notes inside the folder are recorded.
+    await page.evaluate(
+      async ([id, name]) => {
+        const p = app.plugins.plugins[id];
+        window.__renames = [];
+        app.vault.on("rename", (f, old) => window.__renames.push(`${old} -> ${f.path}`));
+        const job = { id: "rz-e2e-1", input: "x", kind: "text", since: 1, processor: "claude", improve: true };
+        await p.save({
+          jobs: [
+            {
+              ...job,
+              note: `Recipes/${name}`,
+              failedNote: `Recipes/Fehler/${name}`,
+              review: { proposal: "Recipes/Verbesserungen/rz-e2e-1.md", target: `Recipes/${name}` },
+            },
+          ],
+        });
+      },
+      [ID, recipe],
+    );
     await page.locator(".modal button.mod-cta").click();
     await page.waitForFunction(() => !document.querySelector(".modal-container .modal"), null, { timeout: 30000 });
     await page.waitForTimeout(1500);
@@ -178,6 +198,17 @@ const state = (page) =>
     );
     check(after.folder === "Better Cooking/Recipes", "after the move: the recipe folder is Better Cooking/Recipes");
     check(after.settings.moveUnfinished === "", "after the move: no unfinished mark");
+    // The paths in the open job followed the folder, whether or not Obsidian sent events for the notes inside.
+    const job = (await state(page)).settings.jobs[0];
+    check(
+      job?.note === `Better Cooking/Recipes/${recipe}` &&
+        job.failedNote === `Better Cooking/Recipes/Fehler/${recipe}` &&
+        job.review?.target === `Better Cooking/Recipes/${recipe}` &&
+        job.review?.proposal === "Better Cooking/Recipes/Verbesserungen/rz-e2e-1.md",
+      `after the move: the paths in an open job follow the recipe folder (${JSON.stringify(job)})`,
+    );
+    const events = await page.evaluate(() => window.__renames);
+    console.log(`rename events during the move (${events.length}): ${events.join("; ")}`);
     await page.evaluate((id) => app.plugins.plugins[id].open(), ID);
     await page.waitForTimeout(1500);
     await shot(page, "old-3-overview-after");
@@ -262,6 +293,8 @@ const state = (page) =>
       const path = `${p.resolvedFolder()}/E2E Brot.md`;
       if (!app.vault.getFolderByPath(p.resolvedFolder())) await app.vault.createFolder(p.resolvedFolder());
       await app.vault.create(path, "# E2E Brot\n");
+      // The trash goes to the vault's own `.trash`, so the check below can look at the disk.
+      app.vault.setConfig("trashOption", "local");
       const pre = await p.deleter.preview(path, false);
       if (!pre.ok) return `refused: ${pre.message}`;
       const res = await p.deleter.run(path, {
@@ -269,10 +302,16 @@ const state = (page) =>
         title: pre.title,
         shown: { files: [], targets: [] },
       });
-      // Whether Obsidian's trash setting removes the file in this sandbox is not the point: the service accepted the path and trashed it.
       return res.ok && res.deleted.includes(path) ? "deleted" : JSON.stringify(res);
     }, ID);
     check(gone === "deleted", `new install: a recipe in Better Cooking/Recipes can be deleted (${gone})`);
+    // The disk tells whether the trash really took it: gone from the old path, lying in `.trash`.
+    await page.waitForTimeout(500);
+    check(
+      !fs.existsSync(path.join(vault, "Better Cooking", "Recipes", "E2E Brot.md")) &&
+        fs.existsSync(path.join(vault, ".trash", "E2E Brot.md")),
+      "new install: the deleted recipe is gone from Better Cooking/Recipes and lies in .trash",
+    );
     await page.evaluate((id) => app.plugins.plugins[id].open(), ID);
     await page.waitForSelector(VIEW, { state: "visible" });
     await page.waitForTimeout(1500);

@@ -156,7 +156,7 @@ describe("the first version with its job", () => {
       seen = { jobs: p.settings.jobs.map((j) => j.id), note: note.text };
       return firstVersion({ job: c.job }, note);
     });
-    const r = await importSocialPost(p as never, e, info("claude"), format, []);
+    const r = await importSocialPost(p as never, e, info("claude"), format, [], "R");
     const id = p.settings.jobs[0].id;
     expect(seen).toEqual({ jobs: [id], note: "" });
     expect(p.sendJob).toHaveBeenCalledWith(e, e.url, "claude", undefined, { id });
@@ -170,10 +170,23 @@ describe("the first version with its job", () => {
     });
   });
 
+  it("writes into the folder the import asked for after reading the lists, not one worked out again after the network read", async () => {
+    const { p, note } = plugin({ ok: true });
+    let folder: string | undefined;
+    // The layout turned while the post was read: the resolver now gives another place than the one the import resolved.
+    p.resolvedFolder = () => "Elsewhere";
+    vi.mocked(importSocial).mockImplementation(async (c) => {
+      folder = c.folder;
+      return firstVersion(c, note);
+    });
+    await importSocialPost(p as never, e, info("claude"), format, [], "R");
+    expect(folder).toBe("R");
+  });
+
   it("closes the note as teilweise (what is missing plus the reason) and keeps the job as a failed one if the request fails (#171)", async () => {
     const { p, note } = plugin({ ok: false, message: "Keine Verbindung." });
     vi.mocked(importSocial).mockImplementation((c) => firstVersion(c, note));
-    const r = await importSocialPost(p as never, e, info("github"), format, []);
+    const r = await importSocialPost(p as never, e, info("github"), format, [], "R");
     // The failed job stays with the reason (the recipe page says so with "Retry"); it is no reservation any more.
     expect(p.settings.jobs).toHaveLength(1);
     expect(p.settings.jobs[0]).toMatchObject({ improve: true, error: "Keine Verbindung." });
@@ -192,7 +205,7 @@ describe("the first version with its job", () => {
       note.text = note.text.replace(/auftrag: \S+/, "auftrag: rz-other-0001");
       return r;
     });
-    await importSocialPost(p as never, e, info("claude"), format, []);
+    await importSocialPost(p as never, e, info("claude"), format, [], "R");
     expect(note.text).toContain("import: offen");
   });
 
@@ -203,7 +216,7 @@ describe("the first version with its job", () => {
       how: "rules",
       saved: { status: "gespeichert", path: "R/Biskuit.md", title: "Biskuit", state: "teilweise" },
     });
-    const r = await importSocialPost(p as never, e, info(null), format, []);
+    const r = await importSocialPost(p as never, e, info(null), format, [], "R");
     expect(vi.mocked(importSocial).mock.calls[0][0].job).toBeUndefined();
     expect(p.sendJob).not.toHaveBeenCalled();
     expect(r).toMatchObject({ done: { ok: true } });
@@ -212,7 +225,7 @@ describe("the first version with its job", () => {
   it("hands over to the processor without a first version when nothing could be read", async () => {
     const { p } = plugin({ ok: true });
     vi.mocked(importSocial).mockResolvedValue({ ok: false, message: "m", detail: "no recipe", why: "noRecipe" });
-    expect(await importSocialPost(p as never, e, info("claude"), format, [])).toEqual({
+    expect(await importSocialPost(p as never, e, info("claude"), format, [], "R")).toEqual({
       processor: "claude",
       local: { why: "noRecipe", instant: true, detail: "no recipe" },
     });
@@ -223,17 +236,19 @@ describe("the first version with its job", () => {
   it("hands a network error to a chosen processor, and shows it with Automatic", async () => {
     const { p } = plugin({ ok: true });
     vi.mocked(importSocial).mockResolvedValue({ ok: false, message: "m", detail: "offline", why: "technical" });
-    expect(await importSocialPost(p as never, e, info("claude", true), format, [])).toEqual({
+    expect(await importSocialPost(p as never, e, info("claude", true), format, [], "R")).toEqual({
       processor: "claude",
       local: { why: "network", instant: true, detail: "offline" },
     });
-    expect(await importSocialPost(p as never, e, info("claude"), format, [])).toMatchObject({ done: { ok: false } });
+    expect(await importSocialPost(p as never, e, info("claude"), format, [], "R")).toMatchObject({
+      done: { ok: false },
+    });
   });
 
   it("answers a failed start as a warning (not green) and offers the retry in a notice", async () => {
     const { p, note } = plugin({ ok: false, message: "Keine Verbindung." });
     vi.mocked(importSocial).mockImplementation((c) => firstVersion(c, note));
-    const r = await importSocialPost(p as never, e, info("claude"), format, []);
+    const r = await importSocialPost(p as never, e, info("claude"), format, [], "R");
     expect(r).toMatchObject({ done: { ok: true, warning: true } });
     expect(notices.actions).toHaveLength(1);
   });
@@ -244,7 +259,7 @@ describe("the first version with its job", () => {
       await firstVersion(c, note);
       throw new Error("disk full");
     });
-    await expect(importSocialPost(p as never, e, info("claude"), format, [])).rejects.toThrow("disk full");
+    await expect(importSocialPost(p as never, e, info("claude"), format, [], "R")).rejects.toThrow("disk full");
     // The note exists, so the job stays as a failed one and the page says why (#171).
     expect(p.settings.jobs).toMatchObject([{ improve: true, error: "disk full" }]);
     expect(p.settings.jobs[0]).not.toHaveProperty("starting");
@@ -258,7 +273,7 @@ describe("the first version with its job", () => {
       await c.reserve?.(c.job ?? "");
       throw new Error("no folder");
     });
-    await expect(importSocialPost(p as never, e, info("claude"), format, [])).rejects.toThrow("no folder");
+    await expect(importSocialPost(p as never, e, info("claude"), format, [], "R")).rejects.toThrow("no folder");
     expect(p.settings.jobs).toEqual([]);
     expect(note.text).toBe("");
   });
@@ -274,7 +289,7 @@ describe("Retry after a failed start", () => {
   const failFirst = async () => {
     const t = plugin({ ok: false, message: "offline" });
     vi.mocked(importSocial).mockImplementation((c) => firstVersion(c, t.note));
-    await importSocialPost(t.p as never, e, info("claude"), format, []);
+    await importSocialPost(t.p as never, e, info("claude"), format, [], "R");
     return t;
   };
 
@@ -321,15 +336,15 @@ describe("the setting 'instant first version' off", () => {
 
   it("hands a chosen processor the link without any reading by the plugin", async () => {
     const { p } = plugin({ ok: true });
-    expect(await importSocialPost(p as never, e, off("claude"), format, [])).toEqual({ processor: "claude" });
+    expect(await importSocialPost(p as never, e, off("claude"), format, [], "R")).toEqual({ processor: "claude" });
     expect(importSocial).not.toHaveBeenCalled();
   });
   it("hands Facebook to the chosen processor, and with Automatic and none set up asks to paste the text", async () => {
     const { p } = plugin({ ok: true });
     const fb = detectSource("https://www.facebook.com/reel/123456789");
-    expect(await importSocialPost(p as never, fb, off("claude"), format, [])).toEqual({ processor: "claude" });
+    expect(await importSocialPost(p as never, fb, off("claude"), format, [], "R")).toEqual({ processor: "claude" });
     const none = off("auto", { claude: false, github: false, ai: false });
-    expect(await importSocialPost(p as never, fb, none, format, [])).toMatchObject({ done: { ok: false } });
+    expect(await importSocialPost(p as never, fb, none, format, [], "R")).toMatchObject({ done: { ok: false } });
   });
   it("reads the post with Automatic but starts no first version and no job", async () => {
     const { p } = plugin({ ok: true });
@@ -338,7 +353,7 @@ describe("the setting 'instant first version' off", () => {
       how: "rules",
       saved: { status: "gespeichert", path: "R/Biskuit.md", title: "Biskuit", state: "fertig" },
     });
-    await importSocialPost(p as never, e, off("auto"), format, []);
+    await importSocialPost(p as never, e, off("auto"), format, [], "R");
     const ctx = vi.mocked(importSocial).mock.calls[0][0];
     expect(ctx).toMatchObject({ fallback: true, job: undefined });
     expect(ctx.run).toBeUndefined();
