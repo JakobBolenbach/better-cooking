@@ -7,7 +7,7 @@ import type { ShoppingRow } from "../shoppingEdit";
 import { locale, tr } from "../i18n";
 import { orderRows, SHOPPING_SORTS, type ShoppingSort } from "../shoppingSort";
 
-const LABEL = {
+export const AISLE_LABEL = {
   produce: "aisleProduce",
   bakery: "aisleBakery",
   dairy: "aisleDairy",
@@ -76,7 +76,7 @@ export function SectionRows(p: {
     <div class="rz-ek-regale">
       {groups.map((g) => (
         <section key={g.aisle} class="rz-ek-regal">
-          <Heading class="rz-ek-regal-titel">{tr(LABEL[g.aisle])}</Heading>
+          <Heading class="rz-ek-regal-titel">{tr(AISLE_LABEL[g.aisle])}</Heading>
           <ul class="rz-ek-liste">{g.rows.map(p.row)}</ul>
         </section>
       ))}

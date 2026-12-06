@@ -103,10 +103,13 @@ export function App(p: AppProps) {
   useEffect(() => {
     if (page !== "settings") setSettingsCat(undefined);
   }, [page]);
-  // The pages "Stores & prices", "Shopping plan", "Cards" and "Receipts" go back to the page they were opened from (shopping list or settings): one place.
+  // The pages "Stores & prices", "Shopping plan", "Cards", "Receipts" and "Purchase history" go back to the page they were opened from (shopping list or settings): one place.
   const origin = useRef<Partial<Record<Page, Page>>>({});
   const goTracked = (pg: Page) => {
-    if ((pg === "stores" || pg === "cards" || pg === "receipts" || pg === "shopPlan") && page !== pg)
+    if (
+      (pg === "stores" || pg === "cards" || pg === "receipts" || pg === "receiptHistory" || pg === "shopPlan") &&
+      page !== pg
+    )
       origin.current[pg] = page;
     return goPage(pg);
   };

@@ -31,6 +31,8 @@ import { CardsPage } from "./cardsPage";
 import type { CardsApi, CardsUi } from "./cardsUi";
 import { ReceiptsPage } from "./receiptsPage";
 import type { ReceiptsApi } from "./receiptsUi";
+import { ReceiptHistoryPage } from "./receiptHistoryPage";
+import type { ReceiptHistoryApi } from "./receiptHistoryUi";
 import type { ReceiptDraft } from "../receiptsService";
 
 /** What the host (Obsidian view or preview) gives the pages: the notes' text, the changes and the notes themselves. */
@@ -83,6 +85,10 @@ export interface SubPageProps {
   cards?: CardsApi;
   /** The receipts (page "Receipts", ADR 0014). */
   receipts?: ReceiptsApi;
+  /** The purchase history (page "Purchase history", ADR 0014), read only. */
+  receiptHistory?: ReceiptHistoryApi;
+  /** The year the purchase history opens on (the browser preview only). */
+  receiptHistoryYear?: number;
   /** The review the page "Receipts" opens on (the browser preview only; the plugin starts at the import). */
   receiptsStart?: ReceiptDraft;
   /** "Read with my AI" on the page "What can I cook?" (#249); unset without an own AI. */
@@ -184,9 +190,19 @@ export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & 
           )
         }
         onBack={p.onLeave}
+        onHistory={p.receiptHistory ? () => p.onPage("receiptHistory") : undefined}
       />
     );
   if (p.page === "cards") return p.cards ? <CardsPage api={p.cards} ui={p.cardsUi} onBack={p.onLeave} /> : null;
+  if (p.page === "receiptHistory")
+    return p.receiptHistory ? (
+      <ReceiptHistoryPage
+        api={p.receiptHistory}
+        startYear={p.receiptHistoryYear}
+        onImport={p.receipts ? () => p.onPage("receipts") : undefined}
+        onBack={p.onLeave}
+      />
+    ) : null;
   if (p.page === "receipts")
     return p.receipts ? <ReceiptsPage api={p.receipts} start={p.receiptsStart} onBack={p.onLeave} /> : null;
   if (p.page === "cook")

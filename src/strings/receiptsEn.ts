@@ -84,4 +84,29 @@ export const receiptsEn: Record<keyof typeof receiptsDe, string> = {
   briefKeepReceipt: "The preset of the box in the review. Off by default.",
   setKeepReceiptDesc:
     "The original (PDF) contains everything printed on the receipt. You can change it for each receipt.",
+  pageReceiptHistory: "Purchase history",
+  receiptHistoryCommand: "Open the purchase history from receipts",
+  receiptHistoryButton: "Purchase history",
+  receiptHistoryIntro:
+    "What you spent, worked out from your receipt notes. This page only reads: it saves nothing and sends nothing.",
+  receiptHistoryYear: "Year",
+  receiptHistoryTotal: "Spent in {year}",
+  receiptHistoryCount: "{count} purchases",
+  receiptHistoryCountOne: "1 purchase",
+  receiptHistoryByMonth: "By month",
+  receiptHistoryByChain: "By store",
+  receiptHistoryByCategory: "By category",
+  receiptHistoryDeposit: "Deposit",
+  receiptHistoryDepositHint:
+    "Deposit stands on its own and is in no category. In a month and in a store it is in the sum.",
+  receiptHistoryReading: "Reading {read} of {of} receipts",
+  receiptHistoryEmpty: "No receipts yet. Import one and the history shows up here.",
+  receiptHistoryImport: "Import a receipt",
+  receiptHistoryUnreadable: "Not counted because the date or the total is not a number: {count}",
+  receiptHistoryForeign: "Not counted because the currency is not EUR: {count}",
+  receiptHistoryTwice: "This receipt lies in two places and is counted once. The other copy:",
+  receiptHistoryDoubles:
+    "These notes have the same check value and are both counted. They may be two purchases or a copy made by a sync tool. Delete one copy if it is one.",
+  receiptHistoryMore: "and {count} more notes",
+  receiptHistoryOpen: "Open note: {path}",
 };

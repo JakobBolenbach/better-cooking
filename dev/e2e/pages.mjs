@@ -284,6 +284,26 @@ async function readReceiptText({ page, shot, view }) {
   await readReceiptPdf({ page });
 }
 
+/** The history reads the receipts the steps before saved (marked notes in the vault): it counts the same number of purchases, month and store carry the same sum, and the deposit stands on its own. */
+async function checkReceiptHistory({ page, shot, view }) {
+  const marked = await page.evaluate(async () => {
+    let n = 0;
+    for (const f of app.vault.getMarkdownFiles())
+      if ((await app.vault.cachedRead(f)).startsWith("---\nbetter-cooking: receipt\n")) n++;
+    return n;
+  });
+  await page.locator(`${view} .rz-vl-pfand`).waitFor({ timeout: 15000 });
+  const seen = await page.locator(`${view} .rz-vl-summe .rz-leise`).innerText();
+  if (Number(/\d+/.exec(seen)?.[0]) !== marked)
+    throw new Error(`the history counts "${seen}", the vault holds ${marked} receipts`);
+  const [month, store] = await Promise.all(
+    [0, 1].map((i) => page.locator(`${view} .rz-vl-gruppe`).nth(i).locator(".rz-vl-wert").allInnerTexts()),
+  );
+  if (month.join() !== store.join()) throw new Error(`month ${month} and store ${store} differ`);
+  console.log("history:", seen, month.join(" "));
+  await shot("receipt-history");
+}
+
 export function pagesFor(lang) {
   const r = recipesFor(lang);
   return [
@@ -293,6 +313,7 @@ export function pagesFor(lang) {
     { name: "shopping", start: { page: "shopping" }, after: shootRecipeNameStates },
     { name: "cards", start: { page: "cards" }, after: readQrPicture },
     { name: "receipts", start: { page: "receipts" }, after: readReceiptText },
+    { name: "receipt-history", start: { page: "receiptHistory" }, after: checkReceiptHistory },
     { name: "plan", start: { page: "plan" } },
     { name: "what-to-cook", start: { page: "cook" } },
     { name: "stores", start: { page: "stores" }, after: scrollToEdeka },

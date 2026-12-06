@@ -1,0 +1,131 @@
+// The page "Purchase history" (ADR 0014 "History view"): what was spent in a year, per month, per store and per category, deposit on its own, EUR only.
+// Read only; computed on demand from the receipt notes (src/receiptHistory.ts), month and store at once and the categories when the tables are read.
+// Reached from the page "Stores & prices" and a command. Part of the UI from src/ui/App.tsx (Preact), without Obsidian.
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { locale, tr } from "../i18n";
+import { summarize, yearsOf, type HistoryNotes } from "../receiptHistory";
+import { PageTitle } from "./pageTitle";
+import { Bars, Notices, euro, type BarRow } from "./receiptHistoryParts";
+import type { ReceiptHistoryApi } from "./receiptHistoryUi";
+import { AISLE_LABEL } from "./shoppingAisles";
+
+/** The notes read so far, whether their tables are in, and how far the reading is. */
+interface Loaded {
+  notes: HistoryNotes | null;
+  tables: boolean;
+  progress?: { read: number; of: number };
+}
+
+/** Reads the notes in two steps and again after a change (a burst of changes is one read). */
+function useHistory(api: ReceiptHistoryApi): Loaded {
+  const [state, setState] = useState<Loaded>({ notes: null, tables: false });
+  const round = useRef(0);
+  useEffect(() => {
+    let timer: number | undefined;
+    const run = async () => {
+      const mine = ++round.current;
+      const live = () => mine === round.current;
+      const heads = await api.heads();
+      if (!live()) return;
+      setState((s) => ({ notes: heads, tables: false, progress: s.progress }));
+      const full = await api.bodies((read, of) => live() && setState((s) => ({ ...s, progress: { read, of } })));
+      if (live()) setState({ notes: full, tables: true });
+    };
+    void run();
+    const stop = api.onChange(() => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => void run(), 400);
+    });
+    return () => {
+      round.current += 1;
+      window.clearTimeout(timer);
+      stop();
+    };
+  }, [api]);
+  return state;
+}
+
+export function ReceiptHistoryPage(p: {
+  api: ReceiptHistoryApi;
+  onBack: () => void;
+  /** Opens the page "Receipts", for the empty state. */
+  onImport?: () => void;
+  /** The year to start on (the preview only). */ startYear?: number;
+}) {
+  const { notes, tables, progress } = useHistory(p.api);
+  const lang = locale();
+  const years = useMemo(() => (notes ? yearsOf(notes.receipts) : []), [notes]);
+  const [picked, setPicked] = useState<number | undefined>(p.startYear);
+  const year = picked !== undefined && years.includes(picked) ? picked : years[0];
+  const sum = useMemo(() => (notes && year !== undefined ? summarize(notes.receipts, year) : undefined), [notes, year]);
+  const monthName = (i: number) => new Intl.DateTimeFormat(lang, { month: "long" }).format(new Date(2026, i, 1));
+  const countNote = (n: number) => (n === 1 ? tr("receiptHistoryCountOne") : tr("receiptHistoryCount", { count: n }));
+  const months: BarRow[] = (sum?.months ?? []).flatMap((m, i) =>
+    m.count ? [{ key: `m${i}`, label: monthName(i), cents: m.cents, note: countNote(m.count) }] : [],
+  );
+  const chains: BarRow[] = (sum?.chains ?? []).map((c) => ({
+    key: c.chain,
+    label: c.chain,
+    cents: c.cents,
+    note: countNote(c.count),
+  }));
+  const categories: BarRow[] = (sum?.categories ?? []).map((c) => ({
+    key: c.aisle,
+    label: tr(AISLE_LABEL[c.aisle]),
+    cents: c.cents,
+  }));
+  return (
+    <div class="rz-uebersicht rz-bon-seite rz-vl-seite">
+      <PageTitle title={tr("pageReceiptHistory")} onBack={p.onBack} backAlways />
+      <p class="rz-ue-info">{tr("receiptHistoryIntro")}</p>
+      {notes && <Notices notes={notes} onOpen={p.api.openNote} />}
+      {notes && notes.receipts.length === 0 && (
+        <>
+          <p class="rz-leise">{tr("receiptHistoryEmpty")}</p>
+          {p.onImport && (
+            <div>
+              <button type="button" class="rz-knopf rz-knopf-haupt" onClick={p.onImport}>
+                {tr("receiptHistoryImport")}
+              </button>
+            </div>
+          )}
+        </>
+      )}
+      {sum && (
+        <>
+          <label class="rz-bon-zelle rz-vl-jahr">
+            <span class="rz-feld-name">{tr("receiptHistoryYear")}</span>
+            <select value={String(sum.year)} onChange={(e) => setPicked(Number((e.target as HTMLSelectElement).value))}>
+              {years.map((y) => (
+                <option key={y} value={String(y)}>
+                  {y}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p class="rz-vl-summe" role="status">
+            <span class="rz-feld-name">{tr("receiptHistoryTotal", { year: sum.year })}</span>
+            <strong>{euro(sum.totalCents, lang)}</strong>
+            <span class="rz-leise">{countNote(sum.count)}</span>
+          </p>
+          <Bars rows={months} lang={lang} title={tr("receiptHistoryByMonth")} />
+          <Bars rows={chains} lang={lang} title={tr("receiptHistoryByChain")} />
+          {tables ? (
+            <>
+              <Bars rows={categories} lang={lang} title={tr("receiptHistoryByCategory")} />
+              <p class="rz-vl-pfand">
+                <span>{tr("receiptHistoryDeposit")}</span>
+                <span class="rz-vl-wert">{euro(sum.depositCents, lang)}</span>
+              </p>
+              <p class="rz-leise">{tr("receiptHistoryDepositHint")}</p>
+            </>
+          ) : (
+            <p class="rz-leise" role="status">
+              {progress ? tr("receiptHistoryReading", { read: progress.read, of: progress.of }) : tr("receiptsReading")}
+            </p>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

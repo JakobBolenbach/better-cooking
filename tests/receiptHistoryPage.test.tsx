@@ -1,0 +1,126 @@
+// @vitest-environment jsdom
+// The page "Purchase history" (ADR 0014 "History view"): month, store and category of the chosen year, the deposit on its own, the year selector, the
+// empty state, what was left out, a refresh after a change. Invented receipts only.
+import { describe, expect, it, vi } from "vitest";
+import { act } from "preact/test-utils";
+import { h, render } from "preact";
+import { ReceiptHistoryPage } from "../src/ui/receiptHistoryPage";
+import type { ReceiptHistoryApi } from "../src/ui/receiptHistoryUi";
+import type { HistoryNotes, HistoryReceipt } from "../src/receiptHistory";
+import { useGuide } from "./setupHarness";
+
+const g = useGuide();
+
+const r = (date: string, totalCents: number, chain = "REWE", over: Partial<HistoryReceipt> = {}): HistoryReceipt => ({
+  path: `K/${date.slice(0, 4)}/${date} ${chain}.md`,
+  chain,
+  date,
+  totalCents,
+  depositCents: 0,
+  lines: [{ name: "Apfel", totalCents, pack: "", item: "Apfel", kind: "" }],
+  ...over,
+});
+const notes = (receipts: HistoryReceipt[], over: Partial<HistoryNotes> = {}): HistoryNotes => ({
+  receipts,
+  unreadable: 0,
+  foreign: 0,
+  twice: [],
+  possibleDoubles: [],
+  ...over,
+});
+
+function api(n: HistoryNotes) {
+  const listeners: (() => void)[] = [];
+  const a = {
+    heads: vi.fn(async () => n),
+    bodies: vi.fn(async (progress: (a: number, b: number) => void) => (progress(1, 1), n)),
+    onChange: vi.fn((f: () => void) => (listeners.push(f), () => undefined)),
+    openNote: vi.fn(),
+  } satisfies ReceiptHistoryApi;
+  return { a, change: () => listeners.forEach((f) => f()) };
+}
+
+const mount = async (a: ReceiptHistoryApi, extra: { onImport?: () => void } = {}) => {
+  g.root.classList.add("rz-app");
+  await act(() => render(h(ReceiptHistoryPage, { api: a, onBack: () => undefined, ...extra }), g.root));
+  await act(async () => {
+    for (let i = 0; i < 5; i++) await Promise.resolve();
+  });
+};
+
+describe("the page Purchase history", () => {
+  it("shows the latest year with its total, month, store and category", async () => {
+    const { a } = api(notes([r("2026-03-05", 1000), r("2026-04-01", 500, "Penny"), r("2025-01-01", 9999)]));
+    await mount(a);
+    const text = g.root.textContent ?? "";
+    expect(text).toContain("2026");
+    expect(g.root.querySelectorAll(".rz-vl-gruppe")).toHaveLength(3);
+    expect(g.root.querySelector(".rz-vl-summe strong")?.textContent).toMatch(/15[.,]00/);
+    expect(g.root.querySelector(".rz-vl-pfand")).toBeTruthy();
+    expect(text).not.toMatch(/99[.,]99/);
+  });
+
+  it("switches the year with the selector", async () => {
+    const { a } = api(notes([r("2026-03-05", 1000), r("2025-01-01", 9999)]));
+    await mount(a);
+    const select = g.root.querySelector("select") as HTMLSelectElement;
+    await act(() => {
+      select.value = "2025";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(g.root.querySelector(".rz-vl-summe strong")?.textContent).toMatch(/99[.,]99/);
+  });
+
+  it("shows the deposit on its own, out of the categories", async () => {
+    const { a } = api(
+      notes([
+        r("2026-03-05", 1025, "REWE", {
+          depositCents: 25,
+          lines: [
+            { name: "Apfel", totalCents: 1000, pack: "", item: "Apfel", kind: "" },
+            { name: "PFAND", depositCents: 25, pack: "", item: "", kind: "" },
+          ],
+        }),
+      ]),
+    );
+    await mount(a);
+    expect(g.root.querySelector(".rz-vl-pfand")?.textContent).toMatch(/0[.,]25/);
+    const cat = [...g.root.querySelectorAll(".rz-vl-gruppe")][2];
+    expect(cat.textContent).toMatch(/10[.,]00/);
+    expect(cat.textContent).not.toMatch(/10[.,]25/);
+  });
+
+  it("says there is nothing yet and offers the import", async () => {
+    const onImport = vi.fn();
+    await mount(api(notes([])).a, { onImport });
+    expect(g.root.textContent).toContain("No receipts yet");
+    expect(g.root.querySelector(".rz-vl-gruppe")).toBeNull();
+    (g.root.querySelector(".rz-knopf-haupt") as HTMLButtonElement).click();
+    expect(onImport).toHaveBeenCalled();
+  });
+
+  it("names what was left out and opens a note", async () => {
+    const { a } = api(
+      notes([r("2026-03-05", 1000)], { unreadable: 2, foreign: 1, twice: ["Privat/Kassenbons/2026/x.md"] }),
+    );
+    await mount(a);
+    expect(g.root.textContent).toContain("2");
+    expect(g.root.querySelectorAll(".rz-hinweis-warn")).toHaveLength(2);
+    (g.root.querySelector(".rz-vl-pfad") as HTMLButtonElement).click();
+    expect(a.openNote).toHaveBeenCalledWith("Privat/Kassenbons/2026/x.md");
+  });
+
+  it("reads again after a note changed", async () => {
+    const { a, change } = api(notes([r("2026-03-05", 1000)]));
+    vi.useFakeTimers();
+    try {
+      await mount(a);
+      const before = a.heads.mock.calls.length;
+      change();
+      await act(async () => void (await vi.advanceTimersByTimeAsync(500)));
+      expect(a.heads.mock.calls.length).toBe(before + 1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
