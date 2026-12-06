@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { ingredientKey } from "../src/ingredientKey";
 import { aisleOf } from "../src/aisles";
 import { estimatedGrams, pieceWeight } from "../src/pieceWeights";
+import { withTitledPack } from "../src/shopNeed";
 import { priceForNeed, priceNeed, usablePrices, DEFAULT_SHOP_SETTINGS } from "../src/shopPrices";
 import type { PriceRow } from "../src/shopPrices";
 import { planInput, runPlan } from "../src/shopPlanItems";
@@ -319,6 +320,48 @@ describe("a weight on the list against a market that sells by the piece (#410)",
     const mv = planView(runPlan(mixed, req), mixed, req)!.stores[0].lines[0];
     expect(mv.title).not.toContain("per piece");
     expect(mv.title).toMatch(/× 500 g/);
+  });
+  it("keeps a weight that describes one piece as the piece: 1 Gurke against Salatgurke ca. 350 g je Stück is one, exact", () => {
+    const one = (name: string, product: string, n = 1) => {
+      const item = { key: ingredientKey(name), amount: n };
+      return priceNeed(row({ item: item.key, price: 0.79, amount: "je Stück", product }), item, true);
+    };
+    expect(one("Gurke", "Salatgurke ca. 350 g")).toMatchObject({ price: 0.79 });
+    expect(one("Gurke", "Salatgurke ca. 350 g")?.estimated).toBeUndefined();
+    expect(one("Blumenkohl", "Blumenkohl ca. 600 g")).toMatchObject({ price: 0.79 });
+    expect(one("Mango", "Mango ca. 300 g", 2)).toMatchObject({ price: 1.58 });
+    expect(one("Kohlrabi", "Kohlrabi ca. 250 g")).toMatchObject({ price: 0.79 });
+    // A weight without "ca." that is still near one piece stays a piece, too.
+    expect(one("Gurke", "Salatgurke 400 g")).toMatchObject({ price: 0.79 });
+    // A clear multiple of a piece is a pack: 6 tomatoes (480 g) against a 500 g tray, with or without "ca.".
+    expect(one("Tomaten", "Rispentomaten ca. 500 g", 6)).toMatchObject({ price: 0.79 });
+    expect(one("Tomaten", "Rispentomaten 500 g", 12)).toMatchObject({ price: 1.58 });
+    // A need in grams reads the weight as a pack in any case.
+    const grams = { key: ingredientKey("Gurke"), amount: 700, unit: "g" };
+    const cuc = row({ item: grams.key, price: 0.79, amount: "je Stück", product: "Salatgurke ca. 350 g" });
+    expect(priceNeed(cuc, grams, true)).toMatchObject({ price: 1.58 });
+  });
+  it("reads a volume title as a pack for a need in millilitres, and keeps a piece need per piece", () => {
+    const cream = { key: ingredientKey("Sahne"), amount: 400, unit: "ml" };
+    const r = row({ item: cream.key, price: 0.99, amount: "je Stück", product: "Schlagsahne 200 ml" });
+    expect(priceNeed(r, cream, true)).toMatchObject({ price: 1.98 });
+    expect(priceNeed(r, { key: cream.key, amount: 2 }, true)).toMatchObject({ price: 1.98 });
+  });
+  it("does the titled-pack work once per row and item", () => {
+    const item = { key: ingredientKey("Tomaten"), amount: 500, unit: "g" };
+    const tray = row({ item: item.key, price: 1.99, amount: "je Stück", product: "Rispentomaten 500 g" });
+    const sized = withTitledPack(tray, item);
+    expect(sized.amount).toBe("500 g");
+    expect(withTitledPack(tray, item)).toBe(sized);
+    expect(withTitledPack(sized, item)).toBe(sized);
+    // Another need for the same row object is read afresh.
+    expect(withTitledPack(tray, { key: item.key, amount: 6 }).amount).toBe("500 g");
+    expect(withTitledPack(tray, { key: ingredientKey("Gurken"), amount: 1 }).amount).toBe("je Stück");
+  });
+  it("treats Paprika süß and Paprika Delikatess as the spice, not as 160 g fresh produce", () => {
+    for (const name of ["Paprika süß", "Paprika Delikatess", "Paprika delikat"]) expect(w(name), name).toBeUndefined();
+    expect(w("Spitzpaprika")).toBe(160);
+    expect(w("rote Paprika")).toBe(160);
   });
   it("does not turn a weight of a spice form into pieces", () => {
     const spice = { key: ingredientKey("Paprika edelsüß"), amount: 10, unit: "g" };

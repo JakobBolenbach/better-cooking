@@ -23,21 +23,43 @@ function readPack(text: string, key: string): (NonNullable<ReturnType<typeof par
 
 /**
  * A row "je Stück" whose product names its size ("Rispentomaten 500 g", also "Rispentomaten 1 kg", "Limetten 5 Stück") is a pack of that
- * size, not one piece: a need in grams is priced by it, never as a count of pieces (500 g of tomatoes against that tray are one tray,
- * not seven pieces; 150 g of limes against a net of 5 are one net, not three pieces). A need in pieces ("6 Tomaten") uses a titled
- * weight through the piece weight of the item (6 x 80 g are one 500-g tray; without a piece weight the row stays per piece), and a
- * titled count as it is. The title always names a pack, never loose goods, so it is read without the item (the 1-kg rule of
- * readPackText is for the Amount field). The row comes back with that size as its Amount, so the price, the packs and the plan line
- * all read the same pack ("2 × 500 g"); any other row comes back unchanged.
+ * size, not one piece: a need in grams or millilitres is priced by it, never as a count of pieces (500 g of tomatoes against that tray
+ * are one tray, not seven pieces; 150 g of limes against a net of 5 are one net, not three pieces; 400 ml of cream against
+ * "Schlagsahne 200 ml" are two packs). A need in pieces ("6 Tomaten") reads a titled count as it is, and a titled weight only when it
+ * is clearly more than one piece (PACK_RATIO times the piece weight of the item: 6 x 80 g are one 500-g tray). A weight near one piece
+ * ("Salatgurke ca. 350 g" for "1 Gurke", the table is rounded up) describes the piece, so the row stays per piece; an item without a
+ * piece weight keeps the row per piece, too. Millilitres of a titled volume are no piece weight, so a need in pieces never reads them.
+ * The title always names a pack, never loose goods, so it is read without the item (the 1-kg rule of readPackText is for the Amount
+ * field). The row comes back with that size as its Amount, so the price, the packs and the plan line all read the same pack
+ * ("2 × 500 g"); any other row comes back unchanged. The result is kept per row and need, so repeated calls cost one lookup.
  */
 export function withTitledPack(row: PriceRow, item: PriceWish): PriceRow {
   const text = row.amount?.trim();
-  const grams = item.unit === "g";
-  if (!text || !(grams || item.unit === undefined) || !row.product || !parseAmount(text)?.perPiece) return row;
-  const read = readPackText(row.product);
+  const measured = item.unit === "g" || item.unit === "ml";
+  if (!text || !(measured || item.unit === undefined) || !row.product) return row;
+  const id = `${item.key}|${item.unit ?? ""}`;
+  let seen = TITLED.get(row);
+  const hit = seen?.get(id);
+  if (hit) return hit;
+  const out = readTitledPack(row, item, text, measured);
+  if (!seen) TITLED.set(row, (seen = new Map<string, PriceRow>()));
+  seen.set(id, out);
+  return out;
+}
+
+/** The titled packs per row and need (withTitledPack); an already sized row comes back as it is. */
+const TITLED = new WeakMap<PriceRow, Map<string, PriceRow>>();
+/** A titled weight is a pack, not one piece, from this many piece weights on (the table is rounded up, a piece title weighs less). */
+const PACK_RATIO = 1.5;
+
+function readTitledPack(row: PriceRow, item: PriceWish, text: string, measured: boolean): PriceRow {
+  if (!parseAmount(text)?.perPiece) return row;
+  const read = readPackText(row.product ?? "");
   const titled = read ? parseAmount(read.amount) : null;
   if (!read || !titled || titled.loose) return row;
-  const fits = titled.unit ? grams || pieceWeight(item.key) !== undefined : true;
+  const each = pieceWeight(item.key);
+  const fits =
+    !titled.unit || measured || (titled.unit === "g" && each !== undefined && titled.size >= each * PACK_RATIO);
   return fits ? { ...row, amount: read.amount } : row;
 }
 

@@ -313,7 +313,7 @@ export const isSubstitutePrice = (p: NeedPrice): boolean =>
 
 function usableOf(item: PriceWish, rows: PriceRow[], s: ShopSettings, today: string): Map<string, NeedPrice> {
   const best = new Map<string, NeedPrice>();
-  // The size a title names ("Rispentomaten 500 g" sold "je Stück") is read once here, so price, packs and plan line agree.
+  // The size a title names ("Rispentomaten 500 g" sold "je Stück") is read here (kept per row and need by withTitledPack), so price, packs and plan line agree.
   const sized = rows.map((r) => withTitledPack(r, item));
   const take = (fallback: boolean, estimate: boolean, unchecked = false) => {
     // An unchecked price (one pack of unknown size) only serves a store without any other price, exact or estimated.
