@@ -2,7 +2,10 @@
 import { describe, expect, it } from "vitest";
 import { ingredientKey } from "../src/ingredientKey";
 import { bunchWeight } from "../src/pieceWeights";
-import { plan } from "./shopUnitsPlanHelper";
+import { HEAD, plan, rows } from "./shopUnitsPlanHelper";
+import { planInput, runPlan } from "../src/shopPlanItems";
+import { planView } from "../src/shopPlanView";
+import { packAmount } from "../src/packText";
 import { lineFacts } from "../src/ui/shopPlanParts";
 import { estimatedIn } from "../src/shopVariants";
 import { priceNeed } from "../src/shopPrices";
@@ -163,5 +166,57 @@ describe("a row per piece from a chain counts as a bunch", () => {
   it("leaves a per-piece row of a herb without a bunch weight and a multi-piece pack alone", () => {
     expect(priceNeed(chainRow("Thymian", "Thymian Bund"), grams("Thymian", 20), true)).toBeNull();
     expect(priceNeed({ ...chainRow("Petersilie"), amount: "6 Stück" }, grams("Petersilie", 80), true)).toBeNull();
+  });
+});
+
+describe("a row of a chain that says Bund or Topf as its size (#429)", () => {
+  const sized = (text: string, name = "Petersilie") => ({
+    item: ingredientKey(name),
+    store: "a",
+    price: 0.99,
+    amount: packAmount(text, { price: 0.99, item: `${name} glatt` }).amount ?? "",
+  });
+  const need = (name: string, amount: number) => ({ key: ingredientKey(name), amount, unit: "g" });
+
+  it.each(["Je Bund", "Bund", "je Bund", "1 Bund", "Je 1 Bd."])("reads %s as one bunch", (text) => {
+    expect(packAmount(text).amount).toBe("1 Bund");
+  });
+  it.each(["Je Topf", "Topf"])("reads %s as one pot", (text) => {
+    expect(packAmount(text).amount).toBe("1 Topf");
+  });
+  it("does not read a size that only contains the word", () => {
+    expect(packAmount("Bundle 3 Stück").amount).toBe("3");
+    expect(packAmount("Topfpflanze").amount).toBeUndefined();
+  });
+
+  it("prices 80 g parsley against Je Bund as 2 bunches, estimated, like a hand written 1 Bund", () => {
+    expect(priceNeed(sized("Je Bund"), need("Petersilie", 80), true)).toMatchObject({
+      price: 1.98,
+      packs: 2,
+      estimated: 80,
+      bunchGrams: 50,
+      bunches: 2,
+    });
+  });
+
+  it("keeps a pot unchecked: 20 g basil against Je Topf is one pack that cannot be checked", () => {
+    const row = sized("Je Topf", "Basilikum");
+    expect(priceNeed(row, need("Basilikum", 20), true)).toBeNull();
+    expect(priceNeed(row, need("Basilikum", 20), true, true)).toMatchObject({ unchecked: true, packs: 1 });
+  });
+});
+
+describe("the plan names the bunches also for a row per piece", () => {
+  it("says you need 80 g, about 2 bunches for a per-piece row titled Bund", () => {
+    const input = planInput("- [ ] 80 g Petersilie\n", HEAD + rows(row("Petersilie", "je Stück", "0.99")));
+    input.prices = input.prices.map((p) => ({ ...p, product: "Petersilie glatt Bund" }));
+    const req = { today: "2026-12-01", mode: "atMost" as const, settings: { perStoreCost: 0, perKm: 0 } };
+    const view = planView(runPlan(input, req), input, req);
+    const line = view?.stores[0].lines[0];
+    expect(line).toMatchObject({ need: "80 g", bunches: 2, bunchGrams: 50, price: 1.98 });
+    expect(line?.packs).toBeUndefined();
+    expect(lineFacts(line as NonNullable<typeof line>)).toContain(
+      "you need 80 g, ≈ 2 bunches (1 bunch ≈ 50 g, estimated)",
+    );
   });
 });

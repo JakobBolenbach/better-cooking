@@ -45,6 +45,8 @@ const QUANTITY = new RegExp(
 /** "10er", "10 Stück", "6 St.": a pack of pieces. */
 const PIECES = new RegExp(`(?<![\\p{L}\\d.,])(\\d+)\\s*-?\\s*(?:er(?![\\p{L}])|(?:${PIECE})(?![\\p{L}]))`, "iu");
 const PER_PIECE = new RegExp(`(?:^|[\\s,(])(?:${LEAD}\\s+)?(?:${PIECE})\\s*[),]?(?:\\s|$)`, "iu");
+/** The whole size field names one bunch or pot ("Je Bund", "Bund", "1 Bd.", "je Topf"): a pack of one, in the unit of its own (see shopNeed). */
+const BUNCH_FIELD = new RegExp(`^(?:${LEAD}\\s+)?1?\\s*(bund|bd\\.?|topf)$`, "iu");
 /** The whole size field says "per kg", "je 100 g": goods sold by weight, not a pack. "je 1 kg" is a pack (chains write "je" before packs). */
 const LOOSE = new RegExp(`^(?:${LEAD}\\s*(1000|100|1)?\\s*(kg|kilo|g|l|liter|ml)|(kg|kilo|l|liter))\\.?$`, "iu");
 /** The drained weight is no pack size ("je 670 g, Abtr.-Gew. 360 g"). */
@@ -111,6 +113,8 @@ export function readPackText(text: string | undefined, item?: string): PackRead 
   if (!t) return null;
   const loose = looseText(t);
   if (loose) return { amount: loose };
+  const whole = BUNCH_FIELD.exec(t)?.[1].toLowerCase();
+  if (whole) return { amount: whole === "topf" ? "1 Topf" : "1 Bund" };
   const found = [measureRead(t), piecesRead(t)].filter((r): r is PackRead & { at: number } => r !== null);
   if (found.length > 0) {
     const best = found.sort((a, b) => a.at - b.at)[0];

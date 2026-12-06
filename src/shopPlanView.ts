@@ -199,6 +199,8 @@ function partView(p: PlanPart, l: PlanLine, store: string, input: PlanInput): Pa
 /** The list's amount of a line whose title shows packs: never the piece count of an estimate from a weight (it names the weight instead). */
 function needOf(estimate: Partial<LineView>, packed: boolean, amount: string, pack?: string): { need?: string } {
   if (estimate.estimatedAll !== undefined) return estimate.needWeight ? { need: estimate.needWeight } : {};
+  // A weight priced in bunches always names its weight, also for a row per piece (no pack to show): the line says how many bunches to buy.
+  if (estimate.bunches !== undefined) return amount ? { need: amount } : {};
   return packed && amount && amount !== pack && !estimate.estimatedNeed ? { need: amount } : {};
 }
 
