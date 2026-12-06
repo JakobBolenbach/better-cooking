@@ -11,7 +11,7 @@ import type { CatalogHeader, DayRange, PriceCatalog, RegularRow } from "./priceC
 import { buyNames, containerOf } from "./buyName";
 import { effectiveChoices, type ProductChoice } from "./productChoices";
 import { prepareItem, prepareProduct, scoreProduct } from "./productMatch";
-import { lightReadings } from "./productSubstitute";
+import { isVariant, lightReadings } from "./productSubstitute";
 import { foldName, isoDay } from "./shopPrices";
 import type { ShopItem } from "./shopPlanTypes";
 
@@ -165,13 +165,21 @@ function matching(
         extra: kindOf(chain, row.brand, row.product),
       }),
     }));
-  for (const wanted of phases) {
-    const scored = prepared
-      .map(({ row, product }) => ({ row, score: Math.max(-1, ...wanted.map((w) => scoreProduct(w, product) ?? -1)) }))
-      .filter((s) => s.score >= 0);
-    if (scored.length)
-      return scored.sort((a, b) => b.score - a.score || b.row.seen.localeCompare(a.row.seen)).map((s) => s.row);
-  }
+  // Like the plan (matchSubstituting): real rows first, variant rows ("Frischkäse leicht" for "Frischkäse") only when no real row exists.
+  for (const wanted of phases)
+    for (const variant of [false, true]) {
+      const scored = prepared
+        .map(({ row, product }) => ({
+          row,
+          score: Math.max(
+            -1,
+            ...wanted.filter((w) => isVariant(w, product) === variant).map((w) => scoreProduct(w, product) ?? -1),
+          ),
+        }))
+        .filter((s) => s.score >= 0);
+      if (scored.length)
+        return scored.sort((a, b) => b.score - a.score || b.row.seen.localeCompare(a.row.seen)).map((s) => s.row);
+    }
   return [];
 }
 

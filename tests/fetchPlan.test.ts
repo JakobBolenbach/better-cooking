@@ -96,6 +96,15 @@ describe("regular prices that are due", () => {
     const fresh = { header: header(), regular: [row("Feta light", "2026-11-20"), row("Feta Käse", "2026-09-20")] };
     expect(dueItems(light, fresh, "2026-12-02")).toEqual([]);
   });
+  it("a fresh variant row does not keep a plain line fresh while a stale real row exists (issue #363)", () => {
+    const plain = wantedOf([{ key: "frischkaese", name: "Frischkäse" }]);
+    for (const variant of ["Frischkäse leicht", "Frischkäse light"]) {
+      const c = { header: header(), regular: [row(variant, "2026-11-20"), row("Frischkäse", "2026-09-20")] };
+      expect(dueItems(plain, c, "2026-12-02")).toHaveLength(1);
+    }
+    const only = { header: header(), regular: [row("Frischkäse leicht", "2026-11-20")] };
+    expect(dueItems(plain, only, "2026-12-02")).toEqual([]);
+  });
   it("a row older than 30 days is due again, and its page is read first", () => {
     const c = { header: header(), regular: [row("Zwiebeln rot", "2026-10-20")] };
     const due = dueItems(items, c, "2026-12-02");
