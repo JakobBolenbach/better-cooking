@@ -97,7 +97,7 @@ export interface PreparedProduct {
   numbers: string[];
   /** A word of the title makes it no food (`NON_FOOD_PARTS`): no food item meets it. */
   nonFood: boolean;
-  /** Every word of the full title, in key form, kept or dropped: the words a veto of the item's alias is checked against. */
+  /** Every word of the title without the brand, in key form, kept or dropped: the words a veto of the item's alias is checked against. */
   rawKeys: string[];
   /** The pack the amount kind is read from. */
   amount?: string;
@@ -110,39 +110,47 @@ export function prepareProduct(p: MatchProduct): PreparedProduct {
   const title = withoutBrand(p.title, p.brand);
   const amount = p.amount ?? titleAmount(title);
   const numbers = numbersOf(title);
-  const whole = prepareText(p.title, title, amount, numbers);
+  // Read once, from the title without the brand: a brand that begins with a veto word ("Schoko...") must not rule its products out.
+  const rawKeys = [
+    ...new Set(
+      title
+        .split(/[^\p{L}]+/u)
+        .filter(Boolean)
+        .map((w) => canon(w.toLowerCase())),
+    ),
+  ];
+  const whole = prepareText(p.title, title, amount, numbers, rawKeys);
   const parts = splitTitleOr(title, (w) => isKind(canon(foldName(w)))).map((text) =>
-    prepareText(p.title, text, amount, numbers),
+    prepareText(p.title, text, amount, numbers, rawKeys),
   );
   return parts.length ? { ...whole, parts } : whole;
 }
 
 /** One text of a product ready: the whole title, or one part of an offer with "oder" (which keeps the size and numbers of the title). */
-function prepareText(full: string, title: string, amount: string | undefined, numbers: string[]): PreparedProduct {
+function prepareText(
+  full: string,
+  title: string,
+  amount: string | undefined,
+  numbers: string[],
+  rawKeys: string[],
+): PreparedProduct {
   const words: PreparedProduct["words"] = [];
   for (const raw of foldName(title).split(" ")) {
     if (raw.length < 2 || /^\d/.test(raw) || SIZE.has(raw) || MARKETING.has(raw)) continue;
     words.push({ raw, key: canon(raw) || tail(raw) });
   }
   const joined = words.slice(1).map((w, i) => ({ key: canon(words[i].raw + w.raw), at: i }));
-  const aisle = aisleOf(title);
+  const aisle = aisleOf(title, undefined, amount);
   const plain = words.filter((w) => !FLAVOUR.has(w.raw));
   return {
     title: full,
     aisle,
-    core: plain.length === words.length ? aisle : aisleOf(plain.map((w) => w.raw).join(" ")),
+    core: plain.length === words.length ? aisle : aisleOf(plain.map((w) => w.raw).join(" "), undefined, amount),
     words,
     joined: joined.filter((j) => j.key),
     numbers,
     nonFood: isNonFood(words, amount),
-    rawKeys: [
-      ...new Set(
-        full
-          .split(/[^\p{L}]+/u)
-          .filter(Boolean)
-          .map((w) => canon(w.toLowerCase())),
-      ),
-    ],
+    rawKeys,
     amount,
   };
 }

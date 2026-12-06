@@ -51,6 +51,33 @@ describe("Paprika: vegetable and spice", () => {
   });
 });
 
+describe("Paprika: the pack decides, wherever the shop writes it (round 2)", () => {
+  const fresh = (p: MatchProduct): boolean => scoreProduct(prepareItem("Paprika"), prepareProduct(p)) !== null;
+  it('keeps the pack weight after a preposition: 500 g after "aus Spanien" is the fresh pod', () => {
+    expect(aisleOf("Paprika süß aus Spanien 500 g")).toBe("produce");
+    expect(aisleOf("Paprika süß aus Spanien 50 g")).toBe("spices");
+  });
+  it("reads the pack from a field of its own, not only from the title", () => {
+    expect(aisleOf("Paprika süß", undefined, "500 g")).toBe("produce");
+    expect(aisleOf("Paprika süß", undefined, "50 g")).toBe("spices");
+    expect(fresh({ title: "Paprika süß", amount: "500 g" })).toBe(true);
+    expect(fresh({ title: "Paprika süß", amount: "50 g" })).toBe(false);
+  });
+  it("keeps a refill bag of the spice from 100 g in the spices, and a pack of the pod from 250 g in produce", () => {
+    expect(aisleOf("Paprika scharf 100 g")).toBe("spices");
+    expect(aisleOf("Paprika süß 250 g")).toBe("produce");
+    expect(aisleOf("Paprika süß 1 kg")).toBe("produce");
+  });
+});
+
+describe("a brand does not veto its products (round 2)", () => {
+  it("matches baking cocoa of a brand that begins with a veto word", () => {
+    const p = prepareProduct({ title: "Schokoland Kakaopulver 125 g", brand: "Schokoland" });
+    expect(scoreProduct(prepareItem("Kakao", "EL"), p)).not.toBeNull();
+    expect(p.rawKeys.some((k) => k.startsWith("schoko"))).toBe(false);
+  });
+});
+
 describe("Kakao: baking cocoa and drink", () => {
   it("matches the powder for a spoon or a weight", () => {
     for (const unit of ["EL", "TL", "g", "kg", "gr", "Gr.", "Msp", "Prise", "Esslöffel"])

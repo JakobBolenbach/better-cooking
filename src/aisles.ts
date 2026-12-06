@@ -111,18 +111,21 @@ const PAPRIKA_SPICE = set(PAPRIKA_SPICE_WORDS);
 const PAPRIKA_FRESH = PAPRIKA_FRESH_BEGINNINGS.map(fold);
 const PACK_WEIGHT = /(\d+(?:[.,]\d+)?)\s*(kg|g)(?![\p{L}])/iu;
 
-/** A weight of 100 g or more in the title: a pack of the fresh pod, not a spice jar. */
-function isBigPack(name: string): boolean {
-  const m = PACK_WEIGHT.exec(name);
-  return !!m && Number(m[1].replace(",", ".")) * (m[2].toLowerCase() === "kg" ? 1000 : 1) >= 100;
+/** Pack weight from which Paprika with a seasoning word is a pack of the fresh pod ("Paprika süß aus Spanien 500 g"), not a spice jar; a jar or refill bag is below. */
+const FRESH_PACK_GRAMS = 250;
+
+/** The pack weight in grams written in a text ("500 g", "1,5 kg"), or undefined. */
+function packGrams(text: string | undefined): number | undefined {
+  const m = text ? PACK_WEIGHT.exec(text) : null;
+  return m ? Number(m[1].replace(",", ".")) * (m[2].toLowerCase() === "kg" ? 1000 : 1) : undefined;
 }
 
 /** Paprika with a seasoning word and no sign of the fresh pod (see `PAPRIKA_SPICE_WORDS`): the ground spice, not the vegetable. */
-const isSpicePaprika = (texts: string[], name: string): boolean =>
+const isSpicePaprika = (texts: string[], grams: number | undefined): boolean =>
   texts.some((t) => t.endsWith("paprika")) &&
   texts.some((t) => PAPRIKA_SPICE.has(t)) &&
   !texts.some((t) => startsWithAny(t, PAPRIKA_FRESH)) &&
-  !isBigPack(name);
+  !(grams !== undefined && grams >= FRESH_PACK_GRAMS);
 const ENDS = set([...PREPOSITIONS, ...USE_WORDS]);
 const startsWithAny = (word: string, list: string[]) => list.some((b) => word.startsWith(b));
 
@@ -196,7 +199,7 @@ function bestMatch(words: Word[]): AisleId | undefined {
 const CACHE = new Map<string, AisleId>();
 
 /** The shelf of a thing by its name alone, before frozen, tin and unit are looked at. */
-function shelfOf(words: Word[], unit: string): AisleId {
+function shelfOf(words: Word[], unit: string, grams?: number): AisleId {
   // "of" ends a name, but "cream of tartar" is a baking ingredient, not cream.
   if (
     words
@@ -212,7 +215,7 @@ function shelfOf(words: Word[], unit: string): AisleId {
   let aisle = bestMatch(name) ?? "other";
   if (aisle === "other" && texts.some((t) => startsWithAny(t, MEAT_BEGINNINGS))) aisle = "meat";
   if (SPOONS.has(unit) && aisle === "produce" && texts.some((t) => DRIED.has(t))) aisle = "spices";
-  if (aisle === "produce" && isSpicePaprika(texts, texts.join(" "))) aisle = "spices";
+  if (aisle === "produce" && isSpicePaprika(texts, grams)) aisle = "spices";
   if (unit === "wurfel" && texts.some((t) => t === "hefe" || t === "yeast")) aisle = "dairy";
   return aisle;
 }
@@ -220,15 +223,16 @@ function shelfOf(words: Word[], unit: string): AisleId {
 /**
  * The category of an item by its name and the unit of its line (see the top of this file for the rules). The unit
  * matters because the list puts "1 Dose" and "1 Glas" into the amount: "1 Dose Erbsen" is a tin, "1 Würfel Hefe" is fresh.
+ * `pack` is the pack of a product when the shop gives it in a field of its own ("500 g"); the title is read for it otherwise.
  */
-export function aisleOf(name: string, unit?: string): AisleId {
-  const key = `${unit ?? ""}\n${name}`;
+export function aisleOf(name: string, unit?: string, pack?: string): AisleId {
+  const key = `${unit ?? ""}\n${pack ?? ""}\n${name}`;
   const hit = CACHE.get(key);
   if (hit) return hit;
   const words = wordsOf(name);
   const texts = words.map((w) => w.text);
   const u = fold(unit ?? "");
-  let aisle = shelfOf(words, u);
+  let aisle = shelfOf(words, u, packGrams(pack) ?? packGrams(name));
   // Frozen wins; a "Tiefkühlbeutel" is a bag.
   if (texts.some((t) => !t.endsWith("beutel") && (FROZEN.has(t) || startsWithAny(t, FROZEN_BEGINNINGS))))
     aisle = "frozen";

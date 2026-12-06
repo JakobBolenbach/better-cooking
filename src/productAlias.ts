@@ -7,7 +7,6 @@
 // begins with it ("Pizzakäse", "Trinkschokolade"). An alias with `only` is stricter: any other free word rules the title out. Veto and `only` hold for the item's own reading too (a title with "Fior di Latte" and "gerieben"). Pure, tested in tests/productAlias.test.ts.
 
 import { canon } from "./productGuards";
-import { countUnit } from "./shopAmount";
 import { isSpoonUnit } from "./unitConversion";
 import { baseUnit, canonicalUnit } from "./units";
 
@@ -39,7 +38,7 @@ const ALIASES: readonly { from: string; to: readonly string[]; not?: string; onl
  */
 function asBakingCocoa(words: readonly string[], unit?: string): readonly string[] {
   if (!unit || !words.includes("kakao")) return words;
-  if (!isSpoonUnit(unit) && baseUnit(countUnit(canonicalUnit(unit)))[0] !== "g") return words;
+  if (!isSpoonUnit(unit) && baseUnit(canonicalUnit(unit))[0] !== "g") return words;
   return words.map((w) => (w === "kakao" ? "backkakao" : w));
 }
 
