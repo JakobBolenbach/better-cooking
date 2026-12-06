@@ -80,16 +80,31 @@ describe("the brand table of Fristo drinks", () => {
     const t = buildTable([{ kind: "Bier", only: ["Weißbier"], except: ["Früchte"], brands: ["X"] }]);
     expect(t.get("x")).toEqual({ kind: "Bier", only: ["weissbier"], except: ["fruchte"] });
   });
+  it("refuses a row without a variety list (no open block list)", () => {
+    expect(() => buildTable([{ kind: "A", only: [], brands: ["X"] }])).toThrow(/variety list/);
+  });
+  it("does not equate non-alcoholic beer with beer or nectar with juice", () => {
+    expect(kindOf("fristo", "Krombacher", "Alkoholfrei")).toBeUndefined();
+    expect(kindOf("fristo", "Krombacher", "Pils Alkoholfrei")).toBeUndefined();
+    expect(kindOf("fristo", "Granini", "Orange Nektar")).toBeUndefined();
+    expect(kindOf("fristo", "Granini", "Trinkgenuss Nektar")).toBeUndefined();
+    expect(kindOf("fristo", "Granini", "Orange")).toBe("Saft");
+  });
+  it("gives a lemonade brand its kind only for a listed variety", () => {
+    expect(kindOf("fristo", "Fanta", "Orange")).toBe("Limonade");
+    expect(kindOf("fristo", "Mezzo Mix", "Mix")).toBe("Limonade");
+    expect(kindOf("fristo", "Fanta", "Neue Sorte")).toBeUndefined();
+  });
   it("rejects a brand in two rows", () => {
     expect(() =>
       buildTable([
-        { kind: "A", brands: ["Beck's"] },
-        { kind: "B", brands: ["becks"] },
+        { kind: "A", only: ["x"], brands: ["Beck's"] },
+        { kind: "B", only: ["x"], brands: ["becks"] },
       ]),
     ).toThrow(/duplicate/);
   });
   it("gives every brand of the table its kind for a plain variety", () => {
     expect(TABLE_BRANDS.length).toBeGreaterThan(30);
-    for (const { brand, kind, plain } of TABLE_BRANDS) expect(kindOf("fristo", brand, plain ?? "Orange")).toBe(kind);
+    for (const { brand, kind, plain } of TABLE_BRANDS) expect(kindOf("fristo", brand, plain)).toBe(kind);
   });
 });

@@ -4,19 +4,20 @@
 // written to a note, shown, or put into a title, and nothing is guessed from the pack text or the unit price (they do not separate water,
 // lemonade and beer safely). A brand that is not in the table has no kind, and its drink is found by brand or variety as before.
 //
-// To extend it: add the brand to a row of BRANDS (spelling and case do not matter, "Beck's" and "becks" are one). Add only a brand whose range is
-// (nearly) one kind, from public knowledge of the brand, never from a guess; a wrong price is worse than none. A brand with a flavoured or
-// mixed variant lists the words of the variety that cancel the kind in `except` (a "Krombacher Radler" is no plain beer; "Apfelschorle" is caught
-// as a compound). A brand whose range is mixed (a juice maker with lemonades and iced teas) needs those words in `except`, or stays out. Add a test row in
-// tests/chains/brandKinds.test.ts. Pure data and one lookup, no Obsidian, no network.
+// To extend it: add the brand to a row of BRANDS (spelling and case do not matter, "Beck's" and "becks" are one). Add only a brand from public
+// knowledge, never from a guess; a wrong price is worse than none. The rule is the explicit variety list: every row has `only`, the whole words
+// of the plain varieties, and a drink gets the kind only when its title has one of them. `except` is the second guard: words of another drink
+// that cancel the kind even then ("Radler", "Schorle", "Nektar", "Alkoholfrei" is not plain beer). A brand with several product lines (Rauch:
+// Ice Tea, Bluna, juice) stays out. A row without `only` is refused when the table is built. Add a test row in tests/chains/brandKinds.test.ts.
+// Pure data and one lookup, no Obsidian, no network.
 
 import { foldName } from "../shopPrices";
 
 interface KindRow {
   /** The generic word the drink is called ("Mineralwasser"), as a shopping list writes it. */
   kind: string;
-  /** Plain varieties (whole words of the title): only a title with one of them gets the kind. Without it every variety that is not excluded does. */
-  only?: readonly string[];
+  /** Plain varieties (whole words of the title), required: only a title with one of them gets the kind. */
+  only: readonly string[];
   /** Words of the variety that make it another drink: no kind then. Fristo writes varieties as compounds ("Apfelschorle"), so a word of 4 letters or more counts when any word of the title contains it, a shorter one as a whole word or a word ending ("Eistee"). */
   except?: readonly string[];
   brands: readonly string[];
@@ -29,10 +30,10 @@ const FLAVOURED = [
 ]; // prettier-ignore
 const MIXED_BEER = [
   "radler", "shandy", "limo", "cola", "spezi", "lemon", "grapefruit", "fassbrause", "alster", "mix", "zitrone", "orange", "limette", "apfel",
-  "apple", "kirsche", "cherry", "himbeere", "curuba", "energy", "tee", "tea", "schorle",
+  "apple", "kirsche", "cherry", "himbeere", "curuba", "energy", "tee", "tea", "schorle", "alkoholfrei",
 ]; // prettier-ignore
 const NOT_JUICE = [
-  "schorle", "limo", "limonade", "eistee", "tee", "tea", "ice", "water", "cola", "mix", "drink", "sprudel", "near", "energy", "bluna",
+  "schorle", "limo", "limonade", "eistee", "tee", "tea", "ice", "water", "cola", "mix", "drink", "sprudel", "near", "energy", "bluna", "nektar",
 ]; // prettier-ignore
 const NOT_LEMONADE = ["tee", "tea", "schorle", "water", "wasser", "saft", "energy", "bier", "near", "mineral"]; // prettier-ignore
 const NOT_ENERGY = ["rehab", "java", "tee", "tea", "juiced", "coffee", "kaffee", "mule", "aqua", "saft", "schorle"]; // prettier-ignore
@@ -50,7 +51,7 @@ const ROWS: readonly KindRow[] = [
     kind: "Bier",
     only: [
       "pils", "pilsener", "export", "helles", "weizen", "hefeweizen", "weissbier", "dunkel", "lager", "kellerbier", "schwarzbier", "kristall",
-      "alkoholfrei", "bier", "premium", "urtyp",
+      "bier", "premium", "urtyp",
     ],
     except: MIXED_BEER,
     brands: [
@@ -64,11 +65,18 @@ const ROWS: readonly KindRow[] = [
     except: ["mix", "mezzo", "orange", "fanta", "sprite", "lemon", "zitrone", "limette", "limo", "schorle", "tee", "tea"],
     brands: ["Coca-Cola", "Pepsi"],
   },
-  { kind: "Limonade", except: NOT_LEMONADE, brands: ["Fanta", "Sprite", "Mezzo Mix", "Sinalco", "Libella"] },
+  {
+    kind: "Limonade",
+    only: [
+      "orange", "zitrone", "lemon", "limette", "mandarine", "mango", "maracuja", "exotic", "mix", "original", "classic", "zero", "limonade", "kirsche",
+    ],
+    except: NOT_LEMONADE,
+    brands: ["Fanta", "Sprite", "Mezzo Mix", "Sinalco", "Libella"],
+  },
   {
     kind: "Saft",
     only: [
-      "saft", "direktsaft", "multivitamin", "multi", "mehrfrucht", "nektar", "orange", "apfel", "ananas", "traube", "tomate", "karotte",
+      "saft", "direktsaft", "multivitamin", "multi", "mehrfrucht", "orange", "apfel", "ananas", "traube", "tomate", "karotte",
       "banane", "kirsch", "johannisbeere", "mango", "grapefruit", "maracuja", "pfirsich",
     ],
     except: NOT_JUICE,
@@ -95,6 +103,7 @@ interface Prepared {
 export function buildTable(rows: readonly KindRow[]): Map<string, Prepared> {
   const out = new Map<string, Prepared>();
   for (const r of rows) {
+    if (r.only.length === 0) throw new Error(`brandKinds: row ${r.kind} has no variety list`);
     const prepared = { kind: r.kind, only: folded(r.only), except: folded(r.except) };
     for (const b of r.brands) {
       if (out.has(key(b))) throw new Error(`brandKinds: duplicate brand ${b}`);
@@ -106,8 +115,8 @@ export function buildTable(rows: readonly KindRow[]): Map<string, Prepared> {
 
 const BY_BRAND = buildTable(ROWS);
 /** The brands of the table with one plain variety each (for the test over all brands). */
-export const TABLE_BRANDS: readonly { brand: string; kind: string; plain: string | undefined }[] = ROWS.flatMap((r) =>
-  r.brands.map((brand) => ({ brand, kind: r.kind, plain: r.only?.[0] })),
+export const TABLE_BRANDS: readonly { brand: string; kind: string; plain: string }[] = ROWS.flatMap((r) =>
+  r.brands.map((brand) => ({ brand, kind: r.kind, plain: r.only[0] })),
 );
 
 /** The kind word of a drink the table knows by brand and variety, else undefined. Only the chain "fristo" has a table. */
@@ -118,6 +127,6 @@ export function kindOf(chain: string | undefined, brand: string | undefined, tit
   const words = foldName(title).split(" ");
   const hit = (w: string): boolean => words.some((t) => (w.length >= 4 ? t.includes(w) : t === w || t.endsWith(w)));
   if (row.except.some(hit)) return undefined;
-  if (row.only.length > 0 && !row.only.some((w) => words.includes(w))) return undefined;
+  if (!row.only.some((w) => words.includes(w))) return undefined;
   return row.kind;
 }
