@@ -23,7 +23,8 @@ export const shopPlanEn: Record<keyof typeof shopPlanDe, string> = {
   shopPlanNothingHere: "Nothing to buy here.",
   shopPlanSubtotal: "Subtotal {sum}",
   shopPlanTotal: "Total {sum}",
-  shopPlanTotalItems: "items {sum}",
+  shopPlanTotalItems: "bought items {sum}",
+  shopPlanTotalNotBought: "not bought {sum}",
   shopPlanTotalStores: "extra stores {sum}",
   shopPlanTotalTravel: "travel {sum}",
   shopPlanNoDistance:

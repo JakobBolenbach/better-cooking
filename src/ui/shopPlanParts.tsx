@@ -1,5 +1,6 @@
 // Parts of the page "Shopping plan" (#238, ADR 0012): the store sections, the total and the notes under the plan. Display only.
 // Part of the UI from src/ui/shopPlanPage.tsx (Preact).
+import { EPS, cents } from "../money";
 import { formatEuro } from "../storesView";
 import { formatDate, locale, tr, type Key } from "../i18n";
 import { todayIso } from "../parse";
@@ -238,10 +239,15 @@ function leftOutText(n: number, buttons: boolean): string {
   return n === 1 ? tr("shopPlanTotalMissingOne") : tr("shopPlanTotalMissingMany", { n });
 }
 
-/** Total with its parts (items, extra stores, travel when it counts), what it leaves out, and the travel note when it does not count. */
+/**
+ * Total with the parts that add up to it (bought items, not bought, extra stores, travel when it counts), the two "davon" parts under it (they are parts of the
+ * total, not further terms: an estimate the plan buys is inside "bought items" and inside "davon geschätzt"), what it leaves out, and the travel note when it does not count.
+ */
 export function Total({ view }: { view: PlanView }) {
+  const notBought = cents(view.shown - view.total);
   const parts = [
     tr("shopPlanTotalItems", { sum: money(view.priceSum) }),
+    notBought > EPS ? tr("shopPlanTotalNotBought", { sum: money(notBought) }) : "",
     view.storeCost > 0 ? tr("shopPlanTotalStores", { sum: money(view.storeCost) }) : "",
     view.travelCounted && view.travelCost > 0 ? tr("shopPlanTotalTravel", { sum: money(view.travelCost) }) : "",
   ].filter(Boolean);

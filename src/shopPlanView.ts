@@ -8,7 +8,7 @@ import { parseAmount } from "./shopAmount";
 import type { PlanLine, PlanPart, PlanStore, ShopResult } from "./shopPlan";
 import { cents } from "./money";
 import { estimatedIn, standIns, variantChoices, type VariantView } from "./shopVariants";
-import { priceUsable, resolveSettings, type ShopSettings } from "./shopPrices";
+import { isSubstitutePrice, priceUsable, resolveSettings, type ShopSettings } from "./shopPrices";
 import { referencePrices, type ReferenceView } from "./shopPlanReference";
 export { lacking, nothingPriced, onlyReference, planEmpty, type PlanEmpty } from "./shopPlanEmpty";
 import { routeView, type Leg, type RouteView } from "./shopPlanRoute";
@@ -272,7 +272,11 @@ const storesWith = (input: PlanInput, test: (f: PlanInput["fetched"][string]) =>
 /** For how many items a store has a usable price today (only when some store has a fetched-prices note). */
 function known(id: string, input: PlanInput, prices: Prices): { known?: StoreView["known"] } {
   if (Object.keys(input.fetched).length === 0) return {};
-  const n = input.items.filter((it) => prices(it).has(id)).length;
+  // A substitute product is an estimate (ADR 0016, A2): it never counts as a price that is known.
+  const n = input.items.filter((it) => {
+    const p = prices(it).get(id);
+    return p !== undefined && !isSubstitutePrice(p);
+  }).length;
   return { known: { known: n, of: input.items.length } };
 }
 

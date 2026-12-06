@@ -21,7 +21,8 @@ export const shopPlanDe = {
   shopPlanNothingHere: "Hier gibt es nichts zu kaufen.",
   shopPlanSubtotal: "Zwischensumme {sum}",
   shopPlanTotal: "Gesamt {sum}",
-  shopPlanTotalItems: "Artikel {sum}",
+  shopPlanTotalItems: "gekaufte Artikel {sum}",
+  shopPlanTotalNotBought: "nicht gekauft {sum}",
   shopPlanTotalStores: "weitere Läden {sum}",
   shopPlanTotalTravel: "Fahrt {sum}",
   shopPlanNoDistance:
