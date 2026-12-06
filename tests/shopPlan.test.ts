@@ -247,6 +247,11 @@ describe("mode chosen", () => {
     expect(ids(r)).toEqual(["a", "b"]); // the plan stays as chosen
     expect(r.hints).toContainEqual({ kind: "detour", store: "Markt A", items: ["milch"], saves: 0.01, costs: 2.6 });
   });
+  it("gives no detour hint without a cost per store and per km (the defaults are 0)", () => {
+    const p = [price("milch", "a", 1.0), price("milch", "b", 1.01), price("brot", "b", 1)];
+    const r = planShopping([milk, bread], [A, B], p, chosen(["a", "b"], { settings: { perStoreCost: 0, perKm: 0 } }));
+    expect(r.hints).toEqual([]);
+  });
   it("gives no hint for a store that saves more than it costs, and none for a store with three items", () => {
     const p = [price("milch", "a", 1.0), price("milch", "b", 9), price("brot", "b", 1)];
     expect(planShopping([milk, bread], [A, B], p, chosen(["a", "b"])).hints.map((h) => h.store)).not.toContain(

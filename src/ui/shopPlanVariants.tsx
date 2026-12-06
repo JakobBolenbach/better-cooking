@@ -1,12 +1,10 @@
 // The variants of the plan on the page "Shopping plan" (ADR 0016): one button per number of stores, side by side ("1 Laden: 34,20 €", "2 Läden: 32,10 €,
 // spart 2,10 €, 3,1 km mehr"). A tap shows that variant's plan below. Display only; the choice goes to the page's state (src/ui/shopPlanUi.ts).
 // Part of the UI from src/ui/shopPlanPage.tsx (Preact).
-import { locale, tr } from "../i18n";
+import { tr } from "../i18n";
+import { formatKm } from "./formatKm";
 import type { VariantView } from "../shopVariants";
 import { money } from "./shopPlanParts";
-
-const km = (n: number): string =>
-  Math.abs(n).toLocaleString(locale(), { maximumFractionDigits: 1, minimumFractionDigits: 1 });
 
 /** "1 Laden: 34,20 €": the number of stores and the total. */
 export const variantHead = (v: VariantView): string =>
@@ -19,7 +17,9 @@ export const variantDetail = (v: VariantView): string =>
   [
     v.saving !== undefined ? tr("shopVariantSaves", { sum: money(v.saving) }) : "",
     v.covers ? tr("shopVariantCovers", { n: v.covers }) : "",
-    v.extraKm === undefined ? "" : tr(v.extraKm > 0 ? "shopVariantKmMore" : "shopVariantKmLess", { km: km(v.extraKm) }),
+    v.extraKm === undefined
+      ? ""
+      : tr(v.extraKm > 0 ? "shopVariantKmMore" : "shopVariantKmLess", { km: formatKm(Math.abs(v.extraKm), true) }),
   ]
     .filter(Boolean)
     .join(", ");

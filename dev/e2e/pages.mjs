@@ -77,12 +77,18 @@ async function shootVariants({ page, shot, view }) {
   if ((await buttons.count()) < 2) return;
   await buttons.first().scrollIntoViewIfNeeded();
   await page.waitForTimeout(300);
+  // The pressed one is the default (or the number kept by an earlier mode); it is tapped again at the end so the shots after this one show the same plan in every mode.
+  const before = await buttons.evaluateAll((els) => els.findIndex((el) => el.getAttribute("aria-pressed") === "true"));
   await shot("shopping-plan-variants");
   await buttons.first().click();
   await page.waitForTimeout(400);
   if ((await buttons.first().getAttribute("aria-pressed")) !== "true")
     throw new Error("the tapped variant is not pressed");
   await shot("shopping-plan-variants-tapped");
+  if (before > 0) {
+    await buttons.nth(before).click();
+    await page.waitForTimeout(400);
+  }
 }
 
 /** The mix of two pack sizes ("1 x 500 g + 1 x 250 g") of the example list: its parts with their prices, in the real Obsidian. */

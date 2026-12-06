@@ -5,7 +5,7 @@
 // stores that costs the same or more, with the user's own cost per store and km counted, is no choice. Tested in tests/shopVariants.test.ts.
 
 import { EPS, cents } from "./money";
-import { ROAD_FACTOR } from "./geoRoute";
+import { roadKmShown } from "./geoRoute";
 import { MAX_STORES } from "./shopPrices";
 import type { ShopPlan } from "./shopPlanTypes";
 
@@ -54,18 +54,19 @@ export function variantList(byStoreCount: readonly (ShopPlan | null)[]): PlanVar
     } else if (v.plan.missing.length < base.missing.length) out.covers = base.missing.length - v.plan.missing.length;
     const km = routeKm(v.plan);
     if (km !== undefined && baseKm !== undefined) {
-      const extra = Math.round((km - baseKm) * ROAD_FACTOR * 10) / 10;
+      const extra = Math.round((roadKmShown(km) - roadKmShown(baseKm)) * 10) / 10;
       if (extra !== 0) out.extraKm = extra;
     }
     return out;
   });
 }
 
-/** The variant to show: the remembered number of stores when that variant exists, else the cheapest (ties: fewer stores). Null without variants. */
+/** The variant to show: the remembered number of stores when that variant exists, else the best one (fewest missing items, then the lowest ranking; see ADR 0016). Null without variants. */
 export function pickVariant(variants: readonly PlanVariant[], remembered?: number): PlanVariant | null {
   const own = remembered === undefined ? undefined : variants.find((v) => v.stores === remembered);
   if (own) return own;
-  return variants.reduce<PlanVariant | null>((best, v) => (!best || planBetter(v.plan, best.plan) ? v : best), null);
+  // variantList is strictly better with every step, so the last variant is the best one.
+  return variants.at(-1) ?? null;
 }
 
 /** What the page shows per variant: the numbers of a variant and whether its plan is the one below. */

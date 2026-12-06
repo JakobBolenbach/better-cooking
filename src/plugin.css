@@ -4353,7 +4353,7 @@ settings:
   color: var(--k-leise);
   font-size: 13px;
 }
-@media (min-width: 600px) {
+@container rz (min-width: 600px) {
   .rz-sp-varianten {
     flex-direction: row;
     flex-wrap: wrap;

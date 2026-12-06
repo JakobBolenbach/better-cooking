@@ -34,7 +34,7 @@ const PRICES: [string, number[], string][] = [
   ["Kaufland", [1.15, 2.09, 0.99, 0.29, 1.19, 1.59], ""],
   ["Aldi Süd", [1.09, 1.99, 1.39, 0.59, 0.79, 1.09], ""],
 ];
-const PACKS = ["1 l", "250 g", "1 kg", "1", "1 kg", "per kg"];
+const PACKS = ["1 l", "250 g", "1 kg", "1", "1 kg", "1 kg"];
 
 /** The shopping list note and the Stores note; `kind` is the value of `?varianten=`. Null for any other value. */
 export function variantsPreview(
