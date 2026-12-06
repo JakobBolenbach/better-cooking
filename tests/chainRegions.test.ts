@@ -196,33 +196,40 @@ describe("the migration keeps the regions", () => {
   });
 });
 
-describe("a Lidl stop whose offer region is unknown (#402)", () => {
-  const stop = (over: Partial<Stop> = {}): Stop => ({
-    chain: "Lidl",
-    chainId: "lidl",
-    name: "Lidl Muster",
-    address: "",
-    use: "yes",
-    id: "DE90001",
-    ...over,
+describe("a Lidl run whose market has no known offer region (#402)", () => {
+  const TABLE =
+    "# Stores\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n";
+  const unknown = (row: string, header?: CatalogHeader): boolean =>
+    lidlRegionUnknown(chainTargets(`${TABLE}${row}\n`, { lidl: header }, "2026-12-08").find((t) => t.id === "lidl"));
+  const lidl = (id: string, use = "yes") => `| Lidl | Lidl Muster | Weg 1 | 50.96, 6.90 | ${id} | ${use} |`;
+  it("is unknown for a Lidl id that no note gives a region", () => {
+    expect(unknown(lidl("DE90001"))).toBe(true);
+    expect(unknown(lidl("DE90001"), head({ regions: [{ id: "DE90002", region: "901" }] }))).toBe(true);
+    expect(unknown(lidl("DE90001"), head({ regions: [{ id: "DE90001", region: "n/a" }] }))).toBe(true);
   });
-  it("is unknown for a Lidl id that no note and no section gives a region", () => {
-    expect(lidlRegionUnknown(stop(), undefined)).toBe(true);
-    expect(lidlRegionUnknown(stop(), head({ regions: [{ id: "DE90002", region: "901" }] }))).toBe(true);
-    expect(lidlRegionUnknown(stop(), head({ regions: [{ id: "DE90001", region: "n/a" }] }))).toBe(true);
-  });
-  it("is known by the note's list, by the market the note was fetched for, or by a section of the beta", () => {
-    expect(lidlRegionUnknown(stop(), head({ regions: [{ id: "DE90001", region: "901" }] }))).toBe(false);
-    expect(lidlRegionUnknown(stop(), head({ market: "DE90001", region: "902" }))).toBe(false);
-    expect(lidlRegionUnknown(stop({ region: "903" }), undefined)).toBe(false);
-    expect(regionOfStop(stop({ region: "903" }), undefined)).toEqual({ id: "DE90001", region: "903" });
+  it("is known by the note's list or by the market the note was fetched for", () => {
+    expect(unknown(lidl("DE90001"), head({ regions: [{ id: "DE90001", region: "901" }] }))).toBe(false);
+    expect(unknown(lidl("DE90001"), head({ market: "DE90001", region: "902" }))).toBe(false);
   });
   it("a store list's national region 0 is a region that is known", () => {
-    expect(lidlRegionUnknown(stop(), head({ regions: [{ id: "DE90001", region: "0" }] }))).toBe(false);
+    expect(unknown(lidl("DE90001"), head({ regions: [{ id: "DE90001", region: "0" }] }))).toBe(false);
   });
-  it("is no question for another chain, or for a stop without Lidl's own market id", () => {
-    expect(lidlRegionUnknown(stop({ chain: "Penny", chainId: "penny", id: "1111" }), undefined)).toBe(false);
-    expect(lidlRegionUnknown(stop({ id: undefined }), undefined)).toBe(false);
-    expect(lidlRegionUnknown(stop({ id: "osm:node/12" }), undefined)).toBe(false);
+  it("is known by a store section of the beta", () => {
+    const stop: Stop = {
+      chain: "Lidl",
+      chainId: "lidl",
+      name: "Lidl Muster",
+      address: "",
+      use: "yes",
+      id: "DE90001",
+      region: "903",
+    };
+    expect(regionOfStop(stop, undefined)).toEqual({ id: "DE90001", region: "903" });
+  });
+  it("is no question without a used Lidl stop that has Lidl's own market id", () => {
+    expect(unknown(lidl("DE90001", "no"))).toBe(false);
+    expect(unknown(lidl("osm:node/12"))).toBe(false);
+    expect(unknown("| Penny | Penny | Weg 1 | 50.96, 6.90 | 1111 | yes |")).toBe(false);
+    expect(lidlRegionUnknown(undefined)).toBe(false);
   });
 });

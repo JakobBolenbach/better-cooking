@@ -35,6 +35,8 @@ function setup(
     gate?: RequestGate;
     /** Where the answer per chain is kept (the plan reads it). */
     kept?: { load(): unknown; save(v: unknown): void };
+    /** Where the regions of the found stores go (#402). */
+    regions?: RadiusHost["regions"];
   } = {},
 ) {
   const chains = recorder({ ...pages(), ...over.table });
@@ -58,6 +60,7 @@ function setup(
     gate,
     clock: instantClock(),
     ...(over.kept ? { searchState: over.kept } : {}),
+    ...(over.regions ? { regions: over.regions } : {}),
     transport: watch(chains.transport),
     geoTransport: watch(geo.transport),
     stores: {
@@ -75,6 +78,24 @@ function setup(
 }
 
 describe("search", () => {
+  it("remembers the region of a found Lidl store in Lidl's note, so that the stores page has nothing to say about it (#402)", async () => {
+    const calls: { chain: string; entries: { id: string; region: string }[] }[] = [];
+    const { s } = setup({
+      regions: {
+        rememberRegions: async (chain, entries) => {
+          calls.push({ chain: chain.id, entries: [...entries] });
+          return "written";
+        },
+      },
+    });
+    const r = await s.search({ home: HOME, radius: 15, chains: ["lidl"] });
+    const added = (r.merge?.result.rows ?? []).map((x) => x.stop.id);
+    expect(added.length).toBeGreaterThan(0);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].chain).toBe("lidl");
+    expect(calls[0].entries.map((e) => e.id).sort()).toEqual([...added].sort());
+    expect(calls[0].entries.every((e) => /^\d+$/.test(e.region))).toBe(true);
+  });
   it("keeps the answer per chain for the plan: failed for Aldi Süd, nothing for a found chain, and a store that throws changes nothing", async () => {
     let value: unknown;
     const kept = { load: () => value, save: (v: unknown) => void (value = v) };

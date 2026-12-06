@@ -6,9 +6,13 @@
 // chain leaves its rows as they were. Requests use the guarded fetch of each chain (host list, pause per host, budget) and the guarded geo fetch
 // (src/geoGet.ts), with the host pace of the gate. Tests: tests/radiusService.test.ts.
 
+import { Notice } from "obsidian";
 import { CHAINS } from "./chains";
 import type { ChainId } from "./chains/types";
 import { chainGet } from "./fetchChainRun";
+import { foundRegionsOf } from "./foundRegion";
+import { tr } from "./i18n";
+import type { PriceCatalogs } from "./priceCatalogService";
 import { parseQuery } from "./findStores";
 import { geocodePlace, postcodeCentroid, type GeoCandidate } from "./geocode";
 import { createGeoGet } from "./geoGet";
@@ -22,7 +26,7 @@ import { RequestGate } from "./requestGate";
 import { todayIso } from "./parse";
 import { inGermany, type LatLng } from "./stopGeo";
 import type { EditReason } from "./noteEdit";
-import type { MergeResult } from "./stopsMerge";
+import type { FoundStop, MergeResult } from "./stopsMerge";
 import type { PlanStops } from "./stopsPlan";
 import type { StoresNotes } from "./storesService";
 
@@ -60,6 +64,8 @@ export interface RadiusHost {
   version: string;
   gate: RequestGate;
   stores: Pick<StoresNotes, "mergeSearch"> & { stops(): Promise<PlanStops> };
+  /** Where the regions of the found stores are kept (the chain's prices note, #402). Unset: not kept. */
+  regions?: Pick<PriceCatalogs, "rememberRegions">;
   /** Test seams: the transport of the chains' pages and the one of Photon and Overpass. */
   transport?: Transport;
   geoTransport?: Transport;
@@ -129,6 +135,16 @@ export class RadiusSearcher {
     }
   }
 
+  /** The regions of the found stores that are in the table now go into their chain's note: the table has no column for them (#402). */
+  private async rememberRegions(found: FoundStop[], merged: MergeResult): Promise<void> {
+    const regions = this.host.regions;
+    if (!regions) return;
+    const ids = new Set(merged.rows.map((r) => r.stop.id ?? ""));
+    for (const { chain, entries } of foundRegionsOf(found, ids))
+      if ((await regions.rememberRegions(chain, entries)) !== "written")
+        new Notice(tr("regionNotSaved", { chain: chain.name }));
+  }
+
   /** The radius search. The result lists every chain: found, none in the radius, failed with a reason, or not searchable. */
   async search(req: RadiusRequest, onStep: (asking: ChainId) => void = () => undefined): Promise<RadiusResult> {
     const empty = (status: RadiusResult["status"]): RadiusResult => ({ status, reports: [], requests: 0, bytes: 0 });
@@ -186,6 +202,7 @@ export class RadiusSearcher {
         failed: outcome.failed,
         searched: outcome.searched,
       });
+      if (merged) await this.rememberRegions(outcome.found, merged.result);
       return {
         status: merged ? "done" : "writeFailed",
         reports: outcome.reports,

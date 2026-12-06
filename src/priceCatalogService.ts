@@ -14,7 +14,7 @@ import { errorText } from "./failedText";
 import { tr } from "./i18n";
 import type { ListFiles } from "./listFiles";
 import type { NoteLang } from "./noteFormat";
-import { withRegion, type RegionEntry } from "./chainRegions";
+import { mergeRegions, type RegionEntry } from "./chainRegions";
 import { parseCatalog, type PriceCatalog } from "./priceCatalog";
 import { FOLDER_NAMES } from "./priceFolder";
 import { formatCatalog } from "./priceCatalogWrite";
@@ -131,6 +131,11 @@ export class PriceCatalogs {
    * A note that is not readable, not ours, or a note per store of the beta is left as it is; the result says so and the caller tells the user (the table has no region column).
    */
   async rememberRegion(chain: ChainSource, entry: RegionEntry): Promise<CatalogWrite> {
+    return this.rememberRegions(chain, [entry]);
+  }
+
+  /** The same for several markets in one write (the stores a radius search found, #402). */
+  async rememberRegions(chain: ChainSource, entries: readonly RegionEntry[]): Promise<CatalogWrite> {
     let damaged = false;
     const done = await this.update(
       chain,
@@ -143,11 +148,14 @@ export class PriceCatalogs {
         const base: PriceCatalog = read?.ok
           ? read.catalog
           : { header: { chain: chain.id, format: "chain", sources: [], misses: [] }, offers: [], regular: [] };
-        const known = base.header.regions?.find((r) => r.id === entry.id);
-        if (known && known.region === entry.region && known.nextRegion === entry.nextRegion) return undefined;
+        const fresh = entries.filter((entry) => {
+          const known = base.header.regions?.find((r) => r.id === entry.id);
+          return !(known && known.region === entry.region && known.nextRegion === entry.nextRegion);
+        });
+        if (!fresh.length) return undefined;
         return {
           ...base,
-          header: { ...base.header, format: "chain", regions: withRegion(base.header.regions, entry) },
+          header: { ...base.header, format: "chain", regions: mergeRegions(base.header.regions ?? [], fresh) },
         };
       },
       false,

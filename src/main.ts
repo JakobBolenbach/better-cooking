@@ -111,6 +111,7 @@ export default class BetterCookingPlugin extends Plugin {
     version: this.manifest.version,
     gate: this.gate,
     stores: this.stores,
+    regions: this.priceCatalogs,
     searchState: this.searchState,
   });
   /** The search of EDEKA's and REWE's markets by postcode or place, on the tap of their blocks (ADR 0012, "Amended 05.12.2026"; ADR 0018). */

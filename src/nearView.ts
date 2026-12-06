@@ -4,6 +4,7 @@
 // data; the page draws it. Tested in tests/nearView.test.ts.
 
 import { lidlRegionUnknown } from "./chainRegions";
+import { chainTargets } from "./chainUse";
 import { CHAINS, chainOf } from "./chains";
 import type { CatalogHeader } from "./priceCatalog";
 import { haversineKm, isLatLng, type LatLng } from "./geo";
@@ -13,6 +14,7 @@ import type { Key } from "./i18n";
 import { idKey, onRoute, readStopsLines, type Stop, type StopUse } from "./stops";
 import type { MergeResult } from "./stopsMerge";
 import { planStops } from "./stopsPlan";
+import { todayIso } from "./parse";
 import type { MapStop } from "./ui/storeMapLayers";
 import type { EditReason } from "./storesEdit";
 
@@ -100,15 +102,12 @@ export function stopGroups(text: string, home: LatLng | undefined, radius: numbe
 }
 
 /**
- * Is a Lidl stop in use (its `Use` is not `no`) whose offer region is unknown: neither Lidl's prices note nor a store section knows it, so its run reads the
- * national flyer (#402, ADR 0012 "One chain, one flyer"). The page says so once, under the Lidl stops. `header` is the header of Lidl's prices note.
+ * Does the run for Lidl read the national flyer because the region of its market is unknown (#402, ADR 0012 "One chain, one flyer")? The page asks the
+ * market the plan uses (src/chainUse.ts `chainTargets`: the used stop nearest to the place), so a stop the run does not read (`no`, `auto` outside the
+ * radius, or farther away than a stop with a region) does not raise it. `header` is the header of Lidl's prices note.
  */
 export function lidlRegionHint(text: string, header: CatalogHeader | undefined): boolean {
-  const rows = readStopsLines(linesOf(text)).rows.map((r) => r.stop);
-  const legacy = planStops(text)
-    .stops.filter((s) => s.source === "legacy")
-    .map((s) => s.stop);
-  return [...rows, ...legacy].some((s) => s.use !== "no" && lidlRegionUnknown(s, header));
+  return lidlRegionUnknown(chainTargets(text, { lidl: header }, todayIso()).find((t) => t.id === "lidl"));
 }
 
 /** The stops the map draws: those with a position. Used means `Use` is not `no`. */

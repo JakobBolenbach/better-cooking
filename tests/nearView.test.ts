@@ -15,6 +15,7 @@ import {
   stopGroups,
   toggledUse,
 } from "../src/nearView";
+import type { CatalogHeader } from "../src/priceCatalog";
 import type { ChainReport } from "../src/radiusSearch";
 import type { MergeResult } from "../src/stopsMerge";
 
@@ -209,22 +210,37 @@ describe("rows without position, OpenStreetMap stops and edit results", () => {
 });
 
 describe("lidlRegionHint (#402)", () => {
+  const known = (id: string): CatalogHeader => ({
+    chain: "lidl",
+    format: "chain",
+    sources: [],
+    misses: [],
+    regions: [{ id, region: "901" }],
+  });
+  const place = "---\nplace: Köln\nplace-coordinates: [50.95, 6.9]\nradius: 5\n---\n";
+  const table = (...rows: string[]) => `${place}# Stores\n\n## Branches\n\n${HEAD}${rows.join("\n")}\n`;
+  const lidl = (id: string, use: string, at = "50.96, 6.90") =>
+    `| Lidl | Lidl ${id} | Weg 3 | ${at} | ${id} | ${use} |`;
   it("is on for a used Lidl stop of the table or of a section without a region, off when the stop is switched off or the region is known", () => {
     const section = "# Stores\n\n## Lidl Hamm\n- Chain: lidl\n- Market: DE90002 · Lidl, Weg 5\n";
     expect(lidlRegionHint(section, undefined)).toBe(true);
     expect(lidlRegionHint(`${section.trim()}\n- Region: 901\n`, undefined)).toBe(false);
-    const row = (use: string) =>
-      `# Stores\n\n## Branches\n\n${HEAD}| Lidl | Lidl | Weg 3 | 50.96, 6.90 | DE90001 | ${use} |\n`;
-    expect(lidlRegionHint(row("auto"), undefined)).toBe(true);
-    expect(lidlRegionHint(row("no"), undefined)).toBe(false);
-    expect(
-      lidlRegionHint(row("yes"), {
-        chain: "lidl",
-        format: "chain",
-        sources: [],
-        misses: [],
-        regions: [{ id: "DE90001", region: "901" }],
-      }),
-    ).toBe(false);
+    expect(lidlRegionHint(table(lidl("DE90001", "yes")), undefined)).toBe(true);
+    expect(lidlRegionHint(table(lidl("DE90001", "no")), undefined)).toBe(false);
+    expect(lidlRegionHint(table(lidl("DE90001", "yes")), known("DE90001"))).toBe(false);
+  });
+  it("asks the market the plan uses: a stop the run does not read does not raise it", () => {
+    // `auto` without coordinates, and `auto` outside the radius: not used, so the region of the used stop decides.
+    const text = table(
+      lidl("DE90001", "yes"),
+      "| Lidl | Lidl Ohne | Weg 4 |  | DE90002 | auto |",
+      lidl("DE90003", "auto", "52.50, 13.40"),
+    );
+    expect(lidlRegionHint(text, known("DE90001"))).toBe(false);
+  });
+  it("follows the nearest used stop: the national flyer is read when that one has no region, though a farther one has", () => {
+    const text = table(lidl("DE90001", "yes", "50.96, 6.90"), lidl("DE90002", "yes", "51.30, 7.20"));
+    expect(lidlRegionHint(text, known("DE90002"))).toBe(true);
+    expect(lidlRegionHint(text, known("DE90001"))).toBe(false);
   });
 });

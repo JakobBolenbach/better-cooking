@@ -216,6 +216,17 @@ describe("remembering the region of a market (Find stores)", () => {
       { id: "DE90001", region: "905" },
     ]);
   });
+  it("writes the regions of several markets in one write", async () => {
+    const r = make();
+    await r.catalogs.rememberRegions(lidl, [
+      { id: "DE90001", region: "901" },
+      { id: "DE90002", region: "902" },
+    ]);
+    expect(regionsOf(r.texts.get("Prices/Lidl.md"))).toEqual([
+      { id: "DE90001", region: "901" },
+      { id: "DE90002", region: "902" },
+    ]);
+  });
   it("keeps the rows of the note and writes nothing when the entry is there already", async () => {
     const r = make({ "Prices/Aldi Nord.md": formatCatalog(CAT, "Aldi Nord", "en") });
     const before = r.texts.get("Prices/Aldi Nord.md");

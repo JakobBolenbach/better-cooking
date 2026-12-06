@@ -186,7 +186,16 @@ export const addressOf = (m: Pick<Market, "street" | "zip" | "town">): string =>
 export function foundStop(m: Market & { lat: number; lon: number }, chainName: string): FoundStop {
   const base = m.name || chainName;
   const name = m.town && !base.toLowerCase().includes(m.town.toLowerCase()) ? `${base} ${m.town}` : base;
-  return { chain: chainName, name, address: addressOf(m), lat: m.lat, lng: m.lon, id: m.id };
+  return {
+    chain: chainName,
+    name,
+    address: addressOf(m),
+    lat: m.lat,
+    lng: m.lon,
+    id: m.id,
+    ...(m.region ? { region: m.region } : {}),
+    ...(m.region && m.nextRegion ? { nextRegion: m.nextRegion } : {}),
+  };
 }
 
 /** Why a chain's search failed. */

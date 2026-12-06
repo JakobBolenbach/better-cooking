@@ -6,7 +6,7 @@
 import type { ChainRef } from "./chainKeys";
 import { noteKind } from "./chainNotes";
 import type { ChainTarget } from "./chainUse";
-import { hasOfferRegion } from "./chains/lidlPayload";
+import { lidlRegionUnknown } from "./chainRegions";
 import { isLarge } from "./fetchLarge";
 import { pausedUntil, regularHeld } from "./fetchPlan";
 import { readCatalog } from "./fetchedRows";
@@ -119,9 +119,7 @@ function sourcesOf(ref: ChainRef, input: SourcesInput): ChainSources {
     ...(ref.chain?.noOffers
       ? { noOffers: true as const, dayOffers: !!catalog?.offers.some((o) => !input.today || o.until >= input.today) }
       : {}),
-    ...(ref.id === "lidl" && target?.market && !hasOfferRegion(target.market.region)
-      ? { regionUnknown: true as const }
-      : {}),
+    ...(ref.id === "lidl" && lidlRegionUnknown(target) ? { regionUnknown: true as const } : {}),
     ...(damaged ? { damaged: true as const } : {}),
     ...(!damaged && !catalog
       ? noteKind(text) === "foreign"

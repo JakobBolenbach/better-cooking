@@ -6,9 +6,9 @@
 
 import type { CatalogHeader } from "./priceCatalog";
 import { MAX_REGIONS } from "./priceCatalogHeader";
-import { chainOf } from "./chains";
+import type { ChainTarget } from "./chainUse";
 import { hasOfferRegion } from "./chains/lidlPayload";
-import { ownId, type Stop } from "./stops";
+import type { Stop } from "./stops";
 
 export type RegionEntry = NonNullable<CatalogHeader["regions"]>[number];
 
@@ -45,10 +45,9 @@ export function regionOfStop(
 }
 
 /**
- * A Lidl stop whose offer region nobody knows (a row typed by hand with a Lidl id): its run reads the national flyer (ADR 0012 "One chain, one flyer", owner
- * answer E1 of 05.12.2026). Only a stop with Lidl's own market id can be asked at all; `Use` is not looked at here.
+ * Does the run of a chain read the national flyer because the region of its market is unknown (ADR 0012 "One chain, one flyer", owner answer E1 of
+ * 05.12.2026)? It asks the target the run uses (src/chainUse.ts `chainTargets`: the used stop nearest to the place), so the plan and the Stores page
+ * say the same. A target without a market (no Lidl stop in use, or none with Lidl's own id) has no question.
  */
-export const lidlRegionUnknown = (stop: Stop, header: CatalogHeader | undefined): boolean =>
-  (chainOf(stop.chainId) ?? chainOf(stop.chain))?.id === "lidl" &&
-  ownId(stop.id, "lidl") &&
-  !hasOfferRegion(regionOfStop(stop, header)?.region);
+export const lidlRegionUnknown = (target: Pick<ChainTarget, "market"> | undefined): boolean =>
+  !!target?.market && !hasOfferRegion(target.market.region);
