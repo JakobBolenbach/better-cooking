@@ -30,7 +30,7 @@ export async function translateRecipe(
   const format = p.noteFormat();
   const r = await translateWithAi(
     p.app,
-    p.settings.folder,
+    await p.writeFolder(),
     p.ai(),
     p.aiKey(),
     original,
@@ -57,7 +57,7 @@ export async function saveIdea(
     const format = p.noteFormat();
     const r = await saveIdeaWithAi(
       p.app,
-      p.settings.folder,
+      await p.writeFolder(),
       p.ai(),
       p.aiKey(),
       idea,
@@ -86,7 +86,8 @@ export async function importRecipe(
   let { active: processor } = info;
   const { ready, status } = info;
   const format = p.noteFormat();
-  const social = await importSocialPost(p, e, info, format, recipes);
+  const folder = await p.writeFolder();
+  const social = await importSocialPost(p, e, info, format, recipes, folder);
   if (social && "done" in social) return social.done;
   let local: (LocalMiss & { detail?: string }) | undefined;
   if (social) {
@@ -97,7 +98,7 @@ export async function importRecipe(
   // Read recipe websites directly (schema.org, no AI), unless the setting prefers the processor;
   // without recipe data the page goes to the processor.
   if (e.kind === "webseite" && e.url && readPageLocally(p.settings.readWebsitesLocally, !!processor)) {
-    const l = await importLocally(p.app, p.settings.folder, e.url, p.extraProperties(format), format);
+    const l = await importLocally(p.app, folder, e.url, p.extraProperties(format), format);
     if (l.status === "gespeichert") {
       await p.rememberCover(l.path, l.coverUrl);
       return { ok: true, message: savedMessage(l) };
@@ -110,7 +111,7 @@ export async function importRecipe(
     if (l.status === "keinSchema") html = l.html;
   }
   const pasted = await importPastedText(
-    { app: p.app, folder: p.settings.folder, extraProperties: p.extraProperties(format), format },
+    { app: p.app, folder, extraProperties: p.extraProperties(format), format },
     e,
     input,
     processor,
@@ -118,15 +119,7 @@ export async function importRecipe(
   if (pasted) return pasted;
   if (processor === "ai") {
     const source = e.kind === "text" ? { text: input } : { url: e.url, html };
-    const r = await importWithAi(
-      p.app,
-      p.settings.folder,
-      p.ai(),
-      p.aiKey(),
-      source,
-      p.extraProperties(format),
-      format,
-    );
+    const r = await importWithAi(p.app, folder, p.ai(), p.aiKey(), source, p.extraProperties(format), format);
     if (r.status === "fehler") return { ok: false, message: r.message };
     await p.rememberCover(r.path, r.coverUrl);
     return { ok: true, message: savedMessage(r) };

@@ -9,8 +9,12 @@ import type { ListRecipes } from "./listRecipes";
 import { DEFAULT_SHOP_SETTINGS } from "./shopPrices";
 
 export interface Settings {
-  /** Folder with the recipe notes, as Obsidian stores it ("" = top level). */
+  /** Folder with the recipe notes, as Obsidian stores it ("" = top level). Used only while `folderAuto` is false. */
   folder: string;
+  /** The recipe folder is the automatic place of the layout (ADR 0015: `Better Cooking/Recipes` or `Recipes`); `folder` is then ignored. A user choice, not a vault fact; false for a data.json that lacks it. */
+  folderAuto: boolean;
+  /** The move of the notes into `Better Cooking/` was started and not finished (ADR 0015, the Stores note and `Prices/` as one pair): the old path of the prices folder; "" when no move is open. Price fetches are refused while it is set. */
+  moveUnfinished: string;
   mode: ColorMode;
   palette: Palette;
   openOnStartup: boolean;
@@ -85,6 +89,8 @@ export interface Settings {
 
 export const DEFAULTS: Settings = {
   folder: DEFAULT_FOLDER,
+  folderAuto: true,
+  moveUnfinished: "",
   mode: "system",
   palette: "kitchen",
   openOnStartup: false,

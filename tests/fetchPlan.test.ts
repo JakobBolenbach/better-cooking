@@ -92,6 +92,12 @@ describe("regular prices that are due", () => {
     expect(due.map((i) => i.key)).toContain("zwiebel");
     expect(due.find((i) => i.key === "zwiebel")?.pages).toBeUndefined();
   });
+  it("a fresh row of a Fristo brand of the table makes its kind not due; the same row of another chain does not", () => {
+    const water = [{ key: "mineralwasser", name: "Mineralwasser" }];
+    const rows = [row("Naturell", "2026-11-20", { brand: "SilberQuelle" })];
+    expect(dueItems(water, { header: header({ chain: "fristo" }), regular: rows }, "2026-12-02")).toEqual([]);
+    expect(dueItems(water, { header: header({ chain: "penny" }), regular: rows }, "2026-12-02")).toHaveLength(1);
+  });
   it("a row of a product that does not fit the item is no row of it", () => {
     const c = { header: header(), regular: [row("Röstzwiebeln", "2026-12-01")] };
     expect(dueItems(items, c, "2026-12-02").map((i) => i.key)).toContain("zwiebel");

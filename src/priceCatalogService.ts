@@ -59,6 +59,11 @@ export class PriceCatalogs {
     return findFolder(this.vault, first) !== null ? first : findFolder(this.vault, second) !== null ? second : first;
   }
 
+  /** The prices folder that is there (either language), next to the Stores note; null if there is none (the move command, ADR 0015). */
+  existingFolder(): string | null {
+    return this.folders().find((f) => findFolder(this.vault, f) !== null) ?? null;
+  }
+
   /** The note of a chain, if it exists (either folder). */
   fileOf(chain: { name: string }): TFile | null {
     for (const f of this.folders()) {
