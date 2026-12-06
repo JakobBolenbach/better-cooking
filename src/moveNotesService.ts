@@ -22,6 +22,8 @@ export interface MoveHost {
   save: (change: Partial<Settings>) => Promise<void>;
   /** The recipe folder in use (`resolvedFolder`). */
   recipeFolder: () => string;
+  /** The top-level receipts folder in use that the run pins as `receiptsFolder`, or null (ADR 0014; `ReceiptsService.oldPlaceInUse`). */
+  receiptsInUse: () => Promise<string | null>;
 }
 
 /** What the dialog shows and the run uses. */
@@ -146,6 +148,9 @@ export class MoveNotes {
   private async pin(items: readonly MoveItem[]) {
     const s = this.host.settings();
     const fresh: Partial<Settings> = {};
+    // Step 1 of the command also for the receipts: the folder they lie in stays their place, so they are no old evidence and the layout can become the tree.
+    const receipts = await this.host.receiptsInUse();
+    if (receipts !== null) fresh.receiptsFolder = receipts;
     for (const m of items) {
       const key = NOTE_KEYS[m.kind];
       if (key && !s[key].trim()) fresh[key] = m.from;

@@ -6,7 +6,7 @@ import { PRIVATE_FOLDER, RECIPES_FOLDER, TREE_FOLDER } from "./layout";
 import type { NoteLang } from "./noteFormat";
 import type { Job } from "./types";
 
-/** The kinds of what moves. Receipts (ADR 0014) join when that ADR is implemented. */
+/** The kinds of what moves. The receipts are not moved (ADR 0015 point 7 allows it later); the command pins their folder instead. */
 export type MoveKind = "shoppingList" | "mealPlan" | "storesNote" | "cardsNote" | "prices" | "recipes";
 
 /** Why a move does not happen: the target exists, differs only in case or Unicode form, another move has the same target, or the other of the pair is blocked. */

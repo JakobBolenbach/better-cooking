@@ -24,6 +24,8 @@ vi.mock("obsidian", () => {
 import { Notice } from "obsidian";
 import { PriceCatalogs } from "../src/priceCatalogService";
 import { PriceFetcher } from "../src/fetchPricesService";
+import { ReceiptsService } from "../src/receiptsService";
+import { MARKER_HEAD } from "../src/receiptNote";
 import { MoveNotes } from "../src/moveNotesService";
 import { CARD, LIST, layoutSetup } from "./layoutHarness";
 
@@ -89,6 +91,12 @@ function move(files: Record<string, string> = OLD, o: { failOn?: string; setting
     "Notiz.md": { "Recipes/Brot.md": 2, "Wochenplan.md": 1 },
   };
   const catalogs = new PriceCatalogs({ app: r.plugin.app as never, noteLang: () => "de", lists: r.lists });
+  const receipts = new ReceiptsService({
+    app: r.plugin.app as never,
+    noteLang: () => "de",
+    settings: () => r.plugin.settings,
+    lists: r.lists,
+  });
   const mover = new MoveNotes({
     app: r.plugin.app as never,
     noteLang: () => "de",
@@ -97,6 +105,7 @@ function move(files: Record<string, string> = OLD, o: { failOn?: string; setting
     settings: () => r.plugin.settings,
     save: (c) => r.save(c),
     recipeFolder: () => r.plugin.resolvedFolder(),
+    receiptsInUse: () => receipts.oldPlaceInUse(),
   });
   return { ...r, mover, renames, stored, catalogs, v };
 }
@@ -340,5 +349,28 @@ describe("while the mark is set", () => {
     await fetcher.run();
     expect(say).toHaveBeenCalledTimes(1);
     expect(shoppingText).not.toHaveBeenCalled();
+  });
+});
+
+describe("receipts in the old layout", () => {
+  const BON = { "Privat/Kassenbons/2026/rewe.md": `${MARKER_HEAD}\n# REWE\n` };
+
+  it("pins the folder they lie in, so they are no old evidence any more and the layout becomes the tree", async () => {
+    const r = move({ ...OLD, ...BON });
+    expect(r.lists.layout.current()).toBe("old");
+    await r.mover.run(await r.mover.plan());
+    expect(r.plugin.settings.receiptsFolder).toBe("Privat/Kassenbons");
+    await r.lists.settle();
+    expect(r.lists.layout.current()).toBe("tree");
+    expect(r.v.files.has("Privat/Kassenbons/2026/rewe.md")).toBe(true);
+  });
+
+  it("pins nothing when no marked receipt lies there, and keeps a folder the user named", async () => {
+    const none = move({ ...OLD, "Privat/Notiz.md": "no marker" });
+    await none.mover.run(await none.mover.plan());
+    expect(none.plugin.settings.receiptsFolder).toBe("");
+    const named = move({ ...OLD, ...BON }, { settings: { receiptsFolder: "Mein/Bons" } });
+    await named.mover.run(await named.mover.plan());
+    expect(named.plugin.settings.receiptsFolder).toBe("Mein/Bons");
   });
 });
