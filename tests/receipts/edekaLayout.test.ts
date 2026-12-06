@@ -153,11 +153,38 @@ A = 19,0%     ${a}     0,00      0,00
       expect(vatMismatches(r)).toEqual([]);
     });
 
-    it("belongs to the item when it has the item's tax class or is an item discount by name", () => {
-      const same = read(bon("Aktionsrabatt                -0,40 B", "6,08", "3,99", "2,09"));
-      expect(same.lines[1]).toMatchObject({ discountCents: -40, totalCents: 209, kind: "offer" });
-      expect(same.lines).toHaveLength(2);
-      expect(vatMismatches(same)).toEqual([]);
+    it.each([
+      ["Aktionsrabatt                -0,10 B"],
+      ["Mengenrabatt                 -0,10 B"],
+      ["Preisvorteil                 -0,10 B"],
+      ["Rabatt 10%                   -0,10 B"],
+    ])("belongs to the item when it is named like an item discount and has the item's tax class (%s)", (negative) => {
+      const r = read(bon(negative, "6,38", "3,99", "2,39"));
+      expect(r.lines[1]).toMatchObject({ discountCents: -10, totalCents: 239, kind: "offer" });
+      expect(r.lines).toHaveLength(2);
+      expect(vatMismatches(r)).toEqual([]);
+    });
+
+    it.each([
+      ["DeutschlandCard             -0,10 B"],
+      ["Gutschein                   -0,10 B"],
+      ["Wertbon                     -0,10 B"],
+      ["Sofortrabatt                -0,10 B"],
+      ["Treuerabatt                 -0,10 B"],
+    ])("is a row of its own when it is a bon level discount in the class of the item (%s)", (negative) => {
+      const r = read(bon(negative, "6,38", "3,99", "2,39"));
+      expect(r.lines[1].discountCents).toBeUndefined();
+      expect(r.lines[1].kind).not.toBe("offer");
+      expect(r.lines).toHaveLength(3);
+      expect(r.lines[2]).toMatchObject({ totalCents: -10, vat: "B" });
+      expect(vatMismatches(r)).toEqual([]);
+    });
+
+    it("is judged by its name alone when the negative line has no tax class letter (`*`)", () => {
+      const own = read(bon("DeutschlandCard             -0,10 *", "6,38", "3,99", "2,39"));
+      expect(own.lines[1].discountCents).toBeUndefined();
+      const item = read(bon("Aktionsrabatt                -0,10 *", "6,38", "3,99", "2,39"));
+      expect(item.lines[1]).toMatchObject({ discountCents: -10, totalCents: 239 });
     });
   });
 

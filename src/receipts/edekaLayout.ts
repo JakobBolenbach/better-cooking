@@ -5,7 +5,6 @@
 // A bon that does not fit is refused with a reason and takes route 2 (ADR 0014). Shared reading is in `billLayout.ts`; tested with invented
 // bons in tests/receipts/edekaLayout.test.ts.
 import { ITEM_WITH_CLASS, paidLine, PAY_LABELS, readBill, TOTAL_ANY } from "./billLayout";
-import { isItemDiscount } from "./billRules";
 import type { ReadResult } from "./types";
 
 export const EDEKA_PARSER = "edeka@1";
@@ -14,16 +13,19 @@ export const EDEKA_PARSER = "edeka@1";
 const chainOfHeader = (head: string): string | undefined =>
   /\bEDEKA\b|\bE[ -]?(?:center|neukauf|aktiv markt)\b/i.test(head) ? "EDEKA" : undefined;
 
-/** A negative line of the whole bon (a coupon, a card or staff discount), whatever its tax class. */
-const BON_LEVEL = /coupon|\bbon|mitarbeiter|\bcard|karte|payback/i;
+/**
+ * The names of a discount of one item, whole name only (a percent may stand before or after): `Rabatt`, `Mengenrabatt`, `Aktionsrabatt`, `Preisvorteil`.
+ * Anything else (`DeutschlandCard`, `Gutschein`, `Wertbon`, `Sofortrabatt`, `Treuerabatt`, a coupon, a staff discount) may belong to the whole bon.
+ */
+const ITEM_DISCOUNT = /^(?:\d{1,3}\s*%\s*)?(?:(?:mengen|aktions)?rabatt|preisvorteil)(?:\s*\d{1,3}\s*%)?$/i;
 
 /**
- * A negative line below an item is that item's discount when it is no discount of the whole bon and either has the item's tax class or, with no
- * class to compare, is an item discount by name. A line of another class stays a row of its own, with its class kept, so the tax check of the
- * review still adds up (a discount of the whole bon is not the last item's).
+ * A negative line below an item is that item's discount only when its name says so (a positive list, as for Kaufland) and, when both lines
+ * carry a tax class, the class is the same: the class is necessary, never sufficient, because nearly every EDEKA food line has the same class.
+ * Any other negative line stays a row of its own with its class kept, so the tax check of the review still adds up and the user can assign it.
  */
 const attach = (name: string, vat: string | undefined, itemVat: string | undefined): boolean =>
-  !BON_LEVEL.test(name) && (vat !== undefined && itemVat !== undefined ? vat === itemVat : isItemDiscount(name));
+  ITEM_DISCOUNT.test(name.trim()) && (vat === undefined || itemVat === undefined || vat === itemVat);
 
 /** Reads an EDEKA eBon from its lines; the reason when the lines are not this layout. */
 export const readEdeka = (lines: string[]): ReadResult =>
