@@ -35,7 +35,13 @@ function service(existing: Record<string, string>, o: Setup = {}) {
   const plugin = {
     app: {
       vault: v.vault,
-      metadataCache: { getFileCache: (f: { path: string }) => ({ frontmatter: o.fm?.[f.path] }) },
+      metadataCache: {
+        getFileCache: (f: { path: string }) => ({ frontmatter: o.fm?.[f.path] }),
+        getFirstLinkpathDest: (t: string) => {
+          const path = [...v.texts.keys()].find((k) => k === `${t}.md` || k.endsWith(`/${t}.md`));
+          return path ? { path } : null;
+        },
+      },
     },
     settings: { ...DEFAULTS, storesNote: o.own ?? "", shoppingList: o.list ?? "" },
     noteLang: () => o.lang ?? "en",
@@ -245,5 +251,29 @@ describe("changeNote", () => {
     await changeNote(r.vault as never, "New.md", (t) => t || "# Title\n");
     expect(r.texts.get("Mine.md")).toBe("mine\n");
     expect(r.texts.get("New.md")).toBe("# Title\n");
+  });
+});
+
+describe("the link of a receipt row (ADR 0014, part 5)", () => {
+  const fields = {
+    store: "Lidl",
+    item: "Milch",
+    brand: "",
+    price: "1,09",
+    amount: "1 l",
+    from: "",
+    until: "",
+    seen: "2026-12-04",
+    source: "receipt",
+    appOnly: false,
+  };
+  it("writes the link only to a note that exists, as Obsidian resolves it", async () => {
+    const r = service({ "Bons/2026-12-04 REWE a1b2c3.md": "---\nbetter-cooking: receipt\n---\n" });
+    await r.s.edit({ kind: "addPrice", fields: { ...fields, note: "2026-12-04 REWE a1b2c3" } });
+    await r.s.edit({ kind: "addPrice", fields: { ...fields, item: "Quark", note: "gone" } });
+    const text = r.texts.get("Stores.md")!;
+    expect(text).toContain("| receipt [[2026-12-04 REWE a1b2c3]] |");
+    expect(text).toContain("| Quark |");
+    expect(text).not.toContain("gone");
   });
 });

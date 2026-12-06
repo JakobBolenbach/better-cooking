@@ -58,6 +58,7 @@ export const storesEn: Record<keyof typeof storesDe, string> = {
   priceDateHint: "YYYY-MM-DD or dd.mm.yyyy",
   priceSource: "Source",
   priceSourceNone: "not stated",
+  priceSourceNote: "Linked to the receipt {note}. Another source takes the link away.",
   priceSrcManual: "Manual",
   priceSrcReceipt: "Receipt",
   priceSrcFlyer: "Flyer",

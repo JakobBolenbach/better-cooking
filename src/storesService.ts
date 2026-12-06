@@ -9,7 +9,7 @@ import type { ListFiles } from "./listFiles";
 import { defaultMatches } from "./listNoteResolve";
 import { NOTE_WORDS, type NoteLang } from "./noteFormat";
 import type { EditReason } from "./noteEdit";
-import { editStoresNote, type EditResult, type StoresEdit } from "./storesEdit";
+import { editStoresNote, type EditResult, type LinkResolves, type StoresEdit } from "./storesEdit";
 import {
   applyPlace,
   checkPlaceChange,
@@ -54,6 +54,11 @@ export class StoresNotes {
     return file ? this.vault.cachedRead(file) : "";
   }
 
+  /** Does a link target of a Source cell lead to a note of the vault, as Obsidian resolves it from the Stores note (ADR 0014, part 5)? */
+  private resolves(path: string): LinkResolves {
+    return (target) => !!this.host.app.metadataCache.getFirstLinkpathDest(target, path);
+  }
+
   /**
    * One change of the page: the new text and why it was or was not written (undefined if writing failed). A missing note is created
    * (with its title) only by a change that writes something.
@@ -64,13 +69,13 @@ export class StoresNotes {
     const lang = this.host.noteLang();
     try {
       if (!findFile(this.vault, path)) {
-        const would = editStoresNote(this.heading, edit, lang);
+        const would = editStoresNote(this.heading, edit, lang, this.resolves(path));
         if (would.reason !== "written") return { text: "", reason: would.reason };
         await this.pinIfNeeded(path);
       }
       let reason = "noop" as EditResult["reason"];
       const text = await changeNote(this.vault, path, (before) => {
-        const r = editStoresNote(before || this.heading, edit, lang);
+        const r = editStoresNote(before || this.heading, edit, lang, this.resolves(path));
         reason = r.reason;
         return r.text;
       });

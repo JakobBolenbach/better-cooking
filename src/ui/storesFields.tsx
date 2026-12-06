@@ -101,7 +101,7 @@ export function RemoveAsk(p: { text: string; busy: boolean; onYes: () => void; o
 }
 
 /** The source select: the four sources, "not stated", and a source the note has in other words as it is. */
-export function SourceSelect(p: { value: string; onChange: (v: string) => void }) {
+export function SourceSelect(p: { value: string; note?: string; onChange: (v: string) => void }) {
   const sources = SOURCES.some((s) => s === p.value) || !p.value ? SOURCES : [...SOURCES, p.value];
   const label = (s: string) => (s in SOURCE_LABEL ? tr(SOURCE_LABEL[s as keyof typeof SOURCE_LABEL]) : s);
   return (
@@ -109,7 +109,12 @@ export function SourceSelect(p: { value: string; onChange: (v: string) => void }
       <label for="rz-pr-source" class="rz-feld-name">
         {tr("priceSource")}
       </label>
-      <select id="rz-pr-source" value={p.value} onChange={(e) => p.onChange((e.target as HTMLSelectElement).value)}>
+      <select
+        id="rz-pr-source"
+        aria-describedby={p.note && p.value === "receipt" ? "rz-pr-source-h" : undefined}
+        value={p.value}
+        onChange={(e) => p.onChange((e.target as HTMLSelectElement).value)}
+      >
         <option value="">{tr("priceSourceNone")}</option>
         {sources.map((s) => (
           <option key={s} value={s}>
@@ -117,6 +122,11 @@ export function SourceSelect(p: { value: string; onChange: (v: string) => void }
           </option>
         ))}
       </select>
+      {p.note && p.value === "receipt" && (
+        <span id="rz-pr-source-h" class="rz-leise rz-la-hinweis">
+          {tr("priceSourceNote", { note: p.note })}
+        </span>
+      )}
     </div>
   );
 }
