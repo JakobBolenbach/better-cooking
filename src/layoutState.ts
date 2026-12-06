@@ -26,6 +26,8 @@ export interface LayoutHost {
   memory?: () => LocalStore | undefined;
   /** The layout turned from the tree to the old places while the plugin runs (the notice that offers the move command). */
   flipped?: () => void;
+  /** What is known of the receipt notes at the top level (ADR 0014; marked ones and ones not read yet, which count as marked). */
+  receipts?: () => { marked: boolean; unread: boolean };
 }
 
 const isMd = (f: unknown): f is TFile => f instanceof TFile && f.extension.toLowerCase() === "md";
@@ -83,6 +85,8 @@ export class LayoutState {
       if (n === undefined) unread = true;
       return n;
     };
+    const receipts = this.host.receipts?.() ?? { marked: false, unread: false };
+    if (receipts.unread) unread = true;
     const keyAtDefault = {
       shoppingList: !s.shoppingList.trim(),
       mealPlan: !s.mealPlan.trim(),
@@ -96,7 +100,7 @@ export class LayoutState {
       recipesHaveNote: this.hasNote("Recipes"),
       pricesHaveNote: Object.values(FOLDER_NAMES).some((n) => this.hasNote(n)),
       entriesOf,
-      receiptsMarked: false,
+      receiptsMarked: receipts.marked || receipts.unread,
     });
     const treeExists = findFolder(vault, TREE_FOLDER) !== null;
     const memory = !!this.host.memory?.()?.load();

@@ -48,31 +48,36 @@ function itemOf(raw: PdfTextItem, page: number, pageHeight: number): TextItem | 
   };
 }
 
-/** The text items of every page of the PDF. The document is destroyed before this returns or throws. */
-export const readPdfText: PdfReader = async (data) => {
-  const lib = (await loadPdfJs()) as PdfLib;
-  const task = lib.getDocument({
-    data: new Uint8Array(data),
-    isEvalSupported: false,
-    disableFontFace: true,
-    useSystemFonts: false,
-  });
-  let doc: PdfDocument | undefined;
-  try {
-    doc = await task.promise;
-    const pages: TextItem[][] = [];
-    let total = 0;
-    for (let n = 1; n <= Math.min(doc.numPages, MAX_PAGES) && total <= MAX_ITEMS; n++) {
-      const page = await doc.getPage(n);
-      const content = await page.getTextContent();
-      const top = num(page.view[3]);
-      const items = content.items.map((i) => itemOf(i, n, top)).filter((i): i is TextItem => !!i);
-      page.cleanup();
-      total += items.length;
-      pages.push(items);
+/** The reader with its own caps; a receipt asks for one page and one item more than it allows and refuses what comes back over the limit (ADR 0014). */
+export const pdfReaderWith =
+  (maxPages: number, maxItems: number): PdfReader =>
+  async (data) => {
+    const lib = (await loadPdfJs()) as PdfLib;
+    const task = lib.getDocument({
+      data: new Uint8Array(data),
+      isEvalSupported: false,
+      disableFontFace: true,
+      useSystemFonts: false,
+    });
+    let doc: PdfDocument | undefined;
+    try {
+      doc = await task.promise;
+      const pages: TextItem[][] = [];
+      let total = 0;
+      for (let n = 1; n <= Math.min(doc.numPages, maxPages) && total <= maxItems; n++) {
+        const page = await doc.getPage(n);
+        const content = await page.getTextContent();
+        const top = num(page.view[3]);
+        const items = content.items.map((i) => itemOf(i, n, top)).filter((i): i is TextItem => !!i);
+        page.cleanup();
+        total += items.length;
+        pages.push(items);
+      }
+      return pages;
+    } finally {
+      await (doc ? doc.destroy() : task.destroy()).catch(() => undefined);
     }
-    return pages;
-  } finally {
-    await (doc ? doc.destroy() : task.destroy()).catch(() => undefined);
-  }
-};
+  };
+
+/** The text items of every page of the PDF. The document is destroyed before this returns or throws. */
+export const readPdfText: PdfReader = pdfReaderWith(MAX_PAGES, MAX_ITEMS);

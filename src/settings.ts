@@ -52,6 +52,10 @@ export interface Settings {
   shopCostsReset: boolean;
   /** Path of the cards note (loyalty cards, ADR 0012); "" = "Kundenkarten.md" / "Loyalty cards.md" next to the shopping list. Synced like every note. */
   cardsNote: string;
+  /** Folder of the receipt notes (ADR 0014, ADR 0015); "" = automatic (the layout's place, never written down). Only the move command or the user sets a path. */
+  receiptsFolder: string;
+  /** The preset of the box "Keep the original with this receipt" in the review (ADR 0014); off by default. */
+  keepReceiptOriginal: boolean;
   /** Path of the meal plan note; "" = "<Meal plan>.md" at the top of the vault (issue #11). */
   mealPlan: string;
   /** Lines "name: value" for the frontmatter of new notes (readExtraProperties). */
@@ -113,6 +117,8 @@ export const DEFAULTS: Settings = {
   shopCostsReset: true,
   storesNote: "",
   cardsNote: "",
+  receiptsFolder: "",
+  keepReceiptOriginal: false,
   stores: "",
   extraProperties: "",
   routine: DEFAULT_ROUTINE,

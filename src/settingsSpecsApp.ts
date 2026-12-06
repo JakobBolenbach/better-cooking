@@ -1,6 +1,7 @@
 // The settings that are not about importing (#250): look, recipe notes, lists, cooking mode and the rest. Part of the one
 // definition (src/settingsSpec.ts); the imports and the AI are in src/settingsSpecsImport.ts.
 import { tr, type Key, type LanguageSetting, type NoteLangSetting } from "./i18n";
+import { cleanReceiptsPath } from "./receiptPlaces";
 import { readExtraProperties } from "./extraProperties";
 import { FIELD_IDS, makeNoteFormat, ownFieldNames } from "./noteFormat";
 import { toggle, type SettingSpec } from "./settingsSpec";
@@ -166,6 +167,20 @@ export const APP_SPECS: SettingSpec[] = [
     ui: "stores",
   },
   listNote("cardsNote", "shopping", "setCards", "briefCards", "setCardsDesc"),
+  {
+    id: "receiptsFolder",
+    category: "shopping",
+    name: "setReceiptsFolder",
+    brief: "briefReceiptsFolder",
+    desc: () => tr("setReceiptsFolderDesc"),
+    keys: ["receiptsFolder"],
+    type: "text",
+    placeholder: () => tr("listAutomatic"),
+    get: (s) => s.receiptsFolder,
+    // Empty stays empty (automatic): a path is only ever the user's own (ADR 0015 "Defaults are never written as explicit paths").
+    parse: (v) => ({ ok: true, patch: { receiptsFolder: cleanReceiptsPath(v) } }),
+  },
+  toggle("keepReceiptOriginal", "shopping", "setKeepReceipt", "briefKeepReceipt", "setKeepReceiptDesc"),
   listNote("mealPlan", "plan", "setMealPlan", "briefMealPlan", "setMealPlanDesc"),
   {
     id: "timerVolume",

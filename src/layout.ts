@@ -11,7 +11,7 @@ export type Layout = "old" | "tree";
 /** The parent folder of the new tree and the recipe folder inside it. */
 export const TREE_FOLDER = "Better Cooking";
 export const RECIPES_FOLDER = "Recipes";
-/** The folder of personal data inside the tree (the cards note; the receipts of ADR 0014 later), per note language. */
+/** The folder of personal data inside the tree (the cards note and the receipts of ADR 0014), per note language. */
 export const PRIVATE_FOLDER: Record<NoteLang, string> = { en: "Private", de: "Privat" };
 
 /** The facts the decision needs (see `decideLayout`). */
@@ -44,7 +44,7 @@ export interface EvidenceInput {
   pricesHaveNote: boolean;
   /** Entries of a top-level note with a default name; undefined: not read yet, which counts as present. */
   entriesOf: (kind: ListKind, name: string) => number | undefined;
-  /** A note with the receipt marker lies in the top-level receipts folder (ADR 0014; no marker exists before it is implemented, so false). */
+  /** A note with the receipt marker lies in the top-level receipts folder, or one there is not read yet (ADR 0014; src/receiptMarkers.ts). */
   receiptsMarked: boolean;
 }
 

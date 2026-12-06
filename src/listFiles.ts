@@ -23,6 +23,8 @@ import {
 import { findFile, findFolder, freeNoteName } from "./vaultNames";
 import { NOTE_WORDS, type NoteLang } from "./noteFormat";
 import { LayoutState } from "./layoutState";
+import { ReceiptMarkers } from "./receiptMarkers";
+import { evidenceFolders } from "./receiptPlaces";
 import { PRIVATE_FOLDER, TREE_FOLDER, type Layout } from "./layout";
 
 const KINDS = ["shoppingList", "mealPlan", "storesNote", "cardsNote"] as const satisfies readonly ListKind[];
@@ -41,6 +43,8 @@ export class ListFiles {
   private lastUsed: Partial<Record<ListKind, string>> = {};
   /** Paths resolved by `peek`, dropped when a note is created, renamed or deleted or a setting changed (`forget`). */
   private peeked = new Map<string, string>();
+  /** Which receipt notes carry the marker (ADR 0014); the layout evidence reads it. */
+  readonly receipts = new ReceiptMarkers(this.plugin.app.vault, () => this.layout.invalidate());
   /** The layout of this device and the recipe folder it gives (ADR 0015). */
   readonly layout = new LayoutState({
     app: this.plugin.app,
@@ -49,6 +53,7 @@ export class ListFiles {
     // Read at the time of use: the plugin sets it in onload.
     memory: () => this.plugin.newInstallMemory,
     flipped: () => this.plugin.layoutFlipped(),
+    receipts: () => this.receipts.state(evidenceFolders()),
   });
 
   /** Registers the vault events that decide the layout and the resolved paths (ADR 0015 point 4). */
@@ -64,6 +69,9 @@ export class ListFiles {
   vaultEvent(kind: "modify" | "other", path: string, old?: string) {
     // A change of a note's text only matters where entries are counted; created, deleted and renamed files always drop the resolved paths.
     const hit = this.layout.event(kind, path, old);
+    // A receipt note at the top level that changed or went: its head is read again (src/receiptMarkers.ts).
+    for (const p of [path, old]) if (p !== undefined && this.receipts.inEvidence(p)) this.receipts.forget(p);
+    if (this.receipts.inEvidence(path)) this.layout.invalidate();
     if (hit || kind === "other") this.forget();
     // A changed list note at the top is unread until it is counted again, and an unread note counts as old evidence: read it now, so the window is short.
     if (hit && kind === "modify") void this.settle().catch(() => undefined);
@@ -217,6 +225,7 @@ export class ListFiles {
    * user set no path. Cheap otherwise, and a note is counted again only after it changed.
    */
   async settle(): Promise<void> {
+    await this.receipts.settle(evidenceFolders());
     for (const kind of KINDS) {
       if (this.own(kind)) continue;
       // The cards note is counted also when it is alone: a default name proves nothing, the cards do. The notes at the top of the vault

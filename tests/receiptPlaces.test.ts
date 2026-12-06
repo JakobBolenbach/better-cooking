@@ -1,0 +1,108 @@
+import { describe, expect, it } from "vitest";
+import {
+  ATTACHMENTS_FOLDER,
+  attachmentsFolder,
+  autoPlace,
+  autoPlaces,
+  cleanReceiptsPath,
+  dropNested,
+  evidenceFolders,
+  placeSet,
+  writeFolder,
+  type FolderFacts,
+} from "../src/receiptPlaces";
+
+describe("the automatic places", () => {
+  it("is Privat/Kassenbons at the top in the old layout and below Better Cooking in the tree, per note language", () => {
+    expect(autoPlace("old", "de")).toBe("Privat/Kassenbons");
+    expect(autoPlace("old", "en")).toBe("Private/Receipts");
+    expect(autoPlace("tree", "de")).toBe("Better Cooking/Privat/Kassenbons");
+    expect(autoPlace("tree", "en")).toBe("Better Cooking/Private/Receipts");
+    expect(autoPlaces("tree", "en")).toEqual(["Better Cooking/Private/Receipts", "Better Cooking/Privat/Kassenbons"]);
+    expect(evidenceFolders()).toEqual(["Privat/Kassenbons", "Private/Receipts"]);
+  });
+
+  it("puts the folder of kept originals beside the receipts folder", () => {
+    expect(attachmentsFolder("Better Cooking/Privat/Kassenbons", "en")).toBe("Better Cooking/Privat/Anhänge");
+    expect(attachmentsFolder("Better Cooking/Private/Receipts", "de")).toBe("Better Cooking/Private/Attachments");
+    expect(attachmentsFolder("Privat/Kassenbons/", "de")).toBe("Privat/Anhänge");
+    expect(attachmentsFolder("Bons", "en")).toBe(ATTACHMENTS_FOLDER.en);
+    expect(attachmentsFolder("Haushalt/Bons", "de")).toBe("Haushalt/Anhänge");
+  });
+});
+
+describe("the set of places the readers look at", () => {
+  it("drops a place that equals another or lies inside it", () => {
+    expect(dropNested(["Privat", "Privat/Kassenbons", "privat/kassenbons/2026", "Bons"])).toEqual(["Privat", "Bons"]);
+    expect(dropNested(["A/B", "a/b"])).toEqual(["A/B"]);
+    expect(dropNested(["", "  "])).toEqual([]);
+  });
+
+  it("holds both automatic places in both languages and the explicit path", () => {
+    expect(placeSet("", "en")).toHaveLength(4);
+    expect(placeSet("Bons", "en")).toContain("Bons");
+  });
+
+  it("is one place when the explicit path is the tree's own place (after a finished move)", () => {
+    const set = placeSet("Better Cooking/Privat/Kassenbons", "de");
+    expect(set.filter((p) => p.toLowerCase() === "better cooking/privat/kassenbons")).toHaveLength(1);
+    expect(set).toHaveLength(4);
+  });
+
+  it("is one place when a typed folder holds the old place (Privat while receipts lie in Privat/Kassenbons/2026)", () => {
+    const set = placeSet("Privat", "de");
+    expect(set).toContain("Privat");
+    expect(set).not.toContain("Privat/Kassenbons");
+  });
+});
+
+const facts = (o: Partial<FolderFacts> & { holding?: string[]; existing?: string[] } = {}): FolderFacts => ({
+  explicit: "",
+  layout: "tree",
+  lang: "de",
+  exists: (p) => (o.existing ?? []).includes(p),
+  holds: (p) => (o.holding ?? []).includes(p),
+  ...o,
+});
+
+describe("the folder a new receipt is written to", () => {
+  it("is the layout's place when nothing holds a receipt (created there)", () => {
+    expect(writeFolder(facts())).toBe("Better Cooking/Privat/Kassenbons");
+    expect(writeFolder(facts({ layout: "old", lang: "en" }))).toBe("Private/Receipts");
+  });
+
+  it("is an explicit path before everything else", () => {
+    expect(writeFolder(facts({ explicit: " Haushalt/Bons/ ", holding: ["Privat/Kassenbons"] }))).toBe("Haushalt/Bons");
+  });
+
+  it("falls back to the other layout's place when only that one holds a marked receipt", () => {
+    expect(writeFolder(facts({ holding: ["Privat/Kassenbons"] }))).toBe("Privat/Kassenbons");
+    expect(writeFolder(facts({ layout: "old", holding: ["Better Cooking/Privat/Kassenbons"] }))).toBe(
+      "Better Cooking/Privat/Kassenbons",
+    );
+  });
+
+  it("stays at the layout's place when it holds a receipt, even if the other one does too", () => {
+    const holding = ["Privat/Kassenbons", "Better Cooking/Privat/Kassenbons"];
+    expect(writeFolder(facts({ holding }))).toBe("Better Cooking/Privat/Kassenbons");
+  });
+
+  it("takes the spelling that holds a receipt, then one that exists, then the note language's", () => {
+    expect(writeFolder(facts({ lang: "en", holding: ["Better Cooking/Privat/Kassenbons"] }))).toBe(
+      "Better Cooking/Privat/Kassenbons",
+    );
+    expect(writeFolder(facts({ lang: "en", existing: ["Better Cooking/Privat/Kassenbons"] }))).toBe(
+      "Better Cooking/Privat/Kassenbons",
+    );
+    expect(writeFolder(facts({ lang: "en" }))).toBe("Better Cooking/Private/Receipts");
+  });
+});
+
+describe("the path the user types", () => {
+  it("is cleaned to slashes without dot parts, and empty stays empty (automatic)", () => {
+    expect(cleanReceiptsPath("  Haushalt\\Bons/ ")).toBe("Haushalt/Bons");
+    expect(cleanReceiptsPath("../../etc/./x")).toBe("etc/x");
+    expect(cleanReceiptsPath("/")).toBe("");
+    expect(cleanReceiptsPath("")).toBe("");
+  });
+});
