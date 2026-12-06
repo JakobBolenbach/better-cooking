@@ -58,7 +58,9 @@ describe("parseProducts", () => {
     expect(JSON.stringify(read)).not.toMatch(/img\.example|beispielmarke|2011/);
   });
   it("drops a product without an article number, a title or a plausible price", () => {
+    const good = Array.from({ length: 30 }, (_, i) => ({ id: String(100 + i), title: `Gut ${i}`, current: 100 }));
     const body = searchAnswer([
+      ...good,
       { id: "1", title: "Gut", current: 100 },
       { id: "../x", title: "Falsche Nummer", current: 100 },
       { id: "2", title: "", current: 100 },
@@ -66,7 +68,20 @@ describe("parseProducts", () => {
       { id: "4", title: "Preis riesig", current: 9999999 },
       { id: "5", title: "Preis Text", current: "1,00" },
     ]);
-    expect(parseProducts(body, TODAY)!.map((h) => h.product.id)).toEqual(["1"]);
+    expect(parseProducts(body, TODAY)!.map((h) => h.product.id)).toEqual([...good.map((g) => g.id), "1"]);
+  });
+  it("takes a price in euro for no price, not for 0,02 EUR (a changed unit would otherwise be written as a price 100 times too low)", () => {
+    const euro = searchAnswer([
+      { id: "1", title: "Butter", current: 1.79, regular: 1.79 },
+      { id: "2", title: "Milch", current: 0.99, regular: 0.99 },
+    ]);
+    expect(parseProducts(euro, TODAY)).toBeNull();
+  });
+  it("is unreadable when more than a tenth of the products have no plausible price, and drops a single odd one", () => {
+    const row = (i: number, current: unknown) => ({ id: String(100 + i), title: `P${i}`, current });
+    const ok = Array.from({ length: 12 }, (_, i) => row(i, 100));
+    expect(parseProducts(searchAnswer([...ok, row(20, 1.5)]), TODAY)).toHaveLength(12);
+    expect(parseProducts(searchAnswer([...ok, row(20, 1.5), row(21, 2.5)]), TODAY)).toBeNull();
   });
   it("is null for another shape, and an empty list is an empty answer", () => {
     expect(parseProducts("{}", TODAY)).toBeNull();
@@ -169,10 +184,21 @@ describe("fetchReweRegular", () => {
     expect(out.status).toBe("partial");
     expect(out.misses).toEqual([]);
   });
-  it("treats a 404 of the search as unreadable, not as a miss", async () => {
+  it("says to search for the market again when its search answers 404 or 410, with no rows and no miss", async () => {
     const { get } = fakeGet({}, ORIGIN);
+    const out = await fetchReweRegular(MARKET, [want("a", "Butter"), want("b", "Zwiebeln")], get, TODAY);
+    expect(out).toMatchObject({
+      status: "error",
+      products: [],
+      note: expect.stringMatching(/search for the market again/),
+    });
+    expect(out.misses).toBeUndefined();
+    expect(out.urls).toHaveLength(1);
+  });
+  it("keeps a single unreadable answer as partial, not changed (changed needs UNREADABLE_LIMIT with none read)", async () => {
+    const { get } = fakeGet({ [path("Butter")]: '{"x":1}' }, ORIGIN);
     const out = await fetchReweRegular(MARKET, [want("a", "Butter")], get, TODAY);
-    expect(out.status).toBe("changed");
+    expect(out).toMatchObject({ status: "partial", products: [], misses: [] });
   });
   it("gives the item without search words a miss and sends nothing for it", async () => {
     const { get, calls } = fakeGet({}, ORIGIN);

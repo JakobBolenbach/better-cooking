@@ -4,10 +4,11 @@
 // `pricing.grammage` (the pack, "500ml (1 l = 1,98 €)") and `pricing.base` (unit price in cents with `quantity` and `unit` "KG" or "L"). Not read, not stored: the image address, the brand
 // text, the commodity group, `availableInOnlineShop`. Only the first buy name of an item is searched (no second try). The products are matched against the item by `productMatch`, at most
 // three per item. The regular price is stored as the product's regular row; when `current` is below `regular` the lower price is a day offer (`ChainOutcome.dayOffers`, valid on the fetch
-// day only, REWE gives no end day) so the plan does not carry an unknown end into the next week. A refusal (also a web page where JSON is expected) is `blocked` and stops the run; an
-// answer of another shape is unreadable, and with none readable (two in a row) the run is `changed`. Pure apart from the injected `get`. Tests: tests/chains/reweSearch.test.ts, reweFlow.test.ts.
+// day only, REWE gives no end day) so the plan does not carry an unknown end into the next week. A refusal (also a web page where JSON is expected) is `blocked` and stops the run; a 404 or
+// 410 (the market is gone) is `error` with the hint to search for the market again; an answer of another shape is unreadable (a price field in euro instead of cents is no price), and once
+// UNREADABLE_LIMIT of them came with none readable before, the run is `changed` (a single unreadable answer is `partial`). Pure apart from the injected `get`. Tests: tests/chains/reweSearch.test.ts, reweFlow.test.ts.
 
-import { failedOutcome } from "../fetchStatus";
+import { failedOutcome, implausibleShare } from "../fetchStatus";
 import { matchProducts, TOP_PER_STORE } from "../productMatch";
 import {
   asRecord,
@@ -25,12 +26,13 @@ import { FetchFailure, type ChainOutcome, type FetchedProduct, type Get, type Ma
 
 /** More products than this in one answer are not read (the service gave 12). */
 const MAX_PRODUCTS = 40;
-/** Unreadable answers with none readable before (counted over the whole run): the layout is gone. */
+/** Unreadable answers with none readable before (counted over the whole run) that end the run as `changed`: the layout is gone. */
 const UNREADABLE_LIMIT = 2;
 
 const ARTICLE = /^\d{1,12}$/;
+/** A price field in whole cents. A fraction is not cents (a service that moved to euro would write 1.79, which would read as 0,02 EUR), so it is no price. */
 const cents = (v: unknown): number | undefined =>
-  typeof v === "number" && Number.isFinite(v) ? plausiblePrice(v / 100) : undefined;
+  typeof v === "number" && Number.isInteger(v) ? plausiblePrice(v / 100) : undefined;
 
 /** The pack from the grammage text without the unit price in brackets: "500ml (1 l = 1,98 €)" is "500ml"; "1 Stück" stays. */
 const packOf = (grammage: unknown): string =>
@@ -52,8 +54,8 @@ export interface ReweHit {
 }
 
 /**
- * The products of an answer (maybe none), or null when it is not an answer of the service: no JSON, no `products` list, or a list in which not one product has an
- * article number, a title and a plausible price (a changed field name would look like "nothing found").
+ * The products of an answer (maybe none), or null when it is not an answer of the service: no JSON, no `products` list, a list in which not one product has an
+ * article number, a title and a plausible price (a changed field name would look like "nothing found"), or one with too many products without a plausible price.
  */
 export function parseProducts(body: string, today: string): ReweHit[] | null {
   let data: unknown;
@@ -65,17 +67,20 @@ export function parseProducts(body: string, today: string): ReweHit[] | null {
   const list = asRecord(data)?.products;
   if (!Array.isArray(list)) return null;
   const out: ReweHit[] = [];
-  for (const entry of list.slice(0, MAX_PRODUCTS)) {
+  const seen = list.slice(0, MAX_PRODUCTS);
+  let bad = 0;
+  for (const entry of seen) {
     const r = asRecord(entry);
     const pricing = asRecord(r?.pricing);
     const id = typeof r?.id === "string" ? r.id.trim() : "";
     const title = text(r?.title, MAX_TITLE);
     const current = cents(pricing?.current);
     const regular = cents(pricing?.regular) ?? current;
+    if (r && (current === undefined || regular === undefined)) bad++;
     if (!ARTICLE.test(id) || !title || regular === undefined || current === undefined) continue;
     const sizeText = packOf(pricing?.grammage);
     const unit = unitOf(pricing?.base);
-    const deposit = plausibleDeposit(typeof pricing?.refund === "number" ? pricing.refund / 100 : undefined);
+    const deposit = plausibleDeposit(cents(pricing?.refund));
     const common = {
       id,
       title,
@@ -91,7 +96,8 @@ export function parseProducts(body: string, today: string): ReweHit[] | null {
     });
   }
   if (!out.length && list.length) return null;
-  return out;
+  // More than the share of ADR 0012 without a plausible price: the fields changed, the answer is not read (a few odd products are only dropped).
+  return implausibleShare(bad, seen.length) ? null : out;
 }
 
 /** What one run has collected. */
@@ -108,8 +114,14 @@ interface Run {
 const SOFT: ReadonlySet<string> = new Set(["timeout", "offline", "tooLarge"]);
 
 const gone = "REWE: the product search has not the expected shape.";
+/** A market that answers 404 or 410 to its product search (ADR 0018 "Errors"): closed or never there, so "search for the market again" as for EDEKA. Nothing is written. */
+const GONE: Omit<ChainOutcome, "urls"> = {
+  status: "error",
+  products: [],
+  note: "REWE: the product search of this market is gone; search for the market again.",
+};
 
-/** One list item: the search for its first buy name and the match. Returns an outcome only when the run ends (`changed`). An unreadable answer ends the item without a miss. */
+/** One list item: the search for its first buy name and the match. Returns an outcome only when the run ends (`changed`, or `error` for a market that is gone). An unreadable answer ends the item without a miss. */
 async function searchItem(
   item: WantedItem,
   id: string,
@@ -126,6 +138,7 @@ async function searchItem(
   const url = `${ORIGIN}${searchPath(id, term)}`;
   run.urls.push(url);
   const res = await get(url, { ahead: left });
+  if (res.status === 404 || res.status === 410) return { ...GONE, urls: run.urls };
   if (res.status === 200) refuseHtml(res.text, url);
   const hits = res.status === 200 ? parseProducts(res.text, today) : null;
   if (!hits) {
@@ -196,6 +209,5 @@ export async function fetchReweRegular(
         }
       : failed;
   }
-  if (!run.parsed && run.unreadable) return changed(run.urls, gone);
   return finish(run);
 }
