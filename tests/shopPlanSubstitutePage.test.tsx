@@ -107,3 +107,29 @@ describe("a substitute in a store the variant does not use", () => {
     expect(g.root.textContent).not.toContain("2.00");
   });
 });
+
+describe("a substitute that the plan itself buys", () => {
+  it("names the same estimate on both variant buttons, bought in the 2-store plan and counted in the 1-store plan", async () => {
+    mount({ globus: note("globus", "Globus", 1.5) });
+    const texts = buttons().map((b) => b.textContent ?? "");
+    expect(texts).toHaveLength(2);
+    expect(texts[0]).toContain("of which estimated €1.50");
+    expect(texts[1]).toContain("of which estimated €1.50");
+    expect(buttons()[1].getAttribute("aria-pressed")).toBe("true");
+    // the big number is the number of the pressed button
+    expect(q(".rz-sp-gesamt-summe")?.textContent).toBe("Total €4.50");
+  });
+  it("names the estimate under the total in the mode Only these stores, where no button names it", async () => {
+    mount({ globus: note("globus", "Globus", 1.5) });
+    const only = [...g.root.querySelectorAll<HTMLElement>("button")].find((b) =>
+      /Only these stores/.test(b.textContent ?? ""),
+    );
+    await act(() => {
+      only?.click();
+    });
+    const boxes = [...g.root.querySelectorAll<HTMLInputElement>(".rz-sp-wahl input")];
+    for (const b of boxes) if (!b.checked) await act(() => b.click());
+    expect(q("[data-stand-in]")?.textContent).toContain("of which estimated €1.50");
+    expect(q(".rz-sp-gesamt-summe")?.textContent).toBe("Total €4.50");
+  });
+});

@@ -7,7 +7,7 @@ import { choiceId } from "./productChoices";
 import { parseAmount } from "./shopAmount";
 import type { PlanLine, PlanPart, PlanStore, ShopResult } from "./shopPlan";
 import { cents } from "./money";
-import { standIns, variantChoices, type VariantView } from "./shopVariants";
+import { estimatedIn, standIns, variantChoices, type VariantView } from "./shopVariants";
 import { priceUsable, resolveSettings, type ShopSettings } from "./shopPrices";
 import { referencePrices, referenceSum, type ReferenceView } from "./shopPlanReference";
 export { lacking, nothingPriced, onlyReference, planEmpty, type PlanEmpty } from "./shopPlanEmpty";
@@ -316,7 +316,7 @@ export function planView(result: ShopResult, input: PlanInput, req: ViewRequest)
     priceSum: plan.priceSum,
     total: plan.total,
     shown: variants.length > 0 ? plan.ranking : cents(plan.total + standIn.estimated),
-    standInEstimated: standIn.estimated,
+    standInEstimated: estimatedIn(plan),
     missingCounted: counted,
     missingLeftOut: missing.length + refLines.length - counted,
     travelCost: plan.travelCost,

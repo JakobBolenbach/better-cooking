@@ -8,7 +8,7 @@
 // is ignored for all and the result names the stores without distance.
 // Plans rank by the number of missing items first (fewer always wins), then by total plus a stand-in for every missing item (the same for the item in every
 // plan: its cheapest real price in any store, else its cheapest substitute price, else its reference price, D9, else nothing; ADR 0016, choice 6), then fewer stores (the earlier set stays).
-// Missing items are listed, with the cheapest store and price elsewhere; they add nothing to the total of the page. With at least two stores visited, a store used for one or two items that cost
+// Missing items are listed, with the cheapest store and price elsewhere; they add nothing to the plan's own `total` (the page's shown total adds their stand-ins). With at least two stores visited, a store used for one or two items that cost
 // less than its per-store and trip cost comes with a "detour" hint, the plan is not changed. A store that sells
 // nothing of the list is dropped first (atMost), then at most MAX_CANDIDATES (8) candidates are tried as sets: the stores the user said "yes" to first,
 // then those with most prices for the list, then the lower sum of their own prices.

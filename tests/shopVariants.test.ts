@@ -3,7 +3,14 @@ import { planShopping } from "../src/shopPlan";
 import type { PlanRequest, PriceRow, ShopItem, ShopPlan, ShopStore } from "../src/shopPlan";
 import { planInput, runPlan } from "../src/shopPlanItems";
 import { planView } from "../src/shopPlanView";
-import { parseStoreCount, pickVariant, planBetter, variantChoices, variantList } from "../src/shopVariants";
+import {
+  estimatedIn,
+  parseStoreCount,
+  pickVariant,
+  planBetter,
+  variantChoices,
+  variantList,
+} from "../src/shopVariants";
 
 const TODAY = "2026-12-01";
 const home = { lat: 51, lng: 7 };
@@ -273,6 +280,15 @@ describe("an estimate never makes a store or a variant look cheaper than a real 
     // the part for the milk is an estimate, never named as a real price of another store
     const v = variantList(withX.byStoreCount)[0];
     expect([v.total, v.elsewhere, v.estimated]).toEqual([4.5, undefined, 1.5]);
+  });
+  it("names the substitute estimate the same whether the plan buys the item or only counts it (davon geschätzt, like for like)", () => {
+    const rows = [price("butter", "x", 3), { ...price("milk", "y", 1.5), substitute: true } as PriceRow];
+    const counts = planShopping(two, shops, rows, req({ settings })).byStoreCount[0] as ShopPlan;
+    const buys = planShopping(two, shops, rows, req({ settings, mode: "chosen", chosen: ["x", "y"] })).best as ShopPlan;
+    expect(counts.stores.map((s) => s.id)).toEqual(["x"]);
+    expect(buys.stores.flatMap((s) => s.items.filter((l) => l.substitute)).length).toBe(1);
+    expect([estimatedIn(counts), estimatedIn(buys)]).toEqual([1.5, 1.5]);
+    expect(counts.ranking).toBe(buys.ranking);
   });
   it("counts the estimate only for an item that no store sells, and leaves an item without any price out of the number", () => {
     const r = planShopping(two, shops, [price("butter", "x", 3)], req({ settings, estimate }));

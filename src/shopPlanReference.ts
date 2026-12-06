@@ -15,7 +15,7 @@ export interface ReferenceItem<L> {
 
 export interface ReferenceView<L> {
   items: ReferenceItem<L>[];
-  /** What the reference prices add up to, estimated (never part of the plan's total). */
+  /** What the reference prices add up to, estimated (part of the shown total as an estimate, never of the plan's own `total`). */
   sum: number;
 }
 

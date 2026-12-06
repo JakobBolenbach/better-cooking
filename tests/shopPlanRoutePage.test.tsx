@@ -232,6 +232,9 @@ describe("reference prices on the page", () => {
     expect(q("[data-stand-in]")).toBeNull();
     expect(q(".rz-sp-variante[aria-pressed=true]")?.textContent).toContain("of which estimated €0.99");
     expect(q(".rz-sp-gesamt")?.textContent).not.toContain("estimated");
+    // the intro under the section agrees with the big total: the estimate is in it
+    expect(ref.textContent).toContain("part of the big total");
+    expect(ref.textContent).not.toContain("not in the plan's total");
     // only the item without any price stays under "not in this plan"
     expect(q(".rz-sp-fehlt")?.textContent).toContain("Kaviar");
     expect(q(".rz-sp-fehlt")?.textContent).not.toContain("Zucker");

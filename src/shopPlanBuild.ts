@@ -1,6 +1,6 @@
 // One shopping plan for a set of stores (issue #238, ADR 0012), the part of src/shopPlan.ts that prices a given set.
 // Each item goes to its cheapest store of the set. Items no store of the set sells are missing: they are listed (with the cheapest
-// store and price elsewhere) and add nothing to the total of the page, because the ranking puts fewer missing items first (src/shopPlan.ts).
+// store and price elsewhere) and add nothing to the plan's own `total`, because the ranking puts fewer missing items first (src/shopPlan.ts); the page's shown total adds their stand-ins (src/shopVariants.ts).
 // Ranking = total + a stand-in for every missing item (ADR 0016, choice 6): the cheapest real price any store has for it, else the cheapest substitute price, else its reference price (D9), else
 // nothing (an item without any price is in no number). The stand-in depends on the item only, so every plan is judged on the same items, and an
 // estimate never makes a plan look cheaper than a real price. The ranking is the number the variant buttons show and "spart" is made of.

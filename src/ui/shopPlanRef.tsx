@@ -1,5 +1,5 @@
 // The reference prices of the page "Shopping plan" (#337, ADR 0012 D9): "≈ x,xx € Richtpreis (Aldi Nord)" for the items no chain of the plan prices, each with its estimate; the sum is part of the total ("of which estimated").
-// An estimate, never part of the plan's total; no "Not this product" buttons (it is no buy line). Display only.
+// An estimate, part of the shown total ("davon geschätzt"), never of the plan's own `total`; no "Not this product" buttons (it is no buy line). Display only.
 import { tr } from "../i18n";
 import type { ReferenceView } from "../shopPlanReference";
 import type { LineView } from "../shopPlanView";

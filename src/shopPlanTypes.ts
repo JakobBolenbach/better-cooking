@@ -45,7 +45,7 @@ export interface PlanRequest {
   /** Mode "chosen": the ids of the stores to use. */
   chosen?: string[];
   settings?: Partial<ShopSettings>;
-  /** A reference price (ADR 0012 D9) per item index: the stand-in in the ranking of a missing item no candidate sells at a real price, never in the total of the page or in the coverage. */
+  /** A reference price (ADR 0012 D9) per item index: the stand-in in the ranking of a missing item no candidate sells at a real price, counted in the number of the page (the shown total), never in the plan's own `total` or in the coverage. */
   estimate?: (index: number) => number | undefined;
   /** The place (2 decimals): with it the travel of a set is its tour (src/shopTour.ts); without it the stores' one-way `km` count as before. */
   home?: LatLng;

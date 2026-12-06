@@ -23,7 +23,7 @@ export const routeDe = {
     "Ein Tipp auf einen Laden springt zu seiner Liste. Die Route folgt der Reihenfolge des Plans (Luftlinie).",
   shopRefTitle: "Richtpreise (geschätzt)",
   shopRefIntro:
-    "Für diese Zutaten hat keine Kette im Plan einen Preis. Der Richtpreis ist der normale Preis einer anderen Kette, nur eine Schätzung und nicht in der Summe des Plans.",
+    "Für diese Zutaten hat keine Kette im Plan einen Preis. Der Richtpreis ist der normale Preis einer anderen Kette, nur eine Schätzung, im Gesamt enthalten.",
   shopRefPrice: "≈ {sum}",
   shopRefSource: "Richtpreis ({chain})",
   shopPlanRegularOn: "Normalpreis, Stand {date}",

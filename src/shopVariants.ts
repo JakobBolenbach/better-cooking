@@ -20,7 +20,7 @@ export interface PlanVariant {
   total: number;
   /** The part of `total` that is a real price of a store outside this plan (the cheapest any store has for an item the plan cannot buy), "davon nicht in diesem Plan"; absent when nothing. */
   elsewhere?: number;
-  /** The part of `total` that is an estimate (a reference price, for an item no store has a real price for), "davon geschätzt"; absent when nothing. Never a real price. */
+  /** The part of `total` that is an estimate (a reference price or a substitute product's price, whether the plan buys the item or only counts it), "davon geschätzt"; absent when nothing. Never a real price. */
   estimated?: number;
   /** What it saves against the variant shown before it (positive only; only when both miss the same number of items; the difference of the two numbers). */
   saving?: number;
@@ -40,6 +40,22 @@ export function standIns(p: ShopPlan): { elsewhere: number; estimated: number } 
   return { elsewhere, estimated: Math.max(0, cents(p.ranking - p.total - elsewhere)) };
 }
 
+/** What the plan buys at a substitute product's price (an estimate in the total): the same estimate a variant without that store counts as stand-in, so the two read alike. */
+export function boughtSubstitutes(p: ShopPlan): number {
+  const own = p.stores
+    .flatMap((s) => s.items)
+    .reduce(
+      (t, l) =>
+        t +
+        (l.parts ? l.parts.filter((x) => x.substitute).reduce((u, x) => u + x.price, 0) : l.substitute ? l.price : 0),
+      0,
+    );
+  return cents(own);
+}
+
+/** "davon geschätzt" of a plan: the stand-ins at an estimate plus what it buys at a substitute's price, so an item counts the same whether the plan buys it or leaves it. */
+export const estimatedIn = (p: ShopPlan): number => cents(standIns(p).estimated + boughtSubstitutes(p));
+
 /** The straight km of a plan's route, when every store that is visited is on it (else the distance is not known). */
 function routeKm(p: ShopPlan): number | undefined {
   if (!p.route) return undefined;
@@ -54,7 +70,8 @@ export function variantList(byStoreCount: readonly (ShopPlan | null)[]): PlanVar
   byStoreCount.forEach((p, i) => {
     if (!p || !planBetter(p, top)) return;
     top = p;
-    const { elsewhere, estimated } = standIns(p);
+    const { elsewhere } = standIns(p);
+    const estimated = estimatedIn(p);
     kept.push({
       stores: i + 1,
       plan: p,
