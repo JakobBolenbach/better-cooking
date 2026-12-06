@@ -217,7 +217,7 @@ export class ListNotes extends ListFiles {
   private async vaultRecipes(): Promise<RecipeLike[]> {
     const out: RecipeLike[] = [];
     for (const f of this.app.vault.getMarkdownFiles()) {
-      if (this.isListNote(f.path) || !isRecipeFile(f.path, this.plugin.settings.folder)) continue;
+      if (this.isListNote(f.path) || !isRecipeFile(f.path, this.plugin.resolvedFolder())) continue;
       try {
         out.push(
           parseRecipe(f.path, await this.app.vault.cachedRead(f), f.stat.mtime, this.plugin.noteFormat().fields),

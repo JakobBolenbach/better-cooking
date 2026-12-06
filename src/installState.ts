@@ -1,6 +1,8 @@
 // Is this a new installation? One rule for everything that treats a new installation differently ("what is new", #196;
 // the onboarding, #195). Pure, tests in tests/installState.test.ts.
-import { LEGACY_KEYS } from "./localKeys";
+import type { App } from "obsidian";
+import { LEGACY_KEYS, LOCAL_KEYS } from "./localKeys";
+import { localStore, type LocalStore } from "./localStore";
 
 /**
  * A new installation has no data.json and none of the device-local values that earlier versions write. A device with a
@@ -19,4 +21,11 @@ export function isNewInstall(hasSettings: boolean, read: (key: string) => unknow
     }
   };
   return LEGACY_KEYS.every(empty);
+}
+
+/** The memory of a new install (ADR 0015 point 5): it lasts until the vault has decided the layout once, also over restarts that follow a saved setting. */
+export function newInstallMemory(app: App, newInstall: boolean): LocalStore {
+  const memory = localStore(app, LOCAL_KEYS.newInstallLayout);
+  if (newInstall && !memory.load()) memory.save("1");
+  return memory;
 }

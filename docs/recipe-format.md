@@ -1,6 +1,6 @@
 # Recipe note format
 
-Better Cooking reads every Markdown file directly in the recipe folder (setting "Rezeptordner", default `Recipes/`) except `AGENTS.md` and `README.md`. Images live in the subfolder `Bilder/`; "Fetch again" keeps old versions of a note in `Vorversionen/` (not read as recipes; they carry `vorversion: "[[Recipe]]"` or `previous_version: …` so queries can leave them out). Improvements of processors wait in `Verbesserungen/<job id>.md` until the plugin has merged them (also not read as recipes, [import contract](import-contract.md)). Examples: [tests/fixtures/](../tests/fixtures/).
+Better Cooking reads every Markdown file directly in the recipe folder (setting "Rezeptordner"; empty is automatic: `Better Cooking/Recipes/` in a new vault, `Recipes/` where the vault already has notes of the plugin at the old places) except `AGENTS.md` and `README.md`. Images live in the subfolder `Bilder/`; "Fetch again" keeps old versions of a note in `Vorversionen/` (not read as recipes; they carry `vorversion: "[[Recipe]]"` or `previous_version: …` so queries can leave them out). Improvements of processors wait in `Verbesserungen/<job id>.md` until the plugin has merged them (also not read as recipes, [import contract](import-contract.md)). Examples: [tests/fixtures/](../tests/fixtures/).
 
 ## Frontmatter
 

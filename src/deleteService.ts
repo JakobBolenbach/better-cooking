@@ -92,7 +92,7 @@ export class RecipeDeleter {
   }
 
   private async scan(path: string, withTranslations: boolean): Promise<Scan | string> {
-    const { folder } = this.plugin.settings;
+    const folder = this.plugin.resolvedFolder();
     const file = this.file(path);
     if (!file) return tr("deleteGone");
     if (!isRecipeFile(path, folder) || this.plugin.lists.isListNote(path)) return tr("deleteNotRecipe");

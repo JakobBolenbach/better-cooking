@@ -213,6 +213,19 @@ describe("matches", () => {
   });
 });
 
+describe("an extra word the page leaves out", () => {
+  const water = { title: "Naturell", brand: "SilberQuelle", extra: "Mineralwasser" };
+  it("is read like a word of the title, and without it the item finds nothing", () => {
+    expect(matchProducts("Mineralwasser", [water], 1)).toHaveLength(1);
+    expect(matchProducts("Mineralwasser", [{ title: "Naturell", brand: "SilberQuelle" }], 1)).toHaveLength(0);
+  });
+  it("makes no other item match (a cola, a beer) and leaves the title as it was", () => {
+    expect(matchProducts("Cola", [water], 1)).toHaveLength(0);
+    expect(matchProducts("Bier", [water], 1)).toHaveLength(0);
+    expect(matchProducts("Mineralwasser", [water], 1)[0].product.title).toBe("Naturell");
+  });
+});
+
 describe("marketing words and free adjectives", () => {
   it.each(MATCH_MORE)("%s meets %s", (item, title) => {
     expect(hit(item, title)).toBe(true);

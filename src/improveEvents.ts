@@ -19,7 +19,7 @@ export interface Watched {
 
 export function watchVault(p: BetterCookingPlugin, w: Watched) {
   const { app } = p;
-  const folder = () => p.settings.folder;
+  const folder = () => p.resolvedFolder();
   let ready = false;
   /** `auftrag` and `import` of the notes as last seen. */
   const signatures = new Map<string, string>();

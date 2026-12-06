@@ -36,6 +36,7 @@ function setup() {
       },
     },
     settings: { ...DEFAULTS },
+    resolvedFolder: () => "Recipes",
     noteLang: () => "de" as const,
     noteFormat: () => ({ fields: {} }),
     stores: { path: () => "Läden.md" },
