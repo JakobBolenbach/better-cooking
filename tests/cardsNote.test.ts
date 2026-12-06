@@ -345,6 +345,15 @@ describe("QR cards (#413)", () => {
     expect(first(again.text).number).toBe(raw);
   });
 
+  it("writes a typed content that equals the escaped form of the stored one (the stored %5B, the user types a bracket)", () => {
+    const text = save("", qr("%5B")).text;
+    expect(first(text).number).toBe("%5B");
+    const typed = save(text, { ...first(text), number: "[" }, first(text));
+    expect(first(typed.text).number).toBe("[");
+    const back = save(typed.text, { ...first(typed.text), number: "%5B" }, first(typed.text));
+    expect(first(back.text).number).toBe("%5B");
+  });
+
   it("rewrites the number when the type changes between QR and another type", () => {
     const text = save("", qr("A[[b]]%")).text;
     const to = save(text, { ...first(text), type: "code128" }, first(text)).text;

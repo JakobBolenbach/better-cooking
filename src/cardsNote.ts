@@ -254,11 +254,18 @@ function appendCard(lines: string[], c: Card, lang: NoteLang, title: string): st
 }
 
 /** Rewrites the changed lines of a section; a line whose value the user did not change keeps its own text. */
-function changeCard(lines: string[], s: Sec, was: CardEntry, now: Card, lang: NoteLang): string[] {
+function changeCard(
+  lines: string[],
+  s: Sec,
+  was: CardEntry,
+  now: Card,
+  lang: NoteLang,
+  numberChanged: boolean,
+): string[] {
   const found = ownLines(lines, s);
   const fresh = ownText(now, lang);
   const changed = {
-    number: was.number !== now.number || !sameKind(was.type, now.type),
+    number: numberChanged,
     type: was.type !== now.type,
     photo: was.photo !== now.photo,
   };
@@ -321,5 +328,7 @@ export function applyCardEdit(
   if (!card.name.trim()) return stop("invalid");
   if (renamed && secs.some((s) => s !== sec && sameName(s.name, card.name))) return stop("exists");
   if (!edit.before) return done(appendCard(lines, card, lang, title));
-  return done(changeCard(lines, sec!, edit.before, card, lang));
+  // decided on what the dialog gave, not on the cleaned (escaped) text: the stored "%5B" and a typed "[" both clean to "%5B"
+  const numberChanged = edit.card.number !== edit.before.number || !sameKind(edit.card.type, edit.before.type);
+  return done(changeCard(lines, sec!, edit.before, card, lang, numberChanged));
 }

@@ -281,6 +281,33 @@ describe("reading a QR code from a picture (#413)", () => {
     expect(dialog().querySelector('[role="alert"]')!.textContent).toContain("could not be read");
   });
 
+  it("says so when the code is not UTF-8 text, in its own words", async () => {
+    await mount(withReader({ ok: false, reason: "encoding" }));
+    await tap(g.button("Add card"));
+    await pick(file);
+    expect(dialog().querySelector('[role="alert"]')!.textContent).toContain("not stored as UTF-8");
+  });
+
+  it("warns and blocks the save when a long QR content meets a type that keeps less, nothing is cut silently", async () => {
+    const long = "L".repeat(100);
+    const a = api("# Cards\n\n## Qr\n- Number: " + long + "\n- Type: QR\n");
+    await mount(a);
+    await tap(edit("Qr"));
+    const select = dialog().querySelector("select")!;
+    await act(() => {
+      select.value = "code128";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(dialog().textContent).toContain("keeps at most 64 characters");
+    expect(g.button("Save").hasAttribute("disabled")).toBe(true);
+    await act(() => {
+      select.value = "qr";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(dialog().textContent).not.toContain("keeps at most");
+    expect(g.button("Save").hasAttribute("disabled")).toBe(false);
+  });
+
   it("shows a QR card full screen as a code on white, and a text too long for a code with the reason", async () => {
     await mount(
       api(

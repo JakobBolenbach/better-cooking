@@ -1,6 +1,6 @@
 // German interface strings of the loyalty cards (#238, ADR 0012); added to src/strings/de.ts by src/i18n.ts.
 export const cardsDe = {
-  pageCards: "Karten",
+  pageCards: "Kundenkarten",
   cardsLink: "Kundenkarten",
   cardsLinkLabel: "Kundenkarten öffnen",
   cardsIntro:
@@ -56,6 +56,8 @@ export const cardsDe = {
   cardBadCheck: "Die Prüfziffer stimmt nicht.",
   cardBadCharset: "Code 128 erlaubt nur Zeichen ohne Umlaute und Sonderzeichen.",
   cardTypeQr: "QR-Code",
+  cardNumberLong:
+    "Dieser Typ nimmt höchstens {max} Zeichen auf, der Inhalt ist länger. Kürze ihn oder wähle einen anderen Typ, es wird nichts abgeschnitten.",
   cardBadQrLong: "Der Text ist zu lang für einen QR-Code.",
   cardReadQr: "QR-Code aus Bild lesen",
   cardReadQrBusy: "Das Bild wird gelesen …",
@@ -64,6 +66,8 @@ export const cardsDe = {
   cardReadQrFailed: "Das Bild konnte nicht gelesen werden. Du kannst den Inhalt auch eintippen.",
   cardReadQrLong:
     "Der Code enthält mehr als 2000 Zeichen, mehr als eine Karte aufnimmt. Du kannst den Inhalt stattdessen eintippen.",
+  cardReadQrEncoding:
+    "Dieser Code ist nicht als UTF-8-Text gespeichert (zum Beispiel Latin-1 oder Kanji) und lässt sich nicht genau übernehmen. Tippe den Inhalt ein oder nimm das Foto der Karte.",
   cardReadQrNote:
     "Das Bild wird nur auf diesem Gerät gelesen und nicht gespeichert, nur der Text des Codes landet in der Karte.",
   cardNumberHintQr: "Der Inhalt des QR-Codes als Text",

@@ -146,6 +146,12 @@ export function CardFields(p: { form: CardForm; api: CardsApi; onEnter: (e: Keyb
           {tr(card.type === "qr" ? "cardNumberHintQr" : "cardNumberHint")}
         </span>
       </label>
+      {form.tooLong > 0 && (
+        <p class="rz-hinweis rz-hinweis-warn" role="alert">
+          <Icon n="warnung" large={16} />
+          {tr("cardNumberLong", { max: String(form.tooLong) })}
+        </p>
+      )}
       <ReadQrField form={form} />
       {form.problem && card.number.trim() && (
         <p class="rz-hinweis rz-hinweis-warn">

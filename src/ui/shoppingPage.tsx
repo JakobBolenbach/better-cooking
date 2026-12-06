@@ -72,7 +72,7 @@ export function ShoppingPage(p: {
         </button>
         {p.onCards && (
           <button type="button" class="rz-knopf rz-knopf-klein" aria-label={tr("cardsLinkLabel")} onClick={p.onCards}>
-            <Icon n="etikett" large={15} /> {tr("cardsLink")}
+            <Icon n="karte" large={15} /> {tr("cardsLink")}
           </button>
         )}
       </div>

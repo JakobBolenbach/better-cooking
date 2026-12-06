@@ -2,16 +2,28 @@
 // that is saved only when the card is. If the card changed in the note meanwhile, only the card the dialog compares with is
 // loaded again (`mergeAfterConflict`): what the user typed stays, what they did not touch follows the note. A photo saved for a
 // dialog that is then closed without saving is removed again (only a file this session made), never while a save is running.
-import { useEffect, useRef, useState } from "preact/hooks";
-import type { Card, CardEntry, CardResult } from "../cardsNote";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { maxNumber, type Card, type CardEntry, type CardResult } from "../cardsNote";
 import { numberProblem } from "../cardShow";
 import { tr } from "../i18n";
 import { readQrFromFile } from "../qrPixels";
 import { sectionId } from "../noteSections";
 import type { CardDialog, CardsApi } from "./cardsUi";
 
+/** The message for a picture that gave no code. */
+const READ_PROBLEM = {
+  none: "cardReadQrNone",
+  failed: "cardReadQrFailed",
+  long: "cardReadQrLong",
+  encoding: "cardReadQrEncoding",
+} as const;
+
 const EMPTY: Card = { name: "", number: "", type: "ean13", photo: "" };
 const FIELDS = ["name", "number", "type", "photo"] as const;
+
+/** The limit of the type when the number is longer than it (the type was changed after a long QR content was entered); 0: it fits. Nothing is cut silently. */
+export const numberTooLong = (type: Card["type"], number: string): number =>
+  number.trim().length > maxNumber(type) ? maxNumber(type) : 0;
 
 /** After a conflict: a field the user changed keeps their text, one they did not change takes the value the note has now. */
 export function mergeAfterConflict(card: Card, was: Card, now: Card): Card {
@@ -118,9 +130,7 @@ function useReadQr(f: Fields, api: CardsApi) {
         f.setInfo(tr("cardReadQrDone"));
       } else {
         f.setInfo(undefined);
-        f.setMessage(
-          tr(r.reason === "none" ? "cardReadQrNone" : r.reason === "long" ? "cardReadQrLong" : "cardReadQrFailed"),
-        );
+        f.setMessage(tr(READ_PROBLEM[r.reason]));
       }
     } finally {
       setReading(false);
@@ -186,6 +196,9 @@ export function useCardForm(p: FormProps) {
     run(() => (f.before ? p.api.onEdit({ kind: "remove", before: f.before }) : Promise.resolve(undefined)));
   const { pick, removePhoto } = usePick(f, photo);
   const qr = useReadQr(f, p.api);
+  // building a QR code only to test the text is slow for a long text; it is done when the type or the number changes, not on every key
+  const problem = useMemo(() => numberProblem(f.card.type, f.card.number), [f.card.type, f.card.number]);
+  const tooLong = numberTooLong(f.card.type, f.card.number);
   return {
     ...f,
     busy,
@@ -193,8 +206,9 @@ export function useCardForm(p: FormProps) {
     setAsking,
     gone,
     nameHint,
-    problem: numberProblem(f.card.type, f.card.number),
-    blocked: busy || gone || !!nameHint || qr.reading,
+    problem,
+    tooLong,
+    blocked: busy || gone || !!nameHint || qr.reading || tooLong > 0,
     reading: qr.reading,
     readQr: qr.read,
     save,

@@ -91,3 +91,34 @@ describe("cleanQrText", () => {
     });
   });
 });
+
+describe("a code that is not UTF-8", () => {
+  const latin1 = { type: "byte", bytes: [0x4d, 0xfc, 0x6c, 0x6c, 0x65, 0x72], text: "" };
+  const reading = (data: string, chunks: unknown[]) =>
+    readQr({ pixels: () => qrPixels("x") }, { jsqr: async () => () => ({ data, chunks }) as never });
+
+  it("tells the user instead of reading a Latin-1 segment as empty or dropping a part of the text", async () => {
+    expect(await reading("", [latin1])).toEqual({ ok: false, reason: "encoding" });
+    expect(await reading("AB", [{ type: "alphanumeric", text: "AB" }, latin1])).toEqual({
+      ok: false,
+      reason: "encoding",
+    });
+  });
+
+  it("refuses a Kanji segment (its Shift JIS bytes would come out as UTF-8 at the till)", async () => {
+    expect(await reading("\u65e5", [{ type: "kanji", bytes: [0x93, 0xfa], text: "\u65e5" }])).toEqual({
+      ok: false,
+      reason: "encoding",
+    });
+  });
+
+  it("reads a UTF-8 segment, also with non-ASCII characters", async () => {
+    const utf8 = { type: "byte", bytes: [0x4d, 0xc3, 0xbc], text: "M\u00fc" };
+    expect(await reading("M\u00fc", [utf8])).toEqual({ ok: true, text: "M\u00fc" });
+  });
+
+  it("a browser detector text is taken as the browser gives it", async () => {
+    const d = detector(["qr_code"], [{ rawValue: "M\u00fcller" }]);
+    expect(await readQr(source(), { detector: d.cls, jsqr })).toEqual({ ok: true, text: "M\u00fcller" });
+  });
+});

@@ -96,7 +96,7 @@ export function PageNav(p: { page: Page; onPage: (page: Page) => void; shoppingO
               aria-current={p.page === "cards" ? "page" : undefined}
               onClick={() => p.onPage("cards")}
             >
-              <Icon n="etikett" />
+              <Icon n="karte" />
               <span class="rz-nav-name">{tr("cardsLink")}</span>
             </button>
           </li>

@@ -41,7 +41,23 @@ export type JsQr = (
   width: number,
   height: number,
   options: { inversionAttempts: "dontInvert" },
-) => { data: string } | null;
+) => { data: string; chunks?: Chunk[] } | null;
+
+/** The parts of a jsQR result this reader looks at: a segment as the library decoded it. */
+export interface Chunk {
+  type: string;
+  bytes?: number[];
+  text?: string;
+}
+
+/**
+ * jsQR turns a byte segment into text with `decodeURIComponent` and drops it silently (an empty text) when the bytes are not
+ * UTF-8 (Latin-1 from a common generator default); a Kanji segment is Shift JIS. Neither can be shown at the till as the same
+ * bytes, since the app encodes UTF-8. So such a code is refused with its own message, never read as a changed text.
+ */
+export function notUtf8(chunks: Chunk[] | undefined): boolean {
+  return (chunks ?? []).some((c) => c.type === "kanji" || (c.type === "byte" && !!c.bytes?.length && !c.text));
+}
 
 /** The runs of jsQR in order: the usual dark-on-light first (full size, then half), light-on-dark last. A run is synchronous, so the page gets a breath between them. */
 const PASSES = [
@@ -70,7 +86,7 @@ export interface Readers {
   pause?: () => Promise<void>;
 }
 
-export type QrRead = { ok: true; text: string } | { ok: false; reason: "none" | "failed" | "long" };
+export type QrRead = { ok: true; text: string } | { ok: false; reason: "none" | "failed" | "long" | "encoding" };
 
 /** The text of a code as read, only without spaces at its ends (the card dialog trims a number the same way). */
 export const cleanQrText = (raw: string): string => raw.trim();
@@ -88,7 +104,7 @@ async function withDetector(cls: DetectorClass, image: unknown): Promise<string 
   return found.map((f) => f.rawValue ?? "").find((v) => v) ?? null;
 }
 
-/** The text of the first QR code in the picture, or why there is none ("none": no code found; "failed": a reader broke). */
+/** The text of the first QR code in the picture, or why there is none ("none": no code found; "failed": a reader broke; "long", "encoding": a code that cannot be kept exactly). */
 export async function readQr(source: Source, readers: Readers): Promise<QrRead> {
   let broke = false;
   if (readers.detector && source.image) {
@@ -109,6 +125,7 @@ export async function readQr(source: Source, readers: Readers): Promise<QrRead> 
       const px = pass.invert ? inverted(base) : base;
       if (n) await readers.pause?.();
       const hit = jsQR(px.data, px.width, px.height, { inversionAttempts: "dontInvert" });
+      if (hit && notUtf8(hit.chunks)) return { ok: false, reason: "encoding" };
       if (hit?.data) return found(hit.data);
     }
     return broke ? { ok: false, reason: "failed" } : { ok: false, reason: "none" };

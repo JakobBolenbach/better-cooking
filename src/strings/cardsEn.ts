@@ -2,7 +2,7 @@
 import type { cardsDe } from "./cardsDe";
 
 export const cardsEn: Record<keyof typeof cardsDe, string> = {
-  pageCards: "Cards",
+  pageCards: "Loyalty cards",
   cardsLink: "Loyalty cards",
   cardsLinkLabel: "Open loyalty cards",
   cardsIntro:
@@ -58,6 +58,8 @@ export const cardsEn: Record<keyof typeof cardsDe, string> = {
   cardBadCheck: "The check digit does not match.",
   cardBadCharset: "Code 128 takes plain characters only, no umlauts or special characters.",
   cardTypeQr: "QR code",
+  cardNumberLong:
+    "This type keeps at most {max} characters, the content is longer. Shorten it or choose another type, nothing is cut.",
   cardBadQrLong: "The text is too long for a QR code.",
   cardReadQr: "Read QR code from picture",
   cardReadQrBusy: "Reading the picture …",
@@ -65,6 +67,8 @@ export const cardsEn: Record<keyof typeof cardsDe, string> = {
   cardReadQrNone: "No QR code was found in this picture. You can also type the content.",
   cardReadQrFailed: "The picture could not be read. You can also type the content.",
   cardReadQrLong: "The code holds more than 2000 characters, more than a card keeps. You can type the content instead.",
+  cardReadQrEncoding:
+    "This code is not stored as UTF-8 text (for example Latin-1 or Kanji), so it cannot be copied exactly. Type the content or use the card's photo.",
   cardReadQrNote:
     "The picture is read on this device only and is not saved, only the text of the code goes into the card.",
   cardNumberHintQr: "The content of the QR code as text",

@@ -1,6 +1,8 @@
 // The browser side of reading a QR code from a picture (issue #413, ADR 0017): the picked file becomes a bitmap for `BarcodeDetector`
-// and pixels (RGBA, decoded at once at 1600 px on the long side, never in full size) for jsQR. Nothing leaves the device and nothing is stored: the bitmap is
-// closed afterwards. Needs a browser (canvas, createImageBitmap), so it has no unit test; src/qrRead.ts holds the logic and is tested.
+// and pixels (RGBA, at most 1600 px on the long side) for jsQR. Memory is kept down as far as the platform lets us: a large picture is
+// decoded with a resize request, so a browser that honours it never holds the full-size bitmap. The request is not a guarantee (an
+// engine may decode in full size first and scale afterwards, or ignore it); this is not measured on a phone, see the pull request.
+// Nothing leaves the device and nothing is stored: the bitmap is closed afterwards. Needs a browser (canvas, createImageBitmap), so it has no unit test; src/qrRead.ts holds the logic and is tested.
 // The real path is checked in the preview (dev/e2e) with a generated code.
 import { readQr, type DetectorClass, type Pixels, type QrRead, type Source } from "./qrRead";
 
@@ -18,7 +20,8 @@ interface Surface {
 
 function surface(w: number, h: number): Surface {
   if (typeof OffscreenCanvas !== "undefined") return new OffscreenCanvas(w, h);
-  const c = activeDocument.createEl("canvas");
+  // detached: `createEl` on a document would append the element to it, which a document refuses
+  const c = activeDocument.createElement("canvas");
   c.width = w;
   c.height = h;
   return c;
@@ -39,7 +42,7 @@ function pixelsOf(bitmap: ImageBitmap, scale: number): Pixels | null {
 function sizeOf(file: Blob): Promise<{ width: number; height: number } | undefined> {
   return new Promise((done) => {
     const url = URL.createObjectURL(file);
-    const img = activeDocument.createEl("img");
+    const img = new Image();
     const end = (r?: { width: number; height: number }) => {
       img.onload = img.onerror = null;
       URL.revokeObjectURL(url);
@@ -51,7 +54,11 @@ function sizeOf(file: Blob): Promise<{ width: number; height: number } | undefin
   });
 }
 
-/** The bitmap of the file, decoded at most MAX_SIDE on the long side at once: a photo of 48 MP is never held in full (it would be 200 MB on a phone). */
+/**
+ * The bitmap of the file. A picture larger than MAX_SIDE is decoded with a resize request to MAX_SIDE on the long side, which keeps a
+ * photo of 48 MP (about 190 MB in full size) small where the browser honours it; where it does not, the peak is the full size and
+ * `pixelsOf` still scales down what jsQR gets.
+ */
 async function bitmapOf(file: Blob): Promise<ImageBitmap> {
   const size = await sizeOf(file);
   if (!size || Math.max(size.width, size.height) <= MAX_SIDE) return createImageBitmap(file);
