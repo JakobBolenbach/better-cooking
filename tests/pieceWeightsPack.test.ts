@@ -20,29 +20,41 @@ const pieces = (name: string, product: string, n: number) => {
 };
 
 describe("a titled weight against a need in pieces, decided from both sides", () => {
-  it("reads three light pieces against a title of 1.8 times the piece weight as the pack, not as three pieces", () => {
-    // The table is rounded up, so a tray of light pieces is below N times the table weight: Fenchel 300 g, Zucchini 250 g, Spitzpaprika 120 g.
+  it("reads a title of 1.5 times the piece weight or more as a pack, whatever the count (Fenchel 300 g, Zucchini 250 g, Spitzpaprika 120 g)", () => {
+    // The table is rounded up, so a tray of light pieces is below N times the table weight.
     expect(pieces("Fenchel", "Fenchel 550 g", 3)).toBe(2);
     expect(pieces("Zucchini", "Zucchini 450 g", 3)).toBe(2);
+    expect(pieces("Zucchini", "Zucchini 450 g", 4)).toBe(3);
     expect(pieces("Spitzpaprika", "Spitzpaprika rot 220 g", 3)).toBe(2);
+    expect(pieces("Spitzpaprika", "Spitzpaprika rot 200 g", 4)).toBe(3);
+    expect(pieces("Paprika rot", "Paprika rot 300 g", 6)).toBe(4);
   });
-  it("needs a larger multiple of the piece weight the more pieces the need names (the middle of one piece and the count)", () => {
-    // 3 pieces: from about 1.7 times the piece weight on a title is the pack, below it the piece.
-    expect(pieces("Zucchini", "Zucchini 400 g", 3)).toBe(3);
-    // 2 pieces: below 1.4 times it is the piece; from 2 times one pack covers both.
-    expect(pieces("Zucchini", "Zucchini 300 g", 2)).toBe(2);
-    expect(pieces("Zucchini", "Zucchini 500 g", 2)).toBe(1);
-    // 4 pieces: from 2 times.
-    expect(pieces("Zucchini", "Zucchini 450 g", 4)).toBe(4);
-    expect(pieces("Zucchini", "Zucchini 500 g", 4)).toBe(2);
-    // 1 piece: a title never makes it a pack below twice the piece weight; either way the price is the same.
+  it("reads a title below 1.5 times the piece weight as one piece, whatever the count", () => {
+    for (const n of [1, 2, 3, 4, 6]) expect(pieces("Zucchini", "Zucchini 350 g", n)).toBe(n);
     expect(pieces("Gurke", "Salatgurke 600 g", 1)).toBe(1);
   });
+  it("never lets the price fall as the count grows, for one row", () => {
+    const titles: [string, string][] = [
+      ["Zucchini", "Zucchini 450 g"],
+      ["Zucchini", "Zucchini 350 g"],
+      ["Spitzpaprika", "Spitzpaprika rot 200 g"],
+      ["Paprika rot", "Paprika rot 300 g"],
+      ["Zwiebeln", "Zwiebeln Beutel 150 g"],
+    ];
+    for (const [name, title] of titles) {
+      let last = 0;
+      for (let n = 1; n <= 12; n++) {
+        const price = pieces(name, title, n) ?? 0;
+        expect(price, `${title} x ${n}`).toBeGreaterThanOrEqual(last);
+        last = price;
+      }
+    }
+  });
   it("reads a word for a pack in the title as the pack, whatever the weight", () => {
-    expect(pieces("Zucchini", "Zucchini 400 g Schale", 3)).toBe(2);
-    expect(pieces("Zucchini", "Zucchini 400 g", 3)).toBe(3);
-    expect(pieces("Zwiebeln", "Zwiebeln Beutel 150 g", 4)).toBe(3);
-    expect(pieces("Zwiebeln", "Zwiebeln 150 g", 4)).toBe(4);
+    expect(pieces("Zucchini", "Zucchini 370 g Schale", 4)).toBe(3);
+    expect(pieces("Zucchini", "Zucchini 370 g", 4)).toBe(4);
+    expect(pieces("Zwiebeln", "Zwiebeln Beutel 140 g", 4)).toBe(3);
+    expect(pieces("Zwiebeln", "Zwiebeln 140 g", 4)).toBe(4);
   });
   it("keeps the row per piece for a pack word without a piece weight of the item", () => {
     expect(pieces("quark", "Quark Becher 500 g", 2)).toBe(2);

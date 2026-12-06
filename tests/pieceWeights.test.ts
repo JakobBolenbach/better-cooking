@@ -352,18 +352,18 @@ describe("a weight on the list against a market that sells by the piece (#410)",
     // A kilo title near one piece is still the piece.
     expect(one("Blumenkohl", "Blumenkohl 1 kg", 1)).toMatchObject({ price: 2.5 });
   });
-  it("keeps a heavier single piece as the piece below the middle of one and three pieces: 3 Zucchini against a 400 g title (1.6 times) are three", () => {
+  it("keeps a heavy single piece as the piece below 1.5 times the table weight: 3 Zucchini against a 350 g title (1.4 times) are three", () => {
     const one = (name: string, product: string, n: number) => {
       const item = { key: ingredientKey(name), amount: n };
       return priceNeed(row({ item: item.key, price: 0.69, amount: "je Stück", product }), item, true);
     };
-    expect(one("Zucchini", "Zucchini ca. 400 g", 3)).toMatchObject({ price: 2.07 });
-    expect(one("Süßkartoffel", "Süßkartoffel ca. 400 g", 3)).toMatchObject({ price: 2.07 });
-    expect(one("Aubergine", "Aubergine ca. 450 g", 3)).toMatchObject({ price: 2.07 });
-    expect(one("Brokkoli", "Brokkoli ca. 700 g", 3)).toMatchObject({ price: 2.07 });
+    expect(one("Zucchini", "Zucchini ca. 350 g", 3)).toMatchObject({ price: 2.07 });
+    expect(one("Süßkartoffel", "Süßkartoffel ca. 350 g", 3)).toMatchObject({ price: 2.07 });
+    expect(one("Aubergine", "Aubergine ca. 440 g", 3)).toMatchObject({ price: 2.07 });
+    expect(one("Brokkoli", "Brokkoli ca. 670 g", 3)).toMatchObject({ price: 2.07 });
     // The wording does not matter, only the ratio: a tray of two (2.4 times) for 2 Zucchini is one tray, not two.
     expect(one("Zucchini", "Zucchini ca. 600 g", 2)).toMatchObject({ price: 0.69 });
-    // Twice the piece weight is a pack.
+    // From 1.5 times the piece weight a title is a pack: 750 g need, 500 g packs.
     expect(one("Zucchini", "Zucchini 500 g", 3)).toMatchObject({ price: 0.69 * 2 });
   });
   it("reads a volume title as a pack for a need in millilitres, and keeps a piece need per piece", () => {

@@ -54,19 +54,17 @@ const APPROXIMATE = new WeakSet<PriceRow>();
 const ABOUT = /(?:^|[^\p{L}])(?:ca\.?|circa|etwa|ungefähr)(?![\p{L}])|~/iu;
 
 /**
- * Is a titled weight (`grams`) the pack of `count` pieces of `each` grams, or the weight of one piece? Both readings are measured on the
- * same scale: the weight is `grams / each` pieces, one piece or `count` pieces, so it is the pack when that number is nearer to `count`
- * than to 1, that is from the geometric mean of the two on (`sqrt(count)`: two pieces from 1.4 times the piece weight, three from 1.7,
- * four from 2). A single piece never reads as a pack below twice its weight (the price is the same either way). The table is rounded up,
- * so a tray of light pieces ("Spitzpaprika rot 200 g" for 2) and a heavy single piece ("Zucchini ca. 400 g" for 3) both stay on the
- * right side of their count. A word for a pack in the title ("Schale", "Netz", "Beutel", "2 x 500 g") settles it at once.
+ * Can a titled weight (`grams`) be one piece of `each` grams, or is it a pack? It is decided from the title and the piece weight alone,
+ * never from the count, so one row reads the same for every need and the price never falls as the count grows. The table is rounded up,
+ * so a single piece seldom weighs more than 1.5 times its table weight: from there on the title is a pack (of two or more), below it one
+ * piece. For one or two pieces the price is the same either way. A word for a pack in the title ("Schale", "Netz", "Beutel", "2 x 500 g")
+ * settles it at once.
  */
-function isPack(grams: number, each: number, count: number, title: string): boolean {
-  if (namesPack(title)) return true;
-  return grams / each >= (count < PACK_RATIO ? PACK_RATIO : Math.sqrt(count));
+function isPack(grams: number, each: number, title: string): boolean {
+  return namesPack(title) || grams / each >= PACK_RATIO;
 }
-/** A single piece is a pack from this many piece weights on (with one piece there is no count to measure it against). */
-const PACK_RATIO = 2;
+/** A titled weight is a pack from this many piece weights on (the piece table is rounded up, a single piece lies seldom above it). */
+const PACK_RATIO = 1.5;
 
 function readTitledPack(row: PriceRow, item: PriceWish, text: string, measured: boolean): PriceRow {
   if (!parseAmount(text)?.perPiece) return row;
@@ -78,7 +76,7 @@ function readTitledPack(row: PriceRow, item: PriceWish, text: string, measured: 
   const fits =
     !titled.unit ||
     measured ||
-    (base === "g" && each !== undefined && isPack(titled.size * factor, each, item.amount ?? 1, row.product ?? ""));
+    (base === "g" && each !== undefined && isPack(titled.size * factor, each, row.product ?? ""));
   if (!fits) return row;
   const out = { ...row, amount: read.amount };
   if (measured && ABOUT.test(row.product ?? "")) APPROXIMATE.add(out);
