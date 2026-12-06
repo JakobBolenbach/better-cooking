@@ -355,6 +355,7 @@ describe("fetchAldiRegular, pages that do not fit or cannot be read", () => {
     const { get } = fakeGet({ [SITEMAP_PATH]: SITE, [page]: productPage({ id: "21", name: "Butter", price: 0 }) });
     const out = await fetchAldiRegular([item("Schokolade", { pages: [page] })], get, TODAY);
     expect(out.gone ?? []).not.toContain(page);
+    expect(out.misses).toEqual([]);
   });
 
   it("sets no miss for an item whose only sitemap hit has product data but no usable price, while nothing was parsed", async () => {

@@ -228,11 +228,12 @@ describe("reference prices on the page", () => {
     expect(ref.textContent).toContain("1 kg sugar".replace("sugar", "Zucker"));
     expect(ref.textContent).toContain("reference price (Aldi Nord)");
     expect(ref.querySelector(".rz-sp-preis")?.textContent).toBe("≈ €0.99");
-    // the estimate is named once as a sum, on the pressed variant button whose number is the total; not again in the section or under the total
+    // one total: the estimate is in it and named under it ("of which estimated"), the button of the variant names its own; the section does not sum it a second time
     expect(ref.textContent).not.toContain("Reference prices about");
-    expect(q("[data-stand-in]")).toBeNull();
+    expect(q("[data-stand-in]")?.textContent).toBe("of which estimated €0.99");
+    expect(q(".rz-sp-gesamt")?.textContent).toContain("of which estimated €0.99");
     expect(q(".rz-sp-variante[aria-pressed=true]")?.textContent).toContain("of which estimated €0.99");
-    expect(q(".rz-sp-gesamt")?.textContent).not.toContain("estimated");
+    expect(ref.textContent).not.toContain("of which estimated");
     // the intro under the section agrees with the big total: the estimate is in it
     expect(ref.textContent).toContain("part of the big total");
     expect(ref.textContent).not.toContain("not in the plan's total");
