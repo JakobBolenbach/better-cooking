@@ -8,7 +8,7 @@ import { formatQuantity, ingredientName, readNumber, roundBase, splitQuantity } 
 import { baseUnit as base, unitFor } from "./units";
 import { isEquipment } from "./cooking";
 import { indentOf } from "./hanging";
-import { onlyWater, WATER_PRODUCT } from "./buyName";
+import { isWaterProductNote, onlyWater } from "./buyName";
 import { stickName } from "./stickForms";
 import { isWater } from "./water";
 import { isEquipmentName } from "./equipmentLine";
@@ -60,9 +60,10 @@ export function itemsFromRecipe(
       if (skip.includes(`${gi}-${zi}`)) return;
       const item = itemFromLine(line, title, factor);
       // Water comes from the tap and a mould or a mortar is kitchen equipment: never on the list. The raw name is asked too: the list
-      // name has lost the temperature words ("fresh or cold water" → "fresh or water"), which would no longer read as water. A line that names a water product (sparkling, mineral, still) is not asked: ingredientName has dropped its note.
+      // name has lost the temperature words ("fresh or cold water" → "fresh or water"), which would no longer read as water. A line whose
+      // note names a water product (sparkling, mineral, still) is not asked: ingredientName has dropped that note.
       const water =
-        isWater(item.name) || onlyWater(item.name) || (!WATER_PRODUCT.test(line) && onlyWater(ingredientName(line)));
+        isWater(item.name) || onlyWater(item.name) || (!isWaterProductNote(line) && onlyWater(ingredientName(line)));
       if (!water && !isEquipmentName(item.name)) out.push(item);
     });
   });
