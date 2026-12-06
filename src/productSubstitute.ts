@@ -9,6 +9,7 @@
 //   like an alias (a bare "Fond" is no entry: its kind is not known). A variant word (light, lactose-free, a red onion for an onion) is a product the
 //   matcher already meets with a lower score; a title with it is a substitute for a name that did not ask for it, and is dropped as
 //   soon as a product without it exists.
+// - A "light" name ("Light Feta") with no light product is priced by the full-fat product, marked like a substitute (`withoutLight`).
 // - No request of its own: substitutes are matched in what the catalogs hold. Pure, tested in tests/productSubstitute.test.ts.
 
 import { replaceWith, tableEntries } from "./productAlias";
@@ -46,6 +47,7 @@ export function substituteItems(wanted: PreparedItem): PreparedItem[] {
 }
 
 const LIGHT = /^(light|(?:laktose|lactose)frei\p{L}*)$/u;
+const LIGHT_WORD = /^light$/;
 const RED = /^rot(?:e|er|es|en|em)?$/;
 
 /**
@@ -57,6 +59,16 @@ export function isVariant(wanted: PreparedItem, p: PreparedProduct): boolean {
     if (LIGHT.test(w.raw)) return !wanted.words.includes(w.key) && !wanted.words.includes(canon(w.raw));
     return RED.test(w.raw) && wanted.words.includes("zwiebel") && !wanted.words.includes("rot");
   });
+}
+
+/**
+ * The item without its "light" word, or undefined when it names none or nothing else ("Light Feta" gives "Feta"; a lone "light" gives
+ * nothing, it would match anything). "light" is a bonus word that way (issue #363): a full-fat product may price the line, as an estimate.
+ */
+export function withoutLight(wanted: PreparedItem): PreparedItem | undefined {
+  const words = wanted.words.filter((w) => !LIGHT_WORD.test(w));
+  if (words.length === wanted.words.length || !words.length) return undefined;
+  return { ...wanted, words, kinds: new Set(wanted.kinds), variants: undefined };
 }
 
 /** What the names of an item found at one store: the matches, the item they were matched for and whether they are substitutes. */
@@ -95,5 +107,10 @@ export function matchSubstituting<T extends MatchProduct>(
       const auto = matchPrepared(wanted, ready, limit, need);
       if (auto.some((m) => usable(m.product))) return { wanted, auto, substitute: true };
     }
+  for (const name of names) {
+    const wanted = withoutLight(name);
+    const auto = wanted && matchPrepared(wanted, ready, limit, need);
+    if (wanted && auto?.some((m) => usable(m.product))) return { wanted, auto, substitute: true };
+  }
   return unusable ?? variant ?? { wanted: names[0], auto: [], substitute: false };
 }

@@ -96,3 +96,34 @@ describe("variants", () => {
     expect(find("Paprika", ["Rote Paprika 500 g"]).substitute).toBe(false);
   });
 });
+
+describe("a light name (issue #363)", () => {
+  it("a full-fat product prices the line, marked as an estimate", () => {
+    expect(find("Light Feta", ["Feta 200 g"])).toEqual({ titles: ["Feta 200 g"], substitute: true });
+    expect(find("Feta light", ["Feta 200 g"]).substitute).toBe(true);
+    expect(find("Joghurt light", ["Joghurt mild 500 g"]).substitute).toBe(true);
+  });
+  it("a light product wins over the full-fat one and is a real match", () => {
+    const r = find("Light Feta", ["Feta 200 g", "Feta light 200 g"]);
+    expect(r).toEqual({ titles: ["Feta light 200 g"], substitute: false });
+  });
+  it("a light product of an alternative name wins over the full-fat product of the main name", () => {
+    expect(find("Light Feta", ["Feta 200 g", "Hirtenkäse light 200 g"], ["Light Hirtenkäse"]).substitute).toBe(false);
+  });
+  it("a different product with the other words missing is no match", () => {
+    expect(find("Light Feta", ["Joghurt 500 g"]).titles).toEqual([]);
+    expect(find("Light Cola", ["Feta 200 g"]).titles).toEqual([]);
+  });
+  it("a lone light word keeps the line unmatched", () => {
+    expect(find("light", ["Feta 200 g"]).titles).toEqual([]);
+  });
+  it("a line that does not say light is not touched", () => {
+    expect(find("Feta", ["Feta 200 g"]).substitute).toBe(false);
+  });
+  it("a product with another variant word stays a substitute of the plain name only", () => {
+    expect(find("Light Feta", ["Feta laktosefrei 200 g"])).toEqual({
+      titles: ["Feta laktosefrei 200 g"],
+      substitute: true,
+    });
+  });
+});

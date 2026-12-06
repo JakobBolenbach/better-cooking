@@ -3,7 +3,7 @@
 // plan" to 2), varianten=ohneweg has no place (no km), so the buttons carry the saving only, varianten=luecke is 3 with some prices left out, so a variant
 // cannot buy every item and its button says "davon nicht in diesem Plan" (the item counted at its real price in another store), varianten=ersatz is 3 with the onions priced
 // only by a substitute product of a fourth store (Globus, the item names are German): a variant without it counts the onions at that estimate and the page
-// names it under "Nicht in diesem Plan".
+// names it under "Nicht in diesem Plan"; varianten=light is the same with the line "Light Feta" priced by a full-fat Feta (#363).
 import type { NoteLang } from "../src/noteFormat";
 import { formatCatalog } from "../src/priceCatalogWrite";
 
@@ -42,10 +42,10 @@ const PRICES: [string, number[], string][] = [
 const LEFT_OUT = new Set(["Penny:1", "Penny:5", "Aldi Süd:0", "Kaufland:3"]);
 const PACKS = ["1 l", "250 g", "1 kg", "1", "1 kg", "1 kg"];
 
-/** The note of Globus for varianten=ersatz: one regular row, a red onion, which prices "Zwiebeln" as a substitute (no real price of it anywhere). */
-function globusNote(today: string): string {
+/** The note of Globus for varianten=ersatz: one regular row, a red onion (varianten=light: a full-fat Feta for the line "Light Feta"), which prices "Zwiebeln" as a substitute (no real price of it anywhere). */
+function globusNote(today: string, product: string): string {
   const row = {
-    product: "Zwiebeln Rot",
+    product,
     brand: "",
     price: 1.49,
     amount: "1 kg",
@@ -65,9 +65,11 @@ export function variantsPreview(
   today: string,
   kind: string | null,
 ): { shopping: string; stores: string; catalogs: Record<string, string> } | null {
-  if (!["3", "2", "ohneweg", "luecke", "ersatz"].includes(kind ?? "")) return null;
-  const ersatz = kind === "ersatz";
-  const t = lang === "de" || ersatz ? { ...(lang === "de" ? DE : EN), items: DE.items } : EN;
+  if (!["3", "2", "ohneweg", "luecke", "ersatz", "light"].includes(kind ?? "")) return null;
+  const light = kind === "light";
+  const ersatz = kind === "ersatz" || light;
+  const items = light ? DE.items.map((n, i) => (i === 2 ? "Light Feta" : n)) : DE.items;
+  const t = lang === "de" || ersatz ? { ...(lang === "de" ? DE : EN), items } : EN;
   const num = (n: number) => (lang === "de" ? n.toFixed(2).replace(".", ",") : n.toFixed(2));
   const place = kind !== "ohneweg";
   const stops = [
@@ -110,5 +112,5 @@ export function variantsPreview(
     "",
   ].join("\n");
   const shopping = `${t.list}\n\n${t.items.map((i) => `- [ ] ${i}`).join("\n")}\n`;
-  return { shopping, stores, catalogs: ersatz ? { globus: globusNote(today) } : {} };
+  return { shopping, stores, catalogs: ersatz ? { globus: globusNote(today, light ? "Feta" : "Zwiebeln Rot") } : {} };
 }
