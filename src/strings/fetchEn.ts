@@ -15,6 +15,8 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
   fetchChanged: "The page of {name} changed; Better Cooking needs an update.",
   fetchOffline: "{name}: no connection. The earlier prices are kept.",
   fetchError: "{name}: something went wrong. The earlier prices are kept.",
+  fetchMarketSearch:
+    "{name}: the market does not answer any more. The earlier prices are kept. Search for the market again under “Where do you shop?”.",
   fetchUnavailable: "{name}: not available (prices by hand)",
   fetchThisDevice:
     "{name}: not available on this device yet (prices by hand), the cookie check has not been run on phones",

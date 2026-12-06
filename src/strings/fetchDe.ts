@@ -15,6 +15,8 @@ export const fetchDe = {
   fetchChanged: "Die Seite von {name} hat sich geändert; Better Cooking braucht ein Update.",
   fetchOffline: "{name}: keine Verbindung. Die bisherigen Preise bleiben.",
   fetchError: "{name}: etwas ist schiefgegangen. Die bisherigen Preise bleiben.",
+  fetchMarketSearch:
+    "{name}: der Markt antwortet nicht mehr. Die bisherigen Preise bleiben. Suche den Markt unter „Wo kaufst du ein?“ neu.",
   fetchUnavailable: "{name}: nicht verfügbar (Preise von Hand)",
   fetchThisDevice:
     "{name}: auf diesem Gerät noch nicht verfügbar (Preise von Hand), der Test der Cookies steht für das Handy noch aus",

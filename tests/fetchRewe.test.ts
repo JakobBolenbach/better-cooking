@@ -84,6 +84,25 @@ describe("a REWE run", () => {
     await r.fetcher.run();
     expect(r.asked).toHaveLength(1);
   });
+  it("tells the user to search for the market again when its search answers 404, in the line of the run (German too)", async () => {
+    const r = setup({
+      transport: async (url) => (r.asked.push(url), { status: 404, text: "", headers: {}, bytes: 0 }),
+    });
+    await r.fetcher.run();
+    const read = parseCatalog(r.texts.get("Prices/REWE.md") ?? "");
+    if (!read.ok) throw new Error(read.problem);
+    expect(read.catalog.regular).toEqual([]);
+    expect(read.catalog.header.misses).toEqual([]);
+    const entries = r.fetcher.state().entries!;
+    expect(summarizeRun(entries, "en")).toBe(
+      "REWE: the market does not answer any more. The earlier prices are kept. Search for the market again under “Where do you shop?”.",
+    );
+    const de = summarizeRun(entries, "de");
+    expect(de).toBe(
+      "REWE: der Markt antwortet nicht mehr. Die bisherigen Preise bleiben. Suche den Markt unter „Wo kaufst du ein?“ neu.",
+    );
+    expect(de).not.toMatch(/[—–]/);
+  });
   it("names the host in the notice's list of chains in use", () => {
     expect(setup().fetcher.chainsInUse(STORES)).toEqual([{ name: "REWE", hosts: ["www.rewe.de"] }]);
   });

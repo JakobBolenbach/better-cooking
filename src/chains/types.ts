@@ -149,6 +149,8 @@ export interface ChainOutcome {
    * carry no rows, even if some were read before: nothing is written for them (ADR "Errors"). `failedOutcome` returns them empty.
    */
   products: FetchedProduct[];
+  /** `error` only: the market's own page or search is gone (404, 410), so the line of the run says to search for the market again instead of "something went wrong". */
+  marketGone?: true;
   /** Addresses read, in order (for the prices note's `sources`). */
   urls: string[];
   /** One short, plain line for the user and the log (English, no markup); never a page's text. */

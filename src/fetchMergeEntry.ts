@@ -32,7 +32,13 @@ export function runEntry(run: ChainRun, r: ChainRun, i: EntryInput): RunEntry {
   const { status, offers, kept, notes } = i;
   return {
     name: r.chain.name,
-    outcome: { status, products: [], urls: [], ...(notes.length ? { note: notes.join(" ") } : {}) },
+    outcome: {
+      status,
+      products: [],
+      urls: [],
+      ...(notes.length ? { note: notes.join(" ") } : {}),
+      ...(status === "error" && run.regular?.marketGone ? { marketGone: true as const } : {}),
+    },
     offers: offers && !kept ? i.written : 0,
     ...(offers && !kept && offers.dropped ? { dropped: offers.dropped } : {}),
     ...flyerEntry(run, status),

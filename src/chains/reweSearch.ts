@@ -118,6 +118,7 @@ const gone = "REWE: the product search has not the expected shape.";
 const GONE: Omit<ChainOutcome, "urls"> = {
   status: "error",
   products: [],
+  marketGone: true,
   note: "REWE: the product search of this market is gone; search for the market again.",
 };
 

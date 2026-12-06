@@ -199,7 +199,7 @@ function entryLine(e: RunEntry, lang: Lang): string {
     case "offline":
       return trIn(lang, "fetchOffline", { name });
     case "error":
-      return trIn(lang, "fetchError", { name });
+      return trIn(lang, e.outcome.marketGone ? "fetchMarketSearch" : "fetchError", { name });
   }
 }
 

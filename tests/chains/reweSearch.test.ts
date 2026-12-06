@@ -187,7 +187,7 @@ describe("fetchReweRegular", () => {
   it("says to search for the market again when its search answers 404 or 410, with no rows and no miss", async () => {
     const { get } = fakeGet({}, ORIGIN);
     const out = await fetchReweRegular(MARKET, [want("a", "Butter"), want("b", "Zwiebeln")], get, TODAY);
-    expect(out).toMatchObject({ status: "error", products: [] });
+    expect(out).toMatchObject({ status: "error", products: [], marketGone: true });
     expect(out.note).toMatch(/search for the market again/);
     expect(out.misses).toBeUndefined();
     expect(out.urls).toHaveLength(1);
