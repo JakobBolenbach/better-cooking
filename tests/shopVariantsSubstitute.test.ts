@@ -77,3 +77,31 @@ describe("an item that only one store sells, at a real price (the question of th
     expect(pickVariant(list, 2)?.plan.missing).toHaveLength(0);
   });
 });
+
+describe("an item that only one store sells, at a real price, with three stores (the order is items first, then the number)", () => {
+  it("p and q split a and b, only g sells o: the plan without o is no variant at any store count, so the plan that buys o is offered and selected", () => {
+    const three = [item("a"), item("b"), item("o")];
+    const shops = [store("p"), store("q"), store("g")];
+    const rowsThree = [
+      price("a", "p", 1),
+      price("b", "p", 3),
+      price("a", "q", 3),
+      price("b", "q", 1),
+      price("a", "g", 3),
+      price("b", "g", 3),
+      price("o", "g", 2),
+    ];
+    const r = planShopping(three, shops, rowsThree, req(3));
+    const list = variantList(r.byStoreCount);
+    // {p,q} is 4,00 plus o at its real 2,00 of g = 6,00 and leaves o out, so it never beats a plan that buys o (items first, then the number)
+    expect(list.map((v) => [v.stores, v.total, v.plan.missing.length])).toEqual([
+      [1, 8, 0],
+      [2, 6, 0],
+      [3, 4, 0],
+    ]);
+    expect(pickVariant(list)?.stores).toBe(3);
+    // with up to 2 stores the 4,00 plan does not exist: 6,00 is the cheapest plan that buys o
+    const two = variantList(planShopping(three, shops, rowsThree, req(2)).byStoreCount);
+    expect(pickVariant(two)?.total).toBe(6);
+  });
+});
