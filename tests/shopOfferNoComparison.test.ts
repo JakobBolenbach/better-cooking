@@ -95,7 +95,7 @@ describe("an offer with a comparison price still counts as bought", () => {
   });
 });
 
-describe("round 2 of review: the offer does not decide the store count", () => {
+describe("the offer does not decide the store count", () => {
   it("two offers at different prices: the store with the cheaper regular price still wins its store count", () => {
     // x: a 1.00, b 0.80. y: only offers, b 1.00 and c 0.50 (no regular price). Without y, b wins (0.80 against 1.00).
     const rows = [price("x", "a", 1), price("x", "b", 0.8), offer("y", "b", 1), offer("y", "c", 0.5)];
@@ -115,7 +115,7 @@ describe("round 2 of review: the offer does not decide the store count", () => {
   });
 });
 
-describe("round 3 of review: the shown number orders the variants, the offer does not pick the candidates", () => {
+describe("the shown number decides which variants are shown, the offer does not pick the candidates", () => {
   it("a variant whose shown number is not lower than the one before is not shown, though its choice number is lower", () => {
     // x: a 1.00, b 0.90. w: a 1.00, d 0.50. y: only offers, c 0.50 and b 2.00.
     const rows = [
@@ -146,7 +146,62 @@ describe("round 3 of review: the shown number orders the variants, the offer doe
     ];
     const r = planShopping([item("x"), item("o1"), item("o2"), item("o3")], nine, rows, req());
     expect(r.leftOut).toEqual([]);
-    expect(r.noPrices).toEqual(["Z"]);
+    // Z has prices (offers) in the note: it is not "ohne Preise", it only does not pick a candidate place.
+    expect(r.noPrices).toEqual([]);
     expect(r.best?.stores.map((s) => s.id)).toEqual(["s1"]);
+  });
+});
+
+describe("the page says one thing about a store that has only such offers", () => {
+  const items = [item("x"), item("y")];
+  const rows = [price("x", "a", 1), offer("y", "b", 0.5)];
+  it("is not listed as a store without prices while its offer is named as the cheapest elsewhere", () => {
+    const r = planShopping(items, stores, rows, req());
+    expect(r.noPrices).toEqual([]);
+    expect(r.leftOut).toEqual([]);
+    expect(r.best?.missing).toMatchObject([{ key: "y", store: "B", price: 0.5, noComparison: true }]);
+  });
+  it("a store with no price at all is still listed as without prices", () => {
+    const r = planShopping(items, [...stores, store("c")], rows, req());
+    expect(r.noPrices).toEqual(["C"]);
+  });
+});
+
+describe("a chosen store that has only such an offer (ADR 0016, choice 4)", () => {
+  const items = [item("x"), item("y")];
+  const rows = [price("x", "a", 1), offer("y", "b", 0.5)];
+  const chosen = (perStoreCost: number) =>
+    planShopping(items, stores, rows, req({ mode: "chosen", chosen: ["a", "b"], settings: { perStoreCost } }));
+  it("is visited because the user chose it: the offer is bought there and the store cost counts", () => {
+    const r = chosen(2);
+    expect(r.best?.stores.find((s) => s.id === "b")).toMatchObject({ nothingToBuy: false, sum: 0.5 });
+    expect(r.best).toMatchObject({ storeCost: 2, total: 3.5 });
+  });
+  it("gives no detour hint: there is nothing it was chosen for that could be bought elsewhere", () => {
+    // The hint for A (x costs less than the store and trip) is its own; B, which holds only the offer, gets none (before: "B nur für : ...", no items).
+    expect(chosen(2).hints.map((h) => h.store)).toEqual(["A"]);
+    expect(chosen(2).hints.every((h) => h.items.length > 0)).toBe(true);
+  });
+  it("still gives the hint for a store whose other items are cheap enough to drop", () => {
+    const more = [item("x"), item("w"), item("y")];
+    const p = [price("x", "a", 1), price("w", "a", 1), price("w", "b", 0.9), offer("y", "b", 0.5)];
+    const r = planShopping(more, stores, p, req({ mode: "chosen", chosen: ["a", "b"], settings: { perStoreCost: 2 } }));
+    expect(r.hints.find((h) => h.store === "B")).toMatchObject({ kind: "detour", items: ["w"] });
+  });
+});
+
+describe("only a real regular price is a comparison price (ADR 0016, choice 5)", () => {
+  const items = [item("x"), item("y")];
+  const base = [price("x", "a", 1), price("x", "b", 1), offer("y", "b", 0.5)];
+  const placed = (extra: PriceRow) =>
+    planShopping(items, [...stores, store("c")], [...base, extra], req()).best?.stores.map((s) => s.id);
+  it("a substitute product's price in another store is an estimate, not a comparison: the offer does not pull b", () => {
+    expect(placed(price("y", "c", 2, { substitute: true }))).toEqual(["a"]);
+  });
+  it("a fallback row (a general item's price) is not a comparison either", () => {
+    expect(placed(price("y", "c", 2, { fallback: true }))).toEqual(["a"]);
+  });
+  it("a struck-through earlier price is a regular price and keeps the offer a bought item", () => {
+    expect(placed(price("y", "c", 2, { earlier: true }))).toEqual(["b"]);
   });
 });

@@ -460,8 +460,9 @@ describe("variantList judges by the shown number, not by the choice number (ADR 
     expect(variantList([one, two]).map((v) => v.stores)).toEqual([1]);
   });
   it("a plan with a lower ranking but a higher choice is shown", () => {
-    const one = plan(3);
-    const two = plan(2, { ranking: 2.5, choice: 3.5 });
+    const one = plan(3, { choice: 1 });
+    const two = plan(2.5, { choice: 2 });
+    expect(planBetter(two, one)).toBe(false);
     expect(variantList([one, two]).map((v) => v.stores)).toEqual([1, 2]);
     expect(variantList([one, two])[1].saving).toBe(0.5);
   });
