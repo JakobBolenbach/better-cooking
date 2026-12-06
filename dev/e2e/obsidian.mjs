@@ -103,14 +103,15 @@ export function datedNote(text, today = new Date()) {
  * the same lines and rows as `?einheiten=1` of the preview (dev/previewUnits.ts, which is TypeScript).
  */
 const UNITS_LIST = {
-  de: "\n## Einheiten\n\n- [ ] 750 g Puderzucker\n- [ ] 2 EL Butter\n- [ ] 1 Tasse Milch\n- [ ] 2 Zweige Thymian\n- [ ] 1 Prise Salz\n",
-  en: "\n## Units\n\n- [ ] 750 g powdered sugar\n- [ ] 2 tbsp butter\n- [ ] 1 cup milk\n- [ ] 2 sprigs thyme\n- [ ] 1 pinch salt\n",
+  de: "\n## Einheiten\n\n- [ ] 750 g Puderzucker\n- [ ] 2 EL Butter\n- [ ] 1 Tasse Milch\n- [ ] 2 Zweige Thymian\n- [ ] 1 Prise Salz\n- [ ] 150 g Limetten\n",
+  en: "\n## Units\n\n- [ ] 750 g powdered sugar\n- [ ] 2 tbsp butter\n- [ ] 1 cup milk\n- [ ] 2 sprigs thyme\n- [ ] 1 pinch salt\n- [ ] 150 g limes\n",
 };
 const UNITS_ROWS = [
   ["Powdered sugar", "Puderzucker", "0.99", "250 g", "r-sugar-s", "/p/sugar-s"],
   ["Powdered sugar", "Puderzucker", "1.49", "500 g", "r-sugar-l", "/p/sugar-l"],
   ["Fresh thyme", "Frischer Thymian", "1.29", "1 pot", "r-thyme", "/p/thyme"],
   ["Sea salt", "Meersalz", "0.69", "500 g", "r-salt", "/p/salt"],
+  ["Limes", "Limetten", "1.29", "5 Stück", "r-limes", "/p/limes"],
 ];
 
 /** The prices note with the rows of UNITS_ROWS after its last regular row. */

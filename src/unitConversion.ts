@@ -4,6 +4,7 @@
 // Tested in tests/unitConversion.test.ts.
 
 import { ingredientKey } from "./ingredientKey";
+import { isMassForm } from "./processedWords";
 import { singularUnit } from "./units";
 
 /** Millilitres of one unit. A German "Tasse" is 200 ml, an English "cup" 240 ml. */
@@ -129,8 +130,8 @@ export const isSpoonUnit = (unit?: string): boolean => !!unit && SPOONS.has(look
  * pickles, sauce, oil, tea, salt). ingredientKey keeps "gemahlen" and "getrocknet" in the key, so they are found here.
  */
 const NOT_FRESH_WORDS = [
-  ...["getrocknet", "getr", "gemahlen", "gerebelt", "gefroren", "tiefgekühlt", "tk", "eingelegt", "konserviert"],
-  ...["dried", "dry", "ground", "frozen", "pickled", "powder", "pulver", "flocken", "flakes", "extrakt", "extract"],
+  ...["getrocknet", "getr", "gefroren", "tiefgekühlt", "tk", "eingelegt", "konserviert"],
+  ...["dried", "dry", "frozen", "pickled", "pulver", "extrakt", "extract"],
   ...["samen", "seed", "körner", "pesto", "pickle", "gurke", "sauce", "soße", "sosse", "senf", "mustard"],
   ...["essig", "vinegar", "öl", "oil", "tee", "tea", "salz", "salt", "paste", "butter", "käse", "cheese"],
   ...["dip", "aufstrich", "spread", "wurst", "sirup", "syrup", "likör", "liqueur", "marmelade", "jam"],
@@ -139,7 +140,7 @@ const NOT_FRESH_WORDS = [
 const NOT_FRESH = NOT_FRESH_WORDS.map((w) => ({ stem: ingredientKey(w), long: w.length >= 5 }));
 /** A short word must be the whole word ("tea" is not in "steak"); a long one may be a part of a compound ("Kräutersauce"). Known limit: "in Öl" is cut off before the key. */
 const isNotFresh = (word: string): boolean =>
-  NOT_FRESH.some((s) => word === s.stem || (s.long && word.includes(s.stem)));
+  isMassForm(word) || NOT_FRESH.some((s) => word === s.stem || (s.long && word.includes(s.stem)));
 
 /**
  * The ingredient (its ingredientKey) is the fresh herb of the fixed list: the word itself, not a part of another word ("dillgurke"), and
