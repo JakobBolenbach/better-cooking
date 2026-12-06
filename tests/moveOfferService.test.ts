@@ -40,9 +40,21 @@ describe("offerMove", () => {
     expect(shown[0]).toContain("two places");
   });
 
-  it("names the limit: recipes and open jobs stay in the folder that holds them", async () => {
+  it("names the limit: recipes at both places show the top ones, open jobs can stay open, the way out", async () => {
     await offerMove(plugin({ layout: "old", treeHasNotes: true, moves: true }) as never);
-    expect(shown[0]).toContain("open jobs stay in the folder that holds them");
+    expect(shown[0]).toContain("If recipes lie in both folders, the plugin shows the ones at the top");
+    expect(shown[0]).toContain("Open jobs can stay open until you move the notes or start them again");
+    expect(shown[0]).toContain("a fixed path");
+    expect(shown[0]).not.toContain("stay in the folder that holds them");
+  });
+
+  it("names the same limit in German", async () => {
+    setLanguage("de");
+    await offerMove(plugin({ layout: "old", treeHasNotes: true, moves: true }) as never);
+    expect(shown[0]).toContain("zeigt das Plugin die oben");
+    expect(shown[0]).toContain("Offene Aufträge können offen bleiben");
+    expect(shown[0]).toContain("fester Pfad");
+    expect(shown[0]).not.toMatch(/[—–]/);
   });
 
   it("says nothing in the tree", async () => {
