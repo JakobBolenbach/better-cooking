@@ -6,6 +6,8 @@ import { formatCatalog } from "../src/priceCatalogWrite";
 import { parseAmount } from "../src/shopAmount";
 import { bundle } from "../src/shopBundle";
 import { planInput, runPlan } from "../src/shopPlanItems";
+import { shopPlanDe } from "../src/strings/shopPlanDe";
+import { shopPlanEn } from "../src/strings/shopPlanEn";
 import { plan, row } from "./shopUnitsPlanHelper";
 import { densityOf, isHerb } from "../src/unitConversion";
 import { ingredientKey } from "../src/ingredientKey";
@@ -198,6 +200,13 @@ describe("round 2 of #314", () => {
     // a pack of several pieces or of a weight is not one bunch of known content
     expect(plan("- [ ] 2 Bund Petersilie\n", row("Petersilie", "6 Stück", "0.99")).line?.unchecked).toBe(true);
     expect(plan("- [ ] 2 Bund Petersilie\n", row("Petersilie", "10 g", "0.99")).line?.unchecked).toBe(true);
+  });
+
+  it("the unchecked label does not claim an unknown pack size: 2 Bund against 10 g knows the 10 g", () => {
+    expect(plan("- [ ] 2 Bund Petersilie\n", row("Petersilie", "10 g", "0.99")).line?.unchecked).toBe(true);
+    expect(shopPlanDe.shopPlanUnchecked).not.toMatch(/unbekannt/);
+    expect(shopPlanEn.shopPlanUnchecked).not.toMatch(/unknown/);
+    expect(shopPlanEn.shopPlanUnchecked).toMatch(/cannot be checked/);
   });
 
   it("frozen and dry herbs are no fresh herb", () => {
