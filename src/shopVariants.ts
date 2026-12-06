@@ -4,7 +4,7 @@
 // A variant is shown only when it exists and is better than every variant with fewer stores (fewer missing items, or a lower ranking): a plan with more
 // stores that costs the same or more, with the user's own cost per store and km counted, is no choice.
 // One number (Engineer choice 6): the ranking orders the variants, the button shows it and "spart" is the difference of two of them. It is the plan's total plus
-// a stand-in for every item the plan cannot buy (the same for the item in every plan, a real price before an estimate), so no variant looks cheaper by lacking
+// a stand-in for every item the plan cannot buy (the same for the item in every plan, a real price before an estimate; `standIns` names the two kinds apart), so no variant looks cheaper by lacking
 // a real price and a variant shown as preselected is never dearer than a smaller one that misses as many items. Tested in tests/shopVariants.test.ts.
 
 import { EPS, cents } from "./money";
@@ -18,7 +18,9 @@ export interface PlanVariant {
   plan: ShopPlan;
   /** The number of the variant: what the plan buys plus the stand-ins of the items it cannot buy (the ranking of the plan), travel and store costs the user set included. */
   total: number;
-  /** The part of `total` that is not bought in this plan (stand-ins: the cheapest real price elsewhere or an estimate), "davon geschätzt"; absent when nothing. */
+  /** The part of `total` that is a real price of a store outside this plan (the cheapest any store has for an item the plan cannot buy), "davon nicht in diesem Plan"; absent when nothing. */
+  elsewhere?: number;
+  /** The part of `total` that is an estimate (a reference price, for an item no store has a real price for), "davon geschätzt"; absent when nothing. Never a real price. */
   estimated?: number;
   /** What it saves against the variant shown before it (positive only; only when both miss the same number of items; the difference of the two numbers). */
   saving?: number;
@@ -31,6 +33,12 @@ export interface PlanVariant {
 /** Fewer missing items first, then a lower ranking (total plus the missing items' prices); on a tie the other plan stays. */
 export const planBetter = (a: ShopPlan, b: ShopPlan | null): boolean =>
   !b || a.missing.length < b.missing.length || (a.missing.length === b.missing.length && a.ranking < b.ranking - EPS);
+
+/** The two parts of `ranking - total`, in cents: the missing items counted at a real price of another store, and those counted at an estimate. */
+export function standIns(p: ShopPlan): { elsewhere: number; estimated: number } {
+  const elsewhere = cents(p.missing.reduce((t, m) => t + (m.price ?? 0), 0));
+  return { elsewhere, estimated: Math.max(0, cents(p.ranking - p.total - elsewhere)) };
+}
 
 /** The straight km of a plan's route, when every store that is visited is on it (else the distance is not known). */
 function routeKm(p: ShopPlan): number | undefined {
@@ -46,8 +54,14 @@ export function variantList(byStoreCount: readonly (ShopPlan | null)[]): PlanVar
   byStoreCount.forEach((p, i) => {
     if (!p || !planBetter(p, top)) return;
     top = p;
-    const estimated = cents(p.ranking - p.total);
-    kept.push({ stores: i + 1, plan: p, total: p.ranking, ...(estimated > EPS ? { estimated } : {}) });
+    const { elsewhere, estimated } = standIns(p);
+    kept.push({
+      stores: i + 1,
+      plan: p,
+      total: p.ranking,
+      ...(elsewhere > EPS ? { elsewhere } : {}),
+      ...(estimated > EPS ? { estimated } : {}),
+    });
   });
   // Every number is against the variant shown before it, so the gain of each further store can be read (ADR 0016, "spart 0,60 €").
   return kept.map((v, i) => {

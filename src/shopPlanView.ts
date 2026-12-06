@@ -2,12 +2,11 @@
 // come from the list, never from the planner's keys. Money and dates stay numbers and ISO days; the page formats them. Pure, no Obsidian.
 // Tested in tests/shopPlanView.test.ts.
 
-import { cents } from "./money";
 import type { PlanInput } from "./shopPlanItems";
 import { choiceId } from "./productChoices";
 import { parseAmount } from "./shopAmount";
 import type { PlanLine, PlanPart, PlanStore, ShopResult } from "./shopPlan";
-import { variantChoices, type VariantView } from "./shopVariants";
+import { standIns, variantChoices, type VariantView } from "./shopVariants";
 import { priceUsable, resolveSettings, type ShopSettings } from "./shopPrices";
 import { referencePrices, referenceSum, type ReferenceView } from "./shopPlanReference";
 export { lacking, nothingPriced, onlyReference, planEmpty, type PlanEmpty } from "./shopPlanEmpty";
@@ -112,8 +111,10 @@ export interface PlanView {
   stores: StoreView[];
   priceSum: number;
   total: number;
-  /** The part of the comparison total (`total + standIn`, the number of the variant buttons) that this plan does not buy: its missing items at their cheapest real price elsewhere or their estimate. */
-  standIn: number;
+  /** What this plan does not buy, counted at the cheapest real price of another store ("davon nicht in diesem Plan"). With `standInEstimated` it makes the comparison total (`total` plus both), the number of the variant buttons. */
+  standInElsewhere: number;
+  /** What this plan does not buy, counted at an estimate ("davon geschätzt"); never a real price. */
+  standInEstimated: number;
   travelCost: number;
   storeCost: number;
   travelCounted: boolean;
@@ -303,7 +304,8 @@ export function planView(result: ShopResult, input: PlanInput, req: ViewRequest)
     ...(sources ? { sources } : {}),
     priceSum: plan.priceSum,
     total: plan.total,
-    standIn: cents(plan.ranking - plan.total),
+    standInElsewhere: standIns(plan).elsewhere,
+    standInEstimated: standIns(plan).estimated,
     travelCost: plan.travelCost,
     storeCost: plan.storeCost,
     travelCounted: result.travelCounted,

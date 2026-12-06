@@ -82,6 +82,22 @@ describe("variantList", () => {
     ]);
     expect(pickVariant(v)?.stores).toBe(2);
   });
+  it("names the real prices of other stores and the estimates apart, so that geschätzt only means an estimate", () => {
+    const v = variantList([
+      plan(5, {
+        ranking: 6.5,
+        missing: [
+          { key: "a", index: 0, store: "B", price: 1 },
+          { key: "b", index: 1 },
+        ],
+      }),
+    ]);
+    expect([v[0].total, v[0].elsewhere, v[0].estimated]).toEqual([6.5, 1, 0.5]);
+    const real = variantList([plan(5, { ranking: 6, missing: [{ key: "a", index: 0, store: "B", price: 1 }] })]);
+    expect([real[0].elsewhere, real[0].estimated]).toEqual([1, undefined]);
+    const est = variantList([plan(5, { ranking: 6, missing: [{ key: "a", index: 0 }] })]);
+    expect([est[0].elsewhere, est[0].estimated]).toEqual([undefined, 1]);
+  });
   it("never preselects a variant with a higher number than a smaller one that misses as many items", () => {
     const gone = (k: string) => ({ key: k, index: 0 });
     const cases = [
@@ -265,7 +281,9 @@ describe("an estimate never makes a store or a variant look cheaper than a real 
         .byStoreCount,
     );
     for (const v of list) expect(v.total).toBe(v.plan.ranking);
-    expect(list[0].estimated).toBe(1);
+    // the milk is a real price of Y, not an estimate: it is named "not in this plan", never "geschätzt"
+    expect(list[0].elsewhere).toBe(1);
+    expect(list[0].estimated).toBeUndefined();
   });
 });
 

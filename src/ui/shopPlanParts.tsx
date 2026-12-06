@@ -217,9 +217,15 @@ export function Total({ view }: { view: PlanView }) {
     <section class="rz-sp-gesamt" role="status" aria-live="polite" aria-atomic="true">
       <p class="rz-sp-gesamt-summe">{tr("shopPlanTotal", { sum: money(view.total) })}</p>
       <p class="rz-leise">{parts.join(" · ")}</p>
-      {view.standIn > 0 && (
+      {view.variants.length > 0 && view.standInElsewhere + view.standInEstimated > 0 && (
         <p class="rz-leise" data-compare-total>
-          {tr("shopPlanCompare", { sum: money(cents(view.total + view.standIn)), est: money(view.standIn) })}
+          {[
+            tr("shopPlanCompare", { sum: money(cents(view.total + view.standInElsewhere + view.standInEstimated)) }),
+            view.standInElsewhere > 0 ? tr("shopVariantElsewhere", { sum: money(view.standInElsewhere) }) : "",
+            view.standInEstimated > 0 ? tr("shopVariantEstimated", { sum: money(view.standInEstimated) }) : "",
+          ]
+            .filter(Boolean)
+            .join(", ")}
         </p>
       )}
       {n > 0 && (

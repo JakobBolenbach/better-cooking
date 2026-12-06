@@ -70,13 +70,35 @@ describe("the number of a plan that cannot buy everything", () => {
     "| Rewe | Brot |  | 0.5 |  |  |  | 2026-11-20 | manual |",
     "| Rewe | Mehl |  | 0.7 |  |  |  | 2026-11-20 | manual |",
   ].join("\n");
-  it("shows the comparison total with the part for the item that is not in the plan, from the real price elsewhere", () => {
+  it("shows the comparison total with the part for the item that is not in the plan, from the real price elsewhere", async () => {
     setLanguage("en");
-    mount(`# Stores\n\n## Penny\n\n## Rewe\n\n${TWO}\n`, undefined, { shopMaxStores: 1 });
+    mount(`# Stores\n\n## Penny\n\n## Rewe\n\n${TWO}\n`, undefined, { shopMaxStores: 2 });
+    // the 2-store plan buys everything; the 1-store plan (Rewe) leaves the milk, which Penny sells for 1,00
+    expect(buttons().map((b) => b.getAttribute("aria-pressed"))).toEqual(["false", "true"]);
+    expect(g.root.querySelector("[data-compare-total]")).toBeNull();
+    await click(buttons()[0]);
     expect(g.root.textContent).toContain("Total €1.20");
     expect(g.root.querySelector("[data-compare-total]")?.textContent).toBe(
-      "Comparison total about €2.20, of which estimated €1.00",
+      "Comparison total about €2.20, of which not in this plan €1.00",
     );
+  });
+  it("leaves the comparison total out in the mode Only these stores, where the plan has no counterpart (one total on the page)", async () => {
+    setLanguage("en");
+    mount(`# Stores\n\n## Penny\n\n## Rewe\n\n${TWO}\n`, undefined, { shopMaxStores: 2 });
+    await click(buttons()[0]);
+    expect(g.root.querySelector("[data-compare-total]")).not.toBeNull();
+    const only = [...g.root.querySelectorAll<HTMLElement>("button")].find((b) =>
+      /Only these stores/.test(b.textContent ?? ""),
+    );
+    expect(only).toBeDefined();
+    await click(only);
+    // leave Rewe out: its Mehl is then a real price of a store the user took off, not a number to compare
+    const rewe = [...g.root.querySelectorAll<HTMLInputElement>(".rz-sp-wahl input")].find((i) =>
+      /Rewe/.test(i.parentElement?.textContent ?? ""),
+    );
+    await click(rewe);
+    expect(g.root.querySelectorAll(".rz-sp-wahl input:checked")).toHaveLength(1);
+    expect(g.root.querySelector("[data-compare-total]")).toBeNull();
   });
 });
 
@@ -100,6 +122,9 @@ describe("variants on the page", () => {
     expect(variantDetail({ ...v, covers: 1 })).toBe("covers 1 more item");
     expect(variantDetail({ ...v, covers: 2, extraKm: 3 })).toBe("covers 2 more items, 3.0 km more");
     expect(variantDetail({ ...v, estimated: 1, saving: 0.5 })).toBe("saves €0.50, of which estimated €1.00");
+    expect(variantDetail({ ...v, elsewhere: 2, estimated: 1 })).toBe(
+      "of which not in this plan €2.00, of which estimated €1.00",
+    );
     setLanguage("de");
     expect(variantDetail({ ...v, covers: 2 })).toBe("deckt 2 Artikel mehr ab");
     setLanguage("en");
