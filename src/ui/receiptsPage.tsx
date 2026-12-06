@@ -1,0 +1,139 @@
+// The page "Receipts" (ADR 0014): choose a PDF from the vault or from the device, or paste the text of a receipt; then the review (src/ui/receiptReview.tsx).
+// Reading makes no request and writes nothing; `start` lets the browser preview open on a review. The notes are the storage. Part of the UI from src/ui/App.tsx (Preact), without Obsidian.
+import { useRef, useState } from "preact/hooks";
+import { tr } from "../i18n";
+import type { ReadOutcome, ReceiptDraft } from "../receiptsService";
+import { Icon } from "./icons";
+import { PageTitle } from "./pageTitle";
+import { ReceiptReview } from "./receiptReview";
+import type { ReceiptsApi } from "./receiptsUi";
+
+type Step =
+  { kind: "import" } | { kind: "review"; draft: ReceiptDraft } | { kind: "saved"; path: string; folder: string };
+
+function ImportStep(p: { api: ReceiptsApi; onDraft: (d: ReceiptDraft) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [text, setText] = useState("");
+  const file = useRef<HTMLInputElement>(null);
+  const run = async (read: () => Promise<ReadOutcome | undefined>) => {
+    setBusy(true);
+    setMessage("");
+    try {
+      const out = await read();
+      if (out?.ok) p.onDraft(out.draft);
+      else if (out) setMessage(out.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <p class="rz-ue-info">{tr("receiptsIntro")}</p>
+      <p class="rz-hinweis rz-hinweis-warn">
+        <Icon n="warnung" large={16} />
+        {tr("receiptsWarn")}
+      </p>
+      <div class="rz-bon-wahl">
+        <button
+          type="button"
+          class="rz-knopf rz-knopf-haupt"
+          disabled={busy}
+          onClick={() =>
+            void run(async () => {
+              const picked = await p.api.pickFromVault();
+              return picked ? p.api.readPdf(picked) : undefined;
+            })
+          }
+        >
+          <Icon n="notiz" large={16} />
+          {tr("receiptsFromVault")}
+        </button>
+        <input
+          ref={file}
+          type="file"
+          accept="application/pdf,.pdf"
+          class="rz-kk-datei"
+          tabIndex={-1}
+          aria-hidden="true"
+          onChange={(e) => {
+            const el = e.target as HTMLInputElement;
+            const picked = el.files?.[0];
+            el.value = "";
+            if (picked)
+              void run(() => p.api.readPdf({ name: picked.name, size: picked.size, read: () => picked.arrayBuffer() }));
+          }}
+        />
+        <button type="button" class="rz-knopf" disabled={busy} onClick={() => file.current?.click()}>
+          <Icon n="bild" large={16} />
+          {tr("receiptsFromDevice")}
+        </button>
+      </div>
+      <label class="rz-feld">
+        <span class="rz-feld-name">{tr("receiptsPaste")}</span>
+        <textarea
+          rows={5}
+          value={text}
+          placeholder={tr("receiptsPastePlaceholder")}
+          onInput={(e) => setText((e.target as HTMLTextAreaElement).value)}
+        />
+      </label>
+      <div>
+        <button
+          type="button"
+          class="rz-knopf"
+          disabled={busy || !text.trim()}
+          onClick={() => void run(() => p.api.readText(text))}
+        >
+          {busy ? tr("receiptsReading") : tr("receiptsPasteRead")}
+        </button>
+      </div>
+      {message && (
+        <p class="rz-hinweis rz-hinweis-warn" role="alert">
+          <Icon n="warnung" large={16} />
+          {message}
+        </p>
+      )}
+      <p class="rz-leise">{tr("receiptsLimit")}</p>
+    </>
+  );
+}
+
+export function ReceiptsPage(p: {
+  api: ReceiptsApi;
+  onBack: () => void;
+  /** The review to start on (the preview only). */ start?: ReceiptDraft;
+}) {
+  const [step, setStep] = useState<Step>(p.start ? { kind: "review", draft: p.start } : { kind: "import" });
+  const title = step.kind === "review" ? tr("receiptsReviewTitle") : tr("pageReceipts");
+  return (
+    <div class="rz-uebersicht rz-bon-seite">
+      <PageTitle title={title} onBack={p.onBack} />
+      {step.kind === "import" && <ImportStep api={p.api} onDraft={(draft) => setStep({ kind: "review", draft })} />}
+      {step.kind === "review" && (
+        <ReceiptReview
+          draft={step.draft}
+          api={p.api}
+          onSaved={(r) => setStep({ kind: "saved", path: r.path, folder: r.folder })}
+          onCancel={() => setStep({ kind: "import" })}
+        />
+      )}
+      {step.kind === "saved" && (
+        <>
+          <p class="rz-hinweis rz-hinweis-ok" role="status">
+            <Icon n="haken" large={16} />
+            {tr("receiptsSaved", { path: step.path })}
+          </p>
+          <div class="rz-bon-wahl">
+            <button type="button" class="rz-knopf" onClick={() => p.api.openNote(step.path)}>
+              {tr("receiptsOpenNote")}
+            </button>
+            <button type="button" class="rz-knopf rz-knopf-haupt" onClick={() => setStep({ kind: "import" })}>
+              {tr("receiptsAnother")}
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

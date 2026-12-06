@@ -1,0 +1,149 @@
+// The review screen (ADR 0014 "Review screen and sum check"): the lines as the parser read them, each cell correctable, the chain, date and printed total, one
+// line "Sum of lines / printed total" with the difference in red, the duplicate warning, the box "Keep the original" and Save. Nothing is written before Save. No
+// receipt is typed here and no line can be added. Part of the UI from src/ui/receiptsPage.tsx, without Obsidian.
+import { useState } from "preact/hooks";
+import { decimalSeparator, tr } from "../i18n";
+import { moneyCell } from "../receiptEdit";
+import { chainKnown, problems, safeChain } from "../receiptNote";
+import type { ReceiptDraft, SaveOutcome } from "../receiptsService";
+import { formatCents } from "../receipts/amounts";
+import { checkValue, difference, linesSum, vatMismatches } from "../receipts/sumCheck";
+import type { Receipt } from "../receipts/types";
+import { Icon } from "./icons";
+import { ReviewLine } from "./receiptLine";
+import { useReview } from "./receiptReviewState";
+import type { ReceiptsApi } from "./receiptsUi";
+
+const sep = () => decimalSeparator() as "," | ".";
+
+function Header(p: { r: Receipt; onChange: (r: Receipt) => void }) {
+  const { r } = p;
+  const text = (label: string, value: string, set: (v: string) => Receipt, mode?: "decimal") => (
+    <label class="rz-feld rz-bon-zelle">
+      <span class="rz-feld-name">{label}</span>
+      <input
+        type="text"
+        inputMode={mode}
+        defaultValue={value}
+        onInput={(e) => p.onChange(set((e.target as HTMLInputElement).value))}
+      />
+    </label>
+  );
+  return (
+    <div class="rz-bon-felder">
+      {text(tr("receiptsChain"), r.chain, (v) => ({ ...r, chain: v }))}
+      {text(tr("receiptsDate"), r.date, (v) => ({ ...r, date: v.trim() }))}
+      {text(tr("receiptsTime"), r.time ?? "", (v) => ({ ...r, time: v.trim() || undefined }))}
+      {text(
+        tr("receiptsTotal"),
+        formatCents(r.totalCents, sep()),
+        (v) => {
+          const c = moneyCell(v);
+          return typeof c === "number" ? { ...r, totalCents: c } : r;
+        },
+        "decimal",
+      )}
+    </div>
+  );
+}
+
+function Summary(p: { r: Receipt }) {
+  const { r } = p;
+  const diff = difference(r);
+  const mismatch = vatMismatches(r);
+  return (
+    <div class="rz-bon-summe" role="status">
+      <p class={diff === 0 ? "rz-leise" : "rz-bon-abweichung"}>
+        {tr("receiptsSum", { sum: formatCents(linesSum(r.lines), sep()), total: formatCents(r.totalCents, sep()) })}
+      </p>
+      {diff !== 0 && (
+        <p class="rz-bon-abweichung">{tr("receiptsDifference", { diff: checkValue(r).replace(".", sep()) })}</p>
+      )}
+      {mismatch.length > 0 && <p class="rz-leise">{tr("receiptsVatMismatch", { classes: mismatch.join(", ") })}</p>}
+    </div>
+  );
+}
+
+export function ReceiptReview(p: {
+  draft: ReceiptDraft;
+  api: ReceiptsApi;
+  onSaved: (r: Extract<SaveOutcome, { ok: true }>) => void;
+  onCancel: () => void;
+}) {
+  const v = useReview(p.draft, p.api);
+  const r = v.receipt;
+  const [keep, setKeep] = useState(p.api.keepOriginalPreset && !!p.draft.original);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const save = async () => {
+    setBusy(true);
+    setMessage("");
+    const out = await p.api.save(p.draft, r, keep && !!p.draft.original);
+    setBusy(false);
+    if (out.ok) p.onSaved(out);
+    else setMessage(out.message);
+  };
+  return (
+    <div class="rz-bon">
+      <p class="rz-ue-info">{tr("receiptsReviewIntro")}</p>
+      <Header r={r} onChange={v.setReceipt} />
+      {!chainKnown(safeChain(r.chain)) && <p class="rz-hinweis rz-hinweis-warn">{tr("receiptsChainUnknown")}</p>}
+      <Summary r={r} />
+      <p class="rz-leise">{tr("receiptsKindNote")}</p>
+      <div>
+        <button type="button" class="rz-knopf rz-knopf-klein" disabled={v.selected.size === 0} onClick={v.markRegular}>
+          {tr("receiptsMarkRegular")}
+        </button>
+      </div>
+      <ul class="rz-bon-liste">
+        {r.lines.map((l, i) => (
+          <ReviewLine
+            key={v.ids[i]}
+            line={l}
+            packHint={v.hints[i] ?? ""}
+            rev={v.revs[i] ?? 0}
+            selected={v.selected.has(i)}
+            onSelect={(on) => v.select(i, on)}
+            onPatch={(patch) => v.patch(i, patch)}
+            onRemove={() => v.remove(i)}
+          />
+        ))}
+      </ul>
+      {v.duplicate && (
+        <p class="rz-hinweis rz-hinweis-warn">
+          <Icon n="warnung" large={16} />
+          {tr("receiptsDuplicate", { path: v.duplicate })} {!r.time && tr("receiptsDuplicateWeak")}
+        </p>
+      )}
+      <label class="rz-haken-zeile">
+        <input
+          type="checkbox"
+          checked={keep && !!p.draft.original}
+          disabled={!p.draft.original}
+          onChange={(e) => setKeep((e.target as HTMLInputElement).checked)}
+        />
+        {tr("receiptsKeepOriginal")}
+      </label>
+      <p class="rz-leise">{p.draft.original ? tr("receiptsKeepOriginalHint") : tr("receiptsNoOriginalForText")}</p>
+      {message && (
+        <p class="rz-hinweis rz-hinweis-warn" role="alert">
+          <Icon n="warnung" large={16} />
+          {message}
+        </p>
+      )}
+      <div class="rz-bon-fuss">
+        <button type="button" class="rz-knopf" onClick={p.onCancel}>
+          {tr("receiptsCancel")}
+        </button>
+        <button
+          type="button"
+          class="rz-knopf rz-knopf-haupt"
+          disabled={problems(r).length > 0 || busy}
+          onClick={() => void save()}
+        >
+          {difference(r) === 0 ? tr("receiptsSave") : tr("receiptsSaveDifference")}
+        </button>
+      </div>
+    </div>
+  );
+}

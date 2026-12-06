@@ -12,7 +12,12 @@ export const moveDe = {
   moveKindCardsNote: "Kundenkarten-Notiz",
   moveKindPrices: "Ordner mit den geholten Preisen",
   moveKindRecipes: "Rezeptordner",
+  moveKindReceipts: "Kassenbons",
   moveLine: "{kind}: „{from}“ nach „{to}“ ({links})",
+  moveReceiptsLine:
+    "Kassenbons: {n} Notizen und {o} Originale von „{from}“ nach „{to}“ ({links}). Danach nennt die Einstellung „Kassenbon Ordner“ den neuen Ordner.",
+  moveReceiptsBlocked:
+    "{n} Kassenbons bleiben liegen: Eine Datei mit dem Zielnamen ist schon da. Dann bleibt die Einstellung Kassenbon Ordner unverändert, damit sie nicht auf einen Ort zeigt, den die Kassenbons nicht erreicht haben.",
   moveLinksOne: "1 Link",
   moveLinksMany: "{n} Links",
   moveCollisionExists:

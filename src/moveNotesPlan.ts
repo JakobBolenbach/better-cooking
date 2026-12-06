@@ -4,13 +4,28 @@
 import { nameKey } from "./folder";
 import { PRIVATE_FOLDER, RECIPES_FOLDER, TREE_FOLDER } from "./layout";
 import type { NoteLang } from "./noteFormat";
+import { attachmentsFolder, autoPlace } from "./receiptPlaces";
 import type { Job } from "./types";
 
-/** The kinds of what moves. Receipts (ADR 0014) join when that ADR is implemented. */
-export type MoveKind = "shoppingList" | "mealPlan" | "storesNote" | "cardsNote" | "prices" | "recipes";
+/** The kinds of what moves. The receipts (step 5 of ADR 0015) are one item per place: the marked notes and the originals they link, file by file. */
+export type MoveKind = "shoppingList" | "mealPlan" | "storesNote" | "cardsNote" | "prices" | "recipes" | "receipts";
 
 /** Why a move does not happen: the target exists, differs only in case or Unicode form, another move has the same target, or the other of the pair is blocked. */
 export type Collision = "exists" | "case" | "twice" | "pair";
+
+/** One receipt of a place: its note (moves to `noteTo` unless it lies in the target already) and the original it links (moves to `original.to`). */
+export interface ReceiptMove {
+  note: string;
+  noteTo?: string;
+  original?: { from: string; to: string };
+}
+
+/** A marked note found in a place of the set of ADR 0014, and the path of the original its `original` link resolves to. */
+export interface ReceiptFound {
+  place: string;
+  note: string;
+  original?: string;
+}
 
 export interface MoveItem {
   kind: MoveKind;
@@ -21,6 +36,10 @@ export interface MoveItem {
   /** Links in other notes that point at it (for a folder: at anything inside). */
   links: number;
   collision?: Collision;
+  /** Receipts only: what moves from this place. */
+  receipts?: ReceiptMove[];
+  /** Receipts only: how many receipts stay because a target is taken (their note or their original). */
+  blocked?: number;
 }
 
 export interface MoveInput {
@@ -30,6 +49,8 @@ export interface MoveInput {
   /** Is the path taken at the target: "exact" (that name), "case" (a name that differs only in case or Unicode form), null (free)? */
   taken: (path: string) => "exact" | "case" | null;
   linksTo: (path: string, folder: boolean) => number;
+  /** The marked receipts of every place of the set, found by their marker (never a note that only lies there). */
+  receipts?: readonly ReceiptFound[];
 }
 
 const KINDS: readonly MoveKind[] = ["shoppingList", "mealPlan", "storesNote", "cardsNote", "prices", "recipes"];
@@ -64,7 +85,60 @@ export function planMove(i: MoveInput): MoveItem[] {
   // The prices folder carries the fetch state of the Stores note: if one of the two is blocked, both stay.
   const pair = items.filter((m) => m.kind === "storesNote" || m.kind === "prices");
   if (pair.some((m) => m.collision)) for (const m of pair) m.collision ??= "pair";
-  return items;
+  return [...items, ...receiptItems(i)];
+}
+
+const YEAR = /^\d{4}$/;
+const under = (path: string, folder: string): boolean => nameKey(path).startsWith(`${nameKey(folder)}/`);
+
+/** The folder the receipts go to: the tree's place in the note language. */
+export const receiptsTarget = (lang: NoteLang): string => autoPlace("tree", lang);
+
+/** A receipt note keeps its year folder (four digits) and its name, whatever folders lay above them: never a doubled folder. */
+export function receiptTarget(note: string, target: string): string {
+  const parts = note.split("/");
+  const name = parts.pop() ?? note;
+  const year = parts.pop();
+  return year && YEAR.test(year) ? `${target}/${year}/${name}` : `${target}/${name}`;
+}
+
+/** One item per place that holds receipts to move. A receipt whose target is taken stays, with its original; an item with no free receipt is a collision. */
+function receiptItems(i: MoveInput): MoveItem[] {
+  const target = receiptsTarget(i.lang);
+  const att = attachmentsFolder(target, i.lang);
+  const claimed = new Set<string>();
+  const byPlace = new Map<string, ReceiptFound[]>();
+  for (const r of i.receipts ?? []) byPlace.set(r.place, [...(byPlace.get(r.place) ?? []), r]);
+  const out: MoveItem[] = [];
+  for (const [place, found] of byPlace) {
+    const moves: ReceiptMove[] = [];
+    let blocked = 0;
+    for (const r of found) {
+      const noteTo = under(r.note, target) ? undefined : receiptTarget(r.note, target);
+      const orig =
+        r.original && !under(r.original, att) ? { from: r.original, to: `${att}/${base(r.original)}` } : undefined;
+      if (!noteTo && !orig) continue;
+      const targets = [noteTo, orig?.to].filter((t): t is string => t !== undefined);
+      if (targets.some((t) => i.taken(t) || claimed.has(nameKey(t)))) blocked++;
+      else {
+        for (const t of targets) claimed.add(nameKey(t));
+        moves.push({ note: r.note, ...(noteTo ? { noteTo } : {}), ...(orig ? { original: orig } : {}) });
+      }
+    }
+    if (!moves.length && !blocked) continue;
+    const links = i.linksTo(place, true);
+    out.push({
+      kind: "receipts",
+      from: place,
+      to: target,
+      folder: true,
+      links,
+      receipts: moves,
+      blocked,
+      ...(moves.length ? {} : { collision: "exists" as const }),
+    });
+  }
+  return out;
 }
 
 /** The two moves of the pair exist: the unfinished-move mark is needed before the first of them. */

@@ -38,3 +38,26 @@ describe("the warnings", () => {
     expect(moveWarnings({ ...plan, updatesLinks: undefined }, "en")).toHaveLength(3);
   });
 });
+
+describe("the receipts line", () => {
+  const rec: MoveItem = {
+    kind: "receipts",
+    from: "Privat/Kassenbons",
+    to: "Better Cooking/Privat/Kassenbons",
+    folder: true,
+    links: 0,
+    receipts: [
+      { note: "a.md", noteTo: "x/a.md", original: { from: "o.pdf", to: "x/o.pdf" } },
+      { note: "b.md", noteTo: "x/b.md" },
+    ],
+    blocked: 1,
+  };
+
+  it("counts notes and originals, says the setting follows, and names what stays", () => {
+    const [line, why] = moveLines(rec, "en");
+    expect(line).toContain("2 notes and 1 originals");
+    expect(line).toContain("“Receipts folder” then names the new folder");
+    expect(why).toContain("1 receipts stay");
+    expect(moveLines({ ...rec, blocked: 0 }, "de")).toHaveLength(1);
+  });
+});

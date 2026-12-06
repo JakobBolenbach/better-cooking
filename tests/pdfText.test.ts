@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const lib = { getDocument: vi.fn() };
 vi.mock("obsidian", () => ({ loadPdfJs: vi.fn(async () => lib) }));
 
-import { MAX_PAGES, readPdfText } from "../src/pdfText";
+import { MAX_PAGES, pdfReaderWith, readPdfText } from "../src/pdfText";
 
 interface FakeItem {
   str?: unknown;
@@ -92,5 +92,20 @@ describe("readPdfText", () => {
   it("reads at most MAX_PAGES pages", async () => {
     fakeDoc(Array.from({ length: MAX_PAGES + 5 }, () => [item("x", 1, 1, 10)]));
     expect(await readPdfText(new ArrayBuffer(1))).toHaveLength(MAX_PAGES);
+  });
+});
+
+describe("pdfReaderWith (the caps of a receipt, ADR 0014)", () => {
+  it("stops after the given number of pages", async () => {
+    const f = fakeDoc(Array.from({ length: 15 }, (_, i) => [item(`p${i + 1}`, 1, 1, 10)]));
+    const pages = await pdfReaderWith(11, 5001)(new ArrayBuffer(8));
+    expect(pages).toHaveLength(11);
+    expect(f.destroyed).toEqual(["doc"]);
+  });
+
+  it("stops reading pages once the item cap is passed", async () => {
+    fakeDoc(Array.from({ length: 5 }, () => [item("a", 1, 1, 10), item("b", 2, 1, 10), item("c", 3, 1, 10)]));
+    const pages = await pdfReaderWith(11, 4)(new ArrayBuffer(8));
+    expect(pages).toHaveLength(2);
   });
 });

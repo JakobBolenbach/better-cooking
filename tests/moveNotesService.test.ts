@@ -24,6 +24,8 @@ vi.mock("obsidian", () => {
 import { Notice } from "obsidian";
 import { PriceCatalogs } from "../src/priceCatalogService";
 import { PriceFetcher } from "../src/fetchPricesService";
+import { ReceiptsService } from "../src/receiptsService";
+import { MARKER_HEAD } from "../src/receiptNote";
 import { MoveNotes } from "../src/moveNotesService";
 import { CARD, LIST, layoutSetup } from "./layoutHarness";
 
@@ -51,9 +53,18 @@ function move(files: Record<string, string> = OLD, o: { failOn?: string; setting
   const getFile = v.vault.getAbstractFileByPath;
   v.vault.getAbstractFileByPath = ((p: string) => getFile(p) ?? v.vault.getFolderByPath(p)) as never;
   const renames: [string, string][] = [];
+  const fields: [string, Record<string, unknown>][] = [];
   /** The four stored note paths right after each rename, once Obsidian's listeners (`follow`) have run and before the command's own write. */
   const stored: string[] = [];
   const fileManager = {
+    processFrontMatter: async (f: { path: string }, fn: (fm: Record<string, unknown>) => void) => {
+      const fm: Record<string, unknown> = {};
+      fn(fm);
+      fields.push([f.path, fm]);
+      const text = v.texts.get(f.path) ?? "";
+      if (typeof fm.original === "string")
+        v.texts.set(f.path, text.replace(/^original:.*$/m, `original: "${fm.original}"`));
+    },
     renameFile: async (f: { path: string }, to: string) => {
       // The file object takes the new path below, like Obsidian's: the old one is kept for the events.
       const from = f.path;
@@ -89,6 +100,12 @@ function move(files: Record<string, string> = OLD, o: { failOn?: string; setting
     "Notiz.md": { "Recipes/Brot.md": 2, "Wochenplan.md": 1 },
   };
   const catalogs = new PriceCatalogs({ app: r.plugin.app as never, noteLang: () => "de", lists: r.lists });
+  const receipts = new ReceiptsService({
+    app: r.plugin.app as never,
+    noteLang: () => "de",
+    settings: () => r.plugin.settings,
+    lists: r.lists,
+  });
   const mover = new MoveNotes({
     app: r.plugin.app as never,
     noteLang: () => "de",
@@ -97,8 +114,9 @@ function move(files: Record<string, string> = OLD, o: { failOn?: string; setting
     settings: () => r.plugin.settings,
     save: (c) => r.save(c),
     recipeFolder: () => r.plugin.resolvedFolder(),
+    receipts: () => receipts.markedReceipts(),
   });
-  return { ...r, mover, renames, stored, catalogs, v };
+  return { ...r, mover, renames, fields, stored, catalogs, v };
 }
 
 describe("the plan", () => {
@@ -340,5 +358,116 @@ describe("while the mark is set", () => {
     await fetcher.run();
     expect(say).toHaveBeenCalledTimes(1);
     expect(shoppingText).not.toHaveBeenCalled();
+  });
+});
+
+describe("receipts (step 5 of ADR 0015)", () => {
+  const note = (extra = "") =>
+    extra.startsWith("original")
+      ? `${MARKER_HEAD.replace(/---\n$/, `${extra}---\n`)}\n# REWE\n`
+      : `${MARKER_HEAD}\n${extra}# REWE\n`;
+  const BON = { "Privat/Kassenbons/2026/rewe.md": note() };
+
+  it("plans the marked receipts of the old place, never a note that only lies there, and pins nothing before the move", async () => {
+    const r = move({ ...OLD, ...BON, "Privat/Kassenbons/2026/fremd.md": "no marker", "Privat/Notiz.md": "x" });
+    const plan = await r.mover.plan();
+    const item = plan.items.find((m) => m.kind === "receipts")!;
+    expect(item.from).toBe("Privat/Kassenbons");
+    expect(item.to).toBe("Better Cooking/Privat/Kassenbons");
+    expect(item.receipts).toEqual([
+      { note: "Privat/Kassenbons/2026/rewe.md", noteTo: "Better Cooking/Privat/Kassenbons/2026/rewe.md" },
+    ]);
+    expect(r.save).not.toHaveBeenCalled();
+  });
+
+  it("moves the notes and the linked originals, keeps the year folder, then pins the folder", async () => {
+    const r = move({
+      ...OLD,
+      "Privat/Kassenbons/2026/rewe.md": note('original: "[[Privat/Anhänge/rewe.pdf]]"\n'),
+      "Privat/Kassenbons/2026/ohne.md": note(),
+      "Privat/Anhänge/rewe.pdf": "pdf",
+      "Privat/Anhänge/fremd.pdf": "not linked",
+    });
+    await r.mover.run(await r.mover.plan());
+    const t = "Better Cooking/Privat";
+    expect(r.v.files.has(`${t}/Kassenbons/2026/rewe.md`)).toBe(true);
+    expect(r.v.files.has(`${t}/Kassenbons/2026/ohne.md`)).toBe(true);
+    expect(r.v.files.has(`${t}/Anhänge/rewe.pdf`)).toBe(true);
+    expect(r.v.files.has("Privat/Anhänge/fremd.pdf")).toBe(true);
+    expect(r.fields).toEqual([[`${t}/Kassenbons/2026/rewe.md`, { original: `[[${t}/Anhänge/rewe.pdf]]` }]]);
+    expect(r.plugin.settings.receiptsFolder).toBe(`${t}/Kassenbons`);
+    await r.lists.settle();
+    expect(r.lists.layout.current()).toBe("tree");
+  });
+
+  it("a receipt as the only old evidence is a move, so the command is never stuck on 'nothing to move' with the notice coming back", async () => {
+    const r = move(
+      { "Better Cooking/Shopping list.md": LIST, ...BON },
+      { settings: { shoppingList: "Better Cooking/Shopping list.md" } },
+    );
+    const plan = await r.mover.plan();
+    expect(plan.items.map((m) => m.kind)).toEqual(["receipts"]);
+    await r.mover.run(plan);
+    expect(r.v.files.has("Better Cooking/Privat/Kassenbons/2026/rewe.md")).toBe(true);
+    expect((await r.mover.plan()).items).toEqual([]);
+  });
+
+  it("pins nothing when nothing is marked, and nothing when a receipt could not move", async () => {
+    const none = move({ ...OLD, "Privat/Notiz.md": "no marker" });
+    await none.mover.run(await none.mover.plan());
+    expect(none.plugin.settings.receiptsFolder).toBe("");
+    const taken = move({ ...OLD, ...BON, "Better Cooking/Privat/Kassenbons/2026/rewe.md": note("# other\n") });
+    const plan = await taken.mover.plan();
+    expect(plan.items.find((m) => m.kind === "receipts")?.collision).toBe("exists");
+    await taken.mover.run(plan);
+    expect(taken.plugin.settings.receiptsFolder).toBe("");
+    expect(taken.v.files.has("Privat/Kassenbons/2026/rewe.md")).toBe(true);
+  });
+
+  it("moves the free receipts and does not pin while one stays blocked", async () => {
+    const r = move({
+      ...BON,
+      "Privat/Kassenbons/2026/zwei.md": note(),
+      "Better Cooking/Privat/Kassenbons/2026/zwei.md": note("# there\n"),
+    });
+    const plan = await r.mover.plan();
+    expect(plan.items[0].blocked).toBe(1);
+    await r.mover.run(plan);
+    expect(r.v.files.has("Better Cooking/Privat/Kassenbons/2026/rewe.md")).toBe(true);
+    expect(r.v.files.has("Privat/Kassenbons/2026/zwei.md")).toBe(true);
+    expect(r.plugin.settings.receiptsFolder).toBe("");
+  });
+
+  it("a folder the user named is a source, and ends in the target once its receipts are there", async () => {
+    const r = move({ "Mein/Bons/Jahr/2025/a.md": note() }, { settings: { receiptsFolder: "Mein/Bons" } });
+    await r.mover.run(await r.mover.plan());
+    expect(r.v.files.has("Better Cooking/Privat/Kassenbons/2025/a.md")).toBe(true);
+    expect(r.plugin.settings.receiptsFolder).toBe("Better Cooking/Privat/Kassenbons");
+  });
+
+  it("a note that cannot be read is not a receipt: nothing is planned or pinned for it", async () => {
+    const r = move({ ...OLD, ...BON });
+    const cached = r.v.vault.cachedRead;
+    r.v.vault.cachedRead = () => Promise.reject(new Error("no"));
+    const plan = await r.mover.plan();
+    expect(plan.items.some((m) => m.kind === "receipts")).toBe(false);
+    r.v.vault.cachedRead = cached;
+  });
+
+  it("an interrupted receipt (note moved, original not) is finished by the second run", async () => {
+    const t = "Better Cooking/Privat";
+    const r = move({
+      [`${t}/Kassenbons/2026/rewe.md`]: note('original: "[[Privat/Anhänge/rewe.pdf]]"\n'),
+      "Privat/Anhänge/rewe.pdf": "pdf",
+    });
+    const plan = await r.mover.plan();
+    expect(plan.items[0].receipts).toEqual([
+      {
+        note: `${t}/Kassenbons/2026/rewe.md`,
+        original: { from: "Privat/Anhänge/rewe.pdf", to: `${t}/Anhänge/rewe.pdf` },
+      },
+    ]);
+    await r.mover.run(plan);
+    expect(r.v.files.has(`${t}/Anhänge/rewe.pdf`)).toBe(true);
   });
 });

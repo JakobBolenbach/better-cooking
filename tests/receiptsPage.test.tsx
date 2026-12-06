@@ -1,0 +1,251 @@
+// @vitest-environment jsdom
+// The page "Receipts" (ADR 0014): import, review with corrections, sum check, duplicate warning, the original, save. Invented bons only.
+import { describe, expect, it, vi } from "vitest";
+import { act } from "preact/test-utils";
+import { h, render } from "preact";
+import { ReceiptsPage } from "../src/ui/receiptsPage";
+import type { ReceiptsApi } from "../src/ui/receiptsUi";
+import { readReceiptText } from "../src/receipts/readReceipt";
+import type { ReceiptDraft } from "../src/receiptsService";
+import { useGuide } from "./setupHarness";
+import { REWE_BON } from "./receipts/fixtures";
+
+const g = useGuide();
+
+function api(over: Partial<ReceiptsApi> & { hints?: string[]; original?: boolean } = {}) {
+  const read = (text: string) => {
+    const r = readReceiptText(text);
+    if (!r.ok) return Promise.resolve({ ok: false as const, message: `Cannot read: ${r.reason}` });
+    const draft: ReceiptDraft = {
+      receipt: r.receipt,
+      source: over.original ? "pdf" : "text",
+      packHints: over.hints ?? r.receipt.lines.map(() => ""),
+      ...(over.original ? { original: { name: "bon.pdf", data: new ArrayBuffer(4) } } : {}),
+    };
+    return Promise.resolve({ ok: true as const, draft });
+  };
+  const save = vi.fn<ReceiptsApi["save"]>(
+    over.save ??
+      (async () => ({
+        ok: true as const,
+        path: "Better Cooking/Private/Receipts/2026/x.md",
+        folder: "Better Cooking/Private/Receipts",
+      })),
+  );
+  return {
+    keepOriginalPreset: false,
+    pickFromVault: vi.fn(async () => undefined),
+    readPdf: vi.fn(() => read(REWE_BON)),
+    readText: vi.fn(read),
+    duplicate: vi.fn(async () => undefined),
+    openNote: vi.fn(),
+    ...over,
+    save,
+  } satisfies ReceiptsApi;
+}
+
+const mount = (a: ReceiptsApi) => {
+  g.root.classList.add("rz-app");
+  return act(() => render(h(ReceiptsPage, { api: a, onBack: () => undefined }), g.root));
+};
+const flush = () => act(async () => void (await new Promise((r) => setTimeout(r, 0))));
+const type = (input: HTMLInputElement | HTMLTextAreaElement, value: string) =>
+  act(() => {
+    input.value = value;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+const tap = (el: Element | null | undefined) =>
+  act(async () => {
+    (el as HTMLElement).click();
+    await new Promise((r) => setTimeout(r, 0));
+  });
+const byLabel = (label: string) =>
+  [...g.root.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.trim() === label);
+const cell = (label: string, i = 0) =>
+  [...g.root.querySelectorAll<HTMLLabelElement>("label.rz-bon-zelle")]
+    .filter((l) => l.querySelector(".rz-feld-name")?.textContent === label)
+    .map((l) => l.querySelector("input,select")!)[i] as HTMLInputElement;
+const toReview = async (a: ReceiptsApi) => {
+  await mount(a);
+  await type(g.root.querySelector("textarea")!, REWE_BON);
+  await tap(byLabel("Read text"));
+};
+
+describe("import", () => {
+  it("shows what the page does, the warning about the unencrypted folder and the limit, and reads no network", async () => {
+    await mount(api());
+    expect(g.root.textContent).toContain("Nothing is sent over the network");
+    expect(g.root.textContent).toContain("not encrypted");
+    expect(g.root.textContent).toContain("does not read photos");
+  });
+
+  it("reads pasted text into the review, and says why a text cannot be read", async () => {
+    const a = api();
+    await mount(a);
+    await type(g.root.querySelector("textarea")!, "nothing useful");
+    await tap(byLabel("Read text"));
+    expect(g.root.querySelector('[role="alert"]')?.textContent).toContain("Cannot read");
+    await type(g.root.querySelector("textarea")!, REWE_BON);
+    await tap(byLabel("Read text"));
+    expect(a.readText).toHaveBeenCalledTimes(2);
+    expect(g.root.querySelectorAll("li.rz-bon-zeile").length).toBeGreaterThan(5);
+  });
+
+  it("offers the vault first and the device second", async () => {
+    await mount(api());
+    const labels = [...g.root.querySelectorAll("button")].map((b) => b.textContent?.trim());
+    expect(labels.indexOf("Choose a file from the vault")).toBeLessThan(
+      labels.indexOf("Choose a file from this device"),
+    );
+  });
+
+  it("does nothing when the vault picker is closed", async () => {
+    const a = api();
+    await mount(a);
+    await tap(byLabel("Choose a file from the vault"));
+    expect(a.readPdf).not.toHaveBeenCalled();
+    expect(g.root.querySelector("li.rz-bon-zeile")).toBeNull();
+  });
+});
+
+describe("review", () => {
+  it("saves nothing until Save, then saves the receipt as it stands", async () => {
+    const a = api();
+    await toReview(a);
+    expect(a.save).not.toHaveBeenCalled();
+    await tap(byLabel("Save"));
+    expect(a.save).toHaveBeenCalledTimes(1);
+    const [, receipt, keep] = a.save.mock.calls[0];
+    expect([receipt.chain, receipt.totalCents, keep]).toEqual(["REWE", 935, false]);
+    expect(g.root.textContent).toContain("Receipt saved");
+    await tap(byLabel("Open note"));
+    expect(a.openNote).toHaveBeenCalledWith("Better Cooking/Private/Receipts/2026/x.md");
+  });
+
+  it("shows the sum of lines against the printed total, and the difference in red once a line is wrong", async () => {
+    await toReview(api());
+    expect(g.root.textContent).toContain("Sum of lines: 9.35, printed total: 9.35");
+    expect(g.root.querySelector(".rz-bon-abweichung")).toBeNull();
+    await type(cell("Total", 0), "4,00");
+    expect(g.root.textContent).toContain("Sum of lines: 10.19");
+    expect(g.root.querySelector(".rz-bon-abweichung")?.textContent).toContain("Sum of lines");
+    expect(byLabel("Save with difference")).toBeTruthy();
+    expect(byLabel("Save")).toBeUndefined();
+  });
+
+  it("marks a cell that does not read and changes nothing from it", async () => {
+    await toReview(api());
+    const total = cell("Total", 0);
+    await type(total, "abc");
+    expect(total.getAttribute("aria-invalid")).toBe("true");
+    expect(g.root.textContent).toContain("Sum of lines: 9.35");
+    await type(total, "3,16");
+    expect(total.getAttribute("aria-invalid")).toBeNull();
+  });
+
+  it("removes a line, and the sum shows it", async () => {
+    await toReview(api());
+    const before = g.root.querySelectorAll("li.rz-bon-zeile").length;
+    await tap(g.root.querySelector('button[aria-label="Remove line KIWI GOLD"]'));
+    expect(g.root.querySelectorAll("li.rz-bon-zeile")).toHaveLength(before - 1);
+    expect(g.root.textContent).toContain("Sum of lines: 6.19");
+    expect(byLabel("Save with difference")).toBeTruthy();
+  });
+
+  it("confirms selected lines as regular price with one action, and says the plugin cannot tell", async () => {
+    const a = api();
+    await toReview(a);
+    expect(g.root.textContent).toContain("cannot tell an offer price from a regular price");
+    expect(byLabel("Confirm marked lines as regular price")!.disabled).toBe(true);
+    await tap(g.root.querySelector('input[aria-label="Mark KIWI GOLD"]'));
+    await tap(byLabel("Confirm marked lines as regular price"));
+    expect(g.root.querySelectorAll("select")[0].value).toBe("regular");
+    await tap(byLabel("Save"));
+    const receipt = a.save.mock.calls[0][1];
+    expect(receipt.lines.filter((l) => l.kind === "regular")).toHaveLength(1);
+  });
+
+  it("shows an earlier pack size as a suggestion and fills it only on a tap", async () => {
+    const a = api({ hints: ["500 g"] });
+    await toReview(a);
+    expect(cell("Pack", 0).value).toBe("");
+    await tap(byLabel("Suggested 500 g"));
+    expect(cell("Pack", 0).value).toBe("500 g");
+    expect(byLabel("Suggested 500 g")).toBeUndefined();
+  });
+
+  it("names a duplicate and still allows saving", async () => {
+    const a = api({ duplicate: vi.fn(async () => "Privat/Kassenbons/2026/old.md") });
+    await toReview(a);
+    await flush();
+    expect(g.root.textContent).toContain("already saved: Privat/Kassenbons/2026/old.md");
+    expect(byLabel("Save")!.disabled).toBe(false);
+  });
+
+  it("warns that a receipt without a time is a weaker duplicate key", async () => {
+    const a = api({ duplicate: vi.fn(async () => "x.md") });
+    await toReview(a);
+    await type(cell("Time"), "");
+    await flush();
+    expect(g.root.textContent).toContain("Without a time");
+  });
+
+  it("blocks Save for a date that is no date, and for an empty store name", async () => {
+    await toReview(api());
+    await type(cell("Date"), "04.12.2026");
+    expect(byLabel("Save")!.disabled).toBe(true);
+    await type(cell("Date"), "2026-12-04");
+    expect(byLabel("Save")!.disabled).toBe(false);
+    await type(cell("Store"), "///");
+    expect(byLabel("Save")!.disabled).toBe(true);
+  });
+
+  it("asks to confirm a store the plugin does not know", async () => {
+    await toReview(api());
+    expect(g.root.textContent).not.toContain("does not know this store");
+    await type(cell("Store"), "Beispielmarkt");
+    expect(g.root.textContent).toContain("does not know this store");
+  });
+
+  it("offers to keep the original only for a file, off unless the setting presets it", async () => {
+    await toReview(api({ original: true }));
+    const box = g.root.querySelector<HTMLInputElement>(".rz-haken-zeile input")!;
+    expect(box.disabled).toBe(false);
+    expect(box.checked).toBe(false);
+    expect(g.root.textContent).toContain("card numbers and TSE data included");
+  });
+
+  it("presets the box from the setting, and the user can still switch it off for this receipt", async () => {
+    const a = api({ original: true, keepOriginalPreset: true });
+    await toReview(a);
+    const box = g.root.querySelector<HTMLInputElement>(".rz-haken-zeile input")!;
+    expect(box.checked).toBe(true);
+    await tap(box);
+    await tap(byLabel("Save"));
+    expect(a.save.mock.calls[0][2]).toBe(false);
+  });
+
+  it("has no original for pasted text", async () => {
+    await toReview(api({ keepOriginalPreset: true }));
+    const box = g.root.querySelector<HTMLInputElement>(".rz-haken-zeile input")!;
+    expect(box.disabled).toBe(true);
+    expect(box.checked).toBe(false);
+    expect(g.root.textContent).toContain("Pasted text has no original");
+  });
+
+  it("shows a failed save and stays in the review", async () => {
+    const a = api({ save: vi.fn(async () => ({ ok: false as const, message: "Disk full." })) });
+    await toReview(a);
+    await tap(byLabel("Save"));
+    expect(g.root.querySelector('[role="alert"]')?.textContent).toContain("Disk full.");
+    expect(g.root.querySelectorAll("li.rz-bon-zeile").length).toBeGreaterThan(0);
+  });
+
+  it("discarding goes back to the import and writes nothing", async () => {
+    const a = api();
+    await toReview(a);
+    await tap(byLabel("Discard"));
+    expect(a.save).not.toHaveBeenCalled();
+    expect(g.root.querySelector("textarea")).not.toBeNull();
+  });
+});

@@ -51,6 +51,8 @@ export const SETTING_CATEGORY: Record<keyof Settings, Category | "internal"> = {
   shopReference: "shopping",
   shopOldDays: "shopping",
   cardsNote: "shopping",
+  receiptsFolder: "shopping",
+  keepReceiptOriginal: "shopping",
   mealPlan: "plan",
   extraProperties: "recipes",
   routine: "ai",

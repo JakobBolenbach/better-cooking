@@ -10,7 +10,16 @@ import type { ListKind } from "./listNoteResolve";
 import type { NoteLang } from "./noteFormat";
 import type { PriceCatalogs } from "./priceCatalogService";
 import type { Settings } from "./settings";
-import { hasPair, planMove, rebaseJob, rebaseKeys, type MoveItem, type MoveKind } from "./moveNotesPlan";
+import {
+  hasPair,
+  planMove,
+  type ReceiptMove,
+  rebaseJob,
+  rebaseKeys,
+  type MoveItem,
+  type MoveKind,
+  type ReceiptFound,
+} from "./moveNotesPlan";
 import { ensureFolder, findFile, findFolder, pathTaken } from "./vaultNames";
 
 export interface MoveHost {
@@ -22,6 +31,8 @@ export interface MoveHost {
   save: (change: Partial<Settings>) => Promise<void>;
   /** The recipe folder in use (`resolvedFolder`). */
   recipeFolder: () => string;
+  /** The marked receipts of every place (ADR 0014; `ReceiptsService.markedReceipts`). */
+  receipts: () => Promise<ReceiptFound[]>;
 }
 
 /** What the dialog shows and the run uses. */
@@ -101,7 +112,9 @@ export class MoveNotes {
   async plan(): Promise<MovePlan> {
     await this.host.lists.settle();
     const from = this.existing();
+    const receipts = await this.host.receipts();
     const items = planMove({
+      receipts,
       lang: this.host.noteLang(),
       from,
       taken: (p) =>
@@ -154,12 +167,41 @@ export class MoveNotes {
     if (Object.keys(fresh).length) await this.host.save(fresh);
   }
 
+  /** One receipt: the note, then the original it links, then the link in the note, so a note never points at nothing if the run stops between the two. */
+  private async moveReceipt(r: ReceiptMove) {
+    const h = this.host.app;
+    const note = findFile(this.vault, r.note);
+    if (!note) return;
+    if (r.noteTo) {
+      await ensureFolder(this.vault, r.noteTo.slice(0, r.noteTo.lastIndexOf("/")));
+      await h.fileManager.renameFile(note, r.noteTo);
+    }
+    const original = r.original && findFile(this.vault, r.original.from);
+    if (!r.original || !original) return;
+    await ensureFolder(this.vault, r.original.to.slice(0, r.original.to.lastIndexOf("/")));
+    await h.fileManager.renameFile(original, r.original.to);
+    // Links follow only if Obsidian is set to update them: the field is set here in any case.
+    const now = findFile(this.vault, r.noteTo ?? r.note);
+    if (now)
+      await h.fileManager.processFrontMatter(now, (fm: Record<string, unknown>) => {
+        fm.original = `[[${r.original?.to}]]`;
+      });
+  }
+
+  /** `receiptsFolder` is set after the move, and only if every receipt of every place reached the target: never a pin at a place the receipts did not reach. */
+  private async pinReceipts(items: readonly MoveItem[]) {
+    const all = items.filter((m) => m.kind === "receipts");
+    if (!all.length || all.some((m) => m.collision || m.blocked)) return;
+    if (this.host.settings().receiptsFolder !== all[0].to) await this.host.save({ receiptsFolder: all[0].to });
+  }
+
   /** Moves what the plan shows, one at a time. Stops at the first failure; what was moved stays moved. */
   async run(plan: MovePlan): Promise<MoveResult> {
     const todo = plan.items.filter((m) => !m.collision);
     const pair = hasPair(plan.items);
     const prices = todo.find((m) => m.kind === "prices");
     let moved = 0;
+    let at = "";
     try {
       await this.pin(todo);
       let marked = false;
@@ -169,6 +211,15 @@ export class MoveNotes {
           await this.host.save({ moveUnfinished: prices.from });
           marked = true;
         }
+        if (m.kind === "receipts") {
+          for (const r of m.receipts ?? []) {
+            at = r.note;
+            await this.moveReceipt(r);
+            moved++;
+          }
+          continue;
+        }
+        at = m.from;
         const file: TAbstractFile | null = m.folder ? this.vault.getFolderByPath(m.from) : findFile(this.vault, m.from);
         if (!file) continue;
         const cut = m.to.lastIndexOf("/");
@@ -177,10 +228,10 @@ export class MoveNotes {
         await this.settle(m);
         moved++;
       }
+      await this.pinReceipts(plan.items);
       // The pair is whole again (both moved now, or the Stores note was moved by the run before): the mark goes.
       if (this.markDone()) await this.host.save({ moveUnfinished: "" });
     } catch (e) {
-      const at = todo[moved]?.from ?? "";
       new Notice(tr("moveFailed", { path: at, error: errorText(e) }));
       return { moved, failedAt: at };
     }

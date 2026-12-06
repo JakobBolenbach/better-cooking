@@ -1,6 +1,6 @@
 // The plan of the move command (ADR 0015): targets, collisions, the pair, and the keys that follow a moved folder. Pure, self-written paths.
 import { describe, expect, it } from "vitest";
-import { hasPair, inTree, planMove, rebaseKeys, targetOf, type MoveInput } from "../src/moveNotesPlan";
+import { hasPair, inTree, planMove, rebaseKeys, receiptTarget, targetOf, type MoveInput } from "../src/moveNotesPlan";
 
 const input = (from: MoveInput["from"], taken: MoveInput["taken"] = () => null): MoveInput => ({
   lang: "de",
@@ -97,5 +97,14 @@ describe("rebaseKeys", () => {
     expect(rebaseKeys({ "Liste.md": 1 }, "Liste.md", "Better Cooking/Liste.md")).toEqual({
       "Better Cooking/Liste.md": 1,
     });
+  });
+});
+
+describe("receiptTarget", () => {
+  it("keeps the year folder and the name, never a doubled folder", () => {
+    const t = "Better Cooking/Privat/Kassenbons";
+    expect(receiptTarget("Privat/Kassenbons/2026/x.md", t)).toBe(`${t}/2026/x.md`);
+    expect(receiptTarget("Mein/Ordner/2025/x.md", t)).toBe(`${t}/2025/x.md`);
+    expect(receiptTarget("Mein/Ordner/x.md", t)).toBe(`${t}/x.md`);
   });
 });

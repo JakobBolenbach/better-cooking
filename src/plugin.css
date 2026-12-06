@@ -5399,3 +5399,94 @@ settings:
   align-items: flex-start;
   color: var(--k-tinte);
 }
+
+/* ---------- Receipts (ADR 0014): the import page and the review screen ---------- */
+.rz-bon-seite,
+.rz-bon {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.rz-bon-wahl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+/* The cells of the header and of a line: as many columns as fit, one on a phone. */
+.rz-bon-felder {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+}
+.rz-bon-zelle {
+  min-width: 0;
+}
+.rz-root .rz-bon-zelle input[type="text"] {
+  min-height: 40px;
+}
+.rz-root .rz-bon-zelle select {
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--k-linie-stark);
+  background: var(--k-flaeche);
+  color: var(--k-tinte);
+  font: inherit;
+  font-size: 16px;
+}
+.rz-root .rz-bon-zelle input.rz-bon-falsch {
+  border-color: var(--k-gefahr);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--k-gefahr) 18%, transparent);
+}
+.rz-bon-summe {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.rz-bon-summe p {
+  margin: 0;
+}
+.rz-bon-abweichung {
+  font-weight: 600;
+  color: var(--k-gefahr-tinte);
+}
+.rz-bon-liste {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rz-bon-zeile {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--k-linie);
+  border-radius: var(--k-r-s);
+  background: var(--k-flaeche);
+}
+.rz-bon-kopf {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+.rz-bon-kopf .rz-bon-zelle {
+  flex: 1;
+}
+.rz-root .rz-bon-haken {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 0 0 9px;
+  accent-color: var(--k-akzent);
+}
+.rz-bon-fuss {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}

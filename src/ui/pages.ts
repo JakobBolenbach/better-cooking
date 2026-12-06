@@ -4,19 +4,29 @@
 // and by the row of the page "settings" (#219, #250: all options and one step of the guide at a time), which has its own row below the lists.
 // The page "stores" (Stores & prices, #238) has no navigation entry either: a button on the shopping list and one in the settings open it,
 // and Back and Esc lead to the page it was opened from. The page "shopPlan" (Shopping plan, #238) is opened by a button on the shopping list;
-// Back and Esc lead there.
+// Back and Esc lead there. The page "receipts" (Receipts, ADR 0014) has no navigation entry: a command and a button in the settings of the shopping list open it; Back and Esc lead to the page it was opened from.
 import type { IconName } from "./icons";
 import type { Key } from "../i18n";
 import type { EscapeLayer } from "./keyboard";
 
 /** "change" is the old name of "settings" (#219, #250); a request for it shows the page "settings". */
 export type Page =
-  "overview" | "shopping" | "plan" | "cook" | "cards" | "setup" | "settings" | "stores" | "shopPlan" | "change";
+  | "overview"
+  | "shopping"
+  | "plan"
+  | "cook"
+  | "cards"
+  | "receipts"
+  | "setup"
+  | "settings"
+  | "stores"
+  | "shopPlan"
+  | "change";
 
 export const canonicalPage = (p: Page): Page => (p === "change" ? "settings" : p);
 
 export interface SubPage {
-  id: Exclude<Page, "overview" | "cards" | "setup" | "settings" | "stores" | "shopPlan" | "change">;
+  id: Exclude<Page, "overview" | "cards" | "receipts" | "setup" | "settings" | "stores" | "shopPlan" | "change">;
   icon: IconName;
   label: Key;
 }

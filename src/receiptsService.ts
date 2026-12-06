@@ -1,0 +1,269 @@
+// Receipts in the vault (ADR 0014, part 1): reads a picked PDF or pasted text into a draft for the review, proposes items from the earlier receipts,
+// names a duplicate, and on "Save" writes one note per receipt into `<receipts folder>/<year>/` and, only if the user chose, the original into the
+// attachments folder beside it. Nothing is written before the user confirms; a failed save leaves no half note and no stray original (the note is written first, the original after it). The pure parts are
+// src/receiptNote.ts, src/receiptPlaces.ts, src/receiptMatch.ts and src/receipts/. Tested in tests/receiptsService.test.ts.
+import { Notice, normalizePath, type App, type TFile } from "obsidian";
+import { joinPath } from "./folder";
+import { errorText } from "./failedText";
+import { tr, type Key } from "./i18n";
+import type { ListFiles } from "./listFiles";
+import type { NoteLang } from "./noteFormat";
+import { buildMemory, propose, type Memory, type NoteChoices } from "./receiptMatch";
+import {
+  dedupOf,
+  finalize,
+  frontMatterOf,
+  hasReceiptMarker,
+  noteText,
+  problems,
+  readHead,
+  readLines,
+  receiptFileBase,
+  yearOf,
+} from "./receiptNote";
+import type { ReceiptFound } from "./moveNotesPlan";
+import { attachmentsFolder, placeSet, writeFolder } from "./receiptPlaces";
+import { readReceiptPdf } from "./receipts/readPdf";
+import { readReceiptText, type ImportFailure, type ImportResult } from "./receipts/readReceipt";
+import { RECEIPT_MAX_BYTES } from "./receipts/textLines";
+import type { Receipt, ReceiptSource } from "./receipts/types";
+import { createNote, ensureFolder, findFile, findFolder, pathTaken } from "./vaultNames";
+import type { Settings } from "./settings";
+
+/** What the plugin gives the service. */
+export interface ReceiptsHost {
+  app: App;
+  noteLang: () => NoteLang;
+  settings: () => Pick<Settings, "receiptsFolder" | "keepReceiptOriginal">;
+  lists: Pick<ListFiles, "settle" | "receipts" | "layout">;
+}
+
+/** A read receipt for the review: the lines to correct, the pack sizes earlier receipts suggest (never filled in), and the bytes of the original (in memory only). */
+export interface ReceiptDraft {
+  receipt: Receipt;
+  source: ReceiptSource;
+  /** Per line: the pack size an earlier receipt of the chain had for the same printed name; "" when none. */
+  packHints: string[];
+  original?: { name: string; data: ArrayBuffer };
+}
+
+export type ReadOutcome = { ok: true; draft: ReceiptDraft } | { ok: false; message: string };
+export type SaveOutcome = { ok: true; path: string; folder: string } | { ok: false; message: string };
+
+const FAILURES: Record<ImportFailure, Key> = {
+  size: "receiptsErrSize",
+  pages: "receiptsErrPages",
+  items: "receiptsErrItems",
+  scan: "receiptsErrScan",
+  failed: "receiptsErrFailed",
+  empty: "receiptsErrEmpty",
+  layout: "receiptsErrLayout",
+  total: "receiptsErrTotal",
+  lines: "receiptsErrLines",
+};
+
+/** The extension of an original: a PDF only (a receipt file the plugin read). */
+const originalName = (base: string): string => `${base}.pdf`;
+
+interface Known extends NoteChoices {
+  path: string;
+  mtime: number;
+  dedup: string;
+  /** The raw `original` field (a link), or "". */
+  original: string;
+}
+
+export class ReceiptsService {
+  /** What was read from a marked note, by path, for the change time it was read at. */
+  private cache = new Map<string, Known>();
+
+  constructor(private host: ReceiptsHost) {}
+
+  private get vault() {
+    return this.host.app.vault;
+  }
+
+  private places(): string[] {
+    return placeSet(this.host.settings().receiptsFolder, this.host.noteLang());
+  }
+
+  /** The folder a new receipt goes to: the setting, else the layout's place or the other one that holds a marked receipt (src/receiptPlaces.ts). */
+  async folder(): Promise<string> {
+    await this.host.lists.settle();
+    await this.host.lists.receipts.settle(this.places());
+    return writeFolder({
+      explicit: this.host.settings().receiptsFolder,
+      layout: this.host.lists.layout.current(),
+      lang: this.host.noteLang(),
+      exists: (p) => findFolder(this.vault, p) !== null,
+      holds: (p) => this.host.lists.receipts.holds(p),
+    });
+  }
+
+  /**
+   * The marked receipts of every place of the set (ADR 0014 "Reading more than one place"), each with the path of the original its `original` link
+   * resolves to: what the move command moves (ADR 0015 step 5). Only a note whose head was read and carries the marker counts; one that cannot be read is left out.
+   */
+  async markedReceipts(): Promise<ReceiptFound[]> {
+    await this.host.lists.settle();
+    await this.host.lists.receipts.settle(this.places());
+    const out: ReceiptFound[] = [];
+    for (const place of this.places()) {
+      for (const f of this.host.lists.receipts.files(place)) {
+        const k = await this.readNote(f);
+        if (k)
+          out.push({ place, note: f.path, ...(k.original ? { original: this.originalPath(k.original, f.path) } : {}) });
+      }
+    }
+    return out;
+  }
+
+  /** The vault path a link `[[path|alias]]` in the field `original` resolves to, when the file is there. */
+  private originalPath(link: string, from: string): string | undefined {
+    const target = /^\[\[([^\]|#]+)/.exec(link.trim())?.[1]?.trim();
+    if (!target) return undefined;
+    const cache = this.host.app.metadataCache as {
+      getFirstLinkpathDest?: (l: string, f: string) => { path: string } | null;
+    };
+    return cache?.getFirstLinkpathDest?.(target, from)?.path ?? findFile(this.vault, target)?.path;
+  }
+
+  // ---------------------------------------------------------------- reading a file or a text
+
+  /** A PDF: a file over the size cap is refused before its bytes are read at all. */
+  async readPdf(name: string, size: number, read: () => Promise<ArrayBuffer>): Promise<ReadOutcome> {
+    if (size > RECEIPT_MAX_BYTES) return this.draftOf({ ok: false, reason: "size" }, "pdf");
+    const data = await read();
+    // pdf.js transfers the buffer it is given to its worker and leaves it empty: it reads a copy, and the original keeps its bytes.
+    return this.draftOf(await readReceiptPdf(data.slice(0)), "pdf", { name, data });
+  }
+
+  async readText(text: string): Promise<ReadOutcome> {
+    return this.draftOf(readReceiptText(text), "text");
+  }
+
+  private async draftOf(
+    r: ImportResult,
+    source: ReceiptSource,
+    original?: ReceiptDraft["original"],
+  ): Promise<ReadOutcome> {
+    if (!r.ok) return { ok: false, message: tr(FAILURES[r.reason]) };
+    const memory = await this.memory();
+    const lines = r.receipt.lines.map((l) => ({ ...l, item: propose(memory, r.receipt.chain, l).item }));
+    const packHints = r.receipt.lines.map((l) => propose(memory, r.receipt.chain, l).packHint);
+    return {
+      ok: true,
+      draft: { receipt: { ...r.receipt, lines }, source, packHints, ...(original ? { original } : {}) },
+    };
+  }
+
+  // ---------------------------------------------------------------- the earlier receipts
+
+  /** The marked notes of the places, each read once per change time (a note without the marker is never read as a receipt). */
+  private async known(): Promise<Known[]> {
+    await this.host.lists.receipts.settle(this.places());
+    const out: Known[] = [];
+    for (const place of this.places()) {
+      for (const f of this.host.lists.receipts.files(place)) {
+        const k = await this.readNote(f);
+        if (k) out.push(k);
+      }
+    }
+    return [...new Map(out.map((k) => [k.path, k])).values()];
+  }
+
+  private async readNote(f: TFile): Promise<Known | undefined> {
+    const mtime = f.stat.mtime;
+    const had = this.cache.get(f.path);
+    if (had?.mtime === mtime) return had;
+    try {
+      const text = await this.vault.cachedRead(f);
+      if (!hasReceiptMarker(text)) return undefined;
+      const head = readHead(text) ?? {};
+      const k: Known = {
+        path: f.path,
+        mtime,
+        dedup: head.dedup ?? "",
+        original: head.original ?? "",
+        chain: head.chain ?? "",
+        date: head.date ?? "",
+        lines: readLines(text),
+      };
+      this.cache.set(f.path, k);
+      return k;
+    } catch {
+      return undefined;
+    }
+  }
+
+  private async memory(): Promise<Memory> {
+    return buildMemory(await this.known());
+  }
+
+  /** The path of a marked note that has the same dedup hash in any place (the review names it; the user may still save). */
+  async duplicate(r: Receipt): Promise<string | undefined> {
+    const dedup = dedupOf(finalize(r));
+    return (await this.known()).find((k) => k.dedup === dedup)?.path;
+  }
+
+  // ---------------------------------------------------------------- saving
+
+  /**
+   * Writes the receipt the user confirmed: the note with all its fields first, then the original if the user chose it, then the link to the
+   * original in the note. If a step fails, what was written before is trashed again, so there is no half note and no stray original.
+   */
+  async save(draft: ReceiptDraft, edited: Receipt, keepOriginal: boolean): Promise<SaveOutcome> {
+    const receipt = finalize(edited);
+    if (problems(receipt).length) return { ok: false, message: tr("receiptsSaveFailed", { error: tr("failed") }) };
+    const written: TFile[] = [];
+    try {
+      const folder = await this.folder();
+      const dedup = dedupOf(receipt);
+      const year = await ensureFolder(this.vault, joinPath(folder, yearOf(receipt)));
+      const base = this.freeBase(year, receipt, dedup);
+      const file = await createNote(this.vault, year, base, base, noteText(receipt, this.host.noteLang()));
+      written.push(file);
+      await this.setFields(file, frontMatterOf(receipt, { source: draft.source }));
+      if (keepOriginal && draft.original) {
+        const original = await this.writeOriginal(folder, base, draft.original.data);
+        written.push(original);
+        await this.setFields(file, { original: `[[${original.path}]]` });
+      }
+      this.cache.delete(file.path);
+      return { ok: true, path: file.path, folder };
+    } catch (e) {
+      for (const f of written)
+        await this.host.app.fileManager.trashFile(f).catch(() => new Notice(tr("receiptsFileLeft", { file: f.path })));
+      return { ok: false, message: tr("receiptsSaveFailed", { error: errorText(e) }) };
+    }
+  }
+
+  private setFields(file: TFile, fields: Record<string, unknown>): Promise<void> {
+    return this.host.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
+      for (const [k, v] of Object.entries(fields)) fm[k] = v;
+    });
+  }
+
+  /** The first file name that is free in the year folder: 6 characters of the id, then 8, then a counter. */
+  private freeBase(dir: string, r: Receipt, dedup: string): string {
+    for (let n = 0; n < 100; n++) {
+      const base = receiptFileBase(r, dedup, n);
+      if (!pathTaken(this.vault, joinPath(dir, `${base}.md`))) return base;
+    }
+    return receiptFileBase(r, dedup, 100);
+  }
+
+  private async writeOriginal(folder: string, base: string, data: ArrayBuffer): Promise<TFile> {
+    const dir = await ensureFolder(this.vault, attachmentsFolder(folder, this.host.noteLang()));
+    let n = 0;
+    let path = joinPath(dir, originalName(base));
+    while (pathTaken(this.vault, path)) path = joinPath(dir, originalName(`${base} ${++n}`));
+    return this.vault.createBinary(normalizePath(path), data);
+  }
+
+  /** Opens a saved note. */
+  async open(path: string): Promise<void> {
+    const file = findFile(this.vault, path);
+    if (file) await this.host.app.workspace.getLeaf("tab").openFile(file);
+  }
+}

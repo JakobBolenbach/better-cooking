@@ -11,5 +11,6 @@ export function createMover(p: BetterCookingPlugin): MoveNotes {
     settings: () => p.settings,
     save: (change) => p.save(change),
     recipeFolder: () => p.resolvedFolder(),
+    receipts: () => p.receipts.markedReceipts(),
   });
 }
