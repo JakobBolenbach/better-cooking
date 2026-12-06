@@ -131,7 +131,7 @@ describe("the bound of eight candidates", () => {
     const r = planShopping(items, allJa, prices, req());
     expect(r.leftOut).toEqual(["S0", "S1"]);
   });
-  it("searches at most 4 stores plus one more with a few hundred tours, quickly", () => {
+  it("searches sets of at most 4 stores with a few hundred tours, quickly", () => {
     const eight = many.slice(0, 8).map((s, i) => ({ ...s, at: north(3 + i, i % 2 ? 0.2 : -0.2) }));
     const prices = eight.flatMap((s, i) => [price(`k${i}`, s.id, 1)]);
     const list = eight.map((_, i) => item(`k${i}`));
@@ -140,7 +140,6 @@ describe("the bound of eight candidates", () => {
     expect(Date.now() - t0).toBeLessThan(2000);
     expect(r.byStoreCount).toHaveLength(4);
     expect(r.best?.missing.length).toBe(4);
-    expect(r.coversMissing).toBe(1);
   });
 });
 

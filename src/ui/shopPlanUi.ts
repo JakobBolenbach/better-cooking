@@ -13,7 +13,7 @@ export interface ShopPlanUi {
   /** Ids of the ticked stores; null until the user ticks: then every store is used. */
   picked: string[] | null;
   setPicked: (ids: string[]) => void;
-  /** The number of stores of the chosen variant; undefined until the user taps one (and nothing is remembered on this device): the cheapest is shown. */
+  /** The number of stores of the chosen variant; undefined until the user taps one (and nothing is remembered on this device): the best one is shown. */
   storeCount: number | undefined;
   setStoreCount: (n: number) => void;
 }

@@ -308,14 +308,10 @@ function offRouteNotes(view: PlanView): string[] {
   ];
 }
 
-/** Detours, what one more store brings, stores left out, stores without prices and a date that is not valid. A damaged note is named here unless the summary of sources (`sourced`) already says it per chain. */
+/** Detours, stores left out, stores without prices and a date that is not valid. A damaged note is named here unless the summary of sources (`sourced`) already says it per chain. */
 export function Notes({ view, mode, sourced }: { view: PlanView; mode: PlanMode; sourced?: boolean }) {
   const lines = [
     ...view.hints.map((h) => detourText(h, mode)),
-    view.extraStoreSaving !== null && view.extraStoreSaving > 0
-      ? tr("shopPlanMoreSaves", { sum: money(view.extraStoreSaving) })
-      : "",
-    view.coversMissing > 0 ? tr("shopPlanMoreCovers", { n: view.coversMissing }) : "",
     view.leftOut.length ? tr("shopPlanLeftOut", { n: MAX_CANDIDATES, stores: view.leftOut.join(", ") }) : "",
     view.noPrices.length ? tr("shopPlanNoPrices", { stores: view.noPrices.join(", ") }) : "",
     ...offRouteNotes(view),

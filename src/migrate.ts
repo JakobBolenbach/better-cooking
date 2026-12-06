@@ -129,7 +129,7 @@ export function cleanListRecipes(x: unknown): ListRecipes {
 const OLD_COSTS = { shopStoreCost: 2, shopKmCost: 0.3 } as const;
 
 /**
- * Once per device and file: a saved cost that equals the old default exactly was never chosen by the user, so it becomes 0. Any other
+ * Once per vault (the values and the flag are in the synced settings): a saved cost that equals the old default exactly was never chosen by the user, so it becomes 0. Any other
  * saved value stays and counts. The flag `shopCostsReset` is set at the same time, so a value the user types later (also 2) stays.
  */
 function resetOldCosts(s: Record<string, unknown>): Record<string, unknown> {

@@ -30,8 +30,6 @@ export const shopPlanDe = {
   shopPlanDetour: "{store} nur für {items}: Laden und Weg kosten {costs}.",
   shopPlanDetourSaves: "Dort sparst du {sum} bei diesen Artikeln.",
   shopPlanDetourDrop: "Mit „Nur diese Läden“ lässt du ihn weg.",
-  shopPlanMoreSaves: "Ein Laden mehr würde {sum} sparen.",
-  shopPlanMoreCovers: "Ein Laden mehr würde {n} der fehlenden Artikel abdecken.",
   shopPlanLeftOut: "Nicht versucht (mehr als {n} Läden): {stores}.",
   shopPlanNoPrices: "Keine Preise für deine Artikel notiert: {stores}.",
   shopPlanOffer: "Angebot",

@@ -147,8 +147,6 @@ export function planShopping(
     mode: req.mode,
     best: null,
     byStoreCount: [],
-    extraStoreSaving: null,
-    coversMissing: 0,
     travelCounted,
     tour: !!tour,
     offRoute: [],
@@ -190,38 +188,18 @@ function finish(r: ShopResult, stores: ShopStore[]): ShopResult {
 }
 
 /**
- * Mode "atMost": the best plan per store count up to N, the plan to show, and the best plan with exactly N + 1 stores by the same
- * ranking. The plan to show is the variant of the requested store count when it is offered (src/shopVariants.ts), else the best overall.
- * The saving is only given when that plan misses as many items as the best one; otherwise it covers more (coversMissing). Both belong to
- * the best overall: for another variant that the user picked they are empty.
+ * Mode "atMost": the best plan per store count up to N (ADR 0016: the search stops at N, the variants replace the line "one more store would
+ * save"), and the plan to show: the variant of the requested store count when it is offered (src/shopVariants.ts), else the best overall.
  */
-function searchSets(
-  ctx: Context,
-  storeCount?: number,
-): Pick<ShopResult, "byStoreCount" | "extraStoreSaving" | "coversMissing"> & { best: Built | null } {
+function searchSets(ctx: Context, storeCount?: number): Pick<ShopResult, "byStoreCount"> & { best: Built | null } {
   const n = Math.min(ctx.s.maxStores, ctx.stores.length);
-  const kMax = Math.min(n + 1, ctx.stores.length);
-  const byCount: (Built | null)[] = Array.from({ length: kMax }, () => null);
-  for (let k = 1; k <= kMax; k++)
+  const byCount: (Built | null)[] = Array.from({ length: n }, () => null);
+  for (let k = 1; k <= n; k++)
     for (const subset of combinations(ctx.stores.length, k)) {
       const built = buildPlan(ctx, subset, false);
       if (built && better(built, byCount[k - 1])) byCount[k - 1] = built;
     }
-  const shown = byCount.slice(0, n);
-  const byStoreCount = shown.map((b) => b?.plan ?? null);
-  const variants = variantList(byStoreCount);
-  const auto = pickVariant(variants);
-  const picked = pickVariant(variants, storeCount);
-  const best = picked ? shown[picked.stores - 1] : null;
-  const plus = kMax > n && picked === auto ? byCount[n] : null;
-  const result = {
-    best,
-    byStoreCount,
-    extraStoreSaving: null,
-    coversMissing: 0,
-  };
-  if (!best || !plus) return result;
-  const fewer = best.plan.missing.length - plus.plan.missing.length;
-  if (fewer === 0) return { ...result, extraStoreSaving: Math.max(0, cents(best.plan.ranking - plus.plan.ranking)) };
-  return { ...result, coversMissing: Math.max(0, fewer) };
+  const byStoreCount = byCount.map((b) => b?.plan ?? null);
+  const picked = pickVariant(variantList(byStoreCount), storeCount);
+  return { best: picked ? byCount[picked.stores - 1] : null, byStoreCount };
 }

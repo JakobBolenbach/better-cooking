@@ -123,9 +123,6 @@ export interface PlanView {
   hints: HintView[];
   /** The plans for 1, 2, ... stores side by side (mode atMost, at least two that are worth showing, else empty); the shown one is marked. */
   variants: VariantView[];
-  /** What one more store saves (atMost), or null. */
-  extraStoreSaving: number | null;
-  coversMissing: number;
   leftOut: string[];
   noPrices: string[];
   invalidToday: boolean;
@@ -310,8 +307,6 @@ export function planView(result: ShopResult, input: PlanInput, req: ViewRequest)
     withDistance: result.withDistance,
     hints: result.hints.map((h) => hintView(h, input, prices)),
     variants: variantChoices(result.byStoreCount, plan),
-    extraStoreSaving: result.extraStoreSaving,
-    coversMissing: result.coversMissing,
     leftOut: result.leftOut,
     noPrices: result.noPrices,
     invalidToday: result.warnings.some((w) => w.kind === "invalidToday"),

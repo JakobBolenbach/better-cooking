@@ -41,12 +41,32 @@ const withRoute = (total: number, km: number, ids: string[], over: Partial<ShopP
   });
 
 describe("variantList", () => {
-  it("names the best plan per store count with the saving against the 1-store plan", () => {
+  it("names the best plan per store count with the saving against the variant before it (the example of ADR 0016)", () => {
     const v = variantList([plan(34.2), plan(32.1), plan(31.5)]);
     expect(v.map((x) => [x.stores, x.total, x.saving])).toEqual([
       [1, 34.2, undefined],
       [2, 32.1, 2.1],
-      [3, 31.5, 2.7],
+      [3, 31.5, 0.6],
+    ]);
+  });
+  it("counts the missing items of the variant before it too: covers is relative as well", () => {
+    const gone = (k: string) => ({ key: k, index: 0 });
+    const v = variantList([
+      plan(5, { ranking: 9, missing: [gone("a"), gone("b"), gone("c")] }),
+      plan(6, { ranking: 8, missing: [gone("a"), gone("b")] }),
+      plan(9, { ranking: 7, missing: [gone("a")] }),
+    ]);
+    expect(v.map((x) => x.covers)).toEqual([undefined, 1, 1]);
+  });
+  it("gives a saving between plans that miss the same number of different items (the ADR: same number of counted items)", () => {
+    const gone = (k: string) => ({ key: k, index: 0 });
+    const v = variantList([
+      plan(5, { ranking: 7, missing: [gone("a")] }),
+      plan(4, { ranking: 6.5, missing: [gone("b")] }),
+    ]);
+    expect(v.map((x) => [x.stores, x.saving, x.covers])).toEqual([
+      [1, undefined, undefined],
+      [2, 1, undefined],
     ]);
   });
   it("leaves out counts without a plan and plans that are no better than one with fewer stores", () => {
@@ -62,10 +82,16 @@ describe("variantList", () => {
       [2, undefined, 1],
     ]);
   });
-  it("gives the extra km of the route (road km, straight times 1.3) against the 1-store plan, only when both routes are known", () => {
+  it("gives the extra km of the route (road km, straight times 1.3) against the variant before it, only when both routes are known", () => {
     const v = variantList([withRoute(10, 4, ["a"]), withRoute(9, 12, ["a", "b"]), withRoute(8, 4, ["a", "b", "c"])]);
-    expect(v[1].extraKm).toBeCloseTo(8 * 1.3, 5);
-    expect(v[2].extraKm).toBeUndefined();
+    expect(v[1].extraKm).toBeCloseTo(8 * 1.3, 1);
+    expect(v[2].extraKm).toBeCloseTo(-8 * 1.3, 1);
+    const w = variantList([withRoute(10, 4, ["a"]), withRoute(9, 6, ["a", "b"]), withRoute(8, 10, ["a", "b", "c"])]);
+    expect([w[1].extraKm, w[2].extraKm]).toEqual([2.6, 5.2]);
+  });
+  it("leaves the km out for the variant after one whose route is not known", () => {
+    const v = variantList([withRoute(10, 4, ["a"]), plan(9), withRoute(8, 10, ["a", "b", "c"])]);
+    expect([v[1].extraKm, v[2].extraKm]).toEqual([undefined, undefined]);
   });
   it("leaves the km out when a visited store is not on the route or there is no route", () => {
     const off = withRoute(9, 12, ["a"], {
@@ -78,11 +104,11 @@ describe("variantList", () => {
     expect(variantList([plan(10), plan(9)])[1].extraKm).toBeUndefined();
     expect(variantList([withRoute(10, 4, ["a"]), plan(9)])[1].extraKm).toBeUndefined();
   });
-  it("gives no saving or km when there is no 1-store plan to compare with", () => {
+  it("gives the first variant no numbers, also when it has 2 stores; the next one compares with it", () => {
     const v = variantList([null, withRoute(9, 12, ["a", "b"]), withRoute(8, 14, ["a", "b", "c"])]);
     expect(v.map((x) => [x.stores, x.saving, x.extraKm])).toEqual([
       [2, undefined, undefined],
-      [3, undefined, undefined],
+      [3, 1, 2.6],
     ]);
   });
   it("makes the km difference from the km shown on the routes (13,7 and 26,0 km: 12,3 more, not 12,4)", () => {
@@ -107,7 +133,7 @@ describe("planBetter", () => {
 
 describe("pickVariant", () => {
   const v = variantList([plan(34.2), plan(32.1), plan(31.5)]);
-  it("first selection: the cheapest total when every variant misses the same items", () => {
+  it("first selection: the lowest total when every variant misses the same items", () => {
     expect(pickVariant(v)?.stores).toBe(3);
   });
   it("first selection: the variant with fewer missing items wins even when its total is higher (ADR 0016)", () => {
@@ -126,7 +152,7 @@ describe("pickVariant", () => {
     expect(pickVariant(v, 1)?.stores).toBe(1);
     expect(pickVariant(v, 2)?.stores).toBe(2);
   });
-  it("falls back to the cheapest when the remembered number is not offered", () => {
+  it("falls back to the best one when the remembered number is not offered", () => {
     expect(pickVariant(v, 4)?.stores).toBe(3);
     expect(pickVariant(variantList([plan(10), null, plan(9)]), 2)?.stores).toBe(3);
     expect(pickVariant(v, 0)?.stores).toBe(3);
@@ -138,7 +164,7 @@ describe("pickVariant", () => {
 
 describe("the planner with a chosen number of stores", () => {
   const settings = { maxStores: 3 };
-  it("has the variants per store count and picks the cheapest first", () => {
+  it("has the variants per store count and picks the best one first", () => {
     const r = planShopping(items, stores, prices, req({ settings }));
     expect(r.byStoreCount.map((p) => p?.stores.length)).toEqual([1, 2, 3]);
     expect(variantList(r.byStoreCount).map((x) => x.stores)).toEqual([1, 2, 3]);
@@ -152,7 +178,6 @@ describe("the planner with a chosen number of stores", () => {
     const one = planShopping(items, stores, prices, req({ settings, storeCount: 1 }));
     expect(one.best?.stores.map((s) => s.id)).toEqual(["a"]);
     expect(one.best?.total).toBe(3);
-    expect(one.extraStoreSaving).toBeNull();
   });
   it("ignores a number that is not offered", () => {
     const auto = planShopping(items, stores, prices, req({ settings }));

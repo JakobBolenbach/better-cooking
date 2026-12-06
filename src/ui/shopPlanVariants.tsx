@@ -12,7 +12,7 @@ export const variantHead = (v: VariantView): string =>
     ? tr("shopVariantOne", { sum: money(v.total) })
     : tr("shopVariantMany", { n: v.stores, sum: money(v.total) });
 
-/** "spart 2,10 €, 3,1 km mehr": against the 1-store plan; the km only when they are known. */
+/** "spart 2,10 €, 3,1 km mehr": against the variant before it; the km only when they are known. */
 export const variantDetail = (v: VariantView): string =>
   [
     v.saving !== undefined ? tr("shopVariantSaves", { sum: money(v.saving) }) : "",

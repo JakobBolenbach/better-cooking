@@ -60,13 +60,13 @@ const click = (el: Element | undefined) =>
   });
 
 describe("variants on the page", () => {
-  it("shows one button per number of stores, the cheapest pressed first, the saving against 1 store, no cost counted by default", () => {
+  it("shows one button per number of stores, the cheapest pressed first, the saving against the variant before, no cost counted by default", () => {
     setLanguage("en");
     mount(NO_KM);
     expect(buttons().map((b) => b.textContent)).toEqual([
       "1 store: €3.00",
       "2 stores: €2.50saves €0.50",
-      "3 stores: €2.20saves €0.80",
+      "3 stores: €2.20saves €0.30",
     ]);
     expect(buttons().map((b) => b.getAttribute("aria-pressed"))).toEqual(["false", "false", "true"]);
     expect(g.root.querySelector("[role=group]")?.getAttribute("aria-label")).toBe("Plans by number of stores");
@@ -128,7 +128,7 @@ describe("variants on the page", () => {
     mount(KM);
     expect(buttons().every((b) => !/km/.test(b.textContent ?? ""))).toBe(true);
   });
-  it("with a place and stops: the km of the route more than the 1-store plan, as a number with one decimal; none for a plan with a store off the route", () => {
+  it("with a place and stops: the km of the route more than the variant before it, as a number with one decimal; none for a plan with a store off the route", () => {
     setLanguage("en");
     mount(ROUTE(row("Penny", 2, "100002") + row("Kaufland", 6, "DE1234")));
     const rest = buttons().map((b) => b.querySelector(".rz-sp-variante-rest")?.textContent ?? "");
@@ -136,7 +136,7 @@ describe("variants on the page", () => {
     // Penny at 2 km: round trip 4 km; with Kaufland at 6 km: 12 km, so 8 km straight = 10.4 km road.
     expect(rest[1]).toBe("saves €0.50, 10.4 km more");
     // The third store has no stop here: it is not on the route, its km are not known.
-    expect(rest[2]).toBe("saves €0.80");
+    expect(rest[2]).toBe("saves €0.30");
   });
   it("is no button group in the mode with chosen stores", async () => {
     setLanguage("en");

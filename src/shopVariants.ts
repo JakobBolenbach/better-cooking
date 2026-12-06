@@ -1,6 +1,6 @@
 // The variants of a plan (ADR 0016): the best plan for each number of stores, side by side ("1 Laden: 34,20 €" | "2 Läden: 32,10 €, spart 2,10 €,
 // 3,1 km mehr"). Pure functions, no Obsidian, no network, no clock. The planner (src/shopPlan.ts) makes one plan per store count; this file says which
-// of them are worth showing, what each saves against the 1-store plan and how many km it adds, and which one is shown first or after the user's tap.
+// of them are worth showing, what each saves against the variant before it and how many km it adds, and which one is shown first or after the user's tap.
 // A variant is shown only when it exists and is better than every variant with fewer stores (fewer missing items, or a lower ranking): a plan with more
 // stores that costs the same or more, with the user's own cost per store and km counted, is no choice. Tested in tests/shopVariants.test.ts.
 
@@ -14,11 +14,11 @@ export interface PlanVariant {
   stores: number;
   plan: ShopPlan;
   total: number;
-  /** What it saves against the 1-store plan (positive only; only when both miss the same number of items). */
+  /** What it saves against the variant shown before it (positive only; only when both miss the same number of items). */
   saving?: number;
-  /** How many more of the missing items of the 1-store plan it covers. */
+  /** How many more of the missing items of the variant shown before it it covers. */
   covers?: number;
-  /** Km of the road (straight times 1.3, one decimal) it adds to the 1-store route; negative: fewer. Only when every visited store of both plans is on the route. */
+  /** Km of the road (straight times 1.3, one decimal) it adds to the route of the variant shown before it; negative: fewer. Only when every visited store of both plans is on the route. */
   extraKm?: number;
 }
 
@@ -42,19 +42,19 @@ export function variantList(byStoreCount: readonly (ShopPlan | null)[]): PlanVar
     top = p;
     kept.push({ stores: i + 1, plan: p, total: p.total });
   });
-  const base = kept[0]?.stores === 1 ? kept[0].plan : null;
-  if (!base) return kept;
-  const baseKm = routeKm(base);
+  // Every number is against the variant shown before it, so the gain of each further store can be read (ADR 0016, "spart 0,60 €").
   return kept.map((v, i) => {
     if (i === 0) return v;
+    const prev = kept[i - 1].plan;
     const out = { ...v };
-    if (v.plan.missing.length === base.missing.length) {
-      const saving = cents(base.total - v.total);
+    if (v.plan.missing.length === prev.missing.length) {
+      const saving = cents(prev.total - v.total);
       if (saving > EPS) out.saving = saving;
-    } else if (v.plan.missing.length < base.missing.length) out.covers = base.missing.length - v.plan.missing.length;
+    } else if (v.plan.missing.length < prev.missing.length) out.covers = prev.missing.length - v.plan.missing.length;
     const km = routeKm(v.plan);
-    if (km !== undefined && baseKm !== undefined) {
-      const extra = Math.round((roadKmShown(km) - roadKmShown(baseKm)) * 10) / 10;
+    const prevKm = routeKm(prev);
+    if (km !== undefined && prevKm !== undefined) {
+      const extra = Math.round((roadKmShown(km) - roadKmShown(prevKm)) * 10) / 10;
       if (extra !== 0) out.extraKm = extra;
     }
     return out;

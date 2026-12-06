@@ -49,7 +49,7 @@ export interface PlanRequest {
   estimate?: (index: number) => number | undefined;
   /** The place (2 decimals): with it the travel of a set is its tour (src/shopTour.ts); without it the stores' one-way `km` count as before. */
   home?: LatLng;
-  /** Mode "atMost": the number of stores of the variant to show as the plan (src/shopVariants.ts); one that is not offered is ignored and the cheapest is shown. */
+  /** Mode "atMost": the number of stores of the variant to show as the plan (src/shopVariants.ts); one that is not offered is ignored and the best one is shown. */
   storeCount?: number;
 }
 
@@ -186,10 +186,6 @@ export interface ShopResult {
   best: ShopPlan | null;
   /** Mode "atMost": index 0 = best plan with 1 store, 1 = with 2, ... up to N (null: no plan with that count). */
   byStoreCount: (ShopPlan | null)[];
-  /** Mode "atMost": best ranking minus the ranking of the best plan with N + 1 stores (never negative); null when there is none or when that plan misses a different number of items (then see coversMissing). */
-  extraStoreSaving: number | null;
-  /** Mode "atMost": how many missing items the best plan with N + 1 stores covers more. */
-  coversMissing: number;
   travelCounted: boolean;
   /** Tour mode (the request had a home): travel is the tour. Stores of the plan that are not on the route (no position) are named in `offRoute`; they cost the per-store cost and no km. */
   tour: boolean;

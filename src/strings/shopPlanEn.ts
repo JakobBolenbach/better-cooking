@@ -32,8 +32,6 @@ export const shopPlanEn: Record<keyof typeof shopPlanDe, string> = {
   shopPlanDetour: "{store} only for {items}: the store and the way cost {costs}.",
   shopPlanDetourSaves: "There the items save {sum}.",
   shopPlanDetourDrop: "Drop it with “Only these stores”.",
-  shopPlanMoreSaves: "One more store would save {sum}.",
-  shopPlanMoreCovers: "One more store would cover {n} of the missing items.",
   shopPlanLeftOut: "Not tried (more than {n} stores): {stores}.",
   shopPlanNoPrices: "No prices noted for your items: {stores}.",
   shopPlanOffer: "offer",
