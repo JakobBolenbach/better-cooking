@@ -44,6 +44,8 @@ export interface MatchProduct {
   brand?: string;
   /** The pack in the Amount syntax ("500 g", "per kg"); without it the size in the title is tried. */
   amount?: string;
+  /** A generic word the retailer's page leaves out ("Mineralwasser" for "SilberQuelle Naturell", src/chains/brandKinds.ts): read like a word of the title, never shown. */
+  extra?: string;
 }
 
 export interface ProductMatch<T extends MatchProduct> {
@@ -139,9 +141,10 @@ export function prepareProduct(p: MatchProduct): PreparedProduct {
   const title = withoutBrand(p.title, p.brand);
   const amount = p.amount ?? titleAmount(title);
   const numbers = numbersOf(title);
-  const whole = prepareText(p.title, title, amount, numbers);
+  const read = (text: string) => (p.extra ? `${text} ${p.extra}` : text);
+  const whole = prepareText(p.title, read(title), amount, numbers);
   const parts = splitTitleOr(title, (w) => isKind(canon(foldName(w)))).map((text) =>
-    prepareText(p.title, text, amount, numbers),
+    prepareText(p.title, read(text), amount, numbers),
   );
   return parts.length ? { ...whole, parts } : whole;
 }
