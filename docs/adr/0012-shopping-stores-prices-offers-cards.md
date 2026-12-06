@@ -1,6 +1,6 @@
 # 0012: Shopping: stores, prices, offers and loyalty cards
 
-- Status: Accepted, amended 01.12.2026, 02.12.2026, 03.12.2026, 04.12.2026 and 05.12.2026 (EDEKA offers, owner decision); owner confirmations 05.12.2026; amended 06.12.2026 for REWE by ADR 0018
+- Status: Accepted, amended 01.12.2026, 02.12.2026, 03.12.2026, 04.12.2026 and 05.12.2026 (EDEKA offers, owner decision); amended 06.12.2026 for REWE by ADR 0018; owner confirmations 05.12.2026 and 06.12.2026 (the two engineer choices and the open owner question of the EDEKA amendment)
 - Date: 2026-12-01 (proposed 2026-11-30)
 - Decided by: Jakob Bolenbach (the owner's decisions); choices by the Engineer are listed separately and stand until the owner says otherwise
 
@@ -696,6 +696,8 @@ Owner decision of Jakob Bolenbach, 05.12.2026 (issue #406): **EDEKA offers are f
 
 This replaces the decision "EDEKA is left out" (Engineer decision of 01.12.2026, owner input 8 of 02.12.2026, "Not built"). The places that carry it are marked "superseded 05.12.2026" in the text; they are not deleted. What is built is the Engineer's design of this decision; the points marked "(Engineer choice)" are for the owner to confirm.
 
+**Confirmed by the owner 06.12.2026:** two engineer choices and one open owner question of this amendment: the chain is removed again if EDEKA asks ("Consequences", engineer choice); the owner question whether markets without an offer page are shown disabled is answered: they are not listed ("Results left out, closed markets and the search after a block"); the prices are stored in one note per chain, not per market ("What is stored", engineer choice). Nothing else of this amendment is decided by this line.
+
 ### The conflict with EDEKA's terms, stated plainly
 
 The terms of use "Nutzungsbedingungen für Inhalte von EDEKA.de" (https://www.edeka.de/services/nutzungsbedingungen/, read on 02.12.2026 and 04.12.2026, the text did not change between the readings) **forbid what this decision builds**:
@@ -731,13 +733,13 @@ The terms of use "Nutzungsbedingungen für Inhalte von EDEKA.de" (https://www.ed
 
 ### Results left out, closed markets and the search after a block
 
-- **Results without an offer page.** The market search lists a market only when its box links the market's page and its offer page. Whether a market without that link has no offer page is **unverified** (in a sample of three results, one was left out). The search therefore counts what it leaves out and says it: "Nicht aufgeführt: {n} Treffer ohne Angebotsseite." beside the list, or "EDEKA nennt hier {n} Treffer, aber keinen mit Angebotsseite." when nothing is left, so the user can tell "not found" from "found, but not usable". Whether to show such markets disabled with the reason is an **owner decision, open**.
+- **Results without an offer page.** The market search lists a market only when its box links the market's page and its offer page. Whether a market without that link has no offer page is **unverified** (in a sample of three results, one was left out). The search therefore counts what it leaves out and says it: "Nicht aufgeführt: {n} Treffer ohne Angebotsseite." beside the list, or "EDEKA nennt hier {n} Treffer, aber keinen mit Angebotsseite." when nothing is left, so the user can tell "not found" from "found, but not usable". Whether to show such markets disabled with the reason is an **owner decision, open**. _(confirmed by the owner 06.12.2026: such markets are not listed; the count beside the list stays)_
 - **A closed market.** A page that is gone (404, 410) is "search for the market again". If EDEKA answers a closed market with 200 and another page (a search or the list of markets), the page has no validity line and no offer and ends as `changed` (7 days of pause), not as "search for the market again", as Fristo's closed market does. Chosen for now: `changed` is the safe result (nothing is written); a dedicated check is open until the real behaviour is known.
 - **The search after a block.** The market search keeps no memory of a `blocked` answer: every new tap sends a request again, like the market searches of the other chains. It is one request per tap by the user, never automatic. Remembering a block per session is open.
 
 ### What is stored
 
-Facts only, as for every chain: per offer the name, the price (what a customer pays: "Festpreis" or "Rabattierter Preis"), the **app price flagged** (a row with only an app price is an app-only row, shown "nur mit App" like Penny's), the pack text, the base price (when one clear price is given), the category (only to drop non-food: "Non-Food", "Drogerie", "Tiernahrung" and the like) and the day it is valid until (and from). No images, no image addresses, no descriptions beyond the pack line, no coupon or PAYBACK texts, no ids of EDEKA's products (the row's id is the offer's own id on the page, the UUID of its `dialog-angebot-<uuid>`, and goes into the prices note like the offer ids of other chains). The offers go into the **prices note of the chain** (D1: prices are per chain; the note's header names the market the offers are from), in the folder for prices, like Penny's or Kaufland's. The page shows "Niedrigster Gesamtpreis der letzten 30 Tage" and a percentage; this is **no "statt" price** and is not stored as an earlier price.
+Facts only, as for every chain: per offer the name, the price (what a customer pays: "Festpreis" or "Rabattierter Preis"), the **app price flagged** (a row with only an app price is an app-only row, shown "nur mit App" like Penny's), the pack text, the base price (when one clear price is given), the category (only to drop non-food: "Non-Food", "Drogerie", "Tiernahrung" and the like) and the day it is valid until (and from). No images, no image addresses, no descriptions beyond the pack line, no coupon or PAYBACK texts, no ids of EDEKA's products (the row's id is the offer's own id on the page, the UUID of its `dialog-angebot-<uuid>`, and goes into the prices note like the offer ids of other chains). The offers go into the **prices note of the chain** (D1: prices are per chain; the note's header names the market the offers are from), in the folder for prices, like Penny's or Kaufland's _(one note per chain, not per market: Engineer choice, confirmed by the owner 06.12.2026)_. The page shows "Niedrigster Gesamtpreis der letzten 30 Tage" and a percentage; this is **no "statt" price** and is not stored as an earlier price.
 
 The market the user picks becomes a stop of the Stores note (`Use` = `yes`, the chain, a name, the address, the position from the search page and the market's id), like any chain's market. The offers of the market and the validity of the page decide the offer week (Monday to Saturday as shown); a page that already shows next week is a preview and never makes the offers fresh.
 
@@ -751,6 +753,6 @@ The market the user picks becomes a stop of the Stores note (`Use` = `yes`, the 
 
 ### Consequences
 
-- EDEKA is the only chain whose terms of use forbid what the plugin does, and the plugin does it. This is the owner's decision (the user is responsible). If EDEKA asks to stop, or a court or an authority says so, the chain is removed in the next release (Engineer choice, to be confirmed by the owner); an asked-for consent (an e-mail to EDEKA) is still possible and would make this addendum's conflict section obsolete.
+- EDEKA is the only chain whose terms of use forbid what the plugin does, and the plugin does it. This is the owner's decision (the user is responsible). If EDEKA asks to stop, or a court or an authority says so, the chain is removed in the next release (Engineer choice, confirmed by the owner 06.12.2026); an asked-for consent (an e-mail to EDEKA) is still possible and would make this addendum's conflict section obsolete.
 - The README ("Network use, accounts and privacy"), `docs/architecture.md` (a row for each new file), the user guide, the CHANGELOG ("Unreleased") and the first-run notice say so.
 - Tests use self-written pages that copy the structure of the two pages with invented markets, names and addresses; no text of the real pages is committed.
