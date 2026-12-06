@@ -101,7 +101,7 @@ Settings, all adjustable: maximum number of stores (default 3), cost per extra s
 
 ### Stage 2: prices from the user's own AI
 
-- **Receipt photo, flyer photo or pasted flyer text** go to the user's own AI (the existing setting); the plugin fetches nothing. The README gets its own entry in "Network use, accounts and privacy" for this, like "Translate with your own AI". The AI normalises the lines to generic item names; the user corrects them in a review before anything is saved. The result goes into the price book with its source. The photos are sent to the AI and not stored by the plugin.
+- _(Receipts: ADR 0014 replaces this for receipts, with a file import, a review and a note per receipt; a receipt photo goes to the user's own AI only on that route. Flyers stay as written here.)_ **Receipt photo, flyer photo or pasted flyer text** go to the user's own AI (the existing setting); the plugin fetches nothing. The README gets its own entry in "Network use, accounts and privacy" for this, like "Translate with your own AI". The AI normalises the lines to generic item names; the user corrects them in a review before anything is saved. The result goes into the price book with its source. The photos are sent to the AI and not stored by the plugin.
 - A flyer photo is also the way for chains that block plain requests (Aldi Süd, Netto, REWE). _(Aldi Süd is now fetched: superseded 02.12.2026, see below)_ _(REWE: a flyer photo stays the way for its offers; its shelf prices are read as [ADR 0018](0018-rewe-prices-from-stationary-search.md) says, amended 06.12.2026)_ _(Kaufland is now fetched, see the amendment, "Sources"; a flyer photo stays the way for chains that are not built.)_
 
 ### Stage 3: offers from the retailers' own pages, on click
@@ -130,7 +130,7 @@ These stand until the owner says otherwise. The bullets marked "confirmed by the
 - The price book columns above. _(confirmed by the owner 06.12.2026)_
 - Tips are written by hand only. The owner wanted tips for loyalty customers; they are welcome as hand-written lines and may come from the AI review later. _(confirmed by the owner 06.12.2026)_
 - Stage 3 takes only items on the shopping list. _(Superseded for offers, see the amendment, "Sources" and the database-right decision under "Storage".)_
-- Receipt and flyer photos are not stored by the plugin. _(confirmed by the owner 06.12.2026: only that flyer photos are not stored; the receipt part is not confirmed here; a later ADR on receipts decides it)_
+- Receipt and flyer photos are not stored by the plugin. _(confirmed by the owner 06.12.2026: only that flyer photos are not stored; the receipt part is not confirmed here; a later ADR on receipts decides it)_ _(Decided by [ADR 0014](0014-receipts-and-purchase-history.md), accepted 06.12.2026: a receipt original is kept only if the user chooses, written on Save; flyer photos stay unstored.)_
 - **QR code is deferred.** Stage 1 shows barcode, typed number and photo. Once a card is known whose QR content the user can enter as text, `qrcode-generator` (MIT, about 20 KB) is added as the owner decided on 01.12.2026, with its license file in `licenses/`, its banner through `esbuild.config.mjs` and an entry in THIRD_PARTY_NOTICES.md, each with a reason in the PR (bundle size matters on mobile). An own encoder would be a few hundred lines of Reed-Solomon and mask logic.
 
 ## Consequences
