@@ -108,7 +108,9 @@ export interface PreparedProduct {
 /** A retailer product ready to be matched against any number of items. */
 export function prepareProduct(p: MatchProduct): PreparedProduct {
   const title = withoutBrand(p.title, p.brand);
-  const amount = p.amount ?? titleAmount(title);
+  // A weight in the title beats "je Stück" in the pack field (a pack of unknown content), once for the whole title, so every "oder" part gets the pack of the title.
+  const titled = titleAmount(title);
+  const amount = p.amount && !(titled && parseAmount(p.amount)?.perPiece) ? p.amount : titled;
   const numbers = numbersOf(title);
   const whole = prepareText(p.title, title, amount, numbers);
   const parts = splitTitleOr(title, (w) => isKind(canon(foldName(w)))).map((text) =>
