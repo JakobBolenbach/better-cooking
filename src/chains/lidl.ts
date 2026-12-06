@@ -8,6 +8,7 @@
 // flyer is the only source). Sent to Lidl: the town for the store search (an address path), nothing else; the postcode never leaves the device.
 // Tests: tests/chains/lidlFetch.test.ts, tests/fetchLidlService.test.ts.
 
+import { hasOfferRegion } from "./lidlPayload";
 import { changed } from "./offerWeek";
 import {
   type FlyerEntry,
@@ -45,8 +46,7 @@ const NO_MARKET: ChainOutcome = {
 };
 
 /** The offer region of a market: its code, "0" (national) when it has none that reads as one. */
-const regionOf = (market: Market | null): string =>
-  /^\d{1,3}$/.test(market?.region ?? "") ? (market?.region ?? "0") : "0";
+const regionOf = (market: Market | null): string => (hasOfferRegion(market?.region) ? (market?.region ?? "0") : "0");
 
 /** The checks that end a run before any download: another flyer than the one asked about, a flyer read already, a flyer read before and not accepted. */
 function checkBeforeDownload(

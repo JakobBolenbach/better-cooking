@@ -6,8 +6,9 @@
 // (src/shopTour.ts), straight km times 1.3, times the cost per km; a store without a position is "not on the route" (named, per-store cost only). Without
 // the place the old rule holds: travel counts only when EVERY candidate store has a one-way distance (km, doubled, times the cost per km), else it
 // is ignored for all and the result names the stores without distance.
-// Plans rank by the number of missing items first (fewer always wins), then by total plus a stand-in for every missing item (the same for the item in every
-// plan: its cheapest real price in any store, else its cheapest substitute price, else its reference price, D9, else nothing; ADR 0016, choice 6), then fewer stores (the earlier set stays).
+// The winner of a store count is picked by the number of missing items first (fewer always wins), then by `choice` (the ranking without the offers that have no comparison price), then fewer stores. The ranking is total plus a stand-in for every missing item (the same for the item in every
+// plan: its cheapest real price in any store, else its cheapest substitute price, else its reference price, D9, else nothing; ADR 0016, choice 6); on a tie the earlier set stays.
+// An offer without a comparison price (no regular price anywhere, no estimate) takes no part in choosing the stores: it is not in the coverage and not in the number, and is added after the stores are chosen (ADR 0016, choice 4, A9).
 // Missing items are listed, with the cheapest store and price elsewhere; they add nothing to the plan's own `total` (the page's shown total adds their stand-ins). With at least two stores visited, a store used for one or two items that cost
 // less than its per-store and trip cost comes with a "detour" hint, the plan is not changed. A store that sells
 // nothing of the list is dropped first (atMost), then at most MAX_CANDIDATES (8) candidates are tried as sets: the stores the user said "yes" to first,
@@ -21,6 +22,7 @@ import {
   DEFAULT_SHOP_SETTINGS,
   MAX_CANDIDATES,
   MAX_STORES,
+  isOffer,
   isoDay,
   isSubstitutePrice,
   realScope,
@@ -47,11 +49,11 @@ function* combinations(n: number, k: number, from = 0, acc: number[] = []): Gene
   for (let i = from; i <= n - (k - acc.length); i++) yield* combinations(n, k, i + 1, [...acc, i]);
 }
 
-/** Fewer missing items first, then a lower ranking (total + missing prices); on a tie the earlier plan stays (fewer stores, then store order). */
+/** Fewer missing items first, then a lower choice number (the ranking without the offers that have no comparison price); on a tie the earlier plan stays (fewer stores, then store order). */
 const better = (a: Built, b: Built | null): boolean => planBetter(a.plan, b?.plan ?? null);
 
 /** The candidates of mode "atMost": stores that sell something, at most MAX_CANDIDATES ("yes" stores first, then most priced items, ties: the earlier). */
-function atMostCandidates(all: ShopStore[], counts: number[], sums: number[]) {
+function atMostCandidates(all: ShopStore[], counts: number[], sums: number[], hasPrice: boolean[]) {
   const priced = all.map((_, i) => i).filter((i) => counts[i] > 0);
   const yes = (i: number) => (all[i].ja ? 1 : 0);
   // The strongest by coverage, then the cheaper by the sum of its own prices (a lower sum for the same items), then the earlier.
@@ -61,7 +63,8 @@ function atMostCandidates(all: ShopStore[], counts: number[], sums: number[]) {
   const keep = new Set(ranked.slice(0, MAX_CANDIDATES));
   return {
     picked: priced.filter((i) => keep.has(i)),
-    noPrices: all.filter((_, i) => counts[i] === 0).map((st) => st.name),
+    // "Without prices" is about the note: a store with only offers that have no comparison price has prices, it only takes no candidate place.
+    noPrices: all.filter((_, i) => !hasPrice[i]).map((st) => st.name),
     leftOut: priced.filter((i) => !keep.has(i)).map((i) => all[i].name),
   };
 }
@@ -72,8 +75,10 @@ function hintsFor(ctx: Context, { subset, at }: Built): ShopHint[] {
   if (visited.length < 2) return [];
   const hints: ShopHint[] = [];
   for (const pos of visited) {
-    const mine = at.flatMap((p, ii) => (p === pos ? [ii] : []));
-    if (mine.length > 2) continue;
+    // An offer without a comparison price took no part in choosing the stores, so it neither argues for a store nor against a hint.
+    const mine = at.flatMap((p, ii) => (p === pos && !ctx.noCompare[ii] ? [ii] : []));
+    // Only such offers here: the hint would name no item and count no saving, so there is none (a store chosen for an offer alone is the user's choice).
+    if (mine.length === 0 || mine.length > 2) continue;
     const price = (ii: number, si: number) => ctx.offers[ii][si]?.price ?? Infinity;
     const here = mine.reduce((t, ii) => t + price(ii, subset[pos]), 0);
     const costs = cents(
@@ -130,6 +135,38 @@ function cheapestSubstitute(all: ShopStore[], perItem: Map<string, NeedPrice>[])
   });
 }
 
+/**
+ * Per item: is it an offer without a comparison price (ADR 0016, choice 4, A9)? Its usable prices include an offer and no store has a real regular price for it (a "statt"
+ * price counts as one; a substitute product's price, a fallback row and an ai-no row do not: they are estimates or guesses, choice 5), and the request has no estimate. The comparison looks at every store of the note, not only the chosen ones (ADR 0016, choice 5: any chain).
+ * Such an item takes no part in choosing the stores. When that holds for every item nothing is left to choose by, so all of them take part as before (also when the
+ * rest of the list has no price at all).
+ */
+function offersWithoutComparison(
+  items: ShopItem[],
+  perItem: Map<string, NeedPrice>[],
+  prices: PriceRow[],
+  s: ShopSettings,
+  req: PlanRequest,
+): boolean[] {
+  const regular = prices.filter((r) => !isOffer(r) && !r.substitute && !r.fallback && !r.aiNo);
+  const flags = items.map((it, ii) => {
+    if (![...perItem[ii].values()].some((p) => p.offer && !isSubstitutePrice(p))) return false;
+    return req.estimate?.(ii) === undefined && usablePrices(it, regular, s, req.today).size === 0;
+  });
+  // Nothing left to choose by: no item that takes part has a store price at all (everything is such an offer, or the rest has no price), so all take part as before.
+  return items.some((_, ii) => !flags[ii] && perItem[ii].size > 0) ? flags : flags.map(() => false);
+}
+
+/** Per store, the items it prices that take part in choosing the stores (`counts`, their `sums`), and whether it has any price in the note at all (`hasPrice`). */
+function storeCounts(all: ShopStore[], perItem: Map<string, NeedPrice>[], noCompare: boolean[]) {
+  const taking = perItem.filter((_, ii) => !noCompare[ii]);
+  return {
+    counts: all.map((st) => taking.filter((m) => m.has(st.id)).length),
+    sums: all.map((st) => taking.reduce((t, m) => t + (m.get(st.id)?.price ?? 0), 0)),
+    hasPrice: all.map((st) => perItem.some((m) => m.has(st.id))),
+  };
+}
+
 /** Plans for the request: see the header of this file. Stores with the same id as an earlier one are ignored. */
 export function planShopping(
   items: ShopItem[],
@@ -142,8 +179,9 @@ export function planShopping(
   const all = storesIn.filter((st) => !seen.has(st.id) && !!seen.add(st.id));
   const scope = realScope(all, req);
   const perItem = items.map((it) => usablePrices(it, prices, s, req.today, scope));
-  const counts = all.map((st) => perItem.filter((m) => m.has(st.id)).length);
-  const sums = all.map((st) => perItem.reduce((t, m) => t + (m.get(st.id)?.price ?? 0), 0));
+  // Decided before the candidates: an offer without a comparison price takes no part in picking them either (ADR 0016, choice 4).
+  const noCompare = offersWithoutComparison(items, perItem, prices, s, req);
+  const { counts, sums, hasPrice } = storeCounts(all, perItem, noCompare);
   const warnings: ShopResult["warnings"] = isoDay(req.today) === null ? [{ kind: "invalidToday" }] : [];
   let picked: number[],
     noPrices: string[] = [],
@@ -153,7 +191,7 @@ export function planShopping(
     picked = all.map((_, i) => i).filter((i) => ids.includes(all[i].id));
     const unknown = ids.filter((id) => !seen.has(id));
     if (unknown.length) warnings.push({ kind: "unknownStore", ids: unknown });
-  } else ({ picked, noPrices, leftOut } = atMostCandidates(all, counts, sums));
+  } else ({ picked, noPrices, leftOut } = atMostCandidates(all, counts, sums, hasPrice));
   const stores = picked.map((i) => all[i]);
   const tour = req.home && isLatLng(req.home) ? { home: req.home, cache: new Map<string, Tour>() } : undefined;
   // Tour mode: every store is placed by its stop or "not on the route"; the old rule names the stores without a distance.
@@ -177,6 +215,7 @@ export function planShopping(
   const ctx: Context = {
     items,
     stores,
+    noCompare,
     travelCounted,
     s,
     ...(tour ? { tour } : {}),

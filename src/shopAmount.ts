@@ -98,3 +98,9 @@ export function priceForAmount(pack: PackPrice, need: Need): number | null {
   const packs = packsNeeded(pack, need);
   return packs === null ? null : cents(packs * pack.price);
 }
+
+/** A size in the title ("2 kg", "500 g", "0,75 l") in the Amount syntax; undefined when there is none. */
+export function titleAmount(title: string): string | undefined {
+  const m = /(\d+(?:[.,]\d+)?)\s*(kg|g|ml|l)(?![\p{L}])/iu.exec(title);
+  return m ? `${m[1]} ${m[2]}` : undefined;
+}

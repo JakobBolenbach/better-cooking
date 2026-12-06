@@ -4,7 +4,7 @@ import { STEMS } from "./compoundSorts";
 import { ingredientKeyUncached } from "./ingredientKey";
 import { normalize, tail } from "./ingredientWords";
 import { EMPTY_MILLS, PLAIN_COMPOUNDS, NON_FOOD_PARTS, PROCESSED_PREFIXES, PROCESSED_WORDS } from "./productMatchWords";
-import { parseAmount } from "./shopAmount";
+import { parseAmount, titleAmount } from "./shopAmount";
 import { foldName } from "./shopPrices";
 import { isPacketUnit } from "./unitConversion";
 import type { PreparedItem, PreparedProduct } from "./productMatch";
@@ -88,16 +88,22 @@ const isCubeSize = (amount?: string): boolean => {
   return !!a && !a.loose && a.unit === "g" && a.size >= 42 && Number.isInteger(a.size / 42);
 };
 
+/** The cube size in the pack field, or in the title when the field is "je Stück" (a pack of unknown content, so the title is the only size there is). */
+const isCubePack = (p: PreparedProduct): boolean => {
+  if (isCubeSize(p.amount)) return true;
+  return !!p.amount && !!parseAmount(p.amount)?.perPiece && isCubeSize(titleAmount(p.title));
+};
+
 /**
  * "1 Päckchen Hefe" is the bag of dry yeast (7 g, see src/unitConversion.ts), the aisle guard does not tell the two yeasts apart: a
  * title that names the fresh cube ("Frischbackhefe", "Würfelhefe", "Hefewürfel", "Frische Hefe", "Hefe frisch") is no match for it. The
  * whole folded title is read, as the marketing word "frisch" is no word of `p.words`. A cube size (42 g, or a multiple, in the amount
- * column or the title: "Hefe", amount "42 g"; "Hefe 2x42g") counts as fresh too.
+ * column or the title, also when the column says "je Stück": "Hefe", amount "42 g"; "Hefe 2x42g") counts as fresh too.
  */
 export const freshYeastForPacket = (item: PreparedItem, p: PreparedProduct): boolean =>
   item.words.includes("hef") &&
   isPacketUnit(item.unit) &&
-  (/(?:^|\s)frisch|wurfel/u.test(foldName(p.title)) || isCubeSize(p.amount));
+  (/(?:^|\s)frisch|wurfel/u.test(foldName(p.title)) || isCubePack(p));
 
 /**
  * The aisle guard: the title's whole aisle is the item's, or one of them is "other". A foreign aisle of the title passes only when it
@@ -111,4 +117,15 @@ export function aisleFits(item: PreparedItem, p: PreparedProduct): boolean {
   // Yeast sits in two aisles ("Hefe" dry, "Frischhefe" and the cube dairy) and the key joins them.
   if (item.words.includes("hef") && [item.aisle, p.aisle].every((a) => a === "dry" || a === "dairy")) return true;
   return p.core === "other" || p.core === item.aisle;
+}
+
+/**
+ * A title word that is a veto word of the item's alias, or begins with one (a stem of 4 letters or more): another product. The title's
+ * own words count, not only the kept ones: "haltbar" is a neutral word (dropped from `words`, "Haltbare Milch" is milk) but makes cocoa a drink.
+ */
+export function vetoed(item: PreparedItem, p: PreparedProduct): boolean {
+  const veto = item.veto;
+  if (!veto?.length) return false;
+  const hit = (k: string): boolean => veto.some((v) => k === v || (v.length >= 4 && k.startsWith(v)));
+  return p.words.some((w) => hit(w.key) || hit(canon(w.raw))) || p.rawKeys.some(hit);
 }

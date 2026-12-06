@@ -38,6 +38,7 @@ const plan = (total: number, over: Partial<ShopPlan> = {}): ShopPlan => ({
   storeCost: 0,
   total,
   ranking: total,
+  choice: over.ranking ?? total,
   missing: [],
   ...over,
 });
@@ -448,5 +449,21 @@ describe("parseStoreCount", () => {
   it("reads anything else as nothing remembered", () => {
     for (const v of [0, 5, 1.5, "", " ", "x", "2.5", null, undefined, {}, [2], NaN, -1])
       expect(parseStoreCount(v)).toBeUndefined();
+  });
+});
+
+describe("variantList judges by the shown number, not by the choice number (ADR 0016, choice 7)", () => {
+  it("a plan with more stores whose ranking is higher is not shown, though its choice is lower", () => {
+    const one = plan(2.5);
+    const two = plan(1.4, { ranking: 3.4, choice: 1.4 });
+    expect(planBetter(two, one)).toBe(true);
+    expect(variantList([one, two]).map((v) => v.stores)).toEqual([1]);
+  });
+  it("a plan with a lower ranking but a higher choice is shown", () => {
+    const one = plan(3, { choice: 1 });
+    const two = plan(2.5, { choice: 2 });
+    expect(planBetter(two, one)).toBe(false);
+    expect(variantList([one, two]).map((v) => v.stores)).toEqual([1, 2]);
+    expect(variantList([one, two])[1].saving).toBe(0.5);
   });
 });

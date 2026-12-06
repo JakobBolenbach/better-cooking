@@ -22,27 +22,27 @@
 //   within a band and so decides a cut by the cap; without it the cut is by the order of the catalog. A catalog is prepared once (`prepareCatalog`) and then matched against any number of items.
 // Pure, no Obsidian, no network. The list's amount is not needed except its unit. Tested in tests/productMatch.test.ts.
 
-import { aisleOf, type AisleId } from "./aisles";
+import { aisleOf, aislePack, type AisleId } from "./aisles";
 import { containerIn, isOptionalStem, optionalAllowed, optionalBonus, withoutContainer } from "./buyName";
 import { splitOr } from "./buyOr";
 import { splitTitleOr } from "./productOr";
 import { aliasVariants } from "./productAlias";
-import { flourTypes } from "./flourType";
+import { PERCENT, numbersOf, rawKeysOf, withoutBrand } from "./productTitle";
 import { ingredientKey } from "./ingredientKey";
 import { splitSpiceForm } from "./spiceForm";
 import { normalize, tail } from "./ingredientWords";
 import { prefixAllowed } from "./compoundSorts";
 import { baseUnit } from "./units";
-import { CAPS_KEEP, FLAVOUR_WORDS, KIND_WORDS, MARKETING_WORDS, NEUTRAL_WORDS, SIZE_WORDS } from "./productMatchWords";
-import { aisleFits, canon, freshYeastForPacket, rejected, rejectedBeginning, isNonFood } from "./productGuards";
-import { countUnit, parseAmount } from "./shopAmount";
+import { FLAVOUR_WORDS, KIND_WORDS, MARKETING_WORDS, NEUTRAL_WORDS, SIZE_WORDS } from "./productMatchWords";
+import { aisleFits, canon, freshYeastForPacket, rejected, rejectedBeginning, isNonFood, vetoed } from "./productGuards";
+import { countUnit, parseAmount, titleAmount } from "./shopAmount";
 import { foldName } from "./shopPrices";
 
 /** What the matcher reads of a retailer product; the caller's own type may carry more (it comes back unchanged). */
 export interface MatchProduct {
   title: string;
   brand?: string;
-  /** The pack in the Amount syntax ("500 g", "per kg"); without it the size in the title is tried. */
+  /** The pack in the Amount syntax ("500 g", "per kg"); without it the size in the title is tried. "je Stück" is kept for the amount fit; only the aisle reads a title weight in grams instead (`aislePack`). */
   amount?: string;
   /** A generic word the retailer's page leaves out ("Mineralwasser" for "SilberQuelle Naturell", src/chains/brandKinds.ts): read like a word of the title, never shown. */
   extra?: string;
@@ -87,31 +87,6 @@ const KINDS = new Set(KIND_WORDS.map((w) => tail(ingredientKey(w) || normalize(w
 /** A kind word as a product writes it ("rote", "Roter", "Weißes": the key form or with the ending of a declined adjective). */
 const isKind = (key: string): boolean => KINDS.has(key) || (/(er|es|em)$/.test(key) && KINDS.has(key.slice(0, -2)));
 
-const PERCENT = /(\d+(?:[.,]\d+)?)\s*%/giu;
-/** Type and percent numbers of a text ("Type 405" t405, "3,5 %" p3.5), the ones a title must repeat. */
-function numbersOf(text: string): string[] {
-  return [...flourTypes(text), ...[...text.matchAll(PERCENT)].map((m) => `p${m[1].replace(",", ".")}`)];
-}
-
-/** The title without its brand: the brand's words, else leading ALL-CAPS words ("PENNY Zwiebeln"; TK, BIO and XXL stay). */
-function withoutBrand(title: string, brand?: string): string {
-  const words = title.trim().split(/\s+/).filter(Boolean);
-  const own = foldName(brand ?? "")
-    .split(" ")
-    .filter(Boolean);
-  if (own.length) {
-    const folded = words.map((w) => foldName(w));
-    for (let i = 0; i + own.length <= words.length; i++)
-      if (own.every((b, n) => folded[i + n] === b))
-        return [...words.slice(0, i), ...words.slice(i + own.length)].join(" ");
-    return title;
-  }
-  const caps = (w: string) => /^\p{Lu}{2,}$/u.test(w) && !CAPS_KEEP.includes(w);
-  let n = 0;
-  while (n < words.length && caps(words[n])) n++;
-  return n > 0 && n < words.length ? words.slice(n).join(" ") : title;
-}
-
 export interface PreparedProduct {
   title: string;
   aisle: AisleId;
@@ -124,49 +99,56 @@ export interface PreparedProduct {
   numbers: string[];
   /** A word of the title makes it no food (`NON_FOOD_PARTS`): no food item meets it. */
   nonFood: boolean;
+  /** Every word of the title without the brand, in key form, kept or dropped: the words a veto of the item's alias is checked against. */
+  rawKeys: string[];
   /** The pack the amount kind is read from. */
   amount?: string;
   /** A title with "oder" offers several products: each part is prepared on its own and only the best part counts (src/productOr.ts). */
   parts?: PreparedProduct[];
 }
 
-/** A size in the title ("2 kg", "500 g", "0,75 l") in the Amount syntax; undefined when there is none. */
-function titleAmount(title: string): string | undefined {
-  const m = /(\d+(?:[.,]\d+)?)\s*(kg|g|ml|l)(?![\p{L}])/iu.exec(title);
-  return m ? `${m[1]} ${m[2]}` : undefined;
-}
-
 /** A retailer product ready to be matched against any number of items. */
 export function prepareProduct(p: MatchProduct): PreparedProduct {
   const title = withoutBrand(p.title, p.brand);
-  const amount = p.amount ?? titleAmount(title);
+  const titled = titleAmount(title);
+  const amount = p.amount ?? titled;
+  // For the aisle only: a weight in grams in the title beats "je Stück" in the pack field (a pack of unknown content), once for the whole title, so every "oder" part gets the pack of the title. The fit bonus and the guards keep the pack field as the shop wrote it.
+  const aisleAmount = aislePack(title, amount);
   const numbers = numbersOf(title);
   const read = (text: string) => (p.extra ? `${text} ${p.extra}` : text);
-  const whole = prepareText(p.title, read(title), amount, numbers);
+  const whole = prepareText(p.title, read(title), amount, aisleAmount, numbers);
   const parts = splitTitleOr(title, (w) => isKind(canon(foldName(w)))).map((text) =>
-    prepareText(p.title, read(text), amount, numbers),
+    prepareText(p.title, read(text), amount, aisleAmount, numbers),
   );
   return parts.length ? { ...whole, parts } : whole;
 }
 
 /** One text of a product ready: the whole title, or one part of an offer with "oder" (which keeps the size and numbers of the title). */
-function prepareText(full: string, title: string, amount: string | undefined, numbers: string[]): PreparedProduct {
+function prepareText(
+  full: string,
+  title: string,
+  amount: string | undefined,
+  aisleAmount: string | undefined,
+  numbers: string[],
+): PreparedProduct {
   const words: PreparedProduct["words"] = [];
   for (const raw of foldName(title).split(" ")) {
     if (raw.length < 2 || /^\d/.test(raw) || SIZE.has(raw) || MARKETING.has(raw)) continue;
     words.push({ raw, key: canon(raw) || tail(raw) });
   }
   const joined = words.slice(1).map((w, i) => ({ key: canon(words[i].raw + w.raw), at: i }));
-  const aisle = aisleOf(title);
+  const rawKeys = rawKeysOf(title);
+  const aisle = aisleOf(title, undefined, aisleAmount);
   const plain = words.filter((w) => !FLAVOUR.has(w.raw));
   return {
     title: full,
     aisle,
-    core: plain.length === words.length ? aisle : aisleOf(plain.map((w) => w.raw).join(" ")),
+    core: plain.length === words.length ? aisle : aisleOf(plain.map((w) => w.raw).join(" "), undefined, aisleAmount),
     words,
     joined: joined.filter((j) => j.key),
     numbers,
     nonFood: isNonFood(words, amount),
+    rawKeys,
     amount,
   };
 }
@@ -236,7 +218,7 @@ export function prepareItem(name: string, unit?: string): PreparedItem {
     unit,
     ...(forms.length ? { spice: true, whole, forms } : {}),
   };
-  const variants = aliasVariants(words).map((v) => ({
+  const variants = aliasVariants(words, unit).map((v) => ({
     ...item,
     words: v.words,
     kinds: new Set([...kinds, ...v.exact]),
@@ -311,14 +293,6 @@ export function scoreProduct(item: PreparedItem, p: PreparedProduct): number | n
     const s = scoreWords(v, p);
     return s !== null && (best === null || s > best) ? s : best;
   }, own);
-}
-
-/** A title word that is a veto word of the alias, or begins with one (a stem of 4 letters or more): another product. */
-function vetoed(item: PreparedItem, p: PreparedProduct): boolean {
-  const veto = item.veto;
-  if (!veto?.length) return false;
-  const hit = (k: string): boolean => veto.some((v) => k === v || (v.length >= 4 && k.startsWith(v)));
-  return p.words.some((w) => hit(w.key) || hit(canon(w.raw)));
 }
 
 function scoreWords(item: PreparedItem, p: PreparedProduct): number | null {
