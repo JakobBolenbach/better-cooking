@@ -6,6 +6,7 @@
 import type { ChainRef } from "./chainKeys";
 import { noteKind } from "./chainNotes";
 import type { ChainTarget } from "./chainUse";
+import { lidlRegionUnknown } from "./chainRegions";
 import { isLarge } from "./fetchLarge";
 import { pausedUntil, regularHeld } from "./fetchPlan";
 import { readCatalog } from "./fetchedRows";
@@ -34,6 +35,8 @@ export interface ChainSources {
   noOffers?: true;
   /** A chain without an offers page: its note holds an offer row that is still valid today (REWE writes the lower price of the fetch day as one, never an earlier price). */
   dayOffers?: boolean;
+  /** Lidl only: the representative market has no offer region, so the run reads the national flyer (#402, ADR 0012 "One chain, one flyer"). */
+  regionUnknown?: true;
   /** The text at the note's path is no prices note: nothing is written there. */
   foreign?: true;
   /** Nothing is fetched automatically until this day (a refusal or a changed page); the button asks all the same. */
@@ -116,6 +119,7 @@ function sourcesOf(ref: ChainRef, input: SourcesInput): ChainSources {
     ...(ref.chain?.noOffers
       ? { noOffers: true as const, dayOffers: !!catalog?.offers.some((o) => !input.today || o.until >= input.today) }
       : {}),
+    ...(ref.id === "lidl" && lidlRegionUnknown(target) ? { regionUnknown: true as const } : {}),
     ...(damaged ? { damaged: true as const } : {}),
     ...(!damaged && !catalog
       ? noteKind(text) === "foreign"

@@ -4,7 +4,7 @@
 // tests/fetchPricesService.test.ts.
 
 import { chainsWithOldNotes } from "./chainNotes";
-import { chainTargets, searchesOfText } from "./chainUse";
+import { chainTargets, foundRegionsOfText, searchesOfText } from "./chainUse";
 import { closedEntry, largeStatesOf, targetsForRun } from "./fetchLarge";
 import { autoChains, triesFrom } from "./fetchAuto";
 import { keyChoices, keyerOf } from "./chainKeys";
@@ -56,7 +56,14 @@ export async function loadRun(host: FetchHost, request: RunRequest, day: string,
   const migrate = chainsWithOldNotes(old, texts);
   // The chains of big downloads (Lidl) only on the user's own tap with the size shown (`request.large`), never in an automatic try.
   const largeTries = ledgerOver(host.largeTries, day).read();
-  const all = chainTargets(storesText, headersOf(texts), day, request.force === true, searches);
+  const all = chainTargets(
+    storesText,
+    headersOf(texts),
+    day,
+    request.force === true,
+    searches,
+    foundRegionsOfText(host.searchRecord?.(), storesText),
+  );
   const states = request.large === undefined ? undefined : largeStatesOf(texts, largeTries, day);
   let targets = targetsForRun(all, request.large, states);
   // A tap that names a chain that is gone, current or closed for today (the note or the day changed since the button was drawn) runs nothing and makes no request; a closed day says so.

@@ -152,6 +152,21 @@ describe("the summary of what was searched", () => {
     );
   });
 
+  it("a Lidl line with an unknown region names the national flyer and the way to the store search", () => {
+    const base = {
+      id: "lidl",
+      name: "Lidl",
+      earlier: false,
+      fetch: "large",
+      regular: "none",
+      regionUnknown: true,
+    } as const;
+    expect(chainWhat({ ...base, noNote: true }, true, true)).toBe(
+      "no prices note yet, “Fetch the Lidl flyer” fetches the prices, region unknown, so the national flyer is used (see the hint under “Where do you shop?”)",
+    );
+    expect(chainWhat({ ...base, regionUnknown: undefined, noNote: true }, true, true)).not.toContain("region unknown");
+  });
+
   it("promises what “Fetch prices” does only for a chain it can ask", () => {
     const cannot = { id: "x", name: "X", earlier: false, fetch: "blocked", regular: "notYet" } as const;
     expect(chainWhat({ ...cannot, noNote: true })).toBe("no prices note yet");

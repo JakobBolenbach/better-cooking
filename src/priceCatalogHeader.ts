@@ -62,7 +62,7 @@ export interface CatalogHeader {
   misses: { key: string; day: string }[];
   /** Markets that are no longer in the chain's market list, with the day that was found out (D14): the choice of the market skips them for 7 days. */
   unlisted?: { id: string; day: string }[];
-  /** The offer region of the markets the plugin knows one for (market id, region, next region): "Find stores" and the migration write it, a run keeps it (Lidl's flyer region, Penny's selling region); the stops table has no column for it. */
+  /** The offer region of the markets the plugin knows one for (market id, region, next region): "Find stores" (into a note that is there), the first run (from the stores a search found, src/searchState.ts) and the migration write it, a run keeps it (Lidl's flyer region, Penny's selling region); the stops table has no column for it. */
   regions?: { id: string; region: string; nextRegion?: string }[];
   /** Paths of the old notes per store that the migration listed and could not remove (D15): they never block the chain's fetch. */
   migratedLeft?: string[];
