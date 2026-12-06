@@ -9,6 +9,7 @@ import type { ListFiles } from "./listFiles";
 import { defaultMatches } from "./listNoteResolve";
 import { NOTE_WORDS, type NoteLang } from "./noteFormat";
 import type { EditReason } from "./noteEdit";
+import { feedStoresNote, type FeedRequest, type FeedSummary } from "./receiptFeedWrite";
 import { editStoresNote, type EditResult, type LinkResolves, type StoresEdit } from "./storesEdit";
 import {
   applyPlace,
@@ -89,6 +90,23 @@ export class StoresNotes {
   /** A name that is no default name (the defaults are held by recipes) is stored with the first write, so it is found again. */
   private async pinIfNeeded(path: string): Promise<void> {
     if (defaultMatches([path.slice(path.lastIndexOf("/") + 1)], "storesNote").length === 0) await this.host.pin(path);
+  }
+
+  /**
+   * The price book rows of a receipt (ADR 0014, part 6) in one write on the Stores note: the rows are worked out on the text as it is at that
+   * moment (src/receiptFeedWrite.ts). A missing note is never created (a receipt feeds only through a stop, and a stop is in the note).
+   */
+  async feedReceipt(req: FeedRequest): Promise<FeedSummary> {
+    await this.host.lists.settle();
+    const path = this.host.lists.storesPath();
+    if (!findFile(this.vault, path)) return { added: 0, updated: 0, removed: 0, skipped: 0, noStop: true };
+    let summary!: FeedSummary;
+    await changeNote(this.vault, path, (before) => {
+      const out = feedStoresNote(before, req, this.host.noteLang());
+      summary = out.summary;
+      return out.text;
+    });
+    return summary;
   }
 
   /** Place, place coordinates and radius from the front matter of the note (ADR 0012 D2); the defaults without a note. */

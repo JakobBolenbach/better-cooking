@@ -7,6 +7,10 @@ import { joinPath } from "./folder";
 import { errorText } from "./failedText";
 import { tr, type Key } from "./i18n";
 import type { ListFiles } from "./listFiles";
+import { eligibleStop, feedRowsOf } from "./receiptFeed";
+import type { FeedRequest, FeedSummary } from "./receiptFeedWrite";
+import { linkTarget } from "./storesCells";
+import { parseStoresNote } from "./storesNote";
 import type { NoteLang } from "./noteFormat";
 import { buildMemory, propose, type Memory, type NoteChoices } from "./receiptMatch";
 import {
@@ -35,7 +39,9 @@ export interface ReceiptsHost {
   app: App;
   noteLang: () => NoteLang;
   settings: () => Pick<Settings, "receiptsFolder" | "keepReceiptOriginal">;
-  lists: Pick<ListFiles, "settle" | "receipts" | "layout">;
+  lists: Pick<ListFiles, "settle" | "receipts" | "layout" | "storesPath">;
+  /** The Stores note: its text, and the price book rows of a receipt (ADR 0014, part 6). */
+  stores: { read: () => Promise<string>; feedReceipt: (req: FeedRequest) => Promise<FeedSummary> };
 }
 
 /** A read receipt for the review: the lines to correct, the pack sizes earlier receipts suggest (never filled in), and the bytes of the original (in memory only). */
@@ -48,7 +54,10 @@ export interface ReceiptDraft {
 }
 
 export type ReadOutcome = { ok: true; draft: ReceiptDraft } | { ok: false; message: string };
-export type SaveOutcome = { ok: true; path: string; folder: string } | { ok: false; message: string };
+/** What Save did to the price book: the counts, or why it could not (the receipt itself is saved either way). */
+export type FeedOutcome = FeedSummary | { error: string };
+export type SaveOutcome =
+  { ok: true; path: string; folder: string; fed?: FeedOutcome } | { ok: false; message: string };
 
 const FAILURES: Record<ImportFailure, Key> = {
   size: "receiptsErrSize",
@@ -212,7 +221,7 @@ export class ReceiptsService {
    * Writes the receipt the user confirmed: the note with all its fields first, then the original if the user chose it, then the link to the
    * original in the note. If a step fails, what was written before is trashed again, so there is no half note and no stray original.
    */
-  async save(draft: ReceiptDraft, edited: Receipt, keepOriginal: boolean): Promise<SaveOutcome> {
+  async save(draft: ReceiptDraft, edited: Receipt, keepOriginal: boolean, feed = false): Promise<SaveOutcome> {
     const receipt = finalize(edited);
     if (problems(receipt).length) return { ok: false, message: tr("receiptsSaveFailed", { error: tr("failed") }) };
     const written: TFile[] = [];
@@ -230,11 +239,61 @@ export class ReceiptsService {
         await this.setFields(file, { original: `[[${original.path}]]` });
       }
       this.cache.delete(file.path);
-      return { ok: true, path: file.path, folder };
+      return { ok: true, path: file.path, folder, ...(feed ? { fed: await this.feed(file, receipt) } : {}) };
     } catch (e) {
       for (const f of written)
         await this.host.app.fileManager.trashFile(f).catch(() => new Notice(tr("receiptsFileLeft", { file: f.path })));
       return { ok: false, message: tr("receiptsSaveFailed", { error: errorText(e) }) };
+    }
+  }
+
+  // ---------------------------------------------------------------- the price book
+
+  /** The stop of the Stores note that would carry the receipt's prices (ADR 0014 "Store"); undefined when no stop of the chain is in use. */
+  async priceBookStop(chain: string): Promise<string | undefined> {
+    return eligibleStop(await this.host.stores.read(), chain);
+  }
+
+  /** The vault path a link of a Source cell resolves to, from the Stores note. */
+  private resolveLink(target: string, from: string): TFile | undefined {
+    const cache = this.host.app.metadataCache as { getFirstLinkpathDest?: (l: string, f: string) => TFile | null };
+    return cache?.getFirstLinkpathDest?.(target, from) ?? findFile(this.vault, `${target}.md`) ?? undefined;
+  }
+
+  /** The text of a link to a receipt note that Obsidian resolves from the Stores note: the shortest form, else the path without `.md`. */
+  private linkTo(file: TFile, from: string): string {
+    const cache = this.host.app.metadataCache as {
+      fileToLinktext?: (f: TFile, from: string, omit?: boolean) => string;
+    };
+    return linkTarget(cache?.fileToLinktext?.(file, from, true)) ?? file.path.replace(/\.md$/, "");
+  }
+
+  /**
+   * The rows of the saved receipt into the price book. A row belongs to a receipt only if its link resolves to a note that carries the marker (read from
+   * the head of the note, not from the folder); every other row is a hand row and is not looked at. A failure leaves the saved receipt as it is.
+   */
+  private async feed(file: TFile, receipt: Receipt): Promise<FeedOutcome> {
+    try {
+      const from = this.host.lists.storesPath();
+      const text = await this.host.stores.read();
+      const targets = new Set(parseStoresNote(text).prices.flatMap((p) => (p.fields.note ? [p.fields.note] : [])));
+      const owner = new Map<string, string>();
+      for (const t of targets) {
+        const f = this.resolveLink(t, from);
+        if (f && (await this.readNote(f))) owner.set(t, f.path);
+      }
+      const note = this.linkTo(file, from);
+      owner.set(note, file.path);
+      return await this.host.stores.feedReceipt({
+        note,
+        notePath: file.path,
+        chain: receipt.chain,
+        date: receipt.date,
+        rows: feedRowsOf(receipt),
+        owner: (t) => owner.get(t),
+      });
+    } catch (e) {
+      return { error: errorText(e) };
     }
   }
 

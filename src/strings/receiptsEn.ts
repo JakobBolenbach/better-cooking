@@ -66,6 +66,19 @@ export const receiptsEn: Record<keyof typeof receiptsDe, string> = {
   receiptsKeepOriginalHint:
     "The original contains everything printed on the receipt, card numbers and TSE data included. It is only stored when you save.",
   receiptsNoOriginalForText: "Pasted text has no original.",
+  receiptsLineFed: "Goes into the price book.",
+  receiptsFeed: "Add regular prices to my price book",
+  receiptsFeedLines: "Lines for the price book: {count}, at the store {store}.",
+  receiptsFeedNone:
+    "No line is confirmed as regular price with a pack size yet. Confirm lines and fill in the pack size to add them.",
+  receiptsFeedNoStop:
+    "Not possible: no stop of {chain} is in use. Add a stop of this chain under Stores & prices, then review the receipt again.",
+  receiptsFeedHint:
+    "Only lines you confirmed as regular price with a pack size, and weighed lines, are added. An offer line never is.",
+  receiptsFed:
+    "Price book: {added} added, {updated} updated, {removed} removed, {skipped} left out (a newer price is there).",
+  receiptsFedNoStop: "The price book was not changed: no stop of this chain is in use any more.",
+  receiptsFedFailed: "The receipt is saved, but the price book could not be updated: {error}",
   receiptsSave: "Save",
   receiptsSaveDifference: "Save with difference",
   receiptsCancel: "Discard",

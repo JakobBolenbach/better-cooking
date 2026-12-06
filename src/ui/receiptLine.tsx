@@ -39,6 +39,8 @@ export interface LineProps {
   /** The pack size an earlier receipt had; shown as a suggestion, never filled in. */
   packHint: string;
   selected: boolean;
+  /** The line goes into the price book on Save (the box is on and the line qualifies). */
+  fed?: boolean;
   /** Changes when the host sets a cell itself (the suggested pack), so the cell shows it. */
   rev: number;
   onSelect: (on: boolean) => void;
@@ -144,6 +146,7 @@ export function ReviewLine(p: LineProps) {
           </>
         )}
       </div>
+      {p.fed && <p class="rz-leise rz-bon-preisbuch">{tr("receiptsLineFed")}</p>}
     </li>
   );
 }
