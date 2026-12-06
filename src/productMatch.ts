@@ -27,7 +27,7 @@ import { containerIn, isOptionalStem, optionalAllowed, optionalBonus, withoutCon
 import { splitOr } from "./buyOr";
 import { splitTitleOr } from "./productOr";
 import { aliasVariants } from "./productAlias";
-import { PERCENT, numbersOf, rawKeysOf, titleAmount, withoutBrand } from "./productTitle";
+import { PERCENT, numbersOf, rawKeysOf, withoutBrand } from "./productTitle";
 import { ingredientKey } from "./ingredientKey";
 import { splitSpiceForm } from "./spiceForm";
 import { normalize, tail } from "./ingredientWords";
@@ -35,7 +35,7 @@ import { prefixAllowed } from "./compoundSorts";
 import { baseUnit } from "./units";
 import { FLAVOUR_WORDS, KIND_WORDS, MARKETING_WORDS, NEUTRAL_WORDS, SIZE_WORDS } from "./productMatchWords";
 import { aisleFits, canon, freshYeastForPacket, rejected, rejectedBeginning, isNonFood, vetoed } from "./productGuards";
-import { countUnit, parseAmount } from "./shopAmount";
+import { countUnit, parseAmount, titleAmount } from "./shopAmount";
 import { foldName } from "./shopPrices";
 
 /** What the matcher reads of a retailer product; the caller's own type may carry more (it comes back unchanged). */

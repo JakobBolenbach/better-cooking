@@ -141,3 +141,19 @@ describe("a title with oder is vetoed part by part (round 3)", () => {
     expect(hit("Kakao", "Haltbarer Kakao 1 l", "EL")).toBe(false);
   });
 });
+
+describe("a powder form is the spice at any pack size (round 4)", () => {
+  it("keeps ground, granulated and flaked Paprika in the spices from 250 g", () => {
+    for (const t of [
+      "Paprika gemahlen 250 g",
+      "Gemahlene Paprika 500 g",
+      "Paprika granuliert 1 kg",
+      "Paprika Flocken 250 g",
+    ])
+      expect(aisleOf(t)).toBe("spices");
+  });
+  it("still lets the size decide for the ambiguous seasoning words", () => {
+    expect(aisleOf("Paprika scharf 500 g")).toBe("produce");
+    expect(aisleOf("Paprika mild 50 g")).toBe("spices");
+  });
+});

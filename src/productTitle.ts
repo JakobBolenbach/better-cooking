@@ -30,12 +30,6 @@ export function withoutBrand(title: string, brand?: string): string {
   return n > 0 && n < words.length ? words.slice(n).join(" ") : title;
 }
 
-/** A size in the title ("2 kg", "500 g", "0,75 l") in the Amount syntax; undefined when there is none. */
-export function titleAmount(title: string): string | undefined {
-  const m = /(\d+(?:[.,]\d+)?)\s*(kg|g|ml|l)(?![\p{L}])/iu.exec(title);
-  return m ? `${m[1]} ${m[2]}` : undefined;
-}
-
 /** Every word of one text (the title without its brand, or one part of an offer with "oder") in key form: the words a veto of the alias is checked against, each text on its own. */
 export const rawKeysOf = (text: string): string[] => [
   ...new Set(

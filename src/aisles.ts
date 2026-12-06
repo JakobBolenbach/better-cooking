@@ -19,8 +19,7 @@
 
 import { normalize, PREPOSITIONS, USE_WORDS } from "./ingredientWords";
 import { isMassForm, isSpicePaprikaKey } from "./processedWords";
-import { titleAmount } from "./productTitle";
-import { parseAmount } from "./shopAmount";
+import { parseAmount, titleAmount } from "./shopAmount";
 import { baseUnit } from "./units";
 import {
   AISLE_WORDS,
@@ -124,12 +123,14 @@ function packGrams(text: string | undefined): number | undefined {
   return base === "g" ? pack.size * factor : undefined;
 }
 
-/** Paprika with a seasoning or powder word and no sign of the fresh pod (see `PAPRIKA_FRESH_BEGINNINGS`): the ground spice, not the vegetable. */
+/**
+ * Paprika with a powder form (ground, granulated, flakes: always the spice, at any pack size) or with an ambiguous seasoning word
+ * (sweet, hot, mild: the spice below `FRESH_PACK_GRAMS`), and no sign of the fresh pod (see `PAPRIKA_FRESH_BEGINNINGS`).
+ */
 const isSpicePaprika = (texts: string[], grams: number | undefined): boolean =>
   texts.some((t) => t.endsWith("paprika")) &&
-  (isSpicePaprikaKey(texts) || texts.some(isMassForm)) &&
   !texts.some((t) => startsWithAny(t, PAPRIKA_FRESH)) &&
-  !(grams !== undefined && grams >= FRESH_PACK_GRAMS);
+  (texts.some(isMassForm) || (isSpicePaprikaKey(texts) && !(grams !== undefined && grams >= FRESH_PACK_GRAMS)));
 const ENDS = set([...PREPOSITIONS, ...USE_WORDS]);
 const startsWithAny = (word: string, list: string[]) => list.some((b) => word.startsWith(b));
 
