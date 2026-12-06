@@ -3,6 +3,7 @@ import { chromium } from "playwright-core";
 import fs from "node:fs";
 import path from "node:path";
 import { pagesFor, recipesFor, requireNotes, shootEditor } from "./pages.mjs";
+import { checkPickersInPopout } from "./receiptPicker.mjs";
 import { sidewaysOverflow } from "./overflow.mjs";
 import { isIgnoredError, isPluginError } from "./errors.mjs";
 
@@ -194,10 +195,20 @@ export async function shoot({ port, outDir, lang }) {
   // Desktop, light and dark.
   await page.setViewportSize({ width: 1400, height: 900 });
   await page.evaluate(() => app.changeTheme("moonstone"));
+  // The pickers of the receipts page in a window of its own (a separate document), desktop only.
+  try {
+    await checkPickersInPopout({
+      page,
+      browser,
+      shot: async (popout, name) => popout.screenshot({ path: path.join(out, `desktop-${name}.png`) }),
+    });
+  } catch (e) {
+    console.error(`receipts picker in a popout window: ${e.message}`);
+    problems.push(`receipts picker in a popout window: ${e.message}`);
+  }
   await round(page, out, "desktop-light", lang, problems);
   await page.evaluate(() => app.changeTheme("obsidian"));
   await round(page, out, "desktop-dark", lang, problems);
-
   // Phone-like: Obsidian's own mobile emulation (mobile CSS classes, Platform.isMobile = true after reload) at 390 px.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => app.emulateMobile(true)); // reloads the app window
