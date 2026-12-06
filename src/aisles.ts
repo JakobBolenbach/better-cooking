@@ -24,6 +24,8 @@ import {
   FROZEN_BEGINNINGS,
   FROZEN_WORDS,
   MEAT_BEGINNINGS,
+  PAPRIKA_FRESH_BEGINNINGS,
+  PAPRIKA_SPICE_WORDS,
   SPOON_UNITS,
   TIN_BEGINNINGS,
   TIN_UNITS,
@@ -105,6 +107,22 @@ const TIN = set(TIN_WORDS);
 const TIN_UNIT = set(TIN_UNITS);
 const SPOONS = set(SPOON_UNITS);
 const DRIED = set(DRIED_WHEN_SPOONED);
+const PAPRIKA_SPICE = set(PAPRIKA_SPICE_WORDS);
+const PAPRIKA_FRESH = PAPRIKA_FRESH_BEGINNINGS.map(fold);
+const PACK_WEIGHT = /(\d+(?:[.,]\d+)?)\s*(kg|g)(?![\p{L}])/iu;
+
+/** A weight of 100 g or more in the title: a pack of the fresh pod, not a spice jar. */
+function isBigPack(name: string): boolean {
+  const m = PACK_WEIGHT.exec(name);
+  return !!m && Number(m[1].replace(",", ".")) * (m[2].toLowerCase() === "kg" ? 1000 : 1) >= 100;
+}
+
+/** Paprika with a seasoning word and no sign of the fresh pod (see `PAPRIKA_SPICE_WORDS`): the ground spice, not the vegetable. */
+const isSpicePaprika = (texts: string[], name: string): boolean =>
+  texts.some((t) => t.endsWith("paprika")) &&
+  texts.some((t) => PAPRIKA_SPICE.has(t)) &&
+  !texts.some((t) => startsWithAny(t, PAPRIKA_FRESH)) &&
+  !isBigPack(name);
 const ENDS = set([...PREPOSITIONS, ...USE_WORDS]);
 const startsWithAny = (word: string, list: string[]) => list.some((b) => word.startsWith(b));
 
@@ -194,6 +212,7 @@ function shelfOf(words: Word[], unit: string): AisleId {
   let aisle = bestMatch(name) ?? "other";
   if (aisle === "other" && texts.some((t) => startsWithAny(t, MEAT_BEGINNINGS))) aisle = "meat";
   if (SPOONS.has(unit) && aisle === "produce" && texts.some((t) => DRIED.has(t))) aisle = "spices";
+  if (aisle === "produce" && isSpicePaprika(texts, texts.join(" "))) aisle = "spices";
   if (unit === "wurfel" && texts.some((t) => t === "hefe" || t === "yeast")) aisle = "dairy";
   return aisle;
 }

@@ -93,8 +93,7 @@ export const AISLE_WORDS: Record<Exclude<AisleId, "other">, string> = {
     pimentkorner, nelkenpfeffer, wacholderkorner,
     ground ginger, gemahlener ingwer,
     salz, salt, pfeffer, pepper, peppercorn, pfefferkorner, cayenne, chiliflocken, chili flakes, chilli flakes,
-    chili powder, pepper flakes, paprika edelsuss, paprika suss, paprika scharf, paprika mild, paprika gemahlen, gemahlener paprika, gemahlene paprika,
-    paprika rosenscharf, rosenpaprika, edelsuss, rosenscharf, smoked paprika,
+    chili powder, pepper flakes, paprika edelsuss, paprika rosenscharf, rosenpaprika, edelsuss, rosenscharf, smoked paprika,
     geraucherter paprika, pulver, powder, kurkuma, turmeric, kummel, cumin, cumin seeds, fennel seeds, mustard seeds,
     coriander seeds, caraway seeds, celery seed, senfkorner, senfsaat, koriandersamen, korianderkorner, kummelsamen,
     senfsamen, anissamen, fenchelsamen, zimt, zimtstange, cinnamon, cinnamon stick, muskat, muskatnuss, nutmeg,
@@ -213,4 +212,39 @@ export const DRIED_WHEN_SPOONED = [
   "dill",
   "salbei",
   "sage",
+];
+
+/**
+ * A spice paprika is told by a seasoning word anywhere in the title ("Paprika scharf", "Paprika extra scharf", "Gemahlene Paprika",
+ * "Paprika ungarisch") and no sign of the fresh pod: a colour, a kind of pod, or a pack of 100 g or more ("Mini Paprika süß 250 g").
+ */
+export const PAPRIKA_SPICE_WORDS = [
+  ...[
+    "scharf",
+    "suss",
+    "süß",
+    "edelsuss",
+    "edelsüß",
+    "mild",
+    "delikatess",
+    "ungarisch",
+    "gemahlen",
+    "gemahlene",
+    "gemahlener",
+  ],
+  ...["rosenscharf", "geräuchert", "geraeuchert", "pulver"],
+];
+/** Beginnings of the words of a fresh pod ("rote", "Spitzpaprika", "Snack-Paprika", "Mini"). */
+export const PAPRIKA_FRESH_BEGINNINGS = [
+  "rot",
+  "gelb",
+  "grun",
+  "grün",
+  "orange",
+  "mini",
+  "snack",
+  "spitz",
+  "bunt",
+  "mix",
+  "frisch",
 ];

@@ -7,6 +7,9 @@
 // begins with it ("Pizzakäse", "Trinkschokolade"). An alias with `only` is stricter: any other free word rules the title out. Veto and `only` hold for the item's own reading too (a title with "Fior di Latte" and "gerieben"). Pure, tested in tests/productAlias.test.ts.
 
 import { canon } from "./productGuards";
+import { countUnit } from "./shopAmount";
+import { isSpoonUnit } from "./unitConversion";
+import { baseUnit, canonicalUnit } from "./units";
 
 /** The words of the recipe name (all must be in the item) and the shelf names it may be bought as (each a word list met exactly). */
 const ALIASES: readonly { from: string; to: readonly string[]; not?: string; only?: string }[] = [
@@ -29,16 +32,14 @@ const ALIASES: readonly { from: string; to: readonly string[]; not?: string; onl
   },
 ];
 
-/** Units in which a recipe asks for cocoa as a powder ("2 EL Kakao", "30 g Kakao"): spoons and weights, never a volume or no unit. */
-const COCOA_UNITS = /^(el|tl|tbsp|tsp|essloffel|teeloffel|g|gramm|kg)$/u;
-
 /**
- * "Kakao" with a spoon or a weight is baking cocoa ("Backkakao", the alias to "Kakaopulver" with its veto and `only` words), so a
- * long-life cocoa drink ("Haltbarer Kakao") no longer fits it. Without a unit, or with a volume, "Kakao" may be the drink: unchanged.
+ * "Kakao" with a spoon or a weight ("2 EL Kakao", "30 g Kakao", "1 Msp Kakao") is baking cocoa ("Backkakao", the alias to "Kakaopulver"
+ * with its veto and `only` words), so a long-life cocoa drink ("Haltbarer Kakao") no longer fits it. Without a unit, or with a volume,
+ * "Kakao" may be the drink: unchanged.
  */
 function asBakingCocoa(words: readonly string[], unit?: string): readonly string[] {
-  const folded = unit?.trim().toLowerCase().replace(/ß/gu, "ss").normalize("NFD").replace(/\p{M}/gu, "");
-  if (!folded || !words.includes("kakao") || !COCOA_UNITS.test(folded)) return words;
+  if (!unit || !words.includes("kakao")) return words;
+  if (!isSpoonUnit(unit) && baseUnit(countUnit(canonicalUnit(unit)))[0] !== "g") return words;
   return words.map((w) => (w === "kakao" ? "backkakao" : w));
 }
 

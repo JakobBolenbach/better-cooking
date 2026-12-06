@@ -112,3 +112,14 @@ export function aisleFits(item: PreparedItem, p: PreparedProduct): boolean {
   if (item.words.includes("hef") && [item.aisle, p.aisle].every((a) => a === "dry" || a === "dairy")) return true;
   return p.core === "other" || p.core === item.aisle;
 }
+
+/**
+ * A title word that is a veto word of the item's alias, or begins with one (a stem of 4 letters or more): another product. The title's
+ * own words count, not only the kept ones: "haltbar" is a neutral word (dropped from `words`, "Haltbare Milch" is milk) but makes cocoa a drink.
+ */
+export function vetoed(item: PreparedItem, p: PreparedProduct): boolean {
+  const veto = item.veto;
+  if (!veto?.length) return false;
+  const hit = (k: string): boolean => veto.some((v) => k === v || (v.length >= 4 && k.startsWith(v)));
+  return p.words.some((w) => hit(w.key) || hit(canon(w.raw))) || p.rawKeys.some(hit);
+}

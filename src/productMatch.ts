@@ -34,7 +34,7 @@ import { normalize, tail } from "./ingredientWords";
 import { prefixAllowed } from "./compoundSorts";
 import { baseUnit } from "./units";
 import { FLAVOUR_WORDS, KIND_WORDS, MARKETING_WORDS, NEUTRAL_WORDS, SIZE_WORDS } from "./productMatchWords";
-import { aisleFits, canon, freshYeastForPacket, rejected, rejectedBeginning, isNonFood } from "./productGuards";
+import { aisleFits, canon, freshYeastForPacket, rejected, rejectedBeginning, isNonFood, vetoed } from "./productGuards";
 import { countUnit, parseAmount } from "./shopAmount";
 import { foldName } from "./shopPrices";
 
@@ -97,6 +97,8 @@ export interface PreparedProduct {
   numbers: string[];
   /** A word of the title makes it no food (`NON_FOOD_PARTS`): no food item meets it. */
   nonFood: boolean;
+  /** Every word of the full title, in key form, kept or dropped: the words a veto of the item's alias is checked against. */
+  rawKeys: string[];
   /** The pack the amount kind is read from. */
   amount?: string;
   /** A title with "oder" offers several products: each part is prepared on its own and only the best part counts (src/productOr.ts). */
@@ -133,6 +135,14 @@ function prepareText(full: string, title: string, amount: string | undefined, nu
     joined: joined.filter((j) => j.key),
     numbers,
     nonFood: isNonFood(words, amount),
+    rawKeys: [
+      ...new Set(
+        full
+          .split(/[^\p{L}]+/u)
+          .filter(Boolean)
+          .map((w) => canon(w.toLowerCase())),
+      ),
+    ],
     amount,
   };
 }
@@ -277,18 +287,6 @@ export function scoreProduct(item: PreparedItem, p: PreparedProduct): number | n
     const s = scoreWords(v, p);
     return s !== null && (best === null || s > best) ? s : best;
   }, own);
-}
-
-/** A title word that is a veto word of the alias, or begins with one (a stem of 4 letters or more): another product. */
-function vetoed(item: PreparedItem, p: PreparedProduct): boolean {
-  const veto = item.veto;
-  if (!veto?.length) return false;
-  const hit = (k: string): boolean => veto.some((v) => k === v || (v.length >= 4 && k.startsWith(v)));
-  // The title's own words, not only the kept ones: "haltbar" is a neutral word (dropped from p.words, "Haltbare Milch" is milk) but makes cocoa a drink.
-  return (
-    p.words.some((w) => hit(w.key) || hit(canon(w.raw))) ||
-    p.title.split(/[^\p{L}]+/u).some((w) => !!w && hit(canon(w.toLowerCase())))
-  );
 }
 
 function scoreWords(item: PreparedItem, p: PreparedProduct): number | null {

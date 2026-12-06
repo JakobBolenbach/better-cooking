@@ -2,7 +2,8 @@
 // or grams is baking cocoa, not a long-life cocoa drink.
 import { describe, expect, it } from "vitest";
 import { aisleOf } from "../src/aisles";
-import { prepareItem, prepareProduct, scoreProduct } from "../src/productMatch";
+import { prepareCatalog, prepareItem, prepareProduct, scoreProduct, type MatchProduct } from "../src/productMatch";
+import { matchSubstituting } from "../src/productSubstitute";
 
 const hit = (item: string, title: string, unit?: string): boolean =>
   scoreProduct(prepareItem(item, unit), prepareProduct({ title })) !== null;
@@ -13,6 +14,27 @@ describe("Paprika: vegetable and spice", () => {
       expect(aisleOf(t)).toBe("spices");
     for (const t of ["Paprika", "Paprika rot 500 g", "Rote Paprika", "Paprika Mix 500 g", "Spitzpaprika"])
       expect(aisleOf(t)).toBe("produce");
+  });
+  it("reads any seasoning word with Paprika as the spice, not only a list of examples", () => {
+    for (const t of [
+      "Paprika extra scharf 50 g",
+      "Paprika ungarisch 50 g",
+      "Paprika Delikatess 50 g",
+      "Paprika geräuchert",
+    ])
+      expect(aisleOf(t)).toBe("spices");
+  });
+  it("keeps a fresh pod with such a word in produce: a colour, a kind of pod or a pack of 100 g or more", () => {
+    for (const t of [
+      "Mini Paprika süß 250 g",
+      "Snack-Paprika süß",
+      "Paprika rot mild",
+      "Spitzpaprika süß",
+      "Paprika süß 500 g",
+    ])
+      expect(aisleOf(t)).toBe("produce");
+    expect(hit("Paprika", "Paprika extra scharf 50 g")).toBe(false);
+    expect(hit("Paprika", "Paprika ungarisch 50 g")).toBe(false);
   });
   it("does not offer a spice jar for a fresh Paprika", () => {
     for (const t of ["Paprika Scharf 50 g", "Paprika gemahlen 50 g", "Paprika süß 50 g", "Paprika Edelsüß 50 g"]) {
@@ -31,7 +53,8 @@ describe("Paprika: vegetable and spice", () => {
 
 describe("Kakao: baking cocoa and drink", () => {
   it("matches the powder for a spoon or a weight", () => {
-    for (const unit of ["EL", "TL", "g", "kg"]) expect(hit("Kakao", "Kakaopulver 125 g", unit)).toBe(true);
+    for (const unit of ["EL", "TL", "g", "kg", "gr", "Gr.", "Msp", "Prise", "Esslöffel"])
+      expect(hit("Kakao", "Kakaopulver 125 g", unit)).toBe(true);
     expect(hit("Kakao", "Kakaopulver stark entölt 125 g", "EL")).toBe(true);
   });
   it("keeps a long-life cocoa drink and an instant drink powder out for a spoon or a weight", () => {
@@ -42,10 +65,29 @@ describe("Kakao: baking cocoa and drink", () => {
       expect(hit("Kakao", "Instant Kakaopulver 400 g", unit)).toBe(false);
     }
   });
+  it("keeps a drink for a volume or no unit", () => {
+    expect(hit("Kakao", "Haltbarer Kakao 1 l", "ml")).toBe(true);
+    expect(hit("Kakao", "Haltbarer Kakao 1 l")).toBe(true);
+  });
   it("keeps the matches that were right", () => {
     expect(hit("Backkakao", "Kakaopulver 125 g")).toBe(true);
     expect(hit("Backkakao", "Haltbarer Kakao 1 l")).toBe(false);
     expect(hit("Kakaopulver", "Kakaopulver 125 g")).toBe(true);
     expect(hit("Milch", "Haltbare Milch 1 l")).toBe(true);
+  });
+});
+
+describe("the veto words of the other alias tables still bind (every title word is checked once)", () => {
+  it("keeps Mozzarella di Bufala, Panko and the vanilla sugar variants apart", () => {
+    expect(hit("Fior di Latte", "Mozzarella 125 g")).toBe(true);
+    expect(hit("Fior di Latte", "Mozzarella Bio Kugel 125 g")).toBe(true);
+    expect(hit("Fior di Latte", "Mozzarella di Bufala 125 g")).toBe(false);
+    expect(hit("Fior di Latte", "Mozzarella gerieben 200 g")).toBe(false);
+    expect(hit("Semmelbrösel", "Paniermehl 400 g")).toBe(true);
+    expect(hit("Semmelbrösel", "Panko Paniermehl 200 g")).toBe(false);
+    const sub = (title: string) =>
+      matchSubstituting([prepareItem("Vanillezucker")], prepareCatalog<MatchProduct>([{ title }]), {}, 3).auto.length;
+    expect(sub("Vanillinzucker 8 g")).toBe(1);
+    expect(sub("Pudding Vanillinzucker 8 g")).toBe(0);
   });
 });
