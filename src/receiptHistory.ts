@@ -25,10 +25,10 @@ export interface HistoryReceipt {
 /** What was read, and what was left out and why: nothing is dropped without a sign. */
 export interface HistoryNotes {
   receipts: HistoryReceipt[];
-  /** Notes with a date or a total that is not a number: not counted. */
-  unreadable: number;
-  /** Notes in another currency than EUR: not counted. */
-  foreign: number;
+  /** Paths of the notes with a date, total or deposit that is not a number: not counted. */
+  unreadable: string[];
+  /** Paths of the notes in another currency than EUR: not counted. */
+  foreign: string[];
   /** A receipt that lies in a second place (same year folder, file name and dedup): counted once; these are the paths of the other copies. */
   twice: string[];
   /** Notes with the same dedup and another file name or year folder: two purchases, or a sync tool's conflict copy. Each group is counted in full. */
@@ -47,24 +47,25 @@ function receiptOf(e: ReceiptEntry): HistoryReceipt | "unreadable" | "foreign" {
   if (!validDate(f.date) || total === undefined) return "unreadable";
   if (f.currency && f.currency.toUpperCase() !== "EUR") return "foreign";
   const deposit = f.deposit ? readMoney(f.deposit) : 0;
+  if (deposit === undefined) return "unreadable";
   return {
     path: e.path,
     chain: f.chain || "?",
     date: f.date,
     totalCents: total,
-    depositCents: deposit ?? 0,
+    depositCents: deposit,
     ...(e.lines ? { lines: e.lines } : {}),
   };
 }
 
-/** The purchases of the entries: unreadable and foreign notes left out (counted), one receipt in two places counted once, possible doubles named. */
+/** The purchases of the entries: unreadable and foreign notes left out (named), one receipt in two places counted once, possible doubles named. */
 export function readHistory(entries: readonly ReceiptEntry[]): HistoryNotes {
-  const out: HistoryNotes = { receipts: [], unreadable: 0, foreign: 0, twice: [], possibleDoubles: [] };
+  const out: HistoryNotes = { receipts: [], unreadable: [], foreign: [], twice: [], possibleDoubles: [] };
   const seen = new Map<string, HistoryReceipt>();
   for (const e of [...entries].sort((a, b) => (a.path < b.path ? -1 : 1))) {
     const r = receiptOf(e);
     if (r === "unreadable" || r === "foreign") {
-      out[r] += 1;
+      out[r].push(e.path);
       continue;
     }
     const key = e.fields.dedup ? placeKey(e.path, e.fields.dedup) : e.path;
@@ -108,7 +109,7 @@ export interface YearSummary {
   months: Spend[];
   /** The most spent first. */
   chains: ChainSpend[];
-  /** In the order of the walk through the store, without empty categories; undefined while a table is not read. */
+  /** In the order of the walk through the store, without empty categories (a sum of 0 is empty); undefined while a table is not read. */
   categories?: CategorySpend[];
   /** The deposit, shown on its own: it is in no category. Equals the deposit lines of the tables when they are read, else the front matter's. */
   depositCents: number;
@@ -149,7 +150,9 @@ export function summarize(receipts: readonly HistoryReceipt[], year: number): Ye
     const explained = linesSum(r.lines) + (tabled ? 0 : r.depositCents);
     for (const l of r.lines) {
       const own = l.totalCents ?? 0;
-      if (own) perAisle.set(categoryOf(l), (perAisle.get(categoryOf(l)) ?? 0) + own);
+      if (!own) continue;
+      const aisle = categoryOf(l);
+      perAisle.set(aisle, (perAisle.get(aisle) ?? 0) + own);
     }
     const rest = r.totalCents - explained;
     if (rest) perAisle.set("other", (perAisle.get("other") ?? 0) + rest);
@@ -161,7 +164,7 @@ export function summarize(receipts: readonly HistoryReceipt[], year: number): Ye
     chains: [...chains.values()].sort((a, b) => b.cents - a.cents || a.chain.localeCompare(b.chain)),
     ...(allRead
       ? {
-          categories: AISLES.filter((a) => perAisle.has(a)).map((aisle) => ({
+          categories: AISLES.filter((a) => perAisle.get(a)).map((aisle) => ({
             aisle,
             cents: perAisle.get(aisle) ?? 0,
           })),

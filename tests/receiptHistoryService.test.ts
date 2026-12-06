@@ -67,7 +67,7 @@ describe("the notes the history reads", () => {
     });
     const h = await s.history.bodies();
     expect(h.receipts.map((r) => r.path)).toEqual(["Better Cooking/Private/Receipts/2026/b.md"]);
-    expect(h.unreadable).toBe(0);
+    expect(h.unreadable).toEqual([]);
   });
 
   it("shows receipts that lie only in the tree's place while the layout is old", async () => {
@@ -107,7 +107,7 @@ describe("the notes the history reads", () => {
     const seen = vi.fn();
     s.history.onChange(seen);
     expect((await s.history.bodies()).receipts[0].totalCents).toBe(1000);
-    const file = s.receipts.index && (await s.receipts.placeFiles())[0];
+    const file = s.receipts.index && s.receipts.placeFiles()[0];
     file.stat.mtime = 2;
     s.texts.set(file.path, note({ total: "12" }));
     s.receipts.index.changed(file, note({ total: "12" }));
@@ -115,5 +115,28 @@ describe("the notes the history reads", () => {
     const after = await s.history.heads();
     expect(after.receipts[0].totalCents).toBe(1200);
     expect((await s.history.bodies()).receipts[0].totalCents).toBe(1200);
+  });
+
+  it("stops reading when the page says its pass is no longer wanted", async () => {
+    const files = Object.fromEntries(
+      [1, 2, 3, 4].map((i) => [`Better Cooking/Private/Receipts/2026/n${i}.md`, note({ dedup: `d${i}` })]),
+    );
+    const s = setup(files);
+    const read = vi.spyOn(s.plugin.app.vault, "cachedRead");
+    let asked = 0;
+    let wanted = true;
+    const out = await s.history.bodies(undefined, () => wanted && ++asked <= 3);
+    expect(out).toBeUndefined();
+    expect(read.mock.calls.length).toBeLessThan(4);
+    wanted = true;
+    expect((await s.history.heads(undefined, () => wanted))?.receipts).toHaveLength(4);
+  });
+
+  it("does not run the marker check of the layout for a read of the history", async () => {
+    const s = setup({ "Better Cooking/Private/Receipts/2026/a.md": note() });
+    const settle = vi.spyOn(s.lists.receipts, "settle");
+    await s.history.heads();
+    await s.history.bodies();
+    expect(settle).not.toHaveBeenCalled();
   });
 });

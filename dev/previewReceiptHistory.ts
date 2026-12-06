@@ -75,6 +75,15 @@ function entries(mode: string | null): ReceiptEntry[] {
   }
   out.push(entry("Better Cooking/Private/Receipts/2025/2025-12-20 Penny z1.md", "2025-12-20", "Penny", 1));
   if (mode === "hinweise") {
+    // The total is below its line: a discount of no line, so "Other" is negative (drawn without a bar). And a deposit that is no number.
+    out.push({
+      path: "Better Cooking/Private/Receipts/2026/2026-06-09 Lidl r1.md",
+      lines: [L("MILCH 1L", 500, { item: "Milch" })],
+      fields: { ...entry("x", "2026-06-09", "Lidl", 0).fields, total: "4.00", deposit: "", dedup: "r1" },
+    });
+    out.push(
+      entry("Better Cooking/Private/Receipts/2026/2026-06-10 Lidl p1.md", "2026-06-10", "Lidl", 0, { deposit: "n/a" }),
+    );
     out.push(
       entry("Better Cooking/Private/Receipts/2026/2026-05-01 Shop u1.md", "2026-05-01", "Shop", 0, { currency: "USD" }),
     );

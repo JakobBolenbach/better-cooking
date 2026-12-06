@@ -3,10 +3,10 @@
 import type { HistoryNotes } from "../receiptHistory";
 
 export interface ReceiptHistoryApi {
-  /** Month, chain and deposit from the fields; `progress` says how many notes are read (before the first `resolved` every head is read). */
-  heads: (progress: (read: number, of: number) => void) => Promise<HistoryNotes>;
+  /** Month, chain and deposit from the fields; `progress` says how many notes are read; a pass whose `live` turns false stops reading and gives undefined (before the first `resolved` every head is read). */
+  heads: (progress: (read: number, of: number) => void, live: () => boolean) => Promise<HistoryNotes | undefined>;
   /** The same with the tables, for the categories; `progress` says how many notes are read. */
-  bodies: (progress: (read: number, of: number) => void) => Promise<HistoryNotes>;
+  bodies: (progress: (read: number, of: number) => void, live: () => boolean) => Promise<HistoryNotes | undefined>;
   /** Called after a receipt note changed; returns how to stop. */
   onChange: (f: () => void) => () => void;
   openNote: (path: string) => void;

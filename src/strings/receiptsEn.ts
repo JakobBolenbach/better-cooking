@@ -119,9 +119,9 @@ export const receiptsEn: Record<keyof typeof receiptsDe, string> = {
   receiptHistoryReading: "Reading {read} of {of} receipts",
   receiptHistoryEmpty: "No receipts yet. Import one and the history shows up here.",
   receiptHistoryImport: "Import a receipt",
-  receiptHistoryUnreadable: "Not counted because the date or the total is not a number: {count}",
+  receiptHistoryUnreadable: "Not counted because the date, the total or the deposit is not a number: {count}",
   receiptHistoryForeign: "Not counted because the currency is not EUR: {count}",
-  receiptHistoryTwice: "This receipt lies in two places and is counted once. The other copy:",
+  receiptHistoryTwice: "A receipt that lies in two places is counted once. The other copies:",
   receiptHistoryDoubles:
     "These notes have the same check value and are both counted. They may be two purchases or a copy made by a sync tool. Delete one copy if it is one.",
   receiptHistoryMore: "and {count} more notes",

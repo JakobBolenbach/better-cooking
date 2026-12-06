@@ -117,9 +117,9 @@ export const receiptsDe = {
   receiptHistoryReading: "Lese {read} von {of} Kassenbons",
   receiptHistoryEmpty: "Noch keine Kassenbons. Importiere einen, dann erscheint hier der Verlauf.",
   receiptHistoryImport: "Kassenbon importieren",
-  receiptHistoryUnreadable: "Nicht gezählt, weil Datum oder Summe keine Zahl ist: {count}",
+  receiptHistoryUnreadable: "Nicht gezählt, weil Datum, Summe oder Pfand keine Zahl ist: {count}",
   receiptHistoryForeign: "Nicht gezählt, weil die Währung nicht EUR ist: {count}",
-  receiptHistoryTwice: "Dieser Kassenbon liegt an zwei Orten und ist einmal gezählt. Die andere Kopie:",
+  receiptHistoryTwice: "Ein Kassenbon, der an zwei Orten liegt, ist einmal gezählt. Die anderen Kopien:",
   receiptHistoryDoubles:
     "Diese Notizen haben denselben Prüfwert und sind beide gezählt. Es können zwei Einkäufe sein oder eine Kopie, die ein Sync Werkzeug angelegt hat. Lösche eine Kopie, wenn es eine ist.",
   receiptHistoryMore: "und {count} weitere Notizen",

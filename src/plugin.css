@@ -5561,6 +5561,11 @@ settings:
   border-radius: 4px;
   background: var(--k-akzent);
 }
+/* A negative amount has no bar: its track is only an outline. */
+.rz-vl-minus .rz-vl-balken {
+  background: transparent;
+  border: 1px dashed var(--k-linie);
+}
 .rz-vl-pfand {
   display: flex;
   justify-content: space-between;

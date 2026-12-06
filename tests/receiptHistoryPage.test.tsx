@@ -6,6 +6,7 @@ import { act } from "preact/test-utils";
 import { h, render } from "preact";
 import { ReceiptHistoryPage } from "../src/ui/receiptHistoryPage";
 import type { ReceiptHistoryApi } from "../src/ui/receiptHistoryUi";
+import type { ReceiptLine } from "../src/receipts/types";
 import type { HistoryNotes, HistoryReceipt } from "../src/receiptHistory";
 import { useGuide } from "./setupHarness";
 
@@ -22,8 +23,8 @@ const r = (date: string, totalCents: number, chain = "REWE", over: Partial<Histo
 });
 const notes = (receipts: HistoryReceipt[], over: Partial<HistoryNotes> = {}): HistoryNotes => ({
   receipts,
-  unreadable: 0,
-  foreign: 0,
+  unreadable: [],
+  foreign: [],
   twice: [],
   possibleDoubles: [],
   ...over,
@@ -32,8 +33,8 @@ const notes = (receipts: HistoryReceipt[], over: Partial<HistoryNotes> = {}): Hi
 function api(n: HistoryNotes) {
   const listeners: (() => void)[] = [];
   const a = {
-    heads: vi.fn(async (progress?: (a: number, b: number) => void) => (progress?.(1, 1), n)),
-    bodies: vi.fn(async (progress: (a: number, b: number) => void) => (progress(1, 1), n)),
+    heads: vi.fn(async (progress?: (a: number, b: number) => void, _live?: () => boolean) => (progress?.(1, 1), n)),
+    bodies: vi.fn(async (progress: (a: number, b: number) => void, _live?: () => boolean) => (progress(1, 1), n)),
     onChange: vi.fn((f: () => void) => (listeners.push(f), () => undefined)),
     openNote: vi.fn(),
   } satisfies ReceiptHistoryApi;
@@ -101,13 +102,57 @@ describe("the page Purchase history", () => {
 
   it("names what was left out and opens a note", async () => {
     const { a } = api(
-      notes([r("2026-03-05", 1000)], { unreadable: 2, foreign: 1, twice: ["Privat/Kassenbons/2026/x.md"] }),
+      notes([r("2026-03-05", 1000)], {
+        unreadable: ["K/2026/u1.md", "K/2026/u2.md"],
+        foreign: ["K/2026/f.md"],
+        twice: ["Privat/Kassenbons/2026/x.md"],
+      }),
     );
     await mount(a);
     expect(g.root.textContent).toContain("2");
     expect(g.root.querySelectorAll(".rz-hinweis-warn")).toHaveLength(2);
-    (g.root.querySelector(".rz-vl-pfad") as HTMLButtonElement).click();
+    const open = [...g.root.querySelectorAll<HTMLButtonElement>(".rz-vl-pfad")];
+    open.find((b) => b.textContent === "Privat/Kassenbons/2026/x.md")?.click();
     expect(a.openNote).toHaveBeenCalledWith("Privat/Kassenbons/2026/x.md");
+    expect(g.root.textContent).toContain("K/2026/u1.md");
+    expect(g.root.textContent).toContain("K/2026/f.md");
+  });
+
+  it("lists at most six paths of copies, then says how many more", async () => {
+    const twice = Array.from({ length: 9 }, (_, i) => `Privat/Kassenbons/2026/c${i}.md`);
+    const { a } = api(notes([r("2026-03-05", 1000)], { twice }));
+    await mount(a);
+    expect(g.root.querySelectorAll(".rz-vl-pfad")).toHaveLength(6);
+    expect(g.root.textContent).toContain("3 more");
+  });
+
+  it("draws a negative amount without a bar, marked as a minus", async () => {
+    const lines: ReceiptLine[] = [{ name: "Rabatt", totalCents: -500, pack: "", item: "", kind: "" }];
+    const { a } = api(notes([r("2026-03-05", -500, "REWE", { lines })]));
+    await mount(a);
+    const rows = [...g.root.querySelectorAll(".rz-vl-zeile")];
+    const minus = rows.filter((x) => x.classList.contains("rz-vl-minus"));
+    expect(minus.length).toBeGreaterThan(0);
+    for (const m of minus) expect(m.querySelector<HTMLElement>(".rz-vl-balken span")?.style.width).toBe("0%");
+  });
+
+  it("passes a check to every pass and tells a pass it is not wanted after a newer one and after unmount", async () => {
+    const lives: (() => boolean)[] = [];
+    const { a, change } = api(notes([r("2026-03-05", 1000)]));
+    a.heads.mockImplementation(async (_p, live) => (live && lives.push(live), notes([])));
+    vi.useFakeTimers();
+    try {
+      await mount(a);
+      change();
+      await act(async () => void (await vi.advanceTimersByTimeAsync(500)));
+      expect(lives.length).toBe(2);
+      expect(lives[0]()).toBe(false);
+      expect(lives[1]()).toBe(true);
+      await act(() => render(null, g.root));
+      expect(lives[1]()).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("reads again after a note changed", async () => {

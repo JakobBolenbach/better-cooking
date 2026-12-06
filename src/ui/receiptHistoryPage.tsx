@@ -24,19 +24,17 @@ function useHistory(api: ReceiptHistoryApi): Loaded {
   const apiRef = useRef(api);
   apiRef.current = api;
   useEffect(() => {
-    const host = {
-      heads: (f: (read: number, of: number) => void) => apiRef.current.heads(f),
-      bodies: (f: (read: number, of: number) => void) => apiRef.current.bodies(f),
-    };
     let timer: number | undefined;
     const run = async () => {
       const mine = ++round.current;
       const live = () => mine === round.current;
-      const heads = await host.heads((read, of) => live() && setState((s) => ({ ...s, progress: { read, of } })));
-      if (!live()) return;
+      const progress = (read: number, of: number) => live() && setState((s) => ({ ...s, progress: { read, of } }));
+      // A pass that is not wanted any more (a newer one started, or the page closed) stops reading; it gives undefined.
+      const heads = await apiRef.current.heads(progress, live);
+      if (!heads || !live()) return;
       setState({ notes: heads, tables: false });
-      const full = await host.bodies((read, of) => live() && setState((s) => ({ ...s, progress: { read, of } })));
-      if (live()) setState({ notes: full, tables: true });
+      const full = await apiRef.current.bodies(progress, live);
+      if (full && live()) setState({ notes: full, tables: true });
     };
     void run();
     const stop = apiRef.current.onChange(() => {

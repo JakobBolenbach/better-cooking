@@ -179,9 +179,8 @@ export class ReceiptsService {
     return insideAny(path, this.places());
   }
 
-  /** The notes of every place of the set, each path once (the places do not lie inside one another). The markers are settled first. */
-  async placeFiles(): Promise<TFile[]> {
-    await this.host.lists.receipts.settle(this.places());
+  /** The notes of every place of the set, each path once (the places do not lie inside one another). The markers are not settled here: the readers read each note themselves and check the marker in its text; `settle` stays with `folder()` and the move. */
+  placeFiles(): TFile[] {
     const all = this.places().flatMap((p) => this.host.lists.receipts.files(p));
     return [...new Map(all.map((f) => [f.path, f])).values()];
   }
@@ -189,7 +188,7 @@ export class ReceiptsService {
   /** The marked notes of the places, each read once per change time (a note without the marker is never read as a receipt). */
   private async known(): Promise<Known[]> {
     const out: Known[] = [];
-    for (const f of await this.placeFiles()) {
+    for (const f of this.placeFiles()) {
       const k = await this.readNote(f);
       if (k) out.push(knownOf(k));
     }

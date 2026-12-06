@@ -46,13 +46,19 @@ describe("readHistory", () => {
       entry("K/2026/c.md", { date: "2026-13-40" }),
     ]);
     expect(h.receipts.map((r) => r.totalCents)).toEqual([1234]);
-    expect(h.unreadable).toBe(2);
+    expect(h.unreadable).toEqual(["K/2026/b.md", "K/2026/c.md"]);
+  });
+
+  it("does not turn a deposit that is not a number into 0: the note is left out, named", () => {
+    const h = readHistory([entry("K/2026/a.md", { deposit: "n/a" }), entry("K/2026/b.md", { deposit: "0,25" })]);
+    expect(h.unreadable).toEqual(["K/2026/a.md"]);
+    expect(h.receipts.map((r) => r.depositCents)).toEqual([25]);
   });
 
   it("counts EUR only: another currency is left out and counted, no currency counts as EUR", () => {
     const h = readHistory([entry("a.md"), entry("b.md", { currency: "USD" }), entry("c.md", { currency: "" })]);
     expect(h.receipts.map((r) => r.path)).toEqual(["a.md", "c.md"]);
-    expect(h.foreign).toBe(1);
+    expect(h.foreign).toEqual(["b.md"]);
   });
 
   it("counts a receipt in two places once: same year folder, file name and dedup", () => {
@@ -147,6 +153,19 @@ describe("summarize", () => {
     const s = summarize([receipt({ totalCents: 800, depositCents: 100, lines: [] })], 2026);
     expect(s.categories).toEqual([{ aisle: "other", cents: 700 }]);
     expect(s.depositCents).toBe(100);
+  });
+
+  it("shows no category whose lines add up to 0 (a return cancels a purchase)", () => {
+    const s = summarize(
+      [
+        receipt({
+          totalCents: 0,
+          lines: [line("Apfel", 300, { item: "Apfel" }), line("Apfel", -300, { item: "Apfel" })],
+        }),
+      ],
+      2026,
+    );
+    expect(s.categories).toEqual([]);
   });
 
   it("orders the categories like the walk through the store", () => {
