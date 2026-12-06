@@ -17,10 +17,46 @@ describe("splitAnd", () => {
   it("puts the amount on every line", () => {
     expect(splitAnd("1 TL Salz und Pfeffer")).toEqual(["1 TL Salz", "1 TL Pfeffer"]);
     expect(splitAnd("2 EL Öl und Essig")).toEqual(["2 EL Öl", "2 EL Essig"]);
+    expect(splitAnd("2 EL Zimt und Zucker")).toEqual(["2 EL Zimt", "2 EL Zucker"]);
   });
   it("repeats a tail of use on every line", () => {
     expect(splitAnd("Salz und Pfeffer nach Geschmack")).toEqual(["Salz nach Geschmack", "Pfeffer nach Geschmack"]);
     expect(splitAnd("Salz und Pfeffer zum Abschmecken")).toEqual(["Salz zum Abschmecken", "Pfeffer zum Abschmecken"]);
+  });
+  it("copies the amount to every line only after je or in a small unit", () => {
+    expect(splitAnd("je 1 TL Salz und Pfeffer")).toEqual(["1 TL Salz", "1 TL Pfeffer"]);
+    expect(splitAnd("je 200 g Butter und Zucker")).toEqual(["200 g Butter", "200 g Zucker"]);
+    expect(splitAnd("each 1 tsp salt and pepper")).toEqual(["1 tsp salt", "1 tsp pepper"]);
+    expect(splitAnd("1 Prise Salz und Pfeffer")).toEqual(["1 Prise Salz", "1 Prise Pfeffer"]);
+    expect(splitAnd("1 tbsp sugar and cinnamon")).toEqual(["1 tbsp sugar", "1 tbsp cinnamon"]);
+  });
+  it("does not double an amount in grams, millilitres or pieces", () => {
+    for (const t of [
+      "200 g Butter und Zucker",
+      "2 Becher Zimt und Zucker",
+      "2 Zehen Knoblauch und Ingwer",
+      "100 ml Öl und Essig",
+      "2 Knoblauch und Ingwer",
+      "1 cup sugar and flour",
+    ])
+      expect(splitAnd(t), t).toEqual([t]);
+  });
+  it("repeats a tail of use after a comma and every note word", () => {
+    expect(splitAnd("Salz und Pfeffer, nach Geschmack")).toEqual(["Salz nach Geschmack", "Pfeffer nach Geschmack"]);
+    expect(splitAnd("Salz und Pfeffer, zum Abschmecken")).toEqual(["Salz zum Abschmecken", "Pfeffer zum Abschmecken"]);
+    expect(splitAnd("Salz und Pfeffer nach Belieben")).toEqual(["Salz nach Belieben", "Pfeffer nach Belieben"]);
+    expect(splitAnd("Salz und Pfeffer bei Bedarf")).toEqual(["Salz bei Bedarf", "Pfeffer bei Bedarf"]);
+    expect(splitAnd("salt and pepper, as needed")).toEqual(["salt as needed", "pepper as needed"]);
+    expect(splitAnd("Salz und Pfeffer optional")).toEqual(["Salz optional", "Pfeffer optional"]);
+    expect(splitAnd("Salz und Pfeffer,")).toEqual(["Salz und Pfeffer,"]);
+    expect(splitAnd(", nach Geschmack")).toEqual([", nach Geschmack"]);
+  });
+  it("takes the basics of the shared list, and the ampersand", () => {
+    expect(splitAnd("Meersalz und schwarzer Pfeffer")).toEqual(["Meersalz und schwarzer Pfeffer"]);
+    expect(splitAnd("Meersalz und Pfeffer")).toEqual(["Meersalz", "Pfeffer"]);
+    expect(splitAnd("Olivenöl und Essig")).toEqual(["Olivenöl", "Essig"]);
+    expect(splitAnd("olive oil and black pepper")).toEqual(["olive oil", "black pepper"]);
+    expect(splitAnd("Salz & Pfeffer")).toEqual(["Salz", "Pfeffer"]);
   });
   it("keeps compounds, fixed pairs and described nouns whole", () => {
     for (const t of [
