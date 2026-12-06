@@ -206,6 +206,49 @@ describe("the run", () => {
     expect(Object.keys(s.listRecipes["Better Cooking/Einkaufsliste.md"])).toEqual(["Better Cooking/Recipes/Brot.md"]);
   });
 
+  it("the paths in open jobs follow the moved recipe folder, whatever events Obsidian sends for the notes inside", async () => {
+    const files = {
+      ...OLD,
+      "Recipes/Verbesserungen/job-1.md": "proposal",
+      "Recipes/Fehler/job-2.md": "failure",
+    };
+    const jobs = [
+      {
+        id: "job-1",
+        input: "x",
+        kind: "text",
+        since: 1,
+        processor: "claude" as const,
+        improve: true as const,
+        note: "Recipes/Brot.md",
+        review: { proposal: "Recipes/Verbesserungen/job-1.md", target: "Recipes/Brot.md" },
+      },
+      {
+        id: "job-2",
+        input: "y",
+        kind: "text",
+        since: 2,
+        processor: "claude" as const,
+        failedNote: "Recipes/Fehler/job-2.md",
+        retryOf: [{ job: "job-0", note: "Recipes/Fehler/job-0.md" }],
+      },
+      { id: "job-3", input: "z", kind: "text", since: 3, processor: "claude" as const, note: "Other/Elsewhere.md" },
+    ];
+    const r = move(files, { settings: { jobs } });
+    await r.mover.run(await r.mover.plan());
+    const [a, b, c] = r.plugin.settings.jobs;
+    expect(a).toMatchObject({
+      note: "Better Cooking/Recipes/Brot.md",
+      review: {
+        proposal: "Better Cooking/Recipes/Verbesserungen/job-1.md",
+        target: "Better Cooking/Recipes/Brot.md",
+      },
+    });
+    expect(b.failedNote).toBe("Better Cooking/Recipes/Fehler/job-2.md");
+    expect(b.retryOf).toEqual([{ job: "job-0", note: "Better Cooking/Recipes/Fehler/job-0.md" }]);
+    expect(c.note).toBe("Other/Elsewhere.md");
+  });
+
   it("moves nothing over an existing file", async () => {
     const r = move({ ...OLD, "Better Cooking/Wochenplan.md": "mine" });
     await r.mover.run(await r.mover.plan());

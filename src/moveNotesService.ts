@@ -10,7 +10,7 @@ import type { ListKind } from "./listNoteResolve";
 import type { NoteLang } from "./noteFormat";
 import type { PriceCatalogs } from "./priceCatalogService";
 import type { Settings } from "./settings";
-import { hasPair, planMove, rebaseKeys, type MoveItem, type MoveKind } from "./moveNotesPlan";
+import { hasPair, planMove, rebaseJob, rebaseKeys, type MoveItem, type MoveKind } from "./moveNotesPlan";
 import { ensureFolder, findFile, findFolder, pathTaken } from "./vaultNames";
 
 export interface MoveHost {
@@ -132,6 +132,9 @@ export class MoveNotes {
         Object.entries(s.listRecipes).map(([list, rs]) => [list, rebaseKeys(rs, m.from, m.to)]),
       );
       if (JSON.stringify(records) !== JSON.stringify(s.listRecipes)) fresh.listRecipes = records;
+      // The same for the paths in open jobs: a proposal never follows a rename by itself, and a note waits for its event.
+      const jobs = s.jobs.map((j) => rebaseJob(j, m.from, m.to));
+      if (JSON.stringify(jobs) !== JSON.stringify(s.jobs)) fresh.jobs = jobs;
     } else if (key === "shoppingList" || key === "mealPlan" || key === "storesNote" || key === "cardsNote") {
       const records = rebaseKeys(s.listRecipes, m.from, m.to);
       if (JSON.stringify(records) !== JSON.stringify(s.listRecipes)) fresh.listRecipes = records;

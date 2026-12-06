@@ -4,6 +4,7 @@
 import { nameKey } from "./folder";
 import { PRIVATE_FOLDER, RECIPES_FOLDER, TREE_FOLDER } from "./layout";
 import type { NoteLang } from "./noteFormat";
+import type { Job } from "./types";
 
 /** The kinds of what moves. Receipts (ADR 0014) join when that ADR is implemented. */
 export type MoveKind = "shoppingList" | "mealPlan" | "storesNote" | "cardsNote" | "prices" | "recipes";
@@ -70,13 +71,25 @@ export function planMove(i: MoveInput): MoveItem[] {
 export const hasPair = (items: readonly MoveItem[]): boolean =>
   items.some((m) => m.kind === "storesNote" && !m.collision) && items.some((m) => m.kind === "prices" && !m.collision);
 
+/** A path under `from` (a folder, or the note itself) goes under `to`; any other path stays. */
+export function rebasePath(path: string, from: string, to: string): string {
+  const key = nameKey(from);
+  const kk = nameKey(path);
+  return kk === key ? to : kk.startsWith(`${key}/`) ? `${to}${path.slice(from.length)}` : path;
+}
+
 /** A record whose keys are note paths: the keys under `from` (a folder, or the note itself) go under `to`. Other keys and all values stay. */
 export function rebaseKeys<T>(rec: Record<string, T>, from: string, to: string): Record<string, T> {
-  const key = nameKey(from);
-  return Object.fromEntries(
-    Object.entries(rec).map(([k, v]) => {
-      const kk = nameKey(k);
-      return [kk === key ? to : kk.startsWith(`${key}/`) ? `${to}${k.slice(from.length)}` : k, v];
-    }),
-  );
+  return Object.fromEntries(Object.entries(rec).map(([k, v]) => [rebasePath(k, from, to), v]));
+}
+
+/** The paths an open job remembers (the note, the failure note, the review's proposal and target, the notes of replaced runs) follow a move. */
+export function rebaseJob(job: Job, from: string, to: string): Job {
+  const at = (p: string) => rebasePath(p, from, to);
+  const out: Job = { ...job };
+  if (job.note) out.note = at(job.note);
+  if (job.failedNote) out.failedNote = at(job.failedNote);
+  if (job.review) out.review = { proposal: at(job.review.proposal), target: at(job.review.target) };
+  if (job.retryOf) out.retryOf = job.retryOf.map((o) => (o.note ? { ...o, note: at(o.note) } : o));
+  return out;
 }
