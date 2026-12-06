@@ -141,4 +141,29 @@ describe("Kaufland layout", () => {
     const text = bon("Brot 2,00 B", "2,00").replace("04.12.26 12:34", "Nr 45.13.26\n04.12.26 12:34");
     expect(read(text).date).toBe("2026-12-04");
   });
+
+  it.each(["5% Mitarbeiterrabatt -0,10", "10 % Bonrabatt -0,10", "Rabatt Kaufland Card -0,10", "Rabattcoupon -0,10"])(
+    "keeps %s as a row of its own, even right below an item",
+    (negative) => {
+      const r = read(bon(`Brot 2,00 B\n${negative}`, "1,90"));
+      expect(r.lines).toHaveLength(2);
+      expect(r.lines[0].discountCents).toBeUndefined();
+      expect(r.lines[1]).toMatchObject({ totalCents: -10, kind: "" });
+      expect(difference(r)).toBe(0);
+    },
+  );
+
+  it("does not take a Ablaufdatum line after Summe for the date of the bon", () => {
+    const text = `${bon("Brot 2,00 B", "2,00")}Coupon Ablaufdatum 31.12.26\n`;
+    expect(read(text)).toMatchObject({ date: "2026-12-04", time: "12:34" });
+  });
+
+  it("does not make a card number line or a 0,00 line before Summe an item", () => {
+    const r = read(
+      bon("Brot 2,00 B\nKaufland Card 0000000000000 0,00\nK-Card Nr 1234567890123 -1,20\nGutschein 0,00", "2,00"),
+    );
+    expect(r.lines.map((l) => l.name)).toEqual(["Brot"]);
+    expect(JSON.stringify(r)).not.toMatch(/\d{8}/);
+    expect(difference(r)).toBe(0);
+  });
 });
