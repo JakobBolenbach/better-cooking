@@ -225,3 +225,39 @@ describe("shopReference (reference prices, ADR 0012 D9)", () => {
     expect(merged({ shopReference: false }).shopReference).toBe(false);
   });
 });
+
+describe("the recipe folder marker folderAuto (ADR 0015)", () => {
+  const load = (saved: unknown) => ({ ...DEFAULTS, ...migrateSettings(saved) });
+
+  it("a new install is automatic and stores the legacy Recipes, which an older version reads as before", () => {
+    expect(DEFAULTS.folderAuto).toBe(true);
+    expect(DEFAULTS.folder).toBe("Recipes");
+    // The file an older version reads is the settings object as stored: `folder` is still a string it understands.
+    expect(typeof (JSON.parse(JSON.stringify(DEFAULTS)) as { folder: unknown }).folder).toBe("string");
+  });
+
+  it("an existing data.json never turns automatic: the top level, Recipes and another path stay as they are, also after a save", () => {
+    for (const folder of ["", "Recipes", "Rezepte", "Küche/Rezepte"]) {
+      const first = load({ folder, processor: "auto" });
+      expect([first.folder, first.folderAuto]).toEqual([folder, false]);
+      // A save writes the whole object; reading it again changes nothing.
+      const again = load(JSON.parse(JSON.stringify(first)));
+      expect([again.folder, again.folderAuto]).toEqual([folder, false]);
+    }
+  });
+
+  it("a data.json of the German keys, and one without a folder at all, count as an explicit folder", () => {
+    expect(load({ ordner: "Rezepte" })).toMatchObject({ folder: "Rezepte", folderAuto: false });
+    expect(load({ processor: "auto" })).toMatchObject({ folder: "Recipes", folderAuto: false });
+  });
+
+  it("a data.json from a new install keeps its marker, and a value that is no boolean counts as explicit", () => {
+    expect(load({ folder: "Recipes", folderAuto: true }).folderAuto).toBe(true);
+    expect(load({ folder: "Recipes", folderAuto: "yes" }).folderAuto).toBe(false);
+  });
+
+  it("the unfinished-move mark is a string; anything else is dropped", () => {
+    expect(load({ moveUnfinished: "Preise" }).moveUnfinished).toBe("Preise");
+    expect(load({ moveUnfinished: true }).moveUnfinished).toBe("");
+  });
+});
