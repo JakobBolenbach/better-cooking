@@ -138,6 +138,7 @@ export function StoresPage(p: {
         <NearSection
           api={p.near}
           text={p.text}
+          catalogs={p.catalogs}
           onEdit={p.onEdit}
           prices={p.prices}
           focus={ui.nearFocus}

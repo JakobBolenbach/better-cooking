@@ -6,6 +6,9 @@
 
 import type { CatalogHeader } from "./priceCatalog";
 import { MAX_REGIONS } from "./priceCatalogHeader";
+import { chainOf } from "./chains";
+import { hasOfferRegion } from "./chains/lidlPayload";
+import { ownId, type Stop } from "./stops";
 
 export type RegionEntry = NonNullable<CatalogHeader["regions"]>[number];
 
@@ -27,3 +30,25 @@ export function withRegion(list: readonly RegionEntry[] | undefined, entry: Regi
 export function mergeRegions(earlier: readonly RegionEntry[], later: readonly RegionEntry[]): RegionEntry[] {
   return later.reduce<RegionEntry[]>((acc, e) => withRegion(acc, e), [...earlier]);
 }
+
+/** The region of a stop's market: the chain's note first (`regionOfMarket`), else the one of a store section of the beta. */
+export function regionOfStop(
+  stop: Pick<Stop, "id" | "region" | "nextRegion">,
+  header: CatalogHeader | undefined,
+): RegionEntry | undefined {
+  return (
+    regionOfMarket(header, stop.id ?? "") ??
+    (stop.region
+      ? { id: stop.id ?? "", region: stop.region, ...(stop.nextRegion ? { nextRegion: stop.nextRegion } : {}) }
+      : undefined)
+  );
+}
+
+/**
+ * A Lidl stop whose offer region nobody knows (a row typed by hand with a Lidl id): its run reads the national flyer (ADR 0012 "One chain, one flyer", owner
+ * answer E1 of 05.12.2026). Only a stop with Lidl's own market id can be asked at all; `Use` is not looked at here.
+ */
+export const lidlRegionUnknown = (stop: Stop, header: CatalogHeader | undefined): boolean =>
+  (chainOf(stop.chainId) ?? chainOf(stop.chain))?.id === "lidl" &&
+  ownId(stop.id, "lidl") &&
+  !hasOfferRegion(regionOfStop(stop, header)?.region);

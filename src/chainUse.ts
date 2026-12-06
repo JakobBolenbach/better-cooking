@@ -12,7 +12,7 @@
 
 import { chainWide } from "./chainCandidates";
 import { needsInput } from "./nearHint";
-import { regionOfMarket } from "./chainRegions";
+import { regionOfStop } from "./chainRegions";
 import { CHAINS, chainOf } from "./chains";
 import { searchesFor, type SearchState } from "./searchState";
 import type { ChainSource, Market } from "./chains/types";
@@ -77,10 +77,7 @@ export function groupUsed(stops: readonly PlanStop[], place?: Place): Map<string
 
 /** The market an own-id stop stands for in a run; its region is the one the chain's note holds for that market id (src/chainRegions.ts), else the one of a store section of the beta. */
 function marketOf(stop: Stop, chain: ChainSource, header: CatalogHeader | undefined): Market {
-  const known = regionOfMarket(header, stop.id ?? "");
-  const own =
-    known ??
-    (stop.region ? { region: stop.region, ...(stop.nextRegion ? { nextRegion: stop.nextRegion } : {}) } : undefined);
+  const own = regionOfStop(stop, header);
   return {
     chain: chain.id,
     id: stop.id ?? "",

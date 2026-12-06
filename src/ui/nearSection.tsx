@@ -7,7 +7,8 @@ import type { PricesApi } from "../fetchProgress";
 import { needsInput, placeOfText } from "../nearHint";
 import { CHAINS } from "../chains";
 import type { NearApi } from "../nearApi";
-import { chainStopRow, stopGroups } from "../nearView";
+import { headersOf } from "../fetchMerge";
+import { chainStopRow, lidlRegionHint, stopGroups } from "../nearView";
 import type { StoresEdit } from "../storesEdit";
 import { EdekaPick, RewePick } from "./chainPick";
 import { NearBlock } from "./nearBlock";
@@ -30,6 +31,8 @@ export function NearSection(p: {
   api: NearApi;
   /** Text of the Stores note ("" without a note). */
   text: string;
+  /** The text of the prices notes per chain id: Lidl's note knows the offer region of its stores. Unset: no note read. */
+  catalogs?: Record<string, string>;
   onEdit: (edit: StoresEdit) => Promise<StoresResult>;
   prices?: PricesApi;
   /** The plan page's hint button asked to start here: the place field is focused once. */
@@ -44,6 +47,10 @@ export function NearSection(p: {
   const root = useRef<HTMLDivElement>(null);
   const fetching = useFetching(p.prices);
   const groups = useMemo(() => stopGroups(p.text, place.coords, place.radius), [p.text, place.coords, place.radius]);
+  const lidlRegion = useMemo(
+    () => lidlRegionHint(p.text, headersOf({ lidl: p.catalogs?.lidl }).lidl),
+    [p.text, p.catalogs?.lidl],
+  );
   const lacking = useMemo(() => needsInput(p.text), [p.text]);
   const edit = useNearEdit(p.onEdit, p.announce);
   useEffect(() => p.onSearching?.(near.searching), [near.searching]);
@@ -94,7 +101,15 @@ export function NearSection(p: {
           {tr(edit.said)}
         </p>
       )}
-      <NearStops api={p.api} text={p.text} groups={groups} home={place.coords} radius={place.radius} edit={edit} />
+      <NearStops
+        api={p.api}
+        text={p.text}
+        groups={groups}
+        home={place.coords}
+        radius={place.radius}
+        edit={edit}
+        lidlRegion={lidlRegion}
+      />
     </div>
   );
 }

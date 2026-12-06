@@ -89,6 +89,8 @@ export const nearDe = {
   nearStopsInvalid:
     "{n} Zeilen der Läden-Tabelle sind nicht lesbar und werden nicht benutzt. Du findest sie in der Notiz.",
   nearStopKm: "{km} km Luftlinie",
+  nearLidlRegion:
+    "Region unbekannt, deshalb gilt der nationale Prospekt. Wähle die Lidl-Filiale über „{search}“, dann gilt der Prospekt ihrer Region.",
   nearNotOnRoute: "nicht auf der Route",
   nearOutside: "außerhalb des Umkreises",
   nearUse: "nutzen",

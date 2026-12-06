@@ -7,6 +7,7 @@ import {
   hasChainRow,
   hasOsmStops,
   invalidStopCount,
+  lidlRegionHint,
   itemByMapId,
   mapStops,
   mergeLine,
@@ -204,5 +205,26 @@ describe("rows without position, OpenStreetMap stops and edit results", () => {
     expect(editSays("clash")).toBe("nearAddClash");
     expect(editSays("written")).toBeUndefined();
     expect(editSays("noop")).toBeUndefined();
+  });
+});
+
+describe("lidlRegionHint (#402)", () => {
+  it("is on for a used Lidl stop of the table or of a section without a region, off when the stop is switched off or the region is known", () => {
+    const section = "# Stores\n\n## Lidl Hamm\n- Chain: lidl\n- Market: DE90002 · Lidl, Weg 5\n";
+    expect(lidlRegionHint(section, undefined)).toBe(true);
+    expect(lidlRegionHint(`${section.trim()}\n- Region: 901\n`, undefined)).toBe(false);
+    const row = (use: string) =>
+      `# Stores\n\n## Branches\n\n${HEAD}| Lidl | Lidl | Weg 3 | 50.96, 6.90 | DE90001 | ${use} |\n`;
+    expect(lidlRegionHint(row("auto"), undefined)).toBe(true);
+    expect(lidlRegionHint(row("no"), undefined)).toBe(false);
+    expect(
+      lidlRegionHint(row("yes"), {
+        chain: "lidl",
+        format: "chain",
+        sources: [],
+        misses: [],
+        regions: [{ id: "DE90001", region: "901" }],
+      }),
+    ).toBe(false);
   });
 });

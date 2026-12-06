@@ -3,7 +3,9 @@
 // the counts of a merge and the line of a chain's search result. Pure: it takes the note's text and the place and gives plain
 // data; the page draws it. Tested in tests/nearView.test.ts.
 
+import { lidlRegionUnknown } from "./chainRegions";
 import { CHAINS, chainOf } from "./chains";
+import type { CatalogHeader } from "./priceCatalog";
 import { haversineKm, isLatLng, type LatLng } from "./geo";
 import { linesOf } from "./noteSections";
 import type { ChainReport, FailReason, Hint, NotSearchableWhy } from "./radiusSearch";
@@ -95,6 +97,18 @@ export function stopGroups(text: string, home: LatLng | undefined, radius: numbe
   for (const g of groups.values()) g.items.sort((a, b) => (a.km ?? far) - (b.km ?? far));
   const rank = (g: StopGroup): number => CHAIN_ORDER.get(g.chainId) ?? CHAIN_ORDER.size;
   return [...groups.values()].sort((a, b) => rank(a) - rank(b) || a.chain.localeCompare(b.chain));
+}
+
+/**
+ * Is a Lidl stop in use (its `Use` is not `no`) whose offer region is unknown: neither Lidl's prices note nor a store section knows it, so its run reads the
+ * national flyer (#402, ADR 0012 "One chain, one flyer"). The page says so once, under the Lidl stops. `header` is the header of Lidl's prices note.
+ */
+export function lidlRegionHint(text: string, header: CatalogHeader | undefined): boolean {
+  const rows = readStopsLines(linesOf(text)).rows.map((r) => r.stop);
+  const legacy = planStops(text)
+    .stops.filter((s) => s.source === "legacy")
+    .map((s) => s.stop);
+  return [...rows, ...legacy].some((s) => s.use !== "no" && lidlRegionUnknown(s, header));
 }
 
 /** The stops the map draws: those with a position. Used means `Use` is not `no`. */

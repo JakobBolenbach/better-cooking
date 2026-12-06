@@ -86,6 +86,8 @@ export const st: {
   reweAnswer: ChainSearch;
   /** REWE is offered on this device (false: a phone). */
   reweOffered: boolean;
+  /** The text of the prices notes per chain id that the page gets (what the plugin reads from the vault). */
+  catalogs: Record<string, string> | undefined;
 } = {
   text: "",
   confirmed: false,
@@ -99,6 +101,7 @@ export const st: {
   edekaAnswer: { chain: edeka, status: "found", markets: [EDEKA_MARKET] },
   reweAnswer: { chain: rewe, status: "found", markets: [REWE_MARKET] },
   reweOffered: true,
+  catalogs: undefined,
 };
 export const calls = {
   geocode: [] as string[],
@@ -217,6 +220,7 @@ function Page() {
     text: t,
     ui,
     near: wrapped,
+    ...(st.catalogs ? { catalogs: st.catalogs } : {}),
     ...(st.fetching || st.withPrices ? { prices } : {}),
     onEdit: (e: StoresEdit) => {
       edits.push(e);
@@ -269,6 +273,7 @@ afterEach(() => {
   st.edekaAnswer = { chain: edeka, status: "found", markets: [EDEKA_MARKET] };
   st.reweAnswer = { chain: rewe, status: "found", markets: [REWE_MARKET] };
   st.reweOffered = true;
+  st.catalogs = undefined;
   calls.geocode.length = calls.search.length = calls.setPlace.length = calls.edeka.length = calls.rewe.length = 0;
   calls.tiles = 0;
   edits.length = 0;
