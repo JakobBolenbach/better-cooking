@@ -117,6 +117,10 @@ export interface PlanView {
   shown: number;
   /** The part of `shown` that is an estimate (a substitute or a reference price for an item the plan does not buy, "davon geschätzt"), never a real price. The buttons name it per variant; the page names it under the total only without buttons. */
   standInEstimated: number;
+  /** How many items the plan does not buy that `shown` still counts (a real price of another store only beside variant buttons, an estimate always): "darin n Artikel, die dieser Plan nicht kauft". */
+  missingCounted: number;
+  /** How many items the plan does not buy that `shown` leaves out, listed or not (a real price of another store without buttons, or no price at all). */
+  missingLeftOut: number;
   travelCost: number;
   storeCost: number;
   travelCounted: boolean;
@@ -282,6 +286,8 @@ export function planView(result: ShopResult, input: PlanInput, req: ViewRequest)
   const missing = missingViews(plan, input, req.today, s, refs);
   const variants = variantChoices(result.byStoreCount, plan);
   const standIn = standIns(plan);
+  // Beside variant buttons the shown number is the ranking, which counts every item that has a price somewhere; without them a real price elsewhere stays out.
+  const counted = refLines.length + missing.filter((m) => (variants.length > 0 && m.elsewhere) || m.substitute).length;
   // Beside variant buttons the total is the number of the buttons; without them there is nothing to compare, and a real price of a store the plan does not use stays out.
   const sources = sourcesView(input, missing, req.today, req.reference);
   return {
@@ -311,6 +317,8 @@ export function planView(result: ShopResult, input: PlanInput, req: ViewRequest)
     total: plan.total,
     shown: variants.length > 0 ? plan.ranking : cents(plan.total + standIn.estimated),
     standInEstimated: standIn.estimated,
+    missingCounted: counted,
+    missingLeftOut: missing.length + refLines.length - counted,
     travelCost: plan.travelCost,
     storeCost: plan.storeCost,
     travelCounted: result.travelCounted,

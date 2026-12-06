@@ -23,8 +23,8 @@ export interface Context {
   offers: (NeedPrice | undefined)[][];
   /** Per item: the cheapest store (name) and price among all given stores, if any sells it. */
   elsewhere: ({ store: string; price: number } | undefined)[];
-  /** Per item: the cheapest substitute price (an estimate) among all given stores; counts for a missing item only when no store has a real price. */
-  substitute: (number | undefined)[];
+  /** Per item: the cheapest substitute price (an estimate) and its store among all given stores; counts for a missing item only when no store has a real price. */
+  substitute: ({ store: string; price: number } | undefined)[];
   travelCounted: boolean;
   s: ShopSettings;
   /** Tour mode (the place is known): the way of a set is its tour. The cache holds the tour of every set once. */
@@ -140,7 +140,7 @@ export interface Built {
 
 /** What a missing item counts in the ranking: the same in every plan (a real price of any store, else a substitute price, else the reference price), undefined without any price. */
 const standIn = (ctx: Context, m: MissingItem): number | undefined =>
-  m.price ?? ctx.substitute[m.index] ?? ctx.estimate?.(m.index);
+  m.price ?? ctx.substitute[m.index]?.price ?? ctx.estimate?.(m.index);
 
 /** One plan for a store subset (indices into the candidates); null when a store gets no item and empty stores are not allowed. */
 export function buildPlan(ctx: Context, subset: number[], allowEmpty: boolean): Built | null {
@@ -152,7 +152,11 @@ export function buildPlan(ctx: Context, subset: number[], allowEmpty: boolean): 
     if (pos >= 0) {
       const line = lineOf(items[ii], offers[ii][subset[pos]] as NeedPrice);
       lines[pos].push(line);
-    } else missing.push({ key: items[ii].key, index: ii, ...ctx.elsewhere[ii] });
+    } else {
+      const real = ctx.elsewhere[ii];
+      const substitute = ctx.substitute[ii];
+      missing.push({ key: items[ii].key, index: ii, ...real, ...(!real && substitute ? { substitute } : {}) });
+    }
   });
   if (!allowEmpty && lines.some((l) => l.length === 0)) return null;
   const built: PlanStore[] = subset.map((si, pos) => ({

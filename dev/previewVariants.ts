@@ -1,8 +1,11 @@
 // The plan variants of the preview (?einkaufsplan=1&varianten=3, ADR 0016): an invented list of six items, three invented stores that each sell all of them
 // at different prices, so the best plan differs for 1, 2 and 3 stores. varianten=3 and 2 have a place with stops (the extra km show; 2 also sets "Stores per
 // plan" to 2), varianten=ohneweg has no place (no km), so the buttons carry the saving only, varianten=luecke is 3 with some prices left out, so a variant
-// cannot buy every item and its button says "davon geschätzt" (the item counted at its price in another store).
+// cannot buy every item and its button says "davon geschätzt" (the item counted at its price in another store), varianten=ersatz is 3 with the onions priced
+// only by a substitute product of a fourth store (Globus, the item names are German): a variant without it counts the onions at that estimate and the page
+// names it under "Nicht in diesem Plan".
 import type { NoteLang } from "../src/noteFormat";
+import { formatCatalog } from "../src/priceCatalogWrite";
 
 const EN = {
   title: "# Stores",
@@ -39,24 +42,43 @@ const PRICES: [string, number[], string][] = [
 const LEFT_OUT = new Set(["Penny:1", "Penny:5", "Aldi Süd:0", "Kaufland:3"]);
 const PACKS = ["1 l", "250 g", "1 kg", "1", "1 kg", "1 kg"];
 
-/** The shopping list note and the Stores note; `kind` is the value of `?varianten=`. Null for any other value. */
+/** The note of Globus for varianten=ersatz: one regular row, a red onion, which prices "Zwiebeln" as a substitute (no real price of it anywhere). */
+function globusNote(today: string): string {
+  const row = {
+    product: "Zwiebeln Rot",
+    brand: "",
+    price: 1.49,
+    amount: "1 kg",
+    unitPrice: "",
+    seen: today,
+    kind: "regular" as const,
+    id: "zr1",
+    page: "",
+  };
+  const header = { chain: "globus", fetched: `${today}T10:00`, sources: [], misses: [] };
+  return formatCatalog({ header, offers: [], regular: [row] }, "Globus", "de");
+}
+
+/** The shopping list note, the Stores note and the notes of fetched chains; `kind` is the value of `?varianten=`. Null for any other value. */
 export function variantsPreview(
   lang: NoteLang,
   today: string,
   kind: string | null,
-): { shopping: string; stores: string } | null {
-  if (kind !== "3" && kind !== "2" && kind !== "ohneweg" && kind !== "luecke") return null;
-  const t = lang === "de" ? DE : EN;
+): { shopping: string; stores: string; catalogs: Record<string, string> } | null {
+  if (!["3", "2", "ohneweg", "luecke", "ersatz"].includes(kind ?? "")) return null;
+  const ersatz = kind === "ersatz";
+  const t = lang === "de" || ersatz ? { ...(lang === "de" ? DE : EN), items: DE.items } : EN;
   const num = (n: number) => (lang === "de" ? n.toFixed(2).replace(".", ",") : n.toFixed(2));
   const place = kind !== "ohneweg";
   const stops = [
     `| Penny | Penny Nordring | Nordring 4, 50667 Musterstadt | 51.00000, 6.96000 | 100001 | ${t.use} |`,
     `| Kaufland | Kaufland Ostpark | Ostpark 12, 50668 Musterstadt | 50.94000, 7.06000 | DE1234 | ${t.use} |`,
     `| Aldi Süd | Aldi Süd Westend | Westendstraße 9, 50669 Musterstadt | 50.93000, 6.88000 | 90001 | ${t.use} |`,
+    ...(ersatz ? [`| Globus | Globus Mitte | Marktplatz 1, 50667 Musterstadt | 50.95000, 6.97000 | | ${t.use} |`] : []),
   ];
   const rows = PRICES.flatMap(([store, prices]) =>
     prices.flatMap((p, i) =>
-      kind === "luecke" && LEFT_OUT.has(`${store}:${i}`)
+      (kind === "luecke" && LEFT_OUT.has(`${store}:${i}`)) || (ersatz && i === 2)
         ? []
         : [`| ${store} | ${t.items[i]} | | ${num(p)} | ${PACKS[i]} | | | ${today} | ${t.manual} |`],
     ),
@@ -87,5 +109,6 @@ export function variantsPreview(
     ...rows,
     "",
   ].join("\n");
-  return { shopping: `${t.list}\n\n${t.items.map((i) => `- [ ] ${i}`).join("\n")}\n`, stores };
+  const shopping = `${t.list}\n\n${t.items.map((i) => `- [ ] ${i}`).join("\n")}\n`;
+  return { shopping, stores, catalogs: ersatz ? { globus: globusNote(today) } : {} };
 }

@@ -214,6 +214,12 @@ function estimateLine(view: PlanView) {
   );
 }
 
+/** What the total leaves out: beside variant buttons only items without any price (the others are in the number), else every item the plan does not buy that the number does not hold. */
+function leftOutText(n: number, buttons: boolean): string {
+  if (buttons) return n === 1 ? tr("shopPlanTotalNoPriceOne") : tr("shopPlanTotalNoPriceMany", { n });
+  return n === 1 ? tr("shopPlanTotalMissingOne") : tr("shopPlanTotalMissingMany", { n });
+}
+
 /** Total with its parts (items, extra stores, travel when it counts), what it leaves out, and the travel note when it does not count. */
 export function Total({ view }: { view: PlanView }) {
   const parts = [
@@ -221,15 +227,20 @@ export function Total({ view }: { view: PlanView }) {
     view.storeCost > 0 ? tr("shopPlanTotalStores", { sum: money(view.storeCost) }) : "",
     view.travelCounted && view.travelCost > 0 ? tr("shopPlanTotalTravel", { sum: money(view.travelCost) }) : "",
   ].filter(Boolean);
-  const n = view.missing.length;
+  const buttons = view.variants.length > 0;
+  const n = view.missingLeftOut;
+  const inN = view.missingCounted;
   return (
     <section class="rz-sp-gesamt" role="status" aria-live="polite" aria-atomic="true">
       <p class="rz-sp-gesamt-summe">{tr("shopPlanTotal", { sum: money(view.shown) })}</p>
       <p class="rz-leise">{parts.join(" · ")}</p>
       {estimateLine(view)}
-      {n > 0 && (
-        <p class="rz-leise">{n === 1 ? tr("shopPlanTotalMissingOne") : tr("shopPlanTotalMissingMany", { n })}</p>
+      {buttons && inN > 0 && (
+        <p class="rz-leise">
+          {inN === 1 ? tr("shopPlanTotalIncludesOne") : tr("shopPlanTotalIncludesMany", { n: inN })}
+        </p>
       )}
+      {n > 0 && <p class="rz-leise">{leftOutText(n, buttons)}</p>}
       {!view.travelCounted && view.withDistance > 0 && view.noDistance.length > 0 && (
         <p class="rz-leise">{tr("shopPlanNoDistance", { stores: view.noDistance.join(", ") })}</p>
       )}
@@ -262,6 +273,12 @@ function unitText(item: string, why: Extract<MissingWhy, { kind: "unit" }>): str
 }
 
 function missingText(m: MissingView): string {
+  if (m.substitute)
+    return tr("shopPlanMissingSubstitute", {
+      item: m.name,
+      price: money(m.substitute.price),
+      store: m.substitute.store,
+    });
   if (m.elsewhere)
     return tr("shopPlanMissingElsewhere", { item: m.name, price: money(m.elsewhere.price), store: m.elsewhere.store });
   if (m.why?.kind === "unit") return unitText(m.name, m.why);

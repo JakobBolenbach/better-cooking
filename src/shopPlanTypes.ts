@@ -162,6 +162,8 @@ export interface MissingItem {
   /** Name of the cheapest store that sells it, among all given stores. */
   store?: string;
   price?: number;
+  /** Only without `price`: the cheapest substitute (an estimate) any given store has for it; it counts in the ranking, so the page names it. */
+  substitute?: { store: string; price: number };
 }
 export type ShopWarning =
   | { kind: "invalidToday" }

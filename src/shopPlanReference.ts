@@ -32,6 +32,8 @@ export function referencePrices(
   for (const m of missing) {
     // A real price at a candidate chain outside the plan is a fact and wins over the estimate; the item stays in "not in this plan" with it.
     if (m.store !== undefined && m.price !== undefined) continue;
+    // A substitute of a candidate store is what the ranking counts (before any reference price): it is named in "not in this plan", so the page never shows a second estimate.
+    if (m.substitute) continue;
     const item = items[m.index];
     const ref = item ? referenceFor(item, sources, s, today) : null;
     if (ref) out.set(m.index, ref);

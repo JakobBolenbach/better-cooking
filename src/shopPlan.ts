@@ -117,11 +117,12 @@ function cheapestElsewhere(all: ShopStore[], perItem: Map<string, NeedPrice>[]):
 /** Per item, the cheapest substitute price (an estimate) in any store; the stand-in of an item no store prices for real, so a variant without that store counts it the same. */
 function cheapestSubstitute(all: ShopStore[], perItem: Map<string, NeedPrice>[]): Context["substitute"] {
   return perItem.map((m) => {
-    const prices = all.flatMap((st) => {
+    let best: { store: string; price: number } | undefined;
+    for (const st of all) {
       const p = m.get(st.id);
-      return p && isSubstitutePrice(p) ? [p.price] : [];
-    });
-    return prices.length ? Math.min(...prices) : undefined;
+      if (p && isSubstitutePrice(p) && (!best || p.price < best.price - EPS)) best = { store: st.name, price: p.price };
+    }
+    return best;
   });
 }
 

@@ -74,6 +74,11 @@ export const shopPlanDe = {
   shopPlanNeedEstimated: "du brauchst ≈ {amount} (geschätzt)",
   shopPlanUnchecked: "Packungsgröße unbekannt, Menge nicht prüfbar",
   shopPlanOldNoDate: "alter Preis",
+  shopPlanTotalIncludesOne: "darin 1 Artikel, den dieser Plan nicht kauft",
+  shopPlanTotalIncludesMany: "darin {n} Artikel, die dieser Plan nicht kauft",
+  shopPlanTotalNoPriceOne: "ohne 1 Artikel ohne Preis",
+  shopPlanTotalNoPriceMany: "ohne {n} Artikel ohne Preis",
+  shopPlanMissingSubstitute: "{item}: Ersatz bei {store} ≈ {price}, geschätzt",
   shopPlanTotalMissingOne: "ohne 1 Artikel, der nicht im Plan ist",
   shopPlanTotalMissingMany: "ohne {n} Artikel, die nicht im Plan sind",
   shopPlanEmptyMatch:

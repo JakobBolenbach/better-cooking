@@ -39,11 +39,11 @@ const fake = (start?: string): LocalStore & { saved: unknown[] } => {
   return { saved, load: () => start, save: (v) => saved.push(v) };
 };
 
-const mount = (stores: string, store?: LocalStore, over: Partial<typeof DEFAULTS> = {}) => {
+const mount = (stores: string, store?: LocalStore, over: Partial<typeof DEFAULTS> = {}, list = LIST) => {
   const settings = { ...DEFAULTS, shopMaxStores: 3, ...over };
   const Page = () =>
     h(ShopPlanPage, {
-      shopping: LIST,
+      shopping: list,
       stores,
       settings,
       ui: useShopPlanUi(store),
@@ -88,6 +88,18 @@ describe("the number of a plan that cannot buy everything", () => {
     expect(buttons()[0].textContent).toContain("of which not in this plan €1.00");
     expect(g.root.textContent?.match(/of which not in this plan/g)).toHaveLength(1);
     expect(g.root.textContent).not.toContain("Comparison total");
+    // the big number holds the milk: the line under it says so, it never says "without" for an item that is in the number
+    const gesamt = g.root.querySelector(".rz-sp-gesamt")?.textContent ?? "";
+    expect(gesamt).toContain("including 1 item this plan does not buy");
+    expect(gesamt).not.toContain("without 1 item");
+  });
+  it("names an item without any price apart from the ones in the number (beside the buttons)", async () => {
+    setLanguage("en");
+    mount(`# Stores\n\n## Penny\n\n## Rewe\n\n${TWO}\n`, undefined, { shopMaxStores: 2 }, `${LIST}- [ ] Salz\n`);
+    await click(buttons()[0]);
+    const gesamt = g.root.querySelector(".rz-sp-gesamt")?.textContent ?? "";
+    expect(gesamt).toContain("including 1 item this plan does not buy");
+    expect(gesamt).toContain("without 1 item that has no price");
   });
   it("leaves the real price of another store out of the total in the mode Only these stores, where the plan has no counterpart (one total on the page)", async () => {
     setLanguage("en");
