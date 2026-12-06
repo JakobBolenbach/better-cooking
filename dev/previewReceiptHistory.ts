@@ -90,8 +90,8 @@ function entries(mode: string | null): ReceiptEntry[] {
     out.push(entry("Better Cooking/Private/Receipts/2026/kaputt.md", "2026-13-99", "Shop", 0));
     const first = out[0];
     out.push({ ...first, path: first.path.replace("Better Cooking/Private/Receipts", "Private/Receipts") });
-    const second = out[1];
-    out.push({ ...second, path: second.path.replace(".md", " (conflicted copy).md") });
+    // Three groups of possible doubles, each on its own row.
+    for (const i of [1, 2, 3]) out.push({ ...out[i], path: out[i].path.replace(".md", " (conflicted copy).md") });
   }
   return out;
 }

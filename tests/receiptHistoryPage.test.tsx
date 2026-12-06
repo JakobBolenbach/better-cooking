@@ -126,6 +126,33 @@ describe("the page Purchase history", () => {
     expect(g.root.textContent).toContain("3 more");
   });
 
+  it("says '1 more' in the singular when exactly seven paths are listed", async () => {
+    const twice = Array.from({ length: 7 }, (_, i) => `Privat/Kassenbons/2026/c${i}.md`);
+    const { a } = api(notes([r("2026-03-05", 1000)], { twice }));
+    await mount(a);
+    expect(g.root.querySelectorAll(".rz-vl-pfad")).toHaveLength(6);
+    expect(g.root.textContent).toContain("1 more note");
+    expect(g.root.textContent).not.toContain("1 more notes");
+  });
+
+  it("shows each group of possible doubles on its own row and caps by whole groups", async () => {
+    const possibleDoubles = Array.from({ length: 5 }, (_, i) => [`K/2026/a${i}.md`, `K/2026/b${i}.md`]);
+    const { a } = api(notes([r("2026-03-05", 1000)], { possibleDoubles }));
+    await mount(a);
+    const rows = [...g.root.querySelectorAll(".rz-vl-gruppe-doppelt")];
+    expect(rows).toHaveLength(3);
+    for (const row of rows) expect(row.querySelectorAll(".rz-vl-pfad")).toHaveLength(2);
+    expect(g.root.textContent).toContain("2 more groups");
+  });
+
+  it("says '1 more group' in the singular", async () => {
+    const possibleDoubles = Array.from({ length: 4 }, (_, i) => [`K/2026/a${i}.md`, `K/2026/b${i}.md`]);
+    const { a } = api(notes([r("2026-03-05", 1000)], { possibleDoubles }));
+    await mount(a);
+    expect(g.root.textContent).toContain("1 more group");
+    expect(g.root.textContent).not.toContain("1 more groups");
+  });
+
   it("draws a negative amount without a bar, marked as a minus", async () => {
     const lines: ReceiptLine[] = [{ name: "Rabatt", totalCents: -500, pack: "", item: "", kind: "" }];
     const { a } = api(notes([r("2026-03-05", -500, "REWE", { lines })]));

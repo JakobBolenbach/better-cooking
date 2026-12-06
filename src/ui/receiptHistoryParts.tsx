@@ -1,6 +1,6 @@
 // Parts of the page "Purchase history" (src/ui/receiptHistoryPage.tsx): a list of amounts with bars, and the notices about what was left out or counted
 // once. View only, no Obsidian.
-import { tr } from "../i18n";
+import { tr, type Key } from "../i18n";
 import type { HistoryNotes } from "../receiptHistory";
 import { Icon } from "./icons";
 
@@ -40,8 +40,12 @@ export function Bars(p: { rows: BarRow[]; lang: string; title: string }) {
   );
 }
 
-/** How many paths of one kind of notice are listed; a vault full of copies does not fill the page. */
+/** How many paths of one kind of notice are listed, and how many groups of possible doubles; a vault full of copies does not fill the page. */
 const SHOWN = 6;
+const GROUPS_SHOWN = 3;
+
+/** "and N more", with its own text for exactly one. */
+const more = (n: number, one: Key, many: Key) => (n === 1 ? tr(one) : tr(many, { count: n }));
 
 const Warn = (p: { children: preact.ComponentChildren }) => (
   <p class="rz-hinweis rz-hinweis-warn" role="status">
@@ -53,26 +57,43 @@ const Warn = (p: { children: preact.ComponentChildren }) => (
 /** What was left out of the sums, and what was counted once or twice, with the notes named (at most SHOWN paths of each kind). Nothing is dropped without a sign. */
 export function Notices(p: { notes: HistoryNotes; onOpen: (path: string) => void }) {
   const { notes } = p;
+  const buttons = (list: readonly string[]) =>
+    list.map((path) => (
+      <span key={path}>
+        <button
+          type="button"
+          class="rz-knopf rz-knopf-klein rz-vl-pfad"
+          aria-label={tr("receiptHistoryOpen", { path })}
+          onClick={() => p.onOpen(path)}
+        >
+          {path}
+        </button>
+      </span>
+    ));
   const paths = (list: readonly string[]) =>
     list.length > 0 && (
       <div class="rz-vl-pfade">
-        {list.slice(0, SHOWN).map((path) => (
-          <span key={path}>
-            <button
-              type="button"
-              class="rz-knopf rz-knopf-klein rz-vl-pfad"
-              aria-label={tr("receiptHistoryOpen", { path })}
-              onClick={() => p.onOpen(path)}
-            >
-              {path}
-            </button>
-          </span>
-        ))}
+        {buttons(list.slice(0, SHOWN))}
         {list.length > SHOWN && (
-          <span class="rz-leise">{tr("receiptHistoryMore", { count: list.length - SHOWN })}</span>
+          <span class="rz-leise">{more(list.length - SHOWN, "receiptHistoryMoreOne", "receiptHistoryMore")}</span>
         )}
       </div>
     );
+  /** One row per group, so it is clear which notes belong together; the cap counts whole groups and never splits a pair. */
+  const groups = (list: readonly (readonly string[])[]) => (
+    <>
+      {list.slice(0, GROUPS_SHOWN).map((g) => (
+        <div key={g.join("|")} class="rz-vl-pfade rz-vl-gruppe-doppelt">
+          {buttons(g)}
+        </div>
+      ))}
+      {list.length > GROUPS_SHOWN && (
+        <p class="rz-leise">
+          {more(list.length - GROUPS_SHOWN, "receiptHistoryMoreGroupsOne", "receiptHistoryMoreGroups")}
+        </p>
+      )}
+    </>
+  );
   return (
     <>
       {notes.unreadable.length > 0 && (
@@ -96,7 +117,7 @@ export function Notices(p: { notes: HistoryNotes; onOpen: (path: string) => void
       {notes.possibleDoubles.length > 0 && (
         <>
           <Warn>{tr("receiptHistoryDoubles")}</Warn>
-          {paths(notes.possibleDoubles.flat())}
+          {groups(notes.possibleDoubles)}
         </>
       )}
     </>
