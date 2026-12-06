@@ -9,7 +9,8 @@
 // of the plain varieties, and a drink gets the kind only when its title has one of them. `except` is the second guard: words of another drink
 // that cancel the kind even then ("Radler", "Schorle", "Nektar", "Alkoholfrei" is not plain beer, nor is "0,0 %").
 // A mix drink ("Mezzo Mix", "Cola Mix") is no kind at all: "mix" and "cola" cancel Limonade, and Cola cancels "mix" too. Fruits that are
-// sold as nectar (banana, peach, mango, multivitamin) are not in the juice list. A brand with several product lines (Rauch: Ice Tea and
+// sold as nectar (banana, peach, cherry, mango, multivitamin) are not in the juice list, and they cancel the kind in NOT_JUICE even when
+// a plain fruit stands beside them ("Orange Mango"). A brand with several product lines (Rauch: Ice Tea and
 // juice) stays out. A row without `only` is refused when the table is built. Add a test row in tests/chains/brandKinds.test.ts.
 // Pure data and one lookup, no Obsidian, no network.
 
@@ -36,6 +37,7 @@ const MIXED_BEER = [
 ]; // prettier-ignore
 const NOT_JUICE = [
   "schorle", "limo", "limonade", "eistee", "tee", "tea", "ice", "water", "cola", "mix", "drink", "sprudel", "near", "energy", "bluna", "nektar",
+  "banane", "pfirsich", "kirsch", "johannisbeere", "mango", "maracuja", "multivitamin", "mehrfrucht",
 ]; // prettier-ignore
 const NOT_LEMONADE = ["tee", "tea", "schorle", "water", "wasser", "saft", "energy", "bier", "near", "mineral", "cola", "mezzo", "spezi", "mix"]; // prettier-ignore
 const NOT_ENERGY = ["rehab", "java", "tee", "tea", "juiced", "coffee", "kaffee", "mule", "aqua", "saft", "schorle"]; // prettier-ignore

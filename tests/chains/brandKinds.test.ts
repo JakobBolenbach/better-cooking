@@ -114,6 +114,17 @@ describe("the brand table of Fristo drinks", () => {
     }
     expect(kindOf("fristo", "Hohes C", "Apfel")).toBe("Saft");
   });
+  it("gives no juice kind to a mixed variety that holds a nectar fruit", () => {
+    expect(kindOf("fristo", "Granini", "Orange Mango")).toBeUndefined();
+    expect(kindOf("fristo", "Granini", "Orange Pfirsich")).toBeUndefined();
+    expect(kindOf("fristo", "Granini", "Apfel Kirsch")).toBeUndefined();
+    expect(kindOf("fristo", "Hohes C", "Orange Maracuja")).toBeUndefined();
+    expect(kindOf("fristo", "Hohes C", "Apfel Mehrfrucht")).toBeUndefined();
+    expect(kindOf("fristo", "Hohes C", "Orange Banane")).toBeUndefined();
+    expect(kindOf("fristo", "Granini", "Orange Johannisbeere")).toBeUndefined();
+    expect(kindOf("fristo", "Granini", "Orange Multivitamin")).toBeUndefined();
+    expect(kindOf("fristo", "Granini", "Orange Apfel")).toBe("Saft");
+  });
   it("gives a lemonade brand its kind only for a listed variety", () => {
     expect(kindOf("fristo", "Fanta", "Orange")).toBe("Limonade");
     expect(kindOf("fristo", "Mezzo Mix", "Mix")).toBeUndefined();
