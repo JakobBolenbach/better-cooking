@@ -111,4 +111,67 @@ describe("EDEKA layout", () => {
       expect(withAfter("Bar EUR 20,00", "Rückgeld BAR EUR 9,12").payment).toEqual(["cash"]);
     });
   });
+
+  describe("a negative line below an item", () => {
+    /** Two items (SHAMPOO in class A, BROT in class B), the given negative lines below BROT, and the tax table that goes with them. */
+    const bon = (negative: string, total: string, a: string, b: string) => `EDEKA Beispielmarkt
+EUR
+SHAMPOO MILD                  3,99 A
+BROT DUNKEL                   2,49 B
+${negative}
+SUMME            EUR         ${total}
+Kartenzahlung    EUR         ${total}
+Steuer %    Brutto    Netto    Steuer
+B =  7,0%     ${b}     0,00      0,00
+A = 19,0%     ${a}     0,00      0,00
+05.12.26  09:05
+`;
+
+    it("is a row of its own, with its tax class, when it is a coupon of the bon in another class", () => {
+      const r = read(bon("Coupon Frühling                -1,00 A", "5,48", "2,99", "2,49"));
+      expect(r.lines.map((l) => [l.name, l.totalCents, l.vat])).toEqual([
+        ["SHAMPOO MILD", 399, "A"],
+        ["BROT DUNKEL", 249, "B"],
+        ["Coupon Frühling", -100, "A"],
+      ]);
+      expect(r.lines[1].discountCents).toBeUndefined();
+      expect(difference(r)).toBe(0);
+      expect(vatMismatches(r)).toEqual([]);
+    });
+
+    it("is a row of its own when it is named like an item discount but has another tax class", () => {
+      const r = read(bon("Rabatt 10%                    -0,25 A", "6,23", "3,74", "2,49"));
+      expect(r.lines[1].discountCents).toBeUndefined();
+      expect(r.lines[2]).toMatchObject({ name: "Rabatt 10%", totalCents: -25, vat: "A", kind: "" });
+      expect(vatMismatches(r)).toEqual([]);
+    });
+
+    it("is a row of its own when it is a staff discount or a bon coupon, even in the class of the item", () => {
+      const r = read(bon("Mitarbeiterrabatt            -0,10 B", "6,38", "3,99", "2,39"));
+      expect(r.lines[1].discountCents).toBeUndefined();
+      expect(r.lines[2]).toMatchObject({ name: "Mitarbeiterrabatt", totalCents: -10, vat: "B" });
+      expect(vatMismatches(r)).toEqual([]);
+    });
+
+    it("belongs to the item when it has the item's tax class or is an item discount by name", () => {
+      const same = read(bon("Aktionsrabatt                -0,40 B", "6,08", "3,99", "2,09"));
+      expect(same.lines[1]).toMatchObject({ discountCents: -40, totalCents: 209, kind: "offer" });
+      expect(same.lines).toHaveLength(2);
+      expect(vatMismatches(same)).toEqual([]);
+    });
+  });
+
+  describe("the date", () => {
+    const withAfter = (...after: string[]): Receipt =>
+      read(EDEKA_BON_SHORT.replace("05.12.26  09:05\n", `${after.join("\n")}\n05.12.26  09:05\n`));
+
+    it.each([
+      "Coupon Ablaufdatum 31.12.26 23:59",
+      "Gültigkeitsdatum 31.12.26 23:59",
+      "Einlösedatum 31.12.26 23:59",
+      "Datum der Einlösung 31.12.26",
+    ])("is not the date of a coupon line after SUMME (%s)", (coupon) => {
+      expect(withAfter(coupon)).toMatchObject({ date: "2026-12-05", time: "09:05" });
+    });
+  });
 });
