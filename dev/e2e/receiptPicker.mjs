@@ -27,6 +27,16 @@ async function openInPopout(page, ctx) {
   return popout;
 }
 
+/** One line: is Obsidian's activeWindow the popout's window, and does the popout's document have focus. */
+async function popoutFocus(page, popout, when) {
+  const active = await page.evaluate(() => {
+    const win = app.workspace.getLeavesOfType("rezepte-view")[0]?.view.containerEl.win;
+    return { activeIsPopout: !!win && win === activeWindow, popoutIsMain: win === window };
+  });
+  const hasFocus = await popout.evaluate(() => document.hasFocus()).catch(() => "n/a");
+  return `${when}: activeWindow is the popout ${active.activeIsPopout}, popout document.hasFocus() ${hasFocus}`;
+}
+
 async function closePopout(page, popout) {
   await page.evaluate(() => app.workspace.getLeavesOfType("rezepte-view").forEach((l) => l.detach()));
   await popout.waitForEvent("close", { timeout: 5000 }).catch(() => {});
@@ -61,8 +71,13 @@ export async function checkPickersInPopout({ page, browser, shot }) {
 
     // 2. A file from the vault: Obsidian's picker must open in that window, not in the main one.
     popout = await openInPopout(page, ctx);
+    // Say whether Obsidian's activeWindow is the popout before the click (an unfocused headless popout would explain a main-window modal).
+    const focusBefore = await popoutFocus(page, popout, "before bringToFront");
+    await popout.bringToFront().catch(() => {});
+    const focusAfter = await popoutFocus(page, popout, "after bringToFront");
     await popout.locator(`${VIEW} .rz-bon-wahl .rz-knopf`).first().click();
-    // Obsidian puts a modal into its main window, whichever window the button was in; say where it came up and use it there.
+    console.log(`popout focus: ${focusBefore}; ${focusAfter}; ${await popoutFocus(page, popout, "after click")}`);
+    // Where the modal comes up depends on Obsidian's activeWindow, which does not follow the popout under headless (see the line above); say where it came up and use it there.
     const where = await Promise.race([
       popout.waitForSelector(".prompt", { state: "visible", timeout: 10000 }).then(() => popout),
       page.waitForSelector(".prompt", { state: "visible", timeout: 10000 }).then(() => page),
