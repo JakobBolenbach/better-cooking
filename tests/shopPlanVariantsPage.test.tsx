@@ -73,8 +73,8 @@ describe("the number of a plan that cannot buy everything", () => {
   it("shows the number of the variant as the total, with the part for the item that is not in the plan named once, from the real price elsewhere", async () => {
     setLanguage("en");
     mount(`# Stores\n\n## Penny\n\n## Rewe\n\n${TWO}\n`, undefined, { shopMaxStores: 2 });
-    // the 2-store plan buys everything; the 1-store plan (Rewe) leaves the milk, which Penny sells for 1,00
-    expect(buttons().map((b) => b.getAttribute("aria-pressed"))).toEqual(["false", "true"]);
+    // the 2-store plan buys everything; the 1-store plan (Rewe) leaves the milk, which Penny sells for 1,00: the same number on both buttons, so the first selection is the plan with fewer stores
+    expect(buttons().map((b) => b.getAttribute("aria-pressed"))).toEqual(["true", "false"]);
     expect(g.root.querySelector("[data-stand-in]")).toBeNull();
     const total = () => g.root.querySelector(".rz-sp-gesamt-summe")?.textContent;
     expect(total()).toBe("Total €2.20");

@@ -28,7 +28,7 @@ describe("travel is the tour, not the sum of single trips", () => {
       [item("x"), item("y")],
       [store("a", 5), store("b", 10)],
       [price("x", "a", 1), price("y", "b", 1)],
-      req(),
+      req({ storeCount: 2 }),
     );
     expect(r.tour).toBe(true);
     expect(r.best?.stores.map((s) => s.id)).toEqual(["a", "b"]);
@@ -42,7 +42,7 @@ describe("travel is the tour, not the sum of single trips", () => {
     const stores = [store("far", 12), store("near", 2), store("mid", 7)];
     const items = [item("x"), item("y"), item("z")];
     const prices = [price("x", "far", 1), price("y", "near", 1), price("z", "mid", 1)];
-    const r = planShopping(items, stores, prices, req());
+    const r = planShopping(items, stores, prices, req({ storeCount: 3 }));
     expect(r.best?.stores.map((s) => s.id)).toEqual(["near", "mid", "far"]);
   });
   it("lets coverage win over travel: a far store that sells the missing item is taken", () => {
@@ -50,7 +50,7 @@ describe("travel is the tour, not the sum of single trips", () => {
       [item("x"), item("y")],
       [store("a", 1), store("b", 40)],
       [price("x", "a", 1), price("y", "b", 1)],
-      req({ settings: { perKm: 1 } }),
+      req({ settings: { perKm: 1 }, storeCount: 2 }),
     );
     expect(r.best?.missing).toEqual([]);
     expect(r.best?.stores.map((s) => s.id).sort()).toEqual(["a", "b"]);
@@ -81,7 +81,7 @@ describe("a store that is not on the route", () => {
       [item("x"), item("y")],
       [store("a", 5), store("local", undefined)],
       [price("x", "a", 1), price("y", "local", 1)],
-      req(),
+      req({ storeCount: 2 }),
     );
     expect(r.best?.stores.map((s) => s.id)).toEqual(["a", "local"]);
     expect(r.best?.travelCost).toBeCloseTo(10 * 1.3 * 0.5, 1);
@@ -136,7 +136,7 @@ describe("the bound of eight candidates", () => {
     const prices = eight.flatMap((s, i) => [price(`k${i}`, s.id, 1)]);
     const list = eight.map((_, i) => item(`k${i}`));
     const t0 = Date.now();
-    const r = planShopping(list, eight, prices, req({ settings: { maxStores: 4 } }));
+    const r = planShopping(list, eight, prices, req({ settings: { maxStores: 4 }, storeCount: 4 }));
     expect(Date.now() - t0).toBeLessThan(2000);
     expect(r.byStoreCount).toHaveLength(4);
     expect(r.best?.missing.length).toBe(4);

@@ -87,7 +87,8 @@ const mount = (
       stores: over.stores ?? STORES,
       ...(over.catalogs ? { catalogs: over.catalogs } : {}),
       settings,
-      ui: useShopPlanUi(),
+      // the device remembers the tap on the 2 stores variant (the first selection is the cheapest one, which is the plan with one store here)
+      ui: useShopPlanUi({ load: () => 2, save: () => undefined }),
       ...(over.noKit ? {} : { routeKit: kit(over.mobile ?? false) }),
       onStores: () => undefined,
       onBack: () => undefined,

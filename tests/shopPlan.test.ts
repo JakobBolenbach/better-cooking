@@ -313,7 +313,7 @@ describe("mode at most", () => {
   });
   it("chooses a nearby store for the one item the other store lacks", () => {
     const p = [price("milch", "a", 1), price("brot", "b", 1.5)];
-    const r = planShopping([milk, bread], [A, B], p, atMost());
+    const r = planShopping([milk, bread], [A, B], p, atMost({ storeCount: 2 }));
     expect(ids(r)).toEqual(["a", "b"]);
     expect(keys(r)).toEqual([]);
     expect(r.best?.total).toBe(2.5 + 1.8 + 2);
@@ -321,7 +321,7 @@ describe("mode at most", () => {
   it("chooses a store 30 km away for its one item but flags the detour", () => {
     const far: ShopStore = { id: "f", name: "Far", km: 30 };
     const p = [price("milch", "a", 1), price("brot", "f", 1)];
-    const r = planShopping([milk, bread], [A, far], p, atMost({ settings: { perKm: 0.2 } }));
+    const r = planShopping([milk, bread], [A, far], p, atMost({ settings: { perKm: 0.2 }, storeCount: 2 }));
     expect(ids(r)).toEqual(["a", "f"]);
     expect(keys(r)).toEqual([]);
     expect(r.hints).toContainEqual({ kind: "detour", store: "Far", items: ["brot"], saves: undefined, costs: 14 }); // 2 + 12 EUR

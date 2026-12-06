@@ -194,14 +194,27 @@ describe("pickVariant", () => {
   it("first selection: the lowest total when every variant misses the same items", () => {
     expect(pickVariant(v)?.stores).toBe(3);
   });
-  it("first selection: the variant with fewer missing items wins even when its total is higher (ADR 0016)", () => {
+  it("first selection: the cheapest variant is selected even when a dearer one covers more items (ADR 0016, choice 1, confirmed 06.12.2026)", () => {
     const gone = { key: "k", index: 0 };
     const list = variantList([plan(10, { missing: [gone] }), plan(14, { missing: [] })]);
     expect(list.map((x) => [x.stores, x.total, x.covers])).toEqual([
       [1, 10, undefined],
       [2, 14, 1],
     ]);
-    expect(pickVariant(list)?.stores).toBe(2);
+    expect(pickVariant(list)?.stores).toBe(1);
+    // the tap of the user still wins
+    expect(pickVariant(list, 2)?.stores).toBe(2);
+  });
+  it("first selection: bread only at Y and the same number in both variants selects the one with fewer stores (test point of ADR 0016)", () => {
+    const gone = { key: "bread", index: 0, store: "Y", price: 2 };
+    const one = plan(8, { ranking: 10, missing: [gone] });
+    const two = plan(10, { ranking: 10, missing: [] });
+    const list = variantList([one, two]);
+    expect(list.map((x) => [x.stores, x.total, x.covers])).toEqual([
+      [1, 10, undefined],
+      [2, 10, 1],
+    ]);
+    expect(pickVariant(list)?.stores).toBe(1);
   });
   it("a tie in the ranking keeps the variant with fewer stores", () => {
     expect(pickVariant(variantList([plan(10), plan(9), plan(9)]))?.stores).toBe(2);
@@ -290,15 +303,20 @@ describe("an estimate never makes a store or a variant look cheaper than a real 
     expect([estimatedIn(counts), estimatedIn(buys)]).toEqual([1.5, 1.5]);
     expect(counts.ranking).toBe(buys.ranking);
   });
-  it("does not offer a store only for a substitute: a variant that buys the item by substitute covers no more than one that counts it, so it is no variant (like for like)", () => {
+  it("a store that only has a substitute counts as covering the item (ADR 0012 addendum, point 3), but the same number selects the plan with fewer stores", () => {
     const rows = [price("butter", "x", 3), { ...price("milk", "y", 1.5), substitute: true } as PriceRow];
     const r = planShopping(two, shops, rows, req({ settings }));
-    // the 2-store plan buys both, the 1-store plan counts the milk at the same 1,50: same number, no item more at a real price
+    // the 2-store plan buys both, the 1-store plan counts the milk at the same 1,50: same number
     expect(r.byStoreCount[1]?.ranking).toBe(r.byStoreCount[0]?.ranking);
-    expect(variantList(r.byStoreCount).map((v) => v.stores)).toEqual([1]);
-    // with a cost per km the farther store is dearer, still no variant
+    const list = variantList(r.byStoreCount);
+    expect(list.map((v) => [v.stores, v.covers])).toEqual([
+      [1, undefined],
+      [2, 1],
+    ]);
+    expect(pickVariant(list)?.stores).toBe(1);
+    // with a cost per km the farther store is dearer, so it is still not selected
     const far = planShopping(two, shops, rows, req({ settings: { maxStores: 2, perKm: 0.3 } }));
-    expect(variantList(far.byStoreCount).map((v) => v.stores)).toEqual([1]);
+    expect(pickVariant(variantList(far.byStoreCount))?.stores).toBe(1);
   });
   it("still offers the store with a real price for an item the 1-store plan can only cover by substitute", () => {
     const rows = [
@@ -310,6 +328,8 @@ describe("an estimate never makes a store or a variant look cheaper than a real 
     const list = variantList(r.byStoreCount);
     expect(list.at(-1)?.plan.stores.map((s) => s.id)).toContain("z");
     expect(list.at(-1)?.covers).toBe(1);
+    // the milk costs 1 at z and is counted at 1 in the plan without z: same number, so the plan with fewer stores is selected first
+    expect(pickVariant(list)?.stores).toBe(list[0].stores);
   });
   it("counts the estimate only for an item that no store sells, and leaves an item without any price out of the number", () => {
     const r = planShopping(two, shops, [price("butter", "x", 3)], req({ settings, estimate }));

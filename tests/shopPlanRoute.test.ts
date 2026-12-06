@@ -17,7 +17,7 @@ const LIST = "# List\n\n- [ ] 1 l Milch\n- [ ] 1 kg Mehl\n- [ ] Kaviar\n";
 const TODAY = "2026-12-02";
 const view = (stores: string, list = LIST, catalogs: Record<string, string> = {}) => {
   const input = planInput(list, stores, { catalogs, today: TODAY });
-  const req = { today: TODAY, mode: "atMost" as const, settings: { perStoreCost: 2, perKm: 0.3 } };
+  const req = { today: TODAY, mode: "atMost" as const, settings: { perStoreCost: 2, perKm: 0.3 }, storeCount: 2 };
   return { input, v: planView(runPlan(input, req), input, req)! };
 };
 
