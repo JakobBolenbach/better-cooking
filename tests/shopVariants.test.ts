@@ -5,6 +5,7 @@ import { planInput, runPlan } from "../src/shopPlanItems";
 import { planView } from "../src/shopPlanView";
 import {
   estimatedIn,
+  standIns,
   parseStoreCount,
   pickVariant,
   planBetter,
@@ -302,6 +303,44 @@ describe("an estimate never makes a store or a variant look cheaper than a real 
     expect(buys.stores.flatMap((s) => s.items.filter((l) => l.substitute)).length).toBe(1);
     expect([estimatedIn(counts), estimatedIn(buys)]).toEqual([1.5, 1.5]);
     expect(counts.ranking).toBe(buys.ranking);
+  });
+  it("names a converted price (spoons, cups, density) as an estimate: bought, and as the stand-in of another store (ADR 0016, choice 10)", () => {
+    const flour: ShopItem = { key: "flour", name: "flour", amount: 200, unit: "g", convertedPart: 50 };
+    const rows = [price("butter", "x", 3), price("flour", "y", 1)];
+    const items2 = [item("butter"), flour];
+    // X alone cannot buy the flour: Y's price for it rests on a conversion, so it is a stand-in that is a guess, never "nicht in diesem Plan"
+    const counts = planShopping(items2, shops, rows, req({ settings })).byStoreCount[0] as ShopPlan;
+    expect(counts.stores.map((s) => s.id)).toEqual(["x"]);
+    expect(counts.missing[0].converted).toBe(true);
+    expect([standIns(counts).elsewhere, estimatedIn(counts)]).toEqual([0, 1]);
+    // the plan that buys the flour at Y names the same 1,00 as estimated
+    const buys = planShopping(items2, shops, rows, req({ settings, mode: "chosen", chosen: ["x", "y"] }))
+      .best as ShopPlan;
+    expect(estimatedIn(buys)).toBe(1);
+    expect(buys.ranking).toBe(counts.ranking);
+    const v = variantList(planShopping(items2, shops, rows, req({ settings })).byStoreCount)[0];
+    expect([v.elsewhere, v.estimated]).toEqual([undefined, 1]);
+  });
+  it("names a price from a piece weight as an estimate when the plan buys it", () => {
+    const l = { key: "k", name: "k", price: 2, offer: false, old: false };
+    const p = plan(5, {
+      priceSum: 5,
+      stores: [
+        {
+          id: "x",
+          name: "X",
+          nothingToBuy: false,
+          sum: 5,
+          items: [
+            { ...l, price: 1 },
+            { ...l, price: 2, estimated: 150 },
+            { ...l, price: 1.5, estimatedAll: true },
+            { ...l, price: 0.5 },
+          ],
+        },
+      ],
+    });
+    expect(estimatedIn(p)).toBe(3.5);
   });
   it("offers the store that buys the item by substitute as a variant: a substitute covers the item (ADR 0012 addendum 03.12.2026, point 3)", () => {
     const rows = [price("butter", "x", 3), { ...price("milk", "y", 1.5), substitute: true } as PriceRow];

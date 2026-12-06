@@ -11,7 +11,7 @@ import { idleAnswer, isLarge, largeStatesOf, targetsForRun } from "./fetchLarge"
 import { markTriedIn } from "./fetchAuto";
 import { DeviceChoices } from "./fetchDevice";
 import type { RegionConfirmations } from "./regionConfirmed";
-import { RequestGate } from "./requestGate";
+import { RequestGate, type GateView } from "./requestGate";
 import type { RegionDeps } from "./fetchRegionStep";
 import { headersOf } from "./fetchMerge";
 import {
@@ -173,6 +173,11 @@ export class PriceFetcher implements PricesApi {
       this.starting = false;
       release();
     }
+  }
+
+  /** The shared gate as the pages see it (`PricesApi.requests`). */
+  get requests(): GateView {
+    return this.gate;
   }
 
   state(): FetchState {
