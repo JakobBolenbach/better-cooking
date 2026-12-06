@@ -305,6 +305,18 @@ function withoutCurrentOffers(run: ChainRun, prev: PriceCatalog | undefined): Ch
   return { ...run, regular: withoutOffers(regular, current) };
 }
 
+/**
+ * The offer rows of a chain without an offers page (REWE, `noOffers`) after a run that read its regular prices: the prices below the regular one that the run saw
+ * (`ChainOutcome.dayOffers`, valid on the fetch day only), and the offer rows of earlier runs that are still valid today. Undefined for any other chain or run.
+ */
+function dayOfferRows(r: ChainRun, prev: PriceCatalog | undefined): OfferRow[] | undefined {
+  if (!r.chain.noOffers || !accepted(r.regular)) return undefined;
+  const today = { from: r.today, until: r.today };
+  const fresh = (r.regular.dayOffers ?? []).map((p) => offerRow(p, today)).filter((o): o is OfferRow => !!o);
+  const ids = new Set(fresh.map((o) => o.id));
+  return [...(prev?.offers ?? []).filter((o) => o.until >= r.today && !ids.has(o.id)), ...fresh];
+}
+
 /** The note to write for a run, built on `before` (the text in the note now, "" for none), and the line for the summary. */
 export function mergeRun(before: string, input: ChainRun): Merged {
   const split = separated(before, input);
@@ -332,10 +344,21 @@ export function mergeRun(before: string, input: ChainRun): Merged {
       ? offers.products.map((p) => offerRow(p, week)).filter((o): o is OfferRow => !!o)
       : [];
   const preview = new Set(offers ? offers.products.filter((p) => p.preview).map((p) => rowId("", p.id)) : []);
-  const header = buildHeader(prev, r, run, offers, { rows, preview, week, cut, kept, status, hold });
+  const day = offers ? undefined : dayOfferRows(r, prev);
+  const dayWeek = day?.length ? { from: r.today, until: r.today } : undefined;
+  const header = buildHeader(prev, r, run, offers, {
+    rows,
+    preview,
+    week,
+    cut,
+    kept,
+    status,
+    hold,
+    ...(dayWeek ? { dayWeek } : {}),
+  });
   const catalog: PriceCatalog = {
     header,
-    offers: offers ? rows : (prev?.offers ?? []),
+    offers: offers ? rows : (day ?? prev?.offers ?? []),
     regular: mergedRegular(prev, r, offers),
   };
   const written = counted(catalog);

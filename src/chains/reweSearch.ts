@@ -1,0 +1,201 @@
+// REWE, regular prices on demand (ADR 0018): the stationary product search of the user's market, GET /api/stationary-product-search/products?query=<item>&wwIdent=<market id>,
+// one request per list item (at most MAX_ITEMS per run, the plan puts the items without any price first), answers JSON `{ products: [...] }` with about twelve products of that
+// market's shelf. A product is read for: `id` (the article number, no GTIN), `title`, `pricing.current` and `pricing.regular` (cents), `pricing.refund` (deposit, cents),
+// `pricing.grammage` (the pack, "500ml (1 l = 1,98 €)") and `pricing.base` (unit price in cents with `quantity` and `unit` "KG" or "L"). Not read, not stored: the image address, the brand
+// text, the commodity group, `availableInOnlineShop`. Only the first buy name of an item is searched (no second try). The products are matched against the item by `productMatch`, at most
+// three per item. The regular price is stored as the product's regular row; when `current` is below `regular` the lower price is a day offer (`ChainOutcome.dayOffers`, valid on the fetch
+// day only, REWE gives no end day) so the plan does not carry an unknown end into the next week. A refusal (also a web page where JSON is expected) is `blocked` and stops the run; an
+// answer of another shape is unreadable, and with none readable (two in a row) the run is `changed`. Pure apart from the injected `get`. Tests: tests/chains/reweSearch.test.ts, reweFlow.test.ts.
+
+import { failedOutcome } from "../fetchStatus";
+import { matchProducts, TOP_PER_STORE } from "../productMatch";
+import {
+  asRecord,
+  MAX_SIZE_TEXT,
+  MAX_TITLE,
+  plausibleDeposit,
+  plausiblePrice,
+  searchTerm,
+  text,
+  unitPriceText,
+} from "./common";
+import { changed } from "./offerWeek";
+import { MAX_ITEMS, ORIGIN, parseMarketId, refuseHtml, searchPath } from "./reweData";
+import { FetchFailure, type ChainOutcome, type FetchedProduct, type Get, type Market, type WantedItem } from "./types";
+
+/** More products than this in one answer are not read (the service gave 12). */
+const MAX_PRODUCTS = 40;
+/** Unreadable answers with none readable before (counted over the whole run): the layout is gone. */
+const UNREADABLE_LIMIT = 2;
+
+const ARTICLE = /^\d{1,12}$/;
+const cents = (v: unknown): number | undefined =>
+  typeof v === "number" && Number.isFinite(v) ? plausiblePrice(v / 100) : undefined;
+
+/** The pack from the grammage text without the unit price in brackets: "500ml (1 l = 1,98 €)" is "500ml"; "1 Stück" stays. */
+const packOf = (grammage: unknown): string =>
+  text(typeof grammage === "string" ? grammage.replace(/\s*\([^)]*\)\s*$/, "") : "", MAX_SIZE_TEXT);
+
+/** The unit price of `pricing.base` ("quantity" 1 and the unit "KG" or "L"; 0 and "" mean none): "1,98 EUR/l"; undefined for anything else. */
+function unitOf(base: unknown): string | undefined {
+  const b = asRecord(base);
+  const per =
+    typeof b?.unit === "string" ? ({ KG: "kg", L: "l" } as Record<string, string>)[b.unit.toUpperCase()] : undefined;
+  const value = cents(b?.value);
+  return per && b?.quantity === 1 && value !== undefined ? unitPriceText(value, per) : undefined;
+}
+
+/** A product as read from the answer, with the day offer it carries when `current` is below `regular`. */
+export interface ReweHit {
+  product: FetchedProduct;
+  offer?: FetchedProduct;
+}
+
+/**
+ * The products of an answer (maybe none), or null when it is not an answer of the service: no JSON, no `products` list, or a list in which not one product has an
+ * article number, a title and a plausible price (a changed field name would look like "nothing found").
+ */
+export function parseProducts(body: string, today: string): ReweHit[] | null {
+  let data: unknown;
+  try {
+    data = JSON.parse(body);
+  } catch {
+    return null;
+  }
+  const list = asRecord(data)?.products;
+  if (!Array.isArray(list)) return null;
+  const out: ReweHit[] = [];
+  for (const entry of list.slice(0, MAX_PRODUCTS)) {
+    const r = asRecord(entry);
+    const pricing = asRecord(r?.pricing);
+    const id = typeof r?.id === "string" ? r.id.trim() : "";
+    const title = text(r?.title, MAX_TITLE);
+    const current = cents(pricing?.current);
+    const regular = cents(pricing?.regular) ?? current;
+    if (!ARTICLE.test(id) || !title || regular === undefined || current === undefined) continue;
+    const sizeText = packOf(pricing?.grammage);
+    const unit = unitOf(pricing?.base);
+    const deposit = plausibleDeposit(typeof pricing?.refund === "number" ? pricing.refund / 100 : undefined);
+    const common = {
+      id,
+      title,
+      ...(sizeText ? { sizeText } : {}),
+      ...(unit ? { unitPriceText: unit } : {}),
+      ...(deposit ? { deposit } : {}),
+    };
+    out.push({
+      product: { ...common, price: regular, kind: "regular" },
+      ...(current < regular
+        ? { offer: { ...common, price: current, earlier: regular, from: today, until: today, kind: "offer" } }
+        : {}),
+    });
+  }
+  if (!out.length && list.length) return null;
+  return out;
+}
+
+/** What one run has collected. */
+interface Run {
+  urls: string[];
+  products: Map<string, FetchedProduct>;
+  offers: Map<string, FetchedProduct>;
+  misses: string[];
+  unreadable: number;
+  parsed: number;
+}
+
+/** Failures of one search answer that end the reading but keep what was read. */
+const SOFT: ReadonlySet<string> = new Set(["timeout", "offline", "tooLarge"]);
+
+const gone = "REWE: the product search has not the expected shape.";
+
+/** One list item: the search for its first buy name and the match. Returns an outcome only when the run ends (`changed`). An unreadable answer ends the item without a miss. */
+async function searchItem(
+  item: WantedItem,
+  id: string,
+  left: number,
+  get: Get,
+  run: Run,
+  today: string,
+): Promise<ChainOutcome | undefined> {
+  const term = searchTerm(item.name);
+  if (!term) {
+    run.misses.push(item.key);
+    return undefined;
+  }
+  const url = `${ORIGIN}${searchPath(id, term)}`;
+  run.urls.push(url);
+  const res = await get(url, { ahead: left });
+  if (res.status === 200) refuseHtml(res.text, url);
+  const hits = res.status === 200 ? parseProducts(res.text, today) : null;
+  if (!hits) {
+    run.unreadable++;
+    return run.unreadable >= UNREADABLE_LIMIT && !run.parsed ? changed(run.urls, gone) : undefined;
+  }
+  run.parsed++;
+  const byId = new Map(hits.map((h) => [h.product.id, h]));
+  const fits = matchProducts(
+    item.name,
+    hits.map((h) => h.product),
+    TOP_PER_STORE,
+    { unit: item.container ?? item.unit },
+  ).slice(0, TOP_PER_STORE);
+  if (!fits.length) {
+    run.misses.push(item.key);
+    return undefined;
+  }
+  for (const f of fits) {
+    if (!run.products.has(f.product.id)) run.products.set(f.product.id, f.product);
+    const offer = byId.get(f.product.id)?.offer;
+    if (offer && !run.offers.has(offer.id)) run.offers.set(offer.id, offer);
+  }
+  return undefined;
+}
+
+function finish(run: Run): ChainOutcome {
+  return {
+    status: run.unreadable ? "partial" : "ok",
+    products: [...run.products.values()],
+    ...(run.offers.size ? { dayOffers: [...run.offers.values()] } : {}),
+    urls: run.urls,
+    misses: run.misses,
+    ...(run.unreadable ? { note: `REWE: ${run.unreadable} search answer(s) could not be read.` } : {}),
+  };
+}
+
+/**
+ * Regular prices for the wanted items, one request each, at most MAX_ITEMS (the plan has cut the list already; this is the guard). `products`, `dayOffers` and `misses` come back for
+ * `ok` and `partial` (limit, cancel, unreadable answers, and a timeout, no connection or an oversized answer once a row or a miss was read); every other status has none (types.ts).
+ */
+export async function fetchReweRegular(
+  market: Market | null,
+  wanted: WantedItem[],
+  get: Get,
+  today: string,
+): Promise<ChainOutcome> {
+  const id = parseMarketId(market?.id);
+  if (!id) return { status: "error", products: [], urls: [], note: "REWE: no valid market was chosen." };
+  const run: Run = { urls: [], products: new Map(), offers: new Map(), misses: [], unreadable: 0, parsed: 0 };
+  const items = wanted.slice(0, MAX_ITEMS);
+  try {
+    for (const [i, item] of items.entries()) {
+      const stop = await searchItem(item, id, items.length - 1 - i, get, run, today);
+      if (stop) return stop;
+    }
+  } catch (e) {
+    const failed = failedOutcome(e, run.urls);
+    // A timeout, a lost connection or an oversized answer on one search keeps the rows read so far (ADR "Errors"). With no row and no miss yet there is nothing to keep.
+    const soft = e instanceof FetchFailure && SOFT.has(e.kind) && (run.products.size > 0 || run.misses.length > 0);
+    return soft || failed.status === "partial"
+      ? {
+          ...failed,
+          status: "partial",
+          products: [...run.products.values()],
+          misses: run.misses,
+          ...(run.offers.size ? { dayOffers: [...run.offers.values()] } : {}),
+        }
+      : failed;
+  }
+  if (!run.parsed && run.unreadable) return changed(run.urls, gone);
+  return finish(run);
+}

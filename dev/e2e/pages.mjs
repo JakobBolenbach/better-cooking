@@ -26,11 +26,14 @@ async function scrollToIngredients({ page, shot, view }) {
   await shot("recipe-groups-ingredients");
 }
 
-/** The EDEKA block lies below the fold: scroll to it and look at the sentence about EDEKA's terms. Nothing is tapped: the search would ask edeka.de. */
+/** The EDEKA and REWE blocks lie below the fold: scroll to each and look at its sentence about the terms. Nothing is tapped: the search would ask edeka.de or rewe.de. */
 async function scrollToEdeka({ page, shot, view }) {
   await page.locator(`${view} #rz-edeka`).scrollIntoViewIfNeeded({ timeout: 5000 });
   await page.waitForTimeout(300);
   await shot("stores-edeka");
+  await page.locator(`${view} #rz-rewe`).scrollIntoViewIfNeeded({ timeout: 5000 });
+  await page.waitForTimeout(300);
+  await shot("stores-rewe");
 }
 
 /** Every step of the first-start guide: "Next" up to the step with the three ways, then "just look around" to the last step. */

@@ -37,7 +37,7 @@ import { normalWeek, productPage, sitemap } from "./chains/aldiNordFixtures";
 import { fakeVault } from "./vaultFake";
 
 const STORES =
-  "# Stores\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Aldi Nord | Aldi | | | | yes |\n| Rewe | Rewe | | | | yes |\n\n\n## Lidl\n- Place: Köln\n";
+  "# Stores\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Aldi Nord | Aldi | | | | yes |\n| Netto | Netto | | | | yes |\n\n\n## Lidl\n- Place: Köln\n";
 const TODAY = new Date(2026, 11, 8, 9, 30); // Tuesday, inside the week of the fixture page
 
 function setup(
@@ -83,7 +83,7 @@ describe("a run", () => {
     await r.fetcher.run();
     const state = r.fetcher.state();
     expect(state.running).toBe(false);
-    expect(state.entries?.map((e) => e.name)).toEqual(["Aldi Nord", "Rewe"]);
+    expect(state.entries?.map((e) => e.name)).toEqual(["Aldi Nord", "Netto"]);
     const note = r.texts.get("Prices/Aldi Nord.md");
     expect(note).toBeTruthy();
     const read = parseCatalog(note!);
@@ -93,7 +93,7 @@ describe("a run", () => {
       format: "chain",
       attempt: { day: "2026-12-08", result: "ok" },
     });
-    expect(summarizeRun(state.entries!, "en")).toContain("Rewe: not available (prices by hand)");
+    expect(summarizeRun(state.entries!, "en")).toContain("Netto: not available (prices by hand)");
     expect(summarizeRun(state.entries!, "en")).toMatch(/^Aldi Nord: \d+ offers/);
   });
   it("a second run in the same week fetches nothing: the offers are fresh", async () => {

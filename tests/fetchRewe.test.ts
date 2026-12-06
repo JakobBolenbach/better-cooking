@@ -1,0 +1,104 @@
+// "Fetch prices" for a REWE store over a fake vault and a fake transport (ADR 0018): one request per due item, the note of the chain, nothing on a phone.
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+
+vi.mock("obsidian", () => {
+  class TFile {
+    name: string;
+    basename: string;
+    extension: string;
+    stat = { mtime: 1 };
+    parent: { path: string };
+    constructor(public path: string) {
+      this.name = path.split("/").pop()!;
+      this.extension = this.name.split(".").pop()!;
+      this.basename = this.name.slice(0, -this.extension.length - 1);
+      this.parent = { path: path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "" };
+    }
+  }
+  class Notice {
+    constructor(_message?: string) {}
+  }
+  return { TFile, Notice, normalizePath: (p: string) => p, requestUrl: vi.fn() };
+});
+
+import { PriceFetcher, type FetchHost } from "../src/fetchPricesService";
+import { summarizeRun } from "../src/fetchStatus";
+import { parseCatalog } from "../src/priceCatalog";
+import { PriceCatalogs } from "../src/priceCatalogService";
+import type { Transport } from "../src/priceFetch";
+import { BUTTER, searchAnswer } from "./chains/reweFixtures";
+import { fakeVault } from "./vaultFake";
+
+const STORES =
+  "# Stores\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| REWE | REWE Markt Musterweg | Musterweg 2, 50667 Köln | | 4300101 | yes |\n";
+const LIST = "# List\n\n- [ ] 250 g Butter\n";
+const TODAY = new Date(2026, 11, 8, 9, 30);
+
+function setup(host: Partial<FetchHost> = {}) {
+  const v = fakeVault({ "Stores.md": STORES });
+  const lists = { settle: async () => undefined, storesPath: () => "Stores.md" };
+  const catalogs = new PriceCatalogs({ app: { vault: v.vault } as never, noteLang: () => "en", lists });
+  const asked: string[] = [];
+  const transport: Transport = async (url) => {
+    asked.push(url);
+    const text = url.includes("/api/stationary-product-search/") ? searchAnswer(BUTTER) : "";
+    return { status: text ? 200 : 404, text, headers: {}, bytes: text.length };
+  };
+  const fetcher = new PriceFetcher({
+    shoppingText: async () => LIST,
+    storesText: async () => v.texts.get("Stores.md") ?? "",
+    catalogs,
+    confirmation: { load: () => true, save: () => undefined },
+    now: () => TODAY,
+    transport,
+    ...host,
+  });
+  return { ...v, fetcher, asked };
+}
+
+describe("a REWE run", () => {
+  beforeAll(() =>
+    vi.stubGlobal("window", {
+      setTimeout: (fn: () => void) => setTimeout(fn, 0),
+      clearTimeout: (id: number) => clearTimeout(id),
+    }),
+  );
+  afterAll(() => vi.unstubAllGlobals());
+
+  it("asks the product search once for the item with the market number, writes the note of the chain, and asks nothing the next time", async () => {
+    const r = setup();
+    await r.fetcher.run();
+    expect(r.asked).toEqual([
+      "https://www.rewe.de/api/stationary-product-search/products?query=Butter&wwIdent=4300101",
+    ]);
+    const read = parseCatalog(r.texts.get("Prices/REWE.md")!);
+    if (!read.ok) throw new Error(read.problem);
+    expect(read.catalog.header).toMatchObject({
+      chain: "rewe",
+      market: "4300101",
+      attempt: { day: "2026-12-08", result: "ok" },
+    });
+    expect(read.catalog.regular.length).toBeGreaterThan(0);
+    expect(read.catalog.offers).toHaveLength(1);
+    expect(summarizeRun(r.fetcher.state().entries!, "en")).toMatch(/^REWE: /);
+    await r.fetcher.run();
+    expect(r.asked).toHaveLength(1);
+  });
+  it("names the host in the notice's list of chains in use", () => {
+    expect(setup().fetcher.chainsInUse(STORES)).toEqual([{ name: "REWE", hosts: ["www.rewe.de"] }]);
+  });
+  it("sends nothing on a phone, says so, and leaves the host out of the notice", async () => {
+    const r = setup({ mobile: true });
+    await r.fetcher.run();
+    expect(r.asked).toEqual([]);
+    expect(r.texts.has("Prices/REWE.md")).toBe(false);
+    expect(summarizeRun(r.fetcher.state().entries!, "en")).toContain("REWE: not available on this device yet");
+    expect(r.fetcher.chainsInUse(STORES)).toEqual([]);
+  });
+  it("makes no automatic try on a phone", async () => {
+    const r = setup({ mobile: true });
+    await r.fetcher.run({ auto: true });
+    expect(r.asked).toEqual([]);
+    expect(r.fetcher.state().entries ?? []).toEqual([]);
+  });
+});

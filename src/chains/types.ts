@@ -35,7 +35,8 @@
 // - Prices are euros as numbers, dates are ISO days ("2026-12-01"), `today` is the device's day, passed in so a parser stays pure.
 
 /** The chains the plugin knows. The id is what the Stores note and the prices note store (`Chain`, front matter `chain`). */
-export type ChainId = "aldi-nord" | "aldi-sued" | "penny" | "kaufland" | "globus" | "fristo" | "lidl" | "edeka";
+export type ChainId =
+  "aldi-nord" | "aldi-sued" | "penny" | "kaufland" | "globus" | "fristo" | "lidl" | "edeka" | "rewe";
 
 /**
  * A product as a retailer shows it, reduced to facts. The prices note and the matcher read it; they never see the page.
@@ -180,6 +181,11 @@ export interface ChainOutcome {
    * The count test (at least 5 rows, 30 % of the last count) and the note's baseline use this number instead of `products.length`.
    */
   counted?: number;
+  /**
+   * Regular prices, a chain without an offers page (REWE): shelf prices below the regular price today, `kind: "offer"`, valid on `today` only (`from` and `until` are
+   * `today`). They are not part of `products` (so they never become regular rows); the writer keeps them as offer rows of the note until the day is over.
+   */
+  dayOffers?: FetchedProduct[];
   /** Regular prices: `products` is the chain's whole list for this market (a full read, status `ok`); earlier regular rows that are not in it leave the note. */
   complete?: boolean;
   /** Offers: regular rows (`FetchedProduct.id` and price) that the page showed again in this read (Fristo: its permanent prices); the seen day of a stored row with the same price is renewed so the note's baseline for the whole list stays fresh. */
@@ -345,6 +351,18 @@ export interface ChainSource {
    * checkbox list of "Where do you shop?" leaves it out. Its market is picked on its own (`findMarkets` on the user's tap, src/ui/edekaPick.tsx).
    */
   noRadius?: true;
+  /**
+   * The chain is offered on desktop only (REWE, ADR 0018 choice 7): whether Obsidian's request keeps and sends cookies on a phone is untested, so a phone neither
+   * searches its markets nor fetches its prices, and says so, until the cookie check has passed there.
+   */
+  desktopOnly?: true;
+  /** The chain publishes no offers page (REWE): `fetchOffers` is never called, only the regular prices of list items are read (and prices below the regular one as `dayOffers`). */
+  noOffers?: true;
+  /**
+   * At most this many due items per run for a chain that costs one request per item (REWE, 40; ADR 0018). The plan then puts items without any known price for this chain first,
+   * then those with the oldest price; the others stay due for the next day, they are not dropped.
+   */
+  maxItems?: number;
   /** The chain's offers come as one big file (about `mb` MB, Lidl's PDF): read only on the user's explicit tap, never in an automatic fetch (`fetchOffers` gets `OfferExtras.binary`). */
   large?: {
     mb: number;

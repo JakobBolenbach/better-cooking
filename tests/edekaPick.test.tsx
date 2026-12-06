@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { act } from "preact/test-utils";
 import { edeka } from "../src/chains/edeka";
 import { setLanguage } from "../src/i18n";
-import { stopsOf } from "../src/edekaView";
+import { stopsOf } from "../src/pickView";
 import { EDEKA_MARKET, PLACE, calls, click, edits, g, mount, st } from "./nearHarness";
 
 const field = () => g.root.querySelector<HTMLInputElement>("#rz-edeka-suche")!;

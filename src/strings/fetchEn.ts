@@ -16,6 +16,8 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
   fetchOffline: "{name}: no connection. The earlier prices are kept.",
   fetchError: "{name}: something went wrong. The earlier prices are kept.",
   fetchUnavailable: "{name}: not available (prices by hand)",
+  fetchThisDevice:
+    "{name}: not available on this device yet (prices by hand), the cookie check has not been run on phones",
   fetchNoMarket: "{name}: no store with the chain's own market number yet (search under “Where do you shop?”)",
   fetchMarketGone: "{name}: its markets are no longer listed, skipped",
   fetchForeign: "{name}: {note} is not a Better Cooking note and stays as it is; please rename or move it.",
@@ -118,7 +120,7 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
     'Better Cooking reads the public offer pages of your stores and writes the prices into your vault (folder "Prices"). This happens when you tap "Fetch prices", and, if you tick the box below, also when you open the shopping plan.',
   fetchConfirmHosts: "Pages asked",
   fetchConfirmSent:
-    "Only the address of the page is sent: for Penny the region and week, for Kaufland the market number, for Globus the market and the name of an ingredient, for Fristo the market page, for EDEKA the offer page of your market, and for the regular prices of Aldi Nord and Aldi Süd (only of a chain you use) the addresses of product pages, from which the ingredients of your shopping list can be told (never your place). No cookies, no accounts.",
+    "Only the address of the page is sent: for Penny the region and week, for Kaufland the market number, for Globus the market and the name of an ingredient, for Fristo the market page, for EDEKA the offer page of your market, for REWE the number of your market and the name of an ingredient per request, and for the regular prices of Aldi Nord and Aldi Süd (only of a chain you use) the addresses of product pages, from which the ingredients of your shopping list can be told (never your place). No cookies, no accounts.",
   fetchConfirmReference:
     "For ingredients no chain in your plan has, Better Cooking also reads the regular prices of Aldi Nord (www.aldi-nord.de), even when no Aldi Nord store is near you. Only the addresses of product pages are sent, so the ingredients on your shopping list can be told from them, and your IP address; your place is not sent. Without the tick below, no request goes there.",
   fetchConfirmReferenceBack:
