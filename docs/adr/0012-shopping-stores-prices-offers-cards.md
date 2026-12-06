@@ -130,7 +130,7 @@ These stand until the owner says otherwise. The bullets marked "confirmed by the
 - The price book columns above. _(confirmed by the owner 06.12.2026)_
 - Tips are written by hand only. The owner wanted tips for loyalty customers; they are welcome as hand-written lines and may come from the AI review later. _(confirmed by the owner 06.12.2026)_
 - Stage 3 takes only items on the shopping list. _(Superseded for offers, see the amendment, "Sources" and the database-right decision under "Storage".)_
-- Receipt and flyer photos are not stored by the plugin. _(confirmed by the owner 06.12.2026)_
+- Receipt and flyer photos are not stored by the plugin. _(confirmed by the owner 06.12.2026: only that flyer photos are not stored; whether a receipt photo may be kept is decided by ADR 0014, not here)_
 - **QR code is deferred.** Stage 1 shows barcode, typed number and photo. Once a card is known whose QR content the user can enter as text, `qrcode-generator` (MIT, about 20 KB) is added as the owner decided on 01.12.2026, with its license file in `licenses/`, its banner through `esbuild.config.mjs` and an entry in THIRD_PARTY_NOTICES.md, each with a reason in the PR (bundle size matters on mobile). An own encoder would be a few hundred lines of Reed-Solomon and mask logic.
 
 ## Consequences
