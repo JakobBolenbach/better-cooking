@@ -22,9 +22,9 @@ import { StoreFinder } from "./findStoresService";
 import { nearApi } from "./nearService";
 import { RequestGate } from "./requestGate";
 import { StoresNotes } from "./storesService";
-import { MoveNotes } from "./moveNotesService";
-import { offerMove } from "./moveOfferService";
+import { createMover } from "./moveWiring";
 import { openMoveDialog } from "./moveNotesView";
+import { offerMove } from "./moveOfferService";
 import { CardsService } from "./cardsService";
 import { Refetcher } from "./refetchService";
 import { rememberCoverUrl } from "./coverMemory";
@@ -63,7 +63,7 @@ import { ImproveService } from "./improveService";
 import { TimerService } from "./timerService";
 import { WhatsNewState } from "./whatsNewService";
 import { SetupService } from "./setupService";
-import { isNewInstall } from "./installState";
+import { isNewInstall, newInstallMemory } from "./installState";
 import { LOCAL_KEYS } from "./localKeys";
 import { RELEASES } from "./strings/whatsNew";
 import { localStore, type LocalStore } from "./localStore";
@@ -140,15 +140,7 @@ export default class BetterCookingPlugin extends Plugin {
     pin: (cardsNote) => (this.lists.pinnable("cardsNote", cardsNote) ? this.save({ cardsNote }) : undefined),
   });
   /** The command that moves the notes into `Better Cooking/` (ADR 0015, src/moveNotesService.ts). */
-  mover = new MoveNotes({
-    app: this.app,
-    noteLang: () => this.noteLang(),
-    lists: this.lists,
-    catalogs: this.priceCatalogs,
-    settings: () => this.settings,
-    save: (change) => this.save(change),
-    recipeFolder: () => this.resolvedFolder(),
-  });
+  mover = createMover(this);
   /** "Fetch again" on the recipe page (issue #63). */
   refetcher = new Refetcher(this);
   deleter = new RecipeDeleter(this);
@@ -180,9 +172,7 @@ export default class BetterCookingPlugin extends Plugin {
     // A new installation has no data.json and no device-local value of an earlier version (src/installState.ts).
     const hasSettings = saved != null;
     const newInstall = isNewInstall(hasSettings, (k) => this.app.loadLocalStorage(k) as unknown);
-    // The memory of a new install lasts until the vault has decided the layout once, also over restarts that follow a saved setting.
-    this.newInstallMemory = localStore(this.app, LOCAL_KEYS.newInstallLayout);
-    if (newInstall && !this.newInstallMemory.load()) this.newInstallMemory.save("1");
+    this.newInstallMemory = newInstallMemory(this.app, newInstall);
     this.setup = new SetupService(this, newInstall);
     this.whatsNew = new WhatsNewState({
       store: localStore(this.app, LOCAL_KEYS.whatsNewSeen),
@@ -236,6 +226,11 @@ export default class BetterCookingPlugin extends Plugin {
   /** The command "Move my notes into Better Cooking": the preview, then the moves after the user's confirmation (ADR 0015). */
   openMove() {
     return openMoveDialog(this.app, this.mover, language());
+  }
+
+  /** The layout turned from the tree to the old places while the plugin runs: the notice about the move command (once per session, src/moveOfferService.ts). */
+  layoutFlipped() {
+    void offerMove(this);
   }
 
   /** Opens the view; `start` is what to show (it reaches the view before it loads, see src/openRequest.ts). */
