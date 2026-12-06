@@ -64,7 +64,7 @@ export class ReceiptIndex {
 
   // ---------------------------------------------------------------- events
 
-  /** The first `resolved` of the session: the cache is indexed. A plugin that starts after that (enabled while Obsidian runs) calls this at start. */
+  /** The first `resolved` of the session: the cache is indexed. A plugin that starts late waits for the next one (ADR 0014); it is never assumed. */
   resolved(): void {
     this.resolvedYet = true;
   }

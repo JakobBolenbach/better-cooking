@@ -32,7 +32,7 @@ const notes = (receipts: HistoryReceipt[], over: Partial<HistoryNotes> = {}): Hi
 function api(n: HistoryNotes) {
   const listeners: (() => void)[] = [];
   const a = {
-    heads: vi.fn(async () => n),
+    heads: vi.fn(async (progress?: (a: number, b: number) => void) => (progress?.(1, 1), n)),
     bodies: vi.fn(async (progress: (a: number, b: number) => void) => (progress(1, 1), n)),
     onChange: vi.fn((f: () => void) => (listeners.push(f), () => undefined)),
     openNote: vi.fn(),
@@ -122,5 +122,24 @@ describe("the page Purchase history", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("does not read again when the view renders with a new API object", async () => {
+    const { a } = api(notes([r("2026-03-05", 1000)]));
+    await mount(a);
+    const before = a.heads.mock.calls.length;
+    for (let i = 0; i < 3; i++) await mount({ ...a });
+    expect(a.heads.mock.calls.length).toBe(before);
+  });
+
+  it("says how far the reading of the fields is before anything can be shown", async () => {
+    const { a } = api(notes([r("2026-03-05", 1000)]));
+    a.heads.mockImplementation(async (progress) => {
+      progress?.(12, 30);
+      return new Promise(() => undefined);
+    });
+    await mount(a);
+    expect(g.root.querySelector("[role=status]")?.textContent).toMatch(/12.*30/);
+    expect(g.root.querySelector(".rz-vl-gruppe")).toBeNull();
   });
 });

@@ -37,8 +37,8 @@ export class ReceiptHistoryService {
   }
 
   /** Month, chain and deposit from the fields alone. */
-  heads(): Promise<HistoryNotes> {
-    return this.load((f) => this.host.index.head(f));
+  heads(progress?: Progress): Promise<HistoryNotes> {
+    return this.load((f) => this.host.index.head(f), progress);
   }
 
   /** The same with the tables, for the categories. */

@@ -20,19 +20,26 @@ interface Loaded {
 function useHistory(api: ReceiptHistoryApi): Loaded {
   const [state, setState] = useState<Loaded>({ notes: null, tables: false });
   const round = useRef(0);
+  // The view builds its props on every render, so the API object is new each time; the effect must not start over for that.
+  const apiRef = useRef(api);
+  apiRef.current = api;
   useEffect(() => {
+    const host = {
+      heads: (f: (read: number, of: number) => void) => apiRef.current.heads(f),
+      bodies: (f: (read: number, of: number) => void) => apiRef.current.bodies(f),
+    };
     let timer: number | undefined;
     const run = async () => {
       const mine = ++round.current;
       const live = () => mine === round.current;
-      const heads = await api.heads();
+      const heads = await host.heads((read, of) => live() && setState((s) => ({ ...s, progress: { read, of } })));
       if (!live()) return;
-      setState((s) => ({ notes: heads, tables: false, progress: s.progress }));
-      const full = await api.bodies((read, of) => live() && setState((s) => ({ ...s, progress: { read, of } })));
+      setState({ notes: heads, tables: false });
+      const full = await host.bodies((read, of) => live() && setState((s) => ({ ...s, progress: { read, of } })));
       if (live()) setState({ notes: full, tables: true });
     };
     void run();
-    const stop = api.onChange(() => {
+    const stop = apiRef.current.onChange(() => {
       window.clearTimeout(timer);
       timer = window.setTimeout(() => void run(), 400);
     });
@@ -41,7 +48,7 @@ function useHistory(api: ReceiptHistoryApi): Loaded {
       window.clearTimeout(timer);
       stop();
     };
-  }, [api]);
+  }, []);
   return state;
 }
 
@@ -78,7 +85,11 @@ export function ReceiptHistoryPage(p: {
     <div class="rz-uebersicht rz-bon-seite rz-vl-seite">
       <PageTitle title={tr("pageReceiptHistory")} onBack={p.onBack} backAlways />
       <p class="rz-ue-info">{tr("receiptHistoryIntro")}</p>
-      {notes && <Notices notes={notes} onOpen={p.api.openNote} />}
+      {!notes && (
+        <p class="rz-leise" role="status">
+          {progress ? tr("receiptHistoryReading", { read: progress.read, of: progress.of }) : tr("receiptsReading")}
+        </p>
+      )}
       {notes && notes.receipts.length === 0 && (
         <>
           <p class="rz-leise">{tr("receiptHistoryEmpty")}</p>
@@ -126,6 +137,7 @@ export function ReceiptHistoryPage(p: {
           )}
         </>
       )}
+      {notes && <Notices notes={notes} onOpen={p.api.openNote} />}
     </div>
   );
 }

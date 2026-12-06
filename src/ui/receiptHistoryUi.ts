@@ -3,8 +3,8 @@
 import type { HistoryNotes } from "../receiptHistory";
 
 export interface ReceiptHistoryApi {
-  /** Month, chain and deposit from the fields. */
-  heads: () => Promise<HistoryNotes>;
+  /** Month, chain and deposit from the fields; `progress` says how many notes are read (before the first `resolved` every head is read). */
+  heads: (progress: (read: number, of: number) => void) => Promise<HistoryNotes>;
   /** The same with the tables, for the categories; `progress` says how many notes are read. */
   bodies: (progress: (read: number, of: number) => void) => Promise<HistoryNotes>;
   /** Called after a receipt note changed; returns how to stop. */

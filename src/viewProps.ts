@@ -155,7 +155,7 @@ function listProps({ v, s, p }: Ctx) {
       onOpenNote: () => void p.cards.openNote(),
     },
     receiptHistory: {
-      heads: () => p.receiptHistory.heads(),
+      heads: (progress) => p.receiptHistory.heads(progress),
       bodies: (progress) => p.receiptHistory.bodies(progress),
       onChange: (f) => p.receiptHistory.onChange(f),
       openNote: (path: string) => void p.receipts.open(path),

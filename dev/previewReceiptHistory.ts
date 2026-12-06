@@ -1,5 +1,5 @@
 // Preview of the page "Purchase history" (ADR 0014): ?verlauf=1 shows a year of invented receipts (verlauf=leer: none, verlauf=hinweise: a currency, a
-// broken date, a receipt in two places and a possible double, verlauf=lade: the tables are still being read). The sums are the real ones
+// broken date, a receipt in two places and a possible double, verlauf=lade: the tables are still being read, verlauf=lesen: the fields are still being read). The sums are the real ones
 // (src/receiptHistory.ts); every receipt here is invented, nothing is read or written.
 import { readHistory } from "../src/receiptHistory";
 import type { ReceiptEntry, ReceiptFields } from "../src/receiptIndex";
@@ -90,7 +90,10 @@ function entries(mode: string | null): ReceiptEntry[] {
 export function previewReceiptHistory(o: { mode: string | null }): ReceiptHistoryApi {
   const notes = readHistory(entries(o.mode));
   return {
-    heads: async () => ({ ...notes, receipts: notes.receipts.map(({ lines: _lines, ...r }) => r) }),
+    heads: (progress) =>
+      o.mode === "lesen"
+        ? new Promise(() => progress(12, 30))
+        : Promise.resolve({ ...notes, receipts: notes.receipts.map(({ lines: _lines, ...r }) => r) }),
     bodies: (progress) =>
       o.mode === "lade"
         ? new Promise(() => progress(12, 30))
