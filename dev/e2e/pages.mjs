@@ -87,6 +87,7 @@ async function readQrPicture({ page, shot, view }) {
  * window (on a phone the bar of the view and the navigation bar once seemed to cover them), then the cross closes it.
  */
 async function showQrFull({ page, shot, view }) {
+  await page.locator(".rz-kk-felder .rz-feld input[type=text]").first().fill(`Muster ${Date.now()}`); // every round adds one card to the same vault, so the name must be new;
   await page
     .locator(".rz-fenster button")
     .filter({ hasText: /^(Save|Speichern)$/ })

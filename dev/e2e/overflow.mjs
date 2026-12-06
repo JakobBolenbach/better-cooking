@@ -7,7 +7,7 @@
  * Elements of the active scroller (the open detail layer, else the main area of the view) that reach past its right edge.
  * Left out: what sits inside a deliberate sideways scroller or clipper (overflow-x auto, scroll or hidden, such as the
  * category chips) and what is fixed to the window (the bubble, the bottom bar) or covers the whole view on purpose (the layer
- * of a dialog, `.rz-fenster-grund`, which also lies over the scroll bar and so ends at the view's edge).
+ * of a dialog, `.rz-fenster-grund`, which also lies over the scroll bar; what it holds is measured against the layer, not the scroller).
  * @returns {string} empty when nothing sticks out, else a short description
  */
 export function sidewaysOverflow(view) {
@@ -28,14 +28,17 @@ export function sidewaysOverflow(view) {
     out.push(`${scroller.className} scrolls sideways: ${scroller.scrollWidth} > ${scroller.clientWidth}`);
   for (const el of scroller.querySelectorAll("*")) {
     const r = el.getBoundingClientRect();
-    if (r.width === 0 || r.height === 0 || r.right <= edge + 1) continue;
+    // what a dialog holds is measured against its layer (which covers the scroll bar), not against the scroller's content box
+    const layer = el.closest(".rz-fenster-grund");
+    const limit = layer && layer !== el ? layer.getBoundingClientRect().right : edge;
+    if (r.width === 0 || r.height === 0 || r.right <= limit + 1) continue;
     if (inside(el, "fixed", true)) continue;
     let held = false;
     for (let p = el.parentElement; p && p !== scroller; p = p.parentElement)
       if (inside(p, "fixed") || inside(p, "x")) held = true;
     if (!held)
       out.push(
-        `${el.tagName.toLowerCase()}.${(el.getAttribute("class") ?? "").split(" ")[0]} ends at ${Math.round(r.right)} > ${Math.round(edge)}`,
+        `${el.tagName.toLowerCase()}.${(el.getAttribute("class") ?? "").split(" ")[0]} ends at ${Math.round(r.right)} > ${Math.round(limit)}`,
       );
   }
   return out.slice(0, 4).join("; ");
