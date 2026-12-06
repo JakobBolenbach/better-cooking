@@ -3,9 +3,9 @@
 // is src/ui/receiptHistoryPage.tsx. Month and chain come from the front matter alone (`total`); the categories come from the table.
 // Tested in tests/receiptHistory.test.ts.
 import { AISLES, aisleOf, type AisleId } from "./aisles";
-import { validDate } from "./receiptNote";
+import { readMoney, validDate } from "./receiptNote";
 import type { ReceiptEntry } from "./receiptIndex";
-import { parseMoney } from "./storesCells";
+import { depositSum, linesSum } from "./receipts/sumCheck";
 import type { ReceiptLine } from "./receipts/types";
 
 /** A note that counts as one purchase of the history. */
@@ -35,13 +35,6 @@ export interface HistoryNotes {
   possibleDoubles: string[][];
 }
 
-const cents = (s: string): number | undefined => {
-  const t = s.trim();
-  if (!t) return undefined;
-  const v = parseMoney(t.replace(/^-/, ""));
-  return v === undefined ? undefined : Math.round(v * 100) * (t.startsWith("-") ? -1 : 1);
-};
-
 /** The year folder and the file name: with the dedup they tell one receipt from two (a path relative to a receipts folder differs between nested places). */
 const placeKey = (path: string, dedup: string): string => {
   const parts = path.split("/");
@@ -50,10 +43,10 @@ const placeKey = (path: string, dedup: string): string => {
 
 function receiptOf(e: ReceiptEntry): HistoryReceipt | "unreadable" | "foreign" {
   const f = e.fields;
-  const total = cents(f.total);
+  const total = readMoney(f.total);
   if (!validDate(f.date) || total === undefined) return "unreadable";
   if (f.currency && f.currency.toUpperCase() !== "EUR") return "foreign";
-  const deposit = f.deposit ? cents(f.deposit) : 0;
+  const deposit = f.deposit ? readMoney(f.deposit) : 0;
   return {
     path: e.path,
     chain: f.chain || "?",
@@ -151,12 +144,10 @@ export function summarize(receipts: readonly HistoryReceipt[], year: number): Ye
     total += r.totalCents;
     // A note whose table could not be read has only the deposit of its front matter.
     const tabled = !!r.lines?.length;
-    deposit += tabled ? (r.lines ?? []).reduce((s, l) => s + (l.depositCents ?? 0), 0) : r.depositCents;
+    deposit += tabled ? depositSum(r.lines ?? []) : r.depositCents;
     if (!r.lines) continue;
-    let explained = tabled ? 0 : r.depositCents;
+    const explained = linesSum(r.lines) + (tabled ? 0 : r.depositCents);
     for (const l of r.lines) {
-      const part = (l.totalCents ?? 0) + (l.depositCents ?? 0);
-      explained += part;
       const own = l.totalCents ?? 0;
       if (own) perAisle.set(categoryOf(l), (perAisle.get(categoryOf(l)) ?? 0) + own);
     }
