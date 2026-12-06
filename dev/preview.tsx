@@ -9,7 +9,7 @@
 // ?karte=1 shows the stores map (#320) with placeholder tiles (karte=zu: before the tap on "Show map", karte=gesperrt: the tile server blocks).
 // ?nahe=1 opens the page "Stores & prices" with "Where do you shop?" (#330; nahe=leer: empty note with the hint, nahe=ort: place set, nahe=liste: place and stops, nahe=bestaetigt: the notice of the first search confirmed; combine with einkaufsplan=1&laeden=leer for the hint on the plan page). Place lookups: "50667 Köln", "Neustadt" (several), "Nirgendwo" (none), "Offline" (postcode fallback), "Fehler" (service failed).
 // ?karten=1 opens the page "Cards" with example cards (karten=leer: none).
-// ?einkauf=1 opens the shopping list page with an example list (einkauf=leer: empty list; add sort=az or sort=za for the sorted list; category is the default), ?einkaufsplan=1 the page "Shopping plan" (einkaufsplan=ohneweg: stores without distances; with laeden=leer: empty Stores note; with preise=1: also a fetched-prices note of Aldi; with einheiten=1: spoons, a cup, herbs and mixed packs on the list; with route=1: a place, three stops and hand prices, so the plan shows its route, the Google Maps button and the map, and with preise=1 the reference prices; mobil=1 is a phone), ?laeden=1 the page "Stores & prices" (laeden=leer: empty note; with markt=1: also a Penny market gone from the list, a second Penny market and a paused Aldi, see ?holen=1 for the bar), ?plan=1 the meal plan page (plan=leer: empty plan).
+// ?einkauf=1 opens the shopping list page with an example list (einkauf=leer: empty list; add sort=az or sort=za for the sorted list; category is the default), ?einkaufsplan=1 the page "Shopping plan" (einkaufsplan=ohneweg: stores without distances; with laeden=leer: empty Stores note; with preise=1: also a fetched-prices note of Aldi; with einheiten=1: spoons, a cup, herbs and mixed packs on the list; with varianten=3|2|ohneweg|luecke|ersatz: the plan variants (1, 2, 3 stores; max 2; without a place, no km; some prices left out; the onions priced only by a substitute of a fourth store); with route=1: a place, three stops and hand prices, so the plan shows its route, the Google Maps button and the map, and with preise=1 the reference prices; mobil=1 is a phone), ?laeden=1 the page "Stores & prices" (laeden=leer: empty note; with markt=1: also a Penny market gone from the list, a second Penny market and a paused Aldi, see ?holen=1 for the bar), ?plan=1 the meal plan page (plan=leer: empty plan).
 // ?zuhause=1 opens "What can I cook?" (#198); ?zuhause=1&ki=1 shows its button "Read with my AI" and "Ideas from your AI" (#249).
 // &tastatur=1 (on-screen keyboard while a text field has focus); ?statusleiste=1 (status bar of the desktop).
 import { h, render } from "preact";
@@ -42,6 +42,7 @@ import { contributionsOf, recordAdds } from "../src/listRecipes";
 import { applyPlanEdit, type PlanEdit } from "../src/planEdit";
 import { previewMigration } from "./previewMigrate";
 import { routeStores } from "./previewRoute";
+import { variantsPreview } from "./previewVariants";
 import { placeholderFetch } from "./previewMapTiles";
 import { lidlReadNote, marketStateCatalogs, previewCatalogs, previewStores } from "./previewStores";
 import { unitsList } from "./previewUnits";
@@ -238,6 +239,12 @@ const storesNote = previewStores(
 );
 // ?route=1 (with ?einkaufsplan=1): a place, stops with positions and hand prices, so the plan shows its route; with ?preise=1 the reference prices too.
 if (q.get("route") === "1") storesNote.set(routeStores(noteLang, todayIso()));
+// ?varianten=3|2|ohneweg|luecke|ersatz (with ?einkaufsplan=1): the plan variants with 1, 2 and 3 stores, only 1 and 2, without a place (no km), and with some prices left out ("davon nicht in diesem Plan"; ersatz: an item priced only by a substitute, "davon geschätzt"), see dev/previewVariants.ts.
+const variantsDemo = variantsPreview(noteLang, todayIso(), q.get("varianten"));
+if (variantsDemo) {
+  shopping = variantsDemo.shopping;
+  storesNote.set(variantsDemo.stores);
+}
 // ?umstellen=1: stores and notes of an earlier beta, so the banner "Switch to prices per chain" and its dialog show (umstellen=fertig: switched).
 const migration = previewMigration(
   q.get("umstellen"),
@@ -498,7 +505,11 @@ const near: NearApi = previewNear({
 // The search buttons follow the same gate as the bar (?holen=sucht holds it, #300).
 if (pricesApi.requests) Object.assign(near, { requests: pricesApi.requests });
 const cardsApi = previewCards({ mode: q.get("karten"), english, render: () => renderPreview() });
-const settings = previewSettings({ existing: q.has("bestehend"), render: () => renderPreview() });
+const settings = previewSettings({
+  existing: q.has("bestehend"),
+  render: () => renderPreview(),
+  ...(q.get("varianten") === "2" ? { patch: { shopMaxStores: 2 } } : {}),
+});
 function renderPreview() {
   const palette: Palette =
     q.get("palette") === "obsidian" ? "obsidian" : q.get("palette") === "calm" ? "calm" : "kitchen";
@@ -558,6 +569,8 @@ function renderPreview() {
         // ?lidl=heute: today's try for the Lidl store ended in a refusal (the day is closed: the line says so, no button).
         ...(q.get("lidl") === "heute" ? lidlReadNote(noteLang, todayIso(), true) : {}),
         ...(q.get("markt") === "1" ? marketStateCatalogs(todayIso()) : {}),
+        // ?varianten=ersatz: the note of Globus with a substitute product for the onions.
+        ...(variantsDemo?.catalogs ?? {}),
       },
       prices: pricesApi,
       // The map of the plan's route draws placeholder tiles (no request); `mobil=1` is a phone for the Google Maps link.

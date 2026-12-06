@@ -66,7 +66,7 @@ describe("shopSettingsOf", () => {
     });
     expect(shopSettingsOf({ ...DEFAULTS, shopMaxStores: 99, shopKmCost: -1 })).toMatchObject({
       maxStores: 3,
-      perKm: 0.3,
+      perKm: 0,
     });
   });
 });

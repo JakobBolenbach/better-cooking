@@ -12,8 +12,12 @@ import { toast } from "./previewToast";
 export const previewCategory = (param: string | null): SettingsStart | undefined =>
   param === "video" ? "video" : CATEGORIES.find((c) => c.id === param)?.id;
 
-export function previewSettings(o: { existing: boolean; render: () => void }): SettingsStore {
-  let settings: Settings = { ...DEFAULTS, folder: "Recipes", processor: o.existing ? "claude" : "auto" };
+export function previewSettings(o: {
+  existing: boolean;
+  render: () => void;
+  patch?: Partial<Settings>;
+}): SettingsStore {
+  let settings: Settings = { ...DEFAULTS, folder: "Recipes", processor: o.existing ? "claude" : "auto", ...o.patch };
   let volume: TimerVolume = "normal";
   let fetchAuto = true;
   const secrets = new Set<string>(o.existing ? ["rezepte-claude-token"] : []);

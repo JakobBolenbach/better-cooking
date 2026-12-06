@@ -24,10 +24,8 @@ export const routeEn: Record<keyof typeof routeDe, string> = {
   shopRouteMapHint: "Tapping a store jumps to its list. The route follows the order of the plan (straight lines).",
   shopRefTitle: "Reference prices (estimated)",
   shopRefIntro:
-    "No chain in the plan has a price for these ingredients. The reference price is the regular price at another chain, only an estimate, and not in the plan's total.",
+    "No chain in the plan has a price for these ingredients. The reference price is the regular price at another chain, only an estimate, and it is part of the big total.",
   shopRefPrice: "≈ {sum}",
-  shopRefSum: "Reference prices about {sum}",
-  shopRefTotal: "With reference prices about {sum}, of which estimated {est}",
   shopRefSource: "reference price ({chain})",
   shopPlanRegularOn: "regular price, as of {date}",
   shopPlanEmptyPlaceOnly:

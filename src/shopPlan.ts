@@ -1,14 +1,14 @@
 // Shopping plan (issue #238, ADR 0012). Pure functions, no Obsidian, no network, no clock.
 // Two modes. "chosen": the stores are fixed, each item goes to its cheapest chosen store. "atMost": every set of up to N stores is
-// tried (N = maxStores, default 3) and ranked; the result also says what one more store would save.
+// tried (N = maxStores, default 3) and ranked; the best plan per store count goes to the variants (src/shopVariants.ts, ADR 0016).
 // Total = prices + travel + cost per extra store. The first visited store is free of the per-store cost.
 // Travel, tour mode (the request has the place, ADR 0012 D7 and D8): the shortest round trip from home over the visited stores that have a position
 // (src/shopTour.ts), straight km times 1.3, times the cost per km; a store without a position is "not on the route" (named, per-store cost only). Without
 // the place the old rule holds: travel counts only when EVERY candidate store has a one-way distance (km, doubled, times the cost per km), else it
 // is ignored for all and the result names the stores without distance.
-// Plans rank by the number of missing items first (fewer always wins), then by total plus the missing items' cheapest known prices
-// (their reference price, D9, else 2 EUR if unknown), then fewer stores (the earlier set stays). Missing items are listed, with the cheapest store and price
-// elsewhere; they add nothing to the displayed total. With at least two stores visited, a store used for one or two items that cost
+// Plans rank by the number of missing items first (fewer always wins), then by total plus a stand-in for every missing item (the same for the item in every
+// plan: its cheapest real price in any store, else its cheapest substitute price, else its reference price, D9, else nothing; ADR 0016, choice 6), then fewer stores (the earlier set stays).
+// Missing items are listed, with the cheapest store and price elsewhere; they add nothing to the plan's own `total` (the page's shown total adds their stand-ins). With at least two stores visited, a store used for one or two items that cost
 // less than its per-store and trip cost comes with a "detour" hint, the plan is not changed. A store that sells
 // nothing of the list is dropped first (atMost), then at most MAX_CANDIDATES (8) candidates are tried as sets: the stores the user said "yes" to first,
 // then those with most prices for the list, then the lower sum of their own prices.
@@ -16,6 +16,7 @@
 // Tested in tests/shopPlan.test.ts.
 
 import { EPS, cents } from "./money";
+import { pickVariant, planBetter, variantList } from "./shopVariants";
 import {
   DEFAULT_SHOP_SETTINGS,
   MAX_CANDIDATES,
@@ -47,11 +48,7 @@ function* combinations(n: number, k: number, from = 0, acc: number[] = []): Gene
 }
 
 /** Fewer missing items first, then a lower ranking (total + missing prices); on a tie the earlier plan stays (fewer stores, then store order). */
-const better = (a: Built, b: Built | null): boolean =>
-  !b ||
-  a.plan.missing.length < b.plan.missing.length ||
-  (a.plan.missing.length === b.plan.missing.length && a.plan.ranking < b.plan.ranking - EPS);
-const pickBest = (list: (Built | null)[]) => list.reduce<Built | null>((b, p) => (p && better(p, b) ? p : b), null);
+const better = (a: Built, b: Built | null): boolean => planBetter(a.plan, b?.plan ?? null);
 
 /** The candidates of mode "atMost": stores that sell something, at most MAX_CANDIDATES ("yes" stores first, then most priced items, ties: the earlier). */
 function atMostCandidates(all: ShopStore[], counts: number[], sums: number[]) {
@@ -117,6 +114,18 @@ function cheapestElsewhere(all: ShopStore[], perItem: Map<string, NeedPrice>[]):
   });
 }
 
+/** Per item, the cheapest substitute price (an estimate) in any store; the stand-in of an item no store prices for real, so a variant without that store counts it the same. */
+function cheapestSubstitute(all: ShopStore[], perItem: Map<string, NeedPrice>[]): Context["substitute"] {
+  return perItem.map((m) => {
+    let best: { store: string; price: number } | undefined;
+    for (const st of all) {
+      const p = m.get(st.id);
+      if (p && isSubstitutePrice(p) && (!best || p.price < best.price - EPS)) best = { store: st.name, price: p.price };
+    }
+    return best;
+  });
+}
+
 /** Plans for the request: see the header of this file. Stores with the same id as an earlier one are ignored. */
 export function planShopping(
   items: ShopItem[],
@@ -150,8 +159,6 @@ export function planShopping(
     mode: req.mode,
     best: null,
     byStoreCount: [],
-    extraStoreSaving: null,
-    coversMissing: 0,
     travelCounted,
     tour: !!tour,
     offRoute: [],
@@ -171,6 +178,7 @@ export function planShopping(
     ...(tour ? { tour } : {}),
     offers: perItem.map((m) => stores.map((st) => m.get(st.id))),
     elsewhere: cheapestElsewhere(all, perItem),
+    substitute: cheapestSubstitute(all, perItem),
     ...(req.estimate ? { estimate: req.estimate } : {}),
   };
   if (req.mode === "chosen" || stores.length === 0) {
@@ -181,7 +189,7 @@ export function planShopping(
     );
     return finish({ ...base, best: built?.plan ?? null, hints: built ? hintsFor(ctx, built) : [] }, stores);
   }
-  const { best, ...found } = searchSets(ctx);
+  const { best, ...found } = searchSets(ctx, req.storeCount);
   return finish({ ...base, ...found, best: best?.plan ?? null, hints: best ? hintsFor(ctx, best) : [] }, stores);
 }
 
@@ -193,30 +201,18 @@ function finish(r: ShopResult, stores: ShopStore[]): ShopResult {
 }
 
 /**
- * Mode "atMost": the best plan per store count up to N, the best overall, and the best plan with exactly N + 1 stores by the same
- * ranking. The saving is only given when that plan misses as many items as the best one; otherwise it covers more (coversMissing).
+ * Mode "atMost": the winner per store count (most items covered (a substitute product covers an item), then the lowest number) up to N (ADR 0016: the search stops at N, the variants replace the line "one more store would
+ * save"), and the plan to show: the variant of the requested store count when it is offered (src/shopVariants.ts), else the cheapest variant (lowest number, a tie to fewer stores).
  */
-function searchSets(
-  ctx: Context,
-): Pick<ShopResult, "byStoreCount" | "extraStoreSaving" | "coversMissing"> & { best: Built | null } {
+function searchSets(ctx: Context, storeCount?: number): Pick<ShopResult, "byStoreCount"> & { best: Built | null } {
   const n = Math.min(ctx.s.maxStores, ctx.stores.length);
-  const kMax = Math.min(n + 1, ctx.stores.length);
-  const byCount: (Built | null)[] = Array.from({ length: kMax }, () => null);
-  for (let k = 1; k <= kMax; k++)
+  const byCount: (Built | null)[] = Array.from({ length: n }, () => null);
+  for (let k = 1; k <= n; k++)
     for (const subset of combinations(ctx.stores.length, k)) {
       const built = buildPlan(ctx, subset, false);
       if (built && better(built, byCount[k - 1])) byCount[k - 1] = built;
     }
-  const best = pickBest(byCount.slice(0, n));
-  const plus = kMax > n ? byCount[n] : null;
-  const result = {
-    best,
-    byStoreCount: byCount.slice(0, n).map((b) => b?.plan ?? null),
-    extraStoreSaving: null,
-    coversMissing: 0,
-  };
-  if (!best || !plus) return result;
-  const fewer = best.plan.missing.length - plus.plan.missing.length;
-  if (fewer === 0) return { ...result, extraStoreSaving: Math.max(0, cents(best.plan.ranking - plus.plan.ranking)) };
-  return { ...result, coversMissing: Math.max(0, fewer) };
+  const byStoreCount = byCount.map((b) => b?.plan ?? null);
+  const picked = pickVariant(variantList(byStoreCount), storeCount);
+  return { best: picked ? byCount[picked.stores - 1] : null, byStoreCount };
 }

@@ -1,0 +1,217 @@
+// @vitest-environment jsdom
+// The variants on the page "Shopping plan" (ADR 0016): the buttons side by side, the plan below that follows a tap, the number of stores
+// remembered on the device, and the km only when they are known. Self-written notes.
+import { describe, expect, it, vi } from "vitest";
+import { act } from "preact/test-utils";
+import { h, render } from "preact";
+import { ShopPlanPage } from "../src/ui/shopPlanPage";
+import { useShopPlanUi } from "../src/ui/shopPlanUi";
+import { variantDetail } from "../src/ui/shopPlanVariants";
+import { DEFAULTS } from "../src/settings";
+import { setLanguage } from "../src/i18n";
+import type { LocalStore } from "../src/localStore";
+import { useGuide } from "./setupHarness";
+
+const g = useGuide();
+
+const LIST = "# Shopping list\n\n- [ ] Milch\n- [ ] Brot\n- [ ] Mehl\n";
+const TABLE = [
+  "## Prices",
+  "",
+  "| Store | Item | Brand | Price | Amount | From | Until | Seen | Source |",
+  "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+  "| Penny | Milch |  | 1 |  |  |  | 2026-11-20 | manual |",
+  "| Penny | Brot |  | 1 |  |  |  | 2026-11-20 | manual |",
+  "| Penny | Mehl |  | 1 |  |  |  | 2026-11-20 | manual |",
+  "| Kaufland | Brot |  | 0.5 |  |  |  | 2026-11-20 | manual |",
+  "| Rewe | Mehl |  | 0.7 |  |  |  | 2026-11-20 | manual |",
+].join("\n");
+const HEAD = "| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n";
+const row = (chain: string, km: number, id: string) =>
+  `| ${chain} | ${chain} Nord | Weg 1, 50667 Musterstadt | ${(51 + km / 111.195).toFixed(5)}, 7.00000 | ${id} | auto |\n`;
+const ROUTE = (rows: string) =>
+  `---\nplace: 50667 Musterstadt\nplace-coordinates: [51, 7]\nradius: 15\n---\n# Stores\n\n## Branches\n\n${HEAD}${rows}\n${TABLE}\n`;
+const NO_KM = `# Stores\n\n## Penny\n\n## Kaufland\n\n## Rewe\n\n${TABLE}\n`;
+const KM = `# Stores\n\n## Penny\n- Distance: 2 km\n\n## Kaufland\n- Distance: 3 km\n\n## Rewe\n- Distance: 4 km\n\n${TABLE}\n`;
+
+const fake = (start?: string): LocalStore & { saved: unknown[] } => {
+  const saved: unknown[] = [];
+  return { saved, load: () => start, save: (v) => saved.push(v) };
+};
+
+const mount = (stores: string, store?: LocalStore, over: Partial<typeof DEFAULTS> = {}, list = LIST) => {
+  const settings = { ...DEFAULTS, shopMaxStores: 3, ...over };
+  const Page = () =>
+    h(ShopPlanPage, {
+      shopping: list,
+      stores,
+      settings,
+      ui: useShopPlanUi(store),
+      onStores: vi.fn(),
+      onBack: () => undefined,
+    });
+  void act(() => render(h(Page, {}), g.root));
+};
+const buttons = () => [...g.root.querySelectorAll<HTMLButtonElement>(".rz-sp-variante")];
+const heads = () => [...g.root.querySelectorAll(".rz-sp-laden .rz-sp-kopf")].map((e) => e.textContent);
+const click = (el: Element | undefined) =>
+  act(() => {
+    (el as HTMLElement).click();
+  });
+
+describe("the number of a plan that cannot buy everything", () => {
+  const TWO = [
+    "## Prices",
+    "",
+    "| Store | Item | Brand | Price | Amount | From | Until | Seen | Source |",
+    "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    "| Penny | Milch |  | 1 |  |  |  | 2026-11-20 | manual |",
+    "| Penny | Brot |  | 1 |  |  |  | 2026-11-20 | manual |",
+    "| Rewe | Brot |  | 0.5 |  |  |  | 2026-11-20 | manual |",
+    "| Rewe | Mehl |  | 0.7 |  |  |  | 2026-11-20 | manual |",
+  ].join("\n");
+  it("shows the number of the variant as the total, with the part for the item that is not in the plan named once, from the real price elsewhere", async () => {
+    setLanguage("en");
+    mount(`# Stores\n\n## Penny\n\n## Rewe\n\n${TWO}\n`, undefined, { shopMaxStores: 2 });
+    // the 2-store plan buys everything; the 1-store plan (Rewe) leaves the milk, which Penny sells for 1,00:
+    // the same number on both buttons (items 1,20 plus the milk at 1,00), and a tie goes to the plan with fewer stores (ADR 0016, choice 1)
+    expect(buttons().map((b) => b.getAttribute("aria-pressed"))).toEqual(["true", "false"]);
+    expect(g.root.querySelector("[data-stand-in]")).toBeNull();
+    const total = () => g.root.querySelector(".rz-sp-gesamt-summe")?.textContent;
+    expect(total()).toBe("Total €2.20");
+    await click(buttons()[0]);
+    // the big line is the number on the pressed button (the one that orders the variants and "saves" is made of), the plan's own total stays in the parts line
+    expect(total()).toBe("Total €2.20");
+    expect(buttons()[0].textContent).toContain("€2.20");
+    expect(g.root.querySelector(".rz-sp-gesamt")?.textContent).toContain("items €1.20");
+    // named once: on the pressed button, not again under the total
+    expect(g.root.querySelector("[data-stand-in]")).toBeNull();
+    expect(buttons()[0].textContent).toContain("of which not in this plan €1.00");
+    expect(g.root.textContent?.match(/of which not in this plan/g)).toHaveLength(1);
+    expect(g.root.textContent).not.toContain("Comparison total");
+    // the big number holds the milk: the line under it says so, it never says "without" for an item that is in the number
+    const gesamt = g.root.querySelector(".rz-sp-gesamt")?.textContent ?? "";
+    // with its amount, so the parts of the box add up to the big line (items 1,20 plus 1,00 is 2,20)
+    expect(gesamt).toContain("including 1 item this plan does not buy, €1.00");
+    expect(gesamt).not.toContain("without 1 item");
+  });
+  it("names an item without any price apart from the ones in the number (beside the buttons)", async () => {
+    setLanguage("en");
+    mount(`# Stores\n\n## Penny\n\n## Rewe\n\n${TWO}\n`, undefined, { shopMaxStores: 2 }, `${LIST}- [ ] Salz\n`);
+    await click(buttons()[0]);
+    const gesamt = g.root.querySelector(".rz-sp-gesamt")?.textContent ?? "";
+    expect(gesamt).toContain("including 1 item this plan does not buy, €");
+    expect(gesamt).toContain("without 1 item that has no price");
+  });
+  it("leaves the real price of another store out of the total in the mode Only these stores, where the plan has no counterpart (one total on the page)", async () => {
+    setLanguage("en");
+    mount(`# Stores\n\n## Penny\n\n## Rewe\n\n${TWO}\n`, undefined, { shopMaxStores: 2 });
+    await click(buttons()[0]);
+    const only = [...g.root.querySelectorAll<HTMLElement>("button")].find((b) =>
+      /Only these stores/.test(b.textContent ?? ""),
+    );
+    expect(only).toBeDefined();
+    await click(only);
+    // leave Rewe out: its Mehl is then a real price of a store the user took off, not a number to compare
+    const rewe = [...g.root.querySelectorAll<HTMLInputElement>(".rz-sp-wahl input")].find((i) =>
+      /Rewe/i.test(i.parentElement?.textContent ?? ""),
+    );
+    await click(rewe);
+    expect(g.root.querySelectorAll(".rz-sp-wahl input:checked")).toHaveLength(1);
+    expect(g.root.querySelector("[data-stand-in]")).toBeNull();
+    expect(g.root.querySelector(".rz-sp-gesamt-summe")?.textContent).toBe("Total €2.00");
+  });
+});
+
+describe("variants on the page", () => {
+  it("shows one button per number of stores, the cheapest pressed first, the saving against the variant before, no cost counted by default", () => {
+    setLanguage("en");
+    mount(NO_KM);
+    expect(buttons().map((b) => b.textContent)).toEqual([
+      "1 store: €3.00",
+      "2 stores: €2.50saves €0.50",
+      "3 stores: €2.20saves €0.30",
+    ]);
+    expect(buttons().map((b) => b.getAttribute("aria-pressed"))).toEqual(["false", "false", "true"]);
+    expect(g.root.querySelector("[role=group]")?.getAttribute("aria-label")).toBe("Plans by number of stores");
+    expect(heads()).toHaveLength(3);
+    expect(g.root.textContent).toContain("Total €2.20");
+  });
+  it("says how many items a variant covers more, with the noun and in the singular for one", () => {
+    const v = { stores: 2, total: 5, selected: false };
+    setLanguage("en");
+    expect(variantDetail({ ...v, covers: 1 })).toBe("covers 1 more item");
+    expect(variantDetail({ ...v, covers: 2, extraKm: 3 })).toBe("covers 2 more items, 3.0 km more");
+    expect(variantDetail({ ...v, estimated: 1, saving: 0.5 })).toBe("saves €0.50, of which estimated €1.00");
+    expect(variantDetail({ ...v, elsewhere: 2, estimated: 1 })).toBe(
+      "of which not in this plan €2.00, of which estimated €1.00",
+    );
+    setLanguage("de");
+    expect(variantDetail({ ...v, covers: 2 })).toBe("deckt 2 Artikel mehr ab");
+    setLanguage("en");
+  });
+  it("says it in German without dashes", () => {
+    setLanguage("de");
+    mount(NO_KM);
+    const flat = (b: Element) => (b.textContent ?? "").replace(/\u00a0/g, " ");
+    expect(flat(buttons()[1])).toBe("2 Läden: 2,50 €spart 0,50 €");
+    expect(flat(buttons()[0])).toBe("1 Laden: 3,00 €");
+    expect(g.root.textContent).not.toMatch(/[—–]/);
+  });
+  it("shows the plan of the tapped variant and remembers the number on the device", async () => {
+    setLanguage("en");
+    const store = fake();
+    mount(NO_KM, store);
+    await click(buttons()[0]);
+    expect(buttons().map((b) => b.getAttribute("aria-pressed"))).toEqual(["true", "false", "false"]);
+    expect(heads()).toEqual(["Buy at Penny"]);
+    expect(g.root.textContent).toContain("Total €3.00");
+    expect(store.saved).toEqual(["1"]);
+    await click(buttons()[1]);
+    expect(heads()).toHaveLength(2);
+    expect(store.saved).toEqual(["1", "2"]);
+  });
+  it("uses the remembered number next time when that variant exists, else the cheapest", () => {
+    setLanguage("en");
+    mount(NO_KM, fake("2"));
+    expect(buttons().map((b) => b.getAttribute("aria-pressed"))).toEqual(["false", "true", "false"]);
+    expect(heads()).toHaveLength(2);
+    void act(() => render(null, g.root));
+    mount(NO_KM, fake("garbage"));
+    expect(buttons().map((b) => b.getAttribute("aria-pressed"))).toEqual(["false", "false", "true"]);
+  });
+  it("offers no more stores than the setting allows", () => {
+    setLanguage("en");
+    mount(NO_KM, undefined, { shopMaxStores: 2 });
+    expect(buttons()).toHaveLength(2);
+  });
+  it("counts a cost per store the user set: no variant that does not pay is offered, so no buttons", () => {
+    setLanguage("en");
+    mount(NO_KM, undefined, { shopStoreCost: 5 });
+    expect(buttons()).toHaveLength(0);
+    expect(heads()).toHaveLength(1);
+  });
+  it("leaves the km out without a place, the old distances are not a route", () => {
+    setLanguage("en");
+    mount(KM);
+    expect(buttons().every((b) => !/km/.test(b.textContent ?? ""))).toBe(true);
+  });
+  it("with a place and stops: the km of the route more than the variant before it, as a number with one decimal; none for a plan with a store off the route", () => {
+    setLanguage("en");
+    mount(ROUTE(row("Penny", 2, "100002") + row("Kaufland", 6, "DE1234")));
+    const rest = buttons().map((b) => b.querySelector(".rz-sp-variante-rest")?.textContent ?? "");
+    expect(rest[0]).toBe("");
+    // Penny at 2 km: round trip 4 km; with Kaufland at 6 km: 12 km, so 8 km straight = 10.4 km road.
+    expect(rest[1]).toBe("saves €0.50, 10.4 km more");
+    // The third store has no stop here: it is not on the route, its km are not known.
+    expect(rest[2]).toBe("saves €0.30");
+  });
+  it("is no button group in the mode with chosen stores", async () => {
+    setLanguage("en");
+    mount(NO_KM);
+    await click(
+      [...g.root.querySelectorAll<HTMLElement>("[role=radio]")].find((b) => /Only these/.test(b.textContent ?? "")),
+    );
+    expect(buttons()).toHaveLength(0);
+  });
+});
