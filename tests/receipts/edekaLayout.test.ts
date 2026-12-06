@@ -90,4 +90,25 @@ describe("EDEKA layout", () => {
     const rewe = readReceiptText(REWE_BON);
     expect(rewe.ok && rewe.receipt.parser).toBe("rewe-penny@1");
   });
+
+  describe("the payment lines", () => {
+    const withAfter = (...after: string[]): Receipt =>
+      read(EDEKA_BON.replace(/Kartenzahlung.*\n/, "").replace("Datum:", `${after.join("\n")}\nDatum:`));
+
+    it("reads EC-Cash and Kreditkarte as a card, with and without Geg.", () => {
+      expect(withAfter("Geg. EC-Cash EUR 10,88").payment).toEqual(["card"]);
+      expect(withAfter("Kreditkarte EUR 10,88").payment).toEqual(["card"]);
+    });
+
+    it("takes a balance line or a coupon line after SUMME for no payment", () => {
+      expect(withAfter("Kartenzahlung EUR 10,88", "Ihr Bonus-Guthaben EUR 1,50").payment).toEqual(["card"]);
+      expect(withAfter("Kartenzahlung EUR 10,88", "Gutschein für Ihren nächsten Einkauf 2,00").payment).toEqual([
+        "card",
+      ]);
+    });
+
+    it("takes a change line for no payment, even when it names cash", () => {
+      expect(withAfter("Bar EUR 20,00", "Rückgeld BAR EUR 9,12").payment).toEqual(["cash"]);
+    });
+  });
 });

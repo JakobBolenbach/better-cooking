@@ -1,8 +1,8 @@
-// What the REWE, Penny and Kaufland bons share (ADR 0014 "Digital receipts by chain"): item lines `NAME   3,16 B`, a quantity or weight line under
+// What the REWE, Penny and EDEKA bons share (ADR 0014 "Digital receipts by chain"; the Kaufland branch builds on the same module): item lines `NAME   3,16 B`, a quantity or weight line under
 // the item (`4 Stk x 0,79`, `0,792 kg x 2,49 EUR/kg`), a discount line below the item it belongs to, a total line, the payments after it, a tax
 // table, and the date and time near the end. A layout file only says how its chain differs (the header, the total's label, whether the tax class
 // letter may be missing). Only these facts are read; the loyalty and payment card numbers, the TSE data, the cashier and the store's address are
-// never taken (they stay in the file). Pure, tested through tests/receipts/reweLayout.test.ts and tests/receipts/kauflandLayout.test.ts.
+// never taken (they stay in the file). Pure, tested in tests/receipts/billLayout.test.ts and through the layouts' tests (reweLayout, edekaLayout).
 import { parseCents, parseQty } from "./amounts";
 import type { Payment, ReadResult, Receipt, ReceiptLine, VatRow } from "./types";
 
@@ -16,8 +16,6 @@ const VAT_ROW = new RegExp(
 const DATE = /\b(\d{2})\.(\d{2})\.(\d{4}|\d{2})\b/;
 const TIME = /\b(\d{2}):(\d{2})(?::\d{2})?\b/;
 const DEPOSIT = /^(pfand|leergut)/i;
-/** A discount that the bon sums per tax class belongs to no item. */
-const SUMMED = /mitarbeiter|\d\s*%/i;
 
 /** How one chain's bon differs from the common shape. */
 export interface BillOptions {
@@ -32,29 +30,37 @@ export interface BillOptions {
   paid?: RegExp;
   /** The date needs no `Datum` label: the first line with a date and a time that is no coupon or bonus line (an EDEKA eBon may print it bare). */
   looseDate?: boolean;
+  /**
+   * A negative line whose name matches is a discount that the bon sums per tax class: it belongs to no item and stays a row of its own. Without
+   * it every negative line below an item is that item's discount. Per chain, because only the chain's bon says which discounts are summed.
+   */
+  summed?: RegExp;
 }
+
+/** REWE and Penny sum the staff discount and any percent discount per tax class (ADR 0014, the two REWE samples). */
+export const SUMMED_REWE = /mitarbeiter|\d\s*%/i;
 
 /** `ITEM` of a bon whose every item line ends in a tax class letter. */
 export const ITEM_WITH_CLASS = new RegExp(`^(.*\\S)\\s+(${AMOUNT})\\s+([A-D*])$`);
-/** `ITEM` of a bon that may print the amount without a tax class letter. */
-export const ITEM_CLASS_OPTIONAL = new RegExp(`^(.*\\S)\\s+(${AMOUNT})(?:\\s+([A-D*]))?$`);
-/** A total line `SUMME EUR 13,05`. */
+/** A total line `SUMME EUR 13,05`, the REWE and Penny shape. */
 export const TOTAL_EUR = new RegExp(`^SUMME\\s+EUR\\s+(${AMOUNT})$`, "i");
 /** A total line `SUMME 13,05`, with `EUR`, with `€` or with no currency. */
 export const TOTAL_ANY = new RegExp(`^SUMME\\s+(?:EUR|€)?\\s*(${AMOUNT})$`, "i");
-/** A total line `SUMME 13,05`, with or without `EUR`. */
-export const TOTAL_PLAIN = new RegExp(`^SUMME(?:\\s+EUR)?\\s+(${AMOUNT})$`, "i");
 
 const CURRENCY = "(?:EUR|€)";
 
-/** A payment line `<prefix> <label> EUR 10,88`; the label must name a way to pay, so a change line (Rückgeld) never counts. */
+/**
+ * A payment line `<prefix><label> EUR 10,88`. The label is one of the given ways to pay and stands right after the prefix, so neither a change
+ * line (`Rückgeld BAR 2,72`) nor a balance or a coupon line (`Ihr Bonus-Guthaben EUR 1,50`) counts.
+ */
 export const paidLine = (prefix: string, labels: string): RegExp =>
-  new RegExp(`^${prefix}(.*?\\b(?:${labels})\\b.*?)\\s+${CURRENCY}?\\s*(${AMOUNT})$`, "i");
+  new RegExp(`^${prefix}(${labels})\\s+${CURRENCY}?\\s*(${AMOUNT})$`, "i");
 
 function paymentOf(label: string): Payment {
   if (/\bbar(?:zahlung)?\b/i.test(label)) return "cash";
   if (/guthaben|gutschein/i.test(label)) return "credit";
-  if (/visa|master|maestro|girocard|ec[ -]?karte|karte|debit|amex|apple|google/i.test(label)) return "card";
+  if (/visa|master|maestro|girocard|ec[ -]?(?:karte|cash)|karte|kredit|debit|amex|apple|google/i.test(label))
+    return "card";
   return "other";
 }
 
@@ -89,9 +95,10 @@ function dateTime(lines: string[], loose: boolean): { date?: string; time?: stri
 }
 
 /** The lines between the start and the total, as rows. A line that is none of the known kinds is skipped (an address, a heading). */
-function rowsOf(lines: string[], item: RegExp): ReceiptLine[] {
+function rowsOf(lines: string[], item: RegExp, summed?: RegExp): ReceiptLine[] {
   const rows: ReceiptLine[] = [];
   let last: ReceiptLine | undefined;
+  let discountable = false;
   for (const line of lines) {
     const t = line.trim();
     const weight = WEIGHT.exec(t);
@@ -108,13 +115,15 @@ function rowsOf(lines: string[], item: RegExp): ReceiptLine[] {
       last.unitCents = parseCents(qty[2]);
       continue;
     }
+    // A quantity or weight line with no row above it is read as nothing, never as an item.
+    if (weight || qty) continue;
     const m = item.exec(t);
     if (!m) continue;
     const cents = parseCents(m[2]);
     if (cents === undefined) continue;
     const name = m[1].trim();
     const deposit = DEPOSIT.test(name);
-    if (cents < 0 && last && !deposit && !SUMMED.test(name)) {
+    if (cents < 0 && last && discountable && !deposit && !summed?.test(name)) {
       // A discount directly below an item belongs to it: the line total is the printed amount less the discount.
       last.discountCents = (last.discountCents ?? 0) + cents;
       last.totalCents = (last.totalCents ?? 0) + cents;
@@ -125,7 +134,9 @@ function rowsOf(lines: string[], item: RegExp): ReceiptLine[] {
     if (deposit) row.depositCents = cents;
     else row.totalCents = cents;
     rows.push(row);
-    last = cents < 0 || deposit ? undefined : row;
+    // A deposit takes the quantity line under it (`6 x 0,25`) but no discount.
+    last = row;
+    discountable = cents >= 0 && !deposit;
   }
   return rows;
 }
@@ -151,7 +162,7 @@ export function readBill(lines: string[], o: BillOptions): ReadResult {
   const at = lines.findIndex((l) => o.total.test(l.trim()));
   if (at < 0) return { ok: false, reason: "total" };
   const total = parseCents(o.total.exec(lines[at].trim())![1]);
-  const rows = rowsOf(lines.slice(0, at), o.item);
+  const rows = rowsOf(lines.slice(0, at), o.item, o.summed);
   const after = lines.slice(at + 1);
   const { date, time } = dateTime(after, !!o.looseDate);
   if (total === undefined || !rows.length || !date) return { ok: false, reason: rows.length ? "layout" : "lines" };

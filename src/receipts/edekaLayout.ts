@@ -9,8 +9,9 @@ import type { ReadResult } from "./types";
 
 export const EDEKA_PARSER = "edeka@1";
 
+/** The ways to pay a payment line may start with (after an optional `Geg.`); anything else after SUMME is no payment. */
 const PAY =
-  "bar|barzahlung|karte|kartenzahlung|girocard|ec-karte|visa|mastercard|maestro|debit|amex|gutschein|guthaben";
+  "bar|barzahlung|karte|kartenzahlung|kreditkarte|girocard|ec[ -]?karte|ec[ -]?cash|visa|mastercard|maestro|debit|amex|gutschein|guthaben";
 
 /** EDEKA's own market names (EDEKA, E center, E neukauf, E aktiv markt); Marktkauf and Netto are other chains. */
 const chainOfHeader = (head: string): string | undefined =>

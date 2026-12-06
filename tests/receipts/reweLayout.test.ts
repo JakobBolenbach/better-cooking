@@ -92,4 +92,32 @@ describe("REWE and Penny layout", () => {
     expect(readRewePenny(linesFromText(noTotal))).toEqual({ ok: false, reason: "total" });
     expect(readRewePenny([])).toEqual({ ok: false, reason: "empty" });
   });
+
+  describe("the shared reading keeps what REWE and Penny bons print (the layouts that share billLayout.ts)", () => {
+    it("reads Geg. Barzahlung as cash", () => {
+      expect(read(REWE_BON.replace("Geg. VISA        EUR", "Geg. Barzahlung  EUR")).payment).toEqual(["cash"]);
+    });
+
+    it("reads a two digit year next to Datum", () => {
+      expect(read(REWE_BON.replace("04.12.2026", "04.12.26")).date).toBe("2026-12-04");
+    });
+
+    it("takes the time of the date line when Uhrzeit is missing", () => {
+      const r = read(REWE_BON.replace("Datum:   04.12.2026", "Datum:   04.12.2026 18:07").replace(/Uhrzeit:.*\n/, ""));
+      expect([r.date, r.time]).toEqual(["2026-12-04", "18:07"]);
+    });
+
+    it("reads the gross amount of a tax row whatever the column order, with its sign", () => {
+      const r = read(
+        REWE_BON.replace("B =  7,0%       8,74     0,61     9,35", "B =  7,0%       9,35     8,74     0,61"),
+      );
+      expect(r.vatTable[0]).toEqual({ vat: "B", grossCents: 935 });
+    });
+
+    it("keeps a staff or percent discount as a row of its own, not an item's discount", () => {
+      const bread = read(REWE_BON).lines.at(-2);
+      expect(bread).toMatchObject({ name: "BROT DUNKEL", totalCents: 249 });
+      expect(read(REWE_BON).lines.at(-1)).toMatchObject({ name: "Mitarbeiterrabatt 5%", totalCents: -45 });
+    });
+  });
 });
