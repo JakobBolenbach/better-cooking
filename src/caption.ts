@@ -9,7 +9,7 @@
 
 import { YIELD_WORDS, splitQuantity } from "./quantities";
 import { startsWithTime, withoutTimes } from "./cooking";
-import { STATE_WORDS, normalize } from "./ingredientWords";
+import { INGREDIENT_NOTE_WORDS, STATE_WORDS, normalize } from "./ingredientWords";
 import { looksEnglish, splitSentences } from "./sentences";
 import { isAction } from "./stepTitle";
 import {
@@ -55,11 +55,10 @@ const INLINE_HEADING = new RegExp(
 const TIME_LABEL = /\p{L}+(?: \p{L}+)?:/gu;
 const YIELD_HEAD = new RegExp(`^(?:${YIELD_WORDS})\\b`, "iu");
 const TEMPERATURE = /^\d+(?:[.,]\d+)?\s*(?:[°º]|grad(?!\p{L})|degrees?(?!\p{L}))/iu;
-// Notes about an ingredient: an amount ("to taste", "nach Belieben") or a purpose ("zum Anbraten", "for the frosting"). One list
-// of the words, used at the start of a part ("to taste") and at the end of a short ingredient ("Brown sugar to taste").
-const NOTE_WORDS = String.raw`to taste|nach (?:geschmack|belieben)|as needed|bei bedarf|optional|zum (?:garnieren|servieren|bestreuen|braten|anbraten|backen|kochen|frittieren|verzieren|dekorieren|einfetten|bestäuben|beträufeln|würzen|panieren)|zur (?:dekoration|garnitur|deko|verzierung)|for (?:the )?(?:serving|garnish|garnishing|frosting|icing|topping|dusting|decoration|frying|greasing|brushing|glaze|sauce|dressing|dough)`;
-const TASTE = new RegExp(String.raw`^(?:${NOTE_WORDS})(?!\p{L})`, "iu");
-const TASTE_END = new RegExp(String.raw`\b(?:${NOTE_WORDS})\.?$`, "iu");
+// Notes about an ingredient (INGREDIENT_NOTE_WORDS in src/ingredientWords.ts): used at the start of a part ("to taste") and at the end of a
+// short ingredient ("Brown sugar to taste").
+const TASTE = new RegExp(String.raw`^(?:${INGREDIENT_NOTE_WORDS})(?!\p{L})`, "iu");
+const TASTE_END = new RegExp(String.raw`\b(?:${INGREDIENT_NOTE_WORDS})\.?$`, "iu");
 const STATES = new Set(STATE_WORDS.map(normalize));
 
 /** After a heading only times and their labels ("15 Min., Backen: 25 Min.", "1 Std. 20 Min.") or a number: no heading. */

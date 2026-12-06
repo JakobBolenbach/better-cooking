@@ -274,6 +274,13 @@ describe("second review of #88", () => {
       "1 tsp salt, to taste",
       "3 eggs, optional",
     ]);
+    // "zum Abschmecken" is a note of the shared INGREDIENT_NOTE_WORDS: it stays on the ingredient before it
+    expect(l("2 Zwiebeln, Salz, Pfeffer, zum Abschmecken, 3 Eier")).toEqual([
+      "2 Zwiebeln",
+      "Salz",
+      "Pfeffer, zum Abschmecken",
+      "3 Eier",
+    ]);
   });
 
   it("sends a text with instructions to the own AI, but not a short announcement", () => {
