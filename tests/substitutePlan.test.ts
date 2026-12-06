@@ -5,6 +5,7 @@ import type { RegularRow } from "../src/priceCatalog";
 import { formatCatalog } from "../src/priceCatalogWrite";
 import { planInput, runPlan } from "../src/shopPlanItems";
 import { resolveSettings, usablePrices, type PriceRow } from "../src/shopPrices";
+import { estimatedIn } from "../src/shopVariants";
 import { planView } from "../src/shopPlanView";
 import type { ShopSettings } from "../src/shopPrices";
 
@@ -266,6 +267,24 @@ describe("the plan", () => {
     const i = input("- [ ] 500 g Magerquark\n", [regular("Magerquark", 1.19)]);
     const req = { today: TODAY, mode: "atMost" as const, settings: { perStoreCost: 0 } };
     expect(planView(runPlan(i, req), i, req)?.stores[0].lines[0].substitute).toBeUndefined();
+  });
+});
+
+describe("a light line (#363)", () => {
+  it("a full-fat product prices it and the plan marks the line as an estimate", () => {
+    expect(lines(input("- [ ] 200 g Light Feta\n", [regular("Feta", 1.99, "200 g")]))).toEqual([
+      ["Aldi Nord", "Feta", 1.99, true],
+    ]);
+  });
+  it("a light product wins over the cheaper full-fat one, unmarked", () => {
+    const rows = [regular("Feta", 1.49, "200 g"), regular("Feta light", 1.99, "200 g")];
+    expect(lines(input("- [ ] 200 g Light Feta\n", rows))).toEqual([["Aldi Nord", "Feta light", 1.99, undefined]]);
+  });
+  it("the estimate is counted in the total apart as geschätzt", () => {
+    const i = input("- [ ] 200 g Light Feta\n", [regular("Feta", 1.99, "200 g")]);
+    const req = { today: TODAY, mode: "atMost" as const, settings: { perStoreCost: 0 } };
+    const best = runPlan(i, req).best;
+    expect(best && estimatedIn(best)).toBe(1.99);
   });
 });
 

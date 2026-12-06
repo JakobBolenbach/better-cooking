@@ -9,7 +9,8 @@
 // (nothing is written, the old prices stay), one among readable answers is skipped (`partial`), and the run is `changed` once more answers were unreadable than readable. Pure apart from the injected `get`. Tests: tests/chains/reweSearch.test.ts, reweFlow.test.ts.
 
 import { failedOutcome, implausibleShare } from "../fetchStatus";
-import { matchProducts, TOP_PER_STORE } from "../productMatch";
+import { TOP_PER_STORE } from "../productMatch";
+import { matchProductsLight } from "../productSubstitute";
 import {
   asRecord,
   MAX_SIZE_TEXT,
@@ -150,7 +151,7 @@ async function searchItem(
   }
   run.parsed++;
   const byId = new Map(hits.map((h) => [h.product.id, h]));
-  const fits = matchProducts(
+  const fits = matchProductsLight(
     item.name,
     hits.map((h) => h.product),
     TOP_PER_STORE,

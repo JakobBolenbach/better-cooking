@@ -9,12 +9,18 @@
 //   like an alias (a bare "Fond" is no entry: its kind is not known). A variant word (light, lactose-free, a red onion for an onion) is a product the
 //   matcher already meets with a lower score; a title with it is a substitute for a name that did not ask for it, and is dropped as
 //   soon as a product without it exists.
+// - A "light" name ("Light Feta") with no light product is priced by the full-fat product, marked like a substitute (`withoutLight`). "light" and
+//   "leicht" are one token on both sides (src/lightWord.ts); the fetch filters its answers with the same readings (`matchProductsLight`).
 // - No request of its own: substitutes are matched in what the catalogs hold. Pure, tested in tests/productSubstitute.test.ts.
 
 import { replaceWith, tableEntries } from "./productAlias";
+import { LIGHT_KEY } from "./lightWord";
 import { canon } from "./productGuards";
 import {
   matchPrepared,
+  prepareCatalog,
+  prepareItem,
+  reword,
   type CatalogEntry,
   type MatchNeed,
   type MatchProduct,
@@ -45,19 +51,73 @@ export function substituteItems(wanted: PreparedItem): PreparedItem[] {
   );
 }
 
-const LIGHT = /^(light|(?:laktose|lactose)frei\p{L}*)$/u;
+const LACTOSE_FREE = /^(?:laktose|lactose)frei\p{L}*$/u;
 const RED = /^rot(?:e|er|es|en|em)?$/;
 
 /**
  * Does the product carry a variant word the item did not ask for: "light", "laktosefrei" for any name, "rot" for an onion that names no
  * kind? Such a product is a substitute for the plain name: the matcher meets it (a bonus word costs a little), but it is another product.
+ * "light" is the token of "light" and "leicht" where it means reduced fat (src/lightWord.ts).
  */
 export function isVariant(wanted: PreparedItem, p: PreparedProduct): boolean {
   return p.words.some((w) => {
-    if (LIGHT.test(w.raw)) return !wanted.words.includes(w.key) && !wanted.words.includes(canon(w.raw));
+    if (w.key === LIGHT_KEY) return !wanted.words.includes(LIGHT_KEY);
+    if (LACTOSE_FREE.test(w.raw)) return !wanted.words.includes(w.key) && !wanted.words.includes(canon(w.raw));
     return RED.test(w.raw) && wanted.words.includes("zwiebel") && !wanted.words.includes("rot");
   });
 }
+
+/**
+ * The item without its light word, or undefined when it names none or nothing else ("Light Feta" gives "Feta"; a lone "light" gives
+ * nothing, it would match anything). "light" is a bonus word that way (issue #363): a full-fat product may price the line, as an estimate.
+ * The alias readings of the shorter name are made again ("Light Parmesan" keeps "Parmigiano Reggiano").
+ */
+export function withoutLight(wanted: PreparedItem): PreparedItem | undefined {
+  const words = wanted.words.filter((w) => w !== LIGHT_KEY);
+  return words.length === wanted.words.length || !words.length ? undefined : reword(wanted, words);
+}
+
+/** The readings of a name in the order a search tries them: as asked (a light product), then without the light word (a full-fat estimate). */
+export type LightPhase = "asked" | "plain";
+
+/** The readings of one phase; the phase "plain" is empty for a name without a light word. */
+export const lightReadings = (wanted: PreparedItem, phase: LightPhase): PreparedItem[] => {
+  if (phase === "asked") return [wanted];
+  const plain = withoutLight(wanted);
+  return plain ? [plain] : [];
+};
+
+/** Does the name carry a light word that can be dropped (has a "plain" phase)? */
+export const hasLightPhase = (name: string): boolean => withoutLight(prepareItem(name)) !== undefined;
+
+/**
+ * The matches of a name in a prepared catalog: the first reading that finds a product wins (a light product before the full-fat one), or
+ * only the readings of `phase`. One order for the plan, the fetch filter and the Aldi sitemap search.
+ */
+export function matchLight<T extends MatchProduct>(
+  name: string,
+  ready: readonly CatalogEntry<T>[],
+  limit: number,
+  need?: MatchNeed<T>,
+  phase?: LightPhase,
+): ProductMatch<T>[] {
+  const wanted = prepareItem(name, need?.unit);
+  for (const p of phase ? [phase] : (["asked", "plain"] as const))
+    for (const reading of lightReadings(wanted, p)) {
+      const found = matchPrepared(reading, ready, limit, need);
+      if (found.length) return found;
+    }
+  return [];
+}
+
+/** The same among products not prepared yet: the fetch filters its search answers with it (the answer is the same, no new request). */
+export const matchProductsLight = <T extends MatchProduct>(
+  name: string,
+  products: readonly T[],
+  limit: number,
+  need?: MatchNeed<T>,
+  phase?: LightPhase,
+): ProductMatch<T>[] => matchLight(name, prepareCatalog(products), limit, need, phase);
 
 /** What the names of an item found at one store: the matches, the item they were matched for and whether they are substitutes. */
 export interface Found<T extends MatchProduct> {
@@ -95,5 +155,10 @@ export function matchSubstituting<T extends MatchProduct>(
       const auto = matchPrepared(wanted, ready, limit, need);
       if (auto.some((m) => usable(m.product))) return { wanted, auto, substitute: true };
     }
+  for (const name of names) {
+    const wanted = withoutLight(name);
+    const auto = wanted && matchPrepared(wanted, ready, limit, need);
+    if (wanted && auto?.some((m) => usable(m.product))) return { wanted, auto, substitute: true };
+  }
   return unusable ?? variant ?? { wanted: names[0], auto: [], substitute: false };
 }

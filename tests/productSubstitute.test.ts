@@ -96,3 +96,89 @@ describe("variants", () => {
     expect(find("Paprika", ["Rote Paprika 500 g"]).substitute).toBe(false);
   });
 });
+
+describe("a light name (issue #363)", () => {
+  it("a full-fat product prices the line, marked as an estimate", () => {
+    expect(find("Light Feta", ["Feta 200 g"])).toEqual({ titles: ["Feta 200 g"], substitute: true });
+    expect(find("Feta light", ["Feta 200 g"]).substitute).toBe(true);
+    expect(find("Joghurt light", ["Joghurt mild 500 g"]).substitute).toBe(true);
+  });
+  it("a light product wins over the full-fat one and is a real match", () => {
+    const r = find("Light Feta", ["Feta 200 g", "Feta light 200 g"]);
+    expect(r).toEqual({ titles: ["Feta light 200 g"], substitute: false });
+  });
+  it("a light product of an alternative name wins over the full-fat product of the main name", () => {
+    expect(find("Light Feta", ["Feta 200 g", "Hirtenkäse light 200 g"], ["Light Hirtenkäse"]).substitute).toBe(false);
+  });
+  it("a different product with the other words missing is no match", () => {
+    expect(find("Light Feta", ["Joghurt 500 g"]).titles).toEqual([]);
+    expect(find("Light Cola", ["Feta 200 g"]).titles).toEqual([]);
+  });
+  it("a lone light word keeps the line unmatched", () => {
+    expect(find("light", ["Feta 200 g"]).titles).toEqual([]);
+  });
+  it("a line that does not say light is not touched", () => {
+    expect(find("Feta", ["Feta 200 g"]).substitute).toBe(false);
+  });
+  it("a product with another variant word stays a substitute of the plain name only", () => {
+    expect(find("Light Feta", ["Feta laktosefrei 200 g"])).toEqual({
+      titles: ["Feta laktosefrei 200 g"],
+      substitute: true,
+    });
+  });
+});
+
+describe("light and leicht are one marker (issue #363)", () => {
+  it("leichter Frischkäse is priced by the full-fat product, marked", () => {
+    expect(find("leichter Frischkäse", ["Frischkäse 200 g"])).toEqual({
+      titles: ["Frischkäse 200 g"],
+      substitute: true,
+    });
+  });
+  it("leichter Frischkäse finds a light product, whichever way it is written, before the full-fat one", () => {
+    for (const light of ["Frischkäse light 200 g", "Frischkäse leicht 200 g", "Leichter Frischkäse 200 g"])
+      expect(find("leichter Frischkäse", ["Frischkäse 200 g", light])).toEqual({ titles: [light], substitute: false });
+  });
+  it("Light X meets a product X leicht, and a cheaper full-fat product does not win", () => {
+    expect(find("Light Frischkäse", ["Frischkäse 100 g", "Frischkäse leicht 200 g"])).toEqual({
+      titles: ["Frischkäse leicht 200 g"],
+      substitute: false,
+    });
+  });
+  it("a product that says light prices a name that says leicht, as a real match", () => {
+    expect(find("Frischkäse leicht", ["Frischkäse 200 g", "Frischkäse light 200 g"]).substitute).toBe(false);
+  });
+  it("a product that says leicht is a substitute for the plain name, but not when it means easily soluble", () => {
+    expect(find("Frischkäse", ["Frischkäse leicht 200 g"]).substitute).toBe(true);
+    expect(find("Backkakao", ["Kakaopulver leicht löslich 400 g"]).substitute).toBe(false);
+  });
+  it("Light X meets Leichter X as a real match, and a cheaper full-fat product does not win", () => {
+    expect(find("Light Frischkäse", ["Frischkäse 100 g", "Leichter Frischkäse 200 g"])).toEqual({
+      titles: ["Leichter Frischkäse 200 g"],
+      substitute: false,
+    });
+    expect(find("Frischkäse leicht", ["Frischkäse 100 g", "Light Frischkäse 200 g"]).substitute).toBe(false);
+  });
+  it("leicht is no fat marker for mineral water, salted or smoked products", () => {
+    expect(find("Mineralwasser", ["Mineralwasser leicht 1 l", "Mineralwasser medium 1 l"]).titles).toHaveLength(2);
+    expect(find("Mineralwasser", ["Mineralwasser leicht 1 l"]).substitute).toBe(false);
+    expect(find("Butter", ["Butter leicht gesalzen 250 g"]).substitute).toBe(false);
+    expect(find("Lachs", ["Lachs leicht geräuchert 100 g"]).substitute).toBe(false);
+  });
+  it("a line that says leicht before gesalzen or geräuchert meets the same product title as a real match", () => {
+    expect(find("Butter leicht gesalzen", ["Butter leicht gesalzen 250 g"])).toEqual({
+      titles: ["Butter leicht gesalzen 250 g"],
+      substitute: false,
+    });
+    expect(find("Lachs, leicht geräuchert", ["Lachs leicht geräuchert 100 g"])).toEqual({
+      titles: ["Lachs leicht geräuchert 100 g"],
+      substitute: false,
+    });
+  });
+  it("a light line without a light product keeps the alias readings of its plain name", () => {
+    expect(find("Light Parmesan", ["Parmigiano Reggiano 200 g"])).toEqual({
+      titles: ["Parmigiano Reggiano 200 g"],
+      substitute: true,
+    });
+  });
+});

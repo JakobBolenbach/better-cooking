@@ -193,6 +193,43 @@ describe("fetchAldiSuedRegular", () => {
     expect(out.products).toMatchObject([{ price: 2.29 }]);
   });
 
+  describe("a light line (issue #363)", () => {
+    const FETA: PageSpec = {
+      slug: "probe-feta-200-g",
+      id: "000000000000100031",
+      name: "Probe-Feta 200 g",
+      ld: "1.99",
+      shown: "1,99 €",
+    };
+    const LIGHT: PageSpec = {
+      slug: "probe-feta-light-200-g",
+      id: "000000000000100032",
+      name: "Probe-Feta light 200 g",
+      ld: "2.39",
+      shown: "2,39 €",
+    };
+
+    it("a stored full-fat page does not end the item: the search finds the light product", async () => {
+      const { get: g } = get({
+        [SITEMAP_PATH]: sitemap([pathOf(FETA), pathOf(LIGHT)]),
+        [pathOf(FETA)]: page(FETA),
+        [pathOf(LIGHT)]: page(LIGHT),
+      });
+      const out = await fetchAldiSuedRegular([item("Light Feta", { pages: [pathOf(FETA)] })], g, TODAY);
+      expect(out.products.map((p) => p.title)).toEqual(["Probe-Feta light 200 g"]);
+      expect(out.misses).toEqual([]);
+      expect(out.gone).toBeUndefined();
+    });
+
+    it("without a light product the stored full-fat page prices the line, read once", async () => {
+      const { get: g, calls } = get({ [SITEMAP_PATH]: sitemap([pathOf(FETA)]), [pathOf(FETA)]: page(FETA) });
+      const out = await fetchAldiSuedRegular([item("Light Feta", { pages: [pathOf(FETA)] })], g, TODAY);
+      expect(out.products.map((p) => p.title)).toEqual(["Probe-Feta 200 g"]);
+      expect(calls.filter((c) => c.url.endsWith(pathOf(FETA)))).toHaveLength(1);
+      expect(out.gone).toBeUndefined();
+    });
+  });
+
   it("falls back to the search when a stored page is gone, and names it in `gone`", async () => {
     const old = "/produkt/probe-butter-alt-000000000000099999";
     const { get: g, calls } = get({ [SITEMAP_PATH]: SITE, [pathOf(BUTTER)]: page(BUTTER) });
