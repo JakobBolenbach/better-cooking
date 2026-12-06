@@ -210,11 +210,16 @@ export function buildPlan(ctx: Context, subset: number[], allowEmpty: boolean): 
   const storeCost = cents(Math.max(0, visited.length - 1) * s.perStoreCost);
   const total = cents(smooth(priceSum + travelCost + storeCost));
   const ranking = cents(smooth(total + missing.reduce((t, m) => t + (standIn(ctx, m) ?? 0), 0)));
+  // What the offers without a comparison price add to the number (their own lines, or their stand-ins): the choice of the stores is made without it (ADR 0016, choice 4).
+  const offerPart =
+    planStores.reduce((t, p) => t + p.items.filter((l) => l.noComparison).reduce((u, l) => u + l.price, 0), 0) +
+    missing.filter((m) => m.noComparison).reduce((t, m) => t + (standIn(ctx, m) ?? 0), 0);
+  const choice = cents(smooth(ranking - offerPart));
   const route = tour?.order.length
     ? { route: { order: tour.order.map((i) => stores[i].id), legs: tour.legs, km: tour.km } }
     : {};
   return {
-    plan: { stores: planStores, ...route, priceSum, travelCost, storeCost, total, ranking, missing },
+    plan: { stores: planStores, ...route, priceSum, travelCost, storeCost, total, ranking, choice, missing },
     subset,
     at,
   };

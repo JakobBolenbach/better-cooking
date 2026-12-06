@@ -155,6 +155,8 @@ export interface ShopPlan {
   total: number;
   /** total + a stand-in for every missing item (its cheapest real price in any store, else its estimate, else nothing; ADR 0016): the number that orders the variants and that their buttons show. `ranking - total` is the part that is not bought in this plan. */
   ranking: number;
+  /** `ranking` without what the offers without a comparison price add (their lines and stand-ins; ADR 0016, choice 4): the number the stores are chosen by. Equal to `ranking` when there is none. */
+  choice: number;
   /** Items that no store of the plan sells. */
   missing: MissingItem[];
 }

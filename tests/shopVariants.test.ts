@@ -37,6 +37,7 @@ const plan = (total: number, over: Partial<ShopPlan> = {}): ShopPlan => ({
   storeCost: 0,
   total,
   ranking: total,
+  choice: over.ranking ?? total,
   missing: [],
   ...over,
 });

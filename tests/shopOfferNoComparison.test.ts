@@ -94,3 +94,23 @@ describe("an offer with a comparison price still counts as bought", () => {
     expect(r.best?.stores.map((s) => s.id)).toEqual(["b"]);
   });
 });
+
+describe("round 2 of review: the offer does not decide the store count", () => {
+  it("two offers at different prices: the store with the cheaper regular price still wins its store count", () => {
+    // x: a 1.00, b 0.80. y: only offers, b 1.00 and c 0.50 (no regular price). Without y, b wins (0.80 against 1.00).
+    const rows = [price("x", "a", 1), price("x", "b", 0.8), offer("y", "b", 1), offer("y", "c", 0.5)];
+    const r = planShopping([item("x"), item("y")], [store("a"), store("b"), store("c")], rows, req({ storeCount: 1 }));
+    expect(r.byStoreCount[0]?.stores.map((s) => s.id)).toEqual(["b"]);
+    expect(r.best?.stores.map((s) => s.id)).toEqual(["b"]);
+    // The number shown still counts y at b's own offer price.
+    expect(r.best?.ranking).toBe(1.8);
+    expect(r.best?.choice).toBe(0.8);
+  });
+
+  it("an item without any price does not switch the exception off: the offer is still bought", () => {
+    const r = planShopping([item("y"), item("z")], stores, [offer("y", "b", 0.5)], req());
+    expect(r.best).not.toBeNull();
+    expect(r.best?.stores.flatMap((s) => s.items).map((l) => l.key)).toEqual(["y"]);
+    expect(r.best?.missing.map((m) => m.key)).toEqual(["z"]);
+  });
+});

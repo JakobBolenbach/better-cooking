@@ -131,7 +131,7 @@ function cheapestSubstitute(all: ShopStore[], perItem: Map<string, NeedPrice>[])
 /**
  * Per item: is it an offer without a comparison price (ADR 0016, choice 4, A9)? Its usable prices are offers only, no store has a regular price for it (a "statt" price
  * counts as one) and the request has no estimate. Such an item takes no part in choosing the stores. When that holds for every item nothing is left to choose by, so
- * all of them take part as before.
+ * all of them take part as before (also when the rest of the list has no price at all).
  */
 function offersWithoutComparison(
   items: ShopItem[],
@@ -155,7 +155,8 @@ function offersWithoutComparison(
       ).size === 0
     );
   });
-  return flags.every(Boolean) ? flags.map(() => false) : flags;
+  // Nothing left to choose by: no item that takes part has a store price at all (everything is such an offer, or the rest has no price), so all take part as before.
+  return items.some((_, ii) => !flags[ii] && perItem[ii].size > 0) ? flags : flags.map(() => false);
 }
 
 /** Plans for the request: see the header of this file. Stores with the same id as an earlier one are ignored. */

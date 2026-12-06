@@ -38,9 +38,9 @@ export interface PlanVariant {
  */
 export const unbought = (p: ShopPlan): number => p.missing.filter((m) => !m.noComparison).length;
 
-/** Fewer items left out first (a substitute covers an item), then a lower ranking (total plus the missing items' prices); on a tie the other plan stays. */
+/** Fewer items left out first (a substitute covers an item), then a lower choice number (the ranking without the offers that have no comparison price, ADR 0016, choice 4); on a tie the other plan stays. */
 export const planBetter = (a: ShopPlan, b: ShopPlan | null): boolean =>
-  !b || unbought(a) < unbought(b) || (unbought(a) === unbought(b) && a.ranking < b.ranking - EPS);
+  !b || unbought(a) < unbought(b) || (unbought(a) === unbought(b) && a.choice < b.choice - EPS);
 
 /** The two parts of `ranking - total`, in cents: the missing items counted at a real price of another store, and those counted at an estimate. */
 export function standIns(p: ShopPlan): { elsewhere: number; estimated: number } {
