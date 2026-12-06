@@ -9,12 +9,14 @@
 // permanent list is a whole snapshot (`ChainOutcome.complete`): a drink that left it leaves the note. A page without the permanent
 // section, with fewer than 90 % plausible prices, or for another market (its
 // canonical address) is `changed`; highlight boxes without a readable validity leave only the highlights out (`partial`, a note; the permanent prices are written); the market finder's page instead of the market's (a closed market) ends in an error "search again". One page serves both parts: the chain keeps the last parsed page of the offers part in memory (same market, same day, never on disk), and the next regular part of that day takes it instead of asking again.
+// Fristo names a drink by brand and variety only; `regularOutcome` adds the kind from the brand table (brandKinds.ts) as an extra match word, so "Mineralwasser" is no miss for a known water brand.
 // Only the market page is requested, the postcode never leaves the device. Paths follow fristo.de's robots.txt (plain pages, no query).
 // Pure parsers; the fetch is the injected `get`. Tests: tests/chains/fristo.test.ts, fristoHostile.test.ts.
 
 import { failedOutcome, implausibleShare } from "../fetchStatus";
 import { packAmount } from "../packText";
 import { matchPrepared, prepareCatalog, TOP_PER_STORE } from "../productMatch";
+import { kindOf } from "./brandKinds";
 import { canonicalSlug, detailPath, HOST, MARKET_LIST_PATH, ORIGIN, parseMarketId } from "./fristoData";
 import { findFristoMarkets } from "./fristoMarkets";
 import { parseMarketPage, plainPage, type ParsedMarketPage } from "./fristoPage";
@@ -111,6 +113,7 @@ export function regularOutcome(page: ParsedMarketPage, url: string, wanted: Want
       title: p.title,
       brand: p.brand,
       amount: packAmount(p.sizeText, { price: p.price, unitPrice: p.unitPriceText, item: p.title }).amount,
+      extra: kindOf("fristo", p.brand, p.title),
     })),
   );
   const misses = wanted
