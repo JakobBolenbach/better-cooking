@@ -49,6 +49,10 @@ export interface LineView {
   estimatedAll?: number;
   /** Grams of one piece behind `estimatedAll`. */
   pieceGrams?: number;
+  /** Grams of one bunch behind a weight priced in bunches. */
+  bunchGrams?: number;
+  /** The bunches the weight on the list makes (`need` is the weight, never this count). */
+  bunches?: number;
   /** The weight on the list that `estimatedAll` pieces were made from ("150 g"): `need` is this weight, never the piece count. */
   needWeight?: string;
   /** The price is the one of a general item in the price book ("Mehl" for "Weizenmehl"). */
@@ -195,6 +199,8 @@ function partView(p: PlanPart, l: PlanLine, store: string, input: PlanInput): Pa
 /** The list's amount of a line whose title shows packs: never the piece count of an estimate from a weight (it names the weight instead). */
 function needOf(estimate: Partial<LineView>, packed: boolean, amount: string, pack?: string): { need?: string } {
   if (estimate.estimatedAll !== undefined) return estimate.needWeight ? { need: estimate.needWeight } : {};
+  // A weight priced in bunches always names its weight, also for a row per piece (no pack to show): the line says how many bunches to buy.
+  if (estimate.bunches !== undefined) return amount ? { need: amount } : {};
   return packed && amount && amount !== pack && !estimate.estimatedNeed ? { need: amount } : {};
 }
 
@@ -208,6 +214,8 @@ function estimateOf(l: PlanLine, amount: string): Partial<LineView> {
     };
   }
   if (l.estimated === undefined) return {};
+  // A weight priced in bunches: the weight on the list is exact, only the bunches are an estimate.
+  if (l.bunchGrams !== undefined && l.bunches !== undefined) return { bunches: l.bunches };
   if (l.estimatedPieces) return { estimatedPieces: l.estimatedPieces };
   const text = amountOf({ amount: l.estimated, unit: l.estimatedUnit ?? "g" }, true);
   return text === amount ? { estimatedNeed: text } : { estimated: text };
@@ -239,6 +247,7 @@ export function lineView(l: PlanLine, store: string, input: PlanInput): LineView
     ...(parts ? { parts } : {}),
     ...needOf(estimate, !!(packs || parts), amount, packs?.pack),
     ...estimate,
+    ...(l.bunchGrams !== undefined ? { bunchGrams: l.bunchGrams } : {}),
     ...(l.unchecked ? { unchecked: true } : {}),
     ...(l.label ? { label: l.label } : {}),
     ...(l.product ? { product: l.product, choice: choiceFor(l, l.product, store, input) } : {}),

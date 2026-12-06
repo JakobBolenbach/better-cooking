@@ -187,6 +187,10 @@ export interface NeedPrice {
   pieces?: number;
   /** Grams of one piece behind `pieces` (the estimate hint names it). */
   pieceGrams?: number;
+  /** Grams of one bunch behind a weight priced in bunches (the estimate hint names it). */
+  bunchGrams?: number;
+  /** The bunches the weight makes (bunchGrams is their weight); `packs` are the packs bought for them. */
+  bunches?: number;
   /** A mix of pack sizes or products that covers the need cheaper than one row ("1 x 500 g + 1 x 250 g"); `row` is the first part. */
   parts?: PricePart[];
 }
@@ -349,6 +353,7 @@ function usableOf(item: PriceWish, rows: PriceRow[], s: ShopSettings, today: str
           ...(priced.estimatedUnit ? { estimatedUnit: priced.estimatedUnit } : {}),
           ...(priced.pieces !== undefined ? { pieces: priced.pieces } : {}),
           ...(priced.pieceGrams !== undefined ? { pieceGrams: priced.pieceGrams } : {}),
+          ...(priced.bunchGrams !== undefined ? { bunchGrams: priced.bunchGrams, bunches: priced.bunches } : {}),
           ...(priced.unchecked ? { unchecked: true as const } : {}),
         });
       }
