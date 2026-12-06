@@ -88,11 +88,29 @@ export const withoutContainer = (text: string): string =>
   text.replace(CONTAINER_PHRASE, " ").replace(DANGLING, "").replace(/\s+/g, " ").trim();
 
 /**
+ * Words that make water a product (sparkling, still, mineral, spring ...), at the start of a word: "Quellwasser" and "Wasser, still"
+ * are bought, "destilliert" and "zum Quellen" are not. Shared by `mainText` and `isWaterProductNote`.
+ */
+export const WATER_PRODUCT =
+  /(?:^|[^\p{L}])(?:sprudel|still|mineral|sparkling|kohlens|medium|classic|prickel|soda|tonic|quell(?!en)|heil)/iu;
+
+/**
+ * Whether a line names a water product in the note that `ingredientName` drops (a bracket or the part behind the comma): "Wasser
+ * (mit Kohlensäure)", "Wasser, still". Only the first three words of a note count, so a long remark ("plus more if the dough is
+ * still dry") is no product.
+ */
+export function isWaterProductNote(line: string): boolean {
+  const notes = [...line.matchAll(/\(([^)]*)\)/g)].map((m) => m[1]);
+  const tail = /,(?!\d)(.*)$/.exec(line.replace(/\([^)]*\)/g, " "));
+  if (tail) notes.push(tail[1]);
+  return notes.some((n) => WATER_PRODUCT.test(n.trim().split(/\s+/).slice(0, 3).join(" ")));
+}
+
+/**
  * The main part of a name to cut at "oder". The temperature words stay for the check whether the line offers only water, so "Heißes
  * oder kaltes Wasser" and "Kochendes oder warmes Wasser" are water whatever the case of the first word; otherwise they are noise
  * as everywhere ("lauwarme Milch" is "Milch").
  */
-export const WATER_PRODUCT = /sprudel|still|mineral|sparkling|kohlens|medium|classic|prickel|soda|tonic|quell|heil/iu;
 function mainText(name: string): string {
   // Water with a preparation ("Wasser (gekocht)", "Wasser, gefiltert") is water; sparkling, still and mineral water are products.
   const { main, tail } = split(name);

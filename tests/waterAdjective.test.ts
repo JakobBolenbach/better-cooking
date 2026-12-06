@@ -127,6 +127,17 @@ describe("a line of water without its temperature word", () => {
       expect(itemsFromRecipe("A", [{ ingredients: [line] }])).toHaveLength(1);
     expect(itemsFromRecipe("A", [{ ingredients: ["200 ml Wasser, kalt"] }])).toEqual([]);
   });
+  it("a note that is no water product leaves a temperature line water (#324, round 9)", () => {
+    for (const line of [
+      "1 l frisches oder kaltes Wasser (zum Quellen)",
+      "1 cup fresh or cold water, plus more if the dough is still dry",
+      "1 cup fresh or cold water (more if the dough is still dry)",
+    ])
+      expect(itemsFromRecipe("A", [{ ingredients: [line] }])).toEqual([]);
+    expect(itemsFromRecipe("A", [{ ingredients: ["200 ml Wasser (zum Quellen)"] }])).toEqual([]);
+    expect(itemsFromRecipe("A", [{ ingredients: ["200 ml Wasser (still)"] }])).toHaveLength(1);
+    expect(itemsFromRecipe("A", [{ ingredients: ["200 ml Quellwasser"] }])).toHaveLength(1);
+  });
   it("a capitalised adjective beside a water is the water's", () => {
     expect(buyNames("Heißes oder Wasser")).toEqual([]);
     expect(buyNames("Rum oder Wasser")).toEqual(["Rum"]);
