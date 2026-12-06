@@ -48,7 +48,11 @@ export function lineFacts(l: LineView): string {
     l.need && l.estimatedAll && l.pieceGrams
       ? tr("shopPlanNeedPieces", { amount: l.need, n: l.estimatedAll, g: l.pieceGrams })
       : l.need && l.bunches && l.bunchGrams
-        ? tr("shopPlanNeedBunches", { amount: l.need, n: l.bunches, g: l.bunchGrams })
+        ? tr(l.bunches === 1 ? "shopPlanNeedBunchOne" : "shopPlanNeedBunches", {
+            amount: l.need,
+            n: l.bunches,
+            g: l.bunchGrams,
+          })
         : l.need
           ? tr("shopPlanNeed", { amount: l.need })
           : "",

@@ -1,7 +1,7 @@
 // Typical weights of produce sold by weight but listed in pieces ("2 Zwiebeln") (issue #238, ADR 0012): the shopping plan uses them to
 // choose a pack or a loose price when a store only has prices by weight ("2-kg-Netz", "per kg"). The weights are for a medium piece,
 // rounded up, so the estimate is rather a pack too much than one too little. Eggs, avocados and the like are not here: they stay
-// pieces. The bunch weights of fresh herbs (#429) live here, too. Pure, no Obsidian. Tested in tests/pieceWeights.test.ts.
+// pieces. The bunch weights of fresh herbs (#429) live here, too. Pure, no Obsidian. Tested in tests/pieceWeights.test.ts and tests/bunchWeights.test.ts.
 
 import { ingredientKey } from "./ingredientKey";
 import { isMassForm, isProcessed, isSpicePaprikaKey } from "./processedWords";

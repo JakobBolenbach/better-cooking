@@ -117,6 +117,8 @@ export interface PricedNeed {
   pieceGrams?: number;
   /** Grams of one bunch the conversion of a weight into the bunches of a row used (src/pieceWeights.ts): named in the estimate hint. */
   bunchGrams?: number;
+  /** The bunches that weight makes (rounded up), before they are counted in the packs of the row. */
+  bunches?: number;
   /** Whole packs when the need was counted in packs ("3 Bund": three packs of any size). */
   packs?: number;
   /** A number of sheets against a pack that does not say its sheets: one pack is the least, the count of sheets could not be checked. */
@@ -147,10 +149,17 @@ function inPieces(item: PriceWish, priced: PackPrice): PricedNeed | null {
     : { ...r, estimated: amount, need: { amount: count }, pieces: count, pieceGrams: part / pieces };
 }
 
+/** A title that names a bunch ("Petersilie glatt Bund", "1 Bund", "Bündel", "bunch"). */
+const BUNCH_TITLE = /(?:^|[^\p{L}])(?:\d+\s*)?(?:bund|bd\.?|bündel|bunch)(?![\p{L}])/iu;
+/** A title that names something sold per piece that is no bunch: a pot or plant, a dried, frozen or processed herb. */
+const NOT_A_BUNCH =
+  /(?:^|[^\p{L}])(?:topf|töpfe|pot|potted|pflanze|plant|pesto|paste|gewürz|spice|getrocknet|trocken|dried|gefrostet|tk|tiefgekühlt|frozen|gefriergetrocknet)|kräutertopf|im\s+topf/iu;
+
 /**
  * A need in grams of a herb against a row in bunches ("80 g Petersilie" against "1 Bund"): the weight becomes bunches through the typical
- * bunch weight (rounded up, bunchWeight), so the bunches are counted instead of one unchecked pack. Not for a pot, a herb without a bunch
- * weight, a need in millilitres or from a container.
+ * bunch weight (rounded up, bunchWeight), so the bunches are counted instead of one unchecked pack. The chains give a bunch mostly as
+ * "per piece" without a unit: such a row of one piece counts as one bunch when its title names a bunch and no pot, plant, dried or
+ * processed herb. A per-piece row whose title does not say "Bund" stays unchecked: a herb sold per piece is as often a pot (basil). Not for a pot, a herb without a bunch weight, a need in millilitres or from a container.
  */
 function weightInBunches(
   item: PriceWish,
@@ -159,10 +168,13 @@ function weightInBunches(
 ): PricedNeed | null {
   const each = bunchWeight(item.key);
   if (item.unit !== "g" || item.amount === undefined || item.packOnly || each === undefined) return null;
-  if (pack.loose || !isBunchUnit(pack.unit) || !pack.size) return null;
+  if (pack.loose || !pack.size) return null;
+  const title = row.product ?? "";
+  const perBunch = !pack.unit && pack.size === 1 && BUNCH_TITLE.test(title) && !NOT_A_BUNCH.test(title);
+  if (!isBunchUnit(pack.unit) && !perBunch) return null;
   const bunches = Math.max(1, Math.ceil(item.amount / each - 1e-9));
   const packs = Math.ceil(bunches / pack.size - 1e-9);
-  return { price: cents(packs * row.price), packs, estimated: item.amount, bunchGrams: each };
+  return { price: cents(packs * row.price), packs, estimated: item.amount, bunchGrams: each, bunches };
 }
 
 /**

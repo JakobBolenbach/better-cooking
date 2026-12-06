@@ -213,7 +213,7 @@ function estimateOf(l: PlanLine, amount: string): Partial<LineView> {
   }
   if (l.estimated === undefined) return {};
   // A weight priced in bunches: the weight on the list is exact, only the bunches are an estimate.
-  if (l.bunchGrams !== undefined) return { bunches: Math.max(1, Math.ceil(l.estimated / l.bunchGrams - 1e-9)) };
+  if (l.bunchGrams !== undefined && l.bunches !== undefined) return { bunches: l.bunches };
   if (l.estimatedPieces) return { estimatedPieces: l.estimatedPieces };
   const text = amountOf({ amount: l.estimated, unit: l.estimatedUnit ?? "g" }, true);
   return text === amount ? { estimatedNeed: text } : { estimated: text };

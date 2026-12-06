@@ -5,6 +5,8 @@ import { bunchWeight } from "../src/pieceWeights";
 import { plan } from "./shopUnitsPlanHelper";
 import { lineFacts } from "../src/ui/shopPlanParts";
 import { estimatedIn } from "../src/shopVariants";
+import { priceNeed } from "../src/shopPrices";
+import type { PriceRow } from "../src/shopPrices";
 
 const row = (item: string, amount: string, price: string) =>
   `${item} |  | ${price} | ${amount} |  |  | 2026-11-20 | manual`;
@@ -52,6 +54,17 @@ describe("a weight of a herb against a row in bunches", () => {
     expect(facts.match(/estimated/g)).toHaveLength(1);
   });
 
+  it("says one bunch in the singular and takes a bunch row of 20 g to 1 bunch", () => {
+    const { view } = plan("- [ ] 20 g Petersilie\n", row("Petersilie", "1 Bund", "0.99"));
+    const facts = lineFacts(view!.stores[0].lines[0]);
+    expect(facts).toContain("you need 20 g, ≈ 1 bunch (1 bunch ≈ 50 g, estimated)");
+    expect(facts).not.toContain("1 bunches");
+  });
+
+  it("keeps the old hint as a fallback when the line has no need text", () => {
+    expect(lineFacts({ bunchGrams: 50 } as Parameters<typeof lineFacts>[0])).toContain("1 bunch ≈ 50 g, estimated");
+  });
+
   it("rounds the bunches up and counts a row of several bunches as packs", () => {
     expect(plan("- [ ] 20 g Petersilie\n", row("Petersilie", "1 Bund", "0.99")).line).toMatchObject({
       packs: 1,
@@ -95,5 +108,60 @@ describe("a weight of a herb against a row in bunches", () => {
     expect(exact.line).toMatchObject({ packs: 2, price: 0.8 });
     expect(exact.line?.bunchGrams).toBeUndefined();
     expect(plan("- [ ] 1 kg Möhren\n", row("Möhren", "1 Bund", "1.49")).result.best?.missing).toHaveLength(1);
+  });
+
+  it("lets an exact row of the store win even when it costs more", () => {
+    const r = plan("- [ ] 25 g Petersilie\n", row("Petersilie", "1 Bund", "0.40"), row("Petersilie", "25 g", "0.60"));
+    expect(r.line).toMatchObject({ price: 0.6 });
+    expect(r.line?.bunchGrams).toBeUndefined();
+  });
+});
+
+describe("a row per piece from a chain counts as a bunch", () => {
+  const chainRow = (name: string, product?: string): PriceRow => ({
+    item: ingredientKey(name),
+    store: "a",
+    price: 0.99,
+    amount: "je Stück",
+    ...(product ? { product } : {}),
+  });
+  const grams = (name: string, amount: number) => ({ key: ingredientKey(name), amount, unit: "g" });
+
+  it.each(["Petersilie glatt Bund", "Bund Petersilie", "Petersilie, 1 Bund", "Petersilie glatt Bd."])(
+    "prices 80 g parsley against a per-piece row titled %s as 2 bunches",
+    (product) => {
+      expect(priceNeed(chainRow("Petersilie", product), grams("Petersilie", 80), true)).toMatchObject({
+        price: 1.98,
+        packs: 2,
+        estimated: 80,
+        bunchGrams: 50,
+        bunches: 2,
+      });
+    },
+  );
+
+  it("keeps the unchecked pack for a per-piece row that does not say Bund (a pot as often as a bunch) or has no title", () => {
+    for (const row of [chainRow("Petersilie", "Petersilie glatt"), chainRow("Petersilie")]) {
+      expect(priceNeed(row, grams("Petersilie", 80), true)).toBeNull();
+      expect(priceNeed(row, grams("Petersilie", 80), true, true)).toMatchObject({ unchecked: true, packs: 1 });
+    }
+  });
+
+  it.each([
+    "Basilikum Bund im Topf",
+    "Kräutertopf Basilikum Bund",
+    "Basilikum Bund Pflanze",
+    "Basilikum Bund Pesto",
+    "Basilikum Bund getrocknet",
+    "Basilikum Bund TK",
+  ])("keeps the unchecked pack for a per-piece row titled %s (a pot or processed herb)", (product) => {
+    const row = chainRow("Basilikum", product);
+    expect(priceNeed(row, grams("Basilikum", 20), true)).toBeNull();
+    expect(priceNeed(row, grams("Basilikum", 20), true, true)).toMatchObject({ unchecked: true, packs: 1 });
+  });
+
+  it("leaves a per-piece row of a herb without a bunch weight and a multi-piece pack alone", () => {
+    expect(priceNeed(chainRow("Thymian", "Thymian Bund"), grams("Thymian", 20), true)).toBeNull();
+    expect(priceNeed({ ...chainRow("Petersilie"), amount: "6 Stück" }, grams("Petersilie", 80), true)).toBeNull();
   });
 });

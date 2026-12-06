@@ -123,7 +123,7 @@ export function lineOf(it: ShopItem, p: NeedPrice): PlanLine {
     unit: p.pieces === undefined ? it.unit : undefined,
     ...(p.pieces !== undefined ? { estimatedAll: true } : {}),
     ...(p.pieces !== undefined && p.pieceGrams !== undefined ? { pieceGrams: p.pieceGrams } : {}),
-    ...(p.bunchGrams !== undefined ? { bunchGrams: p.bunchGrams } : {}),
+    ...(p.bunchGrams !== undefined ? { bunchGrams: p.bunchGrams, bunches: p.bunches } : {}),
     ...(p.packs !== undefined ? { pack: p.row.amount, packs: p.packs } : {}),
     ...(it.convertedPart ? { converted: true } : {}),
     ...(p.unchecked ? { unchecked: true } : {}),
