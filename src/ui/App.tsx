@@ -58,7 +58,7 @@ export function App(p: AppProps) {
   });
   const shoppingUi = useShoppingUi(p.aisleStore);
   const storesUi = useStoresUi();
-  const shopPlanUi = useShopPlanUi();
+  const shopPlanUi = useShopPlanUi(p.planStoresStore);
   // An opened item whose line is gone (the note changed) is no layer any more.
   const openRowShown = useMemo(() => rowExists(p.shopping, shoppingUi.openRow), [p.shopping, shoppingUi.openRow]);
   const { page, goPage, slash } = usePageNav({

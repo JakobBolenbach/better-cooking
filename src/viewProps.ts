@@ -227,6 +227,7 @@ function serviceProps({ v, p }: Ctx) {
     timers: p.timers.store,
     timerBubble: localStore(p.app, BUBBLE_KEY),
     aisleStore: localStore(p.app, LOCAL_KEYS.shoppingAisles),
+    planStoresStore: localStore(p.app, LOCAL_KEYS.planStores),
     resume: createResume({ now: () => Date.now(), ...localStore(p.app, RESUME_KEY) }),
     tapHintSeen: p.settings.cookingTapHintSeen,
     touch: Platform.isMobileApp || undefined,
