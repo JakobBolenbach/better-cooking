@@ -13,6 +13,9 @@ export const HEAD = `# Stores
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 `;
 export const rows = (...r: string[]) => r.map((x) => `| Lidl | ${x} |`).join("\n");
+/** One price row of the store "Lidl" with an item, an amount and a price, seen on a fixed day. */
+export const row = (item: string, amount: string, price: string) =>
+  `${item} |  | ${price} | ${amount} |  |  | 2026-11-20 | manual`;
 export const plan = (list: string, ...prices: string[]) => {
   const input = planInput(list, HEAD + rows(...prices));
   const req = { today: "2026-12-01", mode: "atMost" as const, settings: { perStoreCost: 0, perKm: 0 } };
