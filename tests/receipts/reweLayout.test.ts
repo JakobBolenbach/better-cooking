@@ -107,6 +107,32 @@ describe("REWE and Penny layout", () => {
       expect([r.date, r.time]).toEqual(["2026-12-04", "18:07"]);
     });
 
+    it("takes the date only from a line that starts with Datum, not from a line that has the word inside", () => {
+      const r = read(REWE_BON.replace("Datum:   04.12.2026", "Ablaufdatum 31.12.2026\nDatum:   04.12.2026"));
+      expect(r.date).toBe("2026-12-04");
+      expect(readRewePenny(linesFromText(REWE_BON.replace("Datum:   04.12.2026", "Bondatum 04.12.2026")))).toEqual({
+        ok: false,
+        reason: "layout",
+      });
+    });
+
+    it("never reads a line with a run of eight or more digits (a card or coupon number) as an item", () => {
+      const r = read(REWE_BON.replace("BROT DUNKEL", "KUNDENKARTE 9999999999999   0,10 B\nBROT DUNKEL"));
+      expect(r.lines.map((l) => l.name)).not.toContain("KUNDENKARTE 9999999999999");
+      expect(JSON.stringify(r)).not.toMatch(/\d{8}/);
+    });
+
+    it("reads no quantity line onto a negative row of its own (the staff discount keeps no quantity)", () => {
+      const r = read(
+        REWE_BON.replace(
+          "Mitarbeiterrabatt 5%         -0,45 B",
+          "Mitarbeiterrabatt 5%         -0,45 B\n  3 Stk x                     0,15",
+        ),
+      );
+      expect(r.lines.at(-1)).toMatchObject({ name: "Mitarbeiterrabatt 5%", totalCents: -45 });
+      expect(r.lines.at(-1)?.qty).toBeUndefined();
+    });
+
     it("reads the gross amount of a tax row whatever the column order, with its sign", () => {
       const r = read(
         REWE_BON.replace("B =  7,0%       8,74     0,61     9,35", "B =  7,0%       9,35     8,74     0,61"),

@@ -127,8 +127,8 @@ function rowsOf(lines: string[], o: Pick<BillOptions, "item" | "summed" | "attac
     if (deposit) row.depositCents = cents;
     else row.totalCents = cents;
     rows.push(row);
-    // A deposit takes the quantity line under it (`6 x 0,25`) but no discount.
-    last = row;
+    // A deposit takes the quantity line under it (`6 x 0,25`) but no discount; a negative row of the bon's own (a staff or coupon line) takes nothing.
+    last = cents < 0 && !deposit ? undefined : row;
     discountable = cents >= 0 && !deposit;
   }
   return rows;
