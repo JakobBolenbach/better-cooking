@@ -30,6 +30,8 @@ export interface ChainSources {
   noNote?: true;
   /** The prices note exists but cannot be read; "Fetch prices" rewrites it (where the chain is `ready`). */
   damaged?: true;
+  /** The chain has no offers page (REWE): its note holds regular prices, and the offers of the fetch day at most. */
+  noOffers?: true;
   /** The text at the note's path is no prices note: nothing is written there. */
   foreign?: true;
   /** Nothing is fetched automatically until this day (a refusal or a changed page); the button asks all the same. */
@@ -64,6 +66,8 @@ export interface SourcesInput {
   /** What a run fetches (src/chainUse.ts `chainTargets`): a chain with `wide` is a candidate by rule 3 only, its run asks for offers, not for regular prices. */
   targets: readonly ChainTarget[];
   today?: string;
+  /** The device is a phone: a chain that is desktop only (REWE) is not asked here, so no line promises that "Fetch prices" fills its note. */
+  mobile?: boolean;
 }
 
 /** The note was asked for regular prices: it holds regular rows or misses (what `referenceSources` needs too). */
@@ -73,9 +77,9 @@ const askedOf = (catalog: PriceCatalog | undefined): boolean =>
 /** A text at the note's path that a fetch writes nothing to: not a prices note, or a note per store of the beta. */
 const writtenNot = (text: string | undefined): boolean => ["foreign", "old"].includes(noteKind(text));
 
-function fetchOf(target: ChainTarget | undefined, text: string | undefined): ChainSources["fetch"] {
+function fetchOf(target: ChainTarget | undefined, text: string | undefined, here: boolean): ChainSources["fetch"] {
   if (!target) return "notTarget";
-  if (target.status !== "ready" || writtenNot(text)) return "blocked";
+  if (!here || target.status !== "ready" || writtenNot(text)) return "blocked";
   return isLarge(target) ? "large" : "ready";
 }
 
@@ -106,7 +110,8 @@ function sourcesOf(ref: ChainRef, input: SourcesInput): ChainSources {
   return {
     id: ref.id,
     name: ref.name,
-    fetch: fetchOf(target, text),
+    fetch: fetchOf(target, text, !(input.mobile && ref.chain?.desktopOnly)),
+    ...(ref.chain?.noOffers ? { noOffers: true as const } : {}),
     ...(damaged ? { damaged: true as const } : {}),
     ...(!damaged && !catalog
       ? noteKind(text) === "foreign"

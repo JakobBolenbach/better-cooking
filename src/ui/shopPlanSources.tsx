@@ -6,6 +6,17 @@ import type { RefStep } from "../shopPlanMissing";
 import type { ReferenceHint, SourcesView } from "../shopPlanView";
 import type { ChainSources } from "../shopPlanSources";
 
+/** The words of a chain that has no offers page: its regular prices, and the day offers its note holds. */
+function noOffersKeys(c: ChainSources): Key[] {
+  const regular: Partial<Record<ChainSources["regular"], Key>> = {
+    byName: "shopPlanSrcRegular",
+    notYet: "shopPlanSrcNotYet",
+    held: "shopPlanSrcHeld",
+  };
+  const key = regular[c.regular];
+  return [...(key ? [key] : []), ...(c.earlier ? (["shopPlanSrcDayOffers"] as Key[]) : [])];
+}
+
 /** What a chain's note and the fetch say besides the rows: the words that follow when "Fetch prices" can ask the chain (a promise only where it holds). */
 function noteKeys(c: ChainSources, canFetch: boolean, canLarge: boolean): Key[] {
   const ready = c.fetch === "ready" && canFetch;
@@ -14,6 +25,8 @@ function noteKeys(c: ChainSources, canFetch: boolean, canLarge: boolean): Key[] 
   if (c.foreign) return ["shopPlanSrcForeign"];
   if (c.damaged) return ["shopPlanSrcDamaged", ...(ready ? (["shopPlanSrcRewrites"] as Key[]) : large)];
   if (c.noNote) return ["shopPlanSrcNoNote", ...(ready ? (["shopPlanSrcCreates"] as Key[]) : large)];
+  // A chain without an offers page (REWE) never reads "offers": its regular prices by name, and the offers of the fetch day when the note holds such rows.
+  if (c.noOffers) return noOffersKeys(c);
   if (c.regular === "none" && !c.earlier) return ["shopPlanSrcOffersOnly"];
   if (c.regular === "wide" && !c.earlier) return ["shopPlanSrcWide"];
   return [
