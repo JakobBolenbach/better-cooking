@@ -5,6 +5,15 @@ import type { Release } from "../whatsNew";
 
 export const RELEASES: Release[] = [
   {
+    version: "1.3.0",
+    en: [
+      'EDEKA: pick your market in "Where do you shop?", and "Fetch prices" gets the current offers of that market. EDEKA\'s terms of use do not allow automated reading; you decide whether to switch it on.',
+    ],
+    de: [
+      "EDEKA: Wähle unter „Wo kaufst du ein?“ deinen Markt, und „Preise holen“ lädt die aktuellen Angebote dieses Marktes. EDEKAs Nutzungsbedingungen erlauben kein automatisches Auslesen; du entscheidest selbst, ob du es einschaltest.",
+    ],
+  },
+  {
     version: "1.2.0",
     en: [
       '"What can I cook?": write or dictate what you have in plain sentences. You see which of your recipes fit and what is missing, and your own AI suggests new recipes you can save.',
