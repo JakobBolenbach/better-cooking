@@ -16,6 +16,7 @@ import { isContainer, sameSize, sizeOf, splitWithSize } from "./containerSize";
 import { kindsOf, nameRank, pluralName, plainName, sameIngredient } from "./ingredientKey";
 import { alternativesOf, withoutAlternatives } from "./ingredientTail";
 import { asWritten, hasRejection, isSourceAlternative } from "./ingredientNotes";
+import { splitAnd } from "./splitAnd";
 import type { IngredientGroup } from "./types";
 
 export interface Item {
@@ -58,13 +59,16 @@ export function itemsFromRecipe(
     if (isEquipment(g.title)) return;
     g.ingredients.forEach((line, zi) => {
       if (skip.includes(`${gi}-${zi}`)) return;
-      const item = itemFromLine(line, title, factor);
-      // Water comes from the tap and a mould or a mortar is kitchen equipment: never on the list. The raw name is asked too: the list
-      // name has lost the temperature words ("fresh or cold water" → "fresh or water"), which would no longer read as water. A line whose
-      // note names a water product (sparkling, mineral, still) is not asked: ingredientName has dropped that note.
-      const water =
-        isWater(item.name) || onlyWater(item.name) || (!isWaterProductNote(line) && onlyWater(ingredientName(line)));
-      if (!water && !isEquipmentName(item.name)) out.push(item);
+      // "Salz und Pfeffer" is two things to buy: one item each (the skip key is the recipe line, so both go or stay).
+      for (const text of splitAnd(line)) {
+        const item = itemFromLine(text, title, factor);
+        // Water comes from the tap and a mould or a mortar is kitchen equipment: never on the list. The raw name is asked too: the list
+        // name has lost the temperature words ("fresh or cold water" → "fresh or water"), which would no longer read as water. A line whose
+        // note names a water product (sparkling, mineral, still) is not asked: ingredientName has dropped that note.
+        const water =
+          isWater(item.name) || onlyWater(item.name) || (!isWaterProductNote(text) && onlyWater(ingredientName(text)));
+        if (!water && !isEquipmentName(item.name)) out.push(item);
+      }
     });
   });
   return out;

@@ -307,3 +307,6 @@ export const foldedSet = (...list: string[]): Set<string> => new Set(list.map(no
 
 /** A word reduced to its letters and hyphens ("(gehackt)," → "gehackt"). */
 export const lettersOf = (w: string): string => w.replace(/[^\p{L}-]+/gu, "");
+
+/** Notes about an ingredient as a regular expression source: an amount ("to taste", "nach Belieben") or a purpose ("zum Anbraten", "for the frosting"). One list for captions and for the split of "X und Y" (src/splitAnd.ts). */
+export const INGREDIENT_NOTE_WORDS = String.raw`to taste|nach (?:geschmack|belieben)|as needed|bei bedarf|optional|zum (?:garnieren|servieren|bestreuen|braten|anbraten|backen|kochen|frittieren|verzieren|dekorieren|einfetten|bestäuben|beträufeln|würzen|abschmecken|panieren)|zur (?:dekoration|garnitur|deko|verzierung)|for (?:the )?(?:serving|garnish|garnishing|frosting|icing|topping|dusting|decoration|frying|greasing|brushing|glaze|sauce|dressing|dough)`;

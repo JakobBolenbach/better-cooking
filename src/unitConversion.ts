@@ -151,6 +151,9 @@ export const isHerb = (key: string): boolean => {
   return HERBS.some((h) => words(ingredientKey(h)).every((p) => have.includes(p))) && !have.some(isNotFresh);
 };
 
+/** A bunch ("Bund", "bunch"), not a pot: the unit a bunch weight of a herb applies to (src/pieceWeights.ts). */
+export const isBunchUnit = (unit?: string): boolean => !!unit && ["bund", "bunch"].includes(lookup(unit));
+
 /** What a unit turns into: grams, millilitres, or packs (see PACK_KIND); null for a unit that is none of these (also g, ml and pieces). */
 export type Converted = { unit: "g" | "ml"; factor: number } | { pack: "one" | "count" | "least" } | null;
 

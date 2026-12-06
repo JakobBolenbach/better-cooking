@@ -6,8 +6,8 @@ import { cents } from "./money";
 import { baseUnit } from "./units";
 import { namesPack, readPackText } from "./packText";
 import { amountKind } from "./shopBundle";
-import { estimatedGrams, pieceWeight } from "./pieceWeights";
-import { convertUnit, gramsToMl, isHerb, mlToGrams } from "./unitConversion";
+import { bunchWeight, estimatedGrams, pieceWeight } from "./pieceWeights";
+import { convertUnit, gramsToMl, isBunchUnit, isHerb, mlToGrams } from "./unitConversion";
 import { packCapacity, packsNeeded, parseAmount, priceForAmount, type Need, type PackPrice } from "./shopAmount";
 import type { PriceRow, PriceWish } from "./shopPrices";
 
@@ -36,12 +36,15 @@ function readPack(text: string, key: string): (NonNullable<ReturnType<typeof par
 export function withTitledPack(row: PriceRow, item: PriceWish): PriceRow {
   const text = row.amount?.trim();
   const measured = item.unit === "g" || item.unit === "ml";
-  if (!text || !(measured || item.unit === undefined) || !row.product) return row;
+  if (!text || !row.product) return row;
+  // A fetched "1 Bund" or "1 Topf" read from the title of a product the item is not (wrongBunch) has no amount, whatever the unit of the need.
+  const wrong = wrongBunch(text, item.key);
+  if (!wrong && !(measured || item.unit === undefined)) return row;
   const id = `${item.key}|${item.unit ?? ""}`;
   let seen = TITLED.get(row);
   const hit = seen?.get(id);
   if (hit) return hit;
-  const out = readTitledPack(row, item, text, measured);
+  const out = wrong ? { ...row, amount: undefined } : readTitledPack(row, item, text, measured);
   if (!seen) TITLED.set(row, (seen = new Map<string, PriceRow>()));
   seen.set(id, out);
   return out;
@@ -115,6 +118,10 @@ export interface PricedNeed {
   pieces?: number;
   /** Grams of one piece the conversion into `pieces` used (src/pieceWeights.ts): named in the estimate hint so a wrong assumption shows. */
   pieceGrams?: number;
+  /** Grams of one bunch the conversion of a weight into the bunches of a row used (src/pieceWeights.ts): named in the estimate hint. */
+  bunchGrams?: number;
+  /** The bunches that weight makes (rounded up), before they are counted in the packs of the row. */
+  bunches?: number;
   /** Whole packs when the need was counted in packs ("3 Bund": three packs of any size). */
   packs?: number;
   /** A number of sheets against a pack that does not say its sheets: one pack is the least, the count of sheets could not be checked. */
@@ -143,6 +150,34 @@ function inPieces(item: PriceWish, priced: PackPrice): PricedNeed | null {
   return r === null
     ? null
     : { ...r, estimated: amount, need: { amount: count }, pieces: count, pieceGrams: part / pieces };
+}
+
+/** A title that names a bunch ("Petersilie glatt Bund", "1 Bund", "Bündel", "bunch"). */
+const BUNCH_TITLE = /(?:^|[^\p{L}])(?:\d+\s*)?(?:bund|bd\.?|bündel|bunch)(?![\p{L}])/iu;
+/** A title that names something sold per piece that is no bunch: a pot or plant, a dried, frozen or processed herb. */
+const NOT_A_BUNCH =
+  /(?:^|[^\p{L}])(?:topf|töpfe|pot|potted|pflanze|plant|pesto|paste|gewürz|spice|getrocknet|trocken|dried|gefrostet|tk|tiefgekühlt|frozen|gefriergetrocknet)|kräutertopf|im\s+topf/iu;
+
+/**
+ * A need in grams of a herb against a row in bunches ("80 g Petersilie" against "1 Bund"): the weight becomes bunches through the typical
+ * bunch weight (rounded up, bunchWeight), so the bunches are counted instead of one unchecked pack. The chains give a bunch mostly as
+ * "per piece" without a unit: such a row of one piece counts as one bunch when its title names a bunch and no pot, plant, dried or
+ * processed herb. A per-piece row whose title does not say "Bund" stays unchecked: a herb sold per piece is as often a pot (basil). Not for a pot, a herb without a bunch weight, a need in millilitres or from a container.
+ */
+function weightInBunches(
+  item: PriceWish,
+  row: PriceRow,
+  pack: { unit?: string; size?: number; loose?: boolean },
+): PricedNeed | null {
+  const each = bunchWeight(item.key);
+  if (item.unit !== "g" || item.amount === undefined || item.packOnly || each === undefined) return null;
+  if (pack.loose || !pack.size) return null;
+  const title = row.product ?? "";
+  const perBunch = !pack.unit && pack.size === 1 && BUNCH_TITLE.test(title) && !NOT_A_BUNCH.test(title);
+  if (!isBunchUnit(pack.unit) && !perBunch) return null;
+  const bunches = Math.max(1, Math.ceil(item.amount / each - 1e-9));
+  const packs = Math.ceil(bunches / pack.size - 1e-9);
+  return { price: cents(packs * row.price), packs, estimated: item.amount, bunchGrams: each, bunches };
 }
 
 /**
@@ -261,6 +296,8 @@ export function priceNeed(source: PriceRow, item: PriceWish, estimate = false, u
   if (packs && !packs.unchecked) return packs;
   // Only after the checked rows of the store (the first pass of usablePrices): a pack of unknown size never beats an exact row.
   if (!estimate) return null;
+  const bunches = weightInBunches(item, row, pack);
+  if (bunches) return bunches;
   const dense = viaDensity(item, priced);
   if (dense) return dense;
   const grams = estimatedGrams(item);
@@ -270,11 +307,35 @@ export function priceNeed(source: PriceRow, item: PriceWish, estimate = false, u
     : { ...r, estimated: grams, need: { amount: grams, unit: "g" } };
 }
 
+/** "1 Bund" or "1 Topf" of a retailer row (the title read as a herb, "Suppengrün mit Petersilie" Je Bund) for a list item that has no bunch weight (Bund) or is no herb (Topf): readPackText read the title, not the item. */
+const wrongBunch = (text: string, key: string): boolean =>
+  /^1 (Bund|Topf)$/.test(text) && !(text === "1 Topf" ? isHerb(key) : bunchWeight(key) !== undefined);
+
 /** A price that rests on one pack of unknown size (sheets against a pack without pieces, leaves of a herb, bunches against a sized pack, a herb amount against a pot), or null. */
 function uncheckedPrice(item: PriceWish, row: PriceRow, pack: { unit?: string; loose?: boolean }): PricedNeed | null {
   const packs = inPacks(item, row, pack);
   if (packs?.unchecked) return packs;
-  return inHerbPack(item, pack) ? { price: cents(row.price), packs: 1, unchecked: true } : null;
+  if (inHerbPack(item, pack)) return { price: cents(row.price), packs: 1, unchecked: true };
+  return inOneBunch(item, row, pack);
+}
+
+/**
+ * A herb need in no unit the table knows ("1 Petersilie", "2 Stück Basilikum", "1 Pck. Schnittlauch", "1 Schale Basilikum") against a row of exactly
+ * one bunch or pot (what "Je Bund" and "Je Topf" of a chain are for a herb, readPackText): one pack that cannot be checked, the least (pieces and no unit count that many, "2 Stück Basilikum" are 2 pots). Before
+ * readPackText gave these rows an amount, such a row had none and was priced for whatever the list needed (ADR 0012); this keeps that for
+ * the herbs only. It also applies to a hand written row "1 Bund" or "1 Topf" of a herb (a need in pieces against it was no price on main). A need in grams or millilitres is handled by weightInBunches and inHerbPack, any other ingredient keeps its unit match.
+ */
+function inOneBunch(
+  item: PriceWish,
+  row: PriceRow,
+  pack: { unit?: string; size?: number; loose?: boolean },
+): PricedNeed | null {
+  const own = convertUnit(pack.unit, item.key);
+  if (pack.loose || pack.size !== 1 || !own || !("pack" in own) || own.pack !== "count") return null;
+  if (item.amount === undefined || !isHerb(item.key)) return null;
+  // Pieces (or no unit) are that many bunches or pots; any other unit the table does not know ("1 Schale") is one.
+  const packs = item.unit === undefined || item.unit === "Stück" ? Math.max(1, Math.ceil(item.amount)) : 1;
+  return { price: cents(row.price * packs), packs, unchecked: true };
 }
 
 /** Any price of a row for the need, including one that cannot be checked: whether the row is usable at all. */

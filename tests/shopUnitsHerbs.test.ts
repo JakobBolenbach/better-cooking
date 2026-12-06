@@ -58,9 +58,15 @@ describe("herb leaves, converted herb rows and bunches against sized packs", () 
     expect(items.map((o) => o.unit)).toEqual(["Bund"]);
   });
 
-  it("a herb in grams with no sized pack at the chain is one bunch, not checkable", () => {
-    const { line } = plan("- [ ] 4 oz Basilikum\n", row("Basilikum", "1 Bund", "0.99"));
+  it("a herb in grams with no sized pack at the chain is one bunch, not checkable (a herb without a bunch weight)", () => {
+    const { line } = plan("- [ ] 4 oz Thymian\n", row("Thymian", "1 Bund", "0.99"));
     expect(line).toMatchObject({ packs: 1, price: 0.99, unchecked: true });
+  });
+
+  it("a herb with a bunch weight is counted in bunches instead (#429)", () => {
+    const { line } = plan("- [ ] 4 oz Basilikum\n", row("Basilikum", "1 Bund", "0.99"));
+    expect(line).toMatchObject({ packs: 4, price: 3.96, bunchGrams: 30 });
+    expect(line?.unchecked).toBeUndefined();
   });
 
   it("3 Bund against a sized pack is unchecked and never beats a bunch row of the same chain", () => {
