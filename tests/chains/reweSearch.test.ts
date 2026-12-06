@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { fetchReweRegular, parseProducts } from "../../src/chains/reweSearch";
 import { FetchFailure, type Market, type WantedItem } from "../../src/chains/types";
 import { fakeGet } from "./fakeGet";
-import { BUTTER, MILCH, ZWIEBELN, searchAnswer } from "./reweFixtures";
+import { BUTTER, MILCH, ZWIEBELN, searchAnswer, type FxProduct } from "./reweFixtures";
 
 const TODAY = "2026-12-08";
 const ORIGIN = "https://www.rewe.de";
@@ -126,6 +126,16 @@ describe("fetchReweRegular", () => {
     expect(out.products.every((p) => p.kind === "regular" && p.page === undefined)).toBe(true);
     expect(out.dayOffers?.map((o) => o.id)).toEqual(["1000002"]);
     expect(out.urls).toHaveLength(2);
+  });
+  it("keeps the full-fat product of a light name, the plan prices the line with it as an estimate (issue #363)", async () => {
+    const FETA: FxProduct[] = [
+      { id: "1000101", title: "Beispiel Feta Käse 200g", current: 199 },
+      { id: "1000102", title: "Probe Joghurt 500g", current: 89 },
+    ];
+    const { get } = fakeGet({ [path("Light Feta")]: searchAnswer(FETA) }, ORIGIN);
+    const out = await fetchReweRegular(MARKET, [want("f", "Light Feta")], get, TODAY);
+    expect(out.products.map((p) => p.id)).toEqual(["1000101"]);
+    expect(out.misses).toEqual([]);
   });
   it("does not try the second buy name", async () => {
     const { get, calls } = fakeGet({ [path("Butter")]: searchAnswer([]) }, ORIGIN);

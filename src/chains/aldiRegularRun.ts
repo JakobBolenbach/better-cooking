@@ -16,8 +16,8 @@
 // tests/chains/aldiSuedRegular*.test.ts.
 
 import { failedOutcome } from "../fetchStatus";
-import { matchPrepared, prepareCatalog, type CatalogEntry, type MatchProduct } from "../productMatch";
-import { matchProductsLight } from "../productSubstitute";
+import { prepareCatalog, type CatalogEntry, type MatchProduct } from "../productMatch";
+import { hasLightPhase, matchLight, matchProductsLight, type LightPhase } from "../productSubstitute";
 import { FetchFailure, type ChainOutcome, type FetchedProduct, type Get, type WantedItem } from "./types";
 
 /** Product pages tried per list item. */
@@ -72,7 +72,7 @@ export interface Site {
 }
 
 /** Does the page's product pass `productMatch` for the item? `withUnit` adds the item's shelf (the search does); stored pages are judged without it (types.ts). */
-const fits = (item: WantedItem, r: { title: string; brand?: string }, withUnit: boolean): boolean =>
+const fits = (item: WantedItem, r: { title: string; brand?: string }, withUnit: boolean, phase?: LightPhase): boolean =>
   [item.name, ...(item.alt ?? [])].some(
     (name) =>
       matchProductsLight(
@@ -80,6 +80,7 @@ const fits = (item: WantedItem, r: { title: string; brand?: string }, withUnit: 
         [{ title: r.title, brand: r.brand }],
         1,
         withUnit ? { unit: item.container ?? item.unit } : {},
+        phase,
       ).length > 0,
   );
 
@@ -163,13 +164,21 @@ async function readPage(run: Run, page: string, stored: boolean): Promise<PageRe
  * Reads the pages for one item; returns whether a page of a product that fits gave a regular price or showed an offer price. A stored
  * page (`stored`) that is gone, empty or does not fit the item is noted; `gone` is decided at the end of the run (see `goneList`).
  */
-async function tryPages(run: Run, item: WantedItem, list: string[], stored = false): Promise<boolean> {
+async function tryPages(
+  run: Run,
+  item: WantedItem,
+  list: string[],
+  stored = false,
+  phase: LightPhase = "asked",
+): Promise<boolean> {
   let got = false;
   for (const page of list) {
     const r = await readPage(run, page, stored);
     if (!r && run.loaded.has(page)) run.blind.add(item.key);
     const who = r && (r.onOffer ? r : r.product);
-    const named = who !== null && fits(item, who, false);
+    const named = who !== null && fits(item, who, false, phase);
+    // A page that meets a "Light" line only without its light word is for the phase "plain": it neither ends the item here nor counts as unfit.
+    if (!named && who && phase === "asked" && fits(item, who, false, "plain")) continue;
     const noPrice = !!r && r.onOffer && r.noPrice === true;
     // A page without a price proves nothing about the parser, so it is no `used` page.
     if (named) {
@@ -178,7 +187,7 @@ async function tryPages(run: Run, item: WantedItem, list: string[], stored = fal
       run.suspect.add(item.key);
       if (stored) run.unfit.add(page);
     }
-    const ok = named && who !== null && fits(item, who, true);
+    const ok = named && who !== null && fits(item, who, true, phase);
     if (!r || !ok) continue;
     if (noPrice && run.site.stopAtHit) {
       // A variant that is not sold: the next candidate may be the one on the shelf; the item rests if none gives a price.
@@ -323,19 +332,23 @@ async function doItem(run: Run, item: WantedItem): Promise<ChainOutcome | undefi
   const stored = [...new Set((item.pages ?? []).map((p) => run.site.productPath(p)))]
     .filter((s): s is string => s !== undefined)
     .slice(0, pages);
-  if (stored.length && (await tryPages(run, item, stored, true))) return undefined;
-  if (!run.catalog) {
-    const c = await loadSitemap(run);
-    if (!c) return changedOutcome(run, `${run.site.name}: the products sitemap has no product pages.`);
-    run.catalog = c;
-  }
-  // The buy name first, an alternative only when the pages of the one before gave no price.
-  for (const name of [item.name, ...(item.alt ?? [])]) {
-    const list = matchPrepared(name, run.catalog, pages, { unit: item.container ?? item.unit })
-      .map((c) => c.product.page)
-      .filter((page) => !stored.includes(page))
-      .slice(0, pages);
-    if (await tryPages(run, item, list)) return undefined;
+  // The readings of the name in one order for stored pages and the sitemap: as asked first, then (a "Light" line only) without the light word.
+  const names = [item.name, ...(item.alt ?? [])];
+  for (const phase of names.some(hasLightPhase) ? (["asked", "plain"] as const) : (["asked"] as const)) {
+    if (stored.length && (await tryPages(run, item, stored, true, phase))) return undefined;
+    if (!run.catalog) {
+      const c = await loadSitemap(run);
+      if (!c) return changedOutcome(run, `${run.site.name}: the products sitemap has no product pages.`);
+      run.catalog = c;
+    }
+    // The buy name first, an alternative only when the pages of the one before gave no price.
+    for (const name of names) {
+      const list = matchLight(name, run.catalog, pages, { unit: item.container ?? item.unit }, phase)
+        .map((c) => c.product.page)
+        .filter((page) => !stored.includes(page))
+        .slice(0, pages);
+      if (await tryPages(run, item, list, false, phase)) return undefined;
+    }
   }
   // An item that met only pages without a price rests as `later` (a short miss), not as a 30-day miss.
   if (!run.later.has(item.key)) run.misses.push(item.key);

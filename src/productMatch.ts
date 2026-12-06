@@ -27,6 +27,7 @@ import { containerIn, isOptionalStem, optionalAllowed, optionalBonus, withoutCon
 import { splitOr } from "./buyOr";
 import { splitTitleOr } from "./productOr";
 import { aliasVariants } from "./productAlias";
+import { LIGHT_KEY, lightAt } from "./lightWord";
 import { PERCENT, numbersOf, rawKeysOf, withoutBrand } from "./productTitle";
 import { ingredientKey } from "./ingredientKey";
 import { splitSpiceForm } from "./spiceForm";
@@ -132,10 +133,12 @@ function prepareText(
   numbers: string[],
 ): PreparedProduct {
   const words: PreparedProduct["words"] = [];
-  for (const raw of foldName(title).split(" ")) {
-    if (raw.length < 2 || /^\d/.test(raw) || SIZE.has(raw) || MARKETING.has(raw)) continue;
-    words.push({ raw, key: canon(raw) || tail(raw) });
-  }
+  const tokens = foldName(title).split(" ");
+  const light = lightAt(tokens);
+  tokens.forEach((raw, i) => {
+    if (raw.length < 2 || /^\d/.test(raw) || SIZE.has(raw) || MARKETING.has(raw)) return;
+    words.push({ raw, key: light[i] ? LIGHT_KEY : canon(raw) || tail(raw) });
+  });
   const joined = words.slice(1).map((w, i) => ({ key: canon(words[i].raw + w.raw), at: i }));
   const rawKeys = rawKeysOf(title);
   const aisle = aisleOf(title, undefined, aisleAmount);
@@ -188,11 +191,13 @@ export function prepareItem(name: string, unit?: string): PreparedItem {
   const plain = withoutContainer(head)
     .replace(PERCENT, " ")
     .replace(/\bfett\b/giu, " ");
-  const all = ingredientKey(plain)
+  const keys = ingredientKey(plain)
     .split(" ")
     .filter((w) => w && !/\d/.test(w) && !SIZE.has(w) && !MARKETING.has(w))
     .map(tail)
     .filter(Boolean);
+  const light = lightAt(keys);
+  const all = keys.map((w, i) => (light[i] ? LIGHT_KEY : w));
   const forms: string[] = [];
   const whole: Record<string, string> = {};
   const parts = all.map((w) => {
@@ -218,14 +223,24 @@ export function prepareItem(name: string, unit?: string): PreparedItem {
     unit,
     ...(forms.length ? { spice: true, whole, forms } : {}),
   };
-  const variants = aliasVariants(words, unit).map((v) => ({
+  return withAliases(item);
+}
+
+/** The item with its alias readings (src/productAlias.ts) of its words. */
+function withAliases(item: PreparedItem): PreparedItem {
+  const variants = aliasVariants(item.words, item.unit).map((v) => ({
     ...item,
     words: v.words,
-    kinds: new Set([...kinds, ...v.exact]),
+    kinds: new Set([...item.kinds, ...v.exact]),
     veto: v.veto,
     only: v.only,
   }));
   return variants.length ? { ...item, variants } : item;
+}
+
+/** The item with other words (a name cut short, "Light Parmesan" as "Parmesan"): kinds and alias readings are made again for them. */
+export function reword(item: PreparedItem, words: string[]): PreparedItem {
+  return withAliases({ ...item, words, kinds: new Set(words.filter((w) => KINDS.has(w))), variants: undefined });
 }
 
 /** The word of the item meets the word of the product: equal, or the product word ends with it behind a stem of 4 letters or more. */

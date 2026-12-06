@@ -150,23 +150,29 @@ function matching(
   refused: ReadonlySet<string>,
   chain?: string,
 ): RegularRow[] {
-  // Light readings too (issue #363): a full-fat row prices a "Light" line as an estimate, so it counts as fresh for it.
-  const wanted = [item.name, ...(item.alt ?? [])].flatMap((n) =>
-    lightReadings(prepareItem(n, item.container ?? item.unit)),
-  );
-  const scored: { row: RegularRow; score: number }[] = [];
-  for (const row of rows) {
-    if (row.kind !== "regular" || refused.has(foldName(row.product))) continue;
-    const product = prepareProduct({
-      title: row.product,
-      brand: row.brand || undefined,
-      amount: row.amount || undefined,
-      extra: kindOf(chain, row.brand, row.product),
-    });
-    const score = Math.max(-1, ...wanted.map((w) => scoreProduct(w, product) ?? -1));
-    if (score >= 0) scored.push({ row, score });
+  // Light readings too (issue #363): the rows that meet the name as asked decide; only when none does, a full-fat row (the reading without
+  // the light word) prices a "Light" line as an estimate, so only then it counts as fresh for it.
+  const names = [item.name, ...(item.alt ?? [])].map((n) => prepareItem(n, item.container ?? item.unit));
+  const phases = (["asked", "plain"] as const).map((phase) => names.flatMap((n) => lightReadings(n, phase)));
+  const prepared = rows
+    .filter((row) => row.kind === "regular" && !refused.has(foldName(row.product)))
+    .map((row) => ({
+      row,
+      product: prepareProduct({
+        title: row.product,
+        brand: row.brand || undefined,
+        amount: row.amount || undefined,
+        extra: kindOf(chain, row.brand, row.product),
+      }),
+    }));
+  for (const wanted of phases) {
+    const scored = prepared
+      .map(({ row, product }) => ({ row, score: Math.max(-1, ...wanted.map((w) => scoreProduct(w, product) ?? -1)) }))
+      .filter((s) => s.score >= 0);
+    if (scored.length)
+      return scored.sort((a, b) => b.score - a.score || b.row.seen.localeCompare(a.row.seen)).map((s) => s.row);
   }
-  return scored.sort((a, b) => b.score - a.score || b.row.seen.localeCompare(a.row.seen)).map((s) => s.row);
+  return [];
 }
 
 /** Is a remembered miss for the key still valid today (looked for within MISS_DAYS)? */

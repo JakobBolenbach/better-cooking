@@ -152,4 +152,23 @@ describe("light and leicht are one marker (issue #363)", () => {
     expect(find("Frischkäse", ["Frischkäse leicht 200 g"]).substitute).toBe(true);
     expect(find("Backkakao", ["Kakaopulver leicht löslich 400 g"]).substitute).toBe(false);
   });
+  it("Light X meets Leichter X as a real match, and a cheaper full-fat product does not win", () => {
+    expect(find("Light Frischkäse", ["Frischkäse 100 g", "Leichter Frischkäse 200 g"])).toEqual({
+      titles: ["Leichter Frischkäse 200 g"],
+      substitute: false,
+    });
+    expect(find("Frischkäse leicht", ["Frischkäse 100 g", "Light Frischkäse 200 g"]).substitute).toBe(false);
+  });
+  it("leicht is no fat marker for mineral water, salted or smoked products", () => {
+    expect(find("Mineralwasser", ["Mineralwasser leicht 1 l", "Mineralwasser medium 1 l"]).titles).toHaveLength(2);
+    expect(find("Mineralwasser", ["Mineralwasser leicht 1 l"]).substitute).toBe(false);
+    expect(find("Butter", ["Butter leicht gesalzen 250 g"]).substitute).toBe(false);
+    expect(find("Lachs", ["Lachs leicht geräuchert 100 g"]).substitute).toBe(false);
+  });
+  it("a light line without a light product keeps the alias readings of its plain name", () => {
+    expect(find("Light Parmesan", ["Parmigiano Reggiano 200 g"])).toEqual({
+      titles: ["Parmigiano Reggiano 200 g"],
+      substitute: true,
+    });
+  });
 });
