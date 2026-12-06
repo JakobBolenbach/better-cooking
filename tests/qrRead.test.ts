@@ -7,7 +7,7 @@ import { blankPixels, qrPixels } from "./qrHelper";
 
 const TEXT = "LP-0000-1111-2222";
 const source = (px = qrPixels(TEXT), image: unknown = {}): Source => ({ image, pixels: () => px });
-const jsqr: Readers["jsqr"] = () => Promise.resolve((d, w, h) => jsQR(d, w, h));
+const jsqr: Readers["jsqr"] = () => Promise.resolve((d, w, h, o) => jsQR(d, w, h, o));
 const detector = (formats: string[], found: { rawValue?: string }[] | Error) => {
   const detect = vi.fn(() => (found instanceof Error ? Promise.reject(found) : Promise.resolve(found)));
   class D {
@@ -67,10 +67,27 @@ describe("readQr with BarcodeDetector", () => {
   });
 });
 
+describe("the runs of jsQR", () => {
+  it("one binarization per run: dark on light at full and half size, light on dark (inverted pixels) last", async () => {
+    const calls: string[] = [];
+    const spy: Readers["jsqr"] = async () => (d, w, _h, o) => {
+      calls.push(`${w}:${o.inversionAttempts}:${d[0]}`);
+      return null;
+    };
+    const px = (scale: number) => blankPixels(scale === 1 ? 100 : 50);
+    expect(await readQr({ pixels: px }, { jsqr: spy })).toEqual({ ok: false, reason: "none" });
+    expect(calls).toEqual(["100:dontInvert:255", "50:dontInvert:255", "100:dontInvert:0"]);
+  });
+});
+
 describe("cleanQrText", () => {
-  it("is one line without control or direction characters, cut to the limit; it is text, never opened", () => {
-    expect(cleanQrText("a\r\nb\u0007c‮d")).toBe("a bcd");
-    expect(cleanQrText("x".repeat(MAX_QR_TEXT + 500))).toHaveLength(MAX_QR_TEXT);
-    expect(cleanQrText("javascript:alert(1)")).toBe("javascript:alert(1)");
+  it("keeps the text as read (only spaces at the ends go); a text over the limit is refused, not cut", async () => {
+    expect(cleanQrText("a\r\nb\u0007c\u001dd")).toBe("a\r\nb\u0007c\u001dd");
+    expect(cleanQrText("  javascript:alert(1) ")).toBe("javascript:alert(1)");
+    const long = "x".repeat(MAX_QR_TEXT + 1);
+    expect(await readQr({ pixels: () => qrPixels("x") }, { jsqr: async () => () => ({ data: long }) })).toEqual({
+      ok: false,
+      reason: "long",
+    });
   });
 });

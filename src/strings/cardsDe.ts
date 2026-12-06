@@ -62,6 +62,8 @@ export const cardsDe = {
   cardReadQrDone: "Der Code wurde gelesen. Prüfe den Text, bevor du speicherst.",
   cardReadQrNone: "In diesem Bild wurde kein QR-Code gefunden. Du kannst den Inhalt auch eintippen.",
   cardReadQrFailed: "Das Bild konnte nicht gelesen werden. Du kannst den Inhalt auch eintippen.",
+  cardReadQrLong:
+    "Der Code enthält mehr als 2000 Zeichen, mehr als eine Karte aufnimmt. Du kannst den Inhalt stattdessen eintippen.",
   cardReadQrNote:
     "Das Bild wird nur auf diesem Gerät gelesen und nicht gespeichert, nur der Text des Codes landet in der Karte.",
   cardNumberHintQr: "Der Inhalt des QR-Codes als Text",

@@ -10,6 +10,7 @@ import { withEndings } from "./lineEndings";
 import { cutText, unescapeLead } from "./lineEscape";
 import type { NoteLang } from "./noteFormat";
 import { fenced, linesOf, sectionId, sectionsOf } from "./noteSections";
+import { escapeQr, unescapeQr } from "./qrNumber";
 import { defuse } from "./recipeNote";
 
 export type CardType = "ean13" | "ean8" | "code128" | "qr" | "app";
@@ -170,6 +171,9 @@ function sigOf(lines: string[], s: Sec): string {
   return fingerprintOf(lines.slice(s.start, end).join("\n"));
 }
 
+/** The number as written in the note: a QR content is kept by `escapeQr`, every other number by the usual start escape. */
+const numberOf = (line: string, type: CardType | ""): string => (type === "qr" ? unescapeQr(line) : unescapeLead(line));
+
 function entryOf(lines: string[], s: Sec): CardEntry {
   const f = ownLines(lines, s);
   const at = (i: number | undefined, re: RegExp) => (i === undefined ? "" : (re.exec(lines[i])?.[1] ?? ""));
@@ -178,7 +182,7 @@ function entryOf(lines: string[], s: Sec): CardEntry {
   for (let i = s.start + 1; i < s.end; i++) if (lines[i].trim() && !own.has(i)) extra++;
   return {
     name: s.name,
-    number: unescapeLead(at(f.number, NUMBER_LINE)),
+    number: numberOf(at(f.number, NUMBER_LINE), parseCardType(at(f.type, TYPE_LINE))),
     type: parseCardType(at(f.type, TYPE_LINE)),
     photo: imageTarget(at(f.photo, EMBED_LINE)),
     index: s.index,
@@ -224,13 +228,17 @@ function ownText(c: Card, lang: NoteLang): Record<keyof Found, string | null> {
 }
 
 const cleanName = (s: string) => cutText(defuse(s), MAX_NAME).trim();
-const cleanNumber = (s: string, type: CardType | "") => cutText(defuse(s), maxNumber(type)).trim();
+const cleanNumber = (s: string, type: CardType | "") =>
+  type === "qr" ? escapeQr(cutText(s, MAX_QR_NUMBER).trim()) : cutText(defuse(s), MAX_NUMBER).trim();
+
+/** A QR content and any other number are kept differently, so a change between the two rewrites the number line. */
+const sameKind = (a: CardType | "", b: CardType | "") => (a === "qr") === (b === "qr");
 
 /** Only the fields the user changed are cleaned (defused, cut, a photo only as an image link); the others stay as they are. */
 function cleanChanged(c: Card, was?: Card): Card {
   return {
     name: was && c.name === was.name ? c.name : cleanName(c.name),
-    number: was && c.number === was.number ? c.number : cleanNumber(c.number, c.type),
+    number: was && c.number === was.number && sameKind(c.type, was.type) ? c.number : cleanNumber(c.number, c.type),
     type: c.type,
     photo: was && c.photo === was.photo ? c.photo : imageTarget(c.photo),
   };
@@ -249,7 +257,11 @@ function appendCard(lines: string[], c: Card, lang: NoteLang, title: string): st
 function changeCard(lines: string[], s: Sec, was: CardEntry, now: Card, lang: NoteLang): string[] {
   const found = ownLines(lines, s);
   const fresh = ownText(now, lang);
-  const changed = { number: was.number !== now.number, type: was.type !== now.type, photo: was.photo !== now.photo };
+  const changed = {
+    number: was.number !== now.number || !sameKind(was.type, now.type),
+    type: was.type !== now.type,
+    photo: was.photo !== now.photo,
+  };
   const out = [...lines];
   const dropped = new Set<number>();
   const missing: string[] = [];

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import jsQR from "jsqr";
 import {
   applyCardEdit,
   countCards,
@@ -9,6 +10,7 @@ import {
   type CardEdit,
   type CardEntry,
 } from "../src/cardsNote";
+import { qrPixels } from "./qrHelper";
 
 // Invented numbers only.
 const NOTE = `# Karten
@@ -307,5 +309,48 @@ describe("QR cards (#413)", () => {
     const long = "7".repeat(2500);
     expect(first(save("", qr(long)).text).number).toHaveLength(2000);
     expect(first(save("", { ...qr(long), type: "code128" }).text).number).toHaveLength(64);
+  });
+
+  // The way a read code takes: read from a picture, saved, read back from the note, shown full screen (encoded), read again.
+  const NASTY = [
+    "A::b %%c%% [[x]] [t](u) `code` \\`",
+    "<a href=1> <!-- <%x -->",
+    "data:text/html,x file:///x obsidian://open javascript:1 DATA:1",
+    "010999\u001d21AB12\u001d",
+    "two\nlines\r\n\tTab \u202e rtl \u200b zwsp",
+    "# heading > quote - item 1. x | y",
+    "100% %41 %u0041 %2520 100%",
+    "![[img.png]] ![a](b)",
+  ];
+
+  it("keeps the content of a QR card exactly: save, read back, encode, read the picture again", () => {
+    for (const raw of NASTY) {
+      const text = save("", qr(raw)).text;
+      const back = first(text);
+      expect(back.number).toBe(raw.trim());
+      const px = qrPixels(back.number, 3);
+      expect(jsQR(px.data, px.width, px.height)?.data).toBe(raw.trim());
+      // one line, nothing in it can act in the note
+      const line = text.split("\n").find((l) => /^- (Nummer|Number):/.test(l)) ?? "";
+      expect(line).not.toMatch(/\[\[|\]\(|`|<|::|%%|data:|file:|obsidian:|javascript:/i);
+      expect([...line].some((c) => c.charCodeAt(0) < 32 || c === "\u202e")).toBe(false);
+    }
+  });
+
+  it("keeps the content when the card is edited again without changing it, or only its name", () => {
+    const raw = NASTY[0];
+    const text = save("", qr(raw)).text;
+    const again = save(text, { ...first(text), name: "Renamed" }, first(text));
+    expect(again.result).toBe("ok");
+    expect(first(again.text).number).toBe(raw);
+  });
+
+  it("rewrites the number when the type changes between QR and another type", () => {
+    const text = save("", qr("A[[b]]%")).text;
+    const to = save(text, { ...first(text), type: "code128" }, first(text)).text;
+    expect(first(to)).toMatchObject({ type: "code128" });
+    expect(first(to).number).not.toContain("%5B");
+    const back = save(to, { ...first(to), type: "qr" }, first(to)).text;
+    expect(first(back).number).toBe(first(to).number);
   });
 });

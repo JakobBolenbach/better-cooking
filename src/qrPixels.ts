@@ -1,5 +1,5 @@
 // The browser side of reading a QR code from a picture (issue #413, ADR 0017): the picked file becomes a bitmap for `BarcodeDetector`
-// and pixels (RGBA, scaled down to 1600 px on the long side) for jsQR. Nothing leaves the device and nothing is stored: the bitmap is
+// and pixels (RGBA, decoded at once at 1600 px on the long side, never in full size) for jsQR. Nothing leaves the device and nothing is stored: the bitmap is
 // closed afterwards. Needs a browser (canvas, createImageBitmap), so it has no unit test; src/qrRead.ts holds the logic and is tested.
 // The real path is checked in the preview (dev/e2e) with a generated code.
 import { readQr, type DetectorClass, type Pixels, type QrRead, type Source } from "./qrRead";
@@ -35,6 +35,31 @@ function pixelsOf(bitmap: ImageBitmap, scale: number): Pixels | null {
   return ctx.getImageData(0, 0, w, h);
 }
 
+/** The size of the picture as the browser reads it from the header (no pixels held); undefined if it cannot tell. */
+function sizeOf(file: Blob): Promise<{ width: number; height: number } | undefined> {
+  return new Promise((done) => {
+    const url = URL.createObjectURL(file);
+    const img = activeDocument.createEl("img");
+    const end = (r?: { width: number; height: number }) => {
+      img.onload = img.onerror = null;
+      URL.revokeObjectURL(url);
+      done(r);
+    };
+    img.onload = () => end({ width: img.naturalWidth, height: img.naturalHeight });
+    img.onerror = () => end();
+    img.src = url;
+  });
+}
+
+/** The bitmap of the file, decoded at most MAX_SIDE on the long side at once: a photo of 48 MP is never held in full (it would be 200 MB on a phone). */
+async function bitmapOf(file: Blob): Promise<ImageBitmap> {
+  const size = await sizeOf(file);
+  if (!size || Math.max(size.width, size.height) <= MAX_SIDE) return createImageBitmap(file);
+  // one side only: the other follows with the same proportions, whichever way a rotation mark turns the picture
+  const resize = size.width >= size.height ? { resizeWidth: MAX_SIDE } : { resizeHeight: MAX_SIDE };
+  return createImageBitmap(file, { ...resize, resizeQuality: "medium" });
+}
+
 /** The browser's detector class, if there is one. */
 const detectorClass = (): DetectorClass | undefined =>
   (activeWindow as { BarcodeDetector?: DetectorClass }).BarcodeDetector;
@@ -43,7 +68,7 @@ const detectorClass = (): DetectorClass | undefined =>
 export async function readQrFromFile(file: Blob): Promise<QrRead> {
   let bitmap: ImageBitmap;
   try {
-    bitmap = await createImageBitmap(file);
+    bitmap = await bitmapOf(file);
   } catch {
     return { ok: false, reason: "failed" };
   }
@@ -52,6 +77,7 @@ export async function readQrFromFile(file: Blob): Promise<QrRead> {
     return await readQr(source, {
       detector: detectorClass(),
       jsqr: async () => (await import("jsqr")).default,
+      pause: () => new Promise<void>((done) => window.setTimeout(done, 0)),
     });
   } finally {
     bitmap.close();

@@ -2,9 +2,9 @@
 // the browser's own `BarcodeDetector` where it exists and lists `qr_code`, otherwise (or when it finds nothing) jsQR (Apache-2.0).
 // The picture is read in memory and decoded on the device; nothing is sent, stored or opened. jsQR sits in `main.js` but its code
 // runs only on the first call (a dynamic import is kept lazy by esbuild's CommonJS wrapper, see the pull request of #413).
-// The decoded text is untrusted data (ADR 0017 choice 6): cut to 2000 characters, line breaks and control characters removed,
-// never opened or followed. This file is pure (the pixels come from src/qrPixels.ts), tested in tests/qrRead.test.ts.
-import { plainLine } from "./lineEscape";
+// The decoded text is untrusted data (ADR 0017 choice 6): never opened or followed. It is kept exactly as read (the code shown
+// at the till must encrypt the same text); a text above 2000 characters is refused, not cut. What could act in a note is made
+// harmless when the note is written (src/qrNumber.ts), not by changing the text. This file is pure (the pixels come from src/qrPixels.ts), tested in tests/qrRead.test.ts.
 
 /** The longest text taken from a code (ADR 0017 choice 6); more than any loyalty card needs. */
 export const MAX_QR_TEXT = 2000;
@@ -32,16 +32,54 @@ export interface Source {
   pixels: (scale: number) => Pixels | null;
 }
 
+/**
+ * jsQR's reader, always asked for one binarization ("dontInvert"). Its "onlyInvert" crashes in version 1.4.0 (it skips the inverted
+ * binarization it then reads), and "attemptBoth" doubles the work of every run, so a light-on-dark code is read from inverted pixels.
+ */
+export type JsQr = (
+  data: Uint8ClampedArray,
+  width: number,
+  height: number,
+  options: { inversionAttempts: "dontInvert" },
+) => { data: string } | null;
+
+/** The runs of jsQR in order: the usual dark-on-light first (full size, then half), light-on-dark last. A run is synchronous, so the page gets a breath between them. */
+const PASSES = [
+  { scale: 1, invert: false },
+  { scale: 0.5, invert: false },
+  { scale: 1, invert: true },
+] as const;
+
+/** The same picture with light and dark swapped (the colour channels only). */
+function inverted(px: Pixels): Pixels {
+  const data = new Uint8ClampedArray(px.data.length);
+  for (let i = 0; i < data.length; i += 4) {
+    data[i] = 255 - px.data[i];
+    data[i + 1] = 255 - px.data[i + 1];
+    data[i + 2] = 255 - px.data[i + 2];
+    data[i + 3] = px.data[i + 3];
+  }
+  return { data, width: px.width, height: px.height };
+}
+
 export interface Readers {
   detector?: DetectorClass;
   /** jsQR, loaded when it is first needed. */
-  jsqr: () => Promise<(data: Uint8ClampedArray, width: number, height: number) => { data: string } | null>;
+  jsqr: () => Promise<JsQr>;
+  /** A pause that lets the page draw (between two runs of jsQR); none: no pause. */
+  pause?: () => Promise<void>;
 }
 
-export type QrRead = { ok: true; text: string } | { ok: false; reason: "none" | "failed" };
+export type QrRead = { ok: true; text: string } | { ok: false; reason: "none" | "failed" | "long" };
 
-/** The text of a code, made safe: one line, no control or direction characters, at most MAX_QR_TEXT characters. */
-export const cleanQrText = (raw: string): string => plainLine(raw).slice(0, MAX_QR_TEXT).trim();
+/** The text of a code as read, only without spaces at its ends (the card dialog trims a number the same way). */
+export const cleanQrText = (raw: string): string => raw.trim();
+
+/** The result for a text read from a code: refused when it is longer than a card keeps. */
+const found = (raw: string): QrRead => {
+  const text = cleanQrText(raw);
+  return text.length > MAX_QR_TEXT ? { ok: false, reason: "long" } : { ok: true, text };
+};
 
 async function withDetector(cls: DetectorClass, image: unknown): Promise<string | null> {
   const formats = (await cls.getSupportedFormats?.()) ?? ["qr_code"];
@@ -56,18 +94,22 @@ export async function readQr(source: Source, readers: Readers): Promise<QrRead> 
   if (readers.detector && source.image) {
     try {
       const text = await withDetector(readers.detector, source.image);
-      if (text) return { ok: true, text: cleanQrText(text) };
+      if (text) return found(text);
     } catch {
       broke = true; // the picture or the detector failed; jsQR may still read it
     }
   }
   try {
     const jsQR = await readers.jsqr();
-    for (const scale of [1, 0.5]) {
-      const px = source.pixels(scale);
-      if (!px) break;
-      const hit = jsQR(px.data, px.width, px.height);
-      if (hit?.data) return { ok: true, text: cleanQrText(hit.data) };
+    const made = new Map<number, Pixels | null>();
+    for (const [n, pass] of PASSES.entries()) {
+      if (!made.has(pass.scale)) made.set(pass.scale, source.pixels(pass.scale));
+      const base = made.get(pass.scale);
+      if (!base) continue;
+      const px = pass.invert ? inverted(base) : base;
+      if (n) await readers.pause?.();
+      const hit = jsQR(px.data, px.width, px.height, { inversionAttempts: "dontInvert" });
+      if (hit?.data) return found(hit.data);
     }
     return broke ? { ok: false, reason: "failed" } : { ok: false, reason: "none" };
   } catch {

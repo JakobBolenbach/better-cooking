@@ -118,7 +118,9 @@ function useReadQr(f: Fields, api: CardsApi) {
         f.setInfo(tr("cardReadQrDone"));
       } else {
         f.setInfo(undefined);
-        f.setMessage(tr(r.reason === "none" ? "cardReadQrNone" : "cardReadQrFailed"));
+        f.setMessage(
+          tr(r.reason === "none" ? "cardReadQrNone" : r.reason === "long" ? "cardReadQrLong" : "cardReadQrFailed"),
+        );
       }
     } finally {
       setReading(false);

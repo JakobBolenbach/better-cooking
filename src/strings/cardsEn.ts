@@ -64,6 +64,7 @@ export const cardsEn: Record<keyof typeof cardsDe, string> = {
   cardReadQrDone: "The code was read. Check the text before you save.",
   cardReadQrNone: "No QR code was found in this picture. You can also type the content.",
   cardReadQrFailed: "The picture could not be read. You can also type the content.",
+  cardReadQrLong: "The code holds more than 2000 characters, more than a card keeps. You can type the content instead.",
   cardReadQrNote:
     "The picture is read on this device only and is not saved, only the text of the code goes into the card.",
   cardNumberHintQr: "The content of the QR code as text",
