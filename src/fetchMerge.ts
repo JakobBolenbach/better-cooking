@@ -29,6 +29,7 @@ import {
 } from "./priceCatalog";
 import { formatCatalog } from "./priceCatalogWrite";
 import { earlierRow, offerRow, regularRow, rowId } from "./fetchMergeRows";
+import type { RegionEntry } from "./chainRegions";
 import { buildHeader } from "./fetchMergeHeader";
 import { runEntry } from "./fetchMergeEntry";
 import { withoutOffers, type OfferLike } from "./fetchOfferCheck";
@@ -48,6 +49,8 @@ export interface ChainRun {
   reference?: true;
   /** The items regular prices were asked for. */
   wanted: WantedItem[];
+  /** The regions a store search found for the chain's stores: a note that does not hold an entry for the market id gets it (the market of the run is set over them). */
+  found?: readonly RegionEntry[];
   /** Markets that turned out not to be in the chain's market list in this run (D14): they are recorded in the note's `unlisted` list with today's day. */
   unlisted?: string[];
   /** Markets of that list that the run found again (a forced run checks them): their entry leaves the list. */

@@ -332,3 +332,34 @@ describe("the summary and the hint in the view", () => {
     expect(v.sources).toMatchObject({ chains: [], hint: "off" });
   });
 });
+
+describe("planSources: a Lidl stop without a known region (#402)", () => {
+  const LIDL = (id: string) =>
+    `# Stores\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Lidl | Lidl | | | ${id} | yes |\n`;
+  const lidlNote = (regions: { id: string; region: string }[]): string =>
+    formatCatalog(
+      {
+        header: { chain: "lidl", format: "chain", fetched: "2026-12-01T10:00", sources: [], misses: [], regions },
+        offers: [],
+        regular: [],
+      },
+      "Lidl",
+      "en",
+    );
+  const lidl = (stores: string, catalogs: Record<string, string>) =>
+    of(planInput(LIST, stores, { catalogs, today: TODAY }), "lidl");
+
+  it("is marked when the representative market has no region, with or without a note", () => {
+    expect(lidl(LIDL("DE90001"), {})?.regionUnknown).toBe(true);
+    expect(lidl(LIDL("DE90001"), { lidl: lidlNote([]) })?.regionUnknown).toBe(true);
+  });
+  it("is not marked when the note knows the region, or the stop has no Lidl market id (no run asks it)", () => {
+    expect(
+      lidl(LIDL("DE90001"), { lidl: lidlNote([{ id: "DE90001", region: "901" }]) })?.regionUnknown,
+    ).toBeUndefined();
+    expect(lidl(LIDL(""), {})?.regionUnknown).toBeUndefined();
+  });
+  it("is never marked for another chain", () => {
+    expect(of(input(["Penny"], { penny: note("penny", "Penny") }), "penny")?.regionUnknown).toBeUndefined();
+  });
+});

@@ -146,6 +146,11 @@ describe("foundStop and addressOf", () => {
       lng: 6.96,
       id: "DE1",
     });
+    expect(foundStop({ ...m, region: "901", nextRegion: "902" }, "Lidl")).toMatchObject({
+      region: "901",
+      nextRegion: "902",
+    });
+    expect(foundStop(m, "Lidl")).not.toHaveProperty("region");
     expect(foundStop({ ...m, name: "Kaufland Köln-Ehrenfeld" }, "Kaufland").name).toBe("Kaufland Köln-Ehrenfeld");
     expect(foundStop({ ...m, name: undefined, town: undefined }, "Penny").name).toBe("Penny");
     expect(addressOf({ zip: "50667" })).toBe("50667");

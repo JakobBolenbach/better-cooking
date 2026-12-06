@@ -1,4 +1,4 @@
-// The Stores note of the preview for ?nahe=...: the example note plus a place, and for ?nahe=liste a stops table with made-up stores, one of them
+// The Stores note of the preview for ?nahe=...: the example note plus a place, and for ?nahe=liste a stops table with made-up stores (?nahe=lidl: the same with the Lidl store switched on), one of them
 // outside the radius, one without a position and one switched off. Also the note language the preview writes in.
 import fixture from "bc-fixture";
 import type { NoteLang } from "../src/noteFormat";
@@ -25,10 +25,11 @@ export function nearNote(lang: NoteLang, mode: string | null, base: string): str
   const title = de ? "# Läden\n" : "# Stores\n";
   if (mode === "leer") return "";
   if (mode === "ort") return `${front}${title}`;
-  if (mode !== "liste") return base;
-  const rows = ROWS.map((r) => `| ${[r[0], r[1], r[2], r[3], r[4], de ? r[5] : EN_USE[r[5]]].join(" | ")} |`).join(
-    "\n",
-  );
+  if (mode !== "liste" && mode !== "lidl") return base;
+  // ?nahe=lidl: the list with the Lidl store switched on and no offer region known (the line about the national flyer).
+  const rows = ROWS.map((r) => (mode === "lidl" && r[0] === "Lidl" ? [...r.slice(0, 5), "ja"] : r))
+    .map((r) => `| ${[r[0], r[1], r[2], r[3], r[4], de ? r[5] : EN_USE[r[5]]].join(" | ")} |`)
+    .join("\n");
   return `${front}${title}\n## ${de ? "Filialen" : "Branches"}\n\n${de ? HEAD_DE : HEAD_EN}\n${rows}\n`;
 }
 

@@ -123,6 +123,8 @@ export function NearStops(p: {
   radius: number;
   /** The edits of the page: one at a time, what did not write is said. */
   edit: NearEdit;
+  /** A Lidl stop in use has no known offer region: one line under the Lidl stops says the national flyer is used (#402). */
+  lidlRegion?: boolean;
 }) {
   const { groups, edit } = p;
   const invalid = useMemo(() => invalidStopCount(p.text), [p.text]);
@@ -153,6 +155,11 @@ export function NearStops(p: {
       {groups.map((g) => (
         <section key={g.chainId} class="rz-near-kette" aria-label={g.chain}>
           <h3 class="rz-near-unter">{g.chain}</h3>
+          {p.lidlRegion && g.chainId === "lidl" && (
+            <p class="rz-hinweis" data-lidl-region>
+              {tr("nearLidlRegion", { search: tr("nearSearch") })}
+            </p>
+          )}
           <ul class="rz-near-liste">
             {g.items.map((it) => (
               <StopRow key={it.key} item={it} busy={edit.busy} onUse={write} />

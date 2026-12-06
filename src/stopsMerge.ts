@@ -22,6 +22,9 @@ export interface FoundStop {
   lng: number;
   /** The chain's market id or `osm:node/<n>`, `osm:way/<n>`. A `hand:` id is no result of a search. */
   id: string;
+  /** The offer or selling region the chain's list gave (Lidl, Penny); the table has no column for it, the chain's prices note keeps it (src/foundRegion.ts). */
+  region?: string;
+  nextRegion?: string;
 }
 
 export interface MergeInput {
