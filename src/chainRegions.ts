@@ -1,5 +1,6 @@
 // The offer region of the markets of a chain (issue #327, ADR 0012 D4 and D13): the stops table has no column for it, so the chain's note keeps it in
-// its header (`regions:`, one entry per market id). "Find stores" writes the region the chain's list gave, the migration takes it from the sections
+// its header (`regions:`, one entry per market id). "Find stores" writes the region the chain's list gave (into a note that is there, only for the stores of the table), the first
+// run writes the ones a store search found (src/searchState.ts, ChainRun.found) into the note it creates, the migration takes it from the sections
 // and the old notes of the beta, and a run keeps the one of the market it asked. The representative market (src/chainUse.ts) reads its region here, so
 // Lidl's flyer region and Penny's selling region are known for every stop of the chain, not only for the market the note was fetched for. Pure, no
 // Obsidian. Tested in tests/chainRegions.test.ts.

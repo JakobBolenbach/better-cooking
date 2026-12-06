@@ -9,7 +9,7 @@ import type { ChainRun } from "./fetchMerge";
 import { mergeRegions, withRegion } from "./chainRegions";
 import { gaveRows } from "./fetchStatus";
 import type { CatalogHeader, DayRange, OfferRow, PriceCatalog } from "./priceCatalog";
-import { MAX_UNLISTED } from "./priceCatalogHeader";
+import { MAX_REGIONS, MAX_UNLISTED } from "./priceCatalogHeader";
 
 const accepted = gaveRows;
 
@@ -81,9 +81,12 @@ export function buildHeader(
   const h = prev?.header ?? emptyHeader();
   const fresh = offers && !x.kept;
   const unlisted = mergedUnlisted(prev, r);
-  // The regions a store search found stay under the ones the note holds; the market of the run is set over both.
+  // The regions a store search found stay under the ones the note holds and take only the places that are free, so a full note loses none of its own
+  // entries to them; the market of the run is set over both.
   const held = h.regions ?? [];
-  const known = (r.found ?? []).filter((f) => !held.some((e) => e.id === f.id));
+  const known = (r.found ?? [])
+    .filter((f) => !held.some((e) => e.id === f.id))
+    .slice(0, Math.max(0, MAX_REGIONS - held.length));
   const base = known.length ? mergeRegions(held, known) : h.regions;
   const regions = r.market?.region
     ? withRegion(base, {
