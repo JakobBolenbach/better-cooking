@@ -92,7 +92,7 @@ export const withoutContainer = (text: string): string =>
  * oder kaltes Wasser" and "Kochendes oder warmes Wasser" are water whatever the case of the first word; otherwise they are noise
  * as everywhere ("lauwarme Milch" is "Milch").
  */
-const WATER_PRODUCT = /sprudel|still|mineral|sparkling|kohlens|medium|classic|prickel|soda|tonic|quell|heil/iu;
+export const WATER_PRODUCT = /sprudel|still|mineral|sparkling|kohlens|medium|classic|prickel|soda|tonic|quell|heil/iu;
 function mainText(name: string): string {
   // Water with a preparation ("Wasser (gekocht)", "Wasser, gefiltert") is water; sparkling, still and mineral water are products.
   const { main, tail } = split(name);
@@ -116,7 +116,8 @@ export function buyNames(name: string, fromRecipe = true): string[] {
     const whole = withoutAlternatives(name).replace(/[,()]/g, " ").replace(/\s+/g, " ").trim();
     return fromRecipe && !/\p{L}/u.test(whole) ? [] : [whole];
   }
-  // plainName drops temperature words ("kaltes oder lauwarmes Wasser" → "oder Wasser"): a separator left at an edge goes with them.
+  // plainName drops temperature words ("kalte oder warme Milch" → "oder Milch"): a separator left at an edge goes with them. (A water
+  // keeps its words through mainText, see above.)
   const edge = (t: string): string => t.replace(/^(?:oder|or)\s+|\s+(?:oder|or)$/iu, "");
   // A product the recipe's source names ("laut Quelle Himbeeressig") is tried before the general name ("Essig").
   const alternatives = alternativesOf(name);

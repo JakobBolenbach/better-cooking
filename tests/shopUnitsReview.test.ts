@@ -6,28 +6,11 @@ import { formatCatalog } from "../src/priceCatalogWrite";
 import { parseAmount } from "../src/shopAmount";
 import { bundle } from "../src/shopBundle";
 import { planInput, runPlan } from "../src/shopPlanItems";
-import { planView } from "../src/shopPlanView";
+import { shopPlanDe } from "../src/strings/shopPlanDe";
+import { shopPlanEn } from "../src/strings/shopPlanEn";
+import { plan, row } from "./shopUnitsPlanHelper";
 import { densityOf, isHerb } from "../src/unitConversion";
 import { ingredientKey } from "../src/ingredientKey";
-
-const HEAD = `# Stores
-
-## Lidl
-- Distance: 2 km
-
-## Prices
-
-| Store | Item | Brand | Price | Amount | From | Until | Seen | Source |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-`;
-const row = (item: string, amount: string, price: string) =>
-  `| Lidl | ${item} |  | ${price} | ${amount} |  |  | 2026-11-20 | manual |`;
-const plan = (list: string, ...prices: string[]) => {
-  const input = planInput(list, HEAD + prices.join("\n"));
-  const req = { today: "2026-12-01", mode: "atMost" as const, settings: { perStoreCost: 0, perKm: 0 } };
-  const result = runPlan(input, req);
-  return { result, view: planView(result, input, req), line: result.best?.stores[0]?.items[0] };
-};
 
 describe('a price "je Stück" is one whole pack of unknown content', () => {
   it("is told apart from a pack of pieces by the parser", () => {
@@ -188,6 +171,17 @@ ${handRows.join("\n")}
     expect(line?.unchecked).toBeUndefined();
   });
 
+  it("a fetched row without unit ('je Stück', '1', '1 Stück') is a checked pack for bunches and supersedes a hand row, a sized one does not", () => {
+    const hand = ["| Aldi | Petersilie |  | 1.00 | 1 Bund |  |  | 2026-11-20 | manual |"];
+    const superseded = (amount: string) =>
+      make("- [ ] 1 Bund Petersilie\n", hand, [
+        regular({ product: "Petersilie", id: "p", price: 0.8, amount }),
+      ]).prices.filter((p) => p.source !== "retailer page").length === 0;
+    for (const amount of ["je Stück", "1", "1 Stück"]) expect(superseded(amount), amount).toBe(true);
+    expect(superseded("10 g")).toBe(false);
+    expect(superseded("6 Stück")).toBe(false);
+  });
+
   it("still supersedes a hand row that the fetched row prices as checked", () => {
     const i = make(
       "- [ ] 20 g Gelatine\n",
@@ -206,6 +200,13 @@ describe("round 2 of #314", () => {
     // a pack of several pieces or of a weight is not one bunch of known content
     expect(plan("- [ ] 2 Bund Petersilie\n", row("Petersilie", "6 Stück", "0.99")).line?.unchecked).toBe(true);
     expect(plan("- [ ] 2 Bund Petersilie\n", row("Petersilie", "10 g", "0.99")).line?.unchecked).toBe(true);
+  });
+
+  it("the unchecked label does not claim an unknown pack size: 2 Bund against 10 g knows the 10 g", () => {
+    expect(plan("- [ ] 2 Bund Petersilie\n", row("Petersilie", "10 g", "0.99")).line?.unchecked).toBe(true);
+    expect(shopPlanDe.shopPlanUnchecked).not.toMatch(/unbekannt/);
+    expect(shopPlanEn.shopPlanUnchecked).not.toMatch(/unknown/);
+    expect(shopPlanEn.shopPlanUnchecked).toMatch(/cannot be checked/);
   });
 
   it("frozen and dry herbs are no fresh herb", () => {
