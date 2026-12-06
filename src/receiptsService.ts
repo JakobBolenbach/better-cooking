@@ -13,19 +13,10 @@ import { linkTarget } from "./storesCells";
 import { parseStoresNote } from "./storesNote";
 import type { NoteLang } from "./noteFormat";
 import { buildMemory, propose, type Memory, type NoteChoices } from "./receiptMatch";
-import {
-  dedupOf,
-  finalize,
-  frontMatterOf,
-  hasReceiptMarker,
-  noteText,
-  problems,
-  readHead,
-  readLines,
-  receiptFileBase,
-  yearOf,
-} from "./receiptNote";
+import { dedupOf, finalize, frontMatterOf, noteText, problems, receiptFileBase, yearOf } from "./receiptNote";
 import type { ReceiptFound } from "./moveNotesPlan";
+import { insideAny } from "./receiptWatch";
+import { ReceiptIndex, type ReceiptEntry } from "./receiptIndex";
 import { attachmentsFolder, placeSet, writeFolder } from "./receiptPlaces";
 import { readReceiptPdf } from "./receipts/readPdf";
 import { readReceiptText, type ImportFailure, type ImportResult } from "./receipts/readReceipt";
@@ -74,19 +65,30 @@ const FAILURES: Record<ImportFailure, Key> = {
 /** The extension of an original: a PDF only (a receipt file the plugin read). */
 const originalName = (base: string): string => `${base}.pdf`;
 
+/** A marked note as the name matching and the duplicate check read it (from its text, through the index). */
 interface Known extends NoteChoices {
   path: string;
-  mtime: number;
   dedup: string;
   /** The raw `original` field (a link), or "". */
   original: string;
 }
 
-export class ReceiptsService {
-  /** What was read from a marked note, by path, for the change time it was read at. */
-  private cache = new Map<string, Known>();
+const knownOf = (e: ReceiptEntry): Known => ({
+  path: e.path,
+  dedup: e.fields.dedup,
+  original: e.fields.original,
+  chain: e.fields.chain,
+  date: e.fields.date,
+  lines: e.lines ?? [],
+});
 
-  constructor(private host: ReceiptsHost) {}
+export class ReceiptsService {
+  /** What was read from the marked notes, once per change time, by the rule of ADR 0014 "Reading the marker and the fields for the readers" (src/receiptIndex.ts). */
+  readonly index: ReceiptIndex;
+
+  constructor(private host: ReceiptsHost) {
+    this.index = new ReceiptIndex({ vault: host.app.vault, metadataCache: host.app.metadataCache });
+  }
 
   private get vault() {
     return this.host.app.vault;
@@ -121,7 +123,11 @@ export class ReceiptsService {
       for (const f of this.host.lists.receipts.files(place)) {
         const k = await this.readNote(f);
         if (k)
-          out.push({ place, note: f.path, ...(k.original ? { original: this.originalPath(k.original, f.path) } : {}) });
+          out.push({
+            place,
+            note: f.path,
+            ...(k.fields.original ? { original: this.originalPath(k.fields.original, f.path) } : {}),
+          });
       }
     }
     return out;
@@ -168,38 +174,31 @@ export class ReceiptsService {
 
   // ---------------------------------------------------------------- the earlier receipts
 
-  /** The marked notes of the places, each read once per change time (a note without the marker is never read as a receipt). */
-  private async known(): Promise<Known[]> {
-    await this.host.lists.receipts.settle(this.places());
-    const out: Known[] = [];
-    for (const place of this.places()) {
-      for (const f of this.host.lists.receipts.files(place)) {
-        const k = await this.readNote(f);
-        if (k) out.push(k);
-      }
-    }
-    return [...new Map(out.map((k) => [k.path, k])).values()];
+  /** Is a path inside one of the places? (The events of the index are only kept for these.) */
+  inPlaces(path: string): boolean {
+    return insideAny(path, this.places());
   }
 
-  private async readNote(f: TFile): Promise<Known | undefined> {
-    const mtime = f.stat.mtime;
-    const had = this.cache.get(f.path);
-    if (had?.mtime === mtime) return had;
+  /** The notes of every place of the set, each path once (the places do not lie inside one another). The markers are not settled here: the readers read each note themselves and check the marker in its text; `settle` stays with `folder()` and the move. */
+  placeFiles(): TFile[] {
+    const all = this.places().flatMap((p) => this.host.lists.receipts.files(p));
+    return [...new Map(all.map((f) => [f.path, f])).values()];
+  }
+
+  /** The marked notes of the places, each read once per change time (a note without the marker is never read as a receipt). */
+  private async known(): Promise<Known[]> {
+    const out: Known[] = [];
+    for (const f of this.placeFiles()) {
+      const k = await this.readNote(f);
+      if (k) out.push(knownOf(k));
+    }
+    return out;
+  }
+
+  /** The entry of a note read from its text; undefined without the marker or when the note cannot be read. */
+  private async readNote(f: TFile): Promise<ReceiptEntry | undefined> {
     try {
-      const text = await this.vault.cachedRead(f);
-      if (!hasReceiptMarker(text)) return undefined;
-      const head = readHead(text) ?? {};
-      const k: Known = {
-        path: f.path,
-        mtime,
-        dedup: head.dedup ?? "",
-        original: head.original ?? "",
-        chain: head.chain ?? "",
-        date: head.date ?? "",
-        lines: readLines(text),
-      };
-      this.cache.set(f.path, k);
-      return k;
+      return await this.index.body(f);
     } catch {
       return undefined;
     }
@@ -238,7 +237,7 @@ export class ReceiptsService {
         written.push(original);
         await this.setFields(file, { original: `[[${original.path}]]` });
       }
-      this.cache.delete(file.path);
+      this.index.forget(file.path);
       return { ok: true, path: file.path, folder, ...(feed ? { fed: await this.feed(file, receipt) } : {}) };
     } catch (e) {
       for (const f of written)

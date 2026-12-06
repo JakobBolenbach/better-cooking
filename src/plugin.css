@@ -5490,3 +5490,102 @@ settings:
   justify-content: flex-end;
   gap: 8px;
 }
+
+/* ---------- Purchase history (ADR 0014): amounts with bars per month, store and category ---------- */
+.rz-vl-seite {
+  max-width: 720px;
+}
+.rz-vl-jahr {
+  max-width: 200px;
+}
+.rz-vl-summe {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.rz-vl-summe strong {
+  font-family: var(--k-serif);
+  font-size: 30px;
+  line-height: 1.15;
+  color: var(--k-tinte);
+}
+.rz-vl-gruppe {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.rz-root .rz-vl-titel {
+  margin: 0;
+  font-family: var(--k-serif);
+  font-size: 18px;
+  color: var(--k-tinte);
+}
+.rz-vl-liste {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* Name and amount on one line, the bar under them across the row. */
+.rz-vl-zeile {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  align-items: baseline;
+}
+.rz-vl-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--k-tinte);
+}
+.rz-vl-wert {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--k-tinte);
+  text-align: right;
+}
+.rz-vl-balken {
+  grid-column: 1 / -1;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--k-tief);
+  overflow: hidden;
+}
+.rz-vl-balken > span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--k-akzent);
+}
+/* A negative amount has no bar: its track is only an outline. */
+.rz-vl-minus .rz-vl-balken {
+  background: transparent;
+  border: 1px dashed var(--k-linie);
+}
+.rz-vl-pfand {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--k-linie);
+  color: var(--k-tinte);
+}
+.rz-vl-pfade {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.rz-root .rz-vl-pfad {
+  max-width: 100%;
+  height: auto;
+  min-height: 32px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+}

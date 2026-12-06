@@ -1,0 +1,113 @@
+// Preview of the page "Purchase history" (ADR 0014): ?verlauf=1 shows a year of invented receipts (verlauf=leer: none, verlauf=hinweise: a currency, a
+// broken date, a receipt in two places and a possible double, verlauf=lade: the tables are still being read, verlauf=lesen: the fields are still being read). The sums are the real ones
+// (src/receiptHistory.ts); every receipt here is invented, nothing is read or written.
+import { readHistory } from "../src/receiptHistory";
+import type { ReceiptEntry, ReceiptFields } from "../src/receiptIndex";
+import type { ReceiptLine } from "../src/receipts/types";
+import type { ReceiptHistoryApi } from "../src/ui/receiptHistoryUi";
+import { toast } from "./previewToast";
+
+const L = (name: string, totalCents: number, o: Partial<ReceiptLine> = {}): ReceiptLine => ({
+  name,
+  totalCents,
+  pack: "",
+  item: "",
+  kind: "",
+  ...o,
+});
+
+const BASKETS: ReceiptLine[][] = [
+  [
+    L("KIWI GOLD", 316, { item: "Kiwi" }),
+    L("HAFERDRINK", 218, { item: "Haferdrink" }),
+    L("BROT DUNKEL", 249, { item: "Brot" }),
+  ],
+  [
+    L("BANANEN", 197, { item: "Bananen" }),
+    L("MILCH 1L", 109, { item: "Milch" }),
+    L("PFAND EINWEG", 0, { totalCents: undefined, depositCents: 75 }),
+  ],
+  [
+    L("SPAGHETTI", 129, { item: "Spaghetti" }),
+    L("TOMATEN GESCH", 89, { item: "Tomaten" }),
+    L("ZAHNPASTA", 195, { item: "Zahnpasta" }),
+    L("KAFFEE", 599),
+  ],
+];
+
+function entry(path: string, date: string, chain: string, i: number, o: Partial<ReceiptFields> = {}): ReceiptEntry {
+  const lines = BASKETS[i % BASKETS.length];
+  const cents = lines.reduce((s, l) => s + (l.totalCents ?? 0) + (l.depositCents ?? 0), 0);
+  const deposit = lines.reduce((s, l) => s + (l.depositCents ?? 0), 0);
+  return {
+    path,
+    lines,
+    fields: {
+      chain,
+      date,
+      time: "",
+      total: (cents / 100).toFixed(2),
+      currency: "EUR",
+      deposit: deposit ? (deposit / 100).toFixed(2) : "",
+      dedup: `h${path.length}${i}${date}`,
+      original: "",
+      ...o,
+    },
+  };
+}
+
+function entries(mode: string | null): ReceiptEntry[] {
+  if (mode === "leer") return [];
+  const chains = ["REWE", "Penny", "REWE", "Lidl"];
+  const out: ReceiptEntry[] = [];
+  for (let m = 1; m <= 11; m++) {
+    for (let k = 0; k < 2 + (m % 3); k++) {
+      const date = `2026-${String(m).padStart(2, "0")}-${String(3 + k * 7).padStart(2, "0")}`;
+      out.push(
+        entry(
+          `Better Cooking/Private/Receipts/2026/${date} ${chains[(m + k) % 4]} a${m}${k}.md`,
+          date,
+          chains[(m + k) % 4],
+          m + k,
+        ),
+      );
+    }
+  }
+  out.push(entry("Better Cooking/Private/Receipts/2025/2025-12-20 Penny z1.md", "2025-12-20", "Penny", 1));
+  if (mode === "hinweise") {
+    // The total is below its line: a discount of no line, so "Other" is negative (drawn without a bar). And a deposit that is no number.
+    out.push({
+      path: "Better Cooking/Private/Receipts/2026/2026-06-09 Lidl r1.md",
+      lines: [L("MILCH 1L", 500, { item: "Milch" })],
+      fields: { ...entry("x", "2026-06-09", "Lidl", 0).fields, total: "4.00", deposit: "", dedup: "r1" },
+    });
+    out.push(
+      entry("Better Cooking/Private/Receipts/2026/2026-06-10 Lidl p1.md", "2026-06-10", "Lidl", 0, { deposit: "n/a" }),
+    );
+    out.push(
+      entry("Better Cooking/Private/Receipts/2026/2026-05-01 Shop u1.md", "2026-05-01", "Shop", 0, { currency: "USD" }),
+    );
+    out.push(entry("Better Cooking/Private/Receipts/2026/kaputt.md", "2026-13-99", "Shop", 0));
+    const first = out[0];
+    out.push({ ...first, path: first.path.replace("Better Cooking/Private/Receipts", "Private/Receipts") });
+    const second = out[1];
+    out.push({ ...second, path: second.path.replace(".md", " (conflicted copy).md") });
+  }
+  return out;
+}
+
+export function previewReceiptHistory(o: { mode: string | null }): ReceiptHistoryApi {
+  const notes = readHistory(entries(o.mode));
+  return {
+    heads: (progress) =>
+      o.mode === "lesen"
+        ? new Promise(() => progress(12, 30))
+        : Promise.resolve({ ...notes, receipts: notes.receipts.map(({ lines: _lines, ...r }) => r) }),
+    bodies: (progress) =>
+      o.mode === "lade"
+        ? new Promise(() => progress(12, 30))
+        : Promise.resolve(notes).then((n) => (progress(n.receipts.length, n.receipts.length), n)),
+    onChange: () => () => undefined,
+    openNote: (path) => toast(`Open ${path}`),
+  };
+}

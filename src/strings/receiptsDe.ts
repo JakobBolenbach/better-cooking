@@ -100,4 +100,29 @@ export const receiptsDe = {
   briefKeepReceipt: "Voreinstellung für das Feld im Prüfbildschirm. Aus ist die Voreinstellung.",
   setKeepReceiptDesc:
     "Das Original (PDF) enthält alles, was auf dem Bon steht. Du kannst es bei jedem Kassenbon einzeln ändern.",
+  pageReceiptHistory: "Einkaufsverlauf",
+  receiptHistoryCommand: "Einkaufsverlauf aus Kassenbons öffnen",
+  receiptHistoryButton: "Einkaufsverlauf",
+  receiptHistoryIntro:
+    "Was du ausgegeben hast, aus deinen Kassenbon Notizen gerechnet. Die Seite liest nur, sie speichert nichts und sendet nichts.",
+  receiptHistoryYear: "Jahr",
+  receiptHistoryTotal: "Ausgaben {year}",
+  receiptHistoryCount: "{count} Einkäufe",
+  receiptHistoryCountOne: "1 Einkauf",
+  receiptHistoryByMonth: "Pro Monat",
+  receiptHistoryByChain: "Pro Laden",
+  receiptHistoryByCategory: "Pro Kategorie",
+  receiptHistoryDeposit: "Pfand",
+  receiptHistoryDepositHint:
+    "Pfand steht für sich und zählt zu keiner Kategorie. Im Monat und im Laden ist er in der Summe.",
+  receiptHistoryReading: "Lese {read} von {of} Kassenbons",
+  receiptHistoryEmpty: "Noch keine Kassenbons. Importiere einen, dann erscheint hier der Verlauf.",
+  receiptHistoryImport: "Kassenbon importieren",
+  receiptHistoryUnreadable: "Nicht gezählt, weil Datum, Summe oder Pfand keine Zahl ist: {count}",
+  receiptHistoryForeign: "Nicht gezählt, weil die Währung nicht EUR ist: {count}",
+  receiptHistoryTwice: "Ein Kassenbon, der an zwei Orten liegt, ist einmal gezählt. Die anderen Kopien:",
+  receiptHistoryDoubles:
+    "Diese Notizen haben denselben Prüfwert und sind beide gezählt. Es können zwei Einkäufe sein oder eine Kopie, die ein Sync Werkzeug angelegt hat. Lösche eine Kopie, wenn es eine ist.",
+  receiptHistoryMore: "und {count} weitere Notizen",
+  receiptHistoryOpen: "Notiz öffnen: {path}",
 } as const;

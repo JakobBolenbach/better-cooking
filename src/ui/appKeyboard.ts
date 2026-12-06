@@ -73,7 +73,11 @@ export function useAppKeyboard(k: AppKeyboard) {
       page: [
         page !== "overview",
         () =>
-          page === "cards" || page === "receipts" || page === "stores" || page === "shopPlan"
+          page === "cards" ||
+          page === "receipts" ||
+          page === "receiptHistory" ||
+          page === "stores" ||
+          page === "shopPlan"
             ? k.leave()
             : k.goPage("overview"),
       ],

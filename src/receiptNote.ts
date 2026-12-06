@@ -227,7 +227,8 @@ function columnOf(header: string): Column | undefined {
   return COLUMNS.find((c) => HEADERS.en[c].toLowerCase() === key || HEADERS.de[c].toLowerCase() === key);
 }
 
-const money = (s: string): number | undefined => {
+/** A money cell or front matter value in whole cents (sign kept); undefined when empty or not a number. */
+export const readMoney = (s: string): number | undefined => {
   const v = s.trim() === "" ? undefined : parseMoney(s.replace(/^-/, ""));
   return v === undefined ? undefined : (s.trim().startsWith("-") ? -1 : 1) * Math.round(v * 100);
 };
@@ -253,10 +254,10 @@ export function readLines(text: string): ReceiptLine[] {
       name: get("name"),
       ...(qty === undefined ? {} : { qty }),
       ...(get("unit") ? { unit: get("unit") } : {}),
-      ...pick("unitCents", money(get("unitPrice"))),
-      ...pick("totalCents", money(get("total"))),
-      ...pick("discountCents", money(get("discount"))),
-      ...pick("depositCents", money(get("deposit"))),
+      ...pick("unitCents", readMoney(get("unitPrice"))),
+      ...pick("totalCents", readMoney(get("total"))),
+      ...pick("discountCents", readMoney(get("discount"))),
+      ...pick("depositCents", readMoney(get("deposit"))),
       ...(get("vat") ? { vat: get("vat") } : {}),
       pack: get("pack"),
       item: get("item"),
