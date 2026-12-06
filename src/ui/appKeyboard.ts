@@ -72,7 +72,10 @@ export function useAppKeyboard(k: AppKeyboard) {
       settingsBack: [page === "settings" && !!k.settingsBack, () => k.settingsBack?.()],
       page: [
         page !== "overview",
-        () => (page === "cards" || page === "stores" || page === "shopPlan" ? k.leave() : k.goPage("overview")),
+        () =>
+          page === "cards" || page === "receipts" || page === "stores" || page === "shopPlan"
+            ? k.leave()
+            : k.goPage("overview"),
       ],
     },
     onClearSearch: k.onClearSearch,

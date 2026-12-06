@@ -74,12 +74,20 @@ const notesIn = (s: ReturnType<typeof setup>, dir: string) =>
 describe("reading", () => {
   it("writes nothing, in the vault or in the settings", async () => {
     const s = setup();
-    const r = await s.service.readPdf("bon.pdf", pdf());
+    const r = await s.service.readPdf("bon.pdf", 8, async () => pdf());
     await s.service.readText(REWE_BON);
     expect(r.ok).toBe(false);
     expect(s.created).toEqual([]);
     expect(s.files.size).toBe(0);
     expect(s.save).not.toHaveBeenCalled();
+  });
+
+  it("refuses a PDF over 5 MB by its size, before its bytes are read", async () => {
+    const read = vi.fn(async () => pdf());
+    const r = await setup().service.readPdf("big.pdf", 5 * 1024 * 1024 + 1, read);
+    expect(r.ok).toBe(false);
+    expect(!r.ok && r.message).toContain("5 MB");
+    expect(read).not.toHaveBeenCalled();
   });
 
   it("says why a text cannot be read, in words", async () => {

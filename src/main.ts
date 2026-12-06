@@ -67,6 +67,7 @@ import { isNewInstall, newInstallMemory } from "./installState";
 import { LOCAL_KEYS } from "./localKeys";
 import { RELEASES } from "./strings/whatsNew";
 import { localStore, type LocalStore } from "./localStore";
+import { ReceiptsService } from "./receiptsService";
 
 export default class BetterCookingPlugin extends Plugin {
   /** Shopping list and meal plan notes. */
@@ -140,6 +141,13 @@ export default class BetterCookingPlugin extends Plugin {
     own: () => this.settings.cardsNote,
     // The old layout pins a note at its old place (ADR 0012); in the tree, and for a note at the other layout's place, nothing is pinned (ADR 0015 point 7).
     pin: (cardsNote) => (this.lists.pinnable("cardsNote", cardsNote) ? this.save({ cardsNote }) : undefined),
+  });
+  /** Receipt notes and kept originals (ADR 0014, src/receiptsService.ts). */
+  receipts = new ReceiptsService({
+    app: this.app,
+    noteLang: () => this.noteLang(),
+    settings: () => this.settings,
+    lists: this.lists,
   });
   /** The command that moves the notes into `Better Cooking/` (ADR 0015, src/moveNotesService.ts). */
   mover = createMover(this);

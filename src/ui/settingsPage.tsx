@@ -27,6 +27,8 @@ export type SettingsPageProps = SetupPageProps & {
   registerBack?: (back: (() => void) | null) => void;
   /** Goes to the page Cards (a link under the options of the shopping list); unset: no link. */
   onCards?: () => void;
+  /** Goes to the page Receipts (a link under the options of the shopping list, ADR 0014); unset: no link. */
+  onReceipts?: () => void;
 };
 
 /** The guided changes of a category: rows that open one step each, with what is set now. */
@@ -138,12 +140,20 @@ function CategoryPage(
           </div>
         </details>
       )}
-      {p.category === "shopping" && p.onCards && (
-        <div>
-          <button type="button" class="rz-knopf" onClick={p.onCards}>
-            <Icon n="etikett" large={16} />
-            {tr("cardsSettingsOpen")}
-          </button>
+      {p.category === "shopping" && (p.onCards || p.onReceipts) && (
+        <div class="rz-bon-wahl">
+          {p.onCards && (
+            <button type="button" class="rz-knopf" onClick={p.onCards}>
+              <Icon n="etikett" large={16} />
+              {tr("cardsSettingsOpen")}
+            </button>
+          )}
+          {p.onReceipts && (
+            <button type="button" class="rz-knopf" onClick={p.onReceipts}>
+              <Icon n="notiz" large={16} />
+              {tr("receiptsImportButton")}
+            </button>
+          )}
         </div>
       )}
     </div>

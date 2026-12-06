@@ -29,6 +29,9 @@ import type { NearApi } from "../nearApi";
 import type { MigrateApi } from "../migrateService";
 import { CardsPage } from "./cardsPage";
 import type { CardsApi, CardsUi } from "./cardsUi";
+import { ReceiptsPage } from "./receiptsPage";
+import type { ReceiptsApi } from "./receiptsUi";
+import type { ReceiptDraft } from "../receiptsService";
 
 /** What the host (Obsidian view or preview) gives the pages: the notes' text, the changes and the notes themselves. */
 export interface SubPageProps {
@@ -78,6 +81,10 @@ export interface SubPageProps {
   onShop: (path: string, factor: number, skip: string[]) => void;
   /** The loyalty cards (page "Cards", #238). */
   cards?: CardsApi;
+  /** The receipts (page "Receipts", ADR 0014). */
+  receipts?: ReceiptsApi;
+  /** The review the page "Receipts" opens on (the browser preview only; the plugin starts at the import). */
+  receiptsStart?: ReceiptDraft;
   /** "Read with my AI" on the page "What can I cook?" (#249); unset without an own AI. */
   cookRead?: CookRead;
   /** "Ideas from your AI" on that page (#249); unset without an own AI. */
@@ -121,6 +128,7 @@ export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & 
         registerBack={p.registerSettingsBack}
         onStores={() => p.onPage("stores")}
         onCards={p.cards ? () => p.onPage("cards") : undefined}
+        onReceipts={p.receipts ? () => p.onPage("receipts") : undefined}
       />
     ) : null;
   if (p.page === "shopPlan")
@@ -179,6 +187,8 @@ export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & 
       />
     );
   if (p.page === "cards") return p.cards ? <CardsPage api={p.cards} ui={p.cardsUi} onBack={p.onLeave} /> : null;
+  if (p.page === "receipts")
+    return p.receipts ? <ReceiptsPage api={p.receipts} start={p.receiptsStart} onBack={p.onLeave} /> : null;
   if (p.page === "cook")
     return (
       <CookPage

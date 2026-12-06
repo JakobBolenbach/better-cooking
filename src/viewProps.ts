@@ -38,6 +38,7 @@ import { BUBBLE_KEY } from "./timerBubble";
 import { RESUME_KEY, createResume } from "./cookingResume";
 import { keyFor, statusValueFor } from "./noteFormat";
 import { cookReader } from "./cookReader";
+import { pickPdfFromVault } from "./receiptPicker";
 
 /** What the view has read and what opened it. */
 export interface ViewState {
@@ -152,6 +153,15 @@ function listProps({ v, s, p }: Ctx) {
       onPhotoDrop: (target: string) => p.cards.dropPhoto(target),
       photoUrl: (target: string) => p.cards.photoUrl(target),
       onOpenNote: () => void p.cards.openNote(),
+    },
+    receipts: {
+      keepOriginalPreset: p.settings.keepReceiptOriginal,
+      pickFromVault: () => pickPdfFromVault(p.app),
+      readPdf: (f) => p.receipts.readPdf(f.name, f.size, f.read),
+      readText: (text: string) => p.receipts.readText(text),
+      duplicate: (r) => p.receipts.duplicate(r),
+      save: (draft, receipt, keep) => p.receipts.save(draft, receipt, keep),
+      openNote: (path: string) => void p.receipts.open(path),
     },
   } satisfies Partial<AppProps>;
 }

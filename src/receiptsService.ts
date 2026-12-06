@@ -23,6 +23,7 @@ import {
 } from "./receiptNote";
 import { attachmentsFolder, placeSet, writeFolder } from "./receiptPlaces";
 import { readReceiptPdf, readReceiptText, type ImportFailure, type ImportResult } from "./receipts/readReceipt";
+import { RECEIPT_MAX_BYTES } from "./receipts/textLines";
 import type { Receipt, ReceiptSource } from "./receipts/types";
 import { createNote, ensureFolder, findFile, findFolder, pathTaken } from "./vaultNames";
 import type { Settings } from "./settings";
@@ -97,7 +98,10 @@ export class ReceiptsService {
 
   // ---------------------------------------------------------------- reading a file or a text
 
-  async readPdf(name: string, data: ArrayBuffer): Promise<ReadOutcome> {
+  /** A PDF: a file over the size cap is refused before its bytes are read at all. */
+  async readPdf(name: string, size: number, read: () => Promise<ArrayBuffer>): Promise<ReadOutcome> {
+    if (size > RECEIPT_MAX_BYTES) return this.draftOf({ ok: false, reason: "size" }, "pdf");
+    const data = await read();
     return this.draftOf(await readReceiptPdf(data), "pdf", { name, data });
   }
 
