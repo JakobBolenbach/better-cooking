@@ -239,6 +239,21 @@ describe("the run", () => {
   });
 });
 
+describe("a second run with a folder at the target of the prices", () => {
+  it("keeps the mark and shows the old prices folder as blocked, so the pair is not split for good", async () => {
+    const r = move(
+      { "Better Cooking/Läden.md": STORES, "Preise/Lidl.md": "old", "Better Cooking/Preise/Aldi.md": "other" },
+      { settings: { moveUnfinished: "Preise", storesNote: "Better Cooking/Läden.md" } },
+    );
+    const plan = await r.mover.plan();
+    expect(plan.clearMark).toBe(false);
+    expect(plan.items.find((m) => m.kind === "prices")).toMatchObject({ from: "Preise", collision: "exists" });
+    await r.mover.run(plan);
+    expect(r.plugin.settings.moveUnfinished).toBe("Preise");
+    expect(r.files.has("Preise/Lidl.md")).toBe(true);
+  });
+});
+
 describe("while the mark is set", () => {
   it("a fetch is refused and the user is told once on their own tap; an automatic try says nothing", async () => {
     const say = vi.fn();

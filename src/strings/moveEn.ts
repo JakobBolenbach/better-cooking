@@ -34,7 +34,7 @@ export const moveEn: Record<keyof typeof moveDe, string> = {
   moveFailed: "Move stopped at “{path}”: {error}. Run the command again, it continues.",
   moveUnfinished: "A move of your notes is unfinished. Run the command again.",
   moveOffer:
-    "Better Cooking puts new notes into the folder “Better Cooking”. Your earlier ones stay where they are. The command “Move my notes into Better Cooking” shows what moves before it moves anything.",
+    "Your notes stay where they are. If you want them in the folder “Better Cooking”, the command “Move my notes into Better Cooking” moves them, and it shows what moves before it moves anything.",
   moveTwoPlaces:
     "Your Better Cooking notes lie in two places: at the top of the vault and in the folder “Better Cooking”. The command “Move my notes into Better Cooking” shows what moves before it moves anything.",
   moveUnfinishedHint: "A move of your notes is unfinished. Run the command again, then the prices are back.",

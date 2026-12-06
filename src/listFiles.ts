@@ -62,7 +62,16 @@ export class ListFiles {
   /** A vault event: worked out again if it touches a place the layout depends on, and the resolved paths are dropped. */
   vaultEvent(kind: "modify" | "other", path: string, old?: string) {
     // A change of a note's text only matters where entries are counted; created, deleted and renamed files always drop the resolved paths.
-    if (this.layout.event(kind, path, old) || kind === "other") this.forget();
+    const hit = this.layout.event(kind, path, old);
+    if (hit || kind === "other") this.forget();
+    // A changed list note at the top is unread until it is counted again, and an unread note counts as old evidence: read it now, so the window is short.
+    if (hit && kind === "modify") void this.settle().catch(() => undefined);
+  }
+
+  /** The recipe folder for a write: the notes the layout depends on are read first (ADR 0015 point 4), so a write never lands in a layout that a note not read yet would have changed. */
+  async recipeFolderForWrite(): Promise<string> {
+    await this.settle();
+    return this.layout.recipeFolder();
   }
 
   /** A note was created, renamed or deleted: resolved paths are worked out again. */

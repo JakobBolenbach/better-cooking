@@ -157,7 +157,7 @@ export class SetupService {
       addExample: async () => {
         try {
           const format = p.noteFormat();
-          const saved = await saveRecipe(p.app, p.resolvedFolder(), exampleRecipe(format.lang), {
+          const saved = await saveRecipe(p.app, await p.writeFolder(), exampleRecipe(format.lang), {
             extraProperties: p.extraProperties(format),
             format,
             coverFile: exampleCover(),

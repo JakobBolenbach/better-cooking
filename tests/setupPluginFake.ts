@@ -71,6 +71,7 @@ export function fakePlugin(o: FakeOptions = {}) {
     },
     lists: { isListNote: (p: string) => p === "Einkaufsliste.md", layout: { automaticFolder: () => "Recipes" } },
     resolvedFolder: () => (settings.folderAuto ? "Recipes" : settings.folder),
+    writeFolder: async () => (settings.folderAuto ? "Recipes" : settings.folder),
     noteFormat: (): NoteFormat => makeNoteFormat(settings.noteFormat === "en" ? "en" : "de").format,
     extraProperties: () => [] as [string, string][],
     secret: (id: string) => secrets.get(id) ?? null,

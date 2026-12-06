@@ -480,6 +480,31 @@ describe("recalculation", () => {
     expect(r.lists.layout.current()).toBe("old");
   });
 
+  it("a write waits for the read of a changed list note and does not land in the old layout's folder meanwhile", async () => {
+    const r = layoutSetup({
+      "Shopping list.md": "# Shopping list\n",
+      "Better Cooking/Stores.md": "",
+    });
+    await r.lists.settle();
+    expect(r.plugin.resolvedFolder()).toBe("Better Cooking/Recipes");
+    // The user edits the note without a checkbox: it is unread until it is counted again, and an unread note counts as present.
+    r.vaultFake.texts.set("Shopping list.md", "# Shopping list\nonly words\n");
+    r.vaultFake.files.get("Shopping list.md")!.stat.mtime = 2;
+    const settle = vi.spyOn(r.lists, "settle");
+    r.lists.vaultEvent("modify", "Shopping list.md");
+    expect(settle).toHaveBeenCalledTimes(1);
+    expect(r.plugin.resolvedFolder()).toBe("Recipes");
+    expect(await r.lists.recipeFolderForWrite()).toBe("Better Cooking/Recipes");
+    expect(r.lists.layout.current()).toBe("tree");
+  });
+
+  it("a modify of a note that is no list note costs no read", async () => {
+    const r = layoutSetup({ "Better Cooking/Recipes/Brot.md": "# Brot", "Notes.md": "x" });
+    const settle = vi.spyOn(r.lists, "settle");
+    r.lists.vaultEvent("modify", "Notes.md");
+    expect(settle).not.toHaveBeenCalled();
+  });
+
   it("an empty vault without a default-named list note is decided without a read", async () => {
     const r = layoutSetup({ "Better Cooking/x.md": "" });
     const read = vi.spyOn(r.vault, "cachedRead");

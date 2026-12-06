@@ -96,6 +96,7 @@ export function setup(files: Record<string, string>, jobs: Job[] = [job()], devi
   const plugin = {
     settings: { folder: FOLDER, jobs, coverUrls: {} as Record<string, string> },
     resolvedFolder: () => FOLDER,
+    writeFolder: async () => FOLDER,
     save: async (s: { jobs?: Job[] }) => {
       if (s.jobs) plugin.settings.jobs = s.jobs;
     },

@@ -35,7 +35,7 @@ export const moveDe = {
   moveFailed: "Verschieben abgebrochen bei „{path}“: {error}. Mach den Befehl noch einmal, er setzt fort.",
   moveUnfinished: "Das Verschieben deiner Notizen ist nicht fertig. Führe den Befehl noch einmal aus.",
   moveOffer:
-    "Better Cooking legt neue Notizen in den Ordner „Better Cooking“. Deine bisherigen bleiben, wo sie sind. Der Befehl „Meine Notizen nach Better Cooking verschieben“ zeigt dir vorher, was sich bewegt.",
+    "Deine Notizen bleiben, wo sie sind. Wenn du sie im Ordner „Better Cooking“ haben willst, verschiebt sie der Befehl „Meine Notizen nach Better Cooking verschieben“, und er zeigt dir vorher, was sich bewegt.",
   moveTwoPlaces:
     "Deine Notizen von Better Cooking liegen an zwei Orten: oben im Vault und im Ordner „Better Cooking“. Der Befehl „Meine Notizen nach Better Cooking verschieben“ zeigt dir vorher, was sich bewegt.",
   moveUnfinishedHint:

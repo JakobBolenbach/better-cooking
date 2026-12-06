@@ -270,6 +270,11 @@ export default class BetterCookingPlugin extends Plugin {
     return this.lists.layout.recipeFolder();
   }
 
+  /** The recipe folder for a write that creates a note (import, idea, translation, example): after the notes the layout depends on are read. */
+  writeFolder(): Promise<string> {
+    return this.lists.recipeFolderForWrite();
+  }
+
   /** Different recipe folder: save and reload all open views. A path is explicit (`folderAuto` false); `auto` goes back to the layout's place. */
   changeFolder(folder: string) {
     return this.reloadAfter({ folder, folderAuto: false });

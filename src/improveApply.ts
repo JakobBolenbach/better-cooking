@@ -221,7 +221,7 @@ export async function saveProposalAsRecipe(plugin: BetterCookingPlugin, proposal
   const read = await readValid(plugin, proposal);
   if (!read) return undefined;
   const schema = schemaFromRecipe(read.recipe);
-  const folder = await ensureFolder(app.vault, plugin.resolvedFolder(), plugin.resolvedFolder());
+  const folder = await ensureFolder(app.vault, await plugin.writeFolder(), plugin.resolvedFolder());
   const base = fileName(schema.title);
   const name = freeNoteName(app.vault, folder, base);
   const { cover, timeline } = imagesOf(plugin, read.job);

@@ -27,7 +27,7 @@ export interface MoveHost {
 /** What the dialog shows and the run uses. */
 export interface MovePlan {
   items: MoveItem[];
-  /** A mark of an earlier run is set but there is nothing of the pair left to move: the run only clears it. */
+  /** A mark of an earlier run is set and its old prices folder is gone: the run only clears it. */
   clearMark: boolean;
   /** Obsidian updates links on a move (its setting), so the dialog can say so. `undefined`: not known. */
   updatesLinks: boolean | undefined;
@@ -65,15 +65,25 @@ export class MoveNotes {
     note("mealPlan", h.lists.mealPlanPath());
     note("storesNote", h.lists.storesPath());
     note("cardsNote", h.lists.cardsPath());
-    // The prices folder: next to the Stores note, or, in an interrupted run, where the mark says it was.
-    const mark = h.settings().moveUnfinished;
-    const prices =
-      h.catalogs.existingFolder() ?? (typeof mark === "string" && mark ? findFolder(this.vault, mark) : null);
+    // The prices folder: where the mark says it was, as long as that folder is there (an interrupted run, even if a second folder stands at the target), else next to the Stores note.
+    const marked = this.markedFolder();
+    const prices = marked ?? h.catalogs.existingFolder();
     if (prices) out.prices = prices;
     // The top level of the vault is no folder to move.
     const recipes = h.recipeFolder();
     if (recipes && findFolder(this.vault, recipes) !== null) out.recipes = findFolder(this.vault, recipes) ?? recipes;
     return out;
+  }
+
+  /** The folder the mark of an unfinished run points at, if it is still there. */
+  private markedFolder(): string | null {
+    const mark = this.host.settings().moveUnfinished;
+    return typeof mark === "string" && mark ? findFolder(this.vault, mark) : null;
+  }
+
+  /** The mark goes only when the old prices folder is gone: a blocked prices move keeps it, so the pair is not split for good. */
+  private markDone(): boolean {
+    return !!this.host.settings().moveUnfinished && this.markedFolder() === null;
   }
 
   /** Links in other notes to a note, or to anything inside a folder. */
@@ -98,11 +108,10 @@ export class MoveNotes {
         this.vault.getAbstractFileByPath(normalizePath(p)) ? "exact" : pathTaken(this.vault, p) ? "case" : null,
       linksTo: (p, f) => this.linksTo(p, f),
     });
-    const markSet = !!this.host.settings().moveUnfinished;
     const config = (this.vault as unknown as { getConfig?: (k: string) => unknown }).getConfig?.("alwaysUpdateLinks");
     return {
       items,
-      clearMark: markSet && !items.some((m) => m.kind === "prices" && !m.collision),
+      clearMark: this.markDone(),
       updatesLinks: typeof config === "boolean" ? config : undefined,
     };
   }
@@ -166,8 +175,7 @@ export class MoveNotes {
         moved++;
       }
       // The pair is whole again (both moved now, or the Stores note was moved by the run before): the mark goes.
-      if (this.host.settings().moveUnfinished && (prices || plan.clearMark))
-        await this.host.save({ moveUnfinished: "" });
+      if (this.markDone()) await this.host.save({ moveUnfinished: "" });
     } catch (e) {
       const at = todo[moved]?.from ?? "";
       new Notice(tr("moveFailed", { path: at, error: errorText(e) }));
