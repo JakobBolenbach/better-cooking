@@ -4,7 +4,7 @@
 
 import { cents } from "./money";
 import { baseUnit } from "./units";
-import { readPackText } from "./packText";
+import { namesPack, readPackText } from "./packText";
 import { amountKind } from "./shopBundle";
 import { estimatedGrams, pieceWeight } from "./pieceWeights";
 import { convertUnit, gramsToMl, isHerb, mlToGrams } from "./unitConversion";
@@ -24,12 +24,11 @@ function readPack(text: string, key: string): (NonNullable<ReturnType<typeof par
 
 /**
  * A row "je Stück" whose product names its size ("Rispentomaten 500 g", also "Rispentomaten 1 kg", "Limetten 5 Stück") is a pack of that
- * size, not one piece: a need in grams or millilitres is priced by it, never as a count of pieces (500 g of tomatoes against that tray
- * are one tray, not seven pieces; 150 g of limes against a net of 5 are one net, not three pieces; 400 ml of cream against
- * "Schlagsahne 200 ml" are two packs). A need in pieces ("6 Tomaten") reads a titled count as it is, and a titled weight only when it
- * is clearly more than one piece (twice the piece weight of the item, with or without "ca.": 6 x 80 g are one 500-g tray, also \"1 kg\"). A weight near one piece
- * ("Salatgurke ca. 350 g" for "1 Gurke", the table is rounded up) describes the piece, so the row stays per piece; an item without a
- * piece weight keeps the row per piece, too. Millilitres of a titled volume are no piece weight, so a need in pieces never reads them.
+ * size, not one piece. A need in grams or millilitres is priced by it, never as a count of pieces (500 g of tomatoes against that tray
+ * are one tray, not seven pieces; 150 g of limes against a net of 5 are one net; 400 ml of cream against "Schlagsahne 200 ml" are two
+ * packs). A title with "ca." is an approximation, so that price is marked as estimated. A need in pieces ("6 Tomaten") reads a titled
+ * count as it is. A titled weight is the pack or the piece by the one decision of `isPack`, which looks at both sides; an item without
+ * a piece weight keeps the row per piece. Millilitres of a titled volume are no piece weight, so a need in pieces never reads them.
  * The title always names a pack, never loose goods, so it is read without the item (the 1-kg rule of readPackText is for the Amount
  * field). The row comes back with that size as its Amount, so the price, the packs and the plan line all read the same pack
  * ("2 × 500 g"); any other row comes back unchanged. The result is kept per row and need, so repeated calls cost one lookup.
@@ -50,10 +49,23 @@ export function withTitledPack(row: PriceRow, item: PriceWish): PriceRow {
 
 /** The titled packs per row and need (withTitledPack); an already sized row comes back as it is. */
 const TITLED = new WeakMap<PriceRow, Map<string, PriceRow>>();
+/** The rows whose title only gives its weight about ("ca. 350 g"): the price made from them is an estimate (priceNeed). */
+const APPROXIMATE = new WeakSet<PriceRow>();
+const ABOUT = /(?:^|[^\p{L}])(?:ca\.?|circa|etwa|ungefähr)(?![\p{L}])|~/iu;
+
 /**
- * A titled weight is a pack, not one piece, from this many piece weights on. A single piece can weigh well above the table (it is a
- * medium piece), so a clear multiple is needed, with or without "ca.": a two-piece tray ("Zucchini ca. 600 g", 2.4 times) is a pack.
+ * Is a titled weight (`grams`) the pack of `count` pieces of `each` grams, or the weight of one piece? Both readings are measured on the
+ * same scale: the weight is `grams / each` pieces, one piece or `count` pieces, so it is the pack when that number is nearer to `count`
+ * than to 1, that is from the geometric mean of the two on (`sqrt(count)`: two pieces from 1.4 times the piece weight, three from 1.7,
+ * four from 2). A single piece never reads as a pack below twice its weight (the price is the same either way). The table is rounded up,
+ * so a tray of light pieces ("Spitzpaprika rot 200 g" for 2) and a heavy single piece ("Zucchini ca. 400 g" for 3) both stay on the
+ * right side of their count. A word for a pack in the title ("Schale", "Netz", "Beutel", "2 x 500 g") settles it at once.
  */
+function isPack(grams: number, each: number, count: number, title: string): boolean {
+  if (namesPack(title)) return true;
+  return grams / each >= (count < PACK_RATIO ? PACK_RATIO : Math.sqrt(count));
+}
+/** A single piece is a pack from this many piece weights on (with one piece there is no count to measure it against). */
 const PACK_RATIO = 2;
 
 function readTitledPack(row: PriceRow, item: PriceWish, text: string, measured: boolean): PriceRow {
@@ -64,8 +76,13 @@ function readTitledPack(row: PriceRow, item: PriceWish, text: string, measured: 
   const each = pieceWeight(item.key);
   const [base, factor] = baseUnit(titled.unit);
   const fits =
-    !titled.unit || measured || (base === "g" && each !== undefined && titled.size * factor >= each * PACK_RATIO);
-  return fits ? { ...row, amount: read.amount } : row;
+    !titled.unit ||
+    measured ||
+    (base === "g" && each !== undefined && isPack(titled.size * factor, each, item.amount ?? 1, row.product ?? ""));
+  if (!fits) return row;
+  const out = { ...row, amount: read.amount };
+  if (measured && ABOUT.test(row.product ?? "")) APPROXIMATE.add(out);
+  return out;
 }
 
 /** Whole packs the item's need takes from a row with a pack amount; undefined otherwise. `need`: the amount the price was made for. */
@@ -219,7 +236,8 @@ export function priceNeed(source: PriceRow, item: PriceWish, estimate = false, u
   const direct = priceIn(priced, { amount: item.amount, unit: item.unit });
   if (direct !== null) {
     const converted =
-      (item.estimatedPart || item.convertedPart || pack.table) && (item.unit === "g" || item.unit === "ml");
+      (item.estimatedPart || item.convertedPart || pack.table || APPROXIMATE.has(row)) &&
+      (item.unit === "g" || item.unit === "ml");
     return {
       ...direct,
       ...(converted ? { estimated: item.amount, ...(item.unit === "ml" ? { estimatedUnit: "ml" as const } : {}) } : {}),

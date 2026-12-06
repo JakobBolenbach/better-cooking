@@ -54,10 +54,11 @@ export const isMassForm = (word: string): boolean => MASS_FORMS.some((f) => word
 
 /**
  * Words that make "Paprika" the ground spice: "Paprika scharf", "Paprika mild", "Paprika ungarisch", "Paprika süß", "Paprika Delikatess"
- * (a fresh pepper is never sold so; it is "rote Paprika" or "Spitzpaprika"). The words are ingredientKey words: ß folds to "ss".
+ * and in English "sweet paprika", "hot paprika" (without "bell" the English word is the spice; "smoked" is a processed word). A fresh pepper
+ * is never sold so: it is "rote Paprika", "Spitzpaprika" or "bell pepper". The words are ingredientKey words: ß folds to "ss".
  */
 const PAPRIKA_SEASONING = new Set(
-  ["scharf", "mild", "ungarisch", "süß", "delikatess", "delikat"].map((w) => ingredientKey(w)),
+  ["scharf", "mild", "ungarisch", "süß", "delikatess", "delikat", "sweet", "hot", "spicy"].map((w) => ingredientKey(w)),
 );
 /** Is this key (the words of an ingredientKey) the ground spice Paprika by a seasoning word ("paprika scharf")? */
 export const isSpicePaprikaKey = (words: string[]): boolean =>

@@ -20,8 +20,8 @@ const WEIGHTS: [string[], number][] = [
   [["Möhre", "Karotte", "carrot"], 80],
   [["Tomate", "tomato"], 80],
   [["Paprika", "bell pepper"], 160],
-  // Estimates like the others: a pointed pepper is a little lighter than a bell pepper; a walnut kernel (half of a nut) is about 5 g.
-  [["Spitzpaprika", "pointed pepper"], 160],
+  // Estimates like the others: a pointed pepper is lighter than a bell pepper (about 100 to 120 g); a walnut kernel (half of a nut) is about 5 g.
+  [["Spitzpaprika", "pointed pepper"], 120],
   [["Walnusskern", "Walnuss", "walnut kernel"], 5],
   [["Chilischote", "chili"], 15],
   [["Zucchini", "courgette"], 250],

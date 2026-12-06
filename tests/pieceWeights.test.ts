@@ -352,7 +352,7 @@ describe("a weight on the list against a market that sells by the piece (#410)",
     // A kilo title near one piece is still the piece.
     expect(one("Blumenkohl", "Blumenkohl 1 kg", 1)).toMatchObject({ price: 2.5 });
   });
-  it("keeps a heavier single piece as the piece when the title says ca.: 3 Zucchini against Zucchini ca. 400 g are three", () => {
+  it("keeps a heavier single piece as the piece below the middle of one and three pieces: 3 Zucchini against a 400 g title (1.6 times) are three", () => {
     const one = (name: string, product: string, n: number) => {
       const item = { key: ingredientKey(name), amount: n };
       return priceNeed(row({ item: item.key, price: 0.69, amount: "je Stück", product }), item, true);
@@ -361,9 +361,9 @@ describe("a weight on the list against a market that sells by the piece (#410)",
     expect(one("Süßkartoffel", "Süßkartoffel ca. 400 g", 3)).toMatchObject({ price: 2.07 });
     expect(one("Aubergine", "Aubergine ca. 450 g", 3)).toMatchObject({ price: 2.07 });
     expect(one("Brokkoli", "Brokkoli ca. 700 g", 3)).toMatchObject({ price: 2.07 });
-    // Twice the piece weight is a pack with "ca." too: a tray of two (2.4 times) for 2 Zucchini is one tray, not two.
+    // The wording does not matter, only the ratio: a tray of two (2.4 times) for 2 Zucchini is one tray, not two.
     expect(one("Zucchini", "Zucchini ca. 600 g", 2)).toMatchObject({ price: 0.69 });
-    // Without ca. a weight of twice the piece is a pack.
+    // Twice the piece weight is a pack.
     expect(one("Zucchini", "Zucchini 500 g", 3)).toMatchObject({ price: 0.69 * 2 });
   });
   it("reads a volume title as a pack for a need in millilitres, and keeps a piece need per piece", () => {
@@ -385,7 +385,7 @@ describe("a weight on the list against a market that sells by the piece (#410)",
   });
   it("treats Paprika süß and Paprika Delikatess as the spice, not as 160 g fresh produce", () => {
     for (const name of ["Paprika süß", "Paprika Delikatess", "Paprika delikat"]) expect(w(name), name).toBeUndefined();
-    expect(w("Spitzpaprika")).toBe(160);
+    expect(w("Spitzpaprika")).toBe(120);
     expect(w("rote Paprika")).toBe(160);
   });
   it("does not turn a weight of a spice form into pieces", () => {
@@ -394,7 +394,7 @@ describe("a weight on the list against a market that sells by the piece (#410)",
     expect(w("Knoblauch granuliert")).toBeUndefined();
     expect(priceNeed(pack("Paprika edelsüß", 1.5, "3 Stück"), spice, true)).toBeNull();
   });
-  it("uses one list of spice forms: Paprika rosenscharf, scharf, mild and ungarisch have no piece weight", () => {
+  it("spice forms of paprika (isMassForm and isSpicePaprikaKey) have no piece weight: rosenscharf, scharf, mild, ungarisch", () => {
     for (const name of [
       "Paprika rosenscharf",
       "Paprika scharf",
