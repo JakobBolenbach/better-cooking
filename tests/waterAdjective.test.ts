@@ -117,7 +117,6 @@ describe("a line of water without its temperature word", () => {
     for (const line of ["fresh or cold water", "frisches oder kaltes Wasser"])
       expect(itemsFromRecipe("A", [{ ingredients: [`1 l ${line}`] }])).toEqual([]);
   });
-<<<<<<< Updated upstream
   it("a sparkling, mineral or still water of a recipe line stays on the list", () => {
     for (const line of [
       "200 ml Wasser (mit Kohlensäure)",
@@ -139,8 +138,6 @@ describe("a line of water without its temperature word", () => {
     expect(itemsFromRecipe("A", [{ ingredients: ["200 ml Wasser (still)"] }])).toHaveLength(1);
     expect(itemsFromRecipe("A", [{ ingredients: ["200 ml Quellwasser"] }])).toHaveLength(1);
   });
-=======
->>>>>>> Stashed changes
   it("a capitalised adjective beside a water is the water's", () => {
     expect(buyNames("Heißes oder Wasser")).toEqual([]);
     expect(buyNames("Rum oder Wasser")).toEqual(["Rum"]);

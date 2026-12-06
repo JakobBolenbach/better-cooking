@@ -59,7 +59,6 @@ export function itemsFromRecipe(
     if (isEquipment(g.title)) return;
     g.ingredients.forEach((line, zi) => {
       if (skip.includes(`${gi}-${zi}`)) return;
-<<<<<<< Updated upstream
       // "Salz und Pfeffer" is two things to buy: one item each (the skip key is the recipe line, so both go or stay).
       for (const text of splitAnd(line)) {
         const item = itemFromLine(text, title, factor);
@@ -70,13 +69,6 @@ export function itemsFromRecipe(
           isWater(item.name) || onlyWater(item.name) || (!isWaterProductNote(text) && onlyWater(ingredientName(text)));
         if (!water && !isEquipmentName(item.name)) out.push(item);
       }
-=======
-      const item = itemFromLine(line, title, factor);
-      // Water comes from the tap and a mould or a mortar is kitchen equipment: never on the list. The raw name is asked too: the list
-      // name has lost the temperature words ("fresh or cold water" → "fresh or water"), which would no longer read as water.
-      const water = isWater(item.name) || onlyWater(item.name) || onlyWater(ingredientName(line));
-      if (!water && !isEquipmentName(item.name)) out.push(item);
->>>>>>> Stashed changes
     });
   });
   return out;
