@@ -261,6 +261,51 @@ describe("the offers and the regular prices of a market", () => {
     expect(out.products.every((p) => p.kind === "regular")).toBe(true);
     expect(out.misses).toEqual(["kaviar"]);
   });
+  const KIND_PAGE = marketPage({
+    permanent: [
+      { brand: "SilberQuelle", name: "Naturell", line: "6x 1,0 l | 0,92 €/l | 2,40 € Pfand", price: "5,49 &euro;" },
+      {
+        brand: "Krombacher",
+        name: "Pils",
+        line: "20x 0,5 l | 1,40 €/l | 3,10 € Pfand | Alk.: 4,8 % vol.",
+        price: "13,99 &euro;",
+      },
+      {
+        brand: "Krombacher",
+        name: "Radler",
+        line: "20x 0,5 l | 1,20 €/l | 3,10 € Pfand | Alk.: 2,5 % vol.",
+        price: "12,99 &euro;",
+      },
+      { brand: "Musterquelle", name: "Naturell", line: "6x 1,0 l | 0,92 €/l | 2,40 € Pfand", price: "4,99 &euro;" },
+    ],
+  });
+  const missesOf = async (html: string, names: string[]) => {
+    const { get } = fakeGet({ [PAGE(MARKETS[0].slug)]: html }, ORIGIN);
+    const wanted = names.map((name) => ({ key: name.toLowerCase(), name, unit: "ml" }));
+    return (await fristo.fetchRegular!(MARKET, wanted, get, TODAY)).misses;
+  };
+  it("a generic item (Mineralwasser, Bier) meets a brand of the table, the row itself is not changed", async () => {
+    const { get } = fakeGet({ [PAGE(MARKETS[0].slug)]: KIND_PAGE }, ORIGIN);
+    const out = await fristo.fetchRegular!(
+      MARKET,
+      [{ key: "mineralwasser", name: "Mineralwasser", unit: "ml" }],
+      get,
+      TODAY,
+    );
+    expect(out.misses).toEqual([]);
+    expect(out.products.map((p) => [p.brand, p.title])).toContainEqual(["SilberQuelle", "Naturell"]);
+    expect(await missesOf(KIND_PAGE, ["Bier", "Mineralwasser"])).toEqual([]);
+  });
+  it("a kind that no brand of the table has, a cancelled variety and a brand outside the table stay misses", async () => {
+    expect(await missesOf(KIND_PAGE, ["Limonade", "Cola", "Saft"])).toEqual(["limonade", "cola", "saft"]);
+    const onlyOthers = marketPage({
+      permanent: [
+        { brand: "Krombacher", name: "Radler", line: "20x 0,5 l | 1,20 €/l | 3,10 € Pfand", price: "12,99 &euro;" },
+        { brand: "Musterquelle", name: "Naturell", line: "6x 1,0 l | 0,92 €/l | 2,40 € Pfand", price: "4,99 &euro;" },
+      ],
+    });
+    expect(await missesOf(onlyOthers, ["Bier", "Mineralwasser"])).toEqual(["bier", "mineralwasser"]);
+  });
   it("a generic item (Mineralwasser) is a miss while the page names only brand and variety (no kind word on the page)", async () => {
     const { get } = fakeGet(table(), ORIGIN);
     const out = await fristo.fetchRegular!(
