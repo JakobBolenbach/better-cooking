@@ -187,7 +187,8 @@ function inHerbPack(item: PriceWish, pack: { unit?: string; loose?: boolean }): 
 /**
  * A need in bunches, pots or sheets against a pack that does not count in them: "3 Bund" are three packs of any size, a number of sheets
  * is at least one pack (a pack in sheets is priced exactly before, see priceNeed). Both are unchecked, except bunches or pots against a
- * row in bunches or pots. Null for any other unit or for loose goods.
+ * row in bunches or pots or against one whole pack without a unit ("je Stück", "1", "1 Stück": size 1, one bunch or pot of unknown
+ * content, ADR 0012 D10). Null for any other unit or for loose goods.
  */
 function inPacks(
   item: PriceWish,
