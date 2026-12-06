@@ -63,7 +63,8 @@ function readTitledPack(row: PriceRow, item: PriceWish, text: string, measured: 
   if (!read || !titled || titled.loose) return row;
   const each = pieceWeight(item.key);
   const [base, factor] = baseUnit(titled.unit);
-  const fits = !titled.unit || measured || (base === "g" && each !== undefined && titled.size * factor >= each * PACK_RATIO);
+  const fits =
+    !titled.unit || measured || (base === "g" && each !== undefined && titled.size * factor >= each * PACK_RATIO);
   return fits ? { ...row, amount: read.amount } : row;
 }
 
