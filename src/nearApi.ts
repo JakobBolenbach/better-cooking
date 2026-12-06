@@ -4,11 +4,14 @@
 
 import type { ChainSearch } from "./findStores";
 import type { GeocodeResult, RadiusRequest, RadiusResult } from "./radiusService";
+import type { GateView } from "./requestGate";
 import type { ChainId } from "./chains/types";
 import type { PlaceChange, PlaceField } from "./storesPlace";
 import type { TileFetch } from "./tileLoader";
 
 export interface NearApi {
+  /** The shared request gate as the pages see it: while a price fetch or another search holds it, the search buttons wait and say why. Unset: never held. */
+  readonly requests?: GateView;
   /** The candidates for a typed place (one tap on "Look up place"); nothing is written. */
   geocode(typed: string): Promise<GeocodeResult>;
   /** The radius search; `onStep` names the chain being asked. The stops table is written by the service. */

@@ -37,6 +37,7 @@ export const nearEn: Record<keyof typeof nearDe, string> = {
   nearNeedChain: "Tick at least one chain.",
   nearAsking: "Searching {chain} …",
   nearFetching: "Prices are being fetched. You can search afterwards.",
+  nearSearchOn: "Stores are being searched … you can search after that.",
   nearNoticeTitle: "Before the first search",
   nearNoticeIntro:
     "The search loads the store lists of the ticked chains. For Kaufland, Lidl and Globus it also reads the lists of Penny, Aldi Nord and Fristo as a town index, even if you did not tick those. Your device works out which stores lie within your radius. It starts only when you tap “Search stores nearby”.",

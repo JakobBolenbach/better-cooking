@@ -20,6 +20,7 @@ import {
 } from "./fetchBarParts";
 import { LargeLine } from "./fetchLarge";
 import { Notice, useNotice } from "./fetchNotice";
+import { useGate } from "./useGate";
 
 export function FetchPricesBar(p: {
   api: PricesApi;
@@ -30,8 +31,6 @@ export function FetchPricesBar(p: {
   hint?: boolean;
   /** Takes the user to the place block of the page: the button of the hint "Enter your place" (not shown without it). */
   onPlace?: () => void;
-  /** The store search is on: the buttons are off (only one of the two sends requests at a time). */
-  locked?: boolean;
   /** A number that grows with each tap of the plan's hint "Allow reference prices": the bar then opens the notice of the way back (never a fetch). */
   openBack?: number;
   /** The user answered a notice (the device's answer about reference prices may have changed): the page reads it again. */
@@ -39,6 +38,9 @@ export function FetchPricesBar(p: {
 }) {
   const { api } = p;
   const state = useFetchState(api);
+  // Whoever holds the gate (a store search, also of a panel that is gone, or a fetch in its pre-phase) switches the buttons off and the bar says why (#300).
+  const holder = useGate(api.requests);
+  const locked = holder !== null;
   // While a run is on the bar shows only the progress: the day ledger is not read at every drawing of the counts.
   const closed = state.running ? true : (api.largeClosed?.() ?? true);
   const model = useMemo(
@@ -94,19 +96,29 @@ export function FetchPricesBar(p: {
           <button
             type="button"
             class={`rz-knopf${need ? " rz-knopf-haupt" : ""}`}
-            disabled={p.locked}
+            disabled={locked}
             onClick={() => notice.tap(false)}
           >
             {tr("fetchButton")}
           </button>
           <MoreMenu
-            locked={p.locked}
+            locked={locked}
             again={() => notice.tap(true)}
             back={api.referenceDeclined?.(p.stores, p.catalogs) ? notice.back : undefined}
           />
         </div>
       )}
-      {model.large && <LargeLine large={model.large} disabled={p.locked} onTap={large.ask} />}
+      {locked && (model.fetchable > 0 || model.large) && (
+        <p
+          class="rz-hinweis"
+          role="status"
+          data-fetch-search-on={holder === "search" ? "" : undefined}
+          data-fetch-starting={holder === "search" ? undefined : ""}
+        >
+          {tr(holder === "search" ? "fetchSearchOn" : "fetchStarting")}
+        </p>
+      )}
+      {model.large && <LargeLine large={model.large} disabled={locked} onTap={large.ask} />}
     </section>
   );
 }

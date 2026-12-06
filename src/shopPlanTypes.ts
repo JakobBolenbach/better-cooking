@@ -164,6 +164,8 @@ export interface MissingItem {
   /** Name of the cheapest store that sells it, among all given stores. */
   store?: string;
   price?: number;
+  /** `price` rests on a conversion (a piece weight, a density, spoons or cups): an estimate, so the totals name it "davon geschätzt", not "davon nicht in diesem Plan" (ADR 0016, choice 6, rule 2). Only with `price`. */
+  converted?: true;
   /** Only without `price`: the cheapest substitute (an estimate) any given store has for it; it counts in the ranking, so the page names it. */
   substitute?: { store: string; price: number };
 }

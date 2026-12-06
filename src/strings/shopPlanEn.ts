@@ -23,7 +23,8 @@ export const shopPlanEn: Record<keyof typeof shopPlanDe, string> = {
   shopPlanNothingHere: "Nothing to buy here.",
   shopPlanSubtotal: "Subtotal {sum}",
   shopPlanTotal: "Total {sum}",
-  shopPlanTotalItems: "items {sum}",
+  shopPlanTotalItems: "bought items {sum}",
+  shopPlanTotalNotBought: "not bought {sum}",
   shopPlanTotalStores: "extra stores {sum}",
   shopPlanTotalTravel: "travel {sum}",
   shopPlanNoDistance:
@@ -78,8 +79,6 @@ export const shopPlanEn: Record<keyof typeof shopPlanDe, string> = {
   shopPlanNeedEstimated: "you need ≈ {amount} (estimated)",
   shopPlanUnchecked: "pack size unknown, the amount is not checked",
   shopPlanOldNoDate: "old price",
-  shopPlanTotalIncludesOne: "including 1 item this plan does not buy, {sum}",
-  shopPlanTotalIncludesMany: "including {n} items this plan does not buy, {sum}",
   shopPlanTotalNoPriceOne: "without 1 item that has no price",
   shopPlanTotalNoPriceMany: "without {n} items that have no price",
   shopPlanMissingSubstitute: "{item}: substitute at {store} ≈ {price}, estimated",

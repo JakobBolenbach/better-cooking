@@ -103,6 +103,8 @@ export const st: {
   reweOffered: true,
   catalogs: undefined,
 };
+/** The gate as the price fetcher holds it while `fetching` is set (the pages follow the gate, #300). */
+const gate = { held: () => (st.fetching ? ("fetch" as const) : null), subscribe: () => () => undefined };
 export const calls = {
   geocode: [] as string[],
   search: [] as unknown[],
@@ -168,6 +170,7 @@ const api: NearApi = {
     st.text = ["---", ...yaml, "---", ...(end > 0 ? lines.slice(end + 1) : lines)].join("\n");
     return Promise.resolve({ written: true });
   },
+  requests: gate,
   confirmed: () => st.confirmed,
   confirm: () => void (st.confirmed = true),
   tiles: {
@@ -179,6 +182,7 @@ const api: NearApi = {
   },
 };
 const prices: PricesApi = {
+  requests: gate,
   state: () => ({ ...IDLE, running: st.fetching }),
   subscribe: () => () => undefined,
   run: () => Promise.resolve(),
