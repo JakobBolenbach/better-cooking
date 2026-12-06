@@ -36,6 +36,6 @@ export const moveEn: Record<keyof typeof moveDe, string> = {
   moveOffer:
     "Your notes stay where they are. If you want them in the folder “Better Cooking”, the command “Move my notes into Better Cooking” moves them, and it shows what moves before it moves anything.",
   moveTwoPlaces:
-    "Your Better Cooking notes lie in two places: at the top of the vault and in the folder “Better Cooking”. The command “Move my notes into Better Cooking” shows what moves before it moves anything. If recipes lie in both folders, the plugin shows the ones at the top. Open jobs can stay open until you move the notes or start them again. The way out is the command or a fixed path in the settings.",
+    "Your Better Cooking notes lie in two places: at the top of the vault and in the folder “Better Cooking”. The command “Move my notes into Better Cooking” shows what moves before it moves anything. The command does not merge two recipe folders: if recipes lie in both, it shows them as blocked, so put them together by hand first. Until then the plugin shows the recipes at the top and not those in the folder, and an open job whose note lies in the folder can stay open. The other way out is a fixed path in the settings.",
   moveUnfinishedHint: "A move of your notes is unfinished. Run the command again, then the prices are back.",
 };

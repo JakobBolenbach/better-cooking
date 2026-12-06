@@ -55,6 +55,12 @@ describe("planMove", () => {
     expect(inTree("Better Cooking")).toBe(false);
   });
 
+  it("recipes at the top and in the tree: the command does not merge them, the recipe move is blocked", () => {
+    const taken = (p: string) => (p === "Better Cooking/Recipes" ? "exact" : null);
+    const items = planMove(input({ recipes: "Recipes" }, taken));
+    expect(items.map((m) => [m.kind, m.collision])).toEqual([["recipes", "exists"]]);
+  });
+
   it("a target that exists, or that differs only in case, blocks that move and is never overwritten", () => {
     const taken = (p: string) =>
       p === "Better Cooking/Wochenplan.md" ? "exact" : p === "Better Cooking/Einkaufsliste.md" ? "case" : null;

@@ -40,20 +40,26 @@ describe("offerMove", () => {
     expect(shown[0]).toContain("two places");
   });
 
-  it("names the limit: recipes at both places show the top ones, open jobs can stay open, the way out", async () => {
+  it("names the limit without promising what the command cannot do (EN)", async () => {
     await offerMove(plugin({ layout: "old", treeHasNotes: true, moves: true }) as never);
-    expect(shown[0]).toContain("If recipes lie in both folders, the plugin shows the ones at the top");
-    expect(shown[0]).toContain("Open jobs can stay open until you move the notes or start them again");
+    expect(shown[0]).toContain("does not merge two recipe folders");
+    expect(shown[0]).toContain("put them together by hand first");
+    expect(shown[0]).toContain("shows the recipes at the top and not those in the folder");
+    expect(shown[0]).toContain("can stay open");
     expect(shown[0]).toContain("a fixed path");
-    expect(shown[0]).not.toContain("stay in the folder that holds them");
+    expect(shown[0]).not.toMatch(/until you move|start them again|The way out is the command/);
+    expect(shown[0]).not.toMatch(/[—–]/);
   });
 
   it("names the same limit in German", async () => {
     setLanguage("de");
     await offerMove(plugin({ layout: "old", treeHasNotes: true, moves: true }) as never);
-    expect(shown[0]).toContain("zeigt das Plugin die oben");
-    expect(shown[0]).toContain("Offene Aufträge können offen bleiben");
+    expect(shown[0]).toContain("führt zwei Rezeptordner nicht zusammen");
+    expect(shown[0]).toContain("von Hand zusammen");
+    expect(shown[0]).toContain("zeigt das Plugin die Rezepte oben und nicht die im Ordner");
+    expect(shown[0]).toContain("kann offen bleiben");
     expect(shown[0]).toContain("fester Pfad");
+    expect(shown[0]).not.toMatch(/bis du die Notizen verschiebst|neu startest|Der Ausweg ist der Befehl/);
     expect(shown[0]).not.toMatch(/[—–]/);
   });
 

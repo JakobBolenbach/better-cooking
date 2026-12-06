@@ -37,7 +37,7 @@ export const moveDe = {
   moveOffer:
     "Deine Notizen bleiben, wo sie sind. Wenn du sie im Ordner „Better Cooking“ haben willst, verschiebt sie der Befehl „Meine Notizen nach Better Cooking verschieben“, und er zeigt dir vorher, was sich bewegt.",
   moveTwoPlaces:
-    "Deine Notizen von Better Cooking liegen an zwei Orten: oben im Vault und im Ordner „Better Cooking“. Der Befehl „Meine Notizen nach Better Cooking verschieben“ zeigt dir vorher, was sich bewegt. Liegen Rezepte in beiden Ordnern, zeigt das Plugin die oben. Offene Aufträge können offen bleiben, bis du die Notizen verschiebst oder sie neu startest. Der Ausweg ist der Befehl oder ein fester Pfad in den Einstellungen.",
+    "Deine Notizen von Better Cooking liegen an zwei Orten: oben im Vault und im Ordner „Better Cooking“. Der Befehl „Meine Notizen nach Better Cooking verschieben“ zeigt dir vorher, was sich bewegt. Der Befehl führt zwei Rezeptordner nicht zusammen: Liegen Rezepte in beiden, zeigt er sie als blockiert, lege sie also zuerst von Hand zusammen. Bis dahin zeigt das Plugin die Rezepte oben und nicht die im Ordner, und ein offener Auftrag, dessen Notiz im Ordner liegt, kann offen bleiben. Der andere Ausweg ist ein fester Pfad in den Einstellungen.",
   moveUnfinishedHint:
     "Das Verschieben deiner Notizen ist nicht fertig. Führe den Befehl noch einmal aus, dann sind die Preise wieder da.",
 } as const;
