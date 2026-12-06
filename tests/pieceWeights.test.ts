@@ -341,6 +341,29 @@ describe("a weight on the list against a market that sells by the piece (#410)",
     const cuc = row({ item: grams.key, price: 0.79, amount: "je Stück", product: "Salatgurke ca. 350 g" });
     expect(priceNeed(cuc, grams, true)).toMatchObject({ price: 1.58 });
   });
+  it("reads a kilo title as a pack for a need in pieces: 12 tomatoes against 1 kg are one tray, 5 onions one net", () => {
+    const one = (name: string, product: string, n: number) => {
+      const item = { key: ingredientKey(name), amount: n };
+      return priceNeed(row({ item: item.key, price: 2.5, amount: "je Stück", product }), item, true);
+    };
+    expect(one("Tomaten", "Rispentomaten 1 kg", 12)).toMatchObject({ price: 2.5 });
+    expect(one("Zwiebeln", "Zwiebeln 1 kg", 5)).toMatchObject({ price: 2.5 });
+    expect(one("Kartoffeln", "Kartoffeln 2,5 kg", 20)).toMatchObject({ price: 2.5 });
+    // A kilo title near one piece is still the piece.
+    expect(one("Blumenkohl", "Blumenkohl 1 kg", 1)).toMatchObject({ price: 2.5 });
+  });
+  it("keeps a heavier single piece as the piece when the title says ca.: 3 Zucchini against Zucchini ca. 400 g are three", () => {
+    const one = (name: string, product: string, n: number) => {
+      const item = { key: ingredientKey(name), amount: n };
+      return priceNeed(row({ item: item.key, price: 0.69, amount: "je Stück", product }), item, true);
+    };
+    expect(one("Zucchini", "Zucchini ca. 400 g", 3)).toMatchObject({ price: 2.07 });
+    expect(one("Süßkartoffel", "Süßkartoffel ca. 400 g", 3)).toMatchObject({ price: 2.07 });
+    expect(one("Aubergine", "Aubergine ca. 450 g", 3)).toMatchObject({ price: 2.07 });
+    expect(one("Brokkoli", "Brokkoli ca. 700 g", 3)).toMatchObject({ price: 2.07 });
+    // Without ca. a weight of twice the piece is a pack.
+    expect(one("Zucchini", "Zucchini 500 g", 3)).toMatchObject({ price: 0.69 * 2 });
+  });
   it("reads a volume title as a pack for a need in millilitres, and keeps a piece need per piece", () => {
     const cream = { key: ingredientKey("Sahne"), amount: 400, unit: "ml" };
     const r = row({ item: cream.key, price: 0.99, amount: "je Stück", product: "Schlagsahne 200 ml" });

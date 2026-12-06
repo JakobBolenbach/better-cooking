@@ -3,6 +3,7 @@
 // Tested in tests/shopPrices.test.ts and tests/pieceWeights.test.ts.
 
 import { cents } from "./money";
+import { baseUnit } from "./units";
 import { readPackText } from "./packText";
 import { amountKind } from "./shopBundle";
 import { estimatedGrams, pieceWeight } from "./pieceWeights";
@@ -26,7 +27,7 @@ function readPack(text: string, key: string): (NonNullable<ReturnType<typeof par
  * size, not one piece: a need in grams or millilitres is priced by it, never as a count of pieces (500 g of tomatoes against that tray
  * are one tray, not seven pieces; 150 g of limes against a net of 5 are one net, not three pieces; 400 ml of cream against
  * "Schlagsahne 200 ml" are two packs). A need in pieces ("6 Tomaten") reads a titled count as it is, and a titled weight only when it
- * is clearly more than one piece (PACK_RATIO times the piece weight of the item: 6 x 80 g are one 500-g tray). A weight near one piece
+ * is clearly more than one piece (twice the piece weight of the item, 2.5 times with "ca.": 6 x 80 g are one 500-g tray, also \"1 kg\"). A weight near one piece
  * ("Salatgurke ca. 350 g" for "1 Gurke", the table is rounded up) describes the piece, so the row stays per piece; an item without a
  * piece weight keeps the row per piece, too. Millilitres of a titled volume are no piece weight, so a need in pieces never reads them.
  * The title always names a pack, never loose goods, so it is read without the item (the 1-kg rule of readPackText is for the Amount
@@ -49,8 +50,14 @@ export function withTitledPack(row: PriceRow, item: PriceWish): PriceRow {
 
 /** The titled packs per row and need (withTitledPack); an already sized row comes back as it is. */
 const TITLED = new WeakMap<PriceRow, Map<string, PriceRow>>();
-/** A titled weight is a pack, not one piece, from this many piece weights on (the table is rounded up, a piece title weighs less). */
-const PACK_RATIO = 1.5;
+/**
+ * A titled weight is a pack, not one piece, from this many piece weights on. A single piece can weigh well above the table (it is a
+ * medium piece), so a plain weight needs a clear multiple; a title that says "ca." names a piece more often, so it needs more.
+ */
+const PACK_RATIO = 2;
+const PACK_RATIO_CA = 2.5;
+/** "ca. 400 g", "circa", "~400 g": the weight of one piece as sold, not a size of pack. */
+const APPROX = /(?:\bca\.?|\bcirca|\bungef(?:ähr|\.)|~)\s*\d/i;
 
 function readTitledPack(row: PriceRow, item: PriceWish, text: string, measured: boolean): PriceRow {
   if (!parseAmount(text)?.perPiece) return row;
@@ -58,8 +65,9 @@ function readTitledPack(row: PriceRow, item: PriceWish, text: string, measured: 
   const titled = read ? parseAmount(read.amount) : null;
   if (!read || !titled || titled.loose) return row;
   const each = pieceWeight(item.key);
-  const fits =
-    !titled.unit || measured || (titled.unit === "g" && each !== undefined && titled.size >= each * PACK_RATIO);
+  const [base, factor] = baseUnit(titled.unit);
+  const ratio = APPROX.test(row.product ?? "") ? PACK_RATIO_CA : PACK_RATIO;
+  const fits = !titled.unit || measured || (base === "g" && each !== undefined && titled.size * factor >= each * ratio);
   return fits ? { ...row, amount: read.amount } : row;
 }
 
