@@ -77,7 +77,7 @@ function hintsFor(ctx: Context, { subset, at }: Built): ShopHint[] {
   for (const pos of visited) {
     // An offer without a comparison price took no part in choosing the stores, so it neither argues for a store nor against a hint.
     const mine = at.flatMap((p, ii) => (p === pos && !ctx.noCompare[ii] ? [ii] : []));
-    // Only such offers here: nothing it was chosen for could be bought elsewhere, so there is nothing to argue about.
+    // Only such offers here: the hint would name no item and count no saving, so there is none (a store chosen for an offer alone is the user's choice).
     if (mine.length === 0 || mine.length > 2) continue;
     const price = (ii: number, si: number) => ctx.offers[ii][si]?.price ?? Infinity;
     const here = mine.reduce((t, ii) => t + price(ii, subset[pos]), 0);
@@ -137,7 +137,7 @@ function cheapestSubstitute(all: ShopStore[], perItem: Map<string, NeedPrice>[])
 
 /**
  * Per item: is it an offer without a comparison price (ADR 0016, choice 4, A9)? Its usable prices include an offer and no store has a real regular price for it (a "statt"
- * price counts as one; a substitute product's price, a fallback row and an ai-no row do not: they are estimates or guesses, choice 5), and the request has no estimate.
+ * price counts as one; a substitute product's price, a fallback row and an ai-no row do not: they are estimates or guesses, choice 5), and the request has no estimate. The comparison looks at every store of the note, not only the chosen ones (ADR 0016, choice 5: any chain).
  * Such an item takes no part in choosing the stores. When that holds for every item nothing is left to choose by, so all of them take part as before (also when the
  * rest of the list has no price at all).
  */
@@ -147,12 +147,11 @@ function offersWithoutComparison(
   prices: PriceRow[],
   s: ShopSettings,
   req: PlanRequest,
-  scope: ReadonlySet<string> | undefined,
 ): boolean[] {
   const regular = prices.filter((r) => !isOffer(r) && !r.substitute && !r.fallback && !r.aiNo);
   const flags = items.map((it, ii) => {
     if (![...perItem[ii].values()].some((p) => p.offer && !isSubstitutePrice(p))) return false;
-    return req.estimate?.(ii) === undefined && usablePrices(it, regular, s, req.today, scope).size === 0;
+    return req.estimate?.(ii) === undefined && usablePrices(it, regular, s, req.today).size === 0;
   });
   // Nothing left to choose by: no item that takes part has a store price at all (everything is such an offer, or the rest has no price), so all take part as before.
   return items.some((_, ii) => !flags[ii] && perItem[ii].size > 0) ? flags : flags.map(() => false);
@@ -181,7 +180,7 @@ export function planShopping(
   const scope = realScope(all, req);
   const perItem = items.map((it) => usablePrices(it, prices, s, req.today, scope));
   // Decided before the candidates: an offer without a comparison price takes no part in picking them either (ADR 0016, choice 4).
-  const noCompare = offersWithoutComparison(items, perItem, prices, s, req, scope);
+  const noCompare = offersWithoutComparison(items, perItem, prices, s, req);
   const { counts, sums, hasPrice } = storeCounts(all, perItem, noCompare);
   const warnings: ShopResult["warnings"] = isoDay(req.today) === null ? [{ kind: "invalidToday" }] : [];
   let picked: number[],

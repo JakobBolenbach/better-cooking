@@ -38,7 +38,7 @@ export class RecipeReader {
   async read(): Promise<RecipeView[]> {
     const files = this.app.vault
       .getMarkdownFiles()
-      .filter((f) => !this.plugin.lists.isListNote(f.path) && isRecipeFile(f.path, this.plugin.settings.folder));
+      .filter((f) => !this.plugin.lists.isListNote(f.path) && isRecipeFile(f.path, this.plugin.resolvedFolder()));
     const fresh: RecipeView[] = [];
     for (const f of files) {
       const c = this.cache.get(f.path);

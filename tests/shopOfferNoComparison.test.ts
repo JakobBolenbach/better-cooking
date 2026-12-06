@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { planShopping } from "../src/shopPlan";
+import { planInput, runPlan } from "../src/shopPlanItems";
+import { planView } from "../src/shopPlanView";
 import type { PlanRequest, PriceRow, ShopItem, ShopStore } from "../src/shopPlan";
 import { pickVariant, planBetter, variantList } from "../src/shopVariants";
 
@@ -177,7 +179,7 @@ describe("a chosen store that has only such an offer (ADR 0016, choice 4)", () =
     expect(r.best?.stores.find((s) => s.id === "b")).toMatchObject({ nothingToBuy: false, sum: 0.5 });
     expect(r.best).toMatchObject({ storeCost: 2, total: 3.5 });
   });
-  it("gives no detour hint: there is nothing it was chosen for that could be bought elsewhere", () => {
+  it("gives no hint for the store that holds only the offer: it names no item and counts no saving", () => {
     // The hint for A (x costs less than the store and trip) is its own; B, which holds only the offer, gets none (before: "B nur für : ...", no items).
     expect(chosen(2).hints.map((h) => h.store)).toEqual(["A"]);
     expect(chosen(2).hints.every((h) => h.items.length > 0)).toBe(true);
@@ -201,7 +203,42 @@ describe("only a real regular price is a comparison price (ADR 0016, choice 5)",
   it("a fallback row (a general item's price) is not a comparison either", () => {
     expect(placed(price("y", "c", 2, { fallback: true }))).toEqual(["a"]);
   });
+  it("an ai-no row (a price of a product the check rated as a poor match) is not a comparison either", () => {
+    expect(placed(price("y", "c", 2, { aiNo: true }))).toEqual(["a"]);
+  });
   it("a struck-through earlier price is a regular price and keeps the offer a bought item", () => {
     expect(placed(price("y", "c", 2, { earlier: true }))).toEqual(["b"]);
+  });
+});
+
+describe("an offer without a comparison price on the page with one total (#432, ADR 0016)", () => {
+  const HEAD = [
+    "## A",
+    "- Distance: 1 km",
+    "",
+    "## B",
+    "- Distance: 1 km",
+    "",
+    "## Prices",
+    "",
+    "| Store | Item | Brand | Price | Amount | From | Until | Seen | Source |",
+    "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+  ].join("\n");
+  const page = (rows: string[]) => {
+    const input = planInput("- [ ] Milch\n- [ ] Kaviar\n", `${HEAD}\n${rows.join("\n")}\n`);
+    const r = { today: TODAY, mode: "atMost" as const, settings: { perStoreCost: 0, perKm: 0 } };
+    return planView(runPlan(input, r), input, r)!;
+  };
+  const milk = [
+    "| A | Milch |  | 1 | 1 l |  |  | 2026-11-30 | manual |",
+    "| B | Milch |  | 1 | 1 l |  |  | 2026-11-30 | manual |",
+  ];
+  const caviar = "| B | Kaviar |  | 0.5 | 1 | 2026-11-30 | 2026-12-06 | 2026-11-30 | flyer |";
+  it("stays out of the one total of the plan and is listed as not bought", () => {
+    const v = page([...milk, caviar]);
+    expect(v.stores.map((s) => s.name)).toEqual(["A"]);
+    expect(v.shown).toBe(v.total);
+    expect(v.estimated).toBe(0);
+    expect(v.missing.map((m) => m.name)).toEqual(["Kaviar"]);
   });
 });

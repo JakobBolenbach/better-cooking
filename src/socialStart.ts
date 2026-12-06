@@ -30,6 +30,8 @@ export async function importSocialPost(
   info: ReturnType<BetterCookingPlugin["processorInfo"]>,
   format: NoteFormat,
   recipes: { source?: string }[],
+  /** The folder the import resolved before it read anything (`writeFolder`), so a layout that turns during the network read changes nothing. */
+  folder: string,
 ): Promise<
   { done: ImportResult } | { processor: ActiveProcessor | null; local?: LocalMiss & { detail?: string } } | undefined
 > {
@@ -45,7 +47,7 @@ export async function importSocialPost(
     const r = await importSocial(
       {
         app: p.app,
-        folder: p.settings.folder,
+        folder,
         format,
         extraProperties: p.extraProperties(format),
         ai: route.ai ? { settings: p.ai(), key: p.aiKey() } : undefined,

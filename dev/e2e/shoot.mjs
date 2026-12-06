@@ -152,6 +152,8 @@ async function round(page, out, tag, lang, problems) {
     app.workspace.rightSplit?.collapse?.();
   });
   await requireNotes(page, Object.values(recipesFor(lang)));
+  // The one-time notice that offers the move into Better Cooking (ADR 0015) lies on top of the view for a while: dismissed, so it covers no control.
+  await page.evaluate(() => document.querySelectorAll(".notice").forEach((n) => n.remove()));
   for (const { name, start, after } of pagesFor(lang)) {
     await openPage(start);
     await ctx.shot(name);

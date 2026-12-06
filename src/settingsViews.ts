@@ -46,7 +46,7 @@ export class SettingsViews {
     const shopping = ["shoppingList", "mealPlan", "storesNote", "cardsNote", "noteFormat", "language"].some((k) =>
       keys.includes(k),
     );
-    const folder = external && keys.includes("folder");
+    const folder = external && (keys.includes("folder") || keys.includes("folderAuto"));
     for (const leaf of this.plugin.app.workspace.getLeavesOfType(VIEW_TYPE)) {
       if (!(leaf.view instanceof BetterCookingView)) continue;
       if (keys.includes("language")) {

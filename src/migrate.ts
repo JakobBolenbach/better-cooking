@@ -149,6 +149,9 @@ export function migrateSettings(raw: unknown): Partial<Settings> {
       .map((j) => cleanNote(cleanLocal(cleanRetryOf(legacyError(renameKeys(j, JOB_KEYS))))));
   if ("coverUrls" in s) s.coverUrls = cleanCoverUrls(s.coverUrls);
   if ("listRecipes" in s) s.listRecipes = cleanListRecipes(s.listRecipes);
+  // A data.json from before the layout (ADR 0015) has an explicit recipe folder, "" (top level) included: nothing is reinterpreted.
+  if (typeof s.folderAuto !== "boolean") s.folderAuto = false;
+  if (typeof s.moveUnfinished !== "string") delete s.moveUnfinished;
   // Installations from before the note format setting keep writing German notes (issue #1).
   if (!("noteFormat" in s)) s.noteFormat = "de";
   // Stored values stay (de, en); a value that is not a choice falls back to the default ("like the interface").

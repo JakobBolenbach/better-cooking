@@ -20,6 +20,7 @@
 // - A row without a readable amount is a price per pack of one ("1"): it fits an item without amount, never a weight.
 // Pure, no Obsidian, no network, no clock (today is passed in). Tested in tests/fetchedRows.test.ts.
 
+import { kindOf } from "./chains/brandKinds";
 import { isCatalogText, parseCatalog, type OfferRow, type PriceCatalog, type RegularRow } from "./priceCatalog";
 import { buyNames, containerOf } from "./buyName";
 import { chooseCandidates, hasChoices, type ProductChoice } from "./productChoices";
@@ -113,12 +114,13 @@ function offerEntry(o: OfferRow, store: string, day: string | undefined): Entry 
   };
 }
 
-function regularEntry(r: RegularRow, store: string): Entry {
+function regularEntry(r: RegularRow, store: string, chain: string): Entry {
   const amount = r.amount || "1";
   return {
     title: r.product,
     brand: r.brand,
     amount: r.amount || undefined,
+    extra: kindOf(chain, r.brand, r.product),
     kind: r.kind,
     rows: [
       {
@@ -141,7 +143,10 @@ function regularEntry(r: RegularRow, store: string): Entry {
 /** The products of a catalog that can be priced today: offers inside their days, app prices only when allowed. */
 function usableEntries(c: PriceCatalog, store: string, today: string, includeAppOnly: boolean): Entry[] {
   const day = fetchDay(c);
-  const entries = [...c.offers.map((o) => offerEntry(o, store, day)), ...c.regular.map((r) => regularEntry(r, store))];
+  const entries = [
+    ...c.offers.map((o) => offerEntry(o, store, day)),
+    ...c.regular.map((r) => regularEntry(r, store, c.header.chain)),
+  ];
   return entries
     .map((e) => ({ ...e, rows: e.rows.filter((r) => priceUsable(r, today) && (includeAppOnly || !r.appOnly)) }))
     .filter((e) => e.rows.length > 0);
