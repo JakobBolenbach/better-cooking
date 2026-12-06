@@ -154,6 +154,11 @@ describe("hostile cells", () => {
     for (const id of ["123", "123456789", "40257x", "4025/74", "../700101", "700101/"])
       expect(idValid(id, "edeka")).toBe(false);
   });
+  it("takes a REWE id of four to ten digits, the parser's own pattern, and nothing that could be a path", () => {
+    for (const id of ["4300101", "1931630", "1234", "1234567890"]) expect(idValid(id, "rewe")).toBe(true);
+    for (const id of ["123", "12345678901", "43001x1", "4300/101", "../4300101", "4300101/"])
+      expect(idValid(id, "rewe")).toBe(false);
+  });
   it("takes a Penny id of digits only, the parser's own pattern", () => {
     expect(idValid("1234", "penny")).toBe(true);
     expect(idValid("12ab", "penny")).toBe(false);

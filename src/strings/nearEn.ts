@@ -127,4 +127,31 @@ export const nearEn: Record<keyof typeof nearDe, string> = {
   edekaNoneSkippedMany: "EDEKA names {n} results here, but none with an offer page. Try another postcode.",
   edekaNone: "EDEKA names no market with an offer page here. Check the spelling or try another postcode.",
   edekaDone: "{name} added.",
+  reweTitle: "REWE",
+  reweIntro:
+    "REWE has no list of all its markets. Enter your postcode, Better Cooking asks the market selection of rewe.de for markets with a pickup service, and you pick a market. The shelf prices for your shopping list are then fetched from it.",
+  reweInfo:
+    "REWE's terms of use could not be checked and REWE has not agreed. If you switch REWE on here, you query the product search of your market on your own responsibility.",
+  reweNoticeInfo:
+    "REWE's terms of use could not be checked and REWE has not agreed. By confirming, you query the product search of your REWE market on your own responsibility: the number of the market and the name of every ingredient of your shopping list go to REWE, one request per ingredient, at most 40 per run.",
+  reweLabel: "Postcode for REWE",
+  reweSent:
+    'Your postcode and your IP address are sent to www.rewe.de, one request, only when you tap "Search REWE markets". When prices are fetched, the number of the market and the name of every ingredient of your list go to REWE.',
+  reweSearch: "Search REWE markets",
+  reweSearching: "Asking REWE ...",
+  reweNeedText: "Enter a postcode.",
+  reweNeedZip: "REWE's market selection takes only a five digit postcode. Enter your postcode.",
+  rewePick: "Pick your REWE market:",
+  reweChooseLabel: "Choose {name}",
+  reweAdded: "✓",
+  reweAddedLabel: "{name}, added",
+  reweSkippedOne: "Not listed: 1 entry without a market number.",
+  reweSkippedMany: "Not listed: {n} entries without a market number.",
+  reweNoneSkippedOne: "REWE names 1 entry here, but none with a market number. Try another postcode.",
+  reweNoneSkippedMany: "REWE names {n} entries here, but none with a market number. Try another postcode.",
+  reweNone:
+    "REWE names no market with a pickup service here. Only markets with a pickup service are found. Try another postcode.",
+  reweDone: "{name} added.",
+  reweNotHere:
+    "REWE is not available on phones yet: it has not been checked that requests stay free of cookies there. Pick your REWE market on a computer, and fetch the prices there too.",
 };

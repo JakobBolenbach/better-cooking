@@ -35,6 +35,8 @@ function api(
     referenceDeclined?: boolean;
     /** A store of EDEKA is in use: the notice names its host and the sentence about its terms. */
     edeka?: boolean;
+    /** A store of REWE is in use: the notice names its host and the sentence about its terms. */
+    rewe?: boolean;
   } = {},
 ) {
   let confirmed = over.confirmed ?? true;
@@ -71,6 +73,7 @@ function api(
         ? { name: "Aldi Nord", hosts: ["www.aldi-nord.de"], reference: true as const }
         : { name: "Aldi Nord", hosts: ["www.aldi-nord.de"] },
       ...(over.edeka ? [{ name: "EDEKA", hosts: ["www.edeka.de"] }] : []),
+      ...(over.rewe ? [{ name: "REWE", hosts: ["www.rewe.de"] }] : []),
     ],
   };
   return { api, run, cancel, confirm, confirmReference, setAuto, largeSize, askedWith };
@@ -126,6 +129,27 @@ describe("the Fetch prices bar", () => {
     expect(info).toContain("By confirming, you fetch the offer page of your EDEKA market on your own responsibility");
     expect(info).not.toContain("switch EDEKA on");
     expect(g.root.textContent).toContain("for EDEKA the offer page of your market");
+  });
+  it("the notice names REWE's host and its own sentence, without a claim about a clause, only when a store of REWE is in use", () => {
+    mount(api({ confirmed: false, edeka: true }));
+    click(button("Fetch prices"));
+    expect(g.root.querySelector("[data-rewe-info]")).toBeNull();
+    expect(g.root.textContent).not.toContain("www.rewe.de");
+    click(button("Not now"));
+    mount(api({ confirmed: false, rewe: true }));
+    click(button("Fetch prices"));
+    expect(g.root.textContent).toContain("www.rewe.de");
+    expect(g.root.querySelector("[data-edeka-info]")).toBeNull();
+    const info = g.root.querySelector("[data-rewe-info]")!.textContent;
+    expect(info).toContain("REWE's terms of use could not be checked and REWE has not agreed");
+    expect(info).toContain(
+      "By confirming, you query the product search of your REWE market on your own responsibility",
+    );
+    expect(info).toContain("at most 40 per run");
+    expect(info).not.toMatch(/forbid/);
+    expect(g.root.textContent).toContain(
+      "for REWE the number of your market and the name of an ingredient per request",
+    );
   });
   it("the notice has no reference paragraph when no chain is asked for reference prices only", () => {
     mount(api({ confirmed: false }));

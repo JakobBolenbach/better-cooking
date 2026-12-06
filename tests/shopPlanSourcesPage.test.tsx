@@ -111,6 +111,27 @@ describe("the summary of what was searched", () => {
     expect(chainWhat({ ...lidl, damaged: true }, false, false)).toBe("prices note damaged");
   });
 
+  it("a chain without an offers page never says offers, and a phone is not promised a fetch", () => {
+    const rewe = {
+      id: "rewe",
+      name: "REWE",
+      earlier: false,
+      dayOffers: false,
+      fetch: "ready",
+      noOffers: true,
+    } as const;
+    expect(chainWhat({ ...rewe, regular: "byName" })).toBe("regular prices by name");
+    expect(chainWhat({ ...rewe, regular: "byName", dayOffers: true })).toBe(
+      "regular prices by name, offers of the fetch day",
+    );
+    expect(chainWhat({ ...rewe, regular: "notYet" })).toBe("regular prices not fetched yet");
+    expect(chainWhat({ ...rewe, regular: "notYet", noNote: true })).toBe(
+      "no prices note yet, “Fetch prices” creates it",
+    );
+    // on a phone the source says blocked: the line does not promise "Fetch prices" creates the note
+    expect(chainWhat({ ...rewe, regular: "notYet", noNote: true, fetch: "blocked" })).toBe("no prices note yet");
+  });
+
   it("the words for one chain", () => {
     const base = { id: "x", name: "X", earlier: false, fetch: "ready" } as const;
     expect(chainWhat({ ...base, regular: "none" })).toBe("offers only");

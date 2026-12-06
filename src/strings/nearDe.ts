@@ -127,4 +127,31 @@ export const nearDe = {
   edekaNoneSkippedMany: "EDEKA nennt hier {n} Treffer, aber keinen mit Angebotsseite. Versuche eine andere PLZ.",
   edekaNone: "EDEKA nennt hier keinen Markt mit Angebotsseite. Prüfe die Schreibweise oder versuche eine andere PLZ.",
   edekaDone: "{name} eingetragen.",
+  reweTitle: "REWE",
+  reweIntro:
+    "REWE hat keine Liste aller Märkte. Gib deine PLZ ein, Better Cooking fragt die Marktauswahl von rewe.de nach Märkten mit Abholservice, und du wählst einen Markt. Von ihm werden dann die Regalpreise für deine Einkaufsliste geholt.",
+  reweInfo:
+    "REWEs Nutzungsbedingungen konnten nicht geprüft werden, REWE hat nicht zugestimmt. Wenn du REWE hier einschaltest, fragst du die Produktsuche deines Marktes auf eigene Verantwortung ab.",
+  reweNoticeInfo:
+    "REWEs Nutzungsbedingungen konnten nicht geprüft werden, REWE hat nicht zugestimmt. Mit Bestätigen fragst du die Produktsuche deines REWE-Marktes auf eigene Verantwortung ab: Die Nummer des Marktes und der Name jeder Zutat deiner Einkaufsliste gehen an REWE, eine Anfrage je Zutat, höchstens 40 je Lauf.",
+  reweLabel: "PLZ für REWE",
+  reweSent:
+    "Gesendet werden deine PLZ und deine IP-Adresse an www.rewe.de, eine Anfrage, nur wenn du auf „REWE-Märkte suchen“ tippst. Beim Preise holen gehen die Nummer des Marktes und der Name jeder Zutat deiner Liste an REWE.",
+  reweSearch: "REWE-Märkte suchen",
+  reweSearching: "Suche bei REWE …",
+  reweNeedText: "Gib eine PLZ ein.",
+  reweNeedZip: "Die Marktauswahl von REWE nimmt nur eine fünfstellige PLZ. Gib deine PLZ ein.",
+  rewePick: "Wähle deinen REWE-Markt:",
+  reweChooseLabel: "{name} wählen",
+  reweAdded: "✓",
+  reweAddedLabel: "{name}, eingetragen",
+  reweSkippedOne: "Nicht aufgeführt: 1 Eintrag ohne Markt-Nummer.",
+  reweSkippedMany: "Nicht aufgeführt: {n} Einträge ohne Markt-Nummer.",
+  reweNoneSkippedOne: "REWE nennt hier 1 Eintrag, aber keinen mit Markt-Nummer. Versuche eine andere PLZ.",
+  reweNoneSkippedMany: "REWE nennt hier {n} Einträge, aber keinen mit Markt-Nummer. Versuche eine andere PLZ.",
+  reweNone:
+    "REWE nennt hier keinen Markt mit Abholservice. Nur Märkte mit Abholservice werden gefunden. Versuche eine andere PLZ.",
+  reweDone: "{name} eingetragen.",
+  reweNotHere:
+    "REWE ist auf dem Handy noch nicht verfügbar: Ob die Anfragen dort ohne Cookies bleiben, ist noch nicht geprüft. Wähle deinen REWE-Markt am Computer, die Preise holst du dann auch dort.",
 } as const;

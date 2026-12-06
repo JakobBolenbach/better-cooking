@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added
+
+- **REWE prices for the market you pick (#423, ADR 0018).** Under "Wo kaufst du ein?" a new block **REWE** asks the market selection of rewe.de for your postcode (one request, only when you tap **REWE-Märkte suchen**) and adds the market you tap as a store; **Preise holen** then asks the product search of that market for the items on your list (one request per item, at most 40 per run, items without a price first) and writes name, price, pack, base price and deposit into the prices note of REWE, a lower current price as an offer of that day. **REWE's terms of use could not be checked and REWE has not agreed to this;** you are responsible: the block and the first-run notice say so in one sentence each, and nothing is asked of REWE until you pick a market. The market number and the name of each item go to rewe.de. A refusal or an answer the plugin does not understand stops the chain (a single odd answer among readable ones is skipped), and a market that is gone is reported with the advice to search for it again. The first-run notice names `www.rewe.de` and is asked once more on every device. On a phone or tablet REWE is not offered yet (the cookie check has not run there): the block says so and a run there asks nothing of REWE.
+
 ### Fixed
 
 - **Lidl flyer: on a phone the size question names Wi-Fi once (#326).** The question no longer repeats the Wi-Fi advice that the memory line below it already gives; the data volume and the note that Cancel only ends the waiting stay.

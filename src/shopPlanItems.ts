@@ -136,6 +136,8 @@ export interface FetchedNotes {
   searches?: Record<string, SearchState | undefined>;
   /** The record the device keeps (src/searchState.ts); it counts only for the place and radius of the Stores note. */
   searchRecord?: unknown;
+  /** The device is a phone: a chain that is desktop only (REWE) is not promised to be fetched (src/shopPlanSources.ts). */
+  mobile?: boolean;
   /** Leaves out the reference sources (src/shopReference.ts): for a caller that only asks which items no candidate prices. */
   withoutReference?: boolean;
 }
@@ -231,6 +233,7 @@ export function planInput(listText: string, storesText: string, notes?: FetchedN
             // What a run fetches, the way the fetch bar and the run find it: a candidate by rule 3 with no stop in use is a `wide` target (offers only).
             targets: chainTargets(storesText, headers, notes?.today ?? "", false, searches),
             ...(notes ? { today: notes.today } : {}),
+            ...(notes?.mobile ? { mobile: true } : {}),
           }),
         }),
   };
