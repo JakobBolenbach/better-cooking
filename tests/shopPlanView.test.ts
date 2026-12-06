@@ -247,3 +247,19 @@ describe("the plan does not change what it is given", () => {
     expect(() => runPlan(input, { today: "2026-12-01", mode: "atMost" })).not.toThrow();
   });
 });
+
+describe("only these stores, a price of another store that rests on a conversion", () => {
+  const rows = [
+    "| Lidl | Milch |  | 1 | 1 l |  |  | 2026-11-20 | manual |",
+    "| Aldi | Olivenöl |  | 3 | 500 ml |  |  | 2026-11-20 | manual |",
+  ];
+  const list = "- [ ] 1 l Milch\n- [ ] 2 EL Olivenöl\n";
+  it("stays out of the total and of its parts, like a real price of another store, and is not counted twice", () => {
+    const v = plan(list, rows, "chosen", ["lidl"]);
+    expect(v.missing.find((m) => m.name === "Olivenöl")?.elsewhere).toBeTruthy();
+    expect(v.shown).toBe(1);
+    expect(v.estimated).toBe(0);
+    expect(v.elsewhere).toBe(0);
+    expect(v.missingLeftOut).toBe(1);
+  });
+});

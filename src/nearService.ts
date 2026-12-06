@@ -10,6 +10,7 @@ import type { StoreFinder } from "./findStoresService";
 import type { LocalStore } from "./localStore";
 import type { NearApi } from "./nearApi";
 import { parseQuery } from "./findStores";
+import type { GateView } from "./requestGate";
 import type { RadiusSearcher } from "./radiusService";
 import type { StoresNotes } from "./storesService";
 import { obsidianTileFetch } from "./tileTransport";
@@ -20,6 +21,8 @@ export interface NearHost {
   /** The search of one chain's markets by postcode or place (the EDEKA and REWE blocks); shares the request gate with the price fetch and the radius search. */
   finder: Pick<StoreFinder, "search" | "cancel">;
   stores: Pick<StoresNotes, "setPlace">;
+  /** The request gate shared with the price fetch (`NearApi.requests`). */
+  gate?: GateView;
   confirmation: LocalStore;
   version: string;
   /** The device is a phone or tablet (Platform.isMobile): REWE is not offered there yet (ADR 0018 choice 7). */
@@ -34,6 +37,7 @@ export function nearApi(host: NearHost): NearApi {
     return found[0] ?? { chain, status: "error" as const, markets: [] };
   };
   return {
+    ...(host.gate ? { requests: host.gate } : {}),
     geocode: (typed) => host.searcher.geocode(typed),
     search: (req, onStep) => host.searcher.search(req, onStep),
     cancel: () => {

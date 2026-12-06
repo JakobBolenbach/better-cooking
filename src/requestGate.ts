@@ -9,6 +9,9 @@ import { createHostPace, type HostPace } from "./hostPace";
 
 export type GateHolder = "search" | "fetch";
 
+/** What the pages see of the gate: who holds it and when that changes (the buttons and the hints follow it, issue #300). */
+export type GateView = Pick<RequestGate, "held" | "subscribe">;
+
 export class RequestGate {
   /** The clock per host for every guarded fetch of both services. */
   readonly pace: HostPace = createHostPace();
