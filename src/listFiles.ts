@@ -48,6 +48,7 @@ export class ListFiles {
     entries: (path) => this.entriesAt(path),
     // Read at the time of use: the plugin sets it in onload.
     memory: () => this.plugin.newInstallMemory,
+    flipped: () => this.plugin.layoutFlipped(),
   });
 
   /** Registers the vault events that decide the layout and the resolved paths (ADR 0015 point 4). */

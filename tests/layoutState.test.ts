@@ -470,6 +470,28 @@ describe("recalculation", () => {
     expect(r.files.has("Better Cooking/Shopping list.md")).toBe(true);
   });
 
+  it("the layout turns from the tree to the old places at run time: the notice about the move command is asked for once, and not for a first look or a turn the other way", async () => {
+    const r = layoutSetup([], { newInstall: true });
+    await put(r, "Better Cooking/Shopping list.md", ONE);
+    r.lists.vaultEvent("other", "Better Cooking/Shopping list.md");
+    expect(r.lists.layout.current()).toBe("tree");
+    await Promise.resolve();
+    expect(r.plugin.layoutFlipped).not.toHaveBeenCalled();
+    await put(r, "Einkaufsliste.md", LIST);
+    r.lists.vaultEvent("other", "Einkaufsliste.md");
+    expect(r.lists.layout.current()).toBe("old");
+    await Promise.resolve();
+    expect(r.plugin.layoutFlipped).toHaveBeenCalledTimes(1);
+    // Nothing new while it stays old, and no call when it turns back.
+    r.lists.vaultEvent("other", "Einkaufsliste.md");
+    expect(r.lists.layout.current()).toBe("old");
+    r.files.delete("Einkaufsliste.md");
+    r.lists.vaultEvent("other", "Einkaufsliste.md");
+    expect(r.lists.layout.current()).toBe("tree");
+    await Promise.resolve();
+    expect(r.plugin.layoutFlipped).toHaveBeenCalledTimes(1);
+  });
+
   it("a list note that gets its entries by modify triggers the recalculation", async () => {
     const r = layoutSetup({ "Shopping list.md": "# Shopping list\n", "Better Cooking/x.md": "" });
     await r.lists.settle();

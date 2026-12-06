@@ -37,7 +37,7 @@ export const moveDe = {
   moveOffer:
     "Deine Notizen bleiben, wo sie sind. Wenn du sie im Ordner „Better Cooking“ haben willst, verschiebt sie der Befehl „Meine Notizen nach Better Cooking verschieben“, und er zeigt dir vorher, was sich bewegt.",
   moveTwoPlaces:
-    "Deine Notizen von Better Cooking liegen an zwei Orten: oben im Vault und im Ordner „Better Cooking“. Der Befehl „Meine Notizen nach Better Cooking verschieben“ zeigt dir vorher, was sich bewegt.",
+    "Deine Notizen von Better Cooking liegen an zwei Orten: oben im Vault und im Ordner „Better Cooking“. Der Befehl „Meine Notizen nach Better Cooking verschieben“ zeigt dir vorher, was sich bewegt. Rezepte und offene Aufträge bleiben in dem Ordner, in dem sie liegen.",
   moveUnfinishedHint:
     "Das Verschieben deiner Notizen ist nicht fertig. Führe den Befehl noch einmal aus, dann sind die Preise wieder da.",
 } as const;

@@ -36,6 +36,6 @@ export const moveEn: Record<keyof typeof moveDe, string> = {
   moveOffer:
     "Your notes stay where they are. If you want them in the folder “Better Cooking”, the command “Move my notes into Better Cooking” moves them, and it shows what moves before it moves anything.",
   moveTwoPlaces:
-    "Your Better Cooking notes lie in two places: at the top of the vault and in the folder “Better Cooking”. The command “Move my notes into Better Cooking” shows what moves before it moves anything.",
+    "Your Better Cooking notes lie in two places: at the top of the vault and in the folder “Better Cooking”. The command “Move my notes into Better Cooking” shows what moves before it moves anything. Recipes and open jobs stay in the folder that holds them.",
   moveUnfinishedHint: "A move of your notes is unfinished. Run the command again, then the prices are back.",
 };

@@ -24,6 +24,8 @@ export interface LayoutHost {
   entries: (path: string) => number | undefined;
   /** The memory of "a new install the vault has not decided yet", on this device only (not in data.json). */
   memory?: () => LocalStore | undefined;
+  /** The layout turned from the tree to the old places while the plugin runs (the notice that offers the move command). */
+  flipped?: () => void;
 }
 
 const isMd = (f: unknown): f is TFile => f instanceof TFile && f.extension.toLowerCase() === "md";
@@ -33,6 +35,8 @@ export class LayoutState {
   private cache: { key: string; layout: Layout; folder: string } | null = null;
   /** How often the facts were collected (a test reads it: a burst of events gives one recalculation). */
   collected = 0;
+  /** The layout of the last look, to see a turn at run time. */
+  private last: Layout | null = null;
 
   constructor(private host: LayoutHost) {}
 
@@ -112,7 +116,12 @@ export class LayoutState {
     if (!this.ready()) return { layout: "old", folder: recipeFolderOf("old") };
     const s = this.host.settings();
     const key = [s.folderAuto, s.folder, s.shoppingList, s.mealPlan, s.storesNote, s.cardsNote].join("\n");
-    if (this.cache?.key !== key) this.cache = { key, ...this.work() };
+    if (this.cache?.key !== key) {
+      this.cache = { key, ...this.work() };
+      // Told after the look, not inside it: the listener looks at the layout itself.
+      if (this.last === "tree" && this.cache.layout === "old") queueMicrotask(() => this.host.flipped?.());
+      this.last = this.cache.layout;
+    }
     return this.cache;
   }
 

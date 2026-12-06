@@ -37,6 +37,7 @@ export function layoutSetup(
     noteLang: () => o.lang ?? "en",
     noteFormat: () => ({ fields: { type: "typ" } }),
     newInstallMemory: memoryStore,
+    layoutFlipped: vi.fn(),
     save,
     resolvedFolder: () => lists.layout.recipeFolder(),
   };
