@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { kindOf } from "../../src/chains/brandKinds";
+import { buildTable, kindOf, TABLE_BRANDS } from "../../src/chains/brandKinds";
 
 describe("the brand table of Fristo drinks", () => {
   it("gives the kind of a known brand, whatever its spelling", () => {
@@ -52,5 +52,44 @@ describe("the brand table of Fristo drinks", () => {
     expect(kindOf("fristo", "Krombacher", "Pils")).toBe("Bier");
     expect(kindOf("fristo", "Vilsa", "Naturell")).toBe("Mineralwasser");
     expect(kindOf("fristo", "Erdinger", "Weißbier")).toBe("Bier");
+  });
+  it("gives Rauch no kind: Ice Tea, Bluna and juice share one brand, so the brand is out of the table", () => {
+    expect(kindOf("fristo", "Rauch", "Ice Tea Pfirsich")).toBeUndefined();
+    expect(kindOf("fristo", "Rauch", "Ice Tea Zitrone")).toBeUndefined();
+    expect(kindOf("fristo", "Rauch", "Orange")).toBeUndefined();
+    expect(kindOf("fristo", "Granini", "Ice Tea Pfirsich")).toBeUndefined();
+  });
+  it("gives a known variety that is not plain no kind (the safe default)", () => {
+    expect(kindOf("fristo", "Apollinaris", "Big Apple")).toBeUndefined();
+    expect(kindOf("fristo", "Veltins", "V+ Curuba")).toBeUndefined();
+    expect(kindOf("fristo", "Veltins", "V+ Energy")).toBeUndefined();
+    expect(kindOf("fristo", "Volvic", "Erdbeere")).toBeUndefined();
+    expect(kindOf("fristo", "Gerolsteiner", "Holunder")).toBeUndefined();
+    expect(kindOf("fristo", "Vilsa", "Ingwer Minze")).toBeUndefined();
+    expect(kindOf("fristo", "Monster", "Rehab Tea")).toBeUndefined();
+    expect(kindOf("fristo", "Gerolsteiner", "Neue Sorte")).toBeUndefined();
+  });
+  it("gives Cola no kind to a mixed drink of a cola brand", () => {
+    expect(kindOf("fristo", "Coca-Cola", "Mezzo Mix")).toBeUndefined();
+    expect(kindOf("fristo", "Coca-Cola", "Orange")).toBeUndefined();
+    expect(kindOf("fristo", "Coca-Cola", "Cola Mix")).toBeUndefined();
+    expect(kindOf("fristo", "Pepsi", "Max")).toBe("Cola");
+    expect(kindOf("fristo", "Coca-Cola", "Classic")).toBe("Cola");
+  });
+  it("folds the words of the lists, so an umlaut or a sharp s works", () => {
+    const t = buildTable([{ kind: "Bier", only: ["Weißbier"], except: ["Früchte"], brands: ["X"] }]);
+    expect(t.get("x")).toEqual({ kind: "Bier", only: ["weissbier"], except: ["fruchte"] });
+  });
+  it("rejects a brand in two rows", () => {
+    expect(() =>
+      buildTable([
+        { kind: "A", brands: ["Beck's"] },
+        { kind: "B", brands: ["becks"] },
+      ]),
+    ).toThrow(/duplicate/);
+  });
+  it("gives every brand of the table its kind for a plain variety", () => {
+    expect(TABLE_BRANDS.length).toBeGreaterThan(30);
+    for (const { brand, kind, plain } of TABLE_BRANDS) expect(kindOf("fristo", brand, plain ?? "Orange")).toBe(kind);
   });
 });
