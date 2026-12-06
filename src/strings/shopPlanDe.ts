@@ -9,6 +9,7 @@ export const shopPlanDe = {
   shopVariantOne: "1 Laden: {sum}",
   shopVariantMany: "{n} Läden: {sum}",
   shopVariantSaves: "spart {sum}",
+  shopVariantCoversOne: "deckt 1 Artikel mehr ab",
   shopVariantCovers: "deckt {n} Artikel mehr ab",
   shopVariantKmMore: "{km} km mehr",
   shopVariantKmLess: "{km} km weniger",

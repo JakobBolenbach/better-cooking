@@ -6,6 +6,7 @@ import { act } from "preact/test-utils";
 import { h, render } from "preact";
 import { ShopPlanPage } from "../src/ui/shopPlanPage";
 import { useShopPlanUi } from "../src/ui/shopPlanUi";
+import { variantDetail } from "../src/ui/shopPlanVariants";
 import { DEFAULTS } from "../src/settings";
 import { setLanguage } from "../src/i18n";
 import type { LocalStore } from "../src/localStore";
@@ -71,6 +72,15 @@ describe("variants on the page", () => {
     expect(g.root.querySelector("[role=group]")?.getAttribute("aria-label")).toBe("Plans by number of stores");
     expect(heads()).toHaveLength(3);
     expect(g.root.textContent).toContain("Total €2.20");
+  });
+  it("says how many items a variant covers more, with the noun and in the singular for one", () => {
+    const v = { stores: 2, total: 5, selected: false };
+    setLanguage("en");
+    expect(variantDetail({ ...v, covers: 1 })).toBe("covers 1 more item");
+    expect(variantDetail({ ...v, covers: 2, extraKm: 3 })).toBe("covers 2 more items, 3.0 km more");
+    setLanguage("de");
+    expect(variantDetail({ ...v, covers: 2 })).toBe("deckt 2 Artikel mehr ab");
+    setLanguage("en");
   });
   it("says it in German without dashes", () => {
     setLanguage("de");

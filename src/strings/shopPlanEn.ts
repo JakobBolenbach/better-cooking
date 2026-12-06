@@ -11,6 +11,7 @@ export const shopPlanEn: Record<keyof typeof shopPlanDe, string> = {
   shopVariantOne: "1 store: {sum}",
   shopVariantMany: "{n} stores: {sum}",
   shopVariantSaves: "saves {sum}",
+  shopVariantCoversOne: "covers 1 more item",
   shopVariantCovers: "covers {n} more items",
   shopVariantKmMore: "{km} km more",
   shopVariantKmLess: "{km} km less",
