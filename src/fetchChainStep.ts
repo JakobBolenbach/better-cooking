@@ -79,8 +79,9 @@ export async function commitChain(d: StepDeps, target: ChainTarget, note: string
 }
 
 /** Why a chain in use is not fetched, or undefined when it can be. */
-function notReady(target: ChainTarget, note: string, ctx: RunContext): RunEntry | undefined {
+function notReady(target: ChainTarget, note: string, ctx: RunContext, mobile: boolean): RunEntry | undefined {
   if (target.status === "unknown") return skipped(target.name, "unavailable");
+  if (mobile && target.chain?.desktopOnly) return skipped(target.name, "thisDevice");
   if (target.status === "noMarket") return skipped(target.name, "noMarket");
   if (target.status === "marketGone") return skipped(target.name, "marketGone");
   const kind = noteKind(note);
@@ -98,7 +99,7 @@ function regularBudgetOf(target: ChainTarget, ctx: RunContext): number | undefin
 
 /** One chain: the line for the summary. A failure of any part of it is that chain's line, never the run's end. */
 export async function fetchChain(d: StepDeps, target: ChainTarget, note: string, ctx: RunContext): Promise<RunEntry> {
-  const refused = notReady(target, note, ctx);
+  const refused = notReady(target, note, ctx, d.host.mobile === true);
   if (refused) return refused;
   const chain = target.chain!;
   const now = (d.host.now ?? (() => new Date()))();

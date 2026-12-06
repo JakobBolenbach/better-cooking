@@ -45,7 +45,7 @@ describe("which chains are in use", () => {
     expect(targets(rows)[0]).toMatchObject({ id: "aldi-nord", name: "Aldi Nord", status: "ready", market: null });
   });
   it("a chain that is not built is unknown, named as the stop says", () => {
-    expect(targets(["| REWE | Rewe Mitte | x |  |  | yes |"])[0]).toMatchObject({ id: "rewe", status: "unknown" });
+    expect(targets(["| Netto | Netto Mitte | x |  |  | yes |"])[0]).toMatchObject({ id: "netto", status: "unknown" });
   });
   it("isUsed", () => {
     const place = placeOfText(FRONT);

@@ -1,6 +1,7 @@
 // Helpers every chain parser needs for text from a retailer's page (untrusted, issue #238, ADR 0012 "Errors"): plain text with a cap,
 // plausible prices, ISO days, and reading embedded JSON of an HTML page (re-exported). Pure, no Obsidian, no network. Tests: tests/chains/common.test.ts.
 
+import { buyNames } from "../buyName";
 import { entities } from "../htmlText";
 import { isObject, jsonLdBlocks } from "../schemaorg";
 
@@ -41,6 +42,13 @@ export function cleanText(value: unknown, max: number): string {
 /** Text of a page as one plain line: entities decoded first (a page or flyer JSON writes `St&#x00fc;ck`, `&euro;`), then tags and control characters gone. */
 export const text = (value: unknown, max: number): string =>
   typeof value === "string" ? cleanText(entities(value), max) : "";
+
+const MAX_TERM = 60;
+
+/** The search words of a list item (Globus, REWE): its buy name (no brackets, no commas, no alternative, no preparation words), at most MAX_TERM characters; "" if nothing is left. */
+export function searchTerm(name: string): string {
+  return text(buyNames(name.replace(/\([^)]*\)|\[[^\]]*\]/g, " "), false)[0] ?? "", MAX_TERM);
+}
 
 /** A price in euros: a finite number above 0 and up to MAX_PRICE, rounded to cents; undefined otherwise. Strings are not accepted. */
 export function plausiblePrice(value: unknown): number | undefined {
