@@ -3,7 +3,11 @@
 // the counts of a merge and the line of a chain's search result. Pure: it takes the note's text and the place and gives plain
 // data; the page draws it. Tested in tests/nearView.test.ts.
 
+import { lidlRegionUnknown } from "./chainRegions";
+import type { RegionsByChain } from "./searchState";
+import { chainTargets } from "./chainUse";
 import { CHAINS, chainOf } from "./chains";
+import type { CatalogHeader } from "./priceCatalog";
 import { haversineKm, isLatLng, type LatLng } from "./geo";
 import { linesOf } from "./noteSections";
 import type { ChainReport, FailReason, Hint, NotSearchableWhy } from "./radiusSearch";
@@ -11,6 +15,7 @@ import type { Key } from "./i18n";
 import { idKey, onRoute, readStopsLines, type Stop, type StopUse } from "./stops";
 import type { MergeResult } from "./stopsMerge";
 import { planStops } from "./stopsPlan";
+import { todayIso } from "./parse";
 import type { MapStop } from "./ui/storeMapLayers";
 import type { EditReason } from "./storesEdit";
 
@@ -95,6 +100,17 @@ export function stopGroups(text: string, home: LatLng | undefined, radius: numbe
   for (const g of groups.values()) g.items.sort((a, b) => (a.km ?? far) - (b.km ?? far));
   const rank = (g: StopGroup): number => CHAIN_ORDER.get(g.chainId) ?? CHAIN_ORDER.size;
   return [...groups.values()].sort((a, b) => rank(a) - rank(b) || a.chain.localeCompare(b.chain));
+}
+
+/**
+ * Does the run for Lidl read the national flyer because the region of its market is unknown (#402, ADR 0012 "One chain, one flyer")? The page asks the
+ * market the plan uses (src/chainUse.ts `chainTargets`: the used stop nearest to the place), so a stop the run does not read (`no`, `auto` outside the
+ * radius, or farther away than a stop with a region) does not raise it. `header` is the header of Lidl's prices note.
+ */
+export function lidlRegionHint(text: string, header: CatalogHeader | undefined, found: RegionsByChain = {}): boolean {
+  return lidlRegionUnknown(
+    chainTargets(text, { lidl: header }, todayIso(), false, {}, found).find((t) => t.id === "lidl"),
+  );
 }
 
 /** The stops the map draws: those with a position. Used means `Use` is not `no`. */

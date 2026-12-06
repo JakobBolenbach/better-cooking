@@ -7,6 +7,8 @@
 // begins with it ("Pizzakäse", "Trinkschokolade"). An alias with `only` is stricter: any other free word rules the title out. Veto and `only` hold for the item's own reading too (a title with "Fior di Latte" and "gerieben"). Pure, tested in tests/productAlias.test.ts.
 
 import { canon } from "./productGuards";
+import { isSpoonUnit } from "./unitConversion";
+import { baseUnit, canonicalUnit } from "./units";
 
 /** The words of the recipe name (all must be in the item) and the shelf names it may be bought as (each a word list met exactly). */
 const ALIASES: readonly { from: string; to: readonly string[]; not?: string; only?: string }[] = [
@@ -15,7 +17,7 @@ const ALIASES: readonly { from: string; to: readonly string[]; not?: string; onl
   {
     from: "backkakao",
     to: ["kakaopulver"],
-    not: "instant trink loslich getrank drink schoko zucker gezuckert",
+    not: "instant trink loslich getrank drink schoko zucker gezuckert haltbar",
     only: "backkakao kakaopulver kakao pulver stark schwach entolt",
   },
   { from: "semmelbrosel", to: ["paniermehl"], not: "panko" },
@@ -28,6 +30,17 @@ const ALIASES: readonly { from: string; to: readonly string[]; not?: string; onl
     only: "mini kugel kugeln klassisch italienisch fior di latte mozzarella",
   },
 ];
+
+/**
+ * "Kakao" with a spoon or a weight ("2 EL Kakao", "30 g Kakao", "1 Msp Kakao") is baking cocoa ("Backkakao", the alias to "Kakaopulver"
+ * with its veto and `only` words), so a long-life cocoa drink ("Haltbarer Kakao") no longer fits it. Without a unit, or with a volume,
+ * "Kakao" may be the drink: unchanged.
+ */
+function asBakingCocoa(words: readonly string[], unit?: string): readonly string[] {
+  if (!unit || !words.includes("kakao")) return words;
+  if (!isSpoonUnit(unit) && baseUnit(canonicalUnit(unit))[0] !== "g") return words;
+  return words.map((w) => (w === "kakao" ? "backkakao" : w));
+}
 
 /** One row of a replacement table, words normalized like the matcher's words (`canon`). */
 export interface TableEntry {
@@ -65,8 +78,10 @@ const ENTRIES = tableEntries(ALIASES);
  */
 export function aliasVariants(
   words: readonly string[],
+  unit?: string,
 ): { words: string[]; exact: string[]; veto: string[]; only?: string[] }[] {
+  const read = asBakingCocoa(words, unit);
   return ENTRIES.flatMap((e) =>
-    replaceWith(e, words).map((r) => ({ words: r.words, exact: r.shelf, veto: e.not, only: e.only })),
+    replaceWith(e, read).map((r) => ({ words: r.words, exact: r.shelf, veto: e.not, only: e.only })),
   );
 }

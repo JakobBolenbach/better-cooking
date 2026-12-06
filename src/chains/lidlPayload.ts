@@ -64,6 +64,9 @@ const REGION_CODE = /^\d{1,3}$/;
 const coordinate = (v: unknown, min: number, max: number): number | undefined =>
   typeof v === "number" && Number.isFinite(v) && v >= min && v <= max ? Math.round(v * 1e5) / 1e5 : undefined;
 
+/** Does the text read as an offer region code (1 to 3 digits; "0" is the national flyer, which a store list may give on purpose)? */
+export const hasOfferRegion = (region: string | undefined): boolean => REGION_CODE.test(region ?? "");
+
 /** The offer region as the code text, "0" for none (the national flyer); undefined for a value that is no region code. */
 function regionOf(marketing: Record<string, unknown> | undefined): string | undefined {
   const v = marketing?.offerRegion;

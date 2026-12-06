@@ -154,4 +154,40 @@ describe("Lidl in the prices note", () => {
     expect(entryText(merged.entry, "de")).toContain("Lidl-Region unbekannt, nationaler Prospekt");
     expect(entryText(mergeRun("", run(fetched())).entry, "en")).not.toContain("region unknown");
   });
+
+  it("the first run writes the regions a store search found for the chain's other stores into the note it creates; the run's market and an entry the note holds win (#402)", () => {
+    const found = [
+      { id: "DE90002", region: "902", nextRegion: "903" },
+      { id: "DE90001", region: "999" },
+    ];
+    const first = write("", { ...run(fetched()), found });
+    expect(read(first).header.regions).toEqual([
+      { id: "DE90002", region: "902", nextRegion: "903" },
+      { id: "DE90001", region: "901" },
+    ]);
+    const later = write(first, { ...run(fetched(), "2026-12-03"), found: [{ id: "DE90002", region: "777" }] });
+    expect(read(later).header.regions).toContainEqual({ id: "DE90002", region: "902", nextRegion: "903" });
+  });
+
+  it("a full note keeps every entry it holds: stores a search found are taken only into free places (#402)", () => {
+    const full = Array.from({ length: 40 }, (_, i) => ({
+      id: `DE9${String(i).padStart(4, "0")}`,
+      region: String(100 + i),
+    }));
+    const held = mergeRun("", {
+      ...run(fetched()),
+      market: { ...MARKET, id: full[0].id, region: "100" },
+      found: full.slice(1),
+    }).catalog;
+    expect(held.header.regions).toHaveLength(40);
+    const later = write(formatCatalog(held, "Lidl", "en"), {
+      ...run(fetched(), "2026-12-03"),
+      market: { ...MARKET, id: full[0].id, region: "100" },
+      found: [{ id: "DE99998", region: "998" }],
+    });
+    const regions = read(later).header.regions ?? [];
+    expect(regions).toHaveLength(40);
+    expect(regions.map((r) => r.id)).toEqual(expect.arrayContaining(full.map((e) => e.id)));
+    expect(regions.some((r) => r.id === "DE99998")).toBe(false);
+  });
 });

@@ -27,7 +27,7 @@ import { split } from "./shoppingEdit";
 import { readItemLine, type Item } from "./shopping";
 import { parseStoresNote, plannerData } from "./storesNote";
 import { chainTargets, placeOfText } from "./chainUse";
-import { searchesFor, type SearchState } from "./searchState";
+import { foundRegionsFor, searchesFor, type RegionsByChain, type SearchState } from "./searchState";
 
 export { amountKind } from "./shopBundle";
 
@@ -173,6 +173,7 @@ export function planInput(listText: string, storesText: string, notes?: FetchedN
   const headers = headersOf(notes?.catalogs ?? {});
   const place = placeOfText(storesText);
   const searches = notes?.searches ?? searchesFor(notes?.searchRecord, place.coords, place.radius);
+  const regionsFound: RegionsByChain = foundRegionsFor(notes?.searchRecord, place.coords, place.radius);
   const { stores, chains, prices, rowMap, home, homeText, searchFailed } = chainPlanData(
     note,
     keyer,
@@ -231,7 +232,7 @@ export function planInput(listText: string, storesText: string, notes?: FetchedN
             catalogs: notes?.catalogs ?? {},
             headers,
             // What a run fetches, the way the fetch bar and the run find it: a candidate by rule 3 with no stop in use is a `wide` target (offers only).
-            targets: chainTargets(storesText, headers, notes?.today ?? "", false, searches),
+            targets: chainTargets(storesText, headers, notes?.today ?? "", false, searches, regionsFound),
             ...(notes ? { today: notes.today } : {}),
             ...(notes?.mobile ? { mobile: true } : {}),
           }),

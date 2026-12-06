@@ -3,8 +3,10 @@
 // "search" writes it here (local storage, not synchronised, not in the vault); the plan reads it only while the place and the radius of the Stores note are the
 // ones it was made for. `none`: the search read the chain's list completely and found no store in the radius. `failed`: it could not run, failed, or was
 // incomplete and found nothing (Aldi Süd, found through OpenStreetMap, is always incomplete); for the planner both are "could not run". A chain that was found is
-// not kept: its stops are in the note. Pure, no Obsidian. Tested in tests/searchState.test.ts.
+// not kept: its stops are in the note. The offer regions of the stores a search found are kept too (`regions`, #402): the table has no column for them and a
+// search never creates a prices note, so the plan, the Stores page and the first fetch read them here until the note has them. Pure, no Obsidian. Tested in tests/searchState.test.ts.
 
+import { mergeRegions, type RegionEntry } from "./chainRegions";
 import type { LatLng } from "./geo";
 import type { ChainReport } from "./radiusSearch";
 
@@ -15,7 +17,12 @@ export interface StoredSearch {
   at: string;
   day: string;
   chains: Record<string, SearchState>;
+  /** The regions of the stores the search found, per chain id (the offer region of a Lidl store, the selling region of a Penny store). */
+  regions?: Record<string, RegionEntry[]>;
 }
+
+/** The regions found, per chain id. */
+export type RegionsByChain = Readonly<Record<string, readonly RegionEntry[]>>;
 
 /** The key of a place and radius (the place at 2 decimals, as the note keeps it). */
 export const searchKey = (home: LatLng, radius: number): string =>
@@ -47,7 +54,24 @@ export function recordSearch(
     if (s) chains[r.id] = s;
     else delete chains[r.id];
   }
-  return { at, day, chains };
+  return { at, day, chains, ...(old && old.at === at && old.regions ? { regions: old.regions } : {}) };
+}
+
+/** The record after a search found stores with regions: they join the ones of the same place and radius (the later entry of a market wins); another place starts afresh. */
+export function recordRegions(
+  prev: unknown,
+  home: LatLng,
+  radius: number,
+  found: Readonly<Record<string, readonly RegionEntry[]>>,
+  day: string,
+): StoredSearch {
+  const at = searchKey(home, radius);
+  const old = readStored(prev);
+  const same = old && old.at === at ? old : undefined;
+  const regions: Record<string, RegionEntry[]> = { ...(same?.regions ?? {}) };
+  for (const [id, entries] of Object.entries(found))
+    if (entries.length) regions[id] = mergeRegions(regions[id] ?? [], entries);
+  return { at, day, chains: { ...(same?.chains ?? {}) }, regions };
 }
 
 function readStored(raw: unknown): StoredSearch | undefined {
@@ -58,11 +82,34 @@ function readStored(raw: unknown): StoredSearch | undefined {
   const chains: Record<string, SearchState> = {};
   for (const [id, v] of Object.entries(o.chains as Record<string, unknown>))
     if (v === "none" || v === "failed") chains[id] = v;
-  return { at: o.at, day: o.day, chains };
+  return { at: o.at, day: o.day, chains, ...readRegions(o.regions) };
+}
+
+function readRegions(raw: unknown): { regions: Record<string, RegionEntry[]> } | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const regions: Record<string, RegionEntry[]> = {};
+  for (const [id, list] of Object.entries(raw as Record<string, unknown>)) {
+    if (!Array.isArray(list)) continue;
+    const ok = list.flatMap((e: unknown): RegionEntry[] => {
+      const r = e && typeof e === "object" ? (e as Record<string, unknown>) : {};
+      if (typeof r.id !== "string" || typeof r.region !== "string") return [];
+      return [
+        { id: r.id, region: r.region, ...(typeof r.nextRegion === "string" ? { nextRegion: r.nextRegion } : {}) },
+      ];
+    });
+    if (ok.length) regions[id] = ok;
+  }
+  return Object.keys(regions).length ? { regions } : undefined;
 }
 
 /** The states that hold for this place and radius; none for another place, another radius, or a value that cannot be read. */
 export function searchesFor(raw: unknown, home: LatLng | undefined, radius: number): Record<string, SearchState> {
   const s = readStored(raw);
   return s && home && s.at === searchKey(home, radius) ? s.chains : {};
+}
+
+/** The regions the searches of this place and radius found, per chain id; none for another place, another radius, or a value that cannot be read. */
+export function foundRegionsFor(raw: unknown, home: LatLng | undefined, radius: number): RegionsByChain {
+  const s = readStored(raw);
+  return s && home && s.at === searchKey(home, radius) ? (s.regions ?? {}) : {};
 }

@@ -65,6 +65,8 @@ export interface PlanLine {
   cheaper?: { product: string; price: number };
   /** The price is a struck-through "statt" price kept as a regular price. */
   earlier?: boolean;
+  /** An offer that has no comparison price (no regular price, no estimate; ADR 0016, choice 4): it took no part in choosing the stores and claims no saving. */
+  noComparison?: boolean;
   /** The AI rated the product as a poor match; it is the only one that could be priced. */
   aiNo?: boolean;
   /** The product is a substitute (src/productSubstitute.ts): "Ersatz: <product>, geschätzt". */
@@ -153,6 +155,8 @@ export interface ShopPlan {
   total: number;
   /** total + a stand-in for every missing item (its cheapest real price in any store, else its estimate, else nothing; ADR 0016): the number that orders the variants and that their buttons show. `ranking - total` is the part that is not bought in this plan. */
   ranking: number;
+  /** `ranking` without what the offers without a comparison price add (their lines and stand-ins; ADR 0016, choice 4): the number the stores are chosen by. Equal to `ranking` when there is none. */
+  choice: number;
   /** Items that no store of the plan sells. */
   missing: MissingItem[];
 }
@@ -164,6 +168,8 @@ export interface MissingItem {
   /** Name of the cheapest store that sells it, among all given stores. */
   store?: string;
   price?: number;
+  /** The price is an offer without a comparison price (ADR 0016, choice 4): the item is not counted as left out (coverage) and did not take part in choosing the stores; its offer price is the stand-in, as for every missing item. */
+  noComparison?: boolean;
   /** `price` rests on a conversion (a piece weight, a density, spoons or cups): an estimate, so the totals name it "davon geschätzt", not "davon nicht in diesem Plan" (ADR 0016, choice 6, rule 2). Only with `price`. */
   converted?: true;
   /** Only without `price`: the cheapest substitute (an estimate) any given store has for it; it counts in the ranking, so the page names it. */

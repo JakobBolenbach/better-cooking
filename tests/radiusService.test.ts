@@ -1,6 +1,9 @@
 // The radius search and the geocoding as a service (#325, ADR 0012 D3, D5): from the typed place to the merge input, with the network only through
 // the injected transport and the gate shared with the other services.
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("obsidian", () => import("./stubs/obsidianFake"));
+
 import type { FetchResponse } from "../src/chains/types";
 import { mergeStops } from "../src/stopsMerge";
 import type { Stop } from "../src/stops";
@@ -10,6 +13,8 @@ import { roundedPlace } from "../src/radiusSearch";
 import { searchesFor } from "../src/searchState";
 import type { Transport } from "../src/priceFetch";
 import type { MergeInput } from "../src/stopsMerge";
+import { foundRegionsFor } from "../src/searchState";
+import { notices } from "./stubs/obsidianFake";
 import { townPage, townPayload } from "./chains/lidlPayloadFixtures";
 import {
   HOME,
@@ -35,6 +40,10 @@ function setup(
     gate?: RequestGate;
     /** Where the answer per chain is kept (the plan reads it). */
     kept?: { load(): unknown; save(v: unknown): void };
+    /** Where the regions of the found stores go (#402). */
+    regions?: RadiusHost["regions"];
+    /** A merge that could not be written (the Stores note). */
+    mergeFails?: boolean;
   } = {},
 ) {
   const chains = recorder({ ...pages(), ...over.table });
@@ -58,6 +67,7 @@ function setup(
     gate,
     clock: instantClock(),
     ...(over.kept ? { searchState: over.kept } : {}),
+    ...(over.regions ? { regions: over.regions } : {}),
     transport: watch(chains.transport),
     geoTransport: watch(geo.transport),
     stores: {
@@ -67,6 +77,7 @@ function setup(
       }),
       mergeSearch: async (input) => {
         merges.push(input);
+        if (over.mergeFails) return undefined;
         return { result: mergeStops([], { ...input, written: [] }), reason: "written" };
       },
     },
@@ -75,6 +86,65 @@ function setup(
 }
 
 describe("search", () => {
+  beforeEach(() => {
+    notices.length = 0;
+  });
+  it("names a chain whose note cannot take the regions, and still returns the search (#402)", async () => {
+    const { s } = setup({ regions: { rememberRegions: async () => "failed" } });
+    const r = await s.search({ home: HOME, radius: 15, chains: ["lidl"] });
+    expect(r.status).toBe("done");
+    expect(notices.join("\n")).toContain("Lidl");
+  });
+  it("writes no region when the stores could not be merged", async () => {
+    let calls = 0;
+    const { s } = setup({ mergeFails: true, regions: { rememberRegions: async () => (calls++, "written") } });
+    const r = await s.search({ home: HOME, radius: 15, chains: ["lidl"] });
+    expect(r.status).toBe("writeFailed");
+    expect(calls).toBe(0);
+  });
+  it("gives a store that is in the table already its region on a second search", async () => {
+    const first = setup({ regions: { rememberRegions: async () => "written" } });
+    const found =
+      (await first.s.search({ home: HOME, radius: 15, chains: ["lidl"] })).merge?.result.rows.map((x) => x.stop) ?? [];
+    expect(found.length).toBeGreaterThan(0);
+    const calls: string[][] = [];
+    const again = setup({
+      known: found,
+      regions: { rememberRegions: async (_c, entries) => (calls.push(entries.map((e) => e.id)), "written") },
+    });
+    await again.s.search({ home: HOME, radius: 15, chains: ["lidl"] });
+    expect(calls.flat().length).toBeGreaterThan(0);
+    expect(calls.flat().every((id) => found.some((f) => f.id === id))).toBe(true);
+  });
+  it("remembers the region of a found Lidl store in Lidl's note, so that the stores page has nothing to say about it (#402)", async () => {
+    const calls: { chain: string; entries: { id: string; region: string }[] }[] = [];
+    const { s } = setup({
+      regions: {
+        rememberRegions: async (chain, entries) => {
+          calls.push({ chain: chain.id, entries: [...entries] });
+          return "written";
+        },
+      },
+    });
+    const r = await s.search({ home: HOME, radius: 15, chains: ["lidl"] });
+    const added = (r.merge?.result.rows ?? []).map((x) => x.stop.id);
+    expect(added.length).toBeGreaterThan(0);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].chain).toBe("lidl");
+    expect(calls[0].entries.map((e) => e.id).sort()).toEqual([...added].sort());
+    expect(calls[0].entries.every((e) => /^\d+$/.test(e.region))).toBe(true);
+  });
+  it("keeps the regions of the found stores on the device, with no prices note to write to (#402)", async () => {
+    let value: unknown;
+    const kept = { load: () => value, save: (v: unknown) => void (value = v) };
+    const { s } = setup({ kept }); // no host for the notes: the device record alone holds them
+    const r = await s.search({ home: HOME, radius: 15, chains: ["lidl"] });
+    const ids = (r.merge?.result.rows ?? []).map((x) => x.stop.id).sort();
+    expect(ids.length).toBeGreaterThan(0);
+    const found = foundRegionsFor(value, HOME, 15).lidl ?? [];
+    expect(found.map((e) => e.id).sort()).toEqual(ids);
+    expect(found.every((e) => /^\d+$/.test(e.region))).toBe(true);
+  });
   it("keeps the answer per chain for the plan: failed for Aldi Süd, nothing for a found chain, and a store that throws changes nothing", async () => {
     let value: unknown;
     const kept = { load: () => value, save: (v: unknown) => void (value = v) };

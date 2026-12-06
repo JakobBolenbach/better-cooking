@@ -6,9 +6,13 @@
 // chain leaves its rows as they were. Requests use the guarded fetch of each chain (host list, pause per host, budget) and the guarded geo fetch
 // (src/geoGet.ts), with the host pace of the gate. Tests: tests/radiusService.test.ts.
 
+import { Notice } from "obsidian";
 import { CHAINS } from "./chains";
 import type { ChainId } from "./chains/types";
 import { chainGet } from "./fetchChainRun";
+import { foundRegionsOf } from "./foundRegion";
+import { tr } from "./i18n";
+import type { PriceCatalogs } from "./priceCatalogService";
 import { parseQuery } from "./findStores";
 import { geocodePlace, postcodeCentroid, type GeoCandidate } from "./geocode";
 import { createGeoGet } from "./geoGet";
@@ -16,13 +20,13 @@ import { obsidianGeoTransport } from "./geoTransport";
 import type { Clock, PriceGet, Transport } from "./priceFetch";
 import type { LocalStore } from "./localStore";
 import { RadiusCache, RadiusReader } from "./radiusRead";
-import { recordSearch } from "./searchState";
+import { recordRegions, recordSearch } from "./searchState";
 import { buildOutcome, failReason, roundedPlace, type ChainReport, type FailReason } from "./radiusSearch";
 import { RequestGate } from "./requestGate";
 import { todayIso } from "./parse";
 import { inGermany, type LatLng } from "./stopGeo";
 import type { EditReason } from "./noteEdit";
-import type { MergeResult } from "./stopsMerge";
+import type { FoundStop, MergeResult } from "./stopsMerge";
 import type { PlanStops } from "./stopsPlan";
 import type { StoresNotes } from "./storesService";
 
@@ -60,6 +64,8 @@ export interface RadiusHost {
   version: string;
   gate: RequestGate;
   stores: Pick<StoresNotes, "mergeSearch"> & { stops(): Promise<PlanStops> };
+  /** Where the regions of the found stores are kept (the chain's prices note, #402). Unset: not kept. */
+  regions?: Pick<PriceCatalogs, "rememberRegions">;
   /** Test seams: the transport of the chains' pages and the one of Photon and Overpass. */
   transport?: Transport;
   geoTransport?: Transport;
@@ -118,15 +124,30 @@ export class RadiusSearcher {
     return { status: "failed", candidates: [], reason };
   }
 
-  /** Keeps what each chain's search answered, for rule (3) of the planner; a store that cannot be written changes nothing. */
-  private remember(home: LatLng, radius: number, reports: ChainReport[]): void {
+  /**
+   * Keeps what each chain's search answered, for rule (3) of the planner, and the regions of the stores it found (a search creates no prices note, so the plan
+   * and the first fetch read them here, #402); a store that cannot be written changes nothing.
+   */
+  private remember(home: LatLng, radius: number, reports: ChainReport[], found: readonly FoundStop[]): void {
     const store = this.host.searchState;
     if (!store) return;
     try {
       store.save(recordSearch(store.load(), home, radius, reports, todayIso()));
+      const regions = Object.fromEntries(foundRegionsOf(found, undefined).map((f) => [f.chain.id, f.entries]));
+      if (Object.keys(regions).length) store.save(recordRegions(store.load(), home, radius, regions, todayIso()));
     } catch {
       /* nothing is kept: the plan then has no answer for these chains (a chain with no stop is none, Aldi Süd stays a candidate) */
     }
+  }
+
+  /** The regions of the found stores that are in the table now go into their chain's note: the table has no column for them (#402). */
+  private async rememberRegions(found: FoundStop[], merged: MergeResult): Promise<void> {
+    const regions = this.host.regions;
+    if (!regions) return;
+    const ids = new Set(merged.rows.map((r) => r.stop.id ?? ""));
+    for (const { chain, entries } of foundRegionsOf(found, ids))
+      if ((await regions.rememberRegions(chain, entries)) !== "written")
+        new Notice(tr("regionNotSaved", { chain: chain.name }));
   }
 
   /** The radius search. The result lists every chain: found, none in the radius, failed with a reason, or not searchable. */
@@ -176,7 +197,7 @@ export class RadiusSearcher {
       const { requests, bytes } = stats();
       if (this.stopped || [...reads.values()].some((r) => r.error === "cancelled"))
         return { status: "cancelled", reports: outcome.reports, requests, bytes };
-      this.remember(home, req.radius, outcome.reports);
+      this.remember(home, req.radius, outcome.reports, outcome.found);
       if (!outcome.found.length && !outcome.searched.length)
         return { status: "done", reports: outcome.reports, requests, bytes };
       const merged = await this.host.stores.mergeSearch({
@@ -186,6 +207,7 @@ export class RadiusSearcher {
         failed: outcome.failed,
         searched: outcome.searched,
       });
+      if (merged) await this.rememberRegions(outcome.found, merged.result);
       return {
         status: merged ? "done" : "writeFailed",
         reports: outcome.reports,

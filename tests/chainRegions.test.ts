@@ -1,7 +1,7 @@
 // The offer region of a chain's markets (#327, review of the first round): the chain's note keeps one entry per market id, "Find stores" and the migration
 // fill it, a run keeps it, and the representative market reads it. Self-written notes.
 import { describe, expect, it } from "vitest";
-import { mergeRegions, regionOfMarket, withRegion } from "../src/chainRegions";
+import { lidlRegionUnknown, mergeRegions, regionOfMarket, regionOfStop, withRegion } from "../src/chainRegions";
 import { chainTargets } from "../src/chainUse";
 import { chainOf } from "../src/chains";
 import { planNotes } from "../src/migrateNotes";
@@ -9,6 +9,7 @@ import { migrateStoresText } from "../src/migrateStores";
 import { parseCatalog, type CatalogHeader, type PriceCatalog } from "../src/priceCatalog";
 import { MAX_REGIONS } from "../src/priceCatalogHeader";
 import { formatCatalog } from "../src/priceCatalogWrite";
+import type { Stop } from "../src/stops";
 
 const head = (over: Partial<CatalogHeader> = {}): CatalogHeader => ({
   chain: "lidl",
@@ -192,5 +193,54 @@ describe("the migration keeps the regions", () => {
     const merged = planNotes(notes, {}, (c) => `Preise/${c.name}.md`, chainOf, "2026-12-08").merges[0];
     expect(merged.chain).toBe(p);
     expect(merged.catalog.header.unlisted).toEqual([{ id: "100001", day: "2026-12-05" }]);
+  });
+});
+
+describe("a Lidl run whose market has no known offer region (#402)", () => {
+  const TABLE =
+    "# Stores\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n";
+  const unknown = (row: string, header?: CatalogHeader): boolean =>
+    lidlRegionUnknown(chainTargets(`${TABLE}${row}\n`, { lidl: header }, "2026-12-08").find((t) => t.id === "lidl"));
+  const lidl = (id: string, use = "yes") => `| Lidl | Lidl Muster | Weg 1 | 50.96, 6.90 | ${id} | ${use} |`;
+  it("is unknown for a Lidl id that no note gives a region", () => {
+    expect(unknown(lidl("DE90001"))).toBe(true);
+    expect(unknown(lidl("DE90001"), head({ regions: [{ id: "DE90002", region: "901" }] }))).toBe(true);
+    expect(unknown(lidl("DE90001"), head({ regions: [{ id: "DE90001", region: "n/a" }] }))).toBe(true);
+  });
+  it("is known by the note's list or by the market the note was fetched for", () => {
+    expect(unknown(lidl("DE90001"), head({ regions: [{ id: "DE90001", region: "901" }] }))).toBe(false);
+    expect(unknown(lidl("DE90001"), head({ market: "DE90001", region: "902" }))).toBe(false);
+  });
+  it("a store list's national region 0 is a region that is known", () => {
+    expect(unknown(lidl("DE90001"), head({ regions: [{ id: "DE90001", region: "0" }] }))).toBe(false);
+  });
+  it("a region a store search found counts with no note at all: the first run of a new user reads the regional flyer, no second download follows (#402)", () => {
+    const text = `${TABLE}${lidl("DE90001")}\n`;
+    const found = { lidl: [{ id: "DE90001", region: "901", nextRegion: "902" }] };
+    const target = chainTargets(text, {}, "2026-12-08", false, {}, found).find((t) => t.id === "lidl");
+    expect(target?.market).toMatchObject({ id: "DE90001", region: "901", nextRegion: "902" });
+    expect(lidlRegionUnknown(target)).toBe(false);
+    // the note's own entry wins over the search's
+    const own = head({ regions: [{ id: "DE90001", region: "903" }] });
+    const noted = chainTargets(text, { lidl: own }, "2026-12-08", false, {}, found).find((t) => t.id === "lidl");
+    expect(noted?.market?.region).toBe("903");
+  });
+  it("is known by a store section of the beta", () => {
+    const stop: Stop = {
+      chain: "Lidl",
+      chainId: "lidl",
+      name: "Lidl Muster",
+      address: "",
+      use: "yes",
+      id: "DE90001",
+      region: "903",
+    };
+    expect(regionOfStop(stop, undefined)).toEqual({ id: "DE90001", region: "903" });
+  });
+  it("is no question without a used Lidl stop that has Lidl's own market id", () => {
+    expect(unknown(lidl("DE90001", "no"))).toBe(false);
+    expect(unknown(lidl("osm:node/12"))).toBe(false);
+    expect(unknown("| Penny | Penny | Weg 1 | 50.96, 6.90 | 1111 | yes |")).toBe(false);
+    expect(lidlRegionUnknown(undefined)).toBe(false);
   });
 });
