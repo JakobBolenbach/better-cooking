@@ -32,6 +32,7 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
   fetchAgainHint: "Fetches everything again, also what is fresh.",
   fetchMore: "More actions for fetching prices",
   fetchCancel: "Cancel",
+  fetchStarting: "A price fetch is starting … please wait a moment.",
   fetchSearchOn: "Stores are being searched … fetching prices works after that.",
   fetchRunning: "Fetching prices …",
   fetchStepWaiting: "waiting",

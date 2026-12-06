@@ -28,8 +28,6 @@ export function NearSection(p: {
   focus: boolean;
   onFocused: () => void;
   announce: (text: string) => void;
-  /** A store search is on: the price fetch of the page waits for it. */
-  onSearching?: (on: boolean) => void;
 }) {
   const place = useMemo(() => placeOfText(p.text), [p.text]);
   const near = useNear(p.api, place);
@@ -41,7 +39,6 @@ export function NearSection(p: {
   const groups = useMemo(() => stopGroups(p.text, place.coords, place.radius), [p.text, place.coords, place.radius]);
   const lacking = useMemo(() => needsInput(p.text), [p.text]);
   const edit = useNearEdit(p.onEdit, p.announce);
-  useEffect(() => p.onSearching?.(near.searching), [near.searching]);
   // A new search starts from a clean page: an earlier "tap once more" no longer fits.
   useEffect(() => {
     if (near.runs > 0) edit.clear();

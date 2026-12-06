@@ -32,6 +32,7 @@ export const fetchDe = {
   fetchAgainHint: "Holt alles noch einmal, auch was frisch ist.",
   fetchMore: "Weitere Aktionen zum Preise holen",
   fetchCancel: "Abbrechen",
+  fetchStarting: "Ein Abruf startet gerade … einen Moment.",
   fetchSearchOn: "Läden werden gesucht … Preise holen geht danach.",
   fetchRunning: "Preise werden geholt …",
   fetchStepWaiting: "wartet",

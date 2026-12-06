@@ -11,6 +11,7 @@ import { RequestGate } from "../src/requestGate";
 import { FetchPricesBar } from "../src/ui/fetchPricesBar";
 import type { StoresResult } from "../src/ui/storesUi";
 import { NearSection } from "../src/ui/nearSection";
+import { PLACE } from "./nearHarness";
 import { useGuide } from "./setupHarness";
 
 const g = useGuide();
@@ -37,18 +38,31 @@ const prices = (gate: RequestGate): { api: PricesApi; run: ReturnType<typeof vi.
   };
   return { api, run };
 };
-const near = (gate: RequestGate): { api: NearApi; findEdeka: ReturnType<typeof vi.fn> } => {
+const near = (
+  gate: RequestGate,
+): {
+  api: NearApi;
+  findEdeka: ReturnType<typeof vi.fn>;
+  search: ReturnType<typeof vi.fn>;
+  setPlace: ReturnType<typeof vi.fn>;
+  cancel: ReturnType<typeof vi.fn>;
+} => {
+  const search = vi.fn(async () => ({ status: "cancelled", reports: [] }));
+  const setPlace = vi.fn(async () => ({ written: true }));
+  const cancel = vi.fn();
   const findEdeka = vi.fn(async () => ({ chain: { id: "edeka" }, status: "cancelled", markets: [] }));
   const api = {
     requests: gate,
     findEdeka,
     findRewe: findEdeka,
     reweOffered: () => true,
+    cancel,
+    search,
+    setPlace,
     confirmed: () => true,
-    cancel: () => undefined,
     tiles: { version: "1", fetch: () => Promise.reject(new Error("no tiles")) },
   } as unknown as NearApi;
-  return { api, findEdeka };
+  return { api, findEdeka, search, setPlace, cancel };
 };
 const click = (el: Element | null | undefined): void =>
   void act(() => {
@@ -156,5 +170,64 @@ describe("the pages follow the request gate", () => {
       expect(g.root.querySelector(sel)?.getAttribute("aria-disabled")).toBe("true");
     void act(() => release?.());
     expect(g.root.textContent).not.toContain("Preise werden gerade geholt");
+  });
+
+  it("with a place in the note, a panel mounted while a search runs does not search, does not write a radius, and can cancel it", () => {
+    setLanguage("de");
+    const gate = new RequestGate();
+    const n = near(gate);
+    void act(() => void gate.acquire("search"));
+    void act(() =>
+      render(
+        h(NearSection, {
+          api: n.api,
+          text: PLACE,
+          onEdit: async (): Promise<StoresResult> => "written",
+          focus: false,
+          onFocused: () => undefined,
+          announce: () => undefined,
+        }),
+        g.root,
+      ),
+    );
+    click(g.root.querySelector("[data-near-search]"));
+    expect(n.search).not.toHaveBeenCalled();
+    click(g.root.querySelector('[data-radius="5"]'));
+    expect(n.setPlace).not.toHaveBeenCalled();
+    click(g.root.querySelector("[data-near-cancel]"));
+    expect(n.cancel).toHaveBeenCalledTimes(1);
+  });
+
+  it("the radius chips write the radius when nothing holds the gate", () => {
+    const gate = new RequestGate();
+    const n = near(gate);
+    void act(() =>
+      render(
+        h(NearSection, {
+          api: n.api,
+          text: PLACE,
+          onEdit: async (): Promise<StoresResult> => "written",
+          focus: false,
+          onFocused: () => undefined,
+          announce: () => undefined,
+        }),
+        g.root,
+      ),
+    );
+    expect(g.root.querySelector("[data-near-cancel]")).toBeNull();
+    click(g.root.querySelector('[data-radius="5"]'));
+    expect(n.setPlace).toHaveBeenCalledWith({ radius: 5 });
+  });
+
+  it("a fetch in its pre-phase (gate held, nothing running) switches 'Fetch prices' off and says why", () => {
+    setLanguage("de");
+    const gate = new RequestGate();
+    const p = prices(gate);
+    void act(() => render(bar(p.api), g.root));
+    void act(() => void gate.acquire("fetch"));
+    expect((button("Preise holen") as HTMLButtonElement).disabled).toBe(true);
+    expect(g.root.querySelector("[data-fetch-starting]")?.textContent).toContain("Abruf startet");
+    click(button("Preise holen"));
+    expect(p.run).not.toHaveBeenCalled();
   });
 });

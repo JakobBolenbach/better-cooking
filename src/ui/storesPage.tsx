@@ -85,7 +85,6 @@ export function StoresPage(p: {
   const edits = useStoresEdits({ ui, onEdit: p.onEdit, root });
   const forms = formsFor({ note, ui, edits });
   const [nearSaid, setNearSaid] = useState("");
-  const [searching, setSearching] = useState(false);
   // The note moved on while the form was open: the form is pointed at the note as it is now, with what was typed.
   useEffect(() => {
     if (ui.moved && ui.draft) {
@@ -131,7 +130,6 @@ export function StoresPage(p: {
           catalogs={p.catalogs}
           hint={!p.near}
           onPlace={p.near ? () => ui.setNearFocus(true) : undefined}
-          locked={searching}
         />
       )}
       {p.near && (
@@ -142,7 +140,6 @@ export function StoresPage(p: {
           focus={ui.nearFocus}
           onFocused={() => ui.setNearFocus(false)}
           announce={setNearSaid}
-          onSearching={setSearching}
         />
       )}
       <StoresSection note={note} ui={ui} form={forms.store} onOpen={openStore} />

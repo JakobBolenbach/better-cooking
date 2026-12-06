@@ -62,7 +62,9 @@ function Radius(p: { place: Place; locked: boolean; onRadius: (km: number) => vo
               class={`rz-near-chip${on ? " an" : ""}`}
               data-radius={km}
               aria-disabled={p.locked}
-              onClick={() => p.onRadius(km)}
+              onClick={() => {
+                if (!p.locked) p.onRadius(km);
+              }}
             >
               {tr("nearRadiusChip", { km })}
             </button>
@@ -179,6 +181,23 @@ function PlaceForm(p: { near: Near }) {
   );
 }
 
+/** Why the buttons are off while someone else holds the gate: a price fetch, or a store search of a panel that is gone or of another block. */
+function HolderHint(p: { holder?: GateHolder | null; quiet: boolean }) {
+  if (p.holder === "fetch")
+    return (
+      <p class="rz-leise" role="status">
+        {tr("nearFetching")}
+      </p>
+    );
+  if (p.holder === "search" && !p.quiet)
+    return (
+      <p class="rz-leise" role="status" data-near-search-on>
+        {tr("nearSearchOn")}
+      </p>
+    );
+  return null;
+}
+
 export function NearBlock(p: {
   place: Place;
   near: Near;
@@ -189,8 +208,8 @@ export function NearBlock(p: {
   children?: ComponentChildren;
 }) {
   const { near, place } = p;
-  const fetching = p.holder === "fetch";
-  const searchOn = p.holder === "search";
+  // A search that is on but not this block's own (a panel that is gone, or another block) can still be cancelled: the cancel stops the service.
+  const foreignSearch = p.holder === "search" && !near.searching;
   return (
     <section class="rz-near" id="rz-near" aria-labelledby="rz-near-titel" data-near>
       <h2 id="rz-near-titel" class="rz-setup-unter">
@@ -206,16 +225,7 @@ export function NearBlock(p: {
       <Radius place={place} locked={near.searching || p.holder != null} onRadius={(km) => void near.setRadius(km)} />
       <Chains near={near} />
       {near.notice && <Notice near={near} />}
-      {fetching && (
-        <p class="rz-leise" role="status">
-          {tr("nearFetching")}
-        </p>
-      )}
-      {searchOn && !near.searching && !near.looking && (
-        <p class="rz-leise" role="status" data-near-search-on>
-          {tr("nearSearchOn")}
-        </p>
-      )}
+      <HolderHint holder={p.holder} quiet={near.searching || near.looking} />
       <div class="rz-la-knoepfe">
         <button
           type="button"
@@ -228,8 +238,8 @@ export function NearBlock(p: {
         >
           <Icon n="suche" large={15} /> {tr("nearSearch")}
         </button>
-        {near.searching && (
-          <button type="button" class="rz-knopf" onClick={p.onCancel}>
+        {(near.searching || foreignSearch) && (
+          <button type="button" class="rz-knopf" data-near-cancel onClick={p.onCancel}>
             {tr("nearCancel")}
           </button>
         )}
