@@ -81,6 +81,14 @@ describe("regular prices that are due", () => {
     const c = { header: header(), regular: [row("Zwiebeln rot", "2026-11-20")] };
     expect(dueItems(items, c, "2026-12-02").map((i) => i.key)).toEqual(["milch"]);
   });
+  it("a fresh full-fat row makes a light line not due: the plan prices it as an estimate (issue #363)", () => {
+    const light = wantedOf([{ key: "light feta", name: "Light Feta" }]);
+    const c = { header: header(), regular: [row("Feta Käse", "2026-11-20")] };
+    expect(dueItems(light, c, "2026-12-02")).toEqual([]);
+    expect(dueItems(light, { header: header(), regular: [row("Joghurt", "2026-11-20")] }, "2026-12-02")).toHaveLength(
+      1,
+    );
+  });
   it("a row older than 30 days is due again, and its page is read first", () => {
     const c = { header: header(), regular: [row("Zwiebeln rot", "2026-10-20")] };
     const due = dueItems(items, c, "2026-12-02");

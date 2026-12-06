@@ -194,8 +194,8 @@ const passing = (wanted: PreparedItem, ready: readonly CatalogEntry<Entry>[]): E
   ready.filter((c) => scoreProduct(wanted, c.prepared) !== null).map((c) => c.product);
 
 /**
- * The products of the first name that finds any: the buy names of the item (src/buyName.ts), the main one first. The same path as the
- * fetch (`wantedOf`), so what was fetched for an item is what the plan matches it with. Only when no name has a real product does a
+ * The products of the first name that finds any: the buy names of the item (src/buyName.ts), the main one first. The same names as the
+ * fetch (`wantedOf`), and the fetch keeps what passes for the light readings too (src/productSubstitute.ts), so what was fetched for an item is what the plan matches it with. Only when no name has a real product does a
  * substitute price the item (src/productSubstitute.ts); `substitute` says so.
  */
 function firstMatch(item: ShopItem, ready: readonly CatalogEntry<Entry>[], usable: (e: Entry) => boolean) {

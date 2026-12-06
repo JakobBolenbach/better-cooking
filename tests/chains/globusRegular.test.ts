@@ -165,6 +165,17 @@ describe("fetchGlobusRegular", () => {
     expect(out.urls).toEqual(calls.map((c) => c.url));
   });
 
+  it("keeps the full-fat product of a light name, the plan prices the line with it as an estimate (issue #363)", async () => {
+    const FETA = suggest([
+      { id: "4000000000042", name: "Feta Käse 200g", price: "1,99 €" },
+      { id: "4000000000059", name: "Joghurt 500g", price: "0,89 €" },
+    ]);
+    const { get } = fakeGet({ [url("Light%20Feta")]: FETA }, BASE);
+    const out = await fetchGlobusRegular(MARKET, [want("f", "Light Feta")], get, TODAY, COVER);
+    expect(out.products.map((p) => p.id)).toEqual(["4000000000042"]);
+    expect(out.misses ?? []).toEqual([]);
+  });
+
   it("writes a product once when it fits two items", async () => {
     const { get } = fakeGet({ [url("Butter")]: BUTTER, [url("Markenbutter")]: BUTTER }, BASE);
     const out = await fetchGlobusRegular(MARKET, [want("a", "Butter"), want("b", "Markenbutter")], get, TODAY, COVER);

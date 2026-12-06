@@ -13,7 +13,8 @@
 
 import { failedOutcome } from "../fetchStatus";
 import { changed } from "./offerWeek";
-import { matchProducts, TOP_PER_STORE } from "../productMatch";
+import { TOP_PER_STORE } from "../productMatch";
+import { matchProductsLight } from "../productSubstitute";
 import { readPackText } from "../packText";
 import { foldName } from "../shopPrices";
 import { asRecord, MAX_TITLE, plausiblePrice, searchTerm, text } from "./common";
@@ -124,7 +125,7 @@ const SOFT: ReadonlySet<string> = new Set(["timeout", "offline", "tooLarge"]);
 const gone = "Globus: the product search has no product list.";
 
 /** What the search for one name gave: the matching products, or an outcome that ends the run, or none when the answer was unreadable. */
-type Searched = { fits: ReturnType<typeof matchProducts<FetchedProduct>> } | ChainOutcome | undefined;
+type Searched = { fits: ReturnType<typeof matchProductsLight<FetchedProduct>> } | ChainOutcome | undefined;
 
 async function searchName(name: string, item: WantedItem, slug: string, get: Get, run: Run): Promise<Searched> {
   const url = `${ORIGIN_PRODUKTE}/${slug}/suggest?search=${encodeURIComponent(searchTerm(name))}`;
@@ -137,7 +138,7 @@ async function searchName(name: string, item: WantedItem, slug: string, get: Get
   }
   run.parsed++;
   return {
-    fits: matchProducts(name, found, TOP_PER_STORE, { unit: item.container ?? item.unit }).slice(0, TOP_PER_STORE),
+    fits: matchProductsLight(name, found, TOP_PER_STORE, { unit: item.container ?? item.unit }).slice(0, TOP_PER_STORE),
   };
 }
 

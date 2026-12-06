@@ -127,3 +127,29 @@ describe("a light name (issue #363)", () => {
     });
   });
 });
+
+describe("light and leicht are one marker (issue #363)", () => {
+  it("leichter Frischkäse is priced by the full-fat product, marked", () => {
+    expect(find("leichter Frischkäse", ["Frischkäse 200 g"])).toEqual({
+      titles: ["Frischkäse 200 g"],
+      substitute: true,
+    });
+  });
+  it("leichter Frischkäse finds a light product, whichever way it is written, before the full-fat one", () => {
+    for (const light of ["Frischkäse light 200 g", "Frischkäse leicht 200 g", "Leichter Frischkäse 200 g"])
+      expect(find("leichter Frischkäse", ["Frischkäse 200 g", light])).toEqual({ titles: [light], substitute: false });
+  });
+  it("Light X meets a product X leicht, and a cheaper full-fat product does not win", () => {
+    expect(find("Light Frischkäse", ["Frischkäse 100 g", "Frischkäse leicht 200 g"])).toEqual({
+      titles: ["Frischkäse leicht 200 g"],
+      substitute: false,
+    });
+  });
+  it("a product that says light prices a name that says leicht, as a real match", () => {
+    expect(find("Frischkäse leicht", ["Frischkäse 200 g", "Frischkäse light 200 g"]).substitute).toBe(false);
+  });
+  it("a product that says leicht is a substitute for the plain name, but not when it means easily soluble", () => {
+    expect(find("Frischkäse", ["Frischkäse leicht 200 g"]).substitute).toBe(true);
+    expect(find("Backkakao", ["Kakaopulver leicht löslich 400 g"]).substitute).toBe(false);
+  });
+});

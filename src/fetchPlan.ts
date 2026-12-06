@@ -11,6 +11,7 @@ import type { CatalogHeader, DayRange, PriceCatalog, RegularRow } from "./priceC
 import { buyNames, containerOf } from "./buyName";
 import { effectiveChoices, type ProductChoice } from "./productChoices";
 import { prepareItem, prepareProduct, scoreProduct } from "./productMatch";
+import { lightReadings } from "./productSubstitute";
 import { foldName, isoDay } from "./shopPrices";
 import type { ShopItem } from "./shopPlanTypes";
 
@@ -149,7 +150,10 @@ function matching(
   refused: ReadonlySet<string>,
   chain?: string,
 ): RegularRow[] {
-  const wanted = [item.name, ...(item.alt ?? [])].map((n) => prepareItem(n, item.container ?? item.unit));
+  // Light readings too (issue #363): a full-fat row prices a "Light" line as an estimate, so it counts as fresh for it.
+  const wanted = [item.name, ...(item.alt ?? [])].flatMap((n) =>
+    lightReadings(prepareItem(n, item.container ?? item.unit)),
+  );
   const scored: { row: RegularRow; score: number }[] = [];
   for (const row of rows) {
     if (row.kind !== "regular" || refused.has(foldName(row.product))) continue;

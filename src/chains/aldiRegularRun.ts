@@ -16,7 +16,8 @@
 // tests/chains/aldiSuedRegular*.test.ts.
 
 import { failedOutcome } from "../fetchStatus";
-import { matchPrepared, matchProducts, prepareCatalog, type CatalogEntry, type MatchProduct } from "../productMatch";
+import { matchPrepared, prepareCatalog, type CatalogEntry, type MatchProduct } from "../productMatch";
+import { matchProductsLight } from "../productSubstitute";
 import { FetchFailure, type ChainOutcome, type FetchedProduct, type Get, type WantedItem } from "./types";
 
 /** Product pages tried per list item. */
@@ -74,7 +75,7 @@ export interface Site {
 const fits = (item: WantedItem, r: { title: string; brand?: string }, withUnit: boolean): boolean =>
   [item.name, ...(item.alt ?? [])].some(
     (name) =>
-      matchProducts(
+      matchProductsLight(
         name,
         [{ title: r.title, brand: r.brand }],
         1,
