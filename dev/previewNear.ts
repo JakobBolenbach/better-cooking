@@ -180,7 +180,8 @@ export function previewNear(o: {
       const status = t === "nirgendwo" ? "none" : t === "fehler" ? "offline" : "found";
       return { chain: edeka, status, markets: status === "found" ? edekaMarkets() : [] };
     },
-    reweOffered: () => true,
+    // Like the service: not on a phone (`?mobil=1` is the phone of the preview), ADR 0018 choice 7.
+    reweOffered: () => !new URLSearchParams(location.search).has("mobil"),
     findRewe: async (typed) => {
       await wait(350);
       const t = typed.trim().toLowerCase();
