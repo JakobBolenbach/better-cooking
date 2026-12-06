@@ -46,4 +46,4 @@ Five fixed words, not free text, so a reader can map them to a label and an unkn
 - A mandatory field for processors: forces every routine to change for a display detail.
 - Deriving the way from `source` and `auftrag` only: cannot tell rules from page data or the own AI from the plugin's rules.
 
-Engineer decision 01.12.2026 (#249): fifth value `suggested` for recipes the own AI invented, to be confirmed by the owner. It stays while the note has no source (see Consequences).
+Engineer decision 01.12.2026 (#249): fifth value `suggested` for recipes the own AI invented, confirmed by the owner 06.12.2026. It stays while the note has no source (see Consequences).
