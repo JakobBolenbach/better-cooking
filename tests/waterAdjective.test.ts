@@ -117,6 +117,16 @@ describe("a line of water without its temperature word", () => {
     for (const line of ["fresh or cold water", "frisches oder kaltes Wasser"])
       expect(itemsFromRecipe("A", [{ ingredients: [`1 l ${line}`] }])).toEqual([]);
   });
+  it("a sparkling, mineral or still water of a recipe line stays on the list", () => {
+    for (const line of [
+      "200 ml Wasser (mit Kohlensäure)",
+      "200 ml Wasser, Mineral",
+      "200 ml Wasser, still",
+      "200 ml Wasser (sprudelnd)",
+    ])
+      expect(itemsFromRecipe("A", [{ ingredients: [line] }])).toHaveLength(1);
+    expect(itemsFromRecipe("A", [{ ingredients: ["200 ml Wasser, kalt"] }])).toEqual([]);
+  });
   it("a capitalised adjective beside a water is the water's", () => {
     expect(buyNames("Heißes oder Wasser")).toEqual([]);
     expect(buyNames("Rum oder Wasser")).toEqual(["Rum"]);

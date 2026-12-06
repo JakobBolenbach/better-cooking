@@ -92,7 +92,7 @@ export const withoutContainer = (text: string): string =>
  * oder kaltes Wasser" and "Kochendes oder warmes Wasser" are water whatever the case of the first word; otherwise they are noise
  * as everywhere ("lauwarme Milch" is "Milch").
  */
-const WATER_PRODUCT = /sprudel|still|mineral|sparkling|kohlens|medium|classic|prickel|soda|tonic|quell|heil/iu;
+export const WATER_PRODUCT = /sprudel|still|mineral|sparkling|kohlens|medium|classic|prickel|soda|tonic|quell|heil/iu;
 function mainText(name: string): string {
   // Water with a preparation ("Wasser (gekocht)", "Wasser, gefiltert") is water; sparkling, still and mineral water are products.
   const { main, tail } = split(name);
