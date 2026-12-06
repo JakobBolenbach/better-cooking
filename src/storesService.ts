@@ -9,7 +9,8 @@ import type { ListFiles } from "./listFiles";
 import { defaultMatches } from "./listNoteResolve";
 import { NOTE_WORDS, type NoteLang } from "./noteFormat";
 import type { EditReason } from "./noteEdit";
-import { editStoresNote, type EditResult, type StoresEdit } from "./storesEdit";
+import { feedStoresNote, type FeedRequest, type FeedSummary } from "./receiptFeedWrite";
+import { editStoresNote, type EditResult, type LinkResolves, type StoresEdit } from "./storesEdit";
 import {
   applyPlace,
   checkPlaceChange,
@@ -54,6 +55,11 @@ export class StoresNotes {
     return file ? this.vault.cachedRead(file) : "";
   }
 
+  /** Does a link target of a Source cell lead to a note of the vault, as Obsidian resolves it from the Stores note (ADR 0014, part 5)? */
+  private resolves(path: string): LinkResolves {
+    return (target) => !!this.host.app.metadataCache.getFirstLinkpathDest(target, path);
+  }
+
   /**
    * One change of the page: the new text and why it was or was not written (undefined if writing failed). A missing note is created
    * (with its title) only by a change that writes something.
@@ -64,13 +70,13 @@ export class StoresNotes {
     const lang = this.host.noteLang();
     try {
       if (!findFile(this.vault, path)) {
-        const would = editStoresNote(this.heading, edit, lang);
+        const would = editStoresNote(this.heading, edit, lang, this.resolves(path));
         if (would.reason !== "written") return { text: "", reason: would.reason };
         await this.pinIfNeeded(path);
       }
       let reason = "noop" as EditResult["reason"];
       const text = await changeNote(this.vault, path, (before) => {
-        const r = editStoresNote(before || this.heading, edit, lang);
+        const r = editStoresNote(before || this.heading, edit, lang, this.resolves(path));
         reason = r.reason;
         return r.text;
       });
@@ -84,6 +90,23 @@ export class StoresNotes {
   /** A name that is no default name (the defaults are held by recipes) is stored with the first write, so it is found again. */
   private async pinIfNeeded(path: string): Promise<void> {
     if (defaultMatches([path.slice(path.lastIndexOf("/") + 1)], "storesNote").length === 0) await this.host.pin(path);
+  }
+
+  /**
+   * The price book rows of a receipt (ADR 0014, part 6) in one write on the Stores note: the rows are worked out on the text as it is at that
+   * moment (src/receiptFeedWrite.ts). A missing note is never created (a receipt feeds only through a stop, and a stop is in the note).
+   */
+  async feedReceipt(req: FeedRequest): Promise<FeedSummary> {
+    await this.host.lists.settle();
+    const path = this.host.lists.storesPath();
+    if (!findFile(this.vault, path)) return { added: 0, updated: 0, removed: 0, skipped: 0, noStop: true };
+    let summary!: FeedSummary;
+    await changeNote(this.vault, path, (before) => {
+      const out = feedStoresNote(before, req, this.host.noteLang());
+      summary = out.summary;
+      return out.text;
+    });
+    return summary;
   }
 
   /** Place, place coordinates and radius from the front matter of the note (ADR 0012 D2); the defaults without a note. */

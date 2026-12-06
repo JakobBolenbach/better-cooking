@@ -28,6 +28,8 @@ import {
   formatMoney,
   formatSource,
   insertCell,
+  linkTarget,
+  parseSource,
   joinRow,
   parseMoney,
   readCell,
@@ -102,8 +104,29 @@ type Lines = string[];
 
 // ---------------------------------------------------------------- price rows
 
+/** Does a link target lead to a note? The service answers it from the vault (`getFirstLinkpathDest`); the pure writer without an answer takes every safe target. */
+export type LinkResolves = (target: string) => boolean;
+
+/**
+ * The link of the Source cell that is written: only for the receipt source, only a safe text, and only a target the row already had (it stays,
+ * also when its note is gone: the row is then a hand row, but its text is not ours to change) or one that exists.
+ */
+function noteFor(f: PriceFields, was: string | undefined, resolves: LinkResolves | undefined): string | undefined {
+  const target = linkTarget(f.note);
+  return f.source === "receipt" && target && (target === was || !resolves || resolves(target)) ? target : undefined;
+}
+
 /** The cells of a row in the order of the table's header; columns the table does not have are dropped (`ensureColumns` adds them first). */
-function cellsFor(f: PriceFields, table: Table, width: number, lang: NoteLang, old?: string[]): string[] {
+function cellsFor(
+  f: PriceFields,
+  table: Table,
+  width: number,
+  lang: NoteLang,
+  old?: string[],
+  resolves?: LinkResolves,
+): string[] {
+  const was =
+    old && table.cols.source !== undefined ? parseSource(readCell(old[table.cols.source] ?? "")).note : undefined;
   const price = parseMoney(f.price);
   const value: Record<Column, string> = {
     store: cellText(cleanStoreName(f.store)),
@@ -114,7 +137,7 @@ function cellsFor(f: PriceFields, table: Table, width: number, lang: NoteLang, o
     from: cellText(formatDate(f.from)),
     until: cellText(formatDate(f.until)),
     seen: cellText(formatDate(f.seen)),
-    source: formatSource(f.source, f.appOnly, lang),
+    source: formatSource(f.source, f.appOnly, lang, noteFor(f, was, resolves)),
   };
   const cells = Array.from({ length: Math.max(width, old?.length ?? 0) }, (_, n) => old?.[n] ?? "");
   for (const c of COLUMNS) if (table.cols[c] !== undefined) cells[table.cols[c]] = value[c];
@@ -156,10 +179,10 @@ function ensureColumns(lines: Lines, table: Table, f: PriceFields, lang: NoteLan
 }
 
 /** The cells of `old` that did not change are kept as they are (an own spelling of a date, a price with a currency sign). */
-function mergeRow(lines: Lines, t: Table, i: number, f: PriceFields, lang: NoteLang): string {
+function mergeRow(lines: Lines, t: Table, i: number, f: PriceFields, lang: NoteLang, resolves?: LinkResolves): string {
   const old = splitRow(lines[i]);
   const width = tableWidth(lines, t);
-  const fresh = cellsFor(f, t, width, lang, old);
+  const fresh = cellsFor(f, t, width, lang, old, resolves);
   const before = cellsFor(fieldsOf(old, t.cols), t, width, lang, old);
   return joinRow(fresh.map((c, n) => (c === before[n] ? (old[n] ?? "") : c)));
 }
@@ -171,16 +194,16 @@ function findRow(lines: Lines, t: Table, raw: string, nth: number): number {
   return -1;
 }
 
-function addRow(lines: Lines, f: PriceFields, lang: NoteLang) {
+function addRow(lines: Lines, f: PriceFields, lang: NoteLang, resolves?: LinkResolves) {
   const found = locateTable(lines, fenced(lines));
   if (found) {
     const table = ensureColumns(lines, found, f, lang);
-    lines.splice(table.last + 1, 0, joinRow(cellsFor(f, table, tableWidth(lines, table), lang)));
+    lines.splice(table.last + 1, 0, joinRow(cellsFor(f, table, tableWidth(lines, table), lang, undefined, resolves)));
     return;
   }
   const head = COLUMNS.map((c) => HEADERS[lang][c]);
   const own: Table = { header: 0, first: 2, last: 2, cols: Object.fromEntries(COLUMNS.map((c, n) => [c, n])) };
-  const row = joinRow(cellsFor(f, own, head.length, lang));
+  const row = joinRow(cellsFor(f, own, head.length, lang, undefined, resolves));
   insertBlock(lines, [`## ${PRICE_HEADING[lang]}`, "", joinRow(head), joinRow(head.map(() => "---")), row]);
 }
 
@@ -188,6 +211,7 @@ function changeRow(
   lines: Lines,
   edit: Extract<StoresEdit, { kind: "editPrice" | "removePrice" }>,
   lang: NoteLang,
+  resolves?: LinkResolves,
 ): EditReason | undefined {
   const table = locateTable(lines, fenced(lines));
   const at = table ? findRow(lines, table, edit.raw, edit.nth) : -1;
@@ -198,7 +222,7 @@ function changeRow(
   }
   if (priceProblems(edit.fields).length) return "noop";
   const full = ensureColumns(lines, table, edit.fields, lang);
-  lines[at] = mergeRow(lines, full, at, edit.fields, lang);
+  lines[at] = mergeRow(lines, full, at, edit.fields, lang, resolves);
   return undefined;
 }
 
@@ -288,7 +312,7 @@ function removeStore(lines: Lines, name: string): EditReason | undefined {
   return undefined;
 }
 
-function run(lines: Lines, edit: StoresEdit, lang: NoteLang): EditReason | undefined {
+function run(lines: Lines, edit: StoresEdit, lang: NoteLang, resolves?: LinkResolves): EditReason | undefined {
   if (edit.kind === "saveStore") return saveStore(lines, edit, lang);
   if (edit.kind === "removeStore") return removeStore(lines, edit.name);
   if (edit.kind === "addFoundStore") return addFoundStore(lines, edit, lang);
@@ -301,20 +325,20 @@ function run(lines: Lines, edit: StoresEdit, lang: NoteLang): EditReason | undef
   }
   if (edit.kind === "choice") return void changeChoiceLines(lines, edit.edit, lang);
   if (edit.kind === "addPrice") {
-    if (!priceProblems(edit.fields).length) addRow(lines, edit.fields, lang);
+    if (!priceProblems(edit.fields).length) addRow(lines, edit.fields, lang, resolves);
     return undefined;
   }
-  return changeRow(lines, edit, lang);
+  return changeRow(lines, edit, lang, resolves);
 }
 
 /**
  * Applies one change of the page to the text of the note. `lang` is the device's language, used only for a note that shows none of
  * its own. The text is the same one when nothing was written.
  */
-export function editStoresNote(text: string, edit: StoresEdit, lang: NoteLang): EditResult {
-  return editLines(text, lang, (lines, own) => run(lines, edit, own));
+export function editStoresNote(text: string, edit: StoresEdit, lang: NoteLang, resolves?: LinkResolves): EditResult {
+  return editLines(text, lang, (lines, own) => run(lines, edit, own, resolves));
 }
 
 /** The text after the change (see `editStoresNote`). */
-export const applyStoresEdit = (text: string, edit: StoresEdit, lang: NoteLang): string =>
-  editStoresNote(text, edit, lang).text;
+export const applyStoresEdit = (text: string, edit: StoresEdit, lang: NoteLang, resolves?: LinkResolves): string =>
+  editStoresNote(text, edit, lang, resolves).text;

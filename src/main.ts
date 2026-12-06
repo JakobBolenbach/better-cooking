@@ -148,6 +148,7 @@ export default class BetterCookingPlugin extends Plugin {
     noteLang: () => this.noteLang(),
     settings: () => this.settings,
     lists: this.lists,
+    stores: this.stores,
   });
   /** The command that moves the notes into `Better Cooking/` (ADR 0015, src/moveNotesService.ts). */
   mover = createMover(this);

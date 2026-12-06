@@ -25,6 +25,8 @@ export interface PriceFields {
   until: string;
   seen: string;
   source: string;
+  /** The link target of `receipt [[target]]` in the Source cell (ADR 0014): the receipt note a plugin row belongs to; absent for every other row. */
+  note?: string;
   appOnly: boolean;
 }
 
@@ -296,19 +298,39 @@ const WRITTEN: Record<NoteLang, Record<PriceSource, string>> = {
 };
 export const SOURCES = Object.keys(SOURCE_WORDS) as PriceSource[];
 
-/** The source of a price from its cell: the canonical value (either language) or the typed text; `appOnly` for the suffix "(app)". */
-export function parseSource(cell: string): { source: string; appOnly: boolean } {
+/** A link target the plugin writes: plain text of a path, no bracket, pipe, heading or block mark, no line break (so it cannot break the cell or the link). */
+export const linkTarget = (s: string | undefined): string | undefined => {
+  const t = (s ?? "").trim();
+  return t && t.length <= 200 && !/[[\]|#^\r\n\u200b]/.test(t) ? t : undefined;
+};
+
+/** `receipt [[target]]` (the word in either language, an alias or heading after the target is dropped): the target, else undefined. */
+const LINKED = /^(receipt|beleg|kassenbon)\s*\[\[([^\]]*)\]\]$/i;
+
+/**
+ * The source of a price from its cell: the canonical value (either language) or the typed text; `appOnly` for the suffix "(app)";
+ * `note` for the structured form `receipt [[note]]`, which a row of the plugin carries (ADR 0014). Other text with a link stays free text.
+ */
+export function parseSource(cell: string): { source: string; appOnly: boolean; note?: string } {
   const m = /^(.*?)\s*\(\s*app\s*\)$/i.exec(cell.trim());
   const text = (m ? m[1] : cell).trim();
+  const linked = LINKED.exec(text);
+  const note = linked ? linkTarget(linked[2].split("|")[0].split("#")[0]) : undefined;
+  if (note) return { source: "receipt", appOnly: !!m, note };
   const known = SOURCES.find((s) => SOURCE_WORDS[s].includes(text.toLowerCase()));
   return { source: known ?? text, appOnly: !!m };
 }
 
-/** The source cell: a canonical source in the note language, other text as typed, with " (app)" for an app-only price. */
-export function formatSource(source: string, appOnly: boolean, lang: NoteLang): string {
+/**
+ * The source cell: a canonical source in the note language, other text as typed, with " (app)" for an app-only price. The link of a
+ * receipt row is written as it is (never through `defuse`, which would break it) and only after the receipt word.
+ */
+export function formatSource(source: string, appOnly: boolean, lang: NoteLang, note?: string): string {
   const text = source.trim();
   const known = SOURCES.find((s) => s === text);
-  const written = known ? WRITTEN[lang][known] : cellText(text);
+  const target = known === "receipt" ? linkTarget(note) : undefined;
+  const word = known ? WRITTEN[lang][known] : cellText(text);
+  const written = target ? `${word} [[${target}]]` : word;
   return appOnly ? `${written} (app)`.trim() : written;
 }
 

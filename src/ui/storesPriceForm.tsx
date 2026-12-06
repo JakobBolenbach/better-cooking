@@ -70,7 +70,12 @@ function PriceBasics(p: {
 }
 
 /** The offer dates, the day seen, the source and "app only". */
-function PriceWhen(p: { f: PriceFields; set: Set; err: (k: PriceProblem) => string | undefined }) {
+function PriceWhen(p: {
+  f: PriceFields;
+  set: Set;
+  err: (k: PriceProblem) => string | undefined;
+  onChange: (f: PriceFields) => void;
+}) {
   const { f, set, err } = p;
   return (
     <>
@@ -100,7 +105,11 @@ function PriceWhen(p: { f: PriceFields; set: Set; err: (k: PriceProblem) => stri
         hint={tr("priceDateHint")}
         error={err("seen")}
       />
-      <SourceSelect value={f.source} onChange={set("source")} />
+      <SourceSelect
+        value={f.source}
+        note={f.note}
+        onChange={(v) => p.onChange({ ...f, source: v, ...(v === "receipt" ? {} : { note: undefined }) })}
+      />
       <label class="rz-haken-zeile rz-set-schalter">
         <input
           type="checkbox"
@@ -117,13 +126,14 @@ function PriceWhen(p: { f: PriceFields; set: Set; err: (k: PriceProblem) => stri
 function PriceFieldRows(p: {
   f: PriceFields;
   set: Set;
+  onChange: (f: PriceFields) => void;
   err: (k: PriceProblem) => string | undefined;
   stores: StoreInfo[];
 }) {
   return (
     <>
       <PriceBasics {...p} />
-      <PriceWhen f={p.f} set={p.set} err={p.err} />
+      <PriceWhen f={p.f} set={p.set} err={p.err} onChange={p.onChange} />
     </>
   );
 }
@@ -151,7 +161,7 @@ export function PriceForm(p: {
   };
   return (
     <form class="rz-la-form" onSubmit={submit} noValidate>
-      <PriceFieldRows f={f} set={set} err={err} stores={p.stores} />
+      <PriceFieldRows f={f} set={set} onChange={p.onChange} err={err} stores={p.stores} />
       <Buttons
         saveLabel={tr(p.lost ? "priceSaveNew" : "priceSave")}
         busy={p.busy}
