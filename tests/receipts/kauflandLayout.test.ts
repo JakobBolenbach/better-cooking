@@ -166,4 +166,41 @@ describe("Kaufland layout", () => {
     expect(JSON.stringify(r)).not.toMatch(/\d{8}/);
     expect(difference(r)).toBe(0);
   });
+
+  it.each(["Summe € 2,00", "SUMME EUR 2,00", "Summe 2,00"])("reads %s as the total", (total) => {
+    const text = bon("Brot 2,00 B", "2,00").replace(/Summe EUR 2,00/, total);
+    expect(read(text).totalCents).toBe(200);
+  });
+
+  it.each([
+    ["Geg. Girocard EUR 2,00", ["card"]],
+    ["Geg. Bar € 2,00", ["cash"]],
+    ["Kreditkarte EUR 2,00", ["card"]],
+    ["EC-Cash EUR 2,00", ["card"]],
+    ["Bar EUR 2,00", ["cash"]],
+  ])("reads the payment line %s", (line, payment) => {
+    const text = bon("Brot 2,00 B", "2,00").replace("Kartenzahlung EUR 2,00", line);
+    expect(read(text).payment).toEqual(payment);
+  });
+
+  it.each([
+    "Rückgeld BAR EUR 1,00",
+    "Ihr Bonus-Guthaben EUR 1,50",
+    "Geg. Bonus-Punkte EUR 1,50",
+    "Gutschein für Sie EUR 5,00",
+  ])("reads %s as no payment", (line) => {
+    const text = bon("Brot 2,00 B", "2,00").replace("Kartenzahlung EUR 2,00", `Kartenzahlung EUR 2,00\n${line}`);
+    expect(read(text).payment).toEqual(["card"]);
+  });
+
+  it("reads the gross amount of a tax row whatever the column order, with its sign", () => {
+    const text = bon("Brot 2,00 B", "2,00").replace(
+      "04.12.26 12:34",
+      "B = 7,0% 2,00 1,87 0,13\nA = 19,0% -2,52 -0,48 -3,00\n04.12.26 12:34",
+    );
+    expect(read(text).vatTable).toEqual([
+      { vat: "B", grossCents: 200 },
+      { vat: "A", grossCents: -300 },
+    ]);
+  });
 });
