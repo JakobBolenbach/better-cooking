@@ -23,10 +23,15 @@ describe("isItemDiscount", () => {
 });
 
 describe("billDate", () => {
-  it("takes the line named Datum first, then a line with date and time, then any valid date", () => {
+  it("takes the line named Datum first, then a line with date and time, and no line with a date alone", () => {
     expect(billDate(["x 01.01.26", "Datum: 04.12.2026", "05.12.26 10:00"])).toEqual({ date: "2026-12-04" });
     expect(billDate(["x 01.01.26", "05.12.26 10:00 Bon"])).toEqual({ date: "2026-12-05", time: "10:00" });
-    expect(billDate(["x 01.01.26"])).toEqual({ date: "2026-01-01" });
+    expect(billDate(["x 01.01.26"])).toEqual({});
+  });
+
+  it("reads only the line named Datum when the layout is not loose", () => {
+    expect(billDate(["05.12.26 10:00 Bon"], false)).toEqual({});
+    expect(billDate(["Datum: 05.12.2026", "Uhrzeit: 10:00"], false)).toEqual({ date: "2026-12-05", time: "10:00" });
   });
 
   it.each([
@@ -37,6 +42,7 @@ describe("billDate", () => {
   ])("a coupon line %s never wins over the line of the bon", (coupon) => {
     expect(billDate(["04.12.26 12:34 Bon-Nr 0000", coupon])).toEqual({ date: "2026-12-04", time: "12:34" });
     expect(billDate([coupon, "04.12.26 12:34 Bon-Nr 0000"])).toEqual({ date: "2026-12-04", time: "12:34" });
+    expect(billDate([coupon])).toEqual({});
   });
 
   it("reads the time from the Uhrzeit line and ignores an impossible date", () => {

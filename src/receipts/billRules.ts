@@ -14,8 +14,8 @@ const DATE = /\b(\d{2})\.(\d{2})\.(\d{4}|\d{2})\b/;
 const TIME = /\b(\d{2}):(\d{2})(?::\d{2})?\b/;
 /** The label `Datum` at the start of a line; `Ablaufdatum`, `Gültigkeitsdatum` or `Coupon Datum` do not count. */
 const DATE_LABEL = /^\s*datum\b/i;
-/** A line about a coupon or a validity, never the purchase. */
-const NOT_PURCHASE = /ablauf|g(?:ü|ue|u)ltig|einl(?:ö|oe|o)s|coupon/i;
+/** A line about a coupon, a validity or a bonus balance, never the purchase. */
+const NOT_PURCHASE = /ablauf|g(?:ü|ue)ltig|einl(?:ö|oe)s|\bbis\b|\bab\b|\bvom\b|\bpunkt|\bbonus|coupon|aktion/i;
 
 function valid(line: string): boolean {
   const d = DATE.exec(line);
@@ -23,16 +23,14 @@ function valid(line: string): boolean {
 }
 
 /**
- * The date of the bon: the line that starts with `Datum`, else the first line with a valid date and a time, else the first with a valid date;
- * a coupon or validity line only when nothing else has a date. The time comes from `Uhrzeit`, else from the date's line.
+ * The date of the bon: the line that starts with `Datum`; only for a layout that asks for it (`loose`, a bon that may print the date bare) else
+ * the first line with a valid date and a time. A coupon, validity or bonus line (`Ablaufdatum`, `Gültigkeitsdatum`, `Aktion bis`) is never the
+ * date, whatever it says. The time comes from `Uhrzeit`, else from the date's line.
  */
-export function billDate(lines: string[]): { date?: string; time?: string } {
+export function billDate(lines: string[], loose = true): { date?: string; time?: string } {
   const own = lines.filter((l) => !NOT_PURCHASE.test(l));
   const line =
-    own.find((l) => DATE_LABEL.test(l) && valid(l)) ??
-    own.find((l) => valid(l) && TIME.test(l)) ??
-    own.find(valid) ??
-    lines.find(valid);
+    own.find((l) => DATE_LABEL.test(l) && valid(l)) ?? (loose ? own.find((l) => valid(l) && TIME.test(l)) : undefined);
   const m = line ? DATE.exec(line) : null;
   if (!line || !m) return {};
   const year = m[3].length === 2 ? `20${m[3]}` : m[3];

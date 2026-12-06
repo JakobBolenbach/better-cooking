@@ -26,5 +26,6 @@ export const readKaufland = (lines: string[]): ReadResult =>
     total: TOTAL_PLAIN,
     item: ITEM_CLASS_OPTIONAL,
     paid: PAID,
+    looseDate: true,
     attach: isItemDiscount,
   });

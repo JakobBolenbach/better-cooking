@@ -30,6 +30,8 @@ export interface BillOptions {
    * it every negative line below an item is that item's discount. Per chain, because only the chain's bon says which discounts are summed.
    */
   summed?: RegExp;
+  /** The date needs no `Datum` label: the first line with a date and a time that is no coupon or bonus line (Kaufland may print it bare). */
+  looseDate?: boolean;
   /**
    * The safe default for a layout nobody has checked against a real bon: only a negative line whose name the predicate accepts is a discount of the item above;
    * any other negative line stays a row of its own that the user can assign. Without it, every negative line below an item attaches (REWE, Penny).
@@ -126,7 +128,7 @@ export function readBill(lines: string[], o: BillOptions): ReadResult {
   const total = parseCents(o.total.exec(lines[at].trim())![1]);
   const rows = rowsOf(lines.slice(0, at), o.item, o.summed, o.attach);
   const after = lines.slice(at + 1);
-  const { date, time } = billDate(after);
+  const { date, time } = billDate(after, !!o.looseDate);
   if (total === undefined || !rows.length || !date) return { ok: false, reason: rows.length ? "layout" : "lines" };
   const payment = [
     ...new Set(
