@@ -48,6 +48,8 @@ export interface Settings {
   /** Fetch Aldi Nord regular prices as reference prices for items no chain of the plan prices, also without an Aldi Nord store (ADR 0012 D9). */
   shopReference: boolean;
   shopOldDays: number;
+  /** The one-time reset of the old hidden costs (2 EUR per store, 0.30 EUR per km) to 0 was done (ADR 0016, `migrateSettings`). A new installation starts with true; a data.json without the key is an older one. Seen on any device counts as done. */
+  shopCostsReset: boolean;
   /** Path of the cards note (loyalty cards, ADR 0012); "" = "Kundenkarten.md" / "Loyalty cards.md" next to the shopping list. Synced like every note. */
   cardsNote: string;
   /** Path of the meal plan note; "" = "<Meal plan>.md" at the top of the vault (issue #11). */
@@ -108,6 +110,7 @@ export const DEFAULTS: Settings = {
   shopAppPrices: DEFAULT_SHOP_SETTINGS.includeAppOnly,
   shopReference: true,
   shopOldDays: DEFAULT_SHOP_SETTINGS.oldAfterDays,
+  shopCostsReset: true,
   storesNote: "",
   cardsNote: "",
   stores: "",

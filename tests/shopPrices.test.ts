@@ -19,8 +19,8 @@ describe("settings", () => {
   it("has the ADR 0012 defaults", () => {
     expect(DEFAULT_SHOP_SETTINGS).toEqual({
       maxStores: 3,
-      perStoreCost: 2,
-      perKm: 0.3,
+      perStoreCost: 0,
+      perKm: 0,
       brand: "any",
       includeAppOnly: true,
       oldAfterDays: 90,
@@ -30,8 +30,8 @@ describe("settings", () => {
   it("falls back for invalid values and clamps the store count", () => {
     expect(resolveSettings({ maxStores: 99, perKm: Number.NaN, perStoreCost: -1 })).toMatchObject({
       maxStores: 3,
-      perKm: 0.3,
-      perStoreCost: 2,
+      perKm: 0,
+      perStoreCost: 0,
     });
     expect(resolveSettings({ maxStores: 3.7, brand: "same", includeAppOnly: false })).toMatchObject({
       maxStores: 3,

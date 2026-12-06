@@ -39,6 +39,7 @@ describe("migrateSettings", () => {
       list: "bewaehrt",
       noteFormat: "de",
       folderAuto: false,
+      shopCostsReset: true,
       jobs: [
         {
           id: "rz-1",
@@ -62,12 +63,17 @@ describe("migrateSettings", () => {
       jobs: [{ id: "rz-2", input: "t", kind: "text", since: 1 }],
     };
     // An existing data.json without `folderAuto` keeps its folder as an explicit path (ADR 0015).
-    expect(migrateSettings(current)).toEqual({ ...current, folderAuto: false });
-    expect(migrateSettings({ ...current, folderAuto: true })).toEqual({ ...current, folderAuto: true });
+    expect(migrateSettings(current)).toEqual({ ...current, folderAuto: false, shopCostsReset: true });
+    expect(migrateSettings({ ...current, folderAuto: true })).toEqual({
+      ...current,
+      folderAuto: true,
+      shopCostsReset: true,
+    });
     expect(migrateSettings({ folder: "New", ordner: "Old" })).toEqual({
       folder: "New",
       noteFormat: "de",
       folderAuto: false,
+      shopCostsReset: true,
     });
   });
 
@@ -78,6 +84,7 @@ describe("migrateSettings", () => {
       jobs: [{ input: "a" }],
       noteFormat: "de",
       folderAuto: false,
+      shopCostsReset: true,
     });
   });
 
@@ -259,5 +266,34 @@ describe("the recipe folder marker folderAuto (ADR 0015)", () => {
   it("the unfinished-move mark is a string; anything else is dropped", () => {
     expect(load({ moveUnfinished: "Preise" }).moveUnfinished).toBe("Preise");
     expect(load({ moveUnfinished: true }).moveUnfinished).toBe("");
+  });
+});
+
+describe("old hidden costs (ADR 0016)", () => {
+  const merged = (saved: unknown) => ({ ...DEFAULTS, ...migrateSettings(saved) });
+  it("has no default cost per store or per km", () => {
+    expect(DEFAULTS.shopStoreCost).toBe(0);
+    expect(DEFAULTS.shopKmCost).toBe(0);
+  });
+  it("sets the saved old defaults 2 and 0.3 to 0 once and marks it done", () => {
+    const m = merged({ shopStoreCost: 2, shopKmCost: 0.3 });
+    expect(m).toMatchObject({ shopStoreCost: 0, shopKmCost: 0, shopCostsReset: true });
+  });
+  it("keeps every other saved value", () => {
+    expect(merged({ shopStoreCost: 2.5, shopKmCost: 0.35 })).toMatchObject({ shopStoreCost: 2.5, shopKmCost: 0.35 });
+    expect(merged({ shopStoreCost: 1, shopKmCost: 0.5 })).toMatchObject({ shopStoreCost: 1, shopKmCost: 0.5 });
+  });
+  it("resets each value on its own", () => {
+    expect(merged({ shopStoreCost: 2, shopKmCost: 0.5 })).toMatchObject({ shopStoreCost: 0, shopKmCost: 0.5 });
+  });
+  it("does not touch a value the user sets after the reset, also 2", () => {
+    expect(merged({ shopStoreCost: 2, shopKmCost: 0.3, shopCostsReset: true })).toMatchObject({
+      shopStoreCost: 2,
+      shopKmCost: 0.3,
+    });
+  });
+  it("a new installation and a file without the keys stay at 0 and are marked", () => {
+    expect(merged(null)).toMatchObject({ shopStoreCost: 0, shopKmCost: 0, shopCostsReset: true });
+    expect(merged({ shopMaxStores: 2 })).toMatchObject({ shopStoreCost: 0, shopKmCost: 0, shopCostsReset: true });
   });
 });

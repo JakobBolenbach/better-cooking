@@ -98,6 +98,7 @@ export function merge3(base: Settings, local: Settings, file: Settings): Setting
     }),
   );
   out.cookingTapHintSeen = local.cookingTapHintSeen || file.cookingTapHintSeen;
+  out.shopCostsReset = local.shopCostsReset || file.shopCostsReset;
   out.timerPhoneHintSeen = local.timerPhoneHintSeen || file.timerPhoneHintSeen;
   out.setupSeen = Math.max(seenVersion(local.setupSeen), seenVersion(file.setupSeen));
   return out as unknown as Settings;

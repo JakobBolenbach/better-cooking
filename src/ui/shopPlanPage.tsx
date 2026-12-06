@@ -20,6 +20,7 @@ import { Missing, Notes, StoreSections, Total, type PlanChoice } from "./shopPla
 import { ReferenceSection } from "./shopPlanRef";
 import { referenceFlags, useSourcesNote } from "./useSourcesNote";
 import { useChoice } from "./useChoice";
+import { PlanVariants } from "./shopPlanVariants";
 import { RouteBlock, type RouteKit } from "./shopPlanRoute";
 import type { StoresEdit } from "../storesEdit";
 import type { PlanMode, ShopPlanUi } from "./shopPlanUi";
@@ -183,10 +184,17 @@ export function ShopPlanPage(p: {
   const empty = planEmpty(input);
   const none = mode === "chosen" && chosen.length === 0;
   const reference = referenceFlags({ ...p, today });
-  const key = JSON.stringify([settings, today, mode, chosen, reference]);
+  const key = JSON.stringify([settings, today, mode, chosen, reference, p.ui.storeCount ?? null]);
   const view = useMemo(() => {
     if (empty || none) return null;
-    const req = { today, mode, chosen, settings, reference };
+    const req = {
+      today,
+      mode,
+      chosen,
+      settings,
+      reference,
+      ...(p.ui.storeCount ? { storeCount: p.ui.storeCount } : {}),
+    };
     return planView(runPlan(input, req), input, req);
   }, [input, key]);
   const why = empty ?? (view && nothingPriced(view) ? "noMatch" : null);
@@ -240,6 +248,7 @@ export function ShopPlanPage(p: {
             <>
               {rejected && choose && <RejectedBar choice={rejected} onUndo={undo} />}
               {missing && !(missing === "noStores" && lacking) && <Lacking why={missing} place={!!input.home} />}
+              <PlanVariants variants={view.variants} onPick={p.ui.setStoreCount} />
               {view.route && <RouteBlock route={view.route} kit={p.routeKit} />}
               <StoreSections stores={view.stores} onChoice={choose} />
               {view.reference && <ReferenceSection reference={view.reference} />}

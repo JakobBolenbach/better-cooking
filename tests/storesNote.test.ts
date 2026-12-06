@@ -60,6 +60,7 @@ describe("parseStoresNote", () => {
     const plan = planShopping([{ key: "milch", name: "Milch" }], d.stores, d.prices, {
       today: "2026-12-01",
       mode: "atMost",
+      settings: { perKm: 0.3 },
     });
     expect(plan.best?.stores.map((s) => s.id)).toEqual(["lidl"]);
     expect(plan.best?.total).toBe(1.99);

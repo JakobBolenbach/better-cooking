@@ -220,7 +220,12 @@ describe("detours", () => {
     "| Lidl | Salz |  | 0.5 | 1 kg |  |  | 2026-11-20 | manual |",
   ];
   it("a store only for flour is shown with what it costs, without saves and without advice to drop it", () => {
-    const req = { today: "2026-12-01", mode: "chosen" as const, chosen: ["lidl", "aldi"] };
+    const req = {
+      today: "2026-12-01",
+      mode: "chosen" as const,
+      chosen: ["lidl", "aldi"],
+      settings: { perStoreCost: 2, perKm: 0.3 },
+    };
     const input = planInput("- [ ] 1 l Milch\n- [ ] Brot\n- [ ] Eier\n- [ ] 1 kg Mehl\n", PH + rows.join("\n"));
     const v = planView(runPlan(input, req), input, req)!;
     const h = v.hints.find((x) => x.store === "Aldi");

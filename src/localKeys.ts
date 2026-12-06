@@ -30,6 +30,8 @@ export const LOCAL_KEYS = {
   fetchLargeTries: "better-cooking-fetch-large-tries",
   /** "Fetch prices" (#238): the markets whose region was read from a chain's list, with the day, so a restart does not read the 4 MB list again. Not a sign of an older version. */
   regionConfirmed: "better-cooking-region-confirmed",
+  /** The plan page (ADR 0016): the number of stores of the plan variant the user chose last, used next time if that variant exists. Not a sign of an older version. */
+  planStores: "better-cooking-plan-stores",
   /** "Stores near me" (#330): the first-run notice of the store search (hosts, sizes, what is sent) was confirmed on this device. Not a sign of an older version. */
   nearConfirmed: "better-cooking-near-confirmed",
   /** A new install the vault has not decided a layout for yet (ADR 0015 point 5, src/layoutState.ts): "1" until `Better Cooking/` exists or old notes were found. Not a sign of an older version. */

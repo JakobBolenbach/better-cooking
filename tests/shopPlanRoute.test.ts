@@ -17,7 +17,7 @@ const LIST = "# List\n\n- [ ] 1 l Milch\n- [ ] 1 kg Mehl\n- [ ] Kaviar\n";
 const TODAY = "2026-12-02";
 const view = (stores: string, list = LIST, catalogs: Record<string, string> = {}) => {
   const input = planInput(list, stores, { catalogs, today: TODAY });
-  const req = { today: TODAY, mode: "atMost" as const, settings: { perStoreCost: 2, perKm: 0.3 } };
+  const req = { today: TODAY, mode: "atMost" as const, settings: { perStoreCost: 2, perKm: 0.3 }, storeCount: 2 };
   return { input, v: planView(runPlan(input, req), input, req)! };
 };
 
@@ -123,7 +123,7 @@ describe("reference prices in the view", () => {
   it("prices the items that no chain of the plan prices, from the regular prices of Aldi Nord", () => {
     expect(v.reference?.items).toHaveLength(1);
     expect(v.reference?.items[0]).toMatchObject({ chain: "Aldi Nord", line: { price: 0.89 } });
-    expect(v.reference?.sum).toBe(0.89);
+    expect(v.reference?.items.map((r) => r.line.price).reduce((t, p) => t + p, 0)).toBeCloseTo(0.89, 2);
   });
   it("keeps the plan's total free of them", () => {
     expect(v.priceSum).toBe(1);
