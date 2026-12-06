@@ -25,6 +25,8 @@ export interface Context {
   elsewhere: ({ store: string; price: number; converted?: true } | undefined)[];
   /** Per item: the cheapest substitute price (an estimate) and its store among all given stores; counts for a missing item only when no store has a real price. */
   substitute: ({ store: string; price: number } | undefined)[];
+  /** Per item: an offer without a comparison price (no regular price anywhere, no estimate; ADR 0016, choice 4). Such an item takes no part in choosing the stores, it is added after. */
+  noCompare: boolean[];
   travelCounted: boolean;
   s: ShopSettings;
   /** Tour mode (the place is known): the way of a set is its tour. The cache holds the tour of every set once. */
@@ -56,16 +58,19 @@ export const marginalTravel = (ctx: Context, visited: number[], si: number): num
       ),
   );
 
-/** Per item, the position in `subset` of the store it is bought at (cheapest, the earlier on a tie); -1: missing. */
-export function assign(ctx: Context, subset: number[]): number[] {
-  return ctx.items.map((_, ii) => {
-    let pick = -1;
-    subset.forEach((si, pos) => {
-      const p = ctx.offers[ii][si];
-      if (p && (pick < 0 || p.price < (ctx.offers[ii][subset[pick]] as NeedPrice).price - EPS)) pick = pos;
-    });
-    return pick;
+/** The position in `subset` of the store an item is bought at (cheapest, the earlier on a tie); -1: no store of the subset has it. */
+function cheapestAt(ctx: Context, subset: number[], ii: number): number {
+  let pick = -1;
+  subset.forEach((si, pos) => {
+    const p = ctx.offers[ii][si];
+    if (p && (pick < 0 || p.price < (ctx.offers[ii][subset[pick]] as NeedPrice).price - EPS)) pick = pos;
   });
+  return pick;
+}
+
+/** Per item that takes part in choosing the stores, the position in `subset` of the store it is bought at (-1: missing); an offer without a comparison price (choice 4) is -1 here, whatever the subset has. */
+export function assign(ctx: Context, subset: number[]): number[] {
+  return ctx.items.map((_, ii) => (ctx.noCompare[ii] ? -1 : cheapestAt(ctx, subset, ii)));
 }
 
 /** A part of a mixed buy for the plan. */
@@ -149,6 +154,36 @@ export interface Built {
 const standIn = (ctx: Context, m: MissingItem): number | undefined =>
   m.price ?? ctx.substitute[m.index]?.price ?? ctx.estimate?.(m.index);
 
+/** An item no store of the plan sells, with the cheapest real price elsewhere, else the cheapest substitute. */
+const missingOf = (ctx: Context, ii: number): MissingItem => {
+  const real = ctx.elsewhere[ii];
+  const substitute = ctx.substitute[ii];
+  return { key: ctx.items[ii].key, index: ii, ...real, ...(!real && substitute ? { substitute } : {}) };
+};
+
+/**
+ * ADR 0016, choice 4: after the stores are chosen, an offer without a comparison price is bought at its offer price where a store of the plan has it (marked, no saving
+ * claimed); else it is missing with that price as stand-in, and `noComparison` keeps it out of the coverage. Changes `at`, `lines` and `missing` in place.
+ */
+function addOffersWithoutComparison(
+  ctx: Context,
+  subset: number[],
+  at: number[],
+  lines: PlanLine[][],
+  missing: MissingItem[],
+): void {
+  ctx.noCompare.forEach((no, ii) => {
+    if (!no) return;
+    const pos = cheapestAt(ctx, subset, ii);
+    if (pos < 0) missing.push({ ...missingOf(ctx, ii), noComparison: true });
+    else {
+      at[ii] = pos;
+      lines[pos].push({ ...lineOf(ctx.items[ii], ctx.offers[ii][subset[pos]] as NeedPrice), noComparison: true });
+    }
+  });
+  missing.sort((a, b) => a.index - b.index);
+}
+
 /** One plan for a store subset (indices into the candidates); null when a store gets no item and empty stores are not allowed. */
 export function buildPlan(ctx: Context, subset: number[], allowEmpty: boolean): Built | null {
   const { items, stores, offers, s } = ctx;
@@ -159,13 +194,10 @@ export function buildPlan(ctx: Context, subset: number[], allowEmpty: boolean): 
     if (pos >= 0) {
       const line = lineOf(items[ii], offers[ii][subset[pos]] as NeedPrice);
       lines[pos].push(line);
-    } else {
-      const real = ctx.elsewhere[ii];
-      const substitute = ctx.substitute[ii];
-      missing.push({ key: items[ii].key, index: ii, ...real, ...(!real && substitute ? { substitute } : {}) });
-    }
+    } else if (!ctx.noCompare[ii]) missing.push(missingOf(ctx, ii));
   });
   if (!allowEmpty && lines.some((l) => l.length === 0)) return null;
+  addOffersWithoutComparison(ctx, subset, at, lines, missing);
   const built: PlanStore[] = subset.map((si, pos) => ({
     id: stores[si].id,
     name: stores[si].name,
@@ -182,11 +214,16 @@ export function buildPlan(ctx: Context, subset: number[], allowEmpty: boolean): 
   const storeCost = cents(Math.max(0, visited.length - 1) * s.perStoreCost);
   const total = cents(smooth(priceSum + travelCost + storeCost));
   const ranking = cents(smooth(total + missing.reduce((t, m) => t + (standIn(ctx, m) ?? 0), 0)));
+  // What the offers without a comparison price add to the number (their own lines, or their stand-ins): the choice of the stores is made without it (ADR 0016, choice 4).
+  const offerPart =
+    planStores.reduce((t, p) => t + p.items.filter((l) => l.noComparison).reduce((u, l) => u + l.price, 0), 0) +
+    missing.filter((m) => m.noComparison).reduce((t, m) => t + (standIn(ctx, m) ?? 0), 0);
+  const choice = cents(smooth(ranking - offerPart));
   const route = tour?.order.length
     ? { route: { order: tour.order.map((i) => stores[i].id), legs: tour.legs, km: tour.km } }
     : {};
   return {
-    plan: { stores: planStores, ...route, priceSum, travelCost, storeCost, total, ranking, missing },
+    plan: { stores: planStores, ...route, priceSum, travelCost, storeCost, total, ranking, choice, missing },
     subset,
     at,
   };

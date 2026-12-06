@@ -3,6 +3,8 @@
 import { describe, expect, it } from "vitest";
 import { act } from "preact/test-utils";
 import type { RadiusResult } from "../src/radiusService";
+import { formatCatalog } from "../src/priceCatalogWrite";
+import { setLanguage } from "../src/i18n";
 import { PLACE, click, edits, flush, g, mount, report, st, calls } from "./nearHarness";
 
 describe("edits that do not write", () => {
@@ -120,5 +122,50 @@ describe("stops list and map", () => {
   it("keeps the manual store as the secondary button", async () => {
     await mount("# Stores\n");
     expect(g.root.querySelector('[data-add="store"]')?.textContent).toContain("Other store (prices by hand)");
+  });
+});
+
+describe("a Lidl stop without a known region (#402)", () => {
+  const LIDL = (use: string) =>
+    `${PLACE}\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Lidl | Lidl Muster | Weg 9 | 50.95000, 6.97000 | DE90001 | ${use} |\n| Penny | Penny Near | Weg 1 | 50.95000, 6.97000 | 1111 | yes |\n`;
+  const note = (regions: { id: string; region: string }[]): string =>
+    formatCatalog(
+      {
+        header: { chain: "lidl", format: "chain", fetched: "2026-12-01T10:00", sources: [], misses: [], regions },
+        offers: [],
+        regular: [],
+      },
+      "Lidl",
+      "en",
+    );
+  const hint = () => g.root.querySelector("[data-lidl-region]")?.textContent ?? "";
+  it("says in one line that the national flyer is used, and where to pick the store", async () => {
+    await mount(LIDL("yes"));
+    expect(hint()).toBe(
+      "The region of the Lidl store is unknown, so the national flyer is used. If the store is in your radius, run “Search stores nearby” again with Lidl ticked: the flyer of this store’s region is read from then on.",
+    );
+    expect(g.root.querySelectorAll("[data-lidl-region]")).toHaveLength(1);
+  });
+  it("says it in German without a dash", async () => {
+    setLanguage("de");
+    await mount(LIDL("auto"));
+    expect(hint()).toContain("Region der Lidl-Filiale ist unbekannt");
+    expect(hint()).not.toMatch(/[—–]/);
+  });
+  it("stays away when the prices note knows the region, when the stop is off, or for another chain", async () => {
+    st.catalogs = { lidl: note([{ id: "DE90001", region: "901" }]) };
+    await mount(LIDL("yes"));
+    expect(hint()).toBe("");
+  });
+  it("a stop that is switched off asks nothing", async () => {
+    await mount(LIDL("no"));
+    expect(hint()).toBe("");
+  });
+  it("is gone once the region is known", async () => {
+    await mount(LIDL("yes"));
+    expect(hint()).not.toBe("");
+    st.catalogs = { lidl: note([{ id: "DE90001", region: "901" }]) };
+    await mount(LIDL("yes"));
+    expect(hint()).toBe("");
   });
 });

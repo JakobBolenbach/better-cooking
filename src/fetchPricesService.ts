@@ -6,7 +6,7 @@
 // tests/fetchPlan.test.ts and tests/fetchMerge.test.ts.
 
 import { chainsWithOldNotes } from "./chainNotes";
-import { chainTargets, searchesOfText, type ChainTarget } from "./chainUse";
+import { chainTargets, foundRegionsOfText, searchesOfText, type ChainTarget } from "./chainUse";
 import { idleAnswer, isLarge, largeStatesOf, targetsForRun } from "./fetchLarge";
 import { markTriedIn } from "./fetchAuto";
 import { DeviceChoices } from "./fetchDevice";
@@ -157,7 +157,14 @@ export class PriceFetcher implements PricesApi {
       ]);
       // A chain with a note per store of the beta waits for the switch: no request, no question about a download that the run would refuse.
       if (chainsWithOldNotes(old, texts).has(chainId)) return { kind: "migrate" };
-      const all = chainTargets(storesText, headersOf(texts), day, false, this.searches(storesText));
+      const all = chainTargets(
+        storesText,
+        headersOf(texts),
+        day,
+        false,
+        this.searches(storesText),
+        this.foundRegions(storesText),
+      );
       const tries = ledgerOver(this.host.largeTries, day).read();
       const states = largeStatesOf(texts, tries, day);
       // A chain that is unknown or no big-download one has nothing to name; one whose flyer is current or closed for today has nothing to ask for (no request).
@@ -249,10 +256,22 @@ export class PriceFetcher implements PricesApi {
     return searchesOfText(this.host.searchRecord?.(), storesText);
   }
 
+  /** The regions the device's store searches found for the place of this Stores note (src/searchState.ts): the market's region while no prices note holds it. */
+  foundRegions(storesText: string) {
+    return foundRegionsOfText(this.host.searchRecord?.(), storesText);
+  }
+
   /** `catalogs` are the texts of the chains' notes (chain id to text), the ones a run reads: they decide, as in the run, whether a chain without a market is a target. */
   chainsInUse(storesText: string, catalogs: Record<string, string | undefined> = {}): ChainInUse[] {
     const day = todayIso((this.host.now ?? (() => new Date()))());
-    const targets = chainTargets(storesText, headersOf(catalogs), day, false, this.searches(storesText));
+    const targets = chainTargets(
+      storesText,
+      headersOf(catalogs),
+      day,
+      false,
+      this.searches(storesText),
+      this.foundRegions(storesText),
+    );
     const own = targets.flatMap((t) =>
       t.chain && !t.chain.large && !(this.mobile && t.chain.desktopOnly)
         ? [{ name: t.name, hosts: [...t.chain.hosts] }]

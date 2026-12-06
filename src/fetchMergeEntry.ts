@@ -1,6 +1,7 @@
 // The line a run reports for one chain (issue #238, ADR 0012 "Errors"): the outcome with its notes, the counts of offers and regular rows written, a flyer's reason, the
 // national flag of Lidl and the day of the rows kept. Split out of src/fetchMerge.ts (`mergeRun`). Pure, no Obsidian, no network, no clock. Tested through tests/fetchMerge.test.ts.
 
+import { hasOfferRegion } from "./chains/lidlPayload";
 import type { ChainOutcome, ChainStatus } from "./chains/types";
 import type { ChainRun } from "./fetchMerge";
 import type { RunEntry } from "./fetchStatus";
@@ -42,7 +43,7 @@ export function runEntry(run: ChainRun, r: ChainRun, i: EntryInput): RunEntry {
     offers: offers && !kept ? i.written : 0,
     ...(offers && !kept && offers.dropped ? { dropped: offers.dropped } : {}),
     ...flyerEntry(run, status),
-    ...(run.chain.id === "lidl" && run.offers && !/^\d{1,3}$/.test(run.market?.region ?? "") ? { national: true } : {}),
+    ...(run.chain.id === "lidl" && run.offers && !hasOfferRegion(run.market?.region) ? { national: true } : {}),
     regular: i.fetched,
     ...(i.keptDay ? { keptDay: i.keptDay } : {}),
   };

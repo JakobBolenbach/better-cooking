@@ -110,6 +110,7 @@ export const shopPlanEn: Record<keyof typeof shopPlanDe, string> = {
   shopPlanSrcNoNote: "no prices note yet",
   shopPlanSrcCreates: "“Fetch prices” creates it",
   shopPlanSrcForeign: "the path of the prices note holds another text, nothing is written there",
+  shopPlanSrcRegionUnknown: "region unknown, so the national flyer is used (see the hint under “{where}”)",
   shopPlanSrcLargeButton: "“{button}” fetches the prices",
   shopPlanSrcNotTarget: "not asked, state of the note",
   shopPlanSrcDamaged: "prices note damaged",
