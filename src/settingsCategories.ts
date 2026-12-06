@@ -27,6 +27,8 @@ export type SettingsStart = Category | "video";
  */
 export const SETTING_CATEGORY: Record<keyof Settings, Category | "internal"> = {
   folder: "recipes",
+  folderAuto: "internal",
+  moveUnfinished: "internal",
   mode: "look",
   palette: "look",
   openOnStartup: "advanced",

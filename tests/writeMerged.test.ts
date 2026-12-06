@@ -28,6 +28,7 @@ function setup(text: string, during?: () => void) {
   const file = { path: "Recipes/Biskuit.md", basename: "Biskuit" };
   const plugin = {
     settings: { folder: "Recipes" },
+    resolvedFolder: () => "Recipes",
     noteFormat: () => DEFAULT_FORMAT,
     app: {
       fileManager: { trashFile: async (f: { path: string }) => void trashed.push(f.path) },

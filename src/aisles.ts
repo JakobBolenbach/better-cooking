@@ -127,11 +127,23 @@ function gramsOf(pack: NonNullable<ReturnType<typeof parseAmount>>): number | un
 }
 
 /**
- * The pack weight of a line: the pack field of the shop first (read as an Amount column), else the title ("500 g", "0,25 kg").
- * "je Stück" in the field is a whole pack of unknown content, so it gives no weight and the title is read (as `withTitledPack` does); only without a weight in the title it is the sign of fresh goods.
+ * The pack the aisle reads: "je Stück" in the pack field is a whole pack of unknown content, so a weight in grams in the title ("500 g", "0,25 kg") replaces it (as `withTitledPack` does); in every other case the field stays as it is.
+ * The one place of this rule: the product match calls it once for the whole title, so each part of a title with "oder" gets the same pack.
+ */
+export function aislePack(name: string, pack: string | undefined): string | undefined {
+  if (!pack || !parseAmount(pack)?.perPiece) return pack;
+  const title = titleAmount(name);
+  const read = title ? parseAmount(title) : null;
+  return title && read && !read.loose && gramsOf(read) !== undefined ? title : pack;
+}
+
+/**
+ * The pack weight of a line: the pack field of the shop first (read as an Amount column, "je Stück" replaced by a weight of the title, see `aislePack`), else the title ("500 g", "0,25 kg").
+ * "je Stück" without a weight in the title is the sign of fresh goods.
  */
 function packGrams(name: string, pack: string | undefined): number | undefined {
-  const field = pack ? parseAmount(pack) : null;
+  const used = aislePack(name, pack);
+  const field = used ? parseAmount(used) : null;
   const fromField = field && !field.perPiece ? gramsOf(field) : undefined;
   if (fromField !== undefined) return fromField;
   const title = titleAmount(name);

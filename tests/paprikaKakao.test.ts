@@ -1,7 +1,7 @@
 // Self-written lines and product titles (#411): a fresh vegetable is not the ground spice of the same name, and cocoa asked in spoons
 // or grams is baking cocoa, not a long-life cocoa drink.
 import { describe, expect, it } from "vitest";
-import { aisleOf } from "../src/aisles";
+import { aisleOf, aislePack } from "../src/aisles";
 import { prepareCatalog, prepareItem, prepareProduct, scoreProduct, type MatchProduct } from "../src/productMatch";
 import { matchSubstituting } from "../src/productSubstitute";
 
@@ -82,13 +82,25 @@ describe("Paprika: the pack decides, wherever the shop writes it (round 2)", () 
     expect(fresh({ title: "Paprika süß oder Paprika scharf 500 g", amount: "je Stück" })).toBe(true);
     expect(fresh({ title: "Paprika süß oder Paprika scharf", amount: "je Stück" })).toBe(true);
   });
-  it('uses the title weight for the aisle only: the pack field "je Stück" stays the pack for the fit bonus and the yeast guard', () => {
-    const p: MatchProduct = { title: "Hefe 42 g", amount: "je Stück" };
-    expect(prepareProduct(p).amount).toBe("je Stück");
-    expect(scoreProduct(prepareItem("Hefe", "Päckchen"), prepareProduct(p))).not.toBeNull();
+  it('uses the title weight for the aisle only: the pack field "je Stück" stays the pack the fit bonus reads', () => {
+    expect(prepareProduct({ title: "Hefe 42 g", amount: "je Stück" }).amount).toBe("je Stück");
+    // Unchanged against main (where "je Stück" never gets the fit bonus), pinned so a change is a decision: the pack of "Zucchini 500 g" is known only through withTitledPack.
     const need = prepareItem("Zucchini", "g");
     const score = (amount: string) => scoreProduct(need, prepareProduct({ title: "Zucchini 500 g", amount })) ?? 0;
     expect(score("je Stück")).toBeLessThan(score("500 g"));
+  });
+  it('a cube of fresh yeast in the title is no packet of dry yeast, also with "je Stück" in the pack field (#342)', () => {
+    const bag = prepareItem("Hefe", "Päckchen");
+    expect(scoreProduct(bag, prepareProduct({ title: "Hefe 42 g", amount: "je Stück" }))).toBeNull();
+    expect(scoreProduct(bag, prepareProduct({ title: "Hefe 2x42g", amount: "je Stück" }))).toBeNull();
+    expect(scoreProduct(bag, prepareProduct({ title: "Hefe 7 g", amount: "je Stück" }))).not.toBeNull();
+  });
+  it('replaces "je Stück" for the aisle only by a weight in grams, not by a volume', () => {
+    expect(aislePack("Paprika süß 100 g", "je Stück")).toBe("100 g");
+    expect(aislePack("Paprika süß 100 ml", "je Stück")).toBe("je Stück");
+    expect(aislePack("Paprika süß 100 g", "250 g")).toBe("250 g");
+    expect(aislePack("Paprika süß", "je Stück")).toBe("je Stück");
+    expect(aislePack("Paprika süß 100 g", undefined)).toBeUndefined();
   });
   it("keeps a refill bag of the spice from 100 g in the spices, and a pack of the pod from 250 g in produce", () => {
     expect(aisleOf("Paprika scharf 100 g")).toBe("spices");

@@ -22,7 +22,7 @@
 //   within a band and so decides a cut by the cap; without it the cut is by the order of the catalog. A catalog is prepared once (`prepareCatalog`) and then matched against any number of items.
 // Pure, no Obsidian, no network. The list's amount is not needed except its unit. Tested in tests/productMatch.test.ts.
 
-import { aisleOf, type AisleId } from "./aisles";
+import { aisleOf, aislePack, type AisleId } from "./aisles";
 import { containerIn, isOptionalStem, optionalAllowed, optionalBonus, withoutContainer } from "./buyName";
 import { splitOr } from "./buyOr";
 import { splitTitleOr } from "./productOr";
@@ -42,8 +42,10 @@ import { foldName } from "./shopPrices";
 export interface MatchProduct {
   title: string;
   brand?: string;
-  /** The pack in the Amount syntax ("500 g", "per kg"); without it the size in the title is tried. "je Stück" is kept for the amount fit; only the aisle reads a title weight instead. */
+  /** The pack in the Amount syntax ("500 g", "per kg"); without it the size in the title is tried. "je Stück" is kept for the amount fit; only the aisle reads a title weight in grams instead (`aislePack`). */
   amount?: string;
+  /** A generic word the retailer's page leaves out ("Mineralwasser" for "SilberQuelle Naturell", src/chains/brandKinds.ts): read like a word of the title, never shown. */
+  extra?: string;
 }
 
 export interface ProductMatch<T extends MatchProduct> {
@@ -110,12 +112,13 @@ export function prepareProduct(p: MatchProduct): PreparedProduct {
   const title = withoutBrand(p.title, p.brand);
   const titled = titleAmount(title);
   const amount = p.amount ?? titled;
-  // For the aisle only: a weight in the title beats "je Stück" in the pack field (a pack of unknown content), once for the whole title, so every "oder" part gets the pack of the title. The fit bonus and the guards keep the pack field as the shop wrote it.
-  const aisleAmount = titled && p.amount && parseAmount(p.amount)?.perPiece ? titled : amount;
+  // For the aisle only: a weight in grams in the title beats "je Stück" in the pack field (a pack of unknown content), once for the whole title, so every "oder" part gets the pack of the title. The fit bonus and the guards keep the pack field as the shop wrote it.
+  const aisleAmount = aislePack(title, amount);
   const numbers = numbersOf(title);
-  const whole = prepareText(p.title, title, amount, aisleAmount, numbers);
+  const read = (text: string) => (p.extra ? `${text} ${p.extra}` : text);
+  const whole = prepareText(p.title, read(title), amount, aisleAmount, numbers);
   const parts = splitTitleOr(title, (w) => isKind(canon(foldName(w)))).map((text) =>
-    prepareText(p.title, text, amount, aisleAmount, numbers),
+    prepareText(p.title, read(text), amount, aisleAmount, numbers),
   );
   return parts.length ? { ...whole, parts } : whole;
 }
