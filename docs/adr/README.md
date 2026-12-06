@@ -33,6 +33,7 @@ Template:
 | [0011](0011-the-ai-watches-the-video.md)              | The AI watches the video                           | Accepted                           |
 | [0012](0012-shopping-stores-prices-offers-cards.md)   | Shopping: stores, prices, offers and loyalty cards | Accepted, amended by 0016 and 0018 |
 | [0013](0013-pictures-for-recipes-from-ai-ideas.md)    | Pictures for recipes saved from AI ideas           | Accepted                           |
+| [0015](0015-folders-for-the-plugins-notes.md)         | Folders for the plugin's notes                     | Accepted                           |
 | [0016](0016-prices-without-an-offer.md)               | Prices without an offer                            | Accepted                           |
 | [0017](0017-a-qr-decoder-under-apache-2.md)           | A QR decoder under Apache-2.0                      | Accepted                           |
 | [0018](0018-rewe-prices-from-stationary-search.md)    | REWE prices from the stationary product search     | Accepted                           |

@@ -30,6 +30,8 @@ export function Sidebar(p: {
   shoppingOpen: number;
   /** The row "Settings" below the lists (#219, #250); not set without the hosts of the page. */
   setupRow?: boolean;
+  /** The row "Loyalty cards" among the pages (#413); not set without the cards of the host. */
+  cardsRow?: boolean;
 }) {
   const running = p.jobs.filter((a) => !jobFailed(a)).length;
   return (
@@ -48,7 +50,7 @@ export function Sidebar(p: {
         {tr("fetchRecipe")}
         {running > 0 && <span class="rz-zahl-klein">{running}</span>}
       </button>
-      <PageNav page={p.page} onPage={p.onPage} shoppingOpen={p.shoppingOpen} />
+      <PageNav page={p.page} onPage={p.onPage} shoppingOpen={p.shoppingOpen} cardsRow={p.cardsRow} />
       <ListNav
         lists={p.lists}
         categories={p.categories}
@@ -62,8 +64,8 @@ export function Sidebar(p: {
   );
 }
 
-/** The pages of "Shopping & planning" (SUBPAGES): in the sidebar (wide) and in the "Ansicht" modal (narrow). */
-export function PageNav(p: { page: Page; onPage: (page: Page) => void; shoppingOpen: number }) {
+/** The pages of "Shopping & planning" (SUBPAGES) and the row "Loyalty cards" (#413): in the sidebar (wide) and in the "Ansicht" modal (narrow). */
+export function PageNav(p: { page: Page; onPage: (page: Page) => void; shoppingOpen: number; cardsRow?: boolean }) {
   return (
     <>
       <div class="rz-nav-kopf">{tr("navPlanning")}</div>
@@ -86,6 +88,19 @@ export function PageNav(p: { page: Page; onPage: (page: Page) => void; shoppingO
             </button>
           </li>
         ))}
+        {p.cardsRow && (
+          <li>
+            <button
+              type="button"
+              class={`rz-nav-zeile${p.page === "cards" ? " aktiv" : ""}`}
+              aria-current={p.page === "cards" ? "page" : undefined}
+              onClick={() => p.onPage("cards")}
+            >
+              <Icon n="karte" />
+              <span class="rz-nav-name">{tr("cardsLink")}</span>
+            </button>
+          </li>
+        )}
       </ul>
     </>
   );
@@ -273,12 +288,14 @@ export function ViewModal(p: {
   onPage: (page: Page) => void;
   shoppingOpen: number;
   setupRow?: boolean;
+  /** The row "Loyalty cards" among the pages (#413); not set without the cards of the host. */
+  cardsRow?: boolean;
   onCloseView: () => void;
 }) {
   return (
     <Modal title={tr("listsAndView")} onCloseView={p.onCloseView} id="rz-ansicht-titel">
       <div class="rz-ansicht-listen">
-        <PageNav page={p.page} onPage={p.onPage} shoppingOpen={p.shoppingOpen} />
+        <PageNav page={p.page} onPage={p.onPage} shoppingOpen={p.shoppingOpen} cardsRow={p.cardsRow} />
         <ListNav
           lists={p.lists}
           categories={p.categories}

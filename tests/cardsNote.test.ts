@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import jsQR from "jsqr";
 import {
   applyCardEdit,
   countCards,
@@ -9,6 +10,7 @@ import {
   type CardEdit,
   type CardEntry,
 } from "../src/cardsNote";
+import { qrPixels } from "./qrHelper";
 
 // Invented numbers only.
 const NOTE = `# Karten
@@ -88,7 +90,7 @@ describe("readCards", () => {
   });
 
   it("reads CRLF notes and an unknown type as no type", () => {
-    const c = readCards("## A\r\n- Number: 5\r\n- Type: QR\r\n")[0];
+    const c = readCards("## A\r\n- Number: 5\r\n- Type: Magnetic stripe\r\n")[0];
     expect(c).toMatchObject({ number: "5", type: "" });
   });
 
@@ -114,9 +116,11 @@ describe("countCards", () => {
 
 describe("parseCardType and imageTarget", () => {
   it("normalises type spellings", () => {
-    expect(["EAN-13", "ean13", "EAN 13", "Code 128", "code128", "App", "app", "EAN-8", "x"].map(parseCardType)).toEqual(
-      ["ean13", "ean13", "ean13", "code128", "code128", "app", "app", "ean8", ""],
-    );
+    expect(
+      ["EAN-13", "ean13", "EAN 13", "Code 128", "code128", "App", "app", "EAN-8", "QR", "QR code", "x"].map(
+        parseCardType,
+      ),
+    ).toEqual(["ean13", "ean13", "ean13", "code128", "code128", "app", "app", "ean8", "qr", "qr", ""]);
   });
   it("accepts vault images only", () => {
     expect(imageTarget("Anhang/k.JPG")).toBe("Anhang/k.JPG");
@@ -286,5 +290,76 @@ describe("hostile input", () => {
     const r = save("", card({ name: "x".repeat(500), number: "9".repeat(500) }));
     expect(readCards(r.text)[0].name.length).toBe(80);
     expect(readCards(r.text)[0].number.length).toBe(64);
+  });
+});
+
+describe("QR cards (#413)", () => {
+  const qr = (number: string) => ({ name: "Invented", number, type: "qr" as const, photo: "" });
+  const first = (text: string) => readCards(text)[0];
+
+  it("writes and reads the type QR in both languages", () => {
+    for (const lang of ["de", "en"] as const) {
+      const text = save("", qr("LP-0000-1111-2222"), undefined, lang).text;
+      expect(text).toContain("- Type: QR".replace("Type", lang === "de" ? "Typ" : "Type"));
+      expect(first(text)).toMatchObject({ number: "LP-0000-1111-2222", type: "qr" });
+    }
+  });
+
+  it("keeps a long content of a QR card up to 2000 characters, while every other number stays at 64", () => {
+    const long = "7".repeat(2500);
+    expect(first(save("", qr(long)).text).number).toHaveLength(2000);
+    expect(first(save("", { ...qr(long), type: "code128" }).text).number).toHaveLength(64);
+  });
+
+  // The way a read code takes: read from a picture, saved, read back from the note, shown full screen (encoded), read again.
+  const NASTY = [
+    "A::b %%c%% [[x]] [t](u) `code` \\`",
+    "<a href=1> <!-- <%x -->",
+    "data:text/html,x file:///x obsidian://open javascript:1 DATA:1",
+    "010999\u001d21AB12\u001d",
+    "two\nlines\r\n\tTab \u202e rtl \u200b zwsp",
+    "# heading > quote - item 1. x | y",
+    "100% %41 %u0041 %2520 100%",
+    "![[img.png]] ![a](b)",
+  ];
+
+  it("keeps the content of a QR card exactly: save, read back, encode, read the picture again", () => {
+    for (const raw of NASTY) {
+      const text = save("", qr(raw)).text;
+      const back = first(text);
+      expect(back.number).toBe(raw.trim());
+      const px = qrPixels(back.number, 3);
+      expect(jsQR(px.data, px.width, px.height)?.data).toBe(raw.trim());
+      // one line, nothing in it can act in the note
+      const line = text.split("\n").find((l) => /^- (Nummer|Number):/.test(l)) ?? "";
+      expect(line).not.toMatch(/\[\[|\]\(|`|<|::|%%|data:|file:|obsidian:|javascript:/i);
+      expect([...line].some((c) => c.charCodeAt(0) < 32 || c === "\u202e")).toBe(false);
+    }
+  });
+
+  it("keeps the content when the card is edited again without changing it, or only its name", () => {
+    const raw = NASTY[0];
+    const text = save("", qr(raw)).text;
+    const again = save(text, { ...first(text), name: "Renamed" }, first(text));
+    expect(again.result).toBe("ok");
+    expect(first(again.text).number).toBe(raw);
+  });
+
+  it("writes a typed content that equals the escaped form of the stored one (the stored %5B, the user types a bracket)", () => {
+    const text = save("", qr("%5B")).text;
+    expect(first(text).number).toBe("%5B");
+    const typed = save(text, { ...first(text), number: "[" }, first(text));
+    expect(first(typed.text).number).toBe("[");
+    const back = save(typed.text, { ...first(typed.text), number: "%5B" }, first(typed.text));
+    expect(first(back.text).number).toBe("%5B");
+  });
+
+  it("rewrites the number when the type changes between QR and another type", () => {
+    const text = save("", qr("A[[b]]%")).text;
+    const to = save(text, { ...first(text), type: "code128" }, first(text)).text;
+    expect(first(to)).toMatchObject({ type: "code128" });
+    expect(first(to).number).not.toContain("%5B");
+    const back = save(to, { ...first(to), type: "qr" }, first(to)).text;
+    expect(first(back).number).toBe(first(to).number);
   });
 });
