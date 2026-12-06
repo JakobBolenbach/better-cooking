@@ -14,7 +14,7 @@
 import { failedOutcome } from "../fetchStatus";
 import { changed } from "./offerWeek";
 import { TOP_PER_STORE } from "../productMatch";
-import { matchProductsLight } from "../productSubstitute";
+import { matchProductsLight, type LightPhase } from "../productSubstitute";
 import { readPackText } from "../packText";
 import { foldName } from "../shopPrices";
 import { asRecord, MAX_TITLE, plausiblePrice, searchTerm, text } from "./common";
@@ -125,7 +125,8 @@ const SOFT: ReadonlySet<string> = new Set(["timeout", "offline", "tooLarge"]);
 const gone = "Globus: the product search has no product list.";
 
 /** What the search for one name gave: the matching products, or an outcome that ends the run, or none when the answer was unreadable. */
-type Searched = { fits: ReturnType<typeof matchProductsLight<FetchedProduct>> } | ChainOutcome | undefined;
+type Fits = ReturnType<typeof matchProductsLight<FetchedProduct>>;
+type Searched = { fits: Fits; plain: Fits } | ChainOutcome | undefined;
 
 async function searchName(name: string, item: WantedItem, slug: string, get: Get, run: Run): Promise<Searched> {
   const url = `${ORIGIN_PRODUKTE}/${slug}/suggest?search=${encodeURIComponent(searchTerm(name))}`;
@@ -137,9 +138,11 @@ async function searchName(name: string, item: WantedItem, slug: string, get: Get
     return run.unreadable >= UNREADABLE_LIMIT && !run.parsed ? changed(run.urls, gone) : undefined;
   }
   run.parsed++;
-  return {
-    fits: matchProductsLight(name, found, TOP_PER_STORE, { unit: item.container ?? item.unit }).slice(0, TOP_PER_STORE),
-  };
+  const need = { unit: item.container ?? item.unit };
+  // The reading as asked decides per name; the reading without "light" is kept for the case that no name found a product as asked.
+  const read = (phase: LightPhase) =>
+    matchProductsLight(name, found, TOP_PER_STORE, need, phase).slice(0, TOP_PER_STORE);
+  return { fits: read("asked"), plain: read("plain") };
 }
 
 /**
@@ -154,14 +157,24 @@ async function searchItem(
   flyer: FetchedProduct[],
   today: string,
 ): Promise<ChainOutcome | undefined> {
+  const take = (fits: Fits) => {
+    const regular = fits.filter((f) => !onFlyer(f.product, flyer, today));
+    run.onOffer += fits.length - regular.length;
+    for (const f of regular) if (!run.products.has(f.product.id)) run.products.set(f.product.id, f.product);
+  };
+  let plain: Fits = [];
   for (const name of [item.name, ...(item.alt ?? [])]) {
     if (!searchTerm(name)) continue;
     const searched = await searchName(name, item, slug, get, run);
     if (!searched || "status" in searched) return searched;
-    if (!searched.fits.length) continue;
-    const regular = searched.fits.filter((f) => !onFlyer(f.product, flyer, today));
-    run.onOffer += searched.fits.length - regular.length;
-    for (const f of regular) if (!run.products.has(f.product.id)) run.products.set(f.product.id, f.product);
+    if (searched.fits.length) {
+      take(searched.fits);
+      return undefined;
+    }
+    if (!plain.length) plain = searched.plain;
+  }
+  if (plain.length) {
+    take(plain);
     return undefined;
   }
   run.misses.push(item.key);
