@@ -219,13 +219,16 @@ describe("an offer without a comparison price on the page with one total (#432, 
     "## B",
     "- Distance: 1 km",
     "",
+    "## C",
+    "- Distance: 1 km",
+    "",
     "## Prices",
     "",
     "| Store | Item | Brand | Price | Amount | From | Until | Seen | Source |",
     "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
   ].join("\n");
-  const page = (rows: string[]) => {
-    const input = planInput("- [ ] Milch\n- [ ] Kaviar\n", `${HEAD}\n${rows.join("\n")}\n`);
+  const page = (rows: string[], list = "- [ ] Milch\n- [ ] Kaviar\n") => {
+    const input = planInput(list, `${HEAD}\n${rows.join("\n")}\n`);
     const r = { today: TODAY, mode: "atMost" as const, settings: { perStoreCost: 0, perKm: 0 } };
     return planView(runPlan(input, r), input, r)!;
   };
@@ -234,11 +237,36 @@ describe("an offer without a comparison price on the page with one total (#432, 
     "| B | Milch |  | 1 | 1 l |  |  | 2026-11-30 | manual |",
   ];
   const caviar = "| B | Kaviar |  | 0.5 | 1 | 2026-11-30 | 2026-12-06 | 2026-11-30 | flyer |";
+
   it("stays out of the one total of the plan and is listed as not bought", () => {
     const v = page([...milk, caviar]);
     expect(v.stores.map((s) => s.name)).toEqual(["A"]);
+    expect(v.variants).toEqual([]);
     expect(v.shown).toBe(v.total);
     expect(v.estimated).toBe(0);
     expect(v.missing.map((m) => m.name)).toEqual(["Kaviar"]);
+    expect(v.missingLeftOut).toBe(1);
+  });
+  it("beside variant buttons the shown number is the ranking and the offer stands as not in this plan", () => {
+    // Milch cheaper at A (1) than B (2), Wein only at C: {A} leaves Wein out, {A,C} buys it; the offer is only at B.
+    const v = page(
+      [
+        "| A | Milch |  | 1 | 1 l |  |  | 2026-11-30 | manual |",
+        "| B | Milch |  | 2 | 1 l |  |  | 2026-11-30 | manual |",
+        "| C | Wein |  | 4 | 1 |  |  | 2026-11-30 | manual |",
+        caviar,
+      ],
+      "- [ ] Milch\n- [ ] Wein\n- [ ] Kaviar\n",
+    );
+    expect(v.variants.length).toBeGreaterThanOrEqual(2);
+    // Plan {A}: Milch 1; Wein (4, at C) and the offer (0.5, at B) are bought elsewhere and sit in the one number as "not in this plan".
+    expect(v.stores.map((s) => s.name)).toEqual(["A"]);
+    expect(v.total).toBe(1);
+    expect(v.shown).toBe(5.5);
+    expect(v.elsewhere).toBe(4.5);
+    expect(v.missing.find((m) => m.name === "Kaviar")?.elsewhere).toMatchObject({ store: "B", price: 0.5 });
+    expect(v.missingLeftOut).toBe(0);
+    expect(v.estimated).toBe(0);
+    expect(v.missing.map((m) => m.name)).toContain("Kaviar");
   });
 });
