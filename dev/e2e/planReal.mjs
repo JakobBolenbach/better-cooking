@@ -210,7 +210,6 @@ try {
         link: a?.getAttribute("href") ?? null,
         sections,
         reference: ref,
-        referenceSum: t(root.querySelector("[data-reference] .rz-sp-summe")),
         total: t(root.querySelector(".rz-sp-gesamt")),
         missing: [...root.querySelectorAll(".rz-sp-fehlt .rz-sp-zeile")].map(t),
         notes: [...root.querySelectorAll(".rz-sp-hinweise .rz-hinweis")].map(t),
