@@ -82,6 +82,14 @@ describe("Paprika: the pack decides, wherever the shop writes it (round 2)", () 
     expect(fresh({ title: "Paprika süß oder Paprika scharf 500 g", amount: "je Stück" })).toBe(true);
     expect(fresh({ title: "Paprika süß oder Paprika scharf", amount: "je Stück" })).toBe(true);
   });
+  it('uses the title weight for the aisle only: the pack field "je Stück" stays the pack for the fit bonus and the yeast guard', () => {
+    const p: MatchProduct = { title: "Hefe 42 g", amount: "je Stück" };
+    expect(prepareProduct(p).amount).toBe("je Stück");
+    expect(scoreProduct(prepareItem("Hefe", "Päckchen"), prepareProduct(p))).not.toBeNull();
+    const need = prepareItem("Zucchini", "g");
+    const score = (amount: string) => scoreProduct(need, prepareProduct({ title: "Zucchini 500 g", amount })) ?? 0;
+    expect(score("je Stück")).toBeLessThan(score("500 g"));
+  });
   it("keeps a refill bag of the spice from 100 g in the spices, and a pack of the pod from 250 g in produce", () => {
     expect(aisleOf("Paprika scharf 100 g")).toBe("spices");
     expect(aisleOf("Paprika süß 250 g")).toBe("produce");

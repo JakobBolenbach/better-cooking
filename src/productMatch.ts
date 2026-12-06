@@ -42,7 +42,7 @@ import { foldName } from "./shopPrices";
 export interface MatchProduct {
   title: string;
   brand?: string;
-  /** The pack in the Amount syntax ("500 g", "per kg"); without it the size in the title is tried. */
+  /** The pack in the Amount syntax ("500 g", "per kg"); without it the size in the title is tried. "je Stück" is kept for the amount fit; only the aisle reads a title weight instead. */
   amount?: string;
 }
 
@@ -108,19 +108,26 @@ export interface PreparedProduct {
 /** A retailer product ready to be matched against any number of items. */
 export function prepareProduct(p: MatchProduct): PreparedProduct {
   const title = withoutBrand(p.title, p.brand);
-  // A weight in the title beats "je Stück" in the pack field (a pack of unknown content), once for the whole title, so every "oder" part gets the pack of the title.
   const titled = titleAmount(title);
-  const amount = p.amount && !(titled && parseAmount(p.amount)?.perPiece) ? p.amount : titled;
+  const amount = p.amount ?? titled;
+  // For the aisle only: a weight in the title beats "je Stück" in the pack field (a pack of unknown content), once for the whole title, so every "oder" part gets the pack of the title. The fit bonus and the guards keep the pack field as the shop wrote it.
+  const aisleAmount = titled && p.amount && parseAmount(p.amount)?.perPiece ? titled : amount;
   const numbers = numbersOf(title);
-  const whole = prepareText(p.title, title, amount, numbers);
+  const whole = prepareText(p.title, title, amount, aisleAmount, numbers);
   const parts = splitTitleOr(title, (w) => isKind(canon(foldName(w)))).map((text) =>
-    prepareText(p.title, text, amount, numbers),
+    prepareText(p.title, text, amount, aisleAmount, numbers),
   );
   return parts.length ? { ...whole, parts } : whole;
 }
 
 /** One text of a product ready: the whole title, or one part of an offer with "oder" (which keeps the size and numbers of the title). */
-function prepareText(full: string, title: string, amount: string | undefined, numbers: string[]): PreparedProduct {
+function prepareText(
+  full: string,
+  title: string,
+  amount: string | undefined,
+  aisleAmount: string | undefined,
+  numbers: string[],
+): PreparedProduct {
   const words: PreparedProduct["words"] = [];
   for (const raw of foldName(title).split(" ")) {
     if (raw.length < 2 || /^\d/.test(raw) || SIZE.has(raw) || MARKETING.has(raw)) continue;
@@ -128,12 +135,12 @@ function prepareText(full: string, title: string, amount: string | undefined, nu
   }
   const joined = words.slice(1).map((w, i) => ({ key: canon(words[i].raw + w.raw), at: i }));
   const rawKeys = rawKeysOf(title);
-  const aisle = aisleOf(title, undefined, amount);
+  const aisle = aisleOf(title, undefined, aisleAmount);
   const plain = words.filter((w) => !FLAVOUR.has(w.raw));
   return {
     title: full,
     aisle,
-    core: plain.length === words.length ? aisle : aisleOf(plain.map((w) => w.raw).join(" "), undefined, amount),
+    core: plain.length === words.length ? aisle : aisleOf(plain.map((w) => w.raw).join(" "), undefined, aisleAmount),
     words,
     joined: joined.filter((j) => j.key),
     numbers,
