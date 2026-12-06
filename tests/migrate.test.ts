@@ -38,6 +38,7 @@ describe("migrateSettings", () => {
       repo: "owner/vault",
       list: "bewaehrt",
       noteFormat: "de",
+      folderAuto: false,
       jobs: [
         {
           id: "rz-1",
@@ -60,8 +61,14 @@ describe("migrateSettings", () => {
       noteFormat: "en",
       jobs: [{ id: "rz-2", input: "t", kind: "text", since: 1 }],
     };
-    expect(migrateSettings(current)).toEqual(current);
-    expect(migrateSettings({ folder: "New", ordner: "Old" })).toEqual({ folder: "New", noteFormat: "de" });
+    // An existing data.json without `folderAuto` keeps its folder as an explicit path (ADR 0015).
+    expect(migrateSettings(current)).toEqual({ ...current, folderAuto: false });
+    expect(migrateSettings({ ...current, folderAuto: true })).toEqual({ ...current, folderAuto: true });
+    expect(migrateSettings({ folder: "New", ordner: "Old" })).toEqual({
+      folder: "New",
+      noteFormat: "de",
+      folderAuto: false,
+    });
   });
 
   it("copes with missing or broken data", () => {
@@ -70,6 +77,7 @@ describe("migrateSettings", () => {
     expect(migrateSettings({ auftraege: [null, 3, { eingabe: "a" }] })).toEqual({
       jobs: [{ input: "a" }],
       noteFormat: "de",
+      folderAuto: false,
     });
   });
 

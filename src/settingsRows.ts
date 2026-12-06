@@ -1,7 +1,7 @@
 // Building blocks of the settings tab (src/settingsTab.ts): row types, recipe folder, secrets, folder suggestions.
 import { AbstractInputSuggest, App as ObsidianApp, normalizePath, Setting, TFolder } from "obsidian";
 import type BetterCookingPlugin from "./main";
-import { DEFAULT_FOLDER, cleanFolder, folderMissing } from "./folder";
+import { cleanFolder, folderMissing } from "./folder";
 import { secretState, settingDesc } from "./settingsSpec";
 import { specById } from "./settingsSpecs";
 import type { SettingsStore } from "./settingsStore";
@@ -48,14 +48,23 @@ export function folderRow(ctx: RowContext): Row {
     render: (s) => {
       const describe = (path: string) =>
         s.setDesc(existing(path) ? settingDesc(specById("folder"), ctx.store) : tr("setFolderMissing", { path }));
-      describe(p.settings.folder);
+      describe(p.resolvedFolder());
       s.addSearch((search) => {
-        search.setPlaceholder(DEFAULT_FOLDER).setValue(p.settings.folder);
+        // Empty is "automatic" (ADR 0015): the placeholder names the place that gives. A typed path is explicit, "/" is the top level.
+        search
+          .setPlaceholder(p.lists.layout.automaticFolder())
+          .setValue(p.settings.folderAuto ? "" : p.settings.folder || "/");
         const apply = async () => {
-          const folder = cleanFolder(normalizePath(search.getValue() || DEFAULT_FOLDER));
-          search.setValue(folder);
+          const typed = search.getValue().trim();
+          if (!typed) {
+            describe(p.lists.layout.automaticFolder());
+            if (!p.settings.folderAuto) await p.useAutomaticFolder();
+            return;
+          }
+          const folder = cleanFolder(normalizePath(typed));
+          search.setValue(folder || "/");
           describe(folder);
-          if (folder !== p.settings.folder) await p.changeFolder(folder);
+          if (p.settings.folderAuto || folder !== p.settings.folder) await p.changeFolder(folder);
         };
         new FolderSuggest(ctx.app, search.inputEl, () => void apply());
         search.inputEl.addEventListener("change", () => void apply());

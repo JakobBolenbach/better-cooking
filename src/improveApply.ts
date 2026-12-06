@@ -26,8 +26,8 @@ export const fileAt = (plugin: BetterCookingPlugin, path: string): TFile | null 
 
 /** The image folder as it exists in the vault (any spelling), else the usual path. */
 const imageDir = (plugin: BetterCookingPlugin) => {
-  const usual = joinPath(plugin.settings.folder, IMAGE_FOLDER);
-  return findFolder(plugin.app.vault, usual, plugin.settings.folder) ?? usual;
+  const usual = joinPath(plugin.resolvedFolder(), IMAGE_FOLDER);
+  return findFolder(plugin.app.vault, usual, plugin.resolvedFolder()) ?? usual;
 };
 
 /**
@@ -35,7 +35,7 @@ const imageDir = (plugin: BetterCookingPlugin) => {
  * Only for a checked job ID (`readProposal(...).valid`): the names are built from it and from nothing else.
  */
 export function imagesOf(plugin: BetterCookingPlugin, jobId: string): { cover: TFile | null; timeline: TFile | null } {
-  const names = proposalImages(jobId, plugin.settings.folder);
+  const names = proposalImages(jobId, plugin.resolvedFolder());
   const cover = names.covers.map((p) => fileAt(plugin, p)).find((f) => !!f) ?? null;
   return { cover, timeline: fileAt(plugin, names.timeline) };
 }
@@ -216,12 +216,12 @@ export async function undoMerge(
  * is trashed. Tells the user about import-check findings of the proposal like a normal import does. Returns the title.
  */
 export async function saveProposalAsRecipe(plugin: BetterCookingPlugin, proposal: TFile): Promise<string | undefined> {
-  const { app, settings } = plugin;
+  const { app } = plugin;
   const format = plugin.noteFormat();
   const read = await readValid(plugin, proposal);
   if (!read) return undefined;
   const schema = schemaFromRecipe(read.recipe);
-  const folder = await ensureFolder(app.vault, settings.folder, settings.folder);
+  const folder = await ensureFolder(app.vault, plugin.resolvedFolder(), plugin.resolvedFolder());
   const base = fileName(schema.title);
   const name = freeNoteName(app.vault, folder, base);
   const { cover, timeline } = imagesOf(plugin, read.job);

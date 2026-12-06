@@ -200,6 +200,7 @@ export function ShopPlanPage(p: {
     <div class="rz-uebersicht rz-einkauf rz-sp" role="region" aria-labelledby="rz-titel">
       <PageTitle title={tr("shopPlanTitle")} onBack={p.onBack} backAlways />
       {p.conflict}
+      {p.settings.moveUnfinished && <p class="rz-leise">{tr("moveUnfinishedHint")}</p>}
       {p.migration && <MigrateBanner api={p.migration} stores={p.stores} catalogs={p.catalogs} />}
       {p.prices && (
         <FetchPricesBar

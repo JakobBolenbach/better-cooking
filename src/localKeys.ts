@@ -32,6 +32,10 @@ export const LOCAL_KEYS = {
   regionConfirmed: "better-cooking-region-confirmed",
   /** "Stores near me" (#330): the first-run notice of the store search (hosts, sizes, what is sent) was confirmed on this device. Not a sign of an older version. */
   nearConfirmed: "better-cooking-near-confirmed",
+  /** A new install the vault has not decided a layout for yet (ADR 0015 point 5, src/layoutState.ts): "1" until `Better Cooking/` exists or old notes were found. Not a sign of an older version. */
+  newInstallLayout: "better-cooking-new-install-layout",
+  /** The notice that offers the move command into `Better Cooking/` was shown on this device (ADR 0015, Engineer choice 6). Not a sign of an older version. */
+  moveOffered: "better-cooking-move-offered",
 } as const;
 
 /** Keys that versions before 1.1 write. A value under one of them means the device was used before. */

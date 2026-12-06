@@ -45,7 +45,7 @@ export async function importSocialPost(
     const r = await importSocial(
       {
         app: p.app,
-        folder: p.settings.folder,
+        folder: p.resolvedFolder(),
         format,
         extraProperties: p.extraProperties(format),
         ai: route.ai ? { settings: p.ai(), key: p.aiKey() } : undefined,

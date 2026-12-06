@@ -1,9 +1,10 @@
 // Obsidian plugin "Better Cooking": its own view of the recipe folder (setting) with overview, search, recipe page,
 // cooking mode and import by link. Docs: docs/architecture.md
-import { Platform, Plugin, addIcon, getLanguage } from "obsidian";
+import { Notice, Platform, Plugin, addIcon, getLanguage } from "obsidian";
 import { ICON, ICON_SVG, BetterCookingView, VIEW_TYPE } from "./view";
 import { SelfReload } from "./development";
 import { DEFAULTS, type Settings } from "./settings";
+import { DEFAULT_FOLDER } from "./folder";
 import { BetterCookingSettingTab } from "./settingsTab";
 import { migrateSettings } from "./migrate";
 import { SettingsSync } from "./settingsSync";
@@ -21,6 +22,9 @@ import { StoreFinder } from "./findStoresService";
 import { nearApi } from "./nearService";
 import { RequestGate } from "./requestGate";
 import { StoresNotes } from "./storesService";
+import { MoveNotes } from "./moveNotesService";
+import { offerMove } from "./moveOfferService";
+import { openMoveDialog } from "./moveNotesView";
 import { CardsService } from "./cardsService";
 import { Refetcher } from "./refetchService";
 import { rememberCoverUrl } from "./coverMemory";
@@ -62,7 +66,7 @@ import { SetupService } from "./setupService";
 import { isNewInstall } from "./installState";
 import { LOCAL_KEYS } from "./localKeys";
 import { RELEASES } from "./strings/whatsNew";
-import { localStore } from "./localStore";
+import { localStore, type LocalStore } from "./localStore";
 
 export default class BetterCookingPlugin extends Plugin {
   /** Shopping list and meal plan notes. */
@@ -90,6 +94,8 @@ export default class BetterCookingPlugin extends Plugin {
     shopSettings: () => shopSettingsOf(this.settings),
     searchRecord: () => this.searchState.load(),
     mobile: Platform.isMobile,
+    moveOpen: () => !!this.settings.moveUnfinished,
+    say: () => void new Notice(tr("moveUnfinished")),
   });
   /** The answer of the last radius search per chain, kept on this device for the plan (src/searchState.ts). */
   readonly searchState = localStore(this.app, LOCAL_KEYS.searchState);
@@ -130,7 +136,18 @@ export default class BetterCookingPlugin extends Plugin {
     noteLang: () => this.noteLang(),
     lists: this.lists,
     own: () => this.settings.cardsNote,
-    pin: (cardsNote) => this.save({ cardsNote }),
+    // The old layout pins a note at its old place (ADR 0012); in the tree, and for a note at the other layout's place, nothing is pinned (ADR 0015 point 7).
+    pin: (cardsNote) => (this.lists.pinnable("cardsNote", cardsNote) ? this.save({ cardsNote }) : undefined),
+  });
+  /** The command that moves the notes into `Better Cooking/` (ADR 0015, src/moveNotesService.ts). */
+  mover = new MoveNotes({
+    app: this.app,
+    noteLang: () => this.noteLang(),
+    lists: this.lists,
+    catalogs: this.priceCatalogs,
+    settings: () => this.settings,
+    save: (change) => this.save(change),
+    recipeFolder: () => this.resolvedFolder(),
   });
   /** "Fetch again" on the recipe page (issue #63). */
   refetcher = new Refetcher(this);
@@ -148,6 +165,8 @@ export default class BetterCookingPlugin extends Plugin {
   setup!: SetupService;
   /** What the view that opens next is asked to show (#195). */
   requests = new OpenRequests();
+  /** "A new install the vault has not decided a layout for yet", on this device only (ADR 0015 point 5, src/layoutState.ts). */
+  newInstallMemory: LocalStore | undefined;
   settings: Settings = { ...DEFAULTS };
   /** Merges an externally changed data.json and refreshes the views (#90). */
   settingsViews = new SettingsViews(this);
@@ -161,6 +180,9 @@ export default class BetterCookingPlugin extends Plugin {
     // A new installation has no data.json and no device-local value of an earlier version (src/installState.ts).
     const hasSettings = saved != null;
     const newInstall = isNewInstall(hasSettings, (k) => this.app.loadLocalStorage(k) as unknown);
+    // The memory of a new install lasts until the vault has decided the layout once, also over restarts that follow a saved setting.
+    this.newInstallMemory = localStore(this.app, LOCAL_KEYS.newInstallLayout);
+    if (newInstall && !this.newInstallMemory.load()) this.newInstallMemory.save("1");
     this.setup = new SetupService(this, newInstall);
     this.whatsNew = new WhatsNewState({
       store: localStore(this.app, LOCAL_KEYS.whatsNewSeen),
@@ -194,12 +216,10 @@ export default class BetterCookingPlugin extends Plugin {
     this.registerEvent(this.app.vault.on("rename", (f, old) => this.lists.follow(old, f.path)));
     // A resolved path of a plugin note is worked out again when a note comes, goes or is renamed.
     this.registerEvent(this.app.metadataCache.on("changed", (f) => this.lists.metadataChanged(f.path)));
-    this.registerEvent(this.app.vault.on("create", () => this.lists.forget()));
-    this.registerEvent(this.app.vault.on("delete", () => this.lists.forget()));
-    this.registerEvent(this.app.vault.on("rename", () => this.lists.forget()));
+    this.lists.watchVault();
     this.app.workspace.onLayoutReady(async () => {
       covers(pruneCovers(this.settings.coverUrls, (p) => !!this.app.vault.getAbstractFileByPath(p)));
-      void this.lists.cleanRecords();
+      void this.lists.cleanRecords().then(() => offerMove(this));
       if (this.settings.openOnStartup) await this.open();
     });
     if (__DEV__) new SelfReload(this, VIEW_TYPE, () => this.open()).register();
@@ -211,6 +231,11 @@ export default class BetterCookingPlugin extends Plugin {
     this.improve.stop();
     this.priceFetch.stop();
     this.radius.cancel();
+  }
+
+  /** The command "Move my notes into Better Cooking": the preview, then the moves after the user's confirmation (ADR 0015). */
+  openMove() {
+    return openMoveDialog(this.app, this.mover, language());
   }
 
   /** Opens the view; `start` is what to show (it reaches the view before it loads, see src/openRequest.ts). */
@@ -240,9 +265,23 @@ export default class BetterCookingPlugin extends Plugin {
     return this.settingsSync.onExternal();
   }
 
-  /** Different recipe folder: save and reload all open views. */
-  async changeFolder(folder: string) {
-    await this.save({ folder });
+  /** The recipe folder every reader uses (ADR 0015): the stored path, or the layout's place while `folderAuto` is true. Read nowhere else. */
+  resolvedFolder(): string {
+    return this.lists.layout.recipeFolder();
+  }
+
+  /** Different recipe folder: save and reload all open views. A path is explicit (`folderAuto` false); `auto` goes back to the layout's place. */
+  changeFolder(folder: string) {
+    return this.reloadAfter({ folder, folderAuto: false });
+  }
+
+  /** Clearing the field: the recipe folder is the layout's place again (the stored `folder` goes back to the legacy `Recipes`). */
+  useAutomaticFolder() {
+    return this.reloadAfter({ folder: DEFAULT_FOLDER, folderAuto: true });
+  }
+
+  private async reloadAfter(change: Partial<Settings>) {
+    await this.save(change);
     for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE))
       if (leaf.view instanceof BetterCookingView) await leaf.view.reload();
   }

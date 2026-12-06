@@ -42,6 +42,8 @@ import { nearDe } from "./strings/nearDe";
 import { nearEn } from "./strings/nearEn";
 import { migrateDe } from "./strings/migrateDe";
 import { migrateEn } from "./strings/migrateEn";
+import { moveDe } from "./strings/moveDe";
+import { moveEn } from "./strings/moveEn";
 
 // Strings of larger features live in their own files and are merged here (src/strings/de.ts is over its budget).
 const de = {
@@ -65,6 +67,7 @@ const de = {
   ...routeDe,
   ...nearDe,
   ...migrateDe,
+  ...moveDe,
 };
 const en: Record<Key, string> = {
   ...baseEn,
@@ -87,10 +90,12 @@ const en: Record<Key, string> = {
   ...routeEn,
   ...nearEn,
   ...migrateEn,
+  ...moveEn,
 };
 export type Key =
   | BaseKey
   | keyof typeof deleteDe
+  | keyof typeof moveDe
   | keyof typeof editDe
   | keyof typeof feedbackDe
   | keyof typeof reviewDe

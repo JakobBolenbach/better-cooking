@@ -95,6 +95,7 @@ export function setup(files: Record<string, string>, jobs: Job[] = [job()], devi
     dir === FOLDER || [...store.keys()].some((p) => p.startsWith(`${dir}/`)) ? folder(dir) : null;
   const plugin = {
     settings: { folder: FOLDER, jobs, coverUrls: {} as Record<string, string> },
+    resolvedFolder: () => FOLDER,
     save: async (s: { jobs?: Job[] }) => {
       if (s.jobs) plugin.settings.jobs = s.jobs;
     },

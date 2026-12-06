@@ -30,7 +30,8 @@ export function fakePlugin(o: FakeOptions = {}) {
   const secrets = new Map<string, string>(o.key ? [[AI_KEY_ID, o.key.value]] : []);
   const local = new Map<string, unknown>(o.key?.origin ? [["better-cooking-ai-key-host", o.key.origin]] : []);
   const tests: unknown[] = [];
-  let settings: Settings = { ...DEFAULTS, noteFormat: "de", ...o.settings };
+  // An existing device (explicit folder) unless a test asks for a new install's `folderAuto: true`.
+  let settings: Settings = { ...DEFAULTS, folderAuto: false, noteFormat: "de", ...o.settings };
   const ai = (): AiSettings => ({
     provider: settings.aiProvider,
     endpoint: settings.aiEndpoint,
@@ -68,7 +69,8 @@ export function fakePlugin(o: FakeOptions = {}) {
       loadLocalStorage: (k: string) => local.get(k),
       saveLocalStorage: (k: string, v: unknown) => local.set(k, v),
     },
-    lists: { isListNote: (p: string) => p === "Einkaufsliste.md" },
+    lists: { isListNote: (p: string) => p === "Einkaufsliste.md", layout: { automaticFolder: () => "Recipes" } },
+    resolvedFolder: () => (settings.folderAuto ? "Recipes" : settings.folder),
     noteFormat: (): NoteFormat => makeNoteFormat(settings.noteFormat === "en" ? "en" : "de").format,
     extraProperties: () => [] as [string, string][],
     secret: (id: string) => secrets.get(id) ?? null,
@@ -83,7 +85,7 @@ export function fakePlugin(o: FakeOptions = {}) {
     }),
     changeFolder: vi.fn((folder: string) => {
       saves.push({ folder });
-      settings = { ...settings, folder };
+      settings = { ...settings, folder, folderAuto: false };
       return Promise.resolve();
     }),
     save: vi.fn((fresh: Partial<Settings>) => {

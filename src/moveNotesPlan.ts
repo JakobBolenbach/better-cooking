@@ -1,0 +1,82 @@
+// The plan of the command "Move my notes into Better Cooking" (ADR 0015): which note goes where, how many links point at it, which move a
+// collision blocks, and the pair "Stores note and `Prices/`" that is blocked or moved as a whole. Pure, tests in tests/moveNotesPlan.test.ts;
+// src/moveNotesService.ts reads the vault and does the moves.
+import { nameKey } from "./folder";
+import { PRIVATE_FOLDER, RECIPES_FOLDER, TREE_FOLDER } from "./layout";
+import type { NoteLang } from "./noteFormat";
+
+/** The kinds of what moves. Receipts (ADR 0014) join when that ADR is implemented. */
+export type MoveKind = "shoppingList" | "mealPlan" | "storesNote" | "cardsNote" | "prices" | "recipes";
+
+/** Why a move does not happen: the target exists, differs only in case or Unicode form, another move has the same target, or the other of the pair is blocked. */
+export type Collision = "exists" | "case" | "twice" | "pair";
+
+export interface MoveItem {
+  kind: MoveKind;
+  from: string;
+  to: string;
+  /** A folder (the recipes, the prices). */
+  folder: boolean;
+  /** Links in other notes that point at it (for a folder: at anything inside). */
+  links: number;
+  collision?: Collision;
+}
+
+export interface MoveInput {
+  lang: NoteLang;
+  /** What exists today: the path of a note or folder that is there; undefined for what is not. */
+  from: Partial<Record<MoveKind, string>>;
+  /** Is the path taken at the target: "exact" (that name), "case" (a name that differs only in case or Unicode form), null (free)? */
+  taken: (path: string) => "exact" | "case" | null;
+  linksTo: (path: string, folder: boolean) => number;
+}
+
+const KINDS: readonly MoveKind[] = ["shoppingList", "mealPlan", "storesNote", "cardsNote", "prices", "recipes"];
+const base = (p: string) => p.slice(p.lastIndexOf("/") + 1);
+
+/** The place a kind goes to in the tree; the notes keep their names. */
+export function targetOf(kind: MoveKind, from: string, lang: NoteLang): string {
+  if (kind === "recipes") return `${TREE_FOLDER}/${RECIPES_FOLDER}`;
+  if (kind === "cardsNote") return `${TREE_FOLDER}/${PRIVATE_FOLDER[lang]}/${base(from)}`;
+  return `${TREE_FOLDER}/${base(from)}`;
+}
+
+/** Is the path in the tree already? Then it does not move. */
+export const inTree = (path: string): boolean => nameKey(path).startsWith(`${nameKey(TREE_FOLDER)}/`);
+
+/** All moves that remain, in the order they are made (the Stores note, then `Prices/`: the pair). */
+export function planMove(i: MoveInput): MoveItem[] {
+  const items: MoveItem[] = [];
+  for (const kind of KINDS) {
+    const from = i.from[kind];
+    if (from === undefined || inTree(from)) continue;
+    const folder = kind === "prices" || kind === "recipes";
+    items.push({ kind, from, to: targetOf(kind, from, i.lang), folder, links: i.linksTo(from, folder) });
+  }
+  const seen = new Map<string, number>();
+  for (const m of items) seen.set(nameKey(m.to), (seen.get(nameKey(m.to)) ?? 0) + 1);
+  for (const m of items) {
+    const t = i.taken(m.to);
+    if (t) m.collision = t === "exact" ? "exists" : "case";
+    else if ((seen.get(nameKey(m.to)) ?? 0) > 1) m.collision = "twice";
+  }
+  // The prices folder carries the fetch state of the Stores note: if one of the two is blocked, both stay.
+  const pair = items.filter((m) => m.kind === "storesNote" || m.kind === "prices");
+  if (pair.some((m) => m.collision)) for (const m of pair) m.collision ??= "pair";
+  return items;
+}
+
+/** The two moves of the pair exist: the unfinished-move mark is needed before the first of them. */
+export const hasPair = (items: readonly MoveItem[]): boolean =>
+  items.some((m) => m.kind === "storesNote" && !m.collision) && items.some((m) => m.kind === "prices" && !m.collision);
+
+/** A record whose keys are note paths: the keys under `from` (a folder, or the note itself) go under `to`. Other keys and all values stay. */
+export function rebaseKeys<T>(rec: Record<string, T>, from: string, to: string): Record<string, T> {
+  const key = nameKey(from);
+  return Object.fromEntries(
+    Object.entries(rec).map(([k, v]) => {
+      const kk = nameKey(k);
+      return [kk === key ? to : kk.startsWith(`${key}/`) ? `${to}${k.slice(from.length)}` : k, v];
+    }),
+  );
+}

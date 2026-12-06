@@ -1,0 +1,41 @@
+// English interface strings of the command "Move my notes into Better Cooking" (ADR 0015): every key of the German ones, checked by the type.
+import type { moveDe } from "./moveDe";
+
+export const moveEn: Record<keyof typeof moveDe, string> = {
+  moveCommand: "Move my notes into Better Cooking",
+  moveTitle: "Move notes into Better Cooking",
+  moveIntro:
+    "The plugin moves these notes into the folder “Better Cooking”. Nothing is deleted and nothing is overwritten. The preview shows every move first.",
+  moveNothing: "Nothing to move: your notes already lie in “Better Cooking” or are not there.",
+  moveKindShoppingList: "Shopping list",
+  moveKindMealPlan: "Meal plan",
+  moveKindStoresNote: "Stores note",
+  moveKindCardsNote: "Loyalty cards note",
+  moveKindPrices: "Folder with the fetched prices",
+  moveKindRecipes: "Recipe folder",
+  moveLine: "{kind}: “{from}” to “{to}” ({links})",
+  moveLinksOne: "1 link",
+  moveLinksMany: "{n} links",
+  moveCollisionExists: "A file or folder is already there. It is not overwritten, this move is left out.",
+  moveCollisionCase: "A name that differs only in case is already there. This move is left out.",
+  moveCollisionTwice: "Two moves would have the same target. This one is left out.",
+  moveCollisionPair:
+    "The Stores note and the prices folder belong together: one of them is blocked, so both stay where they are.",
+  moveLinksOn: "Obsidian is set to update links when files move.",
+  moveLinksOff:
+    "Obsidian updates links on a move only if the setting “Automatically update internal links” is on. It is off now: links to moved notes may point nowhere.",
+  moveWarnHead: "The plugin cannot see what lies outside. Please check:",
+  moveWarnProcessor: "A setup of your processor (Claude, GitHub) that names the old recipe folder.",
+  moveWarnQueries: "Queries (Dataview, Bases), bookmarks and other plugins that use the old paths.",
+  moveWarnDevices: "Other devices: update the plugin there first. The settings do not reach every device.",
+  moveGo: "Move",
+  moveCancel: "Cancel",
+  moveDone: "{n} moved.",
+  moveFailed: "Move stopped at “{path}”: {error}. Run the command again, it continues.",
+  moveUnfinished: "A move of your notes is unfinished. Run the command again.",
+  moveOffer:
+    "Better Cooking puts new notes into the folder “Better Cooking”. Your earlier ones stay where they are. The command “Move my notes into Better Cooking” shows what moves before it moves anything.",
+  moveTwoPlaces:
+    "Your Better Cooking notes lie in two places: at the top of the vault and in the folder “Better Cooking”. The command “Move my notes into Better Cooking” shows what moves before it moves anything.",
+  moveUnfinishedHint: "A move of your notes is unfinished. Run the command again, then the prices are back.",
+};

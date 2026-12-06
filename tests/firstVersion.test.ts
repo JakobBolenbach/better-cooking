@@ -102,6 +102,7 @@ function plugin(sent: { ok: boolean; message?: string }) {
     lists: { isListNote: () => false },
     noteFormat: () => DEFAULT_FORMAT,
     settings: { folder: "R", readWebsitesLocally: true, jobs: [] as Job[] },
+    resolvedFolder: () => "R",
     extraProperties: () => [],
     ai: () => ({}),
     secret: () => null,

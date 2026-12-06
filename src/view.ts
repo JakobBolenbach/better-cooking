@@ -100,7 +100,7 @@ export class BetterCookingView extends ItemView {
     });
     this.applyTheme();
     const fresh = debounce(() => void this.reload(), 250, true);
-    const affects = (path: string) => inFolder(path, this.plugin.settings.folder);
+    const affects = (path: string) => inFolder(path, this.plugin.resolvedFolder());
     this.registerEvent(this.app.vault.on("modify", (f) => affects(f.path) && fresh()));
     this.registerEvent(this.app.vault.on("create", (f) => affects(f.path) && fresh()));
     this.registerEvent(this.app.vault.on("delete", (f) => affects(f.path) && fresh()));

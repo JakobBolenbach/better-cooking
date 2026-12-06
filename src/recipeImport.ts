@@ -30,7 +30,7 @@ export async function translateRecipe(
   const format = p.noteFormat();
   const r = await translateWithAi(
     p.app,
-    p.settings.folder,
+    p.resolvedFolder(),
     p.ai(),
     p.aiKey(),
     original,
@@ -57,7 +57,7 @@ export async function saveIdea(
     const format = p.noteFormat();
     const r = await saveIdeaWithAi(
       p.app,
-      p.settings.folder,
+      p.resolvedFolder(),
       p.ai(),
       p.aiKey(),
       idea,
@@ -97,7 +97,7 @@ export async function importRecipe(
   // Read recipe websites directly (schema.org, no AI), unless the setting prefers the processor;
   // without recipe data the page goes to the processor.
   if (e.kind === "webseite" && e.url && readPageLocally(p.settings.readWebsitesLocally, !!processor)) {
-    const l = await importLocally(p.app, p.settings.folder, e.url, p.extraProperties(format), format);
+    const l = await importLocally(p.app, p.resolvedFolder(), e.url, p.extraProperties(format), format);
     if (l.status === "gespeichert") {
       await p.rememberCover(l.path, l.coverUrl);
       return { ok: true, message: savedMessage(l) };
@@ -110,7 +110,7 @@ export async function importRecipe(
     if (l.status === "keinSchema") html = l.html;
   }
   const pasted = await importPastedText(
-    { app: p.app, folder: p.settings.folder, extraProperties: p.extraProperties(format), format },
+    { app: p.app, folder: p.resolvedFolder(), extraProperties: p.extraProperties(format), format },
     e,
     input,
     processor,
@@ -120,7 +120,7 @@ export async function importRecipe(
     const source = e.kind === "text" ? { text: input } : { url: e.url, html };
     const r = await importWithAi(
       p.app,
-      p.settings.folder,
+      p.resolvedFolder(),
       p.ai(),
       p.aiKey(),
       source,

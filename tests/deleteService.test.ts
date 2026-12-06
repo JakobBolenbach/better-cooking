@@ -67,6 +67,7 @@ function fake(o: Setup = {}) {
   const reads = { count: 0 };
   const plugin = {
     settings: { folder: "Rezepte", jobs: o.jobs ?? [] },
+    resolvedFolder: () => "Rezepte",
     save: async (x: { jobs: NonNullable<Setup["jobs"]> }) => void (plugin.settings.jobs = x.jobs),
     noteFormat: () => DEFAULT_FORMAT,
     lists: {

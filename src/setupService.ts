@@ -10,7 +10,7 @@ import { aiKeyNeeded, currentPreset } from "./aiPresets";
 import { exampleRecipe } from "./exampleRecipe";
 import { exampleCover } from "./exampleCover";
 import { errorText } from "./failedText";
-import { DEFAULT_FOLDER, folderMissing } from "./folder";
+import { folderMissing } from "./folder";
 import { tr } from "./i18n";
 import { saveRecipe } from "./localImport";
 import {
@@ -63,10 +63,10 @@ export class SetupService {
         return p.settings.noteFormat;
       },
       get folder() {
-        return p.settings.folder;
+        return p.resolvedFolder();
       },
       get folderExists() {
-        return exists(p.settings.folder);
+        return exists(p.resolvedFolder());
       },
       get way() {
         return importWay(p.settings.processor, p.processorInfo().ready);
@@ -85,13 +85,18 @@ export class SetupService {
           .map((f) => f.path)
           .filter((path) => path !== "/");
         const counts = countRecipes(notes, folders, (path) => p.lists.isListNote(path), p.noteFormat().fields);
-        const ranked = rankFolders(counts, p.settings.folder);
-        return folderChoices(ranked, p.settings.folder, DEFAULT_FOLDER).map((c) => ({ ...c, exists: exists(c.path) }));
+        const ranked = rankFolders(counts, p.resolvedFolder());
+        return folderChoices(ranked, p.resolvedFolder(), p.lists.layout.automaticFolder()).map((c) => ({
+          ...c,
+          exists: exists(c.path),
+        }));
       },
       createOffer: (total) => {
-        const folder = p.settings.folder;
+        const folder = p.resolvedFolder();
         if (!exists(folder)) return folder;
-        return total === 0 && folder !== DEFAULT_FOLDER && !exists(DEFAULT_FOLDER) ? DEFAULT_FOLDER : null;
+        // A place the user chose that holds no recipe: offer the automatic place if it is free. The automatic place itself is never "another" place.
+        const auto = p.lists.layout.automaticFolder();
+        return total === 0 && !p.settings.folderAuto && folder !== auto && !exists(auto) ? auto : null;
       },
       ai: (preset) => {
         const fields = preset ? aiCandidate(p.settings, { preset }) : p.settings;
@@ -114,7 +119,8 @@ export class SetupService {
           new Notice(tr("setupFolderFailed"));
           return false;
         }
-        await p.changeFolder(path);
+        // The automatic place the user accepts stays automatic: no path is stored (ADR 0015 point 7).
+        if (!(p.settings.folderAuto && path === p.resolvedFolder())) await p.changeFolder(path);
         return true;
       },
       useNone: () => {
@@ -151,7 +157,7 @@ export class SetupService {
       addExample: async () => {
         try {
           const format = p.noteFormat();
-          const saved = await saveRecipe(p.app, p.settings.folder, exampleRecipe(format.lang), {
+          const saved = await saveRecipe(p.app, p.resolvedFolder(), exampleRecipe(format.lang), {
             extraProperties: p.extraProperties(format),
             format,
             coverFile: exampleCover(),

@@ -18,7 +18,7 @@ type Result = "trashed" | "gone" | "kept" | "error";
 export async function trashFailureNote(p: BetterCookingPlugin, path: string, jobId?: string): Promise<Result> {
   const file = p.app.vault.getAbstractFileByPath(path);
   if (!(file instanceof TFile)) return "gone";
-  if (!isRecipeFile(path, p.settings.folder) || p.lists.isListNote(path)) return "kept";
+  if (!isRecipeFile(path, p.resolvedFolder()) || p.lists.isListNote(path)) return "kept";
   try {
     const note = parseRecipe(path, await p.app.vault.read(file), file.stat.mtime, p.noteFormat().fields);
     if (!canDeleteFailure(note, jobId)) return "kept";
@@ -41,7 +41,7 @@ export function failureCandidates(p: BetterCookingPlugin): { path: string; job?:
   const fields = p.noteFormat().fields;
   return p.app.vault
     .getMarkdownFiles()
-    .filter((f) => !p.lists.isListNote(f.path) && isRecipeFile(f.path, p.settings.folder))
+    .filter((f) => !p.lists.isListNote(f.path) && isRecipeFile(f.path, p.resolvedFolder()))
     .flatMap((f) => {
       const fm = p.app.metadataCache.getFileCache(f)?.frontmatter ?? {};
       const job = readField(fm, fields, "job");

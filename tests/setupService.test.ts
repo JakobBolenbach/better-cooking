@@ -136,6 +136,28 @@ describe("folders", () => {
   });
 });
 
+describe("the automatic place of a new installation (ADR 0015)", () => {
+  it("offers the automatic place when it is missing, and accepting it stays automatic: no path is stored", async () => {
+    const a = fakePlugin({ settings: { folderAuto: true } });
+    expect(a.service.host().folder).toBe("Recipes");
+    expect(a.service.host().createOffer(0)).toBe("Recipes");
+    expect(await a.service.host().setFolder("Recipes", true)).toBe(true);
+    expect(a.plugin.changeFolder).not.toHaveBeenCalled();
+    expect(a.saves).toEqual([]);
+    expect(a.plugin.settings.folderAuto).toBe(true);
+  });
+  it("offers no other place while the folder is automatic and exists", () => {
+    const a = fakePlugin({ files: ["Recipes/a.md"], settings: { folderAuto: true } });
+    expect(a.service.host().createOffer(0)).toBeNull();
+  });
+  it("a place the user picks or types is stored and explicit", async () => {
+    const a = fakePlugin({ settings: { folderAuto: true } });
+    await a.service.host().setFolder("Rezepte", true);
+    expect(a.plugin.changeFolder).toHaveBeenCalledWith("Rezepte");
+    expect(a.plugin.settings.folderAuto).toBe(false);
+  });
+});
+
 describe("how recipes are imported", () => {
   it("tells the way of the current settings", () => {
     const way = (o: Parameters<typeof fakePlugin>[0]) => fakePlugin(o).service.host().way;

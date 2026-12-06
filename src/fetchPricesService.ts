@@ -77,6 +77,9 @@ export interface FetchHost {
   searchRecord?: () => unknown;
   /** The device is a phone or tablet (Platform.isMobile): the question before the Lidl flyer adds a word about memory. */
   mobile?: boolean;
+  /** A move of the notes is unfinished (ADR 0015, the Stores note and the prices folder are split): no fetch starts. `say` tells the user once, on their own tap. */
+  moveOpen?: () => boolean;
+  say?: () => void;
 }
 
 export class PriceFetcher implements PricesApi {
@@ -302,6 +305,11 @@ export class PriceFetcher implements PricesApi {
   async run(request: RunRequest = {}): Promise<void> {
     // The big download is never automatic, on any device: nothing is asked, whatever a caller passes.
     if (request.large !== undefined && request.auto) return;
+    // The notes are split between two places until the command is run again: a fetch would make a second prices folder and lose the day's state.
+    if (this.host.moveOpen?.()) {
+      if (!request.auto) this.host.say?.();
+      return;
+    }
     if (this.starting && this.autoPre && !this.current.running && !request.auto) {
       // The user's tap came while an automatic try was still reading the notes: the tap wins, the automatic try is dropped.
       this.abandonAuto = true;
