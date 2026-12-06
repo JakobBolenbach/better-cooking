@@ -6,7 +6,7 @@ export const cardsEn: Record<keyof typeof cardsDe, string> = {
   cardsLink: "Loyalty cards",
   cardsLinkLabel: "Open loyalty cards",
   cardsIntro:
-    "Your loyalty cards for the till: tap a card and the barcode fills the screen on white. The cards are kept in a note.",
+    "Your loyalty cards for the till: tap a card and the barcode or QR code fills the screen on white. The cards are kept in a note.",
   cardsWarn:
     "The note and the photos sync like every note. If your vault is in a public git repository or a shared folder, others can see the numbers. Do not put a PIN or passwords in it.",
   cardsEmpty: "No cards yet. Add your first one.",
@@ -57,6 +57,16 @@ export const cardsEn: Record<keyof typeof cardsDe, string> = {
   cardBadLength: "The number of digits is wrong.",
   cardBadCheck: "The check digit does not match.",
   cardBadCharset: "Code 128 takes plain characters only, no umlauts or special characters.",
+  cardTypeQr: "QR code",
+  cardBadQrLong: "The text is too long for a QR code.",
+  cardReadQr: "Read QR code from picture",
+  cardReadQrBusy: "Reading the picture …",
+  cardReadQrDone: "The code was read. Check the text before you save.",
+  cardReadQrNone: "No QR code was found in this picture. You can also type the content.",
+  cardReadQrFailed: "The picture could not be read. You can also type the content.",
+  cardReadQrNote:
+    "The picture is read on this device only and is not saved, only the text of the code goes into the card.",
+  cardNumberHintQr: "The content of the QR code as text",
   cardsConflict: "The card was changed in the note meanwhile. It is loaded again, please try once more.",
   cardsFailed: "The cards could not be saved: {error}",
   cardsPhotoType: "That is not an image Obsidian can show (PNG, JPG, GIF, WebP, BMP, SVG or AVIF).",

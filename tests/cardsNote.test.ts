@@ -88,7 +88,7 @@ describe("readCards", () => {
   });
 
   it("reads CRLF notes and an unknown type as no type", () => {
-    const c = readCards("## A\r\n- Number: 5\r\n- Type: QR\r\n")[0];
+    const c = readCards("## A\r\n- Number: 5\r\n- Type: Magnetic stripe\r\n")[0];
     expect(c).toMatchObject({ number: "5", type: "" });
   });
 
@@ -114,9 +114,11 @@ describe("countCards", () => {
 
 describe("parseCardType and imageTarget", () => {
   it("normalises type spellings", () => {
-    expect(["EAN-13", "ean13", "EAN 13", "Code 128", "code128", "App", "app", "EAN-8", "x"].map(parseCardType)).toEqual(
-      ["ean13", "ean13", "ean13", "code128", "code128", "app", "app", "ean8", ""],
-    );
+    expect(
+      ["EAN-13", "ean13", "EAN 13", "Code 128", "code128", "App", "app", "EAN-8", "QR", "QR code", "x"].map(
+        parseCardType,
+      ),
+    ).toEqual(["ean13", "ean13", "ean13", "code128", "code128", "app", "app", "ean8", "qr", "qr", ""]);
   });
   it("accepts vault images only", () => {
     expect(imageTarget("Anhang/k.JPG")).toBe("Anhang/k.JPG");
@@ -286,5 +288,24 @@ describe("hostile input", () => {
     const r = save("", card({ name: "x".repeat(500), number: "9".repeat(500) }));
     expect(readCards(r.text)[0].name.length).toBe(80);
     expect(readCards(r.text)[0].number.length).toBe(64);
+  });
+});
+
+describe("QR cards (#413)", () => {
+  const qr = (number: string) => ({ name: "Invented", number, type: "qr" as const, photo: "" });
+  const first = (text: string) => readCards(text)[0];
+
+  it("writes and reads the type QR in both languages", () => {
+    for (const lang of ["de", "en"] as const) {
+      const text = save("", qr("LP-0000-1111-2222"), undefined, lang).text;
+      expect(text).toContain("- Type: QR".replace("Type", lang === "de" ? "Typ" : "Type"));
+      expect(first(text)).toMatchObject({ number: "LP-0000-1111-2222", type: "qr" });
+    }
+  });
+
+  it("keeps a long content of a QR card up to 2000 characters, while every other number stays at 64", () => {
+    const long = "7".repeat(2500);
+    expect(first(save("", qr(long)).text).number).toHaveLength(2000);
+    expect(first(save("", { ...qr(long), type: "code128" }).text).number).toHaveLength(64);
   });
 });

@@ -7,6 +7,7 @@ import { CardsPage } from "../src/ui/cardsPage";
 import { useCardsUi, type CardsApi } from "../src/ui/cardsUi";
 import { mergeAfterConflict } from "../src/ui/cardForm";
 import { applyCardEdit, type CardEdit } from "../src/cardsNote";
+import type { QrRead } from "../src/qrRead";
 import { useGuide } from "./setupHarness";
 
 const g = useGuide();
@@ -50,6 +51,8 @@ const type = (input: HTMLInputElement, value: string) =>
   });
 const dialog = () => g.root.querySelector<HTMLElement>('[role="dialog"]')!;
 const field = (i: number) => dialog().querySelectorAll<HTMLInputElement>('input[type="text"]')[i];
+const photoInput = () => dialog().querySelector<HTMLInputElement>('input[type="file"][accept^="image/png"]')!;
+const qrInput = () => dialog().querySelector<HTMLInputElement>('input[type="file"][accept="image/*"]')!;
 const show = (name: string) => g.root.querySelector(`button[aria-label="Show ${name} at the till"]`);
 const edit = (name: string) => g.root.querySelector(`button[aria-label="Edit ${name}"]`);
 
@@ -163,7 +166,7 @@ describe("page Cards", () => {
     await mount(a);
     await tap(edit("Bad"));
     const file = new File(["x"], "p.png", { type: "image/png" });
-    const input = dialog().querySelector<HTMLInputElement>('input[type="file"]')!;
+    const input = photoInput();
     await act(() => {
       Object.defineProperty(input, "files", { value: [file], configurable: true });
       input.dispatchEvent(new Event("change", { bubbles: true }));
@@ -177,7 +180,7 @@ describe("page Cards", () => {
     expect(a.text).toContain("![[x.png]]");
 
     await tap(edit("Shop"));
-    const other = dialog().querySelector<HTMLInputElement>('input[type="file"]')!;
+    const other = photoInput();
     await act(() => {
       Object.defineProperty(other, "files", { value: [file], configurable: true });
       other.dispatchEvent(new Event("change", { bubbles: true }));
@@ -195,7 +198,7 @@ describe("page Cards", () => {
     a.onEdit.mockImplementationOnce(() => new Promise((r) => (finish = r)));
     await mount(a);
     await tap(edit("Bad"));
-    const input = dialog().querySelector<HTMLInputElement>('input[type="file"]')!;
+    const input = photoInput();
     const file = new File(["x"], "p.png", { type: "image/png" });
     await act(() => {
       Object.defineProperty(input, "files", { value: [file], configurable: true });
@@ -217,7 +220,7 @@ describe("page Cards", () => {
     a.onEdit.mockImplementationOnce(() => new Promise((r) => (finish = r)));
     await mount(a);
     await tap(edit("Bad"));
-    const input = dialog().querySelector<HTMLInputElement>('input[type="file"]')!;
+    const input = photoInput();
     await act(() => {
       Object.defineProperty(input, "files", {
         value: [new File(["x"], "p.png", { type: "image/png" })],
@@ -232,6 +235,68 @@ describe("page Cards", () => {
       await new Promise((r) => setTimeout(r, 0));
     });
     expect(a.onPhotoDrop).not.toHaveBeenCalled();
+  });
+});
+
+describe("reading a QR code from a picture (#413)", () => {
+  const pick = (file: File) =>
+    act(async () => {
+      const input = qrInput();
+      Object.defineProperty(input, "files", { value: [file], configurable: true });
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 0));
+    });
+  const file = new File(["x"], "screenshot.png", { type: "image/png" });
+  const withReader = (result: QrRead) => Object.assign(api(), { readQr: vi.fn((_f: Blob) => Promise.resolve(result)) });
+
+  it("puts the text of the code into the number, sets the type QR code, and saves it with the card", async () => {
+    const a = withReader({ ok: true, text: "LP-0000-1111-2222" });
+    await mount(a);
+    await tap(g.button("Add card"));
+    await type(field(0), "Invented");
+    await pick(file);
+    expect(a.readQr).toHaveBeenCalledWith(file);
+    expect(field(1).value).toBe("LP-0000-1111-2222");
+    expect(dialog().querySelector("select")!.value).toBe("qr");
+    expect(dialog().textContent).toContain("Check the text before you save");
+    await tap(g.button("Save"));
+    expect(a.text).toContain("- Number: LP-0000-1111-2222\n- Type: QR");
+  });
+
+  it("says so when the picture holds no code, and leaves the card as it is", async () => {
+    const a = withReader({ ok: false, reason: "none" });
+    await mount(a);
+    await tap(g.button("Add card"));
+    await type(field(1), "typed");
+    await pick(file);
+    expect(dialog().querySelector('[role="alert"]')!.textContent).toContain("No QR code was found");
+    expect(field(1).value).toBe("typed");
+    expect(g.button("Save").hasAttribute("disabled")).toBe(true); // no name yet, not blocked by the reading
+  });
+
+  it("says so when the picture cannot be read", async () => {
+    await mount(withReader({ ok: false, reason: "failed" }));
+    await tap(g.button("Add card"));
+    await pick(file);
+    expect(dialog().querySelector('[role="alert"]')!.textContent).toContain("could not be read");
+  });
+
+  it("shows a QR card full screen as a code on white, and a text too long for a code with the reason", async () => {
+    await mount(
+      api(
+        "# Cards\n\n## Qr\n- Number: LP-0000-1111-2222\n- Type: QR\n\n## Long\n- Number: " +
+          "ä".repeat(2000) +
+          "\n- Type: QR\n",
+      ),
+    );
+    await tap(show("Qr"));
+    const svg = g.root.querySelector(".rz-kk-voll-qr")!;
+    expect(svg.querySelector("path")!.getAttribute("d")).toMatch(/^M/);
+    expect(g.root.querySelector(".rz-kk-voll-nummer")).toBeNull();
+    await tap(g.root.querySelector(".rz-kk-voll-zu"));
+    await tap(show("Long"));
+    expect(g.root.querySelector(".rz-kk-voll-qr")).toBeNull();
+    expect(g.root.textContent).toContain("too long for a QR code");
   });
 });
 

@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { Card, CardEntry, CardResult } from "../cardsNote";
 import { numberProblem } from "../cardShow";
 import { tr } from "../i18n";
+import { readQrFromFile } from "../qrPixels";
 import { sectionId } from "../noteSections";
 import type { CardDialog, CardsApi } from "./cardsUi";
 
@@ -70,11 +71,14 @@ function useFields(init: CardEntry | undefined) {
   const [card, setCard] = useState<Card>(init ?? EMPTY);
   const [picked, setPicked] = useState<File | null>(null);
   const [message, setMessage] = useState<string>();
+  /** A neutral line about the code read from a picture (the result, or that it is being read). */
+  const [info, setInfo] = useState<string>();
   const set = (patch: Partial<Card>) => {
     setCard((c) => ({ ...c, ...patch }));
     setMessage(undefined);
+    setInfo(undefined);
   };
-  return { before, setBefore, card, setCard, picked, setPicked, message, setMessage, set };
+  return { before, setBefore, card, setCard, picked, setPicked, message, setMessage, info, setInfo, set };
 }
 
 /** Picking another photo (or none) gives back the one saved for the file picked before. */
@@ -94,6 +98,33 @@ function usePick(f: Fields, photo: Photo) {
       f.set({ photo: "" });
     },
   };
+}
+
+/**
+ * Reading a QR code from a picture (issue #413, ADR 0017): the text of the code becomes the number and the type "QR code", to be checked
+ * before saving. A picture without a code, or one that cannot be read, says so and leaves the card as it is (the content can be typed).
+ */
+function useReadQr(f: Fields, api: CardsApi) {
+  const [reading, setReading] = useState(false);
+  const read = async (file: File | null) => {
+    if (!file) return;
+    setReading(true);
+    f.setMessage(undefined);
+    f.setInfo(tr("cardReadQrBusy"));
+    try {
+      const r = await (api.readQr ?? readQrFromFile)(file);
+      if (r.ok) {
+        f.setCard((c) => ({ ...c, number: r.text, type: "qr" }));
+        f.setInfo(tr("cardReadQrDone"));
+      } else {
+        f.setInfo(undefined);
+        f.setMessage(tr(r.reason === "none" ? "cardReadQrNone" : "cardReadQrFailed"));
+      }
+    } finally {
+      setReading(false);
+    }
+  };
+  return { reading, read };
 }
 
 interface FormProps {
@@ -152,6 +183,7 @@ export function useCardForm(p: FormProps) {
   const remove = () =>
     run(() => (f.before ? p.api.onEdit({ kind: "remove", before: f.before }) : Promise.resolve(undefined)));
   const { pick, removePhoto } = usePick(f, photo);
+  const qr = useReadQr(f, p.api);
   return {
     ...f,
     busy,
@@ -160,7 +192,9 @@ export function useCardForm(p: FormProps) {
     gone,
     nameHint,
     problem: numberProblem(f.card.type, f.card.number),
-    blocked: busy || gone || !!nameHint,
+    blocked: busy || gone || !!nameHint || qr.reading,
+    reading: qr.reading,
+    readQr: qr.read,
     save,
     remove,
     pick,

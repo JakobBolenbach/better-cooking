@@ -18,6 +18,10 @@ const EXAMPLE = `# Kundenkarten
 - Nummer: PAKET 2026-0042
 - Typ: Code 128
 
+## Beispiel QR
+- Nummer: LP-0000-1111-2222
+- Typ: QR
+
 ## Ausgedachte App
 - Typ: App
 

@@ -4695,6 +4695,13 @@ settings:
   height: auto;
   background: #fff;
 }
+.rz-kk-voll-qr {
+  display: block;
+  width: min(100%, 560px, 70vh);
+  height: auto;
+  aspect-ratio: 1;
+  background: #fff;
+}
 .rz-root .rz-kk-voll-nummer {
   margin: 0;
   font-family: var(--font-monospace, monospace);
