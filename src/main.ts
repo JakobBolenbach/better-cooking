@@ -67,7 +67,9 @@ import { isNewInstall, newInstallMemory } from "./installState";
 import { LOCAL_KEYS } from "./localKeys";
 import { RELEASES } from "./strings/whatsNew";
 import { localStore, type LocalStore } from "./localStore";
+import { ReceiptHistoryService } from "./receiptHistoryService";
 import { ReceiptsService } from "./receiptsService";
+import { watchReceipts } from "./receiptWatch";
 
 export default class BetterCookingPlugin extends Plugin {
   /** Shopping list and meal plan notes. */
@@ -149,6 +151,8 @@ export default class BetterCookingPlugin extends Plugin {
     settings: () => this.settings,
     lists: this.lists,
   });
+  /** The history of the receipts, read only (ADR 0014, src/receiptHistoryService.ts). */
+  receiptHistory = new ReceiptHistoryService(this.receipts);
   /** The command that moves the notes into `Better Cooking/` (ADR 0015, src/moveNotesService.ts). */
   mover = createMover(this);
   /** "Fetch again" on the recipe page (issue #63). */
@@ -217,6 +221,7 @@ export default class BetterCookingPlugin extends Plugin {
     // A resolved path of a plugin note is worked out again when a note comes, goes or is renamed.
     this.registerEvent(this.app.metadataCache.on("changed", (f) => this.lists.metadataChanged(f.path)));
     this.lists.watchVault();
+    watchReceipts(this, this.receipts.index, (path) => this.receipts.inPlaces(path));
     this.app.workspace.onLayoutReady(async () => {
       covers(pruneCovers(this.settings.coverUrls, (p) => !!this.app.vault.getAbstractFileByPath(p)));
       void this.lists.cleanRecords().then(() => offerMove(this));
