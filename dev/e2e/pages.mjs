@@ -31,7 +31,8 @@ async function scrollToEdeka({ page, shot, view }) {
   await page.locator(`${view} #rz-edeka`).scrollIntoViewIfNeeded({ timeout: 5000 });
   await page.waitForTimeout(300);
   await shot("stores-edeka");
-  await page.locator(`${view} #rz-rewe`).scrollIntoViewIfNeeded({ timeout: 5000 });
+  // The block goes to the top of the view, not just into it: on a phone the navigation bar would otherwise cover the note under the block.
+  await page.locator(`${view} #rz-rewe`).evaluate((el) => el.scrollIntoView({ block: "start" }));
   await page.waitForTimeout(300);
   await shot("stores-rewe");
 }
