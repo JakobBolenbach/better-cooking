@@ -90,7 +90,8 @@ describe("the number of a plan that cannot buy everything", () => {
     expect(g.root.textContent).not.toContain("Comparison total");
     // the big number holds the milk: the line under it says so, it never says "without" for an item that is in the number
     const gesamt = g.root.querySelector(".rz-sp-gesamt")?.textContent ?? "";
-    expect(gesamt).toContain("including 1 item this plan does not buy");
+    // with its amount, so the parts of the box add up to the big line (items 1,20 plus 1,00 is 2,20)
+    expect(gesamt).toContain("including 1 item this plan does not buy, €1.00");
     expect(gesamt).not.toContain("without 1 item");
   });
   it("names an item without any price apart from the ones in the number (beside the buttons)", async () => {
@@ -98,7 +99,7 @@ describe("the number of a plan that cannot buy everything", () => {
     mount(`# Stores\n\n## Penny\n\n## Rewe\n\n${TWO}\n`, undefined, { shopMaxStores: 2 }, `${LIST}- [ ] Salz\n`);
     await click(buttons()[0]);
     const gesamt = g.root.querySelector(".rz-sp-gesamt")?.textContent ?? "";
-    expect(gesamt).toContain("including 1 item this plan does not buy");
+    expect(gesamt).toContain("including 1 item this plan does not buy, €");
     expect(gesamt).toContain("without 1 item that has no price");
   });
   it("leaves the real price of another store out of the total in the mode Only these stores, where the plan has no counterpart (one total on the page)", async () => {

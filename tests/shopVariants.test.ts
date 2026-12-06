@@ -290,6 +290,27 @@ describe("an estimate never makes a store or a variant look cheaper than a real 
     expect([estimatedIn(counts), estimatedIn(buys)]).toEqual([1.5, 1.5]);
     expect(counts.ranking).toBe(buys.ranking);
   });
+  it("does not offer a store only for a substitute: a variant that buys the item by substitute covers no more than one that counts it, so it is no variant (like for like)", () => {
+    const rows = [price("butter", "x", 3), { ...price("milk", "y", 1.5), substitute: true } as PriceRow];
+    const r = planShopping(two, shops, rows, req({ settings }));
+    // the 2-store plan buys both, the 1-store plan counts the milk at the same 1,50: same number, no item more at a real price
+    expect(r.byStoreCount[1]?.ranking).toBe(r.byStoreCount[0]?.ranking);
+    expect(variantList(r.byStoreCount).map((v) => v.stores)).toEqual([1]);
+    // with a cost per km the farther store is dearer, still no variant
+    const far = planShopping(two, shops, rows, req({ settings: { maxStores: 2, perKm: 0.3 } }));
+    expect(variantList(far.byStoreCount).map((v) => v.stores)).toEqual([1]);
+  });
+  it("still offers the store with a real price for an item the 1-store plan can only cover by substitute", () => {
+    const rows = [
+      price("butter", "x", 3),
+      { ...price("milk", "y", 1.5), substitute: true } as PriceRow,
+      price("milk", "z", 1),
+    ];
+    const r = planShopping(two, [...shops, store("z", 4)], rows, req({ settings: { maxStores: 3 } }));
+    const list = variantList(r.byStoreCount);
+    expect(list.at(-1)?.plan.stores.map((s) => s.id)).toContain("z");
+    expect(list.at(-1)?.covers).toBe(1);
+  });
   it("counts the estimate only for an item that no store sells, and leaves an item without any price out of the number", () => {
     const r = planShopping(two, shops, [price("butter", "x", 3)], req({ settings, estimate }));
     expect(r.byStoreCount[0]?.total).toBe(3);

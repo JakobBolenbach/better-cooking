@@ -75,32 +75,25 @@ const mount = (catalogs: Record<string, string>) => {
 };
 const q = (s: string) => g.root.querySelector<HTMLElement>(s);
 const buttons = () => [...g.root.querySelectorAll<HTMLButtonElement>(".rz-sp-variante")];
-const one = async () => {
-  await act(() => {
-    buttons()[0].click();
-  });
-};
 
 beforeEach(() => setLanguage("en"));
 
 describe("a substitute in a store the variant does not use", () => {
   it("names the substitute with its store and price in 'Not in this plan', counts it as an estimate, and does not list the item as unpriced", async () => {
     mount({ globus: note("globus", "Globus", 1.5) });
-    expect(buttons()).toHaveLength(2);
-    await one();
+    // a store that only has a substitute is no variant: it covers no item at a real price more than the plan without it
+    expect(buttons()).toHaveLength(0);
     const missing = q(".rz-sp-fehlt")?.textContent ?? "";
     expect(missing).toContain("Magerquark: substitute at Globus ≈ €1.50, estimated");
     expect(missing).not.toContain("no price yet");
     // the number of the button is the one in the big line, the 1,50 is the estimate named once, there is no hint about missing prices
     expect(q(".rz-sp-gesamt-summe")?.textContent).toBe("Total €4.50");
-    expect(buttons()[0].textContent).toContain("of which estimated €1.50");
-    expect(q(".rz-sp-gesamt")?.textContent).toContain("including 1 item this plan does not buy");
+    expect(q("[data-stand-in]")?.textContent).toContain("of which estimated €1.50");
     expect(q(".rz-sp-gesamt")?.textContent).not.toContain("without 1 item");
     expect(q("[data-reference]")).toBeNull();
   });
   it("shows the counted estimate, not a second one from the reference chain: the substitute of 1,50 in Globus, a reference price of 2,00", async () => {
     mount({ globus: note("globus", "Globus", 1.5), "aldi-nord": note("aldi-nord", "Aldi Nord", 2) });
-    await one();
     expect(q(".rz-sp-fehlt")?.textContent).toContain("substitute at Globus ≈ €1.50, estimated");
     expect(q("[data-reference]")).toBeNull();
     expect(q(".rz-sp-gesamt-summe")?.textContent).toBe("Total €4.50");
@@ -109,14 +102,10 @@ describe("a substitute in a store the variant does not use", () => {
 });
 
 describe("a substitute that the plan itself buys", () => {
-  it("names the same estimate on both variant buttons, bought in the 2-store plan and counted in the 1-store plan", async () => {
+  it("offers no second variant for the store that only has the substitute, so no 'covers 1 more' and no preselected variant with the same total", () => {
     mount({ globus: note("globus", "Globus", 1.5) });
-    const texts = buttons().map((b) => b.textContent ?? "");
-    expect(texts).toHaveLength(2);
-    expect(texts[0]).toContain("of which estimated €1.50");
-    expect(texts[1]).toContain("of which estimated €1.50");
-    expect(buttons()[1].getAttribute("aria-pressed")).toBe("true");
-    // the big number is the number of the pressed button
+    expect(buttons()).toHaveLength(0);
+    expect(g.root.textContent).not.toContain("covers 1 more");
     expect(q(".rz-sp-gesamt-summe")?.textContent).toBe("Total €4.50");
   });
   it("names the estimate under the total in the mode Only these stores, where no button names it", async () => {

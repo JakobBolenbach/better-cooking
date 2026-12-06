@@ -238,7 +238,7 @@ const storesNote = previewStores(
 );
 // ?route=1 (with ?einkaufsplan=1): a place, stops with positions and hand prices, so the plan shows its route; with ?preise=1 the reference prices too.
 if (q.get("route") === "1") storesNote.set(routeStores(noteLang, todayIso()));
-// ?varianten=3|2|ohneweg|luecke|ersatz (with ?einkaufsplan=1): the plan variants with 1, 2 and 3 stores, only 1 and 2, without a place (no km), and with some prices left out ("davon geschätzt"), see dev/previewVariants.ts.
+// ?varianten=3|2|ohneweg|luecke|ersatz (with ?einkaufsplan=1): the plan variants with 1, 2 and 3 stores, only 1 and 2, without a place (no km), and with some prices left out ("davon nicht in diesem Plan"; ersatz: an item priced only by a substitute, "davon geschätzt"), see dev/previewVariants.ts.
 const variantsDemo = variantsPreview(noteLang, todayIso(), q.get("varianten"));
 if (variantsDemo) {
   shopping = variantsDemo.shopping;

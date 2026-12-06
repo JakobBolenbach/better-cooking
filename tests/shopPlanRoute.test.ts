@@ -123,7 +123,7 @@ describe("reference prices in the view", () => {
   it("prices the items that no chain of the plan prices, from the regular prices of Aldi Nord", () => {
     expect(v.reference?.items).toHaveLength(1);
     expect(v.reference?.items[0]).toMatchObject({ chain: "Aldi Nord", line: { price: 0.89 } });
-    expect(v.reference?.sum).toBe(0.89);
+    expect(v.reference?.items.map((r) => r.line.price).reduce((t, p) => t + p, 0)).toBeCloseTo(0.89, 2);
   });
   it("keeps the plan's total free of them", () => {
     expect(v.priceSum).toBe(1);

@@ -208,7 +208,7 @@ describe("a plan of reference prices alone", () => {
     expect(planEmpty(i)).toBeNull();
     const v = planView(runPlan(i, { today: TODAY, mode: "atMost" }), i, { today: TODAY });
     expect(v?.reference?.items).toHaveLength(1);
-    expect(v?.reference?.sum).toBe(1.15);
+    expect(v?.reference?.items.map((r) => r.line.price).reduce((t, p) => t + p, 0)).toBeCloseTo(1.15, 2);
     expect(v?.missing).toEqual([]);
   });
   it("is the empty state without any reference row or without items", () => {

@@ -1,7 +1,7 @@
 // The plan variants of the preview (?einkaufsplan=1&varianten=3, ADR 0016): an invented list of six items, three invented stores that each sell all of them
 // at different prices, so the best plan differs for 1, 2 and 3 stores. varianten=3 and 2 have a place with stops (the extra km show; 2 also sets "Stores per
 // plan" to 2), varianten=ohneweg has no place (no km), so the buttons carry the saving only, varianten=luecke is 3 with some prices left out, so a variant
-// cannot buy every item and its button says "davon geschätzt" (the item counted at its price in another store), varianten=ersatz is 3 with the onions priced
+// cannot buy every item and its button says "davon nicht in diesem Plan" (the item counted at its real price in another store), varianten=ersatz is 3 with the onions priced
 // only by a substitute product of a fourth store (Globus, the item names are German): a variant without it counts the onions at that estimate and the page
 // names it under "Nicht in diesem Plan".
 import type { NoteLang } from "../src/noteFormat";

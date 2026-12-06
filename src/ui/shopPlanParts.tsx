@@ -206,10 +206,10 @@ export function StoreSections({ stores, onChoice }: { stores: StoreView[]; onCho
 
 /** Without variant buttons (Only these stores, one variant) the estimate in the total is named under it; beside buttons the pressed button names its parts. */
 function estimateLine(view: PlanView) {
-  if (view.variants.length > 0 || view.standInEstimated <= 0) return null;
+  if (view.variants.length > 0 || view.estimated <= 0) return null;
   return (
     <p class="rz-leise" data-stand-in>
-      {tr("shopVariantEstimated", { sum: money(view.standInEstimated) })}
+      {tr("shopVariantEstimated", { sum: money(view.estimated) })}
     </p>
   );
 }
@@ -237,7 +237,9 @@ export function Total({ view }: { view: PlanView }) {
       {estimateLine(view)}
       {buttons && inN > 0 && (
         <p class="rz-leise">
-          {inN === 1 ? tr("shopPlanTotalIncludesOne") : tr("shopPlanTotalIncludesMany", { n: inN })}
+          {inN === 1
+            ? tr("shopPlanTotalIncludesOne", { sum: money(view.countedSum) })
+            : tr("shopPlanTotalIncludesMany", { n: inN, sum: money(view.countedSum) })}
         </p>
       )}
       {n > 0 && <p class="rz-leise">{leftOutText(n, buttons)}</p>}

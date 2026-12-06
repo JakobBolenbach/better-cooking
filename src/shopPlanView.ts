@@ -9,7 +9,7 @@ import type { PlanLine, PlanPart, PlanStore, ShopResult } from "./shopPlan";
 import { cents } from "./money";
 import { estimatedIn, standIns, variantChoices, type VariantView } from "./shopVariants";
 import { priceUsable, resolveSettings, type ShopSettings } from "./shopPrices";
-import { referencePrices, referenceSum, type ReferenceView } from "./shopPlanReference";
+import { referencePrices, type ReferenceView } from "./shopPlanReference";
 export { lacking, nothingPriced, onlyReference, planEmpty, type PlanEmpty } from "./shopPlanEmpty";
 import { routeView, type Leg, type RouteView } from "./shopPlanRoute";
 import {
@@ -115,8 +115,10 @@ export interface PlanView {
   total: number;
   /** The number the page shows as the total: with variant buttons the number of the pressed button (the one that orders the variants and "spart" is made of), else `total` plus the estimate. */
   shown: number;
-  /** The part of `shown` that is an estimate (a substitute or a reference price for an item the plan does not buy, "davon geschätzt"), never a real price. The buttons name it per variant; the page names it under the total only without buttons. */
-  standInEstimated: number;
+  /** The part of `shown` that is an estimate ("davon geschätzt"): a reference price, or a substitute product's price whether the plan buys the item or only counts it; never a real price. The buttons name it per variant; the page names it under the total only without buttons. */
+  estimated: number;
+  /** What `shown` holds for the items the plan does not buy (ranking minus total): the amount of "darin n Artikel, die dieser Plan nicht kauft", so the parts of the total add up. */
+  countedSum: number;
   /** How many items the plan does not buy that `shown` still counts (a real price of another store only beside variant buttons, an estimate always): "darin n Artikel, die dieser Plan nicht kauft". */
   missingCounted: number;
   /** How many items the plan does not buy that `shown` leaves out, listed or not (a real price of another store without buttons, or no price at all). */
@@ -288,7 +290,6 @@ export function planView(result: ShopResult, input: PlanInput, req: ViewRequest)
   const standIn = standIns(plan);
   // Beside variant buttons the shown number is the ranking, which counts every item that has a price somewhere; without them a real price elsewhere stays out.
   const counted = refLines.length + missing.filter((m) => (variants.length > 0 && m.elsewhere) || m.substitute).length;
-  // Beside variant buttons the total is the number of the buttons; without them there is nothing to compare, and a real price of a store the plan does not use stays out.
   const sources = sourcesView(input, missing, req.today, req.reference);
   return {
     stores: plan.stores.map((st) => ({
@@ -308,15 +309,16 @@ export function planView(result: ShopResult, input: PlanInput, req: ViewRequest)
     reference: refLines.length
       ? {
           items: refLines.map((r) => ({ chain: r.chain, line: lineView(r.line, r.chain, input) })),
-          sum: referenceSum(refLines.map((r) => r.line)),
         }
       : null,
     missing,
     ...(sources ? { sources } : {}),
     priceSum: plan.priceSum,
     total: plan.total,
+    // Beside variant buttons the number of the pressed button; without them there is nothing to compare, and a real price of a store the plan does not use stays out.
     shown: variants.length > 0 ? plan.ranking : cents(plan.total + standIn.estimated),
-    standInEstimated: estimatedIn(plan),
+    estimated: estimatedIn(plan),
+    countedSum: cents(plan.ranking - plan.total),
     missingCounted: counted,
     missingLeftOut: missing.length + refLines.length - counted,
     travelCost: plan.travelCost,

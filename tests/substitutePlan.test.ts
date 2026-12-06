@@ -205,7 +205,7 @@ describe("a substitute is never the best price elsewhere", () => {
     const v = view(i, [idOf(i, "lidl")]);
     expect(v?.missing).toEqual([{ name: "Magerquark", index: 0, substitute: { store: "Aldi Nord", price: 0.49 } }]);
     expect(v?.reference).toBeNull();
-    expect([v?.standInEstimated, v?.shown]).toEqual([0.49, 0.49]);
+    expect([v?.estimated, v?.shown]).toEqual([0.49, 0.49]);
   });
   it("shows the estimate that is counted: a substitute in the store Z beats the reference price of another chain, and the reference section does not show a second number", () => {
     // Lidl has the substitute for 0,49, Aldi (a reference chain too) one for 0,79; the plan has Globus only, which sells nothing of it
@@ -218,7 +218,7 @@ describe("a substitute is never the best price elsewhere", () => {
     const v = view(i, [idOf(i, "globus")]);
     expect(v?.missing).toEqual([{ name: "Magerquark", index: 0, substitute: { store: "Lidl", price: 0.49 } }]);
     expect(v?.reference).toBeNull();
-    expect(v?.standInEstimated).toBe(0.49);
+    expect(v?.estimated).toBe(0.49);
     expect(v?.shown).toBe(2.48);
     expect(v?.sources?.unpriced ?? 0).toBe(0);
   });

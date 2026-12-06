@@ -1,11 +1,11 @@
 // The variants of a plan (ADR 0016): the best plan for each number of stores, side by side ("1 Laden: 34,20 €" | "2 Läden: 32,10 €, spart 2,10 €,
 // 3,1 km mehr"). Pure functions, no Obsidian, no network, no clock. The planner (src/shopPlan.ts) makes one plan per store count; this file says which
 // of them are worth showing, what each saves against the variant before it and how many km it adds, and which one is shown first or after the user's tap.
-// A variant is shown only when it exists and is better than every variant with fewer stores (fewer missing items, or a lower ranking): a plan with more
+// A variant is shown only when it exists and is better than every variant with fewer stores (fewer items without a real price, or a lower ranking): a plan with more
 // stores that costs the same or more, with the user's own cost per store and km counted, is no choice.
 // One number (Engineer choice 6): the ranking orders the variants, the button shows it and "spart" is the difference of two of them. It is the plan's total plus
 // a stand-in for every item the plan cannot buy (the same for the item in every plan, a real price before an estimate; `standIns` names the two kinds apart), so no variant looks cheaper by lacking
-// a real price and a variant shown as preselected is never dearer than a smaller one that misses as many items. Tested in tests/shopVariants.test.ts.
+// a real price and a variant shown as preselected is never dearer than a smaller one that misses as many items. An item bought by a substitute product is an estimate, not a covered item: it counts in the ranking like in a plan that leaves it out, but not for the coverage, so a store that only adds a substitute is no variant (ADR 0016, choices 3 and 6). Tested in tests/shopVariants.test.ts.
 
 import { EPS, cents } from "./money";
 import { roadKmShown } from "./geoRoute";
@@ -30,9 +30,20 @@ export interface PlanVariant {
   extraKm?: number;
 }
 
-/** Fewer missing items first, then a lower ranking (total plus the missing items' prices); on a tie the other plan stays. */
+/**
+ * The items a plan does not buy at a real price: the ones it leaves out and the ones it buys by a substitute product (an estimate counts for the
+ * ranking but never as a real price; ADR 0016, choices 3 and 6). A line whose parts include a substitute counts once.
+ */
+export function unbought(p: ShopPlan): number {
+  const bySubstitute = p.stores
+    .flatMap((s) => s.items)
+    .filter((l) => (l.parts ? l.parts.some((x) => x.substitute) : l.substitute));
+  return p.missing.length + bySubstitute.length;
+}
+
+/** Fewer items without a real price first, then a lower ranking (total plus the missing items' prices); on a tie the other plan stays. */
 export const planBetter = (a: ShopPlan, b: ShopPlan | null): boolean =>
-  !b || a.missing.length < b.missing.length || (a.missing.length === b.missing.length && a.ranking < b.ranking - EPS);
+  !b || unbought(a) < unbought(b) || (unbought(a) === unbought(b) && a.ranking < b.ranking - EPS);
 
 /** The two parts of `ranking - total`, in cents: the missing items counted at a real price of another store, and those counted at an estimate. */
 export function standIns(p: ShopPlan): { elsewhere: number; estimated: number } {
@@ -86,10 +97,12 @@ export function variantList(byStoreCount: readonly (ShopPlan | null)[]): PlanVar
     const prev = kept[i - 1].plan;
     const prevNumber = kept[i - 1].total;
     const out = { ...v };
-    if (v.plan.missing.length === prev.missing.length) {
+    const left = unbought(v.plan);
+    const prevLeft = unbought(prev);
+    if (left === prevLeft) {
       const saving = cents(prevNumber - v.total);
       if (saving > EPS) out.saving = saving;
-    } else if (v.plan.missing.length < prev.missing.length) out.covers = prev.missing.length - v.plan.missing.length;
+    } else if (left < prevLeft) out.covers = prevLeft - left;
     const km = routeKm(v.plan);
     const prevKm = routeKm(prev);
     if (km !== undefined && prevKm !== undefined) {
