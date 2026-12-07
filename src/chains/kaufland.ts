@@ -249,6 +249,7 @@ export const kaufland: ChainSource = {
   parser: "kaufland@1",
   hosts: [HOST],
   needsMarket: true,
+  fullRange: true,
   findMarkets: findKauflandMarkets,
   fetchOffers: (market, get) => fetchKauflandOffers(market, get),
 };

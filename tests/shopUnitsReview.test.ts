@@ -165,7 +165,7 @@ ${handRows.join("\n")}
     );
     const hand = i.prices.filter((p) => p.source !== "retailer page");
     expect(hand).toHaveLength(1);
-    const req = { today: "2026-12-02", mode: "atMost" as const, settings: { perStoreCost: 0, perKm: 0 } };
+    const req = { today: "2026-12-02", mode: "atMost" as const, settings: { perStoreCost: 0, perKm: 0, minSaving: 0 } };
     const line = runPlan(i, req).best?.stores[0]?.items[0];
     expect(line).toMatchObject({ price: 1 });
     expect(line?.unchecked).toBeUndefined();

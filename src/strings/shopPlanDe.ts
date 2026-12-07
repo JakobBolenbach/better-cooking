@@ -23,11 +23,16 @@ export const shopPlanDe = {
   shopPlanTotal: "Gesamt {sum}",
   shopPlanTotalItems: "gekaufte Artikel {sum}",
   shopPlanTotalNotBought: "nicht gekauft {sum}",
+  shopPlanTotalUnknown: "Preis unbekannt {sum}",
   shopPlanTotalStores: "weitere Läden {sum}",
   shopPlanTotalTravel: "Fahrt {sum}",
   shopPlanNoDistance:
     "Fahrt nicht gezählt: Für {stores} ist keine Entfernung notiert (Zeile „- Entfernung:“ im Abschnitt des Ladens in der Läden-Notiz).",
   shopPlanMissing: "Nicht in diesem Plan",
+  shopPlanMissingUnknown: "Ohne bekannten Preis in diesem Plan",
+  shopPlanMissingElsewhereUsual:
+    "{item}: woanders am günstigsten {price} bei {store}, gezählt mit dem üblichen Preis {usual}",
+  shopPlanMissingUsual: "{item}: Preis hier unbekannt, gezählt mit dem üblichen Preis {price}",
   shopPlanMissingElsewhere: "{item}: woanders am günstigsten {price} bei {store}",
   shopPlanMissingNone: "{item}: noch kein Preis",
   shopPlanDetour: "{store} nur für {items}: Laden und Weg kosten {costs}.",
@@ -42,6 +47,9 @@ export const shopPlanDe = {
   shopPlanEmptyItems: "Auf deiner Einkaufsliste steht nichts Offenes.",
   setShopMax: "Läden pro Plan",
   briefShopMax: "Wie viele Läden der beste Plan höchstens besucht, 1 bis 4.",
+  setShopMinSaving: "Mindestersparnis je weiterem Laden",
+  briefShopMinSaving:
+    "Ein Plan mit mehr Läden wird nur zuerst gezeigt, wenn er je weiterem Laden mindestens so viel spart, in Euro.",
   setShopStoreCost: "Kosten je weiterem Laden",
   briefShopStoreCost: "Was jeder Laden nach dem ersten an Zeit und Sprit kostet, in Euro.",
   setShopKmCost: "Kosten je km",

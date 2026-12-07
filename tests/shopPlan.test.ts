@@ -13,8 +13,8 @@ const price = (item: string, store: string, p: number, extra: Partial<PriceRow> 
   price: p,
   ...extra,
 });
-// The planner's own defaults are 0 (no hidden cost); these tests are about costs, so they pin the old 2 EUR and 0.30 EUR per km.
-const COSTS = { perStoreCost: 2, perKm: 0.3 };
+// The planner's own defaults are 0 (no hidden cost); these tests are about costs, so they pin the old 2 EUR and 0.30 EUR per km, and no minimum saving per extra store (P1).
+const COSTS = { perStoreCost: 2, perKm: 0.3, minSaving: 0 };
 const atMost = (extra: Partial<PlanRequest> = {}): PlanRequest => ({
   today: TODAY,
   mode: "atMost",
@@ -219,7 +219,9 @@ describe("mode chosen", () => {
   });
   it("lists items the chosen stores do not sell with the cheapest store elsewhere, and adds nothing to the total", () => {
     const r = planShopping([milk, bread], [A, B], [price("milch", "a", 1), price("brot", "b", 1.7)], chosen(["a"]));
-    expect(r.best?.missing).toEqual([{ key: "brot", index: 1, store: "Markt B", price: 1.7 }]);
+    expect(r.best?.missing).toEqual([
+      { key: "brot", index: 1, store: "Markt B", price: 1.7, counted: { price: 1.7, kind: "real", middle: true } },
+    ]);
     expect(r.best?.total).toBe(1.6); // 1 EUR + 0.60 trip to A
   });
   it("lists two missing items that the same other store sells", () => {
@@ -227,8 +229,8 @@ describe("mode chosen", () => {
     const p = [price("milch", "a", 1), price("brot", "b", 1.7), price("kaese", "b", 3)];
     const r = planShopping([milk, bread, cheese], [A, B], p, chosen(["a"]));
     expect(r.best?.missing).toEqual([
-      { key: "brot", index: 1, store: "Markt B", price: 1.7 },
-      { key: "kaese", index: 2, store: "Markt B", price: 3 },
+      { key: "brot", index: 1, store: "Markt B", price: 1.7, counted: { price: 1.7, kind: "real", middle: true } },
+      { key: "kaese", index: 2, store: "Markt B", price: 3, counted: { price: 3, kind: "real", middle: true } },
     ]);
   });
   it("reports unknown chosen ids", () => {
@@ -249,7 +251,12 @@ describe("mode chosen", () => {
   });
   it("gives no detour hint without a cost per store and per km (the defaults are 0)", () => {
     const p = [price("milch", "a", 1.0), price("milch", "b", 1.01), price("brot", "b", 1)];
-    const r = planShopping([milk, bread], [A, B], p, chosen(["a", "b"], { settings: { perStoreCost: 0, perKm: 0 } }));
+    const r = planShopping(
+      [milk, bread],
+      [A, B],
+      p,
+      chosen(["a", "b"], { settings: { perStoreCost: 0, perKm: 0, minSaving: 0 } }),
+    );
     expect(r.hints).toEqual([]);
   });
   it("gives no hint for a store that saves more than it costs, and none for a store with three items", () => {
@@ -294,7 +301,9 @@ describe("mode at most", () => {
     const r = planShopping([milk, bread], shops, p, atMost({ settings: { maxStores: 1 } }));
     // with one store each plan misses an item (A first on the tie); A + B misses nothing
     expect(ids(r)).toEqual(["a"]);
-    expect(r.best?.missing).toEqual([{ key: "brot", index: 1, store: "Markt B", price: 1.5 }]);
+    expect(r.best?.missing).toEqual([
+      { key: "brot", index: 1, store: "Markt B", price: 1.5, counted: { price: 1.5, kind: "real", middle: true } },
+    ]);
   });
   it("respects the maximum number of stores", () => {
     const p = [price("milch", "a", 1), price("brot", "b", 1), price("kaese", "c", 1), price("kaese", "a", 9)];

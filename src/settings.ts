@@ -44,6 +44,7 @@ export interface Settings {
   shopMaxStores: number;
   shopStoreCost: number;
   shopKmCost: number;
+  shopMinSaving: number;
   shopAppPrices: boolean;
   /** Fetch Aldi Nord regular prices as reference prices for items no chain of the plan prices, also without an Aldi Nord store (ADR 0012 D9). */
   shopReference: boolean;
@@ -111,6 +112,7 @@ export const DEFAULTS: Settings = {
   shopMaxStores: DEFAULT_SHOP_SETTINGS.maxStores,
   shopStoreCost: DEFAULT_SHOP_SETTINGS.perStoreCost,
   shopKmCost: DEFAULT_SHOP_SETTINGS.perKm,
+  shopMinSaving: DEFAULT_SHOP_SETTINGS.minSaving,
   shopAppPrices: DEFAULT_SHOP_SETTINGS.includeAppOnly,
   shopReference: true,
   shopOldDays: DEFAULT_SHOP_SETTINGS.oldAfterDays,

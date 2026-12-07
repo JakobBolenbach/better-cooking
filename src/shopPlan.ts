@@ -6,8 +6,9 @@
 // (src/shopTour.ts), straight km times 1.3, times the cost per km; a store without a position is "not on the route" (named, per-store cost only). Without
 // the place the old rule holds: travel counts only when EVERY candidate store has a one-way distance (km, doubled, times the cost per km), else it
 // is ignored for all and the result names the stores without distance.
-// The winner of a store count is picked by the number of missing items first (fewer always wins), then by `choice` (the ranking without the offers that have no comparison price), then fewer stores. The ranking is total plus a stand-in for every missing item (the same for the item in every
-// plan: its cheapest real price in any store, else its cheapest substitute price, else its reference price, D9, else nothing; ADR 0016, choice 6); on a tie the earlier set stays.
+// The winner of a store count is picked by the number of missing items first (fewer always wins; a plan with a store of a full-range chain misses none, P4 of 07.12.2026), then by `choice`, then fewer stores; on a tie the earlier set stays.
+// `choice` is the ranking without the offers that have no comparison price (ADR 0016, choice 4). The ranking is total plus a stand-in for every missing item: its normal value, the same in every plan
+// (owner decision P4 of 07.12.2026: the middle of the regular prices of the stores, the median, offers left out; else its cheapest real price; else its cheapest substitute price; else its reference price, D9; else nothing).
 // An offer without a comparison price (no regular price anywhere, no estimate) takes no part in choosing the stores: it is not in the coverage and not in the number, and is added after the stores are chosen (ADR 0016, choice 4, A9).
 // Missing items are listed, with the cheapest store and price elsewhere; they add nothing to the plan's own `total` (the page's shown total adds their stand-ins). With at least two stores visited, a store used for one or two items that cost
 // less than its per-store and trip cost comes with a "detour" hint, the plan is not changed. A store that sells
@@ -34,7 +35,7 @@ import { buildPlan, marginalTravel, needConverted, validKm } from "./shopPlanBui
 import type { Built, Context } from "./shopPlanBuild";
 import { isLatLng } from "./geo";
 import type { Tour } from "./shopTour";
-import type { PlanRequest, ShopHint, ShopItem, ShopResult, ShopStore } from "./shopPlanTypes";
+import type { NormalValue, PlanRequest, ShopHint, ShopItem, ShopResult, ShopStore } from "./shopPlanTypes";
 
 export type * from "./shopPlanTypes";
 export { DEFAULT_SHOP_SETTINGS, MAX_CANDIDATES, MAX_STORES };
@@ -157,6 +158,48 @@ function offersWithoutComparison(
   return items.some((_, ii) => !flags[ii] && perItem[ii].size > 0) ? flags : flags.map(() => false);
 }
 
+/**
+ * Per item, the middle of the regular prices the stores have for the need (owner decision P4 of 07.12.2026: the median of each given store's cheapest regular price; of
+ * two in the middle their mean): a "statt" price counts, an offer, a substitute product, a fallback row and an ai-no row do not. "converted" when a price in the middle
+ * rests on a conversion. Undefined: no store has a regular price.
+ */
+function middleRegular(
+  items: ShopItem[],
+  prices: PriceRow[],
+  stores: readonly ShopStore[],
+  s: ShopSettings,
+  today: string,
+): (NormalValue | undefined)[] {
+  // Only the stores given (like the cheapest price elsewhere): a switched-off chain's rows or a store not in the list do not set the usual price.
+  const ids = new Set(stores.map((st) => st.id));
+  const regular = prices.filter((r) => ids.has(r.store) && !isOffer(r) && !r.substitute && !r.fallback && !r.aiNo);
+  return items.map((it) => {
+    const usable = [...usablePrices(it, regular, s, today).values()];
+    // One pack of unknown size (a pot "je Stück") is no usual price while a store has a checked one.
+    const checked = usable.filter((p) => !p.unchecked);
+    const found = (checked.length ? checked : usable).sort((a, b) => a.price - b.price);
+    if (!found.length) return undefined;
+    const hi = Math.floor(found.length / 2);
+    const mid = found.length % 2 ? [found[hi]] : [found[hi - 1], found[hi]];
+    const price = cents(mid.reduce((t, p) => t + p.price, 0) / mid.length);
+    return { price, kind: mid.some((p) => needConverted(p, it)) ? "converted" : "real", middle: true };
+  });
+}
+
+/** Per item, its normal value (P4 of 07.12.2026): the middle regular price, else (as before, ADR 0016, choice 6) the cheapest real price (an offer), else the cheapest substitute, else the reference price (D9). */
+const normalValues = (
+  regular: (NormalValue | undefined)[],
+  ctx: Pick<Context, "substitute" | "elsewhere">,
+  req: PlanRequest,
+): (NormalValue | undefined)[] =>
+  regular.map((r, ii): NormalValue | undefined => {
+    if (r) return r;
+    const real = ctx.elsewhere[ii];
+    if (real) return { price: real.price, kind: real.converted ? "converted" : "real" };
+    const price = ctx.substitute[ii]?.price ?? req.estimate?.(ii);
+    return price === undefined ? undefined : { price, kind: "estimate" };
+  });
+
 /** Per store, the items it prices that take part in choosing the stores (`counts`, their `sums`), and whether it has any price in the note at all (`hasPrice`). */
 function storeCounts(all: ShopStore[], perItem: Map<string, NeedPrice>[], noCompare: boolean[]) {
   const taking = perItem.filter((_, ii) => !noCompare[ii]);
@@ -181,6 +224,7 @@ export function planShopping(
   const perItem = items.map((it) => usablePrices(it, prices, s, req.today, scope));
   // Decided before the candidates: an offer without a comparison price takes no part in picking them either (ADR 0016, choice 4).
   const noCompare = offersWithoutComparison(items, perItem, prices, s, req);
+  const regular = middleRegular(items, prices, all, s, req.today);
   const { counts, sums, hasPrice } = storeCounts(all, perItem, noCompare);
   const warnings: ShopResult["warnings"] = isoDay(req.today) === null ? [{ kind: "invalidToday" }] : [];
   let picked: number[],
@@ -212,6 +256,7 @@ export function planShopping(
     hints: [],
   };
   if (items.length === 0) return base;
+  const around = { elsewhere: cheapestElsewhere(all, perItem, items), substitute: cheapestSubstitute(all, perItem) };
   const ctx: Context = {
     items,
     stores,
@@ -220,8 +265,8 @@ export function planShopping(
     s,
     ...(tour ? { tour } : {}),
     offers: perItem.map((m) => stores.map((st) => m.get(st.id))),
-    elsewhere: cheapestElsewhere(all, perItem, items),
-    substitute: cheapestSubstitute(all, perItem),
+    ...around,
+    normal: normalValues(regular, around, req),
     ...(req.estimate ? { estimate: req.estimate } : {}),
   };
   if (req.mode === "chosen" || stores.length === 0) {
@@ -244,8 +289,8 @@ function finish(r: ShopResult, stores: ShopStore[]): ShopResult {
 }
 
 /**
- * Mode "atMost": the winner per store count (most items covered (a substitute product covers an item), then the lowest number) up to N (ADR 0016: the search stops at N, the variants replace the line "one more store would
- * save"), and the plan to show: the variant of the requested store count when it is offered (src/shopVariants.ts), else the cheapest variant (lowest number, a tie to fewer stores).
+ * Mode "atMost": the winner per store count (most items covered (a substitute product covers an item), then the lowest choice number) up to N (ADR 0016: the search stops at N, the variants replace the line "one more store would
+ * save"), and the plan to show: the variant of the requested store count when it is offered (src/shopVariants.ts), else the first selection (`pickVariant`: the cheapest, but a further store only for at least `minSaving` per extra store; a tie to fewer stores).
  */
 function searchSets(ctx: Context, storeCount?: number): Pick<ShopResult, "byStoreCount"> & { best: Built | null } {
   const n = Math.min(ctx.s.maxStores, ctx.stores.length);
@@ -256,6 +301,6 @@ function searchSets(ctx: Context, storeCount?: number): Pick<ShopResult, "byStor
       if (built && better(built, byCount[k - 1])) byCount[k - 1] = built;
     }
   const byStoreCount = byCount.map((b) => b?.plan ?? null);
-  const picked = pickVariant(variantList(byStoreCount), storeCount);
+  const picked = pickVariant(variantList(byStoreCount), storeCount, ctx.s.minSaving);
   return { best: picked ? byCount[picked.stores - 1] : null, byStoreCount };
 }

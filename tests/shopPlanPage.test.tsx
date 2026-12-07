@@ -34,7 +34,7 @@ const STORES = `# Stores
 
 const mount = (shopping: string, stores: string, over: Partial<typeof DEFAULTS> = {}) => {
   const onStores = vi.fn();
-  const settings = { ...DEFAULTS, shopStoreCost: 0, shopKmCost: 0, ...over };
+  const settings = { ...DEFAULTS, shopMinSaving: 0, shopStoreCost: 0, shopKmCost: 0, ...over };
   const Page = () =>
     h(ShopPlanPage, { shopping, stores, settings, ui: useShopPlanUi(), onStores, onBack: () => undefined });
   void act(() => render(h(Page, {}), g.root));
@@ -282,7 +282,7 @@ describe("page Shopping plan, fetched prices", () => {
         stores,
         catalogs,
         onEdit,
-        settings: { ...DEFAULTS, shopStoreCost: 0, shopKmCost: 0 },
+        settings: { ...DEFAULTS, shopMinSaving: 0, shopStoreCost: 0, shopKmCost: 0 },
         ui: useShopPlanUi(),
         onStores: () => undefined,
         onBack: () => undefined,
@@ -375,7 +375,7 @@ describe("page Shopping plan: notes about the route", () => {
     "| Store | Item | Brand | Price | Amount | From | Until | Seen | Source |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n";
   const FRONT = "---\nplace: 50667 Musterstadt\nplace-coordinates: [50.94, 6.96]\nradius: 15\n---\n";
   const mountWith = (stores: string, catalogs?: Record<string, string>) => {
-    const settings = { ...DEFAULTS, shopStoreCost: 0, shopKmCost: 0 };
+    const settings = { ...DEFAULTS, shopMinSaving: 0, shopStoreCost: 0, shopKmCost: 0 };
     const Page = () =>
       h(ShopPlanPage, {
         shopping: "# List\n\n- [ ] 1 l Milch\n",

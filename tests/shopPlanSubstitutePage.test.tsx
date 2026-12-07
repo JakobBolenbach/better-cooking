@@ -30,8 +30,12 @@ const STORES = `# Stores
 | Store | Item | Brand | Price | Amount | From | Until | Seen | Source |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Penny | Butter | | 3 | 250 g | | | 2026-12-01 | manual |
+| Penny | Salz | | 5 | | | | 2026-12-01 | manual |
+| Globus | Salz | | 0.1 | | | | 2026-12-01 | manual |
 `;
 const LIST = "# List\n\n- [ ] 250 g Butter\n- [ ] 500 g Magerquark\n";
+// With salt on the list Globus is worth the visit (0,10 against 5,00), so the plan buys the Magerquark there by the substitute.
+const WITH_SALT = `${LIST}- [ ] Salz\n`;
 const reg = (product: string, p: number): PriceCatalog["regular"][number] => ({
   product,
   brand: "",
@@ -59,11 +63,11 @@ const note = (chain: string, name: string, price: number) =>
     name,
     "en",
   );
-const mount = (catalogs: Record<string, string>) => {
-  const settings = { ...DEFAULTS, shopMaxStores: 2, shopStoreCost: 0, shopKmCost: 0 };
+const mount = (catalogs: Record<string, string>, shopping = LIST) => {
+  const settings = { ...DEFAULTS, shopMaxStores: 2, shopMinSaving: 0, shopStoreCost: 0, shopKmCost: 0 };
   const Page = () =>
     h(ShopPlanPage, {
-      shopping: LIST,
+      shopping,
       stores: STORES,
       catalogs,
       settings,
@@ -79,13 +83,12 @@ const buttons = () => [...g.root.querySelectorAll<HTMLButtonElement>(".rz-sp-var
 beforeEach(() => setLanguage("en"));
 
 describe("a substitute in a store the selected variant does not use", () => {
-  it("names the substitute with its store and price in 'Not in this plan', counts it as an estimate, and does not list the item as unpriced", async () => {
+  it("names the substitute with its store and price, counts it as an estimate, and does not list the item as unpriced", async () => {
     mount({ globus: note("globus", "Globus", 1.5) });
-    // the store with the substitute covers the item (ADR 0012 addendum 03.12.2026, point 3): it is a variant, at the same number, and the 1-store plan is selected first
-    expect(buttons().map((b) => b.textContent)).toEqual([
-      "1 store: €4.50of which estimated €1.50",
-      "2 stores: €4.50of which estimated €1.50, covers 1 more item",
-    ]);
+    // Penny is a full-range chain: it sells the Magerquark at a price not known, counted at the substitute's estimate; Globus would add nothing at the same number,
+    // so there is no second variant (P4 of 07.12.2026)
+    expect(buttons()).toHaveLength(0);
+    expect(q(".rz-sp-fehlt h2")?.textContent).toBe("No known price in this plan");
     const missing = q(".rz-sp-fehlt")?.textContent ?? "";
     expect(missing).toContain("Magerquark: substitute at Globus ≈ €1.50, estimated");
     expect(missing).not.toContain("no price yet");
@@ -105,40 +108,35 @@ describe("a substitute in a store the selected variant does not use", () => {
 
 describe("a substitute is no known price (ADR 0016, A2)", () => {
   it("does not count a store that has only a substitute for an item in 'Prices known for n of m items'", async () => {
-    mount({ globus: note("globus", "Globus", 1.5) });
-    await act(() => {
-      buttons()[1].click();
-    });
-    // Globus is in the plan and buys the Magerquark by substitute: that is covered, but the price is a guess, so no price is known for it
-    expect(g.root.textContent).toContain("Buy at GlobusPrices known for 0 of 2 items");
-    expect(g.root.textContent?.match(/Prices known for/g)).toHaveLength(2);
+    mount({ globus: note("globus", "Globus", 1.5) }, WITH_SALT);
+    // Globus is the plan and buys the Magerquark by substitute: that is covered, but the price is a guess, so only the salt has a known price
+    expect(g.root.textContent).toContain("Buy at GlobusPrices known for 1 of 3 items");
+    expect(g.root.textContent?.match(/Prices known for/g)).toHaveLength(1);
   });
 });
 
 describe("the parts of the total add up, with an estimate bought or only counted", () => {
   const parts = () => q(".rz-sp-gesamt .rz-leise")?.textContent ?? "";
-  it("1 store: the substitute is counted, not bought, so it is its own term; 2 stores: it is bought and inside the bought items; the estimate is named in both", async () => {
+  it("Penny: the substitute is counted, not bought, so it is its own term; Globus: it is bought and inside the bought items; the estimate is named in both", async () => {
     mount({ globus: note("globus", "Globus", 1.5) });
     expect(q(".rz-sp-gesamt-summe")?.textContent).toBe("Total €4.50");
-    // 3,00 bought + 1,50 not bought = 4,50; "of which estimated 1,50" is a part of the total, not a third term
-    expect(parts()).toBe("bought items €3.00 · not bought €1.50");
+    // 3,00 bought + 1,50 at a price not known = 4,50; "of which estimated 1,50" is a part of the total, not a third term
+    expect(parts()).toBe("bought items €3.00 · price unknown €1.50");
     expect(q("[data-stand-in]")?.textContent).toBe("of which estimated €1.50");
-    await act(() => {
-      buttons()[1].click();
-    });
-    // 4,50 bought, nothing left over: the same estimate is inside the bought items and named under the total
-    expect(q(".rz-sp-gesamt-summe")?.textContent).toBe("Total €4.50");
-    expect(parts()).toBe("bought items €4.50");
-    expect(q("[data-stand-in]")?.textContent).toBe("of which estimated €1.50");
+    void act(() => render(null, g.root));
+    mount({ globus: note("globus", "Globus", 1.5) }, WITH_SALT);
+    // Globus buys salt 0,10 and the substitute 1,50; the butter it has no price for counts at Penny's 3,00: estimated are the substitute and the butter
+    expect(q(".rz-sp-gesamt-summe")?.textContent).toBe("Total €4.60");
+    expect(parts()).toBe("bought items €1.60 · price unknown €3.00");
+    expect(q("[data-stand-in]")?.textContent).toBe("of which estimated €4.50");
   });
 });
 
 describe("a substitute that the plan itself buys", () => {
-  it("offers the store that only has the substitute as the 2-store variant ('covers 1 more'); at the same number the 1-store plan stays selected", () => {
+  it("adds no variant for the store that only has the substitute: in a full-range chain the item counts the same in every plan (P4 of 07.12.2026)", () => {
     mount({ globus: note("globus", "Globus", 1.5) });
-    expect(buttons()).toHaveLength(2);
-    expect(buttons().map((b) => b.classList.contains("an"))).toEqual([true, false]);
-    expect(g.root.textContent).toContain("covers 1 more");
+    expect(buttons()).toHaveLength(0);
+    expect(g.root.textContent).not.toContain("covers 1 more");
     expect(q(".rz-sp-gesamt-summe")?.textContent).toBe("Total €4.50");
   });
   it("names the estimate under the total in the mode Only these stores, where no button names it", async () => {

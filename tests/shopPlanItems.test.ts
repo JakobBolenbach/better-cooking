@@ -74,7 +74,11 @@ describe("shopSettingsOf", () => {
 describe("planInput and runPlan", () => {
   it("plans the open items from the two notes", () => {
     const input = planInput(LIST, STORES);
-    const r = runPlan(input, { today: "2026-12-01", mode: "atMost", settings: { perStoreCost: 0, perKm: 0 } });
+    const r = runPlan(input, {
+      today: "2026-12-01",
+      mode: "atMost",
+      settings: { perStoreCost: 0, perKm: 0, minSaving: 0 },
+    });
     const lines = r.best!.stores.flatMap((s) => s.items.map((i) => `${s.name}:${i.name}`));
     expect(lines).toContain("Aldi:Milch");
     expect(lines).toContain("Lidl:Spaghetti");

@@ -60,6 +60,8 @@ export interface ShopSettings {
   perStoreCost: number;
   /** EUR per km; the one-way distance of a store is doubled. */
   perKm: number;
+  /** EUR a variant must save per extra store to be preselected (ADR 0016, owner decision P1 of 07.12.2026); 0: the cheapest variant. Never added to a total. */
+  minSaving: number;
   /** "same": an item with a brand only takes prices of the same brand. */
   brand: "any" | "same";
   includeAppOnly: boolean;
@@ -71,6 +73,7 @@ export const DEFAULT_SHOP_SETTINGS: ShopSettings = {
   maxStores: 3,
   perStoreCost: 0,
   perKm: 0,
+  minSaving: 3,
   brand: "any",
   includeAppOnly: true,
   oldAfterDays: 90,
@@ -93,6 +96,7 @@ export function resolveSettings(s: Partial<ShopSettings> = {}): ShopSettings {
     maxStores: Math.min(MAX_STORES, Math.floor(num(s.maxStores, d.maxStores, 1, OLD_MAX_STORES))),
     perStoreCost: num(s.perStoreCost, d.perStoreCost, 0),
     perKm: num(s.perKm, d.perKm, 0),
+    minSaving: num(s.minSaving, d.minSaving, 0),
     brand: s.brand === "same" ? "same" : "any",
     includeAppOnly: typeof s.includeAppOnly === "boolean" ? s.includeAppOnly : d.includeAppOnly,
     oldAfterDays: num(s.oldAfterDays, d.oldAfterDays, 0),

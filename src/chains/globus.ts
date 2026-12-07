@@ -18,6 +18,7 @@ export function createGlobus(): ChainSource {
     parser: "globus@1",
     hosts: [HOST_WWW, HOST_PRODUKTE],
     needsMarket: true,
+    fullRange: true,
     findMarkets: (query, get) => findGlobusMarkets(query, get),
     async fetchOffers(market, get, today) {
       const out = await fetchGlobusOffers(market, get, today);

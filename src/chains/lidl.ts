@@ -216,6 +216,7 @@ export const lidl: ChainSource = {
   parser: PARSER,
   hosts: HOSTS,
   needsMarket: true,
+  fullRange: true,
   large: { mb: APPROX_MB, weekOf: slugWeek, size: flyerSize },
   findMarkets: findLidlMarkets,
   fetchOffers: (market, get, today, extras) => fetchLidlOffers(market, get, today, extras),

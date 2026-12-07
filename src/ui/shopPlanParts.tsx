@@ -254,7 +254,9 @@ export function Total({ view }: { view: PlanView }) {
   const notBought = cents(view.shown - view.total);
   const parts = [
     tr("shopPlanTotalItems", { sum: money(view.priceSum) }),
-    notBought > EPS ? tr("shopPlanTotalNotBought", { sum: money(notBought) }) : "",
+    notBought > EPS
+      ? tr(view.fullRange ? "shopPlanTotalUnknown" : "shopPlanTotalNotBought", { sum: money(notBought) })
+      : "",
     view.storeCost > 0 ? tr("shopPlanTotalStores", { sum: money(view.storeCost) }) : "",
     view.travelCounted && view.travelCost > 0 ? tr("shopPlanTotalTravel", { sum: money(view.travelCost) }) : "",
   ].filter(Boolean);
@@ -297,7 +299,15 @@ function unitText(item: string, why: Extract<MissingWhy, { kind: "unit" }>): str
   return `${tr("shopPlanMissingUnit", { item, have, need })} ${fix}`.trim();
 }
 
-function missingText(m: MissingView): string {
+function missingText(m: MissingView, fullRange?: boolean): string {
+  if (m.usual !== undefined && fullRange) return tr("shopPlanMissingUsual", { item: m.name, price: money(m.usual) });
+  if (m.usual !== undefined && m.elsewhere && Math.abs(m.usual - m.elsewhere.price) > EPS)
+    return tr("shopPlanMissingElsewhereUsual", {
+      item: m.name,
+      price: money(m.elsewhere.price),
+      store: m.elsewhere.store,
+      usual: money(m.usual),
+    });
   if (m.substitute)
     return tr("shopPlanMissingSubstitute", {
       item: m.name,
@@ -312,15 +322,15 @@ function missingText(m: MissingView): string {
   return tr("shopPlanMissingNone", { item: m.name });
 }
 
-export function Missing({ items }: { items: MissingView[] }) {
+export function Missing({ items, fullRange }: { items: MissingView[]; fullRange?: boolean }) {
   if (items.length === 0) return null;
   return (
     <section class="rz-sp-fehlt">
-      <h2 class="rz-sp-kopf">{tr("shopPlanMissing")}</h2>
+      <h2 class="rz-sp-kopf">{tr(fullRange ? "shopPlanMissingUnknown" : "shopPlanMissing")}</h2>
       <ul class="rz-sp-liste">
         {items.map((m, i) => (
           <li key={i} class="rz-sp-zeile">
-            {missingText(m)}
+            {missingText(m, fullRange)}
           </li>
         ))}
       </ul>

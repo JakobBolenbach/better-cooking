@@ -27,7 +27,7 @@ const LIST = "- [ ] 1 l Milch\n- [ ] 1 kg Mehl\n- [ ] Nudeln\n- [ ] Kaviar\n";
 
 const view = (list: string, stores: string, mode: "atMost" | "chosen" = "atMost", chosen: string[] = []) => {
   const input = planInput(list, stores);
-  const req = { today: "2026-12-01", mode, chosen, settings: { perStoreCost: 0, perKm: 0 } };
+  const req = { today: "2026-12-01", mode, chosen, settings: { perStoreCost: 0, perKm: 0, minSaving: 0 } };
   return planView(runPlan(input, req), input, req);
 };
 
@@ -254,12 +254,13 @@ describe("only these stores, a price of another store that rests on a conversion
     "| Aldi | Olivenöl |  | 3 | 500 ml |  |  | 2026-11-20 | manual |",
   ];
   const list = "- [ ] 1 l Milch\n- [ ] 2 EL Olivenöl\n";
-  it("stays out of the total and of its parts, like a real price of another store, and is not counted twice", () => {
+  it("in a store of a full-range chain counts at the usual price as an estimate, once (P4 of 07.12.2026)", () => {
     const v = plan(list, rows, "chosen", ["lidl"]);
-    expect(v.missing.find((m) => m.name === "Olivenöl")?.elsewhere).toBeTruthy();
-    expect(v.shown).toBe(1);
-    expect(v.estimated).toBe(0);
+    expect(v.missing.find((m) => m.name === "Olivenöl")).toMatchObject({ usual: 3, elsewhere: { store: "Aldi" } });
+    expect(v.fullRange).toBe(true);
+    expect(v.shown).toBe(4);
+    expect(v.estimated).toBe(3);
     expect(v.elsewhere).toBe(0);
-    expect(v.missingLeftOut).toBe(1);
+    expect(v.missingLeftOut).toBe(0);
   });
 });

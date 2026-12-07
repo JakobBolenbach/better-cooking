@@ -119,6 +119,7 @@ function chainStore(
     ...(stop && stop.lat !== undefined && stop.lng !== undefined ? { at: { lat: stop.lat, lng: stop.lng } } : {}),
     ...(named ? { stop: named } : {}),
     ...(mine.some((m) => m.use === "yes") ? { ja: true } : {}),
+    ...(chain.chain?.fullRange ? { fullRange: true as const } : {}),
     ...differingMarket(stop, at.ctx.headers?.[chain.id]?.market, at.names),
   };
 }

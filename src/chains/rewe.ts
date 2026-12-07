@@ -18,6 +18,7 @@ export const rewe: ChainSource = {
   parser: "rewe@1",
   hosts: [HOST],
   needsMarket: true,
+  fullRange: true,
   noRadius: true,
   noOffers: true,
   perItem: true,

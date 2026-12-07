@@ -245,7 +245,7 @@ export function ShopPlanPage(p: {
               {view.reference && <ReferenceSection reference={view.reference} />}
               <Total view={view} />
               {sources.note}
-              <Missing items={view.missing} />
+              <Missing items={view.missing} fullRange={view.fullRange} />
               <Notes view={view} mode={mode} sourced={!!sources.note} />
             </>
           )}

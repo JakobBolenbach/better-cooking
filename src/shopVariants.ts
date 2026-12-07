@@ -32,12 +32,14 @@ export interface PlanVariant {
 }
 
 /**
- * The items a plan cannot buy: the ones it leaves out. An item bought by a substitute product counts as covered (ADR 0012 addendum 03.12.2026, point 3,
+ * The items a plan cannot buy: the ones it leaves out. A plan with a store of a full-range chain leaves none out (owner decision P4 of 07.12.2026, ADR 0016):
+ * such a store sells the usual items even where their price is not known, so they count at their stand-ins in the number and the plan is judged by the number
+ * alone; a chain that publishes more prices (REWE) does not win by that. Only a plan of drinks markets (Fristo) and hand stores counts its missing items. An item bought by a substitute product counts as covered (ADR 0012 addendum 03.12.2026, point 3,
  * confirmed by the owner 05.12.2026: the store counts as having the item for coverage, ranking and tie-break), like an item bought by another estimate.
  * An offer without a comparison price (ADR 0016, choice 4) is never counted: it took no part in choosing the stores, so it neither lifts a variant nor weighs against it.
  * The order holds for one, two and three stores alike, because the winner of every store count is picked with it (src/shopPlan.ts).
  */
-export const unbought = (p: ShopPlan): number => p.missing.filter((m) => !m.noComparison).length;
+export const unbought = (p: ShopPlan): number => (p.fullRange ? 0 : p.missing.filter((m) => !m.noComparison).length);
 
 /** Which of two plans of the same store count wins: fewer items left out first (a substitute covers an item), then a lower choice number (the ranking without the offers that have no comparison price, ADR 0016, choice 4); on a tie the other plan stays. */
 export const planBetter = (a: ShopPlan, b: ShopPlan | null): boolean =>
@@ -47,13 +49,24 @@ export const planBetter = (a: ShopPlan, b: ShopPlan | null): boolean =>
 const worthShowing = (a: ShopPlan, b: ShopPlan | null): boolean =>
   !b || unbought(a) < unbought(b) || (unbought(a) === unbought(b) && a.ranking < b.ranking - EPS);
 
-/** The two parts of `ranking - total`, in cents: the missing items counted at a real price of another store, and those counted at an estimate (a reference or substitute price, or another store's price that rests on a conversion). `convertedElsewhere` is the part of `estimated` that is the latter, a price of a store outside the plan; a page without variant buttons leaves it out like any real price of another store. */
+/**
+ * The two parts of `ranking - total`, in cents, by the kind of each missing item's normal value (`MissingItem.counted`, P4 of 07.12.2026): those counted at real prices of
+ * stores ("davon nicht in diesem Plan"), and those counted at an estimate (a reference or substitute price, store prices that rest on a conversion, or, in a plan with
+ * a store of a full-range chain, the usual price). `convertedElsewhere` is the part of `estimated` that is store prices resting on a conversion outside the plan; a page
+ * without variant buttons leaves it out like any real price of another store.
+ */
 export function standIns(p: ShopPlan): { elsewhere: number; estimated: number; convertedElsewhere: number } {
-  const convertedElsewhere = cents(
-    p.missing.reduce((t, m) => t + (m.price !== undefined && m.converted ? m.price : 0), 0),
-  );
-  const elsewhere = cents(p.missing.reduce((t, m) => t + (m.price !== undefined && !m.converted ? m.price : 0), 0));
-  return { elsewhere, estimated: Math.max(0, cents(p.ranking - p.total - elsewhere)), convertedElsewhere };
+  // In a plan with a store of a full-range chain an item counted at its usual price (the median) is bought there at a price not known: an estimate.
+  // A real price of another store that is no usual price (an offer, ADR 0016 choice 4) stays "davon nicht in diesem Plan" there too.
+  const usualHere = (m: ShopPlan["missing"][number]) => !!p.fullRange && !!m.counted?.middle;
+  const sum = (kind: string) =>
+    cents(p.missing.reduce((t, m) => t + (m.counted?.kind === kind && !usualHere(m) ? m.counted.price : 0), 0));
+  const elsewhere = sum("real");
+  return {
+    elsewhere,
+    estimated: Math.max(0, cents(p.ranking - p.total - elsewhere)),
+    convertedElsewhere: sum("converted"),
+  };
 }
 
 /**
@@ -123,15 +136,19 @@ export function variantList(byStoreCount: readonly (ShopPlan | null)[]): PlanVar
 }
 
 /**
- * The variant to show: the remembered number of stores when that variant exists, else the first selection of ADR 0016, choice 1 (confirmed by the owner 06.12.2026):
- * the cheapest variant (the lowest number on its button), a tie to the one with fewer stores. The variants are listed with more items bought first, so the cheapest
- * is not always the last one. Null without variants.
+ * The variant to show: the remembered number of stores when that variant exists, else the first selection of ADR 0016, choice 1 (confirmed by the owner 06.12.2026),
+ * with the minimum saving of 07.12.2026 (P1): starting with the fewest stores, a variant with more stores is taken only when its number is lower than that of the
+ * one taken so far by at least `minSaving` per extra store. With 0 that is the cheapest variant; a tie stays with fewer stores. The variants are listed with more
+ * items bought first, so the cheapest is not always the last one. Null without variants.
  */
-export function pickVariant(variants: readonly PlanVariant[], remembered?: number): PlanVariant | null {
+export function pickVariant(variants: readonly PlanVariant[], remembered?: number, minSaving = 0): PlanVariant | null {
   const own = remembered === undefined ? undefined : variants.find((v) => v.stores === remembered);
   if (own) return own;
-  // The list is sorted by store count, so a strict "lower by more than a cent" keeps the earlier (fewer stores) variant on a tie.
-  return variants.reduce<PlanVariant | null>((best, v) => (!best || v.total < best.total - EPS ? v : best), null);
+  return variants.reduce<PlanVariant | null>((best, v) => {
+    if (!best) return v;
+    const saving = best.total - v.total;
+    return saving > EPS && saving >= minSaving * (v.stores - best.stores) - EPS ? v : best;
+  }, null);
 }
 
 /** What the page shows per variant: the numbers of a variant and whether its plan is the one below. */

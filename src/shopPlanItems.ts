@@ -102,6 +102,7 @@ export const shopSettingsOf = (s: Settings): ShopSettings =>
     maxStores: s.shopMaxStores,
     perStoreCost: s.shopStoreCost,
     perKm: s.shopKmCost,
+    minSaving: s.shopMinSaving,
     includeAppOnly: s.shopAppPrices,
     oldAfterDays: s.shopOldDays,
   });

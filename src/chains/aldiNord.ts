@@ -223,6 +223,7 @@ export const aldiNord: ChainSource = {
   parser: "aldi-nord@1",
   hosts: [HOST],
   needsMarket: false,
+  fullRange: true,
   fetchOffers: (_market, get, today) => fetchAldiOffers(get, today),
   fetchRegular: (_market, wanted, get, today) => fetchAldiRegular(wanted, get, today),
 };
