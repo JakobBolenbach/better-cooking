@@ -281,7 +281,11 @@ describe("a row of a chain that says Bund or Topf as its size (#429)", () => {
         product: title,
         amount: packAmount(text, { item: title }).amount,
       }));
-      const req = { today: "2026-12-01", mode: "atMost" as const, settings: { perStoreCost: 0, perKm: 0 } };
+      const req = {
+        today: "2026-12-01",
+        mode: "atMost" as const,
+        settings: { perStoreCost: 0, perKm: 0, minSaving: 0 },
+      };
       const view = planView(runPlan(input, req), input, req);
       const l = view?.stores[0].lines[0];
       expect(l).toMatchObject({ price: 0.99 });
@@ -310,7 +314,7 @@ describe("the plan names the bunches also for a row per piece", () => {
   it("says you need 80 g, about 2 bunches for a per-piece row titled Bund", () => {
     const input = planInput("- [ ] 80 g Petersilie\n", HEAD + rows(row("Petersilie", "je Stück", "0.99")));
     input.prices = input.prices.map((p) => ({ ...p, product: "Petersilie glatt Bund" }));
-    const req = { today: "2026-12-01", mode: "atMost" as const, settings: { perStoreCost: 0, perKm: 0 } };
+    const req = { today: "2026-12-01", mode: "atMost" as const, settings: { perStoreCost: 0, perKm: 0, minSaving: 0 } };
     const view = planView(runPlan(input, req), input, req);
     const line = view?.stores[0].lines[0];
     expect(line).toMatchObject({ need: "80 g", bunches: 2, bunchGrams: 50, price: 1.98 });

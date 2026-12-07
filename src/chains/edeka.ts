@@ -18,6 +18,7 @@ export const edeka: ChainSource = {
   parser: "edeka@1",
   hosts: [HOST],
   needsMarket: true,
+  fullRange: true,
   noRadius: true,
   findMarkets: findEdekaMarkets,
   fetchOffers: (market, get, today) => fetchEdekaOffers(market, get, today),

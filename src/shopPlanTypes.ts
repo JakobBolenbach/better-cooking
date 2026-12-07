@@ -37,6 +37,8 @@ export interface ShopStore {
   ja?: boolean;
   /** The prices of the chain are those of this other market (its name), not of the stop the route goes to (ADR 0012 D8): the plan says so. */
   priceMarket?: string;
+  /** The store is of a full-range chain (`ChainSource.fullRange`): it sells the usual items even where their price is not known (ADR 0016, P4 of 07.12.2026). */
+  fullRange?: true;
 }
 export interface PlanRequest {
   /** Today as ISO date (YYYY-MM-DD), passed in so the planner never reads the clock. */
@@ -157,12 +159,14 @@ export interface ShopPlan {
   storeCost: number;
   /** Prices + travel + store cost; missing items add nothing (they are only listed). */
   total: number;
-  /** total + a stand-in for every missing item (its cheapest real price in any store, else its estimate, else nothing; ADR 0016): the number that orders the variants and that their buttons show. `ranking - total` is the part that is not bought in this plan. */
+  /** total + a stand-in for every missing item (its normal value `MissingItem.counted`, else nothing; ADR 0016, P4 of 07.12.2026): the number that orders the variants and that their buttons show. `ranking - total` is the part that is not bought in this plan. */
   ranking: number;
   /** `ranking` without what the offers without a comparison price add (their lines and stand-ins; ADR 0016, choice 4): the number the stores are chosen by. Equal to `ranking` when there is none. */
   choice: number;
   /** Items that no store of the plan sells. */
   missing: MissingItem[];
+  /** A store of the plan is of a full-range chain: its missing items count at their stand-ins, not as missing (src/shopVariants.ts `unbought`, ADR 0016, P4 of 07.12.2026). */
+  fullRange?: true;
 }
 /** An item no store of the plan sells, with the cheapest store and price for the need elsewhere (if any store sells it). */
 export interface MissingItem {
@@ -178,6 +182,15 @@ export interface MissingItem {
   converted?: true;
   /** Only without `price`: the cheapest substitute (an estimate) any given store has for it; it counts in the ranking, so the page names it. */
   substitute?: { store: string; price: number };
+  /** What the item counts in every plan that does not buy it (its normal value, owner decision P4 of 07.12.2026, ADR 0016) and of what kind: "real" a regular price of the stores (the middle one), "converted" such a price that rests on a conversion, "estimate" a reference price or a substitute. Absent: no price anywhere. */
+  counted?: NormalValue;
+}
+/** The normal value of an item (P4 of 07.12.2026): the same in every plan, see `MissingItem.counted`. */
+export interface NormalValue {
+  price: number;
+  kind: "real" | "converted" | "estimate";
+  /** The middle of the regular prices of the stores (the usual price), not a fallback (an offer, a substitute, a reference price). */
+  middle?: true;
 }
 export type ShopWarning =
   | { kind: "invalidToday" }

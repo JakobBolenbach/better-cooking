@@ -96,13 +96,18 @@ describe("variantList", () => {
       plan(5, {
         ranking: 6.5,
         missing: [
-          { key: "a", index: 0, store: "B", price: 1 },
+          { key: "a", index: 0, store: "B", price: 1, counted: { price: 1, kind: "real" } },
           { key: "b", index: 1 },
         ],
       }),
     ]);
     expect([v[0].total, v[0].elsewhere, v[0].estimated]).toEqual([6.5, 1, 0.5]);
-    const real = variantList([plan(5, { ranking: 6, missing: [{ key: "a", index: 0, store: "B", price: 1 }] })]);
+    const real = variantList([
+      plan(5, {
+        ranking: 6,
+        missing: [{ key: "a", index: 0, store: "B", price: 1, counted: { price: 1, kind: "real" } }],
+      }),
+    ]);
     expect([real[0].elsewhere, real[0].estimated]).toEqual([1, undefined]);
     const est = variantList([plan(5, { ranking: 6, missing: [{ key: "a", index: 0 }] })]);
     expect([est[0].elsewhere, est[0].estimated]).toEqual([undefined, 1]);
@@ -236,7 +241,7 @@ describe("pickVariant", () => {
 });
 
 describe("the planner with a chosen number of stores", () => {
-  const settings = { maxStores: 3 };
+  const settings = { maxStores: 3, minSaving: 0 };
   it("has the variants per store count and picks the cheapest one first", () => {
     const r = planShopping(items, stores, prices, req({ settings }));
     expect(r.byStoreCount.map((p) => p?.stores.length)).toEqual([1, 2, 3]);
@@ -273,7 +278,7 @@ describe("the planner with a chosen number of stores", () => {
 describe("an estimate never makes a store or a variant look cheaper than a real price (ADR 0016, choice 6)", () => {
   const two = [item("butter"), item("milk")];
   const shops = [store("x", 2), store("y", 3)];
-  const settings = { maxStores: 2 };
+  const settings = { maxStores: 2, minSaving: 0 };
   const estimate = (i: number) => [1.79, 1.5][i];
   it("counts what a variant cannot buy at the cheapest real price of any store, not at the estimate: X has the butter for 3,00, Y only the milk for 1,00", () => {
     const rows = [price("butter", "x", 3), price("milk", "y", 1)];
@@ -419,7 +424,7 @@ describe("the variants in the view of the plan", () => {
     const r = {
       today: TODAY,
       mode: "atMost" as const,
-      settings: { maxStores: 3 },
+      settings: { maxStores: 3, minSaving: 0 },
       ...(storeCount ? { storeCount } : {}),
     };
     return planView(runPlan(input, r), input, r)!;

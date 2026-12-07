@@ -24,9 +24,15 @@ const TABLE = [
   "| Penny | Milch |  | 1 |  |  |  | 2026-11-20 | manual |",
   "| Penny | Brot |  | 1 |  |  |  | 2026-11-20 | manual |",
   "| Penny | Mehl |  | 1 |  |  |  | 2026-11-20 | manual |",
+  "| Kaufland | Milch |  | 1.5 |  |  |  | 2026-11-20 | manual |",
   "| Kaufland | Brot |  | 0.5 |  |  |  | 2026-11-20 | manual |",
+  "| Kaufland | Mehl |  | 1.5 |  |  |  | 2026-11-20 | manual |",
+  "| Rewe | Milch |  | 1.5 |  |  |  | 2026-11-20 | manual |",
+  "| Rewe | Brot |  | 1.5 |  |  |  | 2026-11-20 | manual |",
   "| Rewe | Mehl |  | 0.7 |  |  |  | 2026-11-20 | manual |",
 ].join("\n");
+// Every chain prices every item (P4 of 07.12.2026: a full-range chain without a price counts the usual price), so the numbers are those of the stores:
+// 1 store Penny 3,00; 2 stores Penny and Kaufland 2,50; 3 stores 2,20.
 const HEAD = "| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n";
 const row = (chain: string, km: number, id: string) =>
   `| ${chain} | ${chain} Nord | Weg 1, 50667 Musterstadt | ${(51 + km / 111.195).toFixed(5)}, 7.00000 | ${id} | auto |\n`;
@@ -41,7 +47,7 @@ const fake = (start?: string): LocalStore & { saved: unknown[] } => {
 };
 
 const mount = (stores: string, store?: LocalStore, over: Partial<typeof DEFAULTS> = {}, list = LIST) => {
-  const settings = { ...DEFAULTS, shopMaxStores: 3, ...over };
+  const settings = { ...DEFAULTS, shopMaxStores: 3, shopMinSaving: 0, ...over };
   const Page = () =>
     h(ShopPlanPage, {
       shopping: list,
@@ -61,20 +67,21 @@ const click = (el: Element | undefined) =>
   });
 
 describe("the number of a plan that cannot buy everything", () => {
+  // Hand stores: unlike a full-range chain they do not sell what they have no price for (P4 of 07.12.2026), so a plan of them can miss an item.
   const TWO = [
     "## Prices",
     "",
     "| Store | Item | Brand | Price | Amount | From | Until | Seen | Source |",
     "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
-    "| Penny | Milch |  | 1 |  |  |  | 2026-11-20 | manual |",
-    "| Penny | Brot |  | 1 |  |  |  | 2026-11-20 | manual |",
-    "| Rewe | Brot |  | 0.5 |  |  |  | 2026-11-20 | manual |",
-    "| Rewe | Mehl |  | 0.7 |  |  |  | 2026-11-20 | manual |",
+    "| Wochenmarkt | Milch |  | 1 |  |  |  | 2026-11-20 | manual |",
+    "| Wochenmarkt | Brot |  | 1 |  |  |  | 2026-11-20 | manual |",
+    "| Hofladen | Brot |  | 0.5 |  |  |  | 2026-11-20 | manual |",
+    "| Hofladen | Mehl |  | 0.7 |  |  |  | 2026-11-20 | manual |",
   ].join("\n");
   it("shows the number of the variant as the total, with the part for the item that is not in the plan named once, from the real price elsewhere", async () => {
     setLanguage("en");
-    mount(`# Stores\n\n## Penny\n\n## Rewe\n\n${TWO}\n`, undefined, { shopMaxStores: 2 });
-    // the 2-store plan buys everything; the 1-store plan (Rewe) leaves the milk, which Penny sells for 1,00:
+    mount(`# Stores\n\n## Wochenmarkt\n\n## Hofladen\n\n${TWO}\n`, undefined, { shopMaxStores: 2 });
+    // the 2-store plan buys everything; the 1-store plan (Hofladen) leaves the milk, which Wochenmarkt sells for 1,00:
     // the same number on both buttons (items 1,20 plus the milk at 1,00), and a tie goes to the plan with fewer stores (ADR 0016, choice 1)
     expect(buttons().map((b) => b.getAttribute("aria-pressed"))).toEqual(["true", "false"]);
     // the same two parts as on the pressed button stand under the one total, so the total and the number it is made of read alike
@@ -101,7 +108,12 @@ describe("the number of a plan that cannot buy everything", () => {
   });
   it("names an item without any price apart from the ones in the number (beside the buttons)", async () => {
     setLanguage("en");
-    mount(`# Stores\n\n## Penny\n\n## Rewe\n\n${TWO}\n`, undefined, { shopMaxStores: 2 }, `${LIST}- [ ] Salz\n`);
+    mount(
+      `# Stores\n\n## Wochenmarkt\n\n## Hofladen\n\n${TWO}\n`,
+      undefined,
+      { shopMaxStores: 2 },
+      `${LIST}- [ ] Salz\n`,
+    );
     await click(buttons()[0]);
     const gesamt = g.root.querySelector(".rz-sp-gesamt")?.textContent ?? "";
     expect(gesamt).toContain("of which not in this plan €1.00");
@@ -109,16 +121,16 @@ describe("the number of a plan that cannot buy everything", () => {
   });
   it("leaves the real price of another store out of the total in the mode Only these stores, where the plan has no counterpart (one total on the page)", async () => {
     setLanguage("en");
-    mount(`# Stores\n\n## Penny\n\n## Rewe\n\n${TWO}\n`, undefined, { shopMaxStores: 2 });
+    mount(`# Stores\n\n## Wochenmarkt\n\n## Hofladen\n\n${TWO}\n`, undefined, { shopMaxStores: 2 });
     await click(buttons()[0]);
     const only = [...g.root.querySelectorAll<HTMLElement>("button")].find((b) =>
       /Only these stores/.test(b.textContent ?? ""),
     );
     expect(only).toBeDefined();
     await click(only);
-    // leave Rewe out: its Mehl is then a real price of a store the user took off, not a number to compare
+    // leave Hofladen out: its Mehl is then a real price of a store the user took off, not a number to compare
     const rewe = [...g.root.querySelectorAll<HTMLInputElement>(".rz-sp-wahl input")].find((i) =>
-      /Rewe/i.test(i.parentElement?.textContent ?? ""),
+      /Hofladen/i.test(i.parentElement?.textContent ?? ""),
     );
     await click(rewe);
     expect(g.root.querySelectorAll(".rz-sp-wahl input:checked")).toHaveLength(1);

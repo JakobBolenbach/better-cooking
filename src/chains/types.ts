@@ -353,6 +353,11 @@ export interface ChainSource {
    * checkbox list of "Where do you shop?" leaves it out. Its market is picked on its own (`findMarkets` on the user's tap, src/ui/edekaPick.tsx).
    */
   noRadius?: true;
+  /**
+   * The chain is a full-range grocer (every chain but Fristo, a drinks market): it sells the usual items of a list even where its price is not known, so a plan
+   * with one of its stores counts such an item at its stand-in instead of as missing (src/shopVariants.ts `unbought`, ADR 0016, owner decision P4 of 07.12.2026).
+   */
+  fullRange?: true;
   /** The chain publishes no offers page (REWE): `fetchOffers` is never called, only the regular prices of list items are read (and prices below the regular one as `dayOffers`). */
   noOffers?: true;
   /**

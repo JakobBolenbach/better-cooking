@@ -11,9 +11,10 @@ import type { SettingSpec } from "./settingsSpec";
 import { toggle } from "./settingsSpec";
 import type { Settings } from "./settings";
 
-type NumberKey = "shopMaxStores" | "shopStoreCost" | "shopKmCost" | "shopOldDays";
+type NumberKey = "shopMaxStores" | "shopMinSaving" | "shopStoreCost" | "shopKmCost" | "shopOldDays";
 const FIELD: Record<NumberKey, keyof ShopSettings> = {
   shopMaxStores: "maxStores",
+  shopMinSaving: "minSaving",
   shopStoreCost: "perStoreCost",
   shopKmCost: "perKm",
   shopOldDays: "oldAfterDays",
@@ -75,6 +76,7 @@ const FETCH_AUTO: SettingSpec = {
 
 export const SHOP_SPECS: SettingSpec[] = [
   numberSpec("shopMaxStores", "setShopMax", "briefShopMax", { whole: true, min: 1, max: MAX_STORES, example: "3" }),
+  numberSpec("shopMinSaving", "setShopMinSaving", "briefShopMinSaving", { example: "3" }),
   numberSpec("shopStoreCost", "setShopStoreCost", "briefShopStoreCost", { example: "0", more: true }),
   numberSpec("shopKmCost", "setShopKmCost", "briefShopKmCost", {
     example: "0",

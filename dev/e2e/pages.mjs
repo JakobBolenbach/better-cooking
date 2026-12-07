@@ -209,6 +209,13 @@ async function shootVariants({ page, shot, view }) {
 async function shootMix({ page, shot, view }) {
   await shootVariants({ page, shot, view });
   const parts = page.locator(`${view} .rz-sp-teile`).first();
+  // The mix is bought in one store; which variant is shown first depends on the prices (ADR 0016, P4 and P1 of 07.12.2026, and a product rejected in an
+  // earlier mode), so the variants are tapped until one shows it.
+  const buttons = page.locator(`${view} .rz-sp-variante`);
+  for (let i = 0; i < (await buttons.count()) && !(await parts.isVisible()); i++) {
+    await buttons.nth(i).click();
+    await page.waitForTimeout(400);
+  }
   await parts.waitFor({ timeout: 5000 });
   await parts.scrollIntoViewIfNeeded();
   await page.waitForTimeout(300);

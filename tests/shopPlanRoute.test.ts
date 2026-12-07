@@ -25,7 +25,14 @@ const ROWS = [
   "| Penny | Penny Nord | Weg 1, 50667 Musterstadt | 51.00000, 6.96000 | 100001 | auto |",
   "| Kaufland | Kaufland Ost | Allee 2, 50668 Musterstadt | 50.94000, 7.06000 | DE1234 | auto |",
 ];
-const PRICES = [price("Penny", "Milch", "1,00", "1 l"), price("Kaufland", "Mehl", "0,80", "1 kg")];
+// Each store is much cheaper for one item, so the plan with both is cheaper than either alone (ADR 0016, P4 of 07.12.2026: an item only one store prices
+// counts at that price in every plan, so a second store must save money to be offered).
+const PRICES = [
+  price("Penny", "Milch", "1,00", "1 l"),
+  price("Penny", "Mehl", "9,00", "1 kg"),
+  price("Kaufland", "Mehl", "0,80", "1 kg"),
+  price("Kaufland", "Milch", "9,00", "1 l"),
+];
 
 describe("the route in the view", () => {
   const { v } = view(STORES(ROWS, PRICES));
@@ -61,7 +68,17 @@ describe("the route in the view", () => {
 
 describe("a store that is not on the route", () => {
   const rows = [...ROWS, "| Lidl | Lidl Alt | | | 777 | ja |"];
-  const { v } = view(STORES(rows, [...PRICES, price("Lidl", "Kaviar", "9,99", "1")]));
+  // Lidl alone would win (P4: milk and flour count at their prices elsewhere): dear milk and flour at Lidl make the 2-store plan with it the one shown.
+  const { v } = view(
+    STORES(rows, [
+      ...PRICES,
+      price("Lidl", "Kaviar", "9,99", "1"),
+      price("Lidl", "Milch", "9,00", "1 l"),
+      price("Lidl", "Mehl", "9,00", "1 kg"),
+      price("Penny", "Kaviar", "30,00", "1"),
+      price("Kaufland", "Kaviar", "30,00", "1"),
+    ]),
+  );
   it("is named, has no number and no leg", () => {
     expect(v.route?.offRoute).toEqual(["Lidl"]);
     const lidl = v.stores.find((s) => s.name === "Lidl");

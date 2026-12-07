@@ -1,9 +1,10 @@
 // One shopping plan for a set of stores (issue #238, ADR 0012), the part of src/shopPlan.ts that prices a given set.
 // Each item goes to its cheapest store of the set. Items no store of the set sells are missing: they are listed (with the cheapest
 // store and price elsewhere) and add nothing to the plan's own `total`, because the ranking puts fewer missing items first (src/shopPlan.ts); the page's shown total adds their stand-ins (src/shopVariants.ts).
-// Ranking = total + a stand-in for every missing item (ADR 0016, choice 6): the cheapest real price any store has for it, else the cheapest substitute price, else its reference price (D9), else
-// nothing (an item without any price is in no number). The stand-in depends on the item only, so every plan is judged on the same items, and an
-// estimate never makes a plan look cheaper than a real price. The ranking is the number the variant buttons show and "spart" is made of.
+// Ranking = total + a stand-in for every missing item (ADR 0016, choice 6, as changed by the owner decision P4 of 07.12.2026): its normal value, the middle of the regular
+// prices the stores have for it (the median; offers do not count), else the cheapest real price (an offer), else the cheapest substitute price, else its reference price (D9), else
+// nothing (an item without any price is in no number). The stand-in depends on the item only, so every plan is judged on the same items; a known price counts as it is,
+// an unknown one as the usual price, so a chain that publishes many regular prices (REWE) neither wins nor loses by that, and one that publishes few (Lidl) is not counted at the cheapest price of all. The ranking is the number the variant buttons show and "spart" is made of.
 // Total = prices + travel (one-way km doubled, only when travel counts) + cost of every visited store after the first.
 // Tested in tests/shopPlan.test.ts.
 
@@ -13,7 +14,16 @@ import type { LatLng } from "./geo";
 import { isOffer } from "./shopPrices";
 import type { NeedPrice, PricePart, ShopSettings } from "./shopPrices";
 import { tourCost, tourOf, type Tour } from "./shopTour";
-import type { MissingItem, PlanLine, PlanPart, PlanStore, ShopItem, ShopPlan, ShopStore } from "./shopPlanTypes";
+import type {
+  MissingItem,
+  NormalValue,
+  PlanLine,
+  PlanPart,
+  PlanStore,
+  ShopItem,
+  ShopPlan,
+  ShopStore,
+} from "./shopPlanTypes";
 
 export interface Context {
   items: ShopItem[];
@@ -31,6 +41,8 @@ export interface Context {
   s: ShopSettings;
   /** Tour mode (the place is known): the way of a set is its tour. The cache holds the tour of every set once. */
   tour?: { home: LatLng; cache: Map<string, Tour> };
+  /** Per item: its normal value, the stand-in of the item in every plan that does not buy it (P4 of 07.12.2026, src/shopPlan.ts `normalValues`); undefined: no price anywhere. */
+  normal: (NormalValue | undefined)[];
   /** A reference price (D9) for the item at this index, or undefined: the stand-in of a missing item that no store sells at a real price (coverage stays as it is). */
   estimate?: (index: number) => number | undefined;
 }
@@ -151,15 +163,21 @@ export interface Built {
   at: number[];
 }
 
-/** What a missing item counts in the ranking: the same in every plan (a real price of any store, else a substitute price, else the reference price), undefined without any price. */
-const standIn = (ctx: Context, m: MissingItem): number | undefined =>
-  m.price ?? ctx.substitute[m.index]?.price ?? ctx.estimate?.(m.index);
+/** What a missing item counts in the ranking: its normal value, the same in every plan (P4 of 07.12.2026), undefined without any price. */
+const standIn = (ctx: Context, m: MissingItem): number | undefined => ctx.normal[m.index]?.price;
 
 /** An item no store of the plan sells, with the cheapest real price elsewhere, else the cheapest substitute. */
 const missingOf = (ctx: Context, ii: number): MissingItem => {
   const real = ctx.elsewhere[ii];
   const substitute = ctx.substitute[ii];
-  return { key: ctx.items[ii].key, index: ii, ...real, ...(!real && substitute ? { substitute } : {}) };
+  const counted = ctx.normal[ii];
+  return {
+    key: ctx.items[ii].key,
+    index: ii,
+    ...real,
+    ...(!real && substitute ? { substitute } : {}),
+    ...(counted ? { counted } : {}),
+  };
 };
 
 /**
@@ -224,7 +242,18 @@ export function buildPlan(ctx: Context, subset: number[], allowEmpty: boolean): 
     ? { route: { order: tour.order.map((i) => stores[i].id), legs: tour.legs, km: tour.km } }
     : {};
   return {
-    plan: { stores: planStores, ...route, priceSum, travelCost, storeCost, total, ranking, choice, missing },
+    plan: {
+      stores: planStores,
+      ...route,
+      priceSum,
+      travelCost,
+      storeCost,
+      total,
+      ranking,
+      choice,
+      missing,
+      ...(subset.some((i) => stores[i].fullRange) ? { fullRange: true as const } : {}),
+    },
     subset,
     at,
   };

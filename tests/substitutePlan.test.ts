@@ -182,7 +182,10 @@ describe("a substitute is never the best price elsewhere", () => {
   it("a store outside the choice with only a substitute is not the cheapest elsewhere when another store has a real price", () => {
     const i = three(MQ, [regular("Speisequark Magerstufe", 0.49)], [regular("Magerquark", 0.99)], []);
     const v = view(i, [idOf(i, "lidl")]);
-    expect(v?.missing).toEqual([{ name: "Magerquark", index: 0, elsewhere: { store: "Globus", price: 0.99 } }]);
+    // Lidl is a full-range chain: the item is bought there at a price not known, counted at the usual price (P4 of 07.12.2026).
+    expect(v?.missing).toEqual([
+      { name: "Magerquark", index: 0, usual: 0.99, elsewhere: { store: "Globus", price: 0.99 } },
+    ]);
   });
   it("an item with only a substitute row outside the choice is missing without a reason about units or dates: the substitute is no existing price", () => {
     const i = planInput(MQ, THREE, {

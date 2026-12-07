@@ -20,6 +20,7 @@ describe("settings", () => {
     expect(DEFAULT_SHOP_SETTINGS).toEqual({
       maxStores: 3,
       perStoreCost: 0,
+      minSaving: 3,
       perKm: 0,
       brand: "any",
       includeAppOnly: true,

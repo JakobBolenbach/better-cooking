@@ -252,6 +252,7 @@ export const aldiSued: ChainSource = {
   hosts: [HOST, WWW_HOST],
   regularApart: true,
   needsMarket: false,
+  fullRange: true,
   fetchOffers: (_market, get, today) => fetchAldiSuedOffers(get, today),
   fetchRegular: (_market, wanted, get, today) => fetchAldiSuedRegular(wanted, get, today),
 };

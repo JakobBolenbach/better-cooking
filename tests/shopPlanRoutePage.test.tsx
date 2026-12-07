@@ -32,8 +32,11 @@ ${HEAD}| Penny | Penny Nord | Weg 1, 50667 Musterstadt | 51.00000, 6.96000 | 100
 ## Prices
 
 ${PRICE}| Penny | Milch | | 1,00 | 1 l | | | 2026-12-01 | manual |
+| Penny | Mehl | | 5,00 | 1 kg | | | 2026-12-01 | manual |
+| Kaufland | Milch | | 5,00 | 1 l | | | 2026-12-01 | manual |
 | Kaufland | Mehl | | 0,80 | 1 kg | | | 2026-12-01 | manual |
 `;
+// Each chain is much dearer for the other item, so the plan goes to both (P4 of 07.12.2026: a full-range chain without a price would count the usual price).
 const LIST = "# List\n\n- [ ] 1 l Milch\n- [ ] 1 kg Mehl\n- [ ] 1 kg Zucker\n- [ ] Kaviar\n";
 const reg = (product: string, p: number, amount: string): PriceCatalog["regular"][number] => ({
   product,
@@ -80,7 +83,7 @@ const mount = (
     noKit?: boolean;
   } = {},
 ) => {
-  const settings = { ...DEFAULTS, shopStoreCost: 0, shopKmCost: 0.3 };
+  const settings = { ...DEFAULTS, shopMinSaving: 0, shopStoreCost: 0, shopKmCost: 0.3 };
   const Page = () =>
     h(ShopPlanPage, {
       shopping: over.shopping ?? LIST,
@@ -213,8 +216,16 @@ describe("a store that is not on the route", () => {
   it("is named in the notes and on its section", () => {
     const stores = STORES.replace("## Prices", "| Lidl | Lidl Alt | | | 777 | ja |\n\n## Prices").replace(
       "| Penny | Milch",
-      "| Lidl | Kaviar | | 9,99 | 1 | | | 2026-12-01 | manual |\n| Penny | Milch",
+      [
+        "| Lidl | Kaviar | | 9,99 | 1 | | | 2026-12-01 | manual |",
+        "| Lidl | Milch | | 9,00 | 1 l | | | 2026-12-01 | manual |",
+        "| Lidl | Mehl | | 9,00 | 1 kg | | | 2026-12-01 | manual |",
+        "| Penny | Kaviar | | 30,00 | 1 | | | 2026-12-01 | manual |",
+        "| Kaufland | Kaviar | | 30,00 | 1 | | | 2026-12-01 | manual |",
+        "| Penny | Milch",
+      ].join("\n"),
     );
+    // Lidl is the cheap store for the caviar only, Penny and Kaufland for milk and flour: the plan goes to all three (P4 of 07.12.2026).
     mount({ stores });
     expect(text()).toContain("Lidl: no position known, not on the route");
     expect(text()).toContain("Not on the route");

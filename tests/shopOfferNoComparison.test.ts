@@ -18,7 +18,13 @@ const price = (itemKey: string, s: string, p: number, extra: Partial<PriceRow> =
 });
 const offer = (itemKey: string, s: string, p: number): PriceRow =>
   price(itemKey, s, p, { from: "2026-11-30", until: "2026-12-06" });
-const req = (extra: Partial<PlanRequest> = {}): PlanRequest => ({ today: TODAY, mode: "atMost", ...extra });
+// No minimum saving per extra store (P1 of 07.12.2026): these tests are about which store buys what.
+const req = (extra: Partial<PlanRequest> = {}): PlanRequest => ({
+  today: TODAY,
+  mode: "atMost",
+  ...extra,
+  settings: { minSaving: 0, ...extra.settings },
+});
 const stores = [store("a"), store("b")];
 
 describe("an offer without a comparison price", () => {
@@ -229,7 +235,7 @@ describe("an offer without a comparison price on the page with one total (#432, 
   ].join("\n");
   const page = (rows: string[], list = "- [ ] Milch\n- [ ] Kaviar\n") => {
     const input = planInput(list, `${HEAD}\n${rows.join("\n")}\n`);
-    const r = { today: TODAY, mode: "atMost" as const, settings: { perStoreCost: 0, perKm: 0 } };
+    const r = { today: TODAY, mode: "atMost" as const, settings: { perStoreCost: 0, perKm: 0, minSaving: 0 } };
     return planView(runPlan(input, r), input, r)!;
   };
   const milk = [

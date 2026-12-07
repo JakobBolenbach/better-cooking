@@ -218,6 +218,7 @@ export const penny: ChainSource = {
   parser: "penny@1",
   hosts: [HOST],
   needsMarket: true,
+  fullRange: true,
   findMarkets: findPennyMarkets,
   findMarketById: findPennyMarketById,
   fetchOffers: (market, get, today) => fetchPennyOffers(market, get, today),

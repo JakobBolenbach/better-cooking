@@ -129,6 +129,8 @@ export interface PlanView {
   elsewhere: number;
   /** How many items the plan does not buy that `shown` leaves out, listed or not (a real price of another store without buttons, or no price at all). */
   missingLeftOut: number;
+  /** A store of the plan is of a full-range chain: the items not priced there are bought there at a price not known (P4 of 07.12.2026), the page says so. */
+  fullRange?: true;
   travelCost: number;
   storeCost: number;
   travelCounted: boolean;
@@ -316,7 +318,10 @@ export function planView(result: ShopResult, input: PlanInput, req: ViewRequest)
   const variants = variantChoices(result.byStoreCount, plan);
   const standIn = standIns(plan);
   // Beside variant buttons the shown number is the ranking, which counts every item that has a price somewhere; without them a real price elsewhere stays out.
-  const counted = refLines.length + missing.filter((m) => (variants.length > 0 && m.elsewhere) || m.substitute).length;
+  // A plan with a store of a full-range chain counts every item with a price somewhere at its usual price, buttons or not (P4 of 07.12.2026).
+  const counted =
+    refLines.length +
+    missing.filter((m) => m.usual !== undefined || (variants.length > 0 && m.elsewhere) || m.substitute).length;
   const sources = sourcesView(input, missing, req.today, req.reference);
   return {
     stores: plan.stores.map((st) => ({
@@ -347,6 +352,7 @@ export function planView(result: ShopResult, input: PlanInput, req: ViewRequest)
     estimated: cents(estimatedIn(plan) - (variants.length > 0 ? 0 : standIn.convertedElsewhere)),
     elsewhere: variants.length > 0 ? standIn.elsewhere : 0,
     missingLeftOut: missing.length + refLines.length - counted,
+    ...(plan.fullRange ? { fullRange: true as const } : {}),
     travelCost: plan.travelCost,
     storeCost: plan.storeCost,
     travelCounted: result.travelCounted,

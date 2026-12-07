@@ -38,6 +38,8 @@ export interface MissingView {
   substitute?: { store: string; price: number };
   /** Only without `elsewhere` and `substitute`. */
   why?: MissingWhy;
+  /** The plan has a store of a full-range chain, which sells the item at a price not known: the usual price it is counted at (its normal value, P4 of 07.12.2026). */
+  usual?: number;
 }
 export interface HintView {
   store: string;
@@ -103,6 +105,7 @@ export function missingViews(
       return {
         name: it.name,
         index: m.index,
+        ...(plan.fullRange && m.counted?.middle ? { usual: m.counted.price } : {}),
         ...(elsewhere
           ? { elsewhere }
           : m.substitute
