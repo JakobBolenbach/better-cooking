@@ -761,6 +761,8 @@ The market the user picks becomes a stop of the Stores note (`Use` = `yes`, the 
 
 ## Amended 06.12.2026: bunch weights of herbs (issue #429)
 
+**Confirmed by the owner on 07.12.2026 (#473):** as built in #447, with his condition that a bunch is counted only where a bunch is needed: a row of the store that is a bag, a can or another pack with a weight is priced as that pack, an exact row of the store wins over the bunch estimate, and a pot stays an unchecked pack.
+
 Source: issue #429, a follow-up of #410 point 3 in the project's own tracker: "an optional typical bunch weight per herb would let the planner estimate the bunches needed, marked estimated like the piece weights". The rule below is the Engineer's reading of that issue; the issue is not one of the owner's answers to a numbered question, so the owner is asked to confirm it in the pull request.
 
 ### Decision

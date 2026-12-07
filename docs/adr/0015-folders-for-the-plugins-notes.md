@@ -132,7 +132,9 @@ The layout is derived from the vault, not from synchronised settings. There are 
 - The loyalty cards note is moved by the command like the others; card photos are only moved if no other note embeds them (the check of the delete function).
 - **Receipts in an existing vault** lie at the top of the vault in `Privat/Kassenbons` (`Private/Receipts`), not in a new parent folder, as long as the layout is the old one (the setting `receiptsFolder` is empty, meaning "automatic", see Consequences). The place is **not pinned**: it depends on the layout, not on the shopping list, so a moved shopping list does not leave receipts behind, and receipts at that place count as earlier notes ("Which layout a device uses"). Until the command has run the user has two places to exclude from a sync, not one: `Privat/` for the receipts and the cards note. The user guide and the settings say so. After the command all of it lies in `Better Cooking/Privat/`.
 
-## Choices by the Engineer (pending the owner's confirmation)
+## Choices by the Engineer (confirmed by the owner on 07.12.2026)
+
+**Confirmed by the owner on 07.12.2026 (#473):** every choice of this section, as built in #442 and #462.
 
 These go beyond the owner's decision and need Jakob's yes (or a change):
 
@@ -192,7 +194,7 @@ These go beyond the owner's decision and need Jakob's yes (or a change):
   - the language is changed after the first start: existing folders and notes of either language name are found first, no file is switched;
   - the move command: collisions (target exists, case-only difference), an interrupted run for ordinary notes continues, an interrupted run between the Stores note and `Prices/` refuses fetches and is finished by a second run, and no second `Prices/` is made in any order; the stored path is the new one after each move, with `follow` active.
 - **Documents** (the same pull request): `docs/architecture.md` ("What the plugin writes", "List note files": a row for each new file), `docs/user-guide.md`, `docs/recipe-format.md` (the default recipe folder) and the comments of the settings. The README list "Network use, accounts and privacy" does not change (no new request); its privacy text gets the sentence about `Private/`.
-- **ADR 0012** is supplemented in one place: where the cards note lies (marked in its text and **pending the owner's confirmation**: the places per layout of point 6, the adoption of an empty note with the default name in `Privat/`, and the pin that stays only in the old layout). The note's default next to the shopping list stays valid in the old layout. **ADR 0014** (accepted) takes the folder from this ADR.
+- **ADR 0012** is supplemented in one place: where the cards note lies (marked in its text and **confirmed by the owner on 07.12.2026**, #473: the places per layout of point 6, the adoption of an empty note with the default name in `Privat/`, and the pin that stays only in the old layout). The note's default next to the shopping list stays valid in the old layout. **ADR 0014** (accepted) takes the folder from this ADR.
 - **A deeper tree on the phone** (one more folder level for the shopping list) is not verified to be a problem; the choice stays with the owner's decision.
 - **Nothing is encrypted.** Users who need that use Obsidian's own tools or the file system.
 

@@ -45,7 +45,9 @@ ADR 0010 says that third-party components keep their own licenses and that "MIT 
 
 **What follows for the notices.** This ADR **authorizes the implementing pull request** to add jsQR's license text to `THIRD_PARTY_NOTICES.md` (a row for jsQR: use, license, notice) and to `licenses/`, and to carry it in the banner of `main.js` (choice 7). A NOTICE text does not exist, so there is none to add; the entry reads "Copyright jsQR contributors (`package.json`: Cosmo Wolfe, Jefff Nelson); the license file names no holder" and, if the implementing pull request settles a ZXing origin, says so. **The pull request of this ADR changes none of these files.** The same pull request also bumps what `THIRD_PARTY_NOTICES.md` says about "the notices ... are also at the top of `main.js`" if the list changes.
 
-## Choices by the Engineer (pending the owner's confirmation)
+## Choices by the Engineer (confirmed by the owner on 07.12.2026)
+
+**Confirmed by the owner on 07.12.2026 (#473):** every choice of this section, as built in #436.
 
 The owner's decision names jsQR and the use. These details go beyond it and need Jakob's yes (or a change):
 
@@ -58,6 +60,8 @@ The owner's decision names jsQR and the use. These details go beyond it and need
 7. **The license text goes into the banner of `main.js`** like the three existing notices: Apache-2.0 section 4(a) asks for a copy of the license to every recipient, and a release is `main.js`, `manifest.json` and `styles.css`. The text is about 11 KB. If the owner prefers a shorter banner, the license file in the repository and a link are the alternative; then the entry says so.
 
 ## Open point for the owner: the alternative `qr`
+
+**Answer of the owner (07.12.2026, #473).** The owner clarified that he did not name jsQR as his preference. His criterion is a library that can be used without license problems, also commercially in the future. jsQR meets it: Apache-2.0 allows use in commercial and closed products and has no copyleft; the duty is to pass on the license text and the notice, which the plugin does (`THIRD_PARTY_NOTICES.md`, `licenses/`, the banner of `main.js`). `qr` (MIT or Apache-2.0) would meet it too; given the choice, he keeps jsQR, so nothing changes. The comparison below stays as the record.
 
 The review of this ADR named a library that was not compared when the owner chose jsQR. It was checked on 06.12.2026 (npm metadata, tarball, GitHub API, own esbuild run):
 
