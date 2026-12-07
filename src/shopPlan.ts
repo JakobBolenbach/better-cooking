@@ -143,35 +143,41 @@ function cheapestSubstitute(all: ShopStore[], perItem: Map<string, NeedPrice>[])
  * rest of the list has no price at all).
  */
 function offersWithoutComparison(
+  items: ShopItem[],
   perItem: Map<string, NeedPrice>[],
-  regular: (NormalValue | undefined)[],
+  prices: PriceRow[],
+  s: ShopSettings,
   req: PlanRequest,
 ): boolean[] {
-  const flags = perItem.map((m, ii) => {
-    if (![...m.values()].some((p) => p.offer && !isSubstitutePrice(p))) return false;
-    return req.estimate?.(ii) === undefined && regular[ii] === undefined;
+  const regular = prices.filter((r) => !isOffer(r) && !r.substitute && !r.fallback && !r.aiNo);
+  const flags = items.map((it, ii) => {
+    if (![...perItem[ii].values()].some((p) => p.offer && !isSubstitutePrice(p))) return false;
+    return req.estimate?.(ii) === undefined && usablePrices(it, regular, s, req.today).size === 0;
   });
   // Nothing left to choose by: no item that takes part has a store price at all (everything is such an offer, or the rest has no price), so all take part as before.
-  return perItem.some((m, ii) => !flags[ii] && m.size > 0) ? flags : flags.map(() => false);
+  return items.some((_, ii) => !flags[ii] && perItem[ii].size > 0) ? flags : flags.map(() => false);
 }
 
 /**
- * Per item, the middle of the regular prices the stores have for the need (owner decision P4 of 07.12.2026: the median of each store's cheapest regular price; of two
- * in the middle their mean): a "statt" price counts, an offer, a substitute product, a fallback row and an ai-no row do not. "converted" when a price in the middle
+ * Per item, the middle of the regular prices the stores have for the need (owner decision P4 of 07.12.2026: the median of each given store's cheapest regular price; of
+ * two in the middle their mean): a "statt" price counts, an offer, a substitute product, a fallback row and an ai-no row do not. "converted" when a price in the middle
  * rests on a conversion. Undefined: no store has a regular price.
  */
 function middleRegular(
   items: ShopItem[],
   prices: PriceRow[],
+  stores: readonly ShopStore[],
   s: ShopSettings,
   today: string,
 ): (NormalValue | undefined)[] {
-  const regular = prices.filter((r) => !isOffer(r) && !r.substitute && !r.fallback && !r.aiNo);
+  // Only the stores given (like the cheapest price elsewhere): a switched-off chain's rows or a store not in the list do not set the usual price.
+  const ids = new Set(stores.map((st) => st.id));
+  const regular = prices.filter((r) => ids.has(r.store) && !isOffer(r) && !r.substitute && !r.fallback && !r.aiNo);
   return items.map((it) => {
-    const all = [...usablePrices(it, regular, s, today).values()];
+    const usable = [...usablePrices(it, regular, s, today).values()];
     // One pack of unknown size (a pot "je Stück") is no usual price while a store has a checked one.
-    const checked = all.filter((p) => !p.unchecked);
-    const found = (checked.length ? checked : all).sort((a, b) => a.price - b.price);
+    const checked = usable.filter((p) => !p.unchecked);
+    const found = (checked.length ? checked : usable).sort((a, b) => a.price - b.price);
     if (!found.length) return undefined;
     const hi = Math.floor(found.length / 2);
     const mid = found.length % 2 ? [found[hi]] : [found[hi - 1], found[hi]];
@@ -217,8 +223,8 @@ export function planShopping(
   const scope = realScope(all, req);
   const perItem = items.map((it) => usablePrices(it, prices, s, req.today, scope));
   // Decided before the candidates: an offer without a comparison price takes no part in picking them either (ADR 0016, choice 4).
-  const regular = middleRegular(items, prices, s, req.today);
-  const noCompare = offersWithoutComparison(perItem, regular, req);
+  const noCompare = offersWithoutComparison(items, perItem, prices, s, req);
+  const regular = middleRegular(items, prices, all, s, req.today);
   const { counts, sums, hasPrice } = storeCounts(all, perItem, noCompare);
   const warnings: ShopResult["warnings"] = isoDay(req.today) === null ? [{ kind: "invalidToday" }] : [];
   let picked: number[],

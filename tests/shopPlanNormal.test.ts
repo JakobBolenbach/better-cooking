@@ -59,6 +59,16 @@ describe("the normal value of an item (P4 of 07.12.2026)", () => {
     expect(counted([price("milch", "rewe", 1.2)])).toEqual({ price: 1.2, kind: "real", middle: true });
   });
 
+  it("takes only the stores given: a row of a store not in the list (a switched-off chain) does not set the usual price", () => {
+    const rows = [price("milch", "rewe", 2), price("milch", "kaufland", 0.5)];
+    const r = planShopping([items[0]], [chain("lidl"), chain("rewe")], rows, {
+      ...req(),
+      mode: "chosen",
+      chosen: ["lidl"],
+    });
+    expect(r.best?.missing[0]?.counted).toEqual({ price: 2, kind: "real", middle: true });
+  });
+
   it("keeps coverage for hand stores and drinks markets: a plan of them misses what they have no price for", () => {
     const r = planShopping(items, [hand("hof"), chain("rewe")], [...all("rewe", 2), price("milch", "hof", 0.5)], req());
     expect(ids(r.best)).toEqual(["rewe"]);
