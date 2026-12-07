@@ -168,7 +168,10 @@ function middleRegular(
 ): (NormalValue | undefined)[] {
   const regular = prices.filter((r) => !isOffer(r) && !r.substitute && !r.fallback && !r.aiNo);
   return items.map((it) => {
-    const found = [...usablePrices(it, regular, s, today).values()].sort((a, b) => a.price - b.price);
+    const all = [...usablePrices(it, regular, s, today).values()];
+    // One pack of unknown size (a pot "je Stück") is no usual price while a store has a checked one.
+    const checked = all.filter((p) => !p.unchecked);
+    const found = (checked.length ? checked : all).sort((a, b) => a.price - b.price);
     if (!found.length) return undefined;
     const hi = Math.floor(found.length / 2);
     const mid = found.length % 2 ? [found[hi]] : [found[hi - 1], found[hi]];

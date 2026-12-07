@@ -51,14 +51,16 @@ const worthShowing = (a: ShopPlan, b: ShopPlan | null): boolean =>
 
 /**
  * The two parts of `ranking - total`, in cents, by the kind of each missing item's normal value (`MissingItem.counted`, P4 of 07.12.2026): those counted at real prices of
- * stores ("davon nicht in diesem Plan"), and those counted at an estimate (a reference or substitute price, or store prices that rest on a conversion). `convertedElsewhere`
- * is the part of `estimated` that is the latter, prices of stores; a page without variant buttons leaves it out like any real price of another store.
+ * stores ("davon nicht in diesem Plan"), and those counted at an estimate (a reference or substitute price, store prices that rest on a conversion, or, in a plan with
+ * a store of a full-range chain, the usual price). `convertedElsewhere` is the part of `estimated` that is store prices resting on a conversion outside the plan; a page
+ * without variant buttons leaves it out like any real price of another store.
  */
 export function standIns(p: ShopPlan): { elsewhere: number; estimated: number; convertedElsewhere: number } {
-  // A plan with a store of a full-range chain buys its missing items there at a price not known: all of them are estimates, none is a price elsewhere.
-  if (p.fullRange) return { elsewhere: 0, estimated: Math.max(0, cents(p.ranking - p.total)), convertedElsewhere: 0 };
+  // In a plan with a store of a full-range chain an item counted at its usual price (the median) is bought there at a price not known: an estimate.
+  // A real price of another store that is no usual price (an offer, ADR 0016 choice 4) stays "davon nicht in diesem Plan" there too.
+  const usualHere = (m: ShopPlan["missing"][number]) => !!p.fullRange && !!m.counted?.middle;
   const sum = (kind: string) =>
-    cents(p.missing.reduce((t, m) => t + (m.counted?.kind === kind ? m.counted.price : 0), 0));
+    cents(p.missing.reduce((t, m) => t + (m.counted?.kind === kind && !usualHere(m) ? m.counted.price : 0), 0));
   const elsewhere = sum("real");
   return {
     elsewhere,

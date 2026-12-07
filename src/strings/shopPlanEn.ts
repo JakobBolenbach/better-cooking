@@ -32,6 +32,7 @@ export const shopPlanEn: Record<keyof typeof shopPlanDe, string> = {
     'Trip not counted: no distance is noted for {stores} (a "- Distance:" line in the store\'s section of the Stores note).',
   shopPlanMissing: "Not in this plan",
   shopPlanMissingUnknown: "No known price in this plan",
+  shopPlanMissingElsewhereUsual: "{item}: cheapest elsewhere: {price} at {store}, counted at the usual price {usual}",
   shopPlanMissingUsual: "{item}: price unknown here, counted at the usual price {price}",
   shopPlanMissingElsewhere: "{item}: cheapest elsewhere: {price} at {store}",
   shopPlanMissingNone: "{item}: no price yet",

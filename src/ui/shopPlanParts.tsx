@@ -299,8 +299,15 @@ function unitText(item: string, why: Extract<MissingWhy, { kind: "unit" }>): str
   return `${tr("shopPlanMissingUnit", { item, have, need })} ${fix}`.trim();
 }
 
-function missingText(m: MissingView): string {
-  if (m.usual !== undefined) return tr("shopPlanMissingUsual", { item: m.name, price: money(m.usual) });
+function missingText(m: MissingView, fullRange?: boolean): string {
+  if (m.usual !== undefined && fullRange) return tr("shopPlanMissingUsual", { item: m.name, price: money(m.usual) });
+  if (m.usual !== undefined && m.elsewhere && Math.abs(m.usual - m.elsewhere.price) > EPS)
+    return tr("shopPlanMissingElsewhereUsual", {
+      item: m.name,
+      price: money(m.elsewhere.price),
+      store: m.elsewhere.store,
+      usual: money(m.usual),
+    });
   if (m.substitute)
     return tr("shopPlanMissingSubstitute", {
       item: m.name,
@@ -323,7 +330,7 @@ export function Missing({ items, fullRange }: { items: MissingView[]; fullRange?
       <ul class="rz-sp-liste">
         {items.map((m, i) => (
           <li key={i} class="rz-sp-zeile">
-            {missingText(m)}
+            {missingText(m, fullRange)}
           </li>
         ))}
       </ul>

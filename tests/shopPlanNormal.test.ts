@@ -104,7 +104,7 @@ describe("the minimum saving per extra store (P1 of 07.12.2026)", () => {
   it("is 3 EUR by default in the planner", () => {
     const stores = [chain("a"), chain("b")];
     const rows = [price("milch", "a", 1), price("mehl", "a", 3), price("milch", "b", 3), price("mehl", "b", 1)];
-    // one store: 4,00 (the other item at the usual 2,00); both: 2,00, a saving of 2,00, less than 3,00
+    // one store: 4,00 (both items at its own prices); both stores: 2,00, a saving of 2,00, less than 3,00
     const r = planShopping([items[0], items[1]], stores, rows, req({ maxStores: 2 }));
     expect(r.byStoreCount.map((p) => p?.ranking)).toEqual([4, 2]);
     expect(ids(r.best)).toHaveLength(1);

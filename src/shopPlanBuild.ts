@@ -252,7 +252,8 @@ export function buildPlan(ctx: Context, subset: number[], allowEmpty: boolean): 
       ranking,
       choice,
       missing,
-      ...(subset.some((i) => stores[i].fullRange) ? { fullRange: true as const } : {}),
+      // Only a store the plan visits: a chosen store with nothing to buy is not on the route, so nothing is bought there (P4 of 07.12.2026).
+      ...(visited.some((i) => stores[i].fullRange) ? { fullRange: true as const } : {}),
     },
     subset,
     at,

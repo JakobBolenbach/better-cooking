@@ -30,6 +30,8 @@ export const shopPlanDe = {
     "Fahrt nicht gezählt: Für {stores} ist keine Entfernung notiert (Zeile „- Entfernung:“ im Abschnitt des Ladens in der Läden-Notiz).",
   shopPlanMissing: "Nicht in diesem Plan",
   shopPlanMissingUnknown: "Ohne bekannten Preis in diesem Plan",
+  shopPlanMissingElsewhereUsual:
+    "{item}: woanders am günstigsten {price} bei {store}, gezählt mit dem üblichen Preis {usual}",
   shopPlanMissingUsual: "{item}: Preis hier unbekannt, gezählt mit dem üblichen Preis {price}",
   shopPlanMissingElsewhere: "{item}: woanders am günstigsten {price} bei {store}",
   shopPlanMissingNone: "{item}: noch kein Preis",
