@@ -356,8 +356,8 @@ export interface ChainSource {
   /** The chain publishes no offers page (REWE): `fetchOffers` is never called, only the regular prices of list items are read (and prices below the regular one as `dayOffers`). */
   noOffers?: true;
   /**
-   * The chain costs one request per due item (REWE, ADR 0018): every due item is asked in one run, the items without any known price for this chain first, then those with
-   * the oldest price, so a run that stops early (a refusal, a cancel) has asked the neediest ones.
+   * The chain costs one request per due item (REWE, ADR 0018): every due item is asked in one run up to the general limit of requests per chain and run (src/priceFetch.ts),
+   * the items without any known price for this chain first, then those with the oldest price, so a run that stops early (a refusal, a cancel, the limit) has asked the neediest ones.
    */
   perItem?: true;
   /** The chain's offers come as one big file (about `mb` MB, Lidl's PDF): read only on the user's explicit tap, never in an automatic fetch (`fetchOffers` gets `OfferExtras.binary`). */

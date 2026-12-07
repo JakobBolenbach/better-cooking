@@ -20,7 +20,7 @@ const search = () =>
   });
 
 describe("REWE block", () => {
-  it("says honestly that the terms could not be checked and REWE has not agreed, before anything is sent, and starts with the postcode of the place", async () => {
+  it("says honestly that no rule on automated reading was found and REWE has not agreed, before anything is sent, and starts with the postcode of the place", async () => {
     await mount(PLACE);
     const block = g.root.querySelector("[data-rewe]")!;
     expect(block.querySelector("[data-rewe-info]")!.textContent).toBe(

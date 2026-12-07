@@ -1,6 +1,6 @@
 // REWE, what the market search and the price reader share (ADR 0018 "REWE prices from the stationary product search"): the host, the market id as the
 // plugin stores it, the two addresses it asks (the market selection of the pickup service for a postcode, the stationary product search of one market
-// for one item) and the cap of items per run. Nothing else of www.rewe.de is ever asked: not the shop product search (robots.txt disallows it), not the
+// for one item). Nothing else of www.rewe.de is ever asked: not the shop product search (robots.txt disallows it), not the
 // offer or shop pages (a Cloudflare challenge), not the app interface. Pure, no Obsidian, no network. Tests: tests/chains/reweMarkets.test.ts and reweSearch.test.ts.
 
 import { FetchFailure } from "./types";
