@@ -20,8 +20,6 @@ import { parseProductChoices } from "./productChoices";
 /** What the service tells the load besides the host: whether the reference box is ticked, whether the user's tap took over, and where to show a closed day. */
 export interface LoadDeps {
   referenceAllowed: boolean;
-  /** The device is a phone or tablet: an automatic try leaves out the chains that are desktop only (REWE). */
-  mobile?: boolean;
   abandoned: () => boolean;
   show: (state: FetchState) => void;
 }
@@ -84,7 +82,7 @@ export async function loadRun(host: FetchHost, request: RunRequest, day: string,
   if (ref && (referenceWanted.length || !request.auto)) targets = [...targets, ref];
   if (request.auto) {
     const tries = triesFrom(host.autoTries, day);
-    const plain = targets.filter((t) => !t.reference && !(d.mobile && t.chain?.desktopOnly));
+    const plain = targets.filter((t) => !t.reference);
     const kept = autoChains(plain, texts, items, day, tries, choices, migrate);
     const keptRef =
       ref && referenceWanted.length && targets.includes(ref)

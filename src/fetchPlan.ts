@@ -195,10 +195,10 @@ export interface PlanOptions {
   choices?: readonly ProductChoice[];
   store?: string;
   /**
-   * At most this many items (a chain that costs one request per item, `ChainSource.maxItems`): the items without any fitting stored price first, then those whose
-   * newest stored price is oldest; the rest stay due and are not dropped.
+   * Order the due items for a chain that costs one request per item (`ChainSource.perItem`): the items without any fitting stored price first, then those whose
+   * newest stored price is oldest, so a run that stops early has asked those.
    */
-  cap?: number;
+  neediestFirst?: boolean;
 }
 
 /** The folded titles the choices refuse for an item at a store. */
@@ -232,15 +232,14 @@ export function dueItems(
     );
     out.push({ ...item, ...(pages.length ? { pages } : {}) });
   }
-  return options.cap === undefined ? out : cut(out, newest, options.cap);
+  return options.neediestFirst ? neediestFirst(out, newest) : out;
 }
 
-/** The first `cap` of the due items: no stored price (day "") first, then the oldest price; the list order decides between equals. */
-function cut(due: WantedItem[], newest: ReadonlyMap<string, string>, cap: number): WantedItem[] {
+/** The due items, no stored price (day "") first, then the oldest price; the list order decides between equals. */
+function neediestFirst(due: WantedItem[], newest: ReadonlyMap<string, string>): WantedItem[] {
   return due
     .map((item, i) => ({ item, i, day: newest.get(item.key) ?? "" }))
     .sort((a, b) => a.day.localeCompare(b.day) || a.i - b.i)
-    .slice(0, cap)
     .map((x) => x.item);
 }
 
@@ -281,7 +280,7 @@ export function planStore(
       (options.force === true || !offersFresh(catalog?.header, today)),
     wanted:
       chain.fetchRegular && !regularHeld(chain, catalog?.header, today, options)
-        ? dueItems(items, catalog, today, { ...options, ...(chain.maxItems ? { cap: chain.maxItems } : {}) })
+        ? dueItems(items, catalog, today, { ...options, ...(chain.perItem ? { neediestFirst: true } : {}) })
         : [],
   };
 }

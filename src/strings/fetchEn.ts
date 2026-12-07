@@ -18,8 +18,6 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
   fetchMarketSearch:
     "{name}: the market does not answer any more. The earlier prices are kept. Search for the market again under “Where do you shop?”.",
   fetchUnavailable: "{name}: not available (prices by hand)",
-  fetchThisDevice:
-    "{name}: not available on this device yet (prices by hand), the cookie check has not been run on phones",
   fetchNoMarket: "{name}: no store with the chain's own market number yet (search under “Where do you shop?”)",
   fetchMarketGone: "{name}: its markets are no longer listed, skipped",
   fetchForeign: "{name}: {note} is not a Better Cooking note and stays as it is; please rename or move it.",

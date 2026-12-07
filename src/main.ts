@@ -133,7 +133,6 @@ export default class BetterCookingPlugin extends Plugin {
     stores: this.stores,
     confirmation: localStore(this.app, LOCAL_KEYS.nearConfirmed),
     version: this.manifest.version,
-    mobile: Platform.isMobile,
   });
   /** Loyalty cards note and card photos (ADR 0012). */
   cards = new CardsService({

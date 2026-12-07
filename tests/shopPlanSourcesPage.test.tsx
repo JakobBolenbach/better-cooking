@@ -111,7 +111,7 @@ describe("the summary of what was searched", () => {
     expect(chainWhat({ ...lidl, damaged: true }, false, false)).toBe("prices note damaged");
   });
 
-  it("a chain without an offers page never says offers, and a phone is not promised a fetch", () => {
+  it("a chain without an offers page never says offers, and a blocked fetch promises nothing", () => {
     const rewe = {
       id: "rewe",
       name: "REWE",
@@ -128,7 +128,7 @@ describe("the summary of what was searched", () => {
     expect(chainWhat({ ...rewe, regular: "notYet", noNote: true })).toBe(
       "no prices note yet, “Fetch prices” creates it",
     );
-    // on a phone the source says blocked: the line does not promise "Fetch prices" creates the note
+    // a blocked fetch (a note in the way, a chain not ready): the line does not promise "Fetch prices" creates the note
     expect(chainWhat({ ...rewe, regular: "notYet", noNote: true, fetch: "blocked" })).toBe("no prices note yet");
   });
 

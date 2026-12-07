@@ -134,9 +134,9 @@ export const nearEn: Record<keyof typeof nearDe, string> = {
   reweIntro:
     "REWE has no list of all its markets. Enter your postcode, Better Cooking asks the market selection of rewe.de for markets with a pickup service, and you pick a market. The shelf prices for your shopping list are then fetched from it.",
   reweInfo:
-    "REWE's terms of use could not be checked and REWE has not agreed. If you switch REWE on here, you query the product search of your market on your own responsibility.",
+    "We found no rule on automated reading in REWE's terms of use, but REWE has not agreed. If you switch REWE on here, you query the product search of your market on your own responsibility.",
   reweNoticeInfo:
-    "REWE's terms of use could not be checked and REWE has not agreed. By confirming, you query the product search of your REWE market on your own responsibility: the number of the market and the name of every ingredient of your shopping list go to REWE, one request per ingredient, at most 40 per run.",
+    "We found no rule on automated reading in REWE's terms of use, but REWE has not agreed. By confirming, you query the product search of your REWE market on your own responsibility: the number of the market and the name of every ingredient of your shopping list go to REWE, one request per ingredient.",
   reweLabel: "Postcode for REWE",
   reweSent:
     'Your postcode and your IP address are sent to www.rewe.de, one request, only when you tap "Search REWE markets". When prices are fetched, the number of the market and the name of every ingredient of your list go to REWE.',
@@ -155,6 +155,4 @@ export const nearEn: Record<keyof typeof nearDe, string> = {
   reweNone:
     "REWE names no market with a pickup service here. Only markets with a pickup service are found. Try another postcode.",
   reweDone: "{name} added.",
-  reweNotHere:
-    "REWE is not available on phones yet: it has not been checked that requests stay free of cookies there. Pick your REWE market on a computer, and fetch the prices there too.",
 };

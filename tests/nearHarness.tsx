@@ -84,8 +84,6 @@ export const st: {
   edekaAnswer: ChainSearch;
   /** What the search of REWE's markets answers. */
   reweAnswer: ChainSearch;
-  /** REWE is offered on this device (false: a phone). */
-  reweOffered: boolean;
   /** The text of the prices notes per chain id that the page gets (what the plugin reads from the vault). */
   catalogs: Record<string, string> | undefined;
 } = {
@@ -100,7 +98,6 @@ export const st: {
   searchGate: undefined,
   edekaAnswer: { chain: edeka, status: "found", markets: [EDEKA_MARKET] },
   reweAnswer: { chain: rewe, status: "found", markets: [REWE_MARKET] },
-  reweOffered: true,
   catalogs: undefined,
 };
 /** The gate as the price fetcher holds it while `fetching` is set (the pages follow the gate, #300). */
@@ -155,7 +152,6 @@ const api: NearApi = {
     calls.edeka.push(typed);
     return Promise.resolve(st.edekaAnswer);
   },
-  reweOffered: () => st.reweOffered,
   findRewe: (typed) => {
     calls.rewe.push(typed);
     return Promise.resolve(st.reweAnswer);
@@ -276,7 +272,6 @@ afterEach(() => {
   st.searchGate = undefined;
   st.edekaAnswer = { chain: edeka, status: "found", markets: [EDEKA_MARKET] };
   st.reweAnswer = { chain: rewe, status: "found", markets: [REWE_MARKET] };
-  st.reweOffered = true;
   st.catalogs = undefined;
   calls.geocode.length = calls.search.length = calls.setPlace.length = calls.edeka.length = calls.rewe.length = 0;
   calls.tiles = 0;

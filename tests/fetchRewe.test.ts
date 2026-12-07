@@ -1,4 +1,4 @@
-// "Fetch prices" for a REWE store over a fake vault and a fake transport (ADR 0018): one request per due item, the note of the chain, nothing on a phone.
+// "Fetch prices" for a REWE store over a fake vault and a fake transport (ADR 0018): one request per due item, the note of the chain, the same on a phone.
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 vi.mock("obsidian", () => {
@@ -28,6 +28,7 @@ import { PriceCatalogs } from "../src/priceCatalogService";
 import type { Transport } from "../src/priceFetch";
 import { BUTTER, searchAnswer } from "./chains/reweFixtures";
 import { fakeVault } from "./vaultFake";
+import { NOTICE_VERSION } from "../src/fetchDevice";
 
 const STORES =
   "# Stores\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| REWE | REWE Markt Musterweg | Musterweg 2, 50667 Köln | | 4300101 | yes |\n";
@@ -106,18 +107,28 @@ describe("a REWE run", () => {
   it("names the host in the notice's list of chains in use", () => {
     expect(setup().fetcher.chainsInUse(STORES)).toEqual([{ name: "REWE", hosts: ["www.rewe.de"] }]);
   });
-  it("sends nothing on a phone, says so, and leaves the host out of the notice", async () => {
+  it("runs on a phone as on a desktop and names the host in the notice (owner decision of 07.12.2026)", async () => {
     const r = setup({ mobile: true });
     await r.fetcher.run();
-    expect(r.asked).toEqual([]);
-    expect(r.texts.has("Prices/REWE.md")).toBe(false);
-    expect(summarizeRun(r.fetcher.state().entries!, "en")).toContain("REWE: not available on this device yet");
-    expect(r.fetcher.chainsInUse(STORES)).toEqual([]);
+    expect(r.asked.length).toBeGreaterThan(0);
+    expect(r.texts.has("Prices/REWE.md")).toBe(true);
+    expect(summarizeRun(r.fetcher.state().entries!, "en")).toMatch(/^REWE: /);
+    expect(r.fetcher.chainsInUse(STORES)).toEqual([{ name: "REWE", hosts: ["www.rewe.de"] }]);
   });
-  it("makes no automatic try on a phone", async () => {
-    const r = setup({ mobile: true });
-    await r.fetcher.run({ auto: true });
-    expect(r.asked).toEqual([]);
-    expect(r.fetcher.state().entries ?? []).toEqual([]);
+  it("an automatic try on a phone asks REWE once the current notice is confirmed, and not with the notice of 06.12.2026", async () => {
+    const local = (value: unknown) => ({ load: () => value, save: () => undefined });
+    const now = setup({ mobile: true, autoSwitch: local(true), hostsConfirmation: local(NOTICE_VERSION) });
+    await now.fetcher.auto();
+    expect(now.asked.length).toBeGreaterThan(0);
+    const old = setup({ mobile: true, autoSwitch: local(true), hostsConfirmation: local("2026-12-06") });
+    await old.fetcher.auto();
+    expect(old.asked).toEqual([]);
+  });
+  it("asks every due item up to the general limit of 100 requests, the neediest first, and the rest stays due", async () => {
+    const list = `# List\n\n${Array.from({ length: 101 }, (_, i) => `- [ ] 1 Zutat${String.fromCharCode(97 + (i % 26))}${String.fromCharCode(97 + Math.floor(i / 26))}`).join("\n")}\n`;
+    const r = setup({ shoppingText: async () => list });
+    await r.fetcher.run();
+    expect(r.asked.filter((u) => u.includes("/api/stationary-product-search/"))).toHaveLength(100);
+    expect(summarizeRun(r.fetcher.state().entries!, "en")).toMatch(/^REWE: /);
   });
 });

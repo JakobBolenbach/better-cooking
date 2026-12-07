@@ -1,4 +1,4 @@
-// A REWE price fetch through the whole way: the plan (no offers part, at most 40 items, the items without a price first), the chain's rows, the note the run writes
+// A REWE price fetch through the whole way: the plan (no offers part, every due item, the items without a price first), the chain's rows, the note the run writes
 // (one prices note for the chain, the market in its header, the lower price as an offer of the day), and the next day, when the offer is over.
 import { describe, expect, it } from "vitest";
 import { rewe } from "../../src/chains/rewe";
@@ -126,8 +126,8 @@ describe("a REWE run", () => {
 describe("the plan for a chain that costs one request per item", () => {
   const many = (n: number) =>
     Array.from({ length: n }, (_, i) => want(`k${i}`, `Artikel${String.fromCharCode(97 + (i % 26))}${i}`));
-  it("takes at most 40 due items", () => {
-    expect(planStore(rewe, undefined, many(60), "2026-12-08").wanted).toHaveLength(40);
+  it("takes every due item in one run, also more than 40 (owner decision of 07.12.2026)", () => {
+    expect(planStore(rewe, undefined, many(60), "2026-12-08").wanted).toHaveLength(60);
     expect(planStore(rewe, undefined, many(12), "2026-12-08").wanted).toHaveLength(12);
   });
   it("puts the items without any stored price first, then the oldest price, and keeps the list order among equals", () => {
@@ -159,8 +159,9 @@ describe("the plan for a chain that costs one request per item", () => {
       ],
     };
     const items = [want("z", "Zwiebeln"), want("b", "Butter"), want("m", "Mehl"), want("e", "Eier")];
-    const due = dueItems(items, catalog, "2026-12-20", { cap: 3 });
-    expect(due.map((d) => d.key)).toEqual(["m", "e", "b"]);
+    const due = dueItems(items, catalog, "2026-12-20", { neediestFirst: true });
+    expect(due.map((d) => d.key)).toEqual(["m", "e", "b", "z"]);
+    expect(planStore(rewe, catalog, items, "2026-12-20").wanted.map((d) => d.key)).toEqual(["m", "e", "b", "z"]);
     expect(dueItems(items, catalog, "2026-12-20").map((d) => d.key)).toEqual(["z", "b", "m", "e"]);
   });
 

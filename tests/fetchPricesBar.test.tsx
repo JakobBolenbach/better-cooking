@@ -141,11 +141,12 @@ describe("the Fetch prices bar", () => {
     expect(g.root.textContent).toContain("www.rewe.de");
     expect(g.root.querySelector("[data-edeka-info]")).toBeNull();
     const info = g.root.querySelector("[data-rewe-info]")!.textContent;
-    expect(info).toContain("REWE's terms of use could not be checked and REWE has not agreed");
+    expect(info).toContain("We found no rule on automated reading in REWE's terms of use, but REWE has not agreed");
     expect(info).toContain(
       "By confirming, you query the product search of your REWE market on your own responsibility",
     );
-    expect(info).toContain("at most 40 per run");
+    expect(info).toContain("one request per ingredient.");
+    expect(info).not.toContain("at most 40");
     expect(info).not.toMatch(/forbid/);
     expect(g.root.textContent).toContain(
       "for REWE the number of your market and the name of an ingredient per request",
