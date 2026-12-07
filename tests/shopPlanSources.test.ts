@@ -103,13 +103,14 @@ describe("planSources: what is read per chain", () => {
     expect(of(input(["Aldi Süd"], { "aldi-sued": over }), "aldi-sued")?.regular).toBe("notYet");
   });
 
-  it("REWE has no offers page, and a phone is not promised a fetch of a desktop only chain", () => {
+  it("REWE has no offers page and is ready to fetch", () => {
     const rewe = "| REWE | REWE Markt | | | 4300101 | yes |";
     const text = `# Stores\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n${rewe}\n`;
-    const plan = (mobile?: boolean) =>
-      planInput(LIST, text, { catalogs: {}, today: TODAY, ...(mobile ? { mobile } : {}) });
-    expect(of(plan(), "rewe")).toMatchObject({ noOffers: true, fetch: "ready", noNote: true });
-    expect(of(plan(true), "rewe")).toMatchObject({ noOffers: true, fetch: "blocked", noNote: true });
+    expect(of(planInput(LIST, text, { catalogs: {}, today: TODAY }), "rewe")).toMatchObject({
+      noOffers: true,
+      fetch: "ready",
+      noNote: true,
+    });
     expect(of(input(["Penny"], {}), "penny")?.noOffers).toBeUndefined();
   });
 

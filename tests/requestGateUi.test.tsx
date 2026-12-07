@@ -55,7 +55,6 @@ const near = (
     requests: gate,
     findEdeka,
     findRewe: findEdeka,
-    reweOffered: () => true,
     cancel,
     search,
     setPlace,

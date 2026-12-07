@@ -17,9 +17,6 @@ export function parseMarketId(id: string | undefined): string | undefined {
   return t && MARKET_ID.test(t) ? t : undefined;
 }
 
-/** At most this many items are asked per run, one request each (ADR 0018, Engineer choice 1); the others stay due for the next day. */
-export const MAX_ITEMS = 40;
-
 /** A German postcode: five digits. The market selection takes nothing else. */
 export const ZIP = /^\d{5}$/;
 

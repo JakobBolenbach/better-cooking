@@ -106,18 +106,12 @@ describe("a REWE run", () => {
   it("names the host in the notice's list of chains in use", () => {
     expect(setup().fetcher.chainsInUse(STORES)).toEqual([{ name: "REWE", hosts: ["www.rewe.de"] }]);
   });
-  it("sends nothing on a phone, says so, and leaves the host out of the notice", async () => {
+  it("runs on a phone as on a desktop and names the host in the notice (owner decision of 07.12.2026)", async () => {
     const r = setup({ mobile: true });
     await r.fetcher.run();
-    expect(r.asked).toEqual([]);
-    expect(r.texts.has("Prices/REWE.md")).toBe(false);
-    expect(summarizeRun(r.fetcher.state().entries!, "en")).toContain("REWE: not available on this device yet");
-    expect(r.fetcher.chainsInUse(STORES)).toEqual([]);
-  });
-  it("makes no automatic try on a phone", async () => {
-    const r = setup({ mobile: true });
-    await r.fetcher.run({ auto: true });
-    expect(r.asked).toEqual([]);
-    expect(r.fetcher.state().entries ?? []).toEqual([]);
+    expect(r.asked.length).toBeGreaterThan(0);
+    expect(r.texts.has("Prices/REWE.md")).toBe(true);
+    expect(summarizeRun(r.fetcher.state().entries!, "en")).toMatch(/^REWE: /);
+    expect(r.fetcher.chainsInUse(STORES)).toEqual([{ name: "REWE", hosts: ["www.rewe.de"] }]);
   });
 });

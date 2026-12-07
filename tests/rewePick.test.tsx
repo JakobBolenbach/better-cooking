@@ -24,7 +24,7 @@ describe("REWE block", () => {
     await mount(PLACE);
     const block = g.root.querySelector("[data-rewe]")!;
     expect(block.querySelector("[data-rewe-info]")!.textContent).toBe(
-      "REWE's terms of use could not be checked and REWE has not agreed. If you switch REWE on here, you query the product search of your market on your own responsibility.",
+      "We found no rule on automated reading in REWE's terms of use, but REWE has not agreed. If you switch REWE on here, you query the product search of your market on your own responsibility.",
     );
     expect(field().value).toBe("50667");
     expect(block.textContent).toContain("Your postcode and your IP address are sent to www.rewe.de");
@@ -37,7 +37,7 @@ describe("REWE block", () => {
     setLanguage("de");
     await mount(PLACE);
     expect(g.root.querySelector("[data-rewe-info]")!.textContent).toBe(
-      "REWEs Nutzungsbedingungen konnten nicht geprüft werden, REWE hat nicht zugestimmt. Wenn du REWE hier einschaltest, fragst du die Produktsuche deines Marktes auf eigene Verantwortung ab.",
+      "In REWEs Nutzungsbedingungen haben wir keine Regel zum automatischen Auslesen gefunden, REWE hat aber nicht zugestimmt. Wenn du REWE hier einschaltest, fragst du die Produktsuche deines Marktes auf eigene Verantwortung ab.",
     );
     expect(g.root.querySelector("[data-rewe]")!.textContent).not.toMatch(/[—–]/);
   });
@@ -104,20 +104,6 @@ describe("REWE block", () => {
       expect(g.root.querySelector("[data-rewe-says]")!.textContent).toContain(text);
       expect(g.root.querySelector("[data-rewe-results]")).toBeNull();
     }
-  });
-  it("offers no search on a phone and says why (the cookie check has not run there)", async () => {
-    st.reweOffered = false;
-    await mount(PLACE);
-    const block = g.root.querySelector("#rz-rewe")!;
-    expect(block.querySelector("[data-rewe-not-here]")!.textContent).toContain("REWE is not available on phones yet");
-    expect(block.querySelector("[data-rewe-search]")).toBeNull();
-    expect(block.querySelector("input")).toBeNull();
-    expect(calls.rewe).toEqual([]);
-    setLanguage("de");
-    await mount(PLACE);
-    const de = g.root.querySelector("[data-rewe-not-here]")!.textContent;
-    expect(de).toContain("REWE ist auf dem Handy noch nicht verfügbar");
-    expect(de).not.toMatch(/[—–]/);
   });
   it("waits while a price fetch is on", async () => {
     st.fetching = true;

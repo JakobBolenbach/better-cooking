@@ -1,5 +1,5 @@
 // REWE, regular prices on demand (ADR 0018): the stationary product search of the user's market, GET /api/stationary-product-search/products?query=<item>&wwIdent=<market id>,
-// one request per list item (at most MAX_ITEMS per run, the plan puts the items without any price first), answers JSON `{ products: [...] }` with about twelve products of that
+// one request per list item (every due item in one run, the plan puts the items without any price first), answers JSON `{ products: [...] }` with about twelve products of that
 // market's shelf. A product is read for: `id` (the article number, no GTIN), `title`, `pricing.current` and `pricing.regular` (cents), `pricing.refund` (deposit, cents),
 // `pricing.grammage` (the pack, "500ml (1 l = 1,98 €)") and `pricing.base` (unit price in cents with `quantity` and `unit` "KG" or "L"). Not read, not stored: the image address, the brand
 // text, the commodity group, `availableInOnlineShop`. Only the first buy name of an item is searched (no second try). The products are matched against the item by `productMatch`, at most
@@ -22,7 +22,7 @@ import {
   unitPriceText,
 } from "./common";
 import { changed } from "./offerWeek";
-import { MAX_ITEMS, ORIGIN, parseMarketId, refuseHtml, searchPath } from "./reweData";
+import { ORIGIN, parseMarketId, refuseHtml, searchPath } from "./reweData";
 import { FetchFailure, type ChainOutcome, type FetchedProduct, type Get, type Market, type WantedItem } from "./types";
 
 /** More products than this in one answer are not read (the service gave 12). */
@@ -181,7 +181,7 @@ function finish(run: Run): ChainOutcome {
 }
 
 /**
- * Regular prices for the wanted items, one request each, at most MAX_ITEMS (the plan has cut the list already; this is the guard). `products`, `dayOffers` and `misses` come back for
+ * Regular prices for the wanted items, one request each, every item the plan found due (ADR 0018, owner decision of 07.12.2026). `products`, `dayOffers` and `misses` come back for
  * `ok` and `partial` (limit, cancel, unreadable answers, and a timeout, no connection or an oversized answer once a row or a miss was read); every other status has none (types.ts).
  */
 export async function fetchReweRegular(
@@ -193,7 +193,7 @@ export async function fetchReweRegular(
   const id = parseMarketId(market?.id);
   if (!id) return { status: "error", products: [], urls: [], note: "REWE: no valid market was chosen." };
   const run: Run = { urls: [], products: new Map(), offers: new Map(), misses: [], unreadable: 0, parsed: 0 };
-  const items = wanted.slice(0, MAX_ITEMS);
+  const items = wanted;
   try {
     for (const [i, item] of items.entries()) {
       const stop = await searchItem(item, id, items.length - 1 - i, get, run, today);

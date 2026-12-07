@@ -149,11 +149,11 @@ describe("fetchReweRegular", () => {
     expect(out.misses).toEqual(["k"]);
     expect(calls[0].url).toBe(`${ORIGIN}${path("Kardamom")}`);
   });
-  it("asks at most 40 items", async () => {
+  it("asks every item it gets, also more than 40", async () => {
     const items = Array.from({ length: 45 }, (_, i) => want(`k${i}`, `Butter${"x".repeat(i)}`));
     const { get, calls } = fakeGet(Object.fromEntries(items.map((i) => [path(i.name), searchAnswer([])])), ORIGIN);
     await fetchReweRegular(MARKET, items, get, TODAY);
-    expect(calls).toHaveLength(40);
+    expect(calls).toHaveLength(45);
   });
   it("sends nothing and is an error without a valid market id", async () => {
     const { get, calls } = fakeGet({}, ORIGIN);

@@ -25,8 +25,6 @@ export interface NearHost {
   gate?: GateView;
   confirmation: LocalStore;
   version: string;
-  /** The device is a phone or tablet (Platform.isMobile): REWE is not offered there yet (ADR 0018 choice 7). */
-  mobile?: boolean;
   /** Test seam: the transport of the tiles (the plugin's `requestUrl`). */
   fetchTile?: TileFetch;
 }
@@ -46,7 +44,6 @@ export function nearApi(host: NearHost): NearApi {
     },
     findEdeka: (typed) => markets(edeka, typed),
     findRewe: (typed) => markets(rewe, typed),
-    reweOffered: () => host.mobile !== true,
     setPlace: (change) => host.stores.setPlace(change),
     confirmed: () => {
       try {

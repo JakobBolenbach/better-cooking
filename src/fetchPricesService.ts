@@ -273,9 +273,7 @@ export class PriceFetcher implements PricesApi {
       this.foundRegions(storesText),
     );
     const own = targets.flatMap((t) =>
-      t.chain && !t.chain.large && !(this.mobile && t.chain.desktopOnly)
-        ? [{ name: t.name, hosts: [...t.chain.hosts] }]
-        : [],
+      t.chain && !t.chain.large ? [{ name: t.name, hosts: [...t.chain.hosts] }] : [],
     );
     // The reference fetch asks Aldi Nord too when no store of it is in use: the notice names it.
     const ref = referenceTarget(this.host.reference?.() === true, targets);
@@ -353,7 +351,6 @@ export class PriceFetcher implements PricesApi {
       const day = todayIso((this.host.now ?? (() => new Date()))());
       const loaded = await loadRun(this.host, request, day, {
         referenceAllowed: this.referenceAllowed(),
-        mobile: this.mobile,
         abandoned: () => this.abandonAuto,
         show: (state) => this.set(state),
       });

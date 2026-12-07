@@ -20,8 +20,6 @@ export interface PickSpec {
     search: Key;
     searching: Key;
     needText: Key;
-    /** The chain is not offered on this device (a phone, REWE); undefined for a chain that is offered everywhere. */
-    notHere?: Key;
     /** The typed text has no postcode (REWE's market selection takes only a postcode); same as `none` for EDEKA, which takes a place too. */
     needZip: Key;
     pick: Key;
@@ -76,7 +74,6 @@ export const REWE_PICK: PickSpec = {
     searching: "reweSearching",
     needText: "reweNeedText",
     needZip: "reweNeedZip",
-    notHere: "reweNotHere",
     pick: "rewePick",
     choose: "reweChooseLabel",
     added: "reweAdded",

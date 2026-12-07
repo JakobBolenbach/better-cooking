@@ -1,7 +1,7 @@
 # 0018: REWE prices from the stationary product search
 
 - Status: Accepted
-- Date: 2026-12-06
+- Date: 2026-12-06, amended 2026-12-07 (owner decisions, see "Owner decisions of 07.12.2026")
 - Decided by: Jakob Bolenbach (owner decision 06.12.2026, issue #418); the choices of the Engineer are listed in their own section and stand only until the owner confirms or changes them
 
 ## Context
@@ -124,6 +124,18 @@ Run for the implementing pull request of #423, through Obsidian's own `requestUr
 4. **Choice 3** (the two prices) and **choice 1** (the cap and the order).
 5. **The headers `requestUrl` adds** (`Sec-Fetch-*`, `Priority`, `Accept-Language`, desktop measured): is "no other header" of decision 3 met by "none set by the plugin"? If he wants no `Sec-Fetch-*` on the wire, that is not in the plugin's control with `requestUrl`, and the only way to remove them is another HTTP layer, which would be a new ADR and is not proposed here.
 6. **Choice 8** (one unreadable answer among readable ones is skipped).
+
+## Owner decisions of 07.12.2026 (#471)
+
+The open points and the Engineer's choices above were put to the owner on 07.12.2026. Where this section differs from the text above, this section holds.
+
+- **Open point 1, the terms of use:** the owner read REWE's page "Nutzungsbedingungen" in a browser and found no clause on automated reading. The rule of ADR 0012 for a forbidding clause does not apply. The sentence where the market is picked and in the first-run notice says so: "We found no rule on automated reading in REWE's terms of use, but REWE has not agreed." (Choice 2 changes with it.)
+- **Choice 1, the cap of 40, is replaced.** The owner asked for the whole range in one request. Three plain requests on 07.12.2026 checked that: the market selection for the public sample postcode 10115 (200, 20 markets), the stationary search of one of them with an empty query (400) and with the query `*` (200, 12 products and a paging token `state`). The search answers in pages of 12 and refuses an empty query, so the whole range of a market would take more than a thousand requests. By the owner's fallback, **every due item of the shopping list is asked in one run, with no cap**. The order stays (items without any price for the chain first, then the oldest price, the list order among equals), so a run that stops early (a refusal, a cancel) has asked those (`ChainSource.perItem`).
+- **Open point 3 and choice 7, a phone:** REWE runs on phones and tablets too. The plugin still sets no cookie header, no referrer and no other header. Whether Obsidian's own HTTP layer on a phone keeps the cookies REWE's answers set and sends them back, as a browser does, is not tested; the owner accepts that. The phone gate (`ChainSource.desktopOnly`, REWE was its only user) is removed.
+- **Choices 3 and 4, the prices:** confirmed. The shelf price of the chosen market ("take what you can get; for shopping the shelf price makes more sense"), a lower current price as an offer of the fetch day.
+- **Choice 5, only pickup markets:** confirmed. No other public market search is known: a web search on 07.12.2026 found only the pickup path, and the app interface stays out (ADR 0012).
+- **Choice 8 and open point 5:** confirmed as built (one unreadable answer among readable ones is skipped; "no other header" means none set by the plugin).
+- **Consequences, "If REWE objects":** confirmed; the chain is removed in the next release.
 
 ## Consequences
 

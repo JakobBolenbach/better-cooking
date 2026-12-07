@@ -18,8 +18,6 @@ export const fetchDe = {
   fetchMarketSearch:
     "{name}: der Markt antwortet nicht mehr. Die bisherigen Preise bleiben. Suche den Markt unter „Wo kaufst du ein?“ neu.",
   fetchUnavailable: "{name}: nicht verfügbar (Preise von Hand)",
-  fetchThisDevice:
-    "{name}: auf diesem Gerät noch nicht verfügbar (Preise von Hand), der Test der Cookies steht für das Handy noch aus",
   fetchNoMarket: "{name}: noch keine Filiale mit der Marktnummer der Kette (Suche unter „Wo kaufst du ein?“)",
   fetchMarketGone: "{name}: die Märkte sind nicht mehr gelistet, übersprungen",
   fetchForeign: "{name}: {note} gehört nicht dem Plugin und bleibt unverändert; bitte umbenennen oder verschieben.",

@@ -1,11 +1,11 @@
 // REWE as a `ChainSource` (ADR 0018 "REWE prices from the stationary product search"): the user picks one pickup market (`findMarkets`: one request to the market selection
 // of www.rewe.de for the postcode the user typed, src/chains/reweMarkets.ts) and the prices are the stationary product search of that market (src/chains/reweSearch.ts), one
-// request per due list item, at most 40 a run, only on the user's tap or the confirmed automatic fetch. No offers page (`noOffers`: REWE's offer and shop pages answer with a
+// request per due list item, every due item in one run (the neediest first), on phones too, only on the user's tap or the confirmed automatic fetch. No offers page (`noOffers`: REWE's offer and shop pages answer with a
 // Cloudflare challenge and are never asked), no list of all markets (no radius search: `noRadius`). Only these two paths of www.rewe.de are used, with Obsidian's own request,
 // no cookie header and no other header from us. A refusal (403, 429, a challenge, a web page where JSON is expected) is `blocked` and never retried or worked around.
-// REWE has not agreed and its terms of use could not be read (ADR 0018); the user is told where the chain is chosen and in the first-run notice. Tests: tests/chains/rewe*.test.ts.
+// REWE has not agreed; the owner found no clause on automated reading in its terms of use (ADR 0018, 07.12.2026); the user is told where the chain is chosen and in the first-run notice. Tests: tests/chains/rewe*.test.ts.
 
-import { HOST, MAX_ITEMS } from "./reweData";
+import { HOST } from "./reweData";
 import { findReweMarkets } from "./reweMarkets";
 import { fetchReweRegular } from "./reweSearch";
 import type { ChainSource } from "./types";
@@ -20,8 +20,7 @@ export const rewe: ChainSource = {
   needsMarket: true,
   noRadius: true,
   noOffers: true,
-  desktopOnly: true,
-  maxItems: MAX_ITEMS,
+  perItem: true,
   findMarkets: findReweMarkets,
   // No offers page: nothing to read (the run never calls this, the plan has no offers part for the chain).
   fetchOffers: () => Promise.resolve({ status: "ok", products: [], urls: [] }),

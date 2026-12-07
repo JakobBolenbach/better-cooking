@@ -96,18 +96,6 @@ function ChainPick(p: {
     void p.edit.run(edit, tr(k.done, { name: m.name ?? m.label }));
   };
   const id = `rz-${spec.name}`;
-  // A phone does not search REWE's markets (the cookie check has not run there, ADR 0018 choice 7): the block says so and sends nothing.
-  if (spec.name === "rewe" && !p.api.reweOffered() && k.notHere)
-    return (
-      <section class="rz-near" id={id} aria-labelledby={`${id}-titel`} {...attr(spec, "")}>
-        <h2 id={`${id}-titel`} class="rz-setup-unter">
-          {tr(k.title)}
-        </h2>
-        <p class="rz-hinweis" {...attr(spec, "-not-here")}>
-          {tr(k.notHere)}
-        </p>
-      </section>
-    );
   return (
     <section class="rz-near" id={id} aria-labelledby={`${id}-titel`} {...attr(spec, "")}>
       <h2 id={`${id}-titel`} class="rz-setup-unter">
