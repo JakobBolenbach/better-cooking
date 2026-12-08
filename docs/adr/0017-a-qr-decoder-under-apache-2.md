@@ -47,7 +47,7 @@ ADR 0010 says that third-party components keep their own licenses and that "MIT 
 
 ## Choices by the Engineer (confirmed by the owner on 07.12.2026)
 
-**Confirmed by the owner on 07.12.2026 (#473):** every choice of this section, as built in #436.
+**Read as confirmed with the owner's answer Q1 of 07.12.2026 (#473; jsQR stays):** the choices of this section, as built in #436; the other choices were not answered one by one. _(Rewritten on 08.12.2026; the earlier wording said: "Confirmed by the owner on 07.12.2026 (#473): every choice of this section, as built in #436.")_
 
 The owner's decision of 06.12.2026 allowed jsQR for this use (on 07.12.2026 he clarified that his criterion is the license, not jsQR as such; see the answer under the open point). These details go beyond it; they are read as confirmed with the owner's answer Q1 of 07.12.2026 (#473; jsQR stays); the other choices were not answered one by one:
 
