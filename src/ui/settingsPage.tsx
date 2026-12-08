@@ -29,7 +29,7 @@ export type SettingsPageProps = SetupPageProps & {
   onCards?: () => void;
   /** Goes to the page Receipts (a link under the options of the shopping list, ADR 0014); unset: no link. */
   onReceipts?: () => void;
-  /** Goes to the page Purchase history (a link next to the receipt import, ADR 0014); unset: no link. It stays when the price comparison is off, which hides the other way in. */
+  /** Goes to the page Purchase history (a link next to the receipt import, ADR 0014); unset: no link. Given only while the price comparison is off, which hides the other way in (the button on Stores & prices). */
   onHistory?: () => void;
 };
 

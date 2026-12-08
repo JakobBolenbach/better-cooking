@@ -59,6 +59,10 @@ export function App(p: AppProps) {
   const shoppingUi = useShoppingUi(p.aisleStore);
   const storesUi = useStoresUi();
   const shopPlanUi = useShopPlanUi(p.planStoresStore);
+  // The price comparison was switched off: a form of "Stores & prices" must not stay open (an unsaved one would block every page change).
+  useEffect(() => {
+    if (p.priceComparison !== true) storesUi.setForm(null);
+  }, [p.priceComparison]);
   // An opened item whose line is gone (the note changed) is no layer any more.
   const openRowShown = useMemo(() => rowExists(p.shopping, shoppingUi.openRow), [p.shopping, shoppingUi.openRow]);
   const { page, goPage, slash } = usePageNav({

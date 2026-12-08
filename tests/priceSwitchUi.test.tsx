@@ -61,8 +61,10 @@ describe("the view's page", () => {
   }
   it("falls back to the shopping list from a saved price page while the setting is off", async () => {
     seen.length = 0;
-    for (const initial of ["stores", "shopPlan"] as const)
+    for (const initial of ["stores", "shopPlan"] as const) {
+      await act(() => render(null, g.root));
       await act(() => render(h(Nav, { initial, on: false }), g.root));
+    }
     expect(new Set(seen)).toEqual(new Set(["shopping"]));
   });
   it("keeps the price page with the setting on", async () => {

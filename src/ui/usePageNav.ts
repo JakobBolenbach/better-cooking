@@ -24,6 +24,10 @@ export function usePageNav(o: {
   const [chosen, setPage] = useState<Page>(canonicalPage(o.initial));
   // Also a saved or requested page, and a switch turned off while the page is open, fall back to the shopping list.
   const page = pageAllowed(chosen, o.priceOn);
+  // The fall-back is kept: switching the setting on later does not jump back to the old page unasked.
+  useEffect(() => {
+    if (chosen !== page) setPage(page);
+  }, [chosen, page]);
   const wantSearch = useRef(false);
 
   /** The one way to change the page: everything that lies above a page closes (see CLOSED_BY_PAGE_CHANGE). */

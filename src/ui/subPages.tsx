@@ -137,7 +137,7 @@ export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & 
         onStores={() => p.onPage("stores")}
         onCards={p.cards ? () => p.onPage("cards") : undefined}
         onReceipts={p.receipts ? () => p.onPage("receipts") : undefined}
-        onHistory={p.receiptHistory ? () => p.onPage("receiptHistory") : undefined}
+        onHistory={p.receiptHistory && !p.priceComparison ? () => p.onPage("receiptHistory") : undefined}
       />
     ) : null;
   if (p.page === "shopPlan")
