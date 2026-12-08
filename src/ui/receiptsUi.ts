@@ -13,6 +13,8 @@ export interface PickedFile {
 export interface ReceiptsApi {
   /** The preset of the box "Keep the original with this receipt" (a setting, off by default). */
   keepOriginalPreset: boolean;
+  /** The price comparison is on (ADR 0020): only then the review offers to add regular prices to the price book. */
+  priceBook?: boolean;
   /** Obsidian's own picker over the PDFs of the vault; resolves to the file (read only when asked), or undefined when the user closes it or there is no PDF. */
   pickFromVault: () => Promise<PickedFile | undefined>;
   /** Reads a PDF; a file over the cap is refused by its size, before its bytes are read. */

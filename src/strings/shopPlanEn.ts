@@ -60,6 +60,10 @@ export const shopPlanEn: Record<keyof typeof shopPlanDe, string> = {
   setShopReference: "Fetch reference prices",
   briefShopReference:
     "Get Aldi Nord's regular prices. A notice asks once per device; after a no, the ⋯ menu leads back.",
+  setShopExperimental: "Experimental: price comparison and shopping plan",
+  briefShopExperimental: "Fetches nearby store prices and plans where your list costs least. Still in progress.",
+  setShopExperimentalDesc:
+    "Fetches the prices of the stores near you and plans where your list costs least. Still in progress: much text and long waits.",
   setShopOld: "Mark regular prices as old after (days)",
   briefShopOld: "A regular price seen longer ago than this is marked old in the plan.",
   shopSettingBad: "Enter a valid number.",

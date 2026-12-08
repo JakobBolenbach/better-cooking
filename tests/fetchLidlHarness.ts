@@ -114,6 +114,7 @@ export function setup(
   let tries: unknown;
   const fetcher = new PriceFetcher({
     shoppingText: async () => opts.shopping ?? "# List\n",
+    enabled: () => true,
     storesText: async () => v.texts.get("Stores.md") ?? "",
     catalogs,
     confirmation: { load: () => true, save: () => undefined },

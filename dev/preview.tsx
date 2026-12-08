@@ -1,6 +1,7 @@
 // Preview without Obsidian: example recipes from tests/fixtures (or REZEPTE_ORDNER) plus examples without an image.
 // Recipe editor: konflikt=1 (the first save answers "changed on another device"). "Fetch again" mock: keinedaten=1 (page without recipe data, AI button).
 // ?einrichtung=1 (first-start guide; =welcome|recipes|imports|ai|first for a step, &bestehend=1 for an existing user), ?einstellungen=1 the page "Settings" (#219, #250; =ai|recipes|shopping|plan|cook|look|advanced opens a category; ?einrichtung=aendern is the old name).
+// ?preisvergleich=aus (the price comparison off, as by default in the plugin: no Plan and Stores & prices button; the preview has it on otherwise).
 // ?neu=1 (hint on what is new after an update), ?neu=modal (and its page), ?neu=viele (longer page).
 // ?startfehler=1 (line of a failed improvement start), ?verbessern=1 ("Improve with Claude"), ?verwaist=abweichend|wartet (card, and with &rezept=Focaccia the page agrees with it, #221), ?quellenlos=1 (recipes without a link: the question before "Improve with …").
 // URL parameters: ?lang=en&notizen=de&theme=dunkel&palette=obsidian|calm&rezept=<Name>&kochen=1&import=1&suche=…&versuch=1&leer=1&ordnerfehlt=1&auftrag=1&erstefassung=1
@@ -512,13 +513,15 @@ const near: NearApi = previewNear({
 });
 // The search buttons follow the same gate as the bar (?holen=sucht holds it, #300).
 if (pricesApi.requests) Object.assign(near, { requests: pricesApi.requests });
-const receiptsApi = previewReceipts({ mode: q.get("bons") });
+// ?preisvergleich=aus: the experimental price comparison is off, as in a new install (ADR 0020). The preview has it on, so the pages of the plan stay reachable.
+const priceOn = q.get("preisvergleich") !== "aus";
+const receiptsApi = previewReceipts({ mode: q.get("bons"), priceBook: priceOn });
 const receiptHistoryApi = previewReceiptHistory({ mode: q.get("verlauf") });
 const cardsApi = previewCards({ mode: q.get("karten"), english, render: () => renderPreview() });
 const settings = previewSettings({
   existing: q.has("bestehend"),
   render: () => renderPreview(),
-  ...(q.get("varianten") === "2" ? { patch: { shopMaxStores: 2 } } : {}),
+  patch: { shopExperimental: priceOn, ...(q.get("varianten") === "2" ? { shopMaxStores: 2 } : {}) },
 });
 function renderPreview() {
   const palette: Palette =
@@ -551,6 +554,7 @@ function renderPreview() {
       whatsNew: news,
       setup,
       settings,
+      priceComparison: priceOn,
       settingsStart: previewCategory(q.get("einstellungen")),
       shopping,
       cards: cardsApi,

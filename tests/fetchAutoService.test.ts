@@ -66,6 +66,7 @@ function setup(
   let today = DAY(8); // Tuesday
   const host: FetchHost = {
     shoppingText: async () => over.shopping ?? "# List\n",
+    enabled: () => true,
     storesText: async () => v.texts.get("Stores.md") ?? "",
     catalogs,
     confirmation: local("confirmed"),

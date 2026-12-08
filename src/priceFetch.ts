@@ -195,6 +195,7 @@ export function createPriceGet(
     throw new FetchFailure(kind, message, url);
   };
   const ended = (address: string): void => {
+    if (pace.allowed && !pace.allowed()) fail("cancelled", "the price comparison is off", address);
     if (cancelled) fail("cancelled", "cancelled", address);
     if (timedOut) fail("timeout", "the run ended after a timeout", address);
   };

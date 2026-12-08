@@ -3,11 +3,14 @@
 import type { RefObject } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { CLOSED_BY_PAGE_CHANGE, canonicalPage, pendingGoTo, type GoTo, type Page } from "./pages";
+import { pageAllowed } from "../priceSwitch";
 import type { EscapeLayer } from "./keyboard";
 import { tr } from "../i18n";
 
 export function usePageNav(o: {
   initial: Page;
+  /** The price comparison is on (ADR 0020): off, the pages "Stores & prices" and "Shopping plan" are not reachable and the view shows the shopping list instead. */
+  priceOn: boolean;
   goto?: GoTo;
   root: RefObject<HTMLElement>;
   onHint: (text: string, action?: { label: string; run: () => void }) => void;
@@ -18,7 +21,13 @@ export function usePageNav(o: {
   /** How each layer closes. */
   close: Partial<Record<EscapeLayer, () => void>>;
 }) {
-  const [page, setPage] = useState<Page>(canonicalPage(o.initial));
+  const [chosen, setPage] = useState<Page>(canonicalPage(o.initial));
+  // Also a saved or requested page, and a switch turned off while the page is open, fall back to the shopping list.
+  const page = pageAllowed(chosen, o.priceOn);
+  // The fall-back is kept: switching the setting on later does not jump back to the old page unasked.
+  useEffect(() => {
+    if (chosen !== page) setPage(page);
+  }, [chosen, page]);
   const wantSearch = useRef(false);
 
   /** The one way to change the page: everything that lies above a page closes (see CLOSED_BY_PAGE_CHANGE). */

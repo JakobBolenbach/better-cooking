@@ -4,6 +4,7 @@
 // render (like everything the UI sees), `settings` is read live: hand these closures to nothing that outlives a render.
 import { Notice, Platform, type App as ObsidianApp } from "obsidian";
 import { obsidianTileFetch } from "./tileTransport";
+import { gatedTileFetch, priceComparisonOn } from "./priceSwitch";
 import type BetterCookingPlugin from "./main";
 import { folderMissing } from "./folder";
 import { newsMayShow } from "./setup";
@@ -81,6 +82,7 @@ function dataProps({ v, s, p }: Ctx, theme: Theme) {
     theme,
     mode: p.settings.mode,
     palette: p.settings.palette,
+    priceComparison: priceComparisonOn(p.settings),
     canPrint: Platform.isDesktopApp,
     jobs: withKnownNotes(
       withoutFirstVersions(
@@ -133,7 +135,11 @@ function listProps({ v, s, p }: Ctx) {
     catalogs: s.catalogs,
     prices: p.priceFetch,
     searchRecord: p.searchState.load(),
-    routeKit: { version: p.manifest.version, fetchTile: obsidianTileFetch, mobile: Platform.isMobile },
+    routeKit: {
+      version: p.manifest.version,
+      fetchTile: gatedTileFetch(obsidianTileFetch, () => priceComparisonOn(p.settings)),
+      mobile: Platform.isMobile,
+    },
     near: p.near,
     migration: p.migration,
     onStoresEdit: (edit: StoresEdit) => v.editStores(edit),
@@ -162,6 +168,7 @@ function listProps({ v, s, p }: Ctx) {
     },
     receipts: {
       keepOriginalPreset: p.settings.keepReceiptOriginal,
+      priceBook: priceComparisonOn(p.settings),
       pickFromVault: () => pickPdfFromVault(p.app),
       readPdf: (f) => p.receipts.readPdf(f.name, f.size, f.read),
       readText: (text: string) => p.receipts.readText(text),

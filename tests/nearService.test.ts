@@ -22,6 +22,7 @@ const host = (over: Partial<Parameters<typeof nearApi>[0]> = {}) => {
       finder,
       stores,
       confirmation: { load: () => stored, save: (v: unknown) => void (stored = v) },
+      enabled: () => true,
       version: "1.2.0",
       fetchTile: vi.fn(),
       ...over,
@@ -89,6 +90,7 @@ describe("nearApi", () => {
     const { h } = host();
     const api = nearApi(h);
     expect(api.tiles.version).toBe("1.2.0");
-    expect(api.tiles.fetch).toBe(h.fetchTile);
+    void api.tiles.fetch("https://tile.openstreetmap.org/1/1/1.png", {});
+    expect(h.fetchTile).toHaveBeenCalledTimes(1);
   });
 });

@@ -109,6 +109,7 @@ describe("every setting is in the view", () => {
         aiPreset: "other",
         aiProvider: "openai",
         aiEndpoint: "https://api.openai.com/v1",
+        shopExperimental: true,
       },
       { claude: true, github: false },
     );
@@ -170,7 +171,7 @@ describe("one store with the settings tab", () => {
   });
 
   it("puts the cost per extra store and the cost per km behind More in Shopping", async () => {
-    await mount(fakeStore(), { page: "settings" }, { settingsStart: "shopping" });
+    await mount(fakeStore({ shopExperimental: true }), { page: "settings" }, { settingsStart: "shopping" });
     const group = g.root.querySelector(".rz-setup-aendern > details.rz-set-weitere")!;
     expect(group.querySelector("summary")?.textContent).toBe("More settings");
     expect(group.querySelector("#rz-set-shopStoreCost")).not.toBeNull();
@@ -180,19 +181,23 @@ describe("one store with the settings tab", () => {
   });
 
   it("always shows the cost per km under More, with the default", async () => {
-    await mount(fakeStore(), { page: "settings" }, { settingsStart: "shopping" });
+    await mount(fakeStore({ shopExperimental: true }), { page: "settings" }, { settingsStart: "shopping" });
     const sel = ".rz-setup-aendern > details.rz-set-weitere #rz-set-shopKmCost";
     expect((g.root.querySelector(sel) as HTMLInputElement).value).toBe("0");
   });
 
   it("shows a stored cost per km under More", async () => {
-    await mount(fakeStore({ shopKmCost: 0.8 }), { page: "settings" }, { settingsStart: "shopping" });
+    await mount(
+      fakeStore({ shopKmCost: 0.8, shopExperimental: true }),
+      { page: "settings" },
+      { settingsStart: "shopping" },
+    );
     const sel = ".rz-setup-aendern > details.rz-set-weitere #rz-set-shopKmCost";
     expect((g.root.querySelector(sel) as HTMLInputElement).value).toBe("0.8");
   });
 
   it("keeps the cost per km field while a value is typed (it does not unmount)", async () => {
-    const store = fakeStore();
+    const store = fakeStore({ shopExperimental: true });
     await mount(store, { page: "settings" }, { settingsStart: "shopping" });
     const sel = "#rz-set-shopKmCost";
     const before = g.root.querySelector(sel) as HTMLInputElement;

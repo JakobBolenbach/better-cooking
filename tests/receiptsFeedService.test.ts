@@ -56,6 +56,17 @@ async function saveWith(s: ReturnType<typeof setup>, over: Partial<Receipt> = {}
   return s.service.save(d, confirmed(d.receipt, over), false, feed);
 }
 
+describe("Save with the price comparison off (ADR 0020)", () => {
+  it("writes nothing to the Stores note, whatever the caller asks for", async () => {
+    const s = setup({ "Stores.md": STORES });
+    s.flags.shopExperimental = false;
+    const out = await saveWith(s);
+    expect(out.ok).toBe(true);
+    expect(out.ok && out.fed).toBeUndefined();
+    expect(prices(s)).toEqual([]);
+  });
+});
+
 describe("Save with the price book box on", () => {
   it("writes a row per confirmed regular line through the stop, with the link to the saved note, and no row for the offer line", async () => {
     const s = setup({ "Stores.md": STORES });

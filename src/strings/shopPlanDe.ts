@@ -60,6 +60,11 @@ export const shopPlanDe = {
   setShopReference: "Richtpreise holen",
   briefShopReference:
     "Aldi Nords normale Preise holen. Ein Hinweis fragt einmal pro Gerät; nach einem Nein führt das Menü ⋯ zurück.",
+  setShopExperimental: "Experimentell: Preisvergleich und Einkaufsplan",
+  briefShopExperimental:
+    "Holt die Preise der Läden in der Nähe und plant, wo deine Liste am wenigsten kostet. Noch in Arbeit.",
+  setShopExperimentalDesc:
+    "Holt die Preise der Läden in deiner Nähe und plant, wo deine Liste am wenigsten kostet. Noch in Arbeit: viel Text und lange Wartezeiten.",
   setShopOld: "Regulären Preis als alt markieren nach (Tagen)",
   briefShopOld: "Ein regulärer Preis, der länger her ist, wird im Plan als alt markiert.",
   shopSettingBad: "Gib eine gültige Zahl ein.",

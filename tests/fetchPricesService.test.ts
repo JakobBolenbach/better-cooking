@@ -53,6 +53,7 @@ function setup(
   const stored: { value?: unknown } = {};
   const fetcher = new PriceFetcher({
     shoppingText: async () => shopping,
+    enabled: () => true,
     storesText: async () => v.texts.get("Stores.md") ?? "",
     catalogs,
     confirmation: { load: () => stored.value, save: (x) => void (stored.value = x) },
@@ -117,6 +118,7 @@ describe("a run", () => {
     const before = parseCatalog(r.texts.get("Prices/Aldi Nord.md")!);
     const blocked = new PriceFetcher({
       shoppingText: async () => "",
+      enabled: () => true,
       storesText: async () => STORES,
       catalogs: new PriceCatalogs({
         app: { vault: r.vault } as never,
@@ -645,7 +647,7 @@ describe("one request at a time for the whole plugin", () => {
       return { status: 404, text: "", headers: {}, bytes: 0 };
     };
     const r = setup({}, slow, "# List\n", { gate });
-    const finder = new StoreFinder(undefined, undefined, gate);
+    const finder = new StoreFinder(undefined, undefined, gate, () => true);
     let searched = 0;
     const chain = penny(async () => (searched++, { markets: [] }));
     const running = r.fetcher.run();
@@ -685,7 +687,12 @@ describe("one request at a time for the whole plugin", () => {
       setTimeout: (fn: () => void, ms: number) => (pauses.push(ms), setTimeout(fn, 0)),
       clearTimeout: (id: number) => clearTimeout(id),
     });
-    const finder = new StoreFinder(async () => ({ status: 200, text: "x", headers: {}, bytes: 1 }), undefined, gate);
+    const finder = new StoreFinder(
+      async () => ({ status: 200, text: "x", headers: {}, bytes: 1 }),
+      undefined,
+      gate,
+      () => true,
+    );
     const chain: ChainSource = {
       id: "aldi-nord",
       name: "Aldi",

@@ -40,6 +40,8 @@ export interface SubPageProps {
   /** The options of the page "Settings" (#250). */
   settings?: SettingsStore;
   settingsStart?: SettingsStart;
+  /** The price comparison is on (ADR 0020, setting "Experimental: price comparison and shopping plan"): the buttons "Plan" and "Stores & prices" and their pages exist only then. */
+  priceComparison?: boolean;
   /** Esc on the page Settings goes back one level; the page tells the App how. */
   registerSettingsBack?: (back: (() => void) | null) => void;
   /** Text of the Stores note ("" without one) and what the page "Stores & prices" changes in it (src/storesEdit.ts). */
@@ -135,6 +137,7 @@ export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & 
         onStores={() => p.onPage("stores")}
         onCards={p.cards ? () => p.onPage("cards") : undefined}
         onReceipts={p.receipts ? () => p.onPage("receipts") : undefined}
+        onHistory={p.receiptHistory && !p.priceComparison ? () => p.onPage("receiptHistory") : undefined}
       />
     ) : null;
   if (p.page === "shopPlan")
@@ -235,12 +238,16 @@ export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & 
             />
           )
         }
-        onStores={() => p.onPage("stores")}
-        onPlan={() => {
-          // Opening the plan by this button is the one thing that may start an automatic fetch (ADR 0012 "When"); Back and Esc never do.
-          void p.prices?.auto();
-          p.onPage("shopPlan");
-        }}
+        onStores={p.priceComparison ? () => p.onPage("stores") : undefined}
+        onPlan={
+          p.priceComparison
+            ? () => {
+                // Opening the plan by this button is the one thing that may start an automatic fetch (ADR 0012 "When"); Back and Esc never do.
+                void p.prices?.auto();
+                p.onPage("shopPlan");
+              }
+            : undefined
+        }
         onBack={p.onBack}
       />
     );

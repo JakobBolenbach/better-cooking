@@ -119,7 +119,7 @@ export function ReceiptReview(p: {
           {tr("receiptsDuplicate", { path: v.duplicate })} {!r.time && tr("receiptsDuplicateWeak")}
         </p>
       )}
-      <PriceBookBox receipt={r} book={book} chain={r.chain} />
+      {p.api.priceBook === true && <PriceBookBox receipt={r} book={book} chain={r.chain} />}
       <label class="rz-haken-zeile">
         <input
           type="checkbox"

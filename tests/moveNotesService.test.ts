@@ -348,6 +348,7 @@ describe("while the mark is set", () => {
     const shoppingText = vi.fn(async () => "# List\n");
     const fetcher = new PriceFetcher({
       shoppingText,
+      enabled: () => true,
       storesText: async () => "",
       catalogs: { readTexts: async () => ({}), readOld: async () => [], update: async () => "written" } as never,
       confirmation: { load: () => true, save: () => undefined },

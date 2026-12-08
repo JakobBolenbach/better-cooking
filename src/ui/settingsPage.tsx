@@ -29,6 +29,8 @@ export type SettingsPageProps = SetupPageProps & {
   onCards?: () => void;
   /** Goes to the page Receipts (a link under the options of the shopping list, ADR 0014); unset: no link. */
   onReceipts?: () => void;
+  /** Goes to the page Purchase history (a link next to the receipt import, ADR 0014); unset: no link. Given only while the price comparison is off, which hides the other way in (the button on Stores & prices). */
+  onHistory?: () => void;
 };
 
 /** The guided changes of a category: rows that open one step each, with what is set now. */
@@ -140,7 +142,7 @@ function CategoryPage(
           </div>
         </details>
       )}
-      {p.category === "shopping" && (p.onCards || p.onReceipts) && (
+      {p.category === "shopping" && (p.onCards || p.onReceipts || p.onHistory) && (
         <div class="rz-bon-wahl">
           {p.onCards && (
             <button type="button" class="rz-knopf" onClick={p.onCards}>
@@ -152,6 +154,12 @@ function CategoryPage(
             <button type="button" class="rz-knopf" onClick={p.onReceipts}>
               <Icon n="notiz" large={16} />
               {tr("receiptsImportButton")}
+            </button>
+          )}
+          {p.onHistory && (
+            <button type="button" class="rz-knopf" onClick={p.onHistory}>
+              <Icon n="verlauf" large={16} />
+              {tr("receiptHistoryButton")}
             </button>
           )}
         </div>

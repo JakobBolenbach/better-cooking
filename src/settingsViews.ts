@@ -4,6 +4,7 @@ import type BetterCookingPlugin from "./main";
 import { BetterCookingView, VIEW_TYPE } from "./view";
 import type { BetterCookingSettingTab } from "./settingsTab";
 import { language } from "./i18n";
+import { stopIfOff } from "./priceSwitch";
 import type { SettingsIo } from "./settingsSync";
 
 /**
@@ -34,6 +35,7 @@ export class SettingsViews {
         if (keys.includes("language")) p.applyLanguage();
         // Jobs of another device: a proposal that waited for its job or note may be settled now.
         if (keys.includes("jobs")) p.improve.jobsChanged();
+        if (keys.includes("shopExperimental")) stopIfOff(p.settings, p.priceFetch, p.near);
         this.refresh(keys, true);
         this.tab?.redrawAfterExternalChange();
       },

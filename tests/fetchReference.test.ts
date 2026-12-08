@@ -79,6 +79,7 @@ function setup(
   const local = (key: string) => ({ load: () => device[key], save: (x: unknown) => void (device[key] = x) });
   const fetcher = new PriceFetcher({
     shoppingText: async () => (typeof over.shopping === "function" ? over.shopping() : (over.shopping ?? LIST)),
+    enabled: () => true,
     storesText: async () => v.texts.get("Stores.md") ?? "",
     catalogs,
     confirmation: local("confirmed"),

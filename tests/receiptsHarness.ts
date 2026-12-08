@@ -36,14 +36,16 @@ export function setup(
     },
     fileManager: { processFrontMatter, trashFile: vi.fn(async (f: { path: string }) => void trashed.push(f.path)) },
   };
+  // The price comparison is on here (the price book is fed); a test of the off case flips it.
+  const flags = { shopExperimental: true };
   const service = new ReceiptsService({
     app: app as never,
     noteLang: r.plugin.noteLang,
-    settings: () => r.plugin.settings,
+    settings: () => ({ ...r.plugin.settings, ...flags }),
     lists: r.lists,
     stores: r.stores,
   });
-  return { ...r, service, trashed, processFrontMatter };
+  return { ...r, service, trashed, processFrontMatter, flags };
 }
 
 export const pdf = (n = 8) => new ArrayBuffer(n);

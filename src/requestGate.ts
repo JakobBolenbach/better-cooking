@@ -16,7 +16,13 @@ export class RequestGate {
   /** The clock per host for every guarded fetch of both services. */
   readonly pace: HostPace = createHostPace();
   private holder: GateHolder | null = null;
+
   private listeners = new Set<() => void>();
+
+  /** `allowed`: asked before every request of both services (ADR 0020); unset: always. */
+  constructor(allowed?: () => boolean) {
+    if (allowed) this.pace.allowed = allowed;
+  }
 
   /** The service that is on now, or null. */
   held(): GateHolder | null {

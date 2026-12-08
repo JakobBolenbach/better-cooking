@@ -25,7 +25,11 @@ describe("StoreFinder", () => {
       fake("kaufland", async () => (asked.push("kaufland"), { markets: [] })),
     ];
     const steps: string[] = [];
-    const r = await new StoreFinder().search({ zip: "50667", town: "Köln" }, chains, (p) => steps.push(p.asking));
+    const r = await new StoreFinder(undefined, undefined, undefined, () => true).search(
+      { zip: "50667", town: "Köln" },
+      chains,
+      (p) => steps.push(p.asking),
+    );
     expect(asked).toEqual(["penny", "kaufland"]);
     expect(queries).toEqual([{ zip: "50667", town: "Köln" }]);
     expect(r.map((x) => [x.chain.id, x.status])).toEqual([
@@ -35,7 +39,9 @@ describe("StoreFinder", () => {
     expect(steps).toEqual(["penny", "kaufland", ""]);
   });
   it("sends nothing when no chain is given", async () => {
-    expect(await new StoreFinder().search({ zip: "1" }, [], () => {})).toEqual([]);
+    expect(
+      await new StoreFinder(undefined, undefined, undefined, () => true).search({ zip: "1" }, [], () => {}),
+    ).toEqual([]);
   });
   it("a refusal or a bug of one chain is that chain's result, the others go on", async () => {
     const chains = [
@@ -43,11 +49,15 @@ describe("StoreFinder", () => {
       fake("kaufland", async () => Promise.reject(new Error("bug"))),
       fake("globus", async () => ({ markets: [m("a/b")] })),
     ];
-    const r = await new StoreFinder().search({ town: "Köln" }, chains, () => {});
+    const r = await new StoreFinder(undefined, undefined, undefined, () => true).search(
+      { town: "Köln" },
+      chains,
+      () => {},
+    );
     expect(r.map((x) => x.status)).toEqual(["blocked", "error", "found"]);
   });
   it("a cancel ends the search: the chains not asked yet are cancelled and nothing is sent to them", async () => {
-    const finder = new StoreFinder();
+    const finder = new StoreFinder(undefined, undefined, undefined, () => true);
     let secondAsked = false;
     const chains = [
       fake("penny", async () => (finder.cancel(), { markets: [m("1234")] })),
@@ -58,7 +68,7 @@ describe("StoreFinder", () => {
     expect(r.map((x) => x.status)).toEqual(["found", "cancelled"]);
   });
   it("a new search after a cancel runs again", async () => {
-    const finder = new StoreFinder();
+    const finder = new StoreFinder(undefined, undefined, undefined, () => true);
     finder.cancel();
     const r = await finder.search({ town: "Köln" }, [fake("penny", async () => ({ markets: [] }))], () => {});
     expect(r[0].status).toBe("none");

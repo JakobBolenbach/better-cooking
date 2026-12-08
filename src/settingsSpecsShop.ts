@@ -10,6 +10,7 @@ import { parseMoney } from "./storesCells";
 import type { SettingSpec } from "./settingsSpec";
 import { toggle } from "./settingsSpec";
 import type { Settings } from "./settings";
+import { onlyWithPlan } from "./priceSwitch";
 
 type NumberKey = "shopMaxStores" | "shopMinSaving" | "shopStoreCost" | "shopKmCost" | "shopOldDays";
 const FIELD: Record<NumberKey, keyof ShopSettings> = {
@@ -74,7 +75,15 @@ const FETCH_AUTO: SettingSpec = {
   set: (st, v) => st.setFetchAuto(v === "on"),
 };
 
-export const SHOP_SPECS: SettingSpec[] = [
+/** The one setting that switches the rest on (ADR 0020): the tab draws all rows again after it, so the plan's settings appear or go. */
+const EXPERIMENTAL: SettingSpec = {
+  ...toggle("shopExperimental", "shopping", "setShopExperimental", "briefShopExperimental", "setShopExperimentalDesc"),
+  aliases: ["Preisvergleich", "Einkaufsplan", "Price comparison", "Shopping plan", "Preise holen", "Fetch prices"],
+  redraw: true,
+};
+
+/** The settings that serve only the price comparison and the plan: shown while it is on, their saved values stay when it is off. */
+const PLAN_SPECS: SettingSpec[] = [
   numberSpec("shopMaxStores", "setShopMax", "briefShopMax", { whole: true, min: 1, max: MAX_STORES, example: "3" }),
   numberSpec("shopMinSaving", "setShopMinSaving", "briefShopMinSaving", { example: "3" }),
   numberSpec("shopStoreCost", "setShopStoreCost", "briefShopStoreCost", { example: "0", more: true }),
@@ -87,3 +96,5 @@ export const SHOP_SPECS: SettingSpec[] = [
   numberSpec("shopOldDays", "setShopOld", "briefShopOld", { whole: true, example: "90" }),
   FETCH_AUTO,
 ];
+
+export const SHOP_SPECS: SettingSpec[] = [EXPERIMENTAL, ...PLAN_SPECS.map(onlyWithPlan)];

@@ -24,10 +24,10 @@ export function ShoppingPage(p: {
   onEdit: (edit: ShoppingEdit) => Promise<boolean>;
   ui: ShoppingUi;
   onOpenNote: () => void;
-  /** Opens the page "Stores & prices". */
-  onStores: () => void;
-  /** Opens the page "Shopping plan". */
-  onPlan: () => void;
+  /** Opens the page "Stores & prices"; unset (the price comparison is off, ADR 0020): no button. */
+  onStores?: () => void;
+  /** Opens the page "Shopping plan"; unset (the price comparison is off, ADR 0020): no button. */
+  onPlan?: () => void;
   /** The link to the page Cards (unset: no link). */
   onCards?: () => void;
   /** A notice about two notes for the list, shown under the title. */
@@ -63,19 +63,25 @@ export function ShoppingPage(p: {
         onBack={p.onBack}
       />
       {p.conflict}
-      <div class="rz-ek-links">
-        <button type="button" class="rz-knopf rz-knopf-klein" onClick={p.onPlan}>
-          <Icon n="regler" large={15} /> {tr("shopPlanButton")}
-        </button>
-        <button type="button" class="rz-knopf rz-knopf-klein" onClick={p.onStores}>
-          <Icon n="wagen" large={15} /> {tr("storesLink")}
-        </button>
-        {p.onCards && (
-          <button type="button" class="rz-knopf rz-knopf-klein" aria-label={tr("cardsLinkLabel")} onClick={p.onCards}>
-            <Icon n="karte" large={15} /> {tr("cardsLink")}
-          </button>
-        )}
-      </div>
+      {(p.onPlan || p.onStores || p.onCards) && (
+        <div class="rz-ek-links">
+          {p.onPlan && (
+            <button type="button" class="rz-knopf rz-knopf-klein" onClick={p.onPlan}>
+              <Icon n="regler" large={15} /> {tr("shopPlanButton")}
+            </button>
+          )}
+          {p.onStores && (
+            <button type="button" class="rz-knopf rz-knopf-klein" onClick={p.onStores}>
+              <Icon n="wagen" large={15} /> {tr("storesLink")}
+            </button>
+          )}
+          {p.onCards && (
+            <button type="button" class="rz-knopf rz-knopf-klein" aria-label={tr("cardsLinkLabel")} onClick={p.onCards}>
+              <Icon n="karte" large={15} /> {tr("cardsLink")}
+            </button>
+          )}
+        </div>
+      )}
       <div class="rz-sr" role="status" aria-live="polite" aria-atomic="true">
         {edits.said}
       </div>

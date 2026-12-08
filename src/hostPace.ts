@@ -26,6 +26,8 @@ export interface HostPace {
   claim(host: string): HostClaim;
   /** Does somebody hold the host or wait for it? */
   busy(host: string): boolean;
+  /** Asked before every request is sent; false ends that request as cancelled (the price comparison was switched off while a run was on, ADR 0020). Unset: always allowed. */
+  allowed?: () => boolean;
 }
 
 interface Slot {

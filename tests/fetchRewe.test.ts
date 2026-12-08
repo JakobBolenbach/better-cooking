@@ -47,6 +47,7 @@ function setup(host: Partial<FetchHost> = {}) {
   };
   const fetcher = new PriceFetcher({
     shoppingText: async () => LIST,
+    enabled: () => true,
     storesText: async () => v.texts.get("Stores.md") ?? "",
     catalogs,
     confirmation: { load: () => true, save: () => undefined },

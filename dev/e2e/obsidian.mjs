@@ -126,8 +126,8 @@ function withUnitsRows(note, de) {
   return lines.join("\n").replace(/^regular: (\d+)$/m, (_m, n) => `regular: ${Number(n) + rows.length}`);
 }
 
-/** Builds <runDir>/vault and <runDir>/userdata from the self-written fixtures and the build in `repo`. */
-export function setupVault(repo, runDir, lang = "en") {
+/** Builds <runDir>/vault and <runDir>/userdata from the self-written fixtures and the build in `repo`. `priceComparison: false` leaves the experimental price comparison off, as in a new install (ADR 0020); the runs of the plan, the stores and the fetch need it on, the default. */
+export function setupVault(repo, runDir, lang = "en", { priceComparison = true } = {}) {
   assertThrowaway(runDir, repo);
   const vault = path.join(runDir, "vault");
   const ud = path.join(runDir, "userdata");
@@ -193,7 +193,10 @@ export function setupVault(repo, runDir, lang = "en") {
       errorKey: "noRecipeArrived",
     }),
   ];
-  fs.writeFileSync(path.join(plugin, "data.json"), JSON.stringify({ setupSeen: 1, showWhatsNew: false, jobs }));
+  fs.writeFileSync(
+    path.join(plugin, "data.json"),
+    JSON.stringify({ setupSeen: 1, showWhatsNew: false, shopExperimental: priceComparison, jobs }),
+  );
   fs.writeFileSync(path.join(vault, ".obsidian", "app.json"), "{}");
   // Register the vault as the open one, so Obsidian starts without the vault picker.
   const reg = { vaults: { e2etestvault0001: { path: vault, ts: Date.now(), open: true } }, updateDisabled: true };

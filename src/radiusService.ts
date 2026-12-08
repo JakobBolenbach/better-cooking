@@ -63,6 +63,8 @@ export interface RadiusHost {
   /** The plugin's version (`manifest.version`), for the User-Agent of the Overpass requests. */
   version: string;
   gate: RequestGate;
+  /** The price comparison is on (ADR 0020, `priceComparisonOn`): while it is not, neither Photon, Overpass nor a chain is asked. */
+  enabled: () => boolean;
   stores: Pick<StoresNotes, "mergeSearch"> & { stops(): Promise<PlanStops> };
   /** Where the regions of the found stores are kept (the chain's prices note, #402). Unset: not kept. */
   regions?: Pick<PriceCatalogs, "rememberRegions">;
@@ -100,6 +102,7 @@ export class RadiusSearcher {
 
   /** The place the user typed: Photon's candidates, or the postcode centroid of the lists of this session when Photon cannot help. */
   async geocode(typed: string): Promise<GeocodeResult> {
+    if (!this.host.enabled()) return { status: "failed", candidates: [], reason: "cancelled" };
     const release = this.host.gate.acquire("search");
     if (!release) return { status: "busy", candidates: [] };
     this.stopped = false;
@@ -156,6 +159,7 @@ export class RadiusSearcher {
     const home = roundedPlace(req.home);
     if (!inGermany(home.lat, home.lng) || !Number.isFinite(req.radius) || req.radius <= 0 || req.radius > 50)
       return empty("invalid");
+    if (!this.host.enabled()) return empty("cancelled");
     const release = this.host.gate.acquire("search");
     if (!release) return empty("busy");
     this.stopped = false;
