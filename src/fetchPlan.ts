@@ -1,7 +1,7 @@
 // What a price fetch has to do for one chain (issue #238, ADR 0012 "When"): whether the
 // offers are fresh (per offer week), which list items need a regular price (no fresh `regular` row, no remembered miss) and which stored
 // product pages the chain reads first for them (derived from the stored regular rows that pass the product match, never stored as a link).
-// Also the pause after a refusal. Pure, no Obsidian, no network, no clock (today is passed in). Tested in tests/fetchPlan.test.ts.
+// Also the pause after a refusal, and "Fetch again" at most once a day per item for a chain with one request per item (REWE). Pure, no Obsidian, no network, no clock (today is passed in). Tested in tests/fetchPlan.test.ts.
 
 import { kindOf } from "./chains/brandKinds";
 import { PAGES_PER_ITEM } from "./chains/aldiNordRegular";
@@ -230,7 +230,13 @@ export function dueItems(
     const found = matching(item, rows, refusedTitles(options, item), catalog?.header.chain);
     const fresh = found.some((r) => daysBetween(r.seen, today) <= REGULAR_FRESH_DAYS);
     if (!force && (fresh || missed(catalog?.header, item.key, today))) continue;
-    if (force && options.oncePerDay && askedToday(found, catalog?.header, item.key, today)) continue;
+    // A product the Stores note refuses still shows that the item was asked today: the search would only bring it back.
+    if (
+      force &&
+      options.oncePerDay &&
+      askedToday(matching(item, rows, new Set(), catalog?.header.chain), catalog?.header, item.key, today)
+    )
+      continue;
     const pages = [...new Set(found.map((r) => r.page).filter(Boolean))].slice(0, PAGES_PER_ITEM);
     newest.set(
       item.key,
@@ -263,7 +269,11 @@ export function regularHeld(
   return chain.regularApart === true && !!day && options.force !== true && addDays(day, PAUSE_DAYS) > today;
 }
 
-/** Has the item a price or a miss of today: it was asked today (or a row of today fits it), so "Fetch again" leaves it out (`oncePerDay`). */
+/**
+ * Has the item a price (also of a refused product) or a miss of today, so "Fetch again" leaves it out (`oncePerDay`). Read from the rows, not from
+ * a record of the requests: an answer that gave neither (one unreadable answer among readable ones) leaves the item to be asked again, and a row
+ * of today that fits it, also a variant row another item's search brought, counts as asked (ADR 0018, owner decision of 08.12.2026).
+ */
 const askedToday = (
   found: readonly RegularRow[],
   header: CatalogHeader | undefined,
@@ -279,7 +289,7 @@ export interface StorePlan {
   wanted: WantedItem[];
 }
 
-/** What to fetch at a store: see the head. `options.force` ("Fetch again") ignores freshness and remembered misses. */
+/** What to fetch at a store: see the head. `options.force` ("Fetch again") ignores freshness and remembered misses, except today's for a `perItem` chain (`oncePerDay`). */
 export function planStore(
   chain: ChainSource,
   catalog: Pick<PriceCatalog, "header" | "regular"> | undefined,

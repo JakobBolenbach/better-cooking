@@ -194,4 +194,23 @@ describe("planStore", () => {
     // Without "Fetch again" nothing is due: the prices are fresh and the miss is remembered.
     expect(planStore(rewe, c, three, "2026-12-02").wanted).toEqual([]);
   });
+  it('"Fetch again" at REWE: only what today answered for the item counts as asked', () => {
+    const rewe = chainOf("rewe")!;
+    const two = wantedOf([
+      { key: "milch", name: "Milch" },
+      { key: "zwiebel", name: "Zwiebeln" },
+    ]);
+    const keys = (c: { header: CatalogHeader; regular: RegularRow[] }, more = {}) =>
+      planStore(rewe, c, two, "2026-12-02", { force: true, ...more }).wanted.map((i) => i.key);
+    // A row of today for another product and a miss of today for another key leave both items to be asked.
+    const other = {
+      header: header({ chain: "rewe", misses: [{ key: "butter", day: "2026-12-02" }] }),
+      regular: [row("Spülmittel", "2026-12-02")],
+    };
+    expect(keys(other)).toEqual(["milch", "zwiebel"]);
+    // A product of today the Stores note refuses still counts: the search would only bring it back.
+    const refused = { header: header({ chain: "rewe" }), regular: [row("Milch", "2026-12-02")] };
+    const no = [{ item: "Milch", store: "REWE", product: "Milch", choice: "no" as const }];
+    expect(keys(refused, { choices: no, store: "REWE" })).toEqual(["zwiebel"]);
+  });
 });
