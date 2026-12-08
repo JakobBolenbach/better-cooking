@@ -9,13 +9,13 @@ export const RELEASES: Release[] = [
     en: [
       'Receipts: "Import a receipt" reads the eBon of REWE and Penny and the digital bon of Kaufland (PDF or pasted text) on your device. You check the lines, and the "Purchase history" shows what you spent per month, store and category.',
       'A new vault keeps the plugin\'s notes in one folder, "Better Cooking". The command "Move my notes into Better Cooking" moves the notes of an older vault there and shows every move first.',
-      'Loyalty cards are a row in the navigation, and a card can be a QR code: "Read QR code from picture" takes it from a photo or a screenshot.',
+      'Loyalty cards are a row in the navigation and show their barcode full screen, and a card can be a QR code: "Read QR code from picture" takes it from a photo or a screenshot.',
       "The price comparison with a shopping plan is experimental. You can switch it on under Settings → Shopping list and stores.",
     ],
     de: [
       "Kassenbons: „Kassenbon importieren“ liest den eBon von REWE und Penny und den digitalen Bon von Kaufland (PDF oder eingefügter Text) auf deinem Gerät. Du prüfst die Zeilen, und der „Einkaufsverlauf“ zeigt, was du je Monat, Laden und Kategorie ausgegeben hast.",
       "Ein neuer Vault legt die Notizen des Plugins in einen Ordner, „Better Cooking“. Der Befehl „Meine Notizen nach Better Cooking verschieben“ holt die Notizen eines älteren Vaults dorthin und zeigt jede Verschiebung vorher.",
-      "Kundenkarten stehen in der Navigation, und eine Karte kann ein QR-Code sein: „QR-Code aus Bild lesen“ übernimmt ihn aus einem Foto oder Screenshot.",
+      "Kundenkarten stehen in der Navigation und zeigen ihren Barcode im Vollbild, und eine Karte kann ein QR-Code sein: „QR-Code aus Bild lesen“ übernimmt ihn aus einem Foto oder Screenshot.",
       "Der Preisvergleich mit Einkaufsplan ist experimentell und lässt sich unter Einstellungen → Einkaufsliste und Läden einschalten.",
     ],
   },
@@ -23,7 +23,6 @@ export const RELEASES: Release[] = [
     version: "1.2.0",
     en: [
       '"What can I cook?": write or dictate what you have in plain sentences. You see which of your recipes fit and what is missing, and your own AI suggests new recipes you can save.',
-      "Loyalty cards show their barcode full screen.",
       "Recipes you save from AI ideas get a picture: from your AI if it can draw, else a free photo.",
       "The shopping list is sorted by category, or A to Z and Z to A. Tap a recipe at the top to see only its items.",
       'All settings are now in the view under "Settings", in clear groups, also on the phone.',
@@ -31,7 +30,6 @@ export const RELEASES: Release[] = [
     ],
     de: [
       "„Was koche ich?“: Schreib oder diktier in ganzen Sätzen, was du da hast. Du siehst, welche deiner Rezepte passen und was fehlt, und deine KI schlägt neue Rezepte vor, die du speichern kannst.",
-      "Kundenkarten zeigen ihren Barcode im Vollbild.",
       "Rezepte, die du aus KI-Ideen speicherst, bekommen ein Bild: von deiner KI, wenn sie zeichnen kann, sonst ein freies Foto.",
       "Die Einkaufsliste ist nach Kategorie sortiert, oder von A bis Z und Z bis A. Ein Tipp auf ein Rezept oben zeigt nur dessen Zutaten.",
       "Alle Einstellungen stehen jetzt in der Ansicht unter „Einstellungen“, in klaren Gruppen, auch am Handy.",

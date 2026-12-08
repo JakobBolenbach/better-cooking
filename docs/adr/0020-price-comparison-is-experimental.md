@@ -26,5 +26,6 @@ With the setting off:
 
 - Without the setting the plugin sends none of the requests that ADR 0012, 0016 and 0018 allow; the README list "Network use, accounts and privacy" says so.
 - With the setting on, everything is as in 1.3.0-beta.2: ADR 0012, 0016 and 0018 apply unchanged, including the first-run notices and the limits of the requests.
-- Version 1.4 rebuilds the plan around four uses: the cheapest store, the offers of the week for my list, the list sorted by store, and spending through receipts. This ADR does not decide that design.
+- Switching the setting off while a run is on cancels the price fetch, the radius search and the market search, and the request gate refuses every further request. A download that is already running (the Lidl flyer) can finish, because `requestUrl` cannot be aborted.
+- The owner intends to rebuild the plan in 1.4 around four uses: the cheapest store, the offers of the week for my list, the list sorted by store, and spending through receipts. This ADR does not decide that design and promises nothing.
 - Tests cover the default, the buttons, the service-level guard, the review box and the fallback of the view.
