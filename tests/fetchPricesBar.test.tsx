@@ -281,8 +281,9 @@ describe("the Fetch prices bar", () => {
           chain: "penny",
           market: "555555",
           region: "12A-03-45",
-          attempt: { day: "2026-12-01", result: "unlisted" },
-          unlisted: [{ id: "555555", day: "2026-12-01" }],
+          // Today, not a fixed day: the markets are skipped for 7 days from the day they were missing (a fixed day ran out on 2026-12-08).
+          attempt: { day: todayIso(), result: "unlisted" },
+          unlisted: [{ id: "555555", day: todayIso() }],
           sources: [],
           misses: [],
         },
