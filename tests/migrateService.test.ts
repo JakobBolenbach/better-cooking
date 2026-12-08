@@ -839,6 +839,7 @@ function fetcher(r: Env, stores = STORES): PriceFetcher {
   r.texts.set("Stores.md", stores);
   return new PriceFetcher({
     shoppingText: async () => "# List\n",
+    enabled: () => true,
     storesText: async () => r.texts.get("Stores.md") ?? "",
     catalogs: r.catalogs,
     confirmation: { load: () => true, save: () => undefined },

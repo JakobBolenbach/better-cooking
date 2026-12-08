@@ -14,6 +14,7 @@ import type { GateView } from "./requestGate";
 import type { RadiusSearcher } from "./radiusService";
 import type { StoresNotes } from "./storesService";
 import { obsidianTileFetch } from "./tileTransport";
+import { gatedTileFetch } from "./priceSwitch";
 import type { TileFetch } from "./tileLoader";
 
 export interface NearHost {
@@ -24,6 +25,8 @@ export interface NearHost {
   /** The request gate shared with the price fetch (`NearApi.requests`). */
   gate?: GateView;
   confirmation: LocalStore;
+  /** The price comparison is on (ADR 0020, `priceComparisonOn`): while it is not, the map's tiles are not asked for either. */
+  enabled: () => boolean;
   version: string;
   /** Test seam: the transport of the tiles (the plugin's `requestUrl`). */
   fetchTile?: TileFetch;
@@ -59,6 +62,6 @@ export function nearApi(host: NearHost): NearApi {
         /* the notice is shown again next time */
       }
     },
-    tiles: { version: host.version, fetch: host.fetchTile ?? obsidianTileFetch },
+    tiles: { version: host.version, fetch: gatedTileFetch(host.fetchTile ?? obsidianTileFetch, host.enabled) },
   };
 }

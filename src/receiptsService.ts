@@ -7,6 +7,7 @@ import { joinPath } from "./folder";
 import { errorText } from "./failedText";
 import { tr, type Key } from "./i18n";
 import type { ListFiles } from "./listFiles";
+import { priceComparisonOn } from "./priceSwitch";
 import { eligibleStop, feedRowsOf } from "./receiptFeed";
 import type { FeedRequest, FeedSummary } from "./receiptFeedWrite";
 import { linkTarget } from "./storesCells";
@@ -29,7 +30,7 @@ import type { Settings } from "./settings";
 export interface ReceiptsHost {
   app: App;
   noteLang: () => NoteLang;
-  settings: () => Pick<Settings, "receiptsFolder" | "keepReceiptOriginal">;
+  settings: () => Pick<Settings, "receiptsFolder" | "keepReceiptOriginal" | "shopExperimental">;
   lists: Pick<ListFiles, "settle" | "receipts" | "layout" | "storesPath">;
   /** The Stores note: its text, and the price book rows of a receipt (ADR 0014, part 6). */
   stores: { read: () => Promise<string>; feedReceipt: (req: FeedRequest) => Promise<FeedSummary> };
@@ -238,7 +239,12 @@ export class ReceiptsService {
         await this.setFields(file, { original: `[[${original.path}]]` });
       }
       this.index.forget(file.path);
-      return { ok: true, path: file.path, folder, ...(feed ? { fed: await this.feed(file, receipt) } : {}) };
+      return {
+        ok: true,
+        path: file.path,
+        folder,
+        ...(feed && priceComparisonOn(this.host.settings()) ? { fed: await this.feed(file, receipt) } : {}),
+      };
     } catch (e) {
       for (const f of written)
         await this.host.app.fileManager.trashFile(f).catch(() => new Notice(tr("receiptsFileLeft", { file: f.path })));

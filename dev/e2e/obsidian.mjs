@@ -193,7 +193,10 @@ export function setupVault(repo, runDir, lang = "en") {
       errorKey: "noRecipeArrived",
     }),
   ];
-  fs.writeFileSync(path.join(plugin, "data.json"), JSON.stringify({ setupSeen: 1, showWhatsNew: false, jobs }));
+  fs.writeFileSync(
+    path.join(plugin, "data.json"),
+    JSON.stringify({ setupSeen: 1, showWhatsNew: false, shopExperimental: true, jobs }),
+  );
   fs.writeFileSync(path.join(vault, ".obsidian", "app.json"), "{}");
   // Register the vault as the open one, so Obsidian starts without the vault picker.
   const reg = { vaults: { e2etestvault0001: { path: vault, ts: Date.now(), open: true } }, updateDisabled: true };

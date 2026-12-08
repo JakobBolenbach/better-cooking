@@ -13,7 +13,11 @@ import { PENNY_BON, REWE_BON } from "./receipts/fixtures";
 
 const g = useGuide();
 
-function api(stop: string | undefined, saved: Awaited<ReturnType<ReceiptsApi["save"]>> | undefined = undefined) {
+function api(
+  stop: string | undefined,
+  saved: Awaited<ReturnType<ReceiptsApi["save"]>> | undefined = undefined,
+  priceBook = true,
+) {
   const read = async (text: string) => {
     const r = readReceiptText(text);
     if (!r.ok) throw new Error(r.reason);
@@ -22,6 +26,7 @@ function api(stop: string | undefined, saved: Awaited<ReturnType<ReceiptsApi["sa
   };
   return {
     keepOriginalPreset: false,
+    priceBook,
     pickFromVault: vi.fn(async () => undefined),
     readPdf: vi.fn(),
     readText: vi.fn(read),
@@ -61,6 +66,15 @@ async function review(a: ReceiptsApi, text = REWE_BON) {
 }
 
 describe("the price book box in the review", () => {
+  it("is not there with the price comparison off (ADR 0020): no box, no question, Save asks for no feed", async () => {
+    const a = api("REWE Süd", undefined, false);
+    await review(a);
+    expect(box()).toBeFalsy();
+    expect(a.priceBookStop).not.toHaveBeenCalled();
+    expect(g.root.textContent).not.toContain("price book");
+    await tap(byLabel("Save"));
+    expect(a.save.mock.calls[0][3]).toBe(false);
+  });
   it("is on when a stop of the chain is in use, names how many lines qualify (none yet), and Save asks for the feed", async () => {
     const a = api("REWE Süd");
     await review(a);

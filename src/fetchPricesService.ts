@@ -67,6 +67,8 @@ export interface FetchHost {
   binaryTransport?: BinaryTransport;
   /** Reads the text of a PDF (Lidl's flyer); Obsidian's pdf.js (src/pdfText.ts) when absent. */
   pdf?: PdfReader;
+  /** The price comparison is on (ADR 0020, `priceComparisonOn`): while it is not, nothing is fetched and nothing is asked, whoever calls. */
+  enabled: () => boolean;
   /** Shared with the store search: only one of the two sends requests at a time. */
   gate?: RequestGate;
   /** The setting "Fetch reference prices" (ADR 0012 D9): also read Aldi Nord's regular prices for the items no chain of the plan prices, without an Aldi Nord store. Unset: off. */
@@ -141,6 +143,7 @@ export class PriceFetcher implements PricesApi {
    * queue is held for that), nothing big. Not while a run or the store search is on (`busy`: a second tap while the host is held starts nothing).
    */
   async largeSize(chainId: string): Promise<LargeSize> {
+    if (!this.host.enabled()) return { kind: "none" };
     if (this.starting || this.current.running) return { kind: "busy" };
     const release = this.gate.acquire("fetch");
     if (!release) return { kind: "busy" };
@@ -234,7 +237,7 @@ export class PriceFetcher implements PricesApi {
   setAuto = (on: boolean): void => this.device.setAuto(on);
 
   async auto(): Promise<void> {
-    if (!this.autoOn() || this.closed) return;
+    if (!this.host.enabled() || !this.autoOn() || this.closed) return;
     // Offline: nothing is tried and nothing is recorded.
     if (typeof navigator !== "undefined" && navigator.onLine === false) return;
     // A try that is already starting or reading the notes stays the only one (a second one would drop the user's tap that waits for it).
@@ -325,6 +328,8 @@ export class PriceFetcher implements PricesApi {
 
   /** Fetches for every chain in use, side by side (each host one request at a time). Does nothing while a run is on (also not between the tap and the first state). */
   async run(request: RunRequest = {}): Promise<void> {
+    // The price comparison is off (ADR 0020): no run of any kind, the user's tap and the automatic try alike.
+    if (!this.host.enabled()) return;
     // The big download is never automatic, on any device: nothing is asked, whatever a caller passes.
     if (request.large !== undefined && request.auto) return;
     // The notes are split between two places until the command is run again: a fetch would make a second prices folder and lose the day's state.

@@ -37,6 +37,7 @@ function Shopping(p: { api: PricesApi; pages: string[] }) {
     page: "shopping",
     shopping: "# Shopping list\n\n- [ ] 1 l Milch\n",
     shoppingUi: ui,
+    priceComparison: true,
     prices: p.api,
     onPage: (page: string) => void p.pages.push(page),
     onBack: () => p.pages.push("back"),

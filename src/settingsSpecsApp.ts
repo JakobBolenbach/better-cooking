@@ -5,6 +5,7 @@ import { cleanReceiptsPath } from "./receiptPlaces";
 import { readExtraProperties } from "./extraProperties";
 import { FIELD_IDS, makeNoteFormat, ownFieldNames } from "./noteFormat";
 import { toggle, type SettingSpec } from "./settingsSpec";
+import { onlyWithPlan } from "./settingsSpecsShop";
 import { TIMER_VOLUMES, type TimerVolume } from "./timerSound";
 import type { ColorMode, Palette } from "./types";
 
@@ -154,8 +155,8 @@ export const APP_SPECS: SettingSpec[] = [
     set: (v) => ({ stores: v }),
     hints: () => [],
   },
-  listNote("storesNote", "shopping", "setStoresNote", "briefStoresNote", "setStoresNoteDesc"),
-  {
+  onlyWithPlan(listNote("storesNote", "shopping", "setStoresNote", "briefStoresNote", "setStoresNoteDesc")),
+  onlyWithPlan({
     id: "storesPage",
     category: "shopping",
     name: "storesPageTitle",
@@ -165,7 +166,7 @@ export const APP_SPECS: SettingSpec[] = [
     type: "button",
     label: "storesOpenPage",
     ui: "stores",
-  },
+  }),
   listNote("cardsNote", "shopping", "setCards", "briefCards", "setCardsDesc"),
   {
     id: "receiptsFolder",

@@ -63,6 +63,7 @@ export function App(p: AppProps) {
   const openRowShown = useMemo(() => rowExists(p.shopping, shoppingUi.openRow), [p.shopping, shoppingUi.openRow]);
   const { page, goPage, slash } = usePageNav({
     initial: firstPage(p.setup, p.start, p.goto),
+    priceOn: p.priceComparison === true,
     goto: p.goto,
     root: rootRef,
     onHint: p.onHint,

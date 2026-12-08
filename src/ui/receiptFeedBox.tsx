@@ -14,11 +14,13 @@ export function usePriceBook(api: ReceiptsApi, chain: string) {
   const [on, setOn] = useState(true);
   const live = useRef(0);
   useEffect(() => {
+    // The price comparison is off (ADR 0020): no question about the Stores note, no box, nothing goes into the price book.
+    if (api.priceBook !== true) return;
     const mine = ++live.current;
     setStop(undefined);
     void api.priceBookStop(chain).then((s) => mine === live.current && setStop(s ?? null));
   }, [chain]);
-  return { stop, feed: typeof stop === "string" && on, setOn };
+  return { stop, feed: api.priceBook === true && typeof stop === "string" && on, setOn };
 }
 
 export function PriceBookBox(p: { receipt: Receipt; book: ReturnType<typeof usePriceBook>; chain: string }) {

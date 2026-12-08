@@ -15,6 +15,7 @@ import { makeNoteFormat, ownFieldNames, type NoteFormat, type NoteLang } from ".
 import { ListNotes } from "./listNotes";
 import { Migration } from "./migrateService";
 import { PriceCatalogs } from "./priceCatalogService";
+import { priceComparisonOn } from "./priceSwitch";
 import { PriceFetcher } from "./fetchPricesService";
 import { RegionConfirmations } from "./regionConfirmed";
 import { RadiusSearcher } from "./radiusService";
@@ -93,6 +94,7 @@ export default class BetterCookingPlugin extends Plugin {
     largeTries: localStore(this.app, LOCAL_KEYS.fetchLargeTries),
     confirmedRegions: this.regions,
     gate: this.gate,
+    enabled: () => priceComparisonOn(this.settings),
     reference: () => this.settings.shopReference,
     shopSettings: () => shopSettingsOf(this.settings),
     searchRecord: () => this.searchState.load(),
@@ -119,12 +121,13 @@ export default class BetterCookingPlugin extends Plugin {
   radius = new RadiusSearcher({
     version: this.manifest.version,
     gate: this.gate,
+    enabled: () => priceComparisonOn(this.settings),
     stores: this.stores,
     regions: this.priceCatalogs,
     searchState: this.searchState,
   });
   /** The search of EDEKA's and REWE's markets by postcode or place, on the tap of their blocks (ADR 0012, "Amended 05.12.2026"; ADR 0018). */
-  private finder = new StoreFinder(undefined, undefined, this.gate);
+  private finder = new StoreFinder(undefined, undefined, this.gate, () => priceComparisonOn(this.settings));
   /** What the page "Stores & prices" gets for "Wo kaufst du ein?": the search, the place, the notice of the first search and the map tiles (#330). */
   near = nearApi({
     searcher: this.radius,
@@ -132,6 +135,7 @@ export default class BetterCookingPlugin extends Plugin {
     gate: this.gate,
     stores: this.stores,
     confirmation: localStore(this.app, LOCAL_KEYS.nearConfirmed),
+    enabled: () => priceComparisonOn(this.settings),
     version: this.manifest.version,
   });
   /** Loyalty cards note and card photos (ADR 0012). */

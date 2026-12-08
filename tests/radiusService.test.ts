@@ -64,6 +64,7 @@ function setup(
   const gate = over.gate ?? new RequestGate();
   const host: RadiusHost = {
     version: "1.2.0",
+    enabled: () => true,
     gate,
     clock: instantClock(),
     ...(over.kept ? { searchState: over.kept } : {}),

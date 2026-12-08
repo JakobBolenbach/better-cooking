@@ -93,6 +93,7 @@ function setup(
   const local = (key: string) => ({ load: () => state[key], save: (x: unknown) => void (state[key] = x) });
   const fetcher = new PriceFetcher({
     shoppingText: async () => "# List\n",
+    enabled: () => true,
     storesText: async () => v.texts.get("Stores.md") ?? "",
     catalogs,
     confirmation: local("confirmed"),

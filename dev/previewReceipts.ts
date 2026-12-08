@@ -54,9 +54,10 @@ export function previewReceiptStart(mode: string | null): ReceiptDraft | undefin
   return undefined;
 }
 
-export function previewReceipts(o: { mode: string | null }): ReceiptsApi {
+export function previewReceipts(o: { mode: string | null; priceBook?: boolean }): ReceiptsApi {
   return {
     keepOriginalPreset: false,
+    priceBook: o.priceBook ?? true,
     pickFromVault: async () => ({ name: "bon.pdf", size: 4, read: async () => new ArrayBuffer(4) }),
     readPdf: async () => ({ ok: true, draft: draftOf(REWE_BON, true) }),
     readText: async (text) => {
