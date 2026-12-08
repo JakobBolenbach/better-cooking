@@ -9,10 +9,18 @@ export const RELEASES: Release[] = [
     en: [
       'EDEKA: pick your market in "Where do you shop?", and "Fetch prices" gets the current offers of that market. EDEKA\'s terms of use do not allow automated reading; you decide whether to switch it on.',
       'REWE: pick your market in "Where do you shop?", and "Fetch prices" reads the shelf prices of that market for the items on your list, one search per item. We found no rule on automated reading in REWE\'s terms of use, but REWE has not agreed. You decide whether to switch it on.',
+      'Receipts: "Import a receipt" reads the eBon of REWE and Penny and the digital bon of Kaufland (PDF or pasted text) on your device. You check the lines, and the "Purchase history" shows what you spent per month, store and category; regular prices from a receipt can go into your price book.',
+      'The shopping plan shows one button per number of stores, each with its total. It no longer prefers a chain because it publishes many prices, and it picks a plan with one more store only if that saves at least 3 € per store (setting "Minimum saving per extra store").',
+      'A new vault keeps the plugin\'s notes in one folder, "Better Cooking". The command "Move my notes into Better Cooking" moves the notes of an older vault there and shows every move first.',
+      'Loyalty cards are a row in the navigation, and a card can be a QR code: "Read QR code from picture" takes it from a photo or a screenshot.',
     ],
     de: [
       "EDEKA: Wähle unter „Wo kaufst du ein?“ deinen Markt, und „Preise holen“ lädt die aktuellen Angebote dieses Marktes. EDEKAs Nutzungsbedingungen erlauben kein automatisches Auslesen; du entscheidest selbst, ob du es einschaltest.",
       "REWE: Wähle unter „Wo kaufst du ein?“ deinen Markt, und „Preise holen“ liest die Regalpreise dieses Marktes für die Zutaten deiner Liste, eine Suche je Zutat. In REWEs Nutzungsbedingungen haben wir keine Regel zum automatischen Auslesen gefunden, REWE hat aber nicht zugestimmt. Du entscheidest selbst, ob du es einschaltest.",
+      "Kassenbons: „Kassenbon importieren“ liest den eBon von REWE und Penny und den digitalen Bon von Kaufland (PDF oder eingefügter Text) auf deinem Gerät. Du prüfst die Zeilen, und der „Einkaufsverlauf“ zeigt, was du je Monat, Laden und Kategorie ausgegeben hast; Normalpreise aus einem Bon können in dein Preisbuch.",
+      "Der Einkaufsplan zeigt je Zahl der Läden einen Knopf mit der Summe. Er bevorzugt keine Kette mehr, nur weil sie viele Preise veröffentlicht, und nimmt einen Plan mit einem Laden mehr nur, wenn das je Laden mindestens 3 € spart (Einstellung „Mindestersparnis je weiterem Laden“).",
+      "Ein neuer Vault legt die Notizen des Plugins in einen Ordner, „Better Cooking“. Der Befehl „Meine Notizen nach Better Cooking verschieben“ holt die Notizen eines älteren Vaults dorthin und zeigt jede Verschiebung vorher.",
+      "Kundenkarten stehen in der Navigation, und eine Karte kann ein QR-Code sein: „QR-Code aus Bild lesen“ übernimmt ihn aus einem Foto oder Screenshot.",
     ],
   },
   {
