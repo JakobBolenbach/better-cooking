@@ -137,6 +137,12 @@ The open points and the Engineer's choices above were put to the owner on 07.12.
 - **Choice 8 and open point 5:** confirmed as built (one unreadable answer among readable ones is skipped; "no other header" means none set by the plugin).
 - **Consequences, "If REWE objects":** confirmed; the chain is removed in the next release.
 
+## Owner decision of 08.12.2026 (#478)
+
+- **Requests to REWE as few as possible.** A run of **Fetch prices** asks only the items without a REWE price younger than 30 days and without a miss of the last 30 days (ADR 0012, unchanged), so after the first run only new items and old prices cost a request. **"Fetch again"** ignored both and asked the whole list again on every tap, with no daily limit, up to the general limit of 100 requests per chain and run. Now "Fetch again" asks an item of a chain with one request per item (`ChainSource.perItem`, REWE) **at most once a day**: an item that has a matching row seen today or a miss of today is left out (`PlanOptions.oncePerDay`, `src/fetchPlan.ts`). Chains that read pages are not changed.
+- **Unchanged:** the automatic fetch on opening the plan (the box of the first-run notice stays ticked, owner 06.12.2026; at most one try per chain and day, only when something is due) and the general limit of 100 requests per chain and run.
+- **Not built:** fetching when items are added to the shopping list. It would be a fetch the user did not start (ADR 0012 "When", AGENTS.md), and it saves no request: an item is asked once either way, only earlier, and also when it leaves the list again.
+
 ## Consequences
 
 - **Network.** Two new requests, both only after a tap by the user: the market search and the stationary search per due item. `www.rewe.de` joins the host list of the README and of the first-run notice (`NOTICE_VERSION` gets a new value). The README list says that the market id and the item names go to REWE.

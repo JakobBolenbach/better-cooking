@@ -199,6 +199,11 @@ export interface PlanOptions {
    * newest stored price is oldest, so a run that stops early has asked those.
    */
   neediestFirst?: boolean;
+  /**
+   * "Fetch again" (`force`) asks an item at most once a day (owner, 08.12.2026, ADR 0018): an item with a price or a miss of today is left out,
+   * for a chain that costs one request per item (`ChainSource.perItem`, REWE).
+   */
+  oncePerDay?: boolean;
 }
 
 /** The folded titles the choices refuse for an item at a store. */
@@ -225,6 +230,7 @@ export function dueItems(
     const found = matching(item, rows, refusedTitles(options, item), catalog?.header.chain);
     const fresh = found.some((r) => daysBetween(r.seen, today) <= REGULAR_FRESH_DAYS);
     if (!force && (fresh || missed(catalog?.header, item.key, today))) continue;
+    if (force && options.oncePerDay && askedToday(found, catalog?.header, item.key, today)) continue;
     const pages = [...new Set(found.map((r) => r.page).filter(Boolean))].slice(0, PAGES_PER_ITEM);
     newest.set(
       item.key,
@@ -257,6 +263,14 @@ export function regularHeld(
   return chain.regularApart === true && !!day && options.force !== true && addDays(day, PAUSE_DAYS) > today;
 }
 
+/** Has the item a price or a miss of today: it was asked today (or a row of today fits it), so "Fetch again" leaves it out (`oncePerDay`). */
+const askedToday = (
+  found: readonly RegularRow[],
+  header: CatalogHeader | undefined,
+  key: string,
+  today: string,
+): boolean => found.some((r) => r.seen === today) || !!header?.misses.some((m) => m.key === key && m.day === today);
+
 /** What one store needs in this run. */
 export interface StorePlan {
   /** The offers are fetched (not fresh, or forced). */
@@ -280,7 +294,10 @@ export function planStore(
       (options.force === true || !offersFresh(catalog?.header, today)),
     wanted:
       chain.fetchRegular && !regularHeld(chain, catalog?.header, today, options)
-        ? dueItems(items, catalog, today, { ...options, ...(chain.perItem ? { neediestFirst: true } : {}) })
+        ? dueItems(items, catalog, today, {
+            ...options,
+            ...(chain.perItem ? { neediestFirst: true, oncePerDay: true } : {}),
+          })
         : [],
   };
 }
