@@ -39,11 +39,11 @@ export class StoreFinder implements FindStoresApi {
    * `gate`: shared with the price fetch, so that only one of the two sends requests at a time (src/requestGate.ts).
    */
   constructor(
-    private transport?: Transport,
-    private confirmed?: RegionConfirmations,
-    gate?: RequestGate,
+    private transport: Transport | undefined,
+    private confirmed: RegionConfirmations | undefined,
+    gate: RequestGate | undefined,
     /** The price comparison is on (ADR 0020, `priceComparisonOn`): while it is not, no chain is asked. */
-    private enabled: () => boolean = () => false,
+    private enabled: () => boolean,
   ) {
     this.gate = gate ?? new RequestGate();
   }
@@ -63,10 +63,8 @@ export class StoreFinder implements FindStoresApi {
     chains: readonly ChainSource[],
     onProgress: (p: FindProgress) => void,
   ): Promise<ChainSearch[]> {
-    if (!this.enabled())
-      return chains.filter((c) => !!c.findMarkets).map((chain) => ({ chain, status: "cancelled", markets: [] }));
-    // While a price fetch is on no request is sent (the page disables "Search" too): every chain is a `cancelled` result.
-    const release = this.gate.acquire("search");
+    // Price comparison off (ADR 0020), or a price fetch is on (the page disables "Search" too): no request is sent, every chain is a `cancelled` result.
+    const release = this.enabled() ? this.gate.acquire("search") : undefined;
     if (!release)
       return chains.filter((c) => !!c.findMarkets).map((chain) => ({ chain, status: "cancelled", markets: [] }));
     this.stopped = false;

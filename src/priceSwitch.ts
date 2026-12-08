@@ -2,6 +2,8 @@
 // setting "Experimental: price comparison and shopping plan" is on. Off is the default, also for a vault that used the plan in a beta: only a saved
 // `true` counts. The services ask `priceComparisonOn` before they send anything, so the buttons are not the only guard. Pure; tests in tests/priceSwitch.test.ts.
 import type { Settings } from "./settings";
+import type { SettingSpec } from "./settingsSpec";
+import type { SettingsStore } from "./settingsStore";
 import type { TileFetch } from "./tileLoader";
 
 /** Is the price comparison on? Only a saved `true`; a missing or odd value is off. */
@@ -21,3 +23,17 @@ export const gatedTileFetch =
   (fetch: TileFetch, on: () => boolean): TileFetch =>
   (url, headers) =>
     on() ? fetch(url, headers) : Promise.reject(new Error("price comparison is off"));
+
+/** A setting that exists only while the price comparison is on; a `visible` it already has must hold too. */
+export const onlyWithPlan = (spec: SettingSpec): SettingSpec => ({
+  ...spec,
+  visible: (st: SettingsStore) => priceComparisonOn(st.settings()) && (spec.visible?.(st) ?? true),
+});
+
+/** The setting was switched off: ends what the services have on (a request in flight cannot be aborted; each later request is refused at the gate). */
+export function stopIfOff(
+  settings: Partial<Pick<Settings, "shopExperimental">>,
+  ...services: { cancel(): void }[]
+): void {
+  if (!priceComparisonOn(settings)) for (const s of services) s.cancel();
+}

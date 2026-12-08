@@ -10,8 +10,7 @@ import { parseMoney } from "./storesCells";
 import type { SettingSpec } from "./settingsSpec";
 import { toggle } from "./settingsSpec";
 import type { Settings } from "./settings";
-import type { SettingsStore } from "./settingsStore";
-import { priceComparisonOn } from "./priceSwitch";
+import { onlyWithPlan } from "./priceSwitch";
 
 type NumberKey = "shopMaxStores" | "shopMinSaving" | "shopStoreCost" | "shopKmCost" | "shopOldDays";
 const FIELD: Record<NumberKey, keyof ShopSettings> = {
@@ -58,12 +57,6 @@ function numberSpec(
   };
 }
 
-/** A setting that exists only while the price comparison is on (ADR 0020). */
-export const onlyWithPlan = (spec: SettingSpec): SettingSpec => ({
-  ...spec,
-  visible: (st: SettingsStore) => priceComparisonOn(st.settings()),
-});
-
 /** "Fetch prices when I open the plan" (ADR 0012 "When"): per device (the device's own storage, not data.json), so a select on the store's own accessor. */
 const FETCH_AUTO: SettingSpec = {
   id: "fetchAuto",
@@ -85,7 +78,7 @@ const FETCH_AUTO: SettingSpec = {
 /** The one setting that switches the rest on (ADR 0020): the tab draws all rows again after it, so the plan's settings appear or go. */
 const EXPERIMENTAL: SettingSpec = {
   ...toggle("shopExperimental", "shopping", "setShopExperimental", "briefShopExperimental", "setShopExperimentalDesc"),
-  aliases: ["Preisvergleich", "Einkaufsplan", "Price comparison", "Shopping plan", "Plan", "Läden", "Stores"],
+  aliases: ["Preisvergleich", "Einkaufsplan", "Price comparison", "Shopping plan", "Preise holen", "Fetch prices"],
   redraw: true,
 };
 

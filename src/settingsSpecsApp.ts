@@ -5,7 +5,7 @@ import { cleanReceiptsPath } from "./receiptPlaces";
 import { readExtraProperties } from "./extraProperties";
 import { FIELD_IDS, makeNoteFormat, ownFieldNames } from "./noteFormat";
 import { toggle, type SettingSpec } from "./settingsSpec";
-import { onlyWithPlan } from "./settingsSpecsShop";
+import { onlyWithPlan } from "./priceSwitch";
 import { TIMER_VOLUMES, type TimerVolume } from "./timerSound";
 import type { ColorMode, Palette } from "./types";
 

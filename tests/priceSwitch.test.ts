@@ -6,7 +6,10 @@ vi.mock("obsidian", () => import("./stubs/obsidianFake"));
 import type { ChainSource } from "../src/chains/types";
 import { PriceFetcher } from "../src/fetchPricesService";
 import { StoreFinder } from "../src/findStoresService";
-import { gatedTileFetch, pageAllowed, priceComparisonOn } from "../src/priceSwitch";
+import { FetchFailure } from "../src/chains/types";
+import { createPriceGet } from "../src/priceFetch";
+import { fakeStore } from "./settingsStoreFake";
+import { gatedTileFetch, onlyWithPlan, pageAllowed, priceComparisonOn } from "../src/priceSwitch";
 import { RadiusSearcher } from "../src/radiusService";
 import { RequestGate } from "../src/requestGate";
 import { DEFAULTS } from "../src/settings";
@@ -101,5 +104,33 @@ describe("while it is off", () => {
     on = true;
     await fetch("https://tile.openstreetmap.org/1/1/1.png", {});
     expect(real).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("switched off while a run is on", () => {
+  it("the next request of a guarded fetch that began while it was on is refused, and nothing is sent", async () => {
+    let on = true;
+    const gate = new RequestGate(() => on);
+    const transport = vi.fn(async () => ({ status: 200, text: "ok", headers: {}, bytes: 2 }));
+    const get = createPriceGet(
+      { hosts: ["www.example.com"], maxBytes: 1000 },
+      { transport, pace: gate.pace, clock: instantClock() },
+    );
+    await get.get("https://www.example.com/a");
+    on = false;
+    await expect(get.get("https://www.example.com/b")).rejects.toMatchObject({ kind: "cancelled" });
+    await expect(get.get("https://www.example.com/b")).rejects.toBeInstanceOf(FetchFailure);
+    expect(transport).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("onlyWithPlan", () => {
+  it("keeps a visibility the setting already had: both must hold", () => {
+    const base = { id: "x", category: "shopping", name: "setShopMax", keys: [], type: "custom" } as never;
+    const spec = onlyWithPlan({ ...(base as object), visible: () => false } as never);
+    expect(spec.visible?.(fakeStore({ shopExperimental: true }))).toBe(false);
+    const plain = onlyWithPlan(base);
+    expect(plain.visible?.(fakeStore({ shopExperimental: true }))).toBe(true);
+    expect(plain.visible?.(fakeStore())).toBe(false);
   });
 });
