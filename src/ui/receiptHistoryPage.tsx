@@ -56,6 +56,8 @@ function useHistory(api: ReceiptHistoryApi): Loaded {
 export function ReceiptHistoryPage(p: {
   api: ReceiptHistoryApi;
   onBack: () => void;
+  /** Name of the page Back leads to. */
+  backLabel?: string;
   /** Opens the page "Receipts", for the empty state. */
   onImport?: (file?: PickedFile) => void;
   /** Desktop only: a receipt file dropped on this page opens the import with it (the same `drop` as of the import step). */
@@ -92,9 +94,9 @@ export function ReceiptHistoryPage(p: {
     cents: c.cents,
   }));
   return (
-    <div class="rz-uebersicht rz-bon-seite rz-vl-seite rz-bon-ziel" ref={drop.ref} {...drop.handlers}>
+    <div class="rz-uebersicht rz-seite-schmal rz-bon-seite rz-bon-ziel" ref={drop.ref} {...drop.handlers}>
       {drop.over && <DropOverlay />}
-      <PageTitle title={tr("pageReceiptHistory")} onBack={p.onBack} backAlways />
+      <PageTitle title={tr("pageReceiptHistory")} onBack={p.onBack} backAlways backLabel={p.backLabel} />
       {dropMessage && (
         <p class="rz-hinweis rz-hinweis-warn" role="alert">
           <Icon n="warnung" large={16} />

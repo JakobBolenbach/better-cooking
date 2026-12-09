@@ -259,6 +259,7 @@ export const de = {
   inThisStep: "In diesem Schritt",
   cookingFor: "für {amount}",
   back: "Zurück",
+  backTo: "Zurück zu {name}",
   next: "Weiter",
   tapZonesHint: "Links oder rechts tippen zum Blättern",
   resume: "Weiter",
