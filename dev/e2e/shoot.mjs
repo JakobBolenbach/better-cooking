@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { pagesFor, recipesFor, requireNotes, shootEditor } from "./pages.mjs";
 import { checkPickersInPopout } from "./receiptPicker.mjs";
+import { checkReceiptDrop } from "./receiptDrop.mjs";
 import { checkReceiptImage } from "./receiptImage.mjs";
 import { sidewaysOverflow } from "./overflow.mjs";
 import { isIgnoredError, isPluginError } from "./errors.mjs";
@@ -170,7 +171,7 @@ async function round(page, out, tag, lang, problems) {
   await page.waitForTimeout(800);
 }
 
-export async function shoot({ port, outDir, lang }) {
+export async function shoot({ port, outDir, lang, runDir }) {
   const out = path.resolve(outDir);
   fs.mkdirSync(out, { recursive: true });
   for (const f of fs.readdirSync(out)) if (f.endsWith(".png")) fs.rmSync(path.join(out, f));
@@ -206,6 +207,17 @@ export async function shoot({ port, outDir, lang }) {
   } catch (e) {
     console.error(`receipts picker in a popout window: ${e.message}`);
     problems.push(`receipts picker in a popout window: ${e.message}`);
+  }
+  // A file dragged from the system onto the import step and the purchase history: a real drag through the DevTools Protocol, desktop only.
+  try {
+    await checkReceiptDrop({
+      page,
+      runDir: runDir ?? path.dirname(out),
+      shot: async (p, name) => p.screenshot({ path: path.join(out, `desktop-${name}.png`) }),
+    });
+  } catch (e) {
+    console.error(`receipts drop from the system: ${e.message}`);
+    problems.push(`receipts drop from the system: ${e.message}`);
   }
   // The picture route of the receipts page: the real decoders make the strips, the page offers the AI route (no AI is set up in the vault, nothing is sent).
   try {
