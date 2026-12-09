@@ -18,7 +18,7 @@ const GOOD = {
   ],
 };
 const ok = (o: unknown, model = "m-1") => {
-  const r = receiptFromAnswer(typeof o === "string" ? o : JSON.stringify(o), model);
+  const r = receiptFromAnswer(typeof o === "string" ? o : JSON.stringify(o), model, "2026-12-09");
   if (!r.ok) throw new Error(`not ok: ${r.reason}`);
   return r.receipt;
 };
@@ -258,10 +258,11 @@ describe("the date of an answer", () => {
     const t = ok({ ...GOOD, date: "2026-12-09T18:42:00", time: "" });
     expect([t.date, t.time]).toEqual(["2026-12-09", "18:42"]);
     expect(ok({ ...GOOD, date: "2026-12-09T07:05:00", time: "19:30" }).time).toBe("19:30");
+    expect(ok({ ...GOOD, time: "8:05" }).time).toBe("08:05");
   });
 
   it("keeps the lines when the date is missing or impossible, and saving stays blocked", () => {
-    for (const date of [undefined, "", "2026-13-45", "31.02.2026", "yesterday", 20261209]) {
+    for (const date of [undefined, "", "2026-13-45", "31.02.2026", "yesterday", 20261209, "9999-12-31", "12/09/2026"]) {
       const r = ok({ ...GOOD, date });
       expect(r.date).toBe("");
       expect(r.lines).toHaveLength(3);

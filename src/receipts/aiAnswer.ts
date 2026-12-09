@@ -3,10 +3,11 @@
 // digits, loyalty number, TSE data, cashier, address) are not read at all, and a line that is one of them is dropped. The result is only a
 // proposal for the review (source `ai-photo`); it is never written directly. Pure, tested in tests/receipts/aiAnswer.test.ts with hostile answers.
 import { findJsonObject } from "../ai";
-import { safeChain, validTime } from "../receiptNote";
+import { safeChain } from "../receiptNote";
 import { cutText } from "../lineEscape";
+import { todayIso } from "../parse";
 import { parseCents, parseQty } from "./amounts";
-import { readAnswerDate } from "./dateForms";
+import { normTime, readAnswerDate } from "./dateForms";
 import type { Payment, Receipt, ReceiptLine } from "./types";
 
 export const MAX_AI_LINES = 200;
@@ -111,14 +112,14 @@ function lineOf(raw: unknown): ReceiptLine | undefined {
   };
 }
 
-/** The receipt in an answer, or why there is none. `model`: the AI model, which becomes the `parser` of the note. */
-export function receiptFromAnswer(text: string, model: string): AiAnswerResult {
+/** The receipt in an answer, or why there is none. `model`: the AI model, which becomes the `parser` of the note. `today` (YYYY-MM-DD) bounds a plausible date. */
+export function receiptFromAnswer(text: string, model: string, today = todayIso()): AiAnswerResult {
   const o = findJsonObject(text);
   if (!o) return { ok: false, reason: "json" };
   if (typeof o.error === "string" && !Array.isArray(o.lines))
     return { ok: false, reason: "error", detail: plain(o.error, 160) };
   // No date, or one that cannot be read, is no failure: the review shows the field empty and marked, and saving waits for a typed date.
-  const read = typeof o.date === "string" ? readAnswerDate(o.date) : undefined;
+  const read = typeof o.date === "string" ? readAnswerDate(o.date, today) : undefined;
   const date = read?.date ?? "";
   const total = cents(o.total);
   if (total === undefined || total <= 0) return { ok: false, reason: "total" };
@@ -127,7 +128,7 @@ export function receiptFromAnswer(text: string, model: string): AiAnswerResult {
     .map(lineOf)
     .filter((l): l is ReceiptLine => !!l);
   if (!lines.length) return { ok: false, reason: "lines" };
-  const time = (typeof o.time === "string" && validTime(o.time.trim()) ? o.time.trim() : undefined) ?? read?.time;
+  const time = (typeof o.time === "string" ? normTime(o.time) : "") || read?.time;
   const payment = [
     ...new Set(
       (Array.isArray(o.payment) ? o.payment : [o.payment]).filter((p): p is Payment => PAYMENTS.includes(p as Payment)),

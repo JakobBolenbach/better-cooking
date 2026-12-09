@@ -2,7 +2,8 @@
 // line "Sum of lines / printed total" with the difference in red, the duplicate warning, the box "Keep the original" and Save. Nothing is written before Save. No
 // receipt is typed here and no line can be added. Part of the UI from src/ui/receiptsPage.tsx, without Obsidian.
 import { useState } from "preact/hooks";
-import { parseDateInput } from "../dates";
+import { readAnswerDate } from "../receipts/dateForms";
+import { todayIso } from "../parse";
 import { decimalSeparator, tr } from "../i18n";
 import { moneyCell } from "../receiptEdit";
 import { chainKnown, problems, safeChain, validDate } from "../receiptNote";
@@ -50,7 +51,7 @@ function Header(p: { r: Receipt; onChange: (r: Receipt) => void }) {
       {text(
         tr("receiptsDate"),
         r.date,
-        (v) => ({ ...r, date: parseDateInput(v) ?? v.trim() }),
+        (v) => ({ ...r, date: readAnswerDate(v, todayIso())?.date ?? v.trim() }),
         undefined,
         undefined,
         !validDate(r.date),
@@ -74,7 +75,7 @@ function Header(p: { r: Receipt; onChange: (r: Receipt) => void }) {
   );
 }
 
-/** What the user must do or know before Save about a receipt the general reader read: the store, the date, and that the lines are to be checked. */
+/** What the user must do or know before Save: the store and that the lines are to be checked (general reader, AI picture), and the date for every source. */
 function Hints(p: { r: Receipt; read: Receipt; source: ReceiptDraft["source"] }) {
   const { r } = p;
   const chain = safeChain(r.chain);

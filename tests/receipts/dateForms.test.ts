@@ -1,6 +1,9 @@
-// The date forms a model answers with, made YYYY-MM-DD (ADR 0014, route 2).
+// The date forms a model answers with or the user types, made YYYY-MM-DD (ADR 0014, route 2).
 import { describe, expect, it } from "vitest";
-import { readAnswerDate } from "../../src/receipts/dateForms";
+import { normTime, readAnswerDate } from "../../src/receipts/dateForms";
+
+const TODAY = "2026-12-09";
+const read = (s: string) => readAnswerDate(s, TODAY);
 
 describe("readAnswerDate", () => {
   it.each([
@@ -10,23 +13,29 @@ describe("readAnswerDate", () => {
     ["9.12.26", "2026-12-09"],
     ["09.12.26", "2026-12-09"],
     ["2026/12/09", "2026-12-09"],
-    ["09/12/2026", "2026-12-09"], // day first, as German receipts print it
-    ["03/04/2026", "2026-04-03"],
+    ["25/11/2026", "2026-11-25"], // day first, as German receipts print it, when it is unambiguous
+    ["09/09/2026", "2026-09-09"],
     ["09-12-2026", "2026-12-09"],
     [" 09.12.2026 ", "2026-12-09"],
     ["09 Dec 2026", "2026-12-09"],
-  ])("%s", (input, date) => expect(readAnswerDate(input)).toEqual({ date }));
+    ["9. Dez. 2026", "2026-12-09"],
+    ["9 Mai 2026", "2026-05-09"],
+    ["3 März 2026", "2026-03-03"],
+    ["3 Sept 2026", "2026-09-03"],
+    ["10. Okt 26", "2026-10-10"],
+    ["10.12.2026", "2026-12-10"], // tomorrow is still plausible
+  ])("%s", (input, date) => expect(read(input)).toEqual({ date }));
 
   it("returns the time carried by the string", () => {
-    expect(readAnswerDate("2026-12-09T18:42:00")).toEqual({ date: "2026-12-09", time: "18:42" });
-    expect(readAnswerDate("2026-12-09T18:42:00Z")).toEqual({ date: "2026-12-09", time: "18:42" });
-    expect(readAnswerDate("2026-12-09 8:05")).toEqual({ date: "2026-12-09", time: "08:05" });
-    expect(readAnswerDate("09.12.2026 18:42 Uhr")).toEqual({ date: "2026-12-09", time: "18:42" });
-    expect(readAnswerDate("09.12.2026, 18:42")).toEqual({ date: "2026-12-09", time: "18:42" });
+    expect(read("2026-12-09T18:42:00")).toEqual({ date: "2026-12-09", time: "18:42" });
+    expect(read("2026-12-09T18:42:00Z")).toEqual({ date: "2026-12-09", time: "18:42" });
+    expect(read("2026-12-09 8:05")).toEqual({ date: "2026-12-09", time: "08:05" });
+    expect(read("09.12.2026 18:42 Uhr")).toEqual({ date: "2026-12-09", time: "18:42" });
+    expect(read("09.12.2026, 18:42")).toEqual({ date: "2026-12-09", time: "18:42" });
   });
 
   it("drops a time that does not exist but keeps the date", () => {
-    expect(readAnswerDate("2026-12-09T25:61:00")).toEqual({ date: "2026-12-09" });
+    expect(read("2026-12-09T25:61:00")).toEqual({ date: "2026-12-09" });
   });
 
   it.each([
@@ -40,7 +49,35 @@ describe("readAnswerDate", () => {
     "09.12.",
     "2026-12",
     "12/09/2026x",
-  ])("%j stays invalid", (input) => expect(readAnswerDate(input)).toBeUndefined());
+    "9 Foo 2026",
+  ])("%j stays invalid", (input) => expect(read(input)).toBeUndefined());
 
-  it("knows a leap day", () => expect(readAnswerDate("29.02.2028")).toEqual({ date: "2028-02-29" }));
+  it.each([
+    "9999-12-31",
+    "0150-01-01",
+    "31.12.99",
+    "26-12-09",
+    "26-12-2026x",
+    "01.01.1999",
+    "11.12.2026",
+    "2027-01-01",
+  ])("%j is not plausible", (input) => expect(read(input)).toBeUndefined());
+
+  it.each(["12/09/2026", "01/02/2026", "9/12/26"])("%j is ambiguous with slashes and not guessed", (input) =>
+    expect(read(input)).toBeUndefined(),
+  );
+
+  it("knows a leap day", () => expect(read("29.02.2024")).toEqual({ date: "2024-02-29" }));
+});
+
+describe("normTime", () => {
+  it("pads and checks", () => {
+    expect([normTime("8:05"), normTime("18:42"), normTime(" 07:30 "), normTime("24:00"), normTime("noon")]).toEqual([
+      "08:05",
+      "18:42",
+      "07:30",
+      "",
+      "",
+    ]);
+  });
 });
