@@ -33,7 +33,7 @@ const stop = () => keep || obsidian.stop();
 process.on("SIGINT", () => (stop(), process.exit(130)));
 let result;
 try {
-  result = await shoot({ port, outDir: path.join(runDir, "shots"), lang: process.env.UI_LANG ?? "en" });
+  result = await shoot({ port, outDir: path.join(runDir, "shots"), lang: process.env.UI_LANG ?? "en", runDir });
 } finally {
   stop();
 }
