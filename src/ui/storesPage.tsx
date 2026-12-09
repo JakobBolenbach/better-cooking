@@ -13,7 +13,6 @@ import type { MigrateApi } from "../migrateService";
 import { NearSection } from "./nearSection";
 import { FetchPricesBar } from "./fetchPricesBar";
 import { MigrateBanner } from "./migrateBanner";
-import { Icon } from "./icons";
 import { PageTitle } from "./pageTitle";
 import { StoreForm } from "./storesForms";
 import { PriceForm } from "./storesPriceForm";
@@ -79,8 +78,6 @@ export function StoresPage(p: {
   backLabel?: string;
   /** A notice about two notes for the Stores note, shown under the title. */
   conflict?: ComponentChildren;
-  /** Opens the purchase history (ADR 0014); unset: no button. */
-  onHistory?: () => void;
 }) {
   const note = useMemo(() => parseStoresNote(p.text), [p.text]);
   const today = todayIso();
@@ -115,14 +112,6 @@ export function StoresPage(p: {
         backAlways
       />
       {p.conflict}
-      {p.onHistory && (
-        <div class="rz-bon-wahl">
-          <button type="button" class="rz-knopf" onClick={p.onHistory}>
-            <Icon n="verlauf" large={16} />
-            {tr("receiptHistoryButton")}
-          </button>
-        </div>
-      )}
       <div class="rz-sr" role="status" aria-live="polite" aria-atomic="true">
         {edits.said}
       </div>

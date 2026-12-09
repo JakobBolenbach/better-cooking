@@ -95,6 +95,9 @@ export function previewReceipts(o: { mode: string | null; priceBook?: boolean })
     save: async (_draft, _receipt, _keep, feed) => ({
       ok: true,
       ...(feed ? { fed: { added: 2, updated: 0, removed: 0, skipped: 0 } } : {}),
+      chain: "REWE",
+      date: "2026-12-04",
+      totalCents: 935,
       path: "Better Cooking/Private/Receipts/2026/2026-12-04 REWE a1b2c3.md",
       folder: "Better Cooking/Private/Receipts",
     }),

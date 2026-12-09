@@ -1,6 +1,6 @@
 // The page "Purchase history" (ADR 0014 "History view"): what was spent in a year, per month, per store and per category, deposit on its own, EUR only.
 // Read only; computed on demand from the receipt notes (src/receiptHistory.ts), month and store at once and the categories when the tables are read.
-// Reached from the page "Stores & prices" and a command. Part of the UI from src/ui/App.tsx (Preact), without Obsidian.
+// Reached from a chip on the shopping list, a button in the settings, the saved step of the page "Receipts" and a command. Part of the UI from src/ui/App.tsx (Preact), without Obsidian.
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { locale, tr } from "../i18n";
 import { summarize, yearsOf, type HistoryNotes } from "../receiptHistory";
@@ -8,6 +8,7 @@ import { Icon } from "./icons";
 import { PageTitle } from "./pageTitle";
 import { DropOverlay, useDrop } from "./receiptDropArea";
 import type { PickedFile, ReceiptsApi } from "./receiptsUi";
+import { PurchaseList } from "./receiptHistoryList";
 import { Bars, Notices, euro, type BarRow } from "./receiptHistoryParts";
 import type { ReceiptHistoryApi } from "./receiptHistoryUi";
 import { AISLE_LABEL } from "./shoppingAisles";
@@ -58,7 +59,7 @@ export function ReceiptHistoryPage(p: {
   onBack: () => void;
   /** Name of the page Back leads to. */
   backLabel?: string;
-  /** Opens the page "Receipts", for the empty state. */
+  /** Opens the page "Receipts": the button "Add a receipt". */
   onImport?: (file?: PickedFile) => void;
   /** Desktop only: a receipt file dropped on this page opens the import with it (the same `drop` as of the import step). */
   drop?: ReceiptsApi["drop"];
@@ -93,6 +94,14 @@ export function ReceiptHistoryPage(p: {
     label: tr(AISLE_LABEL[c.aisle]),
     cents: c.cents,
   }));
+  // The primary action: right under the intro, so it is there at once and does not move while the notes are read.
+  const add = p.onImport && (
+    <div>
+      <button type="button" class="rz-knopf rz-knopf-haupt" onClick={() => onImport?.()}>
+        {tr("receiptHistoryImport")}
+      </button>
+    </div>
+  );
   return (
     <div class="rz-uebersicht rz-seite-schmal rz-bon-seite rz-bon-ziel" ref={drop.ref} {...drop.handlers}>
       {drop.over && <DropOverlay />}
@@ -104,23 +113,13 @@ export function ReceiptHistoryPage(p: {
         </p>
       )}
       <p class="rz-ue-info">{tr("receiptHistoryIntro")}</p>
+      {add}
       {!notes && (
         <p class="rz-leise" role="status">
           {progress ? tr("receiptHistoryReading", { read: progress.read, of: progress.of }) : tr("receiptsReading")}
         </p>
       )}
-      {notes && notes.receipts.length === 0 && (
-        <>
-          <p class="rz-leise">{tr("receiptHistoryEmpty")}</p>
-          {p.onImport && (
-            <div>
-              <button type="button" class="rz-knopf rz-knopf-haupt" onClick={() => onImport?.()}>
-                {tr("receiptHistoryImport")}
-              </button>
-            </div>
-          )}
-        </>
-      )}
+      {notes && notes.receipts.length === 0 && <p class="rz-leise">{tr("receiptHistoryEmpty")}</p>}
       {sum && (
         <>
           <label class="rz-bon-zelle rz-vl-jahr">
@@ -158,6 +157,7 @@ export function ReceiptHistoryPage(p: {
               {progress ? tr("receiptHistoryReading", { read: progress.read, of: progress.of }) : tr("receiptsReading")}
             </p>
           )}
+          <PurchaseList receipts={notes?.receipts ?? []} year={sum.year} onOpen={p.api.openNote} />
         </>
       )}
       {notes && <Notices notes={notes} onOpen={p.api.openNote} />}

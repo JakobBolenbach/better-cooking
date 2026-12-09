@@ -36,7 +36,15 @@ function api(
     priceBookStop: vi.fn(async () => stop),
     openNote: vi.fn(),
     save: vi.fn<ReceiptsApi["save"]>(
-      async () => saved ?? { ok: true as const, path: "Receipts/2026/x.md", folder: "Receipts" },
+      async () =>
+        saved ?? {
+          ok: true as const,
+          chain: "REWE",
+          date: "2026-12-04",
+          totalCents: 935,
+          path: "Receipts/2026/x.md",
+          folder: "Receipts",
+        },
     ),
   } satisfies ReceiptsApi;
 }
@@ -134,7 +142,15 @@ describe("the price book box in the review", () => {
 });
 
 describe("the saved page says what the feed did", () => {
-  const saved = (fed: object) => ({ ok: true as const, path: "Receipts/2026/x.md", folder: "Receipts", fed });
+  const saved = (fed: object) => ({
+    ok: true as const,
+    chain: "REWE",
+    date: "2026-12-04",
+    totalCents: 935,
+    path: "Receipts/2026/x.md",
+    folder: "Receipts",
+    fed,
+  });
   it("names the counts", async () => {
     await review(api("REWE Süd", saved({ added: 2, updated: 1, removed: 1, skipped: 3 }) as never));
     await tap(byLabel("Save"));

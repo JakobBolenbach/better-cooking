@@ -146,7 +146,7 @@ export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & 
         onStores={() => p.onPage("stores")}
         onCards={p.cards ? () => p.onPage("cards") : undefined}
         onReceipts={p.receipts ? () => p.onPage("receipts") : undefined}
-        onHistory={p.receiptHistory && !p.priceComparison ? () => p.onPage("receiptHistory") : undefined}
+        onHistory={p.receiptHistory ? () => p.onPage("receiptHistory") : undefined}
       />
     ) : null;
   if (p.page === "shopPlan")
@@ -204,7 +204,6 @@ export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & 
         }
         onBack={p.onLeave}
         backLabel={backLabel}
-        onHistory={p.receiptHistory ? () => p.onPage("receiptHistory") : undefined}
       />
     );
   if (p.page === "cards")
@@ -233,6 +232,7 @@ export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & 
         api={p.receipts}
         start={p.receiptsStart}
         onBack={p.onLeave}
+        onHistory={p.receiptHistory ? () => p.onPage("receiptHistory") : undefined}
         takeDropped={() => {
           const file = dropped.current;
           dropped.current = undefined;
@@ -262,6 +262,7 @@ export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & 
         ui={p.shoppingUi}
         onOpenNote={p.onOpenShoppingNote}
         onCards={p.cards ? () => p.onPage("cards") : undefined}
+        onReceipts={p.receiptHistory ? () => p.onPage("receiptHistory") : undefined}
         conflict={
           p.conflict?.shopping && (
             <ListConflict

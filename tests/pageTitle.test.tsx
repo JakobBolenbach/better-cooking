@@ -66,6 +66,15 @@ describe("where Back leads", () => {
     expect(backTarget(o, "receiptHistory", true)).toBe("stores");
   });
 
+  it("does not loop between two pages: Add a receipt from the history, then Purchase history, then Back", () => {
+    let o: Origins = enterPage({}, "shopping", "receiptHistory");
+    o = enterPage(o, "receiptHistory", "receipts");
+    expect(backTarget(o, "receipts", true)).toBe("receiptHistory");
+    // The saved step leads to the history again; its origin stays the shopping list, so Back does not return to Receipts.
+    o = enterPage(o, "receipts", "receiptHistory");
+    expect(backTarget(o, "receiptHistory", true)).toBe("shopping");
+  });
+
   it("falls back to the shopping list when unknown, or when the target is off with the price comparison", () => {
     expect(backTarget({}, "stores", true)).toBe("shopping");
     const o = enterPage({}, "shopPlan", "receipts");

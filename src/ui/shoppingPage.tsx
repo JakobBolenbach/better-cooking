@@ -30,6 +30,8 @@ export function ShoppingPage(p: {
   onPlan?: () => void;
   /** The link to the page Cards (unset: no link). */
   onCards?: () => void;
+  /** Opens the purchase history, the way to the receipts; it does not depend on the price comparison (unset: no chip). */
+  onReceipts?: () => void;
   /** A notice about two notes for the list, shown under the title. */
   conflict?: ComponentChildren;
   onBack: () => void;
@@ -63,7 +65,7 @@ export function ShoppingPage(p: {
         onBack={p.onBack}
       />
       {p.conflict}
-      {(p.onPlan || p.onStores || p.onCards) && (
+      {(p.onPlan || p.onStores || p.onCards || p.onReceipts) && (
         <div class="rz-ek-links">
           {p.onPlan && (
             <button type="button" class="rz-knopf rz-knopf-klein" onClick={p.onPlan}>
@@ -78,6 +80,11 @@ export function ShoppingPage(p: {
           {p.onCards && (
             <button type="button" class="rz-knopf rz-knopf-klein" aria-label={tr("cardsLinkLabel")} onClick={p.onCards}>
               <Icon n="karte" large={15} /> {tr("cardsLink")}
+            </button>
+          )}
+          {p.onReceipts && (
+            <button type="button" class="rz-knopf rz-knopf-klein" onClick={p.onReceipts}>
+              <Icon n="bon" large={15} /> {tr("pageReceiptHistory")}
             </button>
           )}
         </div>

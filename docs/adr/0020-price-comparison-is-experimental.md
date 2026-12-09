@@ -18,7 +18,7 @@ With the setting off:
 - the settings that serve only the plan are not shown (stores per plan, minimum saving, cost per store and per km, age of a price, automatic fetch, reference and app-only prices, the Stores note path); their saved values stay untouched;
 - **no request** is made for prices, stores, places (Photon), Overpass or map tiles, and no automatic fetch runs. The guard is in the services, not only in the buttons;
 - the receipt review has no box **Add regular prices to my price book**, and nothing is written into the price book;
-- the purchase history keeps a visible way in (a button next to **Import a receipt** in the settings, and the command). Loyalty cards, the receipt import and the sorting of the list by category stay as they are.
+- the purchase history keeps a visible way in (a button next to **Import a receipt** in the settings, the command, and, since the design pass of 09.12.2026 (#510), a chip **Purchase history** on the shopping list that is there with the switch off). Loyalty cards, the receipt import and the sorting of the list by category stay as they are.
 
 "What is new" for 1.2.0 and 1.3.0 names only what a user sees with the setting off, plus one line about the setting.
 
