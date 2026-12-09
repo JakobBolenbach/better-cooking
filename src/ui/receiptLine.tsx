@@ -135,6 +135,7 @@ export function ReviewLine(p: LineProps) {
             <label class="rz-feld rz-bon-zelle">
               <span class="rz-feld-name">{tr("receiptsLineKind")}</span>
               <select
+                class="dropdown"
                 value={l.kind}
                 onChange={(e) => p.onPatch({ kind: kindOf((e.target as HTMLSelectElement).value) })}
               >

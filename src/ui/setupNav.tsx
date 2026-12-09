@@ -45,7 +45,7 @@ export function Select(p: {
   return (
     <label class="rz-feld">
       <span class="rz-feld-name">{p.label}</span>
-      <select value={p.value} onChange={(e) => p.onChange((e.target as HTMLSelectElement).value)}>
+      <select class="dropdown" value={p.value} onChange={(e) => p.onChange((e.target as HTMLSelectElement).value)}>
         {p.options.map(([value, label]) => (
           <option key={value} value={value} selected={value === p.value}>
             {label}
