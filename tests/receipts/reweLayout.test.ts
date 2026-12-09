@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { linesFromText } from "../../src/receipts/textLines";
+import type { TextItem } from "../../src/chains/types";
+import { linesFromItems, linesFromText } from "../../src/receipts/textLines";
 import { readRewePenny } from "../../src/receipts/reweLayout";
 import { checkValue, difference, linesSum, vatMismatches } from "../../src/receipts/sumCheck";
 import type { Receipt } from "../../src/receipts/types";
@@ -145,5 +146,27 @@ describe("REWE and Penny layout", () => {
       expect(bread).toMatchObject({ name: "BROT DUNKEL", totalCents: 249 });
       expect(read(REWE_BON).lines.at(-1)).toMatchObject({ name: "Mitarbeiterrabatt 5%", totalCents: -45 });
     });
+  });
+
+  it("stores single spaces in a name whose words are separate text items", () => {
+    const cell = (str: string, x: number, width: number): TextItem => ({
+      str,
+      x,
+      y: 10,
+      width,
+      height: 8,
+      fontName: "m",
+      page: 1,
+    });
+    const bon = (y: number, ...cells: [string, number, number][]) =>
+      cells.map(([s, x, w]) => ({ ...cell(s, x, w), y }));
+    const items = [
+      ...bon(0, ["REWE", 10, 30]),
+      ...bon(10, ["KIWI", 10, 24], ["GOLD", 50, 24], ["3,16", 200, 24], ["B", 240, 6]),
+      ...bon(20, ["SUMME", 10, 30], ["EUR", 60, 18], ["3,16", 200, 24]),
+      ...bon(30, ["Datum", 10, 30], ["04.12.2026", 60, 60]),
+    ];
+    const r = readRewePenny(linesFromItems([items]));
+    expect(r.ok && r.receipt.lines[0].name).toBe("KIWI GOLD");
   });
 });

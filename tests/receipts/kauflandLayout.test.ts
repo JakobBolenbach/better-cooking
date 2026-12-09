@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { readKaufland } from "../../src/receipts/kauflandLayout";
 import { readReceiptText } from "../../src/receipts/readReceipt";
-import { linesFromText } from "../../src/receipts/textLines";
+import { linesFromItems, linesFromText } from "../../src/receipts/textLines";
 import { checkValue, difference, vatMismatches } from "../../src/receipts/sumCheck";
+import type { TextItem } from "../../src/chains/types";
 import type { Receipt } from "../../src/receipts/types";
 import { KAUFLAND_BON, KAUFLAND_BON_MISSING_LINE, KAUFLAND_BON_PLAIN, PENNY_BON, REWE_BON } from "./fixtures";
 
@@ -22,7 +23,7 @@ describe("Kaufland layout", () => {
       634,
       ["card"],
     ]);
-    expect(r.parser).toBe("kaufland@1");
+    expect(r.parser).toBe("kaufland@2");
   });
 
   it("reads the total with and without EUR, the labelled date, the time and cash, and never the change", () => {
@@ -202,5 +203,124 @@ describe("Kaufland layout", () => {
       { vat: "B", grossCents: 200 },
       { vat: "A", grossCents: -300 },
     ]);
+  });
+});
+
+/** One printed row of a monospace PDF as text items: [text, x, width] per item, at height y. */
+const row = (y: number, ...cells: [string, number, number][]): TextItem[] =>
+  cells.map(([str, x, width]) => ({ str, x, y, width, height: 8, fontName: "mono", page: 1 }));
+
+/** An invented bon of the shapes of a real digital Kaufland bon (words of a name are separate items). */
+const realShape = (): TextItem[][] => [
+  [
+    ...row(10, ["Kaufland", 17, 60]),
+    ...row(20, ["Preis", 286, 30], ["EUR", 338, 20]),
+    ...row(30, ["Butter", 17, 36], ["Kerrygold", 62, 54], ["2,29", 300, 24], ["A", 355, 6]),
+    ...row(
+      40,
+      ["Apfelsaft", 17, 54],
+      ["2", 164, 6],
+      ["*", 182, 6],
+      ["1,49", 199, 24],
+      ["2,98", 303, 24],
+      ["A", 355, 6],
+    ),
+    ...row(50, ["Sprudel", 17, 42], ["klar", 68, 24]),
+    ...row(60, ["6", 26, 6], ["*", 44, 6], ["0,59", 62, 24], ["3,54", 303, 24], ["A", 355, 6]),
+    ...row(
+      70,
+      ["Möhren", 17, 36],
+      ["kg", 87, 12],
+      ["0,512", 164, 30],
+      ["kg", 216, 12],
+      ["0,61", 306, 24],
+      ["B", 355, 6],
+    ),
+    ...row(80, ["Mengenrabatt", 17, 72], ["-0,20", 300, 30], ["B", 355, 6]),
+    ...row(90, ["Summe", 17, 30], ["9,22", 300, 24]),
+    ...row(100, ["Kartenzahlung", 17, 78], ["9,22", 300, 24]),
+    ...row(110, ["09.12.26", 17, 48], ["12:34", 80, 30]),
+  ],
+];
+
+describe("Kaufland layout, shapes of a real bon", () => {
+  const lines = (): Receipt["lines"] => {
+    const r = readKaufland(linesFromItems(realShape()));
+    if (!r.ok) throw new Error(r.reason);
+    return r.receipt.lines;
+  };
+
+  it("keeps a plain item and reads single spaces in names", () => {
+    expect(lines()[0]).toMatchObject({ name: "Butter Kerrygold", totalCents: 229, vat: "A" });
+  });
+
+  it("reads the quantity of an item line `Apfelsaft 2 * 1,49 2,98 A`", () => {
+    expect(lines()[1]).toMatchObject({ name: "Apfelsaft", qty: 2, unit: "Stk", unitCents: 149, totalCents: 298 });
+  });
+
+  it("joins a name-only line with the quantity line under it", () => {
+    expect(lines()[2]).toMatchObject({ name: "Sprudel klar", qty: 6, unit: "Stk", unitCents: 59, totalCents: 354 });
+  });
+
+  it("reads a weight line `Möhren kg 0,512 kg 0,61 B` with no unit price, and attaches the discount below", () => {
+    const l = lines()[3];
+    expect(l).toMatchObject({ name: "Möhren", qty: 0.512, unit: "kg", vat: "B", discountCents: -20, totalCents: 41 });
+    expect(l.unitCents).toBeUndefined();
+  });
+
+  it("has four items and adds up to the total", () => {
+    const r = readKaufland(linesFromItems(realShape()));
+    expect(r.ok && r.receipt.lines).toHaveLength(4);
+    expect(r.ok && difference(r.receipt)).toBe(0);
+  });
+
+  it("leaves a name-only line that no quantity line follows unread", () => {
+    const r = read(
+      ["KAUFLAND", "Sprudel klar", "Brot 2,00 B", "Summe 2,00", "Kartenzahlung EUR 2,00", "09.12.26 12:34"].join("\n"),
+    );
+    expect(r.lines.map((l) => l.name)).toEqual(["Brot"]);
+  });
+});
+
+describe("Kaufland layout, quantity shapes that must not be read", () => {
+  const bonOf = (...body: string[]) =>
+    read(["KAUFLAND", ...body, "Summe 9,00", "Kartenzahlung EUR 9,00", "09.12.26 12:34"].join("\n"));
+
+  it.each([
+    ["the column header", "Preis EUR"],
+    ["a separator", "-----"],
+    ["an old weight line", "0,500 kg x 2,00 EUR/kg"],
+    ["an old quantity line", "3 x 0,50"],
+    ["a tax table heading", "Steuer % Brutto Netto Steuer"],
+  ])("does not take %s as the name of a quantity line", (_what, above) => {
+    const r = bonOf("Brot 5,46 B", above, "6 * 0,59 3,54 A");
+    expect(r.lines.map((l) => l.name)).not.toContain(above);
+    expect(r.lines.some((l) => l.qty === 6)).toBe(false);
+  });
+
+  it("does not take a line that was an item as the name of a quantity line", () => {
+    const r = bonOf("Brot 5,46 B", "6 * 0,59 3,54 A");
+    expect(r.lines.map((l) => l.name)).toEqual(["Brot", "6 * 0,59"]);
+  });
+
+  it("keeps the name when quantity times unit price is not the printed amount", () => {
+    expect(bonOf("Wasser 6 * 1,50 3,49 A").lines[0]).toMatchObject({ name: "Wasser 6 * 1,50", totalCents: 349 });
+    const r = bonOf("Sprudel klar", "6 * 0,59 3,55 A");
+    expect(r.lines.map((l) => l.name)).toEqual(["6 * 0,59"]);
+  });
+
+  it("does not accept a lower case tax class letter in a quantity shape", () => {
+    expect(bonOf("Brot 2,00 B", "Apfelsaft 2 * 1,49 2,98 a").lines.some((l) => l.qty === 2)).toBe(false);
+  });
+
+  it("reads a weight with a capital K, and no weight of 0", () => {
+    expect(bonOf("Möhren Kg 0,512 Kg 0,61 B").lines[0]).toMatchObject({ name: "Möhren", qty: 0.512, unit: "kg" });
+    expect(bonOf("Möhren kg 0,000 kg 0,61 B").lines[0].qty).toBeUndefined();
+  });
+
+  it("keeps quantity and unit on a deposit read from the item line, as the quantity line under a deposit does", () => {
+    const l = bonOf("Pfand 6 * 0,25 1,50 A").lines[0];
+    expect(l).toMatchObject({ name: "Pfand", depositCents: 150, qty: 6, unit: "Stk", unitCents: 25 });
+    expect(l.totalCents).toBeUndefined();
   });
 });
