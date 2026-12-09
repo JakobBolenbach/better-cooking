@@ -1,12 +1,13 @@
 // The page "Receipts" (ADR 0014): choose a PDF or a picture from the vault or from the device, or paste the text of a receipt; then the review (src/ui/receiptReview.tsx).
 // A picture can also be pasted (Ctrl/Cmd+V, or the button on a phone, src/ui/receiptPasteArea.tsx). Reading makes no request and writes nothing, except the click on "Read with my AI" (a picture or a PDF without readable text, ADR 0014 route 2: the text before the click names the provider); `start` lets the browser preview open on a review. The notes are the storage. Part of the UI from src/ui/App.tsx (Preact), without Obsidian.
-import { useRef, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { tr } from "../i18n";
 import type { FeedOutcome, ReceiptDraft } from "../receiptsService";
 import { Icon } from "./icons";
 import { PageTitle } from "./pageTitle";
 import { applyChoice, pickedOf, type DropChoice } from "../receiptDrop";
 import { DropZone, useDrop } from "./receiptDropArea";
+import { visionBlock } from "../receiptsAi";
 import { PastePictureButton, usePaste } from "./receiptPasteArea";
 import { ReceiptAiBox } from "./receiptAiBox";
 import { fedMessage } from "./receiptFeedBox";
@@ -19,19 +20,40 @@ type Step =
   | { kind: "review"; draft: ReceiptDraft; n: number }
   | { kind: "saved"; path: string; folder: string; fed?: FeedOutcome };
 
-/** The text of a receipt, one level deeper than the file: a row that opens the field; "Read text" is the main button once there is text. */
-function PasteText(p: { text: string; onText: (t: string) => void; busy: boolean; onRead: () => void }) {
-  const [open, setOpen] = useState(false);
-  const shown = open || p.text !== "";
+/** The text of a receipt, one level deeper than the file: a row that opens the field; "Read text" is the main button once there is text and nothing else is. */
+function PasteText(p: {
+  open: boolean;
+  onOpen: (open: boolean) => void;
+  text: string;
+  onText: (t: string) => void;
+  busy: boolean;
+  primary: boolean;
+  onRead: () => void;
+}) {
+  const area = useRef<HTMLTextAreaElement>(null);
+  const opened = useRef(false);
+  // The field takes the focus when the row opens it (not at the first render of an open one).
+  useEffect(() => {
+    if (p.open && opened.current) area.current?.focus();
+    opened.current = true;
+  }, [p.open]);
   return (
     <div class="rz-bon-text">
-      <button type="button" class="rz-ek-erledigt-knopf" aria-expanded={shown} onClick={() => setOpen(!shown)}>
-        <Icon n="unten" large={18} className={shown ? "auf" : ""} />
+      <button
+        type="button"
+        class="rz-ek-erledigt-knopf"
+        aria-expanded={p.open}
+        aria-controls="rz-bon-text-feld"
+        onClick={() => p.onOpen(!p.open)}
+      >
+        <Icon n="unten" large={18} className={p.open ? "auf" : ""} />
         {tr("receiptsPaste")}
       </button>
-      {shown && (
+      {p.open && (
         <>
           <textarea
+            id="rz-bon-text-feld"
+            ref={area}
             rows={5}
             value={p.text}
             aria-label={tr("receiptsPastePlaceholder")}
@@ -41,7 +63,7 @@ function PasteText(p: { text: string; onText: (t: string) => void; busy: boolean
           <div>
             <button
               type="button"
-              class={p.text.trim() ? "rz-knopf rz-knopf-haupt" : "rz-knopf"}
+              class={p.primary ? "rz-knopf rz-knopf-haupt" : "rz-knopf"}
               disabled={p.busy || !p.text.trim()}
               onClick={p.onRead}
             >
@@ -67,18 +89,22 @@ function ImportStep(p: {
     p.takeDropped,
   );
   const file = useRef<HTMLInputElement>(null);
-  const hasText = text.trim() !== "";
+  const [pasteOpen, setPasteOpen] = useState(false);
+  const ai = p.api.aiInfo();
+  // One main button at a time: the offer of the own AI, else "Read text" once text is in the open field, else the file.
+  const aiPrimary = !!pending && !visionBlock(ai);
+  const readPrimary = !aiPrimary && pasteOpen && text.trim() !== "";
   const drop = useDrop(p.api.drop, busy, openFile, refuse);
   const choose = (c: DropChoice) => applyChoice(c, openFile, refuse);
   usePaste(drop.ref, busy, choose);
   return (
     <div class="rz-bon-import" ref={drop.ref} {...drop.handlers}>
-      <p class="rz-ue-info">{tr("receiptsIntro")}</p>
+      <p class="rz-ue-info">{tr(ai.state === "ready" ? "receiptsIntro" : "receiptsIntroNoAi")}</p>
       {p.api.drop && <DropZone over={drop.over} />}
       <div class="rz-bon-wahl">
         <button
           type="button"
-          class={hasText ? "rz-knopf" : "rz-knopf rz-knopf-haupt"}
+          class={aiPrimary || readPrimary ? "rz-knopf" : "rz-knopf rz-knopf-haupt"}
           disabled={busy}
           onClick={() =>
             void run(async () => {
@@ -110,14 +136,22 @@ function ImportStep(p: {
         </button>
         {!p.api.drop && <PastePictureButton busy={busy} onChoice={choose} />}
       </div>
-      <PasteText text={text} onText={setText} busy={busy} onRead={() => void run(() => p.api.readText(text))} />
+      <PasteText
+        open={pasteOpen}
+        onOpen={setPasteOpen}
+        text={text}
+        onText={setText}
+        busy={busy}
+        primary={readPrimary}
+        onRead={() => void run(() => p.api.readText(text))}
+      />
       {message && (
         <p class="rz-hinweis rz-hinweis-warn" role="alert">
           <Icon n="warnung" large={16} />
           {message}
         </p>
       )}
-      {pending && <ReceiptAiBox info={p.api.aiInfo()} busy={busy} onRead={() => void readWithAi(pending)} />}
+      {pending && <ReceiptAiBox info={ai} busy={busy} onRead={() => void readWithAi(pending)} />}
     </div>
   );
 }
@@ -125,14 +159,16 @@ function ImportStep(p: {
 export function ReceiptsPage(p: {
   api: ReceiptsApi;
   onBack: () => void;
+  /** Name of the page Back leads to. */
+  backLabel?: string;
   /** The review to start on (the preview only). */ start?: ReceiptDraft;
   /** Gives the file dropped on the purchase history once, then nothing. */ takeDropped?: () => PickedFile | undefined;
 }) {
   const [step, setStep] = useState<Step>(p.start ? { kind: "review", draft: p.start, n: 0 } : { kind: "import" });
   const title = step.kind === "review" ? tr("receiptsReviewTitle") : tr("pageReceipts");
   return (
-    <div class="rz-uebersicht rz-bon-seite">
-      <PageTitle title={title} onBack={p.onBack} />
+    <div class="rz-uebersicht rz-seite-schmal rz-bon-seite">
+      <PageTitle title={title} onBack={p.onBack} backLabel={p.backLabel} />
       {step.kind === "import" && (
         <ImportStep
           api={p.api}

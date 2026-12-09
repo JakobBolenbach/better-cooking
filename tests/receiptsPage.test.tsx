@@ -87,14 +87,22 @@ const toReview = async (a: ReceiptsApi) => {
 };
 
 describe("import", () => {
-  it("shows one short intro and no warning, and reads no network", async () => {
-    await mount(api());
+  it("shows one short intro with the limit before anything is read, and no warning", async () => {
+    await mount(api({ aiInfo: () => ({ state: "none", provider: "", model: "", unsure: false }) }));
     const text = g.root.textContent ?? "";
-    expect(text).toContain("Read your receipt from a PDF or a picture. Nothing is saved until you have checked it.");
-    expect(text.match(/only after your click|only your own AI/g)).toBeNull();
+    expect(text).toContain(
+      "Read your receipt from a PDF with text. Photos and screenshots need your own AI (Settings).",
+    );
     expect(text).not.toContain("not encrypted");
     expect(text).not.toMatch(/vault|TSE|plugin/i);
-    expect(text.split(/\s+/).length).toBeLessThan(40);
+    expect(text.split(/\s+/).length).toBeLessThan(45);
+  });
+
+  it("says that a picture goes to the own AI only after the click where one is set up", async () => {
+    await mount(api({ aiInfo: () => ({ state: "ready", provider: "Google Gemini", model: "gem-1", unsure: false }) }));
+    const text = g.root.textContent ?? "";
+    expect(text).toContain("from a PDF or a picture; a picture goes to your AI only after your click");
+    expect(text).not.toContain("Photos and screenshots need");
   });
 
   it("opens the text field behind a row, and makes Read text the main button once there is text", async () => {
@@ -102,20 +110,38 @@ describe("import", () => {
     expect(g.root.querySelector("textarea")).toBeNull();
     const row = byLabel("Paste the text instead")!;
     expect(row.getAttribute("aria-expanded")).toBe("false");
-    expect(byLabel("Choose a file")!.classList.contains("rz-knopf-haupt")).toBe(true);
+    expect(byLabel("Choose from Obsidian")!.classList.contains("rz-knopf-haupt")).toBe(true);
     await tap(row);
     expect(row.getAttribute("aria-expanded")).toBe("true");
-    expect(g.root.querySelector("textarea")).not.toBeNull();
+    expect(row.getAttribute("aria-controls")).toBe(g.root.querySelector("textarea")!.id);
+    expect(document.activeElement).toBe(g.root.querySelector("textarea"));
     expect(byLabel("Read text")!.classList.contains("rz-knopf-haupt")).toBe(false);
     await type(g.root.querySelector("textarea")!, "some text");
     expect(byLabel("Read text")!.classList.contains("rz-knopf-haupt")).toBe(true);
-    expect(byLabel("Choose a file")!.classList.contains("rz-knopf-haupt")).toBe(false);
+    expect(byLabel("Choose from Obsidian")!.classList.contains("rz-knopf-haupt")).toBe(false);
   });
 
-  it("shows the warning about the unencrypted folder above Save in the review, not on the import step", async () => {
+  it("closes the field with text in it: the file is main again, the text is kept, the row keeps the focus", async () => {
+    await mount(api());
+    const row = byLabel("Paste the text instead")!;
+    await tap(row);
+    await type(g.root.querySelector("textarea")!, "some text");
+    await tap(row);
+    expect(row.getAttribute("aria-expanded")).toBe("false");
+    expect(g.root.querySelector("textarea")).toBeNull();
+    expect(byLabel("Choose from Obsidian")!.classList.contains("rz-knopf-haupt")).toBe(true);
+    await tap(row);
+    expect((g.root.querySelector("textarea") as HTMLTextAreaElement).value).toBe("some text");
+    await type(g.root.querySelector("textarea")!, "");
+    expect(byLabel("Read text")!.classList.contains("rz-knopf-haupt")).toBe(false);
+    expect(byLabel("Choose from Obsidian")!.classList.contains("rz-knopf-haupt")).toBe(true);
+  });
+
+  it("shows one sentence about the unencrypted notes above Save in the review, not on the import step", async () => {
     await toReview(api());
     const text = g.root.textContent ?? "";
-    expect(text).toContain("not encrypted");
+    expect(text).toContain("Receipt notes are not encrypted");
+    expect(text).not.toMatch(/Private|repository/);
     const warn = [...g.root.querySelectorAll("p")].find((x) => x.textContent?.includes("not encrypted"))!;
     const save = byLabel("Save")!;
     expect(warn.compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -136,13 +162,13 @@ describe("import", () => {
   it("offers the vault first and the device second", async () => {
     await mount(api());
     const labels = [...g.root.querySelectorAll("button")].map((b) => b.textContent?.trim());
-    expect(labels.indexOf("Choose a file")).toBeLessThan(labels.indexOf("From this device"));
+    expect(labels.indexOf("Choose from Obsidian")).toBeLessThan(labels.indexOf("Choose from this device"));
   });
 
   it("does nothing when the vault picker is closed", async () => {
     const a = api();
     await mount(a);
-    await tap(byLabel("Choose a file"));
+    await tap(byLabel("Choose from Obsidian"));
     expect(a.readFile).not.toHaveBeenCalled();
     expect(g.root.querySelector("li.rz-bon-zeile")).toBeNull();
   });
@@ -302,7 +328,7 @@ describe("the AI route for a picture", () => {
   it("names the provider and what the picture holds before the click, and sends nothing until then", async () => {
     const a = withPicture();
     await mount(a);
-    await tap(byLabel("Choose a file"));
+    await tap(byLabel("Choose from Obsidian"));
     const text = g.root.textContent ?? "";
     expect(text).toContain("Google Gemini");
     expect(text).toContain("model gem-1");
@@ -316,10 +342,19 @@ describe("the AI route for a picture", () => {
     expect(g.root.querySelectorAll("li.rz-bon-zeile").length).toBeGreaterThan(5);
   });
 
+  it("has one main button: the offer of the AI, not the file, while a picture waits for the click", async () => {
+    await mount(withPicture());
+    expect(byLabel("Choose from Obsidian")!.classList.contains("rz-knopf-haupt")).toBe(true);
+    await tap(byLabel("Choose from Obsidian"));
+    expect(byLabel("Read with my AI")!.classList.contains("rz-knopf-haupt")).toBe(true);
+    expect(byLabel("Choose from Obsidian")!.classList.contains("rz-knopf-haupt")).toBe(false);
+    expect(g.root.querySelectorAll(".rz-knopf-haupt").length).toBe(1);
+  });
+
   it("says that there is no AI and offers no button", async () => {
     const a = withPicture({ aiInfo: () => ({ state: "none", provider: "", model: "", unsure: false }) });
     await mount(a);
-    await tap(byLabel("Choose a file"));
+    await tap(byLabel("Choose from Obsidian"));
     expect(g.root.textContent).toContain("To read pictures you need your own AI");
     expect(byLabel("Read with my AI")).toBeUndefined();
     expect(a.readWithAi).not.toHaveBeenCalled();
@@ -327,7 +362,7 @@ describe("the AI route for a picture", () => {
 
   it("says that the model takes no pictures and offers no button", async () => {
     await mount(withPicture({ aiInfo: () => ({ state: "no-images", provider: "Groq", model: "m-1", unsure: false }) }));
-    await tap(byLabel("Choose a file"));
+    await tap(byLabel("Choose from Obsidian"));
     expect(g.root.textContent).toContain("m-1 at Groq does not take pictures");
     expect(byLabel("Read with my AI")).toBeUndefined();
   });
@@ -335,7 +370,7 @@ describe("the AI route for a picture", () => {
   it("keeps the offer after a failed read and makes one request per click", async () => {
     const a = withPicture({ readWithAi: vi.fn(async () => ({ ok: false as const, message: "No date." })) });
     await mount(a);
-    await tap(byLabel("Choose a file"));
+    await tap(byLabel("Choose from Obsidian"));
     await tap(byLabel("Read with my AI"));
     expect(g.root.querySelector('[role="alert"]')?.textContent).toContain("No date.");
     expect(a.readWithAi).toHaveBeenCalledTimes(1);
@@ -361,7 +396,7 @@ describe("the AI route for a picture", () => {
       }),
     });
     await mount(a);
-    await tap(byLabel("Choose a file"));
+    await tap(byLabel("Choose from Obsidian"));
     await tap(byLabel("Read with my AI"));
     expect(g.root.textContent).toContain("Compare them with the receipt before you save");
   });
@@ -449,7 +484,7 @@ Datum: 05.12.2026
   };
   const open = async (a: ReceiptsApi) => {
     await mount(a);
-    await tap(byLabel("Choose a file"));
+    await tap(byLabel("Choose from Obsidian"));
   };
 
   it("offers the AI read when the lines differ from the printed total, with the same text before the click", async () => {
@@ -527,7 +562,7 @@ describe("the date of a draft and the replaced draft", () => {
     });
   const open = async (a: ReceiptsApi) => {
     await mount(a);
-    await tap(byLabel("Choose a file"));
+    await tap(byLabel("Choose from Obsidian"));
   };
   const saveButton = () => g.root.querySelector<HTMLButtonElement>(".rz-knopf-haupt")!;
 

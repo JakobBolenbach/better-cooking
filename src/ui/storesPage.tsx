@@ -75,6 +75,8 @@ export function StoresPage(p: {
   ui: StoresUi;
   onOpenNote: () => void;
   onBack: () => void;
+  /** Name of the page Back leads to. */
+  backLabel?: string;
   /** A notice about two notes for the Stores note, shown under the title. */
   conflict?: ComponentChildren;
   /** Opens the purchase history (ADR 0014); unset: no button. */
@@ -104,11 +106,12 @@ export function StoresPage(p: {
     ui.open(e ? `price:${entryId(e)}` : "price:new", { kind: "price", target: e, initial: values, values });
   };
   return (
-    <div class="rz-uebersicht rz-la" ref={root}>
+    <div class="rz-uebersicht rz-seite-schmal rz-la" ref={root}>
       <PageTitle
         title={tr("storesPageTitle")}
         note={{ label: tr("storesOpenNote"), onOpen: p.onOpenNote }}
         onBack={p.onBack}
+        backLabel={p.backLabel}
         backAlways
       />
       {p.conflict}

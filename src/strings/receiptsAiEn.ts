@@ -9,7 +9,7 @@ export const receiptsAiEn: Record<keyof typeof receiptsAiDe, string> = {
   receiptsPastePicture: "Paste picture",
   receiptsPasteNone: "There is no picture on the clipboard. Copy the screenshot of the receipt first.",
   receiptsPasteBlocked:
-    "This device does not let Better Cooking read the clipboard. Save the picture and choose it with From this device, or hold your finger in the text field and paste there.",
+    "This device does not let Better Cooking read the clipboard. Save the picture and choose it with Choose from this device.",
   receiptsDropMany: "That is more than one file. Drop one receipt at a time; none is read.",
   receiptsDropNone: "That was not a file. Drop a PDF or a picture of a receipt.",
   receiptsErrRead: "File not readable. It may be deleted, locked or not a file.",
@@ -18,7 +18,7 @@ export const receiptsAiEn: Record<keyof typeof receiptsAiDe, string> = {
   receiptsAiAsk:
     "Your receipt goes to {provider} (model {model}) only after your click, not before. The picture shows everything printed on the receipt, including the digits of your card, your loyalty number and the TSE data, and it goes to that provider. Its terms apply and your quota is used. The plugin does not store these details, except in the original if you keep it, and does not ask for them.",
   receiptsAiUnsure:
-    "The plugin does not know whether your model understands pictures. If it does not, the provider answers with an error.",
+    "Better Cooking does not know whether your model understands pictures. If it does not, the provider answers with an error.",
   receiptsAiButton: "Read with my AI",
   receiptsAiReading: "The AI is reading",
   receiptsAiNone:

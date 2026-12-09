@@ -79,7 +79,7 @@ export function SetupPage(p: SetupPageProps & { only?: SingleStep }) {
         onSkip: () => pos.next && setStep(pos.next),
       };
   return (
-    <div class="rz-uebersicht rz-setup" ref={root}>
+    <div class="rz-uebersicht rz-seite-schmal rz-setup" ref={root}>
       {only ? (
         // Alone: the step's own heading is the one that shows; this one is for the page landmark only.
         <h1 id="rz-titel" class="rz-sr" tabIndex={-1}>

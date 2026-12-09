@@ -5,11 +5,14 @@ export const receiptsEn: Record<keyof typeof receiptsDe, string> = {
   pageReceipts: "Receipts",
   receiptsCommand: "Import a receipt",
   receiptsImportButton: "Import a receipt",
-  receiptsIntro: "Read your receipt from a PDF or a picture. Nothing is saved until you have checked it.",
+  receiptsIntro:
+    "Read your receipt from a PDF or a picture; a picture goes to your AI only after your click. Nothing is saved until you have checked it.",
+  receiptsIntroNoAi:
+    "Read your receipt from a PDF with text. Photos and screenshots need your own AI (Settings). Nothing is saved until you have checked it.",
   receiptsSaveWarn:
-    "The note shows what you bought and lies in the folder Private, which is not encrypted. In a shared or public folder or repository, others can see it. Card numbers and payment data never go into it.",
-  receiptsFromVault: "Choose a file",
-  receiptsFromDevice: "From this device",
+    "Receipt notes are not encrypted: anyone who can see your receipts folder, for example in a shared or synced folder, can read what you bought.",
+  receiptsFromVault: "Choose from Obsidian",
+  receiptsFromDevice: "Choose from this device",
   receiptsPaste: "Paste the text instead",
   receiptsPastePlaceholder: "Paste the text of the receipt here",
   receiptsPasteRead: "Read text",
@@ -29,14 +32,14 @@ export const receiptsEn: Record<keyof typeof receiptsDe, string> = {
     "The general reader found no item lines (name and amount) before the total, so there is nothing to read.",
   receiptsReviewTitle: "Check the receipt",
   receiptsReviewIntro:
-    "The plugin read these lines. Correct what was read wrongly. Nothing is saved until you tap Save.",
+    "Better Cooking read these lines. Correct what was read wrongly. Nothing is saved until you tap Save.",
   receiptsChain: "Store",
   receiptsChainAsk: "Store missing, please enter it.",
   receiptsChainGuessed: "Store read from the head: {chain}, please check.",
   receiptsDateAsk: "Date missing or not readable, please enter it (for example 09.12.2026).",
   receiptsGenericNote: "General reader: please check the lines and the sum.",
   receiptsFallbackNote: "The {chain} reader could not read this receipt, the general reader did. Please check.",
-  receiptsChainUnknown: "The plugin does not know this store. Please confirm the name.",
+  receiptsChainUnknown: "Better Cooking does not know this store. Please confirm the name.",
   receiptsDate: "Date",
   receiptsTime: "Time",
   receiptsTotal: "Total on the receipt",
@@ -58,7 +61,7 @@ export const receiptsEn: Record<keyof typeof receiptsDe, string> = {
   receiptsKindRegular: "Regular price",
   receiptsKindOffer: "Offer",
   receiptsKindNote:
-    "The plugin cannot tell an offer price from a regular price on a receipt. Only what you confirm is a regular price.",
+    "Better Cooking cannot tell an offer price from a regular price on a receipt. Only what you confirm is a regular price.",
   receiptsMarkRegular: "Confirm marked lines as regular price",
   receiptsSelect: "Mark {name}",
   receiptsRemoveLine: "Remove line {name}",
@@ -99,7 +102,7 @@ export const receiptsEn: Record<keyof typeof receiptsDe, string> = {
   briefReceiptsFolder:
     "The folder of the receipt notes, with a subfolder per year. Empty: automatic, in the folder Private.",
   setReceiptsFolderDesc:
-    "Empty lets the plugin choose the place (Better Cooking/Private/Receipts, or Private/Receipts next to your shopping list). A path here always wins.",
+    "Empty lets Better Cooking choose the place (Better Cooking/Private/Receipts, or Private/Receipts next to your shopping list). A path here always wins.",
   setKeepReceipt: "Keep the original of receipts",
   briefKeepReceipt: "The preset of the box in the review. Off by default.",
   setKeepReceiptDesc:

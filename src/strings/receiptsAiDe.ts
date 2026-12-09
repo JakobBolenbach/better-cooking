@@ -7,7 +7,7 @@ export const receiptsAiDe = {
   receiptsPastePicture: "Bild einfügen",
   receiptsPasteNone: "In der Zwischenablage liegt kein Bild. Kopiere zuerst den Screenshot des Kassenbons.",
   receiptsPasteBlocked:
-    "Dieses Gerät lässt Better Cooking die Zwischenablage nicht lesen. Speichere das Bild und wähle es mit Vom Gerät, oder halte den Finger im Textfeld und füge es dort ein.",
+    "Dieses Gerät lässt Better Cooking die Zwischenablage nicht lesen. Speichere das Bild und wähle es mit „Vom Gerät wählen“.",
   receiptsDropMany: "Das sind mehrere Dateien. Lege einen Kassenbon nach dem anderen ab; es wird keine gelesen.",
   receiptsDropNone: "Das war keine Datei. Lege ein PDF oder ein Bild eines Kassenbons ab.",
   receiptsErrRead: "Datei nicht lesbar. Sie ist vielleicht gelöscht, gesperrt oder keine Datei.",
@@ -16,7 +16,7 @@ export const receiptsAiDe = {
   receiptsAiAsk:
     "Dein Bon geht erst nach deinem Klick an {provider} (Modell {model}), nicht vorher. Auf dem Bild ist alles zu sehen, was auf dem Kassenbon steht, auch die Ziffern deiner Karte, deine Kundennummer und die TSE Daten, und es geht an diesen Anbieter. Es gelten dessen Bedingungen und dein Kontingent wird belastet. Das Plugin speichert diese Angaben nicht, außer im Original, wenn du es behältst, und fragt sie nicht ab.",
   receiptsAiUnsure:
-    "Ob dein Modell Bilder versteht, weiß das Plugin nicht. Wenn nicht, meldet der Anbieter einen Fehler.",
+    "Ob dein Modell Bilder versteht, weiß Better Cooking nicht. Wenn nicht, meldet der Anbieter einen Fehler.",
   receiptsAiButton: "Mit meiner KI lesen",
   receiptsAiReading: "Die KI liest",
   receiptsAiNone:
