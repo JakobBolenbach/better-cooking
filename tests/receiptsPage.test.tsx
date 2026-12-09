@@ -519,8 +519,11 @@ describe("the AI route for a picture", () => {
     expect(byLabel("Choose from Obsidian")!.classList.contains("rz-knopf-haupt")).toBe(true);
     await tap(byLabel("Choose from Obsidian"));
     expect(byLabel("Read with my AI")!.classList.contains("rz-knopf-haupt")).toBe(true);
-    expect(byLabel("Choose from Obsidian")!.classList.contains("rz-knopf-haupt")).toBe(false);
+    // The ways to a file are away while a file is chosen; "Remove" brings them back.
+    expect(byLabel("Choose from Obsidian")).toBeUndefined();
     expect(g.root.querySelectorAll(".rz-knopf-haupt").length).toBe(1);
+    await tap(byLabel("Remove"));
+    expect(byLabel("Choose from Obsidian")).toBeDefined();
   });
 
   it("says that there is no AI and offers no button", async () => {

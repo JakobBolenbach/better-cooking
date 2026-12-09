@@ -1,8 +1,10 @@
 // The card for the file that is chosen on the import step of the receipts (issue #537): a thumbnail for a picture (the file icon for a PDF), the name or "Pasted
-// picture", the size, and "Remove", which gives the drop zone back. It shows what the next click ("Read with my AI") would read. Part of src/ui/receiptsPage.tsx.
+// picture", the size, and "Remove" ("Entfernen"), which gives the drop zone back. It shows what the next click ("Read with my AI") would read. Part of src/ui/receiptsPage.tsx.
 import { useEffect, useState } from "preact/hooks";
 import { tr } from "../i18n";
 import { MIME } from "../receiptFile";
+import { isGenericPastedName } from "../receiptPaste";
+import { sizeLabel } from "../receiptSize";
 import type { AiSource } from "../receiptsService";
 import { Icon } from "./icons";
 
@@ -12,11 +14,11 @@ export interface Chosen {
   pasted: boolean;
 }
 
-/** The size for the card: KB below one MB, else MB with one decimal. */
-export function sizeLabel(bytes: number): string {
-  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
+/** What the card calls the file: "Pasted picture" for a pasted one without a name of its own, else its name (a PDF keeps its name). */
+export const chosenName = (c: Chosen): string =>
+  c.pasted && c.source.kind === "image" && isGenericPastedName(c.source.name)
+    ? tr("receiptsChosenPasted")
+    : c.source.name;
 
 /** An object URL for a picture, revoked when the picture changes and when the card goes. Undefined for a PDF. */
 function useThumbnail(source: AiSource): string | undefined {
@@ -30,18 +32,23 @@ function useThumbnail(source: AiSource): string | undefined {
   return url;
 }
 
-export function ChosenFile(p: { chosen: Chosen; busy: boolean; onRemove: () => void }) {
-  const { source, pasted } = p.chosen;
+/** `over`: a file is dragged over the page; dropping it would replace this one. */
+export function ChosenFile(p: { chosen: Chosen; busy: boolean; over?: boolean; onRemove: () => void }) {
+  const { source } = p.chosen;
   const url = useThumbnail(source);
   const [broken, setBroken] = useState(false);
   useEffect(() => setBroken(false), [url]);
   return (
-    <div class="rz-bon-gewaehlt" role="group" aria-label={tr("receiptsChosenLabel")}>
+    <div
+      class={p.over ? "rz-bon-gewaehlt rz-bon-gewaehlt-an" : "rz-bon-gewaehlt"}
+      role="group"
+      aria-label={tr("receiptsChosenLabel")}
+    >
       <span class="rz-bon-vorschau" aria-hidden="true">
         {url && !broken ? <img src={url} alt="" onError={() => setBroken(true)} /> : <Icon n="notiz" large={22} />}
       </span>
       <span class="rz-bon-gewaehlt-text">
-        <span class="rz-bon-gewaehlt-name">{pasted ? tr("receiptsChosenPasted") : source.name}</span>
+        <span class="rz-bon-gewaehlt-name">{chosenName(p.chosen)}</span>
         <span class="rz-leise">{sizeLabel(source.data.byteLength)}</span>
       </span>
       <button type="button" class="rz-knopf" disabled={p.busy} onClick={p.onRemove}>

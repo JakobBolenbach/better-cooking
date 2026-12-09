@@ -11,7 +11,9 @@ export const receiptsAiEn: Record<keyof typeof receiptsAiDe, string> = {
   receiptsChosenPasted: "Pasted picture",
   receiptsChosenRemove: "Remove",
   receiptsChosenLabel: "Chosen file",
-  receiptsZoneLabel: "Drop or paste a file. Enter or Space opens the choice from this device.",
+  receiptsZoneLabel: "Choose a PDF or picture",
+  receiptsChosenPicture: "Picture chosen: {name}",
+  receiptsChosenPdf: "PDF chosen: {name}",
   receiptsPasteNone: "There is no picture on the clipboard. Copy the screenshot of the receipt first.",
   receiptsPasteBlocked:
     "This device does not let Better Cooking read the clipboard. Long-press the field and choose Paste, or save the picture and choose it with Choose from this device.",

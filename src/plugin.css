@@ -5902,10 +5902,15 @@ settings:
   color: var(--k-tinte-weich);
   font-weight: 600;
   text-align: center;
+  cursor: pointer;
   transition:
     border-color 0.12s ease,
     background-color 0.12s ease,
     color 0.12s ease;
+}
+.rz-root .rz-bon-zone:focus-visible {
+  outline: 2px solid var(--k-akzent);
+  outline-offset: 2px;
 }
 .rz-bon-zone-an {
   border-color: var(--k-akzent);
@@ -5946,6 +5951,10 @@ settings:
   border-radius: var(--k-r-m);
   background: var(--k-flaeche);
 }
+.rz-bon-gewaehlt-an {
+  border-color: var(--k-akzent);
+  background: var(--k-akzent-zart);
+}
 .rz-bon-vorschau {
   display: flex;
   align-items: center;
@@ -5955,7 +5964,7 @@ settings:
   height: 56px;
   overflow: hidden;
   border-radius: var(--k-r-s);
-  background: var(--k-akzent-zart);
+  background: var(--k-tief);
   color: var(--k-tinte-weich);
 }
 .rz-bon-vorschau img {
@@ -5967,7 +5976,7 @@ settings:
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
   min-width: 0;
 }
 .rz-bon-gewaehlt-name {
@@ -5976,20 +5985,27 @@ settings:
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.rz-bon-gewaehlt-text .rz-leise,
 .rz-bon-gewaehlt-hinweis {
   margin: 0;
+  font-size: 13px;
 }
-/* The zone is a keyboard target (Enter and Space choose a file; a click gives it the focus for Ctrl+V). */
-.rz-bon-zone {
-  cursor: pointer;
+/* The paste target of a phone that may not read the clipboard: an editable element that stays empty; its hint is the text of the empty element. */
+.rz-bon-einfuegen {
+  flex: 1 1 14rem;
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px dashed var(--k-linie-stark);
+  border-radius: var(--k-r-m);
+  color: var(--k-tinte-weich);
+  font-size: 14px;
 }
-.rz-root .rz-bon-zone:focus-visible {
+.rz-bon-einfuegen:empty::before {
+  content: attr(data-hint);
+}
+.rz-root .rz-bon-einfuegen:focus-visible {
   outline: 2px solid var(--k-akzent);
   outline-offset: 2px;
-}
-/* The paste target of a phone that may not read the clipboard: a field that stays empty. */
-.rz-bon-ziel {
-  flex: 1 1 14rem;
-  min-height: 44px;
-  resize: none;
 }

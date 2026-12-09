@@ -87,6 +87,16 @@ export async function checkReceiptPaste({ page, problems, freshImport }) {
     el.focus();
   }, VIEW);
   const focusOnLeaf = await page.evaluate((sel) => document.activeElement === document.querySelector(sel), VIEW);
+  // Where the real key's paste event lands (the log says it, so that a miss can be told from a listener that ignored it).
+  await page.evaluate(() => {
+    window.__pasteSeen = [];
+    document.addEventListener(
+      "paste",
+      (e) => window.__pasteSeen.push(`${e.target?.nodeName}.${String(e.target?.className).slice(0, 60)}`),
+      { capture: true },
+    );
+  });
+  await page.waitForTimeout(300);
   if (real) await page.keyboard.press("Control+V");
   let aroundOk = real
     ? await taken().then(
@@ -94,6 +104,8 @@ export async function checkReceiptPaste({ page, problems, freshImport }) {
         () => false,
       )
     : false;
+  const byKey = aroundOk;
+  console.log(`paste events seen after the key: ${JSON.stringify(await page.evaluate(() => window.__pasteSeen))}`);
   if (!aroundOk) {
     await syntheticPaste(page, VIEW);
     aroundOk = await taken().then(
@@ -101,7 +113,12 @@ export async function checkReceiptPaste({ page, problems, freshImport }) {
       () => false,
     );
   }
-  console.log(`paste with the focus on the leaf (focused: ${focusOnLeaf}): taken ${aroundOk}`);
+  console.log(
+    `paste with the focus on the leaf (focused: ${focusOnLeaf}): taken ${aroundOk}, by ${byKey ? "Ctrl+V" : "a synthetic paste event"}`,
+  );
+  if (!focusOnLeaf) problems.push("the focus could not be put on the leaf around the page, the check proves nothing");
+  // A synthetic event is no proof of what Obsidian's focus does with the real key: where the clipboard was real, the key must have worked.
+  if (real && !byKey) problems.push("Ctrl+V with the focus on the leaf was not taken (only the synthetic event was)");
   if (!aroundOk) problems.push("a paste with the focus on the leaf around the page was not taken");
 
   // 2. Into a note in another pane: not taken, and the page is not the tab in front.

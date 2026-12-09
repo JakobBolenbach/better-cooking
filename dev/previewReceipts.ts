@@ -92,6 +92,7 @@ export function previewReceipts(o: { mode: string | null; priceBook?: boolean })
             ok: false,
             message: tr("receiptsImageIntro"),
             aiSource: { name: f.name, data: pictureBytes(), kind: "image", fileKind: "png" },
+            quiet: true,
           }
         : { ok: true, draft: draftOf(REWE_BON, true) },
     aiInfo: () => ({

@@ -7,9 +7,11 @@ export const receiptsAiDe = {
   receiptsPastePicture: "Bild einfügen",
   receiptsPasteTarget: "Hier lange tippen und Einfügen wählen",
   receiptsChosenPasted: "Eingefügtes Bild",
-  receiptsChosenRemove: "Anderes wählen",
+  receiptsChosenRemove: "Entfernen",
   receiptsChosenLabel: "Gewählte Datei",
-  receiptsZoneLabel: "Datei ablegen oder einfügen. Eingabe oder Leertaste öffnet die Auswahl vom Gerät.",
+  receiptsZoneLabel: "PDF oder Bild wählen",
+  receiptsChosenPicture: "Bild gewählt: {name}",
+  receiptsChosenPdf: "PDF gewählt: {name}",
   receiptsPasteNone: "In der Zwischenablage liegt kein Bild. Kopiere zuerst den Screenshot des Kassenbons.",
   receiptsPasteBlocked:
     "Dieses Gerät lässt Better Cooking die Zwischenablage nicht lesen. Tippe lange in das Feld und wähle Einfügen, oder speichere das Bild und wähle es mit „Vom Gerät wählen“.",
