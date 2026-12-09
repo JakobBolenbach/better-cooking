@@ -14,6 +14,9 @@ describe("recipe folder", () => {
   it("erkennt Rezeptnotizen direkt im Ordner", () => {
     expect(isRecipeFile("Rezepte/Brot.md", "Rezepte")).toBe(true);
     expect(isRecipeFile("Rezepte/Bilder/Brot.md", "Rezepte")).toBe(false);
+    // Receipts and their originals inside the recipe folder are never recipes (ADR 0015 point 7).
+    expect(isRecipeFile("Rezepte/Privat/Kassenbons/2026/2026-12-04 REWE.md", "Rezepte")).toBe(false);
+    expect(isRecipeFile("Rezepte/Preise/REWE.md", "Rezepte")).toBe(false);
     // Proposals (ADR 0007) and backups wait in subfolders and are no recipes.
     expect(isRecipeFile("Rezepte/Verbesserungen/rz-1.md", "Rezepte")).toBe(false);
     expect(isRecipeFile("Rezepte/Vorversionen/Brot (Vorversion 2026-11-27).md", "Rezepte")).toBe(false);

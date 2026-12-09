@@ -6,6 +6,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ### Fixed
 
+- **Receipts in an existing vault lie next to your notes, not in a new top-level folder (#494, owner decision of 09.12.2026).** In an existing vault the plugin made `Privat/` at the top of the vault for receipts and their originals. Now they go to `Privat/Kassenbons` (`Private/Receipts`) inside the folder of your shopping list, the originals to `Privat/Anhänge` beside it; with the list at the top of the vault nothing changes. Receipts that a beta saved at the top are still found and read, and the move command moves them, but nothing is written there any more when your list lies in a subfolder; no notice points at them, so move them by hand if you want them beside your list. The move command now moves the receipts before the lists and the recipe folder, so receipts inside the recipe folder end in `Better Cooking/Privat`. Receipts and originals lie beside your list, often inside the recipe folder: whoever shares that folder shares them too. Notes below the recipe folder are never read as recipes.
 - **Kaufland bon: quantity, weight and name lines as on a real bon (#490).** `Apfelsaft 2 * 1,49`, a name line with the quantity line `6 * 0,59` below it and a weight `Möhren kg 0,512 kg` are read as items with quantity, unit and unit price (none for a weight), and names are stored with single spaces (for all chains). A Kaufland receipt imported with a beta before can be deleted and imported again for the corrected names.
 
 ### Changed

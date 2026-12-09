@@ -95,7 +95,7 @@ export const receiptsDe = {
   briefReceiptsFolder:
     "Der Ordner der Kassenbon Notizen, in einem Unterordner je Jahr. Leer: automatisch, im Ordner Privat.",
   setReceiptsFolderDesc:
-    "Leer lässt das Plugin den Ort wählen (Better Cooking/Privat/Kassenbons oder Privat/Kassenbons). Ein Pfad hier gilt immer.",
+    "Leer lässt das Plugin den Ort wählen (Better Cooking/Privat/Kassenbons oder Privat/Kassenbons neben deiner Einkaufsliste). Ein Pfad hier gilt immer.",
   setKeepReceipt: "Original von Kassenbons aufbewahren",
   briefKeepReceipt: "Voreinstellung für das Feld im Prüfbildschirm. Aus ist die Voreinstellung.",
   setKeepReceiptDesc:

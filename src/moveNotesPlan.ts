@@ -66,7 +66,10 @@ export function targetOf(kind: MoveKind, from: string, lang: NoteLang): string {
 /** Is the path in the tree already? Then it does not move. */
 export const inTree = (path: string): boolean => nameKey(path).startsWith(`${nameKey(TREE_FOLDER)}/`);
 
-/** All moves that remain, in the order they are made (the Stores note, then `Prices/`: the pair). */
+/**
+ * All moves that remain, in the order they are made: the receipts first (a receipts folder may lie inside the recipe folder or beside the shopping
+ * list, and must leave before that folder moves with them), then the Stores note and `Prices/` (the pair) among the others.
+ */
 export function planMove(i: MoveInput): MoveItem[] {
   const items: MoveItem[] = [];
   for (const kind of KINDS) {
@@ -85,7 +88,7 @@ export function planMove(i: MoveInput): MoveItem[] {
   // The prices folder carries the fetch state of the Stores note: if one of the two is blocked, both stay.
   const pair = items.filter((m) => m.kind === "storesNote" || m.kind === "prices");
   if (pair.some((m) => m.collision)) for (const m of pair) m.collision ??= "pair";
-  return [...items, ...receiptItems(i)];
+  return [...receiptItems(i), ...items];
 }
 
 const YEAR = /^\d{4}$/;
