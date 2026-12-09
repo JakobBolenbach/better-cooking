@@ -5,6 +5,8 @@ import { tr } from "../i18n";
 import type { AiSource, FeedOutcome, ReadOutcome, ReceiptDraft } from "../receiptsService";
 import { Icon } from "./icons";
 import { PageTitle } from "./pageTitle";
+import { pickedOf } from "../receiptDrop";
+import { DropOverlay, useDrop } from "./receiptDropArea";
 import { ReceiptAiBox } from "./receiptAiBox";
 import { fedMessage } from "./receiptFeedBox";
 import { ReceiptReview } from "./receiptReview";
@@ -37,8 +39,16 @@ function ImportStep(p: { api: ReceiptsApi; onDraft: (d: ReceiptDraft) => void })
       setBusy(false);
     }
   };
-  /** The one way a picked file is handled (the vault and the device; a later drop handler uses it too): see ReceiptsApi.readFile. */
-  const openFile = (picked: PickedFile) => run(() => p.api.readFile(picked));
+  /** The one way a picked file is handled (the vault, the device and a drop): see ReceiptsApi.readFile. */
+  const openFile = (picked: PickedFile) => run(() => readPicked(picked));
+  /** A file that cannot be read (a folder, a file deleted or locked since it was chosen or dragged) is a message, not an error. */
+  const readPicked = async (picked: PickedFile): Promise<ReadOutcome> => {
+    try {
+      return await p.api.readFile(picked);
+    } catch {
+      return { ok: false, message: tr("receiptsErrRead") };
+    }
+  };
   /** The click on "Read with my AI": one request, and a failure keeps the offer so that the user can decide to try again. */
   const readWithAi = async (source: AiSource) => {
     setBusy(true);
@@ -51,8 +61,13 @@ function ImportStep(p: { api: ReceiptsApi; onDraft: (d: ReceiptDraft) => void })
       setBusy(false);
     }
   };
+  const drop = useDrop(p.api, busy, openFile, (m) => {
+    setPending(undefined);
+    setMessage(m);
+  });
   return (
-    <>
+    <div class="rz-bon-import" ref={drop.ref} {...drop.handlers}>
+      {drop.over && <DropOverlay />}
       <p class="rz-ue-info">{tr("receiptsIntro")}</p>
       <p class="rz-hinweis rz-hinweis-warn">
         <Icon n="warnung" large={16} />
@@ -66,7 +81,7 @@ function ImportStep(p: { api: ReceiptsApi; onDraft: (d: ReceiptDraft) => void })
           onClick={() =>
             void run(async () => {
               const picked = await p.api.pickFromVault();
-              return picked ? p.api.readFile(picked) : undefined;
+              return picked ? readPicked(picked) : undefined;
             })
           }
         >
@@ -84,7 +99,7 @@ function ImportStep(p: { api: ReceiptsApi; onDraft: (d: ReceiptDraft) => void })
             const el = e.target as HTMLInputElement;
             const picked = el.files?.[0];
             el.value = "";
-            if (picked) void openFile({ name: picked.name, size: picked.size, read: () => picked.arrayBuffer() });
+            if (picked) void openFile(pickedOf(picked));
           }}
         />
         <button type="button" class="rz-knopf" disabled={busy} onClick={() => file.current?.click()}>
@@ -119,7 +134,7 @@ function ImportStep(p: { api: ReceiptsApi; onDraft: (d: ReceiptDraft) => void })
       )}
       {pending && <ReceiptAiBox info={p.api.aiInfo()} busy={busy} onRead={() => void readWithAi(pending)} />}
       <p class="rz-leise">{tr("receiptsLimit")}</p>
-    </>
+    </div>
   );
 }
 

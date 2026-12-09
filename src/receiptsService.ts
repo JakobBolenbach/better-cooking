@@ -188,7 +188,7 @@ export class ReceiptsService {
   }
 
   /**
-   * A file the user picked, from the device or from the vault (a later drop handler hands over the same way): a PDF is read as above, a picture is offered to
+   * A file the user picked, from the device or from the vault (or a drop): a PDF is read as above, a picture is offered to
    * the user's own AI and nothing is read or sent yet, anything else is refused. The kind comes from the first bytes, not from the name or the type the
    * system gives: a file is read up to 15 MB to see them, and a PDF is then held to its own cap of 5 MB.
    */

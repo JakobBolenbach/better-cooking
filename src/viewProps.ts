@@ -39,7 +39,7 @@ import { BUBBLE_KEY } from "./timerBubble";
 import { RESUME_KEY, createResume } from "./cookingResume";
 import { keyFor, statusValueFor } from "./noteFormat";
 import { cookReader } from "./cookReader";
-import { pickReceiptFromVault } from "./receiptPicker";
+import { draggedVaultFiles, pickReceiptFromVault } from "./receiptPicker";
 
 /** What the view has read and what opened it. */
 export interface ViewState {
@@ -170,6 +170,7 @@ function listProps({ v, s, p }: Ctx) {
       keepOriginalPreset: p.settings.keepReceiptOriginal,
       priceBook: priceComparisonOn(p.settings),
       pickFromVault: () => pickReceiptFromVault(p.app),
+      drop: Platform.isDesktopApp ? { vaultFiles: () => draggedVaultFiles(p.app) } : undefined,
       readFile: (f) => p.receipts.readFile(f.name, f.size, f.read),
       aiInfo: () => p.receipts.visionInfo(),
       readWithAi: (source) => p.receipts.readWithAi(source),
