@@ -13,7 +13,9 @@ vi.mock("obsidian", () => {
     }
   }
   class Notice {
-    constructor(_message?: string) {}
+    constructor(message?: string) {
+      (globalThis as { __notices?: string[] }).__notices?.push(message ?? "");
+    }
   }
   return { TFile, Notice, normalizePath: (p: string) => p };
 });
@@ -79,6 +81,9 @@ describe("saving a receipt note", () => {
       ok: true,
       path: `Better Cooking/Private/Receipts/2026/2026-12-04 REWE ${dedup.slice(0, 6)}.md`,
       folder: "Better Cooking/Private/Receipts",
+      chain: "REWE",
+      date: "2026-12-04",
+      totalCents: 935,
     });
     const text = s.texts.get(out.ok ? out.path : "")!;
     expect(text.startsWith("---\nbetter-cooking: receipt\n")).toBe(true);
@@ -92,6 +97,20 @@ describe("saving a receipt note", () => {
       dedup,
     });
     expect(readLines(text)).toHaveLength(d.receipt.lines.length);
+  });
+
+  it("hands back what was written: the chain cut to the safe set, not what was typed", async () => {
+    const s = setup();
+    const d = await draftOf(s);
+    const out = await s.service.save(d, { ...d.receipt, chain: " rewe " }, false);
+    expect(out).toMatchObject({ ok: true, chain: "REWE", date: "2026-12-04", totalCents: 935 });
+  });
+
+  it("says so when the note to open is not there", async () => {
+    const seen: string[] = [];
+    (globalThis as { __notices?: string[] }).__notices = seen;
+    await setup().service.open("Gone/2026/x.md");
+    expect(seen).toEqual(["The note could not be found: Gone/2026/x.md"]);
   });
 
   it("uses the German folder names in a German vault", async () => {

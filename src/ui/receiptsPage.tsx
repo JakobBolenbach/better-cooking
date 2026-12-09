@@ -2,7 +2,7 @@
 // Reading makes no request and writes nothing, except the click on "Read with my AI" (a picture or a PDF without readable text, ADR 0014 route 2: the text before the click names the provider); `start` lets the browser preview open on a review. The notes are the storage. Part of the UI from src/ui/App.tsx (Preact), without Obsidian.
 import { useEffect, useRef, useState } from "preact/hooks";
 import { tr } from "../i18n";
-import type { FeedOutcome, ReceiptDraft } from "../receiptsService";
+import type { ReceiptDraft, SaveOutcome } from "../receiptsService";
 import { Icon } from "./icons";
 import { PageTitle } from "./pageTitle";
 import { receiptChanged } from "../receiptEdit";
@@ -11,7 +11,7 @@ import { pickedOf } from "../receiptDrop";
 import { DropZone, useDrop } from "./receiptDropArea";
 import { visionBlock } from "../receiptsAi";
 import { ReceiptAiBox } from "./receiptAiBox";
-import { fedMessage } from "./receiptFeedBox";
+import { SavedStep } from "./receiptSaved";
 import { ReceiptReview } from "./receiptReview";
 import type { PickedFile, ReceiptsApi } from "./receiptsUi";
 import { useImportRead } from "./useImportRead";
@@ -19,7 +19,7 @@ import { useImportRead } from "./useImportRead";
 type Step =
   | { kind: "import" }
   | { kind: "review"; draft: ReceiptDraft; n: number }
-  | { kind: "saved"; path: string; folder: string; fed?: FeedOutcome };
+  | { kind: "saved"; saved: Extract<SaveOutcome, { ok: true }> };
 
 /** The text of a receipt, one level deeper than the file: a row that opens the field; "Read text" is the main button once there is text and nothing else is. */
 function PasteText(p: {
@@ -161,6 +161,7 @@ export function ReceiptsPage(p: {
   backLabel?: string;
   /** The review to start on (the preview only). */ start?: ReceiptDraft;
   /** Gives the file dropped on the purchase history once, then nothing. */ takeDropped?: () => PickedFile | undefined;
+  /** Opens the purchase history, offered once a receipt is saved (unset: no button). */ onHistory?: () => void;
 }) {
   const [step, setStep] = useState<Step>(p.start ? { kind: "review", draft: p.start, n: 0 } : { kind: "import" });
   // Back and Discard in the review lead to the import step; after corrections they ask first (#513).
@@ -194,7 +195,7 @@ export function ReceiptsPage(p: {
           key={step.n}
           draft={step.draft}
           api={p.api}
-          onSaved={(r) => setStep({ kind: "saved", path: r.path, folder: r.folder, fed: r.fed })}
+          onSaved={(saved) => setStep({ kind: "saved", saved })}
           onEdited={(r) => void (edited.current = r)}
           asking={asking}
           onDiscard={leaveReview}
@@ -208,25 +209,14 @@ export function ReceiptsPage(p: {
         />
       )}
       {step.kind === "saved" && (
-        <>
-          <p class="rz-hinweis rz-hinweis-ok" role="status">
-            <Icon n="haken" large={16} />
-            {tr("receiptsSaved", { path: step.path })}
-          </p>
-          {step.fed && (
-            <p class="rz-leise" role="status">
-              {fedMessage(step.fed)}
-            </p>
-          )}
-          <div class="rz-bon-wahl">
-            <button type="button" class="rz-knopf" onClick={() => p.api.openNote(step.path)}>
-              {tr("receiptsOpenNote")}
-            </button>
-            <button type="button" class="rz-knopf rz-knopf-haupt" onClick={() => setStep({ kind: "import" })}>
-              {tr("receiptsAnother")}
-            </button>
-          </div>
-        </>
+        <SavedStep
+          saved={step.saved}
+          path={step.saved.path}
+          fed={step.saved.fed}
+          onOpenNote={p.api.openNote}
+          onAnother={() => setStep({ kind: "import" })}
+          onHistory={p.onHistory}
+        />
       )}
     </div>
   );

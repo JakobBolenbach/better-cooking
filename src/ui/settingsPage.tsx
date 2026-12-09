@@ -156,7 +156,7 @@ function CategoryPage(
           {p.onHistory && (
             <button type="button" class="rz-knopf" onClick={p.onHistory}>
               <Icon n="verlauf" large={16} />
-              {tr("receiptHistoryButton")}
+              {tr("pageReceiptHistory")}
             </button>
           )}
         </div>

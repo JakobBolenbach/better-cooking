@@ -108,17 +108,12 @@ export function ReceiptReview(p: {
     if (out.ok) p.onSaved(out);
     else setMessage(out.message);
   };
-  // Directly above the buttons: a failed save, then the sentence about what Save does (the box "Keep the original" stays in the page).
-  const notice = (
-    <>
-      {message && (
-        <p class="rz-hinweis rz-hinweis-warn" role="alert">
-          <Icon n="warnung" large={16} />
-          {message}
-        </p>
-      )}
-      <p class="rz-leise rz-bon-fuss-satz">{tr("receiptsSaveWarn")}</p>
-    </>
+  // Directly above the buttons only a failed save (one line); the sentence about the unencrypted notes lies in the page flow above the footer, so the sticky area stays small.
+  const notice = message && (
+    <p class="rz-hinweis rz-hinweis-warn" role="alert">
+      <Icon n="warnung" large={16} />
+      {message}
+    </p>
   );
   return (
     <div class="rz-bon">
@@ -154,6 +149,7 @@ export function ReceiptReview(p: {
         {tr("receiptsKeepOriginal")}
       </label>
       <p class="rz-leise">{p.draft.original ? tr("receiptsKeepOriginalHint") : tr("receiptsNoOriginalForText")}</p>
+      <p class="rz-leise">{tr("receiptsSaveWarn")}</p>
       <ReviewFooter
         notice={notice}
         saveLabel={difference(r) === 0 ? tr("receiptsSave") : tr("receiptsSaveDifference")}

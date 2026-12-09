@@ -3,7 +3,7 @@
 // is src/ui/receiptHistoryPage.tsx. Month and chain come from the front matter alone (`total`); the categories come from the table.
 // Tested in tests/receiptHistory.test.ts.
 import { AISLES, aisleOf, type AisleId } from "./aisles";
-import { readMoney, validDate } from "./receiptNote";
+import { readMoney, validDate, validTime } from "./receiptNote";
 import type { ReceiptEntry } from "./receiptIndex";
 import { depositSum, linesSum } from "./receipts/sumCheck";
 import type { ReceiptLine } from "./receipts/types";
@@ -14,6 +14,8 @@ export interface HistoryReceipt {
   chain: string;
   /** YYYY-MM-DD. */
   date: string;
+  /** HH:MM, when the note has one. */
+  time?: string;
   /** What was paid, from the front matter (the deposit is part of it). */
   totalCents: number;
   /** The deposit of the front matter, cents. */
@@ -52,6 +54,7 @@ function receiptOf(e: ReceiptEntry): HistoryReceipt | "unreadable" | "foreign" {
     path: e.path,
     chain: f.chain || "?",
     date: f.date,
+    ...(validTime(f.time) ? { time: f.time } : {}),
     totalCents: total,
     depositCents: deposit,
     ...(e.lines ? { lines: e.lines } : {}),
@@ -91,6 +94,17 @@ export function readHistory(entries: readonly ReceiptEntry[]): HistoryNotes {
 export const yearsOf = (receipts: readonly HistoryReceipt[]): number[] =>
   [...new Set(receipts.map((r) => Number(r.date.slice(0, 4))))].sort((a, b) => b - a);
 
+/** The receipts of one year. */
+export const inYear = (receipts: readonly HistoryReceipt[], year: number): HistoryReceipt[] =>
+  receipts.filter((r) => Number(r.date.slice(0, 4)) === year);
+
+/** The receipts of one year, newest first (day, then time, then path, so the order does not change from read to read). */
+export const purchasesOf = (receipts: readonly HistoryReceipt[], year: number): HistoryReceipt[] =>
+  inYear(receipts, year).sort(
+    (a, b) =>
+      b.date.localeCompare(a.date) || (b.time ?? "").localeCompare(a.time ?? "") || b.path.localeCompare(a.path),
+  );
+
 export interface Spend {
   cents: number;
   count: number;
@@ -128,7 +142,7 @@ export function categoryOf(l: ReceiptLine): AisleId {
  * check showed) counts as "other", so the parts always add up to the whole.
  */
 export function summarize(receipts: readonly HistoryReceipt[], year: number): YearSummary {
-  const mine = receipts.filter((r) => Number(r.date.slice(0, 4)) === year);
+  const mine = inYear(receipts, year);
   const months: Spend[] = Array.from({ length: 12 }, () => ({ cents: 0, count: 0 }));
   const chains = new Map<string, ChainSpend>();
   const perAisle = new Map<AisleId, number>();
