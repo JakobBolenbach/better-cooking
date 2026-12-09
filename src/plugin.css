@@ -208,6 +208,16 @@ settings:
   color-scheme: light;
 }
 
+/* Obsidian's checkbox ignores accent-color and draws its own colors from these variables; set them from the plugin's accent,
+   scoped to the plugin's root so Obsidian and other plugins keep theirs (#509). */
+.rz-root {
+  --checkbox-color: var(--k-akzent);
+  --checkbox-color-hover: var(--k-akzent-hover);
+  --checkbox-border-color: var(--k-linie-stark);
+  --checkbox-border-color-hover: var(--k-leise);
+  --checkbox-marker-color: var(--k-auf-akzent);
+}
+
 /* ---------- Palette "Obsidian": the colors and fonts of the active Obsidian theme (setting "Colors", #14) ---------- */
 /* The extra [data-rz-theme] raises the specificity above the kitchen dark block below, so the palette wins in light and dark
    regardless of the order of the blocks (#43). */
@@ -4070,11 +4080,14 @@ settings:
   padding: 10px 12px;
   border-radius: 12px;
   border: 1px solid var(--k-linie-stark);
-  background: var(--k-flaeche);
+  background-color: var(--k-flaeche);
   color: var(--k-tinte);
   font: inherit;
   font-size: 16px;
   box-shadow: none;
+}
+.rz-root .rz-setup .rz-feld select {
+  padding-inline-end: 36px;
 }
 .rz-root .rz-setup .rz-feld select:focus,
 .rz-root .rz-setup .rz-feld input[type="password"]:focus {
@@ -4536,9 +4549,10 @@ settings:
 .rz-root .rz-la-feld select {
   width: 100%;
   padding: 8px 12px;
+  padding-inline-end: 36px;
   border-radius: 12px;
   border: 1px solid var(--k-linie-stark);
-  background: var(--k-flaeche);
+  background-color: var(--k-flaeche);
   color: var(--k-tinte);
   font: inherit;
   font-size: 16px;
@@ -4656,9 +4670,10 @@ settings:
   width: 100%;
   min-height: 44px;
   padding: 8px 12px;
+  padding-inline-end: 36px;
   border-radius: 12px;
   border: 1px solid var(--k-linie-stark);
-  background: var(--k-flaeche);
+  background-color: var(--k-flaeche);
   color: var(--k-tinte);
   font: inherit;
   font-size: 16px;
@@ -5435,9 +5450,10 @@ settings:
   width: 100%;
   min-height: 40px;
   padding: 6px 10px;
+  padding-inline-end: 36px;
   border-radius: 12px;
   border: 1px solid var(--k-linie-stark);
-  background: var(--k-flaeche);
+  background-color: var(--k-flaeche);
   color: var(--k-tinte);
   font: inherit;
   font-size: 16px;

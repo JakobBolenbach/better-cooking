@@ -104,7 +104,11 @@ export function ReceiptHistoryPage(p: {
         <>
           <label class="rz-bon-zelle rz-vl-jahr">
             <span class="rz-feld-name">{tr("receiptHistoryYear")}</span>
-            <select value={String(sum.year)} onChange={(e) => setPicked(Number((e.target as HTMLSelectElement).value))}>
+            <select
+              class="dropdown"
+              value={String(sum.year)}
+              onChange={(e) => setPicked(Number((e.target as HTMLSelectElement).value))}
+            >
               {years.map((y) => (
                 <option key={y} value={String(y)}>
                   {y}

@@ -158,6 +158,7 @@ function Choice(p: Of<"select">) {
       <Label spec={p.spec} />
       <div class="rz-set-zeile">
         <select
+          class="dropdown"
           id={id}
           aria-describedby={describedBy(id, true)}
           onChange={(e) => void commitSetting(p.spec, p.store, value(e)).then(p.onSaved)}
