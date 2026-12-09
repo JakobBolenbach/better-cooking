@@ -3,6 +3,7 @@ export const receiptsAiDe = {
   receiptsImageIntro:
     "Das ist ein Bild. Das Plugin hat keine eigene Texterkennung für Bilder, lesen kann es nur deine eigene KI.",
   receiptsDropHere: "Kassenbon hier ablegen",
+  receiptsDropZone: "PDF oder Bild hierher ziehen",
   receiptsDropMany: "Das sind mehrere Dateien. Lege einen Kassenbon nach dem anderen ab; es wird keine gelesen.",
   receiptsDropNone: "Das war keine Datei. Lege ein PDF oder ein Bild eines Kassenbons ab.",
   receiptsErrRead: "Datei nicht lesbar. Sie ist vielleicht gelöscht, gesperrt oder keine Datei.",

@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { act } from "preact/test-utils";
 import { h, render } from "preact";
 import { ReceiptHistoryPage } from "../src/ui/receiptHistoryPage";
+import type { PickedFile, ReceiptsApi } from "../src/ui/receiptsUi";
 import type { ReceiptHistoryApi } from "../src/ui/receiptHistoryUi";
 import type { ReceiptLine } from "../src/receipts/types";
 import type { HistoryNotes, HistoryReceipt } from "../src/receiptHistory";
@@ -41,7 +42,10 @@ function api(n: HistoryNotes) {
   return { a, change: () => listeners.forEach((f) => f()) };
 }
 
-const mount = async (a: ReceiptHistoryApi, extra: { onImport?: () => void } = {}) => {
+const mount = async (
+  a: ReceiptHistoryApi,
+  extra: { onImport?: (f?: PickedFile) => void; drop?: ReceiptsApi["drop"] } = {},
+) => {
   g.root.classList.add("rz-app");
   await act(() => render(h(ReceiptHistoryPage, { api: a, onBack: () => undefined, ...extra }), g.root));
   await act(async () => {
@@ -213,5 +217,45 @@ describe("the page Purchase history", () => {
     await mount(a);
     expect(g.root.querySelector("[role=status]")?.textContent).toMatch(/12.*30/);
     expect(g.root.querySelector(".rz-vl-gruppe")).toBeNull();
+  });
+
+  describe("a receipt file dropped on the page (desktop)", () => {
+    const fake = (name: string) => ({ name, size: 7, arrayBuffer: async () => new ArrayBuffer(7) });
+    const fire = async (type: string, files: ReturnType<typeof fake>[]) => {
+      const e = new Event(type, { bubbles: true, cancelable: true });
+      Object.defineProperty(e, "dataTransfer", { value: { types: ["Files"], files, dropEffect: "none" } });
+      await act(async () => {
+        g.root.querySelector(".rz-bon-ziel")!.dispatchEvent(e);
+        await new Promise((res) => setTimeout(res, 0));
+      });
+      return e;
+    };
+    const page = () => api(notes([r("2026-03-05", 1000)])).a;
+    it("shows the overlay while a file is over, and hands the one file to the import on the drop", async () => {
+      const onImport = vi.fn();
+      await mount(page(), { onImport, drop: { vaultFiles: () => [] } });
+      expect(g.root.querySelector(".rz-bon-ablage")).toBeNull();
+      await fire("dragenter", [fake("bon.pdf")]);
+      expect(g.root.querySelector(".rz-bon-ablage")?.textContent).toBe("Drop the receipt here");
+      const e = await fire("drop", [fake("bon.pdf")]);
+      expect(e.defaultPrevented).toBe(true);
+      expect(g.root.querySelector(".rz-bon-ablage")).toBeNull();
+      expect(onImport).toHaveBeenCalledTimes(1);
+      expect((onImport.mock.calls[0] as [PickedFile])[0].name).toBe("bon.pdf");
+    });
+    it("says so for more than one file and opens nothing", async () => {
+      const onImport = vi.fn();
+      await mount(page(), { onImport, drop: { vaultFiles: () => [] } });
+      await fire("drop", [fake("a.pdf"), fake("b.pdf")]);
+      expect(onImport).not.toHaveBeenCalled();
+      expect(g.root.querySelector('[role="alert"]')?.textContent).toContain("one receipt at a time");
+    });
+    it("takes no drop on a phone", async () => {
+      const onImport = vi.fn();
+      await mount(page(), { onImport });
+      const e = await fire("drop", [fake("bon.pdf")]);
+      expect(e.defaultPrevented).toBe(false);
+      expect(onImport).not.toHaveBeenCalled();
+    });
   });
 });

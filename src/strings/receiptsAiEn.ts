@@ -5,6 +5,7 @@ export const receiptsAiEn: Record<keyof typeof receiptsAiDe, string> = {
   receiptsImageIntro:
     "This is a picture. The plugin has no text recognition of its own for pictures, only your own AI can read it.",
   receiptsDropHere: "Drop the receipt here",
+  receiptsDropZone: "Drag a PDF or picture here",
   receiptsDropMany: "That is more than one file. Drop one receipt at a time; none is read.",
   receiptsDropNone: "That was not a file. Drop a PDF or a picture of a receipt.",
   receiptsErrRead: "File not readable. It may be deleted, locked or not a file.",
