@@ -9,7 +9,7 @@ import { PageTitle } from "./pageTitle";
 import { DropOverlay, useDrop } from "./receiptDropArea";
 import type { PickedFile, ReceiptsApi } from "./receiptsUi";
 import { PurchaseList } from "./receiptHistoryList";
-import { Bars, Notices, euro, type BarRow } from "./receiptHistoryParts";
+import { Bars, Notices, YearSwitch, euro, type BarRow } from "./receiptHistoryParts";
 import type { ReceiptHistoryApi } from "./receiptHistoryUi";
 import { AISLE_LABEL } from "./shoppingAisles";
 
@@ -80,8 +80,13 @@ export function ReceiptHistoryPage(p: {
   const sum = useMemo(() => (notes && year !== undefined ? summarize(notes.receipts, year) : undefined), [notes, year]);
   const monthName = (i: number) => new Intl.DateTimeFormat(lang, { month: "long" }).format(new Date(2026, i, 1));
   const countNote = (n: number) => (n === 1 ? tr("receiptHistoryCountOne") : tr("receiptHistoryCount", { count: n }));
+  // Only the running month is in the accent colour; in an earlier year no bar is.
+  const now = new Date();
+  const monthNow = sum && sum.year === now.getFullYear() ? now.getMonth() : -1;
   const months: BarRow[] = (sum?.months ?? []).flatMap((m, i) =>
-    m.count ? [{ key: `m${i}`, label: monthName(i), cents: m.cents, note: countNote(m.count) }] : [],
+    m.count
+      ? [{ key: `m${i}`, label: monthName(i), cents: m.cents, note: countNote(m.count), current: i === monthNow }]
+      : [],
   );
   const chains: BarRow[] = (sum?.chains ?? []).map((c) => ({
     key: c.chain,
@@ -119,23 +124,19 @@ export function ReceiptHistoryPage(p: {
           {progress ? tr("receiptHistoryReading", { read: progress.read, of: progress.of }) : tr("receiptsReading")}
         </p>
       )}
-      {notes && notes.receipts.length === 0 && <p class="rz-leise">{tr("receiptHistoryEmpty")}</p>}
+      {notes && notes.receipts.length === 0 && (
+        // The empty state of the shared pattern; its button is the one under the intro, so there is only one primary and it stays in place.
+        <div class="rz-leer">
+          <span class="rz-leer-icon">
+            <Icon n="bon" large={32} />
+          </span>
+          <p class="rz-leer-titel">{tr("receiptHistoryEmptyTitle")}</p>
+          <p>{tr("receiptHistoryEmpty")}</p>
+        </div>
+      )}
       {sum && (
         <>
-          <label class="rz-bon-zelle rz-vl-jahr">
-            <span class="rz-feld-name">{tr("receiptHistoryYear")}</span>
-            <select
-              class="dropdown"
-              value={String(sum.year)}
-              onChange={(e) => setPicked(Number((e.target as HTMLSelectElement).value))}
-            >
-              {years.map((y) => (
-                <option key={y} value={String(y)}>
-                  {y}
-                </option>
-              ))}
-            </select>
-          </label>
+          <YearSwitch years={years} year={sum.year} onPick={setPicked} />
           <p class="rz-vl-summe" role="status">
             <span class="rz-feld-name">{tr("receiptHistoryTotal", { year: sum.year })}</span>
             <strong>{euro(sum.totalCents, lang)}</strong>
@@ -150,7 +151,7 @@ export function ReceiptHistoryPage(p: {
                 <span>{tr("receiptHistoryDeposit")}</span>
                 <span class="rz-vl-wert">{euro(sum.depositCents, lang)}</span>
               </p>
-              <p class="rz-leise">{tr("receiptHistoryDepositHint")}</p>
+              <p class="rz-vl-fuss">{tr("receiptHistoryDepositHint")}</p>
             </>
           ) : (
             <p class="rz-leise" role="status">

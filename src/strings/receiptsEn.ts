@@ -116,9 +116,9 @@ export const receiptsEn: Record<keyof typeof receiptsDe, string> = {
   receiptHistoryCommand: "Open the purchase history from receipts",
   receiptHistoryList: "Purchases",
   receiptHistoryRow: "{date}, {chain}, {amount}, open note",
-  receiptHistoryIntro:
-    "What you spent, worked out from your receipt notes. This page only reads: it saves nothing and sends nothing.",
-  receiptHistoryYear: "Year",
+  receiptHistoryIntro: "What you spent, worked out from your receipt notes.",
+  receiptHistoryPrevYear: "Previous year",
+  receiptHistoryNextYear: "Next year",
   receiptHistoryTotal: "Spent in {year}",
   receiptHistoryCount: "{count} purchases",
   receiptHistoryCountOne: "1 purchase",
@@ -129,7 +129,8 @@ export const receiptsEn: Record<keyof typeof receiptsDe, string> = {
   receiptHistoryDepositHint:
     "Deposit stands on its own and is in no category. In a month and in a store it is in the sum.",
   receiptHistoryReading: "Reading {read} of {of} receipts",
-  receiptHistoryEmpty: "No receipts yet. Import one and the history shows up here.",
+  receiptHistoryEmptyTitle: "No receipts yet",
+  receiptHistoryEmpty: "Add a receipt and your purchases show up here.",
   receiptHistoryImport: "Add a receipt",
   receiptHistoryUnreadable: "Not counted because the date, the total or the deposit is not a number: {count}",
   receiptHistoryForeign: "Not counted because the currency is not EUR: {count}",

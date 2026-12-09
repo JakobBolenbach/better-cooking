@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// The page "Purchase history" (ADR 0014 "History view"): month, store and category of the chosen year, the deposit on its own, the year selector, the
+// The page "Purchase history" (ADR 0014 "History view"): month, store and category of the chosen year, the deposit on its own, the year switch, the
 // empty state, what was left out, a refresh after a change. Invented receipts only.
 import { describe, expect, it, vi } from "vitest";
 import { act } from "preact/test-utils";
@@ -65,15 +65,47 @@ describe("the page Purchase history", () => {
     expect(text).not.toMatch(/99[.,]99/);
   });
 
-  it("switches the year with the selector", async () => {
-    const { a } = api(notes([r("2026-03-05", 1000), r("2025-01-01", 9999)]));
+  it("switches the year back and forward, off at the ends of the years with receipts", async () => {
+    const { a } = api(notes([r("2026-03-05", 1000), r("2024-01-01", 9999)]));
     await mount(a);
-    const select = g.root.querySelector("select") as HTMLSelectElement;
-    await act(() => {
-      select.value = "2025";
-      select.dispatchEvent(new Event("change", { bubbles: true }));
-    });
+    expect(g.root.querySelector("select")).toBeNull();
+    const prev = g.root.querySelector<HTMLButtonElement>('button[aria-label="Previous year"]')!;
+    const next = g.root.querySelector<HTMLButtonElement>('button[aria-label="Next year"]')!;
+    expect(g.root.querySelector(".rz-vl-jahr-zahl")?.textContent).toBe("2026");
+    expect(next.disabled).toBe(true);
+    expect(prev.disabled).toBe(false);
+    await act(() => prev.click());
+    // 2025 has no receipt and is skipped.
+    expect(g.root.querySelector(".rz-vl-jahr-zahl")?.textContent).toBe("2024");
     expect(g.root.querySelector(".rz-vl-summe strong")?.textContent).toMatch(/99[.,]99/);
+    expect(prev.disabled).toBe(true);
+    expect(next.disabled).toBe(false);
+    await act(() => next.click());
+    expect(g.root.querySelector(".rz-vl-jahr-zahl")?.textContent).toBe("2026");
+  });
+
+  it("colours only the running month in the accent", async () => {
+    const now = new Date();
+    const y = now.getFullYear();
+    const mm = String(now.getMonth() + 1).padStart(2, "0");
+    const { a } = api(notes([r(`${y}-01-02`, 1000), r(`${y}-${mm}-02`, 500), r(`${y - 1}-${mm}-02`, 700)]));
+    await mount(a);
+    const hot = g.root.querySelectorAll(".rz-vl-jetzt");
+    expect(hot).toHaveLength(1);
+    expect(hot[0].textContent).toContain(new Intl.DateTimeFormat("en", { month: "long" }).format(now));
+    expect(g.root.querySelectorAll(".rz-vl-gruppe")[0].contains(hot[0])).toBe(true);
+    // An earlier year has no running month.
+    await act(() => g.root.querySelector<HTMLButtonElement>('button[aria-label="Previous year"]')!.click());
+    expect(g.root.querySelector(".rz-vl-jetzt")).toBeNull();
+  });
+
+  it("uses the shared heading and has no own heading style or technical sentence", async () => {
+    const { a } = api(notes([r("2026-03-05", 1000)]));
+    await mount(a);
+    expect(g.root.querySelectorAll("h2.rz-h2").length).toBeGreaterThanOrEqual(4);
+    expect(g.root.querySelector(".rz-vl-titel")).toBeNull();
+    expect(g.root.textContent).not.toMatch(/only reads|saves nothing|sends nothing/i);
+    expect(g.root.querySelector(".rz-vl-fuss")).toBeTruthy();
   });
 
   it("shows the deposit on its own, out of the categories", async () => {
@@ -98,8 +130,11 @@ describe("the page Purchase history", () => {
   it("says there is nothing yet and offers the import", async () => {
     const onImport = vi.fn();
     await mount(api(notes([])).a, { onImport });
-    expect(g.root.textContent).toContain("No receipts yet");
+    expect(g.root.querySelector(".rz-leer .rz-leer-icon")).toBeTruthy();
+    expect(g.root.querySelector(".rz-leer-titel")?.textContent).toBe("No receipts yet");
     expect(g.root.querySelector(".rz-vl-gruppe")).toBeNull();
+    // One primary only, the one under the intro.
+    expect(g.root.querySelectorAll(".rz-knopf-haupt")).toHaveLength(1);
     (g.root.querySelector(".rz-knopf-haupt") as HTMLButtonElement).click();
     expect(onImport).toHaveBeenCalled();
   });

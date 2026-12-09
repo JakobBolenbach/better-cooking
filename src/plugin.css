@@ -5561,8 +5561,17 @@ settings:
 }
 
 /* ---------- Purchase history (ADR 0014): amounts with bars per month, store and category ---------- */
+/* The year back and forward, like the week of the meal plan. */
 .rz-vl-jahr {
-  max-width: 200px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.rz-vl-jahr-zahl {
+  min-width: 4em;
+  text-align: center;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 .rz-vl-summe {
   display: flex;
@@ -5582,16 +5591,10 @@ settings:
   flex-direction: column;
   gap: 8px;
 }
-.rz-root .rz-vl-titel {
-  margin: 0;
-  font-family: var(--k-serif);
-  font-size: 18px;
-  color: var(--k-tinte);
-}
 .rz-vl-liste {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 12px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -5616,16 +5619,28 @@ settings:
 }
 .rz-vl-balken {
   grid-column: 1 / -1;
-  height: 8px;
-  border-radius: 4px;
+  height: 6px;
+  border-radius: 3px;
   background: var(--k-tief);
   overflow: hidden;
 }
+/* Quiet bars; only the running month is in the accent colour (--k-akzent is for the main action and "today"). */
 .rz-vl-balken > span {
   display: block;
   height: 100%;
-  border-radius: 4px;
+  border-radius: 3px;
+  background: var(--k-tinte-weich);
+  opacity: 0.35;
+}
+.rz-vl-jetzt .rz-vl-balken > span {
   background: var(--k-akzent);
+  opacity: 1;
+}
+/* The deposit hint: a footnote. */
+.rz-vl-fuss {
+  margin: 0;
+  font-size: 13px;
+  color: var(--k-leise);
 }
 /* A negative amount has no bar: its track is only an outline. */
 .rz-vl-minus .rz-vl-balken {
