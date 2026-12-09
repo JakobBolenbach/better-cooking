@@ -15,7 +15,7 @@ Rules for AI agents (Claude Code, Codex, Copilot and others) working in this rep
 - Commit identity: name `Jakob Bolenbach`, e-mail `50263400+JakobBolenbach@users.noreply.github.com` (GitHub noreply). Never a personal e-mail address; set it per clone with `git config user.email` before the first commit.
 - Before opening a pull request: `pnpm check` and `pnpm build` must pass. Fill in the pull request template.
 - User-visible change: add it to `CHANGELOG.md` under "Unreleased".
-- UI change: run `pnpm preview`, check `dev/preview.html` at 1400 px and 390 px, light and dark, and attach screenshots to the pull request. Also run `pnpm e2e` and look at the real-Obsidian screenshots in `dev/e2e/.run/shots` (local only, not in CI; see the developer guide).
+- UI change: follow [docs/design-guide.md](docs/design-guide.md). Run `pnpm preview`, check `dev/preview.html` at 1400 px and 390 px, light and dark, and attach screenshots to the pull request. Also run `pnpm e2e` and look at the real-Obsidian screenshots in `dev/e2e/.run/shots` (local only, not in CI; see the developer guide).
 
 ## Keeping the code healthy (erosion guard)
 
