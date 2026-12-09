@@ -2,7 +2,9 @@
 // the hints (date, store, general reader, picture read by the AI), the duplicate warning, the sum check and the tax table. It is green only when there is
 // nothing to warn about. The band itself has no live role; a short hidden line announces a change of state. Part of the UI from src/ui/receiptReview.tsx.
 import { locale, tr } from "../i18n";
-import { chainKnown, safeChain, validDate } from "../receiptNote";
+import { todayIso } from "../parse";
+import { dateProblem } from "../receipts/dateForms";
+import { chainKnown, safeChain } from "../receiptNote";
 import type { ReceiptDraft } from "../receiptsService";
 import { isCommonChain } from "../receipts/chainNames";
 import { GENERIC_PARSER } from "../receipts/genericLayout";
@@ -33,8 +35,14 @@ export function hintLines(r: Receipt, read: Receipt, source: ReceiptDraft["sourc
   const ai =
     source === "ai-photo" ? [tr("receiptsAiCheck"), ...(difference(r) !== 0 ? [tr("receiptsAiEdge")] : [])] : [];
   // The date hint is for every source: a missing date blocks Save wherever the receipt came from.
-  return [...ai, ...lines, ...(!validDate(r.date) ? [tr("receiptsDateAsk")] : [])];
+  return [...ai, ...lines, ...dateHint(r.date)];
 }
+
+/** The hint for a date that is missing or out of range; a missing date blocks Save wherever the receipt came from, so do an out-of-range one. */
+const dateHint = (date: string): string[] => {
+  const why = dateProblem(date, todayIso());
+  return why === "missing" ? [tr("receiptsDateAsk")] : why === "range" ? [tr("receiptsDateRange")] : [];
+};
 
 export function StatusBand(p: {
   r: Receipt;

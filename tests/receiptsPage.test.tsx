@@ -5,6 +5,7 @@ import { act } from "preact/test-utils";
 import { h, render } from "preact";
 import { ReceiptsPage } from "../src/ui/receiptsPage";
 import type { ReceiptsApi } from "../src/ui/receiptsUi";
+import type { Receipt } from "../src/receipts/types";
 import { readReceiptText } from "../src/receipts/readReceipt";
 import { GENERIC_PARSER } from "../src/receipts/genericLayout";
 import type { ReceiptDraft, SaveOutcome } from "../src/receiptsService";
@@ -756,6 +757,51 @@ describe("the date of a draft and the replaced draft", () => {
       expect(saveButton().disabled).toBe(false);
     });
   }
+
+  const openDraft = async (over: Partial<Receipt>, parser = "rewe") => {
+    const receipt = { ...rewe(), parser, ...over };
+    const a = withDraft({ receipt, source: "pdf", packHints: receipt.lines.map(() => "") });
+    await open(a);
+    return a;
+  };
+
+  it.each([
+    ["12.34", "12:34"],
+    ["99:12", undefined],
+  ])("drops or reads the stored time %j when the review opens, so the receipt can be saved", async (time, saved) => {
+    const a = await openDraft({ time });
+    expect(saveButton().disabled).toBe(false);
+    expect(cell("Time").classList.contains("rz-bon-falsch")).toBe(false);
+    await tap(saveButton());
+    expect(a.save.mock.calls.at(-1)?.[1].time).toBe(saved);
+  });
+
+  it("marks a date after tomorrow or before 2000 in red, says why and blocks Save", async () => {
+    await openDraft({ date: "2999-01-01" });
+    expect(cell("Date").classList.contains("rz-bon-falsch")).toBe(true);
+    expect(g.root.textContent).toContain("before 2000 or after tomorrow");
+    expect(g.root.textContent).not.toContain("Date missing or not readable");
+    expect(saveButton().disabled).toBe(true);
+    await type(cell("Date"), "1999-05-05");
+    expect(saveButton().disabled).toBe(true);
+    await type(cell("Date"), "2026-12-04");
+    expect(saveButton().disabled).toBe(false);
+    expect(cell("Date").classList.contains("rz-bon-falsch")).toBe(false);
+  });
+
+  it("keeps the old time and marks the field while a picker is half typed", async () => {
+    await openDraft({});
+    const time = cell("Time");
+    Object.defineProperty(time, "validity", { value: { badInput: true }, configurable: true });
+    await type(time, "");
+    expect(time.classList.contains("rz-bon-falsch")).toBe(true);
+    expect(saveButton().disabled).toBe(false);
+    expect(g.root.textContent).toContain("12:34");
+    expect(g.root.textContent).not.toContain("Without a time");
+    Object.defineProperty(time, "validity", { value: { badInput: false }, configurable: true });
+    await type(time, "13:05");
+    expect(time.classList.contains("rz-bon-falsch")).toBe(false);
+  });
 
   it("shows and saves the AI read after it replaces the general read, not the first read", async () => {
     const first = {

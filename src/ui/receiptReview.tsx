@@ -3,6 +3,8 @@
 // receipt is typed here and no line can be added. Part of the UI from src/ui/receiptsPage.tsx, without Obsidian.
 import { useEffect, useRef, useState } from "preact/hooks";
 import { tr } from "../i18n";
+import { todayIso } from "../parse";
+import { dateProblem, withReadableTime } from "../receipts/dateForms";
 import { problems } from "../receiptNote";
 import type { ReceiptDraft, SaveOutcome } from "../receiptsService";
 import { difference } from "../receipts/sumCheck";
@@ -27,7 +29,9 @@ export function ReceiptReview(p: {
   /** The AI read of the same file replaces this draft (the offer after a general read with a difference). */
   onReplace: (d: ReceiptDraft) => void;
 }) {
-  const v = useReview(p.draft, p.api);
+  // The time is optional: one that does not read (`12.34`, `99:12`) is dropped when the review loads, so it cannot block Save.
+  const draft = { ...p.draft, receipt: withReadableTime(p.draft.receipt) };
+  const v = useReview(draft, p.api);
   const r = v.receipt;
   p.leave.edit(r);
   // The price comparison is experimental and off by default (ADR 0020): without it the review shows no pack, kind, mark or price book box; item stays (it drives the history).
@@ -66,7 +70,7 @@ export function ReceiptReview(p: {
     <div class="rz-bon">
       <p class="rz-ue-info">{tr("receiptsReviewIntro")}</p>
       <Header r={r} onChange={v.setReceipt} />
-      <StatusBand r={r} read={p.draft.receipt} source={p.draft.source} duplicate={v.duplicate} />
+      <StatusBand r={r} read={draft.receipt} source={p.draft.source} duplicate={v.duplicate} />
       <ReviewAiOffer draft={p.draft} api={p.api} onReplace={p.onReplace} />
       {on && <PriceBookBar disabled={v.selected.size === 0} onMark={v.markRegular} />}
       <ul class="rz-bon-liste" ref={list} tabIndex={-1}>
@@ -103,7 +107,7 @@ export function ReceiptReview(p: {
       <ReviewFooter
         notice={notice}
         saveLabel={difference(r) === 0 ? tr("receiptsSave") : tr("receiptsSaveDifference")}
-        saveDisabled={problems(r).length > 0 || busy}
+        saveDisabled={problems(r).length > 0 || dateProblem(r.date, todayIso()) !== undefined || busy}
         busy={busy}
         asking={p.leave.asking}
         onDiscard={p.leave.discard}

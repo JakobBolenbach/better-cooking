@@ -1,6 +1,8 @@
 // The corrections of the review screen on a receipt in memory (ADR 0014 "Review screen"): one cell of a line, removing a misread line, and the one action that
 // confirms a selection of lines as regular price. Typed cells are read to cents or a quantity; a cell that does not read leaves the line as it is. No line can be
 // added (first version) and no whole receipt is typed. Pure, tested in tests/receiptEdit.test.ts.
+import { dateProblem } from "./receipts/dateForms";
+import { todayIso } from "./parse";
 import { problems } from "./receiptNote";
 import { parseCents, parseQty } from "./receipts/amounts";
 import type { LineKind, Receipt, ReceiptLine } from "./receipts/types";
@@ -85,4 +87,5 @@ export function lineProblems(l: ReceiptLine): ("name" | "sum")[] {
 export const lineStartsOpen = (l: ReceiptLine): boolean => lineProblems(l).length > 0;
 
 /** The head of the review starts open when the store, the date or the time is missing or does not read; the band says which. */
-export const headStartsOpen = (r: Receipt): boolean => problems(r).some((p) => p !== "lines");
+export const headStartsOpen = (r: Receipt): boolean =>
+  problems(r).some((p) => p !== "lines") || dateProblem(r.date, todayIso()) !== undefined;

@@ -35,6 +35,7 @@ export const receiptsDe = {
   receiptsChain: "Laden",
   receiptsChainAsk: "Laden fehlt, bitte eintragen.",
   receiptsChainGuessed: "Laden aus dem Kopf gelesen: {chain}, bitte prüfen.",
+  receiptsDateRange: "Das Datum liegt vor 2000 oder nach morgen. Bitte prüfen.",
   receiptsDateAsk: "Datum fehlt oder ist nicht lesbar, bitte auswählen.",
   receiptsGenericNote: "Allgemeiner Leser: Zeilen und Summe bitte prüfen.",
   receiptsFallbackNote:
