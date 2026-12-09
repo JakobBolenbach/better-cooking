@@ -327,12 +327,59 @@ describe("review", () => {
     expect(g.root.querySelectorAll("li.rz-bon-zeile").length).toBeGreaterThan(0);
   });
 
-  it("discarding goes back to the import and writes nothing", async () => {
+  it("discarding without corrections goes back to the import at once and writes nothing", async () => {
     const a = api();
     await toReview(a);
     await tap(byLabel("Discard"));
     expect(a.save).not.toHaveBeenCalled();
     expect(g.root.querySelector("textarea")).not.toBeNull();
+  });
+
+  it("has a sticky footer with Discard first and Save as the one primary button, and the failed save directly above them", async () => {
+    await toReview(api({ save: vi.fn(async () => ({ ok: false as const, message: "Disk full." })) }));
+    const foot = g.root.querySelector(".rz-bon-fuss")!;
+    const buttons = [...foot.querySelectorAll("button")];
+    expect(buttons.map((b) => b.textContent?.trim())).toEqual(["Discard", "Save"]);
+    expect(foot.querySelectorAll(".rz-knopf-haupt")).toHaveLength(1);
+    expect(buttons[1].classList.contains("rz-knopf-haupt")).toBe(true);
+    await tap(buttons[1]);
+    expect(foot.firstElementChild?.textContent).toContain("Disk full.");
+  });
+
+  it("asks before discarding corrections, and keeps them when the user keeps reviewing", async () => {
+    const a = api();
+    await toReview(a);
+    await tap(g.root.querySelector('button[aria-label="Remove line KIWI GOLD"]'));
+    await tap(byLabel("Discard"));
+    expect(g.root.querySelector(".rz-bon-fuss-frage")?.textContent).toContain("Discard your corrections?");
+    expect(g.root.querySelector("textarea")).toBeNull();
+    await tap(byLabel("Keep reviewing"));
+    expect(g.root.querySelector(".rz-bon-fuss-frage")).toBeNull();
+    await tap(byLabel("Discard"));
+    await tap(byLabel("Discard"));
+    expect(g.root.querySelector("textarea")).not.toBeNull();
+    expect(a.save).not.toHaveBeenCalled();
+  });
+
+  it("Back in the review leads to the import step, not out of the page, and asks after corrections", async () => {
+    const left = vi.fn();
+    const a = api();
+    g.root.classList.add("rz-app");
+    await act(() => render(h(ReceiptsPage, { api: a, onBack: left }), g.root));
+    await type(g.root.querySelector("textarea")!, REWE_BON);
+    await tap(byLabel("Read text"));
+    const back = () => g.root.querySelector<HTMLElement>(".rz-ue-titelzeile button");
+    await tap(back());
+    expect(left).not.toHaveBeenCalled();
+    expect(g.root.querySelector("textarea")).not.toBeNull();
+    await type(g.root.querySelector("textarea")!, REWE_BON);
+    await tap(byLabel("Read text"));
+    await tap(g.root.querySelector('button[aria-label="Remove line KIWI GOLD"]'));
+    await tap(back());
+    expect(g.root.querySelector(".rz-bon-fuss-frage")).not.toBeNull();
+    await tap(byLabel("Discard"));
+    expect(g.root.querySelector("textarea")).not.toBeNull();
+    expect(left).not.toHaveBeenCalled();
   });
 });
 

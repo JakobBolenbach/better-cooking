@@ -5,6 +5,8 @@ import { tr } from "../i18n";
 import type { FeedOutcome, ReceiptDraft } from "../receiptsService";
 import { Icon } from "./icons";
 import { PageTitle } from "./pageTitle";
+import { receiptChanged } from "../receiptEdit";
+import type { Receipt } from "../receipts/types";
 import { pickedOf } from "../receiptDrop";
 import { DropZone, useDrop } from "./receiptDropArea";
 import { ReceiptAiBox } from "./receiptAiBox";
@@ -114,10 +116,25 @@ export function ReceiptsPage(p: {
   /** Gives the file dropped on the purchase history once, then nothing. */ takeDropped?: () => PickedFile | undefined;
 }) {
   const [step, setStep] = useState<Step>(p.start ? { kind: "review", draft: p.start, n: 0 } : { kind: "import" });
+  // Back and Discard in the review lead to the import step; after corrections they ask first (#513).
+  const [asking, setAsking] = useState(false);
+  const edited = useRef<Receipt | undefined>(undefined);
+  const toImport = () => {
+    setAsking(false);
+    setStep({ kind: "import" });
+  };
+  const leaveReview = () => {
+    if (step.kind === "review" && edited.current && receiptChanged(step.draft.receipt, edited.current)) setAsking(true);
+    else toImport();
+  };
   const title = step.kind === "review" ? tr("receiptsReviewTitle") : tr("pageReceipts");
   return (
-    <div class="rz-uebersicht rz-seite-schmal rz-bon-seite">
-      <PageTitle title={title} onBack={p.onBack} backLabel={p.backLabel} />
+    <div class={`rz-uebersicht rz-seite-schmal rz-bon-seite${step.kind === "review" ? " rz-bon-pruefung" : ""}`}>
+      <PageTitle
+        title={title}
+        onBack={step.kind === "review" ? leaveReview : p.onBack}
+        backLabel={step.kind === "review" ? tr("pageReceipts") : p.backLabel}
+      />
       {step.kind === "import" && (
         <ImportStep
           api={p.api}
@@ -131,9 +148,16 @@ export function ReceiptsPage(p: {
           draft={step.draft}
           api={p.api}
           onSaved={(r) => setStep({ kind: "saved", path: r.path, folder: r.folder, fed: r.fed })}
-          onCancel={() => setStep({ kind: "import" })}
+          onEdited={(r) => void (edited.current = r)}
+          asking={asking}
+          onDiscard={leaveReview}
+          onKeep={() => setAsking(false)}
+          onConfirmDiscard={toImport}
           // A replaced draft is a new review: the key makes the state and the typed fields start from it, not from the read before.
-          onReplace={(draft) => setStep({ kind: "review", draft, n: step.n + 1 })}
+          onReplace={(draft) => {
+            setAsking(false);
+            setStep({ kind: "review", draft, n: step.n + 1 });
+          }}
         />
       )}
       {step.kind === "saved" && (

@@ -2845,6 +2845,7 @@ settings:
 }
 @media (prefers-reduced-transparency: reduce) {
   .rz-detail-leiste,
+  .rz-bon-fuss,
   .rz-koch-fuss {
     background: var(--k-grund);
     backdrop-filter: none;
@@ -5552,11 +5553,42 @@ settings:
   margin: 0 0 9px;
   accent-color: var(--k-akzent);
 }
+/* The sticky footer of the review (#513): the material of the cooking mode footer (.rz-koch-fuss), pinned to the bottom of the view. The page keeps its own bottom
+   padding for bars of Obsidian; the footer lies inside it and sits above the bottom inset, so no line hides under it (the list ends with a spacer of the footer's height). */
 .rz-bon-fuss {
+  position: sticky;
+  bottom: var(--rz-tastatur);
+  z-index: 5;
   display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 8px;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0 -20px;
+  padding: 12px 20px calc(14px + var(--rz-unten));
+  border-top: 1px solid var(--k-linie);
+  background: var(--k-glas);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+@container rz (min-width: 860px) {
+  .rz-bon-fuss {
+    margin: 0 -36px;
+    padding-inline: 36px;
+  }
+}
+.rz-bon-seite.rz-bon-pruefung {
+  padding-bottom: var(--rz-tastatur);
+}
+.rz-bon-fuss .rz-hinweis,
+.rz-bon-fuss-frage {
+  margin: 0;
+}
+.rz-bon-fuss-frage {
+  font-weight: 600;
+}
+.rz-bon-fuss-knoepfe {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 /* ---------- Purchase history (ADR 0014): amounts with bars per month, store and category ---------- */

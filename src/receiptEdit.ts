@@ -47,3 +47,8 @@ export function markRegular(r: Receipt, selected: ReadonlySet<number>): Receipt 
 
 /** The kind cell: only the three known values. */
 export const kindOf = (v: string): LineKind => (v === "regular" || v === "offer" ? v : "");
+
+/** Did the user correct anything? The receipt as edited against the draft as read; the review asks before discarding only then. */
+export function receiptChanged(read: Receipt, edited: Receipt): boolean {
+  return JSON.stringify(read) !== JSON.stringify(edited);
+}

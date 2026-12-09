@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { canBeRegular, kindOf, markRegular, moneyCell, patchLine, qtyCell, removeLine } from "../src/receiptEdit";
+import {
+  canBeRegular,
+  kindOf,
+  markRegular,
+  moneyCell,
+  patchLine,
+  qtyCell,
+  receiptChanged,
+  removeLine,
+} from "../src/receiptEdit";
 import { readReceiptText } from "../src/receipts/readReceipt";
 import type { Receipt } from "../src/receipts/types";
 import { REWE_BON } from "./receipts/fixtures";
@@ -67,5 +76,16 @@ describe("the corrections of the review", () => {
     expect(canBeRegular(kiwi)).toBe(true);
     expect(canBeRegular(oat)).toBe(false);
     expect([kindOf("regular"), kindOf("offer"), kindOf("x")]).toEqual(["regular", "offer", ""]);
+  });
+});
+
+describe("receiptChanged", () => {
+  it("is false for the receipt as read and for an equal copy, true after any correction", () => {
+    const r = bon();
+    expect(receiptChanged(r, r)).toBe(false);
+    expect(receiptChanged(r, structuredClone(r))).toBe(false);
+    expect(receiptChanged(r, patchLine(r, 0, { totalCents: 400 }))).toBe(true);
+    expect(receiptChanged(r, removeLine(r, 0))).toBe(true);
+    expect(receiptChanged(r, { ...r, chain: "Other" })).toBe(true);
   });
 });
