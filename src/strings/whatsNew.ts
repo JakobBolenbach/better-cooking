@@ -7,13 +7,13 @@ export const RELEASES: Release[] = [
   {
     version: "1.3.0",
     en: [
-      'Receipts: "Import a receipt" reads the eBon of REWE and Penny and the digital bon of Kaufland (PDF or pasted text) on your device. You check the lines, and the "Purchase history" shows what you spent per month, store and category.',
+      'Receipts: "Import a receipt" reads the receipt of any store from a PDF or pasted text on your device, and a photo or screenshot with your own AI. On a computer you can also drag the file onto the page. You check the lines, and the "Purchase history" shows what you spent per month, store and category.',
       'A new vault keeps the plugin\'s notes in one folder, "Better Cooking". The command "Move my notes into Better Cooking" moves the notes of an older vault there and shows every move first.',
       'Loyalty cards are a row in the navigation and show their barcode full screen, and a card can be a QR code: "Read QR code from picture" takes it from a photo or a screenshot.',
       "The price comparison with a shopping plan is experimental. You can switch it on under Settings → Shopping list and stores.",
     ],
     de: [
-      "Kassenbons: „Kassenbon importieren“ liest den eBon von REWE und Penny und den digitalen Bon von Kaufland (PDF oder eingefügter Text) auf deinem Gerät. Du prüfst die Zeilen, und der „Einkaufsverlauf“ zeigt, was du je Monat, Laden und Kategorie ausgegeben hast.",
+      "Kassenbons: „Kassenbon importieren“ liest den Bon jedes Ladens aus einem PDF oder eingefügtem Text auf deinem Gerät, und ein Foto oder einen Screenshot mit deiner eigenen KI. Am Computer kannst du die Datei auch auf die Seite ziehen. Du prüfst die Zeilen, und der „Einkaufsverlauf“ zeigt, was du je Monat, Laden und Kategorie ausgegeben hast.",
       "Ein neuer Vault legt die Notizen des Plugins in einen Ordner, „Better Cooking“. Der Befehl „Meine Notizen nach Better Cooking verschieben“ holt die Notizen eines älteren Vaults dorthin und zeigt jede Verschiebung vorher.",
       "Kundenkarten stehen in der Navigation und zeigen ihren Barcode im Vollbild, und eine Karte kann ein QR-Code sein: „QR-Code aus Bild lesen“ übernimmt ihn aus einem Foto oder Screenshot.",
       "Der Preisvergleich mit Einkaufsplan ist experimentell und lässt sich unter Einstellungen → Einkaufsliste und Läden einschalten.",
