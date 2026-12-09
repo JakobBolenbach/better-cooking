@@ -16,7 +16,7 @@ export function PurchaseList(p: { receipts: readonly HistoryReceipt[]; year: num
   }, [rows]);
   return (
     <section class="rz-vl-gruppe" aria-label={tr("receiptHistoryList")}>
-      <h2 class="rz-vl-titel">{tr("receiptHistoryList")}</h2>
+      <h2 class="rz-h2">{tr("receiptHistoryList")}</h2>
       <ul class="rz-vl-liste">
         {rows.map((r) => {
           const amount = euro(r.totalCents, locale());

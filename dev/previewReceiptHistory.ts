@@ -16,6 +16,10 @@ const L = (name: string, totalCents: number, o: Partial<ReceiptLine> = {}): Rece
   ...o,
 });
 
+// Relative to today, so the running month (the one accent bar) is always in the picture.
+const NOW = new Date();
+const Y = NOW.getFullYear();
+
 const BASKETS: ReceiptLine[][] = [
   [
     L("KIWI GOLD", 316, { item: "Kiwi" }),
@@ -60,12 +64,12 @@ function entries(mode: string | null): ReceiptEntry[] {
   if (mode === "leer") return [];
   const chains = ["REWE", "Penny", "REWE", "Lidl"];
   const out: ReceiptEntry[] = [];
-  for (let m = 1; m <= 11; m++) {
+  for (let m = 1; m <= NOW.getMonth() + 1; m++) {
     for (let k = 0; k < 2 + (m % 3); k++) {
-      const date = `2026-${String(m).padStart(2, "0")}-${String(3 + k * 7).padStart(2, "0")}`;
+      const date = `${Y}-${String(m).padStart(2, "0")}-${String(3 + k * 7).padStart(2, "0")}`;
       out.push(
         entry(
-          `Better Cooking/Private/Receipts/2026/${date} ${chains[(m + k) % 4]} a${m}${k}.md`,
+          `Better Cooking/Private/Receipts/${Y}/${date} ${chains[(m + k) % 4]} a${m}${k}.md`,
           date,
           chains[(m + k) % 4],
           m + k,
@@ -73,21 +77,21 @@ function entries(mode: string | null): ReceiptEntry[] {
       );
     }
   }
-  out.push(entry("Better Cooking/Private/Receipts/2025/2025-12-20 Penny z1.md", "2025-12-20", "Penny", 1));
+  out.push(entry(`Better Cooking/Private/Receipts/${Y - 1}/${Y - 1}-12-20 Penny z1.md`, `${Y - 1}-12-20`, "Penny", 1));
   if (mode === "hinweise") {
     // The total is below its line: a discount of no line, so "Other" is negative (drawn without a bar). And a deposit that is no number.
     out.push({
-      path: "Better Cooking/Private/Receipts/2026/2026-06-09 Lidl r1.md",
+      path: `Better Cooking/Private/Receipts/${Y}/${Y}-06-09 Lidl r1.md`,
       lines: [L("MILCH 1L", 500, { item: "Milch" })],
-      fields: { ...entry("x", "2026-06-09", "Lidl", 0).fields, total: "4.00", deposit: "", dedup: "r1" },
+      fields: { ...entry("x", `${Y}-06-09`, "Lidl", 0).fields, total: "4.00", deposit: "", dedup: "r1" },
     });
     out.push(
-      entry("Better Cooking/Private/Receipts/2026/2026-06-10 Lidl p1.md", "2026-06-10", "Lidl", 0, { deposit: "n/a" }),
+      entry(`Better Cooking/Private/Receipts/${Y}/${Y}-06-10 Lidl p1.md`, `${Y}-06-10`, "Lidl", 0, { deposit: "n/a" }),
     );
     out.push(
-      entry("Better Cooking/Private/Receipts/2026/2026-05-01 Shop u1.md", "2026-05-01", "Shop", 0, { currency: "USD" }),
+      entry(`Better Cooking/Private/Receipts/${Y}/${Y}-05-01 Shop u1.md`, `${Y}-05-01`, "Shop", 0, { currency: "USD" }),
     );
-    out.push(entry("Better Cooking/Private/Receipts/2026/kaputt.md", "2026-13-99", "Shop", 0));
+    out.push(entry(`Better Cooking/Private/Receipts/${Y}/kaputt.md`, "2026-13-99", "Shop", 0));
     const first = out[0];
     out.push({ ...first, path: first.path.replace("Better Cooking/Private/Receipts", "Private/Receipts") });
     // Three groups of possible doubles, each on its own row.

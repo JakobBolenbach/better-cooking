@@ -3,15 +3,14 @@
 // Reached from a chip on the shopping list, a button in the settings, the saved step of the page "Receipts" and a command. Part of the UI from src/ui/App.tsx (Preact), without Obsidian.
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { locale, tr } from "../i18n";
-import { summarize, yearsOf, type HistoryNotes } from "../receiptHistory";
+import { defaultYear, summarize, yearsOf, type HistoryNotes } from "../receiptHistory";
 import { Icon } from "./icons";
 import { PageTitle } from "./pageTitle";
 import { DropOverlay, useDrop } from "./receiptDropArea";
 import type { PickedFile, ReceiptsApi } from "./receiptsUi";
-import { PurchaseList } from "./receiptHistoryList";
-import { Bars, Notices, euro, type BarRow } from "./receiptHistoryParts";
+import { Notices } from "./receiptHistoryParts";
+import { HistoryEmpty, HistorySum } from "./receiptHistorySum";
 import type { ReceiptHistoryApi } from "./receiptHistoryUi";
-import { AISLE_LABEL } from "./shoppingAisles";
 
 /** The notes read so far, whether their tables are in, and how far the reading is. */
 interface Loaded {
@@ -76,24 +75,9 @@ export function ReceiptHistoryPage(p: {
   const lang = locale();
   const years = useMemo(() => (notes ? yearsOf(notes.receipts) : []), [notes]);
   const [picked, setPicked] = useState<number | undefined>(p.startYear);
-  const year = picked !== undefined && years.includes(picked) ? picked : years[0];
+  // A year picked and gone after a reload (its receipts deleted or moved) is dropped.
+  const year = picked !== undefined && years.includes(picked) ? picked : defaultYear(years, new Date().getFullYear());
   const sum = useMemo(() => (notes && year !== undefined ? summarize(notes.receipts, year) : undefined), [notes, year]);
-  const monthName = (i: number) => new Intl.DateTimeFormat(lang, { month: "long" }).format(new Date(2026, i, 1));
-  const countNote = (n: number) => (n === 1 ? tr("receiptHistoryCountOne") : tr("receiptHistoryCount", { count: n }));
-  const months: BarRow[] = (sum?.months ?? []).flatMap((m, i) =>
-    m.count ? [{ key: `m${i}`, label: monthName(i), cents: m.cents, note: countNote(m.count) }] : [],
-  );
-  const chains: BarRow[] = (sum?.chains ?? []).map((c) => ({
-    key: c.chain,
-    label: c.chain,
-    cents: c.cents,
-    note: countNote(c.count),
-  }));
-  const categories: BarRow[] = (sum?.categories ?? []).map((c) => ({
-    key: c.aisle,
-    label: tr(AISLE_LABEL[c.aisle]),
-    cents: c.cents,
-  }));
   // The primary action: right under the intro, so it is there at once and does not move while the notes are read.
   const add = p.onImport && (
     <div>
@@ -119,46 +103,19 @@ export function ReceiptHistoryPage(p: {
           {progress ? tr("receiptHistoryReading", { read: progress.read, of: progress.of }) : tr("receiptsReading")}
         </p>
       )}
-      {notes && notes.receipts.length === 0 && <p class="rz-leise">{tr("receiptHistoryEmpty")}</p>}
-      {sum && (
-        <>
-          <label class="rz-bon-zelle rz-vl-jahr">
-            <span class="rz-feld-name">{tr("receiptHistoryYear")}</span>
-            <select
-              class="dropdown"
-              value={String(sum.year)}
-              onChange={(e) => setPicked(Number((e.target as HTMLSelectElement).value))}
-            >
-              {years.map((y) => (
-                <option key={y} value={String(y)}>
-                  {y}
-                </option>
-              ))}
-            </select>
-          </label>
-          <p class="rz-vl-summe" role="status">
-            <span class="rz-feld-name">{tr("receiptHistoryTotal", { year: sum.year })}</span>
-            <strong>{euro(sum.totalCents, lang)}</strong>
-            <span class="rz-leise">{countNote(sum.count)}</span>
-          </p>
-          <Bars rows={months} lang={lang} title={tr("receiptHistoryByMonth")} />
-          <Bars rows={chains} lang={lang} title={tr("receiptHistoryByChain")} />
-          {tables ? (
-            <>
-              <Bars rows={categories} lang={lang} title={tr("receiptHistoryByCategory")} />
-              <p class="rz-vl-pfand">
-                <span>{tr("receiptHistoryDeposit")}</span>
-                <span class="rz-vl-wert">{euro(sum.depositCents, lang)}</span>
-              </p>
-              <p class="rz-leise">{tr("receiptHistoryDepositHint")}</p>
-            </>
-          ) : (
-            <p class="rz-leise" role="status">
-              {progress ? tr("receiptHistoryReading", { read: progress.read, of: progress.of }) : tr("receiptsReading")}
-            </p>
-          )}
-          <PurchaseList receipts={notes?.receipts ?? []} year={sum.year} onOpen={p.api.openNote} />
-        </>
+      {notes && notes.receipts.length === 0 && <HistoryEmpty />}
+      {notes && sum && (
+        <HistorySum
+          notes={notes}
+          sum={sum}
+          years={years}
+          onPick={setPicked}
+          tables={tables}
+          progress={progress}
+          lang={lang}
+          now={new Date()}
+          onOpen={p.api.openNote}
+        />
       )}
       {notes && <Notices notes={notes} onOpen={p.api.openNote} />}
     </div>

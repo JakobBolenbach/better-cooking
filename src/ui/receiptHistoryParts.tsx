@@ -10,6 +10,8 @@ export interface BarRow {
   cents: number;
   /** Shown after the label, small ("3 purchases"). */
   note?: string;
+  /** The running month: the one bar in the accent colour. */
+  current?: boolean;
 }
 
 /** Money in the interface language with the euro sign. */
@@ -21,10 +23,13 @@ export function Bars(p: { rows: BarRow[]; lang: string; title: string }) {
   const max = Math.max(1, ...p.rows.map((r) => r.cents));
   return (
     <section class="rz-vl-gruppe" aria-label={p.title}>
-      <h2 class="rz-vl-titel">{p.title}</h2>
+      <h2 class="rz-h2">{p.title}</h2>
       <ul class="rz-vl-liste">
         {p.rows.map((r) => (
-          <li key={r.key} class={r.cents < 0 ? "rz-vl-zeile rz-vl-minus" : "rz-vl-zeile"}>
+          <li
+            key={r.key}
+            class={["rz-vl-zeile", r.cents < 0 && "rz-vl-minus", r.current && "rz-vl-jetzt"].filter(Boolean).join(" ")}
+          >
             <span class="rz-vl-name">
               {r.label}
               {r.note && <span class="rz-leise"> {r.note}</span>}

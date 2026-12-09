@@ -2,6 +2,7 @@
 // and the foot with the actions for the shown days.
 import { shortDate } from "../mealPlan";
 import { Icon } from "./icons";
+import { Stepper } from "./stepper";
 import type { PlanUndo } from "./pages";
 import { tr } from "../i18n";
 
@@ -12,22 +13,20 @@ export function WeekHead(p: {
   onToday: () => void;
 }) {
   return (
-    <div class="rz-plan-woche-kopf">
-      <button type="button" class="rz-symbol" aria-label={tr("planPrevWeek")} onClick={() => p.onShift(-1)}>
-        <Icon n="links" large={22} />
-      </button>
-      <span class="rz-plan-bereich" aria-live="polite">
-        {shortDate(p.week[0])} – {shortDate(p.week[6])}
-      </span>
-      <button type="button" class="rz-symbol" aria-label={tr("planNextWeek")} onClick={() => p.onShift(1)}>
-        <Icon n="rechts" large={22} />
-      </button>
+    <Stepper
+      value={`${shortDate(p.week[0])} – ${shortDate(p.week[6])}`}
+      prevLabel={tr("planPrevWeek")}
+      nextLabel={tr("planNextWeek")}
+      onPrev={() => p.onShift(-1)}
+      onNext={() => p.onShift(1)}
+      live
+    >
       {!p.current && (
         <button type="button" class="rz-chip rz-plan-heute" onClick={p.onToday}>
           {tr("planThisWeek")}
         </button>
       )}
-    </div>
+    </Stepper>
   );
 }
 
