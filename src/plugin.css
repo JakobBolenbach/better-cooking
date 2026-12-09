@@ -5579,8 +5579,12 @@ settings:
   padding-bottom: var(--rz-tastatur);
 }
 .rz-bon-fuss .rz-hinweis,
+.rz-bon-fuss-satz,
 .rz-bon-fuss-frage {
   margin: 0;
+}
+.rz-bon-fuss-satz {
+  font-size: 13px;
 }
 .rz-bon-fuss-frage {
   font-weight: 600;
@@ -5695,6 +5699,15 @@ settings:
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+.rz-bon-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.rz-bon-text textarea {
+  width: 100%;
 }
 .rz-bon-zone {
   display: flex;

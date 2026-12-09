@@ -3,7 +3,7 @@ import type { receiptsAiDe } from "./receiptsAiDe";
 
 export const receiptsAiEn: Record<keyof typeof receiptsAiDe, string> = {
   receiptsImageIntro:
-    "This is a picture. The plugin has no text recognition of its own for pictures, only your own AI can read it.",
+    "This is a picture. Better Cooking has no text recognition of its own for pictures, only your own AI can read it.",
   receiptsDropHere: "Drop the receipt here",
   receiptsDropZone: "Drag a PDF or picture here",
   receiptsDropMany: "That is more than one file. Drop one receipt at a time; none is read.",
@@ -14,7 +14,7 @@ export const receiptsAiEn: Record<keyof typeof receiptsAiDe, string> = {
   receiptsAiAsk:
     "Your receipt goes to {provider} (model {model}) only after your click, not before. The picture shows everything printed on the receipt, including the digits of your card, your loyalty number and the TSE data, and it goes to that provider. Its terms apply and your quota is used. The plugin does not store these details, except in the original if you keep it, and does not ask for them.",
   receiptsAiUnsure:
-    "The plugin does not know whether your model understands pictures. If it does not, the provider answers with an error.",
+    "Better Cooking does not know whether your model understands pictures. If it does not, the provider answers with an error.",
   receiptsAiButton: "Read with my AI",
   receiptsAiReading: "The AI is reading",
   receiptsAiNone:

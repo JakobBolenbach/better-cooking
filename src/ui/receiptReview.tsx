@@ -108,11 +108,17 @@ export function ReceiptReview(p: {
     if (out.ok) p.onSaved(out);
     else setMessage(out.message);
   };
-  const notice = message && (
-    <p class="rz-hinweis rz-hinweis-warn" role="alert">
-      <Icon n="warnung" large={16} />
-      {message}
-    </p>
+  // Directly above the buttons: a failed save, then the sentence about what Save does (the box "Keep the original" stays in the page).
+  const notice = (
+    <>
+      {message && (
+        <p class="rz-hinweis rz-hinweis-warn" role="alert">
+          <Icon n="warnung" large={16} />
+          {message}
+        </p>
+      )}
+      <p class="rz-leise rz-bon-fuss-satz">{tr("receiptsSaveWarn")}</p>
+    </>
   );
   return (
     <div class="rz-bon">

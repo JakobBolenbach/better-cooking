@@ -53,6 +53,13 @@ const box = () =>
   [...g.root.querySelectorAll<HTMLLabelElement>("label.rz-haken-zeile")]
     .find((l) => l.textContent?.includes("price book"))
     ?.querySelector("input") as HTMLInputElement;
+const area = async () => {
+  if (!g.root.querySelector("textarea"))
+    await act(async () => {
+      (g.root.querySelector(".rz-bon-text button") as HTMLElement).click();
+    });
+  return g.root.querySelector("textarea")!;
+};
 const type = (el: HTMLInputElement | HTMLTextAreaElement, value: string) =>
   act(() => {
     el.value = value;
@@ -62,7 +69,7 @@ const type = (el: HTMLInputElement | HTMLTextAreaElement, value: string) =>
 async function review(a: ReceiptsApi, text = REWE_BON) {
   g.root.classList.add("rz-app");
   await act(() => render(h(ReceiptsPage, { api: a, onBack: () => undefined }), g.root));
-  await type(g.root.querySelector("textarea")!, text);
+  await type(await area(), text);
   await tap(byLabel("Read text"));
   await flush();
 }

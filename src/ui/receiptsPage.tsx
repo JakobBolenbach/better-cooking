@@ -1,6 +1,6 @@
 // The page "Receipts" (ADR 0014): choose a PDF or a picture from the vault or from the device, or paste the text of a receipt; then the review (src/ui/receiptReview.tsx).
 // Reading makes no request and writes nothing, except the click on "Read with my AI" (a picture or a PDF without readable text, ADR 0014 route 2: the text before the click names the provider); `start` lets the browser preview open on a review. The notes are the storage. Part of the UI from src/ui/App.tsx (Preact), without Obsidian.
-import { useRef, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { tr } from "../i18n";
 import type { FeedOutcome, ReceiptDraft } from "../receiptsService";
 import { Icon } from "./icons";
@@ -9,6 +9,7 @@ import { receiptChanged } from "../receiptEdit";
 import type { Receipt } from "../receipts/types";
 import { pickedOf } from "../receiptDrop";
 import { DropZone, useDrop } from "./receiptDropArea";
+import { visionBlock } from "../receiptsAi";
 import { ReceiptAiBox } from "./receiptAiBox";
 import { fedMessage } from "./receiptFeedBox";
 import { ReceiptReview } from "./receiptReview";
@@ -19,6 +20,62 @@ type Step =
   | { kind: "import" }
   | { kind: "review"; draft: ReceiptDraft; n: number }
   | { kind: "saved"; path: string; folder: string; fed?: FeedOutcome };
+
+/** The text of a receipt, one level deeper than the file: a row that opens the field; "Read text" is the main button once there is text and nothing else is. */
+function PasteText(p: {
+  open: boolean;
+  onOpen: (open: boolean) => void;
+  text: string;
+  onText: (t: string) => void;
+  busy: boolean;
+  primary: boolean;
+  onRead: () => void;
+}) {
+  const area = useRef<HTMLTextAreaElement>(null);
+  const opened = useRef(false);
+  // The field takes the focus when the row opens it (not at the first render of an open one).
+  useEffect(() => {
+    if (p.open && opened.current) area.current?.focus();
+    opened.current = true;
+  }, [p.open]);
+  return (
+    <div class="rz-bon-text">
+      <button
+        type="button"
+        class="rz-ek-erledigt-knopf"
+        aria-expanded={p.open}
+        aria-controls="rz-bon-text-feld"
+        onClick={() => p.onOpen(!p.open)}
+      >
+        <Icon n="unten" large={18} className={p.open ? "auf" : ""} />
+        {tr("receiptsPaste")}
+      </button>
+      {p.open && (
+        <>
+          <textarea
+            id="rz-bon-text-feld"
+            ref={area}
+            rows={5}
+            value={p.text}
+            aria-label={tr("receiptsPastePlaceholder")}
+            placeholder={tr("receiptsPastePlaceholder")}
+            onInput={(e) => p.onText((e.target as HTMLTextAreaElement).value)}
+          />
+          <div>
+            <button
+              type="button"
+              class={p.primary ? "rz-knopf rz-knopf-haupt" : "rz-knopf"}
+              disabled={p.busy || !p.text.trim()}
+              onClick={p.onRead}
+            >
+              {p.busy ? tr("receiptsReading") : tr("receiptsPasteRead")}
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
 
 function ImportStep(p: {
   api: ReceiptsApi;
@@ -33,19 +90,20 @@ function ImportStep(p: {
     p.takeDropped,
   );
   const file = useRef<HTMLInputElement>(null);
+  const [pasteOpen, setPasteOpen] = useState(false);
+  const ai = p.api.aiInfo();
+  // One main button at a time: the offer of the own AI, else "Read text" once text is in the open field, else the file.
+  const aiPrimary = !!pending && !visionBlock(ai);
+  const readPrimary = !aiPrimary && pasteOpen && text.trim() !== "";
   const drop = useDrop(p.api.drop, busy, openFile, refuse);
   return (
     <div class="rz-bon-import" ref={drop.ref} {...drop.handlers}>
-      <p class="rz-ue-info">{tr("receiptsIntro")}</p>
-      <p class="rz-hinweis rz-hinweis-warn">
-        <Icon n="warnung" large={16} />
-        {tr("receiptsWarn")}
-      </p>
+      <p class="rz-ue-info">{tr(ai.state === "ready" ? "receiptsIntro" : "receiptsIntroNoAi")}</p>
       {p.api.drop && <DropZone over={drop.over} />}
       <div class="rz-bon-wahl">
         <button
           type="button"
-          class="rz-knopf rz-knopf-haupt"
+          class={aiPrimary || readPrimary ? "rz-knopf" : "rz-knopf rz-knopf-haupt"}
           disabled={busy}
           onClick={() =>
             void run(async () => {
@@ -76,33 +134,22 @@ function ImportStep(p: {
           {tr("receiptsFromDevice")}
         </button>
       </div>
-      <label class="rz-feld">
-        <span class="rz-feld-name">{tr("receiptsPaste")}</span>
-        <textarea
-          rows={5}
-          value={text}
-          placeholder={tr("receiptsPastePlaceholder")}
-          onInput={(e) => setText((e.target as HTMLTextAreaElement).value)}
-        />
-      </label>
-      <div>
-        <button
-          type="button"
-          class="rz-knopf"
-          disabled={busy || !text.trim()}
-          onClick={() => void run(() => p.api.readText(text))}
-        >
-          {busy ? tr("receiptsReading") : tr("receiptsPasteRead")}
-        </button>
-      </div>
+      <PasteText
+        open={pasteOpen}
+        onOpen={setPasteOpen}
+        text={text}
+        onText={setText}
+        busy={busy}
+        primary={readPrimary}
+        onRead={() => void run(() => p.api.readText(text))}
+      />
       {message && (
         <p class="rz-hinweis rz-hinweis-warn" role="alert">
           <Icon n="warnung" large={16} />
           {message}
         </p>
       )}
-      {pending && <ReceiptAiBox info={p.api.aiInfo()} busy={busy} onRead={() => void readWithAi(pending)} />}
-      <p class="rz-leise">{tr("receiptsLimit")}</p>
+      {pending && <ReceiptAiBox info={ai} busy={busy} onRead={() => void readWithAi(pending)} />}
     </div>
   );
 }

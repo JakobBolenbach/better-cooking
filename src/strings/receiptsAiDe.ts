@@ -1,7 +1,7 @@
 // German interface strings of the picture route of the receipts (ADR 0014, route 2); added by src/i18n.ts. No dashes in the texts.
 export const receiptsAiDe = {
   receiptsImageIntro:
-    "Das ist ein Bild. Das Plugin hat keine eigene Texterkennung für Bilder, lesen kann es nur deine eigene KI.",
+    "Das ist ein Bild. Better Cooking hat keine eigene Texterkennung für Bilder, lesen kann es nur deine eigene KI.",
   receiptsDropHere: "Kassenbon hier ablegen",
   receiptsDropZone: "PDF oder Bild hierher ziehen",
   receiptsDropMany: "Das sind mehrere Dateien. Lege einen Kassenbon nach dem anderen ab; es wird keine gelesen.",
@@ -12,7 +12,7 @@ export const receiptsAiDe = {
   receiptsAiAsk:
     "Dein Bon geht erst nach deinem Klick an {provider} (Modell {model}), nicht vorher. Auf dem Bild ist alles zu sehen, was auf dem Kassenbon steht, auch die Ziffern deiner Karte, deine Kundennummer und die TSE Daten, und es geht an diesen Anbieter. Es gelten dessen Bedingungen und dein Kontingent wird belastet. Das Plugin speichert diese Angaben nicht, außer im Original, wenn du es behältst, und fragt sie nicht ab.",
   receiptsAiUnsure:
-    "Ob dein Modell Bilder versteht, weiß das Plugin nicht. Wenn nicht, meldet der Anbieter einen Fehler.",
+    "Ob dein Modell Bilder versteht, weiß Better Cooking nicht. Wenn nicht, meldet der Anbieter einen Fehler.",
   receiptsAiButton: "Mit meiner KI lesen",
   receiptsAiReading: "Die KI liest",
   receiptsAiNone:
