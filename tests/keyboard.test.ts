@@ -63,6 +63,7 @@ describe("keyboard", () => {
       storesForm: false,
       cards: false,
       settingsBack: false,
+      receiptsBack: false,
       ask: false,
       details: false,
     };
@@ -86,6 +87,7 @@ describe("keyboard", () => {
         storesForm: true,
         cards: true,
         settingsBack: true,
+        receiptsBack: true,
         page: true,
       };
       const seen: string[] = [];
@@ -110,6 +112,7 @@ describe("keyboard", () => {
         "storesForm",
         "cards",
         "settingsBack",
+        "receiptsBack",
         "page",
       ]);
     });
@@ -160,6 +163,7 @@ describe("keyboard", () => {
       storesForm: false,
       cards: false,
       settingsBack: false,
+      receiptsBack: false,
       ask: false,
       details: false,
     };
@@ -232,6 +236,7 @@ describe("keyboard", () => {
       storesForm: false,
       cards: false,
       settingsBack: false,
+      receiptsBack: false,
       ask: false,
       details: false,
     };

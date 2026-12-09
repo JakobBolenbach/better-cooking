@@ -31,7 +31,7 @@ Where a rule names a class or token, it exists in `src/plugin.css` or `src/ui/` 
 - `rz-knopf-haupt` is the loudest button and there is one per screen content. The sidebar's "Fetch recipe" is the app's own primary button and does not count for a sub-page; the overview shows two today (sidebar and empty state), so do not take it as the model.
 - The shopping list's add button is `rz-rund` (a round icon button), its one primary action. Cards: "Add a card". Everything else is `rz-knopf` or `rz-knopf-klein`.
 - Actions that repeat per row are icon buttons (`rz-symbol`) or one "…" menu per row, not two or three text buttons.
-- Target (#513): a long form keeps its primary action in reach with a sticky bar in the material of the cooking footer (`rz-koch-fuss`: `--k-glas` with blur). The bar does not exist yet.
+- A long form keeps its primary action in reach with a sticky save bar in the material of the cooking footer (`rz-koch-fuss`: `--k-glas` with blur, the plain `--k-grund` with reduced transparency, padding for `--rz-unten`). Model: the receipt review (`rz-bon-fuss`, `src/ui/receiptFooter.tsx`): the secondary action (Discard) on the left, the primary one on the right, the sentence about the save directly above them. The review asks before Discard, Back and Esc throw corrections away, and leaves at once without changes; the question replaces the buttons in the bar (as in the recipe editor: Keep left, Discard right as danger). The limit: a click in the sidebar or a command leaves the page without asking, like the recipe editor does; a form that is meant to guard against that needs a hook into the page change (`blocksPageChange`), which the review does not have yet.
 
 ## Hint boxes
 

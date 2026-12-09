@@ -248,6 +248,7 @@ describe("an opened item", () => {
     undo: false,
     storesForm: false,
     settingsBack: false,
+    receiptsBack: false,
     cards: false,
     page: true,
   };

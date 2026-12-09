@@ -47,3 +47,20 @@ export function markRegular(r: Receipt, selected: ReadonlySet<number>): Receipt 
 
 /** The kind cell: only the three known values. */
 export const kindOf = (v: string): LineKind => (v === "regular" || v === "offer" ? v : "");
+
+/** The receipt as a string that does not depend on the order of the keys; a missing field and an empty text count the same. */
+function stable(v: unknown): string {
+  if (Array.isArray(v)) return `[${v.map(stable).join(",")}]`;
+  if (v && typeof v === "object")
+    return `{${Object.entries(v)
+      .filter(([, x]) => x !== undefined && x !== "")
+      .sort(([a], [b]) => (a < b ? -1 : 1))
+      .map(([k, x]) => `${JSON.stringify(k)}:${stable(x)}`)
+      .join(",")}}`;
+  return JSON.stringify(v) ?? "null";
+}
+
+/** Did the user correct anything? The receipt as edited against the draft as read; the review asks before discarding only then. */
+export function receiptChanged(read: Receipt, edited: Receipt): boolean {
+  return stable(read) !== stable(edited);
+}

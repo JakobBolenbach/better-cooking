@@ -17,7 +17,9 @@ import { feedRowOf } from "../receiptFeed";
 import { PriceBookBar, PriceBookBox, usePriceBook } from "./receiptFeedBox";
 import { ReviewAiOffer } from "./receiptAiBox";
 import { StatusBand } from "./receiptBand";
+import { ReviewFooter } from "./receiptFooter";
 import { ReviewLine } from "./receiptLine";
+import type { ReviewLeave } from "./useReviewLeave";
 import { useReview } from "./receiptReviewState";
 import type { ReceiptsApi } from "./receiptsUi";
 
@@ -79,12 +81,14 @@ export function ReceiptReview(p: {
   draft: ReceiptDraft;
   api: ReceiptsApi;
   onSaved: (r: Extract<SaveOutcome, { ok: true }>) => void;
-  onCancel: () => void;
+  /** Back, Esc and Discard: the page decides whether they ask first (src/ui/useReviewLeave.ts). */
+  leave: ReviewLeave;
   /** The AI read of the same file replaces this draft (the offer after a general read with a difference). */
   onReplace: (d: ReceiptDraft) => void;
 }) {
   const v = useReview(p.draft, p.api);
   const r = v.receipt;
+  p.leave.edit(r);
   // The price comparison is experimental and off by default (ADR 0020): without it the review shows no pack, kind, mark or price book box; item stays (it drives the history).
   const on = p.api.priceBook === true;
   const book = usePriceBook(p.api, r.chain);
@@ -93,12 +97,21 @@ export function ReceiptReview(p: {
   const [message, setMessage] = useState("");
   const save = async () => {
     setBusy(true);
+    p.leave.busy(true);
     setMessage("");
     const out = await p.api.save(p.draft, r, keep && !!p.draft.original, book.feed);
+    p.leave.busy(false);
     setBusy(false);
     if (out.ok) p.onSaved(out);
     else setMessage(out.message);
   };
+  // Directly above the buttons only a failed save (one line); the sentence about the unencrypted notes lies in the page flow above the footer, so the sticky area stays small.
+  const notice = message && (
+    <p class="rz-hinweis rz-hinweis-warn" role="alert">
+      <Icon n="warnung" large={16} />
+      {message}
+    </p>
+  );
   return (
     <div class="rz-bon">
       <p class="rz-ue-info">{tr("receiptsReviewIntro")}</p>
@@ -133,26 +146,18 @@ export function ReceiptReview(p: {
         {tr("receiptsKeepOriginal")}
       </label>
       <p class="rz-leise">{p.draft.original ? tr("receiptsKeepOriginalHint") : tr("receiptsNoOriginalForText")}</p>
-      {message && (
-        <p class="rz-hinweis rz-hinweis-warn" role="alert">
-          <Icon n="warnung" large={16} />
-          {message}
-        </p>
-      )}
       <p class="rz-leise">{tr("receiptsSaveWarn")}</p>
-      <div class="rz-bon-fuss">
-        <button type="button" class="rz-knopf" onClick={p.onCancel}>
-          {tr("receiptsCancel")}
-        </button>
-        <button
-          type="button"
-          class="rz-knopf rz-knopf-haupt"
-          disabled={problems(r).length > 0 || busy}
-          onClick={() => void save()}
-        >
-          {difference(r) === 0 ? tr("receiptsSave") : tr("receiptsSaveDifference")}
-        </button>
-      </div>
+      <ReviewFooter
+        notice={notice}
+        saveLabel={difference(r) === 0 ? tr("receiptsSave") : tr("receiptsSaveDifference")}
+        saveDisabled={problems(r).length > 0 || busy}
+        busy={busy}
+        asking={p.leave.asking}
+        onDiscard={p.leave.discard}
+        onSave={() => void save()}
+        onKeep={p.leave.keep}
+        onConfirmDiscard={p.leave.confirm}
+      />
     </div>
   );
 }

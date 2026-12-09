@@ -2846,6 +2846,7 @@ settings:
 }
 @media (prefers-reduced-transparency: reduce) {
   .rz-detail-leiste,
+  .rz-bon-fuss,
   .rz-koch-fuss {
     background: var(--k-grund);
     backdrop-filter: none;
@@ -5562,11 +5563,47 @@ settings:
   margin: 0 0 9px;
   accent-color: var(--k-akzent);
 }
+/* The sticky footer of the review (#513): the material of the cooking mode footer (.rz-koch-fuss), pinned to the bottom of the view above the keyboard.
+   Its own bottom padding keeps the buttons above the bars of Obsidian (--rz-unten). The page below it keeps no padding of its own except room for the
+   keyboard and the timer bubble, so the footer rests directly under the last line at the end of the page. The timer bubble keeps clear of it
+   (src/ui/useBubblePlace.ts), and a field that gets the focus scrolls to above it (scroll-margin below). */
 .rz-bon-fuss {
+  position: sticky;
+  bottom: var(--rz-tastatur);
+  z-index: 5;
   display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 8px;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0 -20px;
+  padding: 12px 20px calc(14px + var(--rz-unten));
+  border-top: 1px solid var(--k-linie);
+  background: var(--k-glas);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+@container rz (min-width: 860px) {
+  .rz-bon-fuss {
+    margin: 0 -36px;
+    padding-inline: 36px;
+  }
+}
+.rz-bon-seite.rz-bon-pruefung {
+  padding-bottom: calc(var(--rz-tastatur) + var(--rz-kugel));
+}
+.rz-bon-pruefung :is(input, select, textarea, button) {
+  scroll-margin-bottom: calc(120px + var(--rz-unten));
+}
+.rz-bon-fuss .rz-hinweis,
+.rz-bon-fuss-frage {
+  margin: 0;
+}
+.rz-bon-fuss-frage {
+  font-weight: 600;
+}
+.rz-bon-fuss-knoepfe {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 /* ---------- Purchase history (ADR 0014): amounts with bars per month, store and category ---------- */

@@ -96,6 +96,8 @@ export const receiptsEn: Record<keyof typeof receiptsDe, string> = {
   receiptsSave: "Save",
   receiptsSaveDifference: "Save with difference",
   receiptsCancel: "Discard",
+  receiptsDiscardAsk: "Discard your corrections? The receipt will not be saved.",
+  receiptsKeepEditing: "Keep reviewing",
   receiptsSaved: "Receipt saved: {chain}, {date}, {amount}",
   receiptsFileLeft: "The file could not be removed again: {file}",
   receiptsSaveFailed: "The receipt could not be saved: {error}",

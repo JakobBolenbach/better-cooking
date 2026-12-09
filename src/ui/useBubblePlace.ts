@@ -36,8 +36,9 @@ function measure(root: HTMLElement, cooking: boolean) {
   const view: Box = { w: root.clientWidth, h: root.clientHeight };
   const unten = px(root, "--rz-unten");
   // The footer is measured (it grows with the safe area and larger text); its variable is the fallback.
-  const footer = cooking ? root.querySelector(".rz-koch-fuss")?.getBoundingClientRect().height : undefined;
-  const extra = !cooking ? 0 : footer ? Math.max(0, footer - unten) : px(root, "--rz-koch-fuss");
+  const footer = root.querySelector(cooking ? ".rz-koch-fuss" : ".rz-bon-fuss")?.getBoundingClientRect().height;
+  // The sticky footer of a receipt review (.rz-bon-fuss) is kept clear the same way, when it is there.
+  const extra = footer ? Math.max(0, footer - unten) : cooking ? px(root, "--rz-koch-fuss") : 0;
   const insets: Insets = {
     top: 0,
     right: px(root, "--rz-rechts"),
@@ -67,10 +68,22 @@ function useMeasure(bubble: RefObject<HTMLElement>, active: boolean, cooking: bo
     if (footer) size?.observe(footer);
     const style = typeof MutationObserver === "undefined" ? undefined : new MutationObserver(read);
     style?.observe(el, { attributes: true, attributeFilter: ["style"] });
+    // The review's footer comes and goes with the step and changes height with a message: measure again when the page changes under the root.
+    let frame = 0;
+    const steps =
+      typeof MutationObserver === "undefined"
+        ? undefined
+        : new MutationObserver(() => {
+            win.cancelAnimationFrame(frame);
+            frame = win.requestAnimationFrame(read);
+          });
+    steps?.observe(el, { childList: true, subtree: true });
     win.addEventListener("resize", read);
     return () => {
       size?.disconnect();
       style?.disconnect();
+      steps?.disconnect();
+      win.cancelAnimationFrame(frame);
       win.removeEventListener("resize", read);
       setCssVar(el, "--rz-kugel", ""); // empty value removes the variable
     };

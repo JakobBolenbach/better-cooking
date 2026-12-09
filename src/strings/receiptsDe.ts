@@ -96,6 +96,8 @@ export const receiptsDe = {
   receiptsSave: "Speichern",
   receiptsSaveDifference: "Mit Abweichung speichern",
   receiptsCancel: "Verwerfen",
+  receiptsDiscardAsk: "Korrekturen verwerfen? Der Bon wird nicht gespeichert.",
+  receiptsKeepEditing: "Weiter prüfen",
   receiptsSaved: "Kassenbon gespeichert: {chain}, {date}, {amount}",
   receiptsFileLeft: "Die Datei konnte nicht wieder entfernt werden: {file}",
   receiptsSaveFailed: "Der Kassenbon konnte nicht gespeichert werden: {error}",
