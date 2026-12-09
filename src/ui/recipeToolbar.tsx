@@ -53,7 +53,7 @@ export function RecipeToolbar(p: {
   ];
   return (
     <div class={`rz-detail-leiste${scrolled ? " gescrollt" : ""}`}>
-      <button type="button" class="rz-zurueck" aria-label={`${tr("back")} – ${tr("appName")}`} onClick={p.onBack}>
+      <button type="button" class="rz-zurueck" aria-label={tr("backTo", { name: tr("appName") })} onClick={p.onBack}>
         <Icon n="links" large={20} />
         <span>{tr("appName")}</span>
       </button>
