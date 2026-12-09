@@ -35,7 +35,7 @@ const receipts = {
   keepOriginalPreset: false,
   pickFromVault: async () => undefined,
   readFile: async () => undefined,
-  aiInfo: () => undefined,
+  aiInfo: () => ({ state: "ready" as const, provider: "P", model: "m", unsure: false }),
   readText: async () => ({
     ok: true,
     draft: { receipt: read.ok ? read.receipt : undefined, source: "text", packHints: [] },
@@ -77,6 +77,12 @@ describe("the chip to the purchase history", () => {
     await flush();
     await tap("Add a receipt");
     expect(title()).toBe("Receipts");
+    await act(async () => {
+      [...g.root.querySelectorAll<HTMLButtonElement>("button")]
+        .find((b) => b.textContent?.trim() === "Paste the text instead")!
+        .click();
+      await Promise.resolve();
+    });
     await act(() => {
       const t = g.root.querySelector("textarea")!;
       t.value = REWE_BON;

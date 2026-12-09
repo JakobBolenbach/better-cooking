@@ -367,6 +367,7 @@ async function readReceiptText(ctx) {
   const { page, shot, view } = ctx;
   await addReweStop(page);
   const before = await storesNote(page);
+  await page.locator(`${view} .rz-bon-text button`).click();
   await page.locator(`${view} textarea`).fill(BON);
   await page
     .locator(`${view} .rz-bon-seite .rz-knopf`)

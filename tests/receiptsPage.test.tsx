@@ -56,6 +56,13 @@ const mount = (a: ReceiptsApi) => {
   return act(() => render(h(ReceiptsPage, { api: a, onBack: () => undefined }), g.root));
 };
 const flush = () => act(async () => void (await new Promise((r) => setTimeout(r, 0))));
+const area = async () => {
+  if (!g.root.querySelector("textarea"))
+    await act(async () => {
+      (g.root.querySelector(".rz-bon-text button") as HTMLElement).click();
+    });
+  return g.root.querySelector("textarea")!;
+};
 const type = (input: HTMLInputElement | HTMLTextAreaElement, value: string) =>
   act(() => {
     input.value = value;
@@ -72,31 +79,86 @@ const cell = (label: string, i = 0) =>
   [...g.root.querySelectorAll<HTMLLabelElement>("label.rz-bon-zelle")]
     .filter((l) => l.querySelector(".rz-feld-name")?.textContent === label)
     .map((l) => l.querySelector("input,select")!)[i] as HTMLInputElement;
+const band = () => g.root.querySelector(".rz-bon-band");
 const keepBox = () =>
   [...g.root.querySelectorAll<HTMLLabelElement>(".rz-haken-zeile")]
     .find((l) => l.textContent?.includes("original"))
     ?.querySelector("input") as HTMLInputElement;
+const priceBookOn = { priceBook: true };
 const toReview = async (a: ReceiptsApi) => {
   await mount(a);
-  await type(g.root.querySelector("textarea")!, REWE_BON);
+  await type(await area(), REWE_BON);
   await tap(byLabel("Read text"));
 };
 
 describe("import", () => {
-  it("shows what the page does, the warning about the unencrypted folder and the limit, and reads no network", async () => {
+  it("shows one short intro with the limit before anything is read, and no warning", async () => {
+    await mount(api({ aiInfo: () => ({ state: "none", provider: "", model: "", unsure: false }) }));
+    const text = g.root.textContent ?? "";
+    expect(text).toContain(
+      "Read your receipt from a PDF with text. Photos and screenshots need your own AI (Settings).",
+    );
+    expect(text).not.toContain("not encrypted");
+    expect(text).not.toMatch(/vault|TSE|plugin/i);
+    expect(text.split(/\s+/).length).toBeLessThan(45);
+  });
+
+  it("says that a picture goes to the own AI only after the click where one is set up", async () => {
+    await mount(api({ aiInfo: () => ({ state: "ready", provider: "Google Gemini", model: "gem-1", unsure: false }) }));
+    const text = g.root.textContent ?? "";
+    expect(text).toContain("from a PDF or a picture; a picture goes to your AI only after your click");
+    expect(text).not.toContain("Photos and screenshots need");
+  });
+
+  it("opens the text field behind a row, and makes Read text the main button once there is text", async () => {
     await mount(api());
-    expect(g.root.textContent).toContain("read on your device");
-    expect(g.root.textContent).toContain("not encrypted");
-    expect(g.root.textContent).toContain("read only by your own AI");
+    expect(g.root.querySelector("textarea")).toBeNull();
+    const row = byLabel("Paste the text instead")!;
+    expect(row.getAttribute("aria-expanded")).toBe("false");
+    expect(byLabel("Choose from Obsidian")!.classList.contains("rz-knopf-haupt")).toBe(true);
+    await tap(row);
+    expect(row.getAttribute("aria-expanded")).toBe("true");
+    expect(row.getAttribute("aria-controls")).toBe(g.root.querySelector("textarea")!.id);
+    expect(document.activeElement).toBe(g.root.querySelector("textarea"));
+    expect(byLabel("Read text")!.classList.contains("rz-knopf-haupt")).toBe(false);
+    await type(g.root.querySelector("textarea")!, "some text");
+    expect(byLabel("Read text")!.classList.contains("rz-knopf-haupt")).toBe(true);
+    expect(byLabel("Choose from Obsidian")!.classList.contains("rz-knopf-haupt")).toBe(false);
+  });
+
+  it("closes the field with text in it: the file is main again, the text is kept, the row keeps the focus", async () => {
+    await mount(api());
+    const row = byLabel("Paste the text instead")!;
+    await tap(row);
+    await type(g.root.querySelector("textarea")!, "some text");
+    await tap(row);
+    expect(row.getAttribute("aria-expanded")).toBe("false");
+    expect(g.root.querySelector("textarea")).toBeNull();
+    expect(byLabel("Choose from Obsidian")!.classList.contains("rz-knopf-haupt")).toBe(true);
+    await tap(row);
+    expect((g.root.querySelector("textarea") as HTMLTextAreaElement).value).toBe("some text");
+    await type(g.root.querySelector("textarea")!, "");
+    expect(byLabel("Read text")!.classList.contains("rz-knopf-haupt")).toBe(false);
+    expect(byLabel("Choose from Obsidian")!.classList.contains("rz-knopf-haupt")).toBe(true);
+  });
+
+  it("shows one sentence about the unencrypted notes above Save in the review, not on the import step", async () => {
+    await toReview(api());
+    const text = g.root.textContent ?? "";
+    expect(text).toContain("Receipt notes are not encrypted");
+    expect(text).not.toMatch(/Private|repository/);
+    const warn = [...g.root.querySelectorAll("p")].find((x) => x.textContent?.includes("not encrypted"))!;
+    const save = byLabel("Save")!;
+    expect(warn.compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("reads pasted text into the review, and says why a text cannot be read", async () => {
     const a = api();
     await mount(a);
-    await type(g.root.querySelector("textarea")!, "nothing useful");
+    await type(await area(), "nothing useful");
     await tap(byLabel("Read text"));
     expect(g.root.querySelector('[role="alert"]')?.textContent).toContain("Cannot read");
-    await type(g.root.querySelector("textarea")!, REWE_BON);
+    await type(await area(), REWE_BON);
     await tap(byLabel("Read text"));
     expect(a.readText).toHaveBeenCalledTimes(2);
     expect(g.root.querySelectorAll("li.rz-bon-zeile").length).toBeGreaterThan(5);
@@ -105,15 +167,13 @@ describe("import", () => {
   it("offers the vault first and the device second", async () => {
     await mount(api());
     const labels = [...g.root.querySelectorAll("button")].map((b) => b.textContent?.trim());
-    expect(labels.indexOf("Choose a file from the vault")).toBeLessThan(
-      labels.indexOf("Choose a file from this device"),
-    );
+    expect(labels.indexOf("Choose from Obsidian")).toBeLessThan(labels.indexOf("Choose from this device"));
   });
 
   it("does nothing when the vault picker is closed", async () => {
     const a = api();
     await mount(a);
-    await tap(byLabel("Choose a file from the vault"));
+    await tap(byLabel("Choose from Obsidian"));
     expect(a.readFile).not.toHaveBeenCalled();
     expect(g.root.querySelector("li.rz-bon-zeile")).toBeNull();
   });
@@ -135,11 +195,10 @@ describe("review", () => {
 
   it("shows the sum of lines against the printed total, and the difference in red once a line is wrong", async () => {
     await toReview(api());
-    expect(g.root.textContent).toContain("Sum of lines: 9.35, printed total: 9.35");
-    expect(g.root.querySelector(".rz-bon-abweichung")).toBeNull();
+    expect(band()?.textContent).toContain("Total matches");
     await type(cell("Total", 0), "4,00");
-    expect(g.root.textContent).toContain("Sum of lines: 10.19");
-    expect(g.root.querySelector(".rz-bon-abweichung")?.textContent).toContain("Sum of lines");
+    expect(band()?.textContent).toContain("differ from the total");
+    expect(band()?.classList.contains("rz-hinweis-warn")).toBe(true);
     expect(byLabel("Save with difference")).toBeTruthy();
     expect(byLabel("Save")).toBeUndefined();
   });
@@ -149,7 +208,7 @@ describe("review", () => {
     const total = cell("Total", 0);
     await type(total, "abc");
     expect(total.getAttribute("aria-invalid")).toBe("true");
-    expect(g.root.textContent).toContain("Sum of lines: 9.35");
+    expect(g.root.textContent).toContain("Total matches");
     await type(total, "3,16");
     expect(total.getAttribute("aria-invalid")).toBeNull();
   });
@@ -159,12 +218,12 @@ describe("review", () => {
     const before = g.root.querySelectorAll("li.rz-bon-zeile").length;
     await tap(g.root.querySelector('button[aria-label="Remove line KIWI GOLD"]'));
     expect(g.root.querySelectorAll("li.rz-bon-zeile")).toHaveLength(before - 1);
-    expect(g.root.textContent).toContain("Sum of lines: 6.19");
+    expect(g.root.textContent).toContain("differ from the total");
     expect(byLabel("Save with difference")).toBeTruthy();
   });
 
   it("confirms selected lines as regular price with one action, and says the plugin cannot tell", async () => {
-    const a = api();
+    const a = api(priceBookOn);
     await toReview(a);
     expect(g.root.textContent).toContain("cannot tell an offer price from a regular price");
     expect(byLabel("Confirm marked lines as regular price")!.disabled).toBe(true);
@@ -177,12 +236,89 @@ describe("review", () => {
   });
 
   it("shows an earlier pack size as a suggestion and fills it only on a tap", async () => {
-    const a = api({ hints: ["500 g"] });
+    const a = api({ hints: ["500 g"], ...priceBookOn });
     await toReview(a);
     expect(cell("Pack", 0).value).toBe("");
     await tap(byLabel("Suggested 500 g"));
     expect(cell("Pack", 0).value).toBe("500 g");
     expect(byLabel("Suggested 500 g")).toBeUndefined();
+  });
+
+  it("shows pack, kind, the mark and the price book box only when the price book is in use, the item always", async () => {
+    const parts = () => ({
+      cells: ["Item", "Pack", "Price kind"].map((l) => !!cell(l, 0)),
+      marks: g.root.querySelectorAll(".rz-bon-haken").length,
+      confirm: !!byLabel("Confirm marked lines as regular price"),
+      text: g.root.textContent ?? "",
+    });
+    await toReview(api());
+    let p = parts();
+    expect(p.cells).toEqual([true, false, false]);
+    expect([p.marks, p.confirm]).toEqual([0, false]);
+    expect(p.text).not.toContain("regular price");
+    expect(p.text).not.toContain("price book");
+    expect(g.root.querySelector("li.rz-bon-zeile button[aria-label^='Remove line']")).toBeTruthy();
+    expect(cell("Qty", 0)).toBeTruthy();
+    expect(cell("Unit price", 0)).toBeTruthy();
+    await act(() => render(null, g.root));
+    await toReview(api(priceBookOn));
+    p = parts();
+    expect(p.cells).toEqual([true, true, true]);
+    expect(p.marks).toBeGreaterThan(5);
+    expect(p.confirm).toBe(true);
+    expect(p.text).toContain("price book");
+  });
+
+  it("keeps the item and the kind the reader found when the price book is off", async () => {
+    const a = api();
+    await toReview(a);
+    await type(cell("Item", 1), "Haferdrink");
+    await tap(byLabel("Save"));
+    const lines = a.save.mock.calls[0][1].lines;
+    expect(lines.find((l) => l.name === "HAFERDRINK")).toMatchObject({ item: "Haferdrink", kind: "offer" });
+  });
+
+  it("saves the item and the kind too when the price book is on", async () => {
+    const a = api(priceBookOn);
+    await toReview(a);
+    await type(cell("Item", 1), "Haferdrink");
+    await tap(byLabel("Save"));
+    const lines = a.save.mock.calls[0][1].lines;
+    expect(lines.find((l) => l.name === "HAFERDRINK")).toMatchObject({ item: "Haferdrink", kind: "offer" });
+  });
+
+  it("puts hints, the duplicate warning and the sum check into one band under the head, the warning first", async () => {
+    const a = api({ duplicate: vi.fn(async () => "Privat/Kassenbons/2026/old.md") });
+    await toReview(a);
+    await flush();
+    const bands = g.root.querySelectorAll(".rz-bon-band");
+    expect(bands).toHaveLength(1);
+    expect(bands[0].classList.contains("rz-hinweis-warn")).toBe(true);
+    expect(bands[0].getAttribute("role")).toBeNull();
+    const text = bands[0].textContent ?? "";
+    expect(text).toContain("already saved: Privat/Kassenbons/2026/old.md");
+    expect(text).toContain("Total €9.35 matches the lines");
+    expect(text).not.toContain("Total matches");
+    expect(text.indexOf("already saved")).toBeLessThan(text.indexOf("matches the lines"));
+    expect(g.root.querySelectorAll(".rz-hinweis").length).toBe(1);
+    expect(g.root.querySelector(".rz-sr")?.textContent).toBe("This receipt is already saved.");
+    const kids = [...g.root.querySelector(".rz-bon")!.children];
+    expect(kids.indexOf(bands[0])).toBeLessThan(kids.indexOf(g.root.querySelector(".rz-bon-liste")!));
+  });
+
+  it("names a tax table that does not match the lines in the band", async () => {
+    await toReview(api());
+    expect(band()?.textContent).not.toContain("tax table");
+    await type(cell("Total", 0), "4,00");
+    expect(band()?.textContent).toContain("tax table does not match the lines of class");
+  });
+
+  it("shows a matching total as a success band and a difference as the amount", async () => {
+    await toReview(api());
+    expect(band()?.classList.contains("rz-hinweis-ok")).toBe(true);
+    expect(band()?.textContent).toBe("Total matches: €9.35");
+    await type(cell("Total", 0), "4,00");
+    expect(band()?.textContent).toContain("by €0.84: they add up to €10.19, the receipt says €9.35");
   });
 
   it("names a duplicate and still allows saving", async () => {
@@ -257,7 +393,7 @@ describe("review", () => {
     await toReview(a);
     await tap(byLabel("Discard"));
     expect(a.save).not.toHaveBeenCalled();
-    expect(g.root.querySelector("textarea")).not.toBeNull();
+    expect(g.root.querySelector(".rz-bon-import")).not.toBeNull();
   });
 });
 
@@ -273,7 +409,7 @@ describe("the AI route for a picture", () => {
   it("names the provider and what the picture holds before the click, and sends nothing until then", async () => {
     const a = withPicture();
     await mount(a);
-    await tap(byLabel("Choose a file from the vault"));
+    await tap(byLabel("Choose from Obsidian"));
     const text = g.root.textContent ?? "";
     expect(text).toContain("Google Gemini");
     expect(text).toContain("model gem-1");
@@ -287,10 +423,19 @@ describe("the AI route for a picture", () => {
     expect(g.root.querySelectorAll("li.rz-bon-zeile").length).toBeGreaterThan(5);
   });
 
+  it("has one main button: the offer of the AI, not the file, while a picture waits for the click", async () => {
+    await mount(withPicture());
+    expect(byLabel("Choose from Obsidian")!.classList.contains("rz-knopf-haupt")).toBe(true);
+    await tap(byLabel("Choose from Obsidian"));
+    expect(byLabel("Read with my AI")!.classList.contains("rz-knopf-haupt")).toBe(true);
+    expect(byLabel("Choose from Obsidian")!.classList.contains("rz-knopf-haupt")).toBe(false);
+    expect(g.root.querySelectorAll(".rz-knopf-haupt").length).toBe(1);
+  });
+
   it("says that there is no AI and offers no button", async () => {
     const a = withPicture({ aiInfo: () => ({ state: "none", provider: "", model: "", unsure: false }) });
     await mount(a);
-    await tap(byLabel("Choose a file from the vault"));
+    await tap(byLabel("Choose from Obsidian"));
     expect(g.root.textContent).toContain("To read pictures you need your own AI");
     expect(byLabel("Read with my AI")).toBeUndefined();
     expect(a.readWithAi).not.toHaveBeenCalled();
@@ -298,7 +443,7 @@ describe("the AI route for a picture", () => {
 
   it("says that the model takes no pictures and offers no button", async () => {
     await mount(withPicture({ aiInfo: () => ({ state: "no-images", provider: "Groq", model: "m-1", unsure: false }) }));
-    await tap(byLabel("Choose a file from the vault"));
+    await tap(byLabel("Choose from Obsidian"));
     expect(g.root.textContent).toContain("m-1 at Groq does not take pictures");
     expect(byLabel("Read with my AI")).toBeUndefined();
   });
@@ -306,7 +451,7 @@ describe("the AI route for a picture", () => {
   it("keeps the offer after a failed read and makes one request per click", async () => {
     const a = withPicture({ readWithAi: vi.fn(async () => ({ ok: false as const, message: "No date." })) });
     await mount(a);
-    await tap(byLabel("Choose a file from the vault"));
+    await tap(byLabel("Choose from Obsidian"));
     await tap(byLabel("Read with my AI"));
     expect(g.root.querySelector('[role="alert"]')?.textContent).toContain("No date.");
     expect(a.readWithAi).toHaveBeenCalledTimes(1);
@@ -315,7 +460,7 @@ describe("the AI route for a picture", () => {
 
   it("offers nothing for a pasted text that cannot be read", async () => {
     await mount(api());
-    await type(g.root.querySelector("textarea")!, "nothing useful");
+    await type(await area(), "nothing useful");
     await tap(byLabel("Read text"));
     expect(byLabel("Read with my AI")).toBeUndefined();
   });
@@ -332,7 +477,7 @@ describe("the AI route for a picture", () => {
       }),
     });
     await mount(a);
-    await tap(byLabel("Choose a file from the vault"));
+    await tap(byLabel("Choose from Obsidian"));
     await tap(byLabel("Read with my AI"));
     expect(g.root.textContent).toContain("Compare them with the receipt before you save");
   });
@@ -341,7 +486,7 @@ describe("the AI route for a picture", () => {
 describe("review of a receipt the general reader read", () => {
   const toGeneric = async (a: ReceiptsApi, text: string) => {
     await mount(a);
-    await type(g.root.querySelector("textarea")!, text);
+    await type(await area(), text);
     await tap(byLabel("Read text"));
   };
   const saveButton = () => g.root.querySelector<HTMLButtonElement>(".rz-knopf-haupt")!;
@@ -352,6 +497,7 @@ describe("review of a receipt the general reader read", () => {
     expect(g.root.textContent).toContain("General reader: please check");
     expect(g.root.textContent).toContain("Store read from the head: Lidl");
     expect(g.root.querySelectorAll(".rz-hinweis").length).toBe(1);
+    expect(band()?.textContent).toContain("General reader: please check");
     expect(g.root.textContent).not.toContain("does not know this store");
     expect(saveButton().disabled).toBe(false);
     await tap(byLabel("Save"));
@@ -385,6 +531,7 @@ describe("review of a receipt the general reader read", () => {
     await toGeneric(api(), text);
     expect(g.root.textContent).toContain("The REWE reader could not read this receipt");
     expect(g.root.querySelectorAll(".rz-hinweis").length).toBe(1);
+    expect(band()?.textContent).toContain("The REWE reader could not read this receipt");
   });
 
   it("does not say it for a REWE bon", async () => {
@@ -420,7 +567,7 @@ Datum: 05.12.2026
   };
   const open = async (a: ReceiptsApi) => {
     await mount(a);
-    await tap(byLabel("Choose a file from the vault"));
+    await tap(byLabel("Choose from Obsidian"));
   };
 
   it("offers the AI read when the lines differ from the printed total, with the same text before the click", async () => {
@@ -498,7 +645,7 @@ describe("the date of a draft and the replaced draft", () => {
     });
   const open = async (a: ReceiptsApi) => {
     await mount(a);
-    await tap(byLabel("Choose a file from the vault"));
+    await tap(byLabel("Choose from Obsidian"));
   };
   const saveButton = () => g.root.querySelector<HTMLButtonElement>(".rz-knopf-haupt")!;
 

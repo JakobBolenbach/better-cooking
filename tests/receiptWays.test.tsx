@@ -233,7 +233,7 @@ describe("the saved step", () => {
       keepOriginalPreset: false,
       pickFromVault: vi.fn(async () => undefined),
       readFile: vi.fn(),
-      aiInfo: vi.fn(),
+      aiInfo: vi.fn(() => ({ state: "ready" as const, provider: "P", model: "m", unsure: false })),
       readWithAi: vi.fn(),
       readText: vi.fn(async () => ({
         ok: true as const,
@@ -247,6 +247,12 @@ describe("the saved step", () => {
     const onHistory = vi.fn();
     g.root.classList.add("rz-app");
     await act(() => render(h(ReceiptsPage, { api, onBack: () => undefined, onHistory }), g.root));
+    await act(async () => {
+      [...g.root.querySelectorAll<HTMLButtonElement>("button")]
+        .find((b) => b.textContent?.trim() === "Paste the text instead")!
+        .click();
+      await Promise.resolve();
+    });
     await act(() => {
       const t = g.root.querySelector("textarea")!;
       t.value = REWE_BON;
@@ -258,7 +264,7 @@ describe("the saved step", () => {
     await tap(byText("Purchase history"));
     expect(onHistory).toHaveBeenCalledOnce();
     await tap(byText("Add another"));
-    expect(g.root.querySelector("textarea")).toBeTruthy();
+    expect(byText("Choose from Obsidian")).toBeTruthy();
   });
 });
 
@@ -268,7 +274,7 @@ describe("the import step", () => {
       keepOriginalPreset: false,
       pickFromVault: vi.fn(async () => undefined),
       readFile: vi.fn(),
-      aiInfo: vi.fn(),
+      aiInfo: vi.fn(() => ({ state: "ready" as const, provider: "P", model: "m", unsure: false })),
       readWithAi: vi.fn(),
       readText: vi.fn(async () => {
         throw new Error("boom");
@@ -280,6 +286,12 @@ describe("the import step", () => {
     } as unknown as ReceiptsApi;
     g.root.classList.add("rz-app");
     await act(() => render(h(ReceiptsPage, { api, onBack: () => undefined }), g.root));
+    await act(async () => {
+      [...g.root.querySelectorAll<HTMLButtonElement>("button")]
+        .find((b) => b.textContent?.trim() === "Paste the text instead")!
+        .click();
+      await Promise.resolve();
+    });
     await act(() => {
       const t = g.root.querySelector("textarea")!;
       t.value = "x";

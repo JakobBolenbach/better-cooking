@@ -44,7 +44,7 @@ const fake = (name: string) => ({ name, size: 7, arrayBuffer: async () => new Ar
 const dt = (...files: ReturnType<typeof fake>[]) => ({ types: ["Files"], files, dropEffect: "none" });
 const textDt = { types: ["text/plain"], files: [], dropEffect: "none" };
 /** Obsidian's explorer starts a drag in this window. */
-const explorerDrag = () => fire("dragstart", textDt, g.root.querySelector("textarea")!);
+const explorerDrag = () => fire("dragstart", textDt, g.root.querySelector(".rz-bon-text button")!);
 const vaultPdf: PickedFile = { name: "scan.pdf", size: 3, read: async () => new ArrayBuffer(3) };
 
 describe("dropping a receipt file", () => {
@@ -75,7 +75,7 @@ describe("dropping a receipt file", () => {
   });
   it("keeps the zone lit while the drag moves onto a child and goes dark when it leaves the page", async () => {
     await mount(api());
-    const child = g.root.querySelector("textarea")!;
+    const child = g.root.querySelector(".rz-bon-text button")!;
     await fire("dragenter", dt(fake("bon.pdf")));
     await fire("dragleave", dt(), target(), { relatedTarget: child } as never);
     expect(g.root.querySelector(".rz-bon-zone-an")).not.toBeNull();
@@ -84,9 +84,9 @@ describe("dropping a receipt file", () => {
   });
   it("does not stay lit when a child is removed during the drag (no count to get stuck)", async () => {
     await mount(api());
-    await fire("dragenter", dt(fake("bon.pdf")), g.root.querySelector("textarea")!);
+    await fire("dragenter", dt(fake("bon.pdf")), g.root.querySelector(".rz-bon-text button")!);
     await act(() => {
-      g.root.querySelector("textarea")!.remove();
+      g.root.querySelector(".rz-bon-text button")!.remove();
     });
     await fire("dragleave", dt(), target(), { relatedTarget: null } as never);
     expect(g.root.querySelector(".rz-bon-zone-an")).toBeNull();
@@ -160,14 +160,14 @@ describe("dropping a receipt file", () => {
     expect(b.readFile).not.toHaveBeenCalled();
     expect(g.root.querySelector('[role="alert"]')?.textContent).toContain("one receipt at a time");
   });
-  it("does not believe a stale vault drag: text dropped on the paste field stays text", async () => {
+  it("does not believe a stale vault drag: text dropped on the paste row stays text", async () => {
     const a = api({ drop: { vaultFiles: () => [vaultPdf] } });
     await mount(a);
-    const e = await fire("drop", textDt, g.root.querySelector("textarea")!);
+    const e = await fire("drop", textDt, g.root.querySelector(".rz-bon-text button")!);
     expect(e.defaultPrevented).toBe(false);
     await explorerDrag();
-    await fire("dragend", textDt, g.root.querySelector("textarea")!);
-    const f = await fire("drop", textDt, g.root.querySelector("textarea")!);
+    await fire("dragend", textDt, g.root.querySelector(".rz-bon-text button")!);
+    const f = await fire("drop", textDt, g.root.querySelector(".rz-bon-text button")!);
     expect(f.defaultPrevented).toBe(false);
     expect(a.readFile).not.toHaveBeenCalled();
   });
