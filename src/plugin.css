@@ -2844,21 +2844,6 @@ settings:
   .rz-dreht {
     animation: none;
   }
-  /* The fold of the review (#514): no height or arrow movement, only the fade. Five root classes beat the rule above. */
-  .rz-bon-auf {
-    transition:
-      opacity 0.15s,
-      visibility 0s 0.15s;
-  }
-  .rz-bon-auf.offen {
-    transition-delay: 0s;
-  }
-  .rz-bon-lesen-pfeil {
-    transition: none;
-  }
-  .rz-root.rz-root.rz-root.rz-root.rz-root .rz-bon-auf {
-    transition-duration: 0.15s;
-  }
 }
 @media (prefers-reduced-transparency: reduce) {
   .rz-detail-leiste,
@@ -5569,19 +5554,35 @@ settings:
   border-color: var(--k-warn);
   background: var(--k-warn-zart);
 }
+.rz-bon-lesezeile {
+  display: flex;
+  align-items: center;
+  padding-inline-start: 0;
+}
+.rz-bon-lesezeile .rz-bon-haken {
+  margin: 0 0 0 16px;
+}
 .rz-root .rz-bon-lesen {
   --rz-bg: transparent;
   background: var(--rz-bg);
   display: flex;
   align-items: center;
   gap: 12px;
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   min-height: 56px;
   text-align: left;
   font-size: 16px;
   line-height: 1.35;
   color: var(--k-tinte);
   --rz-pad: 8px 12px 8px 16px;
+}
+/* The row clips its corners (overflow: hidden), so the focus ring lies inside the row. */
+.rz-root .rz-bon-lesen:focus-visible {
+  outline-offset: -3px;
+}
+.rz-bon-liste:focus {
+  outline: none;
 }
 .rz-bon-lesen-text {
   flex: 1;
@@ -5641,10 +5642,24 @@ settings:
   min-height: 0;
   overflow: hidden;
 }
+/* Reduced motion: the height and the arrow stay still, the body only fades. After the rules above, with five root classes against the global duration rule. */
+@media (prefers-reduced-motion: reduce) {
+  .rz-root.rz-root.rz-root.rz-root.rz-root .rz-bon-auf {
+    transition-property: opacity, visibility;
+    transition-duration: 0.15s, 0s;
+    transition-delay: 0s, 0.15s;
+  }
+  .rz-root.rz-root.rz-root.rz-root.rz-root .rz-bon-auf.offen {
+    transition-delay: 0s, 0s;
+  }
+  .rz-root.rz-root.rz-root.rz-root.rz-root .rz-bon-lesen-pfeil {
+    transition: none;
+  }
+}
 .rz-bon-form {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   padding: 4px 12px 12px;
 }
 /* The head: one line with the edit button, the four fields below it. */

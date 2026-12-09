@@ -111,9 +111,12 @@ describe("which lines of the review start open", () => {
   it("opens a line without a printed name", () => {
     expect(lineProblems({ ...ok, name: "  " })).toEqual(["name"]);
   });
-  it("opens a line with no amount, but not a pure deposit row", () => {
-    const { totalCents: _t, ...bare } = ok;
-    expect(lineProblems(bare)).toEqual(["amount"]);
+  it("does not flag a discount line of the bon's own (negative total, no name) and checks a deposit row with a quantity", () => {
+    expect(lineProblems({ name: "", totalCents: -150, pack: "", item: "", kind: "" })).toEqual([]);
+    expect(lineProblems({ name: "", totalCents: 150, pack: "", item: "", kind: "" })).toEqual(["name"]);
+    const pfand = { name: "PFAND", qty: 6, unitCents: 25, depositCents: 150, pack: "", item: "", kind: "" as const };
+    expect(lineProblems(pfand)).toEqual([]);
+    expect(lineProblems({ ...pfand, depositCents: 100 })).toEqual(["sum"]);
     expect(lineStartsOpen({ name: "PFAND", depositCents: 25, pack: "", item: "", kind: "" })).toBe(false);
   });
   it("opens a line whose total is not quantity times unit price beyond one cent", () => {

@@ -103,22 +103,13 @@ export function ReviewLine(p: LineProps) {
   return (
     <div class="rz-bon-form">
       <div class="rz-bon-kopf">
-        {p.priceBook && (
-          <input
-            type="checkbox"
-            class="rz-bon-haken"
-            checked={p.selected}
-            aria-label={tr("receiptsSelect", { name })}
-            onChange={(e) => p.onSelect((e.target as HTMLInputElement).checked)}
-          />
-        )}
         <Cell label={tr("receiptsLineName")} value={l.name} wide onValue={(t) => (p.onPatch({ name: t }), true)} />
         <button type="button" class="rz-symbol" aria-label={tr("receiptsRemoveLine", { name })} onClick={p.onRemove}>
           <Icon n="papierkorb" large={18} />
         </button>
       </div>
       <div class="rz-bon-felder">
-        {l.depositCents !== undefined ? (
+        {l.depositCents !== undefined && l.totalCents === undefined ? (
           <Cell
             label={tr("receiptsLineDeposit")}
             mode="decimal"
@@ -161,7 +152,6 @@ export function ReviewLine(p: LineProps) {
           </>
         )}
       </div>
-      {p.fed && <p class="rz-leise rz-bon-preisbuch">{tr("receiptsLineFed")}</p>}
     </div>
   );
 }

@@ -2,6 +2,7 @@
 // The review with reading rows and a one-line head that open their fields (issue #514). Invented receipt only.
 import { describe, expect, it, vi } from "vitest";
 import { act } from "preact/test-utils";
+import { readFileSync } from "node:fs";
 import { h, render } from "preact";
 import { ReceiptReview } from "../src/ui/receiptReview";
 import type { ReceiptsApi } from "../src/ui/receiptsUi";
@@ -90,14 +91,14 @@ describe("reading rows", () => {
     expect(g.root.querySelector(`#${rows()[0].getAttribute("aria-controls")}`)).not.toBeNull();
   });
 
-  it("toggles by tap, moves the focus into the first field and back to the row", async () => {
+  it("toggles by tap, keeps the focus on the row when it opens and on closing", async () => {
     await mount(receipt());
     g.root.ownerDocument.body.append(g.root);
     await tap(rows()[0]);
     expect(rows()[0].getAttribute("aria-expanded")).toBe("true");
     const body = g.root.querySelector(`#${rows()[0].getAttribute("aria-controls")}`)!;
     expect(body.classList.contains("offen")).toBe(true);
-    expect(g.root.ownerDocument.activeElement).toBe(body.querySelector("input"));
+    expect(g.root.ownerDocument.activeElement).not.toBe(body.querySelector("input"));
     await tap(rows()[0]);
     expect(rows()[0].getAttribute("aria-expanded")).toBe("false");
     expect(g.root.ownerDocument.activeElement).toBe(rows()[0]);
@@ -137,6 +138,55 @@ describe("reading rows", () => {
     await act(() => render(null, g.root));
     await mount(receipt());
     expect(g.root.querySelectorAll("li.rz-bon-zeile select")).toHaveLength(0);
+  });
+});
+
+describe("rows with more to show", () => {
+  it("shows the total and the quantity of a line with a deposit, and the deposit quietly", async () => {
+    await mount(receipt({ lines: [line("KISTE", { depositCents: 150, totalCents: 316 })] }));
+    const text = rows()[0].textContent ?? "";
+    expect(text).toContain("3.16");
+    expect(text).toContain("4 × 0.79");
+    expect(text).toContain("+ deposit 1.50");
+    expect(g.root.querySelector("li.rz-bon-zeile")!.classList.contains("falsch")).toBe(false);
+  });
+
+  it("shows only the deposit when the line has no total", async () => {
+    await mount(receipt({ lines: [{ name: "PFAND", depositCents: 25, pack: "", item: "", kind: "" as const }] }));
+    expect(rows()[0].textContent).toContain("Deposit");
+    expect(rows()[0].textContent).toContain("0.25");
+  });
+
+  it("puts the mark next to the row, outside the button, so marking needs no opening", async () => {
+    await mount(receipt(), { priceBook: true });
+    const box = g.root.querySelector<HTMLInputElement>(".rz-bon-lesezeile .rz-bon-haken")!;
+    expect(box).not.toBeNull();
+    expect(rows()[0].contains(box)).toBe(false);
+    await tap(box);
+    expect(box.checked).toBe(true);
+    expect(rows()[0].getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("moves the focus to the next row after a line is removed", async () => {
+    await mount(receipt());
+    g.root.ownerDocument.body.append(g.root);
+    await tap(rows()[0]);
+    await tap(g.root.querySelector('button[aria-label="Remove line MILCH"]'));
+    expect(rows()).toHaveLength(1);
+    expect(g.root.ownerDocument.activeElement).toBe(rows()[0]);
+  });
+});
+
+describe("the style of the fold", () => {
+  it("places the reduced-motion rules of the fold after its main rules", () => {
+    const css = readFileSync("src/plugin.css", "utf8");
+    const main = css.indexOf("\n.rz-bon-auf {");
+    const reduced = css.indexOf(
+      "@media (prefers-reduced-motion: reduce) {\n  .rz-root.rz-root.rz-root.rz-root.rz-root .rz-bon-auf",
+    );
+    expect(main).toBeGreaterThan(0);
+    expect(reduced).toBeGreaterThan(main);
+    expect(css.slice(reduced, reduced + 400)).toContain("transition-property: opacity, visibility");
   });
 });
 

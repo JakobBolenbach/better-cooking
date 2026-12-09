@@ -60,6 +60,7 @@ export const receiptsEn: Record<keyof typeof receiptsDe, string> = {
   receiptsLineTotal: "Total",
   receiptsLineDiscount: "Discount {amount}",
   receiptsLineDeposit: "Deposit",
+  receiptsLineDepositPlus: "+ deposit {amount}",
   receiptsLineItem: "Item",
   receiptsLinePack: "Pack",
   receiptsLinePackSuggested: "Suggested {pack}",

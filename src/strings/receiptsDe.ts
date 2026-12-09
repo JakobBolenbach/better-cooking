@@ -60,6 +60,7 @@ export const receiptsDe = {
   receiptsLineTotal: "Summe",
   receiptsLineDiscount: "Rabatt {amount}",
   receiptsLineDeposit: "Pfand",
+  receiptsLineDepositPlus: "+ Pfand {amount}",
   receiptsLineItem: "Artikel",
   receiptsLinePack: "Packung",
   receiptsLinePackSuggested: "Vorschlag {pack}",

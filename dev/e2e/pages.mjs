@@ -368,23 +368,17 @@ async function feedPriceBook({ page, shot, view }, before) {
 
 /** #514: a line opens on a tap (fields appear, the row says it is expanded) and closes again; the shot shows the first line open. */
 async function openLineShot({ page, shot, view }) {
-  const reading = page.locator(`${view} .rz-bon-lesen`).first();
-  await reading.click();
-  await page
-    .locator(`${view} .rz-bon-zeile`)
-    .first()
-    .locator('input[type="text"]')
-    .first()
-    .waitFor({ state: "visible", timeout: 3000 });
+  const first = page.locator(`${view} .rz-bon-zeile`).first();
+  const reading = first.locator(".rz-bon-lesen");
+  const field = first.locator('input[type="text"]').first();
+  const toggle = async (open) => {
+    if (((await reading.getAttribute("aria-expanded")) === "true") !== open) await reading.click();
+    await field.waitFor({ state: open ? "visible" : "hidden", timeout: 3000 });
+  };
+  await toggle(true); // a first line that starts open stays as it is
   await page.waitForTimeout(350);
   await shot("receipts-review-open");
-  await reading.click();
-  await page
-    .locator(`${view} .rz-bon-zeile`)
-    .first()
-    .locator('input[type="text"]')
-    .first()
-    .waitFor({ state: "hidden", timeout: 3000 });
+  await toggle(false);
 }
 
 async function readReceiptText(ctx) {

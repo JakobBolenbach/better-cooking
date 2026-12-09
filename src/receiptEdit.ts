@@ -69,14 +69,14 @@ export function receiptChanged(read: Receipt, edited: Receipt): boolean {
 /** A line total may differ from quantity times unit price by this much (rounding of a weight price), in cents. */
 export const LINE_TOLERANCE_CENTS = 1;
 
-/** What is wrong with a line: no printed name, no amount at all (neither a total nor a deposit), or a total that is not quantity times unit price (less the discount of the line) within the tolerance. */
-export function lineProblems(l: ReceiptLine): ("name" | "amount" | "sum")[] {
-  const out: ("name" | "amount" | "sum")[] = [];
-  if (!l.name.trim()) out.push("name");
-  if (l.totalCents === undefined && l.depositCents === undefined) out.push("amount");
-  if (l.qty !== undefined && l.unitCents !== undefined && l.totalCents !== undefined) {
-    const expected = Math.round(l.qty * l.unitCents) + (l.discountCents ?? 0);
-    if (Math.abs(expected - l.totalCents) > LINE_TOLERANCE_CENTS) out.push("sum");
+/** What is wrong with a line: no printed name (a negative total without a name is a discount line of the bon's own and is fine), or a total (a deposit-only row: the deposit) that is not quantity times unit price, less the discount of the line, beyond the tolerance. */
+export function lineProblems(l: ReceiptLine): ("name" | "sum")[] {
+  const out: ("name" | "sum")[] = [];
+  if (!l.name.trim() && !((l.totalCents ?? 0) < 0)) out.push("name");
+  const amount = l.totalCents ?? l.depositCents;
+  if (l.qty !== undefined && l.unitCents !== undefined && amount !== undefined) {
+    const expected = Math.round(l.qty * l.unitCents) + (l.totalCents !== undefined ? (l.discountCents ?? 0) : 0);
+    if (Math.abs(expected - amount) > LINE_TOLERANCE_CENTS) out.push("sum");
   }
   return out;
 }

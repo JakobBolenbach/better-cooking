@@ -6,8 +6,8 @@ import type { ComponentChildren } from "preact";
 
 let counter = 0;
 
-/** The state of one fold: open or closed, the ids the button and the body share, and the focus that follows a toggle by the user (not the start state). */
-export function useFold(startOpen: boolean) {
+/** The state of one fold: open or closed, the ids the button and the body share, and the focus that follows a close by the user (not the start state). */
+export function useFold(startOpen: boolean | (() => boolean)) {
   const [open, setOpen] = useState(startOpen);
   const [id] = useState(() => `rz-bon-auf-${++counter}`);
   const button = useRef<HTMLButtonElement>(null);
@@ -16,8 +16,7 @@ export function useFold(startOpen: boolean) {
   useEffect(() => {
     if (!byUser.current) return;
     byUser.current = false;
-    if (open) body.current?.querySelector<HTMLElement>("input,select")?.focus();
-    else button.current?.focus();
+    if (!open) button.current?.focus();
   }, [open]);
   const toggle = () => {
     byUser.current = true;

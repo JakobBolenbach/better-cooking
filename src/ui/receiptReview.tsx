@@ -1,7 +1,7 @@
 // The review screen (ADR 0014 "Review screen and sum check"): the lines as the parser read them, each cell correctable, the chain, date and printed total, one
 // status band at the top (the sum check and the duplicate warning), the price-book parts only when the price book is in use (ADR 0020), the box "Keep the original" and Save. Nothing is written before Save. No
 // receipt is typed here and no line can be added. Part of the UI from src/ui/receiptsPage.tsx, without Obsidian.
-import { useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { tr } from "../i18n";
 import { problems } from "../receiptNote";
 import type { ReceiptDraft, SaveOutcome } from "../receiptsService";
@@ -36,6 +36,15 @@ export function ReceiptReview(p: {
   const [keep, setKeep] = useState(p.api.keepOriginalPreset && !!p.draft.original);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  // After a line is removed from its open form the focus goes to the row that took its place (else the one before, else the list), not to the page.
+  const list = useRef<HTMLUListElement>(null);
+  const removed = useRef<number | null>(null);
+  useEffect(() => {
+    if (removed.current === null) return;
+    const rows = list.current?.querySelectorAll<HTMLElement>(".rz-bon-lesen");
+    (rows?.[removed.current] ?? rows?.[removed.current - 1] ?? list.current)?.focus();
+    removed.current = null;
+  }, [r.lines.length]);
   const save = async () => {
     setBusy(true);
     p.leave.busy(true);
@@ -60,7 +69,7 @@ export function ReceiptReview(p: {
       <StatusBand r={r} read={p.draft.receipt} source={p.draft.source} duplicate={v.duplicate} />
       <ReviewAiOffer draft={p.draft} api={p.api} onReplace={p.onReplace} />
       {on && <PriceBookBar disabled={v.selected.size === 0} onMark={v.markRegular} />}
-      <ul class="rz-bon-liste">
+      <ul class="rz-bon-liste" ref={list} tabIndex={-1}>
         {r.lines.map((l, i) => (
           <ReviewRow
             key={v.ids[i]}
@@ -72,7 +81,10 @@ export function ReceiptReview(p: {
             fed={book.feed && !!feedRowOf(l)}
             onSelect={(ticked) => v.select(i, ticked)}
             onPatch={(patch) => v.patch(i, patch)}
-            onRemove={() => v.remove(i)}
+            onRemove={() => {
+              removed.current = i;
+              v.remove(i);
+            }}
           />
         ))}
       </ul>
