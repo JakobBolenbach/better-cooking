@@ -5,6 +5,9 @@ import {
   MAX_STRIPS,
   MAX_STRIP_BYTES,
   STRIP_HEIGHT,
+  STRIP_WIDTH,
+  STRIP_WIDTH_MAX,
+  chooseWidth,
   planBands,
   stripsOf,
   withinCaps,
@@ -28,6 +31,28 @@ const raster = (
   };
 };
 
+describe("chooseWidth", () => {
+  it("is as wide as the strip budget allows, from 1000 up to 1500 px", () => {
+    expect(chooseWidth(2000, 4000)).toBe(STRIP_WIDTH_MAX);
+    expect(chooseWidth(2000, 11000)).toBe(STRIP_WIDTH_MAX);
+    expect(chooseWidth(2000, 13000)).toBe(1300);
+    expect(chooseWidth(1000, 7900)).toBe(STRIP_WIDTH);
+  });
+  it("falls back to 1000 px (and the picture is then refused as too tall) when even that does not fit", () => {
+    expect(chooseWidth(3000, 40000)).toBe(STRIP_WIDTH);
+    expect(planBands(3000, 40000).length).toBeGreaterThan(MAX_STRIPS);
+  });
+  it("makes at most 8 strips for every width it chooses", () => {
+    for (const [w, h] of [
+      [2000, 4000],
+      [2000, 13000],
+      [1200, 9000],
+      [1800, 12000],
+    ])
+      expect(planBands(w, h).length).toBeLessThanOrEqual(MAX_STRIPS);
+  });
+});
+
 describe("planBands", () => {
   it("makes one band for a short picture and none for an empty one", () => {
     expect(planBands(800, 1000)).toEqual([{ top: 0, height: 1000 }]);
@@ -45,9 +70,9 @@ describe("planBands", () => {
     expect(b.at(-1)!.top + b.at(-1)!.height).toBe(7900);
     expect(b.every((x) => x.height <= STRIP_HEIGHT)).toBe(true);
   });
-  it("scales a wide picture down to the strip width before it counts the strips and never enlarges a small one", () => {
-    expect(planBands(2000, 4000).length).toBe(planBands(1000, 2000).length);
+  it("never enlarges a small picture", () => {
     expect(planBands(500, 2400)[0].height).toBe(1200);
+    expect(chooseWidth(500, 2400)).toBe(500);
   });
 });
 
@@ -56,7 +81,7 @@ describe("stripsOf", () => {
     const r = raster(2000, 2400);
     const out = await stripsOf([r]);
     expect(out.ok && out.strips.length).toBe(planBands(2000, 2400).length);
-    expect(r.cuts.every((c) => c[2] === 1000 && c[3] === 0.9)).toBe(true);
+    expect(r.cuts.every((c) => c[2] === 1500 && c[3] === 0.9)).toBe(true);
     expect(r.closed()).toBe(true);
   });
   it("refuses a picture that needs more than 8 strips, before it cuts anything", async () => {
@@ -75,6 +100,10 @@ describe("stripsOf", () => {
     expect(ok.ok).toBe(true);
     expect(lower.cuts.map((c) => c[3])).toEqual([0.9, 0.7]);
     expect(await stripsOf([raster(1000, 1000, () => MAX_STRIP_BYTES + 1)])).toEqual({ ok: false, reason: "tooBig" });
+  });
+  it("holds a request to the byte limit it is given (6 MB on a phone)", async () => {
+    expect(await stripsOf([raster(1000, 7000, () => 1_000_000)], 6_000_000)).toEqual({ ok: false, reason: "tooBig" });
+    expect((await stripsOf([raster(1000, 7000, () => 1_000_000)], 12_000_000)).ok).toBe(true);
   });
   it("refuses a request over 12 MB in all", async () => {
     expect(await stripsOf([raster(1000, 7000, () => 3_900_000)])).toEqual({ ok: false, reason: "tooBig" });

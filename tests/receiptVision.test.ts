@@ -9,6 +9,7 @@ vi.mock("obsidian", () => ({
     sent.push(r);
     return answers.shift() ?? { status: 500, json: null };
   },
+  Platform: { isMobile: false },
   loadPdfJs: async () => {
     throw new Error("no pdf.js in a unit test");
   },
@@ -52,7 +53,7 @@ describe("askWithStrips", () => {
     expect(user.filter((b) => b.type === "image_url")).toHaveLength(2);
     expect(user[0].image_url?.url.startsWith("data:image/jpeg;base64,")).toBe(true);
     expect(user.at(-1)?.text).toContain("2 pictures");
-    expect(body.temperature).toBeUndefined();
+    expect(body.temperature).toBe(0);
     expect(sent[0].headers.Authorization).toBe("Bearer secret-key");
     expect(sent[0].body).not.toContain("secret-key");
   });
@@ -70,9 +71,33 @@ describe("askWithStrips", () => {
       { status: 400, json: { error: { message: "temperature is not supported", param: "temperature" } } },
       { status: 200, json: { choices: [{ message: { content: "{}" } }] } },
     ];
-    const r = await askWithStrips(host(), strips);
+    const r = await askWithStrips(host({ s: { aiModel: "vm-once" } }), strips);
     expect(r.ok).toBe(false);
     expect(sent).toHaveLength(1);
+  });
+  it("remembers a refusal of temperature for the next click, and still sends nothing twice", async () => {
+    const own = host({ s: { aiModel: "reasoner-1" } });
+    answers = [{ status: 400, json: { error: { message: "temperature unsupported", param: "temperature" } } }];
+    await askWithStrips(own, strips);
+    expect(sent).toHaveLength(1);
+    answers = [{ status: 200, json: { choices: [{ message: { content: "{}" } }] } }];
+    await askWithStrips(own, strips);
+    expect(sent).toHaveLength(2);
+    expect("temperature" in (JSON.parse(sent[1].body) as object)).toBe(false);
+  });
+  it("asks for 8192 output tokens on the Anthropic interface", async () => {
+    answers = [{ status: 200, json: { content: [{ type: "text", text: "{}" }] } }];
+    await askWithStrips(host({ s: { aiProvider: "anthropic", aiEndpoint: "" } }), strips);
+    expect((JSON.parse(sent[0].body) as { max_tokens: number }).max_tokens).toBe(8192);
+  });
+  it("says so when the answer was cut off at the output limit, on both interfaces, without a second request", async () => {
+    answers = [{ status: 200, json: { content: [{ type: "text", text: '{"lines": [' }], stop_reason: "max_tokens" } }];
+    const a = await askWithStrips(host({ s: { aiProvider: "anthropic", aiEndpoint: "" } }), strips);
+    expect(!a.ok && a.message).toContain("cut off");
+    answers = [{ status: 200, json: { choices: [{ finish_reason: "length", message: { content: '{"lines": [' } }] } }];
+    const o = await askWithStrips(host(), strips);
+    expect(!o.ok && o.message).toContain("cut off");
+    expect(sent).toHaveLength(2);
   });
   it("says there is no connection", async () => {
     const r = await askWithStrips(host(), strips);

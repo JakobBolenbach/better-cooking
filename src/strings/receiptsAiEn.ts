@@ -5,9 +5,9 @@ export const receiptsAiEn: Record<keyof typeof receiptsAiDe, string> = {
   receiptsImageIntro:
     "This is a picture. The plugin has no text recognition of its own for pictures, only your own AI can read it.",
   receiptsErrType: "This file is neither a PDF nor a picture (PNG, JPEG, WebP or HEIC). It is not read.",
-  receiptsErrImageSize: "The picture is larger than 15 MB. Make it smaller or take a new photo.",
+  receiptsErrImageSize: "The file is larger than 15 MB. Make it smaller or take a new photo.",
   receiptsAiAsk:
-    "Your picture goes to {provider} (model {model}) only after your click, not before. The picture shows everything printed on the receipt, including the digits of your card, your loyalty number and the TSE data, and it goes to that provider. Its terms apply and your quota is used. The plugin does not store these details and does not ask for them.",
+    "Your receipt goes to {provider} (model {model}) only after your click, not before. The picture shows everything printed on the receipt, including the digits of your card, your loyalty number and the TSE data, and it goes to that provider. Its terms apply and your quota is used. The plugin does not store these details, except in the original if you keep it, and does not ask for them.",
   receiptsAiUnsure:
     "The plugin does not know whether your model understands pictures. If it does not, the provider answers with an error.",
   receiptsAiButton: "Read with my AI",
@@ -29,6 +29,11 @@ export const receiptsAiEn: Record<keyof typeof receiptsAiDe, string> = {
   receiptsAiNoDate: "The AI found no date. Try a clearer picture that shows the head of the receipt.",
   receiptsAiNoTotal: "The AI found no total. Then this is not a complete receipt.",
   receiptsAiNoLines: "The AI found no item lines.",
+  receiptsAiCrop: "Crop the photo to the receipt. It saves quota and reads more exactly.",
+  receiptsAiTooLong:
+    "The AI's answer was cut off, the receipt is too long for one request. Split the picture or crop it. Nothing is sent again.",
+  receiptsAiBusy: "The AI is reading a receipt. Wait until it is done.",
+  receiptsAiEdge: "Where the strips meet, lines may be doubled or missing, especially if there is a difference.",
   receiptsAiCheck:
     "Your AI read these lines from the picture and they can be wrong. Compare them with the receipt before you save.",
 };

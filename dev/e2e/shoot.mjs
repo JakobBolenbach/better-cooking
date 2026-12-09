@@ -211,6 +211,7 @@ export async function shoot({ port, outDir, lang }) {
   try {
     await checkReceiptImage({
       page,
+      outDir: out,
       shot: async (p, name) => p.screenshot({ path: path.join(out, `desktop-${name}.png`) }),
     });
   } catch (e) {

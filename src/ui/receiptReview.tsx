@@ -15,6 +15,7 @@ import type { Receipt } from "../receipts/types";
 import { Icon } from "./icons";
 import { feedRowOf } from "../receiptFeed";
 import { PriceBookBox, usePriceBook } from "./receiptFeedBox";
+import { ReviewAiOffer } from "./receiptAiBox";
 import { ReviewLine } from "./receiptLine";
 import { useReview } from "./receiptReviewState";
 import type { ReceiptsApi } from "./receiptsUi";
@@ -59,7 +60,7 @@ function Header(p: { r: Receipt; onChange: (r: Receipt) => void }) {
 }
 
 /** What the user must do or know before Save about a receipt the general reader read: the store, the date, and that the lines are to be checked. */
-function Hints(p: { r: Receipt; read: Receipt }) {
+function Hints(p: { r: Receipt; read: Receipt; source: ReceiptDraft["source"] }) {
   const { r } = p;
   const chain = safeChain(r.chain);
   const generic = r.parser === GENERIC_PARSER;
@@ -78,7 +79,11 @@ function Hints(p: { r: Receipt; read: Receipt }) {
     : chain && !chainKnown(chain) && !isCommonChain(chain)
       ? [tr("receiptsChainUnknown")]
       : [];
-  return lines.length ? <p class="rz-hinweis rz-hinweis-warn">{lines.join(" ")}</p> : null;
+  // A picture read by the user's own AI: the lines are the model's, and where the strips meet a line may be doubled or missing (said first when the sum is off).
+  const ai =
+    p.source === "ai-photo" ? [tr("receiptsAiCheck"), ...(difference(r) !== 0 ? [tr("receiptsAiEdge")] : [])] : [];
+  const all = [...ai, ...lines];
+  return all.length ? <p class="rz-hinweis rz-hinweis-warn">{all.join(" ")}</p> : null;
 }
 
 function Summary(p: { r: Receipt }) {
@@ -103,6 +108,8 @@ export function ReceiptReview(p: {
   api: ReceiptsApi;
   onSaved: (r: Extract<SaveOutcome, { ok: true }>) => void;
   onCancel: () => void;
+  /** The AI read of the same file replaces this draft (the offer after a general read with a difference). */
+  onReplace: (d: ReceiptDraft) => void;
 }) {
   const v = useReview(p.draft, p.api);
   const r = v.receipt;
@@ -121,14 +128,9 @@ export function ReceiptReview(p: {
   return (
     <div class="rz-bon">
       <p class="rz-ue-info">{tr("receiptsReviewIntro")}</p>
-      {p.draft.source === "ai-photo" && (
-        <p class="rz-hinweis rz-hinweis-warn">
-          <Icon n="warnung" large={16} />
-          {tr("receiptsAiCheck")}
-        </p>
-      )}
       <Header r={r} onChange={v.setReceipt} />
-      <Hints r={r} read={p.draft.receipt} />
+      <Hints r={r} read={p.draft.receipt} source={p.draft.source} />
+      <ReviewAiOffer draft={p.draft} api={p.api} onReplace={p.onReplace} />
       <Summary r={r} />
       <p class="rz-leise">{tr("receiptsKindNote")}</p>
       <div>

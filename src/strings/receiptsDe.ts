@@ -4,7 +4,7 @@ export const receiptsDe = {
   receiptsCommand: "Kassenbon importieren",
   receiptsImportButton: "Kassenbon importieren",
   receiptsIntro:
-    "Lies einen digitalen Kassenbon (PDF mit Text, zum Beispiel der eBon von REWE, Penny oder Kaufland) oder eingefügten Text. Ein Foto, einen Screenshot oder ein PDF ohne Text liest nur deine eigene KI, und erst nach deinem Klick. Du prüfst die Zeilen und korrigierst einzelne Felder. Erst wenn du speicherst, entsteht eine Notiz im Vault. Ein PDF mit Text und eingefügter Text werden nicht ins Netz gesendet.",
+    "Lies einen digitalen Kassenbon (PDF mit Text, zum Beispiel der eBon von REWE, Penny oder Kaufland) oder eingefügten Text. Ein Foto, einen Screenshot oder ein PDF ohne Text liest nur deine eigene KI, und erst nach deinem Klick. Du prüfst die Zeilen und korrigierst einzelne Felder. Erst wenn du speicherst, entsteht eine Notiz im Vault. Eingefügter Text und ein PDF mit Text werden auf deinem Gerät gelesen. Kann ein PDF so nicht gelesen werden, oder für ein Bild, kann es deine eigene KI lesen, nur nach deinem Klick.",
   receiptsWarn:
     "Die Notizen enthalten, was du gekauft hast, und liegen im Ordner Privat, der nicht verschlüsselt ist. Liegt dein Vault in einem öffentlichen Git Repository oder einem geteilten Ordner, sehen andere die Einkäufe. Kartennummern, Zahlungsdaten und TSE Daten übernimmt das Plugin nie in die Notiz.",
   receiptsFromVault: "Datei aus dem Vault wählen",

@@ -102,6 +102,12 @@ type Sent = { status: number; json: unknown } | { failed: string };
 const noTemperature = new Set<string>();
 const modelKey = (ai: AiSettings) => `${ai.endpoint.trim()}\n${ai.model.trim()}`;
 
+/** Whether a request to this address and model may carry `temperature: 0` (false for one that refused it in this session). */
+export const temperatureAllowed = (ai: AiSettings): boolean => !noTemperature.has(modelKey(ai));
+
+/** The model refused `temperature` in an answer: later requests in this session go without it (for a request that is not sent twice, such as a receipt picture). */
+export const rememberNoTemperature = (ai: AiSettings): void => void noTemperature.add(modelKey(ai));
+
 /** Sends one request through Obsidian; status and JSON body (null: none), or the reason it did not arrive. An
  * OpenAI-compatible model that refuses `temperature: 0` gets the request once more without it, and later requests in
  * this session go without it at once (#211). The retry is the same request to the same address with the same key. */

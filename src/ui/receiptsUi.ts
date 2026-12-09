@@ -18,7 +18,7 @@ export interface ReceiptsApi {
   priceBook?: boolean;
   /** Obsidian's own picker over the PDFs and pictures of the vault; resolves to the file (read only when asked), or undefined when the user closes it or there is none. */
   pickFromVault: () => Promise<PickedFile | undefined>;
-  /** Handles a picked file (from the vault, the device or a drop): a PDF is read; a picture, or a PDF whose text cannot be read, comes back with `aiSource`. A file over the cap is refused by its size, before its bytes are read. Sends nothing. */
+  /** Handles a picked file (from the vault or the device; a later drop handler hands over the same way): a PDF is read; a picture, or a PDF whose text cannot be read, comes back with `aiSource`. A file over the cap is refused by its size, before its bytes are read. Sends nothing. */
   readFile: (file: PickedFile) => Promise<ReadOutcome>;
   /** The user's own AI as the page names it before the click: provider, model, and whether the click can do anything. */
   aiInfo: () => VisionInfo;

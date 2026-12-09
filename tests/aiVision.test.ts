@@ -2,7 +2,8 @@
 // count as an AI that takes pictures.
 import { describe, expect, it } from "vitest";
 import { aiRequest } from "../src/ai";
-import { visionSupport, toBase64, visionContent } from "../src/aiVision";
+import { answerTruncated, visionSupport, visionContent } from "../src/aiVision";
+import { toBase64 } from "../src/base64";
 import { AI_PRESETS } from "../src/aiPresets";
 
 const pic = { mime: "image/jpeg" as const, data: new Uint8Array([0xff, 0xd8, 0xff, 1, 2, 3]) };
@@ -67,5 +68,15 @@ describe("visionSupport", () => {
     expect(
       visionSupport({ aiProvider: "openai", aiEndpoint: "https://own.example/v1", aiPreset: "other", aiModel: "x" }),
     ).toBe("unknown");
+  });
+});
+
+describe("answerTruncated", () => {
+  it("sees an answer that stopped at the output limit on both interfaces", () => {
+    expect(answerTruncated("anthropic", { stop_reason: "max_tokens", content: [] })).toBe(true);
+    expect(answerTruncated("anthropic", { stop_reason: "end_turn" })).toBe(false);
+    expect(answerTruncated("openai", { choices: [{ finish_reason: "length", message: {} }] })).toBe(true);
+    expect(answerTruncated("openai", { choices: [{ finish_reason: "stop" }] })).toBe(false);
+    expect(answerTruncated("openai", null)).toBe(false);
   });
 });

@@ -16,9 +16,43 @@ const PAYMENTS: Payment[] = ["cash", "card", "credit", "other"];
 export type AiAnswerFailure = "json" | "error" | "date" | "total" | "lines";
 export type AiAnswerResult = { ok: true; receipt: Receipt } | { ok: false; reason: AiAnswerFailure; detail?: string };
 
-/** A line that is a card, loyalty, TSE or payment line of the bon and no purchase. */
-const NOT_A_PURCHASE =
-  /\b(tse|seriennummer|signatur|transaktions?|kartennr|kartennummer|kundenkarte|kundennr|kundennummer|bonus-?nr|payback|iban|kartenzahlung|girocard|visa|mastercard|terminal-?id|trace-?nr)\b/i;
+/** Words that make a line one of the head, the card, the payment or the footer of the bon and no purchase (letters on both sides decide: `Str.` is a word, `Rust` has no `ust`). */
+const WORDS = [
+  "tse",
+  "seriennummer",
+  "signatur",
+  "transaktions?",
+  "kartennr\\.?",
+  "kartennummer",
+  "kundenkarte",
+  "kundennr\\.?",
+  "kundennummer",
+  "bonus-?nr\\.?",
+  "payback",
+  "iban",
+  "kartenzahlung",
+  "girocard",
+  "visa",
+  "mastercard",
+  "terminal-?id",
+  "trace-?nr\\.?",
+  "bediente?r?",
+  "kassierer(?:in)?",
+  "kasse",
+  "\\p{L}*str\\.",
+  "\\p{L}*stra(?:ß|ss)e",
+  "tel\\.?",
+  "telefon",
+  "steuer-?nr\\.?",
+  "ust(?:-?id(?:nr)?)?\\.?",
+  "filiale",
+  "bon-?nr\\.?",
+  "beleg-?nr\\.?",
+];
+const NOT_A_PURCHASE = new RegExp(
+  `(?<![\\p{L}\\p{N}])(?:${WORDS.join("|")})(?![\\p{L}\\p{N}])|(?<!\\d)\\d{5}\\s+\\p{Lu}\\p{L}{2,}`,
+  "iu",
+);
 
 /** Text of an answer as one plain line: no control or format characters, no runs of 8 or more digits (EAN, card or account numbers), capped. */
 function plain(x: unknown, max: number): string {
@@ -52,7 +86,7 @@ function lineOf(raw: unknown): ReceiptLine | undefined {
   if (NOT_A_PURCHASE.test(name)) return undefined;
   const total = cents(o.total);
   const deposit = cents(o.deposit);
-  if (total === undefined && deposit === undefined) return undefined;
+  if (!total && !deposit) return undefined;
   if (!name && !(total !== undefined && total < 0)) return undefined;
   const qty = qtyOf(o.qty);
   const unitCents = cents(o.unitPrice);

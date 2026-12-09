@@ -3,9 +3,9 @@ export const receiptsAiDe = {
   receiptsImageIntro:
     "Das ist ein Bild. Das Plugin hat keine eigene Texterkennung für Bilder, lesen kann es nur deine eigene KI.",
   receiptsErrType: "Diese Datei ist weder ein PDF noch ein Bild (PNG, JPEG, WebP oder HEIC). Sie wird nicht gelesen.",
-  receiptsErrImageSize: "Das Bild ist größer als 15 MB. Verkleinere es oder mach ein neues Foto.",
+  receiptsErrImageSize: "Die Datei ist größer als 15 MB. Verkleinere es oder mach ein neues Foto.",
   receiptsAiAsk:
-    "Dein Bild geht erst nach deinem Klick an {provider} (Modell {model}), nicht vorher. Auf dem Bild ist alles zu sehen, was auf dem Kassenbon steht, auch die Ziffern deiner Karte, deine Kundennummer und die TSE Daten, und es geht an diesen Anbieter. Es gelten dessen Bedingungen und dein Kontingent wird belastet. Das Plugin speichert diese Angaben nicht und fragt sie nicht ab.",
+    "Dein Bon geht erst nach deinem Klick an {provider} (Modell {model}), nicht vorher. Auf dem Bild ist alles zu sehen, was auf dem Kassenbon steht, auch die Ziffern deiner Karte, deine Kundennummer und die TSE Daten, und es geht an diesen Anbieter. Es gelten dessen Bedingungen und dein Kontingent wird belastet. Das Plugin speichert diese Angaben nicht, außer im Original, wenn du es behältst, und fragt sie nicht ab.",
   receiptsAiUnsure:
     "Ob dein Modell Bilder versteht, weiß das Plugin nicht. Wenn nicht, meldet der Anbieter einen Fehler.",
   receiptsAiButton: "Mit meiner KI lesen",
@@ -28,6 +28,12 @@ export const receiptsAiDe = {
     "Die KI hat kein Datum gefunden. Versuche es mit einem klareren Bild, auf dem der Kopf des Bons zu sehen ist.",
   receiptsAiNoTotal: "Die KI hat keine Summe gefunden. Dann ist es kein vollständiger Kassenbon.",
   receiptsAiNoLines: "Die KI hat keine Artikelzeilen gefunden.",
+  receiptsAiCrop: "Schneide das Foto auf den Bon zu. Das spart Kontingent und liest genauer.",
+  receiptsAiTooLong:
+    "Die Antwort der KI wurde abgeschnitten, der Bon ist zu lang für eine Anfrage. Teile das Bild oder schneide es zu. Es wird nichts erneut gesendet.",
+  receiptsAiBusy: "Die KI liest gerade einen Bon. Warte, bis sie fertig ist.",
+  receiptsAiEdge:
+    "An den Schnittstellen der Abschnitte können Zeilen doppelt stehen oder fehlen, vor allem bei einer Abweichung.",
   receiptsAiCheck:
     "Diese Zeilen hat deine KI aus dem Bild gelesen und können falsch sein. Vergleiche sie mit dem Kassenbon, bevor du speicherst.",
 };

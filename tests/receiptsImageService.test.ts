@@ -67,6 +67,20 @@ describe("readFile", () => {
     const r = await s.service.readFile("scan.jpg", 8, async () => bytes("%PDF-1.7 ..."));
     expect(!r.ok && r.aiSource?.kind).toBe("pdf");
   });
+  it("reads a file named .pdf that is a picture as a picture, and holds a real PDF over 5 MB to its own cap", async () => {
+    const { s } = withVision();
+    const asPicture = await s.service.readFile("scan.pdf", 8, async () => PNG());
+    expect(!asPicture.ok && asPicture.aiSource?.kind).toBe("image");
+    pdfResult = { ok: false, reason: "size" };
+    const big = new Uint8Array(5 * 1024 * 1024 + 10);
+    big.set([0x25, 0x50, 0x44, 0x46]);
+    const r = await s.service.readFile("big.pdf", big.length, async () => big.buffer);
+    expect(!r.ok && r.aiSource).toBeUndefined();
+    const huge = vi.fn(async () => PNG());
+    const h = await s.service.readFile("huge.pdf", 15_000_001, huge);
+    expect(huge).not.toHaveBeenCalled();
+    expect(!h.ok && h.message).toContain("5 MB");
+  });
   it("refuses other files and a picture over 15 MB before its bytes are read", async () => {
     const { s } = withVision();
     const read = vi.fn(async () => bytes("GIF89a"));
@@ -125,6 +139,23 @@ describe("readWithAi", () => {
     const r = await s.service.readWithAi({ name: "bon.png", data, kind: "image", fileKind: "png" });
     expect(r.ok && r.draft.original?.data.byteLength).toBe(data.byteLength);
     expect(data.byteLength).toBeGreaterThan(0);
+  });
+  it("lets one request run at a time: a second call waits for a click again, and the first still finishes", async () => {
+    const { s, vision } = withVision();
+    let release: () => void = () => undefined;
+    vision.ask.mockImplementationOnce(
+      () => new Promise((done) => (release = () => done({ ok: true as const, text: answer, model: "tm-1" }))),
+    );
+    const source = { name: "bon.png", data: PNG(), kind: "image" as const, fileKind: "png" as const };
+    const first = s.service.readWithAi(source);
+    await vi.waitFor(() => expect(vision.ask).toHaveBeenCalledTimes(1));
+    const second = await s.service.readWithAi(source);
+    expect(!second.ok && second.message).toContain("is reading a receipt");
+    expect(vision.ask).toHaveBeenCalledTimes(1);
+    release();
+    expect((await first).ok).toBe(true);
+    expect((await s.service.readWithAi(source)).ok).toBe(true);
+    expect(vision.ask).toHaveBeenCalledTimes(2);
   });
   it("says there is no AI without a request when none is set up", async () => {
     const s = setup();

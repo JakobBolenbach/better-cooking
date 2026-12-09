@@ -3,18 +3,12 @@
 // aiRequest in src/ai.ts, which takes the blocks as its content. Pure, tested in tests/aiVision.test.ts.
 import type { AiProvider } from "./ai";
 import { currentPreset } from "./aiPresets";
+import { toBase64 } from "./base64";
 
 /** One picture to send: the bytes of a JPEG (the strips are always JPEG, src/receiptStrips.ts). */
 export interface AiPicture {
   mime: "image/jpeg" | "image/png" | "image/webp";
   data: Uint8Array;
-}
-
-/** Base64 of bytes, in chunks so that a large strip does not overflow the argument limit. */
-export function toBase64(bytes: Uint8Array): string {
-  let out = "";
-  for (let i = 0; i < bytes.length; i += 0x8000) out += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return btoa(out);
 }
 
 /** The content of a user message: the pictures in order, then the text. */
@@ -57,4 +51,12 @@ export function visionSupport(s: {
     default:
       return vision ? "yes" : "unknown";
   }
+}
+
+/** The answer stopped because the output limit was reached (Anthropic `stop_reason` "max_tokens", OpenAI interface `finish_reason` "length"): its JSON is cut off. */
+export function answerTruncated(provider: AiProvider, json: unknown): boolean {
+  const o = (json && typeof json === "object" ? json : {}) as Record<string, unknown>;
+  if (provider === "anthropic") return o.stop_reason === "max_tokens";
+  const first = Array.isArray(o.choices) ? (o.choices[0] as Record<string, unknown> | undefined) : undefined;
+  return first?.finish_reason === "length";
 }

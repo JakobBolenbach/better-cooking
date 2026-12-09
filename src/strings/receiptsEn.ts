@@ -6,7 +6,7 @@ export const receiptsEn: Record<keyof typeof receiptsDe, string> = {
   receiptsCommand: "Import a receipt",
   receiptsImportButton: "Import a receipt",
   receiptsIntro:
-    "Read a digital receipt (a PDF with text, for example the eBon of REWE, Penny or Kaufland) or pasted text. A photo, a screenshot or a PDF without text is read only by your own AI, and only after your click. You check the lines and correct single fields. A note is only made in your vault when you save. A PDF with text and pasted text are not sent over the network.",
+    "Read a digital receipt (a PDF with text, for example the eBon of REWE, Penny or Kaufland) or pasted text. A photo, a screenshot or a PDF without text is read only by your own AI, and only after your click. You check the lines and correct single fields. A note is only made in your vault when you save. Pasted text and a PDF with text are read on your device. If a PDF cannot be read that way, or for a picture, your own AI can read it, only after your click.",
   receiptsWarn:
     "The notes hold what you bought and lie in the folder Private, which is not encrypted. If your vault is in a public git repository or a shared folder, others can see your purchases. The plugin never copies card numbers, payment data or TSE data into the note.",
   receiptsFromVault: "Choose a file from the vault",

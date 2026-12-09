@@ -39,7 +39,7 @@ function pixelsOf(bitmap: ImageBitmap, scale: number): Pixels | null {
 }
 
 /** The size of the picture as the browser reads it from the header (no pixels held); undefined if it cannot tell. */
-function sizeOf(file: Blob): Promise<{ width: number; height: number } | undefined> {
+export function sizeOf(file: Blob): Promise<{ width: number; height: number } | undefined> {
   return new Promise((done) => {
     const url = URL.createObjectURL(file);
     const img = new Image();

@@ -22,7 +22,7 @@ import { attachmentsFolder, placeSet, writeFolder } from "./receiptPlaces";
 import { readReceiptPdf } from "./receipts/readPdf";
 import { readReceiptText, type ImportFailure, type ImportResult } from "./receipts/readReceipt";
 import { RECEIPT_MAX_BYTES } from "./receipts/textLines";
-import { RECEIPT_MAX_IMAGE_BYTES, fileKind, type FileKind } from "./receiptFile";
+import { RECEIPT_MAX_FILE_BYTES, fileKind, type FileKind } from "./receiptFile";
 import { readWithVision, type Pictured, type ReceiptVision, type VisionInfo } from "./receiptsAi";
 import type { Receipt, ReceiptSource } from "./receipts/types";
 import { createNote, ensureFolder, findFile, findFolder, pathTaken } from "./vaultNames";
@@ -75,10 +75,23 @@ const FAILURES: Record<ImportFailure, Key> = {
 };
 
 /** The name of a kept original: the receipt's name and the extension of what was read (a PDF or a picture). */
-const originalName = (base: string, kind: FileKind = "pdf"): string => `${base}.${kind === "jpg" ? "jpg" : kind}`;
+const originalName = (base: string, kind: FileKind = "pdf"): string => `${base}.${kind}`;
 
-/** Failures of a text PDF after which the pages may go to the user's own AI as pictures (on a click). */
-const AI_REASONS: ImportFailure[] = ["scan", "layout", "lines", "total"];
+/**
+ * Failures of a text PDF after which the pages may go to the user's own AI as pictures (on a click). A record over every `ImportFailure`, so that a new
+ * failure of the readers has to be decided here: a file that is too big, too long or broken is not offered, a text no reader could read is.
+ */
+const OFFERS_AI: Record<ImportFailure, boolean> = {
+  size: false,
+  pages: false,
+  items: false,
+  failed: false,
+  empty: false,
+  scan: true,
+  layout: true,
+  lines: true,
+  total: true,
+};
 
 /** A marked note as the name matching and the duplicate check read it (from its text, through the index). */
 interface Known extends NoteChoices {
@@ -167,20 +180,21 @@ export class ReceiptsService {
     const data = await read();
     // pdf.js transfers the buffer it is given to its worker and leaves it empty: it reads a copy, and the original keeps its bytes.
     const r = await readReceiptPdf(data.slice(0));
-    const out = await this.draftOf(r, "pdf", { name, data });
+    const out = await this.draftOf(r, "pdf", { name, data, kind: "pdf" });
     // A PDF whose text could not be read may go to the user's own AI as pictures, on a click (ADR 0014, route 2).
-    return !out.ok && !r.ok && AI_REASONS.includes(r.reason)
+    return !out.ok && !r.ok && OFFERS_AI[r.reason]
       ? { ...out, aiSource: { name, data, kind: "pdf", fileKind: "pdf" } }
       : out;
   }
 
   /**
-   * A file the user picked, from the device or from the vault (and the file a drop hands over): a PDF is read as above, a picture is offered to the user's own
-   * AI and nothing is read or sent yet, anything else is refused. The kind comes from the first bytes, not from the name or the type the system gives.
+   * A file the user picked, from the device or from the vault (a later drop handler hands over the same way): a PDF is read as above, a picture is offered to
+   * the user's own AI and nothing is read or sent yet, anything else is refused. The kind comes from the first bytes, not from the name or the type the
+   * system gives: a file is read up to 15 MB to see them, and a PDF is then held to its own cap of 5 MB.
    */
   async readFile(name: string, size: number, read: () => Promise<ArrayBuffer>): Promise<ReadOutcome> {
-    if (/\.pdf$/i.test(name)) return this.readPdf(name, size, read);
-    if (size > RECEIPT_MAX_IMAGE_BYTES) return { ok: false, message: tr("receiptsErrImageSize") };
+    if (size > RECEIPT_MAX_FILE_BYTES)
+      return { ok: false, message: tr(/\.pdf$/i.test(name) ? "receiptsErrSize" : "receiptsErrImageSize") };
     const data = await read();
     const kind = fileKind(data);
     if (kind === "pdf") return this.readPdf(name, data.byteLength, async () => data);
@@ -193,9 +207,19 @@ export class ReceiptsService {
     return this.host.vision?.info() ?? { state: "none", provider: "", model: "", unsure: false };
   }
 
-  /** The AI route, only on the user's click: one request with the pictures, the answer checked, then a draft for the review. */
+  /** A request to the AI is on its way (one at a time: a second click, or a second page, waits). */
+  private aiBusy = false;
+
+  /** The AI route, only on the user's click: one request with the pictures, the answer checked, then a draft for the review. One request at a time. */
   async readWithAi(source: AiSource): Promise<ReadOutcome> {
-    const r = await readWithVision(this.host.vision, { kind: source.kind, data: source.data.slice(0) });
+    if (this.aiBusy) return { ok: false, message: tr("receiptsAiBusy") };
+    this.aiBusy = true;
+    let r;
+    try {
+      r = await readWithVision(this.host.vision, { kind: source.kind, data: source.data.slice(0) });
+    } finally {
+      this.aiBusy = false;
+    }
     if (!r.ok) return { ok: false, message: r.message };
     return this.draftOf({ ok: true, receipt: r.receipt }, "ai-photo", {
       name: source.name,

@@ -37,7 +37,7 @@ function ImportStep(p: { api: ReceiptsApi; onDraft: (d: ReceiptDraft) => void })
       setBusy(false);
     }
   };
-  /** The one way a picked file is handled (the vault, the device and a drop): see ReceiptsApi.readFile. */
+  /** The one way a picked file is handled (the vault and the device; a later drop handler uses it too): see ReceiptsApi.readFile. */
   const openFile = (picked: PickedFile) => run(() => p.api.readFile(picked));
   /** The click on "Read with my AI": one request, and a failure keeps the offer so that the user can decide to try again. */
   const readWithAi = async (source: AiSource) => {
@@ -140,6 +140,7 @@ export function ReceiptsPage(p: {
           api={p.api}
           onSaved={(r) => setStep({ kind: "saved", path: r.path, folder: r.folder, fed: r.fed })}
           onCancel={() => setStep({ kind: "import" })}
+          onReplace={(draft) => setStep({ kind: "review", draft })}
         />
       )}
       {step.kind === "saved" && (

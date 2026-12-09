@@ -154,6 +154,40 @@ describe("hostile answers", () => {
     });
     expect(r.lines.map((l) => l.name)).toEqual(["BANANE", "MILCH"]);
   });
+  it("drops head, footer, cashier and address lines that a model lists as items, and keeps products that only look alike", () => {
+    const r = ok({
+      ...GOOD,
+      lines: [
+        { name: "Bediente: Erika M.", total: 0.01 },
+        { name: "Kassierer 12", total: 1 },
+        { name: "Kasse 3", total: 1 },
+        { name: "Beispielweg Str. 1", total: 1 },
+        { name: "Musterstraße 12", total: 1 },
+        { name: "Tel. 0123 456", total: 1 },
+        { name: "Steuer-Nr. 12/345/67890", total: 1 },
+        { name: "USt-IdNr DE123", total: 1 },
+        { name: "Filiale 0815", total: 1 },
+        { name: "Bon-Nr. 4711", total: 1 },
+        { name: "12345 Musterstadt", total: 1 },
+        { name: "RUSTIKAL BROT", total: 2.5 },
+        { name: "STRUDEL", total: 2 },
+        { name: "KASSENBON ROLLE", total: 1 },
+      ],
+    });
+    expect(r.lines.map((l) => l.name)).toEqual(["RUSTIKAL BROT", "STRUDEL", "KASSENBON ROLLE"]);
+  });
+  it("drops lines without an amount, but keeps a deposit", () => {
+    const r = ok({
+      ...GOOD,
+      lines: [
+        { name: "ZERO", total: 0 },
+        { name: "NOTHING" },
+        { name: "PFAND", total: 0, deposit: 0.25 },
+        { name: "BROT", total: 1 },
+      ],
+    });
+    expect(r.lines.map((l) => l.name)).toEqual(["PFAND", "BROT"]);
+  });
   it("makes names plain: no control characters, no line breaks, capped, whatever they say", () => {
     const evil = `# Heading\n\n> quote\n|a|b|\n[[Secret note]] ![[x.png]] [click](obsidian://open?vault=x) <script>alert(1)</script> \`\`\`dv\nTABLE\n\`\`\` %%c%% key:: v \u0000\u202e\u200b`;
     const r = ok({ ...GOOD, chain: evil, lines: [{ name: evil + "x".repeat(5000), total: 1 }] });
