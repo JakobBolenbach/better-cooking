@@ -23,6 +23,12 @@ export const autoPlace = (layout: Layout, lang: NoteLang, base = ""): string =>
 export const autoPlaces = (layout: Layout, lang: NoteLang, base = ""): string[] =>
   [lang, ...LANGS.filter((l) => l !== lang)].map((l) => autoPlace(layout, l, base));
 
+/** The automatic places of the old layout in both languages: beside the shopping list (`base`), then at the top of the vault. One list for the readers and the originals. */
+const oldPlaces = (lang: NoteLang, base: string): string[] => [
+  ...autoPlaces("old", lang, base),
+  ...autoPlaces("old", lang),
+];
+
 const cleanPath = (p: string): string =>
   p
     .trim()
@@ -55,12 +61,7 @@ export function dropNested(places: readonly string[]): string[] {
  * one beside the shopping list (`base`) and the old one at the top, where a beta saved receipts (only read there, see `writeFolder`).
  */
 export function placeSet(explicit: string, lang: NoteLang, base = ""): string[] {
-  return dropNested([
-    explicit,
-    ...autoPlaces("tree", lang),
-    ...autoPlaces("old", lang, base),
-    ...autoPlaces("old", lang),
-  ]);
+  return dropNested([explicit, ...autoPlaces("tree", lang), ...oldPlaces(lang, base)]);
 }
 
 /** The top-level folders whose marked notes make the layout old (ADR 0015 candidate (d)). */
@@ -101,16 +102,14 @@ export function writeFolder(f: FolderFacts): string {
 
 /**
  * The folder of kept originals. At an automatic place (`.../Privat/Kassenbons`, either language, the tree's or the old one beside the shopping list
- * `base` or at the top) `Anhänge`/`Attachments` lies beside the receipts folder, in the language of its name. A folder the user named gets it inside, in the note language: its parent may be the vault's
- * own attachments folder or hold other notes, and the originals (card digits, TSE data) belong where the user excludes the receipts from sync.
+ * `base` or at the top) `Anhänge`/`Attachments` lies beside the receipts folder, in the language of its name. A folder the user named gets it inside,
+ * in the note language: its parent may be the vault's own attachments folder or hold other notes, and the originals (card digits, TSE data) belong
+ * where the user excludes the receipts from sync.
  */
 export function attachmentsFolder(receiptsFolder: string, lang: NoteLang, base = ""): string {
   const clean = cleanPath(receiptsFolder);
   const key = nameKey(clean);
-  const bases = [base, ""];
-  const auto = LANGS.some(
-    (l) => nameKey(autoPlace("tree", l)) === key || bases.some((b) => nameKey(autoPlace("old", l, b)) === key),
-  );
+  const auto = [...autoPlaces("tree", "de"), ...oldPlaces("de", base)].some((p) => nameKey(p) === key);
   if (!auto) return joinPath(clean, ATTACHMENTS_FOLDER[lang]);
   const cut = clean.lastIndexOf("/");
   const own = LANGS.find((l) => nameKey(RECEIPTS_FOLDER[l]) === nameKey(clean.slice(cut + 1)));

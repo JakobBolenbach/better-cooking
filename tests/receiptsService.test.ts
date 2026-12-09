@@ -137,6 +137,31 @@ describe("saving a receipt note", () => {
     expect((await s.service.markedReceipts()).map((r) => r.note)).toContain("Privat/Kassenbons/2025/a.md");
   });
 
+  it("pins the place beside the earlier list when the list setting changes, so its receipts stay read; nothing without receipts there", async () => {
+    const own = { shoppingList: "Sammlung/Rezepte/einkaufsliste.md" };
+    const files = {
+      "Sammlung/Rezepte/einkaufsliste.md": "## Obst\n- [ ] Äpfel\n",
+      "Sammlung/Rezepte/Privat/Kassenbons/2025/a.md": `${MARKER_HEAD}\n`,
+    };
+    const s = setup(files, { newInstall: false, lang: "de", settings: own });
+    await s.lists.settle();
+    await s.lists.receipts.settle(["Sammlung/Rezepte/Privat/Kassenbons"]);
+    expect(s.lists.pinBeside({ shoppingList: "Anderswo/liste.md" })).toEqual({
+      shoppingList: "Anderswo/liste.md",
+      receiptsFolder: "Sammlung/Rezepte/Privat/Kassenbons",
+    });
+    await s.plugin.save({ shoppingList: "Anderswo/liste.md", receiptsFolder: "Sammlung/Rezepte/Privat/Kassenbons" });
+    expect((await s.service.markedReceipts()).map((r) => r.note)).toContain(
+      "Sammlung/Rezepte/Privat/Kassenbons/2025/a.md",
+    );
+    const none = setup(
+      { "Sammlung/Rezepte/einkaufsliste.md": "## Obst\n- [ ] Äpfel\n" },
+      { newInstall: false, lang: "de", settings: own },
+    );
+    await none.lists.settle();
+    expect(none.lists.pinBeside({ shoppingList: "Anderswo/liste.md" })).toEqual({ shoppingList: "Anderswo/liste.md" });
+  });
+
   it("goes to the explicit folder before anything else", async () => {
     const s = setup(
       { "Privat/Kassenbons/2025/old.md": `${MARKER_HEAD}\n` },
