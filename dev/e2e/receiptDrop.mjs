@@ -6,6 +6,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { receiptPdf } from "./receiptPdf.mjs";
+import { checkReceiptPaste } from "./receiptPaste.mjs";
 
 const VIEW = '.workspace-leaf-content[data-type="rezepte-view"]';
 
@@ -114,6 +115,7 @@ export async function checkReceiptDrop({ page, runDir, shot }) {
     const cancelled = await looks(page);
     console.log(`drag cancelled: ${JSON.stringify(cancelled)}`);
     if (cancelled.lit) problems.push("the zone stayed lit after the drag was cancelled");
+    await checkReceiptPaste({ page, problems, freshImport });
     // A drag from Obsidian's file explorer (a vault file) onto the page: it reaches the review and Obsidian's drag manager is clear afterwards.
     await page.evaluate(() => app.workspace.leftSplit.expand());
     await page.evaluate((name) => {

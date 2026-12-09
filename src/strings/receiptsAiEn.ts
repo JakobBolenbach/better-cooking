@@ -5,7 +5,11 @@ export const receiptsAiEn: Record<keyof typeof receiptsAiDe, string> = {
   receiptsImageIntro:
     "This is a picture. Better Cooking has no text recognition of its own for pictures, only your own AI can read it.",
   receiptsDropHere: "Drop the receipt here",
-  receiptsDropZone: "Drag a PDF or picture here",
+  receiptsDropZone: "Drag a PDF or picture here, or paste it with {key}",
+  receiptsPastePicture: "Paste picture",
+  receiptsPasteNone: "There is no picture on the clipboard. Copy the screenshot of the receipt first.",
+  receiptsPasteBlocked:
+    "This device does not let Better Cooking read the clipboard. Save the picture and choose it with Choose from this device.",
   receiptsDropMany: "That is more than one file. Drop one receipt at a time; none is read.",
   receiptsDropNone: "That was not a file. Drop a PDF or a picture of a receipt.",
   receiptsErrRead: "File not readable. It may be deleted, locked or not a file.",

@@ -21,7 +21,7 @@ const api = (over: Partial<ReceiptsApi> = {}) =>
     save: vi.fn(),
     priceBookStop: vi.fn(async () => undefined),
     openNote: vi.fn(),
-    drop: { vaultFiles: () => [] },
+    drop: { vaultFiles: () => [], pasteKey: "Ctrl+V" },
     ...over,
   }) as unknown as ReceiptsApi;
 
@@ -51,7 +51,7 @@ describe("dropping a receipt file", () => {
   it("shows a permanent zone on a computer, lights it up while a file is over the page and dims it on leave", async () => {
     await mount(api());
     const zone = () => g.root.querySelector(".rz-bon-zone")!;
-    expect(zone().textContent).toBe("Drag a PDF or picture here");
+    expect(zone().textContent).toBe("Drag a PDF or picture here, or paste it with Ctrl+V");
     expect(zone().classList.contains("rz-bon-zone-an")).toBe(false);
     await fire("dragenter", dt(fake("bon.pdf")));
     expect(zone().classList.contains("rz-bon-zone-an")).toBe(true);
@@ -110,7 +110,7 @@ describe("dropping a receipt file", () => {
     expect(g.root.querySelector(".rz-bon-zone-an")).toBeNull();
   });
   it("lets a vault file drag of the explorer go on to Obsidian, but keeps a file of the system to itself", async () => {
-    const a = api({ drop: { vaultFiles: () => [vaultPdf] } });
+    const a = api({ drop: { vaultFiles: () => [vaultPdf], pasteKey: "Ctrl+V" } });
     await mount(a);
     const seen = vi.fn();
     g.root.ownerDocument.addEventListener("drop", seen);
@@ -148,12 +148,12 @@ describe("dropping a receipt file", () => {
     expect(g.root.querySelector('[role="alert"]')?.textContent).toContain("not readable");
   });
   it("takes a vault file dragged from Obsidian's explorer, several give the message", async () => {
-    const a = api({ drop: { vaultFiles: () => [vaultPdf] } });
+    const a = api({ drop: { vaultFiles: () => [vaultPdf], pasteKey: "Ctrl+V" } });
     await mount(a);
     await explorerDrag();
     await fire("drop", textDt);
     expect(a.readFile).toHaveBeenCalledWith(vaultPdf);
-    const b = api({ drop: { vaultFiles: () => [vaultPdf, vaultPdf] } });
+    const b = api({ drop: { vaultFiles: () => [vaultPdf, vaultPdf], pasteKey: "Ctrl+V" } });
     await mount(b);
     await explorerDrag();
     await fire("drop", textDt);
@@ -161,7 +161,7 @@ describe("dropping a receipt file", () => {
     expect(g.root.querySelector('[role="alert"]')?.textContent).toContain("one receipt at a time");
   });
   it("does not believe a stale vault drag: text dropped on the paste row stays text", async () => {
-    const a = api({ drop: { vaultFiles: () => [vaultPdf] } });
+    const a = api({ drop: { vaultFiles: () => [vaultPdf], pasteKey: "Ctrl+V" } });
     await mount(a);
     const e = await fire("drop", textDt, g.root.querySelector(".rz-bon-text button")!);
     expect(e.defaultPrevented).toBe(false);

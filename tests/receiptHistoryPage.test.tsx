@@ -233,7 +233,7 @@ describe("the page Purchase history", () => {
     const page = () => api(notes([r("2026-03-05", 1000)])).a;
     it("shows the overlay while a file is over, and hands the one file to the import on the drop", async () => {
       const onImport = vi.fn();
-      await mount(page(), { onImport, drop: { vaultFiles: () => [] } });
+      await mount(page(), { onImport, drop: { vaultFiles: () => [], pasteKey: "Ctrl+V" } });
       expect(g.root.querySelector(".rz-bon-ablage")).toBeNull();
       await fire("dragenter", [fake("bon.pdf")]);
       expect(g.root.querySelector(".rz-bon-ablage")?.textContent).toBe("Drop the receipt here");
@@ -245,13 +245,13 @@ describe("the page Purchase history", () => {
     });
     it("says so for more than one file and opens nothing", async () => {
       const onImport = vi.fn();
-      await mount(page(), { onImport, drop: { vaultFiles: () => [] } });
+      await mount(page(), { onImport, drop: { vaultFiles: () => [], pasteKey: "Ctrl+V" } });
       await fire("drop", [fake("a.pdf"), fake("b.pdf")]);
       expect(onImport).not.toHaveBeenCalled();
       expect(g.root.querySelector('[role="alert"]')?.textContent).toContain("one receipt at a time");
     });
     it("clears the message of a refused drop with the next drag", async () => {
-      await mount(page(), { onImport: vi.fn(), drop: { vaultFiles: () => [] } });
+      await mount(page(), { onImport: vi.fn(), drop: { vaultFiles: () => [], pasteKey: "Ctrl+V" } });
       await fire("drop", [fake("a.pdf"), fake("b.pdf")]);
       expect(g.root.querySelector('[role="alert"] svg')).not.toBeNull();
       await fire("dragenter", [fake("c.pdf")]);
