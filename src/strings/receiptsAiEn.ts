@@ -3,7 +3,7 @@ import type { receiptsAiDe } from "./receiptsAiDe";
 
 export const receiptsAiEn: Record<keyof typeof receiptsAiDe, string> = {
   receiptsImageIntro:
-    "This is a picture. The plugin has no text recognition of its own for pictures, only your own AI can read it.",
+    "This is a picture. Better Cooking has no text recognition of its own for pictures, only your own AI can read it.",
   receiptsDropHere: "Drop the receipt here",
   receiptsDropZone: "Drag a PDF or picture here",
   receiptsDropMany: "That is more than one file. Drop one receipt at a time; none is read.",

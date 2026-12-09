@@ -18,6 +18,41 @@ type Step =
   | { kind: "review"; draft: ReceiptDraft; n: number }
   | { kind: "saved"; path: string; folder: string; fed?: FeedOutcome };
 
+/** The text of a receipt, one level deeper than the file: a row that opens the field; "Read text" is the main button once there is text. */
+function PasteText(p: { text: string; onText: (t: string) => void; busy: boolean; onRead: () => void }) {
+  const [open, setOpen] = useState(false);
+  const shown = open || p.text !== "";
+  return (
+    <div class="rz-bon-text">
+      <button type="button" class="rz-ek-erledigt-knopf" aria-expanded={shown} onClick={() => setOpen(!shown)}>
+        <Icon n="unten" large={18} className={shown ? "auf" : ""} />
+        {tr("receiptsPaste")}
+      </button>
+      {shown && (
+        <>
+          <textarea
+            rows={5}
+            value={p.text}
+            aria-label={tr("receiptsPastePlaceholder")}
+            placeholder={tr("receiptsPastePlaceholder")}
+            onInput={(e) => p.onText((e.target as HTMLTextAreaElement).value)}
+          />
+          <div>
+            <button
+              type="button"
+              class={p.text.trim() ? "rz-knopf rz-knopf-haupt" : "rz-knopf"}
+              disabled={p.busy || !p.text.trim()}
+              onClick={p.onRead}
+            >
+              {p.busy ? tr("receiptsReading") : tr("receiptsPasteRead")}
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 function ImportStep(p: {
   api: ReceiptsApi;
   onDraft: (d: ReceiptDraft) => void;
@@ -31,19 +66,16 @@ function ImportStep(p: {
     p.takeDropped,
   );
   const file = useRef<HTMLInputElement>(null);
+  const hasText = text.trim() !== "";
   const drop = useDrop(p.api.drop, busy, openFile, refuse);
   return (
     <div class="rz-bon-import" ref={drop.ref} {...drop.handlers}>
       <p class="rz-ue-info">{tr("receiptsIntro")}</p>
-      <p class="rz-hinweis rz-hinweis-warn">
-        <Icon n="warnung" large={16} />
-        {tr("receiptsWarn")}
-      </p>
       {p.api.drop && <DropZone over={drop.over} />}
       <div class="rz-bon-wahl">
         <button
           type="button"
-          class="rz-knopf rz-knopf-haupt"
+          class={hasText ? "rz-knopf" : "rz-knopf rz-knopf-haupt"}
           disabled={busy}
           onClick={() =>
             void run(async () => {
@@ -74,25 +106,7 @@ function ImportStep(p: {
           {tr("receiptsFromDevice")}
         </button>
       </div>
-      <label class="rz-feld">
-        <span class="rz-feld-name">{tr("receiptsPaste")}</span>
-        <textarea
-          rows={5}
-          value={text}
-          placeholder={tr("receiptsPastePlaceholder")}
-          onInput={(e) => setText((e.target as HTMLTextAreaElement).value)}
-        />
-      </label>
-      <div>
-        <button
-          type="button"
-          class="rz-knopf"
-          disabled={busy || !text.trim()}
-          onClick={() => void run(() => p.api.readText(text))}
-        >
-          {busy ? tr("receiptsReading") : tr("receiptsPasteRead")}
-        </button>
-      </div>
+      <PasteText text={text} onText={setText} busy={busy} onRead={() => void run(() => p.api.readText(text))} />
       {message && (
         <p class="rz-hinweis rz-hinweis-warn" role="alert">
           <Icon n="warnung" large={16} />
@@ -100,7 +114,6 @@ function ImportStep(p: {
         </p>
       )}
       {pending && <ReceiptAiBox info={p.api.aiInfo()} busy={busy} onRead={() => void readWithAi(pending)} />}
-      <p class="rz-leise">{tr("receiptsLimit")}</p>
     </div>
   );
 }

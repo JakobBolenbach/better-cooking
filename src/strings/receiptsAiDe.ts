@@ -1,7 +1,7 @@
 // German interface strings of the picture route of the receipts (ADR 0014, route 2); added by src/i18n.ts. No dashes in the texts.
 export const receiptsAiDe = {
   receiptsImageIntro:
-    "Das ist ein Bild. Das Plugin hat keine eigene Texterkennung für Bilder, lesen kann es nur deine eigene KI.",
+    "Das ist ein Bild. Better Cooking hat keine eigene Texterkennung für Bilder, lesen kann es nur deine eigene KI.",
   receiptsDropHere: "Kassenbon hier ablegen",
   receiptsDropZone: "PDF oder Bild hierher ziehen",
   receiptsDropMany: "Das sind mehrere Dateien. Lege einen Kassenbon nach dem anderen ab; es wird keine gelesen.",

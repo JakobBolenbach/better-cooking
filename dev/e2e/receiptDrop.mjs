@@ -98,16 +98,16 @@ export async function checkReceiptDrop({ page, runDir, shot }) {
     if (!idle.zone) problems.push("the import step shows no drop zone");
     if (!over.lit) problems.push("the zone did not light up during a real drag over the import step");
     await expectReview(page, "import step").catch((e) => problems.push(e.message));
-    // After the drop the zone is dark again (back on the import step by Cancel), and it stays lit while the drag moves over a child (the paste field).
+    // After the drop the zone is dark again (back on the import step by Cancel), and it stays lit while the drag moves over a child (the paste row).
     await freshImport(page);
     const data = { items: [], files: [file], dragOperationsMask: 1 };
     const send = (type, where) => cdp.send("Input.dispatchDragEvent", { type, ...where, data });
     await send("dragEnter", await centre(page, ".rz-bon-import"));
     await send("dragOver", await centre(page, ".rz-bon-import"));
-    await send("dragOver", await centre(page, "textarea"));
+    await send("dragOver", await centre(page, ".rz-bon-text button"));
     await page.waitForTimeout(200);
     const onChild = await looks(page);
-    if (!onChild.lit) problems.push("the zone went dark while the drag moved onto the paste field");
+    if (!onChild.lit) problems.push("the zone went dark while the drag moved onto the paste row");
     // Escape or a drag away: the zone must not stay lit (the page gets no leave; the dragover stopping is the sign, 0.8 s).
     await cdp.send("Input.cancelDragging");
     await page.waitForTimeout(1200);

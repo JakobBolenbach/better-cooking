@@ -192,6 +192,7 @@ export function ReceiptReview(p: {
           {message}
         </p>
       )}
+      <p class="rz-leise">{tr("receiptsSaveWarn")}</p>
       <div class="rz-bon-fuss">
         <button type="button" class="rz-knopf" onClick={p.onCancel}>
           {tr("receiptsCancel")}

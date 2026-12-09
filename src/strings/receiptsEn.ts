@@ -5,20 +5,17 @@ export const receiptsEn: Record<keyof typeof receiptsDe, string> = {
   pageReceipts: "Receipts",
   receiptsCommand: "Import a receipt",
   receiptsImportButton: "Import a receipt",
-  receiptsIntro:
-    "Read a digital receipt (a PDF with text, for example the eBon of REWE, Penny or Kaufland) or pasted text. A photo, a screenshot or a PDF without text is read only by your own AI, and only after your click. You check the lines and correct single fields. A note is only made in your vault when you save. Pasted text and a PDF with text are read on your device. If a PDF cannot be read that way, or for a picture, your own AI can read it, only after your click.",
-  receiptsWarn:
-    "The notes hold what you bought and lie in the folder Private, which is not encrypted. If your vault is in a public git repository or a shared folder, others can see your purchases. The plugin never copies card numbers, payment data or TSE data into the note.",
-  receiptsFromVault: "Choose a file from the vault",
-  receiptsFromDevice: "Choose a file from this device",
-  receiptsPaste: "Or paste the text of the receipt",
+  receiptsIntro: "Read your receipt from a PDF or a picture. Nothing is saved until you have checked it.",
+  receiptsSaveWarn:
+    "The note shows what you bought and lies in the folder Private, which is not encrypted. In a shared or public folder or repository, others can see it. Card numbers and payment data never go into it.",
+  receiptsFromVault: "Choose a file",
+  receiptsFromDevice: "From this device",
+  receiptsPaste: "Paste the text instead",
   receiptsPastePlaceholder: "Paste the text of the receipt here",
   receiptsPasteRead: "Read text",
   receiptsReading: "Reading",
-  receiptsPickPlaceholder: "Search a PDF or a picture in the vault",
-  receiptsNoPdfInVault: "There is no PDF and no picture in the vault.",
-  receiptsLimit:
-    "Without your own AI that takes pictures, only receipts as a PDF with text can be read. Photos, screenshots and PDFs without text are read only by your own AI.",
+  receiptsPickPlaceholder: "Search a PDF or a picture in your notes",
+  receiptsNoPdfInVault: "There is no PDF and no picture in your notes.",
   receiptsErrSize: "The file is larger than 5 MB. A receipt is smaller.",
   receiptsErrPages: "The PDF has more than 10 pages. A receipt has one or two.",
   receiptsErrItems: "The PDF holds too much text for a receipt.",
