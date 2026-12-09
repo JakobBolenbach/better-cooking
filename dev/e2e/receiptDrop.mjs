@@ -6,6 +6,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { receiptPdf } from "./receiptPdf.mjs";
+import { checkReceiptPaste } from "./receiptPaste.mjs";
 
 const VIEW = '.workspace-leaf-content[data-type="rezepte-view"]';
 
@@ -114,25 +115,7 @@ export async function checkReceiptDrop({ page, runDir, shot }) {
     const cancelled = await looks(page);
     console.log(`drag cancelled: ${JSON.stringify(cancelled)}`);
     if (cancelled.lit) problems.push("the zone stayed lit after the drag was cancelled");
-    // A picture pasted onto the import step (#504): a synthetic paste event with a File (a real clipboard cannot be filled headless) must be taken like a picked
-    // picture: no AI is set up in this vault, so the page says that only the own AI reads a picture, and no request is made (none is possible here).
-    await page.evaluate(async (sel) => {
-      const c = document.createElement("canvas");
-      c.width = c.height = 8;
-      const png = await new Promise((r) => c.toBlob(r, "image/png"));
-      const data = new DataTransfer();
-      data.items.add(new File([png], "image.png", { type: "image/png" }));
-      document
-        .querySelector(sel)
-        .dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
-    }, `${VIEW} .rz-bon-import`);
-    await page
-      .waitForFunction(
-        (sel) => /own AI|eigene KI/.test(document.querySelector(sel)?.textContent ?? ""),
-        `${VIEW} .rz-bon-import`,
-        { timeout: 10000 },
-      )
-      .catch(() => problems.push("a pasted picture was not taken like a picked one"));
+    await checkReceiptPaste({ page, problems, freshImport });
     // A drag from Obsidian's file explorer (a vault file) onto the page: it reaches the review and Obsidian's drag manager is clear afterwards.
     await page.evaluate(() => app.workspace.leftSplit.expand());
     await page.evaluate((name) => {

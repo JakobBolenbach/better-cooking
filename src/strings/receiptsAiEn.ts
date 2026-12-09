@@ -5,7 +5,7 @@ export const receiptsAiEn: Record<keyof typeof receiptsAiDe, string> = {
   receiptsImageIntro:
     "This is a picture. Better Cooking has no text recognition of its own for pictures, only your own AI can read it.",
   receiptsDropHere: "Drop the receipt here",
-  receiptsDropZone: "Drag a PDF or picture here",
+  receiptsDropZone: "Drag a PDF or picture here, or paste it with {key}",
   receiptsPastePicture: "Paste picture",
   receiptsPasteNone: "There is no picture on the clipboard. Copy the screenshot of the receipt first.",
   receiptsPasteBlocked:

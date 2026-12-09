@@ -17,11 +17,11 @@ export function DropOverlay() {
 }
 
 /** The permanent drop zone of the import step (desktop only): says beforehand that a file can be dragged here, and lights up while one is over the page. */
-export function DropZone(p: { over: boolean }) {
+export function DropZone(p: { over: boolean; pasteKey: string }) {
   return (
     <div class={p.over ? "rz-bon-zone rz-bon-zone-an" : "rz-bon-zone"} aria-hidden="true">
       <Icon n="herunter" large={22} />
-      <span>{p.over ? tr("receiptsDropHere") : tr("receiptsDropZone")}</span>
+      <span>{p.over ? tr("receiptsDropHere") : tr("receiptsDropZone", { key: p.pasteKey })}</span>
     </div>
   );
 }

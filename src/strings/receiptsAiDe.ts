@@ -3,7 +3,7 @@ export const receiptsAiDe = {
   receiptsImageIntro:
     "Das ist ein Bild. Better Cooking hat keine eigene Texterkennung für Bilder, lesen kann es nur deine eigene KI.",
   receiptsDropHere: "Kassenbon hier ablegen",
-  receiptsDropZone: "PDF oder Bild hierher ziehen",
+  receiptsDropZone: "PDF oder Bild hierher ziehen oder mit {key} einfügen",
   receiptsPastePicture: "Bild einfügen",
   receiptsPasteNone: "In der Zwischenablage liegt kein Bild. Kopiere zuerst den Screenshot des Kassenbons.",
   receiptsPasteBlocked:

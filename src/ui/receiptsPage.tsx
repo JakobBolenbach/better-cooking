@@ -96,11 +96,14 @@ function ImportStep(p: {
   const readPrimary = !aiPrimary && pasteOpen && text.trim() !== "";
   const drop = useDrop(p.api.drop, busy, openFile, refuse);
   const choose = (c: DropChoice) => applyChoice(c, openFile, refuse);
-  usePaste(drop.ref, busy, choose);
+  usePaste(drop.ref, busy, choose, (t) => {
+    setText(t);
+    setPasteOpen(true);
+  });
   return (
     <div class="rz-bon-import" ref={drop.ref} {...drop.handlers}>
       <p class="rz-ue-info">{tr(ai.state === "ready" ? "receiptsIntro" : "receiptsIntroNoAi")}</p>
-      {p.api.drop && <DropZone over={drop.over} />}
+      {p.api.drop && <DropZone over={drop.over} pasteKey={p.api.drop.pasteKey} />}
       <div class="rz-bon-wahl">
         <button
           type="button"

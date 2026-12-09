@@ -1,6 +1,6 @@
 // The read path of the import step of the receipts (issues #495, #503): what a picked, dropped or pasted source becomes (a draft, or a message and maybe the offer
 // of the own AI), the click on "Read with my AI", and the file handed over from the purchase history. Part of src/ui/receiptsPage.tsx.
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { tr } from "../i18n";
 import type { AiSource, ReadOutcome, ReceiptDraft } from "../receiptsService";
 import type { PickedFile, ReceiptsApi } from "./receiptsUi";
@@ -15,7 +15,11 @@ export function useImportRead(
   const [message, setMessage] = useState("");
   /** What the AI route would read, from the file just handled; set only when the file could not be read without the AI. */
   const [pending, setPending] = useState<AiSource | undefined>();
+  /** One read at a time, also between two events before the page shows that it is busy (a key held down repeats a paste). */
+  const going = useRef(false);
   const run = async (read: () => Promise<ReadOutcome | undefined>) => {
+    if (going.current) return;
+    going.current = true;
     setBusy(true);
     setMessage("");
     setPending(undefined);
@@ -27,6 +31,7 @@ export function useImportRead(
         setPending(out.aiSource);
       }
     } finally {
+      going.current = false;
       setBusy(false);
     }
   };
@@ -42,6 +47,8 @@ export function useImportRead(
   const openFile = (picked: PickedFile) => run(() => readPicked(picked));
   /** The click on "Read with my AI": one request, and a failure keeps the offer so that the user can decide to try again. */
   const readWithAi = async (source: AiSource) => {
+    if (going.current) return;
+    going.current = true;
     setBusy(true);
     setMessage("");
     try {
@@ -49,6 +56,7 @@ export function useImportRead(
       if (out.ok) onDraft(out.draft);
       else setMessage(out.message);
     } finally {
+      going.current = false;
       setBusy(false);
     }
   };

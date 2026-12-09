@@ -4,27 +4,21 @@
 import { tr } from "./i18n";
 import type { DroppedFile, DropChoice } from "./receiptDrop";
 import { decideDrop } from "./receiptDrop";
+import { MIME } from "./receiptFile";
 
 /** The part of a ClipboardEvent's `clipboardData` that is looked at (a fake fits in a test). */
 export interface PasteData {
   files?: ArrayLike<DroppedFile>;
   types?: ArrayLike<string>;
+  getData?: (type: string) => string;
   items?: ArrayLike<{ kind: string; getAsFile: () => DroppedFile | null }>;
 }
 
-const EXTENSION: Record<string, string> = {
-  "image/png": "png",
-  "image/jpeg": "jpg",
-  "image/webp": "webp",
-  "image/heic": "heic",
-  "image/heif": "heif",
-  "application/pdf": "pdf",
-};
-
-/** A pasted picture often has no name or none with an extension; the reader takes the type by the bytes, the name only has to read well. */
+/** A pasted picture often has no name or none with an extension; the reader takes the type by the bytes, the name only has to read well. An unknown type gets none. */
 function named(f: DroppedFile & { type?: string }): DroppedFile {
   if (/\.[a-z0-9]{2,5}$/i.test(f.name)) return f;
-  const name = `${f.name || "pasted"}.${EXTENSION[f.type ?? ""] ?? "png"}`;
+  const ext = f.type === "application/pdf" ? "pdf" : Object.entries(MIME).find(([, mime]) => mime === f.type)?.[0];
+  const name = ext ? `${f.name || "pasted"}.${ext}` : f.name || "pasted";
   return { name, size: f.size, arrayBuffer: () => f.arrayBuffer() };
 }
 
@@ -40,13 +34,18 @@ export function pastedFiles(dt: PasteData | null | undefined): DroppedFile[] {
   return out;
 }
 
+/** The text a paste carries (empty when none, or only blanks). */
+export const pastedText = (dt: PasteData | null | undefined): string => dt?.getData?.("text/plain") ?? "";
+
 /**
- * Whether a paste is the import step's: it carries a file, and the paste is not text into a field. A copy from a spreadsheet or a web page holds text and a
- * picture of it; pasted into the text field that is the text, as today. Elsewhere on the step the same paste is the picture.
+ * What a paste is for the import step. Into a field it is the field's (text), except a picture alone, which is ours. Elsewhere on the page text opens the
+ * text field with it (the free local reader), and a picture alone is taken as a file: a copy from a spreadsheet or a web page holds text and a picture of
+ * it, and the text is what the user wants.
  */
-export function pasteIsFile(dt: PasteData | null | undefined, intoField: boolean): boolean {
-  if (pastedFiles(dt).length === 0) return false;
-  return !(intoField && Array.from(dt?.types ?? []).includes("text/plain"));
+export function pasteKind(dt: PasteData | null | undefined, intoField: boolean): "file" | "text" | "none" {
+  if (intoField && Array.from(dt?.types ?? []).includes("text/plain")) return "none";
+  if (!intoField && pastedText(dt).trim() !== "") return "text";
+  return pastedFiles(dt).length > 0 ? "file" : "none";
 }
 
 /** What the paste of file(s) is: the same decision as for a drop (one file, or the message for none or several). */
@@ -56,18 +55,35 @@ export const decidePaste = (dt: PasteData | null | undefined): DropChoice => dec
 export interface ClipboardLike {
   read?: () => Promise<{ types: readonly string[]; getType: (t: string) => Promise<Blob> }[]>;
 }
+/** The part of `navigator.permissions` that is used, where there is one. */
+export interface PermissionsLike {
+  query: (d: PermissionDescriptor) => Promise<{ state: string }>;
+}
+
+export type PictureChoice = DropChoice & { blocked?: boolean };
+
+const blocked = (): PictureChoice => ({ ok: false, message: tr("receiptsPasteBlocked"), blocked: true });
 
 /**
  * The button "Paste picture": the pictures on the clipboard, read only on the tap. None gives a message that says what to do; so does a platform without
- * `clipboard.read` or a refused permission (Obsidian on a phone may do either), and the message names the way that works there.
+ * `clipboard.read` or a refused permission (Obsidian on a phone may do either): that one is `blocked`, so that the page stops offering the button.
  */
-export async function clipboardPicture(clipboard: ClipboardLike | undefined): Promise<DropChoice> {
-  if (!clipboard?.read) return { ok: false, message: tr("receiptsPasteBlocked") };
+export async function clipboardPicture(
+  clipboard: ClipboardLike | undefined,
+  permissions?: PermissionsLike,
+): Promise<PictureChoice> {
+  if (!clipboard?.read) return blocked();
+  // Where the platform can say it beforehand, a refusal is known without the prompt that would come with the read.
+  const state = await permissions?.query({ name: "clipboard-read" as PermissionName }).then(
+    (r) => r.state,
+    () => undefined,
+  );
+  if (state === "denied") return blocked();
   let items;
   try {
     items = await clipboard.read();
   } catch {
-    return { ok: false, message: tr("receiptsPasteBlocked") };
+    return blocked();
   }
   const files: DroppedFile[] = [];
   for (const item of items) {
@@ -77,7 +93,7 @@ export async function clipboardPicture(clipboard: ClipboardLike | undefined): Pr
       const blob = await item.getType(type);
       files.push(named({ name: "", type, size: blob.size, arrayBuffer: () => blob.arrayBuffer() }));
     } catch {
-      return { ok: false, message: tr("receiptsPasteBlocked") };
+      return blocked();
     }
   }
   if (files.length === 0) return { ok: false, message: tr("receiptsPasteNone") };

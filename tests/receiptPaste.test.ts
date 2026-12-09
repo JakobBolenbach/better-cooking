@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clipboardPicture, decidePaste, pastedFiles, pasteIsFile } from "../src/receiptPaste";
+import { clipboardPicture, decidePaste, pastedFiles, pasteKind } from "../src/receiptPaste";
 
 const file = (name: string, size = 6, type = "image/png") => ({
   name,
@@ -16,6 +16,9 @@ describe("a picture pasted onto the import step", () => {
     expect(r.ok && r.file.name).toBe("image.png");
     expect(read).toBe(0);
     if (r.ok) expect((await r.file.read()).byteLength).toBe(5);
+  });
+  it("names a picture of an unknown type without an extension", () => {
+    expect(pastedFiles({ files: [file("", 3, "image/gif")] })[0].name).toBe("pasted");
   });
   it("names a picture without a name by its type", () => {
     expect(pastedFiles({ files: [file("", 3, "image/jpeg")] })[0].name).toBe("pasted.jpg");
@@ -34,13 +37,16 @@ describe("a picture pasted onto the import step", () => {
     expect(!many.ok && many.message).toMatch(/one receipt at a time|nach dem anderen/);
     expect(decidePaste({ files: [] }).ok).toBe(false);
   });
-  it("is ours when it carries a file, but text into a field stays the field's", () => {
-    const both = { files: [file("image.png")], types: ["text/plain", "Files"] };
-    expect(pasteIsFile(both, false)).toBe(true);
-    expect(pasteIsFile(both, true)).toBe(false);
-    expect(pasteIsFile({ files: [file("image.png")], types: ["Files"] }, true)).toBe(true);
-    expect(pasteIsFile({ files: [], types: ["text/plain"] }, false)).toBe(false);
-    expect(pasteIsFile(null, false)).toBe(false);
+  it("opens the text for a text outside a field, takes a picture alone, and leaves text into a field to the field", () => {
+    const text = (t: string) => ({ files: [file("image.png")], types: ["text/plain", "Files"], getData: () => t });
+    expect(pasteKind(text("a b"), false)).toBe("text");
+    expect(pasteKind(text("a b"), true)).toBe("none");
+    expect(pasteKind(text("  "), false)).toBe("file");
+    expect(pasteKind({ files: [file("image.png")], types: ["Files"] }, true)).toBe("file");
+    expect(pasteKind({ files: [file("image.png")], types: ["Files"] }, false)).toBe("file");
+    expect(pasteKind({ files: [], types: ["text/plain"], getData: () => "x" }, false)).toBe("text");
+    expect(pasteKind({ files: [], types: [] }, false)).toBe("none");
+    expect(pasteKind(null, false)).toBe("none");
   });
 });
 
@@ -53,6 +59,14 @@ describe("the button Paste picture", () => {
     const r = await clipboardPicture(clip(["text/plain", "image/png"]));
     expect(r.ok && r.file.name).toBe("pasted.png");
     expect(r.ok && r.file.size).toBe(4);
+  });
+  it("is blocked, so that the page stops offering it, where the platform refuses beforehand", async () => {
+    const r = await clipboardPicture(clip(["image/png"]), { query: async () => ({ state: "denied" }) });
+    expect(!r.ok && r.blocked).toBe(true);
+    const granted = await clipboardPicture(clip(["image/png"]), { query: async () => ({ state: "granted" }) });
+    expect(granted.ok).toBe(true);
+    const none = await clipboardPicture(clip(["text/plain"]));
+    expect(!none.ok && none.blocked).toBeUndefined();
   });
   it("says what to do when there is no picture, several, or the platform does not allow it", async () => {
     const none = await clipboardPicture(clip(["text/plain"]));

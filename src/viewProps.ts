@@ -170,7 +170,9 @@ function listProps({ v, s, p }: Ctx) {
       keepOriginalPreset: p.settings.keepReceiptOriginal,
       priceBook: priceComparisonOn(p.settings),
       pickFromVault: () => pickReceiptFromVault(p.app),
-      drop: Platform.isDesktopApp ? { vaultFiles: () => draggedVaultFiles(p.app) } : undefined,
+      drop: Platform.isDesktopApp
+        ? { vaultFiles: () => draggedVaultFiles(p.app), pasteKey: Platform.isMacOS ? "Cmd+V" : "Ctrl+V" }
+        : undefined,
       readFile: (f) => p.receipts.readFile(f.name, f.size, f.read),
       aiInfo: () => p.receipts.visionInfo(),
       readWithAi: (source) => p.receipts.readWithAi(source),
