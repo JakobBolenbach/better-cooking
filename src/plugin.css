@@ -5474,18 +5474,16 @@ settings:
   border-color: var(--k-gefahr);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--k-gefahr) 18%, transparent);
 }
-.rz-bon-summe {
+.rz-bon-band {
+  font-variant-numeric: tabular-nums;
+}
+.rz-bon-band-text {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-variant-numeric: tabular-nums;
 }
-.rz-bon-summe p {
+.rz-bon-band-text p {
   margin: 0;
-}
-.rz-bon-abweichung {
-  font-weight: 600;
-  color: var(--k-gefahr-tinte);
 }
 .rz-bon-liste {
   display: flex;

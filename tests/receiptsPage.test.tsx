@@ -69,10 +69,12 @@ const cell = (label: string, i = 0) =>
   [...g.root.querySelectorAll<HTMLLabelElement>("label.rz-bon-zelle")]
     .filter((l) => l.querySelector(".rz-feld-name")?.textContent === label)
     .map((l) => l.querySelector("input,select")!)[i] as HTMLInputElement;
+const band = () => g.root.querySelector(".rz-bon-band");
 const keepBox = () =>
   [...g.root.querySelectorAll<HTMLLabelElement>(".rz-haken-zeile")]
     .find((l) => l.textContent?.includes("original"))
     ?.querySelector("input") as HTMLInputElement;
+const priceBookOn = { priceBook: true };
 const toReview = async (a: ReceiptsApi) => {
   await mount(a);
   await type(g.root.querySelector("textarea")!, REWE_BON);
@@ -132,11 +134,10 @@ describe("review", () => {
 
   it("shows the sum of lines against the printed total, and the difference in red once a line is wrong", async () => {
     await toReview(api());
-    expect(g.root.textContent).toContain("Sum of lines: 9.35, printed total: 9.35");
-    expect(g.root.querySelector(".rz-bon-abweichung")).toBeNull();
+    expect(band()?.textContent).toContain("Total matches");
     await type(cell("Total", 0), "4,00");
-    expect(g.root.textContent).toContain("Sum of lines: 10.19");
-    expect(g.root.querySelector(".rz-bon-abweichung")?.textContent).toContain("Sum of lines");
+    expect(band()?.textContent).toContain("differ from the total");
+    expect(band()?.classList.contains("rz-hinweis-warn")).toBe(true);
     expect(byLabel("Save with difference")).toBeTruthy();
     expect(byLabel("Save")).toBeUndefined();
   });
@@ -146,7 +147,7 @@ describe("review", () => {
     const total = cell("Total", 0);
     await type(total, "abc");
     expect(total.getAttribute("aria-invalid")).toBe("true");
-    expect(g.root.textContent).toContain("Sum of lines: 9.35");
+    expect(g.root.textContent).toContain("Total matches");
     await type(total, "3,16");
     expect(total.getAttribute("aria-invalid")).toBeNull();
   });
@@ -156,12 +157,12 @@ describe("review", () => {
     const before = g.root.querySelectorAll("li.rz-bon-zeile").length;
     await tap(g.root.querySelector('button[aria-label="Remove line KIWI GOLD"]'));
     expect(g.root.querySelectorAll("li.rz-bon-zeile")).toHaveLength(before - 1);
-    expect(g.root.textContent).toContain("Sum of lines: 6.19");
+    expect(g.root.textContent).toContain("differ from the total");
     expect(byLabel("Save with difference")).toBeTruthy();
   });
 
   it("confirms selected lines as regular price with one action, and says the plugin cannot tell", async () => {
-    const a = api();
+    const a = api(priceBookOn);
     await toReview(a);
     expect(g.root.textContent).toContain("cannot tell an offer price from a regular price");
     expect(byLabel("Confirm marked lines as regular price")!.disabled).toBe(true);
@@ -174,12 +175,68 @@ describe("review", () => {
   });
 
   it("shows an earlier pack size as a suggestion and fills it only on a tap", async () => {
-    const a = api({ hints: ["500 g"] });
+    const a = api({ hints: ["500 g"], ...priceBookOn });
     await toReview(a);
     expect(cell("Pack", 0).value).toBe("");
     await tap(byLabel("Suggested 500 g"));
     expect(cell("Pack", 0).value).toBe("500 g");
     expect(byLabel("Suggested 500 g")).toBeUndefined();
+  });
+
+  it("shows the price-book parts only when the price book is in use", async () => {
+    const parts = () => ({
+      cells: ["Item", "Pack", "Price kind"].map((l) => !!cell(l, 0)),
+      marks: g.root.querySelectorAll(".rz-bon-haken").length,
+      confirm: !!byLabel("Confirm marked lines as regular price"),
+      text: g.root.textContent ?? "",
+    });
+    await toReview(api());
+    let p = parts();
+    expect(p.cells).toEqual([false, false, false]);
+    expect([p.marks, p.confirm]).toEqual([0, false]);
+    expect(p.text).not.toContain("regular price");
+    expect(p.text).not.toContain("price book");
+    expect(g.root.querySelector("li.rz-bon-zeile button[aria-label^='Remove line']")).toBeTruthy();
+    expect(cell("Qty", 0)).toBeTruthy();
+    expect(cell("Unit price", 0)).toBeTruthy();
+    await act(() => render(null, g.root));
+    await toReview(api(priceBookOn));
+    p = parts();
+    expect(p.cells).toEqual([true, true, true]);
+    expect(p.marks).toBeGreaterThan(5);
+    expect(p.confirm).toBe(true);
+    expect(p.text).toContain("price book");
+  });
+
+  it("saves no item, pack or kind when the price book is off", async () => {
+    const a = api({ hints: ["500 g"] });
+    await toReview(a);
+    await tap(byLabel("Save"));
+    const lines = a.save.mock.calls[0][1].lines;
+    expect(lines.every((l) => l.item === "" && l.pack === "" && l.kind === "")).toBe(true);
+  });
+
+  it("puts the sum check and the duplicate warning into one band under the head", async () => {
+    const a = api({ duplicate: vi.fn(async () => "Privat/Kassenbons/2026/old.md") });
+    await toReview(a);
+    await flush();
+    const bands = g.root.querySelectorAll(".rz-bon-band");
+    expect(bands).toHaveLength(1);
+    expect(bands[0].classList.contains("rz-hinweis-warn")).toBe(true);
+    expect(bands[0].textContent).toContain("Total matches: €9.35");
+    expect(bands[0].textContent).toContain("already saved: Privat/Kassenbons/2026/old.md");
+    expect(g.root.querySelectorAll(".rz-hinweis-warn").length).toBe(1);
+    // Directly under the head: before the first line.
+    const kids = [...g.root.querySelector(".rz-bon")!.children];
+    expect(kids.indexOf(bands[0])).toBeLessThan(kids.indexOf(g.root.querySelector(".rz-bon-liste")!));
+  });
+
+  it("shows a matching total as a success band and a difference as the amount", async () => {
+    await toReview(api());
+    expect(band()?.classList.contains("rz-hinweis-ok")).toBe(true);
+    expect(band()?.textContent).toBe("Total matches: €9.35");
+    await type(cell("Total", 0), "4,00");
+    expect(band()?.textContent).toContain("by €0.84: they add up to €10.19, the receipt says €9.35");
   });
 
   it("names a duplicate and still allows saving", async () => {
@@ -348,7 +405,7 @@ describe("review of a receipt the general reader read", () => {
     await toGeneric(a, LIDL_LIKE_BON);
     expect(g.root.textContent).toContain("General reader: please check");
     expect(g.root.textContent).toContain("Store read from the head: Lidl");
-    expect(g.root.querySelectorAll(".rz-hinweis").length).toBe(1);
+    expect(g.root.querySelectorAll(".rz-hinweis:not(.rz-bon-band)").length).toBe(1);
     expect(g.root.textContent).not.toContain("does not know this store");
     expect(saveButton().disabled).toBe(false);
     await tap(byLabel("Save"));
@@ -381,7 +438,7 @@ describe("review of a receipt the general reader read", () => {
     const text = REWE_BON.replace("Datum:   04.12.2026\nUhrzeit: 12:34:56 Uhr", "Bondatum: 04.12.2026 12:34");
     await toGeneric(api(), text);
     expect(g.root.textContent).toContain("The REWE reader could not read this receipt");
-    expect(g.root.querySelectorAll(".rz-hinweis").length).toBe(1);
+    expect(g.root.querySelectorAll(".rz-hinweis:not(.rz-bon-band)").length).toBe(1);
   });
 
   it("does not say it for a REWE bon", async () => {
